@@ -18,6 +18,12 @@
 //    name: String, unitsText: String, drinkCount: Int, drinksLabel: String
 //  `end` takes nothing: it clears the lock screen whatever is on it.
 //
+//  One thing does travel back to JS: the activity's APNs push token, as the
+//  `liveActivityPushToken` event. ActivityKit mints it per activity and may
+//  rotate it, so it arrives asynchronously rather than as a return value. JS
+//  hands it to kiroku-api's device registry, where W6c will look it up to push
+//  an update for a shared session.
+//
 //  The elapsed time is deliberately NOT in the payload. It is derived from
 //  `startedAt` by `Text(timerInterval:)` in the widget, so the clock keeps
 //  ticking while the app is suspended and JS never sends a formatted string.
@@ -26,8 +32,10 @@
 import ActivityKit
 import Foundation
 
+// `@unchecked Sendable` because the compiler cannot see it: every piece of
+// mutable state below is only ever touched on `queue`.
 @objc(LiveActivityBridge)
-final class LiveActivityBridge: NSObject {
+final class LiveActivityBridge: RCTEventEmitter, @unchecked Sendable {
     /// Serializes state access: RN calls arrive on the module's method queue,
     /// ActivityKit completions on whatever thread the system picks.
     private let queue = DispatchQueue(label: "cz.kiroku.liveactivity")
@@ -40,9 +48,57 @@ final class LiveActivityBridge: NSObject {
     /// for it.
     private var lastWork: Task<Void, Never>?
 
-    @objc
-    static func requiresMainQueueSetup() -> Bool {
+    /// Watches `pushTokenUpdates` for the running activity. Cancelled and
+    /// replaced whenever the activity is.
+    private var tokenObserver: Task<Void, Never>?
+
+    /// The last token seen, held so a token that arrives before JS subscribes
+    /// (or while it is torn down) is delivered rather than lost.
+    private var pendingToken: (sessionId: String, token: String)?
+
+    private var hasListeners = false
+
+    // RCTEventEmitter declares this, so it is an override here (unlike in
+    // WatchBridge, which is a plain NSObject).
+    override static func requiresMainQueueSetup() -> Bool {
         false
+    }
+
+    override func supportedEvents() -> [String] {
+        [Self.pushTokenEvent]
+    }
+
+    static let pushTokenEvent = "liveActivityPushToken"
+
+    override func startObserving() {
+        queue.async {
+            self.hasListeners = true
+            self.flushPendingToken()
+        }
+    }
+
+    override func stopObserving() {
+        queue.async {
+            self.hasListeners = false
+        }
+    }
+
+    /// Must be called on `queue`.
+    private func flushPendingToken() {
+        guard hasListeners, let pending = pendingToken else {
+            return
+        }
+        pendingToken = nil
+        sendEvent(
+            withName: Self.pushTokenEvent,
+            body: ["sessionId": pending.sessionId, "token": pending.token]
+        )
+    }
+
+    /// Must be called on `queue`. Holds the token until JS is listening.
+    fileprivate func deliver(token: String, for sessionId: String) {
+        pendingToken = (sessionId: sessionId, token: token)
+        flushPendingToken()
     }
 
     /// A session went live. Starts an activity, or retargets an existing one
@@ -155,6 +211,10 @@ private extension LiveActivityBridge {
         adoptRunningActivity()
         if let running = activity, running.attributes.sessionId == attributes.sessionId {
             // Already showing this session; a start is then just an update.
+            // After a cold start nothing follows its token yet.
+            if tokenObserver == nil {
+                observePushToken(of: running)
+            }
             updateActivity(payload)
             return
         }
@@ -162,10 +222,15 @@ private extension LiveActivityBridge {
         // next to the new activity.
         endEverything()
         do {
-            activity = try Activity.request(
+            // `.token` asks ActivityKit for an APNs token for this activity,
+            // so the server can push an update to it (W6c).
+            let started = try Activity<KirokuSessionAttributes>.request(
                 attributes: attributes,
-                content: ActivityContent(state: state(from: payload), staleDate: nil)
+                content: ActivityContent(state: state(from: payload), staleDate: nil),
+                pushType: .token
             )
+            activity = started
+            observePushToken(of: started)
             NSLog("[LiveActivityBridge] started an activity")
         } catch {
             // Over the system's activity budget, or disabled between the
@@ -192,6 +257,11 @@ private extension LiveActivityBridge {
     func endEverything() {
         let running = Activity<KirokuSessionAttributes>.activities
         activity = nil
+        // The tokens die with their activities; one still waiting for JS to
+        // subscribe must not be handed over afterwards.
+        tokenObserver?.cancel()
+        tokenObserver = nil
+        pendingToken = nil
         guard !running.isEmpty else {
             return
         }
@@ -201,4 +271,33 @@ private extension LiveActivityBridge {
             }
         }
     }
+
+    /// Must be called on `queue`. Follows the activity's push token for as
+    /// long as it runs: ActivityKit mints the first one a moment after the
+    /// request and may rotate it later. An activity adopted after a cold
+    /// start already has one, which is read directly rather than trusting
+    /// the sequence to replay it.
+    func observePushToken(of running: Activity<KirokuSessionAttributes>) {
+        tokenObserver?.cancel()
+        let sessionId = running.attributes.sessionId
+        if let current = running.pushToken {
+            deliver(token: hexString(current), for: sessionId)
+        }
+        tokenObserver = Task { [weak self] in
+            for await data in running.pushTokenUpdates {
+                guard let self else {
+                    return
+                }
+                let token = hexString(data)
+                self.queue.async {
+                    self.deliver(token: token, for: sessionId)
+                }
+            }
+        }
+    }
+}
+
+/// APNs wants the token as lowercase hex.
+private func hexString(_ data: Data) -> String {
+    data.map { String(format: "%02x", $0) }.joined()
 }
