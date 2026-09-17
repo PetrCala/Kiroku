@@ -10,6 +10,7 @@
 		0003B1D50D35F4B29CA69A269A654B52 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EAD3F577988585FEAA5C1D243A285CA /* Constants.swift */; };
 		019BCBAE783DCC5846936DD88AB03C7C /* KirokuApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09510CCA296BCC25E8A2E7147E6746C0 /* KirokuApp.swift */; };
 		035C31412C1E2603431E7F1593EA2AF3 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 21DD778E0182447ABC5084CA24728F34 /* Assets.xcassets */; };
+		03CEA9FEF1F3434FBDD8BC6F /* KirokuLiveActivityBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EED9C1E5B23DF4C13594B5B /* KirokuLiveActivityBundle.swift */; };
 		193F7A25C49440E7ED264BE3769398DD /* ExpensifyNewKansas-MediumItalic.otf in Resources */ = {isa = PBXBuildFile; fileRef = 948CE50BEBF728B21C429B720A5CF721 /* ExpensifyNewKansas-MediumItalic.otf */; };
 		1F91B5D9007998E199916D67139B5ED4 /* MainScreenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E902042D42637C89104374A81DCFA1D7 /* MainScreenView.swift */; };
 		2277E0348F15E2F05F9D299348664B51 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = EED2CAA158622481E69D1D7775C83089 /* AppDelegate.swift */; };
@@ -41,28 +42,32 @@
 		99C0C09ABE98934F6A4CE02AAC233123 /* SessionViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FB608088F2E6A985BD942B01309E2CA /* SessionViewModel.swift */; };
 		9BD2C165AA19304B36E83BF41E38849D /* Translate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D2F7B1458F4F39F476FE5D6C1F84D9D /* Translate.swift */; };
 		A2831D15E1FC7975C5D17616AA4B5B50 /* ImageAssets.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE7215CAB6FE7E391659BEFCCEB6A930 /* ImageAssets.swift */; };
+		A36277CFBECD3D6AD71E34BD /* KirokuSessionAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3B90C1806C9B45FE22B8DB9 /* KirokuSessionAttributes.swift */; };
 		ACBE498C432C3C34E13F86BE6E6E3D2E /* ExpensifyNeue-Bold.otf in Resources */ = {isa = PBXBuildFile; fileRef = 1777A343F31D8EAE6EB90ABA5CC06332 /* ExpensifyNeue-Bold.otf */; };
 		BF0639D4F44317C2C6F43E56 /* Kiroku Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = FCC932AE708BEAD1D1F250D3CC3196F3 /* Kiroku Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C1EBD956700E09BF2140DEC98EFAF04F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 2807A7F093875785C9B9FD52DF99D726 /* PrivacyInfo.xcprivacy */; };
+		C586F1A3E490B60ADB2A796A /* KirokuSessionAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3B90C1806C9B45FE22B8DB9 /* KirokuSessionAttributes.swift */; };
 		D4EB4C4B472CFB5C1C447FC0D70B6A6E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D17B18F000F10331F3702AFEF2670158 /* PrivacyInfo.xcprivacy */; };
 		D71B38A9F2A8830AA7E03D95986CE51A /* ExpensifyNeue-Italic.otf in Resources */ = {isa = PBXBuildFile; fileRef = A39E3F7FF983A2F51A9E09DB690AF791 /* ExpensifyNeue-Italic.otf */; };
+		DB719C16F477F9E30009910C /* KirokuSessionLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 630384A4A1856964F899F6C4 /* KirokuSessionLiveActivity.swift */; };
 		DED6357362BCF4B61ACF65076BD05FDE /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67409ABB382975A15E2A13689AEBBF4A /* SettingsView.swift */; };
+		E738E68E7BBEA3C23FA5393B /* KirokuLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9535915F37EB86DD5CFF8125 /* KirokuLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		EF9D890B86812601ABFEC945C2E3E8C7 /* kirokuTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 588A590E6BED68E1F6FD0254E55C2F6C /* kirokuTests.m */; };
 		EFB7AA8916E578EFEB6F9665AF5AF9C7 /* Colors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49139152A47AFDA44AD894FFDC4658D1 /* Colors.swift */; };
+		F243724B34C5C9FB6F62F24D /* Pods_kiroku.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0478232408D4311F0113E613 /* Pods_kiroku.framework */; };
+		F47F8A41F5D448D71B54676D1D4404B1 /* Helpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1B02FACB14F5B45F97FCC201FB3AF24 /* Helpers.swift */; };
 		FB0000000000000000000001 /* WatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000001 /* WatchBridge.swift */; };
 		FB0000000000000000000002 /* WatchBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000002 /* WatchBridge.m */; };
 		FB0000000000000000000003 /* KirokuAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000003 /* KirokuAPI.swift */; };
 		FB0000000000000000000004 /* DrinkingSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000004 /* DrinkingSession.swift */; };
 		FB0000000000000000000005 /* PushID.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000005 /* PushID.swift */; };
+		FB0000000000000000000006 /* SessionConnectivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000006 /* SessionConnectivity.swift */; };
+		FB0000000000000000000007 /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000007 /* CredentialStore.swift */; };
 		FB0000000000000000000008 /* LiveSessionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000008 /* LiveSessionController.swift */; };
 		FB0000000000000000000009 /* LiveUpdateCoalescer.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000009 /* LiveUpdateCoalescer.swift */; };
 		FB000000000000000000000A /* SessionOp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000A /* SessionOp.swift */; };
 		FB000000000000000000000B /* SessionOpOutbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000B /* SessionOpOutbox.swift */; };
 		FB000000000000000000000C /* SessionOpStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000C /* SessionOpStore.swift */; };
-		FB0000000000000000000006 /* SessionConnectivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000006 /* SessionConnectivity.swift */; };
-		FB0000000000000000000007 /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000007 /* CredentialStore.swift */; };
-		F243724B34C5C9FB6F62F24D /* Pods_kiroku.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0478232408D4311F0113E613 /* Pods_kiroku.framework */; };
-		F47F8A41F5D448D71B54676D1D4404B1 /* Helpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1B02FACB14F5B45F97FCC201FB3AF24 /* Helpers.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -87,6 +92,13 @@
 			remoteGlobalIDString = A0F368BFB24FC009055767B843B48D83;
 			remoteInfo = kiroku;
 		};
+		EF3952A7FFD154EA4217CDE7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D2A5813054ACA3B6901A52E154E07BC5 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AB101C10C92F4BE825F283AB;
+			remoteInfo = KirokuLiveActivity;
+		};
 		F3D7B2C73FADEBA793155B833E55028E /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = D2A5813054ACA3B6901A52E154E07BC5 /* Project object */;
@@ -108,6 +120,17 @@
 			name = "Embed Watch Content";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D333386D49558A7FA09F8D3C /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				E738E68E7BBEA3C23FA5393B /* KirokuLiveActivity.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -119,6 +142,7 @@
 		16F132D48386C9465215324CB11F83E1 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-kiroku-kirokuTests/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
 		1777A343F31D8EAE6EB90ABA5CC06332 /* ExpensifyNeue-Bold.otf */ = {isa = PBXFileReference; includeInIndex = 1; path = "ExpensifyNeue-Bold.otf"; sourceTree = "<group>"; };
 		1B6C89C296C5EE51CAEA9F599877E10F /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		1EED9C1E5B23DF4C13594B5B /* KirokuLiveActivityBundle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KirokuLiveActivityBundle.swift; sourceTree = "<group>"; };
 		21DD778E0182447ABC5084CA24728F34 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		23F8FAF4E5F3844745702042BF927A6B /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = kiroku/Images.xcassets; sourceTree = "<group>"; };
 		2807A7F093875785C9B9FD52DF99D726 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = kiroku/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -134,6 +158,7 @@
 		59EB5B53E419B901F61AE5C7 /* Pods-kiroku.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kiroku.debug.xcconfig"; path = "Target Support Files/Pods-kiroku/Pods-kiroku.debug.xcconfig"; sourceTree = "<group>"; };
 		5AFE612BFBD88D03D71A637ED725B1C6 /* Kiroku_Watch_AppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Kiroku_Watch_AppTests.swift; sourceTree = "<group>"; };
 		601DDAA52DC96A11298F6162BBD4AC76 /* ExpensifyNeue-BoldItalic.otf */ = {isa = PBXFileReference; includeInIndex = 1; path = "ExpensifyNeue-BoldItalic.otf"; sourceTree = "<group>"; };
+		630384A4A1856964F899F6C4 /* KirokuSessionLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KirokuSessionLiveActivity.swift; sourceTree = "<group>"; };
 		672DB160CC5BB29428AC67E4E2129203 /* InitialView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = InitialView.swift; sourceTree = "<group>"; };
 		67409ABB382975A15E2A13689AEBBF4A /* SettingsView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		685FF1D72D7A49104164E4BB3E1EE42F /* kirokuTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = kirokuTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -152,6 +177,7 @@
 		93B257D6B0C1E19861DCDBEDB8A5D721 /* BootSplash.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = BootSplash.storyboard; path = kiroku/BootSplash.storyboard; sourceTree = "<group>"; };
 		948CE50BEBF728B21C429B720A5CF721 /* ExpensifyNewKansas-MediumItalic.otf */ = {isa = PBXFileReference; includeInIndex = 1; path = "ExpensifyNewKansas-MediumItalic.otf"; sourceTree = "<group>"; };
 		94C048D5A45F93365BFB5AB6705DA84E /* StartSessionContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartSessionContent.swift; sourceTree = "<group>"; };
+		9535915F37EB86DD5CFF8125 /* KirokuLiveActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KirokuLiveActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		9CB1138976433A90E404C5076D2F5DEC /* Kiroku-Watch-App-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = "Kiroku-Watch-App-Info.plist"; sourceTree = "<group>"; };
 		9D2F7B1458F4F39F476FE5D6C1F84D9D /* Translate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Translate.swift; sourceTree = "<group>"; };
 		A06BB186516640617CA15C81 /* Pods-kiroku-kirokuTests.releaseadhoc.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kiroku-kirokuTests.releaseadhoc.xcconfig"; path = "Target Support Files/Pods-kiroku-kirokuTests/Pods-kiroku-kirokuTests.releaseadhoc.xcconfig"; sourceTree = "<group>"; };
@@ -168,6 +194,7 @@
 		C059EE2894D532293F09611A /* Pods-kiroku.releaseadhoc.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kiroku.releaseadhoc.xcconfig"; path = "Target Support Files/Pods-kiroku/Pods-kiroku.releaseadhoc.xcconfig"; sourceTree = "<group>"; };
 		D17B18F000F10331F3702AFEF2670158 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = ../kiroku/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		D2D1660AACDD2EEC4E1E4B90 /* Pods-kiroku-kirokuTests.releasedevelopment.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kiroku-kirokuTests.releasedevelopment.xcconfig"; path = "Target Support Files/Pods-kiroku-kirokuTests/Pods-kiroku-kirokuTests.releasedevelopment.xcconfig"; sourceTree = "<group>"; };
+		D3B90C1806C9B45FE22B8DB9 /* KirokuSessionAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KirokuSessionAttributes.swift; sourceTree = "<group>"; };
 		D422A071D2C62729340DCD75 /* Pods-kiroku.releaseproduction.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kiroku.releaseproduction.xcconfig"; path = "Target Support Files/Pods-kiroku/Pods-kiroku.releaseproduction.xcconfig"; sourceTree = "<group>"; };
 		D47B26BF08817FECABEB2EE7 /* Pods-kiroku-kirokuTests.releaseproduction.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kiroku-kirokuTests.releaseproduction.xcconfig"; path = "Target Support Files/Pods-kiroku-kirokuTests/Pods-kiroku-kirokuTests.releaseproduction.xcconfig"; sourceTree = "<group>"; };
 		DA84EB4D89EE659667E5AE7A7E79CEDE /* SessionTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionTabView.swift; sourceTree = "<group>"; };
@@ -180,23 +207,31 @@
 		F90E4662CD4C73E9774EEA208AAE068D /* Kiroku_Watch_AppUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Kiroku_Watch_AppUITests.swift; sourceTree = "<group>"; };
 		FA0000000000000000000001 /* WatchBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = WatchBridge.swift; path = kiroku/WatchBridge.swift; sourceTree = "<group>"; };
 		FA0000000000000000000002 /* WatchBridge.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = WatchBridge.m; path = kiroku/WatchBridge.m; sourceTree = "<group>"; };
-		FA0000000000000000000003 /* KirokuAPI.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = KirokuAPI.swift; path = "KirokuWatchCore/Sources/KirokuWatchCore/KirokuAPI.swift"; sourceTree = SOURCE_ROOT; };
-		FA0000000000000000000004 /* DrinkingSession.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = DrinkingSession.swift; path = "KirokuWatchCore/Sources/KirokuWatchCore/DrinkingSession.swift"; sourceTree = SOURCE_ROOT; };
-		FA0000000000000000000005 /* PushID.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = PushID.swift; path = "KirokuWatchCore/Sources/KirokuWatchCore/PushID.swift"; sourceTree = SOURCE_ROOT; };
-		FA0000000000000000000008 /* LiveSessionController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = LiveSessionController.swift; path = "KirokuWatchCore/Sources/KirokuWatchCore/LiveSessionController.swift"; sourceTree = SOURCE_ROOT; };
-		FA0000000000000000000009 /* LiveUpdateCoalescer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = LiveUpdateCoalescer.swift; path = "KirokuWatchCore/Sources/KirokuWatchCore/LiveUpdateCoalescer.swift"; sourceTree = SOURCE_ROOT; };
-		FA000000000000000000000A /* SessionOp.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SessionOp.swift; path = "KirokuWatchCore/Sources/KirokuWatchCore/SessionOp.swift"; sourceTree = SOURCE_ROOT; };
-		FA000000000000000000000B /* SessionOpOutbox.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SessionOpOutbox.swift; path = "KirokuWatchCore/Sources/KirokuWatchCore/SessionOpOutbox.swift"; sourceTree = SOURCE_ROOT; };
-		FA000000000000000000000C /* SessionOpStore.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SessionOpStore.swift; sourceTree = "<group>"; };
+		FA0000000000000000000003 /* KirokuAPI.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = KirokuAPI.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/KirokuAPI.swift; sourceTree = SOURCE_ROOT; };
+		FA0000000000000000000004 /* DrinkingSession.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = DrinkingSession.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/DrinkingSession.swift; sourceTree = SOURCE_ROOT; };
+		FA0000000000000000000005 /* PushID.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = PushID.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/PushID.swift; sourceTree = SOURCE_ROOT; };
 		FA0000000000000000000006 /* SessionConnectivity.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SessionConnectivity.swift; sourceTree = "<group>"; };
 		FA0000000000000000000007 /* CredentialStore.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CredentialStore.swift; sourceTree = "<group>"; };
+		FA0000000000000000000008 /* LiveSessionController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = LiveSessionController.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/LiveSessionController.swift; sourceTree = SOURCE_ROOT; };
+		FA0000000000000000000009 /* LiveUpdateCoalescer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = LiveUpdateCoalescer.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/LiveUpdateCoalescer.swift; sourceTree = SOURCE_ROOT; };
+		FA000000000000000000000A /* SessionOp.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SessionOp.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/SessionOp.swift; sourceTree = SOURCE_ROOT; };
+		FA000000000000000000000B /* SessionOpOutbox.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SessionOpOutbox.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/SessionOpOutbox.swift; sourceTree = SOURCE_ROOT; };
+		FA000000000000000000000C /* SessionOpStore.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SessionOpStore.swift; sourceTree = "<group>"; };
 		FC94F72FE31465CA8BCABD916FE6A2C6 /* RCTBootSplash.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = RCTBootSplash.mm; path = kiroku/RCTBootSplash.mm; sourceTree = "<group>"; };
 		FCBF9C1AD1D6D46631D118FD0EFF49A8 /* ExpensifyNeue-Regular.otf */ = {isa = PBXFileReference; includeInIndex = 1; path = "ExpensifyNeue-Regular.otf"; sourceTree = "<group>"; };
 		FCC932AE708BEAD1D1F250D3CC3196F3 /* Kiroku Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Kiroku Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		FFEC9DF30131879115F541F3 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		FFFCFA9FBD0D2BA0F2B2FC4FADD17836 /* ExpensifyMono-Regular.otf */ = {isa = PBXFileReference; includeInIndex = 1; path = "ExpensifyMono-Regular.otf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		13C706190C3FF76EC4F11029 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		33C02F89EDC8CE841BA11563CBE7B138 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -267,6 +302,18 @@
 				D47B26BF08817FECABEB2EE7 /* Pods-kiroku-kirokuTests.releaseproduction.xcconfig */,
 			);
 			path = Pods;
+			sourceTree = "<group>";
+		};
+		1D5B49F2B0454865E0D71A8C /* KirokuLiveActivity */ = {
+			isa = PBXGroup;
+			children = (
+				1EED9C1E5B23DF4C13594B5B /* KirokuLiveActivityBundle.swift */,
+				630384A4A1856964F899F6C4 /* KirokuSessionLiveActivity.swift */,
+				D3B90C1806C9B45FE22B8DB9 /* KirokuSessionAttributes.swift */,
+				FFEC9DF30131879115F541F3 /* Info.plist */,
+			);
+			name = KirokuLiveActivity;
+			path = KirokuLiveActivity;
 			sourceTree = "<group>";
 		};
 		28FD904D0E0DADA6DA8CDD6EC955C49F /* ExpoModulesProviders */ = {
@@ -403,30 +450,6 @@
 			path = "Kiroku Watch App";
 			sourceTree = "<group>";
 		};
-		FC0000000000000000000001 /* Connectivity */ = {
-			isa = PBXGroup;
-			children = (
-				FA0000000000000000000007 /* CredentialStore.swift */,
-				FA000000000000000000000C /* SessionOpStore.swift */,
-				FA0000000000000000000006 /* SessionConnectivity.swift */,
-			);
-			path = Connectivity;
-			sourceTree = "<group>";
-		};
-		FC0000000000000000000002 /* KirokuWatchCore */ = {
-			isa = PBXGroup;
-			children = (
-				FA0000000000000000000004 /* DrinkingSession.swift */,
-				FA0000000000000000000003 /* KirokuAPI.swift */,
-				FA0000000000000000000005 /* PushID.swift */,
-				FA0000000000000000000008 /* LiveSessionController.swift */,
-				FA0000000000000000000009 /* LiveUpdateCoalescer.swift */,
-				FA000000000000000000000A /* SessionOp.swift */,
-				FA000000000000000000000B /* SessionOpOutbox.swift */,
-			);
-			name = KirokuWatchCore;
-			sourceTree = "<group>";
-		};
 		D04E6F991354770904E61C4565FB8BC4 /* Supporting Files */ = {
 			isa = PBXGroup;
 			children = (
@@ -458,6 +481,7 @@
 				579905A8BB8DCE18E94D427DC261E8D3 /* Kiroku Watch AppUITests.xctest */,
 				BB25A7D871D3CF6578C3E000FCCE4D70 /* kiroku.app */,
 				685FF1D72D7A49104164E4BB3E1EE42F /* kirokuTests.xctest */,
+				9535915F37EB86DD5CFF8125 /* KirokuLiveActivity.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -478,6 +502,30 @@
 			path = kiroku/Fonts;
 			sourceTree = "<group>";
 		};
+		FC0000000000000000000001 /* Connectivity */ = {
+			isa = PBXGroup;
+			children = (
+				FA0000000000000000000007 /* CredentialStore.swift */,
+				FA000000000000000000000C /* SessionOpStore.swift */,
+				FA0000000000000000000006 /* SessionConnectivity.swift */,
+			);
+			path = Connectivity;
+			sourceTree = "<group>";
+		};
+		FC0000000000000000000002 /* KirokuWatchCore */ = {
+			isa = PBXGroup;
+			children = (
+				FA0000000000000000000004 /* DrinkingSession.swift */,
+				FA0000000000000000000003 /* KirokuAPI.swift */,
+				FA0000000000000000000005 /* PushID.swift */,
+				FA0000000000000000000008 /* LiveSessionController.swift */,
+				FA0000000000000000000009 /* LiveUpdateCoalescer.swift */,
+				FA000000000000000000000A /* SessionOp.swift */,
+				FA000000000000000000000B /* SessionOpOutbox.swift */,
+			);
+			name = KirokuWatchCore;
+			sourceTree = "<group>";
+		};
 		FD071299D960BEEF67562C6236225476 = {
 			isa = PBXGroup;
 			children = (
@@ -492,6 +540,7 @@
 				4067ED857C908ED36A15A7A90DA27989 /* kiroku */,
 				06C4DCA3C5D22106DA115FD361AC0880 /* kirokuTests */,
 				2807A7F093875785C9B9FD52DF99D726 /* PrivacyInfo.xcprivacy */,
+				1D5B49F2B0454865E0D71A8C /* KirokuLiveActivity */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -565,6 +614,7 @@
 				B9F8269ED055C5C64E7601A97DC265CB /* Resources */,
 				A93D5E4D4B3C14C35A07B0AB64D8AFE8 /* [User] Copy GoogleService-Info.plist */,
 				99C9732089753FE060B2B9AB /* Embed Watch Content */,
+				D333386D49558A7FA09F8D3C /* Embed Foundation Extensions */,
 				F3EDCA035BBAB0CF568F51A01F8CD5C4 /* Bundle React Native code and images */,
 				D30FCE1E350F4965931BD17D /* [CP] Embed Pods Frameworks */,
 				F4913D0151294198FC1A8191 /* [CP] Copy Pods Resources */,
@@ -575,11 +625,29 @@
 			);
 			dependencies = (
 				99914CCF269EA90978B1A36F /* PBXTargetDependency */,
+				42633D465C7A4EE3E81292AA /* PBXTargetDependency */,
 			);
 			name = kiroku;
 			productName = kiroku;
 			productReference = BB25A7D871D3CF6578C3E000FCCE4D70 /* kiroku.app */;
 			productType = "com.apple.product-type.application";
+		};
+		AB101C10C92F4BE825F283AB /* KirokuLiveActivity */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0719655FAFF801C55BF861D9 /* Build configuration list for PBXNativeTarget "KirokuLiveActivity" */;
+			buildPhases = (
+				98302E3D0D868C1ED2B0A914 /* Sources */,
+				13C706190C3FF76EC4F11029 /* Frameworks */,
+				5CB608C9974A91C0771E0EF2 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = KirokuLiveActivity;
+			productName = KirokuLiveActivity;
+			productReference = 9535915F37EB86DD5CFF8125 /* KirokuLiveActivity.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		AC36C12117F334B91F614CAA26EE1E57 /* kirokuTests */ = {
 			isa = PBXNativeTarget;
@@ -633,7 +701,7 @@
 					};
 				};
 			};
-			buildConfigurationList = D33A8A289F34EFB01B84D4B29B1ABA60 /* Build configuration list for PBXProject "kiroku" */;
+			buildConfigurationList = D33A8A289F34EFB01B84D4B29B1ABA60 /* Build configuration list for PBXProject "x" */;
 			compatibilityVersion = "Xcode 12.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
@@ -651,12 +719,20 @@
 				1821A5F349D591C181E1BE15261F44F4 /* Kiroku Watch App */,
 				4ABA158997A49FE2D5F2DF38FC33EDA2 /* Kiroku Watch AppTests */,
 				2BFAB10152AABFA9CA34A99939C5C2AF /* Kiroku Watch AppUITests */,
+				AB101C10C92F4BE825F283AB /* KirokuLiveActivity */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		0F472666BE7659B93E2A0A67489D9220 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5CB608C9974A91C0771E0EF2 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -939,6 +1015,7 @@
 				2FC41EC86A043DE6B063268BD4EF74ED /* RCTBootSplash.mm in Sources */,
 				FB0000000000000000000001 /* WatchBridge.swift in Sources */,
 				FB0000000000000000000002 /* WatchBridge.m in Sources */,
+				A36277CFBECD3D6AD71E34BD /* KirokuSessionAttributes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -979,6 +1056,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		98302E3D0D868C1ED2B0A914 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				03CEA9FEF1F3434FBDD8BC6F /* KirokuLiveActivityBundle.swift in Sources */,
+				DB719C16F477F9E30009910C /* KirokuSessionLiveActivity.swift in Sources */,
+				C586F1A3E490B60ADB2A796A /* KirokuSessionAttributes.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A93E8CBD17A498532401C194C407014E /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -1012,6 +1099,12 @@
 			isa = PBXTargetDependency;
 			target = 1821A5F349D591C181E1BE15261F44F4 /* Kiroku Watch App */;
 			targetProxy = 169CAF2FC7928E2A3D283E5CCDCA4622 /* PBXContainerItemProxy */;
+		};
+		42633D465C7A4EE3E81292AA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = KirokuLiveActivity;
+			target = AB101C10C92F4BE825F283AB /* KirokuLiveActivity */;
+			targetProxy = EF3952A7FFD154EA4217CDE7 /* PBXContainerItemProxy */;
 		};
 		99914CCF269EA90978B1A36F /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -1197,7 +1290,7 @@
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = "com.kiroku.app.$(PRODUCT_NAME:rfc1034identifier)";
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = "com.kiroku.app";
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = com.kiroku.app;
 				PRODUCT_NAME = kiroku;
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = Kiroku;
 				SWIFT_OBJC_BRIDGING_HEADER = "kiroku-Bridging-Header.h";
@@ -1270,7 +1363,7 @@
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
 				PRODUCT_BUNDLE_IDENTIFIER = "com.kiroku.app.$(PRODUCT_NAME:rfc1034identifier)";
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = "com.kiroku.app.adhoc";
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = com.kiroku.app.adhoc;
 				PRODUCT_NAME = kiroku;
 				SWIFT_OBJC_BRIDGING_HEADER = "kiroku-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -1293,7 +1386,7 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CODE_SIGN_IDENTITY = "Apple Distribution: Petr Cala (L357YP9W28)";
 				CODE_SIGN_STYLE = Manual;
-				COMPANION_IDENTIFIER = "com.kiroku.app.adhoc";
+				COMPANION_IDENTIFIER = com.kiroku.app.adhoc;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
@@ -1314,7 +1407,7 @@
 				MARKETING_VERSION = 0.0.1;
 				MTL_FAST_MATH = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.kiroku.app.adhoc.watchkitapp";
+				PRODUCT_BUNDLE_IDENTIFIER = com.kiroku.app.adhoc.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=watchos*]" = KirokuWatch_AdHoc;
@@ -1371,7 +1464,7 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CODE_SIGN_IDENTITY = "Apple Development: Petr Cala (8438795N2U)";
 				CODE_SIGN_STYLE = Manual;
-				COMPANION_IDENTIFIER = "com.kiroku.app.adhoc";
+				COMPANION_IDENTIFIER = com.kiroku.app.adhoc;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_ASSET_PATHS = "";
@@ -1392,7 +1485,7 @@
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.kiroku.app.adhoc.watchkitapp";
+				PRODUCT_BUNDLE_IDENTIFIER = com.kiroku.app.adhoc.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SDKROOT = watchos;
@@ -1565,7 +1658,7 @@
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
 				PRODUCT_BUNDLE_IDENTIFIER = "com.kiroku.app.$(PRODUCT_NAME:rfc1034identifier)";
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = "com.kiroku.app";
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = com.kiroku.app;
 				PRODUCT_NAME = kiroku;
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = Kiroku_Development;
 				SWIFT_OBJC_BRIDGING_HEADER = "kiroku-Bridging-Header.h";
@@ -1719,6 +1812,42 @@
 			};
 			name = ReleaseProduction;
 		};
+		52D989BCA675DAA40F9C3726 /* ReleaseProduction */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CODE_SIGN_IDENTITY = "Apple Distribution: Petr Cala (L357YP9W28)";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = L357YP9W28;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KirokuLiveActivity/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kiroku.app.LiveActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = KirokuLiveActivity;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = ReleaseProduction;
+		};
 		58BF1D09C4D844A439E313CCA833CBDC /* ReleaseProduction */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1751,6 +1880,41 @@
 			};
 			name = ReleaseProduction;
 		};
+		61505842CB19F337171F5D83 /* DebugAdHoc */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = L357YP9W28;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KirokuLiveActivity/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kiroku.app.adhoc.LiveActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = DebugAdHoc;
+		};
 		692CD12082DDDD205B480E167CE902DF /* DebugDevelopment */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = A2AB90D44A77A9D4126AE472 /* Pods-kiroku.debugdevelopment.xcconfig */;
@@ -1780,7 +1944,7 @@
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
 				PRODUCT_BUNDLE_IDENTIFIER = "com.kiroku.app.$(PRODUCT_NAME:rfc1034identifier)";
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = "com.kiroku.app";
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = com.kiroku.app;
 				PRODUCT_NAME = kiroku;
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = Kiroku_Development;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
@@ -1832,7 +1996,7 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CODE_SIGN_IDENTITY = "Apple Development: Petr Cala (8438795N2U)";
 				CODE_SIGN_STYLE = Manual;
-				COMPANION_IDENTIFIER = "com.kiroku.app";
+				COMPANION_IDENTIFIER = com.kiroku.app;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_ASSET_PATHS = "";
@@ -1853,7 +2017,7 @@
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.kiroku.app.watchkitapp";
+				PRODUCT_BUNDLE_IDENTIFIER = com.kiroku.app.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=watchos*]" = KirokuWatch_Development;
@@ -1882,7 +2046,7 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CODE_SIGN_IDENTITY = "Apple Development: Petr Cala (8438795N2U)";
 				CODE_SIGN_STYLE = Manual;
-				COMPANION_IDENTIFIER = "com.kiroku.app";
+				COMPANION_IDENTIFIER = com.kiroku.app;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_ASSET_PATHS = "";
@@ -1903,7 +2067,7 @@
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.kiroku.app.watchkitapp";
+				PRODUCT_BUNDLE_IDENTIFIER = com.kiroku.app.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=watchos*]" = KirokuWatch_Development;
@@ -1946,7 +2110,7 @@
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = "com.kiroku.app.$(PRODUCT_NAME:rfc1034identifier)";
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = "com.kiroku.app";
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = com.kiroku.app;
 				PRODUCT_NAME = kiroku;
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = Kiroku;
 				SWIFT_OBJC_BRIDGING_HEADER = "kiroku-Bridging-Header.h";
@@ -2083,7 +2247,7 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CODE_SIGN_IDENTITY = "Apple Distribution: Petr Cala (L357YP9W28)";
 				CODE_SIGN_STYLE = Manual;
-				COMPANION_IDENTIFIER = "com.kiroku.app";
+				COMPANION_IDENTIFIER = com.kiroku.app;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
@@ -2104,7 +2268,7 @@
 				MARKETING_VERSION = 0.0.1;
 				MTL_FAST_MATH = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.kiroku.app.watchkitapp";
+				PRODUCT_BUNDLE_IDENTIFIER = com.kiroku.app.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=watchos*]" = KirokuWatch;
@@ -2293,7 +2457,7 @@
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = "com.kiroku.app.$(PRODUCT_NAME:rfc1034identifier)";
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = "com.kiroku.app";
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = com.kiroku.app;
 				PRODUCT_NAME = kiroku;
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = Kiroku;
 				SWIFT_OBJC_BRIDGING_HEADER = "kiroku-Bridging-Header.h";
@@ -2316,7 +2480,7 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CODE_SIGN_IDENTITY = "Apple Distribution: Petr Cala (L357YP9W28)";
 				CODE_SIGN_STYLE = Manual;
-				COMPANION_IDENTIFIER = "com.kiroku.app";
+				COMPANION_IDENTIFIER = com.kiroku.app;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
@@ -2337,7 +2501,7 @@
 				MARKETING_VERSION = 0.0.1;
 				MTL_FAST_MATH = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.kiroku.app.watchkitapp";
+				PRODUCT_BUNDLE_IDENTIFIER = com.kiroku.app.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=watchos*]" = KirokuWatch;
@@ -2349,6 +2513,41 @@
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
 			};
 			name = ReleaseDevelopment;
+		};
+		9C89706A3FCE256BB75B95A7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = L357YP9W28;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KirokuLiveActivity/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kiroku.app.LiveActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
 		};
 		9EF4FFD3E14E45631A820B30A26E3A4E /* DebugDevelopment */ = {
 			isa = XCBuildConfiguration;
@@ -2364,7 +2563,7 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CODE_SIGN_IDENTITY = "Apple Development: Petr Cala (8438795N2U)";
 				CODE_SIGN_STYLE = Manual;
-				COMPANION_IDENTIFIER = "com.kiroku.app";
+				COMPANION_IDENTIFIER = com.kiroku.app;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_ASSET_PATHS = "";
@@ -2385,7 +2584,7 @@
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.kiroku.app.watchkitapp";
+				PRODUCT_BUNDLE_IDENTIFIER = com.kiroku.app.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=watchos*]" = KirokuWatch_Development;
@@ -2720,7 +2919,7 @@
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = "com.kiroku.app.$(PRODUCT_NAME:rfc1034identifier)";
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = "com.kiroku.app.adhoc";
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = com.kiroku.app.adhoc;
 				PRODUCT_NAME = kiroku;
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = Kiroku_AdHoc;
 				SWIFT_OBJC_BRIDGING_HEADER = "kiroku-Bridging-Header.h";
@@ -2761,6 +2960,42 @@
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
 			};
 			name = Release;
+		};
+		BFB634052C3889512C8D8E22 /* ReleaseDevelopment */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CODE_SIGN_IDENTITY = "Apple Distribution: Petr Cala (L357YP9W28)";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = L357YP9W28;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KirokuLiveActivity/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kiroku.app.LiveActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = KirokuLiveActivity;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = ReleaseDevelopment;
 		};
 		C4CD6B36C91C3179C4F78ECEA974B6F0 /* DebugDevelopment */ = {
 			isa = XCBuildConfiguration;
@@ -2906,7 +3141,7 @@
 				);
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_DEBUG";
 				PRODUCT_BUNDLE_IDENTIFIER = "com.kiroku.app.$(PRODUCT_NAME:rfc1034identifier)";
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = "com.kiroku.app";
+				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = com.kiroku.app;
 				PRODUCT_NAME = kiroku;
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = Kiroku_Development;
 				SWIFT_OBJC_BRIDGING_HEADER = "kiroku-Bridging-Header.h";
@@ -3080,7 +3315,7 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CODE_SIGN_IDENTITY = "Apple Distribution: Petr Cala (L357YP9W28)";
 				CODE_SIGN_STYLE = Manual;
-				COMPANION_IDENTIFIER = "com.kiroku.app";
+				COMPANION_IDENTIFIER = com.kiroku.app;
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
@@ -3101,7 +3336,7 @@
 				MARKETING_VERSION = 0.0.1;
 				MTL_FAST_MATH = YES;
 				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
-				PRODUCT_BUNDLE_IDENTIFIER = "com.kiroku.app.watchkitapp";
+				PRODUCT_BUNDLE_IDENTIFIER = com.kiroku.app.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=watchos*]" = KirokuWatch;
@@ -3144,6 +3379,41 @@
 			};
 			name = DebugAdHoc;
 		};
+		DE30D08BDF4A59960B2D7611 /* DebugDevelopment */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = L357YP9W28;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KirokuLiveActivity/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kiroku.app.LiveActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = DebugDevelopment;
+		};
 		E11A28D6742DAFBAF086D9A36EC332AC /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -3178,6 +3448,42 @@
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
 			};
 			name = Debug;
+		};
+		E14D1160A24D55FA3339124C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CODE_SIGN_IDENTITY = "Apple Distribution: Petr Cala (L357YP9W28)";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = L357YP9W28;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KirokuLiveActivity/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kiroku.app.LiveActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = KirokuLiveActivity;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
 		};
 		E50B8D847311A688DC1E6B026996C4C0 /* ReleaseDevelopment */ = {
 			isa = XCBuildConfiguration;
@@ -3356,6 +3662,41 @@
 			};
 			name = DebugAdHoc;
 		};
+		F57DD8D518A2ECA705139819 /* DebugProduction */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = L357YP9W28;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KirokuLiveActivity/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kiroku.app.LiveActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = DebugProduction;
+		};
 		F59338298E92C020428E267BF46D68E7 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -3388,9 +3729,60 @@
 			};
 			name = Release;
 		};
+		FBE6C4B1D8BE1651A084E52A /* ReleaseAdHoc */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CODE_SIGN_IDENTITY = "Apple Distribution: Petr Cala (L357YP9W28)";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = L357YP9W28;
+				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KirokuLiveActivity/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kiroku.app.adhoc.LiveActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = KirokuLiveActivity_AdHoc;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = ReleaseAdHoc;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		0719655FAFF801C55BF861D9 /* Build configuration list for PBXNativeTarget "KirokuLiveActivity" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E14D1160A24D55FA3339124C /* Release */,
+				9C89706A3FCE256BB75B95A7 /* Debug */,
+				61505842CB19F337171F5D83 /* DebugAdHoc */,
+				F57DD8D518A2ECA705139819 /* DebugProduction */,
+				DE30D08BDF4A59960B2D7611 /* DebugDevelopment */,
+				FBE6C4B1D8BE1651A084E52A /* ReleaseAdHoc */,
+				BFB634052C3889512C8D8E22 /* ReleaseDevelopment */,
+				52D989BCA675DAA40F9C3726 /* ReleaseProduction */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		15336BC6CCD5CA0D6CBF0EB63D1E57DC /* Build configuration list for PBXNativeTarget "kirokuTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -3451,7 +3843,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		D33A8A289F34EFB01B84D4B29B1ABA60 /* Build configuration list for PBXProject "kiroku" */ = {
+		D33A8A289F34EFB01B84D4B29B1ABA60 /* Build configuration list for PBXProject "x" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				D4BB80F1B7E9516DCFC1557BEADB98C3 /* Debug */,
