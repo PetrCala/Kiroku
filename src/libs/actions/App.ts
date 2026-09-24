@@ -10,7 +10,9 @@ import type {
   ReconnectAppParams,
 } from '@libs/API/parameters';
 import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
+import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import getCurrentUrl from '@libs/Navigation/currentUrl';
+import * as SessionWindow from '@libs/SessionWindow';
 import Navigation from '@libs/Navigation/Navigation';
 import setCalendarLocale from '@libs/setCalendarLocale';
 import type CONST from '@src/CONST';
@@ -219,8 +221,18 @@ function resetBootstrapStateForColdLaunch(): void {
  * Fetches data needed for app initialization
  */
 function openApp() {
+  // Window the sessions snapshot (RFC §10): the calendar and the feed widen
+  // on demand from there, so app open stops shipping the whole history. The
+  // floor is noted before the request so a screen mounting meanwhile does not
+  // fetch the same window a second time.
+  const uid = getFirebaseAuth().currentUser?.uid;
+  const sessionsFrom = SessionWindow.getSnapshotSessionsFrom(uid);
+  if (uid) {
+    SessionWindow.noteSnapshotWindow(uid, sessionsFrom);
+  }
   const params: OpenAppParams = {
     enablePriorityModeFilter: true,
+    sessionsFrom,
   };
   // One open at a time in the queue. An app launched offline queues its open
   // and cannot send it; without this, every further offline launch stacked
@@ -247,7 +259,15 @@ function reconnectApp(updateIDFrom: OnyxEntry<number> = 0) {
   console.debug(
     `[OnyxUpdates] App reconnecting with updateIDFrom: ${updateIDFrom}`,
   );
-  const params: ReconnectAppParams = {};
+  // A full re-baseline replaces the sessions snapshot, so ask for at least
+  // what this device already holds (never shallower than the boot window).
+  // Ignored by the server on an incremental catch-up.
+  const uid = getFirebaseAuth().currentUser?.uid;
+  const sessionsFrom = SessionWindow.getSnapshotSessionsFrom(uid);
+  if (uid) {
+    SessionWindow.noteSnapshotWindow(uid, sessionsFrom);
+  }
+  const params: ReconnectAppParams = {sessionsFrom};
 
   // Include the update IDs when reconnecting so that the server can send incremental updates if they are available.
   // Otherwise, a full set of app data will be returned.
@@ -277,7 +297,12 @@ function reconnectApp(updateIDFrom: OnyxEntry<number> = 0) {
 function finalReconnectAppAfterActivatingReliableUpdates(): Promise<void | OnyxTypes.Response> {
   console.debug(`[OnyxUpdates] Executing last reconnect app with promise`);
 
-  const params: ReconnectAppParams = {};
+  const uid = getFirebaseAuth().currentUser?.uid;
+  const sessionsFrom = SessionWindow.getSnapshotSessionsFrom(uid);
+  if (uid) {
+    SessionWindow.noteSnapshotWindow(uid, sessionsFrom);
+  }
+  const params: ReconnectAppParams = {sessionsFrom};
 
   // It is SUPER BAD FORM to return promises from action methods.
   // DO NOT FOLLOW THIS PATTERN!!!!!
