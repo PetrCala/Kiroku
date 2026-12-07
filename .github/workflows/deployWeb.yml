@@ -224,7 +224,10 @@ jobs:
   playwright:
     name: Playwright web smoke
     needs: [deployPreview]
-    # Pinned: Playwright has no Chromium build for ubuntu-latest (26.04) yet.
+    # A named image, not ubuntu-latest: that label now means Ubuntu 26.04, which the locked
+    # @playwright/test 1.60.0 does not support, so `playwright install` exits 1 there.
+    # 1.61.0 is the first release that does; once the dependency is at or past it, this
+    # job and `playwrightStaging` can go back to ubuntu-latest.
     runs-on: ubuntu-24.04
     env:
       PULL_REQUEST_NUMBER: ${{ github.event.number || github.event.inputs.PULL_REQUEST_NUMBER }}
@@ -302,7 +305,7 @@ jobs:
     name: Playwright web smoke (staging)
     needs: [deployLive]
     if: ${{ github.event_name == 'push' && github.ref_name == 'staging' }}
-    # Pinned: Playwright has no Chromium build for ubuntu-latest (26.04) yet.
+    # Named image for the same reason as the `playwright` job above.
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
