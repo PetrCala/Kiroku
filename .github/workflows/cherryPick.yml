@@ -292,11 +292,15 @@ jobs:
 
   # After a production CP, bump staging to a higher PATCH version so it remains ahead of the
   # production/store version. This prevents store submission failures due to version conflicts.
+  # Dispatched as a separate run: a job that calls this file with `uses:` makes GitHub expand it
+  # recursively, which fails to parse past the called-workflow depth limit of 10.
   bumpStagingAfterProductionCP:
     needs: [validate, cherryPick]
     if: ${{ inputs.TARGET == 'production' && fromJSON(needs.validate.outputs.ACTOR_HAS_WRITE_ACCESS) && fromJSON(needs.validate.outputs.PR_IS_MERGED) && !fromJSON(needs.cherryPick.outputs.HAS_CONFLICTS || 'false') }}
-    uses: ./.github/workflows/cherryPick.yml
-    secrets: inherit
-    with:
-      TARGET: staging
-      PULL_REQUEST_URL: ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch a staging version bump
+        run: gh workflow run cherryPick.yml --repo "${{ github.repository }}" --ref "${{ github.event.repository.default_branch }}" -f TARGET=staging -f PULL_REQUEST_URL=
+        env:
+          # KirokuAdmin, so the dispatched run passes the write-access check in `validate`.
+          GITHUB_TOKEN: ${{ secrets.KIROKU_ADMIN_TOKEN }}
