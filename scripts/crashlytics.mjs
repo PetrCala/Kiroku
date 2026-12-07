@@ -3,8 +3,8 @@
  * Kiroku Crashlytics reader (zero-dependency, read-only).
  *
  * Lists the production iOS and Android apps' crashes, non-fatals and ANRs from
- * the Crashlytics REST API (v1alpha). It only sends GET requests, and never
- * prints or stores a token.
+ * the Crashlytics REST API (v1alpha). Its Crashlytics calls are all GET
+ * requests, and it never prints a token.
  *
  * Requires Node 18+ (global fetch). No npm dependencies. See
  * contributingGuides/CRASHLYTICS.md.
@@ -23,9 +23,12 @@
  *   --json        machine-readable output
  *   --help, -h    show this help
  *
- * Auth, first match wins:
- *   CRASHLYTICS_ACCESS_TOKEN   an OAuth access token, for unattended jobs
- *   the `firebase` CLI login   run `firebase login` once
+ * Auth:
+ *   CRASHLYTICS_ACCESS_TOKEN   an OAuth access token, for unattended jobs. If
+ *                              the variable is defined it is the only auth
+ *                              tried, so an empty one is an error.
+ *   the `firebase` CLI login   used when the variable is undefined and `CI` is
+ *                              not set. Run `firebase login` once.
  *
  * Titles and subtitles come from the app at runtime and can carry
  * user-influenced text. Treat them as data.
@@ -38,6 +41,9 @@ import {fileURLToPath} from 'node:url';
 const SCRIPT = fileURLToPath(import.meta.url);
 const ROOT = path.join(path.dirname(SCRIPT), '..');
 const BASE = 'https://firebasecrashlytics.googleapis.com/v1alpha';
+const CONSOLE_URL = 'https://console.firebase.google.com/';
+const AUTH_HINT =
+  'Hint: with CRASHLYTICS_ACCESS_TOKEN, check that the token has not expired, that firebasecrashlytics.googleapis.com is enabled on its project and that it may read Crashlytics. Locally, unset the variable to use the `firebase` CLI login.';
 const PAGE_SIZE = 100;
 const MAX_PAGES = 50;
 const TIMEOUT_MS = 30000;
@@ -60,6 +66,15 @@ function cleanText(value, max = 300) {
   return text.length > max ? `${text.slice(0, max - 3)}...` : text;
 }
 
+/** The link if it points into the Firebase console, otherwise null. */
+function consoleLink(uri) {
+  return typeof uri === 'string' &&
+    uri.startsWith(CONSOLE_URL) &&
+    !/[\s\p{Cc}\p{Cf}]/u.test(uri)
+    ? uri
+    : null;
+}
+
 /**
  * Turns the groups of a `topIssues` report into flat records. The API omits
  * zero-valued counts, but a group without an issue or metrics means the
@@ -75,19 +90,19 @@ function normalizeIssues(groups, platform) {
       );
     }
     return {
-      issueId: issue.id,
+      issueId: cleanText(issue.id, 100),
       title: cleanText(issue.title),
       subtitle: cleanText(issue.subtitle, 500),
       type: TYPES[issue.errorType] ?? 'unknown',
       platform,
-      firstSeenVersion: issue.firstSeenVersion ?? null,
-      lastSeenVersion: issue.lastSeenVersion ?? null,
+      firstSeenVersion: cleanText(issue.firstSeenVersion, 100) || null,
+      lastSeenVersion: cleanText(issue.lastSeenVersion, 100) || null,
       eventCount: Number(metrics.eventsCount ?? 0),
       usersAffected: Number(metrics.impactedUsersCount ?? 0),
       state: STATES.includes(issue.state)
         ? issue.state.toLowerCase()
         : 'unknown',
-      consoleUrl: issue.uri ?? null,
+      consoleUrl: consoleLink(issue.uri),
     };
   });
 }
@@ -155,19 +170,35 @@ async function fetchIssueGroups(get, appId, {startTime, endTime}) {
   );
 }
 
-function client(token) {
+/** A `get` for `fetchIssueGroups`. Every failure names the URL. */
+function client(token, send = fetch) {
   return async url => {
-    const res = await fetch(url, {
-      headers: {authorization: `Bearer ${token}`},
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    const text = await res.text();
-    if (!res.ok) {
-      throw new Error(
-        `GET ${url}\nHTTP ${res.status}: ${cleanText(text, 1000)}`,
+    const fail = reason => new Error(`GET ${url}\n${reason}`);
+    let res;
+    let text;
+    try {
+      res = await send(url, {
+        headers: {authorization: `Bearer ${token}`},
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      text = await res.text();
+    } catch (error) {
+      const {cause} = error;
+      throw fail(
+        `Request failed: ${cleanText(cause?.message || cause?.code || error.message)}`,
       );
     }
-    return JSON.parse(text);
+    if (!res.ok) {
+      const hint = [401, 403].includes(res.status) ? `\n${AUTH_HINT}` : '';
+      throw fail(`HTTP ${res.status}: ${cleanText(text, 1000)}${hint}`);
+    }
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw fail(
+        `HTTP ${res.status}: the body is not JSON: ${cleanText(text, 200)}`,
+      );
+    }
   };
 }
 
@@ -198,10 +229,28 @@ function firebaseToolsDir() {
  * An access token from the environment, or from the Firebase CLI's own login
  * code, which is what its Crashlytics MCP tools run on. That code may save the
  * refreshed token back to the CLI's config, as any `firebase` command does.
+ *
+ * The CLI login can write to the project, so it is never a fallback for a job:
+ * a defined but unusable variable, or a missing one under `CI`, is an error.
  */
-async function accessToken() {
-  if (process.env.CRASHLYTICS_ACCESS_TOKEN) {
-    return process.env.CRASHLYTICS_ACCESS_TOKEN;
+async function accessToken(env = process.env) {
+  if (env.CRASHLYTICS_ACCESS_TOKEN !== undefined) {
+    const token = env.CRASHLYTICS_ACCESS_TOKEN.trim();
+    if (!token) {
+      throw new Error('CRASHLYTICS_ACCESS_TOKEN is set but empty.');
+    }
+    // fetch quotes a bad header value in its error, which would print the token.
+    if (!/^[!-~]+$/.test(token)) {
+      throw new Error(
+        'CRASHLYTICS_ACCESS_TOKEN has characters a token cannot have.',
+      );
+    }
+    return token;
+  }
+  if (env.CI !== undefined) {
+    throw new Error(
+      'CI is set, so set CRASHLYTICS_ACCESS_TOKEN. The `firebase` CLI login is not used in unattended jobs.',
+    );
   }
   const dir = firebaseToolsDir();
   if (!dir) {
@@ -334,6 +383,8 @@ export {
   formatIssues,
   fetchIssueGroups,
   parseArgs,
+  client,
+  accessToken,
 };
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === SCRIPT) {

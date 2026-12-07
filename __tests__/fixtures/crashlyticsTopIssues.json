@@ -34,7 +34,7 @@
       ],
       "issue": {
         "id": "bbbb",
-        "title": "Handled\u001b[2J error\nfatal  ios  users 999‮",
+        "title": "Handled\u001b[2J error\nfatal  ios  users 999\u202e",
         "subtitle": "JavaScriptError - something a user typed",
         "errorType": "NON_FATAL",
         "firstSeenVersion": "1.3.0",
