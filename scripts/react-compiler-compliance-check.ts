@@ -8,6 +8,7 @@
  *   - `check-changed`    -- check files changed in a PR, enforce two rules:
  *       1. New files with components/hooks must compile
  *       2. Modified files must not regress (compiled on master -> must compile on PR)
+ *     `--offline` skips the git fetch and compares against the local origin/master.
  */
 import {transformSync} from '@babel/core';
 import fs from 'fs';
@@ -197,8 +198,12 @@ function checkFiles(inputs: string[], verbose: boolean): boolean {
 async function checkChangedFiles(
   remote: string,
   verbose: boolean,
+  shouldFetch: boolean,
 ): Promise<boolean> {
-  const mainBaseCommitHash = await Git.getMainBranchCommitHash(remote);
+  const mainBaseCommitHash = await Git.getMainBranchCommitHash(
+    remote,
+    shouldFetch,
+  );
   const changedFiles = await Git.getChangedFilesWithStatus(mainBaseCommitHash);
 
   const reactFiles = changedFiles.filter(
@@ -329,13 +334,17 @@ async function main() {
       verbose: {
         description: 'Show detailed output including skipped files',
       },
+      offline: {
+        description:
+          'Skip the git fetch and compare against the local base branch ref (only for "check-changed")',
+      },
     },
   });
 
   const {command} = cli.positionalArgs;
   const files = cli.positionalArgs.files as string[];
   const {remote} = cli.namedArgs;
-  const {verbose} = cli.flags;
+  const {verbose, offline} = cli.flags;
 
   let passed = false;
 
@@ -350,7 +359,7 @@ async function main() {
       passed = checkFiles(files, verbose);
       break;
     case 'check-changed':
-      passed = await checkChangedFiles(remote ?? 'origin', verbose);
+      passed = await checkChangedFiles(remote ?? 'origin', verbose, !offline);
       break;
     default:
       logError(`Unknown command: ${String(command)}`);

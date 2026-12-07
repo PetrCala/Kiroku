@@ -386,8 +386,13 @@ class Git {
    * In CI the base branch is provided via GITHUB_BASE_REF (falls back to `master`); the remote
    * branch tip is used directly to avoid shallow-clone merge-base issues. Locally we compute the
    * merge base between the base branch and HEAD, mirroring scripts/lintChanged.sh.
+   *
+   * Pass `shouldFetch = false` to skip the fetch and use the base branch ref as it is locally.
    */
-  static async getMainBranchCommitHash(remote?: string): Promise<string> {
+  static async getMainBranchCommitHash(
+    remote?: string,
+    shouldFetch = true,
+  ): Promise<string> {
     const baseRefName = GITHUB_BASE_REF ?? 'master';
 
     // Ensure the base branch ref is available before we diff against it.
@@ -398,7 +403,7 @@ class Git {
     // re-truncates the developer's full clone, which both breaks the
     // merge-base computation further down AND leaves `origin/<base>` grafted,
     // surfacing later as a phantom "diverged" `git status`.
-    if (IS_CI || remote) {
+    if (shouldFetch && (IS_CI || remote)) {
       const depthArg = IS_CI ? ' --depth=1' : '';
       await exec(
         `git fetch ${remote ?? 'origin'} ${baseRefName} --no-tags${depthArg}`,
