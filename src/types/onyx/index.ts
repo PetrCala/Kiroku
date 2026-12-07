@@ -88,6 +88,7 @@ import type SessionPlaceholder from './SessionPlaceholder';
 import type {SessionPlaceholderList} from './SessionPlaceholder';
 import type StartSession from './StartSession';
 import type StatisticsFilters from './StatisticsFilters';
+import type SubmissionContext from './SubmissionContext';
 import type {RangePreset} from './StatisticsFilters';
 import type UnconfirmedDays from './UnconfirmedDays';
 import type {UnconfirmedDaysList, UnconfirmedDayKey} from './UnconfirmedDays';
@@ -198,6 +199,7 @@ export type {
   RangePreset,
   StartSession,
   StatisticsFilters,
+  SubmissionContext,
   Theme,
   UnconfirmedDayKey,
   UnconfirmedDays,
