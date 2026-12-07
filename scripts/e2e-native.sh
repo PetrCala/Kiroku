@@ -8,7 +8,8 @@
 #
 # It never builds anything: no `pod install`, no native compile. With no
 # prebuilt app for the fingerprint it stops and prints the command that starts
-# the CI build.
+# the CI build (exit 3). On a Mac with less than 16 GB of memory it refuses to
+# start (exit 4): use the web suite there.
 #
 #   npm run test:e2e:native                              # every flow
 #   npm run test:e2e:native -- flows/cold_boot_home.yaml # one flow
@@ -34,8 +35,13 @@ LOCK="$CACHE/lock"
 LOCK_WAIT="${KIROKU_E2E_LOCK_WAIT:-1200}"
 HOLD_MINUTES="${KIROKU_E2E_HOLD_MINUTES:-20}"
 WORKFLOW="iosSimulatorBuild.yml"
+# Metro's transform workers take about 0.45 GB each while the first bundle is
+# built. Two keeps that bounded; more is faster on a machine with room.
+METRO_WORKERS="${KIROKU_E2E_METRO_WORKERS:-2}"
+MIN_RAM_GB=16
 KEEP_APPS=2
 EXIT_NO_APP=3
+EXIT_LOW_MEMORY=4
 
 MODE="test"
 REFETCH=false
@@ -46,7 +52,7 @@ for arg in "$@"; do
         --release) MODE=release ;;
         --refetch) REFETCH=true ;;
         -h | --help)
-            sed -n '3,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+            sed -n '3,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         -*)
@@ -72,6 +78,19 @@ elapsed() {
 
 if [ "$MODE" = release ]; then
     exec "$ROOT/scripts/e2e-native-held.sh" release
+fi
+
+# A booted simulator, Metro and Maestro don't fit in 8 GB next to anything else.
+# Measured on an 8 GB MacBook Air: swap went from 1 GB to 7 GB in nine minutes and
+# the first bundle never finished. Refuse instead of freezing the machine.
+ram_gb=$(($(sysctl -n hw.memsize 2>/dev/null || echo 0) / 1073741824))
+if [ "$ram_gb" -gt 0 ] && [ "$ram_gb" -lt "$MIN_RAM_GB" ] && [ "${KIROKU_E2E_ALLOW_LOW_MEMORY:-}" != 1 ]; then
+    {
+        echo "[e2e-native] This Mac has $ram_gb GB of memory. The simulator, Metro and Maestro together need a machine with $MIN_RAM_GB GB or more."
+        echo "[e2e-native] Use the web suite here: npm run test:e2e:web"
+        echo "[e2e-native] To run anyway: KIROKU_E2E_ALLOW_LOW_MEMORY=1 npm run test:e2e:native"
+    } >&2
+    exit "$EXIT_LOW_MEMORY"
 fi
 
 # --- The lock -----------------------------------------------------------------
@@ -272,7 +291,7 @@ if [ -n "$metro_listener" ]; then
 fi
 if [ -z "$metro_listener" ]; then
     # E2E_TESTING makes Metro resolve *.e2e.ts files (see metro.config.js).
-    E2E_TESTING=true NODE_OPTIONS=--max_old_space_size=8192 nohup npx react-native start --port "$METRO_PORT" --no-interactive >"$ARTIFACTS/metro.log" 2>&1 &
+    E2E_TESTING=true NODE_OPTIONS=--max_old_space_size=8192 nohup npx react-native start --port "$METRO_PORT" --max-workers "$METRO_WORKERS" --no-interactive >"$ARTIFACTS/metro.log" 2>&1 &
 fi
 curl -s -o /dev/null --retry 90 --retry-delay 2 --retry-connrefused "http://localhost:$METRO_PORT/status" ||
     fail "Metro did not start. See ${ARTIFACTS#"$ROOT"/}/metro.log"

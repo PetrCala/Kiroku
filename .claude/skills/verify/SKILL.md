@@ -1,25 +1,31 @@
 ---
 name: verify
-description: Check a change in the running Kiroku app before calling it done. Web through Playwright against the `npm run web` dev server, native through `npm run test:e2e:native` (Maestro on the iOS simulator with a CI-built app). Use when asked to verify, test end to end, smoke test or confirm a UI or flow change works, on web or on the native app.
+description: Check a change in the running Kiroku app before calling it done. The default is web, through Playwright against the `npm run web` dev server. Native, through `npm run test:e2e:native` (Maestro on the iOS simulator with a CI-built app), is only for what web can't show and only on a Mac with 16 GB of memory or more. Use when asked to verify, test end to end, smoke test or confirm a UI or flow change works.
 ---
 
 # Verify a change in the running app
 
-Unit tests and the type checker don't show whether a screen works. Pick the
-surface the change lives on, run the matching check, and report what ran and
-what it showed. If you couldn't run it, say so.
+Unit tests and the type checker don't show whether a screen works. Run the web
+check, add the native one only where the table says so and the machine can take
+it, and report what ran and what it showed. If you couldn't run something, say
+so.
 
 ## Which one
 
-| The change touches                                                                 | Run                      |
-| ---------------------------------------------------------------------------------- | ------------------------ |
-| Shared JS: screens, components, Onyx actions, API calls, copy                      | Web                      |
-| Boot and splash, the auth gate, native navigation or tabs, native modals, keyboard | Native                   |
-| A `.native.tsx` / `.ios.tsx` file, permissions, anything behind `Platform.OS`      | Native                   |
-| Native code or pods (`ios/`, `patches/`, native dependencies)                      | Native, after a CI build |
+Web is the default for every change. It's faster, needs no simulator, and it's
+the only E2E check a machine with 8 GB of memory can run.
 
-Web is the default: it's faster and needs no simulator. Run native when the
-change can't show up on web, or when asked to.
+| The change touches                                                                 | Run                                |
+| ---------------------------------------------------------------------------------- | ---------------------------------- |
+| Shared JS: screens, components, Onyx actions, API calls, copy                      | Web                                |
+| Boot and splash, the auth gate, native navigation or tabs, native modals, keyboard | Web, then native if the Mac allows |
+| A `.native.tsx` / `.ios.tsx` file, permissions, anything behind `Platform.OS`      | Native, if the Mac allows          |
+| Native code or pods (`ios/`, `patches/`, native dependencies)                      | Native, after a CI build           |
+
+"If the Mac allows" means 16 GB of memory or more; the native script refuses
+below that. On a smaller machine don't run it, don't override the refusal and
+don't ask for a simulator boot. Run web, and report the native-only part as not
+verified.
 
 ## Web
 
@@ -76,10 +82,12 @@ Non-zero exit means a flow failed; screenshots and logs are in
   `scripts/e2e-native-held.sh run flows/<name>.yaml` as often as needed, then
   `scripts/e2e-native-held.sh release`. Release as soon as you're done. A held
   simulator keeps about 2 GB.
-- **Where local native builds or simulator boots are restricted** (a low-memory
-  machine, a guard on the session), the boot is the user's call. Get everything
-  else ready first, ask once, do all the runs you need in that window and shut
-  the simulator down. Don't work around the restriction.
+- **Under 16 GB of memory** the script exits with code 4. Treat that as the
+  answer: an attempt on an 8 GB Mac drove swap to 7 GB before Metro's first
+  bundle was built, and had to be stopped. Use web and say what stayed
+  unverified.
+- **The flows haven't passed on a simulator yet.** The first run on a machine
+  that can take it will probably need selector fixes. Use `--hold` for those.
 
 ## Reporting
 

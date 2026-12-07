@@ -200,8 +200,8 @@ When asked to make a code change, deliver it as an open PR, not staged work. As 
 
 - **Unit Tests**: Jest with React Native Testing Library
 - **Performance Tests**: Reassure framework
-- **Web E2E (Playwright)**: smoke suite in `e2e/web`; iterate against the live `npm run web` dev server (hot reload, cached sign-in), not the ~30-min `deployWeb.yml` CI loop. See `e2e/web/README.md`.
-- **Native E2E (Maestro)**: `npm run test:e2e:native` runs the flows in `e2e/native` on the iOS simulator, using a simulator app built in CI (`iosSimulatorBuild.yml`) and this checkout's JS from Metro. It never builds the app locally; with no prebuilt app for the checkout it prints the command that starts the CI build. One simulator is shared by the whole machine through a lock. See `e2e/native/README.md`.
+- **Web E2E (Playwright)**: the default way to check a change end to end. Smoke suite in `e2e/web`; iterate against the live `npm run web` dev server (hot reload, cached sign-in), not the ~30-min `deployWeb.yml` CI loop. See `e2e/web/README.md`.
+- **Native E2E (Maestro)**: `npm run test:e2e:native` runs the flows in `e2e/native` on the iOS simulator, using a simulator app built in CI (`iosSimulatorBuild.yml`) and this checkout's JS from Metro. It never builds the app locally; with no prebuilt app for the checkout it prints the command that starts the CI build. One simulator is shared by the whole machine through a lock. It needs a Mac with 16 GB of memory or more and refuses to start below that; on a smaller machine use the web suite and report native-only behavior as not verified. The flows have not passed on a simulator yet. See `e2e/native/README.md`.
 - **Which check to run for a change**: the `verify` skill (`.claude/skills/verify/SKILL.md`).
 
 ## Special Considerations
@@ -252,7 +252,7 @@ npm run prettier
 # Testing
 npm run test
 
-# Native E2E on the iOS simulator (CI-built app, never a local build)
+# Native E2E on the iOS simulator (CI-built app, never a local build; needs 16 GB of memory)
 npm run test:e2e:native
 ```
 

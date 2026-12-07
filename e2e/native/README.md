@@ -20,8 +20,28 @@ npm run test:e2e:native -- --release                  # give a held simulator ba
 npm run test:e2e:native -- --refetch                  # download the app again
 ```
 
+## Read this first
+
+- **Web is the default E2E check.** Use the Playwright suite in [`../web`](../web)
+  for everything that shows up there. This suite is for what web can't see, on a
+  machine that can take it.
+- **It needs a Mac with 16 GB of memory or more.** The one attempt so far was on
+  an 8 GB MacBook Air: download 37 s, simulator boot 10 s, app install 146 s,
+  then Metro's first bundle next to the booted simulator took swap from 1 GB to
+  7 GB in nine minutes. The bundle never finished and the run was stopped. The
+  script now refuses to start below 16 GB (exit code 4;
+  `KIROKU_E2E_ALLOW_LOW_MEMORY=1` overrides it) and runs Metro with two
+  transform workers (`KIROKU_E2E_METRO_WORKERS`). 16 GB is a floor picked from
+  that one measurement. Nobody has run this on a 16 GB machine yet.
+- **The flows have not passed on a simulator yet.** They pass Maestro's syntax
+  check and were written against the app's testIDs and the web suite's page
+  objects, and the CI-built app installs on the simulator. No flow has been
+  executed, so expect selector fixes on the first real run (`--hold` is for
+  that, see below).
+
 ## What it needs
 
+- A Mac with 16 GB of memory or more.
 - Xcode with an iOS simulator runtime (the script creates an iPhone 17 simulator
   named `Kiroku E2E` the first time).
 - The [Maestro CLI](https://docs.maestro.dev/getting-started/installing-maestro)
@@ -187,8 +207,10 @@ other build:
 ## Limits
 
 - iOS only. Nothing builds or runs an Android emulator.
-- The flows run locally. No CI job runs them; a manually dispatched one on a
-  macOS runner is the natural next step if local simulator time gets scarce.
+- The flows run locally. No CI job runs them. A manually dispatched one on a
+  macOS runner is the natural next step, and the only way to run them from a
+  machine under 16 GB. The `E2E_TEST_EMAIL` and `E2E_TEST_PASSWORD` repo secrets
+  it would need already exist (`deployWeb.yml` uses them for the web suite).
 - The simulator app is a public-repo artifact: any signed-in GitHub user can
   download it. It contains the dev client config, the same values the web
   preview bundle already ships.
