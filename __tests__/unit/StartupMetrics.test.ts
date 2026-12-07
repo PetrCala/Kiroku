@@ -60,6 +60,21 @@ jest.mock('@libs/Environment/Environment', () => ({
   getEnvironment: () => mockGetEnvironment(),
 }));
 
+const mockRecordTrace = jest.fn<
+  Promise<void>,
+  [string, Record<string, number>, Record<string, string>]
+>(() => Promise.resolve());
+jest.mock('@libs/Firebase/FirebasePerformance', () => ({
+  __esModule: true,
+  default: {
+    recordTrace: (
+      name: string,
+      metrics: Record<string, number>,
+      attributes: Record<string, string>,
+    ) => mockRecordTrace(name, metrics, attributes),
+  },
+}));
+
 const flushPromises = () =>
   new Promise(resolve => {
     process.nextTick(resolve);
@@ -109,6 +124,7 @@ describe('StartupMetrics', () => {
     mockObserverCallback = undefined;
     disconnect.mockClear();
     mockGetEnvironment.mockReset();
+    mockRecordTrace.mockClear();
     warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
     debugSpy = jest.spyOn(console, 'debug').mockImplementation(() => {});
   });
@@ -213,5 +229,66 @@ describe('StartupMetrics', () => {
 
     mockMarks.push({name: 'nativeLaunchStart', startTime: 200});
     expect(startupMetrics.getMsSinceProcessStart()).toBe(1300);
+  });
+
+  it('sends the boot timeline as one Firebase Performance trace', async () => {
+    mockGetEnvironment.mockResolvedValue('staging');
+    const startupMetrics = loadStartupMetrics();
+
+    startupMetrics.recordBootTimeline({
+      readyAt: {navigation: 120, auth: 300, coldStartRoute: 610},
+      releasedAt: 3000,
+      releasedBy: 'authDataCap',
+      hiddenAt: 3650,
+      signedIn: 'yes',
+      migrationResult: 'completed',
+      appStateAtMount: 'background',
+      backgroundMs: 2000,
+      mountMsSinceProcessStart: 800,
+    });
+    await flushPromises();
+
+    expect(mockRecordTrace).toHaveBeenCalledWith(
+      'boot_splash',
+      {
+        navigation_ms: 120,
+        auth_ms: 300,
+        cold_start_route_ms: 610,
+        released_ms: 3000,
+        hidden_ms: 3650,
+        background_ms: 2000,
+        mount_since_process_start_ms: 800,
+      },
+      {
+        released_by: 'authDataCap',
+        signed_in: 'yes',
+        migration: 'completed',
+        app_state_at_mount: 'background',
+      },
+    );
+    expect(labels(warnSpy)).toContain(
+      'Timing:staging.kiroku.bootGate.released_ms[authDataCap,background]',
+    );
+  });
+
+  it('never lets a failed trace upload escape', async () => {
+    mockGetEnvironment.mockResolvedValue('production');
+    mockRecordTrace.mockRejectedValueOnce(new Error('perf down'));
+    const startupMetrics = loadStartupMetrics();
+
+    expect(() =>
+      startupMetrics.recordBootTimeline({
+        readyAt: {},
+        releasedAt: undefined,
+        releasedBy: 'none',
+        hiddenAt: 10,
+        signedIn: 'unknown',
+        migrationResult: 'pending',
+        appStateAtMount: 'active',
+        backgroundMs: 0,
+        mountMsSinceProcessStart: undefined,
+      }),
+    ).not.toThrow();
+    await flushPromises();
   });
 });

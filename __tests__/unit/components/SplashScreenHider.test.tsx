@@ -3,21 +3,14 @@
 /* eslint-disable @typescript-eslint/unbound-method -- references to mocked methods are read-only assertions, not call sites */
 
 /**
- * Regression coverage for the web boot-splash deadlock.
- *
- * The `#splash` overlay sits at z-index 10000 and swallows every pointer event,
- * so if the splash-hide gating condition (`shouldHideSplash`) never flips, the
- * app is visible but completely untappable. The authenticated gate
- * (`isAuthDataReady`) has a 3s backstop in Kiroku.tsx, and THIS component is the
- * last-resort net: it force-hides the splash after a bounded timeout no matter
- * why the gate is stuck — including the original failure mode where the lazy
- * AuthScreens (the gate's only setter) never mounts. These tests lock that net
- * in place and prove the hide is idempotent.
+ * The web hider plays the splash out once `shouldHideSplash` flips, exactly
+ * once. Deciding when (deadlines and the 15s force-hide net included) is the
+ * boot gate's job; see useBootGate.test.tsx.
  *
  * Notes on the harness:
  *  - We require the web `index.tsx` explicitly: jest resolves the `@components`
  *    alias to `index.native.tsx` (which pulls in the untransformed expo-image),
- *    and the web variant is the one carrying the boot-splash-deadlock fix.
+ *    and the web variant is the one these tests cover.
  *  - We drive it with `react-test-renderer` rather than RNTL: RNTL's auto-cleanup
  *    `afterEach` awaits a `setImmediate`, which never fires while jest fake timers
  *    are installed, hanging the suite.
@@ -88,51 +81,28 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-describe('SplashScreenHider force-hide net', () => {
-  it('force-hides the splash after the bounded timeout even when shouldHideSplash never flips', () => {
+describe('SplashScreenHider', () => {
+  it('waits for the gate and never hides on its own', () => {
     renderHider({shouldHideSplash: false});
 
-    // The gate is stuck: nothing hides yet.
-    advance(FORCE_HIDE_MS - 1);
-    expect(mockedHide).not.toHaveBeenCalled();
-
-    // The net trips exactly at the timeout and force-hides, leaving a breadcrumb.
-    advance(1);
-    expect(mockedHide).toHaveBeenCalledTimes(1);
-    expect(mockedAlert).toHaveBeenCalledWith(
-      '[BootSplash] shouldHideSplash never became true, force-hiding splash',
-      {timeoutMs: FORCE_HIDE_MS},
-      false,
-    );
-  });
-
-  it('clears the force-hide timer once unmounted, so it never fires after teardown', () => {
-    const renderer = renderHider({shouldHideSplash: false});
-    act(() => {
-      renderer.unmount();
-    });
-
     advance(FORCE_HIDE_MS * 2);
-
     expect(mockedHide).not.toHaveBeenCalled();
     expect(mockedAlert).not.toHaveBeenCalled();
   });
 });
 
 describe('SplashScreenHider primary path', () => {
-  it('hides immediately when shouldHideSplash is true and does not trip the force-hide net', () => {
+  it('hides immediately when shouldHideSplash is true, and only once', () => {
     renderHider({shouldHideSplash: true});
 
     expect(mockedHide).toHaveBeenCalledTimes(1);
 
-    // The 15s net must NOT double-hide or log a force-hide alert once the
-    // primary path has already hidden.
     advance(FORCE_HIDE_MS);
     expect(mockedHide).toHaveBeenCalledTimes(1);
     expect(mockedAlert).not.toHaveBeenCalled();
   });
 
-  it('hides once the gate flips from false to true, cancelling the pending net', () => {
+  it('hides once the gate flips from false to true', () => {
     const renderer = renderHider({shouldHideSplash: false});
     expect(mockedHide).not.toHaveBeenCalled();
 
@@ -141,7 +111,10 @@ describe('SplashScreenHider primary path', () => {
     });
     expect(mockedHide).toHaveBeenCalledTimes(1);
 
-    // Idempotent: the once-armed force-hide timer cannot hide a second time.
+    // Idempotent: re-rendering with the gate open cannot hide a second time.
+    act(() => {
+      renderer.update(<SplashScreenHider shouldHideSplash />);
+    });
     advance(FORCE_HIDE_MS);
     expect(mockedHide).toHaveBeenCalledTimes(1);
     expect(mockedAlert).not.toHaveBeenCalled();

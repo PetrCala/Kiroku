@@ -1,5 +1,7 @@
 import performance, {PerformanceObserver} from 'react-native-performance';
+import type {BootTimeline} from '@libs/BootGate';
 import * as Environment from '@libs/Environment/Environment';
+import FirebasePerformance from '@libs/Firebase/FirebasePerformance';
 import CONST from '@src/CONST';
 import type {StartupMark} from './types';
 import type StartupMetrics from './types';
@@ -82,6 +84,48 @@ function report(measures: readonly Measure[]): void {
   });
 }
 
+const BOOT_TIMELINE_TRACE = 'boot_splash';
+
+/** `coldStartRoute` -> `cold_start_route_ms`, the Firebase metric name. */
+function toMetricName(name: string): string {
+  return `${name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)}_ms`;
+}
+
+/**
+ * Flatten a boot timeline into Firebase Performance metrics (integers, at most
+ * 32) and attributes (strings, at most 5). A gate that never resolved before
+ * the splash went away has no metric, which is how a slow boot names its
+ * culprit. Exported for tests.
+ */
+function getBootTimelineTrace(timeline: BootTimeline): {
+  metrics: Record<string, number>;
+  attributes: Record<string, string>;
+} {
+  const metrics: Record<string, number> = {};
+  Object.entries(timeline.readyAt).forEach(([gate, at]) => {
+    if (at !== undefined) {
+      metrics[toMetricName(gate)] = at;
+    }
+  });
+  if (timeline.releasedAt !== undefined) {
+    metrics.released_ms = timeline.releasedAt;
+  }
+  metrics.hidden_ms = timeline.hiddenAt;
+  metrics.background_ms = timeline.backgroundMs;
+  if (timeline.mountMsSinceProcessStart !== undefined) {
+    metrics.mount_since_process_start_ms = timeline.mountMsSinceProcessStart;
+  }
+  return {
+    metrics,
+    attributes: {
+      released_by: timeline.releasedBy,
+      signed_in: timeline.signedIn,
+      migration: timeline.migrationResult,
+      app_state_at_mount: timeline.appStateAtMount,
+    },
+  };
+}
+
 const startupMetrics: StartupMetrics = {
   init: () => {
     if (initialized) {
@@ -127,6 +171,36 @@ const startupMetrics: StartupMetrics = {
       return undefined;
     }
   },
+
+  recordBootTimeline: (timeline: BootTimeline) => {
+    let trace: ReturnType<typeof getBootTimelineTrace>;
+    try {
+      trace = getBootTimelineTrace(timeline);
+    } catch {
+      return;
+    }
+    const {metrics, attributes} = trace;
+
+    FirebasePerformance.recordTrace(
+      BOOT_TIMELINE_TRACE,
+      metrics,
+      attributes,
+    ).catch(() => {
+      // Telemetry must never be able to break a launch.
+    });
+
+    Environment.getEnvironment().then(envName => {
+      const tag = `${attributes.released_by},${attributes.app_state_at_mount}`;
+      Object.entries(metrics).forEach(([name, value]) => {
+        write(
+          envName,
+          `Timing:${envName}.kiroku.bootGate.${name}[${tag}]`,
+          value,
+        );
+      });
+    });
+  },
 };
 
 export default startupMetrics;
+export {getBootTimelineTrace};

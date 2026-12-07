@@ -11,12 +11,12 @@ import {AppState, Linking, Platform, StyleSheet, View} from 'react-native';
 import Onyx, {useOnyx} from 'react-native-onyx';
 import {useFirebase} from '@context/global/FirebaseContext';
 import SplashScreenStateContext from '@context/global/SplashScreenStateContext';
+import BootGateContext from '@context/global/BootGateContext';
 import {useConfig} from '@context/global/ConfigContext';
 import Navigation from './libs/Navigation/Navigation';
 import NavigationRoot from './libs/Navigation/NavigationRoot';
 import SplashScreenHider from './components/SplashScreenHider';
 import Log from './libs/Log';
-import StartupMetrics from './libs/StartupMetrics';
 import migrateOnyx from './libs/migrateOnyx';
 import BootSplash from './libs/BootSplash';
 import * as ActiveClientManager from './libs/ActiveClientManager';
@@ -27,7 +27,6 @@ import type {Route} from './ROUTES';
 import {updateLastRoute} from './libs/actions/App';
 import * as Subscriptions from './libs/actions/Subscriptions';
 import setCrashlyticsUserId from './libs/setCrashlyticsUserId';
-import FirebaseCrashlytics from './libs/Firebase/FirebaseCrashlytics';
 import {checkIfUnderMaintenance} from './libs/Maintenance';
 import {validateAppVersion} from './libs/Validation';
 import UnderMaintenanceModal from './components/Modals/UnderMaintenanceModal';
@@ -39,7 +38,7 @@ import FullScreenLoadingIndicator from './components/FullscreenLoadingIndicator'
 import DevMenuButton from './components/DevMenuButton';
 import useNativeAppearanceSync from './hooks/useNativeAppearanceSync';
 import useCurrentUserData from './hooks/useCurrentUserData';
-import useBootSplashAuthDataBackstop from './hooks/useBootSplashAuthDataBackstop';
+import useBootGate from './hooks/useBootGate';
 import colors from './styles/theme/colors';
 import CONST from './CONST';
 
@@ -69,15 +68,9 @@ const SplashScreenHiddenContext = React.createContext({});
 function Kiroku() {
   const {auth} = useFirebase();
   const appStateChangeListener = useRef<NativeEventSubscription | null>(null);
-  const [isNavigationReady, setIsNavigationReady] = useState(false);
-  const [isOnyxMigrated, setIsOnyxMigrated] = useState(false);
-  const {
-    splashScreenState,
-    setSplashScreenState,
-    isAuthDataReady,
-    setIsAuthDataReady,
-    setIsLogoHandoffActive,
-  } = useContext(SplashScreenStateContext);
+  const {splashScreenState, setIsLogoHandoffActive} = useContext(
+    SplashScreenStateContext,
+  );
   const [lastVisitedPath] = useOnyx(ONYXKEYS.LAST_VISITED_PATH);
   const [lastRoute] = useOnyx(ONYXKEYS.LAST_ROUTE);
   const [loadingText] = useOnyx(ONYXKEYS.APP_LOADING_TEXT);
@@ -113,6 +106,40 @@ function Kiroku() {
   const [shouldShowUpdateModal, setShouldShowUpdateModal] =
     useState<boolean>(false);
 
+  // Non-gate context for the stuck-splash report. Read through a ref by the
+  // gate, and only when that report fires.
+  const getSplashDiagnostics = useCallback(
+    () => ({
+      hasCheckedAutoLogin,
+      preferredThemeStatus: preferredThemeMetadata.status,
+      shouldShowVerifyEmailModal,
+      updateRequired,
+      updateAvailable,
+      preferredTheme,
+      lastVisitedPath,
+    }),
+    [
+      hasCheckedAutoLogin,
+      preferredThemeMetadata.status,
+      shouldShowVerifyEmailModal,
+      updateRequired,
+      updateAvailable,
+      preferredTheme,
+      lastVisitedPath,
+    ],
+  );
+  const {
+    shouldHideSplash,
+    isReady: isBootGateReady,
+    markReady,
+    markAuth,
+    markOnyxMigrated,
+    onSplashHidden,
+    contextValue: bootGateContextValue,
+  } = useBootGate({getDiagnostics: getSplashDiagnostics});
+  const isNavigationReady = isBootGateReady('navigation');
+  const isOnyxMigrated = isBootGateReady('onyxMigrated');
+
   // const isAuthenticated = useMemo(() => !!(auth.currentUser ?? null), [auth]);
   // const autoAuthState = useMemo(() => session?.autoAuthState ?? '', [session]);
 
@@ -120,6 +147,7 @@ function Kiroku() {
     const unsubscribe = auth.onAuthStateChanged(user => {
       setIsAuthenticated(!!user);
       setAuthenticationChecked(true);
+      markAuth(!!user);
 
       if (user?.uid) {
         Subscriptions.identify(user.uid);
@@ -132,7 +160,7 @@ function Kiroku() {
     });
 
     return () => unsubscribe();
-  }, [auth]);
+  }, [auth, markAuth]);
 
   useEffect(() => {
     if (!config) {
@@ -154,96 +182,34 @@ function Kiroku() {
     setShouldShowUpdateModal(newShouldShowUpdateModal);
   }, [config, shouldShowVerifyEmailModal]);
 
-  // A required update replaces the entire app tree via the early return below,
-  // so SplashScreenHider never mounts to hide the native splash — do it here.
-  useEffect(() => {
-    if (!updateRequired) {
-      return;
-    }
-    BootSplash.hide();
-  }, [updateRequired]);
-
   // authenticationChecked (Firebase onAuthStateChanged) is an alternative to
   // hasCheckedAutoLogin so that navigating directly to /auth (bypassing
-  // InitialScreen, which is the normal setter) can still clear the splash.
+  // InitialScreen, which is the normal setter) still initializes the app.
   // HAS_CHECKED_AUTO_LOGIN initialises to `false` in initialKeyStates (not
   // null/undefined), so treat `=== true` as the "set" gate before falling back.
+  // The splash itself waits on auth alone (see `@libs/BootGate`).
   const shouldInit =
     isNavigationReady &&
     (hasCheckedAutoLogin === true || authenticationChecked);
 
-  // Wait until Onyx has finished hydrating PREFERRED_THEME from local storage
-  // before hiding the splash. Otherwise the ThemeProvider renders one frame
-  // with the default light theme and then re-renders with the stored dark
-  // preference, producing a visible white flash.
+  // Onyx has hydrated PREFERRED_THEME, so the first frame uses the stored theme.
   const isThemeReady = preferredThemeMetadata.status === 'loaded';
+  useEffect(() => {
+    if (!isThemeReady) {
+      return;
+    }
+    markReady('theme');
+  }, [isThemeReady, markReady]);
 
-  // For authenticated users, wait for the user's RTDB data (userData +
-  // preferences) to hydrate before hiding the splash, so the home screen
-  // can paint real content immediately and OnboardingGuard can redirect
-  // without flicker. The fast path is set from inside AuthScreens via
-  // `setIsAuthDataReady` once data lands; the bounded backstop in
-  // useBootSplashAuthDataBackstop guarantees it resolves even if AuthScreens
-  // never reaches a stable mount. For
-  // unauthenticated users this condition is bypassed — the public stack is
-  // ready as soon as nav + theme are ready.
-  const isAuthScreenReady = !isAuthenticated || isAuthDataReady;
-
-  // Snapshot of every splash gate, shared by the 3s backstop and the 14s stuck
-  // log below so the two are directly comparable in a report. Built lazily: it
-  // only allocates when one of them actually fires, never on a healthy boot.
-  const getSplashGateSnapshot = useCallback(
-    () => ({
-      appState: AppState.currentState,
-      shouldInit,
-      isNavigationReady,
-      hasCheckedAutoLogin,
-      authenticationChecked,
-      isThemeReady,
-      preferredThemeStatus: preferredThemeMetadata.status,
-      isAuthenticated,
-      isAuthDataReady,
-      isAuthScreenReady,
-      shouldShowVerifyEmailModal,
-      isOnyxMigrated,
-      updateRequired,
-      updateAvailable,
-      preferredTheme,
-      lastVisitedPath,
-    }),
-    [
-      shouldInit,
-      isNavigationReady,
-      hasCheckedAutoLogin,
-      authenticationChecked,
-      isThemeReady,
-      preferredThemeMetadata.status,
-      isAuthenticated,
-      isAuthDataReady,
-      isAuthScreenReady,
-      shouldShowVerifyEmailModal,
-      isOnyxMigrated,
-      updateRequired,
-      updateAvailable,
-      preferredTheme,
-      lastVisitedPath,
-    ],
-  );
-
-  useBootSplashAuthDataBackstop({
-    isSplashUp: splashScreenState !== CONST.BOOT_SPLASH_STATE.HIDDEN,
-    isAuthDataReady,
-    setIsAuthDataReady,
-    getSplashGateSnapshot,
-  });
-
-  const shouldHideSplash = !!(
-    shouldInit &&
-    authenticationChecked &&
-    isThemeReady &&
-    isAuthScreenReady &&
-    splashScreenState === CONST.BOOT_SPLASH_STATE.VISIBLE
-  );
+  // A required update replaces the entire app tree via the early return below,
+  // so SplashScreenHider never mounts to hide the native splash. Do it here,
+  // and tell the gate the splash is gone so its deadlines stand down.
+  useEffect(() => {
+    if (!updateRequired) {
+      return;
+    }
+    BootSplash.hide().then(onSplashHidden);
+  }, [updateRequired, onSplashHidden]);
 
   const initializeClient = () => {
     if (!Visibility.isVisible()) {
@@ -254,28 +220,25 @@ function Kiroku() {
   };
 
   const setNavigationReady = useCallback(() => {
-    setIsNavigationReady(true);
+    markReady('navigation');
 
     // Navigate to any pending routes now that the NavigationContainer is ready
     Navigation.setIsNavigationReady();
-  }, []);
+  }, [markReady]);
 
-  // Splash hide is driven by <SplashScreenHider /> below. It calls
-  // BootSplash.hide(), which crossDissolves the in-process storyboard
-  // subview over 250ms — that transition also forces iOS to render the
-  // React tree underneath, masking Fabric's incremental mounting cascade.
-  // The overlay owns the 15s force-hide safety timeout so a stuck gating
-  // condition can't pin the splash forever.
+  // The gate (`useBootGate`) decides when the splash may go, deadlines
+  // included; <SplashScreenHider /> below plays it out. It calls
+  // BootSplash.hide(), which crossDissolves the in-process storyboard subview
+  // over 250ms. That transition also forces iOS to render the React tree
+  // underneath, masking Fabric's incremental mounting cascade.
   const onSplashHide = useCallback(() => {
-    // The splash is off the screen now, which closes the cold-start window.
-    StartupMetrics.mark('splashHidden');
-    setSplashScreenState(CONST.BOOT_SPLASH_STATE.HIDDEN);
+    onSplashHidden();
     // The logo handoff (if any) is finished once the splash is hidden. Clear
     // the flag so a later logout remount of InitialScreen plays its assembly
-    // entrance again — the InitialScreen logo that just received the handoff is
+    // entrance again; the InitialScreen logo that just received the handoff is
     // already latched-settled, so it ignores the change.
     setIsLogoHandoffActive(false);
-  }, [setSplashScreenState, setIsLogoHandoffActive]);
+  }, [onSplashHidden, setIsLogoHandoffActive]);
 
   useLayoutEffect(() => {
     // Initialize this client as being an active client
@@ -290,44 +253,17 @@ function Kiroku() {
     Log.info('App launched', false, {Platform});
   }, []);
 
-  // If the splash is still up this long, it's stuck. Log a full snapshot of the
-  // gate inputs so the offender is obvious, then SplashScreenHider's 15s net
-  // force-hides just after. Fires one tick before the net so it captures the
-  // still-stuck state; on a healthy boot the splash hides in a couple seconds
-  // and this never runs. All gates are already in scope here, so the breadcrumb
-  // lives with the data rather than being plumbed into the overlay.
-  useEffect(() => {
-    if (splashScreenState !== CONST.BOOT_SPLASH_STATE.VISIBLE) {
-      return undefined;
-    }
-    const timer = setTimeout(() => {
-      const propsToLog = getSplashGateSnapshot();
-      Log.alert(
-        '[BootSplash] splash screen is still visible',
-        {propsToLog},
-        false,
-      );
-      FirebaseCrashlytics.recordNonFatal(
-        '[BootSplash] splash screen is still visible',
-        {...propsToLog, timeoutMs: CONST.BOOT_SPLASH_STUCK_LOG_TIMEOUT_MS},
-      );
-    }, CONST.BOOT_SPLASH_STUCK_LOG_TIMEOUT_MS);
-    return () => clearTimeout(timer);
-  }, [splashScreenState, getSplashGateSnapshot]);
-
   useEffect(() => {
     // Run any Onyx schema migrations and then continue loading the main app.
     // `migrateOnyx` already swallows its own failures and caps itself with a
     // timeout, but this gate holds the whole navigator, so catch here too: a
     // rejection that somehow escaped must still open the app rather than pin
-    // the splash until SplashScreenHider's force-hide reveals an empty tree.
-    const finishMigration = () => {
-      // Delivered push notifications are cleared natively whenever the app
-      // comes to the foreground (AppDelegate / MainActivity), signed in or not.
-
-      setIsOnyxMigrated(true);
-    };
-    migrateOnyx().then(finishMigration).catch(finishMigration);
+    // the splash until the force-hide net reveals an empty tree.
+    // Delivered push notifications are cleared natively whenever the app comes
+    // to the foreground (AppDelegate / MainActivity), signed in or not.
+    migrateOnyx()
+      .then(markOnyxMigrated)
+      .catch(() => markOnyxMigrated('failed'));
 
     appStateChangeListener.current = AppState.addEventListener(
       'change',
@@ -383,7 +319,7 @@ function Kiroku() {
   // dissolve. Gate only the heavier subtree (NavigationRoot + modals)
   // on isOnyxMigrated.
   return (
-    <>
+    <BootGateContext.Provider value={bootGateContextValue}>
       {isOnyxMigrated && (
         <>
           {loadingText ? (
@@ -437,7 +373,7 @@ function Kiroku() {
           onHide={onSplashHide}
         />
       )}
-    </>
+    </BootGateContext.Provider>
   );
 }
 
