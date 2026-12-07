@@ -43,7 +43,7 @@ jobs:
 
       - name: Setup Ruby
         if: steps.pods-cache.outputs.cache-hit != 'true'
-        uses: ruby/setup-ruby@v1.310.0
+        uses: ruby/setup-ruby@v1.348.0
         with:
           bundler-cache: true
 
@@ -71,7 +71,11 @@ jobs:
 
   warmLinuxCache:
     name: Seed Linux node_modules cache
-    runs-on: ubuntu-latest
+    # The same named image as the Android jobs in testBuild.yml and platformDeploy.yml, which
+    # restore what this job saves. The cache key holds the operating system but not the
+    # image, and a node_modules installed on a newer image can carry binaries an older one
+    # can't load. Move this job in the same pull request as those two.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
 
