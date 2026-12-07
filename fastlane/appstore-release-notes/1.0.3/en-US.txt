@@ -1,0 +1,10 @@
+Forgot to log the first round? Add it now and set when you had it.
+
+- Every drink of the night is listed in order, with the time you had it
+- Pick the size and strength when you add a drink, like a 400 ml beer or a small glass of wine
+- Added one by mistake? Undo takes it straight back
+- Change or remove any single drink, not only the last one of its kind
+- Set when a session started and ended, to the minute
+- Drinks you log on your watch and your phone no longer overwrite each other
+- Rename a session or change its note while you're offline
+- The session you're in stays put when you reopen the app, and ending it takes you to its summary
