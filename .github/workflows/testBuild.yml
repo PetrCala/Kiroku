@@ -31,8 +31,10 @@ permissions:
   packages: read
 
 jobs:
+  # The gate for the whole run: the build jobs need this one, so they are skipped with it.
+  # Label-triggered builds start only for labels added by the maintainer.
   getBranchRef:
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(fromJson('["Ready To Build", "Ready To Build - iOS", "Ready To Build - Android"]'), github.event.label.name) }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.sender.login == 'PetrCala' && contains(fromJson('["Ready To Build", "Ready To Build - iOS", "Ready To Build - Android"]'), github.event.label.name)) }}
     runs-on: ubuntu-latest
     outputs:
       REF: ${{steps.getHeadRef.outputs.REF}}
@@ -46,10 +48,20 @@ jobs:
         id: getHeadRef
         run: |
           set -e
-          gh pr checkout ${{ github.event.inputs.PULL_REQUEST_NUMBER }}
+          if [[ ! "$PULL_REQUEST_NUMBER" =~ ^[0-9]+$ ]]; then
+            echo "::error::PULL_REQUEST_NUMBER must be a number."
+            exit 1
+          fi
+          IS_CROSS_REPOSITORY="$(gh pr view "$PULL_REQUEST_NUMBER" --json isCrossRepository --jq '.isCrossRepository')"
+          if [[ "$IS_CROSS_REPOSITORY" != "false" ]]; then
+            echo "::error::Only pull requests from branches of this repository can be built."
+            exit 1
+          fi
+          gh pr checkout "$PULL_REQUEST_NUMBER"
           echo "REF=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PULL_REQUEST_NUMBER: ${{ github.event.inputs.PULL_REQUEST_NUMBER }}
 
   android:
     name: Build and deploy Android for testing
@@ -276,7 +288,7 @@ jobs:
     runs-on: ubuntu-latest
     name: Post a GitHub comment with app download links for testing
     needs: [getBranchRef, android, iOS]
-    if: ${{ always() && (github.event_name == 'workflow_dispatch' || contains(fromJson('["Ready To Build", "Ready To Build - iOS", "Ready To Build - Android"]'), github.event.label.name)) }}
+    if: ${{ always() && needs.getBranchRef.result == 'success' }}
     env:
       PULL_REQUEST_NUMBER: ${{ github.event.number || github.event.inputs.PULL_REQUEST_NUMBER }}
     steps:

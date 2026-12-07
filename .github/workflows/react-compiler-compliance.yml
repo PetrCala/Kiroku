@@ -5,14 +5,6 @@ on:
   pull_request:
     types: [opened, synchronize]
     branches-ignore: [staging, production]
-    paths:
-      [
-        '**.ts',
-        '**.tsx',
-        'bun.lock',
-        '.github/workflows/react-compiler-compliance.yml',
-        '.github/actions/composite/setupBun/**',
-      ]
 
 concurrency:
   group: ${{ github.ref == 'refs/heads/master' && format('{0}-{1}', github.ref, github.sha) || github.ref }}-react-compiler-compliance

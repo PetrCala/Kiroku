@@ -169,7 +169,11 @@ async function postToDiscord(
   const response = await fetch(webhookUrl, {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({content: truncate(content, DISCORD_CONTENT_LIMIT)}),
+    body: JSON.stringify({
+      content: truncate(content, DISCORD_CONTENT_LIMIT),
+      // The message quotes job names and error text, which must never ping anyone.
+      allowed_mentions: {parse: []},
+    }),
   });
   if (!response.ok) {
     core.setFailed(

@@ -28,7 +28,8 @@ jobs:
   notifyFailure:
     name: Announce failed master pipeline in Discord
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure' }}
+    # The trigger matches on workflow name alone, so also require a push run from this repository.
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository) }}
     steps:
       - uses: actions/checkout@v5
 
