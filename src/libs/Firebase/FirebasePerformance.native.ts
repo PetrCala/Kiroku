@@ -25,4 +25,29 @@ async function stopTrace(traceName: string): Promise<void> {
   activeTraces.delete(traceName);
 }
 
-export default {startTrace, stopTrace};
+/**
+ * Send a one-off trace whose numbers were measured elsewhere. The trace's own
+ * duration is meaningless (it starts and stops at once); read the metrics.
+ * Firebase allows 5 custom attributes and 32 metrics per trace, and metric
+ * values are integers.
+ */
+async function recordTrace(
+  traceName: string,
+  metrics: Record<string, number>,
+  attributes: Record<string, string>,
+): Promise<void> {
+  const traceInstance = trace(
+    getPerformance(),
+    traceName,
+  ) as FirebasePerformanceTypes.Trace;
+  Object.entries(attributes).forEach(([name, value]) => {
+    traceInstance.putAttribute(name, value);
+  });
+  Object.entries(metrics).forEach(([name, value]) => {
+    traceInstance.putMetric(name, Math.round(value));
+  });
+  await traceInstance.start();
+  await traceInstance.stop();
+}
+
+export default {startTrace, stopTrace, recordTrace};

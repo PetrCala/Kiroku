@@ -14,18 +14,11 @@ import SplashScreenStateContext from '@context/global/SplashScreenStateContext';
 import useThemeStyles from '@hooks/useThemeStyles';
 import BootSplash from '@libs/BootSplash';
 import * as FeatureFlags from '@libs/FeatureFlags';
-import Log from '@libs/Log';
 import StartupMetrics from '@libs/StartupMetrics';
-import CONST from '@src/CONST';
 import type {
   SplashScreenHiderProps,
   SplashScreenHiderReturnType,
 } from './types';
-
-// Force-hide the splash if shouldHideSplash hasn't fired by this point.
-// Protects against deadlocks where a gating condition (e.g. hasCheckedAutoLogin)
-// never flips and the user is left staring at the yellow overlay indefinitely.
-const FORCE_HIDE_TIMEOUT_MS = CONST.BOOT_SPLASH_FORCE_HIDE_TIMEOUT_MS;
 
 // Storyboard asset is 108pt (108/216/324 at 1×/2×/3×). The JS overlay
 // renders the logo at the same size so the native → JS handoff is seamless.
@@ -45,6 +38,11 @@ const HANDOFF_REVEAL_MS = 220;
 // Decelerating curve so the logo eases into the slot rather than stopping dead.
 const HANDOFF_FLIGHT_EASING = Easing.bezier(0.22, 1, 0.36, 1);
 
+/**
+ * Plays the boot splash out once `shouldHideSplash` flips. Deciding when is the
+ * boot gate's job (`useBootGate`), including the 15s force-hide net; this
+ * component only animates, so it hides exactly once whatever the gate does.
+ */
 function SplashScreenHider({
   onHide = () => {},
   shouldHideSplash,
@@ -240,22 +238,6 @@ function SplashScreenHider({
     }
     hide();
   }, [shouldHideSplash, hide]);
-
-  useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      if (hideHasBeenCalled.current) {
-        return;
-      }
-      Log.alert(
-        '[BootSplash] shouldHideSplash never became true, force-hiding splash',
-        {timeoutMs: FORCE_HIDE_TIMEOUT_MS},
-        false,
-      );
-      hide();
-    }, FORCE_HIDE_TIMEOUT_MS);
-
-    return () => clearTimeout(timeoutId);
-  }, [hide]);
 
   return (
     <Animated.View

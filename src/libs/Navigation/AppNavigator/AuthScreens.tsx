@@ -22,7 +22,8 @@ import SCREENS from '@src/SCREENS';
 import CrashReportingSync from '@components/CrashReportingSync';
 import PushNotificationManager from '@components/PushNotifications/PushNotificationManager';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
-import {useSplashScreenStateContext} from '@context/global/SplashScreenStateContext';
+import {useBootGateContext} from '@context/global/BootGateContext';
+import {AUTH_DATA_INPUTS} from '@libs/BootGate';
 import * as Pusher from '@libs/Pusher/pusher';
 import * as ApiUtils from '@libs/ApiUtils';
 import kirokuPusherAuthorizer from '@libs/Pusher/kirokuAuthorizer';
@@ -100,41 +101,45 @@ function AuthScreensContent() {
     StyleUtils,
   );
 
-  // Signal "auth data ready" to the boot splash gate in Kiroku.tsx — the fast
-  // path. The splash hides as soon as these two fields arrive from the live
-  // listener, matching HomeScreen's own render gate so the user sees the splash
-  // continuously until real content can paint.
-  // `useCurrentUserData` returns {} (truthy) while loading; the auth-ready gate
-  // below must treat the empty object as "not loaded", so map empty → undefined.
+  // Report the auth data inputs to the boot splash gate (`useBootGate` in
+  // Kiroku). The splash stays up until all three land, so the user sees it
+  // continuously until real content can paint: HomeScreen renders on the same
+  // two fields, and OnboardingGuard can redirect without flicker. Each input is
+  // stamped on its own, so a slow boot's timeline says which one was late.
+  // `useCurrentUserData` returns {} (truthy) while loading, so map empty to
+  // undefined.
   //
-  // The bounded BACKSTOP for this gate does NOT live here. It lives in
-  // Kiroku.tsx (useBootSplashAuthDataBackstop), armed at mount while the splash
-  // is up. AuthScreens is lazy-loaded and mounts only after auth resolves, so a
-  // backstop placed here could never fire if the chunk-load/mount itself is
-  // what stalls (the splash-deadlock root cause). The
-  // gate owner must guarantee its own resolution; this component only supplies
-  // the earlier, data-driven signal when it can.
+  // The cap on this wait lives in the gate, not here: AuthScreens is
+  // lazy-loaded and mounts only after auth resolves, so a timer here could never
+  // fire when the chunk-load or mount itself is what stalls (that deadlocked
+  // the splash once). This component only supplies the earlier, data-driven
+  // signal when it can.
   const currentUserData = useCurrentUserData();
-  const userData = isEmptyObject(currentUserData) ? undefined : currentUserData;
-  const preferences = useCurrentUserPreferences();
-  const {setIsAuthDataReady} = useSplashScreenStateContext();
+  const hasUserData = !isEmptyObject(currentUserData);
+  const hasPreferences = useCurrentUserPreferences() !== undefined;
+  const {markReady, markNotReady} = useBootGateContext();
   // On a cold start with a live session, the app opens straight into it. Keep
   // the splash up until that's settled, so Home doesn't flash first.
   const isColdStartRouteResolved = useLiveSessionColdStart();
   useEffect(() => {
-    if (
-      userData === undefined ||
-      preferences === undefined ||
-      !isColdStartRouteResolved
-    ) {
-      return;
+    if (hasUserData) {
+      markReady('userData');
     }
-    setIsAuthDataReady(true);
-  }, [userData, preferences, isColdStartRouteResolved, setIsAuthDataReady]);
-  // Reset on sign-out (AuthScreens unmounts). The splash never comes back
-  // after boot, so this only matters if AuthScreens remounts while it is
-  // still up.
-  useEffect(() => () => setIsAuthDataReady(false), [setIsAuthDataReady]);
+  }, [hasUserData, markReady]);
+  useEffect(() => {
+    if (hasPreferences) {
+      markReady('preferences');
+    }
+  }, [hasPreferences, markReady]);
+  useEffect(() => {
+    if (isColdStartRouteResolved) {
+      markReady('coldStartRoute');
+    }
+  }, [isColdStartRouteResolved, markReady]);
+  // Withdraw them on sign-out (AuthScreens unmounts). The gate decides the
+  // release once, so this only matters if AuthScreens remounts while the splash
+  // is still up and the gate hasn't opened yet.
+  useEffect(() => () => markNotReady(AUTH_DATA_INPUTS), [markNotReady]);
 
   const onboardingModalScreenOptions = useMemo(
     () =>

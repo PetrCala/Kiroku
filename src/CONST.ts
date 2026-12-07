@@ -862,13 +862,13 @@ const CONST = {
     HIDDEN: `hidden`,
   },
 
-  // Cap how long the boot splash waits for the authed user's RTDB data
-  // (userData + preferences) to hydrate. Past this point, splash hides
-  // and HomeScreen falls back to its skeleton state. Without the cap an
-  // incomplete RTDB document, slow network, or offline cold start would
-  // keep the splash up until the 15 s force-hide safety net in
-  // SplashScreenHider, which is poor UX. 3 s is comfortably longer than
-  // a warm listener (typically <500 ms) and shorter than the safety net.
+  // Cap how long the boot splash waits for the signed-in user's data
+  // (userData, preferences, cold-start route; see `useBootGate`), counted
+  // from mount. Past this point the splash hides and HomeScreen falls back to
+  // its skeleton state. Without the cap an incomplete RTDB document, slow
+  // network, or offline cold start would keep the splash up until the 15 s
+  // force-hide net, which is poor UX. 3 s is comfortably longer than a warm
+  // listener (typically <500 ms) and shorter than the safety net.
   BOOT_SPLASH_AUTH_DATA_TIMEOUT_MS: 3 * 1000,
 
   // Cap how long the boot waits for Onyx schema migrations (`migrateOnyx`).
@@ -881,11 +881,11 @@ const CONST = {
   // ms even on a large store) and comfortably under the safety net.
   BOOT_SPLASH_MIGRATION_TIMEOUT_MS: 8 * 1000,
 
-  // Last-resort safety net (SplashScreenHider): force-hide the splash if the
-  // gates never resolve, so a stuck boot can't pin the (untappable) overlay.
+  // Last-resort safety net (`useBootGate`): open the splash gate if the gates
+  // never resolve, so a stuck boot can't pin the (untappable) overlay.
   BOOT_SPLASH_FORCE_HIDE_TIMEOUT_MS: 15 * 1000,
-  // Kiroku logs a full gate snapshot if the splash is still up this long, to
-  // name the offender. Must stay BELOW BOOT_SPLASH_FORCE_HIDE_TIMEOUT_MS so it
+  // `useBootGate` reports a full gate snapshot if the splash is still up this
+  // long, to name the offender. Must stay BELOW BOOT_SPLASH_FORCE_HIDE_TIMEOUT_MS so it
   // fires while still stuck, just before the net hides the splash.
   BOOT_SPLASH_STUCK_LOG_TIMEOUT_MS: 14 * 1000,
 
