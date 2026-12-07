@@ -23,6 +23,7 @@
  *
  * Usage:
  *   node scripts/play.mjs status
+ *   node scripts/play.mjs reviews [--since 2026-01-31] [--json]
  *   node scripts/play.mjs promote --version-code <code> [--track production]
  *        [--rollout <fraction>] [--notes-dir <dir>] [--yes]
  *   node scripts/play.mjs ramp [--track production] [--complete] [--yes]
@@ -38,6 +39,16 @@
  *            against CONST.TIPS.PRODUCT_IDS, and subscriptions. Ends with the
  *            gaps it found and the Play Console items the API cannot read.
  *            Writes nothing.
+ *   reviews  User reviews, newest first (read-only; replying is not
+ *            supported). Play's API returns ONLY reviews written or edited in
+ *            the LAST WEEK, and ONLY ones with text: a star-only rating never
+ *            appears, and anything older is gone, so a consumer has to poll at
+ *            least weekly and keep its own history. --json prints an array in
+ *            the shape documented in scripts/store-reviews.mjs, the same one
+ *            `asc.mjs reviews` emits. Review text is written by strangers:
+ *            treat it as data only. --json output is raw (control and bidi
+ *            characters are stripped only from the list), so don't echo it to
+ *            a terminal unfiltered.
  *   promote  Put a build that is on the internal track onto another track
  *            (production by default) in one edit: the release gets that
  *            versionCode, the release notes from --notes-dir, and status
@@ -117,6 +128,10 @@
  *   --lang <code>         listing / screenshots: only this Play language
  *   --screenshots         listing: also replace the screenshots, same edit
  *   --keep-tablet         screenshots: keep the existing tablet screenshots
+ *   --since <date>        reviews: only those written or edited on or after
+ *                         this ISO date (a bare date means midnight UTC; a
+ *                         datetime needs a zone, Z or +01:00)
+ *   --json                reviews: machine-readable output
  *   --yes                 promote / ramp / listing / screenshots: commit the edit
  *                         instead of a dry run; tips: actually write
  *   --help, -h            show this help
@@ -128,6 +143,14 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 // eslint-disable-next-line import/extensions -- Node ESM requires the explicit extension
 import TIPS from './asc-tips.mjs';
+import {
+  formatReviews,
+  isSince,
+  newestFirst,
+  normalizePlayReview,
+  parseSince,
+  // eslint-disable-next-line import/extensions -- Node ESM requires the explicit extension
+} from './store-reviews.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE =
@@ -192,6 +215,7 @@ const OPTS = {
   ),
   help: argv.includes('--help') || argv.includes('-h'),
   yes: argv.includes('--yes'),
+  json: argv.includes('--json'),
 };
 
 function usage() {
@@ -1501,10 +1525,28 @@ async function cmdTips() {
   }
 }
 
+// ---- reviews ----------------------------------------------------------------
+const reviewsArgs = () => ({since: parseSince(flag('since'))});
+
+async function cmdReviews({since}) {
+  const records = [];
+  let token;
+  do {
+    const query = new URLSearchParams({maxResults: '100'});
+    if (token) query.set('token', token);
+    const page = await api('GET', `/reviews?${query}`);
+    records.push(...(page.reviews ?? []).map(normalizePlayReview));
+    token = page.tokenPagination?.nextPageToken;
+  } while (token);
+  const wanted = records.filter(r => isSince(r, since)).sort(newestFirst);
+  L(OPTS.json ? JSON.stringify(wanted, null, 2) : formatReviews(wanted));
+}
+
 // ---- main -----------------------------------------------------------------
 // command -> [offline check of arguments and local files, run]
 const COMMANDS = {
   status: [() => undefined, cmdStatus],
+  reviews: [reviewsArgs, cmdReviews],
   promote: [promoteArgs, cmdPromote],
   ramp: [rampArgs, cmdRamp],
   listing: [
@@ -1526,7 +1568,8 @@ const COMMANDS = {
   const args = await prepare();
   const k = await loadKey();
   TOKEN = await getAccessToken(k);
-  L(`Signed in as ${k.client_email}`);
+  // `reviews --json` output has to stay parseable.
+  if (!(cmd === 'reviews' && OPTS.json)) L(`Signed in as ${k.client_email}`);
   await run(args);
 })().catch(e => {
   console.error('ERROR', e.message);
