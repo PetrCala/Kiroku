@@ -122,6 +122,34 @@ describe('normalizeIssues', () => {
     expect(issue).toMatchObject({type: 'unknown', state: 'unknown'});
   });
 
+  it('cleans the id and versions like any other text', () => {
+    const [issue] = normalize([
+      {
+        metrics: [{}],
+        issue: {
+          id: 'ab\ncd',
+          firstSeenVersion: '1.0\u001b[2J\nfatal',
+          lastSeenVersion: '\u202e',
+        },
+      },
+    ]);
+    expect(issue).toMatchObject({
+      issueId: 'ab cd',
+      firstSeenVersion: '1.0 [2J fatal',
+      lastSeenVersion: null,
+    });
+  });
+
+  it.each([
+    'https://example.com/issues/aaaa',
+    'https://console.firebase.google.com.example.com/issues/aaaa',
+    'http://console.firebase.google.com/issues/aaaa',
+    'https://console.firebase.google.com/issues/aaaa\n\u001b[2J',
+  ])('drops a console URL it does not trust: %j', uri => {
+    const [issue] = normalize([{metrics: [{}], issue: {id: 'url', uri}}]);
+    expect(issue.consoleUrl).toBeNull();
+  });
+
   it('treats a report with no groups as no issues', () => {
     expect(
       run<Issue[]>(
@@ -191,6 +219,104 @@ describe('fetchIssueGroups', () => {
     ]);
     expect(first.searchParams.has('pageToken')).toBe(false);
     expect(second.searchParams.get('pageToken')).toBe('next');
+  });
+});
+
+describe('client', () => {
+  const URL_ASKED = 'https://example.test/reports';
+  /** The error message `client` throws when `send` behaves as given. */
+  const failure = (send: string) =>
+    run<string>(`
+      const get = lib.client('secret-token', ${send});
+      const message = await get(${JSON.stringify(URL_ASKED)}).then(
+        () => 'no error',
+        error => error.message,
+      );
+      console.log(JSON.stringify(message));
+    `);
+  const respond = (status: number, body: string) =>
+    `async () => new Response(${JSON.stringify(body)}, {status: ${status}})`;
+
+  it.each([401, 403])('adds an auth hint to HTTP %d', status => {
+    const message = failure(respond(status, 'denied'));
+    expect(message).toContain(`GET ${URL_ASKED}\nHTTP ${status}: denied`);
+    expect(message).toContain('firebasecrashlytics.googleapis.com');
+    expect(message).toContain('`firebase` CLI login');
+    expect(message).not.toContain('secret-token');
+  });
+
+  it('adds no hint to other statuses', () => {
+    expect(failure(respond(500, 'broken'))).toBe(
+      `GET ${URL_ASKED}\nHTTP 500: broken`,
+    );
+  });
+
+  it('names the URL when the body is not JSON', () => {
+    expect(failure(respond(200, '<html>'))).toBe(
+      `GET ${URL_ASKED}\nHTTP 200: the body is not JSON: <html>`,
+    );
+  });
+
+  it.each([
+    [
+      'the network fails',
+      "new TypeError('fetch failed', {cause: new Error('getaddrinfo ENOTFOUND')})",
+      'getaddrinfo ENOTFOUND',
+    ],
+    [
+      'the request times out',
+      "new DOMException('aborted due to timeout', 'TimeoutError')",
+      'aborted due to timeout',
+    ],
+  ])('names the URL when %s', (_, thrown, reason) => {
+    expect(failure(`async () => { throw ${thrown}; }`)).toBe(
+      `GET ${URL_ASKED}\nRequest failed: ${reason}`,
+    );
+  });
+});
+
+describe('auth', () => {
+  /**
+   * Runs the command with only these variables. The empty PATH means that a
+   * regression cannot reach a real `firebase` login from this test.
+   */
+  const issues = (env: Record<string, string>) =>
+    spawnSync(process.execPath, [SCRIPT, 'issues'], {
+      encoding: 'utf8',
+      env: {...env, NODE_ENV: 'test', PATH: ''},
+    });
+
+  it.each(['', '  \n'])(
+    'fails on an empty token instead of using the CLI login: %j',
+    token => {
+      const child = issues({CRASHLYTICS_ACCESS_TOKEN: token});
+      expect(child.status).toBe(1);
+      expect(child.stderr.trim()).toBe(
+        'CRASHLYTICS_ACCESS_TOKEN is set but empty.',
+      );
+    },
+  );
+
+  it('does not use the CLI login under CI', () => {
+    const child = issues({CI: 'true'});
+    expect(child.status).toBe(1);
+    expect(child.stderr).toContain('CI is set');
+  });
+
+  it('does not print a malformed token', () => {
+    const child = issues({CRASHLYTICS_ACCESS_TOKEN: 'secret\ntoken'});
+    expect(child.status).toBe(1);
+    expect(child.stderr).not.toContain('secret');
+  });
+
+  it('uses a defined token, under CI too', () => {
+    expect(
+      run<string>(`
+        console.log(JSON.stringify(await lib.accessToken(
+          {CRASHLYTICS_ACCESS_TOKEN: 'abc.def\\n', CI: 'true'},
+        )));
+      `),
+    ).toBe('abc.def');
   });
 });
 
