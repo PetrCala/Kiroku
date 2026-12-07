@@ -205,14 +205,16 @@ jobs:
               grep -E "error:|fatal error|\*\* BUILD FAILED|The following build commands failed" -A 3 "$LOG" | grep -v "^ *export " | tail -150
               exit 1
             }
-          # xcodebuild prints the flag shell-escaped: -DRCT_METRO_PORT\=8088
-          PORT_FLAG="$(grep -m1 -oE -- "-DRCT_METRO_PORT[^ ]*" "$LOG" | tr -d "\\\\" || true)"
-          if [[ "$PORT_FLAG" == "-DRCT_METRO_PORT=$METRO_PORT" ]]; then
-            echo "Build succeeded. React-Core was compiled with $PORT_FLAG."
-          elif [[ -z "$PORT_FLAG" ]]; then
+          # Which port did the compiler get? xcodebuild prints the flag escaped
+          # or quoted ('-DRCT_METRO_PORT=8088', -DRCT_METRO_PORT\=8088), so only
+          # the digits are compared.
+          PORTS="$(grep -oE -- "-DRCT_METRO_PORT[^0-9 ]{0,3}[0-9]+" "$LOG" | grep -oE "[0-9]+$" | sort -u | tr "\n" " " | sed "s/ $//" || true)"
+          if [[ "$PORTS" == "$METRO_PORT" ]]; then
+            echo "Build succeeded. React-Core was compiled with RCT_METRO_PORT=$PORTS."
+          elif [[ -z "$PORTS" ]]; then
             echo "::warning::Build succeeded, but no -DRCT_METRO_PORT flag was found in the log, so the Metro port is unverified."
           else
-            echo "::error::React-Core was compiled with '$PORT_FLAG' instead of port $METRO_PORT, so the app would look for Metro on the wrong port."
+            echo "::error::React-Core was compiled with RCT_METRO_PORT '$PORTS' instead of $METRO_PORT, so the app would look for Metro on the wrong port."
             exit 1
           fi
 

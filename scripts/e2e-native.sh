@@ -277,8 +277,9 @@ fi
 curl -s -o /dev/null --retry 90 --retry-delay 2 --retry-connrefused "http://localhost:$METRO_PORT/status" ||
     fail "Metro did not start. See ${ARTIFACTS#"$ROOT"/}/metro.log"
 # Build the bundle before the app asks for it, so the first launch isn't racing
-# a cold transform. Same query the app sends.
-curl -s -o /dev/null --max-time 900 "http://localhost:$METRO_PORT/index.bundle?platform=ios&dev=true&lazy=true&minify=false&inlineSourceMap=false&modulesOnly=false&runModule=true&app=$APP_ID" ||
+# a cold transform. Same query the app sends. -f: a bundle that fails to build
+# comes back as an HTTP error, and that has to stop the run here.
+curl -sf -o /dev/null --max-time 900 "http://localhost:$METRO_PORT/index.bundle?platform=ios&dev=true&lazy=true&minify=false&inlineSourceMap=false&modulesOnly=false&runModule=true&app=$APP_ID" ||
     fail "Metro could not build the bundle. See ${ARTIFACTS#"$ROOT"/}/metro.log"
 log "Metro is serving $ROOT on port $METRO_PORT ($(elapsed $step))."
 
