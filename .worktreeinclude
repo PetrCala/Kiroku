@@ -1,0 +1,10 @@
+# Local-only files that every new worktree needs. Claude Code copies them from
+# the main checkout when it creates a worktree (gitignore syntax; only files
+# that are also gitignored are copied). .claude/scripts/worktree-bootstrap.sh
+# reads the same list to repair worktrees that were created some other way, and
+# it only understands literal paths, so don't use globs here.
+#
+# Keep this to what `npm run web` and the web e2e suite need. Never list
+# production or staging env files, signing material or the admin SDK keys.
+.env.development
+e2e/web/.env.e2e
