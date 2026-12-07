@@ -65,6 +65,7 @@ const mockRecordTrace = jest.fn<
   [string, Record<string, number>, Record<string, string>]
 >(() => Promise.resolve());
 jest.mock('@libs/Firebase/FirebasePerformance', () => ({
+  // eslint-disable-next-line @typescript-eslint/naming-convention
   __esModule: true,
   default: {
     recordTrace: (

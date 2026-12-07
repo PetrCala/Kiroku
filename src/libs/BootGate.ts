@@ -43,7 +43,7 @@
  *   dead). Reported to Crashlytics, as is the stuck-splash log one second
  *   earlier.
  */
-import type {ValueOf} from 'type-fest';
+import type {TupleToUnion, ValueOf} from 'type-fest';
 import type {MigrateOnyxResult as MigrationResult} from '@libs/migrateOnyx';
 
 const BOOT_GATES = [
@@ -56,7 +56,7 @@ const BOOT_GATES = [
   'coldStartRoute',
 ] as const;
 
-type BootGateName = (typeof BOOT_GATES)[number];
+type BootGateName = TupleToUnion<typeof BOOT_GATES>;
 
 /** The inputs of the auth data gate, which only a signed-in boot waits for. */
 const AUTH_DATA_INPUTS = [

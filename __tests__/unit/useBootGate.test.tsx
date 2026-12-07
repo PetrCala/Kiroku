@@ -11,7 +11,7 @@
  * awaits a `setImmediate`, which never fires under fake timers.
  */
 import TestRenderer, {act} from 'react-test-renderer';
-import React from 'react';
+import React, {useEffect} from 'react';
 import {SplashScreenStateContextProvider} from '@context/global/SplashScreenStateContext';
 import FirebaseCrashlytics from '@libs/Firebase/FirebaseCrashlytics';
 import Log from '@libs/Log';
@@ -60,7 +60,12 @@ const FORCE_HIDE_MESSAGE =
 let gate: BootGate | undefined;
 
 function Harness() {
-  gate = useBootGate({getDiagnostics: () => ({updateRequired: false})});
+  const bootGate = useBootGate({
+    getDiagnostics: () => ({updateRequired: false}),
+  });
+  useEffect(() => {
+    gate = bootGate;
+  });
   return null;
 }
 
