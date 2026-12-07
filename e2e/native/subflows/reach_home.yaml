@@ -16,6 +16,13 @@ appId: ${MAESTRO_APP_ID}
     visible:
       id: 'Home Screen|verify-email-dev-skip|terms-confirm'
     timeout: 120000
+# iOS can offer to save the password that was just typed. Its sheet sits on top
+# of the app and would swallow the taps below.
+- runFlow:
+    when:
+      visible: 'Not Now'
+    commands:
+      - tapOn: 'Not Now'
 - runFlow:
     when:
       visible:

@@ -144,8 +144,8 @@ Things the flows work around, so new ones don't rediscover them:
 
 - **Gates after sign-in.** The dev test account is unverified, so the email
   verification modal comes back after every app start and is skipped with its
-  dev-only button. A terms update shows a consent screen. `reach_home.yaml`
-  handles both.
+  dev-only button. A terms update shows a consent screen. iOS may offer to save
+  the password. `reach_home.yaml` handles all three.
 - **Typing.** The app's text inputs drop characters when typed into at full
   speed, so `type_slowly.yaml` sends one character at a time.
 - **Keyboard.** It covers the submit button on the sign-in screen. The flow taps
@@ -165,7 +165,7 @@ either. The ids the flows use:
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Signed out       | `Initial Screen`, `initial-log-in`, `Auth Screen`, `auth-email`, `auth-password`, `auth-submit`                           |
 | Gates            | `verify-email-dev-skip`, `terms-agree`, `terms-confirm`                                                                   |
-| Home and tabs    | `Home Screen`, `tab-home`, `tab-friends`, `tab-statistics`, `tab-settings`, `calendar-day-<date>`                         |
+| Home and tabs    | `Home Screen`, `SettingsScreen`, `tab-home`, `tab-friends`, `tab-statistics`, `tab-settings`, `calendar-day-<date>`       |
 | Starting         | `fab-start-session`, `start-session-live`, `start-session-edit`                                                           |
 | Session          | `Live Session Screen`, `Edit Session Screen`, `session-total-units`, `add-drink-<key>`, `session-save`, `session-discard` |
 | Summary          | `Session Summary Screen`, `summary-edit-session`, `summary-close`                                                         |

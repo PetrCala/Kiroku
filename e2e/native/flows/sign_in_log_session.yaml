@@ -7,8 +7,11 @@ appId: ${MAESTRO_APP_ID}
 ---
 # A denied location permission keeps LocationTaggingPrompt off the live session
 # screen: the prompt only shows while the permission can still be requested.
+# The keychain is reset along with the app's data so nothing of an earlier
+# sign-in survives (it is the dedicated simulator's keychain).
 - launchApp:
     clearState: true
+    clearKeychain: true
     permissions:
       location: deny
 

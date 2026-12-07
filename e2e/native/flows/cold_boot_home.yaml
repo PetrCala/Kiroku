@@ -43,8 +43,8 @@ appId: ${MAESTRO_APP_ID}
 # Home is interactive, not just painted: the tab bar responds and Home comes back.
 - tapOn:
     id: 'tab-settings'
-- assertNotVisible:
-    id: 'Home Screen'
+- assertVisible:
+    id: 'SettingsScreen'
 - tapOn:
     id: 'tab-home'
 - assertVisible:
