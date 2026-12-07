@@ -1,0 +1,268 @@
+name: Build iOS simulator app for native E2E
+
+# Builds the Debug development app for the iOS simulator and uploads it as an
+# artifact named after the native fingerprint. `npm run test:e2e:native`
+# (scripts/e2e-native.sh) downloads that artifact, so the machine that runs the
+# flows never has to run `pod install` or `xcodebuild`. See e2e/native/README.md.
+#
+# A Debug build holds the native code only and loads its JS from Metro, so one
+# app serves every branch whose native inputs match. The run is a no-op when an
+# app for the fingerprint already exists.
+#
+# Manual trigger only:
+#   gh workflow run iosSimulatorBuild.yml --ref <branch>
+#
+# testBuild.yml can't supply this app: it produces a signed ad-hoc IPA for
+# devices, which a simulator cannot install.
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Build even when an app for this fingerprint exists. Needed after DEV_ENV_FILE or the Xcode version changes, which the fingerprint does not see.'
+        required: false
+        default: false
+        type: boolean
+  # TEMPORARY, removed before this branch merges: GitHub only accepts a
+  # workflow_dispatch for a workflow file that already exists on the default
+  # branch, so the first build of this new workflow has to start from a push.
+  push:
+    branches: [test/native-e2e-loop]
+    paths:
+      - .github/workflows/iosSimulatorBuild.yml
+      - e2e/native/build.conf
+      - scripts/e2e-native-fingerprint.mjs
+
+permissions:
+  contents: read
+  actions: read
+
+# A newer run for the same ref replaces the older one, so a fix pushed while a
+# build is still going doesn't leave two macOS runners compiling.
+concurrency:
+  group: iosSimulatorBuild-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fingerprint:
+    name: Fingerprint the native inputs
+    runs-on: ubuntu-latest
+    outputs:
+      FINGERPRINT: ${{ steps.fingerprint.outputs.FINGERPRINT }}
+      ARTIFACT_NAME: ${{ steps.fingerprint.outputs.ARTIFACT_NAME }}
+      EXISTS: ${{ steps.lookup.outputs.EXISTS }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Compute the fingerprint
+        id: fingerprint
+        run: |
+          set -euo pipefail
+          FINGERPRINT="$(node scripts/e2e-native-fingerprint.mjs)"
+          echo "FINGERPRINT=$FINGERPRINT" >> "$GITHUB_OUTPUT"
+          echo "ARTIFACT_NAME=kiroku-ios-sim-$FINGERPRINT" >> "$GITHUB_OUTPUT"
+          echo "Fingerprint: \`$FINGERPRINT\`" >> "$GITHUB_STEP_SUMMARY"
+
+      # Only artifacts made by this workflow on a branch of this repository
+      # count. A pull request from a fork can upload an artifact under any name.
+      - name: Look for an existing app
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_NAME: ${{ steps.fingerprint.outputs.ARTIFACT_NAME }}
+        run: |
+          set -euo pipefail
+          EXISTS=false
+          RUN_IDS="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$ARTIFACT_NAME&per_page=100" \
+            --jq '.artifacts[] | select(.expired == false and .workflow_run.head_repository_id == .workflow_run.repository_id) | .workflow_run.id')"
+          for RUN_ID in $RUN_IDS; do
+            RUN_PATH="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '.path')"
+            if [[ "$RUN_PATH" == ".github/workflows/iosSimulatorBuild.yml" ]]; then
+              EXISTS=true
+              echo "An app for this fingerprint already exists (run $RUN_ID)." >> "$GITHUB_STEP_SUMMARY"
+              break
+            fi
+          done
+          echo "EXISTS=$EXISTS" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build the simulator app
+    needs: [fingerprint]
+    if: ${{ needs.fingerprint.outputs.EXISTS != 'true' || inputs.force }}
+    runs-on: macos-26
+    # A cold ReleaseProduction build of this workspace has taken 55 to 103 min
+    # on this runner (see screenshots.yml). A Debug build skips JS bundling and
+    # compiles one architecture, so it should be well under that.
+    timeout-minutes: 150
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DERIVED_DATA: ios/build/e2e-simulator
+      FINGERPRINT: ${{ needs.fingerprint.outputs.FINGERPRINT }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      # react-native-config compiles the env file into the binary (the scheme's
+      # pre-action points it at .env.development), so the app talks to the dev
+      # Firebase project, where the E2E test account lives. Same secret the web
+      # preview build uses.
+      - name: Stage .env.development from dev secret
+        run: echo "${{ secrets.DEV_ENV_FILE }}" > .env.development
+
+      - name: Setup Node
+        id: setup-node
+        uses: ./.github/actions/composite/setupNode
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1.310.0
+        with:
+          bundler-cache: true
+
+      - name: Cache Pod dependencies
+        uses: actions/cache@v5
+        id: pods-cache
+        with:
+          path: |
+            ios/Pods
+            ios/build/generated
+          # Same key as testBuild.yml and platformDeploy.yml, so any of the
+          # three can seed the others. normalized-package-lock.json is written
+          # by setupNode (above).
+          key: ${{ runner.os }}-pods-cache-${{ hashFiles('ios/Podfile.lock', 'firebase.json', 'normalized-package-lock.json') }}
+          restore-keys: ${{ runner.os }}-pods-cache-
+
+      - name: Compare Podfile.lock and Manifest.lock
+        id: compare-podfile-and-manifest
+        run: echo "IS_PODFILE_SAME_AS_MANIFEST=${{ hashFiles('ios/Podfile.lock') == hashFiles('ios/Pods/Manifest.lock') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Install cocoapods
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+        if: steps.pods-cache.outputs.cache-hit != 'true' || steps.compare-podfile-and-manifest.outputs.IS_PODFILE_SAME_AS_MANIFEST != 'true' || steps.setup-node.outputs.cache-hit != 'true'
+        with:
+          timeout_minutes: 10
+          max_attempts: 5
+          # A cold install fetches the CocoaPods trunk specs from a host that
+          # rate-limits per runner IP; a minute between attempts outlasts it.
+          retry_wait_seconds: 60
+          command: cd ios && bundle exec pod install
+
+      - name: Set up environment for Xcode
+        run: |
+          echo "export NODE_BINARY=$(which node)" >> "$HOME/.bash_profile"
+          source "$HOME/.bash_profile"
+
+      - name: Install iOS platform SDK
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+        with:
+          timeout_minutes: 15
+          max_attempts: 3
+          retry_wait_seconds: 30
+          # Intermittently fails with "Unable to connect to simulator." on a
+          # fresh runner. Same step and retry as testBuild.yml.
+          command: xcodebuild -downloadPlatform iOS
+
+      - name: Install watchOS platform SDK
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+        with:
+          timeout_minutes: 20
+          max_attempts: 3
+          retry_wait_seconds: 30
+          # The kiroku target embeds the Apple Watch app, so the scheme builds
+          # the watch target too, and its asset catalog needs this platform.
+          command: xcodebuild -downloadPlatform watchOS
+
+      # A concrete simulator as the destination, like the watch job in
+      # screenshots.yml: Debug then compiles the runner's own architecture only
+      # (ONLY_ACTIVE_ARCH), which is also what an Apple silicon Mac runs.
+      # No `-sdk iphonesimulator`: it breaks the watch asset catalog build.
+      #
+      # RCT_METRO_PORT is read by React-Core's xcconfig at build time
+      # (`RCT_METRO_PORT=${RCT_METRO_PORT}`), so passing it as a build setting
+      # is enough and the shared Pods cache stays valid. The check after the
+      # build reads the flag back from the compiler invocations.
+      #
+      # The full log stays on the runner. It lists every build setting as an
+      # `export` line, including the values react-native-config reads from the
+      # env file, so only error lines are printed.
+      - name: Build the app for the simulator
+        run: |
+          set -uo pipefail
+          source e2e/native/build.conf
+          UDID="$(xcrun simctl create kiroku-e2e-build com.apple.CoreSimulator.SimDeviceType.iPhone-17)"
+          LOG="$RUNNER_TEMP/xcodebuild.log"
+          xcodebuild build \
+            -workspace ios/kiroku.xcworkspace \
+            -scheme "$IOS_SCHEME" \
+            -configuration "$IOS_CONFIGURATION" \
+            -destination "id=$UDID" \
+            -derivedDataPath "$DERIVED_DATA" \
+            RCT_METRO_PORT="$METRO_PORT" \
+            ENABLE_ONLY_ACTIVE_RESOURCES=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            > "$LOG" 2>&1 \
+            || {
+              echo "::error::xcodebuild failed. Error lines follow."
+              grep -E "error:|fatal error|\*\* BUILD FAILED|The following build commands failed" -A 3 "$LOG" | grep -v "^ *export " | tail -150
+              exit 1
+            }
+          # xcodebuild prints the flag shell-escaped: -DRCT_METRO_PORT\=8088
+          PORT_FLAG="$(grep -m1 -oE -- "-DRCT_METRO_PORT[^ ]*" "$LOG" | tr -d "\\\\" || true)"
+          if [[ "$PORT_FLAG" == "-DRCT_METRO_PORT=$METRO_PORT" ]]; then
+            echo "Build succeeded. React-Core was compiled with $PORT_FLAG."
+          elif [[ -z "$PORT_FLAG" ]]; then
+            echo "::warning::Build succeeded, but no -DRCT_METRO_PORT flag was found in the log, so the Metro port is unverified."
+          else
+            echo "::error::React-Core was compiled with '$PORT_FLAG' instead of port $METRO_PORT, so the app would look for Metro on the wrong port."
+            exit 1
+          fi
+
+      # The Watch app is dropped from the bundle. Its companion id is
+      # com.kiroku.app while a DebugDevelopment phone app is
+      # com.kiroku.app.kiroku, and the flows drive the phone only.
+      #
+      # upload-artifact doesn't keep file modes, so the bundle is zipped with
+      # ditto first; the artifact then holds that zip untouched.
+      - name: Package the app
+        run: |
+          set -euo pipefail
+          source e2e/native/build.conf
+          APP="$DERIVED_DATA/Build/Products/$IOS_CONFIGURATION-iphonesimulator/kiroku.app"
+          test -d "$APP" || { echo "::error::$APP is missing"; ls "$DERIVED_DATA/Build/Products" || true; exit 1; }
+          rm -rf "$APP/Watch"
+          BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
+          APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")"
+          ARCHS="$(lipo -archs "$APP/kiroku" 2>/dev/null || echo unknown)"
+          ditto -c -k --keepParent "$APP" kiroku-ios-sim.zip
+          cat > build-info.json <<EOF
+          {
+            "fingerprint": "$FINGERPRINT",
+            "bundleId": "$BUNDLE_ID",
+            "appVersion": "$APP_VERSION",
+            "architectures": "$ARCHS",
+            "metroPort": $METRO_PORT,
+            "configuration": "$IOS_CONFIGURATION",
+            "commit": "$GITHUB_SHA",
+            "ref": "$GITHUB_REF_NAME",
+            "xcode": "$(xcodebuild -version | tr '\n' ' ' | sed 's/ $//')",
+            "builtAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+          cat build-info.json
+          ls -lh kiroku-ios-sim.zip
+          {
+            echo "Built \`$BUNDLE_ID\` $APP_VERSION ($ARCHS) for fingerprint \`$FINGERPRINT\`."
+            echo "Zip size: $(du -h kiroku-ios-sim.zip | cut -f1)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the app
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ needs.fingerprint.outputs.ARTIFACT_NAME }}
+          path: |
+            kiroku-ios-sim.zip
+            build-info.json
+          if-no-files-found: error
+          # The longest GitHub allows. After that the app has to be built again.
+          retention-days: 90
+          # Already a zip.
+          compression-level: 0
