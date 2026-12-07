@@ -58,6 +58,9 @@ type CheckboxWithLabelProps = RequiredLabelProps & {
 
   /** An accessibility label for the checkbox */
   accessibilityLabel?: string;
+
+  /** Test ID for the checkbox */
+  testID?: string;
 };
 
 function CheckboxWithLabel(
@@ -71,6 +74,7 @@ function CheckboxWithLabel(
     accessibilityLabel,
     style,
     value,
+    testID,
   }: CheckboxWithLabelProps,
   ref: ForwardedRef<View>,
 ) {
@@ -98,6 +102,7 @@ function CheckboxWithLabel(
           hasError={!!errorText}
           ref={ref}
           accessibilityLabel={accessibilityLabel ?? label ?? ''}
+          testID={testID}
         />
         <PressableWithFeedback
           tabIndex={-1}

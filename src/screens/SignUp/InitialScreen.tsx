@@ -64,7 +64,7 @@ function InitialScreen() {
         // Either branch (user present or absent) clears the "still checking"
         // spinner. Routing into the authenticated tree is owned by the
         // top-level isAuthenticated state in Kiroku.tsx (which swaps
-        // PublicScreens → AuthScreens) and by OnboardingGuard — navigating
+        // PublicScreens → AuthScreens) and by OnboardingGuard. Navigating
         // here would race with the guard for accounts that still owe
         // onboarding.
         Session.setHasCheckedAutoLogin(true);
@@ -99,7 +99,7 @@ function InitialScreen() {
         ref={currentScreenLayoutRef}
         navigateFocus={navigateFocus}
         // Arm the logo entrance while the boot splash still covers the
-        // screen and start it only once the splash is gone — otherwise the
+        // screen and start it only once the splash is gone. Otherwise the
         // animation would finish unseen behind the splash on cold boot.
         shouldPlayLogoAnimation={
           splashScreenState === CONST.BOOT_SPLASH_STATE.HIDDEN
@@ -120,7 +120,8 @@ function InitialScreen() {
               style={[styles.link]}
               onPress={onLogIn}
               role={CONST.ROLE.LINK}
-              accessibilityLabel={logInActionText}>
+              accessibilityLabel={logInActionText}
+              testID="initial-log-in">
               <Text style={[styles.link]}>{logInActionText}</Text>
             </PressableWithFeedback>
           </View>

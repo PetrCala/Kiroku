@@ -59,6 +59,9 @@ type FormAlertWithSubmitButtonProps = {
   /** Text for the button */
   buttonText: string;
 
+  /** Test ID for the button */
+  buttonTestID?: string;
+
   /** Whether to use a smaller submit button size */
   useSmallerSubmitButtonSize?: boolean;
 
@@ -83,6 +86,7 @@ function FormAlertWithSubmitButton({
   buttonRef,
   buttonStyles,
   buttonText,
+  buttonTestID,
   isAlertVisible = false,
   onSubmit,
   useSmallerSubmitButtonSize = false,
@@ -126,6 +130,7 @@ function FormAlertWithSubmitButton({
               success
               isDisabled
               text={buttonText}
+              testID={buttonTestID}
               style={style}
               danger={isSubmitActionDangerous}
               medium={useSmallerSubmitButtonSize}
@@ -138,6 +143,7 @@ function FormAlertWithSubmitButton({
               pressOnEnter={pressOnEnter}
               enterKeyEventListenerPriority={enterKeyEventListenerPriority}
               text={buttonText}
+              testID={buttonTestID}
               style={style}
               onPress={onSubmit}
               isDisabled={isDisabled}

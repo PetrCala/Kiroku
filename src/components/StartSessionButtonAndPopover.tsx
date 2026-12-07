@@ -266,6 +266,7 @@ function StartSessionButtonAndPopover(
       },
       shouldRenderTooltip: false, // or whatever your logic might be
       text: translate(DSUtils.getSessionTypeTitle(sessionType)),
+      testID: `start-session-${sessionType}`,
     });
 
     const session = ongoingSessionData;
@@ -336,6 +337,7 @@ function StartSessionButtonAndPopover(
       />
       <FloatingActionButton
         accessibilityLabel={translate('startSession.newSessionExplained')}
+        testID="fab-start-session"
         role={CONST.ROLE.BUTTON}
         isActive={isCreateMenuActive}
         ref={fabRef}

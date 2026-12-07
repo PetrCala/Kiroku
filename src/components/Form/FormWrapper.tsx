@@ -53,6 +53,7 @@ function FormWrapper({
   errors,
   inputRefs,
   submitButtonText,
+  submitButtonTestID,
   footerContent,
   isSubmitButtonVisible = true,
   style,
@@ -138,6 +139,7 @@ function FormWrapper({
           {isSubmitButtonVisible && (
             <FormAlertWithSubmitButton
               buttonText={submitButtonText}
+              buttonTestID={submitButtonTestID}
               shouldShowOfflineIndicator={shouldShowOfflineIndicator}
               isDisabled={isSubmitDisabled}
               isAlertVisible={
@@ -179,6 +181,7 @@ function FormWrapper({
       isSubmitButtonVisible,
       shouldShowOfflineIndicator,
       submitButtonText,
+      submitButtonTestID,
       isSubmitDisabled,
       includeSafeAreaPaddingBottom,
       errors,

@@ -1,0 +1,12 @@
+# Maestro workspace config for `maestro test e2e/native`.
+# Subflows live outside flows/ so they are never picked up as tests.
+flows:
+  - 'flows/*'
+
+# Each flow can run alone. Running sign-in first only saves time: cold_boot_home
+# then finds a signed-in app and doesn't have to sign in itself.
+executionOrder:
+  continueOnFailure: false
+  flowsOrder:
+    - sign_in_log_session
+    - cold_boot_home

@@ -174,6 +174,9 @@ type MenuItemBaseProps = {
   /** Text to display for the item */
   title?: string;
 
+  /** Test ID for the item's pressable */
+  testID?: string;
+
   /** A right-aligned subtitle for this menu option */
   subtitle?: string | number;
 
@@ -302,6 +305,7 @@ function MenuItem(
     focused = false,
     disabled = false,
     title,
+    testID,
     subtitle,
     shouldShowBasicTitle,
     label,
@@ -522,6 +526,7 @@ function MenuItem(
             ref={ref}
             role={CONST.ROLE.MENUITEM}
             accessibilityLabel={title ? title.toString() : ''}
+            testID={testID}
             accessible
             onFocus={onFocus}>
             {({pressed}) => (

@@ -1,0 +1,38 @@
+# From the first screen of a signed-out app to an interactive Home screen,
+# with the dev test account (email and password, never Google or Apple).
+appId: ${MAESTRO_APP_ID}
+---
+# The "Log in" link only renders once the auth check has finished.
+- extendedWaitUntil:
+    visible:
+      id: 'initial-log-in'
+    timeout: 120000
+- tapOn:
+    id: 'initial-log-in'
+- extendedWaitUntil:
+    visible:
+      id: 'auth-submit'
+    timeout: 20000
+
+- tapOn:
+    id: 'auth-email'
+- runFlow:
+    file: type_slowly.yaml
+    env:
+      TEXT: ${MAESTRO_E2E_EMAIL}
+- tapOn:
+    id: 'auth-password'
+- runFlow:
+    file: type_slowly.yaml
+    env:
+      TEXT: ${MAESTRO_E2E_PASSWORD}
+
+# The submit button sits right under the password field, so the keyboard covers
+# it and a tap on it would land on a key. Tapping the logo area above the form
+# blurs the field first.
+- tapOn:
+    point: '50%,12%'
+- tapOn:
+    id: 'auth-submit'
+
+- runFlow: reach_home.yaml

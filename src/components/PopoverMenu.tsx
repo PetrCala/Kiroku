@@ -237,6 +237,7 @@ function PopoverMenu({
             floatRightAvatarSize={item.floatRightAvatarSize}
             shouldShowSubscriptRightAvatar={item.shouldShowSubscriptRightAvatar}
             disabled={item.disabled}
+            testID={item.testID}
           />
         ))}
       </View>

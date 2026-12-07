@@ -53,6 +53,7 @@ function BottomTabBar({state, navigation}: BottomTabBarProps) {
             isSelected={isSelected}
             onPress={onPress}
             accessibilityLabel={label}
+            testID={tab.testID}
             badgeCount={
               route.name === SCREENS.SOCIAL.ROOT ? pendingRequestCount : 0
             }

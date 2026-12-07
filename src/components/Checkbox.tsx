@@ -51,6 +51,9 @@ type CheckboxProps = Partial<ChildrenProps> & {
 
   /** stop propagation of the mouse down event */
   shouldStopMouseDownPropagation?: boolean;
+
+  /** Test ID for the checkbox */
+  testID?: string;
 };
 
 function Checkbox(
@@ -68,6 +71,7 @@ function Checkbox(
     onPress,
     accessibilityLabel,
     shouldStopMouseDownPropagation,
+    testID,
   }: CheckboxProps,
   ref: ForwardedRef<View>,
 ) {
@@ -114,6 +118,7 @@ function Checkbox(
       role={CONST.ROLE.CHECKBOX}
       aria-checked={isChecked}
       accessibilityLabel={accessibilityLabel}
+      testID={testID}
       pressDimmingValue={1}>
       {children ?? (
         <View

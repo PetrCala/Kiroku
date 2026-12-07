@@ -1,0 +1,50 @@
+# From "the app is starting, signed in" to an interactive Home screen. Clears
+# the gates a dev build can put in between (mirrors
+# e2e/web/fixtures/devGates.ts):
+#
+#   - the email verification modal, which has a dev-only skip and comes back
+#     after every cold start for an unverified account;
+#   - the terms re-consent screen (tick the box, then confirm).
+#
+# Home sits underneath the modal and counts as visible while it is covered, so
+# Home being visible is not proof that it can be used. The modal also mounts up
+# to a second after Home. Each `when` check waits a few seconds for its gate,
+# which covers that window.
+appId: ${MAESTRO_APP_ID}
+---
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen|verify-email-dev-skip|terms-confirm'
+    timeout: 120000
+- runFlow:
+    when:
+      visible:
+        id: 'verify-email-dev-skip'
+    commands:
+      - tapOn:
+          id: 'verify-email-dev-skip'
+- runFlow:
+    when:
+      visible:
+        id: 'terms-confirm'
+    commands:
+      - tapOn:
+          id: 'terms-agree'
+      - tapOn:
+          id: 'terms-confirm'
+# The modal can also show up only after the terms screen is gone.
+- runFlow:
+    when:
+      visible:
+        id: 'verify-email-dev-skip'
+    commands:
+      - tapOn:
+          id: 'verify-email-dev-skip'
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen'
+    timeout: 60000
+- assertNotVisible:
+    id: 'verify-email-dev-skip'
+- assertNotVisible:
+    id: 'terms-confirm'

@@ -1,74 +1,99 @@
-# UNVERIFIED STARTER FLOW — see ../README.md.
+# Fresh install -> sign in -> start a live session -> log a drink -> end it ->
+# delete it again. The native mirror of the web session-lifecycle spec.
 #
-# This is the native mirror of the web `session-lifecycle` test: launch ->
-# email/password sign-in -> clear dev gates -> start a live session -> log a
-# drink -> save, asserting the saved unit count. It is written against the real
-# app (reusing the same testIDs the web suite uses as Maestro `id:` matchers),
-# but it has NOT yet been run on a simulator/emulator. Validate and adjust
-# selectors with `maestro studio` before wiring it into CI.
-#
-# Run:
-#   export MAESTRO_APP_ID=com.alcohol_tracker.dev   # confirm iOS bundle id
-#   export E2E_TEST_EMAIL=... E2E_TEST_PASSWORD=...
-#   maestro test e2e/native/flows/sign_in_log_session.yaml
-
+# Run it with `npm run test:e2e:native -- flows/sign_in_log_session.yaml`
+# (see ../README.md). The script supplies the MAESTRO_ variables.
 appId: ${MAESTRO_APP_ID}
-env:
-  EMAIL: ${E2E_TEST_EMAIL}
-  PASSWORD: ${E2E_TEST_PASSWORD}
 ---
+# A denied location permission keeps LocationTaggingPrompt off the live session
+# screen: the prompt only shows while the permission can still be requested.
 - launchApp:
     clearState: true
+    permissions:
+      location: deny
 
-# --- Sign in (email / password) ---------------------------------------------
-# The welcome screen defaults to sign-up; switch to log-in mode first.
-- tapOn:
-    text: 'Log in'
-- tapOn:
-    text: 'Email'
-- inputText: ${EMAIL}
-- tapOn:
-    text: 'Password'
-- inputText: ${PASSWORD}
-- tapOn:
-    text: 'Log in'
+- runFlow: ../subflows/sign_in.yaml
+- takeScreenshot: home_after_sign_in
 
-# --- Clear dev-build gates (mirror e2e/web/fixtures/devGates.ts) --------------
-# Best-effort: an already-verified account that has accepted the current terms
-# goes straight to Home, so these are optional.
+# --- Start a live session -----------------------------------------------------
+# Starting a session before the sessions snapshot has loaded raises a
+# "Sessions not loaded" alert. The calendar renders from that snapshot. The
+# wait is optional because an account without sessions shows no calendar.
+- extendedWaitUntil:
+    visible:
+      id: 'calendar-day-.*'
+    timeout: 30000
+    optional: true
+
+- tapOn:
+    id: 'fab-start-session'
+- tapOn:
+    id: 'start-session-live'
+- extendedWaitUntil:
+    visible:
+      id: 'Live Session Screen'
+    timeout: 30000
+
+# A run that failed half way can leave its live session behind, and the menu
+# item above then resumes it instead of starting a new one. Throw that one away
+# and start again, so the counts below start from zero.
 - runFlow:
     when:
-      visible: 'Skip verification (dev only)'
+      notVisible:
+        id: 'session-total-units'
+        text: '0'
     commands:
-      - tapOn: 'Skip verification (dev only)'
-- runFlow:
-    when:
-      visible: 'Confirm'
-    commands:
-      - tapOn: 'Confirm'
+      - tapOn:
+          id: 'session-discard'
+      - tapOn: 'Yes'
+      - extendedWaitUntil:
+          visible:
+            id: 'Home Screen'
+          timeout: 30000
+      - tapOn:
+          id: 'fab-start-session'
+      - tapOn:
+          id: 'start-session-live'
+      - extendedWaitUntil:
+          visible:
+            id: 'Live Session Screen'
+          timeout: 30000
 
-- assertVisible:
-    id: 'Home Screen'
-
-# --- Start a live session, log a drink, save ---------------------------------
-- tapOn:
-    text: 'Start a session (Floating action)' # the FAB's accessibility label
-- tapOn:
-    text: 'Live' # popover: start a live session
-- assertVisible:
-    id: 'Live Session Screen'
-
-# Unit count starts at 0; logging a drink moves it off 0 and enables End session.
+# --- Log a drink and end the session -----------------------------------------
 - assertVisible:
     id: 'session-total-units'
     text: '0'
 - tapOn:
-    id: 'add-drink-beer' # any add-drink-<key> stepper; adjust per DrinkData
+    id: 'add-drink-beer'
+# What one beer is worth depends on the account's unit preferences, so the
+# check is "no longer zero", the same as the web suite.
 - assertNotVisible:
     id: 'session-total-units'
     text: '0'
-
-- tapOn:
-    text: 'End session'
 - assertVisible:
-    id: 'Session Summary Screen'
+    id: 'session-total-units'
+- takeScreenshot: live_session_one_beer
+
+# "End session" is disabled until the session has a drink.
+- tapOn:
+    id: 'session-save'
+- extendedWaitUntil:
+    visible:
+      id: 'Session Summary Screen'
+    timeout: 30000
+- takeScreenshot: session_summary
+
+# --- Clean up: delete the session the flow created ---------------------------
+- tapOn:
+    id: 'summary-edit-session'
+- extendedWaitUntil:
+    visible:
+      id: 'Edit Session Screen'
+    timeout: 30000
+- tapOn:
+    id: 'session-discard'
+- tapOn: 'Yes'
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen'
+    timeout: 30000

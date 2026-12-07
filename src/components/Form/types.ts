@@ -147,6 +147,9 @@ type FormProps<TFormID extends OnyxFormKey = OnyxFormKey> = {
   /** Text to be displayed in the submit button */
   submitButtonText: string;
 
+  /** Test ID for the submit button */
+  submitButtonTestID?: string;
+
   /** Submit button styles */
   submitButtonStyles?: StyleProp<ViewStyle>;
 

@@ -179,6 +179,7 @@ function AuthScreen({route}: AuthScreenProps) {
           shouldValidateOnChange
           includeSafeAreaPaddingBottom={false}
           submitButtonText={submitButtonText}
+          submitButtonTestID="auth-submit"
           submitButtonStyles={styles.pb5}
           submitFlexEnabled={false}
           isSubmitDisabled={!isOnline}
@@ -193,6 +194,7 @@ function AuthScreen({route}: AuthScreenProps) {
             keyboardType="email-address"
             label={translate('login.email')}
             aria-label={translate('login.email')}
+            testID="auth-email"
             defaultValue=""
             spellCheck={false}
             autoCapitalize="none"
@@ -203,6 +205,7 @@ function AuthScreen({route}: AuthScreenProps) {
             name="password"
             label={translate('common.password')}
             aria-label={translate('common.password')}
+            testID="auth-password"
             defaultValue=""
             spellCheck={false}
             // Without this the keyboard capitalises the first character, and
@@ -238,7 +241,8 @@ function AuthScreen({route}: AuthScreenProps) {
             style={[styles.link]}
             onPress={onToggleMode}
             role={CONST.ROLE.BUTTON}
-            accessibilityLabel={toggleActionText}>
+            accessibilityLabel={toggleActionText}
+            testID="auth-mode-toggle">
             <Text style={[styles.link]}>{toggleActionText}</Text>
           </PressableWithFeedback>
         </View>

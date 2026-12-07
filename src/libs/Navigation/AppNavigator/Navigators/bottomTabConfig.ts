@@ -28,10 +28,13 @@ type BottomTabConfigItem = {
   /** Localized label key (en.ts is the source of truth). */
   labelKey: TranslationPaths;
 
+  /** Test ID of the tab's button in the tab bar. */
+  testID: string;
+
   /** SF Symbol rendered by the native iOS tab bar (Liquid Glass). */
   sfSymbol: SFSymbol;
 
-  /** Raster icon for the native Android (Material) tab bar — the app's SVG
+  /** Raster icon for the native Android (Material) tab bar. The app's SVG
    *  `Icon` components cannot be rendered inside a native tab bar. */
   androidIcon: ImageSourcePropType;
 
@@ -45,6 +48,7 @@ const BOTTOM_TAB_CONFIG: BottomTabConfigItem[] = [
     getComponent: () =>
       require<ReactComponentModule>('@screens/HomeScreen').default,
     labelKey: 'bottomTabBar.home',
+    testID: 'tab-home',
     sfSymbol: 'calendar',
     androidIcon: HomeTabIcon,
     webIcon: KirokuIcons.Calendar,
@@ -54,6 +58,7 @@ const BOTTOM_TAB_CONFIG: BottomTabConfigItem[] = [
     getComponent: () =>
       require<ReactComponentModule>('@screens/Social/SocialScreen').default,
     labelKey: 'bottomTabBar.friends',
+    testID: 'tab-friends',
     sfSymbol: 'person.2.fill',
     androidIcon: FriendsTabIcon,
     webIcon: KirokuIcons.Users,
@@ -64,6 +69,7 @@ const BOTTOM_TAB_CONFIG: BottomTabConfigItem[] = [
       require<ReactComponentModule>('@screens/Statistics/StatisticsScreen')
         .default,
     labelKey: 'bottomTabBar.statistics',
+    testID: 'tab-statistics',
     sfSymbol: 'chart.bar.fill',
     androidIcon: StatisticsTabIcon,
     webIcon: KirokuIcons.Statistics,
@@ -73,6 +79,7 @@ const BOTTOM_TAB_CONFIG: BottomTabConfigItem[] = [
     getComponent: () =>
       require<ReactComponentModule>('@screens/Settings/SettingsScreen').default,
     labelKey: 'bottomTabBar.settings',
+    testID: 'tab-settings',
     sfSymbol: 'gearshape.fill',
     androidIcon: SettingsTabIcon,
     webIcon: KirokuIcons.Settings,

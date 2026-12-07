@@ -453,6 +453,7 @@ function SessionSummaryScreen({route}: SessionSummaryScreenProps) {
           large
           text={translate('common.confirm')}
           onPress={onBackPress}
+          testID="summary-close"
           style={styles.bottomTabButton}
           success
         />

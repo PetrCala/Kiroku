@@ -94,6 +94,7 @@ function TermsScreenContent({
         style={errorText ? styles.mb2 : styles.mb4}
         isChecked={isChecked}
         onInputChange={toggleIsChecked}
+        testID="terms-agree"
       />
       <Button
         large
@@ -103,6 +104,7 @@ function TermsScreenContent({
         isDisabled={isSubmitting}
         onPress={onConfirm}
         text={translate('common.confirm')}
+        testID="terms-confirm"
       />
     </>
   );

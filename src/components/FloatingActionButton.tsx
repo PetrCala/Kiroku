@@ -34,10 +34,19 @@ type FloatingActionButtonProps = {
 
   /* An accessibility role for the button */
   role: Role;
+
+  /* Test ID for the button */
+  testID?: string;
 };
 
 function FloatingActionButton(
-  {onPress, isActive, accessibilityLabel, role}: FloatingActionButtonProps,
+  {
+    onPress,
+    isActive,
+    accessibilityLabel,
+    role,
+    testID,
+  }: FloatingActionButtonProps,
   ref: ForwardedRef<HTMLDivElement | View | Text>,
 ) {
   const theme = useTheme();
@@ -55,7 +64,7 @@ function FloatingActionButton(
     });
   }, [isActive, sharedValue]);
 
-  // Rotation only — wraps just the icon. The disc is rotationally symmetric, so
+  // Rotation only: wraps just the icon. The disc is rotationally symmetric, so
   // rotating the icon looks identical to rotating the whole button and lets the
   // glass path keep the rotation without spinning the native glass view.
   const iconAnimatedStyle = useAnimatedStyle(() => ({
@@ -74,7 +83,7 @@ function FloatingActionButton(
 
   // Glass path: `tintColor` is a plain native prop (not worklet-drivable), so
   // the open state is signalled by cross-fading an opaque gray overlay in over
-  // the glass — visually identical to the fallback's color interpolation.
+  // the glass, which looks the same as the fallback's color interpolation.
   const overlayAnimatedStyle = useAnimatedStyle(() => ({
     opacity: sharedValue.value,
   }));
@@ -109,6 +118,7 @@ function FloatingActionButton(
         }
       }}
       accessibilityLabel={accessibilityLabel}
+      testID={testID}
       onPress={toggleFabAction}
       onLongPress={() => {}}
       role={role}

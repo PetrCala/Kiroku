@@ -1,0 +1,16 @@
+# Types TEXT into the focused field one character per command.
+#
+# The app's form inputs are controlled: React re-renders the field from state
+# that can be several keystrokes behind, and keystrokes that land mid-render are
+# dropped. Typing a whole string at once loses characters (the same thing
+# ios/KirokuUITests/WatchCaptureSignInTests.swift works around), so each
+# character gets its own round trip.
+appId: ${MAESTRO_APP_ID}
+---
+- evalScript: ${output.typed = 0}
+- repeat:
+    while:
+      true: ${output.typed < TEXT.length}
+    commands:
+      - inputText: ${TEXT.charAt(output.typed)}
+      - evalScript: ${output.typed = output.typed + 1}

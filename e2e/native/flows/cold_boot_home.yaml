@@ -1,0 +1,52 @@
+# Cold boot of a signed-in app: kill it, start it, and it has to come up on an
+# interactive Home screen without passing through the sign-in screens. This is
+# the splash and auth gate path, where the boot races live.
+#
+# Run it with `npm run test:e2e:native -- flows/cold_boot_home.yaml`
+# (see ../README.md). It keeps the app's data, so it normally starts signed in
+# from an earlier run. When it doesn't, it signs in first and then does the
+# cold boot it is here for.
+appId: ${MAESTRO_APP_ID}
+---
+- launchApp:
+    stopApp: true
+    permissions:
+      location: deny
+
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen|verify-email-dev-skip|terms-confirm|Initial Screen'
+    timeout: 120000
+- runFlow:
+    when:
+      visible:
+        id: 'Initial Screen'
+    commands:
+      - runFlow: ../subflows/sign_in.yaml
+
+# --- The cold boot under test -------------------------------------------------
+- stopApp
+- launchApp:
+    stopApp: true
+    permissions:
+      location: deny
+
+# A signed-in boot must never show the signed-out first screen.
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen|verify-email-dev-skip|terms-confirm|Initial Screen'
+    timeout: 120000
+- assertNotVisible:
+    id: 'Initial Screen'
+- runFlow: ../subflows/reach_home.yaml
+
+# Home is interactive, not just painted: the tab bar responds and Home comes back.
+- tapOn:
+    id: 'tab-settings'
+- assertNotVisible:
+    id: 'Home Screen'
+- tapOn:
+    id: 'tab-home'
+- assertVisible:
+    id: 'Home Screen'
+- takeScreenshot: home_after_cold_boot

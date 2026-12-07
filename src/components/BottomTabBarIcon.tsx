@@ -38,6 +38,9 @@ type BottomTabBarIconProps = {
 
   /** Count shown as a badge over the icon (e.g. pending friend requests); hidden when 0 or absent */
   badgeCount?: number;
+
+  /** Test ID for the tab button */
+  testID?: string;
 };
 
 function BottomTabBarIcon({
@@ -50,6 +53,7 @@ function BottomTabBarIcon({
   height,
   additionalStyles,
   badgeCount = 0,
+  testID,
 }: BottomTabBarIconProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
@@ -64,6 +68,7 @@ function BottomTabBarIcon({
             ? `${accessibilityLabel} (${badgeCount})`
             : accessibilityLabel
         }
+        testID={testID}
         wrapperStyle={styles.flex1}
         style={[styles.bottomTabBarItem, styles.flexColumn, additionalStyles]}>
         <View>

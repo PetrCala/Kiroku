@@ -62,7 +62,8 @@
     "build-web-adhoc": "tsx ./node_modules/.bin/webpack-cli --config config/webpack/webpack.common.ts --env file=.env.adhoc",
     "web-server": "http-server ./dist -c-1 --port 8080",
     "test:e2e:web": "playwright test --project=chromium --config=e2e/web/playwright.config.ts",
-    "test:e2e:web:ui": "playwright test --ui --project=chromium --config=e2e/web/playwright.config.ts"
+    "test:e2e:web:ui": "playwright test --ui --project=chromium --config=e2e/web/playwright.config.ts",
+    "test:e2e:native": "./scripts/e2e-native.sh"
   },
   "dependencies": {
     "@babel/plugin-proposal-private-methods": "^7.18.6",

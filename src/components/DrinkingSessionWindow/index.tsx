@@ -104,7 +104,7 @@ function DrinkingSessionWindow({
         end_time: session?.ongoing ? Date.now() : session.end_time,
         // A saved session is never ongoing. Set the flag explicitly rather than
         // `delete`-ing it: cachedDrinkingSessions writes are merges, and a merge
-        // can't clear a key by omission — an omitted `ongoing` leaves a stale
+        // can't clear a key by omission: an omitted `ongoing` leaves a stale
         // `ongoing: true` in the cache, which re-triggers the "in a session"
         // banner now that screens read sessions from the cache.
         ongoing: false,
@@ -351,6 +351,7 @@ function DrinkingSessionWindow({
             })}
             style={styles.buttonLarge}
             onPress={handleDiscardSession}
+            testID="session-discard"
           />
         </View>
         <View style={styles.flex1}>
@@ -368,6 +369,7 @@ function DrinkingSessionWindow({
             )}
             style={styles.buttonLargeSuccess}
             onPress={() => saveSession(user)}
+            testID="session-save"
           />
         </View>
       </BottomActionBar>

@@ -33,7 +33,7 @@ type ModalView = 'verify' | 'changeEmail';
 /**
  * Mandatory email-verification modal. Shown immediately after signup (and on
  * any subsequent sign-in if the email is still unverified) and stays in front
- * of the rest of the app until the user verifies — there is no defer/dismiss
+ * of the rest of the app until the user verifies. There is no defer/dismiss
  * affordance, because an unverified email is the exact state that triggers
  * Firebase's silent OAuth provider takeover (see PR #439 context). The only
  * way out without verifying is the tertiary "Sign out" link, which doesn't
@@ -384,7 +384,8 @@ function VerifyEmailModal() {
               role={CONST.ROLE.BUTTON}
               accessibilityLabel={translate(
                 'verifyEmailScreen.skipVerificationDevOnly',
-              )}>
+              )}
+              testID="verify-email-dev-skip">
               <Text style={[styles.link, styles.textSupporting]}>
                 {translate('verifyEmailScreen.skipVerificationDevOnly')}
               </Text>

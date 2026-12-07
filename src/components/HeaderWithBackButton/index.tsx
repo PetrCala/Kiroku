@@ -173,6 +173,7 @@ function HeaderWithBackButton({
               style={[styles.touchableButtonImage]}
               role="button"
               accessibilityLabel={translate('common.back')}
+              testID="header-back"
               nativeID={CONST.BACK_BUTTON_NATIVE_ID}>
               <Icon
                 src={KirokuIcons.BackArrow}

@@ -123,6 +123,7 @@ Key GitHub Actions workflows:
 - `deploy.yml`: Production deployment
 - `preDeploy.yml`: Staging deployment
 - `testBuild.yml`: PR test builds
+- `iosSimulatorBuild.yml`: Debug iOS simulator app for native E2E, uploaded as an artifact named by a fingerprint of the native inputs; manual `workflow_dispatch` only
 - `test.yml`: Unit tests
 - `typecheck.yml`: TypeScript validation
 - `lint.yml`: Code quality checks
@@ -130,7 +131,7 @@ Key GitHub Actions workflows:
 - `claude-review.yml`: Automated PR review, **intentionally disabled** (manual `workflow_dispatch` only; do not switch to `pull_request`)
 - `translation-review.yml`: AI review of translation quality, manual `workflow_dispatch` only (the always-on translation gate is the `TranslationContext` unit test)
 
-CI dependency installs are split by workflow: all JS-only workflows (`lint.yml`, `typecheck.yml`, `react-compiler-compliance.yml`, `test.yml`, `webBuild.yml`, `deployWeb.yml`, `seatbelt-baseline.yml`) install `node_modules` with Bun (`.github/actions/composite/setupBun`, keyed on `bun.lock`); the native-build workflows (`testBuild.yml`, `platformDeploy.yml`, `screenshots.yml`, plus the macOS cache-warming job in `preDeploy.yml`) still use npm (`setupNode`, keyed on `package-lock.json`) because dependency postinstall scripts (e.g. `@shopify/react-native-skia`) and the iOS Pods cache key depend on the npm install. Node remains the runtime everywhere; Bun is only the installer. When dependencies change, both lockfiles must be updated together: run `npm install` and then `bun install` so `package-lock.json` and `bun.lock` stay in sync.
+CI dependency installs are split by workflow: all JS-only workflows (`lint.yml`, `typecheck.yml`, `react-compiler-compliance.yml`, `test.yml`, `webBuild.yml`, `deployWeb.yml`, `seatbelt-baseline.yml`) install `node_modules` with Bun (`.github/actions/composite/setupBun`, keyed on `bun.lock`); the native-build workflows (`testBuild.yml`, `platformDeploy.yml`, `screenshots.yml`, `iosSimulatorBuild.yml`, plus the macOS cache-warming job in `preDeploy.yml`) still use npm (`setupNode`, keyed on `package-lock.json`) because dependency postinstall scripts (e.g. `@shopify/react-native-skia`) and the iOS Pods cache key depend on the npm install. Node remains the runtime everywhere; Bun is only the installer. When dependencies change, both lockfiles must be updated together: run `npm install` and then `bun install` so `package-lock.json` and `bun.lock` stay in sync.
 
 ### iOS Code Signing
 
@@ -200,6 +201,8 @@ When asked to make a code change, deliver it as an open PR, not staged work. As 
 - **Unit Tests**: Jest with React Native Testing Library
 - **Performance Tests**: Reassure framework
 - **Web E2E (Playwright)**: smoke suite in `e2e/web`; iterate against the live `npm run web` dev server (hot reload, cached sign-in), not the ~30-min `deployWeb.yml` CI loop. See `e2e/web/README.md`.
+- **Native E2E (Maestro)**: `npm run test:e2e:native` runs the flows in `e2e/native` on the iOS simulator, using a simulator app built in CI (`iosSimulatorBuild.yml`) and this checkout's JS from Metro. It never builds the app locally; with no prebuilt app for the checkout it prints the command that starts the CI build. One simulator is shared by the whole machine through a lock. See `e2e/native/README.md`.
+- **Which check to run for a change**: the `verify` skill (`.claude/skills/verify/SKILL.md`).
 
 ## Special Considerations
 
@@ -248,6 +251,9 @@ npm run prettier
 
 # Testing
 npm run test
+
+# Native E2E on the iOS simulator (CI-built app, never a local build)
+npm run test:e2e:native
 ```
 
 ### Platform Builds
