@@ -1,7 +1,6 @@
-Forgot to log the first round? Add it now and set when you had it.
+Close the app in the middle of a night out, and your session is still there when you come back.
 
-- Every drink of the night is listed in order, with its time
-- Pick the size and strength when you add a drink
-- Added one by mistake? Undo takes it straight back
-- Change or remove any single drink, or fix when a session started and ended
-- The session you're in stays put when you reopen the app
+- Ending a session takes you straight to its summary
+- Rename a session or change its note while you're offline
+- If the verification email doesn't arrive, the app tells you and lets you resend it
+- Fixed a crash that could happen when you tapped a button
