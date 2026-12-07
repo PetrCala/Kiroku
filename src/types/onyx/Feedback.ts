@@ -1,4 +1,5 @@
 import type {Timestamp, UserID} from './OnyxCommon';
+import type SubmissionContext from './SubmissionContext';
 
 /** A feedback identifier key */
 type FeedbackId = string;
@@ -13,6 +14,9 @@ type Feedback = {
 
   /** ID of the user that submitted the feedback */
   user_id: UserID;
+
+  /** App and device details. Absent on older submissions */
+  context?: SubmissionContext;
 };
 
 /** A list mapping feedback IDs to feedback objects */
