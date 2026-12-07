@@ -122,19 +122,20 @@ const CONST = {
     // logo plays its full assembly + liquid-fill entrance instead of being
     // masked by the flying splash logo.
     LOGO_FLY_IN: false,
-    // Session writes as small idempotent ops (Sessions v2, RFC §5). ON since
-    // W2 (#1665): the server applies the solo lifecycle ops, and the client,
-    // the capture UI and the watch all write through them. The remote override
-    // is the kill switch: turning it off puts every write back on the
-    // whole-session path, which is why that path is still in place.
-    SESSION_OPS: true,
+    // Session writes as small idempotent ops (Sessions v2, RFC §5). The server
+    // applies them, but the flag stays off in shipped builds until the whole
+    // sessions revamp (capture UI, live sessions) goes out together; dev turns
+    // it on through `config/feature_flags`. Turning it off puts every write on
+    // the whole-session path, which is why that path is still in place.
+    SESSION_OPS: false,
     // New sessions are written as Sessions v2 (RFC §4): `schema_version: 2`, a
     // default name, `visibility`, and drinks as `entries` instead of buckets.
-    // ON since W2. Ops can only name a drink that has an id, so this flag and
-    // `SESSION_OPS` belong on together; a legacy session keeps the
-    // whole-session path until the §11 backfill converts it, and old sessions
-    // read through the adapter either way.
-    SESSIONS_V2_SCHEMA: true,
+    // The capture UI (servings, timeline, undo, retro-add) shows only on a
+    // schema 2 session, so this flag is what keeps it out of a release. Off in
+    // shipped builds for the same reason as `SESSION_OPS`, and the two belong
+    // on together: ops can only name a drink that has an id. Old sessions read
+    // through the adapter either way.
+    SESSIONS_V2_SCHEMA: false,
   },
   // Session op types (Sessions v2 RFC §5.1). Mirrors kiroku-api
   // `lib/sessions/ops.ts`, which rejects anything else.

@@ -1,10 +1,7 @@
-Zapomněli jste zaznamenat první rundu? Přidejte ji teď a nastavte, kdy jste ji měli.
+Zavřete aplikaci uprostřed večera a po návratu na vás relace pořád počká.
 
-- Všechny drinky večera uvidíte popořadě i s časem, kdy jste je měli
-- Při přidávání drinku zvolte objem a sílu, třeba pivo 0,4 l nebo menší sklenku vína
-- Přidali jste drink omylem? Hned ho vrátíte jedním klepnutím
-- Upravte nebo odeberte kterýkoli drink, nejen ten poslední svého druhu
-- Nastavte, kdy relace začala a skončila, na minutu přesně
-- Drinky zaznamenané na hodinkách a v telefonu se už navzájem nepřepisují
+- Po ukončení relace skončíte rovnou v jejím souhrnu
 - Relaci přejmenujete a poznámku změníte i bez připojení
-- Živá relace vám po novém otevření aplikace nezmizí a po jejím ukončení skončíte rovnou v souhrnu
+- Když vám při registraci nepřijde ověřovací e-mail, aplikace vám to řekne a nechá vás ho poslat znovu
+- Opravili jsme pád aplikace, ke kterému mohlo dojít po klepnutí na tlačítko
+- Zpětná vazba a hlášení chyb teď obsahují verzi aplikace a zařízení, takže problém najdeme rychleji
