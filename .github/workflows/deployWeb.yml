@@ -14,8 +14,8 @@ name: Deploy web
 #                                                build on the dev backend, so the
 #                                                dev-only test account can sign in.
 # - PR labeled `Ready To Build - Web`         -> build-web-dev -> preview channel
-#   (or manual dispatch with a PR number)        `pr-<number>` on the dev site,
-#                                                URL commented on the PR
+#   by the maintainer (or manual dispatch        `pr-<number>` on the dev site,
+#   with a PR number)                            URL commented on the PR
 #
 # Auth: a single Google service-account JSON in the FIREBASE_SERVICE_ACCOUNT
 # secret, granted Firebase Hosting Admin on BOTH Firebase projects
@@ -141,7 +141,7 @@ jobs:
 
   deployPreview:
     name: Build and deploy web preview channel
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.label.name == 'Ready To Build - Web') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.label.name == 'Ready To Build - Web' && github.event.sender.login == 'PetrCala') }}
     runs-on: ubuntu-latest
     outputs:
       preview-url: ${{ steps.preview.outputs.URL }}
@@ -155,6 +155,15 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -e
+          if [[ ! "$PULL_REQUEST_NUMBER" =~ ^[0-9]+$ ]]; then
+            echo "::error::PULL_REQUEST_NUMBER must be a number."
+            exit 1
+          fi
+          IS_CROSS_REPOSITORY="$(gh pr view "$PULL_REQUEST_NUMBER" --repo "$GITHUB_REPOSITORY" --json isCrossRepository --jq '.isCrossRepository')"
+          if [[ "$IS_CROSS_REPOSITORY" != "false" ]]; then
+            echo "::error::Only pull requests from branches of this repository can be built."
+            exit 1
+          fi
           HEAD_SHA="$(gh pr view "$PULL_REQUEST_NUMBER" --repo "$GITHUB_REPOSITORY" --json headRefOid --jq '.headRefOid')"
           echo "REF=$HEAD_SHA" >> "$GITHUB_OUTPUT"
 

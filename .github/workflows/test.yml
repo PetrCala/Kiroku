@@ -5,18 +5,6 @@ on:
   pull_request:
     types: [opened, synchronize]
     branches-ignore: [staging, production]
-    paths:
-      [
-        '**.js',
-        '**.ts',
-        '**.tsx',
-        '**.sh',
-        'package.json',
-        'package-lock.json',
-        'bun.lock',
-        '.github/workflows/test.yml',
-        '.github/actions/composite/setupBun/**',
-      ]
 
 concurrency:
   group: ${{ github.ref == 'refs/heads/master' && format('{0}-{1}', github.ref, github.sha) || github.ref }}-jest
