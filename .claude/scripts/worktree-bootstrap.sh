@@ -8,7 +8,8 @@
 #      ones that predate .worktreeinclude.
 #   2. Gives the worktree its own node_modules: a copy-on-write clone of the main
 #      checkout's install. On APFS that takes about half a minute and about
-#      0.5 GB, against 7.6 GB for a real install.
+#      0.5 GB, against 7.6 GB for a real install. Clones run one at a time
+#      across the repository's worktrees and are skipped on a nearly full disk.
 #
 # Why a clone and not a symlink (worktree.symlinkDirectories): Metro fails with
 # "Unable to resolve module" when node_modules is a symlink that points outside
@@ -71,11 +72,40 @@ if [ -f "$LIST" ]; then
 fi
 
 # --- 2. node_modules ----------------------------------------------------------
+# Tunables, mostly for tests: how long to queue behind other worktrees' clones
+# (seconds, kept under the hook's 300 s timeout), and how much free disk a clone
+# needs before it starts (whole GB).
+QUEUE_WAIT=${WORKTREE_BOOTSTRAP_QUEUE_WAIT:-240}
+MIN_FREE_GB=${WORKTREE_BOOTSTRAP_MIN_FREE_GB:-5}
+LOCK_BUSY=75 # lockf's EX_TEMPFAIL; flock is told to use the same code
+
+# Copies $source to $staging/node_modules, holding the repository-wide clone lock
+# when there is a lock tool. $1 is how many seconds to wait for the lock.
+copy_under_lock() {
+    if [ ${#serial[@]} -eq 0 ]; then
+        "${copy[@]}" "$source" "$staging/node_modules" 2>/dev/null
+    else
+        "${serial[@]}" "$1" "$lock" "${copy[@]}" "$source" "$staging/node_modules" 2>/dev/null
+    fi
+}
+
+# Returns 0 only when this worktree ends up with its own node_modules. A symlink
+# that is already there is replaced at the very end, so a failed or postponed
+# clone leaves it working.
 clone_node_modules() {
     local source="$MAIN/node_modules"
     if [ -L "$source" ] || [ ! -e "$source/.package-lock.json" ]; then
         say "the main checkout has no install to clone. Run 'npm ci' here."
-        return
+        return 1
+    fi
+
+    # A clone starts at about 0.5 GB and grows as files diverge from the
+    # original, so don't start one on a nearly full disk.
+    local free
+    free=$(df -Pk . 2>/dev/null | awk 'NR == 2 { print int($4 / 1048576) }')
+    if [ -n "$free" ] && [ "$free" -lt "$MIN_FREE_GB" ]; then
+        say "only $free GB free on this disk, so node_modules was not cloned (it wants $MIN_FREE_GB GB). Free some space and run this script again."
+        return 1
     fi
 
     # Clone next to git's own per-worktree files, then rename, so an interrupted
@@ -85,36 +115,71 @@ clone_node_modules() {
     staging="$(git rev-parse --absolute-git-dir)/node_modules.staging"
     if ! mkdir "$staging" 2>/dev/null; then
         if [ -n "$(find "$staging" -maxdepth 0 -mmin +15 2>/dev/null)" ]; then
-            rm -rf "$staging" && mkdir "$staging" || return
+            rm -rf "$staging" && mkdir "$staging" || return 1
         else
             say "another bootstrap is cloning node_modules; waiting for it."
             for _ in $(seq 1 60); do
-                [ -e node_modules/.package-lock.json ] && return
+                [ ! -L node_modules ] && [ -e node_modules/.package-lock.json ] && return 0
                 sleep 2
             done
             say "node_modules is still not ready. Run this script again."
-            return
+            return 1
         fi
     fi
 
-    local started=$SECONDS
-    local ok=false
+    # One clone at a time across every worktree of this repository. Sessions
+    # often start together (the desktop app restores them all after a restart),
+    # and several 145k-file clones side by side can stall a small machine. The
+    # lock is a kernel file lock, so it goes away with its holder and there is
+    # never a stale one to clean up.
+    local lock
+    lock="$(common_dir "$ROOT")/node_modules-clone.lock"
+    local -a copy serial
     case "$(uname)" in
-        Darwin) cp -c -R "$source" "$staging/node_modules" 2>/dev/null && ok=true ;;
-        *) cp -R --reflink=auto "$source" "$staging/node_modules" 2>/dev/null && ok=true ;;
+        Darwin)
+            copy=(cp -c -R)
+            serial=(lockf -k -s -t)
+            ;;
+        *)
+            copy=(cp -R --reflink=auto)
+            serial=(flock -E "$LOCK_BUSY" -w)
+            ;;
     esac
-    if $ok && mv "$staging/node_modules" node_modules; then
-        say "cloned node_modules from the main checkout in $((SECONDS - started))s (private copy, safe to npm install)"
-    else
+    command -v "${serial[0]}" >/dev/null 2>&1 || serial=()
+
+    local started=$SECONDS
+    local queued=""
+    copy_under_lock 0
+    local status=$?
+    if [ "$status" -eq "$LOCK_BUSY" ]; then
+        say "another worktree is cloning node_modules; waiting for my turn."
+        queued=", queue included"
+        copy_under_lock "$QUEUE_WAIT"
+        status=$?
+    fi
+
+    local result=1
+    if [ "$status" -eq "$LOCK_BUSY" ]; then
+        say "other worktrees are still cloning node_modules after ${QUEUE_WAIT}s. Run this script again in a minute."
+    elif [ "$status" -ne 0 ]; then
         say "could not clone node_modules. Run 'npm ci' here."
+    else
+        [ -L node_modules ] && rm node_modules
+        if mv "$staging/node_modules" node_modules; then
+            say "cloned node_modules from the main checkout in $((SECONDS - started))s$queued (private copy, safe to npm install)"
+            result=0
+        else
+            say "could not move the cloned node_modules into place. Run 'npm ci' here."
+        fi
     fi
     rm -rf "$staging"
+    return $result
 }
 
 if [ -L node_modules ]; then
     if $OWN; then
         # Metro remembers node_modules as a file, so its cache has to go too.
-        rm node_modules && clone_node_modules && say "start Metro with --reset-cache the next time"
+        clone_node_modules && say "start Metro with --reset-cache the next time"
     else
         say "node_modules is a symlink to a shared install. Before changing dependencies or running Metro, run '.claude/scripts/worktree-bootstrap.sh --own' to get a private copy."
     fi
