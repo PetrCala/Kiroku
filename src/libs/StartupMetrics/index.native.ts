@@ -115,6 +115,18 @@ const startupMetrics: StartupMetrics = {
       report(SPLASH_MEASURES);
     }
   },
+
+  getMsSinceProcessStart: () => {
+    try {
+      const [launchStart] = performance.getEntriesByName('nativeLaunchStart');
+      if (!launchStart) {
+        return undefined;
+      }
+      return Math.round(performance.now() - launchStart.startTime);
+    } catch {
+      return undefined;
+    }
+  },
 };
 
 export default startupMetrics;
