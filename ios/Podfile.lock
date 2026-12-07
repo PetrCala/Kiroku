@@ -247,8 +247,8 @@ PODS:
   - PromisesObjC (2.4.0)
   - PromisesSwift (2.4.0):
     - PromisesObjC (= 2.4.0)
-  - PurchasesHybridCommon (18.6.0):
-    - RevenueCat (= 5.72.0)
+  - PurchasesHybridCommon (19.17.4):
+    - RevenueCat (= 5.106.0)
   - RCTDeprecation (0.81.4)
   - RCTRequired (0.81.4)
   - RCTTypeSafety (0.81.4):
@@ -2064,7 +2064,7 @@ PODS:
     - React-utils (= 0.81.4)
     - ReactNativeDependencies
   - ReactNativeDependencies (0.81.4)
-  - RevenueCat (5.72.0)
+  - RevenueCat (5.106.0)
   - RNAppleAuthentication (2.5.1):
     - React-Core
   - RNCAsyncStorage (2.2.0):
@@ -2295,8 +2295,8 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RNPurchases (10.1.1):
-    - PurchasesHybridCommon (= 18.6.0)
+  - RNPurchases (10.16.2):
+    - PurchasesHybridCommon (= 19.17.4)
     - React-Core
   - RNReactNativeHapticFeedback (2.3.3):
     - hermes-engine
@@ -2980,7 +2980,7 @@ SPEC CHECKSUMS:
   NitroModules: 14cf6f7c59e169ec04d05590f6cd2cc01b714558
   PromisesObjC: f5707f49cb48b9636751c5b2e7d227e43fba9f47
   PromisesSwift: 9d77319bbe72ebf6d872900551f7eeba9bce2851
-  PurchasesHybridCommon: 89a3ddba365c20457a4712bc3d6377b0ea3c9b4f
+  PurchasesHybridCommon: 4b136b9ef37be0861f8c407646473bd85584bf18
   RCTDeprecation: c0ed3249a97243002615517dff789bf4666cf585
   RCTRequired: 58719f5124f9267b5f9649c08bf23d9aea845b23
   RCTTypeSafety: 4aefa8328ab1f86da273f08517f1f6b343f6c2cc
@@ -3055,7 +3055,7 @@ SPEC CHECKSUMS:
   ReactCodegen: 53cdc64c6e7473d7b628e19a37db94db0bbeadd2
   ReactCommon: d956f1da5a6165559a08d483d04561437890d2a8
   ReactNativeDependencies: ed6d1e64802b150399f04f1d5728ec16b437251e
-  RevenueCat: 136390ad99039cdd692156af5e479293ae83b2a9
+  RevenueCat: e4aa063c471930257e5ca37ea9179b96d2e23512
   RNAppleAuthentication: a89c9804592b38ed4ab11f0aee68d05ba12ad432
   RNCAsyncStorage: a455ed0edb854f0c8471b3049935680d5868796a
   RNCClipboard: d73fd4b2ac59e792596e7cd615b6321d577c1a2b
@@ -3070,7 +3070,7 @@ SPEC CHECKSUMS:
   RNLocalize: 0d2260c351fb459b24f15e5fd863893265192b76
   RNNitroSQLite: ad3a6e9168aa5d2d31ee5dfdbe4d925f45a28bf1
   RNPermissions: 628bbbfe71f5b67dfec31d8b1a3c33fe4fa9ea22
-  RNPurchases: fdfc89518d91bce4577bc4b9c9b5cb750341ced0
+  RNPurchases: b2788e5fa63156abf0b00e9912967da79769e7b5
   RNReactNativeHapticFeedback: 71068ee2dd8b54feae784437353342c57c1cffa9
   RNReanimated: 5a07dd36060d3a43f630732af3730c07ab40486a
   RNScreens: fa83718688889ee3a9235f23c000693faa5bed81
