@@ -121,7 +121,11 @@ function useBootGate({getDiagnostics}: UseBootGateParams): BootGate {
     const subscription = AppState.addEventListener('change', nextState => {
       const background = backgroundRef.current;
       if (nextState === 'background') {
-        background.since ??= now();
+        // Already counting: a repeat `background` event changes nothing.
+        if (background.since !== undefined) {
+          return;
+        }
+        background.since = now();
         return;
       }
       if (background.since !== undefined) {
