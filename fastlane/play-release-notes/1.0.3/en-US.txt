@@ -1,0 +1,7 @@
+Forgot to log the first round? Add it now and set when you had it.
+
+- Every drink of the night is listed in order, with its time
+- Pick the size and strength when you add a drink
+- Added one by mistake? Undo takes it straight back
+- Change or remove any single drink, or fix when a session started and ended
+- The session you're in stays put when you reopen the app

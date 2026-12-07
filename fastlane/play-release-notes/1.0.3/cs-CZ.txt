@@ -1,0 +1,7 @@
+Zapomněli jste zaznamenat první rundu? Přidejte ji teď a nastavte, kdy jste ji měli.
+
+- Všechny drinky večera uvidíte popořadě i s časem
+- Při přidávání drinku zvolte objem a sílu
+- Přidali jste drink omylem? Hned ho vrátíte jedním klepnutím
+- Upravte nebo odeberte kterýkoli drink, nebo opravte začátek a konec relace
+- Živá relace vám po novém otevření aplikace nezmizí
