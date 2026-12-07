@@ -41,7 +41,9 @@ jobs:
   android:
     # WARNING: getDeployPullRequestList depends on this job name. do not change job name without adjusting that action accordingly
     name: Build and deploy Android
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, which ruby/setup-ruby@v1.310.0 rejects
+    # as an unknown image. Move both together once Ruby 3.3.4 has 26.04 builds.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v5
