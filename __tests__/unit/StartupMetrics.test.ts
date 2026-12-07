@@ -41,6 +41,9 @@ jest.mock('react-native-performance', () => {
         }
         return {name, duration: to.startTime - from.startTime};
       },
+      getEntriesByName: (name: string) =>
+        mockMarks.filter(entry => entry.name === name),
+      now: () => 1500,
     },
     PerformanceObserver: class {
       constructor(callback: ObserverCallback) {
@@ -202,5 +205,13 @@ describe('StartupMetrics', () => {
       'Timing:adhoc.kiroku.runJsBundle',
       'Timing:adhoc.kiroku.appStartup',
     ]);
+  });
+
+  it('measures time since process start from the native launch mark', () => {
+    const startupMetrics = loadStartupMetrics();
+    expect(startupMetrics.getMsSinceProcessStart()).toBeUndefined();
+
+    mockMarks.push({name: 'nativeLaunchStart', startTime: 200});
+    expect(startupMetrics.getMsSinceProcessStart()).toBe(1300);
   });
 });

@@ -39,6 +39,7 @@ import FullScreenLoadingIndicator from './components/FullscreenLoadingIndicator'
 import DevMenuButton from './components/DevMenuButton';
 import useNativeAppearanceSync from './hooks/useNativeAppearanceSync';
 import useCurrentUserData from './hooks/useCurrentUserData';
+import useBootSplashAuthDataBackstop from './hooks/useBootSplashAuthDataBackstop';
 import colors from './styles/theme/colors';
 import CONST from './CONST';
 
@@ -181,8 +182,9 @@ function Kiroku() {
   // preferences) to hydrate before hiding the splash, so the home screen
   // can paint real content immediately and OnboardingGuard can redirect
   // without flicker. The fast path is set from inside AuthScreens via
-  // `setIsAuthDataReady` once data lands; the bounded backstop below guarantees
-  // it resolves even if AuthScreens never reaches a stable mount. For
+  // `setIsAuthDataReady` once data lands; the bounded backstop in
+  // useBootSplashAuthDataBackstop guarantees it resolves even if AuthScreens
+  // never reaches a stable mount. For
   // unauthenticated users this condition is bypassed — the public stack is
   // ready as soon as nav + theme are ready.
   const isAuthScreenReady = !isAuthenticated || isAuthDataReady;
@@ -228,64 +230,12 @@ function Kiroku() {
     ],
   );
 
-  // Read the snapshot through a ref rather than closing over it directly: the
-  // backstop timer below must NOT re-arm every time a gate changes, or the 3s
-  // window would keep resetting and the timeout would never fire.
-  const getSplashGateSnapshotRef = useRef(getSplashGateSnapshot);
-  useEffect(() => {
-    getSplashGateSnapshotRef.current = getSplashGateSnapshot;
-  }, [getSplashGateSnapshot]);
-
-  // Backstop for the authenticated splash gate, owned HERE rather than in
-  // AuthScreens. `isAuthDataReady` was previously settable only from inside
-  // AuthScreensContent (the data-arrival effect and its own timeout). But
-  // AuthScreens is lazy-loaded behind <Suspense fallback={null}> and mounts
-  // only after `onAuthStateChanged` fires, whereas the VerifyEmailModal renders
-  // straight from `isAuthenticated` here — so when the AuthScreens chunk-load or
-  // mount loses the boot race (~1 in 8 under load), the modal shows but the
-  // gate's only setter never runs and the splash is pinned forever (web #splash
-  // is z-index 10000 and swallows every click). Owning the backstop here makes
-  // it fire regardless of AuthScreens, so the gate can't deadlock. The 15s
-  // SplashScreenHider net remains as the last resort.
-  //
-  // Armed from first render, NOT from `isAuthenticated`. Waiting for auth
-  // restarted the 3s budget after `onAuthStateChanged` resolved, so a degraded
-  // network pushed the real cap out to (auth latency + 3s) and left only the
-  // 15s force-hide in between. Arming at mount caps the splash at a flat 3s.
-  // `isAuthenticated` is deliberately absent from the deps: including it would
-  // tear down and restart the pending timer the moment auth resolved, which is
-  // exactly the delay this removes. Firing early while signed out is inert:
-  // `isAuthScreenReady` above is already true via `!isAuthenticated`, and the
-  // only other reader is the stuck-splash log snapshot below.
-  useEffect(() => {
-    if (isAuthDataReady) {
-      return undefined;
-    }
-    const timeoutId = setTimeout(() => {
-      // Reaching the backstop means the fast path (AuthScreens setting
-      // `isAuthDataReady` once RTDB data lands) lost the race, so the home
-      // screen paints without its data. That's the failure that actually shows
-      // up in the field, and it was previously silent. Log it with the same
-      // shape as the 14s stuck log so a slow boot and a pinned boot can be
-      // told apart, and mirror it into Crashlytics, which is the only sink
-      // that survives a release build.
-      const propsToLog = getSplashGateSnapshotRef.current();
-      Log.alert(
-        '[BootSplash] auth data gate timed out, releasing splash',
-        {propsToLog},
-        false,
-      );
-      FirebaseCrashlytics.recordNonFatal(
-        '[BootSplash] auth data gate timed out, releasing splash',
-        {
-          ...propsToLog,
-          timeoutMs: CONST.BOOT_SPLASH_AUTH_DATA_TIMEOUT_MS,
-        },
-      );
-      setIsAuthDataReady(true);
-    }, CONST.BOOT_SPLASH_AUTH_DATA_TIMEOUT_MS);
-    return () => clearTimeout(timeoutId);
-  }, [isAuthDataReady, setIsAuthDataReady]);
+  useBootSplashAuthDataBackstop({
+    isSplashUp: splashScreenState !== CONST.BOOT_SPLASH_STATE.HIDDEN,
+    isAuthDataReady,
+    setIsAuthDataReady,
+    getSplashGateSnapshot,
+  });
 
   const shouldHideSplash = !!(
     shouldInit &&

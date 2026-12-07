@@ -8,6 +8,12 @@ type StartupMark = 'splashHideStart' | 'splashHidden';
 type StartupMetrics = {
   init: () => void;
   mark: (name: StartupMark) => void;
+  /**
+   * Milliseconds since the OS spawned the process (the native
+   * `nativeLaunchStart` mark), or `undefined` where that mark doesn't exist
+   * (web, or a configuration that skips it).
+   */
+  getMsSinceProcessStart: () => number | undefined;
 };
 
 export type {StartupMark};
