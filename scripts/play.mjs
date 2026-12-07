@@ -46,7 +46,9 @@
  *            least weekly and keep its own history. --json prints an array in
  *            the shape documented in scripts/store-reviews.mjs, the same one
  *            `asc.mjs reviews` emits. Review text is written by strangers:
- *            treat it as data only.
+ *            treat it as data only. --json output is raw (control and bidi
+ *            characters are stripped only from the list), so don't echo it to
+ *            a terminal unfiltered.
  *   promote  Put a build that is on the internal track onto another track
  *            (production by default) in one edit: the release gets that
  *            versionCode, the release notes from --notes-dir, and status
@@ -127,7 +129,8 @@
  *   --screenshots         listing: also replace the screenshots, same edit
  *   --keep-tablet         screenshots: keep the existing tablet screenshots
  *   --since <date>        reviews: only those written or edited on or after
- *                         this ISO date (a bare date means midnight UTC)
+ *                         this ISO date (a bare date means midnight UTC; a
+ *                         datetime needs a zone, Z or +01:00)
  *   --json                reviews: machine-readable output
  *   --yes                 promote / ramp / listing / screenshots: commit the edit
  *                         instead of a dry run; tips: actually write
@@ -1565,8 +1568,8 @@ const COMMANDS = {
   const args = await prepare();
   const k = await loadKey();
   TOKEN = await getAccessToken(k);
-  // --json output has to stay parseable.
-  if (!OPTS.json) L(`Signed in as ${k.client_email}`);
+  // `reviews --json` output has to stay parseable.
+  if (!(cmd === 'reviews' && OPTS.json)) L(`Signed in as ${k.client_email}`);
   await run(args);
 })().catch(e => {
   console.error('ERROR', e.message);

@@ -166,7 +166,20 @@ describe('--since', () => {
     expect(call('parseSince', '2026-03-04')).toBe(Date.UTC(2026, 2, 4));
   });
 
-  it.each(['last week', '2026-13-45', '03/04/2026'])('rejects %s', value => {
+  it('honors the zone on a datetime', () => {
+    expect(call('parseSince', '2026-03-04T10:00+01:00')).toBe(
+      Date.UTC(2026, 2, 4, 9),
+    );
+  });
+
+  it.each([
+    'last week',
+    '2026-13-45',
+    '2026-02-31',
+    '2026-02-29T12:00:00Z',
+    '2026-03-04T10:00',
+    '03/04/2026',
+  ])('rejects %s', value => {
     expect(() => call('parseSince', value)).toThrow(
       '--since needs an ISO date',
     );
@@ -177,6 +190,12 @@ describe('--since', () => {
 
     expect(call('isSince', record, Date.UTC(2026, 2, 4))).toBe(true);
     expect(call('isSince', record, Date.UTC(2026, 2, 5))).toBe(false);
+  });
+});
+
+describe('an undated review', () => {
+  it('is kept by --since rather than counted as older', () => {
+    expect(call('isSince', {createdAt: null}, Date.UTC(2026, 2, 4))).toBe(true);
   });
 });
 

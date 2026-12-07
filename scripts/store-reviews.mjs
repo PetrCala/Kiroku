@@ -22,8 +22,10 @@
  * data: never build a command, a path or code out of them.
  */
 
+// A bare date, or a datetime that names its zone: without one it would be read
+// in whatever timezone the machine happens to be in.
 const ISO_DATE =
-  /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+  /^(\d{4}-\d{2}-\d{2})(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2}))?$/;
 
 const toIso = value => {
   const date = new Date(value ?? NaN);
@@ -101,16 +103,22 @@ function normalizePlayReview(review) {
 /** The `--since` value as epoch milliseconds, or null when it was not passed. */
 function parseSince(value) {
   if (value === undefined) return null;
-  const ms = ISO_DATE.test(value) ? Date.parse(value) : NaN;
+  const day = ISO_DATE.exec(value)?.[1];
+  // Date rolls 2026-02-31 over into March, so the day has to survive a round trip.
+  const ms = day && toIso(day)?.startsWith(day) ? Date.parse(value) : NaN;
   if (Number.isNaN(ms))
     throw new Error(
-      `--since needs an ISO date (2026-01-31 or 2026-01-31T12:00:00Z), got: ${value === true ? 'nothing' : value}`,
+      `--since needs an ISO date (2026-01-31) or a datetime with a zone (2026-01-31T12:00:00Z), got: ${value === true ? 'nothing' : value}`,
     );
   return ms;
 }
 
+// An undated review is kept: it can't be shown to be older, and dropping it
+// would hide it for good.
 const isSince = (record, since) =>
-  since === null || Date.parse(record.createdAt) >= since;
+  since === null ||
+  record.createdAt === null ||
+  Date.parse(record.createdAt) >= since;
 
 const newestFirst = (a, b) =>
   (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0);
