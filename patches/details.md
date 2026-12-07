@@ -47,6 +47,12 @@ Patches are named `<package>+<version>+<NNN>+<short-description>.patch` so `patc
 - **Upstream PR/issue**: [react/react#38428](https://github.com/react/react/issues/38428), fix proposed and not yet merged in [react/react#38429](https://github.com/react/react/pull/38429).
 - **Removable when**: the React renderer bundled with React Native includes that fix (check whether the test passes without the patch).
 
+### `react-native+0.81.4+003+flatten-moved-hermes-tarball.patch`
+
+- **Reason**: Android source builds of React Native fail at `configureBuildForHermes` since `facebook/hermes` moved to `meta/hermes`. The Hermes tarball's top-level folder is named after the repository owner, and `unzipHermes` only flattened `facebook-hermes-<SHA>`, so `sdks/hermes` had no `CMakeLists.txt`. The patch flattens the top-level folder whatever its name, as React Native `main` does. It affects the `Publish React Native Android Artifacts` workflow and local from-source builds only, not the app.
+- **Upstream PR/issue**: [react/react-native#59587](https://github.com/react/react-native/issues/59587).
+- **Removable when**: the installed React Native release flattens the tarball without matching the owner name.
+
 ## `react-native-calendars`
 
 ### `react-native-calendars+1.1304.1.patch`
