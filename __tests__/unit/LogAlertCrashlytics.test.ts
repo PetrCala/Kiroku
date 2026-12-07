@@ -98,19 +98,19 @@ describe('Log.alert Crashlytics mirror', () => {
     const {Log, recordNonFatal} = loadLog();
 
     Log.alert(
-      '[Pusher] Unable to parse single JSON event data from Pusher',
+      '[Migrate Onyx] migration failed, continuing boot',
       {
         error: new SyntaxError('Unexpected token <'),
-        eventData: 'x'.repeat(500),
+        message: 'x'.repeat(500),
       },
       false,
     );
 
     expect(recordNonFatal).toHaveBeenCalledWith(
-      '[Pusher] Unable to parse single JSON event data from Pusher',
+      '[Migrate Onyx] migration failed, continuing boot',
       {
         error: 'SyntaxError: Unexpected token <',
-        eventData: 'x'.repeat(200),
+        message: 'x'.repeat(200),
       },
     );
   });
