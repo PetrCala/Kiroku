@@ -164,13 +164,24 @@ jobs:
 
       - name: Cherry-pick version bump to target branch
         run: |
-          if ! git cherry-pick -x "$VERSION_BUMP_COMMIT"; then
+          # master keeps bumping its BUILD number while staging is locked, so the
+          # version lines here can differ from the bump commit's parent. The bump
+          # commit only touches version lines, so `-X theirs` lets its new version
+          # win those hunks; the check below makes sure it actually landed.
+          if ! git cherry-pick -x -X theirs "$VERSION_BUMP_COMMIT"; then
             git cherry-pick --abort || true
-            echo "::error::Version bump cherry-pick failed — this should not happen; check the target branch manually"
+            echo "::error::Version bump cherry-pick failed; check the target branch manually"
+            exit 1
+          fi
+
+          ACTUAL_VERSION=$(jq -r .version package.json)
+          if [[ "$ACTUAL_VERSION" != "$NEW_VERSION" ]]; then
+            echo "::error::package.json is $ACTUAL_VERSION after the bump cherry-pick, expected $NEW_VERSION"
             exit 1
           fi
         env:
           VERSION_BUMP_COMMIT: ${{ steps.findVersionBumpCommit.outputs.VERSION_BUMP_COMMIT }}
+          NEW_VERSION: ${{ needs.createNewVersion.outputs.NEW_VERSION }}
 
       - name: Cherry-pick target PR merge commit
         if: ${{ inputs.PULL_REQUEST_URL != '' }}
