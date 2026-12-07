@@ -182,14 +182,14 @@ The skill provides guidance on:
 - **Patch Management**: patch-package for dependency fixes
 - **TypeScript / ESLint conventions**: Kiroku-specific rules (e.g. `any` handling, module declarations) live in [`contributingGuides/STYLE.md`](contributingGuides/STYLE.md).
 
-### Post-Edit Checklist (IMPORTANT)
+### Checks at the End of a Turn
 
-**ALWAYS run these steps after making code changes, before committing:**
+A Stop hook (`.claude/scripts/stop-checks.sh`) checks the JS/TS files the branch has changed, committed or not, whenever a turn ends with them different from the last time it looked. It runs ESLint on those files, `npm run typecheck-tsgo`, and the React Compiler check (new components and hooks must compile, compiled files must not regress; see `contributingGuides/REACT_COMPILER.md`). Failures come back once per turn to be fixed. After that they show as a warning to the user.
 
-1. **Prettier**: Run `npx prettier --write <changed files>` on every file you modified. This is mandatory - CI will reject unformatted code.
-2. **ESLint**: Run `npm run lint-changed` (scoped to the git diff, auto-fixes). Do NOT run full-repo `npm run lint` locally — it takes ~10 minutes; the `lint.yml` CI workflow is the gate.
-3. **TypeScript**: Run `npm run typecheck-tsgo` after changes that may affect typing (types, interfaces, or function signatures). It is ~10x faster and usually stricter than tsc. CI validates with `npm run typecheck` (tsc), which remains the required merge gate.
-4. **React Compiler**: If you added new React components/hooks or modified existing ones, run `npm run react-compiler-compliance-check check-changed` to verify they compile with React Compiler. This applies the same rules as CI: new components/hooks must compile, and existing compiled files must not regress. See `contributingGuides/REACT_COMPILER.md` for details and common fixes.
+- **Formatting**: a second hook runs Prettier on every file the Edit and Write tools touch. Files changed by a script or a shell command need `npx prettier --write <files>` by hand. CI rejects unformatted code.
+- **CI is still the merge gate**: `lint.yml` lints the whole repo and `typecheck.yml` runs `npm run typecheck` (tsc). Don't run the full `npm run lint` locally; it takes about 10 minutes.
+- **No `node_modules`, no checks**: the hook skips with a warning in a worktree that has no install.
+- **Turning it off**: set `SKIP_STOP_CHECKS=1`, for example in the `env` block of `.claude/settings.local.json`.
 
 ### Delivering Changes
 
