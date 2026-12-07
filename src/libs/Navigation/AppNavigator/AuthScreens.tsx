@@ -107,10 +107,11 @@ function AuthScreensContent() {
   // `useCurrentUserData` returns {} (truthy) while loading; the auth-ready gate
   // below must treat the empty object as "not loaded", so map empty → undefined.
   //
-  // The bounded BACKSTOP for this gate does NOT live here — it lives in
-  // Kiroku.tsx, tied to `isAuthenticated`. AuthScreens is lazy-loaded and mounts
-  // only after auth resolves, so a backstop placed here could never fire if the
-  // chunk-load/mount itself is what stalls (the splash-deadlock root cause). The
+  // The bounded BACKSTOP for this gate does NOT live here. It lives in
+  // Kiroku.tsx (useBootSplashAuthDataBackstop), armed at mount while the splash
+  // is up. AuthScreens is lazy-loaded and mounts only after auth resolves, so a
+  // backstop placed here could never fire if the chunk-load/mount itself is
+  // what stalls (the splash-deadlock root cause). The
   // gate owner must guarantee its own resolution; this component only supplies
   // the earlier, data-driven signal when it can.
   const currentUserData = useCurrentUserData();
@@ -130,8 +131,9 @@ function AuthScreensContent() {
     }
     setIsAuthDataReady(true);
   }, [userData, preferences, isColdStartRouteResolved, setIsAuthDataReady]);
-  // Reset on sign-out (AuthScreens unmounts) so a subsequent sign-in
-  // re-gates the splash on fresh data.
+  // Reset on sign-out (AuthScreens unmounts). The splash never comes back
+  // after boot, so this only matters if AuthScreens remounts while it is
+  // still up.
   useEffect(() => () => setIsAuthDataReady(false), [setIsAuthDataReady]);
 
   const onboardingModalScreenOptions = useMemo(

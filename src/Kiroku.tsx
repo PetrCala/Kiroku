@@ -231,6 +231,7 @@ function Kiroku() {
   );
 
   useBootSplashAuthDataBackstop({
+    isSplashUp: splashScreenState !== CONST.BOOT_SPLASH_STATE.HIDDEN,
     isAuthDataReady,
     setIsAuthDataReady,
     getSplashGateSnapshot,

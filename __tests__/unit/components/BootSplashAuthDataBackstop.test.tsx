@@ -60,6 +60,8 @@ const TIMEOUT_MS = CONST.BOOT_SPLASH_AUTH_DATA_TIMEOUT_MS;
 
 let authListener: AuthListener | undefined;
 let markAuthDataReady: (() => void) | undefined;
+let resetAuthDataReady: (() => void) | undefined;
+let hideSplash: (() => void) | undefined;
 let latestIsAuthDataReady = false;
 
 /** Mirrors the slice of Kiroku that feeds the backstop. */
@@ -68,6 +70,7 @@ function Harness() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authenticationChecked, setAuthenticationChecked] = useState(false);
   const [isAuthDataReady, setIsAuthDataReady] = useState(false);
+  const [isSplashUp, setIsSplashUp] = useState(true);
 
   useEffect(
     () =>
@@ -80,6 +83,9 @@ function Harness() {
 
   useEffect(() => {
     markAuthDataReady = () => setIsAuthDataReady(true);
+    // What AuthScreens does when it unmounts on sign-out.
+    resetAuthDataReady = () => setIsAuthDataReady(false);
+    hideSplash = () => setIsSplashUp(false);
     latestIsAuthDataReady = isAuthDataReady;
   }, [isAuthDataReady]);
 
@@ -89,6 +95,7 @@ function Harness() {
   );
 
   useBootSplashAuthDataBackstop({
+    isSplashUp,
     isAuthDataReady,
     setIsAuthDataReady,
     getSplashGateSnapshot,
@@ -126,6 +133,8 @@ describe('useBootSplashAuthDataBackstop', () => {
     jest.useFakeTimers();
     authListener = undefined;
     markAuthDataReady = undefined;
+    resetAuthDataReady = undefined;
+    hideSplash = undefined;
     latestIsAuthDataReady = false;
     mockedRecordNonFatal.mockClear();
     mockedAlert.mockClear();
@@ -219,5 +228,27 @@ describe('useBootSplashAuthDataBackstop', () => {
     advance(TIMEOUT_MS * 2);
     expect(mockedRecordNonFatal).not.toHaveBeenCalled();
     expect(mockedAlert).not.toHaveBeenCalled();
+  });
+
+  it('does not re-arm after the splash is gone, e.g. on sign-out', () => {
+    renderer = renderHarness();
+    fireAuth({uid: 'test-user'});
+    act(() => {
+      markAuthDataReady?.();
+    });
+    act(() => {
+      hideSplash?.();
+    });
+
+    fireAuth(null);
+    act(() => {
+      resetAuthDataReady?.();
+    });
+    fireAuth({uid: 'test-user'});
+
+    advance(TIMEOUT_MS * 2);
+    expect(mockedRecordNonFatal).not.toHaveBeenCalled();
+    expect(mockedAlert).not.toHaveBeenCalled();
+    expect(latestIsAuthDataReady).toBe(false);
   });
 });

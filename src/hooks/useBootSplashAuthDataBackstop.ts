@@ -14,6 +14,8 @@ type SplashGateSnapshot = CrashlyticsAttributes & {
 };
 
 type UseBootSplashAuthDataBackstopParams = {
+  /** False once the boot splash is gone; the backstop never arms after that. */
+  isSplashUp: boolean;
   isAuthDataReady: boolean;
   setIsAuthDataReady: (isReady: boolean) => void;
   getSplashGateSnapshot: () => SplashGateSnapshot;
@@ -35,8 +37,13 @@ type UseBootSplashAuthDataBackstopParams = {
  * budget after `onAuthStateChanged` resolved, so a degraded network pushed the
  * real cap out to (auth latency + 3s). The snapshot is read through a ref so a
  * gate change never tears down and re-arms the pending timer.
+ *
+ * Boot only: AuthScreens resets `isAuthDataReady` to false when it unmounts on
+ * sign-out, and without the `isSplashUp` guard that re-armed the timer long
+ * after the splash was gone, reporting a "timeout" for a splash nobody saw.
  */
 function useBootSplashAuthDataBackstop({
+  isSplashUp,
   isAuthDataReady,
   setIsAuthDataReady,
   getSplashGateSnapshot,
@@ -52,7 +59,7 @@ function useBootSplashAuthDataBackstop({
   const [appStateAtMount] = useState(() => AppState.currentState);
 
   useEffect(() => {
-    if (isAuthDataReady) {
+    if (!isSplashUp || isAuthDataReady) {
       return undefined;
     }
     const armedAtWallMs = Date.now();
@@ -93,7 +100,7 @@ function useBootSplashAuthDataBackstop({
       setIsAuthDataReady(true);
     }, CONST.BOOT_SPLASH_AUTH_DATA_TIMEOUT_MS);
     return () => clearTimeout(timeoutId);
-  }, [isAuthDataReady, setIsAuthDataReady, appStateAtMount]);
+  }, [isSplashUp, isAuthDataReady, setIsAuthDataReady, appStateAtMount]);
 }
 
 export default useBootSplashAuthDataBackstop;
