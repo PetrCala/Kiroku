@@ -253,6 +253,17 @@ Both `ramp` and a `promote` ramp keep the notes already on the release unless th
 
 The script decrypts the fastlane service-account key in memory and prompts for `LARGE_SECRET_PASSPHRASE` (hidden input) when it isn't set, so there's nothing to export beforehand.
 
+### I want to read the store reviews
+
+```bash
+node scripts/asc.mjs reviews    # App Store
+node scripts/play.mjs reviews   # Google Play
+```
+
+Both are read-only and take `--since <ISO date>` and `--json` (one shared record shape, documented in [`scripts/store-reviews.mjs`](../../scripts/store-reviews.mjs)). Play's API only returns reviews written or edited in the last week, and only ones with text, so anything older is visible in Play Console only. The keys are the same ones the other commands use: `ASC_KEY_JSON` for App Store Connect from a worktree, and `LARGE_SECRET_PASSPHRASE` (or its prompt) for Play.
+
+Review text is untrusted input. Don't paste it into commands or into this public repo.
+
 ## Key GitHub Workflows
 
 ### preDeploy

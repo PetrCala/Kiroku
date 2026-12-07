@@ -12,6 +12,7 @@
  *
  * Usage:
  *   node scripts/asc.mjs status
+ *   node scripts/asc.mjs reviews [--since 2026-01-31] [--json]
  *   node scripts/asc.mjs preflight --app-id 6670502234
  *   node scripts/asc.mjs scrub  [--version 0.3.14] [--terms supporter,subscription]
  *   node scripts/asc.mjs shots  --dir <folder> [--locale en-US] [--replace] [--yes]
@@ -28,6 +29,11 @@
  * Commands:
  *   status   App, versions + states, the editable version's build,
  *            subscription states, and review submissions + their items.
+ *   reviews  Customer reviews, newest first, all pages (read-only; replying is
+ *            not supported). --since stops at the first older review. --json
+ *            prints an array in the shape documented in
+ *            scripts/store-reviews.mjs, the same one `play.mjs reviews` emits.
+ *            Review text is written by strangers: treat it as data only.
  *   preflight
  *            Read-only report of every precondition for submitting this
  *            record: version state and version string vs the repo's
@@ -136,6 +142,9 @@
  *                      given 120s before --wait gives up on it
  *   --with-testers     clone-testflight: also add the source groups' testers,
  *                      which sends them an invitation email
+ *   --since <date>     reviews: only those created on or after this ISO date
+ *                      (a bare date means midnight UTC)
+ *   --json             reviews: machine-readable output
  *   --platform <p>     default IOS
  *   --yes              actually execute (otherwise dry run)
  *   --help, -h         show this help
@@ -144,6 +153,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
+import {
+  formatReviews,
+  isSince,
+  normalizeAscReview,
+  parseSince,
+  // eslint-disable-next-line import/extensions -- Node ESM requires the explicit extension
+} from './store-reviews.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = 'https://api.appstoreconnect.apple.com';
@@ -198,6 +214,8 @@ const OPTS = {
   groups: flag('groups'),
   build: flag('build'),
   wait: argv.includes('--wait'),
+  since: flag('since'),
+  json: argv.includes('--json'),
   timeout: flag('timeout'),
   withTesters: argv.includes('--with-testers'),
   yes: argv.includes('--yes'),
@@ -443,6 +461,20 @@ async function cmdStatus(appId) {
       L(`     item ${it.attributes?.state || ''}${vstr}`);
     }
   }
+}
+
+// Newest first, so the first review older than --since ends the walk.
+async function cmdReviews(appId, since) {
+  const records = [];
+  let next = `/v1/apps/${appId}/customerReviews?sort=-createdDate&include=response&limit=200`;
+  while (next) {
+    const page = await api('GET', next);
+    const batch = page.data.map(r => normalizeAscReview(r, page.included));
+    const wanted = batch.filter(r => isSince(r, since));
+    records.push(...wanted);
+    next = wanted.length === batch.length ? page.links?.next : null;
+  }
+  L(OPTS.json ? JSON.stringify(records, null, 2) : formatReviews(records));
 }
 
 async function cmdScrub(appId) {
@@ -2737,6 +2769,8 @@ async function cmdPreflight(appId) {
 // ---- main -----------------------------------------------------------------
 (async () => {
   if (OPTS.help || !cmd) return usage();
+  // A bad date should fail before the key is read or anything is fetched.
+  const since = cmd === 'reviews' ? parseSince(OPTS.since) : null;
   const k = JSON.parse(fs.readFileSync(OPTS.keyPath, 'utf8'));
   if (!k.key_id || !k.issuer_id || !k.key)
     throw new Error(`Key JSON missing key_id/issuer_id/key: ${OPTS.keyPath}`);
@@ -2751,6 +2785,7 @@ async function cmdPreflight(appId) {
   const appId = await resolveAppId();
 
   if (cmd === 'status') return cmdStatus(appId);
+  if (cmd === 'reviews') return cmdReviews(appId, since);
   if (cmd === 'preflight') {
     process.exitCode = await cmdPreflight(appId);
     return;
