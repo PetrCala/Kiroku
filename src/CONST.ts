@@ -17,6 +17,8 @@ const KIROKU_URL = 'https://kiroku.cz';
 // (email verification, password reset, email-change confirmation). Configured
 // in the Firebase Console per project with matching DNS records (DKIM/SPF).
 // Subdomain isolates transactional mail reputation from the apex domain.
+// Each template sends from its own address on that domain
+// (email.verification@, password.reset@, email.change@); there is no noreply@.
 const TRANSACTIONAL_MAIL_DOMAINS = {
   DEV: 'mail.dev.kiroku.cz',
   PROD: 'mail.kiroku.cz',
@@ -171,7 +173,7 @@ const CONST = {
   },
   // Registry of features gated behind a subscription tier. Read via the pure
   // `getFeatureAccess` resolver (`@libs/Entitlements`) and the `useFeatureAccess`
-  // hook — never branch on this object directly at call sites.
+  // hook. Never branch on this object directly at call sites.
   //
   // - `tier`: `'free'` is always unlocked; `'plus'` is locked only when the
   //   premium gates are active (dev/staging today, production at v1.1) AND the
@@ -388,7 +390,6 @@ const CONST = {
     KIROKU_EMAIL_DOMAIN: '@kiroku.cz',
     TRANSACTIONAL_MAIL_DOMAIN,
     TRANSACTIONAL_MAIL_DOMAINS,
-    TRANSACTIONAL_NOREPLY_ADDRESS: `noreply@${TRANSACTIONAL_MAIL_DOMAIN}`,
   },
   EMPTY_ARRAY,
   EMPTY_OBJECT,
@@ -452,7 +453,7 @@ const CONST = {
     UNDEFINED: 'undefined',
   },
   HTTP_STATUS: {
-    // The Firebase ID token was revoked/disabled/invalid (NOT merely expired —
+    // The Firebase ID token was revoked/disabled/invalid (NOT merely expired;
     // that is `JSON_CODE.NOT_AUTHENTICATED` 407, which the Reauthentication
     // middleware refreshes and replays). A 401 means a token refresh cannot
     // recover the session, so the client force-signs-out (see HttpUtils).
@@ -465,7 +466,7 @@ const CONST = {
     // retired legacy `{root}api/{Command}` host answered, so HttpUtils reuses it
     // for an unrouted command (droppable).
     NOT_FOUND: 404,
-    // The resource already exists — e.g. provisioning an already-provisioned
+    // The resource already exists, e.g. provisioning an already-provisioned
     // user. Expected/benign for idempotent retries, not a service failure.
     CONFLICT: 409,
     // The request took too long (a proxy or load balancer gave up on it).
@@ -861,13 +862,13 @@ const CONST = {
     HIDDEN: `hidden`,
   },
 
-  // Cap how long the boot splash waits for the authed user's RTDB data
-  // (userData + preferences) to hydrate. Past this point, splash hides
-  // and HomeScreen falls back to its skeleton state. Without the cap an
-  // incomplete RTDB document, slow network, or offline cold start would
-  // keep the splash up until the 15 s force-hide safety net in
-  // SplashScreenHider, which is poor UX. 3 s is comfortably longer than
-  // a warm listener (typically <500 ms) and shorter than the safety net.
+  // Cap how long the boot splash waits for the signed-in user's data
+  // (userData, preferences, cold-start route; see `useBootGate`), counted
+  // from mount. Past this point the splash hides and HomeScreen falls back to
+  // its skeleton state. Without the cap an incomplete RTDB document, slow
+  // network, or offline cold start would keep the splash up until the 15 s
+  // force-hide net, which is poor UX. 3 s is comfortably longer than a warm
+  // listener (typically <500 ms) and shorter than the safety net.
   BOOT_SPLASH_AUTH_DATA_TIMEOUT_MS: 3 * 1000,
 
   // Cap how long the boot waits for Onyx schema migrations (`migrateOnyx`).
@@ -880,11 +881,11 @@ const CONST = {
   // ms even on a large store) and comfortably under the safety net.
   BOOT_SPLASH_MIGRATION_TIMEOUT_MS: 8 * 1000,
 
-  // Last-resort safety net (SplashScreenHider): force-hide the splash if the
-  // gates never resolve, so a stuck boot can't pin the (untappable) overlay.
+  // Last-resort safety net (`useBootGate`): open the splash gate if the gates
+  // never resolve, so a stuck boot can't pin the (untappable) overlay.
   BOOT_SPLASH_FORCE_HIDE_TIMEOUT_MS: 15 * 1000,
-  // Kiroku logs a full gate snapshot if the splash is still up this long, to
-  // name the offender. Must stay BELOW BOOT_SPLASH_FORCE_HIDE_TIMEOUT_MS so it
+  // `useBootGate` reports a full gate snapshot if the splash is still up this
+  // long, to name the offender. Must stay BELOW BOOT_SPLASH_FORCE_HIDE_TIMEOUT_MS so it
   // fires while still stuck, just before the net hides the splash.
   BOOT_SPLASH_STUCK_LOG_TIMEOUT_MS: 14 * 1000,
 
@@ -1029,6 +1030,16 @@ const CONST = {
     HTTPS: 'https',
     PUSHER: 'pusher',
     AIRSHIP: 'airship',
+  },
+  /**
+   * Placeholders a request's `successData` may carry for values that are only
+   * known once the response arrives. `OnyxUpdates.applyHTTPSOnyxUpdates`
+   * substitutes them before the data is applied. Requests are persisted as
+   * JSON, so a placeholder has to be a plain string, never a function.
+   */
+  ONYX_UPDATE_TEMPLATE: {
+    /** The response's `lastUpdateID`: the server update that acknowledged the write. */
+    LAST_UPDATE_ID: '__response.lastUpdateID__',
   },
   OPTION_MODE: {
     COMPACT: 'compact',

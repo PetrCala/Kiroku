@@ -57,6 +57,7 @@ import type NicknameToId from './NicknameToId';
 import type PendingOAuthCredential from './PendingOAuthCredential';
 import type {Nickname, NicknameKey, NicknameToIdList} from './NicknameToId';
 import type OngoingSessionSync from './OngoingSessionSync';
+import type {SessionWriteAckList} from './SessionWriteAck';
 import type UnsyncedSessionWrite from './UnsyncedSessionWrite';
 import type {UnsyncedSessionWriteList} from './UnsyncedSessionWrite';
 import type {
@@ -88,6 +89,7 @@ import type SessionPlaceholder from './SessionPlaceholder';
 import type {SessionPlaceholderList} from './SessionPlaceholder';
 import type StartSession from './StartSession';
 import type StatisticsFilters from './StatisticsFilters';
+import type SubmissionContext from './SubmissionContext';
 import type {RangePreset} from './StatisticsFilters';
 import type UnconfirmedDays from './UnconfirmedDays';
 import type {UnconfirmedDaysList, UnconfirmedDayKey} from './UnconfirmedDays';
@@ -157,6 +159,7 @@ export type {
   PendingOAuthCredential,
   OnboardingData,
   OngoingSessionSync,
+  SessionWriteAckList,
   UnsyncedSessionWrite,
   UnsyncedSessionWriteList,
   OnyxUpdateEvent,
@@ -198,6 +201,7 @@ export type {
   RangePreset,
   StartSession,
   StatisticsFilters,
+  SubmissionContext,
   Theme,
   UnconfirmedDayKey,
   UnconfirmedDays,

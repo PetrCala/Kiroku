@@ -86,7 +86,7 @@ describe('migrateOnyx', () => {
   });
 
   it('runs every migration on a store with no stored version, then stamps it', async () => {
-    await migrateOnyx();
+    await expect(migrateOnyx()).resolves.toBe('completed');
 
     expect(mockedDrop).toHaveBeenCalledTimes(1);
     expect(mockedHydrate).toHaveBeenCalledTimes(1);
@@ -138,7 +138,7 @@ describe('migrateOnyx', () => {
   it('still resolves when a migration rejects, and does not stamp the store', async () => {
     mockedDrop.mockImplementation(() => Promise.reject(new Error('boom')));
 
-    await expect(migrateOnyx()).resolves.toBeUndefined();
+    await expect(migrateOnyx()).resolves.toBe('failed');
 
     // The failure short-circuits the chain and leaves the version unstamped, so
     // the next launch retries from the same point.
@@ -155,7 +155,7 @@ describe('migrateOnyx', () => {
       throw new Error('sync boom');
     });
 
-    await expect(migrateOnyx()).resolves.toBeUndefined();
+    await expect(migrateOnyx()).resolves.toBe('failed');
     expect(getStoredVersion()).toBeUndefined();
   });
 
@@ -170,7 +170,7 @@ describe('migrateOnyx', () => {
       // Nothing can settle it but the timer: the migration never returns.
       jest.advanceTimersByTime(CONST.BOOT_SPLASH_MIGRATION_TIMEOUT_MS);
 
-      await expect(promise).resolves.toBeUndefined();
+      await expect(promise).resolves.toBe('timedOut');
       expect(mockedAlert).toHaveBeenCalledWith(
         expect.stringContaining('timed out'),
       );

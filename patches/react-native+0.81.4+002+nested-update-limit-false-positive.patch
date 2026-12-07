@@ -1,0 +1,45 @@
+diff --git a/node_modules/react-native/Libraries/Renderer/implementations/ReactFabric-dev.js b/node_modules/react-native/Libraries/Renderer/implementations/ReactFabric-dev.js
+index 6834943..2af17cb 100644
+--- a/node_modules/react-native/Libraries/Renderer/implementations/ReactFabric-dev.js
++++ b/node_modules/react-native/Libraries/Renderer/implementations/ReactFabric-dev.js
+@@ -3381,6 +3381,10 @@ __DEV__ &&
+         : null;
+     }
+     function getRootForUpdatedFiber(sourceFiber) {
++      // Kiroku patch (react/react#38429): an update from an event, a timer or a
++      // store, not from rendering or committing, starts a new chain.
++      0 === (executionContext & 6) &&
++        ((nestedUpdateCount = 0), (rootWithNestedUpdates = null));
+       if (nestedUpdateCount > NESTED_UPDATE_LIMIT)
+         throw (
+           ((nestedPassiveUpdateCount = nestedUpdateCount = 0),
+diff --git a/node_modules/react-native/Libraries/Renderer/implementations/ReactFabric-prod.js b/node_modules/react-native/Libraries/Renderer/implementations/ReactFabric-prod.js
+index 2ae02a3..65e9276 100644
+--- a/node_modules/react-native/Libraries/Renderer/implementations/ReactFabric-prod.js
++++ b/node_modules/react-native/Libraries/Renderer/implementations/ReactFabric-prod.js
+@@ -2706,6 +2706,10 @@ function markUpdateLaneFromFiberToRoot(sourceFiber, update, lane) {
+     : null;
+ }
+ function getRootForUpdatedFiber(sourceFiber) {
++  // Kiroku patch (react/react#38429): an update from an event, a timer or a
++  // store, not from rendering or committing, starts a new chain.
++  0 === (executionContext & 6) &&
++    ((nestedUpdateCount = 0), (rootWithNestedUpdates = null));
+   if (50 < nestedUpdateCount)
+     throw (
+       ((nestedUpdateCount = 0),
+diff --git a/node_modules/react-native/Libraries/Renderer/implementations/ReactFabric-profiling.js b/node_modules/react-native/Libraries/Renderer/implementations/ReactFabric-profiling.js
+index 1b5c4b7..1cec051 100644
+--- a/node_modules/react-native/Libraries/Renderer/implementations/ReactFabric-profiling.js
++++ b/node_modules/react-native/Libraries/Renderer/implementations/ReactFabric-profiling.js
+@@ -2845,6 +2845,10 @@ function markUpdateLaneFromFiberToRoot(sourceFiber, update, lane) {
+     : null;
+ }
+ function getRootForUpdatedFiber(sourceFiber) {
++  // Kiroku patch (react/react#38429): an update from an event, a timer or a
++  // store, not from rendering or committing, starts a new chain.
++  0 === (executionContext & 6) &&
++    ((nestedUpdateCount = 0), (rootWithNestedUpdates = null));
+   if (50 < nestedUpdateCount)
+     throw (
+       ((nestedUpdateCount = 0),

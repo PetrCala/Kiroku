@@ -5,6 +5,8 @@ import type StartupMetrics from './types';
 const startupMetrics: StartupMetrics = {
   init: () => {},
   mark: () => {},
+  getMsSinceProcessStart: () => undefined,
+  recordBootTimeline: () => {},
 };
 
 export default startupMetrics;

@@ -2,6 +2,7 @@ import Onyx from 'react-native-onyx';
 import type {OnyxUpdate} from 'react-native-onyx';
 import * as API from '@libs/API';
 import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
+import getSubmissionContext from '@libs/getSubmissionContext';
 import Log from '@libs/Log';
 import type {Bug, BugList, Feedback, FeedbackList} from '@src/types/onyx';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -10,7 +11,8 @@ import ONYXKEYS from '@src/ONYXKEYS';
  * Feedback + bug-report writes and admin reads, cut over from direct Firebase
  * RTDB access to kiroku-api calls. The server owns the generated id,
  * `submit_time`, and `user_id` (derived from the caller's Firebase ID token), so
- * callers pass only the free-text body. The feedback/bug collections are
+ * callers pass only the free-text body. The two submit actions attach a snapshot
+ * of the app and device (`getSubmissionContext`). The feedback/bug collections are
  * admin-only and fetched on demand, so the write routes' `onyxData` is empty —
  * there is nothing to optimistically write.
  *
@@ -41,11 +43,17 @@ import ONYXKEYS from '@src/ONYXKEYS';
  */
 
 function submitFeedback(text: string) {
-  API.write(WRITE_COMMANDS.SUBMIT_FEEDBACK, {text});
+  API.write(WRITE_COMMANDS.SUBMIT_FEEDBACK, {
+    text,
+    context: getSubmissionContext(),
+  });
 }
 
 function reportABug(text: string) {
-  API.write(WRITE_COMMANDS.REPORT_BUG, {text});
+  API.write(WRITE_COMMANDS.REPORT_BUG, {
+    text,
+    context: getSubmissionContext(),
+  });
 }
 
 function removeFeedback(feedbackId: string, feedback: Feedback) {

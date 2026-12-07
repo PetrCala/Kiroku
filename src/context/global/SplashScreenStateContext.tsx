@@ -16,20 +16,16 @@ type LogoHandoffTargetRect = {
   height: number;
 };
 
+/**
+ * Whether the boot splash is up, plus the splash to InitialScreen logo handoff.
+ * What holds the splash up lives in the boot gate (`useBootGate`, owned by
+ * Kiroku); this context only says where the splash is.
+ */
 type SplashScreenStateContextType = {
   splashScreenState: ValueOf<typeof CONST.BOOT_SPLASH_STATE>;
   setSplashScreenState: React.Dispatch<
     React.SetStateAction<ValueOf<typeof CONST.BOOT_SPLASH_STATE>>
   >;
-  /**
-   * True once the authenticated subtree has hydrated the user's data
-   * (userData + preferences). Set from inside AuthScreens and consumed by
-   * Kiroku.tsx as one of the splash-hide preconditions for authenticated
-   * users. Has no meaning for
-   * the unauthenticated path — Kiroku gates on isAuthenticated separately.
-   */
-  isAuthDataReady: boolean;
-  setIsAuthDataReady: React.Dispatch<React.SetStateAction<boolean>>;
   /**
    * Read side of the splash → InitialScreen logo handoff channel. The native
    * splash hider reads `.current` once, at hide time, to decide whether to fly
@@ -59,8 +55,6 @@ const SplashScreenStateContext =
   React.createContext<SplashScreenStateContextType>({
     splashScreenState: CONST.BOOT_SPLASH_STATE.VISIBLE,
     setSplashScreenState: () => {},
-    isAuthDataReady: false,
-    setIsAuthDataReady: () => {},
     logoHandoffTargetRef: {current: null},
     reportLogoHandoffTarget: () => {},
     isLogoHandoffActive: false,
@@ -71,7 +65,6 @@ function SplashScreenStateContextProvider({children}: ChildrenProps) {
   const [splashScreenState, setSplashScreenState] = useState<
     ValueOf<typeof CONST.BOOT_SPLASH_STATE>
   >(CONST.BOOT_SPLASH_STATE.VISIBLE);
-  const [isAuthDataReady, setIsAuthDataReady] = useState(false);
   const [isLogoHandoffActive, setIsLogoHandoffActive] = useState(false);
   const logoHandoffTargetRef = useRef<LogoHandoffTargetRect | null>(null);
   const reportLogoHandoffTarget = useCallback(
@@ -84,19 +77,12 @@ function SplashScreenStateContextProvider({children}: ChildrenProps) {
     () => ({
       splashScreenState,
       setSplashScreenState,
-      isAuthDataReady,
-      setIsAuthDataReady,
       logoHandoffTargetRef,
       reportLogoHandoffTarget,
       isLogoHandoffActive,
       setIsLogoHandoffActive,
     }),
-    [
-      splashScreenState,
-      isAuthDataReady,
-      isLogoHandoffActive,
-      reportLogoHandoffTarget,
-    ],
+    [splashScreenState, isLogoHandoffActive, reportLogoHandoffTarget],
   );
 
   return (

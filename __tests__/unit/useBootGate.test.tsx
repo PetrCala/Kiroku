@@ -1,0 +1,319 @@
+/* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
+/* eslint-disable @typescript-eslint/unbound-method -- references to mocked methods are read-only assertions, not call sites */
+
+/**
+ * The React half of the boot splash gate: the deadlines (3s auth data cap,
+ * 14s stuck report, 15s force-hide), what reaches Crashlytics, and the boot
+ * timeline recorded once the splash is gone. Gate ordering itself is covered by
+ * BootGate.test.ts.
+ *
+ * Driven with `react-test-renderer` rather than RNTL: RNTL's auto-cleanup
+ * awaits a `setImmediate`, which never fires under fake timers.
+ */
+import TestRenderer, {act} from 'react-test-renderer';
+import React, {useEffect} from 'react';
+import {SplashScreenStateContextProvider} from '@context/global/SplashScreenStateContext';
+import FirebaseCrashlytics from '@libs/Firebase/FirebaseCrashlytics';
+import Log from '@libs/Log';
+import StartupMetrics from '@libs/StartupMetrics';
+import useBootGate from '@hooks/useBootGate';
+import type {BootGate} from '@hooks/useBootGate';
+import CONST from '@src/CONST';
+
+jest.mock('@libs/Firebase/FirebaseCrashlytics', () => ({
+  __esModule: true,
+  default: {recordNonFatal: jest.fn()},
+}));
+
+jest.mock('@libs/Log', () => ({
+  __esModule: true,
+  default: {
+    info: jest.fn(),
+    warn: jest.fn(),
+    alert: jest.fn(),
+    hmmm: jest.fn(),
+  },
+}));
+
+jest.mock('@libs/StartupMetrics', () => ({
+  __esModule: true,
+  default: {
+    init: jest.fn(),
+    mark: jest.fn(),
+    getMsSinceProcessStart: jest.fn(() => 4200),
+    recordBootTimeline: jest.fn(),
+  },
+}));
+
+const mockedRecordNonFatal = jest.mocked(FirebaseCrashlytics.recordNonFatal);
+const mockedAlert = jest.mocked(Log.alert);
+const mockedRecordBootTimeline = jest.mocked(StartupMetrics.recordBootTimeline);
+const mockedMark = jest.mocked(StartupMetrics.mark);
+
+const AUTH_DATA_CAP_MS = CONST.BOOT_SPLASH_AUTH_DATA_TIMEOUT_MS;
+const STUCK_MS = CONST.BOOT_SPLASH_STUCK_LOG_TIMEOUT_MS;
+const FORCE_HIDE_MS = CONST.BOOT_SPLASH_FORCE_HIDE_TIMEOUT_MS;
+const STUCK_MESSAGE = '[BootSplash] splash screen is still visible';
+const FORCE_HIDE_MESSAGE =
+  '[BootSplash] shouldHideSplash never became true, force-hiding splash';
+
+let gate: BootGate | undefined;
+
+function Harness() {
+  const bootGate = useBootGate({
+    getDiagnostics: () => ({updateRequired: false}),
+  });
+  useEffect(() => {
+    gate = bootGate;
+  });
+  return null;
+}
+
+type Renderer = ReturnType<typeof TestRenderer.create>;
+
+function renderHarness(): Renderer {
+  let renderer = null as unknown as Renderer;
+  act(() => {
+    renderer = TestRenderer.create(
+      <SplashScreenStateContextProvider>
+        <Harness />
+      </SplashScreenStateContextProvider>,
+    );
+  });
+  return renderer;
+}
+
+function current(): BootGate {
+  if (!gate) {
+    throw new Error('gate not mounted');
+  }
+  return gate;
+}
+
+function advance(ms: number): void {
+  act(() => {
+    jest.advanceTimersByTime(ms);
+  });
+}
+
+function step(fn: (bootGate: BootGate) => void): void {
+  act(() => {
+    fn(current());
+  });
+}
+
+function openSharedGates(): void {
+  step(g => g.markReady('navigation'));
+  step(g => g.markReady('theme'));
+  step(g => g.markOnyxMigrated('completed'));
+}
+
+function markAuthData(): void {
+  step(g => g.markReady('userData'));
+  step(g => g.markReady('preferences'));
+  step(g => g.markReady('coldStartRoute'));
+}
+
+describe('useBootGate', () => {
+  let renderer: Renderer | undefined;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.clearAllMocks();
+    gate = undefined;
+  });
+
+  afterEach(() => {
+    act(() => {
+      renderer?.unmount();
+    });
+    renderer = undefined;
+    jest.useRealTimers();
+  });
+
+  it('opens on the gates alone on a healthy signed-in boot, quietly', () => {
+    renderer = renderHarness();
+    openSharedGates();
+    step(g => g.markAuth(true));
+    advance(400);
+    expect(current().shouldHideSplash).toBe(false);
+
+    markAuthData();
+    expect(current().shouldHideSplash).toBe(true);
+    expect(current().state.releasedBy).toBe('gates');
+    expect(current().state.releasedAt).toBe(400);
+
+    step(g => g.onSplashHidden());
+    advance(FORCE_HIDE_MS * 2);
+    expect(mockedRecordNonFatal).not.toHaveBeenCalled();
+    expect(mockedAlert).not.toHaveBeenCalled();
+  });
+
+  describe('auth data cap', () => {
+    it('releases a signed-in boot at 3s from mount, without reporting', () => {
+      renderer = renderHarness();
+      openSharedGates();
+      advance(500);
+      // Auth resolving late must not re-arm the cap: still 3s from mount.
+      step(g => g.markAuth(true));
+      step(g => g.markReady('userData'));
+
+      advance(AUTH_DATA_CAP_MS - 501);
+      expect(current().shouldHideSplash).toBe(false);
+
+      advance(1);
+      expect(current().shouldHideSplash).toBe(true);
+      expect(current().state.releasedBy).toBe('authDataCap');
+      expect(current().state.releasedAt).toBe(AUTH_DATA_CAP_MS);
+      // The 3s release is a timeline fact now, not a Crashlytics non-fatal.
+      expect(mockedRecordNonFatal).not.toHaveBeenCalled();
+      expect(mockedAlert).not.toHaveBeenCalled();
+    });
+
+    it('cannot release the splash while auth is still pending', () => {
+      renderer = renderHarness();
+      openSharedGates();
+
+      advance(AUTH_DATA_CAP_MS + 1000);
+      expect(current().shouldHideSplash).toBe(false);
+
+      step(g => g.markAuth(true));
+      expect(current().shouldHideSplash).toBe(true);
+      expect(current().state.releasedBy).toBe('authDataCap');
+    });
+
+    it('stays out of a signed-out boot', () => {
+      renderer = renderHarness();
+      openSharedGates();
+      step(g => g.markAuth(false));
+      expect(current().shouldHideSplash).toBe(true);
+      expect(current().state.releasedBy).toBe('gates');
+    });
+  });
+
+  describe('stuck report and force-hide', () => {
+    it('reports the stuck splash at 14s, then force-hides at 15s', () => {
+      renderer = renderHarness();
+      step(g => g.markReady('theme'));
+
+      advance(STUCK_MS - 1);
+      expect(mockedRecordNonFatal).not.toHaveBeenCalled();
+
+      advance(1);
+      expect(mockedRecordNonFatal).toHaveBeenCalledTimes(1);
+      expect(mockedRecordNonFatal).toHaveBeenCalledWith(
+        STUCK_MESSAGE,
+        expect.objectContaining({
+          // The 3s cap already waived the auth data inputs.
+          pendingGates: 'navigation,auth,onyxMigrated',
+          themeMs: 0,
+          navigationMs: undefined,
+          updateRequired: false,
+          msSinceProcessStart: 4200,
+          timeoutMs: STUCK_MS,
+        }),
+      );
+      expect(current().shouldHideSplash).toBe(false);
+
+      advance(FORCE_HIDE_MS - STUCK_MS - 1);
+      expect(current().shouldHideSplash).toBe(false);
+
+      advance(1);
+      expect(current().shouldHideSplash).toBe(true);
+      expect(current().state.releasedBy).toBe('forceHide');
+      expect(mockedRecordNonFatal).toHaveBeenCalledTimes(2);
+      expect(mockedRecordNonFatal).toHaveBeenLastCalledWith(
+        FORCE_HIDE_MESSAGE,
+        expect.objectContaining({timeoutMs: FORCE_HIDE_MS}),
+      );
+      expect(mockedAlert).toHaveBeenCalledWith(
+        FORCE_HIDE_MESSAGE,
+        expect.objectContaining({timeoutMs: FORCE_HIDE_MS}),
+        false,
+      );
+    });
+
+    it('reports a hide that never finishes, but does not force-hide it', () => {
+      renderer = renderHarness();
+      openSharedGates();
+      step(g => g.markAuth(false));
+      expect(current().shouldHideSplash).toBe(true);
+
+      // The hider never calls back (e.g. BootSplash.hide() hangs).
+      advance(FORCE_HIDE_MS);
+      expect(mockedRecordNonFatal).toHaveBeenCalledTimes(1);
+      expect(mockedRecordNonFatal).toHaveBeenCalledWith(
+        STUCK_MESSAGE,
+        expect.objectContaining({pendingGates: 'none', releasedBy: 'gates'}),
+      );
+    });
+
+    it('stands down once the splash is gone', () => {
+      renderer = renderHarness();
+      advance(1000);
+      step(g => g.onSplashHidden());
+
+      advance(FORCE_HIDE_MS * 2);
+      expect(mockedRecordNonFatal).not.toHaveBeenCalled();
+      expect(mockedAlert).not.toHaveBeenCalled();
+    });
+
+    it('clears every deadline on unmount', () => {
+      renderer = renderHarness();
+      act(() => {
+        renderer?.unmount();
+      });
+      renderer = undefined;
+
+      advance(FORCE_HIDE_MS * 2);
+      expect(mockedRecordNonFatal).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('boot timeline', () => {
+    it('records one timeline when the splash is gone', () => {
+      renderer = renderHarness();
+      advance(100);
+      openSharedGates();
+      advance(200);
+      step(g => g.markAuth(true));
+      advance(300);
+      markAuthData();
+      advance(700);
+
+      step(g => g.onSplashHidden());
+      step(g => g.onSplashHidden());
+
+      expect(mockedMark).toHaveBeenCalledWith('splashHidden');
+      expect(mockedRecordBootTimeline).toHaveBeenCalledTimes(1);
+      expect(mockedRecordBootTimeline).toHaveBeenCalledWith({
+        readyAt: {
+          navigation: 100,
+          theme: 100,
+          onyxMigrated: 100,
+          auth: 300,
+          userData: 600,
+          preferences: 600,
+          coldStartRoute: 600,
+        },
+        releasedAt: 600,
+        releasedBy: 'gates',
+        hiddenAt: 1300,
+        signedIn: 'yes',
+        migrationResult: 'completed',
+        appStateAtMount: expect.any(String) as unknown,
+        backgroundMs: 0,
+        mountMsSinceProcessStart: 4200,
+      });
+    });
+
+    it('keeps the gates readable after the splash is gone', () => {
+      renderer = renderHarness();
+      step(g => g.onSplashHidden());
+      expect(current().isReady('navigation')).toBe(false);
+
+      step(g => g.markReady('navigation'));
+      expect(current().isReady('navigation')).toBe(true);
+    });
+  });
+});

@@ -65,6 +65,9 @@ async function runPendingMigrations(): Promise<void> {
   Log.info(`[Migrate Onyx] stamped schema version ${LATEST_SCHEMA_VERSION}`);
 }
 
+/** How the boot's migration step settled. */
+type MigrateOnyxResult = 'completed' | 'failed' | 'timedOut';
+
 /**
  * Run any pending Onyx schema migrations, then let the app continue booting.
  *
@@ -79,32 +82,42 @@ async function runPendingMigrations(): Promise<void> {
  * Losing the race does not cancel the work: the migrations keep running and
  * stamp the store if they finish, and until they do the next launch retries
  * them from the same stored version.
+ *
+ * The cap stays here rather than in the boot gate (`useBootGate`) because it is
+ * this promise's own contract: whoever awaits it gets an answer in bounded
+ * time. The result says how it settled, so the boot timeline can tell a capped
+ * migration from a finished one.
  */
-export default function (): Promise<void> {
+export default function (): Promise<MigrateOnyxResult> {
   const startTime = Date.now();
   Log.info('[Migrate Onyx] start');
 
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<void>(resolve => {
+  const timeout = new Promise<MigrateOnyxResult>(resolve => {
     timeoutId = setTimeout(() => {
       Log.alert(
         `[Migrate Onyx] timed out after ${CONST.BOOT_SPLASH_MIGRATION_TIMEOUT_MS}ms, continuing boot without waiting for migrations`,
       );
-      resolve();
+      resolve('timedOut');
     }, CONST.BOOT_SPLASH_MIGRATION_TIMEOUT_MS);
   });
 
-  const migrations = runPendingMigrations().catch((error: unknown) => {
-    Log.alert('[Migrate Onyx] migration failed, continuing boot', {
-      message: error instanceof Error ? error.message : String(error),
+  const migrations = runPendingMigrations()
+    .then((): MigrateOnyxResult => 'completed')
+    .catch((error: unknown): MigrateOnyxResult => {
+      Log.alert('[Migrate Onyx] migration failed, continuing boot', {
+        message: error instanceof Error ? error.message : String(error),
+      });
+      return 'failed';
     });
-  });
 
-  return Promise.race([migrations, timeout]).then(() => {
+  return Promise.race([migrations, timeout]).then(result => {
     clearTimeout(timeoutId);
     const timeElapsed = Date.now() - startTime;
     Log.info(`[Migrate Onyx] finished in ${timeElapsed}ms`);
+    return result;
   });
 }
 
 export {LATEST_SCHEMA_VERSION, MIGRATIONS};
+export type {MigrateOnyxResult};
