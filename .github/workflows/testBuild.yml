@@ -171,8 +171,11 @@ jobs:
     needs: [getBranchRef]
     env:
       PULL_REQUEST_NUMBER: ${{ github.event.number || github.event.inputs.PULL_REQUEST_NUMBER }}
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
-    runs-on: macos-26
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    # Xcode 27 (iOS 27 SDK): Apple rejects uploads built with an older SDK from April 2027
+    # (ITMS-90725). Xcode 27 ships only on the `xcode-27` image, not on macos-26, so the
+    # label and DEVELOPER_DIR move together. Pin a GA Xcode from that image's README.
+    runs-on: xcode-27
     steps:
       - name: Checkout
         uses: actions/checkout@v5
