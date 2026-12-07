@@ -23,7 +23,6 @@ import type {
   BootGateState,
   MigrationResult,
 } from '@libs/BootGate';
-import FirebaseCrashlytics from '@libs/Firebase/FirebaseCrashlytics';
 import type {CrashlyticsAttributes} from '@libs/Firebase/FirebaseCrashlyticsTypes';
 import Log from '@libs/Log';
 import StartupMetrics from '@libs/StartupMetrics';
@@ -58,6 +57,11 @@ type BootGate = BootGateActions & {
  * Owns the boot splash gate: the gate state (see `@libs/BootGate` for what each
  * gate is and why it exists), the deadlines, the Crashlytics reports for a
  * stuck splash, and the boot timeline. Mount it once, in Kiroku.
+ *
+ * The reports are plain `Log.alert` calls: `Log.alert` mirrors every alert into
+ * Crashlytics as a non-fatal with its flat parameters as custom keys, so the
+ * snapshot has to stay flat and a direct `recordNonFatal` here would record
+ * the event twice.
  *
  * Deadlines run on plain timers from mount and keep counting while the app is
  * in the background. Pausing them there was considered and rejected: on iOS a
@@ -184,7 +188,6 @@ function useBootGate({getDiagnostics}: UseBootGateParams): BootGate {
     const stuckLog = setTimeout(() => {
       const snapshot = getSnapshot(CONST.BOOT_SPLASH_STUCK_LOG_TIMEOUT_MS);
       Log.alert(STUCK_MESSAGE, snapshot, false);
-      FirebaseCrashlytics.recordNonFatal(STUCK_MESSAGE, snapshot);
     }, CONST.BOOT_SPLASH_STUCK_LOG_TIMEOUT_MS);
 
     // Last resort: open the gate whatever is pending. Pointless once the gate
@@ -195,7 +198,6 @@ function useBootGate({getDiagnostics}: UseBootGateParams): BootGate {
       }
       const snapshot = getSnapshot(CONST.BOOT_SPLASH_FORCE_HIDE_TIMEOUT_MS);
       Log.alert(FORCE_HIDE_MESSAGE, snapshot, false);
-      FirebaseCrashlytics.recordNonFatal(FORCE_HIDE_MESSAGE, snapshot);
       dispatch({
         type: 'deadline',
         deadline: BOOT_DEADLINE.FORCE_HIDE,
