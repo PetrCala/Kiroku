@@ -14,7 +14,7 @@ on:
 # a re-applied "Ready To Build" label starts a fresh run; without this, the older
 # run keeps compiling, and when it is cancelled its platform jobs end as
 # `cancelled` while the `postGithubComment` job (`if: always()`) still runs and
-# renders that result as "❌ FAILED ❌" — a false failure on a build that was only
+# renders that result as "❌ FAILED ❌", a false failure on a build that was only
 # superseded. Cancelling the stale run as a whole unit stops the misleading
 # comment and frees the expensive macOS/Android runners. The label name is part
 # of the key so the single-platform "- iOS" / "- Android" builds stay independent
@@ -66,7 +66,8 @@ jobs:
   android:
     name: Build and deploy Android for testing
     if: ${{ github.event_name == 'workflow_dispatch' || contains(fromJson('["Ready To Build", "Ready To Build - Android"]'), github.event.label.name) }}
-    # Pinned to 24.04 for ruby/setup-ruby@v1.310.0; see platformDeploy.yml.
+    # Same named image as the Android job in platformDeploy.yml, which says why and how to
+    # move it. This job is the only way to try a new image before a deploy runs on it.
     runs-on: ubuntu-24.04
     needs: [getBranchRef]
     env:
@@ -77,7 +78,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || needs.getBranchRef.outputs.REF }}
 
-      # ubuntu-latest ships with ~14 GB free; an RN Android build (Gradle
+      # The runner ships with ~14 GB free; an RN Android build (Gradle
       # cache + .rn-downloads + Hermes + APK/AAB) exhausts it. Reclaim
       # ~20-30 GB by removing preinstalled toolchains we don't use.
       - name: Free disk space
@@ -105,7 +106,7 @@ jobs:
           java-version: '17'
 
       - name: Setup Ruby
-        uses: ruby/setup-ruby@v1.310.0
+        uses: ruby/setup-ruby@v1.348.0
         with:
           bundler-cache: true
 
@@ -188,7 +189,7 @@ jobs:
         uses: ./.github/actions/composite/setupNode
 
       - name: Setup Ruby
-        uses: ruby/setup-ruby@v1.310.0
+        uses: ruby/setup-ruby@v1.348.0
         with:
           bundler-cache: true
 

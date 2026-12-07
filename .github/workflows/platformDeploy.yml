@@ -41,14 +41,19 @@ jobs:
   android:
     # WARNING: getDeployPullRequestList depends on this job name. do not change job name without adjusting that action accordingly
     name: Build and deploy Android
-    # Pinned: ubuntu-latest moved to 26.04, which ruby/setup-ruby@v1.310.0 rejects
-    # as an unknown image. Move both together once Ruby 3.3.4 has 26.04 builds.
+    # The image is named on purpose, as macos-26 is on the iOS job, so that it changes in a
+    # pull request and not when GitHub repoints ubuntu-latest. That label now means 26.04,
+    # where "Setup Ruby" can't pass: ruby/ruby-builder builds only the newer patch releases
+    # of a Ruby series for a new image, so the 3.3.4 in .ruby-version has no 26.04 build and
+    # won't get one (3.3.11 to 3.3.14 have). To move to ubuntu-26.04, first move
+    # .ruby-version to one of those, then change this job and the Android job in
+    # testBuild.yml in one pull request and label it "Ready To Build - Android".
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
-      # ubuntu-latest ships with ~14 GB free; an RN Android release build
+      # The runner ships with ~14 GB free; an RN Android release build
       # (Gradle cache + .rn-downloads + Hermes + AAB) exhausts it. Reclaim
       # ~20-30 GB by removing preinstalled toolchains we don't use.
       - name: Free disk space
@@ -71,7 +76,7 @@ jobs:
           java-version: '17'
 
       - name: Setup Ruby
-        uses: ruby/setup-ruby@v1.310.0
+        uses: ruby/setup-ruby@v1.348.0
         with:
           bundler-cache: true
 
@@ -212,7 +217,7 @@ jobs:
         uses: ./.github/actions/composite/setupNode
 
       - name: Setup Ruby
-        uses: ruby/setup-ruby@v1.310.0
+        uses: ruby/setup-ruby@v1.348.0
         with:
           bundler-cache: true
 
