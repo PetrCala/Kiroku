@@ -74,7 +74,11 @@ jobs:
 
   warmLinuxCache:
     name: Seed Linux node_modules cache
-    runs-on: ubuntu-latest
+    # The same named image as the Android jobs in testBuild.yml and platformDeploy.yml, which
+    # restore what this job saves. The cache key holds the operating system but not the
+    # image, and a node_modules installed on a newer image can carry binaries an older one
+    # can't load. Move this job in the same pull request as those two.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
