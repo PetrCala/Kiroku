@@ -41,6 +41,12 @@ Patches are named `<package>+<version>+<NNN>+<short-description>.patch` so `patc
 - **Upstream PR/issue**: [facebook/react-native#54484](https://github.com/facebook/react-native/pull/54484) (fixes [facebook/react-native#54204](https://github.com/facebook/react-native/issues/54204)), first released in React Native 0.84.
 - **Removable when**: React Native is upgraded to 0.84 or later.
 
+### `react-native+0.81.4+002+nested-update-limit-false-positive.patch`
+
+- **Reason**: React 19.1.0 throws `Maximum update depth exceeded` at updates that don't loop. It counts every commit that leaves a Sync, InputContinuous or Default lane pending, even for work that commit didn't schedule, and only resets after a commit that leaves none. About 50 unrelated updates in a row can trip it, and the next `setState` (in 1.0.2, the second half of a button press) crashes the app. The patch resets the count when an update is scheduled outside the render and commit phases; real loops are scheduled inside them and still throw. JS only, applied to the three Fabric renderers (`dev`, `prod`, `profiling`). Web (`react-dom`) is not patched. Guarded by `__tests__/unit/ReactNestedUpdateLimit.test.tsx`.
+- **Upstream PR/issue**: [react/react#38428](https://github.com/react/react/issues/38428), fix proposed and not yet merged in [react/react#38429](https://github.com/react/react/pull/38429).
+- **Removable when**: the React renderer bundled with React Native includes that fix (check whether the test passes without the patch).
+
 ## `react-native-calendars`
 
 ### `react-native-calendars+1.1304.1.patch`
