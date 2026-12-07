@@ -3,9 +3,13 @@
 
 /**
  * The React half of the boot splash gate: the deadlines (3s auth data cap,
- * 14s stuck report, 15s force-hide), what reaches Crashlytics, and the boot
- * timeline recorded once the splash is gone. Gate ordering itself is covered by
+ * 14s stuck report, 15s force-hide), what gets alerted, and the boot timeline
+ * recorded once the splash is gone. Gate ordering itself is covered by
  * BootGate.test.ts.
+ *
+ * `Log.alert` is the Crashlytics path: it mirrors each alert as a non-fatal
+ * (covered by LogAlertCrashlytics.test.ts), so the assertions here are on the
+ * alert and its flat snapshot.
  *
  * Driven with `react-test-renderer` rather than RNTL: RNTL's auto-cleanup
  * awaits a `setImmediate`, which never fires under fake timers.
@@ -13,17 +17,11 @@
 import TestRenderer, {act} from 'react-test-renderer';
 import React, {useEffect} from 'react';
 import {SplashScreenStateContextProvider} from '@context/global/SplashScreenStateContext';
-import FirebaseCrashlytics from '@libs/Firebase/FirebaseCrashlytics';
 import Log from '@libs/Log';
 import StartupMetrics from '@libs/StartupMetrics';
 import useBootGate from '@hooks/useBootGate';
 import type {BootGate} from '@hooks/useBootGate';
 import CONST from '@src/CONST';
-
-jest.mock('@libs/Firebase/FirebaseCrashlytics', () => ({
-  __esModule: true,
-  default: {recordNonFatal: jest.fn()},
-}));
 
 jest.mock('@libs/Log', () => ({
   __esModule: true,
@@ -45,7 +43,6 @@ jest.mock('@libs/StartupMetrics', () => ({
   },
 }));
 
-const mockedRecordNonFatal = jest.mocked(FirebaseCrashlytics.recordNonFatal);
 const mockedAlert = jest.mocked(Log.alert);
 const mockedRecordBootTimeline = jest.mocked(StartupMetrics.recordBootTimeline);
 const mockedMark = jest.mocked(StartupMetrics.mark);
@@ -145,7 +142,6 @@ describe('useBootGate', () => {
 
     step(g => g.onSplashHidden());
     advance(FORCE_HIDE_MS * 2);
-    expect(mockedRecordNonFatal).not.toHaveBeenCalled();
     expect(mockedAlert).not.toHaveBeenCalled();
   });
 
@@ -166,7 +162,6 @@ describe('useBootGate', () => {
       expect(current().state.releasedBy).toBe('authDataCap');
       expect(current().state.releasedAt).toBe(AUTH_DATA_CAP_MS);
       // The 3s release is a timeline fact now, not a Crashlytics non-fatal.
-      expect(mockedRecordNonFatal).not.toHaveBeenCalled();
       expect(mockedAlert).not.toHaveBeenCalled();
     });
 
@@ -197,11 +192,11 @@ describe('useBootGate', () => {
       step(g => g.markReady('theme'));
 
       advance(STUCK_MS - 1);
-      expect(mockedRecordNonFatal).not.toHaveBeenCalled();
+      expect(mockedAlert).not.toHaveBeenCalled();
 
       advance(1);
-      expect(mockedRecordNonFatal).toHaveBeenCalledTimes(1);
-      expect(mockedRecordNonFatal).toHaveBeenCalledWith(
+      expect(mockedAlert).toHaveBeenCalledTimes(1);
+      expect(mockedAlert).toHaveBeenCalledWith(
         STUCK_MESSAGE,
         expect.objectContaining({
           // The 3s cap already waived the auth data inputs.
@@ -212,6 +207,7 @@ describe('useBootGate', () => {
           msSinceProcessStart: 4200,
           timeoutMs: STUCK_MS,
         }),
+        false,
       );
       expect(current().shouldHideSplash).toBe(false);
 
@@ -221,12 +217,8 @@ describe('useBootGate', () => {
       advance(1);
       expect(current().shouldHideSplash).toBe(true);
       expect(current().state.releasedBy).toBe('forceHide');
-      expect(mockedRecordNonFatal).toHaveBeenCalledTimes(2);
-      expect(mockedRecordNonFatal).toHaveBeenLastCalledWith(
-        FORCE_HIDE_MESSAGE,
-        expect.objectContaining({timeoutMs: FORCE_HIDE_MS}),
-      );
-      expect(mockedAlert).toHaveBeenCalledWith(
+      expect(mockedAlert).toHaveBeenCalledTimes(2);
+      expect(mockedAlert).toHaveBeenLastCalledWith(
         FORCE_HIDE_MESSAGE,
         expect.objectContaining({timeoutMs: FORCE_HIDE_MS}),
         false,
@@ -241,10 +233,11 @@ describe('useBootGate', () => {
 
       // The hider never calls back (e.g. BootSplash.hide() hangs).
       advance(FORCE_HIDE_MS);
-      expect(mockedRecordNonFatal).toHaveBeenCalledTimes(1);
-      expect(mockedRecordNonFatal).toHaveBeenCalledWith(
+      expect(mockedAlert).toHaveBeenCalledTimes(1);
+      expect(mockedAlert).toHaveBeenCalledWith(
         STUCK_MESSAGE,
         expect.objectContaining({pendingGates: 'none', releasedBy: 'gates'}),
+        false,
       );
     });
 
@@ -254,7 +247,6 @@ describe('useBootGate', () => {
       step(g => g.onSplashHidden());
 
       advance(FORCE_HIDE_MS * 2);
-      expect(mockedRecordNonFatal).not.toHaveBeenCalled();
       expect(mockedAlert).not.toHaveBeenCalled();
     });
 
@@ -266,7 +258,7 @@ describe('useBootGate', () => {
       renderer = undefined;
 
       advance(FORCE_HIDE_MS * 2);
-      expect(mockedRecordNonFatal).not.toHaveBeenCalled();
+      expect(mockedAlert).not.toHaveBeenCalled();
     });
   });
 

@@ -173,7 +173,8 @@ function bindEventToChannel<EventName extends PusherEventName>(channel: Channel 
         try {
             data = isObject(eventData) ? eventData : (JSON.parse(eventData) as EventData<EventName>);
         } catch (err) {
-            Log.alert('[Pusher] Unable to parse single JSON event data from Pusher', {error: err, eventData});
+            // The raw event stays out of the alert: `Log.alert` mirrors its parameters into Crashlytics, and a payload can carry user data.
+            Log.alert('[Pusher] Unable to parse single JSON event data from Pusher', {error: err});
             return;
         }
         if (data.id === undefined || data.chunk === undefined || data.final === undefined) {
@@ -207,10 +208,8 @@ function bindEventToChannel<EventName extends PusherEventName>(channel: Channel 
             try {
                 eventCallback(JSON.parse(chunkedEvent.chunks.join('')) as EventData<EventName>);
             } catch (err) {
-                Log.alert('[Pusher] Unable to parse chunked JSON response from Pusher', {
-                    error: err,
-                    eventData: chunkedEvent.chunks.join(''),
-                });
+                // No raw payload here either, for the same reason as the single-event alert above.
+                Log.alert('[Pusher] Unable to parse chunked JSON response from Pusher', {error: err});
 
                 // Using console.error is helpful here because it will print a usable stack trace to the console to debug where the error comes from
                 console.error(err);
