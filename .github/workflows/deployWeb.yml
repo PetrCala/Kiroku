@@ -233,7 +233,8 @@ jobs:
   playwright:
     name: Playwright web smoke
     needs: [deployPreview]
-    runs-on: ubuntu-latest
+    # Pinned: Playwright has no Chromium build for ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
     env:
       PULL_REQUEST_NUMBER: ${{ github.event.number || github.event.inputs.PULL_REQUEST_NUMBER }}
     steps:
@@ -310,7 +311,8 @@ jobs:
     name: Playwright web smoke (staging)
     needs: [deployLive]
     if: ${{ github.event_name == 'push' && github.ref_name == 'staging' }}
-    runs-on: ubuntu-latest
+    # Pinned: Playwright has no Chromium build for ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v5
