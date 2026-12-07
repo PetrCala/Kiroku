@@ -66,7 +66,10 @@ jobs:
   ios:
     name: Capture iOS App Store screenshots
     if: ${{ inputs.capture_phone }}
-    runs-on: macos-26
+    # Xcode 27 (iOS 27 SDK): Apple rejects uploads built with an older SDK from April 2027
+    # (ITMS-90725). Xcode 27 ships only on the `xcode-27` image, not on macos-26, so the
+    # label and DEVELOPER_DIR move together. Pin a GA Xcode from that image's README.
+    runs-on: xcode-27
     # Measured on 2026-08-17, two single-language runs dispatched together
     # from the same commit: ~6 min of setup, then ~1h38m of cold
     # ReleaseProduction build (full RN bundling; only the Pods are cached),
@@ -82,7 +85,7 @@ jobs:
     # diagnostic log upload never runs and a lost run tells you nothing.
     timeout-minutes: 180
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -137,9 +140,10 @@ jobs:
           echo "export NODE_BINARY=$(which node)" >> "$HOME/.bash_profile"
           source "$HOME/.bash_profile"
 
-      # Xcode 26.1.1 on the macos-26 runner image ships without the iOS
-      # simulator runtime, so xcodebuild crashes with "iOS 26.1 is not installed"
-      # otherwise. Same step that testBuild.yml uses.
+      # Some runner images ship an Xcode without its iOS simulator runtime
+      # (Xcode 26.1.1 on macos-26 did), and xcodebuild then crashes with
+      # "iOS 26.1 is not installed". A no-op when the runtime is already there.
+      # Same step that testBuild.yml uses.
       - name: Install iOS platform SDK
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
         with:
@@ -164,6 +168,18 @@ jobs:
           # testBuild.yml has carried this step since the watch was re-embedded;
           # this workflow was missed, which is why capture broke silently.
           command: xcodebuild -downloadPlatform watchOS
+
+      # snapshot looks devices up by name and does not create them. The xcode-27
+      # image pre-creates iPad Pro 13-inch (M5) but not iPhone 17 Pro Max, and
+      # the App Store 6.9" set has been shot on that model, so create it here
+      # (newest iOS runtime) instead of changing the Snapfile.
+      - name: Create Snapfile simulators missing from the image
+        run: |
+          set -euo pipefail
+          if ! xcrun simctl list devices available | grep -q "iPhone 17 Pro Max ("; then
+            xcrun simctl create "iPhone 17 Pro Max" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max
+          fi
+          xcrun simctl list devices available | grep -E "iPhone 17 Pro Max|iPad Pro 13-inch \(M5\)"
 
       # GitHub runners sit at UTC, which the simulator reports back to JS as
       # "GMT". Hermes validates a timeZone option against
@@ -297,13 +313,16 @@ jobs:
   watch:
     name: Capture Apple Watch screenshot
     if: ${{ inputs.capture_watch }}
-    runs-on: macos-26
+    # Xcode 27 (iOS 27 SDK): Apple rejects uploads built with an older SDK from April 2027
+    # (ITMS-90725). Xcode 27 ships only on the `xcode-27` image, not on macos-26, so the
+    # label and DEVELOPER_DIR move together. Pin a GA Xcode from that image's README.
+    runs-on: xcode-27
     # The ReleaseProduction build alone has taken 55 to 103 min depending on
     # the runner drawn; anything tighter races the job timeout in the final
     # capture steps, which is the worst place to die.
     timeout-minutes: 240
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       DERIVED_DATA: ios/build/watch-capture
     steps:
       - name: Checkout

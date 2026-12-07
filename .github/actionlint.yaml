@@ -1,0 +1,6 @@
+# GitHub-hosted labels that actionlint does not know yet. The iOS jobs run on the
+# `xcode-27` image (Xcode 27 is not on macos-26); drop these once actionlint lists them.
+self-hosted-runner:
+  labels:
+    - xcode-27
+    - xcode-27-xlarge
