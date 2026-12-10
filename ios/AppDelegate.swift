@@ -39,6 +39,9 @@ class AppDelegate: ExpoAppDelegate {
     // app stuck on a white screen.
     FirebaseApp.configure()
 
+    // Before any JS runs, so the first StatusBar call from JS is not lost.
+    StatusBarAppearance.takeOverReactNativeStatusBarCalls()
+
     let delegate = ReactNativeDelegate()
     let factory = ExpoReactNativeFactory(delegate: delegate)
     delegate.dependencyProvider = RCTAppDependencyProvider()
@@ -185,6 +188,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 }
 
 class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
+  override func createRootViewController() -> UIViewController {
+    return RootViewController()
+  }
+
   override func sourceURL(for bridge: RCTBridge) -> URL? {
     return self.bundleURL()
   }
@@ -195,5 +202,144 @@ class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
     #else
       return Bundle.main.url(forResource: "main", withExtension: "jsbundle")
     #endif
+  }
+}
+
+// The view controller React Native renders into. UIKit asks it what the status
+// bar should look like, because UIViewControllerBasedStatusBarAppearance is YES.
+final class RootViewController: UIViewController {
+  override var preferredStatusBarStyle: UIStatusBarStyle {
+    return StatusBarAppearance.style
+  }
+
+  override var prefersStatusBarHidden: Bool {
+    return StatusBarAppearance.isHidden
+  }
+
+  override var preferredStatusBarUpdateAnimation: UIStatusBarAnimation {
+    return StatusBarAppearance.updateAnimation
+  }
+
+  // react-native-screens makes every view controller pass these questions on to
+  // its last screen container child, whose answer ignores the StatusBar module.
+  // Kiroku sets the status bar from JS only, so answer them here.
+  override var childForStatusBarStyle: UIViewController? {
+    return nil
+  }
+
+  override var childForStatusBarHidden: UIViewController? {
+    return nil
+  }
+}
+
+// Apps built with the iOS 27 SDK can't change the status bar through
+// UIApplication any more: UIKit ignores setStatusBarHidden and
+// setStatusBarStyle (see UIApplication.h in that SDK). React Native 0.81's
+// StatusBar module calls exactly those, so the bar stayed hidden after launch
+// (Info.plist hides it for the launch screen) and its style never followed the
+// app theme. This moves StatusBar to view-controller-based appearance, the way
+// React Native 0.88.1 does it (react/react-native#59542): the module's two
+// setters store what JS asks for, and RootViewController hands that to UIKit.
+//
+// Remove after upgrading to React Native 0.88.1 or later, and have
+// RootViewController return the RCTStatusBarAppearance values instead.
+enum StatusBarAppearance {
+  // Hidden as on the launch screen until JS mounts its StatusBar.
+  private(set) static var isHidden =
+    Bundle.main.object(forInfoDictionaryKey: "UIStatusBarHidden") as? Bool ?? false
+  private(set) static var style = UIStatusBarStyle.default
+  private(set) static var updateAnimation = UIStatusBarAnimation.none
+
+  static func takeOverReactNativeStatusBarCalls() {
+    guard let manager = NSClassFromString("RCTStatusBarManager") else {
+      NSLog("[StatusBar] RCTStatusBarManager not found, so StatusBar calls from JS do nothing")
+      return
+    }
+
+    // - (void)setStyle:(NSString *)style animated:(BOOL)animated
+    let setStyle: @convention(block) (AnyObject, NSString?, Bool) -> Void = { _, style, animated in
+      DispatchQueue.main.async {
+        StatusBarAppearance.style = StatusBarAppearance.statusBarStyle(from: style as String?)
+        StatusBarAppearance.requestUpdate(animated: animated)
+      }
+    }
+    replaceMethod(
+      of: manager,
+      named: "setStyle:animated:",
+      encodings: ["v@:@B", "v@:@c"],
+      with: unsafeBitCast(setStyle, to: AnyObject.self)
+    )
+
+    // - (void)setHidden:(BOOL)hidden withAnimation:(NSString *)withAnimation
+    let setHidden: @convention(block) (AnyObject, Bool, NSString?) -> Void = {
+      _, hidden, withAnimation in
+      DispatchQueue.main.async {
+        let animation = StatusBarAppearance.statusBarAnimation(from: withAnimation as String?)
+        StatusBarAppearance.isHidden = hidden
+        StatusBarAppearance.updateAnimation = animation
+        StatusBarAppearance.requestUpdate(animated: animation != .none)
+      }
+    }
+    replaceMethod(
+      of: manager,
+      named: "setHidden:withAnimation:",
+      encodings: ["v@:B@", "v@:c@"],
+      with: unsafeBitCast(setHidden, to: AnyObject.self)
+    )
+  }
+
+  // Swaps in the new implementation only if the method still has the shape the
+  // block expects (digits stripped from the type encoding; BOOL is "c" on x86_64).
+  private static func replaceMethod(
+    of cls: AnyClass,
+    named name: String,
+    encodings: Set<String>,
+    with block: AnyObject
+  ) {
+    guard let method = class_getInstanceMethod(cls, NSSelectorFromString(name)),
+      let typeEncoding = method_getTypeEncoding(method),
+      encodings.contains(String(cString: typeEncoding).filter({ !$0.isNumber }))
+    else {
+      NSLog("[StatusBar] RCTStatusBarManager %@ changed shape, so it was left alone", name)
+      return
+    }
+    method_setImplementation(method, imp_implementationWithBlock(block))
+  }
+
+  private static func requestUpdate(animated: Bool) {
+    guard var controller = (UIApplication.shared.delegate as? AppDelegate)?.window?.rootViewController
+    else {
+      return
+    }
+    // A presented full-screen controller, such as a React Native Modal, decides
+    // the status bar while it is up. UIKit asks RootViewController again once it
+    // is dismissed.
+    while let presented = controller.presentedViewController, !presented.isBeingDismissed {
+      controller = presented
+    }
+    if animated {
+      UIView.animate(withDuration: UINavigationController.hideShowBarDuration) {
+        controller.setNeedsStatusBarAppearanceUpdate()
+      }
+    } else {
+      controller.setNeedsStatusBarAppearanceUpdate()
+    }
+  }
+
+  // Same mapping as RCTStatusBarManager.
+  private static func statusBarStyle(from value: String?) -> UIStatusBarStyle {
+    switch value {
+    case "light-content": return .lightContent
+    case "dark-content": return .darkContent
+    default: return .default
+    }
+  }
+
+  private static func statusBarAnimation(from value: String?) -> UIStatusBarAnimation {
+    switch value {
+    case "fade": return .fade
+    case "slide": return .slide
+    default: return .none
+    }
   }
 }
