@@ -6,6 +6,7 @@ import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import {
   getBootSessionsFrom,
   getLoadedFromUpdates,
+  getOwnSessionsReadBefore,
   getSnapshotSessionsFrom,
   needsOwnSessionsRead,
 } from '@libs/SessionWindow';
@@ -126,6 +127,33 @@ describe('getLoadedFromUpdates', () => {
     expect(
       recorded(getLoadedFromUpdates(pageRead(4000), response({}, null), [])),
     ).toBe(0);
+  });
+
+  it('deepens on a bounded window that reaches up to where the map ends', async () => {
+    await setFloor(3000);
+    const bounded = request(READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS, {
+      userID: UID,
+      from: 0,
+      before: 3000,
+    });
+    expect(recorded(getLoadedFromUpdates(bounded, response({}), []))).toBe(0);
+  });
+
+  it('ignores a bounded window that stops below where the map ends', async () => {
+    // App open replaced the map with a shallower one while the read was out.
+    await setFloor(5000);
+    const bounded = request(READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS, {
+      userID: UID,
+      from: 0,
+      before: 3000,
+    });
+    expect(getLoadedFromUpdates(bounded, response({}), [])).toEqual([]);
+  });
+
+  it('bounds an own read by the floor, or by the boot floor before app open', async () => {
+    expect(getOwnSessionsReadBefore(UID, NOW)).toBe(getBootSessionsFrom(NOW));
+    await setFloor(1000);
+    expect(getOwnSessionsReadBefore(UID, NOW)).toBe(1000);
   });
 
   it('ignores a page that starts below where the map ends', async () => {

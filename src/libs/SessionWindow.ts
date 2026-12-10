@@ -77,6 +77,25 @@ function needsOwnSessionsRead(
   );
 }
 
+/**
+ * Where a read of the signed-in user's own older sessions stops (`before`,
+ * exclusive): the floor the map already reaches, or the boot floor while app
+ * open has not answered yet. Everything newer is app open's to deliver.
+ *
+ * The bound is what keeps such a read from undoing a write. Its answer is
+ * merged into the map whenever it lands, and nothing orders it after a write
+ * made while it was in flight. Without the bound it carried the live and the
+ * recent sessions as the server held them when the read was sent, so ending a
+ * session in that window put it back as ongoing, and Home adopted it into the
+ * live buffer again (Kiroku#1917).
+ */
+function getOwnSessionsReadBefore(
+  userID: UserID,
+  now: Date = new Date(),
+): number {
+  return loadedFromByUser[userID] ?? getBootSessionsFrom(now);
+}
+
 /** Whether a response merges sessions into the user's map (not an eviction). */
 function carriesSessions(response: Response, userID: UserID): boolean {
   return !!response.onyxData?.some(
@@ -101,8 +120,9 @@ function loadedFromUpdate(userID: UserID, loadedFrom: number): OnyxUpdate {
  * - A full snapshot (`replacedUserIDs`) REPLACES the map, so it sets the floor
  *   to the one it was asked for (0 when it carried the whole history).
  * - A month window or a feed page MERGES older sessions, so it only deepens.
- *   A page counts only when it starts where the map already ends (`before` at
- *   or above the floor); otherwise there may be a gap above it.
+ *   Either counts only when it reaches up to where the map already ends
+ *   (`before` at or above the floor); otherwise there may be a gap above it,
+ *   for example when app open replaced the map while the read was in flight.
  */
 function getLoadedFromUpdates(
   request: Request,
@@ -127,20 +147,19 @@ function getLoadedFromUpdates(
   const deepenTo = (from: number) => [
     loadedFromUpdate(userID, Math.min(current ?? from, from)),
   ];
+  const before = data.before as number | undefined;
+  const leavesGap =
+    before !== undefined && (current === undefined || current > before);
 
   if (request.command === READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS) {
-    return deepenTo(Number(data.from));
+    return leavesGap ? [] : deepenTo(Number(data.from));
   }
 
   if (
     request.command === READ_COMMANDS.OPEN_SESSIONS_PAGE &&
     response.sessionsPage
   ) {
-    const before = data.before as number | undefined;
-    if (before !== undefined && (current === undefined || current > before)) {
-      return [];
-    }
-    return deepenTo(response.sessionsPage.nextCursor ?? 0);
+    return leavesGap ? [] : deepenTo(response.sessionsPage.nextCursor ?? 0);
   }
 
   return [];
@@ -149,6 +168,7 @@ function getLoadedFromUpdates(
 export {
   getBootSessionsFrom,
   getSnapshotSessionsFrom,
+  getOwnSessionsReadBefore,
   needsOwnSessionsRead,
   getLoadedFromUpdates,
 };

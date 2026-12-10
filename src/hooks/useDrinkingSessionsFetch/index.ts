@@ -36,9 +36,17 @@ function readSessionsWindow(
   // SaveResponseInOnyx, so failureData never runs). Swallow it: the calendar
   // should resolve to a clean empty state (the server evicts the cached key on
   // deny, #786), never throw an unhandled rejection.
-  const read = DrinkingSession.openFriendDrinkingSessions(userID, from).catch(
-    () => undefined,
-  );
+  // An own read stops where the map already reaches: the newer sessions are
+  // app open's, and carrying them would let a late answer undo a session write
+  // made meanwhile (Kiroku#1917). A friend's window has no writes to race.
+  const before = isSelf
+    ? loadedFrom ?? SessionWindow.getBootSessionsFrom()
+    : undefined;
+  const read = DrinkingSession.openFriendDrinkingSessions(
+    userID,
+    from,
+    before,
+  ).catch(() => undefined);
   if (isSelf) {
     pendingOwnReads.set(key, read);
     read.finally(() => pendingOwnReads.delete(key));

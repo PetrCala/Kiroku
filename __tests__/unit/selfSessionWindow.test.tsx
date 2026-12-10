@@ -96,14 +96,23 @@ function mergeSessions(value: unknown): OnyxUpdate {
   } as OnyxUpdate;
 }
 
-/** What `GET /v1/users/:uid/sessions?from=` answers for the history above. */
-function windowResponse(data: Data) {
+/**
+ * What `GET /v1/users/:uid/sessions?from=&before=` answers for the history
+ * above (and for `extra`, sessions a test adds as the server holds them).
+ */
+function windowResponse(data: Data, extra: Record<string, Data> = {}) {
   const from = Number(data.from);
-  return ok([
-    mergeSessions(
-      from <= OLD.start_time ? {old: OLD, recent: RECENT} : {recent: RECENT},
+  const before =
+    typeof data.before === 'number' ? data.before : Number.POSITIVE_INFINITY;
+  const all: Record<string, Data> = {old: OLD, recent: RECENT, ...extra};
+  const inWindow = Object.fromEntries(
+    Object.entries(all).filter(
+      ([, session]) =>
+        Number(session.start_time) >= from &&
+        Number(session.start_time) < before,
     ),
-  ]);
+  );
+  return ok([mergeSessions(inWindow)]);
 }
 
 /** The windowed app-open snapshot: `null` then merge, the recent months only. */
@@ -183,8 +192,11 @@ describe('the own-session window', () => {
     const second = renderHook(() => useDrinkingSessionsFetch(ME));
     await settle();
 
-    expect(windowReads()).toHaveLength(1);
-    expect(await cachedSessionIDs()).toEqual(['old', 'recent']);
+    // Only the months older than app open's: the recent ones are its to ship.
+    expect(windowReads()).toEqual([
+      expect.objectContaining({before: SessionWindow.getBootSessionsFrom()}),
+    ]);
+    expect(await cachedSessionIDs()).toEqual(['old']);
     first.unmount();
     second.unmount();
   });
@@ -205,7 +217,7 @@ describe('the own-session window', () => {
     await settle();
 
     expect(windowReads()).toHaveLength(2);
-    expect(await cachedSessionIDs()).toEqual(['old', 'recent']);
+    expect(await cachedSessionIDs()).toEqual(['old']);
     second.unmount();
   });
 
@@ -225,7 +237,7 @@ describe('the own-session window', () => {
     await settle();
     const hook = renderHook(() => useDrinkingSessionsFetch(ME));
     await settle();
-    expect(await cachedSessionIDs()).toEqual(['old', 'recent']);
+    expect(await cachedSessionIDs()).toEqual(['old']);
 
     await act(async () => {
       answerOpen(snapshotResponse());
@@ -254,7 +266,7 @@ describe('the own-session window', () => {
     await settle();
 
     expect(windowReads()).toHaveLength(1);
-    expect(await cachedSessionIDs()).toEqual(['old', 'recent']);
+    expect(await cachedSessionIDs()).toEqual(['old']);
     screen.unmount();
   });
 
@@ -340,7 +352,51 @@ describe('the rest of the history, read behind app open', () => {
     });
     await settle();
 
-    expect(await cachedSessionIDs()).toEqual(['old', 'recent']);
+    expect(await cachedSessionIDs()).toEqual(['old']);
+    screen.unmount();
+  });
+
+  // Kiroku#1917: the session was ended about a second after this read went
+  // out, and the read's late answer put it back as ongoing.
+  it('does not undo a session ended while it is in flight', async () => {
+    const live = {start_time: Date.now() - 60 * 60 * 1000, ongoing: true};
+    let answerRead: () => void = () => undefined;
+    mockXhr.mockImplementation((command: string, data: Data) => {
+      if (command !== READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS) {
+        return Promise.resolve(ok());
+      }
+      // The server still holds the session as ongoing when the read is sent.
+      return new Promise(resolve => {
+        answerRead = () => resolve(windowResponse(data, {live}));
+      });
+    });
+    await seedWindow();
+    await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {[ME]: {live}});
+    const screen = renderSync();
+    await settle();
+    expect(windowReads()).toEqual([
+      expect.objectContaining({
+        from: 0,
+        before: SessionWindow.getBootSessionsFrom(),
+      }),
+    ]);
+
+    // The finalize's optimistic data, while the read is out.
+    await act(async () => {
+      await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+        [ME]: {live: {ongoing: false}},
+      });
+    });
+    await act(async () => {
+      answerRead();
+    });
+    await settle();
+
+    const cached = await readOnce<Record<string, Record<string, Data>>>(
+      ONYXKEYS.CACHED_DRINKING_SESSIONS,
+    );
+    expect(cached?.[ME]?.live?.ongoing).toBe(false);
+    expect(await cachedSessionIDs()).toEqual(['live', 'old', 'recent']);
     screen.unmount();
   });
 

@@ -43,6 +43,8 @@ jest.mock('react-native-onyx', () => ({
         return mockOnyxConnectCallbacks[key].length;
       },
     ),
+    // SessionWindow keeps its own floor cache; these tests never drive it.
+    connectWithoutView: jest.fn(),
     disconnect: jest.fn(),
     update: jest.fn(() => Promise.resolve()),
     merge: jest.fn(() => Promise.resolve()),
@@ -370,6 +372,55 @@ describe('finalize is the deterministic last writer', () => {
         call => call[0] === WRITE_COMMANDS.DELETE_SESSION,
       ),
     ).toHaveLength(1);
+  });
+
+  // Kiroku#1917: a stale read put a just-finished session back into the live
+  // buffer, then the user deleted it as a finished session.
+  it('clears the live buffer when a finished session it still holds is deleted', async () => {
+    const session = makeOngoing('s1');
+    routeTo(ONYXKEYS.ONGOING_SESSION_DATA, session);
+    driveOnyx(ONYXKEYS.ONGOING_SESSION_DATA, session);
+    tap();
+
+    await DS.removeDrinkingSessionData(
+      'uid',
+      's1',
+      ONYXKEYS.EDIT_SESSION_DATA,
+      false,
+    );
+
+    const [, , onyxData] = mockedWrite.mock.calls.find(
+      call => call[0] === WRITE_COMMANDS.DELETE_SESSION,
+    ) ?? [undefined, undefined, undefined];
+    expect(onyxData?.optimisticData).toContainEqual({
+      onyxMethod: 'set',
+      key: ONYXKEYS.ONGOING_SESSION_DATA,
+      value: null,
+    });
+    // The ghost's pending persist must not re-create the session either.
+    runLivePersistDebounce();
+    expect(liveUpdateCalls()).toHaveLength(0);
+  });
+
+  it('leaves the live buffer alone when another session is deleted', async () => {
+    driveOnyx(ONYXKEYS.ONGOING_SESSION_DATA, makeOngoing('live'));
+
+    await DS.removeDrinkingSessionData(
+      'uid',
+      'old',
+      ONYXKEYS.EDIT_SESSION_DATA,
+      false,
+    );
+
+    const [, , onyxData] = mockedWrite.mock.calls.find(
+      call => call[0] === WRITE_COMMANDS.DELETE_SESSION,
+    ) ?? [undefined, undefined, undefined];
+    expect(
+      onyxData?.optimisticData?.some(
+        update => update.key === ONYXKEYS.ONGOING_SESSION_DATA,
+      ),
+    ).toBe(false);
+    expect(mockedDSUtils.clearOngoingSessionCache).not.toHaveBeenCalled();
   });
 });
 

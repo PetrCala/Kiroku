@@ -35,6 +35,7 @@ import type {
   SessionPatch,
 } from '@libs/SessionOpBuilders';
 import {getDefaultSessionName} from '@libs/SessionName';
+import * as SessionWindow from '@libs/SessionWindow';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
 import type SessionEntries from '@src/types/onyx/SessionEntries';
@@ -1212,8 +1213,12 @@ async function removeDrinkingSessionData(
   // This delete must be the deterministic last writer for the session. Cancel any
   // pending debounced live persist, and synchronously drop the cached ongoing
   // copy so a stray tap landing in this same tick can't re-create the session.
-  // The sync stamps go too: there is nothing left to persist.
-  if (sessionIsLive) {
+  // The sync stamps go too: there is nothing left to persist. The same holds
+  // when the session is deleted as a finished one while the live buffer still
+  // holds it (a stale read put it back there, Kiroku#1917): the buffer goes
+  // with it, or Home keeps showing a live card for a session that is gone.
+  const isBuffered = ongoingSessionData?.id === sessionKey;
+  if (sessionIsLive || isBuffered) {
     cancelLiveSessionPersist();
     DSUtils.clearOngoingSessionCache();
     clearLiveSessionSyncState();
@@ -1227,7 +1232,18 @@ async function removeDrinkingSessionData(
     WRITE_COMMANDS.DELETE_SESSION,
     {sessionId: sessionKey, sessionIsLive: !!sessionIsLive},
     {
-      optimisticData: [cachedSessionPatch(userID, sessionKey, null)],
+      optimisticData: [
+        cachedSessionPatch(userID, sessionKey, null),
+        ...(isBuffered
+          ? [
+              {
+                onyxMethod: Onyx.METHOD.SET,
+                key: ONYXKEYS.ONGOING_SESSION_DATA,
+                value: null,
+              } as OnyxUpdate,
+            ]
+          : []),
+      ],
       // A later snapshot that still lists the session is older than this
       // delete and must not resurrect it as live.
       successData: [sessionWriteAckData(sessionKey)],
@@ -1993,8 +2009,10 @@ async function navigateToEditSessionScreen(
 function openFriendDrinkingSessions(
   userID: UserID,
   from: number,
+  before?: number,
 ): Promise<void | Response> {
-  const parameters: OpenFriendDrinkingSessionsParams = {userID, from};
+  const parameters: OpenFriendDrinkingSessionsParams =
+    before === undefined ? {userID, from} : {userID, from, before};
   // eslint-disable-next-line rulesdir/no-api-side-effects-method
   return API.makeRequestWithSideEffects(
     READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS,
@@ -2005,12 +2023,18 @@ function openFriendDrinkingSessions(
 }
 
 /**
- * The signed-in user's whole history, read behind app open
- * (`OwnSessionHistorySync`). `API.read` waits for queued writes first, so the
- * answer cannot undo an edit made offline.
+ * The rest of the signed-in user's history, read behind app open
+ * (`OwnSessionHistorySync`): everything older than what app open delivered.
+ * `API.read` waits for writes already queued, and the upper bound keeps the
+ * live and recent sessions out of the answer, so a write made while the read
+ * is in flight is not undone either (Kiroku#1917).
  */
 function readFullSessionHistory(userID: UserID): void {
-  const parameters: OpenFriendDrinkingSessionsParams = {userID, from: 0};
+  const parameters: OpenFriendDrinkingSessionsParams = {
+    userID,
+    from: 0,
+    before: SessionWindow.getOwnSessionsReadBefore(userID),
+  };
   API.read(READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS, parameters);
 }
 

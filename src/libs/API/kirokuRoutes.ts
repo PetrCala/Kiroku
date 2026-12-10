@@ -91,7 +91,13 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
     path: '/v1/users/:uid/sessions',
     toPath: data =>
       `/v1/users/${encodeURIComponent(String(data.userID))}/sessions`,
-    toQuery: data => ({from: Number(data.from ?? 0)}),
+    toQuery: data => {
+      const query: Record<string, number> = {from: Number(data.from ?? 0)};
+      if (typeof data.before === 'number' && data.before > 0) {
+        query.before = data.before;
+      }
+      return query;
+    },
   },
   // One page of the session feed: the same privacy-enforced route in its paged
   // shape. `limit` switches the server to newest-first paging and the response
