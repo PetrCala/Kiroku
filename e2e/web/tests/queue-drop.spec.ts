@@ -1,6 +1,6 @@
 import type {Page, Route} from '@playwright/test';
 import {test, expect} from '../fixtures/auth';
-import {HomePage} from '../pages/HomePage';
+import {openHomeOnLegacySessionWrites} from '../fixtures/featureFlags';
 import {SessionPage} from '../pages/SessionPage';
 
 /**
@@ -15,6 +15,9 @@ import {SessionPage} from '../pages/SessionPage';
  *    whole retry budget is burned;
  *  - a write burning its whole retry budget stays queued and the next
  *    reconnection delivers it.
+ *
+ * The queue is exercised through whole-session writes, so every test pins its
+ * page to the legacy write path. `session-ops.spec.ts` covers the op path.
  *
  * Every test starts a real live session on the shared dev account and deletes
  * it again (awaiting the delete response) in a `finally`, whatever screen it
@@ -138,9 +141,7 @@ async function deleteSessionBestEffort(
 
 /** Start a live session on Home and hand back its id. */
 async function startSession(page: Page, session: SessionPage): Promise<string> {
-  const homePage = new HomePage(page);
-  await homePage.goto();
-  await expect(homePage.screen()).toBeVisible();
+  await openHomeOnLegacySessionWrites(page);
   await session.startLiveSession();
   return session.currentSessionId();
 }

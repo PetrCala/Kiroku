@@ -1,4 +1,6 @@
 import type {Page, Request} from '@playwright/test';
+import {expect} from '@playwright/test';
+import {HomePage} from '../pages/HomePage';
 
 /** An Onyx update instruction as kiroku-api sends it (`src/lib/onyx.ts`). */
 type OnyxUpdate = {onyxMethod: string; key: string; value: unknown};
@@ -160,4 +162,30 @@ export async function readPersistedFeatureFlags(page: Page): Promise<unknown> {
         };
       }),
   );
+}
+
+/**
+ * The flags that keep a session on the legacy write path: whole-session
+ * `POST /v1/sessions/update`, with drinks in `drinks` rather than `entries`.
+ * Both are needed. `SESSIONS_V2_SCHEMA` alone still writes whole sessions, but
+ * their drinks move to `entries`.
+ */
+const LEGACY_SESSION_FLAGS = {SESSION_OPS: false, SESSIONS_V2_SCHEMA: false};
+
+/**
+ * Open Home with this page pinned to the legacy session write path, whatever
+ * the build defaults or the dev RTDB overrides say, for specs that read
+ * `/v1/sessions/update` bodies. It goes through the app-open response, so it
+ * also works on a deployed build (no `window.kirokuE2E`) and across reloads.
+ * Resolves once the app has stored the flags, so a session started afterwards
+ * is a legacy one.
+ */
+export async function openHomeOnLegacySessionWrites(page: Page): Promise<void> {
+  await overrideRemoteFeatureFlags(page, LEGACY_SESSION_FLAGS);
+  const homePage = new HomePage(page);
+  await homePage.goto();
+  await expect(homePage.screen()).toBeVisible();
+  await expect
+    .poll(() => readPersistedFeatureFlags(page))
+    .toMatchObject(LEGACY_SESSION_FLAGS);
 }
