@@ -31,6 +31,7 @@ import ScrollView from '@components/ScrollView';
 import useLocalize from '@hooks/useLocalize';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
+import useDrinkingSessionsFetch from '@hooks/useDrinkingSessionsFetch';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useHomeStats from '@hooks/useHomeStats';
 import useLastSession from '@hooks/useLastSession';
@@ -47,6 +48,8 @@ import SessionsCalendarCompactSkeleton from '@components/SessionsCalendar/Sessio
 import NoSessionsInfo from '@components/NoSessionsInfo';
 import useNetwork from '@hooks/useNetwork';
 import useBottomTabBarHeight from '@hooks/useBottomTabBarHeight';
+import SessionFeed from '@components/SessionFeed';
+import useFeatureFlag from '@hooks/useFeatureFlag';
 import HomeHeaderSkeleton from './HomeScreenSkeleton';
 import getHomeContentState from './getHomeContentState';
 
@@ -88,6 +91,10 @@ function HomeScreen({route}: HomeScreenProps) {
   const userData = isEmptyObject(currentUserData) ? undefined : currentUserData;
   const preferences = useCurrentUserPreferences();
   const drinkingSessionData = useCurrentUserDrinkingSessions();
+  // The snapshot is windowed (see `SessionWindow`); paging the compact
+  // calendar past it widens the own-session map through the same month-window
+  // fetch a friend's calendar uses. The spinner rides on the month header.
+  const {isFetchingOlderMonths} = useDrinkingSessionsFetch(uid ?? '');
   const {isOffline} = useNetwork();
   // Whether Home is the focused screen. Used to stop the (heavy, colored)
   // compact calendar from PAINTING while Home sits blurred underneath an RHP
@@ -101,6 +108,9 @@ function HomeScreen({route}: HomeScreenProps) {
   // Most recent completed session, for the "last session" banner (null when
   // there's no history — a brand-new user shows no banner).
   const lastSession = useLastSession();
+  // The session feed below the calendar (RFC §10). Read as a hook so the
+  // remote kill switch takes Home back to the plain scroll without a restart.
+  const isFeedEnabled = useFeatureFlag('SESSION_FEED');
 
   // The calendar's visible month: the last-viewed day from an enlarged calendar
   // / day-overview scroll when present, otherwise the locally-navigated month.
@@ -197,12 +207,13 @@ function HomeScreen({route}: HomeScreenProps) {
   // `preferences` / `drinkingSessionData` are undefined only until `app/open`
   // delivers the snapshot (or a warm cache hydrates). While they're unresolved
   // we show skeletons online, or an offline "can't load" notice when offline
-  // with nothing cached — never a false "no sessions" welcome. Once resolved,
-  // emptiness is authoritative (`app/open` always seeds the user's entry).
+  // with nothing cached, never a false "no sessions" welcome. See
+  // `getHomeContentState` for what counts as a new user.
   const contentState = getHomeContentState(
     preferences,
     drinkingSessionData,
     isOffline,
+    userData?.earliest_session_at !== undefined,
   );
 
   const renderMainContent = () => {
@@ -267,6 +278,7 @@ function HomeScreen({route}: HomeScreenProps) {
             onDateChange={onDateChange}
             drinkingSessionData={drinkingSessionData}
             preferences={preferences}
+            isFetchingOlderMonths={isFetchingOlderMonths}
           />
         </View>
       </>
@@ -341,14 +353,34 @@ function HomeScreen({route}: HomeScreenProps) {
         ) : (
           <HomeHeaderSkeleton />
         )}
-        <ScrollView
-          contentContainerStyle={[
-            styles.ph4,
-            {paddingBottom: bottomTabBarHeight + 16},
-          ]}>
-          {renderBanner()}
-          {renderMainContent()}
-        </ScrollView>
+        {isFeedEnabled ? (
+          // Decision 15: the live card, then the calendar, then the feed. The
+          // feed is the scroll container and everything above it is its
+          // header, so a long history virtualises instead of stacking views.
+          <SessionFeed
+            userID={user.uid}
+            header={
+              <>
+                {renderBanner()}
+                {renderMainContent()}
+              </>
+            }
+            isReady={contentState === 'data' || contentState === 'empty'}
+            contentContainerStyle={[
+              styles.ph4,
+              {paddingBottom: bottomTabBarHeight + 16},
+            ]}
+          />
+        ) : (
+          <ScrollView
+            contentContainerStyle={[
+              styles.ph4,
+              {paddingBottom: bottomTabBarHeight + 16},
+            ]}>
+            {renderBanner()}
+            {renderMainContent()}
+          </ScrollView>
+        )}
         <OfflineIndicator style={{marginBottom: bottomTabBarHeight}} />
         {/* Start-session FAB, floating bottom-right above the bottom tab bar.
             Home-only so the session modal's back-nav assumption (Home sits

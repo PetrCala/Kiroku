@@ -24,6 +24,15 @@ flows the web surface can exercise:
   override injected into the app-open response or a simulated Pusher `config`
   broadcast (never written to the shared dev RTDB) is stored, survives a
   relaunch and clears again. How a flag resolves is left to the unit test.
+- **Home session feed** (`session-feed.spec.ts`): with the `SESSION_FEED`
+  override on (injected into the app-open response), Home lists the user's
+  sessions below the calendar, asks the server for a page of older ones
+  (`GET /v1/users/:uid/sessions?limit=20`), leads with a freshly started live
+  session badged live, and opens it from its card. Absent with the flag off.
+- **Windowed app open** (`session-window.spec.ts`): the bootstrap
+  `GET /v1/app/open` carries a `sessionsFrom` floor at the start of the month
+  three months back, so app open no longer ships the whole session history. A
+  read of the rest follows it (`GET /v1/users/:uid/sessions?from=0`).
 - **Desktop phone frame** (`desktop-frame.spec.ts`): the wide-window centered
   phone-frame layout (#1219 / #1224).
 - **Lazy CanvasKit** (`canvaskit-lazy.spec.ts`): the ~6.8 MB Skia WASM stays off
