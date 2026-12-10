@@ -19,9 +19,20 @@ type MinutesAgoParams = {
   minutes: number;
 };
 
+/** How many whole hours ago a retro-added drink happened. */
+type HoursAgoParams = {
+  hours: number;
+};
+
 /** The drink type a capture action is about, already localized. */
 type DrinkNameParams = {
   drink: string;
+};
+
+/** A drink and the serving one tap adds, both already localized. */
+type DrinkWithServingParams = {
+  drink: string;
+  serving: string;
 };
 
 /** A drink and the time of day it was logged at, for an accessible label. */
@@ -232,7 +243,9 @@ export type {
   DrinkAtTimeParams,
   DrinkNameParams,
   DrinkServingParams,
+  DrinkWithServingParams,
   EntryCountParams,
+  HoursAgoParams,
   MinutesAgoParams,
   SessionStartedAtParams,
   DrinkingSessionsParams,

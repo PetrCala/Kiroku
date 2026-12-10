@@ -1,4 +1,5 @@
 import React, {useState, useEffect, useMemo, useRef} from 'react';
+import type {ComponentRef} from 'react';
 import {BackHandler, View} from 'react-native';
 import {useFirebase} from '@context/global/FirebaseContext';
 import * as DS from '@userActions/DrinkingSession';
@@ -38,6 +39,7 @@ import variables from '@styles/variables';
 import isEqual from 'lodash/isEqual';
 import type {User} from 'firebase/auth';
 import ERRORS from '@src/ERRORS';
+import CaptureBar from './CaptureBar';
 import SessionHeader from './SessionHeader';
 import SessionMenuSheet from './SessionMenuSheet';
 import SessionSummaryRow from './SessionSummaryRow';
@@ -73,6 +75,18 @@ function DrinkingSessionWindow({
   // The drink just added, while the undo offer is up.
   const [undoTarget, setUndoTarget] = useState<UndoTarget | null>(null);
   const [isMenuVisible, setIsMenuVisible] = useState(false);
+  // The drink list keeps its newest drink in view: on opening, and after each
+  // drink the capture bar adds. It does not jump on its own otherwise, so an
+  // edit further up stays where the user is looking.
+  const drinkListRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const shouldScrollToNewestRef = useRef(true);
+  const scrollToNewestDrink = () => {
+    if (!shouldScrollToNewestRef.current) {
+      return;
+    }
+    shouldScrollToNewestRef.current = false;
+    drinkListRef.current?.scrollToEnd({animated: false});
+  };
   // The capture screen is built on entry ids (a drink is edited, timed and
   // removed by its id), so it shows wherever the capture UI does. Any other
   // session keeps the screen it has always had, further down.
@@ -272,34 +286,32 @@ function DrinkingSessionWindow({
           totalUnits={totalUnits}
           unitsColor={sessionColor}
         />
-        <ScrollView contentContainerStyle={[styles.w100]}>
-          <DrinkTypesView session={session} onDrinkAdded={setUndoTarget} />
-          <UndoDrinkBanner
-            target={undoTarget}
-            onUndo={target => {
-              DS.removeSessionEntry(sessionId, target.entryId);
-              setUndoTarget(null);
-            }}
-            onExpire={() => setUndoTarget(null)}
-          />
-          {!!sessionIsLive && (
-            <Text
-              testID="session-autosave-hint"
-              style={[
-                styles.textLabelSupporting,
-                styles.textAlignCenter,
-                styles.ph4,
-                styles.pb2,
-              ]}>
-              {translate('liveSessionScreen.drinksAutoSaved')}
-            </Text>
-          )}
+        {/* The middle of the screen is the session's drinks and nothing
+            else, newest at the bottom, next to the buttons that add them. */}
+        <ScrollView
+          ref={drinkListRef}
+          contentContainerStyle={[styles.w100, styles.flexGrow1]}
+          onContentSizeChange={scrollToNewestDrink}>
           <SessionTimeline session={session} />
-          <FillerView />
         </ScrollView>
+        <UndoDrinkBanner
+          target={undoTarget}
+          onUndo={target => {
+            DS.removeSessionEntry(sessionId, target.entryId);
+            setUndoTarget(null);
+          }}
+          onExpire={() => setUndoTarget(null)}
+        />
         {/* The legacy bottom bar carried the offline notice; the screen opts
             out of the wrapper's own, so it has to keep one. */}
         <OfflineIndicator />
+        <CaptureBar
+          session={session}
+          onDrinkAdded={added => {
+            shouldScrollToNewestRef.current = true;
+            setUndoTarget(added);
+          }}
+        />
         <SessionMenuSheet
           isVisible={isMenuVisible}
           onClose={() => setIsMenuVisible(false)}
