@@ -165,6 +165,52 @@ function sessionWriteAckData(sessionId: DrinkingSessionId): OnyxUpdate {
 }
 
 /**
+ * Stands in for a session write's ack while the write is queued or in flight.
+ * It is above any real update id, so every snapshot counts as older than the
+ * write until the response swaps in the real ack.
+ */
+const PENDING_SESSION_WRITE_ACK = Number.MAX_SAFE_INTEGER;
+
+/**
+ * The ack data for a write that ends or deletes a session. The real ack only
+ * arrives with the response, and until then nothing stopped a read answered
+ * in the meantime (sent before the write, or during a false offline) from
+ * putting the session back into the live buffer (Kiroku#1918). So:
+ *
+ * - optimistic: a pending ack, which keeps the session out of the buffer;
+ * - success: the real ack (or none, when the response carries no id);
+ * - failure: the ack the session had before. A dropped write must not block
+ *   the session for good. A pending ack left by another write still out is
+ *   not restored, since that write's own response settles it.
+ */
+function pendingSessionWriteAckData(
+  sessionId: DrinkingSessionId,
+): Required<Pick<OnyxData, 'optimisticData' | 'successData' | 'failureData'>> {
+  const previous = sessionWriteAcks?.[sessionId];
+  const restored =
+    typeof previous === 'number' && previous !== PENDING_SESSION_WRITE_ACK
+      ? previous
+      : null;
+  return {
+    optimisticData: [
+      {
+        onyxMethod: Onyx.METHOD.MERGE,
+        key: ONYXKEYS.SESSION_WRITE_ACKS,
+        value: {[sessionId]: PENDING_SESSION_WRITE_ACK},
+      },
+    ],
+    successData: [sessionWriteAckData(sessionId)],
+    failureData: [
+      {
+        onyxMethod: Onyx.METHOD.MERGE,
+        key: ONYXKEYS.SESSION_WRITE_ACKS,
+        value: {[sessionId]: restored},
+      },
+    ],
+  };
+}
+
+/**
  * Re-enqueue every parked session write (a finalize the request queue
  * permanently dropped in an earlier run; see `saveDrinkingSessionData`). The
  * optimistic data resurfaces the session in the cached snapshot, and only a
@@ -652,6 +698,8 @@ function hasUnacknowledgedLocalEdits(session: DrinkingSession): boolean {
  * of the session's writes, a copy hydrated from disk), so what it says about
  * the session is older than what the server already holds. A snapshot whose
  * age is unknown counts as older, until the next full snapshot stamps one.
+ * While an end or a delete is still out, its pending ack makes every snapshot
+ * count as older (`pendingSessionWriteAckData`).
  */
 function isSnapshotOlderThanAck(
   sessionId: DrinkingSessionId,
@@ -1149,6 +1197,7 @@ async function saveDrinkingSessionData(
   }
 
   const sessionToPersist = withSessionTimeParts(newSessionData);
+  const ack = pendingSessionWriteAckData(sessionKey);
   // The server upserts the session, owns the `earliest_session_at` floor
   // (recomputing it when an edit moves the previously-earliest session later),
   // and — when `sessionIsLive` — updates the user's live status. The optimistic
@@ -1163,20 +1212,22 @@ async function saveDrinkingSessionData(
       sessionIsLive: !!sessionIsLive,
     },
     {
-      optimisticData: sessionFinalizeOptimisticData(
-        userID,
-        sessionKey,
-        sessionToPersist,
-      ),
+      // The ack goes first, so the session is already guarded when the
+      // cached copy changes and Home reconciles the live buffer.
+      optimisticData: [
+        ...ack.optimisticData,
+        ...sessionFinalizeOptimisticData(userID, sessionKey, sessionToPersist),
+      ],
       // The ack lets a later snapshot that still shows this session as
       // ongoing be recognised as older than the finalize.
-      successData: [sessionWriteAckData(sessionKey)],
+      successData: ack.successData,
       // Applied only if the request queue permanently drops this request (a
       // deterministic server rejection; transient failures are
       // never dropped). Nothing later re-sends a finalize, so park the full
       // payload; the next app run re-enqueues it once
       // (`resendUnsyncedSessionWrites`) and a successful delivery clears it.
       failureData: [
+        ...ack.failureData,
         {
           onyxMethod: Onyx.METHOD.MERGE,
           key: ONYXKEYS.UNSYNCED_SESSION_WRITES,
@@ -1227,7 +1278,9 @@ async function removeDrinkingSessionData(
     DSUtils.clearOngoingSessionCache();
     clearLiveSessionSyncState();
   }
+  const ack = pendingSessionWriteAckData(sessionKey);
   const optimisticData: OnyxUpdate[] = [
+    ...ack.optimisticData,
     cachedSessionPatch(userID, sessionKey, null),
   ];
   if (isBuffered) {
@@ -1251,7 +1304,8 @@ async function removeDrinkingSessionData(
       optimisticData,
       // A later snapshot that still lists the session is older than this
       // delete and must not resurrect it as live.
-      successData: [sessionWriteAckData(sessionKey)],
+      successData: ack.successData,
+      failureData: ack.failureData,
     },
   );
 
