@@ -1,6 +1,6 @@
 # Deploying Philosophy
 
-This guide describes the intended Kiroku release cycle and how to operate it once the workflow refactor is complete. It is adapted from Expensify's deploy philosophy, but simplified for Kiroku's iOS and Android beta release process.
+This guide describes the Kiroku release cycle and how to operate it. It is adapted from Expensify's deploy philosophy and simplified for Kiroku.
 
 ## Terminology
 
@@ -38,7 +38,7 @@ New code is first deployed to the closed/internal beta environments from `stagin
 
 When a PR is merged to `master`, CI runs. If CI passes and staging is not locked, the release workflow bumps the build version, promotes `master -> staging`, and deploys to the internal/closed beta environments.
 
-If staging is locked, the PR remains on `master` and is deferred until the next staging cycle.
+If staging is locked, the PR remains on `master` and is deferred until the next staging cycle. Merges that only touch `contributingGuides/`, `jest/` or `tests/` don't start a deploy at all.
 
 ### StagingDeployCash tracks the release candidate
 
@@ -64,11 +64,11 @@ While locked, new PRs can still merge to `master`, but they will not automatical
 
 ### Deploy blockers prevent production promotion
 
-If staging has a severe issue that is not present in production/open beta, create or identify the issue and add the `DeployBlockerCash` label.
+If staging has a severe issue that is not present in production, create or identify the issue and add the `DeployBlockerCash` label.
 
 Deploy blockers are added to the open staging checklist. Production promotion should not proceed until blockers are resolved or explicitly checked off.
 
-### Production/open beta is triggered by closing StagingDeployCash
+### Production is triggered by closing StagingDeployCash
 
 When the staging candidate is ready:
 
@@ -76,12 +76,12 @@ When the staging candidate is ready:
 2. Add a final comment starting with `:shipit:`.
 3. Close the `StagingDeployCash` issue.
 
-Closing a valid checklist promotes `staging -> production`, which triggers the open beta / future production deploy. The release workflow then creates a new patch version on `master` and starts the next staging cycle.
+Closing a valid checklist promotes `staging -> production`, which triggers the production deploy. The release workflow then creates a new patch version on `master` and starts the next staging cycle.
 
 ### Versioning follows Expensify's model
 
 - Normal staging deploy: bump `BUILD`, for example `0.3.11-2 -> 0.3.11-3`.
-- After production/open-beta promotion: bump `PATCH`, for example `0.3.11-3 -> 0.3.12-0`.
+- After production promotion: bump `PATCH`, for example `0.3.11-3 -> 0.3.12-0`.
 - Cherry-pick to staging: bump `BUILD`.
 - Cherry-pick to production: bump `PATCH`.
 
@@ -152,13 +152,15 @@ node scripts/asc.mjs build-status --build 1.0.1.20
 
 Merge a PR to `master`.
 
-If checks pass and staging is unlocked, the workflows should automatically:
+If checks pass and staging is unlocked, the workflows automatically:
 
 1. bump the build version
 2. promote `master -> staging`
 3. deploy iOS to TestFlight internal testing
 4. deploy Android to closed beta
 5. create or update the `StagingDeployCash` issue
+
+The web app is deployed too: a push to `staging` or `production` also runs `deployWeb.yml`.
 
 ### I want to freeze the current staging candidate
 
@@ -180,7 +182,7 @@ DeployBlockerCash
 
 The deploy checklist should be updated with the blocker. Do not close the checklist until the blocker is resolved or explicitly accepted.
 
-### I want to promote to open beta / production
+### I want to promote to production
 
 Use the open `StagingDeployCash` issue:
 
@@ -270,7 +272,7 @@ Review text is untrusted input. Don't paste it into commands or into this public
 
 Runs after code is pushed to `master`.
 
-Expected responsibilities:
+Responsibilities:
 
 - run CI gates
 - check whether staging is locked
@@ -282,7 +284,7 @@ Expected responsibilities:
 
 Creates the next app version and updates native version files.
 
-Expected inputs:
+Inputs:
 
 - `BUILD`
 - `PATCH`
@@ -295,7 +297,7 @@ Normal release cycles mostly use `BUILD` and `PATCH`.
 
 Reusable branch-promotion workflow.
 
-Expected behavior:
+Behavior:
 
 - `TARGET_BRANCH=staging`: force-update `staging` from `master`
 - `TARGET_BRANCH=production`: force-update `production` from `staging`
@@ -304,14 +306,14 @@ Expected behavior:
 
 Runs on pushes to `staging` or `production`.
 
-Expected staging behavior:
+On `staging`:
 
 - build/upload iOS to TestFlight internal testing
 - build/upload Android to closed beta
 - create or update the staging GitHub prerelease/artifacts
 - create or update the deploy checklist
 
-Expected production behavior:
+On `production`:
 
 - submit the iOS build (already on TestFlight from staging) for App Store review
 - complete the previous Play production rollout, then promote Android from internal to Play production as a 1% staged rollout
@@ -321,24 +323,24 @@ Expected production behavior:
 
 Creates or updates the `StagingDeployCash` issue for the current staging release candidate.
 
+If a checklist is open, it updates that checklist and preserves checked state. If the latest checklist is closed, it creates a new one.
+
 ### androidRolloutBumper
 
 Runs at midnight UTC every day (and on demand).
 
-Expected behavior:
+Behavior:
 
 - read the Play production track
 - move the staged rollout in progress one step up the 1, 2, 5, 10, 20, 50, 100% curve (`node scripts/play.mjs ramp --yes`)
 - do nothing when no rollout is in progress or it is halted
 - announce a failure in Discord
 
-If a checklist is open, it updates that checklist and preserves checked state. If the latest checklist is closed, it creates a new one.
-
 ### lockDeploys
 
 Runs when the `🔐 LockCashDeploys 🔐` label is added to the open `StagingDeployCash` issue.
 
-Expected behavior:
+Behavior:
 
 - wait for active staging deploys to finish
 - comment that internal QA can begin
@@ -348,7 +350,7 @@ Expected behavior:
 
 Runs when a `StagingDeployCash` issue is closed.
 
-Expected behavior:
+Behavior:
 
 - validate deployer permission
 - require all checkboxes to be checked
