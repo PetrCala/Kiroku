@@ -52,3 +52,19 @@ describe('getHomeContentState', () => {
     });
   });
 });
+
+// App open ships only the recent months, so an empty map no longer means the
+// user never logged a session.
+describe('getHomeContentState with a windowed snapshot', () => {
+  it('keeps the calendar for a user whose sessions are all older', () => {
+    expect(getHomeContentState(PREFS, EMPTY_SESSIONS, false, true)).toBe(
+      'data',
+    );
+  });
+
+  it('still welcomes a user who has never logged one', () => {
+    expect(getHomeContentState(PREFS, EMPTY_SESSIONS, false, false)).toBe(
+      'empty',
+    );
+  });
+});

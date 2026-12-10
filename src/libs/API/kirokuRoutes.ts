@@ -40,10 +40,26 @@ type KirokuRoute = {
 
 type ApiCommand = WriteCommand | ReadCommand | SideEffectRequestCommand;
 
+/**
+ * The sessions snapshot floor both bootstrap routes carry: the server windows
+ * `cachedDrinkingSessions[uid]` to sessions started at or after it (plus the
+ * live one). Absent or non-positive means the whole history, which is what a
+ * client before the feed asked for.
+ */
+function sessionsFromQuery(
+  data: Record<string, unknown>,
+): Record<string, number> {
+  if (typeof data.sessionsFrom === 'number' && data.sessionsFrom > 0) {
+    return {sessionsFrom: Math.floor(data.sessionsFrom)};
+  }
+  return {};
+}
+
 const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
   [WRITE_COMMANDS.OPEN_APP]: {
     method: 'get',
     path: '/v1/app/open',
+    toQuery: sessionsFromQuery,
   },
   // Public signup gate: queried BEFORE a Firebase account/ID token exists, so it
   // must run without authentication. See `actions/User.signUp`.
@@ -60,7 +76,7 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
     method: 'get',
     path: '/v1/app/open',
     toQuery: data => {
-      const query: Record<string, number> = {};
+      const query: Record<string, number> = sessionsFromQuery(data);
       if (typeof data.updateIDFrom === 'number' && data.updateIDFrom > 0) {
         query.updateIDFrom = data.updateIDFrom;
       }
@@ -76,6 +92,23 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
     toPath: data =>
       `/v1/users/${encodeURIComponent(String(data.userID))}/sessions`,
     toQuery: data => ({from: Number(data.from ?? 0)}),
+  },
+  // One page of the session feed: the same privacy-enforced route in its paged
+  // shape. `limit` switches the server to newest-first paging and the response
+  // carries a `sessionsPage {nextCursor, count}` sidecar (read straight off the
+  // response, like `searchResults`); `before` is the previous page's cursor.
+  [READ_COMMANDS.OPEN_SESSIONS_PAGE]: {
+    method: 'get',
+    path: '/v1/users/:uid/sessions',
+    toPath: data =>
+      `/v1/users/${encodeURIComponent(String(data.userID))}/sessions`,
+    toQuery: data => {
+      const query: Record<string, number> = {limit: Number(data.limit)};
+      if (typeof data.before === 'number' && data.before > 0) {
+        query.before = data.before;
+      }
+      return query;
+    },
   },
   // Public profile read (profile + public_data + public is_supporter flag). Any
   // authenticated user may read it (mirrors the rules' `users/$uid/profile`).

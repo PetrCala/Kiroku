@@ -2004,6 +2004,16 @@ function openFriendDrinkingSessions(
   );
 }
 
+/**
+ * The signed-in user's whole history, read behind app open
+ * (`OwnSessionHistorySync`). `API.read` waits for queued writes first, so the
+ * answer cannot undo an edit made offline.
+ */
+function readFullSessionHistory(userID: UserID): void {
+  const parameters: OpenFriendDrinkingSessionsParams = {userID, from: 0};
+  API.read(READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS, parameters);
+}
+
 export {
   addSessionEntry,
   editSessionEntry,
@@ -2011,6 +2021,7 @@ export {
   removeSessionEntry,
   setSessionTimes,
   openFriendDrinkingSessions,
+  readFullSessionHistory,
   navigateToEditSessionScreen,
   navigateToOngoingSessionScreen,
   removeDrinkingSessionData,
