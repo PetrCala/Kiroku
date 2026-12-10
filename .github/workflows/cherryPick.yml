@@ -169,9 +169,23 @@ jobs:
           # commit only touches version lines, so `-X theirs` lets its new version
           # win those hunks; the check below makes sure it actually landed.
           if ! git cherry-pick -x -X theirs "$VERSION_BUMP_COMMIT"; then
-            git cherry-pick --abort || true
-            echo "::error::Version bump cherry-pick failed; check the target branch manually"
-            exit 1
+            # The bump also touches files the target branch may not have yet,
+            # such as the Info.plist of a target added on master after the
+            # branch was cut. That's a modify/delete conflict, which `-X theirs`
+            # can't settle. The target branch doesn't build those files, so
+            # leave them out and finish the pick if nothing else conflicts.
+            while IFS= read -r -d '' path; do
+              if ! git cat-file -e "HEAD:$path" 2>/dev/null; then
+                echo "::notice::Leaving $path out of the version bump: $TARGET doesn't have it"
+                git rm --quiet -- "$path"
+              fi
+            done < <(git diff --name-only --diff-filter=U -z)
+
+            if [[ -n "$(git diff --name-only --diff-filter=U)" ]] || ! GIT_EDITOR=true git cherry-pick --continue; then
+              git cherry-pick --abort || true
+              echo "::error::Version bump cherry-pick failed; check the target branch manually"
+              exit 1
+            fi
           fi
 
           ACTUAL_VERSION=$(jq -r .version package.json)
@@ -182,6 +196,7 @@ jobs:
         env:
           VERSION_BUMP_COMMIT: ${{ steps.findVersionBumpCommit.outputs.VERSION_BUMP_COMMIT }}
           NEW_VERSION: ${{ needs.createNewVersion.outputs.NEW_VERSION }}
+          TARGET: ${{ inputs.TARGET }}
 
       - name: Cherry-pick target PR merge commit
         if: ${{ inputs.PULL_REQUEST_URL != '' }}
