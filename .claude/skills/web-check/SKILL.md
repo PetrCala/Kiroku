@@ -99,19 +99,19 @@ To run a spec yourself against the preview, use the Route A command with `PLAYWR
 
 ## Route C: the staging site
 
-A push to `staging` deploys https://app-dev.kiroku.cz, and the `Playwright web smoke (staging)` job runs the suite against it afterwards. A red run there doesn't block the deploy. Read it with `gh run list -R PetrCala/Kiroku --workflow deployWeb.yml` and `gh run view <id> -R PetrCala/Kiroku --log-failed`.
+A push to `staging` deploys https://app-dev.kiroku.cz, and the `Web canary` workflow (`webCanary.yml`) runs the suite against it afterwards, as well as nightly. A red run there doesn't block the deploy. Read it with `gh run list -R PetrCala/Kiroku --workflow webCanary.yml` and `gh run view <id> -R PetrCala/Kiroku --log-failed`.
 
 ## One account, one runner
 
 The whole suite signs into a single shared account on the dev backend, which is why the config pins `workers: 1`. The session specs (`session-*`, `sessions-v2-schema`, `live-session-card`, `queue-drop`, `idempotency`) create and delete sessions on it. Two runs at the same time can break each other, and the failures look like app bugs. Seen once: `live-session-card` found no live card after a reload while the staging smoke was running, and passed 17 times in a row once it had ended.
 
-Before running a session spec, check that nothing else is using the account:
+The smoke jobs in CI queue behind each other, but nothing makes a local run wait for them. Before running a session spec, check that nothing else is using the account:
 
 ```bash
-gh run list -R PetrCala/Kiroku --workflow deployWeb.yml --limit 5 --json status,event,headBranch,createdAt --jq '.[] | select(.status != "completed")'
+for wf in webCanary.yml deployWeb.yml; do gh run list -R PetrCala/Kiroku --workflow "$wf" --limit 5 --json status,event,headBranch,createdAt,workflowName --jq '.[] | select(.status != "completed")'; done
 ```
 
-A run in progress on `staging` or on a labeled PR means wait. So does another local session running the suite. Tests that stay signed out (the sign-in screen checks) are safe at any time.
+A canary run or a run on a labeled PR that hasn't finished means wait. So does another local session running the suite. Tests that stay signed out (the sign-in screen checks) are safe at any time.
 
 ## Flags come from the dev database
 
