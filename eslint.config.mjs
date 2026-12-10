@@ -588,5 +588,8 @@ export default defineConfig([
     // Playwright web E2E suite -- typed against its own e2e/web/tsconfig.json,
     // follows Playwright's own conventions rather than the app's lint rules.
     'e2e/**',
+    // Compiled GitHub Action bundles (ncc output of the `.ts` source beside
+    // each one, see .github/scripts/buildActions.sh). The sources stay linted.
+    '.github/actions/javascript/*/index.js',
   ]),
 ]);
