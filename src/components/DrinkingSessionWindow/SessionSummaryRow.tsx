@@ -70,6 +70,7 @@ function SessionSummaryRow({
         styles.ph4,
         styles.pb2,
         styles.gap2,
+        styles.borderBottom,
       ]}>
       <Text
         testID="session-total-units"

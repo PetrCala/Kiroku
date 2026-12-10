@@ -87,4 +87,80 @@ test.describe('session capture screen', () => {
       [],
     );
   });
+
+  test('logs a drink per tap from the bar, and any serving from All', async ({
+    authedPage,
+  }) => {
+    const errors = trackErrors(authedPage);
+    const homePage = new HomePage(authedPage);
+    const session = new SessionPage(authedPage);
+
+    await homePage.goto();
+    await expect(homePage.screen()).toBeVisible();
+    test.skip(
+      !(await hasE2EHooks(authedPage)),
+      'Needs a dev build (npm run web or a preview channel): the page hooks are __DEV__ only.',
+    );
+    await authedPage.evaluate(() => {
+      window.kirokuE2E?.setFeatureFlag('SESSIONS_V2_SCHEMA', true);
+    });
+
+    await session.startLiveSession();
+
+    // Four usual types, "All", and the big button, which offers the first
+    // usual until the session has a drink to repeat.
+    await expect(session.usualButtons()).toHaveCount(4);
+    await expect(session.allDrinksButton()).toBeVisible();
+    const usualIds = await session
+      .usualButtons()
+      .evaluateAll(buttons =>
+        buttons.map(button => button.getAttribute('data-testid') ?? ''),
+      );
+    const [firstUsual, secondUsual] = usualIds.map(id =>
+      id.replace('add-drink-', ''),
+    );
+    await expect(session.sameAgainButton()).toBeVisible();
+
+    // One tap on a usual logs one drink of that type, and the big button
+    // becomes "that one again".
+    await session.usualButton(secondUsual).click();
+    await expect(session.tally(secondUsual)).toHaveText('1');
+    const secondUsualName = await session.sameAgainName().innerText();
+    await session.sameAgainButton().click();
+    await expect(session.tally(secondUsual)).toHaveText('2');
+
+    // "All" logs any serving of any type on one tap and closes. The serving
+    // sticks: the type's usual button and the big button now add it too.
+    await session.allDrinksButton().click();
+    await expect(session.allDrinksSheet()).toBeVisible();
+    await expect(session.whenChoice(0)).toBeVisible();
+    const serving = (await session.servingButton(firstUsual, 2).innerText())
+      .trim()
+      .replace(/\s*\n\s*/, ', ');
+    await session.servingButton(firstUsual, 2).click();
+    await expect(session.allDrinksSheet()).toBeHidden();
+    await expect(session.tally(firstUsual)).toHaveText('1');
+    await expect(session.sameAgainName()).not.toHaveText(secondUsualName);
+    await expect(session.sameAgainServing()).toHaveText(serving);
+    await expect(session.usualButton(firstUsual)).toContainText(serving);
+
+    await session.sameAgainButton().click();
+    await expect(session.tally(firstUsual)).toHaveText('2');
+
+    // The order of the usuals did not move while drinks were logged.
+    expect(
+      await session
+        .usualButtons()
+        .evaluateAll(buttons =>
+          buttons.map(button => button.getAttribute('data-testid') ?? ''),
+        ),
+    ).toEqual(usualIds);
+
+    await session.discardAndConfirm();
+    await expect(homePage.screen()).toBeVisible();
+
+    expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
+      [],
+    );
+  });
 });

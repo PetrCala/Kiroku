@@ -111,6 +111,8 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | entry (one logged drink)       | **drink** (the row itself: "Upravit drink", "Smazat drink")                         | záznam, položka            |
 | serving (volume + ABV)         | **porce**                                                                           | dávka, množství            |
 | undo (a just-added drink)      | **vrátit**                                                                          | zrušit, vzít zpět          |
+| same as your last (drink)      | **totéž co minule** (no gender to agree with the drink's)                           | stejný jako poslední       |
+| your usual (drink)             | **jako obvykle**                                                                    | váš obvyklý                |
 | source: watch                  | **hodinky**                                                                         |                            |
 | source: Live Activity          | **uzamčená obrazovka**                                                              | živá aktivita              |
 | source: web                    | **Web** (identical to English; see do-not-translate)                                |                            |
