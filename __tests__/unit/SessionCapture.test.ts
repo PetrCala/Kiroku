@@ -14,10 +14,13 @@ import {
 import {
   USUAL_DRINK_COUNT,
   getLatestEntry,
+  getMinutesBeforeLogged,
   getQuickAddServing,
   getSameAgainDrink,
+  getServingChoices,
   getServingLabelParams,
   getServingOverrides,
+  getTimeBeforeLogged,
   getUsualDrinkKeys,
 } from '@libs/SessionCapture';
 import CONST from '@src/CONST';
@@ -293,5 +296,47 @@ describe('getServingLabelParams', () => {
       ml: 330,
       abv: 4.5,
     });
+  });
+});
+
+describe('getServingChoices', () => {
+  it('offers the presets of the drink type, the default first', () => {
+    expect(getServingChoices(drinkEntry())).toEqual([
+      ...CONST.DRINK_PRESETS.beer,
+    ]);
+  });
+
+  it('puts a serving no preset matches in front, so the drink stays itself', () => {
+    const choices = getServingChoices(drinkEntry({volume_ml: 440, abv: 0.062}));
+    expect(choices.at(0)).toEqual({ml: 440, abv: 0.062});
+    expect(choices).toHaveLength(CONST.DRINK_PRESETS.beer.length + 1);
+  });
+
+  it('does not repeat a preset the drink already is', () => {
+    const preset = CONST.DRINK_PRESETS.beer[2];
+    expect(
+      getServingChoices(drinkEntry({volume_ml: preset.ml, abv: preset.abv})),
+    ).toHaveLength(CONST.DRINK_PRESETS.beer.length);
+  });
+});
+
+describe('getMinutesBeforeLogged and getTimeBeforeLogged', () => {
+  it('reads a drink logged as it was had as 0 minutes', () => {
+    expect(getMinutesBeforeLogged({ts: START, created_at: START + 4})).toBe(0);
+  });
+
+  it('reads a retro-added drink to the minute, despite the stamps drifting', () => {
+    expect(
+      getMinutesBeforeLogged({
+        ts: START - 30 * MINUTE - 7,
+        created_at: START,
+      }),
+    ).toBe(30);
+  });
+
+  it('places a drink a number of minutes before it was logged', () => {
+    const moved = getTimeBeforeLogged({created_at: START}, 15);
+    expect(moved).toBe(START - 15 * MINUTE);
+    expect(getMinutesBeforeLogged({ts: moved, created_at: START})).toBe(15);
   });
 });
