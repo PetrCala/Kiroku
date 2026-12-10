@@ -15,10 +15,11 @@ import {View} from 'react-native';
 import Onyx from 'react-native-onyx';
 import type {OnyxKey, OnyxUpdate} from 'react-native-onyx';
 import OnyxProvider from '@components/OnyxProvider';
+import OwnSessionHistorySync from '@components/OwnSessionHistorySync';
 import StatsContextProvider from '@components/StatsContextProvider';
 import useDrinkingSessionsFetch from '@hooks/useDrinkingSessionsFetch';
-import useNewestSessionsFill from '@hooks/useNewestSessionsFill';
 import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
+import * as SessionWindow from '@libs/SessionWindow';
 import * as App from '@userActions/App';
 import * as Calendar from '@userActions/Calendar';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -277,26 +278,45 @@ describe('the own-session window', () => {
   });
 });
 
-describe('a user with no session inside the app-open window', () => {
-  const emptySnapshot = () => ok([mergeSessions(null), mergeSessions({})]);
+describe('the rest of the history, read behind app open', () => {
+  let appOpenSessions: Data;
 
   beforeEach(() => {
+    appOpenSessions = {recent: RECENT};
     mockXhr.mockImplementation((command: string, data: Data) => {
       if (command === WRITE_COMMANDS.OPEN_APP) {
-        return Promise.resolve(emptySnapshot());
+        return Promise.resolve(
+          ok([mergeSessions(null), mergeSessions(appOpenSessions)]),
+        );
       }
-      if (command === READ_COMMANDS.OPEN_SESSIONS_PAGE && !data.before) {
-        return Promise.resolve({
-          ...ok([mergeSessions({old: OLD})]),
-          sessionsPage: {nextCursor: null, count: 1},
-        });
-      }
-      return Promise.resolve(ok());
+      return Promise.resolve(
+        command === READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS
+          ? windowResponse(data)
+          : ok(),
+      );
     });
   });
 
-  it('gets their newest sessions once app open has answered', async () => {
-    const hook = renderHook(() => useNewestSessionsFill(ME));
+  function renderSync() {
+    return render(
+      <OnyxProvider>
+        <OwnSessionHistorySync />
+      </OnyxProvider>,
+    );
+  }
+
+  /** The state app open leaves behind: the recent months and their floor. */
+  async function seedWindow(): Promise<void> {
+    await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      [ME]: {recent: RECENT},
+    });
+    await Onyx.merge(ONYXKEYS.SESSIONS_LOADED_FROM, {
+      [ME]: SessionWindow.getBootSessionsFrom(),
+    });
+  }
+
+  it('lands once app open has answered, without any screen asking', async () => {
+    const screen = renderSync();
     await settle();
     expect(mockXhr).not.toHaveBeenCalled();
 
@@ -305,8 +325,100 @@ describe('a user with no session inside the app-open window', () => {
     });
     await settle();
 
-    expect(await cachedSessionIDs()).toEqual(['old']);
+    expect(windowReads()).toEqual([expect.objectContaining({from: 0})]);
+    expect(await cachedSessionIDs()).toEqual(['old', 'recent']);
     expect(await readOnce(ONYXKEYS.SESSIONS_LOADED_FROM)).toEqual({[ME]: 0});
-    hook.unmount();
+    screen.unmount();
+  });
+
+  it('gives a user with nothing recent their older sessions', async () => {
+    appOpenSessions = {};
+    const screen = renderSync();
+
+    await act(async () => {
+      App.openApp();
+    });
+    await settle();
+
+    expect(await cachedSessionIDs()).toEqual(['old', 'recent']);
+    screen.unmount();
+  });
+
+  it('waits for queued writes, so its answer cannot undo them', async () => {
+    let answerOpen: () => void = () => undefined;
+    mockXhr.mockImplementation((command: string, data: Data) => {
+      if (command === WRITE_COMMANDS.OPEN_APP) {
+        return new Promise(resolve => {
+          answerOpen = () => resolve(snapshotResponse());
+        });
+      }
+      return Promise.resolve(windowResponse(data));
+    });
+    await seedWindow();
+    App.openApp();
+    await settle();
+
+    const screen = renderSync();
+    await settle();
+    expect(windowReads()).toHaveLength(0);
+
+    await act(async () => {
+      answerOpen();
+    });
+    await settle();
+
+    expect(windowReads()).toHaveLength(1);
+    expect(await cachedSessionIDs()).toEqual(['old', 'recent']);
+    screen.unmount();
+  });
+
+  it('waits for the connection', async () => {
+    await seedWindow();
+    await Onyx.merge(ONYXKEYS.NETWORK, {shouldForceOffline: true});
+
+    const screen = renderSync();
+    await settle();
+    expect(windowReads()).toHaveLength(0);
+
+    await act(async () => {
+      await Onyx.merge(ONYXKEYS.NETWORK, {shouldForceOffline: false});
+    });
+    await settle();
+
+    expect(await cachedSessionIDs()).toEqual(['old', 'recent']);
+    screen.unmount();
+  });
+
+  it('is read once while a screen deepens the window meanwhile', async () => {
+    mockXhr.mockImplementation(() => new Promise(() => {}));
+    await seedWindow();
+    const screen = renderSync();
+    await settle();
+
+    await act(async () => {
+      await Onyx.merge(ONYXKEYS.SESSIONS_LOADED_FROM, {[ME]: OLD.start_time});
+    });
+    await settle();
+
+    expect(windowReads()).toHaveLength(1);
+    screen.unmount();
+  });
+
+  it('does not make the next launch ask app open for everything', async () => {
+    await Onyx.merge(ONYXKEYS.SESSIONS_LOADED_FROM, {[ME]: 0});
+
+    Calendar.resetCalendarStateForColdLaunch();
+    await settle();
+    await act(async () => {
+      App.openApp();
+    });
+    await settle();
+
+    expect(mockXhr).toHaveBeenCalledWith(
+      WRITE_COMMANDS.OPEN_APP,
+      expect.objectContaining({
+        sessionsFrom: SessionWindow.getBootSessionsFrom(),
+      }),
+    );
   });
 });

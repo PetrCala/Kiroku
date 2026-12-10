@@ -13,6 +13,7 @@ import CONST from '@src/CONST';
 import NAVIGATORS from '@src/NAVIGATORS';
 import SCREENS from '@src/SCREENS';
 import CrashReportingSync from '@components/CrashReportingSync';
+import OwnSessionHistorySync from '@components/OwnSessionHistorySync';
 import PushNotificationManager from '@components/PushNotifications/PushNotificationManager';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import {useBootGateContext} from '@context/global/BootGateContext';
@@ -255,6 +256,7 @@ function AuthScreens() {
   return (
     <>
       <CrashReportingSync />
+      <OwnSessionHistorySync />
       <AuthScreensContent />
       <PushNotificationManager />
     </>

@@ -12,12 +12,13 @@ import {READ_COMMANDS} from './API/types';
  * How far back `cachedDrinkingSessions[uid]` reaches on this device.
  *
  * App open no longer ships the whole history (RFC §10): `GET /v1/app/open`
- * takes a `sessionsFrom` floor and the client widens on demand, through the
- * calendar's month windows (`useDrinkingSessionsFetch`) and the feed's pages
- * (`useSessionFeed`), all of which merge into that one map. Every one of those
- * reads is anchored at "now" or at the oldest session already held, so the map
- * is a contiguous run from the newest session down to a floor, kept per user in
- * `SESSIONS_LOADED_FROM`.
+ * takes a `sessionsFrom` floor, so the boot waits for the recent months only.
+ * The rest is read right behind it (`OwnSessionHistorySync`), and until that
+ * lands a screen widens on demand, through the calendar's month windows
+ * (`useDrinkingSessionsFetch`) and the feed's pages (`useSessionFeed`). All of
+ * these merge into that one map. Every one of those reads is anchored at "now"
+ * or at the oldest session already held, so the map is a contiguous run from
+ * the newest session down to a floor, kept per user in `SESSIONS_LOADED_FROM`.
  *
  * The floor is written by `getLoadedFromUpdates`, in the SAME Onyx batch as the
  * sessions it describes, and never when a request is sent. So a read that
