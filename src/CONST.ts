@@ -2,7 +2,6 @@ import {add as dateAdd, sub as dateSubtract} from 'date-fns';
 import Config from 'react-native-config';
 import * as KeyCommand from 'react-native-key-command';
 import {getDeviceTimezone} from './libs/TimezoneUtils';
-import SCREENS from './SCREENS';
 
 // Creating a default array and object this way because objects ({}) and arrays ([]) are not stable types.
 // Freezing the array ensures that it cannot be unintentionally modified.
@@ -418,11 +417,6 @@ const CONST = {
   EVENTS: {
     SCROLLING: 'scrolling',
   },
-
-  EXCLUDE_FROM_LAST_VISITED_PATH: [
-    SCREENS.NOT_FOUND,
-    // SCREENS.SAML_SIGN_IN,
-  ] as string[],
 
   // Character Limits
   FORM_CHARACTER_LIMIT: 50,

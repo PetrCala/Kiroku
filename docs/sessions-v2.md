@@ -93,7 +93,7 @@ Checked against `master` on 2026-09-11 (app `4d5ea8c1`, API `3b1deb18`). Much of
 
 ### 3.3 Surfaces and infrastructure
 
-- **Home** (`src/screens/HomeScreen.tsx`) already has a compact calendar. A live session shows as a banner with a resume action. On a native cold start, `lastVisitedPath` is cleared, so the app opens on Home.
+- **Home** (`src/screens/HomeScreen.tsx`) already has a compact calendar. A live session shows as a banner with a resume action. On a native cold start the app opens on Home.
 - The live route is `drinking-session/:sessionId/live`, reachable at `kiroku://`. iOS doesn't register the `kiroku://` scheme in `Info.plist`, though, so universal links (#1642) are the tap target to rely on.
 - **Session photos are half built.**
   - `/v1/images/upload-url` + `/finalize` accept `kind: "session"`, with a `session_images/{uid}/{sessionId}/` prefix, a 5 MB cap and ownership checks.

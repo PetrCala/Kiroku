@@ -591,10 +591,6 @@ function redirectThirdPartyDesktopSignIn() {
 //   );
 // }
 
-function updateLastVisitedPath(path: string) {
-  Onyx.merge(ONYXKEYS.LAST_VISITED_PATH, path);
-}
-
 function updateLastRoute(screen: string) {
   Onyx.set(ONYXKEYS.LAST_ROUTE, screen);
 }
@@ -642,7 +638,6 @@ export {
   // beginDeepLinkRedirectAfterTransition,
   getMissingOnyxUpdates,
   finalReconnectAppAfterActivatingReliableUpdates,
-  updateLastVisitedPath,
   updateLastRoute,
   waitForSignOnTransitionToFinish,
   KEYS_TO_PRESERVE,
