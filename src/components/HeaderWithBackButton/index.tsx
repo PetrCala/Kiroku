@@ -5,7 +5,6 @@ import Avatar from '@components/Avatar';
 import Header from '@components/Header';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
-// import PinButton from '@components/PinButton';
 import PressableWithoutFeedback from '@components/Pressable/PressableWithoutFeedback';
 import ThreeDotsMenu from '@components/ThreeDotsMenu';
 import Tooltip from '@components/Tooltip';
@@ -237,34 +236,6 @@ function HeaderWithBackButton({
               </PressableWithoutFeedback>
             </Tooltip>
           )}
-          {/* {shouldShowGetAssistanceButton && (
-            <Tooltip
-              text={translate('getAssistancePage.questionMarkButtonTooltip')}>
-              <PressableWithoutFeedback
-                disabled={shouldDisableGetAssistanceButton}
-                onPress={
-                  () => console.log('Get Assistance Button Pressed')
-                  // TODO implement this
-                  //   Navigation.navigate(
-                  //     ROUTES.GET_ASSISTANCE.getRoute(
-                  //       guidesCallTaskID,
-                  //       Navigation.getActiveRoute(),
-                  //     ),
-                  //   )
-                }
-                style={[styles.touchableButtonImage]}
-                role="button"
-                accessibilityLabel={translate(
-                  'getAssistancePage.questionMarkButtonTooltip',
-                )}>
-                <Icon
-                  src={Expensicons.QuestionMark}
-                  fill={iconFill ?? theme.icon}
-                />
-              </PressableWithoutFeedback>
-            </Tooltip>
-          )} */}
-          {/* {shouldShowPinButton && !!report && <PinButton report={report} />} */}
           {shouldShowThreeDotsButton && (
             <ThreeDotsMenu
               disabled={shouldDisableThreeDotsButton}
