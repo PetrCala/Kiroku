@@ -3,5 +3,10 @@ Close the app in the middle of a night out, and your session is still there when
 - Ending a session takes you straight to its summary
 - Rename a session or change its note while you're offline
 - If the verification email doesn't arrive when you sign up, the app tells you and lets you send it again
+- The app opens faster
+- The app no longer says you're offline when your connection works
+- Apple Watch shows the live session's name and how long it has been running
+- With the app in Czech, the Privacy Policy and Terms of Service open in Czech
+- With your iPhone in Czech, the location and photo access prompts are in Czech
 - Fixed a crash that could happen when you tapped a button
 - Feedback and bug reports now include your app version and device, so we can find the problem faster
