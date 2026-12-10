@@ -23,7 +23,6 @@ const {
   finalReconnectAppAfterActivatingReliableUpdates,
   //   savePolicyDraftByNewWorkspace,
   //   createWorkspaceWithPolicyDraftAndNavigateToIt,
-  updateLastVisitedPath,
   KEYS_TO_PRESERVE,
 } = AppImplementation;
 
@@ -78,7 +77,6 @@ export {
   finalReconnectAppAfterActivatingReliableUpdates,
   //   savePolicyDraftByNewWorkspace,
   //   createWorkspaceWithPolicyDraftAndNavigateToIt,
-  updateLastVisitedPath,
   KEYS_TO_PRESERVE,
 };
 export type {AppActionsMock};

@@ -11,7 +11,6 @@ import installE2EHooks from '@libs/E2EHooks';
 import {initFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import StartupMetrics from '@libs/StartupMetrics';
 import WatchBridge from '@libs/WatchBridge';
-import initializeLastVisitedPath from './initializeLastVisitedPath';
 import platformSetup from './platformSetup';
 import suppressSkiaPathDeprecationWarnings from './suppressSkiaPathDeprecationWarnings';
 
@@ -52,8 +51,6 @@ export default function () {
         isVisible: false,
         willAlertModalBecomeVisible: false,
       },
-      // Always open the home route on app startup for native platforms by clearing the lastVisitedPath
-      [ONYXKEYS.LAST_VISITED_PATH]: initializeLastVisitedPath(),
     },
   });
 

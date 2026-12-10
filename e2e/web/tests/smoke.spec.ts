@@ -35,6 +35,22 @@ test.describe('web smoke', () => {
     await expect(homePage.screen()).toBeVisible();
   });
 
+  test('opens Home on a load of the root, whatever was visited before', async ({
+    authedPage,
+  }) => {
+    const homePage = new HomePage(authedPage);
+    const tabNav = new TabNav(authedPage);
+
+    await homePage.goto();
+    await tabNav.open('Settings');
+    await expect(tabNav.tabScreen('Settings')).toBeVisible();
+
+    await homePage.goto();
+
+    await expect(homePage.screen()).toBeVisible();
+    await expect(tabNav.tabScreen('Settings')).toBeHidden();
+  });
+
   const TABS: TabName[] = ['Friends', 'Statistics', 'Settings'];
   for (const tabName of TABS) {
     test(`navigates from Home to the ${tabName} tab`, async ({authedPage}) => {
