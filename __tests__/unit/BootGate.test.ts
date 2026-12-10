@@ -1,6 +1,7 @@
 import {
   bootGateReducer,
   buildBootTimeline,
+  canDissolveNativeSplash,
   getInitialBootGateState,
   getPendingGates,
 } from '@libs/BootGate';
@@ -162,6 +163,61 @@ describe('bootGateReducer', () => {
     expect(state.releasedAt).toBeUndefined();
     // Gates still update: Kiroku reads them for the rest of the session.
     expect(state.readyAt.navigation).toBe(100);
+  });
+});
+
+describe('canDissolveNativeSplash', () => {
+  it('needs both navigation and theme', () => {
+    expect(canDissolveNativeSplash(getInitialBootGateState())).toBe(false);
+    expect(
+      canDissolveNativeSplash(
+        run([{type: 'markReady', gate: 'navigation', at: 20}]),
+      ),
+    ).toBe(false);
+    expect(
+      canDissolveNativeSplash(
+        run([{type: 'markReady', gate: 'theme', at: 10}]),
+      ),
+    ).toBe(false);
+    expect(
+      canDissolveNativeSplash(
+        run([
+          {type: 'markReady', gate: 'theme', at: 10},
+          {type: 'markReady', gate: 'navigation', at: 20},
+        ]),
+      ),
+    ).toBe(true);
+  });
+
+  it('does not wait for auth, the migration or the auth data', () => {
+    const state = run([
+      {type: 'markReady', gate: 'navigation', at: 20},
+      {type: 'markReady', gate: 'theme', at: 10},
+    ]);
+    expect(getPendingGates(state)).toEqual([
+      'auth',
+      'onyxMigrated',
+      'userData',
+      'preferences',
+      'coldStartRoute',
+    ]);
+    expect(state.releasedAt).toBeUndefined();
+    expect(canDissolveNativeSplash(state)).toBe(true);
+  });
+
+  it('is not opened by the deadlines: a force-hide leaves it to the release', () => {
+    const state = run([{type: 'deadline', deadline: 'forceHide', at: 15000}]);
+    expect(state.releasedBy).toBe('forceHide');
+    expect(canDissolveNativeSplash(state)).toBe(false);
+  });
+
+  it('stays true once the gate has opened', () => {
+    const state = run([
+      ...SHARED_GATES,
+      {type: 'markAuth', isSignedIn: false, at: 300},
+    ]);
+    expect(state.releasedAt).toBe(300);
+    expect(canDissolveNativeSplash(state)).toBe(true);
   });
 });
 

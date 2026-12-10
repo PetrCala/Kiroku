@@ -145,6 +145,29 @@ describe('useBootGate', () => {
     expect(mockedAlert).not.toHaveBeenCalled();
   });
 
+  it('lets the native splash dissolve on navigation and theme, ahead of the release', () => {
+    renderer = renderHarness();
+    expect(current().canDissolveNativeSplash).toBe(false);
+
+    step(g => g.markReady('navigation'));
+    expect(current().canDissolveNativeSplash).toBe(false);
+    step(g => g.markReady('theme'));
+    expect(current().canDissolveNativeSplash).toBe(true);
+    // The gate itself is still closed: auth, the migration and the auth data
+    // are all pending, so the overlay stays up.
+    expect(current().shouldHideSplash).toBe(false);
+
+    step(g => g.markOnyxMigrated('completed'));
+    step(g => g.markAuth(true));
+    advance(400);
+    expect(current().canDissolveNativeSplash).toBe(true);
+    expect(current().shouldHideSplash).toBe(false);
+
+    markAuthData();
+    expect(current().shouldHideSplash).toBe(true);
+    expect(current().canDissolveNativeSplash).toBe(true);
+  });
+
   describe('auth data cap', () => {
     it('releases a signed-in boot at 3s from mount, without reporting', () => {
       renderer = renderHarness();
