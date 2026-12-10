@@ -427,7 +427,7 @@ export default {
     uploadingImage: 'Nahrávání obrázku…',
     uploadFinished: 'Nahrávání dokončeno!',
     pleaseReload: 'Znovu načtěte aplikaci, abyste viděli změny.',
-    chooseProfilePicture: 'Vyberte profilovou fotografii',
+    chooseProfilePicture: 'Vyberte profilový obrázek',
   },
   sessionPhotos: {
     title: 'Fotografie',
@@ -1235,7 +1235,7 @@ export default {
       'Proč tuto fotografii nahlašujete? Vaše hlášení je soukromé a bude předáno našemu moderátorskému týmu.',
     reasons: {
       inappropriateName: 'Nevhodné jméno',
-      inappropriatePhoto: 'Nevhodná profilová fotografie',
+      inappropriatePhoto: 'Nevhodný profilový obrázek',
       sessionPhoto: 'Nevhodná fotografie z relace',
       harassment: 'Obtěžování nebo šikana',
       other: 'Něco jiného',
