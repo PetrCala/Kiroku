@@ -1,4 +1,3 @@
-// TODO: Move this type to desktop/contextBridge.js once it is converted to TS
 type ContextBridgeApi = {
   send: (channel: string, data?: unknown) => void;
   sendSync: (channel: string, data?: unknown) => unknown;

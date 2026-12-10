@@ -80,8 +80,8 @@ const lightTheme = {
   fallbackIconColor: colors.green700,
   badgeAdHoc: colors.pink600,
   badgeAdHocHover: colors.pink700,
-  tooltipHighlightBG: colors.orange100, // TODO check
-  tooltipHighlightText: colors.orange500, // TODO check
+  tooltipHighlightBG: colors.orange100,
+  tooltipHighlightText: colors.orange500,
   tooltipSupportingText: colors.productDark800,
   tooltipPrimaryText: colors.productDark900,
   skeletonBase: colors.productLight350,

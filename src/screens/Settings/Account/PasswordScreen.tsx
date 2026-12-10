@@ -1,5 +1,6 @@
 import React, {useCallback} from 'react';
 import {View} from 'react-native';
+import showAlert from '@components/Alert';
 import FullscreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import ScreenWrapper from '@components/ScreenWrapper';
@@ -53,7 +54,8 @@ function PasswordScreen({route}: PasswordScreenProps) {
           values.currentPassword,
           values.newPassword,
         );
-        Navigation.goBack(); // TODO add a success message
+        Navigation.goBack();
+        showAlert(translate('passwordScreen.success'));
       } catch (error) {
         ErrorUtils.raiseAppError(undefined, error);
       } finally {

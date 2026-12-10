@@ -23,8 +23,7 @@ function NotFoundScreen() {
         onBackButtonPress={() => Navigation.goBack(ROUTES.HOME)}
       />
       <View style={{backgroundColor: theme.appBG}} />
-      {/* // TODO  */}
-      {/* //   <FullPageNotFoundView shouldShow onBackButtonPress={onBackButtonPress} /> */}
+      {/* TODO: only the header is shown. The body needs a design and copy. */}
     </ScreenWrapper>
   );
 }

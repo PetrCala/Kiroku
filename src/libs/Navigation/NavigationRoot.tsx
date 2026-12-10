@@ -78,11 +78,6 @@ function NavigationRoot({
   const {shouldUseNarrowLayout} = useResponsiveLayout();
   const {auth} = useFirebase();
   const user = auth.currentUser;
-  // const [user] = useOnyx(ONYXKEYS.USER);
-
-  // const [hasCompletedGuidedSetupFlow] = useOnyx(ONYXKEYS.NVP_ONBOARDING, {
-  //     selector: hasCompletedGuidedSetupFlowSelector,
-  // });
 
   const initialState = useMemo(
     () => {
@@ -90,14 +85,6 @@ function NavigationRoot({
         Log.info('User is not authenticated, skipping initial state setup');
         return;
       }
-      // TODO enable this
-      // // If the user haven't completed the flow, we want to always redirect them to the onboarding flow.
-      // // We also make sure that the user is authenticated.
-      // if (!hasCompletedGuidedSetupFlow && authenticated && !shouldShowRequire2FAModal) {
-      //     const {adaptedState} = getAdaptedStateFromPath(ROUTES.ONBOARDING_ROOT.route, linkingConfig.config);
-      //     return adaptedState;
-      // }
-
       if (!lastVisitedPath) {
         return undefined;
       }
@@ -152,7 +139,6 @@ function NavigationRoot({
     if (__DEV__) {
       // Dev-only: route params can include userID/sessionId, so we must not log
       // them to the device console in production builds.
-      // TODO change this to Firebase.log
       console.debug(
         `[NAVIGATION] screen: ${currentRoute?.name}, params: ${JSON.stringify(currentRoute?.params ?? {})}`,
       );

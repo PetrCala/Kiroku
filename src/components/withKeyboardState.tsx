@@ -1,4 +1,3 @@
-import PropTypes from 'prop-types';
 import type {
   ComponentType,
   ForwardedRef,
@@ -19,12 +18,6 @@ import type ChildrenProps from '@src/types/utils/ChildrenProps';
 type KeyboardStateContextValue = {
   /** Whether the keyboard is open */
   isKeyboardShown: boolean;
-};
-
-// TODO: Remove - left for backwards compatibility with existing components (https://github.com/Expensify/App/issues/25151)
-const keyboardStatePropTypes = {
-  /** Whether the keyboard is open */
-  isKeyboardShown: PropTypes.bool.isRequired,
 };
 
 const KeyboardStateContext = createContext<KeyboardStateContextValue>({
@@ -100,7 +93,6 @@ export default function withKeyboardState<
 
 export {
   KeyboardStateProvider,
-  keyboardStatePropTypes,
   type KeyboardStateContextValue,
   KeyboardStateContext,
 };
