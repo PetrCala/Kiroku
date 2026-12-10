@@ -64,7 +64,7 @@ const HOUR_MS = 60 * 60 * 1000;
 const DRINKS_TO_UNITS = {beer: 1, wine: 2} as never;
 
 /** A translate stand-in: keys through, `units` rendered as the app renders it. */
-const translate = ((key: string, params?: {unitCount?: number}) => {
+const translateStub = (key: string, params?: {unitCount?: number}) => {
   if (key === 'homeScreen.liveSessionCard.units') {
     return `${params?.unitCount ?? 0} units`;
   }
@@ -75,7 +75,8 @@ const translate = ((key: string, params?: {unitCount?: number}) => {
     return 'Live session';
   }
   return key;
-}) as never;
+};
+const translate = translateStub as never;
 
 function entry(key: DrinkKey, count: number, ts: number): SessionEntry {
   return {
@@ -146,6 +147,9 @@ describe('LiveActivity sync', () => {
       drinkCount: 2,
       drinksLabel: 'Drinks',
       channelName: 'Live session',
+      publicStatus: 'homeScreen.liveSessionCard.lockScreen.status',
+      publicHint: 'homeScreen.liveSessionCard.lockScreen.hint',
+      publicSettingsHint: 'homeScreen.liveSessionCard.lockScreen.settingsHint',
     });
   });
 
@@ -210,6 +214,27 @@ describe('LiveActivity sync', () => {
     sync({...session({a: entry('beer', 1, START)}), name: 'Pub quiz'});
     expect(mockUpdate).toHaveBeenCalledWith(
       expect.objectContaining({name: 'Pub quiz'}),
+    );
+  });
+
+  it('sends the locked-phone text again when only the language changes', () => {
+    const current = session({a: entry('beer', 1, START)});
+    sync(current);
+    jest.clearAllMocks();
+    LiveActivity.sync({
+      session: current,
+      drinksToUnits: DRINKS_TO_UNITS,
+      translate: ((key: string, params?: {unitCount?: number}) =>
+        key.startsWith('homeScreen.liveSessionCard.lockScreen.')
+          ? `cs:${key}`
+          : translateStub(key, params)) as never,
+      autoClosePreference: undefined,
+      autoCloseDefaultHours: undefined,
+    });
+    expect(mockUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        publicStatus: 'cs:homeScreen.liveSessionCard.lockScreen.status',
+      }),
     );
   });
 

@@ -16,6 +16,7 @@
 //  Wire contract (all values plist-safe, no NSNull):
 //    sessionId: String, startedAt: Double (epoch ms), deepLink: String
 //    name: String, unitsText: String, drinkCount: Int, drinksLabel: String
+//    publicStatus, publicHint, publicSettingsHint: String (optional)
 //  `end` takes nothing: it clears the lock screen whatever is on it.
 //
 //  One thing does travel back to JS: the activity's APNs push token, as the
@@ -185,7 +186,10 @@ private extension LiveActivityBridge {
             name: payload["name"] as? String ?? "",
             unitsText: payload["unitsText"] as? String ?? "",
             drinkCount: (payload["drinkCount"] as? NSNumber)?.intValue ?? 0,
-            drinksLabel: payload["drinksLabel"] as? String ?? ""
+            drinksLabel: payload["drinksLabel"] as? String ?? "",
+            publicStatus: payload["publicStatus"] as? String,
+            publicHint: payload["publicHint"] as? String,
+            publicSettingsHint: payload["publicSettingsHint"] as? String
         )
     }
 

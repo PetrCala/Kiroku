@@ -1570,6 +1570,12 @@ export default {
         `Otevřít živou relaci, zatím ${unitCount} ${unitCount === 1 ? 'jednotka' : 'jednotek'}`,
       addDrink: ({drinkName}: QuickAddDrinkParams) =>
         `Přidat jeden: ${drinkName}`,
+      lockScreen: {
+        status: 'Probíhá relace',
+        hint: 'Podrobnosti uvidíte po odemčení',
+        settingsHint:
+          'Chcete-li je vidět vždy: Nastavení > Face ID a kód > Živé aktivity',
+      },
     },
     feed: {
       title: 'Relace',

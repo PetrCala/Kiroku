@@ -1535,6 +1535,14 @@ export default {
       a11y: ({unitCount}: UnitCountParams) =>
         `Open your live session, ${unitCount} ${unitCount === 1 ? 'unit' : 'units'} so far`,
       addDrink: ({drinkName}: QuickAddDrinkParams) => `Add one: ${drinkName}`,
+      // Anyone holding the locked phone can read these, so they name nothing
+      // about the session. The settings path uses Apple's own names.
+      lockScreen: {
+        status: 'Session in progress',
+        hint: 'Unlock to see details',
+        settingsHint:
+          'To always show them: Settings > Face ID & Passcode > Live Activities',
+      },
     },
     feed: {
       title: 'Sessions',

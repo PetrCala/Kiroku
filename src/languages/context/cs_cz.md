@@ -115,6 +115,9 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | source: watch                  | **hodinky**                                                                         |                            |
 | source: Live Activity          | **uzamčená obrazovka**                                                              | živá aktivita              |
 | source: web                    | **Web** (identical to English; see do-not-translate)                                |                            |
+| iOS Settings app               | **Nastavení** (Apple's own name)                                                    |                            |
+| iOS: Face ID & Passcode        | **Face ID a kód** (Apple's own name)                                                | Face ID a heslo            |
+| iOS: Live Activities (setting) | **Živé aktivity** (Apple's own name, only when pointing at the Settings entry)      |                            |
 
 Share-sheet text the user sends to a friend (`inviteCode.shareMessage`) is
 written in the user's voice to that friend, so it uses tykání ("Přidej si mě").
