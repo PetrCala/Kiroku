@@ -10,7 +10,7 @@ const showAlert = jest.requireActual<{default: Alert}>(
 ).default;
 
 const mockAlert = jest.fn();
-const mockConfirm = jest.fn<boolean, [string]>();
+const mockConfirm = jest.fn<boolean, [string?]>();
 
 describe('web alert', () => {
   const originalAlert = window.alert;
