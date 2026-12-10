@@ -36,9 +36,13 @@ function readSessionsWindow(
   // SaveResponseInOnyx, so failureData never runs). Swallow it: the calendar
   // should resolve to a clean empty state (the server evicts the cached key on
   // deny, #786), never throw an unhandled rejection.
-  const read = DrinkingSession.openFriendDrinkingSessions(userID, from).catch(
-    () => undefined,
-  );
+  // An own read stops where the map already reaches, so its answer cannot undo
+  // a session write made while it is in flight (Kiroku#1917).
+  const read = (
+    isSelf
+      ? DrinkingSession.openOwnDrinkingSessions(userID, from)
+      : DrinkingSession.openFriendDrinkingSessions(userID, from)
+  ).catch(() => undefined);
   if (isSelf) {
     pendingOwnReads.set(key, read);
     read.finally(() => pendingOwnReads.delete(key));
@@ -170,7 +174,7 @@ function useDrinkingSessionsFetch(
   }, [userID, isSelf, sessionsMonthsBack, loadedFrom, isDepthReady]);
 
   // Re-issue the windowed read when connectivity resumes.
-  // `openFriendDrinkingSessions` goes through `makeRequestWithSideEffects`,
+  // The window reads go through `makeRequestWithSideEffects`,
   // which DISCARDS a read while offline instead of queueing it (unlike
   // `API.write`), and the effect above only re-runs when `userID` /
   // `sessionsMonthsBack` change — so an offline mount leaves the calendar empty

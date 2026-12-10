@@ -4,8 +4,10 @@ import type {UserID} from '@src/types/onyx/OnyxCommon';
 type OpenFriendDrinkingSessionsParams = {
   /** The owner whose sessions are being read (never the caller's own uid is assumed; authority is the Bearer token). */
   userID: UserID;
-  /** Window floor — only sessions with `start_time >= from` are returned. `0` for the whole collection. */
+  /** Window floor: only sessions with `start_time >= from` are returned. `0` for the whole collection. */
   from: number;
+  /** Window ceiling, exclusive: only sessions with `start_time < before`. Omitted means up to now. */
+  before?: number;
 };
 
 export default OpenFriendDrinkingSessionsParams;
