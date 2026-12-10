@@ -21,9 +21,11 @@ jobs:
   # platformDeploy.yml hitting.
   warmMacosCache:
     name: Seed macOS node_modules and Pods caches
-    runs-on: macos-26
+    # The same image and Xcode as the iOS jobs in testBuild.yml and platformDeploy.yml, which
+    # restore what this job saves. Move this job in the same pull request as those two.
+    runs-on: xcode-27
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v5
 
