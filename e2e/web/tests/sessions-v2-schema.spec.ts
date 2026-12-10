@@ -3,6 +3,7 @@ import {HomePage} from '../pages/HomePage';
 import {SessionPage} from '../pages/SessionPage';
 import {trackErrors} from '../fixtures/consoleErrors';
 import {hasE2EHooks} from '../fixtures/e2eHooks';
+import {openHomeWithRemoteFlags} from '../fixtures/featureFlags';
 
 /**
  * Sessions v2 W1 (#1664): with the `SESSIONS_V2_SCHEMA` flag on, a new
@@ -10,7 +11,8 @@ import {hasE2EHooks} from '../fixtures/e2eHooks';
  * visibility) and its drinks as entries, and it still round-trips through
  * save, the summary and edit exactly like a legacy session. The flag ships
  * off, so the spec turns it on for this page load only through the dev hooks
- * and skips on builds without them.
+ * and skips on builds without them. The dev backend's flag overrides are
+ * cleared for the page, so the other flags keep the build's defaults.
  */
 type OngoingSessionLike = {
   schema_version?: number;
@@ -28,8 +30,7 @@ test.describe('Sessions v2 schema flag', () => {
     const homePage = new HomePage(authedPage);
     const session = new SessionPage(authedPage);
 
-    await homePage.goto();
-    await expect(homePage.screen()).toBeVisible();
+    await openHomeWithRemoteFlags(authedPage, {});
     test.skip(
       !(await hasE2EHooks(authedPage)),
       'Needs a dev build (npm run web or a preview channel): the page hooks are __DEV__ only.',

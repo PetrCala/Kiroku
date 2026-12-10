@@ -185,19 +185,28 @@ export async function readPersistedFeatureFlags(page: Page): Promise<unknown> {
 const LEGACY_SESSION_FLAGS = {SESSION_OPS: false, SESSIONS_V2_SCHEMA: false};
 
 /**
- * Open Home with this page pinned to the legacy session write path, whatever
- * the build defaults or the dev RTDB overrides say, for specs that read
- * `/v1/sessions/update` bodies. It goes through the app-open response, so it
- * also works on a deployed build (no `window.kirokuE2E`) and across reloads.
- * Resolves once the app has stored the flags, so a session started afterwards
- * is a legacy one.
+ * Open Home with `flags` served as the only remote overrides, so the dev RTDB's
+ * own overrides don't reach this page. It goes through the app-open response,
+ * so it also works on a deployed build (no `window.kirokuE2E`) and across
+ * reloads. Resolves once the app has stored the flags, so a session started
+ * afterwards follows them.
  */
-export async function openHomeOnLegacySessionWrites(page: Page): Promise<void> {
-  await overrideRemoteFeatureFlags(page, LEGACY_SESSION_FLAGS);
+export async function openHomeWithRemoteFlags(
+  page: Page,
+  flags: Record<string, unknown>,
+): Promise<void> {
+  await overrideRemoteFeatureFlags(page, flags);
   const homePage = new HomePage(page);
   await homePage.goto();
   await expect(homePage.screen()).toBeVisible();
-  await expect
-    .poll(() => readPersistedFeatureFlags(page))
-    .toMatchObject(LEGACY_SESSION_FLAGS);
+  await expect.poll(() => readPersistedFeatureFlags(page)).toEqual(flags);
+}
+
+/**
+ * Open Home with this page pinned to the legacy session write path, whatever
+ * the build defaults or the dev RTDB overrides say, for specs that read
+ * `/v1/sessions/update` bodies.
+ */
+export function openHomeOnLegacySessionWrites(page: Page): Promise<void> {
+  return openHomeWithRemoteFlags(page, LEGACY_SESSION_FLAGS);
 }
