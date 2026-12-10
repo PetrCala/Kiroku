@@ -194,10 +194,10 @@ function getAdaptedState(
         metainfo.isFullScreenNavigatorMandatory = false;
       }
 
-      // If the root route is type of FullScreenNavigator, the default bottom tab will be added.
+      // The tab under an RHP is the default one (Home). No central pane maps to
+      // any other tab, so there is nothing to derive from matchingRootRoute.
       const matchingBottomTabRoute = getMatchingBottomTabRouteForState({
-        // routes: matchingRootRoute ? [matchingRootRoute] : [],
-        routes: [], // TODO validate this
+        routes: [],
       });
       routes.push(createBottomTabNavigator(matchingBottomTabRoute));
 

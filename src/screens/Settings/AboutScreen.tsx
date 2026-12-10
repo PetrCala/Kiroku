@@ -70,7 +70,6 @@ function AboutScreen() {
         iconRight: KirokuIcons.NewWindow,
         action: () => {
           Linking.openURL(CONST.GITHUB_URL);
-          // Link.openExternalLink(CONST.GITHUB_URL); // TODO
           return Promise.resolve();
         },
         link: CONST.GITHUB_URL,
@@ -81,7 +80,6 @@ function AboutScreen() {
         iconRight: KirokuIcons.NewWindow,
         action: () => {
           Linking.openURL(CONST.DISCORD_INVITE_URL);
-          // Link.openExternalLink(CONST.DISCORD_INVITE_URL); // TODO
           return Promise.resolve();
         },
         link: CONST.DISCORD_INVITE_URL,

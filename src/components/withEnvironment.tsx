@@ -44,14 +44,13 @@ function EnvironmentProvider({
   const [environment, setEnvironment] = useState<EnvironmentValue>(
     CONST.ENVIRONMENT.PROD,
   );
-  const [
-    environmentURL,
-    // setEnvironmentURL
-  ] = useState(CONST.KIROKU_URL);
+  const [environmentURL, setEnvironmentURL] = useState<string>(
+    CONST.KIROKU_URL,
+  );
 
   useEffect(() => {
     Environment.getEnvironment().then(setEnvironment);
-    // Environment.getEnvironmentURL().then(setEnvironmentURL); // TODO enable this
+    Environment.getEnvironmentURL().then(setEnvironmentURL);
   }, []);
 
   const contextValue = useMemo(

@@ -114,7 +114,6 @@ function InputWrapper<TInput extends ValidInputs, TValue extends ValueTypeKey>(
   // Passing the 'key' prop to the InputComponent is not allowed, so we need to extract it from the registered props.
   const {key: registeredKey, ...propsWithoutKey} = registeredProps;
 
-  // TODO: Sometimes we return too many props with register input, so we need to consider if it's better to make the returned type more general and disregard the issue, or we would like to omit the unused props somehow.
   // eslint-disable-next-line react/jsx-props-no-spreading
   return <InputComponent key={key ?? registeredKey} {...propsWithoutKey} />;
 }

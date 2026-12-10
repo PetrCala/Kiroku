@@ -45,7 +45,7 @@ const colors: Record<string, Color> = {
   productLight100: '#FFFFFF', // appBG
   productLight150: '#FAFBFC', // soft card (between appBG and card)
   productLight200: '#F6F8FA', // card
-  productLight300: '#F6F8FA', // search // TODO
+  productLight300: '#F6F8FA', // search // TODO: same as card, pick its own shade
   productLight350: '#E5E9ED', // skeleton base
   productLight400: '#D0D9E0', // border
   productLight500: '#F2F3F4', // button hovered

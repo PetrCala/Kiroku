@@ -198,7 +198,6 @@ function UploadImageComponent({
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : String(error);
-      // TODO add clever error handling
       if (
         errorMessage.includes('cancel') ||
         errorMessage.includes('cancelled')
