@@ -1,0 +1,6 @@
+/*
+  English is the development region and its text lives in ios/kiroku/Info.plist.
+  iOS falls back to Info.plist for any key missing here, so this file stays
+  empty. It exists so the bundle ships an en.lproj next to cs.lproj and English
+  stays a declared localization, not just the fallback.
+*/

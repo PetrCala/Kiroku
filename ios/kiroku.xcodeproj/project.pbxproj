@@ -13,6 +13,7 @@
 		03CEA9FEF1F3434FBDD8BC6F /* KirokuLiveActivityBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EED9C1E5B23DF4C13594B5B /* KirokuLiveActivityBundle.swift */; };
 		193F7A25C49440E7ED264BE3769398DD /* ExpensifyNewKansas-MediumItalic.otf in Resources */ = {isa = PBXBuildFile; fileRef = 948CE50BEBF728B21C429B720A5CF721 /* ExpensifyNewKansas-MediumItalic.otf */; };
 		1F91B5D9007998E199916D67139B5ED4 /* MainScreenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E902042D42637C89104374A81DCFA1D7 /* MainScreenView.swift */; };
+		20D68EF481855C53018AF14D /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 3A06DA619EB5EE1BDFCFA3EA /* InfoPlist.strings */; };
 		2277E0348F15E2F05F9D299348664B51 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = EED2CAA158622481E69D1D7775C83089 /* AppDelegate.swift */; };
 		26D171A980698257B1C52A1C8AC6E6B0 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47B2D168AA0BF104AA56C9784517733C /* ExpoModulesProvider.swift */; };
 		2DC4F8962FC8D810ADE1081F0D3C2DAD /* FirebaseConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03E1B9495EAFDC6B2FE4739336121A2C /* FirebaseConfig.swift */; };
@@ -168,6 +169,7 @@
 		685FF1D72D7A49104164E4BB3E1EE42F /* kirokuTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = kirokuTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		6FC3B8C4CA38E90FD39FE96759DCF07F /* ExpensifyNewKansas-Medium.otf */ = {isa = PBXFileReference; includeInIndex = 1; path = "ExpensifyNewKansas-Medium.otf"; sourceTree = "<group>"; };
 		7024CFE8515996734761447D /* Pods-kiroku.releasedevelopment.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kiroku.releasedevelopment.xcconfig"; path = "Target Support Files/Pods-kiroku/Pods-kiroku.releasedevelopment.xcconfig"; sourceTree = "<group>"; };
+		70CB26E3B2AF61905BFDA731 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = kiroku/en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		70F14979234AC03ECC17D752 /* LiveActivityBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LiveActivityBridge.swift; path = kiroku/LiveActivityBridge.swift; sourceTree = "<group>"; };
 		713C1A165F6C545FF4D8DBF61DB26122 /* Kiroku_Watch_AppUITestsLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Kiroku_Watch_AppUITestsLaunchTests.swift; sourceTree = "<group>"; };
 		7287BAF86794A70B82CDC071 /* Pods-kiroku-kirokuTests.debugdevelopment.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kiroku-kirokuTests.debugdevelopment.xcconfig"; path = "Target Support Files/Pods-kiroku-kirokuTests/Pods-kiroku-kirokuTests.debugdevelopment.xcconfig"; sourceTree = "<group>"; };
@@ -210,6 +212,7 @@
 		E902042D42637C89104374A81DCFA1D7 /* MainScreenView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MainScreenView.swift; sourceTree = "<group>"; };
 		EB96FF0F5A710B1EE53CE4DB /* Pods-kiroku-kirokuTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kiroku-kirokuTests.debug.xcconfig"; path = "Target Support Files/Pods-kiroku-kirokuTests/Pods-kiroku-kirokuTests.debug.xcconfig"; sourceTree = "<group>"; };
 		EED2CAA158622481E69D1D7775C83089 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		F4AF40A3C842F3DAB221E4AC /* cs */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = cs; path = kiroku/cs.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		F90E4662CD4C73E9774EEA208AAE068D /* Kiroku_Watch_AppUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Kiroku_Watch_AppUITests.swift; sourceTree = "<group>"; };
 		FA0000000000000000000001 /* WatchBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = WatchBridge.swift; path = kiroku/WatchBridge.swift; sourceTree = "<group>"; };
 		FA0000000000000000000002 /* WatchBridge.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = WatchBridge.m; path = kiroku/WatchBridge.m; sourceTree = "<group>"; };
@@ -348,6 +351,7 @@
 				93B257D6B0C1E19861DCDBEDB8A5D721 /* BootSplash.storyboard */,
 				23F8FAF4E5F3844745702042BF927A6B /* Images.xcassets */,
 				7F0F9082C37DDC79066DFE0B03E80EE2 /* Info.plist */,
+				3A06DA619EB5EE1BDFCFA3EA /* InfoPlist.strings */,
 				3FC14E075100224A5C18F4B89B5FDAA8 /* RCTBootSplash.h */,
 				FC94F72FE31465CA8BCABD916FE6A2C6 /* RCTBootSplash.mm */,
 				FA0000000000000000000001 /* WatchBridge.swift */,
@@ -717,6 +721,7 @@
 			knownRegions = (
 				en,
 				Base,
+				cs,
 			);
 			mainGroup = FD071299D960BEEF67562C6236225476;
 			productRefGroup = F29D5C17DC725F51699881F3CDFF95F4 /* Products */;
@@ -769,6 +774,7 @@
 				6F94F2AA7E288ADCCF00F2E294B5735A /* ExpensifyNewKansas-Medium.otf in Resources */,
 				193F7A25C49440E7ED264BE3769398DD /* ExpensifyNewKansas-MediumItalic.otf in Resources */,
 				7923E1C1CB31B61783462D0D2F40F726 /* Images.xcassets in Resources */,
+				20D68EF481855C53018AF14D /* InfoPlist.strings in Resources */,
 				C1EBD956700E09BF2140DEC98EFAF04F /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1135,6 +1141,18 @@
 			targetProxy = 9774B0A8F09340A04D36FAA2284BBD2E /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		3A06DA619EB5EE1BDFCFA3EA /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				70CB26E3B2AF61905BFDA731 /* en */,
+				F4AF40A3C842F3DAB221E4AC /* cs */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		0DB5D5FEDC17FACCE359514C3820A71A /* Release */ = {
