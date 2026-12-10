@@ -59,6 +59,7 @@ describe('resolveCoalescingConflictAction', () => {
       successData: [marker(1)],
       failureData: [marker(2)],
       finallyData: [marker(3)],
+      rebaseData: [marker(7)],
     },
   );
   const incoming = request(
@@ -67,6 +68,7 @@ describe('resolveCoalescingConflictAction', () => {
       successData: [marker(4)],
       failureData: [marker(5)],
       finallyData: [marker(6)],
+      rebaseData: [marker(8)],
       checkAndFixConflictingRequest: () => ({conflictAction: {type: 'push'}}),
     },
   );
@@ -91,9 +93,11 @@ describe('resolveCoalescingConflictAction', () => {
       count: 3,
       note: 'a',
     });
-    // Success and finally data run in order; failure data undoes newest first.
+    // Success, finally and rebase data run in order; failure data undoes
+    // newest first.
     expect(merged?.successData).toEqual([marker(1), marker(4)]);
     expect(merged?.finallyData).toEqual([marker(3), marker(6)]);
+    expect(merged?.rebaseData).toEqual([marker(7), marker(8)]);
     expect(merged?.failureData).toEqual([marker(5), marker(2)]);
     // The resolver function never ends up in the persisted queue.
     expect(merged).not.toHaveProperty('checkAndFixConflictingRequest');

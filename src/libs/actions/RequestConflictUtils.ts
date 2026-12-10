@@ -49,7 +49,7 @@ function resolveDuplicationConflictAction(
  * server before (a lost answer, or an app restart mid-request). That's also why
  * merges must be absolute (later values win), never deltas.
  *
- * Onyx data from both requests is kept: success and finally data run in order,
+ * Onyx data from both requests is kept: success, finally and rebase data run in order,
  * and failure data undoes the newest change first.
  */
 function mergeQueuedRequests(
@@ -72,6 +72,7 @@ function mergeQueuedRequests(
       ...(queued.finallyData ?? []),
       ...(incoming.finallyData ?? []),
     ],
+    rebaseData: [...(queued.rebaseData ?? []), ...(incoming.rebaseData ?? [])],
   };
   // Functions can't be persisted with the queue.
   delete merged.checkAndFixConflictingRequest;
