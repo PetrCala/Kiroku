@@ -183,7 +183,6 @@
 "src/libs/Network/NetworkStore.ts"	"rulesdir/no-onyx-connect"	3
 "src/libs/Network/SequentialQueue.ts"	"rulesdir/no-onyx-connect"	1
 "src/libs/Network/enhanceParameters.ts"	"rulesdir/no-onyx-connect"	1
-"src/libs/NetworkConnection.ts"	"rulesdir/no-onyx-connect"	2
 "src/libs/Permissions/PermissionsMap.ts"	"@typescript-eslint/no-unnecessary-type-assertion"	1
 "src/libs/Permissions/checkPermission.ts"	"arrow-body-style"	1
 "src/libs/Request.ts"	"arrow-body-style"	1
