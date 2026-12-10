@@ -14,13 +14,11 @@ let authToken: string | null | undefined;
 let authTokenType: ValueOf<typeof CONST.AUTH_TOKEN_TYPES> | null;
 let currentUserEmail: string | null = null;
 let offline = false;
-// Whether we've ever received an authoritative connectivity signal. A fresh
-// launch starts in the default (online) state, so an offline->online edge never
-// fires on boot — and `NetworkConnection.subscribeToNetInfo`, which would
-// otherwise kick the initial queue flush, is intentionally disabled (the NetInfo
-// bridge is the sole NETWORK-key writer). Tracking this lets us treat the first
-// online signal as a reconnection so writes persisted during a prior offline
-// session replay after an app reload.
+// Whether we've ever received a connectivity signal. A fresh launch starts in
+// the default (online) state, so no offline->online edge fires on boot and
+// nothing else flushes the queue then. Treating the first online signal as a
+// reconnection makes writes persisted during a prior offline session replay
+// after an app reload.
 let hasConfirmedConnectivity = false;
 let authenticating = false;
 

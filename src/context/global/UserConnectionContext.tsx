@@ -194,8 +194,9 @@ function UserConnectionProvider({children}: UserConnectionProviderProps) {
     // OfflineIndicator/UX) and the NETWORK Onyx key. The latter is what
     // NetworkStore.isOffline() and useNetwork() read, so populating it here is
     // what lets the request queue defer writes while offline and replay them on
-    // reconnect. This is the single writer of the NETWORK key's connectivity
-    // fields while NetworkConnection.subscribeToNetInfo() stays disabled.
+    // reconnect. This is the only writer of the NETWORK key's connectivity
+    // fields; a second one races it and can leave the app stuck offline
+    // (#1094).
     const applyConnectivity = (state: NetInfoState | null, reason: string) => {
       if (isUnmounted) {
         return;

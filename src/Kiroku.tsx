@@ -243,9 +243,6 @@ function Kiroku() {
   useLayoutEffect(() => {
     // Initialize this client as being an active client
     ActiveClientManager.init();
-
-    // Used for the offline indicator appearing when someone is offline
-    // NetworkConnection.subscribeToNetInfo(); // TODO enable this
   }, []);
 
   // Log the platform and config to debug .env issues

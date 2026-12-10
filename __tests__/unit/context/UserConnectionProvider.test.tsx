@@ -1,0 +1,170 @@
+/* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
+
+/**
+ * UserConnectionProvider is the only writer of the NETWORK key's connectivity
+ * fields. NetworkStore reads that key to hold writes while offline and to
+ * flush the queue when connectivity resumes, so this is the app's whole
+ * offline-detection path (NetworkConnection.subscribeToNetInfo was never
+ * switched on and is gone, #1871).
+ */
+import type {NetInfoState} from '@react-native-community/netinfo';
+import NetInfo from '@react-native-community/netinfo';
+import {act, render} from '@testing-library/react-native';
+import React from 'react';
+import type {OnyxEntry} from 'react-native-onyx';
+import Onyx from 'react-native-onyx';
+import {UserConnectionProvider} from '@context/global/UserConnectionContext';
+import * as NetworkStore from '@libs/Network/NetworkStore';
+import type CONFIG from '@src/CONFIG';
+import CONST from '@src/CONST';
+import ONYXKEYS from '@src/ONYXKEYS';
+import type {Network} from '@src/types/onyx';
+
+// Onyx batches updates through react-dom's unstable_batchedUpdates, which is
+// undefined in this RN test environment; run the callback synchronously.
+jest.mock('react-native-onyx/dist/batch', () => ({
+  __esModule: true,
+  default: (callback: () => void) => callback(),
+}));
+
+jest.mock('@react-native-community/netinfo', () =>
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+  require('@react-native-community/netinfo/jest/netinfo-mock'),
+);
+
+// Emulator and local-web builds are pinned online and skip the API probe; a
+// local env file must not be able to flip that here.
+jest.mock('@src/CONFIG', () => {
+  const actual = jest.requireActual<{default: typeof CONFIG}>('@src/CONFIG');
+  return {
+    __esModule: true,
+    default: {
+      ...actual.default,
+      IS_USING_EMULATORS: false,
+      IS_USING_LOCAL_WEB: false,
+    },
+  };
+});
+
+const {ONLINE, OFFLINE} = CONST.NETWORK.NETWORK_STATUS;
+
+type ConnectivityFields = Pick<
+  NetInfoState,
+  'isConnected' | 'isInternetReachable'
+>;
+const CONNECTED: ConnectivityFields = {
+  isConnected: true,
+  isInternetReachable: true,
+};
+const DISCONNECTED: ConnectivityFields = {
+  isConnected: false,
+  isInternetReachable: false,
+};
+
+let netInfoListener: ((state: NetInfoState) => void) | undefined;
+const mockFetch = jest.fn<Promise<{ok: boolean}>, []>();
+
+// Let NetInfo promises, the API probe and Onyx writes run to completion.
+async function settle(): Promise<void> {
+  for (let i = 0; i < 8; i++) {
+    // eslint-disable-next-line no-await-in-loop
+    await new Promise<void>(resolve => {
+      setTimeout(resolve, 0);
+    });
+  }
+}
+
+function readNetwork(): Promise<OnyxEntry<Network>> {
+  return new Promise(resolve => {
+    // eslint-disable-next-line rulesdir/no-onyx-connect, rulesdir/prefer-onyx-connect-in-libs -- test-only Onyx read outside any component
+    const connection = Onyx.connect({
+      key: ONYXKEYS.NETWORK,
+      callback: value => {
+        Onyx.disconnect(connection);
+        resolve(value);
+      },
+    });
+  });
+}
+
+async function renderProvider() {
+  const view = render(<UserConnectionProvider>{null}</UserConnectionProvider>);
+  await act(settle);
+  return view;
+}
+
+async function emitNetInfo(state: ConnectivityFields) {
+  await act(async () => {
+    netInfoListener?.(state as NetInfoState);
+    await settle();
+  });
+}
+
+beforeAll(() => {
+  Onyx.init({keys: ONYXKEYS});
+  global.fetch = mockFetch as unknown as typeof fetch;
+});
+
+beforeEach(() => {
+  netInfoListener = undefined;
+  (NetInfo.addEventListener as jest.Mock).mockImplementation(
+    (listener: (state: NetInfoState) => void) => {
+      netInfoListener = listener;
+      return jest.fn();
+    },
+  );
+  (NetInfo.fetch as jest.Mock).mockResolvedValue(CONNECTED);
+  mockFetch.mockReset();
+  mockFetch.mockResolvedValue({ok: true});
+});
+
+describe('UserConnectionProvider', () => {
+  // Runs first, while NetworkStore has seen no NETWORK signal yet, so it
+  // models a cold launch.
+  it('flushes on the first online signal after launch and on every return from offline', async () => {
+    const onReconnection = jest.fn();
+    const stopListening = NetworkStore.onReconnection(onReconnection);
+    const {unmount} = await renderProvider();
+
+    // Boot: no offline->online edge happens, but the first online signal
+    // still has to flush writes persisted by an earlier offline session.
+    expect(await readNetwork()).toMatchObject({
+      isOffline: false,
+      networkStatus: ONLINE,
+    });
+    expect(onReconnection).toHaveBeenCalledTimes(1);
+
+    await emitNetInfo(DISCONNECTED);
+    expect(await readNetwork()).toMatchObject({
+      isOffline: true,
+      networkStatus: OFFLINE,
+    });
+    expect(NetworkStore.isOffline()).toBe(true);
+    expect(onReconnection).toHaveBeenCalledTimes(1);
+
+    await emitNetInfo(CONNECTED);
+    expect(await readNetwork()).toMatchObject({
+      isOffline: false,
+      networkStatus: ONLINE,
+    });
+    expect(NetworkStore.isOffline()).toBe(false);
+    expect(onReconnection).toHaveBeenCalledTimes(2);
+
+    stopListening();
+    unmount();
+  });
+
+  it('goes offline when the API probe fails even though NetInfo reports a network', async () => {
+    // A VPN tunnel with nothing behind it keeps the OS path "satisfied".
+    mockFetch.mockRejectedValue(new Error('timed out'));
+    const {unmount} = await renderProvider();
+
+    expect(await readNetwork()).toMatchObject({
+      isOffline: true,
+      networkStatus: OFFLINE,
+    });
+    expect(NetworkStore.isOffline()).toBe(true);
+
+    unmount();
+  });
+});

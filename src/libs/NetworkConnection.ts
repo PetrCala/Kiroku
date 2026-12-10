@@ -1,40 +1,31 @@
 import NetInfo from '@react-native-community/netinfo';
-import isBoolean from 'lodash/isBoolean';
 import throttle from 'lodash/throttle';
-import Onyx from 'react-native-onyx';
 import type {ValueOf} from 'type-fest';
-import CONFIG from '@src/CONFIG';
-import CONST from '@src/CONST';
-import ONYXKEYS from '@src/ONYXKEYS';
-import * as NetworkActions from './actions/Network';
-import AppStateMonitor from './AppStateMonitor';
+import type CONST from '@src/CONST';
 import Log from './Log';
 
-let isOffline = false;
+// Connectivity itself (the NETWORK key's `isOffline` and `networkStatus`) is
+// detected and written by UserConnectionProvider, and only there: a second
+// writer races it and can leave the app stuck offline (#1094). This module
+// must not subscribe to or configure NetInfo. `NetInfo.configure` ships its
+// `reachabilityTest` function across the bridge on iOS, which crashed release
+// builds at boot, and it tears down every listener already added, the
+// provider's included.
+
 type NetworkStatus = ValueOf<typeof CONST.NETWORK.NETWORK_STATUS>;
 
-type ResponseJSON = {
-  jsonCode: number;
-};
-
-// Holds all of the callbacks that need to be triggered when the network reconnects
+// Callbacks to run when the realtime connection or auth comes back. A return
+// from offline is announced separately, by NetworkStore.onReconnection.
 let callbackID = 0;
 const reconnectionCallbacks: Record<string, () => void> = {};
 
-let isServerUp = true;
-let wasServerDown = false;
-
 /**
- * Loop over all reconnection callbacks and fire each one
+ * Loop over all reconnection callbacks and fire each one. Throttled, so a
+ * burst of triggers runs them once. They run on a later tick, outside the
+ * caller's stack (a Pusher handler or a middleware promise chain).
  */
 const triggerReconnectionCallbacks = throttle(
-  reason => {
-    let delay = 0;
-
-    if (wasServerDown && isServerUp) {
-      delay = Math.floor(Math.random() * 61000);
-      wasServerDown = false;
-    }
+  (reason: string) => {
     setTimeout(() => {
       Log.info(
         `[NetworkConnection] Firing reconnection callbacks because ${reason}`,
@@ -42,165 +33,11 @@ const triggerReconnectionCallbacks = throttle(
       Object.values(reconnectionCallbacks).forEach(callback => {
         callback();
       });
-    }, delay);
+    }, 0);
   },
   5000,
   {trailing: false},
 );
-
-/**
- * Called when the offline status of the app changes and if the network is "reconnecting" (going from offline to online)
- * then all of the reconnection callbacks are triggered
- */
-function setOfflineStatus(isCurrentlyOffline: boolean, reason = ''): void {
-  NetworkActions.setIsOffline(isCurrentlyOffline, reason);
-
-  // When reconnecting, ie, going from offline to online, all the reconnection callbacks
-  // are triggered (this is usually Actions that need to re-download data from the server)
-  if (isOffline && !isCurrentlyOffline) {
-    triggerReconnectionCallbacks('offline status changed');
-  }
-
-  isOffline = isCurrentlyOffline;
-}
-
-// Mirror the `shouldForceOffline` flag (driven by the dev-menu "Force
-// offline"/"Go back online" toggles) so the NetInfo subscription guard below
-// can honor it if `subscribeToNetInfo()` is ever re-enabled.
-//
-// We deliberately do NOT write `isOffline`/`networkStatus` from this listener.
-// UserConnectionProvider is the single writer of the NETWORK key's connectivity
-// fields, and the offline UI reads `shouldForceOffline` directly (see
-// useNetwork / NetworkStore). Writing here would re-introduce a double-writer
-// race: on "Go back online" the old NetInfo.fetch() path frequently observed
-// `isInternetReachable === null` on-device, treated null as unreachable, and
-// re-asserted `isOffline: true`, leaving the offline indicator stuck until a
-// full app reload.
-let shouldForceOffline = false;
-Onyx.connect({
-  key: ONYXKEYS.NETWORK,
-  callback: network => {
-    if (!network) {
-      return;
-    }
-    shouldForceOffline = !!network.shouldForceOffline;
-  },
-});
-
-let userID = '';
-Onyx.connect({
-  key: ONYXKEYS.SESSION,
-  callback: session => {
-    if (!session?.userID) {
-      return;
-    }
-    userID = session.userID;
-  },
-});
-
-/**
- * Set up the event listener for NetInfo to tell whether the user has
- * internet connectivity or not. This is more reliable than the Pusher
- * `disconnected` event which takes about 10-15 seconds to emit.
- * @returns unsubscribe method
- */
-function subscribeToNetInfo(): () => void {
-  // Note: We are disabling the configuration for NetInfo when using the local web API since requests can get stuck in a 'Pending' state and are not reliable indicators for "offline".
-  // If you need to test the "recheck" feature then switch to the production API proxy server.
-  if (!CONFIG.IS_USING_LOCAL_WEB) {
-    // Calling NetInfo.configure (re)checks current state. We use it to force a recheck whenever we (re)subscribe
-    NetInfo.configure({
-      // By default, NetInfo uses `/` for `reachabilityUrl`
-      // When App is served locally (or from Electron) this address is always reachable - even offline
-      // Using the API url ensures reachability is tested over internet
-      reachabilityUrl: `${CONFIG.KIROKU.DEFAULT_API_ROOT}api/Ping?userID=${userID || 'unknown'}`,
-      reachabilityMethod: 'GET',
-      reachabilityTest: response => {
-        if (!response.ok) {
-          return Promise.resolve(false);
-        }
-        return response
-          .json()
-          .then((json: ResponseJSON) => {
-            if (json.jsonCode !== 200 && isServerUp) {
-              Log.info(
-                '[NetworkConnection] Received non-200 response from reachability test. Setting isServerUp status to false.',
-              );
-              isServerUp = false;
-              wasServerDown = true;
-            } else if (json.jsonCode === 200 && !isServerUp) {
-              Log.info(
-                '[NetworkConnection] Received 200 response from reachability test. Setting isServerUp status to true.',
-              );
-              isServerUp = true;
-            }
-            return Promise.resolve(json.jsonCode === 200);
-          })
-          .catch(() => {
-            isServerUp = false;
-            wasServerDown = true;
-            return Promise.resolve(false);
-          });
-      },
-
-      // If a check is taking longer than this time we're considered offline
-      reachabilityRequestTimeout: CONST.NETWORK.MAX_PENDING_TIME_MS,
-    });
-  }
-
-  // Subscribe to the state change event via NetInfo so we can update
-  // whether a user has internet connectivity or not.
-  const unsubscribeNetInfo = NetInfo.addEventListener(state => {
-    Log.info('[NetworkConnection] NetInfo state change', false, {...state});
-    if (shouldForceOffline) {
-      Log.info(
-        '[NetworkConnection] Not setting offline status because shouldForceOffline = true',
-      );
-      return;
-    }
-    setOfflineStatus(
-      state.isInternetReachable === false || !isServerUp,
-      'NetInfo received a state change event',
-    );
-    Log.info(
-      `[NetworkStatus] NetInfo.addEventListener event coming, setting "offlineStatus" to ${!!state.isInternetReachable} with network state: ${JSON.stringify(state)}`,
-    );
-    let networkStatus;
-    if (!isBoolean(state.isInternetReachable)) {
-      networkStatus = CONST.NETWORK.NETWORK_STATUS.UNKNOWN;
-    } else {
-      networkStatus = state.isInternetReachable
-        ? CONST.NETWORK.NETWORK_STATUS.ONLINE
-        : CONST.NETWORK.NETWORK_STATUS.OFFLINE;
-    }
-    NetworkActions.setNetWorkStatus(networkStatus);
-  });
-
-  // Periodically recheck the network connection
-  // More info: https://github.com/Expensify/App/issues/42988
-  const recheckIntervalID = setInterval(() => {
-    if (!isOffline) {
-      return;
-    }
-    recheckNetworkConnection();
-    Log.info(
-      `[NetworkStatus] Rechecking the network connection with "isOffline" set to "true" to double-check internet reachability.`,
-    );
-  }, CONST.NETWORK.RECHECK_INTERVAL_MS);
-
-  return () => {
-    clearInterval(recheckIntervalID);
-    unsubscribeNetInfo();
-  };
-}
-
-function listenForReconnect() {
-  Log.info('[NetworkConnection] listenForReconnect called');
-
-  AppStateMonitor.addBecameActiveListener(() => {
-    triggerReconnectionCallbacks('app became active');
-  });
-}
 
 /**
  * Register callback to fire when we reconnect
@@ -214,16 +51,8 @@ function onReconnect(callback: () => void): () => void {
 }
 
 /**
- * Delete all queued reconnection callbacks
- */
-function clearReconnectionCallbacks() {
-  Object.keys(reconnectionCallbacks).forEach(
-    key => delete reconnectionCallbacks[key],
-  );
-}
-
-/**
- * Refresh NetInfo state.
+ * Refresh NetInfo state. NetInfo hands the fresh state to every listener, so
+ * UserConnectionProvider re-derives connectivity and re-probes the API.
  */
 function recheckNetworkConnection() {
   Log.info('[NetworkConnection] recheck NetInfo');
@@ -231,12 +60,8 @@ function recheckNetworkConnection() {
 }
 
 export default {
-  clearReconnectionCallbacks,
-  setOfflineStatus,
-  listenForReconnect,
   onReconnect,
   triggerReconnectionCallbacks,
   recheckNetworkConnection,
-  subscribeToNetInfo,
 };
 export type {NetworkStatus};
