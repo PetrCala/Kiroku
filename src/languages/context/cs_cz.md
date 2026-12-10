@@ -78,6 +78,7 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | statistics / stats             | **statistiky**                                                                      |                            |
 | calendar                       | **kalendář**                                                                        |                            |
 | profile                        | **profil**                                                                          |                            |
+| profile picture / photo        | **profilový obrázek** (acc. "vybrat profilový obrázek")                             | profilová fotografie       |
 | friend / friends               | **přítel / přátelé**                                                                |                            |
 | friend request                 | **žádost o přátelství** (short: "žádost")                                           |                            |
 | notification / notifications   | **oznámení** (neuter, same in sg and pl)                                            | notifikace, upozornění     |
