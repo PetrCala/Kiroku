@@ -5,6 +5,13 @@ import type {CrashlyticsAttributes} from './FirebaseCrashlyticsTypes';
  * `setCrashReportingCollectionEnabled` and `setCrashlyticsUserId`. Callers stay
  * platform-agnostic; on web an alert's console line is still its only record.
  */
+function logBreadcrumb(
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _message: string,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _attributes: CrashlyticsAttributes = {},
+): void {}
+
 function recordNonFatal(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   _name: string,
@@ -12,4 +19,4 @@ function recordNonFatal(
   _attributes: CrashlyticsAttributes = {},
 ): void {}
 
-export default {recordNonFatal};
+export default {logBreadcrumb, recordNonFatal};

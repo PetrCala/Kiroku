@@ -7,6 +7,38 @@ import {
 import CONFIG from '@src/CONFIG';
 import type {CrashlyticsAttributes} from './FirebaseCrashlyticsTypes';
 
+function setCustomKeys(
+  crashlytics: ReturnType<typeof getCrashlytics>,
+  attributes: CrashlyticsAttributes,
+): void {
+  const customKeys: Record<string, string> = {};
+  Object.entries(attributes).forEach(([key, value]) => {
+    customKeys[key] = String(value);
+  });
+  setAttributes(crashlytics, customKeys);
+}
+
+/**
+ * Leave a trace for a later report: a log line, plus `attributes` as custom
+ * keys. Nothing is sent by this alone. It travels with the next crash or
+ * non-fatal of the session. Gated like `recordNonFatal`.
+ */
+function logBreadcrumb(
+  message: string,
+  attributes: CrashlyticsAttributes = {},
+): void {
+  if (!CONFIG.SEND_CRASH_REPORTS) {
+    return;
+  }
+  try {
+    const crashlytics = getCrashlytics();
+    setCustomKeys(crashlytics, attributes);
+    log(crashlytics, message);
+  } catch {
+    // Never let crash reporting itself break the caller.
+  }
+}
+
 /**
  * Record a non-fatal event named `name`, with `attributes` attached as custom keys.
  *
@@ -31,11 +63,7 @@ function recordNonFatal(
   }
   try {
     const crashlytics = getCrashlytics();
-    const customKeys: Record<string, string> = {};
-    Object.entries(attributes).forEach(([key, value]) => {
-      customKeys[key] = String(value);
-    });
-    setAttributes(crashlytics, customKeys);
+    setCustomKeys(crashlytics, attributes);
     log(crashlytics, name);
     // A non-fatal needs an Error to group by. Passing `name` as the jsErrorName
     // keeps every occurrence in one issue instead of grouping on the JS stack,
@@ -46,4 +74,4 @@ function recordNonFatal(
   }
 }
 
-export default {recordNonFatal};
+export default {logBreadcrumb, recordNonFatal};

@@ -7,7 +7,9 @@ import isBoolean from 'lodash/isBoolean';
 import type {ValueOf} from 'type-fest';
 import * as ApiUtils from '@libs/ApiUtils';
 import {KIROKU_DIRECT_PATHS} from '@libs/API/kirokuRoutes';
+import FirebaseCrashlytics from '@libs/Firebase/FirebaseCrashlytics';
 import getPlatform from '@libs/getPlatform';
+import * as NetworkStore from '@libs/Network/NetworkStore';
 import * as NetworkActions from '@userActions/Network';
 import CONFIG from '@src/CONFIG';
 import CONST from '@src/CONST';
@@ -43,7 +45,9 @@ type Connectivity = {
  * (`isApiReachable === false`). The probe input exists because the OS signals
  * alone are not sufficient: a VPN tunnel with no internet behind it keeps
  * utun interfaces up even in airplane mode, so iOS reports the path as
- * satisfied and every request black-holes to its full timeout.
+ * satisfied and every request black-holes to its full timeout. A successful
+ * API response counts as a passed probe (`isApiReachable === true`), but never
+ * overrides what the OS reports.
  * `null`/`undefined` inputs mean "not determined yet" and count as neither
  * online nor offline. Emulator/local dev is pinned online so the request
  * queue keeps flushing.
@@ -97,7 +101,14 @@ const API_PROBE_RETRY_DELAY_MS = 10 * 1000;
 // how long a black-holed network can masquerade as online; deliberately
 // tighter than the request pipeline's MAX_PENDING_TIME_MS (10s) because a
 // healthz roundtrip is tiny and device QA found ~10s indicator lag too slow.
+// A first failure is confirmed by a second attempt (see runProbe), so a black
+// hole takes up to twice this to show.
 const API_PROBE_TIMEOUT_MS = 6 * 1000;
+
+// Non-fatal for the one case worth reading off a device: the app calls itself
+// offline although the OS reports a connected network.
+const OFFLINE_WHILE_CONNECTED_REPORT =
+  '[Network] Offline with a network connected';
 
 /**
  * One end-to-end reachability check: GET the unauthenticated kiroku-api
@@ -189,6 +200,45 @@ function UserConnectionProvider({children}: UserConnectionProviderProps) {
     let isApiReachable: boolean | null = null;
     let probeTimer: ReturnType<typeof setTimeout> | null = null;
     let isProbeInFlight = false;
+    let successfulResponseCount = 0;
+    let lastBreadcrumb = '';
+    let hasReportedOfflineWhileConnected = false;
+
+    // The offline reason and the three inputs, kept in Crashlytics so an
+    // unexplained offline banner can be traced: the log line in lib/Log never
+    // leaves a release build. Records changes of the inputs, not only of the
+    // verdict, to show what kept the app offline.
+    const traceConnectivity = (isOffline: boolean, reason: string) => {
+      const {isConnected, isInternetReachable} = lastNetInfoState;
+      const state = `${isOffline ? 'offline' : 'online'} isConnected=${String(isConnected)} isInternetReachable=${String(isInternetReachable)} isApiReachable=${String(isApiReachable)}`;
+      if (state === lastBreadcrumb) {
+        return;
+      }
+      lastBreadcrumb = state;
+      const attributes = {
+        networkReason: reason,
+        networkIsConnected: isConnected,
+        networkIsInternetReachable: isInternetReachable,
+        networkIsApiReachable: isApiReachable,
+      };
+      FirebaseCrashlytics.logBreadcrumb(
+        `[Network] ${state} because: ${reason}`,
+        attributes,
+      );
+      // Airplane mode and the like are expected and not reported. A breadcrumb
+      // only leaves the device with a report, so send one, once per launch.
+      if (
+        isOffline &&
+        isConnected === true &&
+        !hasReportedOfflineWhileConnected
+      ) {
+        hasReportedOfflineWhileConnected = true;
+        FirebaseCrashlytics.recordNonFatal(
+          OFFLINE_WHILE_CONNECTED_REPORT,
+          attributes,
+        );
+      }
+    };
 
     // Mirror device connectivity into both the local context value (drives the
     // OfflineIndicator/UX) and the NETWORK Onyx key. The latter is what
@@ -218,6 +268,7 @@ function UserConnectionProvider({children}: UserConnectionProviderProps) {
       );
       lastIsOffline = isOffline;
       NetworkActions.setNetWorkStatus(networkStatus);
+      traceConnectivity(isOffline, reason);
 
       // An undetermined state must not latch: if the OS never emits another
       // event (it won't when the app was launched with connectivity already in
@@ -276,18 +327,48 @@ function UserConnectionProvider({children}: UserConnectionProviderProps) {
         probeTimer = null;
       }
       isProbeInFlight = true;
-      probeApiReachability().then(reachable => {
-        isProbeInFlight = false;
-        if (isUnmounted) {
-          return;
-        }
-        if (isApiReachable !== reachable) {
-          isApiReachable = reachable;
-          applyConnectivity(null, reason);
-        }
-        scheduleNextProbe();
-      });
+      const responseCountAtStart = successfulResponseCount;
+      // A real response that arrived while the probe ran outranks its failure.
+      const isOutranked = () =>
+        successfulResponseCount !== responseCountAtStart;
+      probeApiReachability()
+        .then(reachable => {
+          // One slow healthz call is weak evidence (#1919). Before giving up an
+          // API that counted as reachable, ask once more right away.
+          if (
+            reachable ||
+            isApiReachable === false ||
+            isUnmounted ||
+            isOutranked()
+          ) {
+            return reachable;
+          }
+          return probeApiReachability();
+        })
+        .then(reachable => {
+          isProbeInFlight = false;
+          if (isUnmounted) {
+            return;
+          }
+          if (isApiReachable !== reachable && (reachable || !isOutranked())) {
+            isApiReachable = reachable;
+            applyConnectivity(null, reason);
+          }
+          scheduleNextProbe();
+        });
     };
+
+    // Any successful request proves what the probe is there to find out. It
+    // says nothing about NetInfo's inputs, so `isConnected === false` still
+    // wins in deriveConnectivity.
+    const unsubscribeResponses = NetworkStore.onSuccessfulResponse(() => {
+      successfulResponseCount += 1;
+      if (!shouldProbeApi || isApiReachable === true) {
+        return;
+      }
+      isApiReachable = true;
+      applyConnectivity(null, 'successful API response');
+    });
 
     // Subscribe to network state updates. Every OS-level transition is also a
     // good moment to re-verify end-to-end reachability.
@@ -351,6 +432,7 @@ function UserConnectionProvider({children}: UserConnectionProviderProps) {
         clearTimeout(probeTimer);
       }
       unsubscribeNetInfo();
+      unsubscribeResponses();
       appStateSubscription.remove();
       if (isWeb) {
         window.removeEventListener('online', onBrowserConnectivityChange);
