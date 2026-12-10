@@ -10,6 +10,7 @@ function ImageSVG({
   fill,
   contentFit = 'cover',
   style,
+  onDisplay,
 }: ImageSVGProps) {
   const tintColorProp = fill ? {tintColor: fill} : {};
 
@@ -29,6 +30,7 @@ function ImageSVG({
       contentFit={contentFit}
       source={src as ImageSourcePropType}
       style={[{width, height}, style]}
+      onDisplay={onDisplay}
       // eslint-disable-next-line react/jsx-props-no-spreading
       {...tintColorProp}
     />

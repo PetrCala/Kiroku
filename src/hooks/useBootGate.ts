@@ -14,6 +14,7 @@ import {
   BOOT_GATES,
   bootGateReducer,
   buildBootTimeline,
+  canDissolveNativeSplash,
   getInitialBootGateState,
   getPendingGates,
   isReady,
@@ -44,6 +45,11 @@ type BootGate = BootGateActions & {
   state: BootGateState;
   /** True from the moment the gate opens; never flips back. */
   shouldHideSplash: boolean;
+  /**
+   * The native splash may dissolve onto the JS overlay, ahead of the release.
+   * See `canDissolveNativeSplash` in `@libs/BootGate`.
+   */
+  canDissolveNativeSplash: boolean;
   isReady: (gate: BootGateName) => boolean;
   markAuth: (isSignedIn: boolean) => void;
   markOnyxMigrated: (result: MigrationResult) => void;
@@ -271,6 +277,7 @@ function useBootGate({getDiagnostics}: UseBootGateParams): BootGate {
   return {
     state,
     shouldHideSplash: state.releasedAt !== undefined,
+    canDissolveNativeSplash: canDissolveNativeSplash(state),
     isReady: isGateReady,
     markReady,
     markNotReady,
