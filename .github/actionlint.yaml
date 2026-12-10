@@ -4,3 +4,10 @@ self-hosted-runner:
   labels:
     - xcode-27
     - xcode-27-xlarge
+
+# `concurrency.queue` (GitHub, May 2026) is newer than actionlint 1.7.12. Drop
+# this once actionlint knows the key.
+paths:
+  .github/workflows/{deployWeb,webCanary}.yml:
+    ignore:
+      - 'unexpected key "queue" for "concurrency" section'
