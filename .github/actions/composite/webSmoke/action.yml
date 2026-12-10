@@ -1,0 +1,102 @@
+name: Web smoke suite
+description: Run the web smoke suite (e2e/web) against a deployed build and write the result to the job summary
+
+# Shared by the preview smoke job (deployWeb.yml) and the canary (webCanary.yml).
+# The workspace root must hold the code under test. Both callers check this action
+# out separately, from the workflow's own commit, so a branch that predates it can
+# still be tested.
+inputs:
+  base-url:
+    description: URL of the deployed build to test
+    required: true
+  report-name:
+    description: Artifact name for the HTML report
+    required: true
+  e2e-test-email:
+    description: Dev-backend test account
+    required: true
+  e2e-test-password:
+    description: Password of the test account
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # The overrides apply to every run against the dev backend and change without
+    # a commit, so a red run may have no other explanation. The `config` node is
+    # publicly readable (kiroku-api database.rules.json), so no sign-in is needed.
+    - name: Record the dev feature-flag overrides
+      shell: bash
+      env:
+        FLAGS_URL: https://dev-alcohol-tracker-db-default-rtdb.europe-west1.firebasedatabase.app/config/feature_flags.json
+      run: |
+        {
+          echo "### Dev feature-flag overrides at the start of the run"
+          echo
+          if body="$(curl -fsS --max-time 30 --retry 3 "$FLAGS_URL")" &&
+            list="$(jq -r 'if . == null then "None, so the build defaults apply." else to_entries[] | "- `\(.key)`: `\(.value | tojson)`" end' <<<"$body")"; then
+            echo "$list"
+          else
+            echo "Could not read them. The suite ran anyway."
+          fi
+          echo
+        } | tee -a "$GITHUB_STEP_SUMMARY"
+
+    - name: Setup Bun
+      uses: ./.github/actions/composite/setupBun
+      with:
+        cache: 'false'
+
+    - name: Get Playwright version
+      id: playwright-version
+      shell: bash
+      run: echo "VERSION=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+    - name: Cache Playwright browsers
+      id: playwright-cache
+      uses: actions/cache@v5
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ runner.os }}-playwright-${{ steps.playwright-version.outputs.VERSION }}
+
+    - name: Install Playwright browser (Chromium)
+      if: steps.playwright-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: npx playwright install --with-deps chromium
+
+    # The browser binaries were restored from cache, but the runner's apt
+    # packages were not; install-deps is quick and idempotent.
+    - name: Install Playwright system dependencies
+      if: steps.playwright-cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: npx playwright install-deps chromium
+
+    # `--reporter` replaces the config's reporters, so `list` and `html` are named
+    # again and the HTML folder is set here. The global timeout (45 minutes) makes
+    # a hung suite stop and still report, instead of holding the account's queue.
+    - name: Run web smoke suite
+      id: suite
+      shell: bash
+      env:
+        PLAYWRIGHT_BASE_URL: ${{ inputs.base-url }}
+        E2E_TEST_EMAIL: ${{ inputs.e2e-test-email }}
+        E2E_TEST_PASSWORD: ${{ inputs.e2e-test-password }}
+        PLAYWRIGHT_HTML_OUTPUT_DIR: e2e/web/playwright-report
+        PLAYWRIGHT_HTML_OPEN: never
+        PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/web-smoke.json
+      run: npm run test:e2e:web -- --reporter=list,html,json --global-timeout=2700000
+
+    - name: Write the run summary
+      if: ${{ !cancelled() }}
+      shell: bash
+      env:
+        SUITE_OUTCOME: ${{ steps.suite.outcome }}
+      run: node "$GITHUB_ACTION_PATH/writeSummary.mjs" "$RUNNER_TEMP/web-smoke.json"
+
+    - name: Upload Playwright report
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.report-name }}
+        path: e2e/web/playwright-report/
+        retention-days: 7
