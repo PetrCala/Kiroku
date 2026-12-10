@@ -10,7 +10,7 @@ inputs:
     description: URL of the deployed build to test
     required: true
   report-name:
-    description: Artifact name for the HTML report
+    description: Artifact name for the screenshots and videos
     required: true
   e2e-test-email:
     description: Dev-backend test account
@@ -71,9 +71,9 @@ runs:
       shell: bash
       run: npx playwright install-deps chromium
 
-    # `--reporter` replaces the config's reporters, so `list` and `html` are named
-    # again and the HTML folder is set here. The global timeout (45 minutes) makes
-    # a hung suite stop and still report, instead of holding the account's queue.
+    # `--reporter` replaces the config's reporters, so `list` is named again. The
+    # global timeout (45 minutes) makes a hung suite stop and still report, instead
+    # of holding the account's queue.
     - name: Run web smoke suite
       id: suite
       shell: bash
@@ -81,10 +81,8 @@ runs:
         PLAYWRIGHT_BASE_URL: ${{ inputs.base-url }}
         E2E_TEST_EMAIL: ${{ inputs.e2e-test-email }}
         E2E_TEST_PASSWORD: ${{ inputs.e2e-test-password }}
-        PLAYWRIGHT_HTML_OUTPUT_DIR: e2e/web/playwright-report
-        PLAYWRIGHT_HTML_OPEN: never
         PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/web-smoke.json
-      run: npm run test:e2e:web -- --reporter=list,html,json --global-timeout=2700000
+      run: npm run test:e2e:web -- --reporter=list,json --global-timeout=2700000
 
     - name: Write the run summary
       if: ${{ !cancelled() }}
@@ -93,10 +91,17 @@ runs:
         SUITE_OUTCOME: ${{ steps.suite.outcome }}
       run: node "$GITHUB_ACTION_PATH/writeSummary.mjs" "$RUNNER_TEMP/web-smoke.json"
 
-    - name: Upload Playwright report
+    # This repository is public, so the artifact is an allowlist of what the app
+    # rendered. Don't add traces, the HTML report or `error-context.md`. To get
+    # those, run the suite locally against the same build (e2e/web/README.md).
+    - name: Upload screenshots and videos
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@v4
       with:
         name: ${{ inputs.report-name }}
-        path: e2e/web/playwright-report/
+        path: |
+          e2e/web/test-results/**/*.png
+          e2e/web/test-results/**/*.webm
+        # A green run has neither.
+        if-no-files-found: ignore
         retention-days: 7

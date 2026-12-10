@@ -97,6 +97,8 @@ proposed native suite (see [`../native/README.md`](../native/README.md)).
   verification (`preview_navigate` / Claude-in-Chrome) against a preview channel.
 - **CI:** the `playwright` job in `.github/workflows/deployWeb.yml` runs this
   against the PR preview channel when a PR is labeled `Ready To Build - Web`.
+  The run's artifact holds the screenshots and videos of failed attempts only;
+  the errors are in the job log.
 
 Notes: the smoke flow (`tests/smoke.spec.ts`) runs at a mobile viewport
 (393x852) -- the app's primary surface and the verified-clean layout from the
@@ -130,7 +132,7 @@ server and this config read all three.
 To reproduce a CI failure locally, point the suite at the preview channel
 itself: `PLAYWRIGHT_BASE_URL=https://kiroku-app-dev--pr-<n>-<hash>.web.app npm
 run test:e2e:web`. Failures land in `e2e/web/test-results/` with a screenshot,
-video, and error context.
+video, and error context. Add `-- --trace on` for a trace of every test.
 
 Environment caveat: `npm run web` authenticates against the **dev** Firebase
 project (`.env.development`), while CI preview channels are built from the
