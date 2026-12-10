@@ -99,10 +99,13 @@ if (report) {
     `| ${passed.length} | ${failed.length} | ${flaky.length} | ${skipped.length} | ${didNotRun.length} |`,
     '',
     // First line of each only: the lines after it are the call log.
+    // A thrown value that isn't an Error has `value` and no `message`.
     ...section('Errors outside any test', report.errors, error =>
       markdown(
-        // eslint-disable-next-line no-control-regex
-        error.message.replace(/\u001b\[[0-9;]*m/g, '').split('\n')[0],
+        String(error.message ?? error.value)
+          // eslint-disable-next-line no-control-regex
+          .replace(/\u001b\[[0-9;]*m/g, '')
+          .split('\n')[0],
       ).slice(0, 300),
     ),
     ...section('Failed', failed),

@@ -148,6 +148,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       preview-url: ${{ steps.preview.outputs.URL }}
+      head-sha: ${{ github.event.pull_request.head.sha || steps.ref.outputs.REF }}
     env:
       PULL_REQUEST_NUMBER: ${{ github.event.number || github.event.inputs.PULL_REQUEST_NUMBER }}
     steps:
@@ -247,23 +248,13 @@ jobs:
       group: web-smoke-dev-account
       cancel-in-progress: false
       queue: max
-    env:
-      PULL_REQUEST_NUMBER: ${{ github.event.number || github.event.inputs.PULL_REQUEST_NUMBER }}
     steps:
-      - name: Resolve PR head ref
-        id: ref
-        if: ${{ github.event_name == 'workflow_dispatch' }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          set -e
-          HEAD_SHA="$(gh pr view "$PULL_REQUEST_NUMBER" --repo "$GITHUB_REPOSITORY" --json headRefOid --jq '.headRefOid')"
-          echo "REF=$HEAD_SHA" >> "$GITHUB_OUTPUT"
-
+      # The commit the preview was built from. Not looked up again here: this job
+      # may wait in the queue, and the PR may gain commits meanwhile.
       - name: Checkout
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.sha || steps.ref.outputs.REF }}
+          ref: ${{ needs.deployPreview.outputs.head-sha }}
 
       # From the workflow's own commit, so a PR branch that predates the action
       # can still be smoke-tested.
