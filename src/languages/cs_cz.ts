@@ -18,6 +18,7 @@ import type {
   DrinkServingParams,
   EntryCountParams,
   MinutesAgoParams,
+  SessionStartedAtParams,
   DrinkingSessionsParams,
   ForgotPasswordSuccessParams,
   FriendRequestsCountParams,
@@ -1644,6 +1645,8 @@ export default {
       `${discardWord} relaci`,
     saveSession: 'Uložit relaci',
     endSession: 'Ukončit relaci',
+    end: 'Ukončit',
+    startedAt: ({time}: SessionStartedAtParams) => `od ${time}`,
     drinksAutoSaved: 'Drinky se ukládají průběžně, jak je přidáváte.',
     discardingSession: ({discardWord}: DiscardSessionParams) =>
       `${discardWord} tuto relaci…`,

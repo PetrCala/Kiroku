@@ -18,6 +18,7 @@ import type {
   DrinkServingParams,
   EntryCountParams,
   MinutesAgoParams,
+  SessionStartedAtParams,
   DrinkingSessionsParams,
   ForgotPasswordSuccessParams,
   FriendRequestsCountParams,
@@ -1611,6 +1612,9 @@ export default {
       `${discardWord} Session`,
     saveSession: 'Save Session',
     endSession: 'End session',
+    // The header's short labels. "End session" stays the button's spoken name.
+    end: 'End',
+    startedAt: ({time}: SessionStartedAtParams) => `from ${time}`,
     // Live sessions persist every drink as it's logged, so "End session" only
     // stamps the end time. This line pre-empts "do I need to save?".
     drinksAutoSaved: 'Drinks are saved as you add them.',

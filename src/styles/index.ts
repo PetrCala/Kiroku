@@ -1401,6 +1401,36 @@ const styles = (theme: ThemeColors) =>
         fontSize: variables.sessionUnitCountFontSize,
       }) satisfies TextStyle,
 
+    // The session screen's summary row: the units so far, sized to lead the
+    // row without taking the screen the way the legacy headline number does.
+    sessionSummaryUnits: (color: string) =>
+      ({
+        color,
+        ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+        fontSize: variables.sessionSummaryUnitsFontSize,
+        lineHeight: variables.sessionSummaryUnitsLineHeight,
+        fontVariant: ['tabular-nums'],
+      }) satisfies TextStyle,
+
+    // One drink type's count in the summary row: its icon and a number.
+    sessionSummaryTally: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      height: 28,
+      paddingLeft: 6,
+      paddingRight: 10,
+      borderRadius: 14,
+      backgroundColor: theme.cardBG,
+    },
+
+    sessionSummaryTallyText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeLabel,
+      color: theme.textSupporting,
+      fontVariant: ['tabular-nums'],
+    },
+
     numericSlider: {
       height: variables.numericSliderHeight,
       width: variables.numericSliderWidth,
