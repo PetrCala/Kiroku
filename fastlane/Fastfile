@@ -370,8 +370,9 @@ platform :android do
       # keeps serving the rest. The nightly androidRolloutBumper workflow then
       # steps it up Apple's phased-release curve (2, 5, 10, 20, 50, 100%), so
       # it reaches everyone in a week without anyone touching it; the deploy
-      # completes the previous rollout before this lane starts a new one. To
-      # move faster or halt, use `node scripts/play.mjs ramp` or Play Console.
+      # completes the previous rollout before this lane starts a new one,
+      # unless Crashlytics blocks it. To move faster or halt, use
+      # `node scripts/play.mjs ramp` or Play Console.
       rollout: '0.01',
       skip_upload_apk: true,
       skip_upload_aab: true,

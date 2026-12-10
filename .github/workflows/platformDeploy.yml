@@ -141,11 +141,113 @@ jobs:
 
       # Like Expensify's deploy: finish the staged rollout still in progress on
       # Play production before the lane below starts the next one at 1%, so no
-      # release is left serving only a slice of users. Uses the key decrypted
-      # above; a halted rollout is left alone and none in progress is a no-op.
-      - name: Complete the previous Play production rollout
+      # release is left serving only a slice of users. Crashlytics is asked
+      # first, with the rule the nightly androidRolloutBumper uses:
+      #
+      #   gate passes      complete the rollout
+      #   gate blocks      leave it at its share, open a deploy blocker, announce it
+      #   can't be read    complete it as before the gate existed, with a warning
+      #
+      # The deploy goes on whatever the answer: the lane below replaces a rollout
+      # that was left. A halted rollout is left alone and none in progress is a
+      # no-op. These steps use the key decrypted above.
+      - name: Find the previous Play production rollout
+        id: previousRollout
         if: ${{ inputs.SHOULD_DEPLOY_PRODUCTION }}
-        run: node scripts/play.mjs ramp --complete --yes
+        run: |
+          rollout="$RUNNER_TEMP/previous-rollout.json"
+          node scripts/play.mjs rollout --json > "$rollout"
+          cat "$rollout"
+          if [ "$(jq -r '.status // empty' "$rollout")" != 'inProgress' ]; then
+            echo 'No rollout in progress on production: nothing to complete.'
+            exit 0
+          fi
+          {
+            echo "CODE=$(jq -r '.versionCode' "$rollout")"
+            echo "VERSION=$(jq -r '.version // .versionCode' "$rollout")"
+            echo "SHARE=$(jq -r '(.userFraction // 0) * 100 | round' "$rollout")"
+          } >> "$GITHUB_OUTPUT"
+
+      # Never fails the deploy: without a verdict the rollout is completed.
+      - name: Ask Crashlytics whether the previous rollout may complete
+        id: rolloutGate
+        if: ${{ steps.previousRollout.outputs.CODE != '' }}
+        continue-on-error: true
+        run: |
+          report="$RUNNER_TEMP/rollout-gate.md"
+          exit_code=0
+          node scripts/crashlytics.mjs gate --platform android --version "$CODE" --report "$report" || exit_code=$?
+          # A pass counts only with a verdict to show for it.
+          if [ "$exit_code" = 0 ] && [ ! -s "$report" ]; then
+            exit_code=1
+          fi
+          case "$exit_code" in
+            0) verdict=pass ;;
+            2) verdict=block ;;
+            *) verdict=unreadable ;;
+          esac
+          echo "VERDICT=$verdict" >> "$GITHUB_OUTPUT"
+          if [ "$verdict" = 'unreadable' ]; then
+            echo "::warning title=Rollout gate::Crashlytics could not be read, so the rollout of $VERSION is completed without its answer. See the log of this step."
+            echo "**Rollout gate: Crashlytics could not be read.** The rollout of $VERSION is completed without its answer." >> "$GITHUB_STEP_SUMMARY"
+          else
+            cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$verdict" = 'block' ]; then
+            echo "::warning title=Rollout gate::Crashlytics blocked the rollout of $VERSION. It stays at ${SHARE}% and this deploy replaces it."
+          fi
+        env:
+          CODE: ${{ steps.previousRollout.outputs.CODE }}
+          VERSION: ${{ steps.previousRollout.outputs.VERSION }}
+          SHARE: ${{ steps.previousRollout.outputs.SHARE }}
+          CRASHLYTICS_KEY_JSON: android/app/android-fastlane-json-key.json
+
+      - name: Complete the previous Play production rollout
+        if: ${{ steps.previousRollout.outputs.CODE != '' && steps.rolloutGate.outputs.VERDICT != 'block' }}
+        run: node scripts/play.mjs ramp --complete --version-code "$CODE" --yes
+        env:
+          CODE: ${{ steps.previousRollout.outputs.CODE }}
+
+      # The bumper's title, so a later night comments on this issue instead of
+      # opening a second one. The report names Crashlytics issues by id and link
+      # only: this repository is public. The next deploy checklist lists the
+      # blocker. Never fails the deploy.
+      - name: Open a deploy blocker for the rollout left incomplete
+        if: ${{ steps.rolloutGate.outputs.VERDICT == 'block' }}
+        continue-on-error: true
+        run: |
+          title="Crashlytics blocked the Android rollout of $VERSION"
+          body="$RUNNER_TEMP/rollout-blocker.md"
+          {
+            printf 'The production deploy of %s left this rollout at %s%% instead of completing it, and replaces it with the new release.\n\n' "$NEW_VERSION" "$SHARE"
+            cat "$RUNNER_TEMP/rollout-gate.md"
+            # shellcheck disable=SC2016  # Markdown backticks, meant literally
+            printf '\n**Check whether %s has the fix.** The gate blocks only on a crash first seen in the release that is rolling out, so the nightly ramp of a later release does not stop for this one. Without the fix, halt the new rollout: `node scripts/play.mjs halt --yes`.\n' "$NEW_VERSION"
+            printf '\n**To accept the crash:** mute its issue in Crashlytics and close this issue.\n'
+            printf '\nRun: %s\n' "$RUN_URL"
+          } > "$body"
+          open=$(gh issue list --label DeployBlockerCash --state open --limit 100 --json number,title) || open='[]'
+          number=$(jq -r --arg title "$title" 'map(select(.title == $title))[0].number // empty' <<< "$open")
+          if [ -n "$number" ]; then
+            url=$(gh issue comment "$number" --body-file "$body") || url=''
+          else
+            url=$(gh issue create --title "$title" --label DeployBlockerCash --body-file "$body") || url=''
+          fi
+          # Announced even without an issue, and then with this run's link.
+          jq -n --arg content "⚠️ Crashlytics blocked the Android rollout of $VERSION. The production deploy of $NEW_VERSION left it at ${SHARE}% and replaces it: ${url:-$RUN_URL}" '{content: $content}' \
+            | curl -s -X POST "$DISCORD_WEBHOOK_URL" -H 'Content-Type: application/json' -d @-
+          if [ -z "$url" ]; then
+            echo '::error::The deploy blocker could not be opened. Open it by hand from the gate report in the run summary.'
+            exit 1
+          fi
+          echo "$url"
+        env:
+          VERSION: ${{ steps.previousRollout.outputs.VERSION }}
+          SHARE: ${{ steps.previousRollout.outputs.SHARE }}
+          NEW_VERSION: ${{ inputs.APP_VERSION }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GH_TOKEN: ${{ secrets.KIROKU_ADMIN_TOKEN }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
       - name: Upload Android build to Google Play
         uses: nick-fields/retry@3f757583fb1b1f940bc8ef4bf4734c8dc02a5847
