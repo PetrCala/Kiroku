@@ -2,7 +2,7 @@ import {Linking, View} from 'react-native';
 import {WebView} from 'react-native-webview';
 import Navigation from '@libs/Navigation/Navigation';
 import ScreenWrapper from '@components/ScreenWrapper';
-import CONST from '@src/CONST';
+import LegalUrlUtils from '@libs/LegalUrlUtils';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import {useState} from 'react';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -15,7 +15,7 @@ import type WebViewRequest from '@libs/WebView/types';
 function PrivacyPolicyScreen() {
   const styles = useThemeStyles();
   const {isOnline} = useUserConnection();
-  const {translate} = useLocalize();
+  const {translate, preferredLocale} = useLocalize();
   const loadingText = translate('settingsScreen.termsOfServiceScreen.loading');
   const [isLoading, setIsLoading] = useState(false);
 
@@ -41,7 +41,9 @@ function PrivacyPolicyScreen() {
           ) : (
             <WebView
               originWhitelist={['*']}
-              source={{uri: CONST.PRIVACY_URL}}
+              source={{
+                uri: LegalUrlUtils.getLegalPageUrl(preferredLocale, 'privacy'),
+              }}
               onShouldStartLoadWithRequest={handleStartLoadWithRequest}
               style={styles.flex1}
               onLoadEnd={() => setIsLoading(false)}

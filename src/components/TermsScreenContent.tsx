@@ -4,7 +4,7 @@ import {View} from 'react-native';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import * as ErrorUtils from '@libs/ErrorUtils';
-import CONST from '@src/CONST';
+import LegalUrlUtils from '@libs/LegalUrlUtils';
 import Button from './Button';
 import CheckboxWithLabel from './CheckboxWithLabel';
 import SafeAreaConsumer from './SafeAreaConsumer';
@@ -36,7 +36,7 @@ function TermsScreenContent({
   fillContainer = false,
 }: TermsScreenContentProps) {
   const styles = useThemeStyles();
-  const {translate} = useLocalize();
+  const {translate, preferredLocale} = useLocalize();
   const [isChecked, setIsChecked] = useState(false);
   const [errorText, setErrorText] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -76,10 +76,16 @@ function TermsScreenContent({
       <Text style={[styles.mv4, styles.textNormal]}>
         {description ?? translate('agreeToTerms.description')}
       </Text>
-      <TextLink style={linkStyles} href={CONST.TERMS_URL} forceExternal>
+      <TextLink
+        style={linkStyles}
+        href={LegalUrlUtils.getLegalPageUrl(preferredLocale, 'terms')}
+        forceExternal>
         {translate('common.termsOfService')}
       </TextLink>
-      <TextLink style={linkStyles} href={CONST.PRIVACY_URL} forceExternal>
+      <TextLink
+        style={linkStyles}
+        href={LegalUrlUtils.getLegalPageUrl(preferredLocale, 'privacy')}
+        forceExternal>
         {translate('common.privacyPolicy')}
       </TextLink>
     </>
