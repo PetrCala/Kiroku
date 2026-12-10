@@ -1,5 +1,6 @@
 import React, {useCallback, useState} from 'react';
-import {Alert, View} from 'react-native';
+import {View} from 'react-native';
+import showAlert from '@components/Alert';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import Navigation from '@libs/Navigation/Navigation';
 import ScreenWrapper from '@components/ScreenWrapper';
@@ -73,7 +74,7 @@ function CustomColorPaletteScreen() {
       })
       .catch(error => {
         const errorMessage = error instanceof Error ? error.message : '';
-        Alert.alert(translate('preferencesScreen.error.save'), errorMessage);
+        showAlert(translate('preferencesScreen.error.save'), errorMessage);
       })
       .finally(() => setSaving(false));
   }, [draft, translate]);

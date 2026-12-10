@@ -60,7 +60,8 @@ import {differenceInCalendarDays} from 'date-fns';
 import {toZonedTime} from 'date-fns-tz';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import type {ValueOf} from 'type-fest';
-import {Alert, InteractionManager} from 'react-native';
+import {InteractionManager} from 'react-native';
+import showAlert from '@components/Alert';
 import * as PersistedRequests from './PersistedRequests';
 import {sendSessionOp} from './SessionOps';
 
@@ -1951,7 +1952,7 @@ async function setIsCreatingNewSession(val: boolean): Promise<void> {
  */
 function navigateToOngoingSessionScreen(): void {
   if (!ongoingSessionData?.id) {
-    Alert.alert(Localize.translateLocal('drinkingSession.error.missingId'));
+    showAlert(Localize.translateLocal('drinkingSession.error.missingId'));
     return;
   }
   Navigation.navigate(

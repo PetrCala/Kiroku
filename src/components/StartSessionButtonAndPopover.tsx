@@ -10,7 +10,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {Alert, View} from 'react-native';
+import {View} from 'react-native';
+import showAlert from '@components/Alert';
 import {useOnyx} from 'react-native-onyx';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import * as DS from '@userActions/DrinkingSession';
@@ -81,7 +82,7 @@ function StartSessionButtonAndPopover(
   const isSessionDataLoaded = drinkingSessionData !== undefined;
 
   const showSessionsUnavailableAlert = (): void => {
-    Alert.alert(
+    showAlert(
       translate('startSession.unavailableTitle'),
       translate('startSession.unavailableMessage'),
     );

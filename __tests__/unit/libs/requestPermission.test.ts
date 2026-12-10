@@ -6,12 +6,16 @@
  * mocked in __mocks__/react-native-permissions.ts; getPlatform is pinned to iOS
  * and react-native is reduced to the surface the helper touches.
  */
-import {Alert} from 'react-native';
 import {RESULTS, requestNotifications} from 'react-native-permissions';
+import showAlert from '@components/Alert';
 import requestPermission from '@libs/Permissions/requestPermission';
 
+jest.mock('@components/Alert', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
 jest.mock('react-native', () => ({
-  Alert: {alert: jest.fn()},
   Linking: {openSettings: jest.fn()},
   Platform: {OS: 'ios', Version: '18.0'},
   PermissionsAndroid: {
@@ -40,7 +44,7 @@ jest.mock('@libs/Localize', () => ({
   translateLocal: jest.fn((key: string) => key),
 }));
 
-const mockAlert = Alert.alert as jest.Mock;
+const mockAlert = showAlert as jest.Mock;
 const mockRequestNotifications = requestNotifications as jest.Mock;
 
 describe('requestPermission on iOS', () => {

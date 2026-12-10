@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
-import {Alert, View} from 'react-native';
+import {View} from 'react-native';
+import showAlert from '@components/Alert';
 import Button from '@components/Button';
 import UploadImagePopup from '@components/Popups/UploadImagePopup';
 import useLocalize from '@hooks/useLocalize';
@@ -189,7 +190,7 @@ function UploadImageComponent({
     // queue can't defer or replay. Guard up front rather than letting the user
     // pick an image and watch the upload fail.
     if (isOffline) {
-      Alert.alert(
+      showAlert(
         translate('common.youAppearToBeOffline'),
         translate('common.thisFeatureRequiresInternet'),
       );

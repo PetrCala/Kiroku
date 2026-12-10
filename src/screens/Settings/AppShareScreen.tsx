@@ -4,7 +4,8 @@ import type {SettingsNavigatorParamList} from '@libs/Navigation/types';
 import type {StackScreenProps} from '@react-navigation/stack';
 import type SCREENS from '@src/SCREENS';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
-import {Alert, Image, View} from 'react-native';
+import {Image, View} from 'react-native';
+import showAlert from '@components/Alert';
 import type {StyleProp, ViewStyle} from 'react-native';
 import CONST from '@src/CONST';
 import {copyToClipboard} from '@libs/StringUtilsKiroku';
@@ -56,7 +57,7 @@ function AppShareScreen({route}: AppShareScreenProps) {
     try {
       copyToClipboard(CONST.APP_DOWNLOAD_LINK, true, successTitle, successText);
     } catch (error) {
-      Alert.alert(translate('appShareScreen.error.copy'));
+      showAlert(translate('appShareScreen.error.copy'));
     }
   }, [translate]);
 

@@ -34,6 +34,7 @@ const restrictedImportPaths = [
   {
     name: 'react-native',
     importNames: [
+      'Alert',
       'useWindowDimensions',
       'StatusBar',
       'TouchableOpacity',
@@ -46,6 +47,7 @@ const restrictedImportPaths = [
     ],
     message: [
       '',
+      "For 'Alert', please use '@components/Alert' instead. 'Alert.alert' does nothing on web.",
       "For 'useWindowDimensions', please use '@src/hooks/useWindowDimensions' instead.",
       "For 'TouchableOpacity', 'TouchableWithoutFeedback', 'TouchableNativeFeedback', 'TouchableHighlight', 'Pressable', please use 'PressableWithFeedback' and/or 'PressableWithoutFeedback' from '@components/Pressable' instead.",
       "For 'StatusBar', please use '@libs/StatusBar' instead.",

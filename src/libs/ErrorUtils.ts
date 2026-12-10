@@ -1,4 +1,4 @@
-import {Alert} from 'react-native';
+import showAlert from '@components/Alert';
 import mapValues from 'lodash/mapValues';
 import type {OnyxEntry} from 'react-native-onyx';
 import type {TranslationPaths} from '@src/languages/types';
@@ -63,7 +63,7 @@ function getAppError(errorKey?: ErrorKey, error?: unknown): AppError {
  */
 function raiseAlert(errorKey?: ErrorKey, error?: unknown): void {
   const appError = getAppError(errorKey, error);
-  Alert.alert(appError.title, appError.message);
+  showAlert(appError.title, appError.message);
 }
 
 /**

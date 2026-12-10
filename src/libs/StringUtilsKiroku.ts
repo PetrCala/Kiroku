@@ -1,7 +1,7 @@
 import CONST from '@src/CONST';
 import Clipboard from '@react-native-clipboard/clipboard';
 import seedrandom from 'seedrandom';
-import {Alert} from 'react-native';
+import showAlert from '@components/Alert';
 import * as Localize from './Localize';
 
 /**
@@ -131,7 +131,7 @@ const copyToClipboard = (
 
   Clipboard.setString(text);
   if (alert) {
-    Alert.alert(title, message);
+    showAlert(title, message);
   }
 };
 

@@ -1,7 +1,8 @@
 import {endOfDay} from 'date-fns';
 import {toZonedTime} from 'date-fns-tz';
 import React, {useMemo, useState} from 'react';
-import {Alert, View} from 'react-native';
+import {View} from 'react-native';
+import showAlert from '@components/Alert';
 import BottomActionBar from '@components/BottomActionBar';
 import Button from '@components/Button';
 import Calendar from '@components/DateSelectorModal/Calendar';
@@ -83,7 +84,7 @@ function SesssionDateScreen({route}: SessionDateScreenProps) {
   const onConfirm = () => {
     (async () => {
       if (!user || !session) {
-        Alert.alert(translate('sessionDateScreen.error.load'));
+        showAlert(translate('sessionDateScreen.error.load'));
         return;
       }
       await DS.updateSessionDate(sessionId, session, selectedDate);

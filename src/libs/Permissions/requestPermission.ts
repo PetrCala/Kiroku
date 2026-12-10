@@ -1,5 +1,6 @@
 import type {Permission, Rationale, PermissionStatus} from 'react-native';
-import {Alert, Platform, PermissionsAndroid, Linking} from 'react-native';
+import {Platform, PermissionsAndroid, Linking} from 'react-native';
+import showAlert from '@components/Alert';
 import type {
   Permission as RNPermission,
   PermissionStatus as RNPermissionStatus,
@@ -140,7 +141,7 @@ const requestPermission = async (
   if (!isGranted && shouldAlertOnDenial) {
     const restrictedAccess = permissionIsDenied(status);
     if (restrictedAccess) {
-      Alert.alert(
+      showAlert(
         Localize.translateLocal('permissions.permissionDenied'),
         Localize.translateLocal('permissions.appNeedsAccess'),
         [
@@ -152,7 +153,7 @@ const requestPermission = async (
         ],
       );
     } else {
-      Alert.alert(
+      showAlert(
         Localize.translateLocal('permissions.permissionDenied'),
         Localize.translateLocal('permissions.youNeedToGrantPermission'),
       );
