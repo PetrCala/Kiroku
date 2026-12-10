@@ -8,4 +8,4 @@
 
 "NSLocationWhenInUseUsageDescription" = "Kiroku může ke každému drinku v živé relaci připojit vaši aktuální polohu, abyste později viděli, kde jste ho zaznamenali. Záznam polohy je ve výchozím nastavení vypnutý a probíhá jen během otevřené živé relace, když máte v aplikaci zapnutou příslušnou předvolbu.";
 
-"NSPhotoLibraryUsageDescription" = "Kiroku potřebuje přístup k vašim fotografiím, abyste si mohli vybrat profilový obrázek.";
+"NSPhotoLibraryUsageDescription" = "Kiroku potřebuje přístup k vašim fotografiím, abyste si mohli vybrat profilový obrázek a přidávat fotografie do svých relací.";
