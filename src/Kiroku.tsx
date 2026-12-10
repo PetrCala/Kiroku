@@ -7,7 +7,7 @@ import React, {
   useState,
 } from 'react';
 import type {NativeEventSubscription} from 'react-native';
-import {AppState, Linking, Platform, StyleSheet, View} from 'react-native';
+import {AppState, Platform, StyleSheet, View} from 'react-native';
 import Onyx, {useOnyx} from 'react-native-onyx';
 import {useFirebase} from '@context/global/FirebaseContext';
 import SplashScreenStateContext from '@context/global/SplashScreenStateContext';
@@ -71,10 +71,8 @@ function Kiroku() {
   const {splashScreenState, setIsLogoHandoffActive} = useContext(
     SplashScreenStateContext,
   );
-  const [lastVisitedPath] = useOnyx(ONYXKEYS.LAST_VISITED_PATH);
   const [lastRoute] = useOnyx(ONYXKEYS.LAST_ROUTE);
   const [loadingText] = useOnyx(ONYXKEYS.APP_LOADING_TEXT);
-  const [initialUrl, setInitialUrl] = useState<string | null>(null);
   const [hasCheckedAutoLogin] = useOnyx(ONYXKEYS.HAS_CHECKED_AUTO_LOGIN);
   const [preferredTheme, preferredThemeMetadata] = useOnyx(
     ONYXKEYS.PREFERRED_THEME,
@@ -116,7 +114,6 @@ function Kiroku() {
       updateRequired,
       updateAvailable,
       preferredTheme,
-      lastVisitedPath,
     }),
     [
       hasCheckedAutoLogin,
@@ -125,7 +122,6 @@ function Kiroku() {
       updateRequired,
       updateAvailable,
       preferredTheme,
-      lastVisitedPath,
     ],
   );
   const {
@@ -271,17 +267,6 @@ function Kiroku() {
       initializeClient,
     );
 
-    // If the app is opened from a deep link, get the session ID (if exists) from the deep link and navigate to the session
-    Linking.getInitialURL().then(url => {
-      setInitialUrl(url);
-      // DrinkingSession.openSessionFromDeepLink(url ?? '');// Report.openReportFromDeepLink
-    });
-
-    // Open ession from a deep link (only mobile native)
-    // Linking.addEventListener('url', state => {
-    //   // DrinkingSession.openSessionFromDeepLink(state.url); // Report.openReportFromDeepLink
-    // });
-
     return () => {
       if (!appStateChangeListener.current) {
         return;
@@ -345,8 +330,6 @@ function Kiroku() {
           <NavigationRoot
             onReady={setNavigationReady}
             authenticated={isAuthenticated}
-            lastVisitedPath={lastVisitedPath as Route}
-            initialUrl={initialUrl}
           />
           {/*
             Dev-only floating button that opens the Test Tools modal. Painted
