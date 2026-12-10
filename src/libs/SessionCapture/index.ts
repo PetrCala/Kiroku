@@ -3,6 +3,7 @@ import {rankDrinkKeys} from '@libs/DrinkRanking';
 import type {DrinkProfile} from '@libs/DrinkRanking/types';
 import {
   getDefaultServing,
+  getDrinkServings,
   getEntryServing,
   getSessionEntries,
   isSameServing,
@@ -16,6 +17,8 @@ import type {DrinkingSession, DrinkKey} from '@src/types/onyx';
  * one tap further, behind it.
  */
 const USUAL_DRINK_COUNT = 4;
+
+const MINUTE_MS = 60_000;
 
 /** A drink the capture bar can log in one tap: a type and the serving it adds. */
 type QuickAddDrink = {
@@ -146,9 +149,48 @@ function getServingLabelParams(serving: DrinkServing): {
   return {ml: serving.ml, abv: Math.round(serving.abv * 1000) / 10};
 }
 
+/**
+ * The servings a logged drink can be switched to: its type's presets, and its
+ * own serving in front when no preset matches it (typed on another device, or
+ * a preset that has since changed), so opening the drink never shows it as
+ * something it is not.
+ */
+function getServingChoices(
+  entry: Pick<SessionEntryWithId, 'key' | 'volume_ml' | 'abv'>,
+): DrinkServing[] {
+  const choices = getDrinkServings(entry.key);
+  const current = getEntryServing(entry);
+  if (current && !choices.some(choice => isSameServing(choice, current))) {
+    choices.unshift(current);
+  }
+  return choices;
+}
+
+/**
+ * How many minutes before it was logged a drink happened, to the minute. 0 for
+ * a drink logged as it was had; 30 for one added "30 min ago". An add stamps
+ * the two times a few milliseconds apart, hence the rounding.
+ */
+function getMinutesBeforeLogged(
+  entry: Pick<SessionEntryWithId, 'ts' | 'created_at'>,
+): number {
+  return Math.round((entry.created_at - entry.ts) / MINUTE_MS);
+}
+
+/** The time of a drink that happened `minutes` before it was logged. */
+function getTimeBeforeLogged(
+  entry: Pick<SessionEntryWithId, 'created_at'>,
+  minutes: number,
+): number {
+  return entry.created_at - minutes * MINUTE_MS;
+}
+
 export {
   USUAL_DRINK_COUNT,
   getLatestEntry,
+  getMinutesBeforeLogged,
+  getServingChoices,
+  getTimeBeforeLogged,
   getQuickAddServing,
   getSameAgainDrink,
   getServingLabelParams,

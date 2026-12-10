@@ -130,6 +130,61 @@ export class SessionPage {
     return this.page.getByTestId(`all-drinks-when-${index}`);
   }
 
+  // --- Drink list (`SessionDrinkList`) and the sheet a drink opens ---------
+
+  // One row per logged drink, oldest first.
+  drinkRows(): Locator {
+    return this.page.getByTestId(/^timeline-entry-/);
+  }
+
+  // The sheet a tapped drink opens (`DrinkSheet`). Its choices are
+  // `drink-sheet-serving-<i>`, `drink-sheet-when-<i>` and
+  // `drink-sheet-count-<n>`; each applies as it is tapped.
+  drinkSheet(): Locator {
+    return this.page.getByTestId('drink-sheet');
+  }
+
+  drinkSheetChoice(kind: 'serving' | 'when' | 'count', value: number): Locator {
+    return this.page.getByTestId(`drink-sheet-${kind}-${value}`);
+  }
+
+  drinkSheetRemoveButton(): Locator {
+    return this.page.getByTestId('drink-sheet-remove');
+  }
+
+  drinkSheetDoneButton(): Locator {
+    return this.page.getByTestId('drink-sheet-done');
+  }
+
+  // The undo offer that follows a removal (`RemovedDrinkToast`).
+  removedDrinkToast(): Locator {
+    return this.page.getByTestId('removed-drink-toast');
+  }
+
+  undoRemoveButton(): Locator {
+    return this.page.getByTestId('removed-drink-undo');
+  }
+
+  /**
+   * Drag a drink row left by `distance` px and let go, the way a thumb swipes
+   * it. Past the row's threshold this removes the drink.
+   */
+  async swipeRowLeft(row: Locator, distance = 220): Promise<void> {
+    const box = await row.boundingBox();
+    if (!box) {
+      throw new Error('The row to swipe is not on screen');
+    }
+    const y = box.y + box.height / 2;
+    const startX = box.x + box.width - 40;
+    const steps = 12;
+    await this.page.mouse.move(startX, y);
+    await this.page.mouse.down();
+    for (let step = 1; step <= steps; step++) {
+      await this.page.mouse.move(startX - (distance * step) / steps, y);
+    }
+    await this.page.mouse.up();
+  }
+
   // Same button for both wordings: "End session" (live) / "Save Session" (a
   // saved session being edited). On the capture screen it sits in the header
   // and reads "End" / "Save"; its accessible name is unchanged.

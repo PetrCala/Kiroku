@@ -1230,10 +1230,10 @@ const CONST = {
       LINK: 'link',
       CODE: 'code',
     },
-    // How long after a drink is logged the undo affordance stays up. Long
-    // enough to catch a mis-tap, short enough that it cannot be mistaken for
-    // a permanent control.
-    UNDO_WINDOW_MS: 8000,
+    // How long after a drink is removed the undo offer stays up. Long enough
+    // to catch a slip, short enough that it cannot be mistaken for a
+    // permanent control.
+    UNDO_WINDOW_MS: 5000,
     // How many minutes back the capture UI offers for a retro-add ("this beer
     // was 20 minutes ago"). 0 is "just now"; anything else goes in through the
     // per-entry edit.

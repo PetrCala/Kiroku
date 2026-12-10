@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useMemo, useRef} from 'react';
+import React, {useCallback, useState, useEffect, useMemo, useRef} from 'react';
 import type {ComponentRef} from 'react';
 import {BackHandler, View} from 'react-native';
 import {useFirebase} from '@context/global/FirebaseContext';
@@ -6,6 +6,8 @@ import * as DS from '@userActions/DrinkingSession';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import Text from '@components/Text';
 import type {DrinkingSession} from '@src/types/onyx';
+import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
+import type {SessionEntryWithId} from '@libs/SessionEntries';
 import DrinkTypesView from '@components/DrinkTypesView';
 import ElapsedTime from '@components/ElapsedTime';
 import SessionDetailsWindow from '@components/SessionDetailsWindow';
@@ -43,9 +45,8 @@ import CaptureBar from './CaptureBar';
 import SessionHeader from './SessionHeader';
 import SessionMenuSheet from './SessionMenuSheet';
 import SessionSummaryRow from './SessionSummaryRow';
-import SessionTimeline from './SessionTimeline';
-import UndoDrinkBanner from './UndoDrinkBanner';
-import type {UndoTarget} from './UndoDrinkBanner';
+import RemovedDrinkToast from './RemovedDrinkToast';
+import SessionDrinkList from './SessionDrinkList';
 import type DrinkingSessionWindowProps from './types';
 
 function DrinkingSessionWindow({
@@ -72,14 +73,38 @@ function DrinkingSessionWindow({
     useState<boolean>(false);
   const [shouldShowLeaveConfirmation, setShouldShowLeaveConfirmation] =
     useState(false);
-  // The drink just added, while the undo offer is up.
-  const [undoTarget, setUndoTarget] = useState<UndoTarget | null>(null);
+  // The drink just added, which the list marks as its row appears, and the
+  // drink just removed, while the offer to put it back is up.
+  const [highlightedEntryId, setHighlightedEntryId] =
+    useState<SessionEntryId | null>(null);
+  const [removedDrink, setRemovedDrink] = useState<SessionEntryWithId | null>(
+    null,
+  );
   const [isMenuVisible, setIsMenuVisible] = useState(false);
   // The drink list keeps its newest drink in view: on opening, and after each
   // drink the capture bar adds. It does not jump on its own otherwise, so an
   // edit further up stays where the user is looking.
   const drinkListRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const shouldScrollToNewestRef = useRef(true);
+  // There is no op that revives a removed drink, so undo logs it again: same
+  // type, serving, count and time, under a new id. It goes through the action
+  // directly, not `useAddDrinks`, which would tag an old drink with where the
+  // user is standing now.
+  const restoreDrink = (entry: SessionEntryWithId) => {
+    const restored = DS.addSessionEntry(sessionId, {
+      drinkKey: entry.key,
+      amount: entry.count,
+      drinksToUnits: preferences?.drinks_to_units,
+      ts: entry.ts,
+      volume_ml: entry.volume_ml,
+      abv: entry.abv,
+    });
+    setRemovedDrink(null);
+    if (restored) {
+      setHighlightedEntryId(restored.entryId);
+    }
+  };
+  const dismissRemovedDrink = useCallback(() => setRemovedDrink(null), []);
   const scrollToNewestDrink = () => {
     if (!shouldScrollToNewestRef.current) {
       return;
@@ -288,20 +313,27 @@ function DrinkingSessionWindow({
         />
         {/* The middle of the screen is the session's drinks and nothing
             else, newest at the bottom, next to the buttons that add them. */}
-        <ScrollView
-          ref={drinkListRef}
-          contentContainerStyle={[styles.w100, styles.flexGrow1]}
-          onContentSizeChange={scrollToNewestDrink}>
-          <SessionTimeline session={session} />
-        </ScrollView>
-        <UndoDrinkBanner
-          target={undoTarget}
-          onUndo={target => {
-            DS.removeSessionEntry(sessionId, target.entryId);
-            setUndoTarget(null);
-          }}
-          onExpire={() => setUndoTarget(null)}
-        />
+        <View style={styles.flex1}>
+          <ScrollView
+            ref={drinkListRef}
+            contentContainerStyle={[
+              styles.w100,
+              styles.flexGrow1,
+              styles.justifyContentEnd,
+            ]}
+            onContentSizeChange={scrollToNewestDrink}>
+            <SessionDrinkList
+              session={session}
+              highlightedEntryId={highlightedEntryId}
+              onDrinkRemoved={setRemovedDrink}
+            />
+          </ScrollView>
+          <RemovedDrinkToast
+            removed={removedDrink}
+            onUndo={restoreDrink}
+            onExpire={dismissRemovedDrink}
+          />
+        </View>
         {/* The legacy bottom bar carried the offline notice; the screen opts
             out of the wrapper's own, so it has to keep one. */}
         <OfflineIndicator />
@@ -309,7 +341,7 @@ function DrinkingSessionWindow({
           session={session}
           onDrinkAdded={added => {
             shouldScrollToNewestRef.current = true;
-            setUndoTarget(added);
+            setHighlightedEntryId(added.entryId);
           }}
         />
         <SessionMenuSheet

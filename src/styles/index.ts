@@ -924,14 +924,6 @@ const styles = (theme: ThemeColors) =>
       ...spacing.mh3,
     },
 
-    // The session timeline's leading time column. Fixed width so the drink
-    // names line up down the list instead of stepping in and out with the
-    // width of "9:05" against "11:47".
-    timelineEntryTime: {
-      width: 44,
-      ...spacing.mr1,
-    },
-
     drinkTypesViewIconContainer: {
       alignItems: 'center',
       justifyContent: 'center',
@@ -1615,6 +1607,131 @@ const styles = (theme: ThemeColors) =>
       lineHeight: 14,
       color: theme.textSupporting,
       fontVariant: ['tabular-nums'],
+    },
+
+    // The second line of a choice that has one (a serving's strength).
+    captureChipDetail: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE,
+      fontSize: variables.fontSizeSmall,
+      lineHeight: 14,
+      textAlign: 'center',
+      color: theme.textSupporting,
+      fontVariant: ['tabular-nums'],
+    },
+
+    // One drink in the session screen's list: when, what, and a way in.
+    sessionDrinkRow: {
+      minHeight: 52,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 4,
+      paddingLeft: 16,
+      paddingRight: 12,
+    },
+
+    // Fixed width, so the drink names line up down the list instead of
+    // stepping in and out with the width of "9:05" against "11:47".
+    sessionDrinkRowTime: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE,
+      width: 44,
+      fontSize: variables.fontSizeLabel,
+      color: theme.textSupporting,
+      fontVariant: ['tabular-nums'],
+    },
+
+    sessionDrinkRowIcon: {
+      width: 28,
+      alignItems: 'center',
+    },
+
+    sessionDrinkRowName: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeNormal,
+      lineHeight: variables.fontSizeNormalHeight,
+      color: theme.text,
+    },
+
+    sessionDrinkRowDetail: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE,
+      fontSize: variables.fontSizeLabel,
+      lineHeight: 17,
+      color: theme.textSupporting,
+      fontVariant: ['tabular-nums'],
+    },
+
+    // A row that is removed by swiping it left: the strip it uncovers, the
+    // part that slides, and the wash that marks a row as just added.
+    swipeRow: {
+      overflow: 'hidden',
+    },
+
+    swipeRowStrip: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      alignItems: 'flex-end',
+      justifyContent: 'center',
+      paddingRight: 22,
+      backgroundColor: theme.danger,
+    },
+
+    swipeRowStripText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeLabel,
+      color: theme.textLight,
+    },
+
+    swipeRowContent: {
+      backgroundColor: theme.appBG,
+    },
+
+    swipeRowFlash: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      backgroundColor: theme.success,
+    },
+
+    // The undo offer after a drink is removed. It floats over the bottom of
+    // the drink list in the reverse of the screen's colours.
+    sessionToast: {
+      position: 'absolute',
+      bottom: 10,
+      alignSelf: 'center',
+      maxWidth: '86%',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingLeft: 16,
+      paddingRight: 6,
+      borderRadius: 14,
+      backgroundColor: theme.text,
+      boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+    },
+
+    sessionToastText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      flexShrink: 1,
+      fontSize: variables.fontSizeLabel,
+      color: theme.appBG,
+    },
+
+    sessionToastAction: {
+      minHeight: 44,
+      justifyContent: 'center',
+      paddingHorizontal: 10,
+    },
+
+    sessionToastActionText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeLabel,
+      color: theme.appBG,
+      textDecorationLine: 'underline',
     },
 
     numericSlider: {

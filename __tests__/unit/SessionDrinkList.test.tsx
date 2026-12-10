@@ -1,18 +1,18 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 
 /**
- * The session timeline (Sessions v2 W2 capture UI): every drink in the
- * session, in the order it happened, each row naming the drink it is about.
+ * The session screen's drink list: every drink in the session, in the order
+ * it happened, each row naming the drink it is about.
  *
  * What this pins down is the thing entries buy over `drinks[timestamp]`
  * buckets. A bucket is a count with no identity, so the old UI could only say
  * "4 beers" and let you take one off the end. Here a row knows its own time,
- * serving, source and id, so it can be edited or deleted by name (RFC §4.3,
- * decision 1).
+ * serving, source and id, so a tap opens that drink and a swipe removes that
+ * drink (RFC §4.3, decision 1).
  */
 import React from 'react';
 import {render, screen, fireEvent} from '@testing-library/react-native';
-import SessionTimeline from '@components/DrinkingSessionWindow/SessionTimeline';
+import SessionDrinkList from '@components/DrinkingSessionWindow/SessionDrinkList';
 import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
@@ -23,7 +23,7 @@ jest.mock('@userActions/DrinkingSession', () => ({
   editSessionEntry: jest.fn(),
 }));
 
-// The theme/style hooks reach the whole design system; the timeline only needs
+// The theme/style hooks reach the whole design system; the list only needs
 // style objects to spread, so hand it empty ones.
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
@@ -39,7 +39,7 @@ jest.mock('@hooks/useThemeStyles', () => ({
 
 jest.mock('@hooks/useTheme', () => ({
   __esModule: true,
-  default: () => ({text: '#000000'}),
+  default: () => ({text: '#000000', icon: '#000000'}),
 }));
 
 // Localize is stubbed to the key plus its params, so an assertion can name the
@@ -52,41 +52,6 @@ jest.mock('@hooks/useLocalize', () => ({
   }),
 }));
 
-// The real Button reaches react-native-reanimated, whose native side is not
-// initialized under jest. The timeline only needs something pressable.
-jest.mock('@components/Button', () => {
-  const {Text, TouchableOpacity} = require('react-native') as {
-    Text: React.ComponentType<{children?: React.ReactNode}>;
-    TouchableOpacity: React.ComponentType<{
-      onPress?: () => void;
-      testID?: string;
-      accessibilityLabel?: string;
-      children?: React.ReactNode;
-    }>;
-  };
-  return {
-    __esModule: true,
-    default: ({
-      onPress,
-      testID,
-      accessibilityLabel,
-      text,
-    }: {
-      onPress?: () => void;
-      testID?: string;
-      accessibilityLabel?: string;
-      text?: string;
-    }) => (
-      <TouchableOpacity
-        onPress={onPress}
-        testID={testID}
-        accessibilityLabel={accessibilityLabel}>
-        <Text>{text ?? ''}</Text>
-      </TouchableOpacity>
-    ),
-  };
-});
-
 jest.mock('@components/Icon', () => {
   const {View} = require('react-native') as {
     View: React.ComponentType<{testID?: string}>;
@@ -94,53 +59,86 @@ jest.mock('@components/Icon', () => {
   return {__esModule: true, default: () => <View testID="drink-icon" />};
 });
 
-// PopoverMenu drags in the modal/measurement stack. Render its items inline so
-// a test can press one; the menu's own behaviour is not what is under test.
-jest.mock('@components/PopoverMenu', () => {
-  const {Text, TouchableOpacity, View} = require('react-native') as {
-    Text: React.ComponentType<{children?: React.ReactNode}>;
+// The real row is a gesture on an animated view, neither of which runs under
+// jest. Stand in a row that can be pressed, plus a button that does what a
+// completed swipe does.
+jest.mock('@components/DrinkingSessionWindow/SwipeToRemoveRow', () => {
+  const {TouchableOpacity, View} = require('react-native') as {
+    TouchableOpacity: React.ComponentType<{
+      onPress?: () => void;
+      testID?: string;
+      accessibilityLabel?: string;
+      accessibilityRole?: string;
+      children?: React.ReactNode;
+    }>;
+    View: React.ComponentType<{testID?: string; children?: React.ReactNode}>;
+  };
+  return {
+    __esModule: true,
+    default: ({
+      onPress,
+      onRemove,
+      shouldFlash,
+      accessibilityLabel,
+      testID,
+      children,
+    }: {
+      onPress: () => void;
+      onRemove: () => void;
+      shouldFlash?: boolean;
+      accessibilityLabel: string;
+      testID?: string;
+      children?: React.ReactNode;
+    }) => (
+      <View>
+        <TouchableOpacity
+          onPress={onPress}
+          testID={testID}
+          accessibilityLabel={accessibilityLabel}>
+          {children}
+        </TouchableOpacity>
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={onRemove}
+          testID={`swipe-${testID}`}
+        />
+        {!!shouldFlash && <View testID={`flash-${testID}`} />}
+      </View>
+    ),
+  };
+});
+
+// The sheet drags in the modal stack. All the list owes it is the right drink
+// and a working Remove.
+jest.mock('@components/DrinkingSessionWindow/DrinkSheet', () => {
+  const {TouchableOpacity, View} = require('react-native') as {
     TouchableOpacity: React.ComponentType<{
       onPress?: () => void;
       testID?: string;
       accessibilityRole?: string;
-      children?: React.ReactNode;
     }>;
-    View: React.ComponentType<{children?: React.ReactNode}>;
+    View: React.ComponentType<{testID?: string; children?: React.ReactNode}>;
   };
   return {
     __esModule: true,
     default: ({
       isVisible,
-      menuItems,
+      entry,
+      onRemove,
     }: {
       isVisible: boolean;
-      menuItems: Array<{text: string; onSelected?: () => void}>;
+      entry?: {id: string};
+      onRemove: (entry: {id: string}) => void;
     }) =>
-      isVisible ? (
-        <View>
-          {menuItems.map(item => (
-            <TouchableOpacity
-              key={item.text}
-              testID={`menu-${item.text}`}
-              accessibilityRole="button"
-              onPress={() => item.onSelected?.()}>
-              <Text>{item.text}</Text>
-            </TouchableOpacity>
-          ))}
+      isVisible && entry ? (
+        <View testID={`sheet-${entry.id}`}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            testID="sheet-remove"
+            onPress={() => onRemove(entry)}
+          />
         </View>
       ) : null,
-  };
-});
-
-jest.mock('@components/DrinkingSessionWindow/EditEntryModal', () => {
-  const {View} = require('react-native') as {
-    View: React.ComponentType<{testID?: string}>;
-  };
-  return {
-    __esModule: true,
-    default: ({entry}: {entry: {id: string}}) => (
-      <View testID={`editing-${entry.id}`} />
-    ),
   };
 });
 
@@ -180,10 +178,10 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-describe('SessionTimeline', () => {
+describe('SessionDrinkList', () => {
   it('lists every live entry oldest first, whatever order the map is in', () => {
     render(
-      <SessionTimeline
+      <SessionDrinkList
         session={session({
           late: drinkEntry({ts: START + 120_000}),
           early: drinkEntry({ts: START}),
@@ -192,8 +190,7 @@ describe('SessionTimeline', () => {
       />,
     );
 
-    // The row ids, not the per-row options buttons that share the prefix.
-    const rows = screen.getAllByTestId(/^timeline-entry-(?!options-)/);
+    const rows = screen.getAllByTestId(/^timeline-entry-/);
     const rowIds = rows.map(row => (row.props as {testID: string}).testID);
     expect(rowIds).toEqual([
       'timeline-entry-early',
@@ -204,7 +201,7 @@ describe('SessionTimeline', () => {
 
   it('leaves tombstones out, and says so when nothing is left', () => {
     render(
-      <SessionTimeline
+      <SessionDrinkList
         session={session({gone: drinkEntry({deleted: true})})}
       />,
     );
@@ -213,7 +210,7 @@ describe('SessionTimeline', () => {
   });
 
   it('shows each entry time on the session timezone, not the device', () => {
-    render(<SessionTimeline session={session({e1: drinkEntry()})} />);
+    render(<SessionDrinkList session={session({e1: drinkEntry()})} />);
     // 20:00 UTC is 21:00 in Prague; a device-local render would show another
     // hour depending on where the test runs.
     expect(screen.getByText('21:00')).toBeTruthy();
@@ -221,20 +218,22 @@ describe('SessionTimeline', () => {
 
   it('points out a watch drink and stays quiet about a phone one', () => {
     render(
-      <SessionTimeline
+      <SessionDrinkList
         session={session({
           fromWatch: drinkEntry({source: CONST.SESSION.ENTRY_SOURCE.WATCH}),
           fromPhone: drinkEntry({ts: START + 60_000}),
         })}
       />,
     );
-    expect(screen.getByTestId('timeline-source-fromWatch')).toBeTruthy();
-    expect(screen.queryByTestId('timeline-source-fromPhone')).toBeNull();
+    expect(
+      screen.getByTestId('timeline-details-fromWatch').props.children,
+    ).toBe('liveSessionScreen.source.watch');
+    expect(screen.queryByTestId('timeline-details-fromPhone')).toBeNull();
   });
 
   it('shows a serving the entry chose and hides one that is the default', () => {
     render(
-      <SessionTimeline
+      <SessionDrinkList
         session={session({
           custom: drinkEntry({volume_ml: 400, abv: 0.07}),
           plain: drinkEntry({ts: START + 60_000}),
@@ -245,16 +244,12 @@ describe('SessionTimeline', () => {
     expect(
       screen.getByText('liveSessionScreen.serving:{"ml":400,"abv":7}'),
     ).toBeTruthy();
-    expect(
-      screen.queryByText(
-        `liveSessionScreen.serving:{"ml":${CONST.DRINK_DEFAULTS.beer.ml},"abv":5}`,
-      ),
-    ).toBeNull();
+    expect(screen.queryByTestId('timeline-details-plain')).toBeNull();
   });
 
   it('shows how many drinks an entry stands for only when it is more than one', () => {
     render(
-      <SessionTimeline
+      <SessionDrinkList
         session={session({
           many: drinkEntry({count: 3}),
           one: drinkEntry({ts: START + 60_000}),
@@ -267,37 +262,65 @@ describe('SessionTimeline', () => {
     expect(screen.queryByText(/entryMultiplier:{"count":1}/)).toBeNull();
   });
 
-  it('deletes the entry whose row was opened, named by its id', () => {
+  it('removes the swiped entry at once, named by its id, and reports it', () => {
+    const onDrinkRemoved = jest.fn();
     render(
-      <SessionTimeline
+      <SessionDrinkList
         session={session({
           older: drinkEntry(),
           newer: drinkEntry({ts: START + 60_000}),
         })}
+        onDrinkRemoved={onDrinkRemoved}
       />,
     );
 
-    fireEvent.press(screen.getByTestId('timeline-entry-options-older'));
-    fireEvent.press(screen.getByTestId('menu-liveSessionScreen.deleteDrink'));
+    fireEvent.press(screen.getByTestId('swipe-timeline-entry-older'));
 
     // The OLDER entry, which "remove from latest" could never have reached.
+    expect(DS.removeSessionEntry).toHaveBeenCalledTimes(1);
     expect(DS.removeSessionEntry).toHaveBeenCalledWith('-Nsession1', 'older');
+    // The caller gets the whole drink, which is what an undo logs again.
+    expect(onDrinkRemoved).toHaveBeenCalledWith(
+      expect.objectContaining({id: 'older', key: 'beer', ts: START}),
+    );
   });
 
-  it('opens the edit modal for the entry whose row was opened', () => {
+  it('opens the sheet for the tapped entry, and its Remove takes that entry out', () => {
+    const onDrinkRemoved = jest.fn();
     render(
-      <SessionTimeline
+      <SessionDrinkList
         session={session({
           older: drinkEntry(),
           newer: drinkEntry({ts: START + 60_000}),
         })}
+        onDrinkRemoved={onDrinkRemoved}
       />,
     );
+    expect(screen.queryByTestId(/^sheet-/)).toBeNull();
 
-    fireEvent.press(screen.getByTestId('timeline-entry-options-newer'));
-    fireEvent.press(screen.getByTestId('menu-liveSessionScreen.editDrink'));
-
-    expect(screen.getByTestId('editing-newer')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('timeline-entry-newer'));
+    expect(screen.getByTestId('sheet-newer')).toBeTruthy();
     expect(DS.removeSessionEntry).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByTestId('sheet-remove'));
+    expect(DS.removeSessionEntry).toHaveBeenCalledWith('-Nsession1', 'newer');
+    expect(onDrinkRemoved).toHaveBeenCalledWith(
+      expect.objectContaining({id: 'newer'}),
+    );
+    expect(screen.queryByTestId('sheet-newer')).toBeNull();
+  });
+
+  it('marks only the drink just added', () => {
+    render(
+      <SessionDrinkList
+        session={session({
+          older: drinkEntry(),
+          newer: drinkEntry({ts: START + 60_000}),
+        })}
+        highlightedEntryId="newer"
+      />,
+    );
+    expect(screen.getByTestId('flash-timeline-entry-newer')).toBeTruthy();
+    expect(screen.queryByTestId('flash-timeline-entry-older')).toBeNull();
   });
 });

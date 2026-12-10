@@ -1624,22 +1624,21 @@ export default {
       `${discardWord} this session...`,
     // Capture (Sessions v2 W2). A drink is one entry with its own time and
     // serving, so the UI can talk about a single drink rather than a count.
-    timeline: 'Timeline',
-    timelineEmpty: 'Drinks you log show up here, oldest first.',
+    noDrinksYet: 'No drinks yet.',
     entryMultiplier: ({count}: EntryCountParams) => `x${count}`,
     entryLabel: ({drink, time}: DrinkAtTimeParams) => `${drink} at ${time}`,
-    entryOptions: ({drink, time}: DrinkAtTimeParams) =>
-      `Options for ${drink} at ${time}`,
-    editDrink: 'Edit drink',
-    deleteDrink: 'Delete drink',
+    // The sheet a logged drink opens. Every choice applies as it is tapped.
+    removeDrink: 'Remove drink',
+    drinkRemoved: ({drink}: DrinkNameParams) => `${drink} removed`,
+    asLogged: 'As logged',
+    minutesEarlier: ({minutes}: MinutesAgoParams) => `${minutes} min earlier`,
+    hoursEarlier: ({hours}: HoursAgoParams) => `${hours} h earlier`,
     servingLabel: 'Serving',
     serving: ({ml, abv}: DrinkServingParams) => `${ml} ml, ${abv}%`,
     whenLabel: 'When',
     justNow: 'Just now',
     minutesAgo: ({minutes}: MinutesAgoParams) => `${minutes} min ago`,
     countLabel: 'How many',
-    timeLabel: 'Time',
-    addedDrink: ({drink}: DrinkNameParams) => `Added ${drink}.`,
     undo: 'Undo',
     sessionTimes: 'Start and end time',
     // The capture bar at the bottom of the session screen. Every button logs
