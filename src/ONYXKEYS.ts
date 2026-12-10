@@ -243,9 +243,6 @@ const ONYXKEYS = {
   ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT:
     'OnyxUpdatesLastUpdateIDAppliedToClient',
 
-  /** Stores last visited path */
-  LAST_VISITED_PATH: 'lastVisitedPath',
-
   /** Stores the route to open after changing app permission from settings */
   LAST_ROUTE: 'lastRoute',
 
@@ -414,7 +411,6 @@ type OnyxValuesMapping = {
   [ONYXKEYS.CONFIG]: OnyxTypes.Config;
   [ONYXKEYS.ONYX_UPDATES_FROM_SERVER]: OnyxTypes.OnyxUpdatesFromServer;
   [ONYXKEYS.ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT]: number;
-  [ONYXKEYS.LAST_VISITED_PATH]: string | undefined;
   [ONYXKEYS.LAST_ROUTE]: string;
   [ONYXKEYS.PENDING_FRIEND_INVITE]: OnyxTypes.PendingFriendInvite;
   [ONYXKEYS.UPDATE_REQUIRED]: boolean;
