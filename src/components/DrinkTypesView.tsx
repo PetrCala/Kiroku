@@ -10,7 +10,7 @@ import useAddDrinks from '@hooks/useAddDrinks';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import CONST from '@src/CONST';
 import useTheme from '@hooks/useTheme';
-import {isSchemaV2Session} from '@libs/SessionEntries';
+import useShouldShowCaptureUI from '@hooks/useShouldShowCaptureUI';
 import AddDrinkModal from './DrinkingSessionWindow/AddDrinkModal';
 import type {UndoTarget} from './DrinkingSessionWindow/UndoDrinkBanner';
 import * as KirokuIcons from './Icon/KirokuIcons';
@@ -32,10 +32,9 @@ function DrinkTypesView({session, onDrinkAdded}: DrinkTypesViewProps) {
   const preferences = useCurrentUserPreferences();
   const styles = useThemeStyles();
   const theme = useTheme();
-  // The serving/retro-add sheet needs entries to write into. A legacy
-  // session's drinks are counts in buckets, with nowhere to put a serving or
-  // a time of their own, so it keeps the plain stepper.
-  const canPickServing = isSchemaV2Session(session);
+  // The serving/retro-add sheet is part of the capture UI. Without it a
+  // session keeps the plain stepper.
+  const canPickServing = useShouldShowCaptureUI(session);
   const [addingDrink, setAddingDrink] = useState<DrinkKey | null>(null);
 
   const handleAddDrinks = useAddDrinks(session);
