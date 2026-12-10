@@ -103,7 +103,7 @@ A push to `staging` deploys https://app-dev.kiroku.cz, and the `Playwright web s
 
 ## One account, one runner
 
-The whole suite signs into a single shared account on the dev backend, which is why the config pins `workers: 1`. The session specs (`session-*`, `sessions-v2-schema`, `live-session-card`, `queue-drop`, `idempotency`) create and delete sessions on it. Two runs at the same time break each other, and the failures look like app bugs: no live card after a reload, a create request that never arrives.
+The whole suite signs into a single shared account on the dev backend, which is why the config pins `workers: 1`. The session specs (`session-*`, `sessions-v2-schema`, `live-session-card`, `queue-drop`, `idempotency`) create and delete sessions on it. Two runs at the same time can break each other, and the failures look like app bugs. Seen once: `live-session-card` found no live card after a reload while the staging smoke was running, and passed 17 times in a row once it had ended.
 
 Before running a session spec, check that nothing else is using the account:
 
