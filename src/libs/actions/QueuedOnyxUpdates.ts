@@ -28,4 +28,14 @@ function isEmpty() {
   return queuedOnyxUpdates.length === 0;
 }
 
-export {queueOnyxUpdates, flushQueue, isEmpty};
+/**
+ * Whether any update still waiting to be applied matches `predicate`. A write
+ * whose answer has arrived has left the request queue, but its success data
+ * waits here until the queue drains, so this is how a caller tells that a
+ * write's effects are not applied yet.
+ */
+function hasQueuedUpdate(predicate: (update: OnyxUpdate) => boolean): boolean {
+  return queuedOnyxUpdates.some(predicate);
+}
+
+export {queueOnyxUpdates, flushQueue, isEmpty, hasQueuedUpdate};
