@@ -36,7 +36,7 @@ An issue appears only if it had events inside the window.
 
 ## Rollout gate
 
-`gate` answers one question: may this build keep rolling out? The nightly Android Rollout Bumper asks it before every step (see [Ramping a staged rollout](philosophies/DEPLOYING.md#ramping-a-staged-rollout)).
+`gate` answers one question: may this build keep rolling out? The nightly Android Rollout Bumper asks it before every step, and the production deploy asks it before completing the previous rollout (see [Ramping a staged rollout](philosophies/DEPLOYING.md#ramping-a-staged-rollout)).
 
 It blocks when an issue:
 
@@ -76,7 +76,7 @@ The script never falls back to the CLI login in a job: it stops if either variab
 
 ### One-time setup for the rollout bumper
 
-The bumper points `CRASHLYTICS_KEY_JSON` at the fastlane key it already uses for Play (`android/app/android-fastlane-json-key.json`), so there is no new account, key or secret. That account needs one role on `alcohol-tracker-db`, where the Crashlytics API is already enabled. Its email is the key's `client_email`, which every bumper run also prints after "Signed in as".
+The bumper and the production deploy point `CRASHLYTICS_KEY_JSON` at the fastlane key they already use for Play (`android/app/android-fastlane-json-key.json`), so there is no new account, key or secret. That account needs one role on `alcohol-tracker-db`, where the Crashlytics API is already enabled. Its email is the key's `client_email`, which every bumper run also prints after "Signed in as".
 
 ```bash
 gcloud projects add-iam-policy-binding alcohol-tracker-db --member="serviceAccount:<client_email>" --role="roles/firebasecrashlytics.viewer" --condition=None
@@ -90,7 +90,7 @@ Then check it. The run summary should show a verdict, not "Crashlytics could not
 gh workflow run androidRolloutBumper.yml -f DRY_RUN=true -f VERSION_CODE=1001000202
 ```
 
-Until the role is granted, the bumper can't read Crashlytics, so it doesn't step a rollout and says so every night.
+Until the role is granted, the bumper can't read Crashlytics, so it doesn't step a rollout and says so every night. The production deploy still completes the previous rollout, with a warning in its run.
 
 ### Quota of the CLI login
 

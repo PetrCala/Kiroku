@@ -26,7 +26,8 @@
  *            Crashlytics has nothing from passes, and the output says so. It
  *            prints issue ids and links, never titles or subtitles, because it
  *            runs in a public repository's logs. The androidRolloutBumper
- *            workflow runs it before each rollout step.
+ *            workflow runs it before each rollout step, and the production
+ *            deploy before it completes the previous rollout.
  *
  * Flags:
  *   --days <n>       window ending now, 1 to 90 (default 7)

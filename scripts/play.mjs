@@ -75,10 +75,10 @@
  *            --complete. The nightly androidRolloutBumper workflow runs this
  *            when Crashlytics allows it, so a `:shipit:` release started at 1%
  *            reaches everyone in a week; the production deploy runs it with
- *            --complete first, so no release is left serving only a slice of
- *            users. A halted rollout is left alone, and no rollout in progress
- *            is not an error. Same edit, validation and dry-run rules as
- *            promote.
+ *            --complete first, unless Crashlytics blocks the rollout, so no
+ *            release is left serving only a slice of users. A halted rollout is
+ *            left alone, and no rollout in progress is not an error. Same edit,
+ *            validation and dry-run rules as promote.
  *   halt     Stop the staged rollout in progress on --track (production by
  *            default): the release gets status halted, so nobody else receives
  *            the build; users who have it keep it. `ramp` leaves it alone
