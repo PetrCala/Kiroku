@@ -130,6 +130,7 @@ function Kiroku() {
   );
   const {
     shouldHideSplash,
+    canDissolveNativeSplash,
     isReady: isBootGateReady,
     markReady,
     markAuth,
@@ -228,9 +229,12 @@ function Kiroku() {
 
   // The gate (`useBootGate`) decides when the splash may go, deadlines
   // included; <SplashScreenHider /> below plays it out. It calls
-  // BootSplash.hide(), which crossDissolves the in-process storyboard subview
-  // over 250ms. That transition also forces iOS to render the React tree
-  // underneath, masking Fabric's incremental mounting cascade.
+  // BootSplash.hide() as soon as the gate allows (`canDissolveNativeSplash`)
+  // and its own logo is in place, which dissolves the native splash (the iOS
+  // storyboard subview, the Android dialog) over 250ms onto the matching JS
+  // overlay. On iOS that transition also forces the React tree underneath to
+  // render, masking Fabric's incremental mounting cascade. The overlay then
+  // covers the app alone until the release.
   const onSplashHide = useCallback(() => {
     onSplashHidden();
     // The logo handoff (if any) is finished once the splash is hidden. Clear
@@ -360,8 +364,8 @@ function Kiroku() {
         Guard layer between NavigationRoot and SplashScreenHider. Hides
         NavigationContainer's white appBG during any frame where
         SplashScreenHider's tree lags first paint. Unmounted as soon as
-        shouldHideSplash flips so the native cross-dissolve in
-        BootSplash.hide() can reveal the real content underneath.
+        shouldHideSplash flips, under the still opaque overlay, so the
+        overlay's exit reveals the real content underneath.
       */}
       {splashScreenState !== CONST.BOOT_SPLASH_STATE.HIDDEN &&
         !shouldHideSplash && (
@@ -370,6 +374,7 @@ function Kiroku() {
       {splashScreenState !== CONST.BOOT_SPLASH_STATE.HIDDEN && (
         <SplashScreenHider
           shouldHideSplash={shouldHideSplash}
+          canDissolveNativeSplash={canDissolveNativeSplash}
           onHide={onSplashHide}
         />
       )}

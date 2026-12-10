@@ -42,6 +42,26 @@
  *   (on web the #splash div swallows every tap, so the app would be visible but
  *   dead). Reported to Crashlytics, as is the stuck-splash log one second
  *   earlier.
+ *
+ * The native dissolve (`canDissolveNativeSplash`, native only):
+ *
+ * The splash on screen is two layers drawn to match pixel for pixel: the native
+ * one (the iOS storyboard subview, the Android BootSplashDialog) and the JS
+ * overlay in SplashScreenHider under it. Swapping the native layer for the
+ * overlay changes nothing visible, so it doesn't have to wait for the gate;
+ * only the overlay's exit, which uncovers the app, does.
+ *
+ * The native layer may dissolve once `navigation` and `theme` are in. Both land
+ * within tens of milliseconds of mount (`navigation` at about 20ms on iOS 1.0.3
+ * staging, long before any screen mounts: the stacks are lazy and wait for
+ * `auth`). So the dissolve runs right after the first commits, and the overlay
+ * alone covers the app for the rest of the boot. `navigation` means
+ * NavigationContainer's first mount, the one that can show its white appBG,
+ * happened under both layers. `theme` means the stored theme's status bar style
+ * is applied before the Android dialog, which owns the system bars while it's
+ * up, hands them to the activity. Neither says the overlay is painted: the
+ * hider checks that itself (its logo is in its native view) before it starts
+ * the dissolve.
  */
 import type {TupleToUnion, ValueOf} from 'type-fest';
 import type {MigrateOnyxResult as MigrationResult} from '@libs/migrateOnyx';
@@ -117,6 +137,14 @@ function getInitialBootGateState(): BootGateState {
 
 function isReady(state: BootGateState, gate: BootGateName): boolean {
   return state.readyAt[gate] !== undefined;
+}
+
+/**
+ * Whether the native splash may dissolve onto the JS overlay. Independent of
+ * the release: the overlay stays up until the gate opens either way.
+ */
+function canDissolveNativeSplash(state: BootGateState): boolean {
+  return isReady(state, 'navigation') && isReady(state, 'theme');
 }
 
 /** All three auth data inputs arrived (the cap doesn't count). */
@@ -290,6 +318,7 @@ export {
   BOOT_GATES,
   bootGateReducer,
   buildBootTimeline,
+  canDissolveNativeSplash,
   getInitialBootGateState,
   getPendingGates,
   isReady,

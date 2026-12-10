@@ -32,6 +32,9 @@ type ImageSVGProps = {
 
   /** The preserveAspectRatio attribute indicates how an element with a viewBox providing a given aspect ratio must fit into a viewport with a different aspect ratio. */
   preserveAspectRatio?: string;
+
+  /** Native only (expo-image): called right after the image is put into its native view. The web variant renders the SVG inline and never calls it. */
+  onDisplay?: () => void;
 };
 
 export default ImageSVGProps;
