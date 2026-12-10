@@ -133,11 +133,11 @@ const CONST = {
     SESSION_OPS: false,
     // New sessions are written as Sessions v2 (RFC §4): `schema_version: 2`, a
     // default name, `visibility`, and drinks as `entries` instead of buckets.
-    // The capture UI (servings, timeline, undo, retro-add) shows only on a
-    // schema 2 session, so this flag is what keeps it out of a release. Off in
-    // shipped builds for the same reason as `SESSION_OPS`, and the two belong
-    // on together: ops can only name a drink that has an id. Old sessions read
-    // through the adapter either way.
+    // The capture UI (servings, timeline, undo, retro-add) needs this flag and
+    // a schema 2 session (`useShouldShowCaptureUI`), since the backfill made
+    // old sessions schema 2 too. Off in shipped builds for the same reason as
+    // `SESSION_OPS`, and the two belong on together: ops can only name a drink
+    // that has an id. Legacy sessions read through the adapter either way.
     SESSIONS_V2_SCHEMA: false,
     // The session feed below the calendar on Home (Sessions v2 RFC §10): the
     // cards, the friends drinking now, and the paged loading of older

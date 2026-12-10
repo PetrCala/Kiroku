@@ -30,7 +30,7 @@ import ScrollView from '@components/ScrollView';
 import Log from '@libs/Log';
 import DateUtils from '@libs/DateUtils';
 import Navigation from '@libs/Navigation/Navigation';
-import {isSchemaV2Session} from '@libs/SessionEntries';
+import useShouldShowCaptureUI from '@hooks/useShouldShowCaptureUI';
 import {getSessionDisplayName} from '@libs/SessionName';
 import ROUTES from '@src/ROUTES';
 import variables from '@styles/variables';
@@ -66,10 +66,10 @@ function DrinkingSessionWindow({
     useState<boolean>(false);
   const [shouldShowLeaveConfirmation, setShouldShowLeaveConfirmation] =
     useState(false);
-  // The drink just added, while the undo offer is up. Entry ids only exist on
-  // a schema 2 session, so undo and the timeline appear together with them.
+  // The drink just added, while the undo offer is up. Undo, the timeline and
+  // time editing are part of the capture UI and appear together.
   const [undoTarget, setUndoTarget] = useState<UndoTarget | null>(null);
-  const hasEntries = isSchemaV2Session(session);
+  const shouldShowCaptureUI = useShouldShowCaptureUI(session);
   const sessionIsLive = session?.ongoing;
   const deleteSessionWording = session.ongoing
     ? translate('common.discard')
@@ -290,7 +290,7 @@ function DrinkingSessionWindow({
         </View>
         <DrinkTypesView
           session={session}
-          onDrinkAdded={hasEntries ? setUndoTarget : undefined}
+          onDrinkAdded={shouldShowCaptureUI ? setUndoTarget : undefined}
         />
         <UndoDrinkBanner
           target={undoTarget}
@@ -312,7 +312,7 @@ function DrinkingSessionWindow({
             {translate('liveSessionScreen.drinksAutoSaved')}
           </Text>
         )}
-        {!!hasEntries && <SessionTimeline session={session} />}
+        {!!shouldShowCaptureUI && <SessionTimeline session={session} />}
         <SessionDetailsWindow
           sessionId={sessionId}
           session={session}
@@ -320,10 +320,9 @@ function DrinkingSessionWindow({
             DS.updateBlackout(session, value)
           }
           shouldAllowDateChange={type !== CONST.SESSION.TYPES.LIVE}
-          // Editing the time of day needs a place to put it, which only a
-          // schema 2 session has (`set_times`); a legacy session keeps the
-          // whole-day shift it has always had.
-          shouldAllowTimeChange={hasEntries}
+          // Editing the time of day comes with the capture UI (`set_times`).
+          // Without it a session keeps the whole-day shift it has always had.
+          shouldAllowTimeChange={shouldShowCaptureUI}
           shouldAllowTimezoneChange={
             !session?.ongoing
             // session.type !== CONST.SESSION.TYPES.LIVE // Enable this down the line
