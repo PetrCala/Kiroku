@@ -2,7 +2,6 @@ import NetInfo from '@react-native-community/netinfo';
 import throttle from 'lodash/throttle';
 import type {ValueOf} from 'type-fest';
 import type CONST from '@src/CONST';
-import AppStateMonitor from './AppStateMonitor';
 import Log from './Log';
 
 // Connectivity itself (the NETWORK key's `isOffline` and `networkStatus`) is
@@ -40,14 +39,6 @@ const triggerReconnectionCallbacks = throttle(
   {trailing: false},
 );
 
-function listenForReconnect() {
-  Log.info('[NetworkConnection] listenForReconnect called');
-
-  AppStateMonitor.addBecameActiveListener(() => {
-    triggerReconnectionCallbacks('app became active');
-  });
-}
-
 /**
  * Register callback to fire when we reconnect
  * @returns unsubscribe method
@@ -60,15 +51,6 @@ function onReconnect(callback: () => void): () => void {
 }
 
 /**
- * Delete all queued reconnection callbacks
- */
-function clearReconnectionCallbacks() {
-  Object.keys(reconnectionCallbacks).forEach(
-    key => delete reconnectionCallbacks[key],
-  );
-}
-
-/**
  * Refresh NetInfo state. NetInfo hands the fresh state to every listener, so
  * UserConnectionProvider re-derives connectivity and re-probes the API.
  */
@@ -78,8 +60,6 @@ function recheckNetworkConnection() {
 }
 
 export default {
-  clearReconnectionCallbacks,
-  listenForReconnect,
   onReconnect,
   triggerReconnectionCallbacks,
   recheckNetworkConnection,

@@ -14,6 +14,14 @@ jest.mock('@react-native-community/netinfo', () =>
 // The throttle window in triggerReconnectionCallbacks.
 const THROTTLE_MS = 5000;
 
+// Every subscription a test makes, so afterEach can remove them all.
+const unsubscribers: Array<() => void> = [];
+function subscribe(callback: () => void): () => void {
+  const unsubscribe = NetworkConnection.onReconnect(callback);
+  unsubscribers.push(unsubscribe);
+  return unsubscribe;
+}
+
 describe('NetworkConnection', () => {
   // One fake clock for the whole file: reinstalling it jumps back to the real
   // time, which would leave the throttle window from an earlier test open.
@@ -26,7 +34,7 @@ describe('NetworkConnection', () => {
   });
 
   afterEach(() => {
-    NetworkConnection.clearReconnectionCallbacks();
+    unsubscribers.splice(0).forEach(unsubscribe => unsubscribe());
     // Let the throttle window lapse so each test starts unthrottled.
     jest.advanceTimersByTime(THROTTLE_MS);
   });
@@ -34,8 +42,8 @@ describe('NetworkConnection', () => {
   it('runs every registered callback on the next tick', () => {
     const first = jest.fn();
     const second = jest.fn();
-    NetworkConnection.onReconnect(first);
-    NetworkConnection.onReconnect(second);
+    subscribe(first);
+    subscribe(second);
 
     NetworkConnection.triggerReconnectionCallbacks('test');
     expect(first).not.toHaveBeenCalled();
@@ -47,7 +55,7 @@ describe('NetworkConnection', () => {
 
   it('runs the callbacks once per 5 second window', () => {
     const callback = jest.fn();
-    NetworkConnection.onReconnect(callback);
+    subscribe(callback);
 
     NetworkConnection.triggerReconnectionCallbacks('first');
     NetworkConnection.triggerReconnectionCallbacks('burst');
@@ -65,8 +73,8 @@ describe('NetworkConnection', () => {
   it('stops running a callback once it unsubscribes', () => {
     const kept = jest.fn();
     const removed = jest.fn();
-    NetworkConnection.onReconnect(kept);
-    const unsubscribe = NetworkConnection.onReconnect(removed);
+    subscribe(kept);
+    const unsubscribe = subscribe(removed);
     unsubscribe();
 
     NetworkConnection.triggerReconnectionCallbacks('test');
@@ -86,7 +94,7 @@ describe('NetworkConnection', () => {
   // listener already added; a second NetInfo listener here would race
   // UserConnectionProvider for the NETWORK key (#1094).
   it('never configures NetInfo or listens to it', () => {
-    NetworkConnection.onReconnect(jest.fn());
+    subscribe(jest.fn());
     NetworkConnection.triggerReconnectionCallbacks('test');
     jest.advanceTimersByTime(0);
     NetworkConnection.recheckNetworkConnection();
