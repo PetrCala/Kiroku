@@ -7,7 +7,6 @@ import {
   getOnboardingLastVisitedPath,
   hasAcceptedCurrentTerms,
   hasCompletedOnboarding,
-  isLegacyGrandfatheredUser,
 } from '@libs/OnboardingSelectors';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import CONFIG from '@src/CONFIG';
@@ -76,10 +75,7 @@ function useOnboardingFlow(): OnboardingFlowState {
       };
     }
 
-    if (
-      hasCompletedOnboarding(userData) ||
-      isLegacyGrandfatheredUser(userData)
-    ) {
+    if (hasCompletedOnboarding(userData)) {
       return {
         isReady,
         shouldFireOnboarding: false,

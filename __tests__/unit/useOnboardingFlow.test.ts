@@ -234,11 +234,12 @@ describe('useOnboardingFlow', () => {
     expect(result.current.currentOnboardingRoute).toBeNull();
   });
 
-  test('legacy grandfathered (terms_at set, username_chosen true, no completed_at) → no fire', () => {
+  test('terms accepted + username chosen, but flow left unfinished (onboarding node without completed_at) → fires', () => {
     setAuth(TEST_UID);
     setUserData(
       makeUserData({
         agreed_to_terms_at: 1_700_000_000_000,
+        onboarding: {last_visited_path: ROUTES.ONBOARDING_DISPLAY_NAME},
         profile: {
           display_name: 'name',
           photo_url: '',
@@ -249,20 +250,8 @@ describe('useOnboardingFlow', () => {
 
     const {result} = renderHook(() => useOnboardingFlow());
 
-    expect(result.current.shouldFireOnboarding).toBe(false);
-  });
-
-  test('legacy grandfathered (terms_at set, username_chosen undefined) → no fire', () => {
-    setAuth(TEST_UID);
-    setUserData(
-      makeUserData({
-        agreed_to_terms_at: 1_700_000_000_000,
-      }),
-    );
-
-    const {result} = renderHook(() => useOnboardingFlow());
-
-    expect(result.current.shouldFireOnboarding).toBe(false);
+    expect(result.current.shouldFireOnboarding).toBe(true);
+    expect(result.current.lastVisitedPath).toBe(ROUTES.ONBOARDING_DISPLAY_NAME);
   });
 
   test('brand-new account (no terms_at, no onboarding, username_chosen=false) → fires TERMS', () => {

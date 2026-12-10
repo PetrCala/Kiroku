@@ -6,10 +6,7 @@ import Log from '@libs/Log';
 import canAutoOpenLiveSessionOnColdStart from '@libs/Navigation/canAutoOpenLiveSessionOnColdStart';
 import getColdStartLiveSessionRoute from '@libs/Navigation/getColdStartLiveSessionRoute';
 import Navigation from '@libs/Navigation/Navigation';
-import {
-  hasCompletedOnboarding,
-  isLegacyGrandfatheredUser,
-} from '@libs/OnboardingSelectors';
+import {hasCompletedOnboarding} from '@libs/OnboardingSelectors';
 import * as PushNotificationActions from '@userActions/PushNotification';
 import CONFIG from '@src/CONFIG';
 import CONST from '@src/CONST';
@@ -59,9 +56,7 @@ function useLiveSessionColdStart(): boolean {
     hasDecided = true;
 
     const isOnboardingPending =
-      !CONFIG.SKIP_ONBOARDING &&
-      !hasCompletedOnboarding(userData) &&
-      !isLegacyGrandfatheredUser(userData);
+      !CONFIG.SKIP_ONBOARDING && !hasCompletedOnboarding(userData);
 
     Promise.all([
       Linking.getInitialURL(),
