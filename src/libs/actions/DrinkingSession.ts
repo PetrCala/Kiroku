@@ -1213,15 +1213,31 @@ async function removeDrinkingSessionData(
   // This delete must be the deterministic last writer for the session. Cancel any
   // pending debounced live persist, and synchronously drop the cached ongoing
   // copy so a stray tap landing in this same tick can't re-create the session.
-  // The sync stamps go too: there is nothing left to persist. The same holds
-  // when the session is deleted as a finished one while the live buffer still
-  // holds it (a stale read put it back there, Kiroku#1917): the buffer goes
-  // with it, or Home keeps showing a live card for a session that is gone.
+  // The sync stamps go too: there is nothing left to persist.
+  //
+  // The live buffer can hold the session even when the caller deletes it as a
+  // finished one: Home adopts a session into the buffer from any copy that
+  // says it is ongoing, and a stale copy said so after the user had ended it
+  // (Kiroku#1917). Whatever put it there, deleting the session drops every
+  // local copy of it, or Home keeps a live card for a session that is gone
+  // and the next drink would re-create it on the server.
   const isBuffered = ongoingSessionData?.id === sessionKey;
   if (sessionIsLive || isBuffered) {
     cancelLiveSessionPersist();
     DSUtils.clearOngoingSessionCache();
     clearLiveSessionSyncState();
+  }
+  const optimisticData: OnyxUpdate[] = [
+    cachedSessionPatch(userID, sessionKey, null),
+  ];
+  if (isBuffered) {
+    // In the same batch as the snapshot removal, so Home never sees one
+    // without the other.
+    optimisticData.push({
+      onyxMethod: Onyx.METHOD.SET,
+      key: ONYXKEYS.ONGOING_SESSION_DATA,
+      value: null,
+    });
   }
 
   // The server removes the session and its GPS locations, recomputes the
@@ -1232,18 +1248,7 @@ async function removeDrinkingSessionData(
     WRITE_COMMANDS.DELETE_SESSION,
     {sessionId: sessionKey, sessionIsLive: !!sessionIsLive},
     {
-      optimisticData: [
-        cachedSessionPatch(userID, sessionKey, null),
-        ...(isBuffered
-          ? [
-              {
-                onyxMethod: Onyx.METHOD.SET,
-                key: ONYXKEYS.ONGOING_SESSION_DATA,
-                value: null,
-              } as OnyxUpdate,
-            ]
-          : []),
-      ],
+      optimisticData,
       // A later snapshot that still lists the session is older than this
       // delete and must not resurrect it as live.
       successData: [sessionWriteAckData(sessionKey)],
@@ -2009,10 +2014,8 @@ async function navigateToEditSessionScreen(
 function openFriendDrinkingSessions(
   userID: UserID,
   from: number,
-  before?: number,
 ): Promise<void | Response> {
-  const parameters: OpenFriendDrinkingSessionsParams =
-    before === undefined ? {userID, from} : {userID, from, before};
+  const parameters: OpenFriendDrinkingSessionsParams = {userID, from};
   // eslint-disable-next-line rulesdir/no-api-side-effects-method
   return API.makeRequestWithSideEffects(
     READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS,
@@ -2023,19 +2026,61 @@ function openFriendDrinkingSessions(
 }
 
 /**
- * The rest of the signed-in user's history, read behind app open
- * (`OwnSessionHistorySync`): everything older than what app open delivered.
- * `API.read` waits for writes already queued, and the upper bound keeps the
- * live and recent sessions out of the answer, so a write made while the read
- * is in flight is not undone either (Kiroku#1917).
+ * The parameters of every read of the signed-in user's own sessions: from
+ * `from` up to where the map already reaches, never above it.
+ *
+ * The upper bound is what keeps such a read from undoing a session write. The
+ * answer is merged into the map whenever it lands, and nothing orders it after
+ * a write made while it was in flight. Without the bound it carried the live
+ * and the recent sessions as the server held them when the read went out, so
+ * a session ended in that window came back as ongoing, and Home adopted it
+ * into the live buffer again (Kiroku#1917). Those sessions are app open's to
+ * deliver anyway. Every own read builds its parameters here so none can leave
+ * the bound out.
  */
-function readFullSessionHistory(userID: UserID): void {
-  const parameters: OpenFriendDrinkingSessionsParams = {
+function ownSessionsReadParams(
+  userID: UserID,
+  from: number,
+): OpenFriendDrinkingSessionsParams {
+  return {
     userID,
-    from: 0,
+    from,
     before: SessionWindow.getOwnSessionsReadBefore(userID),
   };
-  API.read(READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS, parameters);
+}
+
+/**
+ * Read the signed-in user's own sessions from `from` up to where the map
+ * already reaches (see `ownSessionsReadParams`): the calendar and Statistics
+ * widening past app open's months. Same route and response handling as
+ * `openFriendDrinkingSessions`, and it also returns the promise for the
+ * caller's loading state.
+ */
+function openOwnDrinkingSessions(
+  userID: UserID,
+  from: number,
+): Promise<void | Response> {
+  // eslint-disable-next-line rulesdir/no-api-side-effects-method
+  return API.makeRequestWithSideEffects(
+    READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS,
+    ownSessionsReadParams(userID, from),
+    {},
+    CONST.API_REQUEST_TYPE.READ,
+  );
+}
+
+/**
+ * The rest of the signed-in user's history, read behind app open
+ * (`OwnSessionHistorySync`): everything older than what app open delivered.
+ * `API.read` waits for writes already queued, and the upper bound keeps a
+ * write made while the read is in flight from being undone too (see
+ * `ownSessionsReadParams`).
+ */
+function readFullSessionHistory(userID: UserID): void {
+  API.read(
+    READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS,
+    ownSessionsReadParams(userID, 0),
+  );
 }
 
 export {
@@ -2045,6 +2090,7 @@ export {
   removeSessionEntry,
   setSessionTimes,
   openFriendDrinkingSessions,
+  openOwnDrinkingSessions,
   readFullSessionHistory,
   navigateToEditSessionScreen,
   navigateToOngoingSessionScreen,

@@ -16,9 +16,10 @@ import {READ_COMMANDS} from './API/types';
  * The rest is read right behind it (`OwnSessionHistorySync`), and until that
  * lands a screen widens on demand, through the calendar's month windows
  * (`useDrinkingSessionsFetch`) and the feed's pages (`useSessionFeed`). All of
- * these merge into that one map. Every one of those reads is anchored at "now"
- * or at the oldest session already held, so the map is a contiguous run from
- * the newest session down to a floor, kept per user in `SESSIONS_LOADED_FROM`.
+ * these merge into that one map. App open reaches up to now, and every read
+ * behind it stops where the map already reaches (the floor, or the oldest
+ * session held), so the map is a contiguous run from the newest session down
+ * to a floor, kept per user in `SESSIONS_LOADED_FROM`.
  *
  * The floor is written by `getLoadedFromUpdates`, in the SAME Onyx batch as the
  * sessions it describes, and never when a request is sent. So a read that
@@ -80,14 +81,9 @@ function needsOwnSessionsRead(
 /**
  * Where a read of the signed-in user's own older sessions stops (`before`,
  * exclusive): the floor the map already reaches, or the boot floor while app
- * open has not answered yet. Everything newer is app open's to deliver.
- *
- * The bound is what keeps such a read from undoing a write. Its answer is
- * merged into the map whenever it lands, and nothing orders it after a write
- * made while it was in flight. Without the bound it carried the live and the
- * recent sessions as the server held them when the read was sent, so ending a
- * session in that window put it back as ongoing, and Home adopted it into the
- * live buffer again (Kiroku#1917).
+ * open has not answered yet. Everything newer is app open's to deliver, and
+ * an own read that carried it could undo a session write made while it was in
+ * flight (Kiroku#1917; see `DrinkingSession.ownSessionsReadParams`).
  */
 function getOwnSessionsReadBefore(
   userID: UserID,

@@ -91,9 +91,11 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
     path: '/v1/users/:uid/sessions',
     toPath: data =>
       `/v1/users/${encodeURIComponent(String(data.userID))}/sessions`,
+    // `before` is sent whenever it is given: an own read's upper bound must
+    // never be dropped into an unbounded read (the server answers 400 for 0).
     toQuery: data => {
       const query: Record<string, number> = {from: Number(data.from ?? 0)};
-      if (typeof data.before === 'number' && data.before > 0) {
+      if (typeof data.before === 'number') {
         query.before = data.before;
       }
       return query;
