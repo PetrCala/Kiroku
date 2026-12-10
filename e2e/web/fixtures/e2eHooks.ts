@@ -85,6 +85,25 @@ export function isSessionOpRequest(request: Request): boolean {
   );
 }
 
+/**
+ * Whether an ops request body is an op of `type`. A session sends several ops
+ * over its life, so matching the endpoint alone would resolve on whichever op
+ * happened to be in flight.
+ *
+ * Takes the raw body because a `Response`'s request does not always expose
+ * parsed JSON; anything absent or unparseable is "not this op".
+ */
+export function isOpOfType(body: string | null, type: string): boolean {
+  if (!body) {
+    return false;
+  }
+  try {
+    return (JSON.parse(body) as {type?: string}).type === type;
+  } catch {
+    return false;
+  }
+}
+
 export function isBootstrapResponse(response: Response): boolean {
   return (
     response.request().method() === 'GET' &&

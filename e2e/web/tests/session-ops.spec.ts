@@ -20,6 +20,10 @@ import {
   setSessionOpsEnabled,
   setTimeSkew,
 } from '../fixtures/e2eHooks';
+import {
+  overrideRemoteFeatureFlags,
+  readPersistedFeatureFlags,
+} from '../fixtures/featureFlags';
 import {HomePage} from '../pages/HomePage';
 import {SessionPage} from '../pages/SessionPage';
 
@@ -28,9 +32,10 @@ import {SessionPage} from '../pages/SessionPage';
  * the server-time offset, the `POST /v1/sessions/ops` round trip with its
  * idempotency key, and the client's op coalescing.
  *
- * Nothing in the UI sends ops yet and `SESSION_OPS` ships off, so the specs
- * reach `sendSessionOp` through the dev-only page hooks and switch the flag on
- * for the page load only. They need a dev build (`npm run web` or a preview
+ * `SESSION_OPS` ships off, so the specs switch it on for the page load only,
+ * through the dev-only page hooks, which also expose `sendSessionOp`. Specs
+ * that depend on the flags clear the dev backend's overrides for their page
+ * (`bootOnBuildFlags`). They need a dev build (`npm run web` or a preview
  * channel) and a kiroku-api that has the ops endpoint, and skip otherwise.
  *
  * Self-cleaning: the one test that creates a real session deletes it, ops sent
@@ -61,6 +66,18 @@ async function bootWithSessionOps(page: Page): Promise<Response> {
   );
   await setSessionOpsEnabled(page, true);
   return response;
+}
+
+/**
+ * `bootWithSessionOps` with the dev backend's flag overrides cleared, so every
+ * flag but `SESSION_OPS` has the build's default whatever the shared database
+ * says. The server-time specs don't use this: serving the app open through a
+ * route would spoil the request timing they measure.
+ */
+async function bootOnBuildFlags(page: Page): Promise<void> {
+  await overrideRemoteFeatureFlags(page, {});
+  await bootWithSessionOps(page);
+  await expect.poll(() => readPersistedFeatureFlags(page)).toEqual({});
 }
 
 /**
@@ -157,7 +174,7 @@ test.describe('session ops: server time', () => {
 
 test.describe('session ops: the ops endpoint', () => {
   test('stays off unless SESSION_OPS is on', async ({authedPage: page}) => {
-    await bootWithSessionOps(page);
+    await bootOnBuildFlags(page);
     await setSessionOpsEnabled(page, undefined);
     const sent = recordSessionOpRequests(page);
 
@@ -176,7 +193,7 @@ test.describe('session ops: the ops endpoint', () => {
   test('sends a ping keyed by its op id, and answers a replay after a lost response from the record', async ({
     authedPage: page,
   }) => {
-    await bootWithSessionOps(page);
+    await bootOnBuildFlags(page);
     const sent = recordSessionOpRequests(page);
 
     // The first attempt reaches the server, which applies and records it, but
@@ -238,7 +255,7 @@ test.describe('session ops: the ops endpoint', () => {
   test('keeps a queued op across a reload and sends it under the same id', async ({
     authedPage: page,
   }) => {
-    await bootWithSessionOps(page);
+    await bootOnBuildFlags(page);
     await setForceOffline(page, true);
     const opId = await sendSessionOp(page, {
       sessionId: syntheticSessionId('reload'),
@@ -269,7 +286,7 @@ test.describe('session ops: the ops endpoint', () => {
   }) => {
     test.setTimeout(180_000);
     const session = new SessionPage(page);
-    await bootWithSessionOps(page);
+    await bootOnBuildFlags(page);
 
     await session.startLiveSession();
     const sessionId = session.currentSessionId();
@@ -356,7 +373,7 @@ test.describe('session ops: the ops endpoint', () => {
     // kiroku-api answers an op it can't apply with a 4xx precisely so the
     // queue drops it and rolls it back after one attempt (routes/sessions
     // `POST /ops`; SequentialQueue drops a deterministic 4xx at once).
-    await bootWithSessionOps(page);
+    await bootOnBuildFlags(page);
     const sent = recordSessionOpRequests(page);
 
     await sendSessionOp(
@@ -383,7 +400,7 @@ test.describe('session ops: coalescing', () => {
     authedPage: page,
   }) => {
     test.setTimeout(180_000);
-    await bootWithSessionOps(page);
+    await bootOnBuildFlags(page);
     const sent = recordSessionOpRequests(page);
     const sessionId = syntheticSessionId('coalesce');
 
@@ -444,7 +461,7 @@ test.describe('session ops: coalescing', () => {
   test('never folds into an op in flight or one that failed and was put back', async ({
     authedPage: page,
   }) => {
-    await bootWithSessionOps(page);
+    await bootOnBuildFlags(page);
     const sessionId = syntheticSessionId('rollback');
     const edit = (payload: Record<string, unknown>) =>
       sendSessionOp(page, {
@@ -523,7 +540,7 @@ test.describe('session ops: coalescing', () => {
 test.describe('session ops: the solo write path', () => {
   /** Boot with both W2 flags on. */
   async function bootWithSoloOps(page: Page): Promise<void> {
-    await bootWithSessionOps(page);
+    await bootOnBuildFlags(page);
     await page.evaluate(() => {
       window.kirokuE2E?.setFeatureFlag('SESSIONS_V2_SCHEMA', true);
     });

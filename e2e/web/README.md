@@ -58,17 +58,20 @@ flows the web surface can exercise:
 - **Session ops** (`session-ops.spec.ts`): the Sessions v2 op groundwork
   (#1663): the server-time offset from `X-Server-Time` (including a shifted
   browser clock), the `/v1/sessions/ops` round trip keyed by the op id, replay
-  of a lost answer, a rejected op leaving the queue, and op coalescing. Ops ship
-  switched off and no UI sends them yet, so the spec drives them through dev-only
-  page hooks (`window.kirokuE2E`, installed by `src/libs/E2EHooks` when
+  of a lost answer, a rejected op leaving the queue, op coalescing, and a whole
+  session written through ops. Ops ship switched off, so the spec drives them
+  through dev-only page hooks (`window.kirokuE2E`, installed by `src/libs/E2EHooks` when
   `__DEV__`) and turns `SESSION_OPS` on for the page load only. It skips on
   builds without the hooks and on a kiroku-api without the ops endpoint.
 
 > **Dev flag overrides.** Every run against the dev backend picks up whatever
 > `config/feature_flags` holds in the dev RTDB, on top of the build's defaults.
-> A spec that depends on how sessions are written has to pin it: the queue and
-> idempotency specs read `/v1/sessions/update` bodies, so they open Home with
-> `openHomeOnLegacySessionWrites` (`fixtures/featureFlags.ts`).
+> Specs that go through the UI accept both session write paths
+> (`/v1/sessions/update`, or `/v1/sessions/ops` with `SESSION_OPS` on). A spec
+> that depends on one of them has to pin it: the queue and idempotency specs
+> read `/v1/sessions/update` bodies, so they open Home with
+> `openHomeOnLegacySessionWrites` (`fixtures/featureFlags.ts`), and the session
+> ops and schema specs clear the overrides for their page.
 
 Several flows rely on `testID`s added to app components (the drink steppers, the
 session unit headline, the summary edit button, and calendar day cells), which

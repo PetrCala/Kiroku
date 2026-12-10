@@ -16,12 +16,17 @@ const FAKE_PHOTO_ID = 'e2e-photo-1';
  * The endpoints that carry a session in their `cachedDrinkingSessions` update,
  * and so can deliver the fake photo record with it.
  *
- * `/v1/sessions/update` answers a save by echoing the session the server
- * stored, which is the only one of the two that fires for a session created
- * inside the spec. `/v1/app/open` carries the window of existing sessions, for
- * a spec that opens one it did not just create.
+ * For a session created inside the spec, the record arrives with the write:
+ * `/v1/sessions/update` echoes the whole session the server stored, and with
+ * `SESSION_OPS` on, `/v1/sessions/ops` echoes the part each op changed.
+ * `/v1/app/open` carries the window of existing sessions, for a spec that opens
+ * one it did not just create.
  */
-const SESSION_BEARING_PATHS = ['/v1/sessions/update', '/v1/app/open'];
+const SESSION_BEARING_PATHS = [
+  '/v1/sessions/update',
+  '/v1/sessions/ops',
+  '/v1/app/open',
+];
 
 /**
  * Attach the photo record to `sessionId` wherever the response carries that

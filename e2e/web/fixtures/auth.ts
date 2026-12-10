@@ -70,6 +70,9 @@ export const test = base.extend<AuthFixtures, AuthWorkerFixtures>({
     });
     const page = await context.newPage();
     await use(page);
+    // A route handler can still be fetching when the test ends (a reconnect's
+    // app open, say), and closing the context under it would fail the test.
+    await page.unrouteAll({behavior: 'ignoreErrors'});
     await context.close();
   },
 });
