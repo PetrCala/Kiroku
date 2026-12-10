@@ -276,7 +276,6 @@ const ONYXKEYS = {
     DRINKS: 'drinks_',
     DRINKING_SESSION: 'drinkingSession_',
     FEEDBACK: 'feedback_',
-    BUG: 'bug_',
     /**
      * Per-user count of months the sessions calendar has been scrolled back.
      * Drives the Firebase `start_time` window for both the auth-user live
@@ -304,10 +303,6 @@ const ONYXKEYS = {
     DISPLAY_NAME_FORM_DRAFT: 'displayNameFormDraft',
     USER_NAME_FORM: 'userNameForm',
     USER_NAME_FORM_DRAFT: 'userNameFormDraft',
-    LEGAL_NAME_FORM: 'legalNameForm',
-    LEGAL_NAME_FORM_DRAFT: 'legalNameFormDraft',
-    DATE_OF_BIRTH_FORM: 'dateOfBirthForm',
-    DATE_OF_BIRTH_FORM_DRAFT: 'dateOfBirthFormDraft',
     EMAIL_FORM: 'emailForm',
     EMAIL_FORM_DRAFT: 'emailFormDraft',
     FORGOT_PASSWORD_FORM: 'forgotPasswordForm',
@@ -333,8 +328,6 @@ type OnyxFormValuesMapping = {
   [ONYXKEYS.FORMS.CLOSE_ACCOUNT_FORM]: FormTypes.CloseAccountForm;
   [ONYXKEYS.FORMS.DISPLAY_NAME_FORM]: FormTypes.DisplayNameForm;
   [ONYXKEYS.FORMS.USER_NAME_FORM]: FormTypes.UserNameForm;
-  [ONYXKEYS.FORMS.LEGAL_NAME_FORM]: FormTypes.LegalNameForm;
-  [ONYXKEYS.FORMS.DATE_OF_BIRTH_FORM]: FormTypes.DateOfBirthForm;
   [ONYXKEYS.FORMS.EMAIL_FORM]: FormTypes.EmailForm;
   [ONYXKEYS.FORMS.FORGOT_PASSWORD_FORM]: FormTypes.ForgotPasswordForm;
   [ONYXKEYS.FORMS.PASSWORD_FORM]: FormTypes.PasswordForm;
@@ -353,7 +346,6 @@ type OnyxCollectionValuesMapping = {
   [ONYXKEYS.COLLECTION.DRINKS]: OnyxTypes.Drinks;
   [ONYXKEYS.COLLECTION.DRINKING_SESSION]: OnyxTypes.DrinkingSession;
   [ONYXKEYS.COLLECTION.FEEDBACK]: OnyxTypes.Feedback;
-  [ONYXKEYS.COLLECTION.BUG]: OnyxTypes.Bug;
   [ONYXKEYS.COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID]: number;
   [ONYXKEYS.COLLECTION.SESSION_LOCATIONS]: OnyxTypes.SessionLocations;
 };

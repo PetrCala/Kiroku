@@ -1,11 +1,9 @@
 export type {AuthForm} from './AuthForm';
 export type {CloseAccountForm} from './CloseAccountForm';
-export type {DateOfBirthForm} from './DateOfBirthForm';
 export type {DisplayNameForm} from './DisplayNameForm';
 export type {EmailForm} from './EmailForm';
 export type {FeedbackForm} from './FeedbackForm';
 export type {ForgotPasswordForm} from './ForgotPasswordForm';
-export type {LegalNameForm} from './LegalNameForm';
 export type {PasswordForm} from './PasswordForm';
 export type {PickUsernameForm} from './PickUsernameForm';
 export type {ProfileSettingsForm} from './ProfileSettingsForm';
