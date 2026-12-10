@@ -63,11 +63,6 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
     },
     [NAVIGATORS.RIGHT_MODAL_NAVIGATOR]: {
       screens: {
-        [SCREENS.RIGHT_MODAL.BADGES]: {
-          screens: {
-            [SCREENS.BADGES.ROOT]: ROUTES.BADGES,
-          },
-        },
         [SCREENS.RIGHT_MODAL.DRINKING_SESSION]: {
           screens: {
             [SCREENS.DRINKING_SESSION.ROOT]: {

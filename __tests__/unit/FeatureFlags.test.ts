@@ -25,7 +25,7 @@ jest.mock('react-native-onyx/dist/batch', () => ({
 
 // The flag under test, and a second one used only to check isolation between
 // flags. Both default off; a remote override is what turns either on.
-const FLAG = 'BADGES';
+const FLAG = 'SESSION_OPS';
 const OTHER_FLAG = 'LOGO_FLY_IN';
 
 function configWith(featureFlags?: FeatureFlagOverrides): Config {

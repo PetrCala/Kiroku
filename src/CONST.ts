@@ -117,7 +117,6 @@ const CONST = {
   // (`config/feature_flags/<FLAG>`) wins over these. See
   // contributingGuides/FEATURE_FLAGS.md.
   FEATURES: {
-    BADGES: false,
     // Boot-splash logo fly-in / splash→logo handoff (#1196). Off so the in-app
     // logo plays its full assembly + liquid-fill entrance instead of being
     // masked by the flying splash logo.

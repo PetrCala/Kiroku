@@ -57,10 +57,6 @@ function RightModalNavigator({navigation}: RightModalNavigatorProps) {
       <View style={styles.RHPNavigatorContainer(shouldUseNarrowLayout)}>
         <Stack.Navigator screenOptions={screenOptions}>
           <Stack.Screen
-            name={SCREENS.RIGHT_MODAL.BADGES}
-            component={ModalStackNavigators.BadgesModalStackNavigator}
-          />
-          <Stack.Screen
             name={SCREENS.RIGHT_MODAL.DRINKING_SESSION}
             component={ModalStackNavigators.DrinkingSessionModalStackNavigator}
           />

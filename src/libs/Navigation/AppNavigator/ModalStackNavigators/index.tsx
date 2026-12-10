@@ -6,7 +6,6 @@ import type {ThemeStyles} from '@styles/index';
 import type {Screen} from '@src/SCREENS';
 import SCREENS from '@src/SCREENS';
 import type {
-  BadgesNavigatorParamList,
   DayOverviewNavigatorParamList,
   DrinkingSessionNavigatorParamList,
   ProfileNavigatorParamList,
@@ -71,12 +70,6 @@ function createModalStackNavigator<TStackParams extends ParamListBase>(
 
   return ModalStack;
 }
-
-const BadgesModalStackNavigator =
-  createModalStackNavigator<BadgesNavigatorParamList>({
-    [SCREENS.BADGES.ROOT]: () =>
-      require<ReactComponentModule>('@screens/Badges/BadgesScreen').default,
-  });
 
 const DayOverviewModalStackNavigator =
   createModalStackNavigator<DayOverviewNavigatorParamList>({
@@ -269,7 +262,6 @@ const SocialModalStackNavigator =
   });
 
 export {
-  BadgesModalStackNavigator,
   DayOverviewModalStackNavigator,
   DrinkingSessionModalStackNavigator,
   ProfileModalStackNavigator,
