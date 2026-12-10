@@ -88,9 +88,6 @@ function useBootGate({getDiagnostics}: UseBootGateParams): BootGate {
   // process's sleep as boot time.
   const [mountedAt] = useState(() => performance.now());
   const [appStateAtMount] = useState(() => AppState.currentState);
-  const [mountMsSinceProcessStart] = useState(() =>
-    StartupMetrics.getMsSinceProcessStart(),
-  );
   const now = useCallback(
     () => Math.round(performance.now() - mountedAt),
     [mountedAt],
@@ -240,6 +237,10 @@ function useBootGate({getDiagnostics}: UseBootGateParams): BootGate {
     // The splash is off the screen now, which closes the cold-start window.
     StartupMetrics.mark('splashHidden');
     const at = now();
+    // Worked out here rather than read at mount: iOS publishes the native
+    // launch marks only once content has appeared, which is after the gate
+    // mounts, so a read at mount always came back empty there.
+    const msSinceProcessStart = StartupMetrics.getMsSinceProcessStart();
     dispatch({type: 'splashHidden', at});
     setSplashScreenState(CONST.BOOT_SPLASH_STATE.HIDDEN);
     StartupMetrics.recordBootTimeline(
@@ -247,16 +248,13 @@ function useBootGate({getDiagnostics}: UseBootGateParams): BootGate {
         hiddenAt: at,
         appStateAtMount,
         backgroundMs: getBackgroundMs(at),
-        mountMsSinceProcessStart,
+        mountMsSinceProcessStart:
+          msSinceProcessStart === undefined
+            ? undefined
+            : msSinceProcessStart - at,
       }),
     );
-  }, [
-    now,
-    setSplashScreenState,
-    appStateAtMount,
-    getBackgroundMs,
-    mountMsSinceProcessStart,
-  ]);
+  }, [now, setSplashScreenState, appStateAtMount, getBackgroundMs]);
 
   const contextValue = useMemo(
     () => ({markReady, markNotReady}),

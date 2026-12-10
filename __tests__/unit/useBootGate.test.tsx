@@ -295,8 +295,36 @@ describe('useBootGate', () => {
         migrationResult: 'completed',
         appStateAtMount: expect.any(String) as unknown,
         backgroundMs: 0,
-        mountMsSinceProcessStart: 4200,
+        // 4200ms since process start at the hide, 1300ms of it after mount.
+        mountMsSinceProcessStart: 2900,
       });
+    });
+
+    it('reads the time since process start at the hide, not at mount', () => {
+      // iOS has no native launch marks yet when the gate mounts.
+      const mockedGetMs = jest.mocked(StartupMetrics.getMsSinceProcessStart);
+      renderer = renderHarness();
+      expect(mockedGetMs).not.toHaveBeenCalled();
+
+      advance(500);
+      mockedGetMs.mockReturnValueOnce(900);
+      step(g => g.onSplashHidden());
+
+      expect(mockedRecordBootTimeline).toHaveBeenCalledWith(
+        expect.objectContaining({hiddenAt: 500, mountMsSinceProcessStart: 400}),
+      );
+    });
+
+    it('records no process start offset where the launch mark is missing', () => {
+      jest
+        .mocked(StartupMetrics.getMsSinceProcessStart)
+        .mockReturnValueOnce(undefined);
+      renderer = renderHarness();
+      step(g => g.onSplashHidden());
+
+      expect(mockedRecordBootTimeline).toHaveBeenCalledWith(
+        expect.objectContaining({mountMsSinceProcessStart: undefined}),
+      );
     });
 
     it('keeps the gates readable after the splash is gone', () => {

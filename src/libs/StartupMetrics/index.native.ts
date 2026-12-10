@@ -86,6 +86,44 @@ function report(measures: readonly Measure[]): void {
 
 const BOOT_TIMELINE_TRACE = 'boot_splash';
 
+/**
+ * Native launch marks the boot trace carries, each as milliseconds since the
+ * process started. With `mount_since_process_start_ms` they split a cold start
+ * up to first content: native start until the JS runtime starts the bundle,
+ * the bundle run itself (index.js and `additionalAppSetup`, so Firebase Auth's
+ * init too), the bundle's end until the gate mounts, and the first frame of
+ * content after that.
+ */
+const LAUNCH_MARK_METRICS = {
+  runJsBundleStart: 'js_bundle_start_since_process_start_ms',
+  runJsBundleEnd: 'js_bundle_end_since_process_start_ms',
+  contentAppeared: 'content_appeared_since_process_start_ms',
+} as const;
+
+/**
+ * The marks in LAUNCH_MARK_METRICS that exist so far, keyed by metric name.
+ * Read when the splash goes away: iOS only publishes its native marks once
+ * content has appeared, so they aren't there yet when the gate mounts.
+ */
+function getLaunchMarkMetrics(): Record<string, number> {
+  const metrics: Record<string, number> = {};
+  try {
+    const [launchStart] = performance.getEntriesByName('nativeLaunchStart');
+    if (!launchStart) {
+      return metrics;
+    }
+    Object.entries(LAUNCH_MARK_METRICS).forEach(([mark, metric]) => {
+      const [entry] = performance.getEntriesByName(mark);
+      if (entry) {
+        metrics[metric] = Math.round(entry.startTime - launchStart.startTime);
+      }
+    });
+  } catch {
+    // Telemetry must never be able to break a launch.
+  }
+  return metrics;
+}
+
 /** `coldStartRoute` -> `cold_start_route_ms`, the Firebase metric name. */
 function toMetricName(name: string): string {
   return `${name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)}_ms`;
@@ -95,9 +133,13 @@ function toMetricName(name: string): string {
  * Flatten a boot timeline into Firebase Performance metrics (integers, at most
  * 32) and attributes (strings, at most 5). A gate that never resolved before
  * the splash went away has no metric, which is how a slow boot names its
- * culprit. Exported for tests.
+ * culprit. `launchMarkMetrics` (see getLaunchMarkMetrics) are added as they
+ * are. Exported for tests.
  */
-function getBootTimelineTrace(timeline: BootTimeline): {
+function getBootTimelineTrace(
+  timeline: BootTimeline,
+  launchMarkMetrics: Record<string, number> = {},
+): {
   metrics: Record<string, number>;
   attributes: Record<string, string>;
 } {
@@ -115,6 +157,7 @@ function getBootTimelineTrace(timeline: BootTimeline): {
   if (timeline.mountMsSinceProcessStart !== undefined) {
     metrics.mount_since_process_start_ms = timeline.mountMsSinceProcessStart;
   }
+  Object.assign(metrics, launchMarkMetrics);
   return {
     metrics,
     attributes: {
@@ -175,7 +218,7 @@ const startupMetrics: StartupMetrics = {
   recordBootTimeline: (timeline: BootTimeline) => {
     let trace: ReturnType<typeof getBootTimelineTrace>;
     try {
-      trace = getBootTimelineTrace(timeline);
+      trace = getBootTimelineTrace(timeline, getLaunchMarkMetrics());
     } catch {
       return;
     }

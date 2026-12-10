@@ -272,6 +272,65 @@ describe('StartupMetrics', () => {
     );
   });
 
+  it('adds the native launch marks to the boot trace, from process start', async () => {
+    mockGetEnvironment.mockResolvedValue('production');
+    const startupMetrics = loadStartupMetrics();
+    mockMarks.push(
+      {name: 'nativeLaunchStart', startTime: 200},
+      {name: 'runJsBundleStart', startTime: 450.4},
+      {name: 'runJsBundleEnd', startTime: 900},
+      {name: 'contentAppeared', startTime: 1180},
+    );
+
+    startupMetrics.recordBootTimeline({
+      readyAt: {auth: 300},
+      releasedAt: 900,
+      releasedBy: 'gates',
+      hiddenAt: 1400,
+      signedIn: 'yes',
+      migrationResult: 'completed',
+      appStateAtMount: 'active',
+      backgroundMs: 0,
+      mountMsSinceProcessStart: 1100,
+    });
+    await flushPromises();
+
+    expect(mockRecordTrace).toHaveBeenCalledWith(
+      'boot_splash',
+      expect.objectContaining({
+        mount_since_process_start_ms: 1100,
+        js_bundle_start_since_process_start_ms: 250,
+        js_bundle_end_since_process_start_ms: 700,
+        content_appeared_since_process_start_ms: 980,
+      }),
+      expect.anything(),
+    );
+  });
+
+  it('leaves the launch marks out without a process start to count from', async () => {
+    mockGetEnvironment.mockResolvedValue('production');
+    const startupMetrics = loadStartupMetrics();
+    mockMarks.push({name: 'runJsBundleEnd', startTime: 900});
+
+    startupMetrics.recordBootTimeline({
+      readyAt: {},
+      releasedAt: 100,
+      releasedBy: 'gates',
+      hiddenAt: 400,
+      signedIn: 'no',
+      migrationResult: 'completed',
+      appStateAtMount: 'active',
+      backgroundMs: 0,
+      mountMsSinceProcessStart: undefined,
+    });
+    await flushPromises();
+
+    const [, metrics] = mockRecordTrace.mock.calls[0];
+    expect(Object.keys(metrics)).not.toContain(
+      'js_bundle_end_since_process_start_ms',
+    );
+  });
+
   it('never lets a failed trace upload escape', async () => {
     mockGetEnvironment.mockResolvedValue('production');
     mockRecordTrace.mockRejectedValueOnce(new Error('perf down'));
