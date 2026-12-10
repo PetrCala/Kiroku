@@ -1,60 +1,137 @@
+/* eslint-disable @typescript-eslint/naming-convention -- per-user map keys are dictated by the real envelope shape */
+/* eslint-disable rulesdir/prefer-actions-set-data -- this test seeds Onyx directly to model what the device holds */
+import Onyx from 'react-native-onyx';
+import type {OnyxUpdate} from 'react-native-onyx';
+import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import {
   getBootSessionsFrom,
+  getLoadedFromUpdates,
   getSnapshotSessionsFrom,
-  isLoadedFrom,
-  noteLoadedBackTo,
-  noteSnapshotWindow,
-  resetSessionWindows,
+  needsOwnSessionsRead,
 } from '@libs/SessionWindow';
 import CONST from '@src/CONST';
+import ONYXKEYS from '@src/ONYXKEYS';
+import type Request from '@src/types/onyx/Request';
+import type Response from '@src/types/onyx/Response';
+
+// Onyx batches updates through react-dom's unstable_batchedUpdates, which is
+// undefined in this RN test environment; run the callback synchronously.
+jest.mock('react-native-onyx/dist/batch', () => ({
+  __esModule: true,
+  default: (callback: () => void) => callback(),
+}));
 
 const UID = 'u1';
 // A mid-month "now", so the floor visibly snaps to a month start.
 const NOW = new Date(2026, 8, 23, 15, 30);
 
-describe('SessionWindow', () => {
-  beforeEach(() => {
-    resetSessionWindows();
-  });
+async function setFloor(floor: number): Promise<void> {
+  await Onyx.set(ONYXKEYS.SESSIONS_LOADED_FROM, {[UID]: floor});
+}
 
+function request(command: string, data: Record<string, unknown>): Request {
+  return {command, data};
+}
+
+function response(sessions: unknown, nextCursor?: number | null): Response {
+  return {
+    jsonCode: 200,
+    onyxData: [
+      {
+        onyxMethod: Onyx.METHOD.MERGE,
+        key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+        value: {[UID]: sessions},
+      } as OnyxUpdate,
+    ],
+    sessionsPage: nextCursor === undefined ? undefined : {nextCursor, count: 1},
+  };
+}
+
+/** The floor the updates would record, or `undefined` for none. */
+function recorded(updates: OnyxUpdate[]): number | undefined {
+  return (updates.at(0)?.value as Record<string, number> | undefined)?.[UID];
+}
+
+beforeAll(() => {
+  Onyx.init({keys: ONYXKEYS});
+});
+
+beforeEach(async () => {
+  jest.useRealTimers();
+  await Onyx.clear();
+});
+
+describe('SessionWindow floors', () => {
   it('boots from the start of the month SESSIONS_INITIAL_FETCH_MONTHS back', () => {
     expect(CONST.SESSIONS_INITIAL_FETCH_MONTHS).toBe(3);
     expect(getBootSessionsFrom(NOW)).toBe(new Date(2026, 5, 1).getTime());
   });
 
-  it('knows nothing about a user until a snapshot or a read is noted', () => {
-    expect(isLoadedFrom(UID, getBootSessionsFrom(NOW))).toBe(false);
-    expect(getSnapshotSessionsFrom(UID, NOW)).toBe(getBootSessionsFrom(NOW));
-    expect(getSnapshotSessionsFrom(undefined, NOW)).toBe(
-      getBootSessionsFrom(NOW),
+  it('asks a re-baseline for the deeper of the boot floor and what is loaded', async () => {
+    const boot = getBootSessionsFrom(NOW);
+    expect(getSnapshotSessionsFrom(undefined, NOW)).toBe(boot);
+    await setFloor(boot + 1);
+    expect(getSnapshotSessionsFrom(UID, NOW)).toBe(boot);
+    await setFloor(boot - 10);
+    expect(getSnapshotSessionsFrom(UID, NOW)).toBe(boot - 10);
+  });
+
+  it('needs a read only for months older than the boot window and the map', () => {
+    const boot = getBootSessionsFrom(NOW);
+    expect(needsOwnSessionsRead(boot, undefined, NOW)).toBe(false);
+    expect(needsOwnSessionsRead(boot - 10, undefined, NOW)).toBe(true);
+    expect(needsOwnSessionsRead(boot - 10, boot, NOW)).toBe(true);
+    expect(needsOwnSessionsRead(boot - 10, boot - 10, NOW)).toBe(false);
+  });
+});
+
+describe('getLoadedFromUpdates', () => {
+  const windowRead = (from: number) =>
+    request(READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS, {userID: UID, from});
+  const pageRead = (before?: number) =>
+    request(READ_COMMANDS.OPEN_SESSIONS_PAGE, {userID: UID, before});
+
+  it('sets the floor of a snapshot to the one it was asked for', async () => {
+    await setFloor(1000);
+    const open = request(WRITE_COMMANDS.OPEN_APP, {sessionsFrom: 3000});
+    expect(recorded(getLoadedFromUpdates(open, response({}), [UID]))).toBe(
+      3000,
+    );
+    // No floor asked: the whole history came.
+    const whole = request(WRITE_COMMANDS.OPEN_APP, {});
+    expect(recorded(getLoadedFromUpdates(whole, response({}), [UID]))).toBe(0);
+  });
+
+  it('only ever deepens on a month window', async () => {
+    await setFloor(3000);
+    expect(
+      recorded(getLoadedFromUpdates(windowRead(5000), response({}), [])),
+    ).toBe(3000);
+    expect(
+      recorded(getLoadedFromUpdates(windowRead(1000), response({}), [])),
+    ).toBe(1000);
+  });
+
+  it('records nothing for an eviction', () => {
+    expect(getLoadedFromUpdates(windowRead(1000), response(null), [])).toEqual(
+      [],
     );
   });
 
-  it('covers every window at or above the noted floor', () => {
-    const boot = getBootSessionsFrom(NOW);
-    noteSnapshotWindow(UID, boot);
-    expect(isLoadedFrom(UID, boot)).toBe(true);
-    expect(isLoadedFrom(UID, boot + 1)).toBe(true);
-    expect(isLoadedFrom(UID, boot - 1)).toBe(false);
-    expect(isLoadedFrom('someone-else', boot)).toBe(false);
+  it('follows a page to its cursor, and to 0 at the end of the history', async () => {
+    await setFloor(3000);
+    expect(
+      recorded(getLoadedFromUpdates(pageRead(4000), response({}, 2000), [])),
+    ).toBe(2000);
+    expect(
+      recorded(getLoadedFromUpdates(pageRead(4000), response({}, null), [])),
+    ).toBe(0);
   });
 
-  it('only ever deepens on a read, but a snapshot replaces', () => {
-    noteSnapshotWindow(UID, 3000);
-    noteLoadedBackTo(UID, 5000);
-    expect(isLoadedFrom(UID, 3000)).toBe(true);
-    noteLoadedBackTo(UID, 1000);
-    expect(isLoadedFrom(UID, 1000)).toBe(true);
-    noteSnapshotWindow(UID, 2000);
-    expect(isLoadedFrom(UID, 1000)).toBe(false);
-    expect(isLoadedFrom(UID, 2000)).toBe(true);
-  });
-
-  it('asks a re-baseline for the deeper of the boot floor and what is loaded', () => {
-    const boot = getBootSessionsFrom(NOW);
-    noteLoadedBackTo(UID, boot + 1);
-    expect(getSnapshotSessionsFrom(UID, NOW)).toBe(boot);
-    noteLoadedBackTo(UID, boot - 10);
-    expect(getSnapshotSessionsFrom(UID, NOW)).toBe(boot - 10);
+  it('ignores a page that starts below where the map ends', async () => {
+    await setFloor(3000);
+    expect(
+      getLoadedFromUpdates(pageRead(2000), response({}, 1000), []),
+    ).toEqual([]);
   });
 });

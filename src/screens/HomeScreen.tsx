@@ -35,6 +35,7 @@ import useDrinkingSessionsFetch from '@hooks/useDrinkingSessionsFetch';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useHomeStats from '@hooks/useHomeStats';
 import useLastSession from '@hooks/useLastSession';
+import useNewestSessionsFill from '@hooks/useNewestSessionsFill';
 import Text from '@components/Text';
 import StartSessionButtonAndPopover from '@components/StartSessionButtonAndPopover';
 import {useOnyx} from 'react-native-onyx';
@@ -95,6 +96,7 @@ function HomeScreen({route}: HomeScreenProps) {
   // calendar past it widens the own-session map through the same month-window
   // fetch a friend's calendar uses. The spinner rides on the month header.
   const {isFetchingOlderMonths} = useDrinkingSessionsFetch(uid ?? '');
+  useNewestSessionsFill(uid);
   const {isOffline} = useNetwork();
   // Whether Home is the focused screen. Used to stop the (heavy, colored)
   // compact calendar from PAINTING while Home sits blurred underneath an RHP
@@ -207,12 +209,13 @@ function HomeScreen({route}: HomeScreenProps) {
   // `preferences` / `drinkingSessionData` are undefined only until `app/open`
   // delivers the snapshot (or a warm cache hydrates). While they're unresolved
   // we show skeletons online, or an offline "can't load" notice when offline
-  // with nothing cached — never a false "no sessions" welcome. Once resolved,
-  // emptiness is authoritative (`app/open` always seeds the user's entry).
+  // with nothing cached, never a false "no sessions" welcome. See
+  // `getHomeContentState` for what counts as a new user.
   const contentState = getHomeContentState(
     preferences,
     drinkingSessionData,
     isOffline,
+    userData?.earliest_session_at !== undefined,
   );
 
   const renderMainContent = () => {

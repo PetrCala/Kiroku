@@ -1,25 +1,38 @@
 import {startOfMonth, subMonths} from 'date-fns';
+import Onyx from 'react-native-onyx';
+import type {OnyxUpdate} from 'react-native-onyx';
 import CONST from '@src/CONST';
+import ONYXKEYS from '@src/ONYXKEYS';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import type Request from '@src/types/onyx/Request';
+import type Response from '@src/types/onyx/Response';
+import {READ_COMMANDS} from './API/types';
 
 /**
- * How far back a user's sessions are known to be loaded on this device.
+ * How far back `cachedDrinkingSessions[uid]` reaches on this device.
  *
  * App open no longer ships the whole history (RFC §10): `GET /v1/app/open`
  * takes a `sessionsFrom` floor and the client widens on demand, through the
  * calendar's month windows (`useDrinkingSessionsFetch`) and the feed's pages
- * (`useSessionFeed`), all of which merge into the one
- * `cachedDrinkingSessions[uid]` map. Every one of those reads is anchored at
- * "now" or at the oldest session already held, so the map is always a
- * contiguous run from the newest session down to some floor. This module
- * remembers that floor per user, so a screen that needs a window the map
- * already covers does not fetch it again, and a re-baseline asks for at least
- * what the device already had.
+ * (`useSessionFeed`), all of which merge into that one map. Every one of those
+ * reads is anchored at "now" or at the oldest session already held, so the map
+ * is a contiguous run from the newest session down to a floor, kept per user in
+ * `SESSIONS_LOADED_FROM`.
  *
- * In memory on purpose: it describes THIS run's map. A cold start re-seeds the
- * map from app open and re-notes the floor with it.
+ * The floor is written by `getLoadedFromUpdates`, in the SAME Onyx batch as the
+ * sessions it describes, and never when a request is sent. So a read that
+ * failed or was discarded offline records nothing, and a snapshot that lands
+ * after a deeper read (and replaces the map with a shallower one) moves the
+ * floor back up, which tells the screen showing those months to read them
+ * again. It is cleared on every cold launch.
  */
-const loadedFrom = new Map<UserID, number>();
+let loadedFromByUser: Record<UserID, number> = {};
+Onyx.connectWithoutView({
+  key: ONYXKEYS.SESSIONS_LOADED_FROM,
+  callback: value => {
+    loadedFromByUser = value ?? {};
+  },
+});
 
 /**
  * The app-open floor: the start of the month `SESSIONS_INITIAL_FETCH_MONTHS`
@@ -43,39 +56,98 @@ function getSnapshotSessionsFrom(
   now: Date = new Date(),
 ): number {
   const boot = getBootSessionsFrom(now);
-  const current = userID ? loadedFrom.get(userID) : undefined;
-  return current === undefined ? boot : Math.min(boot, current);
+  const loadedFrom = userID ? loadedFromByUser[userID] : undefined;
+  return loadedFrom === undefined ? boot : Math.min(boot, loadedFrom);
 }
 
-/** A snapshot with this floor is on its way: it REPLACES the map, so this sets. */
-function noteSnapshotWindow(userID: UserID, from: number): void {
-  loadedFrom.set(userID, from);
+/**
+ * Whether the signed-in user's sessions from `from` on need a read of their
+ * own. The boot window is app open's to deliver, so only what is older than it
+ * AND older than what the map already reaches does.
+ */
+function needsOwnSessionsRead(
+  from: number,
+  loadedFrom: number | undefined,
+  now: Date = new Date(),
+): boolean {
+  return (
+    from < getBootSessionsFrom(now) &&
+    (loadedFrom === undefined || from < loadedFrom)
+  );
 }
 
-/** A read merged sessions down to `from`: the floor only ever deepens. */
-function noteLoadedBackTo(userID: UserID, from: number): void {
-  const current = loadedFrom.get(userID);
-  if (current === undefined || from < current) {
-    loadedFrom.set(userID, from);
+/** Whether a response merges sessions into the user's map (not an eviction). */
+function carriesSessions(response: Response, userID: UserID): boolean {
+  return !!response.onyxData?.some(
+    update =>
+      update.key === ONYXKEYS.CACHED_DRINKING_SESSIONS &&
+      !!(update.value as Record<UserID, unknown> | null)?.[userID],
+  );
+}
+
+function loadedFromUpdate(userID: UserID, loadedFrom: number): OnyxUpdate {
+  return {
+    onyxMethod: Onyx.METHOD.MERGE,
+    key: ONYXKEYS.SESSIONS_LOADED_FROM,
+    value: {[userID]: loadedFrom},
+  };
+}
+
+/**
+ * The floor updates a successful response establishes, to be applied together
+ * with its `onyxData`.
+ *
+ * - A full snapshot (`replacedUserIDs`) REPLACES the map, so it sets the floor
+ *   to the one it was asked for (0 when it carried the whole history).
+ * - A month window or a feed page MERGES older sessions, so it only deepens.
+ *   A page counts only when it starts where the map already ends (`before` at
+ *   or above the floor); otherwise there may be a gap above it.
+ */
+function getLoadedFromUpdates(
+  request: Request,
+  response: Response,
+  replacedUserIDs: UserID[],
+): OnyxUpdate[] {
+  const data = request.data ?? {};
+
+  if (replacedUserIDs.length > 0) {
+    const sessionsFrom =
+      typeof data.sessionsFrom === 'number' ? data.sessionsFrom : 0;
+    return replacedUserIDs.map(userID =>
+      loadedFromUpdate(userID, sessionsFrom),
+    );
   }
-}
 
-/** Whether every session started at or after `from` is already loaded. */
-function isLoadedFrom(userID: UserID, from: number): boolean {
-  const current = loadedFrom.get(userID);
-  return current !== undefined && current <= from;
-}
+  const userID = data.userID as UserID | undefined;
+  if (!userID || !carriesSessions(response, userID)) {
+    return [];
+  }
+  const current = loadedFromByUser[userID];
+  const deepenTo = (from: number) => [
+    loadedFromUpdate(userID, Math.min(current ?? from, from)),
+  ];
 
-/** Forget every floor (tests). */
-function resetSessionWindows(): void {
-  loadedFrom.clear();
+  if (request.command === READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS) {
+    return deepenTo(Number(data.from));
+  }
+
+  if (
+    request.command === READ_COMMANDS.OPEN_SESSIONS_PAGE &&
+    response.sessionsPage
+  ) {
+    const before = data.before as number | undefined;
+    if (before !== undefined && (current === undefined || current > before)) {
+      return [];
+    }
+    return deepenTo(response.sessionsPage.nextCursor ?? 0);
+  }
+
+  return [];
 }
 
 export {
   getBootSessionsFrom,
   getSnapshotSessionsFrom,
-  noteSnapshotWindow,
-  noteLoadedBackTo,
-  isLoadedFrom,
-  resetSessionWindows,
+  needsOwnSessionsRead,
+  getLoadedFromUpdates,
 };

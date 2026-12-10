@@ -13,6 +13,7 @@ jest.mock('react-native-onyx', () => ({
   __esModule: true,
   default: {
     connect: jest.fn(() => 1),
+    connectWithoutView: jest.fn(),
     disconnect: jest.fn(),
     merge: jest.fn(() => Promise.resolve()),
     set: jest.fn(() => Promise.resolve()),
@@ -29,7 +30,7 @@ beforeEach(() => {
 });
 
 describe('resetCalendarStateForColdLaunch', () => {
-  it('clears both calendar sync keys with merge(key, null)', () => {
+  it('clears the calendar sync keys with merge(key, null)', () => {
     // Regression: `Onyx.merge(key, null)` is the ONLY reliable cold-launch reset.
     // `initialKeyStates: null` and `Onyx.set(key, null)` both no-op against a
     // persisted value (see OnyxColdLaunchReset.test.ts), so the action must use
@@ -38,7 +39,11 @@ describe('resetCalendarStateForColdLaunch', () => {
     Calendar.resetCalendarStateForColdLaunch();
 
     expect(mockedSet).not.toHaveBeenCalled();
-    expect(mockedMerge).toHaveBeenCalledTimes(2);
+    expect(mockedMerge).toHaveBeenCalledTimes(3);
+    expect(mockedMerge).toHaveBeenCalledWith(
+      ONYXKEYS.SESSIONS_LOADED_FROM,
+      null,
+    );
     expect(mockedMerge).toHaveBeenCalledWith(
       ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE,
       null,

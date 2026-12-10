@@ -5,7 +5,7 @@ import type * as FormTypes from './types/form';
 import type * as OnyxTypes from './types/onyx';
 import type AssertTypesEqual from './types/utils/AssertTypesEqual';
 import type DeepValueOf from './types/utils/DeepValueOf';
-import type {DateString, Timestamp} from './types/onyx/OnyxCommon';
+import type {DateString, Timestamp, UserID} from './types/onyx/OnyxCommon';
 
 /**
  * This is a file containing constants for all the top level keys in the onyx store
@@ -161,6 +161,13 @@ const ONYXKEYS = {
    * Written in the same batch as the snapshot it describes.
    */
   SESSIONS_SNAPSHOT_UPDATE_ID: 'sessionsSnapshotUpdateID',
+
+  /**
+   * Per user, the `start_time` down to which `CACHED_DRINKING_SESSIONS` holds
+   * their whole history (0 for all of it). Written in the same batch as the
+   * sessions it describes, cleared on cold launch. See `SessionWindow`.
+   */
+  SESSIONS_LOADED_FROM: 'sessionsLoadedFrom',
 
   /** Is the app loading? */
   IS_LOADING_APP: 'isLoadingApp',
@@ -387,6 +394,7 @@ type OnyxValuesMapping = {
   [ONYXKEYS.SESSIONS_CALENDAR_MONTHS_LOADED]: number;
   [ONYXKEYS.CACHED_DRINKING_SESSIONS]: OnyxTypes.UserDrinkingSessionsList;
   [ONYXKEYS.SESSIONS_SNAPSHOT_UPDATE_ID]: number;
+  [ONYXKEYS.SESSIONS_LOADED_FROM]: Record<UserID, number>;
   [ONYXKEYS.APP_LOADING_TEXT]: string;
   [ONYXKEYS.IS_LOADING_APP]: boolean;
   [ONYXKEYS.USER_DATA_HYDRATED]: boolean;

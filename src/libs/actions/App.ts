@@ -222,14 +222,10 @@ function resetBootstrapStateForColdLaunch(): void {
  */
 function openApp() {
   // Window the sessions snapshot (RFC §10): the calendar and the feed widen
-  // on demand from there, so app open stops shipping the whole history. The
-  // floor is noted before the request so a screen mounting meanwhile does not
-  // fetch the same window a second time.
-  const uid = getFirebaseAuth().currentUser?.uid;
-  const sessionsFrom = SessionWindow.getSnapshotSessionsFrom(uid);
-  if (uid) {
-    SessionWindow.noteSnapshotWindow(uid, sessionsFrom);
-  }
+  // on demand from there, so app open stops shipping the whole history.
+  const sessionsFrom = SessionWindow.getSnapshotSessionsFrom(
+    getFirebaseAuth().currentUser?.uid,
+  );
   const params: OpenAppParams = {
     enablePriorityModeFilter: true,
     sessionsFrom,
@@ -262,11 +258,9 @@ function reconnectApp(updateIDFrom: OnyxEntry<number> = 0) {
   // A full re-baseline replaces the sessions snapshot, so ask for at least
   // what this device already holds (never shallower than the boot window).
   // Ignored by the server on an incremental catch-up.
-  const uid = getFirebaseAuth().currentUser?.uid;
-  const sessionsFrom = SessionWindow.getSnapshotSessionsFrom(uid);
-  if (uid) {
-    SessionWindow.noteSnapshotWindow(uid, sessionsFrom);
-  }
+  const sessionsFrom = SessionWindow.getSnapshotSessionsFrom(
+    getFirebaseAuth().currentUser?.uid,
+  );
   const params: ReconnectAppParams = {sessionsFrom};
 
   // Include the update IDs when reconnecting so that the server can send incremental updates if they are available.
@@ -297,11 +291,9 @@ function reconnectApp(updateIDFrom: OnyxEntry<number> = 0) {
 function finalReconnectAppAfterActivatingReliableUpdates(): Promise<void | OnyxTypes.Response> {
   console.debug(`[OnyxUpdates] Executing last reconnect app with promise`);
 
-  const uid = getFirebaseAuth().currentUser?.uid;
-  const sessionsFrom = SessionWindow.getSnapshotSessionsFrom(uid);
-  if (uid) {
-    SessionWindow.noteSnapshotWindow(uid, sessionsFrom);
-  }
+  const sessionsFrom = SessionWindow.getSnapshotSessionsFrom(
+    getFirebaseAuth().currentUser?.uid,
+  );
   const params: ReconnectAppParams = {sessionsFrom};
 
   // It is SUPER BAD FORM to return promises from action methods.
