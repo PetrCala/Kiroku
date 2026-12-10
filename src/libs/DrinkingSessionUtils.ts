@@ -16,8 +16,12 @@ import type {
 } from '@src/types/onyx';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
-import type {SelectedTimezone, Timezone} from '@src/types/onyx/UserData';
-import type {OnyxKey} from 'react-native-onyx';
+import type {
+  SelectedTimezone,
+  Timezone,
+  UserDataList,
+} from '@src/types/onyx/UserData';
+import type {OnyxEntry, OnyxKey} from 'react-native-onyx';
 import Onyx from 'react-native-onyx';
 import ONYXKEYS from '@src/ONYXKEYS';
 import {format, subMilliseconds} from 'date-fns';
@@ -55,9 +59,11 @@ import {numberToVerboseString} from './TimeUtils';
 const PlaceholderDrinks: DrinksList = {[Date.now()]: {other: 0}};
 
 let timezone: Required<Timezone> = CONST.DEFAULT_TIME_ZONE;
+let userDataList: OnyxEntry<UserDataList>;
 Onyx.connect({
   key: ONYXKEYS.USER_DATA_LIST,
   callback: value => {
+    userDataList = value;
     // Safe to call getFirebaseAuth() here - Onyx callbacks run after app initialization
     const auth = getFirebaseAuth();
     if (!auth?.currentUser) {
@@ -82,7 +88,7 @@ Onyx.connect({
     // timezone, cross-device adoption via `updateLocalData`) updates this cache
     // synchronously, so it is always at least as fresh as this Onyx notification.
     // The notification can be delayed while the JS thread is busy persisting, and
-    // it may carry an OLDER snapshot of our own in-flight writes — adopting it
+    // it may carry an OLDER snapshot of our own in-flight writes. Adopting it
     // would regress the edit buffer mid-burst and drop/scramble taps. So only
     // react here to a brand-new session (start / cross-device first arrival / id
     // change) or a clear (finalize/discard).
@@ -121,7 +127,7 @@ function clearOngoingSessionCache(): void {
 /**
  * Synchronously update the cached live/edit session. The `Onyx.connect` callbacks
  * above only refresh these caches after Onyx applies and notifies a write, which
- * lags a burst of rapid edits — and lags further while the JS thread is busy
+ * lags a burst of rapid edits, and lags further while the JS thread is busy
  * persisting. Updating the cache here lets the next mutation compose on the
  * freshest value instead of a stale snapshot. Without it, a remove tapped right
  * after several adds reads an empty/older base and its `Onyx.set` wipes the
@@ -247,7 +253,7 @@ function getOngoingSessionId(
  * (`sessionId`). `undefined` when there are none.
  *
  * The key is returned explicitly because the session's own `id` field is only
- * populated locally and cannot be relied on — callers that need to navigate to
+ * populated locally and cannot be relied on, so callers that need to navigate to
  * a specific session use this `sessionId`.
  */
 function getLastSession(
@@ -945,65 +951,15 @@ function getSingleMonthDrinkingSessions(
   return filteredSessions;
 }
 /**
- * Get the displayName for a single session participant.
- */
-function getDisplayNameForParticipant(
-  userID?: UserID,
-  // shouldUseShortForm = false,
-  // shouldFallbackToHidden = true,
-  // shouldAddCurrentUserPostfix = false,
-): string {
-  if (!userID) {
-    return '';
-  }
-  return 'not-yet-implemented'; // TODO implement this
-
-  // const personalDetails = getUserDataForUserID(userID);
-  // // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-  // const formattedLogin = LocalePhoneNumber.formatPhoneNumber(
-  //   personalDetails.login || '',
-  // );
-  // // This is to check if account is an invite/optimistically created one
-  // // and prevent from falling back to 'Hidden', so a correct value is shown
-  // // when searching for a new user
-  // if (personalDetails.isOptimisticPersonalDetail === true) {
-  //   return formattedLogin;
-  // }
-
-  // // For selfDM, we display the user's displayName followed by '(you)' as a postfix
-  // const shouldAddPostfix =
-  //   shouldAddCurrentUserPostfix && userID === currentUserID;
-
-  // const longName = UserDataUtils.getDisplayNameOrDefault(
-  //   personalDetails,
-  //   formattedLogin,
-  //   shouldFallbackToHidden,
-  //   shouldAddPostfix,
-  // );
-
-  // // If the user's personal details (first name) should be hidden, make sure we return "hidden" instead of the short name
-  // if (
-  //   shouldFallbackToHidden &&
-  //   longName === Localize.translateLocal('common.hidden')
-  // ) {
-  //   return longName;
-  // }
-
-  // const shortName = personalDetails.firstName
-  //   ? personalDetails.firstName
-  //   : longName;
-  // return shouldUseShortForm ? shortName : longName;
-}
-
-/**
- * Returns the the display names of the given user accountIDs
+ * The name to show in a user's avatar tooltip: the display name from their
+ * cached profile, or the fallback when we don't have one.
  */
 function getUserDetailTooltipText(
-  accountID: UserID,
+  userID: UserID,
   fallbackUserDisplayName = '',
 ): string {
-  const displayNameForParticipant = getDisplayNameForParticipant(accountID);
-  return displayNameForParticipant || fallbackUserDisplayName;
+  const displayName = userDataList?.[userID]?.profile?.display_name ?? '';
+  return displayName || fallbackUserDisplayName;
 }
 
 /**
@@ -1179,7 +1135,6 @@ export {
   countCompletedSessions,
   determineSessionMostCommonDrink,
   extractSessionOrEmpty,
-  getDisplayNameForParticipant,
   getDrinkingSessionData,
   getDrinkingSessionOnyxKey,
   getEarliestSessionStartTime,
