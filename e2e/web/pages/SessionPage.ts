@@ -1,4 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
+import {isOpOfType} from '../fixtures/e2eHooks';
 
 /**
  * Page Object for the drinking-session lifecycle: the Home start-session FAB,
@@ -144,11 +145,43 @@ export class SessionPage {
    * test ends, so a write still sitting in the queue is lost with it. Awaiting
    * the response makes sure the write reached the dev backend.
    */
-  private waitForSessionWrite(endpoint: 'update' | 'delete'): Promise<unknown> {
+  private waitForSessionDelete(): Promise<unknown> {
     return this.page.waitForResponse(
       response =>
-        response.url().includes(`/v1/sessions/${endpoint}`) && response.ok(),
+        response.url().includes('/v1/sessions/delete') && response.ok(),
     );
+  }
+
+  /**
+   * Resolve once a save reached the server. Which request carries it depends on
+   * the flags the dev backend serves: a whole-session
+   * `POST /v1/sessions/update`, or, for a schema 2 session with `SESSION_OPS`
+   * on, one or more `POST /v1/sessions/ops`. This accepts either, so specs
+   * don't have to know which path the app took.
+   *
+   * On the op path, which op marks the save depends on the screen:
+   *
+   * - A live session closes with an `end` op. Its drinks already went out as
+   *   their own ops while it ran, so matching the endpoint alone could resolve
+   *   on one of those, before the save reached the server.
+   * - An edit session never sends `end` (it has already ended) and keeps its
+   *   changes local until the save, so the first op after the click belongs to
+   *   this save. A save that changed nothing sends no op at all.
+   */
+  private waitForSessionSave(isEdit: boolean): Promise<unknown> {
+    return this.page.waitForResponse(response => {
+      if (!response.ok()) {
+        return false;
+      }
+      const url = response.url();
+      if (url.includes('/v1/sessions/update')) {
+        return true;
+      }
+      return (
+        url.includes('/v1/sessions/ops') &&
+        (isEdit || isOpOfType(response.request().postData(), 'end'))
+      );
+    });
   }
 
   /**
@@ -156,7 +189,8 @@ export class SessionPage {
    * server.
    */
   async save(): Promise<void> {
-    const saved = this.waitForSessionWrite('update');
+    const isEdit = await this.editScreen().isVisible();
+    const saved = this.waitForSessionSave(isEdit);
     await this.saveButton().click();
     await this.summaryScreen().waitFor({state: 'visible'});
     await saved;
@@ -183,7 +217,7 @@ export class SessionPage {
    * leave the session behind on the shared dev account.
    */
   async discardAndConfirm(): Promise<void> {
-    const deleted = this.waitForSessionWrite('delete');
+    const deleted = this.waitForSessionDelete();
     await this.discardButton().click();
     await this.confirmYesButton().click();
     await deleted;
