@@ -76,11 +76,58 @@ export class SessionPage {
     return this.page.getByTestId('session-add-photo');
   }
 
-  // The per-drink-type "+"/"-" steppers carry `add-drink-<key>` /
-  // `remove-drink-<key>` testIDs (one row per drink type). Any "+" adds units,
-  // so the smoke flow targets the first.
+  // Every one-tap add button carries an `add-drink-<key>` testID: the "+" of
+  // the legacy screen's per-type steppers, and the usual drinks of the capture
+  // screen's bar. Any of them adds units, so the smoke flow targets the first.
   firstAddDrinkButton(): Locator {
     return this.page.getByTestId(/^add-drink-/).first();
+  }
+
+  // --- Capture bar (`CaptureBar`), docked under the session's drinks -------
+
+  captureBar(): Locator {
+    return this.page.getByTestId('session-capture-bar');
+  }
+
+  // The user's usual drink types, one button each. One tap logs one drink.
+  usualButtons(): Locator {
+    return this.captureBar().getByTestId(/^add-drink-/);
+  }
+
+  usualButton(drinkKey: string): Locator {
+    return this.captureBar().getByTestId(`add-drink-${drinkKey}`);
+  }
+
+  // The big button: the latest drink again, serving included.
+  sameAgainButton(): Locator {
+    return this.page.getByTestId('session-same-again');
+  }
+
+  sameAgainName(): Locator {
+    return this.page.getByTestId('session-same-again-name');
+  }
+
+  sameAgainServing(): Locator {
+    return this.page.getByTestId('session-same-again-serving');
+  }
+
+  // "All" opens the sheet with every type and serving (`AllDrinksSheet`).
+  allDrinksButton(): Locator {
+    return this.page.getByTestId('session-all-drinks');
+  }
+
+  allDrinksSheet(): Locator {
+    return this.page.getByTestId('all-drinks-sheet');
+  }
+
+  // One serving of one type in the sheet; index 0 is the type's default.
+  servingButton(drinkKey: string, index: number): Locator {
+    return this.page.getByTestId(`all-drinks-${drinkKey}-${index}`);
+  }
+
+  // The sheet's "When" choices; index 0 is "Just now".
+  whenChoice(index: number): Locator {
+    return this.page.getByTestId(`all-drinks-when-${index}`);
   }
 
   // Same button for both wordings: "End session" (live) / "Save Session" (a
