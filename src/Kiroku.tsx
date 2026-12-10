@@ -260,7 +260,7 @@ function Kiroku() {
     // rejection that somehow escaped must still open the app rather than pin
     // the splash until the force-hide net reveals an empty tree.
     // Delivered push notifications are cleared natively whenever the app comes
-    // to the foreground (AppDelegate / MainActivity), signed in or not.
+    // to the foreground (SceneDelegate / MainActivity), signed in or not.
     migrateOnyx()
       .then(markOnyxMigrated)
       .catch(() => markOnyxMigrated('failed'));
