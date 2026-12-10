@@ -4,47 +4,45 @@ import betaChecker from '@libs/Environment/betaChecker';
 import CONST from '@src/CONST';
 import type Environment from './types';
 
-let environment: Environment | null = null;
+let environmentPromise: Promise<Environment> | null = null;
 
-/**
- * Returns a promise that resolves with the current environment string value
- */
-function getEnvironment(): Promise<Environment> {
+function resolveEnvironment(): Promise<Environment> {
   return new Promise(resolve => {
-    // If we've already set the environment, use the current value
-    if (environment) {
-      resolve(environment);
-      return;
-    }
-
     if (
       (Config?.ENVIRONMENT ?? CONST.ENVIRONMENT.DEV) === CONST.ENVIRONMENT.DEV
     ) {
-      environment = CONST.ENVIRONMENT.DEV;
-      resolve(environment);
+      resolve(CONST.ENVIRONMENT.DEV);
       return;
     }
 
     if (
       (Config?.ENVIRONMENT ?? CONST.ENVIRONMENT.DEV) === CONST.ENVIRONMENT.ADHOC
     ) {
-      environment = CONST.ENVIRONMENT.ADHOC;
-      resolve(environment);
+      resolve(CONST.ENVIRONMENT.ADHOC);
       return;
     }
 
     // If we don't use Development, and we're in the HybridApp, we should use Production
     if (NativeModules.HybridAppModule) {
-      environment = CONST.ENVIRONMENT.PROD;
+      resolve(CONST.ENVIRONMENT.PROD);
       return;
     }
 
-    // If we haven't set the environment yet and we aren't on dev/adhoc, check to see if this is a beta build
+    // On any other build, check to see if this is a beta build
     betaChecker.isBetaBuild().then((isBeta: boolean) => {
-      environment = isBeta ? CONST.ENVIRONMENT.STAGING : CONST.ENVIRONMENT.PROD;
-      resolve(environment);
+      resolve(isBeta ? CONST.ENVIRONMENT.STAGING : CONST.ENVIRONMENT.PROD);
     });
   });
+}
+
+/**
+ * Returns a promise that resolves with the current environment string value
+ */
+function getEnvironment(): Promise<Environment> {
+  // Cache the promise, not the value: several callers ask at launch, and on
+  // Android each beta check is a request to the GitHub API
+  environmentPromise ??= resolveEnvironment();
+  return environmentPromise;
 }
 
 export default getEnvironment;
