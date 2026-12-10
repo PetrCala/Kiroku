@@ -63,9 +63,31 @@ struct KirokuSessionLiveActivity: Widget {
 // MARK: - Lock screen
 
 private struct LockScreenView: View {
+    @Environment(\.redactionReasons) private var redactionReasons
+
     let context: ActivityViewContext<KirokuSessionAttributes>
 
     var body: some View {
+        content
+            .padding()
+            .activityBackground()
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        // A user who does not allow Live Activities on a locked phone gets
+        // this view redacted: blank blocks until Face ID passes. iOS reports
+        // either reason. The app cannot read that setting, so the card has to
+        // explain itself.
+        if redactionReasons.contains(.privacy) || redactionReasons.contains(.placeholder) {
+            PublicSummary(state: context.state)
+                .unredacted()
+        } else {
+            details
+        }
+    }
+
+    private var details: some View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(context.state.name)
@@ -83,8 +105,36 @@ private struct LockScreenView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.trailing)
         }
-        .padding()
-        .activityBackground()
+    }
+}
+
+/// What anyone holding the locked phone may read. It is drawn `.unredacted()`,
+/// so it must say nothing about the session itself: no name, drinks or units,
+/// no wine glass, and no timer, which would tell how long it has been going.
+private struct PublicSummary: View {
+    let state: KirokuSessionAttributes.ContentState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: "Kiroku")
+                .font(.headline)
+            if let status = state.publicStatus {
+                Text(status)
+                    .font(.subheadline)
+            }
+            if let hint = state.publicHint {
+                Text(hint)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            if let settingsHint = state.publicSettingsHint {
+                Text(settingsHint)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

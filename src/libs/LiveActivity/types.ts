@@ -42,6 +42,18 @@ type LiveSessionActivityPayload = {
   channelName: string;
 
   /**
+   * "Session in progress", for the card iOS shows on a locked phone in place
+   * of the details. Like the two below, it must say nothing about the session.
+   */
+  publicStatus: string;
+
+  /** "Unlock to see details", on that same card */
+  publicHint: string;
+
+  /** Where the iOS setting that shows the details lives. iOS wording only. */
+  publicSettingsHint: string;
+
+  /**
    * When the server's stale-session sweep becomes entitled to close this
    * session, epoch milliseconds, or absent when nothing will close it. Android
    * turns it into `setTimeoutAfter`, so an ongoing notification cannot outlive

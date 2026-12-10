@@ -104,6 +104,11 @@ function buildPayload({
     drinkCount: sumEntryCounts(getSessionEntries(session)),
     drinksLabel: translate('common.drinks'),
     channelName: translate('homeScreen.liveSessionCard.label'),
+    publicStatus: translate('homeScreen.liveSessionCard.lockScreen.status'),
+    publicHint: translate('homeScreen.liveSessionCard.lockScreen.hint'),
+    publicSettingsHint: translate(
+      'homeScreen.liveSessionCard.lockScreen.settingsHint',
+    ),
     ...(autoCloseAt !== undefined ? {autoCloseAt} : {}),
   };
 }
@@ -119,6 +124,9 @@ function hasChanged(
     next.drinkCount !== previous.drinkCount ||
     next.drinksLabel !== previous.drinksLabel ||
     next.channelName !== previous.channelName ||
+    next.publicStatus !== previous.publicStatus ||
+    next.publicHint !== previous.publicHint ||
+    next.publicSettingsHint !== previous.publicSettingsHint ||
     next.autoCloseAt !== previous.autoCloseAt ||
     next.startedAt !== previous.startedAt
   );
