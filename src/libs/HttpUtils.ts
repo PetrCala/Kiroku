@@ -15,6 +15,7 @@ import type {KirokuRoute} from './API/kirokuRoutes';
 import * as ApiUtils from './ApiUtils';
 import HttpsError from './Errors/HttpsError';
 import {getFirebaseAuth} from './Firebase/FirebaseApp';
+import * as NetworkStore from './Network/NetworkStore';
 
 let shouldFailAllRequests = false;
 let shouldForceOffline = false;
@@ -199,6 +200,7 @@ function processHTTPRequest(
         });
       }
 
+      NetworkStore.reportSuccessfulResponse();
       return response.json() as Promise<Response>;
     })
     .then(response => {

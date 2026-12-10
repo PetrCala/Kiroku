@@ -42,6 +42,25 @@ function onReconnection(callbackFunction: () => void): () => void {
   };
 }
 
+// A 2xx from kiroku-api is first-hand proof that the API is reachable, better
+// than the health probe's. UserConnectionProvider listens, so a probe that
+// timed out can't hold the app offline while real requests get answers (#1919).
+const successfulResponseCallbacks = new Set<() => void>();
+function reportSuccessfulResponse() {
+  successfulResponseCallbacks.forEach(callback => callback());
+}
+
+/**
+ * Run `callbackFunction` on every successful API response.
+ * @returns a function that removes the callback
+ */
+function onSuccessfulResponse(callbackFunction: () => void): () => void {
+  successfulResponseCallbacks.add(callbackFunction);
+  return () => {
+    successfulResponseCallbacks.delete(callbackFunction);
+  };
+}
+
 let resolveIsReadyPromise: (args?: unknown[]) => void;
 let isReadyPromise = new Promise(resolve => {
   resolveIsReadyPromise = resolve;
@@ -157,6 +176,8 @@ export {
   resetHasReadRequiredDataFromStorage,
   isOffline,
   onReconnection,
+  onSuccessfulResponse,
+  reportSuccessfulResponse,
   isAuthenticating,
   setIsAuthenticating,
   getCredentials,

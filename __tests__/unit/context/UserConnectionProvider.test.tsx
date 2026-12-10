@@ -14,6 +14,7 @@ import React from 'react';
 import type {OnyxEntry} from 'react-native-onyx';
 import Onyx from 'react-native-onyx';
 import {UserConnectionProvider} from '@context/global/UserConnectionContext';
+import FirebaseCrashlytics from '@libs/Firebase/FirebaseCrashlytics';
 import * as NetworkStore from '@libs/Network/NetworkStore';
 import type CONFIG from '@src/CONFIG';
 import CONST from '@src/CONST';
@@ -31,6 +32,11 @@ jest.mock('@react-native-community/netinfo', () =>
   // eslint-disable-next-line @typescript-eslint/no-unsafe-return
   require('@react-native-community/netinfo/jest/netinfo-mock'),
 );
+
+jest.mock('@libs/Firebase/FirebaseCrashlytics', () => ({
+  __esModule: true,
+  default: {logBreadcrumb: jest.fn(), recordNonFatal: jest.fn()},
+}));
 
 // Emulator and local-web builds are pinned online and skip the API probe; a
 // local env file must not be able to flip that here.
@@ -62,7 +68,24 @@ const DISCONNECTED: ConnectivityFields = {
 };
 
 let netInfoListener: ((state: NetInfoState) => void) | undefined;
-const mockFetch = jest.fn<Promise<{ok: boolean}>, []>();
+const mockFetch = jest.fn<
+  Promise<{ok: boolean}>,
+  [string, {signal: AbortSignal}]
+>();
+const logBreadcrumb = FirebaseCrashlytics.logBreadcrumb as jest.Mock;
+const recordNonFatal = FirebaseCrashlytics.recordNonFatal as jest.Mock;
+
+/** A request the network swallows: it ends only when the caller aborts it. */
+function hang(
+  _url: string,
+  {signal}: {signal: AbortSignal},
+): Promise<{ok: boolean}> {
+  return new Promise((_resolve, reject) => {
+    signal.addEventListener('abort', () => reject(new Error('aborted')));
+  });
+}
+
+const PROBE_TIMEOUT_MS = 6000;
 
 // Let NetInfo promises, the API probe and Onyx writes run to completion.
 async function settle(): Promise<void> {
@@ -116,6 +139,8 @@ beforeEach(() => {
   (NetInfo.fetch as jest.Mock).mockResolvedValue(CONNECTED);
   mockFetch.mockReset();
   mockFetch.mockResolvedValue({ok: true});
+  logBreadcrumb.mockClear();
+  recordNonFatal.mockClear();
 });
 
 describe('UserConnectionProvider', () => {
@@ -166,5 +191,137 @@ describe('UserConnectionProvider', () => {
     expect(NetworkStore.isOffline()).toBe(true);
 
     unmount();
+  });
+
+  it('comes back online and flushes when a real request succeeds after a failed probe', async () => {
+    mockFetch.mockRejectedValue(new Error('timed out'));
+    const {unmount} = await renderProvider();
+    expect(NetworkStore.isOffline()).toBe(true);
+    const onReconnection = jest.fn();
+    const stopListening = NetworkStore.onReconnection(onReconnection);
+
+    await act(async () => {
+      NetworkStore.reportSuccessfulResponse();
+      await settle();
+    });
+
+    expect(await readNetwork()).toMatchObject({
+      isOffline: false,
+      networkStatus: ONLINE,
+    });
+    expect(onReconnection).toHaveBeenCalledTimes(1);
+
+    stopListening();
+    unmount();
+  });
+
+  it('stays offline while NetInfo reports no connection, whatever responses arrive', async () => {
+    (NetInfo.fetch as jest.Mock).mockResolvedValue(DISCONNECTED);
+    mockFetch.mockRejectedValue(new Error('Network request failed'));
+    const {unmount} = await renderProvider();
+
+    await act(async () => {
+      NetworkStore.reportSuccessfulResponse();
+      await settle();
+    });
+
+    expect(await readNetwork()).toMatchObject({
+      isOffline: true,
+      networkStatus: OFFLINE,
+    });
+    // Airplane mode is expected, so nothing is reported.
+    expect(recordNonFatal).not.toHaveBeenCalled();
+
+    unmount();
+  });
+
+  it('reports the reason and inputs once when offline with a network connected', async () => {
+    mockFetch.mockRejectedValue(new Error('timed out'));
+    const {unmount} = await renderProvider();
+
+    // A second offline spell in the same launch.
+    await act(async () => {
+      NetworkStore.reportSuccessfulResponse();
+      await settle();
+    });
+    await emitNetInfo({isConnected: true, isInternetReachable: false});
+
+    expect(recordNonFatal).toHaveBeenCalledTimes(1);
+    expect(recordNonFatal).toHaveBeenCalledWith(
+      '[Network] Offline with a network connected',
+      {
+        networkReason: 'API reachability probe (initial)',
+        networkIsConnected: true,
+        networkIsInternetReachable: true,
+        networkIsApiReachable: false,
+      },
+    );
+    expect(logBreadcrumb).toHaveBeenLastCalledWith(
+      expect.stringContaining('isInternetReachable=false'),
+      expect.objectContaining({networkIsInternetReachable: false}),
+    );
+
+    unmount();
+  });
+
+  describe('when the probe hangs', () => {
+    // Real timers must be back before Testing Library's own cleanup runs.
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('retries a timed-out probe at once and stays online when the retry answers', async () => {
+      mockFetch.mockImplementationOnce(hang);
+      const view = render(
+        <UserConnectionProvider>{null}</UserConnectionProvider>,
+      );
+      await act(() => jest.advanceTimersByTimeAsync(0));
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+
+      await act(() => jest.advanceTimersByTimeAsync(PROBE_TIMEOUT_MS));
+
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(NetworkStore.isOffline()).toBe(false);
+      expect(recordNonFatal).not.toHaveBeenCalled();
+
+      view.unmount();
+    });
+
+    it('goes offline only once the retry has timed out too', async () => {
+      mockFetch.mockImplementation(hang);
+      const view = render(
+        <UserConnectionProvider>{null}</UserConnectionProvider>,
+      );
+
+      await act(() => jest.advanceTimersByTimeAsync(PROBE_TIMEOUT_MS));
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(NetworkStore.isOffline()).toBe(false);
+
+      await act(() => jest.advanceTimersByTimeAsync(PROBE_TIMEOUT_MS));
+      expect(NetworkStore.isOffline()).toBe(true);
+
+      view.unmount();
+    });
+
+    it('keeps a probe that times out after a real response from taking the app offline', async () => {
+      mockFetch.mockImplementation(hang);
+      const view = render(
+        <UserConnectionProvider>{null}</UserConnectionProvider>,
+      );
+      await act(() => jest.advanceTimersByTimeAsync(0));
+
+      await act(async () => {
+        NetworkStore.reportSuccessfulResponse();
+        await jest.advanceTimersByTimeAsync(PROBE_TIMEOUT_MS);
+      });
+
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(NetworkStore.isOffline()).toBe(false);
+
+      view.unmount();
+    });
   });
 });
