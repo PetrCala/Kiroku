@@ -15,6 +15,7 @@ import type {
 } from '@src/types/onyx';
 import type Response from '@src/types/onyx/Response';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
+import * as PersistedRequests from './PersistedRequests';
 import * as QueuedOnyxUpdates from './QueuedOnyxUpdates';
 
 // This key needs to be separate from ONYXKEYS.ONYX_UPDATES_FROM_SERVER so that it can be updated without triggering the callback when the server IDs are updated. If that
@@ -145,16 +146,59 @@ function withSessionsBookkeeping(
   return updates;
 }
 
+/**
+ * The rebase data (`Request.rebaseData`) of every write that is still pending,
+ * the one in flight first and then the queue in send order, limited to the
+ * keys `onyxData` writes.
+ *
+ * A read's answer is applied the moment it arrives. `API.read` only waits for
+ * the writes queued before it, `makeRequestWithSideEffects` waits for none,
+ * and while the app thinks it is offline the queue holds writes that no read
+ * waits for. So an answer can carry the server's copy from before a write this
+ * device has already made, and merging it would undo the write's optimistic
+ * data (Kiroku#1917, #1918). Re-applying the pending writes in the same batch
+ * puts their effect back before anything renders. A write that already reached
+ * the server is harmless to re-apply: it states the same intent again.
+ *
+ * Write responses don't need this. They wait in `QueuedOnyxUpdates` until the
+ * queue is empty, so no write is pending when they are applied.
+ */
+function getPendingWriteRebaseUpdates(onyxData: OnyxUpdate[]): OnyxUpdate[] {
+  if (onyxData.length === 0) {
+    return [];
+  }
+  const inFlight = PersistedRequests.getOngoingRequest();
+  const pending = inFlight
+    ? [inFlight, ...PersistedRequests.getAll()]
+    : PersistedRequests.getAll();
+  if (!pending.some(request => request.rebaseData?.length)) {
+    return [];
+  }
+  const touchedKeys = new Set<string>(onyxData.map(update => update.key));
+  return pending.flatMap(request =>
+    (request.rebaseData ?? []).filter(update => touchedKeys.has(update.key)),
+  );
+}
+
 function applyHTTPSOnyxUpdates(request: Request, response: Response) {
   console.debug('[OnyxUpdateManager] Applying https update');
   // For most requests we can immediately update Onyx. For write requests we queue the updates and apply them after the sequential queue has flushed to prevent a replay effect in
   // the UI. See https://github.com/Expensify/App/issues/12775 for more info.
-  const updateHandler: (updates: OnyxUpdate[]) => Promise<unknown> =
-    request?.data?.apiRequestType === CONST.API_REQUEST_TYPE.WRITE
-      ? QueuedOnyxUpdates.queueOnyxUpdates
-      : Onyx.update;
+  const isWrite =
+    request?.data?.apiRequestType === CONST.API_REQUEST_TYPE.WRITE;
+  const updateHandler: (updates: OnyxUpdate[]) => Promise<unknown> = isWrite
+    ? QueuedOnyxUpdates.queueOnyxUpdates
+    : Onyx.update;
 
-  const onyxData = withSessionsBookkeeping(request, response);
+  const bookkeptOnyxData = withSessionsBookkeeping(request, response);
+  const rebaseUpdates =
+    !isWrite && bookkeptOnyxData
+      ? getPendingWriteRebaseUpdates(bookkeptOnyxData)
+      : [];
+  const onyxData =
+    bookkeptOnyxData && rebaseUpdates.length > 0
+      ? [...bookkeptOnyxData, ...rebaseUpdates]
+      : bookkeptOnyxData;
   const successData = request.successData
     ? resolveResponseTemplates(request.successData, response)
     : undefined;

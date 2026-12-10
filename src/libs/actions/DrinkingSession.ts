@@ -61,6 +61,7 @@ import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import type {ValueOf} from 'type-fest';
 import {Alert, InteractionManager} from 'react-native';
 import * as PersistedRequests from './PersistedRequests';
+import * as QueuedOnyxUpdates from './QueuedOnyxUpdates';
 import {sendSessionOp} from './SessionOps';
 
 let ongoingSessionData: DrinkingSession | undefined;
@@ -188,6 +189,11 @@ function resendUnsyncedSessionWrites(): void {
       },
       {
         optimisticData: cachedSessionReplace(
+          entry.userID,
+          entry.sessionId,
+          entry.session,
+        ),
+        rebaseData: cachedSessionReplace(
           entry.userID,
           entry.sessionId,
           entry.session,
@@ -627,17 +633,21 @@ function scheduleLiveSessionPersist(): void {
 
 /**
  * Whether the buffered live session holds edits the server has not
- * acknowledged, which make the buffer newer than any snapshot. On the op path
- * the exact answer is in the queue itself: ops waiting or in flight. On the
- * snapshot path it is the pending debounced persist (in memory) or the
- * persisted sync stamps (across restarts, e.g. everything queued offline).
+ * acknowledged, which make the buffer newer than any snapshot. The exact
+ * answer is in the queue itself: a write to the session waiting, in flight, or
+ * answered but not applied yet. On the snapshot path the edits may not have
+ * reached the queue yet, so the pending debounced persist (in memory) and the
+ * persisted sync stamps (across restarts) count too.
  */
 function hasUnacknowledgedLocalEdits(session: DrinkingSession): boolean {
   if (!session.id) {
     return false;
   }
+  if (hasPendingSessionWrite(session.id)) {
+    return true;
+  }
   if (shouldUseSessionOps(session)) {
-    return hasQueuedSessionOps(session.id);
+    return false;
   }
   return (
     hasPendingLiveSessionPersist() || hasUnsyncedLiveSessionEdits(session.id)
@@ -702,7 +712,7 @@ function pruneSessionWriteAcks(snapshotUpdateID: number | undefined): void {
  * - it is finished or gone on the server: clear the buffer,
  * - there is no buffered session: resume the newest ongoing session the
  *   server lists, unless the snapshot predates this device's own finalize or
- *   discard of it.
+ *   discard of it, or that write has not been acknowledged yet.
  *
  * The buffer never switches to a different session while it holds one. A
  * second session the server still flags ongoing stays in the snapshot for the
@@ -759,6 +769,15 @@ async function syncLocalLiveSessionData(
 
   const candidateId = DSUtils.getOngoingSessionId(drinkingSessionData);
   if (!candidateId || isSnapshotOlderThanAck(candidateId, snapshotUpdateID)) {
+    return;
+  }
+  // A session this device is still writing to, with nothing of it in the
+  // buffer, was just ended, deleted or saved from the edit flow here. The ack
+  // check above can't see that write yet (its ack lands only once the queue
+  // drains), so a snapshot that still calls the session ongoing may simply
+  // predate it (Kiroku#1917, #1918). Wait for the write to settle: its answer
+  // stamps the ack, and the check above then decides.
+  if (hasPendingSessionWrite(candidateId)) {
     return;
   }
   const candidate = drinkingSessionData[candidateId];
@@ -869,16 +888,28 @@ function sendSessionOps(
   ops: PendingSessionOp[],
   sessionId: DrinkingSessionId,
   apply: PatchApplier,
+  sessionRebaseData: OnyxUpdate[] = [],
 ): void {
-  ops.forEach(op => {
+  ops.forEach((op, index) => {
     // Every op's acknowledgement stamps the session's write ack (see
     // `sessionWriteAckData`), so a snapshot older than this op can be told
     // apart from one that already reflects it.
     const onyxData: OnyxData = {
       successData: [sessionWriteAckData(sessionId)],
     };
+    // A read answered while the op is pending gets the op's patch put back on
+    // top of it (`Request.rebaseData`). The last op also carries the state the
+    // whole batch leads to, since it is the last of them to settle.
+    const rebaseData: OnyxUpdate[] = [];
     if (Object.keys(op.patch).length > 0) {
       onyxData.optimisticData = [apply(op.patch)];
+      rebaseData.push(apply(op.patch));
+    }
+    if (index === ops.length - 1) {
+      rebaseData.push(...sessionRebaseData);
+    }
+    if (rebaseData.length > 0) {
+      onyxData.rebaseData = rebaseData;
     }
     if (Object.keys(op.undo).length > 0) {
       onyxData.failureData = [apply(op.undo)];
@@ -923,25 +954,46 @@ function sendLiveSessionDiff(
   return true;
 }
 
+/** The writes that change a session's own state, all keyed by `sessionId`. */
+const SESSION_STATE_WRITE_COMMANDS: ReadonlySet<string> = new Set([
+  WRITE_COMMANDS.UPDATE_SESSION,
+  WRITE_COMMANDS.DELETE_SESSION,
+  WRITE_COMMANDS.SESSION_OP,
+]);
+
 /**
- * Whether this device still has ops for `sessionId` waiting in the persisted
- * queue. The op-path answer to "does the local copy hold changes the server
- * has not acknowledged?", and a better one than the sync stamps the snapshot
- * path keeps: it reads the queue itself, so it is exact, and the queue is
- * persisted, so it survives a restart.
+ * Whether this device has a write to `sessionId` the server has not
+ * acknowledged yet: a session upsert, delete or op waiting in the persisted
+ * queue or in flight, or one whose answer has arrived but whose success data
+ * (the write ack) still waits for the queue to drain.
+ *
+ * It reads the queue itself rather than a flag set alongside each write, so
+ * it is exact and needs no cleanup: a write leaves the queue however it ends,
+ * delivered, rejected or dropped. The queue is persisted, so the answer
+ * survives a restart.
  */
-function hasQueuedSessionOps(sessionId: DrinkingSessionId): boolean {
+function hasPendingSessionWrite(sessionId: DrinkingSessionId): boolean {
   // The request being sent right now has left the queue but is not
   // acknowledged either, so it counts.
   const inFlight = PersistedRequests.getOngoingRequest();
   const requests = inFlight
     ? [inFlight, ...PersistedRequests.getAll()]
     : PersistedRequests.getAll();
-  return requests.some(
+  const isQueued = requests.some(
     request =>
-      request.command === WRITE_COMMANDS.SESSION_OP &&
+      SESSION_STATE_WRITE_COMMANDS.has(request.command) &&
       (request.data as {sessionId?: string} | undefined)?.sessionId ===
         sessionId,
+  );
+  if (isQueued) {
+    return true;
+  }
+  return QueuedOnyxUpdates.hasQueuedUpdate(
+    update =>
+      update.key === ONYXKEYS.SESSION_WRITE_ACKS &&
+      !!update.value &&
+      typeof update.value === 'object' &&
+      Object.prototype.hasOwnProperty.call(update.value, sessionId),
   );
 }
 
@@ -1114,7 +1166,12 @@ function saveSessionThroughOps(
       undo: {},
     });
   }
-  sendSessionOps(ops, sessionKey, cachedSessionApplier(userID, sessionKey));
+  sendSessionOps(
+    ops,
+    sessionKey,
+    cachedSessionApplier(userID, sessionKey),
+    cachedSessionReplace(userID, sessionKey, newSessionData),
+  );
   // The ops' own patches cover what each of them changed; this puts the whole
   // saved session in the cached snapshot at once, so the summary screen the
   // user lands on reads the session rather than waiting for the round trips.
@@ -1167,6 +1224,10 @@ async function saveDrinkingSessionData(
         sessionKey,
         sessionToPersist,
       ),
+      // A read that lands before this write is acknowledged may carry the
+      // server's copy from before it (still ongoing, say); the saved session
+      // goes back on top of it (Kiroku#1918).
+      rebaseData: cachedSessionReplace(userID, sessionKey, sessionToPersist),
       // The ack lets a later snapshot that still shows this session as
       // ongoing be recognised as older than the finalize.
       successData: [sessionWriteAckData(sessionKey)],
@@ -1228,6 +1289,9 @@ async function removeDrinkingSessionData(
     {sessionId: sessionKey, sessionIsLive: !!sessionIsLive},
     {
       optimisticData: [cachedSessionPatch(userID, sessionKey, null)],
+      // A read that lands before this delete is acknowledged must not put the
+      // session back (Kiroku#1917, #1918).
+      rebaseData: [cachedSessionPatch(userID, sessionKey, null)],
       // A later snapshot that still lists the session is older than this
       // delete and must not resurrect it as live.
       successData: [sessionWriteAckData(sessionKey)],

@@ -50,6 +50,7 @@ type OnyxData = {
   successData?: OnyxUpdate[];
   failureData?: OnyxUpdate[];
   finallyData?: OnyxUpdate[];
+  rebaseData?: OnyxUpdate[];
 };
 
 /**
@@ -74,6 +75,8 @@ function getIdempotencyKey(parameters: Record<string, unknown>): string {
  * @param [onyxData.successData] - Onyx instructions that will be passed to Onyx.update() when the response has jsonCode === 200.
  * @param [onyxData.failureData] - Onyx instructions that will be passed to Onyx.update() when the response has jsonCode !== 200.
  * @param [onyxData.finallyData] - Onyx instructions that will be passed to Onyx.update() when the response has jsonCode === 200 or jsonCode !== 200.
+ * @param [onyxData.rebaseData] - Onyx instructions re-applied on top of any read response that lands while this write is still pending, so the read
+ *                                    cannot undo the optimistic data (see `OnyxUpdates.applyHTTPSOnyxUpdates`).
  * @param [conflictResolver] - callbacks used in special cases to detect and handle conflicting requests in the sequential queue
  */
 function write<TCommand extends WriteCommand>(

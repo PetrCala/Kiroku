@@ -14,6 +14,16 @@ type OnyxData = {
 
   /** Onyx instructions that are executed before request is made to the server */
   optimisticData?: OnyxUpdate[];
+
+  /**
+   * Onyx instructions re-applied on top of a read's response whenever one
+   * lands while this write is still queued or in flight. A read's answer is
+   * merged as soon as it arrives, so without this it can carry the server's
+   * copy from before the write and undo the write's optimistic data. Only the
+   * updates whose key the read's response writes are re-applied. Persisted
+   * with the request.
+   */
+  rebaseData?: OnyxUpdate[];
 };
 
 /** HTTP request method names */

@@ -16,6 +16,7 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
 import * as DS from '@userActions/DrinkingSession';
+import * as QueuedOnyxUpdates from '@userActions/QueuedOnyxUpdates';
 
 // Registry of captured Onyx.connect callbacks so the test can drive the
 // module-level caches in DrinkingSession.ts (the live persist reads
@@ -170,6 +171,10 @@ beforeEach(() => {
   driveOnyx(ONYXKEYS.ONGOING_SESSION_DATA, null);
   driveOnyx(ONYXKEYS.ONGOING_SESSION_SYNC, null);
   driveOnyx(ONYXKEYS.SESSION_WRITE_ACKS, null);
+  driveOnyx(ONYXKEYS.PERSISTED_ONGOING_REQUESTS, null);
+  driveOnyx(ONYXKEYS.PERSISTED_REQUESTS, []);
+  // Drop any write answer a test left waiting for the queue to drain.
+  QueuedOnyxUpdates.flushQueue();
   mockedDSUtils.clearOngoingSessionCache.mockReset();
 });
 
@@ -737,6 +742,142 @@ describe('the live buffer is the source of truth for its own session', () => {
     await DS.syncLocalLiveSessionData({s1: makeOngoing('s1')}, 12);
 
     expect(mockedOnyx.merge).toHaveBeenCalledWith(ACKS, {done: null});
+  });
+
+  // Kiroku#1918: the ack check only protects a session once its write has
+  // been acknowledged. Until then the queue itself says a write is pending.
+  describe('while this device still has a write to the session pending', () => {
+    const write = (command: string, sessionId: string) => ({
+      command,
+      data: {sessionId},
+    });
+
+    it('does not resume a session whose finalize is still queued', async () => {
+      // The previous live flush was acknowledged at update 4; the snapshot
+      // (update 5) passes that check, but the finalize has not been answered.
+      driveOnyx(ACKS, {s1: 4});
+      driveOnyx(ONYXKEYS.PERSISTED_REQUESTS, [
+        write(WRITE_COMMANDS.UPDATE_SESSION, 's1'),
+      ]);
+
+      await DS.syncLocalLiveSessionData({s1: makeOngoing('s1')}, 5);
+      expect(bufferWrites()).toEqual([]);
+
+      // Once the write has left the queue with no answer to apply (dropped),
+      // nothing is pending and the snapshot is the server's word again.
+      driveOnyx(ONYXKEYS.PERSISTED_REQUESTS, []);
+      await DS.syncLocalLiveSessionData({s1: makeOngoing('s1')}, 5);
+      expect(bufferWrites()).toEqual([
+        [ONYXKEYS.ONGOING_SESSION_DATA, expect.objectContaining({id: 's1'})],
+      ]);
+    });
+
+    it('does not resume a session whose delete or op is in flight', async () => {
+      driveOnyx(
+        ONYXKEYS.PERSISTED_ONGOING_REQUESTS,
+        write(WRITE_COMMANDS.DELETE_SESSION, 's1'),
+      );
+      await DS.syncLocalLiveSessionData({s1: makeOngoing('s1')}, 5);
+
+      driveOnyx(ONYXKEYS.PERSISTED_ONGOING_REQUESTS, null);
+      driveOnyx(ONYXKEYS.PERSISTED_REQUESTS, [
+        write(WRITE_COMMANDS.SESSION_OP, 's1'),
+      ]);
+      await DS.syncLocalLiveSessionData({s1: makeOngoing('s1')}, 5);
+
+      expect(bufferWrites()).toEqual([]);
+    });
+
+    it('waits for an answered write whose ack has not been applied yet', async () => {
+      // The finalize was answered at update 20 and has left the queue, but its
+      // success data waits for the queue to drain.
+      QueuedOnyxUpdates.queueOnyxUpdates([
+        {onyxMethod: Onyx.METHOD.MERGE, key: ACKS, value: {s1: 20}},
+      ]);
+      await DS.syncLocalLiveSessionData({s1: makeOngoing('s1')}, 5);
+      expect(bufferWrites()).toEqual([]);
+
+      // Drained: the ack takes over and still rejects the older snapshot.
+      await QueuedOnyxUpdates.flushQueue();
+      driveOnyx(ACKS, {s1: 20});
+      await DS.syncLocalLiveSessionData({s1: makeOngoing('s1')}, 5);
+      expect(bufferWrites()).toEqual([]);
+    });
+
+    it('ignores writes to other sessions', async () => {
+      driveOnyx(ONYXKEYS.PERSISTED_REQUESTS, [
+        write(WRITE_COMMANDS.UPDATE_SESSION, 'other'),
+        write(WRITE_COMMANDS.CAPTURE_SESSION_LOCATION, 's1'),
+      ]);
+
+      await DS.syncLocalLiveSessionData({s1: makeOngoing('s1')}, 5);
+
+      expect(bufferWrites()).toEqual([
+        [ONYXKEYS.ONGOING_SESSION_DATA, expect.objectContaining({id: 's1'})],
+      ]);
+    });
+
+    it('keeps the buffer over a snapshot while a write to it is queued', async () => {
+      // Every stamp says synced, so only the queue knows a write is pending.
+      const buffered = {...makeOngoing('s1'), drinks: {1_000: {beer: 2}}};
+      driveOnyx(ONYXKEYS.ONGOING_SESSION_DATA, buffered);
+      driveOnyx(ONYXKEYS.ONGOING_SESSION_SYNC, {
+        sessionId: 's1',
+        editedAt: 100,
+        enqueuedAt: 100,
+        syncedAt: 100,
+      });
+      driveOnyx(ONYXKEYS.PERSISTED_REQUESTS, [
+        write(WRITE_COMMANDS.UPDATE_SESSION, 's1'),
+      ]);
+
+      await DS.syncLocalLiveSessionData({}, 5);
+      await DS.syncLocalLiveSessionData({s1: makeOngoing('s1')}, 5);
+
+      expect(bufferWrites()).toEqual([]);
+    });
+  });
+});
+
+describe('session writes carry rebase data for reads that land meanwhile', () => {
+  function onyxDataOf(command: string) {
+    return mockedWrite.mock.calls.find(call => call[0] === command)?.[2];
+  }
+
+  it('puts a saved session back over a read', async () => {
+    const saved = {...makeOngoing('s1'), ongoing: false};
+
+    await DS.saveDrinkingSessionData(
+      'uid',
+      saved,
+      's1',
+      ONYXKEYS.EDIT_SESSION_DATA,
+    );
+
+    expect(onyxDataOf(WRITE_COMMANDS.UPDATE_SESSION)?.rebaseData).toEqual([
+      {
+        onyxMethod: 'merge',
+        key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+        value: {uid: {s1: null}},
+      },
+      {
+        onyxMethod: 'merge',
+        key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+        value: {uid: {s1: expect.objectContaining({ongoing: false})}},
+      },
+    ]);
+  });
+
+  it('keeps a deleted session out of a read', async () => {
+    await DS.removeDrinkingSessionData('uid', 's1', ONYXKEYS.EDIT_SESSION_DATA);
+
+    expect(onyxDataOf(WRITE_COMMANDS.DELETE_SESSION)?.rebaseData).toEqual([
+      {
+        onyxMethod: 'merge',
+        key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+        value: {uid: {s1: null}},
+      },
+    ]);
   });
 });
 
