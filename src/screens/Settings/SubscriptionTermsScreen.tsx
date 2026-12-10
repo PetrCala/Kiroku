@@ -3,7 +3,7 @@ import {WebView} from 'react-native-webview';
 import Navigation from '@libs/Navigation/Navigation';
 import SupporterUtils from '@libs/SupporterUtils';
 import ScreenWrapper from '@components/ScreenWrapper';
-import CONST from '@src/CONST';
+import LegalUrlUtils from '@libs/LegalUrlUtils';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import {useEffect, useState} from 'react';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -16,7 +16,7 @@ import type WebViewRequest from '@libs/WebView/types';
 function SubscriptionTermsScreen() {
   const styles = useThemeStyles();
   const {isOnline} = useUserConnection();
-  const {translate} = useLocalize();
+  const {translate, preferredLocale} = useLocalize();
   const loadingText = translate(
     'settingsScreen.subscriptionTermsScreen.loading',
   );
@@ -57,7 +57,12 @@ function SubscriptionTermsScreen() {
           ) : (
             <WebView
               originWhitelist={['*']}
-              source={{uri: CONST.SUBSCRIPTION_TERMS_URL}}
+              source={{
+                uri: LegalUrlUtils.getLegalPageUrl(
+                  preferredLocale,
+                  'subscription-terms',
+                ),
+              }}
               onShouldStartLoadWithRequest={handleStartLoadWithRequest}
               style={styles.flex1}
               onLoadEnd={() => setIsLoading(false)}

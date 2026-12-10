@@ -83,10 +83,7 @@ const CONST = {
   KIROKU_URL,
   GITHUB_URL: 'https://github.com/PetrCala/Kiroku',
   DISCORD_INVITE_URL: 'https://discord.gg/PjvUFkuwMv',
-  TERMS_URL: `${KIROKU_URL}/terms`,
-  PRIVACY_URL: `${KIROKU_URL}/privacy`,
   SUPPORT_URL: `${KIROKU_URL}/support`,
-  SUBSCRIPTION_TERMS_URL: `${KIROKU_URL}/subscription-terms`,
   CURRENT_TERMS_VERSION: 1,
   GITHUB_RELEASE_URL:
     'https://api.github.com/repos/PetrCala/Kiroku/releases/latest',
