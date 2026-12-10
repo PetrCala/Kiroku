@@ -39,6 +39,11 @@ type DiscardSessionParams = {
   discardWord: string;
 };
 
+/** The time of day a live session started at, already localized. */
+type SessionStartedAtParams = {
+  time: string;
+};
+
 type DrinkingSessionsParams = {
   sessionsCount: number;
 };
@@ -229,6 +234,7 @@ export type {
   DrinkServingParams,
   EntryCountParams,
   MinutesAgoParams,
+  SessionStartedAtParams,
   DrinkingSessionsParams,
   ForgotPasswordSuccessParams,
   FriendRequestsCountParams,

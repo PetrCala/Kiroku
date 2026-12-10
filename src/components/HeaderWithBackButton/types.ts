@@ -19,8 +19,9 @@ type ThreeDotsMenuItem = {
 };
 
 type HeaderWithBackButtonProps = Partial<ChildrenProps> & {
-  /** Title of the Header */
-  title?: string;
+  /** Title of the Header. A node renders as given, for a caller that needs
+   *  its own line limit or test id on the title. */
+  title?: ReactNode;
 
   /** Subtitle of the header */
   subtitle?: ReactNode;

@@ -84,7 +84,8 @@ export class SessionPage {
   }
 
   // Same button for both wordings: "End session" (live) / "Save Session" (a
-  // saved session being edited).
+  // saved session being edited). On the capture screen it sits in the header
+  // and reads "End" / "Save"; its accessible name is unchanged.
   saveButton(): Locator {
     return this.page.getByRole('button', {
       name: /^(End session|Save Session)$/,
@@ -92,11 +93,38 @@ export class SessionPage {
   }
 
   // Same button for both wordings: "Discard Session" (live) / "Delete Session"
-  // (a saved session being edited).
+  // (a saved session being edited). Only the legacy screen has it in its
+  // bottom bar; the capture screen keeps it in the details sheet.
   discardButton(): Locator {
     return this.page.getByRole('button', {
       name: /^(Discard|Delete) Session$/,
     });
+  }
+
+  // The header's "..." on the capture screen (`SessionHeader`), which opens
+  // the session details sheet. A legacy session's screen does not have one.
+  menuButton(): Locator {
+    return this.page.getByTestId('session-menu-button');
+  }
+
+  // The session details sheet behind the header's "..." (`SessionMenuSheet`).
+  menuSheet(): Locator {
+    return this.page.getByTestId('session-menu-sheet');
+  }
+
+  // A row of the details sheet, by its label ("Name", "Note", "Private", ...).
+  menuRow(name: string | RegExp): Locator {
+    return this.menuSheet().getByRole('menuitem', {name});
+  }
+
+  // The sheet's destructive row, same two wordings as `discardButton`.
+  discardMenuRow(): Locator {
+    return this.menuRow(/^(Discard|Delete) Session$/);
+  }
+
+  // The drinks-by-type counts in the capture screen's summary row.
+  tally(drinkKey: string): Locator {
+    return this.page.getByTestId(`session-tally-${drinkKey}`);
   }
 
   // The destructive-confirm modal's affirmative action.
@@ -218,7 +246,14 @@ export class SessionPage {
    */
   async discardAndConfirm(): Promise<void> {
     const deleted = this.waitForSessionDelete();
-    await this.discardButton().click();
+    // Which screen a session gets depends on its schema and on a flag the dev
+    // backend can override, so take whichever way to discard is on screen.
+    if ((await this.menuButton().count()) > 0) {
+      await this.menuButton().click();
+      await this.discardMenuRow().click();
+    } else {
+      await this.discardButton().click();
+    }
     await this.confirmYesButton().click();
     await deleted;
   }
