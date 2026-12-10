@@ -1,0 +1,23 @@
+---
+paths:
+  - '.github/**'
+  - 'package.json'
+  - 'package-lock.json'
+  - 'bun.lock'
+---
+
+# CI/CD Workflows
+
+Key GitHub Actions workflows:
+
+- `deploy.yml`: Production deployment
+- `preDeploy.yml`: Staging deployment
+- `testBuild.yml`: PR test builds
+- `test.yml`: Unit tests
+- `typecheck.yml`: TypeScript validation
+- `lint.yml`: Code quality checks
+- `mailCanary.yml`: Daily end-to-end check that Firebase Auth mail (password reset, by proxy for all transactional mail) still reaches a real inbox; see [`contributingGuides/MAIL_CANARY.md`](../../contributingGuides/MAIL_CANARY.md)
+- `claude-review.yml`: Automated PR review, **intentionally disabled** (manual `workflow_dispatch` only; do not switch to `pull_request`)
+- `translation-review.yml`: AI review of translation quality, manual `workflow_dispatch` only (the always-on translation gate is the `TranslationContext` unit test)
+
+CI dependency installs are split by workflow: all JS-only workflows (`lint.yml`, `typecheck.yml`, `react-compiler-compliance.yml`, `test.yml`, `webBuild.yml`, `deployWeb.yml`, `seatbelt-baseline.yml`) install `node_modules` with Bun (`.github/actions/composite/setupBun`, keyed on `bun.lock`); the native-build workflows (`testBuild.yml`, `platformDeploy.yml`, `screenshots.yml`, plus the macOS cache-warming job in `preDeploy.yml`) still use npm (`setupNode`, keyed on `package-lock.json`) because dependency postinstall scripts (e.g. `@shopify/react-native-skia`) and the iOS Pods cache key depend on the npm install. Node remains the runtime everywhere; Bun is only the installer. When dependencies change, both lockfiles must be updated together: run `npm install` and then `bun install` so `package-lock.json` and `bun.lock` stay in sync.
