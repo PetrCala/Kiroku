@@ -1,0 +1,108 @@
+diff --git a/node_modules/@firebase/auth/dist/esm2017/index-2788dcb0.js b/node_modules/@firebase/auth/dist/esm2017/index-2788dcb0.js
+index 0379065..a3b5aca 100644
+--- a/node_modules/@firebase/auth/dist/esm2017/index-2788dcb0.js
++++ b/node_modules/@firebase/auth/dist/esm2017/index-2788dcb0.js
+@@ -2748,18 +2748,33 @@ class AuthImpl {
+         return result;
+     }
+     async reloadAndSetCurrentUserOrClear(user) {
+-        try {
+-            await _reloadWithoutSaving(user);
+-        }
+-        catch (e) {
+-            if ((e === null || e === void 0 ? void 0 : e.code) !==
+-                `auth/${"network-request-failed" /* AuthErrorCode.NETWORK_REQUEST_FAILED */}`) {
+-                // Something's wrong with the user's token. Log them out and remove
+-                // them from storage
+-                return this.directlySetCurrentUser(null);
++        // PATCHED (Kiroku): don't hold the first onAuthStateChanged emission on the network.
++        // The stock code reloads the persisted user first (a token refresh when the ID token
++        // has expired, then accounts:lookup), and the whole boot sequence (splash gate,
++        // auto-login, Home) waits on that emission, so every signed-in cold start paid one or
++        // two round trips. Emit the persisted user now and run the same reload in the
++        // background. See patches/details.md.
++        await this.directlySetCurrentUser(user);
++        const sessionGoneCodes = ['auth/user-disabled', 'auth/user-token-expired', 'auth/user-not-found', 'auth/invalid-user-token', 'auth/invalid-refresh-token'];
++        _reloadWithoutSaving(user)
++            .then(async () => {
++            // What the public reload() does after _reloadWithoutSaving.
++            await this._persistUserIfCurrent(user);
++            this._notifyListenersIfCurrent(user);
++        }, async (e) => {
++            // The server says this session is gone: sign out, where the stock code would have
++            // dropped the user before emitting. _logoutIfInvalidated has already signed out on
++            // user-disabled and user-token-expired, and the currentUser check makes a repeat a
++            // no-op. Anything else (offline, a black-holed network, a 5xx) keeps the persisted
++            // user, as the stock code does for network failures.
++            if (sessionGoneCodes.includes(e === null || e === void 0 ? void 0 : e.code) &&
++                this.currentUser === user) {
++                await this.signOut();
+             }
+-        }
+-        return this.directlySetCurrentUser(user);
++        })
++            .catch(() => {
++            // A background reload must never surface as an unhandled rejection.
++        });
+     }
+     useDeviceLanguage() {
+         this.languageCode = _getUserLanguage();
+diff --git a/node_modules/@firebase/auth/dist/rn/index-5b9a1803.js b/node_modules/@firebase/auth/dist/rn/index-5b9a1803.js
+index 52daa6e..aaf818b 100644
+--- a/node_modules/@firebase/auth/dist/rn/index-5b9a1803.js
++++ b/node_modules/@firebase/auth/dist/rn/index-5b9a1803.js
+@@ -3126,27 +3126,34 @@ var AuthImpl = /** @class */ (function () {
+         });
+     };
+     AuthImpl.prototype.reloadAndSetCurrentUserOrClear = function (user) {
+-        return tslib.__awaiter(this, void 0, void 0, function () {
+-            var e_4;
+-            return tslib.__generator(this, function (_a) {
+-                switch (_a.label) {
+-                    case 0:
+-                        _a.trys.push([0, 2, , 3]);
+-                        return [4 /*yield*/, _reloadWithoutSaving(user)];
+-                    case 1:
+-                        _a.sent();
+-                        return [3 /*break*/, 3];
+-                    case 2:
+-                        e_4 = _a.sent();
+-                        if ((e_4 === null || e_4 === void 0 ? void 0 : e_4.code) !==
+-                            "auth/".concat("network-request-failed" /* AuthErrorCode.NETWORK_REQUEST_FAILED */)) {
+-                            // Something's wrong with the user's token. Log them out and remove
+-                            // them from storage
+-                            return [2 /*return*/, this.directlySetCurrentUser(null)];
+-                        }
+-                        return [3 /*break*/, 3];
+-                    case 3: return [2 /*return*/, this.directlySetCurrentUser(user)];
++        var _this = this;
++        // PATCHED (Kiroku): don't hold the first onAuthStateChanged emission on the network.
++        // The stock code reloads the persisted user first (a token refresh when the ID token
++        // has expired, then accounts:lookup), and the whole boot sequence (splash gate,
++        // auto-login, Home) waits on that emission, so every signed-in cold start paid one or
++        // two round trips. Emit the persisted user now and run the same reload in the
++        // background. See patches/details.md.
++        return this.directlySetCurrentUser(user).then(function () {
++            var sessionGoneCodes = ['auth/user-disabled', 'auth/user-token-expired', 'auth/user-not-found', 'auth/invalid-user-token', 'auth/invalid-refresh-token'];
++            _reloadWithoutSaving(user)
++                .then(function () {
++                // What the public reload() does after _reloadWithoutSaving.
++                return _this._persistUserIfCurrent(user).then(function () {
++                    _this._notifyListenersIfCurrent(user);
++                });
++            }, function (e) {
++                // The server says this session is gone: sign out, where the stock code would have
++                // dropped the user before emitting. _logoutIfInvalidated has already signed out on
++                // user-disabled and user-token-expired, and the currentUser check makes a repeat a
++                // no-op. Anything else (offline, a black-holed network, a 5xx) keeps the persisted
++                // user, as the stock code does for network failures.
++                if (sessionGoneCodes.indexOf(e === null || e === void 0 ? void 0 : e.code) !== -1 &&
++                    _this.currentUser === user) {
++                    return _this.signOut();
+                 }
++            })
++                .catch(function () {
++                // A background reload must never surface as an unhandled rejection.
+             });
+         });
+     };
