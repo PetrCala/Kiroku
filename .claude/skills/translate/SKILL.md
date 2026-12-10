@@ -6,7 +6,7 @@ description: Translate Kiroku UI strings into supported non-English locales usin
 # Translate
 
 The single sanctioned way to produce or fix non-English translations in Kiroku.
-Translations are NOT hand-written ad hoc per feature — they are generated here
+Translations are NOT hand-written ad hoc per feature; they are generated here
 so every string honors the same glossary, register, and conventions. This is
 what keeps terminology unified across the whole app and across future languages.
 
@@ -17,7 +17,7 @@ what keeps terminology unified across the whole app and across future languages.
 - **`src/languages/context/<locale>.md`** is each language's glossary + style
   guide (terminology, register/tone, do-not-translate, capitalization,
   pluralization, formatting). When a string conflicts with its guide, the guide
-  wins — fix the string.
+  wins: fix the string.
 - **`src/languages/<locale>.ts`** is the translation file you edit.
 - **`src/languages/params.ts`** holds the parameter types for interpolated
   (function) strings. Keep it in sync when adding function-based keys.
@@ -25,10 +25,10 @@ what keeps terminology unified across the whole app and across future languages.
 
 ## When invoked, first decide the mode
 
-- **`fill`** — translate only keys that are missing or changed in the target
+- **`fill`**: translate only keys that are missing or changed in the target
   language vs. `en.ts`. This is the common case (a feature added English keys;
   fill the other languages). Default to this unless told otherwise.
-- **`audit`** — re-translate / re-harmonize an entire language against its
+- **`audit`**: re-translate / re-harmonize an entire language against its
   glossary to remove existing fragmentation. Use when the user asks to clean up,
   unify, or fix consistency, or after the glossary's "Decisions" change.
 
@@ -87,9 +87,10 @@ on Edit/Write, but confirm): `npx prettier --write src/languages/<locale>.ts`.
 ## Guardrails
 
 - Do NOT edit `en.ts` to make a translation fit. English is the source of truth.
-- Do NOT translate inside a feature PR by hand — that is exactly the
+- Do NOT translate inside a feature PR by hand. That is exactly the
   fragmentation this skill exists to prevent. Add English keys in the feature
-  PR; fill other languages via this skill (see CLAUDE.md).
+  PR; fill other languages via this skill (see
+  `.claude/rules/localization.md`).
 - Do NOT guess at a language you cannot translate accurately. If unsure of a
   term, flag it for the user rather than inventing one.
 - When a glossary "Decision" is unresolved and materially affects wording, ask
