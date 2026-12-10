@@ -96,6 +96,14 @@ PERMANENT_UPLOAD_REJECTIONS = /Invalid Pre-Release Train|closed for new build su
 # verdict.
 REDUNDANT_BINARY_UPLOAD = /Redundant Binary Upload|already been used|already exists|already been uploaded|redundant binary|\b90189\b/i
 
+# altool can also call a finished delivery a failure on its own: it prints
+# "UPLOAD SUCCEEDED with no errors" and then errors on its resume bookkeeping
+# ("Failed to create URL for 'CDUploaderStateInfoResumeFilePath'"). The Xcode 27
+# altool did this on 1.0.3-8, and the retry then got 90189 for the build the
+# first attempt had delivered. Like 90189, the line is a reason to ask App Store
+# Connect, not proof: a build that is not there still gets re-uploaded.
+DELIVERED_UPLOAD_NOISE = /CDUploaderStateInfoResumeFilePath/
+
 # Lanes run with cwd = ./fastlane; scripts/ and the ASC API key live one up.
 def kiroku_repo_root
   File.basename(Dir.pwd) == "fastlane" ? File.expand_path("..") : Dir.pwd
@@ -395,6 +403,14 @@ platform :ios do
 
       keychain_password = SecureRandom.uuid
 
+      # The deploy step re-runs a failed lane (nick-fields/retry), and the rerun
+      # finds the previous attempt's keychain. create_keychain then skips
+      # creating it and fails to unlock it with this attempt's new random
+      # password (exit 51), so no retry could ever get past this step.
+      if File.exist?(File.expand_path("~/Library/Keychains/ios-build.keychain-db"))
+        delete_keychain(name: "ios-build.keychain")
+      end
+
       create_keychain(
           name: "ios-build.keychain",
           password: keychain_password,
@@ -470,6 +486,14 @@ platform :ios do
     ENV["ENVFILE"]=".env.production"
 
     keychain_password = SecureRandom.uuid
+
+    # The deploy step re-runs a failed lane (nick-fields/retry), and the rerun
+    # finds the previous attempt's keychain. create_keychain then skips
+    # creating it and fails to unlock it with this attempt's new random
+    # password (exit 51), so no retry could ever get past this step.
+    if File.exist?(File.expand_path("~/Library/Keychains/ios-build.keychain-db"))
+      delete_keychain(name: "ios-build.keychain")
+    end
 
     create_keychain(
         name: "ios-build.keychain",
@@ -558,6 +582,16 @@ platform :ios do
         # attempt (and the job's own retry multiplies that again), so stop here.
         UI.error("App Store Connect rejected this build; retrying cannot help.")
         raise
+      elsif message.match?(DELIVERED_UPLOAD_NOISE)
+        build_number = kiroku_ios_build_number
+        if kiroku_testflight_build_ready?(build_number)
+          UI.important("Build #{build_number} is on App Store Connect; altool's resume-file error came after a finished delivery.")
+        elsif testflight_upload_attempts < max_testflight_upload_attempts
+          UI.error("altool reported a resume-file error and #{build_number || 'the build'} is not on App Store Connect; uploading again.")
+          retry
+        else
+          raise
+        end
       elsif testflight_upload_attempts < max_testflight_upload_attempts &&
             message.match?(/status code 5\d\d|internal server error|CHANGE UPLOAD STATE TO COMPLETE|Could not download\/upload|Error uploading ipa|timed out|connection reset/i)
         UI.error("TestFlight upload attempt #{testflight_upload_attempts}/#{max_testflight_upload_attempts} failed: #{message.strip}")
