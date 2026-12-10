@@ -6,7 +6,6 @@ import {
   getOnboardingLastVisitedPath,
   hasAcceptedCurrentTerms,
   hasCompletedOnboarding,
-  isLegacyGrandfatheredUser,
 } from '@src/libs/OnboardingSelectors';
 import type {Config, UserData} from '@src/types/onyx';
 
@@ -124,47 +123,6 @@ describe('OnboardingSelectors', () => {
       const userData = makeUserData({agreed_to_terms_at: PUBLISHED_AT - 1});
       const config = makeConfig({terms_last_updated: PUBLISHED_AT});
       expect(hasAcceptedCurrentTerms(userData, config)).toBe(false);
-    });
-  });
-
-  describe('isLegacyGrandfatheredUser', () => {
-    test('returns false for undefined userData', () => {
-      expect(isLegacyGrandfatheredUser(undefined)).toBe(false);
-    });
-
-    test('returns false when agreed_to_terms_at is missing (new account)', () => {
-      expect(isLegacyGrandfatheredUser(makeUserData())).toBe(false);
-    });
-
-    test('returns true when terms_at set and username_chosen is undefined', () => {
-      const userData = makeUserData({
-        agreed_to_terms_at: 1_700_000_000_000,
-      });
-      expect(isLegacyGrandfatheredUser(userData)).toBe(true);
-    });
-
-    test('returns true when terms_at set and username_chosen is true', () => {
-      const userData = makeUserData({
-        agreed_to_terms_at: 1_700_000_000_000,
-        profile: {
-          display_name: 'name',
-          photo_url: '',
-          username_chosen: true,
-        },
-      });
-      expect(isLegacyGrandfatheredUser(userData)).toBe(true);
-    });
-
-    test('returns false when username_chosen is false (still owes display-name step)', () => {
-      const userData = makeUserData({
-        agreed_to_terms_at: 1_700_000_000_000,
-        profile: {
-          display_name: 'name',
-          photo_url: '',
-          username_chosen: false,
-        },
-      });
-      expect(isLegacyGrandfatheredUser(userData)).toBe(false);
     });
   });
 
