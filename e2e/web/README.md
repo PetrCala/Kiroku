@@ -20,6 +20,11 @@ flows the web surface can exercise:
 - **Offline resilience** (`offline.spec.ts`): the app stays navigable across
   the cached tab roots while offline and after reconnecting. See the note on the
   offline indicator below.
+- **Browser popups** (`alerts.spec.ts`): the app's alerts show up as real browser
+  dialogs, which react-native-web's own `Alert` would silently drop. Covers a
+  success (copying the share link), a raised app error (picking a file that is
+  not an image) and the offline guard on the profile picture. Nothing is written
+  to the shared account.
 - **Remote feature flags** (`feature-flags.spec.ts`): a `config.feature_flags`
   override injected into the app-open response or a simulated Pusher `config`
   broadcast (never written to the shared dev RTDB) is stored, survives a
