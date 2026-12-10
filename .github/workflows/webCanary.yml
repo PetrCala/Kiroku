@@ -1,0 +1,101 @@
+name: Web canary
+
+# Runs the web smoke suite (e2e/web) against the live app-dev.kiroku.cz site:
+#
+# - after every successful staging web deploy ("Deploy web" on `staging`)
+# - nightly
+# - on demand
+#
+# It's a workflow of its own so its colour means one thing. A red canary leaves
+# the deploy run green, and a newer staging push can't cancel a canary that's
+# already running. It gates nothing: the deploy has happened by the time it runs.
+#
+# Staging only. The test account exists only on the DEV Firebase project, and the
+# suite writes data that must never reach production.
+#
+# `workflow_run` and `schedule` use the copy of this file on `master`.
+on:
+  workflow_run:
+    workflows: ['Deploy web']
+    types: [completed]
+    branches: [staging]
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Playwright web smoke (staging)
+    # A cancelled or failed deploy published nothing new. The trigger matches on
+    # workflow and branch names alone, so also require a push in this repository.
+    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository) }}
+    # Named image for the same reason as the `playwright` job in deployWeb.yml.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # One smoke run at a time on the shared test account, here and in
+    # deployWeb.yml. `queue: max` keeps every waiting run; without it GitHub drops
+    # the waiting one when a newer one arrives.
+    concurrency:
+      group: web-smoke-dev-account
+      cancel-in-progress: false
+      queue: max
+    env:
+      BUILD_MARKER_URL: https://app-dev.kiroku.cz/build-sha.txt?run=${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      # The specs have to match the live build, which may not be the commit that
+      # triggered this run (it may have waited in the queue behind another one).
+      # deployWeb.yml publishes the deployed commit; only a commit on `staging` is
+      # accepted, and anything else falls back to the head of `staging`.
+      - name: Find the build under test
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha="$(curl -fsSL --max-time 30 --retry 3 "$BUILD_MARKER_URL" || true)"
+          if [[ "$sha" =~ ^[0-9a-f]{40}$ ]] &&
+            [[ "$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...staging" --jq .status)" =~ ^(identical|ahead)$ ]]; then
+            echo "LIVE_SHA=$sha" >> "$GITHUB_OUTPUT"
+            echo "REF=$sha" >> "$GITHUB_OUTPUT"
+            echo "Build under test: \`${sha:0:9}\`" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "REF=staging" >> "$GITHUB_OUTPUT"
+            echo "Build under test: unknown (no usable build marker), using the specs from the head of \`staging\`." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Checkout the build under test
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.build.outputs.REF }}
+
+      # Separate, so `staging` doesn't need to contain the action yet.
+      - name: Checkout the smoke action
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          path: .smoke-tools
+          sparse-checkout: .github/actions/composite/webSmoke
+
+      - name: Run web smoke suite against app-dev.kiroku.cz
+        uses: ./.smoke-tools/.github/actions/composite/webSmoke
+        with:
+          base-url: https://app-dev.kiroku.cz
+          report-name: playwright-report-staging
+          e2e-test-email: ${{ secrets.E2E_TEST_EMAIL }}
+          e2e-test-password: ${{ secrets.E2E_TEST_PASSWORD }}
+
+      # A running canary is no longer cancelled by a newer push, so that push can
+      # swap the site under it.
+      - name: Note a deploy that landed during the run
+        if: ${{ !cancelled() && steps.build.outputs.LIVE_SHA }}
+        env:
+          LIVE_SHA: ${{ steps.build.outputs.LIVE_SHA }}
+        run: |
+          sha="$(curl -fsSL --max-time 30 --retry 3 "$BUILD_MARKER_URL-after" || true)"
+          if [[ "$sha" =~ ^[0-9a-f]{40}$ && "$sha" != "$LIVE_SHA" ]]; then
+            message="A newer build (${sha:0:9}) went live during this run. A failure may come from the switch, so check the next run."
+            echo "::warning title=Web canary::$message"
+            echo "⚠️ $message" >> "$GITHUB_STEP_SUMMARY"
+          fi
