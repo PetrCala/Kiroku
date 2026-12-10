@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
-import {Alert, BackHandler, View} from 'react-native';
+import {BackHandler, View} from 'react-native';
+import showAlert from '@components/Alert';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserDataVisibility from '@hooks/useCurrentUserDataVisibility';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
@@ -92,7 +93,7 @@ function PrivacyScreen() {
       .catch(error => {
         setPendingCrashReporting(null);
         const errorMessage = error instanceof Error ? error.message : '';
-        Alert.alert(translate('privacyScreen.error.save'), errorMessage);
+        showAlert(translate('privacyScreen.error.save'), errorMessage);
       })
       .finally(() => setSavingCrashReporting(false));
   };
@@ -109,7 +110,7 @@ function PrivacyScreen() {
       .catch(error => {
         setPendingEmailMarketing(null);
         const errorMessage = error instanceof Error ? error.message : '';
-        Alert.alert(translate('privacyScreen.error.save'), errorMessage);
+        showAlert(translate('privacyScreen.error.save'), errorMessage);
       })
       .finally(() => setSavingEmailMarketing(false));
   };
@@ -140,7 +141,7 @@ function PrivacyScreen() {
       .catch(error => {
         setPendingTrackLocation(null);
         const errorMessage = error instanceof Error ? error.message : '';
-        Alert.alert(translate('privacyScreen.error.save'), errorMessage);
+        showAlert(translate('privacyScreen.error.save'), errorMessage);
       })
       .finally(() => setSavingTrackLocation(false));
   };
@@ -155,7 +156,7 @@ function PrivacyScreen() {
     // never throws here.
     SessionLocations.purgeAll();
     setShowPurgeConfirmModal(false);
-    Alert.alert(translate('privacyScreen.clearLocationHistory.success'));
+    showAlert(translate('privacyScreen.clearLocationHistory.success'));
     setIsPurging(false);
   };
 

@@ -1,6 +1,6 @@
 import Onyx from 'react-native-onyx';
 import type {ValueOf} from 'type-fest';
-import {Alert} from 'react-native';
+import showAlert from '@components/Alert';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {RequestType} from '@src/types/onyx/Request';
@@ -243,7 +243,7 @@ function processHTTPRequest(
             ', ',
           )}. Check the APIWriteCommands class in Web-Expensify`;
           // TODO modify this to alert
-          Alert.alert('Too many auth writes', message);
+          showAlert('Too many auth writes', message);
         }
       }
       if (response.jsonCode === CONST.JSON_CODE.UPDATE_REQUIRED) {

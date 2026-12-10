@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {Alert} from 'react-native';
+import showAlert from '@components/Alert';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useLocalize from '@hooks/useLocalize';
 import * as Preferences from '@userActions/Preferences';
@@ -72,7 +72,7 @@ function LocationTaggingPrompt() {
         // The modal has no other way out, so close it anyway. The OS has
         // recorded the answer, so the prompt won't show again.
         const errorMessage = error instanceof Error ? error.message : '';
-        Alert.alert(translate('privacyScreen.error.save'), errorMessage);
+        showAlert(translate('privacyScreen.error.save'), errorMessage);
       })
       .finally(() => {
         setDismissed(true);

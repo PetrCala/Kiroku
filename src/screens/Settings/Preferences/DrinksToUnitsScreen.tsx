@@ -1,5 +1,5 @@
 import React, {useCallback, useMemo, useRef, useState} from 'react';
-import {Alert} from 'react-native';
+import showAlert from '@components/Alert';
 import {getDefaultPreferences} from '@userActions/User';
 import type {DrinksToUnits} from '@src/types/onyx';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
@@ -72,7 +72,7 @@ function DrinksToUnitsScreen() {
         Navigation.goBack();
       } catch (error) {
         const errorMessage = error instanceof Error ? error.message : '';
-        Alert.alert(translate('preferencesScreen.error.save'), errorMessage);
+        showAlert(translate('preferencesScreen.error.save'), errorMessage);
       } finally {
         setSaving(false);
       }

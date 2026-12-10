@@ -1,6 +1,7 @@
 import type {StackScreenProps} from '@react-navigation/stack';
 import React, {useCallback, useEffect, useState} from 'react';
-import {Alert, StyleSheet, View} from 'react-native';
+import {StyleSheet, View} from 'react-native';
+import showAlert from '@components/Alert';
 import Button from '@components/Button';
 import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
@@ -116,7 +117,7 @@ function AddFriendScreen({route}: AddFriendScreenProps) {
     setRedeemError(undefined);
     FriendInvite.redeemInvite(code, preview.userID)
       .then(friendUserID => {
-        Alert.alert(
+        showAlert(
           translate('addFriendScreen.addedTitle'),
           translate('addFriendScreen.added', {displayName}),
         );
