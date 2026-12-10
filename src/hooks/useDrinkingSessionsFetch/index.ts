@@ -7,6 +7,44 @@ import {startOfMonth, subMonths} from 'date-fns';
 import {useEffect, useRef, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import useNetwork from '@hooks/useNetwork';
+import {useFirebase} from '@context/global/FirebaseContext';
+import * as SessionWindow from '@libs/SessionWindow';
+
+/** Own-window reads in flight, shared by every screen asking for the same one. */
+const pendingOwnReads = new Map<string, Promise<unknown>>();
+
+/**
+ * Read a user's sessions from `from` on. Never rejects.
+ *
+ * Several screens can ask for the signed-in user's window at once (Home under
+ * the full calendar, say), so one request serves them all. `loadedFrom` is part
+ * of the key so that a read started before the map was replaced is not taken
+ * for one that will restore it.
+ */
+function readSessionsWindow(
+  userID: UserID,
+  from: number,
+  isSelf: boolean,
+  loadedFrom: number | undefined,
+): Promise<unknown> {
+  const key = `${userID}:${from}:${loadedFrom}`;
+  const pending = isSelf ? pendingOwnReads.get(key) : undefined;
+  if (pending) {
+    return pending;
+  }
+  // A block-gated / privacy-denied read rejects with a non-2xx (it bypasses
+  // SaveResponseInOnyx, so failureData never runs). Swallow it: the calendar
+  // should resolve to a clean empty state (the server evicts the cached key on
+  // deny, #786), never throw an unhandled rejection.
+  const read = DrinkingSession.openFriendDrinkingSessions(userID, from).catch(
+    () => undefined,
+  );
+  if (isSelf) {
+    pendingOwnReads.set(key, read);
+    read.finally(() => pendingOwnReads.delete(key));
+  }
+  return read;
+}
 
 type UseDrinkingSessionsFetchReturn = {
   /** Last-good snapshot of the windowed session list. Stays populated across
@@ -60,6 +98,19 @@ function useDrinkingSessionsFetch(
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isFetchingOlderMonths, setIsFetchingOlderMonths] =
     useState<boolean>(false);
+  // The signed-in user's own sessions arrive windowed with app open and are
+  // widened through this same hook, only past what the map already reaches
+  // (`SessionWindow`). Subscribing to that floor re-runs the read below when a
+  // later snapshot replaces the map with a shallower one. A friend's window is
+  // always re-read: it is not replaced at boot and a revisit should refresh it.
+  const {auth} = useFirebase();
+  const isSelf = !!userID && auth?.currentUser?.uid === userID;
+  const [loadedFromByUser, loadedFromMeta] = useOnyx(
+    ONYXKEYS.SESSIONS_LOADED_FROM,
+  );
+  const loadedFrom = isSelf ? loadedFromByUser?.[userID] : undefined;
+  const isDepthReady =
+    monthsLoadedMeta.status === 'loaded' && loadedFromMeta.status === 'loaded';
   const prevSessionsMonthsBackRef = useRef<number | null>(null);
 
   // Latest-wins request token. Bumped before each fetch; on resolve we ignore
@@ -78,7 +129,7 @@ function useDrinkingSessionsFetch(
     // ProfileScreen mounts after auth so `userID` is always set in practice,
     // and Onyx hydration is fast. Wait for the saved depth to hydrate so we
     // don't fetch the default 3 months and then immediately re-fetch wider.
-    if (!userID || monthsLoadedMeta.status !== 'loaded') {
+    if (!userID || !isDepthReady) {
       return;
     }
 
@@ -86,9 +137,6 @@ function useDrinkingSessionsFetch(
     const prev = prevSessionsMonthsBackRef.current;
     const isWiden = prev !== null && sessionsMonthsBack > prev;
     prevSessionsMonthsBackRef.current = sessionsMonthsBack;
-    if (isWiden) {
-      setIsFetchingOlderMonths(true);
-    }
     // Snap to the start of the earliest visible month so every month inside the
     // fetched window is loaded in full — without this, a sliding window that
     // stops mid-month would leave the early days unfetched and misrender them as
@@ -108,15 +156,18 @@ function useDrinkingSessionsFetch(
       setIsFetchingOlderMonths(false);
     };
 
-    // A block-gated / privacy-denied read rejects with a non-2xx (it bypasses
-    // SaveResponseInOnyx, so failureData never runs). Swallow it: the calendar
-    // should resolve to a clean empty state (the server evicts the cached key on
-    // deny — #786), never throw an unhandled rejection. `finalize` still clears
-    // the loading flags either way.
-    DrinkingSession.openFriendDrinkingSessions(userID, from)
-      .catch(() => undefined)
-      .finally(finalize);
-  }, [userID, sessionsMonthsBack, monthsLoadedMeta.status]);
+    if (isSelf && !SessionWindow.needsOwnSessionsRead(from, loadedFrom)) {
+      // Already on the device, or on its way with app open.
+      finalize();
+      return;
+    }
+
+    // For self this is always a read of older months, even on the first mount.
+    if (isSelf || isWiden) {
+      setIsFetchingOlderMonths(true);
+    }
+    readSessionsWindow(userID, from, isSelf, loadedFrom).finally(finalize);
+  }, [userID, isSelf, sessionsMonthsBack, loadedFrom, isDepthReady]);
 
   // Re-issue the windowed read when connectivity resumes.
   // `openFriendDrinkingSessions` goes through `makeRequestWithSideEffects`,
@@ -128,16 +179,17 @@ function useDrinkingSessionsFetch(
   // `cachedDrinkingSessions[userID]` in place when it lands).
   useNetwork({
     onReconnect: () => {
-      if (!userID || monthsLoadedMeta.status !== 'loaded') {
+      if (!userID || !isDepthReady) {
         return;
       }
       const from = startOfMonth(
         subMonths(new Date(), sessionsMonthsBack),
       ).getTime();
-      // Swallow a block-gated / privacy-denied rejection here too (see above).
-      DrinkingSession.openFriendDrinkingSessions(userID, from).catch(
-        () => undefined,
-      );
+      // Own months that did arrive are kept by the reconnect itself.
+      if (isSelf && !SessionWindow.needsOwnSessionsRead(from, loadedFrom)) {
+        return;
+      }
+      readSessionsWindow(userID, from, isSelf, loadedFrom);
     },
   });
 

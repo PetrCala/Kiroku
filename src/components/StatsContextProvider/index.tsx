@@ -15,6 +15,7 @@ import {useOnyx} from 'react-native-onyx';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import {setSessionsCalendarMonthsLoadedForUser} from '@libs/actions/Calendar';
+import useDrinkingSessionsFetch from '@hooks/useDrinkingSessionsFetch';
 import Statistics from '@libs/actions/Statistics';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {shiftRange} from '@libs/Statistics/trends';
@@ -324,7 +325,7 @@ function StatsContextProvider({children, now}: StatsContextProviderProps) {
   // Widen the session fetch window so Statistics reflect the whole selected
   // range (and its comparison window), not just the months the calendar
   // happened to lazy-load. Reuses the calendar's months-back lever
-  // (`useDrinkingSessionsFetch` re-subscribes when it grows) and only ever
+  // (`useDrinkingSessionsFetch` re-reads when it grows) and only ever
   // widens.
   const loadStart = useMemo(() => {
     const rawStart =
@@ -351,6 +352,9 @@ function StatsContextProvider({children, now}: StatsContextProviderProps) {
       setSessionsCalendarMonthsLoadedForUser(firebaseUid, required);
     }
   }, [firebaseUid, loadStart, nowSnapshot, monthsLoaded]);
+  // The fetch has to be mounted here: the other screens that run it are frozen
+  // (Home, as a blurred tab) or not mounted while Statistics is open.
+  useDrinkingSessionsFetch(firebaseUid ?? '');
 
   const setRange = useCallback(
     (next: SetRangeInput) => {

@@ -30,6 +30,13 @@ jest.mock('@context/global/FirebaseContext', () => ({
   useFirebase: () => ({auth: {currentUser: {uid: 'u1'}}}),
 }));
 
+// The provider fills the user's own older sessions through this hook. Its
+// behaviour is covered in `selfSessionWindow.test.tsx`.
+jest.mock('@hooks/useDrinkingSessionsFetch', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
 const NOW = new Date('2026-05-15T12:00:00Z');
 
 const capturedRef: {current: StatsContextValue | null} = {current: null};

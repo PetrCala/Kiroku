@@ -1,4 +1,12 @@
+/* eslint-disable @typescript-eslint/naming-convention -- jest mock keys */
 import {monthsBackFor} from '@components/StatsContextProvider';
+
+// The provider fills the user's own older sessions through this hook. Its
+// behaviour is covered in `selfSessionWindow.test.tsx`.
+jest.mock('@hooks/useDrinkingSessionsFetch', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
 
 describe('monthsBackFor', () => {
   const now = new Date(2026, 4, 15, 12, 0, 0); // 2026-05-15

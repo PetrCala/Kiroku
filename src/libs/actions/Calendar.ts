@@ -18,6 +18,31 @@ function setSessionsCalendarMonthsLoadedForUser(
 }
 
 /**
+ * Clear every user's persisted calendar depth. It drives network reads
+ * (`useDrinkingSessionsFetch`), so a depth left over from one visit to the full
+ * calendar or to Statistics "All" would re-read the whole history on every
+ * launch after it.
+ *
+ * The members are read through a one-off subscription, which waits for Onyx to
+ * initialize and calls back even when there are none.
+ */
+function forgetSessionsCalendarDepths(): void {
+  const connection = Onyx.connectWithoutView({
+    key: ONYXKEYS.COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID,
+    waitForCollectionCallback: true,
+    callback: depths => {
+      Onyx.disconnect(connection);
+      Object.keys(depths ?? {}).forEach(key => {
+        Onyx.merge(
+          key as `${typeof ONYXKEYS.COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID}${string}`,
+          null,
+        );
+      });
+    },
+  });
+}
+
+/**
  * Reset the calendar's cross-screen sync state on a cold launch so the home and
  * profile calendars always open on the current month, regardless of where the
  * user was when they last closed the app.
@@ -34,6 +59,9 @@ function setSessionsCalendarMonthsLoadedForUser(
 function resetCalendarStateForColdLaunch(): void {
   Onyx.merge(ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE, null);
   Onyx.merge(ONYXKEYS.SESSIONS_CALENDAR_MONTHS_LOADED, null);
+  forgetSessionsCalendarDepths();
+  // How far back the last run's map reached says nothing about this run's.
+  Onyx.merge(ONYXKEYS.SESSIONS_LOADED_FROM, null);
 }
 
 export {

@@ -1,5 +1,6 @@
 import type {OnyxUpdate} from 'react-native-onyx';
 import Onyx from 'react-native-onyx';
+import * as SessionWindow from '@libs/SessionWindow';
 import type {Merge} from 'type-fest';
 import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import Log from '@libs/Log';
@@ -77,14 +78,14 @@ function resolveResponseTemplates(
 }
 
 /**
- * Whether a response's onyxData replaces a user's whole sessions snapshot.
+ * The users whose whole sessions snapshot a response's onyxData replaces.
  * kiroku-api's `app/open` (and a full reconnect) clean-replace the caller's
  * entry in `cachedDrinkingSessions` with a merge of `null` followed by a merge
  * of the sessions, so the tell is one uid that is set to `null` by one update
  * and to an object by another. A friend's eviction sets a uid to `null` alone,
  * and a session echo nests its `null` one level deeper, so neither matches.
  */
-function isFullSessionsSnapshot(onyxData: OnyxUpdate[]): boolean {
+function getReplacedSnapshotUserIDs(onyxData: OnyxUpdate[]): string[] {
   const cleared = new Set<string>();
   const filled = new Set<string>();
   onyxData.forEach(update => {
@@ -106,34 +107,42 @@ function isFullSessionsSnapshot(onyxData: OnyxUpdate[]): boolean {
       },
     );
   });
-  return [...cleared].some(uid => filled.has(uid));
+  return [...cleared].filter(uid => filled.has(uid));
 }
 
 /**
- * The response's onyxData, plus a stamp of the server update a full sessions
- * snapshot was taken at (`SESSIONS_SNAPSHOT_UPDATE_ID`), in the same batch as
- * the snapshot itself. `DrinkingSession.syncLocalLiveSessionData` compares the
- * stamp with the update that acknowledged its own writes, so a snapshot that
- * predates them (one queued ahead of them while offline) cannot roll a live
- * session back or clear it.
+ * The response's onyxData, plus what the app records about the sessions in it,
+ * in the same batch as the sessions themselves:
+ *
+ * - how far back the map now reaches (`SessionWindow.getLoadedFromUpdates`);
+ * - for a full snapshot, the server update it was taken at
+ *   (`SESSIONS_SNAPSHOT_UPDATE_ID`). `DrinkingSession.syncLocalLiveSessionData`
+ *   compares the stamp with the update that acknowledged its own writes, so a
+ *   snapshot that predates them (one queued ahead of them while offline) cannot
+ *   roll a live session back or clear it.
  */
-function withSnapshotStamp(response: Response): OnyxUpdate[] | undefined {
+function withSessionsBookkeeping(
+  request: Request,
+  response: Response,
+): OnyxUpdate[] | undefined {
   const onyxData = response.onyxData;
-  if (!onyxData || !isFullSessionsSnapshot(onyxData)) {
+  if (!onyxData) {
     return onyxData;
   }
-  const lastUpdateID = getResponseUpdateID(response);
-  if (lastUpdateID === undefined) {
-    return onyxData;
-  }
-  return [
+  const replacedUserIDs = getReplacedSnapshotUserIDs(onyxData);
+  const updates = [
     ...onyxData,
-    {
+    ...SessionWindow.getLoadedFromUpdates(request, response, replacedUserIDs),
+  ];
+  const lastUpdateID = getResponseUpdateID(response);
+  if (replacedUserIDs.length > 0 && lastUpdateID !== undefined) {
+    updates.push({
       onyxMethod: Onyx.METHOD.MERGE,
       key: ONYXKEYS.SESSIONS_SNAPSHOT_UPDATE_ID,
       value: lastUpdateID,
-    },
-  ];
+    });
+  }
+  return updates;
 }
 
 function applyHTTPSOnyxUpdates(request: Request, response: Response) {
@@ -145,7 +154,7 @@ function applyHTTPSOnyxUpdates(request: Request, response: Response) {
       ? QueuedOnyxUpdates.queueOnyxUpdates
       : Onyx.update;
 
-  const onyxData = withSnapshotStamp(response);
+  const onyxData = withSessionsBookkeeping(request, response);
   const successData = request.successData
     ? resolveResponseTemplates(request.successData, response)
     : undefined;
