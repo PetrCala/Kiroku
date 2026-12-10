@@ -6,7 +6,7 @@ This guide describes the Kiroku release cycle and how to operate it. It is adapt
 
 - **`master`** - Source branch for merged application changes.
 - **`staging`** - Release-candidate branch. A push to this branch deploys to closed/internal beta environments.
-- **`production`** - Approved release branch. A push to this branch submits iOS for App Store review and starts a 1% staged rollout on Google Play production, which the nightly Android Rollout Bumper ramps to 100% over a week.
+- **`production`** - Approved release branch. A push to this branch submits iOS for App Store review and starts a 1% staged rollout on Google Play production, which the nightly Android Rollout Bumper ramps to 100% over a week unless Crashlytics stops it.
 - **StagingDeployCash** - GitHub issue label for the current staging deploy checklist.
 - **DeployBlockerCash** - GitHub issue label for a blocker that prevents promotion from staging to production.
 - **LockCashDeploys** - GitHub issue label that freezes staging while QA is in progress.
@@ -229,9 +229,48 @@ So while an iOS version is in review (for example one submitted by hand with `no
 
 #### Ramping a staged rollout
 
-Play never widens a staged rollout on its own (unlike Apple's phased release), so Kiroku copies Expensify's Android Rollout Bumper: the `androidRolloutBumper.yml` workflow runs at midnight UTC every day and moves the production rollout one step up the curve 1, 2, 5, 10, 20, 50, 100%. A `:shipit:` release starts at 1% and reaches everyone about a week later, on the same schedule Apple uses for iOS. A halted rollout is left alone. Before the next `:shipit:` starts a new rollout, the deploy completes the previous one, so no release is left serving only a slice of users. A failed run is announced in Discord; the workflow can also be started by hand from the Actions tab.
+Play never widens a staged rollout on its own (unlike Apple's phased release), so Kiroku copies Expensify's Android Rollout Bumper, with a Crashlytics gate in front: the `androidRolloutBumper.yml` workflow runs at midnight UTC every day, asks Crashlytics about the build rolling out, and moves the production rollout one step up the curve 1, 2, 5, 10, 20, 50, 100% if the answer is yes. A `:shipit:` release starts at 1% and reaches everyone about a week later, on the same schedule Apple uses for iOS. Before the next `:shipit:` starts a new rollout, the deploy completes the previous one, so no release is left serving only a slice of users.
 
-The same command works locally, for stepping early or finishing now:
+| The gate                  | The workflow                                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| passes                    | steps the rollout up                                                                                                |
+| blocks                    | halts the rollout, opens a `DeployBlockerCash` issue and adds it to the open deploy checklist, announces, and fails |
+| can't read Crashlytics    | leaves the rollout where it is, announces, and fails                                                                |
+| isn't asked (nothing due) | does nothing, because no rollout is in progress or it is halted                                                     |
+
+By default it blocks on a fatal issue that was first seen in this release and has events from the build rolling out in the last 7 days. ANRs and muted issues don't block, and a build with no data passes. The full rule and the one-time credential setup are in [CRASHLYTICS.md](../CRASHLYTICS.md#rollout-gate). Announcements and failed runs go to Discord.
+
+The deploy's own completion step doesn't ask the gate. It leaves a halted rollout alone, but completes one that is still in progress.
+
+To see what the workflow would do without changing anything, run it from the Actions tab with `DRY_RUN` ticked. `VERSION_CODE` asks the gate about a particular build, also when nothing is rolling out:
+
+```bash
+gh workflow run androidRolloutBumper.yml -f DRY_RUN=true -f VERSION_CODE=1001000202
+```
+
+##### Halting and resuming
+
+```bash
+# what is staged right now
+node scripts/play.mjs rollout
+# halt it (dry run)
+node scripts/play.mjs halt
+# halt it: nobody else gets the build, those who have it keep it
+node scripts/play.mjs halt --yes
+# back in progress at the same share of users
+node scripts/play.mjs resume --yes
+```
+
+A halted rollout stays halted: the bumper and the deploy both leave it alone.
+
+After the gate halts one, either accept the crash or fix it:
+
+- **Accept:** mute the issue in Crashlytics, `node scripts/play.mjs resume --yes`, and close the blocker. Without muting, the next night halts it again.
+- **Fix:** ship a new version, which supersedes the halted release. Close the blocker issue once the fix is on staging, and the next checklist update ticks it off.
+
+##### Stepping by hand
+
+The same command the bumper runs works locally, for stepping early or finishing now. It doesn't ask Crashlytics:
 
 ```bash
 # one step up the curve (dry run)
@@ -329,12 +368,15 @@ If a checklist is open, it updates that checklist and preserves checked state. I
 
 Runs at midnight UTC every day (and on demand).
 
-Behavior:
+Behavior (see [Ramping a staged rollout](#ramping-a-staged-rollout)):
 
-- read the Play production track
-- move the staged rollout in progress one step up the 1, 2, 5, 10, 20, 50, 100% curve (`node scripts/play.mjs ramp --yes`)
-- do nothing when no rollout is in progress or it is halted
-- announce a failure in Discord
+- read the Play production track, and do nothing when no rollout is in progress or it is halted
+- ask Crashlytics about the build rolling out (`node scripts/crashlytics.mjs gate`)
+- on a pass, move it one step up the 1, 2, 5, 10, 20, 50, 100% curve (`node scripts/play.mjs ramp --yes`)
+- on a block, halt it and open a deploy blocker
+- when Crashlytics can't be read, leave it where it is
+- announce a block, an unreadable gate or a failure in Discord
+- `DRY_RUN` reports what it would do and changes nothing
 
 ### lockDeploys
 

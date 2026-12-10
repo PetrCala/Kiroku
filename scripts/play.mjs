@@ -26,7 +26,10 @@
  *   node scripts/play.mjs reviews [--since 2026-01-31] [--json]
  *   node scripts/play.mjs promote --version-code <code> [--track production]
  *        [--rollout <fraction>] [--notes-dir <dir>] [--yes]
+ *   node scripts/play.mjs rollout [--track production] [--json]
  *   node scripts/play.mjs ramp [--track production] [--complete] [--yes]
+ *   node scripts/play.mjs halt [--track production] [--yes]
+ *   node scripts/play.mjs resume [--track production] [--yes]
  *   node scripts/play.mjs listing [--screenshots] [--lang <code>] [--yes]
  *   node scripts/play.mjs screenshots [--lang <code>] [--keep-tablet] [--yes]
  *   node scripts/play.mjs tips [--yes]
@@ -62,15 +65,29 @@
  *            edit is thrown away; with --yes it is committed. This is how
  *            Android ships to production without `:shipit:` (see
  *            contributingGuides/philosophies/DEPLOYING.md).
+ *   rollout  The staged rollout on --track (production by default): version
+ *            code, status (inProgress or halted) and share of users. --json
+ *            prints one object, with null fields when there is none. Writes
+ *            nothing.
  *   ramp     Move the staged rollout in progress on --track (production by
  *            default) one step up the 1, 2, 5, 10, 20, 50, 100 percent curve
  *            (Apple's phased-release schedule), or straight to 100% with
- *            --complete. The nightly androidRolloutBumper workflow runs this,
- *            so a `:shipit:` release started at 1% reaches everyone in a
- *            week; the production deploy runs it with --complete first, so no
- *            release is left serving only a slice of users. A halted rollout
- *            is left alone, and no rollout in progress is not an error. Same
- *            edit, validation and dry-run rules as promote.
+ *            --complete. The nightly androidRolloutBumper workflow runs this
+ *            when Crashlytics allows it, so a `:shipit:` release started at 1%
+ *            reaches everyone in a week; the production deploy runs it with
+ *            --complete first, so no release is left serving only a slice of
+ *            users. A halted rollout is left alone, and no rollout in progress
+ *            is not an error. Same edit, validation and dry-run rules as
+ *            promote.
+ *   halt     Stop the staged rollout in progress on --track (production by
+ *            default): the release gets status halted, so nobody else receives
+ *            the build; users who have it keep it. `ramp` leaves it alone
+ *            until `resume`. One edit, validated by Play, DRY RUN without
+ *            --yes. Nothing in progress is not an error.
+ *   resume   Put a halted rollout back in progress at the same share of users.
+ *            Same rules as halt. A halt by the rollout bumper comes back the
+ *            next night unless the Crashlytics issue behind it is muted (see
+ *            contributingGuides/CRASHLYTICS.md).
  *   listing  Push title, short and full description for every language in
  *            fastlane/metadata/android/<lang>/ (title.txt,
  *            short_description.txt, full_description.txt, supply's layout).
@@ -120,8 +137,10 @@
  *   --key <path>          service account JSON key (see Key above)
  *   --version-code <code> promote: the build to ship (on internal, or already
  *                         rolling out on --track); the code (1001000008) or
- *                         the version (1.0.0-8)
- *   --track <name>        promote / ramp: target track (default: production)
+ *                         the version (1.0.0-8). ramp / halt / resume: act
+ *                         only if this is the staged build
+ *   --track <name>        promote / rollout / ramp / halt / resume: target
+ *                         track (default: production)
  *   --rollout <fraction>  promote: staged rollout share, e.g. 0.2
  *   --complete            ramp: finish the rollout (100%) instead of stepping
  *   --notes-dir <dir>     promote: release notes directory (see above)
@@ -131,9 +150,10 @@
  *   --since <date>        reviews: only those written or edited on or after
  *                         this ISO date (a bare date means midnight UTC; a
  *                         datetime needs a zone, Z or +01:00)
- *   --json                reviews: machine-readable output
- *   --yes                 promote / ramp / listing / screenshots: commit the edit
- *                         instead of a dry run; tips: actually write
+ *   --json                reviews / rollout: machine-readable output
+ *   --yes                 promote / ramp / halt / resume / listing /
+ *                         screenshots: commit the edit instead of a dry run;
+ *                         tips: actually write
  *   --help, -h            show this help
  */
 import fs from 'node:fs';
@@ -152,7 +172,8 @@ import {
   // eslint-disable-next-line import/extensions -- Node ESM requires the explicit extension
 } from './store-reviews.mjs';
 
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SCRIPT = fileURLToPath(import.meta.url);
+const ROOT = path.join(path.dirname(SCRIPT), '..');
 const BASE =
   'https://androidpublisher.googleapis.com/androidpublisher/v3/applications';
 // Media (image) uploads go to a separate host path.
@@ -220,7 +241,7 @@ const OPTS = {
 
 function usage() {
   // The header comment only, not every JSDoc block further down.
-  const source = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8');
+  const source = fs.readFileSync(SCRIPT, 'utf8');
   L(
     source
       .slice(0, source.indexOf(' */'))
@@ -270,16 +291,15 @@ function promptHidden(question) {
   });
 }
 
-async function loadKey() {
+/** Also how scripts/crashlytics.mjs reads a service account key. */
+async function loadKey(keyPath = OPTS.keyPath) {
   let text;
-  if (fs.existsSync(OPTS.keyPath)) {
-    text = fs.readFileSync(OPTS.keyPath, 'utf8');
+  if (fs.existsSync(keyPath)) {
+    text = fs.readFileSync(keyPath, 'utf8');
   } else {
-    const gpgPath = `${OPTS.keyPath}.gpg`;
+    const gpgPath = `${keyPath}.gpg`;
     if (!fs.existsSync(gpgPath))
-      throw new Error(
-        `No service account key at ${OPTS.keyPath} or ${gpgPath}`,
-      );
+      throw new Error(`No service account key at ${keyPath} or ${gpgPath}`);
     const passphrase =
       process.env.LARGE_SECRET_PASSPHRASE ||
       (await promptHidden(
@@ -307,7 +327,13 @@ async function loadKey() {
       );
     text = r.stdout;
   }
-  const k = JSON.parse(text);
+  let k;
+  try {
+    k = JSON.parse(text);
+  } catch {
+    // The parser's own message quotes the text, which is a private key.
+    throw new Error('The key file is not valid JSON');
+  }
   if (!k.client_email || !k.private_key)
     throw new Error(`Key JSON missing client_email/private_key`);
   return k;
@@ -320,7 +346,7 @@ const b64url = input =>
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/, '');
-async function getAccessToken(k) {
+async function getAccessToken(k, scope = SCOPE) {
   const tokenUri = k.token_uri || 'https://oauth2.googleapis.com/token';
   const now = Math.floor(Date.now() / 1000);
   const header = b64url(
@@ -329,7 +355,7 @@ async function getAccessToken(k) {
   const payload = b64url(
     JSON.stringify({
       iss: k.client_email,
-      scope: SCOPE,
+      scope,
       aud: tokenUri,
       iat: now,
       exp: now + 3600,
@@ -925,12 +951,30 @@ async function cmdPromote({versionCode, track, userFraction, dir, notes}) {
 // on the same day. One step per nightly run.
 const RAMP_STEPS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1];
 
-function rampArgs() {
+/**
+ * --track for the staged rollout commands, and --version-code, which limits one
+ * of them to that build: the workflow acts only on the build it checked.
+ */
+function rolloutArgs() {
   const track = valueFlag('track') ?? 'production';
   if (track === 'internal')
     throw new Error('internal has no staged rollouts; pick another --track');
-  return {track, complete: argv.includes('--complete')};
+  const wanted = valueFlag('version-code');
+  const versionCode =
+    wanted === undefined ? undefined : encodeVersionCode(wanted);
+  if (versionCode === null)
+    throw new Error(
+      '--version-code takes a code (1001000008) or a version (1.0.0-8)',
+    );
+  return {track, versionCode};
 }
+
+const rampArgs = () => ({
+  ...rolloutArgs(),
+  complete: argv.includes('--complete'),
+});
+
+const percent = release => `${Math.round((release.userFraction ?? 0) * 100)}%`;
 
 /** The one release on a track that is (or was) rolling out to a share of users. */
 async function findStagedRelease(track) {
@@ -952,24 +996,30 @@ async function findStagedRelease(track) {
   }
 }
 
-async function cmdRamp({track, complete}) {
+const otherBuild = (track, staged, wanted) =>
+  `The staged rollout on ${track} is ${showCode(staged.versionCodes?.[0])}, not ${showCode(wanted)}; nothing to do.`;
+
+async function cmdRamp({track, versionCode: wanted, complete}) {
   const staged = await findStagedRelease(track);
   if (!staged) {
     L(`No staged rollout in progress on ${track}; nothing to do.`);
     return;
   }
+  if (wanted && !staged.versionCodes?.includes(wanted)) {
+    L(otherBuild(track, staged, wanted));
+    return;
+  }
   const versionCode = staged.versionCodes?.[0];
   const now = staged.userFraction ?? 0;
-  const pct = Math.round(now * 100);
   if (staged.status === 'halted') {
     L(
-      `${showCode(versionCode)} is halted on ${track} at ${pct}%; leaving it alone (resume or replace it in Play Console).`,
+      `${showCode(versionCode)} is halted on ${track} at ${percent(staged)}; leaving it alone (\`resume\` it, or replace it with a new release).`,
     );
     return;
   }
   const next = complete ? 1 : RAMP_STEPS.find(s => s > now + 1e-9) ?? 1;
   L(
-    `${showCode(versionCode)} is at ${pct}% on ${track}; ${next === 1 ? 'completing the rollout' : `stepping to ${Math.round(next * 100)}%`}`,
+    `${showCode(versionCode)} is at ${percent(staged)} on ${track}; ${next === 1 ? 'completing the rollout' : `stepping to ${Math.round(next * 100)}%`}`,
   );
   L();
   await cmdPromote({
@@ -979,6 +1029,115 @@ async function cmdRamp({track, complete}) {
     ...readReleaseNotes(versionCode),
   });
 }
+
+// ---- rollout / halt / resume ------------------------------------------------
+async function cmdRollout({track}) {
+  const staged = await findStagedRelease(track);
+  const versionCode = staged?.versionCodes?.[0] ?? null;
+  if (OPTS.json) {
+    L(
+      JSON.stringify({
+        track,
+        status: staged?.status ?? null,
+        versionCode,
+        version: versionCode ? decodeVersionCode(versionCode) : null,
+        userFraction: staged?.userFraction ?? null,
+      }),
+    );
+    return;
+  }
+  L(
+    staged
+      ? `${showCode(versionCode)} is ${staged.status} on ${track} at ${percent(staged)}`
+      : `No staged rollout on ${track}.`,
+  );
+}
+
+/**
+ * The track's releases with the staged one switched from one status to the
+ * other, and everything else as Play returned it: the share of users, the
+ * notes, and the completed release serving everyone else. Null when no release
+ * (or not that build) has the `from` status.
+ */
+function switchRollout(releases, from, to, versionCode) {
+  const target = releases.find(
+    r =>
+      r.status === from &&
+      (!versionCode || r.versionCodes?.includes(versionCode)),
+  );
+  return target
+    ? releases.map(r => (r === target ? {...r, status: to} : r))
+    : null;
+}
+
+/** Why there is nothing to halt or resume. */
+function nothingToSwitch(releases, track, to, versionCode) {
+  const staged = releases.find(
+    r => r.status === 'inProgress' || r.status === 'halted',
+  );
+  if (!staged)
+    return `No staged rollout in progress on ${track}; nothing to do.`;
+  if (versionCode && !staged.versionCodes?.includes(versionCode))
+    return otherBuild(track, staged, versionCode);
+  const state = to === 'halted' ? 'halted' : 'rolling out';
+  return `${showCode(staged.versionCodes?.[0])} is already ${state} on ${track} at ${percent(staged)}; nothing to do.`;
+}
+
+async function cmdSwitch({track, versionCode}, from, to) {
+  const edit = await api('POST', '/edits');
+  let committed = false;
+  try {
+    const at = `/edits/${edit.id}/tracks/${encodeURIComponent(track)}`;
+    const current = await api('GET', at);
+    const releases = current.releases ?? [];
+    const next = switchRollout(releases, from, to, versionCode);
+    if (!next) {
+      L(nothingToSwitch(releases, track, to, versionCode));
+      return;
+    }
+    const staged = releases.find((r, i) => r.status !== next[i].status);
+    L(
+      `${OPTS.yes ? 'COMMITTING' : 'DRY RUN (add --yes to commit)'}: ${showCode(staged.versionCodes?.[0])} on ${track} at ${percent(staged)}, ${from} -> ${to}`,
+    );
+    L();
+    printTracks([current], null, [], 'Play has now');
+    L();
+    await api('PUT', at, {track, releases: next});
+    await api('POST', `/edits/${edit.id}:validate`);
+    printTracks(
+      [await api('GET', at)],
+      null,
+      [],
+      OPTS.yes
+        ? 'Play will have (edit committed)'
+        : 'Play would have (validated by Play, not committed)',
+    );
+    if (OPTS.yes) {
+      await api('POST', `/edits/${edit.id}:commit`);
+      committed = true;
+    }
+  } finally {
+    if (!committed)
+      await api('DELETE', `/edits/${edit.id}`).catch(err =>
+        console.error(
+          `WARN could not delete edit ${edit.id} (it expires on its own): ${err.message}`,
+        ),
+      );
+  }
+
+  L();
+  if (!OPTS.yes) {
+    L('Nothing changed on Play. Re-run with --yes to commit this edit.');
+    return;
+  }
+  L(`Committed. The ${track} rollout is ${to}.`);
+  L(
+    'If Managed publishing is on, check Publishing overview in Play Console: the change may be waiting there.',
+  );
+}
+
+const cmdHalt = args => cmdSwitch(args, 'inProgress', 'halted');
+const cmdResume = args => cmdSwitch(args, 'halted', 'inProgress');
 
 // ---- listing / screenshots --------------------------------------------------
 const METADATA_DIR = path.join(ROOT, 'fastlane', 'metadata', 'android');
@@ -1548,7 +1707,10 @@ const COMMANDS = {
   status: [() => undefined, cmdStatus],
   reviews: [reviewsArgs, cmdReviews],
   promote: [promoteArgs, cmdPromote],
+  rollout: [rolloutArgs, cmdRollout],
   ramp: [rampArgs, cmdRamp],
+  halt: [rolloutArgs, cmdHalt],
+  resume: [rolloutArgs, cmdResume],
   listing: [
     () => pushArgs({text: true, images: argv.includes('--screenshots')}),
     cmdPush,
@@ -1557,7 +1719,7 @@ const COMMANDS = {
   tips: [() => undefined, cmdTips],
 };
 
-(async () => {
+async function main() {
   if (OPTS.help || !cmd) return usage();
   if (!COMMANDS[cmd]) {
     usage();
@@ -1568,15 +1730,28 @@ const COMMANDS = {
   const args = await prepare();
   const k = await loadKey();
   TOKEN = await getAccessToken(k);
-  // `reviews --json` output has to stay parseable.
-  if (!(cmd === 'reviews' && OPTS.json)) L(`Signed in as ${k.client_email}`);
+  // `reviews --json` and `rollout --json` output has to stay parseable.
+  if (!(OPTS.json && ['reviews', 'rollout'].includes(cmd)))
+    L(`Signed in as ${k.client_email}`);
   await run(args);
-})().catch(e => {
-  console.error('ERROR', e.message);
-  if (e.status === 401 || e.status === 403)
-    console.error(
-      'The service account lacks a Play Console permission for this call. ' +
-        'See "Google Play setup" in contributingGuides/TIP_JAR.md.',
-    );
-  process.exit(1);
-});
+}
+
+export {
+  loadKey,
+  getAccessToken,
+  decodeVersionCode,
+  encodeVersionCode,
+  switchRollout,
+};
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === SCRIPT) {
+  main().catch(e => {
+    console.error('ERROR', e.message);
+    if (e.status === 401 || e.status === 403)
+      console.error(
+        'The service account lacks a Play Console permission for this call. ' +
+          'See "Google Play setup" in contributingGuides/TIP_JAR.md.',
+      );
+    process.exit(1);
+  });
+}
