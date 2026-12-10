@@ -2387,18 +2387,6 @@ const styles = (theme: ThemeColors) =>
       zIndex: 10,
     },
 
-    // Badges shortcut on the (own) profile, sitting just left of the edit-profile
-    // gear in the top-right corner.
-    profileBadgesIndicator: {
-      position: 'absolute',
-      width: variables.successIndicatorSize,
-      height: variables.successIndicatorSize,
-      borderRadius: variables.successIndicatorSize,
-      right: 8 + variables.successIndicatorSize + 8,
-      top: 0,
-      zIndex: 10,
-    },
-
     textLabel: {
       color: theme.text,
       fontSize: variables.fontSizeLabel,

@@ -28,7 +28,6 @@ const ROUTE_CASES: RouteCase[] = [
   {path: 'home', screen: SCREENS.HOME},
   {path: 'statistics', screen: SCREENS.STATISTICS.ROOT},
   {path: 'settings/preferences', screen: SCREENS.SETTINGS.PREFERENCES.ROOT},
-  {path: 'badges', screen: SCREENS.BADGES.ROOT},
   {path: 'profile/123', screen: SCREENS.PROFILE.ROOT, params: {userID: '123'}},
   {
     path: 'day-overview/123/2024-01-15',

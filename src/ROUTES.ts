@@ -34,8 +34,6 @@ const ROUTES = {
 
   HOME: 'home',
 
-  BADGES: 'badges',
-
   DAY_OVERVIEW: {
     route: 'day-overview/:userID/:date',
     getRoute: (userID: UserID, date: DateString) =>

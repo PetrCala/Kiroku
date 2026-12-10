@@ -1,9 +1,5 @@
 import type {DrinkingSessionId} from '@src/types/onyx';
 
-type BadgesDayCountParams = {
-  count: number;
-};
-
 type CommonFriendsLabelParams = {
   hasCommonFriends: boolean;
 };
@@ -203,7 +199,6 @@ type SupporterRenewalDateParams = {
 };
 
 export type {
-  BadgesDayCountParams,
   BreakdownCenterUnitsParams,
   BreakdownDrinkLabelParams,
   BreakdownPeriodParams,

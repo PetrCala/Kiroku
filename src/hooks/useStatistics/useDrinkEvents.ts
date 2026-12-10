@@ -21,7 +21,7 @@ type UseDrinkEventsOptions = {
    * `[startMs, endMs]`. The home scorecard passes its visible + previous month
    * so the launch-path walk stays ~2 months wide instead of the whole history
    * (it only ever reads those two months — see `buildMonthlyStats`). Full-stream
-   * consumers (Statistics tabs, Badges, drill-down) omit it.
+   * consumers (Statistics tabs, drill-down) omit it.
    *
    * IMPORTANT — why the bounds are primitives and the filtering happens inside
    * the rebuild effect (not via a `useMemo` object fed into the effect deps):

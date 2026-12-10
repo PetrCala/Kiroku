@@ -3,33 +3,30 @@
 End-to-end suite for the react-native-web build, covering the launch-critical
 flows the web surface can exercise:
 
-- **Sign-in & boot** (`smoke.spec.ts`) — email/password sign-in, booting an
+- **Sign-in & boot** (`smoke.spec.ts`): email/password sign-in, booting an
   authenticated session straight to Home, and navigating the four bottom tabs
   (Home, Friends, Statistics, Settings) console-clean.
-- **Drinking session lifecycle** (`session-lifecycle.spec.ts`) — the core flow:
-  start a live session, log a drink, save it, re-open it through its summary to
+- **Drinking session lifecycle** (`session-lifecycle.spec.ts`): the core flow.
+  Start a live session, log a drink, save it, re-open it through its summary to
   confirm the drink persisted across the save round-trip, then delete it; plus a
   start → log → discard path. Both self-clean, so the shared dev account never
   accumulates sessions.
-- **Calendar navigation** (`calendar.spec.ts`) — tapping a day on the Home
+- **Calendar navigation** (`calendar.spec.ts`): tapping a day on the Home
   calendar opens that day's overview (a known nav-freeze transition) and backs
   out to Home.
-- **Friends tab** (`friends.spec.ts`) — the friend list tab settles into a
+- **Friends tab** (`friends.spec.ts`): the friend list tab settles into a
   determinate, console-clean state and the Friend List / Friend Requests inner
   tabs are switchable (guards the first-run empty-state races).
-- **Offline resilience** (`offline.spec.ts`) — the app stays navigable across
+- **Offline resilience** (`offline.spec.ts`): the app stays navigable across
   the cached tab roots while offline and after reconnecting. See the note on the
   offline indicator below.
 - **Remote feature flags** (`feature-flags.spec.ts`): a `config.feature_flags`
   override injected into the app-open response or a simulated Pusher `config`
-  broadcast (never written to the shared dev RTDB) is stored and switches the
-  gated entry points; non-boolean values are ignored. The calendar header and
-  Profile badges button (read via `useFeatureFlag`) switch in the running
-  session; the Home header badges button (still `isEnabled`) only from the next
-  launch, pinned as a known gap.
-- **Desktop phone frame** (`desktop-frame.spec.ts`) — the wide-window centered
+  broadcast (never written to the shared dev RTDB) is stored, survives a
+  relaunch and clears again. How a flag resolves is left to the unit test.
+- **Desktop phone frame** (`desktop-frame.spec.ts`): the wide-window centered
   phone-frame layout (#1219 / #1224).
-- **Lazy CanvasKit** (`canvaskit-lazy.spec.ts`) — the ~6.8 MB Skia WASM stays off
+- **Lazy CanvasKit** (`canvaskit-lazy.spec.ts`): the ~6.8 MB Skia WASM stays off
   the boot path: it is never requested on the sign-in screen or on Home, and is
   fetched exactly once, on the first open of the Statistics tab, with no refetch
   when the tab is revisited.

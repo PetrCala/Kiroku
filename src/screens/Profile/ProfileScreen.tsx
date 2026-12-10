@@ -41,7 +41,6 @@ import ScrollView from '@components/ScrollView';
 import Text from '@components/Text';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useNetwork from '@hooks/useNetwork';
-import useFeatureFlag from '@hooks/useFeatureFlag';
 
 type ProfileScreenProps = StackScreenProps<
   ProfileNavigatorParamList,
@@ -98,9 +97,6 @@ function ProfileScreen({route}: ProfileScreenProps) {
     userID,
     date: dateToDateData(new Date()),
   }));
-  // A remote BADGES override has to show in the running session, not only
-  // from the next launch, so read it through the hook (not `isEnabled`).
-  const isBadgesEnabled = useFeatureFlag('BADGES');
   const [lastViewedByUser] = useOnyx(ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE);
   // This user's OWN last-viewed day (narrow primitive so the memo below only
   // re-runs when THIS user's entry changes, not on any other user's).
@@ -320,23 +316,12 @@ function ProfileScreen({route}: ProfileScreenProps) {
         style={[styles.flexGrow1, styles.mnw100]}
         showsVerticalScrollIndicator={false}>
         {user?.uid === userID && (
-          <>
-            {isBadgesEnabled ? (
-              <Button
-                icon={KirokuIcons.Star}
-                iconFill={StyleUtils.getIconFillColor()}
-                accessibilityLabel={translate('bottomTabBar.badges')}
-                style={[styles.profileBadgesIndicator, styles.bgTransparent]}
-                onPress={() => Navigation.navigate(ROUTES.BADGES)}
-              />
-            ) : null}
-            <Button
-              icon={KirokuIcons.Gear}
-              iconFill={StyleUtils.getIconFillColor()}
-              style={[styles.editProfileIndicator, styles.bgTransparent]}
-              onPress={() => Navigation.navigate(ROUTES.SETTINGS_ACCOUNT)}
-            />
-          </>
+          <Button
+            icon={KirokuIcons.Gear}
+            iconFill={StyleUtils.getIconFillColor()}
+            style={[styles.editProfileIndicator, styles.bgTransparent]}
+            onPress={() => Navigation.navigate(ROUTES.SETTINGS_ACCOUNT)}
+          />
         )}
         <ProfileOverview
           userID={userID}

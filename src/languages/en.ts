@@ -5,7 +5,6 @@ import type {
   UntilTimeParams,
 } from './types';
 import type {
-  BadgesDayCountParams,
   BreakdownCenterUnitsParams,
   BreakdownDrinkLabelParams,
   BreakdownPeriodParams,
@@ -339,7 +338,6 @@ export default {
     friends: 'Friends',
     profile: 'Profile',
     settings: 'Settings',
-    badges: 'Badges',
     statistics: 'Statistics',
     menu: 'Menu',
   },
@@ -1498,55 +1496,6 @@ export default {
         rangeLabel: 'Selected date range, double-tap to change',
         jumpToLatest: 'Jump to the latest period',
         revertToPreset: 'Revert to the previous range',
-      },
-    },
-  },
-  badgesScreen: {
-    title: 'Badges',
-    badgesTitle: 'Badges',
-    empty:
-      'Log your first session to start earning badges and tracking your alcohol-free streak.',
-    dayUnit: ({count}: BadgesDayCountParams) => (count === 1 ? 'day' : 'days'),
-    streak: {
-      label: 'Current alcohol-free streak',
-    },
-    stats: {
-      longestStreak: 'Longest streak',
-      totalAfDays: 'Alcohol-free days',
-      sessions: 'Sessions logged',
-    },
-    badges: {
-      firstSession: {
-        title: 'First session',
-        description: 'Log your first drinking session.',
-      },
-      dryDay: {
-        title: 'First dry day',
-        description: 'Record your first alcohol-free day.',
-      },
-      dryWeek: {
-        title: 'Dry week',
-        description: 'Reach a 7-day alcohol-free streak.',
-      },
-      dryFortnight: {
-        title: 'Dry fortnight',
-        description: 'Reach a 14-day alcohol-free streak.',
-      },
-      dryMonth: {
-        title: 'Dry month',
-        description: 'Reach a 30-day alcohol-free streak.',
-      },
-      afDays10: {
-        title: '10 dry days',
-        description: 'Add up 10 alcohol-free days.',
-      },
-      afDays50: {
-        title: '50 dry days',
-        description: 'Add up 50 alcohol-free days.',
-      },
-      sessions25: {
-        title: 'Diligent logger',
-        description: 'Log 25 drinking sessions.',
       },
     },
   },

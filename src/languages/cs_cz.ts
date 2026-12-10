@@ -5,7 +5,6 @@ import type {
   UntilTimeParams,
 } from './types';
 import type {
-  BadgesDayCountParams,
   BreakdownCenterUnitsParams,
   BreakdownDrinkLabelParams,
   BreakdownPeriodParams,
@@ -340,7 +339,6 @@ export default {
     friends: 'Přátelé',
     profile: 'Profil',
     settings: 'Nastavení',
-    badges: 'Odznaky',
     statistics: 'Statistiky',
     menu: 'Menu',
   },
@@ -1533,54 +1531,6 @@ export default {
         rangeLabel: 'Vybraný rozsah dat, dvojitým klepnutím změníte',
         jumpToLatest: 'Přejít na nejnovější období',
         revertToPreset: 'Vrátit se na předchozí rozsah',
-      },
-    },
-  },
-  badgesScreen: {
-    title: 'Odznaky',
-    badgesTitle: 'Odznaky',
-    empty: 'Zaznamenejte svou první relaci a začněte sbírat odznaky.',
-    dayUnit: ({count}: BadgesDayCountParams) => (count === 1 ? 'den' : 'dní'),
-    streak: {
-      label: 'Aktuální série dnů bez alkoholu',
-    },
-    stats: {
-      longestStreak: 'Nejdelší série',
-      totalAfDays: 'Dny bez alkoholu',
-      sessions: 'Zaznamenané relace',
-    },
-    badges: {
-      firstSession: {
-        title: 'První relace',
-        description: 'Zaznamenejte svou první alkoholovou relaci.',
-      },
-      dryDay: {
-        title: 'První den bez alkoholu',
-        description: 'Zaznamenejte svůj první den bez alkoholu.',
-      },
-      dryWeek: {
-        title: 'Týden bez alkoholu',
-        description: 'Dosáhněte série 7 dní bez alkoholu.',
-      },
-      dryFortnight: {
-        title: 'Dva týdny bez alkoholu',
-        description: 'Dosáhněte série 14 dní bez alkoholu.',
-      },
-      dryMonth: {
-        title: 'Měsíc bez alkoholu',
-        description: 'Dosáhněte série 30 dní bez alkoholu.',
-      },
-      afDays10: {
-        title: '10 dní bez alkoholu',
-        description: 'Nasbírejte 10 dní bez alkoholu.',
-      },
-      afDays50: {
-        title: '50 dní bez alkoholu',
-        description: 'Nasbírejte 50 dní bez alkoholu.',
-      },
-      sessions25: {
-        title: 'Mistr zápisů',
-        description: 'Zaznamenejte 25 alkoholových relací.',
       },
     },
   },

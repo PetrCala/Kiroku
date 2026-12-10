@@ -67,10 +67,6 @@ type BackToParams = {
   backTo?: Routes;
 };
 
-type BadgesNavigatorParamList = {
-  [SCREENS.BADGES.ROOT]: undefined;
-};
-
 type DayOverviewNavigatorParamList = {
   [SCREENS.DAY_OVERVIEW.ROOT]: {
     userID: UserID;
@@ -186,7 +182,6 @@ type SocialNavigatorParamList = {
 };
 
 type RightModalNavigatorParamList = {
-  [SCREENS.RIGHT_MODAL.BADGES]: NavigatorScreenParams<BadgesNavigatorParamList>;
   [SCREENS.RIGHT_MODAL
     .DRINKING_SESSION]: NavigatorScreenParams<DrinkingSessionNavigatorParamList>;
   [SCREENS.RIGHT_MODAL
@@ -278,7 +273,6 @@ type CentralPaneName = keyof CentralPaneScreensParamList;
 
 export type {
   SocialTab,
-  BadgesNavigatorParamList,
   AuthScreensParamList,
   BottomTabName,
   BottomTabNavigatorParamList,

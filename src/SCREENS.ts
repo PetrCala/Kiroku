@@ -25,16 +25,11 @@ const SCREENS = {
   },
 
   RIGHT_MODAL: {
-    BADGES: 'Badges',
     DRINKING_SESSION: 'DrinkingSession',
     SETTINGS: 'Settings',
     PROFILE: 'Profile',
     SOCIAL: 'Social',
     STATISTICS: 'Statistics',
-  },
-
-  BADGES: {
-    ROOT: 'Badges_Root',
   },
 
   DAY_OVERVIEW: {

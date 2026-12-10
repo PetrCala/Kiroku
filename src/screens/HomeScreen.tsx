@@ -22,7 +22,6 @@ import ScreenWrapper from '@components/ScreenWrapper';
 import HomeBanner, {HomeBannerSkeleton} from '@components/Info/HomeBanner';
 import TipJarPromptCard from '@components/TipJarPromptCard';
 import useThemeStyles from '@hooks/useThemeStyles';
-import * as FeatureFlags from '@libs/FeatureFlags';
 import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
 import * as DS from '@userActions/DrinkingSession';
 import * as App from '@userActions/App';
@@ -36,10 +35,6 @@ import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useHomeStats from '@hooks/useHomeStats';
 import useLastSession from '@hooks/useLastSession';
 import Text from '@components/Text';
-import Icon from '@components/Icon';
-import * as KirokuIcons from '@components/Icon/KirokuIcons';
-import {PressableWithFeedback} from '@components/Pressable';
-import useTheme from '@hooks/useTheme';
 import StartSessionButtonAndPopover from '@components/StartSessionButtonAndPopover';
 import {useOnyx} from 'react-native-onyx';
 import type {OnyxEntry} from 'react-native-onyx';
@@ -66,7 +61,6 @@ type HomeScreenProps = StackScreenProps<
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 function HomeScreen({route}: HomeScreenProps) {
   const styles = useThemeStyles();
-  const theme = useTheme();
   const {auth} = useFirebase();
   const {translate} = useLocalize();
   // Inset for the native tab bar, which overlays the scene: scroll content and
@@ -342,19 +336,6 @@ function HomeScreen({route}: HomeScreenProps) {
                   <SupporterBadgeForUser userID={user.uid} size="medium" />
                 </View>
               </Button>
-              {FeatureFlags.isEnabled('BADGES') && (
-                <PressableWithFeedback
-                  accessibilityLabel={translate('bottomTabBar.badges')}
-                  role={CONST.ROLE.BUTTON}
-                  onPress={() => Navigation.navigate(ROUTES.BADGES)}>
-                  <Icon
-                    src={KirokuIcons.Star}
-                    fill={theme.icon}
-                    width={24}
-                    height={24}
-                  />
-                </PressableWithFeedback>
-              )}
             </View>
           </View>
         ) : (
