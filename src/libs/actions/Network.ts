@@ -1,4 +1,5 @@
 import Onyx from 'react-native-onyx';
+import FirebaseCrashlytics from '@libs/Firebase/FirebaseCrashlytics';
 import Log from '@libs/Log';
 import type {NetworkStatus} from '@libs/NetworkConnection';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -9,6 +10,9 @@ function setIsOffline(isOffline: boolean, reason = '') {
     textToLog += isOffline ? ' entering offline mode' : ' back online';
     textToLog += ` because: ${reason}`;
     Log.info(textToLog);
+    // Log.info never leaves the device in a release build; the breadcrumb
+    // ships with the next Crashlytics report, so an offline flip can be traced.
+    FirebaseCrashlytics.addLogLine(textToLog);
   }
   Onyx.merge(ONYXKEYS.NETWORK, {isOffline});
 }

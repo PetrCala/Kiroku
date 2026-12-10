@@ -12,4 +12,7 @@ function recordNonFatal(
   _attributes: CrashlyticsAttributes = {},
 ): void {}
 
-export default {recordNonFatal};
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+function addLogLine(_message: string): void {}
+
+export default {recordNonFatal, addLogLine};

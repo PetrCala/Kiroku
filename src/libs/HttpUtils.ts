@@ -15,6 +15,7 @@ import type {KirokuRoute} from './API/kirokuRoutes';
 import * as ApiUtils from './ApiUtils';
 import HttpsError from './Errors/HttpsError';
 import {getFirebaseAuth} from './Firebase/FirebaseApp';
+import {markApiReachable} from './Network/ApiReachability';
 
 let shouldFailAllRequests = false;
 let shouldForceOffline = false;
@@ -199,6 +200,7 @@ function processHTTPRequest(
         });
       }
 
+      markApiReachable();
       return response.json() as Promise<Response>;
     })
     .then(response => {

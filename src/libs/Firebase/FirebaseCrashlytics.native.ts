@@ -46,4 +46,20 @@ function recordNonFatal(
   }
 }
 
-export default {recordNonFatal};
+/**
+ * Add a line to the Crashlytics breadcrumb log. Unlike `recordNonFatal` this
+ * creates no issue: the line only ships with the next crash or non-fatal of
+ * the session, which makes it cheap enough for routine state transitions.
+ */
+function addLogLine(message: string): void {
+  if (!CONFIG.SEND_CRASH_REPORTS) {
+    return;
+  }
+  try {
+    log(getCrashlytics(), message);
+  } catch {
+    // Never let crash reporting itself break the caller.
+  }
+}
+
+export default {recordNonFatal, addLogLine};

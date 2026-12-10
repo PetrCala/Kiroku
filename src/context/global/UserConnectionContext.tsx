@@ -8,6 +8,7 @@ import type {ValueOf} from 'type-fest';
 import * as ApiUtils from '@libs/ApiUtils';
 import {KIROKU_DIRECT_PATHS} from '@libs/API/kirokuRoutes';
 import getPlatform from '@libs/getPlatform';
+import * as ApiReachability from '@libs/Network/ApiReachability';
 import * as NetworkActions from '@userActions/Network';
 import CONFIG from '@src/CONFIG';
 import CONST from '@src/CONST';
@@ -99,6 +100,13 @@ const API_PROBE_RETRY_DELAY_MS = 10 * 1000;
 // healthz roundtrip is tiny and device QA found ~10s indicator lag too slow.
 const API_PROBE_TIMEOUT_MS = 6 * 1000;
 
+type ProbeOutcome = {
+  reachable: boolean;
+
+  /** What the probe saw, for the offline log line: an HTTP status, timeout or network error. */
+  detail: string;
+};
+
 /**
  * One end-to-end reachability check: GET the unauthenticated kiroku-api
  * health endpoint with a hard timeout. Only this proves the internet is
@@ -117,12 +125,13 @@ const API_PROBE_TIMEOUT_MS = 6 * 1000;
  * dev/adhoc builds (its environment lookup is async); prod healthz is a
  * valid, unauthenticated reachability target either way.
  */
-async function probeApiReachability(): Promise<boolean> {
+async function probeApiReachability(): Promise<ProbeOutcome> {
   const controller = new AbortController();
-  const timeoutHandle = setTimeout(
-    () => controller.abort(),
-    API_PROBE_TIMEOUT_MS,
-  );
+  let didTimeOut = false;
+  const timeoutHandle = setTimeout(() => {
+    didTimeOut = true;
+    controller.abort();
+  }, API_PROBE_TIMEOUT_MS);
   try {
     const response = await fetch(
       `${ApiUtils.getKirokuApiRoot()}${KIROKU_DIRECT_PATHS.HEALTHZ}`,
@@ -132,9 +141,12 @@ async function probeApiReachability(): Promise<boolean> {
         signal: controller.signal,
       },
     );
-    return response.ok;
+    return {reachable: response.ok, detail: `HTTP ${response.status}`};
   } catch {
-    return false;
+    return {
+      reachable: false,
+      detail: didTimeOut ? 'timeout' : 'network error',
+    };
   } finally {
     clearTimeout(timeoutHandle);
   }
@@ -189,6 +201,9 @@ function UserConnectionProvider({children}: UserConnectionProviderProps) {
     let isApiReachable: boolean | null = null;
     let probeTimer: ReturnType<typeof setTimeout> | null = null;
     let isProbeInFlight = false;
+    // Counts successful API responses, so a probe can tell whether the API
+    // answered a real request while the probe itself was running.
+    let apiSuccessCount = 0;
 
     // Mirror device connectivity into both the local context value (drives the
     // OfflineIndicator/UX) and the NETWORK Onyx key. The latter is what
@@ -211,10 +226,12 @@ function UserConnectionProvider({children}: UserConnectionProviderProps) {
       );
       setIsOnline(!isOffline);
       // Log only transitions so routine NetInfo chatter stays quiet but an
-      // offline flip is always traceable on-device.
+      // offline flip is always traceable. The inputs go along so a report
+      // shows which one flipped it.
+      const inputs = `isConnected=${String(lastNetInfoState.isConnected)}, isInternetReachable=${String(lastNetInfoState.isInternetReachable)}, isApiReachable=${String(isApiReachable)}`;
       NetworkActions.setIsOffline(
         isOffline,
-        lastIsOffline === isOffline ? '' : reason,
+        lastIsOffline === isOffline ? '' : `${reason} (${inputs})`,
       );
       lastIsOffline = isOffline;
       NetworkActions.setNetWorkStatus(networkStatus);
@@ -276,18 +293,55 @@ function UserConnectionProvider({children}: UserConnectionProviderProps) {
         probeTimer = null;
       }
       isProbeInFlight = true;
-      probeApiReachability().then(reachable => {
-        isProbeInFlight = false;
-        if (isUnmounted) {
-          return;
-        }
-        if (isApiReachable !== reachable) {
-          isApiReachable = reachable;
-          applyConnectivity(null, reason);
-        }
-        scheduleNextProbe();
-      });
+      const apiSuccessCountAtStart = apiSuccessCount;
+      const attempt = (isRetry: boolean) => {
+        probeApiReachability().then(outcome => {
+          if (isUnmounted) {
+            isProbeInFlight = false;
+            return;
+          }
+          // One failed probe is not enough to flip the app offline: a probe
+          // can time out on the device although the server answered it
+          // (#1919). Retry once right away. Once the app is already offline,
+          // the retry cadence below covers it instead.
+          if (!outcome.reachable && !isRetry && isApiReachable !== false) {
+            attempt(true);
+            return;
+          }
+          isProbeInFlight = false;
+          // A real API response that arrived while this probe ran beats it.
+          const reachable =
+            outcome.reachable || apiSuccessCount !== apiSuccessCountAtStart;
+          if (isApiReachable !== reachable) {
+            isApiReachable = reachable;
+            applyConnectivity(
+              null,
+              `${reason}: ${outcome.detail}${isRetry ? ' (after a retry)' : ''}`,
+            );
+          }
+          scheduleNextProbe();
+        });
+      };
+      attempt(false);
     };
+
+    // Any successful API response proves the API reachable, so it clears an
+    // offline state that only the probe put the app in. NetInfo reporting no
+    // network still keeps the app offline (see deriveConnectivity).
+    const unsubscribeApiReachable = ApiReachability.onApiReachable(() => {
+      apiSuccessCount += 1;
+      if (!shouldProbeApi || isUnmounted || isApiReachable === true) {
+        return;
+      }
+      isApiReachable = true;
+      applyConnectivity(null, 'successful API response');
+      // Back on the slow verify cadence instead of the failure retry.
+      if (probeTimer) {
+        clearTimeout(probeTimer);
+        probeTimer = null;
+      }
+      scheduleNextProbe();
+    });
 
     // Subscribe to network state updates. Every OS-level transition is also a
     // good moment to re-verify end-to-end reachability.
@@ -351,6 +405,7 @@ function UserConnectionProvider({children}: UserConnectionProviderProps) {
         clearTimeout(probeTimer);
       }
       unsubscribeNetInfo();
+      unsubscribeApiReachable();
       appStateSubscription.remove();
       if (isWeb) {
         window.removeEventListener('online', onBrowserConnectivityChange);
