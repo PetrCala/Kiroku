@@ -15,6 +15,7 @@ import {
   toServerAnswer,
 } from '../fixtures/idempotency';
 import type {ApiAccess, ServerAnswer} from '../fixtures/idempotency';
+import {openHomeOnLegacySessionWrites} from '../fixtures/featureFlags';
 import {DayOverviewPage, localDateString} from '../pages/DayOverviewPage';
 import {HomePage} from '../pages/HomePage';
 import {SessionPage} from '../pages/SessionPage';
@@ -41,7 +42,8 @@ import {SessionPage} from '../pages/SessionPage';
 /** Open Home, then return the app's API access, or skip on an older server. */
 async function openHome(page: Page): Promise<ApiAccess> {
   const apiAccess = captureApiAccess(page);
-  await new HomePage(page).goto();
+  // `expectSavedOnce` compares `drinks`, which a schema 2 session leaves empty.
+  await openHomeOnLegacySessionWrites(page);
   const api = await apiAccess;
   test.skip(
     !(await serverHandlesIdempotencyKeys(page, api)),
@@ -129,6 +131,8 @@ async function expectSavedOnce(
     Number(payload.session.start_time),
   );
   expect(Object.keys(sessions)).toEqual([sessionId]);
+  // Guard the comparison below against passing on two absent maps.
+  expect(Object.keys(payload.session.drinks ?? {})).not.toEqual([]);
   expect(sessions[sessionId].drinks).toEqual(payload.session.drinks);
 }
 

@@ -58,6 +58,12 @@ flows the web surface can exercise:
   `__DEV__`) and turns `SESSION_OPS` on for the page load only. It skips on
   builds without the hooks and on a kiroku-api without the ops endpoint.
 
+> **Dev flag overrides.** Every run against the dev backend picks up whatever
+> `config/feature_flags` holds in the dev RTDB, on top of the build's defaults.
+> A spec that depends on how sessions are written has to pin it: the queue and
+> idempotency specs read `/v1/sessions/update` bodies, so they open Home with
+> `openHomeOnLegacySessionWrites` (`fixtures/featureFlags.ts`).
+
 Several flows rely on `testID`s added to app components (the drink steppers, the
 session unit headline, the summary edit button, and calendar day cells), which
 surface as `data-testid` on web and double as Maestro `id:` matchers for the
