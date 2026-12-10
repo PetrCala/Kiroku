@@ -15,7 +15,9 @@ import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import {getZeroDrinksList} from '@libs/DataHandling';
+import Onyx from 'react-native-onyx';
 import {randDrinkingSession} from '../../utils/collections/drinkingSessions';
+import waitForBatchedUpdates from '../../utils/waitForBatchedUpdates';
 
 /* eslint-disable @typescript-eslint/naming-convention -- drinks are keyed by ms timestamps and jest mock factories use __esModule */
 
@@ -728,5 +730,41 @@ describe('precise entry deletes', () => {
       } as DrinkingSession;
       expect(DSUtils.removeSessionEntryById(legacy, 'e1', NOW)).toEqual({});
     });
+  });
+});
+
+describe('getUserDetailTooltipText', () => {
+  beforeAll(async () => {
+    Onyx.init({keys: ONYXKEYS});
+    // eslint-disable-next-line rulesdir/prefer-actions-set-data -- seeds the cache the lookup reads, the way app open delivers it
+    await Onyx.merge(ONYXKEYS.USER_DATA_LIST, {
+      named: {profile: {display_name: 'Profile Name'}},
+      unnamed: {profile: {display_name: ''}},
+    });
+    await waitForBatchedUpdates();
+  });
+
+  afterAll(() => Onyx.clear());
+
+  it("prefers the display name from the user's cached profile", () => {
+    expect(DSUtils.getUserDetailTooltipText('named', 'Avatar Name')).toBe(
+      'Profile Name',
+    );
+  });
+
+  it('uses the fallback name when the profile is not cached', () => {
+    expect(DSUtils.getUserDetailTooltipText('stranger', 'Avatar Name')).toBe(
+      'Avatar Name',
+    );
+  });
+
+  it('uses the fallback name when the cached display name is empty', () => {
+    expect(DSUtils.getUserDetailTooltipText('unnamed', 'Avatar Name')).toBe(
+      'Avatar Name',
+    );
+  });
+
+  it('returns an empty string when there is no name at all', () => {
+    expect(DSUtils.getUserDetailTooltipText('stranger')).toBe('');
   });
 });
