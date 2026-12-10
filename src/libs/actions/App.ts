@@ -1,4 +1,3 @@
-// Issue - https://github.com/Expensify/App/issues/26719
 import type {AppStateStatus} from 'react-native';
 import {AppState} from 'react-native';
 import type {OnyxEntry, OnyxKey, OnyxMergeInput} from 'react-native-onyx';
@@ -8,32 +7,22 @@ import * as API from '@libs/API';
 import type {
   GetMissingOnyxMessagesParams,
   OpenAppParams,
-  //   OpenOldDotLinkParams,
-  //   // OpenProfileParams,
   ReconnectAppParams,
 } from '@libs/API/parameters';
 import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
-// import * as Browser from '@libs/Browser';
-// import DateUtils from '@libs/DateUtils';
-// import Log from '@libs/Log';
 import getCurrentUrl from '@libs/Navigation/currentUrl';
 import Navigation from '@libs/Navigation/Navigation';
 import setCalendarLocale from '@libs/setCalendarLocale';
-// import Performance from '@libs/Performance';
-// import * as ReportActionsUtils from '@libs/ReportActionsUtils';
 import type CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {Route} from '@src/ROUTES';
 import ROUTES from '@src/ROUTES';
 import type * as OnyxTypes from '@src/types/onyx';
-// import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import type {OnyxData} from '@src/types/onyx/Request';
 import type {DateString, UserID} from '@src/types/onyx/OnyxCommon';
 import type {User} from 'firebase/auth';
 import {updatePreferences} from './Preferences';
 import {resolveDuplicationConflictAction} from './RequestConflictUtils';
-// import * as Session from './Session';
-// import Timing from './Timing';
 
 type Locale = ValueOf<typeof CONST.LOCALES>;
 
@@ -151,15 +140,11 @@ function setSidebarLoaded() {
   }
 
   Onyx.set(ONYXKEYS.IS_SIDEBAR_LOADED, true);
-  // Performance.markStart(CONST.TIMING.REPORT_INITIAL_RENDER);
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 let appState: AppStateStatus;
 AppState.addEventListener('change', nextAppState => {
-  // if (nextAppState.match(/inactive|background/) && appState === 'active') {
-  //   Log.info('Flushing logs as app is going inactive', true, {}, true);
-  // }
   appState = nextAppState;
 });
 
@@ -171,19 +156,6 @@ function getOnyxDataForOpenOrReconnect(isOpenApp = false): OnyxData {
     optimisticData: [],
     finallyData: [],
     // Possibly add data for sessions
-    //   {
-    //     onyxMethod: Onyx.METHOD.MERGE,
-    //     key: ONYXKEYS.IS_LOADING_SESSION_DATA,
-    //     value: true,
-    //   },
-    // ],
-    // finallyData: [
-    //   {
-    //     onyxMethod: Onyx.METHOD.MERGE,
-    //     key: ONYXKEYS.IS_LOADING_SESSION_DATA,
-    //     value: false,
-    //   },
-    // ],
   };
   if (!isOpenApp) {
     return defaultData;
@@ -247,11 +219,8 @@ function resetBootstrapStateForColdLaunch(): void {
  * Fetches data needed for app initialization
  */
 function openApp() {
-  // getPolicyParamsForOpenOrReconnect().then(
-  // (policyParams: PolicyParamsForOpenOrReconnect) => {
   const params: OpenAppParams = {
     enablePriorityModeFilter: true,
-    // ...policyParams,
   };
   // One open at a time in the queue. An app launched offline queues its open
   // and cannot send it; without this, every further offline launch stacked
@@ -268,8 +237,6 @@ function openApp() {
         ),
     },
   );
-  // },
-  // );
 }
 
 /**
@@ -280,23 +247,7 @@ function reconnectApp(updateIDFrom: OnyxEntry<number> = 0) {
   console.debug(
     `[OnyxUpdates] App reconnecting with updateIDFrom: ${updateIDFrom}`,
   );
-  // getPolicyParamsForOpenOrReconnect().then(policyParams => {
-  //   const params: ReconnectAppParams = policyParams;
   const params: ReconnectAppParams = {};
-
-  //   // When the app reconnects we do a fast "sync" of the LHN and only return chats that have new messages. We achieve this by sending the most recent reportActionID.
-  //   // we have locally. And then only update the user about chats with messages that have occurred after that reportActionID.
-  //   //
-  //   // - Look through the local report actions and reports to find the most recently modified report action or report.
-  //   // - We send this to the server so that it can compute which new chats the user needs to see and return only those as an optimization.
-  //   Timing.start(CONST.TIMING.CALCULATE_MOST_RECENT_LAST_MODIFIED_ACTION);
-  //   params.mostRecentReportActionLastModified =
-  //     ReportActionsUtils.getMostRecentReportActionLastModified();
-  //   Timing.end(
-  //     CONST.TIMING.CALCULATE_MOST_RECENT_LAST_MODIFIED_ACTION,
-  //     '',
-  //     500,
-  //   );
 
   // Include the update IDs when reconnecting so that the server can send incremental updates if they are available.
   // Otherwise, a full set of app data will be returned.
@@ -316,7 +267,6 @@ function reconnectApp(updateIDFrom: OnyxEntry<number> = 0) {
         ),
     },
   );
-  // });
 }
 
 /**
@@ -327,35 +277,17 @@ function reconnectApp(updateIDFrom: OnyxEntry<number> = 0) {
 function finalReconnectAppAfterActivatingReliableUpdates(): Promise<void | OnyxTypes.Response> {
   console.debug(`[OnyxUpdates] Executing last reconnect app with promise`);
 
-  // return getPolicyParamsForOpenOrReconnect().then(policyParams => {
-  // const params: ReconnectAppParams = {...policyParams};
   const params: ReconnectAppParams = {};
-
-  // When the app reconnects we do a fast "sync" of the LHN and only return chats that have new messages. We achieve this by sending the most recent reportActionID.
-  // we have locally. And then only update the user about chats with messages that have occurred after that reportActionID.
-  //
-  // - Look through the local report actions and reports to find the most recently modified report action or report.
-  // - We send this to the server so that it can compute which new chats the user needs to see and return only those as an optimization.
-  // Timing.start(CONST.TIMING.CALCULATE_MOST_RECENT_LAST_MODIFIED_ACTION);
-  // params.mostRecentReportActionLastModified =
-  //   ReportActionsUtils.getMostRecentReportActionLastModified();
-  // Timing.end(
-  //   CONST.TIMING.CALCULATE_MOST_RECENT_LAST_MODIFIED_ACTION,
-  //   '',
-  //   500,
-  // );
 
   // It is SUPER BAD FORM to return promises from action methods.
   // DO NOT FOLLOW THIS PATTERN!!!!!
-  // It was absolutely necessary in order to not break the app while migrating to the new reliable updates pattern. This method will be removed
-  // as soon as we have everyone migrated to the reliableUpdate beta.
+  // It was absolutely necessary in order to not break the app while migrating to the new reliable updates pattern.
   // eslint-disable-next-line rulesdir/no-api-side-effects-method
   return API.makeRequestWithSideEffects(
     SIDE_EFFECT_REQUEST_COMMANDS.RECONNECT_APP,
     params,
     getOnyxDataForOpenOrReconnect(),
   );
-  // });
 }
 
 /**
@@ -405,23 +337,8 @@ function endSignOnTransition() {
 }
 
 /**
- * This action runs when the Navigator is ready and the current route changes
- *
- * currentPath should be the path as reported by the NavigationContainer
- *
- * The transition link contains an exitTo param that contains the route to
- * navigate to after the user is signed in. A user can transition from OldDot
- * with a different account than the one they are currently signed in with, so
- * we only navigate if they are not signing in as a new user. Once they are
- * signed in as that new user, this action will run again and the navigation
- * will occur.
-
- * When the exitTo route is 'workspace/new', we create a new
- * workspace and navigate to it
- *
- * We subscribe to the session using withOnyx in the AuthScreens and
- * pass it in as a parameter. withOnyx guarantees that the value has been read
- * from Onyx because it will not render the AuthScreens until that point.
+ * Runs when AuthScreens mounts. If the current URL has an `exitTo` param,
+ * navigates there once the protected routes are ready.
  */
 function setUpPoliciesAndNavigate(user: User | null) {
   const currentUrl = getCurrentUrl();
@@ -441,29 +358,6 @@ function setUpPoliciesAndNavigate(user: User | null) {
     !!transitionEmail &&
     transitionEmail.toLowerCase() !== (user.email ?? '').toLowerCase();
 
-  // Approved Accountants and Guides can enter a flow where they make a workspace for other users,
-  // and those are passed as a search parameter when using transition links
-  // const policyOwnerEmail = url.searchParams.get('ownerEmail') ?? '';
-  // const makeMeAdmin = !!url.searchParams.get('makeMeAdmin');
-  // const policyName = url.searchParams.get('policyName') ?? '';
-
-  // Sign out the current user if we're transitioning with a different user
-  // const isTransitioning = Str.startsWith(
-  //   url.pathname,
-  //   Str.normalizeUrl(ROUTES.TRANSITION_BETWEEN_APPS),
-  // );
-
-  // const shouldCreateFreePolicy =
-  // !isLoggingInAsNewUser && isTransitioning && exitTo === ROUTES.WORKSPACE_NEW;
-  // if (shouldCreateFreePolicy) {
-  //   createWorkspaceWithPolicyDraftAndNavigateToIt(
-  //     policyOwnerEmail,
-  //     policyName,
-  //     true,
-  //     makeMeAdmin,
-  //   );
-  //   return;
-  // }
   if (!isLoggingInAsNewUser && exitTo) {
     Navigation.waitForProtectedRoutes()
       .then(() => {
@@ -492,104 +386,6 @@ function redirectThirdPartyDesktopSignIn() {
     });
   }
 }
-
-// function openProfile(personalDetails: OnyxTypes.UserData) {
-//   const oldTimezoneData = personalDetails.timezone ?? {};
-//   let newTimezoneData = oldTimezoneData;
-
-//   if (oldTimezoneData?.automatic ?? true) {
-//     newTimezoneData = {
-//       automatic: true,
-//       selected: Intl.DateTimeFormat().resolvedOptions()
-//         .timeZone as SelectedTimezone,
-//     };
-//   }
-
-//   newTimezoneData = DateUtils.formatToSupportedTimezone(newTimezoneData);
-
-//   const parameters: OpenProfileParams = {
-//     timezone: JSON.stringify(newTimezoneData),
-//   };
-
-//   // We expect currentUserID to be a number because it doesn't make sense to open profile if currentUserID is not set
-//   if (typeof currentUserID === 'number') {
-//     API.write(WRITE_COMMANDS.OPEN_PROFILE, parameters, {
-//       optimisticData: [
-//         {
-//           onyxMethod: Onyx.METHOD.MERGE,
-//           key: ONYXKEYS.USER_DATA_LIST,
-//           value: {
-//             [currentUserID]: {
-//               timezone: newTimezoneData,
-//             },
-//           },
-//         },
-//       ],
-//       failureData: [
-//         {
-//           onyxMethod: Onyx.METHOD.MERGE,
-//           key: ONYXKEYS.USER_DATA_LIST,
-//           value: {
-//             [currentUserID]: {
-//               timezone: oldTimezoneData,
-//             },
-//           },
-//         },
-//       ],
-//     });
-//   }
-// }
-
-// /**
-//  * @param shouldAuthenticateWithCurrentAccount Optional, indicates whether default authentication method (shortLivedAuthToken) should be used
-//  */
-// function beginDeepLinkRedirect(shouldAuthenticateWithCurrentAccount = true) {
-//   // There's no support for anonymous users on desktop
-//   if (Session.isAnonymousUser()) {
-//     return;
-//   }
-
-//   // If the route that is being handled is a magic link, email and shortLivedAuthToken should not be attached to the url
-//   // to prevent signing into the wrong account
-//   if (!currentUserID || !shouldAuthenticateWithCurrentAccount) {
-//     Browser.openRouteInDesktopApp();
-//     return;
-//   }
-
-//   const parameters: OpenOldDotLinkParams = {shouldRetry: false};
-
-//   // eslint-disable-next-line rulesdir/no-api-side-effects-method
-//   API.makeRequestWithSideEffects(
-//     SIDE_EFFECT_REQUEST_COMMANDS.OPEN_OLD_DOT_LINK,
-//     parameters,
-//     {},
-//   ).then(response => {
-//     if (!response) {
-//       Log.alert(
-//         'Trying to redirect via deep link, but the response is empty. User likely not authenticated.',
-//         {response, shouldAuthenticateWithCurrentAccount, currentUserID},
-//         true,
-//       );
-//       return;
-//     }
-
-//     Browser.openRouteInDesktopApp(
-//       response.shortLivedAuthToken,
-//       currentUserEmail,
-//     );
-//   });
-// }
-
-// /**
-//  * @param shouldAuthenticateWithCurrentAccount Optional, indicates whether default authentication method (shortLivedAuthToken) should be used
-//  */
-// function beginDeepLinkRedirectAfterTransition(
-//   shouldAuthenticateWithCurrentAccount = true,
-// ) {
-//   waitForSignOnTransitionToFinish().then(() =>
-//     beginDeepLinkRedirect(shouldAuthenticateWithCurrentAccount),
-//   );
-// }
 
 function updateLastVisitedPath(path: string) {
   Onyx.merge(ONYXKEYS.LAST_VISITED_PATH, path);
@@ -631,15 +427,12 @@ export {
   setLocaleAndNavigate,
   setSidebarLoaded,
   setUpPoliciesAndNavigate,
-  // openProfile,
   redirectThirdPartyDesktopSignIn,
   isReadyToOpenApp,
   openApp,
   resetBootstrapStateForColdLaunch,
   reconnectApp,
   confirmReadyToOpenApp,
-  // beginDeepLinkRedirect,
-  // beginDeepLinkRedirectAfterTransition,
   getMissingOnyxUpdates,
   finalReconnectAppAfterActivatingReliableUpdates,
   updateLastVisitedPath,

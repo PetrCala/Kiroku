@@ -62,15 +62,6 @@ function compareAndAdaptState(state: StackNavigationState<RootStackParamList>) {
 
   // This solutions is heuristics and will work for our cases. We may need to improve it in the future if we will have more cases to handle.
   if (topmostBottomTabRoute && !isNarrowLayout) {
-    // const fullScreenRoute = state.routes.find(
-    //   route => route.name === NAVIGATORS.FULL_SCREEN_NAVIGATOR,
-    // );
-
-    // // If there is fullScreenRoute we don't need to add anything.
-    // if (fullScreenRoute) {
-    //   return;
-    // }
-
     // We will generate a template state and compare the current state with it.
     // If there is a difference in the screens that should be visible under the overlay, we will add the screen from templateState to the current state.
     const pathFromCurrentState = getPathFromState(state, linkingConfig.config);
@@ -124,42 +115,10 @@ function compareAndAdaptState(state: StackNavigationState<RootStackParamList>) {
       topmostCentralPaneRouteExtracted.name !==
         templateCentralPaneRouteExtracted.name
     ) {
-      // Not every RHP screen has matching central pane defined. In that case we use the REPORT screen as default for initial screen.
-      // But we don't want to override the central pane for those screens as they may be opened with different central panes under the overlay.
-      // e.g. i-know-a-teacher may be opened with different central panes under the overlay
-      // TODO validate this is correctly commented
-      //   if (templateCentralPaneRouteExtracted.name === SCREENS.REPORT) {
-      //     return;
-      //   }
       insertRootRoute(state, templateCentralPaneRoute);
     }
   }
 }
-
-// function shouldPreventReset(
-//   state: StackNavigationState<ParamListBase>,
-//   action: CommonActions.Action | StackActionType,
-// ) {
-//   if (action.type !== CONST.NAVIGATION_ACTIONS.RESET || !action?.payload) {
-//     return false;
-//   }
-//   const currentFocusedRoute = findFocusedRoute(state);
-//   const targetFocusedRoute = findFocusedRoute(action?.payload);
-
-//   // We want to prevent the user from navigating back to a non-onboarding screen if they are currently on an onboarding screen
-//   if (
-//     isOnboardingFlowName(currentFocusedRoute?.name) &&
-//     !isOnboardingFlowName(targetFocusedRoute?.name)
-//   ) {
-//     Welcome.setOnboardingErrorMessage(
-//       Localize.translateLocal('onboarding.purpose.errorBackButton'),
-//     );
-//     // We reset the URL as the browser sets it in a way that doesn't match the navigation state
-//     // eslint-disable-next-line no-restricted-globals
-//     history.replaceState({}, '', getPathFromState(state, linkingConfig.config));
-//     return true;
-//   }
-// }
 
 function CustomRouter(options: ResponsiveStackNavigatorRouterOptions) {
   const stackRouter = StackRouter(options);
@@ -188,9 +147,6 @@ function CustomRouter(options: ResponsiveStackNavigatorRouterOptions) {
       action: CommonActions.Action | StackActionType,
       configOptions: RouterConfigOptions,
     ) {
-      // if (shouldPreventReset(state, action)) {
-      //   return state;
-      // }
       return stackRouter.getStateForAction(state, action, configOptions);
     },
   };

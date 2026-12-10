@@ -1,6 +1,5 @@
 import Onyx from 'react-native-onyx';
 import type {ValueOf} from 'type-fest';
-// import alert from '@components/Alert';
 import {Alert} from 'react-native';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -65,7 +64,6 @@ function handleRevokedToken() {
   });
 }
 
-// Some existing old commands (6+ years) exempted from the auth writes count check
 const exemptedCommandsWithAuthWrites: string[] = [
   'SetWorkspaceAutoReportingFrequency',
 ];
@@ -155,7 +153,7 @@ function processHTTPRequest(
       }
 
       if (!response.ok) {
-        // Expensify site is down or there was an internal server error, or something temporary like a Bad Gateway, or unknown error occurred
+        // The server is down or hit an internal error, or something temporary like a Bad Gateway, or an unknown error occurred
         const serviceInterruptedStatuses: Array<
           ValueOf<typeof CONST.HTTP_STATUS>
         > = [
@@ -204,7 +202,6 @@ function processHTTPRequest(
       return response.json() as Promise<Response>;
     })
     .then(response => {
-      // Some retried requests will result in a "Unique Constraints Violation" error from the server, which just means the record already exists
       if (
         response.jsonCode === CONST.JSON_CODE.BAD_REQUEST &&
         response.message === CONST.ERROR_TITLE.DUPLICATE_RECORD
@@ -216,7 +213,7 @@ function processHTTPRequest(
         });
       }
 
-      // Auth is down or timed out while making a request
+      // The server reported a socket error
       if (
         response.jsonCode === CONST.JSON_CODE.EXP_ERROR &&
         response.title === CONST.ERROR_TITLE.SOCKET &&
@@ -255,13 +252,6 @@ function processHTTPRequest(
     });
 }
 
-/**
- * Makes XHR request
- * @param command the name of the API command
- * @param data parameters for the API command
- * @param type HTTP request type (get/post)
- * @param shouldUseSecure should we use the secure server
- */
 // Request-data fields internal to the legacy Expensify transport that must not
 // be forwarded in a kiroku-api JSON body (command params + pusherSocketID stay).
 const KIROKU_OMITTED_BODY_FIELDS = new Set<string>([

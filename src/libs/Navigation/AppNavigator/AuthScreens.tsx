@@ -1,23 +1,16 @@
 import React, {memo, useEffect, useMemo, useRef} from 'react';
 import {View} from 'react-native';
-// import OptionsListContextProvider from '@components/OptionListContextProvider';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
-// import type {AuthScreensParamList} from '@libs/Navigation/types';
-// import PusherConnectionManager from '@libs/PusherConnectionManager';
-// import DesktopSignInRedirectPage from '@pages/signin/DesktopSignInRedirectPage';
 import * as App from '@userActions/App';
-// import * as Download from '@userActions/Download';
 import * as Modal from '@userActions/Modal';
 import * as Reconnect from '@userActions/Reconnect';
-// import * as PriorityMode from '@userActions/PriorityMode';
 import * as Session from '@userActions/Session';
 import Timing from '@userActions/Timing';
 import * as User from '@userActions/User';
 import CONFIG from '@src/CONFIG';
 import CONST from '@src/CONST';
 import NAVIGATORS from '@src/NAVIGATORS';
-// import ROUTES from '@src/ROUTES';
 import SCREENS from '@src/SCREENS';
 import CrashReportingSync from '@components/CrashReportingSync';
 import PushNotificationManager from '@components/PushNotifications/PushNotificationManager';
@@ -41,16 +34,12 @@ import TermsReConsentGuard from '@libs/Navigation/guards/TermsReConsentGuard';
 import createCustomStackNavigator from './createCustomStackNavigator';
 import getRootNavigatorScreenOptions from './getRootNavigatorScreenOptions';
 import BottomTabNavigator from './Navigators/BottomTabNavigator';
-// import CentralPaneNavigator from './Navigators/CentralPaneNavigator';
-// import FullScreenNavigator from './Navigators/FullScreenNavigator';
-// import LeftModalNavigator from './Navigators/LeftModalNavigator';
 import OnboardingModalNavigator from './Navigators/OnboardingModalNavigator';
 import RightModalNavigator from './Navigators/RightModalNavigator';
 import {
   DayOverviewModalStackNavigator,
   SessionsCalendarModalStackNavigator,
 } from './ModalStackNavigators';
-// import WelcomeVideoModalNavigator from './Navigators/WelcomeVideoModalNavigator';
 
 // eslint-disable-next-line rulesdir/no-negated-variables
 const notFoundScreen = () =>
@@ -74,8 +63,6 @@ const modalScreenListeners = {
     Modal.setModalVisibility(false);
   },
   beforeRemove: () => {
-    // Clear search input (WorkspaceInvitePage) when modal is closed
-    // SearchInputManager.searchInput = '';
     Modal.setModalVisibility(false);
     Modal.willAlertModalBecomeVisible(false);
   },
@@ -160,27 +147,12 @@ function AuthScreensContent() {
   }
 
   useEffect(() => {
-    // const shortcutsOverviewShortcutConfig = CONST.KEYBOARD_SHORTCUTS.SHORTCUTS;
-    // const searchShortcutConfig = CONST.KEYBOARD_SHORTCUTS.SEARCH;
-    // const chatShortcutConfig = CONST.KEYBOARD_SHORTCUTS.NEW_CHAT;
-    // const currentUrl = getCurrentUrl();
     const user = auth?.currentUser;
-    // const isLoggingInAsNewUser = !!user?.email;
-    // && SessionUtils.isLoggingInAsNewUser(currentUrl, user.email);
-    // Sign out the current user if we're transitioning with a different user
-    // const isTransitioning = currentUrl.includes(ROUTES.TRANSITION_BETWEEN_APPS);
-    // const isSupportalTransition = currentUrl.includes('authTokenType=support');
-    // TODO enable this after signing in is put into place
-    // if (isLoggingInAsNewUser && isTransitioning) {
-    //   Session.signOutAndRedirectToSignIn(false, isSupportalTransition);
-    //   return;
-    // }
 
     // Catch up on whatever was missed while offline or in the background, by
     // replaying the missed updates from the server's update log (see
     // actions/Reconnect).
     const unsubscribeReconnect = Reconnect.subscribeToReconnect();
-    // PusherConnectionManager.init();
     Pusher.registerCustomAuthorizer(kirokuPusherAuthorizer);
     Pusher.init({
       appKey: CONFIG.PUSHER.APP_KEY,
@@ -198,63 +170,11 @@ function AuthScreensContent() {
     // reconnects catch up incrementally through `subscribeToReconnect` above.
     App.openApp();
 
-    // PriorityMode.autoSwitchToFocusMode();
-
     App.setUpPoliciesAndNavigate(user);
 
     App.redirectThirdPartyDesktopSignIn();
 
-    // Download.clearDownloads();
-
-    // Listen to keyboard shortcuts for opening certain pages
-    // const unsubscribeShortcutsOverviewShortcut = KeyboardShortcut.subscribe(
-    //   shortcutsOverviewShortcutConfig.shortcutKey,
-    //   () => {
-    //     Modal.close(() => {
-    //       if (Navigation.isActiveRoute(ROUTES.KEYBOARD_SHORTCUTS)) {
-    //         return;
-    //       }
-    //       return Navigation.navigate(ROUTES.KEYBOARD_SHORTCUTS);
-    //     });
-    //   },
-    //   shortcutsOverviewShortcutConfig.descriptionKey,
-    //   shortcutsOverviewShortcutConfig.modifiers,
-    //   true,
-    // );
-
-    // Listen for the key K being pressed so that focus can be given to
-    // the chat switcher, or new group chat
-    // based on the key modifiers pressed and the operating system
-    // const unsubscribeSearchShortcut = KeyboardShortcut.subscribe(
-    //   searchShortcutConfig.shortcutKey,
-    //   () => {
-    //     Modal.close(
-    //       Session.checkIfActionIsAllowed(() =>
-    //         Navigation.navigate(ROUTES.SEARCH),
-    //       ),
-    //     );
-    //   },
-    //   shortcutsOverviewShortcutConfig.descriptionKey,
-    //   shortcutsOverviewShortcutConfig.modifiers,
-    //   true,
-    // );
-
-    // const unsubscribeChatShortcut = KeyboardShortcut.subscribe(
-    //   chatShortcutConfig.shortcutKey,
-    //   () => {
-    //     Modal.close(
-    //       Session.checkIfActionIsAllowed(() => Navigation.navigate(ROUTES.NEW)),
-    //     );
-    //   },
-    //   chatShortcutConfig.descriptionKey,
-    //   chatShortcutConfig.modifiers,
-    //   true,
-    // );
-
     return () => {
-      // unsubscribeShortcutsOverviewShortcut();
-      // unsubscribeSearchShortcut();
-      // unsubscribeChatShortcut();
       unsubscribeReconnect();
       Session.cleanupSession();
     };
@@ -263,16 +183,7 @@ function AuthScreensContent() {
     // eslint-disable-next-line react-compiler/react-compiler, react-hooks/exhaustive-deps
   }, []);
 
-  // const CentralPaneScreenOptions = {
-  //   headerShown: false,
-  //   title: 'Kiroku',
-
-  //   // Prevent unnecessary scrolling
-  //   cardStyle: styles.cardStyleNavigator,
-  // };
-
   return (
-    // <ComposeProviders components={[OptionsListContextProvider, SearchContextProvider]}>
     <View style={styles.rootNavigatorContainerStyles(shouldUseNarrowLayout)}>
       <RootStack.Navigator
         screenOptions={screenOptions.centralPaneNavigator}
@@ -311,22 +222,6 @@ function AuthScreensContent() {
           component={DayOverviewModalStackNavigator}
           listeners={modalScreenListeners}
         />
-        {/* <RootStack.Screen
-          name={NAVIGATORS.FULL_SCREEN_NAVIGATOR}
-          options={screenOptions.fullScreen}
-          component={FullScreenNavigator}
-        /> */}
-        {/* <RootStack.Screen
-          name={NAVIGATORS.LEFT_MODAL_NAVIGATOR}
-          options={screenOptions.leftModalNavigator}
-          component={LeftModalNavigator}
-          listeners={modalScreenListeners}
-        /> */}
-        {/* <RootStack.Screen
-          name={SCREENS.DESKTOP_SIGN_IN_REDIRECT}
-          options={screenOptions.fullScreen}
-          component={DesktopSignInRedirectPage}
-        /> */}
         {/*
           The onboarding modal screen is ALWAYS mounted. Visibility is owned by
           React Navigation focus state, not Onyx. Conditionally mounting on
@@ -346,29 +241,11 @@ function AuthScreensContent() {
             beforeRemove: () => Modal.setDisableDismissOnEscape(false),
           }}
         />
-        {/* {Object.entries(CENTRAL_PANE_SCREENS).map(
-            ([screenName, componentGetter]) => {
-              const centralPaneName = screenName as CentralPaneName;
-              return (
-                <RootStack.Screen
-                  key={centralPaneName}
-                  name={centralPaneName}
-                  initialParams={getCentralPaneScreenInitialParams(
-                    centralPaneName,
-                    initialReportID,
-                  )}
-                  getComponent={componentGetter}
-                  options={CentralPaneScreenOptions}
-                />
-              );
-            },
-          )} */}
       </RootStack.Navigator>
       <OnboardingGuard />
       <PendingFriendInviteGuard />
       <TermsReConsentGuard />
     </View>
-    // </ComposeProviders>
   );
 }
 
