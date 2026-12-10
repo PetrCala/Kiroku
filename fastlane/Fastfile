@@ -612,27 +612,27 @@ platform :ios do
     # Deliberately fatal: a build nobody can install is not a successful deploy.
     sh("cd .. && node scripts/asc.mjs distribute --groups 'Kiroku Internal Beta Testers' --yes")
 
+    # Crashlytics symbols. upload-symbols is called directly because fastlane's
+    # upload_symbols_to_crashlytics rescues a failed upload and then reports
+    # success. -gsp takes the Firebase app id from the prod plist, so no id is
+    # hardcoded here. `sh` runs from ./fastlane, so these paths are absolute.
     begin
-      # Read the Firebase app id out of the same plist the upload is keyed to,
-      # rather than hardcoding it. A hardcoded id survives a bundle-id move
-      # silently: the upload keeps succeeding against the retired Firebase app
-      # and the dSYMs never reach the live one.
-      gsp_path = "./ios/config/GoogleService-Info.prod.plist"
-      crashlytics_app_id = sh(
-        "/usr/libexec/PlistBuddy -c 'Print :GOOGLE_APP_ID' '#{gsp_path}'",
-        log: false,
-      ).strip
-      UI.user_error!("GOOGLE_APP_ID missing from #{gsp_path}") if crashlytics_app_id.empty?
+      dsym_path = lane_context[SharedValues::DSYM_OUTPUT_PATH]
+      UI.user_error!("build_app produced no dSYM") unless dsym_path
 
-      upload_symbols_to_crashlytics(
-        app_id: crashlytics_app_id,
-        dsym_path: lane_context[SharedValues::DSYM_OUTPUT_PATH],
-        gsp_path: gsp_path,
-        binary_path: "./ios/Pods/FirebaseCrashlytics/upload-symbols",
+      sh(
+        File.join(kiroku_repo_root, "ios/Pods/FirebaseCrashlytics/upload-symbols"),
+        "-gsp", File.join(kiroku_repo_root, "ios/config/GoogleService-Info.prod.plist"),
+        "-p", "ios",
+        dsym_path,
       )
     rescue => e
+      # Not fatal: the build is already on TestFlight, and failing the lane
+      # would make the workflow's retry rebuild and re-upload it. The ::error
+      # line puts it on the run's summary page. It has to start the line, so it
+      # bypasses fastlane's timestamped `puts`.
       UI.error("Failed to upload dSYMs to Crashlytics: #{e.message}")
-      UI.important("Continuing, TestFlight upload already succeeded. Symbolicate the affected build manually if needed.")
+      $stdout.puts("::error title=Crashlytics dSYM upload failed::Upload the ios-dsym artifact by hand. The cause is in the iOS job log.")
     end
 
   end
