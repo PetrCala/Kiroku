@@ -22,6 +22,7 @@ import useTheme from '@hooks/useTheme';
 import BottomActionBar from '@components/BottomActionBar';
 import Button from '@components/Button';
 import ConfirmModal from '@components/ConfirmModal';
+import {useIsFocused} from '@react-navigation/native';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import * as App from '@userActions/App';
 import {convertUnitsToColors} from '@libs/DataHandling';
@@ -46,6 +47,7 @@ function DrinkingSessionWindow({
   onNavigateBack,
   sessionId,
   session,
+  isHeldCopy = false,
   onyxKey,
   type,
 }: DrinkingSessionWindowProps) {
@@ -75,6 +77,11 @@ function DrinkingSessionWindow({
     ? translate('common.discard')
     : translate('common.delete');
 
+  const isFocused = useIsFocused();
+  // Set once this window is on its way out: by its own save or discard, which
+  // empty the buffer and then navigate themselves, or by the leave below.
+  const isLeavingRef = useRef(false);
+
   const hasSessionChanged = () => !isEqual(sessionRef.current, session);
 
   const isSaveDisabled = totalUnits <= 0;
@@ -82,6 +89,12 @@ function DrinkingSessionWindow({
   const saveSession = (usr: User | null) => {
     (async () => {
       if (!session || !usr) {
+        return;
+      }
+      // A held copy is never written back. The session it shows was ended or
+      // deleted somewhere else, and saving it would create it again on the
+      // server (Kiroku#1934).
+      if (isHeldCopy) {
         return;
       }
       if (totalUnits > CONST.MAX_ALLOWED_UNITS) {
@@ -104,7 +117,7 @@ function DrinkingSessionWindow({
         end_time: session?.ongoing ? Date.now() : session.end_time,
         // A saved session is never ongoing. Set the flag explicitly rather than
         // `delete`-ing it: cachedDrinkingSessions writes are merges, and a merge
-        // can't clear a key by omission — an omitted `ongoing` leaves a stale
+        // can't clear a key by omission: an omitted `ongoing` leaves a stale
         // `ongoing: true` in the cache, which re-triggers the "in a session"
         // banner now that screens read sessions from the cache.
         ongoing: false,
@@ -112,6 +125,7 @@ function DrinkingSessionWindow({
       delete newSessionData.id;
 
       try {
+        isLeavingRef.current = true;
         await DS.saveDrinkingSessionData(
           usr.uid,
           newSessionData,
@@ -122,6 +136,7 @@ function DrinkingSessionWindow({
         // Reroute to session summary, do not allow user to return
         onNavigateBack(CONST.NAVIGATION.SESSION_ACTION.SAVE);
       } catch (error) {
+        isLeavingRef.current = false;
         ErrorUtils.raiseAppError(ERRORS.SESSION.SAVE_FAILED, error);
       } finally {
         await App.setLoadingText(null);
@@ -138,6 +153,12 @@ function DrinkingSessionWindow({
       if (!user) {
         return;
       }
+      // A held copy is never discarded either: when the session was ended
+      // somewhere else, this would delete the finished session (Kiroku#1934).
+      if (isHeldCopy) {
+        setDiscardModalVisible(false);
+        return;
+      }
       try {
         setDiscardModalVisible(false);
         await App.setLoadingText(
@@ -145,6 +166,7 @@ function DrinkingSessionWindow({
             discardWord: sessionIsLive ? 'Discarding' : 'Deleting',
           }),
         );
+        isLeavingRef.current = true;
         await DS.removeDrinkingSessionData(
           user.uid,
           sessionId,
@@ -153,6 +175,7 @@ function DrinkingSessionWindow({
         );
         onNavigateBack(CONST.NAVIGATION.SESSION_ACTION.DISCARD);
       } catch (error) {
+        isLeavingRef.current = false;
         ErrorUtils.raiseAppError(ERRORS.SESSION.DISCARD_FAILED, error);
       } finally {
         await App.setLoadingText(null);
@@ -174,6 +197,24 @@ function DrinkingSessionWindow({
     }
     confirmGoBack();
   };
+
+  // A held copy that this window did not produce means the session was ended
+  // or deleted somewhere else: another device, another tab, the auto-close
+  // sweep. There is nothing left to do here, so leave the way Back does. Only
+  // while focused, so the screen that closes is this one, and a sub-screen on
+  // top is left alone until the user comes back from it.
+  useEffect(() => {
+    if (!isHeldCopy || !isFocused || isLeavingRef.current) {
+      return;
+    }
+    isLeavingRef.current = true;
+    onNavigateBack(CONST.NAVIGATION.SESSION_ACTION.BACK);
+  }, [isHeldCopy, isFocused, onNavigateBack]);
+
+  // The discard confirmation has nothing to confirm once the copy is held.
+  if (isHeldCopy && discardModalVisible) {
+    setDiscardModalVisible(false);
+  }
 
   // Update the hooks whenever drinks change
   useMemo(() => {
