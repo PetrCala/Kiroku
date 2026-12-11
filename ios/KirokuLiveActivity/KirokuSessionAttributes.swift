@@ -37,6 +37,15 @@ import Foundation
 
             /// Localized label for that count, e.g. "Drinks" (`common.drinks`).
             var drinksLabel: String
+
+            /// The text of the card shown while iOS redacts the activity
+            /// (`homeScreen.liveSessionCard.lockScreen`). Optional, so a state
+            /// without them still decodes: an activity started by an older
+            /// build, or a push that leaves them out. The card then reads just
+            /// "Kiroku".
+            var publicStatus: String?
+            var publicHint: String?
+            var publicSettingsHint: String?
         }
 
         /// The drinking session this activity belongs to.
