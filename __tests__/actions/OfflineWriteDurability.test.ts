@@ -29,7 +29,7 @@ import * as API from '@libs/API';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import HttpsError from '@libs/Errors/HttpsError';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
-import {WRITE_COMMANDS} from '@libs/API/types';
+import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import * as DS from '@userActions/DrinkingSession';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import CONST from '@src/CONST';
@@ -1048,4 +1048,197 @@ describe('a full snapshot queued ahead of an offline live session', () => {
       await readOnyx<DrinkingSession>(ONYXKEYS.ONGOING_SESSION_DATA),
     ).toBeUndefined();
   });
+});
+
+/**
+ * Kiroku#1918. A read answered while an end or a delete is still out carries
+ * the session as the server held it when the read went out: still ongoing.
+ * Its answer is merged into the cached sessions but is not a full snapshot,
+ * so the snapshot stamp stays where it was. The only ack the session had
+ * came from its earlier live flushes, older than that stamp, so Home used to
+ * adopt the session into the live buffer again (Kiroku#1917).
+ */
+describe('a read answered while a session end or delete is still out', () => {
+  const SESSION_ID = 'sess-read-race';
+  const SNAPSHOT_UPDATE_ID = 100;
+  const FLUSH_ACK = 90;
+  const WRITE_ACK = 101;
+  // The session as stored on the server (no `id` field), and as buffered.
+  const stored: DrinkingSession = {
+    ...DSUtils.getEmptySession({
+      type: CONST.SESSION.TYPES.LIVE,
+      ongoing: true,
+    }),
+    drinks: {1000: {beer: 3}},
+  };
+  delete stored.id;
+  const live: DrinkingSession = {...stored, id: SESSION_ID};
+
+  const readPaths = [
+    {
+      name: 'the history read behind app open (API.read)',
+      start: () => DS.readFullSessionHistory(ME),
+    },
+    {
+      name: 'a calendar window read (makeRequestWithSideEffects)',
+      start: () => {
+        DS.openOwnDrinkingSessions(ME, 0).catch(() => undefined);
+      },
+    },
+  ];
+
+  const writes = [
+    {
+      name: 'end',
+      command: WRITE_COMMANDS.UPDATE_SESSION,
+      send: () =>
+        DS.saveDrinkingSessionData(
+          ME,
+          {...live, ongoing: false},
+          SESSION_ID,
+          ONYXKEYS.ONGOING_SESSION_DATA,
+          true,
+        ),
+    },
+    {
+      name: 'delete',
+      command: WRITE_COMMANDS.DELETE_SESSION,
+      send: () =>
+        DS.removeDrinkingSessionData(
+          ME,
+          SESSION_ID,
+          ONYXKEYS.ONGOING_SESSION_DATA,
+          true,
+        ),
+    },
+  ];
+
+  beforeEach(async () => {
+    await Onyx.merge(ONYXKEYS.CONFIG, {
+      feature_flags: {SESSION_OPS: false, SESSIONS_V2_SCHEMA: false},
+    });
+    await setNetwork(false);
+    // A live session on this device, flushed and acknowledged before the
+    // last full snapshot.
+    await Onyx.multiSet({
+      [ONYXKEYS.ONGOING_SESSION_DATA]: live,
+      [ONYXKEYS.CACHED_DRINKING_SESSIONS]: {[ME]: {[SESSION_ID]: stored}},
+      [ONYXKEYS.SESSIONS_SNAPSHOT_UPDATE_ID]: SNAPSHOT_UPDATE_ID,
+      [ONYXKEYS.SESSION_WRITE_ACKS]: {[SESSION_ID]: FLUSH_ACK},
+    });
+    await settle();
+  });
+
+  /** What Home does when the cached sessions change. */
+  async function syncFromSnapshot(): Promise<void> {
+    const snapshot = await readOnyx<UserDrinkingSessionsList>(
+      ONYXKEYS.CACHED_DRINKING_SESSIONS,
+    );
+    const snapshotUpdateID = await readOnyx<number>(
+      ONYXKEYS.SESSIONS_SNAPSHOT_UPDATE_ID,
+    );
+    await DS.syncLocalLiveSessionData(snapshot?.[ME], snapshotUpdateID);
+    await settle();
+  }
+
+  async function ackFor(sessionId: string): Promise<number | undefined> {
+    return (await readOnyx<SessionWriteAckList>(ONYXKEYS.SESSION_WRITE_ACKS))?.[
+      sessionId
+    ];
+  }
+
+  describe.each(readPaths)('$name', ({start}) => {
+    it.each(writes)(
+      'cannot put the session back into the live buffer after the $name sent while it is in flight',
+      async ({command: writeCommand, send}) => {
+        let answerRead: () => void = () => undefined;
+        let answerWrite: () => void = () => undefined;
+        mockXhr.mockImplementation((command: string) => {
+          if (command === READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS) {
+            return new Promise(resolve => {
+              answerRead = () =>
+                resolve({
+                  jsonCode: 200,
+                  onyxData: [
+                    {
+                      onyxMethod: Onyx.METHOD.MERGE,
+                      key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+                      value: {[ME]: {[SESSION_ID]: stored}},
+                    },
+                  ],
+                });
+            });
+          }
+          if (command === writeCommand) {
+            return new Promise(resolve => {
+              answerWrite = () =>
+                resolve({jsonCode: 200, onyxData: [], lastUpdateID: WRITE_ACK});
+            });
+          }
+          return okResponse();
+        });
+
+        start();
+        await waitFor(() =>
+          mockXhr.mock.calls.some(
+            ([command]) =>
+              command === READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS,
+          ),
+        );
+        await send();
+        await waitFor(() =>
+          mockXhr.mock.calls.some(([command]) => command === writeCommand),
+        );
+        expect(
+          await readOnyx<DrinkingSession>(ONYXKEYS.ONGOING_SESSION_DATA),
+        ).toBeUndefined();
+
+        // The read lands first, with the session still ongoing.
+        answerRead();
+        await settle();
+        await syncFromSnapshot();
+        expect(
+          await readOnyx<DrinkingSession>(ONYXKEYS.ONGOING_SESSION_DATA),
+        ).toBeUndefined();
+
+        // The write's answer swaps in its real ack, which still predates
+        // nothing the snapshot holds.
+        answerWrite();
+        await waitFor(() => PersistedRequests.getAll().length === 0);
+        await settle();
+        expect(await ackFor(SESSION_ID)).toBe(WRITE_ACK);
+        await syncFromSnapshot();
+        expect(
+          await readOnyx<DrinkingSession>(ONYXKEYS.ONGOING_SESSION_DATA),
+        ).toBeUndefined();
+      },
+    );
+  });
+
+  it.each(writes)(
+    'does not block the session for good when the server drops the $name',
+    async ({command: writeCommand, send}) => {
+      mockXhr.mockImplementation((command: string) =>
+        command === writeCommand ? httpFailure('400') : okResponse(),
+      );
+
+      await send();
+      await waitFor(() => PersistedRequests.getAll().length === 0);
+      await settle();
+
+      // The pending ack is gone and the earlier one is back.
+      expect(await ackFor(SESSION_ID)).toBe(FLUSH_ACK);
+
+      // The server never took the write, so a later full snapshot still
+      // lists the session as ongoing, and Home resumes it as before.
+      await Onyx.multiSet({
+        [ONYXKEYS.CACHED_DRINKING_SESSIONS]: {[ME]: {[SESSION_ID]: stored}},
+        [ONYXKEYS.SESSIONS_SNAPSHOT_UPDATE_ID]: SNAPSHOT_UPDATE_ID + 5,
+      });
+      await syncFromSnapshot();
+      expect(
+        (await readOnyx<DrinkingSession>(ONYXKEYS.ONGOING_SESSION_DATA))?.id,
+      ).toBe(SESSION_ID);
+    },
+  );
 });
