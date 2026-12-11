@@ -1,5 +1,5 @@
 import {Linking, View} from 'react-native';
-import {WebView} from 'react-native-webview';
+import WebView from '@components/WebView';
 import Navigation from '@libs/Navigation/Navigation';
 import ScreenWrapper from '@components/ScreenWrapper';
 import CONST from '@src/CONST';
