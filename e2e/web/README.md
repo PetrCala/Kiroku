@@ -130,9 +130,20 @@ production rebuild or preview deploy per change:
 3. Iterate: edit `src/`, wait for the webpack recompile line, re-run the
    targeted test.
 
-Working from a git worktree: symlink the shared checkout's `node_modules`,
-`.env.development`, and `e2e/web/.env.e2e` into the worktree first -- the dev
-server and this config read all three.
+Working from a git worktree: nothing to copy by hand. `.worktreeinclude` brings
+`.env.development` and `e2e/web/.env.e2e` over from the main checkout, and
+`.claude/scripts/worktree-bootstrap.sh` (a SessionStart hook) clones its
+`node_modules`. Run that script yourself in a worktree made with plain
+`git worktree add`. Don't symlink `node_modules`; see the Worktrees section of
+the root `CLAUDE.md` for why.
+
+Browsers: install them once from the main checkout with
+`npx playwright install chromium`, not from a worktree. Playwright keeps one
+shared browser cache per machine and, on every install, deletes the builds that
+no registered install still needs. Installs are registered by path, so one made
+from a worktree is forgotten when that worktree is removed. If every test fails
+with `Executable doesn't exist at .../ms-playwright/...`, the cache was pruned
+by another project; rerun the install.
 
 To reproduce a CI failure locally, point the suite at the preview channel
 itself: `PLAYWRIGHT_BASE_URL=https://kiroku-app-dev--pr-<n>-<hash>.web.app npm
