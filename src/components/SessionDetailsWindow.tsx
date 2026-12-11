@@ -14,6 +14,7 @@ import useWaitForNavigation from '@hooks/useWaitForNavigation';
 import useActiveCentralPaneRoute from '@hooks/useActiveCentralPaneRoute';
 import type {DrinkingSession, DrinkingSessionId} from '@src/types/onyx';
 import DateUtils from '@libs/DateUtils';
+import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {
   isSessionPrivate,
   visibilityFromIsPrivate,
@@ -79,13 +80,22 @@ function SessionDetailsWindow({
     <Switch
       accessibilityLabel={translate('liveSessionScreen.privateSwitchLabel')}
       isOn={isSessionPrivate(session)}
-      onToggle={value =>
+      onToggle={value => {
+        // These details belong to a session open in a buffer, live or being
+        // edited. Once no buffer holds it, `session` is the last copy its
+        // screen saw, and the action would write that whole copy to the
+        // server: a session ended or deleted somewhere else would come back
+        // as it was (Kiroku#1934). The blackout row is safe the same way, the
+        // action looks the buffer up itself.
+        if (!DSUtils.getDrinkingSessionOnyxKey(sessionId)) {
+          return;
+        }
         DS.updateSessionVisibility(
           sessionId,
           session,
           visibilityFromIsPrivate(value),
-        )
-      }
+        );
+      }}
     />
   );
 

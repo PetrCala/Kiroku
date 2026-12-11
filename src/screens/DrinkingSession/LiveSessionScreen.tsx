@@ -27,14 +27,24 @@ function LiveSessionScreen({route}: LiveSessionScreenProps) {
   // screen no longer runs its own debounced sync.
   const [session] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
 
+  // The buffer is this screen's session only while it holds one under the
+  // screen's id. It is cleared when the session ends or is deleted, here or
+  // on another device or tab, and Home may later hand it a different session.
+  const bufferedSession =
+    session && (!session.id || session.id === sessionId) ? session : undefined;
+
   // Ending or discarding a session clears ONGOING_SESSION_DATA *before* the
   // navigation lands. Hold the last loaded session so this screen keeps
   // rendering its content while it slides out, instead of flipping to the
   // initial-load indicator mid-transition. The genuine initial gap (buffer not
   // yet populated) still shows the loader. Mirrors EditSessionScreen.
-  const [displaySession, setDisplaySession] = useState(session);
-  if (session && session !== displaySession) {
-    setDisplaySession(session);
+  //
+  // The held copy is for showing only. Once the buffer no longer holds the
+  // session, `isHeldCopy` stops the window from saving or discarding it, and
+  // makes it leave when the session was closed somewhere else (Kiroku#1934).
+  const [displaySession, setDisplaySession] = useState(bufferedSession);
+  if (bufferedSession && bufferedSession !== displaySession) {
+    setDisplaySession(bufferedSession);
   }
 
   const onNavigateBack = (
@@ -83,6 +93,7 @@ function LiveSessionScreen({route}: LiveSessionScreenProps) {
         onNavigateBack={onNavigateBack}
         sessionId={sessionId}
         session={displaySession}
+        isHeldCopy={!bufferedSession}
         onyxKey={ONYXKEYS.ONGOING_SESSION_DATA}
         type={CONST.SESSION.TYPES.LIVE}
       />
