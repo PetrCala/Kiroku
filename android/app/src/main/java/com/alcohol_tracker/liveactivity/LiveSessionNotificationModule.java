@@ -1,5 +1,6 @@
 package com.alcohol_tracker.liveactivity;
 
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -104,6 +105,7 @@ public class LiveSessionNotificationModule extends ReactContextBaseJavaModule {
         String unitsText = getString(payload, "unitsText");
         int drinkCount = (int) getDouble(payload, "drinkCount", 0);
         String drinksLabel = getString(payload, "drinksLabel");
+        PendingIntent contentIntent = liveSessionIntent(context, deepLink);
 
         NotificationCompat.Builder builder =
                 new NotificationCompat.Builder(context, CHANNEL_ID)
@@ -112,20 +114,45 @@ public class LiveSessionNotificationModule extends ReactContextBaseJavaModule {
                         .setContentTitle(name)
                         .setContentText(unitsText + " · " + drinkCount + " " + drinksLabel)
                         .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
-                        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                        // A user who hides sensitive content gets the public
+                        // version on a secure lock screen instead of this.
+                        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                        .setPublicVersion(
+                                publicVersion(
+                                        context,
+                                        getString(payload, "channelName"),
+                                        contentIntent))
                         .setOngoing(true)
                         // Every drink reposts this; without it each one would buzz.
                         .setOnlyAlertOnce(true)
                         .setShowWhen(true)
                         .setWhen(startedAt)
                         .setUsesChronometer(true)
-                        .setContentIntent(liveSessionIntent(context, deepLink));
+                        .setContentIntent(contentIntent);
 
         if (timeout != null) {
             builder.setTimeoutAfter(timeout);
         }
 
         NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build());
+    }
+
+    /**
+     * The redacted form: the app and "Live session", nothing about the session
+     * itself. `setShowWhen(false)` is needed because the builder otherwise
+     * shows the time it was built, which here is the time of the last change.
+     * Ongoing, only-alert-once and the timeout are not repeated: the system
+     * takes them from the notification that carries this one.
+     */
+    private Notification publicVersion(
+            Context context, String channelName, PendingIntent contentIntent) {
+        return new NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setColor(ContextCompat.getColor(context, R.color.bootsplash_background))
+                .setContentTitle(channelName)
+                .setShowWhen(false)
+                .setContentIntent(contentIntent)
+                .build();
     }
 
     /**
