@@ -30,6 +30,7 @@ import Exit from '@assets/images/exit.svg';
 import Eye from '@assets/images/eye.svg';
 import EyeDisabled from '@assets/images/eye-disabled.svg';
 import FileDocument from '@assets/images/file-document.svg';
+import Grid from '@assets/images/grid.svg';
 import Idea from '@assets/images/idea.svg';
 import Info from '@assets/images/info.svg';
 import KirokuQrCode from '@assets/images/kiroku-qr-code.png';
@@ -105,6 +106,7 @@ export {
   Users as FriendList,
   Gear,
   GoogleG,
+  Grid,
   Idea,
   Info,
   KirokuQrCode,

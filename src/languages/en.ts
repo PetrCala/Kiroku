@@ -16,8 +16,11 @@ import type {
   DrinkAtTimeParams,
   DrinkNameParams,
   DrinkServingParams,
+  DrinkWithServingParams,
   EntryCountParams,
+  HoursAgoParams,
   MinutesAgoParams,
+  SessionStartedAtParams,
   DrinkingSessionsParams,
   ForgotPasswordSuccessParams,
   FriendRequestsCountParams,
@@ -1611,6 +1614,9 @@ export default {
       `${discardWord} Session`,
     saveSession: 'Save Session',
     endSession: 'End session',
+    // The header's short labels. "End session" stays the button's spoken name.
+    end: 'End',
+    startedAt: ({time}: SessionStartedAtParams) => `from ${time}`,
     // Live sessions persist every drink as it's logged, so "End session" only
     // stamps the end time. This line pre-empts "do I need to save?".
     drinksAutoSaved: 'Drinks are saved as you add them.',
@@ -1618,27 +1624,37 @@ export default {
       `${discardWord} this session...`,
     // Capture (Sessions v2 W2). A drink is one entry with its own time and
     // serving, so the UI can talk about a single drink rather than a count.
-    timeline: 'Timeline',
-    timelineEmpty: 'Drinks you log show up here, oldest first.',
+    noDrinksYet: 'No drinks yet.',
     entryMultiplier: ({count}: EntryCountParams) => `x${count}`,
     entryLabel: ({drink, time}: DrinkAtTimeParams) => `${drink} at ${time}`,
-    entryOptions: ({drink, time}: DrinkAtTimeParams) =>
-      `Options for ${drink} at ${time}`,
-    editDrink: 'Edit drink',
-    deleteDrink: 'Delete drink',
-    drinkOptions: ({drink}: DrinkNameParams) => `More ways to add ${drink}`,
-    addDrinkTitle: ({drink}: DrinkNameParams) => `Add ${drink}`,
-    addDrink: 'Add',
+    // The sheet a logged drink opens. Every choice applies as it is tapped.
+    removeDrink: 'Remove drink',
+    drinkRemoved: ({drink}: DrinkNameParams) => `${drink} removed`,
+    asLogged: 'As logged',
+    minutesEarlier: ({minutes}: MinutesAgoParams) => `${minutes} min earlier`,
+    hoursEarlier: ({hours}: HoursAgoParams) => `${hours} h earlier`,
     servingLabel: 'Serving',
     serving: ({ml, abv}: DrinkServingParams) => `${ml} ml, ${abv}%`,
     whenLabel: 'When',
     justNow: 'Just now',
     minutesAgo: ({minutes}: MinutesAgoParams) => `${minutes} min ago`,
     countLabel: 'How many',
-    timeLabel: 'Time',
-    addedDrink: ({drink}: DrinkNameParams) => `Added ${drink}.`,
     undo: 'Undo',
     sessionTimes: 'Start and end time',
+    // The capture bar at the bottom of the session screen. Every button logs
+    // one drink on one tap and says which serving it adds.
+    addDrinkWithServing: ({drink, serving}: DrinkWithServingParams) =>
+      `Add ${drink}, ${serving}`,
+    sameAsLast: 'Same as your last',
+    yourUsual: 'Your usual',
+    allDrinks: 'All',
+    allDrinksLabel: 'All drinks and servings',
+    // The sheet behind "All": every type with its servings, one tap each.
+    addDrinkSheetTitle: 'Add a drink',
+    drinkAndServingLabel: 'Drink and serving',
+    hoursAgo: ({hours}: HoursAgoParams) => `${hours} h ago`,
+    servingVolume: ({ml}: DrinkServingParams) => `${ml} ml`,
+    servingStrength: ({abv}: DrinkServingParams) => `${abv}%`,
     // Watch and Live Activity drinks are worth pointing out in the timeline;
     // a drink logged on the phone is the unremarkable case.
     source: {

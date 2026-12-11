@@ -1,0 +1,238 @@
+import {test, expect} from '../fixtures/auth';
+import {HomePage} from '../pages/HomePage';
+import {SessionPage} from '../pages/SessionPage';
+import {trackErrors} from '../fixtures/consoleErrors';
+import {hasE2EHooks} from '../fixtures/e2eHooks';
+
+/**
+ * The capture screen: what a schema 2 session's live and edit screen looks
+ * like once the capture UI is on (`SESSIONS_V2_SCHEMA`). The flag ships off,
+ * so each test turns it on for its page load through the dev hooks and skips
+ * on builds without them.
+ *
+ * Every test discards the session it starts, so the shared dev account does
+ * not accumulate sessions.
+ */
+test.describe('session capture screen', () => {
+  test('keeps the name, End and the session details in one header row', async ({
+    authedPage,
+  }) => {
+    const errors = trackErrors(authedPage);
+    const homePage = new HomePage(authedPage);
+    const session = new SessionPage(authedPage);
+
+    await homePage.goto();
+    await expect(homePage.screen()).toBeVisible();
+    test.skip(
+      !(await hasE2EHooks(authedPage)),
+      'Needs a dev build (npm run web or a preview channel): the page hooks are __DEV__ only.',
+    );
+    await authedPage.evaluate(() => {
+      window.kirokuE2E?.setFeatureFlag('SESSIONS_V2_SCHEMA', true);
+    });
+
+    await session.startLiveSession();
+
+    // The header names the session and carries the action that ends it. The
+    // legacy screen's bottom bar is gone with it.
+    await expect(authedPage.getByTestId('session-name-heading')).toHaveText(
+      /\S/,
+    );
+    await expect(session.saveButton()).toHaveText('End');
+    await expect(session.menuButton()).toBeVisible();
+    await expect(session.discardButton()).toHaveCount(0);
+
+    // A logged drink shows in the summary row: the units move and its type
+    // gets a count.
+    const unitsBefore = Number(await session.totalUnits().innerText());
+    const addButtonId = await session
+      .firstAddDrinkButton()
+      .getAttribute('data-testid');
+    const drinkKey = (addButtonId ?? '').replace('add-drink-', '');
+    await session.logOneDrink();
+    await expect
+      .poll(async () => Number(await session.totalUnits().innerText()))
+      .toBeGreaterThan(unitsBefore);
+    await expect(session.tally(drinkKey)).toBeVisible();
+    await expect(session.saveButton()).toBeEnabled();
+
+    // Everything that is not a drink waits behind the header's "...". A live
+    // session's day and timezone are not editable, so those rows are absent.
+    await session.menuButton().click();
+    await expect(session.menuSheet()).toBeVisible();
+    for (const row of [
+      'Name',
+      'Note',
+      'Start and end time',
+      'Private',
+      'Blackout',
+    ]) {
+      await expect(session.menuRow(row)).toBeVisible();
+    }
+    await expect(session.menuRow('Date')).toHaveCount(0);
+    await expect(session.menuRow('Timezone')).toHaveCount(0);
+
+    // Discarding goes through the same sheet, then the usual confirmation.
+    const deleted = authedPage.waitForResponse(
+      response =>
+        response.url().includes('/v1/sessions/delete') && response.ok(),
+    );
+    await session.discardMenuRow().click();
+    await session.confirmYesButton().click();
+    await deleted;
+    await expect(homePage.screen()).toBeVisible();
+    await expect(session.liveScreen()).toBeHidden();
+
+    expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
+      [],
+    );
+  });
+
+  test('logs a drink per tap from the bar, and any serving from All', async ({
+    authedPage,
+  }) => {
+    const errors = trackErrors(authedPage);
+    const homePage = new HomePage(authedPage);
+    const session = new SessionPage(authedPage);
+
+    await homePage.goto();
+    await expect(homePage.screen()).toBeVisible();
+    test.skip(
+      !(await hasE2EHooks(authedPage)),
+      'Needs a dev build (npm run web or a preview channel): the page hooks are __DEV__ only.',
+    );
+    await authedPage.evaluate(() => {
+      window.kirokuE2E?.setFeatureFlag('SESSIONS_V2_SCHEMA', true);
+    });
+
+    await session.startLiveSession();
+
+    // Four usual types, "All", and the big button, which offers the first
+    // usual until the session has a drink to repeat.
+    await expect(session.usualButtons()).toHaveCount(4);
+    await expect(session.allDrinksButton()).toBeVisible();
+    const usualIds = await session
+      .usualButtons()
+      .evaluateAll(buttons =>
+        buttons.map(button => button.getAttribute('data-testid') ?? ''),
+      );
+    const [firstUsual, secondUsual] = usualIds.map(id =>
+      id.replace('add-drink-', ''),
+    );
+    await expect(session.sameAgainButton()).toBeVisible();
+
+    // One tap on a usual logs one drink of that type, and the big button
+    // becomes "that one again".
+    await session.usualButton(secondUsual).click();
+    await expect(session.tally(secondUsual)).toHaveText('1');
+    const secondUsualName = await session.sameAgainName().innerText();
+    await session.sameAgainButton().click();
+    await expect(session.tally(secondUsual)).toHaveText('2');
+
+    // "All" logs any serving of any type on one tap and closes. The serving
+    // sticks: the type's usual button and the big button now add it too.
+    await session.allDrinksButton().click();
+    await expect(session.allDrinksSheet()).toBeVisible();
+    await expect(session.whenChoice(0)).toBeVisible();
+    const serving = (await session.servingButton(firstUsual, 2).innerText())
+      .trim()
+      .replace(/\s*\n\s*/, ', ');
+    await session.servingButton(firstUsual, 2).click();
+    await expect(session.allDrinksSheet()).toBeHidden();
+    await expect(session.tally(firstUsual)).toHaveText('1');
+    await expect(session.sameAgainName()).not.toHaveText(secondUsualName);
+    await expect(session.sameAgainServing()).toHaveText(serving);
+    await expect(session.usualButton(firstUsual)).toContainText(serving);
+
+    await session.sameAgainButton().click();
+    await expect(session.tally(firstUsual)).toHaveText('2');
+
+    // The order of the usuals did not move while drinks were logged.
+    expect(
+      await session
+        .usualButtons()
+        .evaluateAll(buttons =>
+          buttons.map(button => button.getAttribute('data-testid') ?? ''),
+        ),
+    ).toEqual(usualIds);
+
+    await session.discardAndConfirm();
+    await expect(homePage.screen()).toBeVisible();
+
+    expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
+      [],
+    );
+  });
+
+  test('opens a drink to change it, and removes one by swipe with an undo', async ({
+    authedPage,
+  }) => {
+    const errors = trackErrors(authedPage);
+    const homePage = new HomePage(authedPage);
+    const session = new SessionPage(authedPage);
+
+    await homePage.goto();
+    await expect(homePage.screen()).toBeVisible();
+    test.skip(
+      !(await hasE2EHooks(authedPage)),
+      'Needs a dev build (npm run web or a preview channel): the page hooks are __DEV__ only.',
+    );
+    await authedPage.evaluate(() => {
+      window.kirokuE2E?.setFeatureFlag('SESSIONS_V2_SCHEMA', true);
+    });
+
+    await session.startLiveSession();
+    const usualId = await session
+      .usualButtons()
+      .first()
+      .getAttribute('data-testid');
+    const drinkKey = (usualId ?? '').replace('add-drink-', '');
+    await session.usualButton(drinkKey).click();
+    await session.sameAgainButton().click();
+    await expect(session.drinkRows()).toHaveCount(2);
+    await expect(session.tally(drinkKey)).toHaveText('2');
+
+    // A tap opens the one sheet with everything about that drink. A choice
+    // applies as it is tapped: "How many" moves the count behind the sheet.
+    await session.drinkRows().last().click();
+    await expect(session.drinkSheet()).toBeVisible();
+    await session.drinkSheetChoice('count', 3).click();
+    await expect(session.tally(drinkKey)).toHaveText('4');
+    await session.drinkSheetChoice('serving', 1).click();
+    await session.drinkSheetChoice('when', 1).click();
+    await session.drinkSheetDoneButton().click();
+    await expect(session.drinkSheet()).toBeHidden();
+    // Fifteen minutes earlier puts it before the other drink.
+    await expect(session.drinkRows().first()).toContainText('x3');
+
+    // A short drag neither removes the drink nor opens it.
+    await session.swipeRowLeft(session.drinkRows().first(), 60);
+    await expect(session.drinkRows()).toHaveCount(2);
+    await expect(session.drinkSheet()).toBeHidden();
+
+    // A full swipe removes it at once, and Undo puts it back as it was.
+    await session.swipeRowLeft(session.drinkRows().first());
+    await expect(session.drinkRows()).toHaveCount(1);
+    await expect(session.tally(drinkKey)).toHaveText('1');
+    await expect(session.removedDrinkToast()).toBeVisible();
+    await session.undoRemoveButton().click();
+    await expect(session.removedDrinkToast()).toHaveCount(0);
+    await expect(session.drinkRows()).toHaveCount(2);
+    await expect(session.drinkRows().first()).toContainText('x3');
+    await expect(session.tally(drinkKey)).toHaveText('4');
+
+    // The sheet's own button removes a drink too, with the same undo offer.
+    await session.drinkRows().first().click();
+    await session.drinkSheetRemoveButton().click();
+    await expect(session.drinkSheet()).toBeHidden();
+    await expect(session.drinkRows()).toHaveCount(1);
+    await expect(session.removedDrinkToast()).toBeVisible();
+
+    await session.discardAndConfirm();
+    await expect(homePage.screen()).toBeVisible();
+
+    expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
+      [],
+    );
+  });
+});

@@ -222,6 +222,11 @@ export default {
 
   statItemTextMaxWidth: 150,
   sessionUnitCountFontSize: 90,
+  sessionSummaryUnitsFontSize: 44,
+  sessionSummaryUnitsLineHeight: 48,
+  captureUsualButtonHeight: 68,
+  captureUsualButtonRadius: 15,
+  captureServingFontSize: 10.5,
   sessionDrinksTabHeight: 50,
   sessionDrinksInputWindowSize: 44,
   statOverviewHeight: 120,

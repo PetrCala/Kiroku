@@ -1,10 +1,13 @@
-import React, {useState, useEffect, useMemo, useRef} from 'react';
+import React, {useCallback, useState, useEffect, useMemo, useRef} from 'react';
+import type {ComponentRef} from 'react';
 import {BackHandler, View} from 'react-native';
 import {useFirebase} from '@context/global/FirebaseContext';
 import * as DS from '@userActions/DrinkingSession';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import Text from '@components/Text';
 import type {DrinkingSession} from '@src/types/onyx';
+import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
+import type {SessionEntryWithId} from '@libs/SessionEntries';
 import DrinkTypesView from '@components/DrinkTypesView';
 import ElapsedTime from '@components/ElapsedTime';
 import SessionDetailsWindow from '@components/SessionDetailsWindow';
@@ -12,6 +15,7 @@ import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
 import FillerView from '@components/FillerView';
+import OfflineIndicator from '@components/OfflineIndicator';
 import getPlatform from '@libs/getPlatform';
 import CONST from '@src/CONST';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
@@ -37,9 +41,12 @@ import variables from '@styles/variables';
 import isEqual from 'lodash/isEqual';
 import type {User} from 'firebase/auth';
 import ERRORS from '@src/ERRORS';
-import SessionTimeline from './SessionTimeline';
-import UndoDrinkBanner from './UndoDrinkBanner';
-import type {UndoTarget} from './UndoDrinkBanner';
+import CaptureBar from './CaptureBar';
+import SessionHeader from './SessionHeader';
+import SessionMenuSheet from './SessionMenuSheet';
+import SessionSummaryRow from './SessionSummaryRow';
+import RemovedDrinkToast from './RemovedDrinkToast';
+import SessionDrinkList from './SessionDrinkList';
 import type DrinkingSessionWindowProps from './types';
 
 function DrinkingSessionWindow({
@@ -66,9 +73,48 @@ function DrinkingSessionWindow({
     useState<boolean>(false);
   const [shouldShowLeaveConfirmation, setShouldShowLeaveConfirmation] =
     useState(false);
-  // The drink just added, while the undo offer is up. Undo, the timeline and
-  // time editing are part of the capture UI and appear together.
-  const [undoTarget, setUndoTarget] = useState<UndoTarget | null>(null);
+  // The drink just added, which the list marks as its row appears, and the
+  // drink just removed, while the offer to put it back is up.
+  const [highlightedEntryId, setHighlightedEntryId] =
+    useState<SessionEntryId | null>(null);
+  const [removedDrink, setRemovedDrink] = useState<SessionEntryWithId | null>(
+    null,
+  );
+  const [isMenuVisible, setIsMenuVisible] = useState(false);
+  // The drink list keeps its newest drink in view: on opening, and after each
+  // drink the capture bar adds. It does not jump on its own otherwise, so an
+  // edit further up stays where the user is looking.
+  const drinkListRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const shouldScrollToNewestRef = useRef(true);
+  // There is no op that revives a removed drink, so undo logs it again: same
+  // type, serving, count and time, under a new id. It goes through the action
+  // directly, not `useAddDrinks`, which would tag an old drink with where the
+  // user is standing now.
+  const restoreDrink = (entry: SessionEntryWithId) => {
+    const restored = DS.addSessionEntry(sessionId, {
+      drinkKey: entry.key,
+      amount: entry.count,
+      drinksToUnits: preferences?.drinks_to_units,
+      ts: entry.ts,
+      volume_ml: entry.volume_ml,
+      abv: entry.abv,
+    });
+    setRemovedDrink(null);
+    if (restored) {
+      setHighlightedEntryId(restored.entryId);
+    }
+  };
+  const dismissRemovedDrink = useCallback(() => setRemovedDrink(null), []);
+  const scrollToNewestDrink = () => {
+    if (!shouldScrollToNewestRef.current) {
+      return;
+    }
+    shouldScrollToNewestRef.current = false;
+    drinkListRef.current?.scrollToEnd({animated: false});
+  };
+  // The capture screen is built on entry ids (a drink is edited, timed and
+  // removed by its id), so it shows wherever the capture UI does. Any other
+  // session keeps the screen it has always had, further down.
   const shouldShowCaptureUI = useShouldShowCaptureUI(session);
   const sessionIsLive = session?.ongoing;
   const deleteSessionWording = session.ongoing
@@ -217,6 +263,104 @@ function DrinkingSessionWindow({
     // eslint-disable-next-line react-compiler/react-compiler, react-hooks/exhaustive-deps
   }, []);
 
+  const confirmModals = (
+    <>
+      <ConfirmModal
+        danger
+        title={translate('common.warning')}
+        onConfirm={handleConfirmDiscard}
+        onCancel={() => setDiscardModalVisible(false)}
+        isVisible={discardModalVisible}
+        prompt={translate(
+          'liveSessionScreen.discardSessionWarning',
+          deleteSessionWording.toLowerCase(),
+        )}
+        confirmText={translate('common.yes')}
+        cancelText={translate('common.no')}
+        shouldShowCancelButton
+      />
+      <ConfirmModal
+        title={translate('common.warning')}
+        onConfirm={() => confirmGoBack()} // No changes to the session object
+        onCancel={() => setShouldShowLeaveConfirmation(false)}
+        isVisible={shouldShowLeaveConfirmation}
+        prompt={translate('liveSessionScreen.unsavedChangesWarning')}
+        confirmText={translate('common.yes')}
+        cancelText={translate('common.no')}
+        shouldShowCancelButton
+      />
+    </>
+  );
+
+  if (shouldShowCaptureUI) {
+    return (
+      <>
+        {/* One row holds what the legacy screen spreads over a heading, a
+            details list and a bottom bar: the name and when the session runs
+            from, the action that ends or saves it, and a sheet for the rest
+            (discard included). The bottom of the screen is left to drinks. */}
+        <SessionHeader
+          session={session}
+          onBackPress={handleBackPress}
+          onFinishPress={() => saveSession(user)}
+          isFinishDisabled={isSaveDisabled}
+          onMenuPress={() => setIsMenuVisible(true)}
+        />
+        <SessionSummaryRow
+          session={session}
+          totalUnits={totalUnits}
+          unitsColor={sessionColor}
+        />
+        {/* The middle of the screen is the session's drinks and nothing
+            else, newest at the bottom, next to the buttons that add them. */}
+        <View style={styles.flex1}>
+          <ScrollView
+            ref={drinkListRef}
+            contentContainerStyle={[
+              styles.w100,
+              styles.flexGrow1,
+              styles.justifyContentEnd,
+            ]}
+            onContentSizeChange={scrollToNewestDrink}>
+            <SessionDrinkList
+              session={session}
+              highlightedEntryId={highlightedEntryId}
+              onDrinkRemoved={setRemovedDrink}
+            />
+          </ScrollView>
+          <RemovedDrinkToast
+            removed={removedDrink}
+            onUndo={restoreDrink}
+            onExpire={dismissRemovedDrink}
+          />
+        </View>
+        {/* The legacy bottom bar carried the offline notice; the screen opts
+            out of the wrapper's own, so it has to keep one. */}
+        <OfflineIndicator />
+        <CaptureBar
+          session={session}
+          onDrinkAdded={added => {
+            shouldScrollToNewestRef.current = true;
+            setHighlightedEntryId(added.entryId);
+          }}
+        />
+        <SessionMenuSheet
+          isVisible={isMenuVisible}
+          onClose={() => setIsMenuVisible(false)}
+          sessionId={sessionId}
+          session={session}
+          shouldAllowDateChange={type !== CONST.SESSION.TYPES.LIVE}
+          shouldAllowTimezoneChange={!session?.ongoing}
+          discardLabel={translate('liveSessionScreen.discardSession', {
+            discardWord: deleteSessionWording,
+          })}
+          onDiscardPress={handleDiscardSession}
+        />
+        {confirmModals}
+      </>
+    );
+  }
+
   return (
     <>
       <HeaderWithBackButton onBackButtonPress={handleBackPress} />
@@ -288,18 +432,7 @@ function DrinkingSessionWindow({
             {totalUnits}
           </Text>
         </View>
-        <DrinkTypesView
-          session={session}
-          onDrinkAdded={shouldShowCaptureUI ? setUndoTarget : undefined}
-        />
-        <UndoDrinkBanner
-          target={undoTarget}
-          onUndo={target => {
-            DS.removeSessionEntry(sessionId, target.entryId);
-            setUndoTarget(null);
-          }}
-          onExpire={() => setUndoTarget(null)}
-        />
+        <DrinkTypesView session={session} />
         {!!sessionIsLive && (
           <Text
             testID="session-autosave-hint"
@@ -312,7 +445,6 @@ function DrinkingSessionWindow({
             {translate('liveSessionScreen.drinksAutoSaved')}
           </Text>
         )}
-        {!!shouldShowCaptureUI && <SessionTimeline session={session} />}
         <SessionDetailsWindow
           sessionId={sessionId}
           session={session}
@@ -320,9 +452,9 @@ function DrinkingSessionWindow({
             DS.updateBlackout(session, value)
           }
           shouldAllowDateChange={type !== CONST.SESSION.TYPES.LIVE}
-          // Editing the time of day comes with the capture UI (`set_times`).
-          // Without it a session keeps the whole-day shift it has always had.
-          shouldAllowTimeChange={shouldShowCaptureUI}
+          // No time-of-day row: editing it comes with the capture UI
+          // (`set_times`). Without it a session keeps the whole-day shift it
+          // has always had.
           shouldAllowTimezoneChange={
             !session?.ongoing
             // session.type !== CONST.SESSION.TYPES.LIVE // Enable this down the line
@@ -370,30 +502,7 @@ function DrinkingSessionWindow({
           />
         </View>
       </BottomActionBar>
-      <ConfirmModal
-        danger
-        title={translate('common.warning')}
-        onConfirm={handleConfirmDiscard}
-        onCancel={() => setDiscardModalVisible(false)}
-        isVisible={discardModalVisible}
-        prompt={translate(
-          'liveSessionScreen.discardSessionWarning',
-          deleteSessionWording.toLowerCase(),
-        )}
-        confirmText={translate('common.yes')}
-        cancelText={translate('common.no')}
-        shouldShowCancelButton
-      />
-      <ConfirmModal
-        title={translate('common.warning')}
-        onConfirm={() => confirmGoBack()} // No changes to the session object
-        onCancel={() => setShouldShowLeaveConfirmation(false)}
-        isVisible={shouldShowLeaveConfirmation}
-        prompt={translate('liveSessionScreen.unsavedChangesWarning')}
-        confirmText={translate('common.yes')}
-        cancelText={translate('common.no')}
-        shouldShowCancelButton
-      />
+      {confirmModals}
     </>
   );
 }

@@ -76,15 +76,118 @@ export class SessionPage {
     return this.page.getByTestId('session-add-photo');
   }
 
-  // The per-drink-type "+"/"-" steppers carry `add-drink-<key>` /
-  // `remove-drink-<key>` testIDs (one row per drink type). Any "+" adds units,
-  // so the smoke flow targets the first.
+  // Every one-tap add button carries an `add-drink-<key>` testID: the "+" of
+  // the legacy screen's per-type steppers, and the usual drinks of the capture
+  // screen's bar. Any of them adds units, so the smoke flow targets the first.
   firstAddDrinkButton(): Locator {
     return this.page.getByTestId(/^add-drink-/).first();
   }
 
+  // --- Capture bar (`CaptureBar`), docked under the session's drinks -------
+
+  captureBar(): Locator {
+    return this.page.getByTestId('session-capture-bar');
+  }
+
+  // The user's usual drink types, one button each. One tap logs one drink.
+  usualButtons(): Locator {
+    return this.captureBar().getByTestId(/^add-drink-/);
+  }
+
+  usualButton(drinkKey: string): Locator {
+    return this.captureBar().getByTestId(`add-drink-${drinkKey}`);
+  }
+
+  // The big button: the latest drink again, serving included.
+  sameAgainButton(): Locator {
+    return this.page.getByTestId('session-same-again');
+  }
+
+  sameAgainName(): Locator {
+    return this.page.getByTestId('session-same-again-name');
+  }
+
+  sameAgainServing(): Locator {
+    return this.page.getByTestId('session-same-again-serving');
+  }
+
+  // "All" opens the sheet with every type and serving (`AllDrinksSheet`).
+  allDrinksButton(): Locator {
+    return this.page.getByTestId('session-all-drinks');
+  }
+
+  allDrinksSheet(): Locator {
+    return this.page.getByTestId('all-drinks-sheet');
+  }
+
+  // One serving of one type in the sheet; index 0 is the type's default.
+  servingButton(drinkKey: string, index: number): Locator {
+    return this.page.getByTestId(`all-drinks-${drinkKey}-${index}`);
+  }
+
+  // The sheet's "When" choices; index 0 is "Just now".
+  whenChoice(index: number): Locator {
+    return this.page.getByTestId(`all-drinks-when-${index}`);
+  }
+
+  // --- Drink list (`SessionDrinkList`) and the sheet a drink opens ---------
+
+  // One row per logged drink, oldest first.
+  drinkRows(): Locator {
+    return this.page.getByTestId(/^timeline-entry-/);
+  }
+
+  // The sheet a tapped drink opens (`DrinkSheet`). Its choices are
+  // `drink-sheet-serving-<i>`, `drink-sheet-when-<i>` and
+  // `drink-sheet-count-<n>`; each applies as it is tapped.
+  drinkSheet(): Locator {
+    return this.page.getByTestId('drink-sheet');
+  }
+
+  drinkSheetChoice(kind: 'serving' | 'when' | 'count', value: number): Locator {
+    return this.page.getByTestId(`drink-sheet-${kind}-${value}`);
+  }
+
+  drinkSheetRemoveButton(): Locator {
+    return this.page.getByTestId('drink-sheet-remove');
+  }
+
+  drinkSheetDoneButton(): Locator {
+    return this.page.getByTestId('drink-sheet-done');
+  }
+
+  // The undo offer that follows a removal (`RemovedDrinkToast`).
+  removedDrinkToast(): Locator {
+    return this.page.getByTestId('removed-drink-toast');
+  }
+
+  undoRemoveButton(): Locator {
+    return this.page.getByTestId('removed-drink-undo');
+  }
+
+  /**
+   * Drag a drink row left by `distance` px and let go, the way a thumb swipes
+   * it. Past the row's threshold this removes the drink.
+   */
+  async swipeRowLeft(row: Locator, distance = 220): Promise<void> {
+    const box = await row.boundingBox();
+    if (!box) {
+      throw new Error('The row to swipe is not on screen');
+    }
+    const y = box.y + box.height / 2;
+    const startX = box.x + box.width - 40;
+    const steps = 12;
+    await this.page.mouse.move(startX, y);
+    await this.page.mouse.down();
+    for (let step = 1; step <= steps; step++) {
+      await this.page.mouse.move(startX - (distance * step) / steps, y);
+    }
+    await this.page.mouse.up();
+  }
+
   // Same button for both wordings: "End session" (live) / "Save Session" (a
-  // saved session being edited).
+  // saved session being edited). On the capture screen it sits in the header
+  // and reads "End" / "Save"; its accessible name is unchanged.
   saveButton(): Locator {
     return this.page.getByRole('button', {
       name: /^(End session|Save Session)$/,
@@ -92,11 +195,38 @@ export class SessionPage {
   }
 
   // Same button for both wordings: "Discard Session" (live) / "Delete Session"
-  // (a saved session being edited).
+  // (a saved session being edited). Only the legacy screen has it in its
+  // bottom bar; the capture screen keeps it in the details sheet.
   discardButton(): Locator {
     return this.page.getByRole('button', {
       name: /^(Discard|Delete) Session$/,
     });
+  }
+
+  // The header's "..." on the capture screen (`SessionHeader`), which opens
+  // the session details sheet. A legacy session's screen does not have one.
+  menuButton(): Locator {
+    return this.page.getByTestId('session-menu-button');
+  }
+
+  // The session details sheet behind the header's "..." (`SessionMenuSheet`).
+  menuSheet(): Locator {
+    return this.page.getByTestId('session-menu-sheet');
+  }
+
+  // A row of the details sheet, by its label ("Name", "Note", "Private", ...).
+  menuRow(name: string | RegExp): Locator {
+    return this.menuSheet().getByRole('menuitem', {name});
+  }
+
+  // The sheet's destructive row, same two wordings as `discardButton`.
+  discardMenuRow(): Locator {
+    return this.menuRow(/^(Discard|Delete) Session$/);
+  }
+
+  // The drinks-by-type counts in the capture screen's summary row.
+  tally(drinkKey: string): Locator {
+    return this.page.getByTestId(`session-tally-${drinkKey}`);
   }
 
   // The destructive-confirm modal's affirmative action.
@@ -218,7 +348,14 @@ export class SessionPage {
    */
   async discardAndConfirm(): Promise<void> {
     const deleted = this.waitForSessionDelete();
-    await this.discardButton().click();
+    // Which screen a session gets depends on its schema and on a flag the dev
+    // backend can override, so take whichever way to discard is on screen.
+    if ((await this.menuButton().count()) > 0) {
+      await this.menuButton().click();
+      await this.discardMenuRow().click();
+    } else {
+      await this.discardButton().click();
+    }
     await this.confirmYesButton().click();
     await deleted;
   }

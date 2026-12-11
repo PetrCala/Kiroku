@@ -21,8 +21,9 @@ type TimeOfDayInputProps = {
   /** Called with the new timestamp whenever the hour or minute changes */
   onChange: (value: number) => void;
 
-  /** Label above the pair of fields */
-  label: string;
+  /** Label above the pair of fields. Leave it out where the caller labels
+   *  the fields itself. */
+  label?: string;
 
   /** Test id prefix; the fields are `<prefix>-hours` and `<prefix>-minutes` */
   testIDPrefix: string;
@@ -63,7 +64,9 @@ function TimeOfDayInput({
 
   return (
     <View style={styles.mt2}>
-      <Text style={[styles.textLabelSupporting, styles.mb1]}>{label}</Text>
+      {!!label && (
+        <Text style={[styles.textLabelSupporting, styles.mb1]}>{label}</Text>
+      )}
       <View style={[styles.flexRow, styles.alignItemsCenter, styles.gap1]}>
         <View style={styles.flex1}>
           <TextInput
