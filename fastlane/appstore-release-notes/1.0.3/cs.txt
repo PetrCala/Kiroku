@@ -3,5 +3,10 @@ Zavřete aplikaci uprostřed večera a po návratu na vás relace pořád počk�
 - Po ukončení relace skončíte rovnou v jejím souhrnu
 - Relaci přejmenujete a poznámku změníte i bez připojení
 - Když vám při registraci nepřijde ověřovací e-mail, aplikace vám to řekne a nechá vás ho poslat znovu
+- Aplikace se otevírá rychleji
+- Aplikace už nehlásí, že jste offline, když připojení funguje
+- Apple Watch ukazují název probíhající relace a jak dlouho trvá
+- Zásady ochrany osobních údajů a Podmínky služby se otevírají česky
+- Žádosti o přístup k poloze a fotografiím jsou na iPhonu v češtině
 - Opravili jsme pád aplikace, ke kterému mohlo dojít po klepnutí na tlačítko
 - Zpětná vazba a hlášení chyb teď obsahují verzi aplikace a zařízení, takže problém najdeme rychleji

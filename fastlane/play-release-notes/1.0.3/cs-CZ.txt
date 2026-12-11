@@ -3,4 +3,7 @@ Zavřete aplikaci uprostřed večera a po návratu na vás relace pořád počk�
 - Po ukončení relace skončíte rovnou v jejím souhrnu
 - Relaci přejmenujete a poznámku změníte i bez připojení
 - Když vám nepřijde ověřovací e-mail, aplikace vám to řekne a nechá vás ho poslat znovu
+- Aplikace se otevírá rychleji
+- Aplikace už nehlásí, že jste offline, když připojení funguje
+- Právní dokumenty se otevírají česky
 - Opravili jsme pád aplikace, ke kterému mohlo dojít po klepnutí na tlačítko
