@@ -61,9 +61,27 @@ if (gradleProperty('patchedArtifacts.forceBuildFromSource', 'false') == 'true') 
     return
 }
 
+// Windows cannot exec a .sh. Use the bash that ships with Git for Windows, because a bare `bash`
+// there is often missing from PATH or is WSL's.
+def shellPrefix = { ->
+    if (!System.getProperty('os.name').startsWith('Windows')) {
+        return []
+    }
+    // --exec-path prints <git root>/mingw64/libexec/git-core.
+    def execPath = runCommand(['git', '--exec-path'])
+    if (execPath.exitCode == 0 && execPath.output) {
+        def gitBash = new File(execPath.output, '../../../bin/bash.exe')
+        if (gitBash.isFile()) {
+            return [gitBash.canonicalPath]
+        }
+    }
+    return ['bash']
+}
+
 // The same script the publish workflow uses, so the version this build asks for and the version
 // that gets published can never drift apart.
-def versionResult = runCommand([new File(repoRootDir, 'scripts/getPatchedReactNativeVersion.sh').absolutePath])
+def versionScript = new File(repoRootDir, 'scripts/getPatchedReactNativeVersion.sh').absolutePath
+def versionResult = runCommand(shellPrefix() + versionScript)
 if (versionResult.exitCode != 0 || !versionResult.output) {
     throw new GradleException(
             'patchedArtifacts: scripts/getPatchedReactNativeVersion.sh failed, so we cannot tell ' +

@@ -23,7 +23,8 @@ if [ ! -f "$REACT_NATIVE_PACKAGE_JSON" ]; then
   exit 1
 fi
 
-REACT_NATIVE_VERSION="$(node --print "require('$REACT_NATIVE_PACKAGE_JSON').version")"
+# A relative require: node on Windows cannot open the /c/... path Git Bash puts in $SCRIPT_DIR.
+REACT_NATIVE_VERSION="$(cd "$SCRIPT_DIR/.." && node --print "require('./node_modules/react-native/package.json').version")"
 readonly REACT_NATIVE_VERSION
 
 PATCHES_HASH="$("$SCRIPT_DIR/computeReactNativePatchesHash.sh")"
