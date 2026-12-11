@@ -2057,9 +2057,7 @@ async function cmdDistribute(appId) {
     return;
   }
   for (const {group} of todo) {
-    await api('POST', `/v1/betaGroups/${group.id}/relationships/builds`, {
-      data: [{type: 'builds', id: build.id}],
-    });
+    await assignBuildToGroup(group, build);
     L(`Assigned ${build.attributes.version} to "${group.attributes.name}" ✓`);
   }
 }
@@ -2095,6 +2093,35 @@ const sleep = ms =>
   new Promise(resolve => {
     setTimeout(resolve, ms);
   });
+
+// A build App Store Connect has only just listed as VALID can still be unknown
+// to the beta-group endpoint. On 1.0.3-20 the assignment two seconds after
+// build-status saw VALID got 404 "There is no resource of type 'builds'" for
+// the very id the list had returned, and the job's retry spent half an hour
+// rebuilding the app to get past it. Wait that out here instead.
+const ASSIGN_RETRY_STATUSES = /^HTTP (404|422) /;
+const ASSIGN_ATTEMPTS = 10;
+
+async function assignBuildToGroup(group, build) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await api('POST', `/v1/betaGroups/${group.id}/relationships/builds`, {
+        data: [{type: 'builds', id: build.id}],
+      });
+      return;
+    } catch (e) {
+      const message = String(e?.message ?? e);
+      if (attempt >= ASSIGN_ATTEMPTS || !ASSIGN_RETRY_STATUSES.test(message))
+        throw e;
+      L(
+        `  ${group.attributes.name}: ${message.split('\n')[0]}; ` +
+          `build not assignable yet, retrying in ${BUILD_POLL_INTERVAL_MS / 1000}s ` +
+          `(${attempt}/${ASSIGN_ATTEMPTS})`,
+      );
+      await sleep(BUILD_POLL_INTERVAL_MS);
+    }
+  }
+}
 
 async function findBuild(appId, version) {
   const res = await api(
