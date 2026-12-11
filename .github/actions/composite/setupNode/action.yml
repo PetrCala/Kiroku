@@ -13,15 +13,16 @@ runs:
       shell: bash
       run: jq 'del(.version, .packages[""].version)' package-lock.json > normalized-package-lock.json
 
+    # No `cache: npm` here. That caches npm's download folder (~600 MB per OS) under the same
+    # lockfile hash as node_modules below, so it only hit when node_modules hit as well. It cost
+    # a restore on every run and room in the 10 GB of cache the repository gets.
     - uses: actions/setup-node@v5
       with:
         node-version-file: '.nvmrc'
-        cache: 'npm'
-        cache-dependency-path: normalized-package-lock.json
 
-    - name: Cache node_modules
+    - name: Restore node_modules
       id: node-modules-cache
-      uses: actions/cache@v5
+      uses: actions/cache/restore@v5
       with:
         path: node_modules
         key: ${{ runner.os }}-node-modules-${{ hashFiles('normalized-package-lock.json', 'patches/**') }}
@@ -33,3 +34,18 @@ runs:
         timeout_minutes: 30
         max_attempts: 3
         command: npm ci
+
+    # Saved here, straight after the install, and not in a post-job step: by the end of a native
+    # build node_modules also holds the libraries' build outputs, which once made this cache
+    # 5.6 GB instead of ~700 MB.
+    #
+    # Saved only on the default branch. A cache saved by a pull request or a deploy branch can be
+    # read by that pull request or branch alone, so those saves cost minutes at the end of the
+    # job and evicted the caches every run shares. The warm-up jobs in preDeploy.yml are what
+    # save it for both runner operating systems.
+    - name: Save node_modules
+      if: steps.node-modules-cache.outputs.cache-hit != 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      uses: actions/cache/save@v5
+      with:
+        path: node_modules
+        key: ${{ steps.node-modules-cache.outputs.cache-primary-key }}

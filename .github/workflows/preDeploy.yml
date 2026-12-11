@@ -16,11 +16,71 @@ jobs:
   test:
     uses: ./.github/workflows/test.yml
 
+  # A pull request or deploy run can read a cache only if a run on the default branch saved it.
+  # These two jobs are that run: they keep setupNode and the Pods restore in testBuild.yml and
+  # platformDeploy.yml hitting.
   warmMacosCache:
-    name: Seed macOS node_modules cache
-    runs-on: macos-26
+    name: Seed macOS node_modules and Pods caches
+    # The same image and Xcode as the iOS jobs in testBuild.yml and platformDeploy.yml, which
+    # restore what this job saves. Move this job in the same pull request as those two.
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/composite/setupNode
+
+      # Same paths and key as the Pods steps in testBuild.yml and platformDeploy.yml.
+      # lookup-only: this job needs to know the cache exists, not to download it.
+      - name: Check for a Pods cache
+        id: pods-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ios/Pods
+            ios/build/generated
+          key: ${{ runner.os }}-pods-cache-${{ hashFiles('ios/Podfile.lock', 'firebase.json', 'normalized-package-lock.json') }}
+          lookup-only: true
+
+      - name: Setup Ruby
+        if: steps.pods-cache.outputs.cache-hit != 'true'
+        uses: ruby/setup-ruby@v1.348.0
+        with:
+          bundler-cache: true
+
+      # A failed warm-up must not report the master pipeline as broken (failureNotifier.yml
+      # announces any failed job here), so a pod install that still fails after its retries
+      # skips the save and leaves the next build to install pods itself.
+      - name: Install cocoapods
+        id: pod-install
+        if: steps.pods-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+        with:
+          timeout_minutes: 10
+          max_attempts: 5
+          command: cd ios && bundle exec pod install
+
+      - name: Save Pods cache
+        if: steps.pods-cache.outputs.cache-hit != 'true' && steps.pod-install.outcome == 'success'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ios/Pods
+            ios/build/generated
+          key: ${{ steps.pods-cache.outputs.cache-primary-key }}
+
+  warmLinuxCache:
+    name: Seed Linux node_modules cache
+    # The same named image as the Android jobs in testBuild.yml and platformDeploy.yml, which
+    # restore what this job saves. The cache key holds the operating system but not the
+    # image, and a node_modules installed on a newer image can carry binaries an older one
+    # can't load. Move this job in the same pull request as those two.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
       - uses: ./.github/actions/composite/setupNode
 
   confirmPassingBuild:

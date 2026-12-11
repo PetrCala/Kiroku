@@ -113,8 +113,12 @@ jobs:
       - name: Set REACT_NATIVE_DOWNLOADS_DIR
         run: echo "REACT_NATIVE_DOWNLOADS_DIR=$HOME/.rn-downloads" >> "$GITHUB_ENV"
 
-      - name: Cache Gradle and React Native downloads (Boost, etc.)
-        uses: actions/cache@v5
+      # Restore only; the matching save is the last step of this job. platformDeploy.yml uses
+      # the same key shape, but it runs on the deploy branches, whose caches a pull request
+      # can't read, so it does not seed this one.
+      - name: Restore Gradle and React Native downloads (Boost, etc.)
+        id: gradle-cache
+        uses: actions/cache/restore@v5
         with:
           path: |
             ~/.gradle/caches
@@ -122,8 +126,7 @@ jobs:
             ~/.rn-downloads
           # normalized-package-lock.json is written by setupNode (above); it strips the
           # version fields npm rewrites on every release bump so the key doesn't miss
-          # on a version-only change. Same key shape as platformDeploy.yml's Android
-          # job, so a build on either workflow can seed the other's cache.
+          # on a version-only change.
           key: ${{ runner.os }}-android-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'normalized-package-lock.json', 'patches/**') }}
           restore-keys: |
             ${{ runner.os }}-android-gradle-
@@ -165,6 +168,20 @@ jobs:
           name: android
           path: ./android_paths.json
 
+      # A label-triggered run is scoped to its pull request: a cache it saved could be read
+      # only by later runs of that same pull request, and saving took one to four minutes
+      # before the download link was posted. So only a run on the default branch saves (a
+      # manual dispatch from it), which is the one scope every pull request restores from.
+      - name: Save Gradle and React Native downloads
+        if: steps.gradle-cache.outputs.cache-hit != 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.rn-downloads
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+
   iOS:
     name: Build and deploy iOS for testing
     if: ${{ github.event_name == 'workflow_dispatch' || contains(fromJson('["Ready To Build", "Ready To Build - iOS"]'), github.event.label.name) }}
@@ -196,8 +213,11 @@ jobs:
         with:
           bundler-cache: true
 
-      - name: Cache Pod dependencies
-        uses: actions/cache@v5
+      # Restore only. The cache is saved on the default branch by the macOS warm-up job in
+      # preDeploy.yml; one saved here would be scoped to this pull request and unreadable
+      # by any other.
+      - name: Restore Pod dependencies
+        uses: actions/cache/restore@v5
         id: pods-cache
         with:
           path: |
