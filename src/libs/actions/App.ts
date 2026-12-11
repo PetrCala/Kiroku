@@ -49,7 +49,16 @@ Onyx.connect({
 let preferredLocale: string | undefined;
 Onyx.connect({
   key: ONYXKEYS.NVP_PREFERRED_LOCALE,
-  callback: val => (preferredLocale = val),
+  callback: val => {
+    preferredLocale = val;
+    if (!val) {
+      return;
+    }
+    // react-native-calendars reads its day names from a global while rendering,
+    // so it has to be set before a calendar mounts. An effect in the calendar
+    // is too late: after a cold start the weekday row stayed in English.
+    setCalendarLocale(val);
+  },
 });
 
 /**
@@ -115,9 +124,8 @@ function setLocale(locale: Locale) {
   // Onyx merge below triggers the locale-driven re-render. The library reads
   // its day-name row from this global at render time (not from a prop), so
   // setting it here means the calendar renders the new locale on the very next
-  // render — no remount, no one-frame-stale flash. The per-screen effect in the
-  // calendar views still covers the cold-start path (locale hydrated from Onyx
-  // without going through this action).
+  // render: no remount, no one-frame-stale flash. The Onyx subscription above
+  // covers a locale that arrives without going through this action.
   setCalendarLocale(locale);
 
   // If user is not signed in, change just locally.
