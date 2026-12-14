@@ -40,12 +40,13 @@
  *   --help, -h       show this help
  *
  * Auth, the first one that applies:
- *   CRASHLYTICS_ACCESS_TOKEN   an OAuth access token. If the variable is
- *                              defined it is the only auth tried, so an empty
- *                              one is an error.
- *   CRASHLYTICS_KEY_JSON       path to a service account key, for unattended
- *                              jobs. When only <path>.gpg exists it is
- *                              decrypted in memory with LARGE_SECRET_PASSPHRASE.
+ *   CRASHLYTICS_ACCESS_TOKEN   an OAuth access token, what CI jobs pass (from
+ *                              Workload Identity Federation, no key). If the
+ *                              variable is defined it is the only auth tried,
+ *                              so an empty one is an error.
+ *   CRASHLYTICS_KEY_JSON       path to a service account key. When only
+ *                              <path>.gpg exists it is decrypted in memory
+ *                              with LARGE_SECRET_PASSPHRASE.
  *   the `firebase` CLI login   used when both are undefined and `CI` is not
  *                              set. Run `firebase login` once.
  *

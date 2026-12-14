@@ -69,17 +69,17 @@ On a developer machine the script uses the `firebase` CLI login (`firebase login
 
 That login can also write to the project. The script never does, but an unattended job should hold a read-only credential. It takes either:
 
-- `CRASHLYTICS_KEY_JSON`, the path to a service account key. When only `<path>.gpg` exists it is decrypted in memory with `LARGE_SECRET_PASSPHRASE`.
-- `CRASHLYTICS_ACCESS_TOKEN`, an access token made elsewhere.
+- `CRASHLYTICS_ACCESS_TOKEN`, an access token made elsewhere. CI jobs get one through Workload Identity Federation, with no key.
+- `CRASHLYTICS_KEY_JSON`, the path to a service account key. When only `<path>.gpg` exists it is decrypted in memory with `LARGE_SECRET_PASSPHRASE`. Nothing in CI uses it any more.
 
 The script never falls back to the CLI login in a job: it stops if either variable is defined but empty, or if `CI` is set and neither is.
 
 ### One-time setup for the rollout bumper
 
-The bumper and the production deploy point `CRASHLYTICS_KEY_JSON` at the fastlane key they already use for Play (`android/app/android-fastlane-json-key.json`), so there is no new account, key or secret. That account needs one role on `alcohol-tracker-db`, where the Crashlytics API is already enabled. Its email is the key's `client_email`, which every bumper run also prints after "Signed in as".
+The bumper and the production deploy sign in as the account they already use for Play, `fastlane-kiroku@alcohol-tracker-db.iam.gserviceaccount.com`, through Workload Identity Federation. One access token, with the `androidpublisher` and `cloud-platform` scopes, goes to `play.mjs` as `PLAY_ACCESS_TOKEN` and to this script as `CRASHLYTICS_ACCESS_TOKEN`, so there is no new account, key or secret. That account needs one role on `alcohol-tracker-db`, where the Crashlytics API is already enabled:
 
 ```bash
-gcloud projects add-iam-policy-binding alcohol-tracker-db --member="serviceAccount:<client_email>" --role="roles/firebasecrashlytics.viewer" --condition=None
+gcloud projects add-iam-policy-binding alcohol-tracker-db --member="serviceAccount:fastlane-kiroku@alcohol-tracker-db.iam.gserviceaccount.com" --role="roles/firebasecrashlytics.viewer" --condition=None
 ```
 
 In the console that is **IAM & Admin → IAM → Grant access**, role **Firebase Crashlytics Viewer**. The role also allows reading the project's Cloud Logging views.

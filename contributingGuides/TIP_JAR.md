@@ -293,10 +293,13 @@ node scripts/play.mjs tips          # dry run: prints the plan and the prices
 node scripts/play.mjs tips --yes    # creates and activates
 ```
 
-It prompts for `LARGE_SECRET_PASSPHRASE` (hidden) to decrypt the service
-account key in memory, unless the variable is already set. Idempotent: an
-existing product is never repriced, only given missing listings and an
-activated purchase option.
+It signs in as the fastlane service account through your gcloud login, or
+with `PLAY_ACCESS_TOKEN` when that is set (see "Play access without a key" in
+[DEPLOYING.md](philosophies/DEPLOYING.md#play-access-without-a-key)). Until
+the account's key is deleted, it can use that instead, decrypted in memory
+after a prompt for `LARGE_SECRET_PASSPHRASE` (hidden) unless that is set.
+Idempotent: an existing product is never repriced, only given missing listings
+and an activated purchase option.
 
 What it creates, per tip, through the one-time products API
 (`monetization.onetimeproducts`):

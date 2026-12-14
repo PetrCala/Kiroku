@@ -87,10 +87,6 @@ const CONST = {
   CURRENT_TERMS_VERSION: 1,
   GITHUB_RELEASE_URL:
     'https://api.github.com/repos/PetrCala/Kiroku/releases/latest',
-  ADMIN_SDK: {
-    DEV: 'kiroku-admin-sdk-dev',
-    PROD: 'kiroku-admin-sdk-prod',
-  },
   API_REQUEST_TYPE: {
     READ: 'read',
     WRITE: 'write',

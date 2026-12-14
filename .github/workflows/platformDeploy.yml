@@ -46,6 +46,11 @@ jobs:
   android:
     # WARNING: getDeployPullRequestList depends on this job name. do not change job name without adjusting that action accordingly
     name: Build and deploy Android
+    permissions:
+      contents: write
+      packages: read
+      # Signs in to Google Play as fastlane-kiroku through Workload Identity Federation.
+      id-token: write
     # The image is named on purpose, as xcode-27 is on the iOS job, so that it changes in a
     # pull request and not when GitHub repoints ubuntu-latest. That label now means 26.04,
     # where "Setup Ruby" can't pass: ruby/ruby-builder builds only the newer patch releases
@@ -107,11 +112,6 @@ jobs:
         env:
           LARGE_SECRET_PASSPHRASE: ${{ secrets.LARGE_SECRET_PASSPHRASE }}
 
-      - name: Decrypt json key
-        run: cd android/app && gpg --quiet --batch --yes --decrypt --passphrase="$LARGE_SECRET_PASSPHRASE" --output android-fastlane-json-key.json android-fastlane-json-key.json.gpg
-        env:
-          LARGE_SECRET_PASSPHRASE: ${{ secrets.LARGE_SECRET_PASSPHRASE }}
-
       - name: Create the .env files
         run: |
           echo "${{ secrets.STAGING_ENV_FILE }}" > .env.staging
@@ -144,6 +144,25 @@ jobs:
           # builds here, not in the upload step below.
           GITHUB_TOKEN: ${{ github.token }}
 
+      # No key: the steps below act as the fastlane-kiroku service account through
+      # Workload Identity Federation. After the build, so the build never sees
+      # the credentials and the hour-long access token is fresh. play.mjs and
+      # crashlytics.mjs read the access token (androidpublisher for Play,
+      # cloud-platform for Crashlytics); fastlane reads the credentials file the
+      # action exports as GOOGLE_APPLICATION_CREDENTIALS, which renews itself, so
+      # retried uploads outlive the token.
+      - name: Authenticate to Google Cloud
+        id: google
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_FASTLANE_SA }}
+          token_format: access_token
+          access_token_scopes: |-
+            https://www.googleapis.com/auth/androidpublisher
+            https://www.googleapis.com/auth/cloud-platform
+          create_credentials_file: true
+
       # Like Expensify's deploy: finish the staged rollout still in progress on
       # Play production before the lane below starts the next one at 1%, so no
       # release is left serving only a slice of users. Crashlytics is asked
@@ -155,7 +174,7 @@ jobs:
       #
       # The deploy goes on whatever the answer: the lane below replaces a rollout
       # that was left. A halted rollout is left alone and none in progress is a
-      # no-op. These steps use the key decrypted above.
+      # no-op. These steps use the access token from the step above.
       - name: Find the previous Play production rollout
         id: previousRollout
         if: ${{ inputs.SHOULD_DEPLOY_PRODUCTION }}
@@ -172,6 +191,8 @@ jobs:
             echo "VERSION=$(jq -r '.version // .versionCode' "$rollout")"
             echo "SHARE=$(jq -r '(.userFraction // 0) * 100 | round' "$rollout")"
           } >> "$GITHUB_OUTPUT"
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
 
       # Never fails the deploy: without a verdict the rollout is completed.
       - name: Ask Crashlytics whether the previous rollout may complete
@@ -205,13 +226,14 @@ jobs:
           CODE: ${{ steps.previousRollout.outputs.CODE }}
           VERSION: ${{ steps.previousRollout.outputs.VERSION }}
           SHARE: ${{ steps.previousRollout.outputs.SHARE }}
-          CRASHLYTICS_KEY_JSON: android/app/android-fastlane-json-key.json
+          CRASHLYTICS_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
 
       - name: Complete the previous Play production rollout
         if: ${{ steps.previousRollout.outputs.CODE != '' && steps.rolloutGate.outputs.VERDICT != 'block' }}
         run: node scripts/play.mjs ramp --complete --version-code "$CODE" --yes
         env:
           CODE: ${{ steps.previousRollout.outputs.CODE }}
+          PLAY_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
 
       # The bumper's title, so a later night comments on this issue instead of
       # opening a second one. The report names Crashlytics issues by id and link
