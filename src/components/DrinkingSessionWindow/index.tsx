@@ -310,11 +310,15 @@ function DrinkingSessionWindow({
         />
         <SessionTabs activeTab={activeTab} onTabPress={setActiveTab} />
         {/* The first tab stays mounted while the other one shows, so the
-            drink list keeps its place and an undo offer keeps its clock. */}
+            drink list keeps its place and an undo offer keeps its clock.
+            Not `display: none`: on iOS that kills the wheel's and the drink
+            rows' drag gestures for good. */}
         <View
+          aria-hidden={activeTab !== CONST.SESSION.SCREEN_TABS.ADD}
           style={[
             styles.flex1,
-            activeTab !== CONST.SESSION.SCREEN_TABS.ADD && styles.dNone,
+            activeTab !== CONST.SESSION.SCREEN_TABS.ADD &&
+              styles.sessionTabPanelHidden,
           ]}
           testID="session-add-tab">
           {/* The offer to undo a removal floats over the totals: clear of

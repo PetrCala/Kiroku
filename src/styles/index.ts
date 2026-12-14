@@ -34,6 +34,7 @@ import getPopOverVerticalOffset from './utils/getPopOverVerticalOffset';
 import overflow from './utils/overflow';
 import pointerEventsAuto from './utils/pointerEventsAuto';
 import pointerEventsBoxNone from './utils/pointerEventsBoxNone';
+import hiddenKeepingGestures from './utils/hiddenKeepingGestures';
 import pointerEventsNone from './utils/pointerEventsNone';
 import positioning from './utils/positioning';
 import sizing from './utils/sizing';
@@ -1503,6 +1504,12 @@ const styles = (theme: ThemeColors) =>
 
     sessionTabTextActive: {
       color: theme.text,
+    },
+
+    // A tab's content while the other tab shows. It stays mounted, and its
+    // drag gestures have to work when it comes back.
+    sessionTabPanelHidden: {
+      ...hiddenKeepingGestures,
     },
 
     // Where drinks are logged on the session screen: a wheel that picks the
