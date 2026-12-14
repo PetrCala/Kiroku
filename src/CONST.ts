@@ -1240,6 +1240,9 @@ const CONST = {
     // to catch a slip, short enough that it cannot be mistaken for a
     // permanent control.
     UNDO_WINDOW_MS: 5000,
+    // How many of the newest drinks the session screen keeps in sight. The
+    // rest of the session is one tap away, behind the strip's "All".
+    LAST_DRINKS_SHOWN: 3,
     // How many minutes back the capture UI offers for a retro-add ("this beer
     // was 20 minutes ago"). 0 is "just now"; anything else goes in through the
     // per-entry edit.

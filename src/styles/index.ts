@@ -1701,6 +1701,61 @@ const styles = (theme: ThemeColors) =>
       fontVariant: ['tabular-nums'],
     },
 
+    // The newest drinks on the session screen: a card under the totals with
+    // a label, a way into the whole session, and a row per drink.
+    sessionDrinkStrip: {
+      marginTop: 8,
+      marginHorizontal: 12,
+      marginBottom: 8,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: theme.border,
+      overflow: 'hidden',
+    },
+
+    sessionDrinkStripHeader: {
+      minHeight: 44,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingLeft: 16,
+      paddingRight: 6,
+    },
+
+    sessionDrinkStripLabel: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeSmall,
+      lineHeight: 14,
+      letterSpacing: 0.8,
+      textTransform: 'uppercase',
+      color: theme.textSupporting,
+    },
+
+    sessionDrinkStripDoor: {
+      height: 40,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
+      paddingLeft: 10,
+      paddingRight: 6,
+      borderRadius: 10,
+    },
+
+    sessionDrinkStripDoorText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeLabel,
+      color: theme.text,
+      fontVariant: ['tabular-nums'],
+    },
+
+    sessionDrinkStripHint: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE,
+      fontSize: variables.fontSizeLabel,
+      color: theme.textSupporting,
+      paddingHorizontal: 16,
+      paddingBottom: 14,
+    },
+
     // One drink in the session screen's list: when, what, and a way in.
     sessionDrinkRow: {
       minHeight: 52,

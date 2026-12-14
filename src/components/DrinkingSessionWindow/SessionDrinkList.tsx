@@ -2,34 +2,25 @@ import React, {useState} from 'react';
 import {View} from 'react-native';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
+import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
-import {findDrinkNameTranslationKey} from '@libs/DataHandling';
-import DateUtils from '@libs/DateUtils';
-import DrinkData from '@libs/DrinkData';
-import {getServingLabelParams} from '@libs/SessionCapture';
-import {
-  getEntryServing,
-  getSessionEntries,
-  hasCustomServing,
-} from '@libs/SessionEntries';
+import {getSessionEntries} from '@libs/SessionEntries';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
 import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
-import type {TranslationPaths} from '@src/languages/types';
 import type {DrinkingSession} from '@src/types/onyx';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
 import DrinkSheet from './DrinkSheet';
-import SwipeToRemoveRow from './SwipeToRemoveRow';
+import SessionDrinkRow from './SessionDrinkRow';
+import SessionDrinksSheet from './SessionDrinksSheet';
 
-const ROW_ICON_SIZE = 22;
-const ROW_ICON_SIZE_SMALL = 18;
 const CHEVRON_SIZE = 16;
 
 type SessionDrinkListProps = {
-  /** The session whose drinks to list */
+  /** The session whose drinks to show */
   session: DrinkingSession;
 
   /** The drink to draw attention to as its row appears: the one just added */
@@ -37,34 +28,15 @@ type SessionDrinkListProps = {
 
   /** Called with a drink right after it was removed, to offer the undo */
   onDrinkRemoved?: (entry: SessionEntryWithId) => void;
+
+  /** How many of the newest drinks stay in sight */
+  visibleCount?: number;
 };
 
 /**
- * The translation key naming where an entry was logged, or `null` for the
- * ordinary phone case. A drink logged on the watch or from the lock screen is
- * worth pointing out; one logged in the app the user is holding is not.
- */
-function sourceLabelKey(
-  source: SessionEntryWithId['source'],
-): TranslationPaths | null {
-  switch (source) {
-    case CONST.SESSION.ENTRY_SOURCE.WATCH:
-      return 'liveSessionScreen.source.watch';
-    case CONST.SESSION.ENTRY_SOURCE.LIVE_ACTIVITY:
-      return 'liveSessionScreen.source.liveActivity';
-    case CONST.SESSION.ENTRY_SOURCE.WEB:
-      return 'liveSessionScreen.source.web';
-    case CONST.SESSION.ENTRY_SOURCE.PHONE:
-      // The unremarkable case: the user logged it in the app they are holding.
-      return null;
-    default:
-      return null;
-  }
-}
-
-/**
- * Every drink in the session, in the order it happened, newest at the bottom
- * where the buttons that add them are.
+ * The session's newest drinks, oldest of them first, as a short strip that
+ * never grows: the screen's room belongs to adding drinks. The rest of the
+ * session is behind "All", which opens every drink in a sheet.
  *
  * A row says what the drink was and when. Tapping it opens the one sheet with
  * everything else about that drink (`DrinkSheet`); swiping it left removes it
@@ -75,6 +47,7 @@ function SessionDrinkList({
   session,
   highlightedEntryId,
   onDrinkRemoved,
+  visibleCount = CONST.SESSION.LAST_DRINKS_SHOWN,
 }: SessionDrinkListProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
@@ -85,8 +58,19 @@ function SessionDrinkList({
     entryId: SessionEntryId | null;
     isVisible: boolean;
   }>({entryId: null, isVisible: false});
+  const [isAllVisible, setIsAllVisible] = useState(false);
+  // A drink picked from the whole session opens once that sheet is gone: two
+  // sheets do not share the screen.
+  const [pendingEntryId, setPendingEntryId] = useState<SessionEntryId | null>(
+    null,
+  );
 
   const entries = getSessionEntries(session);
+  const shownEntries = entries.slice(-visibleCount);
+  const hasMore = entries.length > shownEntries.length;
+  // What "All" counts is drinks, as the totals above it do: a row can stand
+  // for more than one.
+  const drinkCount = entries.reduce((sum, entry) => sum + entry.count, 0);
   const timezone = session.timezone ?? CONST.DEFAULT_TIME_ZONE.selected;
   const sheetEntry = entries.find(entry => entry.id === sheet.entryId);
 
@@ -98,94 +82,74 @@ function SessionDrinkList({
     onDrinkRemoved?.(entry);
   };
 
+  const openPendingDrink = () => {
+    if (!pendingEntryId) {
+      return;
+    }
+    setSheet({entryId: pendingEntryId, isVisible: true});
+    setPendingEntryId(null);
+  };
+
   return (
-    <View style={[styles.w100, styles.pv2]}>
+    <View style={styles.sessionDrinkStrip} testID="session-drink-strip">
+      <View style={styles.sessionDrinkStripHeader}>
+        <Text style={styles.sessionDrinkStripLabel}>
+          {translate('liveSessionScreen.lastDrinks')}
+        </Text>
+        {!!hasMore && (
+          <PressableWithFeedback
+            accessibilityLabel={translate(
+              'liveSessionScreen.showAllDrinksLabel',
+              {count: drinkCount},
+            )}
+            accessibilityRole={CONST.ROLE.BUTTON}
+            onPress={() => setIsAllVisible(true)}
+            style={styles.sessionDrinkStripDoor}
+            testID="session-drinks-door">
+            <Text style={styles.sessionDrinkStripDoorText}>
+              {translate('liveSessionScreen.showAllDrinks', {
+                count: drinkCount,
+              })}
+            </Text>
+            <Icon
+              src={KirokuIcons.ArrowRight}
+              fill={theme.icon}
+              width={CHEVRON_SIZE}
+              height={CHEVRON_SIZE}
+            />
+          </PressableWithFeedback>
+        )}
+      </View>
       {entries.length === 0 ? (
         <Text
           testID="session-timeline-empty"
-          style={[
-            styles.textSupporting,
-            styles.textAlignCenter,
-            styles.ph5,
-            styles.pv5,
-          ]}>
-          {translate('liveSessionScreen.noDrinksYet')}
+          style={styles.sessionDrinkStripHint}>
+          {translate('liveSessionScreen.drinksShowUpHere')}
         </Text>
       ) : (
-        entries.map(entry => {
-          const drinkName = translate(findDrinkNameTranslationKey(entry.key));
-          const time = DateUtils.getLocalizedTime(entry.ts, timezone);
-          const serving = getEntryServing(entry);
-          const labelKey = sourceLabelKey(entry.source);
-          const icon = DrinkData.find(drink => drink.key === entry.key)?.icon;
-          const iconSize =
-            entry.key === CONST.DRINKS.KEYS.SMALL_BEER
-              ? ROW_ICON_SIZE_SMALL
-              : ROW_ICON_SIZE;
-          // The serving is shown only when the drink names one of its own:
-          // the default is what a reader already assumes.
-          const details = [
-            serving && hasCustomServing(entry)
-              ? translate(
-                  'liveSessionScreen.serving',
-                  getServingLabelParams(serving),
-                )
-              : null,
-            labelKey ? translate(labelKey) : null,
-          ].filter((detail): detail is string => !!detail);
-
-          return (
-            <SwipeToRemoveRow
-              key={entry.id}
-              accessibilityLabel={translate('liveSessionScreen.entryLabel', {
-                drink: drinkName,
-                time,
-              })}
-              removeLabel={translate('common.remove')}
-              onPress={() => setSheet({entryId: entry.id, isVisible: true})}
-              onRemove={() => removeDrink(entry)}
-              shouldFlash={entry.id === highlightedEntryId}
-              style={styles.sessionDrinkRow}
-              testID={`timeline-entry-${entry.id}`}>
-              <Text style={styles.sessionDrinkRowTime}>{time}</Text>
-              <View style={styles.sessionDrinkRowIcon}>
-                {!!icon && (
-                  <Icon
-                    fill={theme.text}
-                    src={icon}
-                    height={iconSize}
-                    width={iconSize}
-                  />
-                )}
-              </View>
-              <View style={styles.flex1}>
-                <Text style={styles.sessionDrinkRowName} numberOfLines={1}>
-                  {drinkName}
-                  {entry.count > 1
-                    ? ` ${translate('liveSessionScreen.entryMultiplier', {
-                        count: entry.count,
-                      })}`
-                    : ''}
-                </Text>
-                {details.length > 0 && (
-                  <Text
-                    testID={`timeline-details-${entry.id}`}
-                    style={styles.sessionDrinkRowDetail}
-                    numberOfLines={1}>
-                    {details.join(' · ')}
-                  </Text>
-                )}
-              </View>
-              <Icon
-                src={KirokuIcons.ArrowRight}
-                fill={theme.icon}
-                width={CHEVRON_SIZE}
-                height={CHEVRON_SIZE}
-              />
-            </SwipeToRemoveRow>
-          );
-        })
+        shownEntries.map(entry => (
+          <SessionDrinkRow
+            key={entry.id}
+            entry={entry}
+            timezone={timezone}
+            onPress={() => setSheet({entryId: entry.id, isVisible: true})}
+            onRemove={() => removeDrink(entry)}
+            shouldFlash={entry.id === highlightedEntryId}
+            testID={`timeline-entry-${entry.id}`}
+          />
+        ))
       )}
+      <SessionDrinksSheet
+        isVisible={isAllVisible}
+        entries={entries}
+        timezone={timezone}
+        onClose={() => setIsAllVisible(false)}
+        onDrinkPress={entry => {
+          setPendingEntryId(entry.id);
+          setIsAllVisible(false);
+        }}
+        onModalHide={openPendingDrink}
+      />
       <DrinkSheet
         isVisible={sheet.isVisible ? !!sheetEntry : false}
         entry={sheetEntry}
@@ -203,5 +167,4 @@ function SessionDrinkList({
 SessionDrinkList.displayName = 'SessionDrinkList';
 
 export default SessionDrinkList;
-export {sourceLabelKey};
 export type {SessionDrinkListProps};
