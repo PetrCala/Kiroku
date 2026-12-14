@@ -186,6 +186,68 @@ test.describe('session capture screen', () => {
     );
   });
 
+  test('keeps the last three drinks in sight, and the rest behind a door', async ({
+    authedPage,
+  }) => {
+    const errors = trackErrors(authedPage);
+    const homePage = new HomePage(authedPage);
+    const session = new SessionPage(authedPage);
+
+    await homePage.goto();
+    await expect(homePage.screen()).toBeVisible();
+    test.skip(
+      !(await hasE2EHooks(authedPage)),
+      'Needs a dev build (npm run web or a preview channel): the page hooks are __DEV__ only.',
+    );
+    await authedPage.evaluate(() => {
+      window.kirokuE2E?.setFeatureFlag('SESSIONS_V2_SCHEMA', true);
+    });
+
+    await session.startLiveSession();
+    const usualId = await session
+      .usualButtons()
+      .first()
+      .getAttribute('data-testid');
+    const drinkKey = (usualId ?? '').replace('add-drink-', '');
+
+    // Up to three drinks, every one is on the screen and there is no door.
+    await session.usualButton(drinkKey).click();
+    await session.sameAgainButton().click();
+    await session.sameAgainButton().click();
+    await expect(session.drinkRows()).toHaveCount(3);
+    await expect(session.drinksDoor()).toHaveCount(0);
+
+    // The fourth pushes the oldest out of sight and brings the door.
+    await session.sameAgainButton().click();
+    await expect(session.tally(drinkKey)).toHaveText('4');
+    await expect(session.drinkRows()).toHaveCount(3);
+    await expect(session.drinksDoor()).toHaveText('All 4');
+
+    // Behind it is the whole session. A drink picked there opens in its own
+    // sheet once the list has closed, and can be removed from it.
+    await session.drinksDoor().click();
+    await expect(session.drinksSheet()).toBeVisible();
+    await expect(session.drinksSheetRows()).toHaveCount(4);
+    await session.drinksSheetRows().first().click();
+    await expect(session.drinksSheet()).toBeHidden();
+    await expect(session.drinkSheet()).toBeVisible();
+    await session.drinkSheetRemoveButton().click();
+    await expect(session.drinkSheet()).toBeHidden();
+    await expect(session.tally(drinkKey)).toHaveText('3');
+    await expect(session.removedDrinkToast()).toBeVisible();
+
+    // Three drinks are left, so all of them show and the door is gone.
+    await expect(session.drinkRows()).toHaveCount(3);
+    await expect(session.drinksDoor()).toHaveCount(0);
+
+    await session.discardAndConfirm();
+    await expect(homePage.screen()).toBeVisible();
+
+    expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
+      [],
+    );
+  });
+
   test('opens a drink to change it, and removes one by swipe with an undo', async ({
     authedPage,
   }) => {

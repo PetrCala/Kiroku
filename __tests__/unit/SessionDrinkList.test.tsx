@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 
 /**
- * The session screen's drink list: every drink in the session, in the order
- * it happened, each row naming the drink it is about.
+ * The session screen's drink list: the newest drinks of the session, in the
+ * order they happened, each row naming the drink it is about, with the rest
+ * of the session behind a door.
  *
  * What this pins down is the thing entries buy over `drinks[timestamp]`
  * buckets. A bucket is a count with no identity, so the old UI could only say
@@ -142,6 +143,90 @@ jest.mock('@components/DrinkingSessionWindow/DrinkSheet', () => {
   };
 });
 
+// The door is an ordinary pressable; the real one reaches into hover and the
+// keyboard-shortcut stack.
+jest.mock('@components/Pressable', () => {
+  const {TouchableOpacity} = require('react-native') as {
+    TouchableOpacity: React.ComponentType<{
+      onPress?: () => void;
+      testID?: string;
+      accessibilityLabel?: string;
+      accessibilityRole?: string;
+      children?: React.ReactNode;
+    }>;
+  };
+  return {
+    __esModule: true,
+    PressableWithFeedback: ({
+      onPress,
+      testID,
+      accessibilityLabel,
+      children,
+    }: {
+      onPress?: () => void;
+      testID?: string;
+      accessibilityLabel?: string;
+      children?: React.ReactNode;
+    }) => (
+      <TouchableOpacity
+        accessibilityRole="button"
+        onPress={onPress}
+        testID={testID}
+        accessibilityLabel={accessibilityLabel}>
+        {children}
+      </TouchableOpacity>
+    ),
+  };
+});
+
+// The whole-session sheet is a modal. The list owes it every drink, and has
+// to wait for it to finish closing before it opens the drink picked in it,
+// so the stand-in lets a test say when that is.
+jest.mock('@components/DrinkingSessionWindow/SessionDrinksSheet', () => {
+  const {TouchableOpacity, View} = require('react-native') as {
+    TouchableOpacity: React.ComponentType<{
+      onPress?: () => void;
+      testID?: string;
+      accessibilityRole?: string;
+    }>;
+    View: React.ComponentType<{testID?: string; children?: React.ReactNode}>;
+  };
+  return {
+    __esModule: true,
+    default: ({
+      isVisible,
+      entries,
+      onDrinkPress,
+      onModalHide,
+    }: {
+      isVisible: boolean;
+      entries: Array<{id: string}>;
+      onDrinkPress: (entry: {id: string}) => void;
+      onModalHide?: () => void;
+    }) => (
+      <View>
+        {!!isVisible && (
+          <View testID="drinks-sheet">
+            {entries.map(entry => (
+              <TouchableOpacity
+                key={entry.id}
+                accessibilityRole="button"
+                testID={`drinks-sheet-entry-${entry.id}`}
+                onPress={() => onDrinkPress(entry)}
+              />
+            ))}
+          </View>
+        )}
+        <TouchableOpacity
+          accessibilityRole="button"
+          testID="drinks-sheet-hidden"
+          onPress={onModalHide}
+        />
+      </View>
+    ),
+  };
+});
+
 const UID = 'uid-A';
 // 2023-11-14 20:00 UTC, so the Prague wall clock is 21:00.
 const START = Date.UTC(2023, 10, 14, 20, 0, 0);
@@ -179,7 +264,7 @@ beforeEach(() => {
 });
 
 describe('SessionDrinkList', () => {
-  it('lists every live entry oldest first, whatever order the map is in', () => {
+  it('lists the entries oldest first, whatever order the map is in', () => {
     render(
       <SessionDrinkList
         session={session({
@@ -197,6 +282,106 @@ describe('SessionDrinkList', () => {
       'timeline-entry-middle',
       'timeline-entry-late',
     ]);
+  });
+
+  it('keeps only the newest three in sight, with a door that counts the whole session', () => {
+    render(
+      <SessionDrinkList
+        session={session({
+          first: drinkEntry(),
+          second: drinkEntry({ts: START + 60_000, count: 2}),
+          third: drinkEntry({ts: START + 120_000}),
+          fourth: drinkEntry({ts: START + 180_000}),
+          fifth: drinkEntry({ts: START + 240_000}),
+        })}
+      />,
+    );
+
+    const rowIds = screen
+      .getAllByTestId(/^timeline-entry-/)
+      .map(row => (row.props as {testID: string}).testID);
+    expect(rowIds).toEqual([
+      'timeline-entry-third',
+      'timeline-entry-fourth',
+      'timeline-entry-fifth',
+    ]);
+    // Six drinks in five rows: the door counts drinks, as the totals do.
+    expect(
+      screen.getByText('liveSessionScreen.showAllDrinks:{"count":6}'),
+    ).toBeTruthy();
+  });
+
+  it('shows as many rows as it is given room for', () => {
+    render(
+      <SessionDrinkList
+        session={session({
+          first: drinkEntry(),
+          second: drinkEntry({ts: START + 60_000}),
+          third: drinkEntry({ts: START + 120_000}),
+        })}
+        visibleCount={2}
+      />,
+    );
+    expect(screen.queryByTestId('timeline-entry-first')).toBeNull();
+    expect(screen.getByTestId('timeline-entry-second')).toBeTruthy();
+    expect(screen.getByTestId('timeline-entry-third')).toBeTruthy();
+    expect(screen.getByTestId('session-drinks-door')).toBeTruthy();
+  });
+
+  it('has no door while every drink is in sight', () => {
+    render(
+      <SessionDrinkList
+        session={session({
+          first: drinkEntry(),
+          second: drinkEntry({ts: START + 60_000}),
+          third: drinkEntry({ts: START + 120_000}),
+        })}
+      />,
+    );
+    expect(screen.queryByTestId('session-drinks-door')).toBeNull();
+  });
+
+  it('opens a drink picked from the whole session once that sheet has gone', () => {
+    render(
+      <SessionDrinkList
+        session={session({
+          first: drinkEntry(),
+          second: drinkEntry({ts: START + 60_000}),
+          third: drinkEntry({ts: START + 120_000}),
+          fourth: drinkEntry({ts: START + 180_000}),
+        })}
+      />,
+    );
+    expect(screen.queryByTestId('drinks-sheet')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('session-drinks-door'));
+    // Every drink is in the sheet, the one the strip left out included.
+    expect(screen.getByTestId('drinks-sheet-entry-first')).toBeTruthy();
+    expect(screen.getByTestId('drinks-sheet-entry-fourth')).toBeTruthy();
+
+    fireEvent.press(screen.getByTestId('drinks-sheet-entry-first'));
+    // The whole-session sheet closes first. Two sheets never overlap.
+    expect(screen.queryByTestId('drinks-sheet')).toBeNull();
+    expect(screen.queryByTestId('sheet-first')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('drinks-sheet-hidden'));
+    expect(screen.getByTestId('sheet-first')).toBeTruthy();
+  });
+
+  it('opens nothing when the whole-session sheet is just closed', () => {
+    render(
+      <SessionDrinkList
+        session={session({
+          first: drinkEntry(),
+          second: drinkEntry({ts: START + 60_000}),
+          third: drinkEntry({ts: START + 120_000}),
+          fourth: drinkEntry({ts: START + 180_000}),
+        })}
+      />,
+    );
+    fireEvent.press(screen.getByTestId('session-drinks-door'));
+    fireEvent.press(screen.getByTestId('drinks-sheet-hidden'));
+    expect(screen.queryByTestId(/^sheet-/)).toBeNull();
   });
 
   it('leaves tombstones out, and says so when nothing is left', () => {
@@ -226,9 +411,9 @@ describe('SessionDrinkList', () => {
       />,
     );
     expect(
-      screen.getByTestId('timeline-details-fromWatch').props.children,
+      screen.getByTestId('details-timeline-entry-fromWatch').props.children,
     ).toBe('liveSessionScreen.source.watch');
-    expect(screen.queryByTestId('timeline-details-fromPhone')).toBeNull();
+    expect(screen.queryByTestId('details-timeline-entry-fromPhone')).toBeNull();
   });
 
   it('shows a serving the entry chose and hides one that is the default', () => {
@@ -244,7 +429,7 @@ describe('SessionDrinkList', () => {
     expect(
       screen.getByText('liveSessionScreen.serving:{"ml":400,"abv":7}'),
     ).toBeTruthy();
-    expect(screen.queryByTestId('timeline-details-plain')).toBeNull();
+    expect(screen.queryByTestId('details-timeline-entry-plain')).toBeNull();
   });
 
   it('shows how many drinks an entry stands for only when it is more than one', () => {

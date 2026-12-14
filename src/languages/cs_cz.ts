@@ -1657,7 +1657,12 @@ export default {
     drinksAutoSaved: 'Drinky se ukládají průběžně, jak je přidáváte.',
     discardingSession: ({discardWord}: DiscardSessionParams) =>
       `${discardWord} tuto relaci…`,
-    noDrinksYet: 'Zatím žádné drinky.',
+    lastDrinks: 'Poslední drinky',
+    drinksShowUpHere: 'Zatím nic. Vaše drinky se zobrazí tady.',
+    showAllDrinks: ({count}: EntryCountParams) => `Vše (${count})`,
+    showAllDrinksLabel: ({count}: EntryCountParams) =>
+      `Zobrazit všechny drinky (${count})`,
+    sessionDrinksTitle: 'Drinky v této relaci',
     entryMultiplier: ({count}: EntryCountParams) => `x${count}`,
     entryLabel: ({drink, time}: DrinkAtTimeParams) => `${drink} v ${time}`,
     removeDrink: 'Odebrat drink',
