@@ -17,10 +17,14 @@ name: Deploy web
 #   by the maintainer (or manual dispatch        `pr-<number>` on the dev site,
 #   with a PR number)                            URL commented on the PR
 #
-# Auth: a single Google service-account JSON in the FIREBASE_SERVICE_ACCOUNT
-# secret, granted Firebase Hosting Admin on BOTH Firebase projects
-# (alcohol-tracker-db and dev-alcohol-tracker-db). The firebase CLI reads it via
-# GOOGLE_APPLICATION_CREDENTIALS.
+# Auth: no key. The two deploy jobs sign in as the web-hosting-ci service
+# account (Firebase Hosting Admin on BOTH Firebase projects, alcohol-tracker-db
+# and dev-alcohol-tracker-db) through Workload Identity Federation, from the
+# repo Variables GCP_WIF_PROVIDER and GCP_WEB_HOSTING_SA. google-github-actions/auth
+# writes a short-lived credentials file and exports GOOGLE_APPLICATION_CREDENTIALS,
+# which the firebase CLI reads. Only those two jobs get id-token: write. The CLI
+# over WIF breaks on Node 22.23.0 and 24.17.0 (firebase-tools#10716); .nvmrc
+# picks the Node, so keep it off those two.
 #
 # After the preview channel deploys, a `playwright` job runs the web smoke suite
 # (e2e/web) against the preview URL. It needs two repo secrets holding a
@@ -65,6 +69,9 @@ jobs:
       live_check: ${{ steps.live_check.outcome }}
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -124,14 +131,14 @@ jobs:
         if: ${{ github.ref_name == 'staging' }}
         run: printf '%s' "$GITHUB_SHA" > dist/build-sha.txt
 
-      - name: Authenticate to Firebase
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+      # After the build, so nothing the build runs can read the credentials.
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_WEB_HOSTING_SA }}
 
       - name: Deploy to Firebase Hosting (live)
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
         # bunx instead of npx: installing firebase-tools (~1600 packages) is
         # several times faster through bun, and setupBun already put bun on
         # the runner.
@@ -178,6 +185,10 @@ jobs:
     name: Build and deploy web preview channel
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.label.name == 'Ready To Build - Web' && github.event.sender.login == 'PetrCala') }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
     outputs:
       preview-url: ${{ steps.preview.outputs.URL }}
       head-sha: ${{ github.event.pull_request.head.sha || steps.ref.outputs.REF }}
@@ -229,15 +240,16 @@ jobs:
       - name: Build web
         run: npm run build-web-dev
 
-      - name: Authenticate to Firebase
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+      # After the build, so the pull request's build scripts never see the
+      # credentials.
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_WEB_HOSTING_SA }}
 
       - name: Deploy preview channel
         id: preview
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
         run: |
           set -e
           bunx firebase-tools@13 hosting:channel:deploy "pr-${PULL_REQUEST_NUMBER}" \

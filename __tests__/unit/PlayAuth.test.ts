@@ -229,4 +229,12 @@ const hasPlainKey = existsSync(
     expect(r.stderr).toContain('Could not run gpg');
     expect(r.status).toBe(1);
   });
+
+  it('uses PLAY_ACCESS_TOKEN before gcloud, outside CI too', () => {
+    const r = rollout({PLAY_ACCESS_TOKEN: 'ya29.from-wif'});
+    expect(r.status).toBe(0);
+    expect(r.gcloud).toBeNull();
+    expect(r.calls.length).toBeGreaterThan(0);
+    expect(r.calls.every(c => c.auth === 'Bearer ya29.from-wif')).toBe(true);
+  });
 });
