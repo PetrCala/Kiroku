@@ -11,30 +11,43 @@ import {render, screen} from '@testing-library/react-native';
 import SessionSummaryRow, {
   countDrinksByType,
 } from '@components/DrinkingSessionWindow/SessionSummaryRow';
+import {getContrastRatio} from '@libs/Color';
 import {buildDrinkProfile} from '@libs/DrinkRanking';
+import {PALETTES} from '@libs/SessionColorPalettes';
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 
 // The row only needs style values to pass along. Some of its styles are
 // functions of a colour, so every key answers as both an object and a call.
+// The two that say what the units figure is drawn in answer for real.
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
   default: () =>
-    new Proxy(
-      {},
+    new Proxy<Record<string, unknown>>(
       {
-        get: (_target, key) =>
-          typeof key === 'string' && key.startsWith('Symbol')
-            ? undefined
-            : () => ({}),
+        sessionSummaryUnits: (color: string) => ({color}),
+        sessionSummaryUnitsFill: (color: string) => ({backgroundColor: color}),
+      },
+      {
+        get: (target, key) => {
+          if (typeof key === 'string' && key.startsWith('Symbol')) {
+            return undefined;
+          }
+          return target[String(key)] ?? (() => ({}));
+        },
       },
     ),
 }));
 
+jest.mock('@hooks/useStyleUtils', () => ({
+  __esModule: true,
+  default: () => ({getDerivedSwatchBorderStyle: () => ({})}),
+}));
+
 jest.mock('@hooks/useTheme', () => ({
   __esModule: true,
-  default: () => ({textSupporting: '#000000'}),
+  default: jest.fn(),
 }));
 
 jest.mock('@hooks/useLocalize', () => ({
@@ -62,6 +75,33 @@ jest.mock('@hooks/useDrinkProfile', () => ({
 const mockUseDrinkProfile = jest.requireMock<{default: jest.Mock}>(
   '@hooks/useDrinkProfile',
 ).default;
+
+const mockUseTheme = jest.requireMock<{default: jest.Mock}>(
+  '@hooks/useTheme',
+).default;
+
+// The themes themselves, for the inks the figure can be drawn in.
+type Theme = {textOnBrand: string; white: string; textSupporting: string};
+const lightTheme = jest.requireActual<{default: Theme}>(
+  '@styles/theme/themes/light',
+).default;
+const darkTheme = jest.requireActual<{default: Theme}>(
+  '@styles/theme/themes/dark',
+).default;
+
+/** Every colour of every preset, and some a user could pick for themselves. */
+const SCALE_COLORS = [
+  ...Object.values(PALETTES).flatMap(palette => [
+    palette.green,
+    palette.yellow,
+    palette.orange,
+    palette.red,
+  ]),
+  '#FFFFFF',
+  '#000000',
+  '#0D1117',
+  '#7F7F7F',
+];
 
 const UID = 'uid-A';
 // 2023-11-14 20:00 UTC, so the Prague wall clock is 21:00.
@@ -98,6 +138,7 @@ function session(entries: Record<string, SessionEntry>): DrinkingSession {
 beforeEach(() => {
   jest.clearAllMocks();
   mockUseDrinkProfile.mockReturnValue(buildDrinkProfile(undefined));
+  mockUseTheme.mockReturnValue(lightTheme);
 });
 
 describe('countDrinksByType', () => {
@@ -173,6 +214,53 @@ describe('SessionSummaryRow', () => {
       .getAllByTestId(/^session-tally-/)
       .map(node => (node.props as {testID: string}).testID);
     expect(order).toEqual(['session-tally-wine', 'session-tally-beer']);
+  });
+
+  describe.each([
+    ['light', lightTheme],
+    ['dark', darkTheme],
+  ])('the units figure in the %s theme', (_name, theme) => {
+    it.each(SCALE_COLORS)('reads on a scale colour of %s', unitsColor => {
+      mockUseTheme.mockReturnValue(theme);
+      render(
+        <SessionSummaryRow
+          session={session({})}
+          totalUnits={7}
+          unitsColor={unitsColor}
+        />,
+      );
+
+      const {style: figure} = screen.getByTestId('session-total-units')
+        .props as {style: {color: string}};
+      const {style: fill} = screen.getByTestId('session-total-units-fill')
+        .props as {style: Array<{backgroundColor?: string}>};
+      const background = fill[0].backgroundColor ?? '';
+      expect(background).toBe(unitsColor);
+      expect(getContrastRatio(figure.color, background)).toBeGreaterThanOrEqual(
+        3,
+      );
+    });
+  });
+
+  // The fill is the same colour in both themes, so the figure on it is too.
+  it.each(SCALE_COLORS)('looks the same in both themes on %s', unitsColor => {
+    const inks = [lightTheme, darkTheme].map(theme => {
+      mockUseTheme.mockReturnValue(theme);
+      const view = render(
+        <SessionSummaryRow
+          session={session({})}
+          totalUnits={7}
+          unitsColor={unitsColor}
+        />,
+      );
+      const {style} = view.getByTestId('session-total-units').props as {
+        style: {color: string};
+      };
+      view.unmount();
+      return style.color;
+    });
+
+    expect(inks[0]).toBe(inks[1]);
   });
 
   it('names each count for a screen reader', () => {

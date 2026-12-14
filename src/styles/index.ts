@@ -1405,6 +1405,19 @@ const styles = (theme: ThemeColors) =>
         fontVariant: ['tabular-nums'],
       }) satisfies TextStyle,
 
+    // The fill behind the units figure, in the colour of the scale. It reaches
+    // past the figure without taking room, so the figure keeps its place.
+    sessionSummaryUnitsFill: (color: string) =>
+      ({
+        position: 'absolute',
+        top: 2,
+        bottom: 2,
+        left: -8,
+        right: -8,
+        borderRadius: 12,
+        backgroundColor: color,
+      }) satisfies ViewStyle,
+
     // One drink type's count in the summary row: its icon and a number.
     sessionSummaryTally: {
       flexDirection: 'row',

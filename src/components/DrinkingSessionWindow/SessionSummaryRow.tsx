@@ -4,8 +4,10 @@ import Icon from '@components/Icon';
 import Text from '@components/Text';
 import useDrinkProfile from '@hooks/useDrinkProfile';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import {getContrastRatio} from '@libs/Color';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
 import DrinkData from '@libs/DrinkData';
 import {rankDrinkKeys} from '@libs/DrinkRanking';
@@ -23,7 +25,7 @@ type SessionSummaryRowProps = {
   /** The session's units so far */
   totalUnits: number;
 
-  /** The colour the unit count takes at this many units */
+  /** The colour of the scale at this many units */
   unitsColor: string;
 };
 
@@ -53,6 +55,7 @@ function SessionSummaryRow({
   unitsColor,
 }: SessionSummaryRowProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
   const drinkProfile = useDrinkProfile();
@@ -61,6 +64,15 @@ function SessionSummaryRow({
   const tally = rankDrinkKeys(drinkProfile, session).filter(
     drinkKey => (counts[drinkKey] ?? 0) > 0,
   );
+  // The scale runs from pale yellows to deep reds, and a user can pick their
+  // own colours, so none can be counted on to show against the screen. The
+  // figure sits on a fill of the colour, in whichever ink reads better on it.
+  // Both inks are the same in either theme, as the fill is.
+  const unitsInk =
+    getContrastRatio(theme.textOnBrand, unitsColor) >=
+    getContrastRatio(theme.white, unitsColor)
+      ? theme.textOnBrand
+      : theme.white;
 
   return (
     <View
@@ -72,11 +84,21 @@ function SessionSummaryRow({
         styles.gap2,
         styles.borderBottom,
       ]}>
-      <Text
-        testID="session-total-units"
-        style={styles.sessionSummaryUnits(unitsColor)}>
-        {totalUnits}
-      </Text>
+      {/* The margin is for the fill's right edge. */}
+      <View style={styles.mr1}>
+        <View
+          style={[
+            styles.sessionSummaryUnitsFill(unitsColor),
+            StyleUtils.getDerivedSwatchBorderStyle(unitsColor),
+          ]}
+          testID="session-total-units-fill"
+        />
+        <Text
+          testID="session-total-units"
+          style={styles.sessionSummaryUnits(unitsInk)}>
+          {totalUnits}
+        </Text>
+      </View>
       <Text style={styles.mutedTextLabel}>
         {translate('common.units').toLowerCase()}
       </Text>

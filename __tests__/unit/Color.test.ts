@@ -1,4 +1,5 @@
 import {
+  getContrastRatio,
   hexToHsv,
   hexToRgb,
   hsvToHex,
@@ -130,6 +131,22 @@ describe('Color', () => {
 
     it('returns null for invalid hex', () => {
       expect(hexToHsv('garbage')).toBeNull();
+    });
+  });
+
+  describe('getContrastRatio', () => {
+    it('runs from 1 for a color on itself to 21 for black on white', () => {
+      expect(getContrastRatio('#FF0000', '#FF0000')).toBe(1);
+      expect(getContrastRatio('#000000', '#FFFFFF')).toBeCloseTo(21);
+      expect(getContrastRatio('#FFFFFF', '#000000')).toBeCloseTo(21);
+    });
+
+    it('matches the ratio WCAG gives for pure yellow on white', () => {
+      expect(getContrastRatio('#FFFF00', '#FFFFFF')).toBeCloseTo(1.07, 2);
+    });
+
+    it('is 1 when a color cannot be read', () => {
+      expect(getContrastRatio('yellow', '#000000')).toBe(1);
     });
   });
 });
