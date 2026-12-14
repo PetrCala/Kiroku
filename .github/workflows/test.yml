@@ -10,6 +10,9 @@ concurrency:
   group: ${{ github.ref == 'refs/heads/master' && format('{0}-{1}', github.ref, github.sha) || github.ref }}-jest
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   jest:
     if: ${{ github.actor != 'KirokuAdmin' && github.actor != 'imgbot[bot]' || github.event_name == 'workflow_call' }}
@@ -23,7 +26,7 @@ jobs:
     name: test (job ${{ fromJSON(matrix.chunk) }})
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Setup Bun
         uses: ./.github/actions/composite/setupBun
@@ -32,7 +35,7 @@ jobs:
 
       - name: Get number of CPU cores
         id: cpu-cores
-        uses: SimenB/github-actions-cpu-cores@31e91de0f8654375a21e8e83078be625380e2b18
+        uses: SimenB/github-actions-cpu-cores@ecaed1e931b8dd412cf251eadb6f5a69f7101f11 # v1.0.2
 
       - name: Cache Jest cache
         id: cache-jest-cache

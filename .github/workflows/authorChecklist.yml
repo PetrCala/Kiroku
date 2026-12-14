@@ -10,6 +10,11 @@ on:
     branches:
       - non-existent-branch
 
+# authorChecklist.ts rewrites the PR description.
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   # Note: PHP specifically looks for the name of this job, "checklist", so if the name of the job is changed,
   # then you also need to go into PHP and update the name of this job in the GH_JOB_NAME_CHECKLIST constant
@@ -18,7 +23,7 @@ jobs:
     if: github.actor != 'KirokuAdmin' && github.actor != 'imgbot[bot]'
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: authorChecklist.ts
         uses: ./.github/actions/javascript/authorChecklist

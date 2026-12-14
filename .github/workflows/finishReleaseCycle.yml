@@ -4,6 +4,10 @@ on:
   issues:
     types: [closed]
 
+# Writes go through the KirokuAdmin tokens, not GITHUB_TOKEN.
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -12,7 +16,7 @@ jobs:
       isValid: ${{ fromJSON(steps.isDeployer.outputs.IS_DEPLOYER) && !fromJSON(steps.checkDeployBlockers.outputs.HAS_DEPLOY_BLOCKERS) }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: master
           token: ${{ secrets.KIROKU_ADMIN_TOKEN }}
@@ -84,6 +88,10 @@ jobs:
 
   # Bump master to the next PATCH version after production is confirmed.
   createNewPatchVersion:
+    # createNewVersion waits for earlier runs with the default token (actions: read).
+    permissions:
+      actions: read
+      contents: read
     needs: [validate, updateProduction]
     if: ${{ fromJSON(needs.validate.outputs.isValid) }}
     uses: ./.github/workflows/createNewVersion.yml

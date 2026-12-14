@@ -41,6 +41,10 @@ concurrency:
   group: cherry-pick-${{ inputs.TARGET }}
   cancel-in-progress: false
 
+# Writes go through the KirokuAdmin tokens, not GITHUB_TOKEN.
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -91,6 +95,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.KIROKU_ADMIN_TOKEN }}
 
   createNewVersion:
+    # createNewVersion waits for earlier runs with the default token (actions: read).
+    permissions:
+      actions: read
+      contents: read
     needs: validate
     if: ${{ fromJSON(needs.validate.outputs.ACTOR_HAS_WRITE_ACCESS) && fromJSON(needs.validate.outputs.PR_IS_MERGED) }}
     uses: ./.github/workflows/createNewVersion.yml
@@ -132,7 +140,7 @@ jobs:
           echo "CONFLICT_BRANCH=cherry-pick-${{ inputs.TARGET }}-${{ steps.extractPRInfo.outputs.PR_NUMBER }}-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout target branch
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ inputs.TARGET }}
           token: ${{ secrets.KIROKU_ADMIN_COMMIT_TOKEN }}

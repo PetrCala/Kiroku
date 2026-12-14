@@ -10,16 +10,17 @@ concurrency:
   group: ${{ github.ref == 'refs/heads/master' && format('{0}-{1}', github.ref, github.sha) || github.ref }}-lint
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: ESLint check
     if: ${{ github.actor != 'KirokuAdmin' || github.event_name == 'workflow_call' }}
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
 
@@ -27,7 +28,7 @@ jobs:
         uses: ./.github/actions/composite/setupBun
 
       - name: Cache ESLint cache
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: node_modules/.cache/eslint
           key: ${{ runner.os }}-eslint-${{ hashFiles('bun.lock', 'eslint.config.mjs') }}

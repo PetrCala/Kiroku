@@ -8,6 +8,8 @@ paths:
 
 # CI/CD Workflows
 
+Actions are pinned to a full commit SHA with the version in a trailing comment (`uses: owner/action@<sha> # v1.2.3`), and every workflow declares `permissions:`. Do the same for anything new.
+
 Key GitHub Actions workflows:
 
 - `deploy.yml`: Production deployment

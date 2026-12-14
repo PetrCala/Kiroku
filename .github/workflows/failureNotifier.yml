@@ -31,7 +31,7 @@ jobs:
     # The trigger matches on workflow name alone, so also require a push run from this repository.
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository) }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Notify on failed workflow
         uses: ./.github/actions/javascript/failureNotifier

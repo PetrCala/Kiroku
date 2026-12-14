@@ -22,6 +22,10 @@ on:
 concurrency:
   group: update-protected-branch-${{ inputs.TARGET_BRANCH }}
 
+# The protected push uses the KirokuAdmin token, not GITHUB_TOKEN.
+permissions:
+  contents: read
+
 jobs:
   updateProtectedBranch:
     runs-on: ubuntu-latest
@@ -39,7 +43,7 @@ jobs:
           fi
 
       - name: Checkout source branch
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ steps.getSourceBranch.outputs.SOURCE_BRANCH }}
           token: ${{ secrets.KIROKU_ADMIN_COMMIT_TOKEN }}

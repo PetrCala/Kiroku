@@ -66,13 +66,13 @@ jobs:
           fi
 
       - name: Checkout the build under test
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ steps.build.outputs.REF }}
 
       # Separate, so `staging` doesn't need to contain the action yet.
       - name: Checkout the smoke action
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ github.sha }}
           path: .smoke-tools
