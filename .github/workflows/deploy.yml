@@ -55,6 +55,31 @@ jobs:
             echo "STAGING_TAG=$STAGING_TAG"
           } >> "$GITHUB_OUTPUT"
 
+  # Without this, a production deploy that fails in prep posts nowhere. prep has
+  # no outputs when it fails, hence the branch check. Staging and cancelled runs
+  # don't post.
+  alertPrepFailure:
+    name: Alert on a failed production deploy prep
+    needs: [prep]
+    if: ${{ failure() && github.ref == 'refs/heads/production' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the alert action
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          sparse-checkout: .github/actions/composite/notifyDiscord
+
+      - name: Post to Discord
+        uses: ./.github/actions/composite/notifyDiscord
+        with:
+          severity: warning
+          title: Kiroku production deploy failed in prep
+          body: No GitHub release, iOS or Android step ran.
+          url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          webhook-url: ${{ secrets.DISCORD_ALERTS_WEBHOOK_URL }}
+
   prepareRelease:
     name: Create or update GitHub Release
     needs: prep

@@ -60,6 +60,9 @@ concurrency:
 jobs:
   deployLive:
     name: Build and deploy web (live)
+    # Read by alertLiveFailure to word its post.
+    outputs:
+      live_check: ${{ steps.live_check.outcome }}
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
     steps:
@@ -140,7 +143,36 @@ jobs:
             --message "Deploy ${{ github.sha }} (${{ github.ref_name }})"
 
       - name: Verify the new build is live
+        id: live_check
         run: bash ./.github/scripts/verifyWebDeploy.sh "${{ steps.target.outputs.HOST }}"
+
+  # A failed production deploy posts to the private #alerts channel. It is its
+  # own job so that a deploy job that died at checkout still posts. Staging
+  # deploys, PR previews and cancelled runs don't.
+  alertLiveFailure:
+    name: Alert on a failed production web deploy
+    needs: [deployLive]
+    if: ${{ failure() && github.ref == 'refs/heads/production' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the alert action
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          sparse-checkout: .github/actions/composite/notifyDiscord
+
+      - name: Post to Discord
+        uses: ./.github/actions/composite/notifyDiscord
+        with:
+          severity: warning
+          title: ${{ needs.deployLive.outputs.live_check == 'failure' && 'Kiroku web build not live' || 'Kiroku web deploy failed' }}
+          body: >-
+            ${{ needs.deployLive.outputs.live_check == 'failure'
+            && 'The deploy succeeded, but app.kiroku.cz did not serve the new build.'
+            || 'The production deploy did not finish. app.kiroku.cz may still serve the previous build.' }}
+          url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          webhook-url: ${{ secrets.DISCORD_ALERTS_WEBHOOK_URL }}
 
   deployPreview:
     name: Build and deploy web preview channel
