@@ -23,7 +23,7 @@ type DrinkTypesViewProps = {
 
 /**
  * One stepper per drink type: the drink controls of the legacy session
- * screen. A session with the capture UI logs drinks from `CaptureBar`.
+ * screen. A session with the capture UI logs drinks from `AddDrinkPanel`.
  */
 function DrinkTypesView({session}: DrinkTypesViewProps) {
   const {translate} = useLocalize();

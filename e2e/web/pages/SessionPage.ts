@@ -76,58 +76,125 @@ export class SessionPage {
     return this.page.getByTestId('session-add-photo');
   }
 
-  // Every one-tap add button carries an `add-drink-<key>` testID: the "+" of
-  // the legacy screen's per-type steppers, and the usual drinks of the capture
-  // screen's bar. Any of them adds units, so the smoke flow targets the first.
+  // A button that adds one drink on one tap, on whichever screen the session
+  // gets: the "+" of the legacy screen's per-type steppers
+  // (`add-drink-<key>`), or the capture screen's one Add button
+  // (`session-add-drink`). Either adds units, so the smoke flow takes the
+  // first.
   firstAddDrinkButton(): Locator {
-    return this.page.getByTestId(/^add-drink-/).first();
+    return this.page.getByTestId(/^(add-drink-.+|session-add-drink)$/).first();
   }
 
-  // --- Capture bar (`CaptureBar`), docked under the session's drinks -------
+  // --- Add panel (`AddDrinkPanel`): a wheel, two steppers, one button -----
 
-  captureBar(): Locator {
-    return this.page.getByTestId('session-capture-bar');
+  // The wheel of drink types. The row in its middle is the drink that Add
+  // logs; rows far from the middle are outside its frame.
+  drinkWheel(): Locator {
+    return this.page.getByTestId('drink-wheel');
   }
 
-  // The user's usual drink types, one button each. One tap logs one drink.
-  usualButtons(): Locator {
-    return this.captureBar().getByTestId(/^add-drink-/);
+  wheelRow(drinkKey: string): Locator {
+    return this.page.getByTestId(`drink-wheel-row-${drinkKey}`);
   }
 
-  usualButton(drinkKey: string): Locator {
-    return this.captureBar().getByTestId(`add-drink-${drinkKey}`);
+  // How many drinks of a type the session holds, as its wheel row shows it.
+  wheelTally(drinkKey: string): Locator {
+    return this.page.getByTestId(`drink-wheel-tally-${drinkKey}`);
   }
 
-  // The big button: the latest drink again, serving included.
-  sameAgainButton(): Locator {
-    return this.page.getByTestId('session-same-again');
+  /** The drink types in the wheel's order. */
+  async wheelDrinkKeys(): Promise<string[]> {
+    return this.page
+      .getByTestId(/^drink-wheel-row-/)
+      .evaluateAll(rows =>
+        rows.map(row =>
+          (row.getAttribute('data-testid') ?? '').replace(
+            'drink-wheel-row-',
+            '',
+          ),
+        ),
+      );
   }
 
-  sameAgainName(): Locator {
-    return this.page.getByTestId('session-same-again-name');
+  /** The drink type in the middle of the wheel. */
+  async selectedDrinkKey(): Promise<string> {
+    const testId = await this.page
+      .locator('[data-testid^="drink-wheel-row-"][aria-checked="true"]')
+      .getAttribute('data-testid');
+    return (testId ?? '').replace('drink-wheel-row-', '');
   }
 
-  sameAgainServing(): Locator {
-    return this.page.getByTestId('session-same-again-serving');
+  /**
+   * Turn the wheel to a drink type by tapping the row next to the middle one
+   * until it gets there, the short way round. Only the middle's neighbours
+   * are sure to be inside the wheel's frame.
+   */
+  async pickDrink(drinkKey: string): Promise<void> {
+    const drinkKeys = await this.wheelDrinkKeys();
+    const target = drinkKeys.indexOf(drinkKey);
+    if (target < 0) {
+      throw new Error(`The wheel has no ${drinkKey}`);
+    }
+    for (let turns = 0; turns < drinkKeys.length; turns++) {
+      const current = drinkKeys.indexOf(await this.selectedDrinkKey());
+      if (current === target) {
+        return;
+      }
+      const forward = (target - current + drinkKeys.length) % drinkKeys.length;
+      const step = forward <= drinkKeys.length / 2 ? 1 : -1;
+      const next =
+        drinkKeys[(current + step + drinkKeys.length) % drinkKeys.length];
+      await this.wheelRow(next).click();
+      await this.page
+        .locator(`[data-testid="drink-wheel-row-${next}"][aria-checked="true"]`)
+        .waitFor();
+      // The row settles in the middle before the next tap aims at one.
+      await this.page.waitForTimeout(300);
+    }
+    throw new Error(`The wheel did not reach ${drinkKey}`);
   }
 
-  // "All" opens the sheet with every type and serving (`AllDrinksSheet`).
-  allDrinksButton(): Locator {
-    return this.page.getByTestId('session-all-drinks');
+  /**
+   * Drag the wheel by this many rows and let go, the way a thumb turns it.
+   * A positive number brings later drink types to the middle.
+   */
+  async turnWheel(rows: number): Promise<void> {
+    const box = await this.drinkWheel().boundingBox();
+    if (!box) {
+      throw new Error('The wheel is not on screen');
+    }
+    const x = box.x + box.width / 2;
+    const startY = box.y + box.height / 2;
+    const distance = -rows * 58;
+    const steps = 16;
+    await this.page.mouse.move(x, startY);
+    await this.page.mouse.down();
+    for (let step = 1; step <= steps; step++) {
+      await this.page.mouse.move(x, startY + (distance * step) / steps);
+      await this.page.waitForTimeout(16);
+    }
+    // Held still before letting go, so it is a drag and not a flick.
+    await this.page.waitForTimeout(150);
+    await this.page.mouse.up();
+    await this.page.waitForTimeout(350);
   }
 
-  allDrinksSheet(): Locator {
-    return this.page.getByTestId('all-drinks-sheet');
+  // The steppers under the wheel: the serving's size and its strength.
+  servingStep(
+    dimension: 'size' | 'strength',
+    direction: 'less' | 'more',
+  ): Locator {
+    return this.page.getByTestId(`serving-${dimension}-${direction}`);
   }
 
-  // One serving of one type in the sheet; index 0 is the type's default.
-  servingButton(drinkKey: string, index: number): Locator {
-    return this.page.getByTestId(`all-drinks-${drinkKey}-${index}`);
+  servingValue(dimension: 'size' | 'strength'): Locator {
+    return this.page.getByTestId(`serving-${dimension}-value`);
   }
 
-  // The sheet's "When" choices; index 0 is "Just now".
-  whenChoice(index: number): Locator {
-    return this.page.getByTestId(`all-drinks-when-${index}`);
+  // The one button that logs a drink: the one in the middle of the wheel, at
+  // the serving the steppers show.
+  addDrinkButton(): Locator {
+    return this.page.getByTestId('session-add-drink');
   }
 
   // --- Drink list (`SessionDrinkList`) and the sheet a drink opens ---------
@@ -246,7 +313,7 @@ export class SessionPage {
     return this.page.getByTestId('session-tab-details');
   }
 
-  // What the first tab holds: the summary row, the drinks and the capture bar.
+  // What the first tab holds: the totals, the newest drinks and the add panel.
   addPanel(): Locator {
     return this.page.getByTestId('session-add-tab');
   }

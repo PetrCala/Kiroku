@@ -1237,8 +1237,15 @@ const CONST = {
     // permanent control.
     UNDO_WINDOW_MS: 5000,
     // How many of the newest drinks the session screen keeps in sight. The
-    // rest of the session is one tap away, behind the strip's "All".
+    // rest of the session is one tap away, behind the strip's "All". A short
+    // screen shows fewer, so the controls that add a drink keep their room:
+    // the first tier whose height the window reaches decides.
     LAST_DRINKS_SHOWN: 3,
+    LAST_DRINKS_SHOWN_BY_HEIGHT: [
+      {minWindowHeight: 740, count: 3},
+      {minWindowHeight: 620, count: 2},
+      {minWindowHeight: 0, count: 1},
+    ],
     // How many minutes back the capture UI offers for a retro-add ("this beer
     // was 20 minutes ago"). 0 is "just now"; anything else goes in through the
     // per-entry edit.
@@ -1396,6 +1403,22 @@ const CONST = {
       {ml: 330, abv: 0.05},
       {ml: 40, abv: 0.4},
     ],
+  },
+
+  /**
+   * The sizes and strengths the session screen's two steppers walk through
+   * for each drink type, smallest first. A stepper moves one of the two and
+   * leaves the other alone, so the lists hold every value the type's presets
+   * use plus the common ones around them, not the presets as pairs.
+   */
+  DRINK_SERVING_STEPS: {
+    small_beer: {ml: [250, 330], abv: [0.04, 0.05, 0.07]},
+    beer: {ml: [300, 400, 500], abv: [0.04, 0.05, 0.07]},
+    wine: {ml: [100, 150, 200], abv: [0.11, 0.12, 0.14]},
+    cocktail: {ml: [150, 200, 250, 300], abv: [0.08, 0.1, 0.12, 0.15]},
+    strong_shot: {ml: [20, 40, 50], abv: [0.35, 0.4, 0.5]},
+    weak_shot: {ml: [20, 40, 50], abv: [0.15, 0.2, 0.3]},
+    other: {ml: [40, 100, 200, 330], abv: [0.05, 0.1, 0.4]},
   },
 
   GENDER: {

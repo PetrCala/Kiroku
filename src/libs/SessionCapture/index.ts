@@ -1,6 +1,4 @@
 import type {AddEntryOverrides} from '@libs/DrinkingSessionUtils';
-import {rankDrinkKeys} from '@libs/DrinkRanking';
-import type {DrinkProfile} from '@libs/DrinkRanking/types';
 import {
   getDefaultServing,
   getDrinkServings,
@@ -9,51 +7,21 @@ import {
   isSameServing,
 } from '@libs/SessionEntries';
 import type {DrinkServing, SessionEntryWithId} from '@libs/SessionEntries';
+import CONST from '@src/CONST';
 import type {DrinkingSession, DrinkKey} from '@src/types/onyx';
-
-/**
- * How many usual drink types the capture bar offers as one-tap buttons. Four
- * leaves room for the "All" door in the same row; the rest of the types are
- * one tap further, behind it.
- */
-const USUAL_DRINK_COUNT = 4;
 
 const MINUTE_MS = 60_000;
 
-/** A drink the capture bar can log in one tap: a type and the serving it adds. */
-type QuickAddDrink = {
-  drinkKey: DrinkKey;
+/** The two things a serving is made of, and a stepper each on the screen. */
+type ServingDimension = keyof DrinkServing;
 
-  /** The serving the tap logs. Undefined only for a type with no default. */
-  serving: DrinkServing | undefined;
-};
-
-/** What the big button logs, and whether that repeats a drink of this session. */
-type SameAgainDrink = QuickAddDrink & {
-  /** False while the session has no drinks and the button offers a usual. */
-  isRepeat: boolean;
-};
-
-/**
- * The user's usual drink types for a session: the top of their own order
- * (`rankDrinkKeys`).
- *
- * That order reads finished sessions only, so nothing logged in this session
- * moves it: the buttons built from it stay where they are all night. It is
- * deliberately not `rankQuickAdd`, which pulls the latest drink to the front
- * and so shifts every other button each time the user switches drinks.
- */
-function getUsualDrinkKeys(
-  profile: DrinkProfile,
-  session: DrinkingSession | undefined,
-): DrinkKey[] {
-  return rankDrinkKeys(profile, session).slice(0, USUAL_DRINK_COUNT);
-}
+/** Which way a press of a stepper moves: down a step or up one. */
+type StepDirection = -1 | 1;
 
 /**
  * The latest drink of a session, optionally of one type: the one with the
  * newest drink time, not the one typed in last. A wine added for half an hour
- * ago is not the user's latest drink, and must not become "same again".
+ * ago is not the user's latest drink, and must not be where the wheel starts.
  *
  * Drinks at the same time fall back to when they were logged, then to their
  * id. That is what orders a session entered after the fact, where every drink
@@ -86,10 +54,11 @@ function isLaterEntry(a: SessionEntryWithId, b: SessionEntryWithId): boolean {
 }
 
 /**
- * The serving a one-tap add of `drinkKey` logs: the serving of the latest
- * drink of that type in this session, and the type's default before the first
- * one. Someone on 0.5 l of 7% tonight gets that again from the same button,
- * without the app having to remember it past the session.
+ * The serving the session screen offers for `drinkKey` before the user
+ * changes it: the serving of the latest drink of that type in this session,
+ * and the type's default before the first one. Someone on 0.5 l of 7% tonight
+ * gets that again when the wheel is back on beer, without the app having to
+ * remember it past the session.
  */
 function getQuickAddServing(
   session: DrinkingSession | null | undefined,
@@ -100,27 +69,68 @@ function getQuickAddServing(
 }
 
 /**
- * What the big button logs: the latest drink again, serving included. With no
- * drinks yet there is nothing to repeat, so it offers the first usual at its
- * default serving.
+ * The drink the session screen's wheel starts on: the session's latest drink,
+ * so one tap repeats it, and before the first drink the top of the user's own
+ * order.
  */
-function getSameAgainDrink(
+function getStartingDrinkKey(
   session: DrinkingSession | null | undefined,
-  usualDrinkKeys: readonly DrinkKey[],
-): SameAgainDrink | undefined {
-  const latest = getLatestEntry(session);
-  if (latest) {
-    return {
-      drinkKey: latest.key,
-      serving: getEntryServing(latest),
-      isRepeat: true,
-    };
+  rankedDrinkKeys: readonly DrinkKey[],
+): DrinkKey | undefined {
+  return getLatestEntry(session)?.key ?? rankedDrinkKeys.at(0);
+}
+
+/** The values a stepper walks through for a drink type, smallest first. */
+function getServingSteps(
+  drinkKey: DrinkKey,
+  dimension: ServingDimension,
+): readonly number[] {
+  return CONST.DRINK_SERVING_STEPS[drinkKey]?.[dimension] ?? [];
+}
+
+/**
+ * The value one press of a stepper leads to, or `undefined` when there is no
+ * further step that way.
+ *
+ * It is the next step past the current value, not the neighbour of the
+ * current step, so a serving that sits between two steps (logged on another
+ * device, or a step that has since changed) moves to the nearest one in the
+ * direction pressed instead of jumping over it.
+ */
+function getNextServingStep(
+  drinkKey: DrinkKey,
+  serving: DrinkServing,
+  dimension: ServingDimension,
+  direction: StepDirection,
+): number | undefined {
+  const steps = getServingSteps(drinkKey, dimension);
+  const current = serving[dimension];
+  if (direction > 0) {
+    return steps.find(step => step > current);
   }
-  const drinkKey = usualDrinkKeys.at(0);
-  if (!drinkKey) {
-    return undefined;
-  }
-  return {drinkKey, serving: getDefaultServing(drinkKey), isRepeat: false};
+  return [...steps].reverse().find(step => step < current);
+}
+
+/** `serving` after one press of a stepper; unchanged at the end of its steps. */
+function stepServing(
+  drinkKey: DrinkKey,
+  serving: DrinkServing,
+  dimension: ServingDimension,
+  direction: StepDirection,
+): DrinkServing {
+  const next = getNextServingStep(drinkKey, serving, dimension, direction);
+  return next === undefined ? serving : {...serving, [dimension]: next};
+}
+
+/**
+ * How many of its newest drinks the session screen shows in a window this
+ * tall. The drinks give way before the controls that add one do.
+ */
+function getVisibleDrinkCount(windowHeight: number): number {
+  const tier = CONST.SESSION.LAST_DRINKS_SHOWN_BY_HEIGHT.find(
+    ({minWindowHeight}) => windowHeight >= minWindowHeight,
+  );
+  return tier?.count ?? CONST.SESSION.LAST_DRINKS_SHOWN;
 }
 
 /**
@@ -186,15 +196,17 @@ function getTimeBeforeLogged(
 }
 
 export {
-  USUAL_DRINK_COUNT,
   getLatestEntry,
   getMinutesBeforeLogged,
+  getNextServingStep,
   getServingChoices,
+  getServingSteps,
+  getStartingDrinkKey,
   getTimeBeforeLogged,
   getQuickAddServing,
-  getSameAgainDrink,
   getServingLabelParams,
   getServingOverrides,
-  getUsualDrinkKeys,
+  getVisibleDrinkCount,
+  stepServing,
 };
-export type {QuickAddDrink, SameAgainDrink};
+export type {ServingDimension, StepDirection};

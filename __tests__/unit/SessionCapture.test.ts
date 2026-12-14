@@ -1,30 +1,29 @@
 /**
- * What the capture bar's buttons log (`@libs/SessionCapture`).
+ * What the session screen's add controls log (`@libs/SessionCapture`).
  *
- * Three promises are pinned down here, because they are what makes a button
- * predictable: the usual drinks do not move while a session runs, "same again"
- * follows the latest drink by its own time rather than by when it was typed
- * in, and a type's button repeats the serving last had of that type tonight.
+ * Three promises are pinned down here, because they are what makes the Add
+ * button predictable: the wheel starts on the latest drink by its own time
+ * rather than by when it was typed in, a type comes back with the serving
+ * last had of it tonight, and a stepper moves one step at a time without
+ * leaving the values the type offers.
  */
 import {
-  buildDrinkProfile,
-  rankDrinkKeys,
-  rankQuickAdd,
-} from '@libs/DrinkRanking';
-import {
-  USUAL_DRINK_COUNT,
   getLatestEntry,
   getMinutesBeforeLogged,
+  getNextServingStep,
   getQuickAddServing,
-  getSameAgainDrink,
   getServingChoices,
   getServingLabelParams,
   getServingOverrides,
+  getServingSteps,
+  getStartingDrinkKey,
   getTimeBeforeLogged,
-  getUsualDrinkKeys,
+  getVisibleDrinkCount,
+  stepServing,
 } from '@libs/SessionCapture';
+import {getDrinkServings} from '@libs/SessionEntries';
 import CONST from '@src/CONST';
-import type {DrinkingSession, DrinkingSessionList} from '@src/types/onyx';
+import type {DrinkingSession, DrinkKey} from '@src/types/onyx';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 
 const UID = 'uid-A';
@@ -64,51 +63,6 @@ function session(
     ...overrides,
   };
 }
-
-/** Finished sessions of someone who mostly drinks wine, then cocktails. */
-function wineDrinkerHistory(): DrinkingSessionList {
-  const history: DrinkingSessionList = {};
-  for (let day = 1; day <= 6; day++) {
-    const start = START - day * DAY;
-    history[`past-${day}`] = session(
-      {
-        a: drinkEntry({key: 'wine', count: 3, ts: start}),
-        b: drinkEntry({key: 'cocktail', count: 1, ts: start + MINUTE}),
-      },
-      {id: `past-${day}`, start_time: start, end_time: start, ongoing: false},
-    );
-  }
-  return history;
-}
-
-describe('getUsualDrinkKeys', () => {
-  it("is the top of the user's own order", () => {
-    const profile = buildDrinkProfile(wineDrinkerHistory());
-    const live = session({});
-
-    const usual = getUsualDrinkKeys(profile, live);
-
-    expect(usual).toHaveLength(USUAL_DRINK_COUNT);
-    expect(usual).toEqual(
-      rankDrinkKeys(profile, live).slice(0, USUAL_DRINK_COUNT),
-    );
-    expect(usual.slice(0, 2)).toEqual(['wine', 'cocktail']);
-  });
-
-  it('does not move when a drink is logged in the session', () => {
-    const profile = buildDrinkProfile(wineDrinkerHistory());
-    const before = getUsualDrinkKeys(profile, session({}));
-    const afterShots = session({
-      a: drinkEntry({key: 'weak_shot', ts: START + MINUTE}),
-      b: drinkEntry({key: 'weak_shot', ts: START + 2 * MINUTE}),
-    });
-
-    expect(getUsualDrinkKeys(profile, afterShots)).toEqual(before);
-    // The quick-add order the Home card uses does move, which is why the
-    // capture bar is not built on it.
-    expect(rankQuickAdd(profile, afterShots).at(0)).toBe('weak_shot');
-  });
-});
 
 describe('getLatestEntry', () => {
   it('is undefined for a session with no drinks', () => {
@@ -219,36 +173,23 @@ describe('getQuickAddServing', () => {
   });
 });
 
-describe('getSameAgainDrink', () => {
-  const usual = ['beer', 'strong_shot', 'wine', 'small_beer'] as const;
+describe('getStartingDrinkKey', () => {
+  const ranked = ['beer', 'strong_shot', 'wine', 'small_beer'] as const;
 
-  it('offers the first usual at its default while there is nothing to repeat', () => {
-    expect(getSameAgainDrink(session({}), usual)).toEqual({
-      drinkKey: 'beer',
-      serving: CONST.DRINK_DEFAULTS.beer,
-      isRepeat: false,
-    });
+  it("starts at the top of the user's order while there is nothing to repeat", () => {
+    expect(getStartingDrinkKey(session({}), ranked)).toBe('beer');
   });
 
-  it('repeats the latest drink with its serving, usual or not', () => {
+  it('starts on the latest drink, wherever it is in the order', () => {
     const live = session({
       a: drinkEntry({key: 'beer', ts: START}),
-      b: drinkEntry({
-        key: 'cocktail',
-        ts: START + 10 * MINUTE,
-        volume_ml: 300,
-        abv: 0.12,
-      }),
+      b: drinkEntry({key: 'cocktail', ts: START + 10 * MINUTE}),
     });
 
-    expect(getSameAgainDrink(live, usual)).toEqual({
-      drinkKey: 'cocktail',
-      serving: {ml: 300, abv: 0.12},
-      isRepeat: true,
-    });
+    expect(getStartingDrinkKey(live, ranked)).toBe('cocktail');
   });
 
-  it('follows the drink time, so a drink added for earlier is not repeated', () => {
+  it('follows the drink time, so a drink added for earlier is not the latest', () => {
     const live = session({
       a: drinkEntry({key: 'beer', ts: START + 60 * MINUTE}),
       b: drinkEntry({
@@ -258,11 +199,80 @@ describe('getSameAgainDrink', () => {
       }),
     });
 
-    expect(getSameAgainDrink(live, usual)?.drinkKey).toBe('beer');
+    expect(getStartingDrinkKey(live, ranked)).toBe('beer');
   });
 
-  it('has nothing to offer without drinks or usuals', () => {
-    expect(getSameAgainDrink(session({}), [])).toBeUndefined();
+  it('has nothing to start on without drinks or an order', () => {
+    expect(getStartingDrinkKey(session({}), [])).toBeUndefined();
+  });
+});
+
+describe('serving steps', () => {
+  const drinkKeys = Object.keys(CONST.DRINK_DEFAULTS) as DrinkKey[];
+
+  it('lists every type smallest first, with no value twice', () => {
+    for (const drinkKey of drinkKeys) {
+      for (const dimension of ['ml', 'abv'] as const) {
+        const steps = getServingSteps(drinkKey, dimension);
+        expect(steps.length).toBeGreaterThan(1);
+        expect([...steps]).toEqual([...new Set(steps)].sort((a, b) => a - b));
+      }
+    }
+  });
+
+  it('reaches every preset of a type, its default included', () => {
+    for (const drinkKey of drinkKeys) {
+      for (const preset of getDrinkServings(drinkKey)) {
+        expect(getServingSteps(drinkKey, 'ml')).toContain(preset.ml);
+        expect(getServingSteps(drinkKey, 'abv')).toContain(preset.abv);
+      }
+    }
+  });
+
+  it('moves one step and leaves the other dimension alone', () => {
+    const beer = {ml: 500, abv: 0.05};
+
+    expect(stepServing('beer', beer, 'ml', -1)).toEqual({ml: 400, abv: 0.05});
+    expect(stepServing('beer', beer, 'abv', 1)).toEqual({ml: 500, abv: 0.07});
+    expect(stepServing('beer', beer, 'abv', -1)).toEqual({ml: 500, abv: 0.04});
+  });
+
+  it('stops at the ends', () => {
+    const largest = {ml: 500, abv: 0.07};
+    const smallest = {ml: 300, abv: 0.04};
+
+    expect(getNextServingStep('beer', largest, 'ml', 1)).toBeUndefined();
+    expect(getNextServingStep('beer', largest, 'abv', 1)).toBeUndefined();
+    expect(getNextServingStep('beer', smallest, 'ml', -1)).toBeUndefined();
+    expect(getNextServingStep('beer', smallest, 'abv', -1)).toBeUndefined();
+    expect(stepServing('beer', largest, 'ml', 1)).toEqual(largest);
+  });
+
+  it('takes a value between two steps to the nearest one that way', () => {
+    // 450 ml of 4.5% is no step of beer: logged on another device, say.
+    const odd = {ml: 450, abv: 0.045};
+
+    expect(stepServing('beer', odd, 'ml', 1).ml).toBe(500);
+    expect(stepServing('beer', odd, 'ml', -1).ml).toBe(400);
+    expect(stepServing('beer', odd, 'abv', 1).abv).toBe(0.05);
+    expect(stepServing('beer', odd, 'abv', -1).abv).toBe(0.04);
+  });
+
+  it('brings a value outside the steps back to them', () => {
+    expect(stepServing('beer', {ml: 1000, abv: 0.05}, 'ml', -1).ml).toBe(500);
+    expect(
+      getNextServingStep('beer', {ml: 1000, abv: 0.05}, 'ml', 1),
+    ).toBeUndefined();
+  });
+});
+
+describe('getVisibleDrinkCount', () => {
+  it('shows fewer of the newest drinks on a shorter screen', () => {
+    expect(getVisibleDrinkCount(932)).toBe(3);
+    expect(getVisibleDrinkCount(740)).toBe(3);
+    expect(getVisibleDrinkCount(667)).toBe(2);
+    expect(getVisibleDrinkCount(568)).toBe(1);
+    expect(getVisibleDrinkCount(0)).toBe(1);
   });
 });
 
