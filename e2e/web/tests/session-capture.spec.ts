@@ -14,7 +14,7 @@ import {hasE2EHooks} from '../fixtures/e2eHooks';
  * not accumulate sessions.
  */
 test.describe('session capture screen', () => {
-  test('keeps the name, End and the session details in one header row', async ({
+  test('renames in the header, asks before ending, and keeps details on a tab', async ({
     authedPage,
   }) => {
     const errors = trackErrors(authedPage);
@@ -34,13 +34,26 @@ test.describe('session capture screen', () => {
     await session.startLiveSession();
 
     // The header names the session and carries the action that ends it. The
-    // legacy screen's bottom bar is gone with it.
-    await expect(authedPage.getByTestId('session-name-heading')).toHaveText(
-      /\S/,
-    );
-    await expect(session.saveButton()).toHaveText('End');
-    await expect(session.menuButton()).toBeVisible();
+    // legacy screen's bottom bar is gone with it, and so is the "..." menu.
+    await expect(session.nameHeading()).toHaveText(/\S/);
+    await expect(session.saveButton()).toHaveText('End session');
+    await expect(session.addTab()).toHaveAttribute('aria-selected', 'true');
     await expect(session.discardButton()).toHaveCount(0);
+
+    // The name is renamed where it stands: a press opens a field holding it,
+    // and Enter keeps what was typed.
+    await session.nameButton().click();
+    await expect(session.nameInput()).toBeFocused();
+    await session.nameInput().fill('Pub quiz');
+    await session.nameInput().press('Enter');
+    await expect(session.nameInput()).toHaveCount(0);
+    await expect(session.nameHeading()).toHaveText('Pub quiz');
+
+    // Escape leaves the field without the change.
+    await session.nameButton().click();
+    await session.nameInput().fill('Something else');
+    await session.nameInput().press('Escape');
+    await expect(session.nameHeading()).toHaveText('Pub quiz');
 
     // A logged drink shows in the summary row: the units move and its type
     // gets a count.
@@ -56,28 +69,37 @@ test.describe('session capture screen', () => {
     await expect(session.tally(drinkKey)).toBeVisible();
     await expect(session.saveButton()).toBeEnabled();
 
-    // Everything that is not a drink waits behind the header's "...". A live
-    // session's day and timezone are not editable, so those rows are absent.
-    await session.menuButton().click();
-    await expect(session.menuSheet()).toBeVisible();
-    for (const row of [
-      'Name',
-      'Note',
-      'Start and end time',
-      'Private',
-      'Blackout',
-    ]) {
-      await expect(session.menuRow(row)).toBeVisible();
-    }
-    await expect(session.menuRow('Date')).toHaveCount(0);
-    await expect(session.menuRow('Timezone')).toHaveCount(0);
+    // Ending asks once. "Keep going" leaves the session running.
+    await session.saveButton().click();
+    await expect(session.keepGoingButton()).toBeVisible();
+    await session.keepGoingButton().click();
+    await expect(session.keepGoingButton()).toBeHidden();
+    await expect(session.liveScreen()).toBeVisible();
 
-    // Discarding goes through the same sheet, then the usual confirmation.
+    // Everything that is not a drink has the second tab. A live session's
+    // day and timezone are not editable, so those rows are absent, and the
+    // name is not repeated there.
+    await session.detailsTab().click();
+    await expect(session.detailsPanel()).toBeVisible();
+    await expect(session.addPanel()).toBeHidden();
+    for (const row of ['Note', 'Start and end time', 'Private', 'Blackout']) {
+      await expect(session.detailsRow(row)).toBeVisible();
+    }
+    await expect(session.detailsRow('Name')).toHaveCount(0);
+    await expect(session.detailsRow('Date')).toHaveCount(0);
+    await expect(session.detailsRow('Timezone')).toHaveCount(0);
+
+    // Back on the first tab, the drink is still there.
+    await session.addTab().click();
+    await expect(session.tally(drinkKey)).toBeVisible();
+
+    // Discarding goes through the Details tab, then the usual confirmation.
     const deleted = authedPage.waitForResponse(
       response =>
         response.url().includes('/v1/sessions/delete') && response.ok(),
     );
-    await session.discardMenuRow().click();
+    await session.detailsTab().click();
+    await session.discardDetailsRow().click();
     await session.confirmYesButton().click();
     await deleted;
     await expect(homePage.screen()).toBeVisible();

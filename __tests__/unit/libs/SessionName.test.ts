@@ -4,6 +4,7 @@ import {
   getSessionDisplayName,
   getPartOfDay,
   hasTimeOfDay,
+  resolveSessionRename,
 } from '@libs/SessionName';
 import type {NameableSession} from '@libs/SessionName';
 import type {DrinkingSession} from '@src/types/onyx';
@@ -362,5 +363,59 @@ describe('getSessionDisplayName', () => {
 
   it('is empty without a session', () => {
     expect(getSessionDisplayName(undefined, 'en')).toBe('');
+  });
+});
+
+describe('resolveSessionRename', () => {
+  // 2026-09-18 is a Friday. 19:00 UTC is 21:00 in Prague (CEST).
+  const fridayEvening = Date.UTC(2026, 8, 18, 19, 0);
+  const session = (extra: Partial<DrinkingSession> = {}): DrinkingSession => ({
+    start_time: fridayEvening,
+    end_time: fridayEvening + 2 * HOUR_MS,
+    timezone: PRAGUE,
+    type: CONST.SESSION.TYPES.LIVE,
+    ...extra,
+  });
+
+  it('renames to what was typed, trimmed', () => {
+    expect(resolveSessionRename(session(), '  Pub quiz ', 'en')).toEqual({
+      type: 'rename',
+      name: 'Pub quiz',
+    });
+  });
+
+  it('changes nothing when the field is left empty', () => {
+    const named = session({name: 'Bar crawl'});
+    expect(resolveSessionRename(named, '', 'en')).toEqual({type: 'unchanged'});
+    expect(resolveSessionRename(named, '   ', 'en')).toEqual({
+      type: 'unchanged',
+    });
+  });
+
+  it('changes nothing when the name is left as it reads', () => {
+    expect(
+      resolveSessionRename(session({name: 'Bar crawl'}), 'Bar crawl', 'en'),
+    ).toEqual({type: 'unchanged'});
+    // An unnamed session opens on its generated default. Leaving that alone
+    // must not store it.
+    expect(resolveSessionRename(session(), 'Friday evening', 'en')).toEqual({
+      type: 'unchanged',
+    });
+  });
+
+  it('clears a stored name when the default is typed back over it', () => {
+    expect(
+      resolveSessionRename(
+        session({name: 'Bar crawl'}),
+        'Friday evening',
+        'en',
+      ),
+    ).toEqual({type: 'rename', name: ''});
+  });
+
+  it('refuses a name the session-name rules reject', () => {
+    expect(resolveSessionRename(session(), 'fuck this', 'en')).toEqual({
+      type: 'invalid',
+    });
   });
 });

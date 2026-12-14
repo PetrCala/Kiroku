@@ -6,6 +6,7 @@ import BaseLocaleListener from '@libs/Localize/LocaleListener/BaseLocaleListener
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
 import type Locale from '@src/types/onyx/Locale';
+import * as ValidationUtils from './ValidationUtils';
 
 type PartOfDay = 'morning' | 'lunchtime' | 'afternoon' | 'evening' | 'night';
 
@@ -144,10 +145,46 @@ function getSessionDisplayName(
   return getDefaultSessionName(session, locale);
 }
 
+/** What typing over a session's name amounts to. */
+type SessionRename =
+  | {type: 'unchanged'}
+  | {type: 'invalid'}
+  | {type: 'rename'; name: string};
+
+/**
+ * Work out what to do with the text a user left in a session's name field
+ * when the name is edited where it is shown, with no form around it.
+ *
+ * - Nothing typed, or the name as it already reads, changes nothing. An empty
+ *   field is a way out of the edit, not a request for a blank name.
+ * - A name that fails the session-name rules is refused.
+ * - The generated default typed back over a name clears the stored one, so
+ *   the session goes back to a name that is worked out when shown. Storing
+ *   that text would freeze it in one language.
+ */
+function resolveSessionRename(
+  session: DrinkingSession,
+  text: string,
+  locale: Locale = BaseLocaleListener.getPreferredLocale(),
+): SessionRename {
+  const name = text.trim();
+  if (!name || name === getSessionDisplayName(session, locale)) {
+    return {type: 'unchanged'};
+  }
+  if (!ValidationUtils.isValidSessionName(name)) {
+    return {type: 'invalid'};
+  }
+  return {
+    type: 'rename',
+    name: name === getDefaultSessionName(session, locale) ? '' : name,
+  };
+}
+
 export {
   getDefaultSessionName,
   getSessionDisplayName,
   getPartOfDay,
   hasTimeOfDay,
+  resolveSessionRename,
 };
-export type {NameableSession, PartOfDay};
+export type {NameableSession, PartOfDay, SessionRename};

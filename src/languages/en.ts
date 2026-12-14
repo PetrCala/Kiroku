@@ -1603,7 +1603,6 @@ export default {
     blackoutSwitchLabel:
       'This indicates whether your session ended in a blackout.',
     note: 'Note',
-    name: 'Name',
     private: 'Private',
     privateDescription: 'Only you can see this session.',
     privateSwitchLabel:
@@ -1617,8 +1616,13 @@ export default {
       `${discardWord} Session`,
     saveSession: 'Save Session',
     endSession: 'End session',
-    // The header's short labels. "End session" stays the button's spoken name.
-    end: 'End',
+    // Ending asks once: the button sits in the header, a stray tap away.
+    endSessionPrompt: 'End this session?',
+    endSessionNote: 'You can still edit it afterwards.',
+    keepGoing: 'Keep going',
+    // The two tabs under the capture screen's header.
+    tabAdd: 'Add',
+    tabDetails: 'Details',
     startedAt: ({time}: SessionStartedAtParams) => `from ${time}`,
     // Live sessions persist every drink as it's logged, so "End session" only
     // stamps the end time. This line pre-empts "do I need to save?".

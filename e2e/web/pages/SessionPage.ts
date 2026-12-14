@@ -187,41 +187,80 @@ export class SessionPage {
 
   // Same button for both wordings: "End session" (live) / "Save Session" (a
   // saved session being edited). On the capture screen it sits in the header
-  // and reads "End" / "Save"; its accessible name is unchanged.
+  // and reads "End session" / "Save"; its accessible name is unchanged. The
+  // dialog that confirms ending has a button of the same name, opened after
+  // this one, so the first match is always the screen's own.
   saveButton(): Locator {
-    return this.page.getByRole('button', {
-      name: /^(End session|Save Session)$/,
-    });
+    return this.page
+      .getByRole('button', {
+        name: /^(End session|Save Session)$/,
+      })
+      .first();
+  }
+
+  // The capture screen asks before it ends a live session. These are the
+  // dialog's two answers. The confirming one shares its name with the header
+  // button, so it is looked up inside the dialog.
+  endConfirmButton(): Locator {
+    return this.page
+      .getByRole('dialog')
+      .getByRole('button', {name: 'End session', exact: true});
+  }
+
+  keepGoingButton(): Locator {
+    return this.page.getByRole('button', {name: 'Keep going', exact: true});
   }
 
   // Same button for both wordings: "Discard Session" (live) / "Delete Session"
   // (a saved session being edited). Only the legacy screen has it in its
-  // bottom bar; the capture screen keeps it in the details sheet.
+  // bottom bar; the capture screen keeps it on the Details tab.
   discardButton(): Locator {
     return this.page.getByRole('button', {
       name: /^(Discard|Delete) Session$/,
     });
   }
 
-  // The header's "..." on the capture screen (`SessionHeader`), which opens
-  // the session details sheet. A legacy session's screen does not have one.
-  menuButton(): Locator {
-    return this.page.getByTestId('session-menu-button');
+  // The capture screen's two tabs (`SessionTabs`). A legacy session's screen
+  // has none.
+  addTab(): Locator {
+    return this.page.getByTestId('session-tab-add');
   }
 
-  // The session details sheet behind the header's "..." (`SessionMenuSheet`).
-  menuSheet(): Locator {
-    return this.page.getByTestId('session-menu-sheet');
+  detailsTab(): Locator {
+    return this.page.getByTestId('session-tab-details');
   }
 
-  // A row of the details sheet, by its label ("Name", "Note", "Private", ...).
-  menuRow(name: string | RegExp): Locator {
-    return this.menuSheet().getByRole('menuitem', {name});
+  // What the first tab holds: the summary row, the drinks and the capture bar.
+  addPanel(): Locator {
+    return this.page.getByTestId('session-add-tab');
   }
 
-  // The sheet's destructive row, same two wordings as `discardButton`.
-  discardMenuRow(): Locator {
-    return this.menuRow(/^(Discard|Delete) Session$/);
+  // What the second tab holds: the session's details (`SessionDetailsTab`).
+  detailsPanel(): Locator {
+    return this.page.getByTestId('session-details-tab');
+  }
+
+  // A row of the Details tab, by its label ("Note", "Private", ...).
+  detailsRow(name: string | RegExp): Locator {
+    return this.detailsPanel().getByRole('menuitem', {name});
+  }
+
+  // The tab's destructive row, same two wordings as `discardButton`.
+  discardDetailsRow(): Locator {
+    return this.detailsRow(/^(Discard|Delete) Session$/);
+  }
+
+  // The name in the capture screen's header. A press turns it into a field.
+  nameButton(): Locator {
+    return this.page.getByTestId('session-name-button');
+  }
+
+  nameHeading(): Locator {
+    return this.page.getByTestId('session-name-heading');
+  }
+
+  nameInput(): Locator {
+    return this.page.getByTestId('session-name-input');
   }
 
   // The drinks-by-type counts in the capture screen's summary row.
@@ -320,8 +359,14 @@ export class SessionPage {
    */
   async save(): Promise<void> {
     const isEdit = await this.editScreen().isVisible();
+    // The capture screen asks before it ends a live session. Which screen a
+    // session gets depends on a flag the dev backend can override, so look.
+    const asksFirst = !isEdit && (await this.detailsTab().count()) > 0;
     const saved = this.waitForSessionSave(isEdit);
     await this.saveButton().click();
+    if (asksFirst) {
+      await this.endConfirmButton().click();
+    }
     await this.summaryScreen().waitFor({state: 'visible'});
     await saved;
   }
@@ -350,9 +395,9 @@ export class SessionPage {
     const deleted = this.waitForSessionDelete();
     // Which screen a session gets depends on its schema and on a flag the dev
     // backend can override, so take whichever way to discard is on screen.
-    if ((await this.menuButton().count()) > 0) {
-      await this.menuButton().click();
-      await this.discardMenuRow().click();
+    if ((await this.detailsTab().count()) > 0) {
+      await this.detailsTab().click();
+      await this.discardDetailsRow().click();
     } else {
       await this.discardButton().click();
     }
