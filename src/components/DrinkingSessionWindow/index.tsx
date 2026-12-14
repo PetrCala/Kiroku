@@ -331,8 +331,8 @@ function DrinkingSessionWindow({
               onExpire={dismissRemovedDrink}
             />
           </View>
-          {/* Only the newest drinks stay in sight, in a strip that does not
-              grow with the night, and a short screen shows fewer of them. */}
+          {/* Only the newest drinks stay in sight, in a strip of one height
+              from the first drink on, and a short screen shows fewer. */}
           <SessionDrinkList
             session={session}
             highlightedEntryId={highlightedEntryId}

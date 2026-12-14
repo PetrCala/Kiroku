@@ -87,6 +87,11 @@ export class SessionPage {
 
   // --- Add panel (`AddDrinkPanel`): a wheel, two steppers, one button -----
 
+  // The panel itself: what the drinks listed above it must not move.
+  addDrinkPanel(): Locator {
+    return this.page.getByTestId('session-add-drink-panel');
+  }
+
   // The wheel of drink types. The row in its middle is the drink that Add
   // logs; rows far from the middle are outside its frame.
   drinkWheel(): Locator {

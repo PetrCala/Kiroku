@@ -200,11 +200,21 @@ test.describe('session capture screen', () => {
     await session.startLiveSession();
     const drinkKey = await session.selectedDrinkKey();
 
+    // The list has its full height from the start, so the panel that adds
+    // drinks keeps its place and size at every count. The screen slides in
+    // sideways, so only the vertical is read.
+    const panelFrame = async () => {
+      const box = await session.addDrinkPanel().boundingBox();
+      return {y: box?.y, height: box?.height};
+    };
+    const emptyFrame = await panelFrame();
+
     // Up to three drinks, every one is on the screen and there is no door.
-    await session.addDrinkButton().click();
-    await session.addDrinkButton().click();
-    await session.addDrinkButton().click();
-    await expect(session.drinkRows()).toHaveCount(3);
+    for (let drinks = 1; drinks <= 3; drinks++) {
+      await session.addDrinkButton().click();
+      await expect(session.drinkRows()).toHaveCount(drinks);
+      expect(await panelFrame()).toEqual(emptyFrame);
+    }
     await expect(session.drinksDoor()).toHaveCount(0);
 
     // The fourth pushes the oldest out of sight and brings the door.
@@ -229,6 +239,13 @@ test.describe('session capture screen', () => {
     // Three drinks are left, so all of them show and the door is gone.
     await expect(session.drinkRows()).toHaveCount(3);
     await expect(session.drinksDoor()).toHaveCount(0);
+    expect(await panelFrame()).toEqual(emptyFrame);
+
+    // A drink swiped away leaves its room behind, under the undo offer too.
+    await session.swipeRowLeft(session.drinkRows().first());
+    await expect(session.drinkRows()).toHaveCount(2);
+    await expect(session.removedDrinkToast()).toBeVisible();
+    expect(await panelFrame()).toEqual(emptyFrame);
 
     await session.discardAndConfirm();
     await expect(homePage.screen()).toBeVisible();
