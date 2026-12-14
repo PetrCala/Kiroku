@@ -113,10 +113,6 @@ const CONST = {
   // (`config/feature_flags/<FLAG>`) wins over these. See
   // contributingGuides/FEATURE_FLAGS.md.
   FEATURES: {
-    // Boot-splash logo fly-in / splash→logo handoff (#1196). Off so the in-app
-    // logo plays its full assembly + liquid-fill entrance instead of being
-    // masked by the flying splash logo.
-    LOGO_FLY_IN: false,
     // The live session on the lock screen (Sessions v2, RFC §8): the iOS Live
     // Activity and the Android ongoing notification. One flag for both,
     // because decision 16 ships them together. Off until both have been seen

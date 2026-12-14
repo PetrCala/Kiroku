@@ -68,9 +68,7 @@ const SplashScreenHiddenContext = React.createContext({});
 function Kiroku() {
   const {auth} = useFirebase();
   const appStateChangeListener = useRef<NativeEventSubscription | null>(null);
-  const {splashScreenState, setIsLogoHandoffActive} = useContext(
-    SplashScreenStateContext,
-  );
+  const {splashScreenState} = useContext(SplashScreenStateContext);
   const [lastRoute] = useOnyx(ONYXKEYS.LAST_ROUTE);
   const [loadingText] = useOnyx(ONYXKEYS.APP_LOADING_TEXT);
   const [hasCheckedAutoLogin] = useOnyx(ONYXKEYS.HAS_CHECKED_AUTO_LOGIN);
@@ -223,23 +221,6 @@ function Kiroku() {
     Navigation.setIsNavigationReady();
   }, [markReady]);
 
-  // The gate (`useBootGate`) decides when the splash may go, deadlines
-  // included; <SplashScreenHider /> below plays it out. It calls
-  // BootSplash.hide() as soon as the gate allows (`canDissolveNativeSplash`)
-  // and its own logo is in place, which dissolves the native splash (the iOS
-  // storyboard subview, the Android dialog) over 250ms onto the matching JS
-  // overlay. On iOS that transition also forces the React tree underneath to
-  // render, masking Fabric's incremental mounting cascade. The overlay then
-  // covers the app alone until the release.
-  const onSplashHide = useCallback(() => {
-    onSplashHidden();
-    // The logo handoff (if any) is finished once the splash is hidden. Clear
-    // the flag so a later logout remount of InitialScreen plays its assembly
-    // entrance again; the InitialScreen logo that just received the handoff is
-    // already latched-settled, so it ignores the change.
-    setIsLogoHandoffActive(false);
-  }, [onSplashHidden, setIsLogoHandoffActive]);
-
   useLayoutEffect(() => {
     // Initialize this client as being an active client
     ActiveClientManager.init();
@@ -351,11 +332,21 @@ function Kiroku() {
         !shouldHideSplash && (
           <View pointerEvents="none" style={splashGuardStyle} />
         )}
+      {/*
+        The gate (`useBootGate`) decides when the splash may go, deadlines
+        included; SplashScreenHider plays it out. It calls BootSplash.hide() as
+        soon as the gate allows (`canDissolveNativeSplash`) and its own logo is
+        in place, which dissolves the native splash (the iOS storyboard subview,
+        the Android dialog) over 250ms onto the matching JS overlay. On iOS that
+        transition also forces the React tree underneath to render, masking
+        Fabric's incremental mounting cascade. The overlay then covers the app
+        alone until the release.
+      */}
       {splashScreenState !== CONST.BOOT_SPLASH_STATE.HIDDEN && (
         <SplashScreenHider
           shouldHideSplash={shouldHideSplash}
           canDissolveNativeSplash={canDissolveNativeSplash}
-          onHide={onSplashHide}
+          onHide={onSplashHidden}
         />
       )}
     </BootGateContext.Provider>

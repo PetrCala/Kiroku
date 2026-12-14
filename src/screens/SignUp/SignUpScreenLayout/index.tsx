@@ -29,7 +29,6 @@ function SignUpScreenLayout(
     welcomeHeader = '',
     welcomeText = '',
     // navigateFocus = () => {},
-    shouldPlayLogoAnimation,
     children,
   }: SignUpScreenLayoutProps,
   ref: ForwardedRef<SignUpScreenLayoutRef>,
@@ -99,8 +98,7 @@ function SignUpScreenLayout(
             contentContainerStyle={[styles.flex1]}>
             <SignUpScreenContent
               welcomeHeader={welcomeHeader}
-              welcomeText={welcomeText}
-              shouldPlayLogoAnimation={shouldPlayLogoAnimation}>
+              welcomeText={welcomeText}>
               {children}
             </SignUpScreenContent>
           </ScrollView>
@@ -120,8 +118,7 @@ function SignUpScreenLayout(
             ]}>
             <SignUpScreenContent
               welcomeHeader={welcomeHeader}
-              welcomeText={welcomeText}
-              shouldPlayLogoAnimation={shouldPlayLogoAnimation}>
+              welcomeText={welcomeText}>
               {children}
             </SignUpScreenContent>
           </View>

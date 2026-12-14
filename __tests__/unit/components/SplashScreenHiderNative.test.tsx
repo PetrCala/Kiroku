@@ -43,11 +43,6 @@ jest.mock('@libs/StartupMetrics', () => ({
   },
 }));
 
-jest.mock('@libs/FeatureFlags', () => ({
-  __esModule: true,
-  isEnabled: jest.fn(() => false),
-}));
-
 jest.mock('@components/ImageSVG', () => {
   const {createElement} = jest.requireActual<typeof React>('react');
   return {
