@@ -1,3 +1,4 @@
+import type {Day, Locale as DateFnsLocale} from 'date-fns';
 import {formatInTimeZone} from 'date-fns-tz';
 import DateUtils from '@libs/DateUtils';
 import * as Localize from '@libs/Localize';
@@ -5,9 +6,16 @@ import BaseLocaleListener from '@libs/Localize/LocaleListener/BaseLocaleListener
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
 import type Locale from '@src/types/onyx/Locale';
-import type {SelectedTimezone} from '@src/types/onyx/UserData';
 
-type PartOfDay = 'morning' | 'afternoon' | 'evening' | 'night';
+type PartOfDay = 'morning' | 'lunchtime' | 'afternoon' | 'evening' | 'night';
+
+/** The fields of a session its default name is made from. */
+type NameableSession = Pick<
+  DrinkingSession,
+  'start_time' | 'end_time' | 'timezone' | 'ongoing' | 'type'
+>;
+
+const DAYS_IN_WEEK = 7;
 
 /** The part of the day a local hour (0 to 23) falls into. */
 function getPartOfDay(hour: number): PartOfDay {
@@ -15,8 +23,11 @@ function getPartOfDay(hour: number): PartOfDay {
   if (hour >= start.NIGHT || hour < start.MORNING) {
     return 'night';
   }
-  if (hour < start.AFTERNOON) {
+  if (hour < start.LUNCHTIME) {
     return 'morning';
+  }
+  if (hour < start.AFTERNOON) {
+    return 'lunchtime';
   }
   if (hour < start.EVENING) {
     return 'afternoon';
@@ -25,43 +36,99 @@ function getPartOfDay(hour: number): PartOfDay {
 }
 
 /**
- * The name a new session gets before the user renames it (RFC §9): the
- * weekday and the part of the day it started in, in the session's timezone,
- * localized, e.g. "Friday evening" or "Páteční večer". The first letter is
- * capitalized so the name reads as a title in every language.
+ * Whether a session's start says what time of day it happened at.
+ *
+ * A live session starts when the user taps start, so its start is a real clock
+ * reading. A session entered after the fact is given a day only: its start and
+ * end are one stamp, set from the picked date, and the hour in it means
+ * nothing (it is usually just after midnight). Such a session gains a time of
+ * day only once the user gives it a start and an end that differ.
+ *
+ * A session that fits neither description counts as having no time of day. A
+ * name without a part of the day is merely shorter; a part of the day read off
+ * a meaningless hour would be wrong.
+ */
+function hasTimeOfDay(session: NameableSession): boolean {
+  if (session.ongoing || session.type === CONST.SESSION.TYPES.LIVE) {
+    return true;
+  }
+  return (
+    session.end_time !== undefined && session.end_time > session.start_time
+  );
+}
+
+/**
+ * The name a session shows until the user gives it one (RFC §9), in the
+ * session's timezone and the viewer's language.
+ *
+ * - A session with a time of day is named after its weekday and the part of
+ *   the day it started in: "Friday evening", "Páteční večer". The hours after
+ *   midnight belong to the night before, so a session started on Saturday at
+ *   01:00 is "Friday night", the way people say it.
+ * - A session with a day only (see `hasTimeOfDay`) is named after that day:
+ *   "Friday", "Pátek". It keeps the calendar day the user picked for it,
+ *   whatever hour its stamp happens to carry.
+ *
+ * Only the start counts. A live session is often left running until the next
+ * day, so where it ends says little about when it happened.
+ *
+ * The name is never stored: it is worked out wherever a session without a name
+ * is shown, so it follows the viewer's language and any later change to this
+ * rule. The first letter is capitalized so it reads as a title in every
+ * language.
  */
 function getDefaultSessionName(
-  startTime: number,
-  timezone: SelectedTimezone | undefined,
+  session: NameableSession,
   locale: Locale = BaseLocaleListener.getPreferredLocale(),
 ): string {
-  const tz = timezone ?? CONST.DEFAULT_TIME_ZONE.selected;
+  const tz = session.timezone ?? CONST.DEFAULT_TIME_ZONE.selected;
   const dateFnsLocale = DateUtils.getDateFnsLocale(locale);
-  const weekday = formatInTimeZone(startTime, tz, 'EEEE', {
-    locale: dateFnsLocale,
-  });
-  // ISO day of week runs Monday 1 to Sunday 7; the translations index Sunday
-  // first.
-  const weekdayIndex = Number(formatInTimeZone(startTime, tz, 'i')) % 7;
-  const hour = Number(formatInTimeZone(startTime, tz, 'H'));
+  // ISO day of week runs Monday 1 to Sunday 7; date-fns and the translations
+  // index Sunday first.
+  const calendarWeekdayIndex =
+    Number(formatInTimeZone(session.start_time, tz, 'i')) % DAYS_IN_WEEK;
+
+  if (!hasTimeOfDay(session)) {
+    return capitalize(getWeekdayName(calendarWeekdayIndex, dateFnsLocale));
+  }
+
+  const hour = Number(formatInTimeZone(session.start_time, tz, 'H'));
+  // The weekday is stepped back by index rather than by formatting an earlier
+  // instant, which would name the wrong day around a daylight saving change.
+  const weekdayIndex =
+    hour < CONST.SESSION.PART_OF_DAY_START.MORNING
+      ? (calendarWeekdayIndex + DAYS_IN_WEEK - 1) % DAYS_IN_WEEK
+      : calendarWeekdayIndex;
   const partOfDay = Localize.translate(
     locale,
     `drinkingSession.partOfDay.${getPartOfDay(hour)}`,
   );
-  const name = Localize.translate(locale, 'drinkingSession.defaultName', {
-    weekday,
-    weekdayIndex,
-    partOfDay,
-  });
+  return capitalize(
+    Localize.translate(locale, 'drinkingSession.defaultName', {
+      weekday: getWeekdayName(weekdayIndex, dateFnsLocale),
+      weekdayIndex,
+      partOfDay,
+    }),
+  );
+}
+
+/** The full name of a weekday (0 is Sunday) in a date-fns locale. */
+function getWeekdayName(
+  weekdayIndex: number,
+  dateFnsLocale: DateFnsLocale,
+): string {
+  return dateFnsLocale.localize.day(weekdayIndex as Day, {width: 'wide'});
+}
+
+function capitalize(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 /**
- * The name to show for a session. A session started since Sessions v2 carries
- * its own `name`; a legacy one (and a v2 session the backfill or the watch
- * created without a name, RFC §15) falls back to the generated default for its
- * start time and timezone, so every session reads as named everywhere it is
- * listed. A name the user blanked out falls back too.
+ * The name to show for a session: the one the user gave it, or the generated
+ * default (`getDefaultSessionName`) when they gave none or blanked it out. A
+ * session therefore reads as named everywhere it is listed, whether it was
+ * started on the phone, on the watch, or converted by the backfill (RFC §15).
  */
 function getSessionDisplayName(
   session: DrinkingSession | undefined,
@@ -74,8 +141,13 @@ function getSessionDisplayName(
   if (!session) {
     return '';
   }
-  return getDefaultSessionName(session.start_time, session.timezone, locale);
+  return getDefaultSessionName(session, locale);
 }
 
-export {getDefaultSessionName, getSessionDisplayName, getPartOfDay};
-export type {PartOfDay};
+export {
+  getDefaultSessionName,
+  getSessionDisplayName,
+  getPartOfDay,
+  hasTimeOfDay,
+};
+export type {NameableSession, PartOfDay};

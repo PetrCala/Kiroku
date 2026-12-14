@@ -115,6 +115,18 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | source: watch                  | **hodinky**                                                                         |                            |
 | source: Live Activity          | **uzamčená obrazovka**                                                              | živá aktivita              |
 | source: web                    | **Web** (identical to English; see do-not-translate)                                |                            |
+| morning (part of day)          | **ráno**                                                                            |                            |
+| lunchtime (part of day)        | **poledne**                                                                         | oběd                       |
+| afternoon (part of day)        | **odpoledne**                                                                       |                            |
+| evening (part of day)          | **večer**                                                                           |                            |
+| night (part of day)            | **noc**                                                                             |                            |
+
+The parts of the day exist for the default session name
+(`drinkingSession.defaultName`), which pairs them with a weekday adjective:
+"Páteční večer", "Sobotní poledne". They name a time, never an occasion, so
+"poledne" and not "oběd": the app knows the hour a session started at, not
+whether anyone ate. A session with no time of day is named after the weekday
+noun alone ("Pátek").
 
 Share-sheet text the user sends to a friend (`inviteCode.shareMessage`) is
 written in the user's voice to that friend, so it uses tykání ("Přidej si mě").

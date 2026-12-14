@@ -131,7 +131,7 @@ We considered the alternative, with every v2 session canonical in one collection
 ```ts
 type SessionMeta = {
   schema_version: 2;
-  name: string; // auto-generated default ("Friday evening", localized), editable
+  name?: string; // what the user named it; a generated default is shown without one (§9)
   visibility: 'friends' | 'private';
   start_time: number;
   end_time: number;
@@ -368,7 +368,13 @@ The Join screen offers **"Move your 3 drinks into this session"** (the drinks be
 
 ## 9. Session identity
 
-- **Name**: an auto-generated default ("Friday evening", localized) that's editable. The admin renames shared sessions.
+- **Name**: every session reads as named. Until the user names one, it shows a generated default, in the viewer's language and the session's own timezone, built from when the session started:
+
+  - A session with a real start time gets its weekday and the part of the day it started in: "Friday evening", "Páteční večer". The parts are morning (from 06:00), lunchtime (11:00), afternoon (14:00), evening (17:00) and night (22:00). The hours before 06:00 count to the night before, so a session started on Saturday at 01:00 is "Friday night". Only the start counts; a live session is often left running into the next day, so its end says little.
+  - A session entered after the fact has a day but no time of day (its start and end are one stamp, set from the picked date). It gets the weekday alone: "Friday", "Pátek". It keeps the calendar day it was entered for, with no step back.
+
+  The default is worked out wherever the session is shown and is never stored; `name` holds only what the user typed (§15). Renaming is one tap from the session screen and from the session page, and typing the default back returns the session to it. The admin renames shared sessions.
+
 - **Photos**: fill in the server's session-photo finalize step, generalize the image upload component, and add a gallery on the session screen. In shared sessions any member can add photos; the uploader or the admin can remove them.
 - **Before photos are visible to anyone else**: image moderation on for session photos, report/block extended to cover session photos (the #757 pipeline), and account close deleting storage objects. Today it only nulls database paths and leaves both `avatars/` and `session_images/` behind, which is worth fixing on its own.
 - **Session detail page**: the Strava-style activity page, evolved from the session summary.
@@ -443,7 +449,7 @@ Where the code had to depart from the letter of this document. Each one is small
 **W1 (schema v2, #1664)**
 
 - `entries` is optional on a schema 2 session. RTDB drops an empty map, so a freshly started session arrives without the key; the type guard keys on `schema_version: 2` alone (§4.3 shows `entries` as always present).
-- `name` is optional on the wire. The app generates the default name (§9) when it starts a session, but the kiroku-cli backfill converts legacy sessions without minting names (the default is localized and the backfill has no locale to hand), and a session started from the watch carries none either. Readers fall back to the generated default when `name` is absent; W3 fills it in for display and editing (§4.2 shows `name` as required).
+- `name` is optional on the wire. The kiroku-cli backfill converts legacy sessions without minting names (the default is localized and the backfill has no locale to hand), a session started from the watch carries none, and since the default-name change below the app stores none for a new session either. Readers fall back to the generated default when `name` is absent; W3 fills it in for display and editing (§4.2 first showed `name` as required).
 - Entries converted from legacy buckets use the deterministic id `legacy-<timestamp>-<drinkKey>` instead of a push id (§4.3), so the in-memory adapter in the app and the backfill in kiroku-cli produce identical ids for the same session, and a session converted twice is identical. New entries use push ids as specified.
 - On `POST /v1/sessions/update` every entry must be the caller's own (`author_uid === target_uid === uid`). That route only ever carries a solo session (§5.6 rejects whole-session writes against shared ids), so the constraint is a safety check, not a narrowing of §4.3.
 
@@ -470,3 +476,9 @@ Where the code had to depart from the letter of this document. Each one is small
 - The Android notification's `timeoutAfter` is an absolute deadline derived from the session's last activity, not the plain auto-close hours (§8). The server's sweep measures staleness from `max(last drink, start_time)`, so a fixed duration from the start would expire the notification during a long night that is still being logged. Each drink reposts the notification and pushes the deadline out, exactly as it pushes the sweep out.
 - When the environment has no auto-close configured (no `config/auto_close_default_hours` and no per-user `auto_close_sessions_after_hours`, or an explicit `"never"`), no `timeoutAfter` is set at all. Nothing will close the session, so nothing should cap the notification; §8 assumes auto-close is always on.
 - The Live Activity and the notification are **taken down when the session ends**, not ended with a summary (§8). A closed session left on the lock screen read as one still running, and the session's own page is where its summary lives.
+
+**Default session names**
+
+- The default name is **computed where a session is shown, not stored when it starts** (§4.2 and §9 first had the app write it into `name` at the start). A stored default was frozen in the language of the device that started the session, so a friend reading in another language saw it untranslated, and it went stale when the session's date was changed afterwards. Most sessions had no stored name anyway (the backfill and the watch write none, see W1), so every reader already carried the fallback. `name` now holds only what the user typed: the rename screen stores nothing when the default is saved as it stands, and clears a name (an empty `rename`) when the default is typed back over it.
+- A session entered after the fact is named after its **weekday alone**. §9 first gave every session a weekday and a part of the day, but such a session has no time of day to read one from: its single stamp sits just after midnight, which named nearly all of them "night".
+- The watch shows a name **only when the user typed one**. The phone mirrors the session to the watch as data the watch can write back, so a generated name sent along in `name` could end up stored. A session without a typed name shows its elapsed time alone there, as a watch-started session always has.

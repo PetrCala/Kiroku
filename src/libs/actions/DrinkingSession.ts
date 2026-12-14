@@ -34,7 +34,6 @@ import type {
   SessionDiffOptions,
   SessionPatch,
 } from '@libs/SessionOpBuilders';
-import {getDefaultSessionName} from '@libs/SessionName';
 import * as SessionWindow from '@libs/SessionWindow';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
@@ -771,9 +770,9 @@ async function syncLocalLiveSessionData(
 }
 
 /**
- * Whether new sessions are written as Sessions v2 (`schema_version: 2`, a
- * default name, `visibility`, drinks as `entries`). Behind a flag until the
- * backfill has run and the server accepts schema 2 (Kiroku#1664).
+ * Whether new sessions are written as Sessions v2 (`schema_version: 2`,
+ * `visibility`, drinks as `entries`). Behind a flag until the backfill has run
+ * and the server accepts schema 2 (Kiroku#1664).
  */
 function shouldWriteSchemaV2(): boolean {
   return FeatureFlags.isEnabled('SESSIONS_V2_SCHEMA');
@@ -781,8 +780,11 @@ function shouldWriteSchemaV2(): boolean {
 
 /**
  * The Sessions v2 meta a new session starts with (RFC §4.2): the schema
- * marker, the auto-generated default name for its start time and timezone
- * (RFC §9), and `friends` visibility. Applied only when the flag is on.
+ * marker and `friends` visibility. Applied only when the flag is on.
+ *
+ * It starts without a `name`. The default name is worked out wherever the
+ * session is shown (`getSessionDisplayName`, RFC §15), and `name` holds only
+ * what the user typed.
  */
 function withSchemaV2Meta(session: DrinkingSession): DrinkingSession {
   if (!shouldWriteSchemaV2()) {
@@ -791,7 +793,6 @@ function withSchemaV2Meta(session: DrinkingSession): DrinkingSession {
   return {
     ...session,
     schema_version: CONST.SESSION.SCHEMA_VERSION,
-    name: getDefaultSessionName(session.start_time, session.timezone),
     visibility: CONST.SESSION.VISIBILITY.FRIENDS,
   };
 }
@@ -1663,6 +1664,10 @@ function sendStoredMetaOp(
  *
  * Renaming a legacy session writes `name` and nothing else: the session keeps
  * its schema, and only the backfill promotes it (RFC §11).
+ *
+ * An empty name takes the session back to its generated default, which is
+ * shown for any session without a name. A name equal to the one the session
+ * already has (or no name for a session that has none) writes nothing.
  */
 function updateSessionName(
   sessionId: DrinkingSessionId | undefined,
@@ -1677,6 +1682,9 @@ function updateSessionName(
   const onyxKey = DSUtils.getDrinkingSessionOnyxKey(sessionId);
   if (onyxKey) {
     const current = DSUtils.getDrinkingSessionData(sessionId) ?? session;
+    if (name === (current.name ?? '')) {
+      return;
+    }
     DSUtils.setLocalSessionCache(onyxKey, {...current, name});
     // A LIVE session sends the op now; an EDIT buffer keeps it local and the
     // save diffs it out, which is how every other edited field behaves.
@@ -1693,6 +1701,9 @@ function updateSessionName(
     return;
   }
 
+  if (name === (session.name ?? '')) {
+    return;
+  }
   if (sendStoredMetaOp(sessionId, session, buildRenameOp(session.name, name))) {
     return;
   }

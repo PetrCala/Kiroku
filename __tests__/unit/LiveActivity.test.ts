@@ -31,7 +31,9 @@ jest.mock('@userActions/Device', () => ({
 // The default name is localized off the device locale, which is not what this
 // file is about; a fixed stand-in keeps the payload assertions readable.
 jest.mock('@libs/SessionName', () => ({
-  getDefaultSessionName: jest.fn(() => 'Friday evening'),
+  getSessionDisplayName: jest.fn(
+    (shown?: {name?: string}) => shown?.name ?? 'Friday evening',
+  ),
 }));
 
 // eslint-disable-next-line import/first

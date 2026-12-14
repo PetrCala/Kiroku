@@ -14,7 +14,7 @@ import * as DSUtils from '@libs/DrinkingSessionUtils';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import type {DrinkingSessionNavigatorParamList} from '@libs/Navigation/types';
-import {getSessionDisplayName} from '@libs/SessionName';
+import {getDefaultSessionName, getSessionDisplayName} from '@libs/SessionName';
 import * as ValidationUtils from '@libs/ValidationUtils';
 import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
@@ -35,6 +35,9 @@ type SessionNameScreenProps = StackScreenProps<
  * The rename works offline: a buffered session is renamed locally and saved
  * with the session, and a stored one goes through the persisted write queue
  * with optimistic data. The form therefore submits offline too.
+ *
+ * Only a name the user typed is stored. A session without one shows its
+ * generated default (`getDefaultSessionName`), here and everywhere else.
  */
 function SessionNameScreen({route}: SessionNameScreenProps) {
   const {sessionId, backTo} = route.params;
@@ -47,7 +50,13 @@ function SessionNameScreen({route}: SessionNameScreenProps) {
   const onSubmit = (
     values: FormOnyxValues<typeof ONYXKEYS.FORMS.SESSION_NAME_FORM>,
   ) => {
-    DS.updateSessionName(sessionId, session, values.name);
+    // The field opens on the generated default when the session has no name.
+    // Saving that text as it stands is not a rename: storing it would freeze a
+    // name that is otherwise worked out when shown, in the viewer's language.
+    // The same goes for typing the default back over a name, which clears it.
+    const name = values.name.trim();
+    const isDefaultName = !!session && name === getDefaultSessionName(session);
+    DS.updateSessionName(sessionId, session, isDefaultName ? '' : name);
     Navigation.goBack(backTo);
   };
 

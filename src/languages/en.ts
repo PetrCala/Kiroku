@@ -1072,12 +1072,15 @@ export default {
       missingId: 'Missing session ID',
       missingData: 'Missing session data',
     },
-    // The name a new session gets before the user renames it: the weekday and
-    // the part of the day it started in, e.g. "Friday evening".
+    // The name a session shows until the user gives it one: the weekday and
+    // the part of the day it started in, e.g. "Friday evening". A session
+    // entered for a day with no time is named after the weekday alone
+    // ("Friday"), which needs no string.
     defaultName: ({weekday, partOfDay}: SessionDefaultNameParams) =>
       `${weekday} ${partOfDay}`,
     partOfDay: {
       morning: 'morning',
+      lunchtime: 'lunchtime',
       afternoon: 'afternoon',
       evening: 'evening',
       night: 'night',

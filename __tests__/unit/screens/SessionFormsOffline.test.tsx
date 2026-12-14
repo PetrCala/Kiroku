@@ -68,6 +68,7 @@ jest.mock('@libs/DrinkingSessionUtils', () => ({
 }));
 jest.mock('@libs/SessionName', () => ({
   __esModule: true,
+  getDefaultSessionName: () => '',
   getSessionDisplayName: () => '',
 }));
 jest.mock('@libs/ErrorUtils', () => ({

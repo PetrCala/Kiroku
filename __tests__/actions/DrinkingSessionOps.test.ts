@@ -797,6 +797,38 @@ describe('renaming and visibility (the W3 call sites)', () => {
     expect(sentSessionUpserts()).toHaveLength(0);
   });
 
+  it('writes nothing when the name is the one the session already has', async () => {
+    await seedStoredSession();
+    DS.updateSessionName(SESSION_ID, storedSession(), '  Friday evening ');
+    await settle();
+
+    expect(sentOps()).toHaveLength(0);
+    expect(sentSessionUpserts()).toHaveLength(0);
+  });
+
+  it('writes nothing when a session without a name is given none', async () => {
+    const unnamed = liveSession({name: undefined});
+    await seedLiveSession(unnamed);
+    DS.updateSessionName(SESSION_ID, unnamed, '');
+    await settle();
+
+    expect(sentOps()).toHaveLength(0);
+    expect(sentSessionUpserts()).toHaveLength(0);
+    expect((await readBuffer())?.name).toBeUndefined();
+  });
+
+  it('clears a name with an empty rename, back to the generated default', async () => {
+    await seedStoredSession();
+    DS.updateSessionName(SESSION_ID, storedSession(), '');
+    await waitFor(() => sentOps().length === 1);
+
+    expect(sentOps().at(0)).toMatchObject({
+      type: CONST.SESSION_OP.TYPE.RENAME,
+      payload: {name: ''},
+    });
+    expect(sentSessionUpserts()).toHaveLength(0);
+  });
+
   it('sets visibility on a live session with a set_visibility op', async () => {
     await seedLiveSession();
     DS.updateSessionVisibility(

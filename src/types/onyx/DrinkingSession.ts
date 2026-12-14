@@ -127,8 +127,11 @@ type SessionMeta = {
   /** Marks a Sessions v2 session; its drinks live in `entries` */
   schema_version: SessionSchemaVersion;
 
-  /** Auto-generated default ("Friday evening", localized), editable */
-  name: string;
+  /**
+   * The name the user gave the session. Absent or empty until they do, and
+   * the generated default ("Friday evening", localized) is shown instead.
+   */
+  name?: string;
 
   /** Who may see the session */
   visibility: SessionVisibility;
@@ -216,7 +219,11 @@ type DrinkingSession = {
    */
   schema_version?: SessionSchemaVersion;
 
-  /** Auto-generated default ("Friday evening", localized), editable. v2 only. */
+  /**
+   * The name the user gave the session. Absent or empty until they do; read it
+   * through `getSessionDisplayName`, which falls back to the generated default
+   * ("Friday evening", localized).
+   */
   name?: string;
 
   /** Who may see the session. v2 only. */

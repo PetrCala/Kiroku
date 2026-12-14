@@ -11,7 +11,7 @@ import type {
 } from '@libs/LiveActivity/types';
 import {getSessionEntries, sumEntryCounts} from '@libs/SessionEntries';
 import Log from '@libs/Log';
-import {getDefaultSessionName} from '@libs/SessionName';
+import {getSessionDisplayName} from '@libs/SessionName';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 import type {Config, DrinkingSession, Preferences} from '@src/types/onyx';
@@ -97,9 +97,7 @@ function buildPayload({
     sessionId: session.id,
     startedAt: session.start_time,
     deepLink: liveSessionDeepLink(session.id),
-    name:
-      session.name ??
-      getDefaultSessionName(session.start_time, session.timezone),
+    name: getSessionDisplayName(session),
     unitsText: translate('homeScreen.liveSessionCard.units', {
       unitCount: units,
     }),
