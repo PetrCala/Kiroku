@@ -1097,7 +1097,8 @@ export default {
     },
     // Czech says "Páteční večer", not "Pátek večer": the weekday becomes an
     // adjective, picked by index (0 is Sunday) instead of the noun the code
-    // passes in `weekday`.
+    // passes in `weekday`. A session with no time of day is named after the
+    // noun alone ("Pátek"), which the code builds without a string.
     defaultName: ({weekdayIndex, partOfDay}: SessionDefaultNameParams) =>
       `${
         [
@@ -1112,6 +1113,7 @@ export default {
       } ${partOfDay}`.trim(),
     partOfDay: {
       morning: 'ráno',
+      lunchtime: 'poledne',
       afternoon: 'odpoledne',
       evening: 'večer',
       night: 'noc',

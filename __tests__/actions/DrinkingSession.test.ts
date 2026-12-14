@@ -88,9 +88,6 @@ jest.mock('@libs/getPlatform', () => ({
   __esModule: true,
   default: jest.fn(() => 'ios'),
 }));
-jest.mock('@libs/SessionName', () => ({
-  getDefaultSessionName: jest.fn(() => 'Friday evening'),
-}));
 
 const mockedWrite = jest.mocked(API.write);
 const mockedDSUtils = jest.mocked(DSUtils);
@@ -902,7 +899,7 @@ describe('Sessions v2 schema flag', () => {
     expect(started?.visibility).toBeUndefined();
   });
 
-  it('starts a schema 2 session with a default name and friends visibility when on', async () => {
+  it('starts a schema 2 session with friends visibility and no stored name when on', async () => {
     mockedIsEnabled.mockImplementation(flag => flag === 'SESSIONS_V2_SCHEMA');
     await DS.startLiveDrinkingSession(user, 'Europe/Prague');
     const started = sessionOf(liveUpdateCalls()[0]);
@@ -910,9 +907,10 @@ describe('Sessions v2 schema flag', () => {
       id: 'generated-id',
       ongoing: true,
       schema_version: 2,
-      name: 'Friday evening',
       visibility: 'friends',
     });
+    // The default name is worked out where the session is shown, never stored.
+    expect(started?.name).toBeUndefined();
     expect(started?.drinks).toBeUndefined();
     expect(started?.entries).toBeUndefined();
   });
@@ -927,10 +925,10 @@ describe('Sessions v2 schema flag', () => {
     );
     expect(session).toMatchObject({
       schema_version: 2,
-      name: 'Friday evening',
       visibility: 'friends',
       type: CONST.SESSION.TYPES.EDIT,
     });
+    expect(session.name).toBeUndefined();
   });
 
   it('writes drinks on a schema 2 session as entries, merging only the change', () => {

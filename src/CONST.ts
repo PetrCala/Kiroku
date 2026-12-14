@@ -1239,10 +1239,13 @@ const CONST = {
     // per-entry edit.
     RETRO_ADD_OFFSETS_MINUTES: [0, 15, 30, 60, 120],
     // The local hour each part of the day starts at, for the default session
-    // name ("Friday evening", RFC §9). Night runs from 22:00 to 04:59.
+    // name ("Friday evening", RFC §9). Night runs from 22:00 until the morning
+    // starts, and its hours after midnight still belong to the day the night
+    // began on: a session started on Saturday at 01:00 is "Friday night".
     PART_OF_DAY_START: {
-      MORNING: 5,
-      AFTERNOON: 12,
+      MORNING: 6,
+      LUNCHTIME: 11,
+      AFTERNOON: 14,
       EVENING: 17,
       NIGHT: 22,
     },
