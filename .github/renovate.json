@@ -6,6 +6,7 @@
     ":semanticCommitTypeAll(chore)"
   ],
   "timezone": "Europe/Prague",
+  "dependencyDashboardApproval": true,
   "schedule": ["* * * * 1"],
   "minimumReleaseAge": "3 days",
   "internalChecksFilter": "strict",
@@ -16,12 +17,11 @@
     "rangeStrategy": "bump"
   },
   "rangeStrategy": "bump",
-  "platformAutomerge": false,
   "rebaseWhen": "conflicted",
   "enabledManagers": ["npm", "github-actions", "bundler"],
   "packageRules": [
     {
-      "description": "One weekly PR for minor and patch updates",
+      "description": "Minor and patch updates share one PR",
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "minor and patch"
     },
@@ -30,13 +30,6 @@
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
       "groupName": "github actions"
-    },
-    {
-      "description": "Automerge patch devDependencies once every check passes",
-      "matchDepTypes": ["devDependencies"],
-      "matchUpdateTypes": ["patch"],
-      "groupName": "dev dependency patches",
-      "automerge": true
     },
     {
       "description": "Runner images are upgraded by hand",
@@ -60,35 +53,14 @@
       "enabled": false
     },
     {
-      "description": "Toolchain versions passed to setup actions are ticked on the dashboard",
+      "description": "Toolchain versions passed to setup actions",
       "matchDepTypes": ["uses-with"],
-      "groupName": "toolchains",
-      "dependencyDashboardApproval": true
+      "groupName": "toolchains"
     },
     {
       "description": "Fastlane and CocoaPods only run at release time, so no PR check covers them",
       "matchManagers": ["bundler"],
-      "groupName": "fastlane and cocoapods",
-      "dependencyDashboardApproval": true
-    },
-    {
-      "description": "Build tooling changes what ships and PR checks do not build the native apps",
-      "matchPackageNames": [
-        "@babel/**",
-        "babel-**",
-        "metro**",
-        "patch-package"
-      ],
-      "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "minor and patch",
-      "automerge": false
-    },
-    {
-      "description": "Bundled into the committed JS actions: run npm run gh-actions-build on the branch",
-      "matchPackageNames": ["@actions/**", "@octokit/**", "@vercel/ncc"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "minor and patch",
-      "automerge": false
+      "groupName": "fastlane and cocoapods"
     },
     {
       "description": "Native modules: add a Ready To Build label and refresh Podfile.lock before merging",
@@ -99,8 +71,7 @@
         "@invertase/**",
         "@bottom-tabs/**"
       ],
-      "groupName": "native modules",
-      "automerge": false
+      "groupName": "native modules"
     },
     {
       "description": "React Native, React and Expo move together, need a native build and carry patches",
@@ -119,9 +90,7 @@
         "rock",
         "@rock-js/**"
       ],
-      "groupName": "react native core",
-      "dependencyDashboardApproval": true,
-      "automerge": false
+      "groupName": "react native core"
     },
     {
       "description": "Patched in patches/: the patch has to be ported with the upgrade",
@@ -132,16 +101,12 @@
         "firebase",
         "@firebase/auth"
       ],
-      "groupName": null,
-      "dependencyDashboardApproval": true,
-      "automerge": false
+      "groupName": null
     },
     {
       "description": "Reanimated and worklets move together, and both are patched",
       "matchPackageNames": ["react-native-reanimated", "react-native-worklets"],
-      "groupName": "reanimated and worklets",
-      "dependencyDashboardApproval": true,
-      "automerge": false
+      "groupName": "reanimated and worklets"
     }
   ]
 }
