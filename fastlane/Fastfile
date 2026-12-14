@@ -238,6 +238,18 @@ def kiroku_review_information
   }
 end
 
+# Credentials for the Play uploads. CI signs in as fastlane-kiroku through
+# Workload Identity Federation: google-github-actions/auth writes an
+# external_account file and exports GOOGLE_APPLICATION_CREDENTIALS, which supply
+# reads from fastlane 2.230.0. Without it (a local run), the decrypted service
+# account key, until that key is deleted.
+def play_json_key
+  wif = ENV["GOOGLE_APPLICATION_CREDENTIALS"].to_s
+  return wif if !wif.empty? && File.exist?(wif)
+
+  "./android/app/android-fastlane-json-key.json"
+end
+
 platform :android do
 
 
@@ -321,7 +333,7 @@ platform :android do
 
     upload_to_play_store(
         package_name: "com.alcohol_tracker",
-        json_key: './android/app/android-fastlane-json-key.json',
+        json_key: play_json_key,
         aab: './android/app/build/outputs/bundle/productionRelease/app-production-release.aab',
         track: 'internal',
         rollout: '1.0',
@@ -361,7 +373,7 @@ platform :android do
     ENV["SUPPLY_UPLOAD_MAX_RETRIES"]="5"
     upload_to_play_store(
       package_name: "com.alcohol_tracker",
-      json_key: './android/app/android-fastlane-json-key.json',
+      json_key: play_json_key,
       version_code: ENV["VERSION"].to_i,
       track: 'internal',
       track_promote_to: 'production',

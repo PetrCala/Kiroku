@@ -9,7 +9,7 @@
  * without --yes and that halting changes the status and nothing else.
  *
  * The whole command runs in a child Node process against a fake Play API, with
- * a throwaway key.
+ * a throwaway key or a PLAY_ACCESS_TOKEN.
  */
 
 import {spawnSync} from 'child_process';
@@ -65,23 +65,33 @@ afterAll(() => {
   rmSync(dir, {recursive: true, force: true});
 });
 
-/** Runs the command line with `releases` on the production track. */
-function play(args: string[], releases: Release[] = [staged, completed]) {
+/**
+ * Runs the command line with `releases` on the production track. `env` is
+ * added to the child's environment; `key` replaces the throwaway key path.
+ */
+function play(
+  args: string[],
+  releases: Release[] = [staged, completed],
+  {env = {}, key}: {env?: Record<string, string>; key?: string} = {},
+) {
   const log = join(dir, 'calls.json');
   rmSync(log, {force: true});
   const code = `
     import fs from 'node:fs';
     const input = JSON.parse(fs.readFileSync(0, 'utf8'));
     const calls = [];
+    let minted = 0;
     let track = {track: 'production', releases: input.releases};
     const answer = body => new Response(JSON.stringify(body));
     globalThis.fetch = async (url, init = {}) => {
       if (String(url).includes('/token')) {
+        minted++;
         return answer({access_token: 'minted'});
       }
       const path = new URL(url).pathname.split('/com.alcohol_tracker')[1];
       calls.push({
         call: init.method + ' ' + path,
+        auth: init.headers?.Authorization,
         body: init.method === 'PUT' ? JSON.parse(init.body) : undefined,
       });
       if (path === '/edits') {
@@ -96,7 +106,9 @@ function play(args: string[], releases: Release[] = [staged, completed]) {
       }
       return answer(path.includes('/tracks/') ? track : {});
     };
-    process.on('exit', () => fs.writeFileSync(input.log, JSON.stringify(calls)));
+    process.on('exit', () =>
+      fs.writeFileSync(input.log, JSON.stringify({calls, minted})),
+    );
     process.argv = [process.execPath, input.script, ...input.args];
     await import(${JSON.stringify(pathToFileURL(SCRIPT).href)});
   `;
@@ -108,15 +120,23 @@ function play(args: string[], releases: Release[] = [staged, completed]) {
         releases,
         log,
         script: SCRIPT,
-        args: [...args, '--key', keyPath],
+        args: [...args, '--key', key ?? keyPath],
       }),
       encoding: 'utf8',
-      env: {NODE_ENV: 'test', PATH: ''},
+      env: {NODE_ENV: 'test', PATH: '', ...env},
     },
   );
-  let calls: Array<{call: string; body?: {releases: Release[]}}> = [];
+  let calls: Array<{
+    call: string;
+    auth?: string;
+    body?: {releases: Release[]};
+  }> = [];
+  let minted = 0;
   try {
-    calls = JSON.parse(readFileSync(log, 'utf8')) as typeof calls;
+    ({calls, minted} = JSON.parse(readFileSync(log, 'utf8')) as {
+      calls: typeof calls;
+      minted: number;
+    });
   } catch {
     // The command failed before it called anything.
   }
@@ -125,6 +145,8 @@ function play(args: string[], releases: Release[] = [staged, completed]) {
     stdout: child.stdout,
     stderr: child.stderr,
     calls: calls.map(c => c.call),
+    auth: [...new Set(calls.map(c => c.auth))],
+    minted,
     put: calls.find(c => c.body)?.body?.releases,
   };
 }
@@ -223,4 +245,56 @@ describe('arguments', () => {
     expect(result.status).toBe(1);
     expect(result.calls).toEqual([]);
   });
+});
+
+describe('auth', () => {
+  const missingKey = () => join(dir, 'no-such-key.json');
+
+  it('uses PLAY_ACCESS_TOKEN and reads no key, even with --key', () => {
+    const result = play(['halt'], [staged, completed], {
+      env: {PLAY_ACCESS_TOKEN: 'ya29.from-wif\n'},
+      key: missingKey(),
+    });
+    expect(result.status).toBe(0);
+    expect(result.minted).toBe(0);
+    expect(result.auth).toEqual(['Bearer ya29.from-wif']);
+    expect(result.stdout).toContain('Signed in with PLAY_ACCESS_TOKEN');
+  });
+
+  it('keeps rollout --json parseable with a token', () => {
+    const result = play(['rollout', '--json'], [staged, completed], {
+      env: {PLAY_ACCESS_TOKEN: 'ya29.from-wif'},
+      key: missingKey(),
+    });
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout)).toMatchObject({status: 'inProgress'});
+  });
+
+  it('falls back to the key without PLAY_ACCESS_TOKEN', () => {
+    const result = play(['rollout', '--json']);
+    expect(result.status).toBe(0);
+    expect(result.minted).toBe(1);
+    expect(result.auth).toEqual(['Bearer minted']);
+  });
+
+  it.each([
+    ['empty', ' \n', 'PLAY_ACCESS_TOKEN is set but empty.'],
+    [
+      'malformed',
+      'secret token',
+      'PLAY_ACCESS_TOKEN has characters a token cannot have.',
+    ],
+  ])(
+    'stops when the token is %s, without trying the key or printing it',
+    (_, token, message) => {
+      const result = play(['rollout', '--json'], [staged, completed], {
+        env: {PLAY_ACCESS_TOKEN: token},
+      });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(message);
+      expect(result.stderr).not.toContain('secret');
+      expect(result.minted).toBe(0);
+      expect(result.calls).toEqual([]);
+    },
+  );
 });

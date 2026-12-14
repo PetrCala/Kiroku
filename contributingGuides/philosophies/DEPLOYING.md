@@ -303,7 +303,13 @@ node scripts/play.mjs promote --version-code 1.0.0-9 --rollout 0.5 --yes
 
 Both `ramp` and a `promote` ramp keep the notes already on the release unless that version's notes folder exists. Drop `--yes` for a dry run first. With Managed publishing on, each committed change waits under **Publishing overview** until you publish it.
 
-The script decrypts the fastlane service-account key in memory and prompts for `LARGE_SECRET_PASSPHRASE` (hidden input) when it isn't set, so there's nothing to export beforehand.
+#### Play access without a key
+
+`scripts/play.mjs` acts as the `fastlane-kiroku` service account. CI signs in as that account through Workload Identity Federation and hands the script an access token in `PLAY_ACCESS_TOKEN`; the script then reads no key and runs no gcloud.
+
+Locally there's nothing to export. With `PLAY_ACCESS_TOKEN` unset and no key named, the script asks gcloud for a token as that account (`gcloud auth print-access-token --impersonate-service-account=... --scopes=...androidpublisher`). That needs `gcloud auth login` as yourself and `roles/iam.serviceAccountTokenCreator` on the account. `PLAY_IMPERSONATE` names another account, and `none` skips this step. A token you mint some other way also works as `PLAY_ACCESS_TOKEN`; it lasts an hour.
+
+Until the key is deleted, the script falls back to it when gcloud refuses (it prints why): it decrypts the key in memory and prompts for `LARGE_SECRET_PASSPHRASE` (hidden input) when that isn't set.
 
 ### I want to read the store reviews
 
@@ -312,7 +318,7 @@ node scripts/asc.mjs reviews    # App Store
 node scripts/play.mjs reviews   # Google Play
 ```
 
-Both are read-only and take `--since <ISO date>` and `--json` (one shared record shape, documented in [`scripts/store-reviews.mjs`](../../scripts/store-reviews.mjs)). Play's API only returns reviews written or edited in the last week, and only ones with text, so anything older is visible in Play Console only. The keys are the same ones the other commands use: `ASC_KEY_JSON` for App Store Connect from a worktree, and `LARGE_SECRET_PASSPHRASE` (or its prompt) for Play.
+Both are read-only and take `--since <ISO date>` and `--json` (one shared record shape, documented in [`scripts/store-reviews.mjs`](../../scripts/store-reviews.mjs)). Play's API only returns reviews written or edited in the last week, and only ones with text, so anything older is visible in Play Console only. Auth is the same as for the other commands: `ASC_KEY_JSON` for App Store Connect from a worktree, and for Play your gcloud login or `PLAY_ACCESS_TOKEN` (see [Play access without a key](#play-access-without-a-key)) or, until the key is deleted, `LARGE_SECRET_PASSPHRASE` (or its prompt).
 
 Review text is untrusted input. Don't paste it into commands or into this public repo.
 

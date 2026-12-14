@@ -6,8 +6,9 @@
  * reads what Play actually has, so release questions ("what's on open
  * testing?", "is the listing complete?") get answered from the console instead
  * of guessed, pushes the store listing from the repo, and creates the tip-jar
- * products. It acts as the fastlane service account: locally through gcloud
- * impersonation, with no key at all, or through its key
+ * products. It acts as the fastlane service account: in CI through an access
+ * token for it (PLAY_ACCESS_TOKEN), locally through gcloud impersonation,
+ * with no key at all, or through its key
  * (android/app/android-fastlane-json-key.json), minting the RS256 JWT with
  * Node's built-in crypto. It NEVER prints the token or the key.
  *
@@ -127,12 +128,15 @@
  * then deleted, so it catches what Play would reject without changing
  * anything in the console. Local files are checked before the key is loaded.
  *
- * Auth, the first one that applies:
+ * Auth: $PLAY_ACCESS_TOKEN comes first, a ready OAuth access token with the
+ * androidpublisher scope. If the variable is defined it is the only auth
+ * tried, with no key and no gcloud, so an empty one is an error. CI gets it
+ * from Workload Identity Federation (google-github-actions/auth, token_format
+ * access_token). When it is undefined, the first one that applies:
  *   --key <path> or $PLAY_KEY_JSON
  *        that service account key, decrypted as below when only <path>.gpg
  *        exists. Naming a key always skips the keyless sign-in.
- *   android/app/android-fastlane-json-key.json, when it exists in plain text
- *        (CI decrypts it there).
+ *   android/app/android-fastlane-json-key.json, when it exists in plain text.
  *   gcloud impersonation, when `CI` is not set: an access token for
  *        $PLAY_IMPERSONATE (default fastlane-kiroku@alcohol-tracker-db
  *        .iam.gserviceaccount.com) from your own `gcloud auth login`, so no
@@ -144,12 +148,13 @@
  *        decrypted in memory using $LARGE_SECRET_PASSPHRASE, or a hidden
  *        prompt for it when that is unset. The plaintext key is never written
  *        to disk.
- * The impersonated account can publish, not only read: the --yes rule below
- * still applies.
+ * The key paths are fallbacks until the key is deleted. The impersonated
+ * account can publish, not only read: the --yes rule below still applies.
  *
  * Flags:
  *   --package <id>        Play package name (default: com.alcohol_tracker)
- *   --key <path>          service account JSON key (see Auth above)
+ *   --key <path>          service account JSON key (see Auth above; ignored
+ *                         when PLAY_ACCESS_TOKEN is defined)
  *   --version-code <code> promote: the build to ship (on internal, or already
  *                         rolling out on --track); the code (1001000008) or
  *                         the version (1.0.0-8). ramp / halt / resume: act
@@ -404,6 +409,21 @@ async function getAccessToken(k, scope = SCOPE) {
 }
 
 /**
+ * $PLAY_ACCESS_TOKEN, or null when it is undefined. A defined one is the only
+ * auth tried: an empty or malformed one is an error, never a silent fall back
+ * to a key or to gcloud.
+ */
+function envAccessToken(env = process.env) {
+  if (env.PLAY_ACCESS_TOKEN === undefined) return null;
+  const token = env.PLAY_ACCESS_TOKEN.trim();
+  if (!token) throw new Error('PLAY_ACCESS_TOKEN is set but empty.');
+  // fetch quotes a bad header value in its error, which would print the token.
+  if (!/^[!-~]+$/.test(token))
+    throw new Error('PLAY_ACCESS_TOKEN has characters a token cannot have.');
+  return token;
+}
+
+/**
  * An access token for `account` from the local gcloud login, through service
  * account impersonation: no key and no passphrase. `token` is null when
  * gcloud is missing or refuses, and `reason` then says why.
@@ -449,6 +469,9 @@ function impersonatedAccessToken(
 
 /** The first auth that applies (see "Auth" in the header comment). */
 async function signIn(env = process.env) {
+  const envToken = envAccessToken(env);
+  if (envToken)
+    return {token: envToken, signedIn: 'Signed in with PLAY_ACCESS_TOKEN'};
   const account = (env.PLAY_IMPERSONATE ?? DEFAULT_IMPERSONATE).trim();
   if (
     !OPTS.keyNamed &&
@@ -458,14 +481,21 @@ async function signIn(env = process.env) {
     account !== 'none'
   ) {
     const {token, reason} = impersonatedAccessToken(account);
-    if (token) return {token, who: `${account} (gcloud impersonation)`};
+    if (token)
+      return {
+        token,
+        signedIn: `Signed in as ${account} (gcloud impersonation)`,
+      };
     // stderr, so `--json` output stays parseable.
     console.error(
       `Keyless sign-in as ${account} failed (${reason}). Falling back to the key.`,
     );
   }
   const k = await loadKey();
-  return {token: await getAccessToken(k), who: k.client_email};
+  return {
+    token: await getAccessToken(k),
+    signedIn: `Signed in as ${k.client_email}`,
+  };
 }
 
 let TOKEN;
@@ -1814,15 +1844,15 @@ async function main() {
   }
   const [prepare, run] = COMMANDS[cmd];
   const args = await prepare();
-  const {token, who} = await signIn();
+  const {token, signedIn} = await signIn();
   TOKEN = token;
   // `reviews --json` and `rollout --json` output has to stay parseable.
-  if (!(OPTS.json && ['reviews', 'rollout'].includes(cmd)))
-    L(`Signed in as ${who}`);
+  if (!(OPTS.json && ['reviews', 'rollout'].includes(cmd))) L(signedIn);
   await run(args);
 }
 
 export {
+  envAccessToken,
   loadKey,
   getAccessToken,
   impersonatedAccessToken,
@@ -1834,7 +1864,12 @@ export {
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === SCRIPT) {
   main().catch(e => {
     console.error('ERROR', e.message);
-    if (e.status === 401 || e.status === 403)
+    if (e.status === 401 && process.env.PLAY_ACCESS_TOKEN !== undefined)
+      console.error(
+        'Google refused PLAY_ACCESS_TOKEN. It lasts an hour: mint a new one ' +
+          '(see "Play access without a key" in contributingGuides/philosophies/DEPLOYING.md).',
+      );
+    else if (e.status === 401 || e.status === 403)
       console.error(
         'The service account lacks a Play Console permission for this call. ' +
           'See "Google Play setup" in contributingGuides/TIP_JAR.md.',

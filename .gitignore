@@ -115,6 +115,8 @@ __snapshots__/
 
 # Other
 *admin*sdk*.json
+# Short-lived credentials google-github-actions/auth writes into a CI checkout
+gha-creds-*.json
 local/
 mockDatabase.json
 !**/*.gpg

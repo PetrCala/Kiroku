@@ -30,7 +30,7 @@ The export itself is free. BigQuery storage and queries are billed at BigQuery p
 
 On a developer machine the script uses the `gcloud` login (`gcloud auth login`), or the `firebase` CLI login if there is no `gcloud` one.
 
-Those logins can write to the project, so an unattended job should hold a read-only service account and set `PERFORMANCE_ACCESS_TOKEN` to its access token. The script never falls back to a local login in a job: it stops if the variable is defined but empty, or if `CI` is set and the variable is not. The account needs:
+Those logins can write to the project, so an unattended job should hold a read-only service account and set `PERFORMANCE_ACCESS_TOKEN` to its access token. In GitHub Actions, get that token from `google-github-actions/auth` (Workload Identity Federation, `token_format: access_token`), not from a key. The script never falls back to a local login in a job: it stops if the variable is defined but empty, or if `CI` is set and the variable is not. The account needs:
 
 - `roles/bigquery.dataViewer` (BigQuery Data Viewer) on the `firebase_performance` dataset,
 - `roles/bigquery.jobUser` (BigQuery Job User) on the project.
