@@ -48,6 +48,8 @@ The application uses a nested provider structure for context management:
 
 ## Key Features & Modules
 
+**Logging comes first.** Adding a drink is the app's main job: it must be obvious at first glance how to do it, and the usual drink takes one tap. When logging competes with anything else for screen room, attention or taps (the list of logged drinks, session details, social features), logging wins.
+
 ### Core Functionality
 
 1. **Drinking Session Management**
