@@ -12,7 +12,7 @@ import type {SignUpScreenLayoutProps} from './types';
 
 type SignUpScreenContentProps = Pick<
   SignUpScreenLayoutProps,
-  'welcomeText' | 'welcomeHeader' | 'shouldPlayLogoAnimation'
+  'welcomeText' | 'welcomeHeader'
 > & {
   /** The children to show inside the layout */
   children?: React.ReactNode;
@@ -21,7 +21,6 @@ type SignUpScreenContentProps = Pick<
 function SignUpScreenContent({
   welcomeHeader,
   welcomeText,
-  shouldPlayLogoAnimation,
   children,
 }: SignUpScreenContentProps) {
   const {shouldUseNarrowLayout} = useResponsiveLayout();
@@ -54,7 +53,7 @@ function SignUpScreenContent({
                   ? styles.alignItemsCenter
                   : styles.alignSelfStart,
               ]}>
-              <KirokuLogo shouldPlayAnimation={shouldPlayLogoAnimation} />
+              <KirokuLogo />
             </View>
             <View style={[styles.signUpScreenWelcomeTextContainer]}>
               {!!welcomeHeader && (

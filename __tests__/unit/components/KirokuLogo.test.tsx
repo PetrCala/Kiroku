@@ -14,9 +14,7 @@ const MASTER_SVG_PATH = path.resolve(
 /**
  * The (d, fill) pairs of the master art, parsed straight from the committed
  * SVG. logoShapes.ts mirrors this list so the in-app logo and the generated
- * splash assets can never drift apart — the iOS splash → logo handoff
- * cross-dissolves one onto the other, where any geometry drift shows as a
- * visible blink.
+ * splash assets can never drift apart.
  */
 function parseMasterShapes(): Array<{d: string; fill: string}> {
   const svg = fs.readFileSync(MASTER_SVG_PATH, 'utf8');
