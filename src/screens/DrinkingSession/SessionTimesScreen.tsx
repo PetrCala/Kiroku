@@ -73,7 +73,6 @@ function SessionTimesScreen({route}: SessionTimesScreenProps) {
 
   return (
     <ScreenWrapper
-      includeSafeAreaPaddingBottom={false}
       shouldShowOfflineIndicator={false}
       testID={SessionTimesScreen.displayName}>
       <HeaderWithBackButton

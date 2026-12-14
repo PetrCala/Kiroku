@@ -41,7 +41,7 @@ function SesssionDateScreen({route}: SessionDateScreenProps) {
   const session = DSUtils.getDrinkingSessionData(sessionId);
   const userData = useCurrentUserData();
   // Resolve the day in the session's own timezone (falling back to the user's
-  // selected tz) so the picker shows — and saves — the correct calendar day
+  // selected tz) so the picker shows (and saves) the correct calendar day
   // even when the device tz differs from the session/selected tz.
   const sessionTimezone =
     session?.timezone ??
@@ -99,7 +99,6 @@ function SesssionDateScreen({route}: SessionDateScreenProps) {
 
   return (
     <ScreenWrapper
-      includeSafeAreaPaddingBottom={false}
       shouldShowOfflineIndicator={false}
       testID={SesssionDateScreen.displayName}>
       <HeaderWithBackButton
