@@ -1505,107 +1505,157 @@ const styles = (theme: ThemeColors) =>
       color: theme.text,
     },
 
-    // The capture bar docked under the session's drinks: the usual drink
-    // types and "All" in one row, the big same-again button in the next.
-    captureBar: {
-      flexShrink: 0,
-      gap: 10,
-      paddingTop: 10,
-      paddingBottom: 12,
-      paddingHorizontal: 12,
-      borderTopWidth: 1,
-      borderTopColor: theme.border,
-      backgroundColor: theme.cardSoftBG,
-    },
-
-    captureBarRow: {
-      flexDirection: 'row',
-      gap: 6,
-    },
-
-    captureUsualButtonWrapper: {
+    // Where drinks are logged on the session screen: a wheel that picks the
+    // drink, a stepper each for its size and strength, and one button.
+    addDrinkPanel: {
       flex: 1,
-      minWidth: 0,
+      minHeight: 0,
+      justifyContent: 'flex-end',
+      gap: 10,
+      paddingTop: 4,
+      paddingBottom: 16,
+      paddingHorizontal: 14,
     },
 
-    captureUsualButton: {
-      height: variables.captureUsualButtonHeight,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 2,
-      paddingHorizontal: 2,
-      borderRadius: variables.captureUsualButtonRadius,
-      backgroundColor: theme.buttonDefaultBG,
+    // The wheel takes the room the rest of the screen leaves. It is never
+    // taller than its rows could fill without one showing twice.
+    drinkWheel: {
+      flex: 1,
+      minHeight: variables.drinkWheelRowHeight * 1.5,
+      maxHeight: variables.drinkWheelRowHeight * 6,
+      overflow: 'hidden',
+      ...userSelect.userSelectNone,
     },
 
-    captureUsualName: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
-      fontSize: variables.fontSizeSmall,
-      lineHeight: 14,
-      color: theme.text,
-    },
-
-    captureUsualServing: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE,
-      fontSize: variables.captureServingFontSize,
-      lineHeight: 13,
-      color: theme.textSupporting,
-      fontVariant: ['tabular-nums'],
-    },
-
-    // Outlined, not filled: it opens a list, where its neighbours log a drink.
-    captureAllButton: {
-      width: 52,
-      height: variables.captureUsualButtonHeight,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 5,
-      borderRadius: variables.captureUsualButtonRadius,
-      borderWidth: 1.5,
-      borderColor: theme.buttonDefaultBG,
+    // The middle of the wheel, where the row that gets logged sits.
+    drinkWheelBand: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: '50%',
+      height: variables.drinkWheelRowHeight + 4,
+      marginTop: -(variables.drinkWheelRowHeight + 4) / 2,
+      borderRadius: 18,
+      borderWidth: 2,
+      borderColor: theme.success,
       backgroundColor: theme.cardBG,
     },
 
-    captureAllText: {
+    // Every row is laid at the middle; the wheel moves it from there.
+    drinkWheelRow: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: '50%',
+      height: variables.drinkWheelRowHeight,
+      marginTop: -variables.drinkWheelRowHeight / 2,
+    },
+
+    drinkWheelRowContent: {
+      height: variables.drinkWheelRowHeight,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+      paddingLeft: 22,
+      paddingRight: 22,
+    },
+
+    drinkWheelRowIcon: {
+      width: 40,
+      alignItems: 'center',
+    },
+
+    drinkWheelRowName: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
-      fontSize: variables.fontSizeSmall,
-      lineHeight: 14,
+      flex: 1,
+      fontSize: 21,
+      lineHeight: 26,
       color: theme.text,
     },
 
-    captureSameAgainButtonWrapper: {
-      flex: 1,
-      minWidth: 0,
-    },
-
-    captureSameAgainButton: {
-      height: 86,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      paddingHorizontal: 20,
-      borderRadius: variables.componentBorderRadiusXLarge,
-      backgroundColor: theme.success,
-    },
-
-    captureSameAgainName: {
+    // How many of the type the session holds so far.
+    drinkWheelRowTally: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
-      fontSize: 20,
-      lineHeight: 24,
-      color: theme.textDark,
-    },
-
-    captureSameAgainDetail: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
-      fontSize: variables.fontSizeLabel,
-      lineHeight: 17,
-      color: theme.textDark,
-      opacity: 0.78,
+      fontSize: variables.fontSizeNormal,
+      color: theme.success,
       fontVariant: ['tabular-nums'],
     },
 
-    // The sheet behind "All", and the sheet a logged drink opens: section
-    // labels, a row of choices that share its width, and serving buttons.
+    servingSteppers: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+
+    servingStepper: {
+      flex: 1,
+      minWidth: 0,
+      alignItems: 'center',
+      gap: 2,
+      paddingTop: 8,
+      paddingBottom: 6,
+      paddingHorizontal: 6,
+      borderRadius: 16,
+      backgroundColor: theme.cardBG,
+    },
+
+    servingStepperLabel: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeSmall,
+      lineHeight: 14,
+      letterSpacing: 0.8,
+      textTransform: 'uppercase',
+      color: theme.textSupporting,
+    },
+
+    servingStepperRow: {
+      width: '100%',
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+
+    servingStepperValue: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      flexShrink: 1,
+      fontSize: variables.fontSizeLarge,
+      color: theme.text,
+      fontVariant: ['tabular-nums'],
+    },
+
+    servingStepperButton: {
+      width: 46,
+      height: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 12,
+      backgroundColor: theme.buttonDefaultBG,
+    },
+
+    // The end of the steps: the button stays where it is and goes quiet.
+    servingStepperButtonDisabled: {
+      opacity: 0.35,
+    },
+
+    addDrinkButton: {
+      height: 66,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 10,
+      paddingHorizontal: 20,
+      borderRadius: 18,
+      backgroundColor: theme.success,
+    },
+
+    addDrinkButtonText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      flexShrink: 1,
+      fontSize: variables.fontSizeLarge,
+      color: theme.textDark,
+    },
+
+    // The sheet a logged drink opens: section labels and rows of choices
+    // that share the sheet's width.
     captureSheetLabel: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       fontSize: variables.fontSizeSmall,
@@ -1652,43 +1702,6 @@ const styles = (theme: ThemeColors) =>
 
     captureChipTextSelected: {
       color: theme.textDark,
-    },
-
-    captureSheetDrink: {
-      width: 100,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-
-    capturePill: {
-      height: 46,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: 2,
-      borderRadius: 11,
-      backgroundColor: theme.hoverComponentBG,
-    },
-
-    // The serving a plain tap on the type's own button logs.
-    capturePillDefault: {
-      backgroundColor: theme.buttonDefaultBG,
-    },
-
-    capturePillVolume: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
-      fontSize: variables.fontSizeLabel,
-      lineHeight: 16,
-      color: theme.text,
-      fontVariant: ['tabular-nums'],
-    },
-
-    capturePillStrength: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE,
-      fontSize: variables.fontSizeSmall,
-      lineHeight: 14,
-      color: theme.textSupporting,
-      fontVariant: ['tabular-nums'],
     },
 
     // The second line of a choice that has one (a serving's strength).
@@ -1834,11 +1847,11 @@ const styles = (theme: ThemeColors) =>
       backgroundColor: theme.success,
     },
 
-    // The undo offer after a drink is removed. It floats over the bottom of
-    // the drink list in the reverse of the screen's colours.
+    // The undo offer after a drink is removed. It floats over the session's
+    // totals in the reverse of the screen's colours.
     sessionToast: {
       position: 'absolute',
-      bottom: 10,
+      bottom: 8,
       alignSelf: 'center',
       maxWidth: '86%',
       flexDirection: 'row',

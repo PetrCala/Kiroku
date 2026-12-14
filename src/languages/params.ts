@@ -29,6 +29,12 @@ type DrinkNameParams = {
   drink: string;
 };
 
+/** A drink, already localized, and how many of it the session holds. */
+type DrinkWithCountParams = {
+  drink: string;
+  count: number;
+};
+
 /** A drink and the serving one tap adds, both already localized. */
 type DrinkWithServingParams = {
   drink: string;
@@ -243,6 +249,7 @@ export type {
   DrinkAtTimeParams,
   DrinkNameParams,
   DrinkServingParams,
+  DrinkWithCountParams,
   DrinkWithServingParams,
   EntryCountParams,
   HoursAgoParams,

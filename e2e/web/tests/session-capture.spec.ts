@@ -58,10 +58,7 @@ test.describe('session capture screen', () => {
     // A logged drink shows in the summary row: the units move and its type
     // gets a count.
     const unitsBefore = Number(await session.totalUnits().innerText());
-    const addButtonId = await session
-      .firstAddDrinkButton()
-      .getAttribute('data-testid');
-    const drinkKey = (addButtonId ?? '').replace('add-drink-', '');
+    const drinkKey = await session.selectedDrinkKey();
     await session.logOneDrink();
     await expect
       .poll(async () => Number(await session.totalUnits().innerText()))
@@ -110,7 +107,7 @@ test.describe('session capture screen', () => {
     );
   });
 
-  test('logs a drink per tap from the bar, and any serving from All', async ({
+  test('picks a drink on the wheel, sets its serving, and adds it with one button', async ({
     authedPage,
   }) => {
     const errors = trackErrors(authedPage);
@@ -129,54 +126,51 @@ test.describe('session capture screen', () => {
 
     await session.startLiveSession();
 
-    // Four usual types, "All", and the big button, which offers the first
-    // usual until the session has a drink to repeat.
-    await expect(session.usualButtons()).toHaveCount(4);
-    await expect(session.allDrinksButton()).toBeVisible();
-    const usualIds = await session
-      .usualButtons()
-      .evaluateAll(buttons =>
-        buttons.map(button => button.getAttribute('data-testid') ?? ''),
-      );
-    const [firstUsual, secondUsual] = usualIds.map(id =>
-      id.replace('add-drink-', ''),
-    );
-    await expect(session.sameAgainButton()).toBeVisible();
+    // With nothing to repeat yet, the wheel starts on the first drink of the
+    // user's own order.
+    const drinkKeys = await session.wheelDrinkKeys();
+    expect(drinkKeys.length).toBeGreaterThan(3);
+    const [first, second] = drinkKeys;
+    const last = drinkKeys[drinkKeys.length - 1];
+    expect(await session.selectedDrinkKey()).toBe(first);
 
-    // One tap on a usual logs one drink of that type, and the big button
-    // becomes "that one again".
-    await session.usualButton(secondUsual).click();
-    await expect(session.tally(secondUsual)).toHaveText('1');
-    const secondUsualName = await session.sameAgainName().innerText();
-    await session.sameAgainButton().click();
-    await expect(session.tally(secondUsual)).toHaveText('2');
+    // One tap adds one drink, and the wheel stays put, so the next tap adds
+    // the same again. The wheel's row counts them.
+    await session.addDrinkButton().click();
+    await expect(session.tally(first)).toHaveText('1');
+    await session.addDrinkButton().click();
+    await expect(session.tally(first)).toHaveText('2');
+    await expect(session.wheelTally(first)).toHaveText('2');
+    expect(await session.selectedDrinkKey()).toBe(first);
 
-    // "All" logs any serving of any type on one tap and closes. The serving
-    // sticks: the type's usual button and the big button now add it too.
-    await session.allDrinksButton().click();
-    await expect(session.allDrinksSheet()).toBeVisible();
-    await expect(session.whenChoice(0)).toBeVisible();
-    const serving = (await session.servingButton(firstUsual, 2).innerText())
-      .trim()
-      .replace(/\s*\n\s*/, ', ');
-    await session.servingButton(firstUsual, 2).click();
-    await expect(session.allDrinksSheet()).toBeHidden();
-    await expect(session.tally(firstUsual)).toHaveText('1');
-    await expect(session.sameAgainName()).not.toHaveText(secondUsualName);
-    await expect(session.sameAgainServing()).toHaveText(serving);
-    await expect(session.usualButton(firstUsual)).toContainText(serving);
+    // A tap on a row turns the wheel to it. A stepper moves one side of the
+    // serving and leaves the other, and the drink is logged as shown.
+    await session.pickDrink(second);
+    const size = await session.servingValue('size').innerText();
+    const strength = await session.servingValue('strength').innerText();
+    const direction = (await session.servingStep('size', 'less').isEnabled())
+      ? 'less'
+      : 'more';
+    await session.servingStep('size', direction).click();
+    await expect(session.servingValue('size')).not.toHaveText(size);
+    await expect(session.servingValue('strength')).toHaveText(strength);
+    const steppedSize = await session.servingValue('size').innerText();
+    await session.addDrinkButton().click();
+    await expect(session.tally(second)).toHaveText('1');
+    await expect(session.drinkRows().last()).toContainText(steppedSize);
 
-    await session.sameAgainButton().click();
-    await expect(session.tally(firstUsual)).toHaveText('2');
+    // The serving sticks to its drink: away and back, it is still there.
+    await session.pickDrink(first);
+    await session.pickDrink(second);
+    await expect(session.servingValue('size')).toHaveText(steppedSize);
 
-    // The order of the usuals did not move while drinks were logged.
-    expect(
-      await session
-        .usualButtons()
-        .evaluateAll(buttons =>
-          buttons.map(button => button.getAttribute('data-testid') ?? ''),
-        ),
-    ).toEqual(usualIds);
+    // A drag turns the wheel too, and it goes round: one row back from the
+    // first drink is the last one.
+    await session.pickDrink(first);
+    await session.turnWheel(-1);
+    expect(await session.selectedDrinkKey()).toBe(last);
+    await session.turnWheel(1);
+    expect(await session.selectedDrinkKey()).toBe(first);
 
     await session.discardAndConfirm();
     await expect(homePage.screen()).toBeVisible();
@@ -204,21 +198,17 @@ test.describe('session capture screen', () => {
     });
 
     await session.startLiveSession();
-    const usualId = await session
-      .usualButtons()
-      .first()
-      .getAttribute('data-testid');
-    const drinkKey = (usualId ?? '').replace('add-drink-', '');
+    const drinkKey = await session.selectedDrinkKey();
 
     // Up to three drinks, every one is on the screen and there is no door.
-    await session.usualButton(drinkKey).click();
-    await session.sameAgainButton().click();
-    await session.sameAgainButton().click();
+    await session.addDrinkButton().click();
+    await session.addDrinkButton().click();
+    await session.addDrinkButton().click();
     await expect(session.drinkRows()).toHaveCount(3);
     await expect(session.drinksDoor()).toHaveCount(0);
 
     // The fourth pushes the oldest out of sight and brings the door.
-    await session.sameAgainButton().click();
+    await session.addDrinkButton().click();
     await expect(session.tally(drinkKey)).toHaveText('4');
     await expect(session.drinkRows()).toHaveCount(3);
     await expect(session.drinksDoor()).toHaveText('All 4');
@@ -266,13 +256,9 @@ test.describe('session capture screen', () => {
     });
 
     await session.startLiveSession();
-    const usualId = await session
-      .usualButtons()
-      .first()
-      .getAttribute('data-testid');
-    const drinkKey = (usualId ?? '').replace('add-drink-', '');
-    await session.usualButton(drinkKey).click();
-    await session.sameAgainButton().click();
+    const drinkKey = await session.selectedDrinkKey();
+    await session.addDrinkButton().click();
+    await session.addDrinkButton().click();
     await expect(session.drinkRows()).toHaveCount(2);
     await expect(session.tally(drinkKey)).toHaveText('2');
 
