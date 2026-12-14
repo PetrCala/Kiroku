@@ -369,6 +369,8 @@ On `production`:
 - ask Crashlytics about the previous Play production rollout and complete it unless the gate blocks, then promote Android from internal to Play production as a 1% staged rollout
 - create or update the production GitHub release/artifacts
 
+A production deploy that fails in `prep`, and a failed production web deploy (`deployWeb.yml`), post to the `#alerts` Discord channel. See [Failure alerts](../../.github/workflows/README.md#failure-alerts).
+
 ### createDeployChecklist
 
 Creates or updates the `StagingDeployCash` issue for the current staging release candidate.

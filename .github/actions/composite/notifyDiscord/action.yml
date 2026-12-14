@@ -1,0 +1,71 @@
+name: Notify Discord
+description: >-
+  Post a CI alert to the prod alerts Discord channel. The message format is
+  shared with kiroku-api's notify-discord action and its GCP alert relay, so
+  change them together.
+inputs:
+  severity:
+    description: critical (mentions @everyone) or warning (silent)
+    required: true
+  title:
+    description: Headline, one line
+    required: true
+  body:
+    description: One or two lines of summary
+    required: false
+    default: ''
+  url:
+    description: Link for the reader, e.g. the run URL
+    required: true
+  webhook-url:
+    description: Discord webhook URL. When empty, the step warns and passes.
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Post to Discord
+      shell: bash
+      env:
+        SEVERITY: ${{ inputs.severity }}
+        TITLE: ${{ inputs.title }}
+        BODY: ${{ inputs.body }}
+        LINK: ${{ inputs.url }}
+        WEBHOOK_URL: ${{ inputs.webhook-url }}
+      run: |
+        if [ -z "$WEBHOOK_URL" ]; then
+          echo '::warning::No alert posted: the DISCORD_ALERTS_WEBHOOK_URL secret is not set. See .github/workflows/README.md.'
+          exit 0
+        fi
+        case "$SEVERITY" in
+          critical | warning) ;;
+          *)
+            echo "::error::notifyDiscord: severity must be critical or warning, got '$SEVERITY'"
+            exit 1
+            ;;
+        esac
+        # `inert` escapes like src/lib/discord.ts in kiroku-api. It cuts before
+        # escaping, so no lone backslash is left and the content stays under
+        # 2000 characters. Flag 4 turns link previews off; 4096 makes the
+        # message silent.
+        payload="$(jq -nc \
+          --arg severity "$SEVERITY" \
+          --arg title "$TITLE" \
+          --arg body "$BODY" \
+          --arg link "$LINK" '
+          def inert($max): .[0:$max] | gsub("(?<c>[!-/:-@\\[-`{-~])"; "\\\(.c)");
+          ($severity == "critical") as $critical
+          | {
+              content: ([
+                (if $critical then "@everyone 🔴 **CRITICAL**" else "🟠 **WARNING**" end)
+                  + " · prod · " + ($title | gsub("\\s+"; " ") | inert(150)),
+                ($body | inert(700)),
+                $link
+              ] | map(select(. != "")) | join("\n") | .[0:1999]),
+              allowed_mentions: {parse: (if $critical then ["everyone"] else [] end)},
+              flags: (if $critical then 4 else 4100 end)
+            }')"
+        curl -sS --fail --max-time 10 --retry 3 \
+          -H 'Content-Type: application/json' \
+          --data-binary "$payload" \
+          "$WEBHOOK_URL" >/dev/null
