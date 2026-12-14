@@ -121,6 +121,39 @@ export class SessionPage {
       );
   }
 
+  /**
+   * How far each row's icon and name, taken as a pair, sit from the wheel's
+   * centre line: sideways, in pixels. Rows outside the wheel's frame are left
+   * out.
+   */
+  async wheelLabelOffsets(): Promise<Record<string, number>> {
+    return this.drinkWheel().evaluate(wheel => {
+      const frame = wheel.getBoundingClientRect();
+      const centre = frame.left + frame.width / 2;
+      const offsets: Record<string, number> = {};
+      wheel
+        .querySelectorAll('[data-testid^="drink-wheel-label-"]')
+        .forEach(label => {
+          const icon = label.firstElementChild?.getBoundingClientRect();
+          const name = label.lastElementChild?.getBoundingClientRect();
+          if (
+            !icon ||
+            !name ||
+            icon.bottom < frame.top ||
+            icon.top > frame.bottom
+          ) {
+            return;
+          }
+          const drinkKey = (label.getAttribute('data-testid') ?? '').replace(
+            'drink-wheel-label-',
+            '',
+          );
+          offsets[drinkKey] = (icon.left + name.right) / 2 - centre;
+        });
+      return offsets;
+    });
+  }
+
   /** The drink type in the middle of the wheel. */
   async selectedDrinkKey(): Promise<string> {
     const testId = await this.page
@@ -161,9 +194,10 @@ export class SessionPage {
 
   /**
    * Drag the wheel by this many rows and let go, the way a thumb turns it.
-   * A positive number brings later drink types to the middle.
+   * A positive number brings later drink types to the middle. `onStep` runs
+   * at each point along the drag, with the wheel held mid-turn.
    */
-  async turnWheel(rows: number): Promise<void> {
+  async turnWheel(rows: number, onStep?: () => Promise<void>): Promise<void> {
     const box = await this.drinkWheel().boundingBox();
     if (!box) {
       throw new Error('The wheel is not on screen');
@@ -177,6 +211,7 @@ export class SessionPage {
     for (let step = 1; step <= steps; step++) {
       await this.page.mouse.move(x, startY + (distance * step) / steps);
       await this.page.waitForTimeout(16);
+      await onStep?.();
     }
     // Held still before letting go, so it is a drag and not a flick.
     await this.page.waitForTimeout(150);

@@ -172,6 +172,17 @@ test.describe('session capture screen', () => {
     await session.turnWheel(1);
     expect(await session.selectedDrinkKey()).toBe(first);
 
+    // Every row's icon and name sit on the wheel's centre line, and stay on
+    // it mid-turn: a row grows as it comes to the middle, but not sideways.
+    const expectLabelsCentred = async () => {
+      const offsets = Object.values(await session.wheelLabelOffsets());
+      expect(offsets.length).toBeGreaterThan(2);
+      expect(Math.max(...offsets.map(Math.abs))).toBeLessThanOrEqual(1);
+    };
+    await expectLabelsCentred();
+    await session.turnWheel(2, expectLabelsCentred);
+    await session.turnWheel(-2, expectLabelsCentred);
+
     await session.discardAndConfirm();
     await expect(homePage.screen()).toBeVisible();
 

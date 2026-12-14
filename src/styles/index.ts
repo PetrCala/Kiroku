@@ -1551,13 +1551,24 @@ const styles = (theme: ThemeColors) =>
       marginTop: -variables.drinkWheelRowHeight / 2,
     },
 
+    // The left padding is the right one plus the width of the count's box,
+    // so what lies between them is centred on the wheel.
     drinkWheelRowContent: {
       height: variables.drinkWheelRowHeight,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 14,
-      paddingLeft: 22,
+      paddingLeft: 56,
       paddingRight: 22,
+    },
+
+    // The icon and name, as a pair in the middle of the row.
+    drinkWheelRowLabel: {
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 14,
     },
 
     drinkWheelRowIcon: {
@@ -1567,10 +1578,17 @@ const styles = (theme: ThemeColors) =>
 
     drinkWheelRowName: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
-      flex: 1,
+      flexShrink: 1,
       fontSize: 21,
       lineHeight: 26,
       color: theme.text,
+    },
+
+    // Where a row's count goes, at its right end. It keeps its width when
+    // the row has no count, so every row is centred the same way.
+    drinkWheelRowTallyBox: {
+      width: 34,
+      alignItems: 'flex-end',
     },
 
     // How many of the type the session holds so far.
