@@ -107,7 +107,7 @@ test.describe('session capture screen', () => {
     );
   });
 
-  test('picks a drink on the wheel, sets its serving, and adds it with one button', async ({
+  test('picks a drink on the dial, sets its serving, and adds it with one button', async ({
     authedPage,
   }) => {
     const errors = trackErrors(authedPage);
@@ -126,25 +126,25 @@ test.describe('session capture screen', () => {
 
     await session.startLiveSession();
 
-    // With nothing to repeat yet, the wheel starts on the first drink of the
+    // With nothing to repeat yet, the dial starts on the first drink of the
     // user's own order.
-    const drinkKeys = await session.wheelDrinkKeys();
+    const drinkKeys = await session.dialDrinkKeys();
     expect(drinkKeys.length).toBeGreaterThan(3);
     const [first, second] = drinkKeys;
     const last = drinkKeys[drinkKeys.length - 1];
     expect(await session.selectedDrinkKey()).toBe(first);
 
-    // One tap adds one drink, and the wheel stays put, so the next tap adds
-    // the same again. The wheel's row counts them.
+    // One tap adds one drink, and the dial stays put, so the next tap adds
+    // the same again. The dial's card counts them.
     await session.addDrinkButton().click();
     await expect(session.tally(first)).toHaveText('1');
     await session.addDrinkButton().click();
     await expect(session.tally(first)).toHaveText('2');
-    await expect(session.wheelTally(first)).toHaveText('2');
+    await expect(session.dialTally(first)).toContainText('2');
     expect(await session.selectedDrinkKey()).toBe(first);
 
-    // A tap on a row turns the wheel to it. A stepper moves one side of the
-    // serving and leaves the other, and the drink is logged as shown.
+    // A tap on a neighbour moves the dial to it. A stepper moves one side of
+    // the serving and leaves the other, and the drink is logged as shown.
     await session.pickDrink(second);
     const size = await session.servingValue('size').innerText();
     const strength = await session.servingValue('strength').innerText();
@@ -164,12 +164,12 @@ test.describe('session capture screen', () => {
     await session.pickDrink(second);
     await expect(session.servingValue('size')).toHaveText(steppedSize);
 
-    // A drag turns the wheel too, and it goes round: one row back from the
-    // first drink is the last one.
+    // A swipe moves the dial too, and it goes round: one back from the first
+    // drink is the last one.
     await session.pickDrink(first);
-    await session.turnWheel(-1);
+    await session.swipeDial('previous');
     expect(await session.selectedDrinkKey()).toBe(last);
-    await session.turnWheel(1);
+    await session.swipeDial('next');
     expect(await session.selectedDrinkKey()).toBe(first);
 
     await session.discardAndConfirm();

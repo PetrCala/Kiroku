@@ -1661,6 +1661,7 @@ export default {
     drinkWheelLabel: 'Drink',
     drinkWithCount: ({drink, count}: DrinkWithCountParams) =>
       `${drink}, ${count} in this session`,
+    countInSession: ({count}: EntryCountParams) => `${count} in this session`,
     sizeLabel: 'Size',
     strengthLabel: 'Strength',
     smallerSize: 'Smaller size',

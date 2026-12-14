@@ -85,57 +85,66 @@ export class SessionPage {
     return this.page.getByTestId(/^(add-drink-.+|session-add-drink)$/).first();
   }
 
-  // --- Add panel (`AddDrinkPanel`): a wheel, two steppers, one button -----
+  // --- Add panel (`AddDrinkPanel`): a dial, two steppers, one button ------
 
-  // The wheel of drink types. The row in its middle is the drink that Add
-  // logs; rows far from the middle are outside its frame.
-  drinkWheel(): Locator {
-    return this.page.getByTestId('drink-wheel');
+  // The dial of drink types. The card in its middle is the drink that Add
+  // logs; only its two neighbours are on screen with it.
+  drinkDial(): Locator {
+    return this.page.getByTestId('drink-dial');
   }
 
-  wheelRow(drinkKey: string): Locator {
-    return this.page.getByTestId(`drink-wheel-row-${drinkKey}`);
+  dialRow(drinkKey: string): Locator {
+    return this.page.getByTestId(`drink-dial-row-${drinkKey}`);
   }
 
-  // How many drinks of a type the session holds, as its wheel row shows it.
-  wheelTally(drinkKey: string): Locator {
-    return this.page.getByTestId(`drink-wheel-tally-${drinkKey}`);
+  // How many drinks of a type the session holds, as the middle card says it.
+  dialTally(drinkKey: string): Locator {
+    return this.page.getByTestId(`drink-dial-tally-${drinkKey}`);
   }
 
-  /** The drink types in the wheel's order. */
-  async wheelDrinkKeys(): Promise<string[]> {
+  /** The drink types in the dial's order, read from its dots. */
+  async dialDrinkKeys(): Promise<string[]> {
     return this.page
-      .getByTestId(/^drink-wheel-row-/)
-      .evaluateAll(rows =>
-        rows.map(row =>
-          (row.getAttribute('data-testid') ?? '').replace(
-            'drink-wheel-row-',
+      .getByTestId(/^drink-dial-dot-/)
+      .evaluateAll(dots =>
+        dots.map(dot =>
+          (dot.getAttribute('data-testid') ?? '').replace(
+            'drink-dial-dot-',
             '',
           ),
         ),
       );
   }
 
-  /** The drink type in the middle of the wheel. */
+  /** The drink type in the middle of the dial. */
   async selectedDrinkKey(): Promise<string> {
     const testId = await this.page
-      .locator('[data-testid^="drink-wheel-row-"][aria-checked="true"]')
+      .locator('[data-testid^="drink-dial-row-"][aria-checked="true"]')
       .getAttribute('data-testid');
-    return (testId ?? '').replace('drink-wheel-row-', '');
+    return (testId ?? '').replace('drink-dial-row-', '');
+  }
+
+  private async waitForSelectedDrink(drinkKey: string): Promise<void> {
+    await this.page
+      .locator(
+        `[data-testid="drink-dial-row-${drinkKey}"][aria-checked="true"]`,
+      )
+      .waitFor();
+    // The card slides in before the next tap or swipe aims at the dial.
+    await this.page.waitForTimeout(300);
   }
 
   /**
-   * Turn the wheel to a drink type by tapping the row next to the middle one
-   * until it gets there, the short way round. Only the middle's neighbours
-   * are sure to be inside the wheel's frame.
+   * Move the dial to a drink type by tapping the neighbour on that side until
+   * it gets there, the short way round.
    */
   async pickDrink(drinkKey: string): Promise<void> {
-    const drinkKeys = await this.wheelDrinkKeys();
+    const drinkKeys = await this.dialDrinkKeys();
     const target = drinkKeys.indexOf(drinkKey);
     if (target < 0) {
-      throw new Error(`The wheel has no ${drinkKey}`);
+      throw new Error(`The dial has no ${drinkKey}`);
     }
-    for (let turns = 0; turns < drinkKeys.length; turns++) {
+    for (let moves = 0; moves < drinkKeys.length; moves++) {
       const current = drinkKeys.indexOf(await this.selectedDrinkKey());
       if (current === target) {
         return;
@@ -144,42 +153,36 @@ export class SessionPage {
       const step = forward <= drinkKeys.length / 2 ? 1 : -1;
       const next =
         drinkKeys[(current + step + drinkKeys.length) % drinkKeys.length];
-      await this.wheelRow(next).click();
-      await this.page
-        .locator(`[data-testid="drink-wheel-row-${next}"][aria-checked="true"]`)
-        .waitFor();
-      // The row settles in the middle before the next tap aims at one.
-      await this.page.waitForTimeout(300);
+      await this.dialRow(next).click();
+      await this.waitForSelectedDrink(next);
     }
-    throw new Error(`The wheel did not reach ${drinkKey}`);
+    throw new Error(`The dial did not reach ${drinkKey}`);
   }
 
   /**
-   * Drag the wheel by this many rows and let go, the way a thumb turns it.
-   * A positive number brings later drink types to the middle.
+   * Swipe the dial's middle card sideways and let go, the way a thumb does.
+   * 'next' swipes to the left, which brings the next drink type in.
    */
-  async turnWheel(rows: number): Promise<void> {
-    const box = await this.drinkWheel().boundingBox();
+  async swipeDial(direction: 'next' | 'previous'): Promise<void> {
+    const box = await this.drinkDial().boundingBox();
     if (!box) {
-      throw new Error('The wheel is not on screen');
+      throw new Error('The dial is not on screen');
     }
-    const x = box.x + box.width / 2;
-    const startY = box.y + box.height / 2;
-    const distance = -rows * 58;
-    const steps = 16;
-    await this.page.mouse.move(x, startY);
+    const startX = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const distance = direction === 'next' ? -90 : 90;
+    const steps = 12;
+    await this.page.mouse.move(startX, y);
     await this.page.mouse.down();
     for (let step = 1; step <= steps; step++) {
-      await this.page.mouse.move(x, startY + (distance * step) / steps);
+      await this.page.mouse.move(startX + (distance * step) / steps, y);
       await this.page.waitForTimeout(16);
     }
-    // Held still before letting go, so it is a drag and not a flick.
-    await this.page.waitForTimeout(150);
     await this.page.mouse.up();
     await this.page.waitForTimeout(350);
   }
 
-  // The steppers under the wheel: the serving's size and its strength.
+  // The steppers under the dial: the serving's size and its strength.
   servingStep(
     dimension: 'size' | 'strength',
     direction: 'less' | 'more',
@@ -191,7 +194,7 @@ export class SessionPage {
     return this.page.getByTestId(`serving-${dimension}-value`);
   }
 
-  // The one button that logs a drink: the one in the middle of the wheel, at
+  // The one button that logs a drink: the one in the middle of the dial, at
   // the serving the steppers show.
   addDrinkButton(): Locator {
     return this.page.getByTestId('session-add-drink');

@@ -24,7 +24,7 @@ import type {DrinkServing} from '@libs/SessionEntries';
 import CONST from '@src/CONST';
 import type {DrinkingSession, DrinkKey} from '@src/types/onyx';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
-import DrinkWheel from './DrinkWheel';
+import DrinkDial from './DrinkDial';
 import ServingStepper from './ServingStepper';
 import {countDrinksByType} from './SessionSummaryRow';
 
@@ -49,10 +49,10 @@ type AddDrinkPanelProps = {
 };
 
 /**
- * Where drinks are logged on the session screen: a wheel that picks the drink,
+ * Where drinks are logged on the session screen: a dial that picks the drink,
  * two steppers for its size and strength, and one button that logs it.
  *
- * - The wheel starts on the session's latest drink, so the commonest add, the
+ * - The dial starts on the session's latest drink, so the commonest add, the
  *   same drink again, is one tap on the button. It stays where the user turns
  *   it, also after an add.
  * - Each drink type remembers its serving for the session: the one last had of
@@ -66,7 +66,7 @@ function AddDrinkPanel({session, onDrinkAdded}: AddDrinkPanelProps) {
   const {translate} = useLocalize();
   const addDrinks = useAddDrinks(session);
   const drinkKeys = useRankedDrinkKeys(session);
-  // The drink the user turned the wheel to. Until they do, the wheel follows
+  // The drink the user turned the dial to. Until they do, the dial follows
   // the session's latest drink, which a watch or the lock screen can add.
   const [pickedKey, setPickedKey] = useState<DrinkKey | null>(null);
   const [pickedServings, setPickedServings] = useState<
@@ -114,7 +114,7 @@ function AddDrinkPanel({session, onDrinkAdded}: AddDrinkPanelProps) {
       1,
       getServingOverrides(selectedKey, serving),
     );
-    // The wheel stays put after an add, whatever the session's latest drink
+    // The dial stays put after an add, whatever the session's latest drink
     // turns out to be (one stamped later can come in from another device).
     setPickedKey(selectedKey);
     if (added?.entryId) {
@@ -124,7 +124,7 @@ function AddDrinkPanel({session, onDrinkAdded}: AddDrinkPanelProps) {
 
   return (
     <View style={styles.addDrinkPanel} testID="session-add-drink-panel">
-      <DrinkWheel
+      <DrinkDial
         drinkKeys={drinkKeys}
         selectedKey={selectedKey}
         onSelect={setPickedKey}

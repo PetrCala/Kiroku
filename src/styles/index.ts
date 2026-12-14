@@ -1581,6 +1581,96 @@ const styles = (theme: ThemeColors) =>
       fontVariant: ['tabular-nums'],
     },
 
+    // The dial, the wheel's alternative: the drink that gets logged on a card
+    // in the middle, a neighbour either side, and a dot per type under them.
+    drinkDial: {
+      flex: 1,
+      minHeight: 0,
+      justifyContent: 'center',
+      gap: 10,
+      ...userSelect.userSelectNone,
+    },
+
+    // The card grows with the room the screen leaves, up to its full size.
+    drinkDialCarousel: {
+      flex: 1,
+      minHeight: 84,
+      maxHeight: 176,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
+
+    drinkDialCard: {
+      flex: 1,
+      minWidth: 0,
+      maxHeight: '100%',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+      paddingHorizontal: 8,
+      borderRadius: 22,
+      borderWidth: 2,
+      borderColor: theme.success,
+      backgroundColor: theme.cardBG,
+    },
+
+    drinkDialName: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: 22,
+      lineHeight: 26,
+      color: theme.text,
+    },
+
+    // How many of the type the session holds so far. The line keeps its
+    // height when there are none, so the card does not jump.
+    drinkDialTally: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeLabel,
+      lineHeight: 16,
+      minHeight: 16,
+      color: theme.success,
+      fontVariant: ['tabular-nums'],
+    },
+
+    drinkDialSide: {
+      width: 80,
+      maxHeight: '100%',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+      paddingHorizontal: 4,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+
+    drinkDialSideName: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: 12,
+      lineHeight: 16,
+      color: theme.textSupporting,
+    },
+
+    drinkDialDots: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      gap: 6,
+    },
+
+    drinkDialDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: theme.buttonDefaultBG,
+    },
+
+    drinkDialDotActive: {
+      width: 16,
+      backgroundColor: theme.success,
+    },
+
     servingSteppers: {
       flexDirection: 'row',
       gap: 10,

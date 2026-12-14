@@ -1680,6 +1680,7 @@ export default {
     drinkWheelLabel: 'Výběr drinku',
     drinkWithCount: ({drink, count}: DrinkWithCountParams) =>
       `${drink}, ${count} v této relaci`,
+    countInSession: ({count}: EntryCountParams) => `${count} v této relaci`,
     sizeLabel: 'Velikost',
     strengthLabel: 'Síla',
     smallerSize: 'Menší velikost',

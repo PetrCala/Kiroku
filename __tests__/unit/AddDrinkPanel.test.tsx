@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 
 /**
- * The session screen's add panel: a wheel that picks the drink, a stepper each
+ * The session screen's add panel: a dial that picks the drink, a stepper each
  * for its size and strength, and one button that logs it.
  *
  * What this pins down is what the button logs, since it asks nothing: the
- * drink in the middle of the wheel, at the serving the steppers show, once
- * per tap. The wheel itself is a gesture on animated views and is stood in
+ * drink in the middle of the dial, at the serving the steppers show, once
+ * per tap. The dial itself is a gesture on animated views and is stood in
  * for by plain buttons.
  */
 import React from 'react';
@@ -103,9 +103,9 @@ jest.mock('@components/Pressable', () => {
   };
 });
 
-// A button per drink type stands in for turning the wheel to it, and a marker
+// A button per drink type stands in for moving the dial to it, and a marker
 // says which type is in the middle.
-jest.mock('@components/DrinkingSessionWindow/DrinkWheel', () => {
+jest.mock('@components/DrinkingSessionWindow/DrinkDial', () => {
   const {TouchableOpacity, View} = require('react-native') as {
     TouchableOpacity: React.ComponentType<TouchableProps>;
     View: React.ComponentType<{testID?: string; children?: React.ReactNode}>;
@@ -219,7 +219,7 @@ describe('AddDrinkPanel', () => {
     });
   });
 
-  it('logs the drink the wheel was turned to', () => {
+  it('logs the drink the dial was moved to', () => {
     render(<AddDrinkPanel session={session()} />);
 
     fireEvent.press(screen.getByTestId('wheel-pick-cocktail'));
@@ -244,7 +244,7 @@ describe('AddDrinkPanel', () => {
     });
   });
 
-  it('keeps a serving with its drink while the wheel is elsewhere', () => {
+  it('keeps a serving with its drink while the dial is elsewhere', () => {
     render(<AddDrinkPanel session={session()} />);
 
     fireEvent.press(screen.getByTestId('wheel-pick-beer'));
