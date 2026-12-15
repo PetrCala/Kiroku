@@ -193,6 +193,18 @@ jest.mock('@components/Pressable', () => ({
   __esModule: true,
   PressableWithFeedback: ({children}: {children: React.ReactNode}) => children,
 }));
+jest.mock('@components/Pressable/PressableWithoutFeedback', () => ({
+  __esModule: true,
+  default: ({children}: {children: React.ReactNode}) => children,
+}));
+jest.mock('@components/RNTextInput', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@components/Tooltip', () => ({
+  __esModule: true,
+  default: ({children}: {children: React.ReactNode}) => children,
+}));
 jest.mock('@components/Button', () => {
   const {Pressable, Text} = require('react-native') as {
     Pressable: React.ComponentType<Record<string, unknown>>;
@@ -231,11 +243,19 @@ jest.mock('@components/DrinkTypesView', () => ({
   __esModule: true,
   default: () => null,
 }));
-jest.mock('@components/DrinkingSessionWindow/SessionTimeline', () => ({
+jest.mock('@components/DrinkingSessionWindow/AddDrinkPanel', () => ({
   __esModule: true,
   default: () => null,
 }));
-jest.mock('@components/DrinkingSessionWindow/UndoDrinkBanner', () => ({
+jest.mock('@components/DrinkingSessionWindow/SessionDrinkList', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@components/DrinkingSessionWindow/SessionDetailsTab', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@components/DrinkingSessionWindow/RemovedDrinkToast', () => ({
   __esModule: true,
   default: () => null,
 }));
