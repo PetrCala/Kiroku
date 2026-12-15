@@ -48,7 +48,9 @@ type FriendSession = {
  *   window can't be found this way; the page then says it isn't available.
  *
  * The owner's preferences and profile are read again in any case, as the
- * friend's calendar does, so a friend who lost access stops seeing the page.
+ * friend's calendar does. A friend who lost access gets no preferences back,
+ * and the page then says the session isn't available. Offline, a copy that's
+ * already on the device still shows.
  */
 function useFriendSession(
   ownerID: UserID,
