@@ -1,0 +1,648 @@
+import {Image} from 'expo-image';
+import React, {useEffect, useMemo, useState} from 'react';
+import type {ReactNode} from 'react';
+import {ActivityIndicator, StyleSheet, View} from 'react-native';
+import type {AccessibilityActionEvent, LayoutChangeEvent} from 'react-native';
+import {Gesture, GestureDetector} from 'react-native-gesture-handler';
+import Animated, {
+  Extrapolation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import type {SharedValue} from 'react-native-reanimated';
+import {scheduleOnRN} from 'react-native-worklets';
+import useLocalize from '@hooks/useLocalize';
+import useTheme from '@hooks/useTheme';
+import getPlatform from '@libs/getPlatform';
+import colors from '@styles/theme/colors';
+import CONST from '@src/CONST';
+import type {SessionPhotoViewerPhoto} from './types';
+import {
+  clamp,
+  clampOffset,
+  DOUBLE_TAP_SCALE,
+  getFittedSize,
+  getPageDrag,
+  getPanMode,
+  getPinchOffset,
+  getSettledIndex,
+  MAX_SCALE,
+  MIN_PINCH_SCALE,
+  PAN_MODE,
+  shouldDismiss,
+  ZOOMED_SCALE,
+} from './viewerGeometry';
+import type {PanMode, Size} from './viewerGeometry';
+
+/** How long a page turn, a zoom or a snap back takes. */
+const SETTLE_MS = 220;
+
+/** A one-finger drag counts once it has moved this far. */
+const PAN_START_DISTANCE = 10;
+
+/** The longest gap between the two taps of a double tap. */
+const DOUBLE_TAP_MS = 250;
+
+/** While it's pulled down, the photo shrinks by up to this much... */
+const DISMISS_SHRINK = 0.15;
+
+/** ...and the black behind it fades to this, over this distance. */
+const DISMISS_MIN_BACKGROUND = 0.2;
+const DISMISS_FADE_DISTANCE = 400;
+
+/** The bar and the number are gone once the photo is this far down. */
+const CHROME_FADE_DISTANCE = 120;
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+  // Black in both themes, as a photo doesn't change with the theme.
+  background: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: colors.black,
+  },
+  // Above the photo, which may be zoomed or pulled over them.
+  chrome: {
+    zIndex: 1,
+  },
+  stage: {
+    flex: 1,
+  },
+  strip: {
+    flexDirection: 'row',
+    height: '100%',
+  },
+  page: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loading: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
+
+type ZoomState = {
+  scale: SharedValue<number>;
+  offsetX: SharedValue<number>;
+  offsetY: SharedValue<number>;
+  dismissY: SharedValue<number>;
+};
+
+type ViewerPageProps = {
+  photo: SessionPhotoViewerPhoto;
+  stageSize: Size;
+
+  /** Whether this is the photo on screen, the only one that zooms. */
+  isCurrent: boolean;
+
+  /** Whether its image is loaded: the one on screen and its neighbours. */
+  isNear: boolean;
+
+  zoom: ZoomState;
+  onLoadError?: () => void;
+};
+
+/** One photo of the strip, fitted whole into the stage. */
+function ViewerPage({
+  photo,
+  stageSize,
+  isCurrent,
+  isNear,
+  zoom,
+  onLoadError,
+}: ViewerPageProps) {
+  const theme = useTheme();
+  const [isLoaded, setIsLoaded] = useState(false);
+  const fitted = getFittedSize({width: photo.w, height: photo.h}, stageSize);
+  const {scale, offsetX, offsetY, dismissY} = zoom;
+
+  const photoStyle = useAnimatedStyle(() => {
+    if (!isCurrent) {
+      return {transform: [{translateX: 0}, {translateY: 0}, {scale: 1}]};
+    }
+    const dismiss = dismissY.get();
+    const shrink =
+      1 - Math.min(dismiss / DISMISS_FADE_DISTANCE, 1) * DISMISS_SHRINK;
+    return {
+      transform: [
+        {translateX: offsetX.get()},
+        {translateY: offsetY.get() + dismiss},
+        {scale: scale.get() * shrink},
+      ],
+    };
+  }, [isCurrent]);
+
+  return (
+    <View
+      style={[styles.page, {width: stageSize.width, height: stageSize.height}]}>
+      {isNear ? (
+        <Animated.View
+          style={[{width: fitted.width, height: fitted.height}, photoStyle]}>
+          {!isLoaded && (
+            <View style={styles.loading}>
+              <ActivityIndicator size="small" color={theme.white} />
+            </View>
+          )}
+          {!!photo.url && (
+            <Image
+              // The path outlives the url, so a photo seen once still shows
+              // after its url expired, and with no connection.
+              source={{uri: photo.url, cacheKey: photo.path}}
+              cachePolicy="memory-disk"
+              contentFit="contain"
+              style={StyleSheet.absoluteFill}
+              onLoad={() => setIsLoaded(true)}
+              onError={onLoadError}
+              accessibilityIgnoresInvertColors
+            />
+          )}
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
+type SessionPhotoViewerStageProps = {
+  photos: SessionPhotoViewerPhoto[];
+
+  /** The photo on screen */
+  index: number;
+
+  /** The size of the area between the bar and the number */
+  stageSize: Size;
+  onStageLayout: (event: LayoutChangeEvent) => void;
+
+  /** Called once a swipe has settled on another photo */
+  onIndexChange: (index: number) => void;
+  onPhotoLoadError?: (photoId: string) => void;
+  onClose: () => void;
+
+  /** The bar above the photo, which fades while the photo is pulled down */
+  header: ReactNode;
+
+  /** The number under the photo, which fades with the bar */
+  footer: ReactNode;
+};
+
+/**
+ * The viewer's photos and everything they do under a finger. One gesture
+ * detector over the photo decides what a drag is when it starts: a zoomed photo
+ * moves, a sideways drag turns the page, and a drag down pulls the photo away
+ * to close. Two fingers pinch, a double tap zooms in or back out.
+ *
+ * It's all one gesture system rather than a scroll view with gestures inside,
+ * so the swipe, the zoom and the drag can't fight over a touch, and a mouse
+ * drag on the web does what a finger does on a phone.
+ */
+function SessionPhotoViewerStage({
+  photos,
+  index,
+  stageSize,
+  onStageLayout,
+  onIndexChange,
+  onPhotoLoadError,
+  onClose,
+  header,
+  footer,
+}: SessionPhotoViewerStageProps) {
+  const {translate} = useLocalize();
+  const photoCount = photos.length;
+  const currentPhoto = photos.at(index);
+
+  // The strip of photos, moved so the current one fills the stage.
+  const pageX = useSharedValue(-index * stageSize.width);
+  const currentIndex = useSharedValue(index);
+  const pageCount = useSharedValue(photoCount);
+  const stageWidth = useSharedValue(stageSize.width);
+  const stageHeight = useSharedValue(stageSize.height);
+  // The current photo's size when fitted, which bounds how far it can move.
+  const fittedWidth = useSharedValue(stageSize.width);
+  const fittedHeight = useSharedValue(stageSize.height);
+
+  const scale = useSharedValue(1);
+  const offsetX = useSharedValue(0);
+  const offsetY = useSharedValue(0);
+  const dismissY = useSharedValue(0);
+
+  // Where the gesture in progress started from.
+  const startScale = useSharedValue(1);
+  const startOffsetX = useSharedValue(0);
+  const startOffsetY = useSharedValue(0);
+  const startFocalX = useSharedValue(0);
+  const startFocalY = useSharedValue(0);
+  const panMode = useSharedValue<PanMode>(PAN_MODE.NONE);
+  const isPinching = useSharedValue(false);
+
+  // The photo on screen, the stage's size or the photos changed: line the strip
+  // up again and start the new photo unzoomed.
+  useEffect(() => {
+    const fitted = getFittedSize(
+      {width: currentPhoto?.w, height: currentPhoto?.h},
+      stageSize,
+    );
+    currentIndex.set(index);
+    pageCount.set(photoCount);
+    stageWidth.set(stageSize.width);
+    stageHeight.set(stageSize.height);
+    fittedWidth.set(fitted.width);
+    fittedHeight.set(fitted.height);
+    pageX.set(-index * stageSize.width);
+    scale.set(1);
+    offsetX.set(0);
+    offsetY.set(0);
+  }, [
+    index,
+    photoCount,
+    stageSize,
+    currentPhoto?.w,
+    currentPhoto?.h,
+    currentIndex,
+    pageCount,
+    stageWidth,
+    stageHeight,
+    fittedWidth,
+    fittedHeight,
+    pageX,
+    scale,
+    offsetX,
+    offsetY,
+  ]);
+
+  const goTo = (nextIndex: number) => {
+    const target = Math.min(Math.max(nextIndex, 0), photoCount - 1);
+    if (target === index) {
+      return;
+    }
+    // The index follows once the strip has arrived, as after a swipe, so
+    // lining the strip up again doesn't cut the slide short.
+    currentIndex.set(target);
+    pageX.set(
+      withTiming(
+        -target * stageSize.width,
+        {duration: SETTLE_MS},
+        isFinished => {
+          'worklet';
+
+          if (isFinished) {
+            scheduleOnRN(onIndexChange, target);
+          }
+        },
+      ),
+    );
+  };
+
+  // A browser has arrow keys for what a finger does by swiping.
+  useEffect(() => {
+    if (getPlatform() !== CONST.PLATFORM.WEB || photoCount < 2) {
+      return undefined;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowRight') {
+        goTo(index + 1);
+      } else if (event.key === 'ArrowLeft') {
+        goTo(index - 1);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  });
+
+  const gesture = useMemo(() => {
+    /** Back inside the stage, or fully out when pinched past it. */
+    const settleZoom = () => {
+      'worklet';
+
+      const settledScale = clamp(scale.get(), 1, MAX_SCALE);
+      scale.set(withTiming(settledScale, {duration: SETTLE_MS}));
+      offsetX.set(
+        withTiming(
+          clampOffset(
+            offsetX.get(),
+            fittedWidth.get(),
+            stageWidth.get(),
+            settledScale,
+          ),
+          {duration: SETTLE_MS},
+        ),
+      );
+      offsetY.set(
+        withTiming(
+          clampOffset(
+            offsetY.get(),
+            fittedHeight.get(),
+            stageHeight.get(),
+            settledScale,
+          ),
+          {duration: SETTLE_MS},
+        ),
+      );
+    };
+
+    const pinch = Gesture.Pinch()
+      .onStart(event => {
+        'worklet';
+
+        isPinching.set(true);
+        startScale.set(scale.get());
+        startOffsetX.set(offsetX.get());
+        startOffsetY.set(offsetY.get());
+        startFocalX.set(event.focalX - stageWidth.get() / 2);
+        startFocalY.set(event.focalY - stageHeight.get() / 2);
+      })
+      .onUpdate(event => {
+        'worklet';
+
+        const nextScale = clamp(
+          startScale.get() * event.scale,
+          MIN_PINCH_SCALE,
+          MAX_SCALE,
+        );
+        offsetX.set(
+          getPinchOffset(
+            startFocalX.get(),
+            event.focalX - stageWidth.get() / 2,
+            startOffsetX.get(),
+            startScale.get(),
+            nextScale,
+          ),
+        );
+        offsetY.set(
+          getPinchOffset(
+            startFocalY.get(),
+            event.focalY - stageHeight.get() / 2,
+            startOffsetY.get(),
+            startScale.get(),
+            nextScale,
+          ),
+        );
+        scale.set(nextScale);
+      })
+      .onEnd(() => {
+        'worklet';
+
+        settleZoom();
+      })
+      .onFinalize(() => {
+        'worklet';
+
+        isPinching.set(false);
+      });
+
+    const pan = Gesture.Pan()
+      .minDistance(PAN_START_DISTANCE)
+      .onStart(event => {
+        'worklet';
+
+        if (isPinching.get()) {
+          panMode.set(PAN_MODE.NONE);
+          return;
+        }
+        panMode.set(
+          getPanMode(
+            event.translationX,
+            event.translationY,
+            scale.get(),
+            pageCount.get(),
+          ),
+        );
+        startOffsetX.set(offsetX.get());
+        startOffsetY.set(offsetY.get());
+      })
+      .onUpdate(event => {
+        'worklet';
+
+        if (isPinching.get()) {
+          return;
+        }
+        const mode = panMode.get();
+        if (mode === PAN_MODE.PAGE) {
+          pageX.set(
+            -currentIndex.get() * stageWidth.get() +
+              getPageDrag(
+                event.translationX,
+                currentIndex.get(),
+                pageCount.get(),
+              ),
+          );
+        } else if (mode === PAN_MODE.DISMISS) {
+          dismissY.set(Math.max(0, event.translationY));
+        } else if (mode === PAN_MODE.MOVE) {
+          offsetX.set(startOffsetX.get() + event.translationX);
+          offsetY.set(startOffsetY.get() + event.translationY);
+        }
+      })
+      .onEnd(event => {
+        'worklet';
+
+        const mode = panMode.get();
+        panMode.set(PAN_MODE.NONE);
+        if (mode === PAN_MODE.PAGE) {
+          const nextIndex = getSettledIndex(
+            currentIndex.get(),
+            pageCount.get(),
+            event.translationX,
+            event.velocityX,
+            stageWidth.get(),
+          );
+          currentIndex.set(nextIndex);
+          pageX.set(
+            withTiming(
+              -nextIndex * stageWidth.get(),
+              {duration: SETTLE_MS},
+              isFinished => {
+                'worklet';
+
+                if (isFinished) {
+                  scheduleOnRN(onIndexChange, nextIndex);
+                }
+              },
+            ),
+          );
+        } else if (mode === PAN_MODE.DISMISS) {
+          if (shouldDismiss(dismissY.get(), event.velocityY)) {
+            dismissY.set(
+              withTiming(
+                stageHeight.get(),
+                {duration: SETTLE_MS},
+                isFinished => {
+                  'worklet';
+
+                  if (isFinished) {
+                    scheduleOnRN(onClose);
+                  }
+                },
+              ),
+            );
+          } else {
+            dismissY.set(withTiming(0, {duration: SETTLE_MS}));
+          }
+        } else if (mode === PAN_MODE.MOVE) {
+          settleZoom();
+        }
+      });
+
+    const doubleTap = Gesture.Tap()
+      .numberOfTaps(2)
+      .maxDelay(DOUBLE_TAP_MS)
+      .onEnd((event, didSucceed) => {
+        'worklet';
+
+        if (!didSucceed) {
+          return;
+        }
+        if (scale.get() > ZOOMED_SCALE) {
+          scale.set(withTiming(1, {duration: SETTLE_MS}));
+          offsetX.set(withTiming(0, {duration: SETTLE_MS}));
+          offsetY.set(withTiming(0, {duration: SETTLE_MS}));
+          return;
+        }
+        // Zoom into the point that was tapped, as far as the edges allow.
+        const tapX = event.x - stageWidth.get() / 2;
+        const tapY = event.y - stageHeight.get() / 2;
+        scale.set(withTiming(DOUBLE_TAP_SCALE, {duration: SETTLE_MS}));
+        offsetX.set(
+          withTiming(
+            clampOffset(
+              getPinchOffset(tapX, tapX, 0, 1, DOUBLE_TAP_SCALE),
+              fittedWidth.get(),
+              stageWidth.get(),
+              DOUBLE_TAP_SCALE,
+            ),
+            {duration: SETTLE_MS},
+          ),
+        );
+        offsetY.set(
+          withTiming(
+            clampOffset(
+              getPinchOffset(tapY, tapY, 0, 1, DOUBLE_TAP_SCALE),
+              fittedHeight.get(),
+              stageHeight.get(),
+              DOUBLE_TAP_SCALE,
+            ),
+            {duration: SETTLE_MS},
+          ),
+        );
+      });
+
+    return Gesture.Simultaneous(pinch, pan, doubleTap);
+  }, [
+    currentIndex,
+    dismissY,
+    fittedHeight,
+    fittedWidth,
+    isPinching,
+    offsetX,
+    offsetY,
+    onClose,
+    onIndexChange,
+    pageCount,
+    pageX,
+    panMode,
+    scale,
+    stageHeight,
+    stageWidth,
+    startFocalX,
+    startFocalY,
+    startOffsetX,
+    startOffsetY,
+    startScale,
+  ]);
+
+  const stripStyle = useAnimatedStyle(() => ({
+    transform: [{translateX: pageX.get()}],
+  }));
+  const backgroundStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      dismissY.get(),
+      [0, DISMISS_FADE_DISTANCE],
+      [1, DISMISS_MIN_BACKGROUND],
+      Extrapolation.CLAMP,
+    ),
+  }));
+  const chromeStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(
+      dismissY.get(),
+      [0, CHROME_FADE_DISTANCE],
+      [1, 0],
+      Extrapolation.CLAMP,
+    ),
+  }));
+
+  const onAccessibilityAction = ({nativeEvent}: AccessibilityActionEvent) => {
+    if (nativeEvent.actionName === 'increment') {
+      goTo(index + 1);
+    } else if (nativeEvent.actionName === 'decrement') {
+      goTo(index - 1);
+    }
+  };
+
+  const zoom: ZoomState = {scale, offsetX, offsetY, dismissY};
+
+  return (
+    <View style={styles.root}>
+      <Animated.View style={[styles.background, backgroundStyle]} />
+      <Animated.View
+        style={[styles.chrome, chromeStyle]}
+        pointerEvents="box-none">
+        {header}
+      </Animated.View>
+      <GestureDetector gesture={gesture}>
+        <View
+          style={styles.stage}
+          onLayout={onStageLayout}
+          accessible
+          // A screen reader can't swipe the photos, so it adjusts them instead.
+          accessibilityRole={photoCount > 1 ? 'adjustable' : 'image'}
+          accessibilityLabel={translate('sessionPhotos.photo', {
+            index: index + 1,
+            count: photoCount,
+          })}
+          accessibilityActions={
+            photoCount > 1
+              ? [{name: 'increment'}, {name: 'decrement'}]
+              : undefined
+          }
+          onAccessibilityAction={onAccessibilityAction}
+          testID="session-photo-viewer-stage">
+          <Animated.View
+            style={[
+              styles.strip,
+              {width: photoCount * stageSize.width},
+              stripStyle,
+            ]}>
+            {photos.map((photo, photoIndex) => (
+              <ViewerPage
+                key={photo.id}
+                photo={photo}
+                stageSize={stageSize}
+                isCurrent={photoIndex === index}
+                isNear={Math.abs(photoIndex - index) <= 1}
+                zoom={zoom}
+                onLoadError={
+                  onPhotoLoadError
+                    ? () => onPhotoLoadError(photo.id)
+                    : undefined
+                }
+              />
+            ))}
+          </Animated.View>
+        </View>
+      </GestureDetector>
+      <Animated.View
+        style={[styles.chrome, chromeStyle]}
+        pointerEvents="box-none">
+        {footer}
+      </Animated.View>
+    </View>
+  );
+}
+
+SessionPhotoViewerStage.displayName = 'SessionPhotoViewerStage';
+
+export default SessionPhotoViewerStage;

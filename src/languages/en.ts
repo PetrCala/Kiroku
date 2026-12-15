@@ -457,6 +457,9 @@ export default {
     remove: 'Remove this photo',
     removePrompt: 'Remove this photo from the session? This cannot be undone.',
     report: 'Report this photo',
+    viewer: {
+      count: ({index, count}: SessionPhotoParams) => `${index} of ${count}`,
+    },
     error: {
       load: 'We could not load the photos for this session.',
     },
