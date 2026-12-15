@@ -8,6 +8,8 @@ import RESIZE_MODES from '@components/Image/resizeModes';
 import PopoverMenu from '@components/PopoverMenu';
 import type {PopoverMenuItem} from '@components/PopoverMenu';
 import {PressableWithFeedback} from '@components/Pressable';
+import SessionPhotoViewer from '@components/SessionPhotoViewer';
+import type {SessionPhotoViewerPhoto} from '@components/SessionPhotoViewer/types';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
@@ -16,6 +18,7 @@ import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import Navigation from '@libs/Navigation/Navigation';
+import type {SessionNumbers} from '@libs/SessionNumbers';
 import * as SessionPhotoPicker from '@libs/SessionPhotoPicker';
 import type {PickResult} from '@libs/SessionPhotoPicker/types';
 import * as SessionPhotoActions from '@userActions/SessionPhoto';
@@ -55,6 +58,14 @@ type SessionPhotoGalleryProps = {
    * which is also the only case that can add or remove a photo.
    */
   ownerID?: UserID;
+
+  /**
+   * The session's number and scale, worked out with the owner's preferences.
+   * When given, a tap on a photo opens it in the viewer, which shows these over
+   * it and holds the remove or report action. Without it, the tap removes or
+   * reports the photo as it always has.
+   */
+  viewerNumbers?: SessionNumbers;
 };
 
 type UploadTileProps = {
@@ -214,6 +225,7 @@ function SessionPhotoGallery({
   sessionId,
   photos,
   ownerID,
+  viewerNumbers,
 }: SessionPhotoGalleryProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
@@ -229,11 +241,16 @@ function SessionPhotoGallery({
   // Photos picked past the limit in the last pick, which the gallery owns up to.
   const [skippedCount, setSkippedCount] = useState(0);
   const addTileRef = useRef<View>(null);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  // A url the viewer couldn't load is fetched again once, not on every retry.
+  const refreshedPhotoIds = useRef(new Set<SessionPhotoId>());
   const isOwnSession = !ownerID;
+  const opensViewer = !!viewerNumbers;
   const {
     photos: signedPhotos,
     isLoading,
     hasError,
+    refresh,
   } = useSessionPhotoUrls(sessionId, photos, ownerID);
   const uploads = useSessionPhotoUploads(sessionId);
 
@@ -245,6 +262,24 @@ function SessionPhotoGallery({
       ),
     [signedPhotos],
   );
+
+  const viewerPhotos: SessionPhotoViewerPhoto[] = orderedPhotos.map(
+    ([photoId, photo]) => ({
+      id: photoId,
+      path: photo.path,
+      w: photo.w,
+      h: photo.h,
+      url: photo.url,
+    }),
+  );
+
+  const onViewerPhotoLoadError = (photoId: SessionPhotoId) => {
+    if (refreshedPhotoIds.current.has(photoId)) {
+      return;
+    }
+    refreshedPhotoIds.current.add(photoId);
+    refresh();
+  };
 
   const photoCount = Object.keys(photos ?? {}).length;
   // A photo still uploading takes its place under the limit already.
@@ -375,13 +410,17 @@ function SessionPhotoGallery({
               count: orderedPhotos.length,
             })}
             accessibilityRole={CONST.ROLE.BUTTON}
-            onPress={() =>
-              isOwnSession
-                ? setPhotoPendingRemoval(photoId)
-                : Navigation.navigate(
-                    ROUTES.PROFILE_REPORT_USER.getRoute(ownerID, photo.path),
-                  )
-            }
+            onPress={() => {
+              if (opensViewer) {
+                setViewerIndex(index);
+              } else if (isOwnSession) {
+                setPhotoPendingRemoval(photoId);
+              } else {
+                Navigation.navigate(
+                  ROUTES.PROFILE_REPORT_USER.getRoute(ownerID, photo.path),
+                );
+              }
+            }}
             style={[
               {
                 width: TILE_SIZE,
@@ -396,25 +435,29 @@ function SessionPhotoGallery({
               style={{width: TILE_SIZE, height: TILE_SIZE}}
               resizeMode={RESIZE_MODES.cover}
             />
-            {/* The action a tap performs, said once on the tile itself. */}
-            <View
-              style={[
-                styles.pAbsolute,
-                styles.p1,
-                {
-                  right: 0,
-                  bottom: 0,
-                  borderTopLeftRadius: TILE_RADIUS,
-                  backgroundColor: theme.appBG,
-                },
-              ]}>
-              <Icon
-                src={isOwnSession ? KirokuIcons.Delete : KirokuIcons.Info}
-                width={ACTION_ICON_SIZE}
-                height={ACTION_ICON_SIZE}
-                fill={theme.textSupporting}
-              />
-            </View>
+            {/* The action a tap performs, said once on the tile itself. A tap
+                that opens the viewer needs no sign: the action is in there. */}
+            {opensViewer ? null : (
+              <View
+                style={[
+                  styles.pAbsolute,
+                  styles.p1,
+                  {
+                    right: 0,
+                    bottom: 0,
+                    borderTopLeftRadius: TILE_RADIUS,
+                    backgroundColor: theme.appBG,
+                  },
+                ]}
+                testID="session-photo-tile-action">
+                <Icon
+                  src={isOwnSession ? KirokuIcons.Delete : KirokuIcons.Info}
+                  width={ACTION_ICON_SIZE}
+                  height={ACTION_ICON_SIZE}
+                  fill={theme.textSupporting}
+                />
+              </View>
+            )}
           </PressableWithFeedback>
         ))}
         {/* A photo that just uploaded leaves its own tile when its record
@@ -482,6 +525,17 @@ function SessionPhotoGallery({
         onCancel={() => setPhotoPendingRemoval(null)}
         danger
       />
+      {viewerNumbers && viewerIndex !== null ? (
+        <SessionPhotoViewer
+          photos={viewerPhotos}
+          initialIndex={viewerIndex}
+          sessionId={sessionId}
+          ownerID={ownerID}
+          numbers={viewerNumbers}
+          onPhotoLoadError={onViewerPhotoLoadError}
+          onClose={() => setViewerIndex(null)}
+        />
+      ) : null}
     </View>
   );
 }

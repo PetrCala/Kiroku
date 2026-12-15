@@ -18,6 +18,7 @@ import {
 import SessionFeedCard from '@components/SessionFeed/SessionFeedCard';
 import SessionFeedMenu from '@components/SessionFeed/SessionFeedMenu';
 import openFeedSession from '@components/SessionFeed/openFeedSession';
+import type {SessionPhotoViewerProps} from '@components/SessionPhotoViewer/types';
 import Navigation from '@libs/Navigation/Navigation';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import type {ThemeStyles} from '@styles/index';
@@ -27,7 +28,6 @@ import * as SessionDelete from '@userActions/SessionDelete';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 import type {DrinkingSession, Preferences, Profile} from '@src/types/onyx';
-import type {DateString} from '@src/types/onyx/OnyxCommon';
 
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
@@ -92,6 +92,12 @@ jest.mock('react-native-linear-gradient', () => {
   );
   return {__esModule: true, default: View};
 });
+// The viewer has its own tests; here it's what a card opens it with.
+const mockViewer = jest.fn<null, [SessionPhotoViewerProps]>(() => null);
+jest.mock('@components/SessionPhotoViewer', () => ({
+  __esModule: true,
+  default: (props: SessionPhotoViewerProps) => mockViewer(props),
+}));
 jest.mock('@components/SessionPhotoGallery/useSessionPhotoUrls', () => ({
   __esModule: true,
   default: jest.fn(() => ({photos: {}, refresh: jest.fn()})),
@@ -371,6 +377,39 @@ describe('the photos of a card', () => {
     expect(shownUrls()).toHaveLength(3);
   });
 
+  it('opens the one tapped in the viewer, not the page', () => {
+    renderCard(makeItem(photosOf(photo('b', 2, 4, 3), photo('a', 1, 4, 3))));
+    layOut(343);
+    expect(mockViewer).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getAllByTestId('photo')[1]);
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(mockViewer.mock.lastCall?.[0]).toEqual(
+      expect.objectContaining({
+        initialIndex: 1,
+        sessionId: 's1',
+        ownerID: 'ann',
+        photos: [
+          expect.objectContaining({
+            id: 'p/a',
+            url: 'https://photos.example.test/a',
+          }),
+          expect.objectContaining({
+            id: 'p/b',
+            url: 'https://photos.example.test/b',
+          }),
+        ],
+      }),
+    );
+    // The card's own number, worked out with the owner's preferences.
+    expect(mockViewer.mock.lastCall?.[0].numbers.units).toBe(4);
+
+    act(() => mockViewer.mock.lastCall?.[0].onClose());
+    const calls = mockViewer.mock.calls.length;
+    fireEvent(box(), 'layout', {nativeEvent: {layout: {width: 344}}});
+    expect(mockViewer).toHaveBeenCalledTimes(calls);
+  });
+
   it('has no count for a single one', () => {
     renderCard(makeItem(photosOf(photo('a', 1, 4, 3))));
     expect(screen.queryByTestId('session-feed-photo-count-s1')).toBeNull();
@@ -480,16 +519,18 @@ describe('SessionFeedMenu', () => {
 });
 
 describe('openFeedSession', () => {
-  it('opens your own session, and the day of a friend', () => {
+  it("opens your own session's page, and a friend's session as theirs", () => {
     openFeedSession(makeItem({}, true));
     expect(Navigation.navigate).toHaveBeenLastCalledWith(
       ROUTES.DRINKING_SESSION_SUMMARY.getRoute('s1'),
     );
-
-    // Half past midnight in Prague is still the day before in UTC.
-    openFeedSession(makeItem({start_time: Date.UTC(2026, 11, 11, 23, 30)}));
     expect(Navigation.navigate).toHaveBeenLastCalledWith(
-      ROUTES.DAY_OVERVIEW.getRoute('ann', '2026-12-12' as DateString),
+      'drinking-session/s1/summary',
+    );
+
+    openFeedSession(makeItem());
+    expect(Navigation.navigate).toHaveBeenLastCalledWith(
+      'drinking-session/s1/summary?ownerID=ann',
     );
   });
 });
