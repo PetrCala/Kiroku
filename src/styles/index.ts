@@ -1396,25 +1396,35 @@ const styles = (theme: ThemeColors) =>
 
     // The session screen's summary row: the units so far, sized to lead the
     // row without taking the screen the way the legacy headline number does.
-    sessionSummaryUnits: (color: string) =>
-      ({
-        color,
-        ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
-        fontSize: variables.sessionSummaryUnitsFontSize,
-        lineHeight: variables.sessionSummaryUnitsLineHeight,
-        fontVariant: ['tabular-nums'],
-      }) satisfies TextStyle,
+    sessionSummaryUnits: {
+      color: theme.text,
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.sessionSummaryUnitsFontSize,
+      lineHeight: variables.sessionSummaryUnitsLineHeight,
+      fontVariant: ['tabular-nums'],
+    },
 
-    // The fill behind the units figure, in the colour of the scale. It reaches
-    // past the figure without taking room, so the figure keeps its place.
-    sessionSummaryUnitsFill: (color: string) =>
+    // The units scale that closes the summary row, in place of a divider. Its
+    // margin and height add up to what a divider with `pb2` takes.
+    sessionUnitsScale: {
+      flexDirection: 'row',
+      gap: 3,
+      marginTop: 3,
+      marginHorizontal: 16,
+    },
+
+    sessionUnitsScaleSegment: {
+      flex: 1,
+      height: 6,
+      borderRadius: 3,
+      borderWidth: 1,
+      borderColor: theme.border,
+      backgroundColor: theme.cardBG,
+    },
+
+    sessionUnitsScaleSegmentFilled: (color: string, edge: string) =>
       ({
-        position: 'absolute',
-        top: 2,
-        bottom: 2,
-        left: -8,
-        right: -8,
-        borderRadius: 12,
+        borderColor: edge,
         backgroundColor: color,
       }) satisfies ViewStyle,
 

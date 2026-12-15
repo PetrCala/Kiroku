@@ -1,7 +1,7 @@
 import type {SessionColorPalette} from '@src/types/onyx';
 import {sessionPaletteColors} from '@styles/theme/colors';
 import type {Rgb} from './Color';
-import {parseHex} from './Color';
+import {getContrastRatio, parseHex} from './Color';
 
 type PaletteId = keyof typeof sessionPaletteColors;
 
@@ -102,6 +102,34 @@ function mixHex(color: string, target: string, amount: number): string {
   )}${toHexByte(a.b * (1 - t) + b.b * t)}`;
 }
 
+// The least contrast at which a thin shape still shows against the screen
+// (WCAG 1.4.11), and how far a swatch's edge moves toward the text color to get
+// there. The first mix is the one the calendar tiles use for their edge.
+const MIN_SWATCH_EDGE_CONTRAST = 3;
+const SWATCH_EDGE_FIRST_MIX = 0.14;
+const SWATCH_EDGE_MIX_STEP = 0.02;
+
+/**
+ * The color to outline a swatch in so that its shape shows on `background`.
+ * A swatch that shows by itself is its own edge. Any other is mixed toward
+ * `text` only as far as it takes, so the edge keeps the swatch's hue.
+ */
+function getVisibleSwatchEdge(
+  swatch: string,
+  background: string,
+  text: string,
+): string {
+  let edge = swatch;
+  for (
+    let mix = SWATCH_EDGE_FIRST_MIX;
+    mix <= 1 && getContrastRatio(edge, background) < MIN_SWATCH_EDGE_CONTRAST;
+    mix += SWATCH_EDGE_MIX_STEP
+  ) {
+    edge = mixHex(swatch, text, mix);
+  }
+  return edge;
+}
+
 export type {PaletteId};
 export {
   PALETTE_IDS,
@@ -112,4 +140,5 @@ export {
   isLightHex,
   mixHex,
   getDerivedSwatchBorderColor,
+  getVisibleSwatchEdge,
 };

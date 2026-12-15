@@ -27,7 +27,7 @@ import Button from '@components/Button';
 import ConfirmModal from '@components/ConfirmModal';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import * as App from '@userActions/App';
-import {convertUnitsToColors} from '@libs/DataHandling';
+import {convertUnitsToColors, getUnitsScaleStep} from '@libs/DataHandling';
 import {resolvePalette} from '@libs/SessionColorPalettes';
 import ScrollView from '@components/ScrollView';
 import Log from '@libs/Log';
@@ -328,6 +328,10 @@ function DrinkingSessionWindow({
               session={session}
               totalUnits={totalUnits}
               unitsColor={sessionColor}
+              unitsStep={getUnitsScaleStep(
+                totalUnits,
+                preferences?.units_to_colors,
+              )}
             />
             <RemovedDrinkToast
               removed={removedDrink}

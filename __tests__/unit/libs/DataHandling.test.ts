@@ -24,6 +24,8 @@ import {
   sumDrinksOfSingleType,
   timestampToDate,
   convertUnitsToColors,
+  getUnitsScaleStep,
+  UNITS_SCALE_COLORS,
 } from '@libs/DataHandling';
 import type {
   DrinkingSession,
@@ -794,5 +796,27 @@ describe('unitsToColors', () => {
     expect(convertUnitsToColors(5, mockUnitsToColors, PALETTES.ocean)).toBe(
       PALETTES.ocean.red,
     );
+  });
+
+  it('should put units on a step that moves past each limit', () => {
+    const steps = [0, 0.1, 2, 2.1, 4, 4.1, 50].map(units =>
+      getUnitsScaleStep(units, mockUnitsToColors),
+    );
+
+    expect(steps).toEqual([0, 1, 1, 2, 2, 3, 3]);
+  });
+
+  it('should stay on the first step while the limits are unknown', () => {
+    expect(getUnitsScaleStep(7, undefined)).toBe(0);
+    expect(convertUnitsToColors(7, undefined)).toBe(PALETTES.classic.green);
+  });
+
+  it('should give each step the colour the units are shown in', () => {
+    for (const units of [0, 1, 2, 3, 4, 5]) {
+      const step = getUnitsScaleStep(units, mockUnitsToColors);
+      expect(PALETTES.ocean[UNITS_SCALE_COLORS[step]]).toBe(
+        convertUnitsToColors(units, mockUnitsToColors, PALETTES.ocean),
+      );
+    }
   });
 });
