@@ -62,6 +62,7 @@ import StrongShot from '@assets/images/strong-shot.svg';
 import ThreeDots from '@assets/images/three-dots.svg';
 import UnderMaintenance from '@assets/images/under-maintenance.png';
 import UserIcon from '@assets/images/user-icon.png';
+import Person from '@assets/images/user-icon.svg';
 import Users from '@assets/images/users.svg';
 import WeakShot from '@assets/images/weak-shot.svg';
 import Wine from '@assets/images/wine.svg';
@@ -121,6 +122,7 @@ export {
   NewWindow,
   OfflineCloud,
   Edit as Pencil,
+  Person,
   Plus,
   Profile,
   QrCode,

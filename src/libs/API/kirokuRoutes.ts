@@ -101,8 +101,8 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
       return query;
     },
   },
-  // One page of the session feed: the same privacy-enforced route in its paged
-  // shape. `limit` switches the server to newest-first paging and the response
+  // One page of a user's own history, for the session feed: the same
+  // privacy-enforced route in its paged shape. `limit` switches the server to newest-first paging and the response
   // carries a `sessionsPage {nextCursor, count}` sidecar (read straight off the
   // response, like `searchResults`); `before` is the previous page's cursor.
   [READ_COMMANDS.OPEN_SESSIONS_PAGE]: {
@@ -113,6 +113,22 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
     toQuery: data => {
       const query: Record<string, number> = {limit: Number(data.limit)};
       if (typeof data.before === 'number' && data.before > 0) {
+        query.before = data.before;
+      }
+      return query;
+    },
+  },
+  // One page of friends' sessions for the feed (docs/session-feed.md, 4.1). The
+  // first page replaces `sessionFeed` and later ones merge into it; the
+  // `feedPage {nextCursor}` sidecar is read straight off the response.
+  [READ_COMMANDS.OPEN_SESSION_FEED]: {
+    method: 'get',
+    path: '/v1/feed',
+    toQuery: data => {
+      const query: Record<string, string | number> = {
+        limit: Number(data.limit),
+      };
+      if (typeof data.before === 'string') {
         query.before = data.before;
       }
       return query;

@@ -1,187 +1,264 @@
 import {
-  buildFeedCardSummary,
-  getOldestStartTime,
-  sortSessionsNewestFirst,
+  getFeedItemId,
+  getFriendFeedItems,
+  getNewFeedItems,
+  getNextFeedSource,
+  getOwnFeedItems,
+  mergeSessionFeed,
 } from '@libs/SessionFeed';
+import type {SessionFeedItem} from '@libs/SessionFeed';
 import CONST from '@src/CONST';
-import type {DrinkingSession, DrinkingSessionList} from '@src/types/onyx';
-import type {SelectedTimezone} from '@src/types/onyx/UserData';
+import type {DrinkingSession, FeedItem, SessionFeedData} from '@src/types/onyx';
 
-const HOUR = 60 * 60 * 1000;
-const UTC = 'UTC' as SelectedTimezone;
-const START = Date.UTC(2026, 8, 18, 19, 0, 0); // Friday 2026-09-18 19:00 UTC
-const NOW = START + 5 * HOUR;
+const ME = 'me';
 
-const drinksToUnits = {
-  small_beer: 1,
-  beer: 2,
-  wine: 1.5,
-  weak_shot: 0.5,
-  strong_shot: 1,
-  cocktail: 2,
-  other: 1,
-};
-
-const options = {
-  drinksToUnits,
-  drinkDefaults: CONST.DRINK_DEFAULTS,
-  ownerUid: 'u1',
-  now: NOW,
-};
-
-/** A finished v2 session: two beers and a wine, one photo. */
-function v2Session(): DrinkingSession {
+function own(
+  sessionId: string,
+  start: number,
+  session: Partial<DrinkingSession> = {},
+): SessionFeedItem {
   return {
-    schema_version: 2,
-    name: 'Pub quiz',
-    visibility: 'friends',
-    start_time: START,
-    end_time: START + 2 * HOUR,
-    timezone: UTC,
-    ongoing: false,
-    entries: {
-      e1: {
-        ts: START,
-        key: 'beer',
-        count: 2,
-        source: 'phone',
-        author_uid: 'u1',
-        target_uid: 'u1',
-        created_at: START,
-      },
-      e2: {
-        ts: START + HOUR,
-        key: 'wine',
-        count: 1,
-        volume_ml: 200,
-        abv: 0.13,
-        source: 'phone',
-        author_uid: 'u1',
-        target_uid: 'u1',
-        created_at: START + HOUR,
-      },
-      gone: {
-        ts: START + HOUR,
-        key: 'cocktail',
-        count: 3,
-        source: 'phone',
-        author_uid: 'u1',
-        target_uid: 'u1',
-        created_at: START + HOUR,
-        deleted: true,
-      },
-    },
-    photos: {
-      later: {path: 'b', w: 1, h: 1, added_at: START + HOUR, added_by: 'u1'},
-      first: {path: 'a', w: 1, h: 1, added_at: START, added_by: 'u1'},
-    },
+    ownerID: ME,
+    sessionId,
+    session: {start_time: start, ...session},
+    isOwn: true,
   };
 }
 
-/** The same drinks as a legacy session: buckets, no name, no photos. */
-function legacySession(): DrinkingSession {
+function friends(
+  sessionId: string,
+  start: number,
+  ownerID = 'ann',
+): SessionFeedItem {
   return {
-    start_time: START,
-    end_time: START + 2 * HOUR,
-    timezone: UTC,
-    ongoing: false,
-    drinks: {
-      [START]: {beer: 2},
-      [START + HOUR]: {wine: 1},
-    },
+    ownerID,
+    sessionId,
+    session: {start_time: start},
+    isOwn: false,
   };
 }
 
-describe('buildFeedCardSummary', () => {
-  it('summarises a v2 session from its live entries only', () => {
-    const summary = buildFeedCardSummary('s1', v2Session(), options);
-    expect(summary).toMatchObject({
-      sessionId: 's1',
-      name: 'Pub quiz',
-      startTime: START,
-      isLive: false,
-      durationMs: 2 * HOUR,
-      // 2 beers × 2 + 1 wine × 1.5; the tombstoned cocktails count nothing.
-      units: 5.5,
-      drinkCount: 3,
-      drinkCounts: [
-        {key: 'beer', count: 2},
-        {key: 'wine', count: 1},
-      ],
-      photoId: 'first',
-      photoCount: 2,
-      blackout: false,
-    });
-    // Beers at the 500 ml / 5 % default plus the wine at its own 200 ml / 13 %:
-    // (500 × 0.05 × 0.789 × 2 + 200 × 0.13 × 0.789) / 10, to one decimal.
-    expect(summary.sdu).toBe(6.0);
-    expect(summary.photo?.path).toBe('a');
+function wireItem(
+  ownerID: string,
+  sessionId: string,
+  session: Partial<FeedItem['session']> = {},
+): FeedItem {
+  return {
+    owner_uid: ownerID,
+    session_id: sessionId,
+    session: {start_time: 1000, ...session},
+  };
+}
+
+function wireFeed(...items: FeedItem[]): SessionFeedData {
+  return {
+    items: Object.fromEntries(
+      items.map(item => [getFeedItemId(item.owner_uid, item.session_id), item]),
+    ),
+  };
+}
+
+const ids = (items: SessionFeedItem[]) => items.map(item => item.sessionId);
+const complete = (items: SessionFeedItem[]) => ({
+  items,
+  hasMore: false,
+  floor: undefined,
+});
+
+describe('getOwnFeedItems', () => {
+  it('sorts newest first and leaves out sessions without a start', () => {
+    const items = getOwnFeedItems(
+      {
+        old: {start_time: 1000},
+        broken: {},
+        recent: {start_time: 3000},
+      } as unknown as Record<string, DrinkingSession>,
+      ME,
+    );
+    expect(ids(items)).toEqual(['recent', 'old']);
+    expect(items[0]).toMatchObject({ownerID: ME, isOwn: true});
   });
 
-  it('reads a legacy session through the adapter and names it by default', () => {
-    const summary = buildFeedCardSummary('s2', legacySession(), options);
-    expect(summary.units).toBe(5.5);
-    expect(summary.drinkCount).toBe(3);
-    expect(summary.drinkCounts).toEqual([
-      {key: 'beer', count: 2},
-      {key: 'wine', count: 1},
-    ]);
-    // Both drinks at their defaults: (500 × 0.05 × 0.789 × 2 + 150 × 0.12 × 0.789) / 10.
-    expect(summary.sdu).toBe(5.4);
-    expect(summary.name).toBe('Friday evening');
-    expect(summary.photoId).toBeUndefined();
-    expect(summary.photoCount).toBe(0);
-  });
-
-  it('measures a live session up to now and flags it', () => {
-    const session = {...legacySession(), ongoing: true, end_time: undefined};
-    const summary = buildFeedCardSummary('s3', session, options);
-    expect(summary.isLive).toBe(true);
-    expect(summary.durationMs).toBe(5 * HOUR);
-  });
-
-  it('never reports a negative duration', () => {
-    const session = {...legacySession(), end_time: START - HOUR};
-    expect(buildFeedCardSummary('s4', session, options).durationMs).toBe(0);
-  });
-
-  it('counts 0 units without the per-drink factors and reports the blackout', () => {
-    const session = {...legacySession(), blackout: true};
-    const summary = buildFeedCardSummary('s5', session, {
-      ...options,
-      drinksToUnits: undefined,
-    });
-    expect(summary.units).toBe(0);
-    expect(summary.blackout).toBe(true);
+  it('has nothing for a user with no sessions', () => {
+    expect(getOwnFeedItems(undefined, ME)).toEqual([]);
+    expect(getOwnFeedItems(null, ME)).toEqual([]);
   });
 });
 
-describe('sortSessionsNewestFirst', () => {
-  const list: DrinkingSessionList = {
-    b: {start_time: 2000},
-    c: {start_time: 3000},
-    a: {start_time: 1000},
-    tieLow: {start_time: 2000},
-    broken: {start_time: Number.NaN},
-  };
-
-  it('orders by start_time descending, ties by key descending', () => {
-    expect(sortSessionsNewestFirst(list).map(item => item.sessionId)).toEqual([
-      'c',
-      'tieLow',
-      'b',
-      'a',
-    ]);
+describe('getFriendFeedItems', () => {
+  it('drops somebody unfriended or blocked since the last read', () => {
+    const feed = wireFeed(wireItem('ann', 's1'), wireItem('bob', 's2'));
+    expect(ids(getFriendFeedItems(feed, ['ann']))).toEqual(['s1']);
+    expect(getFriendFeedItems(feed, [])).toEqual([]);
   });
 
-  it('is empty for a missing or empty map', () => {
-    expect(sortSessionsNewestFirst(undefined)).toEqual([]);
-    expect(sortSessionsNewestFirst(null)).toEqual([]);
-    expect(sortSessionsNewestFirst({})).toEqual([]);
+  it('fills in the owner the server leaves out of drinks and photos', () => {
+    const feed = wireFeed(
+      wireItem('ann', 's1', {
+        entries: {e1: {ts: 1500, key: 'beer', count: 2}},
+        photos: {
+          p1: {
+            path: 'a/b',
+            w: 4,
+            h: 3,
+            added_at: 5,
+            url: 'https://photos.example.test/p1',
+            expires_at: 99,
+          },
+        },
+      }),
+    );
+    const [{session}] = getFriendFeedItems(feed, ['ann']);
+    expect(session.entries?.e1).toMatchObject({
+      key: 'beer',
+      count: 2,
+      author_uid: 'ann',
+      target_uid: 'ann',
+    });
+    expect(session.photos?.p1).toMatchObject({
+      path: 'a/b',
+      added_by: 'ann',
+      url: 'https://photos.example.test/p1',
+    });
   });
 
-  it('exposes the oldest loaded start_time as the next cursor', () => {
-    expect(getOldestStartTime(sortSessionsNewestFirst(list))).toBe(1000);
-    expect(getOldestStartTime([])).toBeUndefined();
+  it('hands out the same session object while the item is the same', () => {
+    const feed = wireFeed(wireItem('ann', 's1'));
+    const [first] = getFriendFeedItems(feed, ['ann']);
+    const [second] = getFriendFeedItems({...feed}, ['ann', 'bob']);
+    expect(second.session).toBe(first.session);
+  });
+});
+
+describe('mergeSessionFeed', () => {
+  it('sorts both sources into one list by start', () => {
+    const items = mergeSessionFeed(
+      complete([own('o2', 4000), own('o1', 1000)]),
+      complete([friends('f2', 3000), friends('f1', 2000, 'bob')]),
+    );
+    expect(ids(items)).toEqual(['o2', 'f2', 'f1', 'o1']);
+  });
+
+  it('breaks a tie by session id, so the order never flickers', () => {
+    const items = mergeSessionFeed(
+      complete([own('b', 1000)]),
+      complete([friends('c', 1000), friends('a', 1000)]),
+    );
+    expect(ids(items)).toEqual(['c', 'b', 'a']);
+  });
+
+  it('shows a shared session once, as your own if you were there', () => {
+    const items = mergeSessionFeed(
+      complete([own('shared', 1000)]),
+      complete([
+        friends('shared', 1000),
+        friends('theirs', 900, 'ann'),
+        friends('theirs', 900, 'bob'),
+      ]),
+    );
+    expect(ids(items)).toEqual(['shared', 'theirs']);
+    expect(items[0].isOwn).toBe(true);
+  });
+
+  it('leaves your running session to the live card', () => {
+    const items = mergeSessionFeed(
+      complete([own('running', 5000, {ongoing: true}), own('done', 1000)]),
+      complete([friends('f1', 2000)]),
+    );
+    expect(ids(items)).toEqual(['f1', 'done']);
+  });
+
+  it('holds your sessions back below what is loaded of your friends', () => {
+    const oldestFriend = friends('f1', 2000);
+    const items = mergeSessionFeed(
+      complete([own('o2', 3000), own('o1', 1000)]),
+      {
+        items: [oldestFriend],
+        hasMore: true,
+        floor: oldestFriend,
+      },
+    );
+    expect(ids(items)).toEqual(['o2', 'f1']);
+  });
+
+  it('holds friends back below what is loaded of yours', () => {
+    const items = mergeSessionFeed(
+      {items: [own('o1', 2000)], hasMore: true, floor: 2000},
+      complete([friends('f2', 3000), friends('f1', 1000)]),
+    );
+    expect(ids(items)).toEqual(['f2', 'o1']);
+  });
+
+  it('shows nothing of yours before the first page of friends is in', () => {
+    expect(
+      mergeSessionFeed(complete([own('o1', 2000)]), {
+        items: [],
+        hasMore: true,
+        floor: undefined,
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('getNextFeedSource', () => {
+  const friendsDownTo = (start: number) => ({
+    items: [],
+    hasMore: true,
+    floor: friends('f', start),
+  });
+  const ownDownTo = (start: number) => ({
+    items: [],
+    hasMore: true,
+    floor: start,
+  });
+
+  it('reads the source that ends higher up, which holds the other back', () => {
+    expect(getNextFeedSource(ownDownTo(3000), friendsDownTo(2000))).toBe('own');
+    expect(getNextFeedSource(ownDownTo(1000), friendsDownTo(2000))).toBe(
+      'friends',
+    );
+  });
+
+  it('reads the only one that has more', () => {
+    expect(getNextFeedSource(complete([]), friendsDownTo(2000))).toBe(
+      'friends',
+    );
+    expect(getNextFeedSource(ownDownTo(1000), complete([]))).toBe('own');
+  });
+
+  it('is done when neither has', () => {
+    expect(getNextFeedSource(complete([]), complete([]))).toBeUndefined();
+  });
+});
+
+describe('getNewFeedItems', () => {
+  const items = [
+    friends('s3', 3000, 'bob'),
+    friends('s2', 2000, 'ann'),
+    friends('s1', 1000, 'bob'),
+  ];
+
+  it('counts what has never been on screen, whatever its date', () => {
+    const seen = {[getFeedItemId('ann', 's2')]: 1};
+    expect(getNewFeedItems(items, seen)).toEqual({
+      count: 2,
+      isWholePage: false,
+      ownerIDs: ['bob'],
+    });
+  });
+
+  it('calls nothing new while there is no record', () => {
+    expect(getNewFeedItems(items, undefined).count).toBe(0);
+  });
+
+  it('looks at the first page only, and says when all of it is new', () => {
+    const many = Array.from(
+      {length: CONST.SESSION_FEED_PAGE_SIZE + 5},
+      (_, index) => friends(`s${index}`, 9000 - index),
+    );
+    expect(getNewFeedItems(many, {})).toMatchObject({
+      count: CONST.SESSION_FEED_PAGE_SIZE,
+      isWholePage: true,
+    });
   });
 });

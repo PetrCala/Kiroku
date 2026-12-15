@@ -436,11 +436,22 @@ const CONST = {
   // and extends the window when the user scrolls back past the loaded edge.
   SESSIONS_INITIAL_FETCH_MONTHS: 3,
   /**
-   * How many sessions one page of the Home feed asks the server for
-   * (`GET /v1/users/:uid/sessions?limit=`). A screenful and a bit, so the
-   * first page fills the feed and each scroll to the end fetches once.
+   * How many sessions one page of the Home feed asks the server for, of the
+   * user's own (`GET /v1/users/:uid/sessions?limit=`) or their friends'
+   * (`GET /v1/feed`). A screenful and a bit, so the first page fills the feed
+   * and each scroll to the end fetches once. It's also how many of the newest
+   * friends' sessions can count as new.
    */
   SESSION_FEED_PAGE_SIZE: 20,
+
+  /** The most sessions `GET /v1/feed` answers with at once. */
+  SESSION_FEED_MAX_PAGE_SIZE: 50,
+
+  /** How often coming back to Home may read the feed's first page again (ms). */
+  SESSION_FEED_REFRESH_INTERVAL: 60 * 1000,
+
+  /** How many seen feed items to remember per user, the latest ones. */
+  SESSION_FEED_SEEN_LIMIT: 500,
 
   // Debounce window (ms) for persisting the calendar's scroll depth. Coalesces
   // rapid left-arrow scrolls into a single Firebase listener resubscribe /

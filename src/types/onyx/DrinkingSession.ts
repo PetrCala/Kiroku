@@ -287,6 +287,12 @@ type DrinkingSession = {
   /** A private note */
   note?: string;
 
+  /**
+   * What the user wrote for their friends to read on the session's card, unlike
+   * `note`, which nobody else ever sees.
+   */
+  caption?: string;
+
   /** Whether or not the session is still going on */
   ongoing?: boolean;
 

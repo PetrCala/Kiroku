@@ -475,19 +475,25 @@ function getSignUpSafeAreaPadding(
 }
 
 /**
+ * A color in hexadecimal notation, seen through. Anything else comes back as is.
+ */
+function getColorWithOpacity(color: string, opacity: number): string {
+  const result = hexadecimalToRGBArray(color);
+  return result === undefined
+    ? color
+    : `rgba(${result[0]}, ${result[1]}, ${result[2]}, ${opacity})`;
+}
+
+/**
  * Returns a background color with opacity style
  */
 function getBackgroundColorWithOpacityStyle(
   backgroundColor: string,
   opacity: number,
 ): ViewStyle {
-  const result = hexadecimalToRGBArray(backgroundColor);
-  if (result !== undefined) {
-    return {
-      backgroundColor: `rgba(${result[0]}, ${result[1]}, ${result[2]}, ${opacity})`,
-    };
-  }
-  return {};
+  return hexadecimalToRGBArray(backgroundColor) === undefined
+    ? {}
+    : {backgroundColor: getColorWithOpacity(backgroundColor, opacity)};
 }
 
 function getWidthAndHeightStyle(width: number, height?: number): ViewStyle {
@@ -1155,6 +1161,7 @@ const staticStyleUtils = {
   getBackgroundAndBorderStyle,
   getBackgroundColorStyle,
   getBackgroundColorWithOpacityStyle,
+  getColorWithOpacity,
   getPaddingLeft,
   getPaddingRight,
   getQrCodeSizeStyle,
