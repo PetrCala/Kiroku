@@ -56,6 +56,8 @@ import MenuItemGroup from '@components/MenuItemGroup';
 import Switch from '@components/Switch';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useFeatureFlag from '@hooks/useFeatureFlag';
+import useResolvedPalette from '@hooks/useResolvedPalette';
+import {getSessionNumbers} from '@libs/SessionNumbers';
 import FriendSessionSummary from './FriendSessionSummary';
 
 type MenuData = {
@@ -112,6 +114,20 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
   const [session, setSession] = useState<DrinkingSession>(
     DSUtils.extractSessionOrEmpty(sessionId, drinkingSessionData),
   );
+  const {auth} = useFirebase();
+  const isFeedEnabled = useFeatureFlag('SESSION_FEED');
+  const palette = useResolvedPalette(preferences);
+  const [now] = useState(() => Date.now());
+  // With the feed on, a tap on a photo opens it in the viewer, which shows the
+  // session's number over it, as the feed card does.
+  const viewerNumbers = isFeedEnabled
+    ? getSessionNumbers(session, {
+        preferences,
+        palette,
+        ownerID: auth.currentUser?.uid ?? '',
+        now,
+      })
+    : undefined;
   // Drinks info
   const totalUnits = DSUtils.calculateTotalUnits(
     session,
@@ -384,6 +400,7 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
             <SessionPhotoGallery
               sessionId={sessionId}
               photos={session.photos}
+              viewerNumbers={viewerNumbers}
             />
           </Section>
           {/* What was drunk, per type, straight off the entries. One row per

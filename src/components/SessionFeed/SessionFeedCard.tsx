@@ -124,7 +124,6 @@ function SessionFeedCard({
               photos={photos}
               ownerID={isOwn ? undefined : ownerID}
               numbers={numbers}
-              onPress={open}
             />
           </View>
         ) : (
