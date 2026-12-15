@@ -4,7 +4,8 @@
  * The session page's route with and without `ownerID` (docs/session-feed.md,
  * 3). What this pins down: every link without it is the user's own page, as
  * before; a friend's id opens the friend's read-only page, but only while the
- * feed is on; and the user's own id in it is still their own page.
+ * feed is on; the user's own id in it is still their own page; and the own
+ * page's photos open in the viewer only while the feed is on.
  */
 import React from 'react';
 import {render, screen} from '@testing-library/react-native';
@@ -126,9 +127,10 @@ jest.mock('@components/Section', () => ({
   __esModule: true,
   default: ({children}: {children?: React.ReactNode}) => children ?? null,
 }));
+const mockGallery = jest.fn<null, [SessionPhotoGalleryProps]>(() => null);
 jest.mock('@components/SessionPhotoGallery', () => ({
   __esModule: true,
-  default: ({children}: {children?: React.ReactNode}) => children ?? null,
+  default: (props: SessionPhotoGalleryProps) => mockGallery(props),
 }));
 jest.mock('@components/Switch', () => ({
   __esModule: true,
@@ -138,6 +140,8 @@ jest.mock('@components/Icon', () => ({
   __esModule: true,
   default: ({children}: {children?: React.ReactNode}) => children ?? null,
 }));
+
+type SessionPhotoGalleryProps = {viewerNumbers?: {units: number}};
 
 type Props = StackScreenProps<
   DrinkingSessionNavigatorParamList,
@@ -162,6 +166,7 @@ function renderRoute(params: Props['route']['params']) {
 
 beforeEach(() => {
   mockedFlag.mockReturnValue(false);
+  mockGallery.mockClear();
 });
 
 describe('the route', () => {
@@ -214,5 +219,21 @@ describe('which page opens', () => {
 
     expect(screen.getByTestId('Session Summary Screen')).toBeTruthy();
     expect(screen.queryByTestId('friend-page')).toBeNull();
+  });
+});
+
+describe("the own page's photos", () => {
+  const viewerNumbers = () => mockGallery.mock.lastCall?.[0].viewerNumbers;
+
+  it('open in the viewer, with the number on them, while the feed is on', () => {
+    mockedFlag.mockReturnValue(true);
+    renderRoute({sessionId: 's1'});
+    expect(viewerNumbers()).toEqual(expect.objectContaining({units: 0}));
+  });
+
+  it('are removed on a tap as today while the feed is off', () => {
+    renderRoute({sessionId: 's1'});
+    expect(mockGallery).toHaveBeenCalled();
+    expect(viewerNumbers()).toBeUndefined();
   });
 });

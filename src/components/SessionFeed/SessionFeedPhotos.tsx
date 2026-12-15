@@ -5,6 +5,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import {PressableWithoutFeedback} from '@components/Pressable';
 import ScrollView from '@components/ScrollView';
 import SessionNumberBlock from '@components/SessionNumberBlock';
+import SessionPhotoViewer from '@components/SessionPhotoViewer';
 import Text from '@components/Text';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
@@ -40,10 +41,8 @@ type SessionFeedPhotosProps = {
   /** The session's owner, or nothing when it's the user's own */
   ownerID?: UserID;
 
-  /** What lies on the photo */
+  /** What lies on the photo, and on the viewer a tap opens */
   numbers: SessionNumbers;
-
-  onPress: () => void;
 };
 
 /** Width over height, within what a card allows. */
@@ -56,14 +55,13 @@ function getShape({w, h}: SessionPhoto): number {
  * A card's photos over its full width, with the number on them
  * (docs/session-feed.md, 8.4). Several swipe sideways in place. The oldest one
  * sets the height for all, from its stored size, so nothing moves when an image
- * loads or while swiping.
+ * loads or while swiping. A tap opens the one tapped in the viewer (8.8).
  */
 function SessionFeedPhotos({
   sessionId,
   photos: sessionPhotos,
   ownerID,
   numbers,
-  onPress,
 }: SessionFeedPhotosProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
@@ -80,6 +78,9 @@ function SessionFeedPhotos({
   // The furthest one swiped to and the next: the rest aren't loaded until
   // somebody gets near them.
   const [furthest, setFurthest] = useState(0);
+  // The photo open in the viewer. The card keys this component to its
+  // session, so a list cell reused for another card starts with none open.
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
 
   return (
     <View
@@ -108,7 +109,7 @@ function SessionFeedPhotos({
           <PressableWithoutFeedback
             key={photo.id}
             accessible={false}
-            onPress={onPress}
+            onPress={() => setViewerIndex(index)}
             style={[styles.h100, {width}]}>
             {!!photo.signed && width > 0 && index <= furthest + 1 && (
               <Image
@@ -157,6 +158,28 @@ function SessionFeedPhotos({
           scaleStyle={styles.sessionFeedPhotoScale}
         />
       </LinearGradient>
+      {viewerIndex !== null && (
+        <SessionPhotoViewer
+          photos={photos.map(({id, photo, signed}) => ({
+            id,
+            path: photo.path,
+            w: photo.w,
+            h: photo.h,
+            url: signed?.url,
+          }))}
+          initialIndex={viewerIndex}
+          sessionId={sessionId}
+          ownerID={ownerID}
+          numbers={numbers}
+          onPhotoLoadError={photoId => {
+            const failed = photos.find(({id}) => id === photoId);
+            if (failed) {
+              onLoadError(failed);
+            }
+          }}
+          onClose={() => setViewerIndex(null)}
+        />
+      )}
     </View>
   );
 }

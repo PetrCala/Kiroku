@@ -5,24 +5,32 @@
  * offers the camera and the library where there is a camera, and goes
  * straight to the library where there isn't; the library is asked for no
  * more than the room left; each upload has its own tile with its own retry;
- * offline, the gallery says photos need a connection instead of adding; and
- * an empty gallery invites a photo in one line.
+ * offline, the gallery says photos need a connection instead of adding; an
+ * empty gallery invites a photo in one line; and a tap on a photo opens the
+ * viewer when the page hands over the session's number, or removes or reports
+ * the photo as before when it doesn't.
  */
 import React from 'react';
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
 import SessionPhotoGallery from '@components/SessionPhotoGallery';
+import useSessionPhotoUrls from '@components/SessionPhotoGallery/useSessionPhotoUrls';
+import type {SessionPhotoViewerProps} from '@components/SessionPhotoViewer/types';
 import useNetwork from '@hooks/useNetwork';
 import useSessionPhotoUploads from '@hooks/useSessionPhotoUploads';
+import Navigation from '@libs/Navigation/Navigation';
+import type {SessionNumbers} from '@libs/SessionNumbers';
 import * as SessionPhotoPicker from '@libs/SessionPhotoPicker';
 import * as SessionPhotoUpload from '@userActions/SessionPhotoUpload';
 import type {PendingSessionPhoto} from '@userActions/SessionPhotoUpload';
 import CONST from '@src/CONST';
-import type {SessionPhotos} from '@src/types/onyx';
+import ROUTES from '@src/ROUTES';
+import type {SessionPhotos, SignedSessionPhotos} from '@src/types/onyx';
 
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
@@ -108,8 +116,28 @@ jest.mock('@components/Image', () => {
 
 jest.mock('@components/ConfirmModal', () => ({
   __esModule: true,
-  default: () => null,
+  default: ({isVisible}: {isVisible: boolean}) => {
+    const {View} = require('react-native') as {
+      View: React.ComponentType<{testID?: string}>;
+    };
+    return isVisible ? <View testID="remove-confirm" /> : null;
+  },
 }));
+
+// The viewer has its own tests; here it's what the gallery opens it with.
+const mockViewer = jest.fn<null, [SessionPhotoViewerProps]>(() => null);
+jest.mock('@components/SessionPhotoViewer', () => {
+  const {View} = require('react-native') as {
+    View: React.ComponentType<{testID?: string}>;
+  };
+  return {
+    __esModule: true,
+    default: (props: SessionPhotoViewerProps) => {
+      mockViewer(props);
+      return <View testID="viewer" />;
+    },
+  };
+});
 
 type StandInProps = {
   onPress?: () => void;
@@ -188,6 +216,7 @@ jest.mock('@components/PopoverMenu', () => {
 });
 
 const mockedUseNetwork = jest.mocked(useNetwork);
+const mockedUseUrls = jest.mocked(useSessionPhotoUrls);
 const mockedUseUploads = jest.mocked(useSessionPhotoUploads);
 const mockedPicker = jest.mocked(SessionPhotoPicker);
 const mockedUpload = jest.mocked(SessionPhotoUpload);
@@ -366,5 +395,128 @@ describe('offline', () => {
     expect(screen.queryByTestId('add-photo-menu')).toBeNull();
     expect(mockedPicker.pickFromLibrary).not.toHaveBeenCalled();
     expect(mockedUpload.retrySessionPhotoUpload).not.toHaveBeenCalled();
+  });
+});
+
+describe('a tap on a photo', () => {
+  const NUMBERS: SessionNumbers = {
+    units: 4,
+    unitsStep: 2,
+    unitsColor: '#123456',
+    isBlackout: false,
+    isLive: false,
+    durationMs: 3_600_000,
+    drinkCounts: [],
+  };
+  const signed = (path: string, addedAt: number) => ({
+    path,
+    w: 4,
+    h: 3,
+    added_at: addedAt,
+    added_by: 'me',
+    url: `https://photos.example.test/${path}`,
+    expires_at: Date.now() + 60_000,
+  });
+  // Listed newest first, to show the gallery and the viewer agree on the order.
+  const SIGNED: SignedSessionPhotos = {
+    p2: signed('b.jpg', 2),
+    p1: signed('a.jpg', 1),
+  };
+  const refresh = jest.fn();
+  const tile = (index: number) =>
+    screen.getByLabelText(
+      `sessionPhotos.photo:${JSON.stringify({index, count: 2})}`,
+    );
+  const viewerProps = () => mockViewer.mock.lastCall?.[0];
+
+  beforeEach(() => {
+    mockedUseUrls.mockReturnValue({
+      photos: SIGNED,
+      isLoading: false,
+      hasError: false,
+      refresh,
+    });
+  });
+
+  it('opens the viewer at that photo when the page hands over the number', () => {
+    render(
+      <SessionPhotoGallery
+        sessionId="s1"
+        photos={PHOTOS}
+        viewerNumbers={NUMBERS}
+      />,
+    );
+    expect(mockViewer).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('session-photo-tile-action')).toBeNull();
+
+    fireEvent.press(tile(2));
+    expect(viewerProps()).toEqual(
+      expect.objectContaining({
+        initialIndex: 1,
+        sessionId: 's1',
+        ownerID: undefined,
+        numbers: NUMBERS,
+        photos: [
+          expect.objectContaining({id: 'p1', url: SIGNED.p1.url}),
+          expect.objectContaining({id: 'p2', url: SIGNED.p2.url}),
+        ],
+      }),
+    );
+    // Removing is in the viewer now, not on the tap.
+    expect(screen.queryByTestId('remove-confirm')).toBeNull();
+  });
+
+  it("opens a friend's photo too, for the viewer to offer a report", () => {
+    render(
+      <SessionPhotoGallery
+        sessionId="s1"
+        photos={PHOTOS}
+        ownerID="ann"
+        viewerNumbers={NUMBERS}
+      />,
+    );
+    fireEvent.press(tile(1));
+    expect(viewerProps()).toEqual(
+      expect.objectContaining({initialIndex: 0, ownerID: 'ann'}),
+    );
+    expect(Navigation.navigate).not.toHaveBeenCalled();
+  });
+
+  it('fetches the urls again once when the viewer cannot load a photo, and closes', () => {
+    render(
+      <SessionPhotoGallery
+        sessionId="s1"
+        photos={PHOTOS}
+        viewerNumbers={NUMBERS}
+      />,
+    );
+    fireEvent.press(tile(1));
+    act(() => {
+      viewerProps()?.onPhotoLoadError?.('p1');
+      viewerProps()?.onPhotoLoadError?.('p1');
+    });
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    act(() => viewerProps()?.onClose());
+    expect(screen.queryByTestId('viewer')).toBeNull();
+  });
+
+  it('removes or reports the photo as before without the number', () => {
+    const {unmount} = render(
+      <SessionPhotoGallery sessionId="s1" photos={PHOTOS} />,
+    );
+    expect(screen.getAllByTestId('session-photo-tile-action')).toHaveLength(2);
+    fireEvent.press(tile(1));
+    expect(screen.getByTestId('remove-confirm')).toBeTruthy();
+    unmount();
+
+    render(
+      <SessionPhotoGallery sessionId="s1" photos={PHOTOS} ownerID="ann" />,
+    );
+    fireEvent.press(tile(2));
+    expect(Navigation.navigate).toHaveBeenCalledWith(
+      ROUTES.PROFILE_REPORT_USER.getRoute('ann', 'b.jpg'),
+    );
+    expect(mockViewer).not.toHaveBeenCalled();
   });
 });
