@@ -36,9 +36,10 @@ const FLICK_SECONDS = 0.12;
 const SETTLE_MS = 220;
 /** A press this soon after a turn ends is the turn's own release, not a tap. */
 const PRESS_AFTER_TURN_GUARD_MS = 250;
-/** How a row fades and shrinks with its distance from the centre, in rows. */
+/** How a row fades with its distance from the centre, in rows. */
 const FADE_DISTANCES = [0, 1, 2, 3];
 const FADE_OPACITIES = [1, 0.55, 0.28, 0.1];
+/** How small a row's icon and name are once it is a row or more away. */
 const NEIGHBOUR_SCALE = 0.88;
 
 type DrinkWheelProps = {
@@ -112,27 +113,31 @@ function DrinkWheelRow({
   // wheel's frame, which is where they change sides.
   const rowStyle = useAnimatedStyle(() => {
     const offset = wrapOffset(index - position.get(), rowCount);
-    const distance = Math.abs(offset);
     return {
       opacity: interpolate(
-        distance,
+        Math.abs(offset),
         FADE_DISTANCES,
         FADE_OPACITIES,
         Extrapolation.CLAMP,
       ),
-      transform: [
-        {translateY: offset * ROW_HEIGHT},
-        {
-          scale: interpolate(
-            distance,
-            [0, 1],
-            [1, NEIGHBOUR_SCALE],
-            Extrapolation.CLAMP,
-          ),
-        },
-      ],
+      transform: [{translateY: offset * ROW_HEIGHT}],
     };
   });
+  // Only the icon and name grow as the row comes to the middle. They sit on
+  // the wheel's centre line and grow about it, so a turning wheel moves
+  // nothing sideways. The count is left out and stays where it is.
+  const labelStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        scale: interpolate(
+          Math.abs(wrapOffset(index - position.get(), rowCount)),
+          [0, 1],
+          [1, NEIGHBOUR_SCALE],
+          Extrapolation.CLAMP,
+        ),
+      },
+    ],
+  }));
 
   const drinkName = translate(findDrinkNameTranslationKey(drinkKey));
   const icon = DrinkData.find(drink => drink.key === drinkKey)?.icon;
@@ -157,26 +162,34 @@ function DrinkWheelRow({
         onPress={onPress}
         style={styles.drinkWheelRowContent}
         testID={`drink-wheel-row-${drinkKey}`}>
-        <View style={styles.drinkWheelRowIcon}>
-          {!!icon && (
-            <Icon
-              src={icon}
-              width={iconSize}
-              height={iconSize}
-              fill={theme.text}
-            />
+        <Animated.View
+          style={[styles.drinkWheelRowLabel, labelStyle]}
+          testID={`drink-wheel-label-${drinkKey}`}>
+          <View style={styles.drinkWheelRowIcon}>
+            {!!icon && (
+              <Icon
+                src={icon}
+                width={iconSize}
+                height={iconSize}
+                fill={theme.text}
+              />
+            )}
+          </View>
+          <Text style={styles.drinkWheelRowName} numberOfLines={1}>
+            {drinkName}
+          </Text>
+        </Animated.View>
+        {/* Always there, with or without a count in it: its width is what
+            the row's left padding balances. */}
+        <View style={styles.drinkWheelRowTallyBox}>
+          {tally > 0 && (
+            <Text
+              style={styles.drinkWheelRowTally}
+              testID={`drink-wheel-tally-${drinkKey}`}>
+              {tally}
+            </Text>
           )}
         </View>
-        <Text style={styles.drinkWheelRowName} numberOfLines={1}>
-          {drinkName}
-        </Text>
-        {tally > 0 && (
-          <Text
-            style={styles.drinkWheelRowTally}
-            testID={`drink-wheel-tally-${drinkKey}`}>
-            {tally}
-          </Text>
-        )}
       </PressableWithFeedback>
     </Animated.View>
   );
