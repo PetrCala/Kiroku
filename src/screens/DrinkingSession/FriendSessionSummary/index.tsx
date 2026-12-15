@@ -99,8 +99,9 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
   const goBack = () => Navigation.goBack();
 
   // Drawn with no preferences every drink would count 0 units, so the page
-  // waits for them; without them in the end the friend can't be read.
-  if (!session || !numbers || !preferences) {
+  // waits for them; without them in the end the friend can't be read. It waits
+  // for the owner's profile too, or the page would open with no name on it.
+  if (!session || !numbers || !preferences || (!profile && isLoading)) {
     return (
       <ScreenWrapper
         shouldShowOfflineIndicator={false}

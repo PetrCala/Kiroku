@@ -91,7 +91,15 @@ jest.mock('@hooks/useFriendProfile', () => ({
 
 /** The viewer's own preferences, which must never be the ones used. */
 const VIEWER_PREFERENCES: Partial<Preferences> = {
-  drinks_to_units: {beer: 1, wine: 1},
+  drinks_to_units: {
+    small_beer: 1,
+    beer: 1,
+    cocktail: 1,
+    other: 1,
+    strong_shot: 1,
+    weak_shot: 1,
+    wine: 1,
+  },
   units_to_colors: {yellow: 1, orange: 2},
   session_color_palette: {
     green: '#00FF00',
@@ -489,6 +497,19 @@ describe('when neither source has it', () => {
     await renderPage();
 
     expect(screen.getByTestId('friend-session-unavailable')).toBeTruthy();
+    expect(mockNumberBlock).not.toHaveBeenCalled();
+  });
+
+  it("waits for the owner's name before it draws the page", async () => {
+    await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      [OWNER]: {[SESSION_ID]: SESSION},
+    });
+    mockedProfile.mockReturnValue({userData: undefined, isLoading: true});
+
+    await renderPage();
+
+    expect(screen.queryByTestId('friend-session-owner')).toBeNull();
+    expect(screen.queryByTestId('friend-session-unavailable')).toBeNull();
     expect(mockNumberBlock).not.toHaveBeenCalled();
   });
 });
