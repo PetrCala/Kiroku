@@ -9,13 +9,13 @@ import {overrideRemoteFeatureFlags} from '../fixtures/featureFlags';
 type OnyxUpdate = {onyxMethod: string; key: string; value: unknown};
 
 /**
- * The Home session feed (Sessions v2 W5, RFC §10): with the `SESSION_FEED`
- * flag on, Home lists the user's sessions below the calendar, newest first,
- * pages older ones in from `GET /v1/users/:uid/sessions?limit=`, and shows
- * the live session with a live badge. The flag ships off, so the spec turns it
- * on through a remote override injected into the app-open response (never
- * written to the shared dev RTDB). Self-cleaning: the session it starts is
- * discarded at the end.
+ * The Home session feed (docs/session-feed.md): with the `SESSION_FEED` flag on,
+ * Home lists the user's and their friends' sessions below the calendar, newest
+ * first. The user's own page in from `GET /v1/users/:uid/sessions?limit=`,
+ * friends' from `GET /v1/feed`, and the user's running session joins when it
+ * ends. The flag ships off, so the spec turns it on through a remote override
+ * injected into the app-open response (never written to the shared dev RTDB).
+ * Self-cleaning: the session it saves is deleted at the end.
  */
 
 /** A paged sessions read: `limit` marks the feed's shape of the route. */
@@ -49,6 +49,82 @@ function withoutSnapshotSessions(updates: OnyxUpdate[]): OnyxUpdate[] {
   });
 }
 
+const FRIEND_ID = 'feed-spec-friend';
+const FRIEND_NAME = 'Made-up friend';
+const FRIEND_SESSION_ID = 'feed-spec-session';
+
+/** Give the user one friend, who exists in this page only. */
+function withOneFriend(updates: OnyxUpdate[]): OnyxUpdate[] {
+  return updates.map(update => {
+    if (update.key !== 'userDataList' || !update.value) {
+      return update;
+    }
+    const byUser = update.value as Record<string, Record<string, unknown>>;
+    const withFriend = Object.entries(byUser).map(([uid, data]) => [
+      uid,
+      {...data, friends: {[FRIEND_ID]: true}},
+    ]);
+    return {
+      ...update,
+      value: Object.fromEntries(withFriend) as Record<string, unknown>,
+    };
+  });
+}
+
+/** Answer `GET /v1/feed` with one running session of that friend's. */
+async function serveFriendSession(page: Page): Promise<Request[]> {
+  const requests: Request[] = [];
+  const startTime = Date.now() - 70 * 60 * 1000;
+  await page.route(
+    url => url.pathname.endsWith('/v1/feed'),
+    async route => {
+      if (route.request().method() !== 'GET') {
+        await route.fallback();
+        return;
+      }
+      requests.push(route.request());
+      await route.fulfill({
+        json: {
+          jsonCode: 200,
+          onyxData: [
+            {
+              onyxMethod: 'set',
+              key: 'sessionFeed',
+              value: {
+                items: {
+                  [`${FRIEND_ID}_${FRIEND_SESSION_ID}`]: {
+                    owner_uid: FRIEND_ID,
+                    session_id: FRIEND_SESSION_ID,
+                    session: {
+                      schema_version: 2,
+                      start_time: startTime,
+                      end_time: startTime,
+                      ongoing: true,
+                      timezone: 'Europe/Prague',
+                      entries: {e1: {ts: startTime, key: 'beer', count: 2}},
+                    },
+                  },
+                },
+              },
+            },
+            {
+              onyxMethod: 'merge',
+              key: 'userDataList',
+              value: {
+                [FRIEND_ID]: {
+                  profile: {display_name: FRIEND_NAME, photo_url: ''},
+                },
+              },
+            },
+          ],
+          feedPage: {nextCursor: null},
+        },
+      });
+    },
+  );
+  return requests;
+}
+
 function recordSessionsPageRequests(page: Page): Request[] {
   const requests: Request[] = [];
   page.on('request', request => {
@@ -74,7 +150,7 @@ test.describe('home session feed', () => {
     );
   });
 
-  test('lists sessions below the calendar, pages older ones, and badges the live one', async ({
+  test('pages your sessions in, and a running one joins once it ends', async ({
     authedPage,
   }, testInfo) => {
     const errors = trackErrors(authedPage);
@@ -90,10 +166,10 @@ test.describe('home session feed', () => {
     await homePage.goto();
     await expect(homePage.screen()).toBeVisible();
     await expect(homePage.feed()).toBeVisible();
+    await expect(homePage.lastSessionBanner()).toHaveCount(0);
 
     // With nothing in the snapshot the feed asks the server for its first
-    // page as soon as the end of the (empty) list is in view, and the request
-    // carries the feed's page size.
+    // page, and the request carries the feed's page size.
     await expect.poll(() => pageRequests.length).toBeGreaterThan(0);
     const firstPage = new URL(pageRequests[0].url());
     expect(firstPage.searchParams.get('limit')).toBe('20');
@@ -102,30 +178,32 @@ test.describe('home session feed', () => {
       contentType: 'image/png',
     });
 
-    // Start a live session: back on Home its card leads the feed, badged live.
+    // While you're in a session, the card at the top of Home is it. The feed
+    // doesn't say it twice.
     await session.startLiveSession();
     const sessionId = session.currentSessionId();
+    await session.logOneDrink();
     await homePage.goto();
-    await expect(homePage.screen()).toBeVisible();
+    await expect(homePage.liveSessionCard()).toBeVisible();
+    await expect(homePage.feed()).toBeVisible();
+    await expect(homePage.feedCard(sessionId)).toHaveCount(0);
+
+    // It joins when it ends, with a way to its page.
+    await homePage.liveSessionCard().click();
+    await session.liveScreen().waitFor({state: 'visible'});
+    await session.save();
+    await homePage.goto();
     await expect(homePage.feedCard(sessionId)).toBeVisible();
-    await expect(homePage.feedLiveBadge(sessionId)).toBeVisible();
-    await expect(homePage.feedCards().first()).toHaveAttribute(
-      'data-testid',
-      `session-feed-card-${sessionId}`,
-    );
-    await testInfo.attach('home-feed-live-card', {
+    await expect(homePage.feedLiveBadge(sessionId)).toHaveCount(0);
+    await testInfo.attach('home-feed-own-card', {
       body: await authedPage.screenshot(),
       contentType: 'image/png',
     });
+    await homePage.openLastSession();
+    expect(session.currentSessionId()).toBe(sessionId);
 
-    // Its card opens the live session.
-    await homePage.feedCard(sessionId).click();
-    await session.liveScreen().waitFor({state: 'visible'});
-    await expect(authedPage).toHaveURL(
-      new RegExp(`drinking-session/${sessionId}/live`),
-    );
-
-    // Clean up: discard, and the card goes with it.
+    // Clean up: delete it, and the card goes with it.
+    await session.openEditFromSummary();
     await session.discardAndConfirm();
     await expect(homePage.screen()).toBeVisible();
     await expect(homePage.feedCard(sessionId)).toHaveCount(0);
@@ -133,5 +211,31 @@ test.describe('home session feed', () => {
     expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
       [],
     );
+  });
+
+  test("shows a friend's running session with a live badge", async ({
+    authedPage,
+  }, testInfo) => {
+    const homePage = new HomePage(authedPage);
+    const feedRequests = await serveFriendSession(authedPage);
+    await overrideRemoteFeatureFlags(
+      authedPage,
+      {SESSION_FEED: true},
+      {transformOnyxData: withOneFriend},
+    );
+
+    await homePage.goto();
+    const card = homePage.feedCard(FRIEND_SESSION_ID);
+    await expect(card).toBeVisible();
+    await expect(card).toContainText(FRIEND_NAME);
+    await expect(homePage.feedLiveBadge(FRIEND_SESSION_ID)).toBeVisible();
+    await testInfo.attach('home-feed-friend-card', {
+      body: await authedPage.screenshot(),
+      contentType: 'image/png',
+    });
+
+    const firstPage = new URL(feedRequests[0].url());
+    expect(firstPage.searchParams.get('limit')).toBe('20');
+    expect(firstPage.searchParams.has('before')).toBe(false);
   });
 });

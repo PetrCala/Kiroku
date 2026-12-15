@@ -70,7 +70,7 @@ test.describe('calendar navigation', () => {
     await expect(session.summaryScreen()).toBeHidden();
 
     // Clean up the session this spec created. It is the most recent one, so
-    // Home's "Last session" banner opens exactly it.
+    // that's what Home opens.
     await authedPage.goBack();
     await expect(homePage.screen()).toBeVisible();
     await homePage.openLastSession();
