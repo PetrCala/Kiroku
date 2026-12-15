@@ -441,12 +441,10 @@ function SessionPhotoGallery({
                   height: TILE_SIZE,
                   borderRadius: TILE_RADIUS,
                 },
+                isOffline && styles.buttonOpacityDisabled,
               ]}
               testID="session-add-photo">
-              <Icon
-                src={KirokuIcons.Plus}
-                fill={isOffline ? theme.iconMenu : theme.icon}
-              />
+              <Icon src={KirokuIcons.Plus} fill={theme.icon} />
             </PressableWithFeedback>
           </View>
         ) : null}
