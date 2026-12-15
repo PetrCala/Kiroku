@@ -224,6 +224,8 @@ export default {
   sessionUnitCountFontSize: 90,
   sessionSummaryUnitsFontSize: 44,
   sessionSummaryUnitsLineHeight: 48,
+  // One drink in the session screen's list of the newest ones.
+  sessionDrinkRowHeight: 52,
   // One row of the session screen's drink wheel.
   drinkWheelRowHeight: 58,
   sessionDrinksTabHeight: 50,

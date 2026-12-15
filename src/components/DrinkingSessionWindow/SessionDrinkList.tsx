@@ -5,10 +5,12 @@ import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {getSessionEntries} from '@libs/SessionEntries';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
+import variables from '@styles/variables';
 import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
@@ -34,8 +36,9 @@ type SessionDrinkListProps = {
 };
 
 /**
- * The session's newest drinks, oldest of them first, as a short strip that
- * never grows: the screen's room belongs to adding drinks. The rest of the
+ * The session's newest drinks, oldest of them first, as a short strip of one
+ * height: the screen's room belongs to adding drinks, and the controls that
+ * add one stay where they are however many there have been. The rest of the
  * session is behind "All", which opens every drink in a sheet.
  *
  * A row says what the drink was and when. Tapping it opens the one sheet with
@@ -50,6 +53,7 @@ function SessionDrinkList({
   visibleCount = CONST.SESSION.LAST_DRINKS_SHOWN,
 }: SessionDrinkListProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
   // The sheet keeps the drink it was opened for while it slides away, so it
@@ -120,25 +124,32 @@ function SessionDrinkList({
           </PressableWithFeedback>
         )}
       </View>
-      {entries.length === 0 ? (
-        <Text
-          testID="session-timeline-empty"
-          style={styles.sessionDrinkStripHint}>
-          {translate('liveSessionScreen.drinksShowUpHere')}
-        </Text>
-      ) : (
-        shownEntries.map(entry => (
-          <SessionDrinkRow
-            key={entry.id}
-            entry={entry}
-            timezone={timezone}
-            onPress={() => setSheet({entryId: entry.id, isVisible: true})}
-            onRemove={() => removeDrink(entry)}
-            shouldFlash={entry.id === highlightedEntryId}
-            testID={`timeline-entry-${entry.id}`}
-          />
-        ))
-      )}
+      {/* Room for every row the strip can show, taken from the start. */}
+      <View
+        style={StyleUtils.getMinimumHeight(
+          visibleCount * variables.sessionDrinkRowHeight,
+        )}
+        testID="session-drink-strip-rows">
+        {entries.length === 0 ? (
+          <Text
+            testID="session-timeline-empty"
+            style={styles.sessionDrinkStripHint}>
+            {translate('liveSessionScreen.drinksShowUpHere')}
+          </Text>
+        ) : (
+          shownEntries.map(entry => (
+            <SessionDrinkRow
+              key={entry.id}
+              entry={entry}
+              timezone={timezone}
+              onPress={() => setSheet({entryId: entry.id, isVisible: true})}
+              onRemove={() => removeDrink(entry)}
+              shouldFlash={entry.id === highlightedEntryId}
+              testID={`timeline-entry-${entry.id}`}
+            />
+          ))
+        )}
+      </View>
       <SessionDrinksSheet
         isVisible={isAllVisible}
         entries={entries}

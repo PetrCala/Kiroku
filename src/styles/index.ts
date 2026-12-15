@@ -1771,11 +1771,14 @@ const styles = (theme: ThemeColors) =>
 
     // One drink in the session screen's list: when, what, and a way in.
     sessionDrinkRow: {
-      minHeight: 52,
+      // The strip reserves this much for each row it can show, so a row must
+      // not come out taller, also with the largest text size: hence the
+      // little padding.
+      minHeight: variables.sessionDrinkRowHeight,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
-      paddingVertical: 4,
+      paddingVertical: 2,
       paddingLeft: 16,
       paddingRight: 12,
     },

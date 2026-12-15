@@ -15,6 +15,7 @@ import React from 'react';
 import {render, screen, fireEvent} from '@testing-library/react-native';
 import SessionDrinkList from '@components/DrinkingSessionWindow/SessionDrinkList';
 import * as DS from '@userActions/DrinkingSession';
+import variables from '@styles/variables';
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
@@ -36,6 +37,13 @@ jest.mock('@hooks/useThemeStyles', () => ({
           typeof key === 'string' && key.startsWith('Symbol') ? undefined : {},
       },
     ),
+}));
+
+jest.mock('@hooks/useStyleUtils', () => ({
+  __esModule: true,
+  default: () => ({
+    getMinimumHeight: (minHeight: number) => ({minHeight}),
+  }),
 }));
 
 jest.mock('@hooks/useTheme', () => ({
@@ -327,6 +335,26 @@ describe('SessionDrinkList', () => {
     expect(screen.getByTestId('timeline-entry-third')).toBeTruthy();
     expect(screen.getByTestId('session-drinks-door')).toBeTruthy();
   });
+
+  // What keeps the add controls still under the list: the rows' room is taken
+  // whether or not there are drinks to fill it.
+  it.each([0, 1, 2, 3, 5])(
+    'takes the room of every row it can show with %i drinks',
+    drinks => {
+      const entries = Object.fromEntries(
+        Array.from({length: drinks}, (_, index) => [
+          `e${index}`,
+          drinkEntry({ts: START + index * 60_000}),
+        ]),
+      );
+      render(<SessionDrinkList session={session(entries)} visibleCount={2} />);
+      expect(
+        screen.getByTestId('session-drink-strip-rows').props,
+      ).toHaveProperty('style', {
+        minHeight: 2 * variables.sessionDrinkRowHeight,
+      });
+    },
+  );
 
   it('has no door while every drink is in sight', () => {
     render(
