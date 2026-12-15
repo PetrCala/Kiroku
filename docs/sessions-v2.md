@@ -383,6 +383,8 @@ The Join screen offers **"Move your 3 drinks into this session"** (the drinks be
 
 ## 10. Feed
 
+The feed's own plan, with friends' sessions in it, is [`session-feed.md`](./session-feed.md). Where the two differ, that one wins.
+
 Home: live card (while live), then **calendar**, then the **feed** below it. Feed cards show name, relative time, duration, units and SDU, drink-type icons, a photo thumbnail, a live badge, and friends who are drinking now (from `user_status`). Shared sessions get one card per session, not one per member.
 
 The feed needs newest-first cursor pagination on the sessions endpoint, and app open shouldn't keep dumping the whole history. Card summaries are computed on the client at today's scale and can be denormalized later. The feed ships last on purpose: it only looks good once sessions have names and photos.
