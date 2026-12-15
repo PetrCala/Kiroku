@@ -97,8 +97,13 @@ const ROUTES = {
   },
   DRINKING_SESSION_SUMMARY: {
     route: 'drinking-session/:sessionId/summary',
-    getRoute: (sessionId: DrinkingSessionId) =>
-      `drinking-session/${sessionId}/summary` as const,
+    // `ownerID` opens a friend's session read-only (docs/session-feed.md, 3).
+    // Without it the session is the signed-in user's own, as every older link
+    // assumes.
+    getRoute: (sessionId: DrinkingSessionId, ownerID?: UserID) =>
+      ownerID
+        ? (`drinking-session/${sessionId}/summary?ownerID=${ownerID}` as const)
+        : (`drinking-session/${sessionId}/summary` as const),
   },
 
   ONBOARDING_TERMS: 'onboarding/terms',

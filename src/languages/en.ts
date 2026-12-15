@@ -872,6 +872,11 @@ export default {
   },
   sessionSummaryScreen: {
     title: 'Session Summary',
+    // A friend's session, read-only (docs/session-feed.md, 8.7).
+    friend: {
+      report: 'Report this session',
+      unavailable: "This session isn't available.",
+    },
     generalSection: {
       title: 'General',
       sessionColor: 'Session color',
