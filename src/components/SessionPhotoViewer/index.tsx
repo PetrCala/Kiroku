@@ -204,6 +204,7 @@ function SessionPhotoViewer({
           onIndexChange={setIndex}
           onPhotoLoadError={onPhotoLoadError}
           onClose={onClose}
+          areKeysPaused={isMenuVisible || !!photoPendingRemoval}
           header={
             <View style={[viewerStyles.bar, {marginTop: insets.top}]}>
               <PressableWithFeedback

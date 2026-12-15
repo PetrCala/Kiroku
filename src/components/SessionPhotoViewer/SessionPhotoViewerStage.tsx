@@ -2,6 +2,7 @@ import {Image} from 'expo-image';
 import React, {useEffect, useMemo, useState} from 'react';
 import type {ReactNode} from 'react';
 import {ActivityIndicator, StyleSheet, View} from 'react-native';
+import Text from '@components/Text';
 import type {AccessibilityActionEvent, LayoutChangeEvent} from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import Animated, {
@@ -84,6 +85,11 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  failed: {
+    color: colors.white,
+    textAlign: 'center',
   },
 });
 
@@ -118,7 +124,12 @@ function ViewerPage({
   onLoadError,
 }: ViewerPageProps) {
   const theme = useTheme();
+  const {translate} = useLocalize();
   const [isLoaded, setIsLoaded] = useState(false);
+  // The url that couldn't be loaded. A fresh one, once the caller has fetched
+  // it, gets its own try.
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const hasFailed = !!photo.url && failedUrl === photo.url;
   const fitted = getFittedSize({width: photo.w, height: photo.h}, stageSize);
   const {scale, offsetX, offsetY, dismissY} = zoom;
 
@@ -146,7 +157,15 @@ function ViewerPage({
           style={[{width: fitted.width, height: fitted.height}, photoStyle]}>
           {!isLoaded && (
             <View style={styles.loading}>
-              <ActivityIndicator size="small" color={theme.white} />
+              {hasFailed ? (
+                <Text
+                  style={styles.failed}
+                  testID="session-photo-viewer-failed">
+                  {translate('sessionPhotos.error.load')}
+                </Text>
+              ) : (
+                <ActivityIndicator size="small" color={theme.white} />
+              )}
             </View>
           )}
           {!!photo.url && (
@@ -158,7 +177,10 @@ function ViewerPage({
               contentFit="contain"
               style={StyleSheet.absoluteFill}
               onLoad={() => setIsLoaded(true)}
-              onError={onLoadError}
+              onError={() => {
+                setFailedUrl(photo.url);
+                onLoadError?.();
+              }}
               accessibilityIgnoresInvertColors
             />
           )}
@@ -182,6 +204,9 @@ type SessionPhotoViewerStageProps = {
   onIndexChange: (index: number) => void;
   onPhotoLoadError?: (photoId: string) => void;
   onClose: () => void;
+
+  /** Whether the arrow keys are left alone, while a menu is over the photo */
+  areKeysPaused?: boolean;
 
   /** The bar above the photo, which fades while the photo is pulled down */
   header: ReactNode;
@@ -208,6 +233,7 @@ function SessionPhotoViewerStage({
   onIndexChange,
   onPhotoLoadError,
   onClose,
+  areKeysPaused = false,
   header,
   footer,
 }: SessionPhotoViewerStageProps) {
@@ -274,9 +300,14 @@ function SessionPhotoViewerStage({
     offsetY,
   ]);
 
-  const goTo = (nextIndex: number) => {
-    const target = Math.min(Math.max(nextIndex, 0), photoCount - 1);
-    if (target === index) {
+  /** Slide to the photo this many places away from the one being shown. */
+  const goBy = (step: number) => {
+    // From where the strip is headed, so two quick presses go two photos on.
+    const target = Math.min(
+      Math.max(currentIndex.get() + step, 0),
+      photoCount - 1,
+    );
+    if (target === currentIndex.get()) {
       return;
     }
     // The index follows once the strip has arrived, as after a swipe, so
@@ -299,14 +330,18 @@ function SessionPhotoViewerStage({
 
   // A browser has arrow keys for what a finger does by swiping.
   useEffect(() => {
-    if (getPlatform() !== CONST.PLATFORM.WEB || photoCount < 2) {
+    if (
+      getPlatform() !== CONST.PLATFORM.WEB ||
+      photoCount < 2 ||
+      areKeysPaused
+    ) {
       return undefined;
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'ArrowRight') {
-        goTo(index + 1);
+        goBy(1);
       } else if (event.key === 'ArrowLeft') {
-        goTo(index - 1);
+        goBy(-1);
       }
     };
     document.addEventListener('keydown', onKeyDown);
@@ -348,6 +383,20 @@ function SessionPhotoViewerStage({
       .onStart(event => {
         'worklet';
 
+        // A second finger takes over from a one-finger drag. What the drag had
+        // started goes back, so lifting the fingers can't turn the page or
+        // close the viewer.
+        const mode = panMode.get();
+        if (mode === PAN_MODE.PAGE) {
+          pageX.set(
+            withTiming(-currentIndex.get() * stageWidth.get(), {
+              duration: SETTLE_MS,
+            }),
+          );
+        } else if (mode === PAN_MODE.DISMISS) {
+          dismissY.set(withTiming(0, {duration: SETTLE_MS}));
+        }
+        panMode.set(PAN_MODE.NONE);
         isPinching.set(true);
         startScale.set(scale.get());
         startOffsetX.set(offsetX.get());
@@ -576,9 +625,9 @@ function SessionPhotoViewerStage({
 
   const onAccessibilityAction = ({nativeEvent}: AccessibilityActionEvent) => {
     if (nativeEvent.actionName === 'increment') {
-      goTo(index + 1);
+      goBy(1);
     } else if (nativeEvent.actionName === 'decrement') {
-      goTo(index - 1);
+      goBy(-1);
     }
   };
 
