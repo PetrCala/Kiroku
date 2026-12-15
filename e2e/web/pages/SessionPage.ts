@@ -132,9 +132,25 @@ export class SessionPage {
 
   // --- Drink list (`SessionDrinkList`) and the sheet a drink opens ---------
 
-  // One row per logged drink, oldest first.
+  // One row per drink in sight: the newest three, the oldest of them first.
   drinkRows(): Locator {
     return this.page.getByTestId(/^timeline-entry-/);
+  }
+
+  // The way from the strip into the whole session ("All 5"). It only shows
+  // once the session has more drinks than the strip does.
+  drinksDoor(): Locator {
+    return this.page.getByTestId('session-drinks-door');
+  }
+
+  // The sheet behind the door (`SessionDrinksSheet`): every drink of the
+  // session, oldest first. A tap on a row closes it and opens that drink.
+  drinksSheet(): Locator {
+    return this.page.getByTestId('session-drinks-sheet');
+  }
+
+  drinksSheetRows(): Locator {
+    return this.page.getByTestId(/^session-drinks-entry-/);
   }
 
   // The sheet a tapped drink opens (`DrinkSheet`). Its choices are
