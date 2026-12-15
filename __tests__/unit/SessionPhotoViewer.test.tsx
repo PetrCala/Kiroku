@@ -25,7 +25,9 @@ import ROUTES from '@src/ROUTES';
 
 // The stage animates on the UI thread, which a test doesn't have.
 jest.mock('react-native-worklets', () =>
-  jest.requireActual<object>('react-native-worklets/lib/module/mock'),
+  jest.requireActual<Record<string, unknown>>(
+    'react-native-worklets/lib/module/mock',
+  ),
 );
 
 jest.mock('@hooks/useThemeStyles', () => ({
@@ -79,22 +81,22 @@ jest.mock('@components/Icon', () => ({
 
 jest.mock('expo-image', () => ({Image: () => null}));
 
-const mockNumberBlock = jest.fn((props: SessionNumberBlockProps) => {
-  // The props are what's checked; the block itself has its own tests.
-  return props.numbers ? null : null;
-});
+// The props are what's checked; the block itself has its own tests.
+const mockNumberBlock = jest.fn<null, [SessionNumberBlockProps]>(() => null);
 jest.mock('@components/SessionNumberBlock', () => ({
   __esModule: true,
   default: (props: SessionNumberBlockProps) => mockNumberBlock(props),
 }));
 
-type TouchableProps = {
+type StandInProps = {
   onPress?: () => void;
   testID?: string;
   accessibilityLabel?: string;
-  accessibilityRole?: string;
   children?: React.ReactNode;
 };
+
+/** What the stand-ins hand to the touchable they render. */
+type TouchableProps = StandInProps & {accessibilityRole?: string};
 
 jest.mock('@components/Pressable', () => {
   const {TouchableOpacity} = require('react-native') as {
@@ -107,7 +109,7 @@ jest.mock('@components/Pressable', () => {
       testID,
       accessibilityLabel,
       children,
-    }: TouchableProps) => (
+    }: StandInProps) => (
       <TouchableOpacity
         accessibilityRole="button"
         onPress={onPress}
