@@ -1447,6 +1447,60 @@ const styles = (theme: ThemeColors) =>
       fontVariant: ['tabular-nums'],
     },
 
+    // A session's units, duration and drinks, as its feed card, its page and the
+    // photo viewer draw them (docs/session-feed.md, 8.5). Three lines of drinks
+    // make the row grow instead of running into the scale.
+    sessionNumberRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: variables.sessionSummaryUnitsLineHeight,
+    },
+
+    sessionNumberLabels: {
+      flexShrink: 0,
+      marginLeft: 8,
+    },
+
+    sessionNumberDrinks: {
+      flex: 1,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'flex-end',
+      marginLeft: 12,
+      columnGap: 12,
+      rowGap: 4,
+    },
+
+    sessionNumberDrink: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+    },
+
+    // The scale under that row. It ends a card or a photo, so its steps are
+    // square and it has no inset: whatever holds it clips its corners.
+    sessionNumberScale: {
+      flexDirection: 'row',
+      gap: 2,
+      height: 6,
+    },
+
+    sessionNumberScaleStep: {
+      flex: 1,
+      backgroundColor: theme.skeletonBase,
+    },
+
+    sessionNumberScaleStepOnPhoto: {
+      backgroundColor: theme.photoScaleTrack,
+    },
+
+    sessionNumberScaleStepFilled: (color: string, edge: string) =>
+      ({
+        backgroundColor: color,
+        borderWidth: 1,
+        borderColor: edge,
+      }) satisfies ViewStyle,
+
     // The capture screen's header row. The shared header pads its right-hand
     // group for icon buttons, which leaves a labelled button too far in, so
     // this row sets its own edges: the button ends on the page margin.
@@ -2979,6 +3033,10 @@ const styles = (theme: ThemeColors) =>
 
     lh16: {
       lineHeight: 16,
+    },
+
+    lh18: {
+      lineHeight: 18,
     },
 
     lh20: {

@@ -1,4 +1,5 @@
 import Str from '@libs/common/str';
+import pluralizeCzech from '@libs/pluralizeCzech';
 import type {
   CharacterLimitParams,
   TranslationBase,
@@ -38,6 +39,7 @@ import type {
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
   SessionPhotoCountParams,
+  SessionDurationParams,
   SessionPhotoLimitParams,
   SessionPhotoParams,
   SessionPhotoUploadParams,
@@ -1572,6 +1574,11 @@ export default {
     error: {
       open: 'Nepodařilo se otevřít novou relaci. Zkuste to prosím znovu.',
     },
+  },
+  sessionNumbers: {
+    units: ({unitCount}: UnitCountParams) =>
+      pluralizeCzech('jednotka', 'jednotky', 'jednotek', unitCount),
+    soFar: ({duration}: SessionDurationParams) => `zatím ${duration}`,
   },
   homeScreen: {
     startingSession: 'Spouštím novou relaci…',

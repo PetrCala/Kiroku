@@ -159,7 +159,7 @@ strings that reference English menu paths or feature-flag names.
 Czech has **three** plural forms (1 / 2–4 / 5+), but the shared `Str.pluralize`
 helper only takes two arguments (singular + one plural).
 
-- **Convention today:** pass the genitive-plural (5+) form as the second
+- **Existing strings:** they pass the genitive-plural (5+) form as the second
   argument. This is correct for 1 and 5+, and accepted-as-imperfect for 2–4
   (e.g. "2 jednotek" instead of "2 jednotky").
 
@@ -168,9 +168,9 @@ helper only takes two arguments (singular + one plural).
     `${unitCount} ${Str.pluralize('jednotka', 'jednotek', unitCount)}`,
   ```
 
-- If correct 2–4 forms become important, that needs a Czech-aware 3-form
-  pluralize helper — out of scope for a single string; raise it as a separate
-  task before hand-rolling per-string `count % …` logic.
+- **New strings:** use `pluralizeCzech(one, few, many, count)` from
+  `@libs/pluralizeCzech`, which knows all three forms and the one a fraction
+  takes ("14,5 jednotky"). Don't hand-roll per-string `count % …` logic.
 
 ## Formatting conventions
 
