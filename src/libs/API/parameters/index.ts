@@ -17,6 +17,7 @@ export type {default as OpenPublicProfilePageParams} from './OpenPublicProfilePa
 export type {default as SearchUsersParams} from './SearchUsersParams';
 export type {default as OpenFriendDrinkingSessionsParams} from './OpenFriendDrinkingSessionsParams';
 export type {default as OpenSessionsPageParams} from './OpenSessionsPageParams';
+export type {default as OpenSessionFeedParams} from './OpenSessionFeedParams';
 export type {default as OpenFriendPreferencesParams} from './OpenFriendPreferencesParams';
 export type {default as OpenFriendStatusParams} from './OpenFriendStatusParams';
 export type {default as GetUsersBatchParams} from './GetUsersBatchParams';

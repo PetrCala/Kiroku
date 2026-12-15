@@ -1,4 +1,4 @@
-import type {RefObject} from 'react';
+import type {ReactNode, RefObject} from 'react';
 import React, {useEffect, useRef, useState} from 'react';
 import {View} from 'react-native';
 import type {ModalProps} from 'react-native-modal';
@@ -50,6 +50,9 @@ type PopoverMenuProps = Partial<PopoverModalProps> & {
   /** Optional non-interactive text to display as a header for any create menu */
   headerText?: string;
 
+  /** What to show above the items, where a line of `headerText` won't do */
+  header?: ReactNode;
+
   /** Whether disable the animations */
   disableAnimation?: boolean;
 
@@ -84,6 +87,7 @@ function PopoverMenu({
   anchorRef,
   onClose,
   headerText,
+  header,
   fromSidebarMediumScreen,
   anchorAlignment = {
     horizontal: CONST.MODAL.ANCHOR_ORIGIN_HORIZONTAL.LEFT,
@@ -212,6 +216,7 @@ function PopoverMenu({
             {headerText}
           </Text>
         )}
+        {header}
         {enteredSubMenuIndexes.length > 0 && renderBackButtonItem()}
         {currentMenuItems.map((item, menuIndex) => (
           <MenuItem

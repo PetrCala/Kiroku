@@ -1022,6 +1022,12 @@ const styles = (theme: ThemeColors) =>
       borderRadius: variables.avatarSizeSmaller / 2,
     },
 
+    avatarNormal: {
+      height: variables.avatarSizeNormal,
+      width: variables.avatarSizeNormal,
+      borderRadius: variables.avatarSizeNormal / 2,
+    },
+
     avatarMedium: {
       height: variables.avatarSizeMedium,
       width: variables.avatarSizeMedium,
@@ -1500,6 +1506,196 @@ const styles = (theme: ThemeColors) =>
         borderWidth: 1,
         borderColor: edge,
       }) satisfies ViewStyle,
+
+    // One session in the Home feed (docs/session-feed.md, 8.3). Everything is
+    // clipped to the card, because a photo and the scale run to its edges.
+    sessionFeedCard: {
+      marginBottom: 12,
+      borderRadius: 12,
+      overflow: 'hidden',
+      backgroundColor: theme.cardBG,
+    },
+
+    // Who and when. The room on the right belongs to the "..." button, which
+    // lies over the row instead of in it: it's a button of its own, and the
+    // card around it is another.
+    sessionFeedWho: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      height: 44 + 10,
+      paddingTop: 10,
+      paddingLeft: 12,
+      paddingRight: 44,
+    },
+
+    // With nothing between the two rows, the number comes a little closer.
+    sessionFeedNumber: {
+      paddingTop: 6,
+    },
+
+    sessionFeedMenuButton: {
+      position: 'absolute',
+      top: 10,
+      right: 0,
+      width: 44,
+      height: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    // The name with "Live" or "Only you" beside it. Only the name gives way.
+    sessionFeedNameRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+
+    sessionFeedPrivate: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+    },
+
+    // A text that's only there to be measured.
+    measuredText: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      opacity: 0,
+      pointerEvents: 'none',
+    },
+
+    sessionFeedPhotoCount: {
+      position: 'absolute',
+      top: 12,
+      right: 12,
+      height: 24,
+      paddingHorizontal: 10,
+      borderRadius: 12,
+      justifyContent: 'center',
+    },
+
+    // The shade under the number on a photo: as tall as the number and the
+    // scale, and this much more to fade out in.
+    sessionFeedPhotoShade: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      paddingTop: 52,
+    },
+
+    // Closer than on a plain card, where the number has only text above it.
+    sessionFeedPhotoScale: {
+      marginTop: 6,
+    },
+
+    sessionFeedHeading: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      height: 48,
+      marginTop: 8,
+      paddingHorizontal: 4,
+    },
+
+    sessionFeedHeadingText: {
+      flexShrink: 1,
+      lineHeight: 22,
+    },
+
+    sessionFeedNewChip: {
+      height: 24,
+      paddingHorizontal: 10,
+      borderWidth: 1,
+      borderRadius: 12,
+      borderColor: theme.border,
+      backgroundColor: theme.cardBG,
+      justifyContent: 'center',
+    },
+
+    // Level with the start button on the other side, and never as far as it.
+    sessionFeedNewButtonContainer: {
+      position: 'absolute',
+      left: 20,
+      right: 20 + variables.componentSizeLarge + 12,
+      flexDirection: 'row',
+    },
+
+    sessionFeedNewButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexShrink: 1,
+      gap: 8,
+      height: 44,
+      paddingLeft: 8,
+      paddingRight: 14,
+      borderWidth: 1,
+      borderRadius: 22,
+      borderColor: theme.border,
+      backgroundColor: theme.appBG,
+      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.16)',
+    },
+
+    // A face in a ring of the background, so the ones behind it read as behind.
+    sessionFeedNewButtonFace: {
+      borderWidth: 2,
+      borderRadius: variables.avatarSizeSmall / 2,
+      borderColor: theme.appBG,
+      backgroundColor: theme.appBG,
+    },
+
+    sessionFeedNewButtonFaceBehind: {
+      marginLeft: -8,
+    },
+
+    sessionFeedNoFriends: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      marginBottom: 12,
+      paddingVertical: 16,
+      paddingHorizontal: 12,
+      borderRadius: 12,
+      backgroundColor: theme.cardBG,
+    },
+
+    sessionFeedNoFriendsIcon: {
+      width: variables.avatarSizeNormal,
+      height: variables.avatarSizeNormal,
+      borderRadius: variables.avatarSizeNormal / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.appBG,
+    },
+
+    sessionFeedNoFriendsText: {
+      marginTop: 2,
+    },
+
+    sessionFeedEnd: {
+      alignItems: 'center',
+      paddingTop: 28,
+      paddingBottom: 96,
+      paddingHorizontal: 24,
+    },
+
+    sessionFeedBackToTop: {
+      height: 44,
+      marginTop: 8,
+      paddingHorizontal: 16,
+      justifyContent: 'center',
+    },
+
+    sessionFeedMenuHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingHorizontal: 20,
+      paddingBottom: 8,
+    },
 
     // The capture screen's header row. The shared header pads its right-hand
     // group for icon buttons, which leaves a labelled button too far in, so

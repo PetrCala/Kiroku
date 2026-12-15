@@ -108,6 +108,14 @@ import type {
   UserPrivateData,
   UserPublicData,
 } from './UserData';
+import type SessionFeedData from './SessionFeed';
+import type {
+  FeedItem,
+  FeedItemId,
+  FeedPage,
+  FeedSession,
+  SessionFeedSeen,
+} from './SessionFeed';
 import type SessionsPage from './SessionsPage';
 import type UserStatus from './UserStatus';
 import type {UserStatusList} from './UserStatus';
@@ -217,6 +225,12 @@ export type {
   UserDrinkingSessionsList,
   UserIsTyping,
   UserLocation,
+  FeedItem,
+  FeedItemId,
+  FeedPage,
+  FeedSession,
+  SessionFeedData,
+  SessionFeedSeen,
   SessionsPage,
   UserStatus,
   UserStatusList,

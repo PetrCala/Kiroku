@@ -3,6 +3,7 @@ import type InvitePreview from './InvitePreview';
 import type {SessionPhotoId, SignedSessionPhoto} from './DrinkingSession';
 import type NicknameToId from './NicknameToId';
 import type {UserID} from './OnyxCommon';
+import type {FeedPage} from './SessionFeed';
 import type SessionsPage from './SessionsPage';
 
 /** Model of commands data */
@@ -110,6 +111,9 @@ type Response = {
 
   /** Where the next page of a paged sessions read starts (`GET /v1/users/:uid/sessions?limit=`). */
   sessionsPage?: SessionsPage;
+
+  /** Where the next page of friends' sessions starts (`GET /v1/feed`). */
+  feedPage?: FeedPage;
 
   /** Who an invite link belongs to (`GET /v1/friends/invite/:code`). */
   invitePreview?: InvitePreview;

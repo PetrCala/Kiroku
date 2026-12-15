@@ -1,0 +1,167 @@
+import {Image} from 'expo-image';
+import React, {useState} from 'react';
+import {StyleSheet, View} from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
+import {PressableWithoutFeedback} from '@components/Pressable';
+import ScrollView from '@components/ScrollView';
+import SessionNumberBlock from '@components/SessionNumberBlock';
+import Text from '@components/Text';
+import useStyleUtils from '@hooks/useStyleUtils';
+import useTheme from '@hooks/useTheme';
+import useThemeStyles from '@hooks/useThemeStyles';
+import type {SessionNumbers} from '@libs/SessionNumbers';
+import type {
+  DrinkingSessionId,
+  SessionPhoto,
+  SessionPhotos,
+} from '@src/types/onyx';
+import type {UserID} from '@src/types/onyx/OnyxCommon';
+import useFeedPhotos from './useFeedPhotos';
+
+/** The shapes a photo may take on a card, as width over height. */
+const TALLEST_SHAPE = 4 / 5;
+const WIDEST_SHAPE = 4 / 3;
+
+/** The shade from its top to its bottom, where the number lies. */
+const SHADE_STOPS = [
+  {location: 0, opacity: 0},
+  {location: 0.45, opacity: 0.62},
+  {location: 1, opacity: 0.86},
+];
+const COUNT_OPACITY = 0.72;
+const SCROLL_EVENT_THROTTLE = 16;
+
+type SessionFeedPhotosProps = {
+  sessionId: DrinkingSessionId;
+
+  /** The session's photos, at least one */
+  photos: SessionPhotos;
+
+  /** The session's owner, or nothing when it's the user's own */
+  ownerID?: UserID;
+
+  /** What lies on the photo */
+  numbers: SessionNumbers;
+
+  onPress: () => void;
+};
+
+/** Width over height, within what a card allows. */
+function getShape({w, h}: SessionPhoto): number {
+  const shape = w > 0 && h > 0 ? w / h : WIDEST_SHAPE;
+  return Math.min(Math.max(shape, TALLEST_SHAPE), WIDEST_SHAPE);
+}
+
+/**
+ * A card's photos over its full width, with the number on them
+ * (docs/session-feed.md, 8.4). Several swipe sideways in place. The oldest one
+ * sets the height for all, from its stored size, so nothing moves when an image
+ * loads or while swiping.
+ */
+function SessionFeedPhotos({
+  sessionId,
+  photos: sessionPhotos,
+  ownerID,
+  numbers,
+  onPress,
+}: SessionFeedPhotosProps) {
+  const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
+  const theme = useTheme();
+  const [width, setWidth] = useState(0);
+  const [page, setPage] = useState(0);
+  const {photos, onLoadError} = useFeedPhotos(
+    sessionId,
+    sessionPhotos,
+    ownerID,
+  );
+  // A photo that was removed may have been the one on screen.
+  const current = Math.min(page, photos.length - 1);
+  // The furthest one swiped to and the next: the rest aren't loaded until
+  // somebody gets near them.
+  const [furthest, setFurthest] = useState(0);
+
+  return (
+    <View
+      style={{
+        aspectRatio: getShape(photos[0].photo),
+        backgroundColor: theme.skeletonBase,
+      }}
+      onLayout={({nativeEvent}) => setWidth(nativeEvent.layout.width)}
+      testID={`session-feed-photos-${sessionId}`}>
+      <ScrollView
+        horizontal
+        pagingEnabled
+        scrollEnabled={photos.length > 1}
+        showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={SCROLL_EVENT_THROTTLE}
+        onScroll={({nativeEvent}) => {
+          if (width === 0) {
+            return;
+          }
+          const next = Math.round(nativeEvent.contentOffset.x / width);
+          setPage(Math.min(Math.max(next, 0), photos.length - 1));
+          setFurthest(previous => Math.max(previous, next));
+        }}
+        style={StyleSheet.absoluteFill}>
+        {photos.map((photo, index) => (
+          <PressableWithoutFeedback
+            key={photo.id}
+            accessible={false}
+            onPress={onPress}
+            style={[styles.h100, {width}]}>
+            {!!photo.signed && width > 0 && index <= furthest + 1 && (
+              <Image
+                // The path outlives the url, so an image that was loaded once
+                // still shows after its url expired, with no connection too.
+                source={{
+                  uri: photo.signed.url,
+                  cacheKey: photo.photo.path,
+                }}
+                contentFit="cover"
+                cachePolicy="memory-disk"
+                style={styles.flex1}
+                onError={() => onLoadError(photo)}
+              />
+            )}
+          </PressableWithoutFeedback>
+        ))}
+      </ScrollView>
+      {photos.length > 1 && (
+        <View
+          style={[
+            styles.sessionFeedPhotoCount,
+            styles.pointerEventsNone,
+            StyleUtils.getBackgroundColorWithOpacityStyle(
+              theme.photoScrim,
+              COUNT_OPACITY,
+            ),
+          ]}>
+          <Text
+            style={[styles.textLabel, styles.textStrong, {color: theme.white}]}
+            testID={`session-feed-photo-count-${sessionId}`}>
+            {`${current + 1}/${photos.length}`}
+          </Text>
+        </View>
+      )}
+      <LinearGradient
+        colors={SHADE_STOPS.map(({opacity}) =>
+          StyleUtils.getColorWithOpacity(theme.photoScrim, opacity),
+        )}
+        locations={SHADE_STOPS.map(({location}) => location)}
+        style={[styles.sessionFeedPhotoShade, styles.pointerEventsNone]}>
+        <SessionNumberBlock
+          numbers={numbers}
+          isOnPhoto
+          rowStyle={styles.ph3}
+          scaleStyle={styles.sessionFeedPhotoScale}
+        />
+      </LinearGradient>
+    </View>
+  );
+}
+
+SessionFeedPhotos.displayName = 'SessionFeedPhotos';
+
+export default SessionFeedPhotos;
+export {getShape};

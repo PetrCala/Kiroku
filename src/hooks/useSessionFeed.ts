@@ -1,104 +1,164 @@
-import {useCallback, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
-import {getOldestStartTime, sortSessionsNewestFirst} from '@libs/SessionFeed';
-import fetchSessionsPage from '@userActions/SessionFeed';
+import {filterBlockedUsers} from '@libs/BlockUtils';
+import {getNextFeedSource, mergeSessionFeed} from '@libs/SessionFeed';
+import type {SessionFeedItem} from '@libs/SessionFeed';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {UserID} from '@src/types/onyx/OnyxCommon';
-import type DrinkingSessionKeyValue from '@src/types/utils/databaseUtils';
+import type {UserID, UserList} from '@src/types/onyx/OnyxCommon';
+import {isEmptyObject} from '@src/types/utils/EmptyObject';
+import useCurrentUserData from './useCurrentUserData';
+import useFriendFeedPages from './useFriendFeedPages';
+import useOwnSessionPages from './useOwnSessionPages';
 
 type SessionFeedState = {
-  /** The user's loaded sessions, newest first. */
-  items: DrinkingSessionKeyValue[];
+  /** The user's and their friends' sessions, newest first */
+  items: SessionFeedItem[];
 
-  /** Whether an older page may exist. `false` once the history is exhausted. */
+  /** Friends' sessions alone, newest first, for counting the new ones */
+  friendItems: SessionFeedItem[];
+
+  /** The friends whose sessions are in here. `undefined` until they're known. */
+  friendIDs: UserID[] | undefined;
+
+  /**
+   * Whether `friendItems` says something: the friends are known, there are some,
+   * and their sessions were read on this device at least once.
+   */
+  hasLoadedFriends: boolean;
+
+  /** Whether an older session may exist, of the user's or a friend's */
   hasMore: boolean;
 
-  /** True while a page is being fetched. */
+  /** True while older sessions are being fetched to show */
   isLoadingMore: boolean;
 
-  /** Fetch the next older page. A no-op while one is in flight or at the end. */
+  /** Fetch until something older shows up. A no-op meanwhile and at the end. */
   loadMore: () => void;
+
+  /** Read friends' newest sessions again */
+  refresh: () => Promise<void>;
 };
 
+const NO_FRIENDS: UserID[] = [];
+
+/** The signed-in user's friends, without the ones they blocked. */
+function getFriendIDs(
+  friends: UserList | undefined,
+  blocked: UserList | undefined,
+): UserID[] {
+  return filterBlockedUsers(Object.keys(friends ?? {}), blocked);
+}
+
 /**
- * The Home feed's list and its pagination (RFC §10).
+ * The Home feed: the signed-in user's own sessions and their friends' in one
+ * list (docs/session-feed.md, 4.2). The two come from different places, page
+ * separately and keep each other back while either has more (see
+ * `mergeSessionFeed`), so one page doesn't always add something to see. That's
+ * why asking for more asks for a longer list, and pages are read until it is.
  *
- * The list is derived from `cachedDrinkingSessions[userID]`, the one map every
- * session read fills (the app-open snapshot, the calendar's month windows, the
- * feed's own pages), so a session added, edited or deleted anywhere shows up
- * here without the feed holding a copy. Only the pagination state is local: the
- * cursor is simply the oldest loaded session (see `getOldestStartTime`), and
- * the end of the history is remembered as the cursor the server answered
- * "nothing older" for. If the map later shrinks (a full re-baseline replaces
- * it with the boot window), the oldest loaded session moves and paging resumes
- * from there by itself.
- *
- * The user's `earliest_session_at` (the persisted floor, written for the
- * signed-in user only) ends paging without a round trip once the oldest loaded
- * session reaches it.
+ * @param isEnabled - whether the feed is showing, so it may fill itself
  */
-function useSessionFeed(userID: UserID | undefined): SessionFeedState {
-  const [cachedByUser] = useOnyx(ONYXKEYS.CACHED_DRINKING_SESSIONS);
-  const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);
-  const sessions = userID ? cachedByUser?.[userID] : undefined;
-  const earliestSessionAt = userID
-    ? userDataList?.[userID]?.earliest_session_at
-    : undefined;
+function useSessionFeed(userID: UserID, isEnabled: boolean): SessionFeedState {
+  const userData = useCurrentUserData();
+  const {friends, blocked} = userData;
+  // Friends aren't read before the feed that's stored on the device is in: Onyx
+  // would put that over a response that beat it.
+  const [, storedFeed] = useOnyx(ONYXKEYS.SESSION_FEED);
+  const isLoaded = !isEmptyObject(userData) && storedFeed.status === 'loaded';
+  const friendIDs = useMemo(
+    () => (isLoaded ? getFriendIDs(friends, blocked) : undefined),
+    [isLoaded, friends, blocked],
+  );
+  const ownPages = useOwnSessionPages(userID);
+  const friendPages = useFriendFeedPages(friendIDs ?? NO_FRIENDS);
 
-  const items = useMemo(() => sortSessionsNewestFirst(sessions), [sessions]);
-  const oldestLoaded = getOldestStartTime(items);
+  // With nothing of theirs on the device and no way to get it, friends don't
+  // hold the user's own sessions back.
+  const isWithoutFriends =
+    friendPages.hasFailed && friendPages.items.length === 0;
+  const friendsSource = useMemo(
+    () => ({
+      items: friendPages.items,
+      // Until it's known who they are there may be some.
+      hasMore:
+        friendIDs === undefined || (friendPages.hasMore && !isWithoutFriends),
+      floor: friendPages.floor,
+    }),
+    [
+      friendIDs,
+      friendPages.items,
+      friendPages.hasMore,
+      friendPages.floor,
+      isWithoutFriends,
+    ],
+  );
+  const ownSource = useMemo(
+    () => ({
+      items: ownPages.items,
+      hasMore: ownPages.hasMore,
+      floor: ownPages.floor,
+    }),
+    [ownPages.items, ownPages.hasMore, ownPages.floor],
+  );
+  const items = useMemo(
+    () => mergeSessionFeed(ownSource, friendsSource),
+    [ownSource, friendsSource],
+  );
 
-  // The cursor the server last said had nothing older than it, for which
-  // user. Compared by value: if the oldest loaded session changes, or the
-  // user does, the answer no longer applies. Tagging both states with the
-  // user (instead of resetting them in an effect) means a switch of user is
-  // correct in the same render.
-  const [endedAt, setEndedAt] = useState<{
-    userID: UserID;
-    cursor: number | undefined;
-  } | null>(null);
-  const [loading, setLoading] = useState<{userID: UserID} | null>(null);
-  const isLoadingMore = !!userID && loading?.userID === userID;
-  // Latest-wins: only the page in flight may clear the loading state.
-  const requestTokenRef = useRef(0);
+  // How long the list is wanted. It starts at one, which fills an empty feed.
+  const [wantedCount, setWantedCount] = useState(1);
+  const nextSource = getNextFeedSource(ownSource, friendsSource);
+  const hasFailed =
+    nextSource === 'own' ? ownPages.hasFailed : friendPages.hasFailed;
+  const isLoading = ownPages.isLoading || friendPages.isLoading;
+  const isShort =
+    isEnabled && items.length < wantedCount && nextSource !== undefined;
 
-  const reachedFloor =
-    earliestSessionAt !== undefined &&
-    oldestLoaded !== undefined &&
-    oldestLoaded <= earliestSessionAt;
-  const hasMore =
-    !!userID &&
-    sessions !== undefined &&
-    !reachedFloor &&
-    !(
-      endedAt !== null &&
-      endedAt.userID === userID &&
-      endedAt.cursor === oldestLoaded
-    );
+  const {loadMore: loadMoreOwn} = ownPages;
+  const {loadMore: loadMoreOfFriends} = friendPages;
+  const loadNext = useCallback(() => {
+    if (nextSource === 'own') {
+      loadMoreOwn();
+    } else if (nextSource === 'friends') {
+      loadMoreOfFriends();
+    }
+  }, [nextSource, loadMoreOwn, loadMoreOfFriends]);
 
-  const loadMore = useCallback(() => {
-    if (!userID || !hasMore || isLoadingMore) {
+  // A page that didn't come isn't asked for again here: the next scroll, the
+  // next visit and the connection coming back all do.
+  useEffect(() => {
+    if (!isShort || isLoading || hasFailed) {
       return;
     }
-    const token = ++requestTokenRef.current;
-    const cursor = oldestLoaded;
-    setLoading({userID});
-    fetchSessionsPage(userID, cursor)
-      .then(page => {
-        // No page means the read failed or was discarded offline.
-        if (page?.nextCursor === null) {
-          setEndedAt({userID, cursor});
-        }
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (token === requestTokenRef.current) {
-          setLoading(null);
-        }
-      });
-  }, [userID, hasMore, isLoadingMore, oldestLoaded]);
+    loadNext();
+  }, [isShort, isLoading, hasFailed, loadNext]);
 
-  return {items, hasMore, isLoadingMore, loadMore};
+  const loadMore = useCallback(() => {
+    if (isLoading) {
+      return;
+    }
+    setWantedCount(items.length + 1);
+    if (hasFailed) {
+      loadNext();
+    }
+  }, [isLoading, items.length, hasFailed, loadNext]);
+
+  const {refresh: refreshFriends} = friendPages;
+  const refresh = useCallback(() => {
+    setWantedCount(1);
+    return refreshFriends();
+  }, [refreshFriends]);
+
+  return {
+    items,
+    friendItems: friendPages.items,
+    friendIDs,
+    hasLoadedFriends: !!friendIDs?.length && friendPages.hasLoaded,
+    hasMore: nextSource !== undefined,
+    isLoadingMore: isShort && !hasFailed,
+    loadMore,
+    refresh,
+  };
 }
 
 export default useSessionFeed;

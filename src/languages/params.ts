@@ -103,21 +103,12 @@ type RelativeTimeAgoParams = {
   count: number;
 };
 
-/** A feed card's spoken summary. */
-type FeedCardA11yParams = {
-  name: string;
-  when: string;
-  units: number;
-};
-
-/** Standard drink units on a feed card. */
-type SduParams = {
-  sdu: number;
-};
-
-/** How many friends are drinking now. */
-type DrinkingNowCountParams = {
+/** How many friends' sessions are new to the user. */
+type NewFeedItemsParams = {
   count: number;
+
+  /** Whether all of the first page is new, so there may be more of them. */
+  isWholePage: boolean;
 };
 
 type SessionConfirmTimezoneChangeParams = {
@@ -280,9 +271,7 @@ export type {
   OnboardingStepCounterParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,
-  FeedCardA11yParams,
-  SduParams,
-  DrinkingNowCountParams,
+  NewFeedItemsParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
   SessionPhotoCountParams,

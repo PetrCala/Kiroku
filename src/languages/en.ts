@@ -32,9 +32,7 @@ import type {
   OnboardingStepCounterParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,
-  FeedCardA11yParams,
-  SduParams,
-  DrinkingNowCountParams,
+  NewFeedItemsParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
   SessionPhotoCountParams,
@@ -1577,18 +1575,33 @@ export default {
       },
     },
     feed: {
-      title: 'Sessions',
+      title: 'You and your friends',
       live: 'Live',
+      onlyYou: 'Only you',
+      // The end of a caption that's cut off. Tapping it shows the rest.
+      more: 'more',
+      newItems: ({count, isWholePage}: NewFeedItemsParams) =>
+        `${count}${isWholePage ? '+' : ''} new`,
+      newItemsFromFriends: ({count, isWholePage}: NewFeedItemsParams) =>
+        `${count}${isWholePage ? '+' : ''} new from friends`,
       empty: 'Your sessions will show up here.',
-      sdu: ({sdu}: SduParams) => `${sdu} SDU`,
-      friendsDrinkingNow: ({count}: DrinkingNowCountParams) =>
-        count === 1
-          ? '1 friend is drinking now'
-          : `${count} friends are drinking now`,
-      friendA11y: ({displayName}: InviteDisplayNameParams) =>
-        `${displayName} is drinking now, open their profile`,
-      cardA11y: ({name, when, units}: FeedCardA11yParams) =>
-        `${name}, ${when}, ${units} ${units === 1 ? 'unit' : 'units'}`,
+      noFriends: {
+        title: "Your friends' sessions go here too",
+        message: 'Add the people you go out with.',
+      },
+      end: "That's every session from you and your friends.",
+      backToTop: 'Back to the top',
+      menu: {
+        open: 'Session options',
+        makePrivate: 'Make private',
+        makePrivateDescription: 'Only you will see this session',
+        showToFriends: 'Show to friends',
+        edit: 'Edit session',
+        addPhotos: 'Add photos',
+        openProfile: ({displayName}: InviteDisplayNameParams) =>
+          `Open ${displayName}'s profile`,
+        report: 'Report this session',
+      },
     },
     banners: {
       lastSession: {

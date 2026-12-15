@@ -1,0 +1,485 @@
+/* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
+
+/**
+ * A card of the Home feed in each of its states (docs/session-feed.md, 8.6),
+ * and the menu behind its "...". How the number and the scale look is in
+ * `SessionNumberBlock.test`.
+ */
+import React from 'react';
+import {StyleSheet} from 'react-native';
+import type {ViewStyle} from 'react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
+import SessionFeedCard from '@components/SessionFeed/SessionFeedCard';
+import SessionFeedMenu from '@components/SessionFeed/SessionFeedMenu';
+import openFeedSession from '@components/SessionFeed/openFeedSession';
+import Navigation from '@libs/Navigation/Navigation';
+import type {SessionFeedItem} from '@libs/SessionFeed';
+import type {ThemeStyles} from '@styles/index';
+import type {ThemeColors} from '@styles/theme/types';
+import * as DS from '@userActions/DrinkingSession';
+import CONST from '@src/CONST';
+import ROUTES from '@src/ROUTES';
+import type {DrinkingSession, Preferences, Profile} from '@src/types/onyx';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
+
+jest.mock('@hooks/useThemeStyles', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+jest.mock('@hooks/useStyleUtils', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+jest.mock('@hooks/useTheme', () => ({__esModule: true, default: jest.fn()}));
+jest.mock('@hooks/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({windowHeight: 800, windowWidth: 375}),
+}));
+jest.mock('@hooks/useLocalize', () => ({
+  __esModule: true,
+  default: () => ({
+    translate: (key: string, params?: Record<string, unknown>) =>
+      params ? `${key}:${JSON.stringify(params)}` : key,
+  }),
+}));
+jest.mock('@hooks/useResolvedPalette', () => ({
+  __esModule: true,
+  default: () => undefined,
+}));
+
+jest.mock('@components/Icon', () => ({__esModule: true, default: () => null}));
+jest.mock('@components/ProfileImage', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@components/ScrollView', () => {
+  const {ScrollView} = jest.requireActual<{
+    ScrollView: React.ComponentType;
+  }>('react-native');
+  return {__esModule: true, default: ScrollView};
+});
+jest.mock('@components/Pressable', () => {
+  const {Pressable} = jest.requireActual<{
+    Pressable: React.ComponentType<Record<string, unknown>>;
+  }>('react-native');
+  return {
+    __esModule: true,
+    PressableWithFeedback: Pressable,
+    PressableWithoutFeedback: Pressable,
+  };
+});
+jest.mock('expo-image', () => {
+  const {View} = jest.requireActual<{
+    View: React.ComponentType<Record<string, unknown>>;
+  }>('react-native');
+  return {
+    __esModule: true,
+    Image: ({source}: {source: unknown}) => (
+      <View testID="photo" source={source} />
+    ),
+  };
+});
+jest.mock('react-native-linear-gradient', () => {
+  const {View} = jest.requireActual<{View: React.ComponentType}>(
+    'react-native',
+  );
+  return {__esModule: true, default: View};
+});
+jest.mock('@components/SessionPhotoGallery/useSessionPhotoUrls', () => ({
+  __esModule: true,
+  default: jest.fn(() => ({photos: {}, refresh: jest.fn()})),
+}));
+// Every row as a button that does what it does, without the sheet around it.
+jest.mock('@components/PopoverMenu', () => {
+  const {Text, View} = jest.requireActual<{
+    Text: React.ComponentType<Record<string, unknown>>;
+    View: React.ComponentType<Record<string, unknown>>;
+  }>('react-native');
+  return {
+    __esModule: true,
+    default: ({
+      menuItems,
+      header,
+    }: {
+      menuItems: Array<{
+        text: string;
+        description?: string;
+        onSelected: () => void;
+      }>;
+      header: React.ReactNode;
+    }) => (
+      <View>
+        {header}
+        {menuItems.map(({text, description, onSelected}) => (
+          <View key={text}>
+            <Text testID="menu-row" onPress={onSelected}>
+              {text}
+            </Text>
+            <Text>{description}</Text>
+          </View>
+        ))}
+      </View>
+    ),
+  };
+});
+jest.mock('@userActions/DrinkingSession', () => ({
+  __esModule: true,
+  updateSessionVisibility: jest.fn(),
+  navigateToEditSessionScreen: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('@libs/Navigation/Navigation', () => ({
+  __esModule: true,
+  default: {navigate: jest.fn()},
+}));
+
+const {default: createStyles} = jest.requireActual<{
+  default: (theme: ThemeColors) => ThemeStyles;
+}>('@styles/index');
+const {default: createStyleUtils} = jest.requireActual<{
+  default: (theme: ThemeColors, styles: ThemeStyles) => unknown;
+}>('@styles/utils');
+const {default: theme} = jest.requireActual<{default: ThemeColors}>(
+  '@styles/theme/themes/dark',
+);
+const styles = createStyles(theme);
+
+const mockOf = (path: string) =>
+  jest.requireMock<{default: jest.Mock}>(path).default;
+
+const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const NOW = Date.UTC(2026, 11, 15, 18, 0, 0);
+
+const preferences = {
+  units_to_colors: {yellow: 5, orange: 10},
+  drinks_to_units: {
+    small_beer: 0.5,
+    beer: 1,
+    cocktail: 1.5,
+    other: 1,
+    strong_shot: 1,
+    weak_shot: 0.5,
+    wine: 1,
+  },
+} as unknown as Preferences;
+const profile = {display_name: 'Marek', photo_url: ''} as Profile;
+
+const drink = (key: string, count: number) => ({
+  ts: NOW,
+  key,
+  count,
+  source: 'phone',
+  author_uid: 'ann',
+  target_uid: 'ann',
+  created_at: NOW,
+});
+
+function makeItem(
+  session: Partial<DrinkingSession> = {},
+  isOwn = false,
+): SessionFeedItem {
+  return {
+    ownerID: 'ann',
+    sessionId: 's1',
+    isOwn,
+    session: {
+      schema_version: 2,
+      name: 'Advent market',
+      type: CONST.SESSION.TYPES.LIVE,
+      start_time: NOW - 48 * HOUR,
+      end_time: NOW - 45 * HOUR,
+      timezone: 'Europe/Prague',
+      entries: {e1: drink('wine', 3), e2: drink('strong_shot', 1)},
+      ...session,
+    } as unknown as DrinkingSession,
+  };
+}
+
+const onOpen = jest.fn();
+const onOpenMenu = jest.fn();
+
+function renderCard(item: SessionFeedItem) {
+  return render(
+    <SessionFeedCard
+      item={item}
+      profile={profile}
+      preferences={preferences}
+      now={NOW}
+      onOpen={onOpen}
+      onOpenMenu={onOpenMenu}
+    />,
+  );
+}
+
+const card = () => screen.getByTestId('session-feed-card-s1');
+const label = () => card().props.accessibilityLabel as string;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockOf('@hooks/useTheme').mockReturnValue(theme);
+  mockOf('@hooks/useThemeStyles').mockReturnValue(styles);
+  mockOf('@hooks/useStyleUtils').mockReturnValue(
+    createStyleUtils(theme, styles),
+  );
+});
+
+describe('SessionFeedCard', () => {
+  it("says whose session it is, its name, the day, and the owner's units", () => {
+    renderCard(makeItem());
+    expect(screen.getByTestId('session-feed-owner')).toHaveTextContent('Marek');
+    expect(screen.getByText(/^Advent market · /)).toBeTruthy();
+    expect(screen.getByText('4')).toBeTruthy();
+    expect(screen.queryByTestId('session-feed-live')).toBeNull();
+    expect(screen.queryByTestId('session-feed-private')).toBeNull();
+    expect(screen.queryByTestId('session-feed-photos-s1')).toBeNull();
+    expect(screen.queryByTestId('session-feed-caption')).toBeNull();
+  });
+
+  it('is one button that says everything on it to a screen reader', () => {
+    renderCard(makeItem({caption: 'Still the best.', blackout: true}));
+    expect(label()).toContain('Marek, Advent market, ');
+    expect(label()).toContain('4 sessionNumbers.units');
+    expect(label()).toContain('3h');
+    expect(label()).toContain('liveSessionScreen.blackout');
+    expect(label()).toContain('Still the best.');
+
+    fireEvent.press(card());
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpenMenu).not.toHaveBeenCalled();
+  });
+
+  it('opens the menu from "..." alone', () => {
+    const item = makeItem();
+    renderCard(item);
+    fireEvent.press(screen.getByTestId('session-feed-menu-s1'));
+    expect(onOpenMenu).toHaveBeenCalledWith(item);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('badges a running session and counts its time so far', () => {
+    renderCard(
+      makeItem({ongoing: true, start_time: NOW - 70 * MINUTE, end_time: NOW}),
+    );
+    expect(screen.getByTestId('session-feed-live')).toBeTruthy();
+    expect(screen.getByText(/^sessionNumbers\.soFar/)).toHaveTextContent(
+      /1h 10m/,
+    );
+    expect(label()).toContain('homeScreen.feed.live');
+  });
+
+  it('drops the badge and the time of one that was never closed', () => {
+    renderCard(makeItem({ongoing: true, start_time: NOW - 13 * HOUR}));
+    expect(screen.queryByTestId('session-feed-live')).toBeNull();
+    expect(screen.queryByText(/^sessionNumbers\.soFar/)).toBeNull();
+  });
+
+  it('calls your own "You", and says when only you see it', () => {
+    renderCard(makeItem({visibility: 'private'}, true));
+    expect(screen.getByTestId('session-feed-owner')).toHaveTextContent(
+      'common.you',
+    );
+    expect(screen.getByTestId('session-feed-private')).toBeTruthy();
+    expect(label()).toContain('homeScreen.feed.onlyYou');
+  });
+
+  it('has no time for a session entered afterwards', () => {
+    renderCard(makeItem({type: CONST.SESSION.TYPES.EDIT}));
+    expect(screen.queryByText('3h 0m')).toBeNull();
+    expect(screen.getByText(/^sessionNumbers\.units/)).toBeTruthy();
+  });
+
+  it('shows a session without drinks as 0 units', () => {
+    renderCard(makeItem({entries: undefined}));
+    expect(screen.getByText('0')).toBeTruthy();
+  });
+});
+
+describe('the photos of a card', () => {
+  const photo = (name: string, addedAt: number, w: number, h: number) => ({
+    path: `p/${name}`,
+    w,
+    h,
+    added_at: addedAt,
+    added_by: 'ann',
+    url: `https://photos.example.test/${name}`,
+    expires_at: Date.now() + HOUR,
+  });
+  const photosOf = (...list: Array<ReturnType<typeof photo>>) =>
+    ({
+      photos: Object.fromEntries(list.map(item => [item.path, item])),
+    }) as unknown as Partial<DrinkingSession>;
+  const box = () => screen.getByTestId('session-feed-photos-s1');
+  const shape = () =>
+    (StyleSheet.flatten(box().props.style as ViewStyle) ?? {}).aspectRatio;
+  const layOut = (width: number) =>
+    fireEvent(box(), 'layout', {nativeEvent: {layout: {width}}});
+  const shownUrls = () =>
+    screen
+      .getAllByTestId('photo')
+      .map(({props}) => (props.source as {uri: string}).uri);
+
+  it('takes the shape of the oldest, between 4:5 and 4:3', () => {
+    const {unmount} = renderCard(
+      makeItem(
+        photosOf(photo('new', 2, 100, 100), photo('old', 1, 1200, 1000)),
+      ),
+    );
+    expect(shape()).toBeCloseTo(1.2);
+    unmount();
+
+    const tall = renderCard(makeItem(photosOf(photo('tall', 1, 900, 1600))));
+    expect(shape()).toBeCloseTo(4 / 5);
+    tall.unmount();
+
+    renderCard(makeItem(photosOf(photo('wide', 1, 2000, 500))));
+    expect(shape()).toBeCloseTo(4 / 3);
+  });
+
+  it('counts several, and loads one ahead of the swipe', () => {
+    renderCard(
+      makeItem(
+        photosOf(
+          photo('b', 2, 4, 3),
+          photo('a', 1, 4, 3),
+          photo('c', 3, 4, 3),
+          photo('d', 4, 4, 3),
+        ),
+      ),
+    );
+    layOut(343);
+    const count = () => screen.getByTestId('session-feed-photo-count-s1');
+    expect(count()).toHaveTextContent('1/4');
+    expect(shownUrls()).toEqual([
+      'https://photos.example.test/a',
+      'https://photos.example.test/b',
+    ]);
+
+    const [firstPhoto] = screen.getAllByTestId('photo');
+    fireEvent.scroll(firstPhoto, {nativeEvent: {contentOffset: {x: 343}}});
+    expect(count()).toHaveTextContent('2/4');
+    expect(shownUrls()).toHaveLength(3);
+  });
+
+  it('has no count for a single one', () => {
+    renderCard(makeItem(photosOf(photo('a', 1, 4, 3))));
+    expect(screen.queryByTestId('session-feed-photo-count-s1')).toBeNull();
+  });
+
+  it('asks for urls only when the ones it was sent are missing or too old', () => {
+    const lastRequest = (): unknown =>
+      mockOf('@components/SessionPhotoGallery/useSessionPhotoUrls').mock
+        .lastCall;
+    const {unmount} = renderCard(makeItem(photosOf(photo('a', 1, 4, 3))));
+    expect(lastRequest()).toEqual([undefined, expect.anything(), 'ann']);
+    unmount();
+
+    const old = {...photo('z', 1, 4, 3), expires_at: Date.now() - MINUTE};
+    renderCard(makeItem(photosOf(old)));
+    expect(lastRequest()).toEqual(['s1', expect.anything(), 'ann']);
+  });
+});
+
+describe('SessionFeedMenu', () => {
+  const renderMenu = (item: SessionFeedItem) =>
+    render(
+      <SessionFeedMenu
+        item={item}
+        profile={profile}
+        isVisible
+        now={NOW}
+        onClose={jest.fn()}
+      />,
+    );
+  const rows = () =>
+    screen.getAllByTestId('menu-row').map(row => row.props.children as string);
+  const select = (text: string) =>
+    act(() => {
+      fireEvent.press(screen.getByText(text));
+    });
+
+  it('names the session it is about', () => {
+    renderMenu(makeItem());
+    expect(
+      within(screen.getByTestId('session-feed-menu-header')).getByText(
+        /^Marek · Advent market, /,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('lets you hide, edit and add photos to your own', () => {
+    const item = makeItem({}, true);
+    renderMenu(item);
+    expect(rows()).toEqual([
+      'homeScreen.feed.menu.makePrivate',
+      'homeScreen.feed.menu.edit',
+      'homeScreen.feed.menu.addPhotos',
+    ]);
+    expect(
+      screen.getByText('homeScreen.feed.menu.makePrivateDescription'),
+    ).toBeTruthy();
+
+    select('homeScreen.feed.menu.makePrivate');
+    expect(DS.updateSessionVisibility).toHaveBeenCalledWith(
+      's1',
+      item.session,
+      'private',
+    );
+    select('homeScreen.feed.menu.edit');
+    expect(DS.navigateToEditSessionScreen).toHaveBeenCalledWith(
+      's1',
+      item.session,
+    );
+    select('homeScreen.feed.menu.addPhotos');
+    expect(Navigation.navigate).toHaveBeenCalledWith(
+      ROUTES.DRINKING_SESSION_SUMMARY.getRoute('s1'),
+    );
+  });
+
+  it('offers to show a private one to friends again', () => {
+    const item = makeItem({visibility: 'private'}, true);
+    renderMenu(item);
+    select('homeScreen.feed.menu.showToFriends');
+    expect(DS.updateSessionVisibility).toHaveBeenCalledWith(
+      's1',
+      item.session,
+      'friends',
+    );
+  });
+
+  it("opens a friend's profile, or reports them", () => {
+    renderMenu(makeItem());
+    expect(rows()).toEqual([
+      'homeScreen.feed.menu.openProfile:{"displayName":"Marek"}',
+      'homeScreen.feed.menu.report',
+    ]);
+    select('homeScreen.feed.menu.openProfile:{"displayName":"Marek"}');
+    expect(Navigation.navigate).toHaveBeenLastCalledWith(
+      ROUTES.PROFILE.getRoute('ann'),
+    );
+    select('homeScreen.feed.menu.report');
+    expect(Navigation.navigate).toHaveBeenLastCalledWith(
+      ROUTES.PROFILE_REPORT_USER.getRoute('ann'),
+    );
+  });
+});
+
+describe('openFeedSession', () => {
+  it('opens your own session, and the day of a friend', () => {
+    openFeedSession(makeItem({}, true));
+    expect(Navigation.navigate).toHaveBeenLastCalledWith(
+      ROUTES.DRINKING_SESSION_SUMMARY.getRoute('s1'),
+    );
+
+    // Half past midnight in Prague is still the day before in UTC.
+    openFeedSession(makeItem({start_time: Date.UTC(2026, 11, 11, 23, 30)}));
+    expect(Navigation.navigate).toHaveBeenLastCalledWith(
+      ROUTES.DAY_OVERVIEW.getRoute('ann', '2026-12-12' as DateString),
+    );
+  });
+});

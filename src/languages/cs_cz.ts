@@ -33,9 +33,7 @@ import type {
   OnboardingStepCounterParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,
-  FeedCardA11yParams,
-  SduParams,
-  DrinkingNowCountParams,
+  NewFeedItemsParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
   SessionPhotoCountParams,
@@ -1607,22 +1605,32 @@ export default {
       },
     },
     feed: {
-      title: 'Relace',
+      title: 'Vy a vaši přátelé',
       live: 'Živě',
+      onlyYou: 'Jen vy',
+      more: 'více',
+      newItems: ({count, isWholePage}: NewFeedItemsParams) =>
+        `${count}${isWholePage ? '+' : ''} ${pluralizeCzech('nová', 'nové', 'nových', count)}`,
+      newItemsFromFriends: ({count, isWholePage}: NewFeedItemsParams) =>
+        `${count}${isWholePage ? '+' : ''} ${pluralizeCzech('nová', 'nové', 'nových', count)} od přátel`,
       empty: 'Vaše relace se zobrazí tady.',
-      sdu: ({sdu}: SduParams) => `${sdu} SDU`,
-      friendsDrinkingNow: ({count}: DrinkingNowCountParams) => {
-        if (count === 1) {
-          return 'Právě pije 1 přítel';
-        }
-        return count < 5
-          ? `Právě pijí ${count} přátelé`
-          : `Právě pije ${count} přátel`;
+      noFriends: {
+        title: 'Relace vašich přátel se ukážou tady',
+        message: 'Přidejte si ty, se kterými chodíte ven.',
       },
-      friendA11y: ({displayName}: InviteDisplayNameParams) =>
-        `${displayName} právě pije, otevřít profil`,
-      cardA11y: ({name, when, units}: FeedCardA11yParams) =>
-        `${name}, ${when}, ${units} ${units === 1 ? 'jednotka' : 'jednotek'}`,
+      end: 'To jsou všechny relace, vaše i vašich přátel.',
+      backToTop: 'Zpět nahoru',
+      menu: {
+        open: 'Možnosti relace',
+        makePrivate: 'Nastavit jako soukromou',
+        makePrivateDescription: 'Tuto relaci uvidíte jen vy',
+        showToFriends: 'Ukázat přátelům',
+        edit: 'Upravit relaci',
+        addPhotos: 'Přidat fotografie',
+        openProfile: ({displayName}: InviteDisplayNameParams) =>
+          `Otevřít profil (${displayName})`,
+        report: 'Nahlásit tuto relaci',
+      },
     },
     banners: {
       lastSession: {

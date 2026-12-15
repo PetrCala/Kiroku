@@ -1,178 +1,275 @@
-import {roundToTwoDecimalPlaces} from '@libs/NumberUtils';
-import {
-  entrySdu,
-  getSessionEntries,
-  sumEntryCounts,
-  sumEntryUnits,
-} from '@libs/SessionEntries';
-import type {DrinkDefaults} from '@libs/SessionEntries';
-import {getSessionDisplayName} from '@libs/SessionName';
-import {countDrinks} from '@libs/SessionNumbers';
-import type {SessionDrinkCount} from '@libs/SessionNumbers';
+import CONST from '@src/CONST';
 import type {
   DrinkingSession,
   DrinkingSessionId,
   DrinkingSessionList,
-  SessionPhoto,
-  SessionPhotoId,
+  FeedItemId,
+  FeedSession,
+  SessionFeedData,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
-import type {DrinksToUnits} from '@src/types/onyx/Preferences';
-import type DrinkingSessionKeyValue from '@src/types/utils/databaseUtils';
+import type {SessionPhoto} from '@src/types/onyx/DrinkingSession';
+import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 
-/**
- * What a feed card shows for one session (RFC §10), computed on the client
- * from the session record at today's scale. Pure data: no strings that need
- * a locale beyond the name, so the card can format the rest itself.
- */
-type FeedCardSummary = {
+/** One card of the feed: the user's own session or a friend's. */
+type SessionFeedItem = {
+  ownerID: UserID;
   sessionId: DrinkingSessionId;
+  session: DrinkingSession;
 
-  /** The stored name, or the generated default for a session without one. */
-  name: string;
-
-  startTime: number;
-
-  /** Whether the session is still running (the card shows a live badge). */
-  isLive: boolean;
-
-  /**
-   * How long the session ran, or has been running so far for a live one.
-   * Never negative: a session whose end sits before its start reads as 0.
-   */
-  durationMs: number;
-
-  /** Total units by the user's own per-drink factors, 2 decimals. */
-  units: number;
-
-  /**
-   * Standard drink units from the entries' volume and ABV (or the per-type
-   * defaults), 1 decimal. `undefined` when nothing could be resolved.
-   */
-  sdu: number | undefined;
-
-  /** How many drinks, whatever their type. */
-  drinkCount: number;
-
-  /** Per-type counts, non-zero only, in `DrinkData` order. */
-  drinkCounts: SessionDrinkCount[];
-
-  /** The first photo of the night, for the thumbnail, when there is one. */
-  photoId: SessionPhotoId | undefined;
-  photo: SessionPhoto | undefined;
-  photoCount: number;
-
-  blackout: boolean;
+  /** Whether it's the signed-in user's own */
+  isOwn: boolean;
 };
 
-type BuildFeedCardSummaryOptions = {
-  /** The viewer's `preferences.drinks_to_units`. Without it units read 0. */
-  drinksToUnits: DrinksToUnits | undefined;
+/** One of the feed's two sources, as far as it has been loaded. */
+type FeedSource<TFloor> = {
+  /** The loaded sessions, newest first */
+  items: SessionFeedItem[];
 
-  /** `CONST.DRINK_DEFAULTS`, the SDU fallback per drink type. */
-  drinkDefaults: DrinkDefaults | undefined;
+  /** Whether the source has older sessions that aren't loaded */
+  hasMore: boolean;
 
-  /** The session's owner, so a legacy session's entries carry the right author. */
-  ownerUid?: UserID;
-
-  /** "Now", for a live session's running duration. */
-  now: number;
+  /**
+   * How far down the source is complete. Only means something while `hasMore`;
+   * `undefined` then says that nothing is known to be complete.
+   */
+  floor: TFloor | undefined;
 };
 
-/** The photo that was added first, so the thumbnail is how the night began. */
-function firstPhoto(
-  session: DrinkingSession,
-): [SessionPhotoId, SessionPhoto] | undefined {
-  let first: [SessionPhotoId, SessionPhoto] | undefined;
-  for (const [photoId, photo] of Object.entries(session.photos ?? {})) {
-    if (!first || photo.added_at < first[1].added_at) {
-      first = [photoId, photo];
-    }
-  }
-  return first;
-}
+/** The user's own sessions, complete from now down to a `start_time`. */
+type OwnSource = FeedSource<number>;
 
-/**
- * The feed card's numbers for one session, read through the entries adapter
- * (RFC decision 1) so a legacy session and a v2 session summarise identically.
- */
-function buildFeedCardSummary(
+/** Friends' sessions, complete from now down to the oldest loaded one. */
+type FriendsSource = FeedSource<SessionFeedItem>;
+
+/** What the "new" chip and the floating button say. */
+type NewFeedItems = {
+  /** How many of the newest friends' sessions haven't been on screen yet */
+  count: number;
+
+  /** Whether all of a full first page is new, so there may be more below it */
+  isWholePage: boolean;
+
+  /** Whose they are, the newest first, each friend once */
+  ownerIDs: UserID[];
+};
+
+const NO_NEW_ITEMS: NewFeedItems = {count: 0, isWholePage: false, ownerIDs: []};
+
+/** The key the server files a friend's session under. */
+function getFeedItemId(
+  ownerID: UserID,
   sessionId: DrinkingSessionId,
-  session: DrinkingSession,
-  {drinksToUnits, drinkDefaults, ownerUid, now}: BuildFeedCardSummaryOptions,
-): FeedCardSummary {
-  const entries = getSessionEntries(session, ownerUid);
-  const isLive = session.ongoing === true;
-  const end = isLive ? now : session.end_time ?? session.start_time;
-
-  let sdu: number | undefined;
-  for (const entry of entries) {
-    const entryValue = entrySdu(entry, drinkDefaults);
-    if (entryValue !== undefined) {
-      sdu = (sdu ?? 0) + entryValue;
-    }
-  }
-
-  const photo = firstPhoto(session);
-
-  return {
-    sessionId,
-    name: getSessionDisplayName(session),
-    startTime: session.start_time,
-    isLive,
-    durationMs: Math.max(0, end - session.start_time),
-    units: roundToTwoDecimalPlaces(sumEntryUnits(entries, drinksToUnits)),
-    sdu: sdu === undefined ? undefined : Math.round(sdu * 10) / 10,
-    drinkCount: sumEntryCounts(entries),
-    drinkCounts: countDrinks(entries),
-    photoId: photo?.[0],
-    photo: photo?.[1],
-    photoCount: Object.keys(session.photos ?? {}).length,
-    blackout: session.blackout === true,
-  };
+): FeedItemId {
+  return `${ownerID}_${sessionId}`;
 }
 
 /**
- * A session map as the feed lists it: newest first by `start_time`, ties by
- * key so the order is stable across renders and devices.
+ * The feed's order, the server's too: newest first by start, ties by session
+ * id and then owner. Sessions entered afterwards carry only a date, so equal
+ * starts are common.
  */
-function sortSessionsNewestFirst(
-  sessions: DrinkingSessionList | null | undefined,
-): DrinkingSessionKeyValue[] {
-  if (!sessions) {
-    return [];
-  }
-  return Object.entries(sessions)
-    .filter(([, session]) => Number.isFinite(session?.start_time))
-    .map(([sessionId, session]) => ({sessionId, session}))
-    .sort(
-      (a, b) =>
-        b.session.start_time - a.session.start_time ||
-        compareKeysDescending(a.sessionId, b.sessionId),
-    );
+function compareFeedItems(a: SessionFeedItem, b: SessionFeedItem): number {
+  return (
+    b.session.start_time - a.session.start_time ||
+    compareDescending(a.sessionId, b.sessionId) ||
+    compareDescending(a.ownerID, b.ownerID)
+  );
 }
 
-function compareKeysDescending(a: string, b: string): number {
+function compareDescending(a: string, b: string): number {
   if (a === b) {
     return 0;
   }
   return a < b ? 1 : -1;
 }
 
-/**
- * The oldest `start_time` the feed has, which is the cursor for the next page
- * (`before`): every session the app holds for a user is a contiguous run from
- * the newest downwards (the boot window, the calendar's month windows and the
- * feed's pages all anchor at "now" or at this value), so nothing older than it
- * is loaded and nothing newer is missing.
- */
-function getOldestStartTime(
-  items: DrinkingSessionKeyValue[],
-): number | undefined {
-  return items.length === 0
-    ? undefined
-    : items[items.length - 1].session.start_time;
+/** A user's own session map as feed items, newest first. */
+function getOwnFeedItems(
+  sessions: DrinkingSessionList | null | undefined,
+  userID: UserID,
+): SessionFeedItem[] {
+  return Object.entries(sessions ?? {})
+    .filter(([, session]) => Number.isFinite(session?.start_time))
+    .map(([sessionId, session]) => ({
+      ownerID: userID,
+      sessionId,
+      session,
+      isOwn: true,
+    }))
+    .sort(compareFeedItems);
 }
 
-export {buildFeedCardSummary, sortSessionsNewestFirst, getOldestStartTime};
-export type {FeedCardSummary, BuildFeedCardSummaryOptions};
+// Onyx hands out a new object when an item changes, so identity is a safe key,
+// and a card whose session is the same object doesn't draw again.
+const sessionCache = new WeakMap<FeedSession, DrinkingSession>();
+
+/**
+ * A friend's session in the shape the rest of the app reads. The server leaves
+ * out who logged a drink or added a photo and from where, because no friend
+ * needs it; in a session of their own that's its owner.
+ */
+function toDrinkingSession(
+  session: FeedSession,
+  ownerID: UserID,
+): DrinkingSession {
+  const cached = sessionCache.get(session);
+  if (cached) {
+    return cached;
+  }
+  const {entries, photos, ...rest} = session;
+  const converted: DrinkingSession = {...rest};
+  if (entries) {
+    converted.entries = Object.fromEntries(
+      Object.entries(entries).map(([id, entry]): [string, SessionEntry] => [
+        id,
+        {
+          ...entry,
+          source: CONST.SESSION.ENTRY_SOURCE.PHONE,
+          author_uid: ownerID,
+          target_uid: ownerID,
+          created_at: entry.ts,
+        },
+      ]),
+    );
+  }
+  if (photos) {
+    converted.photos = Object.fromEntries(
+      Object.entries(photos).map(([id, photo]): [string, SessionPhoto] => [
+        id,
+        {...photo, added_by: ownerID},
+      ]),
+    );
+  }
+  sessionCache.set(session, converted);
+  return converted;
+}
+
+/**
+ * Friends' sessions as feed items, newest first. The server already decided who
+ * the user may see; `friendIDs` only takes out somebody unfriended or blocked
+ * since the last read, without waiting for the next one.
+ */
+function getFriendFeedItems(
+  feed: SessionFeedData | null | undefined,
+  friendIDs: UserID[],
+): SessionFeedItem[] {
+  const friends = new Set(friendIDs);
+  return Object.values(feed?.items ?? {})
+    .filter(
+      item =>
+        friends.has(item?.owner_uid) &&
+        Number.isFinite(item.session?.start_time),
+    )
+    .map(item => ({
+      ownerID: item.owner_uid,
+      sessionId: item.session_id,
+      session: toDrinkingSession(item.session, item.owner_uid),
+      isOwn: false,
+    }))
+    .sort(compareFeedItems);
+}
+
+/**
+ * The feed: both sources in one list, newest first (docs/session-feed.md, 4.2).
+ *
+ * - Pages are sorted in, never appended: a later page may hold newer sessions
+ *   of a friend whose first read failed.
+ * - While a source has more, the other one is shown only as far down as it
+ *   reaches. Otherwise an old session would sit where a newer one is still
+ *   going to push in above it.
+ * - One session id is one shared session and gets one card, the user's own if
+ *   they were there.
+ * - The user's running session waits: the live card above the feed is it.
+ */
+function mergeSessionFeed(
+  own: OwnSource,
+  friends: FriendsSource,
+): SessionFeedItem[] {
+  const {floor: friendsFloor} = friends;
+  const ownItems = own.items.filter(
+    item =>
+      !friends.hasMore ||
+      (friendsFloor !== undefined && compareFeedItems(item, friendsFloor) <= 0),
+  );
+  const {floor: ownFloor} = own;
+  const ownIds = new Set(own.items.map(item => item.sessionId));
+  const friendIds = new Set<DrinkingSessionId>();
+  const friendItems = friends.items.filter(item => {
+    if (
+      ownIds.has(item.sessionId) ||
+      friendIds.has(item.sessionId) ||
+      (own.hasMore &&
+        (ownFloor === undefined || item.session.start_time < ownFloor))
+    ) {
+      return false;
+    }
+    friendIds.add(item.sessionId);
+    return true;
+  });
+  return [
+    ...ownItems.filter(item => !item.session.ongoing),
+    ...friendItems,
+  ].sort(compareFeedItems);
+}
+
+/**
+ * Which source to read next: the one that holds the other back, so a scroll to
+ * the end always ends in something new to show. `undefined` at the very end.
+ */
+function getNextFeedSource(
+  own: OwnSource,
+  friends: FriendsSource,
+): 'own' | 'friends' | undefined {
+  if (own.hasMore && friends.hasMore) {
+    if (friends.floor === undefined) {
+      return 'friends';
+    }
+    return own.floor === undefined ||
+      own.floor > friends.floor.session.start_time
+      ? 'own'
+      : 'friends';
+  }
+  if (friends.hasMore) {
+    return 'friends';
+  }
+  return own.hasMore ? 'own' : undefined;
+}
+
+/**
+ * How many friends' sessions are new: the ones on the first page that have
+ * never been on the user's screen. Not by their start, because a session
+ * entered afterwards arrives today with last week's date.
+ *
+ * @param friendItems - friends' sessions, newest first
+ * @param seen - what had been seen when the user arrived, `undefined` when
+ *   nothing was ever recorded. Nothing is new then: after a fresh install all of
+ *   it would be.
+ */
+function getNewFeedItems(
+  friendItems: SessionFeedItem[],
+  seen: Record<FeedItemId, number> | undefined,
+): NewFeedItems {
+  if (!seen) {
+    return NO_NEW_ITEMS;
+  }
+  const firstPage = friendItems.slice(0, CONST.SESSION_FEED_PAGE_SIZE);
+  const newItems = firstPage.filter(
+    item => seen[getFeedItemId(item.ownerID, item.sessionId)] === undefined,
+  );
+  return {
+    count: newItems.length,
+    isWholePage: newItems.length === CONST.SESSION_FEED_PAGE_SIZE,
+    ownerIDs: [...new Set(newItems.map(item => item.ownerID))],
+  };
+}
+
+export {
+  getFeedItemId,
+  getFriendFeedItems,
+  getNewFeedItems,
+  getNextFeedSource,
+  getOwnFeedItems,
+  mergeSessionFeed,
+};
+export type {FriendsSource, NewFeedItems, OwnSource, SessionFeedItem};

@@ -169,6 +169,19 @@ const ONYXKEYS = {
    */
   SESSIONS_LOADED_FROM: 'sessionsLoadedFrom',
 
+  /**
+   * Friends' sessions for the Home feed (`GET /v1/feed`), as far as they were
+   * loaded last. Kept apart from `CACHED_DRINKING_SESSIONS`, which has to hold
+   * an unbroken run per person.
+   */
+  SESSION_FEED: 'sessionFeed',
+
+  /**
+   * Per signed-in user, the feed items that have been on screen and when, which
+   * is what the "3 new" chip counts against. Never leaves the device.
+   */
+  SESSION_FEED_SEEN: 'sessionFeedSeen',
+
   /** Is the app loading? */
   IS_LOADING_APP: 'isLoadingApp',
 
@@ -392,6 +405,8 @@ type OnyxValuesMapping = {
   [ONYXKEYS.CACHED_DRINKING_SESSIONS]: OnyxTypes.UserDrinkingSessionsList;
   [ONYXKEYS.SESSIONS_SNAPSHOT_UPDATE_ID]: number;
   [ONYXKEYS.SESSIONS_LOADED_FROM]: Record<UserID, number>;
+  [ONYXKEYS.SESSION_FEED]: OnyxTypes.SessionFeedData;
+  [ONYXKEYS.SESSION_FEED_SEEN]: OnyxTypes.SessionFeedSeen;
   [ONYXKEYS.APP_LOADING_TEXT]: string;
   [ONYXKEYS.IS_LOADING_APP]: boolean;
   [ONYXKEYS.USER_DATA_HYDRATED]: boolean;

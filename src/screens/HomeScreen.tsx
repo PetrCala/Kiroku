@@ -22,6 +22,7 @@ import ScreenWrapper from '@components/ScreenWrapper';
 import HomeBanner, {HomeBannerSkeleton} from '@components/Info/HomeBanner';
 import TipJarPromptCard from '@components/TipJarPromptCard';
 import useThemeStyles from '@hooks/useThemeStyles';
+import variables from '@styles/variables';
 import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
 import * as DS from '@userActions/DrinkingSession';
 import * as App from '@userActions/App';
@@ -69,6 +70,7 @@ function HomeScreen({route}: HomeScreenProps) {
   // Inset for the native tab bar, which overlays the scene: scroll content and
   // the FAB both clear it by this much (plus a small margin).
   const bottomTabBarHeight = useBottomTabBarHeight();
+  const startButtonBottom = bottomTabBarHeight + 16;
   const user = auth.currentUser;
   // Hoisted to a simple local so the per-user last-viewed lookup and the
   // manual memo/callback dependencies below reference a stable identifier
@@ -220,7 +222,7 @@ function HomeScreen({route}: HomeScreenProps) {
     if (contentState === 'loading') {
       return (
         <>
-          <HomeBannerSkeleton />
+          {!isFeedEnabled && <HomeBannerSkeleton />}
           <MonthlyOverviewCardSkeleton />
           <SessionsCalendarCompactSkeleton />
         </>
@@ -286,13 +288,13 @@ function HomeScreen({route}: HomeScreenProps) {
   };
 
   // While a session is live, its card sits at the very top. Otherwise the
-  // last-session banner does. A brand-new user (no completed session and not
-  // in one) shows neither.
+  // last-session banner does, unless the feed is on: its newest card says the
+  // same. A brand-new user (no completed session and not in one) shows neither.
   const renderBanner = () => {
     if (isSessionOngoing) {
       return <LiveSessionCard />;
     }
-    if (lastSession) {
+    if (lastSession && !isFeedEnabled) {
       return (
         <HomeBanner
           tone="neutral"
@@ -358,6 +360,7 @@ function HomeScreen({route}: HomeScreenProps) {
           // feed is the scroll container and everything above it is its
           // header, so a long history virtualises instead of stacking views.
           <SessionFeed
+            key={user.uid}
             userID={user.uid}
             header={
               <>
@@ -368,14 +371,20 @@ function HomeScreen({route}: HomeScreenProps) {
             isReady={contentState === 'data' || contentState === 'empty'}
             contentContainerStyle={[
               styles.ph4,
-              {paddingBottom: bottomTabBarHeight + 16},
+              {paddingBottom: startButtonBottom},
             ]}
+            newButtonBottom={
+              startButtonBottom +
+              (variables.componentSizeLarge -
+                styles.sessionFeedNewButton.height) /
+                2
+            }
           />
         ) : (
           <ScrollView
             contentContainerStyle={[
               styles.ph4,
-              {paddingBottom: bottomTabBarHeight + 16},
+              {paddingBottom: startButtonBottom},
             ]}>
             {renderBanner()}
             {renderMainContent()}
@@ -389,7 +398,7 @@ function HomeScreen({route}: HomeScreenProps) {
         <View
           style={[
             styles.floatingActionButtonContainer,
-            {bottom: bottomTabBarHeight + 16},
+            {bottom: startButtonBottom},
           ]}>
           <StartSessionButtonAndPopover />
         </View>
