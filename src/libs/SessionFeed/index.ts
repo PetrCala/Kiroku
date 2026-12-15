@@ -1,4 +1,3 @@
-import DrinkData from '@libs/DrinkData';
 import {roundToTwoDecimalPlaces} from '@libs/NumberUtils';
 import {
   entrySdu,
@@ -8,23 +7,18 @@ import {
 } from '@libs/SessionEntries';
 import type {DrinkDefaults} from '@libs/SessionEntries';
 import {getSessionDisplayName} from '@libs/SessionName';
+import {countDrinks} from '@libs/SessionNumbers';
+import type {SessionDrinkCount} from '@libs/SessionNumbers';
 import type {
   DrinkingSession,
   DrinkingSessionId,
   DrinkingSessionList,
-  DrinkKey,
   SessionPhoto,
   SessionPhotoId,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {DrinksToUnits} from '@src/types/onyx/Preferences';
 import type DrinkingSessionKeyValue from '@src/types/utils/databaseUtils';
-
-/** One drink type's share of a session, for the card's icon row. */
-type FeedDrinkCount = {
-  key: DrinkKey;
-  count: number;
-};
 
 /**
  * What a feed card shows for one session (RFC §10), computed on the client
@@ -61,7 +55,7 @@ type FeedCardSummary = {
   drinkCount: number;
 
   /** Per-type counts, non-zero only, in `DrinkData` order. */
-  drinkCounts: FeedDrinkCount[];
+  drinkCounts: SessionDrinkCount[];
 
   /** The first photo of the night, for the thumbnail, when there is one. */
   photoId: SessionPhotoId | undefined;
@@ -119,18 +113,6 @@ function buildFeedCardSummary(
     }
   }
 
-  const countsByKey = new Map<DrinkKey, number>();
-  for (const entry of entries) {
-    countsByKey.set(entry.key, (countsByKey.get(entry.key) ?? 0) + entry.count);
-  }
-  const drinkCounts: FeedDrinkCount[] = [];
-  for (const {key} of DrinkData) {
-    const count = countsByKey.get(key) ?? 0;
-    if (count > 0) {
-      drinkCounts.push({key, count});
-    }
-  }
-
   const photo = firstPhoto(session);
 
   return {
@@ -142,7 +124,7 @@ function buildFeedCardSummary(
     units: roundToTwoDecimalPlaces(sumEntryUnits(entries, drinksToUnits)),
     sdu: sdu === undefined ? undefined : Math.round(sdu * 10) / 10,
     drinkCount: sumEntryCounts(entries),
-    drinkCounts,
+    drinkCounts: countDrinks(entries),
     photoId: photo?.[0],
     photo: photo?.[1],
     photoCount: Object.keys(session.photos ?? {}).length,
@@ -193,4 +175,4 @@ function getOldestStartTime(
 }
 
 export {buildFeedCardSummary, sortSessionsNewestFirst, getOldestStartTime};
-export type {FeedCardSummary, FeedDrinkCount, BuildFeedCardSummaryOptions};
+export type {FeedCardSummary, BuildFeedCardSummaryOptions};

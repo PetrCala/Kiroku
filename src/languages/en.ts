@@ -38,6 +38,7 @@ import type {
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
   SessionPhotoCountParams,
+  SessionDurationParams,
   SessionPhotoLimitParams,
   SessionPhotoParams,
   SessionPhotoUploadParams,
@@ -1538,6 +1539,14 @@ export default {
     error: {
       open: 'Failed to open a new session. Please try again.',
     },
+  },
+  // What stands beside a session's number on its feed card, its page and in the
+  // photo viewer.
+  sessionNumbers: {
+    // Units can be fractional ("0.5 units"), so only exactly 1 is singular.
+    units: ({unitCount}: UnitCountParams) =>
+      unitCount === 1 ? 'unit' : 'units',
+    soFar: ({duration}: SessionDurationParams) => `${duration} so far`,
   },
   homeScreen: {
     startingSession: 'Starting a new session...',

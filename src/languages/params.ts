@@ -182,6 +182,11 @@ type UnitCountParams = {
   unitCount: number;
 };
 
+/** How long a session has run, already formatted ("1h 10m"). */
+type SessionDurationParams = {
+  duration: string;
+};
+
 type BreakdownCenterUnitsParams = {
   count: number;
 };
@@ -298,6 +303,7 @@ export type {
   TipJarPromptTitleParams,
   TipJarPromptDevStatusParams,
   UnitCountParams,
+  SessionDurationParams,
   UpdateEmailSentEmailParams,
   VerifyEmailScreenEmailParmas,
 };
