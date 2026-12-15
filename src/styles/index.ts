@@ -1423,6 +1423,88 @@ const styles = (theme: ThemeColors) =>
       fontVariant: ['tabular-nums'],
     },
 
+    // The capture screen's header row. The shared header pads its right-hand
+    // group for icon buttons, which leaves a labelled button too far in, so
+    // this row sets its own edges: the button ends on the page margin.
+    sessionHeaderBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      height: variables.contentHeaderHeight,
+      width: '100%',
+      paddingLeft: 8,
+      paddingRight: 16,
+    },
+
+    sessionHeaderTitle: {
+      flex: 1,
+      minWidth: 0,
+      marginRight: 12,
+    },
+
+    sessionNameButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      maxWidth: '100%',
+      gap: 6,
+    },
+
+    // The name while it is being typed over, in the place it is shown.
+    sessionNameInput: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeLarge,
+      color: theme.heading,
+      width: '100%',
+      height: 32,
+      paddingVertical: 0,
+      paddingHorizontal: 8,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: theme.success,
+      backgroundColor: theme.cardBG,
+    },
+
+    // "End session" is an outline, so the yellow on this screen stays with
+    // logging a drink.
+    sessionEndButton: {
+      backgroundColor: theme.transparent,
+      borderWidth: 1.5,
+      borderColor: theme.textSupporting,
+    },
+
+    // The two tabs under the header, drawn as one segmented control.
+    sessionTabs: {
+      flexShrink: 0,
+      flexDirection: 'row',
+      gap: 4,
+      marginHorizontal: 12,
+      marginBottom: 8,
+      padding: 4,
+      borderRadius: 14,
+      backgroundColor: theme.cardBG,
+    },
+
+    sessionTab: {
+      height: 38,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 10,
+    },
+
+    sessionTabActive: {
+      backgroundColor: theme.buttonDefaultBG,
+    },
+
+    sessionTabText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeNormal,
+      color: theme.textSupporting,
+    },
+
+    sessionTabTextActive: {
+      color: theme.text,
+    },
+
     // The capture bar docked under the session's drinks: the usual drink
     // types and "All" in one row, the big same-again button in the next.
     captureBar: {

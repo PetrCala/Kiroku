@@ -43,10 +43,12 @@ import type {User} from 'firebase/auth';
 import ERRORS from '@src/ERRORS';
 import CaptureBar from './CaptureBar';
 import SessionHeader from './SessionHeader';
-import SessionMenuSheet from './SessionMenuSheet';
+import SessionDetailsTab from './SessionDetailsTab';
 import SessionSummaryRow from './SessionSummaryRow';
 import RemovedDrinkToast from './RemovedDrinkToast';
 import SessionDrinkList from './SessionDrinkList';
+import SessionTabs from './SessionTabs';
+import type {SessionTab} from './SessionTabs';
 import type DrinkingSessionWindowProps from './types';
 
 function DrinkingSessionWindow({
@@ -80,7 +82,10 @@ function DrinkingSessionWindow({
   const [removedDrink, setRemovedDrink] = useState<SessionEntryWithId | null>(
     null,
   );
-  const [isMenuVisible, setIsMenuVisible] = useState(false);
+  const [activeTab, setActiveTab] = useState<SessionTab>(
+    CONST.SESSION.SCREEN_TABS.ADD,
+  );
+  const [isEndConfirmVisible, setIsEndConfirmVisible] = useState(false);
   // The drink list keeps its newest drink in view: on opening, and after each
   // drink the capture bar adds. It does not jump on its own otherwise, so an
   // edit further up stays where the user is looking.
@@ -295,66 +300,99 @@ function DrinkingSessionWindow({
   if (shouldShowCaptureUI) {
     return (
       <>
-        {/* One row holds what the legacy screen spreads over a heading, a
-            details list and a bottom bar: the name and when the session runs
-            from, the action that ends or saves it, and a sheet for the rest
-            (discard included). The bottom of the screen is left to drinks. */}
+        {/* The header carries what the legacy screen spreads over a heading
+            and a bottom bar: the name (renamed in place) over when the
+            session runs from, and the action that ends or saves it. The rest
+            of the session's details have the second tab, and the bottom of
+            the screen is left to drinks. */}
         <SessionHeader
-          session={session}
-          onBackPress={handleBackPress}
-          onFinishPress={() => saveSession(user)}
-          isFinishDisabled={isSaveDisabled}
-          onMenuPress={() => setIsMenuVisible(true)}
-        />
-        <SessionSummaryRow
-          session={session}
-          totalUnits={totalUnits}
-          unitsColor={sessionColor}
-        />
-        {/* The middle of the screen is the session's drinks and nothing
-            else, newest at the bottom, next to the buttons that add them. */}
-        <View style={styles.flex1}>
-          <ScrollView
-            ref={drinkListRef}
-            contentContainerStyle={[
-              styles.w100,
-              styles.flexGrow1,
-              styles.justifyContentEnd,
-            ]}
-            onContentSizeChange={scrollToNewestDrink}>
-            <SessionDrinkList
-              session={session}
-              highlightedEntryId={highlightedEntryId}
-              onDrinkRemoved={setRemovedDrink}
-            />
-          </ScrollView>
-          <RemovedDrinkToast
-            removed={removedDrink}
-            onUndo={restoreDrink}
-            onExpire={dismissRemovedDrink}
-          />
-        </View>
-        {/* The legacy bottom bar carried the offline notice; the screen opts
-            out of the wrapper's own, so it has to keep one. */}
-        <OfflineIndicator />
-        <CaptureBar
-          session={session}
-          onDrinkAdded={added => {
-            shouldScrollToNewestRef.current = true;
-            setHighlightedEntryId(added.entryId);
-          }}
-        />
-        <SessionMenuSheet
-          isVisible={isMenuVisible}
-          onClose={() => setIsMenuVisible(false)}
           sessionId={sessionId}
           session={session}
-          shouldAllowDateChange={type !== CONST.SESSION.TYPES.LIVE}
-          shouldAllowTimezoneChange={!session?.ongoing}
-          discardLabel={translate('liveSessionScreen.discardSession', {
-            discardWord: deleteSessionWording,
-          })}
-          onDiscardPress={handleDiscardSession}
+          onBackPress={handleBackPress}
+          // Ending a live session asks first. Saving a past one is the step
+          // its edits were waiting for, so it goes straight through.
+          onFinishPress={
+            sessionIsLive
+              ? () => setIsEndConfirmVisible(true)
+              : () => saveSession(user)
+          }
+          isFinishDisabled={isSaveDisabled}
+        />
+        <SessionTabs activeTab={activeTab} onTabPress={setActiveTab} />
+        {/* The first tab stays mounted while the other one shows, so the
+            drink list keeps its place and an undo offer keeps its clock. */}
+        <View
+          style={[
+            styles.flex1,
+            activeTab !== CONST.SESSION.SCREEN_TABS.ADD && styles.dNone,
+          ]}
+          testID="session-add-tab">
+          <SessionSummaryRow
+            session={session}
+            totalUnits={totalUnits}
+            unitsColor={sessionColor}
+          />
+          {/* The middle of the tab is the session's drinks and nothing
+              else, newest at the bottom, next to the buttons that add them. */}
+          <View style={styles.flex1}>
+            <ScrollView
+              ref={drinkListRef}
+              contentContainerStyle={[
+                styles.w100,
+                styles.flexGrow1,
+                styles.justifyContentEnd,
+              ]}
+              onContentSizeChange={scrollToNewestDrink}>
+              <SessionDrinkList
+                session={session}
+                highlightedEntryId={highlightedEntryId}
+                onDrinkRemoved={setRemovedDrink}
+              />
+            </ScrollView>
+            <RemovedDrinkToast
+              removed={removedDrink}
+              onUndo={restoreDrink}
+              onExpire={dismissRemovedDrink}
+            />
+          </View>
+          {/* The legacy bottom bar carried the offline notice; the screen
+              opts out of the wrapper's own, so it has to keep one. */}
+          <OfflineIndicator />
+          <CaptureBar
+            session={session}
+            onDrinkAdded={added => {
+              shouldScrollToNewestRef.current = true;
+              setHighlightedEntryId(added.entryId);
+            }}
+          />
+        </View>
+        {activeTab === CONST.SESSION.SCREEN_TABS.DETAILS && (
+          <>
+            <SessionDetailsTab
+              sessionId={sessionId}
+              session={session}
+              shouldAllowDateChange={type !== CONST.SESSION.TYPES.LIVE}
+              shouldAllowTimezoneChange={!session?.ongoing}
+              discardLabel={translate('liveSessionScreen.discardSession', {
+                discardWord: deleteSessionWording,
+              })}
+              onDiscardPress={handleDiscardSession}
+            />
+            <OfflineIndicator />
+          </>
+        )}
+        <ConfirmModal
+          title={translate('liveSessionScreen.endSessionPrompt')}
+          prompt={translate('liveSessionScreen.endSessionNote')}
+          onConfirm={() => {
+            setIsEndConfirmVisible(false);
+            saveSession(user);
+          }}
+          onCancel={() => setIsEndConfirmVisible(false)}
+          isVisible={isEndConfirmVisible}
+          confirmText={translate('liveSessionScreen.endSession')}
+          cancelText={translate('liveSessionScreen.keepGoing')}
+          shouldShowCancelButton
         />
         {confirmModals}
       </>

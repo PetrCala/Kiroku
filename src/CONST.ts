@@ -1189,6 +1189,12 @@ const CONST = {
   SESSION: {
     TYPES: SESSION_TYPES,
     REALTIME: [SESSION_TYPES.LIVE],
+    // The tabs under the capture screen's header: logging drinks, and
+    // everything else about the session.
+    SCREEN_TABS: {
+      ADD: 'add',
+      DETAILS: 'details',
+    },
     // Sessions v2 (docs/sessions-v2.md §4). A session carrying this
     // `schema_version` stores its drinks as `entries`; a session without it is
     // a legacy `drinks[timestamp][drinkKey]` session read through the adapter.

@@ -1,20 +1,36 @@
-import React from 'react';
+import React, {useEffect, useRef, useState} from 'react';
+import {Keyboard, View} from 'react-native';
+import type {
+  NativeSyntheticEvent,
+  TextInputKeyPressEventData,
+} from 'react-native';
 import Button from '@components/Button';
 import ElapsedTime from '@components/ElapsedTime';
-import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
+import PressableWithoutFeedback from '@components/Pressable/PressableWithoutFeedback';
+import RNTextInput from '@components/RNTextInput';
+import type {AnimatedTextInputRef} from '@components/RNTextInput';
 import Text from '@components/Text';
+import Tooltip from '@components/Tooltip';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import DateUtils from '@libs/DateUtils';
-import {getSessionDisplayName} from '@libs/SessionName';
+import {getSessionDisplayName, resolveSessionRename} from '@libs/SessionName';
+import variables from '@styles/variables';
+import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
-import type {DrinkingSession} from '@src/types/onyx';
+import type {DrinkingSession, DrinkingSessionId} from '@src/types/onyx';
+
+/** How long the reason a name was refused stays under the name. */
+const NAME_ERROR_DURATION_MS = 4000;
 
 type SessionHeaderProps = {
+  /** The session's id */
+  sessionId: DrinkingSessionId;
+
   /** The session on screen */
   session: DrinkingSession;
 
@@ -26,35 +42,92 @@ type SessionHeaderProps = {
 
   /** Whether the session can be ended or saved yet */
   isFinishDisabled: boolean;
-
-  /** Open the session details sheet */
-  onMenuPress: () => void;
 };
 
 /**
- * The session screen's one header row: back, the session's name over when it
- * runs from, the action that finishes it, and the door to everything else
- * about it.
+ * The session screen's header row: back, the session's name over when it
+ * runs from, and the action that finishes it.
  *
- * Ending sits up here rather than under the thumb on purpose. The bottom of
- * the screen belongs to logging drinks, and the one action that closes the
- * session should not be the easiest thing to hit by accident there. A live
- * session ends ("End"); a past one being edited holds its changes until they
- * are saved ("Save").
+ * The name is renamed where it stands. A tap turns it into a field holding
+ * the current name, and leaving the field keeps what was typed. There is no
+ * Save button: Done on the keyboard, a tap anywhere else, or Enter all leave
+ * the field, and Escape leaves it without the change.
+ *
+ * Ending sits up here on purpose. The bottom of the screen belongs to logging
+ * drinks, and the one action that closes the session should not be the
+ * easiest thing to hit by accident there. A live session ends ("End
+ * session"); a past one being edited holds its changes until they are saved
+ * ("Save").
  */
 function SessionHeader({
+  sessionId,
   session,
   onBackPress,
   onFinishPress,
   isFinishDisabled,
-  onMenuPress,
 }: SessionHeaderProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
   const {translate} = useLocalize();
   const isLive = !!session.ongoing;
+  const displayName = getSessionDisplayName(session);
 
-  const subtitle = isLive ? (
+  // The text in the name field while it is open, or null while the name is
+  // only shown.
+  const [draftName, setDraftName] = useState<string | null>(null);
+  const [isNameRefused, setIsNameRefused] = useState(false);
+  const inputRef = useRef<AnimatedTextInputRef | null>(null);
+  // Set by Escape, so the blur that follows drops the draft.
+  const isRenameCancelledRef = useRef(false);
+
+  useEffect(() => {
+    if (!isNameRefused) {
+      return;
+    }
+    const timeout = setTimeout(
+      () => setIsNameRefused(false),
+      NAME_ERROR_DURATION_MS,
+    );
+    return () => clearTimeout(timeout);
+  }, [isNameRefused]);
+
+  const startRename = () => {
+    isRenameCancelledRef.current = false;
+    setIsNameRefused(false);
+    setDraftName(displayName);
+  };
+
+  // Every way out of the field ends in a blur, so this is the one place a
+  // rename is decided.
+  const finishRename = () => {
+    if (draftName === null) {
+      return;
+    }
+    setDraftName(null);
+    if (isRenameCancelledRef.current) {
+      return;
+    }
+    const rename = resolveSessionRename(session, draftName);
+    if (rename.type === 'invalid') {
+      setIsNameRefused(true);
+      return;
+    }
+    if (rename.type === 'rename') {
+      DS.updateSessionName(sessionId, session, rename.name);
+    }
+  };
+
+  const cancelRenameOnEscape = (
+    event: NativeSyntheticEvent<TextInputKeyPressEventData>,
+  ) => {
+    if (event.nativeEvent.key !== 'Escape') {
+      return;
+    }
+    isRenameCancelledRef.current = true;
+    inputRef.current?.blur();
+  };
+
+  const startedLine = isLive ? (
     // One run of text: as a sibling of the label, the running time would lose
     // the space after the separator on web, where trailing spaces collapse.
     <Text style={styles.mutedTextLabel} numberOfLines={1}>
@@ -78,45 +151,96 @@ function SessionHeader({
   );
 
   return (
-    <HeaderWithBackButton
-      onBackButtonPress={onBackPress}
-      shouldAlignTitleStart
-      title={
-        <Text
-          style={[styles.headerText, styles.textLarge]}
-          numberOfLines={1}
-          testID="session-name-heading">
-          {getSessionDisplayName(session)}
-        </Text>
-      }
-      subtitle={subtitle}
-      customRightButton={
-        <PressableWithFeedback
-          accessibilityLabel={translate('liveSessionScreen.sessionDetails')}
-          accessibilityRole={CONST.ROLE.BUTTON}
-          onPress={onMenuPress}
+    <View dataSet={{dragArea: false}} style={styles.sessionHeaderBar}>
+      <Tooltip text={translate('common.back')}>
+        <PressableWithoutFeedback
+          onPress={() => {
+            Keyboard.dismiss();
+            onBackPress();
+          }}
           style={styles.touchableButtonImage}
-          testID="session-menu-button">
-          <Icon src={KirokuIcons.ThreeDots} fill={theme.icon} />
-        </PressableWithFeedback>
-      }>
-      {/* Neutral while a session runs, so the yellow on this screen stays with
-          logging a drink. Saving a past session is the step its edits wait
-          for, so there it takes the primary colour. */}
+          role={CONST.ROLE.BUTTON}
+          accessibilityLabel={translate('common.back')}
+          nativeID={CONST.BACK_BUTTON_NATIVE_ID}>
+          <Icon
+            src={KirokuIcons.BackArrow}
+            width={variables.iconBottomBar}
+            height={variables.iconBottomBar}
+            fill={theme.heading}
+          />
+        </PressableWithoutFeedback>
+      </Tooltip>
+      <View style={styles.sessionHeaderTitle}>
+        {draftName === null ? (
+          <PressableWithFeedback
+            accessibilityLabel={translate('sessionNameScreen.title')}
+            accessibilityRole={CONST.ROLE.BUTTON}
+            onPress={startRename}
+            style={styles.sessionNameButton}
+            testID="session-name-button">
+            <Text
+              style={[styles.headerText, styles.textLarge, styles.flexShrink1]}
+              numberOfLines={1}
+              testID="session-name-heading">
+              {displayName}
+            </Text>
+            <Icon
+              src={KirokuIcons.Edit}
+              fill={theme.icon}
+              width={variables.iconSizeExtraSmall}
+              height={variables.iconSizeExtraSmall}
+            />
+          </PressableWithFeedback>
+        ) : (
+          <RNTextInput
+            // The wrapper only passes its handle to a callback ref.
+            ref={(input: AnimatedTextInputRef | null) => {
+              inputRef.current = input;
+            }}
+            accessibilityLabel={translate('sessionNameScreen.title')}
+            value={draftName}
+            onChangeText={setDraftName}
+            onBlur={finishRename}
+            onSubmitEditing={() => inputRef.current?.blur()}
+            onKeyPress={cancelRenameOnEscape}
+            autoFocus
+            selectTextOnFocus
+            maxLength={CONST.SESSION_NAME_CHARACTER_LIMIT}
+            returnKeyType="done"
+            style={styles.sessionNameInput}
+            testID="session-name-input"
+          />
+        )}
+        {isNameRefused ? (
+          <Text
+            style={[styles.mutedTextLabel, styles.textDanger]}
+            numberOfLines={1}
+            testID="session-name-error">
+            {translate('personalDetails.error.containsProfanity')}
+          </Text>
+        ) : (
+          startedLine
+        )}
+      </View>
+      {/* Saving a past session is the step its edits wait for, so there the
+          button takes the primary colour. */}
       <Button
-        small
+        medium
         success={!isLive}
         isDisabled={isFinishDisabled}
-        text={translate(isLive ? 'liveSessionScreen.end' : 'common.save')}
+        text={translate(
+          isLive ? 'liveSessionScreen.endSession' : 'common.save',
+        )}
         accessibilityLabel={translate(
           isLive
             ? 'liveSessionScreen.endSession'
             : 'liveSessionScreen.saveSession',
         )}
+        innerStyles={isLive ? styles.sessionEndButton : undefined}
         onPress={onFinishPress}
         testID="session-finish-button"
       />
-    </HeaderWithBackButton>
+    </View>
   );
 }
 
