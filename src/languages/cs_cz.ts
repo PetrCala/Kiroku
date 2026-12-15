@@ -883,6 +883,10 @@ export default {
   },
   sessionSummaryScreen: {
     title: 'Souhrn relace',
+    friend: {
+      report: 'Nahlásit tuto relaci',
+      unavailable: 'Tato relace není dostupná.',
+    },
     generalSection: {
       title: 'Obecné',
       sessionColor: 'Barva relace',
