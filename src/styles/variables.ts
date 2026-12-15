@@ -224,9 +224,8 @@ export default {
   sessionUnitCountFontSize: 90,
   sessionSummaryUnitsFontSize: 44,
   sessionSummaryUnitsLineHeight: 48,
-  captureUsualButtonHeight: 68,
-  captureUsualButtonRadius: 15,
-  captureServingFontSize: 10.5,
+  // One row of the session screen's drink wheel.
+  drinkWheelRowHeight: 58,
   sessionDrinksTabHeight: 50,
   sessionDrinksInputWindowSize: 44,
   statOverviewHeight: 120,

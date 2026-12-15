@@ -1,25 +1,26 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {useFocusEffect} from '@react-navigation/native';
 import isEqual from 'lodash/isEqual';
-import {getUsualDrinkKeys} from '@libs/SessionCapture';
+import {rankDrinkKeys} from '@libs/DrinkRanking';
 import type {DrinkingSession, DrinkKey} from '@src/types/onyx';
 import useAppFocusEvent from './useAppFocusEvent';
 import useDrinkProfile from './useDrinkProfile';
 
 /**
- * The usual drink types the session screen's capture bar offers
- * (`getUsualDrinkKeys`), held still while the screen is in front of the user.
+ * Every drink type in the user's own order (`rankDrinkKeys`), as the session
+ * screen's wheel lists them, held still while the screen is in front of the
+ * user.
  *
  * The order comes from finished sessions, so logging a drink never moves it.
  * The profile behind it can still change under a mounted screen (history
  * arriving after a cold start, a past session edited on another device), and a
- * button that changes while a thumb is on its way to it logs the wrong drink.
- * So the row is ranked once and re-ranked only at moments the user is not
+ * row that moves while a thumb is on its way to it picks the wrong drink.
+ * So the list is ranked once and re-ranked only at moments the user is not
  * looking at it: when the screen comes back into focus, when the app returns
  * to the foreground, and when a different session is shown. The Home live
  * card treats its quick-add row the same way.
  */
-function useUsualDrinkKeys(session: DrinkingSession | undefined): DrinkKey[] {
+function useRankedDrinkKeys(session: DrinkingSession | undefined): DrinkKey[] {
   const drinkProfile = useDrinkProfile();
 
   // The re-rank triggers read the latest inputs through a ref, so they don't
@@ -28,13 +29,13 @@ function useUsualDrinkKeys(session: DrinkingSession | undefined): DrinkKey[] {
   useEffect(() => {
     rankInputs.current = {drinkProfile, session};
   });
-  const [usualDrinkKeys, setUsualDrinkKeys] = useState<DrinkKey[]>(() =>
-    getUsualDrinkKeys(drinkProfile, session),
+  const [rankedDrinkKeys, setRankedDrinkKeys] = useState<DrinkKey[]>(() =>
+    rankDrinkKeys(drinkProfile, session),
   );
   const reRank = useCallback(() => {
     const inputs = rankInputs.current;
-    const next = getUsualDrinkKeys(inputs.drinkProfile, inputs.session);
-    setUsualDrinkKeys(current => (isEqual(current, next) ? current : next));
+    const next = rankDrinkKeys(inputs.drinkProfile, inputs.session);
+    setRankedDrinkKeys(current => (isEqual(current, next) ? current : next));
   }, []);
   useFocusEffect(reRank);
   useAppFocusEvent(reRank);
@@ -48,7 +49,7 @@ function useUsualDrinkKeys(session: DrinkingSession | undefined): DrinkKey[] {
     reRank();
   }, [sessionID, hasHistory, reRank]);
 
-  return usualDrinkKeys;
+  return rankedDrinkKeys;
 }
 
-export default useUsualDrinkKeys;
+export default useRankedDrinkKeys;

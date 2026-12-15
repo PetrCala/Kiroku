@@ -16,6 +16,7 @@ import type {
   DrinkAtTimeParams,
   DrinkNameParams,
   DrinkServingParams,
+  DrinkWithCountParams,
   DrinkWithServingParams,
   EntryCountParams,
   HoursAgoParams,
@@ -1650,25 +1651,27 @@ export default {
     servingLabel: 'Serving',
     serving: ({ml, abv}: DrinkServingParams) => `${ml} ml, ${abv}%`,
     whenLabel: 'When',
-    justNow: 'Just now',
-    minutesAgo: ({minutes}: MinutesAgoParams) => `${minutes} min ago`,
     countLabel: 'How many',
     undo: 'Undo',
     sessionTimes: 'Start and end time',
-    // The capture bar at the bottom of the session screen. Every button logs
-    // one drink on one tap and says which serving it adds.
-    addDrinkWithServing: ({drink, serving}: DrinkWithServingParams) =>
-      `Add ${drink}, ${serving}`,
-    sameAsLast: 'Same as your last',
-    yourUsual: 'Your usual',
-    allDrinks: 'All',
-    allDrinksLabel: 'All drinks and servings',
-    // The sheet behind "All": every type with its servings, one tap each.
-    addDrinkSheetTitle: 'Add a drink',
-    drinkAndServingLabel: 'Drink and serving',
-    hoursAgo: ({hours}: HoursAgoParams) => `${hours} h ago`,
+    // Where drinks are logged on the session screen: a wheel that picks the
+    // drink, a stepper each for its size and strength, and one button that
+    // logs it. The button names the drink in lower case ("Add beer"); a
+    // screen reader hears the serving too.
+    drinkWheelLabel: 'Drink',
+    drinkWithCount: ({drink, count}: DrinkWithCountParams) =>
+      `${drink}, ${count} in this session`,
+    sizeLabel: 'Size',
+    strengthLabel: 'Strength',
+    smallerSize: 'Smaller size',
+    largerSize: 'Larger size',
+    weakerStrength: 'Weaker',
+    strongerStrength: 'Stronger',
     servingVolume: ({ml}: DrinkServingParams) => `${ml} ml`,
     servingStrength: ({abv}: DrinkServingParams) => `${abv}%`,
+    addDrinkNamed: ({drink}: DrinkNameParams) => `Add ${drink}`,
+    addDrinkWithServing: ({drink, serving}: DrinkWithServingParams) =>
+      `Add ${drink}, ${serving}`,
     // Watch and Live Activity drinks are worth pointing out in the timeline;
     // a drink logged on the phone is the unremarkable case.
     source: {

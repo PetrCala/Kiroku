@@ -40,7 +40,9 @@ import variables from '@styles/variables';
 import isEqual from 'lodash/isEqual';
 import type {User} from 'firebase/auth';
 import ERRORS from '@src/ERRORS';
-import CaptureBar from './CaptureBar';
+import {getVisibleDrinkCount} from '@libs/SessionCapture';
+import useWindowDimensions from '@hooks/useWindowDimensions';
+import AddDrinkPanel from './AddDrinkPanel';
 import SessionHeader from './SessionHeader';
 import SessionDetailsTab from './SessionDetailsTab';
 import SessionSummaryRow from './SessionSummaryRow';
@@ -62,6 +64,7 @@ function DrinkingSessionWindow({
   const styles = useThemeStyles();
   const theme = useTheme();
   const {translate} = useLocalize();
+  const {windowHeight} = useWindowDimensions();
   const preferences = useCurrentUserPreferences();
   const sessionRef = useRef<DrinkingSession | undefined>(session);
   // Session details
@@ -314,30 +317,33 @@ function DrinkingSessionWindow({
             activeTab !== CONST.SESSION.SCREEN_TABS.ADD && styles.dNone,
           ]}
           testID="session-add-tab">
-          <SessionSummaryRow
-            session={session}
-            totalUnits={totalUnits}
-            unitsColor={sessionColor}
-          />
-          {/* Only the newest drinks stay in sight, in a strip that does not
-              grow with the night. The room under it is kept for adding, and
-              the offer to undo a removal floats at its foot. */}
-          <SessionDrinkList
-            session={session}
-            highlightedEntryId={highlightedEntryId}
-            onDrinkRemoved={setRemovedDrink}
-          />
-          <View style={styles.flex1}>
+          {/* The offer to undo a removal floats over the totals: clear of
+              the drinks it is about and of the controls that add one. */}
+          <View>
+            <SessionSummaryRow
+              session={session}
+              totalUnits={totalUnits}
+              unitsColor={sessionColor}
+            />
             <RemovedDrinkToast
               removed={removedDrink}
               onUndo={restoreDrink}
               onExpire={dismissRemovedDrink}
             />
           </View>
+          {/* Only the newest drinks stay in sight, in a strip that does not
+              grow with the night, and a short screen shows fewer of them. */}
+          <SessionDrinkList
+            session={session}
+            highlightedEntryId={highlightedEntryId}
+            onDrinkRemoved={setRemovedDrink}
+            visibleCount={getVisibleDrinkCount(windowHeight)}
+          />
           {/* The legacy bottom bar carried the offline notice; the screen
               opts out of the wrapper's own, so it has to keep one. */}
           <OfflineIndicator />
-          <CaptureBar
+          {/* The rest of the screen is for adding a drink. */}
+          <AddDrinkPanel
             session={session}
             onDrinkAdded={added => setHighlightedEntryId(added.entryId)}
           />
