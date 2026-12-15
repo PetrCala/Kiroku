@@ -18,18 +18,19 @@ This builds on the Sessions v2 plan ([`sessions-v2.md`](./sessions-v2.md), §10)
 | F6  | Default audience        | **Friends.** A one-time screen explains the feed before it first appears and offers a default for new sessions (friends or private). The same choice lives in Settings > Privacy.                                  |
 | F7  | Keeping one session out | **Private is the one mechanism.** There's no "hide from the feed but leave in the calendar" state: two kinds of hidden are harder to trust than one. It must be reachable from the card itself.                    |
 | F8  | Tone                    | **A diary, not a contest.** No rankings, records, streaks, "biggest night" or praise for a high number, anywhere in the feed. Both stores forbid encouraging excessive drinking, and it isn't what the app is for. |
+| F9  | The look                | **"Behind the number"** (§8): the units and the scale sit along the bottom of the card, and of the photo when there is one.                                                                                        |
 
-F1, F2, F4, F5 and F6 are Petr's (2026-12-15). F3, F7 and F8 are proposals that stand unless he changes them.
+F1, F2, F4, F5, F6 and F9 are Petr's (2026-12-15). F3, F7 and F8 are proposals that stand unless he changes them.
 
 ---
 
 ## 2. The card
 
-Order of importance, which the design has to make visible:
+Order of importance. It isn't the order on screen: in the chosen look (§8) the caption sits above the photo and the numbers lie on it.
 
 1. **Who and when.** Avatar, display name, session name, relative day. On your own card too: in a mixed list "you" has to be as quick to spot as a friend.
-2. **Photos.** Full card width. One photo fills it; several swipe sideways in place, with a count. Tapping one opens it full screen. The card reserves the photo's height from its stored `w` and `h`, so nothing jumps when it loads.
-3. **The numbers.** Units is the one that stands out, in the app's own type and the session's scale colour. Duration and drinks by type support it.
+2. **Photos.** Full card width. One photo fills it; several swipe sideways in place, with a count. Tapping one opens it full screen. The card reserves the photo's height from its stored `w` and `h`, within the limits in §8.4, so nothing jumps when it loads.
+3. **The numbers.** Units is the one that stands out, in the app's own type. The scale line carries the session's colour, as on the session screen. Duration and drinks by type support it.
 4. **Caption**, up to three lines, then "more".
 5. **Live badge** while the session is running.
 
@@ -48,7 +49,7 @@ Logging stays first: the start button floats above the feed, the live card stays
 
 ## 3. The session page for a friend's session
 
-It doesn't exist yet: the summary page reads only the signed-in user's sessions. The feed needs a read-only version of it, with the same photos, numbers and caption as the card, the full drink breakdown, and a report action. No edit, private switch, note, or timezone row.
+It doesn't exist yet: the summary page reads only the signed-in user's sessions. §8.7 has its look. The feed needs a read-only version of it, with the same photos, numbers and caption as the card, the full drink breakdown, and a report action. No edit, private switch, note, or timezone row.
 
 Route: the existing `drinking-session/:sessionId/summary`, with an optional `ownerID`. Absent means the signed-in user, so every current link keeps working.
 
@@ -148,16 +149,16 @@ Both keys are the owner's business. Friends get only the preferences needed to d
 
 | Piece                                                           | Repo       | Needs                      |
 | --------------------------------------------------------------- | ---------- | -------------------------- |
-| A. Card, session page and viewer looks                          | none       | nothing; ends in a pick    |
+| A. Card, session page and viewer looks                          | none       | done: §8                   |
 | B. `GET /v1/feed`                                               | kiroku-api | nothing                    |
 | C. Caption and default visibility                               | kiroku-api | nothing                    |
 | D. Photo capture: camera, several at once, reachable while live | Kiroku     | nothing                    |
-| E. Feed data and cards                                          | Kiroku     | A, B                       |
-| F. Friend's session page, photo viewer                          | Kiroku     | A, B                       |
-| G. Caption field, privacy setting, one-time screen              | Kiroku     | A, C                       |
+| E. Feed data and cards                                          | Kiroku     | B                          |
+| F. Friend's session page, photo viewer                          | Kiroku     | B, the number block from E |
+| G. Caption field, privacy setting, one-time screen              | Kiroku     | C, the card from E         |
 | H. Phone build, then the flag                                   | Kiroku     | E, F, G, API in production |
 
-E, F and G touch different files and can run side by side. E owns `src/components/SessionFeed`, its hook and its Onyx key. F owns the summary screen, `SessionPhotoGallery` and the new `SessionPhotoViewer`, which takes `{photos, initialIndex, sessionId, ownerID, onClose}`. G owns the details tab, the note and caption screens, and Settings > Privacy.
+E, F and G touch different files and can run side by side once E has landed the number block on its own (§8.5), because the card, the page and the viewer all draw it. G needs E's card only for the preview on the one-time screen, so that part comes last. E owns `src/components/SessionFeed`, its hook, its Onyx key, the number block and the local mark of what you've seen (§8.2). F owns the summary screen, `SessionPhotoGallery` and the new `SessionPhotoViewer`, which takes `{photos, initialIndex, sessionId, ownerID, onClose}`. G owns the details tab, the note and caption screens, and Settings > Privacy.
 
 Everything the user would notice stays behind `SESSION_FEED` until H. The API goes to production before any app build that needs it.
 
@@ -175,8 +176,236 @@ Come back to this when people regularly open the app to more unread cards than t
 
 ## 7. Later, and what has to hold for it
 
-- **Reactions and comments.** They hang off a session's owner and id, never off a feed item, so they survive any change to the feed. The card keeps a free row at the bottom for them. The design should show the card with and without it.
+- **Reactions and comments.** They hang off a session's owner and id, never off a feed item, so they survive any change to the feed. They get a row at the bottom of the card when they come (§8.6).
 - **Comments need more than a button**: reporting, blocking, moderation and a notification setting come with them.
 - **Sharing outside the app.**
 - **Live updates** of friends' cards. Focus and pull to refresh are enough to start.
 - **Shared sessions** (Sessions v2 W6c): one card, several people, through `with_uids`.
+
+---
+
+## 8. Look
+
+Petr picked "Behind the number" out of three finished directions on 2026-12-15. Every card ends in the same large number, with the units scale as its bottom edge, and a photo slides in behind it. Two costs came with the pick: the number covers and darkens the bottom third of a wide photo, and the app has to remember what you've already seen for the "3 new" chip.
+
+The drawings are on [the design canvas](https://claude.ai/artifact/UMkq3pmF9kRswk8y9xF5PJ) (private to Petr): the artboard `Compare-B`, the page `#page-dirB` and the artboards that start with `B-`. This section is meant to be enough without them.
+
+**Proposal** marks what wasn't drawn, and four drawn choices that go beyond looks: the heading's words, dropping the "Last session" banner, the feed during your own session, and the blackout line. Petr has seen those four and hasn't commented. Proposals stand unless he changes them.
+
+Sizes are in points on a 375 wide screen, and type is size/line height. Widths follow the screen: the card is the screen minus 32, so 343 here and at most 448 in the 480 wide frame the app gets on a desktop browser. Photo heights grow with it.
+
+### 8.1 Type and colour
+
+Most of it exists. Styles are in `src/styles/index.ts`, colours are theme colours unless the table says otherwise.
+
+| Text                                                   | Drawn                              | Style                                                             |
+| ------------------------------------------------------ | ---------------------------------- | ----------------------------------------------------------------- |
+| Feed heading                                           | 17/22 bold                         | `periodHeaderLabelText` (has no line height, add 22)              |
+| Name                                                   | 15/20 bold                         | `textNormal` + `textStrong`                                       |
+| Caption, breakdown rows                                | 15/20                              | `textNormal`                                                      |
+| Session name and day, "units", duration, private label | 13/18, `textSupporting`            | `mutedTextLabel`                                                  |
+| "Live", the chip, the photo count (white)              | 13/18 bold, `text`                 | `textLabel` + `textStrong`                                        |
+| Units                                                  | 44/48 bold, figures of equal width | `sessionSummaryUnits`                                             |
+| Drink counts                                           | 13/18 bold, `textSupporting`, same | `sessionSummaryTallyText`, without the pill `sessionSummaryTally` |
+| Breakdown title                                        | 13/16, `textSupporting`            | `sectionTitleSimple`                                              |
+| One-time screen title                                  | 22/28 bold                         | `textHeadlineH1`                                                  |
+
+| Surface                                  | Colour                                                                       |
+| ---------------------------------------- | ---------------------------------------------------------------------------- |
+| Card, chip, breakdown card, report row   | `cardBG`                                                                     |
+| Screen, floating button                  | `appBG`                                                                      |
+| Outlines of the chip and floating button | `border`                                                                     |
+| "...", lock and menu icons               | `icon`                                                                       |
+| Live dot                                 | `danger`                                                                     |
+| Empty scale segments                     | `skeletonBase`, the exact value drawn in both themes                         |
+| Behind a menu                            | `overlay` at `overlayOpacity`, which the app's sheets already use            |
+| Anything on a photo                      | **new**, the same in both themes, because the photo doesn't change with them |
+
+The photo colours need theme entries (names are suggestions). White on a photo is the existing `white`.
+
+- `photoScrim`, `#0D1117`: the dark gradient, the photo count, the gaps in the scale, the round back button. Each uses its own opacity, given below.
+- `photoScaleTrack`, `#F0F6FC` at 34%: empty scale segments on a photo.
+
+A radius of 12 has no name in `variables.ts`; the app writes it as a literal, and so can the card.
+
+### 8.2 Home around the feed
+
+- **Heading**: "You and your friends". The row is 48 high, 8 below the calendar, with 4 of padding inside the feed's 16. Cards start right under it. (**Proposal**. The other candidates: "Latest nights", "What's been going on".)
+- **Cards** follow with 12 between them.
+- **The "Last session" banner goes** while the feed is on: the newest card says the same thing. `HomeBannerSkeleton` has to go with it, or the calendar jumps when the data arrives. (**Proposal**)
+- **During your own session** the live card is at the top as today, and the feed waits below. Your running session isn't repeated in the feed; it joins when it ends. (**Proposal**. Today's feed does list it, and `e2e/web/tests/session-feed.spec.ts` expects that.)
+- **`FriendsDrinkingNow` goes**: friends who are drinking now are live cards in the feed. (**Proposal**)
+
+**The "3 new" chip** sits 12 right of the heading: 24 high, 10 of padding at the sides, radius 12, a 1 pt outline. No chip when there's nothing new.
+
+**Where the heading doesn't fit on the first screen** (the smallest phones, 667 high), the count floats as a button at the bottom left: 20 from the edge, 44 high, radius 22, 1 pt outline, the shadow `0 4px 12px rgba(0, 0, 0, 0.16)`, with 8 of padding on the left and 14 on the right. It holds up to three faces, "3 new from friends" and a 12 pt `DownArrow`, 8 apart. A face is 24 inside a 2 pt `appBG` ring, and each overlaps the one before by 8. The button is vertically centred on the start button, never reaches it, and fades out after 24 of scrolling. Tapping it scrolls to the heading, and it shows only when the heading measures below the visible part of Home. (The tap and the measuring: **proposal**)
+
+**What counts as new (proposal).** The contract has no "last seen" mark and doesn't need one: it can stay on the device. Start time won't do for it, because a session entered afterwards arrives today with last week's date. So the app keeps the ids of friends' items whose cards have been on screen, per signed-in user. New is every friend's item on the first page that isn't among them. The count is taken when Home gains focus, so it doesn't tick down while you scroll. With nothing stored yet, as after a fresh install, there's no chip. A whole page of new items reads "20+ new".
+
+### 8.3 The card
+
+`cardBG`, radius 12, everything clipped to it, no outline and no shadow. From the top:
+
+1. **Who and when**, 44 high, with 10 above, 12 to the left and nothing to the right. Below it 8 when a caption or photo follows, otherwise 6.
+   - Avatar 40, then a gap of 12.
+   - The name on one line. Your own card says "You". Beside it, 8 away, the live badge or the private label (§8.6).
+   - Session name and day on one line, "Advent market · 2 days ago". The name is `getSessionDisplayName`, the day `formatRelativeDay`. It cuts off with an ellipsis.
+   - "...": a 44 x 44 target with a 16 pt icon.
+2. **Caption**, inset 12, with 12 below it before a photo and 8 before the number. Three lines, then "… more" in bold `icon` colour. Tapping "more" opens the rest in place. (**Proposal**; the tap wasn't drawn.)
+3. **The photo with the number on it** (§8.4), or without a photo **the number row** in the text colours, inset 12, with 8 below it.
+4. **The scale** (§8.5), the card's bottom edge.
+
+A tap on a photo opens the viewer. A tap anywhere else except "..." and "more" opens the session's page, on the avatar and name too.
+
+The card needs one accessibility label that says everything on it: whose session, its name, the day, the units, the duration, live or private. The scale is hidden from screen readers, so a blackout has to be said there. (**Proposal**)
+
+### 8.4 The photo
+
+Full card width. Its height is the width divided by the photo's `w / h`, kept between 4:5 (429 high at 343 wide) and 4:3 (257), and the photo is cropped to fill.
+
+With several photos the oldest comes first, as in the gallery, and its shape sets the height for all of them, so the card doesn't change size while you swipe. (**Proposal**)
+
+- **Count**: "1/3" in a pill, 12 from the top and right, 24 high, 10 of padding at the sides, radius 12, `photoScrim` at 72%, white. No dots: the scale is where they'd go. A single photo has no pill.
+- **Gradient** up from the bottom edge, as tall as the number row and scale plus 52, which makes 112: `photoScrim` at 86% at the bottom, 62% at 55% of the way up, 0 at the top. White text keeps a contrast of at least 5:1 this way, even on a white photo. `react-native-linear-gradient` is already in the app, with a shim for web.
+- **The number row** lies on the gradient, inset 12, all white. It lets touches through, so swiping and tapping work across the whole photo.
+- **While it loads**, the space is `skeletonBase` with the gradient and the number already on it. (**Proposal**)
+
+### 8.5 The number and the scale
+
+The card, the session page and the viewer draw the same block, so it's one component that takes the units, the scale step and colour, the duration, the drinks, and whether it's on a photo. E lands it first, on its own, and F builds on it.
+
+**The number row**, 48 high:
+
+- On the left the units. After a gap of 8, two lines centred beside them: "units" over the duration. Without a duration only "units".
+- On the right, at least 12 away, the drinks by type: a 16 pt icon (13 for a small beer, as on the session screen), 3, the count, and 12 between types. They come in `DrinkData` order, as on today's feed card. The session screen's order is the signed-in user's own and would be wrong on a friend's card.
+- **When the drinks don't fit** beside a long number, they wrap onto a second line, aligned right, with 4 between the lines. Two lines still fit into the 48. (**Proposal**. "14.5" with "1h 10m so far" leaves room for three types, and there are seven.)
+
+The units of a friend's session use the friend's `drinks_to_units`, as §2 says, and so do the step and the colour below.
+
+**The scale** is a relative of `sessionUnitsScale` on the session screen, with square segments, a gap of 2 instead of 3, and no inset:
+
+- Four equal segments, 6 high. `getUnitsScaleStep` returns a step from 0 to 3, and every segment up to and including it is filled: one at green, four at red. All filled segments have the session's colour (`convertUnitsToColors`) and a 1 pt edge in the same colour, or a visible relative of it (`getVisibleSwatchEdge`).
+- That edge is worked out against what's behind the scale: `cardBG` and `text` on the card, `appBG` and `text` on a page. On a photo it's `#0D1117` and `#F0F6FC` in both themes.
+- Empty segments are `skeletonBase` with no edge, and the gaps show what's behind the scale. On a photo the segments are `photoScaleTrack`, and the gaps `photoScrim` at 72%.
+- It sits 8 below the number row on a card without a photo, 6 on one with a photo, 10 on the session page.
+- **A blackout is one unbroken line** in the palette's black (`resolvePalette(…).black`) instead of four segments. The visible edge is what shows it in the dark theme. There's no word beside it. (**Proposal**)
+
+The `SDU` figure on today's feed card isn't part of this look.
+
+### 8.6 States
+
+| State                     | What changes                                                                                                                                                                                                                                                                                                                            |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Live                      | Beside the name an 8 pt `danger` dot, 4, and "Live" in bold `text`. The duration reads "1h 10m so far". A session that was never closed stops being live after 12 hours (`sessionIsExpired`), as in the friend list: no badge and no duration, because nobody knows when it ended. (The 12 hours: **proposal**)                         |
+| Private (only ever yours) | Beside the name a 12 pt `Lock`, 3, and "Only you" in `textSupporting`.                                                                                                                                                                                                                                                                  |
+| Entered afterwards        | `type` is `edit`: no duration, only "units" beside the number.                                                                                                                                                                                                                                                                          |
+| Blackout                  | One black line for the scale (§8.5). Nothing else changes.                                                                                                                                                                                                                                                                              |
+| Nothing drunk             | "0 units", one green segment, no drinks. (**Proposal**)                                                                                                                                                                                                                                                                                 |
+| No photo                  | The number row in text colours on the card. No placeholder.                                                                                                                                                                                                                                                                             |
+| Long name                 | The name gives way with an ellipsis. The live badge and the private label never do.                                                                                                                                                                                                                                                     |
+| No friends yet            | A card above your own sessions: `AddUser` 20 on a 40 pt `appBG` circle, "Your friends' sessions go here too" in bold 15/20, 2, "Add the people you go out with." in 13/18 `textSupporting`, 12, and a medium `Button` "Add friends" (its label is 13; the drawing has 15). 16 of padding above and below, 12 at the sides, a gap of 12. |
+| Friends, but no sessions  | One line where the cards would be: today's `homeScreen.feed.empty`. (**Proposal**)                                                                                                                                                                                                                                                      |
+| End of the list           | "That's every session from you and your friends." centred in 13/18 `textSupporting`, 8, then "Back to the top", a 44 high target in bold 13/18. 28 above, 96 below. Only when no older page is left, of yours or theirs.                                                                                                                |
+
+Dark and light differ only in the theme colours. Whatever lies on a photo looks the same in both.
+
+**Reactions later** (§7): a row 44 high under the scale, inside the card, inset 12, each a 22 pt icon, 6, and its count in bold 13/18, with 20 between them. Don't build it now, and don't leave an empty space for it.
+
+### 8.7 A friend's session page
+
+**With photos**
+
+- The photo runs edge to edge, 400 high on a 375 wide screen whatever its shape, up to the top of the screen and under the status bar, which needs light content there.
+- On it a round back button (44, `photoScrim` at 60%, a white 20 pt `BackArrow`), 8 from the left and 6 below the status bar, and the photo count, 16 from the right and level with its middle.
+- The number row is inset 16 here, the gradient reaches 72 above it, and the scale runs edge to edge 10 below it.
+- Below, inset 16: 16, the avatar row as on the card but without "...", 12, the whole caption with no line limit.
+
+**Without photos**, the normal case, and it was never drawn. **Proposal**: the page opens with the same things in the card's order.
+
+- The standard header with a back button (`HeaderWithBackButton`), then the avatar row, inset 16.
+- 12, then the whole caption.
+- 12, then the number row in text colours, inset 16.
+- 10, then the scale from edge to edge on `appBG`. It closes the top of the page, as it does under a photo.
+
+No picture area, no icon standing in for one.
+
+**Both** go on after a gap of 20:
+
+- The drinks in a `Section` as on the summary page: radius 20, padding 20, the title, 12, then rows with a 20 pt icon, a gap of 12, the name and the count, 12 apart. The summary page's row of three stats would repeat what's on top, so it's left out.
+- 12, then "Report this session", a row 52 high, radius 20, with a 20 pt `Info`.
+
+Your own sessions keep today's summary page. Only its photos change: they open in the viewer too.
+
+### 8.8 The viewer
+
+Black in both themes, over everything.
+
+- At the safe area a bar 56 high, inset 8: `Close` (18 in a 44 target) on the left, "1 of 3" in bold 15/20 in the middle, "..." (16 in 44) on the right, all white. A single photo has no count.
+- The photo is fitted whole, never cropped, between the bar and the number.
+- At the bottom, inset 16 and 20 above the safe area: the number row in white and 8 below it the scale in its photo colours, clipped to a radius of 3. No name and no caption.
+- It opens at the photo that was tapped, or the one on screen when the count was tapped.
+- "..." is about the photo here: on a friend's "Report this photo", which the report screen can already do, on yours "Remove this photo" with today's confirmation. Both are what a tap on a gallery tile does now, and both strings exist (`sessionPhotos.report`, `sessionPhotos.remove`). (**Proposal**; the drawing opens the card's menu.)
+
+### 8.9 Menus
+
+The app's `PopoverMenu`, which is a sheet from the bottom on a phone: radius 16 at the top, `modalBackground`, rows with 12 and 20 of padding and 20 pt icons. The drawing adds a title row, inset 20 with 8 below it: avatar 28, 12, then "**Marek** · Advent market, 2 days ago" in 13/18. Rows are at least 52 high. `PopoverMenu` takes only a string as its header, so either extend it or use the same words as that string.
+
+| On             | Rows                                                                                                                 |
+| -------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Yours          | `Lock` "Make private" with "Only you will see this session" under it, `Edit` "Edit session", `AddImage` "Add photos" |
+| Yours, private | The first row reads "Show to friends". (**Proposal**)                                                                |
+| A friend's     | the person icon "Open Marek's profile", `Info` "Report this session"                                                 |
+
+The person icon is `assets/images/user-icon.svg`. `KirokuIcons.UserIcon` is the PNG beside it, the stand-in for a missing avatar, so the SVG needs an export of its own.
+
+### 8.10 The one-time screen
+
+- **Preview** at the top, under the status bar: 238 high on `cardBG`, edge to edge. In it a real card at 60% of its size, on an `appBG` sheet with a radius of 24 that's cut off at the bottom. It's decoration, hidden from screen readers.
+- 20, then inset 20: the title, 8, the text in 15/20 `textSupporting`, 20, the question in bold 15/20, 8.
+- **Two choices** with 8 between them, at least 64 high, radius 12, `cardBG`, a 2 pt outline that's `text` on the chosen one and `border` on the other. On the left a 20 pt ring in the outline's colour, with a 10 pt `appColor` dot when chosen. Title in bold 15/20 over 13/18. "Friends" is chosen at first.
+- At the bottom, on the safe area: the last text in 13/18 `textSupporting`, 12, and a large `success` `Button`, "Continue".
+- **On a short screen** it doesn't fit: the drawing takes about 770 of the 812. Drop the preview first, then let the rest scroll. (**Proposal**)
+
+The preview needs a sample photo bundled with the app, which doesn't exist. Until there's one with a clear licence, it shows a card without a photo. Never use a photo from someone's session.
+
+**Open:** the text says friends see your sessions "in the same colors as your calendar". It doesn't say outright that this includes blackouts. The recommendation is to add a sentence; Petr hasn't decided.
+
+### 8.11 What doesn't exist yet
+
+| Piece | Needed                                                                                                                                                                                                                                                                                |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E     | `photoScrim` and `photoScaleTrack` in both themes; the number block; the swipe in place; the local mark of what you've seen; the person icon                                                                                                                                          |
+| F     | The viewer; a way to report a session. `PROFILE_REPORT_USER` carries a person and, optionally, one photo's path, and there's no reason that fits a session. It needs a session id in the route and the request, so it needs kiroku-api as well. Until then the row reports the person |
+| G     | The two-choice control; the sample photo                                                                                                                                                                                                                                              |
+| All   | The texts below, in both languages                                                                                                                                                                                                                                                    |
+
+### 8.12 Texts
+
+Mostly new strings. These exist and can be reused: "You" (`common.you`), "Continue" (`common.continue`), "Live" (`homeScreen.feed.live`), "Add friends" (`socialScreen.addFriends`), the breakdown title and the relative days.
+
+| Where                  | English                                                                                                                                                             | Czech                                                                                                                                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Heading                | You and your friends                                                                                                                                                | Vy a vaši přátelé                                                                                                                                                            |
+| Own card               | You                                                                                                                                                                 | Vy                                                                                                                                                                           |
+| Beside the number      | unit (1), units                                                                                                                                                     | jednotka (1), jednotky (2 to 4 and any fraction), jednotek (the rest)                                                                                                        |
+| Live duration          | 1h 10m so far                                                                                                                                                       | zatím 1h 10m                                                                                                                                                                 |
+| Private label          | Only you                                                                                                                                                            | Jen vy                                                                                                                                                                       |
+| Caption                | more                                                                                                                                                                | více                                                                                                                                                                         |
+| Chip                   | 3 new, 20+ new                                                                                                                                                      | 1 nová, 3 nové, 5 nových, 20+ nových                                                                                                                                         |
+| Floating button        | 3 new from friends                                                                                                                                                  | 1 nová od přátel, 3 nové od přátel, 5 nových od přátel                                                                                                                       |
+| Viewer                 | 1 of 3                                                                                                                                                              | 1 z 3                                                                                                                                                                        |
+| Menu, yours            | Make private / Only you will see this session                                                                                                                       | Nastavit jako soukromou / Tuto relaci uvidíte jen vy                                                                                                                         |
+| Menu, yours, private   | Show to friends (**proposal**)                                                                                                                                      | Ukázat přátelům (**proposal**)                                                                                                                                               |
+| Menu, yours            | Edit session; Add photos                                                                                                                                            | Upravit relaci; Přidat fotografie                                                                                                                                            |
+| Menu, a friend's       | Open Marek's profile                                                                                                                                                | Otevřít profil (Marek)                                                                                                                                                       |
+| Menu and page          | Report this session                                                                                                                                                 | Nahlásit tuto relaci                                                                                                                                                         |
+| No friends             | Your friends' sessions go here too / Add the people you go out with. / Add friends                                                                                  | Relace vašich přátel se ukážou tady / Přidejte si ty, se kterými chodíte ven. / Přidat přátele                                                                               |
+| End of the list        | That's every session from you and your friends. / Back to the top                                                                                                   | To jsou všechny relace, vaše i vašich přátel. / Zpět nahoru                                                                                                                  |
+| One-time: title        | Your friends see your sessions, and you see theirs                                                                                                                  | Přátelé uvidí vaše relace a vy zase jejich                                                                                                                                   |
+| One-time: text         | They show up on Home, right under your calendar. Friends see your units, drinks, photos and caption, in the same colors as your calendar. Your notes stay with you. | Najdete je na domovské obrazovce hned pod kalendářem. Přátelé uvidí jednotky, drinky, fotografie a popisek, ve stejných barvách jako v kalendáři. Poznámky zůstanou jen vám. |
+| One-time: question     | Who sees your new sessions?                                                                                                                                         | Kdo uvidí vaše nové relace?                                                                                                                                                  |
+| One-time: first choice | Friends / Each new session shows up for your friends                                                                                                                | Přátelé / Každá nová relace se ukáže přátelům                                                                                                                                |
+| One-time: second       | Only you / New sessions start out private                                                                                                                           | Jen vy / Nové relace budou soukromé                                                                                                                                          |
+| One-time: last line    | Sessions you already have stay as they are. You can change this in Settings, or on a single session.                                                                | Relace, které už máte, se nezmění. Volbu můžete upravit v Nastavení nebo u jednotlivé relace.                                                                                |
+
+The Czech string of the live card (`homeScreen.liveSessionCard.units`) says "jednotek" after a fraction, so it isn't a model for the new one.
