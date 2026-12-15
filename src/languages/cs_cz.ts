@@ -461,6 +461,9 @@ export default {
     removePrompt:
       'Odebrat tuto fotografii z relace? Tuto akci nelze vzít zpět.',
     report: 'Nahlásit tuto fotografii',
+    viewer: {
+      count: ({index, count}: SessionPhotoParams) => `${index} z ${count}`,
+    },
     error: {
       load: 'Fotografie této relace se nepodařilo načíst.',
     },

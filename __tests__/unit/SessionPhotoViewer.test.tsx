@@ -1,0 +1,327 @@
+/* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
+
+/**
+ * The full-screen photo viewer (docs/session-feed.md, 8.8). What this pins
+ * down: it opens at the photo it was given and counts "2 of 3", with no count
+ * for a single photo; its "..." removes the user's own photo after the usual
+ * confirmation, and reports a friend's, closing first so the report screen
+ * isn't left under it; it closes once its last photo is gone; and it draws the
+ * number it was handed on the photo, never one of its own.
+ */
+import React from 'react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
+import SessionPhotoViewer from '@components/SessionPhotoViewer';
+import type {SessionPhotoViewerPhoto} from '@components/SessionPhotoViewer';
+import type {SessionNumberBlockProps} from '@components/SessionNumberBlock';
+import Navigation from '@libs/Navigation/Navigation';
+import type {SessionNumbers} from '@libs/SessionNumbers';
+import * as SessionPhotoActions from '@userActions/SessionPhoto';
+import ROUTES from '@src/ROUTES';
+
+// The stage animates on the UI thread, which a test doesn't have.
+jest.mock('react-native-worklets', () =>
+  jest.requireActual<object>('react-native-worklets/lib/module/mock'),
+);
+
+jest.mock('@hooks/useThemeStyles', () => ({
+  __esModule: true,
+  default: () =>
+    new Proxy(
+      {},
+      {
+        get: (_target, key) =>
+          typeof key === 'string' && key.startsWith('Symbol') ? undefined : {},
+      },
+    ),
+}));
+
+jest.mock('@hooks/useTheme', () => ({
+  __esModule: true,
+  default: () => ({white: '#FFFFFF', icon: '#999999'}),
+}));
+
+jest.mock('@hooks/useLocalize', () => ({
+  __esModule: true,
+  default: () => ({
+    translate: (key: string, params?: Record<string, unknown>) =>
+      params ? `${key}:${JSON.stringify(params)}` : key,
+  }),
+}));
+
+jest.mock('@hooks/useSafeAreaInsets', () => ({
+  __esModule: true,
+  default: () => ({top: 0, bottom: 0, left: 0, right: 0}),
+}));
+
+jest.mock('@userActions/SessionPhoto', () => ({
+  deleteSessionPhoto: jest.fn(),
+}));
+
+jest.mock('@libs/Navigation/Navigation', () => ({
+  __esModule: true,
+  default: {navigate: jest.fn()},
+}));
+
+jest.mock('@components/CustomStatusBarAndBackground', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
+jest.mock('@components/Icon', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
+jest.mock('expo-image', () => ({Image: () => null}));
+
+const mockNumberBlock = jest.fn((props: SessionNumberBlockProps) => {
+  // The props are what's checked; the block itself has its own tests.
+  return props.numbers ? null : null;
+});
+jest.mock('@components/SessionNumberBlock', () => ({
+  __esModule: true,
+  default: (props: SessionNumberBlockProps) => mockNumberBlock(props),
+}));
+
+type TouchableProps = {
+  onPress?: () => void;
+  testID?: string;
+  accessibilityLabel?: string;
+  accessibilityRole?: string;
+  children?: React.ReactNode;
+};
+
+jest.mock('@components/Pressable', () => {
+  const {TouchableOpacity} = require('react-native') as {
+    TouchableOpacity: React.ComponentType<TouchableProps>;
+  };
+  return {
+    __esModule: true,
+    PressableWithFeedback: ({
+      onPress,
+      testID,
+      accessibilityLabel,
+      children,
+    }: TouchableProps) => (
+      <TouchableOpacity
+        accessibilityRole="button"
+        onPress={onPress}
+        testID={testID}
+        accessibilityLabel={accessibilityLabel}>
+        {children}
+      </TouchableOpacity>
+    ),
+  };
+});
+
+// The real menu is a modal; here it lists its items while open, and runs the
+// chosen one the way the real one does once it has closed.
+jest.mock('@components/PopoverMenu', () => {
+  const {TouchableOpacity, Text, View} = require('react-native') as {
+    TouchableOpacity: React.ComponentType<TouchableProps>;
+    Text: React.ComponentType<{children?: React.ReactNode}>;
+    View: React.ComponentType<{children?: React.ReactNode; testID?: string}>;
+  };
+  return {
+    __esModule: true,
+    default: ({
+      isVisible,
+      menuItems,
+      onItemSelected,
+    }: {
+      isVisible: boolean;
+      menuItems: Array<{text: string; onSelected?: () => void}>;
+      onItemSelected: (
+        item: {text: string; onSelected?: () => void},
+        index: number,
+      ) => void;
+    }) =>
+      isVisible ? (
+        <View testID="viewer-menu">
+          {menuItems.map((item, index) => (
+            <TouchableOpacity
+              key={item.text}
+              accessibilityRole="button"
+              onPress={() => {
+                onItemSelected(item, index);
+                item.onSelected?.();
+              }}>
+              <Text>{item.text}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : null,
+  };
+});
+
+jest.mock('@components/ConfirmModal', () => {
+  const {TouchableOpacity, Text} = require('react-native') as {
+    TouchableOpacity: React.ComponentType<TouchableProps>;
+    Text: React.ComponentType<{children?: React.ReactNode}>;
+  };
+  return {
+    __esModule: true,
+    default: ({
+      isVisible,
+      onConfirm,
+    }: {
+      isVisible: boolean;
+      onConfirm: () => void;
+    }) =>
+      isVisible ? (
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={onConfirm}
+          testID="confirm-removal">
+          <Text>confirm</Text>
+        </TouchableOpacity>
+      ) : null,
+  };
+});
+
+const mockedNavigation = jest.mocked(Navigation);
+const mockedPhotoActions = jest.mocked(SessionPhotoActions);
+
+const NUMBERS: SessionNumbers = {
+  units: 4.5,
+  unitsStep: 1,
+  unitsColor: '#FFDD00',
+  isBlackout: false,
+  isLive: false,
+  durationMs: 3_600_000,
+  drinkCounts: [{key: 'beer', count: 3}],
+};
+
+function photo(id: string): SessionPhotoViewerPhoto {
+  return {id, path: `photos/${id}.jpg`, w: 800, h: 600, url: `https://u/${id}`};
+}
+
+const THREE_PHOTOS = [photo('p1'), photo('p2'), photo('p3')];
+
+function renderViewer(
+  props: Partial<React.ComponentProps<typeof SessionPhotoViewer>> = {},
+) {
+  const onClose = jest.fn();
+  const utils = render(
+    <SessionPhotoViewer
+      photos={THREE_PHOTOS}
+      initialIndex={0}
+      sessionId="s1"
+      numbers={NUMBERS}
+      onClose={onClose}
+      // eslint-disable-next-line react/jsx-props-no-spreading
+      {...props}
+    />,
+  );
+  return {...utils, onClose};
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+});
+
+describe('opening', () => {
+  it('opens at the photo it was given and counts it', () => {
+    renderViewer({initialIndex: 1});
+
+    expect(
+      screen.getByTestId('session-photo-viewer-count').props.children,
+    ).toBe('sessionPhotos.viewer.count:{"index":2,"count":3}');
+  });
+
+  it('shows no count for a single photo', () => {
+    renderViewer({photos: [photo('p1')]});
+
+    expect(screen.queryByTestId('session-photo-viewer-count')).toBeNull();
+  });
+
+  it('turns to the next photo for a screen reader', async () => {
+    renderViewer();
+
+    fireEvent(
+      screen.getByTestId('session-photo-viewer-stage'),
+      'accessibilityAction',
+      {nativeEvent: {actionName: 'increment'}},
+    );
+
+    // The count follows once the slide has finished.
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('session-photo-viewer-count').props.children,
+      ).toBe('sessionPhotos.viewer.count:{"index":2,"count":3}'),
+    );
+  });
+
+  it('draws the number it was handed, on the photo', () => {
+    renderViewer();
+
+    expect(mockNumberBlock).toHaveBeenCalledWith(
+      expect.objectContaining({numbers: NUMBERS, isOnPhoto: true}),
+    );
+  });
+
+  it('closes from the close button', () => {
+    const {onClose} = renderViewer();
+
+    fireEvent.press(screen.getByTestId('session-photo-viewer-close'));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the menu on your own photo', () => {
+  it('removes the photo on screen after the confirmation', () => {
+    renderViewer({initialIndex: 2});
+
+    fireEvent.press(screen.getByTestId('session-photo-viewer-more'));
+    expect(screen.queryByText('sessionPhotos.report')).toBeNull();
+    fireEvent.press(screen.getByText('sessionPhotos.remove'));
+    expect(mockedPhotoActions.deleteSessionPhoto).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId('confirm-removal'));
+
+    expect(mockedPhotoActions.deleteSessionPhoto).toHaveBeenCalledWith(
+      's1',
+      'p3',
+    );
+  });
+
+  it('closes once the last photo is gone', () => {
+    const {onClose, rerender} = renderViewer({photos: [photo('p1')]});
+
+    rerender(
+      <SessionPhotoViewer
+        photos={[]}
+        initialIndex={0}
+        sessionId="s1"
+        numbers={NUMBERS}
+        onClose={onClose}
+      />,
+    );
+
+    expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe("the menu on a friend's photo", () => {
+  it('reports the photo on screen, closing the viewer first', () => {
+    const {onClose} = renderViewer({initialIndex: 1, ownerID: 'friend'});
+
+    fireEvent.press(screen.getByTestId('session-photo-viewer-more'));
+    expect(screen.queryByText('sessionPhotos.remove')).toBeNull();
+    fireEvent.press(screen.getByText('sessionPhotos.report'));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(mockedNavigation.navigate).toHaveBeenCalledWith(
+      ROUTES.PROFILE_REPORT_USER.getRoute('friend', 'photos/p2.jpg'),
+    );
+    expect(onClose.mock.invocationCallOrder[0]).toBeLessThan(
+      mockedNavigation.navigate.mock.invocationCallOrder[0],
+    );
+    expect(mockedPhotoActions.deleteSessionPhoto).not.toHaveBeenCalled();
+  });
+});
