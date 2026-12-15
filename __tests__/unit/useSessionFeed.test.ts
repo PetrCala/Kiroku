@@ -288,15 +288,57 @@ describe('useSessionFeed, with friends', () => {
     });
     expect(ids(result)).toEqual(['o2', 'o1']);
     expect(mockedFriendFetch).toHaveBeenCalledTimes(1);
+    // Not the end: theirs are still to come.
+    expect(result.current.hasMore).toBe(true);
+    expect(result.current.isLoadingMore).toBe(false);
 
-    // Coming back online reads them after all.
+    // Yours stay while friends are asked for again.
     const again = deferFriendPage();
+    let read = Promise.resolve();
+    act(() => {
+      read = result.current.refresh();
+    });
+    expect(ids(result)).toEqual(['o2', 'o1']);
     await act(async () => {
-      const read = result.current.refresh();
       again.resolve({nextCursor: null});
       await read;
     });
     expect(mockedFriendFetch).toHaveBeenCalledTimes(2);
+    expect(result.current.hasMore).toBe(false);
+  });
+
+  it('asks for friends again at the end of your own sessions', async () => {
+    setOnyx({sessions, loadedFrom: 0});
+    const page = deferFriendPage();
+    const {result} = render();
+    await act(async () => {
+      page.reject(new Error('network'));
+    });
+
+    const again = deferFriendPage();
+    act(() => result.current.loadMore());
+    expect(mockedFriendFetch).toHaveBeenCalledTimes(2);
+    expect(result.current.isLoadingMore).toBe(true);
+    await act(async () => {
+      again.reject(new Error('network'));
+    });
+    expect(mockedFriendFetch).toHaveBeenCalledTimes(2);
+    expect(result.current.isLoadingMore).toBe(false);
+  });
+
+  it('shows stored friends when none of your own are there and cannot be read', async () => {
+    setOnyx({sessions: {}, anns});
+    const friendPage = deferFriendPage();
+    const ownPage = deferOwnPage();
+    const {result} = render();
+    await act(async () => {
+      const read = result.current.refresh();
+      friendPage.resolve(undefined);
+      ownPage.resolve(undefined);
+      await read;
+    });
+    expect(ids(result)).toEqual(['f1']);
+    expect(result.current.hasMore).toBe(true);
   });
 
   it('runs one request at a time, and shares a refresh that is waiting', async () => {

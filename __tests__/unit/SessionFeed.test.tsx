@@ -359,6 +359,12 @@ describe('the end of the list', () => {
     expect(screen.getByTestId('session-feed-empty')).toBeTruthy();
     expect(screen.queryByText('homeScreen.feed.end')).toBeNull();
   });
+
+  it('is that line too when nothing could be read', () => {
+    setFeed({items: [], friendItems: [], hasMore: true});
+    render(feed());
+    expect(screen.getByTestId('session-feed-empty')).toBeTruthy();
+  });
 });
 
 describe('reading friends again', () => {

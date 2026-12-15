@@ -238,9 +238,6 @@ function SessionFeed({
         </View>
       );
     }
-    if (hasMore) {
-      return null;
-    }
     if (items.length === 0) {
       return (
         <Text
@@ -249,6 +246,9 @@ function SessionFeed({
           {translate('homeScreen.feed.empty')}
         </Text>
       );
+    }
+    if (hasMore) {
+      return null;
     }
     return (
       <View style={styles.sessionFeedEnd} testID="session-feed-end">
