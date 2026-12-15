@@ -79,6 +79,10 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | calendar                       | **kalendář**                                                                        |                            |
 | profile                        | **profil**                                                                          |                            |
 | profile picture / photo        | **profilový obrázek** (acc. "vybrat profilový obrázek")                             | profilová fotografie       |
+| session photo                  | **fotografie** (acc. sg "fotografii", gen pl "fotografií")                          | fotka, snímek              |
+| take photo (action)            | **vyfotit**                                                                         | pořídit snímek             |
+| photo library                  | **galerie** ("vybrat z galerie")                                                    | knihovna                   |
+| upload (a photo)               | **nahrát / nahrávat**                                                               | uploadovat                 |
 | friend / friends               | **přítel / přátelé**                                                                |                            |
 | friend request                 | **žádost o přátelství** (short: "žádost")                                           |                            |
 | notification / notifications   | **oznámení** (neuter, same in sg and pl)                                            | notifikace, upozornění     |

@@ -180,18 +180,24 @@ function resendUnsyncedSessionWrites(): void {
     count: entries.length,
   });
   entries.forEach(entry => {
+    // Parked in an earlier run: its photos are as old as the park.
+    const session = withCachedPhotos(
+      entry.userID,
+      entry.sessionId,
+      entry.session,
+    );
     API.write(
       WRITE_COMMANDS.UPDATE_SESSION,
       {
         sessionId: entry.sessionId,
-        session: entry.session,
+        session,
         sessionIsLive: entry.sessionIsLive,
       },
       {
         optimisticData: cachedSessionReplace(
           entry.userID,
           entry.sessionId,
-          entry.session,
+          session,
         ),
         successData: [
           {
@@ -229,6 +235,35 @@ Onyx.connect({
     cachedSessions = value ?? undefined;
   },
 });
+
+/**
+ * The session with the photo records the cached snapshot holds for it.
+ *
+ * Photos have their own write path: the image finalize step adds one and
+ * `deleteSessionPhoto` removes one, and both land in the cached snapshot,
+ * never in an editing buffer. A whole-session upsert (`UPDATE_SESSION`)
+ * replaces the stored session, `photos` included, so one built from a buffer
+ * would wipe every photo added since the buffer was filled, or bring back one
+ * that was removed. Every such write takes `photos` from the snapshot. A
+ * session the snapshot doesn't hold keeps its own.
+ */
+function withCachedPhotos(
+  userID: UserID | undefined,
+  sessionId: DrinkingSessionId,
+  session: DrinkingSession,
+): DrinkingSession {
+  const cached = userID ? cachedSessions?.[userID]?.[sessionId] : undefined;
+  if (!cached) {
+    return session;
+  }
+  const withPhotos: DrinkingSession = {...session};
+  if (cached.photos) {
+    withPhotos.photos = cached.photos;
+  } else {
+    delete withPhotos.photos;
+  }
+  return withPhotos;
+}
 
 /**
  * Optimistic `merge cachedDrinkingSessions { [uid]: { [sessionId]: session } }`,
@@ -527,17 +562,24 @@ function maybeResumeLiveSessionPersist(): void {
  * live status for cross-device visibility.
  */
 function flushLiveSessionPersist(): void {
-  const session = ongoingSessionData;
-  if (!session?.ongoing || !session.id) {
+  const buffered = ongoingSessionData;
+  if (!buffered?.ongoing || !buffered.id) {
     return;
   }
+  // The buffer never holds photos added while the session runs, and this
+  // write replaces the stored session whole.
+  const session = withCachedPhotos(
+    getFirebaseAuth().currentUser?.uid,
+    buffered.id,
+    buffered,
+  );
   // Stamp how far this flush covers the local edits: `enqueuedAt` synchronously
   // (the request now exists in the persisted queue, so a restart must not
   // re-enqueue these edits), `syncedAt` via successData (only a successful
   // response proves the server, and therefore any future snapshot, has them).
   const sync = ongoingSessionSync;
   const coversEditedAt =
-    sync?.sessionId === session.id ? sync.editedAt : undefined;
+    sync?.sessionId === buffered.id ? sync.editedAt : undefined;
   if (sync && coversEditedAt !== undefined) {
     ongoingSessionSync = {...sync, enqueuedAt: coversEditedAt};
     Onyx.merge(ONYXKEYS.ONGOING_SESSION_SYNC, {enqueuedAt: coversEditedAt});
@@ -545,12 +587,12 @@ function flushLiveSessionPersist(): void {
   API.write(
     WRITE_COMMANDS.UPDATE_SESSION,
     {
-      sessionId: session.id,
+      sessionId: buffered.id,
       session,
       sessionIsLive: true,
     },
     coversEditedAt === undefined
-      ? {successData: [sessionWriteAckData(session.id)]}
+      ? {successData: [sessionWriteAckData(buffered.id)]}
       : {
           successData: [
             {
@@ -558,7 +600,7 @@ function flushLiveSessionPersist(): void {
               key: ONYXKEYS.ONGOING_SESSION_SYNC,
               value: {syncedAt: coversEditedAt},
             },
-            sessionWriteAckData(session.id),
+            sessionWriteAckData(buffered.id),
           ],
           // Applied only if the request queue permanently drops this request
           // (a deterministic server rejection; transient
@@ -948,6 +990,27 @@ function hasQueuedSessionOps(sessionId: DrinkingSessionId): boolean {
   );
 }
 
+/**
+ * Send the live session again once a photo of it is stored on the server.
+ *
+ * Only a session on the snapshot path needs it. Its persist replaces the
+ * stored session whole, so a persist built before the photo reached the cached
+ * snapshot, but delivered after the server stored the photo, wipes it. A fresh
+ * persist queued behind that one carries the photo back. An op-path session
+ * never writes whole, so it has nothing to repair.
+ */
+function resyncLiveSessionAfterPhotoUpload(sessionId: DrinkingSessionId): void {
+  const buffered = ongoingSessionData;
+  if (
+    !buffered?.ongoing ||
+    buffered.id !== sessionId ||
+    shouldUseSessionOps(buffered)
+  ) {
+    return;
+  }
+  scheduleLiveSessionPersist();
+}
+
 /** Start a live drinking session
  *
  * Assume that if a session is ongoing, it is a live session and its data is stored in the local database.
@@ -1144,13 +1207,18 @@ async function saveDrinkingSessionData(
     clearLiveSessionSyncState();
   }
 
-  if (shouldUseSessionOps(newSessionData)) {
-    saveSessionThroughOps(userID, newSessionData, sessionKey, !!sessionIsLive);
+  // The session comes from an editing buffer, which never holds the photos
+  // added or removed while it was open. Both paths below put this copy in the
+  // cached snapshot, and the snapshot path also sends it as the whole session.
+  const sessionData = withCachedPhotos(userID, sessionKey, newSessionData);
+
+  if (shouldUseSessionOps(sessionData)) {
+    saveSessionThroughOps(userID, sessionData, sessionKey, !!sessionIsLive);
     await Onyx.set(onyxKey, null);
     return;
   }
 
-  const sessionToPersist = withSessionTimeParts(newSessionData);
+  const sessionToPersist = withSessionTimeParts(sessionData);
   // The server upserts the session, owns the `earliest_session_at` floor
   // (recomputing it when an edit moves the previously-earliest session later),
   // and — when `sessionIsLive` — updates the user's live status. The optimistic
@@ -1713,7 +1781,7 @@ function updateSessionName(
     Log.warn('updateSessionName: no signed-in user to rename the session for');
     return;
   }
-  const renamed: DrinkingSession = {...session, name};
+  const renamed = withCachedPhotos(userID, sessionId, {...session, name});
   API.write(
     WRITE_COMMANDS.UPDATE_SESSION,
     {
@@ -1779,7 +1847,10 @@ function updateSessionVisibility(
     Log.warn('updateSessionVisibility: no signed-in user to update it for');
     return;
   }
-  const updated: DrinkingSession = {...session, visibility};
+  const updated = withCachedPhotos(userID, sessionId, {
+    ...session,
+    visibility,
+  });
   API.write(
     WRITE_COMMANDS.UPDATE_SESSION,
     {
@@ -2108,6 +2179,7 @@ export {
   navigateToOngoingSessionScreen,
   removeDrinkingSessionData,
   resendUnsyncedSessionWrites,
+  resyncLiveSessionAfterPhotoUpload,
   saveDrinkingSessionData,
   setIsCreatingNewSession,
   startLiveDrinkingSession,

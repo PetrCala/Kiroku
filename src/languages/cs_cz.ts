@@ -37,8 +37,10 @@ import type {
   DrinkingNowCountParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
+  SessionPhotoCountParams,
   SessionPhotoLimitParams,
   SessionPhotoParams,
+  SessionPhotoUploadParams,
   SessionStartTimeParams,
   SessionWindowIdParams,
   StatsDrillDownTitleParams,
@@ -441,6 +443,21 @@ export default {
       `Fotografie ${index} z ${count}`,
     limitReached: ({limit}: SessionPhotoLimitParams) =>
       `Relace může obsahovat ${limit} fotografií.`,
+    takePhoto: 'Vyfotit',
+    chooseFromLibrary: 'Vybrat z galerie',
+    emptyInvite: 'Přidejte fotografii z večera.',
+    uploadingPhoto: ({percent}: SessionPhotoUploadParams) =>
+      `Nahrávám fotografii, ${percent} %`,
+    waitingPhoto: 'Fotografie čeká na nahrání',
+    retryUpload: 'Zkusit fotografii nahrát znovu',
+    discardUpload: 'Fotografii nenahrávat',
+    uploadFailed: ({count}: SessionPhotoCountParams) =>
+      count === 1
+        ? 'Fotografii se nepodařilo nahrát. Klepnutím to zkusíte znovu.'
+        : 'Některé fotografie se nepodařilo nahrát. Klepnutím na některou to zkusíte znovu.',
+    skipped: ({limit}: SessionPhotoLimitParams) =>
+      `Některé fotografie se nevešly. Relace může obsahovat ${limit} fotografií.`,
+    offline: 'Jste offline. Fotografie potřebují připojení.',
     remove: 'Odebrat tuto fotografii',
     removePrompt:
       'Odebrat tuto fotografii z relace? Tuto akci nelze vzít zpět.',

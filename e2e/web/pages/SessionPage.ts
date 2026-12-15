@@ -71,7 +71,7 @@ export class SessionPage {
     return this.page.getByTestId(/^session-drink-/);
   }
 
-  // The photo gallery's add action (`UploadImage` with the session kind).
+  // The photo gallery's add tile (`SessionPhotoGallery`).
   addPhotoButton(): Locator {
     return this.page.getByTestId('session-add-photo');
   }

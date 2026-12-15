@@ -1019,3 +1019,126 @@ describe('Sessions v2 schema flag', () => {
     expect(Onyx.merge).not.toHaveBeenCalled();
   });
 });
+
+describe('photos come from the cached snapshot, never the buffer', () => {
+  // The image finalize step writes a photo to the cached snapshot alone, and a
+  // whole-session upsert replaces the stored session, photos included. These
+  // pin the upserts to the snapshot's photos so neither wipes nor revives one.
+  const PHOTO = {
+    path: 'session-photos/uid-me/s1/p1.jpg',
+    w: 1080,
+    h: 720,
+    added_at: 5_000,
+    added_by: 'uid-me',
+  };
+
+  afterEach(() => {
+    driveOnyx(ONYXKEYS.CACHED_DRINKING_SESSIONS, null);
+  });
+
+  it('sends a photo added during the session with the next live persist', () => {
+    const session = makeOngoing('s1');
+    routeTo(ONYXKEYS.ONGOING_SESSION_DATA, session);
+    driveOnyx(ONYXKEYS.ONGOING_SESSION_DATA, session);
+    driveOnyx(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      'uid-me': {s1: {...session, photos: {p1: PHOTO}}},
+    });
+
+    tap();
+    runLivePersistDebounce();
+
+    expect(liveUpdateCalls()).toHaveLength(1);
+    expect(sessionOf(liveUpdateCalls()[0])?.photos).toEqual({p1: PHOTO});
+  });
+
+  it('keeps a removed photo out of the live persist', () => {
+    // The buffer adopted the photo before it was removed from the snapshot.
+    const session = {...makeOngoing('s1'), photos: {p1: PHOTO}};
+    routeTo(ONYXKEYS.ONGOING_SESSION_DATA, session);
+    driveOnyx(ONYXKEYS.ONGOING_SESSION_DATA, session);
+    driveOnyx(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      'uid-me': {s1: makeOngoing('s1')},
+    });
+
+    tap();
+    runLivePersistDebounce();
+
+    expect(sessionOf(liveUpdateCalls()[0])).not.toHaveProperty('photos');
+  });
+
+  it('saves the snapshot photos with the session when it ends', async () => {
+    const session = makeOngoing('s1');
+    routeTo(ONYXKEYS.ONGOING_SESSION_DATA, session);
+    driveOnyx(ONYXKEYS.ONGOING_SESSION_DATA, session);
+    driveOnyx(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      uid: {s1: {...session, photos: {p1: PHOTO}}},
+    });
+
+    await DS.saveDrinkingSessionData(
+      'uid',
+      {...session, ongoing: false},
+      's1',
+      ONYXKEYS.ONGOING_SESSION_DATA,
+      true,
+    );
+
+    const call = liveUpdateCalls()[0];
+    expect(sessionOf(call)?.photos).toEqual({p1: PHOTO});
+    // The clean replace of the cached copy keeps them too, so the summary
+    // the user lands on still shows the photos.
+    const onyxData = call[2] as {
+      optimisticData?: Array<{
+        key: string;
+        value: Record<string, Record<string, DrinkingSession | null>>;
+      }>;
+    };
+    const cachedCopies = (onyxData.optimisticData ?? [])
+      .filter(update => update.key === ONYXKEYS.CACHED_DRINKING_SESSIONS)
+      .map(update => update.value.uid?.s1)
+      .filter(Boolean);
+    expect(cachedCopies).toEqual([
+      expect.objectContaining({photos: {p1: PHOTO}}),
+    ]);
+  });
+
+  it('leaves the photos of a session the snapshot does not hold alone', async () => {
+    const session = {
+      ...makeOngoing('s1'),
+      type: CONST.SESSION.TYPES.EDIT,
+      ongoing: false,
+      photos: {p1: PHOTO},
+    };
+
+    await DS.saveDrinkingSessionData(
+      'uid',
+      session,
+      's1',
+      ONYXKEYS.EDIT_SESSION_DATA,
+      false,
+    );
+
+    expect(sessionOf(liveUpdateCalls()[0])?.photos).toEqual({p1: PHOTO});
+  });
+
+  it('sends the live session again once a photo of it is stored', () => {
+    const session = makeOngoing('s1');
+    routeTo(ONYXKEYS.ONGOING_SESSION_DATA, session);
+    driveOnyx(ONYXKEYS.ONGOING_SESSION_DATA, session);
+
+    DS.resyncLiveSessionAfterPhotoUpload('s1');
+    runLivePersistDebounce();
+
+    expect(liveUpdateCalls()).toHaveLength(1);
+  });
+
+  it('does not resend for a photo on another session', () => {
+    const session = makeOngoing('s1');
+    routeTo(ONYXKEYS.ONGOING_SESSION_DATA, session);
+    driveOnyx(ONYXKEYS.ONGOING_SESSION_DATA, session);
+
+    DS.resyncLiveSessionAfterPhotoUpload('s2');
+    runLivePersistDebounce();
+
+    expect(liveUpdateCalls()).toHaveLength(0);
+  });
+});
