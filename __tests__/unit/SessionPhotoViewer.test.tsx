@@ -5,8 +5,9 @@
  * down: it opens at the photo it was given and counts "2 of 3", with no count
  * for a single photo; its "..." removes the user's own photo after the usual
  * confirmation, and reports a friend's, closing first so the report screen
- * isn't left under it; it closes once its last photo is gone; and it draws the
- * number it was handed on the photo, never one of its own.
+ * isn't left under it; it closes once its last photo is gone; it draws the
+ * number it was handed on the photo, never one of its own; and a photo that
+ * can't load says so and gets another try with a fresh url.
  */
 import React from 'react';
 import {
@@ -79,7 +80,20 @@ jest.mock('@components/Icon', () => ({
   default: () => null,
 }));
 
-jest.mock('expo-image', () => ({Image: () => null}));
+jest.mock('expo-image', () => {
+  const {View} = require('react-native') as {
+    View: React.ComponentType<Record<string, unknown>>;
+  };
+  return {
+    Image: ({
+      source,
+      onError,
+    }: {
+      source: {uri: string};
+      onError?: () => void;
+    }) => <View testID={`image-${source.uri}`} onError={onError} />,
+  };
+});
 
 // The props are what's checked; the block itself has its own tests.
 const mockNumberBlock = jest.fn<null, [SessionNumberBlockProps]>(() => null);
@@ -325,5 +339,37 @@ describe("the menu on a friend's photo", () => {
       mockedNavigation.navigate.mock.invocationCallOrder[0],
     );
     expect(mockedPhotoActions.deleteSessionPhoto).not.toHaveBeenCalled();
+  });
+});
+
+describe('a photo that cannot load', () => {
+  it('says so, asks for a fresh url, and tries that one', () => {
+    const onPhotoLoadError = jest.fn();
+    const viewer = (photos: SessionPhotoViewerPhoto[]) => (
+      <SessionPhotoViewer
+        photos={photos}
+        initialIndex={0}
+        sessionId="s1"
+        numbers={NUMBERS}
+        onPhotoLoadError={onPhotoLoadError}
+        onClose={jest.fn()}
+      />
+    );
+    const {rerender} = render(viewer(THREE_PHOTOS));
+    expect(screen.queryByTestId('session-photo-viewer-failed')).toBeNull();
+
+    fireEvent(screen.getByTestId('image-https://u/p1'), 'error');
+    expect(screen.getByTestId('session-photo-viewer-failed')).toBeTruthy();
+    expect(onPhotoLoadError).toHaveBeenCalledWith('p1');
+
+    rerender(
+      viewer([
+        {...photo('p1'), url: 'https://u/p1-fresh'},
+        photo('p2'),
+        photo('p3'),
+      ]),
+    );
+    expect(screen.queryByTestId('session-photo-viewer-failed')).toBeNull();
+    expect(screen.getByTestId('image-https://u/p1-fresh')).toBeTruthy();
   });
 });
