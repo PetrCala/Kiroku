@@ -77,9 +77,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     height: '100%',
   },
+  // The stage takes every touch. A photo that took them would start the
+  // browser's own image drag, which cancels the gesture.
   page: {
     alignItems: 'center',
     justifyContent: 'center',
+    pointerEvents: 'none',
   },
   loading: {
     ...StyleSheet.absoluteFillObject,
@@ -264,6 +267,8 @@ function SessionPhotoViewerStage({
   const startFocalY = useSharedValue(0);
   const panMode = useSharedValue<PanMode>(PAN_MODE.NONE);
   const isPinching = useSharedValue(false);
+  // Whether the drag in progress has been given its job yet.
+  const isPanDecided = useSharedValue(false);
 
   // The photo on screen, the stage's size or the photos changed: line the strip
   // up again and start the new photo unzoomed.
@@ -397,6 +402,7 @@ function SessionPhotoViewerStage({
           dismissY.set(withTiming(0, {duration: SETTLE_MS}));
         }
         panMode.set(PAN_MODE.NONE);
+        isPanDecided.set(true);
         isPinching.set(true);
         startScale.set(scale.get());
         startOffsetX.set(offsetX.get());
@@ -450,24 +456,45 @@ function SessionPhotoViewerStage({
 
         if (isPinching.get()) {
           panMode.set(PAN_MODE.NONE);
+          isPanDecided.set(true);
           return;
         }
-        panMode.set(
-          getPanMode(
-            event.translationX,
-            event.translationY,
-            scale.get(),
-            pageCount.get(),
-          ),
-        );
         startOffsetX.set(offsetX.get());
         startOffsetY.set(offsetY.get());
+        // A browser reports no movement yet when the drag starts. The first
+        // move then decides what the drag does.
+        const hasMoved = event.translationX !== 0 || event.translationY !== 0;
+        isPanDecided.set(hasMoved);
+        panMode.set(
+          hasMoved
+            ? getPanMode(
+                event.translationX,
+                event.translationY,
+                scale.get(),
+                pageCount.get(),
+              )
+            : PAN_MODE.NONE,
+        );
       })
       .onUpdate(event => {
         'worklet';
 
         if (isPinching.get()) {
           return;
+        }
+        if (
+          !isPanDecided.get() &&
+          (event.translationX !== 0 || event.translationY !== 0)
+        ) {
+          isPanDecided.set(true);
+          panMode.set(
+            getPanMode(
+              event.translationX,
+              event.translationY,
+              scale.get(),
+              pageCount.get(),
+            ),
+          );
         }
         const mode = panMode.get();
         if (mode === PAN_MODE.PAGE) {
@@ -585,6 +612,7 @@ function SessionPhotoViewerStage({
     dismissY,
     fittedHeight,
     fittedWidth,
+    isPanDecided,
     isPinching,
     offsetX,
     offsetY,
