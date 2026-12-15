@@ -62,13 +62,13 @@ The full-screen photo viewer (swipe, pinch to zoom, close by dragging down) is n
 
 **Friends' sessions only.** The app already holds your own sessions, offline edits included, and merges them in itself (§4.2). Your own data then has one source and shows up at once.
 
-- `limit`: 1 to 50, default 20.
+- `limit`: 1 to 50, default 20. Anything else is a 400.
 - `before`: the opaque `nextCursor` of the previous page. Omitted for the newest page.
 
 The answer is an Onyx update in the usual envelope:
 
 - `sessionFeed`: `set` on the first page, `merge` on later ones. Replacing the first page is what removes an unfriended person's or a newly private session from a device.
-- `userDataList[ownerUid]`: `profile` and the drawing preferences (§4.4) for each owner on the page.
+- `userDataList[ownerUid]`: `profile` and the drawing preferences (§4.4) for each owner on the page. Preferences go out as `null` and then the value, so they replace what the device had.
 - a `feedPage: {nextCursor: string | null}` sidecar, as `sessionsPage` does today.
 
 ```ts
@@ -112,9 +112,10 @@ Rules the server has to keep:
 - **`schema_version` goes out as stored.** The app reads `entries` only when it's `2`, so without it every v2 session counts zero drinks. It can't be inferred from `entries`, which is missing on a v2 session with nothing logged yet.
 - **Deleted entries are dropped.** A deleted drink stays in `entries` with `deleted: true`, and the app skips it by that flag. The flag isn't on the allowlist, so an entry sent without it would count as a drink again. This needs a test.
 - **Photos come with signed urls**, so a page needs no request per card. They expire as they do today (15 minutes); after that the app asks the existing `GET /v1/images/session-photos`.
-- **Equal start times are common.** Sessions entered afterwards carry only a date, so many share one stamp. The cursor has to break ties (start time, then owner, then session id), and paging must neither skip nor repeat one. This needs a test.
+- **Equal start times are common.** Sessions entered afterwards carry only a date, so many share one stamp. The cursor has to break ties (start time, then session id, then owner), and paging must neither skip nor repeat one. This needs a test.
 - **Read on demand**: one bounded `start_time` query per friend, merged on the server. No precomputed copy per user.
 - A page may come back short after filtering. `nextCursor` alone says whether there's more.
+- **A page may also come back long.** When one friend's read fails, the page goes out without them, and their sessions come with the next page that succeeds. These can be newer than what's already loaded, so the app sorts the whole list and never just appends a page.
 
 ### 4.2 What the app does with it
 
