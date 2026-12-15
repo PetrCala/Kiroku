@@ -308,24 +308,15 @@ describe('adding photos', () => {
     );
 
     expect(screen.queryByTestId('session-add-photo')).toBeNull();
-    expect(screen.queryByTestId('session-photos-empty-invite')).toBeNull();
   });
 });
 
 describe('an empty gallery', () => {
-  it('invites a photo in one line', () => {
+  it('shows only the add tile, with no text', () => {
     render(<SessionPhotoGallery sessionId="s1" photos={undefined} />);
 
-    expect(screen.getByText('sessionPhotos.emptyInvite')).toBeTruthy();
-  });
-
-  it('stops inviting once a photo is on its way', () => {
-    mockedUseUploads.mockReturnValue([
-      upload('u1', CONST.SESSION_PHOTO_UPLOAD.STATUS.WAITING),
-    ]);
-    render(<SessionPhotoGallery sessionId="s1" photos={undefined} />);
-
-    expect(screen.queryByTestId('session-photos-empty-invite')).toBeNull();
+    expect(screen.getByTestId('session-add-photo')).toBeTruthy();
+    expect(screen.queryByTestId('session-photos-status')).toBeNull();
   });
 });
 
@@ -369,7 +360,6 @@ describe('offline', () => {
     render(<SessionPhotoGallery sessionId="s1" photos={undefined} />);
 
     expect(screen.getByText('sessionPhotos.offline')).toBeTruthy();
-    expect(screen.queryByTestId('session-photos-empty-invite')).toBeNull();
 
     fireEvent.press(screen.getByTestId('session-add-photo'));
     fireEvent.press(screen.getByLabelText('sessionPhotos.retryUpload'));

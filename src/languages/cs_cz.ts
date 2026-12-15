@@ -445,7 +445,6 @@ export default {
       `Relace může obsahovat ${limit} fotografií.`,
     takePhoto: 'Vyfotit',
     chooseFromLibrary: 'Vybrat z galerie',
-    emptyInvite: 'Přidejte fotografii z večera.',
     uploadingPhoto: ({percent}: SessionPhotoUploadParams) =>
       `Nahrávám fotografii, ${percent} %`,
     waitingPhoto: 'Fotografie čeká na nahrání',
