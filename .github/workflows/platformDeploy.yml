@@ -47,7 +47,7 @@ jobs:
     # WARNING: getDeployPullRequestList depends on this job name. do not change job name without adjusting that action accordingly
     name: Build and deploy Android
     permissions:
-      contents: write
+      contents: read
       packages: read
       # Signs in to Google Play as fastlane-kiroku through Workload Identity Federation.
       id-token: write
