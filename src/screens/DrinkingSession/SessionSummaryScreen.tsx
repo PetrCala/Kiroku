@@ -13,7 +13,11 @@ import Icon from '@components/Icon';
 import {resolvePalette} from '@libs/SessionColorPalettes';
 import useLocalize from '@hooks/useLocalize';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
-import type {DrinkingSession, DrinkKey} from '@src/types/onyx';
+import type {
+  DrinkingSession,
+  DrinkingSessionId,
+  DrinkKey,
+} from '@src/types/onyx';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useDrinkProfile from '@hooks/useDrinkProfile';
@@ -50,6 +54,9 @@ import SessionPhotoGallery from '@components/SessionPhotoGallery';
 import type {TranslationPaths} from '@src/languages/types';
 import MenuItemGroup from '@components/MenuItemGroup';
 import Switch from '@components/Switch';
+import {useFirebase} from '@context/global/FirebaseContext';
+import useFeatureFlag from '@hooks/useFeatureFlag';
+import FriendSessionSummary from './FriendSessionSummary';
 
 type MenuData = {
   titleKey?: TranslationPaths;
@@ -71,8 +78,29 @@ type SessionSummaryScreenProps = StackScreenProps<
   typeof SCREENS.DRINKING_SESSION.SUMMARY
 >;
 
+/**
+ * A session's page. A friend's session (`ownerID` in the route) gets its own
+ * read-only page while the feed is on; everything else is the user's own.
+ */
 function SessionSummaryScreen({route}: SessionSummaryScreenProps) {
-  const {sessionId} = route.params;
+  const {sessionId, ownerID} = route.params;
+  const {auth} = useFirebase();
+  const isFeedEnabled = useFeatureFlag('SESSION_FEED');
+  const isFriendSession =
+    isFeedEnabled && !!ownerID && ownerID !== auth.currentUser?.uid;
+
+  if (isFriendSession) {
+    return <FriendSessionSummary sessionId={sessionId} ownerID={ownerID} />;
+  }
+  return <OwnSessionSummary sessionId={sessionId} />;
+}
+
+type OwnSessionSummaryProps = {
+  sessionId: DrinkingSessionId;
+};
+
+/** The signed-in user's own session, which they can edit. */
+function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
   const preferences = useCurrentUserPreferences();
   const drinkingSessionData = useCurrentUserDrinkingSessions();
   /** The user's own drink order, the one the live card's quick-add row uses. */

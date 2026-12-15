@@ -104,6 +104,9 @@ type DrinkingSessionNavigatorParamList = {
   };
   [SCREENS.DRINKING_SESSION.SUMMARY]: {
     sessionId: DrinkingSessionId;
+
+    /** A friend's id opens their session read-only. Absent: the user's own. */
+    ownerID?: UserID;
   };
 };
 
