@@ -350,6 +350,84 @@ describe('a session write made while a read is out survives its answer', () => {
     expect(await cachedSession()).toMatchObject({ongoing: false});
   });
 
+  it('SESSION_OPS: a refused op stays rolled back when a read lands while a later op of the save is out', async () => {
+    mockFlags = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: true};
+    await seedLiveSession(liveSessionV2());
+    const heldReads: Answer[] = [];
+    const heldOps: Array<{
+      type: unknown;
+      resolve: Answer;
+      reject: (error: unknown) => void;
+    }> = [];
+    mockXhr.mockImplementation(
+      (command: string, data: Record<string, unknown>) => {
+        if (command === READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS) {
+          return new Promise(resolve => {
+            heldReads.push(resolve);
+          });
+        }
+        if (command === WRITE_COMMANDS.SESSION_OP) {
+          return new Promise((resolve, reject) => {
+            heldOps.push({type: data.type, resolve, reject});
+          });
+        }
+        return Promise.resolve(ok());
+      },
+    );
+
+    const read = DS.openFriendDrinkingSessions(ME, 0);
+    await waitFor(() => heldReads.length > 0);
+
+    // One save, sent as several ops: the note change among them, the end last.
+    await DS.saveDrinkingSessionData(
+      ME,
+      liveSessionV2({ongoing: false, end_time: START + 1000, note: 'done'}),
+      SESSION_ID,
+      ONYXKEYS.ONGOING_SESSION_DATA,
+      true,
+    );
+
+    // Answer the ops in order: the server refuses the note (460), accepts the
+    // rest, and the end is left out.
+    for (let index = 0; ; index++) {
+      // eslint-disable-next-line no-await-in-loop
+      await waitFor(() => heldOps.length > index);
+      const op = heldOps[index];
+      if (op.type === CONST.SESSION_OP.TYPE.END) {
+        break;
+      }
+      if (op.type === CONST.SESSION_OP.TYPE.SET_NOTE) {
+        op.reject(
+          Object.assign(new Error('Permission denied'), {
+            status: String(CONST.HTTP_STATUS.PERMISSION_DENIED),
+          }),
+        );
+      } else {
+        op.resolve(ok());
+      }
+      // eslint-disable-next-line no-await-in-loop
+      await settle();
+    }
+    expect(heldOps.map(op => op.type)).toContain(
+      CONST.SESSION_OP.TYPE.SET_NOTE,
+    );
+    expect(await cachedSession()).toMatchObject({note: '', ongoing: false});
+
+    // The read answers while the end is still out. Its rebase puts the end
+    // back, and nothing else: the refused note stays rolled back.
+    heldReads.at(0)?.(staleHistory(liveSessionV2()));
+    await read;
+    expect(await cachedSession()).toMatchObject({
+      note: '',
+      ongoing: false,
+      end_time: START + 1000,
+    });
+
+    heldOps.at(-1)?.resolve(ok());
+    await waitFor(() => PersistedRequests.getLength() === 0);
+    expect(await cachedSession()).toMatchObject({note: '', ongoing: false});
+  });
+
   it('leaves a read alone once nothing is pending', async () => {
     await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
       [ME]: {[SESSION_ID]: liveSession({ongoing: false})},

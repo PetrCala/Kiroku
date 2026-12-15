@@ -211,6 +211,7 @@ function resendUnsyncedSessionWrites(): void {
             key: ONYXKEYS.UNSYNCED_SESSION_WRITES,
             value: {[entry.sessionId]: null},
           },
+          sessionWriteAckData(entry.sessionId),
         ],
       },
     );
@@ -933,9 +934,8 @@ function sendSessionOps(
   ops: PendingSessionOp[],
   sessionId: DrinkingSessionId,
   apply: PatchApplier,
-  sessionRebaseData: OnyxUpdate[] = [],
 ): void {
-  ops.forEach((op, index) => {
+  ops.forEach(op => {
     // Every op's acknowledgement stamps the session's write ack (see
     // `sessionWriteAckData`), so a snapshot older than this op can be told
     // apart from one that already reflects it.
@@ -943,18 +943,12 @@ function sendSessionOps(
       successData: [sessionWriteAckData(sessionId)],
     };
     // A read answered while the op is pending gets the op's patch put back on
-    // top of it (`Request.rebaseData`). The last op also carries the state the
-    // whole batch leads to, since it is the last of them to settle.
-    const rebaseData: OnyxUpdate[] = [];
+    // top of it (`Request.rebaseData`). Only the op's own fields: a whole-session
+    // replace here would bring back a value a rejected sibling op rolled back,
+    // and wipe entries other members added to a shared session since.
     if (Object.keys(op.patch).length > 0) {
       onyxData.optimisticData = [apply(op.patch)];
-      rebaseData.push(apply(op.patch));
-    }
-    if (index === ops.length - 1) {
-      rebaseData.push(...sessionRebaseData);
-    }
-    if (rebaseData.length > 0) {
-      onyxData.rebaseData = rebaseData;
+      onyxData.rebaseData = [apply(op.patch)];
     }
     if (Object.keys(op.undo).length > 0) {
       onyxData.failureData = [apply(op.undo)];
@@ -1270,12 +1264,7 @@ function saveSessionThroughOps(
       undo: {},
     });
   }
-  sendSessionOps(
-    ops,
-    sessionKey,
-    cachedSessionApplier(userID, sessionKey),
-    cachedSessionReplace(userID, sessionKey, newSessionData),
-  );
+  sendSessionOps(ops, sessionKey, cachedSessionApplier(userID, sessionKey));
   // The ops' own patches cover what each of them changed; this puts the whole
   // saved session in the cached snapshot at once, so the summary screen the
   // user lands on reads the session rather than waiting for the round trips.

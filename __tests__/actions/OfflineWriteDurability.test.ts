@@ -441,6 +441,52 @@ describe('Offline write durability (real write pipeline)', () => {
     expect(parkedAfter?.['sess-final']).toBeUndefined();
   });
 
+  it('stamps the write ack when a parked write is re-sent', async () => {
+    const session: DrinkingSession = {
+      ...DSUtils.getEmptySession({
+        id: 'sess-parked',
+        type: CONST.SESSION.TYPES.LIVE,
+        ongoing: false,
+      }),
+      drinks: {1000: {beer: 2}},
+    };
+    await Onyx.merge(ONYXKEYS.UNSYNCED_SESSION_WRITES, {
+      'sess-parked': {
+        sessionId: 'sess-parked',
+        userID: ME,
+        session,
+        sessionIsLive: false,
+      },
+    });
+    await settle();
+
+    // The server acknowledges the re-sent write with update 42; a snapshot
+    // older than that must not be able to undo it.
+    mockXhr.mockImplementation(() =>
+      Promise.resolve({jsonCode: 200, onyxData: [], lastUpdateID: 42}),
+    );
+    DS.resendUnsyncedSessionWrites();
+    await waitFor(
+      () =>
+        mockXhr.mock.calls.length > 0 &&
+        PersistedRequests.getAll().length === 0,
+    );
+    await settle();
+
+    expect(
+      (await readOnyx<SessionWriteAckList>(ONYXKEYS.SESSION_WRITE_ACKS))?.[
+        'sess-parked'
+      ],
+    ).toBe(42);
+    expect(
+      (
+        await readOnyx<UnsyncedSessionWriteList>(
+          ONYXKEYS.UNSYNCED_SESSION_WRITES,
+        )
+      )?.['sess-parked'],
+    ).toBeUndefined();
+  });
+
   it('re-arms a dropped live flush at full speed up to the cap, then only per cooldown, keeps the buffer, and recovers on the next edit', async () => {
     const live = DSUtils.getEmptySession({
       id: 'live-1',
