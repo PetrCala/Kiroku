@@ -134,6 +134,8 @@ The app sets it on new sessions. The server also applies it when a **new** sessi
 
 The one-time screen records `feed_intro_seen_at` (a timestamp) in `user_preferences`, so it shows once per person and not once per device.
 
+**The feed doesn't wait for it (Petr, 2026-12-15).** Sessions of someone who hasn't seen the screen yet, for example on an older app version, still appear in their friends' feeds. Friends can already open those sessions from the calendar. So `GET /v1/feed` never filters on `feed_intro_seen_at`; only the owner's app reads it.
+
 Both keys are the owner's business. Friends get only the preferences needed to draw a session (`drinks_to_units`, `units_to_colors`, the palette keys, `first_day_of_week`), from `/v1/feed` and from the existing friend preferences route alike.
 
 ---
