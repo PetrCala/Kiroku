@@ -36,6 +36,10 @@ on:
         description: KirokuAdmin personal access token, used to workaround committing to protected branch
         required: true
 
+# Writes go through the KirokuAdmin token, not GITHUB_TOKEN.
+permissions:
+  contents: read
+
 jobs:
   validateActor:
     runs-on: ubuntu-latest
@@ -49,6 +53,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.KIROKU_ADMIN_COMMIT_TOKEN }}
 
   createNewVersion:
+    # turnstyle lists this workflow's runs with the default token.
+    permissions:
+      actions: read
+      contents: read
     runs-on: macos-latest
     needs: validateActor
     if: ${{ fromJSON(needs.validateActor.outputs.HAS_WRITE_ACCESS) }}
@@ -58,14 +66,14 @@ jobs:
 
     steps:
       - name: Run turnstyle
-        uses: softprops/turnstyle@49108bdfa571e62371bd2c3094893c547ab3fc03
+        uses: softprops/turnstyle@49108bdfa571e62371bd2c3094893c547ab3fc03 # v2.2.1
         with:
           poll-interval-seconds: 10
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: Check out
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: master
           # KIROKU_ADMIN_COMMIT_TOKEN is tied to KirokuAdmin. We keep the PR + admin
@@ -183,7 +191,7 @@ jobs:
     if: ${{ failure() }}
     steps:
       - name: Check out
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: master
 

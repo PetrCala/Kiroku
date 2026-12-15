@@ -10,6 +10,9 @@ concurrency:
   group: ${{ github.ref == 'refs/heads/master' && format('{0}-{1}', github.ref, github.sha) || github.ref }}-react-compiler-compliance
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   react-compiler-compliance:
     name: React Compiler Compliance
@@ -17,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           # Leave `ref` unset so the default `pull_request` merge ref
           # (refs/pull/N/merge = master + this PR) is checked out. The script

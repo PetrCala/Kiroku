@@ -67,7 +67,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Resolve deploy target
         id: target
@@ -204,7 +204,7 @@ jobs:
           echo "REF=$HEAD_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ github.event.pull_request.head.sha || steps.ref.outputs.REF }}
 
@@ -249,7 +249,7 @@ jobs:
           echo "URL=$URL" >> "$GITHUB_OUTPUT"
 
       - name: Comment preview URL on the PR
-        uses: actions-ecosystem/action-create-comment@cd098164398331c50e7dfdd0dfa1b564a1873fac
+        uses: actions-ecosystem/action-create-comment@2d454408d85bd2179062b5cdec3ca153dee48096 # main
         with:
           github_token: ${{ github.token }}
           number: ${{ env.PULL_REQUEST_NUMBER }}
@@ -284,14 +284,14 @@ jobs:
       # The commit the preview was built from. Not looked up again here: this job
       # may wait in the queue, and the PR may gain commits meanwhile.
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ needs.deployPreview.outputs.head-sha }}
 
       # From the workflow's own commit, so a PR branch that predates the action
       # can still be smoke-tested.
       - name: Checkout the smoke action
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ github.sha }}
           path: .smoke-tools

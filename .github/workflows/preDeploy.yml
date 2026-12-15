@@ -6,6 +6,9 @@ on:
     branches: [master]
     paths-ignore: [contributingGuides/**, jest/**, tests/**]
 
+permissions:
+  contents: read
+
 jobs:
   typecheck:
     uses: ./.github/workflows/typecheck.yml
@@ -20,7 +23,7 @@ jobs:
     name: Seed macOS node_modules cache
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: ./.github/actions/composite/setupNode
 
   confirmPassingBuild:
@@ -29,7 +32,7 @@ jobs:
     if: ${{ always() }}
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       # The enriched Discord notification (failing job + blamed PR + error) is posted by the decoupled
       # failureNotifier.yml workflow_run listener, so confirmPassingBuild only needs to fail the run.
@@ -40,6 +43,10 @@ jobs:
           exit 1
 
   chooseDeployActions:
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
     runs-on: ubuntu-latest
     needs: confirmPassingBuild
     outputs:
@@ -48,11 +55,11 @@ jobs:
       IS_AUTOMATION_PR: ${{ steps.shouldDeploy.outputs.IS_AUTOMATION_PR }}
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Get merged pull request
         id: getMergedPullRequest
-        uses: actions-ecosystem/action-get-merged-pull-request@59afe90821bb0b555082ce8ff1e36b03f91553d9
+        uses: actions-ecosystem/action-get-merged-pull-request@59afe90821bb0b555082ce8ff1e36b03f91553d9 # v1.0.1
         with:
           github_token: ${{ github.token }}
 
@@ -109,7 +116,7 @@ jobs:
     if: ${{ !fromJSON(needs.chooseDeployActions.outputs.SHOULD_DEPLOY) && github.actor != 'KirokuAdmin' && !fromJSON(needs.chooseDeployActions.outputs.IS_AUTOMATION_PR) }}
     steps:
       - name: Comment on deferred PR
-        uses: actions-ecosystem/action-create-comment@cd098164398331c50e7dfdd0dfa1b564a1873fac
+        uses: actions-ecosystem/action-create-comment@2d454408d85bd2179062b5cdec3ca153dee48096 # main
         with:
           github_token: ${{ secrets.KIROKU_ADMIN_TOKEN }}
           number: ${{ needs.chooseDeployActions.outputs.MERGED_PR }}
@@ -117,6 +124,10 @@ jobs:
             :hand: This PR was not deployed to staging yet because internal QA is ongoing. It will be automatically deployed to staging after the next production release.
 
   createNewVersion:
+    # createNewVersion waits for earlier runs with the default token (actions: read).
+    permissions:
+      actions: read
+      contents: read
     needs: chooseDeployActions
     if: ${{ fromJSON(needs.chooseDeployActions.outputs.SHOULD_DEPLOY) }}
     uses: ./.github/workflows/createNewVersion.yml
