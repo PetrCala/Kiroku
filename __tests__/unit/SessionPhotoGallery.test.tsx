@@ -482,8 +482,8 @@ describe('a tap on a photo', () => {
     expect(Navigation.navigate).not.toHaveBeenCalled();
   });
 
-  it('fetches the urls again once when the viewer cannot load a photo, and closes', () => {
-    render(
+  it('fetches the urls again once per url the viewer cannot load, and closes', () => {
+    const {rerender} = render(
       <SessionPhotoGallery
         sessionId="s1"
         photos={PHOTOS}
@@ -496,6 +496,26 @@ describe('a tap on a photo', () => {
       viewerProps()?.onPhotoLoadError?.('p1');
     });
     expect(refresh).toHaveBeenCalledTimes(1);
+
+    // The fresh url, once it expires as well, gets a fetch of its own.
+    mockedUseUrls.mockReturnValue({
+      photos: {
+        ...SIGNED,
+        p1: {...SIGNED.p1, url: 'https://photos.example.test/a2'},
+      },
+      isLoading: false,
+      hasError: false,
+      refresh,
+    });
+    rerender(
+      <SessionPhotoGallery
+        sessionId="s1"
+        photos={PHOTOS}
+        viewerNumbers={NUMBERS}
+      />,
+    );
+    act(() => viewerProps()?.onPhotoLoadError?.('p1'));
+    expect(refresh).toHaveBeenCalledTimes(2);
 
     act(() => viewerProps()?.onClose());
     expect(screen.queryByTestId('viewer')).toBeNull();

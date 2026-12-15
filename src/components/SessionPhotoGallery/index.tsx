@@ -242,8 +242,10 @@ function SessionPhotoGallery({
   const [skippedCount, setSkippedCount] = useState(0);
   const addTileRef = useRef<View>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
-  // A url the viewer couldn't load is fetched again once, not on every retry.
-  const refreshedPhotoIds = useRef(new Set<SessionPhotoId>());
+  // The urls the viewer couldn't load. Each one leads to one fresh fetch, so a
+  // broken photo can't fetch in a loop, and a fresh url that expires later
+  // still gets its own.
+  const failedUrls = useRef(new Set<string>());
   const isOwnSession = !ownerID;
   const opensViewer = !!viewerNumbers;
   const {
@@ -274,10 +276,11 @@ function SessionPhotoGallery({
   );
 
   const onViewerPhotoLoadError = (photoId: SessionPhotoId) => {
-    if (refreshedPhotoIds.current.has(photoId)) {
+    const url = signedPhotos[photoId]?.url;
+    if (!url || failedUrls.current.has(url)) {
       return;
     }
-    refreshedPhotoIds.current.add(photoId);
+    failedUrls.current.add(url);
     refresh();
   };
 
