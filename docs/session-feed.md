@@ -87,6 +87,7 @@ type FeedItem = {
 
 /** An allowlist. A field that isn't named here doesn't leave the server. */
 type FeedSession = {
+  schema_version?: 2; // absent on legacy sessions
   name?: string;
   caption?: string;
   start_time: number;
@@ -108,6 +109,8 @@ Rules the server has to keep:
 
 - **Same gate as every friend read**: friendship, blocks, bans, `hide_from_all`, `hidden_from`. Then private sessions are dropped.
 - **Allowlist, never a blocklist.** `note` is absent because it isn't listed. A field added to sessions later stays private until somebody adds it here on purpose.
+- **`schema_version` goes out as stored.** The app reads `entries` only when it's `2`, so without it every v2 session counts zero drinks. It can't be inferred from `entries`, which is missing on a v2 session with nothing logged yet.
+- **Deleted entries are dropped.** A deleted drink stays in `entries` with `deleted: true`, and the app skips it by that flag. The flag isn't on the allowlist, so an entry sent without it would count as a drink again. This needs a test.
 - **Photos come with signed urls**, so a page needs no request per card. They expire as they do today (15 minutes); after that the app asks the existing `GET /v1/images/session-photos`.
 - **Equal start times are common.** Sessions entered afterwards carry only a date, so many share one stamp. The cursor has to break ties (start time, then owner, then session id), and paging must neither skip nor repeat one. This needs a test.
 - **Read on demand**: one bounded `start_time` query per friend, merged on the server. No precomputed copy per user.
