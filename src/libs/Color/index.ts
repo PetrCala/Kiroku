@@ -158,8 +158,35 @@ function hsvToHex(hsv: Hsv): string {
   return rgbToHex(hsvToRgb(hsv));
 }
 
+/** The WCAG relative luminance of a color: 0 for black to 1 for white. */
+function getRelativeLuminance({r, g, b}: Rgb): number {
+  const [red, green, blue] = [r, g, b].map(channel => {
+    const value = channel / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+/**
+ * The WCAG contrast ratio of two hex colors: 1 (none) to 21 (black on white).
+ * 1 as well when either of them is not a hex color.
+ */
+function getContrastRatio(first: string, second: string): number {
+  const a = hexToRgb(first);
+  const b = hexToRgb(second);
+  if (!a || !b) {
+    return 1;
+  }
+  const [darker, lighter] = [
+    getRelativeLuminance(a),
+    getRelativeLuminance(b),
+  ].sort((x, y) => x - y);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
 export type {Rgb, Hsv};
 export {
+  getContrastRatio,
   parseHex,
   normalizeHex,
   hexToRgb,

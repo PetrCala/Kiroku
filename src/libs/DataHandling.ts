@@ -484,6 +484,30 @@ function getZeroDrinksList(): DrinksList {
   return getRandomDrinksList(0);
 }
 
+/** The palette's colours in the order of the units scale, lowest first. */
+const UNITS_SCALE_COLORS = ['green', 'yellow', 'orange', 'red'] as const;
+
+/**
+ * The step of the units scale that a number of units falls on: an index into
+ * `UNITS_SCALE_COLORS`. Ask for this rather than comparing colours, as a
+ * custom palette can use one colour for more than one step.
+ */
+function getUnitsScaleStep(
+  units: number,
+  unitsToColors: UnitsToColors | undefined,
+): number {
+  if (!unitsToColors || units === 0) {
+    return 0;
+  }
+  if (units <= unitsToColors.yellow) {
+    return 1;
+  }
+  if (units <= unitsToColors.orange) {
+    return 2;
+  }
+  return 3;
+}
+
 /** Convert the units consumed to colors.
  *
  * @param units Number of units consumed
@@ -495,20 +519,8 @@ function convertUnitsToColors(
   unitsToColors: UnitsToColors | undefined,
   palette?: SessionColorPalette,
 ): CalendarColors {
-  const p = resolvePalette(palette);
-  if (!unitsToColors) {
-    return p.green;
-  }
-  if (units === 0) {
-    return p.green;
-  }
-  if (units <= unitsToColors.yellow) {
-    return p.yellow;
-  }
-  if (units <= unitsToColors.orange) {
-    return p.orange;
-  }
-  return p.red;
+  const step = getUnitsScaleStep(units, unitsToColors);
+  return resolvePalette(palette)[UNITS_SCALE_COLORS[step]];
 }
 
 /** Insert the key of a drink and find its matching verbose name.
@@ -591,6 +603,8 @@ export {
   getLastStartedSessionId,
   getRandomDrinksList,
   getZeroDrinksList,
+  UNITS_SCALE_COLORS,
+  getUnitsScaleStep,
   convertUnitsToColors,
   findDrinkNameTranslationKey,
   hasDecimalPoint,

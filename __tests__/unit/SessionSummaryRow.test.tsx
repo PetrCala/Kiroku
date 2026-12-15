@@ -3,38 +3,35 @@
 /**
  * The session screen's summary row: the units so far and the drinks by type
  * that make them up. What this pins down is that the counts come from the
- * session's entries (tombstones out, an entry's `count` in) and that only the
- * types the session holds are listed, in the user's own order.
+ * session's entries (tombstones out, an entry's `count` in), that only the
+ * types the session holds are listed, in the user's own order, and that the
+ * units can be read whatever the colours of the scale are.
  */
 import React from 'react';
+import {StyleSheet} from 'react-native';
+import type {TextStyle, ViewStyle} from 'react-native';
 import {render, screen} from '@testing-library/react-native';
 import SessionSummaryRow, {
   countDrinksByType,
 } from '@components/DrinkingSessionWindow/SessionSummaryRow';
+import {getContrastRatio} from '@libs/Color';
+import {convertUnitsToColors, getUnitsScaleStep} from '@libs/DataHandling';
 import {buildDrinkProfile} from '@libs/DrinkRanking';
+import {PALETTES} from '@libs/SessionColorPalettes';
+import type {ThemeStyles} from '@styles/index';
+import type {ThemeColors} from '@styles/theme/types';
 import CONST from '@src/CONST';
-import type {DrinkingSession} from '@src/types/onyx';
+import type {DrinkingSession, SessionColorPalette} from '@src/types/onyx';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 
-// The row only needs style values to pass along. Some of its styles are
-// functions of a colour, so every key answers as both an object and a call.
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
-  default: () =>
-    new Proxy(
-      {},
-      {
-        get: (_target, key) =>
-          typeof key === 'string' && key.startsWith('Symbol')
-            ? undefined
-            : () => ({}),
-      },
-    ),
+  default: jest.fn(),
 }));
 
 jest.mock('@hooks/useTheme', () => ({
   __esModule: true,
-  default: () => ({textSupporting: '#000000'}),
+  default: jest.fn(),
 }));
 
 jest.mock('@hooks/useLocalize', () => ({
@@ -62,6 +59,37 @@ jest.mock('@hooks/useDrinkProfile', () => ({
 const mockUseDrinkProfile = jest.requireMock<{default: jest.Mock}>(
   '@hooks/useDrinkProfile',
 ).default;
+
+const mockUseTheme = jest.requireMock<{default: jest.Mock}>(
+  '@hooks/useTheme',
+).default;
+
+const mockUseThemeStyles = jest.requireMock<{default: jest.Mock}>(
+  '@hooks/useThemeStyles',
+).default;
+
+const createStyles = jest.requireActual<{
+  default: (theme: ThemeColors) => ThemeStyles;
+}>('@styles/index').default;
+const lightTheme = jest.requireActual<{default: ThemeColors}>(
+  '@styles/theme/themes/light',
+).default;
+const darkTheme = jest.requireActual<{default: ThemeColors}>(
+  '@styles/theme/themes/dark',
+).default;
+
+/** Draws the row in the app's own styles for a theme. */
+function applyTheme(theme: ThemeColors) {
+  mockUseTheme.mockReturnValue(theme);
+  mockUseThemeStyles.mockReturnValue(createStyles(theme));
+}
+
+const THRESHOLDS = {yellow: 2, orange: 4};
+
+/** A number of units on each step of the scale, lowest first. */
+const UNITS_BY_STEP = [0, 1.5, 4, 12];
+
+const STEPS = [0, 1, 2, 3];
 
 const UID = 'uid-A';
 // 2023-11-14 20:00 UTC, so the Prague wall clock is 21:00.
@@ -98,6 +126,7 @@ function session(entries: Record<string, SessionEntry>): DrinkingSession {
 beforeEach(() => {
   jest.clearAllMocks();
   mockUseDrinkProfile.mockReturnValue(buildDrinkProfile(undefined));
+  applyTheme(lightTheme);
 });
 
 describe('countDrinksByType', () => {
@@ -119,6 +148,29 @@ describe('countDrinksByType', () => {
   });
 });
 
+/** The row as the session screen draws it for a number of units. */
+function renderUnits(units: number, palette?: SessionColorPalette) {
+  return render(
+    <SessionSummaryRow
+      session={session({})}
+      totalUnits={units}
+      unitsColor={convertUnitsToColors(units, THRESHOLDS, palette)}
+      unitsStep={getUnitsScaleStep(units, THRESHOLDS)}
+    />,
+  );
+}
+
+function styleOf(testID: string): ViewStyle & TextStyle {
+  const {style} = screen.getByTestId(testID).props as {
+    style: ViewStyle & TextStyle;
+  };
+  return StyleSheet.flatten(style);
+}
+
+function segmentStyles(): ViewStyle[] {
+  return STEPS.map(step => styleOf(`session-units-scale-${step}`));
+}
+
 describe('SessionSummaryRow', () => {
   it('shows the units and one count per drink type the session holds', () => {
     render(
@@ -129,6 +181,7 @@ describe('SessionSummaryRow', () => {
         })}
         totalUnits={3}
         unitsColor="#00ff00"
+        unitsStep={1}
       />,
     );
 
@@ -166,6 +219,7 @@ describe('SessionSummaryRow', () => {
         })}
         totalUnits={2}
         unitsColor="#00ff00"
+        unitsStep={1}
       />,
     );
 
@@ -175,12 +229,94 @@ describe('SessionSummaryRow', () => {
     expect(order).toEqual(['session-tally-wine', 'session-tally-beer']);
   });
 
+  describe.each([
+    ['light', lightTheme],
+    ['dark', darkTheme],
+  ])('the units in the %s theme', (_name, theme) => {
+    beforeEach(() => applyTheme(theme));
+
+    it.each(STEPS)('keep the figure in the text colour on step %d', step => {
+      renderUnits(UNITS_BY_STEP[step]);
+
+      const {color} = styleOf('session-total-units');
+      expect(color).toBe(theme.text);
+      expect(getContrastRatio(theme.text, theme.appBG)).toBeGreaterThan(7);
+    });
+
+    it.each(STEPS)(
+      "fill the line up to step %d in that step's colour",
+      step => {
+        renderUnits(UNITS_BY_STEP[step]);
+
+        const {green, yellow, orange, red} = PALETTES.classic;
+        const color = [green, yellow, orange, red][step];
+        expect(segmentStyles().map(style => style.backgroundColor)).toEqual(
+          STEPS.map(segment => (segment <= step ? color : theme.cardBG)),
+        );
+      },
+    );
+
+    it('outline a filled segment so that it shows, and the rest in the border colour', () => {
+      // The worst a user can pick: the screen's own background.
+      renderUnits(1.5, {
+        ...PALETTES.classic,
+        yellow: theme.appBG,
+      });
+
+      const [first, second, ...rest] = segmentStyles();
+      for (const filled of [first, second]) {
+        expect(filled.backgroundColor).toBe(theme.appBG);
+        expect(
+          getContrastRatio(String(filled.borderColor), theme.appBG),
+        ).toBeGreaterThanOrEqual(3);
+      }
+      expect(rest.map(style => style.borderColor)).toEqual([
+        theme.border,
+        theme.border,
+      ]);
+    });
+  });
+
+  it('tells the steps apart in a palette that repeats a colour', () => {
+    const palette = {
+      green: '#3366CC',
+      yellow: '#3366CC',
+      orange: '#3366CC',
+      red: '#3366CC',
+      black: '#000000',
+    };
+
+    const filled = UNITS_BY_STEP.map(units => {
+      const view = renderUnits(units, palette);
+      const count = segmentStyles().filter(
+        style => style.backgroundColor === '#3366CC',
+      ).length;
+      view.unmount();
+      return count;
+    });
+
+    expect(filled).toEqual([1, 2, 3, 4]);
+  });
+
+  // The line stands where a divider was, so the screen below must not move.
+  it('gives the line the room of the divider it replaces', () => {
+    const {pb2, borderBottom} = createStyles(lightTheme);
+    renderUnits(0);
+
+    const {marginTop} = styleOf('session-units-scale');
+    const {height} = styleOf('session-units-scale-0');
+    expect(Number(marginTop) + Number(height)).toBe(
+      pb2.paddingBottom + borderBottom.borderBottomWidth,
+    );
+  });
+
   it('names each count for a screen reader', () => {
     render(
       <SessionSummaryRow
         session={session({a: drinkEntry({key: 'beer', count: 4})})}
         totalUnits={4}
         unitsColor="#00ff00"
+        unitsStep={1}
       />,
     );
 
