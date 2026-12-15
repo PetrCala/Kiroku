@@ -14,7 +14,10 @@ type FriendFeedPages = FriendsSource & {
   /** True while a page is being fetched */
   isLoading: boolean;
 
-  /** Whether the last page didn't come, for being offline or a failed request */
+  /**
+   * Whether the last page didn't come, for being offline or a failed request.
+   * Stays so while it's asked for again, until one does come.
+   */
   hasFailed: boolean;
 
   /**
@@ -63,7 +66,6 @@ function useFriendFeedPages(friendIDs: UserID[]): FriendFeedPages {
   const request = useCallback(
     (before: string | undefined, limit: number) => {
       setIsLoading(true);
-      setHasFailed(false);
       const promise = fetchFeedPage(before, limit)
         .then(page => {
           if (!page) {
@@ -71,6 +73,7 @@ function useFriendFeedPages(friendIDs: UserID[]): FriendFeedPages {
             setHasFailed(true);
             return;
           }
+          setHasFailed(false);
           setCursor(page.nextCursor);
         })
         .catch(() => setHasFailed(true))

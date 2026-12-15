@@ -72,10 +72,14 @@ function useSessionFeed(userID: UserID, isEnabled: boolean): SessionFeedState {
   const ownPages = useOwnSessionPages(userID);
   const friendPages = useFriendFeedPages(friendIDs ?? NO_FRIENDS);
 
-  // With nothing of theirs on the device and no way to get it, friends don't
-  // hold the user's own sessions back.
+  // A side with nothing on the device and no way to get it doesn't hold the
+  // other one back.
   const isWithoutFriends =
-    friendPages.hasFailed && friendPages.items.length === 0;
+    friendPages.hasMore &&
+    friendPages.hasFailed &&
+    friendPages.items.length === 0;
+  const isWithoutOwn =
+    ownPages.hasMore && ownPages.hasFailed && ownPages.items.length === 0;
   const friendsSource = useMemo(
     () => ({
       items: friendPages.items,
@@ -95,10 +99,10 @@ function useSessionFeed(userID: UserID, isEnabled: boolean): SessionFeedState {
   const ownSource = useMemo(
     () => ({
       items: ownPages.items,
-      hasMore: ownPages.hasMore,
+      hasMore: ownPages.hasMore && !isWithoutOwn,
       floor: ownPages.floor,
     }),
-    [ownPages.items, ownPages.hasMore, ownPages.floor],
+    [ownPages.items, ownPages.hasMore, ownPages.floor, isWithoutOwn],
   );
   const items = useMemo(
     () => mergeSessionFeed(ownSource, friendsSource),
@@ -107,7 +111,12 @@ function useSessionFeed(userID: UserID, isEnabled: boolean): SessionFeedState {
 
   // How long the list is wanted. It starts at one, which fills an empty feed.
   const [wantedCount, setWantedCount] = useState(1);
-  const nextSource = getNextFeedSource(ownSource, friendsSource);
+  // A side that was left out for want of a connection is still to be read, so
+  // this isn't the end of the feed.
+  const leftOutSource = isWithoutOwn ? 'own' : undefined;
+  const nextSource =
+    getNextFeedSource(ownSource, friendsSource) ??
+    (isWithoutFriends ? 'friends' : leftOutSource);
   const hasFailed =
     nextSource === 'own' ? ownPages.hasFailed : friendPages.hasFailed;
   const isLoading = ownPages.isLoading || friendPages.isLoading;
@@ -155,7 +164,7 @@ function useSessionFeed(userID: UserID, isEnabled: boolean): SessionFeedState {
     friendIDs,
     hasLoadedFriends: !!friendIDs?.length && friendPages.hasLoaded,
     hasMore: nextSource !== undefined,
-    isLoadingMore: isShort && !hasFailed,
+    isLoadingMore: isShort && (isLoading || !hasFailed),
     loadMore,
     refresh,
   };

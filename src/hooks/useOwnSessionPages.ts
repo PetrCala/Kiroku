@@ -10,7 +10,10 @@ type OwnSessionPages = OwnSource & {
   /** True while a page is being fetched */
   isLoading: boolean;
 
-  /** Whether the last page didn't come, for being offline or a failed request */
+  /**
+   * Whether the last page didn't come, for being offline or a failed request.
+   * Stays so while it's asked for again, until one does come.
+   */
   hasFailed: boolean;
 
   /** Fetch the next older page. A no-op while one is in flight or at the end. */
@@ -74,7 +77,6 @@ function useOwnSessionPages(userID: UserID): OwnSessionPages {
     }
     isInFlightRef.current = true;
     setIsLoading(true);
-    setHasFailed(false);
     fetchSessionsPage(userID, oldestLoaded)
       .then(page => {
         if (!page) {
@@ -82,6 +84,7 @@ function useOwnSessionPages(userID: UserID): OwnSessionPages {
           setHasFailed(true);
           return;
         }
+        setHasFailed(false);
         if (page.nextCursor === null) {
           setEndedAt({cursor: oldestLoaded});
         }
