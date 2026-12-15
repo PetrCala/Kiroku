@@ -443,7 +443,6 @@ export default {
       `A session can hold ${limit} photos.`,
     takePhoto: 'Take photo',
     chooseFromLibrary: 'Choose from library',
-    emptyInvite: 'Add a photo from the night.',
     uploadingPhoto: ({percent}: SessionPhotoUploadParams) =>
       `Uploading photo, ${percent}%`,
     waitingPhoto: 'Photo waiting to upload',

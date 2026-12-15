@@ -255,7 +255,6 @@ function SessionPhotoGallery({
   const failedCount = uploads.filter(
     upload => upload.status === CONST.SESSION_PHOTO_UPLOAD.STATUS.FAILED,
   ).length;
-  const isEmpty = photoCount === 0 && uploads.length === 0;
 
   const placeholderTile = (
     <View
@@ -446,16 +445,6 @@ function SessionPhotoGallery({
               testID="session-add-photo">
               <Icon src={KirokuIcons.Plus} fill={theme.icon} />
             </PressableWithFeedback>
-          </View>
-        ) : null}
-        {/* An empty gallery asks once, plainly, next to the way to answer. */}
-        {canAddPhoto && isEmpty && !isOffline && !isLoading ? (
-          <View style={[styles.flex1, styles.justifyContentCenter]}>
-            <Text
-              style={styles.textSupporting}
-              testID="session-photos-empty-invite">
-              {translate('sessionPhotos.emptyInvite')}
-            </Text>
           </View>
         ) : null}
       </View>
