@@ -183,6 +183,9 @@ function SessionDrinksInputWindow({
           accessibilityLabel={translate('common.textInputField')}
           ref={inputRef}
           style={[
+            // A web <input> is ~200px wide by default and would cover the
+            // minus button next to it.
+            styles.w100,
             styles.textLarge,
             styles.textAlignCenter,
             styles.textBold,
