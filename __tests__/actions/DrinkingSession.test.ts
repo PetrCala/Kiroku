@@ -16,6 +16,7 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
 import * as DS from '@userActions/DrinkingSession';
+import * as PersistedRequests from '@userActions/PersistedRequests';
 
 // Registry of captured Onyx.connect callbacks so the test can drive the
 // module-level caches in DrinkingSession.ts (the live persist reads
@@ -1125,10 +1126,40 @@ describe('photos come from the cached snapshot, never the buffer', () => {
     routeTo(ONYXKEYS.ONGOING_SESSION_DATA, session);
     driveOnyx(ONYXKEYS.ONGOING_SESSION_DATA, session);
 
-    DS.resyncLiveSessionAfterPhotoUpload('s1');
+    DS.resyncSessionAfterPhotoUpload('s1');
     runLivePersistDebounce();
 
     expect(liveUpdateCalls()).toHaveLength(1);
+  });
+
+  it('sends an ended session again when a whole write for it is still queued', () => {
+    const ended = {...makeOngoing('s9'), ongoing: false, photos: {p1: PHOTO}};
+    driveOnyx(ONYXKEYS.CACHED_DRINKING_SESSIONS, {'uid-me': {s9: ended}});
+    const queued = jest
+      .spyOn(PersistedRequests, 'getAll')
+      .mockReturnValue([
+        {command: WRITE_COMMANDS.UPDATE_SESSION, data: {sessionId: 's9'}},
+      ] as never);
+
+    DS.resyncSessionAfterPhotoUpload('s9');
+
+    expect(liveUpdateCalls()).toHaveLength(1);
+    expect(liveUpdateCalls()[0][1]).toEqual({
+      sessionId: 's9',
+      session: ended,
+      sessionIsLive: false,
+    });
+    queued.mockRestore();
+  });
+
+  it('leaves an ended session alone when nothing for it is queued', () => {
+    driveOnyx(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      'uid-me': {s9: {...makeOngoing('s9'), ongoing: false}},
+    });
+
+    DS.resyncSessionAfterPhotoUpload('s9');
+
+    expect(mockedWrite).not.toHaveBeenCalled();
   });
 
   it('does not resend for a photo on another session', () => {
@@ -1136,7 +1167,7 @@ describe('photos come from the cached snapshot, never the buffer', () => {
     routeTo(ONYXKEYS.ONGOING_SESSION_DATA, session);
     driveOnyx(ONYXKEYS.ONGOING_SESSION_DATA, session);
 
-    DS.resyncLiveSessionAfterPhotoUpload('s2');
+    DS.resyncSessionAfterPhotoUpload('s2');
     runLivePersistDebounce();
 
     expect(liveUpdateCalls()).toHaveLength(0);
