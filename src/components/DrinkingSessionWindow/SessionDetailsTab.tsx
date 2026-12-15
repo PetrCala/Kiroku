@@ -1,7 +1,11 @@
 import React from 'react';
+import {View} from 'react-native';
 import MenuItem from '@components/MenuItem';
 import ScrollView from '@components/ScrollView';
+import SessionPhotoGallery from '@components/SessionPhotoGallery';
 import Switch from '@components/Switch';
+import Text from '@components/Text';
+import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useLocalize from '@hooks/useLocalize';
 import useSingleExecution from '@hooks/useSingleExecution';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -47,8 +51,9 @@ type LinkRow = {
 
 /**
  * The session screen's second tab: everything about a session that is not a
- * drink. Its note, day and times, who can see it, whether it ended in a
- * blackout, and the way to throw it away.
+ * drink. Its photos, note, day and times, who can see it, whether it ended in
+ * a blackout, and the way to throw it away. Photos sit here and never on the
+ * first tab, which keeps all its room for logging drinks.
  *
  * These are set once or twice a session at most, while drinks are logged all
  * night, so they get a tab of their own and the first tab keeps to drinks.
@@ -67,6 +72,9 @@ function SessionDetailsTab({
   const {translate} = useLocalize();
   const {singleExecution} = useSingleExecution();
   const waitForNavigate = useWaitForNavigation();
+  // The photos come from the stored session, never from `session`: that is an
+  // editing buffer, and a photo is written to the stored copy alone.
+  const storedSession = useCurrentUserDrinkingSessions()?.[sessionId];
 
   const routeBackToThisScreen: Route = session.ongoing
     ? ROUTES.DRINKING_SESSION_LIVE.getRoute(sessionId)
@@ -116,6 +124,20 @@ function SessionDetailsTab({
       style={styles.flex1}
       contentContainerStyle={[styles.ph2, styles.pb5]}
       testID="session-details-tab">
+      {/* Photos lead the tab: they are what friends see of the night. A
+          session the server doesn't hold yet (a past session still being
+          created) can't take one, so it shows none. */}
+      {storedSession ? (
+        <View style={[styles.ph2, styles.pt3, styles.pb3]}>
+          <Text style={[styles.sectionTitleSimple, styles.mb3]}>
+            {translate('sessionPhotos.title')}
+          </Text>
+          <SessionPhotoGallery
+            sessionId={sessionId}
+            photos={storedSession.photos}
+          />
+        </View>
+      ) : null}
       {linkRows.map(row => (
         <MenuItem
           key={row.translationKey}

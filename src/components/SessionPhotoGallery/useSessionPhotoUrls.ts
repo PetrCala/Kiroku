@@ -44,6 +44,18 @@ function getPhotoIds(photos: SessionPhotos | undefined): string {
     .join(',');
 }
 
+/** The signed photos the session still has a record for. */
+function getStillPresent(
+  signed: SignedSessionPhotos | undefined,
+  photos: SessionPhotos | undefined,
+): SignedSessionPhotos {
+  if (!signed || !photos) {
+    return EMPTY_PHOTOS;
+  }
+  const kept = Object.entries(signed).filter(([photoId]) => photoId in photos);
+  return kept.length > 0 ? Object.fromEntries(kept) : EMPTY_PHOTOS;
+}
+
 /**
  * Signed read urls for a session's photos, held for as long as the gallery is
  * on screen.
@@ -101,7 +113,14 @@ function useSessionPhotoUrls(
     return {photos: EMPTY_PHOTOS, isLoading: false, hasError: false, refresh};
   }
   if (result?.photoIds !== photoIds) {
-    return {photos: EMPTY_PHOTOS, isLoading: true, hasError: false, refresh};
+    // Keep what the last fetch showed while the next one runs, minus any photo
+    // the session no longer has, so adding a photo doesn't blank the row.
+    return {
+      photos: getStillPresent(result?.photos, photos),
+      isLoading: true,
+      hasError: false,
+      refresh,
+    };
   }
   return {
     photos: result.photos,

@@ -37,8 +37,10 @@ import type {
   DrinkingNowCountParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
+  SessionPhotoCountParams,
   SessionPhotoLimitParams,
   SessionPhotoParams,
+  SessionPhotoUploadParams,
   SessionStartTimeParams,
   SessionWindowIdParams,
   StatsDrillDownTitleParams,
@@ -439,6 +441,21 @@ export default {
     photo: ({index, count}: SessionPhotoParams) => `Photo ${index} of ${count}`,
     limitReached: ({limit}: SessionPhotoLimitParams) =>
       `A session can hold ${limit} photos.`,
+    takePhoto: 'Take photo',
+    chooseFromLibrary: 'Choose from library',
+    emptyInvite: 'Add a photo from the night.',
+    uploadingPhoto: ({percent}: SessionPhotoUploadParams) =>
+      `Uploading photo, ${percent}%`,
+    waitingPhoto: 'Photo waiting to upload',
+    retryUpload: 'Try uploading this photo again',
+    discardUpload: "Don't upload this photo",
+    uploadFailed: ({count}: SessionPhotoCountParams) =>
+      count === 1
+        ? "A photo didn't upload. Tap it to try again."
+        : "Some photos didn't upload. Tap one to try again.",
+    skipped: ({limit}: SessionPhotoLimitParams) =>
+      `Some photos didn't fit. A session can hold ${limit} photos.`,
+    offline: "You're offline. Photos need a connection.",
     remove: 'Remove this photo',
     removePrompt: 'Remove this photo from the session? This cannot be undone.',
     report: 'Report this photo',

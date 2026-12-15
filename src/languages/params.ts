@@ -139,6 +139,16 @@ type SessionPhotoLimitParams = {
   limit: number;
 };
 
+type SessionPhotoUploadParams = {
+  /** How much of the photo has uploaded, as a whole percent */
+  percent: number;
+};
+
+type SessionPhotoCountParams = {
+  /** How many photos the line is about */
+  count: number;
+};
+
 type SessionDefaultNameParams = {
   /** The localized weekday name, e.g. "Friday" */
   weekday: string;
@@ -270,8 +280,10 @@ export type {
   DrinkingNowCountParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
+  SessionPhotoCountParams,
   SessionPhotoLimitParams,
   SessionPhotoParams,
+  SessionPhotoUploadParams,
   SessionStartTimeParams,
   SessionWindowIdParams,
   StatsDrillDownTitleParams,

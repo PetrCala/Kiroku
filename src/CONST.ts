@@ -1029,6 +1029,16 @@ const CONST = {
   // kiroku-api, which is the enforcing side. Held here so the UI can hide the
   // add action instead of letting an upload fail at finalize.
   SESSION_PHOTO_LIMIT: 20,
+  SESSION_PHOTO_UPLOAD: {
+    // Photos picked together upload this many at a time, so a batch of ten
+    // doesn't split one phone connection ten ways and leave all ten half done.
+    MAX_CONCURRENT: 2,
+    STATUS: {
+      WAITING: 'waiting',
+      UPLOADING: 'uploading',
+      FAILED: 'failed',
+    },
+  },
   ONYX_UPDATE_TYPES: {
     HTTPS: 'https',
     PUSHER: 'pusher',

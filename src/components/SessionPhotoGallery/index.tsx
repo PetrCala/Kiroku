@@ -1,21 +1,30 @@
-import React, {useMemo, useState} from 'react';
+import React, {useMemo, useRef, useState} from 'react';
 import {ActivityIndicator, View} from 'react-native';
 import ConfirmModal from '@components/ConfirmModal';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import Image from '@components/Image';
 import RESIZE_MODES from '@components/Image/resizeModes';
-import OfflineWithFeedback from '@components/OfflineWithFeedback';
+import PopoverMenu from '@components/PopoverMenu';
+import type {PopoverMenuItem} from '@components/PopoverMenu';
 import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
-import UploadImageComponent from '@components/UploadImage';
 import useLocalize from '@hooks/useLocalize';
+import useNetwork from '@hooks/useNetwork';
+import useSessionPhotoUploads from '@hooks/useSessionPhotoUploads';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import * as ErrorUtils from '@libs/ErrorUtils';
 import Navigation from '@libs/Navigation/Navigation';
+import * as SessionPhotoPicker from '@libs/SessionPhotoPicker';
+import type {PickResult} from '@libs/SessionPhotoPicker/types';
 import * as SessionPhotoActions from '@userActions/SessionPhoto';
+import * as SessionPhotoUpload from '@userActions/SessionPhotoUpload';
+import type {PendingSessionPhoto} from '@userActions/SessionPhotoUpload';
 import CONST from '@src/CONST';
+import ERRORS from '@src/ERRORS';
 import ROUTES from '@src/ROUTES';
+import type {AnchorPosition} from '@src/styles';
 import type {
   DrinkingSessionId,
   SessionPhotoId,
@@ -28,6 +37,11 @@ import useSessionPhotoUrls from './useSessionPhotoUrls';
 const TILE_SIZE = 104;
 const TILE_RADIUS = 10;
 const ACTION_ICON_SIZE = 16;
+const STATUS_ICON_SIZE = 24;
+const PROGRESS_HEIGHT = 4;
+
+/** How far an uploading photo fades toward the background. */
+const UPLOAD_SCRIM_OPACITY = 0.55;
 
 type SessionPhotoGalleryProps = {
   /** The session the photos hang off. */
@@ -43,6 +57,140 @@ type SessionPhotoGalleryProps = {
   ownerID?: UserID;
 };
 
+type UploadTileProps = {
+  upload: PendingSessionPhoto;
+
+  /** Whether a failed upload can be tried again now (not while offline). */
+  canRetry: boolean;
+};
+
+/**
+ * A photo on its way to the session: the picked photo itself, faded, with how
+ * far its upload has got. A failed one says so and is tapped to try again, or
+ * dropped with the corner button.
+ */
+function UploadTile({upload, canRetry}: UploadTileProps) {
+  const styles = useThemeStyles();
+  const theme = useTheme();
+  const {translate} = useLocalize();
+  const isFailed = upload.status === CONST.SESSION_PHOTO_UPLOAD.STATUS.FAILED;
+  const percent = Math.round(upload.progress * 100);
+
+  let accessibilityLabel = translate('sessionPhotos.waitingPhoto');
+  if (isFailed) {
+    accessibilityLabel = translate('sessionPhotos.retryUpload');
+  } else if (upload.status === CONST.SESSION_PHOTO_UPLOAD.STATUS.UPLOADING) {
+    accessibilityLabel = translate('sessionPhotos.uploadingPhoto', {percent});
+  }
+
+  return (
+    <View
+      style={[
+        {
+          width: TILE_SIZE,
+          height: TILE_SIZE,
+          borderRadius: TILE_RADIUS,
+          backgroundColor: theme.cardSoftBG,
+        },
+        styles.overflowHidden,
+        isFailed && {borderWidth: 2, borderColor: theme.danger},
+      ]}
+      testID="session-photo-upload">
+      <PressableWithFeedback
+        accessibilityLabel={accessibilityLabel}
+        accessibilityRole={CONST.ROLE.BUTTON}
+        disabled={!isFailed || !canRetry}
+        onPress={() => SessionPhotoUpload.retrySessionPhotoUpload(upload.id)}
+        style={[styles.flex1]}>
+        <Image
+          source={{uri: upload.previewUri}}
+          style={{width: TILE_SIZE, height: TILE_SIZE}}
+          resizeMode={RESIZE_MODES.cover}
+        />
+        <View
+          style={[
+            styles.pAbsolute,
+            {
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              backgroundColor: theme.appBG,
+              opacity: UPLOAD_SCRIM_OPACITY,
+            },
+          ]}
+        />
+        <View
+          style={[
+            styles.pAbsolute,
+            styles.alignItemsCenter,
+            styles.justifyContentCenter,
+            {top: 0, right: 0, bottom: 0, left: 0},
+          ]}>
+          {isFailed ? (
+            <Icon
+              src={KirokuIcons.RotateLeft}
+              width={STATUS_ICON_SIZE}
+              height={STATUS_ICON_SIZE}
+              fill={theme.danger}
+            />
+          ) : (
+            <ActivityIndicator size="small" color={theme.spinner} />
+          )}
+        </View>
+        {isFailed ? null : (
+          <View
+            style={[
+              styles.pAbsolute,
+              {
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: PROGRESS_HEIGHT,
+                backgroundColor: theme.border,
+              },
+            ]}>
+            <View
+              style={{
+                width: `${percent}%`,
+                height: PROGRESS_HEIGHT,
+                backgroundColor: theme.success,
+              }}
+              testID="session-photo-upload-progress"
+            />
+          </View>
+        )}
+      </PressableWithFeedback>
+      {isFailed ? (
+        <PressableWithFeedback
+          accessibilityLabel={translate('sessionPhotos.discardUpload')}
+          accessibilityRole={CONST.ROLE.BUTTON}
+          onPress={() =>
+            SessionPhotoUpload.discardSessionPhotoUpload(upload.id)
+          }
+          style={[
+            styles.pAbsolute,
+            styles.p1,
+            {
+              top: 0,
+              right: 0,
+              borderBottomLeftRadius: TILE_RADIUS,
+              backgroundColor: theme.appBG,
+            },
+          ]}
+          testID="session-photo-upload-discard">
+          <Icon
+            src={KirokuIcons.Close}
+            width={ACTION_ICON_SIZE}
+            height={ACTION_ICON_SIZE}
+            fill={theme.textSupporting}
+          />
+        </PressableWithFeedback>
+      ) : null}
+    </View>
+  );
+}
+
 /**
  * The photos on a session (RFC §9): a row of tiles, plus an add action on the
  * user's own session.
@@ -52,6 +200,12 @@ type SessionPhotoGalleryProps = {
  * actually display them are fetched separately and held in state, because a
  * session photo is a private object served through a short-lived signed url
  * (see `useSessionPhotoUrls`).
+ *
+ * Adding offers the camera and the library, where several photos can be
+ * picked at once. Each one uploads as its own tile, with its own progress and,
+ * when it fails, its own retry (see `SessionPhotoUpload`). Uploads go straight
+ * to the bucket, so they need a connection; offline, the gallery says so
+ * rather than offering an add that can only fail.
  *
  * The viewer's own photos can be removed; someone else's can be reported.
  * Blocking already hides a whole user, so reporting is the narrower tool.
@@ -64,15 +218,24 @@ function SessionPhotoGallery({
   const styles = useThemeStyles();
   const theme = useTheme();
   const {translate} = useLocalize();
-  const [isUploading, setIsUploading] = useState(false);
+  const {isOffline} = useNetwork();
   const [photoPendingRemoval, setPhotoPendingRemoval] =
     useState<SessionPhotoId | null>(null);
+  const [isAddMenuVisible, setIsAddMenuVisible] = useState(false);
+  const [addMenuAnchor, setAddMenuAnchor] = useState<AnchorPosition>({
+    horizontal: 0,
+    vertical: 0,
+  });
+  // Photos picked past the limit in the last pick, which the gallery owns up to.
+  const [skippedCount, setSkippedCount] = useState(0);
+  const addTileRef = useRef<View>(null);
   const isOwnSession = !ownerID;
   const {
     photos: signedPhotos,
     isLoading,
     hasError,
   } = useSessionPhotoUrls(sessionId, photos, ownerID);
+  const uploads = useSessionPhotoUploads(sessionId);
 
   // Oldest first, so the gallery reads in the order the night happened.
   const orderedPhotos = useMemo(
@@ -84,11 +247,16 @@ function SessionPhotoGallery({
   );
 
   const photoCount = Object.keys(photos ?? {}).length;
+  // A photo still uploading takes its place under the limit already.
+  const roomLeft = CONST.SESSION_PHOTO_LIMIT - photoCount - uploads.length;
   const canAddPhoto =
-    isOwnSession && SessionPhotoActions.canAddPhoto(photoCount);
+    isOwnSession &&
+    SessionPhotoActions.canAddPhoto(photoCount + uploads.length);
+  const failedCount = uploads.filter(
+    upload => upload.status === CONST.SESSION_PHOTO_UPLOAD.STATUS.FAILED,
+  ).length;
+  const isEmpty = photoCount === 0 && uploads.length === 0;
 
-  // One tile shape for both "loading the urls" and "uploading", so the row
-  // never changes width as an upload settles into a real photo.
   const placeholderTile = (
     <View
       style={[
@@ -105,12 +273,83 @@ function SessionPhotoGallery({
     </View>
   );
 
+  const addPhotos = (pick: () => Promise<PickResult>) => {
+    pick()
+      .then(({photos: picked, skippedCount: skipped}) => {
+        setSkippedCount(skipped);
+        SessionPhotoUpload.addSessionPhotos(sessionId, picked);
+      })
+      .catch((error: unknown) =>
+        ErrorUtils.raiseAppError(ERRORS.IMAGE_UPLOAD.CHOICE_FAILED, error),
+      );
+  };
+
+  const chooseFromLibrary = () =>
+    addPhotos(() => SessionPhotoPicker.pickFromLibrary(roomLeft));
+
+  const onAddPress = () => {
+    setSkippedCount(0);
+    // Without a camera to offer there is nothing to choose between.
+    if (!SessionPhotoPicker.canTakePhoto()) {
+      chooseFromLibrary();
+      return;
+    }
+    // A phone shows the menu docked at the bottom, so it opens at once. A wide
+    // screen hangs it under the tile, wherever the tile turns out to be.
+    setIsAddMenuVisible(true);
+    addTileRef.current?.measureInWindow((x, y, width, height) =>
+      setAddMenuAnchor({horizontal: x, vertical: y + height}),
+    );
+  };
+
+  // Each picker opens once the menu has closed (`onSelected` runs on its
+  // hide), since iOS won't present one sheet while another is leaving.
+  const addMenuItems: PopoverMenuItem[] = [
+    {
+      icon: KirokuIcons.Camera,
+      text: translate('sessionPhotos.takePhoto'),
+      onSelected: () => addPhotos(SessionPhotoPicker.takePhoto),
+    },
+    {
+      icon: KirokuIcons.AddImage,
+      text: translate('sessionPhotos.chooseFromLibrary'),
+      onSelected: chooseFromLibrary,
+    },
+  ];
+
   const onConfirmRemoval = () => {
     if (photoPendingRemoval) {
       SessionPhotoActions.deleteSessionPhoto(sessionId, photoPendingRemoval);
     }
     setPhotoPendingRemoval(null);
   };
+
+  // One line under the row at most, the one that matters most right now.
+  let statusLine: {text: string; isError: boolean} | null = null;
+  if (isOffline && (isOwnSession || hasError)) {
+    statusLine = {text: translate('sessionPhotos.offline'), isError: false};
+  } else if (hasError) {
+    statusLine = {text: translate('sessionPhotos.error.load'), isError: true};
+  } else if (isOwnSession && failedCount > 0) {
+    statusLine = {
+      text: translate('sessionPhotos.uploadFailed', {count: failedCount}),
+      isError: true,
+    };
+  } else if (isOwnSession && skippedCount > 0) {
+    statusLine = {
+      text: translate('sessionPhotos.skipped', {
+        limit: CONST.SESSION_PHOTO_LIMIT,
+      }),
+      isError: false,
+    };
+  } else if (isOwnSession && photoCount >= CONST.SESSION_PHOTO_LIMIT) {
+    statusLine = {
+      text: translate('sessionPhotos.limitReached', {
+        limit: CONST.SESSION_PHOTO_LIMIT,
+      }),
+      isError: false,
+    };
+  }
 
   return (
     <View>
@@ -165,43 +404,73 @@ function SessionPhotoGallery({
             </View>
           </PressableWithFeedback>
         ))}
-        {/* An upload in flight reads as a pending tile on the session, the same
-            way any other optimistic session change does. */}
-        {isUploading ? (
-          <OfflineWithFeedback
-            pendingAction={CONST.RED_BRICK_ROAD_PENDING_ACTION.ADD}>
-            {placeholderTile}
-          </OfflineWithFeedback>
-        ) : null}
-        {isLoading && !isUploading ? placeholderTile : null}
+        {/* A photo that just uploaded leaves its own tile when its record
+            lands, and shows here until its url arrives. */}
+        {isLoading ? placeholderTile : null}
+        {uploads.map(upload => (
+          <UploadTile key={upload.id} upload={upload} canRetry={!isOffline} />
+        ))}
         {canAddPhoto ? (
-          <UploadImageComponent
-            src={KirokuIcons.Plus}
-            kind={CONST.IMAGE_UPLOAD_KIND.SESSION}
-            sessionId={sessionId}
-            shouldShowUploadPopup={false}
-            onUploadingChange={setIsUploading}
-            buttonStyles={{
-              width: TILE_SIZE,
-              height: TILE_SIZE,
-              borderRadius: TILE_RADIUS,
-            }}
-            testID="session-add-photo"
-          />
+          <View ref={addTileRef}>
+            <PressableWithFeedback
+              accessibilityLabel={translate('sessionPhotos.addPhoto')}
+              accessibilityRole={CONST.ROLE.BUTTON}
+              disabled={isOffline}
+              onPress={onAddPress}
+              style={[
+                styles.alignItemsCenter,
+                styles.justifyContentCenter,
+                styles.border,
+                styles.appBG,
+                {
+                  width: TILE_SIZE,
+                  height: TILE_SIZE,
+                  borderRadius: TILE_RADIUS,
+                },
+              ]}
+              testID="session-add-photo">
+              <Icon
+                src={KirokuIcons.Plus}
+                fill={isOffline ? theme.iconMenu : theme.icon}
+              />
+            </PressableWithFeedback>
+          </View>
+        ) : null}
+        {/* An empty gallery asks once, plainly, next to the way to answer. */}
+        {canAddPhoto && isEmpty && !isOffline && !isLoading ? (
+          <View style={[styles.flex1, styles.justifyContentCenter]}>
+            <Text
+              style={styles.textSupporting}
+              testID="session-photos-empty-invite">
+              {translate('sessionPhotos.emptyInvite')}
+            </Text>
+          </View>
         ) : null}
       </View>
-      {hasError ? (
-        <Text style={[styles.textLabelError, styles.mt2]}>
-          {translate('sessionPhotos.error.load')}
+      {statusLine ? (
+        <Text
+          style={[
+            statusLine.isError
+              ? styles.textLabelError
+              : styles.textLabelSupporting,
+            styles.mt2,
+          ]}
+          testID="session-photos-status">
+          {statusLine.text}
         </Text>
       ) : null}
-      {isOwnSession && photoCount >= CONST.SESSION_PHOTO_LIMIT ? (
-        <Text style={[styles.textLabelSupporting, styles.mt2]}>
-          {translate('sessionPhotos.limitReached', {
-            limit: CONST.SESSION_PHOTO_LIMIT,
-          })}
-        </Text>
-      ) : null}
+      <PopoverMenu
+        isVisible={isAddMenuVisible}
+        onClose={() => setIsAddMenuVisible(false)}
+        onItemSelected={() => setIsAddMenuVisible(false)}
+        menuItems={addMenuItems}
+        anchorPosition={addMenuAnchor}
+        anchorAlignment={{
+          horizontal: CONST.MODAL.ANCHOR_ORIGIN_HORIZONTAL.LEFT,
+          vertical: CONST.MODAL.ANCHOR_ORIGIN_VERTICAL.TOP,
+        }}
+        anchorRef={addTileRef}
+      />
       <ConfirmModal
         isVisible={!!photoPendingRemoval}
         title={translate('sessionPhotos.remove')}
