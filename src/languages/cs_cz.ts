@@ -454,7 +454,7 @@ export default {
     uploadFailed: ({count}: SessionPhotoCountParams) =>
       count === 1
         ? 'Fotografii se nepodařilo nahrát. Klepnutím to zkusíte znovu.'
-        : 'Některé fotografie se nepodařilo nahrát. Klepnutím na některou to zkusíte znovu.',
+        : 'Některé fotografie se nepodařilo nahrát. Klepnutím na fotografii to zkusíte znovu.',
     skipped: ({limit}: SessionPhotoLimitParams) =>
       `Některé fotografie se nevešly. Relace může obsahovat ${limit} fotografií.`,
     offline: 'Jste offline. Fotografie potřebují připojení.',

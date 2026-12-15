@@ -58,20 +58,25 @@ let nextTaskId = 0;
 const listeners = new Set<() => void>();
 // One array per session, rebuilt only after a change, so `useSyncExternalStore`
 // sees the same snapshot until there is something new to show.
-let snapshots = new Map<DrinkingSessionId, PendingSessionPhoto[]>();
+const snapshots = new Map<DrinkingSessionId, PendingSessionPhoto[]>();
 
-function emit(): void {
-  snapshots = new Map();
+/** Tell listeners the list changed, rebuilding only the changed session's. */
+function emit(sessionId: DrinkingSessionId): void {
+  snapshots.delete(sessionId);
   listeners.forEach(listener => listener());
-}
-
-function updateTask(id: string, patch: Partial<UploadTask>): void {
-  tasks = tasks.map(task => (task.id === id ? {...task, ...patch} : task));
-  emit();
 }
 
 function findTask(id: string): UploadTask | undefined {
   return tasks.find(task => task.id === id);
+}
+
+function updateTask(id: string, patch: Partial<UploadTask>): void {
+  const task = findTask(id);
+  if (!task) {
+    return;
+  }
+  tasks = tasks.map(other => (other.id === id ? {...other, ...patch} : other));
+  emit(task.sessionId);
 }
 
 /** Drop a task and free whatever local copies it held. */
@@ -85,7 +90,7 @@ function removeTask(id: string): void {
     SessionPhotoPicker.releasePhoto(task.prepared.uri);
   }
   tasks = tasks.filter(other => other.id !== id);
-  emit();
+  emit(task.sessionId);
 }
 
 /**
@@ -126,6 +131,7 @@ async function uploadTask(id: string): Promise<void> {
   if (!task) {
     return;
   }
+  let isStored = false;
   try {
     const prepared =
       task.prepared ?? (await SessionPhotoPicker.preparePhoto(task.picked));
@@ -150,13 +156,16 @@ async function uploadTask(id: string): Promise<void> {
         height: prepared.height,
       },
     );
-    removeTask(id);
-    DS.resyncLiveSessionAfterPhotoUpload(task.sessionId);
+    isStored = true;
   } catch (error) {
     Log.warn('[SessionPhotoUpload] A session photo did not upload', {
       error: error instanceof Error ? error.message : String(error),
     });
     updateTask(id, {status: CONST.SESSION_PHOTO_UPLOAD.STATUS.FAILED});
+  }
+  if (isStored) {
+    removeTask(id);
+    DS.resyncSessionAfterPhotoUpload(task.sessionId);
   }
 }
 
@@ -188,7 +197,7 @@ function addSessionPhotos(
     };
   });
   tasks = [...tasks, ...added];
-  emit();
+  emit(sessionId);
   startWaitingUploads();
 }
 

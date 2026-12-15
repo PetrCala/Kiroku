@@ -66,6 +66,7 @@ jest.mock('@components/SessionPhotoGallery/useSessionPhotoUrls', () => ({
 
 jest.mock('@libs/SessionPhotoPicker', () => ({
   canTakePhoto: jest.fn(() => true),
+  mustOpenOnTap: jest.fn(() => false),
   pickFromLibrary: jest.fn(() =>
     Promise.resolve({photos: [{uri: 'picked'}], skippedCount: 0}),
   ),
@@ -163,16 +164,19 @@ jest.mock('@components/PopoverMenu', () => {
     }: {
       isVisible: boolean;
       menuItems: Array<{text: string; onSelected?: () => void}>;
-      onItemSelected: () => void;
+      onItemSelected: (
+        item: {text: string; onSelected?: () => void},
+        index: number,
+      ) => void;
     }) =>
       isVisible ? (
         <View testID="add-photo-menu">
-          {menuItems.map(item => (
+          {menuItems.map((item, index) => (
             <TouchableOpacity
               key={item.text}
               accessibilityRole="button"
               onPress={() => {
-                onItemSelected();
+                onItemSelected(item, index);
                 item.onSelected?.();
               }}>
               <Text>{item.text}</Text>
@@ -210,6 +214,7 @@ beforeEach(() => {
   setNetwork(false);
   mockedUseUploads.mockReturnValue([]);
   mockedPicker.canTakePhoto.mockReturnValue(true);
+  mockedPicker.mustOpenOnTap.mockReturnValue(false);
 });
 
 describe('adding photos', () => {
@@ -225,6 +230,18 @@ describe('adding photos', () => {
         {uri: 'shot'},
       ]),
     );
+  });
+
+  it('opens the picker inside the tap where the browser demands it', () => {
+    mockedPicker.mustOpenOnTap.mockReturnValue(true);
+    render(<SessionPhotoGallery sessionId="s1" photos={undefined} />);
+
+    fireEvent.press(screen.getByTestId('session-add-photo'));
+    fireEvent.press(screen.getByText('sessionPhotos.chooseFromLibrary'));
+
+    // Once, from the press itself: the menu's hide callback opens nothing.
+    expect(mockedPicker.pickFromLibrary).toHaveBeenCalledTimes(1);
+    expect(mockedPicker.takePhoto).not.toHaveBeenCalled();
   });
 
   it('asks the library for no more than the room left', async () => {

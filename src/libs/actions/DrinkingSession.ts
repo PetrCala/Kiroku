@@ -976,6 +976,17 @@ function sendLiveSessionDiff(
  * persisted, so it survives a restart.
  */
 function hasQueuedSessionOps(sessionId: DrinkingSessionId): boolean {
+  return hasQueuedSessionRequest(sessionId, WRITE_COMMANDS.SESSION_OP);
+}
+
+/**
+ * Whether this device has a `command` request for `sessionId` waiting in the
+ * persisted queue or being sent right now.
+ */
+function hasQueuedSessionRequest(
+  sessionId: DrinkingSessionId,
+  command: string,
+): boolean {
   // The request being sent right now has left the queue but is not
   // acknowledged either, so it counts.
   const inFlight = PersistedRequests.getOngoingRequest();
@@ -984,31 +995,49 @@ function hasQueuedSessionOps(sessionId: DrinkingSessionId): boolean {
     : PersistedRequests.getAll();
   return requests.some(
     request =>
-      request.command === WRITE_COMMANDS.SESSION_OP &&
+      request.command === command &&
       (request.data as {sessionId?: string} | undefined)?.sessionId ===
         sessionId,
   );
 }
 
 /**
- * Send the live session again once a photo of it is stored on the server.
+ * Send a session again once a photo of it is stored on the server, when a
+ * whole-session write may have been built without it.
  *
- * Only a session on the snapshot path needs it. Its persist replaces the
- * stored session whole, so a persist built before the photo reached the cached
- * snapshot, but delivered after the server stored the photo, wipes it. A fresh
- * persist queued behind that one carries the photo back. An op-path session
- * never writes whole, so it has nothing to repair.
+ * Such a write (`UPDATE_SESSION`) replaces the stored session, photos
+ * included, and takes its photos from the cached snapshot when it is built. One
+ * built before the photo reached the snapshot, but delivered after the server
+ * stored the photo, wipes it. A write queued behind it carries the photo back:
+ *
+ * - a live session on the snapshot path persists again, which covers a flush
+ *   in flight and one still waiting on its debounce;
+ * - an ended session is sent again from the snapshot, only when a write for it
+ *   is still queued or being sent.
+ *
+ * An op-path session never writes whole, so it has nothing to repair.
  */
-function resyncLiveSessionAfterPhotoUpload(sessionId: DrinkingSessionId): void {
+function resyncSessionAfterPhotoUpload(sessionId: DrinkingSessionId): void {
   const buffered = ongoingSessionData;
-  if (
-    !buffered?.ongoing ||
-    buffered.id !== sessionId ||
-    shouldUseSessionOps(buffered)
-  ) {
+  if (buffered?.ongoing && buffered.id === sessionId) {
+    if (!shouldUseSessionOps(buffered)) {
+      scheduleLiveSessionPersist();
+    }
     return;
   }
-  scheduleLiveSessionPersist();
+  if (!hasQueuedSessionRequest(sessionId, WRITE_COMMANDS.UPDATE_SESSION)) {
+    return;
+  }
+  const userID = getFirebaseAuth().currentUser?.uid;
+  const stored = userID ? cachedSessions?.[userID]?.[sessionId] : undefined;
+  if (!stored || stored.ongoing) {
+    return;
+  }
+  API.write(WRITE_COMMANDS.UPDATE_SESSION, {
+    sessionId,
+    session: stored,
+    sessionIsLive: false,
+  });
 }
 
 /** Start a live drinking session
@@ -2179,7 +2208,7 @@ export {
   navigateToOngoingSessionScreen,
   removeDrinkingSessionData,
   resendUnsyncedSessionWrites,
-  resyncLiveSessionAfterPhotoUpload,
+  resyncSessionAfterPhotoUpload,
   saveDrinkingSessionData,
   setIsCreatingNewSession,
   startLiveDrinkingSession,

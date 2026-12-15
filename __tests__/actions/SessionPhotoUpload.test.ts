@@ -47,7 +47,7 @@ jest.mock('@userActions/Image', () => ({
 }));
 
 jest.mock('@userActions/DrinkingSession', () => ({
-  resyncLiveSessionAfterPhotoUpload: (sessionId: string) => {
+  resyncSessionAfterPhotoUpload: (sessionId: string) => {
     mockResync(sessionId);
   },
 }));
@@ -197,4 +197,14 @@ it('tells subscribers about every change', async () => {
   mockUploads[0].resolve();
   await flush();
   expect(listener).not.toHaveBeenCalled();
+});
+
+it('does nothing for a pick that came back empty', () => {
+  const listener = jest.fn();
+  Upload.subscribeToSessionPhotoUploads(listener);
+
+  Upload.addSessionPhotos('s1', []);
+
+  expect(listener).not.toHaveBeenCalled();
+  expect(statuses()).toEqual([]);
 });

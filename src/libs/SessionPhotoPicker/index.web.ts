@@ -57,6 +57,15 @@ function canTakePhoto(): boolean {
   return canUseTouchScreen();
 }
 
+/**
+ * Whether a picker has to open inside the tap that asked for it. A browser
+ * opens a file dialog only while the tap's user activation lasts, which a
+ * closing menu's animation can outlive.
+ */
+function mustOpenOnTap(): boolean {
+  return true;
+}
+
 /** Let the user pick up to `limit` photos, several at once. */
 async function pickFromLibrary(limit: number): Promise<PickResult> {
   if (limit <= 0) {
@@ -134,4 +143,11 @@ function releasePhoto(uri: string): void {
   }
 }
 
-export {canTakePhoto, pickFromLibrary, preparePhoto, releasePhoto, takePhoto};
+export {
+  canTakePhoto,
+  mustOpenOnTap,
+  pickFromLibrary,
+  preparePhoto,
+  releasePhoto,
+  takePhoto,
+};

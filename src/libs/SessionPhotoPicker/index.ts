@@ -56,6 +56,14 @@ function canTakePhoto(): boolean {
   return true;
 }
 
+/**
+ * Whether a picker has to open inside the tap that asked for it. A phone's
+ * pickers open whenever they're called.
+ */
+function mustOpenOnTap(): boolean {
+  return false;
+}
+
 /** Let the user pick up to `limit` photos from their library, several at once. */
 async function pickFromLibrary(limit: number): Promise<PickResult> {
   if (limit <= 0 || !(await hasPermission('read_photos'))) {
@@ -124,4 +132,11 @@ async function preparePhoto(photo: PickedPhoto): Promise<PreparedPhoto> {
  */
 const releasePhoto: (uri: string) => void = () => {};
 
-export {canTakePhoto, pickFromLibrary, preparePhoto, releasePhoto, takePhoto};
+export {
+  canTakePhoto,
+  mustOpenOnTap,
+  pickFromLibrary,
+  preparePhoto,
+  releasePhoto,
+  takePhoto,
+};

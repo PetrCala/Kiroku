@@ -302,20 +302,34 @@ function SessionPhotoGallery({
     );
   };
 
-  // Each picker opens once the menu has closed (`onSelected` runs on its
-  // hide), since iOS won't present one sheet while another is leaving.
+  const addActions = [
+    () => addPhotos(SessionPhotoPicker.takePhoto),
+    chooseFromLibrary,
+  ];
+  // On a phone each picker opens once the menu has closed (`onSelected` runs
+  // on its hide), since iOS won't present one sheet while another is leaving.
+  // A browser opens a file dialog only from the tap itself, so there the
+  // picker opens on the press (`onAddMenuItemSelected`).
+  const opensOnTap = SessionPhotoPicker.mustOpenOnTap();
   const addMenuItems: PopoverMenuItem[] = [
     {
       icon: KirokuIcons.Camera,
       text: translate('sessionPhotos.takePhoto'),
-      onSelected: () => addPhotos(SessionPhotoPicker.takePhoto),
+      onSelected: opensOnTap ? undefined : addActions[0],
     },
     {
       icon: KirokuIcons.AddImage,
       text: translate('sessionPhotos.chooseFromLibrary'),
-      onSelected: chooseFromLibrary,
+      onSelected: opensOnTap ? undefined : addActions[1],
     },
   ];
+
+  const onAddMenuItemSelected = (item: PopoverMenuItem, index: number) => {
+    setIsAddMenuVisible(false);
+    if (opensOnTap) {
+      addActions[index]?.();
+    }
+  };
 
   const onConfirmRemoval = () => {
     if (photoPendingRemoval) {
@@ -462,7 +476,7 @@ function SessionPhotoGallery({
       <PopoverMenu
         isVisible={isAddMenuVisible}
         onClose={() => setIsAddMenuVisible(false)}
-        onItemSelected={() => setIsAddMenuVisible(false)}
+        onItemSelected={onAddMenuItemSelected}
         menuItems={addMenuItems}
         anchorPosition={addMenuAnchor}
         anchorAlignment={{
