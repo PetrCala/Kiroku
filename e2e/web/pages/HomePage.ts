@@ -40,9 +40,36 @@ export class HomePage {
     return this.page.getByRole('button', {name: /^View your last session/});
   }
 
-  /** Open the most recent session's detail page from the Home banner. */
+  /** The user's own cards in the feed, in no order: see `topmost`. */
+  ownFeedCards(): Locator {
+    const owner = this.page.getByTestId('session-feed-owner');
+    return this.feedCards().filter({has: owner.filter({hasText: /^You$/})});
+  }
+
+  /**
+   * The highest one on the page. The feed's list moves its rows around with
+   * transforms, so the first in the document needn't be the first on screen.
+   */
+  private async topmost(cards: Locator): Promise<Locator> {
+    const tops = await cards.evaluateAll(elements =>
+      elements.map(element => element.getBoundingClientRect().top),
+    );
+    return cards.nth(tops.indexOf(Math.min(...tops)));
+  }
+
+  /**
+   * Open the user's most recent session's detail page from Home: from the
+   * banner, or from its card while `SESSION_FEED` is on, which the dev backend
+   * can override.
+   */
   async openLastSession(): Promise<void> {
-    await this.lastSessionBanner().click();
+    const banner = this.lastSessionBanner();
+    const cards = this.ownFeedCards();
+    await banner.or(cards.first()).first().waitFor({state: 'visible'});
+    const lastSession = (await banner.isVisible())
+      ? banner
+      : await this.topmost(cards);
+    await lastSession.click();
     await this.page.waitForURL(/drinking-session\/[^/]+\/summary/);
   }
 
@@ -59,7 +86,7 @@ export class HomePage {
     return this.page.getByTestId('session-feed');
   }
 
-  /** Every card in the feed, newest first. */
+  /** Every card in the feed. */
   feedCards(): Locator {
     return this.page.getByTestId(/^session-feed-card-/);
   }
@@ -71,12 +98,12 @@ export class HomePage {
 
   /** The live badge on a session's card. */
   feedLiveBadge(sessionId: string): Locator {
-    return this.page.getByTestId(`session-feed-live-${sessionId}`);
+    return this.feedCard(sessionId).getByTestId('session-feed-live');
   }
 
-  /** The "drinking now" row of friends, shown only when one is. */
-  friendsDrinkingNow(): Locator {
-    return this.page.getByTestId('friends-drinking-now');
+  /** The card at the top of Home while the user is in a session. */
+  liveSessionCard(): Locator {
+    return this.page.getByRole('button', {name: /^Open your live session/});
   }
 
   /** Clear any dev gates and wait until the Home screen is mounted. */
