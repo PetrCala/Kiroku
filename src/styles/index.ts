@@ -3035,10 +3035,6 @@ const styles = (theme: ThemeColors) =>
       lineHeight: 16,
     },
 
-    lh18: {
-      lineHeight: 18,
-    },
-
     lh20: {
       lineHeight: 20,
     },

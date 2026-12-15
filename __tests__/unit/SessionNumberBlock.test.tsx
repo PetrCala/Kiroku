@@ -265,13 +265,12 @@ describe('the number row', () => {
     expect(screen.getByTestId('session-number-units')).toHaveTextContent('0');
   });
 
-  it('wraps the drinks to a second line within its own height', () => {
+  it('wraps the drinks to a second line, and grows when larger type needs it', () => {
     const styles = createStyles(lightTheme);
-    const twoLines =
-      2 * styles.lh18.lineHeight + styles.sessionNumberDrinks.rowGap;
 
     expect(styles.sessionNumberDrinks.flexWrap).toBe('wrap');
-    expect(twoLines).toBeLessThanOrEqual(styles.sessionNumberRow.minHeight);
+    expect(styles.sessionNumberRow.minHeight).toBe(48);
+    expect(styles.sessionNumberRow).not.toHaveProperty('height');
   });
 
   it('keeps the scale from screen readers', () => {

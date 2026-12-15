@@ -144,8 +144,8 @@ function SessionNumberBlock({
                 )}
                 <Text
                   style={[
+                    styles.mutedTextLabel,
                     styles.sessionSummaryTallyText,
-                    styles.lh18,
                     {color: supportingColor},
                   ]}>
                   {count}
