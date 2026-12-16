@@ -42,7 +42,7 @@ type OwnSource = FeedSource<number>;
 /** Friends' sessions, complete from now down to the oldest loaded one. */
 type FriendsSource = FeedSource<SessionFeedItem>;
 
-/** What the "new" chip and the floating button say. */
+/** What the floating "new" button says. */
 type NewFeedItems = {
   /** How many of the newest friends' sessions haven't been on screen yet */
   count: number;

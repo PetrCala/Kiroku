@@ -1578,20 +1578,12 @@ export default {
       },
     },
     feed: {
-      title: 'You and your friends',
       live: 'Live',
       onlyYou: 'Only you',
       // The end of a caption that's cut off. Tapping it shows the rest.
       more: 'more',
-      newItems: ({count, isWholePage}: NewFeedItemsParams) =>
-        `${count}${isWholePage ? '+' : ''} new`,
       newItemsFromFriends: ({count, isWholePage}: NewFeedItemsParams) =>
         `${count}${isWholePage ? '+' : ''} new from friends`,
-      empty: 'Your sessions will show up here.',
-      noFriends: {
-        title: "Your friends' sessions go here too",
-        message: 'Add the people you go out with.',
-      },
       end: "That's every session from you and your friends.",
       backToTop: 'Back to the top',
       menu: {

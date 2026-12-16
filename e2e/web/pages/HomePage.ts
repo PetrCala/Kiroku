@@ -81,7 +81,7 @@ export class HomePage {
 
   // --- Session feed (Sessions v2 W5, behind `SESSION_FEED`) ----------------
 
-  /** The feed section below the calendar: its heading and the cards. */
+  /** Home's list while the feed is on: the calendar, and the cards below it. */
   feed(): Locator {
     return this.page.getByTestId('session-feed');
   }

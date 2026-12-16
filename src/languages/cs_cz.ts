@@ -1608,19 +1608,11 @@ export default {
       },
     },
     feed: {
-      title: 'Vy a vaši přátelé',
       live: 'Živě',
       onlyYou: 'Jen vy',
       more: 'více',
-      newItems: ({count, isWholePage}: NewFeedItemsParams) =>
-        `${count}${isWholePage ? '+' : ''} ${pluralizeCzech('nová', 'nové', 'nových', count)}`,
       newItemsFromFriends: ({count, isWholePage}: NewFeedItemsParams) =>
         `${count}${isWholePage ? '+' : ''} ${pluralizeCzech('nová', 'nové', 'nových', count)} od přátel`,
-      empty: 'Vaše relace se zobrazí tady.',
-      noFriends: {
-        title: 'Relace vašich přátel se ukážou tady',
-        message: 'Přidejte si ty, se kterými chodíte ven.',
-      },
       end: 'To jsou všechny relace, vaše i vašich přátel.',
       backToTop: 'Zpět nahoru',
       menu: {

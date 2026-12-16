@@ -30,10 +30,8 @@ import type {SessionFeedItem} from '@libs/SessionFeed';
 import CONST from '@src/CONST';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import NewSessionsButton from './NewSessionsButton';
-import NoFriendsCard from './NoFriendsCard';
 import openFeedSession from './openFeedSession';
 import SessionFeedCard from './SessionFeedCard';
-import SessionFeedHeading from './SessionFeedHeading';
 import SessionFeedMenu from './SessionFeedMenu';
 
 /**
@@ -84,7 +82,8 @@ type SessionFeedProps = {
  * Home's scroll container while the feed is on (RFC §10, decision 15): one
  * virtualised list whose header is everything Home showed before (the live
  * card, then the calendar) and whose rows are the user's and their friends'
- * sessions, newest first (docs/session-feed.md, 8.2).
+ * sessions, newest first (docs/session-feed.md, 8.2). Without any there's only
+ * the header.
  *
  * The header is a single element rather than list rows so the calendar keeps
  * its identity (and its heavy index) across page loads: only the rows below it
@@ -185,19 +184,17 @@ function SessionFeed({
   };
 
   // Where the feed starts, and how much of Home is in view, to tell whether the
-  // heading is on the first screen.
-  const [section, setSection] = useState<LayoutRectangle>();
+  // first card is on the first screen. It is once its top row fits, which says
+  // whose it is and when.
+  const [gap, setGap] = useState<LayoutRectangle>();
   const [visibleHeight, setVisibleHeight] = useState<number>();
   const [isAtTop, setIsAtTop] = useState(true);
-  const headingBottom = section
-    ? section.y +
-      styles.sessionFeedHeading.marginTop +
-      styles.sessionFeedHeading.height
-    : undefined;
-  const isHeadingBelowScreen =
-    headingBottom !== undefined &&
+  const hasCards = isReady && items.length > 0;
+  const isFirstCardBelowScreen =
+    hasCards &&
+    gap !== undefined &&
     visibleHeight !== undefined &&
-    headingBottom > visibleHeight;
+    gap.y + gap.height + styles.sessionFeedWho.height > visibleHeight;
 
   const onScroll = ({nativeEvent}: NativeSyntheticEvent<NativeScrollEvent>) => {
     const {y} = nativeEvent.contentOffset;
@@ -235,6 +232,9 @@ function SessionFeed({
   );
 
   const renderFooter = () => {
+    if (!hasCards) {
+      return null;
+    }
     if (isLoadingMore) {
       return (
         <View style={[styles.alignItemsCenter, styles.p3]}>
@@ -244,15 +244,6 @@ function SessionFeed({
             testID="session-feed-loading"
           />
         </View>
-      );
-    }
-    if (items.length === 0) {
-      return (
-        <Text
-          style={[styles.textSupporting, styles.textAlignCenter, styles.p3]}
-          testID="session-feed-empty">
-          {translate('homeScreen.feed.empty')}
-        </Text>
       );
     }
     if (hasMore) {
@@ -289,17 +280,16 @@ function SessionFeed({
         ListHeaderComponent={
           <View>
             {header}
-            {!!isReady && (
+            {!!hasCards && (
               <View
-                onLayout={({nativeEvent}) => setSection(nativeEvent.layout)}
-                testID="session-feed">
-                <SessionFeedHeading newItems={newItems} />
-                {friendIDs?.length === 0 && <NoFriendsCard />}
-              </View>
+                style={styles.sessionFeedGap}
+                onLayout={({nativeEvent}) => setGap(nativeEvent.layout)}
+                testID="session-feed-gap"
+              />
             )}
           </View>
         }
-        ListFooterComponent={isReady ? renderFooter() : null}
+        ListFooterComponent={renderFooter()}
         onEndReached={isReady ? loadMore : undefined}
         onEndReachedThreshold={END_REACHED_THRESHOLD}
         onViewableItemsChanged={onViewableItemsChanged}
@@ -314,15 +304,16 @@ function SessionFeed({
         maintainVisibleContentPosition={MAINTAIN_VISIBLE_CONTENT_POSITION}
         contentContainerStyle={contentContainerStyle}
         showsVerticalScrollIndicator={false}
+        testID="session-feed"
       />
-      {!!isHeadingBelowScreen && newItems.count > 0 && (
+      {!!isFirstCardBelowScreen && newItems.count > 0 && (
         <NewSessionsButton
           newItems={newItems}
           isVisible={isAtTop}
           bottom={newButtonBottom}
           onPress={() =>
             listRef.current?.scrollToOffset({
-              offset: section?.y ?? 0,
+              offset: gap?.y ?? 0,
               animated: true,
             })
           }
