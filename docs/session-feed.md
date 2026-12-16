@@ -288,6 +288,7 @@ The units of a friend's session use the friend's `drinks_to_units`, as §2 says,
 - That edge is worked out against what's behind the scale: `cardBG` and `text` on the card, `appBG` and `text` on a page. On a photo it's `#0D1117` and `#F0F6FC` in both themes.
 - Empty segments are `skeletonBase` with no edge, and the gaps show what's behind the scale. On a photo the segments are `photoScaleTrack`, and the gaps `photoScrim` at 72%.
 - It sits 8 below the number row on a card without a photo, 6 on one with a photo, 10 on the session page.
+- **In the corners of a card** the edge follows the card's radius of 12, so it runs unbroken along the rounded corner: on the left of the first segment, on the right of the last once it's filled, and on both sides of a blackout (Petr, 2026-12-16). The segment is 6 high, and a radius of 12 on it would be scaled down. So the whole segment takes the edge's colour, the card cuts it to shape, and the fill lies 1 inside with a radius of 11. A page and the viewer have no such corners and keep square segments.
 - **A blackout is one unbroken line** in the palette's black (`resolvePalette(…).black`) instead of four segments. The visible edge is what shows it in the dark theme. There's no word beside it. (**Proposal**)
 
 The `SDU` figure on today's feed card isn't part of this look.

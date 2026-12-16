@@ -155,6 +155,7 @@ function SessionFeedPhotos({
           isOnPhoto
           rowStyle={styles.ph3}
           scaleStyle={styles.sessionFeedPhotoScale}
+          cardRadius={styles.sessionFeedCard.borderRadius}
         />
       </LinearGradient>
     </View>

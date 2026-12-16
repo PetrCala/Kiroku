@@ -133,6 +133,7 @@ function SessionFeedCard({
               numbers={numbers}
               rowStyle={styles.ph3}
               scaleStyle={styles.mt2}
+              cardRadius={styles.sessionFeedCard.borderRadius}
             />
           </View>
         )}
