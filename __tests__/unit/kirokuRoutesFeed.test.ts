@@ -19,3 +19,21 @@ describe('OpenSessionFeed route', () => {
     });
   });
 });
+
+describe('OpenFriendSession route', () => {
+  const route = getKirokuRoute(READ_COMMANDS.OPEN_FRIEND_SESSION);
+
+  it('reads one session of one person', () => {
+    expect(route?.method).toBe('get');
+    expect(route?.toPath?.({userID: 'owner-1', sessionId: 'abc_123'})).toBe(
+      '/v1/users/owner-1/sessions/abc_123',
+    );
+    expect(route?.toQuery).toBeUndefined();
+  });
+
+  it('keeps a malformed id inside its own path segment', () => {
+    expect(route?.toPath?.({userID: 'owner-1', sessionId: '../x?y'})).toBe(
+      '/v1/users/owner-1/sessions/..%2Fx%3Fy',
+    );
+  });
+});

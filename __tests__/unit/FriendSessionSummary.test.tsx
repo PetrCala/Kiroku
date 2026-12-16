@@ -1,10 +1,15 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 /* eslint-disable rulesdir/prefer-actions-set-data -- this test seeds the feed and the friend's sessions directly, the way their reads deliver them */
+/* eslint-disable rulesdir/no-onyx-connect, rulesdir/prefer-onyx-connect-in-libs -- test-only reads of the final Onyx state */
+/* eslint-disable rulesdir/no-api-in-views -- the API layer is mocked to give the page each server answer */
 
 /**
  * A friend's session page (docs/session-feed.md, 3 and 8.7). What this pins
- * down: it finds the session in the feed and in the friend's calendar, and
- * reads the friend's recent sessions only when neither has it; the units and
+ * down: it finds the session in the feed and in the friend's calendar, asks the
+ * server for that one session every time, and draws the server's copy only
+ * when neither has it, without putting it in the calendar; when the server
+ * says the session can't be seen, no copy on the device shows; with no answer
+ * (offline, a failed or malformed read) a copy on the device does; the units and
  * the colour are the owner's, never the viewer's; a note in the record never
  * reaches the screen; nothing on it edits the session; its photos open in the
  * viewer as the friend's; reporting names the session; and a session nobody
@@ -23,9 +28,10 @@ import type {ViewStyle} from 'react-native';
 import Onyx from 'react-native-onyx';
 import type {SessionNumberBlockProps} from '@components/SessionNumberBlock';
 import type {SessionPhotoViewerProps} from '@components/SessionPhotoViewer';
-import useDrinkingSessionsFetch from '@hooks/useDrinkingSessionsFetch';
 import useFriendPreferences from '@hooks/useFriendPreferences';
 import useFriendProfile from '@hooks/useFriendProfile';
+import * as API from '@libs/API';
+import {READ_COMMANDS} from '@libs/API/types';
 import Navigation from '@libs/Navigation/Navigation';
 import FriendSessionSummary from '@screens/DrinkingSession/FriendSessionSummary';
 import CONST from '@src/CONST';
@@ -75,15 +81,6 @@ jest.mock('@hooks/useLocalize', () => ({
 jest.mock('@hooks/useSafeAreaInsets', () => ({
   __esModule: true,
   default: () => ({top: 0, bottom: 0, left: 0, right: 0}),
-}));
-
-jest.mock('@hooks/useDrinkingSessionsFetch', () => ({
-  __esModule: true,
-  default: jest.fn(() => ({
-    data: undefined,
-    isLoading: false,
-    isFetchingOlderMonths: false,
-  })),
 }));
 
 jest.mock('@hooks/useFriendPreferences', () => ({
@@ -317,7 +314,7 @@ const SESSION: DrinkingSession = {
   },
 };
 
-const mockedFetch = jest.mocked(useDrinkingSessionsFetch);
+const mockedRequest = jest.mocked(API.makeRequestWithSideEffects);
 const mockedPreferences = jest.mocked(useFriendPreferences);
 const mockedProfile = jest.mocked(useFriendProfile);
 const mockedNavigation = jest.mocked(Navigation);
@@ -351,12 +348,32 @@ beforeEach(async () => {
     userData: {profile: {display_name: 'Marek', photo_url: ''}},
     isLoading: false,
   } as ReturnType<typeof useFriendProfile>);
-  mockedFetch.mockReturnValue({
-    data: undefined,
-    isLoading: false,
-    isFetchingOlderMonths: false,
-  });
+  // No answer unless a test gives one: what an offline or failed read gets.
+  mockedRequest.mockResolvedValue(undefined);
 });
+
+/** What the device holds of everyone's sessions. */
+function readCachedSessions() {
+  return new Promise(resolve => {
+    const connection = Onyx.connect({
+      key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+      callback: value => {
+        Onyx.disconnect(connection);
+        resolve(value);
+      },
+    });
+  });
+}
+
+/** The server says the session can't be seen, and drops the calendar's copy. */
+function refuseSession() {
+  mockedRequest.mockImplementation(async () => {
+    await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      [OWNER]: {[SESSION_ID]: null},
+    });
+    return {jsonCode: 200, onyxData: [], session: null};
+  });
+}
 
 describe("from the friend's calendar", () => {
   beforeEach(async () => {
@@ -396,10 +413,33 @@ describe("from the friend's calendar", () => {
     expect(screen.queryByText('common.note')).toBeNull();
   });
 
-  it('does not read the friend sessions again when it has the session', async () => {
+  it('asks the server for this one session', async () => {
     await renderPage();
 
-    expect(mockedFetch).toHaveBeenLastCalledWith('');
+    expect(mockedRequest).toHaveBeenCalledTimes(1);
+    expect(mockedRequest).toHaveBeenCalledWith(
+      READ_COMMANDS.OPEN_FRIEND_SESSION,
+      {userID: OWNER, sessionId: SESSION_ID},
+      {},
+      CONST.API_REQUEST_TYPE.READ,
+    );
+  });
+
+  it('still shows its copy when the read has no answer, offline or malformed', async () => {
+    await renderPage();
+
+    expect(screen.queryByTestId('friend-session-unavailable')).toBeNull();
+    expect(lastNumbers()?.units).toBe(6);
+  });
+
+  it('drops its copy and says so when the server says it cannot be seen', async () => {
+    refuseSession();
+
+    await renderPage();
+
+    expect(screen.getByTestId('friend-session-unavailable')).toBeTruthy();
+    const cached = await readCachedSessions();
+    expect(cached).not.toHaveProperty([OWNER, SESSION_ID]);
   });
 
   it('lists the drinks and draws the number without a photo', async () => {
@@ -497,24 +537,55 @@ describe('from the feed', () => {
       StyleSheet.flatten(StyleSheet.absoluteFill),
     );
   });
-});
 
-describe('when neither source has it', () => {
-  it("reads the friend's recent sessions and waits", async () => {
-    mockedFetch.mockReturnValue({
-      data: undefined,
-      isLoading: true,
-      isFetchingOlderMonths: false,
-    });
+  it('says it is not available when the server says so, though the feed has it', async () => {
+    refuseSession();
 
     await renderPage();
 
-    expect(mockedFetch).toHaveBeenLastCalledWith(OWNER);
+    expect(screen.getByTestId('friend-session-unavailable')).toBeTruthy();
+    expect(screen.queryByTestId('friend-session-photos')).toBeNull();
+  });
+});
+
+describe('when neither source has it', () => {
+  it('waits for the server', async () => {
+    mockedRequest.mockReturnValue(new Promise(() => {}));
+
+    await renderPage();
+
     expect(screen.queryByTestId('friend-session-unavailable')).toBeNull();
     expect(mockNumberBlock).not.toHaveBeenCalled();
   });
 
-  it('says it is not available once the read found nothing', async () => {
+  it("draws the server's copy without putting it in the calendar", async () => {
+    mockedRequest.mockResolvedValue({
+      jsonCode: 200,
+      onyxData: [],
+      session: SESSION,
+    });
+
+    await renderPage();
+
+    expect(lastNumbers()?.units).toBe(6);
+    expect(screen.queryByText(NOTE)).toBeNull();
+    expect(
+      screen.getByTestId('friend-session-summary').props.accessibilityLabel,
+    ).not.toContain(NOTE);
+    const cached = await readCachedSessions();
+    expect(cached ?? {}).not.toHaveProperty([OWNER]);
+  });
+
+  it('says it is not available when the server says it cannot be seen', async () => {
+    refuseSession();
+
+    await renderPage();
+
+    expect(screen.getByTestId('friend-session-unavailable')).toBeTruthy();
+    expect(mockNumberBlock).not.toHaveBeenCalled();
+  });
+
+  it('says it is not available once the read had no answer', async () => {
     await renderPage();
 
     expect(screen.getByTestId('friend-session-unavailable')).toBeTruthy();

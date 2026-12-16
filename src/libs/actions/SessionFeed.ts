@@ -1,6 +1,7 @@
 import Onyx from 'react-native-onyx';
 import * as API from '@libs/API';
 import type {
+  OpenFriendSessionParams,
   OpenSessionFeedParams,
   OpenSessionsPageParams,
 } from '@libs/API/parameters';
@@ -8,6 +9,8 @@ import {READ_COMMANDS} from '@libs/API/types';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
+  DrinkingSession,
+  DrinkingSessionId,
   FeedItemId,
   FeedPage,
   SessionFeedSeen,
@@ -75,6 +78,41 @@ async function fetchFeedPage(
 }
 
 /**
+ * One session of a friend, for their session page when the feed and the
+ * calendar don't have it (docs/session-feed.md, 3).
+ *
+ * The session comes back as a sidecar for the page to keep, never merged into
+ * `cachedDrinkingSessions`: that map holds a contiguous run of each person's
+ * sessions, and one old session in it would sit below a gap the calendar can't
+ * see.
+ *
+ * - The session: the friend can be seen and so can this session.
+ * - `null`: it can't be seen, or isn't there. The response's own Onyx data
+ *   drops any copy of it from `cachedDrinkingSessions`; the caller should
+ *   drop the one it holds too.
+ * - `undefined`: no answer. The read was discarded offline, failed, or was
+ *   refused as malformed. Says nothing about the session, so a copy the caller
+ *   already has stays.
+ */
+async function fetchFriendSession(
+  userID: UserID,
+  sessionId: DrinkingSessionId,
+): Promise<DrinkingSession | null | undefined> {
+  const parameters: OpenFriendSessionParams = {userID, sessionId};
+  // eslint-disable-next-line rulesdir/no-api-side-effects-method
+  const response = await API.makeRequestWithSideEffects(
+    READ_COMMANDS.OPEN_FRIEND_SESSION,
+    parameters,
+    {},
+    CONST.API_REQUEST_TYPE.READ,
+  );
+  if (!response || !('session' in response)) {
+    return undefined;
+  }
+  return response.session ?? null;
+}
+
+/**
  * Remember that these friends' sessions have been on the user's screen. Stays
  * on the device. Past `SESSION_FEED_SEEN_LIMIT` the ones seen longest ago are
  * forgotten; they're far below the first page by then, which is all the "new"
@@ -111,4 +149,9 @@ function markFeedItemsSeen(
   Onyx.merge(ONYXKEYS.SESSION_FEED_SEEN, {[userID]: changes});
 }
 
-export {fetchFeedPage, fetchSessionsPage, markFeedItemsSeen};
+export {
+  fetchFeedPage,
+  fetchFriendSession,
+  fetchSessionsPage,
+  markFeedItemsSeen,
+};
