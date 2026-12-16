@@ -28,7 +28,8 @@ import * as DS from './DrinkingSession';
  * does that job.
  *
  * What ends the wait:
- * - the time is up (`UNDO_WINDOW_MS`, longer with a screen reader on);
+ * - the time is up (`UNDO_WINDOW_MS`, longer with a screen reader on or while
+ *   the user is at the offer);
  * - another session is deleted: only one at a time can be undone;
  * - the app goes to the background (not on the web), or the user signs out;
  * - the app was closed before any of that: the next launch sends it.
@@ -50,34 +51,33 @@ function isHeldByThisRun(record: HeldSessionDelete): boolean {
   return record.runID === RUN_ID;
 }
 
-/** Stop the clock while the user is at the offer. */
-function pauseUndoWindow(): void {
+/** Give the user this long from now. */
+function setUndoWindowTimer(ms: number): void {
   clearTimeout(undoWindowTimer);
-  undoWindowTimer = undefined;
-}
-
-/** Start the clock, from the beginning if it had been stopped. */
-function startUndoWindow(): void {
-  pauseUndoWindow();
   if (!held) {
     return;
   }
-  undoWindowTimer = setTimeout(sendHeldSessionDelete, undoWindowMs);
+  undoWindowTimer = setTimeout(sendHeldSessionDelete, ms);
 }
 
-/** Start the clock again if it had been stopped, when the offer goes away. */
-function resumeUndoWindow(): void {
-  if (undoWindowTimer !== undefined) {
-    return;
-  }
-  startUndoWindow();
+/** Start the clock, from the beginning if it was running. */
+function startUndoWindow(): void {
+  setUndoWindowTimer(undoWindowMs);
+}
+
+/**
+ * Give the user longer while they're at the offer. Not for as long as they stay
+ * there: a pointer left on it must not hold the delete back for good.
+ */
+function extendUndoWindow(): void {
+  setUndoWindowTimer(CONST.SESSION.UNDO_WINDOW_EXTENDED_MS);
 }
 
 /** Stop holding the delete, whatever happens to it next. */
 function release(): HeldSessionDelete | undefined {
   const released = held;
   held = undefined;
-  pauseUndoWindow();
+  clearTimeout(undoWindowTimer);
   return released;
 }
 
@@ -104,8 +104,8 @@ function sendHeldSessionDelete(): void {
 
 /**
  * A screen reader user needs longer to get to the offer. The web can't tell
- * (react-native-web always says one is on), so there the clock only stops
- * while the offer has the pointer or the focus.
+ * (react-native-web always says one is on), so there they only get longer once
+ * the offer has the focus.
  */
 function extendForScreenReader(record: HeldSessionDelete): void {
   if (getPlatform() === CONST.PLATFORM.WEB) {
@@ -116,7 +116,7 @@ function extendForScreenReader(record: HeldSessionDelete): void {
       if (!isEnabled || held !== record) {
         return;
       }
-      undoWindowMs = CONST.SESSION.UNDO_WINDOW_SCREEN_READER_MS;
+      undoWindowMs = CONST.SESSION.UNDO_WINDOW_EXTENDED_MS;
       startUndoWindow();
     })
     .catch(() => {});
@@ -208,11 +208,10 @@ function forgetHeldSessionDelete(): void {
 }
 
 export {
+  extendUndoWindow,
   forgetHeldSessionDelete,
   holdSessionDelete,
   isHeldByThisRun,
-  pauseUndoWindow,
-  resumeUndoWindow,
   sendHeldSessionDelete,
   sendHeldSessionDeleteBeforeSignOut,
   sendLeftoverSessionDelete,
