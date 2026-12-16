@@ -97,6 +97,7 @@ const READ_COMMANDS = {
   OPEN_FRIEND_DRINKING_SESSIONS: 'OpenFriendDrinkingSessions',
   OPEN_SESSIONS_PAGE: 'OpenSessionsPage',
   OPEN_SESSION_FEED: 'OpenSessionFeed',
+  OPEN_FRIEND_SESSION: 'OpenFriendSession',
   OPEN_FRIEND_PREFERENCES: 'OpenFriendPreferences',
   OPEN_FRIEND_STATUS: 'OpenFriendStatus',
   GET_USERS_BATCH: 'GetUsersBatch',
@@ -113,6 +114,7 @@ type ReadCommandParameters = {
   [READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS]: Parameters.OpenFriendDrinkingSessionsParams;
   [READ_COMMANDS.OPEN_SESSIONS_PAGE]: Parameters.OpenSessionsPageParams;
   [READ_COMMANDS.OPEN_SESSION_FEED]: Parameters.OpenSessionFeedParams;
+  [READ_COMMANDS.OPEN_FRIEND_SESSION]: Parameters.OpenFriendSessionParams;
   [READ_COMMANDS.OPEN_FRIEND_PREFERENCES]: Parameters.OpenFriendPreferencesParams;
   [READ_COMMANDS.OPEN_FRIEND_STATUS]: Parameters.OpenFriendStatusParams;
   [READ_COMMANDS.GET_USERS_BATCH]: Parameters.GetUsersBatchParams;

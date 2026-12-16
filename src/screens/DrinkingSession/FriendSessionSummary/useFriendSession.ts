@@ -1,9 +1,10 @@
-import {useMemo} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
-import useDrinkingSessionsFetch from '@hooks/useDrinkingSessionsFetch';
 import useFriendPreferences from '@hooks/useFriendPreferences';
 import useFriendProfile from '@hooks/useFriendProfile';
+import useNetwork from '@hooks/useNetwork';
 import {getFriendFeedItems} from '@libs/SessionFeed';
+import {fetchFriendSession} from '@userActions/SessionFeed';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
   DrinkingSession,
@@ -14,7 +15,16 @@ import type {
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 
 /** Where the page found the session. */
-type FriendSessionSource = 'feed' | 'calendar';
+type FriendSessionSource = 'feed' | 'calendar' | 'server';
+
+/** The server's last answer about one session. */
+type ServerAnswer = {
+  /** Which session it's about, as `ownerID/sessionId` */
+  key: string;
+
+  /** The session, or `null` when it can't be seen */
+  session: DrinkingSession | null;
+};
 
 type FriendSession = {
   /**
@@ -43,14 +53,19 @@ type FriendSession = {
  *   owner's profile and drawing preferences came with it.
  * - From the friend's calendar: their recent sessions are in
  *   `cachedDrinkingSessions`, read through the same friend gate.
- * - From a link with neither, after a reload for example: the friend's recent
- *   sessions are read as the calendar reads them. A session older than that
- *   window can't be found this way; the page then says it isn't available.
+ * - From the server: the page asks for this one session every time it opens,
+ *   and again on reconnecting if it had no answer. A link with neither copy,
+ *   after a reload or to an old session, is drawn from that answer. The
+ *   answer is kept here, never in `cachedDrinkingSessions`.
+ *
+ * When the server says the session can't be seen, the page says it isn't
+ * available, whatever copy the device holds; the same answer drops the
+ * calendar's copy. A read with no answer (offline, failed, malformed) leaves
+ * any copy on the device showing.
  *
  * The owner's preferences and profile are read again in any case, as the
  * friend's calendar does. A friend who lost access gets no preferences back,
- * and the page then says the session isn't available. Offline, a copy that's
- * already on the device still shows.
+ * and the page then says the session isn't available.
  */
 function useFriendSession(
   ownerID: UserID,
@@ -68,12 +83,45 @@ function useFriendSession(
     [feed, ownerID, sessionId],
   );
   const calendarSession = cachedByUser?.[ownerID]?.[sessionId] ?? undefined;
-  const found = feedSession ?? calendarSession;
 
-  // Read the friend's recent sessions only when neither source has this one.
-  const {isLoading: isSessionReadLoading} = useDrinkingSessionsFetch(
-    found ? '' : ownerID,
-  );
+  const key = `${ownerID}/${sessionId}`;
+  const [answer, setAnswer] = useState<ServerAnswer>();
+  const [settledKey, setSettledKey] = useState<string>();
+  const [reconnects, setReconnects] = useState(0);
+  // Ask again on reconnecting only when the server hasn't answered yet.
+  useNetwork({
+    onReconnect: () => {
+      if (answer?.key !== key) {
+        setReconnects(count => count + 1);
+      }
+    },
+  });
+
+  useEffect(() => {
+    let isCurrent = true;
+    fetchFriendSession(ownerID, sessionId)
+      .then(result => {
+        if (isCurrent && result !== undefined) {
+          setAnswer({key, session: result});
+        }
+      })
+      .finally(() => {
+        if (isCurrent) {
+          setSettledKey(key);
+        }
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, [ownerID, sessionId, key, reconnects]);
+
+  const serverAnswer = answer?.key === key ? answer : undefined;
+  const isRefused = serverAnswer?.session === null;
+  const serverSession = serverAnswer?.session ?? undefined;
+  const found = isRefused
+    ? undefined
+    : feedSession ?? calendarSession ?? serverSession;
+  const isSessionReadLoading = !isRefused && !found && settledKey !== key;
   const {preferences, isLoading: isPreferencesLoading} =
     useFriendPreferences(ownerID);
   const {userData, isLoading: isProfileLoading} = useFriendProfile(ownerID);
@@ -90,10 +138,12 @@ function useFriendSession(
   }, [found]);
 
   let source: FriendSessionSource | undefined;
-  if (feedSession) {
+  if (found && feedSession) {
     source = 'feed';
-  } else if (calendarSession) {
+  } else if (found && calendarSession) {
     source = 'calendar';
+  } else if (found) {
+    source = 'server';
   }
 
   return {
@@ -102,7 +152,7 @@ function useFriendSession(
     preferences,
     profile: userData?.profile,
     isLoading:
-      (!found && isSessionReadLoading) ||
+      isSessionReadLoading ||
       (!preferences && isPreferencesLoading) ||
       (!userData?.profile && isProfileLoading),
   };

@@ -134,6 +134,17 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
       return query;
     },
   },
+  // One session of a friend (or the caller's own) for its session page, when
+  // neither the feed nor the calendar has it. The session comes back as a
+  // `session` sidecar, never merged into `cachedDrinkingSessions`, which holds a
+  // contiguous run per person (docs/session-feed.md, 4.2). `session: null`
+  // means it can't be seen, and comes with a merge that drops any copy of it.
+  [READ_COMMANDS.OPEN_FRIEND_SESSION]: {
+    method: 'get',
+    path: '/v1/users/:uid/sessions/:sessionId',
+    toPath: data =>
+      `/v1/users/${encodeURIComponent(String(data.userID))}/sessions/${encodeURIComponent(String(data.sessionId))}`,
+  },
   // Public profile read (profile + public_data + public is_supporter flag). Any
   // authenticated user may read it (mirrors the rules' `users/$uid/profile`).
   [READ_COMMANDS.OPEN_PUBLIC_PROFILE_PAGE]: {

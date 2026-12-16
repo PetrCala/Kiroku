@@ -1,5 +1,6 @@
 import type {OnyxUpdate} from 'react-native-onyx';
 import type InvitePreview from './InvitePreview';
+import type DrinkingSession from './DrinkingSession';
 import type {SessionPhotoId, SignedSessionPhoto} from './DrinkingSession';
 import type NicknameToId from './NicknameToId';
 import type {UserID} from './OnyxCommon';
@@ -114,6 +115,12 @@ type Response = {
 
   /** Where the next page of friends' sessions starts (`GET /v1/feed`). */
   feedPage?: FeedPage;
+
+  /**
+   * One session (`GET /v1/users/:uid/sessions/:sessionId`), held by the screen
+   * that asked for it. `null` when the caller can't see it.
+   */
+  session?: DrinkingSession | null;
 
   /** Who an invite link belongs to (`GET /v1/friends/invite/:code`). */
   invitePreview?: InvitePreview;
