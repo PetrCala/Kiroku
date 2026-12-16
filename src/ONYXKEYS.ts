@@ -138,6 +138,14 @@ const ONYXKEYS = {
    */
   SESSION_WRITE_ACKS: 'sessionWriteAcks',
 
+  /**
+   * The session the user has just deleted, while they can still undo it. It
+   * stays in `CACHED_DRINKING_SESSIONS` until the delete is sent. Stored, so
+   * that a delete the app was closed on still goes out. See
+   * `actions/SessionDelete`.
+   */
+  HELD_SESSION_DELETE: 'heldSessionDelete',
+
   /** Edit session data */
   EDIT_SESSION_DATA: 'editSessionData',
 
@@ -152,6 +160,9 @@ const ONYXKEYS = {
    * by userID. Used to seed the in-memory state on cold launch so the home
    * screen can render before the live listener resolves. Firebase remains the
    * source of truth; this is a render-time accelerator only.
+   *
+   * To show sessions, read it through `useCachedDrinkingSessions`: it leaves
+   * out a session that was just deleted but can still be undone.
    */
   CACHED_DRINKING_SESSIONS: 'cachedDrinkingSessions',
 
@@ -399,6 +410,7 @@ type OnyxValuesMapping = {
   [ONYXKEYS.ONGOING_SESSION_SYNC]: OnyxTypes.OngoingSessionSync;
   [ONYXKEYS.UNSYNCED_SESSION_WRITES]: OnyxTypes.UnsyncedSessionWriteList;
   [ONYXKEYS.SESSION_WRITE_ACKS]: OnyxTypes.SessionWriteAckList;
+  [ONYXKEYS.HELD_SESSION_DELETE]: OnyxTypes.HeldSessionDelete;
   [ONYXKEYS.EDIT_SESSION_DATA]: OnyxTypes.DrinkingSession;
   [ONYXKEYS.IS_CREATING_NEW_SESSION]: boolean;
   [ONYXKEYS.SESSIONS_CALENDAR_MONTHS_LOADED]: number;

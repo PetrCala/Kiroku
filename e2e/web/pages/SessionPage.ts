@@ -391,12 +391,32 @@ export class SessionPage {
     return this.page.getByTestId(`session-tally-${drinkKey}`);
   }
 
-  // The destructive-confirm modal's affirmative action.
-  confirmYesButton(): Locator {
-    return this.page.getByRole('button', {name: 'Yes', exact: true});
+  // What confirms discarding a running session. Told from `discardButton` by
+  // its lower-case "session".
+  confirmDiscardButton(): Locator {
+    return this.page.getByRole('button', {name: /^(Discard|Delete) session$/});
   }
 
-  // The edit affordance in the summary header (icon-only `Button`, testID
+  // The menu of a finished session: "more" in the summary header, and its rows,
+  // which are the same wherever the menu is opened from (`SessionMenu`).
+  summaryMenuButton(): Locator {
+    return this.page.getByTestId('summary-session-menu');
+  }
+
+  menuRow(name: string): Locator {
+    return this.page.getByRole('menuitem', {name, exact: true});
+  }
+
+  // The offer to take a delete back (`DeletedSessionBar`).
+  deletedBar(): Locator {
+    return this.page.getByTestId('deleted-session-bar').last();
+  }
+
+  undoDeleteButton(): Locator {
+    return this.page.getByTestId('deleted-session-undo').last();
+  }
+
+  // The edit affordance in the summary header (testID
   // `summary-edit-session`). Loads the session into the edit buffer and opens
   // the edit screen.
   summaryEditButton(): Locator {
@@ -437,7 +457,7 @@ export class SessionPage {
    * test ends, so a write still sitting in the queue is lost with it. Awaiting
    * the response makes sure the write reached the dev backend.
    */
-  private waitForSessionDelete(): Promise<unknown> {
+  waitForSessionDelete(): Promise<unknown> {
     return this.page.waitForResponse(
       response =>
         response.url().includes('/v1/sessions/delete') && response.ok(),
@@ -510,12 +530,12 @@ export class SessionPage {
   }
 
   /**
-   * Discard/delete the open session and confirm the warning modal; resolve once
-   * the delete reached the server, so a test ending right after it does not
-   * leave the session behind on the shared dev account.
+   * Discard the open running session, or delete the open saved one. Only a
+   * running one asks first. A saved one goes at once, can be brought back for a
+   * few seconds, and the request leaves when those are up.
    */
-  async discardAndConfirm(): Promise<void> {
-    const deleted = this.waitForSessionDelete();
+  async pressDiscard(): Promise<void> {
+    const isLive = await this.liveScreen().isVisible();
     // Which screen a session gets depends on its schema and on a flag the dev
     // backend can override, so take whichever way to discard is on screen.
     if ((await this.detailsTab().count()) > 0) {
@@ -524,7 +544,19 @@ export class SessionPage {
     } else {
       await this.discardButton().click();
     }
-    await this.confirmYesButton().click();
+    if (isLive) {
+      await this.confirmDiscardButton().click();
+    }
+  }
+
+  /**
+   * `pressDiscard`, and resolve once the delete reached the server, so a test
+   * ending right after it does not leave the session behind on the shared dev
+   * account.
+   */
+  async discardAndConfirm(): Promise<void> {
+    const deleted = this.waitForSessionDelete();
+    await this.pressDiscard();
     await deleted;
   }
 }

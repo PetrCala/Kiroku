@@ -1,14 +1,13 @@
 import {useEffect, useMemo, useState} from 'react';
 import {InteractionManager} from 'react-native';
-import {useOnyx} from 'react-native-onyx';
 import {buildDrinkEvents} from '@libs/Statistics';
 import type {DrinkEvent, WeekStart} from '@libs/Statistics';
 import Statistics from '@libs/actions/Statistics';
 import {useFirebase} from '@context/global/FirebaseContext';
+import useCachedDrinkingSessions from '@hooks/useCachedDrinkingSessions';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import CONST from '@src/CONST';
-import ONYXKEYS from '@src/ONYXKEYS';
 import type {
   DrinkingSessionList,
   UserDrinkingSessionsList,
@@ -122,7 +121,7 @@ function filterSessionsToWindow(
  * Subscribe to the inputs of the Statistics v2 event stream and return the
  * materialised `DrinkEvent[]` for the requested users.
  *
- * Sessions live on Onyx (`CACHED_DRINKING_SESSIONS`); preferences and the
+ * Sessions live on Onyx (`useCachedDrinkingSessions`); preferences and the
  * user's timezone come from `useCurrentUserPreferences` / `useCurrentUserData`.
  * `buildDrinkEvents` walks every session × drink timestamp and is the
  * dominant Statistics-tab cost, so we defer the first pass past the
@@ -150,9 +149,7 @@ function useDrinkEvents(
   const {auth} = useFirebase();
   const preferences = useCurrentUserPreferences();
   const userData = useCurrentUserData();
-  const [allSessions, allSessionsMeta] = useOnyx(
-    ONYXKEYS.CACHED_DRINKING_SESSIONS,
-  );
+  const [allSessions, allSessionsMeta] = useCachedDrinkingSessions();
 
   const currentUserID = auth?.currentUser?.uid;
   const timezone =

@@ -1355,18 +1355,61 @@ async function saveDrinkingSessionData(
   await Onyx.set(onyxKey, null);
 }
 
-/** Remove drinking session data from the database
- *
- * @param db Firebase Database object
- * @param userID User ID
- * @param sessionKey ID of the session to remove
- * @returns
- *  */
-async function removeDrinkingSessionData(
-  userID: string,
-  sessionKey: string,
-  onyxKey: OnyxKey,
-  sessionIsLive?: boolean,
+/**
+ * Whether the session is in the cached snapshot, so that it has been saved. A
+ * new session in the edit flow isn't until its first save.
+ */
+function isSessionStored(
+  userID: UserID | undefined,
+  sessionId: DrinkingSessionId,
+): boolean {
+  return !!userID && !!cachedSessions?.[userID]?.[sessionId];
+}
+
+/**
+ * Drop the live buffer if it holds this session, along with any save of it
+ * that hasn't gone out. Returns whether it did. The stored buffer is left to
+ * the caller, to clear in one batch with whatever else it changes.
+ */
+function detachLiveBuffer(
+  sessionId: DrinkingSessionId,
+  isLive = false,
+): boolean {
+  const isBuffered = ongoingSessionData?.id === sessionId;
+  if (isLive || isBuffered) {
+    cancelLiveSessionPersist();
+    DSUtils.clearOngoingSessionCache();
+    clearLiveSessionSyncState();
+  }
+  return isBuffered;
+}
+
+/**
+ * Clear the live buffer if it holds this session. For a finished session that
+ * is about to be deleted (`actions/SessionDelete`): a stale copy of it can sit
+ * in the buffer (see `sendSessionDelete`), and Home would keep showing a live
+ * card for it.
+ */
+function clearLiveBufferOf(sessionId: DrinkingSessionId): void {
+  if (detachLiveBuffer(sessionId)) {
+    Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, null);
+  }
+}
+
+/** Empty the edit buffer, along with whatever in it wasn't saved. */
+function clearEditBuffer(): Promise<void> {
+  return Onyx.set(ONYXKEYS.EDIT_SESSION_DATA, null);
+}
+
+/**
+ * Delete a session for good: here at once, and on the server as soon as the
+ * queue gets to it. The edit buffer isn't touched, because by the time a held
+ * delete is sent it may hold another session.
+ */
+async function sendSessionDelete(
+  userID: UserID,
+  sessionKey: DrinkingSessionId,
+  sessionIsLive = false,
 ): Promise<void> {
   // This delete must be the deterministic last writer for the session. Cancel any
   // pending debounced live persist, and synchronously drop the cached ongoing
@@ -1379,12 +1422,7 @@ async function removeDrinkingSessionData(
   // (Kiroku#1917). Whatever put it there, deleting the session drops every
   // local copy of it, or Home keeps a live card for a session that is gone
   // and the next drink would re-create it on the server.
-  const isBuffered = ongoingSessionData?.id === sessionKey;
-  if (sessionIsLive || isBuffered) {
-    cancelLiveSessionPersist();
-    DSUtils.clearOngoingSessionCache();
-    clearLiveSessionSyncState();
-  }
+  const isBuffered = detachLiveBuffer(sessionKey, sessionIsLive);
   const optimisticData: OnyxUpdate[] = [
     cachedSessionPatch(userID, sessionKey, null),
   ];
@@ -1404,7 +1442,7 @@ async function removeDrinkingSessionData(
   // snapshot; the new floor is reconciled by the inline/pushed response.
   API.write(
     WRITE_COMMANDS.DELETE_SESSION,
-    {sessionId: sessionKey, sessionIsLive: !!sessionIsLive},
+    {sessionId: sessionKey, sessionIsLive},
     {
       optimisticData,
       // A read that lands before this delete is acknowledged must not put the
@@ -1416,8 +1454,28 @@ async function removeDrinkingSessionData(
     },
   );
 
-  await Onyx.set(onyxKey, null);
   await Onyx.set(`${ONYXKEYS.COLLECTION.SESSION_LOCATIONS}${sessionKey}`, null);
+}
+
+/**
+ * Delete the session open in an editing buffer, with no way back, and empty
+ * the buffer. A saved session goes through `SessionDelete.holdSessionDelete`,
+ * which offers an undo first.
+ *
+ * @param userID User ID
+ * @param sessionKey ID of the session to remove
+ * @param onyxKey The buffer it's open in
+ * @param sessionIsLive Whether it's the running session
+ */
+async function removeDrinkingSessionData(
+  userID: string,
+  sessionKey: string,
+  onyxKey: OnyxKey,
+  sessionIsLive?: boolean,
+): Promise<void> {
+  const deletion = sendSessionDelete(userID, sessionKey, !!sessionIsLive);
+  await Onyx.set(onyxKey, null);
+  await deletion;
 }
 
 /**
@@ -2259,9 +2317,13 @@ function readFullSessionHistory(userID: UserID): void {
 
 export {
   addSessionEntry,
+  clearEditBuffer,
+  clearLiveBufferOf,
   editSessionEntry,
   generateDrinkingSessionId,
+  isSessionStored,
   removeSessionEntry,
+  sendSessionDelete,
   setSessionTimes,
   openFriendDrinkingSessions,
   openOwnDrinkingSessions,

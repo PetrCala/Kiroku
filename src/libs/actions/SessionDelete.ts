@@ -1,0 +1,221 @@
+import {AccessibilityInfo} from 'react-native';
+import Onyx from 'react-native-onyx';
+import Str from '@libs/common/str';
+import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
+import getPlatform from '@libs/getPlatform';
+import Log from '@libs/Log';
+import * as SequentialQueue from '@libs/Network/SequentialQueue';
+import {getSessionDisplayName} from '@libs/SessionName';
+import CONST from '@src/CONST';
+import ONYXKEYS from '@src/ONYXKEYS';
+import type {
+  DrinkingSession,
+  DrinkingSessionId,
+  HeldSessionDelete,
+} from '@src/types/onyx';
+import * as DS from './DrinkingSession';
+
+/**
+ * Deleting a finished session, with a few seconds to take it back.
+ *
+ * The server deletes for good at once, so the request is held here until the
+ * time to undo it is up. Until then nothing about the session changes: the
+ * delete is only a record under `HELD_SESSION_DELETE`, and everything that
+ * shows sessions leaves that one out (`useCachedDrinkingSessions`). So there's
+ * nothing for an undo to put back, and nothing for a late read to undo: a
+ * snapshot that lands in the meantime may carry the session, and it stays
+ * hidden. From the moment the request is in the queue, its own `rebaseData`
+ * does that job.
+ *
+ * What ends the wait:
+ * - the time is up (`UNDO_WINDOW_MS`, longer with a screen reader on);
+ * - another session is deleted: only one at a time can be undone;
+ * - the app goes to the background (not on the web), or the user signs out;
+ * - the app was closed before any of that: the next launch sends it.
+ *
+ * Offline, the request joins the queue like any other write.
+ */
+
+/** Tells this run of the app from an earlier one, or from another tab. */
+const RUN_ID = Str.guid();
+
+/** What this run is holding. The stored copy follows it. */
+let held: HeldSessionDelete | undefined;
+
+let undoWindowMs: number = CONST.SESSION.UNDO_WINDOW_MS;
+let undoWindowTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Whether the record is one this run holds, so one the user can still undo. */
+function isHeldByThisRun(record: HeldSessionDelete): boolean {
+  return record.runID === RUN_ID;
+}
+
+/** Stop the clock while the user is at the offer. */
+function pauseUndoWindow(): void {
+  clearTimeout(undoWindowTimer);
+  undoWindowTimer = undefined;
+}
+
+/** Start the clock, from the beginning if it had been stopped. */
+function startUndoWindow(): void {
+  pauseUndoWindow();
+  if (!held) {
+    return;
+  }
+  undoWindowTimer = setTimeout(sendHeldSessionDelete, undoWindowMs);
+}
+
+/** Start the clock again if it had been stopped, when the offer goes away. */
+function resumeUndoWindow(): void {
+  if (undoWindowTimer !== undefined) {
+    return;
+  }
+  startUndoWindow();
+}
+
+/** Stop holding the delete, whatever happens to it next. */
+function release(): HeldSessionDelete | undefined {
+  const released = held;
+  held = undefined;
+  pauseUndoWindow();
+  return released;
+}
+
+/** Put the delete in the request queue. */
+function send({userID, sessionId}: HeldSessionDelete): void {
+  if (getFirebaseAuth().currentUser?.uid !== userID) {
+    Log.warn('[SessionDelete] Dropped a delete held for another account');
+    return;
+  }
+  DS.sendSessionDelete(userID, sessionId);
+}
+
+/** Send the delete that's being held, if there is one. */
+function sendHeldSessionDelete(): void {
+  const released = release();
+  if (!released) {
+    return;
+  }
+  send(released);
+  // Last, so that a kill in between sends the delete twice, not never. The
+  // second one finds nothing to delete.
+  Onyx.merge(ONYXKEYS.HELD_SESSION_DELETE, null);
+}
+
+/**
+ * A screen reader user needs longer to get to the offer. The web can't tell
+ * (react-native-web always says one is on), so there the clock only stops
+ * while the offer has the pointer or the focus.
+ */
+function extendForScreenReader(record: HeldSessionDelete): void {
+  if (getPlatform() === CONST.PLATFORM.WEB) {
+    return;
+  }
+  AccessibilityInfo.isScreenReaderEnabled()
+    .then(isEnabled => {
+      if (!isEnabled || held !== record) {
+        return;
+      }
+      undoWindowMs = CONST.SESSION.UNDO_WINDOW_SCREEN_READER_MS;
+      startUndoWindow();
+    })
+    .catch(() => {});
+}
+
+/**
+ * Delete a finished session that has been saved. It's gone from every screen at
+ * once, and for good when the time to undo it is up.
+ */
+function holdSessionDelete(
+  sessionId: DrinkingSessionId,
+  session: DrinkingSession,
+): void {
+  const userID = getFirebaseAuth().currentUser?.uid;
+  if (!userID) {
+    Log.warn('[SessionDelete] No signed-in user to delete a session for');
+    return;
+  }
+  if (held?.sessionId === sessionId) {
+    return;
+  }
+  const previous = release();
+  if (previous) {
+    send(previous);
+  }
+
+  const record: HeldSessionDelete = {
+    userID,
+    sessionId,
+    sessionName: getSessionDisplayName(session),
+    runID: RUN_ID,
+  };
+  held = record;
+  // A merge, because Onyx applies merges in order: this way the previous
+  // session is out of the snapshot before this record stops hiding it.
+  Onyx.merge(ONYXKEYS.HELD_SESSION_DELETE, record);
+  DS.clearLiveBufferOf(sessionId);
+
+  undoWindowMs = CONST.SESSION.UNDO_WINDOW_MS;
+  startUndoWindow();
+  extendForScreenReader(record);
+}
+
+/** Take the delete back. The session was never touched, so it's just there. */
+function undoSessionDelete(): void {
+  if (!release()) {
+    return;
+  }
+  Onyx.merge(ONYXKEYS.HELD_SESSION_DELETE, null);
+}
+
+/**
+ * Send a delete that an earlier run of the app was holding when it was closed.
+ * One this run holds is left alone.
+ */
+function sendLeftoverSessionDelete(leftover: HeldSessionDelete): void {
+  if (held || isHeldByThisRun(leftover)) {
+    return;
+  }
+  send(leftover);
+  Onyx.merge(ONYXKEYS.HELD_SESSION_DELETE, null);
+}
+
+/**
+ * Send the delete before the user signs out, and give it a moment to arrive:
+ * signing out empties the request queue. Offline it's lost with the rest of
+ * the queue, and the session is still there after the next sign-in.
+ */
+async function sendHeldSessionDeleteBeforeSignOut(): Promise<void> {
+  if (!held) {
+    return;
+  }
+  sendHeldSessionDelete();
+  await Promise.race([
+    SequentialQueue.waitForIdle(),
+    new Promise(resolve => {
+      setTimeout(resolve, CONST.SESSION.UNDO_SIGN_OUT_WAIT_MS);
+    }),
+  ]);
+}
+
+/**
+ * Forget the delete without sending it. For when the user is already signed
+ * out, by another tab for example: it must not go out under the next account,
+ * nor later, when its session is on screen again.
+ */
+function forgetHeldSessionDelete(): void {
+  release();
+}
+
+export {
+  forgetHeldSessionDelete,
+  holdSessionDelete,
+  isHeldByThisRun,
+  pauseUndoWindow,
+  resumeUndoWindow,
+  sendHeldSessionDelete,
+  sendHeldSessionDeleteBeforeSignOut,
+  sendLeftoverSessionDelete,
+  startUndoWindow,
+  undoSessionDelete,
+};

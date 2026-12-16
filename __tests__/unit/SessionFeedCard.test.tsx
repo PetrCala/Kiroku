@@ -23,6 +23,7 @@ import type {SessionFeedItem} from '@libs/SessionFeed';
 import type {ThemeStyles} from '@styles/index';
 import type {ThemeColors} from '@styles/theme/types';
 import * as DS from '@userActions/DrinkingSession';
+import * as SessionDelete from '@userActions/SessionDelete';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 import type {DrinkingSession, Preferences, Profile} from '@src/types/onyx';
@@ -132,6 +133,10 @@ jest.mock('@userActions/DrinkingSession', () => ({
   __esModule: true,
   updateSessionVisibility: jest.fn(),
   navigateToEditSessionScreen: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('@userActions/SessionDelete', () => ({
+  __esModule: true,
+  holdSessionDelete: jest.fn(),
 }));
 jest.mock('@libs/Navigation/Navigation', () => ({
   __esModule: true,
@@ -412,39 +417,44 @@ describe('SessionFeedMenu', () => {
     ).toBeTruthy();
   });
 
-  it('lets you hide, edit and add photos to your own', () => {
+  it('lets you edit, add photos to, hide and delete your own', () => {
     const item = makeItem({}, true);
     renderMenu(item);
     expect(rows()).toEqual([
-      'homeScreen.feed.menu.makePrivate',
-      'homeScreen.feed.menu.edit',
-      'homeScreen.feed.menu.addPhotos',
+      'sessionMenu.edit',
+      'sessionMenu.addPhotos',
+      'sessionMenu.makePrivate',
+      'sessionMenu.delete',
     ]);
-    expect(
-      screen.getByText('homeScreen.feed.menu.makePrivateDescription'),
-    ).toBeTruthy();
+    expect(screen.getByTestId('session-feed-menu-header')).toBeTruthy();
+    expect(screen.getByText('sessionMenu.makePrivateDescription')).toBeTruthy();
 
-    select('homeScreen.feed.menu.makePrivate');
+    select('sessionMenu.makePrivate');
     expect(DS.updateSessionVisibility).toHaveBeenCalledWith(
       's1',
       item.session,
       'private',
     );
-    select('homeScreen.feed.menu.edit');
+    select('sessionMenu.edit');
     expect(DS.navigateToEditSessionScreen).toHaveBeenCalledWith(
       's1',
       item.session,
     );
-    select('homeScreen.feed.menu.addPhotos');
+    select('sessionMenu.addPhotos');
     expect(Navigation.navigate).toHaveBeenCalledWith(
       ROUTES.DRINKING_SESSION_SUMMARY.getRoute('s1'),
+    );
+    select('sessionMenu.delete');
+    expect(SessionDelete.holdSessionDelete).toHaveBeenCalledWith(
+      's1',
+      item.session,
     );
   });
 
   it('offers to show a private one to friends again', () => {
     const item = makeItem({visibility: 'private'}, true);
     renderMenu(item);
-    select('homeScreen.feed.menu.showToFriends');
+    select('sessionMenu.showToFriends');
     expect(DS.updateSessionVisibility).toHaveBeenCalledWith(
       's1',
       item.session,

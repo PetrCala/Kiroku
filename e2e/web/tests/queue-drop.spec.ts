@@ -134,8 +134,7 @@ async function deleteSessionBestEffort(
   ) {
     return;
   }
-  await session.discardButton().click({timeout: 10_000});
-  await session.confirmYesButton().click({timeout: 10_000});
+  await session.pressDiscard();
   await deleted;
 }
 

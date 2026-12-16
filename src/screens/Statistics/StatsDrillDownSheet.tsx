@@ -1,6 +1,5 @@
 import {useMemo} from 'react';
 import {FlatList, View} from 'react-native';
-import {useOnyx} from 'react-native-onyx';
 import Button from '@components/Button';
 import DrinkingSessionOverview from '@components/DrinkingSessionOverview';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
@@ -8,6 +7,7 @@ import Modal from '@components/Modal';
 import {PressableWithFeedback} from '@components/Pressable';
 import Icon from '@components/Icon';
 import Text from '@components/Text';
+import useCachedDrinkingSessions from '@hooks/useCachedDrinkingSessions';
 import useLocalize from '@hooks/useLocalize';
 import useStatsContext from '@hooks/useStatsContext';
 import useDrinkEvents from '@hooks/useStatistics/useDrinkEvents';
@@ -22,7 +22,6 @@ import {
 } from '@libs/Statistics';
 import type {DrinkEvent} from '@libs/Statistics';
 import CONST from '@src/CONST';
-import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession, DrinkingSessionId} from '@src/types/onyx';
 import {
   bucketToFilter,
@@ -93,9 +92,9 @@ function StatsDrillDownSheet() {
   const {events} = useDrinkEvents(
     userIds.length > 0 ? [...userIds] : undefined,
   );
-  // CACHED_DRINKING_SESSIONS is already subscribed by `useDrinkEvents` — this
-  // is a second consumer of the same key, not a new fetch.
-  const [sessionsByUser] = useOnyx(ONYXKEYS.CACHED_DRINKING_SESSIONS);
+  // `useDrinkEvents` already subscribes to the cached sessions. This is a second
+  // consumer of the same key, not a new fetch.
+  const [sessionsByUser] = useCachedDrinkingSessions();
 
   const isVisible = activeBucket !== null;
 
@@ -181,7 +180,6 @@ function StatsDrillDownSheet() {
               <DrinkingSessionOverview
                 sessionId={item.sessionId}
                 session={item.session}
-                isEditModeOn={false}
                 readOnly
                 drinkProfile={drinkProfile}
               />

@@ -97,6 +97,9 @@ jest.mock('@libs/Timers', () => ({
   default: {clearAll: jest.fn()},
 }));
 jest.mock('@userActions/PersistedRequests', () => ({clear: jest.fn()}));
+jest.mock('@userActions/SessionDelete', () => ({
+  sendHeldSessionDeleteBeforeSignOut: jest.fn(() => Promise.resolve()),
+}));
 jest.mock('@userActions/Subscriptions', () => ({
   forget: jest.fn(),
   identify: jest.fn(),

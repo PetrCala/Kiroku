@@ -73,7 +73,6 @@ function SessionsCalendar({
   isFetchingOlderMonths,
   onDayDrillDown,
   isReadOnly,
-  isEditModeOn,
   mode = 'compact',
   initialMonthYear,
   initialDay,
@@ -499,7 +498,6 @@ function SessionsCalendar({
         onVisibleDayChange={onVisibleDayChange}
         onRecordLastViewedDay={recordLastViewedDay}
         isReadOnly={isReadOnly}
-        isEditModeOn={isEditModeOn}
         onSwipeBack={Navigation.goBack}
       />
     );

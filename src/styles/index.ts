@@ -1685,6 +1685,17 @@ const styles = (theme: ThemeColors) =>
       paddingBottom: 8,
     },
 
+    sessionMenuHeader: {
+      paddingHorizontal: 20,
+      paddingBottom: 12,
+    },
+
+    // The header pads its right-hand group for buttons narrower than these.
+    sessionSummaryActions: {
+      flexDirection: 'row',
+      marginRight: -12,
+    },
+
     // The capture screen's header row. The shared header pads its right-hand
     // group for icon buttons, which leaves a labelled button too far in, so
     // this row sets its own edges: the button ends on the page margin.
@@ -2127,6 +2138,58 @@ const styles = (theme: ThemeColors) =>
       backgroundColor: theme.appBG,
     },
 
+    // The buttons a row uncovers when it's dragged left. They come in with it
+    // from the right, side by side, because the row is see-through: behind it
+    // they would show.
+    swipeRevealActions: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      flexDirection: 'row',
+      alignItems: 'stretch',
+    },
+
+    swipeRevealAction: {
+      width: 72,
+      height: '100%',
+      marginLeft: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      borderRadius: 12,
+    },
+
+    swipeRevealActionText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeSmall,
+      lineHeight: variables.lineHeightSmall,
+    },
+
+    // A session's row in a list, and the "more" button over its right end. The
+    // row leaves room for it.
+    sessionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      minHeight: 84,
+      padding: 16,
+    },
+
+    sessionRowWithMenu: {
+      paddingRight: 52,
+    },
+
+    sessionRowMenuButton: {
+      position: 'absolute',
+      top: 0,
+      right: 3,
+      bottom: 0,
+      width: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
     swipeRowFlash: {
       position: 'absolute',
       top: 0,
@@ -2171,6 +2234,36 @@ const styles = (theme: ThemeColors) =>
       fontSize: variables.fontSizeLabel,
       color: theme.appBG,
       textDecorationLine: 'underline',
+    },
+
+    // The same offer for a deleted session. It floats over a whole screen, so
+    // it's as wide as there's room for: over the app that's up to the round
+    // button in the corner, which stays free.
+    deletedSessionBarPlace: {
+      position: 'absolute',
+      left: 20,
+    },
+
+    deletedSessionBarFloating: {
+      right: 20 + variables.componentSizeLarge + 16,
+    },
+
+    deletedSessionBarInSheet: {
+      right: 20,
+      bottom: 20 + variables.componentSizeLarge + 12,
+    },
+
+    deletedSessionBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      width: '100%',
+      maxWidth: 440,
+      minHeight: 44,
+      paddingLeft: 16,
+      paddingRight: 6,
+      borderRadius: 14,
+      backgroundColor: theme.text,
+      boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
     },
 
     numericSlider: {

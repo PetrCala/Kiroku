@@ -47,6 +47,7 @@ import type {
 } from './FriendRequestList';
 import type FriendsMetadata from './FriendsMetadata';
 import type {FriendActionMetadata} from './FriendsMetadata';
+import type HeldSessionDelete from './HeldSessionDelete';
 import type InvitePreview from './InvitePreview';
 import type PendingFriendInvite from './PendingFriendInvite';
 import type Locale from './Locale';
@@ -151,6 +152,7 @@ export type {
   FriendRequestArray,
   FriendRequestList,
   FriendRequestStatus,
+  HeldSessionDelete,
   FriendsMetadata,
   FriendActionMetadata,
   InvitePreview,

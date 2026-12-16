@@ -11,6 +11,7 @@ import Navigation from '@libs/Navigation/Navigation';
 import ROUTES from '@src/ROUTES';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import * as DS from '@userActions/DrinkingSession';
+import * as SessionDelete from '@userActions/SessionDelete';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {getSessionDisplayName} from '@libs/SessionName';
 import CONST from '@src/CONST';
@@ -23,15 +24,16 @@ import useStyleUtils from '@hooks/useStyleUtils';
 import Text from '@components/Text';
 import DateUtils from '@libs/DateUtils';
 import ONYXKEYS from '@src/ONYXKEYS';
-import {PressableWithFeedback} from '@components/Pressable';
+import SwipeToRevealRow from '@components/SwipeToRevealRow';
+import type {RevealedAction} from '@components/SwipeToRevealRow';
 import type DrinkingSessionOverviewProps from './types';
 
 function DrinkingSessionOverview({
   sessionId,
   session,
-  isEditModeOn,
   readOnly = false,
   enableLongPressToEdit = false,
+  onOpenMenu,
   preferences: preferencesProp,
   drinkProfile,
 }: DrinkingSessionOverviewProps) {
@@ -105,15 +107,11 @@ function DrinkingSessionOverview({
     sessionColor = resolvePalette(preferences?.session_color_palette).black;
   }
 
+  const sessionName = getSessionDisplayName(session);
+  const placeInList = [styles.mh1, styles.mb2];
   const rowStyle = [
-    styles.flexRow,
-    styles.alignItemsCenter,
-    styles.justifyContentBetween,
-    styles.p4,
-    styles.mh1,
-    styles.mb2,
+    styles.sessionRow,
     StyleUtils.getColorAccentRowStyle(sessionColor),
-    {minHeight: 84},
   ];
 
   // Per-drink-type counts (non-zero only), shown as a compact icon + count row
@@ -140,7 +138,7 @@ function DrinkingSessionOverview({
       {/* Left: name, units + (live) time */}
       <View style={[styles.flexColumn, styles.flexShrink1]}>
         <Text style={[styles.textNormal, styles.textStrong]} numberOfLines={1}>
-          {getSessionDisplayName(session)}
+          {sessionName}
         </Text>
         <Text style={[styles.textMicroSupporting, styles.mt1]}>
           {translate('common.units')}: {totalUnits}
@@ -170,46 +168,67 @@ function DrinkingSessionOverview({
   );
 
   if (readOnly) {
-    return <View style={rowStyle}>{sessionDetails}</View>;
+    return <View style={[rowStyle, placeInList]}>{sessionDetails}</View>;
   }
 
-  // Long-press jumps straight to edit, skipping the Edit/Done toggle. Withheld
-  // for ongoing sessions, which surface the live-session button instead of an
-  // edit affordance. The heavy-impact haptic fires from GenericPressable.
-  const onLongPress =
-    enableLongPressToEdit && !session?.ongoing
-      ? onNavigateToEditSession
-      : undefined;
+  // A running session is ended on its own screen, which the row and its button
+  // open. Anything else can be edited or deleted right here.
+  const isOngoing = !!session.ongoing;
+  const hasMenu = !!onOpenMenu && !isOngoing;
+  const actions: RevealedAction[] = [
+    {
+      name: 'edit',
+      label: translate('common.edit'),
+      icon: KirokuIcons.Edit,
+      backgroundColor: theme.buttonDefaultBG,
+      color: theme.text,
+      onPress: onNavigateToEditSession,
+      testID: `session-row-${sessionId}-swipe-edit`,
+    },
+    {
+      name: 'delete',
+      label: translate('common.delete'),
+      icon: KirokuIcons.Delete,
+      backgroundColor: theme.danger,
+      color: theme.textOnBrand,
+      onPress: () => SessionDelete.holdSessionDelete(sessionId, session),
+      testID: `session-row-${sessionId}-swipe-delete`,
+    },
+  ];
 
   return (
-    <PressableWithFeedback
-      accessibilityLabel={translate('dayOverviewScreen.sessionWindow', {
-        sessionId,
-      })}
-      accessibilityRole={CONST.ROLE.BUTTON}
-      style={rowStyle}
-      onPress={() => onSessionButtonPress()}
-      onLongPress={onLongPress}>
+    <SwipeToRevealRow
+      rowID={sessionId}
+      accessibilityLabel={[
+        sessionName,
+        `${totalUnits} ${translate('sessionNumbers.units', {unitCount: totalUnits})}`,
+        shouldDisplayTime && timeString,
+      ]
+        .filter(Boolean)
+        .join(', ')}
+      onPress={onSessionButtonPress}
+      // The heavy-impact haptic fires from GenericPressable.
+      onLongPress={
+        enableLongPressToEdit && !isOngoing
+          ? onNavigateToEditSession
+          : undefined
+      }
+      actions={hasMenu ? actions : []}
+      onMenuPress={hasMenu ? () => onOpenMenu({sessionId, session}) : undefined}
+      menuLabel={translate('sessionMenu.openFor', {sessionName})}
+      style={[rowStyle, hasMenu && styles.sessionRowWithMenu]}
+      containerStyle={placeInList}
+      testID={`session-row-${sessionId}`}>
       {sessionDetails}
-      {session?.ongoing ? (
+      {isOngoing ? (
         <Button
           danger
           style={styles.ml2}
-          onPress={() => onSessionButtonPress()}
+          onPress={onSessionButtonPress}
           text={translate('dayOverviewScreen.ongoing')}
         />
-      ) : (
-        isEditModeOn && (
-          <PressableWithFeedback
-            accessibilityLabel={translate('common.edit')}
-            accessibilityRole={CONST.ROLE.BUTTON}
-            onPress={onNavigateToEditSession}
-            style={styles.p2}>
-            <Icon src={KirokuIcons.Edit} fill={theme.icon} />
-          </PressableWithFeedback>
-        )
-      )}
-    </PressableWithFeedback>
+      ) : null}
+    </SwipeToRevealRow>
   );
 }
 

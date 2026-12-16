@@ -1,7 +1,6 @@
-import {useOnyx} from 'react-native-onyx';
 import {useFirebase} from '@context/global/FirebaseContext';
-import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSessionList} from '@src/types/onyx';
+import useCachedDrinkingSessions from './useCachedDrinkingSessions';
 
 // Stable reference for the "loaded but empty" case so memoized consumers don't
 // churn on every render.
@@ -11,7 +10,8 @@ const EMPTY_SESSIONS: DrinkingSessionList = {};
  * The signed-in user's drinking sessions, sourced from Onyx
  * `CACHED_DRINKING_SESSIONS` — hydrated by `app/open` and kept in sync via the
  * session-write `onyxData` + Pusher / `/v1/updates` (kiroku-api), not a Firebase
- * listener.
+ * listener. A session that was just deleted is left out
+ * (`useCachedDrinkingSessions`).
  *
  * The entry is `undefined` precisely until `app/open` delivers it: kiroku-api
  * *always* seeds `CACHED_DRINKING_SESSIONS = {[uid]: sessions ?? {}}` on open, so
@@ -28,7 +28,7 @@ const EMPTY_SESSIONS: DrinkingSessionList = {};
 function useCurrentUserDrinkingSessions(): DrinkingSessionList | undefined {
   const {auth} = useFirebase();
   const userID = auth?.currentUser?.uid;
-  const [cachedByUser] = useOnyx(ONYXKEYS.CACHED_DRINKING_SESSIONS);
+  const [cachedByUser] = useCachedDrinkingSessions();
   if (!userID) {
     return undefined;
   }

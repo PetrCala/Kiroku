@@ -13,6 +13,7 @@ import React, {
 } from 'react';
 import {useOnyx} from 'react-native-onyx';
 import {useFirebase} from '@context/global/FirebaseContext';
+import useCachedDrinkingSessions from '@hooks/useCachedDrinkingSessions';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import {setSessionsCalendarMonthsLoadedForUser} from '@libs/actions/Calendar';
 import useDrinkingSessionsFetch from '@hooks/useDrinkingSessionsFetch';
@@ -196,9 +197,7 @@ function StatsContextProvider({children, now}: StatsContextProviderProps) {
   const [persisted] = useOnyx(ONYXKEYS.STATISTICS_FILTERS, {
     canBeMissing: true,
   });
-  const [cachedSessionsByUser] = useOnyx(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
-    canBeMissing: true,
-  });
+  const [cachedSessionsByUser] = useCachedDrinkingSessions();
   const [monthsLoaded] = useOnyx(
     `${ONYXKEYS.COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID}${
       firebaseUid ?? ''

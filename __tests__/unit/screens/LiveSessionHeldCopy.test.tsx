@@ -104,6 +104,12 @@ jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
   default: () => ({translate: (key: string) => key}),
 }));
+// What the discard question says about the session. Its date pattern is a
+// translation, which the mock above doesn't have.
+jest.mock('@hooks/useSessionDescription', () => ({
+  __esModule: true,
+  default: () => ({name: 'Session', day: 'Dec 11', units: '3 units'}),
+}));
 const mockStyles = new Proxy(
   {},
   {

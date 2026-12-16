@@ -42,7 +42,8 @@ import type {
   SessionPhotoParams,
   SessionPhotoUploadParams,
   SessionStartTimeParams,
-  SessionWindowIdParams,
+  SessionDescriptionParams,
+  SessionNameParams,
   StatsDrillDownTitleParams,
   StatsThresholdParams,
   SupporterCancelledStatusParams,
@@ -1563,13 +1564,9 @@ export default {
     },
   },
   dayOverviewScreen: {
-    enterEditMode: 'Režim úprav',
-    exitEditMode: 'Ukončit úpravy',
     noDrinkingSessions: 'Žádné alkoholové relace',
     addSessionExplained: 'Přidat relaci (plovoucí tlačítko)',
     selectSessionDate: 'Vyberte datum nové relace',
-    sessionWindow: ({sessionId}: SessionWindowIdParams) =>
-      `Alkoholová relace: ${sessionId}`,
     ongoing: 'Probíhá',
     loadingDate: 'Načítám datum…',
     error: {
@@ -1580,6 +1577,20 @@ export default {
     units: ({unitCount}: UnitCountParams) =>
       pluralizeCzech('jednotka', 'jednotky', 'jednotek', unitCount),
     soFar: ({duration}: SessionDurationParams) => `zatím ${duration}`,
+  },
+  sessionMenu: {
+    open: 'Možnosti relace',
+    openFor: ({sessionName}: SessionNameParams) =>
+      `Možnosti relace: ${sessionName}`,
+    edit: 'Upravit relaci',
+    addPhotos: 'Přidat fotografie',
+    makePrivate: 'Nastavit jako soukromou',
+    makePrivateDescription: 'Tuto relaci uvidíte jen vy',
+    showToFriends: 'Ukázat přátelům',
+    delete: 'Smazat relaci',
+    dayFormat: 'd. MMMM',
+    dayWithYearFormat: 'd. MMMM yyyy',
+    deleted: ({sessionName}: SessionNameParams) => `Smazáno: ${sessionName}`,
   },
   homeScreen: {
     startingSession: 'Spouštím novou relaci…',
@@ -1616,12 +1627,6 @@ export default {
       end: 'To jsou všechny relace, vaše i vašich přátel.',
       backToTop: 'Zpět nahoru',
       menu: {
-        open: 'Možnosti relace',
-        makePrivate: 'Nastavit jako soukromou',
-        makePrivateDescription: 'Tuto relaci uvidíte jen vy',
-        showToFriends: 'Ukázat přátelům',
-        edit: 'Upravit relaci',
-        addPhotos: 'Přidat fotografie',
         openProfile: ({displayName}: InviteDisplayNameParams) =>
           `Otevřít profil (${displayName})`,
         report: 'Nahlásit tuto relaci',
@@ -1673,8 +1678,12 @@ export default {
     private: 'Soukromá',
     privateDescription: 'Tuto relaci vidíte jen vy.',
     privateSwitchLabel: 'Když je zapnuto, relace zůstane skrytá před přáteli.',
-    discardSessionWarning: (discardWord: string) =>
-      `Opravdu chcete tuto relaci ${discardWord}?`,
+    discardSessionPrompt: 'Zahodit tuto relaci?',
+    discardSessionConfirm: 'Zahodit relaci',
+    deleteSessionPrompt: 'Smazat tuto relaci?',
+    discardSessionNote: ({name, day, units}: SessionDescriptionParams) =>
+      `${name}, ${day}, ${units}. Nepůjde to vrátit.`,
+    keepSession: 'Ponechat',
     unsavedChangesWarning: 'Máte neuložené změny. Opravdu chcete jít zpět?',
     sessionDetails: 'Podrobnosti o relaci',
     discardSession: ({discardWord}: DiscardSessionParams) =>

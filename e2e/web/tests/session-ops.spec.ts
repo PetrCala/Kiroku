@@ -358,8 +358,7 @@ test.describe('session ops: the ops endpoint', () => {
         response =>
           response.url().includes('/v1/sessions/delete') && response.ok(),
       );
-      await session.discardButton().click();
-      await session.confirmYesButton().click();
+      await session.pressDiscard();
       await deleted;
       isDeleted = true;
     } finally {
@@ -626,8 +625,7 @@ test.describe('session ops: the solo write path', () => {
         response =>
           response.url().includes('/v1/sessions/delete') && response.ok(),
       );
-      await session.discardButton().click();
-      await session.confirmYesButton().click();
+      await session.pressDiscard();
       await deleted;
       isDeleted = true;
     } finally {
@@ -689,8 +687,7 @@ test.describe('session ops: the solo write path', () => {
         response =>
           response.url().includes('/v1/sessions/delete') && response.ok(),
       );
-      await session.discardButton().click();
-      await session.confirmYesButton().click();
+      await session.pressDiscard();
       await deleted;
       isDeleted = true;
     } finally {
