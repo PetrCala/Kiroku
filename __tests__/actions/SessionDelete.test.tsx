@@ -185,8 +185,11 @@ async function setNetwork(isOffline: boolean): Promise<void> {
 }
 
 // The constants without their literal types, so a test can shorten the waits.
-const waits: {UNDO_WINDOW_MS: number; UNDO_SIGN_OUT_WAIT_MS: number} =
-  CONST.SESSION;
+const waits: {
+  UNDO_WINDOW_MS: number;
+  UNDO_WINDOW_EXTENDED_MS: number;
+  UNDO_SIGN_OUT_WAIT_MS: number;
+} = CONST.SESSION;
 
 function setUndoWindow(ms: number) {
   jest.replaceProperty(waits, 'UNDO_WINDOW_MS', ms);
@@ -434,30 +437,26 @@ describe('the end of the wait', () => {
     screen.unmount();
   });
 
-  it('stops the clock while the user is at the offer', async () => {
+  it('gives the user longer at the offer, but not forever', async () => {
     setUndoWindow(BRIEF);
+    jest.replaceProperty(waits, 'UNDO_WINDOW_EXTENDED_MS', BRIEF * 6);
     SessionDelete.holdSessionDelete(FRIDAY, friday);
-    SessionDelete.pauseUndoWindow();
+    SessionDelete.extendUndoWindow();
     await settle(BRIEF * 3);
     expect(deletesSent()).toEqual([]);
 
-    SessionDelete.startUndoWindow();
+    // The pointer was left on it.
     await waitFor(() => deletesSent().length > 0);
     expect(deletesSent()).toEqual([FRIDAY]);
   });
 
-  it('starts it again when the offer goes away, but never over', async () => {
-    const start = jest.spyOn(global, 'setTimeout');
+  it('goes back to the usual time when the user leaves the offer', async () => {
+    setUndoWindow(BRIEF);
     SessionDelete.holdSessionDelete(FRIDAY, friday);
-    start.mockClear();
-    // It was running all along, so the offer closing changes nothing.
-    SessionDelete.resumeUndoWindow();
-    expect(start).not.toHaveBeenCalled();
-
-    SessionDelete.pauseUndoWindow();
-    SessionDelete.resumeUndoWindow();
-    expect(start).toHaveBeenCalledTimes(1);
-    start.mockRestore();
+    SessionDelete.extendUndoWindow();
+    SessionDelete.startUndoWindow();
+    await waitFor(() => deletesSent().length > 0);
+    expect(deletesSent()).toEqual([FRIDAY]);
   });
 
   it('gives a screen reader user longer', async () => {

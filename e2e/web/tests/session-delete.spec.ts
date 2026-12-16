@@ -70,7 +70,6 @@ test.describe('deleting a session', () => {
     await dayOverview.swipeAction(sessionId, 'delete').click();
     await expect(tile).toHaveCount(0);
     await expect(session.deletedBar()).toBeVisible();
-    await page.mouse.move(0, 0);
     await deleted;
     await expect(session.deletedBar()).toBeHidden();
     await expect(tile).toHaveCount(0);

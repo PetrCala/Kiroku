@@ -71,8 +71,7 @@ jest.mock('@components/Pressable', () => {
 jest.mock('@userActions/SessionDelete', () => ({
   __esModule: true,
   isHeldByThisRun: ({runID}: HeldSessionDelete) => runID === 'this-run',
-  pauseUndoWindow: jest.fn(),
-  resumeUndoWindow: jest.fn(),
+  extendUndoWindow: jest.fn(),
   startUndoWindow: jest.fn(),
   undoSessionDelete: jest.fn(),
 }));
@@ -123,10 +122,10 @@ describe('FloatingDeletedSessionBar', () => {
     expect(SessionDelete.undoSessionDelete).toHaveBeenCalledTimes(1);
   });
 
-  it('stops the clock while the pointer or the focus is on it', () => {
+  it('gives longer while the focus is on it', () => {
     show(tabs);
     fireEvent(screen.getByTestId('deleted-session-undo'), 'focus');
-    expect(SessionDelete.pauseUndoWindow).toHaveBeenCalledTimes(1);
+    expect(SessionDelete.extendUndoWindow).toHaveBeenCalledTimes(1);
     fireEvent(screen.getByTestId('deleted-session-undo'), 'blur');
     expect(SessionDelete.startUndoWindow).toHaveBeenCalledTimes(1);
   });
@@ -165,8 +164,6 @@ describe('FloatingDeletedSessionBar', () => {
       params: {screen: SCREENS.RIGHT_MODAL.DRINKING_SESSION},
     });
     expect(bar()).toBeNull();
-    // It may have gone from under the pointer, with the clock stopped.
-    expect(SessionDelete.resumeUndoWindow).toHaveBeenCalledTimes(1);
     goTo(panel(SCREENS.RIGHT_MODAL.SETTINGS));
     expect(bar()).toBeTruthy();
     goTo({name: NAVIGATORS.ONBOARDING_MODAL_NAVIGATOR});

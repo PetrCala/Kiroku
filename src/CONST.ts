@@ -1257,9 +1257,10 @@ const CONST = {
     // Long enough to catch a slip, short enough that it cannot be mistaken for
     // a permanent control.
     UNDO_WINDOW_MS: 5000,
-    // The same for a deleted session with a screen reader on, where finding
-    // the offer takes longer than seeing it.
-    UNDO_WINDOW_SCREEN_READER_MS: 30000,
+    // The same for a deleted session while the user is at the offer, with the
+    // pointer or the focus, or has a screen reader on, where finding it takes
+    // longer than seeing it.
+    UNDO_WINDOW_EXTENDED_MS: 30000,
     // How long signing out waits for a delete that was still being held. The
     // request can't go out once the user is signed out.
     UNDO_SIGN_OUT_WAIT_MS: 3000,
