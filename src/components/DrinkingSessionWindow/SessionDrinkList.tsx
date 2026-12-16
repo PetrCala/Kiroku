@@ -39,7 +39,9 @@ type SessionDrinkListProps = {
  * The session's newest drinks, oldest of them first, as a short strip of one
  * height: the screen's room belongs to adding drinks, and the controls that
  * add one stay where they are however many there have been. The rest of the
- * session is behind "All", which opens every drink in a sheet.
+ * session is behind "All", which opens every drink in a sheet. The rows fill
+ * the strip from the bottom, so the newest drink is always on the bottom row,
+ * from the first drink on.
  *
  * A row says what the drink was and when. Tapping it opens the one sheet with
  * everything else about that drink (`DrinkSheet`); swiping it left removes it
@@ -124,11 +126,16 @@ function SessionDrinkList({
           </PressableWithFeedback>
         )}
       </View>
-      {/* Room for every row the strip can show, taken from the start. */}
+      {/* Room for every row the strip can show, taken from the start. The
+          rows sit at its bottom, so a new drink always lands in the same
+          place: the bottom row, pushing the older ones up. */}
       <View
-        style={StyleUtils.getMinimumHeight(
-          visibleCount * variables.sessionDrinkRowHeight,
-        )}
+        style={[
+          StyleUtils.getMinimumHeight(
+            visibleCount * variables.sessionDrinkRowHeight,
+          ),
+          entries.length > 0 && styles.justifyContentEnd,
+        ]}
         testID="session-drink-strip-rows">
         {entries.length === 0 ? (
           <Text
