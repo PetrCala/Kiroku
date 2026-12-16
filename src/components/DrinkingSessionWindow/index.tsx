@@ -1,4 +1,4 @@
-import React, {useCallback, useState, useEffect, useMemo, useRef} from 'react';
+import React, {useState, useEffect, useMemo, useRef} from 'react';
 import {BackHandler, View} from 'react-native';
 import {useFirebase} from '@context/global/FirebaseContext';
 import * as DS from '@userActions/DrinkingSession';
@@ -7,6 +7,7 @@ import * as DSUtils from '@libs/DrinkingSessionUtils';
 import Text from '@components/Text';
 import type {DrinkingSession} from '@src/types/onyx';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
+import {getSessionEntries} from '@libs/SessionEntries';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
 import DrinkTypesView from '@components/DrinkTypesView';
 import ElapsedTime from '@components/ElapsedTime';
@@ -53,6 +54,7 @@ import RemovedDrinkToast from './RemovedDrinkToast';
 import SessionDrinkList from './SessionDrinkList';
 import SessionTabs from './SessionTabs';
 import SessionTabSwipeArea from './SessionTabSwipeArea';
+import useRemovedDrink from './useRemovedDrink';
 import type {SessionTab} from './SessionTabs';
 import type DrinkingSessionWindowProps from './types';
 
@@ -86,9 +88,10 @@ function DrinkingSessionWindow({
   // drink just removed, while the offer to put it back is up.
   const [highlightedEntryId, setHighlightedEntryId] =
     useState<SessionEntryId | null>(null);
-  const [removedDrink, setRemovedDrink] = useState<SessionEntryWithId | null>(
-    null,
-  );
+  const [removedDrink, setRemovedDrink] = useRemovedDrink();
+  // While the sheet of every drink is up, the offer to undo shows in there and
+  // not on the screen under it: one removal, one offer.
+  const [isAllDrinksVisible, setIsAllDrinksVisible] = useState(false);
   const [activeTab, setActiveTab] = useState<SessionTab>(
     CONST.SESSION.SCREEN_TABS.ADD,
   );
@@ -111,7 +114,6 @@ function DrinkingSessionWindow({
       setHighlightedEntryId(restored.entryId);
     }
   };
-  const dismissRemovedDrink = useCallback(() => setRemovedDrink(null), []);
   // The capture screen is built on entry ids (a drink is edited, timed and
   // removed by its id), so it shows wherever the capture UI does. Any other
   // session keeps the screen it has always had, further down.
@@ -267,6 +269,12 @@ function DrinkingSessionWindow({
     onNavigateBack(CONST.NAVIGATION.SESSION_ACTION.BACK);
   }, [isHeldCopy, isFocused, onNavigateBack]);
 
+  // The sheet of every drink closes once there is none left to show, however the
+  // last one went. The screen under it has the offer to undo.
+  if (isAllDrinksVisible && getSessionEntries(session).length === 0) {
+    setIsAllDrinksVisible(false);
+  }
+
   // The discard confirmation has nothing to confirm once the copy is held.
   if (isHeldCopy && discardModalVisible) {
     setDiscardModalVisible(false);
@@ -375,7 +383,7 @@ function DrinkingSessionWindow({
             drink. A right swipe on Add is the card's, and goes back home. */}
         <SessionTabSwipeArea activeTab={activeTab} onTabChange={setActiveTab}>
           {/* The first tab stays mounted while the other one shows, so the
-            drink list keeps its place and an undo offer keeps its clock.
+            drink list keeps its place.
             Not `display: none`: on iOS that kills the wheel's and the drink
             rows' drag gestures for good. */}
           <View
@@ -399,9 +407,8 @@ function DrinkingSessionWindow({
                 )}
               />
               <RemovedDrinkToast
-                removed={removedDrink}
+                removed={isAllDrinksVisible ? null : removedDrink}
                 onUndo={restoreDrink}
-                onExpire={dismissRemovedDrink}
               />
             </View>
             {/* Only the newest drinks stay in sight, in a strip of one height
@@ -411,6 +418,10 @@ function DrinkingSessionWindow({
               highlightedEntryId={highlightedEntryId}
               onDrinkRemoved={setRemovedDrink}
               visibleCount={getVisibleDrinkCount(windowHeight)}
+              isAllDrinksVisible={isAllDrinksVisible}
+              onAllDrinksVisibilityChange={setIsAllDrinksVisible}
+              removedDrink={removedDrink}
+              onUndoRemove={restoreDrink}
             />
             {/* The legacy bottom bar carried the offline notice; the screen
               opts out of the wrapper's own, so it has to keep one. */}

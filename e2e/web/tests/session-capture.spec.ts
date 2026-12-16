@@ -266,6 +266,79 @@ test.describe('session capture screen', () => {
     );
   });
 
+  test('removes drinks by swipe in the sheet of every drink, with the undo in it', async ({
+    authedPage,
+  }) => {
+    const errors = trackErrors(authedPage);
+    const homePage = new HomePage(authedPage);
+    const session = new SessionPage(authedPage);
+
+    await homePage.goto();
+    await expect(homePage.screen()).toBeVisible();
+    test.skip(
+      !(await hasE2EHooks(authedPage)),
+      'Needs a dev build (npm run web or a preview channel): the page hooks are __DEV__ only.',
+    );
+    await authedPage.evaluate(() => {
+      window.kirokuE2E?.setFeatureFlag('SESSIONS_V2_SCHEMA', true);
+    });
+
+    await session.startLiveSession();
+    const drinkKey = await session.selectedDrinkKey();
+    for (let drinks = 1; drinks <= 5; drinks++) {
+      await session.addDrinkButton().click();
+      await expect(session.tally(drinkKey)).toHaveText(String(drinks));
+    }
+    await session.drinksDoor().click();
+    await expect(session.drinksSheetRows()).toHaveCount(5);
+
+    // A short drag neither removes the drink nor opens it.
+    await session.swipeRowLeft(session.drinksSheetRows().first(), 60);
+    await expect(session.drinksSheetRows()).toHaveCount(5);
+    await expect(session.drinksSheet()).toBeVisible();
+    await expect(session.drinkSheet()).toBeHidden();
+
+    // A full swipe removes it. There is one offer to undo, and it is in the
+    // sheet, not on the screen under it.
+    await session.swipeRowLeft(session.drinksSheetRows().first());
+    await expect(session.drinksSheetRows()).toHaveCount(4);
+    await expect(session.removedDrinkToast()).toHaveCount(1);
+    await expect(
+      session.drinksSheet().getByTestId('removed-drink-toast'),
+    ).toBeVisible();
+    await session.undoRemoveButton().click();
+    await expect(session.removedDrinkToast()).toHaveCount(0);
+    await expect(session.drinksSheetRows()).toHaveCount(5);
+    await expect(session.tally(drinkKey)).toHaveText('5');
+
+    // Closing the sheet leaves the offer on the screen.
+    await session.swipeRowLeft(session.drinksSheetRows().first());
+    await expect(session.drinksSheetRows()).toHaveCount(4);
+    await session.drinksSheetCloseButton().click();
+    await expect(session.drinksSheet()).toBeHidden();
+    await expect(session.removedDrinkToast()).toHaveCount(1);
+    await session.undoRemoveButton().click();
+    await expect(session.tally(drinkKey)).toHaveText('5');
+
+    // With its last drink gone, the sheet closes on its own.
+    await session.drinksDoor().click();
+    await expect(session.drinksSheetRows()).toHaveCount(5);
+    for (let left = 4; left >= 0; left--) {
+      await session.swipeRowLeft(session.drinksSheetRows().first());
+      await expect(session.drinksSheetRows()).toHaveCount(left);
+    }
+    await expect(session.drinksSheet()).toBeHidden();
+    await expect(session.removedDrinkToast()).toHaveCount(1);
+    await expect(session.drinkRows()).toHaveCount(0);
+
+    await session.discardAndConfirm();
+    await expect(homePage.screen()).toBeVisible();
+
+    expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
+      [],
+    );
+  });
+
   test('opens a drink to change it, and removes one by swipe with an undo', async ({
     authedPage,
   }) => {

@@ -1,6 +1,7 @@
-import React, {useRef} from 'react';
+import React, {useEffect, useRef} from 'react';
 import type {ComponentRef} from 'react';
 import {View} from 'react-native';
+import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import Modal from '@components/Modal';
@@ -14,6 +15,7 @@ import useWindowDimensions from '@hooks/useWindowDimensions';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
 import CONST from '@src/CONST';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
+import RemovedDrinkToast from './RemovedDrinkToast';
 import SessionDrinkRow from './SessionDrinkRow';
 
 /** The sheet never covers more of the screen than this share of its height. */
@@ -35,6 +37,15 @@ type SessionDrinksSheetProps = {
   /** Called with the drink whose row was tapped */
   onDrinkPress: (entry: SessionEntryWithId) => void;
 
+  /** Called with the drink whose row was swiped away */
+  onDrinkRemove: (entry: SessionEntryWithId) => void;
+
+  /** The drink just removed, or `null` when there is nothing to undo */
+  removedDrink: SessionEntryWithId | null;
+
+  /** Put the removed drink back */
+  onUndoRemove: (entry: SessionEntryWithId) => void;
+
   /** Called once the sheet has finished closing */
   onModalHide?: () => void;
 };
@@ -43,10 +54,10 @@ type SessionDrinksSheetProps = {
  * Every drink of the session, in the order it happened. The session screen
  * only keeps the newest few in sight; this is where the rest are.
  *
- * A tap on a drink is the one thing a row does here. Whoever opens the sheet
- * decides where that leads (the drink's own sheet, once this one is gone).
- * There is no swipe to remove: the offer to undo lives on the screen under
- * this sheet, where it could not be seen.
+ * A row does here what it does on the screen. A tap leads wherever whoever
+ * opens the sheet decides (the drink's own sheet, once this one is gone), and a
+ * swipe left removes the drink at once. The offer to undo that shows here, over
+ * the bottom of the list: the screen under the sheet could not be seen.
  */
 function SessionDrinksSheet({
   isVisible,
@@ -54,6 +65,9 @@ function SessionDrinksSheet({
   timezone,
   onClose,
   onDrinkPress,
+  onDrinkRemove,
+  removedDrink,
+  onUndoRemove,
   onModalHide,
 }: SessionDrinksSheetProps) {
   const styles = useThemeStyles();
@@ -61,6 +75,17 @@ function SessionDrinksSheet({
   const {translate} = useLocalize();
   const {windowHeight} = useWindowDimensions();
   const listRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  // The list opens at its newest end, and stays where the user has it from the
+  // first removal on: taking a drink out, or putting an older one back, must
+  // not move the rest out from under them.
+  const keepsPlaceRef = useRef(false);
+
+  useEffect(() => {
+    if (isVisible) {
+      return;
+    }
+    keepsPlaceRef.current = false;
+  }, [isVisible]);
 
   return (
     <Modal
@@ -69,7 +94,9 @@ function SessionDrinksSheet({
       onModalHide={onModalHide}
       type={CONST.MODAL.MODAL_TYPE.BOTTOM_DOCKED}
       shouldUseGlassBackground>
-      <View
+      {/* On Android a modal is a window of its own, outside the app's gesture
+          root, so the rows' swipe needs one in here. */}
+      <GestureHandlerRootView
         style={[
           styles.pt3,
           styles.pb5,
@@ -94,24 +121,45 @@ function SessionDrinksSheet({
             <Icon src={KirokuIcons.Close} fill={theme.icon} />
           </PressableWithFeedback>
         </View>
-        {/* Oldest first, as on the screen, so a long night opens at its
-            newest end: the drinks just past the ones the screen shows. */}
-        <ScrollView
-          ref={listRef}
-          onContentSizeChange={() =>
-            listRef.current?.scrollToEnd({animated: false})
-          }>
-          {entries.map(entry => (
-            <SessionDrinkRow
-              key={entry.id}
-              entry={entry}
-              timezone={timezone}
-              onPress={() => onDrinkPress(entry)}
-              testID={`session-drinks-entry-${entry.id}`}
-            />
-          ))}
-        </ScrollView>
-      </View>
+        <View style={styles.flexShrink1}>
+          {/* Oldest first, as on the screen, so a long night opens at its
+              newest end: the drinks just past the ones the screen shows. */}
+          <ScrollView
+            ref={listRef}
+            onContentSizeChange={() => {
+              if (keepsPlaceRef.current) {
+                return;
+              }
+              listRef.current?.scrollToEnd({animated: false});
+            }}>
+            {entries.map(entry => (
+              <SessionDrinkRow
+                key={entry.id}
+                entry={entry}
+                timezone={timezone}
+                onPress={() => onDrinkPress(entry)}
+                onRemove={() => {
+                  keepsPlaceRef.current = true;
+                  onDrinkRemove(entry);
+                }}
+                testID={`session-drinks-entry-${entry.id}`}
+              />
+            ))}
+          </ScrollView>
+          {/* The offer goes as the sheet does: the screen has it from then
+              on. */}
+          <RemovedDrinkToast
+            removed={isVisible ? removedDrink : null}
+            onUndo={entry => {
+              // A drink that comes back as the newest is shown where it lands.
+              keepsPlaceRef.current = entries.some(
+                other => other.ts > entry.ts,
+              );
+              onUndoRemove(entry);
+            }}
+          />
+        </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

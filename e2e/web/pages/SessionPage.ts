@@ -251,13 +251,18 @@ export class SessionPage {
   }
 
   // The sheet behind the door (`SessionDrinksSheet`): every drink of the
-  // session, oldest first. A tap on a row closes it and opens that drink.
+  // session, oldest first. A tap on a row closes it and opens that drink; a
+  // swipe removes it, with the undo offered inside the sheet.
   drinksSheet(): Locator {
     return this.page.getByTestId('session-drinks-sheet');
   }
 
   drinksSheetRows(): Locator {
     return this.page.getByTestId(/^session-drinks-entry-/);
+  }
+
+  drinksSheetCloseButton(): Locator {
+    return this.drinksSheet().getByRole('button', {name: 'Close'});
   }
 
   // The sheet a tapped drink opens (`DrinkSheet`). Its choices are
@@ -293,6 +298,9 @@ export class SessionPage {
    * it. Past the row's threshold this removes the drink.
    */
   async swipeRowLeft(row: Locator, distance = 220): Promise<void> {
+    // A row in a sheet that is still sliding in is not where it will be. A trial
+    // click waits for it to stop, near the left edge, clear of the undo offer.
+    await row.click({trial: true, position: {x: 20, y: 10}});
     const box = await row.boundingBox();
     if (!box) {
       throw new Error('The row to swipe is not on screen');

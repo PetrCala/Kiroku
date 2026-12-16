@@ -2134,10 +2134,6 @@ const styles = (theme: ThemeColors) =>
       color: theme.textLight,
     },
 
-    swipeRowContent: {
-      backgroundColor: theme.appBG,
-    },
-
     // The buttons a row uncovers when it's dragged left. They come in with it
     // from the right, side by side, because the row is see-through: behind it
     // they would show.

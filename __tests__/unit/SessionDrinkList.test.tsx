@@ -11,11 +11,12 @@
  * serving, source and id, so a tap opens that drink and a swipe removes that
  * drink (RFC §4.3, decision 1).
  */
-import React from 'react';
+import React, {useState} from 'react';
 import {render, screen, fireEvent} from '@testing-library/react-native';
 import {StyleSheet} from 'react-native';
 import type {StyleProp, ViewStyle} from 'react-native';
 import SessionDrinkList from '@components/DrinkingSessionWindow/SessionDrinkList';
+import type {SessionDrinkListProps} from '@components/DrinkingSessionWindow/SessionDrinkList';
 import * as DS from '@userActions/DrinkingSession';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
@@ -196,9 +197,9 @@ jest.mock('@components/Pressable', () => {
   };
 });
 
-// The whole-session sheet is a modal. The list owes it every drink, and has
-// to wait for it to finish closing before it opens the drink picked in it,
-// so the stand-in lets a test say when that is.
+// The whole-session sheet is a modal. The list owes it every drink and a
+// working swipe, and has to wait for it to finish closing before it opens the
+// drink picked in it, so the stand-in lets a test say when that is.
 jest.mock('@components/DrinkingSessionWindow/SessionDrinksSheet', () => {
   const {TouchableOpacity, View} = require('react-native') as {
     TouchableOpacity: React.ComponentType<{
@@ -214,23 +215,31 @@ jest.mock('@components/DrinkingSessionWindow/SessionDrinksSheet', () => {
       isVisible,
       entries,
       onDrinkPress,
+      onDrinkRemove,
       onModalHide,
     }: {
       isVisible: boolean;
       entries: Array<{id: string}>;
       onDrinkPress: (entry: {id: string}) => void;
+      onDrinkRemove: (entry: {id: string}) => void;
       onModalHide?: () => void;
     }) => (
       <View>
         {!!isVisible && (
           <View testID="drinks-sheet">
             {entries.map(entry => (
-              <TouchableOpacity
-                key={entry.id}
-                accessibilityRole="button"
-                testID={`drinks-sheet-entry-${entry.id}`}
-                onPress={() => onDrinkPress(entry)}
-              />
+              <View key={entry.id}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  testID={`drinks-sheet-entry-${entry.id}`}
+                  onPress={() => onDrinkPress(entry)}
+                />
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  testID={`swipe-drinks-sheet-entry-${entry.id}`}
+                  onPress={() => onDrinkRemove(entry)}
+                />
+              </View>
             ))}
           </View>
         )}
@@ -280,6 +289,29 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
+type ListProps = Omit<
+  SessionDrinkListProps,
+  | 'isAllDrinksVisible'
+  | 'onAllDrinksVisibilityChange'
+  | 'removedDrink'
+  | 'onUndoRemove'
+>;
+
+/** The list, with the sheet's state held for it the way the screen holds it */
+function List(props: ListProps) {
+  const [isAllDrinksVisible, setIsAllDrinksVisible] = useState(false);
+  return (
+    <SessionDrinkList
+      // eslint-disable-next-line react/jsx-props-no-spreading
+      {...props}
+      isAllDrinksVisible={isAllDrinksVisible}
+      onAllDrinksVisibilityChange={setIsAllDrinksVisible}
+      removedDrink={null}
+      onUndoRemove={jest.fn()}
+    />
+  );
+}
+
 /** The rows' box style, flattened from whatever list the list passes */
 function rowsStyle() {
   return StyleSheet.flatten(
@@ -291,7 +323,7 @@ function rowsStyle() {
 describe('SessionDrinkList', () => {
   it('lists the entries oldest first, whatever order the map is in', () => {
     render(
-      <SessionDrinkList
+      <List
         session={session({
           late: drinkEntry({ts: START + 120_000}),
           early: drinkEntry({ts: START}),
@@ -311,7 +343,7 @@ describe('SessionDrinkList', () => {
 
   it('keeps only the newest three in sight, with a door that counts the whole session', () => {
     render(
-      <SessionDrinkList
+      <List
         session={session({
           first: drinkEntry(),
           second: drinkEntry({ts: START + 60_000, count: 2}),
@@ -338,7 +370,7 @@ describe('SessionDrinkList', () => {
 
   it('shows as many rows as it is given room for', () => {
     render(
-      <SessionDrinkList
+      <List
         session={session({
           first: drinkEntry(),
           second: drinkEntry({ts: START + 60_000}),
@@ -364,7 +396,7 @@ describe('SessionDrinkList', () => {
           drinkEntry({ts: START + index * 60_000}),
         ]),
       );
-      render(<SessionDrinkList session={session(entries)} visibleCount={2} />);
+      render(<List session={session(entries)} visibleCount={2} />);
       expect(rowsStyle()).toHaveProperty(
         'minHeight',
         2 * variables.sessionDrinkRowHeight,
@@ -383,7 +415,7 @@ describe('SessionDrinkList', () => {
           drinkEntry({ts: START + index * 60_000}),
         ]),
       );
-      render(<SessionDrinkList session={session(entries)} />);
+      render(<List session={session(entries)} />);
       expect(rowsStyle()).toHaveProperty('justifyContent', 'flex-end');
       const rowIds = screen
         .getAllByTestId(/^timeline-entry-/)
@@ -393,13 +425,13 @@ describe('SessionDrinkList', () => {
   );
 
   it('leaves the empty hint at the top', () => {
-    render(<SessionDrinkList session={session({})} />);
+    render(<List session={session({})} />);
     expect(rowsStyle()).not.toHaveProperty('justifyContent');
   });
 
   it('has no door while every drink is in sight', () => {
     render(
-      <SessionDrinkList
+      <List
         session={session({
           first: drinkEntry(),
           second: drinkEntry({ts: START + 60_000}),
@@ -412,7 +444,7 @@ describe('SessionDrinkList', () => {
 
   it('opens a drink picked from the whole session once that sheet has gone', () => {
     render(
-      <SessionDrinkList
+      <List
         session={session({
           first: drinkEntry(),
           second: drinkEntry({ts: START + 60_000}),
@@ -439,7 +471,7 @@ describe('SessionDrinkList', () => {
 
   it('opens nothing when the whole-session sheet is just closed', () => {
     render(
-      <SessionDrinkList
+      <List
         session={session({
           first: drinkEntry(),
           second: drinkEntry({ts: START + 60_000}),
@@ -454,17 +486,13 @@ describe('SessionDrinkList', () => {
   });
 
   it('leaves tombstones out, and says so when nothing is left', () => {
-    render(
-      <SessionDrinkList
-        session={session({gone: drinkEntry({deleted: true})})}
-      />,
-    );
+    render(<List session={session({gone: drinkEntry({deleted: true})})} />);
     expect(screen.queryByTestId('timeline-entry-gone')).toBeNull();
     expect(screen.getByTestId('session-timeline-empty')).toBeTruthy();
   });
 
   it('shows each entry time on the session timezone, not the device', () => {
-    render(<SessionDrinkList session={session({e1: drinkEntry()})} />);
+    render(<List session={session({e1: drinkEntry()})} />);
     // 20:00 UTC is 21:00 in Prague; a device-local render would show another
     // hour depending on where the test runs.
     expect(screen.getByText('21:00')).toBeTruthy();
@@ -472,7 +500,7 @@ describe('SessionDrinkList', () => {
 
   it('points out a watch drink and stays quiet about a phone one', () => {
     render(
-      <SessionDrinkList
+      <List
         session={session({
           fromWatch: drinkEntry({source: CONST.SESSION.ENTRY_SOURCE.WATCH}),
           fromPhone: drinkEntry({ts: START + 60_000}),
@@ -487,7 +515,7 @@ describe('SessionDrinkList', () => {
 
   it('shows a serving the entry chose and hides one that is the default', () => {
     render(
-      <SessionDrinkList
+      <List
         session={session({
           custom: drinkEntry({volume_ml: 400, abv: 0.07}),
           plain: drinkEntry({ts: START + 60_000}),
@@ -503,7 +531,7 @@ describe('SessionDrinkList', () => {
 
   it('shows how many drinks an entry stands for only when it is more than one', () => {
     render(
-      <SessionDrinkList
+      <List
         session={session({
           many: drinkEntry({count: 3}),
           one: drinkEntry({ts: START + 60_000}),
@@ -519,7 +547,7 @@ describe('SessionDrinkList', () => {
   it('removes the swiped entry at once, named by its id, and reports it', () => {
     const onDrinkRemoved = jest.fn();
     render(
-      <SessionDrinkList
+      <List
         session={session({
           older: drinkEntry(),
           newer: drinkEntry({ts: START + 60_000}),
@@ -542,7 +570,7 @@ describe('SessionDrinkList', () => {
   it('opens the sheet for the tapped entry, and its Remove takes that entry out', () => {
     const onDrinkRemoved = jest.fn();
     render(
-      <SessionDrinkList
+      <List
         session={session({
           older: drinkEntry(),
           newer: drinkEntry({ts: START + 60_000}),
@@ -564,9 +592,36 @@ describe('SessionDrinkList', () => {
     expect(screen.queryByTestId('sheet-newer')).toBeNull();
   });
 
+  it('removes a drink swiped in the whole session, and leaves that sheet open', () => {
+    const onDrinkRemoved = jest.fn();
+    render(
+      <List
+        session={session({
+          first: drinkEntry(),
+          second: drinkEntry({ts: START + 60_000}),
+          third: drinkEntry({ts: START + 120_000}),
+          fourth: drinkEntry({ts: START + 180_000}),
+        })}
+        onDrinkRemoved={onDrinkRemoved}
+      />,
+    );
+    fireEvent.press(screen.getByTestId('session-drinks-door'));
+
+    // A drink the strip does not show: only the sheet can reach it.
+    fireEvent.press(screen.getByTestId('swipe-drinks-sheet-entry-first'));
+
+    expect(DS.removeSessionEntry).toHaveBeenCalledTimes(1);
+    expect(DS.removeSessionEntry).toHaveBeenCalledWith('-Nsession1', 'first');
+    expect(onDrinkRemoved).toHaveBeenCalledTimes(1);
+    expect(onDrinkRemoved).toHaveBeenCalledWith(
+      expect.objectContaining({id: 'first', ts: START}),
+    );
+    expect(screen.getByTestId('drinks-sheet')).toBeTruthy();
+  });
+
   it('marks only the drink just added', () => {
     render(
-      <SessionDrinkList
+      <List
         session={session({
           older: drinkEntry(),
           newer: drinkEntry({ts: START + 60_000}),
