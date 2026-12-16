@@ -998,6 +998,9 @@ const CONST = {
       // One session photo, named by its object path. Offered only when a
       // report is filed about a specific photo (RFC §9).
       PHOTO: 'photo',
+      // One drinking session, named by its id. Offered only when a report is
+      // filed from a session (its page or its feed card).
+      SESSION: 'session',
       OTHER: 'other',
     },
   },

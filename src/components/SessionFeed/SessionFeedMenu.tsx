@@ -66,12 +66,13 @@ function SessionFeedMenu({
       onSelected: () => Navigation.navigate(ROUTES.PROFILE.getRoute(ownerID)),
     },
     {
-      // Reports the person for now: the server can't be told which session.
       text: translate('homeScreen.feed.menu.report'),
       icon: KirokuIcons.Info,
       iconFill: theme.icon,
       onSelected: () =>
-        Navigation.navigate(ROUTES.PROFILE_REPORT_USER.getRoute(ownerID)),
+        Navigation.navigate(
+          ROUTES.PROFILE_REPORT_USER.getRoute(ownerID, undefined, sessionId),
+        ),
     },
   ];
 
