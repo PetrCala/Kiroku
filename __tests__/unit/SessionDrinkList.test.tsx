@@ -13,6 +13,8 @@
  */
 import React from 'react';
 import {render, screen, fireEvent} from '@testing-library/react-native';
+import {StyleSheet} from 'react-native';
+import type {StyleProp, ViewStyle} from 'react-native';
 import SessionDrinkList from '@components/DrinkingSessionWindow/SessionDrinkList';
 import * as DS from '@userActions/DrinkingSession';
 import variables from '@styles/variables';
@@ -26,15 +28,22 @@ jest.mock('@userActions/DrinkingSession', () => ({
 }));
 
 // The theme/style hooks reach the whole design system; the list only needs
-// style objects to spread, so hand it empty ones.
+// style objects to spread, so hand it empty ones. The one that bottom-aligns
+// the rows keeps its value, so a test can see where the rows sit.
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
   default: () =>
     new Proxy(
       {},
       {
-        get: (_target, key) =>
-          typeof key === 'string' && key.startsWith('Symbol') ? undefined : {},
+        get: (_target, key) => {
+          if (key === 'justifyContentEnd') {
+            return {justifyContent: 'flex-end'};
+          }
+          return typeof key === 'string' && key.startsWith('Symbol')
+            ? undefined
+            : {};
+        },
       },
     ),
 }));
@@ -271,6 +280,14 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
+/** The rows' box style, flattened from whatever list the list passes */
+function rowsStyle() {
+  return StyleSheet.flatten(
+    (screen.getByTestId('session-drink-strip-rows').props as {style: unknown})
+      .style as StyleProp<ViewStyle>,
+  );
+}
+
 describe('SessionDrinkList', () => {
   it('lists the entries oldest first, whatever order the map is in', () => {
     render(
@@ -348,13 +365,37 @@ describe('SessionDrinkList', () => {
         ]),
       );
       render(<SessionDrinkList session={session(entries)} visibleCount={2} />);
-      expect(
-        screen.getByTestId('session-drink-strip-rows').props,
-      ).toHaveProperty('style', {
-        minHeight: 2 * variables.sessionDrinkRowHeight,
-      });
+      expect(rowsStyle()).toHaveProperty(
+        'minHeight',
+        2 * variables.sessionDrinkRowHeight,
+      );
     },
   );
+
+  // A new drink lands on the bottom row from the very first one, so the eye
+  // never has to look for it in a different place once the strip fills up.
+  it.each([1, 2, 3, 5])(
+    'keeps the rows at the bottom with %i drinks',
+    drinks => {
+      const entries = Object.fromEntries(
+        Array.from({length: drinks}, (_, index) => [
+          `e${index}`,
+          drinkEntry({ts: START + index * 60_000}),
+        ]),
+      );
+      render(<SessionDrinkList session={session(entries)} />);
+      expect(rowsStyle()).toHaveProperty('justifyContent', 'flex-end');
+      const rowIds = screen
+        .getAllByTestId(/^timeline-entry-/)
+        .map(row => (row.props as {testID: string}).testID);
+      expect(rowIds.at(-1)).toBe(`timeline-entry-e${drinks - 1}`);
+    },
+  );
+
+  it('leaves the empty hint at the top', () => {
+    render(<SessionDrinkList session={session({})} />);
+    expect(rowsStyle()).not.toHaveProperty('justifyContent');
+  });
 
   it('has no door while every drink is in sight', () => {
     render(
