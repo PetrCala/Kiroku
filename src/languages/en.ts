@@ -1229,7 +1229,10 @@ export default {
       'Why are you reporting this user? Your report is private and goes to our moderation team.',
     photoPrompt:
       'Why are you reporting this photo? Your report is private and goes to our moderation team.',
+    sessionPrompt:
+      'Why are you reporting this session? Your report is private and goes to our moderation team.',
     reasons: {
+      session: 'Inappropriate session',
       inappropriateName: 'Inappropriate name',
       inappropriatePhoto: 'Inappropriate profile photo',
       sessionPhoto: 'Inappropriate session photo',

@@ -36,6 +36,10 @@ Request.use(Middleware.RecheckConnection);
 // eslint-disable-next-line react-hooks/rules-of-hooks -- Request.use is not a React hook (name heuristic false positive)
 Request.use(Middleware.Reauthentication);
 
+// ReportSessionFallback - A session report whose session the server can't find (404) is replayed in place as a report against the person, so it is not lost.
+// eslint-disable-next-line react-hooks/rules-of-hooks -- Request.use is not a React hook (name heuristic false positive)
+Request.use(Middleware.ReportSessionFallback);
+
 // SaveResponseInOnyx - Merges either the successData or failureData (or finallyData, if included in place of the former two values) into Onyx depending on if the call was successful or not. This needs to be the LAST middleware we use, don't add any
 // middlewares after this, because the SequentialQueue depends on the result of this middleware to pause the queue (if needed) to bring the app to an up-to-date state.
 Request.use(Middleware.SaveResponseInOnyx);

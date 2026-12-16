@@ -1262,7 +1262,10 @@ export default {
       'Proč tohoto uživatele nahlašujete? Vaše hlášení je soukromé a bude předáno našemu moderátorskému týmu.',
     photoPrompt:
       'Proč tuto fotografii nahlašujete? Vaše hlášení je soukromé a bude předáno našemu moderátorskému týmu.',
+    sessionPrompt:
+      'Proč tuto relaci nahlašujete? Vaše hlášení je soukromé a bude předáno našemu moderátorskému týmu.',
     reasons: {
+      session: 'Nevhodná relace',
       inappropriateName: 'Nevhodné jméno',
       inappropriatePhoto: 'Nevhodný profilový obrázek',
       sessionPhoto: 'Nevhodná fotografie z relace',

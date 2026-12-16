@@ -26,6 +26,15 @@ import type CONST from '@src/CONST';
  * tool: it tells a moderator exactly which image to look at. The server
  * validates the path belongs to the reported user, so a bogus one is rejected
  * rather than filed.
+ *
+ * `sessionId` narrows a report to one of the user's drinking sessions in the
+ * same way. The session can be gone by the time the queued report is sent (its
+ * owner deleted it), and the screen has already said "Report received" by
+ * then, so the report must not be lost: when the server can't find the
+ * session, the report is filed against the person instead, with the same
+ * reason and description (`Middleware/ReportSessionFallback`). That happens in
+ * place at the head of the request queue, so it still reaches the server
+ * before a block queued after it.
  */
 
 type ReportReason = ValueOf<typeof CONST.REPORT.REASON>;
@@ -35,12 +44,14 @@ function reportUser(
   reason: ReportReason,
   description?: string,
   objectPath?: string,
+  sessionId?: string,
 ) {
   API.write(WRITE_COMMANDS.REPORT_USER, {
     otherUserId,
     reason,
     description,
     objectPath,
+    sessionId,
   });
 }
 

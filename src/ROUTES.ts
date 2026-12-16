@@ -167,11 +167,17 @@ const ROUTES = {
   PROFILE_REPORT_USER: {
     route: 'profile/:userID/report',
     // `objectPath` names one of the user's session photos when the report is
-    // about that photo rather than the user in general (RFC §9).
-    getRoute: (userID: UserID, objectPath?: string) =>
-      objectPath
-        ? (`profile/${userID}/report?objectPath=${encodeURIComponent(objectPath)}` as const)
-        : (`profile/${userID}/report` as const),
+    // about that photo rather than the user in general (RFC §9). `sessionId`
+    // names one of their drinking sessions the same way.
+    getRoute: (userID: UserID, objectPath?: string, sessionId?: string) => {
+      if (objectPath) {
+        return `profile/${userID}/report?objectPath=${encodeURIComponent(objectPath)}` as const;
+      }
+      if (sessionId) {
+        return `profile/${userID}/report?sessionId=${encodeURIComponent(sessionId)}` as const;
+      }
+      return `profile/${userID}/report` as const;
+    },
   },
 
   SESSIONS_CALENDAR_FULLSCREEN: {

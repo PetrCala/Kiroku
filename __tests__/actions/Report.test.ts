@@ -56,4 +56,24 @@ describe('Report actions', () => {
       description: undefined,
     });
   });
+
+  it('reportUser: sends the session id when the report is about a session', () => {
+    Report.reportUser(
+      OTHER,
+      CONST.REPORT.REASON.SESSION,
+      'Not okay',
+      undefined,
+      'session-1',
+    );
+    const {command, params, onyxData} = lastWrite();
+
+    expect(command).toBe(WRITE_COMMANDS.REPORT_USER);
+    expect(params).toEqual({
+      otherUserId: OTHER,
+      reason: CONST.REPORT.REASON.SESSION,
+      description: 'Not okay',
+      sessionId: 'session-1',
+    });
+    expect(onyxData).toBeUndefined();
+  });
 });
