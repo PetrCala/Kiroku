@@ -166,13 +166,13 @@ test.describe('home session feed', () => {
     await homePage.goto();
     await expect(homePage.screen()).toBeVisible();
     await expect(homePage.feed()).toBeVisible();
-    await expect(homePage.lastSessionBanner()).toHaveCount(0);
 
     // With nothing in the snapshot the feed asks the server for its first
     // page, and the request carries the feed's page size.
     await expect.poll(() => pageRequests.length).toBeGreaterThan(0);
     const firstPage = new URL(pageRequests[0].url());
     expect(firstPage.searchParams.get('limit')).toBe('20');
+    await expect(homePage.lastSessionBanner()).toHaveCount(0);
     await testInfo.attach('home-feed', {
       body: await authedPage.screenshot(),
       contentType: 'image/png',

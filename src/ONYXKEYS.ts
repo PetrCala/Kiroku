@@ -178,7 +178,7 @@ const ONYXKEYS = {
 
   /**
    * Per signed-in user, the feed items that have been on screen and when, which
-   * is what the "3 new" chip counts against. Never leaves the device.
+   * is what the "3 new from friends" button counts against. Never leaves the device.
    */
   SESSION_FEED_SEEN: 'sessionFeedSeen',
 

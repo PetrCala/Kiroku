@@ -1623,28 +1623,9 @@ const styles = (theme: ThemeColors) =>
       marginTop: 6,
     },
 
-    sessionFeedHeading: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      height: 48,
-      marginTop: 8,
-      paddingHorizontal: 4,
-    },
-
-    sessionFeedHeadingText: {
-      flexShrink: 1,
-      lineHeight: 22,
-    },
-
-    sessionFeedNewChip: {
-      height: 24,
-      paddingHorizontal: 10,
-      borderWidth: 1,
-      borderRadius: 12,
-      borderColor: theme.border,
-      backgroundColor: theme.cardBG,
-      justifyContent: 'center',
+    // Between the line under the calendar and the first card.
+    sessionFeedGap: {
+      height: 16,
     },
 
     // Level with the start button on the other side, and never as far as it.
@@ -1680,30 +1661,6 @@ const styles = (theme: ThemeColors) =>
 
     sessionFeedNewButtonFaceBehind: {
       marginLeft: -8,
-    },
-
-    sessionFeedNoFriends: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      marginBottom: 12,
-      paddingVertical: 16,
-      paddingHorizontal: 12,
-      borderRadius: 12,
-      backgroundColor: theme.cardBG,
-    },
-
-    sessionFeedNoFriendsIcon: {
-      width: variables.avatarSizeNormal,
-      height: variables.avatarSizeNormal,
-      borderRadius: variables.avatarSizeNormal / 2,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.appBG,
-    },
-
-    sessionFeedNoFriendsText: {
-      marginTop: 2,
     },
 
     sessionFeedEnd: {

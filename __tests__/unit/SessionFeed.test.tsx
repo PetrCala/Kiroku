@@ -1,14 +1,20 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 
 /**
- * Home around the feed (docs/session-feed.md, 8.2): the heading with its count,
- * the button that stands in for it on a short screen, when friends are read
- * again, and what the list says when it's empty or at its end. The cards are in
+ * Home around the feed (docs/session-feed.md, 8.2): the button that counts the
+ * new ones on a short screen, when friends are read again, that an empty feed
+ * shows nothing, and what the list says at its end. The cards are in
  * `SessionFeedCard.test`.
  */
 import React from 'react';
 import {View as HomeHeader} from 'react-native';
-import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import SessionFeed from '@components/SessionFeed';
 import type {SessionFeedState} from '@hooks/useSessionFeed';
 import type {SessionFeedItem} from '@libs/SessionFeed';
@@ -144,12 +150,6 @@ jest.mock('@components/SessionFeed/openFeedSession', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
-jest.mock('@components/SessionFeed/NoFriendsCard', () => {
-  const {View} = jest.requireActual<{
-    View: React.ComponentType<Record<string, unknown>>;
-  }>('react-native');
-  return {__esModule: true, default: () => <View testID="no-friends" />};
-});
 jest.mock('@components/SessionFeed/NewSessionsButton', () => {
   const {Text: ActualText} = jest.requireActual<{
     Text: React.ComponentType<Record<string, unknown>>;
@@ -221,13 +221,13 @@ const feed = (isReady = true) => (
   />
 );
 
-/** Give the list a height and put the feed's heading at `y`. */
+/** Give the list a height and start the feed at `y`: the first card is 16 on. */
 function layOut(height: number, y: number) {
   fireEvent(screen.getByTestId('list'), 'layout', {
     nativeEvent: {layout: {height}},
   });
-  fireEvent(screen.getByTestId('session-feed'), 'layout', {
-    nativeEvent: {layout: {x: 0, y, width: 375, height: 56}},
+  fireEvent(screen.getByTestId('session-feed-gap'), 'layout', {
+    nativeEvent: {layout: {x: 0, y, width: 375, height: 16}},
   });
 }
 
@@ -253,28 +253,19 @@ beforeEach(() => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('SessionFeed', () => {
-  it('puts the heading and the cards below what Home had', () => {
+  it('puts the cards below what Home had, with a gap', () => {
     render(feed());
     expect(screen.getByTestId('calendar')).toBeTruthy();
-    expect(screen.getByText('homeScreen.feed.title')).toBeTruthy();
+    expect(screen.getByTestId('session-feed-gap')).toBeTruthy();
     expect(screen.getByTestId('card-s1')).toBeTruthy();
-    expect(screen.queryByTestId('session-feed-new')).toBeNull();
-    expect(screen.queryByTestId('no-friends')).toBeNull();
   });
 
   it('keeps to the header until its data is in', () => {
     render(feed(false));
     expect(screen.getByTestId('calendar')).toBeTruthy();
-    expect(screen.queryByTestId('session-feed')).toBeNull();
+    expect(screen.queryByTestId('session-feed-gap')).toBeNull();
     expect(screen.queryByTestId('card-s1')).toBeNull();
-  });
-
-  it('counts the new ones beside the heading', () => {
-    setFeed({}, 3);
-    render(feed());
-    expect(screen.getByTestId('session-feed-new')).toHaveTextContent(
-      'homeScreen.feed.newItems:{"count":3,"isWholePage":false}',
-    );
+    expect(screen.queryByText('homeScreen.feed.end')).toBeNull();
   });
 
   it('remembers the cards that were on screen', () => {
@@ -286,14 +277,31 @@ describe('SessionFeed', () => {
     expect(markSeen).toHaveBeenCalledWith([item]);
   });
 
-  it('asks for friends only once it is known that there are none', () => {
-    setFeed({friendIDs: undefined});
-    const {rerender} = render(feed());
-    expect(screen.queryByTestId('no-friends')).toBeNull();
+  it.each<[string, Partial<SessionFeedState>]>([
+    ['with everything read', {}],
+    ['while the first page is read', {hasMore: true, isLoadingMore: true}],
+    ['when nothing could be read', {hasMore: true}],
+    ['without friends', {friendIDs: [], hasLoadedFriends: false}],
+  ])('adds nothing to Home when it is empty, %s', (_name, state) => {
+    setFeed({items: [], friendItems: [], ...state});
+    render(feed());
+    expect(screen.getByTestId('calendar')).toBeTruthy();
+    expect(screen.queryByTestId('session-feed-gap')).toBeNull();
+    expect(screen.queryByTestId('session-feed-loading')).toBeNull();
+    expect(screen.queryByTestId('new-button')).toBeNull();
+    expect(within(screen.getByTestId('list')).queryAllByText(/./)).toHaveLength(
+      0,
+    );
+  });
 
-    setFeed({friendIDs: []});
-    rerender(feed());
-    expect(screen.getByTestId('no-friends')).toBeTruthy();
+  it('can still be pulled when it is empty', async () => {
+    setFeed({items: [], friendItems: []});
+    render(feed());
+    refresh.mockClear();
+    await act(async () => {
+      fireEvent(screen.getByTestId('list'), 'refresh');
+    });
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -315,7 +323,7 @@ describe('scrolling', () => {
 });
 
 describe('the floating "new" button', () => {
-  it('shows when the heading is below the screen, and fades on a scroll', () => {
+  it('shows when the first card is below the screen, and fades on a scroll', () => {
     setFeed({}, 3);
     render(feed());
     layOut(550, 520);
@@ -327,7 +335,7 @@ describe('the floating "new" button', () => {
     expect(screen.getByTestId('new-button')).toHaveTextContent('faded');
   });
 
-  it('scrolls to the heading', () => {
+  it('scrolls to the first card, with the gap above it', () => {
     setFeed({}, 3);
     render(feed());
     layOut(550, 520);
@@ -338,7 +346,18 @@ describe('the floating "new" button', () => {
     });
   });
 
-  it('stays away when the heading fits, or nothing is new', () => {
+  it('goes by whether the top row of the first card fits', () => {
+    const cardTop = 520 + 16;
+    const topRow = createStyles(theme).sessionFeedWho.height;
+    setFeed({}, 3);
+    render(feed());
+    layOut(cardTop + topRow - 1, 520);
+    expect(screen.getByTestId('new-button')).toBeTruthy();
+    layOut(cardTop + topRow, 520);
+    expect(screen.queryByTestId('new-button')).toBeNull();
+  });
+
+  it('stays away when the first card fits, or nothing is new', () => {
     setFeed({}, 3);
     const {rerender} = render(feed());
     layOut(700, 520);
@@ -371,19 +390,6 @@ describe('the end of the list', () => {
     setFeed({hasMore: true, isLoadingMore: true});
     rerender(feed());
     expect(screen.getByTestId('session-feed-loading')).toBeTruthy();
-  });
-
-  it('is one line when there are no sessions at all', () => {
-    setFeed({items: [], friendItems: []});
-    render(feed());
-    expect(screen.getByTestId('session-feed-empty')).toBeTruthy();
-    expect(screen.queryByText('homeScreen.feed.end')).toBeNull();
-  });
-
-  it('is that line too when nothing could be read', () => {
-    setFeed({items: [], friendItems: [], hasMore: true});
-    render(feed());
-    expect(screen.getByTestId('session-feed-empty')).toBeTruthy();
   });
 });
 
