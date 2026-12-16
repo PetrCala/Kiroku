@@ -13,6 +13,8 @@ import CONST from '@src/CONST';
 import NAVIGATORS from '@src/NAVIGATORS';
 import SCREENS from '@src/SCREENS';
 import CrashReportingSync from '@components/CrashReportingSync';
+import FloatingDeletedSessionBar from '@components/DeletedSessionBar/FloatingDeletedSessionBar';
+import HeldSessionDeleteSync from '@components/HeldSessionDeleteSync';
 import OwnSessionHistorySync from '@components/OwnSessionHistorySync';
 import PushNotificationManager from '@components/PushNotifications/PushNotificationManager';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
@@ -243,6 +245,7 @@ function AuthScreensContent() {
           }}
         />
       </RootStack.Navigator>
+      <FloatingDeletedSessionBar />
       <OnboardingGuard />
       <PendingFriendInviteGuard />
       <TermsReConsentGuard />
@@ -257,6 +260,7 @@ function AuthScreens() {
     <>
       <CrashReportingSync />
       <OwnSessionHistorySync />
+      <HeldSessionDeleteSync />
       <AuthScreensContent />
       <PushNotificationManager />
     </>

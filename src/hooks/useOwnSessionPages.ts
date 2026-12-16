@@ -42,15 +42,26 @@ function useOwnSessionPages(userID: UserID): OwnSessionPages {
   const [cachedByUser] = useOnyx(ONYXKEYS.CACHED_DRINKING_SESSIONS);
   const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);
   const [loadedFromByUser] = useOnyx(ONYXKEYS.SESSIONS_LOADED_FROM);
+  const [held] = useOnyx(ONYXKEYS.HELD_SESSION_DELETE);
   const sessions = cachedByUser?.[userID];
   const earliestSessionAt = userDataList?.[userID]?.earliest_session_at;
   const loadedFrom = loadedFromByUser?.[userID];
 
-  const items = useMemo(
+  // Paging goes by every session that's loaded. One that was just deleted is
+  // only left out of the list: without it the cursor would move to a newer
+  // session, and the next page would ask for the deleted one again.
+  const loadedItems = useMemo(
     () => getOwnFeedItems(sessions, userID),
     [sessions, userID],
   );
-  const oldestLoaded = items.at(-1)?.session.start_time;
+  const oldestLoaded = loadedItems.at(-1)?.session.start_time;
+  const items = useMemo(
+    () =>
+      held
+        ? loadedItems.filter(item => item.sessionId !== held.sessionId)
+        : loadedItems,
+    [loadedItems, held],
+  );
 
   // The cursor the server last said had nothing older than it. Compared by
   // value: if the oldest loaded session changes, the answer no longer applies.

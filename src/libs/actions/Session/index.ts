@@ -5,6 +5,7 @@ import * as ErrorUtils from '@libs/ErrorUtils';
 import {KEYS_TO_PRESERVE} from '@userActions/App';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as PushNotification from '@userActions/PushNotification';
+import * as SessionDelete from '@userActions/SessionDelete';
 import * as Subscriptions from '@userActions/Subscriptions';
 import Log from '@libs/Log';
 import Navigation from '@libs/Navigation/Navigation';
@@ -127,6 +128,9 @@ function cleanupSession() {
  */
 async function signOut(auth: Auth) {
   try {
+    // A delete that could still be undone has to go out while there's a user to
+    // send it as. Bounded too.
+    await SessionDelete.sendHeldSessionDeleteBeforeSignOut();
     // Unregister this device first: the server call needs the still-valid ID
     // token, and it can't be queued (cleanupSession drops the queue). Bounded
     // and never throws, so sign-out can't hang on it. With no current user

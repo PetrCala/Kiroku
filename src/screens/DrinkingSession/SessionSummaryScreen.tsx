@@ -43,7 +43,9 @@ import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useStyleUtils from '@hooks/useStyleUtils';
 import variables from '@styles/variables';
+import {PressableWithoutFeedback} from '@components/Pressable';
 import ScrollView from '@components/ScrollView';
+import SessionMenu from '@components/SessionMenu';
 import MenuItem from '@components/MenuItem';
 import Section from '@components/Section';
 import SessionPhotoGallery from '@components/SessionPhotoGallery';
@@ -84,6 +86,7 @@ function SessionSummaryScreen({route}: SessionSummaryScreenProps) {
   const [session, setSession] = useState<DrinkingSession>(
     DSUtils.extractSessionOrEmpty(sessionId, drinkingSessionData),
   );
+  const [isMenuVisible, setIsMenuVisible] = useState(false);
   // Drinks info
   const totalUnits = DSUtils.calculateTotalUnits(
     session,
@@ -262,10 +265,12 @@ function SessionSummaryScreen({route}: SessionSummaryScreenProps) {
   );
 
   useEffect(() => {
-    const newSession = DSUtils.extractSessionOrEmpty(
-      sessionId,
-      drinkingSessionData,
-    );
+    const newSession = drinkingSessionData?.[sessionId];
+    if (!newSession) {
+      // Deleted, from the menu or from the edit screen on top of this page. The
+      // page is on its way out, so it keeps what it shows until it's gone.
+      return;
+    }
     setSession(newSession);
   }, [sessionId, drinkingSessionData]);
 
@@ -277,12 +282,29 @@ function SessionSummaryScreen({route}: SessionSummaryScreenProps) {
         onBackButtonPress={onBackPress}
         customRightButton={
           !session.ongoing && (
-            <Button
-              style={styles.bgTransparent}
-              icon={KirokuIcons.Edit}
-              onPress={onEditSessionPress}
-              testID="summary-edit-session"
-            />
+            <View style={styles.sessionSummaryActions}>
+              <PressableWithoutFeedback
+                accessibilityLabel={translate('sessionMenu.edit')}
+                accessibilityRole={CONST.ROLE.BUTTON}
+                onPress={onEditSessionPress}
+                style={styles.touchableButtonImage}
+                testID="summary-edit-session">
+                <Icon src={KirokuIcons.Edit} fill={theme.heading} />
+              </PressableWithoutFeedback>
+              <PressableWithoutFeedback
+                accessibilityLabel={translate('sessionMenu.open')}
+                accessibilityRole={CONST.ROLE.BUTTON}
+                onPress={() => setIsMenuVisible(true)}
+                style={styles.touchableButtonImage}
+                testID="summary-session-menu">
+                <Icon
+                  src={KirokuIcons.ThreeDots}
+                  fill={theme.heading}
+                  width={18}
+                  height={18}
+                />
+              </PressableWithoutFeedback>
+            </View>
           )
         }
       />
@@ -457,6 +479,14 @@ function SessionSummaryScreen({route}: SessionSummaryScreenProps) {
           success
         />
       </BottomActionBar>
+      <SessionMenu
+        sessionId={sessionId}
+        session={session}
+        isVisible={isMenuVisible}
+        onClose={() => setIsMenuVisible(false)}
+        isOnSessionPage
+        onBeforeDelete={onBackPress}
+      />
     </ScreenWrapper>
   );
 }

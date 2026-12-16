@@ -4,20 +4,14 @@ import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import PopoverMenu from '@components/PopoverMenu';
 import type {PopoverMenuItem} from '@components/PopoverMenu';
 import ProfileImage from '@components/ProfileImage';
+import SessionMenu from '@components/SessionMenu';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
-import * as ErrorUtils from '@libs/ErrorUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import type {SessionFeedItem} from '@libs/SessionFeed';
-import {
-  isSessionPrivate,
-  visibilityFromIsPrivate,
-} from '@libs/SessionVisibility';
-import * as DS from '@userActions/DrinkingSession';
-import ERRORS from '@src/ERRORS';
 import ROUTES from '@src/ROUTES';
 import type {Profile} from '@src/types/onyx';
 import describeFeedItem from './describeFeedItem';
@@ -39,7 +33,8 @@ type SessionFeedMenuProps = {
 
 /**
  * What "..." on a feed card opens (docs/session-feed.md, 8.9). The feed has one
- * for all of its cards.
+ * for all of its cards. On the user's own it's the menu a session has
+ * everywhere, with the card's title row on top.
  */
 function SessionFeedMenu({
   item,
@@ -61,51 +56,6 @@ function SessionFeedMenu({
     translate,
   );
 
-  const getOwnMenuItems = (): PopoverMenuItem[] => {
-    const isPrivate = isSessionPrivate(session);
-    return [
-      {
-        text: translate(
-          isPrivate
-            ? 'homeScreen.feed.menu.showToFriends'
-            : 'homeScreen.feed.menu.makePrivate',
-        ),
-        description: isPrivate
-          ? undefined
-          : translate('homeScreen.feed.menu.makePrivateDescription'),
-        icon: KirokuIcons.Lock,
-        iconFill: theme.icon,
-        onSelected: () =>
-          DS.updateSessionVisibility(
-            sessionId,
-            session,
-            visibilityFromIsPrivate(!isPrivate),
-          ),
-      },
-      {
-        text: translate('homeScreen.feed.menu.edit'),
-        icon: KirokuIcons.Edit,
-        iconFill: theme.icon,
-        onSelected: () => {
-          DS.navigateToEditSessionScreen(sessionId, session).catch(
-            (error: unknown) =>
-              ErrorUtils.raiseAppError(ERRORS.SESSION.LOAD_FAILED, error),
-          );
-        },
-      },
-      {
-        // The session's page is where photos are added.
-        text: translate('homeScreen.feed.menu.addPhotos'),
-        icon: KirokuIcons.AddImage,
-        iconFill: theme.icon,
-        onSelected: () =>
-          Navigation.navigate(
-            ROUTES.DRINKING_SESSION_SUMMARY.getRoute(sessionId),
-          ),
-      },
-    ];
-  };
-
   const getFriendMenuItems = (): PopoverMenuItem[] => [
     {
       text: translate('homeScreen.feed.menu.openProfile', {
@@ -125,28 +75,37 @@ function SessionFeedMenu({
     },
   ];
 
+  const header = (
+    <View
+      style={styles.sessionFeedMenuHeader}
+      testID="session-feed-menu-header">
+      <ProfileImage photoUrl={profile?.photo_url} style={styles.avatarSmall} />
+      <Text style={[styles.mutedTextLabel, styles.flex1]} numberOfLines={1}>
+        <Text style={[styles.textLabel, styles.textStrong]}>{ownerName}</Text>
+        {` · ${sessionName}, ${day.toLocaleLowerCase()}`}
+      </Text>
+    </View>
+  );
+
+  if (isOwn) {
+    return (
+      <SessionMenu
+        sessionId={sessionId}
+        session={session}
+        isVisible={isVisible}
+        onClose={onClose}
+        header={header}
+      />
+    );
+  }
+
   return (
     <PopoverMenu
       isVisible={isVisible}
       onClose={onClose}
       onItemSelected={onClose}
-      menuItems={isOwn ? getOwnMenuItems() : getFriendMenuItems()}
-      header={
-        <View
-          style={styles.sessionFeedMenuHeader}
-          testID="session-feed-menu-header">
-          <ProfileImage
-            photoUrl={profile?.photo_url}
-            style={styles.avatarSmall}
-          />
-          <Text style={[styles.mutedTextLabel, styles.flex1]} numberOfLines={1}>
-            <Text style={[styles.textLabel, styles.textStrong]}>
-              {ownerName}
-            </Text>
-            {` · ${sessionName}, ${day.toLocaleLowerCase()}`}
-          </Text>
-        </View>
-      }
+      menuItems={getFriendMenuItems()}
+      header={header}
       anchorPosition={styles.createMenuPositionSidebar(windowHeight)}
       anchorRef={anchorRef}
       fromSidebarMediumScreen={false}

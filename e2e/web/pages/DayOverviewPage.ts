@@ -11,7 +11,8 @@ export function localDateString(date = new Date()): string {
 /**
  * Page Object for the Day Overview screen (`DayOverviewScreen.displayName`),
  * reached by tapping a day cell in the Home compact calendar. Lists that day's
- * drinking sessions and, in edit mode, exposes a per-tile edit affordance.
+ * drinking sessions, each with a menu and, under a swipe to the left, Edit and
+ * Delete.
  *
  * Actions and locators only -- assertions live in the specs.
  */
@@ -29,24 +30,34 @@ export class DayOverviewPage {
     return this.page.getByTestId('Day Overview Screen');
   }
 
-  // The header Edit/Done toggle (self only): accessibility label flips between
-  // `common.edit` and `common.done`.
-  editModeToggle(): Locator {
-    return this.page.getByRole('button', {name: 'Edit', exact: true});
-  }
-
-  doneModeToggle(): Locator {
-    return this.page.getByRole('button', {name: 'Done', exact: true});
-  }
-
-  // A session tile, exposed as a button named by its
-  // `dayOverviewScreen.sessionWindow` accessibility label, which embeds the
-  // session id. Matched exactly so one id can't match a longer one.
+  // A session tile, by the testID that carries its id: its accessible name says
+  // what a person would, and two sessions of a day can share that.
   sessionTile(sessionId: string): Locator {
-    return this.page.getByRole('button', {
-      name: `Drinking session: ${sessionId}`,
-      exact: true,
-    });
+    return this.page.getByTestId(`session-row-${sessionId}`);
+  }
+
+  // "More" at the end of a tile. Its rows are `SessionPage.menuRow`.
+  sessionMenuButton(sessionId: string): Locator {
+    return this.page.getByTestId(`session-row-${sessionId}-menu`);
+  }
+
+  // What a swipe to the left uncovers.
+  swipeAction(sessionId: string, action: 'edit' | 'delete'): Locator {
+    return this.page.getByTestId(`session-row-${sessionId}-swipe-${action}`);
+  }
+
+  /** Drag a tile sideways, by as much as `distance` (negative for left). */
+  async dragSessionTile(sessionId: string, distance: number): Promise<void> {
+    const box = await this.sessionTile(sessionId).boundingBox();
+    if (!box) {
+      throw new Error(`The tile of ${sessionId} isn't on screen`);
+    }
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await this.page.mouse.move(x, y);
+    await this.page.mouse.down();
+    await this.page.mouse.move(x + distance, y, {steps: 12});
+    await this.page.mouse.up();
   }
 
   /**
@@ -87,11 +98,5 @@ export class DayOverviewPage {
   async openDay(dateString: string): Promise<void> {
     await this.dayCell(dateString).click();
     await this.screen().waitFor({state: 'visible'});
-  }
-
-  /** Turn the per-tile edit affordances on. */
-  async enableEditMode(): Promise<void> {
-    await this.editModeToggle().click();
-    await this.doneModeToggle().waitFor({state: 'visible'});
   }
 }

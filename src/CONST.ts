@@ -1253,10 +1253,16 @@ const CONST = {
       LINK: 'link',
       CODE: 'code',
     },
-    // How long after a drink is removed the undo offer stays up. Long enough
-    // to catch a slip, short enough that it cannot be mistaken for a
-    // permanent control.
+    // How long after a drink or a session is removed the undo offer stays up.
+    // Long enough to catch a slip, short enough that it cannot be mistaken for
+    // a permanent control.
     UNDO_WINDOW_MS: 5000,
+    // The same for a deleted session with a screen reader on, where finding
+    // the offer takes longer than seeing it.
+    UNDO_WINDOW_SCREEN_READER_MS: 30000,
+    // How long signing out waits for a delete that was still being held. The
+    // request can't go out once the user is signed out.
+    UNDO_SIGN_OUT_WAIT_MS: 3000,
     // How many of the newest drinks the session screen keeps in sight. The
     // rest of the session is one tap away, behind the strip's "All". A short
     // screen shows fewer, so the controls that add a drink keep their room:

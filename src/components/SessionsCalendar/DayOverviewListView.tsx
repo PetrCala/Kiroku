@@ -6,7 +6,9 @@ import {format} from 'date-fns';
 import lodashDebounce from 'lodash/debounce';
 import Text from '@components/Text';
 import DrinkingSessionOverview from '@components/DrinkingSessionOverview';
+import useSessionMenu from '@components/SessionMenu/useSessionMenu';
 import SwipeBackGestureDetector from '@components/SwipeBackGestureDetector';
+import {closeOpenSwipeRow} from '@components/SwipeToRevealRow/openSwipeRow';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useDrinkProfile from '@hooks/useDrinkProfile';
@@ -91,9 +93,6 @@ type DayOverviewListViewProps = {
    *  position. Per-user keyed by the parent, so it never repoints another user's
    *  calendar (Rule 2). */
   onRecordLastViewedDay?: (day: DateString) => void;
-  /** When true, each session tile shows its edit affordance. Driven by the
-   *  day-overview screen's Edit/Done header toggle (self only). */
-  isEditModeOn?: boolean;
   /** Dismisses the day-overview modal on a rightward swipe. Omitted in the
    *  embedded (compact calendar) usages where there's no modal to dismiss. */
   onSwipeBack?: () => void;
@@ -121,11 +120,11 @@ function DayOverviewListView({
   onVisibleDayChange,
   onRecordLastViewedDay,
   isReadOnly,
-  isEditModeOn,
   onSwipeBack,
 }: DayOverviewListViewProps) {
   const styles = useThemeStyles();
   const drinkProfile = useDrinkProfile();
+  const {openMenu, menu} = useSessionMenu();
   const theme = useTheme();
   const {translate, preferredLocale} = useLocalize();
   // Explicit date-fns locale for the day-header labels (date-fns ignores the
@@ -142,9 +141,14 @@ function DayOverviewListView({
   const contentContainerStyle = useMemo(
     () =>
       hasSessions
-        ? {paddingBottom: Math.round(windowHeight * BOTTOM_SPACER_RATIO)}
+        ? {
+            // Here, and not around the list: a row that's swiped aside leaves
+            // at the edge of the screen instead of being cut off short of it.
+            ...styles.ph2,
+            paddingBottom: Math.round(windowHeight * BOTTOM_SPACER_RATIO),
+          }
         : {flexGrow: 1},
-    [hasSessions, windowHeight],
+    [hasSessions, styles.ph2, windowHeight],
   );
 
   // Flatten the day→sessions map into a single list: each day emits a header
@@ -224,6 +228,7 @@ function DayOverviewListView({
   const hasUserScrolledRef = useRef(false);
   const onScrollBeginDrag = useCallback(() => {
     hasUserScrolledRef.current = true;
+    closeOpenSwipeRow();
   }, []);
 
   // Apply the one-time initial scroll, then reveal the list (via
@@ -399,9 +404,9 @@ function DayOverviewListView({
         <DrinkingSessionOverview
           sessionId={item.entry.sessionId}
           session={item.entry.session}
-          isEditModeOn={isEditModeOn ?? false}
           readOnly={isReadOnly}
           enableLongPressToEdit
+          onOpenMenu={openMenu}
           preferences={preferences}
           drinkProfile={drinkProfile}
         />
@@ -411,7 +416,7 @@ function DayOverviewListView({
       preferences,
       drinkProfile,
       isReadOnly,
-      isEditModeOn,
+      openMenu,
       translate,
       dateFnsLocale,
       styles.sessionsCalendarMonthLabel,
@@ -475,24 +480,27 @@ function DayOverviewListView({
   const initialScrollIndex = targetIndex ?? Math.max(0, items.length - 1);
 
   return (
-    <SwipeBackGestureDetector onSwipeBack={onSwipeBack}>
-      <FlashList
-        ref={listRef}
-        data={items}
-        renderItem={renderItem}
-        keyExtractor={keyExtractor}
-        getItemType={getItemType}
-        initialScrollIndex={initialScrollIndex}
-        contentContainerStyle={contentContainerStyle}
-        showsVerticalScrollIndicator
-        ListHeaderComponent={listHeader}
-        ListEmptyComponent={listEmpty}
-        onLoad={handleListLoad}
-        onScrollBeginDrag={onScrollBeginDrag}
-        onViewableItemsChanged={onViewableItemsChanged}
-        viewabilityConfig={VIEWABILITY_CONFIG}
-      />
-    </SwipeBackGestureDetector>
+    <>
+      <SwipeBackGestureDetector onSwipeBack={onSwipeBack}>
+        <FlashList
+          ref={listRef}
+          data={items}
+          renderItem={renderItem}
+          keyExtractor={keyExtractor}
+          getItemType={getItemType}
+          initialScrollIndex={initialScrollIndex}
+          contentContainerStyle={contentContainerStyle}
+          showsVerticalScrollIndicator
+          ListHeaderComponent={listHeader}
+          ListEmptyComponent={listEmpty}
+          onLoad={handleListLoad}
+          onScrollBeginDrag={onScrollBeginDrag}
+          onViewableItemsChanged={onViewableItemsChanged}
+          viewabilityConfig={VIEWABILITY_CONFIG}
+        />
+      </SwipeBackGestureDetector>
+      {menu}
+    </>
   );
 }
 

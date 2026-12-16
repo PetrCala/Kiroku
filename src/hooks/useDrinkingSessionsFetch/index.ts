@@ -6,6 +6,7 @@ import type {UserID} from '@src/types/onyx/OnyxCommon';
 import {startOfMonth, subMonths} from 'date-fns';
 import {useEffect, useRef, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
+import useCachedDrinkingSessions from '@hooks/useCachedDrinkingSessions';
 import useNetwork from '@hooks/useNetwork';
 import {useFirebase} from '@context/global/FirebaseContext';
 import * as SessionWindow from '@libs/SessionWindow';
@@ -96,7 +97,7 @@ function useDrinkingSessionsFetch(
   // The API delivers the windowed sessions into cachedDrinkingSessions[userID];
   // reading them back here means eviction-on-deny (#786) flows straight to the
   // UI without any local bookkeeping.
-  const [cachedDrinkingSessions] = useOnyx(ONYXKEYS.CACHED_DRINKING_SESSIONS);
+  const [cachedDrinkingSessions] = useCachedDrinkingSessions();
   const data = userID ? cachedDrinkingSessions?.[userID] : undefined;
 
   const [isLoading, setIsLoading] = useState<boolean>(true);

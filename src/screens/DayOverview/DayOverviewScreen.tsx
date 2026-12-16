@@ -47,15 +47,6 @@ const internalStyles = StyleSheet.create({
     right: 20,
     bottom: 20,
   },
-  // Round brand button in the header — the Edit/Done toggle. Background color
-  // is applied inline since it comes from the (per-render) theme.
-  editToggle: {
-    width: 36,
-    height: 36,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });
 
 function noop() {}
@@ -117,11 +108,6 @@ function DayOverviewScreen({route}: DayOverviewScreenProps) {
 
   const [isDatePickerVisible, setIsDatePickerVisible] = useState(false);
 
-  // Edit mode reveals a per-session edit affordance on every tile (self only).
-  // Toggled from the header; persists across the edit round-trip so the user
-  // can edit several sessions in a row.
-  const [editMode, setEditMode] = useState(false);
-
   // The day the user is currently looking at — opens the add-session picker on
   // the viewed month. Seeded with the focused day, updated as the user scrolls.
   // Also drives the list's restore target (see `initialDay` below): because it
@@ -171,40 +157,10 @@ function DayOverviewScreen({route}: DayOverviewScreenProps) {
         title={translate('calendar.fullscreenTitle')}
         onBackButtonPress={Navigation.goBack}
         shouldAlignTitleStart
-        customRightButton={
-          isSelf ? (
-            <PressableWithFeedback
-              accessibilityLabel={translate(
-                editMode ? 'common.done' : 'common.edit',
-              )}
-              accessibilityRole={CONST.ROLE.BUTTON}
-              onPress={() => setEditMode(prev => !prev)}
-              style={[
-                internalStyles.editToggle,
-                {
-                  backgroundColor: editMode
-                    ? theme.successPressed
-                    : theme.appColor,
-                },
-              ]}>
-              <Icon
-                src={editMode ? KirokuIcons.Checkmark : KirokuIcons.Edit}
-                fill={theme.textOnBrand}
-                width={18}
-                height={18}
-              />
-            </PressableWithFeedback>
-          ) : undefined
-        }
       />
       <View style={styles.flex1}>
         {isReady && didScreenTransitionEnd && (
-          <View
-            style={[
-              styles.flex1,
-              styles.ph2,
-              !isScrollReady && internalStyles.hidden,
-            ]}>
+          <View style={[styles.flex1, !isScrollReady && internalStyles.hidden]}>
             <SessionsCalendar
               userID={userID}
               visibleDate={placeholderVisibleDate}
@@ -227,7 +183,6 @@ function DayOverviewScreen({route}: DayOverviewScreenProps) {
               onInitialScrollReady={onInitialScrollReady}
               onVisibleDayChange={setVisibleDay}
               isReadOnly={!isSelf}
-              isEditModeOn={editMode}
             />
           </View>
         )}

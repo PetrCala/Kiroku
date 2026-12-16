@@ -1,5 +1,3 @@
-import type {DrinkingSessionId} from '@src/types/onyx';
-
 type CommonFriendsLabelParams = {
   hasCommonFriends: boolean;
 };
@@ -153,8 +151,15 @@ type SessionStartTimeParams = {
   startTime: string;
 };
 
-type SessionWindowIdParams = {
-  sessionId: DrinkingSessionId;
+/** A session in a few words, each already localized. */
+type SessionDescriptionParams = {
+  name: string;
+  day: string;
+  units: string;
+};
+
+type SessionNameParams = {
+  sessionName: string;
 };
 
 type StatsThresholdParams = {
@@ -279,7 +284,8 @@ export type {
   SessionPhotoParams,
   SessionPhotoUploadParams,
   SessionStartTimeParams,
-  SessionWindowIdParams,
+  SessionDescriptionParams,
+  SessionNameParams,
   StatsDrillDownTitleParams,
   StatsThresholdParams,
   WeekOfParams,

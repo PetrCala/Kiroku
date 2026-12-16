@@ -2,6 +2,7 @@ import React, {useCallback, useState, useEffect, useMemo, useRef} from 'react';
 import {BackHandler, View} from 'react-native';
 import {useFirebase} from '@context/global/FirebaseContext';
 import * as DS from '@userActions/DrinkingSession';
+import * as SessionDelete from '@userActions/SessionDelete';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import Text from '@components/Text';
 import type {DrinkingSession} from '@src/types/onyx';
@@ -19,6 +20,7 @@ import getPlatform from '@libs/getPlatform';
 import CONST from '@src/CONST';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useLocalize from '@hooks/useLocalize';
+import useSessionDescription from '@hooks/useSessionDescription';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useTheme from '@hooks/useTheme';
@@ -115,6 +117,7 @@ function DrinkingSessionWindow({
   // session keeps the screen it has always had, further down.
   const shouldShowCaptureUI = useShouldShowCaptureUI(session);
   const sessionIsLive = session?.ongoing;
+  const description = useSessionDescription(session);
   const deleteSessionWording = session.ongoing
     ? translate('common.discard')
     : translate('common.delete');
@@ -187,6 +190,17 @@ function DrinkingSessionWindow({
   };
 
   const handleDiscardSession = () => {
+    // A saved session can be brought back for a few seconds, so there's
+    // nothing to ask: it goes the way it does from a list (Kiroku's shared
+    // undo, `actions/SessionDelete`). A running session can't, nor can one that
+    // only exists in this window.
+    if (!sessionIsLive && DS.isSessionStored(user?.uid, sessionId)) {
+      isLeavingRef.current = true;
+      SessionDelete.holdSessionDelete(sessionId, session);
+      DS.clearEditBuffer();
+      onNavigateBack(CONST.NAVIGATION.SESSION_ACTION.DISCARD);
+      return;
+    }
     setDiscardModalVisible(true);
   };
 
@@ -304,16 +318,21 @@ function DrinkingSessionWindow({
     <>
       <ConfirmModal
         danger
-        title={translate('common.warning')}
+        title={translate(
+          sessionIsLive
+            ? 'liveSessionScreen.discardSessionPrompt'
+            : 'liveSessionScreen.deleteSessionPrompt',
+        )}
         onConfirm={handleConfirmDiscard}
         onCancel={() => setDiscardModalVisible(false)}
         isVisible={discardModalVisible}
-        prompt={translate(
-          'liveSessionScreen.discardSessionWarning',
-          deleteSessionWording.toLowerCase(),
+        prompt={translate('liveSessionScreen.discardSessionNote', description)}
+        confirmText={translate(
+          sessionIsLive
+            ? 'liveSessionScreen.discardSessionConfirm'
+            : 'sessionMenu.delete',
         )}
-        confirmText={translate('common.yes')}
-        cancelText={translate('common.no')}
+        cancelText={translate('liveSessionScreen.keepSession')}
         shouldShowCancelButton
       />
       <ConfirmModal

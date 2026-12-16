@@ -139,7 +139,7 @@ function SessionFeedCard({
         )}
       </PressableWithFeedback>
       <PressableWithoutFeedback
-        accessibilityLabel={translate('homeScreen.feed.menu.open')}
+        accessibilityLabel={translate('sessionMenu.open')}
         accessibilityRole={CONST.ROLE.BUTTON}
         onPress={() => onOpenMenu(item)}
         style={styles.sessionFeedMenuButton}

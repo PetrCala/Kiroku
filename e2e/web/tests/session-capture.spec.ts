@@ -97,7 +97,7 @@ test.describe('session capture screen', () => {
     );
     await session.detailsTab().click();
     await session.discardDetailsRow().click();
-    await session.confirmYesButton().click();
+    await session.confirmDiscardButton().click();
     await deleted;
     await expect(homePage.screen()).toBeVisible();
     await expect(session.liveScreen()).toBeHidden();

@@ -227,6 +227,7 @@ function PopoverMenu({
             iconFill={item.iconFill}
             contentFit={item.contentFit}
             title={item.text}
+            titleStyle={item.titleStyle}
             shouldCheckActionAllowedOnPress={false}
             description={item.description}
             numberOfLinesDescription={item.numberOfLinesDescription}

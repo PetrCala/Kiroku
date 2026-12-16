@@ -1,13 +1,17 @@
 import {useEffect, useMemo} from 'react';
 import {useIsFocused} from '@react-navigation/native';
 import {FlatList, View} from 'react-native';
+import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {format} from 'date-fns';
 import Button from '@components/Button';
+import DeletedSessionBar from '@components/DeletedSessionBar';
 import DrinkingSessionOverview from '@components/DrinkingSessionOverview';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import Icon from '@components/Icon';
 import Modal from '@components/Modal';
 import {PressableWithFeedback} from '@components/Pressable';
+import useSessionMenu from '@components/SessionMenu/useSessionMenu';
+import {closeOpenSwipeRow} from '@components/SwipeToRevealRow/openSwipeRow';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
@@ -37,7 +41,7 @@ type DayDrillDownSheetProps = {
   preferences: Preferences;
 
   /** When true, the session tiles are interactive: tapping a tile opens its
-   *  summary and an edit button is shown. When false (viewing another user's
+   *  summary, and its menu and swipe offer to edit or delete it. When false (viewing another user's
    *  history) the tiles are read-only. */
   canEdit: boolean;
 };
@@ -52,6 +56,7 @@ function DayDrillDownSheet({
 }: DayDrillDownSheetProps) {
   const styles = useThemeStyles();
   const drinkProfile = useDrinkProfile();
+  const {openMenu, menu} = useSessionMenu();
   const theme = useTheme();
   const {translate, preferredLocale} = useLocalize();
 
@@ -97,7 +102,10 @@ function DayDrillDownSheet({
       onClose={onClose}
       type={CONST.MODAL.MODAL_TYPE.BOTTOM_DOCKED}
       shouldUseGlassBackground>
-      <View style={[styles.pt3, styles.pb5, {minHeight: 240, maxHeight: 560}]}>
+      {/* A modal is a window of its own on Android, where gestures need their
+          own root. Without it the rows couldn't be swiped. */}
+      <GestureHandlerRootView
+        style={[styles.pt3, styles.pb5, {minHeight: 240, maxHeight: 560}]}>
         <View
           style={[
             styles.flexRow,
@@ -131,12 +139,13 @@ function DayDrillDownSheet({
           <FlatList
             data={sessions}
             keyExtractor={item => String(item.sessionId)}
+            onScrollBeginDrag={closeOpenSwipeRow}
             renderItem={({item}) => (
               <DrinkingSessionOverview
                 sessionId={item.sessionId}
                 session={item.session}
-                isEditModeOn={canEdit}
                 readOnly={!canEdit}
+                onOpenMenu={openMenu}
                 preferences={preferences}
                 drinkProfile={drinkProfile}
               />
@@ -146,7 +155,11 @@ function DayDrillDownSheet({
         <View style={[styles.ph4, styles.mt2]}>
           <Button large text={translate('common.close')} onPress={onClose} />
         </View>
-      </View>
+      </GestureHandlerRootView>
+      {/* Both in here: the sheet covers the app's own undo offer, and a second
+          modal next to this one wouldn't open. */}
+      <DeletedSessionBar style={styles.deletedSessionBarInSheet} />
+      {menu}
     </Modal>
   );
 }

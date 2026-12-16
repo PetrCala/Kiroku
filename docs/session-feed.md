@@ -351,11 +351,15 @@ Black in both themes, over everything.
 
 The app's `PopoverMenu`, which is a sheet from the bottom on a phone: radius 16 at the top, `modalBackground`, rows with 12 and 20 of padding and 20 pt icons. The drawing adds a title row, inset 20 with 8 below it: avatar 28, 12, then "**Marek** · Advent market, 2 days ago" in 13/18. Rows are at least 52 high. `PopoverMenu` takes only a string as its header, so either extend it or use the same words as that string.
 
-| On             | Rows                                                                                                                 |
-| -------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Yours          | `Lock` "Make private" with "Only you will see this session" under it, `Edit` "Edit session", `AddImage` "Add photos" |
-| Yours, private | The first row reads "Show to friends". (**Proposal**)                                                                |
-| A friend's     | the person icon "Open Marek's profile", `Info` "Report this session"                                                 |
+| On             | Rows                                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Yours          | `Edit` "Edit session", `AddImage` "Add photos", `Lock` "Make private" with "Only you will see this session" under it, `Delete` "Delete session" in red |
+| Yours, private | The third row reads "Show to friends". (**Proposal**)                                                                                                  |
+| A friend's     | the person icon "Open Marek's profile", `Info` "Report this session"                                                                                   |
+
+Your own sessions have this menu everywhere: the "⋮" of a row in a list of sessions and of the session's page open the same one (`SessionMenu`), with the session's name, day and units as its title row. On the session's page "Add photos" is left out, because that row only opens this page.
+
+"Delete session" doesn't ask. The session goes at once, and a bar at the bottom offers to undo it for 5 seconds. The server is told only after that (`SessionDelete`).
 
 The person icon is `assets/images/user-icon.svg`. `KirokuIcons.UserIcon` is the PNG beside it, the stand-in for a missing avatar, so the SVG needs an export of its own.
 
@@ -395,7 +399,7 @@ Mostly new strings. These exist and can be reused: "You" (`common.you`), "Contin
 | Viewer                 | 1 of 3                                                                                                                                                              | 1 z 3                                                                                                                                                                        |
 | Menu, yours            | Make private / Only you will see this session                                                                                                                       | Nastavit jako soukromou / Tuto relaci uvidíte jen vy                                                                                                                         |
 | Menu, yours, private   | Show to friends (**proposal**)                                                                                                                                      | Ukázat přátelům (**proposal**)                                                                                                                                               |
-| Menu, yours            | Edit session; Add photos                                                                                                                                            | Upravit relaci; Přidat fotografie                                                                                                                                            |
+| Menu, yours            | Edit session; Add photos; Delete session                                                                                                                            | Upravit relaci; Přidat fotografie; Smazat relaci                                                                                                                             |
 | Menu, a friend's       | Open Marek's profile                                                                                                                                                | Otevřít profil (Marek)                                                                                                                                                       |
 | Menu and page          | Report this session                                                                                                                                                 | Nahlásit tuto relaci                                                                                                                                                         |
 | End of the list        | That's every session from you and your friends. / Back to the top                                                                                                   | To jsou všechny relace, vaše i vašich přátel. / Zpět nahoru                                                                                                                  |

@@ -41,7 +41,8 @@ import type {
   SessionPhotoParams,
   SessionPhotoUploadParams,
   SessionStartTimeParams,
-  SessionWindowIdParams,
+  SessionDescriptionParams,
+  SessionNameParams,
   StatsDrillDownTitleParams,
   StatsThresholdParams,
   SupporterCancelledStatusParams,
@@ -1528,13 +1529,9 @@ export default {
     },
   },
   dayOverviewScreen: {
-    enterEditMode: 'Edit Mode',
-    exitEditMode: 'Exit Edit Mode',
     noDrinkingSessions: 'No drinking sessions',
     addSessionExplained: 'Add a session (Floating action)',
     selectSessionDate: 'Select a date for the new session',
-    sessionWindow: ({sessionId}: SessionWindowIdParams) =>
-      `Drinking session: ${sessionId}`,
     ongoing: 'Ongoing',
     loadingDate: 'Loading date...',
     error: {
@@ -1548,6 +1545,24 @@ export default {
     units: ({unitCount}: UnitCountParams) =>
       unitCount === 1 ? 'unit' : 'units',
     soFar: ({duration}: SessionDurationParams) => `${duration} so far`,
+  },
+  // What can be done to one of your own sessions, wherever it's listed.
+  sessionMenu: {
+    open: 'Session options',
+    // One button among many in a list, so it says whose it is.
+    openFor: ({sessionName}: SessionNameParams) => `Options for ${sessionName}`,
+    edit: 'Edit session',
+    addPhotos: 'Add photos',
+    makePrivate: 'Make private',
+    makePrivateDescription: 'Only you will see this session',
+    showToFriends: 'Show to friends',
+    delete: 'Delete session',
+    // The day in "Friday · Dec 11, 6 units", as date-fns patterns. The second
+    // one is for a session from another year.
+    dayFormat: 'MMM d',
+    dayWithYearFormat: 'MMM d, yyyy',
+    // Stands beside "Undo" for a few seconds.
+    deleted: ({sessionName}: SessionNameParams) => `${sessionName} deleted`,
   },
   homeScreen: {
     startingSession: 'Starting a new session...',
@@ -1587,12 +1602,6 @@ export default {
       end: "That's every session from you and your friends.",
       backToTop: 'Back to the top',
       menu: {
-        open: 'Session options',
-        makePrivate: 'Make private',
-        makePrivateDescription: 'Only you will see this session',
-        showToFriends: 'Show to friends',
-        edit: 'Edit session',
-        addPhotos: 'Add photos',
         openProfile: ({displayName}: InviteDisplayNameParams) =>
           `Open ${displayName}'s profile`,
         report: 'Report this session',
@@ -1649,8 +1658,14 @@ export default {
     privateDescription: 'Only you can see this session.',
     privateSwitchLabel:
       'When this is on, the session stays hidden from your friends.',
-    discardSessionWarning: (discardWord: string) =>
-      `Do you really want to ${discardWord} this session?`,
+    // Asked only where there's no undo: a running session, or one that was
+    // never saved.
+    discardSessionPrompt: 'Discard this session?',
+    discardSessionConfirm: 'Discard session',
+    deleteSessionPrompt: 'Delete this session?',
+    discardSessionNote: ({name, day, units}: SessionDescriptionParams) =>
+      `${name}, ${day}, ${units}. You can't get it back.`,
+    keepSession: 'Keep it',
     unsavedChangesWarning:
       'You have unsaved changes. Are you sure you want to go back?',
     sessionDetails: 'Session details',
