@@ -50,6 +50,7 @@ import SessionSummaryRow from './SessionSummaryRow';
 import RemovedDrinkToast from './RemovedDrinkToast';
 import SessionDrinkList from './SessionDrinkList';
 import SessionTabs from './SessionTabs';
+import SessionTabSwipeArea from './SessionTabSwipeArea';
 import type {SessionTab} from './SessionTabs';
 import type DrinkingSessionWindowProps from './types';
 
@@ -350,68 +351,73 @@ function DrinkingSessionWindow({
           isFinishDisabled={isSaveDisabled}
         />
         <SessionTabs activeTab={activeTab} onTabPress={setActiveTab} />
-        {/* The first tab stays mounted while the other one shows, so the
+        {/* A swipe left goes from Add to Details and a swipe right comes
+            back. A left swipe on a drink row is the row's: it removes the
+            drink. A right swipe on Add is the card's, and goes back home. */}
+        <SessionTabSwipeArea activeTab={activeTab} onTabChange={setActiveTab}>
+          {/* The first tab stays mounted while the other one shows, so the
             drink list keeps its place and an undo offer keeps its clock.
             Not `display: none`: on iOS that kills the wheel's and the drink
             rows' drag gestures for good. */}
-        <View
-          aria-hidden={activeTab !== CONST.SESSION.SCREEN_TABS.ADD}
-          style={[
-            styles.flex1,
-            activeTab !== CONST.SESSION.SCREEN_TABS.ADD &&
-              styles.sessionTabPanelHidden,
-          ]}
-          testID="session-add-tab">
-          {/* The offer to undo a removal floats over the totals: clear of
+          <View
+            aria-hidden={activeTab !== CONST.SESSION.SCREEN_TABS.ADD}
+            style={[
+              styles.flex1,
+              activeTab !== CONST.SESSION.SCREEN_TABS.ADD &&
+                styles.sessionTabPanelHidden,
+            ]}
+            testID="session-add-tab">
+            {/* The offer to undo a removal floats over the totals: clear of
               the drinks it is about and of the controls that add one. */}
-          <View>
-            <SessionSummaryRow
+            <View>
+              <SessionSummaryRow
+                session={session}
+                totalUnits={totalUnits}
+                unitsColor={sessionColor}
+                unitsStep={getUnitsScaleStep(
+                  totalUnits,
+                  preferences?.units_to_colors,
+                )}
+              />
+              <RemovedDrinkToast
+                removed={removedDrink}
+                onUndo={restoreDrink}
+                onExpire={dismissRemovedDrink}
+              />
+            </View>
+            {/* Only the newest drinks stay in sight, in a strip of one height
+              from the first drink on, and a short screen shows fewer. */}
+            <SessionDrinkList
               session={session}
-              totalUnits={totalUnits}
-              unitsColor={sessionColor}
-              unitsStep={getUnitsScaleStep(
-                totalUnits,
-                preferences?.units_to_colors,
-              )}
+              highlightedEntryId={highlightedEntryId}
+              onDrinkRemoved={setRemovedDrink}
+              visibleCount={getVisibleDrinkCount(windowHeight)}
             />
-            <RemovedDrinkToast
-              removed={removedDrink}
-              onUndo={restoreDrink}
-              onExpire={dismissRemovedDrink}
+            {/* The legacy bottom bar carried the offline notice; the screen
+              opts out of the wrapper's own, so it has to keep one. */}
+            <OfflineIndicator />
+            {/* The rest of the screen is for adding a drink. */}
+            <AddDrinkPanel
+              session={session}
+              onDrinkAdded={added => setHighlightedEntryId(added.entryId)}
             />
           </View>
-          {/* Only the newest drinks stay in sight, in a strip of one height
-              from the first drink on, and a short screen shows fewer. */}
-          <SessionDrinkList
-            session={session}
-            highlightedEntryId={highlightedEntryId}
-            onDrinkRemoved={setRemovedDrink}
-            visibleCount={getVisibleDrinkCount(windowHeight)}
-          />
-          {/* The legacy bottom bar carried the offline notice; the screen
-              opts out of the wrapper's own, so it has to keep one. */}
-          <OfflineIndicator />
-          {/* The rest of the screen is for adding a drink. */}
-          <AddDrinkPanel
-            session={session}
-            onDrinkAdded={added => setHighlightedEntryId(added.entryId)}
-          />
-        </View>
-        {activeTab === CONST.SESSION.SCREEN_TABS.DETAILS && (
-          <>
-            <SessionDetailsTab
-              sessionId={sessionId}
-              session={session}
-              shouldAllowDateChange={type !== CONST.SESSION.TYPES.LIVE}
-              shouldAllowTimezoneChange={!session?.ongoing}
-              discardLabel={translate('liveSessionScreen.discardSession', {
-                discardWord: deleteSessionWording,
-              })}
-              onDiscardPress={handleDiscardSession}
-            />
-            <OfflineIndicator />
-          </>
-        )}
+          {activeTab === CONST.SESSION.SCREEN_TABS.DETAILS && (
+            <>
+              <SessionDetailsTab
+                sessionId={sessionId}
+                session={session}
+                shouldAllowDateChange={type !== CONST.SESSION.TYPES.LIVE}
+                shouldAllowTimezoneChange={!session?.ongoing}
+                discardLabel={translate('liveSessionScreen.discardSession', {
+                  discardWord: deleteSessionWording,
+                })}
+                onDiscardPress={handleDiscardSession}
+              />
+              <OfflineIndicator />
+            </>
+          )}
+        </SessionTabSwipeArea>
         <ConfirmModal
           title={translate('liveSessionScreen.endSessionPrompt')}
           prompt={translate('liveSessionScreen.endSessionNote')}
