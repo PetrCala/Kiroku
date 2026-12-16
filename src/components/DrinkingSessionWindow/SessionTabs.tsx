@@ -33,8 +33,8 @@ const TABS: Array<{key: SessionTab; translationKey: TranslationPaths}> = [
  * The tabs under the session screen's header: one for logging drinks, one for
  * everything else about the session.
  *
- * They switch on a press only. A swipe between them would fight the drink
- * rows, which swipe sideways to be removed.
+ * They switch on a press, and on a sideways swipe over the screen below
+ * (SessionTabSwipeArea), which leaves a left swipe on a drink row to the row.
  */
 function SessionTabs({activeTab, onTabPress}: SessionTabsProps) {
   const styles = useThemeStyles();

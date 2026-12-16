@@ -260,3 +260,4 @@ const getRootNavigatorScreenOptions: GetRootNavigatorScreenOptions = (
 };
 
 export default getRootNavigatorScreenOptions;
+export {hasPoppableInnerStack};
