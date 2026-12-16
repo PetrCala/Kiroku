@@ -82,6 +82,7 @@ jest.mock('@shopify/flash-list', () => {
       onScroll,
       onRefresh,
       onViewableItemsChanged,
+      maintainVisibleContentPosition,
     }: {
       ref: unknown;
       data?: unknown[];
@@ -93,6 +94,7 @@ jest.mock('@shopify/flash-list', () => {
       onScroll: unknown;
       onRefresh: unknown;
       onViewableItemsChanged: unknown;
+      maintainVisibleContentPosition: unknown;
     }) => {
       ReactActual.useImperativeHandle(ref, () => ({
         scrollToOffset: mockScrollToOffset,
@@ -103,7 +105,8 @@ jest.mock('@shopify/flash-list', () => {
           onLayout={onLayout}
           onScroll={onScroll}
           onRefresh={onRefresh}
-          onViewableItemsChanged={onViewableItemsChanged}>
+          onViewableItemsChanged={onViewableItemsChanged}
+          maintainVisibleContentPosition={maintainVisibleContentPosition}>
           {ListHeaderComponent}
           {data?.map(item => (
             <ScrollView key={keyExtractor(item)}>
@@ -291,6 +294,23 @@ describe('SessionFeed', () => {
     setFeed({friendIDs: []});
     rerender(feed());
     expect(screen.getByTestId('no-friends')).toBeTruthy();
+  });
+});
+
+describe('scrolling', () => {
+  // On iOS a list that switches this while it's mounted jumps back to the top.
+  it('never switches how the list keeps its position', () => {
+    render(feed());
+    layOut(700, 520);
+    const getPosition = (): unknown =>
+      screen.getByTestId('list').props.maintainVisibleContentPosition;
+    const atTop = getPosition();
+    expect(atTop).toEqual({disabled: true});
+
+    [600, 100, 600, 0].forEach(y => {
+      scrollTo(y);
+      expect(getPosition()).toBe(atTop);
+    });
   });
 });
 

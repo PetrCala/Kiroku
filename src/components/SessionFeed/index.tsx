@@ -47,6 +47,16 @@ const VIEWABILITY_CONFIG = {itemVisiblePercentThreshold: 50};
 
 const SCROLL_EVENT_THROTTLE = 16;
 
+/**
+ * Off, and never switched while the list is mounted. On iOS the scroll view
+ * remembers the view it was holding in place across a switch, and for FlashList
+ * that's an anchor a million points down. The next time it goes on, the list is
+ * moved by the difference and lands back at the top. Always on isn't right
+ * either: sessions that arrive while the calendar is in view would scroll the
+ * user down by as much as arrived.
+ */
+const MAINTAIN_VISIBLE_CONTENT_POSITION = {disabled: true};
+
 /** How far the user may scroll before "3 new from friends" fades out. */
 const NEW_BUTTON_SCROLL_LIMIT = 24;
 
@@ -179,7 +189,6 @@ function SessionFeed({
   const [section, setSection] = useState<LayoutRectangle>();
   const [visibleHeight, setVisibleHeight] = useState<number>();
   const [isAtTop, setIsAtTop] = useState(true);
-  const [isInFeed, setIsInFeed] = useState(false);
   const headingBottom = section
     ? section.y +
       styles.sessionFeedHeading.marginTop +
@@ -193,7 +202,6 @@ function SessionFeed({
   const onScroll = ({nativeEvent}: NativeSyntheticEvent<NativeScrollEvent>) => {
     const {y} = nativeEvent.contentOffset;
     setIsAtTop(y <= NEW_BUTTON_SCROLL_LIMIT);
-    setIsInFeed(headingBottom !== undefined && y >= headingBottom);
   };
 
   const [menuItem, setMenuItem] = useState<SessionFeedItem>();
@@ -303,10 +311,7 @@ function SessionFeed({
         onLayout={({nativeEvent}) =>
           setVisibleHeight(nativeEvent.layout.height)
         }
-        // Keeping the card on screen where it is, when newer ones arrive above
-        // it, is right for somebody reading the feed. From the calendar it would
-        // scroll them down by as much as arrived.
-        maintainVisibleContentPosition={{disabled: !isInFeed}}
+        maintainVisibleContentPosition={MAINTAIN_VISIBLE_CONTENT_POSITION}
         contentContainerStyle={contentContainerStyle}
         showsVerticalScrollIndicator={false}
       />
