@@ -21,6 +21,8 @@ const DRINK_ICON_SIZE = 16;
 // Small beer and beer share an icon; the smaller glass tells them apart.
 const DRINK_ICON_SIZE_SMALL = 13;
 
+const LAST_STEP = UNITS_SCALE_COLORS.length - 1;
+
 /** How dark the gaps in the scale are on a photo. */
 const PHOTO_SCALE_GAP_OPACITY = 0.72;
 
@@ -42,7 +44,74 @@ type SessionNumberBlockProps = {
 
   /** The gap between the row and the scale, and the scale's corners, if any. */
   scaleStyle?: StyleProp<ViewStyle>;
+
+  /**
+   * The radius of the card whose bottom edge the scale is. The card cuts the
+   * scale's corners off, so the outline has to follow them.
+   */
+  cardRadius?: number;
 };
+
+type FilledStepProps = {
+  /** The session's colour, and the outline that makes it show. */
+  color: string;
+  edge: string;
+
+  /** The card's radius where the step lies in that corner, otherwise 0. */
+  leftRadius: number;
+  rightRadius: number;
+
+  testID: string;
+};
+
+/**
+ * A step the session has reached. In a card's corner the outline is the step
+ * itself, cut to shape by the card, and the fill lies inside it with a corner
+ * of its own around the same centre.
+ */
+function FilledStep({
+  color,
+  edge,
+  leftRadius,
+  rightRadius,
+  testID,
+}: FilledStepProps) {
+  const styles = useThemeStyles();
+
+  if (leftRadius === 0 && rightRadius === 0) {
+    return (
+      <View
+        style={[
+          styles.sessionNumberScaleStep,
+          styles.sessionNumberScaleStepFilled(color, edge),
+        ]}
+        testID={testID}
+      />
+    );
+  }
+
+  return (
+    <View
+      style={[
+        styles.sessionNumberScaleStep,
+        styles.sessionNumberScaleStepInCorner(edge),
+      ]}
+      testID={testID}>
+      <View style={styles.sessionNumberScaleCornerClip}>
+        <View
+          style={styles.sessionNumberScaleCornerFill(
+            color,
+            leftRadius,
+            rightRadius,
+          )}
+          testID={`${testID}-fill`}
+        />
+      </View>
+    </View>
+  );
+}
+
+FilledStep.displayName = 'FilledStep';
 
 /**
  * A session's number and its scale (docs/session-feed.md, 8.5): the units with
@@ -60,6 +129,7 @@ function SessionNumberBlock({
   surfaceColor,
   rowStyle,
   scaleStyle,
+  cardRadius = 0,
 }: SessionNumberBlockProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
@@ -84,7 +154,6 @@ function SessionNumberBlock({
         surfaceColor ?? theme.cardBG,
         theme.text,
       );
-  const filledStepStyle = styles.sessionNumberScaleStepFilled(unitsColor, edge);
 
   let duration: string | undefined;
   if (durationMs !== undefined) {
@@ -170,22 +239,35 @@ function SessionNumberBlock({
         ]}
         testID="session-number-scale">
         {isBlackout ? (
-          <View
-            style={[styles.sessionNumberScaleStep, filledStepStyle]}
+          <FilledStep
+            color={unitsColor}
+            edge={edge}
+            leftRadius={cardRadius}
+            rightRadius={cardRadius}
             testID="session-number-scale-blackout"
           />
         ) : (
-          UNITS_SCALE_COLORS.map((name, step) => (
-            <View
-              key={name}
-              style={[
-                styles.sessionNumberScaleStep,
-                isOnPhoto && styles.sessionNumberScaleStepOnPhoto,
-                step <= unitsStep && filledStepStyle,
-              ]}
-              testID={`session-number-scale-${step}`}
-            />
-          ))
+          UNITS_SCALE_COLORS.map((name, step) =>
+            step <= unitsStep ? (
+              <FilledStep
+                key={name}
+                color={unitsColor}
+                edge={edge}
+                leftRadius={step === 0 ? cardRadius : 0}
+                rightRadius={step === LAST_STEP ? cardRadius : 0}
+                testID={`session-number-scale-${step}`}
+              />
+            ) : (
+              <View
+                key={name}
+                style={[
+                  styles.sessionNumberScaleStep,
+                  isOnPhoto && styles.sessionNumberScaleStepOnPhoto,
+                ]}
+                testID={`session-number-scale-${step}`}
+              />
+            ),
+          )
         )}
       </View>
     </View>

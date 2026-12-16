@@ -1483,8 +1483,8 @@ const styles = (theme: ThemeColors) =>
       gap: 3,
     },
 
-    // The scale under that row. It ends a card or a photo, so its steps are
-    // square and it has no inset: whatever holds it clips its corners.
+    // The scale under that row. It ends a card or a photo, so it has no inset,
+    // and whatever holds it clips its corners.
     sessionNumberScale: {
       flexDirection: 'row',
       gap: 2,
@@ -1505,6 +1505,37 @@ const styles = (theme: ThemeColors) =>
         backgroundColor: color,
         borderWidth: 1,
         borderColor: edge,
+      }) satisfies ViewStyle,
+
+    // A filled step in a card's rounded corner: all of it is the outline, and
+    // the fill leaves 1 of that to see.
+    sessionNumberScaleStepInCorner: (edge: string) =>
+      ({
+        padding: 1,
+        backgroundColor: edge,
+      }) satisfies ViewStyle,
+
+    sessionNumberScaleCornerClip: {
+      flex: 1,
+      overflow: 'hidden',
+    },
+
+    // As high as the card's radius and cut off at the top. A radius larger than
+    // its view is scaled down, and the curve would leave the card's.
+    sessionNumberScaleCornerFill: (
+      color: string,
+      leftRadius: number,
+      rightRadius: number,
+    ) =>
+      ({
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: Math.max(leftRadius, rightRadius),
+        borderBottomLeftRadius: Math.max(0, leftRadius - 1),
+        borderBottomRightRadius: Math.max(0, rightRadius - 1),
+        backgroundColor: color,
       }) satisfies ViewStyle,
 
     // One session in the Home feed (docs/session-feed.md, 8.3). Everything is

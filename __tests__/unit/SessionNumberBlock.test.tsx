@@ -198,6 +198,63 @@ describe.each(THEMES)('SessionNumberBlock in the %s theme', (_name, theme) => {
   });
 });
 
+describe('the scale in the corners of a card', () => {
+  const CARD_RADIUS = 12;
+  const fillOf = (step: number | 'blackout') =>
+    screen.queryByTestId(`session-number-scale-${step}-fill`, {
+      includeHiddenElements: true,
+    });
+  const fillStyleOf = (step: number | 'blackout') =>
+    styleOf(`session-number-scale-${step}-fill`);
+
+  it('curves the outline around the centre of the corner of the card', () => {
+    renderBlock({unitsStep: 3}, {cardRadius: CARD_RADIUS});
+
+    const outline = styleOf('session-number-scale-0');
+    const fill = fillStyleOf(0);
+    expect(outline.padding).toBe(1);
+    expect(outline.backgroundColor).not.toBe(yellow);
+    expect(fill.backgroundColor).toBe(yellow);
+    expect(fill.borderBottomLeftRadius).toBe(CARD_RADIUS - 1);
+    // Any lower, and the radius would be scaled down to fit.
+    expect(Number(fill.height)).toBeGreaterThanOrEqual(CARD_RADIUS - 1);
+  });
+
+  it('is round on the left of the first step and the right of the last', () => {
+    renderBlock({unitsStep: 3}, {cardRadius: CARD_RADIUS});
+
+    expect(fillStyleOf(0).borderBottomRightRadius).toBe(0);
+    expect(fillOf(1)).toBeNull();
+    expect(fillOf(2)).toBeNull();
+    expect(fillStyleOf(3).borderBottomLeftRadius).toBe(0);
+    expect(fillStyleOf(3).borderBottomRightRadius).toBe(CARD_RADIUS - 1);
+  });
+
+  it('leaves a last step that was not reached alone', () => {
+    renderBlock({unitsStep: 2}, {cardRadius: CARD_RADIUS});
+
+    expect(fillOf(0)).not.toBeNull();
+    expect(fillOf(3)).toBeNull();
+  });
+
+  it('is round on both sides of a blackout', () => {
+    renderBlock(
+      {isBlackout: true, unitsColor: black},
+      {cardRadius: CARD_RADIUS},
+    );
+
+    const fill = fillStyleOf('blackout');
+    expect(fill.borderBottomLeftRadius).toBe(CARD_RADIUS - 1);
+    expect(fill.borderBottomRightRadius).toBe(CARD_RADIUS - 1);
+  });
+
+  it('is square where no card holds it', () => {
+    renderBlock({unitsStep: 3});
+
+    expect(STEPS.map(fillOf)).toEqual([null, null, null, null]);
+  });
+});
+
 it('looks the same on a photo in both themes', () => {
   const looks = THEMES.map(([, theme]) => {
     applyTheme(theme);
