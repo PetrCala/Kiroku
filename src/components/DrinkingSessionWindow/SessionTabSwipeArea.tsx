@@ -1,4 +1,4 @@
-import React, {useCallback, useMemo} from 'react';
+import React, {useCallback, useContext, useMemo} from 'react';
 import type {ReactNode} from 'react';
 import {Platform, View} from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
@@ -10,6 +10,7 @@ import type {
 } from '@react-navigation/native';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {hasPoppableInnerStack} from '@libs/Navigation/AppNavigator/getRootNavigatorScreenOptions';
+import RightModalSwipeBackContext from '@libs/Navigation/AppNavigator/RightModalSwipeBackContext';
 import CONST from '@src/CONST';
 import NAVIGATORS from '@src/NAVIGATORS';
 import type {SessionTab} from './SessionTabs';
@@ -103,6 +104,7 @@ function SessionTabSwipeArea({
   const styles = useThemeStyles();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const isAddTab = activeTab === CONST.SESSION.SCREEN_TABS.ADD;
+  const swipeBackRef = useContext(RightModalSwipeBackContext);
 
   useFocusEffect(
     useCallback(() => {
@@ -123,27 +125,38 @@ function SessionTabSwipeArea({
 
   // Nothing follows the finger, so the gesture's callbacks run on the JS
   // thread and switch the tab directly.
-  const swipe = useMemo(
-    () =>
-      Gesture.Pan()
-        .runOnJS(true)
-        .activeOffsetX([-SWIPE_START_DISTANCE, SWIPE_START_DISTANCE])
-        .failOffsetY([-SCROLL_START_DISTANCE, SCROLL_START_DISTANCE])
-        .onEnd((event, didSucceed) => {
-          if (!didSucceed) {
-            return;
-          }
-          const tab = getSwipedTab(
-            activeTab,
-            event.translationX,
-            event.velocityX,
-          );
-          if (tab) {
-            onTabChange(tab);
-          }
-        }),
-    [activeTab, onTabChange],
-  );
+  //
+  // The card's pan has no direction of its own: the stack asks for a
+  // rightward one, but the gesture handler drops those settings, so the card
+  // claims any drag after a few points, left ones too, and would cancel this
+  // one. The two run together instead. A left drag cannot move the card, so
+  // it only switches the tab, and a right drag on Add moves the card and
+  // nothing else.
+  const swipe = useMemo(() => {
+    const pan = Gesture.Pan()
+      .runOnJS(true)
+      .activeOffsetX([-SWIPE_START_DISTANCE, SWIPE_START_DISTANCE])
+      .failOffsetY([-SCROLL_START_DISTANCE, SCROLL_START_DISTANCE])
+      .onEnd((event, didSucceed) => {
+        if (!didSucceed) {
+          return;
+        }
+        const tab = getSwipedTab(
+          activeTab,
+          event.translationX,
+          event.velocityX,
+        );
+        if (tab) {
+          onTabChange(tab);
+        }
+      });
+    if (swipeBackRef && typeof swipeBackRef === 'object') {
+      return pan.simultaneousWithExternalGesture(
+        swipeBackRef as React.RefObject<React.ComponentType | undefined>,
+      );
+    }
+    return pan;
+  }, [activeTab, onTabChange, swipeBackRef]);
 
   return (
     <GestureDetector gesture={swipe} touchAction="pan-y">

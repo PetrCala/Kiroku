@@ -31,6 +31,11 @@ const ICON_SIZE = 34;
 const SMALL_BEER_ICON_SCALE = 0.8;
 /** A drag counts as turning the wheel once it has moved this far up or down. */
 const TURN_START_DISTANCE = 8;
+/**
+ * ...unless it moved this far sideways first, which is a swipe between the
+ * session screen's tabs passing over the wheel.
+ */
+const SIDEWAYS_FAIL_DISTANCE = 14;
 /** How far a flick carries the wheel on: this many seconds at its release speed. */
 const FLICK_SECONDS = 0.12;
 const SETTLE_MS = 220;
@@ -235,6 +240,7 @@ function DrinkWheel({
 
     return Gesture.Pan()
       .activeOffsetY([-TURN_START_DISTANCE, TURN_START_DISTANCE])
+      .failOffsetX([-SIDEWAYS_FAIL_DISTANCE, SIDEWAYS_FAIL_DISTANCE])
       .onStart(() => {
         'worklet';
 
