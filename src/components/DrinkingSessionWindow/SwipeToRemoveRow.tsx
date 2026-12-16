@@ -13,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
+import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import CONST from '@src/CONST';
 
@@ -75,6 +76,7 @@ function SwipeToRemoveRow({
   children,
 }: SwipeToRemoveRowProps) {
   const styles = useThemeStyles();
+  const theme = useTheme();
   const translateX = useSharedValue(0);
   const rowWidth = useSharedValue(0);
   const flashOpacity = useSharedValue(0);
@@ -138,8 +140,11 @@ function SwipeToRemoveRow({
     [onRemove, rowWidth, swipeGuard, translateX],
   );
 
+  // Opaque only while it is dragged, to cover the strip behind it. At rest the
+  // row shows what it lies on, which in a sheet can be glass.
   const rowStyle = useAnimatedStyle(() => ({
     transform: [{translateX: translateX.get()}],
+    backgroundColor: translateX.get() < 0 ? theme.appBG : theme.transparent,
   }));
   // The strip sits behind the row at all times; hidden until the row moves, so
   // a row dimmed by a press or a hover does not let it show through.
@@ -160,7 +165,7 @@ function SwipeToRemoveRow({
         <Text style={styles.swipeRowStripText}>{removeLabel}</Text>
       </Animated.View>
       <GestureDetector gesture={swipe} touchAction="pan-y">
-        <Animated.View style={[styles.swipeRowContent, rowStyle]}>
+        <Animated.View style={rowStyle}>
           <PressableWithFeedback
             accessibilityLabel={accessibilityLabel}
             accessibilityRole={CONST.ROLE.BUTTON}

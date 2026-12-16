@@ -33,15 +33,28 @@ type SessionDrinkListProps = {
 
   /** How many of the newest drinks stay in sight */
   visibleCount?: number;
+
+  /** Whether the sheet of every drink is open. The screen holds this: its own
+   *  offer to undo makes way for the one in the sheet. */
+  isAllDrinksVisible: boolean;
+
+  /** Open or close the sheet of every drink */
+  onAllDrinksVisibilityChange: (isVisible: boolean) => void;
+
+  /** The drink just removed, for the sheet to offer to put back */
+  removedDrink: SessionEntryWithId | null;
+
+  /** Put the removed drink back */
+  onUndoRemove: (entry: SessionEntryWithId) => void;
 };
 
 /**
  * The session's newest drinks, oldest of them first, as a short strip of one
  * height: the screen's room belongs to adding drinks, and the controls that
  * add one stay where they are however many there have been. The rest of the
- * session is behind "All", which opens every drink in a sheet. The rows fill
- * the strip from the bottom, so the newest drink is always on the bottom row,
- * from the first drink on.
+ * session is behind "All", which opens every drink in a sheet, with rows that
+ * behave like these. The rows fill the strip from the bottom, so the newest
+ * drink is always on the bottom row, from the first drink on.
  *
  * A row says what the drink was and when. Tapping it opens the one sheet with
  * everything else about that drink (`DrinkSheet`); swiping it left removes it
@@ -53,6 +66,10 @@ function SessionDrinkList({
   highlightedEntryId,
   onDrinkRemoved,
   visibleCount = CONST.SESSION.LAST_DRINKS_SHOWN,
+  isAllDrinksVisible,
+  onAllDrinksVisibilityChange,
+  removedDrink,
+  onUndoRemove,
 }: SessionDrinkListProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
@@ -64,7 +81,6 @@ function SessionDrinkList({
     entryId: SessionEntryId | null;
     isVisible: boolean;
   }>({entryId: null, isVisible: false});
-  const [isAllVisible, setIsAllVisible] = useState(false);
   // A drink picked from the whole session opens once that sheet is gone: two
   // sheets do not share the screen.
   const [pendingEntryId, setPendingEntryId] = useState<SessionEntryId | null>(
@@ -109,7 +125,7 @@ function SessionDrinkList({
               {count: drinkCount},
             )}
             accessibilityRole={CONST.ROLE.BUTTON}
-            onPress={() => setIsAllVisible(true)}
+            onPress={() => onAllDrinksVisibilityChange(true)}
             style={styles.sessionDrinkStripDoor}
             testID="session-drinks-door">
             <Text style={styles.sessionDrinkStripDoorText}>
@@ -158,14 +174,17 @@ function SessionDrinkList({
         )}
       </View>
       <SessionDrinksSheet
-        isVisible={isAllVisible}
+        isVisible={isAllDrinksVisible}
         entries={entries}
         timezone={timezone}
-        onClose={() => setIsAllVisible(false)}
+        onClose={() => onAllDrinksVisibilityChange(false)}
         onDrinkPress={entry => {
           setPendingEntryId(entry.id);
-          setIsAllVisible(false);
+          onAllDrinksVisibilityChange(false);
         }}
+        onDrinkRemove={removeDrink}
+        removedDrink={removedDrink}
+        onUndoRemove={onUndoRemove}
         onModalHide={openPendingDrink}
       />
       <DrinkSheet
