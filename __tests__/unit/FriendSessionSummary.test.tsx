@@ -7,7 +7,7 @@
  * reads the friend's recent sessions only when neither has it; the units and
  * the colour are the owner's, never the viewer's; a note in the record never
  * reaches the screen; nothing on it edits the session; its photos open in the
- * viewer as the friend's; reporting reports the person; and a session nobody
+ * viewer as the friend's; reporting names the session; and a session nobody
  * can find says so instead of drawing zeros.
  */
 import React from 'react';
@@ -22,7 +22,6 @@ import Navigation from '@libs/Navigation/Navigation';
 import FriendSessionSummary from '@screens/DrinkingSession/FriendSessionSummary';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
-import ROUTES from '@src/ROUTES';
 import type {DrinkingSession, Preferences} from '@src/types/onyx';
 
 jest.mock('@libs/API', () => ({
@@ -395,13 +394,13 @@ describe("from the friend's calendar", () => {
     expect(mockNumberBlock.mock.calls.at(-1)?.[0].isOnPhoto).toBeFalsy();
   });
 
-  it('reports the person, as a session cannot be reported yet', async () => {
+  it('reports the session, not just the person', async () => {
     await renderPage();
 
     fireEvent.press(screen.getByTestId('friend-session-report'));
 
     expect(mockedNavigation.navigate).toHaveBeenCalledWith(
-      ROUTES.PROFILE_REPORT_USER.getRoute(OWNER),
+      `profile/${OWNER}/report?sessionId=${SESSION_ID}`,
     );
   });
 });

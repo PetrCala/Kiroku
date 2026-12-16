@@ -161,6 +161,9 @@ type ProfileNavigatorParamList = {
 
     /** A session photo's storage path, when the report is about that photo. */
     objectPath?: string;
+
+    /** A drinking session's id, when the report is about that session. */
+    sessionId?: string;
   };
 };
 

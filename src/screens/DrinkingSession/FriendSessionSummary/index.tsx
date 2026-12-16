@@ -247,12 +247,17 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
             </View>
           </Section>
         ) : null}
-        {/* Reports the person for now: a report can't name a session yet. */}
         <PressableWithFeedback
           accessibilityLabel={translate('sessionSummaryScreen.friend.report')}
           accessibilityRole={CONST.ROLE.BUTTON}
           onPress={() =>
-            Navigation.navigate(ROUTES.PROFILE_REPORT_USER.getRoute(ownerID))
+            Navigation.navigate(
+              ROUTES.PROFILE_REPORT_USER.getRoute(
+                ownerID,
+                undefined,
+                sessionId,
+              ),
+            )
           }
           style={[
             styles.flexRow,

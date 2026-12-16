@@ -64,8 +64,71 @@ const PHOTO_REASON = {
   translationKey: 'reportUserScreen.reasons.sessionPhoto',
 } as const satisfies ReasonOption;
 
+// Reported about one drinking session. Offered only when the screen was opened
+// from a session (its page or its feed card), where it goes first.
+const SESSION_REASON = {
+  reason: CONST.REPORT.REASON.SESSION,
+  translationKey: 'reportUserScreen.reasons.session',
+} as const satisfies ReasonOption;
+
+// The reasons a session report can carry its session id with. The name and
+// profile photo reasons are about the profile, not the session, so they go
+// without it.
+const SESSION_SCOPED_REASONS: ReadonlySet<ReportReason> = new Set([
+  CONST.REPORT.REASON.SESSION,
+  CONST.REPORT.REASON.HARASSMENT,
+  CONST.REPORT.REASON.OTHER,
+]);
+
+/** The reasons to offer, in order, for what the screen was opened from. */
+function getReasons(
+  objectPath: string | undefined,
+  sessionId: string | undefined,
+): readonly ReasonOption[] {
+  if (objectPath) {
+    return [
+      PHOTO_REASON,
+      ...REASONS.filter(
+        ({reason}) => reason !== CONST.REPORT.REASON.INAPPROPRIATE_PHOTO,
+      ),
+    ];
+  }
+  if (sessionId) {
+    return [SESSION_REASON, ...REASONS];
+  }
+  return REASONS;
+}
+
+/** The reason preselected for what the screen was opened from, if any. */
+function getInitialReason(
+  objectPath: string | undefined,
+  sessionId: string | undefined,
+): ReportReason | null {
+  if (objectPath) {
+    return PHOTO_REASON.reason;
+  }
+  if (sessionId) {
+    return SESSION_REASON.reason;
+  }
+  return null;
+}
+
+/** The prompt above the reasons for what the screen was opened from. */
+function getPromptKey(
+  objectPath: string | undefined,
+  sessionId: string | undefined,
+): TranslationPaths {
+  if (objectPath) {
+    return 'reportUserScreen.photoPrompt';
+  }
+  if (sessionId) {
+    return 'reportUserScreen.sessionPrompt';
+  }
+  return 'reportUserScreen.prompt';
+}
+
 function ReportUserScreen({route}: ReportUserScreenProps) {
-  const {userID, objectPath} = route.params;
+  const {userID, objectPath, sessionId} = route.params;
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   // Mimic FormWrapper (the FeedbackScreen/ReportBugScreen footer): the screen
@@ -76,18 +139,11 @@ function ReportUserScreen({route}: ReportUserScreenProps) {
   const footerPaddingStyle = safeAreaPaddingBottomStyle.paddingBottom
     ? safeAreaPaddingBottomStyle
     : styles.pb5;
-  // A report opened from a photo starts on the photo reason: it is what the
-  // user tapped, and the other reasons are about the user in general.
-  const reasons: readonly ReasonOption[] = objectPath
-    ? [
-        PHOTO_REASON,
-        ...REASONS.filter(
-          ({reason}) => reason !== CONST.REPORT.REASON.INAPPROPRIATE_PHOTO,
-        ),
-      ]
-    : REASONS;
+  // A report opened from a photo or a session starts on that reason: it is
+  // what the user tapped, and the other reasons are about the user in general.
+  const reasons = getReasons(objectPath, sessionId);
   const [selectedReason, setSelectedReason] = useState<ReportReason | null>(
-    objectPath ? PHOTO_REASON.reason : null,
+    () => getInitialReason(objectPath, sessionId),
   );
   const [description, setDescription] = useState('');
   const [alsoBlock, setAlsoBlock] = useState(false);
@@ -107,6 +163,11 @@ function ReportUserScreen({route}: ReportUserScreenProps) {
     // for the same reason as the description above.
     const reportObjectPath =
       selectedReason === CONST.REPORT.REASON.PHOTO ? objectPath : undefined;
+    // The session goes with the reasons that can be about it; the name and
+    // profile photo reasons are about the profile.
+    const reportSessionId = SESSION_SCOPED_REASONS.has(selectedReason)
+      ? sessionId
+      : undefined;
     try {
       // Fire-and-forget like feedback: the report is server-only/admin-reviewed,
       // so there is no optimistic Onyx state and no confirmation to wait on.
@@ -115,8 +176,12 @@ function ReportUserScreen({route}: ReportUserScreenProps) {
         selectedReason,
         reportDescription,
         reportObjectPath,
+        reportSessionId,
       );
       // Opt-in graft: block only after the report when the user asked for it.
+      // The order matters: the request queue sends writes one at a time in the
+      // order they were made, and a session report must reach the server
+      // before the block, which hides the session from the reporter.
       if (alsoBlock) {
         Block.blockUser(userID);
       }
@@ -149,11 +214,7 @@ function ReportUserScreen({route}: ReportUserScreenProps) {
         ]}>
         <View style={styles.flexGrow1}>
           <Text style={[styles.mb3]}>
-            {translate(
-              objectPath
-                ? 'reportUserScreen.photoPrompt'
-                : 'reportUserScreen.prompt',
-            )}
+            {translate(getPromptKey(objectPath, sessionId))}
           </Text>
           {reasons.map(({reason, translationKey}) => (
             <MenuItem

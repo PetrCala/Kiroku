@@ -501,7 +501,7 @@ describe('SessionFeedMenu', () => {
     );
   });
 
-  it("opens a friend's profile, or reports them", () => {
+  it("opens a friend's profile, or reports the session", () => {
     renderMenu(makeItem());
     expect(rows()).toEqual([
       'homeScreen.feed.menu.openProfile:{"displayName":"Marek"}',
@@ -513,7 +513,7 @@ describe('SessionFeedMenu', () => {
     );
     select('homeScreen.feed.menu.report');
     expect(Navigation.navigate).toHaveBeenLastCalledWith(
-      ROUTES.PROFILE_REPORT_USER.getRoute('ann'),
+      'profile/ann/report?sessionId=s1',
     );
   });
 });
