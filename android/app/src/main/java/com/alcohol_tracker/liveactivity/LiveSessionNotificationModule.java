@@ -102,15 +102,14 @@ public class LiveSessionNotificationModule extends ReactContextBaseJavaModule {
         long startedAt = (long) getDouble(payload, "startedAt", 0);
         String name = getString(payload, "name");
         String unitsText = getString(payload, "unitsText");
-        int drinkCount = (int) getDouble(payload, "drinkCount", 0);
-        String drinksLabel = getString(payload, "drinksLabel");
+        String drinksText = getString(payload, "drinksText");
 
         NotificationCompat.Builder builder =
                 new NotificationCompat.Builder(context, CHANNEL_ID)
                         .setSmallIcon(R.drawable.ic_notification)
                         .setColor(ContextCompat.getColor(context, R.color.bootsplash_background))
                         .setContentTitle(name)
-                        .setContentText(unitsText + " · " + drinkCount + " " + drinksLabel)
+                        .setContentText(unitsText + " · " + drinksText)
                         .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
                         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                         .setOngoing(true)

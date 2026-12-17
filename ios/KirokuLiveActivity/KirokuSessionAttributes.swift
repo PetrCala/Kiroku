@@ -32,11 +32,18 @@ import Foundation
             /// "4.5 units" (`homeScreen.liveSessionCard.units`).
             var unitsText: String
 
-            /// How many drinks the session holds.
-            var drinkCount: Int
+            /// The drink total, counted and pluralized by the app, e.g.
+            /// "1 drink" or "5 drinků" (`homeScreen.liveSessionCard.drinks`).
+            /// Optional, so a state without it still decodes: an activity
+            /// started by an older build carries `drinkCount` and
+            /// `drinksLabel` instead. Read it through `drinksLine`.
+            var drinksText: String?
 
-            /// Localized label for that count, e.g. "Drinks" (`common.drinks`).
-            var drinksLabel: String
+            /// The old pair, kept so that activity can still be drawn. The app
+            /// no longer sends either: a count next to a generic label cannot
+            /// be pluralized here, which is how "1 Drinks" got on the screen.
+            var drinkCount: Int?
+            var drinksLabel: String?
 
             /// The text of the card shown while iOS redacts the activity
             /// (`homeScreen.liveSessionCard.lockScreen`). Optional, so a state
@@ -46,6 +53,19 @@ import Foundation
             var publicStatus: String?
             var publicHint: String?
             var publicSettingsHint: String?
+
+            /// The drink total as the card and the Dynamic Island print it:
+            /// the app's own wording, or the old pair joined for an activity an
+            /// earlier build started. Nothing when the state carries neither.
+            var drinksLine: String? {
+                if let text = drinksText {
+                    return text
+                }
+                guard let count = drinkCount, let label = drinksLabel else {
+                    return nil
+                }
+                return "\(count) \(label)"
+            }
         }
 
         /// The drinking session this activity belongs to.

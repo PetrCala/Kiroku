@@ -41,6 +41,8 @@ import * as API from '@libs/API';
 // eslint-disable-next-line import/first
 import LiveActivityModule from '@libs/LiveActivity';
 // eslint-disable-next-line import/first
+import {translate as translateIn} from '@libs/Localize';
+// eslint-disable-next-line import/first
 import * as LiveActivity from '@userActions/LiveActivity';
 
 const mockStart = LiveActivityModule.start as jest.Mock;
@@ -65,13 +67,16 @@ const START = 1_700_000_000_000;
 const HOUR_MS = 60 * 60 * 1000;
 const DRINKS_TO_UNITS = {beer: 1, wine: 2} as never;
 
-/** A translate stand-in: keys through, `units` rendered as the app renders it. */
-const translateStub = (key: string, params?: {unitCount?: number}) => {
+/** A translate stand-in: keys through, counts rendered as the app renders them. */
+const translateStub = (
+  key: string,
+  params?: {unitCount?: number; drinkCount?: number},
+) => {
   if (key === 'homeScreen.liveSessionCard.units') {
     return `${params?.unitCount ?? 0} units`;
   }
-  if (key === 'common.drinks') {
-    return 'Drinks';
+  if (key === 'homeScreen.liveSessionCard.drinks') {
+    return `${params?.drinkCount ?? 0} drinks`;
   }
   if (key === 'homeScreen.liveSessionCard.label') {
     return 'Live session';
@@ -146,8 +151,7 @@ describe('LiveActivity sync', () => {
       deepLink: 'kiroku://drinking-session/session-1/live',
       name: 'Friday evening',
       unitsText: '2 units',
-      drinkCount: 2,
-      drinksLabel: 'Drinks',
+      drinksText: '2 drinks',
       channelName: 'Live session',
       publicStatus: 'homeScreen.liveSessionCard.lockScreen.status',
       publicHint: 'homeScreen.liveSessionCard.lockScreen.hint',
@@ -196,7 +200,7 @@ describe('LiveActivity sync', () => {
     sync(session({a: entry('beer', 2, START), b: entry('wine', 1, START + 1)}));
     expect(mockStart).not.toHaveBeenCalled();
     expect(mockUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({unitsText: '4 units', drinkCount: 3}),
+      expect.objectContaining({unitsText: '4 units', drinksText: '3 drinks'}),
     );
   });
 
@@ -226,7 +230,10 @@ describe('LiveActivity sync', () => {
     LiveActivity.sync({
       session: current,
       drinksToUnits: DRINKS_TO_UNITS,
-      translate: ((key: string, params?: {unitCount?: number}) =>
+      translate: ((
+        key: string,
+        params?: {unitCount?: number; drinkCount?: number},
+      ) =>
         key.startsWith('homeScreen.liveSessionCard.lockScreen.')
           ? `cs:${key}`
           : translateStub(key, params)) as never,
@@ -237,6 +244,23 @@ describe('LiveActivity sync', () => {
       expect.objectContaining({
         publicStatus: 'cs:homeScreen.liveSessionCard.lockScreen.status',
       }),
+    );
+  });
+
+  it('sends the drink wording again when only the language changes', () => {
+    const current = session({a: entry('beer', 5, START)});
+    sync(current);
+    jest.clearAllMocks();
+    LiveActivity.sync({
+      session: current,
+      drinksToUnits: DRINKS_TO_UNITS,
+      translate: (key: string, ...params: unknown[]) =>
+        translateIn('cs_cz', key as never, ...(params as [never])),
+      autoClosePreference: undefined,
+      autoCloseDefaultHours: undefined,
+    });
+    expect(mockUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({drinksText: '5 drinků'}),
     );
   });
 
@@ -274,6 +298,85 @@ describe('LiveActivity sync', () => {
     jest.clearAllMocks();
     sync(session({a: entry('beer', 1, START)}));
     expect(mockStart).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * The wording itself, through the real language files rather than a stub: the
+ * lock screen is where a wrong plural is read by the most people, and only the
+ * language files know which form a count takes.
+ */
+describe('LiveActivity wording', () => {
+  const textFor = (
+    locale: 'en' | 'cs_cz',
+    entries: Record<string, SessionEntry>,
+    drinksToUnits: Record<string, number> = {beer: 1},
+  ) => {
+    const payload = LiveActivity.buildPayload({
+      session: session(entries),
+      drinksToUnits: drinksToUnits as never,
+      translate: (key: string, ...params: unknown[]) =>
+        translateIn(locale, key as never, ...(params as [never])),
+      autoClosePreference: undefined,
+      autoCloseDefaultHours: undefined,
+    });
+    return {drinks: payload?.drinksText, units: payload?.unitsText};
+  };
+
+  it.each([
+    [0, '0 drinks'],
+    [1, '1 drink'],
+    [2, '2 drinks'],
+    [5, '5 drinks'],
+  ])('says "%s" drinks in English as "%s"', (count, expected) => {
+    expect(
+      textFor('en', count ? {a: entry('beer', count, START)} : {}).drinks,
+    ).toBe(expected);
+  });
+
+  it.each([
+    [0, '0 drinků'],
+    [1, '1 drink'],
+    [2, '2 drinky'],
+    [3, '3 drinky'],
+    [4, '4 drinky'],
+    [5, '5 drinků'],
+    [11, '11 drinků'],
+    [22, '22 drinků'],
+  ])('says %s drinks in Czech as "%s"', (count, expected) => {
+    expect(
+      textFor('cs_cz', count ? {a: entry('beer', count, START)} : {}).drinks,
+    ).toBe(expected);
+  });
+
+  it('counts drinks across entries, not entries', () => {
+    const entries = {
+      a: entry('beer', 1, START),
+      b: entry('wine', 1, START + 1),
+    };
+    expect(textFor('en', entries).drinks).toBe('2 drinks');
+    expect(textFor('cs_cz', entries).drinks).toBe('2 drinky');
+  });
+
+  it.each([
+    [1, '1 jednotka'],
+    [2, '2 jednotky'],
+    [4, '4 jednotky'],
+    [5, '5 jednotek'],
+  ])('says %s units in Czech as "%s"', (count, expected) => {
+    expect(textFor('cs_cz', {a: entry('beer', count, START)}).units).toBe(
+      expected,
+    );
+  });
+
+  it('gives a fraction of a unit the second Czech form', () => {
+    // Two beers at 1.25 each: 2.5 units.
+    expect(
+      textFor('cs_cz', {a: entry('beer', 2, START)}, {beer: 1.25}).units,
+    ).toBe('2.5 jednotky');
+    expect(
+      textFor('en', {a: entry('beer', 2, START)}, {beer: 1.25}).units,
+    ).toBe('2.5 units');
   });
 });
 

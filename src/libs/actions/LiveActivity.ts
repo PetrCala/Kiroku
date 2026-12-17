@@ -101,8 +101,9 @@ function buildPayload({
     unitsText: translate('homeScreen.liveSessionCard.units', {
       unitCount: units,
     }),
-    drinkCount: sumEntryCounts(getSessionEntries(session)),
-    drinksLabel: translate('common.drinks'),
+    drinksText: translate('homeScreen.liveSessionCard.drinks', {
+      drinkCount: sumEntryCounts(getSessionEntries(session)),
+    }),
     channelName: translate('homeScreen.liveSessionCard.label'),
     publicStatus: translate('homeScreen.liveSessionCard.lockScreen.status'),
     publicHint: translate('homeScreen.liveSessionCard.lockScreen.hint'),
@@ -121,8 +122,7 @@ function hasChanged(
   return (
     next.name !== previous.name ||
     next.unitsText !== previous.unitsText ||
-    next.drinkCount !== previous.drinkCount ||
-    next.drinksLabel !== previous.drinksLabel ||
+    next.drinksText !== previous.drinksText ||
     next.channelName !== previous.channelName ||
     next.publicStatus !== previous.publicStatus ||
     next.publicHint !== previous.publicHint ||

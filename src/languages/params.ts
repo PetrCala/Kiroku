@@ -50,6 +50,11 @@ type EntryCountParams = {
   count: number;
 };
 
+/** How many drinks a whole session holds, for a counted noun. */
+type DrinkCountParams = {
+  drinkCount: number;
+};
+
 type DiscardSessionParams = {
   discardWord: string;
 };
@@ -258,6 +263,7 @@ export type {
   ConfirmWithProviderPromptParams,
   DiscardSessionParams,
   DrinkAtTimeParams,
+  DrinkCountParams,
   DrinkNameParams,
   DrinkServingParams,
   DrinkWithCountParams,
