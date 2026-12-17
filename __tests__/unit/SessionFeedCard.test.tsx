@@ -87,10 +87,17 @@ jest.mock('expo-image', () => {
   };
 });
 jest.mock('react-native-linear-gradient', () => {
-  const {View} = jest.requireActual<{View: React.ComponentType}>(
-    'react-native',
-  );
-  return {__esModule: true, default: View};
+  const {View} = jest.requireActual<{
+    View: React.ComponentType<Record<string, unknown>>;
+  }>('react-native');
+  return {
+    __esModule: true,
+    default: ({style, children}: {style: unknown; children?: unknown}) => (
+      <View testID="gradient" style={style}>
+        {children}
+      </View>
+    ),
+  };
 });
 // The viewer has its own tests; here it's what a card opens it with.
 const mockViewer = jest.fn<null, [SessionPhotoViewerProps]>(() => null);
@@ -413,6 +420,21 @@ describe('the photos of a card', () => {
   it('has no count for a single one', () => {
     renderCard(makeItem(photosOf(photo('a', 1, 4, 3))));
     expect(screen.queryByTestId('session-feed-photo-count-s1')).toBeNull();
+  });
+
+  // On iOS a gradient's padding moves its children down twice, and the number
+  // ended up below the photo. Jest lays nothing out, so this holds the gradient
+  // to what's safe there: no padding, and the number beside it, not inside.
+  it('lays the number over the gradient, not inside it', () => {
+    renderCard(makeItem(photosOf(photo('a', 1, 4, 3))));
+    const shade = within(screen.getByTestId('session-feed-photo-shade-s1'));
+    const gradient = shade.getByTestId('gradient');
+
+    expect(shade.getByTestId('session-number-units')).toBeTruthy();
+    expect(within(gradient).queryByTestId('session-number-units')).toBeNull();
+    expect(StyleSheet.flatten(gradient.props.style as ViewStyle)).toEqual(
+      StyleSheet.flatten(StyleSheet.absoluteFill),
+    );
   });
 
   it('asks for urls only when the ones it was sent are missing or too old', () => {

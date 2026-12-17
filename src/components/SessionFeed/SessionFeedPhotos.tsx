@@ -145,12 +145,19 @@ function SessionFeedPhotos({
           </Text>
         </View>
       )}
-      <LinearGradient
-        colors={SHADE_STOPS.map(({opacity}) =>
-          StyleUtils.getColorWithOpacity(theme.photoScrim, opacity),
-        )}
-        locations={SHADE_STOPS.map(({location}) => location)}
-        style={[styles.sessionFeedPhotoShade, styles.pointerEventsNone]}>
+      <View
+        style={[styles.sessionFeedPhotoShade, styles.pointerEventsNone]}
+        testID={`session-feed-photo-shade-${sessionId}`}>
+        {/* Behind the number, not around it: on iOS a gradient's own padding
+            moves its children down twice, which put the number below the
+            photo's edge. */}
+        <LinearGradient
+          colors={SHADE_STOPS.map(({opacity}) =>
+            StyleUtils.getColorWithOpacity(theme.photoScrim, opacity),
+          )}
+          locations={SHADE_STOPS.map(({location}) => location)}
+          style={StyleSheet.absoluteFill}
+        />
         <SessionNumberBlock
           numbers={numbers}
           isOnPhoto
@@ -158,7 +165,7 @@ function SessionFeedPhotos({
           scaleStyle={styles.sessionFeedPhotoScale}
           cardRadius={styles.sessionFeedCard.borderRadius}
         />
-      </LinearGradient>
+      </View>
       {viewerIndex !== null && (
         <SessionPhotoViewer
           photos={photos.map(({id, photo, signed}) => ({
