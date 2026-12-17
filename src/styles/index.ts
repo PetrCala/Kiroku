@@ -119,6 +119,9 @@ type Styles = Record<
       | CustomPickerStyle)
 >;
 
+// The strip in a session's colour under its number (docs/session-feed.md, 8.5)
+const SESSION_STRIP_HEIGHT = 6;
+
 // touchCallout is an iOS safari only property that controls the display of the callout information when you touch and hold a target
 const touchCalloutNone: Pick<ViewStyle, 'WebkitTouchCallout'> =
   Browser.isMobileSafari() ? {WebkitTouchCallout: 'none'} : {};
@@ -1483,58 +1486,38 @@ const styles = (theme: ThemeColors) =>
       gap: 3,
     },
 
-    // The scale under that row. It ends a card or a photo, so it has no inset,
+    // The strip under that row. It ends a card or a photo, so it has no inset,
     // and whatever holds it clips its corners.
     sessionNumberScale: {
-      flexDirection: 'row',
-      gap: 2,
-      height: 6,
+      height: SESSION_STRIP_HEIGHT,
     },
 
-    sessionNumberScaleStep: {
-      flex: 1,
-      backgroundColor: theme.skeletonBase,
-    },
-
-    sessionNumberScaleStepOnPhoto: {
-      backgroundColor: theme.photoScaleTrack,
-    },
-
-    sessionNumberScaleStepFilled: (color: string, edge: string) =>
+    // All of the strip is the outline, and the fill leaves 1 of it to see. In
+    // a card's rounded corners the card cuts the outline to shape.
+    sessionNumberStrip: (edge: string) =>
       ({
-        backgroundColor: color,
-        borderWidth: 1,
-        borderColor: edge,
-      }) satisfies ViewStyle,
-
-    // A filled step in a card's rounded corner: all of it is the outline, and
-    // the fill leaves 1 of that to see.
-    sessionNumberScaleStepInCorner: (edge: string) =>
-      ({
+        flex: 1,
         padding: 1,
         backgroundColor: edge,
       }) satisfies ViewStyle,
 
-    sessionNumberScaleCornerClip: {
+    sessionNumberStripClip: {
       flex: 1,
       overflow: 'hidden',
     },
 
-    // As high as the card's radius and cut off at the top. A radius larger than
-    // its view is scaled down, and the curve would leave the card's.
-    sessionNumberScaleCornerFill: (
-      color: string,
-      leftRadius: number,
-      rightRadius: number,
-    ) =>
+    // In a card, as high as the card's radius and cut off at the top. A radius
+    // larger than its view is scaled down, and the curve would leave the
+    // card's. Without a card, as high as the strip.
+    sessionNumberStripFill: (color: string, cardRadius: number) =>
       ({
         position: 'absolute',
         left: 0,
         right: 0,
         bottom: 0,
-        height: Math.max(leftRadius, rightRadius),
-        borderBottomLeftRadius: Math.max(0, leftRadius - 1),
-        borderBottomRightRadius: Math.max(0, rightRadius - 1),
+        height: Math.max(cardRadius, SESSION_STRIP_HEIGHT),
+        borderBottomLeftRadius: Math.max(0, cardRadius - 1),
+        borderBottomRightRadius: Math.max(0, cardRadius - 1),
         backgroundColor: color,
       }) satisfies ViewStyle,
 

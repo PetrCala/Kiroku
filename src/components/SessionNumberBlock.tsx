@@ -4,13 +4,9 @@ import type {StyleProp, ViewStyle} from 'react-native';
 import Icon from '@components/Icon';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
-import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
-import {
-  findDrinkNameTranslationKey,
-  UNITS_SCALE_COLORS,
-} from '@libs/DataHandling';
+import {findDrinkNameTranslationKey} from '@libs/DataHandling';
 import DrinkData from '@libs/DrinkData';
 import formatSessionDuration from '@libs/formatSessionDuration';
 import {getVisibleSwatchEdge} from '@libs/SessionColorPalettes';
@@ -21,11 +17,6 @@ const DRINK_ICON_SIZE = 16;
 // Small beer and beer share an icon; the smaller glass tells them apart.
 const DRINK_ICON_SIZE_SMALL = 13;
 
-const LAST_STEP = UNITS_SCALE_COLORS.length - 1;
-
-/** How dark the gaps in the scale are on a photo. */
-const PHOTO_SCALE_GAP_OPACITY = 0.72;
-
 type SessionNumberBlockProps = {
   /** What to draw, from `getSessionNumbers`. */
   numbers: SessionNumbers;
@@ -34,93 +25,32 @@ type SessionNumberBlockProps = {
   isOnPhoto?: boolean;
 
   /**
-   * The colour behind the block when it isn't on a photo, which the scale has
+   * The colour behind the block when it isn't on a photo, which the strip has
    * to show against. Defaults to a card's.
    */
   surfaceColor?: string;
 
-  /** The inset of the number row. The scale has none of its own. */
+  /** The inset of the number row. The strip has none of its own. */
   rowStyle?: StyleProp<ViewStyle>;
 
-  /** The gap between the row and the scale, and the scale's corners, if any. */
+  /** The gap between the row and the strip, and the strip's corners, if any. */
   scaleStyle?: StyleProp<ViewStyle>;
 
   /**
-   * The radius of the card whose bottom edge the scale is. The card cuts the
-   * scale's corners off, so the outline has to follow them.
+   * The radius of the card whose bottom edge the strip is. The card cuts the
+   * strip's corners off, so the outline has to follow them.
    */
   cardRadius?: number;
 };
 
-type FilledStepProps = {
-  /** The session's colour, and the outline that makes it show. */
-  color: string;
-  edge: string;
-
-  /** The card's radius where the step lies in that corner, otherwise 0. */
-  leftRadius: number;
-  rightRadius: number;
-
-  testID: string;
-};
-
 /**
- * A step the session has reached. In a card's corner the outline is the step
- * itself, cut to shape by the card, and the fill lies inside it with a corner
- * of its own around the same centre.
- */
-function FilledStep({
-  color,
-  edge,
-  leftRadius,
-  rightRadius,
-  testID,
-}: FilledStepProps) {
-  const styles = useThemeStyles();
-
-  if (leftRadius === 0 && rightRadius === 0) {
-    return (
-      <View
-        style={[
-          styles.sessionNumberScaleStep,
-          styles.sessionNumberScaleStepFilled(color, edge),
-        ]}
-        testID={testID}
-      />
-    );
-  }
-
-  return (
-    <View
-      style={[
-        styles.sessionNumberScaleStep,
-        styles.sessionNumberScaleStepInCorner(edge),
-      ]}
-      testID={testID}>
-      <View style={styles.sessionNumberScaleCornerClip}>
-        <View
-          style={styles.sessionNumberScaleCornerFill(
-            color,
-            leftRadius,
-            rightRadius,
-          )}
-          testID={`${testID}-fill`}
-        />
-      </View>
-    </View>
-  );
-}
-
-FilledStep.displayName = 'FilledStep';
-
-/**
- * A session's number and its scale (docs/session-feed.md, 8.5): the units with
+ * A session's number and its strip (docs/session-feed.md, 8.5): the units with
  * the duration beside them, the drinks by type on the right, and under them
- * the units scale, filled up to the step the session is on. A blackout is one
- * unbroken line in place of the steps.
+ * one strip in the session's colour. A blackout is the same strip in the
+ * palette's black.
  *
  * The feed card, the session page and the photo viewer all draw it, each with
- * its own spacing. The scale is hidden from screen readers, so a blackout has
+ * its own spacing. The strip is hidden from screen readers, so a blackout has
  * to be said by whatever labels the card or the page.
  */
 function SessionNumberBlock({
@@ -132,18 +62,9 @@ function SessionNumberBlock({
   cardRadius = 0,
 }: SessionNumberBlockProps) {
   const styles = useThemeStyles();
-  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
-  const {
-    units,
-    unitsStep,
-    unitsColor,
-    isBlackout,
-    isLive,
-    durationMs,
-    drinkCounts,
-  } = numbers;
+  const {units, unitsColor, isLive, durationMs, drinkCounts} = numbers;
 
   const supportingColor = isOnPhoto ? theme.white : theme.textSupporting;
   const supportingTextStyle = [styles.mutedTextLabel, {color: supportingColor}];
@@ -228,47 +149,21 @@ function SessionNumberBlock({
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
         aria-hidden
-        style={[
-          styles.sessionNumberScale,
-          isOnPhoto &&
-            StyleUtils.getBackgroundColorWithOpacityStyle(
-              theme.photoScrim,
-              PHOTO_SCALE_GAP_OPACITY,
-            ),
-          scaleStyle,
-        ]}
+        style={[styles.sessionNumberScale, scaleStyle]}
         testID="session-number-scale">
-        {isBlackout ? (
-          <FilledStep
-            color={unitsColor}
-            edge={edge}
-            leftRadius={cardRadius}
-            rightRadius={cardRadius}
-            testID="session-number-scale-blackout"
-          />
-        ) : (
-          UNITS_SCALE_COLORS.map((name, step) =>
-            step <= unitsStep ? (
-              <FilledStep
-                key={name}
-                color={unitsColor}
-                edge={edge}
-                leftRadius={step === 0 ? cardRadius : 0}
-                rightRadius={step === LAST_STEP ? cardRadius : 0}
-                testID={`session-number-scale-${step}`}
-              />
-            ) : (
-              <View
-                key={name}
-                style={[
-                  styles.sessionNumberScaleStep,
-                  isOnPhoto && styles.sessionNumberScaleStepOnPhoto,
-                ]}
-                testID={`session-number-scale-${step}`}
-              />
-            ),
-          )
-        )}
+        {/* The outline is the whole strip, and the fill lies 1 inside it. In
+            a card the card cuts the outline's corners, and the fill's follow
+            them around the same centres. */}
+        <View
+          style={styles.sessionNumberStrip(edge)}
+          testID="session-number-strip">
+          <View style={styles.sessionNumberStripClip}>
+            <View
+              style={styles.sessionNumberStripFill(unitsColor, cardRadius)}
+              testID="session-number-strip-fill"
+            />
+          </View>
+        </View>
       </View>
     </View>
   );

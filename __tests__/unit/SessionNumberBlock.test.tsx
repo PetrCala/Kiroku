@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 
 /**
- * The number and scale block the feed card, the session page and the photo
- * viewer share (docs/session-feed.md, 8.5). What this pins down is how many
- * steps are filled and in what, that a blackout is one line, which colours
- * belong to a photo, and when there is a duration.
+ * The number and strip block the feed card, the session page and the photo
+ * viewer share (docs/session-feed.md, 8.5). What this pins down is that the
+ * strip is one piece in the session's colour, a blackout included, that its
+ * edge shows on whatever it lies on, which colours belong to a photo, and when
+ * there is a duration.
  */
 import React from 'react';
 import {StyleSheet} from 'react-native';
@@ -19,11 +20,6 @@ import type {ThemeStyles} from '@styles/index';
 import type {ThemeColors} from '@styles/theme/types';
 
 jest.mock('@hooks/useThemeStyles', () => ({
-  __esModule: true,
-  default: jest.fn(),
-}));
-
-jest.mock('@hooks/useStyleUtils', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
@@ -59,16 +55,10 @@ const mockUseTheme = jest.requireMock<{default: jest.Mock}>(
 const mockUseThemeStyles = jest.requireMock<{default: jest.Mock}>(
   '@hooks/useThemeStyles',
 ).default;
-const mockUseStyleUtils = jest.requireMock<{default: jest.Mock}>(
-  '@hooks/useStyleUtils',
-).default;
 
 const createStyles = jest.requireActual<{
   default: (theme: ThemeColors) => ThemeStyles;
 }>('@styles/index').default;
-const createStyleUtils = jest.requireActual<{
-  default: (theme: ThemeColors, styles: ThemeStyles) => unknown;
-}>('@styles/utils').default;
 const lightTheme = jest.requireActual<{default: ThemeColors}>(
   '@styles/theme/themes/light',
 ).default;
@@ -81,21 +71,24 @@ function applyTheme(theme: ThemeColors) {
   const styles = createStyles(theme);
   mockUseTheme.mockReturnValue(theme);
   mockUseThemeStyles.mockReturnValue(styles);
-  mockUseStyleUtils.mockReturnValue(createStyleUtils(theme, styles));
 }
 
 const THEMES: Array<[string, ThemeColors]> = [
   ['light', lightTheme],
   ['dark', darkTheme],
 ];
-const STEPS = [0, 1, 2, 3];
 const {green, yellow, orange, red, black} = PALETTES.classic;
-const STEP_COLORS = [green, yellow, orange, red];
+const COLORS: Array<[string, string]> = [
+  ['green', green],
+  ['yellow', yellow],
+  ['orange', orange],
+  ['red', red],
+];
+const CARD_RADIUS = 12;
 const HOUR = 60 * 60 * 1000;
 
 const NUMBERS: SessionNumbers = {
   units: 4,
-  unitsStep: 1,
   unitsColor: yellow,
   isBlackout: false,
   isLive: false,
@@ -122,43 +115,45 @@ function styleOf(testID: string): ViewStyle & TextStyle {
   return StyleSheet.flatten(style);
 }
 
-const stepStyles = () =>
-  STEPS.map(step => styleOf(`session-number-scale-${step}`));
+const hidden = {includeHiddenElements: true};
+const outline = () => styleOf('session-number-strip');
+const fill = () => styleOf('session-number-strip-fill');
 
 beforeEach(() => applyTheme(lightTheme));
 
 describe.each(THEMES)('SessionNumberBlock in the %s theme', (_name, theme) => {
   beforeEach(() => applyTheme(theme));
 
-  it.each(STEPS)(
-    'fills every step up to step %d, all in the colour of the session',
-    unitsStep => {
-      const unitsColor = STEP_COLORS[unitsStep];
-      renderBlock({unitsStep, unitsColor});
+  it('draws one green strip at 0 units', () => {
+    renderBlock({units: 0, unitsColor: green, drinkCounts: []});
 
-      expect(stepStyles().map(style => style.backgroundColor)).toEqual(
-        STEPS.map(step =>
-          step <= unitsStep ? unitsColor : theme.skeletonBase,
-        ),
-      );
-      expect(stepStyles().map(style => !!style.borderWidth)).toEqual(
-        STEPS.map(step => step <= unitsStep),
-      );
-    },
-  );
+    expect(screen.getAllByTestId('session-number-strip', hidden)).toHaveLength(
+      1,
+    );
+    expect(fill().backgroundColor).toBe(green);
+  });
 
-  it('draws a blackout as one line that shows on the card', () => {
-    renderBlock({isBlackout: true, unitsColor: black, unitsStep: 3});
+  it.each(COLORS)('draws one whole strip in %s', (_color, unitsColor) => {
+    renderBlock({unitsColor}, {cardRadius: CARD_RADIUS});
 
+    const scale = screen.getByTestId('session-number-scale', hidden);
+    expect(scale.children).toHaveLength(1);
+    expect(outline().flex).toBe(1);
+    expect(fill().backgroundColor).toBe(unitsColor);
     expect(
-      screen.queryByTestId('session-number-scale-0', {
-        includeHiddenElements: true,
-      }),
-    ).toBeNull();
-    const line = styleOf('session-number-scale-blackout');
-    expect(line.backgroundColor).toBe(black);
+      getContrastRatio(String(outline().backgroundColor), theme.cardBG),
+    ).toBeGreaterThanOrEqual(3);
+  });
+
+  it('draws a blackout as the same strip in black, with an edge that shows', () => {
+    renderBlock(
+      {isBlackout: true, unitsColor: black},
+      {cardRadius: CARD_RADIUS},
+    );
+
+    expect(fill().backgroundColor).toBe(black);
     expect(
-      getContrastRatio(String(line.borderColor), theme.cardBG),
+      getContrastRatio(String(outline().backgroundColor), theme.cardBG),
     ).toBeGreaterThanOrEqual(3);
   });
 
@@ -167,27 +162,23 @@ describe.each(THEMES)('SessionNumberBlock in the %s theme', (_name, theme) => {
     renderBlock({unitsColor: theme.appBG}, {surfaceColor: theme.appBG});
 
     expect(
-      getContrastRatio(String(stepStyles()[0].borderColor), theme.appBG),
+      getContrastRatio(String(outline().backgroundColor), theme.appBG),
     ).toBeGreaterThanOrEqual(3);
   });
 
-  it('is white on a photo, over the scrim', () => {
-    renderBlock({}, {isOnPhoto: true});
+  it('is white on a photo, and the edge shows over the scrim', () => {
+    // The scrim's own colour, the hardest a strip can be on a photo.
+    renderBlock({unitsColor: theme.photoScrim}, {isOnPhoto: true});
 
     expect(styleOf('session-number-units').color).toBe(theme.white);
     expect(styleOf('session-number-duration').color).toBe(theme.white);
     for (const icon of screen.getAllByTestId('drink-icon')) {
       expect((icon.props as {fill: string}).fill).toBe(theme.white);
     }
-    expect(styleOf('session-number-scale').backgroundColor).toBe(
-      'rgba(13, 17, 23, 0.72)',
-    );
-    expect(stepStyles().map(style => style.backgroundColor)).toEqual([
-      yellow,
-      yellow,
-      theme.photoScaleTrack,
-      theme.photoScaleTrack,
-    ]);
+    expect(fill().backgroundColor).toBe(theme.photoScrim);
+    expect(
+      getContrastRatio(String(outline().backgroundColor), theme.photoScrim),
+    ).toBeGreaterThanOrEqual(3);
   });
 
   it('uses the text colours off a photo', () => {
@@ -198,60 +189,32 @@ describe.each(THEMES)('SessionNumberBlock in the %s theme', (_name, theme) => {
   });
 });
 
-describe('the scale in the corners of a card', () => {
-  const CARD_RADIUS = 12;
-  const fillOf = (step: number | 'blackout') =>
-    screen.queryByTestId(`session-number-scale-${step}-fill`, {
-      includeHiddenElements: true,
-    });
-  const fillStyleOf = (step: number | 'blackout') =>
-    styleOf(`session-number-scale-${step}-fill`);
+describe('the strip in a card', () => {
+  it('curves the outline around the centre of both corners of the card', () => {
+    renderBlock({}, {cardRadius: CARD_RADIUS});
 
-  it('curves the outline around the centre of the corner of the card', () => {
-    renderBlock({unitsStep: 3}, {cardRadius: CARD_RADIUS});
-
-    const outline = styleOf('session-number-scale-0');
-    const fill = fillStyleOf(0);
-    expect(outline.padding).toBe(1);
-    expect(outline.backgroundColor).not.toBe(yellow);
-    expect(fill.backgroundColor).toBe(yellow);
-    expect(fill.borderBottomLeftRadius).toBe(CARD_RADIUS - 1);
+    expect(outline().padding).toBe(1);
+    expect(outline().backgroundColor).not.toBe(yellow);
+    expect(fill().backgroundColor).toBe(yellow);
+    expect(fill().borderBottomLeftRadius).toBe(CARD_RADIUS - 1);
+    expect(fill().borderBottomRightRadius).toBe(CARD_RADIUS - 1);
     // Any lower, and the radius would be scaled down to fit.
-    expect(Number(fill.height)).toBeGreaterThanOrEqual(CARD_RADIUS - 1);
+    expect(Number(fill().height)).toBeGreaterThanOrEqual(CARD_RADIUS - 1);
   });
 
-  it('is round on the left of the first step and the right of the last', () => {
-    renderBlock({unitsStep: 3}, {cardRadius: CARD_RADIUS});
+  it('is square where no card holds it, with a 1 pt edge', () => {
+    renderBlock();
 
-    expect(fillStyleOf(0).borderBottomRightRadius).toBe(0);
-    expect(fillOf(1)).toBeNull();
-    expect(fillOf(2)).toBeNull();
-    expect(fillStyleOf(3).borderBottomLeftRadius).toBe(0);
-    expect(fillStyleOf(3).borderBottomRightRadius).toBe(CARD_RADIUS - 1);
+    expect(outline().padding).toBe(1);
+    expect(fill().borderBottomLeftRadius).toBe(0);
+    expect(fill().borderBottomRightRadius).toBe(0);
+    expect(fill().height).toBe(styleOf('session-number-scale').height);
   });
 
-  it('leaves a last step that was not reached alone', () => {
-    renderBlock({unitsStep: 2}, {cardRadius: CARD_RADIUS});
+  it('keeps 6 high', () => {
+    renderBlock();
 
-    expect(fillOf(0)).not.toBeNull();
-    expect(fillOf(3)).toBeNull();
-  });
-
-  it('is round on both sides of a blackout', () => {
-    renderBlock(
-      {isBlackout: true, unitsColor: black},
-      {cardRadius: CARD_RADIUS},
-    );
-
-    const fill = fillStyleOf('blackout');
-    expect(fill.borderBottomLeftRadius).toBe(CARD_RADIUS - 1);
-    expect(fill.borderBottomRightRadius).toBe(CARD_RADIUS - 1);
-  });
-
-  it('is square where no card holds it', () => {
-    renderBlock({unitsStep: 3});
-
-    expect(STEPS.map(fillOf)).toEqual([null, null, null, null]);
+    expect(styleOf('session-number-scale').height).toBe(6);
   });
 });
 
@@ -265,7 +228,8 @@ it('looks the same on a photo in both themes', () => {
     const look = [
       'session-number-units',
       'session-number-scale',
-      'session-number-scale-blackout',
+      'session-number-strip',
+      'session-number-strip-fill',
     ].map(testID => {
       const {color, backgroundColor, borderColor} = styleOf(testID);
       return {color, backgroundColor, borderColor};
@@ -330,7 +294,7 @@ describe('the number row', () => {
     expect(styles.sessionNumberRow).not.toHaveProperty('height');
   });
 
-  it('keeps the scale from screen readers', () => {
+  it('keeps the strip from screen readers', () => {
     renderBlock();
 
     expect(screen.queryByTestId('session-number-scale')).toBeNull();

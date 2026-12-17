@@ -18,7 +18,7 @@ This builds on the Sessions v2 plan ([`sessions-v2.md`](./sessions-v2.md), §10)
 | F6  | Default audience        | **Friends.** A one-time screen explains the feed before it first appears and offers a default for new sessions (friends or private). The same choice lives in Settings > Privacy.                                  |
 | F7  | Keeping one session out | **Private is the one mechanism.** There's no "hide from the feed but leave in the calendar" state: two kinds of hidden are harder to trust than one. It must be reachable from the card itself.                    |
 | F8  | Tone                    | **A diary, not a contest.** No rankings, records, streaks, "biggest night" or praise for a high number, anywhere in the feed. Both stores forbid encouraging excessive drinking, and it isn't what the app is for. |
-| F9  | The look                | **"Behind the number"** (§8): the units and the scale sit along the bottom of the card, and of the photo when there is one.                                                                                        |
+| F9  | The look                | **"Behind the number"** (§8): the units and the session's strip sit along the bottom of the card, and of the photo when there is one.                                                                              |
 
 F1, F2, F4, F5, F6 and F9 are Petr's (2026-12-15). F3, F7 and F8 are proposals that stand unless he changes them.
 
@@ -30,13 +30,15 @@ Order of importance. It isn't the order on screen: in the chosen look (§8) the 
 
 1. **Who and when.** Avatar, display name, session name, relative day. On your own card too: in a mixed list "you" has to be as quick to spot as a friend.
 2. **Photos.** Full card width. One photo fills it; several swipe sideways in place, with a count. Tapping one opens it full screen. The card reserves the photo's height from its stored `w` and `h`, within the limits in §8.4, so nothing jumps when it loads.
-3. **The numbers.** Units is the one that stands out, in the app's own type. The scale line carries the session's colour, as on the session screen. Duration and drinks by type support it.
+3. **The numbers.** Units is the one that stands out, in the app's own type. One plain strip under it carries the session's colour (§8.5). Duration and drinks by type support it.
 4. **Caption**, up to three lines, then "more".
 5. **Live badge** while the session is running.
 
 **A card without photos is the normal case, not the fallback.** Most sessions have no photo, and a session entered afterwards has a date but no times, so it has no duration either. That card has to look finished with a name, a day, the units and the drinks. No grey placeholder, no "add a photo" nag on somebody else's card.
 
-**Units follow the owner's own settings** (`drinks_to_units`, `units_to_colors`, palette), as a friend's calendar does today, so the same night never shows two different numbers.
+**Units follow the owner's own settings** (`drinks_to_units`, `units_to_colors`), as a friend's calendar does today, so the same night never shows two different numbers, and its colour is always at the same level: green, yellow, orange or red by the owner's own thresholds.
+
+**On Home the palette is the viewer's** (Petr, 2026-12-17): every card is drawn in the signed-in user's palette, no matter whose session it is. A friend's calendar stays in the friend's palette, as it does today (unless you've chosen your own palette for others in Settings). So do a friend's session page and the photo viewer opened from it (**Proposal**), which means a card's colour can change when it's opened.
 
 Tapping the card opens the session's page. A "..." button holds:
 
@@ -186,13 +188,15 @@ Come back to this when people regularly open the app to more unread cards than t
 
 ## 8. Look
 
-Petr picked "Behind the number" out of three finished directions on 2026-12-15. Every card ends in the same large number, with the units scale as its bottom edge, and a photo slides in behind it. Two costs came with the pick: the number covers and darkens the bottom third of a wide photo, and the app has to remember what you've already seen for the "3 new" count.
+Petr picked "Behind the number" out of three finished directions on 2026-12-15. Every card ends in the same large number, with the session's strip as its bottom edge, and a photo slides in behind it. Two costs came with the pick: the number covers and darkens the bottom third of a wide photo, and the app has to remember what you've already seen for the "3 new" count.
 
 The drawings are on [the design canvas](https://claude.ai/artifact/UMkq3pmF9kRswk8y9xF5PJ) (private to Petr): the artboard `Compare-B`, the page `#page-dirB` and the artboards that start with `B-`. This section is meant to be enough without them.
 
 On 2026-12-16 he tried the cards on his iPhone and had three things changed: no heading over the feed ("The feed is self-explanatory"), no card or line where there are no friends or no sessions ("no need for explanations"), and a scale whose edge follows the card's corners (§8.5). What he took out is still on the canvas: the heading, the "3 new" chip beside it and the card for somebody without friends.
 
-**Proposal** marks what wasn't drawn, and three drawn choices that go beyond looks: dropping the "Last session" banner, the feed during your own session, and the blackout line. Petr has seen those three and hasn't commented. Proposals stand unless he changes them.
+On 2026-12-17 he replaced the four-part scale with one plain strip in the session's colour, and had Home drawn in the viewer's own palette (§2, §8.5). The canvas still shows the scale.
+
+**Proposal** marks what wasn't drawn, and two drawn choices that go beyond looks: dropping the "Last session" banner and the feed during your own session. Petr has seen those two and hasn't commented. Proposals stand unless he changes them.
 
 Sizes are in points on a 375 wide screen, and type is size/line height. Widths follow the screen: the card is the screen minus 32, so 343 here and at most 448 in the 480 wide frame the app gets on a desktop browser. Photo heights grow with it.
 
@@ -218,14 +222,13 @@ Most of it exists. Styles are in `src/styles/index.ts`, colours are theme colour
 | Outline of the floating button   | `border`                                                                     |
 | "...", lock and menu icons       | `icon`                                                                       |
 | Live dot                         | `danger`                                                                     |
-| Empty scale segments             | `skeletonBase`, the exact value drawn in both themes                         |
 | Behind a menu                    | `overlay` at `overlayOpacity`, which the app's sheets already use            |
 | Anything on a photo              | **new**, the same in both themes, because the photo doesn't change with them |
 
 The photo colours need theme entries (names are suggestions). White on a photo is the existing `white`.
 
-- `photoScrim`, `#0D1117`: the dark gradient, the photo count, the gaps in the scale, the round back button. Each uses its own opacity, given below.
-- `photoScaleTrack`, `#F0F6FC` at 34%: empty scale segments on a photo.
+- `photoScrim`, `#0D1117`: the dark gradient, the photo count, the round back button, and what the strip's edge is worked out against. Each uses its own opacity, given below.
+- `photoScaleEdge`, `#F0F6FC`: what the strip's edge is moved toward on a photo.
 
 A radius of 12 has no name in `variables.ts`; the app writes it as a literal, and so can the card.
 
@@ -253,11 +256,11 @@ A radius of 12 has no name in `variables.ts`; the app writes it as a literal, an
    - "...": a 44 x 44 target with a 16 pt icon.
 2. **Caption**, inset 12, with 12 below it before a photo and 8 before the number. Three lines, then "… more" in bold `icon` colour. Tapping "more" opens the rest in place. (**Proposal**; the tap wasn't drawn.)
 3. **The photo with the number on it** (§8.4), or without a photo **the number row** in the text colours, inset 12, with 8 below it.
-4. **The scale** (§8.5), the card's bottom edge.
+4. **The strip** (§8.5), the card's bottom edge.
 
 A tap on a photo opens the viewer. A tap anywhere else except "..." and "more" opens the session's page, on the avatar and name too.
 
-The card needs one accessibility label that says everything on it: whose session, its name, the day, the units, the duration, live or private. The scale is hidden from screen readers, so a blackout has to be said there. (**Proposal**)
+The card needs one accessibility label that says everything on it: whose session, its name, the day, the units, the duration, live or private. The strip is hidden from screen readers, so a blackout has to be said there. (**Proposal**)
 
 ### 8.4 The photo
 
@@ -265,14 +268,14 @@ Full card width. Its height is the width divided by the photo's `w / h`, kept be
 
 With several photos the oldest comes first, as in the gallery, and its shape sets the height for all of them, so the card doesn't change size while you swipe. (**Proposal**)
 
-- **Count**: "1/3" in a pill, 12 from the top and right, 24 high, 10 of padding at the sides, radius 12, `photoScrim` at 72%, white. No dots: the scale is where they'd go. A single photo has no pill.
-- **Gradient** up from the bottom edge, as tall as the number row and scale plus 52, which makes 112: `photoScrim` at 86% at the bottom, 62% at 55% of the way up, 0 at the top. White text keeps a contrast of at least 5:1 this way, even on a white photo. `react-native-linear-gradient` is already in the app, with a shim for web.
+- **Count**: "1/3" in a pill, 12 from the top and right, 24 high, 10 of padding at the sides, radius 12, `photoScrim` at 72%, white. No dots: the strip is where they'd go. A single photo has no pill.
+- **Gradient** up from the bottom edge, as tall as the number row and strip plus 52, which makes 112: `photoScrim` at 86% at the bottom, 62% at 55% of the way up, 0 at the top. White text keeps a contrast of at least 5:1 this way, even on a white photo. `react-native-linear-gradient` is already in the app, with a shim for web.
 - **The number row** lies on the gradient, inset 12, all white. It lets touches through, so swiping and tapping work across the whole photo.
 - **While it loads**, the space is `skeletonBase` with the gradient and the number already on it. (**Proposal**)
 
-### 8.5 The number and the scale
+### 8.5 The number and the strip
 
-The card, the session page and the viewer draw the same block, so it's one component that takes the units, the scale step and colour, the duration, the drinks, and whether it's on a photo. E lands it first, on its own, and F builds on it.
+The card, the session page and the viewer draw the same block, so it's one component that takes the units, the colour, the duration, the drinks, and whether it's on a photo. E lands it first, on its own, and F builds on it.
 
 **The number row**, 48 high:
 
@@ -280,16 +283,17 @@ The card, the session page and the viewer draw the same block, so it's one compo
 - On the right, at least 12 away, the drinks by type: a 16 pt icon (13 for a small beer, as on the session screen), 3, the count, and 12 between types. They come in `DrinkData` order, as on today's feed card. The session screen's order is the signed-in user's own and would be wrong on a friend's card.
 - **When the drinks don't fit** beside a long number, they wrap onto a second line, aligned right, with 4 between the lines. Two lines still fit into the 48. (**Proposal**. "14.5" with "1h 10m so far" leaves room for three types, and there are seven.)
 
-The units of a friend's session use the friend's `drinks_to_units`, as §2 says, and so do the step and the colour below.
+The units of a friend's session use the friend's `drinks_to_units`, as §2 says, and the colour level below uses the friend's `units_to_colors`. The palette is whoever's §2 says: the viewer's on Home, the owner's on a friend's page.
 
-**The scale** is a relative of `sessionUnitsScale` on the session screen, with square segments, a gap of 2 instead of 3, and no inset:
+**The strip** is one plain bar in the session's colour (Petr, 2026-12-17: "just have the bottom strip be a simple strip with the color of the session. no drink by drink, no sections"). No segments, no gaps, no empty part, at any number of units:
 
-- Four equal segments, 6 high. `getUnitsScaleStep` returns a step from 0 to 3, and every segment up to and including it is filled: one at green, four at red. All filled segments have the session's colour (`convertUnitsToColors`) and a 1 pt edge in the same colour, or a visible relative of it (`getVisibleSwatchEdge`).
-- That edge is worked out against what's behind the scale: `cardBG` and `text` on the card, `appBG` and `text` on a page. On a photo it's `#0D1117` and `#F0F6FC` in both themes.
-- Empty segments are `skeletonBase` with no edge, and the gaps show what's behind the scale. On a photo the segments are `photoScaleTrack`, and the gaps `photoScrim` at 72%.
+- 6 high, the full width, no inset. Its colour is `convertUnitsToColors`: green, yellow, orange or red by the owner's thresholds, in the palette of §2. At 0 units it's green. (**Proposal**)
+- A 1 pt edge in the same colour, or a visible relative of it (`getVisibleSwatchEdge`), worked out against what's behind the strip: `cardBG` and `text` on the card, `appBG` and `text` on a page. On a photo it's `#0D1117` and `#F0F6FC` in both themes.
 - It sits 8 below the number row on a card without a photo, 6 on one with a photo, 10 on the session page.
-- **In the corners of a card** the edge follows the card's radius of 12, so it runs unbroken along the rounded corner: on the left of the first segment, on the right of the last once it's filled, and on both sides of a blackout (Petr, 2026-12-16). The segment is 6 high, and a radius of 12 on it would be scaled down. So the whole segment takes the edge's colour, the card cuts it to shape, and the fill lies 1 inside with a radius of 11. A page and the viewer have no such corners and keep square segments.
-- **A blackout is one unbroken line** in the palette's black (`resolvePalette(…).black`) instead of four segments. The visible edge is what shows it in the dark theme. There's no word beside it. (**Proposal**)
+- **In the corners of a card** the edge follows the card's radius of 12 on both sides, so it runs unbroken along the rounded corners (Petr, 2026-12-16). The strip is 6 high, and a radius of 12 on it would be scaled down. So the whole strip takes the edge's colour, the card cuts it to shape, and the fill lies 1 inside with a radius of 11. A page and the viewer have no such corners and keep a square strip.
+- **A blackout** is the same strip in the palette's black (`resolvePalette(…).black`). The visible edge is what shows it in the dark theme, and the colour keeps it apart from an ordinary strip. There's no word beside it; the card's accessibility label says it (§8.3).
+
+The live session screen keeps its own four-part bar (`sessionUnitsScale`). Only the feed card, the session page and the viewer draw the strip.
 
 The `SDU` figure on today's feed card isn't part of this look.
 
@@ -300,8 +304,8 @@ The `SDU` figure on today's feed card isn't part of this look.
 | Live                      | Beside the name an 8 pt `danger` dot, 4, and "Live" in bold `text`. The duration reads "1h 10m so far". A session that was never closed stops being live after 12 hours (`sessionIsExpired`), as in the friend list: no badge and no duration, because nobody knows when it ended. (The 12 hours: **proposal**) |
 | Private (only ever yours) | Beside the name a 12 pt `Lock`, 3, and "Only you" in `textSupporting`.                                                                                                                                                                                                                                          |
 | Entered afterwards        | `type` is `edit`: no duration, only "units" beside the number.                                                                                                                                                                                                                                                  |
-| Blackout                  | One black line for the scale (§8.5). Nothing else changes.                                                                                                                                                                                                                                                      |
-| Nothing drunk             | "0 units", one green segment, no drinks. (**Proposal**)                                                                                                                                                                                                                                                         |
+| Blackout                  | The strip is black (§8.5). Nothing else changes.                                                                                                                                                                                                                                                                |
+| Nothing drunk             | "0 units", a green strip, no drinks. (**Proposal**)                                                                                                                                                                                                                                                             |
 | No photo                  | The number row in text colours on the card. No placeholder.                                                                                                                                                                                                                                                     |
 | Long name                 | The name gives way with an ellipsis. The live badge and the private label never do.                                                                                                                                                                                                                             |
 | No friends yet            | Your own sessions, and nothing about friends (Petr, 2026-12-16).                                                                                                                                                                                                                                                |
@@ -310,7 +314,7 @@ The `SDU` figure on today's feed card isn't part of this look.
 
 Dark and light differ only in the theme colours. Whatever lies on a photo looks the same in both.
 
-**Reactions later** (§7): a row 44 high under the scale, inside the card, inset 12, each a 22 pt icon, 6, and its count in bold 13/18, with 20 between them. Don't build it now, and don't leave an empty space for it.
+**Reactions later** (§7): a row 44 high under the strip, inside the card, inset 12, each a 22 pt icon, 6, and its count in bold 13/18, with 20 between them. Don't build it now, and don't leave an empty space for it.
 
 ### 8.7 A friend's session page
 
@@ -318,7 +322,7 @@ Dark and light differ only in the theme colours. Whatever lies on a photo looks 
 
 - The photo runs edge to edge, 400 high on a 375 wide screen whatever its shape, up to the top of the screen and under the status bar, which needs light content there.
 - On it a round back button (44, `photoScrim` at 60%, a white 20 pt `BackArrow`), 8 from the left and 6 below the status bar, and the photo count, 16 from the right and level with its middle.
-- The number row is inset 16 here, the gradient reaches 72 above it, and the scale runs edge to edge 10 below it.
+- The number row is inset 16 here, the gradient reaches 72 above it, and the strip runs edge to edge 10 below it.
 - Below, inset 16: 16, the avatar row as on the card but without "...", 12, the whole caption with no line limit.
 
 **Without photos**, the normal case, and it was never drawn. **Proposal**: the page opens with the same things in the card's order.
@@ -326,7 +330,7 @@ Dark and light differ only in the theme colours. Whatever lies on a photo looks 
 - The standard header with a back button (`HeaderWithBackButton`), then the avatar row, inset 16.
 - 12, then the whole caption.
 - 12, then the number row in text colours, inset 16.
-- 10, then the scale from edge to edge on `appBG`. It closes the top of the page, as it does under a photo.
+- 10, then the strip from edge to edge on `appBG`. It closes the top of the page, as it does under a photo.
 
 No picture area, no icon standing in for one.
 
@@ -343,7 +347,7 @@ Black in both themes, over everything.
 
 - At the safe area a bar 56 high, inset 8: `Close` (18 in a 44 target) on the left, "1 of 3" in bold 15/20 in the middle, "..." (16 in 44) on the right, all white. A single photo has no count.
 - The photo is fitted whole, never cropped, between the bar and the number.
-- At the bottom, inset 16 and 20 above the safe area: the number row in white and 8 below it the scale in its photo colours, clipped to a radius of 3. No name and no caption.
+- At the bottom, inset 16 and 20 above the safe area: the number row in white and 8 below it the strip with its photo edge, clipped to a radius of 3. No name and no caption.
 - It opens at the photo that was tapped, or the one on screen when the count was tapped.
 - Dragged down and let go of, the photo flies off at the speed it was thrown and the viewer fades with it, in 0.1 to 0.2 s. On iOS the modal then goes without a fade of its own, so the screen underneath scrolls at once.
 - "..." is about the photo here: on a friend's "Report this photo", which the report screen can already do, on yours "Remove this photo" with today's confirmation. Both are what a tap on a gallery tile does now, and both strings exist (`sessionPhotos.report`, `sessionPhotos.remove`). (**Proposal**; the drawing opens the card's menu.)
@@ -380,7 +384,7 @@ The preview needs a sample photo bundled with the app, which doesn't exist. Unti
 
 | Piece | Needed                                                                                                                                                                                                                                                                                                                                                                                              |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| E     | `photoScrim` and `photoScaleTrack` in both themes; the number block; the swipe in place; the local mark of what you've seen; the person icon                                                                                                                                                                                                                                                        |
+| E     | `photoScrim` and `photoScaleEdge` in both themes; the number block; the swipe in place; the local mark of what you've seen; the person icon                                                                                                                                                                                                                                                         |
 | F     | The viewer. Reporting a session is done: the menu and the page open the report screen with the session's id, which starts on a "session" reason and sends the id with the session, harassment and "something else" reasons. If the server can't find the session, the report is filed against the person. Turning `SESSION_FEED` on in production needs the server side of this in production first |
 | G     | The two-choice control; the sample photo                                                                                                                                                                                                                                                                                                                                                            |
 | All   | The texts below, in both languages                                                                                                                                                                                                                                                                                                                                                                  |

@@ -91,7 +91,6 @@ const darkTheme = {
   white: colors.white,
   transparentWhite: `${colors.white}51`,
   photoScrim: colors.productDark100,
-  photoScaleTrack: `${colors.productDark900}57`,
   photoScaleEdge: colors.productDark900,
 
   // Adding a color here will animate the status bar to the right color when the screen is opened.
