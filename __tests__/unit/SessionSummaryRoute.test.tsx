@@ -111,6 +111,15 @@ jest.mock('@components/Button', () => ({
   __esModule: true,
   default: ({children}: {children?: React.ReactNode}) => children ?? null,
 }));
+jest.mock('@components/Pressable', () => ({
+  __esModule: true,
+  PressableWithoutFeedback: ({children}: {children?: React.ReactNode}) =>
+    children ?? null,
+}));
+jest.mock('@components/SessionMenu', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@components/ScrollView', () => ({
   __esModule: true,
   default: ({children}: {children?: React.ReactNode}) => children ?? null,
