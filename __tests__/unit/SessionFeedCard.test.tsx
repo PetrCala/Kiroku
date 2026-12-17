@@ -2,7 +2,7 @@
 
 /**
  * A card of the Home feed in each of its states (docs/session-feed.md, 8.6),
- * and the menu behind its "...". How the number and the scale look is in
+ * and the menu behind its "...". How the number and the strip look is in
  * `SessionNumberBlock.test`.
  */
 import React from 'react';
@@ -20,6 +20,7 @@ import SessionFeedMenu from '@components/SessionFeed/SessionFeedMenu';
 import openFeedSession from '@components/SessionFeed/openFeedSession';
 import type {SessionPhotoViewerProps} from '@components/SessionPhotoViewer/types';
 import Navigation from '@libs/Navigation/Navigation';
+import {PALETTES} from '@libs/SessionColorPalettes';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import type {ThemeStyles} from '@styles/index';
 import type {ThemeColors} from '@styles/theme/types';
@@ -49,9 +50,9 @@ jest.mock('@hooks/useLocalize', () => ({
       params ? `${key}:${JSON.stringify(params)}` : key,
   }),
 }));
-jest.mock('@hooks/useResolvedPalette', () => ({
+jest.mock('@hooks/useCurrentUserPreferences', () => ({
   __esModule: true,
-  default: () => undefined,
+  default: jest.fn(),
 }));
 
 jest.mock('@components/Icon', () => ({__esModule: true, default: () => null}));
@@ -245,6 +246,7 @@ beforeEach(() => {
   mockOf('@hooks/useStyleUtils').mockReturnValue(
     createStyleUtils(theme, styles),
   );
+  mockOf('@hooks/useCurrentUserPreferences').mockReturnValue(undefined);
 });
 
 describe('SessionFeedCard', () => {
@@ -315,6 +317,40 @@ describe('SessionFeedCard', () => {
   it('shows a session without drinks as 0 units', () => {
     renderCard(makeItem({entries: undefined}));
     expect(screen.getByText('0')).toBeTruthy();
+  });
+
+  it("draws a friend's session in your palette, at the owner's own level", () => {
+    // You drink by other numbers and draw in Ocean; the owner draws in Sunset.
+    mockOf('@hooks/useCurrentUserPreferences').mockReturnValue({
+      ...preferences,
+      units_to_colors: {yellow: 20, orange: 30},
+      drinks_to_units: {...preferences.drinks_to_units, wine: 0.5},
+      session_color_palette: PALETTES.ocean,
+    });
+    render(
+      <SessionFeedCard
+        item={makeItem()}
+        profile={profile}
+        preferences={{
+          ...preferences,
+          units_to_colors: {yellow: 3, orange: 10},
+          drinks_to_units: {...preferences.drinks_to_units, wine: 2},
+          session_color_palette: PALETTES.sunset,
+        }}
+        now={NOW}
+        onOpen={onOpen}
+        onOpenMenu={onOpenMenu}
+      />,
+    );
+
+    // 3 wines at 2 and a shot at 1 is 7, orange by the owner's thresholds.
+    expect(screen.getByTestId('session-number-units')).toHaveTextContent('7');
+    const fill = screen.getByTestId('session-number-strip-fill', {
+      includeHiddenElements: true,
+    }).props as {style: ViewStyle};
+    expect(StyleSheet.flatten(fill.style).backgroundColor).toBe(
+      PALETTES.ocean.orange,
+    );
   });
 });
 

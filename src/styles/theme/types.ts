@@ -100,9 +100,7 @@ type ThemeColors = {
   // doesn't change with them. Text and icons on one are `white`.
   /** What darkens a photo under text. Each use sets its own opacity. */
   photoScrim: Color;
-  /** An empty step of the units scale on a photo. */
-  photoScaleTrack: Color;
-  /** What the edge of a filled step is moved toward to show on `photoScrim`. */
+  /** What the edge of a session's strip is moved toward to show on `photoScrim`. */
   photoScaleEdge: Color;
 
   PAGE_THEMES: Record<

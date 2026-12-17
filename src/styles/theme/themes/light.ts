@@ -90,7 +90,6 @@ const lightTheme = {
   white: colors.white,
   transparentWhite: `${colors.white}51`,
   photoScrim: colors.productDark100,
-  photoScaleTrack: `${colors.productDark900}57`,
   photoScaleEdge: colors.productDark900,
   searchBarBG: colors.productLight300,
 
