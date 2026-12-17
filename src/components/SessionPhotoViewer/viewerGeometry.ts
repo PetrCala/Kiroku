@@ -31,6 +31,13 @@ const DISMISS_DISTANCE = 120;
 /** ...and so does a flick down at least this fast (pt/s). */
 const DISMISS_VELOCITY = 800;
 
+/** Let go of to close, a photo flies off at least this fast (pt/s)... */
+const CLOSE_SPEED = 2000;
+
+/** ...and takes this long at the most and at the least (ms). */
+const CLOSE_MAX_MS = 200;
+const CLOSE_MIN_MS = 100;
+
 type Size = {
   width: number;
   height: number;
@@ -182,10 +189,27 @@ function shouldDismiss(translationY: number, velocityY: number): boolean {
   return translationY > DISMISS_DISTANCE || velocityY > DISMISS_VELOCITY;
 }
 
+/**
+ * How long a photo let go of takes to fly the rest of the way down. The viewer
+ * takes every touch until it's gone, so it carries on about as fast as it was
+ * thrown, faster after a slow drag, and is gone in 100 to 200 ms.
+ */
+function getCloseDuration(distanceLeft: number, velocityY: number): number {
+  'worklet';
+
+  const speed = Math.max(velocityY, CLOSE_SPEED);
+  return clamp(
+    (Math.max(distanceLeft, 0) / speed) * 1000,
+    CLOSE_MIN_MS,
+    CLOSE_MAX_MS,
+  );
+}
+
 export {
   clamp,
   clampOffset,
   DOUBLE_TAP_SCALE,
+  getCloseDuration,
   getFittedSize,
   getMaxOffset,
   getPageDrag,

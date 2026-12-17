@@ -6,6 +6,7 @@ import Text from '@components/Text';
 import type {AccessibilityActionEvent, LayoutChangeEvent} from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import Animated, {
+  Easing,
   Extrapolation,
   interpolate,
   useAnimatedStyle,
@@ -24,6 +25,7 @@ import {
   clamp,
   clampOffset,
   DOUBLE_TAP_SCALE,
+  getCloseDuration,
   getFittedSize,
   getPageDrag,
   getPanMode,
@@ -206,6 +208,12 @@ type SessionPhotoViewerStageProps = {
   /** Called once a swipe has settled on another photo */
   onIndexChange: (index: number) => void;
   onPhotoLoadError?: (photoId: string) => void;
+
+  /**
+   * Called when a drag down is let go of to close, as the photo starts to fly
+   * off. `onClose` follows once it's gone.
+   */
+  onDragCloseStart: () => void;
   onClose: () => void;
 
   /** Whether the arrow keys are left alone, while a menu is over the photo */
@@ -235,6 +243,7 @@ function SessionPhotoViewerStage({
   onStageLayout,
   onIndexChange,
   onPhotoLoadError,
+  onDragCloseStart,
   onClose,
   areKeysPaused = false,
   header,
@@ -258,6 +267,12 @@ function SessionPhotoViewerStage({
   const offsetX = useSharedValue(0);
   const offsetY = useSharedValue(0);
   const dismissY = useSharedValue(0);
+  // The whole viewer fades out as the photo flies off, so nothing is left on
+  // screen when it closes.
+  const viewerOpacity = useSharedValue(1);
+  // Set once a drag down was let go of to close. Every gesture stops then, so
+  // nothing can catch the photo on its way out.
+  const isClosing = useSharedValue(false);
 
   // Where the gesture in progress started from.
   const startScale = useSharedValue(1);
@@ -388,6 +403,10 @@ function SessionPhotoViewerStage({
       .onStart(event => {
         'worklet';
 
+        if (isClosing.get()) {
+          return;
+        }
+
         // A second finger takes over from a one-finger drag. What the drag had
         // started goes back, so lifting the fingers can't turn the page or
         // close the viewer.
@@ -413,6 +432,9 @@ function SessionPhotoViewerStage({
       .onUpdate(event => {
         'worklet';
 
+        if (isClosing.get()) {
+          return;
+        }
         const nextScale = clamp(
           startScale.get() * event.scale,
           MIN_PINCH_SCALE,
@@ -441,6 +463,9 @@ function SessionPhotoViewerStage({
       .onEnd(() => {
         'worklet';
 
+        if (isClosing.get()) {
+          return;
+        }
         settleZoom();
       })
       .onFinalize(() => {
@@ -451,10 +476,11 @@ function SessionPhotoViewerStage({
 
     const pan = Gesture.Pan()
       .minDistance(PAN_START_DISTANCE)
+      .withTestId('session-photo-viewer-pan')
       .onStart(event => {
         'worklet';
 
-        if (isPinching.get()) {
+        if (isClosing.get() || isPinching.get()) {
           panMode.set(PAN_MODE.NONE);
           isPanDecided.set(true);
           return;
@@ -479,7 +505,7 @@ function SessionPhotoViewerStage({
       .onUpdate(event => {
         'worklet';
 
-        if (isPinching.get()) {
+        if (isClosing.get() || isPinching.get()) {
           return;
         }
         if (
@@ -516,6 +542,9 @@ function SessionPhotoViewerStage({
       .onEnd(event => {
         'worklet';
 
+        if (isClosing.get()) {
+          return;
+        }
         const mode = panMode.get();
         panMode.set(PAN_MODE.NONE);
         if (mode === PAN_MODE.PAGE) {
@@ -542,18 +571,25 @@ function SessionPhotoViewerStage({
           );
         } else if (mode === PAN_MODE.DISMISS) {
           if (shouldDismiss(dismissY.get(), event.velocityY)) {
-            dismissY.set(
-              withTiming(
-                stageHeight.get(),
-                {duration: SETTLE_MS},
-                isFinished => {
-                  'worklet';
-
-                  if (isFinished) {
-                    scheduleOnRN(onClose);
-                  }
-                },
+            isClosing.set(true);
+            scheduleOnRN(onDragCloseStart);
+            // On at the speed it was thrown, fading as it goes.
+            const closeTiming = {
+              duration: getCloseDuration(
+                stageHeight.get() - dismissY.get(),
+                event.velocityY,
               ),
+              easing: Easing.linear,
+            };
+            viewerOpacity.set(withTiming(0, closeTiming));
+            dismissY.set(
+              withTiming(stageHeight.get(), closeTiming, isFinished => {
+                'worklet';
+
+                if (isFinished) {
+                  scheduleOnRN(onClose);
+                }
+              }),
             );
           } else {
             dismissY.set(withTiming(0, {duration: SETTLE_MS}));
@@ -569,7 +605,7 @@ function SessionPhotoViewerStage({
       .onEnd((event, didSucceed) => {
         'worklet';
 
-        if (!didSucceed) {
+        if (!didSucceed || isClosing.get()) {
           return;
         }
         if (scale.get() > ZOOMED_SCALE) {
@@ -612,11 +648,13 @@ function SessionPhotoViewerStage({
     dismissY,
     fittedHeight,
     fittedWidth,
+    isClosing,
     isPanDecided,
     isPinching,
     offsetX,
     offsetY,
     onClose,
+    onDragCloseStart,
     onIndexChange,
     pageCount,
     pageX,
@@ -629,6 +667,7 @@ function SessionPhotoViewerStage({
     startOffsetX,
     startOffsetY,
     startScale,
+    viewerOpacity,
   ]);
 
   const stripStyle = useAnimatedStyle(() => ({
@@ -641,6 +680,9 @@ function SessionPhotoViewerStage({
       [1, DISMISS_MIN_BACKGROUND],
       Extrapolation.CLAMP,
     ),
+  }));
+  const viewerStyle = useAnimatedStyle(() => ({
+    opacity: viewerOpacity.get(),
   }));
   const chromeStyle = useAnimatedStyle(() => ({
     opacity: interpolate(
@@ -662,7 +704,7 @@ function SessionPhotoViewerStage({
   const zoom: ZoomState = {scale, offsetX, offsetY, dismissY};
 
   return (
-    <View style={styles.root}>
+    <Animated.View style={[styles.root, viewerStyle]}>
       <Animated.View style={[styles.background, backgroundStyle]} />
       <Animated.View
         style={[styles.chrome, chromeStyle]}
@@ -716,7 +758,7 @@ function SessionPhotoViewerStage({
         pointerEvents="box-none">
         {footer}
       </Animated.View>
-    </View>
+    </Animated.View>
   );
 }
 

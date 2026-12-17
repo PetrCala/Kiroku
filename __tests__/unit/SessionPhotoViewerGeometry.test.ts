@@ -2,11 +2,12 @@
  * The arithmetic behind the photo viewer's gestures. A phone has to check how
  * they feel; this pins down what they land on: a photo is fitted whole, a zoomed
  * photo can't be moved past its edges, a drag picks one job when it starts, a
- * swipe turns at most one page, and a drag down closes only when it's far or
- * fast enough.
+ * swipe turns at most one page, a drag down closes only when it's far or fast
+ * enough, and a photo let go of to close is gone quickly.
  */
 import {
   clampOffset,
+  getCloseDuration,
   getFittedSize,
   getMaxOffset,
   getPageDrag,
@@ -111,5 +112,22 @@ describe('shouldDismiss', () => {
     expect(shouldDismiss(150, 0)).toBe(true);
     expect(shouldDismiss(30, 1200)).toBe(true);
     expect(shouldDismiss(60, 200)).toBe(false);
+  });
+});
+
+describe('getCloseDuration', () => {
+  it('keeps the speed of a fast throw', () => {
+    // 450 left at 3000 pt/s.
+    expect(getCloseDuration(450, 3000)).toBe(150);
+  });
+
+  it('flies a slow drag off quickly all the same', () => {
+    expect(getCloseDuration(300, 0)).toBe(150);
+    expect(getCloseDuration(600, 100)).toBe(200);
+  });
+
+  it('never cuts to the end at once', () => {
+    expect(getCloseDuration(100, 9000)).toBe(100);
+    expect(getCloseDuration(-20, 0)).toBe(100);
   });
 });

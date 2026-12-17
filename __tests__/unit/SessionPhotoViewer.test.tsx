@@ -6,22 +6,33 @@
  * for a single photo; its "..." removes the user's own photo after the usual
  * confirmation, and reports a friend's, closing first so the report screen
  * isn't left under it; it closes once its last photo is gone; it draws the
- * number it was handed on the photo, never one of its own; and a photo that
- * can't load says so and gets another try with a fresh url.
+ * number it was handed on the photo, never one of its own; a photo that can't
+ * load says so and gets another try with a fresh url; and a photo dragged down
+ * and let go of closes the viewer, which on iOS then goes without the modal's
+ * own fade, so the screen underneath takes touches at once.
  */
 import React from 'react';
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
+import {State} from 'react-native-gesture-handler';
+import type {PanGesture} from 'react-native-gesture-handler';
+import {
+  fireGestureHandler,
+  getByGestureTestId,
+} from 'react-native-gesture-handler/jest-utils';
 import SessionPhotoViewer from '@components/SessionPhotoViewer';
 import type {SessionPhotoViewerPhoto} from '@components/SessionPhotoViewer';
 import type {SessionNumberBlockProps} from '@components/SessionNumberBlock';
+import getPlatform from '@libs/getPlatform';
 import Navigation from '@libs/Navigation/Navigation';
 import type {SessionNumbers} from '@libs/SessionNumbers';
 import * as SessionPhotoActions from '@userActions/SessionPhoto';
+import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 
 // The stage animates on the UI thread, which a test doesn't have.
@@ -30,6 +41,11 @@ jest.mock('react-native-worklets', () =>
     'react-native-worklets/lib/module/mock',
   ),
 );
+
+jest.mock('@libs/getPlatform', () => ({
+  __esModule: true,
+  default: jest.fn(() => 'iOS'),
+}));
 
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
@@ -201,6 +217,7 @@ jest.mock('@components/ConfirmModal', () => {
 });
 
 const mockedNavigation = jest.mocked(Navigation);
+const mockedGetPlatform = jest.mocked(getPlatform);
 const mockedPhotoActions = jest.mocked(SessionPhotoActions);
 
 const NUMBERS: SessionNumbers = {
@@ -371,5 +388,62 @@ describe('a photo that cannot load', () => {
     );
     expect(screen.queryByTestId('session-photo-viewer-failed')).toBeNull();
     expect(screen.getByTestId('image-https://u/p1-fresh')).toBeTruthy();
+  });
+});
+
+describe('dragging the photo down', () => {
+  /** A drag down that's let go of far below where it started. */
+  function dragDown() {
+    act(() => {
+      fireGestureHandler<PanGesture>(
+        getByGestureTestId('session-photo-viewer-pan'),
+        [
+          // The test helper drags sideways unless told otherwise.
+          {state: State.BEGAN, translationX: 0, translationY: 0},
+          {state: State.ACTIVE, translationX: 0, translationY: 40},
+          {translationX: 0, translationY: 180, velocityY: 1500},
+          {
+            state: State.END,
+            translationX: 0,
+            translationY: 180,
+            velocityY: 1500,
+          },
+        ],
+      );
+    });
+  }
+
+  afterEach(() => {
+    mockedGetPlatform.mockReturnValue(CONST.PLATFORM.IOS);
+  });
+
+  it('closes the viewer, on iOS without the fade that kept the touches', async () => {
+    const {onClose} = renderViewer();
+    expect(screen.getByTestId('session-photo-viewer').props.animationType).toBe(
+      'fade',
+    );
+
+    dragDown();
+
+    // On a phone the fade is off long before the photo has flown off. Here
+    // the flight takes no time, so the two are checked apart.
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('session-photo-viewer').props.animationType,
+      ).toBe('none'),
+    );
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('keeps the fade on Android, which would build a new dialog for it', async () => {
+    mockedGetPlatform.mockReturnValue(CONST.PLATFORM.ANDROID);
+    const {onClose} = renderViewer();
+
+    dragDown();
+
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(screen.getByTestId('session-photo-viewer').props.animationType).toBe(
+      'fade',
+    );
   });
 });

@@ -19,6 +19,7 @@ import useSafeAreaInsets from '@hooks/useSafeAreaInsets';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
+import getPlatform from '@libs/getPlatform';
 import Navigation from '@libs/Navigation/Navigation';
 import * as SessionPhotoActions from '@userActions/SessionPhoto';
 import CONST from '@src/CONST';
@@ -111,6 +112,16 @@ function SessionPhotoViewer({
   const [photoPendingRemoval, setPhotoPendingRemoval] =
     useState<SessionPhotoId | null>(null);
   const moreButtonRef = useRef<View>(null);
+  // Set when a drag down is let go of to close. The photo then flies off and
+  // the viewer fades out by itself, so on iOS the modal goes without a fade of
+  // its own: until that fade ended, the modal kept every touch, and the screen
+  // underneath wouldn't scroll for a moment after the photo had gone. The
+  // photo takes at least 100 ms to fly off, so the change reaches the modal
+  // before it's closed. Android would build a new dialog for the change, so it
+  // keeps its fade.
+  const [isDraggedAway, setIsDraggedAway] = useState(false);
+  const shouldSkipCloseFade =
+    isDraggedAway && getPlatform() === CONST.PLATFORM.IOS;
   // Until the stage has measured itself, it assumes the whole window.
   const [stageSize, setStageSize] = useState({
     width: windowWidth,
@@ -185,7 +196,7 @@ function SessionPhotoViewer({
     <Modal
       visible
       transparent
-      animationType="fade"
+      animationType={shouldSkipCloseFade ? 'none' : 'fade'}
       statusBarTranslucent
       navigationBarTranslucent
       supportedOrientations={['portrait', 'portrait-upside-down']}
@@ -203,6 +214,7 @@ function SessionPhotoViewer({
           onStageLayout={onStageLayout}
           onIndexChange={setIndex}
           onPhotoLoadError={onPhotoLoadError}
+          onDragCloseStart={() => setIsDraggedAway(true)}
           onClose={onClose}
           areKeysPaused={isMenuVisible || !!photoPendingRemoval}
           header={
