@@ -142,6 +142,11 @@ jest.mock('@components/DrinkingSessionWindow/SessionSummaryRow', () => ({
   __esModule: true,
   default: () => null,
 }));
+// The tab swipe reads the navigator, which this screen has none of here.
+jest.mock('@components/DrinkingSessionWindow/SessionTabSwipeArea', () => ({
+  __esModule: true,
+  default: ({children}: {children: React.ReactNode}) => children,
+}));
 jest.mock('@components/DrinkingSessionWindow/SessionTabs', () => {
   const {Text} = jest.requireActual<{
     Text: React.ComponentType<Record<string, unknown>>;
