@@ -132,9 +132,10 @@ function SessionNumberBlock({
       ? getVisibleSwatchEdge(color, theme.photoScrim, theme.photoScaleEdge)
       : getVisibleSwatchEdge(color, surfaceColor ?? theme.cardBG, theme.text);
 
-  const blockUnits = drinkBlocks.reduce((sum, block) => sum + block.units, 0);
-  const scaleUnits = Math.max(FULL_SCALE_UNITS, blockUnits);
-  const isFull = blockUnits >= FULL_SCALE_UNITS;
+  // The rounded units, not the blocks' own sum: ten drinks of 1.2 units add up
+  // to 11.999..., and their bar is full.
+  const scaleUnits = Math.max(FULL_SCALE_UNITS, units);
+  const isFull = units >= FULL_SCALE_UNITS;
   const lastBlock = drinkBlocks.length - 1;
 
   let duration: string | undefined;
@@ -213,7 +214,7 @@ function SessionNumberBlock({
         style={[
           styles.sessionNumberScale,
           // On a photo the gaps and the empty rest stay dark, and the edges
-          // keep their contrast however bright the photo is.
+          // keep showing, however bright the photo is.
           isOnPhoto &&
             StyleUtils.getBackgroundColorWithOpacityStyle(
               theme.photoScrim,
