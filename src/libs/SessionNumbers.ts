@@ -1,4 +1,4 @@
-import {convertUnitsToColors, getUnitsScaleStep} from '@libs/DataHandling';
+import {convertUnitsToColors} from '@libs/DataHandling';
 import DrinkData from '@libs/DrinkData';
 import {roundToTwoDecimalPlaces} from '@libs/NumberUtils';
 import {resolvePalette} from '@libs/SessionColorPalettes';
@@ -24,13 +24,9 @@ type SessionNumbers = {
   /** Total units by the owner's own per-drink factors, 2 decimals. */
   units: number;
 
-  /** The step of the scale the units fall on (`getUnitsScaleStep`), 0 to 3. */
-  unitsStep: number;
-
-  /** The session's colour: that step's, or the palette's black for a blackout. */
+  /** The session's colour by its units, or the palette's black for a blackout. */
   unitsColor: string;
 
-  /** Whether the scale is one unbroken line instead of steps. */
   isBlackout: boolean;
 
   /** Whether the session is running now, so its duration is "so far". */
@@ -124,7 +120,6 @@ function getSessionNumbers(
 
   return {
     units,
-    unitsStep: getUnitsScaleStep(units, preferences?.units_to_colors),
     unitsColor: isBlackout
       ? resolvePalette(palette).black
       : convertUnitsToColors(units, preferences?.units_to_colors, palette),
