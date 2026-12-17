@@ -406,6 +406,7 @@ describe('a tap on a photo', () => {
     isLive: false,
     durationMs: 3_600_000,
     drinkCounts: [],
+    drinkBlocks: [],
   };
   const signed = (path: string, addedAt: number) => ({
     path,
