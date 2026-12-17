@@ -14,6 +14,7 @@ import {render, screen} from '@testing-library/react-native';
 import SessionNumberBlock from '@components/SessionNumberBlock';
 import type {SessionNumberBlockProps} from '@components/SessionNumberBlock';
 import {getContrastRatio} from '@libs/Color';
+import {roundToTwoDecimalPlaces} from '@libs/NumberUtils';
 import {PALETTES} from '@libs/SessionColorPalettes';
 import type {SessionDrinkBlock, SessionNumbers} from '@libs/SessionNumbers';
 import type {ThemeStyles} from '@styles/index';
@@ -135,7 +136,10 @@ function renderNight(
   return renderBlock(
     {
       drinkBlocks,
-      units: drinkBlocks.reduce((sum, block) => sum + block.units, 0),
+      // Rounded, as `getSessionNumbers` hands it over.
+      units: roundToTwoDecimalPlaces(
+        drinkBlocks.reduce((sum, block) => sum + block.units, 0),
+      ),
       unitsColor: drinkBlocks.at(-1)?.color ?? green,
     },
     props,
@@ -293,6 +297,15 @@ describe('the width of a block', () => {
       expect(block(index).paddingRight).toBe(GAP);
     }
     expect(block(11).paddingRight).toBe(0);
+  });
+
+  it('is full at 12 units that only add up to 11.999...', () => {
+    renderNight(drinks(10, 1.2), {cardRadius: 12});
+
+    expect(block(9).paddingRight).toBe(0);
+    expect(styleOf('session-number-block-9-fill').borderBottomRightRadius).toBe(
+      11,
+    );
   });
 
   it('fits a longer night into the bar by its own total', () => {
