@@ -1,6 +1,11 @@
 import {getContrastRatio, rgbToHex} from '@libs/Color';
 import {UNITS_SCALE_COLORS} from '@libs/DataHandling';
-import {getVisibleSwatchEdge, PALETTES} from '@libs/SessionColorPalettes';
+import {
+  getPaletteIdFromColors,
+  getVisibleSwatchEdge,
+  PALETTES,
+  resolvePalette,
+} from '@libs/SessionColorPalettes';
 import type {ThemeColors} from '@styles/theme/types';
 
 const lightTheme = jest.requireActual<{default: ThemeColors}>(
@@ -52,4 +57,50 @@ describe.each([
   it('gives back a colour it cannot read', () => {
     expect(getVisibleSwatchEdge('yellow', appBG, text)).toBe('yellow');
   });
+});
+
+describe('the Classic palette before it was recolored', () => {
+  // Stored preferences hold hex values, so this set is what most users have.
+  const OLD_CLASSIC = {
+    green: '#008000',
+    yellow: '#FFFF00',
+    orange: '#FFA500',
+    red: '#FF0000',
+    black: '#000000',
+  };
+  const OLD_CLASSIC_LOWER = {
+    green: '#008000',
+    yellow: '#ffff00',
+    orange: '#ffa500',
+    red: '#ff0000',
+    black: '#000000',
+  };
+
+  it.each([
+    ['upper case', OLD_CLASSIC],
+    ['lower case', OLD_CLASSIC_LOWER],
+  ])('is read as Classic in %s', (_name, palette) => {
+    expect(getPaletteIdFromColors(palette)).toBe('classic');
+    expect(resolvePalette(palette)).toBe(PALETTES.classic);
+  });
+
+  it('stays custom when only four of the five colours match', () => {
+    const custom = {...OLD_CLASSIC, red: '#FF0001'};
+
+    expect(getPaletteIdFromColors(custom)).toBeNull();
+    expect(resolvePalette(custom)).toBe(custom);
+  });
+
+  it('gives Classic when there is no palette', () => {
+    expect(resolvePalette(undefined)).toBe(PALETTES.classic);
+    expect(getPaletteIdFromColors(undefined)).toBeNull();
+  });
+
+  it.each(Object.entries(PALETTES))(
+    'still matches the %s preset to its own id',
+    (id, palette) => {
+      expect(getPaletteIdFromColors(palette)).toBe(id);
+      expect(resolvePalette(palette)).toBe(palette);
+    },
+  );
 });

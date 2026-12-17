@@ -804,7 +804,7 @@ export default {
       pink: 'Růžová',
     },
     descriptions: {
-      classic: 'Jasné barvy semaforu',
+      classic: 'Barvy semaforu',
       sunset: 'Teplé zemité tóny',
       ocean: 'Klidné modré a tyrkysové',
       mono: 'Pouze odstíny šedé',

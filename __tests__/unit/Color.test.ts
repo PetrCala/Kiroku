@@ -111,10 +111,10 @@ describe('Color', () => {
 
     it('round-trips the bundled preset colors', () => {
       const presetHexes = [
-        '#008000',
-        '#FFFF00',
-        '#FFA500',
-        '#FF0000',
+        '#3DA35D',
+        '#FFD21F',
+        '#FF9226',
+        '#F0443A',
         '#000000',
         '#5C8A3A',
         '#3B9C8B',

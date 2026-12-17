@@ -11,11 +11,36 @@ const PALETTE_IDS = Object.keys(PALETTES) as PaletteId[];
 
 const DEFAULT_PALETTE_ID: PaletteId = 'classic';
 
+// The Classic set before it was recolored. Preferences store hex values, not a
+// palette id, and every account made until then holds this set, so it is read
+// as Classic instead of as a custom palette. All five colors must match.
+const LEGACY_CLASSIC_COLORS: SessionColorPalette = {
+  green: '#008000',
+  yellow: '#FFFF00',
+  orange: '#FFA500',
+  red: '#FF0000',
+  black: '#000000',
+};
+
+function isLegacyClassic(palette: SessionColorPalette): boolean {
+  const bands = Object.keys(LEGACY_CLASSIC_COLORS) as Array<
+    keyof SessionColorPalette
+  >;
+  return bands.every(
+    band =>
+      palette[band]?.toLowerCase() ===
+      LEGACY_CLASSIC_COLORS[band].toLowerCase(),
+  );
+}
+
 function getPaletteIdFromColors(
   palette: SessionColorPalette | undefined,
 ): PaletteId | null {
   if (!palette) {
     return null;
+  }
+  if (isLegacyClassic(palette)) {
+    return DEFAULT_PALETTE_ID;
   }
   for (const id of PALETTE_IDS) {
     const preset = PALETTES[id];
@@ -35,7 +60,10 @@ function getPaletteIdFromColors(
 function resolvePalette(
   palette: SessionColorPalette | undefined,
 ): SessionColorPalette {
-  return palette ?? PALETTES[DEFAULT_PALETTE_ID];
+  if (!palette || isLegacyClassic(palette)) {
+    return PALETTES[DEFAULT_PALETTE_ID];
+  }
+  return palette;
 }
 
 function rgbLuminance({r, g, b}: Rgb): number {
