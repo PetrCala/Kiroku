@@ -119,8 +119,9 @@ type Styles = Record<
       | CustomPickerStyle)
 >;
 
-// The strip in a session's colour under its number (docs/session-feed.md, 8.5)
-const SESSION_STRIP_HEIGHT = 6;
+// The bar of drinks under a session's number (docs/session-feed.md, 8.5)
+const SESSION_SCALE_HEIGHT = 6;
+const SESSION_SCALE_GAP = 2;
 
 // touchCallout is an iOS safari only property that controls the display of the callout information when you touch and hold a target
 const touchCalloutNone: Pick<ViewStyle, 'WebkitTouchCallout'> =
@@ -1486,40 +1487,60 @@ const styles = (theme: ThemeColors) =>
       gap: 3,
     },
 
-    // The strip under that row. It ends a card or a photo, so it has no inset,
-    // and whatever holds it clips its corners.
+    // The bar under that row, the night drink by drink. It ends a card or a
+    // photo, so it has no inset, and whatever holds it clips its corners.
     sessionNumberScale: {
-      height: SESSION_STRIP_HEIGHT,
+      flexDirection: 'row',
+      height: SESSION_SCALE_HEIGHT,
     },
 
-    // All of the strip is the outline, and the fill leaves 1 of it to see. In
-    // a card's rounded corners the card cuts the outline to shape.
-    sessionNumberStrip: (edge: string) =>
+    // One drink's share of the bar. The gap after it is part of the share, so
+    // a unit is as long on every card, whatever the number of drinks.
+    sessionNumberBlock: (share: number, hasGap: boolean) =>
+      ({
+        width: `${share * 100}%`,
+        paddingRight: hasGap ? SESSION_SCALE_GAP : 0,
+      }) satisfies ViewStyle,
+
+    // A block or a blackout: all of it is the outline, and the fill leaves 1
+    // of it to see. In a card's rounded corners the card cuts it to shape.
+    sessionNumberPiece: (edge: string) =>
       ({
         flex: 1,
         padding: 1,
         backgroundColor: edge,
       }) satisfies ViewStyle,
 
-    sessionNumberStripClip: {
+    sessionNumberPieceClip: {
       flex: 1,
       overflow: 'hidden',
     },
 
-    // In a card, as high as the card's radius and cut off at the top. A radius
+    // In a card's corner, at least as high and as wide as the card's radius,
+    // tied to that corner and cut off by the clip on the other sides. A radius
     // larger than its view is scaled down, and the curve would leave the
-    // card's. Without a card, as high as the strip.
-    sessionNumberStripFill: (color: string, cardRadius: number) =>
-      ({
+    // card's. Elsewhere, the clip's own size.
+    sessionNumberPieceFill: (
+      color: string,
+      leftRadius: number,
+      rightRadius: number,
+    ) => {
+      const radius = Math.max(leftRadius, rightRadius);
+      const isRightOnly = leftRadius === 0 && rightRadius > 0;
+      const isLeftOnly = rightRadius === 0 && leftRadius > 0;
+      return {
         position: 'absolute',
-        left: 0,
-        right: 0,
         bottom: 0,
-        height: Math.max(cardRadius, SESSION_STRIP_HEIGHT),
-        borderBottomLeftRadius: Math.max(0, cardRadius - 1),
-        borderBottomRightRadius: Math.max(0, cardRadius - 1),
+        left: isRightOnly ? undefined : 0,
+        right: isLeftOnly ? undefined : 0,
+        width: isLeftOnly || isRightOnly ? '100%' : undefined,
+        minWidth: radius,
+        height: Math.max(radius, SESSION_SCALE_HEIGHT),
+        borderBottomLeftRadius: Math.max(0, leftRadius - 1),
+        borderBottomRightRadius: Math.max(0, rightRadius - 1),
         backgroundColor: color,
-      }) satisfies ViewStyle,
+      } satisfies ViewStyle;
+    },
 
     // One session in the Home feed (docs/session-feed.md, 8.3). Everything is
     // clipped to the card, because a photo and the scale run to its edges.
