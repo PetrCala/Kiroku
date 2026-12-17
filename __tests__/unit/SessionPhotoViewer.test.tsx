@@ -227,6 +227,7 @@ const NUMBERS: SessionNumbers = {
   isLive: false,
   durationMs: 3_600_000,
   drinkCounts: [{key: 'beer', count: 3}],
+  drinkBlocks: [],
 };
 
 function photo(id: string): SessionPhotoViewerPhoto {

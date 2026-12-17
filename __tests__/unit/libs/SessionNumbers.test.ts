@@ -1,4 +1,8 @@
-import {getSessionNumbers, isSessionLive} from '@libs/SessionNumbers';
+import {
+  getSessionNumbers,
+  isSessionLive,
+  MAX_SINGLE_DRINK_BLOCKS,
+} from '@libs/SessionNumbers';
 import {PALETTES} from '@libs/SessionColorPalettes';
 import CONST from '@src/CONST';
 import type {DrinkingSession, DrinkKey} from '@src/types/onyx';
@@ -178,6 +182,174 @@ describe('getSessionNumbers', () => {
     ])('is unknown for a session with %s', (_name, endTime) => {
       expect(durationOf({end_time: endTime}).durationMs).toBeUndefined();
     });
+  });
+});
+
+describe('drinkBlocks', () => {
+  const {yellow, orange, red, black} = PALETTES.classic;
+  const blocksOf = (
+    overrides: Partial<DrinkingSession>,
+    extra: Partial<typeof options> = {},
+  ) => getSessionNumbers(session(overrides), {...options, ...extra});
+  const sum = (blocks: Array<{units: number}>) =>
+    blocks.reduce((total, block) => total + block.units, 0);
+
+  it('puts the drinks in the order of time, not of insertion', () => {
+    const {drinkBlocks} = blocksOf({
+      entries: {
+        a: entry('cocktail', {ts: START + 2 * HOUR}),
+        b: entry('small_beer', {ts: START}),
+        c: entry('beer', {ts: START + HOUR}),
+      },
+    });
+
+    expect(drinkBlocks.map(block => block.units)).toEqual([0.5, 1, 1.5]);
+  });
+
+  it('makes one block per drink of an entry with a count above 1', () => {
+    const {drinkBlocks} = blocksOf(beers(3));
+
+    expect(drinkBlocks).toEqual([
+      {units: 1, color: yellow},
+      {units: 1, color: yellow},
+      {units: 1, color: yellow},
+    ]);
+  });
+
+  it('makes a fractional rest one smaller block', () => {
+    const {drinkBlocks} = blocksOf(beers(2.5));
+
+    expect(drinkBlocks.map(block => block.units)).toEqual([1, 1, 0.5]);
+  });
+
+  it('changes colour on the drink that crosses the owner thresholds', () => {
+    const {drinkBlocks} = blocksOf(beers(11));
+
+    expect(drinkBlocks.map(block => block.color)).toEqual([
+      ...Array<string>(5).fill(yellow),
+      ...Array<string>(5).fill(orange),
+      red,
+    ]);
+  });
+
+  it('sizes half-unit drinks by their factor', () => {
+    const {drinkBlocks} = blocksOf({
+      entries: {a: entry('small_beer', {count: 2}), b: entry('weak_shot')},
+    });
+
+    expect(drinkBlocks.map(block => block.units)).toEqual([0.5, 0.5, 0.5]);
+  });
+
+  it('leaves out a drink that counts 0 units', () => {
+    const {drinkBlocks} = blocksOf(
+      {entries: {a: entry('beer'), b: entry('wine', {ts: START + 1})}},
+      {
+        preferences: {
+          ...preferences,
+          drinks_to_units: {...preferences.drinks_to_units, wine: 0},
+        },
+      },
+    );
+
+    expect(drinkBlocks).toHaveLength(1);
+  });
+
+  it('has no blocks without drinks or without preferences', () => {
+    expect(blocksOf({}).drinkBlocks).toEqual([]);
+    expect(blocksOf(beers(2), {preferences: undefined}).drinkBlocks).toEqual(
+      [],
+    );
+  });
+
+  it("gives every block of a blackout the palette's black", () => {
+    const {drinkBlocks} = blocksOf({...beers(7), blackout: true});
+
+    expect(drinkBlocks).toHaveLength(7);
+    expect(drinkBlocks.every(block => block.color === black)).toBe(true);
+  });
+
+  it('reads a legacy session', () => {
+    const {drinkBlocks} = getSessionNumbers(
+      {
+        start_time: START,
+        end_time: START + HOUR,
+        timezone: 'UTC' as SelectedTimezone,
+        ongoing: false,
+        drinks: {[START]: {beer: 2}, [START + HOUR]: {cocktail: 1}},
+      },
+      options,
+    );
+
+    expect(drinkBlocks.map(block => block.units)).toEqual([1, 1, 1.5]);
+  });
+
+  it("ends on the session's colour even with factors like 0.1", () => {
+    const tenths = {
+      ...preferences,
+      drinks_to_units: {...preferences.drinks_to_units, beer: 0.1},
+      units_to_colors: {yellow: 0.3, orange: 0.6},
+    };
+    for (const count of [3, 6, 7, 30]) {
+      const numbers = blocksOf(beers(count), {preferences: tenths});
+
+      expect(numbers.drinkBlocks.at(-1)?.color).toBe(numbers.unitsColor);
+    }
+  });
+
+  it('adds up to the units of the session', () => {
+    const night = {
+      entries: {
+        a: entry('beer', {count: 2.5}),
+        b: entry('cocktail', {count: 3, ts: START + 1}),
+        c: entry('weak_shot', {count: 4, ts: START + 2}),
+      },
+    };
+    const numbers = blocksOf(night);
+
+    expect(sum(numbers.drinkBlocks)).toBeCloseTo(numbers.units, 9);
+  });
+
+  it('merges more than 48 drinks into one block per level', () => {
+    const numbers = blocksOf(beers(MAX_SINGLE_DRINK_BLOCKS + 2), {
+      preferences: {...preferences, units_to_colors: {yellow: 10, orange: 30}},
+    });
+
+    expect(numbers.drinkBlocks).toEqual([
+      {units: 10, color: yellow},
+      {units: 20, color: orange},
+      {units: 20, color: red},
+    ]);
+  });
+
+  it('keeps 48 drinks single and merges the 49th', () => {
+    const single = blocksOf(beers(MAX_SINGLE_DRINK_BLOCKS)).drinkBlocks;
+    const merged = blocksOf(beers(MAX_SINGLE_DRINK_BLOCKS + 1)).drinkBlocks;
+
+    expect(single).toHaveLength(MAX_SINGLE_DRINK_BLOCKS);
+    expect(merged).toHaveLength(3);
+  });
+
+  it('merges across entries and keeps the rest of a fractional count', () => {
+    const numbers = blocksOf({
+      entries: {
+        a: entry('beer', {count: 30.5}),
+        b: entry('beer', {count: 30, ts: START + 1}),
+      },
+    });
+
+    expect(numbers.drinkBlocks.map(block => block.color)).toEqual([
+      yellow,
+      orange,
+      red,
+    ]);
+    expect(sum(numbers.drinkBlocks)).toBeCloseTo(60.5, 9);
+    expect(numbers.drinkBlocks.at(-1)?.color).toBe(numbers.unitsColor);
+  });
+
+  it('merges a long blackout into one black block', () => {
+    const numbers = blocksOf({...beers(100), blackout: true});
+
+    expect(numbers.drinkBlocks).toEqual([{units: 100, color: black}]);
   });
 });
 
