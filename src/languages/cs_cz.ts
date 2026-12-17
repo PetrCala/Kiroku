@@ -15,6 +15,7 @@ import type {
   ConfirmWithProviderPromptParams,
   DiscardSessionParams,
   DrinkAtTimeParams,
+  DrinkCountParams,
   DrinkNameParams,
   DrinkServingParams,
   DrinkWithCountParams,
@@ -1613,9 +1614,11 @@ export default {
       label: 'Živá relace',
       open: 'Otevřít',
       units: ({unitCount}: UnitCountParams) =>
-        `${unitCount} ${unitCount === 1 ? 'jednotka' : 'jednotek'}`,
+        `${unitCount} ${pluralizeCzech('jednotka', 'jednotky', 'jednotek', unitCount)}`,
+      drinks: ({drinkCount}: DrinkCountParams) =>
+        `${drinkCount} ${pluralizeCzech('drink', 'drinky', 'drinků', drinkCount)}`,
       a11y: ({unitCount}: UnitCountParams) =>
-        `Otevřít živou relaci, zatím ${unitCount} ${unitCount === 1 ? 'jednotka' : 'jednotek'}`,
+        `Otevřít živou relaci, zatím ${unitCount} ${pluralizeCzech('jednotka', 'jednotky', 'jednotek', unitCount)}`,
       addDrink: ({drinkName}: QuickAddDrinkParams) =>
         `Přidat jeden: ${drinkName}`,
       lockScreen: {

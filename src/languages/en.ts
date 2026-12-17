@@ -14,6 +14,7 @@ import type {
   ConfirmWithProviderPromptParams,
   DiscardSessionParams,
   DrinkAtTimeParams,
+  DrinkCountParams,
   DrinkNameParams,
   DrinkServingParams,
   DrinkWithCountParams,
@@ -1588,6 +1589,10 @@ export default {
       // Units can be fractional ("0.5 units"), so only exactly 1 is singular.
       units: ({unitCount}: UnitCountParams) =>
         `${unitCount} ${unitCount === 1 ? 'unit' : 'units'}`,
+      // The drink total beside the units on the lock screen. A whole number,
+      // so every count but 1 (0 included) takes the plural.
+      drinks: ({drinkCount}: DrinkCountParams) =>
+        `${drinkCount} ${drinkCount === 1 ? 'drink' : 'drinks'}`,
       a11y: ({unitCount}: UnitCountParams) =>
         `Open your live session, ${unitCount} ${unitCount === 1 ? 'unit' : 'units'} so far`,
       addDrink: ({drinkName}: QuickAddDrinkParams) => `Add one: ${drinkName}`,

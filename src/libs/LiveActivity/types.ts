@@ -28,11 +28,12 @@ type LiveSessionActivityPayload = {
   /** The unit total, already formatted, e.g. "4.5 units" */
   unitsText: string;
 
-  /** How many drinks the session holds */
-  drinkCount: number;
-
-  /** Localized label for that count, e.g. "Drinks" */
-  drinksLabel: string;
+  /**
+   * The drink total, already counted and pluralized, e.g. "1 drink" or
+   * "5 drinků". One string rather than a number and a label, because only the
+   * language file knows which form a count takes.
+   */
+  drinksText: string;
 
   /**
    * Localized name for the Android notification channel, so a user reading

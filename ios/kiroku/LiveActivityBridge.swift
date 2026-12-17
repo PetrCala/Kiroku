@@ -15,7 +15,7 @@
 //
 //  Wire contract (all values plist-safe, no NSNull):
 //    sessionId: String, startedAt: Double (epoch ms), deepLink: String
-//    name: String, unitsText: String, drinkCount: Int, drinksLabel: String
+//    name: String, unitsText: String, drinksText: String
 //    publicStatus, publicHint, publicSettingsHint: String (optional)
 //  `end` takes nothing: it clears the lock screen whatever is on it.
 //
@@ -185,8 +185,7 @@ private extension LiveActivityBridge {
         KirokuSessionAttributes.ContentState(
             name: payload["name"] as? String ?? "",
             unitsText: payload["unitsText"] as? String ?? "",
-            drinkCount: (payload["drinkCount"] as? NSNumber)?.intValue ?? 0,
-            drinksLabel: payload["drinksLabel"] as? String ?? "",
+            drinksText: payload["drinksText"] as? String,
             publicStatus: payload["publicStatus"] as? String,
             publicHint: payload["publicHint"] as? String,
             publicSettingsHint: payload["publicSettingsHint"] as? String

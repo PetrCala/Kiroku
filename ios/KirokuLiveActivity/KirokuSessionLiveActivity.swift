@@ -39,9 +39,11 @@ struct KirokuSessionLiveActivity: Widget {
                         Text(context.state.unitsText)
                             .font(.title3.weight(.semibold))
                         Spacer()
-                        Text("\(context.state.drinkCount) \(context.state.drinksLabel)")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                        if let drinks = context.state.drinksLine {
+                            Text(drinks)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
             } compactLeading: {
@@ -95,9 +97,11 @@ private struct LockScreenView: View {
                     .lineLimit(1)
                 Text(context.state.unitsText)
                     .font(.title2.weight(.semibold))
-                Text("\(context.state.drinkCount) \(context.state.drinksLabel)")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                if let drinks = context.state.drinksLine {
+                    Text(drinks)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength: 0)
             ElapsedTime(context: context)
