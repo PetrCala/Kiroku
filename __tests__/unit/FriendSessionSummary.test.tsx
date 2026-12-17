@@ -11,7 +11,15 @@
  * can find says so instead of drawing zeros.
  */
 import React from 'react';
-import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
+import {StyleSheet} from 'react-native';
+import type {ViewStyle} from 'react-native';
 import Onyx from 'react-native-onyx';
 import type {SessionNumberBlockProps} from '@components/SessionNumberBlock';
 import type {SessionPhotoViewerProps} from '@components/SessionPhotoViewer';
@@ -200,12 +208,14 @@ jest.mock('@components/ProfileImage', () => ({
 jest.mock('expo-image', () => ({Image: () => null}));
 jest.mock('react-native-linear-gradient', () => {
   const {View} = require('react-native') as {
-    View: React.ComponentType<{children?: React.ReactNode}>;
+    View: React.ComponentType<Record<string, unknown>>;
   };
   return {
     __esModule: true,
-    default: ({children}: {children?: React.ReactNode}) => (
-      <View>{children}</View>
+    default: ({style, children}: {style: unknown; children?: unknown}) => (
+      <View testID="gradient" style={style}>
+        {children}
+      </View>
     ),
   };
 });
@@ -213,10 +223,17 @@ jest.mock('react-native-linear-gradient', () => {
 const mockNumberBlock = jest.fn((props: SessionNumberBlockProps) =>
   props.numbers ? null : null,
 );
-jest.mock('@components/SessionNumberBlock', () => ({
-  __esModule: true,
-  default: (props: SessionNumberBlockProps) => mockNumberBlock(props),
-}));
+jest.mock('@components/SessionNumberBlock', () => {
+  const {View} = require('react-native') as {
+    View: React.ComponentType<{children?: React.ReactNode; testID?: string}>;
+  };
+  return {
+    __esModule: true,
+    default: (props: SessionNumberBlockProps) => (
+      <View testID="session-number-block">{mockNumberBlock(props)}</View>
+    ),
+  };
+});
 
 const mockViewer = jest.fn((props: SessionPhotoViewerProps) =>
   props.photos ? null : null,
@@ -459,6 +476,26 @@ describe('from the feed', () => {
       'https://signed/one',
       'https://signed/two',
     ]);
+  });
+
+  // On iOS a gradient's padding moves its children down twice, and the number
+  // ended up below the photo. Jest lays nothing out, so this holds the gradient
+  // to what's safe there: no padding, and the number beside it, not inside.
+  it('lays the number over the gradient, not inside it', async () => {
+    await renderPage();
+
+    // The number is hidden from screen readers: the page's label says it.
+    const hidden = {includeHiddenElements: true};
+    const photos = within(screen.getByTestId('friend-session-photos'));
+    const gradient = photos.getByTestId('gradient', hidden);
+
+    expect(photos.getByTestId('session-number-block', hidden)).toBeTruthy();
+    expect(
+      within(gradient).queryByTestId('session-number-block', hidden),
+    ).toBeNull();
+    expect(StyleSheet.flatten(gradient.props.style as ViewStyle)).toEqual(
+      StyleSheet.flatten(StyleSheet.absoluteFill),
+    );
   });
 });
 
