@@ -345,6 +345,7 @@ Black in both themes, over everything.
 - The photo is fitted whole, never cropped, between the bar and the number.
 - At the bottom, inset 16 and 20 above the safe area: the number row in white and 8 below it the scale in its photo colours, clipped to a radius of 3. No name and no caption.
 - It opens at the photo that was tapped, or the one on screen when the count was tapped.
+- Dragged down and let go of, the photo flies off at the speed it was thrown and the viewer fades with it, in 0.1 to 0.2 s. On iOS the modal then goes without a fade of its own, so the screen underneath scrolls at once.
 - "..." is about the photo here: on a friend's "Report this photo", which the report screen can already do, on yours "Remove this photo" with today's confirmation. Both are what a tap on a gallery tile does now, and both strings exist (`sessionPhotos.report`, `sessionPhotos.remove`). (**Proposal**; the drawing opens the card's menu.)
 
 ### 8.9 Menus
