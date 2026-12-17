@@ -38,7 +38,7 @@ Order of importance. It isn't the order on screen: in the chosen look (§8) the 
 
 **Units follow the owner's own settings** (`drinks_to_units`, `units_to_colors`), as a friend's calendar does today, so the same night never shows two different numbers, and its colour is always at the same level: green, yellow, orange or red by the owner's own thresholds.
 
-**On Home the palette is the viewer's** (Petr, 2026-12-17): every card is drawn in the signed-in user's palette, no matter whose session it is. A friend's calendar stays in the friend's palette, as it does today (unless you've chosen your own palette for others in Settings). So do a friend's session page and the photo viewer opened from it (**Proposal**), which means a card's colour can change when it's opened.
+**On Home the palette is the viewer's** (Petr, 2026-12-17): every card is drawn in the signed-in user's palette, no matter whose session it is. A friend's calendar stays in the friend's palette, as it does today (unless you've chosen your own palette for others in Settings). So do a friend's session page and the photo viewer opened from it (**Proposal**), which means a card's colour can change when it's opened. A viewer opened from a card keeps the card's colour.
 
 Tapping the card opens the session's page. A "..." button holds:
 
@@ -290,7 +290,7 @@ The units of a friend's session use the friend's `drinks_to_units`, as §2 says,
 - 6 high, the full width, no inset. Its colour is `convertUnitsToColors`: green, yellow, orange or red by the owner's thresholds, in the palette of §2. At 0 units it's green. (**Proposal**)
 - A 1 pt edge in the same colour, or a visible relative of it (`getVisibleSwatchEdge`), worked out against what's behind the strip: `cardBG` and `text` on the card, `appBG` and `text` on a page. On a photo it's `#0D1117` and `#F0F6FC` in both themes.
 - It sits 8 below the number row on a card without a photo, 6 on one with a photo, 10 on the session page.
-- **In the corners of a card** the edge follows the card's radius of 12 on both sides, so it runs unbroken along the rounded corners (Petr, 2026-12-16). The strip is 6 high, and a radius of 12 on it would be scaled down. So the whole strip takes the edge's colour, the card cuts it to shape, and the fill lies 1 inside with a radius of 11. A page and the viewer have no such corners and keep a square strip.
+- **In the corners of a card** the edge follows the card's radius of 12 on both sides, so it runs unbroken along the rounded corners (Petr, 2026-12-16). The strip is 6 high, and a radius of 12 on it would be scaled down. So the whole strip takes the edge's colour, the card cuts it to shape, and the fill lies 1 inside with a radius of 11. A page has no such corners and keeps a square strip; the viewer rounds the strip's own ends (§8.8).
 - **A blackout** is the same strip in the palette's black (`resolvePalette(…).black`). The visible edge is what shows it in the dark theme, and the colour keeps it apart from an ordinary strip. There's no word beside it; the card's accessibility label says it (§8.3).
 
 The live session screen keeps its own four-part bar (`sessionUnitsScale`). Only the feed card, the session page and the viewer draw the strip.
