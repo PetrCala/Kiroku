@@ -49,6 +49,32 @@ function withoutSnapshotSessions(updates: OnyxUpdate[]): OnyxUpdate[] {
   });
 }
 
+/**
+ * Boot with no friends, whoever the account has befriended on dev. The feed
+ * fills itself until it holds one card, and a friend's card is enough: the
+ * user's own side is then never asked for a page. The snapshot is emptied
+ * above but the floor the boot window reports is not, so the feed counts the
+ * own side as read, and a session saved in this spec never shows up after a
+ * reload. Real users don't hit this, because their snapshot holds their
+ * recent sessions.
+ */
+function withoutFriends(updates: OnyxUpdate[]): OnyxUpdate[] {
+  return updates.map(update => {
+    if (update.key !== 'userDataList' || !update.value) {
+      return update;
+    }
+    const byUser = update.value as Record<string, Record<string, unknown>>;
+    const withoutAny = Object.entries(byUser).map(([uid, data]) => [
+      uid,
+      {...data, friends: null},
+    ]);
+    return {
+      ...update,
+      value: Object.fromEntries(withoutAny) as Record<string, unknown>,
+    };
+  });
+}
+
 const FRIEND_ID = 'feed-spec-friend';
 const FRIEND_NAME = 'Made-up friend';
 const FRIEND_SESSION_ID = 'feed-spec-session';
@@ -160,7 +186,10 @@ test.describe('home session feed', () => {
     await overrideRemoteFeatureFlags(
       authedPage,
       {SESSION_FEED: true},
-      {transformOnyxData: withoutSnapshotSessions},
+      {
+        transformOnyxData: updates =>
+          withoutFriends(withoutSnapshotSessions(updates)),
+      },
     );
 
     await homePage.goto();
