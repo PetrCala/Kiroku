@@ -30,7 +30,7 @@ Order of importance. It isn't the order on screen: in the chosen look (§8) the 
 
 1. **Who and when.** Avatar, display name, session name, relative day. On your own card too: in a mixed list "you" has to be as quick to spot as a friend.
 2. **Photos.** Full card width. One photo fills it; several swipe sideways in place, with a count. Tapping one opens it full screen. The card reserves the photo's height from its stored `w` and `h`, within the limits in §8.4, so nothing jumps when it loads.
-3. **The numbers.** Units is the one that stands out, in the app's own type. One plain strip under it carries the session's colour (§8.5). Duration and drinks by type support it.
+3. **The numbers.** Units is the one that stands out, in the app's own type. The strip under it shows the night drink by drink, so how heavy it was is plain at a glance (§8.5). Duration and drinks by type support it.
 4. **Caption**, up to three lines, then "more".
 5. **Live badge** while the session is running.
 
@@ -38,7 +38,7 @@ Order of importance. It isn't the order on screen: in the chosen look (§8) the 
 
 **Units follow the owner's own settings** (`drinks_to_units`, `units_to_colors`), as a friend's calendar does today, so the same night never shows two different numbers, and its colour is always at the same level: green, yellow, orange or red by the owner's own thresholds.
 
-**On Home the palette is the viewer's** (Petr, 2026-12-17): every card is drawn in the signed-in user's palette, no matter whose session it is. A friend's calendar stays in the friend's palette, as it does today (unless you've chosen your own palette for others in Settings). So do a friend's session page and the photo viewer opened from it (**Proposal**), which means a card's colour can change when it's opened. A viewer opened from a card keeps the card's colour.
+**The palette is the owner's** too, on Home as in a friend's calendar, unless you've chosen your own palette for others in Settings (Petr, 2026-12-17). A palette is a person's signature, and the length of the strip already says how heavy the night was, so the colours don't have to be in yours to be read. A card, the session page and the photo viewer opened from either all draw it the same.
 
 Tapping the card opens the session's page. A "..." button holds:
 
@@ -194,7 +194,7 @@ The drawings are on [the design canvas](https://claude.ai/artifact/UMkq3pmF9kRsw
 
 On 2026-12-16 he tried the cards on his iPhone and had three things changed: no heading over the feed ("The feed is self-explanatory"), no card or line where there are no friends or no sessions ("no need for explanations"), and a scale whose edge follows the card's corners (§8.5). What he took out is still on the canvas: the heading, the "3 new" chip beside it and the card for somebody without friends.
 
-On 2026-12-17 he replaced the four-part scale with one plain strip in the session's colour, and had Home drawn in the viewer's own palette (§2, §8.5). The canvas still shows the scale.
+On 2026-12-17 he replaced the four-part scale with the night drink by drink, each drink a block in the owner's palette (§2, §8.5). He picked it from a mockup where the blocks fill from the left and nothing at all is drawn after them. The canvas still shows the scale.
 
 **Proposal** marks what wasn't drawn, and two drawn choices that go beyond looks: dropping the "Last session" banner and the feed during your own session. Petr has seen those two and hasn't commented. Proposals stand unless he changes them.
 
@@ -227,8 +227,8 @@ Most of it exists. Styles are in `src/styles/index.ts`, colours are theme colour
 
 The photo colours need theme entries (names are suggestions). White on a photo is the existing `white`.
 
-- `photoScrim`, `#0D1117`: the dark gradient, the photo count, the round back button, and what the strip's edge is worked out against. Each uses its own opacity, given below.
-- `photoScaleEdge`, `#F0F6FC`: what the strip's edge is moved toward on a photo.
+- `photoScrim`, `#0D1117`: the dark gradient, the photo count, the round back button, what the strip lies on, and what the edges of its blocks are worked out against. Each uses its own opacity, given below.
+- `photoScaleEdge`, `#F0F6FC`: what the edges of the strip's blocks are moved toward on a photo.
 
 A radius of 12 has no name in `variables.ts`; the app writes it as a literal, and so can the card.
 
@@ -275,7 +275,7 @@ With several photos the oldest comes first, as in the gallery, and its shape set
 
 ### 8.5 The number and the strip
 
-The card, the session page and the viewer draw the same block, so it's one component that takes the units, the colour, the duration, the drinks, and whether it's on a photo. E lands it first, on its own, and F builds on it.
+The card, the session page and the viewer draw the same block, so it's one component that takes the units, the colour, the duration, the drinks by type and one by one, and whether it's on a photo. E lands it first, on its own, and F builds on it.
 
 **The number row**, 48 high:
 
@@ -283,15 +283,21 @@ The card, the session page and the viewer draw the same block, so it's one compo
 - On the right, at least 12 away, the drinks by type: a 16 pt icon (13 for a small beer, as on the session screen), 3, the count, and 12 between types. They come in `DrinkData` order, as on today's feed card. The session screen's order is the signed-in user's own and would be wrong on a friend's card.
 - **When the drinks don't fit** beside a long number, they wrap onto a second line, aligned right, with 4 between the lines. Two lines still fit into the 48. (**Proposal**. "14.5" with "1h 10m so far" leaves room for three types, and there are seven.)
 
-The units of a friend's session use the friend's `drinks_to_units`, as §2 says, and the colour level below uses the friend's `units_to_colors`. The palette is whoever's §2 says: the viewer's on Home, the owner's on a friend's page.
+The units of a friend's session use the friend's `drinks_to_units`, as §2 says, and the colour level below uses the friend's `units_to_colors`. The palette is the friend's too (§2).
 
-**The strip** is one plain bar in the session's colour (Petr, 2026-12-17: "just have the bottom strip be a simple strip with the color of the session. no drink by drink, no sections"). No segments, no gaps, no empty part, at any number of units:
+**The strip** is the night drink by drink (Petr, 2026-12-17: "the drink-by-drink with color palette of each of the users. That way, the intensity of the session is not lost, and is immediately obvious."):
 
-- 6 high, the full width, no inset. Its colour is `convertUnitsToColors`: green, yellow, orange or red by the owner's thresholds, in the palette of §2. At 0 units it's green. (**Proposal**)
-- A 1 pt edge in the same colour, or a visible relative of it (`getVisibleSwatchEdge`), worked out against what's behind the strip: `cardBG` and `text` on the card, `appBG` and `text` on a page. On a photo it's `#0D1117` and `#F0F6FC` in both themes.
+- **A block** is one drink, in the order they were drunk (`drinkBlocks` in `SessionNumbers.ts`). Its colour is the level the night had reached with it, `convertUnitsToColors` of the units so far: green, yellow, orange or red by the owner's thresholds, in the owner's palette. So the last block always has the session's colour. A drink that counts 0 units has no block.
+- **Its width** is its units over 12, or over the night's total when that's more. 12 units fill the strip and a longer night fits its own total, so below 12 a unit is as long on every card, whatever the number of drinks. Half a unit is half as wide.
+- **A gap of 2** follows each block, inside its share, so it doesn't change how long a unit is. The last block of a night that fills the strip has no gap and reaches the right edge.
+- **The rest is empty**: nothing is drawn after the last block, no track (Petr, 2026-12-17, from the mockup he picked). Off a photo the gaps and the rest show the card or the page.
+- **At 0 units** nothing is drawn, and the strip keeps its 6 so the cards keep their rhythm. (**Proposal**: the mockup he picked had it, but he wasn't asked.)
+- **Above 48 drinks** neighbours of one colour become one block. The gaps between more would leave nothing to see, and each block is a view. (**Proposal**)
+- 6 high, the full width, no inset. Each block has a 1 pt edge in its own colour, or a visible relative of it (`getVisibleSwatchEdge`), worked out against what's behind the strip: `cardBG` and `text` on the card, `appBG` and `text` on a page. On a photo it's `#0D1117` and `#F0F6FC` in both themes.
+- **On a photo** the strip lies on `photoScrim` at 72%, so the gaps and the empty rest stay dark on a bright photo and the edges keep their contrast. (**Proposal**)
 - It sits 8 below the number row on a card without a photo, 6 on one with a photo, 10 on the session page.
-- **In the corners of a card** the edge follows the card's radius of 12 on both sides, so it runs unbroken along the rounded corners (Petr, 2026-12-16). The strip is 6 high, and a radius of 12 on it would be scaled down. So the whole strip takes the edge's colour, the card cuts it to shape, and the fill lies 1 inside with a radius of 11. A page has no such corners and keeps a square strip; the viewer rounds the strip's own ends (§8.8).
-- **A blackout** is the same strip in the palette's black (`resolvePalette(…).black`). The visible edge is what shows it in the dark theme, and the colour keeps it apart from an ordinary strip. There's no word beside it; the card's accessibility label says it (§8.3).
+- **In the corners of a card** the edge follows the card's radius of 12 (Petr, 2026-12-16): on the left of the first block, and on the right of the last block only when the night fills the strip. Every other corner is square. A block is 6 high and can be narrower than 12 (half a unit of a 13 unit night is 11 wide on a 343 card), and a radius larger than its view would be scaled down. So the whole block takes the edge's colour, the card cuts it to shape, and the fill lies 1 inside with a radius of 11. The fill is at least 12 high and 12 wide, tied to its corner, and the block cuts off the rest. One drink of 12 units or more has both corners. A page has no such corners and keeps square blocks; the viewer rounds the strip's own ends (§8.8).
+- **A blackout** is one unbroken line over the whole width in the palette's black (`resolvePalette(…).black`), never blocks, with both corners in a card. The visible edge is what shows it in the dark theme. There's no word beside it; the card's accessibility label says it (§8.3).
 
 The live session screen keeps its own four-part bar (`sessionUnitsScale`). Only the feed card, the session page and the viewer draw the strip.
 
@@ -304,8 +310,8 @@ The `SDU` figure on today's feed card isn't part of this look.
 | Live                      | Beside the name an 8 pt `danger` dot, 4, and "Live" in bold `text`. The duration reads "1h 10m so far". A session that was never closed stops being live after 12 hours (`sessionIsExpired`), as in the friend list: no badge and no duration, because nobody knows when it ended. (The 12 hours: **proposal**) |
 | Private (only ever yours) | Beside the name a 12 pt `Lock`, 3, and "Only you" in `textSupporting`.                                                                                                                                                                                                                                          |
 | Entered afterwards        | `type` is `edit`: no duration, only "units" beside the number.                                                                                                                                                                                                                                                  |
-| Blackout                  | The strip is black (§8.5). Nothing else changes.                                                                                                                                                                                                                                                                |
-| Nothing drunk             | "0 units", a green strip, no drinks. (**Proposal**)                                                                                                                                                                                                                                                             |
+| Blackout                  | One black line for the strip, no blocks (§8.5). Nothing else changes.                                                                                                                                                                                                                                           |
+| Nothing drunk             | "0 units", nothing drawn where the strip goes, no drinks. (**Proposal**)                                                                                                                                                                                                                                        |
 | No photo                  | The number row in text colours on the card. No placeholder.                                                                                                                                                                                                                                                     |
 | Long name                 | The name gives way with an ellipsis. The live badge and the private label never do.                                                                                                                                                                                                                             |
 | No friends yet            | Your own sessions, and nothing about friends (Petr, 2026-12-16).                                                                                                                                                                                                                                                |

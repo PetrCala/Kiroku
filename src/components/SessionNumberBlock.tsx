@@ -4,6 +4,7 @@ import type {StyleProp, ViewStyle} from 'react-native';
 import Icon from '@components/Icon';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
@@ -17,6 +18,55 @@ const DRINK_ICON_SIZE = 16;
 // Small beer and beer share an icon; the smaller glass tells them apart.
 const DRINK_ICON_SIZE_SMALL = 13;
 
+// 12 units fill the bar, and a longer night fills it with its own total, so the
+// blocks always fit.
+const FULL_SCALE_UNITS = 12;
+
+/** How dark the gaps and the empty rest of the bar are on a photo. */
+const PHOTO_SCALE_SCRIM_OPACITY = 0.72;
+
+type ScalePieceProps = {
+  /** The fill, and the outline that makes it show. */
+  color: string;
+  edge: string;
+
+  /** The card's radius where the piece lies in that corner, otherwise 0. */
+  leftRadius: number;
+  rightRadius: number;
+
+  testID: string;
+  fillTestID: string;
+};
+
+/**
+ * A block or a blackout. The outline is the whole piece and the fill lies 1
+ * inside it. In a card the card cuts the outline's corners, and the fill's
+ * follow them around the same centres.
+ */
+function ScalePiece({
+  color,
+  edge,
+  leftRadius,
+  rightRadius,
+  testID,
+  fillTestID,
+}: ScalePieceProps) {
+  const styles = useThemeStyles();
+
+  return (
+    <View style={styles.sessionNumberPiece(edge)} testID={testID}>
+      <View style={styles.sessionNumberPieceClip}>
+        <View
+          style={styles.sessionNumberPieceFill(color, leftRadius, rightRadius)}
+          testID={fillTestID}
+        />
+      </View>
+    </View>
+  );
+}
+
+ScalePiece.displayName = 'ScalePiece';
+
 type SessionNumberBlockProps = {
   /** What to draw, from `getSessionNumbers`. */
   numbers: SessionNumbers;
@@ -25,32 +75,32 @@ type SessionNumberBlockProps = {
   isOnPhoto?: boolean;
 
   /**
-   * The colour behind the block when it isn't on a photo, which the strip has
+   * The colour behind the block when it isn't on a photo, which the bar has
    * to show against. Defaults to a card's.
    */
   surfaceColor?: string;
 
-  /** The inset of the number row. The strip has none of its own. */
+  /** The inset of the number row. The bar has none of its own. */
   rowStyle?: StyleProp<ViewStyle>;
 
-  /** The gap between the row and the strip, and the strip's corners, if any. */
+  /** The gap between the row and the bar. */
   scaleStyle?: StyleProp<ViewStyle>;
 
   /**
-   * The radius of the card whose bottom edge the strip is. The card cuts the
-   * strip's corners off, so the outline has to follow them.
+   * The radius of the card whose bottom edge the bar is. The card cuts the
+   * bar's corners off, so the outline has to follow them.
    */
   cardRadius?: number;
 };
 
 /**
- * A session's number and its strip (docs/session-feed.md, 8.5): the units with
+ * A session's number and its bar (docs/session-feed.md, 8.5): the units with
  * the duration beside them, the drinks by type on the right, and under them
- * one strip in the session's colour. A blackout is the same strip in the
- * palette's black.
+ * the night drink by drink, each block as long as its units and in the colour
+ * the night had reached with it. A blackout is one line in the palette's black.
  *
  * The feed card, the session page and the photo viewer all draw it, each with
- * its own spacing. The strip is hidden from screen readers, so a blackout has
+ * its own spacing. The bar is hidden from screen readers, so a blackout has
  * to be said by whatever labels the card or the page.
  */
 function SessionNumberBlock({
@@ -63,18 +113,29 @@ function SessionNumberBlock({
 }: SessionNumberBlockProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
+  const StyleUtils = useStyleUtils();
   const {translate} = useLocalize();
-  const {units, unitsColor, isLive, durationMs, drinkCounts} = numbers;
+  const {
+    units,
+    unitsColor,
+    isBlackout,
+    isLive,
+    durationMs,
+    drinkCounts,
+    drinkBlocks,
+  } = numbers;
 
   const supportingColor = isOnPhoto ? theme.white : theme.textSupporting;
   const supportingTextStyle = [styles.mutedTextLabel, {color: supportingColor}];
-  const edge = isOnPhoto
-    ? getVisibleSwatchEdge(unitsColor, theme.photoScrim, theme.photoScaleEdge)
-    : getVisibleSwatchEdge(
-        unitsColor,
-        surfaceColor ?? theme.cardBG,
-        theme.text,
-      );
+  const getEdge = (color: string) =>
+    isOnPhoto
+      ? getVisibleSwatchEdge(color, theme.photoScrim, theme.photoScaleEdge)
+      : getVisibleSwatchEdge(color, surfaceColor ?? theme.cardBG, theme.text);
+
+  const blockUnits = drinkBlocks.reduce((sum, block) => sum + block.units, 0);
+  const scaleUnits = Math.max(FULL_SCALE_UNITS, blockUnits);
+  const isFull = blockUnits >= FULL_SCALE_UNITS;
+  const lastBlock = drinkBlocks.length - 1;
 
   let duration: string | undefined;
   if (durationMs !== undefined) {
@@ -149,21 +210,54 @@ function SessionNumberBlock({
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
         aria-hidden
-        style={[styles.sessionNumberScale, scaleStyle]}
+        style={[
+          styles.sessionNumberScale,
+          // On a photo the gaps and the empty rest stay dark, and the edges
+          // keep their contrast however bright the photo is.
+          isOnPhoto &&
+            StyleUtils.getBackgroundColorWithOpacityStyle(
+              theme.photoScrim,
+              PHOTO_SCALE_SCRIM_OPACITY,
+            ),
+          scaleStyle,
+        ]}
         testID="session-number-scale">
-        {/* The outline is the whole strip, and the fill lies 1 inside it. In
-            a card the card cuts the outline's corners, and the fill's follow
-            them around the same centres. */}
-        <View
-          style={styles.sessionNumberStrip(edge)}
-          testID="session-number-strip">
-          <View style={styles.sessionNumberStripClip}>
-            <View
-              style={styles.sessionNumberStripFill(unitsColor, cardRadius)}
-              testID="session-number-strip-fill"
-            />
-          </View>
-        </View>
+        {isBlackout ? (
+          <ScalePiece
+            color={unitsColor}
+            edge={getEdge(unitsColor)}
+            leftRadius={cardRadius}
+            rightRadius={cardRadius}
+            testID="session-number-blackout"
+            fillTestID="session-number-blackout-fill"
+          />
+        ) : (
+          drinkBlocks.map((block, index) => {
+            // The last block of a full bar reaches the card's edge, with no
+            // gap and the card's corner.
+            const isAtRightEdge = isFull && index === lastBlock;
+            return (
+              <View
+                // A block holds no state, so its place is key enough.
+                // eslint-disable-next-line react/no-array-index-key
+                key={index}
+                style={styles.sessionNumberBlock(
+                  block.units / scaleUnits,
+                  !isAtRightEdge,
+                )}
+                testID={`session-number-block-${index}`}>
+                <ScalePiece
+                  color={block.color}
+                  edge={getEdge(block.color)}
+                  leftRadius={index === 0 ? cardRadius : 0}
+                  rightRadius={isAtRightEdge ? cardRadius : 0}
+                  testID={`session-number-block-${index}-edge`}
+                  fillTestID={`session-number-block-${index}-fill`}
+                />
+              </View>
+            );
+          })
+        )}
       </View>
     </View>
   );

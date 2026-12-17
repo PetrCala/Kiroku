@@ -7,11 +7,10 @@ import {
   PressableWithoutFeedback,
 } from '@components/Pressable';
 import SessionNumberBlock from '@components/SessionNumberBlock';
-import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useLocalize from '@hooks/useLocalize';
+import useResolvedPalette from '@hooks/useResolvedPalette';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
-import {resolvePalette} from '@libs/SessionColorPalettes';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import {getSessionNumbers} from '@libs/SessionNumbers';
 import {isSessionPrivate} from '@libs/SessionVisibility';
@@ -33,8 +32,7 @@ type SessionFeedCardProps = {
 
   /**
    * The owner's preferences, never the viewer's: the same night has to add up
-   * to the same number, at the same colour level, here and in the owner's
-   * calendar. Only the palette is the viewer's.
+   * to the same number here and in the owner's calendar.
    */
   preferences: Preferences | undefined;
 
@@ -51,8 +49,8 @@ type SessionFeedCardProps = {
 /**
  * One session in the Home feed, the user's own or a friend's
  * (docs/session-feed.md, 8.3): who and when, the caption, the number with the
- * drinks beside it, and the session's strip as the card's bottom edge. Photos
- * go in behind the number.
+ * drinks beside it, and the night drink by drink as the card's bottom edge.
+ * Photos go in behind the number.
  *
  * To a screen reader the card is one button that says everything on it, and
  * "..." is another, which is why it lies over the card and not inside.
@@ -68,10 +66,7 @@ function SessionFeedCard({
   const styles = useThemeStyles();
   const theme = useTheme();
   const {translate} = useLocalize();
-  // Home is drawn in the signed-in user's palette, no matter whose session it
-  // is (docs/session-feed.md, 2). The units and the thresholds stay the owner's.
-  const ownPreferences = useCurrentUserPreferences();
-  const palette = resolvePalette(ownPreferences?.session_color_palette);
+  const palette = useResolvedPalette(preferences);
 
   const {ownerID, sessionId, session, isOwn} = item;
   const {photos, caption} = session;

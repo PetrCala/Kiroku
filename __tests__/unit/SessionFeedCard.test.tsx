@@ -2,7 +2,7 @@
 
 /**
  * A card of the Home feed in each of its states (docs/session-feed.md, 8.6),
- * and the menu behind its "...". How the number and the strip look is in
+ * and the menu behind its "...". How the number and the bar look is in
  * `SessionNumberBlock.test`.
  */
 import React from 'react';
@@ -319,14 +319,8 @@ describe('SessionFeedCard', () => {
     expect(screen.getByText('0')).toBeTruthy();
   });
 
-  it("draws a friend's session in your palette, at the owner's own level", () => {
-    // You drink by other numbers and draw in Ocean; the owner draws in Sunset.
-    mockOf('@hooks/useCurrentUserPreferences').mockReturnValue({
-      ...preferences,
-      units_to_colors: {yellow: 20, orange: 30},
-      drinks_to_units: {...preferences.drinks_to_units, wine: 0.5},
-      session_color_palette: PALETTES.ocean,
-    });
+  /** A friend's card, where the owner draws in Sunset by other numbers. */
+  function renderFriendCard() {
     render(
       <SessionFeedCard
         item={makeItem()}
@@ -342,15 +336,40 @@ describe('SessionFeedCard', () => {
         onOpenMenu={onOpenMenu}
       />,
     );
+  }
+
+  const lastBlockColor = () => {
+    const fills = screen.getAllByTestId(/^session-number-block-\d+-fill$/, {
+      includeHiddenElements: true,
+    });
+    return StyleSheet.flatten((fills.at(-1)?.props as {style: ViewStyle}).style)
+      .backgroundColor;
+  };
+
+  it("draws a friend's session in the owner's palette, by the owner's numbers", () => {
+    // You drink by other numbers and draw in Ocean.
+    mockOf('@hooks/useCurrentUserPreferences').mockReturnValue({
+      ...preferences,
+      units_to_colors: {yellow: 20, orange: 30},
+      drinks_to_units: {...preferences.drinks_to_units, wine: 0.5},
+      session_color_palette: PALETTES.ocean,
+    });
+    renderFriendCard();
 
     // 3 wines at 2 and a shot at 1 is 7, orange by the owner's thresholds.
     expect(screen.getByTestId('session-number-units')).toHaveTextContent('7');
-    const fill = screen.getByTestId('session-number-strip-fill', {
-      includeHiddenElements: true,
-    }).props as {style: ViewStyle};
-    expect(StyleSheet.flatten(fill.style).backgroundColor).toBe(
-      PALETTES.ocean.orange,
-    );
+    expect(lastBlockColor()).toBe(PALETTES.sunset.orange);
+  });
+
+  it('draws it in your palette when you use yours for everyone', () => {
+    mockOf('@hooks/useCurrentUserPreferences').mockReturnValue({
+      ...preferences,
+      session_color_palette: PALETTES.ocean,
+      use_own_palette_for_others: true,
+    });
+    renderFriendCard();
+
+    expect(lastBlockColor()).toBe(PALETTES.ocean.orange);
   });
 });
 
