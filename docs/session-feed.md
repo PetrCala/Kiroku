@@ -268,8 +268,11 @@ Full card width. Its height is the width divided by the photo's `w / h`, kept be
 
 With several photos the oldest comes first, as in the gallery, and its shape sets the height for all of them, so the card doesn't change size while you swipe. (**Proposal**)
 
-- **Count**: "1/3" in a pill, 12 from the top and right, 24 high, 10 of padding at the sides, radius 12, `photoScrim` at 72%, white. No dots: the strip is where they'd go. A single photo has no pill.
-- **Gradient** up from the bottom edge, as tall as the number row and strip plus 52, which makes 112: `photoScrim` at 86% at the bottom, 62% at 55% of the way up, 0 at the top. White text keeps a contrast of at least 5:1 this way, even on a white photo. `react-native-linear-gradient` is already in the app, with a shim for web.
+Several photos have to be plain to see before anyone swipes. Petr picked Instagram's cues on 2026-12-17: the photos stay full width, one at a time, with a count and dots. A peek of the next photo, a one-time nudge and a collage were turned down.
+
+- **Count**: "1/3" in a pill, 12 from the top and right, 24 high, 10 of padding at the sides, radius 12, `photoScrim` at 72%, white. It stays on screen; it doesn't fade. A single photo has no pill.
+- **Dots** (Petr, 2026-12-17), centred on the photo 8 above the number row: one for each photo, 8 across and 6 apart. The current one is `white`, the rest `white` at 50%. Not the app's yellow: yellow is a session colour, and in the Brand palette it's the app's own. Five at most; with more photos the row keeps the current dot in its middle except near either end, and an outer dot with more photos beyond it is drawn at 60% of the size. A single photo has none. They let touches through, and screen readers skip them: the count says the same.
+- **Gradient** up from the bottom edge, as tall as the number row and strip plus 52, which makes 112, and 16 more with dots (8 of dots, 8 below them): `photoScrim` at 86% at the bottom, 62% at 55% of the way up, 0 at the top. White text keeps a contrast of at least 5:1 this way, even on a white photo. `react-native-linear-gradient` is already in the app, with a shim for web.
 - **The number row** lies on the gradient, inset 12, all white. It lets touches through, so swiping and tapping work across the whole photo.
 - **While it loads**, the space is `skeletonBase` with the gradient and the number already on it. (**Proposal**)
 
@@ -328,7 +331,7 @@ Dark and light differ only in the theme colours. Whatever lies on a photo looks 
 
 - The photo runs edge to edge, 400 high on a 375 wide screen whatever its shape, up to the top of the screen and under the status bar, which needs light content there.
 - On it a round back button (44, `photoScrim` at 60%, a white 20 pt `BackArrow`), 8 from the left and 6 below the status bar, and the photo count, 16 from the right and level with its middle.
-- The number row is inset 16 here, the gradient reaches 72 above it, and the strip runs edge to edge 10 below it.
+- The number row is inset 16 here, the gradient reaches 72 above it, and the strip runs edge to edge 10 below it. Several photos get the card's dots (§8.4) above the number row, and the gradient then reaches 72 above them.
 - Below, inset 16: 16, the avatar row as on the card but without "...", 12, the whole caption with no line limit.
 
 **Without photos**, the normal case, and it was never drawn. **Proposal**: the page opens with the same things in the card's order.

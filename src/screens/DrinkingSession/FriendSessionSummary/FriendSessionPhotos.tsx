@@ -9,6 +9,7 @@ import {
   PressableWithoutFeedback,
 } from '@components/Pressable';
 import ScrollView from '@components/ScrollView';
+import SessionPhotoDots from '@components/SessionFeed/SessionPhotoDots';
 import type {FeedPhoto} from '@components/SessionFeed/useFeedPhotos';
 import SessionNumberBlock from '@components/SessionNumberBlock';
 import Text from '@components/Text';
@@ -67,8 +68,8 @@ type FriendSessionPhotosProps = {
  * The top of a friend's session page when it has photos (docs/session-feed.md,
  * 8.7): the photo edge to edge, up under the status bar, with a round back
  * button and the count on it, and the session's number and scale along its
- * bottom. Several photos swipe in place; a tap opens the one on screen in the
- * viewer.
+ * bottom. Several photos swipe in place, with dots over the number as on the
+ * card; a tap opens the one on screen in the viewer.
  */
 function FriendSessionPhotos({
   photos,
@@ -151,6 +152,11 @@ function FriendSessionPhotos({
           )}
           locations={SHADE_STOPS.map(({location}) => location)}
           style={StyleSheet.absoluteFill}
+        />
+        <SessionPhotoDots
+          count={photos.length}
+          current={current}
+          testID="friend-session-photo-dots"
         />
         {/* The page's label says all of this, the blackout included. */}
         <View

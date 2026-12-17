@@ -439,6 +439,35 @@ describe('the photos of a card', () => {
     expect(shownUrls()).toHaveLength(3);
   });
 
+  it('has a dot for each photo over the number, and moves the current one with the swipe', () => {
+    renderCard(
+      makeItem(
+        photosOf(photo('b', 2, 4, 3), photo('a', 1, 4, 3), photo('c', 3, 4, 3)),
+      ),
+    );
+    layOut(343);
+    // Hidden from screen readers: the count says the same.
+    const hidden = {includeHiddenElements: true};
+    const shade = within(screen.getByTestId('session-feed-photo-shade-s1'));
+    const dots = () =>
+      within(shade.getByTestId('session-feed-photo-dots-s1', hidden))
+        .getAllByTestId(/^session-photo-dot/, hidden)
+        .map(({props}) => props.testID as string);
+    expect(dots()).toEqual([
+      'session-photo-dot-current',
+      'session-photo-dot',
+      'session-photo-dot',
+    ]);
+
+    const [firstPhoto] = screen.getAllByTestId('photo');
+    fireEvent.scroll(firstPhoto, {nativeEvent: {contentOffset: {x: 686}}});
+    expect(dots()).toEqual([
+      'session-photo-dot',
+      'session-photo-dot',
+      'session-photo-dot-current',
+    ]);
+  });
+
   it('opens the one tapped in the viewer, not the page', () => {
     renderCard(makeItem(photosOf(photo('b', 2, 4, 3), photo('a', 1, 4, 3))));
     layOut(343);
@@ -472,9 +501,14 @@ describe('the photos of a card', () => {
     expect(mockViewer).toHaveBeenCalledTimes(calls);
   });
 
-  it('has no count for a single one', () => {
+  it('has no count and no dots for a single one', () => {
     renderCard(makeItem(photosOf(photo('a', 1, 4, 3))));
     expect(screen.queryByTestId('session-feed-photo-count-s1')).toBeNull();
+    expect(
+      screen.queryByTestId('session-feed-photo-dots-s1', {
+        includeHiddenElements: true,
+      }),
+    ).toBeNull();
   });
 
   // On iOS a gradient's padding moves its children down twice, and the number

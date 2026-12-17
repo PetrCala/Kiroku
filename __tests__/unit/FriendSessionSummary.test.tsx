@@ -517,6 +517,19 @@ describe('from the feed', () => {
     ]);
   });
 
+  it('has the dots over the number, as on the card', async () => {
+    await renderPage();
+
+    const hidden = {includeHiddenElements: true};
+    const dots = within(
+      screen.getByTestId('friend-session-photo-dots', hidden),
+    );
+    expect(
+      dots.getAllByTestId('session-photo-dot-current', hidden),
+    ).toHaveLength(1);
+    expect(dots.getAllByTestId('session-photo-dot', hidden)).toHaveLength(1);
+  });
+
   // On iOS a gradient's padding moves its children down twice, and the number
   // ended up below the photo. Jest lays nothing out, so this holds the gradient
   // to what's safe there: no padding, and the number beside it, not inside.

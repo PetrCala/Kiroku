@@ -1612,6 +1612,28 @@ const styles = (theme: ThemeColors) =>
       justifyContent: 'center',
     },
 
+    // The dots for several photos, centred above the number on the photo
+    // (docs/session-feed.md, 8.4). The shade grows by their height and the gap.
+    sessionPhotoDots: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      alignItems: 'center',
+      gap: 6,
+      height: 8,
+      marginBottom: 8,
+    },
+
+    sessionPhotoDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+    },
+
+    // An outer dot with more photos beyond it.
+    sessionPhotoDotSmall: {
+      transform: [{scale: 0.6}],
+    },
+
     // The shade under the number on a photo: as tall as the number and the
     // scale, and this much more to fade out in.
     sessionFeedPhotoShade: {
