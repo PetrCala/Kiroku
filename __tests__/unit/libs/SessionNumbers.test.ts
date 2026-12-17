@@ -78,23 +78,19 @@ describe('getSessionNumbers', () => {
   });
 
   it.each([
-    [0, 0, 'green'],
-    [5, 1, 'yellow'],
-    [10, 2, 'orange'],
-    [11, 3, 'red'],
-  ] as const)(
-    "puts %d units on step %d, in that step's colour",
-    (count, step, color) => {
-      const numbers = getSessionNumbers(
-        session(count > 0 ? beers(count) : {}),
-        options,
-      );
+    [0, 'green'],
+    [5, 'yellow'],
+    [10, 'orange'],
+    [11, 'red'],
+  ] as const)("gives %d units the palette's %s", (count, color) => {
+    const numbers = getSessionNumbers(
+      session(count > 0 ? beers(count) : {}),
+      options,
+    );
 
-      expect(numbers.unitsStep).toBe(step);
-      expect(numbers.unitsColor).toBe(PALETTES.classic[color]);
-      expect(numbers.isBlackout).toBe(false);
-    },
-  );
+    expect(numbers.unitsColor).toBe(PALETTES.classic[color]);
+    expect(numbers.isBlackout).toBe(false);
+  });
 
   it("gives a blackout the palette's black, whatever the units", () => {
     const numbers = getSessionNumbers(

@@ -205,7 +205,6 @@ const mockedPhotoActions = jest.mocked(SessionPhotoActions);
 
 const NUMBERS: SessionNumbers = {
   units: 4.5,
-  unitsStep: 1,
   unitsColor: '#FFDD00',
   isBlackout: false,
   isLive: false,

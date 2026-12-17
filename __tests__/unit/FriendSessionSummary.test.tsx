@@ -372,7 +372,6 @@ describe("from the friend's calendar", () => {
     // Three beers at the owner's 2 units, where the viewer would count 3.
     expect(numbers?.units).toBe(6);
     // Past the owner's orange at 5, in the owner's own red.
-    expect(numbers?.unitsStep).toBe(3);
     expect(numbers?.unitsColor).toBe('#AB1111');
     expect(mockedPreferences).toHaveBeenCalledWith(OWNER);
   });

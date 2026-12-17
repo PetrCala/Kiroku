@@ -401,7 +401,6 @@ describe('offline', () => {
 describe('a tap on a photo', () => {
   const NUMBERS: SessionNumbers = {
     units: 4,
-    unitsStep: 2,
     unitsColor: '#123456',
     isBlackout: false,
     isLive: false,
