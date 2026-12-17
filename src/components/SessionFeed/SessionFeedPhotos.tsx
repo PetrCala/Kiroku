@@ -17,6 +17,7 @@ import type {
   SessionPhotos,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import SessionPhotoDots from './SessionPhotoDots';
 import useFeedPhotos from './useFeedPhotos';
 
 /** The shapes a photo may take on a card, as width over height. */
@@ -53,7 +54,8 @@ function getShape({w, h}: SessionPhoto): number {
 
 /**
  * A card's photos over its full width, with the number on them
- * (docs/session-feed.md, 8.4). Several swipe sideways in place. The oldest one
+ * (docs/session-feed.md, 8.4). Several swipe sideways in place, with a count
+ * and dots that say so before anyone swipes. The oldest one
  * sets the height for all, from its stored size, so nothing moves when an image
  * loads or while swiping. A tap opens the one tapped in the viewer (8.8).
  */
@@ -157,6 +159,11 @@ function SessionFeedPhotos({
           )}
           locations={SHADE_STOPS.map(({location}) => location)}
           style={StyleSheet.absoluteFill}
+        />
+        <SessionPhotoDots
+          count={photos.length}
+          current={current}
+          testID={`session-feed-photo-dots-${sessionId}`}
         />
         <SessionNumberBlock
           numbers={numbers}
