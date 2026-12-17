@@ -792,7 +792,7 @@ export default {
       pink: 'Pink',
     },
     descriptions: {
-      classic: 'Bright traffic-light hues',
+      classic: 'Traffic-light hues',
       sunset: 'Warm earth tones',
       ocean: 'Calm blues and teals',
       mono: 'Shades of grey only',

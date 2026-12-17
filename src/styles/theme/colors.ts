@@ -141,15 +141,16 @@ const colors: Record<string, Color> = {
  * Consumed by `src/libs/SessionColorPalettes.ts`. The keys here are the palette ids —
  * adding a new palette = one new entry. PaletteId, PALETTE_IDS, and PALETTES all derive from this.
  *
- * "Classic" uses hex equivalents of the CSS named colors so existing users see no visual change.
+ * "Classic" is a calmer traffic-light set. Accounts made before it changed hold the old CSS named
+ * colors as hex values; `src/libs/SessionColorPalettes.ts` reads that exact set as Classic.
  * "Brand" and "pink" pull from the shared color tokens above to stay consistent with app theming.
  */
 const sessionPaletteColors = {
   classic: {
-    green: '#008000',
-    yellow: '#FFFF00',
-    orange: '#FFA500',
-    red: '#FF0000',
+    green: '#3DA35D',
+    yellow: '#FFD21F',
+    orange: '#FF9226',
+    red: '#F0443A',
     black: '#000000',
   },
   sunset: {
