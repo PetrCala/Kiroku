@@ -72,6 +72,8 @@ test.describe('home live session card', () => {
     await expect(session.liveScreen()).toBeHidden();
     await expect(card(authedPage)).toBeVisible();
     await expectTicking(cardElapsed(authedPage));
+    // The start button says so too, for when the card has scrolled away.
+    await expect(session.fabLiveDot()).toBeVisible();
     await testInfo.attach('home-live-card', {
       body: await authedPage.screenshot(),
       contentType: 'image/png',
@@ -140,6 +142,7 @@ test.describe('home live session card', () => {
     await deleted;
     await expect(homePage.screen()).toBeVisible();
     await expect(card(authedPage)).toBeHidden();
+    await expect(session.fabLiveDot()).toBeHidden();
 
     expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
       [],

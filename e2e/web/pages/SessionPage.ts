@@ -20,6 +20,11 @@ export class SessionPage {
     });
   }
 
+  // The red dot the FAB carries while a session is live.
+  fabLiveDot(): Locator {
+    return this.fab().getByTestId('floating-action-button-live-dot');
+  }
+
   // Popover items render as `MenuItem`s whose accessible name is the session
   // type title (`drinkingSession.live.title` / `.edit.title`). "Live" starts a
   // live session immediately; "Edit" creates a back-dated (past) session.

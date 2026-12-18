@@ -385,7 +385,7 @@ function HomeScreen({route}: HomeScreenProps) {
             ]}
             newButtonBottom={
               startButtonBottom +
-              (variables.componentSizeLarge -
+              (variables.floatingActionButtonSize -
                 styles.sessionFeedNewButton.height) /
                 2
             }

@@ -119,6 +119,10 @@ type Styles = Record<
       | CustomPickerStyle)
 >;
 
+// The hairline rim of the round floating button: the ink on its yellow, at
+// 14%, so it keeps an edge where what's behind it is pale or amber.
+const FLOATING_ACTION_BUTTON_RIM = 'inset 0 0 0 1px rgba(31, 35, 41, 0.14)';
+
 // The bar of drinks under a session's number (docs/session-feed.md, 8.5)
 const SESSION_SCALE_HEIGHT = 6;
 const SESSION_SCALE_GAP = 2;
@@ -1087,24 +1091,24 @@ const styles = (theme: ThemeColors) =>
 
     floatingActionButton: {
       backgroundColor: theme.appColor,
-      height: variables.componentSizeLarge,
-      width: variables.componentSizeLarge,
-      borderRadius: variables.componentSizeLarge / 2,
+      height: variables.floatingActionButtonSize,
+      width: variables.floatingActionButtonSize,
+      borderRadius: variables.floatingActionButtonSize / 2,
       alignItems: 'center',
       justifyContent: 'center',
-      // Apple-style soft drop shadow (the pre-iOS-26 tinted-button look). A
-      // `boxShadow` string is the established pattern here (see boxShadowNone)
-      // and renders on iOS, Android, and web under RN 0.81.
-      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)',
+      // The rim, then a tight shadow under a soft one. A `boxShadow` string is
+      // the established pattern here (see boxShadowNone) and renders on iOS,
+      // Android, and web under RN 0.81.
+      boxShadow: `${FLOATING_ACTION_BUTTON_RIM}, 0 1px 3px rgba(0, 0, 0, 0.2), 0 6px 16px rgba(0, 0, 0, 0.24)`,
     },
 
-    // Liquid Glass variant of the FAB (iOS 26+). No backgroundColor (the glass
-    // tintColor supplies the brand yellow) and no manual shadow — Liquid Glass
-    // draws its own adaptive shadow, so stacking one would double the depth cue.
+    // Liquid Glass variant of the FAB (iOS 26+). No backgroundColor (the fill
+    // is the tint layer below) and no manual shadow: Liquid Glass draws its own
+    // adaptive shadow, so stacking one would double the depth cue.
     floatingActionButtonGlass: {
-      height: variables.componentSizeLarge,
-      width: variables.componentSizeLarge,
-      borderRadius: variables.componentSizeLarge / 2,
+      height: variables.floatingActionButtonSize,
+      width: variables.floatingActionButtonSize,
+      borderRadius: variables.floatingActionButtonSize / 2,
       alignItems: 'center',
       justifyContent: 'center',
       overflow: 'hidden',
@@ -1114,6 +1118,8 @@ const styles = (theme: ThemeColors) =>
     // fallback button's appColor -> buttonDefaultBG interpolation.
     floatingActionButtonGlassOverlay: {
       backgroundColor: theme.buttonDefaultBG,
+      borderRadius: variables.floatingActionButtonSize / 2,
+      boxShadow: FLOATING_ACTION_BUTTON_RIM,
     },
 
     // Opaque brand fill laid behind a glass FAB's content. `glassEffectStyle`
@@ -1125,6 +1131,43 @@ const styles = (theme: ThemeColors) =>
     // brand-color background everywhere.
     floatingActionButtonGlassTint: {
       backgroundColor: theme.appColor,
+      borderRadius: variables.floatingActionButtonSize / 2,
+      boxShadow: FLOATING_ACTION_BUTTON_RIM,
+    },
+
+    // Fades in over the yellow while the button is held. It carries the rim
+    // too, since it covers the one under it.
+    floatingActionButtonPressed: {
+      backgroundColor: theme.successPressed,
+      borderRadius: variables.floatingActionButtonSize / 2,
+      boxShadow: FLOATING_ACTION_BUTTON_RIM,
+    },
+
+    // The red dot that says a session is live, on the rim at the top right. It
+    // sits in a ring of the page's colour, which parts it from the yellow.
+    floatingActionButtonLiveDotRing: {
+      position: 'absolute',
+      top: 1 - variables.floatingActionButtonLiveDotRing,
+      right: 1 - variables.floatingActionButtonLiveDotRing,
+      width:
+        variables.floatingActionButtonLiveDotSize +
+        2 * variables.floatingActionButtonLiveDotRing,
+      height:
+        variables.floatingActionButtonLiveDotSize +
+        2 * variables.floatingActionButtonLiveDotRing,
+      borderRadius:
+        variables.floatingActionButtonLiveDotSize / 2 +
+        variables.floatingActionButtonLiveDotRing,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.appBG,
+    },
+
+    floatingActionButtonLiveDot: {
+      width: variables.floatingActionButtonLiveDotSize,
+      height: variables.floatingActionButtonLiveDotSize,
+      borderRadius: variables.floatingActionButtonLiveDotSize / 2,
+      backgroundColor: theme.danger,
     },
 
     // Anchors the start-session FAB to the bottom-right of a screen. The
@@ -1658,7 +1701,7 @@ const styles = (theme: ThemeColors) =>
     sessionFeedNewButtonContainer: {
       position: 'absolute',
       left: 20,
-      right: 20 + variables.componentSizeLarge + 12,
+      right: 20 + variables.floatingActionButtonSize + 12,
       flexDirection: 'row',
     },
 
@@ -2365,7 +2408,7 @@ const styles = (theme: ThemeColors) =>
     },
 
     deletedSessionBarFloating: {
-      right: 20 + variables.componentSizeLarge + 16,
+      right: 20 + variables.floatingActionButtonSize + 16,
     },
 
     deletedSessionBarInSheet: {
@@ -3326,21 +3369,6 @@ const styles = (theme: ThemeColors) =>
       width: variables.statItemTextMaxWidth,
       flexWrap: 'wrap',
     },
-
-    startSessionPlusButton: (screenWidth: number) =>
-      ({
-        position: 'absolute',
-        left: screenWidth / 2 - variables.floatingActionButtonSize / 2,
-        bottom:
-          variables.bottomTabHeight - variables.floatingActionButtonSize / 2,
-        borderRadius: variables.floatingActionButtonSize / 2,
-        width: variables.floatingActionButtonSize,
-        height: variables.floatingActionButtonSize,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: theme.success,
-        borderWidth: 0,
-      }) satisfies ViewStyle,
 
     subscriptIcon: {
       position: 'absolute',

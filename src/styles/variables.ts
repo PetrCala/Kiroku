@@ -236,7 +236,10 @@ export default {
   numericSliderHeight: 40,
   successIndicatorSize: 20,
   successAnimationIconSize: 100,
-  floatingActionButtonSize: 70,
+  // The round button that floats over Home and the day screen.
+  floatingActionButtonSize: 56,
+  floatingActionButtonLiveDotSize: 14,
+  floatingActionButtonLiveDotRing: 2.5,
   bottomTabBarCounterSize: 20,
   calendarHeaderHeight: 50,
   qrCodeScreenSizePercentage: 0.7,
