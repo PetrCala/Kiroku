@@ -8,6 +8,8 @@ import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import intlPolyfill from '@libs/IntlPolyfill';
 import installE2EHooks from '@libs/E2EHooks';
+import * as Environment from '@libs/Environment/Environment';
+import * as FeatureFlags from '@libs/FeatureFlags';
 import {initFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import StartupMetrics from '@libs/StartupMetrics';
 import WatchBridge from '@libs/WatchBridge';
@@ -67,6 +69,14 @@ export default function () {
   // session's bootstrap completed / delivered the user record". A stale value
   // from a previous session would open those gates before `openApp` runs.
   App.resetBootstrapStateForColdLaunch();
+
+  // TestFlight and Play internal installs report the staging environment, and
+  // they read their flag defaults from `CONST.INTERNAL_BUILD_FEATURES`; the
+  // store install of the same binary doesn't. Until this answers, every
+  // install reads the store defaults. See contributingGuides/FEATURE_FLAGS.md.
+  Environment.getEnvironment().then(environment => {
+    FeatureFlags.setIsInternalBuild(environment === CONST.ENVIRONMENT.STAGING);
+  });
 
   Device.setDeviceID();
 

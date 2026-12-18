@@ -5,7 +5,8 @@
  * Remote feature-flag overrides: a boolean in the global config
  * (`config.feature_flags[FLAG]`) wins over the compile-time default in
  * `CONST.FEATURES`, so a flag can be switched off remotely as a kill switch.
- * Runs against real Onyx.
+ * Internal test installs read `CONST.INTERNAL_BUILD_FEATURES` as their
+ * default instead, and the override still wins there. Runs against real Onyx.
  */
 import {act, renderHook, waitFor} from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
@@ -49,6 +50,12 @@ beforeAll(() => {
 beforeEach(async () => {
   await act(async () => {
     await Onyx.clear();
+  });
+});
+
+afterEach(() => {
+  act(() => {
+    FeatureFlags.setIsInternalBuild(false);
   });
 });
 
@@ -97,6 +104,51 @@ describe('FeatureFlags.isEnabled', () => {
   });
 });
 
+describe('internal test installs', () => {
+  it('names only real flags', () => {
+    expect(
+      Object.keys(CONST.INTERNAL_BUILD_FEATURES).filter(
+        key => !(key in CONST.FEATURES),
+      ),
+    ).toEqual([]);
+  });
+
+  it('turns the Sessions v2 flags on by default', () => {
+    FeatureFlags.setIsInternalBuild(true);
+    expect(FeatureFlags.isEnabled('LIVE_SESSION_LOCK_SCREEN')).toBe(true);
+    expect(FeatureFlags.isEnabled('SESSION_OPS')).toBe(true);
+    expect(FeatureFlags.isEnabled('SESSIONS_V2_SCHEMA')).toBe(true);
+    expect(FeatureFlags.isEnabled('SESSION_FEED')).toBe(true);
+  });
+
+  it('keeps the store defaults until the environment check answers', () => {
+    expect(FeatureFlags.getIsInternalBuild()).toBe(false);
+    expect(FeatureFlags.isEnabled(FLAG)).toBe(CONST.FEATURES[FLAG]);
+  });
+
+  it('still lets a remote false switch a flag off (kill switch)', async () => {
+    FeatureFlags.setIsInternalBuild(true);
+    await setConfig(configWith({[FLAG]: false}));
+    expect(FeatureFlags.isEnabled(FLAG)).toBe(false);
+    expect(FeatureFlags.isEnabled(OTHER_FLAG)).toBe(true);
+  });
+
+  it('ignores an override that is not a boolean', async () => {
+    FeatureFlags.setIsInternalBuild(true);
+    const config = configWith();
+    (config as {feature_flags: unknown}).feature_flags = {[FLAG]: 'false'};
+    await setConfig(config);
+    expect(FeatureFlags.isEnabled(FLAG)).toBe(true);
+  });
+
+  it('resolves against whichever install it is told about', () => {
+    expect(FeatureFlags.resolveFeatureFlag(FLAG, undefined, true)).toBe(true);
+    expect(FeatureFlags.resolveFeatureFlag(FLAG, undefined, false)).toBe(
+      CONST.FEATURES[FLAG],
+    );
+  });
+});
+
 describe('useFeatureFlag', () => {
   it('re-renders when a remote override arrives and when it is removed', async () => {
     const {result} = renderHook(() => useFeatureFlag(FLAG));
@@ -106,6 +158,19 @@ describe('useFeatureFlag', () => {
     await waitFor(() => expect(result.current).toBe(true));
 
     await setConfig(configWith());
+    await waitFor(() => expect(result.current).toBe(false));
+  });
+
+  it('re-renders once launch finds an internal test install', async () => {
+    const {result} = renderHook(() => useFeatureFlag(FLAG));
+    await waitFor(() => expect(result.current).toBe(false));
+
+    act(() => {
+      FeatureFlags.setIsInternalBuild(true);
+    });
+    await waitFor(() => expect(result.current).toBe(true));
+
+    await setConfig(configWith({[FLAG]: false}));
     await waitFor(() => expect(result.current).toBe(false));
   });
 });
