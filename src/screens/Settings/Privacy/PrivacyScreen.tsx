@@ -4,8 +4,10 @@ import showAlert from '@components/Alert';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserDataVisibility from '@hooks/useCurrentUserDataVisibility';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
+import useFeatureFlag from '@hooks/useFeatureFlag';
 import Navigation from '@libs/Navigation/Navigation';
 import getPlatform from '@libs/getPlatform';
+import {getDefaultSessionVisibility} from '@libs/SessionVisibility';
 import CONST from '@src/CONST';
 import ScreenWrapper from '@components/ScreenWrapper';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
@@ -18,6 +20,8 @@ import Text from '@components/Text';
 import Button from '@components/Button';
 import ConfirmModal from '@components/ConfirmModal';
 import MenuItem from '@components/MenuItem';
+import SessionVisibilityChoice from '@components/SessionVisibilityChoice';
+import type {SessionVisibility} from '@src/types/onyx';
 import ROUTES from '@src/ROUTES';
 import * as Preferences from '@userActions/Preferences';
 import * as Privacy from '@userActions/Privacy';
@@ -32,6 +36,23 @@ function PrivacyScreen() {
   const preferences = useCurrentUserPreferences();
   const {auth} = useFirebase();
   const user = auth.currentUser;
+  // Who sees new sessions comes with the feed (docs/session-feed.md, 4.4).
+  const isFeedEnabled = useFeatureFlag('SESSION_FEED');
+
+  // Absent means friends, as on the server.
+  const persistedDefaultVisibility = getDefaultSessionVisibility(preferences);
+  const [pendingDefaultVisibility, setPendingDefaultVisibility] =
+    useState<SessionVisibility | null>(null);
+  // Once the stored value has caught up, it's the one to show again, so a
+  // change made on another device later still comes through.
+  if (
+    pendingDefaultVisibility !== null &&
+    pendingDefaultVisibility === persistedDefaultVisibility
+  ) {
+    setPendingDefaultVisibility(null);
+  }
+  const displayDefaultVisibility =
+    pendingDefaultVisibility ?? persistedDefaultVisibility;
 
   // Absent ⇒ enabled (legitimate-interest opt-out default).
   const persistedCrashReporting =
@@ -79,6 +100,22 @@ function PrivacyScreen() {
     // write never throws.
     setPendingHideFromAll(next);
     Privacy.setHideFromAllFriends(next);
+  };
+
+  const onChangeDefaultVisibility = (next: SessionVisibility) => {
+    if (next === displayDefaultVisibility) {
+      return;
+    }
+    // Queued and replayed offline, with the new value merged into the
+    // preferences at once, so the pending value only bridges the render.
+    setPendingDefaultVisibility(next);
+    Preferences.updatePreferences({default_session_visibility: next}).catch(
+      (error: unknown) => {
+        setPendingDefaultVisibility(null);
+        const errorMessage = error instanceof Error ? error.message : '';
+        showAlert(translate('privacyScreen.error.save'), errorMessage);
+      },
+    );
   };
 
   const onToggleCrashReporting = (next: boolean) => {
@@ -193,6 +230,24 @@ function PrivacyScreen() {
           isCentralPane
           childrenStyles={styles.pt3}>
           <View style={styles.sectionMenuItemTopDescription}>
+            {isFeedEnabled ? (
+              <View style={styles.mb5}>
+                <Text style={[styles.textNormal, styles.textStrong]}>
+                  {translate('sessionVisibilityChoice.question')}
+                </Text>
+                <Text style={[styles.textMicroSupporting, styles.mt1]}>
+                  {translate('privacyScreen.newSessionVisibility.description')}
+                </Text>
+                <SessionVisibilityChoice
+                  value={displayDefaultVisibility}
+                  onChange={onChangeDefaultVisibility}
+                  accessibilityLabel={translate(
+                    'sessionVisibilityChoice.question',
+                  )}
+                  style={styles.mt3}
+                />
+              </View>
+            ) : null}
             <View
               style={[
                 styles.flexRow,

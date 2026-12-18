@@ -6,6 +6,7 @@ import SessionPhotoGallery from '@components/SessionPhotoGallery';
 import Switch from '@components/Switch';
 import Text from '@components/Text';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
+import useFeatureFlag from '@hooks/useFeatureFlag';
 import useLocalize from '@hooks/useLocalize';
 import useSingleExecution from '@hooks/useSingleExecution';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -51,8 +52,8 @@ type LinkRow = {
 
 /**
  * The session screen's second tab: everything about a session that is not a
- * drink. Its photos, note, day and times, who can see it, whether it ended in
- * a blackout, and the way to throw it away. Photos sit here and never on the
+ * drink. Its photos, caption, note, day and times, who can see it, whether it
+ * ended in a blackout, and the way to throw it away. Photos sit here and never on the
  * first tab, which keeps all its room for logging drinks.
  *
  * These are set once or twice a session at most, while drinks are logged all
@@ -75,18 +76,29 @@ function SessionDetailsTab({
   // The photos come from the stored session, never from `session`: that is an
   // editing buffer, and a photo is written to the stored copy alone.
   const storedSession = useCurrentUserDrinkingSessions()?.[sessionId];
+  // The caption is what friends read on the session's card, so it comes with
+  // the feed (docs/session-feed.md, 4.3).
+  const isFeedEnabled = useFeatureFlag('SESSION_FEED');
 
   const routeBackToThisScreen: Route = session.ongoing
     ? ROUTES.DRINKING_SESSION_LIVE.getRoute(sessionId)
     : ROUTES.DRINKING_SESSION_EDIT.getRoute(sessionId);
 
-  const linkRows: LinkRow[] = [
-    {
-      translationKey: 'liveSessionScreen.note',
-      value: session.note ?? '',
-      route: ROUTES.DRINKING_SESSION_SESSION_NOTE_SCREEN.getRoute(sessionId),
-    },
-  ];
+  const linkRows: LinkRow[] = [];
+  // Right under the photos: the two are what friends see of the night. The
+  // note, which they never see, follows.
+  if (isFeedEnabled) {
+    linkRows.push({
+      translationKey: 'liveSessionScreen.caption',
+      value: session.caption ?? '',
+      route: ROUTES.DRINKING_SESSION_SESSION_CAPTION_SCREEN.getRoute(sessionId),
+    });
+  }
+  linkRows.push({
+    translationKey: 'liveSessionScreen.note',
+    value: session.note ?? '',
+    route: ROUTES.DRINKING_SESSION_SESSION_NOTE_SCREEN.getRoute(sessionId),
+  });
   if (shouldAllowDateChange) {
     linkRows.push({
       translationKey: 'common.date',

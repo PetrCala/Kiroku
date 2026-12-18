@@ -104,6 +104,17 @@ type Preferences = {
    *  falls back to the global `config.auto_close_default_hours`. Written by
    *  kiroku-api, read-only here. */
   auto_close_sessions_after_hours?: number | 'never';
+
+  /** Who a NEW session is visible to when it starts (feed spec 4.4). Absent
+   *  means `friends`. The app stamps it on the sessions it creates, and the
+   *  server applies it to a new session that arrives without a visibility
+   *  (older app versions, the watch). Never changes an existing session. */
+  default_session_visibility?: DeepValueOf<typeof CONST.SESSION.VISIBILITY>;
+
+  /** When the user went past the one-time screen that introduces the Home
+   *  feed (ms since the epoch). Stored per account, so the screen shows once
+   *  per person and not once per device. Absent means not seen yet. */
+  feed_intro_seen_at?: number;
 };
 
 /** A collection of preferences of multiple users */

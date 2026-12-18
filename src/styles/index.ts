@@ -1716,6 +1716,104 @@ const styles = (theme: ThemeColors) =>
       paddingBottom: 12,
     },
 
+    // The two answers to "who sees your new sessions?" (docs/session-feed.md,
+    // 8.10): the one-time screen before the feed and Settings > Privacy.
+    sessionVisibilityChoices: {
+      gap: 8,
+    },
+
+    sessionVisibilityChoice: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      minHeight: 64,
+      paddingVertical: 10,
+      paddingHorizontal: 16,
+      borderRadius: 12,
+      borderWidth: 2,
+      borderColor: theme.border,
+      backgroundColor: theme.cardBG,
+    },
+
+    sessionVisibilityChoiceRing: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 2,
+      borderColor: theme.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    // The outline of the chosen answer and its ring.
+    sessionVisibilityChoiceChosen: {
+      borderColor: theme.text,
+    },
+
+    sessionVisibilityChoiceDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: theme.appColor,
+    },
+
+    sessionVisibilityChoiceTitle: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      color: theme.text,
+      fontSize: variables.fontSizeNormal,
+      lineHeight: variables.lineHeightXLarge,
+    },
+
+    // The one-time screen before the feed first shows (8.10). The preview is
+    // a strip of the Home feed: a real card at 60% on a sheet of the screen's
+    // own colour, cut off at the bottom.
+    // The screen itself is the app's width: the frame on a desktop browser.
+    feedIntroScreen: {
+      flex: 1,
+      width: '100%',
+      alignSelf: 'center',
+      backgroundColor: theme.appBG,
+    },
+
+    feedIntroPreview: {
+      height: 238,
+      overflow: 'hidden',
+      backgroundColor: theme.cardBG,
+    },
+
+    feedIntroPreviewSheet: {
+      position: 'absolute',
+      top: 20,
+      left: 0,
+      right: 0,
+      paddingTop: 12,
+      paddingHorizontal: 16,
+      paddingBottom: 60,
+      borderRadius: 24,
+      backgroundColor: theme.appBG,
+      boxShadow: '0 8px 32px rgba(0, 0, 0, 0.12)',
+      transform: [{scale: 0.6}],
+      transformOrigin: 'top center',
+    },
+
+    feedIntroBody: {
+      paddingTop: 20,
+      paddingHorizontal: 20,
+      paddingBottom: 8,
+    },
+
+    feedIntroText: {
+      color: theme.textSupporting,
+      fontSize: variables.fontSizeNormal,
+      lineHeight: variables.lineHeightXLarge,
+    },
+
+    feedIntroFooter: {
+      paddingTop: 16,
+      paddingHorizontal: 20,
+      gap: 12,
+    },
+
     // The header pads its right-hand group for buttons narrower than these.
     sessionSummaryActions: {
       flexDirection: 'row',
