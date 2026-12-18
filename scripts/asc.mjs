@@ -2064,8 +2064,7 @@ async function cmdDistribute(appId) {
     L('\nDRY RUN. Pass --yes to assign the build.');
     return;
   }
-  const timeoutS = Number(OPTS.timeout) || DEFAULT_ASSIGN_TIMEOUT_S;
-  const deadline = Date.now() + timeoutS * 1000;
+  const deadline = assignDeadline();
   for (const {group} of todo) {
     await assignBuildToGroup(group, build, deadline);
     L(`Assigned ${build.attributes.version} to "${group.attributes.name}" ✓`);
@@ -2116,6 +2115,11 @@ const DEFAULT_ASSIGN_TIMEOUT_S = 300;
 // Past the first few minutes a wait is a long one; poll it less often.
 const ASSIGN_SLOW_POLL_AFTER_MS = 300_000;
 const ASSIGN_SLOW_POLL_INTERVAL_MS = 60_000;
+
+function assignDeadline() {
+  const timeoutS = Number(OPTS.timeout) || DEFAULT_ASSIGN_TIMEOUT_S;
+  return Date.now() + timeoutS * 1000;
+}
 
 // TestFlight's own word on the build, logged while the group refuses it. Not
 // waited on: whether it moves in step with the 404 is not known yet, and these
