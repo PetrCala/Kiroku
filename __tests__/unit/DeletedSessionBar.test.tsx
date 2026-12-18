@@ -145,9 +145,9 @@ describe('FloatingDeletedSessionBar', () => {
 
   it('floats above the tabs, and above the home indicator elsewhere', () => {
     show(tabs);
-    expect(bottom()).toBe(72 + 16 + 4);
+    expect(bottom()).toBe(72 + 16 + 6);
     goTo({name: SCREENS.DAY_OVERVIEW.ROOT});
-    expect(bottom()).toBe(34 + 20 + 4);
+    expect(bottom()).toBe(34 + 20 + 6);
   });
 
   it('keeps out of the screens drinks are logged on', () => {

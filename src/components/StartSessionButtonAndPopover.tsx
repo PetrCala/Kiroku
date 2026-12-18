@@ -339,6 +339,7 @@ function StartSessionButtonAndPopover(
         accessibilityLabel={translate('startSession.newSessionExplained')}
         role={CONST.ROLE.BUTTON}
         isActive={isCreateMenuActive}
+        isLive={!!ongoingSessionData?.ongoing}
         ref={fabRef}
         onPress={toggleCreateMenu}
       />

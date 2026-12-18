@@ -12,8 +12,8 @@ type Place = 'overTabs' | 'overScreen' | 'none';
  *  bottom of its screen. */
 const START_BUTTON_GAP = 16;
 const ADD_BUTTON_GAP = 20;
-/** The bar is 44 high and those are 52, so this levels their middles. */
-const LEVEL_WITH_BUTTON = (variables.componentSizeLarge - 44) / 2;
+/** The bar is 44 high and those are 56, so this levels their middles. */
+const LEVEL_WITH_BUTTON = (variables.floatingActionButtonSize - 44) / 2;
 
 /**
  * Where there's room for the bar on the screen that's on top.

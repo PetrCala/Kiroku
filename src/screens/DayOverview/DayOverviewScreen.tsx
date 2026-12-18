@@ -201,9 +201,9 @@ function DayOverviewScreen({route}: DayOverviewScreenProps) {
             style={[styles.floatingActionButton, internalStyles.fab]}>
             <Icon
               src={KirokuIcons.Plus}
-              fill={theme.textLight}
-              width={variables.iconSizeNormal}
-              height={variables.iconSizeNormal}
+              fill={theme.textOnBrand}
+              width={variables.iconSizeLarge}
+              height={variables.iconSizeLarge}
             />
           </PressableWithFeedback>
         )}
