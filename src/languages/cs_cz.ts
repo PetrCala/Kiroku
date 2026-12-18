@@ -1794,8 +1794,7 @@ export default {
   sessionCaptionScreen: {
     title: 'Popisek relace',
     label: 'Popisek',
-    description:
-      'Přátelé ho uvidí u relace na své domovské obrazovce. Poznámka zůstane jen vám.',
+    description: 'Přátelé ho uvidí u relace na své domovské obrazovce.',
     privateSession: 'Tato relace je soukromá, takže ho zatím vidíte jen vy.',
   },
   sessionVisibilityChoice: {

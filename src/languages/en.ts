@@ -1795,8 +1795,7 @@ export default {
   sessionCaptionScreen: {
     title: 'Session caption',
     label: 'Caption',
-    description:
-      'Friends see this with the session on their Home screen. The note stays with you.',
+    description: 'Friends see this with the session on their Home screen.',
     privateSession: 'This session is private, so only you see it for now.',
   },
   // Who sees new sessions: the one-time screen before the feed, and Settings.
