@@ -492,6 +492,40 @@ jobs:
         with:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
+  # A staging build reaches testers only once it is in a beta group. This used to
+  # be the last step of `fastlane ios beta`, but App Store Connect can refuse a
+  # build it already lists as VALID (404 "There is no resource of type 'builds'")
+  # for over an hour, and each time that failed the lane, the Run Fastlane retry
+  # rebuilt and re-uploaded the app only to hit the same 404. Here the wait costs
+  # an Ubuntu runner, and if it runs out, re-running this job alone finishes the
+  # deploy. Production skips it: that lane promotes a build TestFlight already has.
+  iOSTestFlightGroup:
+    name: Add the iOS build to the TestFlight group
+    runs-on: ubuntu-latest
+    needs: iOS
+    if: ${{ !inputs.SHOULD_DEPLOY_PRODUCTION }}
+    # Above the script's own 90-minute --timeout, so the script reports the
+    # failure rather than the runner cutting it off.
+    timeout-minutes: 100
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Setup Node runtime
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Decrypt App Store Connect API key
+        run: cd ios && gpg --quiet --batch --yes --decrypt --passphrase="$LARGE_SECRET_PASSPHRASE" --output ios-fastlane-json-key.json ios-fastlane-json-key.json.gpg
+        env:
+          LARGE_SECRET_PASSPHRASE: ${{ secrets.LARGE_SECRET_PASSPHRASE }}
+
+      - name: Add the build to Kiroku Internal Beta Testers
+        env:
+          APP_VERSION: ${{ inputs.APP_VERSION }}
+        run: node scripts/asc.mjs distribute --build "${APP_VERSION//-/.}" --groups 'Kiroku Internal Beta Testers' --timeout 5400 --yes
+
   copyProductionReleaseAssets:
     name: Copy staging assets to production release
     runs-on: ubuntu-latest
@@ -530,8 +564,8 @@ jobs:
   postDiscordMessageOnFailure:
     name: Post a Discord message when any platform fails to build or deploy
     runs-on: ubuntu-latest
-    if: ${{ !cancelled() && (needs.android.result == 'failure' || needs.iOS.result == 'failure' || needs.copyProductionReleaseAssets.result == 'failure') }}
-    needs: [android, iOS, copyProductionReleaseAssets]
+    if: ${{ !cancelled() && (needs.android.result == 'failure' || needs.iOS.result == 'failure' || needs.iOSTestFlightGroup.result == 'failure' || needs.copyProductionReleaseAssets.result == 'failure') }}
+    needs: [android, iOS, iOSTestFlightGroup, copyProductionReleaseAssets]
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -544,8 +578,8 @@ jobs:
   postDiscordMessageOnSuccess:
     name: Post a Discord message when all platforms deploy successfully
     runs-on: ubuntu-latest
-    if: ${{ !cancelled() && needs.android.result == 'success' && needs.iOS.result == 'success' && (needs.copyProductionReleaseAssets.result == 'success' || needs.copyProductionReleaseAssets.result == 'skipped') }}
-    needs: [android, iOS, copyProductionReleaseAssets]
+    if: ${{ !cancelled() && needs.android.result == 'success' && needs.iOS.result == 'success' && (needs.iOSTestFlightGroup.result == 'success' || needs.iOSTestFlightGroup.result == 'skipped') && (needs.copyProductionReleaseAssets.result == 'success' || needs.copyProductionReleaseAssets.result == 'skipped') }}
+    needs: [android, iOS, iOSTestFlightGroup, copyProductionReleaseAssets]
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -609,7 +643,7 @@ jobs:
     name: Post a GitHub comment when platforms are done building and deploying
     runs-on: ubuntu-latest
     if: ${{ !cancelled() }}
-    needs: [android, iOS]
+    needs: [android, iOS, iOSTestFlightGroup]
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -633,4 +667,6 @@ jobs:
           DEPLOY_VERSION: ${{ inputs.RELEASE_TAG }}
           GITHUB_TOKEN: ${{ secrets.KIROKU_ADMIN_TOKEN }}
           ANDROID: ${{ needs.android.result }}
-          IOS: ${{ needs.iOS.result }}
+          # A staging build outside the beta group reaches no tester, so it
+          # does not count as deployed.
+          IOS: ${{ needs.iOSTestFlightGroup.result == 'failure' && 'failure' || needs.iOS.result }}
