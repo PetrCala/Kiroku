@@ -138,6 +138,20 @@ const CONST = {
     // and the windowed app open it rides on ship regardless.
     SESSION_FEED: false,
   },
+  // Defaults that replace `FEATURES` on internal test installs: TestFlight and
+  // the Play internal track, which `getEnvironment()` reports as staging. The
+  // store install of the same binary keeps `FEATURES`, and a remote override
+  // still wins over both, so `false` in `config/feature_flags` stays the kill
+  // switch for testers too. Keys must be `FEATURES` keys. See
+  // contributingGuides/FEATURE_FLAGS.md.
+  INTERNAL_BUILD_FEATURES: {
+    // The whole Sessions v2 revamp, so testers use it on production data
+    // before it reaches the stores.
+    LIVE_SESSION_LOCK_SCREEN: true,
+    SESSION_OPS: true,
+    SESSIONS_V2_SCHEMA: true,
+    SESSION_FEED: true,
+  },
   // Session op types (Sessions v2 RFC §5.1). Mirrors kiroku-api
   // `lib/sessions/ops.ts`, which rejects anything else.
   SESSION_OP: {

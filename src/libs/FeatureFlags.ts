@@ -22,33 +22,74 @@ Onyx.connectWithoutView({
  */
 const devOverrides: Partial<Record<FeatureFlag, boolean>> = {};
 
+const internalBuildDefaults: Partial<Record<FeatureFlag, boolean>> =
+  CONST.INTERNAL_BUILD_FEATURES;
+
 /**
- * Resolve a flag against a set of remote overrides. A boolean override wins;
- * anything else (absent, `null`, a string) falls back to the compile-time
- * default in `CONST.FEATURES`.
+ * Whether this install is an internal test build (TestFlight, the Play
+ * internal track). `src/setup` sets it once the environment check answers, so
+ * until then every install reads the store defaults. It is set from outside
+ * because the check would pull `betaChecker` (and on Android Onyx and
+ * `actions/AppUpdate`) into every module that reads a flag.
+ */
+let isInternalBuild = false;
+const internalBuildListeners = new Set<() => void>();
+
+function setIsInternalBuild(value: boolean) {
+  if (value === isInternalBuild) {
+    return;
+  }
+  isInternalBuild = value;
+  internalBuildListeners.forEach(listener => listener());
+}
+
+/** `useSyncExternalStore` snapshot for `useFeatureFlag`. */
+function getIsInternalBuild(): boolean {
+  return isInternalBuild;
+}
+
+/** `useSyncExternalStore` subscription for `useFeatureFlag`. */
+function subscribeToInternalBuild(listener: () => void): () => void {
+  internalBuildListeners.add(listener);
+  return () => {
+    internalBuildListeners.delete(listener);
+  };
+}
+
+/**
+ * Resolve a flag. A boolean remote override wins; anything else (absent,
+ * `null`, a string) falls back to the build's default: the internal one in
+ * `CONST.INTERNAL_BUILD_FEATURES` on an internal test install when it names
+ * the flag, otherwise the compile-time default in `CONST.FEATURES`.
  */
 function resolveFeatureFlag(
   flag: FeatureFlag,
   overrides: FeatureFlagOverrides | undefined,
+  isInternal: boolean,
 ): boolean {
   const override = overrides?.[flag];
-  return typeof override === 'boolean'
-    ? override
-    : Boolean(CONST.FEATURES[flag]);
+  if (typeof override === 'boolean') {
+    return override;
+  }
+  const internalDefault = isInternal ? internalBuildDefaults[flag] : undefined;
+  return internalDefault ?? Boolean(CONST.FEATURES[flag]);
 }
 
 /**
  * Single accessor for feature flags. A dev-only e2e override wins, then a
  * server override (`config/feature_flags/<FLAG>`) is checked, so a flag can be
  * switched off remotely as a kill switch without a release; otherwise the
- * compile-time default in `CONST.FEATURES` applies. See
+ * build's default applies (see `resolveFeatureFlag`). See
  * contributingGuides/FEATURE_FLAGS.md.
  *
  * This doesn't re-render anything when an override changes. Components that
  * should react to a kill switch right away use `useFeatureFlag`.
  */
 function isEnabled(flag: FeatureFlag): boolean {
-  return devOverrides[flag] ?? resolveFeatureFlag(flag, remoteOverrides);
+  return (
+    devOverrides[flag] ??
+    resolveFeatureFlag(flag, remoteOverrides, isInternalBuild)
+  );
 }
 
 /**
@@ -67,5 +108,12 @@ function setDevOverride(flag: FeatureFlag, value: boolean | undefined) {
   devOverrides[flag] = value;
 }
 
-export {isEnabled, resolveFeatureFlag, setDevOverride};
+export {
+  getIsInternalBuild,
+  isEnabled,
+  resolveFeatureFlag,
+  setDevOverride,
+  setIsInternalBuild,
+  subscribeToInternalBuild,
+};
 export type {FeatureFlag};
