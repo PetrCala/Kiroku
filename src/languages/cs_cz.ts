@@ -696,6 +696,10 @@ export default {
       description:
         'Když je zapnuto, žádný přítel neuvidí vaše alkoholové relace.',
     },
+    newSessionVisibility: {
+      description:
+        'Relace, které už máte, se nezmění. Kdo uvidí jednotlivou relaci, můžete i tak změnit v jejích podrobnostech.',
+    },
     diagnosticsSection: {
       title: 'Diagnostika',
     },
@@ -1684,6 +1688,7 @@ export default {
     sessionOn: 'Relace dne',
     blackout: 'Blackout',
     blackoutSwitchLabel: 'Označuje, zda vaše relace skončila blackoutem.',
+    caption: 'Popisek',
     note: 'Poznámka',
     private: 'Soukromá',
     privateDescription: 'Tuto relaci vidíte jen vy.',
@@ -1784,6 +1789,34 @@ export default {
       load: 'Nepodařilo se načíst podrobnosti této relace.',
       generic: 'Nepodařilo se upravit poznámku k relaci.',
       noteTooLongError: 'Vaše poznámka je příliš dlouhá.',
+    },
+  },
+  sessionCaptionScreen: {
+    title: 'Popisek relace',
+    label: 'Popisek',
+    description:
+      'Přátelé ho uvidí u relace na své domovské obrazovce. Poznámka zůstane jen vám.',
+    privateSession: 'Tato relace je soukromá, takže ho zatím vidíte jen vy.',
+  },
+  sessionVisibilityChoice: {
+    question: 'Kdo uvidí vaše nové relace?',
+    friends: {
+      title: 'Přátelé',
+      description: 'Každá nová relace se ukáže přátelům',
+    },
+    private: {
+      title: 'Jen vy',
+      description: 'Nové relace budou soukromé',
+    },
+  },
+  feedIntro: {
+    title: 'Přátelé uvidí vaše relace a vy zase jejich',
+    text: 'Najdete je na domovské obrazovce hned pod kalendářem. Přátelé uvidí jednotky, drinky, fotografie a popisek, ve stejných barvách jako v kalendáři. Poznámky zůstanou jen vám.',
+    footer:
+      'Relace, které už máte, se nezmění. Volbu můžete upravit v Nastavení nebo u jednotlivé relace.',
+    sample: {
+      friendName: 'Marek',
+      caption: 'Pokec po práci',
     },
   },
   sessionTimezoneScreen: {

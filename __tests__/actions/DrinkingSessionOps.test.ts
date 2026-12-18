@@ -829,6 +829,41 @@ describe('renaming and visibility (the W3 call sites)', () => {
     expect(sentSessionUpserts()).toHaveLength(0);
   });
 
+  it('sets a caption on a live session with a set_caption op', async () => {
+    await seedLiveSession();
+    DS.updateCaption(liveSession(), '  Catching up after work  ');
+    await waitFor(() => sentOps().length === 1);
+
+    expect(sentOps().at(0)).toMatchObject({
+      type: CONST.SESSION_OP.TYPE.SET_CAPTION,
+      payload: {caption: 'Catching up after work'},
+    });
+    expect(sentSessionUpserts()).toHaveLength(0);
+    expect((await readBuffer())?.caption).toBe('Catching up after work');
+  });
+
+  it('clears a caption with an empty set_caption', async () => {
+    const captioned = liveSession({caption: 'Old'});
+    await seedLiveSession(captioned);
+    DS.updateCaption(captioned, '   ');
+    await waitFor(() => sentOps().length === 1);
+
+    expect(sentOps().at(0)).toMatchObject({
+      type: CONST.SESSION_OP.TYPE.SET_CAPTION,
+      payload: {caption: ''},
+    });
+  });
+
+  it('writes nothing when the caption is the one the session has', async () => {
+    const captioned = liveSession({caption: 'Same'});
+    await seedLiveSession(captioned);
+    DS.updateCaption(captioned, 'Same ');
+    await settle();
+
+    expect(sentOps()).toHaveLength(0);
+    expect(sentSessionUpserts()).toHaveLength(0);
+  });
+
   it('sets visibility on a live session with a set_visibility op', async () => {
     await seedLiveSession();
     DS.updateSessionVisibility(

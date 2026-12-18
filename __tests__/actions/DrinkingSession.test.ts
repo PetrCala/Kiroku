@@ -1057,6 +1057,29 @@ describe('Sessions v2 schema flag', () => {
     expect(started?.entries).toBeUndefined();
   });
 
+  it("starts a schema 2 session private when that's the user's default", async () => {
+    mockedIsEnabled.mockImplementation(flag => flag === 'SESSIONS_V2_SCHEMA');
+    driveOnyx(ONYXKEYS.PREFERENCES, {
+      default_session_visibility: CONST.SESSION.VISIBILITY.PRIVATE,
+    });
+    try {
+      await DS.startLiveDrinkingSession(user, 'Europe/Prague');
+      expect(sessionOf(liveUpdateCalls()[0])?.visibility).toBe(
+        CONST.SESSION.VISIBILITY.PRIVATE,
+      );
+
+      const edited = await DS.getNewSessionToEdit(
+        user,
+        new Date(1_700_000_000_000),
+        'Europe/Prague',
+        false,
+      );
+      expect(edited.visibility).toBe(CONST.SESSION.VISIBILITY.PRIVATE);
+    } finally {
+      driveOnyx(ONYXKEYS.PREFERENCES, undefined);
+    }
+  });
+
   it('creates a schema 2 edit session when on', async () => {
     mockedIsEnabled.mockImplementation(flag => flag === 'SESSIONS_V2_SCHEMA');
     const session = await DS.getNewSessionToEdit(

@@ -6,6 +6,7 @@ import type {
   DrinksToUnits,
   DrinksTimestamp,
   OngoingSessionSync,
+  Preferences,
   SessionEntrySource,
   SessionVisibility,
   SessionWriteAckList,
@@ -26,6 +27,7 @@ import {
   buildRenameOp,
   buildSessionDiffOps,
   buildSetBlackoutOp,
+  buildSetCaptionOp,
   buildSetNoteOp,
   buildSetVisibilityOp,
 } from '@libs/SessionOpBuilders';
@@ -34,6 +36,7 @@ import type {
   SessionDiffOptions,
   SessionPatch,
 } from '@libs/SessionOpBuilders';
+import {getDefaultSessionVisibility} from '@libs/SessionVisibility';
 import * as SessionWindow from '@libs/SessionWindow';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
@@ -240,6 +243,17 @@ Onyx.connect({
   key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
   callback: value => {
     cachedSessions = value ?? undefined;
+  },
+});
+
+// The user's own preferences, for the visibility a new session starts with
+// (`withSchemaV2Meta`). Read when a session is created, outside React.
+let preferences: Preferences | undefined;
+// eslint-disable-next-line rulesdir/no-onyx-connect -- module-scope action-layer wiring; creating a session needs this synchronously and has no React context to hang a useOnyx on, same as the connections above
+Onyx.connect({
+  key: ONYXKEYS.PREFERENCES,
+  callback: value => {
+    preferences = value ?? undefined;
   },
 });
 
@@ -842,7 +856,10 @@ function shouldWriteSchemaV2(): boolean {
 
 /**
  * The Sessions v2 meta a new session starts with (RFC §4.2): the schema
- * marker and `friends` visibility. Applied only when the flag is on.
+ * marker and the user's default visibility, `friends` unless they chose
+ * otherwise (feed spec 4.4). Applied only when the flag is on. Without it the
+ * session goes out with no visibility, and the server applies the same
+ * default.
  *
  * It starts without a `name`. The default name is worked out wherever the
  * session is shown (`getSessionDisplayName`, RFC §15), and `name` holds only
@@ -855,7 +872,7 @@ function withSchemaV2Meta(session: DrinkingSession): DrinkingSession {
   return {
     ...session,
     schema_version: CONST.SESSION.SCHEMA_VERSION,
-    visibility: CONST.SESSION.VISIBILITY.FRIENDS,
+    visibility: getDefaultSessionVisibility(preferences),
   };
 }
 
@@ -1848,6 +1865,44 @@ function updateNote(
 }
 
 /**
+ * Set the caption of a session open in the live or edit buffer: the public
+ * text friends read on its card (feed spec 4.3), unlike the note, which
+ * nobody else sees. Same path as {@link updateNote}: a live session sends the
+ * op now, an edited one keeps it in the buffer and its save sends it.
+ *
+ * The empty string clears the caption. It stays in the buffer as `''` rather
+ * than being dropped, so a whole-session save of a legacy session still tells
+ * the server to clear it.
+ */
+function updateCaption(
+  session: DrinkingSession | undefined,
+  newCaption: string,
+): void {
+  const onyxKey = DSUtils.getDrinkingSessionOnyxKey(session?.id);
+  if (!onyxKey) {
+    return;
+  }
+  const caption = newCaption.trim();
+  const current = DSUtils.getDrinkingSessionData(session?.id) ?? session;
+  if (caption === (current?.caption ?? '')) {
+    return;
+  }
+  if (current) {
+    DSUtils.setLocalSessionCache(onyxKey, {...current, caption});
+  }
+  if (
+    onyxKey === ONYXKEYS.ONGOING_SESSION_DATA &&
+    sendLiveMetaOp(current, buildSetCaptionOp(current?.caption, caption))
+  ) {
+    return;
+  }
+  Onyx.merge(onyxKey, {caption});
+  if (onyxKey === ONYXKEYS.ONGOING_SESSION_DATA) {
+    recordLiveSessionEdit(current?.id ?? session?.id);
+  }
+}
+
+/**
  * Send one meta op for a session that is NOT open in a buffer: renamed or made
  * private from its summary, where there is nothing left to save it. Returns
  * whether it did, so the caller falls through to the whole-session write for a
@@ -2339,6 +2394,7 @@ export {
   syncLocalLiveSessionData,
   updateBlackout,
   updateDrinks,
+  updateCaption,
   updateNote,
   updateSessionName,
   updateSessionVisibility,

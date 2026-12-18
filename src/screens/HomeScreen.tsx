@@ -50,6 +50,8 @@ import NoSessionsInfo from '@components/NoSessionsInfo';
 import useNetwork from '@hooks/useNetwork';
 import useBottomTabBarHeight from '@hooks/useBottomTabBarHeight';
 import SessionFeed from '@components/SessionFeed';
+import FeedIntro from '@components/FeedIntro';
+import getFeedIntroState from '@components/FeedIntro/getFeedIntroState';
 import useFeatureFlag from '@hooks/useFeatureFlag';
 import HomeHeaderSkeleton from './HomeScreenSkeleton';
 import getHomeContentState from './getHomeContentState';
@@ -113,6 +115,12 @@ function HomeScreen({route}: HomeScreenProps) {
   // The session feed below the calendar (RFC §10). Read as a hook so the
   // remote kill switch takes Home back to the plain scroll without a restart.
   const isFeedEnabled = useFeatureFlag('SESSION_FEED');
+  // The feed waits for its one-time screen (docs/session-feed.md, 8.10), which
+  // comes up over Home for a user who hasn't been past it yet.
+  const {isFeedShown, isFeedIntroDue} = getFeedIntroState(
+    isFeedEnabled,
+    preferences,
+  );
 
   // The calendar's visible month: the last-viewed day from an enlarged calendar
   // / day-overview scroll when present, otherwise the locally-navigated month.
@@ -206,6 +214,8 @@ function HomeScreen({route}: HomeScreenProps) {
   // can leave `userData` truthy while `profile` is still undefined. Gating the
   // header on the profile keeps it from rendering against profile-less data.
   const isUserDataReady = !!userData?.profile;
+  const isFeedIntroVisible =
+    isFeedIntroDue && isFocused && isUserDataReady && !loadingText;
   // `preferences` / `drinkingSessionData` are undefined only until `app/open`
   // delivers the snapshot (or a warm cache hydrates). While they're unresolved
   // we show skeletons online, or an offline "can't load" notice when offline
@@ -222,7 +232,7 @@ function HomeScreen({route}: HomeScreenProps) {
     if (contentState === 'loading') {
       return (
         <>
-          {!isFeedEnabled && <HomeBannerSkeleton />}
+          {!isFeedShown && <HomeBannerSkeleton />}
           <MonthlyOverviewCardSkeleton />
           <SessionsCalendarCompactSkeleton />
         </>
@@ -294,7 +304,7 @@ function HomeScreen({route}: HomeScreenProps) {
     if (isSessionOngoing) {
       return <LiveSessionCard />;
     }
-    if (lastSession && !isFeedEnabled) {
+    if (lastSession && !isFeedShown) {
       return (
         <HomeBanner
           tone="neutral"
@@ -355,7 +365,7 @@ function HomeScreen({route}: HomeScreenProps) {
         ) : (
           <HomeHeaderSkeleton />
         )}
-        {isFeedEnabled ? (
+        {isFeedShown ? (
           // Decision 15: the live card, then the calendar, then the feed. The
           // feed is the scroll container and everything above it is its
           // header, so a long history virtualises instead of stacking views.
@@ -412,6 +422,16 @@ function HomeScreen({route}: HomeScreenProps) {
       {!!loadingText && (
         <FullScreenLoadingIndicator loadingText={loadingText} />
       )}
+      {/* Mounted with the flag, so that Continue can slide it away. Up only
+          while Home is in front and has something to show behind it. */}
+      {isFeedEnabled ? (
+        <FeedIntro
+          isVisible={isFeedIntroVisible}
+          userID={user.uid}
+          profile={userData?.profile}
+          preferences={preferences}
+        />
+      ) : null}
     </>
   );
 }

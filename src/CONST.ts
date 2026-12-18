@@ -157,6 +157,7 @@ const CONST = {
       DECLINE_ENTRY: 'decline_entry',
       CLAIM_ENTRY: 'claim_entry',
       SET_NOTE: 'set_note',
+      SET_CAPTION: 'set_caption',
       SET_BLACKOUT: 'set_blackout',
       SET_VISIBILITY: 'set_visibility',
       RENAME: 'rename',
@@ -430,6 +431,9 @@ const CONST = {
   TITLE_CHARACTER_LIMIT: 100,
   DESCRIPTION_LIMIT: 1000,
   SESSION_NAME_CHARACTER_LIMIT: 80,
+  // What friends read on a session's feed card. The server refuses anything
+  // longer (kiroku-api, feed spec 4.3).
+  SESSION_CAPTION_CHARACTER_LIMIT: 300,
 
   // Default window for the initial Firebase RTDB fetch of a user's drinking
   // sessions. The home calendar starts by streaming only the last N months

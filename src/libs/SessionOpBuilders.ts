@@ -29,7 +29,8 @@ import type {SessionOpPayload, SessionOpType} from './API/parameters';
 
 const {START, END, SET_TIMES, ADD_ENTRY, EDIT_ENTRY, DELETE_ENTRY} =
   CONST.SESSION_OP.TYPE;
-const {SET_NOTE, SET_BLACKOUT, SET_VISIBILITY, RENAME} = CONST.SESSION_OP.TYPE;
+const {SET_NOTE, SET_CAPTION, SET_BLACKOUT, SET_VISIBILITY, RENAME} =
+  CONST.SESSION_OP.TYPE;
 
 /** A patch merged into a session's local copy. Nested `null` deletes a key. */
 type SessionPatch = Record<string, unknown>;
@@ -208,6 +209,10 @@ function buildStartOp(session: DrinkingSession): PendingSessionOp {
   if (session.note !== undefined) {
     payload.note = session.note;
   }
+  // An empty caption is no caption, and the server drops it from a `start`.
+  if (session.caption) {
+    payload.caption = session.caption;
+  }
   if (session.blackout !== undefined) {
     payload.blackout = session.blackout;
   }
@@ -226,6 +231,23 @@ function buildSetNoteOp(previous: string, note: string): PendingSessionOp {
     payload: {note},
     patch: {note},
     undo: {note: previous},
+  };
+}
+
+/**
+ * `set_caption`, with the caption it replaces as its undo. The empty string
+ * clears the caption: the server deletes the field, and its echo deletes it on
+ * the device too.
+ */
+function buildSetCaptionOp(
+  previous: string | undefined,
+  caption: string,
+): PendingSessionOp {
+  return {
+    type: SET_CAPTION,
+    payload: {caption},
+    patch: {caption},
+    undo: {caption: previous ?? null},
   };
 }
 
@@ -333,6 +355,9 @@ function buildMetaDiffOps(
   if ((edited.note ?? '') !== (stored.note ?? '')) {
     ops.push(buildSetNoteOp(stored.note ?? '', edited.note ?? ''));
   }
+  if ((edited.caption ?? '') !== (stored.caption ?? '')) {
+    ops.push(buildSetCaptionOp(stored.caption, edited.caption ?? ''));
+  }
   if (!!edited.blackout !== !!stored.blackout) {
     ops.push(buildSetBlackoutOp(!!stored.blackout, !!edited.blackout));
   }
@@ -428,6 +453,7 @@ export {
   buildEntryPatchOps,
   buildSessionDiffOps,
   buildSetBlackoutOp,
+  buildSetCaptionOp,
   buildSetNoteOp,
   buildSetTimesOp,
   buildSetVisibilityOp,

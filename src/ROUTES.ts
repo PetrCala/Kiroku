@@ -82,6 +82,11 @@ const ROUTES = {
     getRoute: (sessionId: DrinkingSessionId) =>
       `drinking-session/${sessionId}/session-note-screen` as const,
   },
+  DRINKING_SESSION_SESSION_CAPTION_SCREEN: {
+    route: 'drinking-session/:sessionId/session-caption-screen',
+    getRoute: (sessionId: DrinkingSessionId) =>
+      `drinking-session/${sessionId}/session-caption-screen` as const,
+  },
   DRINKING_SESSION_SESSION_TIMES_SCREEN: {
     route: 'drinking-session/:sessionId/session-times-screen',
     getRoute: (sessionId: DrinkingSessionId, backTo = '') =>

@@ -345,6 +345,8 @@ const ONYXKEYS = {
     SESSION_NAME_FORM_DRAFT: 'sessionNameFormDraft',
     SESSION_NOTE_FORM: 'sessionNoteForm',
     SESSION_NOTE_FORM_DRAFT: 'sessionNoteFormDraft',
+    SESSION_CAPTION_FORM: 'sessionCaptionForm',
+    SESSION_CAPTION_FORM_DRAFT: 'sessionCaptionFormDraft',
   },
 } as const;
 
@@ -363,6 +365,7 @@ type OnyxFormValuesMapping = {
   [ONYXKEYS.FORMS.FEEDBACK_FORM]: FormTypes.FeedbackForm;
   [ONYXKEYS.FORMS.SESSION_NAME_FORM]: FormTypes.SessionNameForm;
   [ONYXKEYS.FORMS.SESSION_NOTE_FORM]: FormTypes.SessionNoteForm;
+  [ONYXKEYS.FORMS.SESSION_CAPTION_FORM]: FormTypes.SessionCaptionForm;
 };
 
 type OnyxFormDraftValuesMapping = {

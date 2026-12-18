@@ -107,6 +107,9 @@ const DrinkingSessionModalStackNavigator =
     [SCREENS.DRINKING_SESSION.SESSION_NOTE_SCREEN]: () =>
       require<ReactComponentModule>('@screens/DrinkingSession/SessionNoteScreen')
         .default,
+    [SCREENS.DRINKING_SESSION.SESSION_CAPTION_SCREEN]: () =>
+      require<ReactComponentModule>('@screens/DrinkingSession/SessionCaptionScreen')
+        .default,
     [SCREENS.DRINKING_SESSION.SESSION_TIMES_SCREEN]: () =>
       require<ReactComponentModule>('@screens/DrinkingSession/SessionTimesScreen')
         .default,

@@ -23,6 +23,7 @@ const {
   EDIT_ENTRY,
   DELETE_ENTRY,
   SET_NOTE,
+  SET_CAPTION,
   SET_BLACKOUT,
   SET_VISIBILITY,
   RENAME,
@@ -168,6 +169,19 @@ describe('buildSessionDiffOps on a session the server has never seen', () => {
     expect(types(ops)).not.toContain(END);
   });
 
+  it('carries a caption in the start, and leaves an empty one out', () => {
+    const captioned = buildSessionDiffOps(
+      undefined,
+      session({caption: 'Catching up after work'}),
+    );
+    expect(captioned[0].payload).toMatchObject({
+      caption: 'Catching up after work',
+    });
+
+    const empty = buildSessionDiffOps(undefined, session({caption: ''}));
+    expect(empty[0].payload).not.toHaveProperty('caption');
+  });
+
   it('does not add a drink that was logged and removed before the save', () => {
     const edited = session({
       entries: {e1: entry({deleted: true}), e2: entry()},
@@ -187,6 +201,45 @@ describe('buildSessionDiffOps meta diff', () => {
     expect(types(ops)).toEqual([SET_NOTE]);
     expect(ops[0].payload).toEqual({note: 'fun'});
     expect(ops[0].undo).toEqual({note: ''});
+  });
+
+  it('sends a new caption as set_caption, undone to the one before', () => {
+    const ops = buildSessionDiffOps(
+      session({caption: 'Old'}),
+      session({caption: 'New'}),
+      {shouldIncludeEnd: false},
+    );
+    expect(types(ops)).toEqual([SET_CAPTION]);
+    expect(ops[0].payload).toEqual({caption: 'New'});
+    expect(ops[0].patch).toEqual({caption: 'New'});
+    expect(ops[0].undo).toEqual({caption: 'Old'});
+  });
+
+  it('clears a caption with the empty string, and its undo puts it back', () => {
+    const ops = buildSessionDiffOps(
+      session({caption: 'Old'}),
+      session({caption: ''}),
+      {shouldIncludeEnd: false},
+    );
+    expect(types(ops)).toEqual([SET_CAPTION]);
+    expect(ops[0].payload).toEqual({caption: ''});
+    expect(ops[0].undo).toEqual({caption: 'Old'});
+  });
+
+  it('removes a caption that was added to a session without one on undo', () => {
+    const ops = buildSessionDiffOps(session(), session({caption: 'New'}), {
+      shouldIncludeEnd: false,
+    });
+    // Onyx merge-deletes on a nested `null`.
+    expect(ops[0].undo).toEqual({caption: null});
+  });
+
+  it('treats no caption and an empty one as the same', () => {
+    expect(
+      buildSessionDiffOps(session(), session({caption: ''}), {
+        shouldIncludeEnd: false,
+      }),
+    ).toEqual([]);
   });
 
   it('sends nothing when nothing changed', () => {

@@ -1,5 +1,9 @@
 import CONST from '@src/CONST';
-import type {DrinkingSession, SessionVisibility} from '@src/types/onyx';
+import type {
+  DrinkingSession,
+  Preferences,
+  SessionVisibility,
+} from '@src/types/onyx';
 
 /**
  * Per-session visibility (RFC §4.2), the mirror of the server's
@@ -31,4 +35,24 @@ function visibilityFromIsPrivate(isPrivate: boolean): SessionVisibility {
     : CONST.SESSION.VISIBILITY.FRIENDS;
 }
 
-export {getSessionVisibility, isSessionPrivate, visibilityFromIsPrivate};
+/**
+ * Who a new session is visible to when it starts (feed spec 4.4). Only the
+ * exact `private` makes it private: an absent or unreadable preference is
+ * `friends`, the same lean as the server's, so a malformed value never hides a
+ * session the user didn't choose to hide.
+ */
+function getDefaultSessionVisibility(
+  preferences: Pick<Preferences, 'default_session_visibility'> | undefined,
+): SessionVisibility {
+  return preferences?.default_session_visibility ===
+    CONST.SESSION.VISIBILITY.PRIVATE
+    ? CONST.SESSION.VISIBILITY.PRIVATE
+    : CONST.SESSION.VISIBILITY.FRIENDS;
+}
+
+export {
+  getDefaultSessionVisibility,
+  getSessionVisibility,
+  isSessionPrivate,
+  visibilityFromIsPrivate,
+};

@@ -9,6 +9,10 @@ import type {Page} from '@playwright/test';
  *     is re-shown on every fresh load, so authenticated navigations need to
  *     clear it too (not just sign-in).
  *   - the **updated terms-of-service** consent sheet (checkbox + "Confirm").
+ *   - the Home feed's **one-time screen** (docs/session-feed.md, 8.10), shown
+ *     over Home while `SESSION_FEED` is on and the account hasn't been past it.
+ *     Continue keeps "Friends", what a session gets anyway, and the server
+ *     stores that the account saw it, so later runs don't meet it again.
  *
  * Both are best-effort: an already-verified account that has accepted the
  * current terms goes straight to Home and the loop exits on the first check.
@@ -23,6 +27,7 @@ export async function reachAuthenticatedApp(page: Page): Promise<void> {
   });
   const confirmTerms = page.getByRole('button', {name: 'Confirm'});
   const agreeToTerms = page.getByRole('checkbox').first();
+  const feedIntroContinue = page.getByTestId('feed-intro-continue');
 
   // Every gate interaction below is BOUNDED. A blind `.click()` inherits the
   // (90 s) test/fixture timeout, so when the verify-email modal overlays a Home
@@ -48,7 +53,8 @@ export async function reachAuthenticatedApp(page: Page): Promise<void> {
       await page.waitForTimeout(1500);
       const lateGateVisible =
         (await skipVerification.isVisible().catch(() => false)) ||
-        (await confirmTerms.isVisible().catch(() => false));
+        (await confirmTerms.isVisible().catch(() => false)) ||
+        (await feedIntroContinue.isVisible().catch(() => false));
       if (!lateGateVisible) {
         return;
       }
@@ -64,6 +70,13 @@ export async function reachAuthenticatedApp(page: Page): Promise<void> {
       await confirmTerms
         .waitFor({state: 'hidden', timeout: GATE_DISMISS_TIMEOUT})
         .catch(() => {});
+    } else if (await feedIntroContinue.isVisible().catch(() => false)) {
+      await feedIntroContinue
+        .click({timeout: GATE_CLICK_TIMEOUT})
+        .catch(() => {});
+      await feedIntroContinue
+        .waitFor({state: 'hidden', timeout: GATE_DISMISS_TIMEOUT})
+        .catch(() => {});
     } else if (await skipVerification.isVisible().catch(() => false)) {
       await skipVerification
         .click({timeout: GATE_CLICK_TIMEOUT})
@@ -77,6 +90,7 @@ export async function reachAuthenticatedApp(page: Page): Promise<void> {
       await home
         .or(skipVerification)
         .or(confirmTerms)
+        .or(feedIntroContinue)
         .first()
         .waitFor({state: 'visible', timeout: 15_000})
         .catch(() => {});

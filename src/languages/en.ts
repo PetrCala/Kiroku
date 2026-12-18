@@ -686,6 +686,10 @@ export default {
       label: 'Hide my data from all friends',
       description: 'When on, no friend can see your drinking sessions.',
     },
+    newSessionVisibility: {
+      description:
+        'Sessions you already have stay as they are. You can still change who sees a single session in its details.',
+    },
     diagnosticsSection: {
       title: 'Diagnostics',
     },
@@ -1666,6 +1670,7 @@ export default {
     blackout: 'Blackout',
     blackoutSwitchLabel:
       'This indicates whether your session ended in a blackout.',
+    caption: 'Caption',
     note: 'Note',
     private: 'Private',
     privateDescription: 'Only you can see this session.',
@@ -1785,6 +1790,37 @@ export default {
       load: 'Failed to fetch details of this session.',
       generic: 'Failed to modify the session note.',
       noteTooLongError: 'Your note is too long.',
+    },
+  },
+  sessionCaptionScreen: {
+    title: 'Session caption',
+    label: 'Caption',
+    description:
+      'Friends see this with the session on their Home screen. The note stays with you.',
+    privateSession: 'This session is private, so only you see it for now.',
+  },
+  // Who sees new sessions: the one-time screen before the feed, and Settings.
+  sessionVisibilityChoice: {
+    question: 'Who sees your new sessions?',
+    friends: {
+      title: 'Friends',
+      description: 'Each new session shows up for your friends',
+    },
+    private: {
+      title: 'Only you',
+      description: 'New sessions start out private',
+    },
+  },
+  // The one-time screen before the Home feed first shows.
+  feedIntro: {
+    title: 'Your friends see your sessions, and you see theirs',
+    text: 'They show up on Home, right under your calendar. Friends see your units, drinks, photos and caption, in the same colors as your calendar. Your notes stay with you.',
+    footer:
+      'Sessions you already have stay as they are. You can change this in Settings, or on a single session.',
+    // A made-up friend's card in the preview at the top of the screen.
+    sample: {
+      friendName: 'Alex',
+      caption: 'Catching up after work',
     },
   },
   sessionTimezoneScreen: {
