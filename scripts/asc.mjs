@@ -23,7 +23,7 @@
  *   node scripts/asc.mjs clone-pricing   --from <appId> --to <appId> [--yes]
  *   node scripts/asc.mjs clone-testflight --from <appId> --to <appId> [--groups a,b] [--with-testers] [--yes]
  *   node scripts/asc.mjs age-rating --app-id <appId> [--set field=value,...] [--yes]
- *   node scripts/asc.mjs distribute --app-id <appId> [--build 1.0.0.1] --groups a,b [--yes]
+ *   node scripts/asc.mjs distribute --app-id <appId> [--build 1.0.0.1] --groups a,b [--timeout 300] [--yes]
  *   node scripts/asc.mjs build-status --build 1.0.0.1 [--wait] [--timeout 900]
  *
  * Commands:
@@ -92,7 +92,10 @@
  *            NO_INSTALLABLE_BUILDS. Prefer this over pilot's `groups:`, which
  *            forces external-testing semantics even with
  *            distribute_external: false and then demands a Beta App
- *            Description. Idempotent; DRY RUN unless --yes.
+ *            Description. App Store Connect can refuse a build it already
+ *            lists as VALID for a long while (404 "There is no resource of
+ *            type 'builds'"); --timeout says how long to keep trying.
+ *            Idempotent; DRY RUN unless --yes.
  *   build-status
  *            Read-only: is --build on App Store Connect, and has it finished
  *            processing? Exit 0 only when the build is there and VALID; exit 1
@@ -141,7 +144,9 @@
  *                      processing, instead of reporting the state right now
  *   --timeout <s>      build-status: seconds --wait may spend on PROCESSING
  *                      (default 900); a build that never shows up at all is
- *                      given 120s before --wait gives up on it
+ *                      given 600s before --wait gives up on it
+ *                      distribute: seconds to keep retrying a group that
+ *                      refuses the build with 404/422 (default 300)
  *   --with-testers     clone-testflight: also add the source groups' testers,
  *                      which sends them an invitation email
  *   --since <date>     reviews: only those created on or after this ISO date
@@ -2018,22 +2023,25 @@ async function cmdDistribute(appId) {
     `APP: ${app.data.attributes.name} (${app.data.attributes.bundleId}) id=${appId}`,
   );
 
-  const builds = await api('GET', `/v1/apps/${appId}/builds?limit=200`);
-  const all = builds.data || [];
-  if (!all.length) throw new Error('no builds on this app');
-  const build = OPTS.build
-    ? all.find(b => b.attributes.version === OPTS.build)
-    : all.sort(
-        (a, b) =>
-          new Date(b.attributes.uploadedDate) -
-          new Date(a.attributes.uploadedDate),
-      )[0];
-  if (!build)
-    throw new Error(
-      `no build ${OPTS.build} on this app (have: ${all.map(b => b.attributes.version).join(', ')})`,
-    );
+  // A named build is looked up by version: the app's build list is one page of
+  // 200 in no promised order, so a long-lived app can have the one asked for
+  // past it.
+  let build;
+  if (OPTS.build) {
+    build = await findBuild(appId, OPTS.build);
+    if (!build) throw new Error(`no build ${OPTS.build} on this app`);
+  } else {
+    const builds = await api('GET', `/v1/apps/${appId}/builds?limit=200`);
+    const all = builds.data || [];
+    if (!all.length) throw new Error('no builds on this app');
+    build = all.sort(
+      (a, b) =>
+        new Date(b.attributes.uploadedDate) -
+        new Date(a.attributes.uploadedDate),
+    )[0];
+  }
   L(
-    `BUILD: ${build.attributes.version} processing=${build.attributes.processingState}`,
+    `BUILD: ${build.attributes.version} id=${build.id} processing=${build.attributes.processingState}`,
   );
 
   const groups = await api('GET', `/v1/apps/${appId}/betaGroups?limit=200`);
@@ -2056,8 +2064,10 @@ async function cmdDistribute(appId) {
     L('\nDRY RUN. Pass --yes to assign the build.');
     return;
   }
+  const timeoutS = Number(OPTS.timeout) || DEFAULT_ASSIGN_TIMEOUT_S;
+  const deadline = Date.now() + timeoutS * 1000;
   for (const {group} of todo) {
-    await assignBuildToGroup(group, build);
+    await assignBuildToGroup(group, build, deadline);
     L(`Assigned ${build.attributes.version} to "${group.attributes.name}" ✓`);
   }
 }
@@ -2074,10 +2084,10 @@ async function cmdDistribute(appId) {
 // version-numbering mistake. Asking the API settles it.
 //
 // --wait then polls until the build leaves PROCESSING. That is the wait pilot
-// performs itself after a clean upload and skips when it raises, and the lane's
-// next step needs it: App Store Connect refuses the beta-group assignment of a
-// still-processing build with 422 "Build is not in an internally testable
-// state".
+// performs itself after a clean upload and skips when it raises, and the
+// deploy's next job needs it: App Store Connect refuses the beta-group
+// assignment of a still-processing build with 422 "Build is not in an
+// internally testable state".
 const BUILD_POLL_INTERVAL_MS = 30_000;
 const DEFAULT_BUILD_TIMEOUT_S = 900;
 // A build takes a while to become visible after its upload ("It might take a
@@ -2095,30 +2105,65 @@ const sleep = ms =>
   });
 
 // A build App Store Connect has only just listed as VALID can still be unknown
-// to the beta-group endpoint. On 1.0.3-20 the assignment two seconds after
-// build-status saw VALID got 404 "There is no resource of type 'builds'" for
-// the very id the list had returned, and the job's retry spent half an hour
-// rebuilding the app to get past it. Wait that out here instead.
+// to the beta-group endpoint: the POST answers 404 "There is no resource of
+// type 'builds'" for the very id the build list returned. On 1.0.3-20 that
+// cleared within seconds. From 1.0.4-30 (2026-12-17) every staging deploy has
+// outlasted the five minutes this used to allow, 1.0.4-36 by over an hour, so
+// how long to wait is the caller's call (--timeout). The deploy runs this in a
+// job of its own with a long one; the 300s default suits a run by hand.
 const ASSIGN_RETRY_STATUSES = /^HTTP (404|422) /;
-const ASSIGN_ATTEMPTS = 10;
+const DEFAULT_ASSIGN_TIMEOUT_S = 300;
+// Past the first few minutes a wait is a long one; poll it less often.
+const ASSIGN_SLOW_POLL_AFTER_MS = 300_000;
+const ASSIGN_SLOW_POLL_INTERVAL_MS = 60_000;
 
-async function assignBuildToGroup(group, build) {
+// TestFlight's own word on the build, logged while the group refuses it. Not
+// waited on: whether it moves in step with the 404 is not known yet, and these
+// lines are how to find out.
+async function betaBuildState(build) {
+  try {
+    const r = await api('GET', `/v1/builds/${build.id}/buildBetaDetail`);
+    return r.data?.attributes?.internalBuildState || '?';
+  } catch {
+    return '?';
+  }
+}
+
+async function assignBuildToGroup(group, build, deadline) {
+  const startedAt = Date.now();
   for (let attempt = 1; ; attempt++) {
     try {
       await api('POST', `/v1/betaGroups/${group.id}/relationships/builds`, {
         data: [{type: 'builds', id: build.id}],
       });
+      if (attempt > 1)
+        L(
+          `  ${group.attributes.name}: accepted after ${Math.round((Date.now() - startedAt) / 1000)}s`,
+        );
       return;
     } catch (e) {
       const message = String(e?.message ?? e);
-      if (attempt >= ASSIGN_ATTEMPTS || !ASSIGN_RETRY_STATUSES.test(message))
+      if (!ASSIGN_RETRY_STATUSES.test(message)) throw e;
+      const waitedMs = Date.now() - startedAt;
+      const interval =
+        waitedMs < ASSIGN_SLOW_POLL_AFTER_MS
+          ? BUILD_POLL_INTERVAL_MS
+          : ASSIGN_SLOW_POLL_INTERVAL_MS;
+      const state = await betaBuildState(build);
+      if (Date.now() + interval >= deadline) {
+        L(
+          `  ${group.attributes.name}: still refused after ${Math.round(waitedMs / 1000)}s ` +
+            `(${attempt} tries, internalBuildState=${state}). The build is on App Store ` +
+            `Connect; run this again later, or add it to the group in TestFlight.`,
+        );
         throw e;
+      }
       L(
         `  ${group.attributes.name}: ${message.split('\n')[0]}; ` +
-          `build not assignable yet, retrying in ${BUILD_POLL_INTERVAL_MS / 1000}s ` +
-          `(${attempt}/${ASSIGN_ATTEMPTS})`,
+          `internalBuildState=${state}; not assignable yet, retrying in ${interval / 1000}s ` +
+          `(try ${attempt}, ${Math.round(waitedMs / 1000)}s so far)`,
       );
-      await sleep(BUILD_POLL_INTERVAL_MS);
+      await sleep(interval);
     }
   }
 }

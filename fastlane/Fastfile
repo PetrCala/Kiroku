@@ -153,8 +153,8 @@ end
 #   1. Proves the binary is there. A rescued upload has only altool's wording
 #      to go on, and "you've already uploaded this build" is equally what a
 #      redelivered flake and a forgotten build-string bump look like.
-#   2. Waits out TestFlight processing. The next step assigns the build to a
-#      beta group, and App Store Connect refuses that for a still-PROCESSING
+#   2. Waits out TestFlight processing. The deploy's next job assigns the build
+#      to a beta group, and App Store Connect refuses that for a still-PROCESSING
 #      build with 422 "Build is not in an internally testable state".
 #
 # The wait is capped well under the deploy step's own 60-minute budget, most of
@@ -604,14 +604,11 @@ platform :ios do
       end
     end
 
-    # A build that belongs to no beta group is installable by nobody: App Store
-    # Connect leaves it at READY_FOR_BETA_TESTING and refuses tester invites with
-    # NO_INSTALLABLE_BUILDS, so the deploy goes green and the build reaches no
-    # one. pilot's own `groups:` cannot do this: it switches upload_to_testflight
-    # to external-testing semantics even with distribute_external false, and then
-    # fails on a missing Beta App Description. Assign over the API instead.
-    # Deliberately fatal: a build nobody can install is not a successful deploy.
-    sh("cd .. && node scripts/asc.mjs distribute --groups 'Kiroku Internal Beta Testers' --yes")
+    # The build still has to join a beta group before anyone can install it.
+    # That happens in the next job of platformDeploy.yml ("Add the iOS build to
+    # the TestFlight group"), not here: App Store Connect can refuse a VALID
+    # build to the group for over an hour, and when that failed this lane the
+    # step's retry rebuilt and re-uploaded the whole app to try again.
 
     # Crashlytics symbols. upload-symbols is called directly because fastlane's
     # upload_symbols_to_crashlytics rescues a failed upload and then reports
