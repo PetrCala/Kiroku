@@ -14,13 +14,23 @@ permissions:
 
 jobs:
   typecheck:
-    name: typecheck (tsc, tsgo, bun check)
+    name: typecheck (${{ matrix.tree }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        tree: [clean, seeded]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
+
+      - name: Use the clean tree
+        if: matrix.tree == 'clean'
+        run: |
+          rm -rf src/bunProbeSeed src/components/BunProbeSeed src/types/onyx/BunProbeSeed.ts __tests__/unit/BunProbeSeed.test.ts
+          git status --short
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
@@ -39,8 +49,8 @@ jobs:
           # timed NAME CMD...: run CMD under GNU time; keep stdout, stderr, exit code and time apart.
           timed() {
             local name="$1"; shift
-            /usr/bin/time -v -o "$OUT/$name.time" "$@" > "$OUT/$name.stdout" 2> "$OUT/$name.stderr"
-            local rc=$?
+            local rc=0
+            /usr/bin/time -v -o "$OUT/$name.time" "$@" > "$OUT/$name.stdout" 2> "$OUT/$name.stderr" || rc=$?
             echo "$rc" > "$OUT/$name.exit"
             echo "[$name] exit $rc; $(grep -E 'Elapsed|Maximum resident' "$OUT/$name.time" | sed 's/^[[:space:]]*//' | tr '\n' ';')"
             return 0
@@ -51,6 +61,7 @@ jobs:
             echo "commit: $(git rev-parse HEAD)"
             echo "node: $(node --version)"
             echo "bun: $(bun --version)"
+            echo "tree: ${{ matrix.tree }}"
             echo "nproc: $(nproc)"
             free -m
             uname -a
@@ -81,18 +92,28 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: typecheck
+          name: typecheck-${{ matrix.tree }}
           path: ${{ runner.temp }}/out
           retention-days: 14
 
   format:
-    name: format (prettier, bun fmt)
+    name: format (${{ matrix.tree }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        tree: [clean, seeded]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
+
+      - name: Use the clean tree
+        if: matrix.tree == 'clean'
+        run: |
+          rm -rf src/bunProbeSeed src/components/BunProbeSeed src/types/onyx/BunProbeSeed.ts __tests__/unit/BunProbeSeed.test.ts
+          git status --short
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
@@ -110,8 +131,8 @@ jobs:
           mkdir -p "$OUT"
           timed() {
             local name="$1"; shift
-            /usr/bin/time -v -o "$OUT/$name.time" "$@" > "$OUT/$name.stdout" 2> "$OUT/$name.stderr"
-            local rc=$?
+            local rc=0
+            /usr/bin/time -v -o "$OUT/$name.time" "$@" > "$OUT/$name.stdout" 2> "$OUT/$name.stderr" || rc=$?
             echo "$rc" > "$OUT/$name.exit"
             echo "[$name] exit $rc; $(grep -E 'Elapsed|Maximum resident' "$OUT/$name.time" | sed 's/^[[:space:]]*//' | tr '\n' ';')"
             return 0
@@ -122,6 +143,7 @@ jobs:
             echo "commit: $(git rev-parse HEAD)"
             echo "node: $(node --version)"
             echo "bun: $(bun --version)"
+            echo "tree: ${{ matrix.tree }}"
             echo "nproc: $(nproc)"
             uname -a
           } > "$OUT/versions.txt" 2>&1
@@ -139,7 +161,7 @@ jobs:
           timed prettier-list node node_modules/prettier/bin/prettier.cjs --list-different .
           timed bun-fmt-list bun fmt --no-script --list-different .
           timed bun-fmt-check bun fmt --no-script --check .
-          bun fmt --no-script --find-config-path src/App.tsx > "$OUT/bun-fmt-config-path.txt" 2>&1
+          bun fmt --no-script --find-config-path src/App.tsx > "$OUT/bun-fmt-config-path.txt" 2>&1 || true
           bun fmt --no-script --list-files . > "$OUT/bun-fmt-files.txt" 2>&1 || true
           git ls-files > "$OUT/git-ls-files.txt"
 
@@ -170,8 +192,8 @@ jobs:
           cp a.ts b.ts
           cp a.ts c.ts
           node "$GITHUB_WORKSPACE/node_modules/prettier/bin/prettier.cjs" --write a.ts > "$OUT/fixture-prettier.log" 2>&1
-          bun fmt --no-script b.ts > "$OUT/fixture-bun.log" 2>&1
-          bun fmt --no-script --no-config c.ts > "$OUT/fixture-bun-noconfig.log" 2>&1
+          bun fmt --no-script b.ts > "$OUT/fixture-bun.log" 2>&1 || true
+          bun fmt --no-script --no-config c.ts > "$OUT/fixture-bun-noconfig.log" 2>&1 || true
           for f in a b c; do echo "--- $f.ts"; cat $f.ts; done | tee "$OUT/fixture-results.txt"
           diff a.ts b.ts > "$OUT/fixture-prettier-vs-bun.diff" && echo "fixture: identical" || echo "fixture: differs"
 
@@ -179,18 +201,28 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: format
+          name: format-${{ matrix.tree }}
           path: ${{ runner.temp }}/out
           retention-days: 14
 
   lint:
-    name: lint (eslint, bun lint)
+    name: lint (${{ matrix.tree }})
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        tree: [clean, seeded]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
+
+      - name: Use the clean tree
+        if: matrix.tree == 'clean'
+        run: |
+          rm -rf src/bunProbeSeed src/components/BunProbeSeed src/types/onyx/BunProbeSeed.ts __tests__/unit/BunProbeSeed.test.ts
+          git status --short
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
@@ -208,8 +240,8 @@ jobs:
           mkdir -p "$OUT"
           timed() {
             local name="$1"; shift
-            /usr/bin/time -v -o "$OUT/$name.time" "$@" > "$OUT/$name.stdout" 2> "$OUT/$name.stderr"
-            local rc=$?
+            local rc=0
+            /usr/bin/time -v -o "$OUT/$name.time" "$@" > "$OUT/$name.stdout" 2> "$OUT/$name.stderr" || rc=$?
             echo "$rc" > "$OUT/$name.exit"
             echo "[$name] exit $rc; $(grep -E 'Elapsed|Maximum resident' "$OUT/$name.time" | sed 's/^[[:space:]]*//' | tr '\n' ';')"
             return 0
@@ -220,6 +252,7 @@ jobs:
             echo "commit: $(git rev-parse HEAD)"
             echo "node: $(node --version)"
             echo "bun: $(bun --version)"
+            echo "tree: ${{ matrix.tree }}"
             echo "nproc: $(nproc)"
             free -m
             uname -a
@@ -276,18 +309,28 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: lint
+          name: lint-${{ matrix.tree }}
           path: ${{ runner.temp }}/out
           retention-days: 14
 
   jest:
-    name: tests (jest, the incumbent)
+    name: jest (${{ matrix.tree }})
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tree: [clean, seeded]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
+
+      - name: Use the clean tree
+        if: matrix.tree == 'clean'
+        run: |
+          rm -rf src/bunProbeSeed src/components/BunProbeSeed src/types/onyx/BunProbeSeed.ts __tests__/unit/BunProbeSeed.test.ts
+          git status --short
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
@@ -305,8 +348,8 @@ jobs:
           mkdir -p "$OUT"
           timed() {
             local name="$1"; shift
-            /usr/bin/time -v -o "$OUT/$name.time" "$@" > "$OUT/$name.stdout" 2> "$OUT/$name.stderr"
-            local rc=$?
+            local rc=0
+            /usr/bin/time -v -o "$OUT/$name.time" "$@" > "$OUT/$name.stdout" 2> "$OUT/$name.stderr" || rc=$?
             echo "$rc" > "$OUT/$name.exit"
             echo "[$name] exit $rc; $(grep -E 'Elapsed|Maximum resident' "$OUT/$name.time" | sed 's/^[[:space:]]*//' | tr '\n' ';')"
             return 0
@@ -317,6 +360,7 @@ jobs:
             echo "commit: $(git rev-parse HEAD)"
             echo "node: $(node --version)"
             echo "bun: $(bun --version)"
+            echo "tree: ${{ matrix.tree }}"
             echo "nproc: $(nproc)"
             free -m
           } > "$OUT/versions.txt" 2>&1
@@ -338,12 +382,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: jest
+          name: jest-${{ matrix.tree }}
           path: ${{ runner.temp }}/out
           retention-days: 14
 
   bun-test:
-    name: tests (bun test, ${{ matrix.variant }})
+    name: bun test (${{ matrix.variant }}, ${{ matrix.tree }})
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -353,10 +397,17 @@ jobs:
         # preset: bunfig.toml written at run time that preloads the repo's own Jest setup
         # files (plus jest-expo's) and uses a jsdom environment. Never committed.
         variant: [bare, preset]
+        tree: [clean, seeded]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
+
+      - name: Use the clean tree
+        if: matrix.tree == 'clean'
+        run: |
+          rm -rf src/bunProbeSeed src/components/BunProbeSeed src/types/onyx/BunProbeSeed.ts __tests__/unit/BunProbeSeed.test.ts
+          git status --short
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
@@ -374,8 +425,8 @@ jobs:
           mkdir -p "$OUT"
           timed() {
             local name="$1"; shift
-            /usr/bin/time -v -o "$OUT/$name.time" "$@" > "$OUT/$name.stdout" 2> "$OUT/$name.stderr"
-            local rc=$?
+            local rc=0
+            /usr/bin/time -v -o "$OUT/$name.time" "$@" > "$OUT/$name.stdout" 2> "$OUT/$name.stderr" || rc=$?
             echo "$rc" > "$OUT/$name.exit"
             echo "[$name] exit $rc; $(grep -E 'Elapsed|Maximum resident' "$OUT/$name.time" | sed 's/^[[:space:]]*//' | tr '\n' ';')"
             return 0
@@ -448,6 +499,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: bun-test-${{ matrix.variant }}
+          name: bun-test-${{ matrix.variant }}-${{ matrix.tree }}
           path: ${{ runner.temp }}/out
           retention-days: 14
