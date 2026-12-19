@@ -6,6 +6,7 @@
 
 import {getRandomBytes} from 'expo-crypto';
 import generatePushID from '@libs/generatePushID';
+import {getPushIDTime} from '@libs/PushIDUtils';
 
 // The 64-char, sort-order-preserving Firebase push-ID alphabet, kept in lockstep
 // with the generator under test. The ordering is load-bearing: lexicographic
@@ -93,5 +94,24 @@ describe('generatePushID', () => {
     } finally {
       nowSpy.mockRestore();
     }
+  });
+});
+
+describe('getPushIDTime', () => {
+  it('reads back the millisecond a push id was minted at', () => {
+    const mintedAt = new Date('2026-12-19T21:30:12.345Z').getTime();
+    const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(mintedAt);
+    try {
+      expect(getPushIDTime(generatePushID())).toBe(mintedAt);
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('reads nothing from an id that is not a push id', () => {
+    expect(getPushIDTime('')).toBeUndefined();
+    expect(getPushIDTime('too-short')).toBeUndefined();
+    // Right length, but `!` is not in the alphabet.
+    expect(getPushIDTime('!Nabcdefghijklmnopqr')).toBeUndefined();
   });
 });

@@ -647,7 +647,70 @@ export default {
     },
   },
   // Shared sessions (Sessions v2 W6a). Filled by the join piece (P1a and P1b).
-  sharedSessionJoin: {},
+  sharedSessionJoin: {
+    title: 'Join a session',
+    hostedBy: ({displayName}: InviteDisplayNameParams) =>
+      `Hosted by ${displayName}`,
+    people: ({count}: EntryCountParams) =>
+      `${count} ${Str.pluralize('person', 'people', count)}`,
+    liveFor: ({duration}: SessionDurationParams) => `live for ${duration}`,
+    confirmTitle: ({sessionName}: SessionNameParams) => `Join ${sessionName}?`,
+    becomeFriends: ({displayName}: InviteDisplayNameParams) =>
+      `You and ${displayName} will become friends. You'll see each other's sessions and stats, the way friends do.`,
+    becomeFriendsWithHost:
+      "You and the host will become friends. You'll see each other's sessions and stats, the way friends do.",
+    everyoneSeesDrinks:
+      'Everyone in this session will see the drinks you log in it.',
+    privacySettings: 'Choose what friends can see',
+    join: 'Join',
+    joinAndAdd: ({displayName}: InviteDisplayNameParams) =>
+      `Join and add ${displayName}`,
+    joinAndAddHost: 'Join and add the host',
+    ownSession: {
+      label: 'Your live session',
+      move: ({drinkCount}: DrinkCountParams) =>
+        `Move your ${drinkCount} ${Str.pluralize('drink', 'drinks', drinkCount)} into this session`,
+      moveDescription: 'They count here, and your own session is removed.',
+      keep: 'Keep separate',
+      keepDescription:
+        'Your own session keeps running. End it from your calendar.',
+      keepPhotos:
+        'Your session has photos, so it stays separate for now. End it from your calendar.',
+      keepLegacy:
+        "Your session can't be moved in, so it stays separate. End it from your calendar.",
+    },
+    opening: 'Opening the session…',
+    notFoundTitle: "Can't find this session",
+    notFound:
+      'It may have ended, or the code is wrong. Ask for the code again.',
+    enterCode: 'Enter a code',
+    tryAgain: 'Try again',
+    error: {
+      couldNotLoad: "Couldn't load this session.",
+      unable: "You can't join this session.",
+      conflict: "Couldn't join. The session may be full, or it just ended.",
+      moveRefused:
+        "Your drinks couldn't be moved in. Keep your session separate to join.",
+      rateLimited: 'Too many tries. Wait a minute and try again.',
+      stillSaving: 'Your drinks are still saving. Try again in a moment.',
+      generic: 'Something went wrong. Try again.',
+    },
+    code: {
+      hint: "Type the code shown under the session's QR code.",
+      label: 'Session code',
+      invalid: "That's not a session code. Codes have 6 letters and numbers.",
+    },
+    friendsTabEntry: 'Join a session',
+    invite: {
+      title: 'Session invite',
+      invitedYou: ({displayName}: InviteDisplayNameParams) =>
+        `${displayName} invited you to a session`,
+      invitedYouGeneric: 'You have an invite to a session',
+      decline: 'Decline',
+      goneTitle: 'This invite is closed',
+      gone: 'The session may have ended, or you already answered the invite.',
+    },
+  },
   notFoundScreen: {
     title: 'Not Found',
   },
