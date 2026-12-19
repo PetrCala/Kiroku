@@ -1,5 +1,7 @@
-import {FlatCompat} from '@eslint/eslintrc';
+import importAlias from '@dword-design/eslint-plugin-import-alias';
 import tsParser from '@typescript-eslint/parser';
+import airbnbTypescript from 'eslint-config-airbnb-typescript';
+import airbnbTypescriptShared from 'eslint-config-airbnb-typescript/lib/shared.js';
 import expensifyConfig from 'eslint-config-expensify';
 import prettierConfig from 'eslint-config-prettier';
 import jsdoc from 'eslint-plugin-jsdoc';
@@ -8,6 +10,7 @@ import reactCompiler from 'eslint-plugin-react-compiler';
 import reactNativeA11Y from 'eslint-plugin-react-native-a11y';
 import rulesdir from 'eslint-plugin-rulesdir';
 import testingLibrary from 'eslint-plugin-testing-library';
+import youDontNeedLodashUnderscore from 'eslint-plugin-you-dont-need-lodash-underscore';
 import seatbelt from 'eslint-seatbelt';
 import {defineConfig, globalIgnores} from 'eslint/config';
 import globals from 'globals';
@@ -189,12 +192,48 @@ export default defineConfig([
 
   // Main TS/TSX/JS/JSX rules block.
   {
-    extends: new FlatCompat({baseDirectory: dirname}).extends(
-      'airbnb-typescript',
-      'plugin:react-native-a11y/basic',
-      'plugin:@dword-design/import-alias/recommended',
-      'plugin:you-dont-need-lodash-underscore/all',
-    ),
+    // None of these four shareable configs ships a flat config, so they are
+    // written out here: the same plugins, settings and rules, in the order
+    // `FlatCompat` used to produce them. (FlatCompat loads config files
+    // through `import-fresh`, which needs Node's `module.parent`.)
+    extends: [
+      // `airbnb-typescript`: its shared base, the base's TS-only override,
+      // then the package's React entry point.
+      {
+        plugins: {'@typescript-eslint': typescriptEslint.plugin},
+        languageOptions: {parser: tsParser},
+        settings: airbnbTypescriptShared.settings,
+        rules: airbnbTypescriptShared.rules,
+      },
+      {
+        files: ['**/*.ts', '**/*.tsx'],
+        rules: airbnbTypescriptShared.overrides[0].rules,
+      },
+      {
+        settings: airbnbTypescript.settings,
+        rules: airbnbTypescript.rules,
+      },
+      // `plugin:react-native-a11y/basic`
+      {
+        plugins: {'react-native-a11y': reactNativeA11Y},
+        languageOptions: {
+          parserOptions: reactNativeA11Y.configs.basic.parserOptions,
+        },
+        rules: reactNativeA11Y.configs.basic.rules,
+      },
+      // `plugin:@dword-design/import-alias/recommended`
+      {
+        plugins: {'@dword-design/import-alias': importAlias},
+        rules: importAlias.configs.recommended.rules,
+      },
+      // `plugin:you-dont-need-lodash-underscore/all`
+      {
+        plugins: {
+          'you-dont-need-lodash-underscore': youDontNeedLodashUnderscore,
+        },
+        rules: youDontNeedLodashUnderscore.configs.all.rules,
+      },
+    ],
 
     plugins: {
       jsdoc,
