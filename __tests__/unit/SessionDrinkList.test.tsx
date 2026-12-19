@@ -20,7 +20,7 @@ import type {SessionDrinkListProps} from '@components/DrinkingSessionWindow/Sess
 import * as DS from '@userActions/DrinkingSession';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
-import type {DrinkingSession} from '@src/types/onyx';
+import type {DrinkingSession, SharedSession} from '@src/types/onyx';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 
 jest.mock('@userActions/DrinkingSession', () => ({
@@ -76,6 +76,19 @@ jest.mock('@components/Icon', () => {
     View: React.ComponentType<{testID?: string}>;
   };
   return {__esModule: true, default: () => <View testID="drink-icon" />};
+});
+
+// A face is a picture; the row only owes it the right person.
+jest.mock('@components/ProfileImage', () => {
+  const {View} = require('react-native') as {
+    View: React.ComponentType<{testID?: string}>;
+  };
+  return {
+    __esModule: true,
+    default: ({photoUrl}: {photoUrl?: string}) => (
+      <View testID={`face-${photoUrl ?? ''}`} />
+    ),
+  };
 });
 
 // The real row is a gesture on an animated view, neither of which runs under
@@ -631,5 +644,81 @@ describe('SessionDrinkList', () => {
     );
     expect(screen.getByTestId('flash-timeline-entry-newer')).toBeTruthy();
     expect(screen.queryByTestId('flash-timeline-entry-older')).toBeNull();
+  });
+
+  describe('in a shared session', () => {
+    const JANA = 'uid-jana';
+
+    function sharedDoc(entries: Record<string, SessionEntry>): SharedSession {
+      return {
+        schema_version: CONST.SESSION.SCHEMA_VERSION,
+        visibility: CONST.SESSION.VISIBILITY.FRIENDS,
+        start_time: START,
+        end_time: START,
+        ongoing: true,
+        timezone: 'Europe/Prague',
+        admin_uid: UID,
+        members: {
+          [UID]: {
+            role: CONST.SESSION.MEMBER_ROLE.ADMIN,
+            status: CONST.SESSION.MEMBER_STATUS.ACTIVE,
+          },
+          [JANA]: {
+            role: CONST.SESSION.MEMBER_ROLE.MEMBER,
+            status: CONST.SESSION.MEMBER_STATUS.ACTIVE,
+          },
+        },
+        member_profiles: {
+          [JANA]: {display_name: 'Jana', photo_url: 'jana.jpg'},
+        },
+        entries,
+      };
+    }
+
+    const mine = drinkEntry();
+    const janas = drinkEntry({
+      ts: START + 60_000,
+      author_uid: JANA,
+      target_uid: JANA,
+    });
+
+    it('shows everyone’s drinks, each marked with who had it', () => {
+      render(
+        <List
+          session={session({mine})}
+          sharedSession={sharedDoc({mine, janas})}
+          userID={UID}
+        />,
+      );
+      expect(
+        screen.getByText(/sharedSessionLive\.drinkOwner\.you/),
+      ).toBeTruthy();
+      expect(screen.getByText(/Jana/)).toBeTruthy();
+      expect(screen.getByTestId('face-jana.jpg')).toBeTruthy();
+    });
+
+    it('lets the user open and swipe away only their own drinks', () => {
+      render(
+        <List
+          session={session({mine})}
+          sharedSession={sharedDoc({mine, janas})}
+          userID={UID}
+        />,
+      );
+      expect(screen.getByTestId('swipe-timeline-entry-mine')).toBeTruthy();
+      expect(screen.queryByTestId('swipe-timeline-entry-janas')).toBeNull();
+
+      fireEvent.press(screen.getByTestId('timeline-entry-janas'));
+      expect(screen.queryByTestId('sheet-janas')).toBeNull();
+
+      fireEvent.press(screen.getByTestId('timeline-entry-mine'));
+      expect(screen.getByTestId('sheet-mine')).toBeTruthy();
+    });
+
+    it('is the user’s own list until the device holds the shared session', () => {
+      render(<List session={session({mine})} userID={UID} />);
+      expect(screen.getByTestId('timeline-entry-mine')).toBeTruthy();
+      expect(screen.queryByText(/sharedSessionLive/)).toBeNull();
+    });
   });
 });
