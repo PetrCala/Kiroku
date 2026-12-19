@@ -12,6 +12,7 @@
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import {Share} from 'react-native';
+import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import Navigation from '@libs/Navigation/Navigation';
 import {copyToClipboard} from '@libs/StringUtilsKiroku';
 import SessionInviteScreen from '@screens/SharedSession/SessionInviteScreen';
@@ -79,6 +80,10 @@ jest.mock('@libs/StringUtilsKiroku', () => ({copyToClipboard: jest.fn()}));
 jest.mock('@libs/Navigation/Navigation', () => ({
   __esModule: true,
   default: {goBack: jest.fn(), navigate: jest.fn()},
+}));
+jest.mock('@hooks/useOpenSharedSession', () => ({
+  __esModule: true,
+  default: jest.fn(),
 }));
 jest.mock('@userActions/SharedSession', () => ({
   fetchSessionJoinCode: jest.fn(),
@@ -273,6 +278,19 @@ describe('SessionInviteScreen', () => {
     expect(screen.getByTestId('session-invite-name').props.children).toBe(
       'Friday evening',
     );
+  });
+
+  it('reads the whole session of one already shared, so the host can reset its code', async () => {
+    await renderScreen();
+    expect(useOpenSharedSession).toHaveBeenLastCalledWith(SESSION_ID, false);
+
+    mockOnyx[ONYXKEYS.ONGOING_SESSION_DATA] = {
+      id: SESSION_ID,
+      name: 'Friday evening',
+      shared: true,
+    };
+    await renderScreen();
+    expect(useOpenSharedSession).toHaveBeenLastCalledWith(SESSION_ID, true);
   });
 
   it('follows the code in the shared document, which a reset elsewhere changes', async () => {
