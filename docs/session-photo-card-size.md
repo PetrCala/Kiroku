@@ -27,22 +27,24 @@ The card is as wide as the screen minus 32 (`ph4` on Home's content), and the ph
 
 So the 1080 file gives a 3x phone about one image pixel per screen pixel. The comparison page shows how much less still looks the same at arm's length.
 
-What the photos are, from the 95 records behind those files: 78% are 3:4 portrait (1080 x 1440) and 15% are 4:3 landscape (1080 x 810). 17 of the 65 sessions with photos have several, and 8 of those mix portrait and landscape. That mix matters in §4.6.
+The upload is also lightly compressed: 0.7 through an iPhone's encoder comes to about 1.7 bits per pixel in production. That suits the original, which the viewer zooms into, and it's why a card file can be so much smaller.
+
+What the photos are, from the 95 records behind those files: 78% are 3:4 portrait (1080 x 1440) and 15% are 4:3 landscape (1080 x 810). 17 of the 64 sessions they sit on have several, and 8 of those mix portrait and landscape. That mix matters in §4.6.
 
 ---
 
 ## 2. Decisions
 
-| #   | Decision                  | Choice                                                                                                                            |
-| --- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| P1  | Size and format           | **Open, Petr's pick.** Card width W of 828 or 960 px, WebP, at the quality he picks on the comparison page.                       |
-| P2  | Where the file is made    | **On the server, in `POST /v1/images/finalize`.** Not a second upload from the app (§6).                                          |
-| P3  | What a photo record gains | **An optional `card: {path, w, h}`.** Absent means there's no card file and the original is used. That fallback holds everywhere. |
-| P4  | What the feed sends       | **`card` with a signed url of its own**, beside everything it sends today. `url` stays the original.                              |
-| P5  | Which file a card loads   | **The app picks per photo**: the card file where it covers the frame well enough, the original where it doesn't.                  |
-| P6  | The viewer                | **Keeps the original.**                                                                                                           |
-| P7  | Older app builds          | **Nothing changes for them.** They don't know `card` and load the original as today.                                              |
-| P8  | Photos that already exist | **A one-off backfill**, on dev first, in production only on Petr's go.                                                            |
+| #   | Decision                  | Choice                                                                                                                                                                |
+| --- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | Size and format           | **Open, Petr's pick.** Recommended: W of 960 px, WebP, quality 80. The comparison page also offers 828 px (leaner) and 1080 px (the same pixels, only encoded again). |
+| P2  | Where the file is made    | **On the server, in `POST /v1/images/finalize`.** Not a second upload from the app (§6).                                                                              |
+| P3  | What a photo record gains | **An optional `card: {path, w, h}`.** Absent means there's no card file and the original is used. That fallback holds everywhere.                                     |
+| P4  | What the feed sends       | **`card` with a signed url of its own**, beside everything it sends today. `url` stays the original.                                                                  |
+| P5  | Which file a card loads   | **The app picks per photo**: the card file where it covers the frame well enough, the original where it doesn't.                                                      |
+| P6  | The viewer                | **Keeps the original.**                                                                                                                                               |
+| P7  | Older app builds          | **Nothing changes for them.** They don't know `card` and load the original as today.                                                                                  |
+| P8  | Photos that already exist | **A one-off backfill**, on dev first, in production only on Petr's go.                                                                                                |
 
 P1 is Petr's. P2 to P8 are proposals that stand unless he changes them.
 
@@ -56,7 +58,18 @@ P1 is Petr's. P2 to P8 are proposals that stand unless he changes them.
 - **Turned the right way up, with no metadata.** Its `w` and `h` are read from the encoded file, so they're the server's word. The original's `w` and `h` stay the client's.
 - **Private**, like the original, and stored at `session_images/<uid>/<sessionId>/card/<photoId>.webp`. The photo id is already the uuid in the original's file name.
 
-**Expected saving per photo: to be filled in from the comparison page's measurements once P1 is picked.**
+- **Encoded as the comparison page did it**, so what's served is what was judged: a Lanczos resize, then WebP at quality 80 with `effort: 6` and `smartSubsample`.
+
+What that saves, measured on the page's nine test photos (264 KB on average as today's file, against 304 KB in production) and scaled to production's median of 280 KB:
+
+| Card file, WebP at quality 80 | Share of today's file | A typical photo  |
+| ----------------------------- | --------------------- | ---------------- |
+| 1080 px                       | 44%                   | about 123 KB     |
+| **960 px (recommended)**      | **36%**               | **about 102 KB** |
+| 828 px                        | 30%                   | about 83 KB      |
+| 720 px (not advised)          | 25%                   | about 69 KB      |
+
+Most of the saving comes from encoding the file again, not from the pixels: at 1080 it's already 56%. JPEG from the best encoder is about a quarter larger than WebP at the same quality, and AVIF about a tenth smaller. Because the record names the card file's path, its format can change later without a change to this contract.
 
 ---
 
@@ -92,7 +105,7 @@ Today finalize never sees the bytes: the phone PUTs them straight to the bucket 
 
 For a session photo:
 
-1. Every check finalize makes today, unchanged and first: the caller's own path, `w` and `h`, the session, the object's size (5 MB) and type, moderation, the cap of 20 photos.
+1. Every check finalize makes today, unchanged and first: the caller's own path, `w` and `h`, the session, the object's size (5 MiB) and type, moderation, the cap of 20 photos.
 2. Download the object and make the card file with `sharp`.
 3. Upload it.
 4. Write the record, `card` included, in the one write there is today. The update that goes to the uploader and to their other devices is that record, so they have `card` at once.
@@ -100,7 +113,7 @@ For a session photo:
 Guards:
 
 - **A failed card never fails the upload.** Whatever goes wrong in steps 2 and 3, the photo is stored without `card` and the error is logged. The fallback covers it.
-- **A limit on decoded pixels** (`limitInputPixels`), far below sharp's default: for example 24 megapixels. `w` and `h` are the client's word and bounded only at 20,000 a side, and a 5 MB file can decode to more memory than an instance has (512 MiB, shared by up to 80 requests).
+- **A limit on decoded pixels** (`limitInputPixels`), far below sharp's default: for example 24 megapixels. `w` and `h` are the client's word and bounded only at 20,000 a side, and a 5 MiB file can decode to more memory than an instance has (512 MiB, shared by up to 80 requests).
 - **A retried finalize** makes the same file at the same path.
 - **No second moderation**: the card is made from a file that has just passed.
 - Avatars are untouched.
@@ -108,7 +121,7 @@ Guards:
 What it costs:
 
 - **`sharp` is the API's first native dependency.** The deploy bundle is built by tsup and installed on Cloud Build with `bun install --frozen-lockfile` from the slim `dist/package.json` and `dist/bun.lock`. sharp has to stay external to the bundle, and that frozen install has to bring its Linux binary. `scripts/check-deploy-package.sh` already installs and boots the bundle in CI; it should resize one image too, so a missing binary fails there and not in a deploy.
-- **Finalize gets slower** by a download, a resize and an upload. For a 300 KB photo that should be a few hundred milliseconds. Measure it on dev before production.
+- **Finalize gets slower** by a download, a resize and an upload. The resize and the encode took 70 to 300 ms a photo on one laptop core, depending on the photo and on `effort`. The download and the upload come on top. Measure it on dev before production.
 
 ### 4.3 `GET /v1/feed`
 
@@ -167,8 +180,8 @@ type SignedSessionPhoto = SessionPhoto & {
 };
 ```
 
-- **One pure function picks the file for each photo on a card.** The pixels a photo needs across are the frame's width in screen pixels, times how far the frame's crop scales it up. The card file is used when it's at least about two thirds of that wide, which is a stretch of 1.5. Otherwise the original is. The number is set together with W, because it's the same judgment: with W at 828 the largest iPhone sits at 1.48.
-- **Why not always the card file.** The first photo sets the frame for all of them (§8.4 of the feed spec). A landscape photo in a frame set by a portrait one is cropped to fill it, and today a 1080 x 810 photo shows only 648 of its pixels across the card. A card file would leave under 500. In production 3 of the 31 photos that aren't first in their session are in this case. The same function also covers a wide card on web.
+- **One pure function picks the file for each photo on a card.** The pixels a photo needs across are the frame's width in screen pixels, times how far the frame's crop scales it up. The card file is used when it's at least about two thirds of that wide, which is a stretch of 1.5. Otherwise the original is. The number is set together with W, because it's the same judgment: the largest iPhone sits at 1.28 with W at 960 and at 1.48 with 828, and a landscape card file in a portrait frame at 1.9.
+- **Why not always the card file.** The first photo sets the frame for all of them (§8.4 of the feed spec). A landscape photo in a frame set by a portrait one is cropped to fill it, and today a 1080 x 810 photo shows only 648 of its pixels across the card. A card file would leave 576 with W at 960, and under 500 with 828. In production 3 of the 31 photos that aren't first in their session are in this case. The same function also covers a wide card on web.
 - **`cacheKey` is the path of the file that's loaded**: `card.path` for the card file, `path` for the original. The two never share a cache entry, so a card file can't turn up in the viewer.
 - **No `card`, no url for it, or a card file that won't load: the original**, exactly as today.
 - **The viewer keeps the original** (`url`, `path`). It may show the card file, already on disk, as its placeholder while the original loads.
