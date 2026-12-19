@@ -18,6 +18,11 @@ const SCREENS = {
   FORCE_UPDATE: 'ForceUpdate',
   // Shared by the public and signed-in root stacks
   ADD_FRIEND: 'AddFriend',
+  // Shared sessions (Sessions v2 W6a). The join link target is in both root
+  // stacks like ADD_FRIEND; the other two are signed-in root screens.
+  SHARED_SESSION_JOIN: 'SharedSessionJoin',
+  SHARED_SESSION_JOIN_CODE: 'SharedSessionJoinCode',
+  SHARED_SESSION_INVITE_ACCEPT: 'SharedSessionInviteAccept',
 
   ONBOARDING: {
     TERMS: 'Onboarding_Terms',
@@ -47,6 +52,9 @@ const SCREENS = {
     SESSION_TIMES_SCREEN: 'DrinkingSession_SessionTimesScreen',
     SESSION_TIMEZONE_SCREEN: 'DrinkingSession_SessionTimezoneScreen',
     SUMMARY: 'DrinkingSession_Summary',
+    INVITE: 'DrinkingSession_Invite',
+    INVITE_FRIENDS: 'DrinkingSession_InviteFriends',
+    MEMBERS: 'DrinkingSession_Members',
   },
 
   SETTINGS: {

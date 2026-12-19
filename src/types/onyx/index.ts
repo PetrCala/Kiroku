@@ -18,6 +18,8 @@ import type {
   DrinkingSessionV2,
   LegacyDrinkingSession,
   SessionMember,
+  SessionMemberProfile,
+  SessionMemberProfiles,
   SessionMembers,
   SessionMeta,
   SessionPhoto,
@@ -31,6 +33,9 @@ import type {
   StoredLocalParts,
   UserDrinkingSessionsList,
 } from './DrinkingSession';
+import type SessionInvite from './SessionInvite';
+import type {SessionInviteOutcome} from './SessionInvite';
+import type SharedSessionPreview from './SharedSessionPreview';
 import type SessionEntries from './SessionEntries';
 import type {
   SessionEntry,
@@ -195,7 +200,11 @@ export type {
   SessionEntrySource,
   SessionEntryTarget,
   SessionLocations,
+  SessionInvite,
+  SessionInviteOutcome,
   SessionMember,
+  SessionMemberProfile,
+  SessionMemberProfiles,
   SessionMembers,
   SessionMeta,
   SessionPhoto,
@@ -208,6 +217,7 @@ export type {
   SessionTimeParts,
   SessionVisibility,
   SharedSession,
+  SharedSessionPreview,
   StoredLocalParts,
   RangePreset,
   StartSession,

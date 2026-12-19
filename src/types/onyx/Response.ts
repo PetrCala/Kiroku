@@ -2,6 +2,8 @@ import type {OnyxUpdate} from 'react-native-onyx';
 import type InvitePreview from './InvitePreview';
 import type DrinkingSession from './DrinkingSession';
 import type {SessionPhotoId, SignedSessionPhoto} from './DrinkingSession';
+import type SharedSessionPreview from './SharedSessionPreview';
+import type {SessionInviteOutcome} from './SessionInvite';
 import type NicknameToId from './NicknameToId';
 import type {UserID} from './OnyxCommon';
 import type {FeedPage} from './SessionFeed';
@@ -127,6 +129,25 @@ type Response = {
 
   /** The new friend after redeeming an invite (`POST /v1/friends/invite/:code/redeem`). */
   friendUserID?: UserID;
+
+  /** The live session behind a join code (`GET /v1/shared-sessions/join/:code`). */
+  sessionPreview?: SharedSessionPreview;
+
+  /**
+   * The session a join or an accepted invite landed in
+   * (`POST /v1/shared-sessions/join`, `.../:sessionId/invite/respond`). A
+   * joiner only ever held the code, so the id rides in the answer.
+   */
+  sessionId?: string;
+
+  /** The session's join code (`POST /v1/shared-sessions/:sessionId/join-code[/reset]`). */
+  joinCode?: string;
+
+  /**
+   * What happened to each person an invite call named
+   * (`POST /v1/shared-sessions/:sessionId/invite`), keyed by user id.
+   */
+  invites?: Record<UserID, SessionInviteOutcome>;
 };
 
 export default Response;

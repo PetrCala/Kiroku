@@ -6,6 +6,7 @@ import ForceUpdateScreen from '@components/Modals/ForceUpdateModal';
 import AuthScreen from '@screens/SignUp/AuthScreen';
 import InitialScreen from '@screens/SignUp/InitialScreen';
 import ForgotPasswordScreen from '@screens/SignUp/ForgotPasswordScreen';
+import JoinSharedSessionScreen from '@screens/SharedSession/JoinSharedSessionScreen';
 import AddFriendScreen from '@screens/Social/AddFriendScreen';
 import NAVIGATORS from '@src/NAVIGATORS';
 import SCREENS from '@src/SCREENS';
@@ -43,6 +44,12 @@ function PublicScreens() {
         name={SCREENS.ADD_FRIEND}
         options={defaultScreenOptions}
         component={AddFriendScreen}
+      />
+      {/* Shared session join links opened while signed out (SHARED_SESSIONS). */}
+      <RootStack.Screen
+        name={SCREENS.SHARED_SESSION_JOIN}
+        options={defaultScreenOptions}
+        component={JoinSharedSessionScreen}
       />
     </RootStack.Navigator>
   );

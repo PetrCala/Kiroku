@@ -19,6 +19,12 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
     // Root level on purpose: the same path must resolve in the public stack
     // (signed-out visitors) and the signed-in stack.
     [SCREENS.ADD_FRIEND]: ROUTES.ADD_FRIEND.route,
+    // Same for a shared session's join link (`s/<code>`); the other two are
+    // signed-in only but live at the root too, so a deep link can open them.
+    [SCREENS.SHARED_SESSION_JOIN]: ROUTES.SHARED_SESSION_JOIN.route,
+    [SCREENS.SHARED_SESSION_JOIN_CODE]: ROUTES.SHARED_SESSION_JOIN_CODE,
+    [SCREENS.SHARED_SESSION_INVITE_ACCEPT]:
+      ROUTES.SHARED_SESSION_INVITE_ACCEPT.route,
 
     // Sidebar
     [NAVIGATORS.BOTTOM_TAB_NAVIGATOR]: {
@@ -94,6 +100,15 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
             },
             [SCREENS.DRINKING_SESSION.SUMMARY]: {
               path: ROUTES.DRINKING_SESSION_SUMMARY.route,
+            },
+            [SCREENS.DRINKING_SESSION.INVITE]: {
+              path: ROUTES.DRINKING_SESSION_INVITE.route,
+            },
+            [SCREENS.DRINKING_SESSION.INVITE_FRIENDS]: {
+              path: ROUTES.DRINKING_SESSION_INVITE_FRIENDS.route,
+            },
+            [SCREENS.DRINKING_SESSION.MEMBERS]: {
+              path: ROUTES.DRINKING_SESSION_MEMBERS.route,
             },
           },
         },

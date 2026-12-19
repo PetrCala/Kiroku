@@ -1,11 +1,23 @@
 import type {ValueOf} from 'type-fest';
 import type CONST from '@src/CONST';
+import type {SessionEntryTarget} from '@src/types/onyx/SessionEntries';
 
 /** A session op type (Sessions v2 RFC §5.1). */
 type SessionOpType = ValueOf<typeof CONST.SESSION_OP.TYPE>;
 
 /** Per-type op fields, for example `entryId` on the entry ops. */
 type SessionOpPayload = Record<string, unknown>;
+
+/**
+ * What an `add_entry` op may carry beyond the entry fields. `target_uid` is for
+ * shared sessions: whose drink it is, the caller (the default) or `'unclaimed'`
+ * (a drink for someone who has not joined, W6b UI). On a solo session it is
+ * left out, and the server stamps the owner.
+ */
+type AddEntryOpPayload = SessionOpPayload & {
+  /** Whose drink it is. Absent means the caller. */
+  target_uid?: SessionEntryTarget;
+};
 
 /** The session op envelope, sent to `POST /v1/sessions/ops`. */
 type SessionOpParams = {
@@ -32,4 +44,4 @@ type SessionOpParams = {
 };
 
 export default SessionOpParams;
-export type {SessionOpPayload, SessionOpType};
+export type {AddEntryOpPayload, SessionOpPayload, SessionOpType};

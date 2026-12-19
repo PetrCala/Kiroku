@@ -656,6 +656,8 @@ export default {
       generic: 'Něco se pokazilo. Zkuste to prosím znovu.',
     },
   },
+  // Shared sessions (Sessions v2 W6a). Filled by the join piece (P1a and P1b).
+  sharedSessionJoin: {},
   notFoundScreen: {
     title: 'Nenalezeno',
   },
@@ -1604,6 +1606,8 @@ export default {
     dayWithYearFormat: 'd. MMMM yyyy',
     deleted: ({sessionName}: SessionNameParams) => `Smazáno: ${sessionName}`,
   },
+  // Shared sessions (Sessions v2 W6a). Filled by the friend invites piece (P3).
+  sharedSessionInvites: {},
   homeScreen: {
     startingSession: 'Spouštím novou relaci…',
     welcomeToKiroku: 'Vítejte v Kiroku!',
@@ -1753,6 +1757,8 @@ export default {
       web: 'Web',
     },
   },
+  // Shared sessions (Sessions v2 W6a). Filled by the live screen pieces (P2a, P2b).
+  sharedSessionLive: {},
   sessionTimesScreen: {
     title: 'Časy relace',
     prompt:

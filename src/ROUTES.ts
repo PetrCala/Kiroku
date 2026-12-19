@@ -111,6 +111,24 @@ const ROUTES = {
         : (`drinking-session/${sessionId}/summary` as const),
   },
 
+  // Shared sessions (Sessions v2 W6a). Opening the invite sheet promotes a solo
+  // session to a shared one, so these only exist behind SHARED_SESSIONS.
+  DRINKING_SESSION_INVITE: {
+    route: 'drinking-session/:sessionId/invite',
+    getRoute: (sessionId: DrinkingSessionId) =>
+      `drinking-session/${sessionId}/invite` as const,
+  },
+  DRINKING_SESSION_INVITE_FRIENDS: {
+    route: 'drinking-session/:sessionId/invite-friends',
+    getRoute: (sessionId: DrinkingSessionId) =>
+      `drinking-session/${sessionId}/invite-friends` as const,
+  },
+  DRINKING_SESSION_MEMBERS: {
+    route: 'drinking-session/:sessionId/members',
+    getRoute: (sessionId: DrinkingSessionId) =>
+      `drinking-session/${sessionId}/members` as const,
+  },
+
   ONBOARDING_TERMS: 'onboarding/terms',
   ONBOARDING_DISPLAY_NAME: 'onboarding/display-name',
 
@@ -223,6 +241,22 @@ const ROUTES = {
   ADD_FRIEND: {
     route: 'add/:code',
     getRoute: (code: string) => `add/${code}` as const,
+  },
+
+  // Shared session join link target (https://app.kiroku.cz/s/<code>, also what
+  // the QR code encodes). Registered in both the public and the signed-in root
+  // stacks, like ADD_FRIEND, so a signed-out visitor sees the preview first.
+  SHARED_SESSION_JOIN: {
+    route: 's/:code',
+    getRoute: (code: string) => `s/${code}` as const,
+  },
+  // Type a join code by hand. Reached from the Friends tab.
+  SHARED_SESSION_JOIN_CODE: 'join',
+  // Accept or decline a pending invite to a shared session.
+  SHARED_SESSION_INVITE_ACCEPT: {
+    route: 'session-invite/:sessionId',
+    getRoute: (sessionId: DrinkingSessionId) =>
+      `session-invite/${sessionId}` as const,
   },
 
   STATISTICS: 'statistics',

@@ -137,6 +137,14 @@ const CONST = {
     // sessions. Off until the feed has been seen on a device; the paged read
     // and the windowed app open it rides on ship regardless.
     SESSION_FEED: false,
+    // Shared sessions (Sessions v2 W6a, RFC §7): joining one live session by
+    // QR code, link, code or friend invite, and logging drinks into it
+    // together. Off in every build, internal ones included, because the join
+    // and invite routes are not on production yet, so it is deliberately not
+    // in `INTERNAL_BUILD_FEATURES`. It only counts while `SESSION_OPS` and
+    // `SESSIONS_V2_SCHEMA` are on too (shared writes are ops only); read it
+    // through `useSharedSessionsEnabled` or `isSharedSessionsEnabled`.
+    SHARED_SESSIONS: false,
   },
   // Defaults that replace `FEATURES` on internal test installs: TestFlight and
   // the Play internal track, which `getEnvironment()` reports as staging. The
@@ -376,6 +384,39 @@ const CONST = {
     PENDING_TTL_MS: 24 * 60 * 60 * 1000,
   },
 
+  // Shared sessions (Sessions v2 W6a, RFC §7). Mirrors kiroku-api
+  // `lib/sharedSessions` (`joinCode.ts`, `types.ts`, `invite.ts`).
+  SHARED_SESSION: {
+    // Join links open the web app, or the native app through universal links
+    // and app links, like personal invite links.
+    LINK_BASE_URL: 'https://app.kiroku.cz/s/',
+    // One short code per live session: six symbols without the look-alikes
+    // 0/O and 1/I/L.
+    JOIN_CODE_LENGTH: 6,
+    JOIN_CODE_ALPHABET: '23456789ABCDEFGHJKMNPQRSTUVWXYZ',
+    // The most active members one shared session may have (RFC decision 9),
+    // and the most people one invite call may name.
+    MAX_MEMBERS: 40,
+    // `target_uid` of an entry logged for nobody in particular. The same value
+    // as `SESSION.ENTRY_TARGET_UNCLAIMED`; claiming is W6b UI.
+    UNCLAIMED_TARGET: 'unclaimed',
+    // What the joiner's own live solo session becomes on joining (RFC §7.5,
+    // decision 22): its drinks move into the shared session, or it stays.
+    OWN_SESSION_MODE: {
+      MOVE: 'move',
+      KEEP: 'keep',
+    },
+    // The server's answer for each person named in an invite call.
+    INVITE_OUTCOME: {
+      INVITED: 'invited',
+      ALREADY_INVITED: 'already_invited',
+      ALREADY_MEMBER: 'already_member',
+      UNABLE: 'unable',
+    },
+    // The `type` of the push sent to a friend who is invited to a session.
+    PUSH_TYPE_SESSION_INVITE: 'session_invite',
+  },
+
   /** Tabs of the Add friends hub (`social/add-friends?tab=`). */
   ADD_FRIENDS_TAB: {
     CODE: 'code',
@@ -508,6 +549,9 @@ const CONST = {
     TOO_EARLY: 425,
     // When Cloudflare throttles
     TOO_MANY_REQUESTS: 429,
+    // The call needs something confirmed first and nothing was written, e.g.
+    // joining a session whose host is not yet a friend (`confirmFriendship`).
+    PRECONDITION_REQUIRED: 428,
     // kiroku-api's permission refusal, upstream Expensify's `jsonCode` 460: the
     // caller may not make this change (a session op against someone else's
     // entry, a whole-session write against a shared session). Deliberately not

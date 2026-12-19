@@ -104,6 +104,7 @@ const READ_COMMANDS = {
   OPEN_FRIEND_LIST: 'OpenFriendList',
   GET_IMAGE_UPLOAD_URL: 'GetImageUploadURL',
   GET_SESSION_PHOTOS: 'GetSessionPhotos',
+  OPEN_SHARED_SESSION: 'OpenSharedSession',
 } as const;
 
 type ReadCommand = ValueOf<typeof READ_COMMANDS>;
@@ -121,6 +122,7 @@ type ReadCommandParameters = {
   [READ_COMMANDS.OPEN_FRIEND_LIST]: Parameters.OpenFriendListParams;
   [READ_COMMANDS.GET_IMAGE_UPLOAD_URL]: Parameters.GetImageUploadURLParams;
   [READ_COMMANDS.GET_SESSION_PHOTOS]: Parameters.GetSessionPhotosParams;
+  [READ_COMMANDS.OPEN_SHARED_SESSION]: Parameters.OpenSharedSessionParams;
 };
 
 const SIDE_EFFECT_REQUEST_COMMANDS = {
@@ -133,6 +135,12 @@ const SIDE_EFFECT_REQUEST_COMMANDS = {
   RESET_INVITE_CODE: 'ResetInviteCode',
   GET_INVITE_PREVIEW: 'GetInvitePreview',
   REDEEM_INVITE: 'RedeemInvite',
+  GET_SHARED_SESSION_PREVIEW: 'GetSharedSessionPreview',
+  JOIN_SHARED_SESSION: 'JoinSharedSession',
+  GET_SESSION_JOIN_CODE: 'GetSessionJoinCode',
+  RESET_SESSION_JOIN_CODE: 'ResetSessionJoinCode',
+  INVITE_TO_SHARED_SESSION: 'InviteToSharedSession',
+  RESPOND_SHARED_SESSION_INVITE: 'RespondSharedSessionInvite',
 } as const;
 
 type SideEffectRequestCommand = ValueOf<typeof SIDE_EFFECT_REQUEST_COMMANDS>;
@@ -147,6 +155,12 @@ type SideEffectRequestCommandParameters = {
   [SIDE_EFFECT_REQUEST_COMMANDS.RESET_INVITE_CODE]: EmptyObject;
   [SIDE_EFFECT_REQUEST_COMMANDS.GET_INVITE_PREVIEW]: Parameters.InviteCodeParams;
   [SIDE_EFFECT_REQUEST_COMMANDS.REDEEM_INVITE]: Parameters.InviteCodeParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.GET_SHARED_SESSION_PREVIEW]: Parameters.SharedSessionCodeParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.JOIN_SHARED_SESSION]: Parameters.JoinSharedSessionParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.GET_SESSION_JOIN_CODE]: Parameters.SessionJoinCodeParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.RESET_SESSION_JOIN_CODE]: Parameters.SessionJoinCodeParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.INVITE_TO_SHARED_SESSION]: Parameters.InviteToSharedSessionParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.RESPOND_SHARED_SESSION_INVITE]: Parameters.RespondSharedSessionInviteParams;
 };
 
 type ApiRequestCommandParameters = WriteCommandParameters &

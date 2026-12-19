@@ -273,6 +273,61 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
     toPath: data =>
       `/v1/friends/invite/${encodeURIComponent(String(data.code))}/redeem`,
   },
+  // Shared sessions (Sessions v2 W6a, RFC §7), kiroku-api `/v1/shared-sessions`.
+  // The whole shared session for one of its members, merged into
+  // `sharedSessions_<sessionId>`. A 404 for anyone who is not an active member.
+  [READ_COMMANDS.OPEN_SHARED_SESSION]: {
+    method: 'get',
+    path: '/v1/shared-sessions/:sessionId',
+    toPath: data =>
+      `/v1/shared-sessions/${encodeURIComponent(String(data.sessionId))}`,
+  },
+  // Public preview of the live session behind a join code (`sessionPreview`
+  // sidecar). Runs without a token because web visitors and native users who
+  // have not signed in yet open join links too; the server answers it before
+  // its auth gate, like the invite preview above. One 404 for every dead code.
+  [SIDE_EFFECT_REQUEST_COMMANDS.GET_SHARED_SESSION_PREVIEW]: {
+    method: 'get',
+    path: '/v1/shared-sessions/join/:code',
+    toPath: data =>
+      `/v1/shared-sessions/join/${encodeURIComponent(String(data.code))}`,
+    requiresAuth: false,
+  },
+  // Join by code. The new session id rides in the `sessionId` sidecar, and the
+  // answer's onyxData holds the whole session and the joiner's projection.
+  [SIDE_EFFECT_REQUEST_COMMANDS.JOIN_SHARED_SESSION]: {
+    method: 'post',
+    path: '/v1/shared-sessions/join',
+  },
+  // The session's join code (`joinCode` sidecar), created on first use. For a
+  // solo session this is the moment it becomes shared.
+  [SIDE_EFFECT_REQUEST_COMMANDS.GET_SESSION_JOIN_CODE]: {
+    method: 'post',
+    path: '/v1/shared-sessions/:sessionId/join-code',
+    toPath: data =>
+      `/v1/shared-sessions/${encodeURIComponent(String(data.sessionId))}/join-code`,
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.RESET_SESSION_JOIN_CODE]: {
+    method: 'post',
+    path: '/v1/shared-sessions/:sessionId/join-code/reset',
+    toPath: data =>
+      `/v1/shared-sessions/${encodeURIComponent(String(data.sessionId))}/join-code/reset`,
+  },
+  // Invite friends (`invites` sidecar, one outcome per person named).
+  [SIDE_EFFECT_REQUEST_COMMANDS.INVITE_TO_SHARED_SESSION]: {
+    method: 'post',
+    path: '/v1/shared-sessions/:sessionId/invite',
+    toPath: data =>
+      `/v1/shared-sessions/${encodeURIComponent(String(data.sessionId))}/invite`,
+  },
+  // Accept or decline the caller's pending invite. Accepting answers like a
+  // join (`sessionId` sidecar).
+  [SIDE_EFFECT_REQUEST_COMMANDS.RESPOND_SHARED_SESSION_INVITE]: {
+    method: 'post',
+    path: '/v1/shared-sessions/:sessionId/invite/respond',
+    toPath: data =>
+      `/v1/shared-sessions/${encodeURIComponent(String(data.sessionId))}/invite/respond`,
+  },
   [WRITE_COMMANDS.ACCEPT_FRIEND_REQUEST]: {
     method: 'post',
     path: '/v1/friends/accept',
