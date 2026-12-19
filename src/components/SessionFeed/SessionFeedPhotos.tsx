@@ -1,4 +1,3 @@
-import {Image} from 'expo-image';
 import React, {useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
@@ -6,6 +5,7 @@ import {PressableWithoutFeedback} from '@components/Pressable';
 import ScrollView from '@components/ScrollView';
 import SessionNumberBlock from '@components/SessionNumberBlock';
 import SessionPhotoViewer from '@components/SessionPhotoViewer';
+import type {SessionPhotoViewerPlaceholder} from '@components/SessionPhotoViewer';
 import Text from '@components/Text';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
@@ -14,9 +14,11 @@ import type {SessionNumbers} from '@libs/SessionNumbers';
 import type {
   DrinkingSessionId,
   SessionPhoto,
+  SessionPhotoId,
   SessionPhotos,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import SessionFeedPhotoImage from './SessionFeedPhotoImage';
 import SessionPhotoDots from './SessionPhotoDots';
 import useFeedPhotos from './useFeedPhotos';
 
@@ -58,6 +60,10 @@ function getShape({w, h}: SessionPhoto): number {
  * and dots that say so before anyone swipes. The oldest one
  * sets the height for all, from its stored size, so nothing moves when an image
  * loads or while swiping. A tap opens the one tapped in the viewer (8.8).
+ *
+ * A photo is loaded from its card-size file where that suits the frame
+ * (`pickFeedPhotoFile`). The viewer always loads the photo's own file, and
+ * shows a card-size file that has loaded here while it does.
  */
 function SessionFeedPhotos({
   sessionId,
@@ -83,11 +89,17 @@ function SessionFeedPhotos({
   // The photo open in the viewer. The card keys this component to its
   // session, so a list cell reused for another card starts with none open.
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  // The card-size files that have loaded here, and so are on the device.
+  const [loadedCardFiles, setLoadedCardFiles] = useState<
+    Record<SessionPhotoId, SessionPhotoViewerPlaceholder>
+  >({});
+  const shape = getShape(photos[0].photo);
+  const frame = {width, height: width / shape};
 
   return (
     <View
       style={{
-        aspectRatio: getShape(photos[0].photo),
+        aspectRatio: shape,
         backgroundColor: theme.skeletonBase,
       }}
       onLayout={({nativeEvent}) => setWidth(nativeEvent.layout.width)}
@@ -114,17 +126,21 @@ function SessionFeedPhotos({
             onPress={() => setViewerIndex(index)}
             style={[styles.h100, {width}]}>
             {!!photo.signed && width > 0 && index <= furthest + 1 && (
-              <Image
-                // The path outlives the url, so an image that was loaded once
-                // still shows after its url expired, with no connection too.
-                source={{
-                  uri: photo.signed.url,
-                  cacheKey: photo.photo.path,
-                }}
-                contentFit="cover"
-                cachePolicy="memory-disk"
-                style={styles.flex1}
-                onError={() => onLoadError(photo)}
+              <SessionFeedPhotoImage
+                path={photo.photo.path}
+                signed={photo.signed}
+                frame={frame}
+                onCardFileLoad={file =>
+                  setLoadedCardFiles(previous =>
+                    previous[photo.id]?.url === file.url
+                      ? previous
+                      : {
+                          ...previous,
+                          [photo.id]: {url: file.url, path: file.cacheKey},
+                        },
+                  )
+                }
+                onLoadError={() => onLoadError(photo)}
               />
             )}
           </PressableWithoutFeedback>
@@ -181,6 +197,7 @@ function SessionFeedPhotos({
             w: photo.w,
             h: photo.h,
             url: signed?.url,
+            placeholder: loadedCardFiles[id],
           }))}
           initialIndex={viewerIndex}
           sessionId={sessionId}

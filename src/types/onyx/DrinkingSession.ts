@@ -79,6 +79,22 @@ type SessionVisibility = DeepValueOf<typeof CONST.SESSION.VISIBILITY>;
 /** A session photo identifier */
 type SessionPhotoId = string;
 
+/**
+ * A photo's card-size file (docs/session-photo-card-size.md): a second,
+ * smaller file the server makes for the feed card. The photo's own file stays
+ * as it was uploaded.
+ */
+type SessionPhotoCard = {
+  /** Storage path of the card file */
+  path: string;
+
+  /** Pixel width, as the server read it from the file */
+  w: number;
+
+  /** Pixel height, as the server read it from the file */
+  h: number;
+};
+
 /** A photo attached to a session (RFC §4.2) */
 type SessionPhoto = {
   /** Storage path of the image */
@@ -95,6 +111,12 @@ type SessionPhoto = {
 
   /** Who added it */
   added_by: UserID;
+
+  /**
+   * The card-size file. Absent: there is none, and `path` is used. Only the
+   * server writes it; the app passes it on as it got it.
+   */
+  card?: SessionPhotoCard;
 };
 
 /** The photos of a session, keyed by photo id */
@@ -107,12 +129,21 @@ type SessionPhotos = Record<SessionPhotoId, SessionPhoto>;
  * component state for as long as a gallery is open, never persisted with the
  * session.
  */
-type SignedSessionPhoto = SessionPhoto & {
-  /** Signed read url, valid until `expires_at` */
+type SignedSessionPhoto = Omit<SessionPhoto, 'card'> & {
+  /** Signed read url of the photo's own file, valid until `expires_at` */
   url: string;
 
-  /** When `url` stops working (ms) */
+  /** When `url` stops working, and the card file's with it (ms) */
   expires_at: Timestamp;
+
+  /** The card-size file, which the server sends with a url or not at all */
+  card?: SignedSessionPhotoCard;
+};
+
+/** A card-size file with the signed read url to load it from. */
+type SignedSessionPhotoCard = SessionPhotoCard & {
+  /** Signed read url, valid as long as the photo's own */
+  url: string;
 };
 
 /** Signed session photos, keyed by photo id */
@@ -386,10 +417,12 @@ export type {
   SessionMemberStatus,
   SessionMeta,
   SessionPhoto,
+  SessionPhotoCard,
   SessionPhotoId,
   SessionPhotos,
   SessionSchemaVersion,
   SignedSessionPhoto,
+  SignedSessionPhotoCard,
   SignedSessionPhotos,
   SessionTimeParts,
   SessionVisibility,

@@ -1216,6 +1216,28 @@ describe('photos come from the cached snapshot, never the buffer', () => {
     expect(sessionOf(liveUpdateCalls()[0])?.photos).toEqual({p1: PHOTO});
   });
 
+  it("sends a photo's card-size file on as the snapshot has it, and makes none up", () => {
+    // Only the server writes `card`. A whole-session save carries it as it
+    // came, and a photo that has none goes out without one.
+    const withCard = {
+      ...PHOTO,
+      card: {path: 'session-photos/uid-me/s1/card/p1.webp', w: 960, h: 640},
+    };
+    const session = makeOngoing('s1');
+    routeTo(ONYXKEYS.ONGOING_SESSION_DATA, session);
+    driveOnyx(ONYXKEYS.ONGOING_SESSION_DATA, session);
+    driveOnyx(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      'uid-me': {s1: {...session, photos: {p1: withCard, p2: PHOTO}}},
+    });
+
+    tap();
+    runLivePersistDebounce();
+
+    const sent = sessionOf(liveUpdateCalls()[0])?.photos;
+    expect(sent).toEqual({p1: withCard, p2: PHOTO});
+    expect(sent?.p2).not.toHaveProperty('card');
+  });
+
   it('keeps a removed photo out of the live persist', () => {
     // The buffer adopted the photo before it was removed from the snapshot.
     const session = {...makeOngoing('s1'), photos: {p1: PHOTO}};

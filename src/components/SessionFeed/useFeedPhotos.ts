@@ -7,16 +7,30 @@ import type {
   SessionPhotos,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import type {FeedPhotoCard} from './pickFeedPhotoFile';
 
-type SignedUrl = {url: string; expires_at: number};
+/** Where a photo can be shown from. Its urls come and expire together. */
+type SignedUrls = {
+  /** The signed url of the photo's own file */
+  url: string;
 
-/** A photo of a card, with the url to show it from as soon as there is one. */
+  /** When the urls stop working (ms) */
+  expires_at: number;
+
+  /**
+   * The photo's card-size file as it came with them. It can be loaded only
+   * with a url of its own.
+   */
+  card?: FeedPhotoCard;
+};
+
+/** A photo of a card, with the urls to show it from as soon as there are any. */
 type FeedPhoto = {
   id: SessionPhotoId;
   photo: SessionPhoto;
 
-  /** One that expired is still here: the image may be in the cache. */
-  signed: SignedUrl | undefined;
+  /** Ones that expired are still here: the image may be in the cache. */
+  signed: SignedUrls | undefined;
 };
 
 type FeedPhotos = {
@@ -33,16 +47,20 @@ type FeedPhotos = {
  * without this each time would be a request and an empty frame. Never stored:
  * see `useSessionPhotoUrls`.
  */
-const fetchedUrls = new Map<string, SignedUrl>();
+const fetchedUrls = new Map<string, SignedUrls>();
 
-/** A friend's photo comes with a url of its own, the user's own doesn't. */
-function getKnownUrl(
-  photo: SessionPhoto & Partial<SignedUrl>,
-): SignedUrl | undefined {
+/**
+ * A friend's photo comes with urls of its own, the user's own doesn't. A card
+ * file counts only as part of them: on a record that has no url, it has none
+ * either.
+ */
+function getKnownUrls(
+  photo: SessionPhoto & Partial<Pick<SignedUrls, 'url' | 'expires_at'>>,
+): SignedUrls | undefined {
   const fetched = fetchedUrls.get(photo.path);
   const sent =
     photo.url !== undefined && photo.expires_at !== undefined
-      ? {url: photo.url, expires_at: photo.expires_at}
+      ? {url: photo.url, expires_at: photo.expires_at, card: photo.card}
       : undefined;
   if (!fetched || !sent) {
     return fetched ?? sent;
@@ -67,7 +85,7 @@ function useFeedPhotos(
     () =>
       Object.entries(photos)
         .sort(([, a], [, b]) => a.added_at - b.added_at)
-        .map(([id, photo]) => ({id, photo, signed: getKnownUrl(photo)})),
+        .map(([id, photo]) => ({id, photo, signed: getKnownUrls(photo)})),
     [photos],
   );
   const needsUrls =
