@@ -80,6 +80,11 @@ jest.mock('@components/Social/NoFriendInfo', () => {
 const mockUserListProps: {current: Record<string, unknown> | null} = {
   current: null,
 };
+// Behind SHARED_SESSIONS, and its menu row loads the whole action layer.
+jest.mock('@components/SharedSession/JoinSessionEntry', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@components/Social/UserListComponent', () => ({
   __esModule: true,
   default: (props: Record<string, unknown>) => {

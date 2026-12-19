@@ -657,7 +657,72 @@ export default {
     },
   },
   // Shared sessions (Sessions v2 W6a). Filled by the join piece (P1a and P1b).
-  sharedSessionJoin: {},
+  sharedSessionJoin: {
+    title: 'Připojit se k relaci',
+    hostedBy: ({displayName}: InviteDisplayNameParams) =>
+      `Hostinský: ${displayName}`,
+    people: ({count}: EntryCountParams) =>
+      `${count} ${pluralizeCzech('člověk', 'lidé', 'lidí', count)}`,
+    liveFor: ({duration}: SessionDurationParams) => `běží ${duration}`,
+    confirmTitle: ({sessionName}: SessionNameParams) =>
+      `Připojit se k relaci „${sessionName}“?`,
+    becomeFriends: ({displayName}: InviteDisplayNameParams) =>
+      `Vy a ${displayName} se stanete přáteli. Uvidíte navzájem své relace a statistiky, stejně jako ostatní přátelé.`,
+    becomeFriendsWithHost:
+      'Vy a hostinský se stanete přáteli. Uvidíte navzájem své relace a statistiky, stejně jako ostatní přátelé.',
+    everyoneSeesDrinks:
+      'Všichni v této relaci uvidí drinky, které v ní zaznamenáte.',
+    privacySettings: 'Nastavit, co přátelé uvidí',
+    join: 'Připojit se',
+    // The name would have to be declined ("přidat Petra"), so the button
+    // leaves it to the line above it.
+    joinAndAdd: () => 'Připojit se a přidat do přátel',
+    joinAndAddHost: 'Připojit se a přidat do přátel',
+    ownSession: {
+      label: 'Vaše živá relace',
+      move: ({drinkCount}: DrinkCountParams) =>
+        `Přesunout ${drinkCount} ${pluralizeCzech('drink', 'drinky', 'drinků', drinkCount)} do této relace`,
+      moveDescription: 'Započítají se sem a vaše vlastní relace se odstraní.',
+      keep: 'Nechat zvlášť',
+      keepDescription:
+        'Vaše vlastní relace poběží dál. Ukončíte ji v kalendáři.',
+      keepPhotos:
+        'Vaše relace má fotografie, proto zatím zůstane zvlášť. Ukončíte ji v kalendáři.',
+      keepLegacy:
+        'Vaši relaci sem nelze přesunout, proto zůstane zvlášť. Ukončíte ji v kalendáři.',
+    },
+    opening: 'Otevírání relace…',
+    notFoundTitle: 'Relaci nelze najít',
+    notFound: 'Možná už skončila, nebo je kód špatně. Požádejte o kód znovu.',
+    enterCode: 'Zadat kód',
+    tryAgain: 'Zkusit znovu',
+    error: {
+      couldNotLoad: 'Relaci se nepodařilo načíst.',
+      unable: 'K této relaci se nemůžete připojit.',
+      conflict:
+        'Připojení se nepovedlo. Relace je možná plná, nebo právě skončila.',
+      moveRefused:
+        'Vaše drinky se nepodařilo přesunout. Pro připojení nechte svou relaci zvlášť.',
+      rateLimited: 'Příliš mnoho pokusů. Počkejte chvíli a zkuste to znovu.',
+      stillSaving: 'Vaše drinky se ještě ukládají. Zkuste to za chvíli znovu.',
+      generic: 'Něco se pokazilo. Zkuste to znovu.',
+    },
+    code: {
+      hint: 'Zadejte kód, který je pod QR kódem relace.',
+      label: 'Kód relace',
+      invalid: 'Tohle není kód relace. Kód má 6 písmen a číslic.',
+    },
+    friendsTabEntry: 'Připojit se k relaci',
+    invite: {
+      title: 'Pozvánka do relace',
+      invitedYou: ({displayName}: InviteDisplayNameParams) =>
+        `${displayName} vás zve do relace`,
+      invitedYouGeneric: 'Máte pozvánku do relace',
+      decline: 'Odmítnout',
+      goneTitle: 'Pozvánka už neplatí',
+      gone: 'Relace možná skončila, nebo jste na pozvánku už odpověděli.',
+    },
+  },
   notFoundScreen: {
     title: 'Nenalezeno',
   },

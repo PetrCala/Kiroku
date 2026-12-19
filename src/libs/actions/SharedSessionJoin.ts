@@ -1,0 +1,273 @@
+import Onyx from 'react-native-onyx';
+import type {OwnSessionChoice} from '@libs/API/parameters';
+import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
+import Log from '@libs/Log';
+import Navigation from '@libs/Navigation/Navigation';
+import * as SequentialQueue from '@libs/Network/SequentialQueue';
+import * as DrinkingSession from '@userActions/DrinkingSession';
+import {
+  getSharedSessionErrorKind,
+  joinSharedSession,
+  respondToSessionInvite,
+} from '@userActions/SharedSession';
+import type {SharedSessionErrorKind} from '@userActions/SharedSession';
+import CONST from '@src/CONST';
+import ONYXKEYS from '@src/ONYXKEYS';
+import ROUTES from '@src/ROUTES';
+import type {
+  DrinkingSession as DrinkingSessionType,
+  DrinkingSessionId,
+} from '@src/types/onyx';
+
+/**
+ * Joining a shared session from the Join and invite screens (Sessions v2
+ * W6a, RFC §7.3 and §7.5), on top of the plain calls in `SharedSession`: the
+ * joiner's own live session is let settle first, and the joined session is
+ * then opened in the live buffer, which the sync rule would never do by
+ * itself (contract default 2).
+ */
+
+/** How the screens learn a join failed: the server's answer, or ours. */
+type JoinErrorKind =
+  | SharedSessionErrorKind
+  /** The own session's drinks are still on their way to the server. */
+  | 'still_saving';
+
+/** What a join carries beyond the code or the invite. */
+type JoinRequest = {
+  /** The joiner saw that joining makes them friends with the host. */
+  confirmFriendship?: boolean;
+
+  /** What happens to the joiner's own live session, if they have one. */
+  ownSession?: OwnSessionChoice;
+};
+
+/** The way in: a join code, or a pending invite to a session. */
+type JoinTarget = {code: string} | {inviteSessionId: DrinkingSessionId};
+
+/** The joined session, and whether it is open in the live buffer now. */
+type JoinResult = {sessionId: DrinkingSessionId; isOpen: boolean};
+
+/**
+ * Thrown before anything is sent when the joiner's own session can't move
+ * yet: some of its drinks have not reached the server, and moving now would
+ * leave them behind.
+ */
+class OwnSessionStillSavingError extends Error {
+  constructor() {
+    super('The own live session still has unsent writes');
+    this.name = 'OwnSessionStillSavingError';
+  }
+}
+
+/**
+ * How long to wait for the joiner's own slice of the session to land in the
+ * cache. It comes with the join's answer, or right after it when the client
+ * first has to catch up on updates it missed.
+ */
+const OWN_SLICE_TIMEOUT_MS = 15 * 1000;
+
+/** How long the joiner's own session gets to send what it has queued. */
+const OWN_WRITES_TIMEOUT_MS = 10 * 1000;
+
+/**
+ * Let this device's writes to the joiner's own live session reach the server
+ * before the join: a save still on its debounce goes out now, the request
+ * queue is started, and it gets up to `timeoutMs` to deliver what it holds for
+ * the session. Resolves with whether nothing for the session is left unsent.
+ * Offline, the queue can't drain, so this resolves `false` once the time is
+ * up.
+ */
+async function settleOwnSessionWrites(
+  sessionId: DrinkingSessionId,
+  timeoutMs = OWN_WRITES_TIMEOUT_MS,
+): Promise<boolean> {
+  if (!DrinkingSession.sendPendingLiveSessionSave(sessionId)) {
+    return true;
+  }
+  SequentialQueue.flush();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    SequentialQueue.waitForIdle(),
+    new Promise<void>(resolve => {
+      timer = setTimeout(resolve, timeoutMs);
+    }),
+  ]);
+  clearTimeout(timer);
+  return !DrinkingSession.hasPendingSessionWrite(sessionId);
+}
+
+/**
+ * The newest server update this client has applied, read once Onyx has it
+ * loaded. After a join resolves, that is the join's own answer or later.
+ */
+function readLastAppliedUpdateID(): Promise<number | undefined> {
+  return new Promise(resolve => {
+    let isDone = false;
+    const connection = Onyx.connectWithoutView({
+      key: ONYXKEYS.ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT,
+      callback: value => {
+        if (isDone) {
+          return;
+        }
+        isDone = true;
+        Onyx.disconnect(connection);
+        resolve(typeof value === 'number' && value > 0 ? value : undefined);
+      },
+    });
+  });
+}
+
+/**
+ * The signed-in user's own slice of `sessionId`
+ * (`cachedDrinkingSessions[uid][sessionId]`, `shared: true`), as soon as it
+ * is in the cache, or `undefined` if it doesn't arrive within `timeoutMs`.
+ */
+function waitForOwnSlice(
+  userID: string,
+  sessionId: DrinkingSessionId,
+  timeoutMs = OWN_SLICE_TIMEOUT_MS,
+): Promise<DrinkingSessionType | undefined> {
+  return new Promise(resolve => {
+    let isDone = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const connection = Onyx.connectWithoutView({
+      key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+      callback: value => {
+        const slice = value?.[userID]?.[sessionId];
+        if (isDone || !slice) {
+          return;
+        }
+        isDone = true;
+        clearTimeout(timer);
+        Onyx.disconnect(connection);
+        resolve(slice);
+      },
+    });
+    timer = setTimeout(() => {
+      if (isDone) {
+        return;
+      }
+      isDone = true;
+      Onyx.disconnect(connection);
+      resolve(undefined);
+    }, timeoutMs);
+  });
+}
+
+/**
+ * Put a shared session the user is a member of into the live buffer. Resolves
+ * with whether it did: `false` when the user's slice never arrived or the
+ * session is no longer live.
+ */
+async function openJoinedSession(
+  sessionId: DrinkingSessionId,
+): Promise<boolean> {
+  const userID = getFirebaseAuth().currentUser?.uid;
+  if (!userID) {
+    return false;
+  }
+  const slice = await waitForOwnSlice(userID, sessionId);
+  if (!slice?.ongoing) {
+    Log.info('[SharedSessionJoin] Joined session is not live here', false, {
+      sessionId,
+      hasSlice: !!slice,
+    });
+    return false;
+  }
+  const acknowledgedUpdateID = await readLastAppliedUpdateID();
+  if (acknowledgedUpdateID === undefined) {
+    // Without the stamp, a snapshot taken before the join can still clear
+    // the buffer once; the next one puts the session back.
+    Log.info('[SharedSessionJoin] Opened without a write ack', false, {
+      sessionId,
+    });
+  }
+  await DrinkingSession.adoptLiveSession(
+    slice,
+    sessionId,
+    acknowledgedUpdateID,
+  );
+  return true;
+}
+
+/**
+ * Join a shared session, by its code or by accepting an invite to it, and
+ * open it in the live buffer. Resolves with the session's id and whether it
+ * is now in the buffer. Rejects like the plain calls (map the error with
+ * `getJoinErrorKind`): on a 428 nothing was written, so show the friendship
+ * confirmation and call again with `confirmFriendship`.
+ *
+ * The joiner's own live session gets its writes out first. Moving it takes
+ * the drinks the server holds, so the move is refused here, before anything
+ * is sent, while some are still on their way.
+ *
+ * A moved session is gone on the server, and the join's answer removes it
+ * from the cache (kiroku-api `admitMember`). Opening the joined session
+ * replaces it in the live buffer; when that can't happen here, it is taken
+ * out of the buffer instead, so no drink is logged into a deleted session.
+ */
+async function joinAndOpenSharedSession(
+  target: JoinTarget,
+  request: JoinRequest = {},
+): Promise<JoinResult> {
+  const {ownSession} = request;
+  if (ownSession) {
+    const isSettled = await settleOwnSessionWrites(ownSession.sessionId);
+    if (
+      !isSettled &&
+      ownSession.mode === CONST.SHARED_SESSION.OWN_SESSION_MODE.MOVE
+    ) {
+      throw new OwnSessionStillSavingError();
+    }
+  }
+  const sessionId =
+    'code' in target
+      ? await joinSharedSession(target.code, request)
+      : await respondToSessionInvite(target.inviteSessionId, {
+          ...request,
+          accept: true,
+        });
+  const isOpen = await openJoinedSession(sessionId);
+  if (
+    !isOpen &&
+    ownSession?.mode === CONST.SHARED_SESSION.OWN_SESSION_MODE.MOVE
+  ) {
+    DrinkingSession.clearLiveBufferOf(ownSession.sessionId);
+  }
+  return {sessionId, isOpen};
+}
+
+/** Map a failed join to what the screen shows. */
+function getJoinErrorKind(error: unknown): JoinErrorKind {
+  if (error instanceof OwnSessionStillSavingError) {
+    return 'still_saving';
+  }
+  return getSharedSessionErrorKind(error);
+}
+
+/**
+ * Leave the join flow for the session: Home underneath, the live screen on
+ * top, so Back from the session goes Home and not to a Join screen that
+ * would only open it again. A session that is not live here (it ended right
+ * then) is found on Home.
+ */
+function navigateToJoinedSession(
+  sessionId: DrinkingSessionId,
+  isOpen: boolean,
+): void {
+  Navigation.resetToHome();
+  if (isOpen) {
+    Navigation.navigate(ROUTES.DRINKING_SESSION_LIVE.getRoute(sessionId));
+  }
+}
+
+export {
+  settleOwnSessionWrites,
+  getJoinErrorKind,
+  joinAndOpenSharedSession,
+  navigateToJoinedSession,
+  openJoinedSession,
+  OwnSessionStillSavingError,
+};
+export type {JoinErrorKind, JoinRequest, JoinResult, JoinTarget};
