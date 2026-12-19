@@ -43,6 +43,7 @@ import type {OnyxEntry} from 'react-native-onyx';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession} from '@src/types/onyx';
 import LiveSessionCard from '@components/LiveSessionCard';
+import SessionInvitesCard from '@components/SessionInvitesCard';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import Button from '@components/Button';
 import SessionsCalendarCompactSkeleton from '@components/SessionsCalendar/SessionsCalendarCompactSkeleton';
@@ -300,6 +301,8 @@ function HomeScreen({route}: HomeScreenProps) {
   // While a session is live, its card sits at the very top. Otherwise the
   // last-session banner does, unless the feed is on: its newest card says the
   // same. A brand-new user (no completed session and not in one) shows neither.
+  // Invites to friends' sessions follow, one compact row, so they never push
+  // adding a drink further down than that (`SessionInvitesCard`).
   const renderBanner = () => {
     if (isSessionOngoing) {
       return <LiveSessionCard />;
@@ -375,6 +378,7 @@ function HomeScreen({route}: HomeScreenProps) {
             header={
               <>
                 {renderBanner()}
+                <SessionInvitesCard />
                 {renderMainContent()}
               </>
             }
@@ -397,6 +401,7 @@ function HomeScreen({route}: HomeScreenProps) {
               {paddingBottom: startButtonBottom},
             ]}>
             {renderBanner()}
+            <SessionInvitesCard />
             {renderMainContent()}
           </ScrollView>
         )}

@@ -82,6 +82,10 @@ describe('getColdStartLiveSessionRoute', () => {
         decide({initialNotificationRoute: ROUTES.SOCIAL_FRIEND_REQUESTS}),
       ).toBeNull();
     });
+
+    test('a session-invite push keeps Home, where its card is', () => {
+      expect(decide({initialNotificationRoute: ROUTES.HOME})).toBeNull();
+    });
   });
 
   describe('onboarding', () => {
