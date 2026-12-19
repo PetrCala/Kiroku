@@ -60,8 +60,9 @@ function resetCalendarStateForColdLaunch(): void {
   Onyx.merge(ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE, null);
   Onyx.merge(ONYXKEYS.SESSIONS_CALENDAR_MONTHS_LOADED, null);
   forgetSessionsCalendarDepths();
-  // How far back the last run's map reached says nothing about this run's.
-  Onyx.merge(ONYXKEYS.SESSIONS_LOADED_FROM, null);
+  // `SESSIONS_LOADED_FROM` is NOT cleared here. It describes the sessions the
+  // device holds, and those are kept across launches with it; whether they
+  // still count is decided when app open answers (`SessionWindow`).
 }
 
 export {

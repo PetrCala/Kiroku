@@ -34,16 +34,12 @@ describe('resetCalendarStateForColdLaunch', () => {
     // Regression: `Onyx.merge(key, null)` is the ONLY reliable cold-launch reset.
     // `initialKeyStates: null` and `Onyx.set(key, null)` both no-op against a
     // persisted value (see OnyxColdLaunchReset.test.ts), so the action must use
-    // merge — and must use it for BOTH the last-viewed map and the months-loaded
+    // merge, and must use it for BOTH the last-viewed map and the months-loaded
     // counter, or the calendar reopens on a stale month after a relaunch.
     Calendar.resetCalendarStateForColdLaunch();
 
     expect(mockedSet).not.toHaveBeenCalled();
-    expect(mockedMerge).toHaveBeenCalledTimes(3);
-    expect(mockedMerge).toHaveBeenCalledWith(
-      ONYXKEYS.SESSIONS_LOADED_FROM,
-      null,
-    );
+    expect(mockedMerge).toHaveBeenCalledTimes(2);
     expect(mockedMerge).toHaveBeenCalledWith(
       ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE,
       null,
@@ -52,6 +48,19 @@ describe('resetCalendarStateForColdLaunch', () => {
       ONYXKEYS.SESSIONS_CALENDAR_MONTHS_LOADED,
       null,
     );
+  });
+
+  it('leaves the floor of the loaded sessions alone', () => {
+    // The sessions on the device are kept across launches, and the floor says
+    // how far back they reach. Clearing it here would make every launch read
+    // the whole history again (see `SessionWindow`).
+    Calendar.resetCalendarStateForColdLaunch();
+
+    const keysWritten = [
+      ...mockedMerge.mock.calls,
+      ...mockedSet.mock.calls,
+    ].map(call => call[0]);
+    expect(keysWritten).not.toContain(ONYXKEYS.SESSIONS_LOADED_FROM);
   });
 });
 

@@ -2538,6 +2538,13 @@ function openFriendDrinkingSessions(
  * into the live buffer again (Kiroku#1917). Those sessions are app open's to
  * deliver anyway. Every own read builds its parameters here so none can leave
  * the bound out.
+ *
+ * The same ordering problem exists with an update from another device: one
+ * applied while the read is in flight can be undone by the read's answer. The
+ * bound does not help there, so the read is stamped with the last update the
+ * device had applied (`updateIDAtRead`, never sent), and an answer that lands
+ * after a newer one stops the history from being kept across launches (see
+ * `SessionWindow`).
  */
 function ownSessionsReadParams(
   userID: UserID,
@@ -2547,6 +2554,7 @@ function ownSessionsReadParams(
     userID,
     from,
     before: SessionWindow.getOwnSessionsReadBefore(userID),
+    updateIDAtRead: SessionWindow.getAppliedUpdateID(),
   };
 }
 

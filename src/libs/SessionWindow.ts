@@ -3,6 +3,10 @@ import Onyx from 'react-native-onyx';
 import type {OnyxUpdate} from 'react-native-onyx';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
+import type {
+  SessionsHistoryBaseline,
+  UserDrinkingSessionsList,
+} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type Request from '@src/types/onyx/Request';
 import type Response from '@src/types/onyx/Response';
@@ -26,7 +30,42 @@ import {READ_COMMANDS} from './API/types';
  * failed or was discarded offline records nothing, and a snapshot that lands
  * after a deeper read (and replaces the map with a shallower one) moves the
  * floor back up, which tells the screen showing those months to read them
- * again. It is cleared on every cold launch.
+ * again.
+ *
+ * ## Across launches
+ *
+ * The map and its floor are kept across launches, so the history is not
+ * downloaded again on every cold start. App open still asks for its window
+ * every time, and its snapshot is still the truth for that window. What the
+ * snapshot does to the sessions OLDER than its window depends on whether the
+ * device can show they are still current (`planKeptHistory`):
+ *
+ * - It can: the snapshot replaces its own window and the older sessions stay.
+ *   The floor stays where it was.
+ * - It cannot, for any reason: the snapshot replaces the whole map, as the
+ *   server sent it. The floor goes up to the snapshot's, and the older
+ *   sessions are read again.
+ *
+ * "Still current" is never read off the device alone. The answer carries the
+ * user's update counter (`lastUpdateID`), which every session write moves. The
+ * older sessions stay only when the device holds the data of every update up
+ * to that counter, counted from the update the history was rebuilt at
+ * (`SESSIONS_HISTORY_BASELINE`). A session edited or deleted on another device
+ * while this one was closed moves the counter with nothing on the device to
+ * show for it, and the history is read again.
+ *
+ * What the device holds is told by `SESSIONS_STORED_UPDATE_RANGES`. Every
+ * update that is applied (a write's answer, a push, a replay of the log)
+ * stores, in the same batch as its data, the range of updates that data
+ * covers. The id `OnyxUpdates` keeps of the last update applied is not used
+ * for this, because it moves BEFORE the data is stored: a write's answer waits
+ * in memory until the request queue has drained, so an app killed in between
+ * has the id and not the data.
+ *
+ * On top of that the history must have been rebuilt on this device, for this
+ * user, not too long ago, and the snapshot must list exactly the recent
+ * sessions the device holds. All of this only decides whether to read again.
+ * None of it stands in for the data.
  */
 let loadedFromByUser: Record<UserID, number> = {};
 Onyx.connectWithoutView({
@@ -36,11 +75,85 @@ Onyx.connectWithoutView({
   },
 });
 
+// What the map holds, to tell which sessions a snapshot may leave in place.
+let sessionsByUser: UserDrinkingSessionsList = {};
+Onyx.connectWithoutView({
+  key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+  callback: value => {
+    sessionsByUser = value ?? {};
+  },
+});
+
+let baseline: SessionsHistoryBaseline | undefined;
+Onyx.connectWithoutView({
+  key: ONYXKEYS.SESSIONS_HISTORY_BASELINE,
+  callback: value => {
+    baseline = value ?? undefined;
+  },
+});
+
+// The updates whose data is stored: the last update of each range, mapped to
+// the update the range starts after.
+let storedUpdateRanges: Record<string, number> = {};
+Onyx.connectWithoutView({
+  key: ONYXKEYS.SESSIONS_STORED_UPDATE_RANGES,
+  callback: value => {
+    storedUpdateRanges = value ?? {};
+  },
+});
+
+// Only to tell whether an update was applied while a read was in flight (see
+// `getBaselineUpdates`). Not what decides whether the history is kept.
+let appliedUpdateID = 0;
+Onyx.connectWithoutView({
+  key: ONYXKEYS.ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT,
+  callback: value => {
+    appliedUpdateID = value ?? 0;
+  },
+});
+
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
+
+/** What `OnyxUpdates` knows about the response being applied. */
+type ResponseContext = {
+  /** The users whose whole map the response replaces (a full snapshot) */
+  replacedUserIDs: UserID[];
+
+  /** The response's `lastUpdateID`, when it has one */
+  lastUpdateID: number | undefined;
+
+  /**
+   * The update the response's data starts after, when the response is applied
+   * as one or more updates from the user's log: a write's answer, or a replay
+   * of the log. `undefined` for everything else (a read, a snapshot, an answer
+   * whose data is skipped because it was applied already).
+   */
+  previousUpdateID: number | undefined;
+
+  /** The last server update the device had applied before this response */
+  appliedUpdateID: number;
+};
+
+/** A snapshot that leaves the user's older sessions in place. */
+type KeptHistory = {
+  /** The floor the map keeps: the one it had */
+  floor: number;
+
+  /** The sessions the snapshot replaces or drops. Every other one stays. */
+  replacedSessionIDs: string[];
+
+  /** The baseline the older sessions were kept on */
+  baseline: SessionsHistoryBaseline;
+};
+
 /**
  * The app-open floor: the start of the month `SESSIONS_INITIAL_FETCH_MONTHS`
  * back, the same window the calendar's first friend fetch uses, so Home's
  * compact calendar, its month overview and their look-ahead buffer are all
  * covered by the snapshot.
+ *
+ * App open asks for this whatever the device already holds. What stays below
+ * it is decided when the answer arrives (`planKeptHistory`).
  */
 function getBootSessionsFrom(now: Date = new Date()): number {
   return startOfMonth(
@@ -49,9 +162,12 @@ function getBootSessionsFrom(now: Date = new Date()): number {
 }
 
 /**
- * The floor to ask a full re-baseline for: the boot floor, or deeper when the
- * device has already loaded further back, so the replace never drops history
- * the calendar or the feed is showing.
+ * The floor to ask a re-baseline in the middle of a run for (a reconnect the
+ * server answers in full): the boot floor, or deeper when the device has
+ * already loaded further back, so the replace never drops history the calendar
+ * or the feed is showing. With the whole history on the device that is all of
+ * it: a full answer to a reconnect means the server could not replay what the
+ * device missed, so the older sessions have to come again anyway.
  */
 function getSnapshotSessionsFrom(
   userID: UserID | undefined,
@@ -92,6 +208,16 @@ function getOwnSessionsReadBefore(
   return loadedFromByUser[userID] ?? getBootSessionsFrom(now);
 }
 
+/**
+ * The last server update this device has applied, 0 for none. Every read of
+ * the signed-in user's own sessions is stamped with it (`updateIDAtRead`), so
+ * its answer can be told from one that an update overtook (see
+ * `getBaselineUpdates`).
+ */
+function getAppliedUpdateID(): number {
+  return appliedUpdateID;
+}
+
 /** Whether a response merges sessions into the user's map (not an eviction). */
 function carriesSessions(response: Response, userID: UserID): boolean {
   return !!response.onyxData?.some(
@@ -99,6 +225,219 @@ function carriesSessions(response: Response, userID: UserID): boolean {
       update.key === ONYXKEYS.CACHED_DRINKING_SESSIONS &&
       !!(update.value as Record<UserID, unknown> | null)?.[userID],
   );
+}
+
+/**
+ * The sessions a full snapshot carries for the user: the object merged after
+ * the `null`. `undefined` when the response does not hold exactly one.
+ */
+function getSnapshotSessions(
+  response: Response,
+  userID: UserID,
+): Record<string, unknown> | undefined {
+  const found: Array<Record<string, unknown>> = [];
+  response.onyxData?.forEach(update => {
+    if (
+      update.key !== ONYXKEYS.CACHED_DRINKING_SESSIONS ||
+      update.onyxMethod !== Onyx.METHOD.MERGE
+    ) {
+      return;
+    }
+    const entry = (update.value as Record<UserID, unknown> | null)?.[userID];
+    if (entry && typeof entry === 'object') {
+      found.push(entry as Record<string, unknown>);
+    }
+  });
+  return found.length === 1 ? found.at(0) : undefined;
+}
+
+/**
+ * Whether the device holds the data of every update after `from` up to `to`,
+ * going by the ranges stored with that data. Walks down from `to` one range at
+ * a time until it is at or below `from`. No range ending at the update the
+ * walk stands on means that update's data never reached storage here.
+ */
+function hasStoredUpdatesBetween(from: number, to: number): boolean {
+  if (to < from) {
+    // The counter went back. The ranges say nothing about how.
+    return false;
+  }
+  let cursor = to;
+  // Each step needs a stored range and lands strictly lower, so the walk ends.
+  while (cursor > from) {
+    const after = storedUpdateRanges[String(cursor)];
+    if (typeof after !== 'number' || !(after < cursor)) {
+      return false;
+    }
+    cursor = after;
+  }
+  return true;
+}
+
+/**
+ * The record that the data of the updates after `after` up to `last` is
+ * stored, to go in the same batch as that data. Nothing when the two do not
+ * make a range.
+ */
+function getStoredUpdateRangeUpdates(
+  after: number | undefined,
+  last: number | undefined,
+): OnyxUpdate[] {
+  if (
+    after === undefined ||
+    last === undefined ||
+    !Number.isInteger(after) ||
+    !Number.isInteger(last) ||
+    after < 0 ||
+    last <= after
+  ) {
+    return [];
+  }
+  return [
+    {
+      onyxMethod: Onyx.METHOD.MERGE,
+      key: ONYXKEYS.SESSIONS_STORED_UPDATE_RANGES,
+      value: {[String(last)]: after},
+    },
+  ];
+}
+
+/**
+ * Whether a full snapshot may leave the user's older sessions in place, and
+ * if so, which sessions it replaces. `undefined` means it may not, and the
+ * snapshot is applied as the server sent it: the whole map replaced.
+ *
+ * Every condition has to hold. Each one that fails means the older sessions
+ * are read again, never that they are kept on a guess.
+ *
+ * 1. The snapshot is windowed, and the map reaches below its window. Otherwise
+ *    there is nothing older to keep.
+ * 2. This device rebuilt this user's history itself, less than
+ *    `SESSIONS_HISTORY_MAX_AGE_DAYS` ago (`SESSIONS_HISTORY_BASELINE`). Not so
+ *    after a reinstall, a sign-in, the first launch of a build that keeps
+ *    history, or a read an update overtook.
+ * 3. The device holds the data of every update from the one the history was
+ *    current at up to the server's update counter (`hasStoredUpdatesBetween`).
+ *    Any session written elsewhere while the app was closed moved the counter
+ *    past what the device holds.
+ * 4. The snapshot lists exactly the recent sessions the device holds: none
+ *    more, none fewer. A difference means the two are out of step in a way
+ *    the counter did not show.
+ *
+ * What stays is every session from the floor up to the window that is not
+ * flagged `ongoing`. A session below the floor is not part of the run the
+ * floor describes (a read that landed under a gap), so it goes, as it would
+ * have with the whole map.
+ */
+function planKeptHistory(
+  request: Request,
+  response: Response,
+  userID: UserID,
+  context: ResponseContext,
+  now: number,
+): KeptHistory | undefined {
+  const sessionsFrom = request.data?.sessionsFrom;
+  const floor = loadedFromByUser[userID];
+  if (
+    typeof sessionsFrom !== 'number' ||
+    sessionsFrom <= 0 ||
+    floor === undefined ||
+    floor >= sessionsFrom
+  ) {
+    return undefined;
+  }
+
+  const maxAge = CONST.SESSIONS_HISTORY_MAX_AGE_DAYS * DAY_IN_MS;
+  if (
+    baseline?.userID !== userID ||
+    typeof baseline.updateID !== 'number' ||
+    // A clock set back says nothing about the age, so it is not trusted.
+    now < baseline.at ||
+    now - baseline.at >= maxAge
+  ) {
+    return undefined;
+  }
+
+  if (
+    context.lastUpdateID === undefined ||
+    !hasStoredUpdatesBetween(baseline.updateID, context.lastUpdateID)
+  ) {
+    return undefined;
+  }
+
+  const held = sessionsByUser[userID];
+  const snapshot = getSnapshotSessions(response, userID);
+  if (!held || !snapshot) {
+    return undefined;
+  }
+  if (Object.keys(snapshot).some(sessionID => !(sessionID in held))) {
+    return undefined;
+  }
+
+  const replacedSessionIDs: string[] = [];
+  const isInStep = Object.entries(held).every(([sessionID, session]) => {
+    if (sessionID in snapshot) {
+      replacedSessionIDs.push(sessionID);
+      return true;
+    }
+    const startTime: unknown = session?.start_time;
+    if (
+      typeof startTime !== 'number' ||
+      !Number.isFinite(startTime) ||
+      startTime >= sessionsFrom ||
+      session.ongoing === true
+    ) {
+      // A session the snapshot should have carried, or one that cannot be
+      // placed. The server does not hold it this way.
+      return false;
+    }
+    if (startTime < floor) {
+      replacedSessionIDs.push(sessionID);
+    }
+    return true;
+  });
+
+  return isInStep ? {floor, replacedSessionIDs, baseline} : undefined;
+}
+
+/**
+ * The response's onyxData with a kept user's snapshot turned from "replace the
+ * whole map" into "replace these sessions": the `null` that clears the user's
+ * map becomes a `null` per replaced session, and the merge that follows puts
+ * the snapshot's sessions back. Nothing in the result names a session that
+ * stays, so a change made to one while the batch waits to be applied is not
+ * undone by it.
+ */
+function keepOlderSessions(
+  onyxData: OnyxUpdate[],
+  kept: Record<UserID, KeptHistory>,
+): OnyxUpdate[] {
+  const keptUserIDs = Object.keys(kept);
+  if (keptUserIDs.length === 0) {
+    return onyxData;
+  }
+  return onyxData.map(update => {
+    if (
+      update.key !== ONYXKEYS.CACHED_DRINKING_SESSIONS ||
+      update.onyxMethod !== Onyx.METHOD.MERGE ||
+      !update.value ||
+      typeof update.value !== 'object'
+    ) {
+      return update;
+    }
+    const value = update.value as Record<UserID, unknown>;
+    const clearedUserIDs = keptUserIDs.filter(userID => value[userID] === null);
+    if (clearedUserIDs.length === 0) {
+      return update;
+    }
+    const rewritten: Record<UserID, unknown> = {...value};
+    clearedUserIDs.forEach(userID => {
+      rewritten[userID] = Object.fromEntries(
+        kept[userID].replacedSessionIDs.map(sessionID => [sessionID, null]),
+      );
+    });
+    return {...update, value: rewritten} as OnyxUpdate;
+  });
 }
 
 function loadedFromUpdate(userID: UserID, loadedFrom: number): OnyxUpdate {
@@ -114,7 +453,8 @@ function loadedFromUpdate(userID: UserID, loadedFrom: number): OnyxUpdate {
  * with its `onyxData`.
  *
  * - A full snapshot (`replacedUserIDs`) REPLACES the map, so it sets the floor
- *   to the one it was asked for (0 when it carried the whole history).
+ *   to the one it was asked for (0 when it carried the whole history). One
+ *   that keeps the older sessions (`kept`) keeps their floor with them.
  * - A month window or a feed page MERGES older sessions, so it only deepens.
  *   Either counts only when it reaches up to where the map already ends
  *   (`before` at or above the floor); otherwise there may be a gap above it,
@@ -124,6 +464,7 @@ function getLoadedFromUpdates(
   request: Request,
   response: Response,
   replacedUserIDs: UserID[],
+  kept: Record<UserID, KeptHistory> = {},
 ): OnyxUpdate[] {
   const data = request.data ?? {};
 
@@ -131,7 +472,7 @@ function getLoadedFromUpdates(
     const sessionsFrom =
       typeof data.sessionsFrom === 'number' ? data.sessionsFrom : 0;
     return replacedUserIDs.map(userID =>
-      loadedFromUpdate(userID, sessionsFrom),
+      loadedFromUpdate(userID, kept[userID]?.floor ?? sessionsFrom),
     );
   }
 
@@ -161,10 +502,152 @@ function getLoadedFromUpdates(
   return [];
 }
 
+function baselineUpdate(value: SessionsHistoryBaseline | null): OnyxUpdate {
+  return {
+    onyxMethod: Onyx.METHOD.SET,
+    key: ONYXKEYS.SESSIONS_HISTORY_BASELINE,
+    value,
+  };
+}
+
+/**
+ * What a response does to `SESSIONS_HISTORY_BASELINE`, the record that this
+ * device rebuilt the user's history itself, and what a snapshot does to
+ * `SESSIONS_STORED_UPDATE_RANGES`. Applied with its `onyxData`.
+ *
+ * - A snapshot that replaced the whole map starts the history over. The
+ *   baseline is set to the update the snapshot was taken at, and the ranges
+ *   are emptied: none from before that update matters now, and none left by
+ *   another account may ever count.
+ * - A snapshot that kept the older sessions found every update up to its own
+ *   stored, so the baseline's update moves up to it and the ranges up to there
+ *   are dropped. Its age stands, because the older sessions were not read
+ *   again.
+ * - A read of the user's own sessions that an update overtook withdraws it.
+ *   The answer is merged when it lands, and nothing orders it after an update
+ *   applied while it was in flight: it can carry a session as the server held
+ *   it before that update, a deleted one included. With the history read again
+ *   on the next launch that mends itself; kept, it would stay. A read that
+ *   carries no stamp counts as overtaken.
+ */
+function getBaselineUpdates(
+  request: Request,
+  response: Response,
+  context: ResponseContext,
+  kept: Record<UserID, KeptHistory>,
+  now: number,
+): OnyxUpdate[] {
+  const {replacedUserIDs, lastUpdateID} = context;
+
+  if (replacedUserIDs.length > 0) {
+    // A snapshot only ever replaces the caller's own map. More than one user
+    // in it is not a shape this knows, so the history is nobody's.
+    const userID =
+      replacedUserIDs.length === 1 ? replacedUserIDs.at(0) : undefined;
+    const keptHistory = userID ? kept[userID] : undefined;
+
+    if (keptHistory && lastUpdateID !== undefined) {
+      const coveredRanges = Object.keys(storedUpdateRanges).filter(
+        last => Number(last) <= lastUpdateID,
+      );
+      return [
+        ...(lastUpdateID > keptHistory.baseline.updateID
+          ? [baselineUpdate({...keptHistory.baseline, updateID: lastUpdateID})]
+          : []),
+        ...(coveredRanges.length > 0
+          ? [
+              {
+                onyxMethod: Onyx.METHOD.MERGE,
+                key: ONYXKEYS.SESSIONS_STORED_UPDATE_RANGES,
+                value: Object.fromEntries(
+                  coveredRanges.map(last => [last, null]),
+                ),
+              } as OnyxUpdate,
+            ]
+          : []),
+      ];
+    }
+
+    return [
+      baselineUpdate(
+        userID && lastUpdateID !== undefined
+          ? {userID, at: now, updateID: lastUpdateID}
+          : null,
+      ),
+      {
+        onyxMethod: Onyx.METHOD.SET,
+        key: ONYXKEYS.SESSIONS_STORED_UPDATE_RANGES,
+        value: null,
+      },
+    ];
+  }
+
+  if (
+    !baseline ||
+    (request.command !== READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS &&
+      request.command !== READ_COMMANDS.OPEN_SESSIONS_PAGE)
+  ) {
+    return [];
+  }
+  const data = request.data ?? {};
+  if (
+    data.userID !== baseline.userID ||
+    !carriesSessions(response, baseline.userID)
+  ) {
+    return [];
+  }
+  return data.updateIDAtRead === context.appliedUpdateID
+    ? []
+    : [baselineUpdate(null)];
+}
+
+/**
+ * A response's onyxData as it should be applied, followed by what the app
+ * records about the sessions in it: how far back the map now reaches, whether
+ * its history still counts as rebuilt here, and which updates the data covers.
+ * One batch, so none of it can be stored without the rest.
+ */
+function withSessionsBookkeeping(
+  request: Request,
+  response: Response,
+  context: ResponseContext,
+  now: number = Date.now(),
+): OnyxUpdate[] {
+  const onyxData = response.onyxData ?? [];
+  const isSnapshot = context.replacedUserIDs.length > 0;
+  const kept: Record<UserID, KeptHistory> = {};
+  // A snapshot only ever replaces the caller's own map. More than one user in
+  // it is not a shape this knows, so nothing is kept.
+  if (context.replacedUserIDs.length === 1) {
+    const userID = context.replacedUserIDs[0];
+    const plan = planKeptHistory(request, response, userID, context, now);
+    if (plan) {
+      kept[userID] = plan;
+    }
+  }
+  return [
+    ...keepOlderSessions(onyxData, kept),
+    ...getLoadedFromUpdates(request, response, context.replacedUserIDs, kept),
+    ...getBaselineUpdates(request, response, context, kept, now),
+    // A snapshot is not an update from the log. It takes stock of the ranges
+    // (above) and adds none.
+    ...(isSnapshot
+      ? []
+      : getStoredUpdateRangeUpdates(
+          context.previousUpdateID,
+          context.lastUpdateID,
+        )),
+  ];
+}
+
 export {
   getBootSessionsFrom,
   getSnapshotSessionsFrom,
   getOwnSessionsReadBefore,
+  getAppliedUpdateID,
   needsOwnSessionsRead,
   getLoadedFromUpdates,
+  getStoredUpdateRangeUpdates,
+  withSessionsBookkeeping,
 };
+export type {ResponseContext};
