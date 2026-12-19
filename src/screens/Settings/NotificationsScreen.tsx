@@ -10,6 +10,7 @@ import Text from '@components/Text';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useLocalize from '@hooks/useLocalize';
 import usePushPermissionStatus from '@hooks/usePushPermissionStatus';
+import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
 import * as PushNotificationActions from '@userActions/PushNotification';
@@ -28,6 +29,9 @@ type ToggleRowProps = {
 
   /** Greys the switch out */
   disabled?: boolean;
+
+  /** Test id of the row */
+  testID?: string;
 };
 
 function ToggleRow({
@@ -36,6 +40,7 @@ function ToggleRow({
   isOn,
   onToggle,
   disabled,
+  testID,
 }: ToggleRowProps) {
   const {translate} = useLocalize();
   const styles = useThemeStyles();
@@ -46,7 +51,8 @@ function ToggleRow({
         styles.alignItemsCenter,
         styles.justifyContentBetween,
         styles.mb4,
-      ]}>
+      ]}
+      testID={testID}>
       <View style={[styles.flexColumn, styles.flex1, styles.mr3]}>
         <Text style={[styles.textNormal, styles.textStrong]}>
           {translate(label)}
@@ -82,10 +88,15 @@ function NotificationsScreen() {
   const isPushPreferenceOn = preferences?.push_notifications_enabled !== false;
   const isFriendRequestsOn =
     preferences?.push_friend_requests_enabled !== false;
+  const isSessionInvitesOn =
+    preferences?.push_session_invites_enabled !== false;
+  // Invites to shared sessions exist only while shared sessions are on.
+  const isSharedSessionsEnabled = useSharedSessionsEnabled();
   const isOffInSystem =
     permissionStatus === 'blocked' || permissionStatus === 'undetermined';
   const isPushOn = isPushPreferenceOn && !isOffInSystem;
   const isFriendRequestsSwitchOn = isPushOn && isFriendRequestsOn;
+  const isSessionInvitesSwitchOn = isPushOn && isSessionInvitesOn;
 
   const onTogglePush = (next: boolean) => {
     if (isEnabling || next === isPushOn) {
@@ -131,6 +142,18 @@ function NotificationsScreen() {
               }
               disabled={!isPushOn}
             />
+            {isSharedSessionsEnabled ? (
+              <ToggleRow
+                label="notificationsScreen.sessionInvites.label"
+                description="notificationsScreen.sessionInvites.description"
+                isOn={isSessionInvitesSwitchOn}
+                onToggle={
+                  PushNotificationActions.setSessionInviteNotificationsEnabled
+                }
+                disabled={!isPushOn}
+                testID="notifications-session-invites"
+              />
+            ) : null}
             {permissionStatus === 'blocked' && isPushPreferenceOn ? (
               <View
                 style={[styles.flexRow, styles.alignItemsCenter, styles.mb4]}>

@@ -80,6 +80,11 @@ type InviteLinkParams = {
   link: string;
 };
 
+type SessionInviteFromParams = {
+  displayName: string;
+  sessionName: string;
+};
+
 type FriendCountParams = {
   friendCount: number;
 };
@@ -277,6 +282,7 @@ export type {
   FriendRequestsCountParams,
   InviteDisplayNameParams,
   InviteLinkParams,
+  SessionInviteFromParams,
   FriendCountParams,
   LastSessionSummaryParams,
   OnboardingStepCounterParams,

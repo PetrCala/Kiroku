@@ -1,0 +1,59 @@
+import Onyx from 'react-native-onyx';
+import type {OnyxUpdate} from 'react-native-onyx';
+import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
+import type {PendingSessionInvite} from '@libs/SessionInviteUtils';
+import ONYXKEYS from '@src/ONYXKEYS';
+import type {DrinkingSessionId, SessionInvite} from '@src/types/onyx';
+import {
+  getSharedSessionErrorKind,
+  respondToSessionInvite,
+} from './SharedSession';
+
+/**
+ * Answering a friend's invite to a shared session from the Home card (Sessions
+ * v2 W6a, RFC §7.2). Accepting opens the accept screen, which holds the
+ * friendship confirmation and the move-or-keep choice; declining happens on the
+ * card itself, here.
+ */
+
+/** `merge userDataList { [uid]: { session_invites: { [sessionId]: value } } }` */
+function sessionInviteUpdate(
+  uid: string,
+  sessionId: DrinkingSessionId,
+  value: SessionInvite | null,
+): OnyxUpdate {
+  return {
+    onyxMethod: Onyx.METHOD.MERGE,
+    key: ONYXKEYS.USER_DATA_LIST,
+    value: {[uid]: {session_invites: {[sessionId]: value}}},
+  };
+}
+
+/**
+ * Decline a pending invite. It leaves the card at once and comes back if the
+ * server refuses, and the error is passed on so the card can say so. A 404
+ * means there was no pending invite left to decline (it was answered on
+ * another device, or the session ended and took it along), which is the same
+ * outcome: the invite stays gone and nothing is reported.
+ */
+async function declineSessionInvite(
+  invite: PendingSessionInvite,
+): Promise<void> {
+  const uid = getFirebaseAuth().currentUser?.uid;
+  if (!uid) {
+    return;
+  }
+  const {sessionId, ...record} = invite;
+  Onyx.update([sessionInviteUpdate(uid, sessionId, null)]);
+  try {
+    await respondToSessionInvite(sessionId, {accept: false});
+  } catch (error) {
+    if (getSharedSessionErrorKind(error) === 'not_found') {
+      return;
+    }
+    Onyx.update([sessionInviteUpdate(uid, sessionId, record)]);
+    throw error;
+  }
+}
+
+export default declineSessionInvite;
