@@ -39,7 +39,8 @@ function SharedSessionPeople({sessionId, session}: SharedSessionPeopleProps) {
   useOpenSharedSession(sessionId, true);
 
   const members = getActiveMembers(sharedSession);
-  if (!isEnabled || members.length === 0) {
+  // Alone in it, the numbers above already say everything.
+  if (!isEnabled || members.length < 2) {
     return null;
   }
   const userID = auth.currentUser?.uid;
