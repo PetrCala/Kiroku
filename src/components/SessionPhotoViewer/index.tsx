@@ -87,6 +87,7 @@ function SessionPhotoViewer({
   initialIndex,
   sessionId,
   ownerID,
+  canRemove = true,
   numbers,
   onPhotoLoadError,
   onClose,
@@ -165,7 +166,9 @@ function SessionPhotoViewer({
     );
   };
 
-  const menuItems: PopoverMenuItem[] = isOwnSession
+  // The user's own photos are removed from here, unless the session takes no
+  // photo changes (a shared one). Then there is nothing to offer, and no menu.
+  const ownMenuItems: PopoverMenuItem[] = canRemove
     ? [
         {
           text: translate('sessionPhotos.remove'),
@@ -176,6 +179,9 @@ function SessionPhotoViewer({
           onSelected: () => setPhotoPendingRemoval(currentPhoto?.id ?? null),
         },
       ]
+    : [];
+  const menuItems: PopoverMenuItem[] = isOwnSession
+    ? ownMenuItems
     : [
         {
           text: translate('sessionPhotos.report'),
@@ -252,19 +258,23 @@ function SessionPhotoViewer({
                 <View style={styles.flex1} />
               )}
               <View ref={moreButtonRef}>
-                <PressableWithFeedback
-                  accessibilityLabel={translate('common.more')}
-                  accessibilityRole={CONST.ROLE.BUTTON}
-                  onPress={onMorePress}
-                  style={viewerStyles.button}
-                  testID="session-photo-viewer-more">
-                  <Icon
-                    src={KirokuIcons.ThreeDots}
-                    width={MORE_ICON_SIZE}
-                    height={MORE_ICON_SIZE}
-                    fill={theme.white}
-                  />
-                </PressableWithFeedback>
+                {menuItems.length > 0 ? (
+                  <PressableWithFeedback
+                    accessibilityLabel={translate('common.more')}
+                    accessibilityRole={CONST.ROLE.BUTTON}
+                    onPress={onMorePress}
+                    style={viewerStyles.button}
+                    testID="session-photo-viewer-more">
+                    <Icon
+                      src={KirokuIcons.ThreeDots}
+                      width={MORE_ICON_SIZE}
+                      height={MORE_ICON_SIZE}
+                      fill={theme.white}
+                    />
+                  </PressableWithFeedback>
+                ) : (
+                  <View style={viewerStyles.button} />
+                )}
               </View>
             </View>
           }

@@ -14,6 +14,7 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import {getSessionNumbers} from '@libs/SessionNumbers';
 import {isSessionPrivate} from '@libs/SessionVisibility';
+import {isSharedSession} from '@libs/SharedSessionUtils';
 import CONST from '@src/CONST';
 import type {Preferences, Profile} from '@src/types/onyx';
 import describeFeedItem from './describeFeedItem';
@@ -123,6 +124,7 @@ function SessionFeedCard({
               sessionId={sessionId}
               photos={photos}
               ownerID={isOwn ? undefined : ownerID}
+              canRemove={!isSharedSession(session)}
               numbers={numbers}
             />
           </View>

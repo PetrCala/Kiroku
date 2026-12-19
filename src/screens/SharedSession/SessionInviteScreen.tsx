@@ -1,13 +1,412 @@
-import React from 'react';
+import type {StackScreenProps} from '@react-navigation/stack';
+import React, {useCallback, useEffect, useState} from 'react';
+import {Share, StyleSheet, View} from 'react-native';
+import {useOnyx} from 'react-native-onyx';
+import BottomActionBar from '@components/BottomActionBar';
+import Button from '@components/Button';
+import ConfirmModal from '@components/ConfirmModal';
+import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
+import HeaderWithBackButton from '@components/HeaderWithBackButton';
+import {PressableWithFeedback} from '@components/Pressable';
+import QRCodePanel from '@components/QRCodePanel';
+import ScreenWrapper from '@components/ScreenWrapper';
+import ScrollView from '@components/ScrollView';
+import Text from '@components/Text';
+import {useFirebase} from '@context/global/FirebaseContext';
+import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
+import useLocalize from '@hooks/useLocalize';
+import useNetwork from '@hooks/useNetwork';
+import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
+import useTheme from '@hooks/useTheme';
+import useThemeStyles from '@hooks/useThemeStyles';
+import useWindowDimensions from '@hooks/useWindowDimensions';
+import Navigation from '@libs/Navigation/Navigation';
+import type {DrinkingSessionNavigatorParamList} from '@libs/Navigation/types';
+import {getSessionDisplayName} from '@libs/SessionName';
+import {getJoinLink, isSessionAdmin} from '@libs/SharedSessionUtils';
+import {copyToClipboard} from '@libs/StringUtilsKiroku';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
+import variables from '@styles/variables';
+import * as SharedSession from '@userActions/SharedSession';
+import type {SharedSessionErrorKind} from '@userActions/SharedSession';
+import CONST from '@src/CONST';
+import type {TranslationPaths} from '@src/languages/types';
+import ONYXKEYS from '@src/ONYXKEYS';
+import ROUTES from '@src/ROUTES';
+import type SCREENS from '@src/SCREENS';
+
+type SessionInviteScreenProps = StackScreenProps<
+  DrinkingSessionNavigatorParamList,
+  typeof SCREENS.DRINKING_SESSION.INVITE
+>;
+
+/** Largest QR edge: big enough to scan from across a table. */
+const QR_MAX_SIZE = 260;
+
+/** Screen padding, card padding and the QR panel's white margin combined. */
+const QR_HORIZONTAL_INSET = 112;
+
+/** How long the share button reads "Link copied" after copying instead. */
+const COPIED_FEEDBACK_MS = 2000;
+
+const localStyles = StyleSheet.create({
+  content: {
+    maxWidth: 420,
+  },
+  card: {
+    width: '100%',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 20,
+    paddingBottom: 24,
+    borderWidth: 1,
+    borderRadius: variables.componentBorderRadiusCard,
+  },
+  qrPanel: {
+    marginTop: 16,
+  },
+  placeholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  resetRow: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+});
 
 /**
- * Stub for the route's contract (Sessions v2 W6a, `w6a-app-contract.md`).
- * P2a fills this file in. Until then it shows the not-found view, which is
- * also what a route behind `SHARED_SESSIONS` shows while the flag is off.
+ * Where a failed fetch leaves the screen, by what went wrong. A session that
+ * has ended (409) or that the user may not invite to (403) won't come right
+ * by trying again; anything else might.
  */
-function SessionInviteScreen() {
-  return <NotFoundScreen />;
+const FETCH_ERRORS: Partial<Record<SharedSessionErrorKind, TranslationPaths>> =
+  {
+    conflict: 'sharedSessionLive.inviteScreen.error.ended',
+    unable: 'sharedSessionLive.inviteScreen.error.notAllowed',
+  };
+
+/** The join code split in two halves, the way it is read out. */
+function formatJoinCode(code: string): string {
+  const half = Math.ceil(code.length / 2);
+  return `${code.slice(0, half)} ${code.slice(half)}`;
+}
+
+/**
+ * The live session's invite screen (RFC §7.1, §7.2): a big QR code of the
+ * session's join link, the code under it in large type for reading out, and
+ * the ways to send it on: the system share sheet, and a friend invite.
+ *
+ * Opening it is what shares a session. The first fetch of the code promotes a
+ * solo session to a shared one (RFC §4.1): the host's own record becomes a
+ * projection of the shared document and the live screen goes on as before.
+ * The code is fetched on every open, which also picks up one reset on another
+ * phone; a code this device already holds shows in the meantime.
+ *
+ * Only the admin resets the code. The old link, QR code and typed code stop
+ * working at once, and the server sends the new one to every member who may
+ * show it, so this screen open on another phone follows.
+ */
+function SessionInviteScreen({route}: SessionInviteScreenProps) {
+  const {sessionId} = route.params;
+  const styles = useThemeStyles();
+  const theme = useTheme();
+  const {translate} = useLocalize();
+  const {windowWidth} = useWindowDimensions();
+  const {isOffline} = useNetwork();
+  const {auth} = useFirebase();
+  const isEnabled = useSharedSessionsEnabled();
+  const [ongoingSession] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
+  const storedSession = useCurrentUserDrinkingSessions()?.[sessionId];
+  const [sharedSession] = useOnyx(
+    `${ONYXKEYS.COLLECTION.SHARED_SESSION}${sessionId}`,
+  );
+
+  const [fetchedCode, setFetchedCode] = useState<string>();
+  const [fetchError, setFetchError] = useState<SharedSessionErrorKind>();
+  const [isResetConfirmVisible, setIsResetConfirmVisible] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+  const [hasResetFailed, setHasResetFailed] = useState(false);
+  const [isLinkCopied, setIsLinkCopied] = useState(false);
+
+  const session =
+    ongoingSession?.id === sessionId ? ongoingSession : storedSession;
+  const hasEnded =
+    sharedSession?.ongoing === false || fetchError === 'conflict';
+  const errorMessageKey = fetchError ? FETCH_ERRORS[fetchError] : undefined;
+  // The shared document holds the code once the session is shared, and is
+  // what changes when the code is reset anywhere. Before the first answer
+  // arrives (or if its Onyx data hasn't been applied yet) the answer's own
+  // code stands in. A session that ended has none, and a code the server no
+  // longer lets this user show stays hidden too.
+  const code =
+    hasEnded || errorMessageKey
+      ? undefined
+      : sharedSession?.join_code ?? fetchedCode ?? undefined;
+  const joinLink = code ? getJoinLink(code) : undefined;
+  const isAdmin = isSessionAdmin(sharedSession, auth.currentUser?.uid);
+  const canRetry = !!fetchError && !errorMessageKey && !isOffline;
+
+  const requestCode = useCallback(() => {
+    SharedSession.fetchSessionJoinCode(sessionId)
+      .then(newCode => {
+        setFetchedCode(newCode);
+        setFetchError(undefined);
+      })
+      .catch((error: unknown) =>
+        setFetchError(SharedSession.getSharedSessionErrorKind(error)),
+      );
+  }, [sessionId]);
+
+  // On open, and again whenever the connection comes back.
+  useEffect(() => {
+    if (!isEnabled || isOffline) {
+      return;
+    }
+    requestCode();
+  }, [isEnabled, isOffline, requestCode]);
+
+  const retry = () => {
+    setFetchError(undefined);
+    requestCode();
+  };
+
+  useEffect(() => {
+    if (!isLinkCopied) {
+      return;
+    }
+    const timer = setTimeout(() => setIsLinkCopied(false), COPIED_FEEDBACK_MS);
+    return () => clearTimeout(timer);
+  }, [isLinkCopied]);
+
+  // The message carries the link itself, so every target gets it once. Where
+  // there is no share sheet (many desktop browsers), the link is copied.
+  const shareLink = () => {
+    if (!joinLink) {
+      return;
+    }
+    Share.share({
+      message: translate('sharedSessionLive.inviteScreen.shareMessage', {
+        link: joinLink,
+      }),
+    }).catch(() => {
+      copyToClipboard(joinLink);
+      setIsLinkCopied(true);
+    });
+  };
+
+  const resetCode = () => {
+    setIsResetConfirmVisible(false);
+    setIsResetting(true);
+    setHasResetFailed(false);
+    SharedSession.resetSessionJoinCode(sessionId)
+      .then(setFetchedCode)
+      .catch(() => setHasResetFailed(true))
+      .finally(() => setIsResetting(false));
+  };
+
+  if (!isEnabled) {
+    return <NotFoundScreen />;
+  }
+
+  const qrSize = Math.min(QR_MAX_SIZE, windowWidth - QR_HORIZONTAL_INSET);
+
+  const renderPlaceholder = () => {
+    const sizeStyle = {width: qrSize, height: qrSize};
+    if (errorMessageKey) {
+      return (
+        <View style={[localStyles.qrPanel, localStyles.placeholder, sizeStyle]}>
+          <Text
+            style={[styles.textNormal, styles.textAlignCenter]}
+            testID="session-invite-error">
+            {translate(errorMessageKey)}
+          </Text>
+        </View>
+      );
+    }
+    if (isOffline || fetchError === 'offline') {
+      return (
+        <View style={[localStyles.qrPanel, localStyles.placeholder, sizeStyle]}>
+          <Text
+            style={[styles.textNormal, styles.textAlignCenter]}
+            testID="session-invite-offline">
+            {translate('sharedSessionLive.inviteScreen.offline')}
+          </Text>
+        </View>
+      );
+    }
+    if (fetchError) {
+      return (
+        <View style={[localStyles.qrPanel, localStyles.placeholder, sizeStyle]}>
+          <Text
+            style={[styles.textNormal, styles.textAlignCenter]}
+            testID="session-invite-error">
+            {translate('sharedSessionLive.inviteScreen.error.couldNotLoad')}
+          </Text>
+          {canRetry ? (
+            <Button
+              large
+              text={translate('sharedSessionLive.inviteScreen.tryAgain')}
+              onPress={retry}
+              style={[styles.w100, styles.mt5]}
+              testID="session-invite-retry"
+            />
+          ) : null}
+        </View>
+      );
+    }
+    return (
+      <View
+        style={[localStyles.qrPanel, localStyles.placeholder, sizeStyle]}
+        testID="session-invite-loading">
+        <FlexibleLoadingIndicator />
+      </View>
+    );
+  };
+
+  return (
+    <ScreenWrapper
+      testID={SessionInviteScreen.displayName}
+      shouldShowOfflineIndicator={false}>
+      <HeaderWithBackButton
+        title={translate('sharedSessionLive.inviteScreen.title')}
+        onBackButtonPress={() => Navigation.goBack()}
+      />
+      <ScrollView
+        contentContainerStyle={[
+          styles.flexGrow1,
+          styles.alignItemsCenter,
+          styles.p5,
+        ]}>
+        <View
+          style={[styles.w100, styles.alignItemsCenter, localStyles.content]}>
+          <View
+            style={[
+              localStyles.card,
+              {backgroundColor: theme.cardBG, borderColor: theme.border},
+            ]}>
+            {!!session && (
+              <Text
+                style={[styles.textHeadlineH2, styles.textAlignCenter]}
+                numberOfLines={1}
+                testID="session-invite-name">
+                {getSessionDisplayName(session)}
+              </Text>
+            )}
+            <Text
+              style={[
+                styles.textLabelSupporting,
+                styles.textAlignCenter,
+                styles.mt1,
+              ]}>
+              {translate('sharedSessionLive.inviteScreen.scanToJoin')}
+            </Text>
+            {joinLink ? (
+              <QRCodePanel
+                value={joinLink}
+                size={qrSize}
+                accessibilityLabel={translate(
+                  'sharedSessionLive.inviteScreen.qrCodeLabel',
+                )}
+                style={localStyles.qrPanel}
+                testID="session-invite-qr"
+              />
+            ) : (
+              renderPlaceholder()
+            )}
+            {!!code && (
+              <>
+                <Text
+                  style={[
+                    styles.mutedTextLabel,
+                    styles.textAlignCenter,
+                    styles.mt4,
+                  ]}>
+                  {translate('sharedSessionLive.inviteScreen.codeLabel')}
+                </Text>
+                <Text
+                  style={[styles.sessionJoinCode, styles.mt1]}
+                  accessibilityLabel={code.split('').join(' ')}
+                  selectable
+                  testID="session-invite-code">
+                  {formatJoinCode(code)}
+                </Text>
+              </>
+            )}
+          </View>
+          <Text style={[styles.textNormal, styles.textAlignCenter, styles.mt5]}>
+            {translate('sharedSessionLive.inviteScreen.explain')}
+          </Text>
+          {isAdmin && !!code ? (
+            <PressableWithFeedback
+              accessibilityLabel={translate(
+                'sharedSessionLive.inviteScreen.resetCode',
+              )}
+              accessibilityRole={CONST.ROLE.BUTTON}
+              onPress={() => setIsResetConfirmVisible(true)}
+              disabled={isOffline || isResetting}
+              style={[
+                localStyles.resetRow,
+                styles.mt3,
+                (isOffline || isResetting) && styles.buttonOpacityDisabled,
+              ]}
+              testID="session-invite-reset">
+              <Text style={[styles.textLabelSupporting, styles.textStrong]}>
+                {translate('sharedSessionLive.inviteScreen.resetCode')}
+              </Text>
+            </PressableWithFeedback>
+          ) : null}
+          {hasResetFailed ? (
+            <Text
+              style={[styles.textDanger, styles.textAlignCenter, styles.mt2]}
+              testID="session-invite-reset-error">
+              {translate('sharedSessionLive.inviteScreen.error.couldNotReset')}
+            </Text>
+          ) : null}
+        </View>
+      </ScrollView>
+      <BottomActionBar containerStyle={styles.gap2}>
+        <Button
+          large
+          success
+          style={styles.bottomTabButton}
+          text={translate(
+            isLinkCopied
+              ? 'sharedSessionLive.inviteScreen.linkCopied'
+              : 'sharedSessionLive.inviteScreen.shareLink',
+          )}
+          onPress={shareLink}
+          isDisabled={!joinLink || isResetting}
+          testID="session-invite-share"
+        />
+        <Button
+          large
+          style={styles.bottomTabButton}
+          text={translate('sharedSessionLive.inviteScreen.inviteFriends')}
+          onPress={() =>
+            Navigation.navigate(
+              ROUTES.DRINKING_SESSION_INVITE_FRIENDS.getRoute(sessionId),
+            )
+          }
+          isDisabled={hasEnded || fetchError === 'unable'}
+          testID="session-invite-friends"
+        />
+      </BottomActionBar>
+      <ConfirmModal
+        danger
+        title={translate('sharedSessionLive.inviteScreen.resetTitle')}
+        prompt={translate('sharedSessionLive.inviteScreen.resetPrompt')}
+        confirmText={translate('sharedSessionLive.inviteScreen.resetConfirm')}
+        cancelText={translate('common.cancel')}
+        isVisible={isResetConfirmVisible}
+        onConfirm={resetCode}
+        onCancel={() => setIsResetConfirmVisible(false)}
+        shouldShowCancelButton
+      />
+    </ScreenWrapper>
+  );
 }
 
 SessionInviteScreen.displayName = 'SessionInviteScreen';

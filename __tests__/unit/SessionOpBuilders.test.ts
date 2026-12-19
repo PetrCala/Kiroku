@@ -7,7 +7,11 @@
  * field must end up with rather than a delta, and every op carries the undo
  * for its own change and nothing else.
  */
-import {buildEntryPatchOps, buildSessionDiffOps} from '@libs/SessionOpBuilders';
+import {
+  adaptOpsForSharedSession,
+  buildEntryPatchOps,
+  buildSessionDiffOps,
+} from '@libs/SessionOpBuilders';
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
 import type SessionEntries from '@src/types/onyx/SessionEntries';
@@ -27,6 +31,7 @@ const {
   SET_BLACKOUT,
   SET_VISIBILITY,
   RENAME,
+  CLOSE,
 } = CONST.SESSION_OP.TYPE;
 
 function entry(overrides: Partial<SessionEntry> = {}): SessionEntry {
@@ -384,5 +389,67 @@ describe('buildSessionDiffOps end op', () => {
       session({ongoing: false}),
     );
     expect(ops).toEqual([]);
+  });
+});
+
+/**
+ * W6a: what a shared session refuses never leaves the device. A live save on
+ * one comes out of `buildSessionDiffOps` with the `set_times` every live save
+ * carries and a solo `end`; the server answers the first with 422 and only the
+ * admin's end closes.
+ */
+describe('adaptOpsForSharedSession', () => {
+  const liveSave = () =>
+    buildSessionDiffOps(
+      session({ongoing: true, entries: {e1: entry()}}),
+      session({
+        ongoing: false,
+        end_time: START + 3_600_000,
+        name: 'Renamed',
+        note: 'A note',
+        entries: {e1: entry()},
+      }),
+      {shouldIncludeEntries: false},
+    );
+
+  it("sends the admin's end as close, and drops rename and set_times", () => {
+    const before = liveSave();
+    expect(types(before)).toEqual(
+      expect.arrayContaining([RENAME, SET_TIMES, SET_NOTE, END]),
+    );
+
+    const ops = adaptOpsForSharedSession(before, true);
+    expect(types(ops)).toEqual([SET_NOTE, CLOSE]);
+    const close = ops.at(-1);
+    const end = before.find(op => op.type === END);
+    // The same op, renamed: its payload, patch, undo and id are the end's.
+    expect(close).toEqual({...end, type: CLOSE});
+  });
+
+  it('drops the end of a member who is not the admin', () => {
+    expect(types(adaptOpsForSharedSession(liveSave(), false))).toEqual([
+      SET_NOTE,
+    ]);
+  });
+
+  it('leaves the end as built when it cannot tell who the admin is', () => {
+    expect(types(adaptOpsForSharedSession(liveSave(), undefined))).toEqual([
+      SET_NOTE,
+      END,
+    ]);
+  });
+
+  it('passes entry ops through untouched', () => {
+    const ops = buildSessionDiffOps(
+      session({entries: {e1: entry()}}),
+      session({
+        entries: {
+          e1: entry({count: 2}),
+          e2: entry({key: 'wine'}),
+        },
+      }),
+      {shouldIncludeEnd: false},
+    );
+    expect(adaptOpsForSharedSession(ops, false)).toEqual(ops);
   });
 });

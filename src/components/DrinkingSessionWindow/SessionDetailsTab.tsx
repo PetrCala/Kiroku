@@ -36,6 +36,21 @@ type SessionDetailsTabProps = {
   /** Whether the session's timezone can be changed (not while it runs) */
   shouldAllowTimezoneChange: boolean;
 
+  /**
+   * Whether the session's start and end can be changed. Not on a shared
+   * session, whose times stay as they are until W6b lets the admin set them.
+   */
+  shouldAllowTimesChange?: boolean;
+
+  /**
+   * Whether photos can be added and removed here. Not on a shared session,
+   * which takes no photo changes yet.
+   */
+  shouldShowPhotos?: boolean;
+
+  /** Whether the session can be thrown away. A shared session can't. */
+  shouldAllowDiscard?: boolean;
+
   /** What the destructive row reads: "Discard Session" or "Delete Session" */
   discardLabel: string;
 
@@ -66,6 +81,9 @@ function SessionDetailsTab({
   session,
   shouldAllowDateChange,
   shouldAllowTimezoneChange,
+  shouldAllowTimesChange = true,
+  shouldShowPhotos = true,
+  shouldAllowDiscard = true,
   discardLabel,
   onDiscardPress,
 }: SessionDetailsTabProps) {
@@ -109,19 +127,21 @@ function SessionDetailsTab({
       ),
     });
   }
-  linkRows.push({
-    translationKey: 'liveSessionScreen.sessionTimes',
-    value: session.ongoing
-      ? DateUtils.getLocalizedTime(session.start_time, session.timezone)
-      : `${DateUtils.getLocalizedTime(
-          session.start_time,
-          session.timezone,
-        )} - ${DateUtils.getLocalizedTime(session.end_time, session.timezone)}`,
-    route: ROUTES.DRINKING_SESSION_SESSION_TIMES_SCREEN.getRoute(
-      sessionId,
-      routeBackToThisScreen,
-    ),
-  });
+  if (shouldAllowTimesChange) {
+    linkRows.push({
+      translationKey: 'liveSessionScreen.sessionTimes',
+      value: session.ongoing
+        ? DateUtils.getLocalizedTime(session.start_time, session.timezone)
+        : `${DateUtils.getLocalizedTime(
+            session.start_time,
+            session.timezone,
+          )} - ${DateUtils.getLocalizedTime(session.end_time, session.timezone)}`,
+      route: ROUTES.DRINKING_SESSION_SESSION_TIMES_SCREEN.getRoute(
+        sessionId,
+        routeBackToThisScreen,
+      ),
+    });
+  }
   if (shouldAllowTimezoneChange) {
     linkRows.push({
       translationKey: 'common.timezone',
@@ -139,7 +159,7 @@ function SessionDetailsTab({
       {/* Photos lead the tab: they are what friends see of the night. A
           session the server doesn't hold yet (a past session still being
           created) can't take one, so it shows none. */}
-      {storedSession ? (
+      {shouldShowPhotos && storedSession ? (
         <View style={[styles.ph2, styles.pt3, styles.pb3]}>
           <Text style={[styles.sectionTitleSimple, styles.mb3]}>
             {translate('sessionPhotos.title')}
@@ -211,14 +231,16 @@ function SessionDetailsTab({
           />
         }
       />
-      <MenuItem
-        wrapperStyle={styles.sectionMenuItem}
-        title={discardLabel}
-        titleStyle={{...styles.plainSectionTitle, ...styles.textDanger}}
-        hoverAndPressStyle={styles.hoveredComponentBG}
-        onPress={onDiscardPress}
-        isPaneMenu
-      />
+      {shouldAllowDiscard ? (
+        <MenuItem
+          wrapperStyle={styles.sectionMenuItem}
+          title={discardLabel}
+          titleStyle={{...styles.plainSectionTitle, ...styles.textDanger}}
+          hoverAndPressStyle={styles.hoveredComponentBG}
+          onPress={onDiscardPress}
+          isPaneMenu
+        />
+      ) : null}
     </ScrollView>
   );
 }

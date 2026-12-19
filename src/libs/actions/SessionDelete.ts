@@ -6,6 +6,7 @@ import getPlatform from '@libs/getPlatform';
 import Log from '@libs/Log';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import {getSessionDisplayName} from '@libs/SessionName';
+import {isSharedSession} from '@libs/SharedSessionUtils';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -133,6 +134,12 @@ function holdSessionDelete(
   const userID = getFirebaseAuth().currentUser?.uid;
   if (!userID) {
     Log.warn('[SessionDelete] No signed-in user to delete a session for');
+    return;
+  }
+  // Nothing offers to delete a shared session (the server refuses it), and a
+  // held one would vanish from every screen only to come back.
+  if (isSharedSession(session) || DS.isSharedSessionId(sessionId)) {
+    Log.warn('[SessionDelete] Not deleting a shared session', {sessionId});
     return;
   }
   if (held?.sessionId === sessionId) {
