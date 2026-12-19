@@ -6,6 +6,7 @@ import type {
   OpenSessionsPageParams,
 } from '@libs/API/parameters';
 import {READ_COMMANDS} from '@libs/API/types';
+import * as SessionWindow from '@libs/SessionWindow';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -43,7 +44,14 @@ async function fetchSessionsPage(
   before: number | undefined,
   limit: number = CONST.SESSION_FEED_PAGE_SIZE,
 ): Promise<SessionsPage | undefined> {
-  const parameters: OpenSessionsPageParams = {userID, limit, before};
+  // Stamped like every read of the user's own sessions, so an answer an update
+  // overtook is not taken for current (`DrinkingSession.ownSessionsReadParams`).
+  const parameters: OpenSessionsPageParams = {
+    userID,
+    limit,
+    before,
+    updateIDAtRead: SessionWindow.getAppliedUpdateID(),
+  };
   // eslint-disable-next-line rulesdir/no-api-side-effects-method
   const response = await API.makeRequestWithSideEffects(
     READ_COMMANDS.OPEN_SESSIONS_PAGE,
