@@ -137,8 +137,9 @@
  *        $PLAY_IMPERSONATE (default fastlane-kiroku@alcohol-tracker-db
  *        .iam.gserviceaccount.com) from your own `gcloud auth login`, so no
  *        key and no passphrase. It needs the Service Account Token Creator
- *        role on that account. Set PLAY_IMPERSONATE=none to skip it. If gcloud
- *        refuses, the reason is printed and the next one is tried.
+ *        role on that account. Set PLAY_IMPERSONATE to none (or leave it
+ *        empty) to skip it. If gcloud refuses, the reason is printed and the
+ *        next one is tried.
  *   the .gpg copy of the default key (the normal state of a checkout),
  *        decrypted in memory using $LARGE_SECRET_PASSPHRASE, or a hidden
  *        prompt for it when that is unset. The plaintext key is never written
