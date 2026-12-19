@@ -1,4 +1,3 @@
-import * as FeatureFlags from '@libs/FeatureFlags';
 import CONST from '@src/CONST';
 import type {
   DrinkingSession,
@@ -6,6 +5,7 @@ import type {
   SharedSession,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import * as FeatureFlags from './FeatureFlags';
 
 /**
  * A shared session as the app holds it: the whole document
