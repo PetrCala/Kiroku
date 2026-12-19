@@ -188,6 +188,7 @@ jobs:
           # Cross-check: does each tool accept the other's output?
           (cd "$RUNNER_TEMP/tree-bun" && timed prettier-on-bun-output node "$ROOT/node_modules/prettier/bin/prettier.cjs" --list-different .)
           (cd "$RUNNER_TEMP/tree-prettier" && timed bun-on-prettier-output bun fmt --no-script --list-different .)
+          (cd "$RUNNER_TEMP/tree-bun" && timed bun-on-bun-output bun fmt --no-script --list-different .)
 
       - name: Control, Prettier 3.9.9 (the version bun fmt targets)
         run: |
@@ -374,6 +375,7 @@ jobs:
             node node_modules/eslint/bin/eslint.js -c eslint.probe2.config.mjs --concurrency=auto --no-warn-ignored --format json --output-file "$OUT/eslint-raw.json" .
           timed bun-lint-raw env CI=true bun lint --no-script --no-warn-ignored -c eslint.probe2.config.mjs --format=json --output-file="$OUT/bunlint-raw.json" .
           timed bun-lint-raw-typeaware env CI=true bun lint --no-script --no-warn-ignored -c eslint.probe2.config.mjs --type-aware --format=json --output-file="$OUT/bunlint-raw-typeaware.json" .
+          timed bun-lint-raw-notypeaware env CI=true bun lint --no-script --no-warn-ignored -c eslint.probe2.config.mjs --no-type-aware --format=json --output-file="$OUT/bunlint-raw-notypeaware.json" .
           bun lint --no-script -c eslint.probe2.config.mjs --doctor > "$OUT/bun-lint-raw-doctor.txt" 2>&1 || true
           git status --porcelain > "$OUT/final3.status.txt"
 
@@ -490,7 +492,7 @@ jobs:
         # bare: no config at all, what a first `bun test` does.
         # repo: a bunfig.toml written at run time that preloads the repo's own Jest setup files, jsdom.
         # babel: repo, plus a preload that runs the node_modules packages Jest transforms through the repo's babel.config.js.
-        # babel-preset: babel, plus jest-expo's own setup file. Nothing here is committed.
+        # babel-preset: babel, plus react-native's and jest-expo's own setup files, in the order the preset runs them. Nothing here is committed.
         variant: [bare, repo, babel, babel-preset]
         tree: [clean, seeded]
     steps:
@@ -588,7 +590,7 @@ jobs:
           case "${{ matrix.variant }}" in
             repo) PRELOAD='"./jest/setup.ts", "./jest/setupAfterEnv.ts"' ;;
             babel) PRELOAD='"./bunProbeBabel.ts", "./jest/setup.ts", "./jest/setupAfterEnv.ts"' ;;
-            babel-preset) PRELOAD='"./bunProbeBabel.ts", "./node_modules/jest-expo/src/preset/setup.js", "./jest/setup.ts", "./jest/setupAfterEnv.ts"' ;;
+            babel-preset) PRELOAD='"./bunProbeBabel.ts", "./node_modules/react-native/jest/setup.js", "./node_modules/jest-expo/src/preset/setup.js", "./jest/setup.ts", "./jest/setupAfterEnv.ts"' ;;
             *) PRELOAD='' ;;
           esac
           if [ -n "$PRELOAD" ]; then
