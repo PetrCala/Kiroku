@@ -312,4 +312,8 @@ function SessionPhotoViewer({
 SessionPhotoViewer.displayName = 'SessionPhotoViewer';
 
 export default SessionPhotoViewer;
-export type {SessionPhotoViewerPhoto, SessionPhotoViewerProps} from './types';
+export type {
+  SessionPhotoViewerPhoto,
+  SessionPhotoViewerPlaceholder,
+  SessionPhotoViewerProps,
+} from './types';

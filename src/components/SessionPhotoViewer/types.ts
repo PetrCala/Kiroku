@@ -2,6 +2,19 @@ import type {SessionNumbers} from '@libs/SessionNumbers';
 import type {DrinkingSessionId, SessionPhotoId} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 
+/**
+ * A smaller file of a photo that's on the device already, because whoever
+ * opened the viewer has just shown it. The viewer shows it while the photo
+ * itself loads.
+ */
+type SessionPhotoViewerPlaceholder = {
+  /** The signed url the file was loaded from */
+  url: string;
+
+  /** Its storage path, which the image cache keeps it under */
+  path: string;
+};
+
 /** One photo the viewer can show. */
 type SessionPhotoViewerPhoto = {
   /** The photo's id on its session */
@@ -16,6 +29,9 @@ type SessionPhotoViewerPhoto = {
 
   /** A signed url to show it from, or `undefined` while there's none yet */
   url: string | undefined;
+
+  /** What to show until the photo has loaded, if anything can be */
+  placeholder?: SessionPhotoViewerPlaceholder;
 };
 
 type SessionPhotoViewerProps = {
@@ -48,4 +64,8 @@ type SessionPhotoViewerProps = {
   onClose: () => void;
 };
 
-export type {SessionPhotoViewerPhoto, SessionPhotoViewerProps};
+export type {
+  SessionPhotoViewerPhoto,
+  SessionPhotoViewerPlaceholder,
+  SessionPhotoViewerProps,
+};

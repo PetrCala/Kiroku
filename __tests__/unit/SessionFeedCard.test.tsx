@@ -6,7 +6,7 @@
  * `SessionNumberBlock.test`.
  */
 import React from 'react';
-import {StyleSheet} from 'react-native';
+import {PixelRatio, StyleSheet} from 'react-native';
 import type {ViewStyle} from 'react-native';
 import {
   act,
@@ -82,8 +82,16 @@ jest.mock('expo-image', () => {
   }>('react-native');
   return {
     __esModule: true,
-    Image: ({source}: {source: unknown}) => (
-      <View testID="photo" source={source} />
+    Image: ({
+      source,
+      onLoad,
+      onError,
+    }: {
+      source: unknown;
+      onLoad?: () => void;
+      onError?: () => void;
+    }) => (
+      <View testID="photo" source={source} onLoad={onLoad} onError={onError} />
     ),
   };
 });
@@ -383,7 +391,9 @@ describe('the photos of a card', () => {
     url: `https://photos.example.test/${name}`,
     expires_at: Date.now() + HOUR,
   });
-  const photosOf = (...list: Array<ReturnType<typeof photo>>) =>
+  const photosOf = (
+    ...list: Array<ReturnType<typeof photo> & {card?: unknown}>
+  ) =>
     ({
       photos: Object.fromEntries(list.map(item => [item.path, item])),
     }) as unknown as Partial<DrinkingSession>;
@@ -537,6 +547,189 @@ describe('the photos of a card', () => {
     const old = {...photo('z', 1, 4, 3), expires_at: Date.now() - MINUTE};
     renderCard(makeItem(photosOf(old)));
     expect(lastRequest()).toEqual(['s1', expect.anything(), 'ann']);
+  });
+
+  // docs/session-photo-card-size.md, 4.6. Which file suits which frame is in
+  // `pickFeedPhotoFile.test`; here it's what the card does with the answer.
+  describe('with card-size files', () => {
+    const cardOf = (name: string, w: number, h: number) => ({
+      path: `p/card/${name}.webp`,
+      w,
+      h,
+      url: `https://photos.example.test/card/${name}`,
+    });
+    const own = (name: string) => `https://photos.example.test/${name}`;
+    const sources = () =>
+      screen
+        .getAllByTestId('photo')
+        .map(({props}) => props.source as {uri: string; cacheKey: string});
+    const urlsHook = () =>
+      mockOf('@components/SessionPhotoGallery/useSessionPhotoUrls');
+    const portrait = (name: string, addedAt: number) => ({
+      ...photo(name, addedAt, 1080, 1440),
+      card: cardOf(name, 960, 1280),
+    });
+    const landscape = (name: string, addedAt: number) => ({
+      ...photo(name, addedAt, 1080, 810),
+      card: cardOf(name, 960, 720),
+    });
+    let pixelRatio: jest.SpyInstance<number, []>;
+
+    beforeEach(() => {
+      // A 393 pt phone at 3x, whose card is 361 wide.
+      pixelRatio = jest.spyOn(PixelRatio, 'get').mockReturnValue(3);
+    });
+
+    afterEach(() => {
+      pixelRatio.mockRestore();
+      urlsHook().mockImplementation(() => ({photos: {}, refresh: jest.fn()}));
+    });
+
+    it('loads a card file that covers the frame, and keeps it under its own path', () => {
+      renderCard(makeItem(photosOf(portrait('a', 1))));
+      layOut(361);
+
+      expect(sources()).toEqual([
+        {uri: cardOf('a', 0, 0).url, cacheKey: 'p/card/a.webp'},
+      ]);
+    });
+
+    it("loads a landscape photo's own file behind a portrait one", () => {
+      renderCard(makeItem(photosOf(portrait('a', 1), landscape('b', 2))));
+      layOut(361);
+
+      expect(sources()).toEqual([
+        {uri: cardOf('a', 0, 0).url, cacheKey: 'p/card/a.webp'},
+        {uri: own('b'), cacheKey: 'p/b'},
+      ]);
+    });
+
+    it('loads a photo with no card file exactly as before', () => {
+      renderCard(makeItem(photosOf(photo('a', 1, 1080, 1440))));
+      layOut(361);
+
+      expect(sources()).toEqual([{uri: own('a'), cacheKey: 'p/a'}]);
+      expect(screen.getByTestId('photo').props.onLoad).toBeUndefined();
+    });
+
+    it("goes back to the photo's own file when the card file won't load, and stays there", () => {
+      renderCard(makeItem(photosOf(portrait('a', 1))));
+      layOut(361);
+
+      fireEvent(screen.getByTestId('photo'), 'error');
+      expect(sources()).toEqual([{uri: own('a'), cacheKey: 'p/a'}]);
+
+      // The photo's own file failing is what it always was: the card file
+      // isn't tried again.
+      fireEvent(screen.getByTestId('photo'), 'error');
+      expect(sources()).toEqual([{uri: own('a'), cacheKey: 'p/a'}]);
+    });
+
+    it('gives the card file another try once there is a fresh url for it', () => {
+      const first = portrait('a', 1);
+      const {rerender} = renderCard(makeItem(photosOf(first)));
+      layOut(361);
+      fireEvent(screen.getByTestId('photo'), 'error');
+      expect(sources()).toEqual([{uri: own('a'), cacheKey: 'p/a'}]);
+
+      const fresh = `${first.card.url}?fresh`;
+      rerender(
+        <SessionFeedCard
+          item={makeItem(
+            photosOf({...first, card: {...first.card, url: fresh}}),
+          )}
+          profile={profile}
+          preferences={preferences}
+          now={NOW}
+          onOpen={onOpen}
+          onOpenMenu={onOpenMenu}
+        />,
+      );
+      expect(sources()).toEqual([{uri: fresh, cacheKey: 'p/card/a.webp'}]);
+    });
+
+    it("opens the viewer on the photo's own file, over a card file that has loaded here", () => {
+      renderCard(makeItem(photosOf(portrait('a', 1), landscape('b', 2))));
+      layOut(361);
+      const viewerPhotos = () => mockViewer.mock.lastCall?.[0].photos;
+
+      // Tapped before anything has loaded: nothing to show in the meantime.
+      fireEvent.press(screen.getAllByTestId('photo')[0]);
+      expect(viewerPhotos()).toEqual([
+        {id: 'p/a', path: 'p/a', w: 1080, h: 1440, url: own('a')},
+        {id: 'p/b', path: 'p/b', w: 1080, h: 810, url: own('b')},
+      ]);
+      act(() => mockViewer.mock.lastCall?.[0].onClose());
+
+      fireEvent(screen.getAllByTestId('photo')[0], 'load');
+      fireEvent.press(screen.getAllByTestId('photo')[0]);
+      expect(viewerPhotos()).toEqual([
+        {
+          id: 'p/a',
+          path: 'p/a',
+          w: 1080,
+          h: 1440,
+          url: own('a'),
+          placeholder: {url: cardOf('a', 0, 0).url, path: 'p/card/a.webp'},
+        },
+        // Its own file is what the card loaded, so the viewer has it at once.
+        {id: 'p/b', path: 'p/b', w: 1080, h: 810, url: own('b')},
+      ]);
+    });
+
+    it('takes the card file of your own photo from the urls it asks for', () => {
+      // The record on the device names the card file, with no url.
+      const record = {
+        path: 'p/mine',
+        w: 1080,
+        h: 1440,
+        added_at: 1,
+        added_by: 'ann',
+        card: {path: 'p/card/mine.webp', w: 960, h: 1280},
+      };
+      urlsHook().mockImplementation(() => ({
+        photos: {
+          'p/mine': {
+            ...record,
+            url: own('mine'),
+            expires_at: Date.now() + HOUR,
+            card: cardOf('mine', 960, 1280),
+          },
+        },
+        refresh: jest.fn(),
+      }));
+      renderCard(makeItem({photos: {'p/mine': record}}, true));
+      layOut(361);
+
+      expect(sources()).toEqual([
+        {uri: cardOf('mine', 0, 0).url, cacheKey: 'p/card/mine.webp'},
+      ]);
+    });
+
+    it("loads the photo's own file while the server names a card file without a url", () => {
+      const record = {
+        path: 'p/bare',
+        w: 1080,
+        h: 1440,
+        added_at: 1,
+        added_by: 'ann',
+        card: {path: 'p/card/bare.webp', w: 960, h: 1280},
+      };
+      urlsHook().mockImplementation(() => ({
+        photos: {
+          'p/bare': {
+            ...record,
+            url: own('bare'),
+            expires_at: Date.now() + HOUR,
+          },
+        },
+        refresh: jest.fn(),
+      }));
+      renderCard(makeItem({photos: {'p/bare': record}}, true));
+      layOut(361);
+
+      expect(sources()).toEqual([{uri: own('bare'), cacheKey: 'p/bare'}]);
+    });
   });
 });
 

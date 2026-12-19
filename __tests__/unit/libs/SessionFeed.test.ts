@@ -122,6 +122,29 @@ describe('getFriendFeedItems', () => {
     });
   });
 
+  it("passes a photo's card-size file on as the feed sent it, and makes none up", () => {
+    const card = {
+      path: 'a/card/b.webp',
+      w: 960,
+      h: 720,
+      url: 'https://photos.example.test/card/p1',
+    };
+    const photo = {
+      path: 'a/b',
+      w: 1080,
+      h: 810,
+      added_at: 5,
+      url: 'https://photos.example.test/p1',
+      expires_at: 99,
+    };
+    const feed = wireFeed(
+      wireItem('ann', 's1', {photos: {p1: {...photo, card}, p2: photo}}),
+    );
+    const [{session}] = getFriendFeedItems(feed, ['ann']);
+    expect(session.photos?.p1.card).toEqual(card);
+    expect(session.photos?.p2).not.toHaveProperty('card');
+  });
+
   it('hands out the same session object while the item is the same', () => {
     const feed = wireFeed(wireItem('ann', 's1'));
     const [first] = getFriendFeedItems(feed, ['ann']);

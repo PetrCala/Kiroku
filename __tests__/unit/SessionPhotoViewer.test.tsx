@@ -103,11 +103,20 @@ jest.mock('expo-image', () => {
   return {
     Image: ({
       source,
+      onLoad,
       onError,
     }: {
       source: {uri: string};
+      onLoad?: () => void;
       onError?: () => void;
-    }) => <View testID={`image-${source.uri}`} onError={onError} />,
+    }) => (
+      <View
+        testID={`image-${source.uri}`}
+        source={source}
+        onLoad={onLoad}
+        onError={onError}
+      />
+    ),
   };
 });
 
@@ -388,6 +397,47 @@ describe('a photo that cannot load', () => {
     );
     expect(screen.queryByTestId('session-photo-viewer-failed')).toBeNull();
     expect(screen.getByTestId('image-https://u/p1-fresh')).toBeTruthy();
+  });
+});
+
+describe('a photo whose smaller file is on the device already', () => {
+  const placeholder = {url: 'https://u/card/p1', path: 'photos/card/p1.webp'};
+  const images = () =>
+    screen
+      .getAllByTestId(/^image-/)
+      .map(({props}) => props.source as {uri: string; cacheKey: string});
+
+  it('draws that file under the photo, each under its own path', () => {
+    renderViewer({photos: [{...photo('p1'), placeholder}, photo('p2')]});
+
+    // Earlier in the tree is further back: the photo covers it once it's in.
+    expect(images()).toEqual([
+      {uri: 'https://u/card/p1', cacheKey: 'photos/card/p1.webp'},
+      {uri: 'https://u/p1', cacheKey: 'photos/p1.jpg'},
+      {uri: 'https://u/p2', cacheKey: 'photos/p2.jpg'},
+    ]);
+  });
+
+  it('leaves it there once the photo has loaded, so nothing flashes in between', () => {
+    renderViewer({photos: [{...photo('p1'), placeholder}]});
+
+    fireEvent(screen.getByTestId('image-https://u/p1'), 'load');
+    expect(images()).toEqual([
+      {uri: 'https://u/card/p1', cacheKey: 'photos/card/p1.webp'},
+      {uri: 'https://u/p1', cacheKey: 'photos/p1.jpg'},
+    ]);
+  });
+
+  it("still asks for a fresh url when the photo itself can't load", () => {
+    const onPhotoLoadError = jest.fn();
+    renderViewer({
+      photos: [{...photo('p1'), placeholder}],
+      onPhotoLoadError,
+    });
+
+    fireEvent(screen.getByTestId('image-https://u/p1'), 'error');
+    expect(onPhotoLoadError).toHaveBeenCalledWith('p1');
+    expect(screen.getByTestId('image-https://u/card/p1')).toBeTruthy();
   });
 });
 
