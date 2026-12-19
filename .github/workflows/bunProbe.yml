@@ -1,0 +1,453 @@
+# Probe only. This workflow is never merged: it measures whether Bun 1.5's own
+# `bun check`, `bun fmt`, `bun lint` and `bun test` match tsc, Prettier, ESLint
+# and Jest on this checkout. It changes no gate and uploads raw outputs as
+# artifacts; the comparison happens offline on those files.
+name: Bun 1.5 parity probe
+
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck:
+    name: typecheck (tsc, tsgo, bun check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+
+      - name: Helpers and versions
+        run: |
+          command -v /usr/bin/time >/dev/null || sudo apt-get install -y time
+          cat > "$RUNNER_TEMP/helpers.sh" <<'EOF'
+          OUT="$RUNNER_TEMP/out"
+          mkdir -p "$OUT"
+          # timed NAME CMD...: run CMD under GNU time; keep stdout, stderr, exit code and time apart.
+          timed() {
+            local name="$1"; shift
+            /usr/bin/time -v -o "$OUT/$name.time" "$@" > "$OUT/$name.stdout" 2> "$OUT/$name.stderr"
+            local rc=$?
+            echo "$rc" > "$OUT/$name.exit"
+            echo "[$name] exit $rc; $(grep -E 'Elapsed|Maximum resident' "$OUT/$name.time" | sed 's/^[[:space:]]*//' | tr '\n' ';')"
+            return 0
+          }
+          EOF
+          source "$RUNNER_TEMP/helpers.sh"
+          {
+            echo "commit: $(git rev-parse HEAD)"
+            echo "node: $(node --version)"
+            echo "bun: $(bun --version)"
+            echo "nproc: $(nproc)"
+            free -m
+            uname -a
+          } > "$OUT/versions.txt" 2>&1
+          cat "$OUT/versions.txt"
+
+      - name: Install with bun 1.5.0
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          timed install bun install --frozen-lockfile
+          cat "$OUT/install.stdout" "$OUT/install.stderr" | tail -40
+
+      - name: Type check with all three tools
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          {
+            echo "tsc: $(node node_modules/typescript/bin/tsc --version)"
+            echo "tsgo: $(node_modules/.bin/tsgo --version)"
+          } >> "$OUT/versions.txt" 2>&1
+          rm -f tsconfig.tsbuildinfo tsconfig.tsgo.tsbuildinfo
+          timed tsc env NODE_OPTIONS=--max_old_space_size=8192 node node_modules/typescript/bin/tsc --pretty false
+          rm -f tsconfig.tsbuildinfo
+          timed tsgo node_modules/.bin/tsgo --noEmit --pretty false
+          timed bun-check bun check --no-script --no-pretty --all
+          timed bun-check-timing bun check --no-script --no-pretty --all --timing
+
+      - name: Upload raw outputs
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: typecheck
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  format:
+    name: format (prettier, bun fmt)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+
+      - name: Helpers and versions
+        run: |
+          command -v /usr/bin/time >/dev/null || sudo apt-get install -y time
+          cat > "$RUNNER_TEMP/helpers.sh" <<'EOF'
+          OUT="$RUNNER_TEMP/out"
+          mkdir -p "$OUT"
+          timed() {
+            local name="$1"; shift
+            /usr/bin/time -v -o "$OUT/$name.time" "$@" > "$OUT/$name.stdout" 2> "$OUT/$name.stderr"
+            local rc=$?
+            echo "$rc" > "$OUT/$name.exit"
+            echo "[$name] exit $rc; $(grep -E 'Elapsed|Maximum resident' "$OUT/$name.time" | sed 's/^[[:space:]]*//' | tr '\n' ';')"
+            return 0
+          }
+          EOF
+          source "$RUNNER_TEMP/helpers.sh"
+          {
+            echo "commit: $(git rev-parse HEAD)"
+            echo "node: $(node --version)"
+            echo "bun: $(bun --version)"
+            echo "nproc: $(nproc)"
+            uname -a
+          } > "$OUT/versions.txt" 2>&1
+
+      - name: Install with bun 1.5.0
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          timed install bun install --frozen-lockfile
+          tail -20 "$OUT/install.stdout" "$OUT/install.stderr"
+          echo "prettier: $(node node_modules/prettier/bin/prettier.cjs --version)" >> "$OUT/versions.txt"
+
+      - name: Check the whole tree, nothing written
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          timed prettier-list node node_modules/prettier/bin/prettier.cjs --list-different .
+          timed bun-fmt-list bun fmt --no-script --list-different .
+          timed bun-fmt-check bun fmt --no-script --check .
+          bun fmt --no-script --find-config-path src/App.tsx > "$OUT/bun-fmt-config-path.txt" 2>&1
+          bun fmt --no-script --list-files . > "$OUT/bun-fmt-files.txt" 2>&1 || true
+          git ls-files > "$OUT/git-ls-files.txt"
+
+      - name: Format two separate copies and compare
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          ROOT="$PWD"
+          for t in prettier bun; do
+            rsync -a --exclude=/node_modules ./ "$RUNNER_TEMP/tree-$t/"
+          done
+          (cd "$RUNNER_TEMP/tree-prettier" && timed prettier-write node "$ROOT/node_modules/prettier/bin/prettier.cjs" --write .)
+          (cd "$RUNNER_TEMP/tree-bun" && timed bun-fmt-write bun fmt --no-script .)
+          diff -ru --exclude=.git "$RUNNER_TEMP/tree-prettier" "$RUNNER_TEMP/tree-bun" > "$OUT/tree-prettier-vs-bun.diff" || true
+          diff -rq --exclude=.git "$RUNNER_TEMP/tree-prettier" "$RUNNER_TEMP/tree-bun" > "$OUT/tree-prettier-vs-bun.files" || true
+          diff -rq --exclude=.git --exclude=node_modules "$ROOT" "$RUNNER_TEMP/tree-prettier" > "$OUT/original-vs-prettier.files" || true
+          diff -rq --exclude=.git --exclude=node_modules "$ROOT" "$RUNNER_TEMP/tree-bun" > "$OUT/original-vs-bun.files" || true
+          wc -l "$OUT"/*.files "$OUT/tree-prettier-vs-bun.diff"
+          # Cross-check: does each tool accept the other's output?
+          (cd "$RUNNER_TEMP/tree-bun" && timed prettier-on-bun-output node "$ROOT/node_modules/prettier/bin/prettier.cjs" --list-different .)
+          (cd "$RUNNER_TEMP/tree-prettier" && timed bun-on-prettier-output bun fmt --no-script --list-different .)
+
+      - name: Does bun fmt read .prettierrc.js
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          mkdir -p "$RUNNER_TEMP/fixture" && cd "$RUNNER_TEMP/fixture"
+          cp "$GITHUB_WORKSPACE/.prettierrc.js" .
+          printf 'const f = (x) => ({a: "b"});\nconst o = { b: 1, c: [1,2,3,], };\nfunction g(a: number, b: string): void { return }\n' > a.ts
+          cp a.ts b.ts
+          cp a.ts c.ts
+          node "$GITHUB_WORKSPACE/node_modules/prettier/bin/prettier.cjs" --write a.ts > "$OUT/fixture-prettier.log" 2>&1
+          bun fmt --no-script b.ts > "$OUT/fixture-bun.log" 2>&1
+          bun fmt --no-script --no-config c.ts > "$OUT/fixture-bun-noconfig.log" 2>&1
+          for f in a b c; do echo "--- $f.ts"; cat $f.ts; done | tee "$OUT/fixture-results.txt"
+          diff a.ts b.ts > "$OUT/fixture-prettier-vs-bun.diff" && echo "fixture: identical" || echo "fixture: differs"
+
+      - name: Upload raw outputs
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: format
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  lint:
+    name: lint (eslint, bun lint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+
+      - name: Helpers and versions
+        run: |
+          command -v /usr/bin/time >/dev/null || sudo apt-get install -y time
+          cat > "$RUNNER_TEMP/helpers.sh" <<'EOF'
+          OUT="$RUNNER_TEMP/out"
+          mkdir -p "$OUT"
+          timed() {
+            local name="$1"; shift
+            /usr/bin/time -v -o "$OUT/$name.time" "$@" > "$OUT/$name.stdout" 2> "$OUT/$name.stderr"
+            local rc=$?
+            echo "$rc" > "$OUT/$name.exit"
+            echo "[$name] exit $rc; $(grep -E 'Elapsed|Maximum resident' "$OUT/$name.time" | sed 's/^[[:space:]]*//' | tr '\n' ';')"
+            return 0
+          }
+          EOF
+          source "$RUNNER_TEMP/helpers.sh"
+          {
+            echo "commit: $(git rev-parse HEAD)"
+            echo "node: $(node --version)"
+            echo "bun: $(bun --version)"
+            echo "nproc: $(nproc)"
+            free -m
+            uname -a
+          } > "$OUT/versions.txt" 2>&1
+
+      - name: Install with bun 1.5.0
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          timed install bun install --frozen-lockfile
+          tail -20 "$OUT/install.stdout" "$OUT/install.stderr"
+          echo "eslint: $(node node_modules/eslint/bin/eslint.js --version)" >> "$OUT/versions.txt"
+
+      - name: ESLint, the incumbent, with the flags CI uses
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          # Same environment as lint.yml and scripts/lint.sh (CI=true, SEATBELT_FROZEN=0, 8 GB heap),
+          # but without --quiet and without the cache, so warnings (seatbelt grandfathering) are recorded.
+          timed eslint env CI=true SEATBELT_FROZEN=0 NODE_OPTIONS='--max_old_space_size=8192 --experimental-require-module' \
+            node node_modules/eslint/bin/eslint.js --concurrency=auto --no-warn-ignored --format json --output-file "$OUT/eslint.json" .
+          git diff -- eslint.seatbelt.tsv > "$OUT/eslint.seatbelt.diff"
+          git checkout -- eslint.seatbelt.tsv
+          git status --porcelain > "$OUT/eslint.status.txt"
+
+      - name: bun lint, default (no type information)
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          timed bun-lint env CI=true bun lint --no-script --no-warn-ignored --format=json --output-file="$OUT/bunlint.json" .
+          git diff -- eslint.seatbelt.tsv > "$OUT/bun-lint.seatbelt.diff"
+          git checkout -- eslint.seatbelt.tsv
+          git status --porcelain > "$OUT/bun-lint.status.txt"
+
+      - name: bun lint, type-aware
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          timed bun-lint-typeaware env CI=true bun lint --no-script --no-warn-ignored --type-aware --format=json --output-file="$OUT/bunlint-typeaware.json" .
+          git diff -- eslint.seatbelt.tsv > "$OUT/bun-lint-typeaware.seatbelt.diff"
+          git checkout -- eslint.seatbelt.tsv
+          git status --porcelain > "$OUT/bun-lint-typeaware.status.txt"
+
+      - name: bun lint, other views of the same run
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          timed bun-lint-unix env CI=true bun lint --no-script --no-warn-ignored --format=unix .
+          git checkout -- eslint.seatbelt.tsv
+          bun lint --no-script --doctor > "$OUT/bun-lint-doctor.txt" 2>&1 || true
+          bun lint --no-script --env-info > "$OUT/bun-lint-env-info.txt" 2>&1 || true
+          bun lint --no-script --list-files . > "$OUT/bun-lint-files.txt" 2>&1 || true
+          bun lint --no-script --print-config src/App.tsx > "$OUT/bun-lint-print-config.txt" 2>&1 || true
+          bun lint --no-script --rules > "$OUT/bun-lint-rules.txt" 2>&1 || true
+          git checkout -- eslint.seatbelt.tsv
+          git status --porcelain > "$OUT/final.status.txt"
+
+      - name: Upload raw outputs
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: lint
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  jest:
+    name: tests (jest, the incumbent)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+
+      - name: Helpers and versions
+        run: |
+          command -v /usr/bin/time >/dev/null || sudo apt-get install -y time
+          cat > "$RUNNER_TEMP/helpers.sh" <<'EOF'
+          OUT="$RUNNER_TEMP/out"
+          mkdir -p "$OUT"
+          timed() {
+            local name="$1"; shift
+            /usr/bin/time -v -o "$OUT/$name.time" "$@" > "$OUT/$name.stdout" 2> "$OUT/$name.stderr"
+            local rc=$?
+            echo "$rc" > "$OUT/$name.exit"
+            echo "[$name] exit $rc; $(grep -E 'Elapsed|Maximum resident' "$OUT/$name.time" | sed 's/^[[:space:]]*//' | tr '\n' ';')"
+            return 0
+          }
+          EOF
+          source "$RUNNER_TEMP/helpers.sh"
+          {
+            echo "commit: $(git rev-parse HEAD)"
+            echo "node: $(node --version)"
+            echo "bun: $(bun --version)"
+            echo "nproc: $(nproc)"
+            free -m
+          } > "$OUT/versions.txt" 2>&1
+
+      - name: Install with bun 1.5.0
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          timed install bun install --frozen-lockfile
+          tail -20 "$OUT/install.stdout" "$OUT/install.stderr"
+
+      - name: Jest, the whole suite in one run
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          echo "jest: $(node node_modules/jest/bin/jest.js --version)" >> "$OUT/versions.txt"
+          timed jest env TZ=utc node node_modules/jest/bin/jest.js --ci --silent --json --outputFile="$OUT/jest.json" --maxWorkers="$(nproc)"
+          node node_modules/jest/bin/jest.js --listTests --json > "$OUT/jest-list-tests.json" 2>/dev/null || true
+
+      - name: Upload raw outputs
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: jest
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+
+  bun-test:
+    name: tests (bun test, ${{ matrix.variant }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        # bare: no config at all, what a first `bun test` does.
+        # preset: bunfig.toml written at run time that preloads the repo's own Jest setup
+        # files (plus jest-expo's) and uses a jsdom environment. Never committed.
+        variant: [bare, preset]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+
+      - name: Helpers and versions
+        run: |
+          command -v /usr/bin/time >/dev/null || sudo apt-get install -y time
+          cat > "$RUNNER_TEMP/helpers.sh" <<'EOF'
+          OUT="$RUNNER_TEMP/out"
+          mkdir -p "$OUT"
+          timed() {
+            local name="$1"; shift
+            /usr/bin/time -v -o "$OUT/$name.time" "$@" > "$OUT/$name.stdout" 2> "$OUT/$name.stderr"
+            local rc=$?
+            echo "$rc" > "$OUT/$name.exit"
+            echo "[$name] exit $rc; $(grep -E 'Elapsed|Maximum resident' "$OUT/$name.time" | sed 's/^[[:space:]]*//' | tr '\n' ';')"
+            return 0
+          }
+          EOF
+          source "$RUNNER_TEMP/helpers.sh"
+          {
+            echo "commit: $(git rev-parse HEAD)"
+            echo "node: $(node --version)"
+            echo "bun: $(bun --version)"
+            echo "variant: ${{ matrix.variant }}"
+            echo "nproc: $(nproc)"
+          } > "$OUT/versions.txt" 2>&1
+
+      - name: Install with bun 1.5.0
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          timed install bun install --frozen-lockfile
+          tail -20 "$OUT/install.stdout" "$OUT/install.stderr"
+
+      - name: List the files Jest would run
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          node node_modules/jest/bin/jest.js --listTests --json 2>/dev/null \
+            | node -e 'const l=JSON.parse(require("fs").readFileSync(0,"utf8")); for (const p of l) console.log(require("path").relative(process.cwd(), p))' \
+            | sort > "$OUT/test-list.txt"
+          wc -l "$OUT/test-list.txt"
+
+      - name: Write the preset variant's bunfig.toml
+        if: matrix.variant == 'preset'
+        run: |
+          cat > bunfig.toml <<'EOF'
+          [test]
+          preload = ["./node_modules/jest-expo/src/preset/setup.js", "./jest/setup.ts", "./jest/setupAfterEnv.ts"]
+          EOF
+          cat bunfig.toml
+
+      - name: One bun test run per file
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          mkdir -p "$OUT/files"
+          FLAGS=""
+          if [ "${{ matrix.variant }}" = "preset" ]; then FLAGS="--environment=jsdom"; fi
+          : > "$OUT/summary.tsv"
+          i=0
+          while IFS= read -r f; do
+            i=$((i + 1))
+            n=$(printf '%03d' "$i")
+            set +e
+            /usr/bin/time -f '%e %M' -o "$OUT/files/$n.time" timeout 180 env TZ=utc bun test $FLAGS "./$f" --reporter=junit --reporter-outfile="$OUT/files/$n.xml" > "$OUT/files/$n.out" 2>&1
+            rc=$?
+            set -e
+            printf '%s\t%s\t%s\t%s\n' "$n" "$rc" "$(tail -1 "$OUT/files/$n.time")" "$f" >> "$OUT/summary.tsv"
+          done < "$OUT/test-list.txt"
+          awk -F'\t' '{c[$2]++} END {for (k in c) print "exit " k ": " c[k] " files"}' "$OUT/summary.tsv"
+
+      - name: The whole list in a single bun test run
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          FLAGS=""
+          if [ "${{ matrix.variant }}" = "preset" ]; then FLAGS="--environment=jsdom"; fi
+          set +e
+          timeout 1800 env TZ=utc /usr/bin/time -v -o "$OUT/whole.time" bun test $FLAGS --files-from="$OUT/test-list.txt" --reporter=junit --reporter-outfile="$OUT/whole.xml" > "$OUT/whole.stdout" 2> "$OUT/whole.stderr"
+          echo "$?" > "$OUT/whole.exit"
+          set -e
+          cat "$OUT/whole.exit"
+          tail -15 "$OUT/whole.stderr"
+
+      - name: Upload raw outputs
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: bun-test-${{ matrix.variant }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14
