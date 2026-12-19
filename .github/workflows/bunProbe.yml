@@ -87,6 +87,12 @@ jobs:
           timed tsgo node_modules/.bin/tsgo --noEmit --pretty false
           timed bun-check bun check --no-script --no-pretty --all
           timed bun-check-timing bun check --no-script --no-pretty --all --timing --force
+          # Is skipLibCheck from tsconfig honoured? Switch it off for all three and compare.
+          rm -f tsconfig.tsbuildinfo
+          timed tsc-noskiplib env NODE_OPTIONS=--max_old_space_size=8192 node node_modules/typescript/bin/tsc --pretty false --skipLibCheck false
+          rm -f tsconfig.tsbuildinfo
+          timed tsgo-noskiplib node_modules/.bin/tsgo --noEmit --pretty false --skipLibCheck false
+          timed bun-check-noskiplib bun check --no-script --no-pretty --all --force --skipLibCheck false
 
       - name: Upload raw outputs
         if: always()
@@ -182,6 +188,22 @@ jobs:
           # Cross-check: does each tool accept the other's output?
           (cd "$RUNNER_TEMP/tree-bun" && timed prettier-on-bun-output node "$ROOT/node_modules/prettier/bin/prettier.cjs" --list-different .)
           (cd "$RUNNER_TEMP/tree-prettier" && timed bun-on-prettier-output bun fmt --no-script --list-different .)
+
+      - name: Control, Prettier 3.9.9 (the version bun fmt targets)
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          ROOT="$PWD"
+          npx --yes prettier@3.9.9 --version > "$OUT/prettier399-version.txt" 2>&1 || true
+          timed prettier399-list npx --yes prettier@3.9.9 --list-different .
+          rsync -a --exclude=/node_modules ./ "$RUNNER_TEMP/tree-p399/"
+          (cd "$RUNNER_TEMP/tree-p399" && timed prettier399-write npx --yes prettier@3.9.9 --write .)
+          diff -ru --exclude=.git "$RUNNER_TEMP/tree-p399" "$RUNNER_TEMP/tree-bun" > "$OUT/tree-p399-vs-bun.diff" || true
+          diff -rq --exclude=.git "$RUNNER_TEMP/tree-p399" "$RUNNER_TEMP/tree-bun" > "$OUT/tree-p399-vs-bun.files" || true
+          diff -rq --exclude=.git --exclude=node_modules "$RUNNER_TEMP/tree-p399" "$RUNNER_TEMP/tree-prettier" > "$OUT/tree-p399-vs-prettier325.files" || true
+          diff -rq --exclude=.git --exclude=node_modules "$ROOT" "$RUNNER_TEMP/tree-p399" > "$OUT/original-vs-p399.files" || true
+          wc -l "$OUT"/*p399*.files
+          (cd "$RUNNER_TEMP/tree-bun" && timed p399-on-bun-output npx --yes prettier@3.9.9 --list-different .)
+          (cd "$RUNNER_TEMP/tree-p399" && timed bun-on-p399-output bun fmt --no-script --list-different .)
 
       - name: Does bun fmt read .prettierrc.js
         run: |
@@ -305,6 +327,34 @@ jobs:
           git checkout -- eslint.seatbelt.tsv
           git status --porcelain > "$OUT/final.status.txt"
 
+      - name: Same config without the FlatCompat extends (bun lint cannot load them)
+        run: |
+          source "$RUNNER_TEMP/helpers.sh"
+          python3 - <<'PY'
+          import re
+          s = open('eslint.config.mjs').read()
+          s = s.replace("import {FlatCompat} from '@eslint/eslintrc';\n", "import importAlias from '@dword-design/eslint-plugin-import-alias';\nimport youDontNeedLodash from 'eslint-plugin-you-dont-need-lodash-underscore';\n")
+          s, n = re.subn(r"extends: new FlatCompat\(\{baseDirectory: dirname\}\)\.extends\(.*?\n    \),", "extends: [],", s, flags=re.S)
+          assert n == 1, n
+          s = s.replace("    plugins: {\n      jsdoc,", "    plugins: {\n      '@dword-design/import-alias': importAlias,\n      'you-dont-need-lodash-underscore': youDontNeedLodash,\n      jsdoc,", 1)
+          open('eslint.probe.config.mjs', 'w').write(s)
+          PY
+          diff eslint.config.mjs eslint.probe.config.mjs > "$OUT/probe-config.diff" || true
+          timed eslint-probecfg env CI=true SEATBELT_FROZEN=0 NODE_OPTIONS='--max_old_space_size=8192 --experimental-require-module' \
+            node node_modules/eslint/bin/eslint.js -c eslint.probe.config.mjs --concurrency=auto --no-warn-ignored --format json --output-file "$OUT/eslint-probecfg.json" .
+          git diff -- eslint.seatbelt.tsv > "$OUT/eslint-probecfg.seatbelt.diff"
+          git checkout -- eslint.seatbelt.tsv
+          timed bun-lint-probecfg env CI=true bun lint --no-script --no-warn-ignored -c eslint.probe.config.mjs --format=json --output-file="$OUT/bunlint-probecfg.json" .
+          git diff -- eslint.seatbelt.tsv > "$OUT/bun-lint-probecfg.seatbelt.diff"
+          git checkout -- eslint.seatbelt.tsv
+          timed bun-lint-probecfg-typeaware env CI=true bun lint --no-script --no-warn-ignored -c eslint.probe.config.mjs --type-aware --format=json --output-file="$OUT/bunlint-probecfg-typeaware.json" .
+          git checkout -- eslint.seatbelt.tsv
+          bun lint --no-script -c eslint.probe.config.mjs --doctor > "$OUT/bun-lint-probecfg-doctor.txt" 2>&1 || true
+          bun lint --no-script -c eslint.probe.config.mjs --print-config src/App.tsx > "$OUT/bun-lint-probecfg-print-config.txt" 2>&1 || true
+          bun lint --no-script -c eslint.probe.config.mjs --list-files . > "$OUT/bun-lint-probecfg-files.txt" 2>&1 || true
+          timed bun-lint-noconfig bun lint --no-script --no-config-lookup --no-warn-ignored --format=json --output-file="$OUT/bunlint-noconfig.json" .
+          git status --porcelain > "$OUT/final2.status.txt"
+
       - name: Upload raw outputs
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -394,9 +444,10 @@ jobs:
       fail-fast: false
       matrix:
         # bare: no config at all, what a first `bun test` does.
-        # preset: bunfig.toml written at run time that preloads the repo's own Jest setup
-        # files (plus jest-expo's) and uses a jsdom environment. Never committed.
-        variant: [bare, preset]
+        # repo: a bunfig.toml written at run time that preloads the repo's own Jest setup files, jsdom.
+        # flow: repo, plus a preload that strips Flow syntax from the node_modules packages Jest transforms.
+        # flow-preset: flow, plus jest-expo's own setup file. Nothing here is committed.
+        variant: [bare, repo, flow, flow-preset]
         tree: [clean, seeded]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -455,21 +506,49 @@ jobs:
             | sort > "$OUT/test-list.txt"
           wc -l "$OUT/test-list.txt"
 
-      - name: Write the preset variant's bunfig.toml
-        if: matrix.variant == 'preset'
+      - name: Write the variant's bunfig.toml and Flow plugin
         run: |
-          cat > bunfig.toml <<'EOF'
-          [test]
-          preload = ["./node_modules/jest-expo/src/preset/setup.js", "./jest/setup.ts", "./jest/setupAfterEnv.ts"]
+          cat > bunProbeFlow.ts <<'EOF'
+          // Probe-only preload: strips Flow syntax from the same node_modules packages Jest transforms.
+          import {plugin} from 'bun';
+          import {transformSync} from '@babel/core';
+          import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+          const cache = `${process.env.RUNNER_TEMP}/flowcache`;
+          mkdirSync(cache, {recursive: true});
+          plugin({
+            name: 'strip-flow',
+            setup(build) {
+              build.onLoad({filter: /node_modules\/(react-native|@react-native|@react-navigation|expo-modules-core)[^]*\.js$/}, ({path}) => {
+                const file = `${cache}/${path.replace(/[^a-zA-Z0-9]/g, '_')}`;
+                if (existsSync(file)) {
+                  return {contents: readFileSync(file, 'utf8'), loader: 'js'};
+                }
+                const code = readFileSync(path, 'utf8');
+                const out = transformSync(code, {filename: path, babelrc: false, configFile: false, sourceType: 'unambiguous', presets: [['@babel/preset-flow', {all: true}]]});
+                const contents = out?.code ?? code;
+                writeFileSync(file, contents);
+                return {contents, loader: 'js'};
+              });
+            },
+          });
           EOF
-          cat bunfig.toml
+          case "${{ matrix.variant }}" in
+            repo) PRELOAD='"./jest/setup.ts", "./jest/setupAfterEnv.ts"' ;;
+            flow) PRELOAD='"./bunProbeFlow.ts", "./jest/setup.ts", "./jest/setupAfterEnv.ts"' ;;
+            flow-preset) PRELOAD='"./bunProbeFlow.ts", "./node_modules/jest-expo/src/preset/setup.js", "./jest/setup.ts", "./jest/setupAfterEnv.ts"' ;;
+            *) PRELOAD='' ;;
+          esac
+          if [ -n "$PRELOAD" ]; then
+            printf '[test]\npreload = [%s]\n' "$PRELOAD" > bunfig.toml
+            cat bunfig.toml
+          fi
 
       - name: One bun test run per file
         run: |
           source "$RUNNER_TEMP/helpers.sh"
           mkdir -p "$OUT/files"
           FLAGS=""
-          if [ "${{ matrix.variant }}" = "preset" ]; then FLAGS="--environment=jsdom"; fi
+          if [ "${{ matrix.variant }}" != "bare" ]; then FLAGS="--environment=jsdom"; fi
           : > "$OUT/summary.tsv"
           i=0
           while IFS= read -r f; do
@@ -487,7 +566,7 @@ jobs:
         run: |
           source "$RUNNER_TEMP/helpers.sh"
           FLAGS=""
-          if [ "${{ matrix.variant }}" = "preset" ]; then FLAGS="--environment=jsdom"; fi
+          if [ "${{ matrix.variant }}" != "bare" ]; then FLAGS="--environment=jsdom"; fi
           set +e
           timeout 1800 env TZ=utc /usr/bin/time -v -o "$OUT/whole.time" bun test $FLAGS --files-from="$OUT/test-list.txt" --reporter=junit --reporter-outfile="$OUT/whole.xml" > "$OUT/whole.stdout" 2> "$OUT/whole.stderr"
           echo "$?" > "$OUT/whole.exit"
