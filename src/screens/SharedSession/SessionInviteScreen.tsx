@@ -182,7 +182,9 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
   }, [isLinkCopied]);
 
   // The message carries the link itself, so every target gets it once. Where
-  // there is no share sheet (many desktop browsers), the link is copied.
+  // there is no share sheet (many desktop browsers), the link is copied. A
+  // browser's share sheet the user closed rejects with `AbortError`: they
+  // chose not to share, so nothing is copied.
   const shareLink = () => {
     if (!joinLink) {
       return;
@@ -191,7 +193,10 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
       message: translate('sharedSessionLive.inviteScreen.shareMessage', {
         link: joinLink,
       }),
-    }).catch(() => {
+    }).catch((error: unknown) => {
+      if ((error as {name?: unknown} | null)?.name === 'AbortError') {
+        return;
+      }
       copyToClipboard(joinLink);
       setIsLinkCopied(true);
     });
@@ -367,32 +372,37 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
           ) : null}
         </View>
       </ScrollView>
+      {/* Two buttons share the bar, each half of it, as on the live screen. */}
       <BottomActionBar containerStyle={styles.gap2}>
-        <Button
-          large
-          success
-          style={styles.bottomTabButton}
-          text={translate(
-            isLinkCopied
-              ? 'sharedSessionLive.inviteScreen.linkCopied'
-              : 'sharedSessionLive.inviteScreen.shareLink',
-          )}
-          onPress={shareLink}
-          isDisabled={!joinLink || isResetting}
-          testID="session-invite-share"
-        />
-        <Button
-          large
-          style={styles.bottomTabButton}
-          text={translate('sharedSessionLive.inviteScreen.inviteFriends')}
-          onPress={() =>
-            Navigation.navigate(
-              ROUTES.DRINKING_SESSION_INVITE_FRIENDS.getRoute(sessionId),
-            )
-          }
-          isDisabled={hasEnded || fetchError === 'unable'}
-          testID="session-invite-friends"
-        />
+        <View style={styles.flex1}>
+          <Button
+            large
+            success
+            style={styles.buttonLargeSuccess}
+            text={translate(
+              isLinkCopied
+                ? 'sharedSessionLive.inviteScreen.linkCopied'
+                : 'sharedSessionLive.inviteScreen.shareLink',
+            )}
+            onPress={shareLink}
+            isDisabled={!joinLink || isResetting}
+            testID="session-invite-share"
+          />
+        </View>
+        <View style={styles.flex1}>
+          <Button
+            large
+            style={styles.buttonLarge}
+            text={translate('sharedSessionLive.inviteScreen.inviteFriends')}
+            onPress={() =>
+              Navigation.navigate(
+                ROUTES.DRINKING_SESSION_INVITE_FRIENDS.getRoute(sessionId),
+              )
+            }
+            isDisabled={hasEnded || fetchError === 'unable'}
+            testID="session-invite-friends"
+          />
+        </View>
       </BottomActionBar>
       <ConfirmModal
         danger
