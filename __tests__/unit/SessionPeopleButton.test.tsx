@@ -123,6 +123,39 @@ describe('SessionPeopleButton', () => {
     expect(screen.queryByTestId('session-members-button')).toBeNull();
   });
 
+  it('still invites once shared while the user is alone in it', () => {
+    render(
+      <SessionPeopleButton
+        sessionId={SESSION_ID}
+        sharedSession={sharedWith(1)}
+      />,
+    );
+    expect(screen.getByTestId('session-invite-button')).toBeTruthy();
+    expect(screen.queryByTestId('session-members-button')).toBeNull();
+  });
+
+  it('shows the members once someone is invited, even before they join', () => {
+    const shared = sharedWith(1);
+    render(
+      <SessionPeopleButton
+        sessionId={SESSION_ID}
+        sharedSession={{
+          ...shared,
+          members: {
+            ...shared.members,
+            'uid-invited': {
+              role: CONST.SESSION.MEMBER_ROLE.MEMBER,
+              status: CONST.SESSION.MEMBER_STATUS.INVITED,
+              invited_at: 2,
+            },
+          },
+        }}
+      />,
+    );
+    expect(screen.getByTestId('session-members-count')).toHaveTextContent('1');
+    expect(screen.queryByTestId('session-invite-button')).toBeNull();
+  });
+
   it('shows who is in a shared session and opens the members', () => {
     render(
       <SessionPeopleButton

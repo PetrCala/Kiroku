@@ -31,11 +31,11 @@ type SessionPeopleButtonProps = {
 };
 
 /**
- * The live session header's one control for the people in it (RFC §7.2). On a
- * solo session it invites: it opens the invite screen with the QR code and the
- * code to read out. Once the session is shared it shows who is in it (the
- * first few faces and how many there are) and opens the members, where
- * inviting more people is one tap away.
+ * The live session header's one control for the people in it (RFC §7.2). While
+ * the user is alone in the session it invites: it opens the invite screen with
+ * the QR code and the code to read out. Once someone else is in it or invited,
+ * it shows who is in it (the first few faces and how many there are) and opens
+ * the members, where inviting more people is one tap away.
  *
  * It sits in the header beside "End session", small and on the tabs' fill,
  * so it takes nothing from the drink wheel, the Add button or the last
@@ -49,8 +49,13 @@ function SessionPeopleButton({
   const theme = useTheme();
   const {translate} = useLocalize();
   const members = getActiveMembers(sharedSession);
+  const hasInvited = Object.values(sharedSession?.members ?? {}).some(
+    member => member?.status === CONST.SESSION.MEMBER_STATUS.INVITED,
+  );
 
-  if (members.length === 0) {
+  // Alone in it (shared or not), a face and "1" would say nothing: the
+  // control invites until someone else joins or is invited.
+  if (members.length < 2 && !hasInvited) {
     return (
       <Tooltip text={translate('sharedSessionLive.invite')}>
         <PressableWithFeedback
