@@ -6,9 +6,10 @@
  * reads what Play actually has, so release questions ("what's on open
  * testing?", "is the listing complete?") get answered from the console instead
  * of guessed, pushes the store listing from the repo, and creates the tip-jar
- * products. It reuses the fastlane service account
- * (android/app/android-fastlane-json-key.json) and mints the RS256 JWT with
- * Node's built-in crypto. It NEVER prints the key.
+ * products. It acts as the fastlane service account: locally through gcloud
+ * impersonation, with no key at all, or through its key
+ * (android/app/android-fastlane-json-key.json), minting the RS256 JWT with
+ * Node's built-in crypto. It NEVER prints the token or the key.
  *
  * Tracks and listings can only be read inside an edit, Play's transaction
  * around every app change. `status` opens one, reads from it, and deletes it.
@@ -18,8 +19,8 @@
  * and commit it only with --yes. `tips` writes through the product APIs,
  * which sit outside edits, also only with --yes.
  *
- * Requires Node 18+ (global fetch), plus gpg when the key is only present
- * encrypted. No npm dependencies.
+ * Requires Node 18+ (global fetch), plus gcloud for the keyless sign-in or gpg
+ * when the key is only present encrypted. No npm dependencies.
  *
  * Usage:
  *   node scripts/play.mjs status
@@ -126,15 +127,28 @@
  * then deleted, so it catches what Play would reject without changing
  * anything in the console. Local files are checked before the key is loaded.
  *
- * Key: --key <path>, else $PLAY_KEY_JSON, else
- * android/app/android-fastlane-json-key.json. When only the .gpg copy exists
- * (the normal state of a checkout), it is decrypted in memory using
- * $LARGE_SECRET_PASSPHRASE, or a hidden prompt for it when that is unset. The
- * plaintext key is never written to disk.
+ * Auth, the first one that applies:
+ *   --key <path> or $PLAY_KEY_JSON
+ *        that service account key, decrypted as below when only <path>.gpg
+ *        exists. Naming a key always skips the keyless sign-in.
+ *   android/app/android-fastlane-json-key.json, when it exists in plain text
+ *        (CI decrypts it there).
+ *   gcloud impersonation, when `CI` is not set: an access token for
+ *        $PLAY_IMPERSONATE (default fastlane-kiroku@alcohol-tracker-db
+ *        .iam.gserviceaccount.com) from your own `gcloud auth login`, so no
+ *        key and no passphrase. It needs the Service Account Token Creator
+ *        role on that account. Set PLAY_IMPERSONATE=none to skip it. If gcloud
+ *        refuses, the reason is printed and the next one is tried.
+ *   the .gpg copy of the default key (the normal state of a checkout),
+ *        decrypted in memory using $LARGE_SECRET_PASSPHRASE, or a hidden
+ *        prompt for it when that is unset. The plaintext key is never written
+ *        to disk.
+ * The impersonated account can publish, not only read: the --yes rule below
+ * still applies.
  *
  * Flags:
  *   --package <id>        Play package name (default: com.alcohol_tracker)
- *   --key <path>          service account JSON key (see Key above)
+ *   --key <path>          service account JSON key (see Auth above)
  *   --version-code <code> promote: the build to ship (on internal, or already
  *                         rolling out on --track); the code (1001000008) or
  *                         the version (1.0.0-8). ramp / halt / resume: act
@@ -180,6 +194,10 @@ const BASE =
 const UPLOAD_BASE =
   'https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications';
 const SCOPE = 'https://www.googleapis.com/auth/androidpublisher';
+// The account the fastlane key belongs to. A gcloud login holding the Service
+// Account Token Creator role on it can act as it without the key.
+const DEFAULT_IMPERSONATE =
+  'fastlane-kiroku@alcohol-tracker-db.iam.gserviceaccount.com';
 const DEFAULT_PACKAGE = 'com.alcohol_tracker';
 // Play's hard limits: the console rejects anything longer.
 const LIMITS = {
@@ -234,6 +252,8 @@ const OPTS = {
     process.env.PLAY_KEY_JSON ||
       path.join(ROOT, 'android', 'app', 'android-fastlane-json-key.json'),
   ),
+  // A key named on the command line or in the environment is always used.
+  keyNamed: argv.includes('--key') || Boolean(process.env.PLAY_KEY_JSON),
   help: argv.includes('--help') || argv.includes('-h'),
   yes: argv.includes('--yes'),
   json: argv.includes('--json'),
@@ -380,6 +400,71 @@ async function getAccessToken(k, scope = SCOPE) {
       `Token exchange failed: HTTP ${res.status} ${body.error ?? ''} ${body.error_description ?? ''}`.trim(),
     );
   return body.access_token;
+}
+
+/**
+ * An access token for `account` from the local gcloud login, through service
+ * account impersonation: no key and no passphrase. `token` is null when
+ * gcloud is missing or refuses, and `reason` then says why.
+ */
+function impersonatedAccessToken(
+  account,
+  {scope = SCOPE, run = spawnSync} = {},
+) {
+  const r = run(
+    'gcloud',
+    [
+      'auth',
+      'print-access-token',
+      `--impersonate-service-account=${account}`,
+      `--scopes=${scope}`,
+      // Drops the "this command is using impersonation" warning.
+      '--verbosity=error',
+    ],
+    {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000},
+  );
+  if (r.error)
+    return {
+      token: null,
+      reason:
+        r.error.code === 'ENOENT' ? 'gcloud is not installed' : r.error.message,
+    };
+  if (r.status !== 0)
+    return {
+      token: null,
+      reason:
+        (r.stderr ?? '').trim().split('\n').pop() ||
+        `gcloud exited with ${r.status}`,
+    };
+  const token = (r.stdout ?? '').trim();
+  // fetch quotes a bad header value in its error, which would print the token.
+  if (!/^[!-~]+$/.test(token))
+    return {
+      token: null,
+      reason: 'gcloud printed something that is not a token',
+    };
+  return {token, reason: null};
+}
+
+/** The first auth that applies (see "Auth" in the header comment). */
+async function signIn(env = process.env) {
+  const account = (env.PLAY_IMPERSONATE ?? DEFAULT_IMPERSONATE).trim();
+  if (
+    !OPTS.keyNamed &&
+    !fs.existsSync(OPTS.keyPath) &&
+    env.CI === undefined &&
+    account &&
+    account !== 'none'
+  ) {
+    const {token, reason} = impersonatedAccessToken(account);
+    if (token) return {token, who: `${account} (gcloud impersonation)`};
+    // stderr, so `--json` output stays parseable.
+    console.error(
+      `Keyless sign-in as ${account} failed (${reason}). Falling back to the key.`,
+    );
+  }
+  const k = await loadKey();
+  return {token: await getAccessToken(k), who: k.client_email};
 }
 
 let TOKEN;
@@ -1728,17 +1813,18 @@ async function main() {
   }
   const [prepare, run] = COMMANDS[cmd];
   const args = await prepare();
-  const k = await loadKey();
-  TOKEN = await getAccessToken(k);
+  const {token, who} = await signIn();
+  TOKEN = token;
   // `reviews --json` and `rollout --json` output has to stay parseable.
   if (!(OPTS.json && ['reviews', 'rollout'].includes(cmd)))
-    L(`Signed in as ${k.client_email}`);
+    L(`Signed in as ${who}`);
   await run(args);
 }
 
 export {
   loadKey,
   getAccessToken,
+  impersonatedAccessToken,
   decodeVersionCode,
   encodeVersionCode,
   switchRollout,
