@@ -1,0 +1,112 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    ":semanticCommitTypeAll(chore)"
+  ],
+  "timezone": "Europe/Prague",
+  "dependencyDashboardApproval": true,
+  "schedule": ["* * * * 1"],
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict",
+  "labels": ["dependencies"],
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "addLabels": ["security"],
+    "rangeStrategy": "bump"
+  },
+  "rangeStrategy": "bump",
+  "rebaseWhen": "conflicted",
+  "enabledManagers": ["npm", "github-actions", "bundler"],
+  "packageRules": [
+    {
+      "description": "Minor and patch updates share one PR",
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "minor and patch"
+    },
+    {
+      "description": "GitHub Actions minor, patch and digest updates in one PR",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest", "pinDigest"],
+      "groupName": "github actions"
+    },
+    {
+      "description": "Runner images are upgraded by hand",
+      "matchDepTypes": ["github-runner"],
+      "enabled": false
+    },
+    {
+      "description": "Node is upgraded across repos by hand",
+      "matchDepNames": ["node"],
+      "enabled": false
+    },
+    {
+      "description": "Node types follow the Node version",
+      "matchDepNames": ["@types/node"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "engines and packageManager follow what CI pins",
+      "matchDepTypes": ["engines", "packageManager"],
+      "enabled": false
+    },
+    {
+      "description": "Toolchain versions passed to setup actions",
+      "matchDepTypes": ["uses-with"],
+      "groupName": "toolchains"
+    },
+    {
+      "description": "Fastlane and CocoaPods only run at release time, so no PR check covers them",
+      "matchManagers": ["bundler"],
+      "groupName": "fastlane and cocoapods"
+    },
+    {
+      "description": "Native modules: add a Ready To Build label and refresh Podfile.lock before merging",
+      "matchPackageNames": [
+        "react-native-**",
+        "@react-native-*/**",
+        "@shopify/**",
+        "@invertase/**",
+        "@bottom-tabs/**"
+      ],
+      "groupName": "native modules"
+    },
+    {
+      "description": "React Native, React and Expo move together, need a native build and carry patches",
+      "matchPackageNames": [
+        "react",
+        "react-dom",
+        "react-test-renderer",
+        "react-native",
+        "@react-native/**",
+        "@react-native-community/cli**",
+        "expo",
+        "expo-**",
+        "@expo/**",
+        "jest-expo",
+        "babel-preset-expo",
+        "rock",
+        "@rock-js/**"
+      ],
+      "groupName": "react native core"
+    },
+    {
+      "description": "Patched in patches/: the patch has to be ported with the upgrade",
+      "matchPackageNames": [
+        "react-native-calendars",
+        "react-native-modal",
+        "@react-ng/bounds-observer",
+        "firebase",
+        "@firebase/auth"
+      ],
+      "groupName": null
+    },
+    {
+      "description": "Reanimated and worklets move together, and both are patched",
+      "matchPackageNames": ["react-native-reanimated", "react-native-worklets"],
+      "groupName": "reanimated and worklets"
+    }
+  ]
+}
