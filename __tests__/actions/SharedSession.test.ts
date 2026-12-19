@@ -16,6 +16,26 @@ jest.mock('@libs/API', () => ({
   read: jest.fn(),
 }));
 
+// The modules under test connect to Onyx at import, and Onyx flushes its
+// batched updates on a timer through React Native's renderer. In this node
+// environment that timer can fire after the suite is torn down and crash the
+// whole Jest process (fatal under --runInBand). Run batches synchronously.
+jest.mock('react-native-onyx/dist/batch', () => ({
+  __esModule: true,
+  default: (callback: () => void) => callback(),
+}));
+
+// Log writes to the console on a timer, after the last test has finished.
+jest.mock('@libs/Log', () => ({
+  __esModule: true,
+  default: {
+    info: jest.fn(),
+    warn: jest.fn(),
+    alert: jest.fn(),
+    hmmm: jest.fn(),
+  },
+}));
+
 jest.mock('@libs/FeatureFlags', () => ({
   __esModule: true,
   isEnabled: jest.fn(() => false),
