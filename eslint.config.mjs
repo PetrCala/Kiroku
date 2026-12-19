@@ -1,7 +1,6 @@
 import importAlias from '@dword-design/eslint-plugin-import-alias';
 import tsParser from '@typescript-eslint/parser';
 import airbnbTypescript from 'eslint-config-airbnb-typescript';
-import airbnbTypescriptShared from 'eslint-config-airbnb-typescript/lib/shared.js';
 import expensifyConfig from 'eslint-config-expensify';
 import prettierConfig from 'eslint-config-prettier';
 import jsdoc from 'eslint-plugin-jsdoc';
@@ -32,6 +31,10 @@ const expensifyConfigDirectory = path.dirname(
 rulesdir.RULES_DIR = [
   path.resolve(expensifyConfigDirectory, 'eslint-plugin-expensify'),
 ];
+
+// The base that `eslint-config-airbnb-typescript` extends. It is CommonJS,
+// so it loads through `require`, which needs no file extension.
+const airbnbTypescriptShared = require('eslint-config-airbnb-typescript/lib/shared');
 
 const restrictedImportPaths = [
   {
@@ -194,8 +197,8 @@ export default defineConfig([
   {
     // None of these four shareable configs ships a flat config, so they are
     // written out here: the same plugins, settings and rules, in the order
-    // `FlatCompat` used to produce them. (FlatCompat loads config files
-    // through `import-fresh`, which needs Node's `module.parent`.)
+    // `FlatCompat` used to produce them. `FlatCompat` loads config files
+    // through `import-fresh`, which fails outside Node (in Bun, for one).
     extends: [
       // `airbnb-typescript`: its shared base, the base's TS-only override,
       // then the package's React entry point.

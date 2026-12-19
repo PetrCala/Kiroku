@@ -448,7 +448,7 @@ jobs:
           mkdir -p "$D/with-processor" "$D/no-processor"
           for sub in with-processor no-processor; do
             printf 'debugger;\nexport const a = 1;\n' > "$D/$sub/a.js"
-            printf 'const v: any = 1;\nexport const b = v as number;\nconst n = 1;\nexport const c = n as number;\n' > "$D/$sub/b.ts"
+            printf 'const v: any = 1;\nexport const b = v;\nconst s: string = String(Date.now());\nexport const c = s as string;\n' > "$D/$sub/b.ts"
           done
           printf '{"compilerOptions": {"strict": true, "module": "esnext", "target": "es2022", "noEmit": true}, "include": ["**/*.ts"]}\n' > "$D/tsconfig.json"
           cat > "$D/eslint.config.mjs" <<'CFG'
