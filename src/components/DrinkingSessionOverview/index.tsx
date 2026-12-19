@@ -14,6 +14,7 @@ import * as DS from '@userActions/DrinkingSession';
 import * as SessionDelete from '@userActions/SessionDelete';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {getSessionDisplayName} from '@libs/SessionName';
+import {isSharedSession} from '@libs/SharedSessionUtils';
 import CONST from '@src/CONST';
 import {nonMidnightString} from '@libs/StringUtilsKiroku';
 import Button from '@components/Button';
@@ -175,6 +176,9 @@ function DrinkingSessionOverview({
   // open. Anything else can be edited or deleted right here.
   const isOngoing = !!session.ongoing;
   const hasMenu = !!onOpenMenu && !isOngoing;
+  // A shared session is not the user's to delete (the server refuses it), so
+  // its row only offers the edit.
+  const isShared = isSharedSession(session);
   const actions: RevealedAction[] = [
     {
       name: 'edit',
@@ -185,7 +189,9 @@ function DrinkingSessionOverview({
       onPress: onNavigateToEditSession,
       testID: `session-row-${sessionId}-swipe-edit`,
     },
-    {
+  ];
+  if (!isShared) {
+    actions.push({
       name: 'delete',
       label: translate('common.delete'),
       icon: KirokuIcons.Delete,
@@ -193,8 +199,8 @@ function DrinkingSessionOverview({
       color: theme.textOnBrand,
       onPress: () => SessionDelete.holdSessionDelete(sessionId, session),
       testID: `session-row-${sessionId}-swipe-delete`,
-    },
-  ];
+    });
+  }
 
   return (
     <SwipeToRevealRow

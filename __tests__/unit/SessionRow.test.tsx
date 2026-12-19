@@ -26,7 +26,11 @@ jest.mock('react-native-worklets', () =>
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
   useOnyx: () => [undefined, {status: 'loaded'}],
-  default: {connect: jest.fn(), merge: jest.fn()},
+  default: {
+    connect: jest.fn(),
+    connectWithoutView: jest.fn(),
+    merge: jest.fn(),
+  },
 }));
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,

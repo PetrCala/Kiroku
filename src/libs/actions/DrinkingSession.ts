@@ -10,6 +10,7 @@ import type {
   SessionEntrySource,
   SessionVisibility,
   SessionWriteAckList,
+  SharedSession,
   UnsyncedSessionWriteList,
   UserDataList,
   UserDrinkingSessionsList,
@@ -23,6 +24,7 @@ import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import getPlatform from '@libs/getPlatform';
 import {isSchemaV2Session} from '@libs/SessionEntries';
 import {
+  adaptOpsForSharedSession,
   buildEntryPatchOps,
   buildRenameOp,
   buildSessionDiffOps,
@@ -37,6 +39,7 @@ import type {
   SessionPatch,
 } from '@libs/SessionOpBuilders';
 import {getDefaultSessionVisibility} from '@libs/SessionVisibility';
+import {isSessionAdmin, isSharedSession} from '@libs/SharedSessionUtils';
 import * as SessionWindow from '@libs/SessionWindow';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
@@ -46,7 +49,11 @@ import type {User} from 'firebase/auth';
 import CONST from '@src/CONST';
 import generatePushID from '@libs/generatePushID';
 import Onyx from 'react-native-onyx';
-import type {OnyxKey as OnyxStoreKey, OnyxUpdate} from 'react-native-onyx';
+import type {
+  OnyxCollection,
+  OnyxKey as OnyxStoreKey,
+  OnyxUpdate,
+} from 'react-native-onyx';
 import * as API from '@libs/API';
 import {buildSessionTimeParts} from '@libs/Statistics/sessionTimeParts';
 import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
@@ -243,6 +250,19 @@ Onyx.connect({
   key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
   callback: value => {
     cachedSessions = value ?? undefined;
+  },
+});
+
+// The shared sessions this device holds whole (`sharedSessions_<id>`). Sending
+// an op reads who a shared session's admin is from here (`sendSessionOps`),
+// outside React like the snapshot above.
+let sharedSessions: OnyxCollection<SharedSession> | undefined;
+// eslint-disable-next-line rulesdir/no-onyx-connect -- module-scope action-layer wiring; an op is adapted to a shared session synchronously as it is sent, with no React context to hang a useOnyx on, same as the connections above
+Onyx.connect({
+  key: ONYXKEYS.COLLECTION.SHARED_SESSION,
+  waitForCollectionCallback: true,
+  callback: value => {
+    sharedSessions = value ?? undefined;
   },
 });
 
@@ -906,6 +926,65 @@ function shouldUseSessionOps(
 }
 
 /**
+ * Whether `sessionId` names a shared session (RFC §4.5): the signed-in user's
+ * stored copy is a projection (`shared: true`), the live buffer says so, or
+ * this device holds the whole shared document. Read regardless of the
+ * `SHARED_SESSIONS` flag: what a shared session refuses is the server's rule,
+ * and a session shared while the flag was on stays shared after it goes off.
+ */
+function isSharedSessionId(sessionId: DrinkingSessionId | undefined): boolean {
+  if (!sessionId) {
+    return false;
+  }
+  const uid = getFirebaseAuth().currentUser?.uid;
+  const stored = uid ? cachedSessions?.[uid]?.[sessionId] : undefined;
+  const buffered =
+    ongoingSessionData?.id === sessionId ? ongoingSessionData : undefined;
+  return (
+    isSharedSession(stored) ||
+    isSharedSession(buffered) ||
+    !!sharedSessions?.[`${ONYXKEYS.COLLECTION.SHARED_SESSION}${sessionId}`]
+  );
+}
+
+/**
+ * Whether the signed-in user is the admin of the shared session `sessionId`,
+ * judged by the whole document. `undefined` when this device doesn't hold the
+ * document, so it can't tell: a projection doesn't carry the admin.
+ */
+function isSharedSessionAdmin(
+  sessionId: DrinkingSessionId,
+): boolean | undefined {
+  const shared =
+    sharedSessions?.[`${ONYXKEYS.COLLECTION.SHARED_SESSION}${sessionId}`];
+  // A document without its members (a lone `join_code` patch) can't say.
+  if (!shared?.members) {
+    return undefined;
+  }
+  return isSessionAdmin(shared, getFirebaseAuth().currentUser?.uid);
+}
+
+/**
+ * Whether a change a shared session refuses (its name, times, timezone or
+ * date until W6b) stops before it touches anything. The screens offer none of
+ * them on a shared session; this keeps a stray caller from showing the change
+ * locally only to lose it when the server says no.
+ */
+function isRefusedOnSharedSession(
+  sessionId: DrinkingSessionId | undefined,
+  change: string,
+): boolean {
+  if (!isSharedSessionId(sessionId)) {
+    return false;
+  }
+  Log.warn('[DrinkingSession] Not changing a shared session', {
+    sessionId,
+    change,
+  });
+  return true;
+}
+
+/**
  * Turns an op's patch into the Onyx update that applies it. Each target key
  * has its own applier because a session sits at the root of the live editing
  * buffer but under `{uid: {sessionId: ...}}` in the cached snapshot.
@@ -952,7 +1031,13 @@ function sendSessionOps(
   sessionId: DrinkingSessionId,
   apply: PatchApplier,
 ): void {
-  ops.forEach(op => {
+  // A shared session takes fewer ops than a solo one, and refuses the rest
+  // (`adaptOpsForSharedSession`). Adapting here covers every way in: a save,
+  // the live screen's own meta edits, a whole-day shift of a past session.
+  const sendable = isSharedSessionId(sessionId)
+    ? adaptOpsForSharedSession(ops, isSharedSessionAdmin(sessionId))
+    : ops;
+  sendable.forEach(op => {
     // Every op's acknowledgement stamps the session's write ack (see
     // `sessionWriteAckData`), so a snapshot older than this op can be told
     // apart from one that already reflects it.
@@ -1285,9 +1370,14 @@ function saveSessionThroughOps(
   // The ops' own patches cover what each of them changed; this puts the whole
   // saved session in the cached snapshot at once, so the summary screen the
   // user lands on reads the session rather than waiting for the round trips.
-  Onyx.update(
-    sessionFinalizeOptimisticData(userID, sessionKey, newSessionData),
-  );
+  // That copy replaces the stored one, so it keeps the stored `shared` mark:
+  // the server sets it on promotion, and a live buffer filled before then
+  // doesn't carry it. Without it the summary would offer what a shared session
+  // refuses.
+  const saved: DrinkingSession = isSharedSession(stored)
+    ? {...newSessionData, shared: true}
+    : newSessionData;
+  Onyx.update(sessionFinalizeOptimisticData(userID, sessionKey, saved));
 }
 
 async function saveDrinkingSessionData(
@@ -1428,6 +1518,15 @@ async function sendSessionDelete(
   sessionKey: DrinkingSessionId,
   sessionIsLive = false,
 ): Promise<void> {
+  // A shared session is not the member's to delete: the server refuses it,
+  // and leaving one is an op of its own (`leave`, W6b). The screens offer no
+  // delete for one; this keeps a stray caller from sending it anyway.
+  if (isSharedSessionId(sessionKey)) {
+    Log.warn('[DrinkingSession] Not deleting a shared session', {
+      sessionId: sessionKey,
+    });
+    return;
+  }
   // This delete must be the deterministic last writer for the session. Cancel any
   // pending debounced live persist, and synchronously drop the cached ongoing
   // copy so a stray tap landing in this same tick can't re-create the session.
@@ -1778,6 +1877,9 @@ function setSessionTimes(
   if (!session || !onyxKey || !sessionId) {
     return;
   }
+  if (isRefusedOnSharedSession(sessionId, 'times')) {
+    return;
+  }
   if (session.start_time === startTime && session.end_time === endTime) {
     return;
   }
@@ -1950,6 +2052,9 @@ function updateSessionName(
     Log.warn('updateSessionName: no session to rename');
     return;
   }
+  if (isRefusedOnSharedSession(sessionId, 'rename')) {
+    return;
+  }
   const name = newName.trim();
   const onyxKey = DSUtils.getDrinkingSessionOnyxKey(sessionId);
   if (onyxKey) {
@@ -2102,7 +2207,7 @@ function updateTimezone(
   newTimezone: SelectedTimezone,
 ): void {
   const onyxKey = DSUtils.getDrinkingSessionOnyxKey(session?.id);
-  if (!onyxKey) {
+  if (!onyxKey || isRefusedOnSharedSession(session?.id, 'timezone')) {
     return;
   }
   const current = DSUtils.getDrinkingSessionData(session?.id) ?? session;
@@ -2150,6 +2255,9 @@ async function updateSessionDate(
   newDate: Date,
   shouldUpdateLiveSessionData?: boolean,
 ): Promise<void> {
+  if (isRefusedOnSharedSession(sessionId, 'date')) {
+    return;
+  }
   // Resolve the day shift in the session's own timezone, not the device's.
   // `newDate` carries the picked calendar day in its local fields; `currentDay`
   // re-expresses the session start in the same frame so the difference is the
@@ -2377,6 +2485,7 @@ export {
   editSessionEntry,
   generateDrinkingSessionId,
   isSessionStored,
+  isSharedSessionId,
   removeSessionEntry,
   sendSessionDelete,
   setSessionTimes,

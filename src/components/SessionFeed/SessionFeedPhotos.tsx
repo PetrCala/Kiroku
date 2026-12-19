@@ -42,6 +42,12 @@ type SessionFeedPhotosProps = {
   /** The session's owner, or nothing when it's the user's own */
   ownerID?: UserID;
 
+  /**
+   * Whether the user's own photos can be removed from the viewer. Not on a
+   * shared session, which takes no photo changes yet. Defaults to true.
+   */
+  canRemove?: boolean;
+
   /** What lies on the photo, and on the viewer a tap opens */
   numbers: SessionNumbers;
 };
@@ -63,6 +69,7 @@ function SessionFeedPhotos({
   sessionId,
   photos: sessionPhotos,
   ownerID,
+  canRemove = true,
   numbers,
 }: SessionFeedPhotosProps) {
   const styles = useThemeStyles();
@@ -185,6 +192,7 @@ function SessionFeedPhotos({
           initialIndex={viewerIndex}
           sessionId={sessionId}
           ownerID={ownerID}
+          canRemove={canRemove}
           numbers={numbers}
           onPhotoLoadError={photoId => {
             const failed = photos.find(({id}) => id === photoId);

@@ -1,12 +1,12 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {Share, StyleSheet, View} from 'react-native';
-import QRCode from 'react-native-qrcode-svg';
 import BottomActionBar from '@components/BottomActionBar';
 import Button from '@components/Button';
 import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import ProfileImage from '@components/ProfileImage';
+import QRCodePanel from '@components/QRCodePanel';
 import {PressableWithFeedback} from '@components/Pressable';
 import ScrollView from '@components/ScrollView';
 import {SupporterBadgeForUser} from '@components/SupporterBadge';
@@ -37,9 +37,6 @@ const QR_MAX_SIZE = 220;
 
 /** Screen padding, card padding and the QR panel's quiet zone combined. */
 const QR_HORIZONTAL_INSET = 128;
-
-/** Share of the QR edge the Kiroku mark covers (safe at error correction H). */
-const QR_LOGO_RATIO = 0.22;
 
 /** How long the copy row reads "Link copied". */
 const COPIED_FEEDBACK_MS = 2000;
@@ -91,9 +88,6 @@ const localStyles = StyleSheet.create({
     marginTop: 16,
     padding: 12,
     borderRadius: 14,
-  },
-  qrLogo: {
-    position: 'absolute',
   },
   qrPlaceholder: {
     alignItems: 'center',
@@ -210,34 +204,16 @@ function InviteCodeView({isResetting, hasResetFailed}: InviteCodeViewProps) {
   }, [inviteLink, translate, copyLink]);
 
   const qrSize = Math.min(QR_MAX_SIZE, windowWidth - QR_HORIZONTAL_INSET);
-  const logoSize = Math.round(qrSize * QR_LOGO_RATIO);
 
   const renderQrCode = () => {
     if (inviteLink) {
-      // Dark modules on a white quiet zone whatever the theme: phone cameras
-      // read that most reliably. Error correction H keeps the code readable
-      // under the Kiroku mark in the middle.
       return (
-        <View
-          style={[localStyles.qrPanel, {backgroundColor: theme.white}]}
-          accessible
-          accessibilityLabel={translate('inviteCode.qrCodeLabel')}>
-          <QRCode value={inviteLink} size={qrSize} ecl="H" />
-          <View
-            style={[
-              localStyles.qrLogo,
-              {
-                top: 12 + (qrSize - logoSize) / 2,
-                left: 12 + (qrSize - logoSize) / 2,
-              },
-            ]}>
-            <Icon
-              src={KirokuIcons.LogoSplash}
-              width={logoSize}
-              height={logoSize}
-            />
-          </View>
-        </View>
+        <QRCodePanel
+          value={inviteLink}
+          size={qrSize}
+          accessibilityLabel={translate('inviteCode.qrCodeLabel')}
+          style={localStyles.qrPanel}
+        />
       );
     }
     const placeholderSize = {width: qrSize, height: qrSize};

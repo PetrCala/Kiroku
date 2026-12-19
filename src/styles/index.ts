@@ -1912,6 +1912,31 @@ const styles = (theme: ThemeColors) =>
       borderColor: theme.textSupporting,
     },
 
+    // Invite (and, on a shared session, who's in it) before "End session":
+    // a small round control on the tabs' own fill, so it reads as part of
+    // the header and never as something to log a drink with.
+    sessionPeopleButton: {
+      height: 36,
+      minWidth: 36,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 8,
+      borderRadius: 18,
+      backgroundColor: theme.cardBG,
+    },
+
+    // A session's join code on the invite screen, big enough to read out
+    // across a table. The space between its halves is part of the text.
+    sessionJoinCode: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      color: theme.heading,
+      fontSize: variables.fontSizeHero,
+      lineHeight: 44,
+      letterSpacing: 6,
+      textAlign: 'center',
+    },
+
     // The two tabs under the header, drawn as one segmented control.
     sessionTabs: {
       flexShrink: 0,

@@ -31,6 +31,7 @@ import DateUtils from '@libs/DateUtils';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession} from '@src/types/onyx';
+import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 import type OnyxRequest from '@src/types/onyx/Request';
 import type {User} from 'firebase/auth';
 
@@ -1343,5 +1344,181 @@ describe('a full snapshot queued ahead of the session', () => {
     const buffer = DSUtils.getDrinkingSessionData(sessionId);
     expect(buffer?.ongoing).toBe(true);
     expect(Object.keys(buffer?.entries ?? {})).toHaveLength(1);
+  });
+});
+
+/**
+ * W6a: once a session is shared (the first fetch of its join code promotes
+ * it), the host's live screen keeps writing ops, minus the ones the server
+ * refuses on a shared session (RFC §5.2): `rename` and `set_times` are 422
+ * until W6b, and only the admin's end closes it, as `close`.
+ */
+describe('a shared session', () => {
+  const OTHER_UID = 'uid-B';
+  const SHARED_KEY = `${ONYXKEYS.COLLECTION.SHARED_SESSION}${SESSION_ID}`;
+
+  function readOnyx<T>(key: string): Promise<T | undefined> {
+    return new Promise<T | undefined>(resolve => {
+      // eslint-disable-next-line rulesdir/no-onyx-connect, rulesdir/prefer-onyx-connect-in-libs -- test-only Onyx read; useOnyx() requires a React render this node test doesn't have
+      const connection = Onyx.connect({
+        key: key as never,
+        callback: (value: unknown) => {
+          Onyx.disconnect(connection);
+          resolve(value as T | undefined);
+        },
+      });
+    });
+  }
+
+  const drink: SessionEntry = {
+    ts: START,
+    key: 'beer',
+    count: 1,
+    source: CONST.SESSION.ENTRY_SOURCE.PHONE,
+    author_uid: UID,
+    target_uid: UID,
+    created_at: START,
+  };
+
+  /**
+   * The host's session after promotion: the stored copy is a projection
+   * (`shared: true`), and the live buffer, filled before the promotion, does
+   * not say so.
+   */
+  async function seedPromotedSession(adminUid: string): Promise<void> {
+    const buffer = liveSession({entries: {e1: drink}});
+    DSUtils.setLocalSessionCache(ONYXKEYS.ONGOING_SESSION_DATA, buffer);
+    await Onyx.multiSet({
+      [ONYXKEYS.ONGOING_SESSION_DATA]: buffer,
+      [ONYXKEYS.CACHED_DRINKING_SESSIONS]: {
+        [UID]: {[SESSION_ID]: {...buffer, shared: true}},
+      },
+      [SHARED_KEY]: {
+        schema_version: CONST.SESSION.SCHEMA_VERSION,
+        visibility: CONST.SESSION.VISIBILITY.FRIENDS,
+        start_time: START,
+        end_time: START,
+        ongoing: true,
+        timezone: 'Europe/Prague',
+        admin_uid: adminUid,
+        members: {
+          [adminUid]: {
+            role: CONST.SESSION.MEMBER_ROLE.ADMIN,
+            status: CONST.SESSION.MEMBER_STATUS.ACTIVE,
+          },
+          [adminUid === UID ? OTHER_UID : UID]: {
+            role: CONST.SESSION.MEMBER_ROLE.MEMBER,
+            status: CONST.SESSION.MEMBER_STATUS.ACTIVE,
+          },
+        },
+        entries: {e1: drink},
+        join_code: 'ABC234',
+      },
+    } as never);
+    await settle();
+  }
+
+  it('lets the admin end it with close, and no set_times', async () => {
+    await seedPromotedSession(UID);
+    await DS.saveDrinkingSessionData(
+      UID,
+      {
+        ...liveSession({entries: {e1: drink}}),
+        ongoing: false,
+        end_time: START + 3_600_000,
+      },
+      SESSION_ID,
+      ONYXKEYS.ONGOING_SESSION_DATA,
+      true,
+    );
+    await waitFor(() => sentOps().length >= 1);
+    await settle();
+
+    expect(opTypes()).toEqual([CONST.SESSION_OP.TYPE.CLOSE]);
+    expect(sentOps().at(0)?.payload).toEqual({end_time: START + 3_600_000});
+    expect(sentSessionUpserts()).toHaveLength(0);
+
+    // The saved copy that replaces the stored one stays a projection, so the
+    // summary the host lands on offers nothing a shared session refuses.
+    const cached = await readOnyx<Record<string, Record<string, unknown>>>(
+      ONYXKEYS.CACHED_DRINKING_SESSIONS,
+    );
+    expect(cached?.[UID]?.[SESSION_ID]).toMatchObject({
+      shared: true,
+      ongoing: false,
+    });
+  });
+
+  it('sends no end for a member who is not the admin', async () => {
+    await seedPromotedSession(OTHER_UID);
+    DS.updateNote(liveSession(), 'my own note');
+    await waitFor(() => sentOps().length === 1);
+    await DS.saveDrinkingSessionData(
+      UID,
+      {
+        ...liveSession({entries: {e1: drink}}),
+        ongoing: false,
+        end_time: START + 3_600_000,
+      },
+      SESSION_ID,
+      ONYXKEYS.ONGOING_SESSION_DATA,
+      true,
+    );
+    await settle();
+
+    expect(opTypes()).toEqual([CONST.SESSION_OP.TYPE.SET_NOTE]);
+  });
+
+  it('still logs drinks and keeps the note and blackout private', async () => {
+    await seedPromotedSession(UID);
+    DS.updateDrinks(
+      SESSION_ID,
+      'wine',
+      1,
+      CONST.DRINKS.ACTIONS.ADD,
+      DRINKS_TO_UNITS,
+    );
+    await waitFor(() => sentOps().length === 1);
+    DS.updateNote(liveSession(), 'a good night');
+    await waitFor(() => sentOps().length === 2);
+    DS.updateBlackout(liveSession(), true);
+    await waitFor(() => sentOps().length === 3);
+
+    expect(opTypes()).toEqual([
+      CONST.SESSION_OP.TYPE.ADD_ENTRY,
+      CONST.SESSION_OP.TYPE.SET_NOTE,
+      CONST.SESSION_OP.TYPE.SET_BLACKOUT,
+    ]);
+  });
+
+  it('changes nothing for a rename, a time, a timezone or a date', async () => {
+    await seedPromotedSession(UID);
+    DS.updateSessionName(SESSION_ID, liveSession(), 'Saturday brunch');
+    DS.setSessionTimes(SESSION_ID, START - 3_600_000, START);
+    DS.updateTimezone(liveSession(), 'America/New_York');
+    await DS.updateSessionDate(
+      SESSION_ID,
+      liveSession({entries: {e1: drink}}),
+      new Date(START + 86_400_000),
+      true,
+    );
+    await settle();
+
+    expect(sentOps()).toHaveLength(0);
+    const buffer = await readBuffer();
+    expect(buffer).toMatchObject({
+      name: 'Friday evening',
+      start_time: START,
+      timezone: 'Europe/Prague',
+    });
+  });
+
+  it('never sends a delete', async () => {
+    await seedPromotedSession(UID);
+    await DS.sendSessionDelete(UID, SESSION_ID, true);
+    await settle();
+
+    expect(mockXhr).not.toHaveBeenCalled();
+    expect(await readBuffer()).toBeDefined();
   });
 });

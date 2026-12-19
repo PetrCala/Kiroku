@@ -31,6 +31,7 @@ import ROUTES from '@src/ROUTES';
 import {useEffect, useMemo, useState} from 'react';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {getSessionDisplayName} from '@libs/SessionName';
+import {isSharedSession} from '@libs/SharedSessionUtils';
 import {
   isSessionPrivate,
   visibilityFromIsPrivate,
@@ -152,6 +153,10 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
     session?.timezone,
   );
   const wasLiveSession = session?.type === CONST.SESSION.TYPES.LIVE;
+  // A shared session keeps its name and takes no photo changes until W6b
+  // (RFC §5.2): the server refuses both, so this page offers neither.
+  const isShared = isSharedSession(session);
+  const hasPhotos = Object.keys(session.photos ?? {}).length > 0;
   const sessionName = getSessionDisplayName(session);
   // Figure out last drink added
   const lastDrinkEditTimestamp = getLastDrinkAddedTime(session);
@@ -200,10 +205,12 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
       {
         titleKey: 'sessionSummaryScreen.generalSection.name',
         description: sessionName,
-        routeName: ROUTES.DRINKING_SESSION_SESSION_NAME_SCREEN.getRoute(
-          sessionId,
-          ROUTES.DRINKING_SESSION_SUMMARY.getRoute(sessionId),
-        ),
+        routeName: isShared
+          ? undefined
+          : ROUTES.DRINKING_SESSION_SESSION_NAME_SCREEN.getRoute(
+              sessionId,
+              ROUTES.DRINKING_SESSION_SUMMARY.getRoute(sessionId),
+            ),
         shouldHide: session.ongoing,
       },
       {
@@ -415,16 +422,19 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
         <MenuItemGroup>
           {/* The photos read from the session record itself, so they arrive
               with the rest of it and the calendar sees the same map. */}
-          <Section
-            title={translate('sessionPhotos.title')}
-            titleStyles={styles.sectionTitleSimple}
-            childrenStyles={styles.pt3}>
-            <SessionPhotoGallery
-              sessionId={sessionId}
-              photos={session.photos}
-              viewerNumbers={viewerNumbers}
-            />
-          </Section>
+          {!isShared || hasPhotos ? (
+            <Section
+              title={translate('sessionPhotos.title')}
+              titleStyles={styles.sectionTitleSimple}
+              childrenStyles={styles.pt3}>
+              <SessionPhotoGallery
+                sessionId={sessionId}
+                photos={session.photos}
+                canChangePhotos={!isShared}
+                viewerNumbers={viewerNumbers}
+              />
+            </Section>
+          ) : null}
           {/* What was drunk, per type, straight off the entries. One row per
               type: the counts line up in a column, so they can be compared,
               and seven types still read as a list rather than a ragged wrap. */}

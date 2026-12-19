@@ -1758,7 +1758,37 @@ export default {
     },
   },
   // Shared sessions (Sessions v2 W6a). Filled by the live screen pieces (P2a, P2b).
-  sharedSessionLive: {},
+  sharedSessionLive: {
+    invite: 'Pozvat',
+    inviteLabel: 'Pozvat lidi do této relace',
+    inviteScreen: {
+      title: 'Pozvat do relace',
+      scanToJoin: 'Naskenujte a připojte se',
+      qrCodeLabel: 'QR kód s odkazem pro připojení k této relaci',
+      codeLabel: 'Nebo zadejte kód',
+      explain:
+        'Přátelé kód naskenují fotoaparátem v telefonu. Zadat ho mohou i v Kiroku na kartě Přátelé.',
+      shareLink: 'Sdílet odkaz',
+      shareMessage: ({link}: InviteLinkParams) =>
+        `Připoj se k mé relaci v Kiroku: ${link}`,
+      linkCopied: 'Odkaz zkopírován',
+      inviteFriends: 'Pozvat přátele',
+      resetCode: 'Vytvořit nový kód',
+      resetTitle: 'Vytvořit nový kód?',
+      resetPrompt:
+        'Současný kód, odkaz a QR kód přestanou fungovat. Kdo už v relaci je, v ní zůstane.',
+      resetConfirm: 'Vytvořit nový',
+      offline: 'Jste offline. Kód se tu ukáže, až budete zase online.',
+      tryAgain: 'Zkusit znovu',
+      error: {
+        couldNotLoad: 'Kód se nepodařilo načíst.',
+        couldNotReset:
+          'Nový kód se nepodařilo vytvořit. Zkuste to prosím znovu.',
+        ended: 'Tato relace skončila, takže se k ní už nikdo nepřipojí.',
+        notAllowed: 'Lidi do této relace může zvát jen hostinský.',
+      },
+    },
+  },
   sessionTimesScreen: {
     title: 'Časy relace',
     prompt:
