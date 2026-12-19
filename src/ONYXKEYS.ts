@@ -176,9 +176,27 @@ const ONYXKEYS = {
   /**
    * Per user, the `start_time` down to which `CACHED_DRINKING_SESSIONS` holds
    * their whole history (0 for all of it). Written in the same batch as the
-   * sessions it describes, cleared on cold launch. See `SessionWindow`.
+   * sessions it describes, and kept across launches with them. See
+   * `SessionWindow`.
    */
   SESSIONS_LOADED_FROM: 'sessionsLoadedFrom',
+
+  /**
+   * Whose session history this device last rebuilt from the server, and when:
+   * a full snapshot applied as a clean replace. While it stands, an app-open
+   * snapshot may keep the sessions older than its window instead of dropping
+   * them. Written in the same batch as that snapshot. See `SessionWindow`.
+   */
+  SESSIONS_HISTORY_BASELINE: 'sessionsHistoryBaseline',
+
+  /**
+   * The server updates whose data is stored on this device, as ranges: each
+   * entry maps the last update of a range to the update the range starts
+   * after. An entry is written in the same batch as the data it stands for,
+   * so there is none for an update whose data never reached storage. Emptied
+   * as snapshots take stock of it. See `SessionWindow`.
+   */
+  SESSIONS_STORED_UPDATE_RANGES: 'sessionsStoredUpdateRanges',
 
   /**
    * Friends' sessions for the Home feed (`GET /v1/feed`), as far as they were
@@ -429,6 +447,8 @@ type OnyxValuesMapping = {
   [ONYXKEYS.CACHED_DRINKING_SESSIONS]: OnyxTypes.UserDrinkingSessionsList;
   [ONYXKEYS.SESSIONS_SNAPSHOT_UPDATE_ID]: number;
   [ONYXKEYS.SESSIONS_LOADED_FROM]: Record<UserID, number>;
+  [ONYXKEYS.SESSIONS_HISTORY_BASELINE]: OnyxTypes.SessionsHistoryBaseline;
+  [ONYXKEYS.SESSIONS_STORED_UPDATE_RANGES]: Record<string, number>;
   [ONYXKEYS.SESSION_FEED]: OnyxTypes.SessionFeedData;
   [ONYXKEYS.SESSION_FEED_SEEN]: OnyxTypes.SessionFeedSeen;
   [ONYXKEYS.APP_LOADING_TEXT]: string;

@@ -230,13 +230,13 @@ function resetBootstrapStateForColdLaunch(): void {
  */
 function openApp() {
   // Window the sessions snapshot (RFC §10): the calendar and the feed widen
-  // on demand from there, so app open stops shipping the whole history.
-  const sessionsFrom = SessionWindow.getSnapshotSessionsFrom(
-    getFirebaseAuth().currentUser?.uid,
-  );
+  // on demand from there, so app open stops shipping the whole history. Always
+  // the boot window, however far back the device already holds sessions: when
+  // the answer shows they are still current they stay where they are, and
+  // otherwise they are read again behind it (`SessionWindow`).
   const params: OpenAppParams = {
     enablePriorityModeFilter: true,
-    sessionsFrom,
+    sessionsFrom: SessionWindow.getBootSessionsFrom(),
   };
   // One open at a time in the queue. An app launched offline queues its open
   // and cannot send it; without this, every further offline launch stacked

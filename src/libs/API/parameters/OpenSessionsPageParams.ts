@@ -18,6 +18,12 @@ type OpenSessionsPageParams = {
    * page. Omitted for the first page.
    */
   before?: number;
+
+  /**
+   * Never sent: the last server update this device had applied when the read
+   * was made (`SessionWindow.getAppliedUpdateID`).
+   */
+  updateIDAtRead?: number;
 };
 
 export default OpenSessionsPageParams;

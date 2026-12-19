@@ -379,7 +379,10 @@ describe('the rest of the history, read behind app open', () => {
     );
   }
 
-  /** The state app open leaves behind: the recent months and their floor. */
+  /**
+   * The state app open leaves behind: the recent months, their floor, and the
+   * mark that this launch's app open has answered.
+   */
   async function seedWindow(): Promise<void> {
     await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
       [ME]: {recent: RECENT},
@@ -387,6 +390,7 @@ describe('the rest of the history, read behind app open', () => {
     await Onyx.merge(ONYXKEYS.SESSIONS_LOADED_FROM, {
       [ME]: SessionWindow.getBootSessionsFrom(),
     });
+    await Onyx.merge(ONYXKEYS.USER_DATA_HYDRATED, true);
   }
 
   it('lands once app open has answered, without any screen asking', async () => {
