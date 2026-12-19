@@ -9,6 +9,7 @@ import {getKirokuRoute} from '@libs/API/kirokuRoutes';
 import {SIDE_EFFECT_REQUEST_COMMANDS} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
 import * as FriendInvite from '@userActions/FriendInvite';
+import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 
 jest.mock('react-native-onyx', () => ({
@@ -126,6 +127,31 @@ describe('redeemInvite', () => {
 });
 
 describe('pending invite stash', () => {
+  it('stores a session link with its kind', () => {
+    jest.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+    FriendInvite.stashPendingInvite(
+      'K7MP2Q',
+      CONST.FRIEND_INVITE.PENDING_KIND.SESSION,
+    );
+    expect(mockedOnyxSet).toHaveBeenCalledWith(ONYXKEYS.PENDING_FRIEND_INVITE, {
+      code: 'K7MP2Q',
+      createdAt: 1_800_000_000_000,
+      kind: CONST.FRIEND_INVITE.PENDING_KIND.SESSION,
+    });
+  });
+
+  it('stores a friend invite as older builds did, without a kind', () => {
+    jest.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+    FriendInvite.stashPendingInvite(
+      CODE,
+      CONST.FRIEND_INVITE.PENDING_KIND.FRIEND,
+    );
+    expect(mockedOnyxSet).toHaveBeenCalledWith(ONYXKEYS.PENDING_FRIEND_INVITE, {
+      code: CODE,
+      createdAt: 1_800_000_000_000,
+    });
+  });
+
   it('stores the code with a timestamp, and clears it', () => {
     jest.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
     FriendInvite.stashPendingInvite(CODE);

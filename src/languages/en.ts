@@ -702,6 +702,11 @@ export default {
       invalid: "That's not a session code. Codes have 6 letters and numbers.",
     },
     friendsTabEntry: 'Join a session',
+    signInToJoin: 'Sign in to join',
+    signInHint:
+      "Sign in or create an account and we'll bring you right back here.",
+    unavailableTitle: 'Not available yet',
+    unavailable: "Joining someone's session isn't in Kiroku yet.",
     invite: {
       title: 'Session invite',
       invitedYou: ({displayName}: InviteDisplayNameParams) =>

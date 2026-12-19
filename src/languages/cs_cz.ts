@@ -714,6 +714,10 @@ export default {
       invalid: 'Tohle není kód relace. Kód má 6 písmen a číslic.',
     },
     friendsTabEntry: 'Připojit se k relaci',
+    signInToJoin: 'Přihlásit se a připojit',
+    signInHint: 'Přihlaste se nebo si vytvořte účet a hned vás sem vrátíme.',
+    unavailableTitle: 'Zatím není k dispozici',
+    unavailable: 'Připojit se k relaci někoho jiného v Kiroku zatím nejde.',
     invite: {
       title: 'Pozvánka do relace',
       invitedYou: ({displayName}: InviteDisplayNameParams) =>

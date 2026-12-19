@@ -5,8 +5,11 @@ import {isPendingInviteFresh} from '@libs/FriendInviteUtils';
 import Log from '@libs/Log';
 import Navigation from '@libs/Navigation/Navigation';
 import {clearPendingInvite} from '@userActions/FriendInvite';
+import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
+import type {Route} from '@src/ROUTES';
+import type {PendingFriendInvite} from '@src/types/onyx';
 import {NAVIGATE_SETTLE_MS, isOnboardingPath} from './OnboardingGuard';
 
 /**
@@ -15,12 +18,22 @@ import {NAVIGATE_SETTLE_MS, isOnboardingPath} from './OnboardingGuard';
  */
 const MAX_SETTLE_ATTEMPTS = 10;
 
+/** The screen a pending link reopens: a friend invite or a join link. */
+function getPendingInviteRoute(pendingInvite: PendingFriendInvite): Route {
+  if (pendingInvite.kind === CONST.FRIEND_INVITE.PENDING_KIND.SESSION) {
+    return ROUTES.SHARED_SESSION_JOIN.getRoute(pendingInvite.code);
+  }
+  return ROUTES.ADD_FRIEND.getRoute(pendingInvite.code);
+}
+
 /**
- * Reopens an invite link (`add/<code>`) that was opened while signed out, once
- * the user has signed in and finished onboarding. The signed-out "Add friend"
- * screen stashes the code in `PENDING_FRIEND_INVITE`; this guard, mounted next
- * to `OnboardingGuard`, waits for the same readiness signal (`isReady` and no
- * onboarding to run) and then navigates. Renders nothing.
+ * Reopens a link that was opened while signed out, once the user has signed
+ * in and finished onboarding: a friend invite (`add/<code>`) or a shared
+ * session's join link (`s/<code>`). The signed-out screen stashes the code in
+ * `PENDING_FRIEND_INVITE`, with the kind of link (none means a friend invite,
+ * as stashed by older builds); this guard, mounted next to `OnboardingGuard`,
+ * waits for the same readiness signal (`isReady` and no onboarding to run)
+ * and then navigates. Renders nothing.
  *
  * It navigates only after a settle window, like `OnboardingGuard`, so a
  * decision computed from a half-committed Onyx state is cancelled by the
@@ -45,7 +58,7 @@ function PendingFriendInviteGuard() {
 
     let stale = false;
     let settleTimer: ReturnType<typeof setTimeout> | undefined;
-    const target = ROUTES.ADD_FRIEND.getRoute(pendingInvite.code);
+    const target = getPendingInviteRoute(pendingInvite);
 
     const attempt = (remaining: number) => {
       settleTimer = setTimeout(() => {
@@ -63,7 +76,9 @@ function PendingFriendInviteGuard() {
         if (active === target) {
           return;
         }
-        Log.info('[PendingFriendInviteGuard] Reopening invite link');
+        Log.info('[PendingFriendInviteGuard] Reopening invite link', false, {
+          kind: pendingInvite.kind ?? CONST.FRIEND_INVITE.PENDING_KIND.FRIEND,
+        });
         Navigation.navigate(target);
       }, NAVIGATE_SETTLE_MS);
     };
