@@ -144,6 +144,15 @@ A Stop hook (`.claude/scripts/stop-checks.sh`) checks the JS/TS files the branch
 
 When asked to make a code change, deliver it as an open PR, not staged work. As the final step: branch (never `master`), commit, push, `gh pr create` against `master`, report the link. Skip for read-only sessions or when told to hold. Never push `master` directly.
 
+### Worktrees
+
+A new worktree is ready to run `npm run web` and the checks without manual setup:
+
+- **Local-only files**: `.worktreeinclude` lists the gitignored files Claude Code copies from the main checkout (`.env.development`, `e2e/web/.env.e2e`). Never add production env files, signing material or the admin SDK keys to it.
+- **`node_modules`**: every worktree owns a real `node_modules`, made by `.claude/scripts/worktree-bootstrap.sh` (a `SessionStart` hook) as a copy-on-write clone of the main checkout's install. It takes about half a minute and about 0.5 GB, against 7.6 GB for a real install. Run the script by hand in a worktree created with plain `git worktree add`.
+- **Don't symlink `node_modules`** (and don't set `worktree.symlinkDirectories` for it). Metro fails to resolve modules through the symlink, the webpack dev cache and the Android build output inside `node_modules` would be shared by every running session, and an `npm install` on one branch would change the install under all the others. If a worktree still has a symlink, `.claude/scripts/worktree-bootstrap.sh --own` swaps it for a private clone.
+- **When a branch changes dependencies**, run `npm install` in that worktree. It only touches that worktree's copy. The bootstrap script warns at session start when `node_modules` doesn't match `package-lock.json`.
+
 ### Testing
 
 - **Unit Tests**: Jest with React Native Testing Library
