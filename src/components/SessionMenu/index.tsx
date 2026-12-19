@@ -14,6 +14,7 @@ import {
   isSessionPrivate,
   visibilityFromIsPrivate,
 } from '@libs/SessionVisibility';
+import {isSharedSession} from '@libs/SharedSessionUtils';
 import * as DS from '@userActions/DrinkingSession';
 import * as SessionDelete from '@userActions/SessionDelete';
 import ERRORS from '@src/ERRORS';
@@ -61,6 +62,9 @@ function SessionMenu({
   const {windowHeight} = useWindowDimensions();
   const anchorRef = useRef<View>(null);
   const isPrivate = isSessionPrivate(session);
+  // A shared session takes no photo changes and is not the user's to delete
+  // (RFC §5.2, W6a): the server refuses both.
+  const isShared = isSharedSession(session);
 
   const addPhotosItem: PopoverMenuItem = {
     // The session's page is where photos are added.
@@ -82,7 +86,7 @@ function SessionMenu({
         );
       },
     },
-    ...(isOnSessionPage ? [] : [addPhotosItem]),
+    ...(isOnSessionPage || isShared ? [] : [addPhotosItem]),
     {
       text: translate(
         isPrivate ? 'sessionMenu.showToFriends' : 'sessionMenu.makePrivate',
@@ -99,7 +103,9 @@ function SessionMenu({
           visibilityFromIsPrivate(!isPrivate),
         ),
     },
-    {
+  ];
+  if (!isShared) {
+    menuItems.push({
       text: translate('sessionMenu.delete'),
       icon: KirokuIcons.Delete,
       iconFill: theme.danger,
@@ -108,8 +114,8 @@ function SessionMenu({
         onBeforeDelete?.();
         SessionDelete.holdSessionDelete(sessionId, session);
       },
-    },
-  ];
+    });
+  }
 
   return (
     <PopoverMenu

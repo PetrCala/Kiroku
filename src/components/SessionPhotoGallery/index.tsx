@@ -60,6 +60,13 @@ type SessionPhotoGalleryProps = {
   ownerID?: UserID;
 
   /**
+   * Whether the user's own photos can be added and removed. Not on a shared
+   * session, which takes no photo changes yet: its photos only show. Defaults
+   * to true.
+   */
+  canChangePhotos?: boolean;
+
+  /**
    * The session's number and scale, worked out with the owner's preferences.
    * When given, a tap on a photo opens it in the viewer, which shows these over
    * it and holds the remove or report action. Without it, the tap removes or
@@ -225,6 +232,7 @@ function SessionPhotoGallery({
   sessionId,
   photos,
   ownerID,
+  canChangePhotos = true,
   viewerNumbers,
 }: SessionPhotoGalleryProps) {
   const styles = useThemeStyles();
@@ -248,6 +256,9 @@ function SessionPhotoGallery({
   const failedUrls = useRef(new Set<string>());
   const isOwnSession = !ownerID;
   const opensViewer = !!viewerNumbers;
+  // What a tap on a tile does without the viewer: remove one's own photo, or
+  // report someone else's. A shared session's own photos take neither.
+  const hasTileAction = !isOwnSession || canChangePhotos;
   const {
     photos: signedPhotos,
     isLoading,
@@ -289,6 +300,7 @@ function SessionPhotoGallery({
   const roomLeft = CONST.SESSION_PHOTO_LIMIT - photoCount - uploads.length;
   const canAddPhoto =
     isOwnSession &&
+    canChangePhotos &&
     SessionPhotoActions.canAddPhoto(photoCount + uploads.length);
   const failedCount = uploads.filter(
     upload => upload.status === CONST.SESSION_PHOTO_UPLOAD.STATUS.FAILED,
@@ -413,6 +425,7 @@ function SessionPhotoGallery({
               count: orderedPhotos.length,
             })}
             accessibilityRole={CONST.ROLE.BUTTON}
+            disabled={!opensViewer && !hasTileAction}
             onPress={() => {
               if (opensViewer) {
                 setViewerIndex(index);
@@ -440,7 +453,7 @@ function SessionPhotoGallery({
             />
             {/* The action a tap performs, said once on the tile itself. A tap
                 that opens the viewer needs no sign: the action is in there. */}
-            {opensViewer ? null : (
+            {opensViewer || !hasTileAction ? null : (
               <View
                 style={[
                   styles.pAbsolute,
@@ -534,6 +547,7 @@ function SessionPhotoGallery({
           initialIndex={viewerIndex}
           sessionId={sessionId}
           ownerID={ownerID}
+          canRemove={canChangePhotos}
           numbers={viewerNumbers}
           onPhotoLoadError={onViewerPhotoLoadError}
           onClose={() => setViewerIndex(null)}

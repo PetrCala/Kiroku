@@ -38,6 +38,7 @@ import Log from '@libs/Log';
 import DateUtils from '@libs/DateUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import useShouldShowCaptureUI from '@hooks/useShouldShowCaptureUI';
+import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
 import {getSessionDisplayName} from '@libs/SessionName';
 import ROUTES from '@src/ROUTES';
 import variables from '@styles/variables';
@@ -48,6 +49,7 @@ import {getVisibleDrinkCount} from '@libs/SessionCapture';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import AddDrinkPanel from './AddDrinkPanel';
 import SessionHeader from './SessionHeader';
+import SessionPeopleButton from './SessionPeopleButton';
 import SessionDetailsTab from './SessionDetailsTab';
 import SessionSummaryRow from './SessionSummaryRow';
 import RemovedDrinkToast from './RemovedDrinkToast';
@@ -118,6 +120,12 @@ function DrinkingSessionWindow({
   // removed by its id), so it shows wherever the capture UI does. Any other
   // session keeps the screen it has always had, further down.
   const shouldShowCaptureUI = useShouldShowCaptureUI(session);
+  // A shared session takes fewer changes than a solo one (no rename, no new
+  // times, no photo changes, no delete), and only its admin ends it.
+  const {isShared, canEnd, canInvite} = useSharedSessionAccess(
+    sessionId,
+    session,
+  );
   const sessionIsLive = session?.ongoing;
   const description = useSessionDescription(session);
   const deleteSessionWording = session.ongoing
@@ -376,6 +384,15 @@ function DrinkingSessionWindow({
               : () => saveSession(user)
           }
           isFinishDisabled={isSaveDisabled}
+          canRename={!isShared}
+          // Saving a past session's edits is anyone's; ending a live shared
+          // session is the admin's.
+          shouldShowFinish={!sessionIsLive || canEnd}
+          accessory={
+            type === CONST.SESSION.TYPES.LIVE && canInvite && !isHeldCopy ? (
+              <SessionPeopleButton sessionId={sessionId} />
+            ) : null
+          }
         />
         <SessionTabs activeTab={activeTab} onTabPress={setActiveTab} />
         {/* A swipe left goes from Add to Details and a swipe right comes
@@ -437,8 +454,13 @@ function DrinkingSessionWindow({
               <SessionDetailsTab
                 sessionId={sessionId}
                 session={session}
-                shouldAllowDateChange={type !== CONST.SESSION.TYPES.LIVE}
-                shouldAllowTimezoneChange={!session?.ongoing}
+                shouldAllowDateChange={
+                  type !== CONST.SESSION.TYPES.LIVE && !isShared
+                }
+                shouldAllowTimezoneChange={!session?.ongoing && !isShared}
+                shouldAllowTimesChange={!isShared}
+                shouldShowPhotos={!isShared}
+                shouldAllowDiscard={!isShared}
                 discardLabel={translate('liveSessionScreen.discardSession', {
                   discardWord: deleteSessionWording,
                 })}
@@ -490,18 +512,22 @@ function DrinkingSessionWindow({
                   ),
                 )
               }
+              // A shared session keeps its name until W6b.
+              disabled={isShared}
               style={[styles.flexRow, styles.alignItemsCenter]}
               testID="session-name-heading">
               <Text style={styles.textHeadlineH2} numberOfLines={1}>
                 {getSessionDisplayName(session)}
               </Text>
-              <Icon
-                src={KirokuIcons.Edit}
-                fill={theme.icon}
-                width={variables.iconSizeSmall}
-                height={variables.iconSizeSmall}
-                additionalStyles={[styles.ml2]}
-              />
+              {isShared ? null : (
+                <Icon
+                  src={KirokuIcons.Edit}
+                  fill={theme.icon}
+                  width={variables.iconSizeSmall}
+                  height={variables.iconSizeSmall}
+                  additionalStyles={[styles.ml2]}
+                />
+              )}
             </PressableWithFeedback>
             {session?.ongoing ? (
               <View
@@ -556,12 +582,12 @@ function DrinkingSessionWindow({
           onBlackoutChange={(value: boolean) =>
             DS.updateBlackout(session, value)
           }
-          shouldAllowDateChange={type !== CONST.SESSION.TYPES.LIVE}
+          shouldAllowDateChange={type !== CONST.SESSION.TYPES.LIVE && !isShared}
           // No time-of-day row: editing it comes with the capture UI
           // (`set_times`). Without it a session keeps the whole-day shift it
           // has always had.
           shouldAllowTimezoneChange={
-            !session?.ongoing
+            !session?.ongoing && !isShared
             // session.type !== CONST.SESSION.TYPES.LIVE // Enable this down the line
           }
         />
@@ -578,34 +604,44 @@ function DrinkingSessionWindow({
             A live session persists each drink as it's logged, so its primary
             action is "End session" (it stamps the end time); "Save" is only
             for edits of a past session, which are held until the press. */}
-        <View style={styles.flex1}>
-          <Button
-            large
-            text={deleteSessionWording}
-            accessibilityLabel={translate('liveSessionScreen.discardSession', {
-              discardWord: deleteSessionWording,
-            })}
-            style={styles.buttonLarge}
-            onPress={handleDiscardSession}
-          />
-        </View>
-        <View style={styles.flex1}>
-          <Button
-            success
-            large
-            isDisabled={isSaveDisabled}
-            text={translate(
-              sessionIsLive ? 'liveSessionScreen.endSession' : 'common.save',
-            )}
-            accessibilityLabel={translate(
-              sessionIsLive
-                ? 'liveSessionScreen.endSession'
-                : 'liveSessionScreen.saveSession',
-            )}
-            style={styles.buttonLargeSuccess}
-            onPress={() => saveSession(user)}
-          />
-        </View>
+        {/* A shared session is not deleted from here, and only its admin
+            ends it (the capture layout's rules, for when it falls back to
+            this one). */}
+        {isShared ? null : (
+          <View style={styles.flex1}>
+            <Button
+              large
+              text={deleteSessionWording}
+              accessibilityLabel={translate(
+                'liveSessionScreen.discardSession',
+                {
+                  discardWord: deleteSessionWording,
+                },
+              )}
+              style={styles.buttonLarge}
+              onPress={handleDiscardSession}
+            />
+          </View>
+        )}
+        {sessionIsLive && !canEnd ? null : (
+          <View style={styles.flex1}>
+            <Button
+              success
+              large
+              isDisabled={isSaveDisabled}
+              text={translate(
+                sessionIsLive ? 'liveSessionScreen.endSession' : 'common.save',
+              )}
+              accessibilityLabel={translate(
+                sessionIsLive
+                  ? 'liveSessionScreen.endSession'
+                  : 'liveSessionScreen.saveSession',
+              )}
+              style={styles.buttonLargeSuccess}
+              onPress={() => saveSession(user)}
+            />
+          </View>
+        )}
       </BottomActionBar>
       {confirmModals}
     </>

@@ -35,6 +35,12 @@ type SessionPhotoViewerProps = {
   ownerID?: UserID;
 
   /**
+   * Whether the user's own photos can be removed here. Not on a shared
+   * session, which takes no photo changes yet. Defaults to true.
+   */
+  canRemove?: boolean;
+
+  /**
    * The session's number and scale, worked out with the OWNER's preferences by
    * whoever opens the viewer (`getSessionNumbers`), as their card or page
    * already draws them.

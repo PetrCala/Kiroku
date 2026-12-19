@@ -29,7 +29,7 @@ import type {SessionOpPayload, SessionOpType} from './API/parameters';
 
 const {START, END, SET_TIMES, ADD_ENTRY, EDIT_ENTRY, DELETE_ENTRY} =
   CONST.SESSION_OP.TYPE;
-const {SET_NOTE, SET_CAPTION, SET_BLACKOUT, SET_VISIBILITY, RENAME} =
+const {SET_NOTE, SET_CAPTION, SET_BLACKOUT, SET_VISIBILITY, RENAME, CLOSE} =
   CONST.SESSION_OP.TYPE;
 
 /** A patch merged into a session's local copy. Nested `null` deletes a key. */
@@ -449,7 +449,41 @@ function buildSessionDiffOps(
   return ops;
 }
 
+/**
+ * The ops a SHARED session takes, out of the ones a change to it was built as
+ * (RFC §5.2, W6a). A shared session goes through the same builders as a solo
+ * one, so a save or a whole-day shift may come out with ops the server refuses
+ * there, and those are dropped here rather than sent to bounce:
+ *
+ * - `rename` and `set_times` are 422 on a shared session until W6b. A live
+ *   save always carries a `set_times` (its end time moved), and the end it
+ *   closes with names the end time anyway.
+ * - Only the admin ends a shared session. The admin's end goes as `close`,
+ *   the shared session's own op; anyone else's is dropped, since the server
+ *   would answer it with a permission error.
+ *
+ * `isAdmin` is `undefined` when this device doesn't hold the shared document
+ * yet and can't tell. The end then goes as it was built: the server closes on
+ * the admin's `end` and refuses anyone else's, so nothing is decided here on a
+ * guess.
+ */
+function adaptOpsForSharedSession(
+  ops: PendingSessionOp[],
+  isAdmin: boolean | undefined,
+): PendingSessionOp[] {
+  return ops.flatMap((op): PendingSessionOp[] => {
+    if (op.type === RENAME || op.type === SET_TIMES) {
+      return [];
+    }
+    if (op.type !== END || isAdmin === undefined) {
+      return [op];
+    }
+    return isAdmin ? [{...op, type: CLOSE}] : [];
+  });
+}
+
 export {
+  adaptOpsForSharedSession,
   buildEntryPatchOps,
   buildSessionDiffOps,
   buildSetBlackoutOp,
