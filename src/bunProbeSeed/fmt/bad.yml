@@ -1,0 +1,8 @@
+key:   value
+list:
+    - a
+    -   b
+obj: {a: 1,   b: 2}
+str: "double"
+multi:
+        nested:   true
