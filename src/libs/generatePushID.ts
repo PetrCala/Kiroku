@@ -1,5 +1,6 @@
 /* eslint-disable no-bitwise */
 import {getRandomBytes} from 'expo-crypto';
+import {PUSH_CHARS} from '@libs/PushIDUtils';
 
 /**
  * Local re-implementation of Firebase's `generatePushID` (Michael Lehenbauer's
@@ -17,12 +18,6 @@ import {getRandomBytes} from 'expo-crypto';
  * suffix from the previous call is incremented by one (with carry) rather than
  * re-rolled, so a burst within a single ms remains monotonically increasing.
  */
-
-// Modeled after the Firebase JS SDK. The ordering of this alphabet is load-bearing:
-// ASCII '-' < digits < uppercase < '_' < lowercase, so lexicographic string order
-// equals chronological order.
-const PUSH_CHARS =
-  '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
 
 // Timestamp of the last push, used to detect collisions within the same millisecond.
 let lastPushTime = 0;
