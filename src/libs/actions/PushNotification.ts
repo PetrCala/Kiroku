@@ -199,6 +199,11 @@ function setFriendRequestNotificationsEnabled(enabled: boolean): void {
   Preferences.updatePreferences({push_friend_requests_enabled: enabled});
 }
 
+/** Save the switch for invites to a friend's shared session (`session_invite`). */
+function setSessionInviteNotificationsEnabled(enabled: boolean): void {
+  Preferences.updatePreferences({push_session_invites_enabled: enabled});
+}
+
 /**
  * Turn push on from Settings. On devices with push, asks for the OS permission
  * when it isn't granted yet (the permission helper explains a denial and
@@ -282,6 +287,7 @@ export {
   answerPrompt,
   setPushNotificationsEnabled,
   setFriendRequestNotificationsEnabled,
+  setSessionInviteNotificationsEnabled,
   enablePushNotifications,
   getNotificationRoute,
   getInitialNotificationRoute,

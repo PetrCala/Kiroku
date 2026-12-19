@@ -28,6 +28,7 @@ import type {
   FriendRequestsCountParams,
   InviteDisplayNameParams,
   InviteLinkParams,
+  SessionInviteFromParams,
   FriendCountParams,
   LastSessionSummaryParams,
   OnboardingStepCounterParams,
@@ -818,6 +819,10 @@ export default {
     friendRequests: {
       label: 'Friend requests',
       description: 'When someone sends you a friend request or accepts yours.',
+    },
+    sessionInvites: {
+      label: 'Session invites',
+      description: 'When a friend invites you to a session.',
     },
     blockedBySystem:
       'Notifications for Kiroku are turned off in your phone settings.',
@@ -1643,7 +1648,58 @@ export default {
     deleted: ({sessionName}: SessionNameParams) => `${sessionName} deleted`,
   },
   // Shared sessions (Sessions v2 W6a). Filled by the friend invites piece (P3).
-  sharedSessionInvites: {},
+  sharedSessionInvites: {
+    // Picking friends to invite into the session you're in.
+    picker: {
+      title: 'Invite friends',
+      search: 'Search your friends',
+      friendList: 'Your friends',
+      select: ({displayName}: InviteDisplayNameParams) =>
+        `Invite ${displayName}`,
+      // Where a friend stands, beside their name.
+      inSession: 'In the session',
+      invited: 'Invited',
+      alreadyInvited: 'Already invited',
+      // One answer for every refusal, so it never says why.
+      unable: "Can't be invited",
+      send: ({friendCount}: FriendCountParams) =>
+        friendCount > 0
+          ? `Invite ${friendCount} ${Str.pluralize('friend', 'friends', friendCount)}`
+          : 'Invite friends',
+      sent: ({count}: EntryCountParams) =>
+        `${count} ${Str.pluralize('invite', 'invites', count)} sent`,
+      done: 'Done',
+      roomLeft: ({count}: EntryCountParams) =>
+        `The session has room for ${count} more.`,
+      full: 'The session is full.',
+      onlyHost: 'Only the host can invite people to this session.',
+      error: {
+        conflict: 'The session is full or has ended.',
+        unable: "You can't invite people to this session.",
+        rateLimited: 'Too many invites at once. Wait a minute and try again.',
+        offline: "You're offline. Connect and try again.",
+        generic: "Couldn't send the invites. Try again.",
+      },
+    },
+    // Invites waiting for an answer, on Home.
+    homeCard: {
+      invitedYou: ({displayName}: InviteDisplayNameParams) =>
+        `${displayName} invited you`,
+      someoneInvitedYou: 'Someone invited you',
+      someone: 'Someone',
+      count: ({count}: EntryCountParams) =>
+        `${count} ${Str.pluralize('session invite', 'session invites', count)}`,
+      join: 'Join',
+      inviteA11y: ({displayName, sessionName}: SessionInviteFromParams) =>
+        `${displayName} invited you to ${sessionName}`,
+      joinA11y: ({sessionName}: SessionNameParams) => `Join ${sessionName}`,
+      declineA11y: ({sessionName}: SessionNameParams) =>
+        `Decline the invite to ${sessionName}`,
+      showInvites: 'Show invites',
+      hideInvites: 'Hide invites',
+      declineFailed: "Couldn't decline the invite. Try again.",
+    },
+  },
   homeScreen: {
     startingSession: 'Starting a new session...',
     welcomeToKiroku: 'Welcome to Kiroku!',

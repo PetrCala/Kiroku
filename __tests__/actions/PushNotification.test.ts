@@ -16,6 +16,7 @@ import requestPermission from '@libs/Permissions/requestPermission';
 import * as Preferences from '@userActions/Preferences';
 import * as PushNotificationActions from '@userActions/PushNotification';
 import ONYXKEYS from '@src/ONYXKEYS';
+import ROUTES from '@src/ROUTES';
 
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
@@ -278,6 +279,13 @@ describe('preferences', () => {
       push_friend_requests_enabled: false,
     });
   });
+
+  it('saves the session-invite switch', () => {
+    PushNotificationActions.setSessionInviteNotificationsEnabled(false);
+    expect(mockedUpdatePreferences).toHaveBeenCalledWith({
+      push_session_invites_enabled: false,
+    });
+  });
 });
 
 describe('opening a notification', () => {
@@ -285,6 +293,23 @@ describe('opening a notification', () => {
     PushNotificationActions.openNotification({path: 'social/friend-requests'});
     await flushPromises();
     expect(mockedNavigate).toHaveBeenCalledWith('social?tab=friendRequests');
+  });
+
+  it('opens Home, where the invite card is, for a session-invite push', async () => {
+    // kiroku-api sends `session_invite` with `path: home` and the session id
+    // in `data`; the card on Home lists the invite.
+    expect(
+      PushNotificationActions.getNotificationRoute({
+        path: 'home',
+        type: 'session_invite',
+      }),
+    ).toBe(ROUTES.HOME);
+    PushNotificationActions.openNotification({
+      path: 'home',
+      type: 'session_invite',
+    });
+    await flushPromises();
+    expect(mockedNavigate).toHaveBeenCalledWith(ROUTES.HOME);
   });
 
   it('navigates to any other deep link as-is', async () => {

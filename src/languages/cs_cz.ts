@@ -29,6 +29,7 @@ import type {
   FriendRequestsCountParams,
   InviteDisplayNameParams,
   InviteLinkParams,
+  SessionInviteFromParams,
   FriendCountParams,
   LastSessionSummaryParams,
   OnboardingStepCounterParams,
@@ -833,6 +834,10 @@ export default {
       label: 'Žádosti o přátelství',
       description:
         'Když vám někdo pošle žádost o přátelství nebo přijme tu vaši.',
+    },
+    sessionInvites: {
+      label: 'Pozvánky do relací',
+      description: 'Když vás přítel pozve do relace.',
     },
     blockedBySystem: 'Oznámení pro Kiroku máte vypnutá v nastavení telefonu.',
     openSettings: 'Otevřít nastavení',
@@ -1672,7 +1677,56 @@ export default {
     deleted: ({sessionName}: SessionNameParams) => `Smazáno: ${sessionName}`,
   },
   // Shared sessions (Sessions v2 W6a). Filled by the friend invites piece (P3).
-  sharedSessionInvites: {},
+  sharedSessionInvites: {
+    picker: {
+      title: 'Pozvat přátele',
+      search: 'Hledat mezi přáteli',
+      friendList: 'Vaši přátelé',
+      select: ({displayName}: InviteDisplayNameParams) =>
+        `Pozvat: ${displayName}`,
+      inSession: 'V relaci',
+      invited: 'Pozvánka odeslána',
+      alreadyInvited: 'Už má pozvánku',
+      unable: 'Nelze pozvat',
+      send: ({friendCount}: FriendCountParams) =>
+        friendCount > 0
+          ? `Pozvat ${friendCount} ${pluralizeCzech('přítele', 'přátele', 'přátel', friendCount)}`
+          : 'Pozvat přátele',
+      sent: ({count}: EntryCountParams) =>
+        `${count} ${pluralizeCzech('pozvánka odeslána', 'pozvánky odeslány', 'pozvánek odesláno', count)}`,
+      done: 'Hotovo',
+      roomLeft: ({count}: EntryCountParams) =>
+        `V relaci je místo ještě pro ${count} ${pluralizeCzech('osobu', 'osoby', 'osob', count)}.`,
+      full: 'Relace je plná.',
+      onlyHost: 'Do této relace může zvát jen hostinský.',
+      error: {
+        conflict: 'Relace je plná nebo už skončila.',
+        unable: 'Do této relace nemůžete zvát.',
+        rateLimited:
+          'Příliš mnoho pozvánek najednou. Chvíli počkejte a zkuste to znovu.',
+        offline: 'Jste offline. Připojte se a zkuste to znovu.',
+        generic: 'Pozvánky se nepodařilo odeslat. Zkuste to znovu.',
+      },
+    },
+    homeCard: {
+      invitedYou: ({displayName}: InviteDisplayNameParams) =>
+        `${displayName} vás zve`,
+      someoneInvitedYou: 'Někdo vás zve',
+      someone: 'Někdo',
+      count: ({count}: EntryCountParams) =>
+        `${count} ${pluralizeCzech('pozvánka do relace', 'pozvánky do relací', 'pozvánek do relací', count)}`,
+      join: 'Připojit se',
+      inviteA11y: ({displayName, sessionName}: SessionInviteFromParams) =>
+        `${displayName} vás zve do relace ${sessionName}`,
+      joinA11y: ({sessionName}: SessionNameParams) =>
+        `Připojit se k relaci ${sessionName}`,
+      declineA11y: ({sessionName}: SessionNameParams) =>
+        `Odmítnout pozvánku do relace ${sessionName}`,
+      showInvites: 'Zobrazit pozvánky',
+      hideInvites: 'Skrýt pozvánky',
+      declineFailed: 'Pozvánku se nepodařilo odmítnout. Zkuste to znovu.',
+    },
+  },
   homeScreen: {
     startingSession: 'Spouštím novou relaci…',
     welcomeToKiroku: 'Vítejte v Kiroku!',
