@@ -39,7 +39,11 @@ import type {
   SessionPatch,
 } from '@libs/SessionOpBuilders';
 import {getDefaultSessionVisibility} from '@libs/SessionVisibility';
-import {isSessionAdmin, isSharedSession} from '@libs/SharedSessionUtils';
+import {
+  isSessionAdmin,
+  isSharedSession,
+  isSharedSessionsEnabled,
+} from '@libs/SharedSessionUtils';
 import * as SessionWindow from '@libs/SessionWindow';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
@@ -85,6 +89,7 @@ Onyx.connect({
     // copy would let it re-emit the session as ongoing after the finalize.
     ongoingSessionData = value ?? undefined;
     maybeResumeLiveSessionPersist();
+    clearLiveBufferOfClosedSharedSession();
   },
 });
 
@@ -156,6 +161,7 @@ Onyx.connect({
   callback: value => {
     sessionWriteAcksLoaded = true;
     sessionWriteAcks = value ?? undefined;
+    clearLiveBufferOfClosedSharedSession();
   },
 });
 
@@ -263,8 +269,44 @@ Onyx.connect({
   waitForCollectionCallback: true,
   callback: value => {
     sharedSessions = value ?? undefined;
+    clearLiveBufferOfClosedSharedSession();
   },
 });
+
+/**
+ * Empty the live buffer once its shared session has been closed by the admin
+ * or the stale-session sweep. The shared document says so first: the member's
+ * own slice follows, but a snapshot older than the member's last op is held
+ * back (`syncLocalLiveSessionData`), and the buffer must not wait for the
+ * next full one. The live screen then takes its closed-elsewhere path
+ * (Kiroku#1934). The server takes late drinks for 12 hours after the close.
+ */
+function clearLiveBufferOfClosedSharedSession(): void {
+  const live = ongoingSessionData;
+  if (
+    !live?.id ||
+    !live.ongoing ||
+    !sessionWriteAcksLoaded ||
+    !isSharedSessionsEnabled()
+  ) {
+    return;
+  }
+  const shared =
+    sharedSessions?.[`${ONYXKEYS.COLLECTION.SHARED_SESSION}${live.id}`];
+  if (shared?.ongoing !== false) {
+    return;
+  }
+  // A drink still on its way keeps the buffer until the server has it: its
+  // rollback, should the server refuse it, writes to the buffer. The write's
+  // acknowledgement calls this again.
+  if (hasUnacknowledgedLocalEdits(live)) {
+    return;
+  }
+  Log.info('[DrinkingSession] The shared live session was closed', false, {
+    sessionId: live.id,
+  });
+  clearLiveBufferOf(live.id);
+}
 
 // The user's own preferences, for the visibility a new session starts with
 // (`withSchemaV2Meta`). Read when a session is created, outside React.

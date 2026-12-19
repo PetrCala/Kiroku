@@ -137,6 +137,11 @@ jest.mock('@components/Section', () => ({
   default: ({children}: {children?: React.ReactNode}) => children ?? null,
 }));
 const mockGallery = jest.fn<null, [SessionPhotoGalleryProps]>(() => null);
+// A shared session's people; this suite is about the summary's own route.
+jest.mock('@components/SharedSession/SharedSessionPeople', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@components/SessionPhotoGallery', () => ({
   __esModule: true,
   default: (props: SessionPhotoGalleryProps) => mockGallery(props),

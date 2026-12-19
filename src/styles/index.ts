@@ -1926,6 +1926,37 @@ const styles = (theme: ThemeColors) =>
       backgroundColor: theme.cardBG,
     },
 
+    // The same control once the session is shared: the members' faces,
+    // overlapping, and how many there are.
+    sessionPeopleButtonShared: {
+      paddingLeft: 6,
+      paddingRight: 10,
+      gap: 6,
+    },
+
+    sessionPeopleAvatars: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+
+    sessionPeopleAvatar: {
+      height: variables.avatarSizeSmaller,
+      width: variables.avatarSizeSmaller,
+      borderRadius: variables.avatarSizeSmaller / 2,
+      borderWidth: 2,
+      borderColor: theme.cardBG,
+    },
+
+    sessionPeopleAvatarOverlap: {
+      marginLeft: -8,
+    },
+
+    sessionPeopleCount: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      color: theme.heading,
+      fontSize: variables.fontSizeNormal,
+    },
+
     // A session's join code on the invite screen, big enough to read out
     // across a table. The space between its halves is part of the text.
     sessionJoinCode: {
@@ -2259,6 +2290,13 @@ const styles = (theme: ThemeColors) =>
     },
 
     // One drink in the session screen's list: when, what, and a way in.
+    // Whose drink a row of a shared session is, after the drink's name.
+    sessionDrinkRowAvatar: {
+      height: variables.avatarSizeSubscript,
+      width: variables.avatarSizeSubscript,
+      borderRadius: variables.avatarSizeSubscript / 2,
+    },
+
     sessionDrinkRow: {
       // The strip reserves this much for each row it can show, so a row must
       // not come out taller, also with the largest text size: hence the

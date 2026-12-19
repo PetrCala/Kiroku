@@ -1521,4 +1521,110 @@ describe('a shared session', () => {
     expect(mockXhr).not.toHaveBeenCalled();
     expect(await readBuffer()).toBeDefined();
   });
+
+  it('takes back a late drink the server refuses (422)', async () => {
+    await seedPromotedSession(OTHER_UID);
+    let refuse: (() => void) | undefined;
+    let isRefused = false;
+    mockXhr.mockImplementation((command: string) => {
+      if (command !== WRITE_COMMANDS.SESSION_OP) {
+        return okResponse();
+      }
+      // Answered on cue, so the drink shows first.
+      return new Promise((_resolve, reject) => {
+        refuse = () => {
+          isRefused = true;
+          reject(
+            Object.assign(new Error('Outside the session window'), {
+              status: '422',
+            }),
+          );
+        };
+      });
+    });
+
+    DS.updateDrinks(
+      SESSION_ID,
+      'wine',
+      1,
+      CONST.DRINKS.ACTIONS.ADD,
+      DRINKS_TO_UNITS,
+    );
+    await settle();
+    // What the live screen shows is the stored buffer, so that is what the
+    // refusal has to take the drink out of.
+    const shown = async () =>
+      Object.keys(
+        (await readOnyx<DrinkingSession>(ONYXKEYS.ONGOING_SESSION_DATA))
+          ?.entries ?? {},
+      ).sort();
+    expect(await shown()).toHaveLength(2);
+
+    await waitFor(() => !!refuse);
+    refuse?.();
+    await waitFor(() => isRefused && PersistedRequests.getAll().length === 0);
+    await settle();
+
+    expect(await shown()).toEqual(['e1']);
+    expect(sentOps()).toHaveLength(1);
+  });
+
+  it('empties the live buffer once the host closes the session', async () => {
+    mockFlags = {...mockFlags, SHARED_SESSIONS: true};
+    await seedPromotedSession(OTHER_UID);
+    expect(
+      await readOnyx<DrinkingSession>(ONYXKEYS.ONGOING_SESSION_DATA),
+    ).toMatchObject({id: SESSION_ID});
+
+    await Onyx.merge(SHARED_KEY as never, {ongoing: false} as never);
+    await settle();
+
+    expect(
+      await readOnyx<DrinkingSession>(ONYXKEYS.ONGOING_SESSION_DATA),
+    ).toBeUndefined();
+  });
+
+  it('keeps the live buffer while a drink of it is on its way', async () => {
+    mockFlags = {...mockFlags, SHARED_SESSIONS: true};
+    await seedPromotedSession(OTHER_UID);
+    let answer: (() => void) | undefined;
+    mockXhr.mockImplementation((command: string) => {
+      if (command !== WRITE_COMMANDS.SESSION_OP) {
+        return okResponse();
+      }
+      return new Promise(resolve => {
+        answer = () => resolve(okResponse());
+      });
+    });
+    DS.updateDrinks(
+      SESSION_ID,
+      'wine',
+      1,
+      CONST.DRINKS.ACTIONS.ADD,
+      DRINKS_TO_UNITS,
+    );
+    await settle();
+
+    await Onyx.merge(SHARED_KEY as never, {ongoing: false} as never);
+    await settle();
+    expect(
+      await readOnyx<DrinkingSession>(ONYXKEYS.ONGOING_SESSION_DATA),
+    ).toMatchObject({id: SESSION_ID});
+
+    answer?.();
+    await waitFor(() => PersistedRequests.getAll().length === 0);
+    await settle();
+    expect(
+      await readOnyx<DrinkingSession>(ONYXKEYS.ONGOING_SESSION_DATA),
+    ).toBeUndefined();
+  });
+
+  it('changes nothing while shared sessions are off', async () => {
+    await seedPromotedSession(OTHER_UID);
+    await Onyx.merge(SHARED_KEY as never, {ongoing: false} as never);
+    await settle();
+    expect(
+      await readOnyx<DrinkingSession>(ONYXKEYS.ONGOING_SESSION_DATA),
+    ).toMatchObject({id: SESSION_ID});
+  });
 });
