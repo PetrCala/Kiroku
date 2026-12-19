@@ -7,9 +7,11 @@ import {openHomeWithRemoteFlags} from '../fixtures/featureFlags';
 
 /**
  * Sessions v2 W1 (#1664): with the `SESSIONS_V2_SCHEMA` flag on, a new
- * session is written as schema 2 (a schema marker, a default name, friends
- * visibility) and its drinks as entries, and it still round-trips through
- * save, the summary and edit exactly like a legacy session. The flag ships
+ * session is written as schema 2 (a schema marker, friends visibility) and
+ * its drinks as entries, and it still round-trips through save, the summary
+ * and edit exactly like a legacy session. It carries no stored name: the
+ * default ("Friday evening") is worked out where the session is shown, and
+ * `name` holds only what the user typed (#1943). The flag ships
  * off, so the spec turns it on for this page load only through the dev hooks
  * and skips on builds without them. The dev backend's flag overrides are
  * cleared for the page, so the other flags keep the build's defaults.
@@ -53,7 +55,10 @@ test.describe('Sessions v2 schema flag', () => {
       window.kirokuE2E?.getOnyxValue('ongoingSessionData'),
     )) as OngoingSessionLike | undefined;
     expect(ongoing?.schema_version).toBe(2);
-    expect(ongoing?.name).toMatch(/\S+ \S+/);
+    // No stored name, yet the session reads as named: the header shows the
+    // generated default, a weekday and a part of the day.
+    expect(ongoing?.name).toBeUndefined();
+    await expect(session.nameHeading()).toHaveText(/\S+ \S+/);
     expect(ongoing?.visibility).toBe('friends');
     expect(ongoing?.drinks).toBeUndefined();
     const entries = Object.values(ongoing?.entries ?? {});
