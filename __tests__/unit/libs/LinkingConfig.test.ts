@@ -46,6 +46,36 @@ const ROUTE_CASES: RouteCase[] = [
     screen: SCREENS.ADD_FRIEND,
     params: {code: 'abcd234567'},
   },
+  // Shared sessions (Sessions v2 W6a): the join link is root level like the
+  // invite link above, the code entry and invite acceptance are signed-in root
+  // screens, and the invite sheet, friend picker and members live in the
+  // drinking session modal.
+  {
+    path: 's/K7QX2M',
+    screen: SCREENS.SHARED_SESSION_JOIN,
+    params: {code: 'K7QX2M'},
+  },
+  {path: 'join', screen: SCREENS.SHARED_SESSION_JOIN_CODE},
+  {
+    path: 'session-invite/abc',
+    screen: SCREENS.SHARED_SESSION_INVITE_ACCEPT,
+    params: {sessionId: 'abc'},
+  },
+  {
+    path: 'drinking-session/abc/invite',
+    screen: SCREENS.DRINKING_SESSION.INVITE,
+    params: {sessionId: 'abc'},
+  },
+  {
+    path: 'drinking-session/abc/invite-friends',
+    screen: SCREENS.DRINKING_SESSION.INVITE_FRIENDS,
+    params: {sessionId: 'abc'},
+  },
+  {
+    path: 'drinking-session/abc/members',
+    screen: SCREENS.DRINKING_SESSION.MEMBERS,
+    params: {sessionId: 'abc'},
+  },
   {path: 'social/add-friends', screen: SCREENS.SOCIAL.ADD_FRIENDS},
   {
     path: 'social/add-friends?tab=search',
