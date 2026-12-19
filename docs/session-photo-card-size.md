@@ -2,7 +2,7 @@
 
 A second, smaller file for each session photo, made for the feed card. The file uploaded today stays as it is and keeps serving the viewer.
 
-**Status: proposal.** It waits for Petr's pick of the size and format from the comparison page (P1 below). Nothing here is built.
+**Status: proposal, size picked.** Petr picked the size and format from the comparison page on 2026-12-19 (P1 below). Nothing here is built.
 
 This builds on the feed spec ([`session-feed.md`](./session-feed.md), §4.1 and §8.4).
 
@@ -35,18 +35,18 @@ What the photos are, from the 95 records behind those files: 78% are 3:4 portrai
 
 ## 2. Decisions
 
-| #   | Decision                  | Choice                                                                                                                                                                |
-| --- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| P1  | Size and format           | **Open, Petr's pick.** Recommended: W of 960 px, WebP, quality 80. The comparison page also offers 828 px (leaner) and 1080 px (the same pixels, only encoded again). |
-| P2  | Where the file is made    | **On the server, in `POST /v1/images/finalize`.** Not a second upload from the app (§6).                                                                              |
-| P3  | What a photo record gains | **An optional `card: {path, w, h}`.** Absent means there's no card file and the original is used. That fallback holds everywhere.                                     |
-| P4  | What the feed sends       | **`card` with a signed url of its own**, beside everything it sends today. `url` stays the original.                                                                  |
-| P5  | Which file a card loads   | **The app picks per photo**: the card file where it covers the frame well enough, the original where it doesn't.                                                      |
-| P6  | The viewer                | **Keeps the original.**                                                                                                                                               |
-| P7  | Older app builds          | **Nothing changes for them.** They don't know `card` and load the original as today.                                                                                  |
-| P8  | Photos that already exist | **A one-off backfill**, on dev first, in production only on Petr's go.                                                                                                |
+| #   | Decision                  | Choice                                                                                                                                                    |
+| --- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1  | Size and format           | **W of 960 px, WebP, quality 80** (Petr, 2026-12-19). The comparison page also offered 828 px (leaner) and 1080 px (the same pixels, only encoded again). |
+| P2  | Where the file is made    | **On the server, in `POST /v1/images/finalize`.** Not a second upload from the app (§6).                                                                  |
+| P3  | What a photo record gains | **An optional `card: {path, w, h}`.** Absent means there's no card file and the original is used. That fallback holds everywhere.                         |
+| P4  | What the feed sends       | **`card` with a signed url of its own**, beside everything it sends today. `url` stays the original.                                                      |
+| P5  | Which file a card loads   | **The app picks per photo**: the card file where it covers the frame well enough, the original where it doesn't.                                          |
+| P6  | The viewer                | **Keeps the original.**                                                                                                                                   |
+| P7  | Older app builds          | **Nothing changes for them.** They don't know `card` and load the original as today.                                                                      |
+| P8  | Photos that already exist | **A one-off backfill**, on dev first, in production only on Petr's go.                                                                                    |
 
-P1 is Petr's. P2 to P8 are proposals that stand unless he changes them.
+P1 is Petr's pick. P2 to P8 are proposals that stand unless he changes them.
 
 ---
 
@@ -65,7 +65,7 @@ What that saves, measured on the page's nine test photos (264 KB on average as t
 | Card file, WebP at quality 80 | Share of today's file | A typical photo  |
 | ----------------------------- | --------------------- | ---------------- |
 | 1080 px                       | 44%                   | about 123 KB     |
-| **960 px (recommended)**      | **36%**               | **about 102 KB** |
+| **960 px (picked)**           | **36%**               | **about 102 KB** |
 | 828 px                        | 30%                   | about 83 KB      |
 | 720 px (not advised)          | 25%                   | about 69 KB      |
 
