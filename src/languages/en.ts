@@ -1822,7 +1822,36 @@ export default {
     },
   },
   // Shared sessions (Sessions v2 W6a). Filled by the live screen pieces (P2a, P2b).
-  sharedSessionLive: {},
+  sharedSessionLive: {
+    invite: 'Invite',
+    inviteLabel: 'Invite people to this session',
+    inviteScreen: {
+      title: 'Invite to session',
+      scanToJoin: 'Scan to join',
+      qrCodeLabel: 'QR code with the link to join this session',
+      codeLabel: 'Or type the code',
+      explain:
+        'Friends scan it with their phone camera. They can also type the code in Kiroku, on the Friends tab.',
+      shareLink: 'Share link',
+      shareMessage: ({link}: InviteLinkParams) =>
+        `Join my session on Kiroku: ${link}`,
+      linkCopied: 'Link copied',
+      inviteFriends: 'Invite friends',
+      resetCode: 'Reset code',
+      resetTitle: 'Reset the code?',
+      resetPrompt:
+        'The current code, link and QR code stop working. Everyone already in the session stays.',
+      resetConfirm: 'Reset',
+      offline: "You're offline. The code shows up here once you're back.",
+      tryAgain: 'Try again',
+      error: {
+        couldNotLoad: "Couldn't load the code.",
+        couldNotReset: "Couldn't reset the code. Please try again.",
+        ended: 'This session has ended, so nobody can join it now.',
+        notAllowed: 'Only the host can invite people to this session.',
+      },
+    },
+  },
   sessionTimesScreen: {
     title: 'Session times',
     prompt:

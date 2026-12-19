@@ -279,4 +279,42 @@ describe('SessionHeader', () => {
     );
     expect(screen.getByText('common.save')).toBeTruthy();
   });
+
+  // A shared session refuses a rename until W6b, and only its admin ends it.
+  it('shows a shared session name without a way to rename it', () => {
+    render(
+      <SessionHeader
+        sessionId="session-1"
+        session={liveSession()}
+        onBackPress={jest.fn()}
+        onFinishPress={jest.fn()}
+        isFinishDisabled={false}
+        canRename={false}
+      />,
+    );
+    expect(screen.getByTestId('session-name-heading').props.children).toBe(
+      'Bar crawl',
+    );
+    expect(screen.queryByTestId('session-name-button')).toBeNull();
+    expect(screen.queryByTestId('session-name-input')).toBeNull();
+  });
+
+  it('leaves out the end for someone who cannot end the session', () => {
+    const {Text} = jest.requireActual<{
+      Text: React.ComponentType<{testID?: string; children?: string}>;
+    }>('react-native');
+    render(
+      <SessionHeader
+        sessionId="session-1"
+        session={liveSession()}
+        onBackPress={jest.fn()}
+        onFinishPress={jest.fn()}
+        isFinishDisabled={false}
+        shouldShowFinish={false}
+        accessory={<Text testID="header-accessory">Invite</Text>}
+      />,
+    );
+    expect(screen.queryByTestId('session-finish-button')).toBeNull();
+    expect(screen.getByTestId('header-accessory')).toBeTruthy();
+  });
 });

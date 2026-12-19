@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import type {ReactNode} from 'react';
 import {Keyboard, View} from 'react-native';
 import type {
   NativeSyntheticEvent,
@@ -42,6 +43,22 @@ type SessionHeaderProps = {
 
   /** Whether the session can be ended or saved yet */
   isFinishDisabled: boolean;
+
+  /**
+   * Whether the name can be renamed in place. Not on a shared session, which
+   * keeps its name until W6b lets the admin change it.
+   */
+  canRename?: boolean;
+
+  /**
+   * Whether the action that ends or saves the session shows at all. A shared
+   * session's member who isn't its admin can't end it, so there is nothing to
+   * show them: they leave with Back.
+   */
+  shouldShowFinish?: boolean;
+
+  /** A small control before the finish action, such as Invite */
+  accessory?: ReactNode;
 };
 
 /**
@@ -65,6 +82,9 @@ function SessionHeader({
   onBackPress,
   onFinishPress,
   isFinishDisabled,
+  canRename = true,
+  shouldShowFinish = true,
+  accessory,
 }: SessionHeaderProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
@@ -171,7 +191,15 @@ function SessionHeader({
         </PressableWithoutFeedback>
       </Tooltip>
       <View style={styles.sessionHeaderTitle}>
-        {draftName === null ? (
+        {canRename ? null : (
+          <Text
+            style={[styles.headerText, styles.textLarge]}
+            numberOfLines={1}
+            testID="session-name-heading">
+            {displayName}
+          </Text>
+        )}
+        {canRename && draftName === null ? (
           <PressableWithFeedback
             accessibilityLabel={translate('sessionNameScreen.title')}
             accessibilityRole={CONST.ROLE.BUTTON}
@@ -191,7 +219,8 @@ function SessionHeader({
               height={variables.iconSizeExtraSmall}
             />
           </PressableWithFeedback>
-        ) : (
+        ) : null}
+        {canRename && draftName !== null ? (
           <RNTextInput
             // The wrapper only passes its handle to a callback ref.
             ref={(input: AnimatedTextInputRef | null) => {
@@ -210,7 +239,7 @@ function SessionHeader({
             style={styles.sessionNameInput}
             testID="session-name-input"
           />
-        )}
+        ) : null}
         {isNameRefused ? (
           <Text
             style={[styles.mutedTextLabel, styles.textDanger]}
@@ -222,24 +251,27 @@ function SessionHeader({
           startedLine
         )}
       </View>
+      {accessory}
       {/* Saving a past session is the step its edits wait for, so there the
           button takes the primary colour. */}
-      <Button
-        medium
-        success={!isLive}
-        isDisabled={isFinishDisabled}
-        text={translate(
-          isLive ? 'liveSessionScreen.endSession' : 'common.save',
-        )}
-        accessibilityLabel={translate(
-          isLive
-            ? 'liveSessionScreen.endSession'
-            : 'liveSessionScreen.saveSession',
-        )}
-        innerStyles={isLive ? styles.sessionEndButton : undefined}
-        onPress={onFinishPress}
-        testID="session-finish-button"
-      />
+      {shouldShowFinish ? (
+        <Button
+          medium
+          success={!isLive}
+          isDisabled={isFinishDisabled}
+          text={translate(
+            isLive ? 'liveSessionScreen.endSession' : 'common.save',
+          )}
+          accessibilityLabel={translate(
+            isLive
+              ? 'liveSessionScreen.endSession'
+              : 'liveSessionScreen.saveSession',
+          )}
+          innerStyles={isLive ? styles.sessionEndButton : undefined}
+          onPress={onFinishPress}
+          testID="session-finish-button"
+        />
+      ) : null}
     </View>
   );
 }
