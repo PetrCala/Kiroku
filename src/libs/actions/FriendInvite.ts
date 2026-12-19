@@ -3,8 +3,10 @@ import type {OnyxUpdate} from 'react-native-onyx';
 import * as API from '@libs/API';
 import {SIDE_EFFECT_REQUEST_COMMANDS} from '@libs/API/types';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
+import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {InvitePreview} from '@src/types/onyx';
+import type {PendingInviteKind} from '@src/types/onyx/PendingFriendInvite';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 
 /**
@@ -96,9 +98,16 @@ async function redeemInvite(
   }
 }
 
-/** Remember a link opened while signed out, to reopen it after sign-in. */
-function stashPendingInvite(code: string) {
-  Onyx.set(ONYXKEYS.PENDING_FRIEND_INVITE, {code, createdAt: Date.now()});
+/**
+ * Remember a link opened while signed out, to reopen it after sign-in. A
+ * friend invite is stored without `kind`, as older builds stored it.
+ */
+function stashPendingInvite(code: string, kind?: PendingInviteKind) {
+  Onyx.set(ONYXKEYS.PENDING_FRIEND_INVITE, {
+    code,
+    createdAt: Date.now(),
+    ...(kind && kind !== CONST.FRIEND_INVITE.PENDING_KIND.FRIEND ? {kind} : {}),
+  });
 }
 
 function clearPendingInvite() {

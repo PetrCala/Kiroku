@@ -1,6 +1,7 @@
 import type {StackScreenProps} from '@react-navigation/stack';
 import React, {useCallback, useEffect, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
+import {useOnyx} from 'react-native-onyx';
 import showAlert from '@components/Alert';
 import Button from '@components/Button';
 import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
@@ -23,6 +24,7 @@ import type {PublicScreensParamList} from '@libs/Navigation/types';
 import * as FriendInvite from '@userActions/FriendInvite';
 import CONST from '@src/CONST';
 import type {TranslationPaths} from '@src/languages/types';
+import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type SCREENS from '@src/SCREENS';
 import type {InvitePreview} from '@src/types/onyx';
@@ -89,17 +91,24 @@ function AddFriendScreen({route}: AddFriendScreenProps) {
     loadPreview();
   }, [isOffline, preview, loadPreview]);
 
-  // Signed out: keep the code through sign-in. Signed in: we're here already.
+  // Signed out: keep the code through sign-in. Signed in: we're here already,
+  // so a pending friend invite is done with. A pending join link is not this
+  // screen's to clear: the guard still has to reopen it.
+  const [pendingInvite] = useOnyx(ONYXKEYS.PENDING_FRIEND_INVITE);
+  const isPendingSessionLink =
+    pendingInvite?.kind === CONST.FRIEND_INVITE.PENDING_KIND.SESSION;
   useEffect(() => {
     if (!code) {
       return;
     }
     if (currentUserID) {
-      FriendInvite.clearPendingInvite();
+      if (!isPendingSessionLink) {
+        FriendInvite.clearPendingInvite();
+      }
       return;
     }
     FriendInvite.stashPendingInvite(code);
-  }, [code, currentUserID]);
+  }, [code, currentUserID, isPendingSessionLink]);
 
   const retryLoad = () => {
     setLoadError(undefined);
