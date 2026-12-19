@@ -41,6 +41,75 @@ function getResponseUpdateID(response: Response): number | undefined {
   return Number.isFinite(lastUpdateID) ? lastUpdateID : undefined;
 }
 
+/** An update id out of a response field or a request param, if it is one. */
+function toUpdateID(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') {
+    return undefined;
+  }
+  const updateID = Number(value);
+  return Number.isInteger(updateID) && updateID >= 0 ? updateID : undefined;
+}
+
+/**
+ * The update a response's data starts after, for a response that carries
+ * updates from the user's log:
+ *
+ * - a write's answer names it (`previousUpdateID`): the update the write
+ *   published is the next one;
+ * - a replay of the log (`GET /v1/updates`, an incremental reconnect) starts
+ *   after the `updateIDFrom` it was asked for.
+ *
+ * `undefined` for a response that is neither. Together with `lastUpdateID`
+ * this is the range of updates whose data the response holds, which is stored
+ * with that data (`SessionWindow`).
+ */
+function getResponsePreviousUpdateID(
+  request: Request,
+  response: Response,
+): number | undefined {
+  const named = toUpdateID(response.previousUpdateID);
+  if (named !== undefined) {
+    return named;
+  }
+  const isLogReplay =
+    request.command === SIDE_EFFECT_REQUEST_COMMANDS.RECONNECT_APP ||
+    request.command === SIDE_EFFECT_REQUEST_COMMANDS.GET_MISSING_ONYX_MESSAGES;
+  return isLogReplay ? toUpdateID(request.data?.updateIDFrom) : undefined;
+}
+
+/**
+ * The same for a push. A push carries the one update it is stamped with, so
+ * its data starts after the update before that one, unless the push names an
+ * earlier one itself.
+ */
+function getPushPreviousUpdateID(
+  previousUpdateID: unknown,
+  lastUpdateID: unknown,
+): number | undefined {
+  const last = toUpdateID(lastUpdateID);
+  if (last === undefined || last === 0) {
+    return undefined;
+  }
+  const named = toUpdateID(previousUpdateID);
+  return named !== undefined && named > 0 && named < last ? named : last - 1;
+}
+
+/** `events` with `extra` applied in the same batch as the last event's data. */
+function withUpdatesAppended(
+  events: OnyxUpdateEvent[],
+  extra: OnyxUpdate[],
+): OnyxUpdateEvent[] {
+  const lastIndex = events.length - 1;
+  if (extra.length === 0 || lastIndex < 0) {
+    return events;
+  }
+  return events.map((event, index) =>
+    index === lastIndex && Array.isArray(event.data)
+      ? {...event, data: [...event.data, ...extra]}
+      : event,
+  );
+}
+
 /**
  * Fill in the placeholders a request's success data may carry for values only
  * known once the response arrives (`CONST.ONYX_UPDATE_TEMPLATE`). Requests are
@@ -77,6 +146,18 @@ function resolveResponseTemplates(
     update => ({...update, value: resolveValue(update.value)}) as OnyxUpdate,
   );
 }
+
+/** The update ids `apply` reads off before it applies a response. */
+type UpdateIDsAtApply = {
+  /** The last update the device had applied before this one */
+  appliedUpdateID: number;
+
+  /**
+   * The update the response's data starts after. `undefined` when the data is
+   * not applied as an update: it is skipped, or the response is not one.
+   */
+  previousUpdateID: number | undefined;
+};
 
 /**
  * The users whose whole sessions snapshot a response's onyxData replaces.
@@ -115,7 +196,11 @@ function getReplacedSnapshotUserIDs(onyxData: OnyxUpdate[]): string[] {
  * The response's onyxData, plus what the app records about the sessions in it,
  * in the same batch as the sessions themselves:
  *
- * - how far back the map now reaches (`SessionWindow.getLoadedFromUpdates`);
+ * - how far back the map now reaches, whether a full snapshot leaves the
+ *   sessions older than its window in place, and which updates the data
+ *   covers (`SessionWindow`). `appliedUpdateID` is the last update applied
+ *   BEFORE this response, and `previousUpdateID` the update the response's
+ *   data starts after, when its data is applied as an update;
  * - for a full snapshot, the server update it was taken at
  *   (`SESSIONS_SNAPSHOT_UPDATE_ID`). `DrinkingSession.syncLocalLiveSessionData`
  *   compares the stamp with the update that acknowledged its own writes, so a
@@ -125,17 +210,21 @@ function getReplacedSnapshotUserIDs(onyxData: OnyxUpdate[]): string[] {
 function withSessionsBookkeeping(
   request: Request,
   response: Response,
+  {appliedUpdateID, previousUpdateID}: UpdateIDsAtApply,
 ): OnyxUpdate[] | undefined {
   const onyxData = response.onyxData;
-  if (!onyxData) {
-    return onyxData;
-  }
-  const replacedUserIDs = getReplacedSnapshotUserIDs(onyxData);
-  const updates = [
-    ...onyxData,
-    ...SessionWindow.getLoadedFromUpdates(request, response, replacedUserIDs),
-  ];
+  const replacedUserIDs = getReplacedSnapshotUserIDs(onyxData ?? []);
   const lastUpdateID = getResponseUpdateID(response);
+  const updates = SessionWindow.withSessionsBookkeeping(request, response, {
+    replacedUserIDs,
+    lastUpdateID,
+    previousUpdateID,
+    appliedUpdateID,
+  });
+  if (!onyxData && updates.length === 0) {
+    // Nothing came back and there is nothing to record.
+    return undefined;
+  }
   if (replacedUserIDs.length > 0 && lastUpdateID !== undefined) {
     updates.push({
       onyxMethod: Onyx.METHOD.MERGE,
@@ -180,7 +269,11 @@ function getPendingWriteRebaseUpdates(onyxData: OnyxUpdate[]): OnyxUpdate[] {
   );
 }
 
-function applyHTTPSOnyxUpdates(request: Request, response: Response) {
+function applyHTTPSOnyxUpdates(
+  request: Request,
+  response: Response,
+  updateIDs: UpdateIDsAtApply,
+) {
   console.debug('[OnyxUpdateManager] Applying https update');
   // For most requests we can immediately update Onyx. For write requests we queue the updates and apply them after the sequential queue has flushed to prevent a replay effect in
   // the UI. See https://github.com/Expensify/App/issues/12775 for more info.
@@ -190,7 +283,11 @@ function applyHTTPSOnyxUpdates(request: Request, response: Response) {
     ? QueuedOnyxUpdates.queueOnyxUpdates
     : Onyx.update;
 
-  const bookkeptOnyxData = withSessionsBookkeeping(request, response);
+  const bookkeptOnyxData = withSessionsBookkeeping(
+    request,
+    response,
+    updateIDs,
+  );
   const rebaseUpdates =
     !isWrite && bookkeptOnyxData
       ? getPendingWriteRebaseUpdates(bookkeptOnyxData)
@@ -232,7 +329,11 @@ function applyHTTPSOnyxUpdates(request: Request, response: Response) {
     });
 }
 
-function applyPusherOnyxUpdates(updates: OnyxUpdateEvent[]) {
+function applyPusherOnyxUpdates(
+  events: OnyxUpdateEvent[],
+  storedRangeUpdates: OnyxUpdate[],
+) {
+  const updates = withUpdatesAppended(events, storedRangeUpdates);
   pusherEventsPromise = updates
     .reduce(
       (promise, update) =>
@@ -248,7 +349,11 @@ function applyPusherOnyxUpdates(updates: OnyxUpdateEvent[]) {
   return pusherEventsPromise;
 }
 
-function applyAirshipOnyxUpdates(updates: OnyxUpdateEvent[]) {
+function applyAirshipOnyxUpdates(
+  events: OnyxUpdateEvent[],
+  storedRangeUpdates: OnyxUpdate[],
+) {
+  const updates = withUpdatesAppended(events, storedRangeUpdates);
   airshipEventsPromise = airshipEventsPromise.then(() => {
     console.debug('[OnyxUpdateManager] Applying Airship updates');
   });
@@ -299,6 +404,7 @@ function apply({
 }: OnyxUpdatesFromServer): Promise<Response>;
 function apply({
   lastUpdateID,
+  previousUpdateID,
   type,
   request,
   response,
@@ -309,6 +415,9 @@ function apply({
     false,
     {command: request?.command},
   );
+  // Read before this update moves it: the sessions bookkeeping compares a
+  // snapshot's `lastUpdateID` with what the device had applied until now.
+  const appliedUpdateID = lastUpdateIDAppliedToClient ?? 0;
 
   // OpenApp and a full ReconnectApp (no `updateIDFrom`) return the authoritative
   // snapshot rather than an incremental delta, so their onyxData must be applied
@@ -346,7 +455,11 @@ function apply({
 
       // We use a spread here instead of delete because we don't want to change the response for other middlewares
       const {onyxData, ...responseWithoutOnyxData} = response;
-      return applyHTTPSOnyxUpdates(request, responseWithoutOnyxData);
+      // Its data is skipped, so it has no range of updates to record either.
+      return applyHTTPSOnyxUpdates(request, responseWithoutOnyxData, {
+        appliedUpdateID,
+        previousUpdateID: undefined,
+      });
     }
 
     return Promise.resolve();
@@ -362,13 +475,22 @@ function apply({
     );
   }
   if (type === CONST.ONYX_UPDATE_TYPES.HTTPS && request && response) {
-    return applyHTTPSOnyxUpdates(request, response);
+    return applyHTTPSOnyxUpdates(request, response, {
+      appliedUpdateID,
+      previousUpdateID: getResponsePreviousUpdateID(request, response),
+    });
   }
+  // A push is applied by its own handler, so the record of the updates it
+  // covers rides in with its data to land in the same batch.
+  const pushedRangeUpdates = SessionWindow.getStoredUpdateRangeUpdates(
+    getPushPreviousUpdateID(previousUpdateID, lastUpdateID),
+    toUpdateID(lastUpdateID),
+  );
   if (type === CONST.ONYX_UPDATE_TYPES.PUSHER && updates) {
-    return applyPusherOnyxUpdates(updates);
+    return applyPusherOnyxUpdates(updates, pushedRangeUpdates);
   }
   if (type === CONST.ONYX_UPDATE_TYPES.AIRSHIP && updates) {
-    return applyAirshipOnyxUpdates(updates);
+    return applyAirshipOnyxUpdates(updates, pushedRangeUpdates);
   }
 }
 
