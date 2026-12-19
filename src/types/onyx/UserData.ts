@@ -1,8 +1,10 @@
 import type {TupleToUnion} from 'type-fest';
 import type TIMEZONES from '@src/TIMEZONES';
 import type {Timestamp, UserID, UserList} from './OnyxCommon';
+import type {DrinkingSessionId} from './DrinkingSession';
 import type FriendRequestList from './FriendRequestList';
 import type Preferences from './Preferences';
+import type SessionInvite from './SessionInvite';
 import type UserStatus from './UserStatus';
 
 /** Selectable timezones */
@@ -119,6 +121,14 @@ type UserData = {
    * the user's own record.
    */
   invite_code?: string;
+
+  /**
+   * The signed-in user's pending invitations to shared sessions, keyed by
+   * session id. Server-written, and hydrated with the rest of `users/{uid}` on
+   * `app/open` and live after that. Only present on the user's own record, and
+   * ignored by the UI unless `SHARED_SESSIONS` is on.
+   */
+  session_invites?: Record<DrinkingSessionId, SessionInvite>;
 
   /**
    * The signed-in user's OWN outbound block list: a map of uids this user has

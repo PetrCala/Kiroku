@@ -189,10 +189,33 @@ type SessionMember = {
 
   /** Who invited the member */
   invited_by?: UserID;
+
+  /** When the member was invited (ms). Absent on a member who was not invited. */
+  invited_at?: Timestamp;
 };
 
 /** The members of a shared session, keyed by uid */
 type SessionMembers = Record<UserID, SessionMember>;
+
+/**
+ * What the server shows of a member to the other members: the public profile
+ * fields only (display name and avatar). `photo_url` is empty when there is
+ * none.
+ */
+type SessionMemberProfile = {
+  /** The member's display name */
+  display_name: string;
+
+  /** The member's avatar url */
+  photo_url: string;
+};
+
+/**
+ * The public profiles of a shared session's members, keyed by uid. `null`
+ * when the account has no profile any more (a deleted account), which the UI
+ * shows as a generic person.
+ */
+type SessionMemberProfiles = Record<UserID, SessionMemberProfile | null>;
 
 /**
  * The canonical shared session document at `shared_sessions/{sessionId}`
@@ -205,6 +228,19 @@ type SharedSession = SessionMeta & {
 
   /** Every entry of every member, tombstones included */
   entries?: SessionEntries;
+
+  /**
+   * The members' public profiles, so a member strip needs no extra reads.
+   * Sent with the whole session (`GET /v1/shared-sessions/:sessionId`).
+   */
+  member_profiles?: SessionMemberProfiles;
+
+  /**
+   * The session's join code, the `<code>` in `https://app.kiroku.cz/s/<code>`.
+   * Only sent to members who may invite, so absent for everyone else (and
+   * `null` once the session has ended and the code is gone).
+   */
+  join_code?: string | null;
 };
 
 /** A model for a drinking session */
@@ -343,6 +379,8 @@ export type {
   RemoveDrinksOptions,
   SessionJoinedVia,
   SessionMember,
+  SessionMemberProfile,
+  SessionMemberProfiles,
   SessionMemberRole,
   SessionMembers,
   SessionMemberStatus,

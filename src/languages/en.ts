@@ -646,6 +646,8 @@ export default {
       generic: 'Something went wrong. Please try again.',
     },
   },
+  // Shared sessions (Sessions v2 W6a). Filled by the join piece (P1a and P1b).
+  sharedSessionJoin: {},
   notFoundScreen: {
     title: 'Not Found',
   },
@@ -1577,6 +1579,8 @@ export default {
     // Stands beside "Undo" for a few seconds.
     deleted: ({sessionName}: SessionNameParams) => `${sessionName} deleted`,
   },
+  // Shared sessions (Sessions v2 W6a). Filled by the friend invites piece (P3).
+  sharedSessionInvites: {},
   homeScreen: {
     startingSession: 'Starting a new session...',
     welcomeToKiroku: 'Welcome to Kiroku!',
@@ -1754,6 +1758,8 @@ export default {
       web: 'Web',
     },
   },
+  // Shared sessions (Sessions v2 W6a). Filled by the live screen pieces (P2a, P2b).
+  sharedSessionLive: {},
   sessionTimesScreen: {
     title: 'Session times',
     prompt:

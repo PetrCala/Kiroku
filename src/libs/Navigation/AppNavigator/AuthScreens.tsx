@@ -51,6 +51,18 @@ const notFoundScreen = () =>
 const addFriendScreen = () =>
   require<ReactComponentModule>('@screens/Social/AddFriendScreen').default;
 
+const joinSharedSessionScreen = () =>
+  require<ReactComponentModule>('@screens/SharedSession/JoinSharedSessionScreen')
+    .default;
+
+const joinSessionCodeScreen = () =>
+  require<ReactComponentModule>('@screens/SharedSession/JoinSessionCodeScreen')
+    .default;
+
+const acceptSessionInviteScreen = () =>
+  require<ReactComponentModule>('@screens/SharedSession/AcceptSessionInviteScreen')
+    .default;
+
 // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
 const RootStack = createCustomStackNavigator();
 // We want to delay the re-rendering for components
@@ -207,6 +219,24 @@ function AuthScreensContent() {
           name={SCREENS.ADD_FRIEND}
           options={screenOptions.fullScreen}
           getComponent={addFriendScreen}
+        />
+        {/* Shared sessions (SHARED_SESSIONS). The join link is root level for
+            the same reason as `add/:code`: it also resolves in the public
+            stack. The code entry and invite acceptance are signed-in only. */}
+        <RootStack.Screen
+          name={SCREENS.SHARED_SESSION_JOIN}
+          options={screenOptions.fullScreen}
+          getComponent={joinSharedSessionScreen}
+        />
+        <RootStack.Screen
+          name={SCREENS.SHARED_SESSION_JOIN_CODE}
+          options={screenOptions.fullScreen}
+          getComponent={joinSessionCodeScreen}
+        />
+        <RootStack.Screen
+          name={SCREENS.SHARED_SESSION_INVITE_ACCEPT}
+          options={screenOptions.fullScreen}
+          getComponent={acceptSessionInviteScreen}
         />
         <RootStack.Screen
           name={NAVIGATORS.RIGHT_MODAL_NAVIGATOR}

@@ -111,6 +111,17 @@ type DrinkingSessionNavigatorParamList = {
     /** A friend's id opens their session read-only. Absent: the user's own. */
     ownerID?: UserID;
   };
+  // Shared sessions (SHARED_SESSIONS): the invite sheet with the QR code and
+  // the code, the friend picker, and the member list.
+  [SCREENS.DRINKING_SESSION.INVITE]: {
+    sessionId: DrinkingSessionId;
+  };
+  [SCREENS.DRINKING_SESSION.INVITE_FRIENDS]: {
+    sessionId: DrinkingSessionId;
+  };
+  [SCREENS.DRINKING_SESSION.MEMBERS]: {
+    sessionId: DrinkingSessionId;
+  };
 };
 
 // The Settings root is a bottom tab (see BottomTabNavigatorParamList); only the
@@ -231,6 +242,11 @@ type SharedScreensParamList = {
   [SCREENS.ADD_FRIEND]: {
     code: string;
   };
+  // Shared session join link target (`s/<code>`); signed-out visitors land
+  // here too.
+  [SCREENS.SHARED_SESSION_JOIN]: {
+    code: string;
+  };
   // [SCREENS.TRANSITION_BETWEEN_APPS]: {
   //     email?: string;
   //     accountID?: number;
@@ -262,6 +278,11 @@ type PublicScreensParamList = SharedScreensParamList & {
 type AuthScreensParamList = CentralPaneScreensParamList &
   SharedScreensParamList & {
     [SCREENS.NOT_FOUND]: undefined;
+    // Shared sessions: manual join-code entry, and accepting an invite.
+    [SCREENS.SHARED_SESSION_JOIN_CODE]: undefined;
+    [SCREENS.SHARED_SESSION_INVITE_ACCEPT]: {
+      sessionId: DrinkingSessionId;
+    };
     [NAVIGATORS.LEFT_MODAL_NAVIGATOR]: NavigatorScreenParams<LeftModalNavigatorParamList>;
     [NAVIGATORS.RIGHT_MODAL_NAVIGATOR]: NavigatorScreenParams<RightModalNavigatorParamList>;
     [NAVIGATORS.SESSIONS_CALENDAR_NAVIGATOR]: NavigatorScreenParams<SessionsCalendarNavigatorParamList>;

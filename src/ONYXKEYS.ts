@@ -317,6 +317,14 @@ const ONYXKEYS = {
      * `/user_session_locations/$uid/$sessionId`.
      */
     SESSION_LOCATIONS: 'sessionLocations_',
+    /**
+     * The whole shared session (everyone's entries), keyed by sessionId. The
+     * prefix is the one kiroku-api writes (`ONYXKEYS.SHARED_SESSIONS_COLLECTION`),
+     * so its `merge sharedSessions_<id>` updates land here untouched. A member's
+     * own slice stays in `CACHED_DRINKING_SESSIONS`. Ignored by the UI unless
+     * `SHARED_SESSIONS` is on.
+     */
+    SHARED_SESSION: 'sharedSessions_',
   },
 
   //   /** List of Form ids */
@@ -379,6 +387,7 @@ type OnyxCollectionValuesMapping = {
   [ONYXKEYS.COLLECTION.FEEDBACK]: OnyxTypes.Feedback;
   [ONYXKEYS.COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID]: number;
   [ONYXKEYS.COLLECTION.SESSION_LOCATIONS]: OnyxTypes.SessionLocations;
+  [ONYXKEYS.COLLECTION.SHARED_SESSION]: OnyxTypes.SharedSession;
 };
 
 type OnyxValuesMapping = {
