@@ -311,6 +311,24 @@ describe('SessionInviteScreen', () => {
     );
   });
 
+  it('copies nothing when the user closes a browser share sheet', async () => {
+    jest
+      .spyOn(Share, 'share')
+      .mockRejectedValue(
+        Object.assign(new Error('Share canceled'), {name: 'AbortError'}),
+      );
+    await renderScreen();
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('session-invite-share'));
+      await Promise.resolve();
+    });
+    expect(copyToClipboard).not.toHaveBeenCalled();
+    expect(screen.getByTestId('session-invite-share').props.children).toBe(
+      'sharedSessionLive.inviteScreen.shareLink',
+    );
+  });
+
   it('opens the friend invite', async () => {
     await renderScreen();
     fireEvent.press(screen.getByTestId('session-invite-friends'));
