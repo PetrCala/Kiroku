@@ -173,6 +173,22 @@ function ViewerPage({
               )}
             </View>
           )}
+          {!!photo.placeholder && (
+            <Image
+              // A smaller file of the same photo, drawn into the same box
+              // under it. The photo covers it once it has loaded, and it's
+              // never taken away, so nothing flashes or moves in between.
+              source={{
+                uri: photo.placeholder.url,
+                cacheKey: photo.placeholder.path,
+              }}
+              cachePolicy="memory-disk"
+              contentFit="contain"
+              style={StyleSheet.absoluteFill}
+              accessibilityIgnoresInvertColors
+              testID="session-photo-viewer-placeholder"
+            />
+          )}
           {!!photo.url && (
             <Image
               // The path outlives the url, so a photo seen once still shows

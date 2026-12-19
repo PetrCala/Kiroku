@@ -18,7 +18,8 @@ type FeedSessionEntry = Pick<
 
 /**
  * A photo as the feed carries it, with a signed url so a page of cards needs no
- * request each. The url expires; the record doesn't.
+ * request each, and another for its card-size file when it has one. The urls
+ * expire; the record doesn't.
  */
 type FeedSessionPhoto = Omit<SignedSessionPhoto, 'added_by'>;
 
