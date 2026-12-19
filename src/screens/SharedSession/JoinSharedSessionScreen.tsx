@@ -1,5 +1,6 @@
 import type {StackScreenProps} from '@react-navigation/stack';
-import React, {useEffect, useState} from 'react';
+import React, {useEffect} from 'react';
+import type {ReactNode} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import Button from '@components/Button';
@@ -9,13 +10,14 @@ import ScreenWrapper from '@components/ScreenWrapper';
 import ScrollView from '@components/ScrollView';
 import JoinSessionHeader from '@components/SharedSession/JoinSessionHeader';
 import JoinSessionPanel from '@components/SharedSession/JoinSessionPanel';
+import InviteAppDownloadButtons from '@components/Social/InviteAppDownloadButtons';
 import Text from '@components/Text';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLocalize from '@hooks/useLocalize';
-import useNetwork from '@hooks/useNetwork';
 import useOpenSessionWhenMember from '@hooks/useOpenSessionWhenMember';
 import useSharedSessionJoin from '@hooks/useSharedSessionJoin';
+import useSharedSessionPreview from '@hooks/useSharedSessionPreview';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
@@ -23,8 +25,7 @@ import type {PublicScreensParamList} from '@libs/Navigation/types';
 import {getDefaultSessionName} from '@libs/SessionName';
 import {findJoinedSessionForCode} from '@libs/SharedSessionJoinUtils';
 import {normalizeJoinCode} from '@libs/SharedSessionUtils';
-import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
-import * as SharedSession from '@userActions/SharedSession';
+import * as FriendInvite from '@userActions/FriendInvite';
 import type {SharedSessionErrorKind} from '@userActions/SharedSession';
 import {
   joinAndOpenSharedSession,
@@ -61,6 +62,144 @@ function getPreviewName(preview: SharedSessionPreview): string {
   });
 }
 
+/** The host's name, or `undefined` when their profile has none. */
+function getHostName(preview: SharedSessionPreview): string | undefined {
+  const name = preview.host.profile.display_name?.trim();
+  if (!name) {
+    return undefined;
+  }
+  return name;
+}
+
+type JoinLayoutProps = {
+  /** Where the header's back button goes */
+  onBack: () => void;
+
+  /** The screen's body, centred in a column */
+  children: ReactNode;
+};
+
+/** The Join screen's frame, the same in every state. */
+function JoinLayout({onBack, children}: JoinLayoutProps) {
+  const styles = useThemeStyles();
+  const {translate} = useLocalize();
+  return (
+    <ScreenWrapper testID={JoinSharedSessionScreen.displayName}>
+      <HeaderWithBackButton
+        title={translate('sharedSessionJoin.title')}
+        onBackButtonPress={onBack}
+        shouldAlignTitleStart
+      />
+      <ScrollView
+        contentContainerStyle={[
+          styles.flexGrow1,
+          styles.alignItemsCenter,
+          styles.p5,
+        ]}>
+        <View
+          style={[styles.w100, styles.alignItemsCenter, localStyles.content]}>
+          {children}
+        </View>
+      </ScrollView>
+    </ScreenWrapper>
+  );
+}
+
+/** A plain centred line of text. */
+function Message({text}: {text: string}) {
+  const styles = useThemeStyles();
+  return (
+    <Text style={[styles.textNormal, styles.textAlignCenter]}>{text}</Text>
+  );
+}
+
+type NotFoundProps = {
+  /** Offer typing a code instead, which only a signed-in user can */
+  canEnterCode: boolean;
+};
+
+/** A code that leads nowhere: a mistyped code, or a session that ended. */
+function NotFound({canEnterCode}: NotFoundProps) {
+  const styles = useThemeStyles();
+  const {translate} = useLocalize();
+  return (
+    <View
+      style={[styles.w100, styles.alignItemsCenter]}
+      testID="shared-session-join-not-found">
+      <Text style={[styles.headerText, styles.textAlignCenter, styles.mb3]}>
+        {translate('sharedSessionJoin.notFoundTitle')}
+      </Text>
+      <Message text={translate('sharedSessionJoin.notFound')} />
+      {canEnterCode ? (
+        <Button
+          success
+          large
+          text={translate('sharedSessionJoin.enterCode')}
+          onPress={() => Navigation.navigate(ROUTES.SHARED_SESSION_JOIN_CODE)}
+          style={[styles.w100, styles.mt5]}
+          testID="shared-session-join-enter-code"
+        />
+      ) : null}
+    </View>
+  );
+}
+
+type PreviewStatusProps = {
+  /** The normalized code, if the link held one */
+  code: string | undefined;
+
+  /** Why loading failed, if it did */
+  loadError: SharedSessionErrorKind | undefined;
+
+  /** Whether the device is offline */
+  isOffline: boolean;
+
+  /** Load the preview again */
+  onRetry: () => void;
+
+  /** Offer typing a code on a dead one */
+  canEnterCode: boolean;
+};
+
+/** What the screen shows until the preview is in. */
+function PreviewStatus({
+  code,
+  loadError,
+  isOffline,
+  onRetry,
+  canEnterCode,
+}: PreviewStatusProps) {
+  const styles = useThemeStyles();
+  const {translate} = useLocalize();
+  if (!code || loadError === 'not_found') {
+    return <NotFound canEnterCode={canEnterCode} />;
+  }
+  if (isOffline) {
+    return <Message text={translate('common.thisFeatureRequiresInternet')} />;
+  }
+  if (loadError) {
+    return (
+      <>
+        <Message
+          text={translate(
+            loadError === 'rate_limited'
+              ? 'sharedSessionJoin.error.rateLimited'
+              : 'sharedSessionJoin.error.couldNotLoad',
+          )}
+        />
+        <Button
+          large
+          text={translate('sharedSessionJoin.tryAgain')}
+          onPress={onRetry}
+          style={[styles.w100, styles.mt5]}
+          testID="shared-session-join-retry"
+        />
+      </>
+    );
+  }
+  return <FlexibleLoadingIndicator />;
+}
+
 type SignedInJoinProps = {
   /** The code from the link, as it came */
   rawCode: string | undefined;
@@ -78,14 +217,11 @@ type SignedInJoinProps = {
 function SignedInJoin({rawCode, currentUserID}: SignedInJoinProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
-  const {isOffline} = useNetwork();
   const userData = useCurrentUserData();
   const [sharedSessions] = useOnyx(ONYXKEYS.COLLECTION.SHARED_SESSION);
+  const [pendingInvite] = useOnyx(ONYXKEYS.PENDING_FRIEND_INVITE);
   const code = normalizeJoinCode(rawCode);
-
-  const [preview, setPreview] = useState<SharedSessionPreview>();
-  const [loadError, setLoadError] = useState<SharedSessionErrorKind>();
-  const [loadAttempt, setLoadAttempt] = useState(0);
+  const {preview, loadError, isOffline, retry} = useSharedSessionPreview(code);
 
   const hostID = preview?.host.userID;
   const isHost = !!hostID && hostID === currentUserID;
@@ -102,31 +238,18 @@ function SignedInJoin({rawCode, currentUserID}: SignedInJoinProps) {
     isFriendsWithHost,
   });
 
-  // Runs on open, on a retry, and again when the connection comes back,
-  // until a preview has loaded.
+  // The link was opened signed out and the user is here now: the stash has
+  // done its job. A stash for another link stays for the guard.
+  const isPendingHere =
+    pendingInvite?.kind === CONST.FRIEND_INVITE.PENDING_KIND.SESSION &&
+    !!code &&
+    normalizeJoinCode(pendingInvite.code) === code;
   useEffect(() => {
-    if (!code || isOffline || preview) {
+    if (!isPendingHere) {
       return;
     }
-    let isCurrent = true;
-    SharedSession.getSharedSessionPreview(code)
-      .then(sessionPreview => {
-        if (!isCurrent) {
-          return;
-        }
-        setLoadError(undefined);
-        setPreview(sessionPreview);
-      })
-      .catch((error: unknown) => {
-        if (!isCurrent) {
-          return;
-        }
-        setLoadError(SharedSession.getSharedSessionErrorKind(error));
-      });
-    return () => {
-      isCurrent = false;
-    };
-  }, [code, isOffline, preview, loadAttempt]);
+    FriendInvite.clearPendingInvite();
+  }, [isPendingHere]);
 
   // Already in the session (its host, or a member this device knows of): open
   // it instead of asking again. A repeated join is a success that changes
@@ -143,58 +266,11 @@ function SignedInJoin({rawCode, currentUserID}: SignedInJoinProps) {
         : joinAndOpenSharedSession({code: code ?? ''}),
   );
 
-  const retryLoad = () => {
-    setLoadError(undefined);
-    setLoadAttempt(attempt => attempt + 1);
-  };
-
   const goBack = () => Navigation.goBack(ROUTES.HOME);
-
-  const renderMessage = (message: string) => (
-    <Text style={[styles.textNormal, styles.textAlignCenter]}>{message}</Text>
-  );
-
-  const renderNotFound = () => (
-    <View
-      style={[styles.w100, styles.alignItemsCenter]}
-      testID="shared-session-join-not-found">
-      <Text style={[styles.headerText, styles.textAlignCenter, styles.mb3]}>
-        {translate('sharedSessionJoin.notFoundTitle')}
-      </Text>
-      {renderMessage(translate('sharedSessionJoin.notFound'))}
-      <Button
-        success
-        large
-        text={translate('sharedSessionJoin.enterCode')}
-        onPress={() => Navigation.navigate(ROUTES.SHARED_SESSION_JOIN_CODE)}
-        style={[styles.w100, styles.mt5]}
-        testID="shared-session-join-enter-code"
-      />
-    </View>
-  );
-
-  const renderLoadError = () => (
-    <>
-      {renderMessage(
-        translate(
-          loadError === 'rate_limited'
-            ? 'sharedSessionJoin.error.rateLimited'
-            : 'sharedSessionJoin.error.couldNotLoad',
-        ),
-      )}
-      <Button
-        large
-        text={translate('sharedSessionJoin.tryAgain')}
-        onPress={retryLoad}
-        style={[styles.w100, styles.mt5]}
-        testID="shared-session-join-retry"
-      />
-    </>
-  );
 
   const renderPreview = (sessionPreview: SharedSessionPreview) => {
     if (flow.errorKind === 'not_found') {
-      return renderNotFound();
+      return <NotFound canEnterCode />;
     }
     if (isOpeningOwn) {
       return (
@@ -202,13 +278,13 @@ function SignedInJoin({rawCode, currentUserID}: SignedInJoinProps) {
           style={styles.alignItemsCenter}
           testID="shared-session-join-opening">
           <FlexibleLoadingIndicator />
-          {renderMessage(translate('sharedSessionJoin.opening'))}
+          <Message text={translate('sharedSessionJoin.opening')} />
         </View>
       );
     }
     const sessionName = getPreviewName(sessionPreview);
     // Without a name the panel says "the host" instead of "Unknown".
-    const hostName = sessionPreview.host.profile.display_name?.trim();
+    const hostName = getHostName(sessionPreview);
     return (
       <>
         <JoinSessionHeader
@@ -220,7 +296,7 @@ function SignedInJoin({rawCode, currentUserID}: SignedInJoinProps) {
           }
           lines={[
             translate('sharedSessionJoin.hostedBy', {
-              displayName: hostName || translate('common.unknown'),
+              displayName: hostName ?? translate('common.unknown'),
             }),
           ]}
           startTime={sessionPreview.start_time}
@@ -228,7 +304,7 @@ function SignedInJoin({rawCode, currentUserID}: SignedInJoinProps) {
         />
         <JoinSessionPanel
           flow={flow}
-          hostName={hostName || undefined}
+          hostName={hostName}
           secondaryText={translate('common.cancel')}
           onSecondaryPress={goBack}
           secondaryTestID="shared-session-join-cancel"
@@ -237,65 +313,152 @@ function SignedInJoin({rawCode, currentUserID}: SignedInJoinProps) {
     );
   };
 
-  const renderBody = () => {
+  return (
+    <JoinLayout onBack={goBack}>
+      {preview ? (
+        renderPreview(preview)
+      ) : (
+        <PreviewStatus
+          code={code}
+          loadError={loadError}
+          isOffline={isOffline}
+          onRetry={retry}
+          canEnterCode
+        />
+      )}
+    </JoinLayout>
+  );
+}
+
+type SignedOutJoinProps = {
+  /** The code from the link, as it came */
+  rawCode: string | undefined;
+};
+
+/**
+ * Joining by code, signed out (web visitors, and the app before sign-in): the
+ * session's public preview and "Sign in to join". The code is kept through
+ * sign-in and onboarding, and `PendingFriendInviteGuard` brings the user back
+ * here to join. On web the store buttons offer the app as well.
+ */
+function SignedOutJoin({rawCode}: SignedOutJoinProps) {
+  const styles = useThemeStyles();
+  const {translate} = useLocalize();
+  const code = normalizeJoinCode(rawCode);
+  const {preview, loadError, isOffline, retry} = useSharedSessionPreview(code);
+
+  useEffect(() => {
     if (!code) {
-      return renderNotFound();
+      return;
     }
-    if (preview) {
-      return renderPreview(preview);
-    }
-    if (isOffline) {
-      return renderMessage(translate('common.thisFeatureRequiresInternet'));
-    }
-    if (loadError === 'not_found') {
-      return renderNotFound();
-    }
-    if (loadError) {
-      return renderLoadError();
-    }
-    return <FlexibleLoadingIndicator />;
-  };
+    FriendInvite.stashPendingInvite(
+      code,
+      CONST.FRIEND_INVITE.PENDING_KIND.SESSION,
+    );
+  }, [code]);
+
+  const goBack = () => Navigation.goBack();
+
+  if (!preview) {
+    return (
+      <JoinLayout onBack={goBack}>
+        <PreviewStatus
+          code={code}
+          loadError={loadError}
+          isOffline={isOffline}
+          onRetry={retry}
+          canEnterCode={false}
+        />
+      </JoinLayout>
+    );
+  }
 
   return (
-    <ScreenWrapper testID={JoinSharedSessionScreen.displayName}>
-      <HeaderWithBackButton
-        title={translate('sharedSessionJoin.title')}
-        onBackButtonPress={goBack}
-        shouldAlignTitleStart
+    <JoinLayout onBack={goBack}>
+      <JoinSessionHeader
+        photoUrl={preview.host.profile.photo_url}
+        title={getPreviewName(preview)}
+        lines={[
+          translate('sharedSessionJoin.hostedBy', {
+            displayName: getHostName(preview) ?? translate('common.unknown'),
+          }),
+        ]}
+        startTime={preview.start_time}
+        memberCount={preview.member_count}
       />
-      <ScrollView
-        contentContainerStyle={[
-          styles.flexGrow1,
-          styles.alignItemsCenter,
-          styles.p5,
+      <Button
+        success
+        large
+        text={translate('sharedSessionJoin.signInToJoin')}
+        onPress={() => Navigation.navigate(ROUTES.AUTH)}
+        style={styles.w100}
+        testID="shared-session-join-sign-in"
+      />
+      <Text
+        style={[
+          styles.textLabelSupporting,
+          styles.textAlignCenter,
+          styles.mt2,
         ]}>
-        <View
-          style={[styles.w100, styles.alignItemsCenter, localStyles.content]}>
-          {renderBody()}
-        </View>
-      </ScrollView>
-    </ScreenWrapper>
+        {translate('sharedSessionJoin.signInHint')}
+      </Text>
+      <InviteAppDownloadButtons />
+    </JoinLayout>
+  );
+}
+
+type JoinUnavailableProps = {
+  /** Where the header's back button goes */
+  onBack: () => void;
+};
+
+/** With `SHARED_SESSIONS` off: say so, plainly, instead of a dead end. */
+function JoinUnavailable({onBack}: JoinUnavailableProps) {
+  const styles = useThemeStyles();
+  const {translate} = useLocalize();
+  return (
+    <JoinLayout onBack={onBack}>
+      <View
+        style={[styles.w100, styles.alignItemsCenter]}
+        testID="shared-session-join-unavailable">
+        <Text style={[styles.headerText, styles.textAlignCenter, styles.mb3]}>
+          {translate('sharedSessionJoin.unavailableTitle')}
+        </Text>
+        <Message text={translate('sharedSessionJoin.unavailable')} />
+      </View>
+    </JoinLayout>
   );
 }
 
 /**
  * Target of a shared session's join link (`s/<code>`, also what its QR code
- * encodes), registered in both root stacks. Behind `SHARED_SESSIONS`: with it
- * off the route shows the not-found view, as before.
+ * encodes), registered in both root stacks: signed in it joins, signed out it
+ * shows the preview and keeps the code through sign-in. Behind
+ * `SHARED_SESSIONS`: with it off, the link says joining isn't available yet.
  */
 function JoinSharedSessionScreen({route}: JoinSharedSessionScreenProps) {
   const isEnabled = useSharedSessionsEnabled();
   const {auth} = useFirebase();
   const currentUserID = auth?.currentUser?.uid;
-  if (!isEnabled || !currentUserID) {
-    return <NotFoundScreen />;
+  const rawCode = route.params?.code;
+  if (!isEnabled) {
+    return (
+      <JoinUnavailable
+        onBack={() =>
+          currentUserID ? Navigation.goBack(ROUTES.HOME) : Navigation.goBack()
+        }
+      />
+    );
+  }
+  // Keyed on the code: a second link opened over this screen only changes
+  // its params, and nothing from the first session may carry over.
+  if (!currentUserID) {
+    return <SignedOutJoin key={rawCode} rawCode={rawCode} />;
   }
   return (
-    // Keyed on the code: a second link opened over this screen only changes
-    // its params, and nothing from the first session may carry over.
     <SignedInJoin
-      key={route.params?.code}
-      rawCode={route.params?.code}
+      key={rawCode}
+      rawCode={rawCode}
       currentUserID={currentUserID}
     />
   );

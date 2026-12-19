@@ -10,6 +10,10 @@
           {
             "/": "/add/*",
             "comment": "Personal friend invite links"
+          },
+          {
+            "/": "/s/*",
+            "comment": "Shared session join links"
           }
         ]
       }

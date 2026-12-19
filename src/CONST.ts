@@ -382,6 +382,15 @@ const CONST = {
     LINK_BASE_URL: 'https://app.kiroku.cz/add/',
     /** How long a link opened while signed out waits for sign-in to finish. */
     PENDING_TTL_MS: 24 * 60 * 60 * 1000,
+    /**
+     * Which screen a link opened while signed out reopens after sign-in: a
+     * friend invite (`add/<code>`) or a shared session's join link
+     * (`s/<code>`). A stash without one is a friend invite.
+     */
+    PENDING_KIND: {
+      FRIEND: 'friend',
+      SESSION: 'session',
+    },
   },
 
   // Shared sessions (Sessions v2 W6a, RFC §7). Mirrors kiroku-api
