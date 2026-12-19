@@ -1761,6 +1761,26 @@ export default {
   sharedSessionLive: {
     invite: 'Pozvat',
     inviteLabel: 'Pozvat lidi do této relace',
+    members: 'Lidé v této relaci',
+    membersLabel: ({count}: EntryCountParams) => `Lidé v této relaci: ${count}`,
+    drinkOwner: {
+      you: 'Vy',
+      unclaimed: 'Zatím nikdo',
+      someone: 'Někdo',
+    },
+    membersScreen: {
+      title: 'Lidé',
+      inSession: ({count}: EntryCountParams) => `V relaci (${count})`,
+      invited: ({count}: EntryCountParams) => `Pozvaní (${count})`,
+      notAnswered: 'Zatím bez odpovědi',
+      host: 'Hostinský',
+      invite: 'Pozvat lidi',
+      offline: 'Jste offline. Lidé se tu ukážou, až budete zase online.',
+    },
+    summary: {
+      title: 'Všichni',
+      drinkCount: ({count}: EntryCountParams) => `Drinky: ${count}`,
+    },
     inviteScreen: {
       title: 'Pozvat do relace',
       scanToJoin: 'Naskenujte a připojte se',

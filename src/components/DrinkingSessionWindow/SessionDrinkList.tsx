@@ -10,10 +10,15 @@ import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {getSessionEntries} from '@libs/SessionEntries';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
+import {
+  getSessionDrinkOwner,
+  getSharedTimelineEntries,
+} from '@libs/SharedSessionTimeline';
 import variables from '@styles/variables';
 import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
-import type {DrinkingSession} from '@src/types/onyx';
+import type {DrinkingSession, SharedSession} from '@src/types/onyx';
+import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
 import DrinkSheet from './DrinkSheet';
 import SessionDrinkRow from './SessionDrinkRow';
@@ -46,6 +51,15 @@ type SessionDrinkListProps = {
 
   /** Put the removed drink back */
   onUndoRemove: (entry: SessionEntryWithId) => void;
+
+  /**
+   * The whole shared session, when the session is shared and this device
+   * holds it: everyone's drinks then show, each marked with who had it.
+   */
+  sharedSession?: SharedSession;
+
+  /** The signed-in user, whose drinks are the ones they can change */
+  userID?: UserID;
 };
 
 /**
@@ -70,6 +84,8 @@ function SessionDrinkList({
   onAllDrinksVisibilityChange,
   removedDrink,
   onUndoRemove,
+  sharedSession,
+  userID,
 }: SessionDrinkListProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
@@ -87,7 +103,20 @@ function SessionDrinkList({
     null,
   );
 
-  const entries = getSessionEntries(session);
+  // A shared session lists everyone's drinks; only the user's own can be
+  // opened or swiped away (RFC §5.1: the server takes edits from a drink's
+  // author or target).
+  const entries = sharedSession
+    ? getSharedTimelineEntries(session, sharedSession, userID)
+    : getSessionEntries(session);
+  const getOwner = (entry: SessionEntryWithId) =>
+    sharedSession
+      ? getSessionDrinkOwner(entry, sharedSession, userID)
+      : undefined;
+  const isOwnDrink = (entry: SessionEntryWithId) => {
+    const owner = getOwner(entry);
+    return !owner || owner.kind === 'self';
+  };
   const shownEntries = entries.slice(-visibleCount);
   const hasMore = entries.length > shownEntries.length;
   // What "All" counts is drinks, as the totals above it do: a row can stand
@@ -160,17 +189,25 @@ function SessionDrinkList({
             {translate('liveSessionScreen.drinksShowUpHere')}
           </Text>
         ) : (
-          shownEntries.map(entry => (
-            <SessionDrinkRow
-              key={entry.id}
-              entry={entry}
-              timezone={timezone}
-              onPress={() => setSheet({entryId: entry.id, isVisible: true})}
-              onRemove={() => removeDrink(entry)}
-              shouldFlash={entry.id === highlightedEntryId}
-              testID={`timeline-entry-${entry.id}`}
-            />
-          ))
+          shownEntries.map(entry => {
+            const isOwn = isOwnDrink(entry);
+            return (
+              <SessionDrinkRow
+                key={entry.id}
+                entry={entry}
+                timezone={timezone}
+                onPress={
+                  isOwn
+                    ? () => setSheet({entryId: entry.id, isVisible: true})
+                    : undefined
+                }
+                onRemove={isOwn ? () => removeDrink(entry) : undefined}
+                shouldFlash={entry.id === highlightedEntryId}
+                owner={getOwner(entry)}
+                testID={`timeline-entry-${entry.id}`}
+              />
+            );
+          })
         )}
       </View>
       <SessionDrinksSheet
@@ -186,6 +223,7 @@ function SessionDrinkList({
         removedDrink={removedDrink}
         onUndoRemove={onUndoRemove}
         onModalHide={openPendingDrink}
+        getOwner={sharedSession ? getOwner : undefined}
       />
       <DrinkSheet
         isVisible={sheet.isVisible ? !!sheetEntry : false}

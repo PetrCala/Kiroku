@@ -12,6 +12,7 @@ import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
+import type {SessionDrinkOwner} from '@libs/SharedSessionTimeline';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
 import CONST from '@src/CONST';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
@@ -48,6 +49,12 @@ type SessionDrinksSheetProps = {
 
   /** Called once the sheet has finished closing */
   onModalHide?: () => void;
+
+  /**
+   * Who had each drink, in a shared session. A drink that isn't the user's
+   * own is only shown: it can't be opened or swiped away.
+   */
+  getOwner?: (entry: SessionEntryWithId) => SessionDrinkOwner | undefined;
 };
 
 /**
@@ -69,6 +76,7 @@ function SessionDrinksSheet({
   removedDrink,
   onUndoRemove,
   onModalHide,
+  getOwner,
 }: SessionDrinksSheetProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
@@ -132,19 +140,28 @@ function SessionDrinksSheet({
               }
               listRef.current?.scrollToEnd({animated: false});
             }}>
-            {entries.map(entry => (
-              <SessionDrinkRow
-                key={entry.id}
-                entry={entry}
-                timezone={timezone}
-                onPress={() => onDrinkPress(entry)}
-                onRemove={() => {
-                  keepsPlaceRef.current = true;
-                  onDrinkRemove(entry);
-                }}
-                testID={`session-drinks-entry-${entry.id}`}
-              />
-            ))}
+            {entries.map(entry => {
+              const owner = getOwner?.(entry);
+              const isOwn = !owner || owner.kind === 'self';
+              return (
+                <SessionDrinkRow
+                  key={entry.id}
+                  entry={entry}
+                  timezone={timezone}
+                  onPress={isOwn ? () => onDrinkPress(entry) : undefined}
+                  onRemove={
+                    isOwn
+                      ? () => {
+                          keepsPlaceRef.current = true;
+                          onDrinkRemove(entry);
+                        }
+                      : undefined
+                  }
+                  owner={owner}
+                  testID={`session-drinks-entry-${entry.id}`}
+                />
+              );
+            })}
           </ScrollView>
           {/* The offer goes as the sheet does: the screen has it from then
               on. */}

@@ -54,6 +54,7 @@ import SessionMenu from '@components/SessionMenu';
 import MenuItem from '@components/MenuItem';
 import Section from '@components/Section';
 import SessionPhotoGallery from '@components/SessionPhotoGallery';
+import SharedSessionPeople from '@components/SharedSession/SharedSessionPeople';
 import type {TranslationPaths} from '@src/languages/types';
 import MenuItemGroup from '@components/MenuItemGroup';
 import Switch from '@components/Switch';
@@ -434,6 +435,10 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
                 viewerNumbers={viewerNumbers}
               />
             </Section>
+          ) : null}
+          {/* A shared session's other people, each with their drinks. */}
+          {isShared ? (
+            <SharedSessionPeople sessionId={sessionId} session={session} />
           ) : null}
           {/* What was drunk, per type, straight off the entries. One row per
               type: the counts line up in a column, so they can be compared,

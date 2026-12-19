@@ -1762,6 +1762,27 @@ export default {
   sharedSessionLive: {
     invite: 'Invite',
     inviteLabel: 'Invite people to this session',
+    members: 'People in this session',
+    membersLabel: ({count}: EntryCountParams) =>
+      `People in this session: ${count}`,
+    drinkOwner: {
+      you: 'You',
+      unclaimed: 'Nobody yet',
+      someone: 'Someone',
+    },
+    membersScreen: {
+      title: 'People',
+      inSession: ({count}: EntryCountParams) => `In the session (${count})`,
+      invited: ({count}: EntryCountParams) => `Invited (${count})`,
+      notAnswered: "Hasn't answered yet",
+      host: 'Host',
+      invite: 'Invite people',
+      offline: "You're offline. The people show up here once you're back.",
+    },
+    summary: {
+      title: 'Everyone',
+      drinkCount: ({count}: EntryCountParams) => `Drinks: ${count}`,
+    },
     inviteScreen: {
       title: 'Invite to session',
       scanToJoin: 'Scan to join',
