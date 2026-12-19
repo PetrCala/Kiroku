@@ -38,6 +38,7 @@ import Log from '@libs/Log';
 import DateUtils from '@libs/DateUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import useShouldShowCaptureUI from '@hooks/useShouldShowCaptureUI';
+import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
 import {getSessionDisplayName} from '@libs/SessionName';
 import ROUTES from '@src/ROUTES';
@@ -122,10 +123,14 @@ function DrinkingSessionWindow({
   const shouldShowCaptureUI = useShouldShowCaptureUI(session);
   // A shared session takes fewer changes than a solo one (no rename, no new
   // times, no photo changes, no delete), and only its admin ends it.
-  const {isShared, canEnd, canInvite} = useSharedSessionAccess(
+  const {isShared, sharedSession, canEnd, canInvite} = useSharedSessionAccess(
     sessionId,
     session,
   );
+  useOpenSharedSession(sessionId, isShared);
+  // Everyone's drinks and the members show once this device holds the whole
+  // shared session; until then the screen is the user's own slice.
+  const hasSharedDocument = isShared && !!sharedSession?.members;
   const sessionIsLive = session?.ongoing;
   const description = useSessionDescription(session);
   const deleteSessionWording = session.ongoing
@@ -389,8 +394,13 @@ function DrinkingSessionWindow({
           // session is the admin's.
           shouldShowFinish={!sessionIsLive || canEnd}
           accessory={
-            type === CONST.SESSION.TYPES.LIVE && canInvite && !isHeldCopy ? (
-              <SessionPeopleButton sessionId={sessionId} />
+            type === CONST.SESSION.TYPES.LIVE &&
+            !isHeldCopy &&
+            (hasSharedDocument || canInvite) ? (
+              <SessionPeopleButton
+                sessionId={sessionId}
+                sharedSession={hasSharedDocument ? sharedSession : undefined}
+              />
             ) : null
           }
         />
@@ -439,6 +449,8 @@ function DrinkingSessionWindow({
               onAllDrinksVisibilityChange={setIsAllDrinksVisible}
               removedDrink={removedDrink}
               onUndoRemove={restoreDrink}
+              sharedSession={hasSharedDocument ? sharedSession : undefined}
+              userID={user?.uid}
             />
             {/* The legacy bottom bar carried the offline notice; the screen
               opts out of the wrapper's own, so it has to keep one. */}

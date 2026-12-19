@@ -93,6 +93,20 @@ jest.mock('@hooks/useLocalize', () => ({
 
 // The parts of the screen that have nothing to do with a removal.
 jest.mock('@components/Icon', () => ({__esModule: true, default: () => null}));
+// The shared session reads and the people control are not what this test is
+// about; they reach the API stack and the avatar image.
+jest.mock('@hooks/useOpenSharedSession', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+jest.mock('@components/DrinkingSessionWindow/SessionPeopleButton', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@components/ProfileImage', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@components/Icon/KirokuIcons', () => ({__esModule: true}));
 jest.mock('@components/BottomActionBar', () => ({
   __esModule: true,

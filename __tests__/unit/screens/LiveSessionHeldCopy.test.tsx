@@ -253,6 +253,16 @@ jest.mock('@components/DrinkingSessionWindow/AddDrinkPanel', () => ({
   __esModule: true,
   default: () => null,
 }));
+// The header's people control reaches the shared session reads and the
+// avatar image; this screen test is about the held copy, not the people.
+jest.mock('@components/DrinkingSessionWindow/SessionPeopleButton', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@hooks/useOpenSharedSession', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
 jest.mock('@components/DrinkingSessionWindow/SessionDrinkList', () => ({
   __esModule: true,
   default: () => null,

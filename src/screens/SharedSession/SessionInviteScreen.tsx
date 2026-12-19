@@ -16,6 +16,7 @@ import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
+import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -23,7 +24,11 @@ import useWindowDimensions from '@hooks/useWindowDimensions';
 import Navigation from '@libs/Navigation/Navigation';
 import type {DrinkingSessionNavigatorParamList} from '@libs/Navigation/types';
 import {getSessionDisplayName} from '@libs/SessionName';
-import {getJoinLink, isSessionAdmin} from '@libs/SharedSessionUtils';
+import {
+  getJoinLink,
+  isSessionAdmin,
+  isSharedSession,
+} from '@libs/SharedSessionUtils';
 import {copyToClipboard} from '@libs/StringUtilsKiroku';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
 import variables from '@styles/variables';
@@ -133,6 +138,13 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
 
   const session =
     ongoingSession?.id === sessionId ? ongoingSession : storedSession;
+  // Opened again on a session that is already shared (after a reload, say),
+  // the code's answer patches only `join_code`. The whole session says who the
+  // host is, and with it whether the code can be reset here.
+  useOpenSharedSession(
+    sessionId,
+    isSharedSession(session) || !!sharedSession?.members,
+  );
   const hasEnded =
     sharedSession?.ongoing === false || fetchError === 'conflict';
   const errorMessageKey = fetchError ? FETCH_ERRORS[fetchError] : undefined;

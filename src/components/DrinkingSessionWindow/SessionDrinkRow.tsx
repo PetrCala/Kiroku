@@ -3,7 +3,9 @@ import {View} from 'react-native';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
+import ProfileImage from '@components/ProfileImage';
 import Text from '@components/Text';
+import type {LocaleContextProps} from '@components/LocaleContextProvider';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -13,6 +15,7 @@ import DrinkData from '@libs/DrinkData';
 import {getServingLabelParams} from '@libs/SessionCapture';
 import {getEntryServing, hasCustomServing} from '@libs/SessionEntries';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
+import type {SessionDrinkOwner} from '@libs/SharedSessionTimeline';
 import CONST from '@src/CONST';
 import type {TranslationPaths} from '@src/languages/types';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
@@ -29,8 +32,11 @@ type SessionDrinkRowProps = {
   /** The timezone the drink's time is shown in: the session's */
   timezone: SelectedTimezone;
 
-  /** Called when the row is tapped */
-  onPress: () => void;
+  /**
+   * Called when the row is tapped. A row without it, and without `onRemove`,
+   * only shows the drink: someone else's in a shared session.
+   */
+  onPress?: () => void;
 
   /**
    * Called once the row has been swiped away. A row without it cannot be
@@ -43,6 +49,9 @@ type SessionDrinkRowProps = {
 
   /** Test id of the row */
   testID: string;
+
+  /** Who had the drink, in a shared session. A solo session's rows have none. */
+  owner?: SessionDrinkOwner;
 };
 
 /**
@@ -69,6 +78,29 @@ function sourceLabelKey(
 }
 
 /**
+ * Who had the drink, as the row names it: "You", the member's name, or
+ * "Nobody yet" for an unclaimed drink. Nothing for a solo session's row.
+ */
+function getOwnerName(
+  owner: SessionDrinkOwner | undefined,
+  translate: LocaleContextProps['translate'],
+): string | null {
+  if (!owner) {
+    return null;
+  }
+  if (owner.kind === 'self') {
+    return translate('sharedSessionLive.drinkOwner.you');
+  }
+  if (owner.kind === 'unclaimed') {
+    return translate('sharedSessionLive.drinkOwner.unclaimed');
+  }
+  return (
+    owner.profile?.display_name ??
+    translate('sharedSessionLive.drinkOwner.someone')
+  );
+}
+
+/**
  * One drink of a session as a row: when it was, what it was, and a way into
  * the sheet with everything else about it.
  *
@@ -83,6 +115,7 @@ function SessionDrinkRow({
   onRemove,
   shouldFlash = false,
   testID,
+  owner,
 }: SessionDrinkRowProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
@@ -99,16 +132,22 @@ function SessionDrinkRow({
       : ROW_ICON_SIZE;
   // The serving is shown only when the drink names one of its own: the
   // default is what a reader already assumes.
+  const ownerName = getOwnerName(owner, translate);
   const details = [
+    ownerName,
     serving && hasCustomServing(entry)
       ? translate('liveSessionScreen.serving', getServingLabelParams(serving))
       : null,
     labelKey ? translate(labelKey) : null,
   ].filter((detail): detail is string => !!detail);
-  const accessibilityLabel = translate('liveSessionScreen.entryLabel', {
+  const entryLabel = translate('liveSessionScreen.entryLabel', {
     drink: drinkName,
     time,
   });
+  const accessibilityLabel = ownerName
+    ? `${entryLabel}, ${ownerName}`
+    : entryLabel;
+  const isReadOnly = !onPress && !onRemove;
 
   const content = (
     <>
@@ -141,16 +180,36 @@ function SessionDrinkRow({
           </Text>
         )}
       </View>
-      <Icon
-        src={KirokuIcons.ArrowRight}
-        fill={theme.icon}
-        width={CHEVRON_SIZE}
-        height={CHEVRON_SIZE}
-      />
+      {owner?.kind === 'member' ? (
+        <ProfileImage
+          photoUrl={owner.profile?.photo_url}
+          style={styles.sessionDrinkRowAvatar}
+        />
+      ) : null}
+      {isReadOnly ? null : (
+        <Icon
+          src={KirokuIcons.ArrowRight}
+          fill={theme.icon}
+          width={CHEVRON_SIZE}
+          height={CHEVRON_SIZE}
+        />
+      )}
     </>
   );
 
-  if (!onRemove) {
+  if (isReadOnly) {
+    return (
+      <View
+        accessible
+        accessibilityLabel={accessibilityLabel}
+        style={styles.sessionDrinkRow}
+        testID={testID}>
+        {content}
+      </View>
+    );
+  }
+
+  if (!onRemove || !onPress) {
     return (
       <PressableWithFeedback
         accessibilityLabel={accessibilityLabel}
