@@ -110,6 +110,9 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | alcohol adventures (tagline)   | **alkoholová dobrodružství** ("Mějte přehled o svých alkoholových dobrodružstvích") | alkoholové zážitky         |
 | share your drinks with friends | **sdílet s přáteli** ("Zapisujte své drinky a sdílejte je s přáteli")               |                            |
 | invite link (friend)           | **odkaz pro přidání do přátel** (short: "odkaz")                                    | pozvánkový odkaz           |
+| join (a shared session)        | **připojit se** (k relaci)                                                          | přidat se, vstoupit        |
+| host (of a shared session)     | **hostinský**, an adjective pun on hostitel ("Hostinský: Petr", "s hostinským")     | hostitel, pořadatel, admin |
+| invite (to a session)          | **pozvánka do relace** ("Petr vás zve do relace")                                   | pozvání, výzva             |
 | QR code                        | **QR kód**                                                                          |                            |
 | reset (an invite link)         | **vytvořit nový odkaz**                                                             | resetovat, obnovit         |
 | timeline (of a session)        | **časová osa**                                                                      | historie, průběh           |

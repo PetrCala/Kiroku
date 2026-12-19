@@ -1,5 +1,6 @@
 import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
+import JoinSessionEntry from '@components/SharedSession/JoinSessionEntry';
 import SearchWindow from '@components/Social/SearchWindow';
 import type {UserIDToNicknameMapping} from '@src/types/various/Search';
 import React, {useCallback, useState} from 'react';
@@ -118,6 +119,7 @@ function FriendListScreen() {
         onResetSearch={resetSearch}
         searchOnTextChange
       />
+      <JoinSessionEntry />
       <UserListComponent
         fullUserArray={friends}
         initialLoadSize={20}

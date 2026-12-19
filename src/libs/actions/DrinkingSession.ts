@@ -846,6 +846,70 @@ async function syncLocalLiveSessionData(
 }
 
 /**
+ * Send now a save of `sessionId` that is still waiting on its debounce, and
+ * say whether any write to the session is still on its way to the server.
+ *
+ * Joining a shared session calls this first (W6a, RFC decision 22), then lets
+ * the request queue deliver what is left (`SharedSessionJoin`). Moving the
+ * solo session in takes the drinks the server holds at that moment, so a
+ * drink still in the queue would be left behind and then refused against a
+ * session that is gone. Keeping it separate needs this less, but an op of the
+ * solo session that settles after the switch would roll back or rebase into
+ * the buffer, which by then holds the shared session.
+ */
+function sendPendingLiveSessionSave(sessionId: DrinkingSessionId): boolean {
+  if (ongoingSessionData?.id === sessionId && hasPendingLiveSessionPersist()) {
+    cancelLiveSessionPersist();
+    flushLiveSessionPersist();
+  }
+  return hasPendingSessionWrite(sessionId);
+}
+
+/**
+ * Make `session` the live buffer's session, in place of whatever it held.
+ * For a shared session the user has just joined (W6a): opening it is their
+ * own choice, unlike the sync rule above, which never switches the buffer to
+ * another session by itself. Everything here is so the next sync keeps it:
+ *
+ * - The module copy the sync reads is replaced at once, so a sync that runs
+ *   before the Onyx callback lands already sees the new session and neither
+ *   puts the old one back nor clears the buffer for the old one's sake.
+ * - With `acknowledgedUpdateID` (the server update the join was answered
+ *   at), the session's write ack is stamped, so a snapshot taken before the
+ *   join, such as an `app/open` still in flight, can't clear the buffer for
+ *   not listing the session yet. Every op on the session stamps it anyway.
+ * - The previous session's sync stamps are dropped, since they name that
+ *   session. Its writes stay in the queue and go out as usual (see
+ *   `sendPendingLiveSessionSave`); a save still on its debounce is sent first.
+ */
+async function adoptLiveSession(
+  session: DrinkingSession,
+  sessionId: DrinkingSessionId,
+  acknowledgedUpdateID?: number,
+): Promise<void> {
+  const previousId = ongoingSessionData?.id;
+  if (previousId && previousId !== sessionId) {
+    if (hasPendingLiveSessionPersist()) {
+      cancelLiveSessionPersist();
+      flushLiveSessionPersist();
+    }
+    clearLiveSessionSyncState();
+  }
+  if (
+    acknowledgedUpdateID !== undefined &&
+    acknowledgedUpdateID > (sessionWriteAcks?.[sessionId] ?? 0)
+  ) {
+    sessionWriteAcks = {...sessionWriteAcks, [sessionId]: acknowledgedUpdateID};
+    Onyx.merge(ONYXKEYS.SESSION_WRITE_ACKS, {
+      [sessionId]: acknowledgedUpdateID,
+    });
+  }
+  const buffered: DrinkingSession = {...session, id: sessionId};
+  ongoingSessionData = buffered;
+  await updateLocalData(ONYXKEYS.ONGOING_SESSION_DATA, buffered, sessionId);
+}
+
+/**
  * Whether new sessions are written as Sessions v2 (`schema_version: 2`,
  * `visibility`, drinks as `entries`). Behind a flag until the backfill has run
  * and the server accepts schema 2 (Kiroku#1664).
@@ -2372,6 +2436,7 @@ function readFullSessionHistory(userID: UserID): void {
 
 export {
   addSessionEntry,
+  adoptLiveSession,
   clearEditBuffer,
   clearLiveBufferOf,
   editSessionEntry,
@@ -2390,6 +2455,7 @@ export {
   resyncSessionAfterPhotoUpload,
   saveDrinkingSessionData,
   setIsCreatingNewSession,
+  sendPendingLiveSessionSave,
   startLiveDrinkingSession,
   syncLocalLiveSessionData,
   updateBlackout,
@@ -2403,4 +2469,5 @@ export {
   updateSessionDate,
   updateTimezone,
   getNewSessionToEdit,
+  hasPendingSessionWrite,
 };
