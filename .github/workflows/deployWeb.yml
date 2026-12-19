@@ -17,10 +17,15 @@ name: Deploy web
 #   by the maintainer (or manual dispatch        `pr-<number>` on the dev site,
 #   with a PR number)                            URL commented on the PR
 #
-# Auth: a single Google service-account JSON in the FIREBASE_SERVICE_ACCOUNT
-# secret, granted Firebase Hosting Admin on BOTH Firebase projects
-# (alcohol-tracker-db and dev-alcohol-tracker-db). The firebase CLI reads it via
-# GOOGLE_APPLICATION_CREDENTIALS.
+# Auth: no key. The deploy jobs sign in as the web-hosting-ci service account
+# (Firebase Hosting Admin on BOTH Firebase projects, alcohol-tracker-db and
+# dev-alcohol-tracker-db) through Workload Identity Federation, from the repo
+# Variables GCP_WIF_PROVIDER and GCP_WEB_HOSTING_SA. google-github-actions/auth
+# writes a short-lived credentials file and exports GOOGLE_APPLICATION_CREDENTIALS,
+# which the firebase CLI reads. Only the deploy jobs get id-token: write; the
+# builds run in jobs of their own and hand the site over as an artifact (see
+# the note above `jobs`). The CLI over WIF breaks on Node 22.23.0 and 24.17.0
+# (firebase-tools#10716); .nvmrc picks the Node, so keep it off those two.
 #
 # After the preview channel deploys, a `playwright` job runs the web smoke suite
 # (e2e/web) against the preview URL. It needs two repo secrets holding a
@@ -46,6 +51,11 @@ permissions:
   contents: read
   pull-requests: write
 
+env:
+  # The deploy jobs install exactly this version (13.x is what ran before), so
+  # it moves on purpose. Its own dependencies still resolve fresh on each run.
+  FIREBASE_TOOLS_VERSION: 13.35.1
+
 # Push deploys are keyed by branch, so a newer staging/production push
 # supersedes an in-flight one. PR runs are keyed by PR number AND label: every
 # label added to a PR fires its own `labeled` event, and adding the iOS, Android
@@ -58,13 +68,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deployLive:
-    name: Build and deploy web (live)
-    # Read by alertLiveFailure to word its post.
-    outputs:
-      live_check: ${{ steps.live_check.outcome }}
+  # Each path is a build job and a deploy job. id-token: write lets every step
+  # of its job ask GitHub for an OIDC token and trade it for web-hosting-ci, so
+  # it stays off the build jobs, which install every dependency and run their
+  # scripts. The deploy jobs run only checkout, download-artifact, setup-node,
+  # the auth action and firebase-tools (an exact version, installed with
+  # --ignore-scripts), never the app's dependencies.
+  buildLive:
+    name: Build web (live)
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      PROJECT: ${{ steps.target.outputs.PROJECT }}
+      HOST: ${{ steps.target.outputs.HOST }}
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -100,7 +118,7 @@ jobs:
         run: echo "${{ secrets.ADHOC_ENV_FILE }}" > .env.adhoc
 
       # .env.adhoc points at the same Firebase project (dev-alcohol-tracker-db)
-      # as .env.development, which the deployPreview job builds with this same
+      # as .env.development, which the buildPreview job builds with this same
       # bypass for the same reason: the E2E test account may lack
       # onboarding.completed_at, so without it OnboardingGuard redirects the
       # post-deploy Playwright run (webCanary.yml) into an
@@ -124,34 +142,90 @@ jobs:
         if: ${{ github.ref_name == 'staging' }}
         run: printf '%s' "$GITHUB_SHA" > dist/build-sha.txt
 
-      - name: Authenticate to Firebase
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+      - name: Upload the built site
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: web-live
+          path: dist
+          # dist/.well-known holds the app site association files.
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  deployLive:
+    name: Deploy web (live)
+    needs: [buildLive]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # firebase.json and .firebaserc, from the pushed commit.
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Download the built site
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: web-live
+          path: dist
+
+      # .nvmrc keeps firebase-tools off Node 22.23.0 and 24.17.0 (see the header).
+      - name: Setup Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Install firebase-tools without install scripts
+        run: npm install --prefix "$RUNNER_TEMP/firebase-tools" --ignore-scripts --no-audit --no-fund "firebase-tools@$FIREBASE_TOOLS_VERSION"
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_WEB_HOSTING_SA }}
 
       - name: Deploy to Firebase Hosting (live)
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
-        # bunx instead of npx: installing firebase-tools (~1600 packages) is
-        # several times faster through bun, and setupBun already put bun on
-        # the runner.
         run: |
-          bunx firebase-tools@13 deploy \
+          "$RUNNER_TEMP/firebase-tools/node_modules/.bin/firebase" deploy \
             --only hosting:app \
-            --project ${{ steps.target.outputs.PROJECT }} \
+            --project ${{ needs.buildLive.outputs.PROJECT }} \
             --non-interactive \
             --message "Deploy ${{ github.sha }} (${{ github.ref_name }})"
 
+  verifyLive:
+    name: Verify the live web deploy
+    needs: [buildLive, deployLive]
+    # Read by alertLiveFailure to word its post.
+    outputs:
+      live_check: ${{ steps.live_check.outcome }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Download the built site
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: web-live
+          path: dist
+
       - name: Verify the new build is live
         id: live_check
-        run: bash ./.github/scripts/verifyWebDeploy.sh "${{ steps.target.outputs.HOST }}"
+        run: bash ./.github/scripts/verifyWebDeploy.sh "${{ needs.buildLive.outputs.HOST }}"
 
   # A failed production deploy posts to the private #alerts channel. It is its
   # own job so that a deploy job that died at checkout still posts. Staging
   # deploys, PR previews and cancelled runs don't.
   alertLiveFailure:
     name: Alert on a failed production web deploy
-    needs: [deployLive]
+    needs: [buildLive, deployLive, verifyLive]
     if: ${{ failure() && github.ref == 'refs/heads/production' }}
     runs-on: ubuntu-latest
     permissions:
@@ -166,20 +240,24 @@ jobs:
         uses: ./.github/actions/composite/notifyDiscord
         with:
           severity: warning
-          title: ${{ needs.deployLive.outputs.live_check == 'failure' && 'Kiroku web build not live' || 'Kiroku web deploy failed' }}
+          title: ${{ needs.verifyLive.outputs.live_check == 'failure' && 'Kiroku web build not live' || 'Kiroku web deploy failed' }}
           body: >-
-            ${{ needs.deployLive.outputs.live_check == 'failure'
+            ${{ needs.verifyLive.outputs.live_check == 'failure'
             && 'The deploy succeeded, but app.kiroku.cz did not serve the new build.'
             || 'The production deploy did not finish. app.kiroku.cz may still serve the previous build.' }}
           url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           webhook-url: ${{ secrets.DISCORD_ALERTS_WEBHOOK_URL }}
 
-  deployPreview:
-    name: Build and deploy web preview channel
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.label.name == 'Ready To Build - Web' && github.event.sender.login == 'PetrCala') }}
+  buildPreview:
+    name: Build web preview
+    # Only the maintainer's label or a manual dispatch, and only for branches
+    # of this repository (dispatches are checked in the first step).
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.label.name == 'Ready To Build - Web' && github.event.sender.login == 'PetrCala' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
-      preview-url: ${{ steps.preview.outputs.URL }}
       head-sha: ${{ github.event.pull_request.head.sha || steps.ref.outputs.REF }}
     env:
       PULL_REQUEST_NUMBER: ${{ github.event.number || github.event.inputs.PULL_REQUEST_NUMBER }}
@@ -229,25 +307,95 @@ jobs:
       - name: Build web
         run: npm run build-web-dev
 
-      - name: Authenticate to Firebase
+      - name: Upload the built site
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: web-preview
+          path: dist
+          # dist/.well-known holds the app site association files.
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  deployPreview:
+    name: Deploy web preview channel
+    needs: [buildPreview]
+    # The same gate as buildPreview.
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.label.name == 'Ready To Build - Web' && github.event.sender.login == 'PetrCala' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+    outputs:
+      preview-url: ${{ steps.preview.outputs.URL }}
+      head-sha: ${{ needs.buildPreview.outputs.head-sha }}
+    env:
+      PULL_REQUEST_NUMBER: ${{ github.event.number || github.event.inputs.PULL_REQUEST_NUMBER }}
+    steps:
+      - name: Check the pull request is from this repository
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          IS_CROSS_REPOSITORY="$(gh pr view "$PULL_REQUEST_NUMBER" --repo "$GITHUB_REPOSITORY" --json isCrossRepository --jq '.isCrossRepository')"
+          if [[ "$IS_CROSS_REPOSITORY" != "false" ]]; then
+            echo "::error::Only pull requests from branches of this repository can be deployed."
+            exit 1
+          fi
+
+      # firebase.json and .firebaserc from the workflow's own commit (the merge
+      # commit of a labeled pull request, the dispatched branch otherwise), not
+      # from the pull request's head.
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Download the built site
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: web-preview
+          path: dist
+
+      # .nvmrc keeps firebase-tools off Node 22.23.0 and 24.17.0 (see the header).
+      - name: Setup Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Install firebase-tools without install scripts
+        run: npm install --prefix "$RUNNER_TEMP/firebase-tools" --ignore-scripts --no-audit --no-fund "firebase-tools@$FIREBASE_TOOLS_VERSION"
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_WEB_HOSTING_SA }}
 
       - name: Deploy preview channel
         id: preview
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
         run: |
           set -e
-          bunx firebase-tools@13 hosting:channel:deploy "pr-${PULL_REQUEST_NUMBER}" \
+          "$RUNNER_TEMP/firebase-tools/node_modules/.bin/firebase" hosting:channel:deploy "pr-${PULL_REQUEST_NUMBER}" \
             --only app \
             --project dev \
             --expires 7d \
-            --json > channel.json
-          URL="$(jq -r '.result | to_entries[0].value.url' channel.json)"
+            --json > "$RUNNER_TEMP/channel.json"
+          URL="$(jq -r '.result | to_entries[0].value.url' "$RUNNER_TEMP/channel.json")"
           echo "URL=$URL" >> "$GITHUB_OUTPUT"
 
+  commentPreview:
+    name: Comment the preview URL
+    needs: [deployPreview]
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    env:
+      PULL_REQUEST_NUMBER: ${{ github.event.number || github.event.inputs.PULL_REQUEST_NUMBER }}
+    steps:
       - name: Comment preview URL on the PR
         uses: actions-ecosystem/action-create-comment@2d454408d85bd2179062b5cdec3ca153dee48096 # main
         with:
@@ -256,7 +404,7 @@ jobs:
           body: |
             :globe_with_meridians: **Web preview deployed** for this PR.
 
-            ${{ steps.preview.outputs.URL }}
+            ${{ needs.deployPreview.outputs.preview-url }}
 
             _This is a dev build on a temporary Firebase Hosting channel (expires in 7 days). Re-apply the `Ready To Build - Web` label to refresh it._
 

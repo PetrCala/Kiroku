@@ -122,6 +122,12 @@ jobs:
   platformDeploy:
     name: Build and deploy native platforms
     needs: [prep, prepareRelease]
+    # The workflow's own grant plus id-token, which platformDeploy passes on to
+    # its Android job only (Google Play through Workload Identity Federation).
+    permissions:
+      contents: write
+      packages: read
+      id-token: write
     uses: ./.github/workflows/platformDeploy.yml
     with:
       APP_VERSION: ${{ needs.prep.outputs.APP_VERSION }}
