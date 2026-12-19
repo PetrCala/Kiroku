@@ -54,6 +54,7 @@ const mockedClear = jest.mocked(clearPendingInvite);
 
 const NOW = 1_800_000_000_000;
 const CODE = 'abcd234567';
+const JOIN_CODE = 'K7MP2Q';
 
 function setPending(pending: PendingFriendInvite | undefined) {
   mockedUseOnyx.mockReturnValue([
@@ -104,6 +105,82 @@ describe('PendingFriendInviteGuard', () => {
     expect(mockedNavigate).toHaveBeenCalledWith(
       ROUTES.ADD_FRIEND.getRoute(CODE),
     );
+  });
+
+  it('reopens the Join screen for a stashed session link', async () => {
+    setPending({
+      code: JOIN_CODE,
+      createdAt: NOW - 1000,
+      kind: CONST.FRIEND_INVITE.PENDING_KIND.SESSION,
+    });
+    setFlow({});
+    render(<PendingFriendInviteGuard />);
+    await settle();
+    expect(mockedClear).toHaveBeenCalled();
+    expect(mockedNavigate).toHaveBeenCalledWith(
+      ROUTES.SHARED_SESSION_JOIN.getRoute(JOIN_CODE),
+    );
+  });
+
+  it('reopens Add friend for a stash marked as a friend invite', async () => {
+    setPending({
+      code: CODE,
+      createdAt: NOW - 1000,
+      kind: CONST.FRIEND_INVITE.PENDING_KIND.FRIEND,
+    });
+    setFlow({});
+    render(<PendingFriendInviteGuard />);
+    await settle();
+    expect(mockedNavigate).toHaveBeenCalledWith(
+      ROUTES.ADD_FRIEND.getRoute(CODE),
+    );
+  });
+
+  it('reads a stash from an older build, which has no kind, as a friend invite', async () => {
+    // What a build before shared sessions wrote, as it is stored.
+    setPending(
+      JSON.parse(
+        JSON.stringify({code: CODE, createdAt: NOW - 1000}),
+      ) as PendingFriendInvite,
+    );
+    setFlow({});
+    render(<PendingFriendInviteGuard />);
+    await settle();
+    expect(mockedNavigate).toHaveBeenCalledWith(
+      ROUTES.ADD_FRIEND.getRoute(CODE),
+    );
+    expect(mockedNavigate).not.toHaveBeenCalledWith(
+      ROUTES.SHARED_SESSION_JOIN.getRoute(CODE),
+    );
+  });
+
+  it('only clears when the Join screen for the stashed code is already open', async () => {
+    setPending({
+      code: JOIN_CODE,
+      createdAt: NOW - 1000,
+      kind: CONST.FRIEND_INVITE.PENDING_KIND.SESSION,
+    });
+    setFlow({});
+    mockedGetActiveRoute.mockReturnValue(
+      `/${ROUTES.SHARED_SESSION_JOIN.getRoute(JOIN_CODE)}`,
+    );
+    render(<PendingFriendInviteGuard />);
+    await settle();
+    expect(mockedClear).toHaveBeenCalled();
+    expect(mockedNavigate).not.toHaveBeenCalled();
+  });
+
+  it('drops a stale session link without navigating', async () => {
+    setPending({
+      code: JOIN_CODE,
+      createdAt: NOW - CONST.FRIEND_INVITE.PENDING_TTL_MS - 1,
+      kind: CONST.FRIEND_INVITE.PENDING_KIND.SESSION,
+    });
+    setFlow({});
+    render(<PendingFriendInviteGuard />);
+    await settle();
+    expect(mockedClear).toHaveBeenCalled();
+    expect(mockedNavigate).not.toHaveBeenCalled();
   });
 
   it('does nothing without a stashed invite', async () => {

@@ -44,13 +44,14 @@
             <data  android:scheme="kiroku"/>
         </intent-filter>
 
-        <!-- Personal friend invite links, verified against
-             https://app.kiroku.cz/.well-known/assetlinks.json -->
+        <!-- Personal friend invite links and shared session join links,
+             verified against https://app.kiroku.cz/.well-known/assetlinks.json -->
         <intent-filter android:autoVerify="true">
             <action android:name="android.intent.action.VIEW"/>
             <category android:name="android.intent.category.DEFAULT"/>
             <category android:name="android.intent.category.BROWSABLE"/>
             <data android:scheme="https" android:host="app.kiroku.cz" android:pathPrefix="/add/"/>
+            <data android:scheme="https" android:host="app.kiroku.cz" android:pathPrefix="/s/"/>
         </intent-filter>
 
       </activity>
