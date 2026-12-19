@@ -61,7 +61,7 @@ jobs:
         run: |
           source "$RUNNER_TEMP/helpers.sh"
           timed install bun install --frozen-lockfile
-          cat "$OUT/install.stdout" "$OUT/install.stderr" | tail -40
+          cat "$OUT/install.stdout" "$OUT/install.stderr" | tail -n 40
 
       - name: Type check with all three tools
         run: |
@@ -75,7 +75,7 @@ jobs:
           rm -f tsconfig.tsbuildinfo
           timed tsgo node_modules/.bin/tsgo --noEmit --pretty false
           timed bun-check bun check --no-script --no-pretty --all
-          timed bun-check-timing bun check --no-script --no-pretty --all --timing
+          timed bun-check-timing bun check --no-script --no-pretty --all --timing --force
 
       - name: Upload raw outputs
         if: always()
@@ -130,7 +130,7 @@ jobs:
         run: |
           source "$RUNNER_TEMP/helpers.sh"
           timed install bun install --frozen-lockfile
-          tail -20 "$OUT/install.stdout" "$OUT/install.stderr"
+          tail -n 20 "$OUT/install.stdout"; tail -n 20 "$OUT/install.stderr"
           echo "prettier: $(node node_modules/prettier/bin/prettier.cjs --version)" >> "$OUT/versions.txt"
 
       - name: Check the whole tree, nothing written
@@ -229,7 +229,7 @@ jobs:
         run: |
           source "$RUNNER_TEMP/helpers.sh"
           timed install bun install --frozen-lockfile
-          tail -20 "$OUT/install.stdout" "$OUT/install.stderr"
+          tail -n 20 "$OUT/install.stdout"; tail -n 20 "$OUT/install.stderr"
           echo "eslint: $(node node_modules/eslint/bin/eslint.js --version)" >> "$OUT/versions.txt"
 
       - name: ESLint, the incumbent, with the flags CI uses
@@ -325,7 +325,7 @@ jobs:
         run: |
           source "$RUNNER_TEMP/helpers.sh"
           timed install bun install --frozen-lockfile
-          tail -20 "$OUT/install.stdout" "$OUT/install.stderr"
+          tail -n 20 "$OUT/install.stdout"; tail -n 20 "$OUT/install.stderr"
 
       - name: Jest, the whole suite in one run
         run: |
@@ -394,7 +394,7 @@ jobs:
         run: |
           source "$RUNNER_TEMP/helpers.sh"
           timed install bun install --frozen-lockfile
-          tail -20 "$OUT/install.stdout" "$OUT/install.stderr"
+          tail -n 20 "$OUT/install.stdout"; tail -n 20 "$OUT/install.stderr"
 
       - name: List the files Jest would run
         run: |
@@ -428,7 +428,7 @@ jobs:
             /usr/bin/time -f '%e %M' -o "$OUT/files/$n.time" timeout 180 env TZ=utc bun test $FLAGS "./$f" --reporter=junit --reporter-outfile="$OUT/files/$n.xml" > "$OUT/files/$n.out" 2>&1
             rc=$?
             set -e
-            printf '%s\t%s\t%s\t%s\n' "$n" "$rc" "$(tail -1 "$OUT/files/$n.time")" "$f" >> "$OUT/summary.tsv"
+            printf '%s\t%s\t%s\t%s\n' "$n" "$rc" "$(tail -n 1 "$OUT/files/$n.time")" "$f" >> "$OUT/summary.tsv"
           done < "$OUT/test-list.txt"
           awk -F'\t' '{c[$2]++} END {for (k in c) print "exit " k ": " c[k] " files"}' "$OUT/summary.tsv"
 
@@ -442,7 +442,7 @@ jobs:
           echo "$?" > "$OUT/whole.exit"
           set -e
           cat "$OUT/whole.exit"
-          tail -15 "$OUT/whole.stderr"
+          tail -n 15 "$OUT/whole.stderr"
 
       - name: Upload raw outputs
         if: always()
