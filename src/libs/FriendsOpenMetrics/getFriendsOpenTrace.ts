@@ -35,7 +35,7 @@ function isTime(value: number | undefined): value is number {
 }
 
 function isCount(value: number | undefined): value is number {
-  return value !== undefined && Number.isFinite(value);
+  return value !== undefined && Number.isFinite(value) && value >= 0;
 }
 
 /**

@@ -12,10 +12,14 @@ type FriendsOpenMark =
   | 'rows_committed'
   /** A batch read starts. Their count is `batch_reads`. */
   | 'request_start'
-  /** A batch read settles. */
+  /**
+   * A batch read settles. Ignored when no read of this open is still waiting,
+   * so a read left over from the previous open can't skew this one.
+   */
   | 'request_end'
   /**
-   * The first screenful of avatars reported loaded. Ends the open. Counts only
+   * The first screenful of avatars reported loaded. Ends the open, on the next
+   * tick so the same commit's other effects are stamped first. Counts only
    * after `rows_committed`: avatars have nothing to be measured from before.
    */
   | 'avatars_loaded';
@@ -71,7 +75,8 @@ type FriendsOpenMetrics = {
   /**
    * Record the running open as one `friends_open` Firebase Performance trace.
    * Once per open: the open also ends by itself on `avatars_loaded` and after a
-   * cap, so a trace always goes out. A web no-op. Never throws.
+   * cap, so a trace goes out for every open that showed placeholders or rows.
+   * One that showed neither is dropped. A web no-op. Never throws.
    */
   end: () => void;
 };

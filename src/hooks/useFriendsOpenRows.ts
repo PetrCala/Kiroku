@@ -25,8 +25,9 @@ type FriendsOpenRows = {
 /**
  * Stamps the running `friends_open` trace as the list reaches the screen: the
  * placeholders, the first real rows, and the first screenful of avatars.
- * Returns `settleAvatar`, which a row passes to its avatar for the first
- * screenful of rows.
+ * Returns `settleAvatar`, which the rows of the first screenful (those with an
+ * index under `FIRST_SCREEN_ROWS`) call with their user when the avatar has
+ * settled. It never changes, so handing it to rows adds no renders.
  *
  * The marks go out from an effect that runs whenever the screen comes into
  * focus, so a repeat open of a list that is already mounted (and whose rows and
@@ -82,19 +83,18 @@ function useFriendsOpenRows({
     }
   }, [isFocused, isLoading, hasRows, markAvatarsIfSettled]);
 
-  return {
-    settleAvatar: (userID: string, index: number) => {
-      if (index >= FIRST_SCREEN_ROWS) {
-        return undefined;
-      }
-      return () => {
-        const settled = settledRef.current ?? new Set<string>();
-        settled.add(userID);
-        settledRef.current = settled;
-        markAvatarsIfSettled();
-      };
+  const settleAvatar = useCallback(
+    (userID: string) => {
+      const settled = settledRef.current ?? new Set<string>();
+      settled.add(userID);
+      settledRef.current = settled;
+      markAvatarsIfSettled();
     },
-  };
+    [markAvatarsIfSettled],
+  );
+
+  return {settleAvatar};
 }
 
+export {FIRST_SCREEN_ROWS};
 export default useFriendsOpenRows;

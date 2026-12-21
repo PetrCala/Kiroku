@@ -142,7 +142,12 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
   if (friendIDs.length > 0 && !isLoading && !hasResolvedInitial) {
     setHasResolvedInitial(true);
   }
-  useFriendsOpenGate({isLoading, hasSavedList, isOffline});
+  const {traceRead} = useFriendsOpenGate({
+    isLoading,
+    hasSavedList,
+    isOffline,
+    friendCount: friendIDs.length,
+  });
 
   useFocusEffect(
     React.useCallback(() => {
@@ -165,10 +170,10 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
           setHasResolvedInitial(true);
         }
       }, CONST.TIMING.FRIENDS_COLD_SYNC_TIMEOUT);
-      FriendsOpenMetrics.mark('request_start');
+      const endRead = traceRead();
       Profile.fetchUsersData(ids)
         .finally(() => {
-          FriendsOpenMetrics.mark('request_end');
+          endRead();
           // Settling, success or failure, opens the gate: a failed read
           // degrades to whatever is saved. Data self-heals via the on-focus
           // and reconnect refreshes.
@@ -182,7 +187,7 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
         // rejection.
         .catch(() => undefined);
       return () => clearTimeout(timeoutID);
-    }, [friendKey]),
+    }, [friendKey, traceRead]),
   );
 
   return {profileList, userStatusList, isLoading};

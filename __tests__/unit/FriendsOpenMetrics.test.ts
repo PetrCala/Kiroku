@@ -18,10 +18,16 @@ jest.mock('@libs/Firebase/FirebasePerformance', () => ({
   },
 }));
 
-const mockNetInfoFetch = jest.fn<Promise<{type: string}>, []>();
+const mockAddEventListener = jest.fn<
+  () => void,
+  [(state: {type: string}) => void]
+>();
 jest.mock('@react-native-community/netinfo', () => ({
   __esModule: true,
-  default: {fetch: () => mockNetInfoFetch()},
+  default: {
+    addEventListener: (listener: (state: {type: string}) => void) =>
+      mockAddEventListener(listener),
+  },
 }));
 
 /** An open that went the long way: placeholders, one read, rows, avatars. */
@@ -132,6 +138,15 @@ describe('getFriendsOpenTrace', () => {
     );
   });
 
+  it('drops a negative count', () => {
+    const {metrics} = getFriendsOpenTrace({
+      ...FULL_OPEN,
+      details: {friends: -1, saved_list_age_min: -5},
+    });
+    expect(metrics).not.toHaveProperty('friends');
+    expect(metrics).not.toHaveProperty('saved_list_age_min');
+  });
+
   it('lets the screen overrule the open kind, and leaves unset attributes out', () => {
     const {attributes} = getFriendsOpenTrace({
       source: 'notification',
@@ -174,14 +189,17 @@ describe('FriendsOpenMetrics (native)', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     mockRecordTrace.mockClear();
-    mockNetInfoFetch.mockReset();
-    mockNetInfoFetch.mockResolvedValue({type: 'cellular'});
+    mockAddEventListener.mockReset();
+    // NetInfo hands a new listener the state it already holds.
+    mockAddEventListener.mockImplementation(listener => {
+      listener({type: 'cellular'});
+      return () => {};
+    });
   });
 
-  it('records one friends_open trace when the avatars load', async () => {
+  it('records one friends_open trace when the avatars load', () => {
     const metrics = load();
     metrics.start('tab');
-    await Promise.resolve();
     jest.advanceTimersByTime(40);
     metrics.mark('skeleton_committed');
     metrics.mark('request_start');
@@ -195,6 +213,7 @@ describe('FriendsOpenMetrics (native)', () => {
     });
     jest.advanceTimersByTime(200);
     metrics.mark('avatars_loaded');
+    jest.advanceTimersByTime(0);
 
     expect(mockRecordTrace).toHaveBeenCalledTimes(1);
     expect(lastTrace()).toEqual({
@@ -244,16 +263,30 @@ describe('FriendsOpenMetrics (native)', () => {
   it('ends when told to, for a blur', () => {
     const metrics = load();
     metrics.start('tab');
+    metrics.mark('skeleton_committed');
     metrics.end();
     expect(mockRecordTrace).toHaveBeenCalledTimes(1);
-    expect(lastTrace().metrics).toEqual({batch_reads: 0});
+    expect(lastTrace().metrics).toHaveProperty('tap_to_skeleton_ms');
+  });
+
+  it('sends nothing for an open that showed neither placeholders nor rows', () => {
+    const metrics = load();
+    // A tap whose navigation never happened, or an arrival on another tab.
+    metrics.start('tab');
+    metrics.mark('request_start');
+    metrics.end();
+    metrics.start('notification');
+    jest.advanceTimersByTime(60000);
+    expect(mockRecordTrace).not.toHaveBeenCalled();
   });
 
   it('counts a first open and then repeats', () => {
     const metrics = load();
     metrics.start('tab');
+    metrics.mark('rows_committed');
     metrics.end();
     metrics.start('tab');
+    metrics.mark('rows_committed');
     metrics.end();
     expect(mockRecordTrace.mock.calls.map(call => call[2].open)).toEqual([
       'first_in_run',
@@ -266,6 +299,7 @@ describe('FriendsOpenMetrics (native)', () => {
     metrics.start('tab');
     jest.advanceTimersByTime(30);
     metrics.start('deeplink');
+    metrics.mark('rows_committed');
     metrics.end();
     expect(mockRecordTrace).toHaveBeenCalledTimes(1);
     expect(lastTrace().attributes.source).toBe('tab');
@@ -293,6 +327,7 @@ describe('FriendsOpenMetrics (native)', () => {
   it('keeps an earlier attribute when a later call leaves it undefined', () => {
     const metrics = load();
     metrics.start('tab');
+    metrics.mark('rows_committed');
     metrics.setAttributes({released_by: 'saved_list', saved_list: 'yes'});
     metrics.setAttributes({released_by: undefined, friends: 2});
     metrics.end();
@@ -303,6 +338,7 @@ describe('FriendsOpenMetrics (native)', () => {
   it('keeps the first released_by, whatever follows', () => {
     const metrics = load();
     metrics.start('tab');
+    metrics.mark('rows_committed');
     metrics.setAttributes({released_by: 'saved_list'});
     metrics.setAttributes({released_by: 'fetch', saved_list: 'yes'});
     metrics.end();
@@ -314,24 +350,96 @@ describe('FriendsOpenMetrics (native)', () => {
     const metrics = load();
     metrics.start('tab');
     metrics.mark('avatars_loaded');
+    jest.advanceTimersByTime(0);
     expect(mockRecordTrace).not.toHaveBeenCalled();
     jest.advanceTimersByTime(100);
     metrics.mark('rows_committed');
     metrics.mark('avatars_loaded');
+    jest.advanceTimersByTime(0);
     expect(mockRecordTrace).toHaveBeenCalledTimes(1);
     expect(lastTrace().metrics.rows_to_avatars_ms).toBe(0);
   });
 
-  it('lets an open run out with no network answer', () => {
-    mockNetInfoFetch.mockReturnValue(new Promise(() => {}));
+  it('lets the rest of the commit land before an avatar mark ends the open', () => {
+    // A first open with no photos on the first screen: the list stamps its rows
+    // and its avatars, and only then do the screen above it stamp the read and
+    // what released the list, all in the one commit.
     const metrics = load();
     metrics.start('tab');
+    metrics.mark('rows_committed');
+    metrics.mark('avatars_loaded');
+    expect(mockRecordTrace).not.toHaveBeenCalled();
+    metrics.setAttributes({saved_list: 'yes', released_by: 'saved_list'});
+    metrics.mark('request_start');
+    jest.advanceTimersByTime(0);
+
+    expect(mockRecordTrace).toHaveBeenCalledTimes(1);
+    expect(lastTrace().metrics.batch_reads).toBe(1);
+    expect(lastTrace().attributes).toMatchObject({
+      saved_list: 'yes',
+      released_by: 'saved_list',
+    });
+  });
+
+  it('does not end a newer open on the avatars of an older one', () => {
+    const metrics = load();
+    metrics.start('tab');
+    metrics.mark('rows_committed');
+    metrics.mark('avatars_loaded');
+    metrics.end();
+    metrics.start('tab');
+    metrics.mark('rows_committed');
+    jest.advanceTimersByTime(0);
+    // The first open was recorded; the second is still running.
+    expect(mockRecordTrace).toHaveBeenCalledTimes(1);
+    metrics.end();
+    expect(mockRecordTrace).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores a request_end that has no read of this open waiting', () => {
+    const metrics = load();
+    metrics.start('tab');
+    // A read left over from the previous open settles first.
+    metrics.mark('request_end');
+    jest.advanceTimersByTime(50);
+    metrics.mark('request_start');
+    jest.advanceTimersByTime(100);
+    metrics.mark('request_end');
+    metrics.mark('rows_committed');
+    metrics.end();
+    expect(lastTrace().metrics).toMatchObject({
+      batch_reads: 1,
+      tap_to_request_ms: 50,
+      request_ms: 100,
+    });
+  });
+
+  it('reads the connection type NetInfo pushed, without asking for it', () => {
+    const metrics = load();
+    metrics.start('tab');
+    metrics.mark('rows_committed');
+    metrics.end();
+    expect(lastTrace().attributes.network).toBe('cellular');
+    expect(mockAddEventListener).toHaveBeenCalledTimes(1);
+
+    metrics.start('tab');
+    metrics.mark('rows_committed');
+    metrics.end();
+    // One listener for the app run, not one per open.
+    expect(mockAddEventListener).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the connection type out until NetInfo has pushed one', () => {
+    mockAddEventListener.mockImplementation(() => () => {});
+    const metrics = load();
+    metrics.start('tab');
+    metrics.mark('rows_committed');
     metrics.end();
     expect(lastTrace().attributes).not.toHaveProperty('network');
   });
 
   it('never throws, whatever fails underneath', () => {
-    mockNetInfoFetch.mockImplementation(() => {
+    mockAddEventListener.mockImplementation(() => {
       throw new Error('NetInfo is gone');
     });
     mockRecordTrace.mockImplementationOnce(() => {
@@ -350,6 +458,7 @@ describe('FriendsOpenMetrics (native)', () => {
     mockRecordTrace.mockRejectedValueOnce(new Error('rejected'));
     const metrics = load();
     metrics.start('tab');
+    metrics.mark('rows_committed');
     expect(() => metrics.end()).not.toThrow();
     await Promise.resolve();
   });
