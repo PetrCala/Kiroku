@@ -1,6 +1,7 @@
 import type {Page, Route} from '@playwright/test';
 import {test, expect} from '../fixtures/auth';
 import {openHomeOnLegacySessionWrites} from '../fixtures/featureFlags';
+import {ONYX_KEYS, readOnyx} from '../fixtures/reconnect';
 import {SessionPage} from '../pages/SessionPage';
 
 /**
@@ -22,10 +23,15 @@ import {SessionPage} from '../pages/SessionPage';
  * Every test starts a real live session on the test account and deletes
  * it again (awaiting the delete response) in a `finally`, whatever screen it
  * ends on.
+ *
+ * The tests that wait on the app's own timers (the retry backoff, the live
+ * flush cooldown, the reachability probe) run the page on Playwright's clock
+ * and move it forward rather than wait those timers out in real time.
  */
 
 const UPDATE_PATH = '**/v1/sessions/update';
 const DELETE_PATH = '/v1/sessions/delete';
+const HEALTHZ_PATH = '**/v1/healthz';
 
 // How long the whole retry backoff takes with the production tuning (10
 // retries, waits doubling from ~100 ms to the 10 s cap): about 35 s. A write
@@ -145,6 +151,92 @@ async function startSession(page: Page, session: SessionPage): Promise<string> {
   return session.currentSessionId();
 }
 
+// One step of `advanceClock`: how far the page's clock jumps, and how much real
+// time the page then gets. At most ten times real speed, a request in flight
+// would need over a second of real time to run into one of the app's own
+// timeouts on it (10 s and up, the probe's aside: see
+// `startSessionOnTestClock`).
+const CLOCK_STEP_MS = 1_000;
+const CLOCK_STEP_PAUSE_MS = 100;
+
+/**
+ * Move the page's clock `ms` forward, a step at a time, so every timer due on
+ * the way fires and a request it sends has real time to be answered before
+ * the next jump. The page must be on Playwright's clock
+ * (`startSessionOnTestClock`).
+ */
+async function advanceClock(page: Page, ms: number): Promise<void> {
+  for (let advanced = 0; advanced < ms; advanced += CLOCK_STEP_MS) {
+    await page.clock.fastForward(Math.min(CLOCK_STEP_MS, ms - advanced));
+    await page.waitForTimeout(CLOCK_STEP_PAUSE_MS);
+  }
+}
+
+/**
+ * `advanceClock` until `condition` holds. Fails once `maxMs` of page time has
+ * gone by without it.
+ */
+async function advanceClockUntil(
+  page: Page,
+  condition: () => boolean | Promise<boolean>,
+  maxMs: number,
+  describeState: () => string,
+): Promise<void> {
+  let advanced = 0;
+  while (!(await condition())) {
+    if (advanced >= maxMs) {
+      throw new Error(
+        `Still waiting after ${advanced / 1000} s of page time: ${describeState()}`,
+      );
+    }
+    await advanceClock(page, CLOCK_STEP_MS);
+    advanced += CLOCK_STEP_MS;
+  }
+}
+
+/** Whether the app has called itself offline (the Onyx `network` key). */
+async function isAppOffline(page: Page): Promise<boolean> {
+  const network = await readOnyx<{isOffline?: boolean}>(
+    page,
+    ONYX_KEYS.NETWORK,
+  );
+  return network?.isOffline === true;
+}
+
+/**
+ * `startSession` on a page that runs on Playwright's clock, for a test that
+ * moves it with `advanceClock`. The app's reachability probe is answered here
+ * at once: left to the dev API, a probe still in flight when the clock jumps
+ * could time out and take the app offline on its own. The returned switch
+ * makes it fail instead, the way a dead network does.
+ */
+async function startSessionOnTestClock(
+  page: Page,
+  session: SessionPage,
+): Promise<{sessionId: string; setApiReachable: (reachable: boolean) => void}> {
+  let isApiReachable = true;
+  await page.clock.install();
+  await page.route(HEALTHZ_PATH, route =>
+    isApiReachable
+      ? route.fulfill({
+          status: 200,
+          headers: {
+            'content-type': 'application/json',
+            'access-control-allow-origin': '*',
+          },
+          body: JSON.stringify({ok: true}),
+        })
+      : route.abort('failed'),
+  );
+  const sessionId = await startSession(page, session);
+  return {
+    sessionId,
+    setApiReachable: reachable => {
+      isApiReachable = reachable;
+    },
+  };
+}
+
 // A live session's create and its debounced flushes carry `ongoing: true`;
 // its finalize (Save) carries `ongoing: false` and, like them, `sessionIsLive`.
 const isLiveFlushWithDrinks = (body: SessionUpdateBody, sessionId: string) =>
@@ -208,63 +300,77 @@ test.describe('request queue failure handling', () => {
     }
   });
 
-  for (const failure of [
-    {label: '408', injection: {status: 408} as Injection},
-    {label: '425', injection: {status: 425} as Injection},
-    {label: '429', injection: {status: 429} as Injection},
-    {label: '503', injection: {status: 503} as Injection},
-    {label: 'no response', injection: {abort: true} as Injection},
-  ]) {
-    test(`keeps a write queued through a transient ${failure.label} and delivers it once the server recovers`, async ({
-      authedPage: page,
-    }) => {
-      const session = new SessionPage(page);
-      let sessionId = '';
-      try {
-        sessionId = await startSession(page, session);
+  test('keeps a write queued through a transient 408, 425, 429, 503 and no response, and delivers it once the server recovers', async ({
+    authedPage: page,
+  }) => {
+    const session = new SessionPage(page);
+    try {
+      const sessionId = await startSession(page, session);
 
-        // The finalize fails twice, then the server is healthy again.
-        const seen = await interceptSessionUpdates(page, (body, all) => {
-          if (!isFinalize(body, sessionId)) {
-            return undefined;
-          }
-          const attempts = all.filter(update => !update.ongoing).length;
-          return attempts <= 2 ? failure.injection : undefined;
-        });
+      // The finalize meets each transient failure in turn, one per attempt,
+      // then the server is healthy again. Five failures are a few seconds of
+      // backoff, well short of the budget.
+      const failures: Injection[] = [
+        {status: 408},
+        {status: 425},
+        {status: 429},
+        {status: 503},
+        {abort: true},
+      ];
+      const seen = await interceptSessionUpdates(page, (body, all) => {
+        if (!isFinalize(body, sessionId)) {
+          return undefined;
+        }
+        // `all` already holds this attempt.
+        const attempt = all.filter(update => !update.ongoing).length;
+        return failures[attempt - 1];
+      });
 
-        const unitsBefore = Number(await session.totalUnits().innerText());
-        await session.logOneDrink();
-        await expect
-          .poll(async () => Number(await session.totalUnits().innerText()))
-          .toBeGreaterThan(unitsBefore);
-        const loggedUnits = await session.totalUnits().innerText();
+      const unitsBefore = Number(await session.totalUnits().innerText());
+      await session.logOneDrink();
+      await expect
+        .poll(async () => Number(await session.totalUnits().innerText()))
+        .toBeGreaterThan(unitsBefore);
+      const loggedUnits = await session.totalUnits().innerText();
 
-        // `save()` resolves only on a 2xx from the update endpoint.
-        await session.save();
-        const finalizes = seen.filter(update => !update.ongoing);
-        expect(finalizes.length).toBeGreaterThanOrEqual(3);
-        expect(finalizes.slice(0, 2).every(update => update.injected)).toBe(
-          true,
-        );
-        expect(finalizes.at(-1)?.status).toBe(200);
-        expect(finalizes.at(-1)?.drinks).toBe(1);
+      // `save()` resolves only on a 2xx from the update endpoint.
+      await session.save();
+      const finalizes = seen.filter(update => !update.ongoing);
+      // Every failure was injected, the write stayed queued through all of
+      // them (-1 is the attempt that got no response), and the attempt after
+      // them delivered it.
+      expect(finalizes.map(update => update.status)).toEqual([
+        408, 425, 429, 503, -1, 200,
+      ]);
+      expect(finalizes.map(update => update.injected)).toEqual([
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+      ]);
+      expect(finalizes.at(-1)?.drinks).toBe(1);
 
-        await session.openEditFromSummary();
-        await expect(session.totalUnits()).toHaveText(loggedUnits);
-      } finally {
-        await deleteSessionBestEffort(page, session);
-      }
-    });
-  }
+      await session.openEditFromSummary();
+      await expect(session.totalUnits()).toHaveText(loggedUnits);
+    } finally {
+      await deleteSessionBestEffort(page, session);
+    }
+  });
 
   test('keeps a write whose whole retry budget burned on 408, and the next reconnection delivers it', async ({
     authedPage: page,
   }) => {
-    // Burning the full budget takes the whole backoff, then a probe cycle.
-    test.setTimeout(FULL_BACKOFF_MS * 2 + 120_000);
+    // The whole backoff, the stall after it and a probe cycle, about 80 s of
+    // page time, go by on the test's clock in about 10 s.
+    test.setTimeout(60_000);
     const session = new SessionPage(page);
     try {
-      const sessionId = await startSession(page, session);
+      const {sessionId, setApiReachable} = await startSessionOnTestClock(
+        page,
+        session,
+      );
 
       // Every finalize attempt times out at the edge until the server
       // "recovers" below.
@@ -286,28 +392,42 @@ test.describe('request queue failure handling', () => {
       await session.saveButton().click();
       await expect(session.summaryScreen()).toBeVisible();
 
+      const describeFinalizes = () =>
+        `finalize attempts: ${JSON.stringify(finalizes())}`;
+
       // Initial attempt plus ten retries, then the queue stalls with the
       // write still persisted (never dropped) until the next flush trigger.
-      await expect
-        .poll(() => finalizes().length, {timeout: FULL_BACKOFF_MS + 15_000})
-        .toBe(11);
-      await page.waitForTimeout(12_000);
+      await advanceClockUntil(
+        page,
+        () => finalizes().length >= 11,
+        FULL_BACKOFF_MS + 15_000,
+        describeFinalizes,
+      );
+      await advanceClock(page, 12_000);
       expect(finalizes()).toHaveLength(11);
 
       // A reconnection is one such trigger, and it hands the write a fresh
-      // budget. Take the reachability probe down so the app goes offline,
-      // heal the server, then let the probe bring the app back online.
-      await page.route('**/v1/healthz', route => route.abort('failed'));
+      // budget. Take the reachability probe down so the app goes offline
+      // while the browser itself stays online, heal the server, then let the
+      // probe bring the app back online.
+      setApiReachable(false);
       await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true);
-      await page.waitForTimeout(30_000);
+      // The probe runs every 20 s while the API counts as reachable.
+      await advanceClockUntil(
+        page,
+        () => isAppOffline(page),
+        45_000,
+        () => 'the app never went offline',
+      );
       serverRecovered = true;
-      await page.unroute('**/v1/healthz');
-      await expect
-        .poll(() => finalizes().some(update => update.status === 200), {
-          timeout: 60_000,
-          message: `finalize attempts: ${JSON.stringify(finalizes())}`,
-        })
-        .toBe(true);
+      setApiReachable(true);
+      // A failed probe is retried after 10 s.
+      await advanceClockUntil(
+        page,
+        () => finalizes().some(update => update.status === 200),
+        30_000,
+        describeFinalizes,
+      );
       expect(finalizes().find(update => update.status === 200)?.drinks).toBe(1);
 
       await session.openEditFromSummary();
@@ -320,11 +440,12 @@ test.describe('request queue failure handling', () => {
     authedPage: page,
   }) => {
     // Three drops at full speed, then the 30 s cooldown (see
-    // `DrinkingSession.maybeResumeLiveSessionPersist`).
-    test.setTimeout(180_000);
+    // `DrinkingSession.maybeResumeLiveSessionPersist`), which goes by on the
+    // test's clock in a few seconds.
+    test.setTimeout(60_000);
     const session = new SessionPage(page);
     try {
-      const sessionId = await startSession(page, session);
+      const {sessionId} = await startSessionOnTestClock(page, session);
 
       let serverHealed = false;
       const seen = await interceptSessionUpdates(page, body =>
@@ -342,25 +463,24 @@ test.describe('request queue failure handling', () => {
         .toBeGreaterThan(unitsBefore);
       const loggedUnits = await session.totalUnits().innerText();
 
-      // The cap: three rejected flushes, then nothing inside the cooldown.
+      // The cap: three rejected flushes.
       await expect.poll(() => liveFlushes().length, {timeout: 10_000}).toBe(3);
-      const cappedAt = Date.now();
-      await page.waitForTimeout(5_000);
+
+      // The server heals, but nothing goes out inside the cooldown.
+      serverHealed = true;
+      await advanceClock(page, 25_000);
       expect(liveFlushes()).toHaveLength(3);
 
-      // The server heals. Without any tap, the cooldown re-arm sends the
-      // buffer and the server accepts it.
-      serverHealed = true;
-      await expect
-        .poll(() => liveFlushes().some(update => update.status === 200), {
-          timeout: 60_000,
-          message: `live flushes: ${JSON.stringify(liveFlushes())}`,
-        })
-        .toBe(true);
+      // Once it is over, with no tap, the cooldown re-arm sends the buffer
+      // and the server accepts it on the first attempt.
+      await advanceClockUntil(
+        page,
+        () => liveFlushes().some(update => update.status === 200),
+        20_000,
+        () => `live flushes: ${JSON.stringify(liveFlushes())}`,
+      );
       const resent = liveFlushes().find(update => update.status === 200);
       expect(resent?.drinks).toBe(1);
-      // Not before the cooldown elapsed, and only one attempt was needed.
-      expect((resent?.at ?? 0) - cappedAt).toBeGreaterThanOrEqual(25_000);
       expect(liveFlushes()).toHaveLength(4);
 
       // The session on the server now has the drink: the finalize is a plain

@@ -196,7 +196,10 @@ function expectIncrementalCatchUp(
 }
 
 test.describe('reconnect catch-up', () => {
-  test.describe.configure({timeout: 150_000});
+  // The slowest test, a burst of triggers, takes about 17 s and the rest 3 to
+  // 8 s. A little over three times the slowest leaves room for a slow dev
+  // API without letting a hung test hold the run for minutes.
+  test.describe.configure({timeout: 60_000});
 
   test('cold start does a full OpenApp and no catch-up', async ({harness}) => {
     const {page, calls} = harness;

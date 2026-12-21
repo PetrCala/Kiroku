@@ -137,10 +137,11 @@ async function expectSavedOnce(
 }
 
 test.describe('idempotency keys', () => {
-  // Each spec boots the app (a cold load of the dev bundle takes a while),
-  // runs a full session, and waits out the queue's retries; the restart spec
-  // boots it twice.
-  test.describe.configure({timeout: 300_000});
+  // Each test boots the app, runs a full session and waits out a retry or
+  // two (the restart test boots twice), which takes 10 to 16 s. Four times
+  // that leaves room for a slow dev API without letting a hung test hold the
+  // run for minutes.
+  test.describe.configure({timeout: 60_000});
 
   test('session writes send an Idempotency-Key header and reads do not', async ({
     authedPage: page,
