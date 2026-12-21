@@ -76,7 +76,6 @@ function FriendListScreen() {
 
   // `null` means no active search; otherwise the narrowed subset to display.
   const [searchResults, setSearchResults] = useState<UserArray | null>(null);
-  const friendsToDisplay = searchResults ?? friends;
 
   // Stay in the cold-load state until BOTH the OpenApp bootstrap has settled
   // (`IS_LOADING_APP === false`, set in app/open's finallyData) AND the
@@ -137,6 +136,10 @@ function FriendListScreen() {
   // or fewer. From the threshold up, a magnifier on the "Friends" heading
   // opens the field in that heading's place.
   const canSearch = friends.length >= CONST.FRIEND_LIST_SEARCH_MIN_FRIENDS;
+  // A list that shrinks under the threshold while the field is open loses the
+  // field and its filter with it, so it can't stay narrowed with no way out.
+  const isSearchShown = isSearchOpen && canSearch;
+  const friendsToDisplay = isSearchShown ? searchResults ?? friends : friends;
 
   // A friend who invited the reader to their live session gets a Join button
   // on their row. Nothing of it exists while shared sessions are off.
@@ -173,7 +176,7 @@ function FriendListScreen() {
         onSearchPress={canSearch ? () => setIsSearchOpen(true) : undefined}
         invitesByInviter={invitesByInviter}
         searchComponent={
-          isSearchOpen ? (
+          isSearchShown ? (
             <View style={localStyles.searchRow}>
               <SearchWindow
                 windowText={translate('friendListScreen.searchYourFriendList')}

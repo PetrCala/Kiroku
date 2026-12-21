@@ -16,9 +16,9 @@ type FriendsScreenNavigation = {
  *
  * An open starts only when the screen mounts focused, or when a `tab` param is
  * set. Coming back from a screen pushed over the tab (a friend's profile, for
- * example) is not an open, and neither is the param being cleared when the
- * reader switches tabs. An arrival that asks for another tab of the screen than
- * the friend list never shows the list, so it is not timed.
+ * example) is not an open, and neither is the screen clearing the param. An
+ * arrival that asks for friend requests gets the requests screen over the list
+ * at once, so it is not timed as an open of the list.
  *
  * Leaving the tab ends the open, so it is recorded with what it had. Starts in
  * a layout effect, before the passive effects of the screen's children, which
