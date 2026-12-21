@@ -427,6 +427,8 @@ const CONST = {
     CODE: 'code',
     SEARCH: 'search',
   },
+  /** The friend list offers search from this many friends up. */
+  FRIEND_LIST_SEARCH_MIN_FRIENDS: 8,
   DEFAULT_AVATAR_COUNT: 24,
   DIRECTION: {
     LEFT: 'left',

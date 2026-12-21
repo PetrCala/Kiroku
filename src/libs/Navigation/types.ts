@@ -226,7 +226,11 @@ type OnboardingModalNavigatorParamList = {
   [SCREENS.ONBOARDING.DISPLAY_NAME]: undefined;
 };
 
-/** Top tabs of the Friends screen; `social?tab=<tab>` pre-selects one (ROUTES.SOCIAL_TAB). */
+/**
+ * What `social?tab=<tab>` asks the Friends screen for (ROUTES.SOCIAL_TAB). The
+ * names date from when the screen had two top tabs: `friendRequests` now opens
+ * the friend requests screen over the list, `friendList` is the list itself.
+ */
 type SocialTab = 'friendList' | 'friendRequests';
 
 type BottomTabNavigatorParamList = {

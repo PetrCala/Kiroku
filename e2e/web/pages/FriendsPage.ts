@@ -1,8 +1,9 @@
 import type {Locator, Page} from '@playwright/test';
 
 /**
- * Page Object for the Friends (Social) tab. The screen hosts two inner tabs --
- * "Friend List" and "Friend Requests" -- in a `react-native-tab-view` pager.
+ * Page Object for the Friends (Social) tab: a header with "Add friends" and
+ * under it one scrolling list (a requests row when a request waits, friends in
+ * a live session, then everyone else).
  *
  * Actions and locators only -- assertions live in the specs.
  */
@@ -14,36 +15,44 @@ export class FriendsPage {
     return this.page.getByTestId('SocialScreen');
   }
 
-  // Inner tab labels (`socialScreen.friendList` / `.friendRequests`). The pager
-  // renders each label as a tab button; matching by accessible name keeps the
-  // selector independent of the underlying tab-view DOM.
-  friendListTab(): Locator {
-    return this.page.getByRole('tab', {name: 'Friend List'});
+  // The header's way into the Add friends hub (`socialScreen.addFriends`). It
+  // is always there, however many friends the account has.
+  addFriendsButton(): Locator {
+    return this.screen().getByRole('button', {name: 'Add friends'});
   }
 
-  friendRequestsTab(): Locator {
-    return this.page.getByRole('tab', {name: 'Friend Requests'});
+  // The friend list itself (`friendListScreen.userList`). It renders once the
+  // cold load is over, with friends or with the empty state inside it.
+  friendList(): Locator {
+    return this.screen().getByLabel('The list of your friends');
   }
 
-  // The friend-list search field is always present on the Friend List tab
-  // (placeholder = `friendListScreen.searchYourFriendList`), so it is a stable
-  // signal that the tab's content rendered, regardless of how many friends the
-  // account has.
+  // The magnifier on the "Friends" heading. Only lists long enough to need a
+  // search have it (`CONST.FRIEND_LIST_SEARCH_MIN_FRIENDS`).
+  openSearchButton(): Locator {
+    return this.page.getByTestId('friends-open-search');
+  }
+
+  // The search field that opens in place of the "Friends" heading
+  // (placeholder = `friendListScreen.searchYourFriendList`).
   searchInput(): Locator {
     return this.page.getByPlaceholder('Search your friend list');
   }
 
-  // Empty-state copy when the account has no friends
-  // (`socialScreen.noFriendsYet`). One of this or a populated list is always the
-  // resolved Friend List state.
-  noFriendsInfo(): Locator {
-    return this.page.getByText('You do not have any friends yet', {
-      exact: true,
-    });
+  // The row that shows while a received friend request waits.
+  friendRequestsRow(): Locator {
+    return this.page.getByTestId('friends-requests-row');
   }
 
-  /** Switch to the Friend Requests inner tab. */
-  async openFriendRequestsTab(): Promise<void> {
-    await this.friendRequestsTab().click();
+  // The friend requests screen (`FriendRequestScreen.displayName`).
+  friendRequestsScreen(): Locator {
+    return this.page.getByTestId('FriendRequestScreen');
+  }
+
+  // Empty-state copy when the account has no friends
+  // (`socialScreen.noFriendsYet`). One of this or a populated list is always the
+  // resolved state.
+  noFriendsInfo(): Locator {
+    return this.page.getByText('No friends yet', {exact: true});
   }
 }

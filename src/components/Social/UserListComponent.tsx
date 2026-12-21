@@ -4,7 +4,7 @@ import {
   orderUsersByPriority,
 } from '@libs/algorithms/DisplayPriority';
 import type {ProfileList, UserStatusList} from '@src/types/onyx';
-import type {UserArray} from '@src/types/onyx/OnyxCommon';
+import type {UserArray, UserID} from '@src/types/onyx/OnyxCommon';
 import React, {useState} from 'react';
 import type {ListRenderItemInfo} from 'react-native';
 import Navigation from '@libs/Navigation/Navigation';
@@ -16,10 +16,14 @@ import {PressableWithFeedback} from '@components/Pressable';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useFriendsOpenRows, {FIRST_SCREEN_ROWS} from '@hooks/useFriendsOpenRows';
 import useLocalize from '@hooks/useLocalize';
+import {moveToFront, splitLiveFriends} from '@libs/FriendListUtils';
+import {getSessionInviteName} from '@libs/SessionInviteUtils';
+import type {PendingSessionInvite} from '@libs/SessionInviteUtils';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
+import FriendListSectionHeader from './FriendListSectionHeader';
 import FriendOfflineFeedback from './FriendOfflineFeedback';
+import FriendRowSkeleton from './FriendRowSkeleton';
 import UserOverview from './UserOverview';
-import UserOverviewSkeleton from './UserOverviewSkeleton';
 
 /** Upper bound on cold-load placeholder rows: enough to fill a tall phone
  *  screen; anything below the fold would render (and animate) unseen. */
@@ -39,6 +43,19 @@ function applyFrozenOrder(frozenOrder: UserArray, users: UserArray): UserArray {
   ];
 }
 
+/**
+ * One row of the list: a section heading, a friend, the search field that
+ * stands in for the "Friends" heading, or the line saying a search found
+ * nobody. Keys are stable, so the search field keeps its focus while the
+ * friends under it change.
+ */
+type FriendListItem =
+  | {type: 'liveHeader'; key: string; count: number}
+  | {type: 'friendsHeader'; key: string; count: number}
+  | {type: 'search'; key: string}
+  | {type: 'noResults'; key: string}
+  | {type: 'user'; key: string; userID: UserID; userIndex: number};
+
 type UserListProps = {
   fullUserArray: UserArray;
   initialLoadSize: number;
@@ -51,10 +68,29 @@ type UserListProps = {
   userSubset?: UserArray;
   orderUsers?: boolean;
   isLoading?: boolean;
+  /** Rendered above the first section and scrolls with the list. */
+  listHeaderComponent?: React.JSX.Element;
+  /** Rendered after the last friend and scrolls with the list. */
+  listFooterComponent?: React.JSX.Element;
+  /** The open search field. It takes the place of the "Friends" heading and
+   *  `userSubset` then narrows that section only. */
+  searchComponent?: React.JSX.Element;
+  /** Shown under the search field when it matches nobody. */
+  noResultsComponent?: React.JSX.Element;
+  /** Puts a magnifier on the "Friends" heading that calls this. */
+  onSearchPress?: () => void;
+  /** Pending shared-session invites by the friend who sent them. That
+   *  friend's row leads its section and carries a Join button. */
+  invitesByInviter?: Record<UserID, PendingSessionInvite>;
 };
 
 /**
- * Renders a windowed, display-priority-ordered list of users.
+ * Renders the Friends tab's one list: friends in a live session under
+ * "Drinking now" (only while someone is), then everyone else under "Friends",
+ * windowed and in display-priority order.
+ *
+ * Who is in which section follows the statuses as they are, so the "Drinking
+ * now" heading is never wrong; inside each section the visit's order holds.
  *
  * The priority order is computed once per visit: when the screen is focused
  * and the first statuses are there, from whatever is in Onyx at that moment.
@@ -88,6 +124,12 @@ function UserListComponent({
   userSubset,
   orderUsers,
   isLoading,
+  listHeaderComponent,
+  listFooterComponent,
+  searchComponent,
+  noResultsComponent,
+  onSearchPress,
+  invitesByInviter,
 }: UserListProps) {
   const styles = useThemeStyles();
   const userData = useCurrentUserData();
@@ -133,31 +175,78 @@ function UserListComponent({
     );
   }
 
-  // Order by priority (active/recent sessions first) then window for render.
-  // Both are render-only: all profile/status data is already in Onyx, so this
-  // never fetches.
-  let orderedArray = userSubset ?? fullUserArray;
+  // Order by priority (active/recent sessions first). Render-only: all
+  // profile/status data is already in Onyx, so this never fetches.
+  let orderedUsers = fullUserArray;
   if (orderUsers) {
-    const orderedUsers = frozenOrder
+    orderedUsers = frozenOrder
       ? applyFrozenOrder(frozenOrder, fullUserArray)
       : orderUsersByPriority(
           fullUserArray,
           calculateAllUsersPriority(fullUserArray, userStatusList),
         );
-    if (userSubset) {
-      const subset = new Set(userSubset);
-      orderedArray = orderedUsers.filter(userID => subset.has(userID));
-    } else {
-      orderedArray = orderedUsers;
-    }
   }
+  // No profile means the server evicted everything (block, ban, or a deleted
+  // account): there's nothing to show, so the friend has no row and is not
+  // counted in a heading.
+  const visibleUsers = orderedUsers.filter(
+    userID => !isEmptyObject(profileList[userID]),
+  );
+  // A friend whose invite is waiting leads their section: theirs is the one
+  // row with something to answer.
+  const inviterIDs = new Set(Object.keys(invitesByInviter ?? {}));
+  const sections = splitLiveFriends(
+    moveToFront(visibleUsers, inviterIDs),
+    userStatusList,
+  );
+  // A search narrows the "Friends" section only; who is drinking now stays.
+  const subset = userSubset ? new Set(userSubset) : null;
+  const restUsers = subset
+    ? sections.rest.filter(userID => subset.has(userID))
+    : sections.rest;
+  const orderedArray = [...sections.live, ...restUsers];
   const displayUserArray = orderedArray.slice(0, currentLoadSize);
+  const displayedLive = displayUserArray.slice(0, sections.live.length);
+  const displayedRest = displayUserArray.slice(sections.live.length);
   const {settleAvatar} = useFriendsOpenRows({
     isLoading: !!isLoading,
     displayedUserIDs: displayUserArray,
     profileList,
     totalUsers: fullUserArray.length,
   });
+
+  const toUserItem = (userID: UserID, userIndex: number): FriendListItem => ({
+    type: 'user',
+    key: userID,
+    userID,
+    userIndex,
+  });
+  const items: FriendListItem[] = [];
+  if (sections.live.length > 0) {
+    items.push({
+      type: 'liveHeader',
+      key: 'live-header',
+      count: sections.live.length,
+    });
+    items.push(...displayedLive.map(toUserItem));
+  }
+  if (searchComponent) {
+    items.push({type: 'search', key: 'friends-search'});
+    if (restUsers.length === 0) {
+      items.push({type: 'noResults', key: 'friends-no-results'});
+    }
+  } else if (sections.rest.length > 0) {
+    items.push({
+      type: 'friendsHeader',
+      key: 'friends-header',
+      count: sections.rest.length,
+    });
+  }
+  items.push(
+    ...displayedRest.map((userID, index) =>
+      toUserItem(userID, displayedLive.length + index),
+    ),
+  );
 
   const loadMoreUsers = () => {
     const newLoadSize = Math.min(
@@ -174,36 +263,69 @@ function UserListComponent({
     Navigation.navigate(ROUTES.PROFILE.getRoute(userID));
   };
 
-  const renderItem = ({item, index}: ListRenderItemInfo<string>) => {
-    const userID = item;
+  const renderItem = ({item}: ListRenderItemInfo<FriendListItem>) => {
+    if (item.type === 'liveHeader') {
+      return (
+        <FriendListSectionHeader
+          title={translate('friendListScreen.drinkingNow', {count: item.count})}
+        />
+      );
+    }
+    if (item.type === 'friendsHeader') {
+      return (
+        <FriendListSectionHeader
+          title={translate('friendListScreen.friendsCount', {
+            count: item.count,
+          })}
+          onSearchPress={onSearchPress}
+        />
+      );
+    }
+    if (item.type === 'search') {
+      return searchComponent ?? null;
+    }
+    if (item.type === 'noResults') {
+      return noResultsComponent ?? null;
+    }
+
+    const {userID, userIndex} = item;
     const profileData = profileList[userID] ?? {};
     const userStatusData = userStatusList[userID] ?? {};
-
-    // No profile means the server evicted everything (block, ban, or a deleted
-    // account) — there's nothing to show, so keep the row hidden.
-    if (isEmptyObject(profileData)) {
-      return null;
-    }
     // Profile present but status evicted → the friend hid their drinking data
     // (`hide_from_all` / `hidden_from`). Still list them by name + avatar; the
     // `isPrivate` branch in UserOverview shows a neutral marker instead of any
     // activity info.
     const isPrivate = isEmptyObject(userStatusData);
+    const invite = invitesByInviter?.[userID];
 
     return (
-      <FriendOfflineFeedback key={`${index}-user-feedback`} userID={userID}>
+      <FriendOfflineFeedback userID={userID}>
         <PressableWithFeedback
-          accessibilityLabel={`${index}-user-button`}
+          accessibilityLabel={`${userIndex}-user-button`}
           onPress={() => navigateToProfile(userID)}>
           <UserOverview
-            key={`${index}-user-overview`}
             userID={userID}
             profileData={profileData}
             userStatusData={userStatusData}
             timezone={userData?.timezone}
             isPrivate={isPrivate}
             onAvatarSettled={
-              index < FIRST_SCREEN_ROWS ? settleAvatar : undefined
+              userIndex < FIRST_SCREEN_ROWS ? settleAvatar : undefined
+            }
+            inviteSessionName={
+              invite
+                ? getSessionInviteName(invite, userData?.timezone?.selected)
+                : undefined
+            }
+            onJoinPress={
+              invite
+                ? () =>
+                    Navigation.navigate(
+                      ROUTES.SHARED_SESSION_INVITE_ACCEPT.getRoute(
+                        invite.sessionId,
+                      ),
+                    )
+                : undefined
             }
           />
         </PressableWithFeedback>
@@ -223,10 +345,11 @@ function UserListComponent({
       <View
         style={[styles.flex1, styles.pt1]}
         accessibilityLabel={translate('common.loading')}>
+        {listHeaderComponent}
         {Array.from({length: skeletonCount}, (_, index) => (
           // Static placeholder list: index keys are stable here.
           // eslint-disable-next-line react/no-array-index-key
-          <UserOverviewSkeleton key={`user-overview-skeleton-${index}`} />
+          <FriendRowSkeleton key={`friend-row-skeleton-${index}`} />
         ))}
       </View>
     );
@@ -235,8 +358,9 @@ function UserListComponent({
   return (
     <FlatList
       accessibilityLabel={translate('friendListScreen.userList')}
-      data={displayUserArray}
+      data={items}
       renderItem={renderItem}
+      keyExtractor={item => item.key}
       style={[]}
       keyboardShouldPersistTaps="always"
       // `flexGrow` lets a centered empty state (NoFriendInfo) fill the
@@ -244,6 +368,8 @@ function UserListComponent({
       contentContainerStyle={[styles.pt1, styles.flexGrow1]}
       onEndReached={loadMoreUsers}
       onEndReachedThreshold={0.75}
+      ListHeaderComponent={listHeaderComponent}
+      ListFooterComponent={listFooterComponent}
       ListEmptyComponent={emptyListComponent}
     />
   );

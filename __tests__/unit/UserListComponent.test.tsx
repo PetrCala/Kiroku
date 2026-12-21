@@ -66,14 +66,18 @@ type OverviewProps = {
   userID: string;
   profileData: {display_name?: string};
   userStatusData: {rank?: number};
+  inviteSessionName?: string;
+  onJoinPress?: () => void;
 };
 const mockRendered: {
   rows: UserArray | null;
+  items: string[];
+  headers: Array<{title: string; hasSearch: boolean}>;
   skeletons: number;
   overviews: Record<string, OverviewProps>;
-} = {rows: null, skeletons: 0, overviews: {}};
+} = {rows: null, items: [], headers: [], skeletons: 0, overviews: {}};
 
-jest.mock('@components/Social/UserOverviewSkeleton', () => ({
+jest.mock('@components/Social/FriendRowSkeleton', () => ({
   __esModule: true,
   default: () => {
     mockRendered.skeletons += 1;
@@ -88,13 +92,29 @@ jest.mock('@components/Social/UserOverview', () => ({
     return null;
   },
 }));
+jest.mock('@components/Social/FriendListSectionHeader', () => ({
+  __esModule: true,
+  default: (props: {title: string; onSearchPress?: () => void}) => {
+    mockRendered.headers.push({
+      title: props.title,
+      hasSearch: !!props.onSearchPress,
+    });
+    return null;
+  },
+}));
+// The list's rows are typed items; the friends among them, in order, are what
+// most cases look at.
+type ListItem = {type: string; key: string; userID?: string};
 jest.mock('@components/FlatList', () => ({
   __esModule: true,
   default: (props: {
-    data: string[];
-    renderItem: (info: {item: string; index: number}) => React.ReactNode;
+    data: ListItem[];
+    renderItem: (info: {item: ListItem; index: number}) => React.ReactNode;
   }) => {
-    mockRendered.rows = props.data;
+    mockRendered.items = props.data.map(item => item.type);
+    mockRendered.rows = props.data.flatMap(item =>
+      item.userID ? [item.userID] : [],
+    );
     return props.data.map((item, index) => props.renderItem({item, index}));
   },
 }));
@@ -107,6 +127,12 @@ type ListInputs = {
   userSubset?: UserArray;
   /** Leave the profiles out, as before a first read lands. */
   noProfiles?: boolean;
+  /** Friends in a live session. */
+  live?: UserArray;
+  /** Friends who sent a shared-session invite, with the session's name. */
+  invites?: Record<string, string>;
+  searchComponent?: React.JSX.Element;
+  onSearchPress?: () => void;
 };
 
 function listElement({
@@ -116,9 +142,13 @@ function listElement({
   isLoading = false,
   userSubset,
   noProfiles = false,
+  live = [],
+  invites,
+  searchComponent,
+  onSearchPress,
 }: ListInputs): React.JSX.Element {
   const profileList: ProfileList = {};
-  const userStatusList: Record<string, {rank: number}> = {};
+  const userStatusList: Record<string, Record<string, unknown>> = {};
   for (const userID of users) {
     if (!noProfiles) {
       profileList[userID] = {
@@ -129,7 +159,27 @@ function listElement({
     if (ranks[userID] !== undefined) {
       userStatusList[userID] = {rank: ranks[userID]};
     }
+    if (live.includes(userID)) {
+      userStatusList[userID] = {
+        ...userStatusList[userID],
+        latest_session: {ongoing: true, start_time: Date.now() - 60_000},
+      };
+    }
   }
+  const invitesByInviter = invites
+    ? Object.fromEntries(
+        Object.entries(invites).map(([userID, name]) => [
+          userID,
+          {
+            sessionId: `session-${userID}`,
+            session_id: `session-${userID}`,
+            invited_by: userID,
+            invited_at: 1,
+            name,
+          },
+        ]),
+      )
+    : undefined;
   return (
     <UserListComponent
       fullUserArray={users}
@@ -139,6 +189,10 @@ function listElement({
       userSubset={userSubset}
       orderUsers
       isLoading={isLoading}
+      invitesByInviter={invitesByInviter}
+      searchComponent={searchComponent}
+      noResultsComponent={<React.Fragment key="none" />}
+      onSearchPress={onSearchPress}
     />
   );
 }
@@ -149,6 +203,8 @@ const RANKS = {f1: 1, f2: 2, f3: 3};
 beforeEach(() => {
   mockIsFocused = true;
   mockRendered.rows = null;
+  mockRendered.items = [];
+  mockRendered.headers = [];
   mockRendered.skeletons = 0;
   mockRendered.overviews = {};
 });
@@ -242,5 +298,121 @@ describe('UserListComponent visit order', () => {
 
     list.rerender(listElement({users: USERS, ranks: {...RANKS, f1: 9}}));
     expect(mockRendered.rows).toEqual(['f3', 'f2', 'f1']);
+  });
+});
+
+describe('UserListComponent sections', () => {
+  it('lists friends in a live session first, under their own heading', () => {
+    render(listElement({users: USERS, ranks: RANKS, live: ['f1']}));
+
+    expect(mockRendered.items).toEqual([
+      'liveHeader',
+      'user',
+      'friendsHeader',
+      'user',
+      'user',
+    ]);
+    expect(mockRendered.rows).toEqual(['f1', 'f3', 'f2']);
+    expect(mockRendered.headers.map(header => header.title)).toEqual([
+      'friendListScreen.drinkingNow',
+      'friendListScreen.friendsCount',
+    ]);
+  });
+
+  it('has no live heading while nobody is in a session', () => {
+    render(listElement({users: USERS, ranks: RANKS}));
+
+    expect(mockRendered.items).toEqual([
+      'friendsHeader',
+      'user',
+      'user',
+      'user',
+    ]);
+  });
+
+  it('has no "Friends" heading when everyone is in a session', () => {
+    render(listElement({users: USERS, ranks: RANKS, live: USERS}));
+
+    expect(mockRendered.items).toEqual(['liveHeader', 'user', 'user', 'user']);
+  });
+
+  it('moves a friend between sections as their session starts, keeping the order inside each', () => {
+    const list = render(listElement({users: USERS, ranks: RANKS}));
+    expect(mockRendered.rows).toEqual(['f3', 'f2', 'f1']);
+
+    list.rerender(listElement({users: USERS, ranks: RANKS, live: ['f2']}));
+    expect(mockRendered.rows).toEqual(['f2', 'f3', 'f1']);
+  });
+
+  it('leaves a friend without a profile out of the rows and the counts', () => {
+    const profileless = render(
+      listElement({users: USERS, ranks: RANKS, noProfiles: true}),
+    );
+
+    expect(mockRendered.rows).toEqual([]);
+    expect(mockRendered.items).toEqual([]);
+    profileless.unmount();
+  });
+
+  it('puts the magnifier on the "Friends" heading only when search is offered', () => {
+    const list = render(listElement({users: USERS, ranks: RANKS}));
+    expect(mockRendered.headers.at(-1)?.hasSearch).toBe(false);
+
+    mockRendered.headers = [];
+    list.rerender(
+      listElement({users: USERS, ranks: RANKS, onSearchPress: () => undefined}),
+    );
+    expect(mockRendered.headers.at(-1)?.hasSearch).toBe(true);
+  });
+
+  it('shows the open search in place of the "Friends" heading and narrows that section only', () => {
+    render(
+      listElement({
+        users: USERS,
+        ranks: RANKS,
+        live: ['f1'],
+        userSubset: ['f2'],
+        searchComponent: <React.Fragment key="search" />,
+      }),
+    );
+
+    // f1 is live and does not match, and stays: who is drinking now is not
+    // part of the search.
+    expect(mockRendered.items).toEqual([
+      'liveHeader',
+      'user',
+      'search',
+      'user',
+    ]);
+    expect(mockRendered.rows).toEqual(['f1', 'f2']);
+  });
+
+  it('says so when the search finds nobody', () => {
+    render(
+      listElement({
+        users: USERS,
+        ranks: RANKS,
+        userSubset: [],
+        searchComponent: <React.Fragment key="search" />,
+      }),
+    );
+
+    expect(mockRendered.items).toEqual(['search', 'noResults']);
+  });
+
+  it('leads a section with the friend whose invite is waiting and gives the row a way to join', () => {
+    render(
+      listElement({
+        users: USERS,
+        ranks: RANKS,
+        live: ['f3', 'f1'],
+        invites: {f1: 'Pivo u Kuby'},
+      }),
+    );
+
+    expect(mockRendered.rows).toEqual(['f1', 'f3', 'f2']);
+    expect(mockRendered.overviews.f1.inviteSessionName).toBe('Pivo u Kuby');
+    expect(mockRendered.overviews.f1.onJoinPress).toBeDefined();
+    expect(mockRendered.overviews.f3.inviteSessionName).toBeUndefined();
   });
 });
