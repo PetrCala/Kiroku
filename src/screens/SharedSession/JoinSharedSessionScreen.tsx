@@ -1,15 +1,13 @@
 import type {StackScreenProps} from '@react-navigation/stack';
 import React, {useEffect} from 'react';
-import type {ReactNode} from 'react';
-import {StyleSheet, View} from 'react-native';
+import type {ComponentProps, ReactNode} from 'react';
+import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import Button from '@components/Button';
 import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
-import HeaderWithBackButton from '@components/HeaderWithBackButton';
-import ScreenWrapper from '@components/ScreenWrapper';
-import ScrollView from '@components/ScrollView';
 import JoinSessionActions from '@components/SharedSession/JoinSessionActions';
 import JoinSessionHeader from '@components/SharedSession/JoinSessionHeader';
+import JoinSessionLayout from '@components/SharedSession/JoinSessionLayout';
 import JoinSessionPanel from '@components/SharedSession/JoinSessionPanel';
 import InviteAppDownloadButtons from '@components/Social/InviteAppDownloadButtons';
 import Text from '@components/Text';
@@ -43,12 +41,6 @@ type JoinSharedSessionScreenProps = StackScreenProps<
   typeof SCREENS.SHARED_SESSION_JOIN
 >;
 
-const localStyles = StyleSheet.create({
-  content: {
-    maxWidth: 420,
-  },
-});
-
 /** The session's name: what the host typed, or the generated default. */
 function getPreviewName(preview: SharedSessionPreview): string {
   const typed = preview.name?.trim();
@@ -72,41 +64,22 @@ function getHostName(preview: SharedSessionPreview): string | undefined {
   return name;
 }
 
-type JoinLayoutProps = {
-  /** Where the header's back button goes */
-  onBack: () => void;
-
-  /** The screen's body, centred in a column */
-  children: ReactNode;
-
-  /** The actions fixed at the bottom, under the body, if there are any */
-  footer?: ReactNode;
-};
+type JoinLayoutProps = Pick<
+  ComponentProps<typeof JoinSessionLayout>,
+  'onBack' | 'children' | 'footer'
+>;
 
 /** The Join screen's frame, the same in every state. */
 function JoinLayout({onBack, children, footer}: JoinLayoutProps) {
-  const styles = useThemeStyles();
   const {translate} = useLocalize();
   return (
-    <ScreenWrapper testID={JoinSharedSessionScreen.displayName}>
-      <HeaderWithBackButton
-        title={translate('sharedSessionJoin.title')}
-        onBackButtonPress={onBack}
-        shouldAlignTitleStart
-      />
-      <ScrollView
-        contentContainerStyle={[
-          styles.flexGrow1,
-          styles.alignItemsCenter,
-          styles.p5,
-        ]}>
-        <View
-          style={[styles.w100, styles.alignItemsCenter, localStyles.content]}>
-          {children}
-        </View>
-      </ScrollView>
-      {footer}
-    </ScreenWrapper>
+    <JoinSessionLayout
+      testID={JoinSharedSessionScreen.displayName}
+      title={translate('sharedSessionJoin.title')}
+      onBack={onBack}
+      footer={footer}>
+      {children}
+    </JoinSessionLayout>
   );
 }
 

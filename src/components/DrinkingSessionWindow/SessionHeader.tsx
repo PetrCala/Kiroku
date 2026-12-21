@@ -286,7 +286,9 @@ function SessionHeader({
             styles.textAlignRight,
             styles.sessionHeaderNote,
           ]}
-          numberOfLines={2}
+          // Three lines are what the bar holds. A first and last name need
+          // them: cut at two, the line loses what the host ends.
+          numberOfLines={3}
           testID="session-finish-note">
           {finishNote}
         </Text>

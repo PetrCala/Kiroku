@@ -1,14 +1,12 @@
 import type {StackScreenProps} from '@react-navigation/stack';
 import React, {useRef, useState} from 'react';
 import type {ReactNode} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
-import HeaderWithBackButton from '@components/HeaderWithBackButton';
-import ScreenWrapper from '@components/ScreenWrapper';
-import ScrollView from '@components/ScrollView';
 import JoinSessionActions from '@components/SharedSession/JoinSessionActions';
 import JoinSessionHeader from '@components/SharedSession/JoinSessionHeader';
+import JoinSessionLayout from '@components/SharedSession/JoinSessionLayout';
 import JoinSessionPanel from '@components/SharedSession/JoinSessionPanel';
 import Text from '@components/Text';
 import {useFirebase} from '@context/global/FirebaseContext';
@@ -39,12 +37,6 @@ type AcceptSessionInviteScreenProps = StackScreenProps<
   AuthScreensParamList,
   typeof SCREENS.SHARED_SESSION_INVITE_ACCEPT
 >;
-
-const localStyles = StyleSheet.create({
-  content: {
-    maxWidth: 420,
-  },
-});
 
 type InviteContentProps = {
   /** The session the invite is for */
@@ -231,25 +223,13 @@ function InviteContent({sessionId, currentUserID}: InviteContentProps) {
   const {body, footer} = renderContent();
 
   return (
-    <ScreenWrapper testID={AcceptSessionInviteScreen.displayName}>
-      <HeaderWithBackButton
-        title={translate('sharedSessionJoin.invite.title')}
-        onBackButtonPress={goBack}
-        shouldAlignTitleStart
-      />
-      <ScrollView
-        contentContainerStyle={[
-          styles.flexGrow1,
-          styles.alignItemsCenter,
-          styles.p5,
-        ]}>
-        <View
-          style={[styles.w100, styles.alignItemsCenter, localStyles.content]}>
-          {body}
-        </View>
-      </ScrollView>
-      {footer}
-    </ScreenWrapper>
+    <JoinSessionLayout
+      testID={AcceptSessionInviteScreen.displayName}
+      title={translate('sharedSessionJoin.invite.title')}
+      onBack={goBack}
+      footer={footer}>
+      {body}
+    </JoinSessionLayout>
   );
 }
 
