@@ -66,6 +66,12 @@ const DISCONNECTED: ConnectivityFields = {
   isConnected: false,
   isInternetReachable: false,
 };
+// A network Android has joined but not validated yet: right after every
+// network change, and for good on networks that block the OS's own check.
+const UNVALIDATED: ConnectivityFields = {
+  isConnected: true,
+  isInternetReachable: false,
+};
 
 let netInfoListener: ((state: NetInfoState) => void) | undefined;
 const mockFetch = jest.fn<
@@ -264,6 +270,56 @@ describe('UserConnectionProvider', () => {
     unmount();
   });
 
+  it('stays online on a network the OS has not validated once the probe passes there', async () => {
+    const {unmount} = await renderProvider();
+    expect(NetworkStore.isOffline()).toBe(false);
+    const probesBefore = mockFetch.mock.calls.length;
+
+    await emitNetInfo(UNVALIDATED);
+
+    expect(mockFetch.mock.calls.length).toBeGreaterThan(probesBefore);
+    expect(await readNetwork()).toMatchObject({
+      isOffline: false,
+      networkStatus: ONLINE,
+    });
+    expect(recordNonFatal).not.toHaveBeenCalled();
+
+    unmount();
+  });
+
+  it('asks again when the network changes while a probe is in flight', async () => {
+    const answerProbe: Array<(response: {ok: boolean}) => void> = [];
+    mockFetch.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          answerProbe.push(resolve);
+        }),
+    );
+    const {unmount} = await renderProvider();
+    expect(answerProbe).toHaveLength(1);
+
+    await emitNetInfo(UNVALIDATED);
+    expect(answerProbe).toHaveLength(1);
+    expect(NetworkStore.isOffline()).toBe(true);
+
+    // The answer is about the previous network, so it doesn't count.
+    await act(async () => {
+      answerProbe[0]({ok: true});
+      await settle();
+    });
+    expect(answerProbe).toHaveLength(2);
+    expect(NetworkStore.isOffline()).toBe(true);
+
+    await act(async () => {
+      answerProbe[1]({ok: true});
+      await settle();
+    });
+    expect(NetworkStore.isOffline()).toBe(false);
+    expect(recordNonFatal).not.toHaveBeenCalled();
+
+    unmount();
+  });
+
   describe('when the probe hangs', () => {
     // Real timers must be back before Testing Library's own cleanup runs.
     beforeEach(() => {
@@ -320,6 +376,40 @@ describe('UserConnectionProvider', () => {
 
       expect(mockFetch).toHaveBeenCalledTimes(1);
       expect(NetworkStore.isOffline()).toBe(false);
+
+      view.unmount();
+    });
+
+    it('drops a pass from before a network change and reports only once a probe fails on the new one', async () => {
+      const view = render(
+        <UserConnectionProvider>{null}</UserConnectionProvider>,
+      );
+      await act(() => jest.advanceTimersByTimeAsync(0));
+      expect(NetworkStore.isOffline()).toBe(false);
+
+      mockFetch.mockImplementation(hang);
+      await act(async () => {
+        netInfoListener?.(UNVALIDATED as NetInfoState);
+        await jest.advanceTimersByTimeAsync(0);
+      });
+
+      // Until a probe answers on this network, the OS's check decides, and
+      // waiting for that answer is not worth a report.
+      expect(NetworkStore.isOffline()).toBe(true);
+      expect(recordNonFatal).not.toHaveBeenCalled();
+
+      await act(() => jest.advanceTimersByTimeAsync(2 * PROBE_TIMEOUT_MS));
+
+      expect(NetworkStore.isOffline()).toBe(true);
+      expect(recordNonFatal).toHaveBeenCalledTimes(1);
+      expect(recordNonFatal).toHaveBeenCalledWith(
+        '[Network] Offline with a network connected',
+        expect.objectContaining({
+          networkIsConnected: true,
+          networkIsInternetReachable: false,
+          networkIsApiReachable: false,
+        }),
+      );
 
       view.unmount();
     });
