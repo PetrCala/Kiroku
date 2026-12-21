@@ -15,6 +15,7 @@ import {
   getRollbackMarkUpdates,
   getStoredUpdateRangeUpdates,
   noteAppliedUpdate,
+  touchesSessions,
 } from '@libs/SessionHistory';
 import type {SessionsBookkeeping} from '@libs/SessionHistory';
 import {getBootSessionsFrom} from '@libs/SessionWindow';
@@ -99,6 +100,7 @@ describe('a snapshot over a history the device already holds', () => {
     userID: UID,
     at: BUILT_AT,
     updateID: BUILT_AT_UPDATE,
+    windowFrom: WINDOW_FROM,
     floor: 0,
   };
   // What a rebuild leaves when it does not vouch for the history.
@@ -237,16 +239,6 @@ describe('a snapshot over a history the device already holds', () => {
     expect(device.sessions?.old).toEqual(OLD);
   });
 
-  it('keeps what the previous window held once the month has moved on', async () => {
-    // `olderMonth` came with an earlier snapshot. This one starts later, so it
-    // no longer lists it, and nothing else would bring it back.
-    await seedDevice();
-
-    const device = await open({recent: RECENT});
-
-    expect(device.sessions?.olderMonth).toEqual(OLDER_MONTH);
-  });
-
   it('keeps a history that is not whole yet, down to its floor', async () => {
     const strayBelowFloor = {start_time: 500};
     await seedDevice({
@@ -337,6 +329,7 @@ describe('a snapshot over a history the device already holds', () => {
       userID: UID,
       at: NOW_MS,
       updateID,
+      windowFrom: WINDOW_FROM,
       floor: WINDOW_FROM,
     });
     function expectRebuilt(
@@ -363,6 +356,23 @@ describe('a snapshot over a history the device already holds', () => {
         await open({recent: RECENT}, {lastUpdateID: 9}),
         rebuiltAt(9),
       );
+    });
+
+    it('when the window has moved since the history was rebuilt', async () => {
+      // The month has turned. `olderMonth` was inside the window of every
+      // snapshot until now, so its copy is an app-open answer's, and those
+      // can miss a write they counted. Below the window nothing would ever
+      // replace it, so it is read again with the rest.
+      await seedDevice({baseline: {...BASELINE, windowFrom: 3500}});
+
+      expectRebuilt(await open({recent: RECENT}));
+    });
+
+    it('when the baseline does not say which window it was rebuilt with', async () => {
+      const {windowFrom, ...withoutWindow} = BASELINE;
+      await seedDevice({baseline: withoutWindow});
+
+      expectRebuilt(await open({recent: RECENT}));
     });
 
     it('when the app was killed in the middle of a rebuild', async () => {
@@ -612,7 +622,11 @@ describe('a snapshot over a history the device already holds', () => {
       // `olderMonth` is not in the server's history any more: no ghost.
       expect(device.sessions).toEqual({old: OLD, recent: RECENT});
       expect(device.floor).toBe(0);
-      expect(device.baseline).toEqual({...rebuiltAt(900), floor: 0});
+      expect(device.baseline).toEqual({
+        ...rebuiltAt(900),
+        windowFrom: 0,
+        floor: 0,
+      });
       expect(device.ranges).toEqual({});
     });
   });
@@ -683,6 +697,7 @@ describe('a snapshot over a history the device already holds', () => {
         userID: UID,
         at: NOW_MS,
         updateID: 9,
+        windowFrom: WINDOW_FROM,
         floor: WINDOW_FROM,
       });
     });
@@ -704,7 +719,13 @@ describe('a snapshot over a history the device already holds', () => {
         {
           onyxMethod: Onyx.METHOD.MERGE,
           key: ONYXKEYS.SESSIONS_HISTORY_BASELINE,
-          value: {userID: UID, at: NOW_MS, updateID: 10, floor: WINDOW_FROM},
+          value: {
+            userID: UID,
+            at: NOW_MS,
+            updateID: 10,
+            windowFrom: WINDOW_FROM,
+            floor: WINDOW_FROM,
+          },
         },
       ]);
     });
@@ -809,6 +830,22 @@ describe('a snapshot over a history the device already holds', () => {
       noteAppliedUpdate();
       // No round trip through Onyx: the next read already carries it.
       expect(getAppliedUpdateCount()).toBe(stamp + 1);
+    });
+
+    it('counts an answer that changes a session, with an update id or without', () => {
+      // `OnyxUpdates` asks this of an answer that is not a read's.
+      expect(touchesSessions(response({old: OLD}).onyxData)).toBe(true);
+      expect(
+        touchesSessions([
+          {
+            onyxMethod: Onyx.METHOD.MERGE,
+            key: ONYXKEYS.SESSIONS_LOADED_FROM,
+            value: {[UID]: 0},
+          },
+        ]),
+      ).toBe(false);
+      expect(touchesSessions([])).toBe(false);
+      expect(touchesSessions(undefined)).toBe(false);
     });
 
     it('leaves the baseline when no update was applied while it was in flight', () => {
@@ -1129,6 +1166,28 @@ describe('the record of the updates a batch of data covers', () => {
 
     // The data is applied like any update's.
     expect(updates.data()).toEqual([data]);
+    expect(updates.after()).toEqual([]);
+  });
+
+  it('is not recorded for a replay that names where its updates start either', () => {
+    // kiroku-api names none on a replay. If one ever did, it would still be
+    // the log's word for it.
+    const updates = getResponseBookkeeping(
+      request(SIDE_EFFECT_REQUEST_COMMANDS.GET_MISSING_ONYX_MESSAGES, {
+        updateIDFrom: 7,
+        updateIDTo: 9,
+      }),
+      {jsonCode: 200, lastUpdateID: 9, previousUpdateID: 7, onyxData: []},
+      {
+        replacedUserIDs: [],
+        lastUpdateID: 9,
+        previousUpdateID: 7,
+        isLogReplay: true,
+        appliedUpdateCount: 7,
+        isAheadOfQueue: false,
+      },
+    );
+
     expect(updates.after()).toEqual([]);
   });
 

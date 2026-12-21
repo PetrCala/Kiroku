@@ -51,9 +51,22 @@ import * as SessionWindow from './SessionWindow';
  *   applied, and the updates it spans stay unaccounted for.
  *
  * On top of that the history must have been rebuilt on this device, for this
- * user, not too long ago, and the snapshot must list exactly the recent
- * sessions the device holds. All of this only decides whether to read again.
- * None of it stands in for the data.
+ * user, not too long ago and with the window the snapshot has now, and the
+ * snapshot must list exactly the recent sessions the device holds. All of this
+ * only decides whether to read again. None of it stands in for the data.
+ *
+ * ## Why the window may not move
+ *
+ * The server reads the counter and the sessions of an app-open answer side by
+ * side, so a write that lands between the two can be counted in the answer and
+ * missing from its sessions. For a session inside the window that mends
+ * itself: the next app open replaces it. It must not be how a session comes to
+ * rest BELOW the window, where nothing replaces it. So the older sessions are
+ * kept only under a snapshot with the same window as the one the history was
+ * rebuilt with (`windowFrom`). They then all come from reads sent after that
+ * rebuild's answer, which the server therefore answered after it had counted,
+ * or from updates that arrived with their own data. The first launch after
+ * the window moves, once a month, rebuilds.
  *
  * ## The order things are stored in
  *
@@ -86,10 +99,11 @@ import * as SessionWindow from './SessionWindow';
  * either, so after a kill the floor on disk can say more than the sessions
  * next to it hold. The baseline has a floor of its own, lowered in step 3,
  * once the sessions down to it are stored. A cold start drops every floor the
- * baseline's does not match (`getConfirmedFloors`), right after the store
- * opens and before the app mounts, where it used to drop them all. That leaves
- * the device where every launch started before the history was kept: nothing
- * known about how far the map reaches until app open answers.
+ * baseline's does not match (`getConfirmedFloors`), as soon as it has read the
+ * two from storage, where it used to drop them all. That leaves the device
+ * where every launch started before the history was kept: nothing known about
+ * how far the map reaches until app open answers. Until the drop lands, a
+ * screen that is already up can see the floor the last run left.
  *
  * ## Data that may not match the server
  *
@@ -136,7 +150,8 @@ const DAY_IN_MS = 24 * 60 * 60 * 1000;
 // in after it.
 let snapshotCount = 0;
 
-// How many updates from the user's log this run has applied. Only to tell
+// How many updates from the user's log this run has applied, with the answers
+// that changed a session without an update id of their own. Only to tell
 // whether one was applied while a read was in flight (`getUpdateBookkeeping`),
 // not what decides whether the history is kept. `OnyxUpdates` moves it the
 // moment it applies one. It is not read back from Onyx, where the id of the
@@ -164,15 +179,12 @@ type ResponseContext = {
 
   /**
    * The response replays updates from the server's log. Its data is applied
-   * like any update's, but nothing shows the replay is complete, so it names
-   * no `previousUpdateID` and has no range to record.
+   * like any update's, but nothing shows the replay is complete, so it has no
+   * range to record, whatever it names.
    */
   isLogReplay: boolean;
 
-  /**
-   * How many updates from the user's log the device had applied before this
-   * response (`getAppliedUpdateCount`)
-   */
+  /** `getAppliedUpdateCount` as it stood before this response was counted */
   appliedUpdateCount: number;
 
   /**
@@ -194,6 +206,7 @@ type VouchedHistory = {
   userID: UserID;
   at: number;
   updateID: number;
+  windowFrom: number;
   floor: number;
 };
 
@@ -246,6 +259,18 @@ function getAppliedUpdateCount(): number {
 /** For `OnyxUpdates`, the moment it applies an update from the user's log. */
 function noteAppliedUpdate(): void {
   appliedUpdateCount += 1;
+}
+
+/**
+ * Whether `onyxData` writes to anyone's sessions. An answer that does counts
+ * as an update for the reads in flight (`noteAppliedUpdate`) even when it
+ * brought no update id: the server sends a write's data without one when it
+ * could not publish the update.
+ */
+function touchesSessions(onyxData: OnyxUpdate[] | undefined): boolean {
+  return !!onyxData?.some(
+    update => update.key === ONYXKEYS.CACHED_DRINKING_SESSIONS,
+  );
 }
 
 /**
@@ -361,19 +386,21 @@ function getVouchedHistory(userID: UserID): VouchedHistory | undefined {
   ) {
     return undefined;
   }
-  const {rebuild, at, updateID, floor} = baseline;
+  const {rebuild, at, updateID, windowFrom, floor} = baseline;
   if (
     typeof rebuild !== 'string' ||
     typeof at !== 'number' ||
     !Number.isFinite(at) ||
     typeof updateID !== 'number' ||
     !Number.isInteger(updateID) ||
+    typeof windowFrom !== 'number' ||
+    !Number.isFinite(windowFrom) ||
     typeof floor !== 'number' ||
     !Number.isFinite(floor)
   ) {
     return undefined;
   }
-  return {rebuild, userID, at, updateID, floor};
+  return {rebuild, userID, at, updateID, windowFrom, floor};
 }
 
 /**
@@ -389,10 +416,11 @@ function getVouchedHistory(userID: UserID): VouchedHistory | undefined {
  *    it is written with its sessions and can be stored ahead of them, so on
  *    its own it proves nothing.
  * 2. This device rebuilt this user's history itself, less than
- *    `SESSIONS_HISTORY_MAX_AGE_DAYS` ago (`SESSIONS_HISTORY_BASELINE`). Not so
- *    after a reinstall, a sign-in, the first launch of a build that keeps
- *    history, a rebuild the app was killed in, or data that may not match the
- *    server.
+ *    `SESSIONS_HISTORY_MAX_AGE_DAYS` ago and with the window this snapshot
+ *    has (`SESSIONS_HISTORY_BASELINE`; see "Why the window may not move" in
+ *    the header). Not so after a reinstall, a sign-in, the first launch of a
+ *    build that keeps history, the first launch of a new month, a rebuild the
+ *    app was killed in, or data that may not match the server.
  * 3. The device holds the data of every update from the one the history was
  *    current at up to the server's update counter (`hasStoredUpdatesBetween`).
  *    Any session written elsewhere while the app was closed moved the counter
@@ -421,7 +449,8 @@ function planKeptHistory(
     sessionsFrom <= 0 ||
     !vouched ||
     SessionWindow.getLoadedFrom(userID) !== vouched.floor ||
-    vouched.floor >= sessionsFrom
+    vouched.floor >= sessionsFrom ||
+    vouched.windowFrom !== sessionsFrom
   ) {
     return undefined;
   }
@@ -657,9 +686,10 @@ function getKeptSnapshotBookkeeping(
  * or browser tab they belong to.
  *
  * Once the snapshot is stored, the rebuild fills in the baseline it started:
- * whose history, as of which update, down to the snapshot's floor. It leaves
- * it empty, so that the history is nobody's, when the snapshot has no update
- * id or is for more than one user (not a shape this knows). A later rebuild
+ * whose history, as of which update, with which window, down to the
+ * snapshot's floor (the same as its window to begin with). It leaves it
+ * empty, so that the history is nobody's, when the snapshot has no update id
+ * or is for more than one user (not a shape this knows). A later rebuild
  * takes the baseline over, and a mark set in the meantime stays on it.
  */
 function getRebuildBookkeeping(
@@ -694,6 +724,7 @@ function getRebuildBookkeeping(
               userID,
               at: now,
               updateID: lastUpdateID,
+              windowFrom: floor,
               floor,
             }),
           ]
@@ -742,7 +773,8 @@ function getProvenRangeUpdates({
  *
  * Once the data is stored, an answer that named the updates it carries
  * records their range (`getProvenRangeUpdates`). A replay of the log records
- * none (see the header). And a read that took the vouched history further
+ * none, whatever it names (see the header). And a read that took the vouched
+ * history further
  * down lowers the baseline's floor: it has to reach up to where the vouched
  * history ends, the map's own floor has to be down there by then, and the
  * baseline has to be the one it met.
@@ -767,7 +799,9 @@ function getUpdateBookkeeping(
     (response.jsonCode !== 200 &&
       touchesSessionOutOfReach(request.failureData, now));
   const rebuild = baseline?.rebuild;
-  const getRanges = getProvenRangeUpdates(context);
+  const getRanges = context.isLogReplay
+    ? () => []
+    : getProvenRangeUpdates(context);
 
   return {
     before: getSuspectUpdates(isSuspect),
@@ -847,6 +881,7 @@ function getPushBookkeeping(
 export {
   getAppliedUpdateCount,
   noteAppliedUpdate,
+  touchesSessions,
   getConfirmedFloors,
   getStoredUpdateRangeUpdates,
   getResponseBookkeeping,

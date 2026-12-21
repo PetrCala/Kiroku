@@ -56,10 +56,10 @@ function toUpdateID(value: unknown): number | undefined {
  * (A reconnect the server answers in full instead is a snapshot, and is
  * treated as one whatever this says.)
  *
- * A replay names no `previousUpdateID`, and none is made up for it from the
- * `updateIDFrom` it was asked for: the log skips an update it has no entry
- * for, so the answer does not show that it holds every update it spans
- * (`SessionHistory`).
+ * The server names no `previousUpdateID` on a replay, and none is made up for
+ * it from the `updateIDFrom` it was asked for: the log skips an update it has
+ * no entry for, so the answer does not show that it holds every update it
+ * spans. `SessionHistory` records no range for one, whatever it names.
  */
 function isLogReplay(request: Request): boolean {
   return (
@@ -73,7 +73,8 @@ function isLogReplay(request: Request): boolean {
 /**
  * The update a push's data starts after. A push carries the one update it is
  * stamped with, so that is the update before it, unless the push names an
- * earlier one itself.
+ * earlier one itself: that is the server saying the push carries every update
+ * in between, which is taken at its word as it is for a write's answer.
  */
 function getPushPreviousUpdateID(
   previousUpdateID: unknown,
@@ -300,6 +301,10 @@ let lastWithdrawn: Promise<void> = Promise.resolve();
  * nothing and reports it done at once, though the write that made it so may
  * still be on its way to storage: a second mark right behind the first, say.
  * The data behind the second must not be applied before the first is stored.
+ *
+ * Nothing times this out. A write that never settled would hold back the data
+ * behind it and every later one, the same as a write of the data itself that
+ * never settled always held back what came after it.
  */
 function storeWithdrawn(before: OnyxUpdate[]): Promise<void> | undefined {
   if (before.length === 0) {
@@ -312,8 +317,9 @@ function storeWithdrawn(before: OnyxUpdate[]): Promise<void> | undefined {
 
 // A write the server answers with a 4xx never comes back as a response: the
 // request queue drops it and rolls it back by itself. It waits for this
-// first (`SessionHistory`, "Data that may not match the server"), the same as
-// a refusal that does come back as an answer.
+// first, with the rollback and with dropping the request (`SessionHistory`,
+// "Data that may not match the server"), the same as a refusal that does come
+// back as an answer.
 SequentialQueue.setBeforeRollback(failureData =>
   storeWithdrawn(SessionHistory.getRollbackMarkUpdates(failureData)),
 );
@@ -559,15 +565,25 @@ function apply({
 
     return Promise.resolve();
   }
-  if (
-    lastUpdateID &&
+  const isNewUpdate =
+    !!lastUpdateID &&
     (lastUpdateIDAppliedToClient === undefined ||
-      Number(lastUpdateID) > lastUpdateIDAppliedToClient)
-  ) {
+      Number(lastUpdateID) > lastUpdateIDAppliedToClient);
+  if (isNewUpdate) {
     Onyx.merge(
       ONYXKEYS.ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT,
       Number(lastUpdateID),
     );
+  }
+  // What the reads in flight are checked against. An answer that changes a
+  // session counts with or without an update id of its own, unless it is a
+  // read's: the server sends a write's data and no id when it could not
+  // publish the update.
+  const changesSessionsUnnumbered =
+    type === CONST.ONYX_UPDATE_TYPES.HTTPS &&
+    request?.data?.apiRequestType !== CONST.API_REQUEST_TYPE.READ &&
+    SessionHistory.touchesSessions(response?.onyxData);
+  if (isNewUpdate || changesSessionsUnnumbered) {
     SessionHistory.noteAppliedUpdate();
   }
   if (type === CONST.ONYX_UPDATE_TYPES.HTTPS && request && response) {

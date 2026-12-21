@@ -13,7 +13,7 @@ import {readOnyx} from '../fixtures/reconnect';
  *
  * The history then stays on the device: the next cold start asks app open for
  * the same window and reads nothing behind it, as long as no update was
- * published in between that this device has not stored (`SessionWindow`).
+ * published in between that this device has not stored (`SessionHistory`).
  */
 
 /** Values of the matching `ONYXKEYS` entries. */

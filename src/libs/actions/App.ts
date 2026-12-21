@@ -239,8 +239,11 @@ function readStored<TKey extends OnyxKey>(
  * good (`SessionHistory`, "The floor across launches"). Any other is dropped,
  * a friend's included: a friend's window is read again on every visit.
  *
- * Written with `Onyx.set`, which works here because the value was just read
- * into the cache.
+ * The two are read from storage first, so the drop lands a moment after the
+ * launch began. It is a `null` merged in for each floor to drop, and never
+ * the whole key written from what was read: a floor that app open has stored
+ * in the meantime is not put back to an older one. At worst it is dropped
+ * too, and the sessions below it are read again.
  */
 function forgetUnconfirmedSessionFloors(): void {
   Promise.all([
@@ -252,10 +255,16 @@ function forgetUnconfirmedSessionFloors(): void {
       stored,
       baseline ?? undefined,
     );
-    if (Object.keys(confirmed).length === Object.keys(stored).length) {
+    const dropped = Object.keys(stored).filter(
+      userID => !(userID in confirmed),
+    );
+    if (dropped.length === 0) {
       return;
     }
-    Onyx.set(ONYXKEYS.SESSIONS_LOADED_FROM, confirmed);
+    Onyx.merge(
+      ONYXKEYS.SESSIONS_LOADED_FROM,
+      Object.fromEntries(dropped.map(userID => [userID, null])),
+    );
   });
 }
 
