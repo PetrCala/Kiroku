@@ -48,7 +48,6 @@ function FriendListScreen() {
 
   // `null` means no active search; otherwise the narrowed subset to display.
   const [searchResults, setSearchResults] = useState<UserArray | null>(null);
-  const [isSearching, setIsSearching] = useState<boolean>(false);
   const friendsToDisplay = searchResults ?? friends;
 
   // Stay in the cold-load state until BOTH the OpenApp bootstrap has settled
@@ -67,10 +66,12 @@ function FriendListScreen() {
   const isInitialFriendsLoad = isBootstrapPending && !isOffline;
   const isFriendsUnavailableOffline = isBootstrapPending && isOffline;
 
+  // No `finally` here: the React Compiler can't lower one, and it skips the
+  // whole component when it meets it. The search is synchronous, so there is
+  // no in-between state to show or to clear afterwards.
   const localSearch = useCallback(
     (searchText: string): void => {
       try {
-        setIsSearching(true);
         const searchMapping: UserIDToNicknameMapping = getNicknameMapping(
           profileList,
           'display_name',
@@ -83,8 +84,6 @@ function FriendListScreen() {
         setSearchResults(relevantResults); // Hide irrelevant
       } catch (error) {
         ErrorUtils.raiseAppError(ERRORS.DATABASE.SEARCH_FAILED, error);
-      } finally {
-        setIsSearching(false);
       }
     },
     [friends, profileList],
@@ -128,7 +127,7 @@ function FriendListScreen() {
         emptyListComponent={emptyListComponent}
         userSubset={friendsToDisplay}
         orderUsers
-        isLoading={isLoadingFriends || isSearching || isInitialFriendsLoad}
+        isLoading={isLoadingFriends || isInitialFriendsLoad}
       />
     </View>
   );
