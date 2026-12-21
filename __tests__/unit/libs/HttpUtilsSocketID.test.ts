@@ -1,10 +1,12 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 
 /**
- * Where the Pusher socket id goes. `makeRequestWithSideEffects` sends it like
- * a write does, so kiroku-api can keep its push off the calling device. A
- * POST route reads it from the JSON body; a GET route builds its query from
- * its own fields only, so the id never ends up in a URL.
+ * Where the HTTP layer puts a Pusher socket id it is handed. (That
+ * `makeRequestWithSideEffects` hands it one is pinned in
+ * `__tests__/actions/SideEffectResponseRace.test.ts`.) A POST route sends it
+ * in the JSON body, where kiroku-api reads it to keep its push off the calling
+ * device. A GET route builds its query from its own fields only, so the id
+ * never ends up in a URL.
  */
 import {READ_COMMANDS, SIDE_EFFECT_REQUEST_COMMANDS} from '@libs/API/types';
 import HttpUtils from '@libs/HttpUtils';
