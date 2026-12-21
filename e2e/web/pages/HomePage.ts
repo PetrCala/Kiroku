@@ -28,9 +28,11 @@ export class HomePage {
 
   // The header's avatar + display-name button, which opens the signed-in
   // user's own Profile. It carries no label (its name is the account's display
-  // name), but it is always the first button on Home.
+  // name), so it is found by testID. It only renders once the user's profile
+  // has loaded; until then the first button on Home is the floating
+  // start-session one, so never pick it by position.
   profileEntry(): Locator {
-    return this.screen().getByRole('button').first();
+    return this.screen().getByTestId('home-profile-button');
   }
 
   // The "Last session" banner (`HomeBanner`, neutral tone), shown once the user

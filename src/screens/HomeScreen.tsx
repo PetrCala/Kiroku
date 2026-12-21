@@ -348,6 +348,7 @@ function HomeScreen({route}: HomeScreenProps) {
                 styles.w100,
               ]}>
               <Button
+                testID="home-profile-button"
                 style={[styles.flexRow, styles.bgTransparent]}
                 onPress={() =>
                   Navigation.navigate(ROUTES.PROFILE.getRoute(user.uid))
