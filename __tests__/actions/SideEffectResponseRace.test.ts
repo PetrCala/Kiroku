@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
+/* eslint-disable rulesdir/no-api-in-views -- this test drives the API layer directly, it is not a view */
 
 /**
  * A `makeRequestWithSideEffects` answer whose update this device already has,
@@ -14,6 +15,7 @@
  */
 import Onyx from 'react-native-onyx';
 import type {OnyxKey, OnyxUpdate} from 'react-native-onyx';
+import * as API from '@libs/API';
 import {SIDE_EFFECT_REQUEST_COMMANDS} from '@libs/API/types';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import * as SharedSession from '@userActions/SharedSession';
@@ -170,6 +172,37 @@ describe('a side-effect answer whose update is already applied', () => {
     await expect(SharedSession.joinSharedSession('K7QX2M')).resolves.toBe(
       SESSION_ID,
     );
+  });
+
+  it('applies the success data and resolves the same answer when the request has some', async () => {
+    mockXhr.mockResolvedValueOnce(
+      answer(APPLIED_UPDATE_ID, {joinCode: NEW_CODE}),
+    );
+
+    // eslint-disable-next-line rulesdir/no-api-side-effects-method -- the success-data path only a direct call reaches
+    const response = await API.makeRequestWithSideEffects(
+      SIDE_EFFECT_REQUEST_COMMANDS.RESET_SESSION_JOIN_CODE,
+      {sessionId: SESSION_ID},
+      {
+        successData: [
+          {
+            onyxMethod: Onyx.METHOD.SET,
+            key: ONYXKEYS.IS_SIDEBAR_LOADED,
+            value: true,
+          },
+        ],
+      },
+    );
+    await settle();
+
+    expect(response).toEqual({
+      jsonCode: 200,
+      lastUpdateID: APPLIED_UPDATE_ID,
+      previousUpdateID: APPLIED_UPDATE_ID - 1,
+      joinCode: NEW_CODE,
+    });
+    expect(await readOnyx(ONYXKEYS.IS_SIDEBAR_LOADED)).toBe(true);
+    expect(await readOnyx(SESSION_KEY)).toEqual({join_code: OLD_CODE});
   });
 
   it('still resolves the invite outcomes', async () => {

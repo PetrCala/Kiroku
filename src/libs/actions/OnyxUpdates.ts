@@ -540,7 +540,7 @@ function apply({
     );
 
     // In this case, we're already received the OnyxUpdate included in the response, so we don't need to apply it again.
-    // However, we do need to apply the successData and failureData from the request
+    // An answer still applies its request's successData and failureData, and goes back to the caller without its onyxData.
     if (type === CONST.ONYX_UPDATE_TYPES.HTTPS && request && response) {
       // We use a spread here instead of delete because we don't want to change the response for other middlewares
       const {onyxData, ...responseWithoutOnyxData} = response;
