@@ -113,7 +113,7 @@ The output is one group per platform, app version, `source` (`tab`, `notificatio
 | `friends`            | Rows in the list (a count).                                                                               |
 | `saved_list_age_min` | Age of the saved list shown, in minutes. Not sent yet: the cache does not record when a status was saved. |
 
-A metric whose mark never came is left out of that open, so its `opens` count is lower than the group's. Unlike `boot`, the query leaves out Android emulators, one test phone model and Android in the US, which the Friends tab analysis counted as robots; `--all-devices` keeps them. The `--json` document has the `boot` shape with `minOpens` in place of `minBoots`, and each group carries `source`, `open`, `savedList`, `opens`, `releasedBy`, `batchReadsMany` and `metrics` (`{p50, p90, n}` per metric). Like `boot`, it is aggregate data about real users, so keep it out of this public repository.
+A metric whose mark never came is left out of that open, so its `opens` count is lower than the group's. An open that showed neither placeholders nor rows (a tap that went nowhere, an arrival on another tab of the Friends screen) is not sent at all, and a read that is discarded offline is not counted in `batch_reads`. Unlike `boot`, the query leaves out Android emulators, one test phone model and Android in the US, which the Friends tab analysis counted as robots; `--all-devices` keeps them. The `--json` document has the `boot` shape with `minOpens` in place of `minBoots`, and each group carries `source`, `open`, `savedList`, `opens`, `releasedBy`, `batchReadsMany` and `metrics` (`{p50, p90, n}` per metric). Like `boot`, it is aggregate data about real users, so keep it out of this public repository.
 
 ## Limits
 

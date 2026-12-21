@@ -14,7 +14,7 @@ import {View} from 'react-native';
 import FlatList from '@components/FlatList';
 import {PressableWithFeedback} from '@components/Pressable';
 import useCurrentUserData from '@hooks/useCurrentUserData';
-import useFriendsOpenRows from '@hooks/useFriendsOpenRows';
+import useFriendsOpenRows, {FIRST_SCREEN_ROWS} from '@hooks/useFriendsOpenRows';
 import useLocalize from '@hooks/useLocalize';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import FriendOfflineFeedback from './FriendOfflineFeedback';
@@ -202,7 +202,9 @@ function UserListComponent({
             userStatusData={userStatusData}
             timezone={userData?.timezone}
             isPrivate={isPrivate}
-            onAvatarSettled={settleAvatar(userID, index)}
+            onAvatarSettled={
+              index < FIRST_SCREEN_ROWS ? settleAvatar : undefined
+            }
           />
         </PressableWithFeedback>
       </FriendOfflineFeedback>

@@ -11,16 +11,19 @@
  */
 import {act, renderHook} from '@testing-library/react-native';
 import useFriendsOpenGate from '@hooks/useFriendsOpenGate';
-import useFriendsOpenRows from '@hooks/useFriendsOpenRows';
+import useFriendsOpenOnArrival from '@hooks/useFriendsOpenOnArrival';
+import useFriendsOpenRows, {FIRST_SCREEN_ROWS} from '@hooks/useFriendsOpenRows';
 import type {ProfileList} from '@src/types/onyx';
 
 const mockMark = jest.fn<void, [string]>();
 const mockSetAttributes = jest.fn<void, [Record<string, unknown>]>();
+const mockStart = jest.fn<void, [string]>();
+const mockEnd = jest.fn<void, []>();
 jest.mock('@libs/FriendsOpenMetrics', () => ({
   __esModule: true,
   default: {
-    start: jest.fn(),
-    end: jest.fn(),
+    start: (source: string) => mockStart(source),
+    end: () => mockEnd(),
     mark: (name: string) => mockMark(name),
     setAttributes: (details: Record<string, unknown>) =>
       mockSetAttributes(details),
@@ -128,27 +131,36 @@ describe('useFriendsOpenRows', () => {
     const {result} = renderHook(() => useFriendsOpenRows(rowsProps()));
     expect(marks()).toEqual(['rows_committed']);
     act(() => {
-      result.current.settleAvatar('a', 0)?.();
+      result.current.settleAvatar('a');
     });
     expect(marks()).toEqual(['rows_committed']);
     act(() => {
-      result.current.settleAvatar('b', 1)?.();
+      result.current.settleAvatar('b');
     });
     // `c` has no photo, so there is nothing to wait for.
     expect(marks()).toEqual(['rows_committed', 'avatars_loaded']);
   });
 
-  it('does not ask rows below the first screenful to report', () => {
-    const {result} = renderHook(() => useFriendsOpenRows(rowsProps()));
-    expect(result.current.settleAvatar('a', 10)).toBeUndefined();
-    expect(result.current.settleAvatar('a', 9)).toBeInstanceOf(Function);
+  it('hands rows one callback that never changes, so a render adds no work', () => {
+    const {result, rerender} = renderHook(
+      (props: RowsProps) => useFriendsOpenRows(props),
+      {initialProps: rowsProps()},
+    );
+    const first = result.current.settleAvatar;
+    rerender(rowsProps({isLoading: true, profileList: {}}));
+    rerender(rowsProps({totalUsers: 4}));
+    expect(result.current.settleAvatar).toBe(first);
+  });
+
+  it('knows which rows are the first screenful', () => {
+    expect(FIRST_SCREEN_ROWS).toBe(10);
   });
 
   it('stamps rows and avatars again for a repeat open of the mounted list', () => {
     const {result} = renderHook(() => useFriendsOpenRows(rowsProps()));
     act(() => {
-      result.current.settleAvatar('a', 0)?.();
-      result.current.settleAvatar('b', 1)?.();
+      result.current.settleAvatar('a');
+      result.current.settleAvatar('b');
     });
     mockMark.mockClear();
 
@@ -178,6 +190,7 @@ const gate = (overrides: Partial<GateProps> = {}): GateProps => ({
   isLoading: false,
   hasSavedList: false,
   isOffline: false,
+  friendCount: 2,
   ...overrides,
 });
 
@@ -215,6 +228,51 @@ describe('useFriendsOpenGate', () => {
     expect(attributes()).toContainEqual({released_by: 'saved_list'});
   });
 
+  it('reports nothing while the list has no friends', () => {
+    renderHook(() => useFriendsOpenGate(gate({friendCount: 0})));
+    expect(attributes()).toEqual([]);
+  });
+
+  it('reports once the friends arrive, so the empty render does not stick', () => {
+    const {rerender} = renderHook(
+      (props: GateProps) => useFriendsOpenGate(props),
+      {initialProps: gate({friendCount: 0})},
+    );
+    expect(attributes()).toEqual([]);
+    rerender(gate({friendCount: 2, hasSavedList: true}));
+    expect(attributes()).toEqual([
+      {saved_list: 'yes'},
+      {released_by: 'saved_list'},
+    ]);
+  });
+
+  it('stamps a read as it starts and as it settles', () => {
+    const {result} = renderHook(() => useFriendsOpenGate(gate()));
+    const endRead = result.current.traceRead();
+    expect(marks()).toEqual(['request_start']);
+    endRead();
+    expect(marks()).toEqual(['request_start', 'request_end']);
+  });
+
+  it('does not count a read that is discarded offline', () => {
+    const {result} = renderHook(() =>
+      useFriendsOpenGate(gate({isOffline: true})),
+    );
+    const endRead = result.current.traceRead();
+    endRead();
+    expect(marks()).toEqual([]);
+  });
+
+  it('hands the read tracer out unchanged, so it never re-runs a read effect', () => {
+    const {result, rerender} = renderHook(
+      (props: GateProps) => useFriendsOpenGate(props),
+      {initialProps: gate()},
+    );
+    const first = result.current.traceRead;
+    rerender(gate({isLoading: true, isOffline: true, friendCount: 5}));
+    expect(result.current.traceRead).toBe(first);
+  });
+
   it('reports the read as the release when a held list is let go', () => {
     const {rerender} = renderHook(
       (props: GateProps) => useFriendsOpenGate(props),
@@ -243,5 +301,87 @@ describe('useFriendsOpenGate', () => {
     mockSetAttributes.mockClear();
     rerender(gate({hasSavedList: true}));
     expect(attributes()).toEqual([]);
+  });
+});
+
+describe('useFriendsOpenOnArrival', () => {
+  type TabProps = {tab?: string};
+
+  type Navigation = Parameters<typeof useFriendsOpenOnArrival>[0];
+  let blurListeners: Array<() => void> = [];
+  let isScreenFocused = true;
+  const navigation: Navigation = {
+    isFocused: () => isScreenFocused,
+    addListener: (_type, listener) => {
+      blurListeners.push(listener);
+      return () => {
+        blurListeners = blurListeners.filter(item => item !== listener);
+      };
+    },
+  };
+
+  beforeEach(() => {
+    mockStart.mockClear();
+    mockEnd.mockClear();
+    blurListeners = [];
+    isScreenFocused = true;
+  });
+
+  it('starts an open when the screen mounts focused', () => {
+    renderHook(() => useFriendsOpenOnArrival(navigation, undefined));
+    expect(mockStart).toHaveBeenCalledWith('deeplink');
+  });
+
+  it('starts nothing when the screen mounts behind another', () => {
+    isScreenFocused = false;
+    renderHook(() => useFriendsOpenOnArrival(navigation, undefined));
+    expect(mockStart).not.toHaveBeenCalled();
+  });
+
+  it('does not start an open when the tab asked for is not the friend list', () => {
+    renderHook(() => useFriendsOpenOnArrival(navigation, 'friendRequests'));
+    expect(mockStart).not.toHaveBeenCalled();
+  });
+
+  it('starts a notification open when a friend list tab param arrives', () => {
+    const {rerender} = renderHook<void, TabProps>(
+      props => useFriendsOpenOnArrival(navigation, props.tab),
+      {initialProps: {tab: undefined}},
+    );
+    mockStart.mockClear();
+    rerender({tab: 'friendList'});
+    expect(mockStart).toHaveBeenCalledWith('notification');
+  });
+
+  it('does not start an open when the param is cleared by a tab switch', () => {
+    const {rerender} = renderHook<void, TabProps>(
+      props => useFriendsOpenOnArrival(navigation, props.tab),
+      {initialProps: {tab: 'friendList'}},
+    );
+    mockStart.mockClear();
+    rerender({tab: undefined});
+    expect(mockStart).not.toHaveBeenCalled();
+  });
+
+  it('ends the open on blur and does not start one when the screen comes back', () => {
+    renderHook(() => useFriendsOpenOnArrival(navigation, undefined));
+    mockStart.mockClear();
+    act(() => {
+      blurListeners.forEach(listener => listener());
+    });
+    expect(mockEnd).toHaveBeenCalledTimes(1);
+    // Coming back from a screen pushed over the tab raises no event this hook
+    // listens to: it is not an open.
+    expect(mockStart).not.toHaveBeenCalled();
+  });
+
+  it('ends the open when the screen goes away', () => {
+    const {unmount} = renderHook(() =>
+      useFriendsOpenOnArrival(navigation, undefined),
+    );
+    mockEnd.mockClear();
+    unmount();
+    expect(mockEnd).toHaveBeenCalledTimes(1);
+    expect(blurListeners).toEqual([]);
   });
 });

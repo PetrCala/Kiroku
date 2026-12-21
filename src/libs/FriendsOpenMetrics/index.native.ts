@@ -36,12 +36,31 @@ type ActiveOpen = {
 let active: ActiveOpen | undefined;
 let opensStarted = 0;
 
+/**
+ * The phone's connection type, kept from what NetInfo pushes. The app's own
+ * network state only knows online or offline, and asking NetInfo at every open
+ * would be a call per open; a listener the app's own connectivity provider
+ * already shares costs nothing and can be read synchronously.
+ */
+let connectionType: FriendsOpenNetwork | undefined;
+let isTrackingConnection = false;
+
 function now(): number {
   return typeof performance === 'undefined' ? Date.now() : performance.now();
 }
 
 function toNetwork(type: string | undefined): FriendsOpenNetwork {
   return type === 'wifi' || type === 'cellular' ? type : 'other';
+}
+
+function trackConnectionType(): void {
+  if (isTrackingConnection) {
+    return;
+  }
+  isTrackingConnection = true;
+  NetInfo.addEventListener(state => {
+    connectionType = toNetwork(state.type);
+  });
 }
 
 function finish(): void {
@@ -52,11 +71,17 @@ function finish(): void {
   active = undefined;
   clearTimeout(open.capTimer);
 
+  // An open that never showed placeholders or rows has nothing to time: a tap
+  // that went nowhere, or an arrival on another tab of the Friends screen.
+  if (open.skeletonAt === undefined && open.rowsAt === undefined) {
+    return;
+  }
+
   try {
     const {metrics, attributes} = getFriendsOpenTrace({
       source: open.source,
       open: open.kind,
-      network: open.network,
+      network: open.network ?? connectionType,
       skeletonAt: open.skeletonAt,
       rowsAt: open.rowsAt,
       avatarsAt: open.avatarsAt,
@@ -92,16 +117,8 @@ const friendsOpenMetrics: FriendsOpenMetrics = {
         details: {},
         capTimer: setTimeout(finish, OPEN_CAP_MS),
       };
-
-      // The state NetInfo already holds, read once. A late answer for an open
-      // that has ended is dropped.
-      NetInfo.fetch()
-        .then(state => {
-          if (active?.id === id) {
-            active.network = toNetwork(state.type);
-          }
-        })
-        .catch(() => {});
+      trackConnectionType();
+      active.network = connectionType;
     } catch {
       // Telemetry must never be able to break the screen.
     }
@@ -125,7 +142,11 @@ const friendsOpenMetrics: FriendsOpenMetrics = {
           open.requestStartAt.push(at);
           break;
         case 'request_end':
-          open.requestEndAt.push(at);
+          // A read that started in an earlier open and settles in this one has
+          // no start here, and would skew the timing of this open's own read.
+          if (open.requestEndAt.length < open.requestStartAt.length) {
+            open.requestEndAt.push(at);
+          }
           break;
         case 'avatars_loaded':
           // Avatars are timed from the rows, so they can't finish an open that
@@ -134,7 +155,14 @@ const friendsOpenMetrics: FriendsOpenMetrics = {
             break;
           }
           open.avatarsAt ??= at;
-          finish();
+          // On a first mount the list's effects run before its parents', which
+          // stamp the read and what released the list. Finishing on the next
+          // tick lets those land in the same commit first.
+          setTimeout(() => {
+            if (active === open) {
+              finish();
+            }
+          }, 0);
           break;
         default:
           break;
