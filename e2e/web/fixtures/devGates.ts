@@ -1,6 +1,75 @@
 import type {Page} from '@playwright/test';
 
 /**
+ * How long the verify-email modal can take to mount after Home is visible.
+ */
+const LATE_GATE_WAIT = 1500;
+
+/**
+ * Whether the signed-in Firebase user is already email-verified, read from the
+ * auth record Firebase keeps in IndexedDB (`firebaseLocalStorageDb`, store
+ * `firebaseLocalStorage`, key `firebase:authUser:<apiKey>:[DEFAULT]`).
+ *
+ * This mirrors the app's gate, `UserUtils.shouldShowVerifyEmailModal`
+ * (src/libs/UserUtils.ts): the modal shows for `!!user && !user.emailVerified`,
+ * unless the dev-only skip flag is set. That flag lives in module memory and is
+ * cleared by every page load, so a fresh boot never has it set.
+ *
+ * Returns true only when a stored user explicitly says `emailVerified: true`.
+ * A missing database, store or record, or any read error, returns false, which
+ * is the safe default (keep the wait).
+ */
+export async function isAccountEmailVerified(page: Page): Promise<boolean> {
+  return page
+    .evaluate(
+      () =>
+        new Promise<boolean>(resolve => {
+          try {
+            const open = indexedDB.open('firebaseLocalStorageDb');
+            open.onerror = () => resolve(false);
+            open.onsuccess = () => {
+              const db = open.result;
+              try {
+                if (!db.objectStoreNames.contains('firebaseLocalStorage')) {
+                  db.close();
+                  resolve(false);
+                  return;
+                }
+                const req = db
+                  .transaction('firebaseLocalStorage', 'readonly')
+                  .objectStore('firebaseLocalStorage')
+                  .getAll();
+                req.onerror = () => {
+                  db.close();
+                  resolve(false);
+                };
+                req.onsuccess = () => {
+                  db.close();
+                  const records = req.result as Array<{
+                    fbase_key?: string;
+                    value?: {emailVerified?: unknown};
+                  }>;
+                  const user = records.find(
+                    r =>
+                      typeof r.fbase_key === 'string' &&
+                      r.fbase_key.startsWith('firebase:authUser:'),
+                  );
+                  resolve(user?.value?.emailVerified === true);
+                };
+              } catch {
+                db.close();
+                resolve(false);
+              }
+            };
+          } catch {
+            resolve(false);
+          }
+        }),
+    )
+    .catch(() => false);
+}
+
+/**
  * Drive the app from just-after-sign-in (or a fresh authenticated page load) to
  * the Home screen, clearing the dev-build gates that can sit in between:
  *
@@ -14,8 +83,9 @@ import type {Page} from '@playwright/test';
  *     Continue keeps "Friends", what a session gets anyway, and the server
  *     stores that the account saw it, so later runs don't meet it again.
  *
- * Both are best-effort: an already-verified account that has accepted the
- * current terms goes straight to Home and the loop exits on the first check.
+ * All are best-effort: an already-verified account that has accepted the
+ * current terms goes straight to Home and the loop exits on the first check
+ * (without the late-gate wait, see below).
  * The suite runs against the dev/staging build (`npm run web`, preview channel),
  * where the skip action exists; on a production build it would not, and a
  * verified account would not see the gate at all.
@@ -48,9 +118,16 @@ export async function reachAuthenticatedApp(page: Page): Promise<void> {
       // VerifyEmailModal can mount ~1 s after Home (fires after the Firebase auth
       // callback) and covers the NavigationRoot with a high z-index. Playwright's
       // isVisible() is z-index-blind, so Home looks reachable while the modal
-      // swallows every click. Wait for the late-gate window, then check once more
-      // before declaring success.
-      await page.waitForTimeout(1500);
+      // swallows every click. For an unverified account, wait for the late-gate
+      // window, then check once more before declaring success.
+      //
+      // The modal only mounts when the account is unverified (see
+      // `isAccountEmailVerified`), so for a verified account the wait buys
+      // nothing and is skipped. The check below still runs, just without the
+      // sleep. Anything unreadable counts as unverified and keeps the wait.
+      if (!(await isAccountEmailVerified(page))) {
+        await page.waitForTimeout(LATE_GATE_WAIT);
+      }
       const lateGateVisible =
         (await skipVerification.isVisible().catch(() => false)) ||
         (await confirmTerms.isVisible().catch(() => false)) ||
