@@ -529,6 +529,8 @@ export default {
       label: 'Session code',
       invalid: "That's not a session code. Codes have 6 letters and numbers.",
     },
+    menuTitle: 'Join with a code',
+    menuDescription: "Enter a friend's session code",
     signInToJoin: 'Sign in to join',
     signInHint:
       "Sign in or create an account and we'll bring you right back here.",

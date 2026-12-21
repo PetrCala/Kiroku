@@ -542,6 +542,8 @@ export default {
       label: 'Kód relace',
       invalid: 'Tohle není kód relace. Kód má 6 písmen a číslic.',
     },
+    menuTitle: 'Připojit se kódem',
+    menuDescription: 'Zadejte kód relace od přítele',
     signInToJoin: 'Přihlásit se a připojit',
     signInHint: 'Přihlaste se nebo si vytvořte účet a hned vás sem vrátíme.',
     unavailableTitle: 'Zatím není k dispozici',

@@ -20,6 +20,7 @@ import * as App from '@userActions/App';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import {useIsLeavingLiveSession} from '@hooks/useIsLeavingSession';
+import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useLocalize from '@hooks/useLocalize';
 import usePrevious from '@hooks/usePrevious';
 import useResponsiveLayout from '@hooks/useResponsiveLayout';
@@ -37,6 +38,7 @@ import ERRORS from '@src/ERRORS';
 import PopoverMenu from './PopoverMenu';
 import type {PopoverMenuItem} from './PopoverMenu';
 import FloatingActionButton from './FloatingActionButton';
+import * as KirokuIcons from './Icon/KirokuIcons';
 
 // Utils
 
@@ -67,6 +69,7 @@ function StartSessionButtonAndPopover(
   const styles = useThemeStyles();
   const {auth} = useFirebase();
   const {translate} = useLocalize();
+  const isSharedSessionsEnabled = useSharedSessionsEnabled();
   const user = auth.currentUser;
   const userData = useCurrentUserData();
   const drinkingSessionData = useCurrentUserDrinkingSessions();
@@ -311,8 +314,27 @@ function StartSessionButtonAndPopover(
       }),
     );
 
+    // Typing a friend's code by hand. Last, in the same row shape as the rest,
+    // and only while shared sessions are on. Its own label keeps it from
+    // reading as a session type under "Start a new session".
+    if (isSharedSessionsEnabled) {
+      staticItems.push({
+        isLabelHoverable: false,
+        numberOfLinesDescription: 2,
+        label: translate('sharedSessionJoin.title'),
+        icon: KirokuIcons.Users,
+        text: translate('sharedSessionJoin.menuTitle'),
+        description: translate('sharedSessionJoin.menuDescription'),
+        onSelected: () => {
+          hideCreateMenu();
+          Navigation.navigate(ROUTES.SHARED_SESSION_JOIN_CODE);
+        },
+      });
+    }
+
     return [ongoingItems, staticItems];
   }, [
+    isSharedSessionsEnabled,
     ongoingSessionData,
     userData?.timezone?.selected,
     hideCreateMenu,
