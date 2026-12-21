@@ -3,6 +3,12 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {LoginPage} from '../pages/LoginPage';
 import {HomePage} from '../pages/HomePage';
+import {
+  createAssetCache,
+  formatCacheSummary,
+  installAssetCache,
+  type AssetCache,
+} from './assetCache';
 
 /**
  * Where the cached signed-in session is stored. This file holds a live auth
@@ -19,6 +25,8 @@ type AuthFixtures = {
 };
 
 type AuthWorkerFixtures = {
+  /** Long-lived web assets kept in memory, shared by every context in the worker. */
+  assetCache: AssetCache;
   /** Path to the storage-state file, produced once per worker. */
   workerStorageState: string;
 };
@@ -30,10 +38,27 @@ type AuthWorkerFixtures = {
  * - `authedPage` starts already authenticated -- use it for everything else.
  */
 export const test = base.extend<AuthFixtures, AuthWorkerFixtures>({
+  // One cache per worker so each asset is downloaded about once, not once per
+  // test. See assetCache.ts for what is cached and why.
+  assetCache: [
+    async ({}, use) => {
+      const cache = createAssetCache();
+      await use(cache);
+      process.stderr.write(`${formatCacheSummary(cache)}\n`);
+    },
+    {scope: 'worker'},
+  ],
+
+  // The built-in context (behind the `page` fixture) gets the cache too.
+  context: async ({context, assetCache}, use) => {
+    await installAssetCache(context, assetCache);
+    await use(context);
+  },
+
   // Log in a single time per worker and cache the full storage state
   // (cookies + localStorage + IndexedDB, where the Onyx auth token lives).
   workerStorageState: [
-    async ({browser}, use) => {
+    async ({browser, assetCache}, use) => {
       if (fs.existsSync(STORAGE_STATE)) {
         await use(STORAGE_STATE);
         return;
@@ -46,6 +71,7 @@ export const test = base.extend<AuthFixtures, AuthWorkerFixtures>({
       }
 
       const context = await browser.newContext();
+      await installAssetCache(context, assetCache);
       const page = await context.newPage();
       const loginPage = new LoginPage(page);
       const homePage = new HomePage(page);
@@ -64,10 +90,11 @@ export const test = base.extend<AuthFixtures, AuthWorkerFixtures>({
     {scope: 'worker'},
   ],
 
-  authedPage: async ({browser, workerStorageState}, use) => {
+  authedPage: async ({browser, workerStorageState, assetCache}, use) => {
     const context = await browser.newContext({
       storageState: workerStorageState,
     });
+    await installAssetCache(context, assetCache);
     const page = await context.newPage();
     await use(page);
     // A route handler can still be fetching when the test ends (a reconnect's
