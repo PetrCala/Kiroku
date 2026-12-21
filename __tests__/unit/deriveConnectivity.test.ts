@@ -37,11 +37,35 @@ describe('deriveConnectivity', () => {
   });
 
   it('is offline on a network without internet access', () => {
-    // Captive portal / dead wifi: connected to an interface, but the internet
-    // reachability probe failed. The old `isConnected`-only mapping missed this.
+    // Captive portal / dead wifi: connected to an interface, but the OS's own
+    // internet check failed and no API probe has answered on this network yet.
+    // The old `isConnected`-only mapping missed this.
     expect(
       deriveConnectivity(
         {isConnected: true, isInternetReachable: false},
+        false,
+      ),
+    ).toEqual({isOffline: true, isDetermined: true, networkStatus: OFFLINE});
+  });
+
+  it('is online when the API probe passed on a network the OS has not validated', () => {
+    // Android sets isInternetReachable from its own connectivity check, which
+    // lags behind every network change and never passes on networks that
+    // block it. The app's own probe reaching Kiroku is the stronger evidence.
+    expect(
+      deriveConnectivity(
+        {isConnected: true, isInternetReachable: false},
+        false,
+        true,
+      ),
+    ).toEqual({isOffline: false, isDetermined: true, networkStatus: ONLINE});
+  });
+
+  it('is offline when both the OS check and the API probe failed', () => {
+    expect(
+      deriveConnectivity(
+        {isConnected: true, isInternetReachable: false},
+        false,
         false,
       ),
     ).toEqual({isOffline: true, isDetermined: true, networkStatus: OFFLINE});
