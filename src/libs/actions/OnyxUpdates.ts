@@ -541,26 +541,33 @@ function apply({
 
     // In this case, we're already received the OnyxUpdate included in the response, so we don't need to apply it again.
     // However, we do need to apply the successData and failureData from the request
-    if (
-      type === CONST.ONYX_UPDATE_TYPES.HTTPS &&
-      request &&
-      response &&
-      (!isEmptyObject(request.successData) ||
-        !isEmptyObject(request.failureData) ||
-        !isEmptyObject(request.finallyData))
-    ) {
-      Log.info(
-        '[OnyxUpdateManager] Applying success or failure data from request without onyxData from response',
-      );
-
+    if (type === CONST.ONYX_UPDATE_TYPES.HTTPS && request && response) {
       // We use a spread here instead of delete because we don't want to change the response for other middlewares
       const {onyxData, ...responseWithoutOnyxData} = response;
-      // Its data is skipped, so it has no range of updates to record either.
-      return applyHTTPSOnyxUpdates(request, responseWithoutOnyxData, {
-        appliedUpdateCount,
-        previousUpdateID: undefined,
-        isLogReplay: isLogReplay(request),
-      });
+
+      if (
+        !isEmptyObject(request.successData) ||
+        !isEmptyObject(request.failureData) ||
+        !isEmptyObject(request.finallyData)
+      ) {
+        Log.info(
+          '[OnyxUpdateManager] Applying success or failure data from request without onyxData from response',
+        );
+
+        // Its data is skipped, so it has no range of updates to record either.
+        return applyHTTPSOnyxUpdates(request, responseWithoutOnyxData, {
+          appliedUpdateCount,
+          previousUpdateID: undefined,
+          isLogReplay: isLogReplay(request),
+        });
+      }
+
+      // The rest of the answer still goes back to the caller. Usually the
+      // update's push simply landed before this answer did, and a
+      // `makeRequestWithSideEffects` caller reads its sidecar (a join code, a
+      // session id) off the answer: resolving nothing made a request that
+      // worked look failed.
+      return Promise.resolve(responseWithoutOnyxData);
     }
 
     return Promise.resolve();
