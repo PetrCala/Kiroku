@@ -129,23 +129,25 @@ jobs:
           LIVE_SHA: ${{ steps.build.outputs.LIVE_SHA }}
         run: |
           sha="$(curl -fsSL --max-time 30 --retry 3 "$BUILD_MARKER_URL-after" || true)"
-          if [[ "$sha" =~ ^[0-9a-f]{40}$ && "$sha" != "$LIVE_SHA" ]]; then
+          if [[ "$sha" == "$LIVE_SHA" ]]; then
+            echo "SAME_BUILD=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
             message="A newer build (${sha:0:9}) went live during this run. A failure may come from the switch, so check the next run."
-            echo "NEWER_BUILD=true" >> "$GITHUB_OUTPUT"
             echo "::warning title=Web canary::$message"
             echo "⚠️ $message" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      # Mark the build as passed, on any event. Skipped when the suite failed or a
-      # newer build went live mid-run (the result may not describe LIVE_SHA).
+      # Mark the build as passed, on any event. Only when the suite passed and the
+      # build marker, read again after the run, is still LIVE_SHA. A newer build or
+      # an unreadable marker saves nothing.
       - name: Mark this build as passed
-        if: ${{ steps.suite.outcome == 'success' && steps.build.outputs.LIVE_SHA && steps.after.outputs.NEWER_BUILD != 'true' }}
+        if: ${{ steps.suite.outcome == 'success' && steps.build.outputs.LIVE_SHA && steps.after.outputs.SAME_BUILD == 'true' }}
         env:
           LIVE_SHA: ${{ steps.build.outputs.LIVE_SHA }}
         run: echo "$LIVE_SHA" > "$RUNNER_TEMP/web-canary-passed"
 
       - name: Save the passed marker
-        if: ${{ steps.suite.outcome == 'success' && steps.build.outputs.LIVE_SHA && steps.after.outputs.NEWER_BUILD != 'true' }}
+        if: ${{ steps.suite.outcome == 'success' && steps.build.outputs.LIVE_SHA && steps.after.outputs.SAME_BUILD == 'true' }}
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ${{ runner.temp }}/web-canary-passed
