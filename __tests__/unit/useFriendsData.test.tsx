@@ -2,18 +2,18 @@
 /* eslint-disable @typescript-eslint/no-require-imports, global-require -- jest mock factories require their deps lazily */
 
 /**
- * Coverage for useFriendsData's cold-load gate.
+ * Coverage for useFriendsData's cold-load gate and its batch reads.
  *
- * `USER_DATA_LIST` persists across app restarts, so cache PRESENCE says
- * nothing about cache AGE. The gate must hold the first open of an app run on
- * a live sync (skeletons) even when a stale cache exists, then hand over to
- * stale-while-revalidate for every later mount. Offline and slow-network
- * openings fall back to the cache instead of holding skeletons forever.
+ * A saved list (any friend's profile in `USER_DATA_LIST`) paints at once, on
+ * the first open of an app run too, and the read refreshes it in the
+ * background; the list component keeps the order still meanwhile. Only with
+ * nothing saved does the gate hold skeletons, until the first read settles or
+ * a bounded wait runs out. Each open reads once, whatever the caller's array
+ * identity does.
  */
 import {act, renderHook} from '@testing-library/react-native';
 import {useOnyx} from 'react-native-onyx';
 import useFriendsData from '@hooks/useFriendsData';
-import {resetSyncedThisAppRunForTests} from '@hooks/useFriendsData/sessionSync';
 import useNetwork from '@hooks/useNetwork';
 import * as Profile from '@userActions/Profile';
 import CONST from '@src/CONST';
@@ -101,7 +101,6 @@ function setOnyx(value: UserDataList | undefined): void {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  resetSyncedThisAppRunForTests();
   mockNavigationFocus.isFocused = true;
   mockIsOffline = false;
   mockedUseNetwork.mockImplementation(() => ({isOffline: mockIsOffline}));
@@ -116,12 +115,14 @@ beforeEach(() => {
 });
 
 describe('useFriendsData cold-load gate', () => {
-  it('holds the first open of an app run on the live sync even when a cache exists', async () => {
+  it('paints a saved list at once on the first open and refreshes it in the background', async () => {
     const {result} = renderHook(() => useFriendsData(FRIENDS));
 
-    // A persisted cache alone must NOT release the gate: painting it would
-    // show last run's snapshot and reshuffle when fresh statuses land.
-    expect(result.current.isLoading).toBe(true);
+    // No skeletons over a saved list, however old: the list component keeps
+    // the order still while the refresh lands, so nothing reshuffles.
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.profileList.f1).toBeDefined();
+    expect(result.current.userStatusList.f1).toBeDefined();
     expect(mockedFetchUsersData).toHaveBeenCalledWith(FRIENDS);
 
     await act(async () => {
@@ -129,9 +130,10 @@ describe('useFriendsData cold-load gate', () => {
     });
 
     expect(result.current.isLoading).toBe(false);
+    expect(mockedFetchUsersData).toHaveBeenCalledTimes(1);
   });
 
-  it('paints the cache instantly on later mounts of a synced run (stale-while-revalidate)', async () => {
+  it('paints a saved list on later mounts too, with one background read each', async () => {
     const first = renderHook(() => useFriendsData(FRIENDS));
     await act(async () => {
       resolveFetch({profiles: {}, statuses: {}});
@@ -140,13 +142,11 @@ describe('useFriendsData cold-load gate', () => {
 
     const second = renderHook(() => useFriendsData(FRIENDS));
 
-    // No gate on the revisit; the on-focus refresh still fires in the
-    // background (one call per mount).
     expect(second.result.current.isLoading).toBe(false);
     expect(mockedFetchUsersData).toHaveBeenCalledTimes(2);
   });
 
-  it('still gates the first-ever load with nothing cached', async () => {
+  it('gates the first-ever load with nothing saved until the read lands', async () => {
     setOnyx(undefined);
     const {result} = renderHook(() => useFriendsData(FRIENDS));
 
@@ -160,57 +160,93 @@ describe('useFriendsData cold-load gate', () => {
     expect(result.current.isLoading).toBe(false);
   });
 
-  it('paints the cache immediately when offline (nothing fresh can arrive)', () => {
+  it('waits for the read when other screens saved only profiles', async () => {
+    // Home reads friends' names and avatars without statuses. That is not a
+    // saved friend list: painting it would have nothing to order by.
+    setOnyx({
+      f1: {profile: {display_name: 'Friend One', photo_url: ''}},
+    } as unknown as UserDataList);
+    const {result} = renderHook(() => useFriendsData(FRIENDS));
+
+    expect(result.current.isLoading).toBe(true);
+
+    setOnyx(CACHED_LIST);
+    await act(async () => {
+      resolveFetch({profiles: {}, statuses: {}});
+    });
+    expect(result.current.isLoading).toBe(false);
+  });
+
+  it('paints a saved list while offline', () => {
     mockIsOffline = true;
     const {result} = renderHook(() => useFriendsData(FRIENDS));
 
     expect(result.current.isLoading).toBe(false);
-    // The cache-derived maps are what gets painted.
     expect(result.current.profileList.f1).toBeDefined();
     expect(result.current.userStatusList.f1).toBeDefined();
   });
 
-  it('releases the gate after the bounded wait when the sync is slow, without marking the run synced', () => {
+  it('holds skeletons offline with nothing saved until the read settles', async () => {
+    mockIsOffline = true;
+    setOnyx(undefined);
+    const {result} = renderHook(() => useFriendsData(FRIENDS));
+
+    expect(result.current.isLoading).toBe(true);
+
+    // Offline reads are discarded and settle; the gate then opens on nothing.
+    await act(async () => {
+      resolveFetch({profiles: {}, statuses: {}});
+    });
+    expect(result.current.isLoading).toBe(false);
+  });
+
+  it('releases the gate after the bounded wait when nothing is saved and the read is slow', () => {
+    setOnyx(undefined);
     // The repo's setupAfterEnv runs on real timers; this test drives the
     // bounded-wait timer, so fake them locally and restore before cleanup.
     jest.useFakeTimers();
     try {
-      const first = renderHook(() => useFriendsData(FRIENDS));
-      expect(first.result.current.isLoading).toBe(true);
+      const {result, unmount} = renderHook(() => useFriendsData(FRIENDS));
+      expect(result.current.isLoading).toBe(true);
 
       act(() => {
-        jest.advanceTimersByTime(CONST.TIMING.FRIENDS_COLD_SYNC_TIMEOUT);
+        jest.advanceTimersByTime(CONST.TIMING.FRIENDS_COLD_SYNC_TIMEOUT - 1);
       });
+      expect(result.current.isLoading).toBe(true);
 
-      // Timed out: fall back to the cached snapshot (pre-gate behavior).
-      expect(first.result.current.isLoading).toBe(false);
-      first.unmount();
-
-      // The timeout must not count as a sync, so the next mount of this run
-      // gates again and retries for freshness.
-      const second = renderHook(() => useFriendsData(FRIENDS));
-      expect(second.result.current.isLoading).toBe(true);
-      second.unmount();
+      act(() => {
+        jest.advanceTimersByTime(1);
+      });
+      expect(result.current.isLoading).toBe(false);
+      unmount();
     } finally {
       jest.useRealTimers();
     }
   });
 
-  it('releases the gate on a failed sync and does not re-gate later mounts', async () => {
-    const first = renderHook(() => useFriendsData(FRIENDS));
+  it('releases the gate on a failed read with nothing saved', async () => {
+    setOnyx(undefined);
+    const {result} = renderHook(() => useFriendsData(FRIENDS));
+    expect(result.current.isLoading).toBe(true);
 
     await act(async () => {
       rejectFetch(new Error('boom'));
     });
 
-    // Degrade to the cached list rather than skeletons forever.
-    expect(first.result.current.isLoading).toBe(false);
-    first.unmount();
+    // Degrade to an empty list rather than skeletons forever. Data self-heals
+    // via the on-focus and reconnect refreshes.
+    expect(result.current.isLoading).toBe(false);
+  });
 
-    // A settled (even failed) sync marks the run: no repeat gating while the
-    // API is down. Data self-heals via the on-focus and reconnect refreshes.
-    const second = renderHook(() => useFriendsData(FRIENDS));
-    expect(second.result.current.isLoading).toBe(false);
+  it('keeps a saved list on screen when the read fails', async () => {
+    const {result} = renderHook(() => useFriendsData(FRIENDS));
+
+    await act(async () => {
+      rejectFetch(new Error('boom'));
+    });
+
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.profileList.f1).toBeDefined();
   });
 
   it('never gates or fetches for an empty friend set', () => {
@@ -224,7 +260,9 @@ describe('useFriendsData cold-load gate', () => {
 describe('useFriendsData batch reads', () => {
   it('fires one read across the first open even when every render passes a new array', async () => {
     // A caller that derives the friend set at render time (as the friend list
-    // does) hands the hook a new array on every render.
+    // does) hands the hook a new array on every render. Nothing is saved, so
+    // the gate holds until the read lands.
+    setOnyx(undefined);
     const {result, rerender} = renderHook(() => useFriendsData([...FRIENDS]));
     expect(result.current.isLoading).toBe(true);
     expect(mockedFetchUsersData).toHaveBeenCalledTimes(1);

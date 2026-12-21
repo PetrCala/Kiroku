@@ -1408,9 +1408,9 @@ const CONST = {
     SEARCH_OPTION_LIST_DEBOUNCE_TIME: 300,
     TOOLTIP_SENSE: 1000,
     TEST_TOOLS_MODAL_THROTTLE_TIME: 800,
-    /** How long the friend list's first-open-of-run cold gate may hold
-     *  skeletons while waiting for the live sync before falling back to the
-     *  persisted cache (slow networks shouldn't hide data we already have). */
+    /** How long the friend list may hold skeleton rows, with nothing about
+     *  the friends saved, waiting for its first read before showing whatever
+     *  has arrived. A saved list never waits. */
     FRIENDS_COLD_SYNC_TIMEOUT: 4000,
   },
   TIME_PERIOD: {
