@@ -72,9 +72,10 @@ jest.mock('@components/Button', () => ({
   __esModule: true,
   default: () => null,
 }));
+let mockSharedSessionsEnabled = false;
 jest.mock('@hooks/useSharedSessionsEnabled', () => ({
   __esModule: true,
-  default: () => false,
+  default: () => mockSharedSessionsEnabled,
 }));
 // Search opens from two friends up here, so the small lists below have it.
 jest.mock('@src/CONST', () => {
@@ -146,6 +147,7 @@ const SAVED_LIST = {
 beforeEach(() => {
   jest.clearAllMocks();
   mockSearch.onSearch = null;
+  mockSharedSessionsEnabled = false;
   mockUserListProps.current = null;
   mockUserData = {friends: {f1: true, f2: true}, blocked: {}};
   userDataList = SAVED_LIST;
@@ -242,7 +244,7 @@ describe('FriendListScreen search threshold', () => {
     expect(mockUserListProps.current?.searchComponent).toBeUndefined();
   });
 
-  it('opens the field from the heading and closes it with the list whole', () => {
+  it('opens the field from the heading', () => {
     render(<FriendListScreen />);
     expect(mockUserListProps.current?.searchComponent).toBeUndefined();
 
@@ -250,5 +252,52 @@ describe('FriendListScreen search threshold', () => {
     expect(mockUserListProps.current?.searchComponent).toBeDefined();
     act(() => mockSearch.onSearch?.('Bo'));
     expect(mockUserListProps.current?.userSubset).toEqual(['f2']);
+  });
+
+  it('drops the field and its filter when the list shrinks under the threshold', () => {
+    const screen = render(<FriendListScreen />);
+    openSearch();
+    act(() => mockSearch.onSearch?.('Bo'));
+    expect(mockUserListProps.current?.userSubset).toEqual(['f2']);
+
+    mockUserData = {friends: {f1: true}, blocked: {}};
+    screen.rerender(<FriendListScreen />);
+
+    expect(mockUserListProps.current?.searchComponent).toBeUndefined();
+    expect(mockUserListProps.current?.userSubset).toEqual(['f1']);
+  });
+});
+
+describe('FriendListScreen invites', () => {
+  const invite = {
+    session_id: 's1',
+    invited_by: 'f1',
+    invited_at: 1,
+    name: 'Pivo u Kuby',
+  };
+
+  it('hands the list no invite while shared sessions are off', () => {
+    mockUserData = {
+      friends: {f1: true, f2: true},
+      blocked: {},
+      session_invites: {s1: invite},
+    };
+    render(<FriendListScreen />);
+
+    expect(mockUserListProps.current?.invitesByInviter).toBeUndefined();
+  });
+
+  it('hands the list the invite by its sender once they are on', () => {
+    mockSharedSessionsEnabled = true;
+    mockUserData = {
+      friends: {f1: true, f2: true},
+      blocked: {},
+      session_invites: {s1: invite},
+    };
+    render(<FriendListScreen />);
+
+    expect(mockUserListProps.current?.invitesByInviter).toMatchObject({
+      f1: {sessionId: 's1', name: 'Pivo u Kuby'},
+    });
   });
 });

@@ -232,7 +232,11 @@ function UserListComponent({
   }
   if (searchComponent) {
     items.push({type: 'search', key: 'friends-search'});
-    if (restUsers.length === 0) {
+    // "Nobody found" only when that is true: a search that matches a friend
+    // in the live section above has found them, even with nothing under it.
+    const matchesLiveFriend =
+      !!subset && sections.live.some(userID => subset.has(userID));
+    if (restUsers.length === 0 && !matchesLiveFriend) {
       items.push({type: 'noResults', key: 'friends-no-results'});
     }
   } else if (sections.rest.length > 0) {
@@ -302,6 +306,9 @@ function UserListComponent({
       <FriendOfflineFeedback userID={userID}>
         <PressableWithFeedback
           accessibilityLabel={`${userIndex}-user-button`}
+          // A row with a Join button is two things to act on. Left as one
+          // accessible element it would hide the button from a screen reader.
+          accessible={!invite}
           onPress={() => navigateToProfile(userID)}>
           <UserOverview
             userID={userID}

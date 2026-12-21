@@ -118,7 +118,8 @@ function UserOverview({
         latestSession.start_time,
         timezone?.selected,
       );
-      const drinkCount = Math.round(sumSessionDrinks(latestSession) * 10) / 10;
+      // A whole number, so the line needs no decimal separator.
+      const drinkCount = Math.round(sumSessionDrinks(latestSession));
       const mostCommonDrink =
         DSUtils.determineSessionMostCommonDrink(latestSession);
       return {

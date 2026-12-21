@@ -89,7 +89,9 @@ function getInvitesByInviter(
  * case for it: "3 days ago", "před 3 dny".
  */
 function getSessionAge(endTime: number, locale: Locale): string {
-  return formatDistanceToNowStrict(endTime, {
+  // A clock a little ahead on the device that ended the session must not
+  // read as "in 5 seconds".
+  return formatDistanceToNowStrict(Math.min(endTime, Date.now()), {
     addSuffix: true,
     locale: locale === CONST.LOCALES.CS_CZ ? cs : enUS,
   });
