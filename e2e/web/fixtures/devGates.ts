@@ -24,8 +24,18 @@ export async function isAccountEmailVerified(page: Page): Promise<boolean> {
     .evaluate(
       () =>
         new Promise<boolean>(resolve => {
+          // Never hang the test if no IndexedDB event fires.
+          setTimeout(() => resolve(false), 1000);
           try {
+            // No version: opening a missing database would create it empty at
+            // v1 and Firebase would later skip its own upgrade. Abort the
+            // upgrade so the probe never creates it.
             const open = indexedDB.open('firebaseLocalStorageDb');
+            open.onupgradeneeded = () => {
+              open.transaction?.abort();
+              resolve(false);
+            };
+            open.onblocked = () => resolve(false);
             open.onerror = () => resolve(false);
             open.onsuccess = () => {
               const db = open.result;
