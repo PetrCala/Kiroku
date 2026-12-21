@@ -160,7 +160,7 @@ type SocialScreenProps = StackScreenProps<
  * Starts in a layout effect so it runs before the passive effects of the
  * screen's children, which stamp the marks.
  */
-function useFriendsOpenTrace(
+function useFriendsOpenOnArrival(
   navigation: SocialScreenProps['navigation'],
   requestedTab: string | undefined,
 ) {
@@ -223,7 +223,7 @@ function SocialScreen({route, navigation}: SocialScreenProps) {
   // tab while it's set. The user's own tab switch clears it, so it never fights
   // manual navigation and a later notification can select the tab again.
   const requestedTab = route.params?.tab;
-  useFriendsOpenTrace(navigation, requestedTab);
+  useFriendsOpenOnArrival(navigation, requestedTab);
   const requestedIndex = requestedTab
     ? routes.findIndex(tabRoute => tabRoute.key === requestedTab)
     : -1;

@@ -14,6 +14,7 @@ import {View} from 'react-native';
 import FlatList from '@components/FlatList';
 import {PressableWithFeedback} from '@components/Pressable';
 import useCurrentUserData from '@hooks/useCurrentUserData';
+import useFriendsOpenRows from '@hooks/useFriendsOpenRows';
 import useLocalize from '@hooks/useLocalize';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import FriendOfflineFeedback from './FriendOfflineFeedback';
@@ -151,6 +152,12 @@ function UserListComponent({
     }
   }
   const displayUserArray = orderedArray.slice(0, currentLoadSize);
+  const {settleAvatar} = useFriendsOpenRows({
+    isLoading: !!isLoading,
+    displayedUserIDs: displayUserArray,
+    profileList,
+    totalUsers: fullUserArray.length,
+  });
 
   const loadMoreUsers = () => {
     const newLoadSize = Math.min(
@@ -195,6 +202,7 @@ function UserListComponent({
             userStatusData={userStatusData}
             timezone={userData?.timezone}
             isPrivate={isPrivate}
+            onAvatarSettled={settleAvatar(userID, index)}
           />
         </PressableWithFeedback>
       </FriendOfflineFeedback>

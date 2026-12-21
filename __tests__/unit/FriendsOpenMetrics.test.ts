@@ -300,6 +300,28 @@ describe('FriendsOpenMetrics (native)', () => {
     expect(lastTrace().metrics.friends).toBe(2);
   });
 
+  it('keeps the first released_by, whatever follows', () => {
+    const metrics = load();
+    metrics.start('tab');
+    metrics.setAttributes({released_by: 'saved_list'});
+    metrics.setAttributes({released_by: 'fetch', saved_list: 'yes'});
+    metrics.end();
+    expect(lastTrace().attributes.released_by).toBe('saved_list');
+    expect(lastTrace().attributes.saved_list).toBe('yes');
+  });
+
+  it('does not let avatars end an open that has no rows yet', () => {
+    const metrics = load();
+    metrics.start('tab');
+    metrics.mark('avatars_loaded');
+    expect(mockRecordTrace).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(100);
+    metrics.mark('rows_committed');
+    metrics.mark('avatars_loaded');
+    expect(mockRecordTrace).toHaveBeenCalledTimes(1);
+    expect(lastTrace().metrics.rows_to_avatars_ms).toBe(0);
+  });
+
   it('lets an open run out with no network answer', () => {
     mockNetInfoFetch.mockReturnValue(new Promise(() => {}));
     const metrics = load();

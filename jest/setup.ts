@@ -38,6 +38,19 @@ jest.mock('@react-native-firebase/crashlytics', () => ({
   setCrashlyticsCollectionEnabled: jest.fn(),
 }));
 
+// FirebasePerformance.native (imported by StartupMetrics, and by
+// FriendsOpenMetrics through the friend list) imports the modular perf surface,
+// which would otherwise reach the native module and fail the suite on load.
+jest.mock('@react-native-firebase/perf', () => ({
+  getPerformance: jest.fn(() => ({})),
+  trace: jest.fn(() => ({
+    putAttribute: jest.fn(),
+    putMetric: jest.fn(),
+    start: jest.fn(() => Promise.resolve()),
+    stop: jest.fn(() => Promise.resolve()),
+  })),
+}));
+
 // Push notifications (lib/Notification/PushNotification) import the modular
 // messaging surface, which would otherwise reach the native module.
 jest.mock('@react-native-firebase/messaging', () => ({
