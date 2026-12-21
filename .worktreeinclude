@@ -1,0 +1,11 @@
+# Gitignored files a new worktree needs for `npm run web` and the web e2e suite.
+# Claude Code copies them from the main checkout when it creates a worktree
+# (gitignore syntax; only files that are also gitignored are copied).
+#
+# Never list production or staging env files, signing material or admin SDK keys.
+#
+# node_modules isn't listed: `worktree.symlinkDirectories` in
+# .claude/settings.json links it instead. See "Working from a git worktree" in
+# e2e/web/README.md for when the link isn't enough.
+.env.development
+e2e/web/.env.e2e
