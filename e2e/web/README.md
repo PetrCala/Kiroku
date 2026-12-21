@@ -73,6 +73,14 @@ flows the web surface can exercise:
   `__DEV__`) and turns `SESSION_OPS` on for the page load only. It skips on
   builds without the hooks and on a kiroku-api without the ops endpoint.
 
+> **`@dev-build` tag.** Tests that need the dev-only `window.kirokuE2E` hooks
+> (`session-ops`, `session-capture` and `sessions-v2-schema`) are tagged
+> `@dev-build`. A production-grade build, such as app-dev.kiroku.cz (staging),
+> has no hooks, so they would boot the app and then skip. When you point the
+> suite at one, pass `--grep-invert @dev-build` to leave them out, as the web
+> canary does. Local dev servers and PR preview channels are dev builds and run
+> everything. The in-test `test.skip` stays as the fallback for unfiltered runs.
+
 > **Dev flag overrides.** Every run against the dev backend picks up whatever
 > `config/feature_flags` holds in the dev RTDB, on top of the build's defaults.
 > Specs that go through the UI accept both session write paths

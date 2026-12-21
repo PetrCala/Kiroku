@@ -18,6 +18,10 @@ inputs:
   e2e-test-password:
     description: Password of the test account
     required: true
+  grep-invert:
+    description: Optional Playwright --grep-invert pattern, to leave out tagged tests (for example @dev-build on a build without the dev page hooks). Empty runs everything.
+    required: false
+    default: ''
 
 runs:
   using: composite
@@ -82,7 +86,13 @@ runs:
         E2E_TEST_EMAIL: ${{ inputs.e2e-test-email }}
         E2E_TEST_PASSWORD: ${{ inputs.e2e-test-password }}
         PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/web-smoke.json
-      run: npm run test:e2e:web -- --reporter=list,json --global-timeout=2700000
+        GREP_INVERT: ${{ inputs.grep-invert }}
+      run: |
+        args=(--reporter=list,json --global-timeout=2700000)
+        if [[ -n "$GREP_INVERT" ]]; then
+          args+=(--grep-invert "$GREP_INVERT")
+        fi
+        npm run test:e2e:web -- "${args[@]}"
 
     - name: Write the run summary
       if: ${{ !cancelled() }}
