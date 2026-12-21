@@ -44,6 +44,7 @@ import {
   isSharedSession,
   isSharedSessionsEnabled,
 } from '@libs/SharedSessionUtils';
+import * as SessionHistory from '@libs/SessionHistory';
 import * as SessionWindow from '@libs/SessionWindow';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
@@ -2541,10 +2542,10 @@ function openFriendDrinkingSessions(
  *
  * The same ordering problem exists with an update from another device: one
  * applied while the read is in flight can be undone by the read's answer. The
- * bound does not help there, so the read is stamped with the last update the
- * device had applied (`updateIDAtRead`, never sent), and an answer that lands
- * after a newer one stops the history from being kept across launches (see
- * `SessionWindow`).
+ * bound does not help there, so the read is stamped with how many updates
+ * the device had applied (`updatesAppliedAtRead`, never sent), and an answer
+ * that lands after one more stops the history from being kept across launches
+ * (see `SessionHistory`).
  */
 function ownSessionsReadParams(
   userID: UserID,
@@ -2554,7 +2555,7 @@ function ownSessionsReadParams(
     userID,
     from,
     before: SessionWindow.getOwnSessionsReadBefore(userID),
-    updateIDAtRead: SessionWindow.getAppliedUpdateID(),
+    updatesAppliedAtRead: SessionHistory.getAppliedUpdateCount(),
   };
 }
 

@@ -19,9 +19,12 @@ let heldBackUpdates: OnyxUpdate[][] = [];
 // What the last of those batches waits for. A later flush lines up behind it.
 let applyGate: Promise<unknown> | undefined;
 
+// Settles once every flush so far has stored its updates and what they prove.
+let flushing: Promise<void> | undefined;
+
 /**
  * What goes around a response's updates in storage, for a record that vouches
- * for data and so must never be stored ahead of it (`SessionWindow`, "The
+ * for data and so must never be stored ahead of it (`SessionHistory`, "The
  * order things are stored in").
  */
 type StorageOrder = {
@@ -61,7 +64,7 @@ function queueOnyxUpdates(
   return Promise.resolve();
 }
 
-function flushQueue(): Promise<void> {
+function applyQueue(): Promise<void> {
   // Hand the queue off before applying it. `Onyx.update` resolves only once
   // its subscriber batch has flushed (a macrotask later); clearing after that
   // left a window in which a second drain (a write pushed and answered in the
@@ -101,6 +104,31 @@ function flushQueue(): Promise<void> {
   });
 }
 
+/** Applies the queued updates, then stores what they prove. */
+function flushQueue(): Promise<void> {
+  const flushed = applyQueue();
+  const earlier = flushing;
+  const settled: Promise<void> = Promise.all([earlier, flushed])
+    // Failed or not, it is no longer under way.
+    .catch(() => undefined)
+    .then(() => {
+      if (flushing === settled) {
+        flushing = undefined;
+      }
+    });
+  flushing = settled;
+  return flushed;
+}
+
+/**
+ * Settles once the queue has stored everything it has been flushing, what
+ * that proves included (`storedAfter`). At once when no flush is under way.
+ * Never rejects.
+ */
+function whenFlushed(): Promise<void> {
+  return flushing ?? Promise.resolve();
+}
+
 function isEmpty() {
   return queuedOnyxUpdates.length === 0 && queuedStoredAfter.length === 0;
 }
@@ -134,4 +162,5 @@ export {
   isEmpty,
   hasQueuedUpdate,
   hasUnappliedUpdates,
+  whenFlushed,
 };

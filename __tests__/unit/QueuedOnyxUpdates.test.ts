@@ -269,5 +269,92 @@ describe('QueuedOnyxUpdates', () => {
       await QueuedOnyxUpdates.flushQueue();
       expect(QueuedOnyxUpdates.hasUnappliedUpdates()).toBe(false);
     });
+
+    describe('and someone waiting for the flush to finish', () => {
+      /** Whether `whenFlushed` settles with nothing else happening. */
+      async function isFlushed(): Promise<boolean> {
+        let settled = false;
+        QueuedOnyxUpdates.whenFlushed().then(() => {
+          settled = true;
+        });
+        // A macrotask, so every promise that can settle by now has.
+        await new Promise<void>(resolve => {
+          setTimeout(resolve, 0);
+        });
+        return settled;
+      }
+
+      /** Hands the test each write to Onyx, to settle or fail by hand. */
+      function holdWrites() {
+        const writes: Array<{
+          updates: OnyxUpdate[];
+          settle: () => void;
+          fail: () => void;
+        }> = [];
+        jest.spyOn(Onyx, 'update').mockImplementation(
+          updates =>
+            new Promise<void>((resolve, reject) => {
+              writes.push({
+                updates,
+                settle: resolve,
+                fail: () => reject(new Error('storage')),
+              });
+            }),
+        );
+        return writes;
+      }
+
+      it('lets them through at once when no flush is under way', async () => {
+        expect(await isFlushed()).toBe(true);
+      });
+
+      it('holds them until what the updates prove is stored too', async () => {
+        const writes = holdWrites();
+        QueuedOnyxUpdates.queueOnyxUpdates([FIRST], {
+          storedAfter: () => [PROOF],
+        });
+
+        const flushed = QueuedOnyxUpdates.flushQueue();
+        expect(await isFlushed()).toBe(false);
+
+        // The updates are stored. What they prove is on its way.
+        writes.at(0)?.settle();
+        expect(await isFlushed()).toBe(false);
+        expect(writes.map(({updates}) => updates)).toEqual([[FIRST], [PROOF]]);
+
+        writes.at(1)?.settle();
+        await flushed;
+        expect(await isFlushed()).toBe(true);
+      });
+
+      it('holds them for every flush under way, not only the last', async () => {
+        const writes = holdWrites();
+        QueuedOnyxUpdates.queueOnyxUpdates([FIRST]);
+        const first = QueuedOnyxUpdates.flushQueue();
+        QueuedOnyxUpdates.queueOnyxUpdates([SECOND]);
+        const second = QueuedOnyxUpdates.flushQueue();
+
+        writes.at(1)?.settle();
+        await second;
+        expect(await isFlushed()).toBe(false);
+
+        writes.at(0)?.settle();
+        await first;
+        expect(await isFlushed()).toBe(true);
+      });
+
+      it('lets them through when a flush fails, and has nothing under way after it', async () => {
+        const writes = holdWrites();
+        QueuedOnyxUpdates.queueOnyxUpdates([FIRST]);
+        const flushed = QueuedOnyxUpdates.flushQueue();
+        expect(await isFlushed()).toBe(false);
+
+        writes.at(0)?.fail();
+        await expect(flushed).rejects.toThrow('storage');
+
+        expect(await isFlushed()).toBe(true);
+        expect(await isFlushed()).toBe(true);
+      });
+    });
   });
 });

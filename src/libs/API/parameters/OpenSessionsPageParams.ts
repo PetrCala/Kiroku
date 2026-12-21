@@ -20,10 +20,10 @@ type OpenSessionsPageParams = {
   before?: number;
 
   /**
-   * Never sent: the last server update this device had applied when the read
-   * was made (`SessionWindow.getAppliedUpdateID`).
+   * Never sent: how many server updates this run had applied when the read
+   * was made (`SessionHistory.getAppliedUpdateCount`).
    */
-  updateIDAtRead?: number;
+  updatesAppliedAtRead?: number;
 };
 
 export default OpenSessionsPageParams;

@@ -1,6 +1,6 @@
 import type {OnyxUpdate} from 'react-native-onyx';
 import Onyx from 'react-native-onyx';
-import * as SessionWindow from '@libs/SessionWindow';
+import * as SessionHistory from '@libs/SessionHistory';
 import type {Merge} from 'type-fest';
 import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import Log from '@libs/Log';
@@ -25,14 +25,6 @@ Onyx.connect({
   key: ONYXKEYS.ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT,
   callback: val => (lastUpdateIDAppliedToClient = val),
 });
-
-// A write the server answers with a 4xx never comes back as a response: the
-// request queue drops it and rolls it back by itself. It is told here what
-// has to be stored before that (`SessionWindow`, "Data that may not match the
-// server"), the same as for a refusal that does come back as an answer.
-SequentialQueue.setStoredBeforeRollback(failureData =>
-  SessionWindow.getRollbackMarkUpdates(failureData),
-);
 
 // This promise is used to ensure pusher events are always processed in the order they are received,
 // even when such events are received over multiple separate pusher updates.
@@ -59,35 +51,28 @@ function toUpdateID(value: unknown): number | undefined {
 }
 
 /**
- * The update a response's data starts after, for a response that carries
- * updates from the user's log:
+ * Whether a response replays updates from the server's log: the answer to
+ * `GET /v1/updates`, or to a reconnect that said how far the device had got.
+ * (A reconnect the server answers in full instead is a snapshot, and is
+ * treated as one whatever this says.)
  *
- * - a write's answer names it (`previousUpdateID`): the update the write
- *   published is the next one;
- * - a replay of the log (`GET /v1/updates`, an incremental reconnect) starts
- *   after the `updateIDFrom` it was asked for.
- *
- * `undefined` for a response that is neither. Together with `lastUpdateID`
- * this is the range of updates whose data the response holds, which is
- * recorded once that data is stored (`SessionWindow`).
+ * A replay names no `previousUpdateID`, and none is made up for it from the
+ * `updateIDFrom` it was asked for: the log skips an update it has no entry
+ * for, so the answer does not show that it holds every update it spans
+ * (`SessionHistory`).
  */
-function getResponsePreviousUpdateID(
-  request: Request,
-  response: Response,
-): number | undefined {
-  const named = toUpdateID(response.previousUpdateID);
-  if (named !== undefined) {
-    return named;
-  }
-  const isLogReplay =
-    request.command === SIDE_EFFECT_REQUEST_COMMANDS.RECONNECT_APP ||
-    request.command === SIDE_EFFECT_REQUEST_COMMANDS.GET_MISSING_ONYX_MESSAGES;
-  return isLogReplay ? toUpdateID(request.data?.updateIDFrom) : undefined;
+function isLogReplay(request: Request): boolean {
+  return (
+    request.command ===
+      SIDE_EFFECT_REQUEST_COMMANDS.GET_MISSING_ONYX_MESSAGES ||
+    (request.command === SIDE_EFFECT_REQUEST_COMMANDS.RECONNECT_APP &&
+      toUpdateID(request.data?.updateIDFrom) !== undefined)
+  );
 }
 
 /**
- * The same for a push. A push carries the one update it is stamped with, so
- * its data starts after the update before that one, unless the push names an
+ * The update a push's data starts after. A push carries the one update it is
+ * stamped with, so that is the update before it, unless the push names an
  * earlier one itself.
  */
 function getPushPreviousUpdateID(
@@ -139,16 +124,23 @@ function resolveResponseTemplates(
   );
 }
 
-/** The update ids `apply` reads off before it applies a response. */
-type UpdateIDsAtApply = {
-  /** The last update the device had applied before this one */
-  appliedUpdateID: number;
+/** What `apply` reads off before it applies a response. */
+type UpdatesAtApply = {
+  /** How many updates from the user's log had been applied before this one */
+  appliedUpdateCount: number;
 
   /**
-   * The update the response's data starts after. `undefined` when the data is
-   * not applied as an update: it is skipped, or the response is not one.
+   * The update the response's data starts after, when the response names it:
+   * the answer to a write, whose data is the update the write published.
+   * Together with `lastUpdateID` this is the range of updates whose data the
+   * response holds, which is recorded once that data is stored
+   * (`SessionHistory`). `undefined` when the data is skipped, or the response
+   * names none.
    */
   previousUpdateID: number | undefined;
+
+  /** Whether the response replays the server's log (`isLogReplay`) */
+  isLogReplay: boolean;
 };
 
 /**
@@ -186,16 +178,17 @@ function getReplacedSnapshotUserIDs(onyxData: OnyxUpdate[]): string[] {
 
 /**
  * What applying a response takes, in the order it has to reach storage
- * (`SessionWindow`, "The order things are stored in").
+ * (`SessionHistory`, "The order things are stored in").
  */
 type BookkeptResponse = {
   /** What stops being true: stored before the data is applied */
   before: OnyxUpdate[];
 
   /**
-   * The response's onyxData with what goes in its batch, if there is any.
-   * Called when the data is about to be applied, since part of it is judged
-   * against what the device holds at that moment.
+   * The response's onyxData with what goes in its batch, if there is any. A
+   * read's answer calls this when the data is about to be applied, since the
+   * floor it sets is judged against what the map reaches at that moment. A
+   * write's answer calls it when the data joins the queue.
    */
   getOnyxData: () => OnyxUpdate[] | undefined;
 
@@ -206,15 +199,12 @@ type BookkeptResponse = {
 /**
  * The response's onyxData with what the app records about the sessions in it:
  *
- * - how far back the map now reaches, whether a full snapshot leaves the
- *   sessions older than its window in place, and which updates the data
- *   covers (`SessionWindow`). `appliedUpdateID` is the last update applied
- *   BEFORE this response, and `previousUpdateID` the update the response's
- *   data starts after, when its data is applied as an update.
- *   `isAheadOfQueue` says the data is applied right away while answers of
- *   writes still wait. The floor goes in the batch of the sessions. What
- *   vouches for them does not: it is withdrawn before (`before`) or recorded
- *   after (`after`);
+ * - how far back the map now reaches (`SessionWindow`), whether a full
+ *   snapshot leaves the sessions older than its window in place, and which
+ *   updates the data covers (`SessionHistory`). `isAheadOfQueue` says the
+ *   data is applied right away while answers of writes still wait. The floor
+ *   goes in the batch of the sessions. What vouches for them does not: it is
+ *   withdrawn before (`before`) or recorded after (`after`);
  * - for a full snapshot, the server update it was taken at
  *   (`SESSIONS_SNAPSHOT_UPDATE_ID`). `DrinkingSession.syncLocalLiveSessionData`
  *   compares the stamp with the update that acknowledged its own writes, so a
@@ -224,21 +214,15 @@ type BookkeptResponse = {
 function withSessionsBookkeeping(
   request: Request,
   response: Response,
-  {appliedUpdateID, previousUpdateID}: UpdateIDsAtApply,
+  updatesAtApply: UpdatesAtApply,
   isAheadOfQueue: boolean,
 ): BookkeptResponse {
   const replacedUserIDs = getReplacedSnapshotUserIDs(response.onyxData ?? []);
   const lastUpdateID = getResponseUpdateID(response);
-  const {before, data, after} = SessionWindow.withSessionsBookkeeping(
+  const {before, data, after} = SessionHistory.getResponseBookkeeping(
     request,
     response,
-    {
-      replacedUserIDs,
-      lastUpdateID,
-      previousUpdateID,
-      appliedUpdateID,
-      isAheadOfQueue,
-    },
+    {...updatesAtApply, replacedUserIDs, lastUpdateID, isAheadOfQueue},
   );
   return {
     before,
@@ -294,7 +278,7 @@ function getPendingWriteRebaseUpdates(onyxData: OnyxUpdate[]): OnyxUpdate[] {
 
 /** What a push withdraws before its data is applied and records after. */
 type PushBookkeeping = Pick<
-  SessionWindow.SessionsBookkeeping,
+  SessionHistory.SessionsBookkeeping,
   'before' | 'after'
 >;
 
@@ -303,22 +287,41 @@ function storeIfAny(updates: OnyxUpdate[]): Promise<unknown> {
   return updates.length > 0 ? Onyx.update(updates) : Promise.resolve();
 }
 
+// Settles once everything withdrawn so far is stored.
+let lastWithdrawn: Promise<void> = Promise.resolve();
+
 /**
- * Start storing what a response or a push withdraws (`before`). `undefined`
- * when it withdraws nothing. The promise settles once that is stored, and it
- * never rejects: the data that waits for it is applied whether or not the
- * write went through.
+ * Start storing what a response, a push or a rollback withdraws (`before`).
+ * `undefined` when it withdraws nothing. The promise settles once that is
+ * stored, and it never rejects: the data that waits for it is applied whether
+ * or not the write went through.
+ *
+ * It also waits for every earlier one. Onyx skips a write that changes
+ * nothing and reports it done at once, though the write that made it so may
+ * still be on its way to storage: a second mark right behind the first, say.
+ * The data behind the second must not be applied before the first is stored.
  */
 function storeWithdrawn(before: OnyxUpdate[]): Promise<void> | undefined {
-  return before.length > 0
-    ? Onyx.update(before).catch(() => undefined)
-    : undefined;
+  if (before.length === 0) {
+    return undefined;
+  }
+  const stored = Onyx.update(before).catch(() => undefined);
+  lastWithdrawn = Promise.all([lastWithdrawn, stored]).then(() => undefined);
+  return lastWithdrawn;
 }
+
+// A write the server answers with a 4xx never comes back as a response: the
+// request queue drops it and rolls it back by itself. It waits for this
+// first (`SessionHistory`, "Data that may not match the server"), the same as
+// a refusal that does come back as an answer.
+SequentialQueue.setBeforeRollback(failureData =>
+  storeWithdrawn(SessionHistory.getRollbackMarkUpdates(failureData)),
+);
 
 function applyHTTPSOnyxUpdates(
   request: Request,
   response: Response,
-  updateIDs: UpdateIDsAtApply,
+  updatesAtApply: UpdatesAtApply,
 ) {
   console.debug('[OnyxUpdateManager] Applying https update');
   // For most requests we can immediately update Onyx. For write requests we queue the updates and apply them after the sequential queue has flushed to prevent a replay effect in
@@ -332,7 +335,7 @@ function applyHTTPSOnyxUpdates(
   const {before, getOnyxData, after} = withSessionsBookkeeping(
     request,
     response,
-    updateIDs,
+    updatesAtApply,
     // A write's data takes its place in the queue. Anything else jumps it.
     !isWrite && QueuedOnyxUpdates.hasUnappliedUpdates(),
   );
@@ -398,11 +401,18 @@ function applyHTTPSOnyxUpdates(
       }
       return Promise.resolve();
     })
-    .then(() =>
+    .then(() => {
       // The data is stored, so what it proves can be recorded. For a write
       // the queue does that when it has stored the data.
-      isWrite ? undefined : storeIfAny(after()),
-    )
+      if (isWrite) {
+        return undefined;
+      }
+      // Anything else first lets the queue finish what it is applying. The
+      // history read is sent the moment the queue drains, and its answer can
+      // be stored before app open's snapshot is done: what it proves about
+      // the rebuilt history is judged once the rebuild is on record.
+      return QueuedOnyxUpdates.whenFlushed().then(() => storeIfAny(after()));
+    })
     .then(() => {
       console.debug('[OnyxUpdateManager] Done applying HTTPS update');
       return Promise.resolve(response);
@@ -499,9 +509,9 @@ function apply({
     false,
     {command: request?.command},
   );
-  // Read before this update moves it: the sessions bookkeeping compares a
-  // snapshot's `lastUpdateID` with what the device had applied until now.
-  const appliedUpdateID = lastUpdateIDAppliedToClient ?? 0;
+  // Read before this update counts itself: an own read is compared with how
+  // many updates had been applied when it was sent.
+  const appliedUpdateCount = SessionHistory.getAppliedUpdateCount();
 
   // OpenApp and a full ReconnectApp (no `updateIDFrom`) return the authoritative
   // snapshot rather than an incremental delta, so their onyxData must be applied
@@ -541,8 +551,9 @@ function apply({
       const {onyxData, ...responseWithoutOnyxData} = response;
       // Its data is skipped, so it has no range of updates to record either.
       return applyHTTPSOnyxUpdates(request, responseWithoutOnyxData, {
-        appliedUpdateID,
+        appliedUpdateCount,
         previousUpdateID: undefined,
+        isLogReplay: isLogReplay(request),
       });
     }
 
@@ -557,15 +568,17 @@ function apply({
       ONYXKEYS.ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT,
       Number(lastUpdateID),
     );
+    SessionHistory.noteAppliedUpdate();
   }
   if (type === CONST.ONYX_UPDATE_TYPES.HTTPS && request && response) {
     return applyHTTPSOnyxUpdates(request, response, {
-      appliedUpdateID,
-      previousUpdateID: getResponsePreviousUpdateID(request, response),
+      appliedUpdateCount,
+      previousUpdateID: toUpdateID(response.previousUpdateID),
+      isLogReplay: isLogReplay(request),
     });
   }
   // A push is applied by its own handler, as soon as it arrives.
-  const pushBookkeeping = SessionWindow.getPushBookkeeping(
+  const pushBookkeeping = SessionHistory.getPushBookkeeping(
     (updates ?? []).flatMap(update => update.data),
     {
       previousUpdateID: getPushPreviousUpdateID(previousUpdateID, lastUpdateID),
