@@ -64,6 +64,28 @@ jest.mock('@components/SharedSession/JoinSessionEntry', () => ({
   __esModule: true,
   default: () => null,
 }));
+jest.mock('@components/Social/FriendRequestsRow', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@components/Button', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@hooks/useSharedSessionsEnabled', () => ({
+  __esModule: true,
+  default: () => false,
+}));
+// Search opens from two friends up here, so the small lists below have it.
+jest.mock('@src/CONST', () => {
+  const actual = jest.requireActual<{default: Record<string, unknown>}>(
+    '@src/CONST',
+  );
+  return {
+    __esModule: true,
+    default: {...actual.default, FRIEND_LIST_SEARCH_MIN_FRIENDS: 2},
+  };
+});
 jest.mock('@components/Social/NoFriendInfo', () => ({
   __esModule: true,
   default: () => null,
@@ -88,13 +110,20 @@ jest.mock('@components/Social/SearchWindow', () => ({
 const mockUserListProps: {current: Record<string, unknown> | null} = {
   current: null,
 };
+// Captures the props and renders the search field the screen hands over, as
+// the real list does in place of its "Friends" heading.
 jest.mock('@components/Social/UserListComponent', () => ({
   __esModule: true,
   default: (props: Record<string, unknown>) => {
     mockUserListProps.current = props;
-    return null;
+    return (props.searchComponent as React.ReactElement | undefined) ?? null;
   },
 }));
+
+/** Taps the magnifier on the "Friends" heading. */
+function openSearch() {
+  act(() => (mockUserListProps.current?.onSearchPress as () => void)());
+}
 
 const mockedUseOnyx = jest.mocked(useOnyx);
 const mockedFetchUsersData = jest.mocked(Profile.fetchUsersData);
@@ -160,6 +189,7 @@ describe('FriendListScreen batch reads', () => {
     });
     expect(mockedFetchUsersData).toHaveBeenCalledTimes(1);
 
+    openSearch();
     act(() => mockSearch.onSearch?.('A'));
     act(() => mockSearch.onSearch?.('Al'));
     act(() => mockSearch.onSearch?.('Ali'));
@@ -185,6 +215,7 @@ describe('FriendListScreen batch reads', () => {
 describe('FriendListScreen search', () => {
   it('shows the live list when the search is empty', () => {
     const screen = render(<FriendListScreen />);
+    openSearch();
 
     // The search box runs an empty search on mount. Its result must not pin
     // the list to the friends known at that moment.
@@ -199,5 +230,25 @@ describe('FriendListScreen search', () => {
     expect(mockUserListProps.current?.userSubset).toEqual(['f2']);
     act(() => mockSearch.onSearch?.(''));
     expect(mockUserListProps.current?.userSubset).toEqual(['f1', 'f2', 'f3']);
+  });
+});
+
+describe('FriendListScreen search threshold', () => {
+  it('offers no search to a list under the threshold', () => {
+    mockUserData = {friends: {f1: true}, blocked: {}};
+    render(<FriendListScreen />);
+
+    expect(mockUserListProps.current?.onSearchPress).toBeUndefined();
+    expect(mockUserListProps.current?.searchComponent).toBeUndefined();
+  });
+
+  it('opens the field from the heading and closes it with the list whole', () => {
+    render(<FriendListScreen />);
+    expect(mockUserListProps.current?.searchComponent).toBeUndefined();
+
+    openSearch();
+    expect(mockUserListProps.current?.searchComponent).toBeDefined();
+    act(() => mockSearch.onSearch?.('Bo'));
+    expect(mockUserListProps.current?.userSubset).toEqual(['f2']);
   });
 });

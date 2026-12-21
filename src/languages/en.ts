@@ -43,6 +43,8 @@ import type {
   SessionPhotoParams,
   SessionPhotoUploadParams,
   SessionStartTimeParams,
+  SessionStartDrinksParams,
+  AgeParams,
   SessionDescriptionParams,
   SessionNameParams,
   StatsDrillDownTitleParams,
@@ -527,9 +529,8 @@ export default {
   },
   socialScreen: {
     title: 'Friends',
-    friendList: 'Friend List',
     friendSearch: 'Friend Search',
-    friendRequests: 'Friend Requests',
+    friendRequests: 'Friend requests',
     noFriendsYet: 'No friends yet',
     noFriendsYetDetail: 'Invite friends with your code, or find them by name.',
     inviteFriends: 'Invite friends',
@@ -566,6 +567,12 @@ export default {
   },
   friendListScreen: {
     searchYourFriendList: 'Search your friend list',
+    drinkingNow: ({count}: EntryCountParams) => `Drinking now · ${count}`,
+    friendsCount: ({count}: EntryCountParams) => `Friends · ${count}`,
+    friendRequestsA11y: ({count}: EntryCountParams) =>
+      `${count} ${Str.pluralize('friend request', 'friend requests', count)}`,
+    haveSessionCode: 'Have a session code?',
+    joinWithCode: 'Join with a code',
     userList: 'The list of your friends',
     offlineNoData:
       "You're offline. We couldn't load your friends. Reconnect and they'll show up here.",
@@ -588,6 +595,7 @@ export default {
     search: 'Search',
     friendNotOnKiroku: 'A friend does not have Kiroku yet?',
     inviteThemHere: 'Invite them here',
+    sentRequests: ({count}: EntryCountParams) => `Sent requests · ${count}`,
   },
   inviteCode: {
     cardCta: 'Scan to add me on Kiroku',
@@ -2057,13 +2065,18 @@ export default {
     tryModifyingSearch: 'Try modifying the search text.',
   },
   userOverview: {
-    inSession: 'In session',
-    from: 'From',
-    // Describes the logged data ("last session was 3h ago"), never the person's
-    // bodily state. Wording that reads as a sobriety readout about a user is a
-    // App Store Guideline 1.4 hook for an alcohol app; keep it data-facing.
-    lastSession: 'Last session',
-    sessionStarted: 'Session started',
+    // These describe the logged data ("last session 3 days ago"), never the
+    // person's bodily state. Wording that reads as a sobriety readout about a
+    // user is a App Store Guideline 1.4 hook for an alcohol app; keep it
+    // data-facing.
+    inSessionSince: ({startTime}: SessionStartTimeParams) =>
+      `In session since ${startTime}`,
+    inSessionSinceWithDrinks: ({startTime, count}: SessionStartDrinksParams) =>
+      `In session since ${startTime} · ${count} ${Str.pluralize('drink', 'drinks', count)}`,
+    // `age` is a finished phrase such as "3 days ago".
+    lastSessionAgo: ({age}: AgeParams) => `Last session ${age}`,
+    invitedYouTo: ({sessionName}: SessionNameParams) =>
+      `Invited you to ${sessionName}`,
     noSessionsYet: 'No sessions yet',
     private: 'Private',
   },

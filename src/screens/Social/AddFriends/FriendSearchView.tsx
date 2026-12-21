@@ -11,6 +11,11 @@ import * as Profile from '@userActions/Profile';
 import {searchDatabaseForUsers} from '@userActions/User';
 import SearchResult from '@components/Search/SearchResult';
 import SearchWindow from '@components/Social/SearchWindow';
+import MenuItem from '@components/MenuItem';
+import * as KirokuIcons from '@components/Icon/KirokuIcons';
+import {getSentRequestsCount} from '@libs/FriendUtils';
+import Navigation from '@libs/Navigation/Navigation';
+import ROUTES from '@src/ROUTES';
 import type {UserSearchResults} from '@src/types/various/Search';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLocalize from '@hooks/useLocalize';
@@ -51,6 +56,7 @@ function FriendSearchView({onShowInviteCode}: FriendSearchViewProps) {
 
   const friends = userData?.friends;
   const friendRequests = userData?.friend_requests;
+  const sentRequestsCount = getSentRequestsCount(friendRequests);
 
   // The request status of every result, derived from the live friend requests
   // so it updates when a request changes on the server.
@@ -192,6 +198,18 @@ function FriendSearchView({onShowInviteCode}: FriendSearchViewProps) {
         onResetSearch={resetSearch}
         searchOnTextChange
       />
+      {/* Requests the user sent wait here: the friend list only shows a
+          requests row while one they received is waiting. */}
+      {sentRequestsCount > 0 && (
+        <MenuItem
+          title={translate('addFriendsScreen.sentRequests', {
+            count: sentRequestsCount,
+          })}
+          icon={KirokuIcons.Mail}
+          shouldShowRightIcon
+          onPress={() => Navigation.navigate(ROUTES.SOCIAL_FRIEND_REQUESTS)}
+        />
+      )}
       {renderSearchResults()}
       <View
         style={[

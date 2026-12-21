@@ -85,11 +85,24 @@ jest.mock('@components/SharedSession/JoinSessionEntry', () => ({
   __esModule: true,
   default: () => null,
 }));
+jest.mock('@components/Social/FriendRequestsRow', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@components/Button', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@hooks/useSharedSessionsEnabled', () => ({
+  __esModule: true,
+  default: () => false,
+}));
 jest.mock('@components/Social/UserListComponent', () => ({
   __esModule: true,
   default: (props: Record<string, unknown>) => {
     mockUserListProps.current = props;
-    return props.emptyListComponent as React.ReactElement;
+    // With friends there is no empty state to render.
+    return (props.emptyListComponent as React.ReactElement | undefined) ?? null;
   },
 }));
 

@@ -44,6 +44,8 @@ import type {
   SessionPhotoParams,
   SessionPhotoUploadParams,
   SessionStartTimeParams,
+  SessionStartDrinksParams,
+  AgeParams,
   SessionDescriptionParams,
   SessionNameParams,
   StatsDrillDownTitleParams,
@@ -532,7 +534,6 @@ export default {
   },
   socialScreen: {
     title: 'Přátelé',
-    friendList: 'Seznam přátel',
     friendSearch: 'Vyhledat přátele',
     friendRequests: 'Žádosti o přátelství',
     noFriendsYet: 'Zatím žádní přátelé',
@@ -572,6 +573,12 @@ export default {
   },
   friendListScreen: {
     searchYourFriendList: 'Prohledat seznam přátel',
+    drinkingNow: ({count}: EntryCountParams) => `Právě pijí · ${count}`,
+    friendsCount: ({count}: EntryCountParams) => `Přátelé · ${count}`,
+    friendRequestsA11y: ({count}: EntryCountParams) =>
+      `${count} ${pluralizeCzech('žádost o přátelství', 'žádosti o přátelství', 'žádostí o přátelství', count)}`,
+    haveSessionCode: 'Máte kód relace?',
+    joinWithCode: 'Připojit se kódem',
     userList: 'List vašich přátel',
     offlineNoData:
       'Jste offline. Nepodařilo se načíst vaše přátele. Připojte se a zobrazí se zde.',
@@ -596,6 +603,7 @@ export default {
     search: 'Hledat',
     friendNotOnKiroku: 'Někdo z přátel ještě nemá Kiroku?',
     inviteThemHere: 'Pozvěte ho tady',
+    sentRequests: ({count}: EntryCountParams) => `Odeslané žádosti · ${count}`,
   },
   inviteCode: {
     cardCta: 'Naskenujte kód a přidejte si mě v Kiroku',
@@ -2053,10 +2061,13 @@ export default {
     tryModifyingSearch: 'Zkuste upravit vyhledávaný text.',
   },
   userOverview: {
-    inSession: 'V relaci',
-    from: 'Od',
-    lastSession: 'Poslední relace',
-    sessionStarted: 'Relace zahájena',
+    inSessionSince: ({startTime}: SessionStartTimeParams) =>
+      `V relaci od ${startTime}`,
+    inSessionSinceWithDrinks: ({startTime, count}: SessionStartDrinksParams) =>
+      `V relaci od ${startTime} · ${count} ${pluralizeCzech('drink', 'drinky', 'drinků', count)}`,
+    lastSessionAgo: ({age}: AgeParams) => `Poslední relace ${age}`,
+    invitedYouTo: ({sessionName}: SessionNameParams) =>
+      `Zve vás do relace ${sessionName}`,
     noSessionsYet: 'Zatím žádné relace',
     private: 'Soukromé',
   },

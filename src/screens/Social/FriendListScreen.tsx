@@ -1,6 +1,8 @@
-import {View} from 'react-native';
+import {StyleSheet, View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
+import Button from '@components/Button';
 import JoinSessionEntry from '@components/SharedSession/JoinSessionEntry';
+import FriendRequestsRow from '@components/Social/FriendRequestsRow';
 import SearchWindow from '@components/Social/SearchWindow';
 import type {UserIDToNicknameMapping} from '@src/types/various/Search';
 import React, {useCallback, useState} from 'react';
@@ -17,16 +19,42 @@ import NoFriendInfo from '@components/Social/NoFriendInfo';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useNetwork from '@hooks/useNetwork';
+import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
+import {getInvitesByInviter} from '@libs/FriendListUtils';
+import {getPendingSessionInvites} from '@libs/SessionInviteUtils';
+import CONST from '@src/CONST';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ERRORS from '@src/ERRORS';
 
+const localStyles = StyleSheet.create({
+  // The open search field sits where the "Friends" heading was, with the
+  // field's own gap above it and the list's side padding.
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingRight: 8,
+  },
+  searchField: {
+    flex: 1,
+    marginTop: 8,
+  },
+});
+
+/**
+ * The Friends tab's content: one scrolling list under the screen's header.
+ * A row for waiting friend requests, friends in a live session, then everyone
+ * else, and the way to type a session code as the last line. Search shows
+ * only once the list is long enough to need it.
+ */
 function FriendListScreen() {
   const userData = useCurrentUserData();
   const {translate} = useLocalize();
   const styles = useThemeStyles();
   const {isOffline} = useNetwork();
   const [isLoadingApp] = useOnyx(ONYXKEYS.IS_LOADING_APP);
+  const isSharedSessionsEnabled = useSharedSessionsEnabled();
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   // Derive the friend set straight from the signed-in user's own record. Doing
   // this at render time (rather than copying it into state via a useEffect)
@@ -100,7 +128,25 @@ function FriendListScreen() {
     setSearchResults(null);
   };
 
-  let emptyListComponent: React.JSX.Element;
+  const closeSearch = () => {
+    setSearchResults(null);
+    setIsSearchOpen(false);
+  };
+
+  // A short list needs no search: half of the people who log have two friends
+  // or fewer. From the threshold up, a magnifier on the "Friends" heading
+  // opens the field in that heading's place.
+  const canSearch = friends.length >= CONST.FRIEND_LIST_SEARCH_MIN_FRIENDS;
+
+  // A friend who invited the reader to their live session gets a Join button
+  // on their row. Nothing of it exists while shared sessions are off.
+  const invitesByInviter = isSharedSessionsEnabled
+    ? getInvitesByInviter(getPendingSessionInvites(userData?.session_invites))
+    : undefined;
+
+  // Shown when the list has no row at all. With friends there is always a
+  // row, so there is nothing to say here.
+  let emptyListComponent: React.JSX.Element | undefined;
   if (isFriendsUnavailableOffline) {
     emptyListComponent = (
       <Text style={styles.noResultsText}>
@@ -109,23 +155,10 @@ function FriendListScreen() {
     );
   } else if (!userHasFriends) {
     emptyListComponent = <NoFriendInfo />;
-  } else {
-    emptyListComponent = (
-      <Text style={styles.noResultsText}>
-        {`${translate('userList.noFriendsFound')}\n\n${translate('userList.tryModifyingSearch')}`}
-      </Text>
-    );
   }
 
   return (
     <View style={styles.flex1}>
-      <SearchWindow
-        windowText={translate('friendListScreen.searchYourFriendList')}
-        onSearch={localSearch}
-        onResetSearch={resetSearch}
-        searchOnTextChange
-      />
-      <JoinSessionEntry />
       <UserListComponent
         fullUserArray={friends}
         initialLoadSize={20}
@@ -135,6 +168,36 @@ function FriendListScreen() {
         userSubset={friendsToDisplay}
         orderUsers
         isLoading={isLoadingFriends || isInitialFriendsLoad}
+        listHeaderComponent={<FriendRequestsRow />}
+        listFooterComponent={<JoinSessionEntry />}
+        onSearchPress={canSearch ? () => setIsSearchOpen(true) : undefined}
+        invitesByInviter={invitesByInviter}
+        searchComponent={
+          isSearchOpen ? (
+            <View style={localStyles.searchRow}>
+              <SearchWindow
+                windowText={translate('friendListScreen.searchYourFriendList')}
+                onSearch={localSearch}
+                onResetSearch={resetSearch}
+                searchOnTextChange
+                autoFocus
+                style={localStyles.searchField}
+              />
+              <Button
+                text={translate('common.cancel')}
+                onPress={closeSearch}
+                style={styles.bgTransparent}
+                textStyles={styles.link}
+                testID="friends-close-search"
+              />
+            </View>
+          ) : undefined
+        }
+        noResultsComponent={
+          <Text style={styles.noResultsText}>
+            {`${translate('userList.noFriendsFound')}\n\n${translate('userList.tryModifyingSearch')}`}
+          </Text>
+        }
       />
     </View>
   );
