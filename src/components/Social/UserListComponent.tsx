@@ -3,7 +3,7 @@ import {
   calculateAllUsersPriority,
   orderUsersByPriority,
 } from '@libs/algorithms/DisplayPriority';
-import type {ProfileList, UserStatusList} from '@src/types/onyx';
+import type {DrinksToUnits, ProfileList, UserStatusList} from '@src/types/onyx';
 import type {UserArray, UserID} from '@src/types/onyx/OnyxCommon';
 import React, {useState} from 'react';
 import type {ListRenderItemInfo} from 'react-native';
@@ -64,6 +64,9 @@ type UserListProps = {
   profileList: ProfileList;
   /** Status map for the users, supplied by the same hook. */
   userStatusList: UserStatusList;
+  /** Each friend's own drink-to-unit factors, where they are known. A live
+   *  row counts its session with them. */
+  drinksToUnitsList?: Record<UserID, DrinksToUnits>;
   emptyListComponent?: React.JSX.Element;
   userSubset?: UserArray;
   orderUsers?: boolean;
@@ -120,6 +123,7 @@ function UserListComponent({
   initialLoadSize,
   profileList,
   userStatusList,
+  drinksToUnitsList,
   emptyListComponent,
   userSubset,
   orderUsers,
@@ -314,6 +318,7 @@ function UserListComponent({
             userID={userID}
             profileData={profileData}
             userStatusData={userStatusData}
+            drinksToUnits={drinksToUnitsList?.[userID]}
             timezone={userData?.timezone}
             isPrivate={isPrivate}
             onAvatarSettled={

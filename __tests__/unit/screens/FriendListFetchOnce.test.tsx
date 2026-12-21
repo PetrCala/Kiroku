@@ -48,6 +48,11 @@ jest.mock('@hooks/useCurrentUserData', () => ({
   __esModule: true,
   default: () => mockUserData,
 }));
+// It reads live friends' preferences through the API layer.
+jest.mock('@hooks/useLiveFriendPreferences', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
 jest.mock('@hooks/useNetwork', () => ({
   __esModule: true,
   default: () => ({isOffline: false}),

@@ -43,7 +43,7 @@ import type {
   SessionPhotoParams,
   SessionPhotoUploadParams,
   SessionStartTimeParams,
-  SessionStartDrinksParams,
+  SessionStartUnitsParams,
   AgeParams,
   SessionDescriptionParams,
   SessionNameParams,
@@ -2071,8 +2071,12 @@ export default {
     // data-facing.
     inSessionSince: ({startTime}: SessionStartTimeParams) =>
       `In session since ${startTime}`,
-    inSessionSinceWithDrinks: ({startTime, count}: SessionStartDrinksParams) =>
-      `In session since ${startTime} · ${count} ${Str.pluralize('drink', 'drinks', count)}`,
+    // Units can be fractional ("0.5 units"), so only exactly 1 is singular.
+    inSessionSinceWithUnits: ({
+      startTime,
+      unitCount,
+    }: SessionStartUnitsParams) =>
+      `In session since ${startTime} · ${unitCount} ${unitCount === 1 ? 'unit' : 'units'}`,
     // `age` is a finished phrase such as "3 days ago".
     lastSessionAgo: ({age}: AgeParams) => `Last session ${age}`,
     invitedYouTo: ({sessionName}: SessionNameParams) =>
