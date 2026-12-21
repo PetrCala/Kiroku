@@ -101,7 +101,7 @@ function waitForOpResponse(
   );
 }
 
-test.describe('session ops: server time', () => {
+test.describe('session ops: server time', {tag: '@dev-build'}, () => {
   test('measures a near-zero offset on a correct clock, from a header the web can read', async ({
     authedPage: page,
   }) => {
@@ -172,7 +172,7 @@ test.describe('session ops: server time', () => {
   }
 });
 
-test.describe('session ops: the ops endpoint', () => {
+test.describe('session ops: the ops endpoint', {tag: '@dev-build'}, () => {
   test('stays off unless SESSION_OPS is on', async ({authedPage: page}) => {
     await bootOnBuildFlags(page);
     await setSessionOpsEnabled(page, undefined);
@@ -394,7 +394,7 @@ test.describe('session ops: the ops endpoint', () => {
   });
 });
 
-test.describe('session ops: coalescing', () => {
+test.describe('session ops: coalescing', {tag: '@dev-build'}, () => {
   test('folds two offline edits of one entry into a single op under the second id', async ({
     authedPage: page,
   }) => {
@@ -536,7 +536,7 @@ test.describe('session ops: coalescing', () => {
  * (kiroku-api#157); against an older backend the `start` op is answered "not
  * implemented" and the spec skips.
  */
-test.describe('session ops: the solo write path', () => {
+test.describe('session ops: the solo write path', {tag: '@dev-build'}, () => {
   /** Boot with both W2 flags on. */
   async function bootWithSoloOps(page: Page): Promise<void> {
     await bootOnBuildFlags(page);

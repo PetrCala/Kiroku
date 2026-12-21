@@ -13,7 +13,7 @@ import {hasE2EHooks} from '../fixtures/e2eHooks';
  * Every test discards the session it starts, so the shared dev account does
  * not accumulate sessions.
  */
-test.describe('session capture screen', () => {
+test.describe('session capture screen', {tag: '@dev-build'}, () => {
   test('renames in the header, asks before ending, and keeps details on a tab', async ({
     authedPage,
   }) => {

@@ -24,7 +24,7 @@ type OngoingSessionLike = {
   entries?: Record<string, {key: string; count: number; source: string}>;
 };
 
-test.describe('Sessions v2 schema flag', () => {
+test.describe('Sessions v2 schema flag', {tag: '@dev-build'}, () => {
   test('writes a new session as schema 2 with entries and round-trips it', async ({
     authedPage,
   }) => {
