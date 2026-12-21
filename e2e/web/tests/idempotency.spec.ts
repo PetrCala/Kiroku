@@ -347,9 +347,24 @@ test.describe('idempotency keys', () => {
   // The app's queue sends one request at a time, so the UI can't reliably
   // land a repeat inside the original's run; this spec talks to kiroku-api
   // directly with the app's credentials.
+  //
+  // The original and its repeats are sent together, not staggered. A stagger
+  // only works while the server keeps the original in flight for longer than
+  // the stagger: once kiroku-api answered in under 100 ms, the repeats at
+  // +100 ms and +200 ms found the finished record and were replayed, and no
+  // 429 happened. Sent at the same moment, the repeats reach the claim while
+  // the original still holds it, whatever the server's speed.
+  //
+  // That is still not guaranteed: a repeat held up on its way (a cold
+  // instance, a slow connection) can arrive after the original has finished
+  // and get a 200 replay. So a burst may miss the 429. The spec tries up to
+  // `MAX_BURSTS` fresh keys and fails only if none of them got one, while
+  // everything that holds for any interleaving is checked on every burst.
   test('a repeat that arrives while the original runs gets 429, and a key reused on another route gets 422', async ({
     authedPage: page,
   }) => {
+    const MAX_BURSTS = 5;
+    const ATTEMPTS_PER_BURST = 3;
     const api = await openHome(page);
     const startTime = Date.now();
     const sessionId = `e2e-idempotency-${startTime}`;
@@ -366,7 +381,6 @@ test.describe('idempotency keys', () => {
       },
       sessionIsLive: false,
     };
-    const key = randomUUID();
 
     try {
       // Serverless backends (and the Functions emulator) take up concurrent
@@ -377,31 +391,52 @@ test.describe('idempotency keys', () => {
           page.request.get(`${api.root}/v1/healthz`),
         ),
       );
-      const attempts = await Promise.all(
-        [0, 100, 200].map(async delay => {
-          await page.waitForTimeout(delay);
-          return postSessionWrite(page, api, 'update', payload, key);
-        }),
-      );
-      const timeline = attempts
-        .map(
-          answer =>
-            `+${answer.sentAt - startTime}ms ${answer.status}${answer.replayed ? ' replayed' : ''}`,
-        )
-        .join(', ');
+      let raced: {key: string; attempts: ServerAnswer[]} | undefined;
+      const timelines: string[] = [];
+      for (let burst = 1; burst <= MAX_BURSTS && !raced; burst++) {
+        const key = randomUUID();
+        const attempts = await Promise.all(
+          Array.from({length: ATTEMPTS_PER_BURST}, () =>
+            postSessionWrite(page, api, 'update', payload, key),
+          ),
+        );
+        const timeline = `burst ${burst}: ${attempts
+          .map(
+            answer =>
+              `+${answer.sentAt - attempts[0].sentAt}ms ${answer.status}${answer.replayed ? ' replayed' : ''}`,
+          )
+          .join(', ')}`;
+        timelines.push(timeline);
 
+        // Whichever attempt claimed the key first ran the handler, and it ran
+        // once. Every other attempt was told to retry or was replayed.
+        expect(
+          attempts.filter(answer => answer.status === 200 && !answer.replayed),
+          timeline,
+        ).toHaveLength(1);
+        for (const answer of attempts) {
+          expect([200, 429], timeline).toContain(answer.status);
+          if (answer.status === 429) {
+            expect(answer.retryAfter).toBe('1');
+          }
+        }
+        if (attempts.some(answer => answer.status === 429)) {
+          raced = {key, attempts};
+        }
+      }
+      test.info().annotations.push({
+        type: 'bursts',
+        description: timelines.join('; '),
+      });
+      if (!raced) {
+        throw new Error(
+          `No repeat got a 429 in ${MAX_BURSTS} bursts of ${ATTEMPTS_PER_BURST} attempts: ${timelines.join('; ')}`,
+        );
+      }
+      const {key, attempts} = raced;
       const applied = attempts.filter(
         answer => answer.status === 200 && !answer.replayed,
       );
-      expect(applied, timeline).toHaveLength(1);
-      const inFlight = attempts.filter(answer => answer.status === 429);
-      expect(inFlight.length, timeline).toBeGreaterThan(0);
-      for (const answer of attempts) {
-        expect([200, 429], timeline).toContain(answer.status);
-        if (answer.status === 429) {
-          expect(answer.retryAfter).toBe('1');
-        }
-      }
 
       // Once the original has finished, a repeat is answered from its record.
       const repeat = await postSessionWrite(page, api, 'update', payload, key);
