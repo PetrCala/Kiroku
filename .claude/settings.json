@@ -31,6 +31,9 @@
             }
         }
     },
+    "worktree": {
+        "symlinkDirectories": ["node_modules"]
+    },
     "enabledPlugins": {
         "react-native-best-practices@callstack-agent-skills": true
     },
