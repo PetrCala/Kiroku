@@ -34,11 +34,11 @@ const UNREGISTER_TIMEOUT_MS = 3000;
 const NOTIFICATION_PATH_PATTERN = /^[a-z0-9][a-z0-9/_-]*$/i;
 
 /**
- * Notification paths the app opens somewhere other than the path itself. The
- * standalone `social/friend-requests` route renders the bare body of the Friends
- * screen's "Friend Requests" tab (no header, no safe area), so a friend-request
- * push opens the Friends tab with that tab selected instead. Recheck after the
- * friend invite/QR rework: https://github.com/PetrCala/Kiroku/issues/1655
+ * Notification paths the app opens somewhere other than the path itself. A
+ * friend-request push opens the Friends tab with the requests param, and the
+ * Friends screen then opens the requests screen over its list, so going back
+ * from the requests lands on the friend list instead of leaving the app's
+ * screens in whatever order the push found them.
  */
 const NOTIFICATION_ROUTE_OVERRIDES: Partial<Record<string, Route>> = {
   [ROUTES.SOCIAL_FRIEND_REQUESTS]: ROUTES.SOCIAL_TAB.getRoute('friendRequests'),

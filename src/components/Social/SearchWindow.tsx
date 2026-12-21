@@ -1,4 +1,5 @@
 import {Keyboard, View} from 'react-native';
+import type {StyleProp, ViewStyle} from 'react-native';
 import {useEffect, useCallback} from 'react';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import Button from '@components/Button';
@@ -12,6 +13,10 @@ type SearchWindowProps = {
   onSearch: (searchText: string) => Promise<void> | void;
   onResetSearch: () => void;
   searchOnTextChange?: boolean;
+  /** Focus the field when it mounts, for a search that opens on demand. */
+  autoFocus?: boolean;
+  /** Overrides for the container, e.g. its gap above or `flex` in a row. */
+  style?: StyleProp<ViewStyle>;
 };
 
 function SearchWindow({
@@ -19,6 +24,8 @@ function SearchWindow({
   onSearch,
   onResetSearch,
   searchOnTextChange,
+  autoFocus,
+  style,
 }: SearchWindowProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
@@ -57,7 +64,7 @@ function SearchWindow({
   // }));
 
   return (
-    <View style={styles.searchWindowContainer}>
+    <View style={[styles.searchWindowContainer, style]}>
       <View style={styles.searchWindowTextContainer}>
         <TextInput
           accessibilityLabel={translate('textInput.accessibilityLabel')}
@@ -66,6 +73,7 @@ function SearchWindow({
           iconLeft={KirokuIcons.Search}
           onChangeText={text => setSearchText(text)}
           shouldShowClearButton
+          autoFocus={autoFocus}
           containerStyles={styles.flexGrow1}
           hideFocusedState
           textInputContainerStyles={styles.noBorder}

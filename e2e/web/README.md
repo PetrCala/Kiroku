@@ -18,9 +18,9 @@ flows the web surface can exercise:
 - **Calendar navigation** (`calendar.spec.ts`): tapping a day on the Home
   calendar opens that day's overview (a known nav-freeze transition) and backs
   out to Home.
-- **Friends tab** (`friends.spec.ts`): the friend list tab settles into a
-  determinate, console-clean state and the Friend List / Friend Requests inner
-  tabs are switchable (guards the first-run empty-state races).
+- **Friends tab** (`friends.spec.ts`): the friend list settles into a
+  determinate, console-clean state, and a friend-request notification link
+  (`social?tab=friendRequests`) opens the friend requests screen.
 - **Offline resilience** (`offline.spec.ts`): the app stays navigable across
   the cached tab roots while offline and after reconnecting. See the note on the
   offline indicator below.

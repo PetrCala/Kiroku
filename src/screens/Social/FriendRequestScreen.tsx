@@ -19,7 +19,10 @@ import useNetwork from '@hooks/useNetwork';
 import NoFriendInfo from '@components/Social/NoFriendInfo';
 import {isEmptyArray, isEmptyObject} from '@src/types/utils/EmptyObject';
 import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
+import HeaderWithBackButton from '@components/HeaderWithBackButton';
+import ScreenWrapper from '@components/ScreenWrapper';
 import ScrollView from '@components/ScrollView';
+import Navigation from '@libs/Navigation/Navigation';
 import Button from '@components/Button';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -190,6 +193,11 @@ function FriendRequestItem({
   );
 }
 
+/**
+ * Friend requests, received and sent, as a screen of its own. It opens from
+ * the requests row of the friend list, from the Add friends hub and from a
+ * friend-request notification.
+ */
 function FriendRequestScreen() {
   const userData = useCurrentUserData();
   const styles = useThemeStyles();
@@ -294,7 +302,12 @@ function FriendRequestScreen() {
   }, [friendRequests]);
 
   return (
-    <View style={styles.flex1}>
+    <ScreenWrapper testID={FriendRequestScreen.displayName}>
+      <HeaderWithBackButton
+        title={translate('socialScreen.friendRequests')}
+        onBackButtonPress={Navigation.goBack}
+        shouldAlignTitleStart
+      />
       <ScrollView
         style={[styles.mw100]}
         contentContainerStyle={[styles.flexGrow1]}>
@@ -346,8 +359,9 @@ function FriendRequestScreen() {
           </View>
         )}
       </ScrollView>
-    </View>
+    </ScreenWrapper>
   );
 }
 
+FriendRequestScreen.displayName = 'FriendRequestScreen';
 export default FriendRequestScreen;
