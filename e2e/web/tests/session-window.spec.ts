@@ -113,7 +113,8 @@ test.describe('windowed app open', () => {
       authedPage.waitForResponse(response => isAppOpen(response.request()));
     let userID: string | undefined;
     // The history is in storage, not only on the wire: the floor is at 0 for
-    // the user, and the record that it was read is there.
+    // the user, and the record that vouches for it says so too. That record
+    // is written last, once the sessions it speaks for are stored.
     const waitUntilHistoryIsStored = async () => {
       await expect
         .poll(async () => {
@@ -126,13 +127,13 @@ test.describe('windowed app open', () => {
         .toBe(0);
       await expect
         .poll(async () => {
-          const baseline = await readOnyx<{userID: string}>(
+          const baseline = await readOnyx<{userID?: string; floor?: number}>(
             authedPage,
             ONYX_KEYS.HISTORY_BASELINE,
           );
-          return baseline?.userID;
+          return baseline?.userID === userID ? baseline?.floor : undefined;
         })
-        .toBe(userID);
+        .toBe(0);
     };
 
     // The first launch on a device: the window, then the rest behind it.

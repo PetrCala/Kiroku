@@ -5,11 +5,59 @@ import Onyx from 'react-native-onyx';
 
 let queuedOnyxUpdates: OnyxUpdate[] = [];
 
+// What the queued updates prove once they are stored, in the order queued.
+let queuedStoredAfter: Array<() => OnyxUpdate[]> = [];
+
+// Writes the queued updates must not be applied ahead of, while they are still
+// on their way to storage.
+let unsettledStoredFirst: Array<Promise<unknown>> = [];
+
+// Updates that left the queue and wait for such a write, one batch per flush,
+// until they are handed to Onyx. Not applied yet, so still counted as queued.
+let heldBackUpdates: OnyxUpdate[][] = [];
+
+// What the last of those batches waits for. A later flush lines up behind it.
+let applyGate: Promise<unknown> | undefined;
+
+/**
+ * What goes around a response's updates in storage, for a record that vouches
+ * for data and so must never be stored ahead of it (`SessionWindow`, "The
+ * order things are stored in").
+ */
+type StorageOrder = {
+  /** A write already started that has to be stored before the queue is applied */
+  storedFirst?: Promise<unknown>;
+
+  /**
+   * Called once the queue has been applied and stored. Whatever it returns is
+   * stored then.
+   */
+  storedAfter?: () => OnyxUpdate[];
+};
+
 /**
  * @param updates Onyx updates to queue for later
+ * @param order what has to be stored before them, and what only after
  */
-function queueOnyxUpdates(updates: OnyxUpdate[]): Promise<void> {
+function queueOnyxUpdates(
+  updates: OnyxUpdate[],
+  {storedFirst, storedAfter}: StorageOrder = {},
+): Promise<void> {
   queuedOnyxUpdates = queuedOnyxUpdates.concat(updates);
+  if (storedFirst) {
+    // One that failed is not waited for: there is nothing more to wait for.
+    const settled: Promise<unknown> = storedFirst
+      .catch(() => undefined)
+      .then(() => {
+        unsettledStoredFirst = unsettledStoredFirst.filter(
+          promise => promise !== settled,
+        );
+      });
+    unsettledStoredFirst.push(settled);
+  }
+  if (storedAfter) {
+    queuedStoredAfter.push(storedAfter);
+  }
   return Promise.resolve();
 }
 
@@ -20,22 +68,70 @@ function flushQueue(): Promise<void> {
   // meantime) applied these same updates again, and anything queued during
   // the window was wiped by the late clear.
   const updates = queuedOnyxUpdates;
+  const storedAfter = queuedStoredAfter;
   queuedOnyxUpdates = [];
-  return Onyx.update(updates);
+  queuedStoredAfter = [];
+
+  // Applied at once, as ever, unless something has to reach storage first and
+  // has not yet, or an earlier flush is still waiting for that.
+  const waitFor = applyGate
+    ? [...unsettledStoredFirst, applyGate]
+    : unsettledStoredFirst;
+  let applied: Promise<void>;
+  if (waitFor.length === 0) {
+    applied = Onyx.update(updates);
+  } else {
+    const gate = Promise.all(waitFor);
+    applyGate = gate;
+    heldBackUpdates.push(updates);
+    applied = gate.then(() => {
+      if (applyGate === gate) {
+        applyGate = undefined;
+      }
+      heldBackUpdates = heldBackUpdates.filter(batch => batch !== updates);
+      return Onyx.update(updates);
+    });
+  }
+  if (storedAfter.length === 0) {
+    return applied;
+  }
+  return applied.then(() => {
+    const proven = storedAfter.flatMap(getUpdates => getUpdates());
+    return proven.length > 0 ? Onyx.update(proven) : undefined;
+  });
 }
 
 function isEmpty() {
-  return queuedOnyxUpdates.length === 0;
+  return queuedOnyxUpdates.length === 0 && queuedStoredAfter.length === 0;
+}
+
+/**
+ * Whether answers of writes still wait to be applied: in the queue, or out of
+ * it and waiting for a write that has to be stored first. Data applied while
+ * they wait gets their older data on top of it.
+ */
+function hasUnappliedUpdates(): boolean {
+  return queuedOnyxUpdates.length > 0 || heldBackUpdates.length > 0;
 }
 
 /**
  * Whether any update still waiting to be applied matches `predicate`. A write
  * whose answer has arrived has left the request queue, but its success data
  * waits here until the queue drains, so this is how a caller tells that a
- * write's effects are not applied yet.
+ * write's effects are not applied yet. That includes updates a flush has taken
+ * and holds back until something else is stored.
  */
 function hasQueuedUpdate(predicate: (update: OnyxUpdate) => boolean): boolean {
-  return queuedOnyxUpdates.some(predicate);
+  return (
+    queuedOnyxUpdates.some(predicate) ||
+    heldBackUpdates.some(batch => batch.some(predicate))
+  );
 }
 
-export {queueOnyxUpdates, flushQueue, isEmpty, hasQueuedUpdate};
+export {
+  queueOnyxUpdates,
+  flushQueue,
+  isEmpty,
+  hasQueuedUpdate,
+  hasUnappliedUpdates,
+};

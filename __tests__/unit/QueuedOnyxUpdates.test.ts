@@ -69,4 +69,205 @@ describe('QueuedOnyxUpdates', () => {
     ]);
     expect(QueuedOnyxUpdates.isEmpty()).toBe(true);
   });
+
+  describe('with something to store around the updates', () => {
+    const PROOF: OnyxUpdate = {
+      onyxMethod: Onyx.METHOD.MERGE,
+      key: ONYXKEYS.SESSIONS_STORED_UPDATE_RANGES,
+      value: {8: 7},
+    };
+
+    /** A write to storage the test settles by hand. */
+    function pendingWrite() {
+      let settle: () => void = () => {};
+      const promise = new Promise<void>(resolve => {
+        settle = resolve;
+      });
+      return {promise, settle};
+    }
+
+    /** Every batch handed to Onyx, in order. Each resolves at once. */
+    function recordBatches(): OnyxUpdate[][] {
+      const batches: OnyxUpdate[][] = [];
+      jest.spyOn(Onyx, 'update').mockImplementation(updates => {
+        batches.push(updates);
+        return Promise.resolve();
+      });
+      return batches;
+    }
+
+    it('applies the updates at once when nothing has to be stored first', () => {
+      const batches = recordBatches();
+      QueuedOnyxUpdates.queueOnyxUpdates([FIRST]);
+
+      QueuedOnyxUpdates.flushQueue();
+
+      expect(batches).toEqual([[FIRST]]);
+    });
+
+    it('holds them back until what has to be stored first is stored', async () => {
+      const batches = recordBatches();
+      const first = pendingWrite();
+      QueuedOnyxUpdates.queueOnyxUpdates([FIRST], {storedFirst: first.promise});
+
+      const flushed = QueuedOnyxUpdates.flushQueue();
+      await Promise.resolve();
+
+      expect(batches).toEqual([]);
+      // They have left the queue, and are not applied yet.
+      expect(QueuedOnyxUpdates.isEmpty()).toBe(true);
+      expect(QueuedOnyxUpdates.hasUnappliedUpdates()).toBe(true);
+
+      first.settle();
+      await flushed;
+
+      expect(batches).toEqual([[FIRST]]);
+      expect(QueuedOnyxUpdates.hasUnappliedUpdates()).toBe(false);
+    });
+
+    it('still reports the held-back updates as waiting', async () => {
+      // A caller asking whether a write's effects are applied must not be told
+      // they are while the updates sit between the queue and Onyx.
+      recordBatches();
+      const first = pendingWrite();
+      const isFirst = (update: OnyxUpdate) => update === FIRST;
+      QueuedOnyxUpdates.queueOnyxUpdates([FIRST], {storedFirst: first.promise});
+
+      const flushed = QueuedOnyxUpdates.flushQueue();
+      await Promise.resolve();
+
+      expect(QueuedOnyxUpdates.hasQueuedUpdate(isFirst)).toBe(true);
+
+      first.settle();
+      await flushed;
+
+      expect(QueuedOnyxUpdates.hasQueuedUpdate(isFirst)).toBe(false);
+    });
+
+    it('applies them all the same when that write failed', async () => {
+      const batches = recordBatches();
+      QueuedOnyxUpdates.queueOnyxUpdates([FIRST], {
+        storedFirst: Promise.reject(new Error('storage')),
+      });
+
+      await QueuedOnyxUpdates.flushQueue();
+
+      expect(batches).toEqual([[FIRST]]);
+    });
+
+    it('keeps a later flush behind one that is still held back', async () => {
+      const batches = recordBatches();
+      const first = pendingWrite();
+      QueuedOnyxUpdates.queueOnyxUpdates([FIRST], {storedFirst: first.promise});
+      const firstFlush = QueuedOnyxUpdates.flushQueue();
+
+      // Queued and flushed while the first batch waits. Nothing of its own
+      // to wait for, and still it must not land first.
+      QueuedOnyxUpdates.queueOnyxUpdates([SECOND]);
+      const secondFlush = QueuedOnyxUpdates.flushQueue();
+      await Promise.resolve();
+      expect(batches).toEqual([]);
+
+      first.settle();
+      await Promise.all([firstFlush, secondFlush]);
+
+      expect(batches).toEqual([[FIRST], [SECOND]]);
+      expect(QueuedOnyxUpdates.hasUnappliedUpdates()).toBe(false);
+    });
+
+    // The first batch is handed to Onyx a few rounds of promise callbacks
+    // after its write is stored. A flush in any of those rounds has no write
+    // left to wait for, only the batch ahead of it.
+    it.each([0, 1, 2, 3, 4, 5, 6, 7])(
+      'keeps it behind when it comes %i rounds after that write was stored',
+      async rounds => {
+        const batches = recordBatches();
+        const first = pendingWrite();
+        QueuedOnyxUpdates.queueOnyxUpdates([FIRST], {
+          storedFirst: first.promise,
+        });
+        const firstFlush = QueuedOnyxUpdates.flushQueue();
+
+        first.settle();
+        await Array.from({length: rounds}).reduce<Promise<void>>(
+          waited => waited.then(() => undefined),
+          Promise.resolve(),
+        );
+        QueuedOnyxUpdates.queueOnyxUpdates([SECOND]);
+        await Promise.all([firstFlush, QueuedOnyxUpdates.flushQueue()]);
+
+        expect(batches).toEqual([[FIRST], [SECOND]]);
+      },
+    );
+
+    it('stores what the updates prove only once they are stored themselves', async () => {
+      const applied = pendingWrite();
+      const batches: OnyxUpdate[][] = [];
+      jest.spyOn(Onyx, 'update').mockImplementation(updates => {
+        batches.push(updates);
+        return batches.length === 1 ? applied.promise : Promise.resolve();
+      });
+      const storedAfter = jest.fn(() => [PROOF]);
+      QueuedOnyxUpdates.queueOnyxUpdates([FIRST], {storedAfter});
+
+      const flushed = QueuedOnyxUpdates.flushQueue();
+      await Promise.resolve();
+
+      // Not asked before the data is stored: it judges the state of then.
+      expect(storedAfter).not.toHaveBeenCalled();
+      expect(batches).toEqual([[FIRST]]);
+
+      applied.settle();
+      await flushed;
+
+      expect(storedAfter).toHaveBeenCalledTimes(1);
+      expect(batches).toEqual([[FIRST], [PROOF]]);
+    });
+
+    it('asks every answer of a flush, in the order they were queued, and stores nothing when none has a claim', async () => {
+      const batches = recordBatches();
+      const order: string[] = [];
+      QueuedOnyxUpdates.queueOnyxUpdates([FIRST], {
+        storedAfter: () => {
+          order.push('first');
+          return [];
+        },
+      });
+      QueuedOnyxUpdates.queueOnyxUpdates([SECOND], {
+        storedAfter: () => {
+          order.push('second');
+          return [];
+        },
+      });
+
+      await QueuedOnyxUpdates.flushQueue();
+
+      expect(order).toEqual(['first', 'second']);
+      expect(batches).toEqual([[FIRST, SECOND]]);
+    });
+
+    it('is not empty while an answer with nothing to apply still has something to prove', async () => {
+      const batches = recordBatches();
+      QueuedOnyxUpdates.queueOnyxUpdates([], {storedAfter: () => [PROOF]});
+
+      expect(QueuedOnyxUpdates.isEmpty()).toBe(false);
+      expect(QueuedOnyxUpdates.hasUnappliedUpdates()).toBe(false);
+
+      await QueuedOnyxUpdates.flushQueue();
+
+      expect(QueuedOnyxUpdates.isEmpty()).toBe(true);
+      expect(batches).toEqual([[], [PROOF]]);
+    });
+
+    it('says updates wait while they are queued', async () => {
+      recordBatches();
+      expect(QueuedOnyxUpdates.hasUnappliedUpdates()).toBe(false);
+
+      QueuedOnyxUpdates.queueOnyxUpdates([FIRST]);
+      expect(QueuedOnyxUpdates.hasUnappliedUpdates()).toBe(true);
+
+      await QueuedOnyxUpdates.flushQueue();
+      expect(QueuedOnyxUpdates.hasUnappliedUpdates()).toBe(false);
+    });
+  });
 });

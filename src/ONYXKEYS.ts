@@ -182,19 +182,21 @@ const ONYXKEYS = {
   SESSIONS_LOADED_FROM: 'sessionsLoadedFrom',
 
   /**
-   * Whose session history this device last rebuilt from the server, and when:
-   * a full snapshot applied as a clean replace. While it stands, an app-open
-   * snapshot may keep the sessions older than its window instead of dropping
-   * them. Written in the same batch as that snapshot. See `SessionWindow`.
+   * What this device vouches for about a user's session history: that it
+   * rebuilt it from the server itself, when, as of which update and how far
+   * back. While it stands, an app-open snapshot may keep the sessions older
+   * than its window instead of dropping them. Emptied before a rebuild
+   * replaces the sessions and filled in only once they are stored. See
+   * `SessionWindow`.
    */
   SESSIONS_HISTORY_BASELINE: 'sessionsHistoryBaseline',
 
   /**
    * The server updates whose data is stored on this device, as ranges: each
    * entry maps the last update of a range to the update the range starts
-   * after. An entry is written in the same batch as the data it stands for,
-   * so there is none for an update whose data never reached storage. Emptied
-   * as snapshots take stock of it. See `SessionWindow`.
+   * after. An entry is written only once the data it stands for is stored, so
+   * there is none for an update whose data never reached storage. Emptied as
+   * snapshots take stock of it. See `SessionWindow`.
    */
   SESSIONS_STORED_UPDATE_RANGES: 'sessionsStoredUpdateRanges',
 

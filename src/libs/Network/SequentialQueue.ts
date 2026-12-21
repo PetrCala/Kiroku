@@ -1,4 +1,5 @@
 import Onyx from 'react-native-onyx';
+import type {OnyxUpdate} from 'react-native-onyx';
 import * as ActiveClientManager from '@libs/ActiveClientManager';
 import Log from '@libs/Log';
 import * as Request from '@libs/Request';
@@ -70,6 +71,39 @@ function isDroppableFailure(error: RequestError): boolean {
     status < 500 &&
     !RETRYABLE_CLIENT_ERROR_STATUSES.has(status)
   );
+}
+
+/** What has to be stored before `failureData` is applied, as updates. */
+type GetStoredBeforeRollback = (failureData: OnyxUpdate[]) => OnyxUpdate[];
+
+let getStoredBeforeRollback: GetStoredBeforeRollback = () => [];
+
+/**
+ * A rollback puts back what the device held when the write was made, which
+ * may no longer be what the server holds. This lets whoever keeps a record
+ * that depends on the data say what has to be stored before it is rolled
+ * back (`OnyxUpdates` does, for the session history). The queue itself knows
+ * nothing about the data.
+ */
+function setStoredBeforeRollback(getUpdates: GetStoredBeforeRollback) {
+  getStoredBeforeRollback = getUpdates;
+}
+
+/**
+ * Rolls a refused write back through its failure data: at once, unless
+ * something has to be stored first, and then once that is stored.
+ */
+function rollBack(request: OnyxRequest) {
+  const failureData = request.failureData ?? [];
+  const storedFirst = getStoredBeforeRollback(failureData);
+  if (storedFirst.length === 0) {
+    Onyx.update(failureData);
+    return;
+  }
+  Onyx.update(storedFirst)
+    // Stored or not, there is nothing more to wait for.
+    .catch(() => undefined)
+    .then(() => Onyx.update(failureData));
 }
 
 /**
@@ -173,13 +207,13 @@ function process(): Promise<void> {
       // failure data, rather than resending a known rejection through the
       // whole retry backoff while the writes queued behind it wait.
       if (isDroppableFailure(error)) {
-        Onyx.update(requestToProcess.failureData ?? []);
+        rollBack(requestToProcess);
         // A permission refusal (460) is called out separately from every other
         // deterministic rejection: it means the caller may not make this
         // change, not that the payload was malformed, and it is the failure
         // the Sessions v2 write protocol relies on taking a different path
         // from a network error (RFC §5.3, upstream's `jsonCode` 460). The
-        // handling is the same — drop it and roll it back — but a reader of
+        // handling is the same (drop it and roll it back), but a reader of
         // the logs should not have to guess which kind of 4xx it was.
         const isPermissionDenied =
           Number(error.status) === CONST.HTTP_STATUS.PERMISSION_DENIED;
@@ -425,5 +459,6 @@ export {
   process,
   resetQueue,
   sequentialQueueRequestThrottle,
+  setStoredBeforeRollback,
 };
 export type {RequestError};
