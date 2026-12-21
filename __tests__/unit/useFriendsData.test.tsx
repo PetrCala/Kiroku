@@ -186,6 +186,20 @@ describe('useFriendsData cold-load gate', () => {
     expect(result.current.userStatusList.f1).toBeDefined();
   });
 
+  it('paints saved profiles at once while offline, even without statuses', () => {
+    // Home saved names and avatars; the read would be discarded offline, so
+    // there is nothing to wait for.
+    mockIsOffline = true;
+    setOnyx({
+      f1: {profile: {display_name: 'Friend One', photo_url: ''}},
+    } as unknown as UserDataList);
+    const {result} = renderHook(() => useFriendsData(FRIENDS));
+
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.profileList.f1).toBeDefined();
+    expect(result.current.userStatusList).toEqual({});
+  });
+
   it('holds skeletons offline with nothing saved until the read settles', async () => {
     mockIsOffline = true;
     setOnyx(undefined);

@@ -19,7 +19,8 @@ type UseFriendsDataReturn = {
   userStatusList: UserStatusList;
   /** Cold-load gate: true only while no friend's status is saved yet and
    *  this mount's first read is still pending (bounded by
-   *  `TIMING.FRIENDS_COLD_SYNC_TIMEOUT`). A saved list never gates. Never
+   *  `TIMING.FRIENDS_COLD_SYNC_TIMEOUT`). A saved list never gates, and
+   *  offline neither does a saved profile. Never
    *  flips back to true for a background refresh, so a rendered list never
    *  blanks back to placeholders. */
   isLoading: boolean;
@@ -38,7 +39,8 @@ type UseFriendsDataReturn = {
  * Freshness policy: stale-while-revalidate. `USER_DATA_LIST` persists across
  * app restarts, so when any friend's status is saved the list paints from it
  * at once, on the first open of an app run too, and the read refreshes it in
- * the background. The list keeps its order for the whole visit
+ * the background. Offline, any saved profile paints at once too, since the
+ * read is discarded. The list keeps its order for the whole visit
  * (`UserListComponent` freezes it), so fresh statuses landing under the reader
  * update rows in place instead of reshuffling them. Only with nothing saved
  * does `isLoading` hold until the read settles, bounded by
@@ -72,11 +74,11 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
 
   // Re-issue the batched read when connectivity resumes. `fetchUsersData` goes
   // through `makeRequestWithSideEffects`, which DISCARDS a read while offline
-  // instead of queueing it (unlike `API.write`). `useFocusEffect` only recovers
-  // a tab switch, so a stay-on-screen reconnect would leave the list stale:
-  // mirror the focus-effect body here (same latest-wins token) so going back
-  // online refreshes `USER_DATA_LIST` in place without a tab switch.
-  useNetwork({
+  // instead of queueing it (unlike `API.write`), and the focus effect only
+  // runs again on a tab switch. Reading here too, under the same latest-wins
+  // token, refreshes `USER_DATA_LIST` in place when the device comes back
+  // online on this screen, and opens the gate if it was still holding.
+  const {isOffline} = useNetwork({
     onReconnect: () => {
       if (friendIDs.length === 0) {
         return;
@@ -115,8 +117,18 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
   const hasSavedList = friendIDs.some(
     userID => !!userDataList?.[userID]?.user_status,
   );
+  // Offline, any saved profile paints at once: the read is discarded, so
+  // nothing better can arrive, and names beat skeletons. With no statuses
+  // the list keeps the order the saved data gives (it only fixes an order
+  // once there is a status to sort by).
+  const hasSavedProfile = friendIDs.some(
+    userID => !!userDataList?.[userID]?.profile,
+  );
   const isLoading =
-    friendIDs.length > 0 && !hasSavedList && !hasResolvedInitial;
+    friendIDs.length > 0 &&
+    !hasSavedList &&
+    !hasResolvedInitial &&
+    !(isOffline && hasSavedProfile);
 
   useFocusEffect(
     React.useCallback(() => {
