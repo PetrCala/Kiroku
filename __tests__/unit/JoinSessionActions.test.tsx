@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 
 /**
- * The Join screen's buttons, fixed at the bottom of the invite screen and of
- * the join-by-code or link screen: Join on top, then Cancel or Decline, and
- * whatever stops a join said in a line right above them.
+ * The two buttons of the invite screen and of the join-by-code or link
+ * screen: Join on top, then Cancel or Decline, and whatever stops a join said
+ * in a line right above them.
  */
 import React from 'react';
 import {fireEvent, render, screen} from '@testing-library/react-native';
@@ -34,12 +34,6 @@ jest.mock('@hooks/useLocalize', () => ({
     translate: (key: string, params?: Record<string, unknown>) =>
       params ? `${key}:${JSON.stringify(params)}` : key,
   }),
-}));
-
-// The footer reads the safe area; here it only needs to hold the buttons.
-jest.mock('@components/FixedFooter', () => ({
-  __esModule: true,
-  default: ({children}: {children: React.ReactNode}) => children,
 }));
 
 type ButtonStandInProps = {
@@ -118,6 +112,14 @@ function renderActions({
 
 const OFFLINE = 'common.thisFeatureRequiresInternet';
 
+/** The messages and buttons on screen, from top to bottom. */
+function order(): string[] {
+  const ids = screen
+    .getAllByTestId(/^shared-session-/)
+    .map(node => (node.props as {testID: string}).testID);
+  return [...new Set(ids)];
+}
+
 beforeEach(() => {
   mockIsOffline = false;
 });
@@ -170,6 +172,11 @@ describe('JoinSessionActions', () => {
     expect(
       screen.getByTestId('shared-session-join-offline').props.children,
     ).toBe(OFFLINE);
+    expect(order()).toEqual([
+      'shared-session-join-offline',
+      'shared-session-join-button',
+      'shared-session-invite-decline',
+    ]);
   });
 
   it('says it once when an error already says the user is offline', () => {
@@ -199,6 +206,12 @@ describe('JoinSessionActions', () => {
     expect(
       screen.getByTestId('shared-session-invite-decline-error').props.children,
     ).toBe('sharedSessionJoin.error.generic');
+    expect(order()).toEqual([
+      'shared-session-join-error',
+      'shared-session-invite-decline-error',
+      'shared-session-join-button',
+      'shared-session-invite-decline',
+    ]);
   });
 
   it('holds the other choice while the join is on its way', () => {

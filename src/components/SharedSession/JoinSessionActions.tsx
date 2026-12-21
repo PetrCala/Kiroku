@@ -1,7 +1,6 @@
 import React from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import Button from '@components/Button';
-import FixedFooter from '@components/FixedFooter';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
@@ -21,16 +20,6 @@ const ERROR_MESSAGES: Record<JoinErrorKind, TranslationPaths> = {
   unknown: 'sharedSessionJoin.error.generic',
   still_saving: 'sharedSessionJoin.error.stillSaving',
 };
-
-const localStyles = StyleSheet.create({
-  // The same column as the screen's body above, so on a wide screen the
-  // buttons line up with the text they act on.
-  column: {
-    width: '100%',
-    maxWidth: 420,
-    alignSelf: 'center',
-  },
-});
 
 type JoinSessionActionsProps = {
   /** The join flow (`useSharedSessionJoin`) */
@@ -56,10 +45,9 @@ type JoinSessionActionsProps = {
 };
 
 /**
- * The Join screen's two actions, at the bottom of the screen like the app's
- * other screens that end in a choice: Join on top, in the primary colour,
- * and Cancel or Decline under it. They stay put while the details above
- * them scroll.
+ * The Join screen's two actions, for the footer of `JoinSessionLayout`. They
+ * stack like the app's other pairs (`ConfirmContent`, `VerifyEmailModal`):
+ * Join on top, in the primary colour, and Cancel or Decline close under it.
  *
  * Whatever stops a join (no connection, a refusal from the server, a decline
  * that failed) is said in a line right above the buttons, where the user is
@@ -108,47 +96,45 @@ function JoinSessionActions({
   ];
 
   return (
-    <FixedFooter style={styles.pt3}>
-      <View style={localStyles.column}>
-        {shouldShowOffline ? (
-          <Text style={messageStyle} testID="shared-session-join-offline">
-            {offlineMessage}
-          </Text>
-        ) : null}
-        {errorMessage ? (
-          <Text
-            style={[messageStyle, styles.textDanger]}
-            testID="shared-session-join-error">
-            {errorMessage}
-          </Text>
-        ) : null}
-        {secondaryErrorMessage ? (
-          <Text
-            style={[messageStyle, styles.textDanger]}
-            testID={`${secondaryTestID}-error`}>
-            {secondaryErrorMessage}
-          </Text>
-        ) : null}
-        <Button
-          success
-          large
-          text={joinText}
-          onPress={join}
-          isLoading={isJoining}
-          isDisabled={isOffline}
-          testID="shared-session-join-button"
-        />
-        <Button
-          large
-          text={secondaryText}
-          onPress={onSecondaryPress}
-          isLoading={isSecondaryLoading}
-          isDisabled={isJoining}
-          style={styles.mt3}
-          testID={secondaryTestID}
-        />
-      </View>
-    </FixedFooter>
+    <View style={styles.w100}>
+      {shouldShowOffline ? (
+        <Text style={messageStyle} testID="shared-session-join-offline">
+          {offlineMessage}
+        </Text>
+      ) : null}
+      {errorMessage ? (
+        <Text
+          style={[messageStyle, styles.textDanger]}
+          testID="shared-session-join-error">
+          {errorMessage}
+        </Text>
+      ) : null}
+      {secondaryErrorMessage ? (
+        <Text
+          style={[messageStyle, styles.textDanger]}
+          testID={`${secondaryTestID}-error`}>
+          {secondaryErrorMessage}
+        </Text>
+      ) : null}
+      <Button
+        success
+        large
+        text={joinText}
+        onPress={join}
+        isLoading={isJoining}
+        isDisabled={isOffline}
+        testID="shared-session-join-button"
+      />
+      <Button
+        large
+        text={secondaryText}
+        onPress={onSecondaryPress}
+        isLoading={isSecondaryLoading}
+        isDisabled={isJoining}
+        style={styles.mt1}
+        testID={secondaryTestID}
+      />
+    </View>
   );
 }
 

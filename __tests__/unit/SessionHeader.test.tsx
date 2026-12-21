@@ -335,6 +335,10 @@ describe('SessionHeader', () => {
     expect(screen.getByTestId('session-finish-note').props.children).toBe(
       'Kuba ends this session',
     );
+    // Room for a first and last name before "ends this session" is cut.
+    expect(screen.getByTestId('session-finish-note').props.numberOfLines).toBe(
+      3,
+    );
   });
 
   it('shows no note beside a button that is there', () => {

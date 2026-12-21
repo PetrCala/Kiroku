@@ -260,7 +260,7 @@ function access(extra: Partial<SharedSessionAccess>): SharedSessionAccess {
 }
 
 function renderWindow(session: DrinkingSession) {
-  render(
+  return render(
     <DrinkingSessionWindow
       onNavigateBack={jest.fn()}
       sessionId="s1"
@@ -293,13 +293,14 @@ describe('who ends a shared session, for a member who cannot', () => {
   });
 
   it('says "the host" when the name is not known', () => {
-    // No document on this device yet (or shared sessions off), and a host
-    // whose account is gone: the same general line.
+    // Shared sessions switched off, so the document this device holds isn't
+    // used, and a host whose account is gone: the same general line.
     mockAccess = access({sharedSession: undefined});
-    renderWindow(live);
+    const {unmount} = renderWindow(live);
     expect(mockHeaderProps?.finishNote).toBe(
       'sharedSessionLive.hostEndsGeneric',
     );
+    unmount();
 
     mockAccess = access({sharedSession: kubasSession({kuba: null})});
     renderWindow(live);
@@ -310,9 +311,10 @@ describe('who ends a shared session, for a member who cannot', () => {
 
   it('gives the host and a solo owner their button and no line', () => {
     mockAccess = access({canEnd: true});
-    renderWindow(live);
+    const {unmount} = renderWindow(live);
     expect(mockHeaderProps?.shouldShowFinish).toBe(true);
     expect(mockHeaderProps?.finishNote).toBeUndefined();
+    unmount();
 
     mockAccess = access({
       isShared: false,
