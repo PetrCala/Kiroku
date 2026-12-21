@@ -53,7 +53,8 @@ describe('resetCalendarStateForColdLaunch', () => {
   it('leaves the floor of the loaded sessions alone', () => {
     // The sessions on the device are kept across launches, and the floor says
     // how far back they reach. Clearing it here would make every launch read
-    // the whole history again (see `SessionWindow`).
+    // the whole history again. `App.resetBootstrapStateForColdLaunch` drops
+    // the floors nothing confirms.
     Calendar.resetCalendarStateForColdLaunch();
 
     const keysWritten = [

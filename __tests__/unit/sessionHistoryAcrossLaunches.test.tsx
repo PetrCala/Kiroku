@@ -16,7 +16,9 @@
  *
  * The server here numbers its updates the way kiroku-api does: one per write,
  * kept in a log it can replay, pushed to the other devices, and stamped on
- * the answer to the device that made the write.
+ * the answer to the device that made the write. Like kiroku-api's, the log is
+ * best effort: it can lack an update the counter has counted, and a replay
+ * does not say so.
  */
 import {act, render} from '@testing-library/react-native';
 import {subMonths} from 'date-fns';
@@ -131,14 +133,21 @@ function mergeSessions(userID: string, value: unknown): OnyxUpdate {
   } as OnyxUpdate;
 }
 
+// How many updates back the server replays its log.
+const LOG_REPLAY_LIMIT = 500;
+
 /**
  * One write on the server: the sessions change, the counter moves by one, and
  * the update goes in the log. Its data is what a session write publishes: each
  * session it touched cleared, then put back unless it is gone.
+ *
+ * `isLogged: false` is a write whose log entry the server failed to store. By
+ * then kiroku-api has moved the counter, and it pushes nothing.
  */
 function publish(
   change: (sessions: Sessions) => void,
   userID = mockUserID,
+  isLogged = true,
 ): Update {
   const sessions = server.sessions[userID] ?? {};
   server.sessions[userID] = sessions;
@@ -163,13 +172,20 @@ function publish(
     onyxData,
   };
   server.updateID[userID] = update.lastUpdateID;
-  server.log[userID] = [...(server.log[userID] ?? []), update];
+  if (isLogged) {
+    server.log[userID] = [...(server.log[userID] ?? []), update];
+  }
   return update;
 }
 
 /** A write made from another device that this one hears nothing of. */
 function writeElsewhere(change: (sessions: Sessions) => void): void {
   publish(change);
+}
+
+/** The same, with the update missing from the server's log. */
+function writeElsewhereUnlogged(change: (sessions: Sessions) => void): void {
+  publish(change, mockUserID, false);
 }
 
 /** The logged updates after `from` up to `to`, as one run of data. */
@@ -213,8 +229,14 @@ function answer(command: string, data: Data): unknown {
     return {jsonCode: 200, ...update};
   }
   if (command === SIDE_EFFECT_REQUEST_COMMANDS.GET_MISSING_ONYX_MESSAGES) {
+    const from = Number(data.updateIDFrom);
     const to = Number(data.updateIDTo);
-    return ok(replay(mockUserID, Number(data.updateIDFrom), to), to);
+    if (to - from > LOG_REPLAY_LIMIT) {
+      // More than the server replays: nothing, and no update id.
+      return ok();
+    }
+    // Whatever the log holds of that stretch, stamped with its last update.
+    return ok(replay(mockUserID, from, to), to);
   }
   if (
     command === WRITE_COMMANDS.OPEN_APP ||
@@ -223,12 +245,12 @@ function answer(command: string, data: Data): unknown {
     const current = server.updateID[mockUserID] ?? 0;
     if (typeof data.updateIDFrom === 'number') {
       // A reconnect that says how far the device got: the log from there, as
-      // long as the server still has it (500 updates). Nothing if none.
+      // long as the server replays that far back. Nothing if none.
       const gap = current - data.updateIDFrom;
       if (gap === 0) {
         return ok();
       }
-      if (gap > 0 && gap <= 500) {
+      if (gap > 0 && gap <= LOG_REPLAY_LIMIT) {
         return ok(replay(mockUserID, data.updateIDFrom, current), current);
       }
     }
@@ -587,14 +609,15 @@ describe('a change made while the app was closed', () => {
     expect(historyReads()).toEqual([]);
   });
 
-  it('reads the history again when the device missed more than the server keeps a log of', async () => {
+  it('reads the history again however many updates it missed, far more than the server replays included', async () => {
     await launchAndClose();
     writeElsewhere(sessions => {
       // eslint-disable-next-line no-param-reassign -- the server's own copy
       delete sessions.older;
     });
-    // Far past the 500 updates the server can replay. A cold start never
-    // replays the log, so the width of the gap makes no difference to it.
+    // A cold start never asks for the log, so how far back the server replays
+    // it makes no difference here. For an app that is running, see "a replay
+    // of the server's log" and "a reconnect the server answers in full".
     server.updateID[ME] += 5000;
 
     await launchAndClose();
@@ -668,52 +691,6 @@ describe('updates the device stored while it ran', () => {
     });
   });
 
-  it('keep it after catching up on missed updates from the log', async () => {
-    await launchAndClose();
-    const screen = await launch();
-    // Two updates the device got no push for, then the replay the app asks
-    // for when it notices the gap.
-    writeElsewhere(sessions => {
-      // eslint-disable-next-line no-param-reassign -- the server's own copy
-      delete sessions.older;
-    });
-    writeElsewhere(sessions => {
-      // eslint-disable-next-line no-param-reassign -- the server's own copy
-      sessions.old = {start_time: OLD.start_time, drinks: {beer: 2}};
-    });
-    await act(async () => {
-      await App.getMissingOnyxUpdates(12, 14);
-    });
-    await settle();
-    screen.unmount();
-    expect(await storedUpdateRanges()).toEqual({14: 12});
-
-    await launchAndClose();
-
-    expect(historyReads()).toEqual([]);
-    expect(await deviceSessions()).toEqual(server.sessions[ME]);
-  });
-
-  it('keep it after a reconnect the server answers from the log', async () => {
-    await launchAndClose();
-    const screen = await launch();
-    writeElsewhere(sessions => {
-      // eslint-disable-next-line no-param-reassign -- the server's own copy
-      delete sessions.older;
-    });
-    await act(async () => {
-      App.reconnectApp(12);
-    });
-    await settle();
-    screen.unmount();
-    expect(await deviceSessions()).toEqual(server.sessions[ME]);
-
-    await launchAndClose();
-
-    expect(historyReads()).toEqual([]);
-    expect(await deviceSessions()).toEqual(server.sessions[ME]);
-  });
-
   it('keep it through a write made while app open was still on its way', async () => {
     // The write waits behind app open in the queue, and both answers are
     // stored in one go: the snapshot's stock-taking first, the write after.
@@ -741,6 +718,128 @@ describe('updates the device stored while it ran', () => {
     mockXhr.mockImplementation((command: string, data: Data) =>
       Promise.resolve(answer(command, data)),
     );
+
+    await launchAndClose();
+
+    expect(historyReads()).toEqual([]);
+    expect(await deviceSessions()).toEqual(server.sessions[ME]);
+  });
+});
+
+describe('a replay of the server’s log', () => {
+  const deleteOlder = (sessions: Sessions) => {
+    // eslint-disable-next-line no-param-reassign -- the server's own copy
+    delete sessions.older;
+  };
+  const editOld = (sessions: Sessions) => {
+    // eslint-disable-next-line no-param-reassign -- the server's own copy
+    sessions.old = {start_time: OLD.start_time, drinks: {beer: 2}};
+  };
+
+  /** The app notices it is behind and asks for what it missed. */
+  async function catchUp(): Promise<void> {
+    await act(async () => {
+      await App.getMissingOnyxUpdates(12, server.updateID[ME]);
+    });
+    await settle();
+  }
+
+  async function reconnect(): Promise<void> {
+    await act(async () => {
+      App.reconnectApp(12);
+    });
+    await settle();
+  }
+
+  it.each([
+    ['the missed updates the app asks for', catchUp],
+    ['a reconnect the server answers from the log', reconnect],
+  ])(
+    'brings the changes in with %s, and leaves the history to be read again',
+    async (_name, replayLog) => {
+      await launchAndClose();
+      const screen = await launch();
+      // Two updates the device got no push for.
+      writeElsewhere(deleteOlder);
+      writeElsewhere(editOld);
+
+      await replayLog();
+      screen.unmount();
+
+      // The data is applied. Nothing is on record for the two updates: the
+      // answer does not show that the log held them both.
+      expect(await deviceSessions()).toEqual(server.sessions[ME]);
+      expect(await storedUpdateRanges()).toEqual({});
+
+      await launchAndClose();
+      expect(historyReads()).toHaveLength(1);
+      expect(await deviceSessions()).toEqual(server.sessions[ME]);
+
+      // Read from the server itself now, so from here on it is kept again.
+      await launchAndClose();
+      expect(historyReads()).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['the missed updates the app asks for', catchUp],
+    ['a reconnect the server answers from the log', reconnect],
+  ])(
+    'leaves no ghost when the log lacks an update, with %s',
+    async (_name, replayLog) => {
+      await launchAndClose();
+      const screen = await launch();
+      // `older` is deleted on another device and the server fails to log it:
+      // the counter moves to 13 and nothing is pushed. Update 14 is logged.
+      writeElsewhereUnlogged(deleteOlder);
+      writeElsewhere(editOld);
+
+      // The answer holds 14 alone, stamped as everything up to 14.
+      await replayLog();
+      screen.unmount();
+      expect(await deviceSessions()).toEqual({
+        ...server.sessions[ME],
+        older: OLDER,
+      });
+
+      await launchAndClose();
+
+      expect(historyReads()).toHaveLength(1);
+      expect(await deviceSessions()).toEqual(server.sessions[ME]);
+      expect(await deviceSessions()).not.toHaveProperty('older');
+    },
+  );
+
+  it('leaves no ghost when the app asked for more than the server replays', async () => {
+    await launchAndClose();
+    const screen = await launch();
+    writeElsewhere(deleteOlder);
+    server.updateID[ME] += LOG_REPLAY_LIMIT;
+
+    // Nothing comes back, and nothing says how far the device now is.
+    await catchUp();
+    screen.unmount();
+    expect(await deviceSessions()).toHaveProperty('older');
+    expect(await storedUpdateRanges()).toEqual({});
+
+    await launchAndClose();
+
+    expect(historyReads()).toHaveLength(1);
+    expect(await deviceSessions()).toEqual(server.sessions[ME]);
+  });
+
+  it('does not undo what a push has on record', async () => {
+    await launchAndClose();
+    const screen = await launch();
+    await pushFromElsewhere(deleteOlder);
+    // The app asks for a stretch it already holds. The answer is old news,
+    // and its data is skipped.
+    await act(async () => {
+      await App.getMissingOnyxUpdates(12, 13);
+    });
+    await settle();
+    screen.unmount();
+    expect(await storedUpdateRanges()).toEqual({13: 12});
 
     await launchAndClose();
 
@@ -960,10 +1059,13 @@ describe('a launch that cannot vouch for the history on the device', () => {
     await Onyx.multiSet({
       [ONYXKEYS.CACHED_DRINKING_SESSIONS]: {[ME]: {recent: RECENT}},
       [ONYXKEYS.SESSIONS_LOADED_FROM]: {[ME]: lastFloor},
+      // It vouches for that floor, so the floor outlives the cold start.
       [ONYXKEYS.SESSIONS_HISTORY_BASELINE]: {
+        rebuild: 'last-launch',
         userID: ME,
         at: Date.now(),
         updateID: 11,
+        floor: lastFloor,
       },
       [ONYXKEYS.ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT]: 11,
     });
@@ -979,6 +1081,7 @@ describe('a launch that cannot vouch for the history on the device', () => {
     });
 
     const screen = await launch();
+    expect(await deviceFloor()).toBe(lastFloor);
     expect(historyReads()).toEqual([]);
     await act(async () => {
       answerOpen();
@@ -1052,7 +1155,7 @@ describe('another account on the same device', () => {
 
   it('starts from nothing after a sign-out', async () => {
     await launchAndClose();
-    // The step of `Session.cleanupSession` that clears the store.
+    // What `Session.cleanupSession` does to the store on a sign-out.
     await Onyx.clear(App.KEYS_TO_PRESERVE);
     await settle();
     mockUserID = SOMEONE_ELSE;
@@ -1251,6 +1354,11 @@ describe('an app killed between two writes to storage', () => {
       batches.push(updates);
       return update(updates);
     });
+    // The other ways to write. These call through.
+    const set = jest.spyOn(Onyx, 'set');
+    const merge = jest.spyOn(Onyx, 'merge');
+    const multiSet = jest.spyOn(Onyx, 'multiSet');
+    const mergeCollection = jest.spyOn(Onyx, 'mergeCollection');
 
     // A rebuild with the read behind it, a write, a push, a launch that keeps
     // the history, and one that has to rebuild it.
@@ -1267,13 +1375,28 @@ describe('an app killed between two writes to storage', () => {
       delete sessions.old;
     });
     await launchAndClose();
-    spy.mockRestore();
+    const writtenOutsideABatch: string[] = [
+      ...set.mock.calls.map(([key]) => key),
+      ...merge.mock.calls.map(([key]) => key),
+      ...multiSet.mock.calls.flatMap(([values]) => Object.keys(values)),
+      ...mergeCollection.mock.calls.map(([collectionKey]) => collectionKey),
+    ];
+    [spy, set, merge, multiSet, mergeCollection].forEach(spied =>
+      spied.mockRestore(),
+    );
 
     expect(batches.filter(carriesSessions).length).toBeGreaterThan(5);
     expect(batches.filter(vouches).length).toBeGreaterThan(5);
     expect(
       batches.filter(batch => carriesSessions(batch) && vouches(batch)),
     ).toEqual([]);
+    // And the batches are every write there is to the two records.
+    expect(writtenOutsideABatch).not.toContain(
+      ONYXKEYS.SESSIONS_HISTORY_BASELINE,
+    );
+    expect(writtenOutsideABatch).not.toContain(
+      ONYXKEYS.SESSIONS_STORED_UPDATE_RANGES,
+    );
   });
 
   it('reads the history again when a rebuild had emptied the baseline and not replaced the sessions yet', async () => {
@@ -1346,6 +1469,131 @@ describe('an app killed between two writes to storage', () => {
 
     expect(historyReads()).toHaveLength(1);
     expect(await deviceSessions()).toEqual(server.sessions[ME]);
+  });
+
+  describe('half way through the batch that carries the sessions and their floor', () => {
+    /**
+     * Of the first batch `isTorn` picks, storage holds only what `isStored`
+     * picks when the app dies, and nothing the app writes after that. Returns
+     * what brings the next launch back to life.
+     */
+    function killDuring(
+      isTorn: (updates: OnyxUpdate[]) => boolean,
+      isStored: (update: OnyxUpdate) => boolean,
+    ): () => void {
+      const update = Onyx.update.bind(Onyx);
+      let isDead = false;
+      const spy = jest.spyOn(Onyx, 'update').mockImplementation(updates => {
+        if (isDead) {
+          return Promise.resolve();
+        }
+        if (!isTorn(updates)) {
+          return update(updates);
+        }
+        isDead = true;
+        return update(updates.filter(isStored));
+      });
+      return () => spy.mockRestore();
+    }
+
+    /**
+     * The next launch has no connection at first. Until app open answers,
+     * nothing may say the map reaches further back than it does: the calendar
+     * would show the months that are missing as alcohol-free.
+     */
+    async function expectNoFloorOfflineThenTheWholeHistory(): Promise<void> {
+      await Onyx.merge(ONYXKEYS.NETWORK, {shouldForceOffline: true});
+      await settle();
+      const screen = await launch();
+      expect(mockXhr).not.toHaveBeenCalled();
+      expect(await deviceFloor()).toBeUndefined();
+
+      await act(async () => {
+        await Onyx.merge(ONYXKEYS.NETWORK, {shouldForceOffline: false});
+      });
+      await settle();
+      screen.unmount();
+      expect(historyReads()).toHaveLength(1);
+      expect(await deviceSessions()).toEqual(server.sessions[ME]);
+      expect(await deviceFloor()).toBe(0);
+    }
+
+    it('drops a floor of 0 that the read stored without its sessions', async () => {
+      const revive = killDuring(
+        updates =>
+          updates.some(
+            update =>
+              update.key === ONYXKEYS.SESSIONS_LOADED_FROM &&
+              (update.value as Record<string, number>)[ME] === 0,
+          ),
+        update => update.key === ONYXKEYS.SESSIONS_LOADED_FROM,
+      );
+      const screen = await launch();
+      screen.unmount();
+      revive();
+      // The floor says all of it is here. The map holds the window alone.
+      expect(await deviceFloor()).toBe(0);
+      expect(await deviceSessions()).toEqual({recent: RECENT});
+
+      await expectNoFloorOfflineThenTheWholeHistory();
+    });
+
+    it('drops a floor of 0 that a rebuild left behind when it replaced the sessions', async () => {
+      await launchAndClose();
+      writeElsewhere(sessions => {
+        // eslint-disable-next-line no-param-reassign -- the server's own copy
+        delete sessions.old;
+      });
+      // The snapshot's batch: the map is replaced by the window, and the
+      // floor it brings is not stored, so the old one of 0 stands.
+      const revive = killDuring(
+        updates =>
+          carriesSessions(updates) &&
+          touches(updates, ONYXKEYS.SESSIONS_LOADED_FROM),
+        update => update.key === ONYXKEYS.CACHED_DRINKING_SESSIONS,
+      );
+      const screen = await launch();
+      screen.unmount();
+      revive();
+      expect(await deviceFloor()).toBe(0);
+      expect(await deviceSessions()).toEqual({recent: RECENT});
+
+      await expectNoFloorOfflineThenTheWholeHistory();
+    });
+
+    it('keeps a floor the baseline has on record, with no connection either', async () => {
+      await launchAndClose();
+      await Onyx.merge(ONYXKEYS.NETWORK, {shouldForceOffline: true});
+      await settle();
+      const set = jest.spyOn(Onyx, 'set');
+
+      const screen = await launch();
+      const keysSet = set.mock.calls.map(([key]) => key);
+      set.mockRestore();
+      // Nothing to drop, so the floor is not written at all.
+      expect(keysSet).not.toContain(ONYXKEYS.SESSIONS_LOADED_FROM);
+      expect(await deviceFloor()).toBe(0);
+      expect(await deviceSessions()).toEqual(server.sessions[ME]);
+
+      await act(async () => {
+        await Onyx.merge(ONYXKEYS.NETWORK, {shouldForceOffline: false});
+      });
+      await settle();
+      screen.unmount();
+      expect(historyReads()).toEqual([]);
+    });
+
+    it('drops a friend’s floor, as every cold start did before', async () => {
+      await launchAndClose();
+      await Onyx.merge(ONYXKEYS.SESSIONS_LOADED_FROM, {[SOMEONE_ELSE]: 3000});
+      await settle();
+
+      await launchAndClose();
+
+      expect(await deviceFloor(SOMEONE_ELSE)).toBeUndefined();
+      expect(await deviceFloor()).toBe(0);
+      expect(historyReads()).toEqual([]);
+    });
   });
 
   it('keeps it when a launch that kept it was cut short before it took stock', async () => {
@@ -1437,7 +1685,8 @@ describe('data that may not match the server', () => {
     await settle();
     await answerSecond();
     screen.unmount();
-    expect(await storedUpdateRanges()).toEqual({13: 12, 14: 13, 15: 14});
+    // The replay leaves no record of its own either way.
+    expect(await storedUpdateRanges()).toEqual({13: 12, 15: 14});
 
     await launchAndClose();
 
@@ -1664,6 +1913,67 @@ describe('what a response withdraws', () => {
     screen.unmount();
   });
 
+  it('does not count as stored while an earlier one is still on its way', async () => {
+    // Onyx reports a write that changes nothing in its cache as done at once,
+    // even while the identical write before it has not reached storage. The
+    // second mark here is such a write.
+    await launchAndClose();
+    const screen = await launch();
+    const update = Onyx.update.bind(Onyx);
+    let finishFirst: () => void = () => undefined;
+    let marks = 0;
+    const spy = jest.spyOn(Onyx, 'update').mockImplementation(updates => {
+      const stored = update(updates);
+      if (
+        !updates.some(({key}) => key === ONYXKEYS.SESSIONS_HISTORY_BASELINE)
+      ) {
+        return stored;
+      }
+      marks += 1;
+      if (marks > 1) {
+        return stored;
+      }
+      return new Promise<void>(resolve => {
+        finishFirst = () => resolve(stored);
+      });
+    });
+    // An own read with no stamp, which gets a mark.
+    const applyOwnRead = (note: string) =>
+      OnyxUpdates.apply({
+        type: CONST.ONYX_UPDATE_TYPES.HTTPS,
+        lastUpdateID: 0,
+        previousUpdateID: 0,
+        request: {
+          command: READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS,
+          data: {
+            userID: ME,
+            from: 0,
+            before: 0,
+            apiRequestType: CONST.API_REQUEST_TYPE.READ,
+          },
+        },
+        response: ok([mergeSessions(ME, {old: {...OLD, note}})]),
+      });
+
+    let applied: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      applied = Promise.all([applyOwnRead('first'), applyOwnRead('second')]);
+    });
+    await settle();
+    expect(marks).toBe(2);
+    // Neither is merged: the second waits for the first one's mark as well.
+    expect((await deviceSessions()).old).toEqual(OLD);
+
+    await act(async () => {
+      finishFirst();
+      await applied;
+    });
+    await settle();
+    spy.mockRestore();
+    screen.unmount();
+    expect((await deviceSessions()).old).toEqual({...OLD, note: 'second'});
+  });
+
   describe('and cannot store', () => {
     /** Every write to the baseline fails. Returns what ends that. */
     function failBaselineWrites(): () => void {
@@ -1743,5 +2053,48 @@ describe('what a response withdraws', () => {
 
       expect((await deviceSessions()).old).toEqual(asServed);
     });
+  });
+});
+
+describe('what a read proves', () => {
+  it('is judged once the snapshot before it has said what it proves', async () => {
+    // Storage is slow to take the record a rebuild fills in once its snapshot
+    // is stored, and the read behind app open is answered in the meantime.
+    // Judged right then, the read would find a baseline that vouches for
+    // nothing yet, leave its floor where it was, and the next launch would
+    // read the history again.
+    const held: Array<() => void> = [];
+    const update = Onyx.update.bind(Onyx);
+    const spy = jest.spyOn(Onyx, 'update').mockImplementation(updates => {
+      const isRebuildRecord = updates.some(
+        ({key, value}) =>
+          key === ONYXKEYS.SESSIONS_HISTORY_BASELINE &&
+          (value as {userID?: string} | null)?.userID !== undefined,
+      );
+      if (!isRebuildRecord) {
+        return update(updates);
+      }
+      return new Promise<void>(resolve => {
+        held.push(() => resolve(update(updates)));
+      });
+    });
+
+    const screen = await launch();
+    // The read has landed, with the rebuild's record still on its way.
+    expect(held).toHaveLength(1);
+    expect(await deviceSessions()).toEqual(server.sessions[ME]);
+    expect(await deviceFloor()).toBe(0);
+
+    await act(async () => {
+      held.splice(0).forEach(store => store());
+    });
+    await settle();
+    spy.mockRestore();
+    screen.unmount();
+
+    await launchAndClose();
+
+    expect(historyReads()).toEqual([]);
+    expect(await deviceSessions()).toEqual(server.sessions[ME]);
   });
 });

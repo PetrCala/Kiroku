@@ -176,8 +176,8 @@ const ONYXKEYS = {
   /**
    * Per user, the `start_time` down to which `CACHED_DRINKING_SESSIONS` holds
    * their whole history (0 for all of it). Written in the same batch as the
-   * sessions it describes, and kept across launches with them. See
-   * `SessionWindow`.
+   * sessions it describes (`SessionWindow`), and kept across launches with
+   * them while the history baseline confirms it (`SessionHistory`).
    */
   SESSIONS_LOADED_FROM: 'sessionsLoadedFrom',
 
@@ -187,7 +187,7 @@ const ONYXKEYS = {
    * back. While it stands, an app-open snapshot may keep the sessions older
    * than its window instead of dropping them. Emptied before a rebuild
    * replaces the sessions and filled in only once they are stored. See
-   * `SessionWindow`.
+   * `SessionHistory`.
    */
   SESSIONS_HISTORY_BASELINE: 'sessionsHistoryBaseline',
 
@@ -196,7 +196,7 @@ const ONYXKEYS = {
    * entry maps the last update of a range to the update the range starts
    * after. An entry is written only once the data it stands for is stored, so
    * there is none for an update whose data never reached storage. Emptied as
-   * snapshots take stock of it. See `SessionWindow`.
+   * snapshots take stock of it. See `SessionHistory`.
    */
   SESSIONS_STORED_UPDATE_RANGES: 'sessionsStoredUpdateRanges',
 

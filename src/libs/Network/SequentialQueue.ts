@@ -73,20 +73,26 @@ function isDroppableFailure(error: RequestError): boolean {
   );
 }
 
-/** What has to be stored before `failureData` is applied, as updates. */
-type GetStoredBeforeRollback = (failureData: OnyxUpdate[]) => OnyxUpdate[];
+/**
+ * Starts storing whatever has to be stored before `failureData` is applied,
+ * and returns a promise that settles once it is. `undefined` when nothing has
+ * to be.
+ */
+type BeforeRollback = (
+  failureData: OnyxUpdate[],
+) => Promise<unknown> | undefined;
 
-let getStoredBeforeRollback: GetStoredBeforeRollback = () => [];
+let beforeRollback: BeforeRollback = () => undefined;
 
 /**
  * A rollback puts back what the device held when the write was made, which
  * may no longer be what the server holds. This lets whoever keeps a record
- * that depends on the data say what has to be stored before it is rolled
- * back (`OnyxUpdates` does, for the session history). The queue itself knows
+ * that depends on the data have it stored before the data is rolled back
+ * (`OnyxUpdates` does, for the session history). The queue itself knows
  * nothing about the data.
  */
-function setStoredBeforeRollback(getUpdates: GetStoredBeforeRollback) {
-  getStoredBeforeRollback = getUpdates;
+function setBeforeRollback(callback: BeforeRollback) {
+  beforeRollback = callback;
 }
 
 /**
@@ -95,12 +101,12 @@ function setStoredBeforeRollback(getUpdates: GetStoredBeforeRollback) {
  */
 function rollBack(request: OnyxRequest) {
   const failureData = request.failureData ?? [];
-  const storedFirst = getStoredBeforeRollback(failureData);
-  if (storedFirst.length === 0) {
+  const stored = beforeRollback(failureData);
+  if (!stored) {
     Onyx.update(failureData);
     return;
   }
-  Onyx.update(storedFirst)
+  stored
     // Stored or not, there is nothing more to wait for.
     .catch(() => undefined)
     .then(() => Onyx.update(failureData));
@@ -459,6 +465,6 @@ export {
   process,
   resetQueue,
   sequentialQueueRequestThrottle,
-  setStoredBeforeRollback,
+  setBeforeRollback,
 };
 export type {RequestError};

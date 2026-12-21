@@ -10,7 +10,7 @@ import type {UserID} from './OnyxCommon';
  * with an empty one before the sessions are replaced and fills it in only once
  * they are stored, so a record with every field in place always has its data
  * behind it. Every field is optional because a record that is only part way
- * there vouches for nothing. See `SessionWindow`.
+ * there vouches for nothing. See `SessionHistory`.
  */
 type SessionsHistoryBaseline = {
   /**

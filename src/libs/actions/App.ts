@@ -1,6 +1,11 @@
 import type {AppStateStatus} from 'react-native';
 import {AppState} from 'react-native';
-import type {OnyxEntry, OnyxKey, OnyxMergeInput} from 'react-native-onyx';
+import type {
+  KeyValueMapping,
+  OnyxEntry,
+  OnyxKey,
+  OnyxMergeInput,
+} from 'react-native-onyx';
 import Onyx from 'react-native-onyx';
 import type {ValueOf} from 'type-fest';
 import * as API from '@libs/API';
@@ -12,6 +17,7 @@ import type {
 import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import getCurrentUrl from '@libs/Navigation/currentUrl';
+import * as SessionHistory from '@libs/SessionHistory';
 import * as SessionWindow from '@libs/SessionWindow';
 import Navigation from '@libs/Navigation/Navigation';
 import setCalendarLocale from '@libs/setCalendarLocale';
@@ -205,6 +211,55 @@ function getOnyxDataForOpenOrReconnect(isOpenApp = false): OnyxData {
 }
 
 /**
+ * A key's value as storage holds it. The one-off subscription waits for Onyx
+ * to initialize and calls back even when nothing is stored.
+ */
+function readStored<TKey extends OnyxKey>(
+  key: TKey,
+): Promise<OnyxEntry<KeyValueMapping[TKey]>> {
+  return new Promise(resolve => {
+    const connection = Onyx.connectWithoutView({
+      key,
+      callback: (value: unknown) => {
+        Onyx.disconnect(connection);
+        resolve(value as OnyxEntry<KeyValueMapping[TKey]>);
+      },
+    });
+  });
+}
+
+/**
+ * Drop every floor in `SESSIONS_LOADED_FROM` that the stored history baseline
+ * does not confirm, as a cold start finds the two on disk.
+ *
+ * A floor is written in the batch of its sessions, and storage does not write
+ * a batch as one, so after a kill the floor can say more than the sessions
+ * next to it hold. The screens read it as it is. The baseline's own floor is
+ * lowered only once the sessions are stored, so a floor that agrees with it is
+ * good (`SessionHistory`, "The floor across launches"). Any other is dropped,
+ * a friend's included: a friend's window is read again on every visit.
+ *
+ * Written with `Onyx.set`, which works here because the value was just read
+ * into the cache.
+ */
+function forgetUnconfirmedSessionFloors(): void {
+  Promise.all([
+    readStored(ONYXKEYS.SESSIONS_LOADED_FROM),
+    readStored(ONYXKEYS.SESSIONS_HISTORY_BASELINE),
+  ]).then(([floors, baseline]) => {
+    const stored = floors ?? {};
+    const confirmed = SessionHistory.getConfirmedFloors(
+      stored,
+      baseline ?? undefined,
+    );
+    if (Object.keys(confirmed).length === Object.keys(stored).length) {
+      return;
+    }
+    Onyx.set(ONYXKEYS.SESSIONS_LOADED_FROM, confirmed);
+  });
+}
+
+/**
  * Reset the per-session bootstrap signals on cold launch. Both keys are
  * persisted, so without this a value from a PREVIOUS session survives the
  * restart and the onboarding / terms readiness gates open before this launch's
@@ -219,10 +274,15 @@ function getOnyxDataForOpenOrReconnect(isOpenApp = false): OnyxData {
  * Can't go in `initialKeyStates`: Onyx drops `null` defaults
  * (shouldRemoveNestedNulls), so the persisted value would survive hydration.
  * Called from `setup` before the React tree mounts.
+ *
+ * How far back the loaded sessions reach is in the same position: only this
+ * launch's app open can say it again, so what the last run left is kept only
+ * as far as the device can stand behind it (`forgetUnconfirmedSessionFloors`).
  */
 function resetBootstrapStateForColdLaunch(): void {
   Onyx.merge(ONYXKEYS.IS_LOADING_APP, null);
   Onyx.set(ONYXKEYS.USER_DATA_HYDRATED, false);
+  forgetUnconfirmedSessionFloors();
 }
 
 /**
@@ -233,7 +293,7 @@ function openApp() {
   // on demand from there, so app open stops shipping the whole history. Always
   // the boot window, however far back the device already holds sessions: when
   // the answer shows they are still current they stay where they are, and
-  // otherwise they are read again behind it (`SessionWindow`).
+  // otherwise they are read again behind it (`SessionHistory`).
   const params: OpenAppParams = {
     enablePriorityModeFilter: true,
     sessionsFrom: SessionWindow.getBootSessionsFrom(),

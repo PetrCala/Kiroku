@@ -6,7 +6,7 @@ import type {
   OpenSessionsPageParams,
 } from '@libs/API/parameters';
 import {READ_COMMANDS} from '@libs/API/types';
-import * as SessionWindow from '@libs/SessionWindow';
+import * as SessionHistory from '@libs/SessionHistory';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -50,7 +50,7 @@ async function fetchSessionsPage(
     userID,
     limit,
     before,
-    updateIDAtRead: SessionWindow.getAppliedUpdateID(),
+    updatesAppliedAtRead: SessionHistory.getAppliedUpdateCount(),
   };
   // eslint-disable-next-line rulesdir/no-api-side-effects-method
   const response = await API.makeRequestWithSideEffects(

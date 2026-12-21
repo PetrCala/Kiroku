@@ -9,10 +9,10 @@ type OpenFriendDrinkingSessionsParams = {
   /** Window ceiling, exclusive: only sessions with `start_time < before`. Omitted means up to now. */
   before?: number;
   /**
-   * Own reads only, and never sent: the last server update this device had
-   * applied when the read was made (`SessionWindow.getAppliedUpdateID`).
+   * Own reads only, and never sent: how many server updates this run had
+   * applied when the read was made (`SessionHistory.getAppliedUpdateCount`).
    */
-  updateIDAtRead?: number;
+  updatesAppliedAtRead?: number;
 };
 
 export default OpenFriendDrinkingSessionsParams;
