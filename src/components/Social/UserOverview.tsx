@@ -2,8 +2,7 @@ import {StyleSheet, View} from 'react-native';
 import Button from '@components/Button';
 import ProfileImage from '@components/ProfileImage';
 import {SupporterBadgeForUser} from '@components/SupporterBadge';
-import type {Profile, UserStatus} from '@src/types/onyx';
-import {sumSessionDrinks} from '@libs/DataHandling';
+import type {DrinksToUnits, Profile, UserStatus} from '@src/types/onyx';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import DrinkData from '@libs/DrinkData';
 import {getSessionAge, isFriendLive} from '@libs/FriendListUtils';
@@ -52,6 +51,10 @@ type UserOverviewProps = {
   userID: string;
   profileData: Profile;
   userStatusData: UserStatus;
+  /** This friend's own drink-to-unit factors, never the reader's, so a live
+   *  session adds up to the number the friend sees. Without them the line
+   *  leaves the units out. */
+  drinksToUnits?: DrinksToUnits;
   timezone?: Timezone;
   /** The friend hid their drinking data, so `userStatusData` is empty and
    *  carries no session/presence info. Show a neutral "Private" marker instead
@@ -84,6 +87,7 @@ function UserOverview({
   userID,
   profileData,
   userStatusData,
+  drinksToUnits,
   timezone,
   isPrivate = false,
   onAvatarSettled,
@@ -118,16 +122,20 @@ function UserOverview({
         latestSession.start_time,
         timezone?.selected,
       );
-      // A whole number, so the line needs no decimal separator.
-      const drinkCount = Math.round(sumSessionDrinks(latestSession));
+      // Only the session that is running, by the friend's own factors.
+      const unitCount = DSUtils.calculateTotalUnits(
+        latestSession,
+        drinksToUnits,
+        true,
+      );
       const mostCommonDrink =
         DSUtils.determineSessionMostCommonDrink(latestSession);
       return {
         text:
-          drinkCount > 0
-            ? translate('userOverview.inSessionSinceWithDrinks', {
+          unitCount > 0
+            ? translate('userOverview.inSessionSinceWithUnits', {
                 startTime,
-                count: drinkCount,
+                unitCount,
               })
             : translate('userOverview.inSessionSince', {startTime}),
         icon: DrinkData.find(drink => drink.key === mostCommonDrink)?.icon,

@@ -44,7 +44,7 @@ import type {
   SessionPhotoParams,
   SessionPhotoUploadParams,
   SessionStartTimeParams,
-  SessionStartDrinksParams,
+  SessionStartUnitsParams,
   AgeParams,
   SessionDescriptionParams,
   SessionNameParams,
@@ -2063,8 +2063,11 @@ export default {
   userOverview: {
     inSessionSince: ({startTime}: SessionStartTimeParams) =>
       `V relaci od ${startTime}`,
-    inSessionSinceWithDrinks: ({startTime, count}: SessionStartDrinksParams) =>
-      `V relaci od ${startTime} · ${count} ${pluralizeCzech('drink', 'drinky', 'drinků', count)}`,
+    inSessionSinceWithUnits: ({
+      startTime,
+      unitCount,
+    }: SessionStartUnitsParams) =>
+      `V relaci od ${startTime} · ${unitCount} ${pluralizeCzech('jednotka', 'jednotky', 'jednotek', unitCount)}`,
     lastSessionAgo: ({age}: AgeParams) => `Poslední relace ${age}`,
     invitedYouTo: ({sessionName}: SessionNameParams) =>
       `Zve vás do relace ${sessionName}`,

@@ -2,13 +2,13 @@
 
 /**
  * A friend's row says one thing under the name: in a session (since when, how
- * many drinks), the last session, private, or none yet. A friend who invited
+ * many units), the last session, private, or none yet. A friend who invited
  * the reader shows the invite and a Join button instead.
  */
 import {render} from '@testing-library/react-native';
 import React from 'react';
 import UserOverview from '@components/Social/UserOverview';
-import type {UserStatus} from '@src/types/onyx';
+import type {DrinksToUnits, UserStatus} from '@src/types/onyx';
 
 const NOW = Date.now();
 const MINUTE = 60 * 1000;
@@ -95,18 +95,29 @@ beforeEach(() => {
 });
 
 describe('UserOverview status line', () => {
-  it('says since when a friend is in a session and how many drinks it holds', () => {
-    const tree = renderRow({
-      latest_session: {
-        ongoing: true,
-        start_time: NOW - 80 * MINUTE,
-        schema_version: 2,
-        entries: entries(4),
-      },
-    } as unknown as UserStatus);
+  const liveSession = {
+    latest_session: {
+      ongoing: true,
+      start_time: NOW - 80 * MINUTE,
+      schema_version: 2,
+      entries: entries(4),
+    },
+  } as unknown as UserStatus;
 
-    expect(tree).toContain('userOverview.inSessionSinceWithDrinks');
-    expect(tree).toContain('\\"count\\":4');
+  it("counts a live session in units by the friend's own factors", () => {
+    const tree = renderRow(liveSession, {
+      drinksToUnits: {beer: 1.5} as DrinksToUnits,
+    });
+
+    expect(tree).toContain('userOverview.inSessionSinceWithUnits');
+    expect(tree).toContain('\\"unitCount\\":6');
+  });
+
+  it("leaves the units out while the friend's factors are unknown", () => {
+    const tree = renderRow(liveSession);
+
+    expect(tree).toContain('userOverview.inSessionSince ');
+    expect(tree).not.toContain('WithUnits');
   });
 
   it('leaves the count out of a session with no drinks yet', () => {
@@ -115,7 +126,7 @@ describe('UserOverview status line', () => {
     });
 
     expect(tree).toContain('userOverview.inSessionSince ');
-    expect(tree).not.toContain('WithDrinks');
+    expect(tree).not.toContain('WithUnits');
   });
 
   it('says how long ago the last session ended', () => {
