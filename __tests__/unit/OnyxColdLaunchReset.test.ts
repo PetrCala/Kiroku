@@ -96,6 +96,21 @@ describe('cold-launch calendar reset (Onyx semantics)', () => {
     await settle();
     expect(await readOnce(KEY)).toBeUndefined();
   });
+
+  it('merge(key, null) clears a loading text a previous run left behind', async () => {
+    // App.resetBootstrapStateForColdLaunch drops the full-screen loading text
+    // the same way. Left in place, it covers every screen of the next launch.
+    await Onyx.set(ONYXKEYS.APP_LOADING_TEXT, 'Ending your session...');
+    await settle();
+    expect(await readOnce(ONYXKEYS.APP_LOADING_TEXT)).toBe(
+      'Ending your session...',
+    );
+
+    await Onyx.merge(ONYXKEYS.APP_LOADING_TEXT, null);
+    await settle();
+
+    expect(await readOnce(ONYXKEYS.APP_LOADING_TEXT)).toBeUndefined();
+  });
 });
 
 describe('per-user last-viewed map isolation (Calendar Rule 2)', () => {

@@ -287,10 +287,16 @@ function forgetUnconfirmedSessionFloors(): void {
  * How far back the loaded sessions reach is in the same position: only this
  * launch's app open can say it again, so what the last run left is kept only
  * as far as the device can stand behind it (`forgetUnconfirmedSessionFloors`).
+ *
+ * So is the full-screen loading text (`setLoadingText`). Whatever set it clears
+ * it when its work ends, but a run that stops first (the app killed, or the web
+ * page reloaded, during "Ending your session...") leaves it stored, and on the
+ * next launch it covers every screen with nothing left to clear it.
  */
 function resetBootstrapStateForColdLaunch(): void {
   Onyx.merge(ONYXKEYS.IS_LOADING_APP, null);
   Onyx.set(ONYXKEYS.USER_DATA_HYDRATED, false);
+  Onyx.merge(ONYXKEYS.APP_LOADING_TEXT, null);
   forgetUnconfirmedSessionFloors();
 }
 
