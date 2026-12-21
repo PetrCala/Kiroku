@@ -43,6 +43,12 @@ import {SessionPage} from '../pages/SessionPage';
  * dies with the browser context.
  */
 
+// The longest tests here, the ones that run a session or wait on a reconnect,
+// take 3 to 12 s. This is about four times the slowest: room for a slow dev
+// API without letting a hung test hold the run for minutes. Waits inside them
+// stay within it.
+const SESSION_TEST_TIMEOUT_MS = 45_000;
+
 /** An id the server accepts for ops that never touch a real session. */
 function syntheticSessionId(label: string): string {
   return `e2e-${label}-${Math.random().toString(36).slice(2, 10)}`;
@@ -284,7 +290,7 @@ test.describe('session ops: the ops endpoint', {tag: '@dev-build'}, () => {
   test('drops a rejected op with its failure data, and a session save queued behind it still goes through', async ({
     authedPage: page,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(SESSION_TEST_TIMEOUT_MS);
     const session = new SessionPage(page);
     await bootOnBuildFlags(page);
 
@@ -398,7 +404,7 @@ test.describe('session ops: coalescing', {tag: '@dev-build'}, () => {
   test('folds two offline edits of one entry into a single op under the second id', async ({
     authedPage: page,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(SESSION_TEST_TIMEOUT_MS);
     await bootOnBuildFlags(page);
     const sent = recordSessionOpRequests(page);
     const sessionId = syntheticSessionId('coalesce');
@@ -555,7 +561,7 @@ test.describe('session ops: the solo write path', {tag: '@dev-build'}, () => {
   test('starts, logs and ends a session entirely through ops', async ({
     authedPage: page,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(SESSION_TEST_TIMEOUT_MS);
     const session = new SessionPage(page);
     await bootWithSoloOps(page);
 
@@ -638,7 +644,7 @@ test.describe('session ops: the solo write path', {tag: '@dev-build'}, () => {
   test('keeps an offline burst of drinks and drains it in order on reconnect', async ({
     authedPage: page,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(SESSION_TEST_TIMEOUT_MS);
     const session = new SessionPage(page);
     await bootWithSoloOps(page);
 
@@ -673,7 +679,7 @@ test.describe('session ops: the solo write path', {tag: '@dev-build'}, () => {
       const sentOps = recordSessionOpRequests(page);
       await setForceOffline(page, false);
       await expect
-        .poll(() => getQueuedSessionOps(page), {timeout: 60_000})
+        .poll(() => getQueuedSessionOps(page), {timeout: 30_000})
         .toEqual([]);
 
       // They went out in the order they were made, under their own ids.
