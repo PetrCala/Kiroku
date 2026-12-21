@@ -24,6 +24,12 @@ type ProfileImageProps = {
   photoUrl: string | null | undefined;
   style: StyleProp<ImageStyle>;
   enlargable?: boolean;
+  /**
+   * Called once the photo has loaded or failed to, never for a user without a
+   * photo (there is nothing to wait for). Lets a list tell when its first
+   * screenful of avatars is done.
+   */
+  onSettled?: () => void;
 };
 
 type AvatarImageProps = {
@@ -32,9 +38,10 @@ type AvatarImageProps = {
   /** Tint applied to the fallback icon (undefined when a real photo is shown). */
   tintColor: string | undefined;
   style: StyleProp<ImageStyle>;
+  onSettled?: () => void;
 };
 
-function AvatarImage({uri, tintColor, style}: AvatarImageProps) {
+function AvatarImage({uri, tintColor, style, onSettled}: AvatarImageProps) {
   const theme = useTheme();
   const styles = useThemeStyles();
   const [isLoaded, setIsLoaded] = useState(false);
@@ -62,7 +69,15 @@ function AvatarImage({uri, tintColor, style}: AvatarImageProps) {
         transition={0}
         tintColor={tintColor}
         style={StyleSheet.absoluteFill}
-        onLoad={uri ? () => setIsLoaded(true) : undefined}
+        onLoad={
+          uri
+            ? () => {
+                setIsLoaded(true);
+                onSettled?.();
+              }
+            : undefined
+        }
+        onError={uri ? onSettled : undefined}
       />
       {isLoading && (
         <View
@@ -81,7 +96,12 @@ function AvatarImage({uri, tintColor, style}: AvatarImageProps) {
   );
 }
 
-function ProfileImage({photoUrl, style, enlargable}: ProfileImageProps) {
+function ProfileImage({
+  photoUrl,
+  style,
+  enlargable,
+  onSettled,
+}: ProfileImageProps) {
   const theme = useTheme();
   // Render the stored profile photo URL directly (an empty/missing value falls
   // back to the placeholder icon via the truthy checks below). Image caching is
@@ -90,7 +110,12 @@ function ProfileImage({photoUrl, style, enlargable}: ProfileImageProps) {
   const iconTint = photoUrl ? undefined : theme.icon;
 
   const avatar = (
-    <AvatarImage uri={photoUrl} tintColor={iconTint} style={style} />
+    <AvatarImage
+      uri={photoUrl}
+      tintColor={iconTint}
+      style={style}
+      onSettled={onSettled}
+    />
   );
 
   if (enlargable) {
