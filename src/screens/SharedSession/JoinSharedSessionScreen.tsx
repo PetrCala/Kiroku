@@ -8,6 +8,7 @@ import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import ScreenWrapper from '@components/ScreenWrapper';
 import ScrollView from '@components/ScrollView';
+import JoinSessionActions from '@components/SharedSession/JoinSessionActions';
 import JoinSessionHeader from '@components/SharedSession/JoinSessionHeader';
 import JoinSessionPanel from '@components/SharedSession/JoinSessionPanel';
 import InviteAppDownloadButtons from '@components/Social/InviteAppDownloadButtons';
@@ -77,10 +78,13 @@ type JoinLayoutProps = {
 
   /** The screen's body, centred in a column */
   children: ReactNode;
+
+  /** The actions fixed at the bottom, under the body, if there are any */
+  footer?: ReactNode;
 };
 
 /** The Join screen's frame, the same in every state. */
-function JoinLayout({onBack, children}: JoinLayoutProps) {
+function JoinLayout({onBack, children, footer}: JoinLayoutProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   return (
@@ -101,6 +105,7 @@ function JoinLayout({onBack, children}: JoinLayoutProps) {
           {children}
         </View>
       </ScrollView>
+      {footer}
     </ScreenWrapper>
   );
 }
@@ -268,56 +273,64 @@ function SignedInJoin({rawCode, currentUserID}: SignedInJoinProps) {
 
   const goBack = () => Navigation.goBack(ROUTES.HOME);
 
-  const renderPreview = (sessionPreview: SharedSessionPreview) => {
+  // What scrolls, and the buttons fixed under it while the join is offered.
+  const renderPreview = (
+    sessionPreview: SharedSessionPreview,
+  ): {body: ReactNode; footer?: ReactNode} => {
     if (flow.errorKind === 'not_found') {
-      return <NotFound canEnterCode />;
+      return {body: <NotFound canEnterCode />};
     }
     if (isOpeningOwn) {
-      return (
-        <View
-          style={styles.alignItemsCenter}
-          testID="shared-session-join-opening">
-          <FlexibleLoadingIndicator />
-          <Message text={translate('sharedSessionJoin.opening')} />
-        </View>
-      );
+      return {
+        body: (
+          <View
+            style={styles.alignItemsCenter}
+            testID="shared-session-join-opening">
+            <FlexibleLoadingIndicator />
+            <Message text={translate('sharedSessionJoin.opening')} />
+          </View>
+        ),
+      };
     }
     const sessionName = getPreviewName(sessionPreview);
     // Without a name the panel says "the host" instead of "Unknown".
     const hostName = getHostName(sessionPreview);
-    return (
-      <>
-        <JoinSessionHeader
-          photoUrl={sessionPreview.host.profile.photo_url}
-          title={
-            flow.shouldConfirmFriendship
-              ? translate('sharedSessionJoin.confirmTitle', {sessionName})
-              : sessionName
-          }
-          lines={[
-            translate('sharedSessionJoin.hostedBy', {
-              displayName: hostName ?? translate('common.unknown'),
-            }),
-          ]}
-          startTime={sessionPreview.start_time}
-          memberCount={sessionPreview.member_count}
-        />
-        <JoinSessionPanel
+    return {
+      body: (
+        <>
+          <JoinSessionHeader
+            photoUrl={sessionPreview.host.profile.photo_url}
+            title={
+              flow.shouldConfirmFriendship
+                ? translate('sharedSessionJoin.confirmTitle', {sessionName})
+                : sessionName
+            }
+            lines={[
+              translate('sharedSessionJoin.hostedBy', {
+                displayName: hostName ?? translate('common.unknown'),
+              }),
+            ]}
+            startTime={sessionPreview.start_time}
+            memberCount={sessionPreview.member_count}
+          />
+          <JoinSessionPanel flow={flow} hostName={hostName} />
+        </>
+      ),
+      footer: (
+        <JoinSessionActions
           flow={flow}
           hostName={hostName}
           secondaryText={translate('common.cancel')}
           onSecondaryPress={goBack}
           secondaryTestID="shared-session-join-cancel"
         />
-      </>
-    );
+      ),
+    };
   };
 
-  return (
-    <JoinLayout onBack={goBack}>
-      {preview ? (
-        renderPreview(preview)
-      ) : (
+  if (!preview) {
+    return (
+      <JoinLayout onBack={goBack}>
         <PreviewStatus
           code={code}
           loadError={loadError}
@@ -325,7 +338,14 @@ function SignedInJoin({rawCode, currentUserID}: SignedInJoinProps) {
           onRetry={retry}
           canEnterCode
         />
-      )}
+      </JoinLayout>
+    );
+  }
+
+  const {body, footer} = renderPreview(preview);
+  return (
+    <JoinLayout onBack={goBack} footer={footer}>
+      {body}
     </JoinLayout>
   );
 }

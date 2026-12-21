@@ -1886,6 +1886,9 @@ export default {
     inviteLabel: 'Pozvat lidi do této relace',
     members: 'Lidé v této relaci',
     membersLabel: ({count}: EntryCountParams) => `Lidé v této relaci: ${count}`,
+    hostEnds: ({displayName}: InviteDisplayNameParams) =>
+      `Relaci ukončí ${displayName}`,
+    hostEndsGeneric: 'Relaci ukončí hostinský',
     drinkOwner: {
       you: 'Vy',
       unclaimed: 'Zatím nikdo',

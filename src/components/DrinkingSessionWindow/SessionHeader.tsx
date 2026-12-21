@@ -52,10 +52,16 @@ type SessionHeaderProps = {
 
   /**
    * Whether the action that ends or saves the session shows at all. A shared
-   * session's member who isn't its admin can't end it, so there is nothing to
-   * show them: they leave with Back.
+   * session's member who isn't its admin can't end it: they leave with Back,
+   * and `finishNote` says who ends it.
    */
   shouldShowFinish?: boolean;
+
+  /**
+   * A short line in the finish action's place when it doesn't show, so the
+   * empty spot has a reason: who ends the session, for a member who can't.
+   */
+  finishNote?: string;
 
   /** A small control before the finish action, such as Invite */
   accessory?: ReactNode;
@@ -84,6 +90,7 @@ function SessionHeader({
   isFinishDisabled,
   canRename = true,
   shouldShowFinish = true,
+  finishNote,
   accessory,
 }: SessionHeaderProps) {
   const styles = useThemeStyles();
@@ -271,6 +278,18 @@ function SessionHeader({
           onPress={onFinishPress}
           testID="session-finish-button"
         />
+      ) : null}
+      {!shouldShowFinish && finishNote ? (
+        <Text
+          style={[
+            styles.textLabelSupporting,
+            styles.textAlignRight,
+            styles.sessionHeaderNote,
+          ]}
+          numberOfLines={2}
+          testID="session-finish-note">
+          {finishNote}
+        </Text>
       ) : null}
     </View>
   );

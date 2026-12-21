@@ -1,11 +1,13 @@
 import type {StackScreenProps} from '@react-navigation/stack';
 import React, {useRef, useState} from 'react';
+import type {ReactNode} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import ScreenWrapper from '@components/ScreenWrapper';
 import ScrollView from '@components/ScrollView';
+import JoinSessionActions from '@components/SharedSession/JoinSessionActions';
 import JoinSessionHeader from '@components/SharedSession/JoinSessionHeader';
 import JoinSessionPanel from '@components/SharedSession/JoinSessionPanel';
 import Text from '@components/Text';
@@ -16,7 +18,6 @@ import useLocalize from '@hooks/useLocalize';
 import useOpenSessionWhenMember from '@hooks/useOpenSessionWhenMember';
 import useSharedSessionJoin from '@hooks/useSharedSessionJoin';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {getPushIDTime} from '@libs/PushIDUtils';
 import Navigation from '@libs/Navigation/Navigation';
@@ -67,7 +68,6 @@ type InviteContentProps = {
  */
 function InviteContent({sessionId, currentUserID}: InviteContentProps) {
   const styles = useThemeStyles();
-  const theme = useTheme();
   const {translate} = useLocalize();
   const userData = useCurrentUserData();
   const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);
@@ -146,23 +146,26 @@ function InviteContent({sessionId, currentUserID}: InviteContentProps) {
     </View>
   );
 
-  const renderBody = () => {
+  // What scrolls, and the buttons fixed under it while the invite shows.
+  const renderContent = (): {body: ReactNode; footer?: ReactNode} => {
     if (isOpeningOwn) {
-      return (
-        <View
-          style={styles.alignItemsCenter}
-          testID="shared-session-join-opening">
-          <FlexibleLoadingIndicator />
-          {renderMessage(translate('sharedSessionJoin.opening'))}
-        </View>
-      );
+      return {
+        body: (
+          <View
+            style={styles.alignItemsCenter}
+            testID="shared-session-join-opening">
+            <FlexibleLoadingIndicator />
+            {renderMessage(translate('sharedSessionJoin.opening'))}
+          </View>
+        ),
+      };
     }
     if (
       !shownInvite ||
       flow.errorKind === 'not_found' ||
       declineError === 'not_found'
     ) {
-      return renderGone();
+      return {body: renderGone()};
     }
     const inviterID = shownInvite.invited_by;
     const inviterProfile = userDataList?.[inviterID]?.profile;
@@ -187,40 +190,45 @@ function InviteContent({sessionId, currentUserID}: InviteContentProps) {
         translate('sharedSessionJoin.hostedBy', {displayName: hostName}),
       );
     }
-    return (
-      <>
-        <JoinSessionHeader
-          photoUrl={inviterName ? inviterProfile?.photo_url : undefined}
-          title={
-            flow.shouldConfirmFriendship
-              ? translate('sharedSessionJoin.confirmTitle', {sessionName})
-              : sessionName
-          }
-          lines={lines}
-          startTime={getPushIDTime(sessionId)}
-        />
-        <JoinSessionPanel
+    let declineErrorMessage: string | undefined;
+    if (declineError) {
+      declineErrorMessage = translate(
+        declineError === 'offline'
+          ? 'common.thisFeatureRequiresInternet'
+          : 'sharedSessionJoin.error.generic',
+      );
+    }
+    return {
+      body: (
+        <>
+          <JoinSessionHeader
+            photoUrl={inviterName ? inviterProfile?.photo_url : undefined}
+            title={
+              flow.shouldConfirmFriendship
+                ? translate('sharedSessionJoin.confirmTitle', {sessionName})
+                : sessionName
+            }
+            lines={lines}
+            startTime={getPushIDTime(sessionId)}
+          />
+          <JoinSessionPanel flow={flow} hostName={hostName} />
+        </>
+      ),
+      footer: (
+        <JoinSessionActions
           flow={flow}
           hostName={hostName}
           secondaryText={translate('sharedSessionJoin.invite.decline')}
           onSecondaryPress={decline}
           isSecondaryLoading={isDeclining}
           secondaryTestID="shared-session-invite-decline"
+          secondaryErrorMessage={declineErrorMessage}
         />
-        {declineError ? (
-          <Text
-            style={[styles.textAlignCenter, styles.mt3, {color: theme.danger}]}
-            testID="shared-session-invite-decline-error">
-            {translate(
-              declineError === 'offline'
-                ? 'common.thisFeatureRequiresInternet'
-                : 'sharedSessionJoin.error.generic',
-            )}
-          </Text>
-        ) : null}
-      </>
-    );
+      ),
+    };
   };
+
+  const {body, footer} = renderContent();
 
   return (
     <ScreenWrapper testID={AcceptSessionInviteScreen.displayName}>
@@ -237,9 +245,10 @@ function InviteContent({sessionId, currentUserID}: InviteContentProps) {
         ]}>
         <View
           style={[styles.w100, styles.alignItemsCenter, localStyles.content]}>
-          {renderBody()}
+          {body}
         </View>
       </ScrollView>
+      {footer}
     </ScreenWrapper>
   );
 }

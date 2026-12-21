@@ -4,6 +4,7 @@
 import {
   getActiveMembers,
   getJoinLink,
+  getSessionHostName,
   isSessionAdmin,
   isSharedSession,
   mayInviteToSession,
@@ -186,5 +187,35 @@ describe('mayInviteToSession', () => {
     expect(mayInviteToSession(sharedSession(), 'kicked')).toBe(false);
     expect(mayInviteToSession(sharedSession(), 'stranger')).toBe(false);
     expect(mayInviteToSession(undefined, 'host')).toBe(false);
+  });
+});
+
+describe('getSessionHostName', () => {
+  it("names the host from the members' profiles, trimmed", () => {
+    const shared = sharedSession({
+      member_profiles: {
+        host: {display_name: '  Kuba ', photo_url: ''},
+        early: {display_name: 'Ondra', photo_url: ''},
+      },
+    });
+    expect(getSessionHostName(shared)).toBe('Kuba');
+  });
+
+  it('knows no name without a profile, with a blank one, or without a document', () => {
+    expect(getSessionHostName(sharedSession())).toBeUndefined();
+    expect(
+      getSessionHostName(sharedSession({member_profiles: {host: null}})),
+    ).toBeUndefined();
+    expect(
+      getSessionHostName(
+        sharedSession({
+          member_profiles: {host: {display_name: '   ', photo_url: ''}},
+        }),
+      ),
+    ).toBeUndefined();
+    expect(
+      getSessionHostName(sharedSession({admin_uid: undefined})),
+    ).toBeUndefined();
+    expect(getSessionHostName(undefined)).toBeUndefined();
   });
 });
