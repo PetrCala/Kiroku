@@ -101,17 +101,11 @@ To run a spec yourself against the preview, use the Route A command with `PLAYWR
 
 A push to `staging` deploys https://app-dev.kiroku.cz, and the `Web canary` workflow (`webCanary.yml`) runs the suite against it afterwards, as well as nightly. A red run there doesn't block the deploy. Read it with `gh run list -R PetrCala/Kiroku --workflow webCanary.yml` and `gh run view <id> -R PetrCala/Kiroku --log-failed`.
 
-## One account, one runner
+## One account per lane
 
-The whole suite signs into a single shared account on the dev backend, which is why the config pins `workers: 1`. The session specs (`session-*`, `sessions-v2-schema`, `live-session-card`, `queue-drop`, `idempotency`) create and delete sessions on it. Two runs at the same time can break each other, and the failures look like app bugs. Seen once: `live-session-card` found no live card after a reload while the staging smoke was running, and passed 17 times in a row once it had ended.
+Each place the suite runs from signs into a dev account of its own: the canary, three PR preview slots, and local runs (`e2e/web/README.md`, "Test accounts"). Every worker of a run would share that run's account, which is why the config pins `workers: 1`. The session specs (`session-*`, `sessions-v2-schema`, `live-session-card`, `queue-drop`, `idempotency`) create and delete sessions on it, so two runs on one account can break each other, and the failures look like app bugs. Seen once, back when CI and local runs shared one account: `live-session-card` found no live card after a reload while the staging smoke was running, and passed 17 times in a row once it had ended.
 
-The smoke jobs in CI queue behind each other, but nothing makes a local run wait for them. Before running a session spec, check that nothing else is using the account:
-
-```bash
-for wf in webCanary.yml deployWeb.yml; do gh run list -R PetrCala/Kiroku --workflow "$wf" --limit 5 --json status,event,headBranch,createdAt,workflowName --jq '.[] | select(.status != "completed")'; done
-```
-
-A canary run or a run on a labeled PR that hasn't finished means wait. So does another local session running the suite. Tests that stay signed out (the sign-in screen checks) are safe at any time.
+CI doesn't sign into the local account, so a local run doesn't wait for the canary or a preview smoke. Two things still share it: another local session running the suite, and a preview smoke dispatched from a branch whose `deployWeb.yml` predates the lanes. Before running a session spec, check that no other local session is running the suite. Tests that stay signed out (the sign-in screen checks) are safe at any time.
 
 ## Flags come from the dev database
 

@@ -133,7 +133,7 @@ test.describe('home live session card', () => {
 
     // Clean up: discard, and the card goes away. Wait for the delete to reach
     // the server: the context closes right after the test, and a delete still
-    // in the request queue would leave a live session on the shared account.
+    // in the request queue would leave a live session on the test account.
     const deleted = authedPage.waitForResponse(
       response =>
         response.url().includes('/v1/sessions/delete') && response.ok(),

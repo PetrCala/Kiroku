@@ -170,7 +170,7 @@ export async function setForceOffline(
 
 /**
  * Delete a session a failed test left behind, so it doesn't leak onto the
- * shared dev account: back online, the app's own delete, and wait for the
+ * test account: back online, the app's own delete, and wait for the
  * server to confirm it. Best effort; `kiroku-cli cleanup-e2e-sessions` clears
  * anything this misses.
  */

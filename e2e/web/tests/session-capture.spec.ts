@@ -10,7 +10,7 @@ import {hasE2EHooks} from '../fixtures/e2eHooks';
  * so each test turns it on for its page load through the dev hooks and skips
  * on builds without them.
  *
- * Every test discards the session it starts, so the shared dev account does
+ * Every test discards the session it starts, so the test account does
  * not accumulate sessions.
  */
 test.describe('session capture screen', {tag: '@dev-build'}, () => {

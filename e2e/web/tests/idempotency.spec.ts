@@ -36,7 +36,7 @@ import {SessionPage} from '../pages/SessionPage';
  * They need a kiroku-api that handles idempotency keys; against an older one
  * they skip (see `serverHandlesIdempotencyKeys`). Each spec deletes the session
  * it creates through the UI, with an API delete as a safety net if it fails
- * first, so the shared dev account does not accumulate sessions.
+ * first, so the test account does not accumulate sessions.
  */
 
 /** Open Home, then return the app's API access, or skip on an older server. */
@@ -166,7 +166,7 @@ test.describe('idempotency keys', () => {
       }
       // One key per write: the save and the delete are separate writes. (A
       // create write is not guaranteed: the FAB resumes a session that is
-      // already ongoing on the shared account.)
+      // already ongoing on the test account.)
       const save = writes.find(call => call.path === '/v1/sessions/update');
       const deletion = writes.find(call => call.path === '/v1/sessions/delete');
       expect(save?.key).toBeDefined();
@@ -269,7 +269,7 @@ test.describe('idempotency keys', () => {
       // Reopen the session from today's calendar and delete it through the UI,
       // which also shows the queue moves on after the replay. The day list is
       // virtualized and the session just saved is the newest one there, so it
-      // has to be scrolled into the DOM: on the shared dev account a day that
+      // has to be scrolled into the DOM: on a test account, a day that
       // already holds a run's worth of sessions leaves it well below the rows
       // the list lands on.
       await dayOverview.openDay(localDateString());

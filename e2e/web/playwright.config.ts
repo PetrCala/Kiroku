@@ -34,8 +34,9 @@ const MOBILE_VIEWPORT = {width: 393, height: 852};
 export default defineConfig({
   testDir: './tests',
   outputDir: path.resolve(__dirname, 'test-results'),
-  // The suite signs into a single shared dev account, so parallel sessions
-  // would race on the same backend state. Keep it serial.
+  // Every worker signs into the same dev account (one per run: the canary,
+  // each preview slot and local runs have their own, see README.md), so
+  // parallel workers would race on the same backend state. Keep it serial.
   workers: 1,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

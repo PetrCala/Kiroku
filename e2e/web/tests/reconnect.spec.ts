@@ -28,7 +28,8 @@ import {HomePage} from '../pages/HomePage';
  * Two things make the miss real:
  *   - `context.setOffline` does not cut an open WebSocket, so the app would keep
  *     receiving the change over Pusher. `PusherLink` cuts it explicitly.
- *   - The shared dev account also gets writes from other runs, so assertions
+ *   - The test account can also get writes from other runs (two local runs
+ *     share one), so assertions
  *     look for this test's own session rather than an exact payload.
  *
  * Needs a kiroku-api with incremental reconnect (kiroku-api#146). Against an
@@ -320,7 +321,7 @@ test.describe('reconnect catch-up', () => {
     if (catchUp.updateIDFrom === fromUpdateID) {
       expectIncrementalCatchUp(catchUp, fromUpdateID, sessionId);
     } else {
-      // Another writer on the shared account reached the app over the
+      // Another writer on the test account reached the app over the
       // restored realtime link first. Its live update exposed the gap, the app
       // fetched the missed updates itself (GET /v1/updates), and the queued
       // catch-up was replaced with the newer id.
