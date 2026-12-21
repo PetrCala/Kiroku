@@ -24,9 +24,9 @@ type UserOverviewProps = {
    *  carries no session/presence info. Show a neutral "Private" marker instead
    *  of any activity status. */
   isPrivate?: boolean;
-  /** Called once the friend's photo has loaded or failed to (see
-   *  `ProfileImage`'s `onSettled`). */
-  onAvatarSettled?: () => void;
+  /** Called with this user once the friend's photo has loaded or failed to
+   *  (see `ProfileImage`'s `onSettled`). */
+  onAvatarSettled?: (userID: string) => void;
 };
 
 function UserOverview({
@@ -138,7 +138,9 @@ function UserOverview({
           key={`${userID}-profile-icon`}
           photoUrl={profileData.photo_url}
           style={styles.avatarLarge}
-          onSettled={onAvatarSettled}
+          onSettled={
+            onAvatarSettled ? () => onAvatarSettled(userID) : undefined
+          }
         />
         <Text
           key={`${userID}-nickname`}
