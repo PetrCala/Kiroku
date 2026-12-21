@@ -9,6 +9,9 @@ import type {ProfileList, UserStatusList} from '@src/types/onyx';
 import type {UserArray} from '@src/types/onyx/OnyxCommon';
 import {hasSyncedThisAppRun, markSyncedThisAppRun} from './sessionSync';
 
+/** Joins the friend ids into the set key; user ids never contain it. */
+const FRIEND_KEY_SEPARATOR = ',';
+
 type UseFriendsDataReturn = {
   /** Profile map for `friendIDs`, read back from `USER_DATA_LIST`. */
   profileList: ProfileList;
@@ -46,9 +49,9 @@ type UseFriendsDataReturn = {
  * one status) AND the duplicate `useProfileList` instance, collapsing the
  * Social screen's friend-list fan-out to a single request.
  *
- * @param friendIDs The friends to resolve. Should be a referentially stable
- *   array (e.g. a state value) so the focus effect doesn't re-subscribe each
- *   render.
+ * @param friendIDs The friends to resolve. Any array: the reads key on the
+ *   ids it holds, never on its identity, so a caller may derive it afresh on
+ *   every render.
  */
 function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
   const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);
@@ -57,6 +60,15 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
   // Latest-wins request token. A stale on-focus refresh that resolves after a
   // newer one must not flip the cold-load gate.
   const currentTokenRef = useRef(0);
+
+  // The friend set as one string. The focus effect below keys on it rather
+  // than on `friendIDs`: callers derive that array at render time, so it can
+  // be new on every render, and React Navigation re-runs a focus effect
+  // whenever its callback changes while the screen is focused. Keyed on the
+  // array, every re-render of the open list (a read's response landing, the
+  // gate releasing, a search keystroke) fired another batch read, and the
+  // latest-wins token then held the first-open gate for the newest one.
+  const friendKey = [...friendIDs].sort().join(FRIEND_KEY_SEPARATOR);
 
   // Re-issue the batched read when connectivity resumes. `fetchUsersData` goes
   // through `makeRequestWithSideEffects`, which DISCARDS a read while offline
@@ -112,13 +124,14 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
 
   useFocusEffect(
     React.useCallback(() => {
-      if (friendIDs.length === 0) {
+      if (friendKey === '') {
         // Nothing to fetch yet. Don't touch the cold gate here: `isLoading`
         // already returns false for an empty set, and resolving it now would
         // poison the gate for the transient `friends=[]` render that precedes
         // the real list (suppressing the skeletons when the friends arrive).
         return;
       }
+      const ids = friendKey.split(FRIEND_KEY_SEPARATOR);
       const token = ++currentTokenRef.current;
       // Bounded wait: if this app run's first live sync is slow, release the
       // gate after a few seconds and fall back to painting the cached snapshot
@@ -133,7 +146,7 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
           }
         }, CONST.TIMING.FRIENDS_COLD_SYNC_TIMEOUT);
       }
-      Profile.fetchUsersData(friendIDs)
+      Profile.fetchUsersData(ids)
         .finally(() => {
           // Settling (success OR failure) marks the run synced: a failed fetch
           // must degrade to the cached list, not re-gate every later mount
@@ -153,7 +166,7 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
           clearTimeout(timeoutID);
         }
       };
-    }, [friendIDs]),
+    }, [friendKey]),
   );
 
   return {profileList, userStatusList, isLoading};

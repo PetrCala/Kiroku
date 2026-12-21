@@ -25,17 +25,43 @@ jest.mock('react-native-onyx', () => ({
   default: {},
 }));
 
-// Run the focus callback as a plain effect: these tests exercise mount and
-// unmount, not navigation focus transitions.
-jest.mock('@react-navigation/native', () => ({
-  __esModule: true,
-  useFocusEffect: (callback: () => void | (() => void)) => {
-    const {useEffect} = require('react') as {
-      useEffect: (effect: () => void | (() => void), deps: unknown[]) => void;
-    };
-    useEffect(callback, [callback]);
-  },
-}));
+// React Navigation's focus contract, reduced to what the hook relies on: the
+// callback runs while the screen is focused, its cleanup runs on blur, and a
+// NEW callback runs again while focused. That last rule is what turned every
+// re-render of the open list into another batch read.
+const mockNavigationFocus = {
+  isFocused: true,
+  listeners: new Set<() => void>(),
+};
+
+jest.mock('@react-navigation/native', () => {
+  const {useEffect, useState} = require('react') as {
+    useEffect: (effect: () => void | (() => void), deps: unknown[]) => void;
+    useState: <T>(initial: T) => [T, (value: T) => void];
+  };
+  function useFocusEffect(callback: () => void | (() => void)): void {
+    const [isFocused, setIsFocused] = useState(mockNavigationFocus.isFocused);
+    useEffect(() => {
+      const listener = () => setIsFocused(mockNavigationFocus.isFocused);
+      mockNavigationFocus.listeners.add(listener);
+      return () => {
+        mockNavigationFocus.listeners.delete(listener);
+      };
+    }, []);
+    useEffect(
+      () => (isFocused ? callback() : undefined),
+      [callback, isFocused],
+    );
+  }
+  return {__esModule: true, useFocusEffect};
+});
+
+function setFocused(isFocused: boolean): void {
+  act(() => {
+    mockNavigationFocus.isFocused = isFocused;
+    mockNavigationFocus.listeners.forEach(listener => listener());
+  });
+}
 
 jest.mock('@hooks/useNetwork', () => ({
   __esModule: true,
@@ -76,6 +102,7 @@ function setOnyx(value: UserDataList | undefined): void {
 beforeEach(() => {
   jest.clearAllMocks();
   resetSyncedThisAppRunForTests();
+  mockNavigationFocus.isFocused = true;
   mockIsOffline = false;
   mockedUseNetwork.mockImplementation(() => ({isOffline: mockIsOffline}));
   mockedFetchUsersData.mockImplementation(
@@ -191,5 +218,64 @@ describe('useFriendsData cold-load gate', () => {
 
     expect(result.current.isLoading).toBe(false);
     expect(mockedFetchUsersData).not.toHaveBeenCalled();
+  });
+});
+
+describe('useFriendsData batch reads', () => {
+  it('fires one read across the first open even when every render passes a new array', async () => {
+    // A caller that derives the friend set at render time (as the friend list
+    // does) hands the hook a new array on every render.
+    const {result, rerender} = renderHook(() => useFriendsData([...FRIENDS]));
+    expect(result.current.isLoading).toBe(true);
+    expect(mockedFetchUsersData).toHaveBeenCalledTimes(1);
+
+    // The response lands in Onyx and the gate releases: two more renders.
+    setOnyx({...CACHED_LIST});
+    await act(async () => {
+      resolveFetch({profiles: {}, statuses: {}});
+    });
+    rerender({});
+
+    expect(result.current.isLoading).toBe(false);
+    expect(mockedFetchUsersData).toHaveBeenCalledTimes(1);
+  });
+
+  it('refetches when a friend is added or removed, not when the order changes', () => {
+    const {rerender} = renderHook(
+      ({ids}: {ids: string[]}) => useFriendsData(ids),
+      {initialProps: {ids: FRIENDS}},
+    );
+    expect(mockedFetchUsersData).toHaveBeenCalledTimes(1);
+
+    rerender({ids: ['f2', 'f1']});
+    expect(mockedFetchUsersData).toHaveBeenCalledTimes(1);
+
+    rerender({ids: ['f1', 'f2', 'f3']});
+    expect(mockedFetchUsersData).toHaveBeenCalledTimes(2);
+    expect(mockedFetchUsersData).toHaveBeenLastCalledWith(['f1', 'f2', 'f3']);
+
+    rerender({ids: ['f1', 'f3']});
+    expect(mockedFetchUsersData).toHaveBeenCalledTimes(3);
+    expect(mockedFetchUsersData).toHaveBeenLastCalledWith(['f1', 'f3']);
+  });
+
+  it('fires one background read on refocus and none while blurred', async () => {
+    const {result, rerender} = renderHook(() => useFriendsData([...FRIENDS]));
+    await act(async () => {
+      resolveFetch({profiles: {}, statuses: {}});
+    });
+    expect(mockedFetchUsersData).toHaveBeenCalledTimes(1);
+
+    setFocused(false);
+    rerender({});
+    expect(mockedFetchUsersData).toHaveBeenCalledTimes(1);
+
+    setFocused(true);
+    expect(mockedFetchUsersData).toHaveBeenCalledTimes(2);
+    // A revisit refreshes behind the list it already shows.
+    expect(result.current.isLoading).toBe(false);
+
+    rerender({});
+    expect(mockedFetchUsersData).toHaveBeenCalledTimes(2);
   });
 });
