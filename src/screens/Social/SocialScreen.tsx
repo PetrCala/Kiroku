@@ -3,7 +3,9 @@ import React, {
   lazy,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {InteractionManager, StyleSheet, View} from 'react-native';
@@ -13,6 +15,7 @@ import type {
   SceneRendererProps,
   TabDescriptor,
 } from 'react-native-tab-view';
+import FriendsOpenMetrics from '@libs/FriendsOpenMetrics';
 import {getReceivedRequestsCount} from '@libs/FriendUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import variables from '@styles/variables';
@@ -147,6 +150,47 @@ type SocialScreenProps = StackScreenProps<
   typeof SCREENS.SOCIAL.ROOT
 >;
 
+/**
+ * Times opens of the Friends tab that no tap on the tab bar began: a friend
+ * request notification (it carries a `tab` param) or a deep link. A tap starts
+ * the `friends_open` trace in the tab bar, and `start` ignores a second call
+ * while one runs, so the focus a tap causes does not start another. Leaving the
+ * tab ends the open, so it is recorded with what it had.
+ *
+ * Starts in a layout effect so it runs before the passive effects of the
+ * screen's children, which stamp the marks.
+ */
+function useFriendsOpenTrace(
+  navigation: SocialScreenProps['navigation'],
+  requestedTab: string | undefined,
+) {
+  const requestedTabRef = useRef(requestedTab);
+  useEffect(() => {
+    requestedTabRef.current = requestedTab;
+  }, [requestedTab]);
+
+  useLayoutEffect(() => {
+    const begin = () => {
+      FriendsOpenMetrics.start(
+        requestedTabRef.current ? 'notification' : 'deeplink',
+      );
+    };
+    const finish = () => {
+      FriendsOpenMetrics.end();
+    };
+    if (navigation.isFocused()) {
+      begin();
+    }
+    const removeFocusListener = navigation.addListener('focus', begin);
+    const removeBlurListener = navigation.addListener('blur', finish);
+    return () => {
+      removeFocusListener();
+      removeBlurListener();
+      finish();
+    };
+  }, [navigation]);
+}
+
 function SocialScreen({route, navigation}: SocialScreenProps) {
   const userData = useCurrentUserData();
   const {translate} = useLocalize();
@@ -179,6 +223,7 @@ function SocialScreen({route, navigation}: SocialScreenProps) {
   // tab while it's set. The user's own tab switch clears it, so it never fights
   // manual navigation and a later notification can select the tab again.
   const requestedTab = route.params?.tab;
+  useFriendsOpenTrace(navigation, requestedTab);
   const requestedIndex = requestedTab
     ? routes.findIndex(tabRoute => tabRoute.key === requestedTab)
     : -1;

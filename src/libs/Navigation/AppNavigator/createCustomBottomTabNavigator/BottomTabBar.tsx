@@ -5,6 +5,7 @@ import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import BOTTOM_TAB_CONFIG from '@navigation/AppNavigator/Navigators/bottomTabConfig';
+import FriendsOpenMetrics from '@libs/FriendsOpenMetrics';
 import {getReceivedRequestsCount} from '@libs/FriendUtils';
 import SCREENS from '@src/SCREENS';
 
@@ -42,6 +43,10 @@ function BottomTabBar({state, navigation}: BottomTabBarProps) {
             canPreventDefault: true,
           });
           if (!isSelected && !event.defaultPrevented) {
+            // The clock of the `friends_open` trace starts at the tap.
+            if (route.name === SCREENS.SOCIAL.ROOT) {
+              FriendsOpenMetrics.start('tab');
+            }
             navigation.navigate(route.name, route.params);
           }
         };
