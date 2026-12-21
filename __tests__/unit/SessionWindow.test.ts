@@ -8,11 +8,14 @@ import {
   getBootSessionsFrom,
   getLoadedFromUpdates,
   getOwnSessionsReadBefore,
+  getPushBookkeeping,
+  getRollbackMarkUpdates,
   getSnapshotSessionsFrom,
   getStoredUpdateRangeUpdates,
   needsOwnSessionsRead,
   withSessionsBookkeeping,
 } from '@libs/SessionWindow';
+import type {SessionsBookkeeping} from '@libs/SessionWindow';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {SessionsHistoryBaseline} from '@src/types/onyx';
@@ -55,6 +58,25 @@ function response(sessions: unknown, nextCursor?: number | null): Response {
 /** The floor the updates would record, or `undefined` for none. */
 function recorded(updates: OnyxUpdate[]): number | undefined {
   return (updates.at(0)?.value as Record<string, number> | undefined)?.[UID];
+}
+
+/**
+ * Store the three parts one after the other, the way `OnyxUpdates` does: what
+ * is withdrawn, then the data, then what the stored data proves.
+ */
+async function applyInOrder({
+  before,
+  data,
+  after,
+}: SessionsBookkeeping): Promise<void> {
+  if (before.length > 0) {
+    await Onyx.update(before);
+  }
+  await Onyx.update(data());
+  const proven = after();
+  if (proven.length > 0) {
+    await Onyx.update(proven);
+  }
 }
 
 beforeAll(() => {
@@ -182,10 +204,14 @@ describe('a snapshot over a history the device already holds', () => {
   // The update the history on the device is current as of.
   const BUILT_AT_UPDATE = 7;
   const BASELINE: SessionsHistoryBaseline = {
+    rebuild: 'built',
     userID: UID,
     at: BUILT_AT,
     updateID: BUILT_AT_UPDATE,
+    floor: 0,
   };
+  // What a rebuild leaves when it does not vouch for the history.
+  const NOT_VOUCHED = {rebuild: expect.any(String) as string};
 
   type Sessions = Record<string, Record<string, unknown>>;
   type Ranges = Record<string, number>;
@@ -196,11 +222,14 @@ describe('a snapshot over a history the device already holds', () => {
     ranges?: Ranges | null;
   };
 
-  /** What the device holds when the snapshot arrives. */
+  /**
+   * What the device holds when the snapshot arrives. The baseline vouches
+   * down to the map's floor unless a test says otherwise.
+   */
   async function seedDevice({
     sessions = HELD,
     floor = 0,
-    baseline = BASELINE,
+    baseline = {...BASELINE, floor},
     ranges = null,
   }: Device = {}): Promise<void> {
     await Onyx.multiSet({
@@ -273,18 +302,20 @@ describe('a snapshot over a history the device already holds', () => {
       now?: number;
     } = {},
   ) {
-    const updates = withSessionsBookkeeping(
-      request(WRITE_COMMANDS.OPEN_APP, {sessionsFrom}),
-      snapshot(sessions, lastUpdateID),
-      {
-        replacedUserIDs: [UID],
-        lastUpdateID,
-        previousUpdateID: undefined,
-        appliedUpdateID,
-      },
-      now,
+    await applyInOrder(
+      withSessionsBookkeeping(
+        request(WRITE_COMMANDS.OPEN_APP, {sessionsFrom}),
+        snapshot(sessions, lastUpdateID),
+        {
+          replacedUserIDs: [UID],
+          lastUpdateID,
+          previousUpdateID: undefined,
+          appliedUpdateID,
+          isAheadOfQueue: false,
+        },
+        now,
+      ),
     );
-    await Onyx.update(updates);
     return readDevice();
   }
 
@@ -332,6 +363,7 @@ describe('a snapshot over a history the device already holds', () => {
     // under it was never part of the run, so it goes.
     expect(device.floor).toBe(1000);
     expect(device.sessions).toEqual(HELD);
+    expect(device.baseline).toEqual({...BASELINE, floor: 1000});
   });
 
   it('takes a live session older than the window from the snapshot', async () => {
@@ -379,21 +411,6 @@ describe('a snapshot over a history the device already holds', () => {
       expect(device.sessions).toEqual(HELD);
     });
 
-    it('leaves the ranges past its own update for the next snapshot', async () => {
-      // Update 9 was pushed and stored while this answer was on its way.
-      await seedDevice({ranges: {8: 7, 9: 8}});
-
-      const device = await open({recent: RECENT}, {lastUpdateID: 8});
-
-      expect(device.sessions).toEqual(HELD);
-      expect(device.baseline).toEqual({...BASELINE, updateID: 8});
-      expect(device.ranges).toEqual({9: 8});
-
-      const next = await open({recent: RECENT}, {lastUpdateID: 9});
-      expect(next.sessions).toEqual(HELD);
-      expect(next.baseline).toEqual({...BASELINE, updateID: 9});
-    });
-
     it('does not go by the id the app keeps of the last update applied', async () => {
       await seedDevice({ranges: {8: 7}});
 
@@ -415,26 +432,66 @@ describe('a snapshot over a history the device already holds', () => {
   describe('replaces the whole map instead', () => {
     /**
      * The whole map replaced: the window alone, its floor, a new baseline at
-     * the snapshot's update unless a test passes what it expects (`null` for
-     * none), and no ranges left.
+     * the snapshot's update and floor unless a test passes what it expects,
+     * and no ranges left.
      */
-    function expectRebuilt(
-      device: Awaited<ReturnType<typeof open>>,
-      baseline: SessionsHistoryBaseline | null = {
-        userID: UID,
-        at: NOW_MS,
-        updateID: BUILT_AT_UPDATE,
-      },
-    ) {
-      expect(device.sessions).toEqual({recent: RECENT});
-      expect(device.floor).toBe(WINDOW_FROM);
-      expect(device.baseline ?? null).toEqual(baseline);
-      expect(device.ranges).toEqual({});
-    }
-    const rebuiltAt = (updateID: number) => ({
+    const rebuiltAt = (updateID: number): SessionsHistoryBaseline => ({
+      rebuild: expect.any(String) as string,
       userID: UID,
       at: NOW_MS,
       updateID,
+      floor: WINDOW_FROM,
+    });
+    function expectRebuilt(
+      device: Awaited<ReturnType<typeof open>>,
+      baseline: SessionsHistoryBaseline = rebuiltAt(BUILT_AT_UPDATE),
+    ) {
+      expect(device.sessions).toEqual({recent: RECENT});
+      expect(device.floor).toBe(WINDOW_FROM);
+      expect(device.baseline).toEqual(baseline);
+      expect(device.ranges).toEqual({});
+    }
+
+    it('when the device holds an update newer than the snapshot', async () => {
+      // Update 9 was pushed and stored while this answer was on its way. The
+      // snapshot puts the state of 8 over it, so the range of 9 goes too, and
+      // the next launch finds an update it holds no data of.
+      await seedDevice({ranges: {8: 7, 9: 8}});
+
+      expectRebuilt(
+        await open({recent: RECENT}, {lastUpdateID: 8}),
+        rebuiltAt(8),
+      );
+      expectRebuilt(
+        await open({recent: RECENT}, {lastUpdateID: 9}),
+        rebuiltAt(9),
+      );
+    });
+
+    it('when the app was killed in the middle of a rebuild', async () => {
+      // The baseline was emptied, and the sessions may or may not have been
+      // replaced. Nothing vouches for what is there.
+      await seedDevice({baseline: {rebuild: 'killed'}});
+
+      expectRebuilt(await open({recent: RECENT}));
+    });
+
+    it('when the floor was stored and the app was killed before the sessions were', async () => {
+      // A read lowers the floor in the batch of its sessions, and storage may
+      // write the floor first. The baseline's floor is only lowered after.
+      await seedDevice({
+        sessions: {olderMonth: OLDER_MONTH, recent: RECENT},
+        floor: 0,
+        baseline: {...BASELINE, floor: 3000},
+      });
+
+      expectRebuilt(await open({recent: RECENT}));
+    });
+
+    it('when the history is marked as one that may not match the server', async () => {
+      await seedDevice({baseline: {...BASELINE, suspect: true}});
+
+      expectRebuilt(await open({recent: RECENT}));
     });
 
     it('when the server has published an update the device holds no data of', async () => {
@@ -500,20 +557,22 @@ describe('a snapshot over a history the device already holds', () => {
 
     it('when the answer carries no update id, and sets no baseline', async () => {
       await seedDevice({ranges: {8: 7}});
-      const updates = withSessionsBookkeeping(
-        request(WRITE_COMMANDS.OPEN_APP, {sessionsFrom: WINDOW_FROM}),
-        snapshot({recent: RECENT}),
-        {
-          replacedUserIDs: [UID],
-          lastUpdateID: undefined,
-          previousUpdateID: undefined,
-          appliedUpdateID: 0,
-        },
-        NOW_MS,
+      await applyInOrder(
+        withSessionsBookkeeping(
+          request(WRITE_COMMANDS.OPEN_APP, {sessionsFrom: WINDOW_FROM}),
+          snapshot({recent: RECENT}),
+          {
+            replacedUserIDs: [UID],
+            lastUpdateID: undefined,
+            previousUpdateID: undefined,
+            appliedUpdateID: 0,
+            isAheadOfQueue: false,
+          },
+          NOW_MS,
+        ),
       );
-      await Onyx.update(updates);
 
-      expectRebuilt(await readDevice(), null);
+      expectRebuilt(await readDevice(), NOT_VOUCHED);
     });
 
     it('when this build has not rebuilt the history yet (an upgrade, a reinstall)', async () => {
@@ -526,7 +585,7 @@ describe('a snapshot over a history the device already holds', () => {
     it('when the history on the device was rebuilt for someone else', async () => {
       // Their ranges would line up with this user's counter. They go too.
       await seedDevice({
-        baseline: {userID: 'someone-else', at: BUILT_AT, updateID: 7},
+        baseline: {...BASELINE, userID: 'someone-else'},
         ranges: {8: 7},
       });
 
@@ -538,8 +597,23 @@ describe('a snapshot over a history the device already holds', () => {
 
     it('when the baseline does not say which update it is current as of', async () => {
       await seedDevice({
-        baseline: {userID: UID, at: BUILT_AT} as SessionsHistoryBaseline,
+        baseline: {rebuild: 'built', userID: UID, at: BUILT_AT, floor: 0},
       });
+
+      expectRebuilt(await open({recent: RECENT}));
+    });
+
+    it('when nothing says how far down the history reaches', async () => {
+      // Neither the baseline nor the map has a floor, so the two agree.
+      await seedDevice({
+        baseline: {
+          rebuild: 'built',
+          userID: UID,
+          at: BUILT_AT,
+          updateID: BUILT_AT_UPDATE,
+        },
+      });
+      await Onyx.set(ONYXKEYS.SESSIONS_LOADED_FROM, {});
 
       expectRebuilt(await open({recent: RECENT}));
     });
@@ -551,7 +625,7 @@ describe('a snapshot over a history the device already holds', () => {
 
       const device = await open({recent: RECENT}, {now: tooLate});
 
-      expectRebuilt(device, {...BASELINE, at: tooLate});
+      expectRebuilt(device, {...rebuiltAt(BUILT_AT_UPDATE), at: tooLate});
     });
 
     it('but not a day before that', async () => {
@@ -567,7 +641,7 @@ describe('a snapshot over a history the device already holds', () => {
       const earlier = BUILT_AT - DAY;
 
       expectRebuilt(await open({recent: RECENT}, {now: earlier}), {
-        ...BASELINE,
+        ...rebuiltAt(BUILT_AT_UPDATE),
         at: earlier,
       });
     });
@@ -619,28 +693,182 @@ describe('a snapshot over a history the device already holds', () => {
       // A reconnect the server answered in full, with the whole history on
       // the device: it asks for all of it (no floor).
       await seedDevice({ranges: {8: 7}});
-      const updates = withSessionsBookkeeping(
-        request(WRITE_COMMANDS.RECONNECT_APP, {updateIDFrom: 8}),
-        snapshot({old: OLD, recent: RECENT}, 900),
-        {
-          replacedUserIDs: [UID],
-          lastUpdateID: 900,
-          // What `OnyxUpdates` reads off a reconnect that asked for the log.
-          // A snapshot is not a replay of it, so no range is recorded.
-          previousUpdateID: 8,
-          appliedUpdateID: 8,
-        },
-        NOW_MS,
+      await applyInOrder(
+        withSessionsBookkeeping(
+          request(WRITE_COMMANDS.RECONNECT_APP, {updateIDFrom: 8}),
+          snapshot({old: OLD, recent: RECENT}, 900),
+          {
+            replacedUserIDs: [UID],
+            lastUpdateID: 900,
+            // What `OnyxUpdates` reads off a reconnect that asked for the log.
+            // A snapshot is not a replay of it, so no range is recorded.
+            previousUpdateID: 8,
+            appliedUpdateID: 8,
+            isAheadOfQueue: false,
+          },
+          NOW_MS,
+        ),
       );
-      await Onyx.update(updates);
 
       const device = await readDevice();
       // `olderMonth` is not in the server's history any more: no ghost.
       expect(device.sessions).toEqual({old: OLD, recent: RECENT});
       expect(device.floor).toBe(0);
-      expect(device.baseline).toEqual(rebuiltAt(900));
+      expect(device.baseline).toEqual({...rebuiltAt(900), floor: 0});
       expect(device.ranges).toEqual({});
     });
+  });
+
+  describe('the order a snapshot is stored in', () => {
+    const keysOf = (updates: OnyxUpdate[]) => updates.map(update => update.key);
+    const plan = (sessions: Sessions, lastUpdateID = BUILT_AT_UPDATE) =>
+      withSessionsBookkeeping(
+        request(WRITE_COMMANDS.OPEN_APP, {sessionsFrom: WINDOW_FROM}),
+        snapshot(sessions, lastUpdateID),
+        {
+          replacedUserIDs: [UID],
+          lastUpdateID,
+          previousUpdateID: undefined,
+          appliedUpdateID: lastUpdateID,
+          isAheadOfQueue: false,
+        },
+        NOW_MS,
+      );
+
+    it('empties the baseline and the ranges before a rebuild touches the sessions', async () => {
+      await seedDevice({ranges: {8: 7}});
+
+      const {before, data} = plan({recent: RECENT}, 9);
+
+      expect(before).toEqual([
+        {
+          onyxMethod: Onyx.METHOD.SET,
+          key: ONYXKEYS.SESSIONS_HISTORY_BASELINE,
+          value: NOT_VOUCHED,
+        },
+        {
+          onyxMethod: Onyx.METHOD.SET,
+          key: ONYXKEYS.SESSIONS_STORED_UPDATE_RANGES,
+          value: {},
+        },
+      ]);
+      // The sessions and their floor go together. Nothing that vouches for
+      // them is in their batch.
+      expect(keysOf(data())).toEqual([
+        ONYXKEYS.CACHED_DRINKING_SESSIONS,
+        ONYXKEYS.CACHED_DRINKING_SESSIONS,
+        ONYXKEYS.SESSIONS_LOADED_FROM,
+      ]);
+    });
+
+    it('leaves a device killed before the rebuilt sessions were vouched for with nothing to keep', async () => {
+      await seedDevice({ranges: {8: 7}});
+      const {before, data} = plan({recent: RECENT}, 9);
+
+      // Killed after the first part: the old sessions, and no baseline.
+      await Onyx.update(before);
+      expect((await readDevice()).baseline).toEqual(NOT_VOUCHED);
+      expect((await readDevice()).sessions).toEqual(HELD);
+
+      // Killed after the second: the new sessions, and still no baseline.
+      await Onyx.update(data());
+      const killed = await readDevice();
+      expect(killed.sessions).toEqual({recent: RECENT});
+      expect(killed.baseline).toEqual(NOT_VOUCHED);
+
+      // Either way the next launch replaces the map and reads the rest.
+      const next = await open({recent: RECENT}, {lastUpdateID: 9});
+      expect(next.floor).toBe(WINDOW_FROM);
+      expect(next.baseline).toEqual({
+        rebuild: expect.any(String) as string,
+        userID: UID,
+        at: NOW_MS,
+        updateID: 9,
+        floor: WINDOW_FROM,
+      });
+    });
+
+    it('vouches for a rebuild only once its own baseline is the one in place', async () => {
+      await seedDevice({baseline: null});
+      const first = plan({recent: RECENT}, 9);
+      const second = plan({recent: RECENT}, 10);
+
+      // Nothing was withdrawn yet, so there is nothing to fill in.
+      expect(first.after()).toEqual([]);
+
+      // A second snapshot arrived before the first was applied. Its rebuild
+      // owns the baseline now, and the first one's claim is dropped.
+      await Onyx.update(first.before);
+      await Onyx.update(second.before);
+      expect(first.after()).toEqual([]);
+      expect(second.after()).toEqual([
+        {
+          onyxMethod: Onyx.METHOD.MERGE,
+          key: ONYXKEYS.SESSIONS_HISTORY_BASELINE,
+          value: {userID: UID, at: NOW_MS, updateID: 10, floor: WINDOW_FROM},
+        },
+      ]);
+    });
+
+    it('keeps a mark set while the rebuild was under way', async () => {
+      await seedDevice({baseline: null});
+      const rebuild = plan({recent: RECENT}, 9);
+      await Onyx.update(rebuild.before);
+      await Onyx.update(rebuild.data());
+
+      // A read that an update overtook lands in the meantime.
+      await Onyx.merge(ONYXKEYS.SESSIONS_HISTORY_BASELINE, {suspect: true});
+      await Onyx.update(rebuild.after());
+
+      // The next launch does not keep on this baseline.
+      expectNotKept(await open({recent: RECENT}, {lastUpdateID: 9}));
+    });
+
+    it('withdraws nothing for a snapshot that keeps the older sessions, and leaves the floor alone', async () => {
+      await seedDevice({ranges: {8: 7}});
+
+      const {before, data} = plan({recent: RECENT}, 8);
+
+      expect(before).toEqual([]);
+      expect(keysOf(data())).toEqual([
+        ONYXKEYS.CACHED_DRINKING_SESSIONS,
+        ONYXKEYS.CACHED_DRINKING_SESSIONS,
+      ]);
+    });
+
+    it('moves the baseline up only while it is still the one the snapshot was kept on', async () => {
+      await seedDevice({ranges: {8: 7}});
+      const kept = plan({recent: RECENT}, 8);
+      await Onyx.update(kept.data());
+
+      // A rebuild started in between.
+      await Onyx.set(ONYXKEYS.SESSIONS_HISTORY_BASELINE, {rebuild: 'later'});
+      expect(kept.after()).toEqual([]);
+
+      // And finished. Its baseline vouches, but for the map that rebuild
+      // stored, as of the update it was taken at.
+      await Onyx.set(ONYXKEYS.SESSIONS_HISTORY_BASELINE, {
+        ...BASELINE,
+        rebuild: 'later',
+      });
+      expect(kept.after()).toEqual([]);
+    });
+
+    it('does not move it up once the history is marked', async () => {
+      await seedDevice({ranges: {8: 7}});
+      const kept = plan({recent: RECENT}, 8);
+      await Onyx.update(kept.data());
+
+      await Onyx.merge(ONYXKEYS.SESSIONS_HISTORY_BASELINE, {suspect: true});
+
+      expect(kept.after()).toEqual([]);
+    });
+
+    /** The snapshot replaced the whole map: nothing older was kept. */
+    function expectNotKept(device: Awaited<ReturnType<typeof open>>) {
+      expect(device.sessions).toEqual({recent: RECENT});
+      expect(device.floor).toBe(WINDOW_FROM);
+    }
   });
 
   describe('a read of the own sessions', () => {
@@ -660,13 +888,17 @@ describe('a snapshot over a history the device already holds', () => {
           lastUpdateID: undefined,
           previousUpdateID: undefined,
           appliedUpdateID: 7,
+          isAheadOfQueue: false,
         },
         NOW_MS,
       );
-    const baselineUpdates = (updates: OnyxUpdate[]) =>
-      updates.filter(
-        update => update.key === ONYXKEYS.SESSIONS_HISTORY_BASELINE,
-      );
+    // What is written to the baseline before the read's data is applied.
+    const baselineUpdates = ({before}: SessionsBookkeeping) => before;
+    const MARK: OnyxUpdate = {
+      onyxMethod: Onyx.METHOD.MERGE,
+      key: ONYXKEYS.SESSIONS_HISTORY_BASELINE,
+      value: {suspect: true},
+    };
 
     beforeEach(async () => {
       await seedDevice({sessions: {recent: RECENT}, floor: WINDOW_FROM});
@@ -686,7 +918,7 @@ describe('a snapshot over a history the device already holds', () => {
 
       expect(baselineUpdates(updates)).toEqual([]);
       // And the floor still deepens, in the same batch as the sessions.
-      expect(updates).toContainEqual(
+      expect(updates.data()).toContainEqual(
         expect.objectContaining({
           key: ONYXKEYS.SESSIONS_LOADED_FROM,
           value: {[UID]: 0},
@@ -694,7 +926,7 @@ describe('a snapshot over a history the device already holds', () => {
       );
     });
 
-    it('withdraws the baseline when an update overtook it', () => {
+    it('marks the history before it is merged when an update overtook it', () => {
       // The answer may carry a session as it was before that update, a
       // deleted one included, and nothing would take it off the device again.
       const updates = bookkeeping(
@@ -702,15 +934,133 @@ describe('a snapshot over a history the device already holds', () => {
         response({old: OLD}),
       );
 
-      expect(baselineUpdates(updates)).toEqual([
-        expect.objectContaining({onyxMethod: Onyx.METHOD.SET, value: null}),
-      ]);
+      expect(baselineUpdates(updates)).toEqual([MARK]);
+      expect(
+        updates
+          .data()
+          .filter(update => update.key === ONYXKEYS.SESSIONS_HISTORY_BASELINE),
+      ).toEqual([]);
     });
 
-    it('withdraws the baseline for a read that carries no stamp', () => {
+    it('marks it for a read that carries no stamp', () => {
       expect(
         baselineUpdates(bookkeeping(ownRead({}), response({old: OLD}))),
-      ).toHaveLength(1);
+      ).toEqual([MARK]);
+    });
+
+    it('lowers the floor the baseline vouches for only once the sessions are stored', async () => {
+      const read = bookkeeping(
+        ownRead({updateIDAtRead: 7}),
+        response({old: OLD}),
+      );
+
+      // Not while the data is still on its way to storage.
+      expect(read.after()).toEqual([]);
+
+      await Onyx.update(read.data());
+      const stored = await readDevice();
+      expect(stored.floor).toBe(0);
+      expect(stored.baseline?.floor).toBe(WINDOW_FROM);
+
+      await Onyx.update(read.after());
+      expect((await readDevice()).baseline).toEqual({...BASELINE, floor: 0});
+    });
+
+    it('keeps the history on the next launch once that is stored, and not before', async () => {
+      const read = bookkeeping(
+        ownRead({updateIDAtRead: 7}),
+        response({old: OLD, olderMonth: OLDER_MONTH}),
+      );
+      await Onyx.update(read.data());
+
+      // Killed here: the floor says 0, the baseline does not.
+      const killed = await open({recent: RECENT});
+      expect(killed.sessions).toEqual({recent: RECENT});
+      expect(killed.floor).toBe(WINDOW_FROM);
+
+      // Read again, and this time all of it is stored.
+      await applyInOrder(
+        bookkeeping(
+          ownRead({updateIDAtRead: 7}),
+          response({old: OLD, olderMonth: OLDER_MONTH}),
+        ),
+      );
+      const next = await open({recent: RECENT});
+      expect(next.sessions).toEqual(HELD);
+      expect(next.floor).toBe(0);
+    });
+
+    it('does not lower it for a read that stops short of the history it vouches for', async () => {
+      // The map's floor is at 3000 and the baseline's still at the window:
+      // whatever lowered the first was never vouched for.
+      await seedDevice({
+        sessions: {recent: RECENT},
+        floor: 3000,
+        baseline: {...BASELINE, floor: WINDOW_FROM},
+      });
+      const read = bookkeeping(
+        ownRead({updateIDAtRead: 7, before: 3000}),
+        response({old: OLD}),
+      );
+      await Onyx.update(read.data());
+
+      expect(read.after()).toEqual([]);
+    });
+
+    it('does not lower it when a rebuild started while the read was being stored', async () => {
+      const read = bookkeeping(
+        ownRead({updateIDAtRead: 7}),
+        response({old: OLD}),
+      );
+      await Onyx.update(read.data());
+      await Onyx.set(ONYXKEYS.SESSIONS_HISTORY_BASELINE, {
+        ...BASELINE,
+        rebuild: 'later',
+        floor: WINDOW_FROM,
+      });
+
+      expect(read.after()).toEqual([]);
+    });
+
+    it('does not lower it for a read that left a gap above it', async () => {
+      // App open replaced the map with a later window while the read was in
+      // flight, so the read no longer reaches up to where the map ends.
+      await seedDevice({
+        sessions: {recent: RECENT},
+        floor: WINDOW_FROM + 1000,
+        baseline: {...BASELINE, floor: WINDOW_FROM + 1000},
+      });
+      const read = bookkeeping(
+        ownRead({updateIDAtRead: 7}),
+        response({old: OLD}),
+      );
+      await Onyx.update(read.data());
+
+      expect((await readDevice()).floor).toBe(WINDOW_FROM + 1000);
+      expect(read.after()).toEqual([]);
+    });
+
+    it('judges the floor when the data is applied, not when the answer arrived', async () => {
+      // An overtaken read waits for its mark to be stored before its data is
+      // applied. App open replaced the map with a later window in between.
+      const read = bookkeeping(
+        ownRead({updateIDAtRead: 6}),
+        response({old: OLD}),
+      );
+      await Onyx.update(read.before);
+      await Onyx.merge(ONYXKEYS.SESSIONS_LOADED_FROM, {
+        [UID]: WINDOW_FROM + 1000,
+      });
+
+      const data = read.data();
+
+      // The sessions are merged, and the floor is not taken down past the gap.
+      expect(data.map(update => update.key)).toEqual([
+        ONYXKEYS.CACHED_DRINKING_SESSIONS,
+      ]);
+      await Onyx.update(data);
+      expect((await readDevice()).floor).toBe(WINDOW_FROM + 1000);
+      expect(read.after()).toEqual([]);
     });
 
     it('holds a feed page to the same rule', () => {
@@ -726,7 +1076,7 @@ describe('a snapshot over a history the device already holds', () => {
       ).toEqual([]);
       expect(
         baselineUpdates(bookkeeping(page(6), response({old: OLD}, null))),
-      ).toHaveLength(1);
+      ).toEqual([MARK]);
     });
 
     it('ignores a friend’s read and an answer without sessions', () => {
@@ -760,7 +1110,7 @@ describe('a snapshot over a history the device already holds', () => {
       );
 
       expect(
-        updates.filter(
+        [...updates.before, ...updates.data(), ...updates.after()].filter(
           update => update.key === ONYXKEYS.SESSIONS_STORED_UPDATE_RANGES,
         ),
       ).toEqual([]);
@@ -793,7 +1143,7 @@ describe('the record of the updates a batch of data covers', () => {
     expect(getStoredUpdateRangeUpdates(after, last)).toEqual([]);
   });
 
-  it('comes after the data of the write it stands for, in the same batch', () => {
+  it('is kept out of the batch of the write it stands for, and recorded after it', () => {
     const data: OnyxUpdate = {
       onyxMethod: Onyx.METHOD.MERGE,
       key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
@@ -808,10 +1158,13 @@ describe('the record of the updates a batch of data covers', () => {
         lastUpdateID: 8,
         previousUpdateID: 7,
         appliedUpdateID: 7,
+        isAheadOfQueue: false,
       },
     );
 
-    expect(updates).toEqual([data, range(7, 8)]);
+    expect(updates.before).toEqual([]);
+    expect(updates.data()).toEqual([data]);
+    expect(updates.after()).toEqual([range(7, 8)]);
   });
 
   it('is recorded for an update that carries no data at all', () => {
@@ -823,10 +1176,12 @@ describe('the record of the updates a batch of data covers', () => {
         lastUpdateID: 8,
         previousUpdateID: 7,
         appliedUpdateID: 7,
+        isAheadOfQueue: false,
       },
     );
 
-    expect(updates).toEqual([range(7, 8)]);
+    expect(updates.data()).toEqual([]);
+    expect(updates.after()).toEqual([range(7, 8)]);
   });
 
   it('is left out when the data is not applied as an update', () => {
@@ -838,9 +1193,232 @@ describe('the record of the updates a batch of data covers', () => {
         lastUpdateID: 8,
         previousUpdateID: undefined,
         appliedUpdateID: 8,
+        isAheadOfQueue: false,
       },
     );
 
-    expect(updates).toEqual([]);
+    expect(updates.data()).toEqual([]);
+    expect(updates.after()).toEqual([]);
+  });
+
+  it('is what a push records once its data is stored', () => {
+    const push = getPushBookkeeping([], {
+      previousUpdateID: 7,
+      lastUpdateID: 8,
+      isAheadOfQueue: false,
+    });
+
+    expect(push.before).toEqual([]);
+    expect(push.after()).toEqual([range(7, 8)]);
+  });
+
+  it('is dropped when a snapshot came in before the data was stored', () => {
+    // The snapshot may be older than the update and still land on top of it.
+    const context = {
+      previousUpdateID: 7,
+      lastUpdateID: 8,
+      isAheadOfQueue: false,
+    };
+    const push = getPushBookkeeping([], context);
+    const answer = withSessionsBookkeeping(
+      request('UpdateDrinkingSession', {}),
+      {jsonCode: 200, lastUpdateID: 8, previousUpdateID: 7},
+      {...context, replacedUserIDs: [], appliedUpdateID: 7},
+    );
+
+    withSessionsBookkeeping(
+      request(WRITE_COMMANDS.OPEN_APP, {sessionsFrom: 5000}),
+      {jsonCode: 200, lastUpdateID: 7, onyxData: []},
+      {
+        replacedUserIDs: [UID],
+        lastUpdateID: 7,
+        previousUpdateID: undefined,
+        appliedUpdateID: 8,
+        isAheadOfQueue: false,
+      },
+    );
+
+    expect(push.after()).toEqual([]);
+    expect(answer.after()).toEqual([]);
+    // One that is met after the snapshot is recorded as ever.
+    expect(getPushBookkeeping([], context).after()).toEqual([range(7, 8)]);
+  });
+});
+
+describe('data that may not match the server', () => {
+  const NOW_MS = NOW.getTime();
+  const DAY = 24 * 60 * 60 * 1000;
+  // Inside the window of every app open for as long as a history counts.
+  const RECENT_START = NOW_MS - DAY;
+  // Inside today's window, and out of it once the month has turned.
+  const AGEING_START = getBootSessionsFrom(NOW) + DAY;
+  const OLD_START = new Date(2025, 0, 5).getTime();
+  const MARK: OnyxUpdate = {
+    onyxMethod: Onyx.METHOD.MERGE,
+    key: ONYXKEYS.SESSIONS_HISTORY_BASELINE,
+    value: {suspect: true},
+  };
+  const sessionUpdate = (sessions: unknown, userID = UID) =>
+    ({
+      onyxMethod: Onyx.METHOD.MERGE,
+      key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+      value: {[userID]: sessions},
+    }) as OnyxUpdate;
+  const push = (onyxData: OnyxUpdate[], isAheadOfQueue = true) =>
+    getPushBookkeeping(
+      onyxData,
+      {previousUpdateID: 7, lastUpdateID: 8, isAheadOfQueue},
+      NOW_MS,
+    ).before;
+
+  beforeEach(async () => {
+    await Onyx.set(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      [UID]: {
+        old: {start_time: OLD_START},
+        ageing: {start_time: AGEING_START},
+        recent: {start_time: RECENT_START},
+      },
+    });
+  });
+
+  describe('an update applied ahead of answers that still wait', () => {
+    it('marks the history when it changes an old session', () => {
+      expect(push([sessionUpdate({old: {note: 'edited'}})])).toEqual([MARK]);
+    });
+
+    it('marks it when it deletes one', () => {
+      expect(push([sessionUpdate({old: null})])).toEqual([MARK]);
+    });
+
+    it('marks it for a session that leaves the window within the time a history counts', () => {
+      expect(push([sessionUpdate({ageing: {note: 'edited'}})])).toEqual([MARK]);
+    });
+
+    it('marks it for a session it moves to an old date, or adds at one', () => {
+      expect(push([sessionUpdate({recent: {start_time: OLD_START}})])).toEqual([
+        MARK,
+      ]);
+      expect(push([sessionUpdate({added: {start_time: OLD_START}})])).toEqual([
+        MARK,
+      ]);
+    });
+
+    it('marks it when it cannot tell which session, or when', () => {
+      expect(push([sessionUpdate({unknown: {note: 'edited'}})])).toEqual([
+        MARK,
+      ]);
+      expect(push([sessionUpdate(null)])).toEqual([MARK]);
+      expect(
+        push([
+          {
+            onyxMethod: Onyx.METHOD.SET,
+            key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+            value: {},
+          },
+        ]),
+      ).toEqual([MARK]);
+    });
+
+    it('leaves it for a session every app open replaces', () => {
+      // The live session, in the middle of a run of writes.
+      expect(push([sessionUpdate({recent: {note: 'edited'}})])).toEqual([]);
+      expect(
+        push([sessionUpdate({added: {start_time: RECENT_START}})]),
+      ).toEqual([]);
+    });
+
+    it('leaves it for data that is not a session', () => {
+      expect(
+        push([
+          {
+            onyxMethod: Onyx.METHOD.MERGE,
+            key: ONYXKEYS.SESSIONS_LOADED_FROM,
+            value: {[UID]: 0},
+          },
+        ]),
+      ).toEqual([]);
+    });
+
+    it('leaves it when nothing waits', () => {
+      expect(push([sessionUpdate({old: {note: 'edited'}})], false)).toEqual([]);
+    });
+
+    it('holds a replay of the log to the same rule, and a write’s answer to none', () => {
+      const answer: Response = {
+        jsonCode: 200,
+        lastUpdateID: 8,
+        previousUpdateID: 7,
+        onyxData: [sessionUpdate({old: {note: 'edited'}})],
+      };
+      const before = (isAheadOfQueue: boolean) =>
+        withSessionsBookkeeping(
+          request('GetMissingOnyxMessages', {}),
+          answer,
+          {
+            replacedUserIDs: [],
+            lastUpdateID: 8,
+            previousUpdateID: 7,
+            appliedUpdateID: 7,
+            isAheadOfQueue,
+          },
+          NOW_MS,
+        ).before;
+
+      expect(before(true)).toEqual([MARK]);
+      // A write's answer takes its place in the queue, so it is never ahead.
+      expect(before(false)).toEqual([]);
+    });
+  });
+
+  describe('a write the server refused', () => {
+    const refused = (failureData: OnyxUpdate[] | undefined, jsonCode = 400) =>
+      withSessionsBookkeeping(
+        {command: 'UpdateDrinkingSession', data: {}, failureData},
+        {jsonCode},
+        {
+          replacedUserIDs: [],
+          lastUpdateID: undefined,
+          previousUpdateID: undefined,
+          appliedUpdateID: 7,
+          isAheadOfQueue: false,
+        },
+        NOW_MS,
+      ).before;
+
+    it('marks the history when its rollback touches an old session', () => {
+      expect(refused([sessionUpdate({old: {note: 'as before'}})])).toEqual([
+        MARK,
+      ]);
+    });
+
+    it('leaves it when the rollback touches a session every app open replaces', () => {
+      expect(refused([sessionUpdate({recent: {note: 'as before'}})])).toEqual(
+        [],
+      );
+    });
+
+    it('holds the request queue to the same rule when it rolls a write back itself', () => {
+      // A write answered with a 4xx never comes back as a response.
+      expect(
+        getRollbackMarkUpdates(
+          [sessionUpdate({old: {note: 'as before'}})],
+          NOW_MS,
+        ),
+      ).toEqual([MARK]);
+      expect(
+        getRollbackMarkUpdates(
+          [sessionUpdate({recent: {note: 'as before'}})],
+          NOW_MS,
+        ),
+      ).toEqual([]);
+      expect(getRollbackMarkUpdates(undefined, NOW_MS)).toEqual([]);
+    });
+
+    it('leaves it when there is nothing to roll back, and when the write went through', () => {
+      expect(refused(undefined)).toEqual([]);
+      expect(refused([sessionUpdate({old: {note: 'as before'}})], 200)).toEqual(
+        [],
+      );
+    });
   });
 });

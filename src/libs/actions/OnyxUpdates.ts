@@ -26,6 +26,14 @@ Onyx.connect({
   callback: val => (lastUpdateIDAppliedToClient = val),
 });
 
+// A write the server answers with a 4xx never comes back as a response: the
+// request queue drops it and rolls it back by itself. It is told here what
+// has to be stored before that (`SessionWindow`, "Data that may not match the
+// server"), the same as for a refusal that does come back as an answer.
+SequentialQueue.setStoredBeforeRollback(failureData =>
+  SessionWindow.getRollbackMarkUpdates(failureData),
+);
+
 // This promise is used to ensure pusher events are always processed in the order they are received,
 // even when such events are received over multiple separate pusher updates.
 let pusherEventsPromise = Promise.resolve();
@@ -60,8 +68,8 @@ function toUpdateID(value: unknown): number | undefined {
  *   after the `updateIDFrom` it was asked for.
  *
  * `undefined` for a response that is neither. Together with `lastUpdateID`
- * this is the range of updates whose data the response holds, which is stored
- * with that data (`SessionWindow`).
+ * this is the range of updates whose data the response holds, which is
+ * recorded once that data is stored (`SessionWindow`).
  */
 function getResponsePreviousUpdateID(
   request: Request,
@@ -92,22 +100,6 @@ function getPushPreviousUpdateID(
   }
   const named = toUpdateID(previousUpdateID);
   return named !== undefined && named > 0 && named < last ? named : last - 1;
-}
-
-/** `events` with `extra` applied in the same batch as the last event's data. */
-function withUpdatesAppended(
-  events: OnyxUpdateEvent[],
-  extra: OnyxUpdate[],
-): OnyxUpdateEvent[] {
-  const lastIndex = events.length - 1;
-  if (extra.length === 0 || lastIndex < 0) {
-    return events;
-  }
-  return events.map((event, index) =>
-    index === lastIndex && Array.isArray(event.data)
-      ? {...event, data: [...event.data, ...extra]}
-      : event,
-  );
 }
 
 /**
@@ -193,14 +185,36 @@ function getReplacedSnapshotUserIDs(onyxData: OnyxUpdate[]): string[] {
 }
 
 /**
- * The response's onyxData, plus what the app records about the sessions in it,
- * in the same batch as the sessions themselves:
+ * What applying a response takes, in the order it has to reach storage
+ * (`SessionWindow`, "The order things are stored in").
+ */
+type BookkeptResponse = {
+  /** What stops being true: stored before the data is applied */
+  before: OnyxUpdate[];
+
+  /**
+   * The response's onyxData with what goes in its batch, if there is any.
+   * Called when the data is about to be applied, since part of it is judged
+   * against what the device holds at that moment.
+   */
+  getOnyxData: () => OnyxUpdate[] | undefined;
+
+  /** What the data proves, to be asked for and stored once the data is */
+  after: () => OnyxUpdate[];
+};
+
+/**
+ * The response's onyxData with what the app records about the sessions in it:
  *
  * - how far back the map now reaches, whether a full snapshot leaves the
  *   sessions older than its window in place, and which updates the data
  *   covers (`SessionWindow`). `appliedUpdateID` is the last update applied
  *   BEFORE this response, and `previousUpdateID` the update the response's
- *   data starts after, when its data is applied as an update;
+ *   data starts after, when its data is applied as an update.
+ *   `isAheadOfQueue` says the data is applied right away while answers of
+ *   writes still wait. The floor goes in the batch of the sessions. What
+ *   vouches for them does not: it is withdrawn before (`before`) or recorded
+ *   after (`after`);
  * - for a full snapshot, the server update it was taken at
  *   (`SESSIONS_SNAPSHOT_UPDATE_ID`). `DrinkingSession.syncLocalLiveSessionData`
  *   compares the stamp with the update that acknowledged its own writes, so a
@@ -211,28 +225,37 @@ function withSessionsBookkeeping(
   request: Request,
   response: Response,
   {appliedUpdateID, previousUpdateID}: UpdateIDsAtApply,
-): OnyxUpdate[] | undefined {
-  const onyxData = response.onyxData;
-  const replacedUserIDs = getReplacedSnapshotUserIDs(onyxData ?? []);
+  isAheadOfQueue: boolean,
+): BookkeptResponse {
+  const replacedUserIDs = getReplacedSnapshotUserIDs(response.onyxData ?? []);
   const lastUpdateID = getResponseUpdateID(response);
-  const updates = SessionWindow.withSessionsBookkeeping(request, response, {
-    replacedUserIDs,
-    lastUpdateID,
-    previousUpdateID,
-    appliedUpdateID,
-  });
-  if (!onyxData && updates.length === 0) {
-    // Nothing came back and there is nothing to record.
-    return undefined;
-  }
-  if (replacedUserIDs.length > 0 && lastUpdateID !== undefined) {
-    updates.push({
-      onyxMethod: Onyx.METHOD.MERGE,
-      key: ONYXKEYS.SESSIONS_SNAPSHOT_UPDATE_ID,
-      value: lastUpdateID,
-    });
-  }
-  return updates;
+  const {before, data, after} = SessionWindow.withSessionsBookkeeping(
+    request,
+    response,
+    {
+      replacedUserIDs,
+      lastUpdateID,
+      previousUpdateID,
+      appliedUpdateID,
+      isAheadOfQueue,
+    },
+  );
+  return {
+    before,
+    getOnyxData: () => {
+      const onyxData = data();
+      if (replacedUserIDs.length > 0 && lastUpdateID !== undefined) {
+        onyxData.push({
+          onyxMethod: Onyx.METHOD.MERGE,
+          key: ONYXKEYS.SESSIONS_SNAPSHOT_UPDATE_ID,
+          value: lastUpdateID,
+        });
+      }
+      // Nothing came back and nothing goes with it.
+      return !response.onyxData && onyxData.length === 0 ? undefined : onyxData;
+    },
+    after,
+  };
 }
 
 /**
@@ -269,6 +292,29 @@ function getPendingWriteRebaseUpdates(onyxData: OnyxUpdate[]): OnyxUpdate[] {
   );
 }
 
+/** What a push withdraws before its data is applied and records after. */
+type PushBookkeeping = Pick<
+  SessionWindow.SessionsBookkeeping,
+  'before' | 'after'
+>;
+
+/** Store `updates`, when there are any. */
+function storeIfAny(updates: OnyxUpdate[]): Promise<unknown> {
+  return updates.length > 0 ? Onyx.update(updates) : Promise.resolve();
+}
+
+/**
+ * Start storing what a response or a push withdraws (`before`). `undefined`
+ * when it withdraws nothing. The promise settles once that is stored, and it
+ * never rejects: the data that waits for it is applied whether or not the
+ * write went through.
+ */
+function storeWithdrawn(before: OnyxUpdate[]): Promise<void> | undefined {
+  return before.length > 0
+    ? Onyx.update(before).catch(() => undefined)
+    : undefined;
+}
+
 function applyHTTPSOnyxUpdates(
   request: Request,
   response: Response,
@@ -283,29 +329,58 @@ function applyHTTPSOnyxUpdates(
     ? QueuedOnyxUpdates.queueOnyxUpdates
     : Onyx.update;
 
-  const bookkeptOnyxData = withSessionsBookkeeping(
+  const {before, getOnyxData, after} = withSessionsBookkeeping(
     request,
     response,
     updateIDs,
+    // A write's data takes its place in the queue. Anything else jumps it.
+    !isWrite && QueuedOnyxUpdates.hasUnappliedUpdates(),
   );
-  const rebaseUpdates =
-    !isWrite && bookkeptOnyxData
-      ? getPendingWriteRebaseUpdates(bookkeptOnyxData)
-      : [];
-  const onyxData =
-    bookkeptOnyxData && rebaseUpdates.length > 0
+  // The data as it goes to Onyx. Put together only when it is applied: a
+  // read's answer takes the rebase data of the writes that are pending at
+  // that moment, and the floor it sets is judged then too.
+  const getOnyxDataToApply = (): OnyxUpdate[] | undefined => {
+    const bookkeptOnyxData = getOnyxData();
+    if (isWrite || !bookkeptOnyxData) {
+      return bookkeptOnyxData;
+    }
+    const rebaseUpdates = getPendingWriteRebaseUpdates(bookkeptOnyxData);
+    return rebaseUpdates.length > 0
       ? [...bookkeptOnyxData, ...rebaseUpdates]
       : bookkeptOnyxData;
+  };
   const successData = request.successData
     ? resolveResponseTemplates(request.successData, response)
     : undefined;
 
-  // First apply any onyx data updates that are being sent back from the API. We wait for this to complete and then
-  // apply successData or failureData. This ensures that we do not update any pending, loading, or other UI states contained
-  // in successData/failureData until after the component has received and API data.
-  const onyxDataUpdatePromise = onyxData
-    ? updateHandler(onyxData)
-    : Promise.resolve();
+  // What the response withdraws goes to storage first, and the data is not
+  // applied until it is there. A write's data waits in the queue anyway, so
+  // the queue is told what to wait for and what to record once it has stored
+  // the data. Everything else is applied here, in that order.
+  const withdrawn = storeWithdrawn(before);
+  let onyxDataUpdatePromise: Promise<unknown>;
+  if (isWrite) {
+    const queued = QueuedOnyxUpdates.queueOnyxUpdates(
+      getOnyxDataToApply() ?? [],
+      {storedFirst: withdrawn, storedAfter: after},
+    );
+    // The answer is not done until that write is stored either. The request
+    // queue cannot drain before then, so a read that waits for it is not sent
+    // while the data it must land after is still held back.
+    onyxDataUpdatePromise = withdrawn ? withdrawn.then(() => queued) : queued;
+  } else if (withdrawn) {
+    onyxDataUpdatePromise = withdrawn.then(() =>
+      storeIfAny(getOnyxDataToApply() ?? []),
+    );
+  } else {
+    // First apply any onyx data updates that are being sent back from the API. We wait for this to complete and then
+    // apply successData or failureData. This ensures that we do not update any pending, loading, or other UI states contained
+    // in successData/failureData until after the component has received and API data.
+    const onyxData = getOnyxDataToApply();
+    onyxDataUpdatePromise = onyxData
+      ? Onyx.update(onyxData)
+      : Promise.resolve();
+  }
   return onyxDataUpdatePromise
     .then(() => {
       // Handle the request's success/failure data (client-side data)
@@ -323,6 +398,11 @@ function applyHTTPSOnyxUpdates(
       }
       return Promise.resolve();
     })
+    .then(() =>
+      // The data is stored, so what it proves can be recorded. For a write
+      // the queue does that when it has stored the data.
+      isWrite ? undefined : storeIfAny(after()),
+    )
     .then(() => {
       console.debug('[OnyxUpdateManager] Done applying HTTPS update');
       return Promise.resolve(response);
@@ -331,17 +411,20 @@ function applyHTTPSOnyxUpdates(
 
 function applyPusherOnyxUpdates(
   events: OnyxUpdateEvent[],
-  storedRangeUpdates: OnyxUpdate[],
+  {before, after}: PushBookkeeping,
 ) {
-  const updates = withUpdatesAppended(events, storedRangeUpdates);
-  pusherEventsPromise = updates
+  pusherEventsPromise = events
     .reduce(
       (promise, update) =>
         promise.then(() =>
           PusherUtils.triggerMultiEventHandler(update.eventType, update.data),
         ),
-      pusherEventsPromise,
+      // What the push withdraws is stored before its data is applied.
+      pusherEventsPromise.then(() => storeWithdrawn(before)),
     )
+    // Each handler resolves once its data is stored, so the record that the
+    // push's update is on the device goes in only now.
+    .then(() => storeIfAny(after()))
     .then(() => {
       console.debug('[OnyxUpdateManager] Done applying Pusher update');
     });
@@ -351,18 +434,19 @@ function applyPusherOnyxUpdates(
 
 function applyAirshipOnyxUpdates(
   events: OnyxUpdateEvent[],
-  storedRangeUpdates: OnyxUpdate[],
+  {before, after}: PushBookkeeping,
 ) {
-  const updates = withUpdatesAppended(events, storedRangeUpdates);
   airshipEventsPromise = airshipEventsPromise.then(() => {
     console.debug('[OnyxUpdateManager] Applying Airship updates');
+    return storeWithdrawn(before);
   });
 
-  airshipEventsPromise = updates
+  airshipEventsPromise = events
     .reduce(
       (promise, update) => promise.then(() => Onyx.update(update.data)),
       airshipEventsPromise,
     )
+    .then(() => storeIfAny(after()))
     .then(() => {
       console.debug('[OnyxUpdateManager] Done applying Airship updates');
     });
@@ -421,8 +505,8 @@ function apply({
 
   // OpenApp and a full ReconnectApp (no `updateIDFrom`) return the authoritative
   // snapshot rather than an incremental delta, so their onyxData must be applied
-  // even when the response's lastUpdateID is <= the client's applied ID —
-  // otherwise a client that advanced its applied ID via incremental Pusher
+  // even when the response's lastUpdateID is <= the client's applied ID.
+  // Otherwise a client that advanced its applied ID via incremental Pusher
   // deltas but never received the snapshot is stranded (e.g. an empty
   // `cachedDrinkingSessions`). Mirrors upstream Expensify's `apply`.
   const isUpdateOld =
@@ -480,17 +564,20 @@ function apply({
       previousUpdateID: getResponsePreviousUpdateID(request, response),
     });
   }
-  // A push is applied by its own handler, so the record of the updates it
-  // covers rides in with its data to land in the same batch.
-  const pushedRangeUpdates = SessionWindow.getStoredUpdateRangeUpdates(
-    getPushPreviousUpdateID(previousUpdateID, lastUpdateID),
-    toUpdateID(lastUpdateID),
+  // A push is applied by its own handler, as soon as it arrives.
+  const pushBookkeeping = SessionWindow.getPushBookkeeping(
+    (updates ?? []).flatMap(update => update.data),
+    {
+      previousUpdateID: getPushPreviousUpdateID(previousUpdateID, lastUpdateID),
+      lastUpdateID: toUpdateID(lastUpdateID),
+      isAheadOfQueue: QueuedOnyxUpdates.hasUnappliedUpdates(),
+    },
   );
   if (type === CONST.ONYX_UPDATE_TYPES.PUSHER && updates) {
-    return applyPusherOnyxUpdates(updates, pushedRangeUpdates);
+    return applyPusherOnyxUpdates(updates, pushBookkeeping);
   }
   if (type === CONST.ONYX_UPDATE_TYPES.AIRSHIP && updates) {
-    return applyAirshipOnyxUpdates(updates, pushedRangeUpdates);
+    return applyAirshipOnyxUpdates(updates, pushBookkeeping);
   }
 }
 

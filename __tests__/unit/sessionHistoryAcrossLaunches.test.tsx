@@ -26,6 +26,7 @@ import type {OnyxKey, OnyxUpdate} from 'react-native-onyx';
 import OnyxProvider from '@components/OnyxProvider';
 import OwnSessionHistorySync from '@components/OwnSessionHistorySync';
 import * as API from '@libs/API';
+import HttpsError from '@libs/Errors/HttpsError';
 import {
   READ_COMMANDS,
   SIDE_EFFECT_REQUEST_COMMANDS,
@@ -390,6 +391,27 @@ async function writeHere(
     sendWrite(sessionID, session);
   });
   await settle();
+}
+
+/**
+ * An edit of `old` from this device that the server refuses the way
+ * kiroku-api does: with a 4xx, which the HTTP layer turns into an error. The
+ * request queue then drops the write and rolls it back.
+ */
+function sendRefusedWrite(): void {
+  mockXhr.mockImplementation((command: string, data: Data) =>
+    command === WRITE_COMMANDS.UPDATE_SESSION
+      ? Promise.reject(new HttpsError({message: 'Bad Request', status: '400'}))
+      : Promise.resolve(answer(command, data)),
+  );
+  API.write(
+    WRITE_COMMANDS.UPDATE_SESSION,
+    {sessionID: 'old', session: {note: 'refused'}} as never,
+    {
+      optimisticData: [mergeSessions(ME, {old: {note: 'refused'}})],
+      failureData: [mergeSessions(ME, {old: {note: OLD.note}})],
+    },
+  );
 }
 
 const storedUpdateRanges = async () =>
@@ -1181,5 +1203,545 @@ describe('a reconnect the server answers in full', () => {
     await launchAndClose();
     expect(historyReads()).toEqual([]);
     expect(await deviceSessions()).toEqual({older: OLDER, recent: RECENT});
+  });
+});
+
+describe('an app killed between two writes to storage', () => {
+  const touches = (updates: OnyxUpdate[], key: OnyxKey) =>
+    updates.some(update => update.key === key);
+  const carriesSessions = (updates: OnyxUpdate[]) =>
+    touches(updates, ONYXKEYS.CACHED_DRINKING_SESSIONS);
+  const vouches = (updates: OnyxUpdate[]) =>
+    touches(updates, ONYXKEYS.SESSIONS_HISTORY_BASELINE) ||
+    touches(updates, ONYXKEYS.SESSIONS_STORED_UPDATE_RANGES);
+
+  /**
+   * The app dies right after it has handed storage the first batch `isLast`
+   * picks: nothing it writes after that is stored. Returns what brings the
+   * next launch back to life.
+   */
+  function killAfter(isLast: (updates: OnyxUpdate[]) => boolean): () => void {
+    const update = Onyx.update.bind(Onyx);
+    let isDead = false;
+    const spy = jest.spyOn(Onyx, 'update').mockImplementation(updates => {
+      if (isDead) {
+        return Promise.resolve();
+      }
+      isDead = isLast(updates);
+      return update(updates);
+    });
+    return () => spy.mockRestore();
+  }
+
+  /** Launch, die where `isLast` says, and launch again. */
+  async function launchKilledAfter(
+    isLast: (updates: OnyxUpdate[]) => boolean,
+  ): Promise<void> {
+    const revive = killAfter(isLast);
+    const screen = await launch();
+    screen.unmount();
+    revive();
+    await launchAndClose();
+  }
+
+  it('never stores the sessions and what vouches for them in one batch', async () => {
+    const batches: OnyxUpdate[][] = [];
+    const update = Onyx.update.bind(Onyx);
+    const spy = jest.spyOn(Onyx, 'update').mockImplementation(updates => {
+      batches.push(updates);
+      return update(updates);
+    });
+
+    // A rebuild with the read behind it, a write, a push, a launch that keeps
+    // the history, and one that has to rebuild it.
+    const screen = await launch();
+    await writeHere('old', {start_time: OLD.start_time, drinks: {beer: 1}});
+    await pushFromElsewhere(sessions => {
+      // eslint-disable-next-line no-param-reassign -- the server's own copy
+      delete sessions.older;
+    });
+    screen.unmount();
+    await launchAndClose();
+    writeElsewhere(sessions => {
+      // eslint-disable-next-line no-param-reassign -- the server's own copy
+      delete sessions.old;
+    });
+    await launchAndClose();
+    spy.mockRestore();
+
+    expect(batches.filter(carriesSessions).length).toBeGreaterThan(5);
+    expect(batches.filter(vouches).length).toBeGreaterThan(5);
+    expect(
+      batches.filter(batch => carriesSessions(batch) && vouches(batch)),
+    ).toEqual([]);
+  });
+
+  it('reads the history again when a rebuild had emptied the baseline and not replaced the sessions yet', async () => {
+    await launchAndClose();
+    writeElsewhere(sessions => {
+      // eslint-disable-next-line no-param-reassign -- the server's own copy
+      delete sessions.old;
+    });
+
+    // The floor still says the whole history is here, and `old` still is.
+    await launchKilledAfter(updates =>
+      touches(updates, ONYXKEYS.SESSIONS_HISTORY_BASELINE),
+    );
+
+    expect(historyReads()).toHaveLength(1);
+    expect(await deviceSessions()).toEqual(server.sessions[ME]);
+  });
+
+  it('reads it again when a rebuild had replaced the sessions and not vouched for them yet', async () => {
+    await launchAndClose();
+    writeElsewhere(sessions => {
+      // eslint-disable-next-line no-param-reassign -- the server's own copy
+      delete sessions.old;
+    });
+
+    await launchKilledAfter(carriesSessions);
+
+    expect(historyReads()).toHaveLength(1);
+    expect(await deviceSessions()).toEqual(server.sessions[ME]);
+  });
+
+  it('reads it again when the first rebuild on the device was cut short the same way', async () => {
+    await launchKilledAfter(carriesSessions);
+
+    expect(historyReads()).toHaveLength(1);
+    expect(await deviceSessions()).toEqual(server.sessions[ME]);
+  });
+
+  it('reads it again when the older sessions were stored and the baseline did not say so yet', async () => {
+    // The read behind app open: its sessions and the floor of 0 are stored.
+    await launchKilledAfter(updates =>
+      updates.some(
+        update =>
+          update.key === ONYXKEYS.SESSIONS_LOADED_FROM &&
+          (update.value as Record<string, number>)[ME] === 0,
+      ),
+    );
+    expect(await deviceFloor()).toBe(0);
+
+    expect(historyReads()).toHaveLength(1);
+    expect(await deviceSessions()).toEqual(server.sessions[ME]);
+
+    // And with all of it stored this time, it is kept.
+    await launchAndClose();
+    expect(historyReads()).toEqual([]);
+  });
+
+  it('reads it again when a write’s data was stored and the record of its update was not', async () => {
+    await launchAndClose();
+    const screen = await launch();
+    const revive = killAfter(carriesSessions);
+    // The optimistic change is the batch the app dies after, so the answer's
+    // data is lost along with the record. Either way no range is stored.
+    await writeHere('old', {start_time: OLD.start_time, drinks: {beer: 1}});
+    screen.unmount();
+    revive();
+    expect(await storedUpdateRanges()).toEqual({});
+
+    await launchAndClose();
+
+    expect(historyReads()).toHaveLength(1);
+    expect(await deviceSessions()).toEqual(server.sessions[ME]);
+  });
+
+  it('keeps it when a launch that kept it was cut short before it took stock', async () => {
+    await launchAndClose();
+    const screen = await launch();
+    await pushFromElsewhere(sessions => {
+      // eslint-disable-next-line no-param-reassign -- the server's own copy
+      sessions.old = {start_time: OLD.start_time, note: 'edited elsewhere'};
+    });
+    screen.unmount();
+
+    // The window is refreshed, and the baseline still says update 12. The
+    // stored update 13 still shows the device holds everything.
+    await launchKilledAfter(carriesSessions);
+
+    expect(historyReads()).toEqual([]);
+    expect(await storedUpdateRanges()).toEqual({});
+    expect(await deviceSessions()).toEqual(server.sessions[ME]);
+  });
+});
+
+describe('data that may not match the server', () => {
+  /**
+   * Two writes from this device, the second one held back by the server, so
+   * the first one's answer waits in memory. Returns what lets the second go.
+   */
+  async function writeTwiceHoldingTheSecond(): Promise<() => Promise<void>> {
+    let answerSecond: () => void = () => undefined;
+    let writes = 0;
+    mockXhr.mockImplementation((command: string, data: Data) => {
+      if (command !== WRITE_COMMANDS.UPDATE_SESSION) {
+        return Promise.resolve(answer(command, data));
+      }
+      writes += 1;
+      if (writes === 1) {
+        return Promise.resolve(answer(command, data));
+      }
+      return new Promise(resolve => {
+        answerSecond = () => resolve(answer(command, data));
+      });
+    });
+    await act(async () => {
+      sendWrite('recent', {start_time: RECENT.start_time, drinks: {beer: 1}});
+      sendWrite('recent', {start_time: RECENT.start_time, drinks: {beer: 2}});
+    });
+    await settle();
+    return async () => {
+      await act(async () => {
+        answerSecond();
+      });
+      await settle();
+    };
+  }
+
+  it('reads the history again after a push changed an old session ahead of an answer that still waited', async () => {
+    await launchAndClose();
+    const screen = await launch();
+    const answerSecond = await writeTwiceHoldingTheSecond();
+
+    // Applied at once, while the first write's older data is yet to land.
+    await pushFromElsewhere(sessions => {
+      // eslint-disable-next-line no-param-reassign -- the server's own copy
+      sessions.old = {start_time: OLD.start_time, note: 'edited elsewhere'};
+    });
+    await answerSecond();
+    screen.unmount();
+    // Every update is stored, so the counter alone would keep the history.
+    expect(await storedUpdateRanges()).toEqual({13: 12, 14: 13, 15: 14});
+
+    await launchAndClose();
+
+    expect(historyReads()).toHaveLength(1);
+    expect(await deviceSessions()).toEqual(server.sessions[ME]);
+  });
+
+  it('reads it again after a replay of the log did the same', async () => {
+    await launchAndClose();
+    const screen = await launch();
+    const answerSecond = await writeTwiceHoldingTheSecond();
+
+    // The device hears of the update only when it asks for what it missed.
+    writeElsewhere(sessions => {
+      // eslint-disable-next-line no-param-reassign -- the server's own copy
+      sessions.old = {start_time: OLD.start_time, note: 'edited elsewhere'};
+    });
+    await act(async () => {
+      await App.getMissingOnyxUpdates(13, 14);
+    });
+    await settle();
+    await answerSecond();
+    screen.unmount();
+    expect(await storedUpdateRanges()).toEqual({13: 12, 14: 13, 15: 14});
+
+    await launchAndClose();
+
+    expect(historyReads()).toHaveLength(1);
+    expect(await deviceSessions()).toEqual(server.sessions[ME]);
+  });
+
+  it('keeps it when the push changed a session every app open replaces', async () => {
+    await launchAndClose();
+    const screen = await launch();
+    const answerSecond = await writeTwiceHoldingTheSecond();
+
+    await pushFromElsewhere(sessions => {
+      // eslint-disable-next-line no-param-reassign -- the server's own copy
+      sessions.recent = {...sessions.recent, note: 'edited elsewhere'};
+    });
+    await answerSecond();
+    screen.unmount();
+
+    await launchAndClose();
+
+    expect(historyReads()).toEqual([]);
+    expect(await deviceSessions()).toEqual(server.sessions[ME]);
+  });
+
+  it('reads it again after the server refused a write to an old session', async () => {
+    await launchAndClose();
+    const screen = await launch();
+    await act(async () => {
+      sendRefusedWrite();
+    });
+    await settle();
+    expect((await deviceSessions()).old).toEqual(OLD);
+    screen.unmount();
+
+    await launchAndClose();
+
+    expect(historyReads()).toHaveLength(1);
+    expect(await deviceSessions()).toEqual(server.sessions[ME]);
+  });
+
+  it('reads it again after a refusal that came back as an answer', async () => {
+    // Not how kiroku-api refuses a write. The app rolls such an answer back
+    // too, so it is held to the same rule.
+    await launchAndClose();
+    const screen = await launch();
+    mockXhr.mockImplementation((command: string, data: Data) =>
+      Promise.resolve(
+        command === WRITE_COMMANDS.UPDATE_SESSION
+          ? {jsonCode: 400}
+          : answer(command, data),
+      ),
+    );
+    await act(async () => {
+      API.write(
+        WRITE_COMMANDS.UPDATE_SESSION,
+        {sessionID: 'old', session: {note: 'refused'}} as never,
+        {
+          optimisticData: [mergeSessions(ME, {old: {note: 'refused'}})],
+          failureData: [mergeSessions(ME, {old: {note: OLD.note}})],
+        },
+      );
+    });
+    await settle();
+    screen.unmount();
+    mockXhr.mockImplementation((command: string, data: Data) =>
+      Promise.resolve(answer(command, data)),
+    );
+
+    await launchAndClose();
+
+    expect(historyReads()).toHaveLength(1);
+    expect(await deviceSessions()).toEqual(server.sessions[ME]);
+  });
+});
+
+describe('what a response withdraws', () => {
+  /**
+   * Slows down every write to the baseline: it goes to storage as ever, and
+   * the app is told so only when the test says. Returns what says so.
+   */
+  function holdBaselineWrites(): {finish: () => void; restore: () => void} {
+    const held: Array<() => void> = [];
+    const update = Onyx.update.bind(Onyx);
+    const spy = jest.spyOn(Onyx, 'update').mockImplementation(updates => {
+      const stored = update(updates);
+      if (
+        !updates.some(({key}) => key === ONYXKEYS.SESSIONS_HISTORY_BASELINE)
+      ) {
+        return stored;
+      }
+      return new Promise<void>(resolve => {
+        held.push(() => resolve(stored));
+      });
+    });
+    return {
+      finish: () => held.splice(0).forEach(finish => finish()),
+      restore: () => spy.mockRestore(),
+    };
+  }
+
+  it('is stored before a rebuild replaces the sessions', async () => {
+    await launchAndClose();
+    writeElsewhere(sessions => {
+      // eslint-disable-next-line no-param-reassign -- the server's own copy
+      delete sessions.old;
+    });
+    const baselineWrites = holdBaselineWrites();
+
+    // App open has answered. Its snapshot waits.
+    const screen = await launch();
+    expect(await deviceSessions()).toEqual({
+      older: OLDER,
+      old: OLD,
+      recent: RECENT,
+    });
+
+    await act(async () => {
+      baselineWrites.finish();
+    });
+    await settle();
+    expect(await deviceSessions()).not.toHaveProperty('old');
+
+    // The rebuild's own baseline and the read behind it, one after the other.
+    for (let i = 0; i < 3; i++) {
+      // eslint-disable-next-line no-await-in-loop -- each write follows the last
+      await act(async () => {
+        baselineWrites.finish();
+      });
+      // eslint-disable-next-line no-await-in-loop -- each write follows the last
+      await settle();
+    }
+    baselineWrites.restore();
+    screen.unmount();
+    expect(await deviceSessions()).toEqual(server.sessions[ME]);
+  });
+
+  it('is stored before a refused write is rolled back', async () => {
+    await launchAndClose();
+    const screen = await launch();
+    const baselineWrites = holdBaselineWrites();
+
+    await act(async () => {
+      sendRefusedWrite();
+    });
+    await settle();
+    // The write is dropped. Its rollback waits for the mark.
+    expect(PersistedRequests.getAll()).toEqual([]);
+    expect((await deviceSessions()).old).toEqual({...OLD, note: 'refused'});
+
+    await act(async () => {
+      baselineWrites.finish();
+    });
+    await settle();
+    baselineWrites.restore();
+    screen.unmount();
+    expect((await deviceSessions()).old).toEqual(OLD);
+  });
+
+  it('is stored before a marked read is merged, and a write made in between is not undone', async () => {
+    // A read that gets a mark is not merged until the mark is in storage. A
+    // write made in that time is pending when the answer is merged at last,
+    // so the answer has to take the write's rebase data as of then.
+    await launchAndClose();
+    const screen = await launch();
+    let answerWrite: () => void = () => undefined;
+    mockXhr.mockImplementation((command: string, data: Data) =>
+      command === WRITE_COMMANDS.UPDATE_SESSION
+        ? new Promise(resolve => {
+            answerWrite = () => resolve(answer(command, data));
+          })
+        : Promise.resolve(answer(command, data)),
+    );
+    const baselineWrites = holdBaselineWrites();
+
+    // An own read with no stamp, carrying `old` as the server holds it.
+    const asServed = {...OLD, note: 'as the server holds it'};
+    let applied: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      applied = OnyxUpdates.apply({
+        type: CONST.ONYX_UPDATE_TYPES.HTTPS,
+        lastUpdateID: 0,
+        previousUpdateID: 0,
+        request: {
+          command: READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS,
+          data: {
+            userID: ME,
+            from: 0,
+            before: 0,
+            apiRequestType: CONST.API_REQUEST_TYPE.READ,
+          },
+        },
+        response: ok([mergeSessions(ME, {old: asServed})]),
+      });
+    });
+    await settle();
+    expect((await deviceSessions()).old).toEqual(OLD);
+
+    const edited = {...OLD, note: 'edited here'};
+    await act(async () => {
+      API.write(
+        WRITE_COMMANDS.UPDATE_SESSION,
+        {sessionID: 'old', session: edited} as never,
+        {
+          optimisticData: [mergeSessions(ME, {old: edited})],
+          rebaseData: [mergeSessions(ME, {old: edited})],
+        },
+      );
+    });
+    await settle();
+    await act(async () => {
+      baselineWrites.finish();
+      await applied;
+    });
+    await settle();
+
+    expect((await deviceSessions()).old).toEqual(edited);
+
+    baselineWrites.restore();
+    await act(async () => {
+      answerWrite();
+    });
+    await settle();
+    screen.unmount();
+  });
+
+  describe('and cannot store', () => {
+    /** Every write to the baseline fails. Returns what ends that. */
+    function failBaselineWrites(): () => void {
+      const update = Onyx.update.bind(Onyx);
+      const spy = jest
+        .spyOn(Onyx, 'update')
+        .mockImplementation(updates =>
+          updates.some(({key}) => key === ONYXKEYS.SESSIONS_HISTORY_BASELINE)
+            ? Promise.reject(new Error('storage'))
+            : update(updates),
+        );
+      return () => spy.mockRestore();
+    }
+
+    it('does not stop a snapshot, which then has nothing to vouch for it', async () => {
+      const restore = failBaselineWrites();
+
+      const screen = await launch();
+      restore();
+      screen.unmount();
+
+      // App open was answered once and is done, and the history is read.
+      expect(appOpens()).toHaveLength(1);
+      expect(PersistedRequests.getAll()).toEqual([]);
+      expect(await deviceSessions()).toEqual(server.sessions[ME]);
+      expect(
+        await readOnce(ONYXKEYS.SESSIONS_HISTORY_BASELINE),
+      ).toBeUndefined();
+
+      // So the next launch reads it again.
+      await launchAndClose();
+      expect(historyReads()).toHaveLength(1);
+    });
+
+    it('does not stop the rollback of a refused write', async () => {
+      await launchAndClose();
+      const screen = await launch();
+      const restore = failBaselineWrites();
+
+      await act(async () => {
+        sendRefusedWrite();
+      });
+      await settle();
+      restore();
+      screen.unmount();
+
+      expect((await deviceSessions()).old).toEqual(OLD);
+    });
+
+    it('does not stop a marked read from being merged', async () => {
+      await launchAndClose();
+      const screen = await launch();
+      const restore = failBaselineWrites();
+
+      // An own read with no stamp, carrying `old` as the server holds it.
+      const asServed = {...OLD, note: 'as the server holds it'};
+      await act(async () => {
+        await OnyxUpdates.apply({
+          type: CONST.ONYX_UPDATE_TYPES.HTTPS,
+          lastUpdateID: 0,
+          previousUpdateID: 0,
+          request: {
+            command: READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS,
+            data: {
+              userID: ME,
+              from: 0,
+              before: 0,
+              apiRequestType: CONST.API_REQUEST_TYPE.READ,
+            },
+          },
+          response: ok([mergeSessions(ME, {old: asServed})]),
+        });
+      });
+      await settle();
+      restore();
+      screen.unmount();
+
+      expect((await deviceSessions()).old).toEqual(asServed);
+    });
   });
 });
