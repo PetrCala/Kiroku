@@ -400,6 +400,20 @@ describe('UserListComponent sections', () => {
     expect(mockRendered.items).toEqual(['search', 'noResults']);
   });
 
+  it('does not say nobody was found when the match is in the live section', () => {
+    render(
+      listElement({
+        users: USERS,
+        ranks: RANKS,
+        live: ['f1'],
+        userSubset: ['f1'],
+        searchComponent: <React.Fragment key="search" />,
+      }),
+    );
+
+    expect(mockRendered.items).toEqual(['liveHeader', 'user', 'search']);
+  });
+
   it('leads a section with the friend whose invite is waiting and gives the row a way to join', () => {
     render(
       listElement({
