@@ -1889,6 +1889,10 @@ export default {
     members: 'People in this session',
     membersLabel: ({count}: EntryCountParams) =>
       `People in this session: ${count}`,
+    // Where "End session" would be, for a member who can't end it.
+    hostEnds: ({displayName}: InviteDisplayNameParams) =>
+      `${displayName} ends this session`,
+    hostEndsGeneric: 'The host ends this session',
     drinkOwner: {
       you: 'You',
       unclaimed: 'Nobody yet',

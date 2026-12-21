@@ -150,9 +150,32 @@ function mayInviteToSession(
   return isSessionAdmin(shared, uid) || shared.members_can_invite !== false;
 }
 
+/**
+ * The host's name as the members see it, from the session's member profiles.
+ * `undefined` when it isn't known: no document yet, no profile (a deleted
+ * account), or a blank name.
+ */
+function getSessionHostName(
+  shared:
+    | Pick<SharedSession, 'admin_uid' | 'member_profiles'>
+    | null
+    | undefined,
+): string | undefined {
+  const adminID = shared?.admin_uid;
+  if (!adminID) {
+    return undefined;
+  }
+  const name = shared.member_profiles?.[adminID]?.display_name?.trim();
+  if (!name) {
+    return undefined;
+  }
+  return name;
+}
+
 export {
   getActiveMembers,
   getJoinLink,
+  getSessionHostName,
   isSessionAdmin,
   isSharedSession,
   isSharedSessionsEnabled,
