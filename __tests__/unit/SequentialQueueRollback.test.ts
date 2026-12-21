@@ -6,7 +6,8 @@
  * The request queue drops a write the server refuses with a 4xx and rolls it
  * back with the write's `failureData`, by itself: no response ever reaches
  * `OnyxUpdates`. `setBeforeRollback` lets whoever keeps a record that depends
- * on the data have something stored before the data is rolled back.
+ * on the data have something stored before the data is rolled back and before
+ * the write is forgotten.
  *
  * Here the hook is the test's own, on the real queue with only the HTTP layer
  * stubbed.
@@ -96,6 +97,19 @@ async function settle(): Promise<void> {
   }
 }
 
+/** The writes storage still holds as unsent: what a relaunch would send. */
+function storedRequests(): Promise<unknown[]> {
+  return new Promise(resolve => {
+    const connection = Onyx.connect({
+      key: ONYXKEYS.PERSISTED_REQUESTS,
+      callback: (value: unknown) => {
+        Onyx.disconnect(connection);
+        resolve((value as unknown[] | undefined) ?? []);
+      },
+    });
+  });
+}
+
 function storedNote(): Promise<unknown> {
   return new Promise(resolve => {
     const connection = Onyx.connect({
@@ -134,11 +148,11 @@ describe('the rollback of a write the server refused', () => {
     await settle();
 
     expect(hook.mock.calls).toEqual([[FAILURE_DATA]]);
-    expect(PersistedRequests.getAll()).toEqual([]);
+    expect(await storedRequests()).toEqual([]);
     expect(await storedNote()).toBe('as before');
   });
 
-  it('waits until what the hook stores is stored', async () => {
+  it('waits until what the hook stores is stored, with the rollback and with forgetting the write', async () => {
     let finish: () => void = () => undefined;
     SequentialQueue.setBeforeRollback(
       () =>
@@ -150,12 +164,14 @@ describe('the rollback of a write the server refused', () => {
     sendRefusedWrite();
     await settle();
 
-    // The write is dropped. Its rollback waits.
-    expect(PersistedRequests.getAll()).toEqual([]);
+    // Nothing has changed yet. An app killed now still has the write to
+    // send, and is refused again.
+    expect(await storedRequests()).toHaveLength(1);
     expect(await storedNote()).toBe('refused');
 
     finish();
     await settle();
+    expect(await storedRequests()).toEqual([]);
     expect(await storedNote()).toBe('as before');
   });
 
@@ -167,6 +183,35 @@ describe('the rollback of a write the server refused', () => {
     sendRefusedWrite();
     await settle();
 
+    expect(await storedRequests()).toEqual([]);
     expect(await storedNote()).toBe('as before');
+  });
+
+  it('moves on to the next write once the refused one is dealt with', async () => {
+    let finish: () => void = () => undefined;
+    SequentialQueue.setBeforeRollback(
+      () =>
+        new Promise<void>(resolve => {
+          finish = resolve;
+        }),
+    );
+    mockXhr.mockImplementation((command: string, data: {note?: string}) =>
+      data.note === 'next'
+        ? Promise.resolve({jsonCode: 200})
+        : Promise.reject(
+            new HttpsError({message: 'Bad Request', status: '400'}),
+          ),
+    );
+
+    sendRefusedWrite();
+    API.write(WRITE_COMMANDS.UPDATE_SESSION, {note: 'next'} as never, {});
+    await settle();
+    // The write behind it waits its turn.
+    expect(mockXhr).toHaveBeenCalledTimes(1);
+
+    finish();
+    await settle();
+    expect(mockXhr).toHaveBeenCalledTimes(2);
+    expect(await storedRequests()).toEqual([]);
   });
 });

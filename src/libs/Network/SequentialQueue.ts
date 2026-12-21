@@ -97,19 +97,25 @@ function setBeforeRollback(callback: BeforeRollback) {
 
 /**
  * Rolls a refused write back through its failure data: at once, unless
- * something has to be stored first, and then once that is stored.
+ * something has to be stored first, and then once that is stored. In that
+ * case it returns a promise that settles when the rollback has started, for
+ * the caller to keep the request queued until then.
  */
-function rollBack(request: OnyxRequest) {
+function rollBack(request: OnyxRequest): Promise<void> | undefined {
   const failureData = request.failureData ?? [];
   const stored = beforeRollback(failureData);
   if (!stored) {
     Onyx.update(failureData);
-    return;
+    return undefined;
   }
-  stored
-    // Stored or not, there is nothing more to wait for.
-    .catch(() => undefined)
-    .then(() => Onyx.update(failureData));
+  return (
+    stored
+      // Stored or not, there is nothing more to wait for.
+      .catch(() => undefined)
+      .then(() => {
+        Onyx.update(failureData);
+      })
+  );
 }
 
 /**
@@ -213,7 +219,7 @@ function process(): Promise<void> {
       // failure data, rather than resending a known rejection through the
       // whole retry backoff while the writes queued behind it wait.
       if (isDroppableFailure(error)) {
-        rollBack(requestToProcess);
+        const rolledBack = rollBack(requestToProcess);
         // A permission refusal (460) is called out separately from every other
         // deterministic rejection: it means the caller may not make this
         // change, not that the payload was malformed, and it is the failure
@@ -230,9 +236,17 @@ function process(): Promise<void> {
           false,
           {error, request: requestToProcess},
         );
-        PersistedRequests.endRequestAndRemoveFromQueue(requestToProcess);
-        sequentialQueueRequestThrottle.clear();
-        return process();
+        const drop = () => {
+          PersistedRequests.endRequestAndRemoveFromQueue(requestToProcess);
+          sequentialQueueRequestThrottle.clear();
+          return process();
+        };
+        // The request stays queued until what the rollback waits for is
+        // stored. Dropped any sooner, an app killed in between would hold the
+        // write's optimistic data with nothing left to send and nothing on
+        // record about it. Killed before, it sends the write again and is
+        // refused again.
+        return rolledBack ? rolledBack.then(drop) : drop();
       }
 
       PersistedRequests.rollbackOngoingRequest();

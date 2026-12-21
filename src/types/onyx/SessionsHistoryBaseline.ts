@@ -33,6 +33,13 @@ type SessionsHistoryBaseline = {
   updateID?: number;
 
   /**
+   * Where the window of the rebuild's snapshot started (its `sessionsFrom`).
+   * The older sessions are kept only under a snapshot with that same window,
+   * so none of them ever comes from an app-open answer.
+   */
+  windowFrom?: number;
+
+  /**
    * The `start_time` down to which the history is known to be stored. Follows
    * `SESSIONS_LOADED_FROM` down, one step behind: it is lowered only after the
    * sessions that justify it are in storage.

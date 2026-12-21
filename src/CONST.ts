@@ -503,7 +503,7 @@ const CONST = {
    * How long the device keeps its own copy of the sessions older than app
    * open's window before it reads them from the server again, changed or not.
    * Until then they are read again only when the server reports an update
-   * whose data this device has not stored (`SessionWindow`). This bounds how
+   * whose data this device has not stored (`SessionHistory`). This bounds how
    * long a copy that went wrong unnoticed can stay.
    */
   SESSIONS_HISTORY_MAX_AGE_DAYS: 30,
