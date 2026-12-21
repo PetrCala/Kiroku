@@ -14,7 +14,10 @@ type FriendsOpenMark =
   | 'request_start'
   /** A batch read settles. */
   | 'request_end'
-  /** The first screenful of avatars reported loaded. Ends the open. */
+  /**
+   * The first screenful of avatars reported loaded. Ends the open. Counts only
+   * after `rows_committed`: avatars have nothing to be measured from before.
+   */
   | 'avatars_loaded';
 
 /** What let the list out of its loading state. */
@@ -35,7 +38,9 @@ type FriendsOpenSavedList = 'none' | 'yes';
  * What a screen may tell the open about itself. `open`, `saved_list` and
  * `released_by` become trace attributes. `friends` (rows in the list) and
  * `saved_list_age_min` (age of the saved list, in minutes) become metrics. The
- * module has no other way to learn them, so they ride along here.
+ * module has no other way to learn them, so they ride along here. Nothing
+ * sends `saved_list_age_min` yet: the cache does not record when a status was
+ * saved.
  *
  * `open` is optional because the module decides it itself: the first `start` of
  * a JS run is `first_in_run`, every later one `repeat`.
@@ -57,7 +62,11 @@ type FriendsOpenMetrics = {
   start: (source: FriendsOpenSource) => void;
   /** Stamp a point of the running open. Ignored when none is running. */
   mark: (name: FriendsOpenMark) => void;
-  /** Add what the screen knows about the running open. Later calls win. */
+  /**
+   * Add what the screen knows about the running open. A later call wins,
+   * except for `released_by`: the first release is the answer, so the first
+   * value stays.
+   */
   setAttributes: (details: FriendsOpenDetails) => void;
   /**
    * Record the running open as one `friends_open` Firebase Performance trace.

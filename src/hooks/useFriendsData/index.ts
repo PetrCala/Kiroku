@@ -1,7 +1,9 @@
 import {useFocusEffect} from '@react-navigation/native';
 import React, {useRef, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
+import useFriendsOpenGate from '@hooks/useFriendsOpenGate';
 import useNetwork from '@hooks/useNetwork';
+import FriendsOpenMetrics from '@libs/FriendsOpenMetrics';
 import * as Profile from '@userActions/Profile';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -84,8 +86,10 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
         return;
       }
       const token = ++currentTokenRef.current;
+      FriendsOpenMetrics.mark('request_start');
       Profile.fetchUsersData(friendIDs)
         .finally(() => {
+          FriendsOpenMetrics.mark('request_end');
           if (token === currentTokenRef.current) {
             setHasResolvedInitial(true);
           }
@@ -138,6 +142,7 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
   if (friendIDs.length > 0 && !isLoading && !hasResolvedInitial) {
     setHasResolvedInitial(true);
   }
+  useFriendsOpenGate({isLoading, hasSavedList, isOffline});
 
   useFocusEffect(
     React.useCallback(() => {
@@ -156,11 +161,14 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
       // revisit), opening it again changes nothing.
       const timeoutID = setTimeout(() => {
         if (token === currentTokenRef.current) {
+          FriendsOpenMetrics.setAttributes({released_by: 'timeout'});
           setHasResolvedInitial(true);
         }
       }, CONST.TIMING.FRIENDS_COLD_SYNC_TIMEOUT);
+      FriendsOpenMetrics.mark('request_start');
       Profile.fetchUsersData(ids)
         .finally(() => {
+          FriendsOpenMetrics.mark('request_end');
           // Settling, success or failure, opens the gate: a failed read
           // degrades to whatever is saved. Data self-heals via the on-focus
           // and reconnect refreshes.
