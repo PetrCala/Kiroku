@@ -15,6 +15,7 @@ import {spawnSync} from 'child_process';
 import {join} from 'path';
 import {pathToFileURL} from 'url';
 import {BOOT_GATES} from '@libs/BootGate';
+import getFriendsOpenTrace from '@libs/FriendsOpenMetrics/getFriendsOpenTrace';
 import {getBootTimelineTrace} from '@libs/StartupMetrics/index.native';
 
 jest.mock('react-native-performance', () => ({}));
@@ -129,7 +130,15 @@ describe('command line', () => {
       command: 'boot',
       days: 7,
       json: false,
+      allDevices: false,
       help: false,
+    });
+  });
+
+  it('reads --all-devices', () => {
+    expect(parse(['friends', '--all-devices'])).toMatchObject({
+      command: 'friends',
+      allDevices: true,
     });
   });
 
@@ -301,6 +310,255 @@ describe('toReport', () => {
       suppressedGroups: 0,
       groups: [],
     });
+  });
+});
+
+/** A made-up aggregated row of the friends query. */
+function friendsRow(overrides: Record<string, unknown> = {}) {
+  const metrics = Object.fromEntries(
+    [
+      'tap_to_skeleton_ms',
+      'tap_to_request_ms',
+      'request_ms',
+      'batch_reads',
+      'tap_to_rows_ms',
+      'rows_to_avatars_ms',
+      'friends',
+      'saved_list_age_min',
+    ].flatMap(metric => [
+      [`${metric}_present`, 10],
+      [`${metric}_p50`, 100],
+      [`${metric}_p90`, 200],
+    ]),
+  );
+  return {
+    platform: 'ios',
+    app_version: '9.9.9',
+    source: 'tab',
+    open_kind: 'repeat',
+    saved_list: 'yes',
+    opens: 10,
+    released_saved_list: 8,
+    released_fetch: 2,
+    released_timeout: 0,
+    released_offline: 0,
+    released_none: 0,
+    batch_reads_many: 1,
+    ...metrics,
+    ...overrides,
+  };
+}
+
+const friendsQuery = (allDevices = false) =>
+  run<string>(
+    `console.log(JSON.stringify(lib.buildFriendsQuery(input.tables, {allDevices: input.allDevices})));`,
+    {
+      tables: [
+        {platform: 'ios', table: 'com_example_app_IOS'},
+        {platform: 'android', table: 'com_example_app_ANDROID'},
+      ],
+      allDevices,
+    },
+  );
+
+const toFriendsReport = (result: unknown) =>
+  run<{
+    exportFound: boolean;
+    minOpens: number;
+    suppressedGroups: number;
+    groups: Array<{
+      platform: string;
+      appVersion: string;
+      source: string;
+      open: string;
+      savedList: string | null;
+      opens: number;
+      releasedBy: Record<string, number>;
+      batchReadsMany: number;
+      metrics: Record<
+        string,
+        {p50: number | null; p90: number | null; n: number}
+      >;
+    }>;
+  }>(
+    `console.log(JSON.stringify(lib.toFriendsReport(input.window, input.result)));`,
+    {window: WINDOW, result},
+  );
+
+describe('buildFriendsQuery', () => {
+  it('reads each app table once, for the friends_open trace only', () => {
+    const sql = friendsQuery();
+    expect(sql).toContain(
+      '`alcohol-tracker-db.firebase_performance.com_example_app_IOS`',
+    );
+    expect(sql).toContain(
+      '`alcohol-tracker-db.firebase_performance.com_example_app_ANDROID`',
+    );
+    expect(sql.match(/event_timestamp >= @from/g)).toHaveLength(2);
+    expect(sql.match(/event_name = 'friends_open'/g)).toHaveLength(2);
+    expect(sql.match(/parent_trace_name = 'friends_open'/g)).toHaveLength(2);
+    expect(sql).not.toContain('boot_splash');
+  });
+
+  it('reads every metric and attribute the trace carries', () => {
+    const {metrics, attributes} = getFriendsOpenTrace({
+      source: 'tab',
+      open: 'repeat',
+      network: 'wifi',
+      skeletonAt: 1,
+      rowsAt: 2,
+      avatarsAt: 3,
+      requestStartAt: [1],
+      requestEndAt: [2],
+      details: {
+        saved_list: 'yes',
+        released_by: 'fetch',
+        friends: 1,
+        saved_list_age_min: 1,
+      },
+    });
+    const sql = friendsQuery();
+    Object.keys(metrics).forEach(name =>
+      expect(sql).toContain(`event_name = '${name}'`),
+    );
+    // `network` is in the trace for a reader that wants it, not in the groups.
+    Object.keys(attributes)
+      .filter(name => name !== 'network')
+      .forEach(name => expect(sql).toContain(`key = '${name}'`));
+  });
+
+  it('leaves out robot and emulator devices unless asked to keep them', () => {
+    expect(friendsQuery()).toContain("NOT LIKE 'Google sdk_gphone%'");
+    expect(friendsQuery()).toContain("platform = 'android'");
+    expect(friendsQuery(true)).not.toContain('sdk_gphone');
+  });
+
+  it('suppresses groups under 5 opens inside BigQuery and returns one value', () => {
+    const sql = friendsQuery();
+    expect(sql).toContain('COUNTIF(opens < 5) AS suppressedGroups');
+    expect(sql).toContain('IF(opens >= 5, grouped, NULL) IGNORE NULLS');
+    expect(sql).toContain('SELECT TO_JSON_STRING(');
+    expect(sql).toContain('AS `groups`');
+  });
+});
+
+describe('toFriendsReport', () => {
+  it('maps an aggregated row to the contract', () => {
+    const report = toFriendsReport({
+      suppressedGroups: 3,
+      groups: [
+        friendsRow({
+          tap_to_skeleton_ms_present: 0,
+          tap_to_skeleton_ms_p50: null,
+          tap_to_skeleton_ms_p90: null,
+        }),
+      ],
+    });
+    expect(report).toMatchObject({
+      exportFound: true,
+      minOpens: 5,
+      suppressedGroups: 3,
+    });
+    const [group] = report.groups;
+    expect(group).toMatchObject({
+      platform: 'ios',
+      appVersion: '9.9.9',
+      source: 'tab',
+      open: 'repeat',
+      savedList: 'yes',
+      opens: 10,
+      releasedBy: {saved_list: 8, fetch: 2, timeout: 0, offline: 0, none: 0},
+      batchReadsMany: 1,
+    });
+    expect(group.metrics.tap_to_rows_ms).toEqual({p50: 100, p90: 200, n: 10});
+    expect(group.metrics.tap_to_skeleton_ms).toEqual({
+      p50: null,
+      p90: null,
+      n: 0,
+    });
+  });
+
+  it('does not pass unknown attribute values through', () => {
+    const [group] = toFriendsReport({
+      groups: [
+        friendsRow({
+          app_version: 'free text',
+          source: 'carrier pigeon',
+          open_kind: 'other',
+          saved_list: 'unknown',
+        }),
+      ],
+    }).groups;
+    expect(group).toMatchObject({
+      appVersion: 'other',
+      source: 'other',
+      open: 'other',
+      savedList: null,
+    });
+  });
+
+  it('splits a version by source, open and saved list, in reading order', () => {
+    const report = toFriendsReport({
+      groups: [
+        friendsRow({saved_list: 'none'}),
+        friendsRow({open_kind: 'first_in_run'}),
+        friendsRow({source: 'deeplink'}),
+        friendsRow({app_version: '9.9.10'}),
+        friendsRow({platform: 'android'}),
+      ],
+    });
+    expect(
+      report.groups.map(
+        g =>
+          `${g.platform} ${g.appVersion} ${g.source} ${g.open} ${g.savedList}`,
+      ),
+    ).toEqual([
+      'android 9.9.9 tab repeat yes',
+      'ios 9.9.10 tab repeat yes',
+      'ios 9.9.9 tab first_in_run yes',
+      'ios 9.9.9 tab repeat none',
+      'ios 9.9.9 deeplink repeat yes',
+    ]);
+  });
+
+  it('throws when opens have no metric rows', () => {
+    expect(() =>
+      toFriendsReport({groups: [friendsRow({batch_reads_present: 0})]}),
+    ).toThrow('Unexpected export shape');
+  });
+
+  it('reports a missing export as no data', () => {
+    expect(toFriendsReport(null)).toMatchObject({
+      exportFound: false,
+      suppressedGroups: 0,
+      groups: [],
+    });
+  });
+});
+
+describe('formatFriendsReport', () => {
+  const format = (result: unknown) =>
+    run<string>(
+      `console.log(JSON.stringify(lib.formatFriendsReport(lib.toFriendsReport(input.window, input.result))));`,
+      {window: WINDOW, result},
+    );
+
+  it('prints one block per version with a line per group and metric', () => {
+    const text = format({
+      suppressedGroups: 2,
+      groups: [friendsRow(), friendsRow({saved_list: 'none'})],
+    });
+    expect(text.match(/^ios 9\.9\.9$/gm)).toHaveLength(1);
+    expect(text).toContain('2 groups under 5 opens are not shown.');
+    expect(text).toContain(
+      'tab, repeat, saved list: 10 opens, 1 with more than one read (saved_list 8, fetch 2, timeout 0, offline 0, none 0)',
+    );
+    expect(text).toContain('tab, repeat, no saved list: 10 opens');
+    expect(text).toMatch(/tap_to_rows_ms\s+100\s+200\s+10/);
+  });
+
+  it('says there is no data yet without an export', () => {
+    expect(format(null)).toContain('No data yet');
   });
 });
 

@@ -88,6 +88,33 @@ A signed-out boot does not wait for `userData`, `preferences` or `coldStartRoute
 
 Percentiles come from BigQuery's `APPROX_QUANTILES`, so they are approximate.
 
+## Friends tab opens
+
+Every open of the Friends tab on a phone sends one `friends_open` trace (see `src/libs/FriendsOpenMetrics`). It runs from the tap on the tab bar (or from a notification or deep link arriving) to the first screenful of avatars, or to the tab blurring or 15 seconds, whichever comes first. As with `boot_splash`, the trace's own duration means nothing; the data is in its metrics and attributes.
+
+```bash
+node scripts/performance.mjs friends
+```
+
+```bash
+node scripts/performance.mjs friends --days 28 --json
+```
+
+The output is one group per platform, app version, `source` (`tab`, `notification`, `deeplink`), `open` (`first_in_run` for the first open in an app run, `repeat` after) and `saved_list` (`yes` when a saved list could paint at once). Each group has its open count, how many opens were released by what (`released_by`), how many read the batch endpoint more than once, and p50 / p90 of every metric. Groups under 5 opens are dropped and counted, a floor far below `boot`'s so TestFlight builds show up.
+
+| Metric               | Meaning                                                         |
+| -------------------- | --------------------------------------------------------------- |
+| `tap_to_skeleton_ms` | Tap until the placeholders. Missing when the saved list paints. |
+| `tap_to_request_ms`  | Tap until the first batch read starts.                          |
+| `request_ms`         | The first batch read, start to settle.                          |
+| `batch_reads`        | Batch reads started during the open (a count; 1 is the target). |
+| `tap_to_rows_ms`     | Tap until the first real rows are on screen.                    |
+| `rows_to_avatars_ms` | First rows until the first screenful of avatars has loaded.     |
+| `friends`            | Rows in the list (a count).                                     |
+| `saved_list_age_min` | Age of the saved list that was shown, in minutes.               |
+
+A metric whose mark never came is left out of that open, so its `opens` count is lower than the group's. Unlike `boot`, the query leaves out Android emulators, one test phone model and Android in the US, which the Friends tab analysis counted as robots; `--all-devices` keeps them. The `--json` document has the `boot` shape with `minOpens` in place of `minBoots`, and each group carries `source`, `open`, `savedList`, `opens`, `releasedBy`, `batchReadsMany` and `metrics` (`{p50, p90, n}` per metric). Like `boot`, it is aggregate data about real users, so keep it out of this public repository.
+
 ## Limits
 
 The export stores a trace as one `DURATION_TRACE` row and each custom metric as its own `TRACE_METRIC` row that repeats the trace's attributes. The script stops with an error if boot traces have no matching metric rows.
