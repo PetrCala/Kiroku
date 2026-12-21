@@ -161,10 +161,10 @@ type SessionStartTimeParams = {
   startTime: string;
 };
 
-/** A live session's start time and how many drinks it holds so far. */
-type SessionStartDrinksParams = {
+/** A live session's start time and how many units it holds so far. */
+type SessionStartUnitsParams = {
   startTime: string;
-  count: number;
+  unitCount: number;
 };
 
 /** How long ago something happened, already localized ("3 days ago"). */
@@ -307,7 +307,7 @@ export type {
   SessionPhotoParams,
   SessionPhotoUploadParams,
   SessionStartTimeParams,
-  SessionStartDrinksParams,
+  SessionStartUnitsParams,
   AgeParams,
   SessionDescriptionParams,
   SessionNameParams,

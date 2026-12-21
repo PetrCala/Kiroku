@@ -7,8 +7,8 @@ import FriendsOpenMetrics from '@libs/FriendsOpenMetrics';
 import * as Profile from '@userActions/Profile';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {ProfileList, UserStatusList} from '@src/types/onyx';
-import type {UserArray} from '@src/types/onyx/OnyxCommon';
+import type {DrinksToUnits, ProfileList, UserStatusList} from '@src/types/onyx';
+import type {UserArray, UserID} from '@src/types/onyx/OnyxCommon';
 
 /** Joins the friend ids into the set key; user ids never contain it. */
 const FRIEND_KEY_SEPARATOR = ',';
@@ -19,6 +19,10 @@ type UseFriendsDataReturn = {
   /** Status map for `friendIDs`, read back from `USER_DATA_LIST` (denied/hidden
    *  friends have no entry; the server evicts their status to `null`). */
   userStatusList: UserStatusList;
+  /** Each friend's own drink-to-unit factors, for the friends whose
+   *  preferences are saved. This hook doesn't read them: the feed, a friend's
+   *  profile and `useLiveFriendPreferences` do. */
+  drinksToUnitsList: Record<UserID, DrinksToUnits>;
   /** Cold-load gate: true only while no friend's status is saved yet and
    *  this mount's first read is still pending (bounded by
    *  `TIMING.FRIENDS_COLD_SYNC_TIMEOUT`). A saved list never gates, and
@@ -103,6 +107,7 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
   // disallowed (CLEAN-REACT-0).
   const profileList: ProfileList = {};
   const userStatusList: UserStatusList = {};
+  const drinksToUnitsList: Record<UserID, DrinksToUnits> = {};
   for (const userID of friendIDs) {
     const entry = userDataList?.[userID];
     if (entry?.profile) {
@@ -110,6 +115,9 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
     }
     if (entry?.user_status) {
       userStatusList[userID] = entry.user_status;
+    }
+    if (entry?.preferences?.drinks_to_units) {
+      drinksToUnitsList[userID] = entry.preferences.drinks_to_units;
     }
   }
 
@@ -190,7 +198,7 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
     }, [friendKey, traceRead]),
   );
 
-  return {profileList, userStatusList, isLoading};
+  return {profileList, userStatusList, drinksToUnitsList, isLoading};
 }
 
 export default useFriendsData;

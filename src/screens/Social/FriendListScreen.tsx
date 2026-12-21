@@ -15,6 +15,7 @@ import Text from '@components/Text';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import UserListComponent from '@components/Social/UserListComponent';
 import useFriendsData from '@hooks/useFriendsData';
+import useLiveFriendPreferences from '@hooks/useLiveFriendPreferences';
 import NoFriendInfo from '@components/Social/NoFriendInfo';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -71,8 +72,11 @@ function FriendListScreen() {
   const {
     profileList,
     userStatusList,
+    drinksToUnitsList,
     isLoading: isLoadingFriends,
   } = useFriendsData(friends);
+  // A live row counts its session in the friend's own units.
+  useLiveFriendPreferences(friends, userStatusList);
 
   // `null` means no active search; otherwise the narrowed subset to display.
   const [searchResults, setSearchResults] = useState<UserArray | null>(null);
@@ -167,6 +171,7 @@ function FriendListScreen() {
         initialLoadSize={20}
         profileList={profileList}
         userStatusList={userStatusList}
+        drinksToUnitsList={drinksToUnitsList}
         emptyListComponent={emptyListComponent}
         userSubset={friendsToDisplay}
         orderUsers

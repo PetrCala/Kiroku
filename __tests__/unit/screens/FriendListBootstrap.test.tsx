@@ -44,6 +44,11 @@ jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
   default: () => ({flex1: {flex: 1}, noResultsText: {}}),
 }));
+// It reads live friends' preferences through the API layer.
+jest.mock('@hooks/useLiveFriendPreferences', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
 jest.mock('@hooks/useFriendsData', () => ({
   __esModule: true,
   default: () => ({profileList: {}, userStatusList: {}, isLoading: false}),
