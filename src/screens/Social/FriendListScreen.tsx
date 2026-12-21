@@ -71,6 +71,13 @@ function FriendListScreen() {
   // no in-between state to show or to clear afterwards.
   const localSearch = useCallback(
     (searchText: string): void => {
+      if (!searchText) {
+        // No search: show the live list. The search box runs an empty search
+        // on mount, and keeping its result would pin the list to the friends
+        // known at that moment, hiding anyone added later in the visit.
+        setSearchResults(null);
+        return;
+      }
       try {
         const searchMapping: UserIDToNicknameMapping = getNicknameMapping(
           profileList,

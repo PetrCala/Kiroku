@@ -1,3 +1,4 @@
+import {useIsFocused} from '@react-navigation/native';
 import {
   calculateAllUsersPriority,
   orderUsersByPriority,
@@ -23,6 +24,20 @@ import UserOverviewSkeleton from './UserOverviewSkeleton';
  *  screen; anything below the fold would render (and animate) unseen. */
 const MAX_SKELETON_ROWS = 10;
 
+/**
+ * Lays the current users out in a visit's frozen order: users still present
+ * keep their place, users that joined since are appended in the order they
+ * come, and users that left drop out.
+ */
+function applyFrozenOrder(frozenOrder: UserArray, users: UserArray): UserArray {
+  const current = new Set(users);
+  const known = new Set(frozenOrder);
+  return [
+    ...frozenOrder.filter(userID => current.has(userID)),
+    ...users.filter(userID => !known.has(userID)),
+  ];
+}
+
 type UserListProps = {
   fullUserArray: UserArray;
   initialLoadSize: number;
@@ -40,6 +55,13 @@ type UserListProps = {
 /**
  * Renders a windowed, display-priority-ordered list of users.
  *
+ * The priority order is computed once per visit: when the screen is focused
+ * and the first statuses are there, from whatever is in Onyx at that moment.
+ * It then holds while the screen stays focused. A background refresh landing
+ * under the reader updates names, avatars and statuses in place without
+ * moving anyone; a new friend is appended, a removed or blocked one drops
+ * out, and search results keep the same order. The next focus sorts again.
+ *
  * Data-fetching lives in the parent's [[useFriendsData]] hook (one combined
  * profile+status batch read, cached in Onyx); this component is now pure
  * presentation. Pagination is render-only — `onEndReached` just widens the
@@ -51,9 +73,10 @@ type UserListProps = {
  * @param profileList - Profile data for the users, keyed by user ID.
  * @param userStatusList - Presence/status data for the users, keyed by user ID.
  * @param userSubset - An optional subset (e.g. search results) to render.
- * @param orderUsers - If true, order the users by display priority.
- * @param isLoading - Cold-load gate from the parent; shows the full-screen
- *   spinner. Never set once the list has data, so the list never blanks out.
+ * @param orderUsers - If true, order the users by display priority, frozen
+ *   per visit.
+ * @param isLoading - Cold-load gate from the parent; shows skeleton rows.
+ *   Never set once the list has data, so the list never blanks out.
  */
 function UserListComponent({
   fullUserArray,
@@ -71,23 +94,68 @@ function UserListComponent({
   const [currentLoadSize, setCurrentLoadSize] =
     useState<number>(initialLoadSize);
 
-  const arrayToSlice = userSubset ?? fullUserArray;
+  // This visit's priority order, `null` until it is taken. Adjusted during
+  // render (React's pattern for state that follows props) so a new visit never
+  // paints a frame in the previous visit's order.
+  const isFocused = useIsFocused();
+  const [wasFocused, setWasFocused] = useState(isFocused);
+  const [frozenOrder, setFrozenOrder] = useState<UserArray | null>(null);
+  if (isFocused !== wasFocused) {
+    setWasFocused(isFocused);
+    if (isFocused) {
+      // A new visit sorts again. Leaving keeps the order, so the list doesn't
+      // reshuffle under a screen sliding over it.
+      setFrozenOrder(null);
+    }
+  }
+  // Take the order once there is something to order by: with a saved list
+  // that is at once, otherwise when the first read lands. Rows painted before
+  // any status is known (profiles another screen saved, or a read that
+  // outlasted the skeleton wait) keep sorting live meanwhile; with no statuses
+  // that order is stable, and freezing it would fix a meaningless order for
+  // the whole visit.
+  const hasStatuses = fullUserArray.some(
+    userID => !isEmptyObject(userStatusList[userID]),
+  );
+  if (
+    orderUsers &&
+    isFocused &&
+    !isLoading &&
+    hasStatuses &&
+    frozenOrder === null
+  ) {
+    setFrozenOrder(
+      orderUsersByPriority(
+        fullUserArray,
+        calculateAllUsersPriority(fullUserArray, userStatusList),
+      ),
+    );
+  }
+
   // Order by priority (active/recent sessions first) then window for render.
   // Both are render-only: all profile/status data is already in Onyx, so this
-  // never fetches. `orderUsersByPriority` returns a copy, so `arrayToSlice` is
-  // not mutated.
-  const orderedArray = orderUsers
-    ? orderUsersByPriority(
-        arrayToSlice,
-        calculateAllUsersPriority(fullUserArray, userStatusList),
-      )
-    : arrayToSlice;
+  // never fetches.
+  let orderedArray = userSubset ?? fullUserArray;
+  if (orderUsers) {
+    const orderedUsers = frozenOrder
+      ? applyFrozenOrder(frozenOrder, fullUserArray)
+      : orderUsersByPriority(
+          fullUserArray,
+          calculateAllUsersPriority(fullUserArray, userStatusList),
+        );
+    if (userSubset) {
+      const subset = new Set(userSubset);
+      orderedArray = orderedUsers.filter(userID => subset.has(userID));
+    } else {
+      orderedArray = orderedUsers;
+    }
+  }
   const displayUserArray = orderedArray.slice(0, currentLoadSize);
 
   const loadMoreUsers = () => {
     const newLoadSize = Math.min(
       currentLoadSize + initialLoadSize,
-      arrayToSlice.length,
+      orderedArray.length,
     );
     if (newLoadSize <= currentLoadSize) {
       return; // No more users to render
@@ -134,10 +202,8 @@ function UserListComponent({
   };
 
   if (isLoading) {
-    // Cold load: the first paint of real data should already be live (fresh
-    // ordering + statuses), so hold row-shaped skeletons instead of painting a
-    // stale snapshot that would visibly reshuffle a round trip later. One
-    // skeleton per known friend, bounded to a screenful.
+    // Cold load with nothing saved: hold row-shaped skeletons until the first
+    // read lands. One skeleton per known friend, bounded to a screenful.
     const skeletonCount = Math.min(
       Math.max(fullUserArray.length, 1),
       initialLoadSize,
