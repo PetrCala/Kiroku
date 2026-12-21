@@ -10,8 +10,13 @@ name: Web canary
 # the deploy run green, and a newer staging push can't cancel a canary that's
 # already running. It gates nothing: the deploy has happened by the time it runs.
 #
-# Staging only. The test account exists only on the DEV Firebase project, and the
+# Staging only. The test accounts exist only on the DEV Firebase project, and the
 # suite writes data that must never reach production.
+#
+# The canary signs into a dev account of its own (repo secrets E2E_CANARY_EMAIL
+# and E2E_CANARY_PASSWORD), so it never waits for a PR preview smoke or a local
+# run, and they never see its sessions. Each consumer of the suite has its own
+# account; e2e/web/README.md lists them.
 #
 # `workflow_run` and `schedule` use the copy of this file on `master`.
 #
@@ -42,11 +47,11 @@ jobs:
     # Named image for the same reason as the `playwright` job in deployWeb.yml.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    # One smoke run at a time on the shared test account, here and in
-    # deployWeb.yml. `queue: max` keeps every waiting run; without it GitHub drops
-    # the waiting one when a newer one arrives.
+    # One canary at a time on the canary's account. The preview smokes in
+    # deployWeb.yml queue in groups of their own. `queue: max` keeps every waiting
+    # run; without it GitHub drops the waiting one when a newer one arrives.
     concurrency:
-      group: web-smoke-dev-account
+      group: web-smoke-canary
       cancel-in-progress: false
       queue: max
     env:
@@ -116,8 +121,8 @@ jobs:
         with:
           base-url: https://app-dev.kiroku.cz
           report-name: playwright-report-staging
-          e2e-test-email: ${{ secrets.E2E_TEST_EMAIL }}
-          e2e-test-password: ${{ secrets.E2E_TEST_PASSWORD }}
+          e2e-test-email: ${{ secrets.E2E_CANARY_EMAIL }}
+          e2e-test-password: ${{ secrets.E2E_CANARY_PASSWORD }}
           grep-invert: '@dev-build'
 
       # A running canary is no longer cancelled by a newer push, so that push can

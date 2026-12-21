@@ -19,7 +19,7 @@ import {SessionPage} from '../pages/SessionPage';
  * The queue is exercised through whole-session writes, so every test pins its
  * page to the legacy write path. `session-ops.spec.ts` covers the op path.
  *
- * Every test starts a real live session on the shared dev account and deletes
+ * Every test starts a real live session on the test account and deletes
  * it again (awaiting the delete response) in a `finally`, whatever screen it
  * ends on.
  */

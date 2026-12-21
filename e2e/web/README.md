@@ -9,7 +9,7 @@ flows the web surface can exercise:
 - **Drinking session lifecycle** (`session-lifecycle.spec.ts`): the core flow.
   Start a live session, log a drink, save it, re-open it through its summary to
   confirm the drink persisted across the save round-trip, then delete it; plus a
-  start → log → discard path. Both self-clean, so the shared dev account never
+  start → log → discard path. Both self-clean, so the test account never
   accumulates sessions.
 - **Deleting a saved session** (`session-delete.spec.ts`): from a row's menu and
   from under the swipe on the day overview, from the session's own page and from
@@ -28,10 +28,10 @@ flows the web surface can exercise:
   dialogs, which react-native-web's own `Alert` would silently drop. Covers a
   success (copying the share link), a raised app error (picking a file that is
   not an image) and the offline guard on the profile picture. Nothing is written
-  to the shared account.
+  to the test account.
 - **Remote feature flags** (`feature-flags.spec.ts`): a `config.feature_flags`
   override injected into the app-open response or a simulated Pusher `config`
-  broadcast (never written to the shared dev RTDB) is stored, survives a
+  broadcast (never written to the dev RTDB) is stored, survives a
   relaunch and clears again. How a flag resolves is left to the unit test.
 - **Home session feed** (`session-feed.spec.ts`): with the `SESSION_FEED`
   override on (injected into the app-open response), Home lists the user's
@@ -104,8 +104,9 @@ proposed native suite (see [`../native/README.md`](../native/README.md)).
 > keeps delivering live updates "offline"; `fixtures/reconnect.ts` has a
 > `PusherLink` switch for tests that need the app to actually miss updates.
 
-- **Run locally:** copy `.env.e2e.example` to `.env.e2e`, fill in a dev-backend
-  account, then `npm run test:e2e:web` from the repo root. With no
+- **Run locally:** copy `.env.e2e.example` to `.env.e2e`, fill in the local
+  lane's account (see "Test accounts" below), then `npm run test:e2e:web` from
+  the repo root. With no
   `PLAYWRIGHT_BASE_URL` set it auto-starts `npm run web` (http://localhost:8082);
   `npm run test:e2e:web:ui` opens the Playwright UI runner.
 - **Point at a deployed build:** set `PLAYWRIGHT_BASE_URL` to a PR preview-channel
@@ -113,9 +114,10 @@ proposed native suite (see [`../native/README.md`](../native/README.md)).
   This is the same knob CI uses, and the same one to use for agent-driven
   verification (`preview_navigate` / Claude-in-Chrome) against a preview channel.
 - **CI:** the `playwright` job in `.github/workflows/deployWeb.yml` runs this
-  against the PR preview channel when a PR is labeled `Ready To Build - Web`.
-  The run's artifact holds the screenshots and videos of failed attempts only;
-  the errors are in the job log.
+  against the PR preview channel when a PR is labeled `Ready To Build - Web`,
+  and `.github/workflows/webCanary.yml` runs it against app-dev.kiroku.cz after
+  each staging deploy and nightly. The run's artifact holds the screenshots and
+  videos of failed attempts only; the errors are in the job log.
 
 Notes: the smoke flow (`tests/smoke.spec.ts`) runs at a mobile viewport
 (393x852) -- the app's primary surface and the verified-clean layout from the
@@ -125,6 +127,35 @@ post-#1224 phone frame (#1219): above the 800px breakpoint the app renders its
 mobile layout centered in a ~480px column rather than leaving an empty central
 pane. The sign-in session is cached once per worker (`.auth/user.json`) so
 navigation tests skip the login flow.
+
+## Test accounts
+
+Each place the suite runs from signs into a dev-backend account of its own, so
+runs don't queue behind each other or trip over each other's sessions:
+
+| Lane                 | Runs from                                                       | Account (repo secrets)                                              | Queue (concurrency group)  |
+| -------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------- | -------------------------- |
+| Canary               | `webCanary.yml`: after each staging deploy, nightly, on demand  | `E2E_CANARY_EMAIL`, `E2E_CANARY_PASSWORD`                           | `web-smoke-canary`         |
+| Preview slots 0 to 2 | the `playwright` job of `deployWeb.yml`; slot = PR number mod 3 | `E2E_PREVIEW_<slot>_EMAIL`, `E2E_PREVIEW_<slot>_PASSWORD`           | `web-smoke-preview-<slot>` |
+| Local                | your machine, through `e2e/web/.env.e2e`                        | `E2E_TEST_EMAIL`, `E2E_TEST_PASSWORD` (the original shared account) | none                       |
+
+Inside a lane, runs still go one at a time (`queue: max`, nothing cancelled),
+and a run uses one worker, because every worker would sign into the same
+account. CI doesn't use the local account, so a local run no longer collides
+with it; two local runs at the same time still do. To run on another lane's
+account, delete `.auth/user.json` first: the fixture reuses the cached sign-in
+whatever the account.
+
+The canary and preview accounts hold what the suite needs and nothing more: a
+verified email, the current terms accepted, onboarding complete, the feed intro
+and the location prompt marked seen, English locale, and three ended sessions
+from 2025. Those sit below the app-open window, so `session-window.spec.ts` sees
+a history read. There are no friends, no avatar and nothing in the current month
+(`reconnect.spec.ts` needs a free day there); the specs that need friends or
+photos fake them at the network layer. A spec that comes to need other data on
+the account should create and remove it itself. If it can't, the accounts have
+to be seeded again (the seeding script is kept with their passwords, outside
+the repo).
 
 ## Fast iteration (live dev server)
 

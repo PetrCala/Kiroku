@@ -252,7 +252,7 @@ export async function postSessionWrite(
 }
 
 /**
- * Safety net for the shared dev account: delete the session straight through
+ * Safety net for the test account: delete the session straight through
  * the API if a spec failed before its own UI cleanup ran. Deleting a session
  * that is already gone is a no-op on the server.
  */

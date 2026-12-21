@@ -15,7 +15,7 @@ import {
  * actions for name and visibility.
  *
  * Both specs are self-cleaning: each deletes the session it started, so the
- * shared dev account never accumulates sessions across CI runs. Photos are
+ * test account never accumulates sessions across CI runs. Photos are
  * faked at the network boundary (see `fixtures/sessionPhotos`) rather than
  * uploaded, so nothing is left in the dev bucket and the specs do not need to
  * drive an OS file dialog.

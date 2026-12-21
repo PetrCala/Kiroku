@@ -290,7 +290,7 @@ test.describe('session ops: the ops endpoint', {tag: '@dev-build'}, () => {
 
     await session.startLiveSession();
     const sessionId = session.currentSessionId();
-    // From here on a real session exists on the shared dev account: delete it
+    // From here on a real session exists on the test account: delete it
     // even when an assertion fails, or it leaks.
     let isDeleted = false;
     try {

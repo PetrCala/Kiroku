@@ -9,7 +9,7 @@ import {TabNav} from '../pages/TabNav';
  * empty method, so a call that bypasses `@components/Alert` shows nothing at all
  * and only a real browser dialog proves otherwise.
  *
- * None of these writes to the shared test account: copying a link is local, the
+ * None of these writes to the test account: copying a link is local, the
  * broken file fails to decode before any upload, and offline the picker never
  * opens.
  */

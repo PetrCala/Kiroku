@@ -12,7 +12,7 @@ import {trackErrors} from '../fixtures/consoleErrors';
  *
  * Both tests are self-cleaning: each deletes (or discards) the session it
  * starts, and `SessionPage.discardAndConfirm` waits for the delete to reach the
- * server before the test ends. That keeps the shared dev test account from
+ * server before the test ends. That keeps the test account from
  * accumulating sessions across CI runs.
  */
 test.describe('drinking session lifecycle', () => {
@@ -31,7 +31,7 @@ test.describe('drinking session lifecycle', () => {
     const sessionId = session.currentSessionId();
 
     // Capture the starting count rather than assuming zero, so the test is
-    // robust if a prior ongoing session is resumed on the shared dev account.
+    // robust if a prior ongoing session is resumed on the test account.
     const unitsBefore = Number(await session.totalUnits().innerText());
 
     await session.logOneDrink();
