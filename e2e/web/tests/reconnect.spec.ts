@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Page, Request} from '@playwright/test';
 import {test as authTest, expect} from '../fixtures/auth';
 import {
   ONYX_KEYS,
@@ -45,13 +45,52 @@ type Harness = {
   reasons: string[];
   /** Write a past session on `dateString` from the other device. */
   saveSessionElsewhere: (dateString: string) => Promise<string>;
+  /** Wait until no kiroku-api request has been open for a moment. */
+  waitForApiIdle: () => Promise<void>;
 };
+
+/** When a request started, and when it was answered or failed. */
+type RequestSpan = {url: string; startedAt: number; settledAt?: number};
+
+/**
+ * How long kiroku-api must have been quiet before a test cuts the network.
+ * Covers the gap between one boot-time read and the next it starts.
+ */
+const API_QUIET_MS = 500;
+
+/**
+ * Record every request the page makes, with when it started and when its
+ * answer arrived or it failed. The answer counts, not the end of its body: the
+ * app counts a 2xx as soon as the headers are in, and the reachability probe
+ * never reads its body, so its request never finishes. Attach before
+ * navigating, so the boot-time reads are recorded too.
+ */
+function recordRequestSpans(page: Page): RequestSpan[] {
+  const spans: RequestSpan[] = [];
+  const open = new Map<Request, RequestSpan>();
+  page.on('request', request => {
+    const span: RequestSpan = {url: request.url(), startedAt: Date.now()};
+    spans.push(span);
+    open.set(request, span);
+  });
+  const settle = (request: Request) => {
+    const span = open.get(request);
+    if (span) {
+      span.settledAt = Date.now();
+      open.delete(request);
+    }
+  };
+  page.on('response', response => settle(response.request()));
+  page.on('requestfailed', settle);
+  return spans;
+}
 
 const test = authTest.extend<{harness: Harness}>({
   harness: async ({authedPage: page}, use) => {
     const link = await PusherLink.attach(page);
     const calls = recordAppOpen(page);
     const reasons = recordCatchUpReasons(page);
+    const spans = recordRequestSpans(page);
 
     await new HomePage(page).goto();
     // Let the cold-start OpenApp land and apply before a test starts missing
@@ -84,6 +123,22 @@ const test = authTest.extend<{harness: Harness}>({
           makePastSession(new Date(year, month - 1, day, 12).getTime()),
         );
         return sessionId;
+      },
+      waitForApiIdle: async () => {
+        await expect
+          .poll(
+            () =>
+              spans
+                .filter(
+                  span =>
+                    span.url.startsWith(openApp.apiRoot) &&
+                    (span.settledAt === undefined ||
+                      Date.now() - span.settledAt < API_QUIET_MS),
+                )
+                .map(span => span.url),
+            {message: 'kiroku-api requests still open or just settled'},
+          )
+          .toEqual([]);
       },
     });
 
@@ -291,6 +346,11 @@ test.describe('reconnect catch-up', () => {
     });
     const dateString = await pickEmptyDay(page);
 
+    // Let the boot-time reads settle before cutting the network. One that
+    // answers after the cut still counts as proof the API is reachable, so
+    // the app would come back online with the browser, past the blocked
+    // probe, and catch up before realtime reconnects.
+    await harness.waitForApiIdle();
     await link.drop();
     await page.context().setOffline(true);
     await expect.poll(() => isOffline(page)).toBe(true);
