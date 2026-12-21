@@ -2,27 +2,34 @@
 /**
  * Kiroku boot performance reader (zero-dependency, read-only).
  *
- * Summarizes the production apps' `boot_splash` traces from the Firebase
- * Performance BigQuery export. It lists the export's tables and runs one SELECT
- * that aggregates inside BigQuery, so no raw rows leave it. It never prints a
- * token.
+ * Summarizes the production apps' `boot_splash` and `friends_open` traces from
+ * the Firebase Performance BigQuery export. It lists the export's tables and
+ * runs one SELECT that aggregates inside BigQuery, so no raw rows leave it. It
+ * never prints a token.
  *
  * Requires Node 18+ (global fetch). No npm dependencies. See
  * contributingGuides/PERFORMANCE.md.
  *
  * Usage:
  *   node scripts/performance.mjs boot [--days 7] [--json]
+ *   node scripts/performance.mjs friends [--days 7] [--json] [--all-devices]
  *
  * Commands:
  *   boot     One record per platform, app version, app state at mount and
  *            signed-in state: boot count, what released the splash, and p50 /
  *            p90 of every boot gate. Groups under 20 boots are dropped and
  *            only counted.
+ *   friends  One record per platform, app version, source, open (first in the
+ *            app run or a repeat) and saved list (yes or none): open count,
+ *            what released the list, and p50 / p90 of every timing of opening
+ *            the Friends tab. Robot and emulator devices are left out. Groups
+ *            under 5 opens are dropped and only counted.
  *
  * Flags:
- *   --days <n>    window ending now, 1 to 90 (default 7)
- *   --json        machine-readable output
- *   --help, -h    show this help
+ *   --days <n>      window ending now, 1 to 90 (default 7)
+ *   --json          machine-readable output
+ *   --all-devices   friends only: keep the robot and emulator devices too
+ *   --help, -h      show this help
  *
  * Auth:
  *   PERFORMANCE_ACCESS_TOKEN   an OAuth access token, for unattended jobs. If
@@ -66,6 +73,35 @@ const GATES = {
   preferences: 'preferences_ms',
   coldStartRoute: 'cold_start_route_ms',
 };
+/**
+ * The Friends tab trace (see src/libs/FriendsOpenMetrics). TestFlight and early
+ * builds send few opens, so the group floor is far below the boot one.
+ */
+const FRIENDS_TRACE = 'friends_open';
+const MIN_OPENS = 5;
+/** Metric name in the trace, in the order a person reads an open. */
+const FRIENDS_METRICS = [
+  'tap_to_skeleton_ms',
+  'tap_to_request_ms',
+  'request_ms',
+  'batch_reads',
+  'tap_to_rows_ms',
+  'rows_to_avatars_ms',
+  'friends',
+  'saved_list_age_min',
+];
+const FRIENDS_SOURCES = ['tab', 'notification', 'deeplink'];
+const FRIENDS_OPENS = ['first_in_run', 'repeat'];
+const FRIENDS_SAVED_LISTS = ['yes', 'none'];
+const FRIENDS_RELEASES = ['saved_list', 'fetch', 'timeout', 'offline', 'none'];
+/**
+ * Devices the Friends tab analysis treated as robots: Android emulators, one
+ * test phone model, and Android in the US. `--all-devices` keeps them. The
+ * `boot` query has no such filter.
+ */
+const ROBOT_FILTER = `IFNULL(device_name, '') NOT LIKE 'Google sdk_gphone%'
+    AND IFNULL(device_name, '') != 'OnePlus OnePlus8Pro'
+    AND NOT (platform = 'android' AND IFNULL(country, '') = 'US')`;
 const RELEASES = ['gates', 'authDataCap', 'forceHide', 'none'];
 const APP_STATES = ['active', 'background'];
 const SIGNED_IN = {yes: true, no: false};
@@ -280,6 +316,204 @@ function formatReport({window, exportFound, suppressedGroups, groups}) {
   return lines.join('\n');
 }
 
+// ---- friends ----------------------------------------------------------------
+/**
+ * The Friends tab query, built like the boot one: one SELECT, aggregated inside
+ * BigQuery, one JSON string `{suppressedGroups, groups}` out. The export writes
+ * an open as one DURATION_TRACE row and each metric as its own TRACE_METRIC row
+ * that repeats the open's attributes, so a metric is grouped without a join.
+ */
+function buildFriendsQuery(tables, {allDevices = false} = {}) {
+  const events = tables
+    .map(
+      ({platform, table}) => `  SELECT '${platform}' AS platform, event_type,
+    event_name, app_display_version, custom_attributes, device_name, country,
+    trace_info.metric_info.metric_value AS value
+  FROM \`${PROJECT}.${DATASET}.${table}\`
+  WHERE event_timestamp >= @from AND event_timestamp < @to
+    AND ((event_type = 'DURATION_TRACE' AND event_name = '${FRIENDS_TRACE}')
+      OR (event_type = 'TRACE_METRIC' AND parent_trace_name = '${FRIENDS_TRACE}'))`,
+    )
+    .join('\n  UNION ALL\n');
+
+  const isOpen = "event_type = 'DURATION_TRACE'";
+  const isMetric = name =>
+    `event_type = 'TRACE_METRIC' AND event_name = '${name}'`;
+  const quantile = (name, percent) =>
+    `APPROX_QUANTILES(IF(${isMetric(name)}, value, NULL), 100)[OFFSET(${percent})]`;
+  const oneOf = (key, allowed, other) =>
+    `CASE ${attribute(key)} ${allowed
+      .map(value => `WHEN '${value}' THEN '${value}'`)
+      .join(' ')} ELSE '${other}' END`;
+
+  const columns = [
+    `COUNTIF(${isOpen}) AS opens`,
+    ...FRIENDS_RELEASES.map(
+      release =>
+        `COUNTIF(${isOpen} AND released_by = '${release}') AS released_${release}`,
+    ),
+    `COUNTIF(${isMetric('batch_reads')} AND value > 1) AS batch_reads_many`,
+    ...FRIENDS_METRICS.flatMap(metric => [
+      `COUNTIF(${isMetric(metric)}) AS ${metric}_present`,
+      `${quantile(metric, 50)} AS ${metric}_p50`,
+      `${quantile(metric, 90)} AS ${metric}_p90`,
+    ]),
+  ];
+
+  return `WITH events AS (
+${events}
+),
+kept AS (
+  SELECT * FROM events${allDevices ? '' : `\n  WHERE ${ROBOT_FILTER}`}
+),
+tagged AS (
+  SELECT platform, event_type, event_name, value,
+    IF(REGEXP_CONTAINS(app_display_version, r'${VERSION}'), app_display_version, 'other') AS app_version,
+    ${oneOf('source', FRIENDS_SOURCES, 'other')} AS source,
+    ${oneOf('open', FRIENDS_OPENS, 'other')} AS open_kind,
+    ${oneOf('saved_list', FRIENDS_SAVED_LISTS, 'unknown')} AS saved_list,
+    ${attribute('released_by')} AS released_by
+  FROM kept
+),
+grouped AS (
+  SELECT platform, app_version, source, open_kind, saved_list,
+    ${columns.join(',\n    ')}
+  FROM tagged
+  GROUP BY platform, app_version, source, open_kind, saved_list
+  HAVING opens > 0
+)
+SELECT TO_JSON_STRING(STRUCT(
+  COUNTIF(opens < ${MIN_OPENS}) AS suppressedGroups,
+  ARRAY_AGG(IF(opens >= ${MIN_OPENS}, grouped, NULL) IGNORE NULLS) AS \`groups\`
+)) AS report
+FROM grouped`;
+}
+
+/**
+ * One aggregated row as a group of the friends JSON contract. Every open sends
+ * `batch_reads`, so a group without it means the export no longer looks the way
+ * the query assumes, and that throws instead of reporting every metric missing.
+ */
+function toFriendsGroup(row) {
+  if (!Number(row.batch_reads_present)) {
+    throw new Error(
+      'Unexpected export shape: friends_open traces have no matching batch_reads metric rows.',
+    );
+  }
+  const known = (value, allowed) => (allowed.includes(value) ? value : 'other');
+  return {
+    platform: row.platform,
+    appVersion: new RegExp(VERSION).test(row.app_version)
+      ? row.app_version
+      : 'other',
+    source: known(row.source, FRIENDS_SOURCES),
+    open: known(row.open_kind, FRIENDS_OPENS),
+    savedList: FRIENDS_SAVED_LISTS.includes(row.saved_list)
+      ? row.saved_list
+      : null,
+    opens: Number(row.opens),
+    releasedBy: Object.fromEntries(
+      FRIENDS_RELEASES.map(release => [
+        release,
+        Number(row[`released_${release}`]),
+      ]),
+    ),
+    // Opens that read the batch endpoint more than once.
+    batchReadsMany: Number(row.batch_reads_many),
+    metrics: Object.fromEntries(
+      FRIENDS_METRICS.map(metric => [
+        metric,
+        {
+          p50: numberOrNull(row[`${metric}_p50`]),
+          p90: numberOrNull(row[`${metric}_p90`]),
+          n: Number(row[`${metric}_present`]),
+        },
+      ]),
+    ),
+  };
+}
+
+/** By platform, newest version first, then source, open, saved list. */
+function sortFriendsGroups(groups) {
+  const rank = (list, value) => {
+    const at = list.indexOf(value);
+    return at < 0 ? list.length : at;
+  };
+  return [...groups].sort(
+    (a, b) =>
+      a.platform.localeCompare(b.platform) ||
+      b.appVersion.localeCompare(a.appVersion, 'en', {numeric: true}) ||
+      rank(FRIENDS_SOURCES, a.source) - rank(FRIENDS_SOURCES, b.source) ||
+      rank(FRIENDS_OPENS, a.open) - rank(FRIENDS_OPENS, b.open) ||
+      rank(FRIENDS_SAVED_LISTS, a.savedList) -
+        rank(FRIENDS_SAVED_LISTS, b.savedList) ||
+      b.opens - a.opens,
+  );
+}
+
+/** The friends `--json` document. `result` is null when there is no export. */
+function toFriendsReport(window, result, {allDevices = false} = {}) {
+  return {
+    window,
+    exportFound: result !== null,
+    allDevices,
+    minOpens: MIN_OPENS,
+    suppressedGroups: Number(result?.suppressedGroups ?? 0),
+    groups: sortFriendsGroups((result?.groups ?? []).map(toFriendsGroup)),
+  };
+}
+
+function formatFriendsReport({
+  window,
+  exportFound,
+  allDevices,
+  suppressedGroups,
+  groups,
+}) {
+  const day = iso => iso.slice(0, 10);
+  const lines = [
+    `Friends tab opens, last ${window.days} days (${day(window.from)} to ${day(window.to)})${allDevices ? ', all devices' : ''}`,
+  ];
+  if (!exportFound) {
+    lines.push('No data yet: there is no Performance export to query.');
+    return lines.join('\n');
+  }
+  if (suppressedGroups) {
+    lines.push(
+      `${suppressedGroups} groups under ${MIN_OPENS} opens are not shown.`,
+    );
+  }
+  if (!groups.length) {
+    lines.push(`No group has ${MIN_OPENS} opens in this window.`);
+  }
+  const row = cells =>
+    `    ${cells[0].padEnd(20)}${cells
+      .slice(1)
+      .map(cell => cell.padStart(9))
+      .join('')}`;
+  const text = value => String(value ?? '-');
+  const saved = {yes: 'saved list', none: 'no saved list', null: 'unknown'};
+  let heading;
+  for (const group of groups) {
+    const next = `${group.platform} ${group.appVersion}`;
+    if (next !== heading) {
+      heading = next;
+      lines.push('', heading);
+    }
+    const released = FRIENDS_RELEASES.map(
+      r => `${r} ${group.releasedBy[r]}`,
+    ).join(', ');
+    lines.push(
+      `  ${group.source}, ${group.open}, ${saved[group.savedList]}: ${group.opens} opens, ${group.batchReadsMany} with more than one read (${released})`,
+      row(['ms', 'p50', 'p90', 'opens']),
+      ...Object.entries(group.metrics).map(([name, metric]) =>
+        row([name, text(metric.p50), text(metric.p90), text(metric.n)]),
+      ),
+    );
+  }
+  return lines.join('\n');
+}
+
 // ---- API --------------------------------------------------------------------
 /**
  * A BigQuery request: GET without a body, POST with one. Every failure names
@@ -356,15 +590,18 @@ async function findTables(request, apps, warn = console.error) {
   return tables;
 }
 
-/** Runs the query over `tables` and returns its parsed JSON result. */
-async function runQuery(request, tables, {from, to}) {
+/**
+ * Runs the query over `tables` and returns its parsed JSON result. `build` makes
+ * the SQL from the tables; it is the boot query unless given another.
+ */
+async function runQuery(request, tables, {from, to}, build = buildQuery) {
   const timestamp = (name, value) => ({
     name,
     parameterType: {type: 'TIMESTAMP'},
     parameterValue: {value},
   });
   let body = await request(`${BASE}/queries`, {
-    query: buildQuery(tables),
+    query: build(tables),
     useLegacySql: false,
     parameterMode: 'NAMED',
     queryParameters: [timestamp('from', from), timestamp('to', to)],
@@ -467,6 +704,24 @@ async function bootCommand({days, json}) {
   L(json ? JSON.stringify(report, null, 2) : formatReport(report));
 }
 
+async function friendsCommand({days, json, allDevices}) {
+  const now = Date.now();
+  const window = {
+    days,
+    from: new Date(now - days * DAY_MS).toISOString(),
+    to: new Date(now).toISOString(),
+  };
+  const request = client(await accessToken());
+  const tables = await findTables(request, productionApps());
+  const result = tables.length
+    ? await runQuery(request, tables, window, rows =>
+        buildFriendsQuery(rows, {allDevices}),
+      )
+    : null;
+  const report = toFriendsReport(window, result, {allDevices});
+  L(json ? JSON.stringify(report, null, 2) : formatFriendsReport(report));
+}
+
 // ---- main -------------------------------------------------------------------
 function usage() {
   L(
@@ -481,11 +736,19 @@ function usage() {
 }
 
 function parseArgs(argv) {
-  const opts = {command: null, days: 7, json: false, help: false};
+  const opts = {
+    command: null,
+    days: 7,
+    json: false,
+    allDevices: false,
+    help: false,
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--json') {
       opts.json = true;
+    } else if (arg === '--all-devices') {
+      opts.allDevices = true;
     } else if (arg === '--help' || arg === '-h') {
       opts.help = true;
     } else if (arg === '--days') {
@@ -513,8 +776,15 @@ async function main() {
     usage();
     return;
   }
+  if (opts.command === 'friends') {
+    await friendsCommand(opts);
+    return;
+  }
   if (opts.command !== 'boot') {
     throw new Error(`Unknown command: ${opts.command}`);
+  }
+  if (opts.allDevices) {
+    throw new Error('--all-devices only applies to the friends command');
   }
   await bootCommand(opts);
 }
@@ -522,8 +792,11 @@ async function main() {
 export {
   parseArgs,
   buildQuery,
+  buildFriendsQuery,
   toReport,
+  toFriendsReport,
   formatReport,
+  formatFriendsReport,
   findTables,
   runQuery,
   client,
