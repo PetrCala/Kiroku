@@ -194,6 +194,14 @@ function makeRequestWithSideEffects<
     ...apiCommandParameters,
     appversion: pkg.version,
     apiRequestType,
+
+    // Sent for the same reason a write sends it: kiroku-api leaves this socket
+    // out of the push it makes for the update, so the update reaches this
+    // device only in the response. Without it the push could land first, and
+    // the response then counted as an update already applied
+    // (`OnyxUpdates.apply`). GET routes build their query from their own
+    // fields only, so it never ends up in a URL.
+    pusherSocketID: Pusher.getPusherSocketID(),
   };
 
   // Assemble all the request data we'll be storing
