@@ -7,7 +7,6 @@ import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {ProfileList, UserStatusList} from '@src/types/onyx';
 import type {UserArray} from '@src/types/onyx/OnyxCommon';
-import {hasSyncedThisAppRun, markSyncedThisAppRun} from './sessionSync';
 
 /** Joins the friend ids into the set key; user ids never contain it. */
 const FRIEND_KEY_SEPARATOR = ',';
@@ -18,9 +17,9 @@ type UseFriendsDataReturn = {
   /** Status map for `friendIDs`, read back from `USER_DATA_LIST` (denied/hidden
    *  friends have no entry; the server evicts their status to `null`). */
   userStatusList: UserStatusList;
-  /** Cold-load gate: true while the FIRST live sync of this app run is still
-   *  pending (even when a persisted cache exists; see the freshness note in
-   *  the hook docblock) and for the first-ever load with nothing cached. Never
+  /** Cold-load gate: true only while no friend's status is saved yet and
+   *  this mount's first read is still pending (bounded by
+   *  `TIMING.FRIENDS_COLD_SYNC_TIMEOUT`). A saved list never gates. Never
    *  flips back to true for a background refresh, so a rendered list never
    *  blanks back to placeholders. */
   isLoading: boolean;
@@ -36,14 +35,15 @@ type UseFriendsDataReturn = {
  * request token makes the loading gate latest-wins so a stale refresh can't
  * flip it out of turn.
  *
- * Freshness policy: `USER_DATA_LIST` persists across app restarts, so cache
- * PRESENCE says nothing about cache AGE. The first open of an app run
- * therefore holds `isLoading` until the live fetch settles, bounded by
- * `TIMING.FRIENDS_COLD_SYNC_TIMEOUT` (slow network → fall back to painting
- * the cache) and skipped entirely while offline with a cache (reads are
- * discarded offline, so there is nothing fresh to wait for; the reconnect
- * handler refreshes in place). Every later mount is stale-while-revalidate: a
- * revisit paints instantly from cache while a background refresh lands.
+ * Freshness policy: stale-while-revalidate. `USER_DATA_LIST` persists across
+ * app restarts, so when any friend's status is saved the list paints from it
+ * at once, on the first open of an app run too, and the read refreshes it in
+ * the background. The list keeps its order for the whole visit
+ * (`UserListComponent` freezes it), so fresh statuses landing under the reader
+ * update rows in place instead of reshuffling them. Only with nothing saved
+ * does `isLoading` hold until the read settles, bounded by
+ * `TIMING.FRIENDS_COLD_SYNC_TIMEOUT`. Offline, reads are discarded rather than
+ * queued; the reconnect handler refreshes in place.
  *
  * This replaces the friend list's previous TWO separate fetches (one profile,
  * one status) AND the duplicate `useProfileList` instance, collapsing the
@@ -76,7 +76,7 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
   // a tab switch, so a stay-on-screen reconnect would leave the list stale:
   // mirror the focus-effect body here (same latest-wins token) so going back
   // online refreshes `USER_DATA_LIST` in place without a tab switch.
-  const {isOffline} = useNetwork({
+  useNetwork({
     onReconnect: () => {
       if (friendIDs.length === 0) {
         return;
@@ -84,7 +84,6 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
       const token = ++currentTokenRef.current;
       Profile.fetchUsersData(friendIDs)
         .finally(() => {
-          markSyncedThisAppRun();
           if (token === currentTokenRef.current) {
             setHasResolvedInitial(true);
           }
@@ -108,19 +107,16 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
     }
   }
 
-  const hasCachedData = friendIDs.some(
-    userID => !!userDataList?.[userID]?.profile,
+  // A saved list paints at once, whatever its age; only an empty cache waits
+  // for this mount's first read (or its timeout). Saved means a friend's
+  // status is there, which only this read writes: other screens save friends'
+  // profiles without statuses (Home reads names and avatars only), and a list
+  // painted from those would have nothing to order by.
+  const hasSavedList = friendIDs.some(
+    userID => !!userDataList?.[userID]?.user_status,
   );
-  // The cache is cold when there is nothing in it at all OR when it predates
-  // this app run (persisted snapshot of unknown age). Either way the gate holds
-  // until this mount's fetch settles or times out, except offline with a
-  // cache, where nothing fresh can arrive and stale beats blank.
-  const isColdCache = !hasCachedData || !hasSyncedThisAppRun();
   const isLoading =
-    friendIDs.length > 0 &&
-    isColdCache &&
-    !hasResolvedInitial &&
-    !(hasCachedData && isOffline);
+    friendIDs.length > 0 && !hasSavedList && !hasResolvedInitial;
 
   useFocusEffect(
     React.useCallback(() => {
@@ -133,26 +129,21 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
       }
       const ids = friendKey.split(FRIEND_KEY_SEPARATOR);
       const token = ++currentTokenRef.current;
-      // Bounded wait: if this app run's first live sync is slow, release the
-      // gate after a few seconds and fall back to painting the cached snapshot
-      // (the pre-gate behavior) rather than holding skeletons over data we
-      // already have. The timeout deliberately does NOT mark the run synced;
-      // only a settled fetch does.
-      let timeoutID: ReturnType<typeof setTimeout> | undefined;
-      if (!hasSyncedThisAppRun()) {
-        timeoutID = setTimeout(() => {
-          if (token === currentTokenRef.current) {
-            setHasResolvedInitial(true);
-          }
-        }, CONST.TIMING.FRIENDS_COLD_SYNC_TIMEOUT);
-      }
+      // Bounded wait: with nothing saved, a slow read releases the gate after
+      // a few seconds rather than holding skeletons indefinitely; the rows
+      // fill in when the read lands. Once the gate is open (a saved list, a
+      // revisit), opening it again changes nothing.
+      const timeoutID = setTimeout(() => {
+        if (token === currentTokenRef.current) {
+          setHasResolvedInitial(true);
+        }
+      }, CONST.TIMING.FRIENDS_COLD_SYNC_TIMEOUT);
       Profile.fetchUsersData(ids)
         .finally(() => {
-          // Settling (success OR failure) marks the run synced: a failed fetch
-          // must degrade to the cached list, not re-gate every later mount
-          // while the API is down. Data still self-heals via the on-focus and
-          // reconnect refreshes.
-          markSyncedThisAppRun();
+          // Settling, success or failure, opens the gate: a failed read
+          // degrades to whatever is saved. Data self-heals via the on-focus
+          // and reconnect refreshes.
+          clearTimeout(timeoutID);
           if (token === currentTokenRef.current) {
             setHasResolvedInitial(true);
           }
@@ -161,11 +152,7 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
         // already released in `finally`, so swallow to avoid an unhandled
         // rejection.
         .catch(() => undefined);
-      return () => {
-        if (timeoutID !== undefined) {
-          clearTimeout(timeoutID);
-        }
-      };
+      return () => clearTimeout(timeoutID);
     }, [friendKey]),
   );
 

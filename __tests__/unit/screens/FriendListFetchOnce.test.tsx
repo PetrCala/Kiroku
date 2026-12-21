@@ -15,7 +15,6 @@ import {act, render} from '@testing-library/react-native';
 import React from 'react';
 import {useOnyx} from 'react-native-onyx';
 import FriendListScreen from '@screens/Social/FriendListScreen';
-import {resetSyncedThisAppRunForTests} from '@hooks/useFriendsData/sessionSync';
 import * as Profile from '@userActions/Profile';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {UserData, UserDataList} from '@src/types/onyx';
@@ -105,13 +104,18 @@ let resolveFetch: (value: FetchResult) => void;
 let userDataList: UserDataList | undefined;
 
 const SAVED_LIST = {
-  f1: {profile: {display_name: 'Alice', photo_url: ''}},
-  f2: {profile: {display_name: 'Bob', photo_url: ''}},
+  f1: {
+    profile: {display_name: 'Alice', photo_url: ''},
+    user_status: {last_online: 1},
+  },
+  f2: {
+    profile: {display_name: 'Bob', photo_url: ''},
+    user_status: {last_online: 1},
+  },
 } as unknown as UserDataList;
 
 beforeEach(() => {
   jest.clearAllMocks();
-  resetSyncedThisAppRunForTests();
   mockSearch.onSearch = null;
   mockUserListProps.current = null;
   mockUserData = {friends: {f1: true, f2: true}, blocked: {}};
@@ -135,6 +139,8 @@ describe('FriendListScreen batch reads', () => {
     const screen = render(<FriendListScreen />);
     expect(mockedFetchUsersData).toHaveBeenCalledTimes(1);
     expect(mockedFetchUsersData).toHaveBeenCalledWith(['f1', 'f2']);
+    // The saved list paints at once while the read runs.
+    expect(mockUserListProps.current?.isLoading).toBe(false);
 
     // The response lands in Onyx and the first-open gate releases.
     userDataList = {...SAVED_LIST};
@@ -173,5 +179,25 @@ describe('FriendListScreen batch reads', () => {
 
     expect(mockedFetchUsersData).toHaveBeenCalledTimes(2);
     expect(mockedFetchUsersData).toHaveBeenLastCalledWith(['f1', 'f2', 'f3']);
+  });
+});
+
+describe('FriendListScreen search', () => {
+  it('shows the live list when the search is empty', () => {
+    const screen = render(<FriendListScreen />);
+
+    // The search box runs an empty search on mount. Its result must not pin
+    // the list to the friends known at that moment.
+    act(() => mockSearch.onSearch?.(''));
+    expect(mockUserListProps.current?.userSubset).toEqual(['f1', 'f2']);
+
+    mockUserData = {friends: {f1: true, f2: true, f3: true}, blocked: {}};
+    screen.rerender(<FriendListScreen />);
+    expect(mockUserListProps.current?.userSubset).toEqual(['f1', 'f2', 'f3']);
+
+    act(() => mockSearch.onSearch?.('Bo'));
+    expect(mockUserListProps.current?.userSubset).toEqual(['f2']);
+    act(() => mockSearch.onSearch?.(''));
+    expect(mockUserListProps.current?.userSubset).toEqual(['f1', 'f2', 'f3']);
   });
 });
