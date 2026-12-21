@@ -129,6 +129,15 @@ function useFriendsData(friendIDs: UserArray): UseFriendsDataReturn {
     !hasSavedList &&
     !hasResolvedInitial &&
     !(isOffline && hasSavedProfile);
+  // Latch: once the list has painted friends on this mount, the gate stays
+  // open. Without it, saved profiles painted offline would blank back to
+  // skeletons the moment the device comes online with the read still pending.
+  // Set during render (React's pattern for state that follows props), so no
+  // frame shows the gate closing again. An empty set never latches: see the
+  // focus effect below.
+  if (friendIDs.length > 0 && !isLoading && !hasResolvedInitial) {
+    setHasResolvedInitial(true);
+  }
 
   useFocusEffect(
     React.useCallback(() => {
