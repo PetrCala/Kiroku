@@ -4,12 +4,13 @@
 /**
  * Coverage for useFriendsData's cold-load gate and its batch reads.
  *
- * A saved list (any friend's profile in `USER_DATA_LIST`) paints at once, on
+ * A saved list (any friend's status in `USER_DATA_LIST`) paints at once, on
  * the first open of an app run too, and the read refreshes it in the
- * background; the list component keeps the order still meanwhile. Only with
- * nothing saved does the gate hold skeletons, until the first read settles or
- * a bounded wait runs out. Each open reads once, whatever the caller's array
- * identity does.
+ * background; the list component keeps the order still meanwhile. Offline,
+ * saved profiles alone paint too. Only with nothing saved does the gate hold
+ * skeletons, until the first read settles or a bounded wait runs out, and once
+ * the list has painted the gate never closes again. Each open reads once,
+ * whatever the caller's array identity does.
  */
 import {act, renderHook} from '@testing-library/react-native';
 import {useOnyx} from 'react-native-onyx';
@@ -198,6 +199,22 @@ describe('useFriendsData cold-load gate', () => {
     expect(result.current.isLoading).toBe(false);
     expect(result.current.profileList.f1).toBeDefined();
     expect(result.current.userStatusList).toEqual({});
+  });
+
+  it('keeps saved profiles painted offline on screen when the device comes online', () => {
+    mockIsOffline = true;
+    setOnyx({
+      f1: {profile: {display_name: 'Friend One', photo_url: ''}},
+    } as unknown as UserDataList);
+    const {result, rerender} = renderHook(() => useFriendsData(FRIENDS));
+    expect(result.current.isLoading).toBe(false);
+
+    // Back online with the read still pending: the rows must not blank back
+    // to skeletons.
+    mockIsOffline = false;
+    rerender({});
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.profileList.f1).toBeDefined();
   });
 
   it('holds skeletons offline with nothing saved until the read settles', async () => {
