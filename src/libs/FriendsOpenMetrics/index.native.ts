@@ -128,6 +128,11 @@ const friendsOpenMetrics: FriendsOpenMetrics = {
           open.requestEndAt.push(at);
           break;
         case 'avatars_loaded':
+          // Avatars are timed from the rows, so they can't finish an open that
+          // has none yet.
+          if (open.rowsAt === undefined) {
+            break;
+          }
           open.avatarsAt ??= at;
           finish();
           break;
@@ -146,6 +151,10 @@ const friendsOpenMetrics: FriendsOpenMetrics = {
         const given = Object.fromEntries(
           Object.entries(details).filter(([, value]) => value !== undefined),
         );
+        // What released the list is the first thing that did.
+        if (active.details.released_by) {
+          delete given.released_by;
+        }
         active.details = {...active.details, ...given};
       }
     } catch {
