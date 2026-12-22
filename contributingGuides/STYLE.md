@@ -7,6 +7,7 @@ The linter is the main reference: [`eslint.config.mjs`](../eslint.config.mjs) bu
 - **`bun fmt`** formats everything, with the options in `.prettierrc.js`. Run `bun fmt <files>` on what you change (needs Bun 1.5.0 or later).
 - **ESLint:** `npm run lint-changed` checks committed changes against `master`. Older violations are grandfathered in `eslint.seatbelt.tsv`.
 - **TypeScript** runs in strict mode. Run `bun run typecheck` (needs Bun 1.5.0 or later). CI runs the same script.
+- **Unit tests** run on Bun (1.5.0 or later): `bun run test` for the suite, `bun test <file>` for one file. Don't run plain `bun test` over several files; they leak into each other without the flag the script sets. The setup is in `bunfig.toml` and `jest/bun/`, and `npm run test:jest` still runs the suite on Jest.
 - **React Compiler:** new components and hooks must compile. See [`REACT_COMPILER.md`](REACT_COMPILER.md).
 
 ## TypeScript

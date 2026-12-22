@@ -120,7 +120,7 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 10; i++) {
     // eslint-disable-next-line no-await-in-loop
     await new Promise<void>(resolve => {
-      setTimeout(resolve, 0);
+      setTimeout(resolve, 1);
     });
   }
 }
