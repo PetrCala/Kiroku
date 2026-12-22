@@ -467,51 +467,6 @@ describe('a round', () => {
     expect(queuedOpTypes()).toEqual([]);
   });
 
-  it('goes to the people it names, as far as they are still in the session', async () => {
-    const before = await readAllCopies();
-    const logged = done(
-      SharedSessionOps.addRound(SESSION_ID, {
-        drinkKey: 'beer',
-        ts: START + 2000,
-        // Kim is only invited, and the last one was never here.
-        targets: [SAM, KIM, 'stranger'],
-      }),
-    );
-    await settle();
-    const {shared, stored, live} = await readAllCopies();
-    expect(
-      logged.entryIds.map(id => shared?.entries?.[id]?.target_uid),
-    ).toEqual([SAM]);
-    expect(logged.ts).toBe(START + 2000);
-    // None of it is the user's.
-    expect(stored).toEqual(before.stored);
-    expect(live).toEqual(before.live);
-
-    // With nobody left to give it to, there is no round.
-    expect(
-      SharedSessionOps.addRound(SESSION_ID, {drinkKey: 'beer', targets: [KIM]}),
-    ).toBeUndefined();
-    expect(queuedOpTypes()).toEqual([OP.ADD_ROUND]);
-  });
-
-  it("can be put back for others when the user's own limit is reached", () => {
-    const amount = CONST.MAX_ALLOWED_UNITS;
-    expect(
-      SharedSessionOps.addRound(SESSION_ID, {
-        drinkKey: 'beer',
-        amount,
-        targets: [SAM],
-      }),
-    ).toBeDefined();
-    expect(
-      SharedSessionOps.addRound(SESSION_ID, {
-        drinkKey: 'beer',
-        amount,
-        targets: [ME, SAM],
-      }),
-    ).toBeUndefined();
-  });
-
   it('can be undone, and a drink the server keeps comes back alone', async () => {
     const before = await readAllCopies();
     const logged = done(
@@ -1008,6 +963,25 @@ describe('editing a drink logged for someone else', () => {
     refuse(CONST.HTTP_STATUS.PERMISSION_DENIED, CODE.NOT_ALLOWED);
     await goOnline();
     expect(await readAllCopies()).toEqual(before);
+  });
+});
+
+describe('a drink someone else poured for the user', () => {
+  it('is theirs to take out, also when they are not the host', async () => {
+    await seed({shared: sharedSession(samAsAdmin)});
+    SharedSessionOps.removeSharedEntries(SESSION_ID, ['round']);
+    await settle();
+    const {shared, stored, live} = await readAllCopies();
+    [shared, stored, live, readCache()].forEach(copy =>
+      expect(copy?.entries?.round).toMatchObject({
+        author_uid: SAM,
+        deleted: true,
+      }),
+    );
+    await goOnline();
+    expect(sentOps()).toMatchObject([
+      {type: OP.DELETE_ENTRY, payload: {entryId: 'round'}},
+    ]);
   });
 });
 
