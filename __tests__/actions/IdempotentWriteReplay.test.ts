@@ -173,7 +173,8 @@ function sentKeys(): unknown[] {
  */
 async function restartWith(persisted: Request[]): Promise<void> {
   SequentialQueue.resetQueue();
-  await Onyx.set(ONYXKEYS.PERSISTED_REQUESTS, []);
+  // Also forgets the request being sent, which a new process would not know.
+  await PersistedRequests.clear();
   await Onyx.set(ONYXKEYS.PERSISTED_REQUESTS, persisted);
   await settle();
 }
@@ -220,6 +221,8 @@ beforeEach(async () => {
   mockXhr.mockReset();
   mockXhr.mockImplementation(() => okResponse());
   SequentialQueue.resetQueue();
+  // Also drops a request a test left without an answer.
+  await PersistedRequests.clear();
   await Onyx.clear();
   // Resolve NetworkStore readiness (it waits for SESSION + CREDENTIALS).
   await Onyx.multiSet({
@@ -325,5 +328,66 @@ describe('Idempotency keys on queued writes (real write pipeline)', () => {
 
     expect(new Set(sentKeys()).size).toBe(1);
     expect(server.applications).toBe(1);
+  });
+});
+
+describe('A write in flight when the app is killed (real write pipeline)', () => {
+  /** What storage holds: all a killed app has to start again from. */
+  async function readDisk(): Promise<Request[]> {
+    return (await readOnyx<Request[]>(ONYXKEYS.PERSISTED_REQUESTS)) ?? [];
+  }
+
+  function keysOf(requests: Request[]): unknown[] {
+    return requests.map(request => request.data?.idempotencyKey);
+  }
+
+  /** A drink's write reaches the server and no answer has come yet. */
+  async function sendDrinkWithoutAnswer(): Promise<void> {
+    await setNetwork(false);
+    mockXhr.mockImplementation(() => new Promise(() => {}));
+    writeSession('sess-drink');
+    await settle();
+    expect(mockXhr).toHaveBeenCalledTimes(1);
+  }
+
+  /** What `useAddDrinks` queues right after a drink, when location is on. */
+  async function captureLocation(): Promise<void> {
+    API.write(WRITE_COMMANDS.CAPTURE_SESSION_LOCATION, {
+      sessionId: 'sess-drink',
+      timestamp: 1,
+      location: {latitude: 50, longitude: 14, capturedAt: 1},
+    });
+    await settle();
+  }
+
+  it('stays stored when another write is queued behind it', async () => {
+    await sendDrinkWithoutAnswer();
+    await captureLocation();
+
+    expect((await readDisk()).map(request => request.command)).toEqual([
+      WRITE_COMMANDS.UPDATE_SESSION,
+      WRITE_COMMANDS.CAPTURE_SESSION_LOCATION,
+    ]);
+  });
+
+  it('is sent again after the restart, first and with its original key', async () => {
+    await sendDrinkWithoutAnswer();
+    await captureLocation();
+    const disk = await readDisk();
+
+    mockXhr.mockReset();
+    mockXhr.mockImplementation(() => okResponse());
+    await setNetwork(true);
+    await restartWith(disk);
+    await setNetwork(false);
+    await waitFor(() => PersistedRequests.getAll().length === 0);
+    await settle();
+
+    expect(mockXhr.mock.calls.map(([command]: [string]) => command)).toEqual([
+      WRITE_COMMANDS.UPDATE_SESSION,
+      WRITE_COMMANDS.CAPTURE_SESSION_LOCATION,
+    ]);
+    expect(sentKeys()).toEqual(keysOf(disk));
+    expect(await readDisk()).toEqual([]);
   });
 });

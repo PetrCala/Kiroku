@@ -10,6 +10,7 @@
  */
 import Onyx from 'react-native-onyx';
 import type {OnyxUpdate} from 'react-native-onyx';
+import HttpsError from '@libs/Errors/HttpsError';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import {WRITE_COMMANDS} from '@libs/API/types';
 import * as PersistedRequests from '@userActions/PersistedRequests';
@@ -113,6 +114,20 @@ async function waitFor(
   }
 }
 
+/** The key `marker` writes to, which tells that a rollback ran. */
+function readLoadingApp(): Promise<boolean | undefined> {
+  return new Promise(resolve => {
+    // eslint-disable-next-line rulesdir/no-onyx-connect, rulesdir/prefer-onyx-connect-in-libs -- test-only Onyx read; useOnyx() requires a React render this node test doesn't have
+    const connection = Onyx.connect({
+      key: ONYXKEYS.IS_LOADING_APP,
+      callback: value => {
+        Onyx.disconnect(connection);
+        resolve(value);
+      },
+    });
+  });
+}
+
 async function setNetwork(isOffline: boolean): Promise<void> {
   await Onyx.merge(ONYXKEYS.NETWORK, {isOffline});
   await settle();
@@ -148,6 +163,8 @@ beforeEach(async () => {
   mockXhr.mockReset();
   mockXhr.mockImplementation(() => okResponse());
   SequentialQueue.resetQueue();
+  // Also drops a request a test left without an answer.
+  await PersistedRequests.clear();
   await Onyx.clear();
   // Resolve NetworkStore readiness (it waits for SESSION + CREDENTIALS).
   await Onyx.multiSet({
@@ -275,5 +292,74 @@ describe('Session ops (real write pipeline)', () => {
     await settle();
 
     expect(queuedOps()).toHaveLength(2);
+  });
+});
+
+describe('Session ops in flight when the app is killed', () => {
+  /** What storage holds: all a killed app has to start again from. */
+  function readDisk(): Promise<OnyxRequest[]> {
+    return new Promise(resolve => {
+      // eslint-disable-next-line rulesdir/no-onyx-connect, rulesdir/prefer-onyx-connect-in-libs -- test-only Onyx read; useOnyx() requires a React render this node test doesn't have
+      const connection = Onyx.connect({
+        key: ONYXKEYS.PERSISTED_REQUESTS,
+        callback: value => {
+          Onyx.disconnect(connection);
+          resolve(value ?? []);
+        },
+      });
+    });
+  }
+
+  /**
+   * One drink is logged and its op gets no answer, another is logged behind
+   * it, and the app is killed. Returns the two op ids.
+   */
+  async function killWithOneOpInFlight(): Promise<unknown[]> {
+    await setNetwork(false);
+    mockXhr.mockImplementation(() => new Promise(() => {}));
+    const first = editEntry({entryId: 'e1', count: 1}, marker(1));
+    await settle();
+    const second = editEntry({entryId: 'e2', count: 1});
+    await settle();
+    expect(sentOps()).toHaveLength(1);
+    const disk = await readDisk();
+
+    // The next launch: nothing in memory, only what storage holds.
+    mockXhr.mockReset();
+    mockXhr.mockImplementation(() => okResponse());
+    await setNetwork(true);
+    SequentialQueue.resetQueue();
+    await PersistedRequests.clear();
+    await Onyx.set(ONYXKEYS.PERSISTED_REQUESTS, disk);
+    await settle();
+    return [first, second];
+  }
+
+  async function sendQueue(): Promise<void> {
+    await setNetwork(false);
+    await waitFor(() => PersistedRequests.getAll().length === 0);
+    await settle();
+  }
+
+  it('sends it again first, under the same op id', async () => {
+    const opIds = await killWithOneOpInFlight();
+
+    await sendQueue();
+
+    expect(sentOps().map(op => op.opId)).toEqual(opIds);
+    expect(sentOps().map(op => op.idempotencyKey)).toEqual(opIds);
+    expect(await readDisk()).toEqual([]);
+  });
+
+  it('still rolls it back when the server refuses it after the restart', async () => {
+    await killWithOneOpInFlight();
+    mockXhr.mockImplementationOnce(() =>
+      Promise.reject(new HttpsError({message: 'refused', status: '422'})),
+    );
+
+    await sendQueue();
+
+    expect(await readLoadingApp()).toBe(true);
+    expect(sentOps()).toHaveLength(2);
   });
 });
