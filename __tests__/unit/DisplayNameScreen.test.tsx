@@ -125,11 +125,8 @@ const mockedWrite = jest.mocked(API.write);
 
 const ERROR = 'pickUsernameScreen.error.generic';
 
-async function submit() {
-  // The screen reads neither of its navigation props.
-  const Screen = DisplayNameScreen as React.ComponentType;
-  render(<Screen />);
-  fireEvent.press(screen.getByText('submit'));
+/** Let the promise chains run out. */
+async function settle() {
   await act(async () => {
     for (let i = 0; i < 20; i++) {
       // eslint-disable-next-line no-await-in-loop
@@ -138,6 +135,14 @@ async function submit() {
       });
     }
   });
+}
+
+async function submit() {
+  // The screen reads neither of its navigation props.
+  const Screen = DisplayNameScreen as React.ComponentType;
+  render(<Screen />);
+  fireEvent.press(screen.getByText('submit'));
+  await settle();
 }
 
 /** The commands handed to the persisted queue. */
@@ -179,6 +184,23 @@ describe('picking a username during onboarding', () => {
     expect(queued()).not.toContain(WRITE_COMMANDS.SET_USERNAME);
     expect(queued()).toContain(WRITE_COMMANDS.COMPLETE_ONBOARDING);
     expect(Navigation.dismissModal).toHaveBeenCalled();
+  });
+
+  it('queues the name and carries on when the server never answers', async () => {
+    jest.useFakeTimers({doNotFake: ['nextTick']});
+    mockedRequest.mockReturnValue(new Promise(() => {}));
+
+    await submit();
+    expect(Navigation.dismissModal).not.toHaveBeenCalled();
+
+    await act(async () => {
+      jest.advanceTimersByTime(10 * 1000);
+    });
+    await settle();
+
+    expect(queued()).toContain(WRITE_COMMANDS.SET_USERNAME);
+    expect(Navigation.dismissModal).toHaveBeenCalled();
+    jest.useRealTimers();
   });
 
   it.each(['500', '429', undefined])(
