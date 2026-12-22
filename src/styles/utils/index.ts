@@ -1,6 +1,4 @@
-import {StyleSheet} from 'react-native';
 import type {
-  Animated,
   ColorValue,
   DimensionValue,
   ImageStyle,
@@ -28,23 +26,18 @@ import {
 } from '@libs/SessionColorPalettes';
 import {defaultStyles} from '..';
 import type {ThemeStyles} from '..';
-import containerComposeStyles from './containerComposeStyles';
 import FontUtils from './FontUtils';
 import createModalStyleUtils from './generators/ModalStyleUtils';
-import getContextMenuItemStyles from './getContextMenuItemStyles';
 import getNavigationModalCardStyle from './getNavigationModalCardStyles';
 import getSignInBgStyles from './getSignInBgStyles';
-import {compactContentContainerStyles} from './optionRowStyles';
 import getCardStyles from './cardStyles';
 import createTooltipStyleUtils from './generators/TooltipStyleUtils';
-import positioning from './positioning';
 import type {
   AllStyles,
   AvatarSize,
   AvatarSizeName,
   AvatarSizeValue,
   AvatarStyle,
-  ButtonSizeValue,
   ButtonStateName,
   ParsableStyle,
   TextColorStyle,
@@ -298,97 +291,11 @@ function getSafeAreaPadding(
 }
 
 /**
- * Takes safe area insets and returns margin to use for a View
- */
-function getSafeAreaMargins(insets?: EdgeInsets): ViewStyle {
-  return {marginBottom: (insets?.bottom ?? 0) * variables.safeInsertPercentage};
-}
-
-// NOTE: asserting some web style properties to a valid type, because it isn't possible to augment them.
-function getZoomSizingStyle(
-  isZoomed: boolean,
-  imgWidth: number,
-  imgHeight: number,
-  zoomScale: number,
-  containerHeight: number,
-  containerWidth: number,
-  isLoading: boolean,
-): ViewStyle | undefined {
-  // Hide image until finished loading to prevent showing preview with wrong dimensions
-  if (isLoading || imgWidth === 0 || imgHeight === 0) {
-    return undefined;
-  }
-  const top = `${Math.max(
-    (containerHeight - imgHeight) / 2,
-    0,
-  )}px` as DimensionValue;
-  const left = `${Math.max(
-    (containerWidth - imgWidth) / 2,
-    0,
-  )}px` as DimensionValue;
-
-  // Return different size and offset style based on zoomScale and isZoom.
-  if (isZoomed) {
-    // When both width and height are smaller than container(modal) size, set the height by multiplying zoomScale if it is zoomed in.
-    if (zoomScale >= 1) {
-      return {
-        height: `${imgHeight * zoomScale}px` as DimensionValue,
-        width: `${imgWidth * zoomScale}px` as DimensionValue,
-      };
-    }
-
-    // If image height and width are bigger than container size, display image with original size because original size is bigger and position absolute.
-    return {
-      height: `${imgHeight}px` as DimensionValue,
-      width: `${imgWidth}px` as DimensionValue,
-      top,
-      left,
-    };
-  }
-
-  // If image is not zoomed in and image size is smaller than container size, display with original size based on offset and position absolute.
-  if (zoomScale > 1) {
-    return {
-      height: `${imgHeight}px` as DimensionValue,
-      width: `${imgWidth}px` as DimensionValue,
-      top,
-      left,
-    };
-  }
-
-  // If image is bigger than container size, display full image in the screen with scaled size (fit by container size) and position absolute.
-  // top, left offset should be different when displaying long or wide image.
-  const scaledTop = `${Math.max(
-    (containerHeight - imgHeight * zoomScale) / 2,
-    0,
-  )}px` as DimensionValue;
-  const scaledLeft = `${Math.max(
-    (containerWidth - imgWidth * zoomScale) / 2,
-    0,
-  )}px` as DimensionValue;
-  return {
-    height: `${imgHeight * zoomScale}px` as DimensionValue,
-    width: `${imgWidth * zoomScale}px` as DimensionValue,
-    top: scaledTop,
-    left: scaledLeft,
-  };
-}
-
-/**
  * Returns auto grow text input style
  */
 function getWidthStyle(width: number): ViewStyle & ImageStyle {
   return {
     width,
-  };
-}
-
-/**
- * Returns a style with border radius set to the specified number
- */
-function getBorderRadiusStyle(borderRadius: number): ViewStyle & ImageStyle {
-  return {
-    borderRadius,
   };
 }
 
@@ -685,22 +592,6 @@ function getButtonStyleWithIcon(
 }
 
 /**
- * Returns the font size for the HTML code tag renderer.
- */
-function getCodeFontSize(isInsideH1: boolean) {
-  return isInsideH1 ? 15 : 13;
-}
-
-function getPaymentMethodMenuWidth(isSmallScreenWidth: boolean): ViewStyle {
-  const margin = 20;
-  return {
-    width: !isSmallScreenWidth
-      ? variables.sideBarWidth - margin * 2
-      : undefined,
-  };
-}
-
-/**
  * Parse styleParam and return Styles array
  */
 function parseStyleAsArray<T extends AllStyles>(styleParam: T | T[]): T[] {
@@ -747,17 +638,6 @@ function getPaddingRight(paddingRight: number): ViewStyle {
 }
 
 /**
- * Checks to see if the iOS device has safe areas or not
- */
-function hasSafeAreas(windowWidth: number, windowHeight: number): boolean {
-  const heightsIphonesWithNotches = [812, 896, 844, 926];
-  return (
-    heightsIphonesWithNotches.includes(windowHeight) ||
-    heightsIphonesWithNotches.includes(windowWidth)
-  );
-}
-
-/**
  * Get height as style
  */
 function getHeight(height: number): ViewStyle {
@@ -775,33 +655,6 @@ function getMinimumHeight(minHeight: number): ViewStyle {
   };
 }
 
-/**
- * Get minimum width as style
- */
-function getMinimumWidth(minWidth: number): ViewStyle {
-  return {
-    minWidth,
-  };
-}
-
-/**
- * Get maximum height as style
- */
-function getMaximumHeight(maxHeight: number): ViewStyle {
-  return {
-    maxHeight,
-  };
-}
-
-/**
- * Get maximum width as style
- */
-function getMaximumWidth(maxWidth: number): ViewStyle {
-  return {
-    maxWidth,
-  };
-}
-
 /** * Return a style for a displayable QR code */
 function getQrCodeSizeStyle(
   isSmallScreenWidth: boolean,
@@ -816,17 +669,6 @@ function getQrCodeSizeStyle(
   return {
     width: size,
     height: size,
-  };
-}
-
-/**
- * Return style for opacity animation.
- */
-function fade(
-  fadeAnimation: Animated.Value,
-): Animated.WithAnimatedValue<ViewStyle> {
-  return {
-    opacity: fadeAnimation,
   };
 }
 
@@ -923,60 +765,6 @@ function getDirectionStyle(
 }
 
 /**
- * Returns a style object with display flex or none basing on the condition value.
- */
-function displayIfTrue(condition: boolean): ViewStyle {
-  return {display: condition ? 'flex' : 'none'};
-}
-
-/**
- * Returns padding vertical based on number of lines
- */
-function getComposeTextAreaPadding(
-  numberOfLines: number,
-  isComposerFullSize: boolean,
-): TextStyle {
-  let paddingValue = 5;
-  // Issue #26222: If isComposerFullSize paddingValue will always be 5 to prevent padding jumps when adding multiple lines.
-  if (!isComposerFullSize) {
-    if (numberOfLines === 1) {
-      paddingValue = 9;
-    }
-    // In case numberOfLines = 3, there will be a Expand Icon appearing at the top left, so it has to be recalculated so that the textArea can be full height
-    else if (numberOfLines === 3) {
-      paddingValue = 8;
-    }
-  }
-  return {
-    paddingTop: paddingValue,
-    paddingBottom: paddingValue,
-  };
-}
-
-/**
- * Returns style object for the mobile on WEB
- */
-function getOuterModalStyle(
-  windowHeight: number,
-  viewportOffsetTop: number,
-): ViewStyle {
-  return {maxHeight: windowHeight, marginTop: viewportOffsetTop};
-  // Original functionality
-  //   return Browser.isMobile()
-  //     ? {maxHeight: windowHeight, marginTop: viewportOffsetTop}
-  //     : {};
-}
-
-/**
- * Returns style object for flexWrap depending on the screen size
- */
-function getWrappingStyle(isExtraSmallScreenWidth: boolean): ViewStyle {
-  return {
-    flexWrap: isExtraSmallScreenWidth ? 'wrap' : 'nowrap',
-  };
-}
-
-/**
  * Returns the text container styles for menu items depending on if the menu item container a small avatar
  */
 function getMenuItemTextContainerStyle(
@@ -1009,146 +797,8 @@ function getCheckboxPressableStyle(borderRadius = 6): ViewStyle {
   };
 }
 
-/**
- * Returns style object for the dropbutton height
- */
-function getDropDownButtonHeight(buttonSize: ButtonSizeValue): ViewStyle {
-  if (buttonSize === CONST.DROPDOWN_BUTTON_SIZE.LARGE) {
-    return {
-      height: variables.componentSizeLarge,
-    };
-  }
-  return {
-    height: variables.componentSizeNormal,
-  };
-}
-
-/**
- * Returns fitting fontSize and lineHeight values in order to prevent large amounts from being cut off on small screen widths.
- */
-function getAmountFontSizeAndLineHeight(
-  isSmallScreenWidth: boolean,
-  windowWidth: number,
-  displayAmountLength: number,
-  numberOfParticipant: number,
-): TextStyle {
-  let toSubtract = 0;
-  const baseFontSize = variables.fontSizeXLarge;
-  const baseLineHeight = variables.lineHeightXXLarge;
-
-  const numberOfAvatar = numberOfParticipant < 4 ? numberOfParticipant : 4;
-  const differentWithMaxLength = 17 - displayAmountLength;
-
-  // with a window width is more than 420px the maximum amount will not be cut off with the maximum avatar displays
-  if (isSmallScreenWidth && windowWidth < 420) {
-    // Based on width Difference we can see the max length of amount can be displayed with the number of avatars.
-    // From there we can calculate subtract in accordance with the number of avatar and the length of amount text
-    const widthDifference = 420 - windowWidth;
-    switch (true) {
-      // It is very rare for native devices to have a width smaller than 350px so add a constant subtract here
-      case widthDifference > 70:
-        toSubtract = 11;
-        break;
-      case widthDifference > 60:
-        if (18 - numberOfAvatar * 2 < displayAmountLength) {
-          toSubtract = numberOfAvatar * 2 - differentWithMaxLength;
-        }
-        break;
-      case widthDifference > 50:
-        if (19 - numberOfAvatar * 2 < displayAmountLength) {
-          toSubtract = (numberOfAvatar - 1) * 2 + 1 - differentWithMaxLength;
-        }
-        break;
-      case widthDifference > 40:
-        if (20 - numberOfAvatar * 2 < displayAmountLength) {
-          toSubtract = (numberOfAvatar - 1) * 2 - differentWithMaxLength;
-        }
-        break;
-      case widthDifference > 30:
-        if (21 - numberOfAvatar * 2 < displayAmountLength) {
-          toSubtract = (numberOfAvatar - 1) * 2 - 1 - differentWithMaxLength;
-        }
-        break;
-      case widthDifference > 20:
-        if (22 - numberOfAvatar * 2 < displayAmountLength) {
-          toSubtract = (numberOfAvatar - 2) * 2 - differentWithMaxLength;
-        }
-        break;
-      default:
-        if (displayAmountLength + numberOfAvatar === 21) {
-          toSubtract = 3;
-        }
-        break;
-    }
-  }
-
-  return {
-    fontSize: baseFontSize - toSubtract,
-    lineHeight: baseLineHeight - toSubtract,
-  };
-}
-
-/**
- * Get transparent color by setting alpha value 0 of the passed hex(#xxxxxx) color code
- */
-function getTransparentColor(color: string) {
-  return `${color}00`;
-}
-
-function getOpacityStyle(opacity: number) {
-  return {opacity};
-}
-
-function getMultiGestureCanvasContainerStyle(canvasWidth: number): ViewStyle {
-  return {
-    width: canvasWidth,
-    overflow: 'hidden',
-  };
-}
-
-function percentage(percentageValue: number, totalValue: number) {
-  return (totalValue / 100) * percentageValue;
-}
-
-/**
- * Calculates the width in px of characters from 0 to 9 and '.'
- */
-function getCharacterWidth(character: string) {
-  const defaultWidth = 8;
-  if (character === '.') {
-    return percentage(25, defaultWidth);
-  }
-  const number = +character;
-
-  // The digit '1' is 62.5% smaller than the default width
-  if (number === 1) {
-    return percentage(62.5, defaultWidth);
-  }
-  if (number >= 2 && number <= 5) {
-    return defaultWidth;
-  }
-  if (number === 7) {
-    return percentage(87.5, defaultWidth);
-  }
-  if ((number >= 6 && number <= 9) || number === 0) {
-    return percentage(112.5, defaultWidth);
-  }
-  return defaultWidth;
-}
-
-function getAmountWidth(amount: string): number {
-  let width = 0;
-  for (let i = 0; i < amount.length; i++) {
-    width += getCharacterWidth(amount.charAt(i));
-  }
-  return width;
-}
-
 const staticStyleUtils = {
-  positioning,
   combineStyles,
-  displayIfTrue,
-  getAmountFontSizeAndLineHeight,
   getAvatarBorderRadius,
   getAvatarBorderStyle,
   getAvatarBorderWidth,
@@ -1162,54 +812,34 @@ const staticStyleUtils = {
   getPaddingLeft,
   getPaddingRight,
   getQrCodeSizeStyle,
-  hasSafeAreas,
   getHeight,
   getMinimumHeight,
-  getMinimumWidth,
-  getMaximumHeight,
-  getMaximumWidth,
-  fade,
   getHorizontalStackedAvatarBorderStyle,
   getHorizontalStackedAvatarStyle,
   getHorizontalStackedOverlayAvatarStyle,
   getBackgroundColorAndFill,
   getBorderColorStyle,
   getCheckboxPressableStyle,
-  getComposeTextAreaPadding,
   getColorStyle,
   getDirectionStyle,
-  getDropDownButtonHeight,
-  getCodeFontSize,
   getFontSizeStyle,
   getLineHeightStyle,
   getMenuItemTextContainerStyle,
   getModalPaddingStyles,
-  getOuterModalStyle,
-  getPaymentMethodMenuWidth,
-  getSafeAreaMargins,
   getSafeAreaPadding,
   getSignUpSafeAreaPadding,
   getSignUpLogoWidthStyle,
   getTextColorStyle,
-  getTransparentColor,
   getColorPickerThumbStyle,
   getWidthAndHeightStyle,
   getWidthStyle,
-  getWrappingStyle,
-  getZoomSizingStyle,
-  parseStyleAsArray,
   parseStyleFromFunction,
   // getFileExtensionColorCode,
   getNavigationModalCardStyle,
   getCardStyles,
-  getOpacityStyle,
-  getMultiGestureCanvasContainerStyle,
   getSignInBgStyles,
   getIconWidthAndHeightStyle,
   getButtonStyleWithIcon,
-  getCharacterWidth,
-  getBorderRadiusStyle,
-  getAmountWidth,
 };
 
 // How far a calendar tile's fill is pulled toward the text color for its 1px
@@ -1244,41 +874,6 @@ const createStyleUtils = (theme: ThemeColors, styles: ThemeStyles) => ({
   ...staticStyleUtils,
   ...createModalStyleUtils({theme, styles}),
   ...createTooltipStyleUtils({theme, styles}),
-
-  getCompactContentContainerStyles: () => compactContentContainerStyles(styles),
-  getContextMenuItemStyles: (windowWidth?: number) =>
-    getContextMenuItemStyles(styles, windowWidth),
-  getContainerComposeStyles: () => containerComposeStyles(styles),
-
-  /**
-   * Gets styles for AutoCompleteSuggestion row
-   */
-  getAutoCompleteSuggestionItemStyle: (
-    highlightedEmojiIndex: number,
-    rowHeight: number,
-    isHovered: boolean,
-    currentEmojiIndex: number,
-  ): ViewStyle[] => {
-    let backgroundColor;
-
-    if (currentEmojiIndex === highlightedEmojiIndex) {
-      backgroundColor = theme.activeComponentBG;
-    } else if (isHovered) {
-      backgroundColor = theme.hoverComponentBG;
-    }
-
-    return [
-      {
-        height: rowHeight,
-        justifyContent: 'center',
-      },
-      backgroundColor
-        ? {
-            backgroundColor,
-          }
-        : {},
-    ];
-  },
 
   /**
    * Returns auto grow height text input style
@@ -1573,42 +1168,6 @@ const createStyleUtils = (theme: ThemeColors, styles: ThemeStyles) => ({
   }),
 
   /**
-   * Returns link styles based on whether the link is disabled or not
-   */
-  getDisabledLinkStyles: (isDisabled = false): TextStyle => {
-    const disabledLinkStyles = {
-      color: theme.textSupporting,
-      ...styles.cursorDisabled,
-    };
-
-    return {
-      ...styles.link,
-      ...(isDisabled ? disabledLinkStyles : {}),
-    };
-  },
-
-  /**
-   * Get the style for the AM and PM buttons in the TimePicker
-   */
-  getStatusAMandPMButtonStyle: (
-    amPmValue: string,
-  ): {styleForAM: StyleProp<ViewStyle>; styleForPM: StyleProp<ViewStyle>} => {
-    const computedStyleForAM: ViewStyle =
-      amPmValue !== CONST.TIME_PERIOD.AM
-        ? {backgroundColor: theme.componentBG}
-        : {};
-    const computedStyleForPM: ViewStyle =
-      amPmValue !== CONST.TIME_PERIOD.PM
-        ? {backgroundColor: theme.componentBG}
-        : {};
-
-    return {
-      styleForAM: [styles.timePickerWidth100, computedStyleForAM],
-      styleForPM: [styles.timePickerWidth100, computedStyleForPM],
-    };
-  },
-
-  /**
    * Get the styles of the text next to dot indicators
    */
   getDotIndicatorTextStyles: (isErrorText = true): TextStyle =>
@@ -1686,14 +1245,6 @@ const createStyleUtils = (theme: ThemeColors, styles: ThemeStyles) => ({
     return `rgb(${themeRGB.join(', ')})`;
   },
 
-  getZoomCursorStyle: (isZoomed: boolean, isDragging: boolean): ViewStyle => {
-    if (!isZoomed) {
-      return styles.cursorZoomIn;
-    }
-
-    return isDragging ? styles.cursorGrabbing : styles.cursorZoomOut;
-  },
-
   /**
    * Returns container styles for showing the icons in MultipleAvatars/SubscriptAvatar
    */
@@ -1722,48 +1273,6 @@ const createStyleUtils = (theme: ThemeColors, styles: ThemeStyles) => ({
 
     return containerStyles;
   },
-
-  getUpdateRequiredViewStyles: (isSmallScreenWidth: boolean): ViewStyle[] => [
-    {
-      alignItems: 'center',
-      justifyContent: 'center',
-      ...(isSmallScreenWidth ? {} : styles.pb40),
-    },
-  ],
-
-  /**
-   * Returns a style that sets the maximum height of the composer based on the number of lines and whether the composer is full size or not.
-   */
-  getComposerMaxHeightStyle: (
-    maxLines: number | undefined,
-    isComposerFullSize: boolean,
-  ): TextStyle => {
-    if (isComposerFullSize || maxLines == null) {
-      return {};
-    }
-
-    const composerLineHeight = styles.textInputCompose.lineHeight ?? 0;
-
-    return {
-      maxHeight: maxLines * composerLineHeight,
-    };
-  },
-
-  getFullscreenCenteredContentStyles: () => [
-    StyleSheet.absoluteFill,
-    styles.justifyContentCenter,
-    styles.alignItemsCenter,
-  ],
-
-  getMultiselectListStyles: (
-    isSelected: boolean,
-    isDisabled: boolean,
-  ): ViewStyle => ({
-    ...(isSelected && styles.checkedContainer),
-    ...(isSelected && styles.borderColorFocus),
-    ...(isDisabled && styles.cursorDisabled),
-    ...(isDisabled && styles.buttonOpacityDisabled),
-  }),
 
   /**
    * Card row with a colored 4px left strip and a matching ~12% tinted

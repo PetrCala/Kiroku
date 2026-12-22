@@ -16,10 +16,6 @@ export default {
     overflow: 'visible',
   },
 
-  overflowScroll: {
-    overflow: 'scroll',
-  },
-
   overscrollBehaviorContain,
 
   overflowAuto,
