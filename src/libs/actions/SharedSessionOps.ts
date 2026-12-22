@@ -77,6 +77,13 @@ type SharedRound = SharedDrink & {
    * They go out in the same round, unclaimed. None by default.
    */
   unclaimedCount?: number;
+
+  /**
+   * Who the round is for, when it isn't everyone in the session now: undoing
+   * the removal of a round gives it back to the people who had it. Anyone who
+   * isn't in the session any more is left out.
+   */
+  targets?: UserID[];
 };
 
 /** A round just logged: what the caller needs to offer an undo. */
@@ -275,8 +282,8 @@ function pickOwnEntries(entries: SessionEntries, uid: UserID): SessionEntries {
 }
 
 /**
- * Log one drink for everyone in the session at once, the user included.
- * `undefined` when nothing was logged.
+ * Log one drink for everyone in the session at once, the user included, or for
+ * the people in `round.targets`. `undefined` when nothing was logged.
  *
  * The drinks are minted here, one per person this device knows to be in the
  * session. Someone who has left by the time the round arrives gets theirs as an
@@ -291,17 +298,23 @@ function addRound(
     return undefined;
   }
   const {userID, shared, live, stored} = copies;
-  const {unclaimedCount = 0, ...drink} = round;
+  const {unclaimedCount = 0, targets: chosen, ...drink} = round;
   const {drinkKey, amount = 1} = drink;
+  const people = getRoundTargets(shared).filter(
+    uid => !chosen || chosen.includes(uid),
+  );
   if (
     !mayLogDrinks(copies) ||
-    !DS.hasRoomForDrink(live ?? stored, drinkKey, amount)
+    people.length + unclaimedCount <= 0 ||
+    // The limit is the user's own, so it holds only for a round they are in.
+    (people.includes(userID) &&
+      !DS.hasRoomForDrink(live ?? stored, drinkKey, amount))
   ) {
     logNotAllowed(sessionId, 'addRound');
     return undefined;
   }
   const targets: SessionEntryTarget[] = [
-    ...getRoundTargets(shared),
+    ...people,
     ...Array<SessionEntryTarget>(Math.max(0, unclaimedCount)).fill(
       UNCLAIMED_TARGET,
     ),
