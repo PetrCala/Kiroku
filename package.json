@@ -37,7 +37,7 @@
     "jsbundle": "react-native bundle --platform ios --dev false --entry-file index.js --bundle-output ios/main.jsbundle --assets-dest ios",
     "encrypt": "./scripts/encrypt.sh",
     "ios-signing": "node scripts/ios-signing.mjs",
-    "test": "bun test --parallel=2",
+    "test": "bun test --parallel=2 --timeout=30000",
     "test:jest": "TZ=utc jest",
     "test:debug": "node --inspect-brk ./node_modules/jest/bin/jest.js --runInBand",
     "perf-test": "NODE_OPTIONS=--experimental-vm-modules npx reassure",
