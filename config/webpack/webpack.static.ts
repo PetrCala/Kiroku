@@ -19,10 +19,16 @@ const getConfiguration = (environment: Environment): Configuration => ({
   cache: {
     type: 'filesystem',
     cacheDirectory: path.resolve(__dirname, '../../.webpack-cache'),
+    // A change to any of these drops the cache. A trailing slash marks a folder.
     buildDependencies: {
-      config: [__filename, path.join(__dirname, '../../babel.config.js')],
+      // The whole `config/` folder, by name: on Bun, webpack doesn't find what
+      // a config file imports by itself.
+      config: [
+        path.join(__dirname, '../'),
+        path.join(__dirname, '../../babel.config.js'),
+      ],
       // Patched packages keep their version number, which is all webpack
-      // checks in `node_modules`. The trailing slash marks a folder.
+      // checks in `node_modules`.
       patches: [path.join(__dirname, '../../patches/')],
     },
   },
