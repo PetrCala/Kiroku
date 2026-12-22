@@ -13,6 +13,7 @@ import InviteAppDownloadButtons from '@components/Social/InviteAppDownloadButton
 import Text from '@components/Text';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserData from '@hooks/useCurrentUserData';
+import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useLocalize from '@hooks/useLocalize';
 import useOpenSessionWhenMember from '@hooks/useOpenSessionWhenMember';
 import useSharedSessionJoin from '@hooks/useSharedSessionJoin';
@@ -22,7 +23,10 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
 import type {PublicScreensParamList} from '@libs/Navigation/types';
 import {getDefaultSessionName} from '@libs/SessionName';
-import {findJoinedSessionForCode} from '@libs/SharedSessionJoinUtils';
+import {
+  findJoinedSessionForCode,
+  findSessionOfPreview,
+} from '@libs/SharedSessionJoinUtils';
 import {normalizeJoinCode} from '@libs/SharedSessionUtils';
 import * as FriendInvite from '@userActions/FriendInvite';
 import type {SharedSessionErrorKind} from '@userActions/SharedSession';
@@ -197,6 +201,7 @@ function SignedInJoin({rawCode, currentUserID}: SignedInJoinProps) {
   const {translate} = useLocalize();
   const userData = useCurrentUserData();
   const [sharedSessions] = useOnyx(ONYXKEYS.COLLECTION.SHARED_SESSION);
+  const storedSessions = useCurrentUserDrinkingSessions();
   const [pendingInvite] = useOnyx(ONYXKEYS.PENDING_FRIEND_INVITE);
   const code = normalizeJoinCode(rawCode);
   const {preview, loadError, isOffline, retry} = useSharedSessionPreview(code);
@@ -214,6 +219,8 @@ function SignedInJoin({rawCode, currentUserID}: SignedInJoinProps) {
   const flow = useSharedSessionJoin({
     target: code ? {code} : undefined,
     isFriendsWithHost,
+    joiningSessionId:
+      memberSessionId ?? findSessionOfPreview(preview, storedSessions),
   });
 
   // The link was opened signed out and the user is here now: the stash has

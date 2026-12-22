@@ -1753,6 +1753,19 @@ export default {
       "You're the last one here, so the session ends when you leave. Your drinks stay in your history.",
     newHostLabel: 'Who takes over as host?',
     stay: 'Stay',
+    // Joining or sharing another session takes the user out of this one.
+    leaveCurrent: ({displayName}: InviteDisplayNameParams) =>
+      `You'll leave ${displayName}'s session. Your drinks stay there.`,
+    leaveCurrentGeneric:
+      "You'll leave the session you're in now. Your drinks stay there.",
+    leaveCurrentAsHost: ({displayName}: InviteDisplayNameParams) =>
+      `You'll leave the session you host, and ${displayName} becomes its host. Your drinks stay there.`,
+    leaveCurrentAsHostGeneric:
+      "You'll leave the session you host. Someone else there becomes its host, or it ends if you're the only one. Your drinks stay there.",
+    leaveCurrentLast:
+      "You'll leave the session you host. You're the last one there, so it ends. Your drinks stay in your history.",
+    leaveAndJoin: 'Leave and join',
+    leaveAndShare: 'Leave and share',
     // The user's own copy, once they are out of the session.
     leftAt: ({time}: SessionStartedAtParams) =>
       `You left this session at ${time}.`,

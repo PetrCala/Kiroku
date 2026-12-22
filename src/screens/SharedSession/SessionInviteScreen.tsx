@@ -18,6 +18,7 @@ import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
 import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
+import useSharedSessionToLeave from '@hooks/useSharedSessionToLeave';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -35,12 +36,14 @@ import {copyToClipboard} from '@libs/StringUtilsKiroku';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
 import variables from '@styles/variables';
 import * as SharedSession from '@userActions/SharedSession';
-import type {SharedSessionErrorKind} from '@userActions/SharedSession';
+import {getJoinErrorKind, shareSession} from '@userActions/SharedSessionJoin';
+import type {JoinErrorKind} from '@userActions/SharedSessionJoin';
 import CONST from '@src/CONST';
 import type {TranslationPaths} from '@src/languages/types';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type SCREENS from '@src/SCREENS';
+import type {DrinkingSessionId} from '@src/types/onyx';
 
 type SessionInviteScreenProps = StackScreenProps<
   DrinkingSessionNavigatorParamList,
@@ -90,13 +93,12 @@ const localStyles = StyleSheet.create({
  * right by trying again, and neither will sharing one while the user is in
  * another shared session; anything else might.
  */
-const FETCH_ERRORS: Partial<Record<SharedSessionErrorKind, TranslationPaths>> =
-  {
-    conflict: 'sharedSessionLive.inviteScreen.error.ended',
-    unable: 'sharedSessionLive.inviteScreen.error.notAllowed',
-    permission: 'sharedSessionLive.inviteScreen.error.notAllowed',
-    leave_current_required: 'sharedSessionOps.leaveCurrentRequired',
-  };
+const FETCH_ERRORS: Partial<Record<JoinErrorKind, TranslationPaths>> = {
+  conflict: 'sharedSessionLive.inviteScreen.error.ended',
+  unable: 'sharedSessionLive.inviteScreen.error.notAllowed',
+  permission: 'sharedSessionLive.inviteScreen.error.notAllowed',
+  leave_current_required: 'sharedSessionOps.leaveCurrentRequired',
+};
 
 /** The join code split in two halves, the way it is read out. */
 function formatJoinCode(code: string): string {
@@ -114,6 +116,9 @@ function formatJoinCode(code: string): string {
  * projection of the shared document and the live screen goes on as before.
  * The code is fetched on every open, which also picks up one reset on another
  * phone; a code this device already holds shows in the meantime.
+ *
+ * Sharing a session takes the user out of the shared one they are in now. So
+ * with one to leave, nothing is fetched until they have read that and agreed.
  *
  * Only the admin resets the code. The old link, QR code and typed code stop
  * working at once, and the server sends the new one to every member who may
@@ -135,7 +140,9 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
   );
 
   const [fetchedCode, setFetchedCode] = useState<string>();
-  const [fetchError, setFetchError] = useState<SharedSessionErrorKind>();
+  const [fetchError, setFetchError] = useState<JoinErrorKind>();
+  const [namedSessionId, setNamedSessionId] = useState<DrinkingSessionId>();
+  const [agreedSessionId, setAgreedSessionId] = useState<DrinkingSessionId>();
   const [isResetConfirmVisible, setIsResetConfirmVisible] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [hasResetFailed, setHasResetFailed] = useState(false);
@@ -147,10 +154,25 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
   // the code's answer patches only `join_code`. The whole session says who the
   // host is, and with it whether the code can be reset here.
   const {formerStatus} = useSharedSessionAccess(sessionId, session);
-  useOpenSharedSession(
-    sessionId,
-    !formerStatus && (isSharedSession(session) || !!sharedSession?.members),
-  );
+  const isShared = isSharedSession(session) || !!sharedSession?.members;
+  useOpenSharedSession(sessionId, !formerStatus && isShared);
+  // A session shared already makes nobody leave. One this device doesn't have
+  // is the server's to judge, which names the session to leave if there is one.
+  const sessionToLeave = useSharedSessionToLeave({
+    exceptSessionId: sessionId,
+    namedSessionId,
+    isNeeded: !isShared && (!!session || !!namedSessionId),
+  });
+  const leaveNotice =
+    sessionToLeave?.sessionId === agreedSessionId
+      ? undefined
+      : sessionToLeave?.notice;
+  // Left on this device already, and the server has yet to hear: nothing to
+  // agree to, but the leave has to get there first.
+  const leftSessionId = sessionToLeave?.notice
+    ? undefined
+    : sessionToLeave?.sessionId;
+  const leaveSessionId = agreedSessionId ?? leftSessionId;
   const hasEnded =
     sharedSession?.ongoing === false || fetchError === 'conflict';
   // The host can stop members from inviting while this is open. The code goes
@@ -178,23 +200,29 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
   const canRetry = !!fetchError && !errorMessageKey && !isOffline;
 
   const requestCode = useCallback(() => {
-    SharedSession.fetchSessionJoinCode(sessionId)
+    shareSession(sessionId, leaveSessionId)
       .then(newCode => {
         setFetchedCode(newCode);
         setFetchError(undefined);
       })
-      .catch((error: unknown) =>
-        setFetchError(SharedSession.getSharedSessionErrorKind(error)),
-      );
-  }, [sessionId]);
+      .catch((error: unknown) => {
+        const currentSessionId = SharedSession.getCurrentSharedSessionId(error);
+        if (currentSessionId && currentSessionId !== leaveSessionId) {
+          setNamedSessionId(currentSessionId);
+          return;
+        }
+        setFetchError(getJoinErrorKind(error));
+      });
+  }, [sessionId, leaveSessionId]);
 
   // On open, and again whenever the connection comes back.
+  const mustAgreeFirst = !!leaveNotice;
   useEffect(() => {
-    if (!isEnabled || isOffline) {
+    if (!isEnabled || isOffline || mustAgreeFirst) {
       return;
     }
     requestCode();
-  }, [isEnabled, isOffline, requestCode]);
+  }, [isEnabled, isOffline, mustAgreeFirst, requestCode]);
 
   const retry = () => {
     setFetchError(undefined);
@@ -270,13 +298,36 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
         </View>
       );
     }
+    if (leaveNotice) {
+      return (
+        <View style={[localStyles.qrPanel, localStyles.placeholder, sizeStyle]}>
+          <Text
+            style={[styles.textNormal, styles.textAlignCenter]}
+            testID="session-invite-leave">
+            {leaveNotice}
+          </Text>
+          <Button
+            large
+            success
+            text={translate('sharedSessionAdmin.leaveAndShare')}
+            onPress={() => setAgreedSessionId(sessionToLeave?.sessionId)}
+            style={[styles.w100, styles.mt5]}
+            testID="session-invite-leave-and-share"
+          />
+        </View>
+      );
+    }
     if (fetchError) {
       return (
         <View style={[localStyles.qrPanel, localStyles.placeholder, sizeStyle]}>
           <Text
             style={[styles.textNormal, styles.textAlignCenter]}
             testID="session-invite-error">
-            {translate('sharedSessionLive.inviteScreen.error.couldNotLoad')}
+            {translate(
+              fetchError === 'still_saving'
+                ? 'sharedSessionJoin.error.stillSaving'
+                : 'sharedSessionLive.inviteScreen.error.couldNotLoad',
+            )}
           </Text>
           {canRetry ? (
             <Button

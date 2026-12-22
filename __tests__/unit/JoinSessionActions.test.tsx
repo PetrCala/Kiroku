@@ -76,6 +76,7 @@ function flow(
     ownSessionOffer: undefined,
     ownSessionMode: 'keep',
     setOwnSessionMode: jest.fn(),
+    leaveNotice: undefined,
     shouldConfirmFriendship: false,
     isJoining: false,
     errorKind: undefined,
@@ -161,6 +162,42 @@ describe('JoinSessionActions', () => {
       />,
     );
     expect(screen.getByText('sharedSessionJoin.joinAndAddHost')).toBeTruthy();
+  });
+
+  it('keeps the friendship on the button when joining does both', () => {
+    renderActions({
+      joinFlow: flow({
+        shouldConfirmFriendship: true,
+        leaveNotice: "You'll leave Sam's session.",
+      }),
+    });
+    expect(
+      screen.getByText('sharedSessionJoin.joinAndAdd:{"displayName":"Kuba"}'),
+    ).toBeTruthy();
+    expect(screen.getByTestId('shared-session-join-leave')).toBeTruthy();
+  });
+
+  it('says which session joining leaves, above everything else', () => {
+    const {unmount} = renderActions();
+    expect(screen.queryByTestId('shared-session-join-leave')).toBeNull();
+    unmount();
+
+    renderActions({
+      joinFlow: flow({
+        leaveNotice: "You'll leave Sam's session.",
+        errorKind: 'still_saving',
+      }),
+    });
+    expect(screen.getByTestId('shared-session-join-leave').props.children).toBe(
+      "You'll leave Sam's session.",
+    );
+    expect(screen.getByText('sharedSessionAdmin.leaveAndJoin')).toBeTruthy();
+    expect(order()).toEqual([
+      'shared-session-join-leave',
+      'shared-session-join-error',
+      'shared-session-join-button',
+      'shared-session-invite-decline',
+    ]);
   });
 
   it('greys out Join offline and says why, above the buttons', () => {

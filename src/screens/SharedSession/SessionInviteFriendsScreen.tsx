@@ -19,10 +19,12 @@ import UserOverviewSkeleton from '@components/Social/UserOverviewSkeleton';
 import Text from '@components/Text';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserData from '@hooks/useCurrentUserData';
+import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useFriendsData from '@hooks/useFriendsData';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
 import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
+import useSharedSessionToLeave from '@hooks/useSharedSessionToLeave';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -47,11 +49,19 @@ import type {FriendInviteRowStatus} from '@libs/SessionInviteUtils';
 import {isSharedSession, mayInviteToSession} from '@libs/SharedSessionUtils';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
 import * as SharedSession from '@userActions/SharedSession';
-import type {SharedSessionErrorKind} from '@userActions/SharedSession';
+import {
+  getJoinErrorKind,
+  shareWithFriends,
+} from '@userActions/SharedSessionJoin';
+import type {JoinErrorKind} from '@userActions/SharedSessionJoin';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type SCREENS from '@src/SCREENS';
-import type {Profile, SessionInviteOutcome} from '@src/types/onyx';
+import type {
+  DrinkingSessionId,
+  Profile,
+  SessionInviteOutcome,
+} from '@src/types/onyx';
 import type {UserArray, UserID} from '@src/types/onyx/OnyxCommon';
 
 type SessionInviteFriendsScreenProps = StackScreenProps<
@@ -203,9 +213,8 @@ function SessionInviteFriendsPicker({
     Record<UserID, SessionInviteOutcome>
   >({});
   const [sentCount, setSentCount] = useState<number | null>(null);
-  const [errorKind, setErrorKind] = useState<SharedSessionErrorKind | null>(
-    null,
-  );
+  const [errorKind, setErrorKind] = useState<JoinErrorKind | null>(null);
+  const [namedSessionId, setNamedSessionId] = useState<DrinkingSessionId>();
   const [isSending, setIsSending] = useState(false);
   const [loadSize, setLoadSize] = useState(PAGE_SIZE);
 
@@ -221,6 +230,20 @@ function SessionInviteFriendsPicker({
     }
     SharedSession.openSharedSession(sessionId);
   }, [isSessionShared, hasSharedDocument, sessionId]);
+
+  // The first invite shares a session that is still solo, and that takes the
+  // user out of the shared one they are in now.
+  const storedSession = useCurrentUserDrinkingSessions()?.[sessionId];
+  const isSolo =
+    !shared?.members &&
+    !isSessionShared &&
+    !isSharedSession(storedSession) &&
+    (ongoingSession?.id === sessionId || !!storedSession);
+  const sessionToLeave = useSharedSessionToLeave({
+    exceptSessionId: sessionId,
+    namedSessionId,
+    isNeeded: isSolo || (!!namedSessionId && !shared?.members),
+  });
 
   // Until the session is shared there is no member list; its owner is the
   // only one in it and may invite. Without one, someone who has left or was
@@ -276,7 +299,8 @@ function SessionInviteFriendsPicker({
     setIsSending(true);
     setErrorKind(null);
     setSentCount(null);
-    SharedSession.inviteFriendsToSession(sessionId, sent)
+    const leaveSessionId = sessionToLeave?.sessionId;
+    shareWithFriends(sessionId, sent, leaveSessionId)
       .then(result => {
         setOutcomes(current => ({...current, ...result}));
         // Friends ticked while the send was on its way stay ticked.
@@ -284,7 +308,13 @@ function SessionInviteFriendsPicker({
         setSentCount(summarizeInviteOutcomes(result).invited);
       })
       .catch((error: unknown) => {
-        setErrorKind(SharedSession.getSharedSessionErrorKind(error));
+        const currentSessionId = SharedSession.getCurrentSharedSessionId(error);
+        if (currentSessionId && currentSessionId !== leaveSessionId) {
+          // The line over the button says so now, and the next tap agrees.
+          setNamedSessionId(currentSessionId);
+          return;
+        }
+        setErrorKind(getJoinErrorKind(error));
       })
       .finally(() => {
         setIsSending(false);
@@ -362,6 +392,7 @@ function SessionInviteFriendsPicker({
           {Array.from({length: skeletonCount}, (_, index) => (
             // Static placeholder list: index keys are stable here.
             // eslint-disable-next-line react/no-array-index-key
+
             <UserOverviewSkeleton key={`invite-friend-skeleton-${index}`} />
           ))}
         </View>
@@ -408,6 +439,13 @@ function SessionInviteFriendsPicker({
       <View style={styles.flex1}>{renderList()}</View>
       {friends.length > 0 ? (
         <FixedFooter style={styles.pt3}>
+          {sessionToLeave?.notice ? (
+            <Text
+              style={[styles.textNormal, styles.textAlignCenter, styles.mb3]}
+              testID="session-invite-friends-leave">
+              {sessionToLeave.notice}
+            </Text>
+          ) : null}
           {renderFooterMessage()}
           <Button
             success

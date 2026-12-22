@@ -255,7 +255,10 @@ function getFriendInviteRowStatus(
  * on an invite, so it reads as any other failure. An invite that would share a
  * solo session while the user is in another shared one says so.
  */
-const INVITE_ERROR_KEYS: Record<SharedSessionErrorKind, TranslationPaths> = {
+const INVITE_ERROR_KEYS: Record<
+  SharedSessionErrorKind | 'still_saving',
+  TranslationPaths
+> = {
   conflict: 'sharedSessionInvites.picker.error.conflict',
   leave_current_required: 'sharedSessionOps.leaveCurrentRequired',
   not_found: 'sharedSessionInvites.picker.error.conflict',
@@ -264,13 +267,14 @@ const INVITE_ERROR_KEYS: Record<SharedSessionErrorKind, TranslationPaths> = {
   unprocessable: 'sharedSessionInvites.picker.error.conflict',
   rate_limited: 'sharedSessionInvites.picker.error.rateLimited',
   offline: 'sharedSessionInvites.picker.error.offline',
+  still_saving: 'sharedSessionJoin.error.stillSaving',
   needs_friendship: 'sharedSessionInvites.picker.error.generic',
   unknown: 'sharedSessionInvites.picker.error.generic',
 };
 
 /** The picker's message for a send that failed in the given way. */
 function getSharedSessionInviteErrorKey(
-  kind: SharedSessionErrorKind,
+  kind: keyof typeof INVITE_ERROR_KEYS,
 ): TranslationPaths {
   return INVITE_ERROR_KEYS[kind];
 }

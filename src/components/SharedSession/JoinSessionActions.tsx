@@ -54,7 +54,8 @@ type JoinSessionActionsProps = {
  *
  * Whatever stops a join (no connection, a refusal from the server, a decline
  * that failed) is said in a line right above the buttons, where the user is
- * looking when it happens.
+ * looking when it happens. So is the session they leave by joining: a line in
+ * the body could be below the edge on a small phone, and unread.
  */
 function JoinSessionActions({
   flow,
@@ -68,10 +69,18 @@ function JoinSessionActions({
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const {isOffline} = useNetwork();
-  const {shouldConfirmFriendship, isJoining, errorKind, didRefuseMove, join} =
-    flow;
+  const {
+    leaveNotice,
+    shouldConfirmFriendship,
+    isJoining,
+    errorKind,
+    didRefuseMove,
+    join,
+  } = flow;
 
-  let joinText = translate('sharedSessionJoin.join');
+  let joinText = translate(
+    leaveNotice ? 'sharedSessionAdmin.leaveAndJoin' : 'sharedSessionJoin.join',
+  );
   if (shouldConfirmFriendship) {
     joinText = hostName
       ? translate('sharedSessionJoin.joinAndAdd', {displayName: hostName})
@@ -100,6 +109,13 @@ function JoinSessionActions({
 
   return (
     <View style={styles.w100}>
+      {leaveNotice ? (
+        <Text
+          style={[styles.textNormal, styles.textAlignCenter, styles.mb3]}
+          testID="shared-session-join-leave">
+          {leaveNotice}
+        </Text>
+      ) : null}
       {shouldShowOffline ? (
         <Text style={messageStyle} testID="shared-session-join-offline">
           {offlineMessage}
