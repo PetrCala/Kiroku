@@ -30,6 +30,7 @@ import type {
   InviteDisplayNameParams,
   InviteLinkParams,
   SessionInviteFromParams,
+  SessionMembersLabelParams,
   FriendCountParams,
   LastSessionSummaryParams,
   OnboardingStepCounterParams,
@@ -1893,10 +1894,8 @@ export default {
     invite: 'Pozvat',
     inviteLabel: 'Pozvat lidi do této relace',
     members: 'Lidé v této relaci',
-    membersLabel: ({count}: EntryCountParams) => `Lidé v této relaci: ${count}`,
-    hostEnds: ({displayName}: InviteDisplayNameParams) =>
-      `Relaci ukončí ${displayName}`,
-    hostEndsGeneric: 'Relaci ukončí hostinský',
+    membersLabel: ({count, hostName}: SessionMembersLabelParams) =>
+      `Lidé v této relaci: ${count}${hostName ? `. Hostinský: ${hostName}` : ''}`,
     drinkOwner: {
       you: 'Vy',
       unclaimed: 'Zatím nikdo',

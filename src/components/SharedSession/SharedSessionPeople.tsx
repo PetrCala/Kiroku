@@ -1,7 +1,6 @@
 import React from 'react';
 import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
-import ProfileImage from '@components/ProfileImage';
 import Section from '@components/Section';
 import Text from '@components/Text';
 import {useFirebase} from '@context/global/FirebaseContext';
@@ -10,9 +9,10 @@ import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {getMemberDrinkTallies} from '@libs/SharedSessionTimeline';
-import {getActiveMembers} from '@libs/SharedSessionUtils';
+import {getActiveMembers, isSessionAdmin} from '@libs/SharedSessionUtils';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession, DrinkingSessionId} from '@src/types/onyx';
+import SessionMemberAvatar from './SessionMemberAvatar';
 
 type SharedSessionPeopleProps = {
   /** The shared session */
@@ -23,10 +23,10 @@ type SharedSessionPeopleProps = {
 };
 
 /**
- * Everyone in a shared session and how many drinks each had, on the session's
- * summary. The user's own numbers above stay theirs alone (RFC §4.5); this is
- * where the rest of the table shows. Reads the whole session when the page
- * comes into focus, and shows nothing until this device holds it.
+ * Everyone in a shared session (the host with a crown) and how many drinks each
+ * had, on the session's summary. The user's own numbers above stay theirs alone
+ * (RFC §4.5); this is where the rest of the table shows. Reads the whole session
+ * when the page comes into focus, and shows nothing until this device holds it.
  */
 function SharedSessionPeople({sessionId, session}: SharedSessionPeopleProps) {
   const styles = useThemeStyles();
@@ -73,9 +73,10 @@ function SharedSessionPeople({sessionId, session}: SharedSessionPeopleProps) {
                 index > 0 && styles.mt3,
               ]}
               testID={`session-summary-member-${memberId}`}>
-              <ProfileImage
+              <SessionMemberAvatar
                 photoUrl={profile?.photo_url}
-                style={styles.avatarSmall}
+                isHost={isSessionAdmin(sharedSession, memberId)}
+                place="summary"
               />
               <Text style={[styles.textNormal, styles.flex1]} numberOfLines={1}>
                 {name}

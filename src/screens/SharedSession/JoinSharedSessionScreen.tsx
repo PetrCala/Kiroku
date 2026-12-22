@@ -273,6 +273,7 @@ function SignedInJoin({rawCode, currentUserID}: SignedInJoinProps) {
         <>
           <JoinSessionHeader
             photoUrl={sessionPreview.host.profile.photo_url}
+            isHost
             title={
               flow.shouldConfirmFriendship
                 ? translate('sharedSessionJoin.confirmTitle', {sessionName})
@@ -370,6 +371,7 @@ function SignedOutJoin({rawCode}: SignedOutJoinProps) {
     <JoinLayout onBack={goBack}>
       <JoinSessionHeader
         photoUrl={preview.host.profile.photo_url}
+        isHost
         title={getPreviewName(preview)}
         lines={[
           translate('sharedSessionJoin.hostedBy', {

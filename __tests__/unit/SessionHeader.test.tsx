@@ -316,43 +316,5 @@ describe('SessionHeader', () => {
     );
     expect(screen.queryByTestId('session-finish-button')).toBeNull();
     expect(screen.getByTestId('header-accessory')).toBeTruthy();
-    expect(screen.queryByTestId('session-finish-note')).toBeNull();
-  });
-
-  it('says who ends the session where the end would be', () => {
-    render(
-      <SessionHeader
-        sessionId="session-1"
-        session={liveSession()}
-        onBackPress={jest.fn()}
-        onFinishPress={jest.fn()}
-        isFinishDisabled={false}
-        shouldShowFinish={false}
-        finishNote="Kuba ends this session"
-      />,
-    );
-    expect(screen.queryByTestId('session-finish-button')).toBeNull();
-    expect(screen.getByTestId('session-finish-note').props.children).toBe(
-      'Kuba ends this session',
-    );
-    // Room for a first and last name before "ends this session" is cut.
-    expect(screen.getByTestId('session-finish-note').props.numberOfLines).toBe(
-      3,
-    );
-  });
-
-  it('shows no note beside a button that is there', () => {
-    render(
-      <SessionHeader
-        sessionId="session-1"
-        session={liveSession()}
-        onBackPress={jest.fn()}
-        onFinishPress={jest.fn()}
-        isFinishDisabled={false}
-        finishNote="Kuba ends this session"
-      />,
-    );
-    expect(screen.getByTestId('session-finish-button')).toBeTruthy();
-    expect(screen.queryByTestId('session-finish-note')).toBeNull();
   });
 });

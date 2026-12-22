@@ -19,6 +19,8 @@ import Clear from '@assets/images/x-circle.svg';
 import Close from '@assets/images/close.svg';
 import Cocktail from '@assets/images/cocktail.svg';
 import Copy from '@assets/images/copy.svg';
+import Crown from '@assets/images/crown.svg';
+import CrownCutout from '@assets/images/crown-cutout.svg';
 import Delete from '@assets/images/delete.svg';
 import Discord from '@assets/images/discord.svg';
 import Document from '@assets/images/document.svg';
@@ -93,6 +95,8 @@ export {
   Close,
   Cocktail,
   Copy,
+  Crown,
+  CrownCutout,
   Delete,
   Discord,
   Document,

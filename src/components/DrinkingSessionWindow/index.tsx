@@ -41,7 +41,6 @@ import useShouldShowCaptureUI from '@hooks/useShouldShowCaptureUI';
 import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
 import {getSessionDisplayName} from '@libs/SessionName';
-import {getSessionHostName} from '@libs/SharedSessionUtils';
 import ROUTES from '@src/ROUTES';
 import variables from '@styles/variables';
 import isEqual from 'lodash/isEqual';
@@ -134,16 +133,9 @@ function DrinkingSessionWindow({
   const hasSharedDocument = isShared && !!sharedSession?.members;
   const sessionIsLive = session?.ongoing;
   const description = useSessionDescription(session);
-  // A member of someone else's live session has no End (and no Leave before
-  // W6b). Where End would be, a line says who ends it, so the gap isn't a
-  // puzzle.
-  let finishNote: string | undefined;
-  if (sessionIsLive && !canEnd) {
-    const hostName = getSessionHostName(sharedSession);
-    finishNote = hostName
-      ? translate('sharedSessionLive.hostEnds', {displayName: hostName})
-      : translate('sharedSessionLive.hostEndsGeneric');
-  }
+  // Saving a past session's edits is anyone's; ending a live shared session is
+  // its admin's. A member has nothing in End's place (no Leave before W6b).
+  const shouldShowFinish = !sessionIsLive || canEnd;
   const deleteSessionWording = session.ongoing
     ? translate('common.discard')
     : translate('common.delete');
@@ -401,10 +393,7 @@ function DrinkingSessionWindow({
           }
           isFinishDisabled={isSaveDisabled}
           canRename={!isShared}
-          // Saving a past session's edits is anyone's; ending a live shared
-          // session is the admin's.
-          shouldShowFinish={!sessionIsLive || canEnd}
-          finishNote={finishNote}
+          shouldShowFinish={shouldShowFinish}
           accessory={
             type === CONST.SESSION.TYPES.LIVE &&
             !isHeldCopy &&
@@ -629,8 +618,8 @@ function DrinkingSessionWindow({
             action is "End session" (it stamps the end time); "Save" is only
             for edits of a past session, which are held until the press. */}
         {/* A shared session is not deleted from here, and only its admin
-            ends it; anyone else gets the line saying who does (the capture
-            layout's rules, for when it falls back to this one). */}
+            ends it (the capture layout's rules, for when it falls back to
+            this one). */}
         {isShared ? null : (
           <View style={styles.flex1}>
             <Button
@@ -647,15 +636,7 @@ function DrinkingSessionWindow({
             />
           </View>
         )}
-        {finishNote ? (
-          <View style={styles.flex1}>
-            <Text
-              style={[styles.textLabelSupporting, styles.textAlignCenter]}
-              testID="session-finish-note">
-              {finishNote}
-            </Text>
-          </View>
-        ) : (
+        {shouldShowFinish ? (
           <View style={styles.flex1}>
             <Button
               success
@@ -673,7 +654,7 @@ function DrinkingSessionWindow({
               onPress={() => saveSession(user)}
             />
           </View>
-        )}
+        ) : null}
       </BottomActionBar>
       {confirmModals}
     </>
