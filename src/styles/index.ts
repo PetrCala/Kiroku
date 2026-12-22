@@ -1563,6 +1563,21 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.success,
     },
 
+    // Beside Round the button is narrower, and its padding gives way so the
+    // longest drink names still fit on a small phone.
+    addDrinkButtonBesideRound: {
+      gap: 8,
+      paddingHorizontal: 10,
+    },
+
+    // With the "just me / whole table" switch on a short screen: the space
+    // between the controls gives way, never the button's own height.
+    addDrinkPanelTight: {
+      gap: 4,
+      paddingTop: 0,
+      paddingBottom: 8,
+    },
+
     // The add button, and in a shared session the round control beside it.
     // The gap is wide enough that a thumb on one doesn't reach the other.
     addDrinkRow: {
@@ -1649,6 +1664,10 @@ const staticStyles = (theme: ThemeColors) =>
       padding: 4,
       borderRadius: 14,
       backgroundColor: theme.cardBG,
+    },
+
+    roundScopeTight: {
+      paddingVertical: 1,
     },
 
     roundScopeChoice: {

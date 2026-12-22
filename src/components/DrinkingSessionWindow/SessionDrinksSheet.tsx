@@ -166,8 +166,8 @@ function SessionDrinksSheet({
                 key={item.id}
                 item={item}
                 timezone={timezone}
-                onPress={onItemPress}
-                onRemove={removed => {
+                onItemPress={onItemPress}
+                onItemRemove={removed => {
                   keepsPlaceRef.current = true;
                   onItemRemove(removed);
                 }}

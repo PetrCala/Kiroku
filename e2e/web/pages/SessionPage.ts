@@ -289,13 +289,13 @@ export class SessionPage {
     return this.page.getByTestId('drink-sheet-done');
   }
 
-  // The undo offer that follows a removal (`RemovedDrinkToast`).
+  // The undo offer that follows a removal (`SessionUndoToast`).
   removedDrinkToast(): Locator {
-    return this.page.getByTestId('removed-drink-toast');
+    return this.page.getByTestId('session-undo-toast');
   }
 
   undoRemoveButton(): Locator {
-    return this.page.getByTestId('removed-drink-undo');
+    return this.page.getByTestId('session-undo');
   }
 
   /**

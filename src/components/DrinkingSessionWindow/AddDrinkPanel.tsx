@@ -11,6 +11,7 @@ import useRankedDrinkKeys from '@hooks/useRankedDrinkKeys';
 import useRoundVariants from '@hooks/useRoundVariants';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useWindowDimensions from '@hooks/useWindowDimensions';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
 import {
   getLatestEntry,
@@ -39,6 +40,8 @@ import {countDrinksByType} from './SessionSummaryRow';
 const ADD_ICON_SIZE = 20;
 /** A round needs someone besides the user: alone, it would only be Add again. */
 const MIN_ROUND_PEOPLE = 2;
+/** Below this window height the `'scope'` switch has no room of its own. */
+const SHORT_WINDOW_HEIGHT = 680;
 
 /**
  * A serving the steppers were moved to, and the latest drink of its type at
@@ -103,6 +106,7 @@ function AddDrinkPanel({
   const addDrinks = useAddDrinks(session);
   const addRound = useAddRound(session);
   const {roundControl, absentDrinks} = useRoundVariants();
+  const {windowHeight} = useWindowDimensions();
   const drinkKeys = useRankedDrinkKeys(session);
   // The drink the user turned the wheel to. Until they do, the wheel follows
   // the session's latest drink, which a watch or the lock screen can add.
@@ -126,7 +130,11 @@ function AddDrinkPanel({
     canLogRounds && absentDrinks === 'step'
       ? getStillAbsentCount(absent.count, absent.peopleThen, targetIDs.length)
       : 0;
-  const isAddForTable = canLogRounds && roundControl === 'scope' && isForTable;
+  const hasRoundButton = canLogRounds && roundControl === 'button';
+  const hasScopeSwitch = canLogRounds && roundControl === 'scope';
+  const isAddForTable = hasScopeSwitch && isForTable;
+  // The switch is a row more than the panel was laid out for.
+  const isTight = hasScopeSwitch && windowHeight < SHORT_WINDOW_HEIGHT;
 
   const selectedKey = pickedKey ?? getStartingDrinkKey(session, drinkKeys);
   if (!selectedKey) {
@@ -236,7 +244,9 @@ function AddDrinkPanel({
     ) : null;
 
   return (
-    <View style={styles.addDrinkPanel} testID="session-add-drink-panel">
+    <View
+      style={[styles.addDrinkPanel, isTight && styles.addDrinkPanelTight]}
+      testID="session-add-drink-panel">
       <DrinkWheel
         drinkKeys={drinkKeys}
         selectedKey={selectedKey}
@@ -268,12 +278,13 @@ function AddDrinkPanel({
           />
         </View>
       )}
-      {canLogRounds && roundControl === 'scope' && (
+      {hasScopeSwitch && (
         <View style={styles.roundScopeRow}>
           <RoundScopeSwitch
             isForTable={isForTable}
             onChange={setIsForTable}
             peopleCount={targetIDs.length}
+            isTight={isTight}
           />
           {absentStep}
         </View>
@@ -284,7 +295,10 @@ function AddDrinkPanel({
           accessibilityRole={CONST.ROLE.BUTTON}
           onPress={isAddForTable ? addRoundOfDrinks : addDrink}
           wrapperStyle={styles.flex1}
-          style={styles.addDrinkButton}
+          style={[
+            styles.addDrinkButton,
+            hasRoundButton && styles.addDrinkButtonBesideRound,
+          ]}
           testID="session-add-drink">
           <Icon
             src={KirokuIcons.Plus}
@@ -299,7 +313,7 @@ function AddDrinkPanel({
             {addText}
           </Text>
         </PressableWithFeedback>
-        {canLogRounds && roundControl === 'button' && (
+        {hasRoundButton && (
           <View style={styles.roundControl}>
             <RoundButton
               peopleCount={targetIDs.length}

@@ -118,7 +118,9 @@ function AbsentDrinksStep({
               styles.ph4,
             ]}>
             <Text style={[styles.textHeadline, styles.flex1, styles.mr2]}>
-              {translate('sharedSessionTable.roundSheetTitle', {drink: drinkName})}
+              {translate('sharedSessionTable.roundSheetTitle', {
+                drink: drinkName,
+              })}
             </Text>
             <PressableWithFeedback
               accessibilityLabel={translate('common.close')}

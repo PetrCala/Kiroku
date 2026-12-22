@@ -18,14 +18,14 @@ type SessionListRowProps = {
   timezone: SelectedTimezone;
 
   /** Called with the row that was tapped */
-  onPress: (item: SessionListItem) => void;
+  onItemPress: (item: SessionListItem) => void;
 
   /**
    * Called with the row that was swiped away. For a drink someone else logged
    * for the user that means "not mine": the drink isn't theirs to take out of
    * the session.
    */
-  onRemove: (item: SessionListItem) => void;
+  onItemRemove: (item: SessionListItem) => void;
 
   /** The drink to draw attention to as its row appears: the one just added */
   highlightedEntryId?: SessionEntryId | null;
@@ -55,8 +55,8 @@ type SessionListRowProps = {
 function SessionListRow({
   item,
   timezone,
-  onPress,
-  onRemove,
+  onItemPress,
+  onItemRemove,
   highlightedEntryId,
   sharedSession,
   userID,
@@ -75,8 +75,8 @@ function SessionListRow({
         sharedSession={sharedSession}
         userID={userID}
         timezone={timezone}
-        onPress={() => onPress(item)}
-        onRemove={isOwnRound && isLive ? () => onRemove(item) : undefined}
+        onPress={() => onItemPress(item)}
+        onRemove={isOwnRound && isLive ? () => onItemRemove(item) : undefined}
         shouldFlash={round.entries.some(
           entry => entry.id === highlightedEntryId,
         )}
@@ -95,8 +95,8 @@ function SessionListRow({
     <SessionDrinkRow
       entry={entry}
       timezone={timezone}
-      onPress={isOwn ? () => onPress(item) : undefined}
-      onRemove={isOwn ? () => onRemove(item) : undefined}
+      onPress={isOwn ? () => onItemPress(item) : undefined}
+      onRemove={isOwn ? () => onItemRemove(item) : undefined}
       removeLabel={
         isDeclinable ? translate('sharedSessionTable.notMine') : undefined
       }

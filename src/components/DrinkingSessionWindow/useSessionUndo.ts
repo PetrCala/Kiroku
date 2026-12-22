@@ -18,7 +18,13 @@ type UndoOffer =
   /** The user gave a drink of theirs to someone who isn't here yet */
   | {kind: 'drinkGiven'; id: string; entry: SessionEntryWithId}
   /** The user logged a round */
-  | {kind: 'roundAdded'; id: string; drinkKey: DrinkKey; count: number}
+  | {
+      kind: 'roundAdded';
+      id: string;
+      entryIds: SessionEntryId[];
+      drinkKey: DrinkKey;
+      count: number;
+    }
   /** The user removed a whole round */
   | {kind: 'roundRemoved'; id: string; round: SessionRound};
 
@@ -110,7 +116,7 @@ function useSessionUndo(
         return;
       }
       case 'roundAdded':
-        SharedSessionOps.removeRound(sessionId, taken.id);
+        SharedSessionOps.removeSharedEntries(sessionId, taken.entryIds);
         return;
       // The drink is nobody's now, so taking it back is claiming it.
       case 'drinkDeclined':

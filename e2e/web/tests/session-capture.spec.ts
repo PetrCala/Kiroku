@@ -304,7 +304,7 @@ test.describe('session capture screen', {tag: '@dev-build'}, () => {
     await expect(session.drinksSheetRows()).toHaveCount(4);
     await expect(session.removedDrinkToast()).toHaveCount(1);
     await expect(
-      session.drinksSheet().getByTestId('removed-drink-toast'),
+      session.drinksSheet().getByTestId('session-undo-toast'),
     ).toBeVisible();
     await session.undoRemoveButton().click();
     await expect(session.removedDrinkToast()).toHaveCount(0);

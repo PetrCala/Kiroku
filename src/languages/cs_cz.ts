@@ -1764,7 +1764,7 @@ export default {
     yourRound: 'Vaše runda',
     roundBy: ({displayName}: InviteDisplayNameParams) =>
       `Runda: ${displayName}`,
-    unclaimedCount: ({count}: EntryCountParams) => `nerozebrané: ${count}`,
+    unclaimedCount: ({count}: EntryCountParams) => `volné: ${count}`,
     ownDrinkNote: 'Změny níže platí jen pro váš drink.',
     removeRound: 'Odebrat rundu',
     removeMyDrink: 'Odebrat můj',
