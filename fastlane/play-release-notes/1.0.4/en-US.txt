@@ -1,0 +1,8 @@
+Delete a session by mistake, and you have a few seconds to bring it back.
+
+- Swipe a finished session to edit or delete it
+- Add several photos to a session at once, or take one on the spot
+- See each photo upload, and try again if one fails
+- The start button shows a red dot while a session is running
+- Start after midnight on Saturday, and the session is called Friday night
+- The Classic calendar colours are calmer

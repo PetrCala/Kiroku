@@ -1,0 +1,8 @@
+Když omylem smažete relaci, máte pár vteřin na to ji vrátit.
+
+- Ukončenou relaci upravíte nebo smažete přejetím prstu do strany
+- K relaci přidáte víc fotografií najednou, nebo rovnou jednu vyfotíte
+- U každé fotografie vidíte, jak se nahrává, a když se to nepovede, zkusíte to znovu
+- Když relace běží, tlačítko pro její spuštění má červenou tečku
+- Relace spuštěná v sobotu po půlnoci se jmenuje Páteční noc
+- Klasické barvy v kalendáři jsou klidnější
