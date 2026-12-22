@@ -6,12 +6,16 @@
 #
 #   ./scripts/lint.sh                      -> lint the whole repo
 #   ./scripts/lint.sh src/foo.ts ...       -> lint just the given paths
-#   ./scripts/lint.sh --show-warnings ...  -> include grandfathered seatbelt warnings in the output
+#   ./scripts/lint.sh --show-warnings ...  -> print warnings too, not only errors
 #
-# By default we pass `--quiet` to ESLint so only blocking errors are printed.
-# eslint-seatbelt reclassifies grandfathered violations as warnings, so the
-# default output mirrors what CI cares about. Pass `--show-warnings` to
-# restore the full output (errors + warnings).
+# Any other ESLint flag is passed on. These two maintain the baseline of old
+# violations, `eslint-suppressions.json`, which ESLint reads by default:
+#
+#   ./scripts/lint.sh src/foo.ts --prune-suppressions         -> after fixing an old violation
+#   ./scripts/lint.sh src/foo.ts --suppress-rule no-console   -> tolerate the file's current ones
+#
+# A baseline entry that no longer matches fails the run (exit 2), so the file
+# only shrinks. Entries for files that aren't linted in a run stay as they are.
 
 set -euo pipefail
 
@@ -105,11 +109,10 @@ ESLINT_ARGS+=(
     "${PASSTHROUGH_ARGS[@]}"
 )
 
-# Run ESLint with the RAM-adaptive heap ceiling (see RESOURCE POLICY) and
-# seatbelt behavior. `--experimental-require-module` lets CJS plugins (notably
+# Run ESLint with the RAM-adaptive heap ceiling (see RESOURCE POLICY).
+# `--experimental-require-module` lets CJS plugins (notably
 # `eslint-plugin-rulesdir`) require() ESM rule files shipped by
 # `eslint-config-expensify`. Enabled by default in Node 22.12+; we set it
 # explicitly so Node 20.x continues to work.
 NODE_OPTIONS="${NODE_OPTIONS:---max_old_space_size=${DEFAULT_HEAP_MB} --experimental-require-module}" \
-SEATBELT_FROZEN="${SEATBELT_FROZEN:-0}" \
     exec npx eslint "${ESLINT_ARGS[@]}"

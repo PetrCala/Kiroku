@@ -1,0 +1,1015 @@
+{
+  ".github/actions/javascript/authorChecklist/authorChecklist.ts": {
+    "no-console": {
+      "count": 9
+    }
+  },
+  ".github/actions/javascript/awaitStagingDeploys/awaitStagingDeploys.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
+  ".github/actions/javascript/bumpVersion/bumpVersion.ts": {
+    "no-console": {
+      "count": 6
+    }
+  },
+  ".github/actions/javascript/checkDeployBlockers/checkDeployBlockers.ts": {
+    "no-console": {
+      "count": 8
+    }
+  },
+  ".github/actions/javascript/createOrUpdateStagingDeploy/createOrUpdateStagingDeploy.ts": {
+    "no-console": {
+      "count": 4
+    }
+  },
+  ".github/actions/javascript/getDeployPullRequestList/getDeployPullRequestList.ts": {
+    "no-console": {
+      "count": 3
+    }
+  },
+  ".github/actions/javascript/getPreviousVersion/getPreviousVersion.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  ".github/actions/javascript/isStagingDeployLocked/isStagingDeployLocked.ts": {
+    "no-console": {
+      "count": 2
+    }
+  },
+  ".github/actions/javascript/markPullRequestsAsDeployed/markPullRequestsAsDeployed.ts": {
+    "no-await-in-loop": {
+      "count": 4
+    },
+    "no-console": {
+      "count": 4
+    },
+    "no-restricted-imports": {
+      "count": 1
+    }
+  },
+  ".github/actions/javascript/postTestBuildComment/postTestBuildComment.ts": {
+    "no-console": {
+      "count": 5
+    }
+  },
+  ".github/actions/javascript/reopenIssueWithComment/reopenIssueWithComment.ts": {
+    "no-console": {
+      "count": 3
+    }
+  },
+  ".github/libs/GitUtils.ts": {
+    "no-console": {
+      "count": 15
+    }
+  },
+  ".github/libs/GithubUtils.ts": {
+    "no-console": {
+      "count": 6
+    }
+  },
+  ".github/libs/bumpVersion.ts": {
+    "@typescript-eslint/no-unsafe-assignment": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
+  "__mocks__/react-native-onyx.ts": {
+    "rulesdir/no-onyx-connect": {
+      "count": 1
+    }
+  },
+  "__mocks__/react-native-safe-area-context.tsx": {
+    "react-hooks/refs": {
+      "count": 2
+    }
+  },
+  "__mocks__/react-native.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "__tests__/unit/context/ConfigContext.test.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "__tests__/utils/firebase/connections.ts": {
+    "arrow-body-style": {
+      "count": 1
+    }
+  },
+  "__tests__/utils/firebase/mockAuth.ts": {
+    "@typescript-eslint/switch-exhaustiveness-check": {
+      "count": 1
+    }
+  },
+  "scripts/generate-icons.mjs": {
+    "@typescript-eslint/no-use-before-define": {
+      "count": 1
+    },
+    "no-underscore-dangle": {
+      "count": 1
+    },
+    "prefer-template": {
+      "count": 3
+    }
+  },
+  "scripts/sync-brand-colors.mjs": {
+    "no-underscore-dangle": {
+      "count": 1
+    }
+  },
+  "src/Kiroku.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    },
+    "react/jsx-no-leaked-render": {
+      "count": 4
+    }
+  },
+  "src/components/Avatar.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/Badge.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/Button/index.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 4
+    }
+  },
+  "src/components/Buttons/EnlargableImage.tsx": {
+    "react-hooks/refs": {
+      "count": 9
+    }
+  },
+  "src/components/Buttons/SessionDrinksInputWindow.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    },
+    "rulesdir/no-use-state-initializer-functions": {
+      "count": 2
+    }
+  },
+  "src/components/Checkbox.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/ConfirmContent.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 7
+    }
+  },
+  "src/components/CustomStatusBarAndBackground/CustomStatusBarAndBackgroundContextProvider.tsx": {
+    "rulesdir/context-provider-split-values": {
+      "count": 1
+    }
+  },
+  "src/components/DisplayNames/DisplayNamesWithTooltip.tsx": {
+    "react-hooks/refs": {
+      "count": 6
+    }
+  },
+  "src/components/DrinkingSessionWindow/index.tsx": {
+    "react-hooks/set-state-in-render": {
+      "count": 2
+    }
+  },
+  "src/components/FlatList/index.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/components/FlexibleLoadingIndicator.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/FloatingActionButton.tsx": {
+    "rulesdir/prefer-narrow-hook-dependencies": {
+      "count": 1
+    }
+  },
+  "src/components/Form/FormProvider.tsx": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 2
+    },
+    "@typescript-eslint/prefer-nullish-coalescing": {
+      "count": 1
+    },
+    "@typescript-eslint/switch-exhaustiveness-check": {
+      "count": 1
+    },
+    "react-hooks/immutability": {
+      "count": 2
+    }
+  },
+  "src/components/Form/FormWrapper.tsx": {
+    "react-hooks/preserve-manual-memoization": {
+      "count": 1
+    },
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/Form/InputWrapper.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/components/FormAlertWithSubmitButton.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/FormAlertWrapper.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/FormHelpMessage.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/FullScreenContext/index.tsx": {
+    "rulesdir/context-provider-split-values": {
+      "count": 1
+    }
+  },
+  "src/components/FullscreenLoadingIndicator.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/Header.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/HeaderWithBackButton/index.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 8
+    }
+  },
+  "src/components/Hoverable/ActiveHoverable.tsx": {
+    "react-hooks/refs": {
+      "count": 9
+    }
+  },
+  "src/components/Hoverable/index.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/components/InitialURLContextProvider.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/LocaleContextProvider.tsx": {
+    "rulesdir/prefer-narrow-hook-dependencies": {
+      "count": 1
+    }
+  },
+  "src/components/MenuItem.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 12
+    }
+  },
+  "src/components/MenuItemGroup.tsx": {
+    "@typescript-eslint/no-duplicate-type-constituents": {
+      "count": 1
+    }
+  },
+  "src/components/MessagesRow.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/Modal/BaseModal.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/Modal/ReanimatedModal/Backdrop/index.web.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/Modal/ReanimatedModal/index.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 4
+    }
+  },
+  "src/components/Modals/ForceUpdateModal.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/Modals/FullScreenModal.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/MultipleAvatars.tsx": {
+    "rulesdir/prefer-narrow-hook-dependencies": {
+      "count": 1
+    }
+  },
+  "src/components/OfflineWithFeedback.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    },
+    "react/jsx-no-leaked-render": {
+      "count": 2
+    },
+    "rulesdir/prefer-narrow-hook-dependencies": {
+      "count": 1
+    }
+  },
+  "src/components/OpacityView.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "src/components/OptionsListSkeletonView.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/PopoverMenu.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/PopoverProvider/index.native.tsx": {
+    "rulesdir/context-provider-split-values": {
+      "count": 1
+    }
+  },
+  "src/components/PopoverProvider/index.tsx": {
+    "react-hooks/refs": {
+      "count": 2
+    },
+    "rulesdir/context-provider-split-values": {
+      "count": 1
+    }
+  },
+  "src/components/PopoverWithMeasuredContent.tsx": {
+    "rulesdir/no-deep-equal-in-memo": {
+      "count": 1
+    },
+    "rulesdir/prefer-narrow-hook-dependencies": {
+      "count": 2
+    }
+  },
+  "src/components/Popups/NumericSlider.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/Popups/UploadImagePopup.tsx": {
+    "arrow-body-style": {
+      "count": 1
+    },
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/Pressable/GenericPressable/BaseGenericPressable.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    },
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    },
+    "rulesdir/prefer-narrow-hook-dependencies": {
+      "count": 1
+    }
+  },
+  "src/components/Pressable/PressableWithDelayToggle.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 2
+    }
+  },
+  "src/components/ProfileImage.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/ScreenWrapper.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    },
+    "react/jsx-no-leaked-render": {
+      "count": 3
+    }
+  },
+  "src/components/Search/SendFriendRequestButton/index.tsx": {
+    "arrow-body-style": {
+      "count": 2
+    }
+  },
+  "src/components/SelectCircle.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/SelectionList/BaseListItem.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 2
+    }
+  },
+  "src/components/SelectionList/BaseSelectionList.tsx": {
+    "arrow-body-style": {
+      "count": 1
+    },
+    "react-hooks/immutability": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    },
+    "react/jsx-no-leaked-render": {
+      "count": 5
+    }
+  },
+  "src/components/SelectionList/types.ts": {
+    "@typescript-eslint/no-duplicate-type-constituents": {
+      "count": 1
+    }
+  },
+  "src/components/SessionsCalendar/DayDrillDownSheet.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/ShowMoreButton.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/Skeletons/ItemListSkeletonView.tsx": {
+    "rulesdir/prefer-narrow-hook-dependencies": {
+      "count": 2
+    }
+  },
+  "src/components/Social/UserOverview.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/StartSessionButtonAndPopover.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    },
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/SubscriptAvatar.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 2
+    }
+  },
+  "src/components/Switch.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/components/TermsScreenContent.tsx": {
+    "rulesdir/prefer-narrow-hook-dependencies": {
+      "count": 1
+    }
+  },
+  "src/components/TextInput/BaseTextInput/index.native.tsx": {
+    "react-hooks/refs": {
+      "count": 5
+    },
+    "react/jsx-no-leaked-render": {
+      "count": 7
+    }
+  },
+  "src/components/TextInput/BaseTextInput/index.tsx": {
+    "react-hooks/refs": {
+      "count": 5
+    },
+    "react/jsx-no-leaked-render": {
+      "count": 6
+    }
+  },
+  "src/components/ThreeDotsMenu/index.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    },
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/TimezoneSelect.tsx": {
+    "prefer-arrow-callback": {
+      "count": 1
+    }
+  },
+  "src/components/Tooltip/BaseGenericTooltip/index.native.tsx": {
+    "react-hooks/refs": {
+      "count": 2
+    },
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/Tooltip/BaseGenericTooltip/index.tsx": {
+    "react-hooks/refs": {
+      "count": 2
+    },
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/Tooltip/GenericTooltip.tsx": {
+    "react-hooks/refs": {
+      "count": 3
+    },
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/Tooltip/PopoverAnchorTooltip.tsx": {
+    "react-hooks/refs": {
+      "count": 7
+    }
+  },
+  "src/components/VerifyEmailModal.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/components/createOnyxContext.tsx": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "src/context/global/SplashScreenStateContext.tsx": {
+    "rulesdir/context-provider-split-values": {
+      "count": 1
+    }
+  },
+  "src/context/global/UserConnectionContext.tsx": {
+    "arrow-body-style": {
+      "count": 1
+    }
+  },
+  "src/hooks/useDebouncedState.ts": {
+    "react-hooks/refs": {
+      "count": 2
+    }
+  },
+  "src/hooks/useLazyMarkedDates.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/hooks/useMouseContext.tsx": {
+    "rulesdir/context-provider-split-values": {
+      "count": 1
+    }
+  },
+  "src/hooks/useNetwork.ts": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/hooks/usePrevious.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/hooks/useSingleExecution/index.native.ts": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/languages/types.ts": {
+    "@typescript-eslint/ban-types": {
+      "count": 1
+    },
+    "@typescript-eslint/no-restricted-types": {
+      "count": 1
+    }
+  },
+  "src/libs/API/index.ts": {
+    "react-hooks/rules-of-hooks": {
+      "count": 2
+    }
+  },
+  "src/libs/Accessibility/index.ts": {
+    "rulesdir/prefer-narrow-hook-dependencies": {
+      "count": 1
+    }
+  },
+  "src/libs/Console/index.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 2
+    },
+    "rulesdir/no-onyx-connect": {
+      "count": 1
+    }
+  },
+  "src/libs/DateUtils.ts": {
+    "@typescript-eslint/switch-exhaustiveness-check": {
+      "count": 1
+    },
+    "rulesdir/no-onyx-connect": {
+      "count": 2
+    }
+  },
+  "src/libs/DrinkingSessionUtils.ts": {
+    "@typescript-eslint/switch-exhaustiveness-check": {
+      "count": 1
+    },
+    "rulesdir/no-onyx-connect": {
+      "count": 3
+    }
+  },
+  "src/libs/Environment/betaChecker/index.android.ts": {
+    "rulesdir/no-onyx-connect": {
+      "count": 1
+    }
+  },
+  "src/libs/Firebase/FirebaseConfig.ts": {
+    "arrow-body-style": {
+      "count": 1
+    }
+  },
+  "src/libs/FriendUtils.ts": {
+    "arrow-body-style": {
+      "count": 1
+    }
+  },
+  "src/libs/HttpUtils.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    },
+    "rulesdir/no-onyx-connect": {
+      "count": 1
+    }
+  },
+  "src/libs/Localize/LocaleListener/BaseLocaleListener.ts": {
+    "rulesdir/no-onyx-connect": {
+      "count": 1
+    }
+  },
+  "src/libs/Localize/index.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    },
+    "rulesdir/no-onyx-connect": {
+      "count": 1
+    }
+  },
+  "src/libs/Log.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    },
+    "rulesdir/no-onyx-connect": {
+      "count": 1
+    }
+  },
+  "src/libs/Navigation/AppNavigator/AuthScreens.tsx": {
+    "react-hooks/refs": {
+      "count": 2
+    }
+  },
+  "src/libs/Navigation/AppNavigator/ModalStackNavigators/useModalScreenOptions.ts": {
+    "rulesdir/prefer-narrow-hook-dependencies": {
+      "count": 1
+    }
+  },
+  "src/libs/Navigation/AppNavigator/getPartialStateDiff.ts": {
+    "@typescript-eslint/ban-types": {
+      "count": 1
+    },
+    "@typescript-eslint/no-restricted-types": {
+      "count": 2
+    }
+  },
+  "src/libs/Navigation/Navigation.ts": {
+    "@typescript-eslint/ban-types": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "src/libs/Navigation/NavigationRoot.tsx": {
+    "rulesdir/prefer-narrow-hook-dependencies": {
+      "count": 1
+    }
+  },
+  "src/libs/Navigation/extrapolateStateFromParams.ts": {
+    "@typescript-eslint/ban-types": {
+      "count": 1
+    }
+  },
+  "src/libs/Navigation/linkingConfig/createNormalizedConfigs.ts": {
+    "@typescript-eslint/ban-types": {
+      "count": 1
+    },
+    "@typescript-eslint/no-restricted-types": {
+      "count": 2
+    }
+  },
+  "src/libs/Navigation/linkingConfig/customGetPathFromState.ts": {
+    "arrow-body-style": {
+      "count": 1
+    }
+  },
+  "src/libs/Navigation/types.ts": {
+    "@typescript-eslint/no-empty-object-type": {
+      "count": 1
+    }
+  },
+  "src/libs/Network/NetworkStore.ts": {
+    "rulesdir/no-onyx-connect": {
+      "count": 3
+    }
+  },
+  "src/libs/Network/SequentialQueue.ts": {
+    "rulesdir/no-onyx-connect": {
+      "count": 1
+    }
+  },
+  "src/libs/Network/enhanceParameters.ts": {
+    "rulesdir/no-onyx-connect": {
+      "count": 1
+    }
+  },
+  "src/libs/Permissions/PermissionsMap.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "src/libs/Permissions/checkPermission.ts": {
+    "arrow-body-style": {
+      "count": 1
+    }
+  },
+  "src/libs/Request.ts": {
+    "arrow-body-style": {
+      "count": 1
+    }
+  },
+  "src/libs/Search.ts": {
+    "@typescript-eslint/no-base-to-string": {
+      "count": 1
+    }
+  },
+  "src/libs/UserUtils.ts": {
+    "rulesdir/no-onyx-connect": {
+      "count": 1
+    }
+  },
+  "src/libs/actions/App.ts": {
+    "rulesdir/no-onyx-connect": {
+      "count": 3
+    }
+  },
+  "src/libs/actions/Device/index.ts": {
+    "rulesdir/no-onyx-connect": {
+      "count": 1
+    }
+  },
+  "src/libs/actions/DrinkingSession.ts": {
+    "rulesdir/no-onyx-connect": {
+      "count": 3
+    }
+  },
+  "src/libs/actions/OnyxUpdateManager/index.ts": {
+    "rulesdir/no-onyx-connect": {
+      "count": 3
+    }
+  },
+  "src/libs/actions/OnyxUpdateManager/utils/__mocks__/applyUpdates.ts": {
+    "rulesdir/no-onyx-connect": {
+      "count": 1
+    }
+  },
+  "src/libs/actions/OnyxUpdateManager/utils/index.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": {
+      "count": 1
+    },
+    "rulesdir/no-onyx-connect": {
+      "count": 1
+    }
+  },
+  "src/libs/actions/OnyxUpdates.ts": {
+    "rulesdir/no-onyx-connect": {
+      "count": 1
+    }
+  },
+  "src/libs/actions/PersistedRequests.ts": {
+    "rulesdir/no-onyx-connect": {
+      "count": 2
+    }
+  },
+  "src/libs/actions/Session/index.ts": {
+    "rulesdir/no-onyx-connect": {
+      "count": 1
+    }
+  },
+  "src/libs/actions/TestTool.ts": {
+    "rulesdir/no-onyx-connect": {
+      "count": 1
+    }
+  },
+  "src/libs/actions/User.ts": {
+    "rulesdir/no-onyx-connect": {
+      "count": 1
+    }
+  },
+  "src/libs/getOperatingSystem/index.native.ts": {
+    "@typescript-eslint/switch-exhaustiveness-check": {
+      "count": 1
+    }
+  },
+  "src/libs/mapChildrenFlat.ts": {
+    "@typescript-eslint/no-unsafe-call": {
+      "count": 1
+    }
+  },
+  "src/screens/DayOverview/DayOverviewScreen.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 4
+    }
+  },
+  "src/screens/DrinkingSession/EditSessionScreen.tsx": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "src/screens/DrinkingSession/LiveSessionScreen.tsx": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "src/screens/DrinkingSession/SessionDateScreen.tsx": {
+    "@typescript-eslint/no-unnecessary-type-assertion": {
+      "count": 1
+    }
+  },
+  "src/screens/DrinkingSession/SessionSummaryScreen.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    },
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    },
+    "rulesdir/no-use-state-initializer-functions": {
+      "count": 2
+    }
+  },
+  "src/screens/HomeScreen.tsx": {
+    "rulesdir/no-use-state-initializer-functions": {
+      "count": 2
+    }
+  },
+  "src/screens/Profile/FriendsFriendsScreen.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    },
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/screens/Profile/ProfileScreen.tsx": {
+    "arrow-body-style": {
+      "count": 2
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/screens/SessionsCalendar/SessionsCalendarScreen.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 3
+    }
+  },
+  "src/screens/Settings/AboutScreen.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    },
+    "rulesdir/prefer-narrow-hook-dependencies": {
+      "count": 1
+    }
+  },
+  "src/screens/Settings/Admin/AdminScreen.tsx": {
+    "arrow-body-style": {
+      "count": 2
+    }
+  },
+  "src/screens/Settings/Admin/SeeBugsScreen.tsx": {
+    "arrow-body-style": {
+      "count": 1
+    }
+  },
+  "src/screens/Settings/Admin/SeeFeedbackScreen.tsx": {
+    "arrow-body-style": {
+      "count": 1
+    }
+  },
+  "src/screens/Settings/AppShareScreen.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    },
+    "rulesdir/prefer-narrow-hook-dependencies": {
+      "count": 1
+    }
+  },
+  "src/screens/Settings/Preferences/ColorPaletteScreen.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/screens/Settings/SettingsScreen.tsx": {
+    "arrow-body-style": {
+      "count": 3
+    }
+  },
+  "src/screens/SignUp/AuthScreen.tsx": {
+    "react/jsx-no-leaked-render": {
+      "count": 1
+    }
+  },
+  "src/screens/SignUp/SignUpScreenLayout/index.tsx": {
+    "rulesdir/prefer-narrow-hook-dependencies": {
+      "count": 1
+    }
+  },
+  "src/screens/Social/FriendRequestScreen.tsx": {
+    "@typescript-eslint/switch-exhaustiveness-check": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/styles/utils/generators/ModalStyleUtils.ts": {
+    "@typescript-eslint/switch-exhaustiveness-check": {
+      "count": 1
+    }
+  },
+  "src/styles/utils/index.ts": {
+    "@typescript-eslint/switch-exhaustiveness-check": {
+      "count": 4
+    }
+  },
+  "src/types/modules/jest.d.ts": {
+    "@typescript-eslint/ban-types": {
+      "count": 1
+    },
+    "@typescript-eslint/no-empty-object-type": {
+      "count": 1
+    }
+  },
+  "src/types/modules/react-native.d.ts": {
+    "@typescript-eslint/no-empty-object-type": {
+      "count": 9
+    }
+  },
+  "src/types/modules/react.d.ts": {
+    "@typescript-eslint/ban-types": {
+      "count": 1
+    },
+    "@typescript-eslint/no-empty-object-type": {
+      "count": 1
+    }
+  },
+  "src/types/onyx/OnyxCommon.ts": {
+    "@typescript-eslint/consistent-indexed-object-style": {
+      "count": 1
+    }
+  },
+  "src/types/utils/DeepValueOf.ts": {
+    "@typescript-eslint/ban-types": {
+      "count": 1
+    },
+    "@typescript-eslint/no-restricted-types": {
+      "count": 1
+    }
+  }
+}
