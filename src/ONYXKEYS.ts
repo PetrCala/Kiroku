@@ -219,9 +219,6 @@ const ONYXKEYS = {
    *  read/written outside production — see `@libs/actions/FeatureAccess`. */
   FEATURE_ACCESS_OVERRIDES: 'featureAccessOverrides',
 
-  /** Whether we should show the compose input or not */
-  SHOULD_SHOW_COMPOSE_INPUT: 'shouldShowComposeInput',
-
   /** The last time a user has dismissed the app update modal */
   APP_UPDATE_DISMISSED: 'appUpdateDismissed',
 
@@ -427,7 +424,6 @@ type OnyxValuesMapping = {
   [ONYXKEYS.USER_DATA_HYDRATED]: boolean;
   [ONYXKEYS.IS_TEST_TOOLS_MODAL_OPEN]: boolean;
   [ONYXKEYS.FEATURE_ACCESS_OVERRIDES]: OnyxTypes.FeatureAccessOverrides;
-  [ONYXKEYS.SHOULD_SHOW_COMPOSE_INPUT]: boolean;
   [ONYXKEYS.APP_UPDATE_DISMISSED]: Timestamp;
   [ONYXKEYS.TIPS_GIVEN]: number;
   [ONYXKEYS.TIP_JAR_PROMPT]: OnyxTypes.TipJarPrompt;

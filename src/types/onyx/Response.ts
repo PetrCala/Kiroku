@@ -9,15 +9,6 @@ import type {UserID} from './OnyxCommon';
 import type {FeedPage} from './SessionFeed';
 import type SessionsPage from './SessionsPage';
 
-/** Model of commands data */
-type Data = {
-  /** Name of the API call */
-  phpCommandName: string;
-
-  /** Collection of auth write requests */
-  authWriteCommands: string[];
-};
-
 /** Model of server response */
 type Response = {
   /** ID of the next update that needs to be fetched from the server */
@@ -58,9 +49,6 @@ type Response = {
 
   /** Used to pass error title for error handling purposes */
   title?: string;
-
-  /** Commands data */
-  data?: Data;
 
   /** Used to pass error type for error handling purposes */
   type?: string;

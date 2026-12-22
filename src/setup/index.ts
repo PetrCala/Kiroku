@@ -48,7 +48,6 @@ export default function () {
       [ONYXKEYS.NETWORK]: CONST.DEFAULT_NETWORK_DATA,
       [ONYXKEYS.IS_SIDEBAR_LOADED]: false,
       [ONYXKEYS.HAS_CHECKED_AUTO_LOGIN]: false,
-      [ONYXKEYS.SHOULD_SHOW_COMPOSE_INPUT]: true,
       [ONYXKEYS.MODAL]: {
         isVisible: false,
         willAlertModalBecomeVisible: false,

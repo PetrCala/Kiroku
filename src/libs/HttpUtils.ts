@@ -1,6 +1,5 @@
 import Onyx from 'react-native-onyx';
 import type {ValueOf} from 'type-fest';
-import showAlert from '@components/Alert';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {RequestType} from '@src/types/onyx/Request';
@@ -64,10 +63,6 @@ function handleRevokedToken() {
     isHandlingRevokedToken = false;
   });
 }
-
-const exemptedCommandsWithAuthWrites: string[] = [
-  'SetWorkspaceAutoReportingFrequency',
-];
 
 /**
  * The commands whose responses refresh the server-time offset: the bootstrap
@@ -228,23 +223,6 @@ function processHTTPRequest(
         });
       }
 
-      if (
-        response.jsonCode === CONST.JSON_CODE.MANY_WRITES_ERROR &&
-        !exemptedCommandsWithAuthWrites.includes(
-          response.data?.phpCommandName ?? '',
-        )
-      ) {
-        if (response.data) {
-          const {phpCommandName, authWriteCommands} = response.data;
-          const message = `The API call (${phpCommandName}) did more Auth write requests than allowed. Count ${
-            authWriteCommands.length
-          }, commands: ${authWriteCommands.join(
-            ', ',
-          )}. Check the APIWriteCommands class in Web-Expensify`;
-          // TODO modify this to alert
-          showAlert('Too many auth writes', message);
-        }
-      }
       if (response.jsonCode === CONST.JSON_CODE.UPDATE_REQUIRED) {
         // Trigger a modal and disable the app as the user needs to upgrade to the latest minimum version to continue
         UpdateRequired.alertUser();
