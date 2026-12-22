@@ -459,6 +459,51 @@ describe('a round', () => {
     expect(queuedOpTypes()).toEqual([]);
   });
 
+  it('goes to the people it names, as far as they are still in the session', async () => {
+    const before = await readAllCopies();
+    const logged = done(
+      SharedSessionOps.addRound(SESSION_ID, {
+        drinkKey: 'beer',
+        ts: START + 2000,
+        // Kim is only invited, and the last one was never here.
+        targets: [SAM, KIM, 'stranger'],
+      }),
+    );
+    await settle();
+    const {shared, stored, live} = await readAllCopies();
+    expect(
+      logged.entryIds.map(id => shared?.entries?.[id]?.target_uid),
+    ).toEqual([SAM]);
+    expect(logged.ts).toBe(START + 2000);
+    // None of it is the user's.
+    expect(stored).toEqual(before.stored);
+    expect(live).toEqual(before.live);
+
+    // With nobody left to give it to, there is no round.
+    expect(
+      SharedSessionOps.addRound(SESSION_ID, {drinkKey: 'beer', targets: [KIM]}),
+    ).toBeUndefined();
+    expect(queuedOpTypes()).toEqual([OP.ADD_ROUND]);
+  });
+
+  it("can be put back for others when the user's own limit is reached", () => {
+    const amount = CONST.MAX_ALLOWED_UNITS;
+    expect(
+      SharedSessionOps.addRound(SESSION_ID, {
+        drinkKey: 'beer',
+        amount,
+        targets: [SAM],
+      }),
+    ).toBeDefined();
+    expect(
+      SharedSessionOps.addRound(SESSION_ID, {
+        drinkKey: 'beer',
+        amount,
+        targets: [ME, SAM],
+      }),
+    ).toBeUndefined();
+  });
+
   it('can be undone, and a drink the server keeps comes back alone', async () => {
     const before = await readAllCopies();
     const logged = done(
@@ -483,6 +528,15 @@ describe('a round', () => {
     );
     await goOnline();
 
+    // Undone while the round itself was still waiting to go out: the server
+    // hears of the drinks before it hears that they are gone.
+    expect(sentOps().map(({type, payload}) => [type, payload.entryId])).toEqual(
+      [
+        [OP.ADD_ROUND, undefined],
+        [OP.DELETE_ENTRY, mine],
+        [OP.DELETE_ENTRY, sams],
+      ],
+    );
     copies = await readAllCopies();
     expect(copies.shared?.entries?.[mine]?.deleted).toBe(true);
     expect(copies.shared?.entries?.[sams]).toMatchObject({target_uid: SAM});
@@ -641,6 +695,41 @@ describe('declining a drink', () => {
     expect(sentOps()).toMatchObject([
       {type: OP.DECLINE_ENTRY, payload: {entryId: 'round'}},
     ]);
+  });
+
+  it('works on a drink the user has just logged for themself, and claiming takes it back', async () => {
+    const {entryId} = done(
+      DS.addSessionEntry(SESSION_ID, {
+        drinkKey: 'beer',
+        drinksToUnits: DRINKS_TO_UNITS,
+      }),
+    );
+    await settle();
+    SharedSessionOps.declineEntry(SESSION_ID, entryId);
+    await settle();
+    let copies = await readAllCopies();
+    expect(copies.shared?.entries?.[entryId]).toMatchObject({
+      author_uid: ME,
+      target_uid: 'unclaimed',
+      declined: true,
+    });
+    expect(copies.live?.entries).not.toHaveProperty(entryId);
+
+    SharedSessionOps.claimEntries(SESSION_ID, [entryId]);
+    await settle();
+    copies = await readAllCopies();
+    expect(copies.shared?.entries?.[entryId]?.target_uid).toBe(ME);
+    expect(copies.live?.entries?.[entryId]?.target_uid).toBe(ME);
+
+    await goOnline();
+    expect(sentOps().map(({type}) => type)).toEqual([
+      OP.ADD_ENTRY,
+      OP.DECLINE_ENTRY,
+      OP.CLAIM_ENTRY,
+    ]);
+    copies = await readAllCopies();
+    expect(copies.shared?.entries?.[entryId]?.target_uid).toBe(ME);
+    expect(copies.live?.entries?.[entryId]?.target_uid).toBe(ME);
   });
 
   it('gives it back to the user when the server refuses', async () => {
