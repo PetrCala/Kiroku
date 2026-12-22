@@ -1,10 +1,10 @@
 import type {ReactNode, RefObject} from 'react';
 import React, {useEffect, useRef, useState} from 'react';
 import {View} from 'react-native';
-import type {ModalProps} from 'react-native-modal';
 import useArrowKeyFocusManager from '@hooks/useArrowKeyFocusManager';
 import useKeyboardShortcut from '@hooks/useKeyboardShortcut';
 import useThemeStyles from '@hooks/useThemeStyles';
+import type BaseModalProps from '@components/Modal/types';
 import CONST from '@src/CONST';
 import type {AnchorPosition} from '@src/styles';
 import type AnchorAlignment from '@src/types/utils/AnchorAlignment';
@@ -30,7 +30,7 @@ type PopoverMenuItem = MenuItemProps & {
 };
 
 type PopoverModalProps = Pick<
-  ModalProps,
+  BaseModalProps,
   'animationIn' | 'animationOut' | 'animationInTiming'
 >;
 

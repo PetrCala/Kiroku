@@ -1,5 +1,5 @@
 import type {ViewStyle} from 'react-native';
-import type {ModalProps} from 'react-native-modal';
+import type BaseModalProps from '@components/Modal/types';
 import type {ThemeStyles} from '@styles/index';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
@@ -44,9 +44,9 @@ type WindowDimensions = {
 type GetModalStyles = {
   modalStyle: ViewStyle;
   modalContainerStyle: ViewStyle;
-  swipeDirection: ModalProps['swipeDirection'];
-  animationIn: ModalProps['animationIn'];
-  animationOut: ModalProps['animationOut'];
+  swipeDirection: BaseModalProps['swipeDirection'];
+  animationIn: BaseModalProps['animationIn'];
+  animationOut: BaseModalProps['animationOut'];
   hideBackdrop: boolean;
   shouldAddTopSafeAreaMargin: boolean;
   shouldAddBottomSafeAreaMargin: boolean;

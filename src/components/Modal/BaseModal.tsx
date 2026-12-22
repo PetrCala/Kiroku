@@ -34,44 +34,20 @@ import type BaseModalProps from './types';
 // `BottomTabNavigator`).
 const SUPPORTS_LIQUID_GLASS = isLiquidGlassAvailable();
 
-const SUPPORTED_ANIMATIONS_IN: AnimationIn[] = [
-  'fadeIn',
-  'slideInUp',
-  'slideInRight',
-];
-const SUPPORTED_ANIMATIONS_OUT: AnimationOut[] = [
-  'fadeOut',
-  'slideOutDown',
-  'slideOutRight',
-];
-
 /**
- * Coerce the broad `react-native-modal` animation value (which may also be a
- * custom animation object, e.g. for RIGHT_DOCKED modals) into one of the
- * keyframe animations supported by ReanimatedModal.
+ * ReanimatedModal plays named animations only, so hand-written keyframes (the
+ * RIGHT_DOCKED modals) become the matching slide.
  */
 function resolveAnimationIn(
   animation: BaseModalProps['animationIn'],
 ): AnimationIn {
-  if (
-    typeof animation === 'string' &&
-    SUPPORTED_ANIMATIONS_IN.includes(animation as AnimationIn)
-  ) {
-    return animation as AnimationIn;
-  }
-  return 'slideInRight';
+  return typeof animation === 'string' ? animation : 'slideInRight';
 }
 
 function resolveAnimationOut(
   animation: BaseModalProps['animationOut'],
 ): AnimationOut {
-  if (
-    typeof animation === 'string' &&
-    SUPPORTED_ANIMATIONS_OUT.includes(animation as AnimationOut)
-  ) {
-    return animation as AnimationOut;
-  }
-  return 'slideOutRight';
+  return typeof animation === 'string' ? animation : 'slideOutRight';
 }
 
 function BaseModal(

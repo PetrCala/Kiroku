@@ -1,8 +1,9 @@
 import type {FocusTrapProps} from 'focus-trap-react';
 import type {ViewStyle} from 'react-native';
-import type {ModalProps} from 'react-native-modal';
 import type {ValueOf} from 'type-fest';
 import type CONST from '@src/CONST';
+import type ReanimatedModalProps from './ReanimatedModal/types';
+import type {AnimationIn, AnimationOut} from './ReanimatedModal/types';
 
 type FocusTrapOptions = Exclude<FocusTrapProps['focusTrapOptions'], undefined>;
 
@@ -17,7 +18,24 @@ type WindowState = {
   shouldGoBack: boolean;
 };
 
-type BaseModalProps = Partial<ModalProps> & {
+/** Hand-written keyframes, which `getModalStyles` returns for right-docked modals */
+type SlideKeyframes = Record<'from' | 'to', {translateX: number}>;
+
+type BaseModalProps = Partial<
+  Omit<ReanimatedModalProps, 'animationIn' | 'animationOut'>
+> & {
+  /** Animation played when the modal shows. `BaseModal` turns keyframes into a slide. */
+  animationIn?: AnimationIn | SlideKeyframes;
+
+  /** Animation played when the modal hides. `BaseModal` turns keyframes into a slide. */
+  animationOut?: AnimationOut | SlideKeyframes;
+
+  /** Passed by the native `Modal` wrappers. Nothing reads it. */
+  useNativeDriver?: boolean;
+
+  /** Passed by the Android `Modal` wrapper. Nothing reads it. */
+  useNativeDriverForBackdrop?: boolean;
+
   /** Decides whether the modal should cover fullscreen. FullScreen modal has backdrop */
   fullscreen?: boolean;
 
