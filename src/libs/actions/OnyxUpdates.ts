@@ -299,6 +299,45 @@ function withPendingWrites(onyxData: OnyxUpdate[]): OnyxUpdate[] {
   );
 }
 
+/**
+ * The response's onyxData with every friend's status in it replacing the saved
+ * one instead of being merged into it.
+ *
+ * The server always sends a whole `user_status`, but as a merge, and leaves out
+ * what the friend doesn't have. Merged deep, the saved `latest_session` would
+ * keep the drinks, photos, name and note of every earlier latest session, and
+ * the Friends tab would count those drinks in the one that is running. Each
+ * status is therefore cleared by a merge of `null` right before it is written.
+ * Onyx applies both in one go, so no reader sees the friend without a status.
+ */
+function withReplacedUserStatuses(onyxData: OnyxUpdate[]): OnyxUpdate[] {
+  return onyxData.flatMap(update => {
+    if (
+      update.key !== ONYXKEYS.USER_DATA_LIST ||
+      update.onyxMethod !== Onyx.METHOD.MERGE ||
+      !update.value
+    ) {
+      return [update];
+    }
+    const userIDs = Object.entries(
+      update.value as Record<string, {user_status?: unknown} | null>,
+    )
+      .filter(([, userData]) => !!userData?.user_status)
+      .map(([userID]) => userID);
+    if (userIDs.length === 0) {
+      return [update];
+    }
+    const cleared = {
+      onyxMethod: Onyx.METHOD.MERGE,
+      key: ONYXKEYS.USER_DATA_LIST,
+      value: Object.fromEntries(
+        userIDs.map(userID => [userID, {user_status: null}]),
+      ),
+    } as unknown as OnyxUpdate;
+    return [cleared, update];
+  });
+}
+
 /** What a push withdraws before its data is applied and records after. */
 type PushBookkeeping = Pick<
   SessionHistory.SessionsBookkeeping,
@@ -368,8 +407,12 @@ function applyHTTPSOnyxUpdates(
   // read's answer takes the rebase data of the writes that are pending at
   // that moment, and the floor it sets is judged then too.
   const getOnyxDataToApply = (): OnyxUpdate[] | undefined => {
-    const bookkeptOnyxData = getOnyxData();
-    if (isWrite || !bookkeptOnyxData) {
+    const responseOnyxData = getOnyxData();
+    if (!responseOnyxData) {
+      return undefined;
+    }
+    const bookkeptOnyxData = withReplacedUserStatuses(responseOnyxData);
+    if (isWrite) {
       return bookkeptOnyxData;
     }
     return withPendingWrites(bookkeptOnyxData);
