@@ -256,6 +256,10 @@ jest.mock('@components/DeletedSessionBar/FloatingDeletedSessionBar', () => ({
   __esModule: true,
   default: () => null,
 }));
+jest.mock('@components/HeldDrinkRemovalSync', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@components/HeldSessionDeleteSync', () => ({
   __esModule: true,
   default: () => null,
