@@ -61,7 +61,10 @@ function deleteSessionPhoto(
   API.write(
     WRITE_COMMANDS.DELETE_SESSION_PHOTO,
     {sessionId, photoId},
-    {optimisticData: [photoPatch(userID, sessionId, photoId, null)]},
+    {
+      optimisticData: [photoPatch(userID, sessionId, photoId, null)],
+      rebaseData: [photoPatch(userID, sessionId, photoId, null)],
+    },
   );
 }
 

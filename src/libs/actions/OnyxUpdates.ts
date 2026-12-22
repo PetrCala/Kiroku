@@ -6,7 +6,10 @@ import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import Log from '@libs/Log';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import PusherUtils from '@libs/PusherUtils';
-import {getSessionRebaseUpdates} from '@libs/SessionRebase';
+import {
+  getSessionRebaseUpdates,
+  withoutRemovedPhotos,
+} from '@libs/SessionRebase';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -245,9 +248,9 @@ function withSessionsBookkeeping(
 }
 
 /**
- * The rebase data (`Request.rebaseData`) of every write that is still pending,
- * the one in flight first and then the queue in send order, limited to the
- * keys `onyxData` writes.
+ * A read's onyxData with the rebase data (`Request.rebaseData`) of every write
+ * that is still pending on top of it, the one in flight first and then the
+ * queue in send order, limited to the keys `onyxData` writes.
  *
  * A read's answer is applied the moment it arrives. `API.read` only waits for
  * the writes queued before it, `makeRequestWithSideEffects` waits for none,
@@ -259,29 +262,35 @@ function withSessionsBookkeeping(
  * the server is harmless to re-apply: it states the same intent again.
  *
  * A session's photos may have changed since the write was made, so what a write
- * says about a session goes through `SessionRebase`.
+ * says about a session goes through `SessionRebase`. A photo whose removal is
+ * pending is taken out of `onyxData` itself.
  *
  * Write responses don't need this. They wait in `QueuedOnyxUpdates` until the
  * queue is empty, so no write is pending when they are applied.
  */
-function getPendingWriteRebaseUpdates(onyxData: OnyxUpdate[]): OnyxUpdate[] {
+function withPendingWrites(onyxData: OnyxUpdate[]): OnyxUpdate[] {
   if (onyxData.length === 0) {
-    return [];
+    return onyxData;
   }
   const inFlight = PersistedRequests.getOngoingRequest();
   const pending = inFlight
     ? [inFlight, ...PersistedRequests.getAll()]
     : PersistedRequests.getAll();
-  if (!pending.some(request => request.rebaseData?.length)) {
-    return [];
-  }
   const touchedKeys = new Set<string>(onyxData.map(update => update.key));
-  return pending.flatMap(request =>
-    getSessionRebaseUpdates(
+  const rebaseData = pending
+    .map(request =>
       (request.rebaseData ?? []).filter(update => touchedKeys.has(update.key)),
-      onyxData,
+    )
+    .filter(updates => updates.length > 0);
+  if (rebaseData.length === 0) {
+    return onyxData;
+  }
+  return [
+    ...withoutRemovedPhotos(onyxData, rebaseData.flat()),
+    ...rebaseData.flatMap(updates =>
+      getSessionRebaseUpdates(updates, onyxData),
     ),
-  );
+  ];
 }
 
 /** What a push withdraws before its data is applied and records after. */
@@ -360,10 +369,7 @@ function applyHTTPSOnyxUpdates(
     if (isWrite || !bookkeptOnyxData) {
       return bookkeptOnyxData;
     }
-    const rebaseUpdates = getPendingWriteRebaseUpdates(bookkeptOnyxData);
-    return rebaseUpdates.length > 0
-      ? [...bookkeptOnyxData, ...rebaseUpdates]
-      : bookkeptOnyxData;
+    return withPendingWrites(bookkeptOnyxData);
   };
   const successData = request.successData
     ? resolveResponseTemplates(request.successData, response)

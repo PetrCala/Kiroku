@@ -16,6 +16,7 @@
  */
 import Onyx from 'react-native-onyx';
 import type {OnyxKey, OnyxUpdate} from 'react-native-onyx';
+import StorageMock from 'react-native-onyx/dist/storage/__mocks__';
 import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
@@ -238,6 +239,8 @@ beforeEach(async () => {
   mockXhr.mockReset();
   mockXhr.mockImplementation(() => Promise.resolve(ok()));
   SequentialQueue.resetQueue();
+  // A request the last test left unanswered would still count as in flight.
+  await PersistedRequests.clear();
   DSUtils.clearOngoingSessionCache();
   await Onyx.clear();
   await Onyx.multiSet({
@@ -438,6 +441,85 @@ describe('a session write made while a read is out survives its answer', () => {
     heldOps.at(-1)?.resolve(ok());
     await waitFor(() => PersistedRequests.getLength() === 0);
     expect(await cachedSession()).toMatchObject({note: '', ongoing: false});
+  });
+
+  describe.each([
+    {
+      field: 'name',
+      before: {name: 'Before'},
+      after: {name: 'After'},
+      change: (session?: DrinkingSession) =>
+        DS.updateSessionName(SESSION_ID, session, 'After'),
+    },
+    {
+      field: 'visibility',
+      before: {visibility: CONST.SESSION.VISIBILITY.FRIENDS},
+      after: {visibility: CONST.SESSION.VISIBILITY.PRIVATE},
+      change: (session?: DrinkingSession) =>
+        DS.updateSessionVisibility(
+          SESSION_ID,
+          session,
+          CONST.SESSION.VISIBILITY.PRIVATE,
+        ),
+    },
+  ])('a new $field for a saved session', ({before, after, change}) => {
+    const ended = {ongoing: false, end_time: START + 1000};
+
+    it('is not undone by a read', async () => {
+      const session = liveSession({...ended, ...before});
+      await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+        [ME]: {[SESSION_ID]: session},
+      });
+      const held = holdRequests(
+        READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS,
+        WRITE_COMMANDS.UPDATE_SESSION,
+      );
+      const read = DS.openFriendDrinkingSessions(ME, 0);
+      await waitFor(() => held.length === 1);
+
+      change(await cachedSession());
+      await waitFor(() => held.length === 2);
+      expect(await cachedSession()).toMatchObject(after);
+
+      held.at(0)?.(staleHistory(session));
+      await read;
+      expect(await cachedSession()).toMatchObject(after);
+
+      held.at(1)?.(ok());
+      await waitFor(() => PersistedRequests.getLength() === 0);
+    });
+
+    it('is not undone by the save still pending before it, once a read lands', async () => {
+      await seedLiveSession(liveSession(before));
+      const held = holdRequests(
+        READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS,
+        WRITE_COMMANDS.UPDATE_SESSION,
+      );
+      const read = DS.openFriendDrinkingSessions(ME, 0);
+      await waitFor(() => held.length === 1);
+
+      // The user ends the session, then changes it from its summary while the
+      // save is out.
+      await DS.saveDrinkingSessionData(
+        ME,
+        liveSession({...ended, ...before}),
+        SESSION_ID,
+        ONYXKEYS.ONGOING_SESSION_DATA,
+        true,
+      );
+      await waitFor(() => held.length === 2);
+      change(await cachedSession());
+      expect(await cachedSession()).toMatchObject({...ended, ...after});
+
+      held.at(0)?.(staleHistory(liveSession(before)));
+      await read;
+      expect(await cachedSession()).toMatchObject({...ended, ...after});
+
+      held.at(1)?.(ok());
+      await waitFor(() => held.length === 3);
+      held.at(2)?.(ok());
+      await waitFor(() => PersistedRequests.getLength() === 0);
+    });
   });
 
   it('leaves a read alone once nothing is pending', async () => {
@@ -703,6 +785,121 @@ describe('photos that change while a save of their session is pending', () => {
     const cached = await cachedSession();
     expect(cached).toMatchObject({ongoing: false});
     expect(cached?.photos).toEqual({new: photo('new')});
+  });
+
+  it('puts the save back when only the write that carries the photo is left', async () => {
+    await seedLiveSession(liveSession());
+    const {saves, finalizes, reads} = holdRequestsAroundPhotos();
+    const read = DS.openFriendDrinkingSessions(ME, 0);
+    await waitFor(() => reads.length === 1);
+    await endSession();
+    await waitFor(() => saves.length === 1);
+    addSessionPhotos(SESSION_ID, [{uri: 'file:///new.jpg'}]);
+    await waitFor(() => finalizes.length === 1);
+    finalizes.at(0)?.(stored('new'));
+    await settle();
+
+    // The save is answered and out of the queue. The one behind it, with the
+    // photo, is out when the read answers with the session still running.
+    saves.at(0)?.(ok());
+    await waitFor(() => saves.length === 2);
+    reads.at(0)?.(staleHistory(liveSession()));
+    await read;
+
+    expect(await cachedSession()).toMatchObject({
+      ongoing: false,
+      end_time: START + 1000,
+      photos: {new: photo('new')},
+    });
+    saves.at(1)?.(ok());
+    await waitFor(() => PersistedRequests.getLength() === 0);
+  });
+
+  describe('a photo whose removal is still queued', () => {
+    const photos = {kept: photo('kept'), removed: photo('removed')};
+    const session = liveSession({ongoing: false, photos});
+
+    /** Remove the photo while a read is out, then answer the read. */
+    async function removePhotoThenAnswer(onyxData: OnyxUpdate[]) {
+      await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+        [ME]: {[SESSION_ID]: session},
+      });
+      const {saves, reads} = holdRequestsAroundPhotos();
+      const read = DS.openFriendDrinkingSessions(ME, 0);
+      await waitFor(() => reads.length === 1);
+      await setNetwork(true);
+      deleteSessionPhoto(SESSION_ID, 'removed');
+      expect((await cachedSession())?.photos).toEqual({kept: photo('kept')});
+
+      jest.mocked(StorageMock.mergeItem).mockClear();
+      reads.at(0)?.(ok(onyxData));
+      await read;
+      await settle();
+      return {saves};
+    }
+
+    function mergeOf(value: unknown): OnyxUpdate {
+      return {
+        onyxMethod: Onyx.METHOD.MERGE,
+        key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+        value,
+      } as OnyxUpdate;
+    }
+
+    it('does not come back with a history read, nor go out with the next save', async () => {
+      const {saves} = await removePhotoThenAnswer([
+        mergeOf({[ME]: {[SESSION_ID]: session}}),
+      ]);
+      expect((await cachedSession())?.photos).toEqual({kept: photo('kept')});
+
+      await DS.saveDrinkingSessionData(
+        ME,
+        {...session, note: 'edited'},
+        SESSION_ID,
+        ONYXKEYS.EDIT_SESSION_DATA,
+      );
+      await setNetwork(false);
+      await waitFor(() => saves.length === 1);
+      expect(sentSessions().at(0)?.photos).toEqual({kept: photo('kept')});
+      saves.at(0)?.(ok());
+      await waitFor(() => PersistedRequests.getLength() === 0);
+    });
+
+    it('does not come back with a replay of the update that added it', async () => {
+      await removePhotoThenAnswer([
+        mergeOf({
+          [ME]: {[SESSION_ID]: {photos: {removed: photo('removed')}}},
+        }),
+      ]);
+      expect((await cachedSession())?.photos).toEqual({kept: photo('kept')});
+    });
+
+    it('does not come back with a full snapshot, in memory or in storage', async () => {
+      // The new note makes it differ from the cache, or nothing is stored.
+      await removePhotoThenAnswer([
+        mergeOf({[ME]: null}),
+        mergeOf({[ME]: {[SESSION_ID]: {...session, note: 'new'}}}),
+      ]);
+      const cached = await cachedSession();
+      expect(cached?.note).toBe('new');
+      expect(cached?.photos).toEqual({kept: photo('kept')});
+
+      // On native, Onyx stores what follows a `null` as it was in that one
+      // update: a later merge in the same batch would reach memory only.
+      const written = JSON.stringify(
+        jest.mocked(StorageMock.mergeItem).mock.calls,
+      );
+      expect(written).toContain(photo('kept').path);
+      expect(written).not.toContain(photo('removed').path);
+    });
+
+    it('leaves no trace of a session the snapshot no longer holds', async () => {
+      await removePhotoThenAnswer([
+        mergeOf({[ME]: null}),
+        mergeOf({[ME]: {'-Nother': liveSession({ongoing: false})}}),
+      ]);
+      expect(await cachedSession()).toBeUndefined();
+    });
   });
 
   it('does not re-apply an older op on its own when only a photo changes', async () => {
