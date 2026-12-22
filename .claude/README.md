@@ -127,7 +127,7 @@ When configuring agents and commands, follow these security best practices:
 
 **Minimize tool access** – Only grant agents the minimum set of tools they need to perform their task. Review both `allowed-tools` in commands and `tools` in agents regularly.
 
-```md
+```text
 # ❌ Too permissive
 allowed-tools: Bash
 tools: Bash, Read, Write, Edit, WebFetch, WebSearch
@@ -141,7 +141,7 @@ tools: Bash, Read, Glob, Grep
 
 Always restrict `Bash` usage to specific commands in `allowed-tools` instead of granting unrestricted `Bash` access:
 
-```md
+```text
 # ❌ Unrestricted Bash
 allowed-tools: Bash
 

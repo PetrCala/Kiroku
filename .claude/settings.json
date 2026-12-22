@@ -6,7 +6,7 @@
                 "hooks": [
                     {
                         "type": "command",
-                        "command": "FILE=$(jq -r '.tool_input.file_path') && [ -f \"$FILE\" ] && ./node_modules/.bin/prettier --write --ignore-unknown \"$FILE\""
+                        "command": "\"${CLAUDE_PROJECT_DIR:-.}\"/.claude/scripts/format-edited-file.sh"
                     }
                 ]
             }

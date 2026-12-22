@@ -149,7 +149,7 @@ bun run ios # or andorid
 
 # Formatting
 
-- For typescript and javascript files, we use `Prettier`
+- For typescript and javascript files, we use `bun fmt`, with the options in `.prettierrc.js`
 - For bash scripts, we use `shell-format`
 
 # Platform-Specific File Extensions

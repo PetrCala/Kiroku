@@ -65,7 +65,8 @@ function BaseWidgetItem({icon, iconBackgroundColor, title, subtitle, ctaText, on
                 <Icon src={icon} fill={iconFill ?? theme.white} />
             </View>
             <View>
-                {!!subtitle && <Text style={styles.widgetItemSubtitle}>{subtitle}</Text>}  // ❌ Prop exists solely for this conditional
+                {/* ❌ Prop exists solely for this conditional */}
+                {!!subtitle && <Text style={styles.widgetItemSubtitle}>{subtitle}</Text>}
                 <Text style={styles.widgetItemTitle}>{title}</Text>
             </View>
             <Button text={ctaText} onPress={onCtaPress} />
