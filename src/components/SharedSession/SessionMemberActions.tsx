@@ -23,6 +23,9 @@ type SessionMemberActionsProps = {
   /** The person. Kept while the menu closes, so it doesn't change. */
   userID: UserID;
 
+  /** Whether the user is still the host and the person still in or invited */
+  canManage: boolean;
+
   isMenuVisible: boolean;
 
   onMenuClose: () => void;
@@ -37,6 +40,7 @@ function SessionMemberActions({
   sessionId,
   sharedSession,
   userID,
+  canManage,
   isMenuVisible,
   onMenuClose,
 }: SessionMemberActionsProps) {
@@ -47,6 +51,13 @@ function SessionMemberActions({
   const anchorRef = useRef<View>(null);
   const [isHostConfirmVisible, setIsHostConfirmVisible] = useState(false);
   const [isRemoveConfirmVisible, setIsRemoveConfirmVisible] = useState(false);
+  // The session can change hands, or the person leave, under an open question.
+  // It closes then, and doesn't come back if the host does.
+  if (!canManage && (isHostConfirmVisible || isRemoveConfirmVisible)) {
+    setIsHostConfirmVisible(false);
+    setIsRemoveConfirmVisible(false);
+  }
+
   const displayName =
     sharedSession.member_profiles?.[userID]?.display_name ??
     translate('common.unknown');

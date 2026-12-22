@@ -16,6 +16,7 @@ import type {AnimatedTextInputRef} from '@components/RNTextInput';
 import Text from '@components/Text';
 import Tooltip from '@components/Tooltip';
 import useLocalize from '@hooks/useLocalize';
+import useResponsiveLayout from '@hooks/useResponsiveLayout';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import DateUtils from '@libs/DateUtils';
@@ -95,6 +96,7 @@ function SessionHeader({
   const styles = useThemeStyles();
   const theme = useTheme();
   const {translate} = useLocalize();
+  const {isExtraSmallScreenWidth} = useResponsiveLayout();
   const isLive = !!session.ongoing;
   const displayName = getSessionDisplayName(session);
 
@@ -218,12 +220,15 @@ function SessionHeader({
               testID="session-name-heading">
               {displayName}
             </Text>
-            <Icon
-              src={KirokuIcons.Edit}
-              fill={theme.icon}
-              width={variables.iconSizeExtraSmall}
-              height={variables.iconSizeExtraSmall}
-            />
+            {/* On the narrowest phones the name needs the room more. */}
+            {isExtraSmallScreenWidth ? null : (
+              <Icon
+                src={KirokuIcons.Edit}
+                fill={theme.icon}
+                width={variables.iconSizeExtraSmall}
+                height={variables.iconSizeExtraSmall}
+              />
+            )}
           </PressableWithFeedback>
         ) : null}
         {canRename && draftName !== null ? (

@@ -9,7 +9,7 @@
  * untouched name writes nothing.
  */
 import React from 'react';
-import {fireEvent, render, screen} from '@testing-library/react-native';
+import {fireEvent, render, screen, within} from '@testing-library/react-native';
 import SessionHeader from '@components/DrinkingSessionWindow/SessionHeader';
 import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
@@ -34,6 +34,12 @@ jest.mock('@hooks/useThemeStyles', () => ({
 jest.mock('@hooks/useTheme', () => ({
   __esModule: true,
   default: () => ({heading: '#000000', icon: '#000000'}),
+}));
+
+let mockIsExtraSmall = false;
+jest.mock('@hooks/useResponsiveLayout', () => ({
+  __esModule: true,
+  default: () => ({isExtraSmallScreenWidth: mockIsExtraSmall}),
 }));
 
 jest.mock('@hooks/useLocalize', () => ({
@@ -209,6 +215,21 @@ function typeOverName(text: string) {
 describe('SessionHeader', () => {
   beforeEach(() => {
     mockUpdateSessionName.mockClear();
+    mockIsExtraSmall = false;
+  });
+
+  it('gives the pencil’s room to the name on the narrowest phones', () => {
+    const {unmount} = renderHeader(liveSession());
+    const pencil = () =>
+      within(screen.getByTestId('session-name-button')).queryByTestId('icon');
+    expect(pencil()).toBeTruthy();
+    unmount();
+
+    mockIsExtraSmall = true;
+    renderHeader(liveSession());
+    expect(pencil()).toBeNull();
+    fireEvent.press(screen.getByTestId('session-name-button'));
+    expect(screen.getByTestId('session-name-input')).toBeTruthy();
   });
 
   it('shows the name, and a field holding it once the name is tapped', () => {

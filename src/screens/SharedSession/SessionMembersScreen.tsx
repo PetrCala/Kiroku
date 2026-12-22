@@ -212,6 +212,16 @@ function SessionMembersScreen({route}: SessionMembersScreenProps) {
     setIsMenuVisible(true);
   };
   const onOpenActions = canManageMembers ? openActions : undefined;
+  const managedStatus = managedID
+    ? sharedSession?.members?.[managedID]?.status
+    : undefined;
+  const canManagePerson =
+    canManageMembers &&
+    (managedStatus === CONST.SESSION.MEMBER_STATUS.ACTIVE ||
+      managedStatus === CONST.SESSION.MEMBER_STATUS.INVITED);
+  if (isMenuVisible && !canManagePerson) {
+    setIsMenuVisible(false);
+  }
 
   const renderBody = () => {
     if (formerStatus) {
@@ -332,6 +342,7 @@ function SessionMembersScreen({route}: SessionMembersScreenProps) {
           sessionId={sessionId}
           sharedSession={sharedSession}
           userID={managedID}
+          canManage={canManagePerson}
           isMenuVisible={isMenuVisible}
           onMenuClose={() => setIsMenuVisible(false)}
         />

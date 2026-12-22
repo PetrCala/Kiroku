@@ -205,6 +205,9 @@ describe('DrinkingSessionOverview', () => {
   it('opens the summary of a running session the user is leaving', () => {
     mockIsLeaving = true;
     renderRow({session: {...session, ongoing: true}});
+    // Nothing about it says it's running, and the menu waits for the server.
+    expect(screen.queryByText('dayOverviewScreen.ongoing')).toBeNull();
+    expect(menuButton()).toBeNull();
     fireEvent.press(row());
     expect(Navigation.navigate).toHaveBeenCalledWith(
       ROUTES.DRINKING_SESSION_SUMMARY.getRoute('s1'),

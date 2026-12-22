@@ -328,13 +328,17 @@ function doc(overrides: Partial<SharedSession> = {}): SharedSession {
   };
 }
 
-function renderScreen() {
+function membersScreen() {
   const props = {
     route: {params: {sessionId: SESSION_ID}},
     navigation: {},
   } as unknown as React.ComponentProps<typeof SessionMembersScreen>;
   // eslint-disable-next-line react/jsx-props-no-spreading
-  return render(<SessionMembersScreen {...props} />);
+  return <SessionMembersScreen {...props} />;
+}
+
+function renderScreen() {
+  return render(membersScreen());
 }
 
 beforeEach(() => {
@@ -532,6 +536,44 @@ describe('what the host can do about the people', () => {
       SESSION_ID,
       INVITED,
     );
+  });
+
+  it('closes when the session goes to another host, and stays closed', () => {
+    const question = () =>
+      mockConfirms['sharedSessionAdmin.removeTitle:{"displayName":"Filip"}'];
+    const {rerender} = renderScreen();
+    const becomes = (document: SharedSession) => {
+      mockOnyx = {[SHARED_KEY]: document};
+      rerender(membersScreen());
+    };
+
+    fireEvent.press(screen.getByTestId(`session-member-menu-${FRIEND}`));
+    expect(mockMenu?.isVisible).toBe(true);
+    becomes(doc());
+    expect(mockMenu?.isVisible).toBe(false);
+    becomes(myDoc());
+    expect(mockMenu?.isVisible).toBe(false);
+
+    choose(FRIEND, 'sharedSessionAdmin.remove');
+    expect(question().isVisible).toBe(true);
+    becomes(doc());
+    expect(question().isVisible).toBe(false);
+    becomes(myDoc());
+    expect(question().isVisible).toBe(false);
+    expect(SharedSessionOps.removeSessionMember).not.toHaveBeenCalled();
+  });
+
+  it('closes when the person leaves meanwhile', () => {
+    const {rerender} = renderScreen();
+    fireEvent.press(screen.getByTestId(`session-member-menu-${FRIEND}`));
+    const without = myDoc();
+    without.members[FRIEND] = {
+      ...without.members[FRIEND],
+      status: CONST.SESSION.MEMBER_STATUS.LEFT,
+    };
+    mockOnyx = {[SHARED_KEY]: without};
+    rerender(membersScreen());
+    expect(mockMenu?.isVisible).toBe(false);
   });
 
   it('waits for the server on someone just removed', () => {

@@ -242,7 +242,7 @@ function DrinkingSessionOverview({
         containerStyle={placeInList}
         testID={`session-row-${sessionId}`}>
         {sessionDetails}
-        {isOngoing ? (
+        {isOngoing && !isLeaving ? (
           <Button
             danger
             style={styles.ml2}
