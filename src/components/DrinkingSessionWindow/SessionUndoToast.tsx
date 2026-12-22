@@ -1,0 +1,94 @@
+import React from 'react';
+import {View} from 'react-native';
+import type {LocaleContextProps} from '@components/LocaleContextProvider';
+import {PressableWithFeedback} from '@components/Pressable';
+import Text from '@components/Text';
+import useLocalize from '@hooks/useLocalize';
+import useThemeStyles from '@hooks/useThemeStyles';
+import {findDrinkNameTranslationKey} from '@libs/DataHandling';
+import CONST from '@src/CONST';
+import type {DrinkKey} from '@src/types/onyx';
+import type {UndoOffer} from './useSessionUndo';
+
+type SessionUndoToastProps = {
+  /** What just happened, or `null` when there is nothing to undo */
+  offer: UndoOffer | null;
+
+  /** Take it back */
+  onUndo: (offer: UndoOffer) => void;
+};
+
+function getMessage(
+  offer: UndoOffer,
+  translate: LocaleContextProps['translate'],
+): string {
+  const drinkName = (drinkKey: DrinkKey) =>
+    translate(findDrinkNameTranslationKey(drinkKey));
+
+  switch (offer.kind) {
+    case 'drinkDeclined':
+      return translate('sharedSessionTable.drinkDeclined', {
+        drink: drinkName(offer.entry.key),
+      });
+    case 'drinkGiven':
+      return translate('sharedSessionTable.drinkGiven', {
+        drink: drinkName(offer.entry.key),
+      });
+    case 'roundAdded':
+      return translate('sharedSessionTable.roundAdded', {
+        drink: drinkName(offer.drinkKey),
+        count: offer.count,
+      });
+    case 'roundRemoved':
+      return translate('sharedSessionTable.roundRemoved');
+    case 'drinkRemoved':
+    default:
+      return translate('liveSessionScreen.drinkRemoved', {
+        drink: drinkName(offer.entry.key),
+      });
+  }
+}
+
+/**
+ * "Beer removed. Undo" for a few seconds after a drink is taken out, and the
+ * same after a round is logged or removed, or a drink is handed on.
+ *
+ * None of these asks anything first: a swipe or one button does it. This is
+ * what makes that safe. It floats over the bottom of whatever holds it, so
+ * nothing moves when it comes and goes, and it expires on its own
+ * (`useSessionUndo`) so it is never mistaken for a permanent control.
+ */
+function SessionUndoToast({offer, onUndo}: SessionUndoToastProps) {
+  const styles = useThemeStyles();
+  const {translate} = useLocalize();
+
+  if (!offer) {
+    return null;
+  }
+
+  return (
+    <View
+      accessibilityLiveRegion="polite"
+      style={styles.sessionToast}
+      testID="session-undo-toast">
+      <Text style={styles.sessionToastText} numberOfLines={1}>
+        {getMessage(offer, translate)}
+      </Text>
+      <PressableWithFeedback
+        accessibilityLabel={translate('liveSessionScreen.undo')}
+        accessibilityRole={CONST.ROLE.BUTTON}
+        onPress={() => onUndo(offer)}
+        style={styles.sessionToastAction}
+        testID="session-undo">
+        <Text style={styles.sessionToastActionText}>
+          {translate('liveSessionScreen.undo')}
+        </Text>
+      </PressableWithFeedback>
+    </View>
+  );
+}
+
+SessionUndoToast.displayName = 'SessionUndoToast';
+
+export default SessionUndoToast;
+export type {SessionUndoToastProps};

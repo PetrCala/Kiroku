@@ -11,18 +11,23 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import {getSessionEntries} from '@libs/SessionEntries';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
 import {
-  getSessionDrinkOwner,
-  getSharedTimelineEntries,
-} from '@libs/SharedSessionTimeline';
+  getOwnRoundEntry,
+  getSessionListItems,
+  isLoggedByOther,
+} from '@libs/SessionRounds';
+import type {SessionListItem, SessionRound} from '@libs/SessionRounds';
+import {getSharedTimelineEntries} from '@libs/SharedSessionTimeline';
 import variables from '@styles/variables';
 import * as DS from '@userActions/DrinkingSession';
+import * as SharedSessionOps from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
 import type {DrinkingSession, SharedSession} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
 import DrinkSheet from './DrinkSheet';
-import SessionDrinkRow from './SessionDrinkRow';
 import SessionDrinksSheet from './SessionDrinksSheet';
+import SessionListRow from './SessionListRow';
+import type {UndoOffer} from './useSessionUndo';
 
 const CHEVRON_SIZE = 16;
 
@@ -33,8 +38,9 @@ type SessionDrinkListProps = {
   /** The drink to draw attention to as its row appears: the one just added */
   highlightedEntryId?: SessionEntryId | null;
 
-  /** Called with a drink right after it was removed, to offer the undo */
-  onDrinkRemoved?: (entry: SessionEntryWithId) => void;
+  /** Called right after a drink or a round was removed or handed on, with the
+   *  way to take that back */
+  onUndoOffer?: (offer: UndoOffer) => void;
 
   /** How many of the newest drinks stay in sight */
   visibleCount?: number;
@@ -46,11 +52,11 @@ type SessionDrinkListProps = {
   /** Open or close the sheet of every drink */
   onAllDrinksVisibilityChange: (isVisible: boolean) => void;
 
-  /** The drink just removed, for the sheet to offer to put back */
-  removedDrink: SessionEntryWithId | null;
+  /** The offer to undo that is up, for the sheet of every drink to show */
+  undoOffer: UndoOffer | null;
 
-  /** Put the removed drink back */
-  onUndoRemove: (entry: SessionEntryWithId) => void;
+  /** Take back what the offer is about */
+  onUndo: (offer: UndoOffer) => void;
 
   /**
    * The whole shared session, when the session is shared and this device
@@ -58,7 +64,7 @@ type SessionDrinkListProps = {
    */
   sharedSession?: SharedSession;
 
-  /** The signed-in user, whose drinks are the ones they can change */
+  /** The signed-in user, whose drinks and rounds are the ones they can change */
   userID?: UserID;
 };
 
@@ -74,16 +80,19 @@ type SessionDrinkListProps = {
  * everything else about that drink (`DrinkSheet`); swiping it left removes it
  * at once. Each drink has its own id, so the row, the sheet and the removal
  * all name the same drink (RFC §4.3, decision 1).
+ *
+ * In a shared session a round is one row, not one for each person it was for:
+ * its sheet says who that was, and removing it takes back all of it.
  */
 function SessionDrinkList({
   session,
   highlightedEntryId,
-  onDrinkRemoved,
+  onUndoOffer,
   visibleCount = CONST.SESSION.LAST_DRINKS_SHOWN,
   isAllDrinksVisible,
   onAllDrinksVisibilityChange,
-  removedDrink,
-  onUndoRemove,
+  undoOffer,
+  onUndo,
   sharedSession,
   userID,
 }: SessionDrinkListProps) {
@@ -91,17 +100,15 @@ function SessionDrinkList({
   const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
-  // The sheet keeps the drink it was opened for while it slides away, so it
-  // does not empty out mid-animation.
+  // The sheet keeps the drink (or round) it was opened for while it slides
+  // away, so it does not empty out mid-animation.
   const [sheet, setSheet] = useState<{
-    entryId: SessionEntryId | null;
+    itemId: string | null;
     isVisible: boolean;
-  }>({entryId: null, isVisible: false});
+  }>({itemId: null, isVisible: false});
   // A drink picked from the whole session opens once that sheet is gone: two
   // sheets do not share the screen.
-  const [pendingEntryId, setPendingEntryId] = useState<SessionEntryId | null>(
-    null,
-  );
+  const [pendingItemId, setPendingItemId] = useState<string | null>(null);
 
   // A shared session lists everyone's drinks; only the user's own can be
   // opened or swiped away (RFC §5.1: the server takes edits from a drink's
@@ -109,36 +116,63 @@ function SessionDrinkList({
   const entries = sharedSession
     ? getSharedTimelineEntries(session, sharedSession, userID)
     : getSessionEntries(session);
-  const getOwner = (entry: SessionEntryWithId) =>
-    sharedSession
-      ? getSessionDrinkOwner(entry, sharedSession, userID)
-      : undefined;
-  const isOwnDrink = (entry: SessionEntryWithId) => {
-    const owner = getOwner(entry);
-    return !owner || owner.kind === 'self';
-  };
-  const shownEntries = entries.slice(-visibleCount);
-  const hasMore = entries.length > shownEntries.length;
+  const items = getSessionListItems(entries);
+  const shownItems = items.slice(-visibleCount);
+  const hasMore = items.length > shownItems.length;
   // What "All" counts is drinks, as the totals above it do: a row can stand
   // for more than one.
   const drinkCount = entries.reduce((sum, entry) => sum + entry.count, 0);
   const timezone = session.timezone ?? CONST.DEFAULT_TIME_ZONE.selected;
-  const sheetEntry = entries.find(entry => entry.id === sheet.entryId);
+  const isLive = !!session.ongoing;
+  const sheetItem = items.find(item => item.id === sheet.itemId);
 
   const closeSheet = () =>
     setSheet(current => ({...current, isVisible: false}));
 
   const removeDrink = (entry: SessionEntryWithId) => {
     DS.removeSessionEntry(session.id, entry.id);
-    onDrinkRemoved?.(entry);
+    onUndoOffer?.({kind: 'drinkRemoved', id: entry.id, entry});
   };
 
-  const openPendingDrink = () => {
-    if (!pendingEntryId) {
+  // The drink stays in the session, as nobody's. `kind` is what the user said
+  // about it: not mine, or meant for someone who isn't here yet.
+  const handOnDrink = (
+    entry: SessionEntryWithId,
+    kind: 'drinkDeclined' | 'drinkGiven',
+  ) => {
+    if (!session.id) {
       return;
     }
-    setSheet({entryId: pendingEntryId, isVisible: true});
-    setPendingEntryId(null);
+    SharedSessionOps.declineEntry(session.id, entry.id);
+    onUndoOffer?.({kind, id: entry.id, entry});
+  };
+
+  const removeRound = (round: SessionRound) => {
+    if (!session.id) {
+      return;
+    }
+    SharedSessionOps.removeRound(session.id, round.id);
+    onUndoOffer?.({kind: 'roundRemoved', id: round.id, round});
+  };
+
+  const removeItem = (item: SessionListItem) => {
+    if (item.kind === 'round') {
+      removeRound(item.round);
+      return;
+    }
+    if (isLive && isLoggedByOther(item.entry, sharedSession, userID)) {
+      handOnDrink(item.entry, 'drinkDeclined');
+      return;
+    }
+    removeDrink(item.entry);
+  };
+
+  const openPendingItem = () => {
+    if (!pendingItemId) {
+      return;
+    }
+    setSheet({itemId: pendingItemId, isVisible: true});
+    setPendingItemId(null);
   };
 
   return (
@@ -189,50 +223,62 @@ function SessionDrinkList({
             {translate('liveSessionScreen.drinksShowUpHere')}
           </Text>
         ) : (
-          shownEntries.map(entry => {
-            const isOwn = isOwnDrink(entry);
-            return (
-              <SessionDrinkRow
-                key={entry.id}
-                entry={entry}
-                timezone={timezone}
-                onPress={
-                  isOwn
-                    ? () => setSheet({entryId: entry.id, isVisible: true})
-                    : undefined
-                }
-                onRemove={isOwn ? () => removeDrink(entry) : undefined}
-                shouldFlash={entry.id === highlightedEntryId}
-                owner={getOwner(entry)}
-                testID={`timeline-entry-${entry.id}`}
-              />
-            );
-          })
+          shownItems.map(item => (
+            <SessionListRow
+              key={item.id}
+              item={item}
+              timezone={timezone}
+              onPress={() => setSheet({itemId: item.id, isVisible: true})}
+              onRemove={removeItem}
+              highlightedEntryId={highlightedEntryId}
+              sharedSession={sharedSession}
+              userID={userID}
+              isLive={isLive}
+              testIDPrefix="timeline-entry"
+            />
+          ))
         )}
       </View>
       <SessionDrinksSheet
         isVisible={isAllDrinksVisible}
-        entries={entries}
+        items={items}
         timezone={timezone}
         onClose={() => onAllDrinksVisibilityChange(false)}
-        onDrinkPress={entry => {
-          setPendingEntryId(entry.id);
+        onItemPress={item => {
+          setPendingItemId(item.id);
           onAllDrinksVisibilityChange(false);
         }}
-        onDrinkRemove={removeDrink}
-        removedDrink={removedDrink}
-        onUndoRemove={onUndoRemove}
-        onModalHide={openPendingDrink}
-        getOwner={sharedSession ? getOwner : undefined}
+        onItemRemove={removeItem}
+        undoOffer={undoOffer}
+        onUndo={onUndo}
+        onModalHide={openPendingItem}
+        sharedSession={sharedSession}
+        userID={userID}
+        isLive={isLive}
       />
       <DrinkSheet
-        isVisible={sheet.isVisible ? !!sheetEntry : false}
-        entry={sheetEntry}
+        isVisible={sheet.isVisible ? !!sheetItem : false}
+        entry={
+          sheetItem?.kind === 'round'
+            ? getOwnRoundEntry(sheetItem.round, userID)
+            : sheetItem?.entry
+        }
+        round={sheetItem?.kind === 'round' ? sheetItem.round : undefined}
         session={session}
+        sharedSession={sharedSession}
+        userID={userID}
         onClose={closeSheet}
         onRemove={entry => {
           closeSheet();
           removeDrink(entry);
+        }}
+        onRemoveRound={round => {
+          closeSheet();
+          removeRound(round);
+        }}
+        onHandOn={(entry, kind) => {
+          closeSheet();
+          handOnDrink(entry, kind);
         }}
       />
     </View>

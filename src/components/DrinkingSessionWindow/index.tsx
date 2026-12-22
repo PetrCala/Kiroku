@@ -8,7 +8,6 @@ import Text from '@components/Text';
 import type {DrinkingSession} from '@src/types/onyx';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
 import {getSessionEntries} from '@libs/SessionEntries';
-import type {SessionEntryWithId} from '@libs/SessionEntries';
 import DrinkTypesView from '@components/DrinkTypesView';
 import ElapsedTime from '@components/ElapsedTime';
 import SessionDetailsWindow from '@components/SessionDetailsWindow';
@@ -56,11 +55,11 @@ import SessionOpRejectionToast from './SessionOpRejectionToast';
 import SessionPeopleButton from './SessionPeopleButton';
 import SessionDetailsTab from './SessionDetailsTab';
 import SessionSummaryRow from './SessionSummaryRow';
-import RemovedDrinkToast from './RemovedDrinkToast';
 import SessionDrinkList from './SessionDrinkList';
 import SessionTabs from './SessionTabs';
 import SessionTabSwipeArea from './SessionTabSwipeArea';
-import useRemovedDrink from './useRemovedDrink';
+import SessionUndoToast from './SessionUndoToast';
+import useSessionUndo from './useSessionUndo';
 import type {SessionTab} from './SessionTabs';
 import type DrinkingSessionWindowProps from './types';
 
@@ -90,11 +89,15 @@ function DrinkingSessionWindow({
     useState<boolean>(false);
   const [shouldShowLeaveConfirmation, setShouldShowLeaveConfirmation] =
     useState(false);
-  // The drink just added, which the list marks as its row appears, and the
-  // drink just removed, while the offer to put it back is up.
+  // The drink just added, which the list marks as its row appears, and what
+  // was just removed or handed on, while the offer to take that back is up.
   const [highlightedEntryId, setHighlightedEntryId] =
     useState<SessionEntryId | null>(null);
-  const [removedDrink, setRemovedDrink] = useRemovedDrink();
+  const {
+    offer: undoOffer,
+    setOffer: setUndoOffer,
+    undo,
+  } = useSessionUndo(sessionId, setHighlightedEntryId);
   // While the sheet of every drink is up, the offer to undo shows in there and
   // not on the screen under it: one removal, one offer.
   const [isAllDrinksVisible, setIsAllDrinksVisible] = useState(false);
@@ -103,24 +106,6 @@ function DrinkingSessionWindow({
   );
   const [isEndConfirmVisible, setIsEndConfirmVisible] = useState(false);
   const [isLeaveConfirmVisible, setIsLeaveConfirmVisible] = useState(false);
-  // There is no op that revives a removed drink, so undo logs it again: same
-  // type, serving, count and time, under a new id. It goes through the action
-  // directly, not `useAddDrinks`, which would tag an old drink with where the
-  // user is standing now.
-  const restoreDrink = (entry: SessionEntryWithId) => {
-    const restored = DS.addSessionEntry(sessionId, {
-      drinkKey: entry.key,
-      amount: entry.count,
-      drinksToUnits: preferences?.drinks_to_units,
-      ts: entry.ts,
-      volume_ml: entry.volume_ml,
-      abv: entry.abv,
-    });
-    setRemovedDrink(null);
-    if (restored) {
-      setHighlightedEntryId(restored.entryId);
-    }
-  };
   // The capture screen is built on entry ids (a drink is edited, timed and
   // removed by its id), so it shows wherever the capture UI does. Any other
   // session keeps the screen it has always had, further down.
@@ -308,7 +293,14 @@ function DrinkingSessionWindow({
 
   // The sheet of every drink closes once there is none left to show, however the
   // last one went. The screen under it has the offer to undo.
-  if (isAllDrinksVisible && getSessionEntries(session).length === 0) {
+  if (
+    isAllDrinksVisible &&
+    getSharedTimelineEntries(
+      session,
+      hasSharedDocument ? sharedSession : undefined,
+      user?.uid,
+    ).length === 0
+  ) {
     setIsAllDrinksVisible(false);
   }
 
@@ -474,9 +466,9 @@ function DrinkingSessionWindow({
                   preferences?.units_to_colors,
                 )}
               />
-              <RemovedDrinkToast
-                removed={isAllDrinksVisible ? null : removedDrink}
-                onUndo={restoreDrink}
+              <SessionUndoToast
+                offer={isAllDrinksVisible ? null : undoOffer}
+                onUndo={undo}
               />
             </View>
             {/* Only the newest drinks stay in sight, in a strip of one height
@@ -484,12 +476,12 @@ function DrinkingSessionWindow({
             <SessionDrinkList
               session={session}
               highlightedEntryId={highlightedEntryId}
-              onDrinkRemoved={setRemovedDrink}
+              onUndoOffer={setUndoOffer}
               visibleCount={getVisibleDrinkCount(windowHeight)}
               isAllDrinksVisible={isAllDrinksVisible}
               onAllDrinksVisibilityChange={setIsAllDrinksVisible}
-              removedDrink={removedDrink}
-              onUndoRemove={restoreDrink}
+              undoOffer={undoOffer}
+              onUndo={undo}
               sharedSession={hasSharedDocument ? sharedSession : undefined}
               userID={user?.uid}
             />
@@ -500,6 +492,12 @@ function DrinkingSessionWindow({
             <AddDrinkPanel
               session={session}
               onDrinkAdded={added => setHighlightedEntryId(added.entryId)}
+              sharedSession={hasSharedDocument ? sharedSession : undefined}
+              userID={user?.uid}
+              onRoundAdded={round => {
+                setHighlightedEntryId(round.entryIds.at(0) ?? null);
+                setUndoOffer({kind: 'roundAdded', ...round});
+              }}
             />
           </View>
           {shownTab === CONST.SESSION.SCREEN_TABS.DETAILS && (

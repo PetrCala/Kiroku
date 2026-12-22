@@ -1745,7 +1745,42 @@ export default {
       generic: 'Změnu se nepodařilo uložit',
     },
   },
-  sharedSessionTable: {},
+  sharedSessionTable: {
+    round: 'Runda',
+    roundButtonLabel: ({drink, count}: DrinkWithCountParams) =>
+      `Runda pro ${count}: ${drink}`,
+    justMe: 'Jen já',
+    wholeTable: ({count}: EntryCountParams) => `Celý stůl (${count})`,
+    addForCount: ({drink, count}: DrinkWithCountParams) =>
+      `Přidat ${drink} pro ${count}`,
+    roundSheetTitle: ({drink}: DrinkNameParams) => `${drink} pro všechny`,
+    atTheTable: ({count}: EntryCountParams) => `U stolu (${count})`,
+    notHereYet: 'Ještě dorazí',
+    notHereYetLabel: ({count}: EntryCountParams) => `Ještě dorazí: ${count}`,
+    oneFewer: 'O jednoho méně',
+    oneMore: 'O jednoho více',
+    notHereYetNote:
+      'Jejich drinky v relaci počkají, než se připojí a vyberou si je.',
+    logRoundFor: ({count}: EntryCountParams) => `Zaznamenat rundu pro ${count}`,
+    yourRound: 'Vaše runda',
+    roundBy: ({displayName}: InviteDisplayNameParams) =>
+      `Runda: ${displayName}`,
+    unclaimedCount: ({count}: EntryCountParams) => `nerozebrané: ${count}`,
+    ownDrinkNote: 'Změny níže platí jen pro váš drink.',
+    removeRound: 'Odebrat rundu',
+    removeMyDrink: 'Odebrat můj',
+    loggedBy: ({displayName}: InviteDisplayNameParams) =>
+      `Zaznamenal/a ${displayName}`,
+    notMine: 'Není můj',
+    giveToTable: 'Nechat na stole',
+    giveToTableNote:
+      'Pro někoho, kdo tu ještě není. Až se připojí, může si ho vzít.',
+    roundAdded: ({drink, count}: DrinkWithCountParams) =>
+      `Přidáno pro ${count}: ${drink}`,
+    roundRemoved: 'Runda odebrána',
+    drinkDeclined: ({drink}: DrinkNameParams) => `Vráceno na stůl: ${drink}`,
+    drinkGiven: ({drink}: DrinkNameParams) => `Necháno na stole: ${drink}`,
+  },
   sharedSessionAdmin: {
     leave: 'Opustit',
     leaveSession: 'Opustit relaci',
@@ -1902,6 +1937,15 @@ export default {
       showNow: 'Zobrazit kartu hned',
       makeEligible: 'Splnit podmínky (pak zavřete souhrn relace)',
       reset: 'Resetovat stav karty',
+    },
+    roundVariants: {
+      title: 'Rundy ve sdílené relaci',
+      roundControl: 'Zaznamenání rundy',
+      button: 'Tlačítko Runda',
+      scope: 'Přepínač já / stůl',
+      absentDrinks: 'Kdo ještě nedorazil',
+      step: 'Krok u rundy',
+      give: 'Nechat na stole',
     },
     environmentLabel: 'Prostředí',
     howToOpen:

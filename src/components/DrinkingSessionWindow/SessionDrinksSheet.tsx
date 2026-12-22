@@ -13,22 +13,33 @@ import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
-import type {SessionDrinkOwner} from '@libs/SharedSessionTimeline';
-import type {SessionEntryWithId} from '@libs/SessionEntries';
+import {getItemTime} from '@libs/SessionRounds';
+import type {SessionListItem} from '@libs/SessionRounds';
 import CONST from '@src/CONST';
+import type {SharedSession} from '@src/types/onyx';
+import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
-import RemovedDrinkToast from './RemovedDrinkToast';
-import SessionDrinkRow from './SessionDrinkRow';
+import SessionListRow from './SessionListRow';
+import SessionUndoToast from './SessionUndoToast';
+import type {UndoOffer} from './useSessionUndo';
 
 /** The sheet never covers more of the screen than this share of its height. */
 const MAX_HEIGHT_RATIO = 0.88;
+
+/** When the drink or round an undo puts back was, if it puts one back. */
+function getRestoredTime(offer: UndoOffer): number | undefined {
+  if (offer.kind === 'drinkRemoved') {
+    return offer.entry.ts;
+  }
+  return offer.kind === 'roundRemoved' ? offer.round.drink.ts : undefined;
+}
 
 type SessionDrinksSheetProps = {
   /** Whether the sheet is open */
   isVisible: boolean;
 
-  /** Every drink of the session, oldest first */
-  entries: SessionEntryWithId[];
+  /** Every drink and round of the session, oldest first */
+  items: SessionListItem[];
 
   /** The timezone the drinks' times are shown in: the session's */
   timezone: SelectedTimezone;
@@ -36,26 +47,32 @@ type SessionDrinksSheetProps = {
   /** Close the sheet */
   onClose: () => void;
 
-  /** Called with the drink whose row was tapped */
-  onDrinkPress: (entry: SessionEntryWithId) => void;
+  /** Called with the row that was tapped */
+  onItemPress: (item: SessionListItem) => void;
 
-  /** Called with the drink whose row was swiped away */
-  onDrinkRemove: (entry: SessionEntryWithId) => void;
+  /** Called with the row that was swiped away */
+  onItemRemove: (item: SessionListItem) => void;
 
-  /** The drink just removed, or `null` when there is nothing to undo */
-  removedDrink: SessionEntryWithId | null;
+  /** What the user can take back now, or `null` when there is nothing to */
+  undoOffer: UndoOffer | null;
 
-  /** Put the removed drink back */
-  onUndoRemove: (entry: SessionEntryWithId) => void;
+  /** Take it back */
+  onUndo: (offer: UndoOffer) => void;
 
   /** Called once the sheet has finished closing */
   onModalHide?: () => void;
 
   /**
-   * Who had each drink, in a shared session. A drink that isn't the user's
-   * own is only shown: it can't be opened or swiped away.
+   * The whole shared session, when the session is shared. A drink that isn't
+   * the user's own is only shown: it can't be opened or swiped away.
    */
-  getOwner?: (entry: SessionEntryWithId) => SessionDrinkOwner | undefined;
+  sharedSession?: SharedSession;
+
+  /** The signed-in user */
+  userID?: UserID;
+
+  /** Whether the session is running */
+  isLive?: boolean;
 };
 
 /**
@@ -69,15 +86,17 @@ type SessionDrinksSheetProps = {
  */
 function SessionDrinksSheet({
   isVisible,
-  entries,
+  items,
   timezone,
   onClose,
-  onDrinkPress,
-  onDrinkRemove,
-  removedDrink,
-  onUndoRemove,
+  onItemPress,
+  onItemRemove,
+  undoOffer,
+  onUndo,
   onModalHide,
-  getOwner,
+  sharedSession,
+  userID,
+  isLive = false,
 }: SessionDrinksSheetProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
@@ -142,39 +161,34 @@ function SessionDrinksSheet({
               }
               listRef.current?.scrollToEnd({animated: false});
             }}>
-            {entries.map(entry => {
-              const owner = getOwner?.(entry);
-              const isOwn = !owner || owner.kind === 'self';
-              return (
-                <SessionDrinkRow
-                  key={entry.id}
-                  entry={entry}
-                  timezone={timezone}
-                  onPress={isOwn ? () => onDrinkPress(entry) : undefined}
-                  onRemove={
-                    isOwn
-                      ? () => {
-                          keepsPlaceRef.current = true;
-                          onDrinkRemove(entry);
-                        }
-                      : undefined
-                  }
-                  owner={owner}
-                  testID={`session-drinks-entry-${entry.id}`}
-                />
-              );
-            })}
+            {items.map(item => (
+              <SessionListRow
+                key={item.id}
+                item={item}
+                timezone={timezone}
+                onPress={onItemPress}
+                onRemove={removed => {
+                  keepsPlaceRef.current = true;
+                  onItemRemove(removed);
+                }}
+                sharedSession={sharedSession}
+                userID={userID}
+                isLive={isLive}
+                testIDPrefix="session-drinks-entry"
+              />
+            ))}
           </ScrollView>
           {/* The offer goes as the sheet does: the screen has it from then
               on. */}
-          <RemovedDrinkToast
-            removed={isVisible ? removedDrink : null}
-            onUndo={entry => {
+          <SessionUndoToast
+            offer={isVisible ? undoOffer : null}
+            onUndo={offer => {
               // A drink that comes back as the newest is shown where it lands.
-              keepsPlaceRef.current = entries.some(
-                other => other.ts > entry.ts,
-              );
-              onUndoRemove(entry);
+              const restoredTime = getRestoredTime(offer);
+              keepsPlaceRef.current =
+                restoredTime === undefined ||
+                items.some(item => getItemTime(item) > restoredTime);
+              onUndo(offer);
             }}
           />
         </View>
