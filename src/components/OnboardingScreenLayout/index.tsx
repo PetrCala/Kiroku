@@ -1,12 +1,12 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {BackHandler, View} from 'react-native';
 import Button from '@components/Button';
-import ConfirmModal from '@components/ConfirmModal';
 import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import PressableWithoutFeedback from '@components/Pressable/PressableWithoutFeedback';
 import ScreenWrapper from '@components/ScreenWrapper';
+import SignOutConfirmModal from '@components/SignOutConfirmModal';
 import Text from '@components/Text';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useLocalize from '@hooks/useLocalize';
@@ -134,12 +134,7 @@ function OnboardingScreenLayout({
         />
       </View>
       {children}
-      <ConfirmModal
-        danger
-        title={translate('common.areYouSure')}
-        prompt={translate('settingsScreen.signOutConfirmationText')}
-        confirmText={translate('settingsScreen.signOut')}
-        cancelText={translate('common.cancel')}
+      <SignOutConfirmModal
         isVisible={isSignOutConfirmVisible}
         onConfirm={onSignOutConfirm}
         onCancel={() => setIsSignOutConfirmVisible(false)}

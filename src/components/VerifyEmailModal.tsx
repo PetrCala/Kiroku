@@ -1,7 +1,9 @@
+import noop from 'lodash/noop';
 import {useEffect, useState} from 'react';
 import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import {useFirebase} from '@context/global/FirebaseContext';
+import useGuardedSignOut from '@hooks/useGuardedSignOut';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -23,6 +25,7 @@ import * as KirokuIcons from './Icon/KirokuIcons';
 import Modal from './Modal';
 import {PressableWithFeedback} from './Pressable';
 import SafeAreaConsumer from './SafeAreaConsumer';
+import SignOutConfirmModal from './SignOutConfirmModal';
 import SuccessAnimation from './SuccessAnimation';
 import Text from './Text';
 import TextInput from './TextInput';
@@ -127,14 +130,15 @@ function VerifyEmailModal() {
     })();
   };
 
-  const onSignOutPress = () => {
-    Session.signOut(auth).catch(error => {
-      const errorMessage = error instanceof Error ? error.message : '';
-      setErrorText(
-        errorMessage || translate('verifyEmailScreen.error.generic'),
-      );
+  const {onSignOutPress, isConfirmVisible, onConfirm, onCancel} =
+    useGuardedSignOut(() => {
+      Session.signOut(auth).catch(error => {
+        const errorMessage = error instanceof Error ? error.message : '';
+        setErrorText(
+          errorMessage || translate('verifyEmailScreen.error.generic'),
+        );
+      });
     });
-  };
 
   // Non-production-only: lets QA skip past the modal without verifying.
   // Sets a module-level flag in UserUtils so the modal also doesn't re-mount
@@ -401,7 +405,9 @@ function VerifyEmailModal() {
         <Modal
           isVisible={isVisible}
           type={CONST.MODAL.MODAL_TYPE.CENTERED_UNSWIPEABLE}
-          onClose={() => {}}
+          // Stable, or a re-render puts it above the prompt's for Back and
+          // Escape.
+          onClose={noop}
           innerContainerStyle={{
             flex: 1,
             boxShadow: 'none',
@@ -421,6 +427,11 @@ function VerifyEmailModal() {
             ]}>
             {renderModalContent()}
           </View>
+          <SignOutConfirmModal
+            isVisible={isConfirmVisible}
+            onConfirm={onConfirm}
+            onCancel={onCancel}
+          />
         </Modal>
       )}
     </SafeAreaConsumer>

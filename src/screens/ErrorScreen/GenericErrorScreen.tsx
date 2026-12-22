@@ -5,8 +5,10 @@ import Button from '@components/Button';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import SafeAreaConsumer from '@components/SafeAreaConsumer';
+import SignOutConfirmModal from '@components/SignOutConfirmModal';
 import Text from '@components/Text';
 import TextLink from '@components/TextLink';
+import useGuardedSignOut from '@hooks/useGuardedSignOut';
 import useLocalize from '@hooks/useLocalize';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
@@ -25,6 +27,11 @@ function GenericErrorScreen() {
   const {translate} = useLocalize();
 
   const {resetBoundary} = useErrorBoundary();
+  const {onSignOutPress, isConfirmVisible, onConfirm, onCancel} =
+    useGuardedSignOut(() => {
+      Session.signOut(auth);
+      resetBoundary();
+    });
 
   return (
     <SafeAreaConsumer>
@@ -78,10 +85,7 @@ function GenericErrorScreen() {
                   />
                   <Button
                     medium
-                    onPress={() => {
-                      Session.signOut(auth);
-                      resetBoundary();
-                    }}
+                    onPress={onSignOutPress}
                     text={translate('settingsScreen.signOut')}
                   />
                 </View>
@@ -104,6 +108,13 @@ function GenericErrorScreen() {
               />
             </View>
           </View> */}
+          {!!isConfirmVisible && (
+            <SignOutConfirmModal
+              isVisible={isConfirmVisible}
+              onConfirm={onConfirm}
+              onCancel={onCancel}
+            />
+          )}
         </View>
       )}
     </SafeAreaConsumer>

@@ -158,6 +158,17 @@ jest.mock('@components/Modal', () => ({
   }) => (isVisible ? children : null),
 }));
 
+// The sign-out prompt has its own tests (SignOutEntryPoints).
+jest.mock('@components/SignOutConfirmModal', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
+jest.mock('@hooks/useUnsentChanges', () => ({
+  __esModule: true,
+  default: () => undefined,
+}));
+
 jest.mock('@components/SafeAreaConsumer', () => ({
   __esModule: true,
   default: ({

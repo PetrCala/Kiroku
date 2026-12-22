@@ -7,6 +7,13 @@ import type {Request} from '@src/types/onyx';
 let persistedRequests: Request[] = [];
 let ongoingRequest: Request | null = null;
 
+/** Told when a request is added to the queue or leaves it. */
+const listeners = new Set<() => void>();
+
+function notify() {
+  listeners.forEach(listener => listener());
+}
+
 Onyx.connect({
   key: ONYXKEYS.PERSISTED_REQUESTS,
   callback: val => {
@@ -24,6 +31,7 @@ Onyx.connect({
         persistedRequests = persistedRequests.slice(1);
       }
     }
+    notify();
   },
 });
 Onyx.connect({
@@ -74,6 +82,9 @@ function endRequestAndRemoveFromQueue(requestToRemove: Request) {
   }
 
   persistedRequests = requests;
+  // Here as well as on the stored queue's callback: if the stored queue had
+  // already dropped the request, the value written below is the same one.
+  notify();
 
   Onyx.multiSet({
     [ONYXKEYS.PERSISTED_REQUESTS]: persistedRequests,
@@ -158,6 +169,25 @@ function rollbackOngoingRequest() {
   ongoingRequest = null;
 }
 
+/** Follow additions to the queue and removals from it, for `useSyncExternalStore`. */
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * Every request the server hasn't answered. Read this, not the queue's Onyx
+ * keys, to know what's unsent: the request being sent drops out of the stored
+ * queue as soon as another one is added.
+ */
+function getUnanswered(): Request[] {
+  return ongoingRequest
+    ? [ongoingRequest, ...persistedRequests]
+    : persistedRequests;
+}
+
 function getAll(): Request[] {
   return persistedRequests;
 }
@@ -174,6 +204,8 @@ export {
   update,
   getLength,
   getOngoingRequest,
+  getUnanswered,
+  subscribe,
   processNextRequest,
   rollbackOngoingRequest,
   deleteRequestsByIndices,
