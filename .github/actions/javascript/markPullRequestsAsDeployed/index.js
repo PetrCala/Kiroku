@@ -34968,7 +34968,6 @@ async function run() {
         message += ` by https://github.com/${deployer} in version: ${version} 🚀`;
         message += `\n\nplatform | result\n---|---\n🤖 android 🤖|${androidResult}\n🍎 iOS 🍎|${iOSResult}`;
         if (deployVerb === 'Cherry-picked' && !/no ?qa/gi.test(prTitle !== null && prTitle !== void 0 ? prTitle : '')) {
-            // eslint-disable-next-line max-len
             message +=
                 '\n\nplease verify this PR and check it off on the [deploy checklist](https://github.com/PetrCala/Kiroku/issues?q=is%3Aopen+is%3Aissue+label%3AStagingDeployCash) if it passes.';
         }
