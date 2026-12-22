@@ -146,7 +146,7 @@ When asked to make a code change, deliver it as an open PR, not staged work. As 
 
 ### Testing
 
-- **Unit Tests**: Jest with React Native Testing Library
+- **Unit Tests**: `bun test` with React Native Testing Library, written against Jest's API (`jest.mock` and friends). One file: `bun test <file>`. Several files or the whole suite: `bun run test`, because plain `bun test` lets files leak into each other and fail falsely.
 - **Performance Tests**: Reassure framework
 - **Web E2E (Playwright)**: smoke suite in `e2e/web`; iterate against a local build, not the ~30-min `deployWeb.yml` CI loop. Use `npm run web:static`, then `npm run web:static:build` after each edit: the `npm run web` dev server holds about 1 GB for as long as it runs. See `e2e/web/README.md`.
 
@@ -173,8 +173,8 @@ bun run format-changed
 # Format the whole repo
 bun run format
 
-# Testing
-npm run test
+# Testing (Bun 1.5.0 or later)
+bun run test
 ```
 
 ### Platform Builds
