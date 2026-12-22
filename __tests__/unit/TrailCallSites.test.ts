@@ -5,7 +5,12 @@
 /**
  * What the sync code writes into the Crashlytics trail, through the real queue
  * with only the HTTP layer stubbed. The writes carry drinking data and typed
- * text on purpose: none of it may reach Crashlytics.
+ * text on purpose: none of it may get into the trail or its non-fatals.
+ *
+ * That is all this proves, not that none of it reaches Crashlytics. A refused
+ * request also trips the network-error alert in `Middleware/Logging`, which
+ * sends the server's message there (the mocked one holds the same text). The
+ * checks filter that alert out.
  */
 import Onyx from 'react-native-onyx';
 import * as API from '@libs/API';
@@ -149,7 +154,8 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  // Nothing a test sent or received may show up in what goes to Crashlytics.
+  // Nothing a test sent or received may show up in the trail or its non-fatals.
+  // Other non-fatals are not checked (see the top of the file).
   const reported = JSON.stringify([logBreadcrumb.mock.calls, trailNonFatals()]);
   expect(reported).not.toContain(SECRET);
   expect(reported).not.toContain('session-id');
