@@ -148,7 +148,7 @@ When asked to make a code change, deliver it as an open PR, not staged work. As 
 
 - **Unit Tests**: Jest with React Native Testing Library
 - **Performance Tests**: Reassure framework
-- **Web E2E (Playwright)**: smoke suite in `e2e/web`; iterate against the live `npm run web` dev server (hot reload, cached sign-in), not the ~30-min `deployWeb.yml` CI loop. See `e2e/web/README.md`.
+- **Web E2E (Playwright)**: smoke suite in `e2e/web`; iterate against a local build, not the ~30-min `deployWeb.yml` CI loop. Use `npm run web:static`, then `npm run web:static:build` after each edit: the `npm run web` dev server holds about 1 GB for as long as it runs. See `e2e/web/README.md`.
 
 ## Command Reference
 

@@ -136,6 +136,9 @@ mockDatabase.json
 dist/
 web-build/
 
+# Cache of the one-shot web build (config/webpack/webpack.static.ts)
+.webpack-cache/
+
 # Rock Framework
 .rock/
 

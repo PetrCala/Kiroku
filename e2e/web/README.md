@@ -159,21 +159,31 @@ the account should create and remove it itself. If it can't, the accounts have
 to be seeded again (the seeding script is kept with their passwords, outside
 the repo).
 
-## Fast iteration (live dev server)
+## Fast iteration (local build)
 
-The suite is designed for a hot-reload loop against `npm run web` -- no
-production rebuild or preview deploy per change:
+No production build or preview deploy per change. Serve the app on :8082 one of
+two ways:
 
-1. Start the dev server once (`npm run web`; the Playwright config auto-starts
-   it if nothing is on :8082, and reuses it if something is). A warm webpack
-   cache compiles in ~30 s; after that, `src/` edits hot-rebuild in ~2 s.
+- **Static build** (`npm run web:static`), for agent sessions and any machine
+  short of memory. It builds into `dist/` once, then a static server holds the
+  result in about 40 MB; the dev server holds about 1 GB for as long as it runs.
+  Needs Bun, which runs the build in less memory than Node. The first build in a
+  checkout takes under a minute, later ones a few seconds (cache in
+  `.webpack-cache/`). No hot reload, and no source maps: a stack trace points
+  into the bundle, where module comments name the source file.
+- **Dev server** (`npm run web`), for hot reload. The Playwright config starts
+  it by itself if nothing is on :8082.
+
+Then:
+
+1. Start one of the two and leave it running.
 2. Run tests against it: `npm run test:e2e:web` (full suite a few minutes the
    first time, including the one-time sign-in). The session is cached in
    `.auth/user.json`, so subsequent runs skip login -- a targeted run such as
    `npx playwright test --config=e2e/web/playwright.config.ts -g "Statistics"`
    completes in seconds.
-3. Iterate: edit `src/`, wait for the webpack recompile line, re-run the
-   targeted test.
+3. Iterate: edit `src/`, run `npm run web:static:build` (with the dev server,
+   wait for the webpack recompile line instead), re-run the targeted test.
 
 Working from a git worktree: the dev server and this config read
 `node_modules`, `.env.development` and `e2e/web/.env.e2e`. A worktree that
