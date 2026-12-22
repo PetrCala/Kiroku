@@ -356,5 +356,61 @@ describe('QueuedOnyxUpdates', () => {
         expect(await isFlushed()).toBe(true);
       });
     });
+
+    describe('and the copy of a batch in storage', () => {
+      const COPY = expect.stringContaining(
+        ONYXKEYS.COLLECTION.QUEUED_ONYX_UPDATES,
+      ) as string;
+
+      it('is written only after what has to be stored first', async () => {
+        const set = jest.spyOn(Onyx, 'set');
+        const first = pendingWrite();
+
+        const queued = QueuedOnyxUpdates.queueOnyxUpdates([FIRST], {
+          storedFirst: first.promise,
+        });
+        await new Promise<void>(resolve => {
+          setTimeout(resolve, 0);
+        });
+        expect(set).not.toHaveBeenCalled();
+
+        first.settle();
+        await queued;
+
+        expect(set).toHaveBeenCalledWith(COPY, [FIRST]);
+        await QueuedOnyxUpdates.flushQueue();
+      });
+
+      it('does not hold the write back when it cannot be written', async () => {
+        jest
+          .spyOn(Onyx, 'set')
+          .mockImplementationOnce(() => Promise.reject(new Error('storage')));
+        const batches = recordBatches();
+
+        await QueuedOnyxUpdates.queueOnyxUpdates([FIRST]);
+        await QueuedOnyxUpdates.flushQueue();
+
+        expect(batches).toEqual([[FIRST]]);
+      });
+
+      it('goes even when the batch cannot be applied', async () => {
+        // Kept, it would fail the same way at every launch.
+        const multiSet = jest.spyOn(Onyx, 'multiSet');
+        jest
+          .spyOn(Onyx, 'update')
+          .mockImplementationOnce(() => Promise.reject(new Error('storage')));
+        QueuedOnyxUpdates.queueOnyxUpdates([FIRST]);
+
+        await expect(QueuedOnyxUpdates.flushQueue()).rejects.toThrow('storage');
+        await new Promise<void>(resolve => {
+          setTimeout(resolve, 0);
+        });
+
+        const removed = multiSet.mock.calls.flatMap(([data]) =>
+          Object.entries(data),
+        );
+        expect(removed).toEqual([[COPY, null]]);
+      });
+    });
   });
 });

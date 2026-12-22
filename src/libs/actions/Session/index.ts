@@ -5,6 +5,7 @@ import * as ErrorUtils from '@libs/ErrorUtils';
 import {KEYS_TO_PRESERVE} from '@userActions/App';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as PushNotification from '@userActions/PushNotification';
+import * as QueuedOnyxUpdates from '@userActions/QueuedOnyxUpdates';
 import * as SessionDelete from '@userActions/SessionDelete';
 import * as Subscriptions from '@userActions/Subscriptions';
 import Log from '@libs/Log';
@@ -85,6 +86,8 @@ function cleanupSession() {
   // Drop any queued/in-flight writes so the previous user's pending requests are
   // never replayed under the next account that signs in on this device.
   PersistedRequests.clear();
+  // The same for the answers they already got and that are not applied yet.
+  QueuedOnyxUpdates.clear();
   // A delete still waiting out its undo goes with them: its timer would
   // otherwise put it in the queue after the user is gone.
   SessionDelete.forgetHeldSessionDelete();

@@ -258,7 +258,8 @@ function forgetUnconfirmedSessionFloors(): void {
  *     sign-out `cleanupSession`).
  * Can't go in `initialKeyStates`: Onyx drops `null` defaults
  * (shouldRemoveNestedNulls), so the persisted value would survive hydration.
- * Called from `setup` before the React tree mounts.
+ * Called from `setup` before the React tree mounts. `QueuedOnyxUpdates` keeps
+ * the answers an earlier run did not apply from setting these again.
  *
  * How far back the loaded sessions reach is in the same position: only this
  * launch's app open can say it again, so what the last run left is kept only
