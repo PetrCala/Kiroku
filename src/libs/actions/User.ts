@@ -55,6 +55,9 @@ import ERRORS from '@src/ERRORS';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import * as Session from './Session';
 
+/** How long the username screen waits for the server before queueing the name. */
+const SET_USERNAME_TIMEOUT_MS = 10 * 1000;
+
 let verifyEmailSent: OnyxEntry<Timestamp | null> = null;
 Onyx.connect({
   key: ONYXKEYS.VERIFY_EMAIL_SENT,
@@ -472,8 +475,8 @@ async function setAppUpdateDismissed(timestamp: Timestamp): Promise<void> {
  *
  * The request is awaited, because the queue never says that the server turned
  * a write down and the username screen has to. Any other failure (offline, a
- * server error) leaves the write in the queue, so it doesn't hold up
- * onboarding.
+ * server error, no answer in time) leaves the write in the queue, so it
+ * doesn't hold up onboarding.
  *
  * @param user User choosing the username
  * @param newUsername The chosen username (also stored as the display name)
@@ -498,13 +501,23 @@ async function setUsername(
       },
     },
   ];
+  // A request on a stalled connection has no time limit of its own.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error('SetUsername timed out'));
+    }, SET_USERNAME_TIMEOUT_MS);
+  });
   try {
-    // eslint-disable-next-line rulesdir/no-api-side-effects-method
-    await API.makeRequestWithSideEffects(
-      WRITE_COMMANDS.SET_USERNAME,
-      {username: trimmed},
-      {successData: usernameData},
-    );
+    await Promise.race([
+      // eslint-disable-next-line rulesdir/no-api-side-effects-method
+      API.makeRequestWithSideEffects(
+        WRITE_COMMANDS.SET_USERNAME,
+        {username: trimmed},
+        {successData: usernameData},
+      ),
+      timeout,
+    ]);
   } catch (error) {
     // `400` is how the route says no to the name itself.
     if (
@@ -519,6 +532,8 @@ async function setUsername(
       {username: trimmed},
       {optimisticData: usernameData},
     );
+  } finally {
+    clearTimeout(timer);
   }
   updateProfile(user, {displayName: trimmed}).catch(() => {
     // Auth profile sync is best-effort; the server write is authoritative.
