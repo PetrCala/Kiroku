@@ -8,7 +8,6 @@
 import React from 'react';
 import {fireEvent, render, screen} from '@testing-library/react-native';
 import DrinkSheet from '@components/DrinkingSessionWindow/DrinkSheet';
-import type {DrinkSheetProps} from '@components/DrinkingSessionWindow/DrinkSheet';
 import {getSessionEntries} from '@libs/SessionEntries';
 import {getOwnRoundEntry, getSessionListItems} from '@libs/SessionRounds';
 import CONST from '@src/CONST';
@@ -55,6 +54,39 @@ jest.mock('@hooks/useLocalize', () => ({
       params ? `${key}:${JSON.stringify(params)}` : key,
   }),
 }));
+jest.mock('@components/Pressable', () => {
+  const {TouchableOpacity} = require('react-native') as {
+    TouchableOpacity: React.ComponentType<{
+      onPress?: () => void;
+      testID?: string;
+      accessibilityRole?: string;
+      accessibilityLabel?: string;
+      children?: React.ReactNode;
+    }>;
+  };
+  return {
+    __esModule: true,
+    PressableWithFeedback: ({
+      onPress,
+      testID,
+      accessibilityLabel,
+      children,
+    }: {
+      onPress?: () => void;
+      testID?: string;
+      accessibilityLabel?: string;
+      children?: React.ReactNode;
+    }) => (
+      <TouchableOpacity
+        accessibilityRole="button"
+        onPress={onPress}
+        testID={testID}
+        accessibilityLabel={accessibilityLabel}>
+        {children}
+      </TouchableOpacity>
+    ),
+  };
+});
 jest.mock('@components/Icon', () => ({__esModule: true, default: () => null}));
 jest.mock('@components/ProfileImage', () => ({
   __esModule: true,
@@ -143,12 +175,10 @@ function sharedDoc(
   };
 }
 
-type Options = {isLive?: boolean} & Partial<DrinkSheetProps>;
-
 /** Opens the sheet for the one row `entries` make. */
 function openSheet(
   entries: Record<string, SessionEntry>,
-  {isLive = true, ...props}: Options = {},
+  {isLive = true}: {isLive?: boolean} = {},
 ) {
   const session = {
     id: 'session-1',
@@ -174,8 +204,10 @@ function openSheet(
       session={session}
       sharedSession={sharedDoc(entries, isLive)}
       userID={UID}
-      {...handlers}
-      {...props}
+      onClose={handlers.onClose}
+      onRemove={handlers.onRemove}
+      onRemoveRound={handlers.onRemoveRound}
+      onHandOn={handlers.onHandOn}
     />,
   );
   return handlers;

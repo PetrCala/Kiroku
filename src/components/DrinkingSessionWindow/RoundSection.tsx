@@ -60,7 +60,7 @@ function RoundSection({
                 displayName: authorName,
               })}
         </Text>
-        {isOwnRound && !!onRemove && (
+        {!!isOwnRound && !!onRemove && (
           <PressableWithFeedback
             accessibilityLabel={translate('sharedSessionTable.removeRound')}
             accessibilityRole={CONST.ROLE.BUTTON}
