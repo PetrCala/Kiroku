@@ -88,6 +88,10 @@ jest.mock('@components/Pressable', () => {
   };
 });
 jest.mock('@components/Icon', () => ({__esModule: true, default: () => null}));
+jest.mock('@components/TimeOfDayInput', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@components/ProfileImage', () => ({
   __esModule: true,
   default: () => null,

@@ -146,7 +146,7 @@ function DrinkingSessionWindow({
     : translate('common.delete');
 
   const isFocused = useIsFocused();
-  const canShowRejection = isFocused && !removedDrink;
+  const canShowRejection = isFocused && !undoOffer;
   // Set once this window is on its way out: by its own save or discard, which
   // empty the buffer and then navigate themselves, or by the leave below.
   const isLeavingRef = useRef(false);
