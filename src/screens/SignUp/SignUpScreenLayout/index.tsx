@@ -15,7 +15,6 @@ import usePrevious from '@hooks/usePrevious';
 import useResponsiveLayout from '@hooks/useResponsiveLayout';
 import useSafeAreaInsets from '@hooks/useSafeAreaInsets';
 import useStyleUtils from '@hooks/useStyleUtils';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import * as Browser from '@libs/Browser';
@@ -33,7 +32,6 @@ function SignUpScreenLayout(
   }: SignUpScreenLayoutProps,
   ref: ForwardedRef<SignUpScreenLayoutRef>,
 ) {
-  const theme = useTheme();
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
   const {preferredLocale} = useLocalize();
@@ -114,7 +112,6 @@ function SignUpScreenLayout(
               styles.flexColumn,
               Browser.isMobileSafari() ? styles.overflowHidden : {},
               StyleUtils.getMinimumHeight(backgroundImageHeight),
-              StyleUtils.getSignInBgStyles(theme),
             ]}>
             <SignUpScreenContent
               welcomeHeader={welcomeHeader}

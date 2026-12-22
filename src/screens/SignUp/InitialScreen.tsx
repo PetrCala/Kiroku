@@ -62,7 +62,7 @@ function InitialScreen() {
         // Either branch (user present or absent) clears the "still checking"
         // spinner. Routing into the authenticated tree is owned by the
         // top-level isAuthenticated state in Kiroku.tsx (which swaps
-        // PublicScreens → AuthScreens) and by OnboardingGuard — navigating
+        // PublicScreens → AuthScreens) and by OnboardingGuard. Navigating
         // here would race with the guard for accounts that still owe
         // onboarding.
         Session.setHasCheckedAutoLogin(true);
@@ -128,7 +128,7 @@ function InitialScreen() {
           />
         )}
       </SignUpScreenLayout>
-      {/* Overlays SignUpScreenLayout's iOS narrow-layout background; alpha kept very low to avoid tinting text. */}
+      {/* Overlays the whole screen; alpha kept very low to avoid tinting text. */}
       <LinearGradient
         colors={[`${theme.success}00`, `${theme.success}0A`]}
         style={StyleSheet.absoluteFillObject}

@@ -1,9 +1,8 @@
 import type {NavigationState} from '@react-navigation/native';
 import {DefaultTheme, NavigationContainer} from '@react-navigation/native';
-import React, {useContext, useEffect, useMemo, useRef} from 'react';
+import React, {useEffect, useMemo, useRef} from 'react';
 import useTheme from '@hooks/useTheme';
 import Log from '@libs/Log';
-import {ScrollOffsetContext} from '@components/ScrollOffsetContextProvider';
 import useResponsiveLayout from '@hooks/useResponsiveLayout';
 import AppNavigator from './AppNavigator';
 import linkingConfig from './linkingConfig';
@@ -44,7 +43,6 @@ function parseAndLogRoute(state: NavigationState) {
 function NavigationRoot({authenticated, onReady}: NavigationRootProps) {
   const firstRenderRef = useRef(true);
   const theme = useTheme();
-  const {cleanStaleScrollOffsets} = useContext(ScrollOffsetContext);
   const {shouldUseNarrowLayout} = useResponsiveLayout();
 
   // https://reactnavigation.org/docs/themes
@@ -93,9 +91,6 @@ function NavigationRoot({authenticated, onReady}: NavigationRootProps) {
     // }, 0);
 
     parseAndLogRoute(state);
-
-    // We want to clean saved scroll offsets for screens that aren't anymore in the state.
-    cleanStaleScrollOffsets(state);
   };
 
   return (

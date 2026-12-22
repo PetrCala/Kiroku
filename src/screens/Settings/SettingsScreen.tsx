@@ -1,19 +1,5 @@
-import {useRoute} from '@react-navigation/native';
-import React, {
-  useCallback,
-  useContext,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import type {
-  // eslint-disable-next-line no-restricted-imports
-  ScrollView as RNScrollView,
-  ScrollViewProps,
-  StyleProp,
-  ViewStyle,
-} from 'react-native';
+import React, {useCallback, useMemo, useRef, useState} from 'react';
+import type {StyleProp, ViewStyle} from 'react-native';
 import {View} from 'react-native';
 import ConfirmModal from '@components/ConfirmModal';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
@@ -21,7 +7,6 @@ import * as Session from '@userActions/Session';
 import MenuItem from '@components/MenuItem';
 import OfflineIndicator from '@components/OfflineIndicator';
 import ScreenWrapper from '@components/ScreenWrapper';
-import {ScrollOffsetContext} from '@components/ScrollOffsetContextProvider';
 import ScrollView from '@components/ScrollView';
 import Text from '@components/Text';
 import useActiveCentralPaneRoute from '@hooks/useActiveCentralPaneRoute';
@@ -85,7 +70,7 @@ function SettingsScreen() {
   // entry itself is always visible: it carries the tip jar.
   const shouldShowSupporterMenu = SupporterUtils.isSupporterTierVisible();
   // Surface "Manage Subscription" only once the user has interacted with the
-  // supporter tier — never-subscribed users should keep seeing just the
+  // supporter tier. Never-subscribed users should keep seeing just the
   // "Support Kiroku" entry point.
   const shouldShowManageSubscription =
     shouldShowSupporterMenu &&
@@ -319,30 +304,6 @@ function SettingsScreen() {
     [authenticationMenuItemsData, getMenuItemsSection],
   );
 
-  const {saveScrollOffset, getScrollOffset} = useContext(ScrollOffsetContext);
-  const route = useRoute();
-  const scrollViewRef = useRef<RNScrollView>(null);
-
-  const onScroll = useCallback<NonNullable<ScrollViewProps['onScroll']>>(
-    e => {
-      // If the layout measurement is 0, it means the flashlist is not displayed but the onScroll may be triggered with offset value 0.
-      // We should ignore this case.
-      if (e.nativeEvent.layoutMeasurement.height === 0) {
-        return;
-      }
-      saveScrollOffset(route, e.nativeEvent.contentOffset.y);
-    },
-    [route, saveScrollOffset],
-  );
-
-  useLayoutEffect(() => {
-    const scrollOffset = getScrollOffset(route);
-    if (!scrollOffset || !scrollViewRef.current) {
-      return;
-    }
-    scrollViewRef.current.scrollTo({y: scrollOffset, animated: false});
-  }, [getScrollOffset, route]);
-
   if (isLoading) {
     return <FullScreenLoadingIndicator loadingText={loadingText} />;
   }
@@ -359,9 +320,6 @@ function SettingsScreen() {
         shouldShowBackButton={false}
       />
       <ScrollView
-        ref={scrollViewRef}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
         contentContainerStyle={[
           styles.w100,
           {paddingBottom: bottomTabBarHeight},
