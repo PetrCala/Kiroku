@@ -54,7 +54,7 @@ jest.mock('@libs/Pusher/pusher', () => ({
 
 // The API layer hands it to the queue at load, and it reads what the device
 // holds of the sessions; no session op is rolled back here.
-jest.mock('@libs/SessionOpRejections', () => ({getRollbackUpdates: jest.fn()}));
+jest.mock('@libs/SessionOpRejections', () => ({prepareRollback: jest.fn()}));
 
 jest.mock('@libs/PusherUtils', () => ({
   __esModule: true,

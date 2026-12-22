@@ -109,7 +109,14 @@ describe('buildEntryPatchOps', () => {
     });
     expect(ops[0].undo).toEqual({
       entries: {
-        e1: {ts: START, key: 'beer', count: 3, volume_ml: null, abv: null},
+        e1: {
+          ts: START,
+          key: 'beer',
+          count: 3,
+          volume_ml: null,
+          abv: null,
+          edited_at: null,
+        },
       },
     });
   });
@@ -123,7 +130,9 @@ describe('buildEntryPatchOps', () => {
     expect(types(ops)).toEqual([DELETE_ENTRY]);
     expect(ops[0].payload).toEqual({entryId: 'e1'});
     // The key stays, as a tombstone, both on the server and locally (RFC §4.3).
-    expect(ops[0].patch).toEqual({entries: {e1: {deleted: true}}});
+    expect(ops[0].patch).toEqual({
+      entries: {e1: {deleted: true, edited_at: START + 5}},
+    });
     expect(ops[0].undo).toEqual({
       entries: {e1: {deleted: null, edited_at: null}},
     });
@@ -430,6 +439,12 @@ describe('adaptOpsForSharedSession', () => {
     expect(types(adaptOpsForSharedSession(liveSave(), false))).toEqual([
       SET_NOTE,
     ]);
+  });
+
+  it("drops the admin's name and times while shared sessions are off", () => {
+    expect(
+      [...types(adaptOpsForSharedSession(liveSave(), true, false))].sort(),
+    ).toEqual([CLOSE, SET_NOTE].sort());
   });
 
   it('leaves the end as built when it cannot tell who the admin is', () => {

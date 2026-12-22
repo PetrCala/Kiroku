@@ -10,6 +10,7 @@ import DateUtils from '@libs/DateUtils';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import type {AddEntryOverrides} from '@libs/DrinkingSessionUtils';
 import generatePushID from '@libs/generatePushID';
+import * as LiveSessionCache from '@libs/LiveSessionCache';
 import Log from '@libs/Log';
 import {buildEntryPatchOps} from '@libs/SessionOpBuilders';
 import type {SessionPatch} from '@libs/SessionOpBuilders';
@@ -192,7 +193,11 @@ function sendSharedOp(
   if (mine && live) {
     const change = mine(live);
     add(DS.liveBufferApplier(), change);
-    keepLiveCacheFresh(live, change);
+    if (change) {
+      // The next tap builds on the cache, which is read before Onyx has passed
+      // the change around.
+      LiveSessionCache.patch(sessionId, change.patch);
+    }
   }
   sendSessionOp(
     {sessionId, type, payload},
@@ -203,36 +208,6 @@ function sendSharedOp(
       successData: [DS.sessionWriteAckData(sessionId), ...successData],
     },
   );
-}
-
-/**
- * Put a change to the user's drinks in the copy the next tap builds on, which
- * is read before Onyx has passed the change around.
- */
-function keepLiveCacheFresh(
-  live: DrinkingSession,
-  change: Change | undefined,
-): void {
-  const changed = change?.patch.entries as
-    | Record<SessionEntryId, SessionEntry | null>
-    | undefined;
-  if (!changed) {
-    return;
-  }
-  // From the cache and not from `live`: a batch of ops goes one by one.
-  const current = DSUtils.getDrinkingSessionData(live.id) ?? live;
-  const entries: SessionEntries = {...current.entries};
-  Object.entries(changed).forEach(([entryId, entry]) => {
-    if (entry) {
-      entries[entryId] = {...entries[entryId], ...entry};
-    } else {
-      delete entries[entryId];
-    }
-  });
-  DSUtils.setLocalSessionCache(ONYXKEYS.ONGOING_SESSION_DATA, {
-    ...current,
-    entries,
-  });
 }
 
 /** Whether the user can log a drink in the session now. */
@@ -580,7 +555,10 @@ function editSharedEntry(
   if (!copies) {
     return;
   }
-  const entry = findEntry(copies, entryId);
+  // The user's own copy first: an edit of their own drink that is still on its
+  // way (`DrinkingSession.editSessionEntry`) is in there and not in the shared
+  // session.
+  const entry = copies.live?.entries?.[entryId] ?? findEntry(copies, entryId);
   if (!entry || !canEditSharedEntry(copies.shared, entry, copies.userID)) {
     logNotAllowed(sessionId, 'editSharedEntry');
     return;
@@ -600,10 +578,7 @@ function editSharedEntry(
   // The fields of the edit alone, and not the whole drink: whose it is may
   // change while the edit is on its way.
   const edited = edit[entryId] as Record<string, unknown>;
-  const undo: EntryUndoFields = {
-    ...(op.undo.entries as Record<string, EntryUndoFields>)[entryId],
-    edited_at: entry.edited_at ?? null,
-  };
+  const undo = (op.undo.entries as Record<string, EntryUndoFields>)[entryId];
   const patch = Object.fromEntries(
     Object.keys(undo)
       .filter(field => edited[field] !== undefined)

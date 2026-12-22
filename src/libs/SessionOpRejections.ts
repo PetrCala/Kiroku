@@ -20,6 +20,7 @@ import type {
 import type {SessionOpParams} from './API/parameters';
 import {WRITE_COMMANDS} from './API/types';
 import DateUtils from './DateUtils';
+import * as LiveSessionCache from './LiveSessionCache';
 import type {RequestError} from './Network/SequentialQueue';
 import {isSharedSessionsEnabled} from './SharedSessionUtils';
 
@@ -28,7 +29,7 @@ import {isSharedSessionsEnabled} from './SharedSessionUtils';
  * v2 RFC §5.3 and §6): the op's change is taken back, and a record of why goes
  * to `SESSION_OP_REJECTIONS`, for the screen to tell the user.
  *
- * The queue calls `getRollbackUpdates` when it drops the op (`API/index`), and
+ * The queue calls `prepareRollback` when it drops the op (`API/index`), and
  * only then: an op that never got an answer stays queued and leaves nothing.
  *
  * A solo session's op can be undone as it was written, since nobody else
@@ -162,26 +163,39 @@ function getWrittenValues(request: OnyxRequest, key: string): unknown[] {
 }
 
 /**
+ * The undo of a claim, put right for a drink that went to someone else: the
+ * refusal names them (`claimed_by`), or their claim is on this device already
+ * and whose drink it is isn't undone. Either way it isn't a declined drink any
+ * more, as it was before. A claim takes that mark off, and a mark that is gone
+ * doesn't say who took it off.
+ */
+function withWinner(entry: unknown, claimedBy: string | undefined): unknown {
+  if (!isObject(entry)) {
+    return entry;
+  }
+  const isUndoingTarget = 'target_uid' in entry;
+  if (isUndoingTarget && !claimedBy) {
+    return entry;
+  }
+  const {declined, ...rest} = entry;
+  return isUndoingTarget ? {...rest, target_uid: claimedBy} : rest;
+}
+
+/**
  * The undo of a shared session, with what the refusal itself says put right:
- * a claim that came too late names who has the drink, and a handover from
- * someone who isn't the host any more must not make them look like one again.
+ * a claim that came too late (`withWinner`), and a handover from someone who
+ * isn't the host any more, which must not make them look like one again.
  */
 function withRefusalFacts(
   undo: PlainObject,
   op: SessionOpParams,
   rejection: Pick<SessionOpRejection, 'code' | 'claimed_by'>,
 ): PlainObject {
-  if (
-    op.type === CONST.SESSION_OP.TYPE.CLAIM_ENTRY &&
-    rejection.claimed_by &&
-    isObject(undo.entries)
-  ) {
+  if (op.type === CONST.SESSION_OP.TYPE.CLAIM_ENTRY && isObject(undo.entries)) {
     const entries = Object.fromEntries(
       Object.entries(undo.entries).map(([entryId, entry]) => [
         entryId,
-        isObject(entry) && 'target_uid' in entry
-          ? {...entry, target_uid: rejection.claimed_by}
-          : entry,
+        withWinner(entry, rejection.claimed_by),
       ]),
     );
     return {...undo, entries};
@@ -382,7 +396,38 @@ function getRejectionUpdate(
   };
 }
 
-/** `getRollbackUpdates`, given what the device holds and the time. */
+/**
+ * Whether the drinks a refused op was to add have all been taken out again
+ * here since. The user undid them while the op waited, so its refusal is
+ * nothing to tell them about. Only this device can have done that: the server
+ * never had the drinks.
+ */
+function isAlreadyUndone(op: SessionOpParams, data: HeldData): boolean {
+  const {ADD_ENTRY, ADD_ROUND} = CONST.SESSION_OP.TYPE;
+  let entryIds: unknown[] = [];
+  if (op.type === ADD_ENTRY) {
+    entryIds = [op.payload.entryId];
+  } else if (op.type === ADD_ROUND && isObject(op.payload.entries)) {
+    entryIds = Object.keys(op.payload.entries);
+  }
+  const shared =
+    data.sharedSessions?.[
+      `${ONYXKEYS.COLLECTION.SHARED_SESSION}${op.sessionId}`
+    ];
+  const live =
+    data.liveSession?.id === op.sessionId ? data.liveSession : undefined;
+  return (
+    entryIds.length > 0 &&
+    entryIds.every(
+      entryId =>
+        typeof entryId === 'string' &&
+        (shared?.entries?.[entryId]?.deleted === true ||
+          live?.entries?.[entryId]?.deleted === true),
+    )
+  );
+}
+
+/** What a refusal does on this device, given what it holds and the time. */
 function buildRollbackUpdates(
   request: OnyxRequest,
   error: RequestError,
@@ -395,27 +440,66 @@ function buildRollbackUpdates(
     return failureData;
   }
   const rejection = buildRejection(op, error, now);
+  const {NOT_TARGET, NO_ENTRY} = CONST.SHARED_SESSION.OP_ERROR_CODE;
+  // The server doesn't have the drink the user took out, usually because it
+  // refused the drink itself just before. It is gone, as they wanted.
+  const isDeletionMoot =
+    op.type === CONST.SESSION_OP.TYPE.DELETE_ENTRY &&
+    rejection?.code === NO_ENTRY;
   // A drink the user handed back isn't theirs, says the server. So it is not
   // to be put back: whose it is comes with the session's own updates.
   const isUndoWrong =
-    op.type === CONST.SESSION_OP.TYPE.DECLINE_ENTRY &&
-    rejection?.code === CONST.SHARED_SESSION.OP_ERROR_CODE.NOT_TARGET;
+    isDeletionMoot ||
+    (op.type === CONST.SESSION_OP.TYPE.DECLINE_ENTRY &&
+      rejection?.code === NOT_TARGET);
   const undo = isUndoWrong
     ? []
     : failureData.flatMap(update =>
         getUndoUpdates(update, request, op, rejection ?? {}, data),
       );
-  return rejection
+  return rejection && !isDeletionMoot && !isAlreadyUndone(op, data)
     ? [...undo, getRejectionUpdate(op.opId, rejection, data.rejections)]
     : undo;
 }
 
 /**
- * What takes a refused write back and, for a session op, records why. Every
- * other write is rolled back through its failure data as it stands, and so is
- * a session op while shared sessions are off.
+ * Take a refused op back in the cached live session too. The cache doesn't
+ * hear of it otherwise (`LiveSessionCache`), and an edit or a removal of a
+ * drink that is back on screen would find nothing to change. It is worked out
+ * against the cache itself, which can be a tap ahead of what Onyx has passed
+ * around.
  */
-function getRollbackUpdates(
+function rollBackLiveCache(
+  request: OnyxRequest,
+  error: RequestError,
+  now: number,
+): void {
+  const liveSession = LiveSessionCache.get();
+  if (!liveSession?.id) {
+    return;
+  }
+  const {id} = liveSession;
+  buildRollbackUpdates(request, error, {...held, liveSession}, now).forEach(
+    ({key, onyxMethod, value}) => {
+      if (
+        key === ONYXKEYS.ONGOING_SESSION_DATA &&
+        onyxMethod === Onyx.METHOD.MERGE &&
+        isObject(value)
+      ) {
+        LiveSessionCache.patch(id, value);
+      }
+    },
+  );
+}
+
+/**
+ * Get a refused write ready to be taken back: the updates that do it and, for a
+ * session op, record why, with the cached live session already brought in line.
+ * For the queue to call once, right before it applies the updates. Every other
+ * write is rolled back through its failure data as it stands, and so is a
+ * session op while shared sessions are off.
+ */
+function prepareRollback(
   request: OnyxRequest,
   error: RequestError,
 ): OnyxUpdate[] {
@@ -425,8 +509,10 @@ function getRollbackUpdates(
   ) {
     return request.failureData ?? [];
   }
-  return buildRollbackUpdates(request, error, held, DateUtils.getServerTime());
+  const now = DateUtils.getServerTime();
+  rollBackLiveCache(request, error, now);
+  return buildRollbackUpdates(request, error, held, now);
 }
 
-export {buildRollbackUpdates, getRemainingUndo, getRollbackUpdates};
+export {buildRollbackUpdates, getRemainingUndo, prepareRollback};
 export type {HeldData};
