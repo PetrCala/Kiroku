@@ -245,6 +245,12 @@ function access(extra: Partial<SharedSessionAccess>): SharedSessionAccess {
     sharedSession: kubasSession,
     canEnd: false,
     canInvite: true,
+    isAdmin: false,
+    isActiveMember: true,
+    canLeave: true,
+    canManageMembers: false,
+    canRename: false,
+    canSetTimes: false,
     ...extra,
   };
 }

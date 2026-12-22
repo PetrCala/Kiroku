@@ -1,6 +1,10 @@
 import type {ValueOf} from 'type-fest';
 import type CONST from '@src/CONST';
-import type {SessionEntryTarget} from '@src/types/onyx/SessionEntries';
+import type {
+  SessionEntry,
+  SessionEntryId,
+  SessionEntryTarget,
+} from '@src/types/onyx/SessionEntries';
 
 /** A session op type (Sessions v2 RFC §5.1). */
 type SessionOpType = ValueOf<typeof CONST.SESSION_OP.TYPE>;
@@ -18,6 +22,23 @@ type AddEntryOpPayload = SessionOpPayload & {
   /** Whose drink it is. Absent means the caller. */
   target_uid?: SessionEntryTarget;
 };
+
+/**
+ * What an `add_round` op carries: one drink for each person named, all under
+ * one `round_id`. `entries` maps the id of each drink to whose it is, 1 to
+ * `CONST.SHARED_SESSION.MAX_MEMBERS` of them.
+ */
+type AddRoundOpPayload = SessionOpPayload &
+  Pick<
+    SessionEntry,
+    'ts' | 'key' | 'count' | 'source' | 'volume_ml' | 'abv'
+  > & {
+    /** Ties the round's drinks together. */
+    round_id: string;
+
+    /** Whose each drink is, by the drink's id. */
+    entries: Record<SessionEntryId, SessionEntryTarget>;
+  };
 
 /** The session op envelope, sent to `POST /v1/sessions/ops`. */
 type SessionOpParams = {
@@ -44,4 +65,9 @@ type SessionOpParams = {
 };
 
 export default SessionOpParams;
-export type {AddEntryOpPayload, SessionOpPayload, SessionOpType};
+export type {
+  AddEntryOpPayload,
+  AddRoundOpPayload,
+  SessionOpPayload,
+  SessionOpType,
+};

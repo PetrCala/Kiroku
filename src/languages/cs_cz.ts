@@ -1942,6 +1942,27 @@ export default {
       },
     },
   },
+  sharedSessionOps: {
+    claimTitle: 'Nerozebrané drinky',
+    leaveCurrentRequired:
+      'Už jste v jiné živé relaci. Nejdřív ji opusťte a pak to zkuste znovu.',
+    rejected: {
+      alreadyClaimed: ({displayName}: InviteDisplayNameParams) =>
+        `Tenhle drink už má ${displayName}`,
+      alreadyClaimedGeneric: 'Tenhle drink už si vzal někdo jiný',
+      notAdmin: 'Tohle teď může jen hostinský',
+      notMember: 'V této relaci už nejste',
+      notAllowed: 'Tento drink nemůžete změnit',
+      notTarget: 'Tento drink už není váš',
+      entryGone: 'Tento drink už v relaci není',
+      outsideWindow: 'Relace skončila a drinky z této doby už nepřijímá',
+      sessionEnded: 'Tato relace už skončila',
+      badTarget: 'Tento člověk už v relaci není',
+      generic: 'Změnu se nepodařilo uložit',
+    },
+  },
+  sharedSessionTable: {},
+  sharedSessionAdmin: {},
   sessionTimesScreen: {
     title: 'Časy relace',
     prompt:

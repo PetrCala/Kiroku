@@ -14,6 +14,7 @@ import {getKirokuRoute} from './API/kirokuRoutes';
 import type {KirokuRoute} from './API/kirokuRoutes';
 import * as ApiUtils from './ApiUtils';
 import HttpsError from './Errors/HttpsError';
+import type {HttpsErrorData} from './Errors/HttpsError';
 import {getFirebaseAuth} from './Firebase/FirebaseApp';
 import * as NetworkStore from './Network/NetworkStore';
 
@@ -114,6 +115,25 @@ function computeTimeSkew(
 }
 
 /**
+ * The JSON body of a refused request, which says more than its status does: a
+ * session op's refusal carries a `code` and that code's details. `undefined`
+ * when there is no body to read or it isn't an object, which never gets in the
+ * way of reporting the refusal itself.
+ */
+async function readFailureBody(
+  response: globalThis.Response,
+): Promise<HttpsErrorData | undefined> {
+  try {
+    const body: unknown = await response.json();
+    return typeof body === 'object' && body !== null && !Array.isArray(body)
+      ? (body as HttpsErrorData)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Send an HTTP request, and attempt to resolve the json response.
  * If there is a network error, we'll set the application offline.
  */
@@ -194,9 +214,12 @@ function processHTTPRequest(
           handleRevokedToken();
         }
 
-        throw new HttpsError({
-          message: response.statusText,
-          status: response.status.toString(),
+        return readFailureBody(response).then((data): never => {
+          throw new HttpsError({
+            message: response.statusText,
+            status: response.status.toString(),
+            data,
+          });
         });
       }
 

@@ -84,13 +84,16 @@ const localStyles = StyleSheet.create({
 
 /**
  * Where a failed fetch leaves the screen, by what went wrong. A session that
- * has ended (409) or that the user may not invite to (403) won't come right
- * by trying again; anything else might.
+ * has ended (409) or that the user may not invite to (403, 460) won't come
+ * right by trying again, and neither will sharing one while the user is in
+ * another shared session; anything else might.
  */
 const FETCH_ERRORS: Partial<Record<SharedSessionErrorKind, TranslationPaths>> =
   {
     conflict: 'sharedSessionLive.inviteScreen.error.ended',
     unable: 'sharedSessionLive.inviteScreen.error.notAllowed',
+    permission: 'sharedSessionLive.inviteScreen.error.notAllowed',
+    leave_current_required: 'sharedSessionOps.leaveCurrentRequired',
   };
 
 /** The join code split in two halves, the way it is read out. */

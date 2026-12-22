@@ -54,6 +54,8 @@ import type {
 import type FriendsMetadata from './FriendsMetadata';
 import type {FriendActionMetadata} from './FriendsMetadata';
 import type HeldSessionDelete from './HeldSessionDelete';
+import type SessionOpRejection from './SessionOpRejection';
+import type {SessionOpRejectionList} from './SessionOpRejection';
 import type InvitePreview from './InvitePreview';
 import type PendingFriendInvite from './PendingFriendInvite';
 import type Locale from './Locale';
@@ -208,6 +210,8 @@ export type {
   SessionMemberProfiles,
   SessionMembers,
   SessionMeta,
+  SessionOpRejection,
+  SessionOpRejectionList,
   SessionPhoto,
   SessionPhotoCard,
   SessionPhotoId,

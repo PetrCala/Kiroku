@@ -128,6 +128,11 @@ const ROUTES = {
     getRoute: (sessionId: DrinkingSessionId) =>
       `drinking-session/${sessionId}/members` as const,
   },
+  DRINKING_SESSION_CLAIM: {
+    route: 'drinking-session/:sessionId/claim',
+    getRoute: (sessionId: DrinkingSessionId) =>
+      `drinking-session/${sessionId}/claim` as const,
+  },
 
   ONBOARDING_TERMS: 'onboarding/terms',
   ONBOARDING_DISPLAY_NAME: 'onboarding/display-name',

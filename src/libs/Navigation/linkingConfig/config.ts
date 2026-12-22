@@ -110,6 +110,9 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
             [SCREENS.DRINKING_SESSION.MEMBERS]: {
               path: ROUTES.DRINKING_SESSION_MEMBERS.route,
             },
+            [SCREENS.DRINKING_SESSION.CLAIM]: {
+              path: ROUTES.DRINKING_SESSION_CLAIM.route,
+            },
           },
         },
         [SCREENS.RIGHT_MODAL.SETTINGS]: {

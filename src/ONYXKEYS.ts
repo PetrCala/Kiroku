@@ -146,6 +146,14 @@ const ONYXKEYS = {
    */
   HELD_SESSION_DELETE: 'heldSessionDelete',
 
+  /**
+   * Session ops the server refused, by op id. The change is already rolled
+   * back; the live screen says why, once, and clears the entry. Written only
+   * while `SHARED_SESSIONS` is on, and never for a network failure, which
+   * keeps the op queued. See `libs/SessionOpRejections`.
+   */
+  SESSION_OP_REJECTIONS: 'sessionOpRejections',
+
   /** Edit session data */
   EDIT_SESSION_DATA: 'editSessionData',
 
@@ -437,6 +445,7 @@ type OnyxValuesMapping = {
   [ONYXKEYS.UNSYNCED_SESSION_WRITES]: OnyxTypes.UnsyncedSessionWriteList;
   [ONYXKEYS.SESSION_WRITE_ACKS]: OnyxTypes.SessionWriteAckList;
   [ONYXKEYS.HELD_SESSION_DELETE]: OnyxTypes.HeldSessionDelete;
+  [ONYXKEYS.SESSION_OP_REJECTIONS]: OnyxTypes.SessionOpRejectionList;
   [ONYXKEYS.EDIT_SESSION_DATA]: OnyxTypes.DrinkingSession;
   [ONYXKEYS.IS_CREATING_NEW_SESSION]: boolean;
   [ONYXKEYS.SESSIONS_CALENDAR_MONTHS_LOADED]: number;

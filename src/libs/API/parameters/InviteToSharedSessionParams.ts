@@ -11,6 +11,12 @@ type InviteToSharedSessionParams = {
 
   /** The friends to invite, at most `CONST.SHARED_SESSION.MAX_MEMBERS`. */
   userIds: UserID[];
+
+  /**
+   * See `JoinSharedSessionParams.leaveSessionId`. Needed only when the call
+   * shares a solo session.
+   */
+  leaveSessionId?: DrinkingSessionId;
 };
 
 export default InviteToSharedSessionParams;

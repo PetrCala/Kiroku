@@ -252,12 +252,16 @@ function getFriendInviteRowStatus(
 /**
  * The picker's message for each way a send can fail. A 409 is a session that
  * is full or over, and so is a 404 (the session is gone). A 428 can't happen
- * on an invite, so it reads as any other failure.
+ * on an invite, so it reads as any other failure. An invite that would share a
+ * solo session while the user is in another shared one says so.
  */
 const INVITE_ERROR_KEYS: Record<SharedSessionErrorKind, TranslationPaths> = {
   conflict: 'sharedSessionInvites.picker.error.conflict',
+  leave_current_required: 'sharedSessionOps.leaveCurrentRequired',
   not_found: 'sharedSessionInvites.picker.error.conflict',
   unable: 'sharedSessionInvites.picker.error.unable',
+  permission: 'sharedSessionInvites.picker.error.unable',
+  unprocessable: 'sharedSessionInvites.picker.error.conflict',
   rate_limited: 'sharedSessionInvites.picker.error.rateLimited',
   offline: 'sharedSessionInvites.picker.error.offline',
   needs_friendship: 'sharedSessionInvites.picker.error.generic',

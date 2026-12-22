@@ -105,7 +105,8 @@ type DrinkingSessionNavigatorParamList = {
     ownerID?: UserID;
   };
   // Shared sessions (SHARED_SESSIONS): the invite sheet with the QR code and
-  // the code, the friend picker, and the member list.
+  // the code, the friend picker, the member list, and the drinks nobody has
+  // claimed yet.
   [SCREENS.DRINKING_SESSION.INVITE]: {
     sessionId: DrinkingSessionId;
   };
@@ -113,6 +114,9 @@ type DrinkingSessionNavigatorParamList = {
     sessionId: DrinkingSessionId;
   };
   [SCREENS.DRINKING_SESSION.MEMBERS]: {
+    sessionId: DrinkingSessionId;
+  };
+  [SCREENS.DRINKING_SESSION.CLAIM]: {
     sessionId: DrinkingSessionId;
   };
 };

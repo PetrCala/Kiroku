@@ -3,6 +3,10 @@ import type {OnyxEntry} from 'react-native-onyx';
 import {useFirebase} from '@context/global/FirebaseContext';
 import {isSchemaV2Session} from '@libs/SessionEntries';
 import {
+  isActiveSessionMember,
+  isPendingRemoval,
+} from '@libs/SharedSessionRights';
+import {
   isSessionAdmin,
   isSharedSession,
   mayInviteToSession,
@@ -46,13 +50,43 @@ type SharedSessionAccess = {
    * server judges, as it does for the end.
    */
   canInvite: boolean;
+
+  /**
+   * Whether the user is the shared session's admin (the host). False for a
+   * solo session, and while the shared document hasn't arrived.
+   */
+  isAdmin: boolean;
+
+  /**
+   * Whether the user is in the shared session now. Still true while their
+   * leave is on its way to the server, false for a former member, a solo
+   * session, and while the shared document hasn't arrived.
+   */
+  isActiveMember: boolean;
+
+  /** Whether the user may leave: they are in a live shared session. */
+  canLeave: boolean;
+
+  /**
+   * Whether the user may remove people, hand the session on and switch
+   * "members can invite": the admin, while the session is live.
+   */
+  canManageMembers: boolean;
+
+  /**
+   * Whether the user may rename the session: always their own solo one; a
+   * shared one as its admin, live or ended.
+   */
+  canRename: boolean;
+
+  /** Whether the user may change the session's times, as for its name. */
+  canSetTimes: boolean;
 };
 
 /**
  * What the signed-in user may do with one of their sessions, as far as
- * sharing it goes (Sessions v2 W6a). A shared session refuses a rename, new
- * times, photo changes and a delete (RFC §5.2, W6a), so the screens read
- * `isShared` to leave those out.
+ * sharing it goes (Sessions v2 W6a and W6b). A shared session takes no photo
+ * changes, and its name and times are the admin's to change (RFC §5.2).
  *
  * @param sessionId The session's id
  * @param session The copy on screen: the live or the edit buffer, or the
@@ -88,7 +122,27 @@ function useSharedSessionAccess(
   const canInvite =
     isEnabled && !!session?.ongoing && isSchemaV2Session(session) && mayInvite;
 
-  return {isShared, sharedSession, canEnd, canInvite};
+  const isAdmin = isShared && hasMembers && isSessionAdmin(sharedDocument, uid);
+  const isActiveMember =
+    isShared && hasMembers && isActiveSessionMember(sharedDocument, uid);
+  const isLiveShared =
+    isEnabled &&
+    sharedDocument?.ongoing === true &&
+    !isPendingRemoval(sharedDocument, uid);
+  const canChangeMeta = !isShared || (isEnabled && isAdmin);
+
+  return {
+    isShared,
+    sharedSession,
+    canEnd,
+    canInvite,
+    isAdmin,
+    isActiveMember,
+    canLeave: isLiveShared && isActiveMember,
+    canManageMembers: isLiveShared && isAdmin,
+    canRename: canChangeMeta,
+    canSetTimes: canChangeMeta,
+  };
 }
 
 export default useSharedSessionAccess;

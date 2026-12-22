@@ -186,6 +186,7 @@ const CONST = {
       TRANSFER_ADMIN: 'transfer_admin',
       SET_MEMBERS_CAN_INVITE: 'set_members_can_invite',
       LEAVE: 'leave',
+      DELETE_COPY: 'delete_copy',
       CREATE_JOIN_CODE: 'create_join_code',
       INVITE: 'invite',
       JOIN: 'join',
@@ -412,6 +413,42 @@ const CONST = {
     },
     // The `type` of the push sent to a friend who is invited to a session.
     PUSH_TYPE_SESSION_INVITE: 'session_invite',
+    // A member's status in the session (`SESSION.MEMBER_STATUS`). `left` and
+    // `removed` are also what a former member's own copy carries.
+    MEMBER_STATUS: {
+      INVITED: 'invited',
+      ACTIVE: 'active',
+      LEFT: 'left',
+      REMOVED: 'removed',
+    },
+    // Why the server refused a session op or a shared-session request, from
+    // the `code` in the failure body. Mirrors kiroku-api
+    // `lib/sessions/opResult.ts` (`SESSION_REFUSAL_CODES`).
+    OP_ERROR_CODE: {
+      // The caller isn't an active member (460).
+      NOT_MEMBER: 'not_member',
+      // An admin op from someone who isn't the admin now (460).
+      NOT_ADMIN: 'not_admin',
+      // A drink that is neither logged by the caller nor theirs (460).
+      NOT_ALLOWED: 'not_allowed',
+      // Declining a drink that isn't for the caller (460).
+      NOT_TARGET: 'not_target',
+      // No such drink (422).
+      NO_ENTRY: 'no_entry',
+      // The drink was deleted, and a deletion wins (422).
+      ENTRY_DELETED: 'entry_deleted',
+      // A drink for an ended session, outside its times (422, `window`).
+      OUTSIDE_WINDOW: 'outside_window',
+      // A change only a live session takes (422).
+      SESSION_ENDED: 'session_ended',
+      // The person named isn't in the session, or is the caller (422).
+      BAD_TARGET: 'bad_target',
+      // Someone else claimed the drink first (409, `claimed_by`).
+      ALREADY_CLAIMED: 'already_claimed',
+      // Joining or sharing while in another live shared session, without
+      // naming it in `leaveSessionId` (409, `current_session_id`).
+      LEAVE_CURRENT_REQUIRED: 'leave_current_required',
+    },
   },
 
   /** Tabs of the Add friends hub (`social/add-friends?tab=`). */
@@ -549,6 +586,10 @@ const CONST = {
     // The resource already exists, e.g. provisioning an already-provisioned
     // user. Expected/benign for idempotent retries, not a service failure.
     CONFLICT: 409,
+    // Well formed, but it can't be applied as things stand now: a session op
+    // on a drink that is gone, or after the session ended. Retrying the same
+    // request can't help, so the queue drops it and rolls it back.
+    UNPROCESSABLE: 422,
     // The request took too long (a proxy or load balancer gave up on it).
     // Transient: the queue retries it rather than dropping it.
     REQUEST_TIMEOUT: 408,

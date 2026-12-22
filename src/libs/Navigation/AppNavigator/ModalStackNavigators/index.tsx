@@ -128,6 +128,9 @@ const DrinkingSessionModalStackNavigator =
     [SCREENS.DRINKING_SESSION.MEMBERS]: () =>
       require<ReactComponentModule>('@screens/SharedSession/SessionMembersScreen')
         .default,
+    [SCREENS.DRINKING_SESSION.CLAIM]: () =>
+      require<ReactComponentModule>('@screens/SharedSession/ClaimDrinksScreen')
+        .default,
   });
 
 // The Settings root lives in the bottom tab navigator; this RHP stack holds
