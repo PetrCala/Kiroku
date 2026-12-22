@@ -607,7 +607,7 @@ describe('SessionDrinkList', () => {
           id: 'older',
           key: 'beer',
           ts: START,
-        }) as unknown,
+        }),
       }),
     );
   });
@@ -806,7 +806,7 @@ describe('SessionDrinkList', () => {
       expect(SharedSessionOps.removeSharedEntries).toHaveBeenCalledTimes(1);
       expect(SharedSessionOps.removeSharedEntries).toHaveBeenCalledWith(
         '-Nsession1',
-        ['roundMine', 'roundJanas', 'roundFree'],
+        ['roundFree', 'roundJanas', 'roundMine'],
       );
       expect(DS.removeSessionEntry).not.toHaveBeenCalled();
       expect(onUndoOffer).toHaveBeenCalledTimes(1);

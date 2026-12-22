@@ -278,7 +278,7 @@ function AddDrinkPanel({
           />
         </View>
       )}
-      {hasScopeSwitch && (
+      {!!hasScopeSwitch && (
         <View style={styles.roundScopeRow}>
           <RoundScopeSwitch
             isForTable={isForTable}
@@ -313,7 +313,7 @@ function AddDrinkPanel({
             {addText}
           </Text>
         </PressableWithFeedback>
-        {hasRoundButton && (
+        {!!hasRoundButton && (
           <View style={styles.roundControl}>
             <RoundButton
               peopleCount={targetIDs.length}

@@ -86,7 +86,7 @@ function TestToolsModal() {
 
         {/* An ad-hoc build opens these tools for the switch above only. The
             overrides below write nothing in a release build. */}
-        {isDevelopment && (
+        {!!isDevelopment && (
           <>
             <View
               style={[

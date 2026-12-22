@@ -414,11 +414,11 @@ function DrinkSheet({
               onRemove={isLive ? onRemoveRound : undefined}
             />
           )}
-          {!round && isDeclinable && (
+          {!round && !!isDeclinable && (
             <LoggedByLine entry={entry} sharedSession={sharedSession} />
           )}
           {!!entry && renderDrinkDetails(entry)}
-          {!!entry && isLive && absentDrinks === 'give' && (
+          {!!entry && !!isLive && absentDrinks === 'give' && (
             <GiveToTableButton
               entry={entry}
               sharedSession={sharedSession}
