@@ -5,6 +5,7 @@ import type {HttpsErrorData} from '@libs/Errors/HttpsError';
 import Log from '@libs/Log';
 import * as Request from '@libs/Request';
 import RequestThrottle from '@libs/RequestThrottle';
+import * as Trail from '@libs/Trail';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as QueuedOnyxUpdates from '@userActions/QueuedOnyxUpdates';
 import CONST from '@src/CONST';
@@ -199,9 +200,16 @@ function process(): Promise<void> {
     return Promise.resolve();
   }
 
+  Trail.add('request_sent', {command: requestToProcess.command});
+
   // Set the current request to a promise awaiting its processing so that getCurrentRequest can be used to take some action after the current request has processed.
   currentRequestPromise = Request.processWithMiddleware(requestToProcess, true)
     .then(response => {
+      Trail.add('request_answered', {
+        command: requestToProcess.command,
+        status: response?.jsonCode,
+      });
+
       // A response might indicate that the queue should be paused. This happens when a gap in onyx updates is detected between the client and the server and
       // that gap needs resolved before the queue can continue.
       if (response?.shouldPauseQueue) {
@@ -259,6 +267,7 @@ function process(): Promise<void> {
           false,
           {error, request: requestToProcess},
         );
+        Trail.writeRejected(requestToProcess.command, error.status);
         const drop = () => {
           PersistedRequests.endRequestAndRemoveFromQueue(requestToProcess);
           sequentialQueueRequestThrottle.clear();
@@ -277,6 +286,10 @@ function process(): Promise<void> {
         .sleep(error, requestToProcess.command)
         .then(process)
         .catch(() => {
+          Trail.add('queue_stalled', {
+            command: requestToProcess.command,
+            status: error.status,
+          });
           // The retry budget is exhausted on a transient failure
           // (network-layer, 5xx, 408, 425, 429). Keep the request persisted
           // and stall the queue until the next flush trigger (reconnection,

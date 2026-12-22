@@ -221,6 +221,8 @@ This is the most consequential deliverable. Below is an accurate mapping derived
 
 > **Declared.** Crashlytics + Performance Monitoring are gated behind `CONFIG.SEND_CRASH_REPORTS` (`src/CONFIG.ts:123`) **and** a user preference. Ship the **production build with `SEND_CRASH_REPORTS=true`** so the declaration matches reality. Both are linked to the account via `setUserId`.
 >
+> Diagnostics include a short event trail (request names, status codes, reconnect reasons; fixed values only, `src/libs/Trail.ts`), sent with a crash or non-fatal report, including the one recorded when a user files a bug report.
+>
 > **Consent (GDPR — binding for a Czech company / EU users):** no Apple ATT prompt is needed (this is not cross-app _tracking_). But crash data tied to an account ID is personal data and needs a lawful basis:
 >
 > - **Required:** kiroku.cz/privacy must disclose crash collection, name the processor (Google / Firebase Crashlytics), and state the lawful basis (legitimate interest is the standard route for diagnostics).

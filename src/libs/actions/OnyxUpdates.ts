@@ -7,6 +7,7 @@ import Log from '@libs/Log';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import PusherUtils from '@libs/PusherUtils';
 import {getSessionRebaseUpdates} from '@libs/SessionRebase';
+import * as Trail from '@libs/Trail';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -549,6 +550,8 @@ function apply({
     // In this case, we're already received the OnyxUpdate included in the response, so we don't need to apply it again.
     // An answer still applies its request's successData and failureData, and goes back to the caller without its onyxData.
     if (type === CONST.ONYX_UPDATE_TYPES.HTTPS && request && response) {
+      Trail.add('update_skipped', {command: request.command});
+
       // We use a spread here instead of delete because we don't want to change the response for other middlewares
       const {onyxData, ...responseWithoutOnyxData} = response;
 
@@ -634,6 +637,8 @@ function saveUpdateInformation(updateParams: OnyxUpdatesFromServer) {
   // guarantee that we're not fetching more updates before our local data is up to date,
   // let's stop the sequential queue from running until we're done catching up.
   SequentialQueue.pause();
+  // A push that found the gap has no request to name.
+  Trail.add('update_gap', {command: updateParams.request?.command});
 
   // Always use set() here so that the updateParams are never merged and always unique to the request that came in
   Onyx.set(ONYXKEYS.ONYX_UPDATES_FROM_SERVER, updateParams);
