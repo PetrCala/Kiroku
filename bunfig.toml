@@ -1,0 +1,27 @@
+# Setup for `bun test`, the counterpart of jest.config.js. It needs Bun 1.5.0 or
+# later. Run the whole suite before moving the pin in setupBun: jest/bun/ relies
+# on how this version loads and mocks modules.
+#
+# Run the suite with `bun run test`. Every test file needs its own module
+# registry, which takes `--parallel` or `--isolate`, and bunfig.toml can't set
+# either. Plain `bun test <file>` is fine for a single file.
+[test]
+environment = "jsdom"
+preload = [
+  "./jest/bun/env.ts",
+  "./jest/bun/reactNative.ts",
+  "./jest/bun/mocks.ts",
+  "./jest/setup.ts",
+  "./jest/setupAfterEnv.ts",
+]
+# Same set as `testMatch` in jest.config.js: only __tests__/{ui,unit,actions}.
+pathIgnorePatterns = [
+  ".claude/**",
+  "e2e/**",
+  "local/**",
+  "__tests__/e2e/**",
+  "__tests__/integration/**",
+  "__tests__/perf-test/**",
+  "__tests__/utils/**",
+  "__tests__/fixtures/**",
+]

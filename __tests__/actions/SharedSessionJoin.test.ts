@@ -108,12 +108,15 @@ function serveOnyx(ownSlice: DrinkingSession | undefined, lastUpdateID = 42) {
     key: string;
     callback: (value: unknown) => void;
   }) => {
-    if (key === ONYXKEYS.CACHED_DRINKING_SESSIONS && ownSlice) {
-      callback({'uid-me': {[SHARED]: ownSlice}});
-    }
-    if (key === ONYXKEYS.ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT) {
-      callback(lastUpdateID);
-    }
+    // As in Onyx, the first value arrives after `connect` has returned.
+    Promise.resolve().then(() => {
+      if (key === ONYXKEYS.CACHED_DRINKING_SESSIONS && ownSlice) {
+        callback({'uid-me': {[SHARED]: ownSlice}});
+      }
+      if (key === ONYXKEYS.ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT) {
+        callback(lastUpdateID);
+      }
+    });
     return {id: key};
   }) as never);
 }

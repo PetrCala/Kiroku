@@ -4,8 +4,13 @@
  */
 
 /* eslint-disable rulesdir/prefer-onyx-connect-in-libs */
-import type {ConnectOptions, OnyxKey} from 'react-native-onyx';
-import Onyx, {useOnyx} from 'react-native-onyx';
+import type * as OnyxModule from 'react-native-onyx';
+
+type OnyxKey = OnyxModule.OnyxKey;
+type ConnectOptions<TKey extends OnyxKey> = OnyxModule.ConnectOptions<TKey>;
+
+const {default: Onyx, useOnyx} =
+  jest.requireActual<typeof OnyxModule>('react-native-onyx');
 
 let connectCallbackDelay = 0;
 function addDelayToConnectCallback(delay: number) {

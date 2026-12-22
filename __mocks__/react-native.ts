@@ -24,9 +24,10 @@
 
 /* eslint-disable import/no-import-module-exports */
 // eslint-disable-next-line no-restricted-imports
-import * as ReactNative from 'react-native';
+import type * as ReactNative from 'react-native';
 
-const {BootSplash} = ReactNative.NativeModules;
+const actual = jest.requireActual<typeof ReactNative>('react-native');
+const {BootSplash} = actual.NativeModules;
 
 let url = 'https://petrcala.github.com/Kiroku';
 const getInitialURL = () => Promise.resolve(url);
@@ -71,7 +72,7 @@ type ReactNativeMock = typeof ReactNative & {
 const reactNativeMock = Object.setPrototypeOf(
   {
     NativeModules: {
-      ...ReactNative.NativeModules,
+      ...actual.NativeModules,
       BootSplash: {
         getVisibilityStatus: jest.fn(),
         hide: jest.fn(),
@@ -82,14 +83,14 @@ const reactNativeMock = Object.setPrototypeOf(
       },
     },
     Linking: {
-      ...ReactNative.Linking,
+      ...actual.Linking,
       getInitialURL,
       setInitialURL(newUrl: string) {
         url = newUrl;
       },
     },
     AppState: {
-      ...ReactNative.AppState,
+      ...actual.AppState,
       get currentState() {
         return appState;
       },
@@ -114,11 +115,11 @@ const reactNativeMock = Object.setPrototypeOf(
           };
         }
 
-        return ReactNative.AppState.addEventListener(type, listener);
+        return actual.AppState.addEventListener(type, listener);
       },
     },
     Dimensions: {
-      ...ReactNative.Dimensions,
+      ...actual.Dimensions,
       addEventListener: jest.fn(),
       get: () => dimensions,
       set: (newDimensions: Record<string, number>) => {
@@ -130,11 +131,11 @@ const reactNativeMock = Object.setPrototypeOf(
     // we would have to mock waiting for the animation end and more state changes,
     // so it seems easier to just run the callback immediately in tests.
     InteractionManager: {
-      ...ReactNative.InteractionManager,
+      ...actual.InteractionManager,
       runAfterInteractions: (callback: () => void) => callback(),
     },
   },
-  ReactNative,
+  actual,
 ) as ReactNativeMock;
 
 // Later importers resolve through jest's mock registry and get this factory's

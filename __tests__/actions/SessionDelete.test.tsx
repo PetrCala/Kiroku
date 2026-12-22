@@ -60,7 +60,7 @@ jest.mock('@libs/ActiveClientManager', () => ({
   isReady: () => true,
 }));
 
-let mockPlatform: string;
+let mockPlatform = '';
 jest.mock('@libs/getPlatform', () => ({
   __esModule: true,
   default: () => mockPlatform,

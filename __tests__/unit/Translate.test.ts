@@ -14,6 +14,12 @@ import * as Localize from '@src/libs/Localize';
 import asMutable from '@src/types/utils/asMutable';
 import {arrayDifference} from '@libs/Utils';
 
+// Only the namespace of a mocked module can be written to.
+jest.mock('@src/languages/translations', () => ({
+  __esModule: true,
+  ...jest.requireActual<typeof translations>('@src/languages/translations'),
+}));
+
 const originalTranslations = {...translations};
 
 asMutable(translations).default = {
