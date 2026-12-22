@@ -38,7 +38,11 @@ New code is first deployed to the closed/internal beta environments from `stagin
 
 When a PR is merged to `master`, CI runs. If CI passes and staging is not locked, the release workflow bumps the build version, promotes `master -> staging`, and deploys to the internal/closed beta environments.
 
-If staging is locked, the PR remains on `master` and is deferred until the next staging cycle. Merges that only touch `contributingGuides/`, `jest/` or `tests/` don't start a deploy at all.
+If staging is locked, the PR remains on `master` and is deferred until the next staging cycle.
+
+A PR that changes no app code doesn't deploy. The next deploy includes it. The checks on `master` still run, except for merges that only touch `contributingGuides/`, `jest/` or `tests/`, which don't start the workflow at all. [`hasAppChanges.sh`](../../.github/scripts/hasAppChanges.sh) holds the list of paths that don't count as app code: tests, docs, `.github/` and agent config. Everything else deploys, including `scripts/`. To deploy such a PR anyway, for example to try out a change to the deploy workflows, [cherry-pick it to staging](#i-need-a-hotfix-or-cherry-pick).
+
+Staging deploys run one at a time. A push to `staging` during a deploy waits for it to finish, and a newer push replaces the waiting one. If a fix can't wait, cancel the running deploy in GitHub Actions and the waiting one starts.
 
 ### StagingDeployCash tracks the release candidate
 
@@ -332,6 +336,7 @@ Responsibilities:
 
 - run CI gates
 - check whether staging is locked
+- check whether the merged PR changes the app
 - create a new `BUILD` version when deployable
 - promote `master -> staging`
 - comment on deferred PRs when staging is locked

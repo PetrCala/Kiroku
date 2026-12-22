@@ -113,6 +113,7 @@ jobs:
       MERGED_PR: ${{ steps.getMergedPullRequest.outputs.number }}
       SHOULD_DEPLOY: ${{ steps.shouldDeploy.outputs.SHOULD_DEPLOY }}
       IS_AUTOMATION_PR: ${{ steps.shouldDeploy.outputs.IS_AUTOMATION_PR }}
+      HAS_APP_CHANGES: ${{ steps.appChanges.outputs.HAS_APP_CHANGES }}
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -129,12 +130,28 @@ jobs:
         with:
           GITHUB_TOKEN: ${{ github.token }}
 
+      # A merge that only touches tests, docs or CI ships nothing new to testers. This is decided
+      # here and not in paths-ignore, so the checks and the cache warm-up above still run.
+      # Only a "false" holds the deploy back: if this step fails, its output is empty and the
+      # deploy goes ahead.
+      - name: Check if merged pull request changes the app
+        id: appChanges
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.getMergedPullRequest.outputs.number }}
+        run: |
+          HAS_APP_CHANGES="$(.github/scripts/hasAppChanges.sh "$PR_NUMBER")"
+          echo "HAS_APP_CHANGES=$HAS_APP_CHANGES" >> "$GITHUB_OUTPUT"
+
       - name: Check if merged pull request should trigger a deploy
         id: shouldDeploy
         env:
           IS_LOCKED: ${{ steps.isStagingDeployLocked.outputs.IS_LOCKED }}
           ACTOR: ${{ github.actor }}
           HEAD_REF: ${{ steps.getMergedPullRequest.outputs.headRef }}
+          HAS_APP_CHANGES: ${{ steps.appChanges.outputs.HAS_APP_CHANGES }}
         run: |
           set -eo pipefail
 
@@ -161,6 +178,9 @@ jobs:
             SHOULD_DEPLOY=false
           elif [[ "$ACTOR" == "KirokuAdmin" ]]; then
             SHOULD_DEPLOY=false
+          elif [[ "$HAS_APP_CHANGES" == "false" ]]; then
+            SHOULD_DEPLOY=false
+            echo "Not deployed to staging: this merge has no app changes. The next deploy includes it." >> "$GITHUB_STEP_SUMMARY"
           elif [[ "$STAGING_UNLOCKED" == "true" ]]; then
             SHOULD_DEPLOY=true
           else
@@ -170,10 +190,12 @@ jobs:
           echo "IS_AUTOMATION_PR=$IS_AUTOMATION_PR" >> "$GITHUB_OUTPUT"
           echo "SHOULD_DEPLOY=$SHOULD_DEPLOY" >> "$GITHUB_OUTPUT"
 
+  # Only for a pull request that staging's lock holds back. One without app changes has nothing to
+  # wait for, so it gets no comment.
   skipDeploy:
     runs-on: ubuntu-latest
     needs: chooseDeployActions
-    if: ${{ !fromJSON(needs.chooseDeployActions.outputs.SHOULD_DEPLOY) && github.actor != 'KirokuAdmin' && !fromJSON(needs.chooseDeployActions.outputs.IS_AUTOMATION_PR) }}
+    if: ${{ !fromJSON(needs.chooseDeployActions.outputs.SHOULD_DEPLOY) && needs.chooseDeployActions.outputs.HAS_APP_CHANGES != 'false' && github.actor != 'KirokuAdmin' && !fromJSON(needs.chooseDeployActions.outputs.IS_AUTOMATION_PR) }}
     steps:
       - name: Comment on deferred PR
         uses: actions-ecosystem/action-create-comment@2d454408d85bd2179062b5cdec3ca153dee48096 # main
