@@ -4,7 +4,7 @@
  * The summary's "Everyone" section of a shared session (Sessions v2 W6a): who
  * was in it and how many drinks each had, shown only once someone else was.
  */
-import {render, screen} from '@testing-library/react-native';
+import {render, screen, within} from '@testing-library/react-native';
 import React from 'react';
 import SharedSessionPeople from '@components/SharedSession/SharedSessionPeople';
 import useOpenSharedSession from '@hooks/useOpenSharedSession';
@@ -46,6 +46,14 @@ jest.mock('@hooks/useOpenSharedSession', () => ({
 jest.mock('@hooks/useSharedSessionsEnabled', () => ({
   __esModule: true,
   default: () => mockIsEnabled,
+}));
+jest.mock('@hooks/useTheme', () => ({
+  __esModule: true,
+  default: () => ({cardBG: '#ffffff'}),
+}));
+jest.mock('@components/Icon', () => ({
+  __esModule: true,
+  default: () => null,
 }));
 jest.mock('@components/ProfileImage', () => ({
   __esModule: true,
@@ -154,6 +162,17 @@ describe('SharedSessionPeople', () => {
     expect(
       screen.getByTestId(`session-summary-member-${JANA}`),
     ).toHaveTextContent('Jana1');
+  });
+
+  it('puts the crown on the host alone', () => {
+    mockShared = sharedWith([ME, JANA]);
+    render(<SharedSessionPeople sessionId={SESSION_ID} session={mine} />);
+    expect(screen.getAllByTestId('session-host-crown')).toHaveLength(1);
+    expect(
+      within(screen.getByTestId(`session-summary-member-${ME}`)).getByLabelText(
+        'sharedSessionLive.membersScreen.host',
+      ),
+    ).toBeTruthy();
   });
 
   it('shows nothing while the user was alone in it', () => {

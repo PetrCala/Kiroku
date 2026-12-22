@@ -1,15 +1,18 @@
 import React from 'react';
 import {View} from 'react-native';
-import ProfileImage from '@components/ProfileImage';
 import Text from '@components/Text';
 import useCurrentTime from '@hooks/useCurrentTime';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import formatSessionDuration from '@libs/formatSessionDuration';
+import SessionMemberAvatar from './SessionMemberAvatar';
 
 type JoinSessionHeaderProps = {
   /** The avatar to show: the host's, or the inviter's. Empty for the default. */
   photoUrl: string | null | undefined;
+
+  /** Whether the avatar is the host's, who wears the crown */
+  isHost: boolean;
 
   /** The headline: the session's name, or the question that joins it */
   title: string;
@@ -60,6 +63,7 @@ function LiveLine({startTime, memberCount}: LiveLineProps) {
  */
 function JoinSessionHeader({
   photoUrl,
+  isHost,
   title,
   lines,
   startTime,
@@ -70,7 +74,7 @@ function JoinSessionHeader({
     <View
       style={[styles.alignItemsCenter, styles.mb5]}
       testID="shared-session-join-header">
-      <ProfileImage photoUrl={photoUrl} style={styles.avatarXLarge} />
+      <SessionMemberAvatar photoUrl={photoUrl} isHost={isHost} place="join" />
       <Text
         style={[styles.headerText, styles.textAlignCenter, styles.mt3]}
         testID="shared-session-join-title">

@@ -3,14 +3,18 @@ import {View} from 'react-native';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
-import ProfileImage from '@components/ProfileImage';
+import SessionMemberAvatar from '@components/SharedSession/SessionMemberAvatar';
 import Text from '@components/Text';
 import Tooltip from '@components/Tooltip';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
-import {getActiveMembers} from '@libs/SharedSessionUtils';
+import {
+  getActiveMembers,
+  getSessionHostName,
+  isSessionAdmin,
+} from '@libs/SharedSessionUtils';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
@@ -34,8 +38,9 @@ type SessionPeopleButtonProps = {
  * The live session header's one control for the people in it (RFC §7.2). While
  * the user is alone in the session it invites: it opens the invite screen with
  * the QR code and the code to read out. Once someone else is in it or invited,
- * it shows who is in it (the first few faces and how many there are) and opens
- * the members, where inviting more people is one tap away.
+ * it shows who is in it (the first few faces, the host's with a crown, and how
+ * many there are) and opens the members, where inviting more people is one tap
+ * away.
  *
  * It sits in the header beside "End session", small and on the tabs' fill,
  * so it takes nothing from the drink wheel, the Add button or the last
@@ -85,6 +90,7 @@ function SessionPeopleButton({
       <PressableWithFeedback
         accessibilityLabel={translate('sharedSessionLive.membersLabel', {
           count: members.length,
+          hostName: getSessionHostName(sharedSession),
         })}
         accessibilityRole={CONST.ROLE.BUTTON}
         onPress={() =>
@@ -98,10 +104,17 @@ function SessionPeopleButton({
           {faces.map(({userID}, index) => (
             <View
               key={userID}
-              style={index > 0 ? styles.sessionPeopleAvatarOverlap : undefined}>
-              <ProfileImage
+              style={[
+                index > 0 && styles.sessionPeopleAvatarOverlap,
+                // The host comes first and stays whole, crown and all: each
+                // face lies on top of the one after it.
+                {zIndex: MAX_FACES - index},
+              ]}
+              testID={`session-member-face-${userID}`}>
+              <SessionMemberAvatar
                 photoUrl={sharedSession?.member_profiles?.[userID]?.photo_url}
-                style={styles.sessionPeopleAvatar}
+                isHost={isSessionAdmin(sharedSession, userID)}
+                place="header"
               />
             </View>
           ))}

@@ -3,9 +3,9 @@
 /**
  * The live session header's one control for the people in it (RFC §7.2): it
  * invites on a solo session, and once the session is shared it shows who is
- * in it and opens the members.
+ * in it, the host with a crown, and opens the members.
  */
-import {fireEvent, render, screen} from '@testing-library/react-native';
+import {fireEvent, render, screen, within} from '@testing-library/react-native';
 import React from 'react';
 import SessionPeopleButton from '@components/DrinkingSessionWindow/SessionPeopleButton';
 import Navigation from '@libs/Navigation/Navigation';
@@ -169,12 +169,60 @@ describe('SessionPeopleButton', () => {
     expect(screen.getByTestId('face-uid-2.jpg')).toBeTruthy();
     expect(screen.queryByTestId('face-uid-3.jpg')).toBeNull();
     expect(
-      screen.getByLabelText('sharedSessionLive.membersLabel:{"count":5}'),
+      screen.getByLabelText(
+        'sharedSessionLive.membersLabel:{"count":5,"hostName":"uid-0"}',
+      ),
     ).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('session-members-button'));
     expect(Navigation.navigate).toHaveBeenCalledWith(
       ROUTES.DRINKING_SESSION_MEMBERS.getRoute(SESSION_ID),
     );
+  });
+
+  it('puts the crown on the host alone, and moves it with a handover', () => {
+    const shared = sharedWith(3);
+    const {rerender} = render(
+      <SessionPeopleButton sessionId={SESSION_ID} sharedSession={shared} />,
+    );
+    expect(screen.getAllByTestId('session-host-crown')).toHaveLength(1);
+    expect(
+      within(screen.getByTestId('session-member-face-uid-0')).getByTestId(
+        'session-host-crown',
+      ),
+    ).toBeTruthy();
+
+    const {members} = shared;
+    rerender(
+      <SessionPeopleButton
+        sessionId={SESSION_ID}
+        sharedSession={{
+          ...shared,
+          admin_uid: 'uid-2',
+          members: {
+            ...members,
+            'uid-0': {
+              ...members['uid-0'],
+              role: CONST.SESSION.MEMBER_ROLE.MEMBER,
+            },
+            'uid-2': {
+              ...members['uid-2'],
+              role: CONST.SESSION.MEMBER_ROLE.ADMIN,
+            },
+          },
+        }}
+      />,
+    );
+    expect(screen.getAllByTestId('session-host-crown')).toHaveLength(1);
+    expect(
+      within(screen.getByTestId('session-member-face-uid-2')).getByTestId(
+        'session-host-crown',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText(
+        'sharedSessionLive.membersLabel:{"count":3,"hostName":"uid-2"}',
+      ),
+    ).toBeTruthy();
   });
 });

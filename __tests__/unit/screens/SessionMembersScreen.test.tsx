@@ -6,7 +6,7 @@
  * the rows of people the user isn't friends with, and inviting more people
  * when the user may.
  */
-import {fireEvent, render, screen} from '@testing-library/react-native';
+import {fireEvent, render, screen, within} from '@testing-library/react-native';
 import React from 'react';
 import type {ValueOf} from 'type-fest';
 import useOpenSharedSession from '@hooks/useOpenSharedSession';
@@ -76,6 +76,10 @@ jest.mock('@hooks/useOpenSharedSession', () => ({
 jest.mock('@hooks/useCurrentUserData', () => ({
   __esModule: true,
   default: () => mockUserData,
+}));
+jest.mock('@components/Icon', () => ({
+  __esModule: true,
+  default: () => null,
 }));
 jest.mock('@components/ProfileImage', () => ({
   __esModule: true,
@@ -304,6 +308,16 @@ describe('SessionMembersScreen', () => {
     expect(
       screen.getByTestId(`session-member-role-${INVITED}`),
     ).toHaveTextContent('sharedSessionLive.membersScreen.notAnswered');
+  });
+
+  it('puts the crown on the host alone', () => {
+    renderScreen();
+    expect(screen.getAllByTestId('session-host-crown')).toHaveLength(1);
+    expect(
+      within(screen.getByTestId(`session-member-${HOST}`)).getByTestId(
+        'session-host-crown',
+      ),
+    ).toBeTruthy();
   });
 
   it('offers a friend request only to people the user isn’t friends with', () => {

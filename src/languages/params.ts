@@ -50,6 +50,14 @@ type EntryCountParams = {
   count: number;
 };
 
+/** A shared session's people, for a screen reader: how many, and who hosts. */
+type SessionMembersLabelParams = {
+  count: number;
+
+  /** Left out when the host's name isn't known */
+  hostName?: string;
+};
+
 /** How many drinks a whole session holds, for a counted noun. */
 type DrinkCountParams = {
   drinkCount: number;
@@ -294,6 +302,7 @@ export type {
   InviteDisplayNameParams,
   InviteLinkParams,
   SessionInviteFromParams,
+  SessionMembersLabelParams,
   FriendCountParams,
   LastSessionSummaryParams,
   OnboardingStepCounterParams,

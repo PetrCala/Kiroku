@@ -2,10 +2,8 @@
 
 /**
  * A member of someone else's live shared session can't end it, so the
- * session screen has no "End session" for them. Where it would be, a line
- * says who ends it: the host by name, or "the host" when the name isn't
- * known. The host, a solo session's owner and anyone editing a past session
- * keep their button and get no line.
+ * session screen has no "End session" for them, in either layout. The host, a
+ * solo session's owner and anyone editing a past session keep their button.
  */
 import React from 'react';
 import {render, screen} from '@testing-library/react-native';
@@ -124,7 +122,7 @@ jest.mock('@components/HeaderWithBackButton', () => ({
   __esModule: true,
   default: () => null,
 }));
-// The legacy layout's bottom bar: its buttons and the line, as text.
+// The legacy layout's bottom bar: its buttons, as text.
 jest.mock('@components/BottomActionBar', () => ({
   __esModule: true,
   default: ({children}: {children: React.ReactNode}) => children,
@@ -177,7 +175,7 @@ jest.mock('@components/DrinkingSessionWindow/RemovedDrinkToast', () => ({
   __esModule: true,
   default: () => null,
 }));
-type HeaderProps = {shouldShowFinish?: boolean; finishNote?: string};
+type HeaderProps = {shouldShowFinish?: boolean};
 let mockHeaderProps: HeaderProps | undefined;
 jest.mock('@components/DrinkingSessionWindow/SessionHeader', () => ({
   __esModule: true,
@@ -227,32 +225,24 @@ const past = {
   end_time: START + 3_600_000,
 } as unknown as DrinkingSession;
 
-function kubasSession(
-  profiles: SharedSession['member_profiles'] = {
-    kuba: {display_name: ' Kuba ', photo_url: ''},
-    me: {display_name: 'Petr', photo_url: ''},
-  },
-): SharedSession {
-  return {
-    admin_uid: 'kuba',
-    members: {
-      kuba: {
-        role: CONST.SESSION.MEMBER_ROLE.ADMIN,
-        status: CONST.SESSION.MEMBER_STATUS.ACTIVE,
-      },
-      me: {
-        role: CONST.SESSION.MEMBER_ROLE.MEMBER,
-        status: CONST.SESSION.MEMBER_STATUS.ACTIVE,
-      },
+const kubasSession = {
+  admin_uid: 'kuba',
+  members: {
+    kuba: {
+      role: CONST.SESSION.MEMBER_ROLE.ADMIN,
+      status: CONST.SESSION.MEMBER_STATUS.ACTIVE,
     },
-    member_profiles: profiles,
-  } as unknown as SharedSession;
-}
+    me: {
+      role: CONST.SESSION.MEMBER_ROLE.MEMBER,
+      status: CONST.SESSION.MEMBER_STATUS.ACTIVE,
+    },
+  },
+} as unknown as SharedSession;
 
 function access(extra: Partial<SharedSessionAccess>): SharedSessionAccess {
   return {
     isShared: true,
-    sharedSession: kubasSession(),
+    sharedSession: kubasSession,
     canEnd: false,
     canInvite: true,
     ...extra,
@@ -277,43 +267,22 @@ function renderWindow(session: DrinkingSession) {
   );
 }
 
-const KUBA_ENDS = 'sharedSessionLive.hostEnds:{"displayName":"Kuba"}';
-
 beforeEach(() => {
   mockShowCaptureUI = true;
   mockHeaderProps = undefined;
 });
 
-describe('who ends a shared session, for a member who cannot', () => {
-  it('names the host in the header where "End session" would be', () => {
+describe('ending a shared session', () => {
+  it('is not offered to a member of a live one', () => {
     mockAccess = access({});
     renderWindow(live);
     expect(mockHeaderProps?.shouldShowFinish).toBe(false);
-    expect(mockHeaderProps?.finishNote).toBe(KUBA_ENDS);
   });
 
-  it('says "the host" when the name is not known', () => {
-    // Shared sessions switched off, so the document this device holds isn't
-    // used, and a host whose account is gone: the same general line.
-    mockAccess = access({sharedSession: undefined});
-    const {unmount} = renderWindow(live);
-    expect(mockHeaderProps?.finishNote).toBe(
-      'sharedSessionLive.hostEndsGeneric',
-    );
-    unmount();
-
-    mockAccess = access({sharedSession: kubasSession({kuba: null})});
-    renderWindow(live);
-    expect(mockHeaderProps?.finishNote).toBe(
-      'sharedSessionLive.hostEndsGeneric',
-    );
-  });
-
-  it('gives the host and a solo owner their button and no line', () => {
+  it('is offered to the host, and to the owner of a solo session', () => {
     mockAccess = access({canEnd: true});
     const {unmount} = renderWindow(live);
     expect(mockHeaderProps?.shouldShowFinish).toBe(true);
-    expect(mockHeaderProps?.finishNote).toBeUndefined();
     unmount();
 
     mockAccess = access({
@@ -323,31 +292,23 @@ describe('who ends a shared session, for a member who cannot', () => {
     });
     renderWindow(live);
     expect(mockHeaderProps?.shouldShowFinish).toBe(true);
-    expect(mockHeaderProps?.finishNote).toBeUndefined();
   });
 
-  it('says nothing on a past session, which anyone saves', () => {
+  it('leaves a past session its Save, which is anyone’s', () => {
     mockAccess = access({});
     renderWindow(past);
     expect(mockHeaderProps?.shouldShowFinish).toBe(true);
-    expect(mockHeaderProps?.finishNote).toBeUndefined();
   });
 
-  it('puts the same line in the older layout, in place of the button', () => {
+  it('follows the same rules in the older layout', () => {
     mockShowCaptureUI = false;
     mockAccess = access({});
-    renderWindow(live);
-    expect(screen.getByTestId('session-finish-note').props.children).toBe(
-      KUBA_ENDS,
-    );
+    const {unmount} = renderWindow(live);
     expect(screen.queryByText('liveSessionScreen.endSession')).toBeNull();
-  });
+    unmount();
 
-  it('keeps End in the older layout for the host', () => {
-    mockShowCaptureUI = false;
     mockAccess = access({canEnd: true});
     renderWindow(live);
-    expect(screen.queryByTestId('session-finish-note')).toBeNull();
     expect(screen.getByText('liveSessionScreen.endSession')).toBeTruthy();
   });
 });

@@ -1912,13 +1912,6 @@ const styles = (theme: ThemeColors) =>
       borderColor: theme.textSupporting,
     },
 
-    // Who ends a shared session, in "End session"'s place for a member who
-    // can't: about as wide as that button, so the name beside it keeps its
-    // room.
-    sessionHeaderNote: {
-      maxWidth: 112,
-    },
-
     // Invite (and, on a shared session, who's in it) before "End session":
     // a small round control on the tabs' own fill, so it reads as part of
     // the header and never as something to log a drink with.
@@ -1934,8 +1927,10 @@ const styles = (theme: ThemeColors) =>
     },
 
     // The same control once the session is shared: the members' faces,
-    // overlapping, and how many there are.
+    // overlapping, and how many there are. Clipped to its round shape, or the
+    // cut-out around the host's crown would dent the edge.
     sessionPeopleButtonShared: {
+      overflow: 'hidden',
       paddingLeft: 6,
       paddingRight: 10,
       gap: 6,
@@ -1956,6 +1951,15 @@ const styles = (theme: ThemeColors) =>
 
     sessionPeopleAvatarOverlap: {
       marginLeft: -8,
+    },
+
+    // The crown a shared session's host wears, tilted on the top left of
+    // their photo (`SessionMemberAvatar`).
+    sessionHostCrown: {
+      position: 'absolute',
+      alignItems: 'center',
+      justifyContent: 'center',
+      transform: [{rotate: '-24deg'}],
     },
 
     sessionPeopleCount: {

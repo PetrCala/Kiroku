@@ -29,6 +29,7 @@ import type {
   InviteDisplayNameParams,
   InviteLinkParams,
   SessionInviteFromParams,
+  SessionMembersLabelParams,
   FriendCountParams,
   LastSessionSummaryParams,
   OnboardingStepCounterParams,
@@ -1895,12 +1896,8 @@ export default {
     invite: 'Invite',
     inviteLabel: 'Invite people to this session',
     members: 'People in this session',
-    membersLabel: ({count}: EntryCountParams) =>
-      `People in this session: ${count}`,
-    // Where "End session" would be, for a member who can't end it.
-    hostEnds: ({displayName}: InviteDisplayNameParams) =>
-      `${displayName} ends this session`,
-    hostEndsGeneric: 'The host ends this session',
+    membersLabel: ({count, hostName}: SessionMembersLabelParams) =>
+      `People in this session: ${count}${hostName ? `. Host: ${hostName}` : ''}`,
     drinkOwner: {
       you: 'You',
       unclaimed: 'Nobody yet',

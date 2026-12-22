@@ -195,6 +195,7 @@ function InviteContent({sessionId, currentUserID}: InviteContentProps) {
         <>
           <JoinSessionHeader
             photoUrl={inviterName ? inviterProfile?.photo_url : undefined}
+            isHost={!!inviterName && inviterID === hostID}
             title={
               flow.shouldConfirmFriendship
                 ? translate('sharedSessionJoin.confirmTitle', {sessionName})

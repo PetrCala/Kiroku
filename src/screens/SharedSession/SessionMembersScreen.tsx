@@ -6,11 +6,11 @@ import BottomActionBar from '@components/BottomActionBar';
 import Button from '@components/Button';
 import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
-import ProfileImage from '@components/ProfileImage';
 import ScreenWrapper from '@components/ScreenWrapper';
 import ScrollView from '@components/ScrollView';
 import SendFriendRequestButton from '@components/Search/SendFriendRequestButton';
 import Section from '@components/Section';
+import SessionMemberAvatar from '@components/SharedSession/SessionMemberAvatar';
 import Text from '@components/Text';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserData from '@hooks/useCurrentUserData';
@@ -54,9 +54,10 @@ type MemberRowProps = {
 };
 
 /**
- * One person in the session: their face, their name, and what they are
- * there (the host, "You"). Someone the user isn't friends with yet has the
- * friend request button the search shows, with its pending states.
+ * One person in the session: their face (the host's with a crown), their name,
+ * and what they are there (the host, "You"). Someone the user isn't friends
+ * with yet has the friend request button the search shows, with its pending
+ * states.
  */
 function MemberRow({
   userID,
@@ -75,7 +76,11 @@ function MemberRow({
     <View
       style={[styles.flexRow, styles.alignItemsCenter, styles.pv2, styles.gap3]}
       testID={`session-member-${userID}`}>
-      <ProfileImage photoUrl={profile?.photo_url} style={styles.avatarNormal} />
+      <SessionMemberAvatar
+        photoUrl={profile?.photo_url}
+        isHost={isSessionAdmin(sharedSession, userID)}
+        place="list"
+      />
       <View style={styles.flex1}>
         <Text style={[styles.textNormal, styles.textStrong]} numberOfLines={1}>
           {profile?.display_name ?? translate('common.unknown')}
