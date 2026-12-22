@@ -11,10 +11,6 @@ export default {
     margin: 0,
   },
 
-  m1: {
-    margin: 4,
-  },
-
   m2: {
     margin: 8,
   },
@@ -51,52 +47,16 @@ export default {
     marginHorizontal: 20,
   },
 
-  mh8: {
-    marginHorizontal: 32,
-  },
-
-  mhn5: {
-    marginHorizontal: -20,
-  },
-
   mhn8: {
     marginHorizontal: -32,
-  },
-
-  mv0: {
-    marginVertical: 0,
-  },
-
-  mv1: {
-    marginVertical: 4,
   },
 
   mv2: {
     marginVertical: 8,
   },
 
-  mv3: {
-    marginVertical: 12,
-  },
-
   mv4: {
     marginVertical: 16,
-  },
-
-  mv5: {
-    marginVertical: 20,
-  },
-
-  mhv5: {
-    marginVertical: -20,
-  },
-
-  mhv8: {
-    marginVertical: -32,
-  },
-
-  mhv12: {
-    marginVertical: -48,
   },
 
   mr0: {
@@ -115,28 +75,8 @@ export default {
     marginRight: 12,
   },
 
-  mr4: {
-    marginRight: 16,
-  },
-
   mr5: {
     marginRight: 20,
-  },
-
-  mr8: {
-    marginRight: 32,
-  },
-
-  mrn5: {
-    marginRight: -20,
-  },
-
-  mrn8: {
-    marginRight: -32,
-  },
-
-  mlAuto: {
-    marginLeft: 'auto',
   },
 
   ml0: {
@@ -153,46 +93,6 @@ export default {
 
   ml3: {
     marginLeft: 12,
-  },
-
-  ml4: {
-    marginLeft: 16,
-  },
-
-  mln4: {
-    marginLeft: -16,
-  },
-
-  ml5: {
-    marginLeft: 20,
-  },
-
-  ml6: {
-    marginLeft: 24,
-  },
-
-  ml8: {
-    marginLeft: 32,
-  },
-
-  ml9: {
-    marginLeft: 36,
-  },
-
-  ml10: {
-    marginLeft: 40,
-  },
-
-  ml18: {
-    marginLeft: 72,
-  },
-
-  mln5: {
-    marginLeft: -20,
-  },
-
-  mln8: {
-    marginLeft: -32,
   },
 
   mt0: {
@@ -227,36 +127,12 @@ export default {
     marginTop: 24,
   },
 
-  mt7: {
-    marginTop: 28,
-  },
-
   mt8: {
     marginTop: 32,
   },
 
-  mt9: {
-    marginTop: 36,
-  },
-
-  mt11: {
-    marginTop: 44,
-  },
-
   mtAuto: {
     marginTop: 'auto',
-  },
-
-  mtn2: {
-    marginTop: -8,
-  },
-
-  mtn6: {
-    marginTop: -24,
-  },
-
-  mtn17: {
-    marginTop: -68,
   },
 
   mb0: {
@@ -287,32 +163,12 @@ export default {
     marginBottom: 24,
   },
 
-  mb7: {
-    marginBottom: 28,
-  },
-
   mb8: {
     marginBottom: 32,
   },
 
-  mb9: {
-    marginBottom: 36,
-  },
-
-  mb10: {
-    marginBottom: 40,
-  },
-
-  mb12: {
-    marginBottom: 48,
-  },
-
   mb15: {
     marginBottom: 60,
-  },
-
-  mbn1: {
-    marginBottom: -4,
   },
 
   p0: {
@@ -345,17 +201,6 @@ export default {
     padding: 32,
   },
 
-  p9: {
-    padding: 36,
-  },
-
-  p10: {
-    padding: 40,
-  },
-  p20: {
-    padding: 80,
-  },
-
   pv0: {
     paddingTop: 0,
     paddingBottom: 0,
@@ -375,14 +220,6 @@ export default {
 
   pv4: {
     paddingVertical: 16,
-  },
-
-  pv5: {
-    paddingVertical: 20,
-  },
-
-  pv10: {
-    paddingVertical: 40,
   },
 
   ph0: {
@@ -409,28 +246,8 @@ export default {
     paddingHorizontal: 20,
   },
 
-  ph6: {
-    paddingHorizontal: 24,
-  },
-
   ph8: {
     paddingHorizontal: 32,
-  },
-
-  ph9: {
-    paddingHorizontal: 36,
-  },
-
-  ph10: {
-    paddingHorizontal: 40,
-  },
-
-  ph15: {
-    paddingHorizontal: 60,
-  },
-
-  ph25: {
-    paddingHorizontal: 100,
   },
 
   pr0: {
@@ -457,14 +274,6 @@ export default {
     paddingRight: 20,
   },
 
-  pr9: {
-    paddingRight: 36,
-  },
-
-  pr15: {
-    paddingRight: 60,
-  },
-
   pl0: {
     paddingLeft: 0,
   },
@@ -487,18 +296,6 @@ export default {
 
   pl5: {
     paddingLeft: 20,
-  },
-
-  pl6: {
-    paddingLeft: 24,
-  },
-
-  pl9: {
-    paddingLeft: 36,
-  },
-
-  pl10: {
-    paddingLeft: 40,
   },
 
   pt0: {
@@ -525,16 +322,8 @@ export default {
     paddingTop: 20,
   },
 
-  pt8: {
-    paddingTop: 32,
-  },
-
   pt10: {
     paddingTop: 40,
-  },
-
-  pt20: {
-    paddingTop: 80,
   },
 
   pb0: {
@@ -565,20 +354,8 @@ export default {
     paddingBottom: 32,
   },
 
-  pb14: {
-    paddingBottom: 56,
-  },
-
-  pb20: {
-    paddingBottom: 80,
-  },
-
   pb40: {
     paddingBottom: 160,
-  },
-
-  pb10Percentage: {
-    paddingBottom: '10%',
   },
 
   gap1: {
@@ -597,23 +374,7 @@ export default {
     gap: 16,
   },
 
-  gap5: {
-    gap: 20,
-  },
-
-  gap7: {
-    gap: 28,
-  },
-
-  rowGap4: {
-    rowGap: 16,
-  },
-
   minHeight5: {
     minHeight: 20,
-  },
-
-  minHeight65: {
-    minHeight: 260,
   },
 } satisfies Record<string, ViewStyle>;

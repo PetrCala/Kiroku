@@ -949,7 +949,7 @@
   },
   "src/styles/utils/index.ts": {
     "@typescript-eslint/switch-exhaustiveness-check": {
-      "count": 4
+      "count": 3
     }
   },
   "src/types/modules/jest.d.ts": {

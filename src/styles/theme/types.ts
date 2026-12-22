@@ -24,15 +24,11 @@ type ThemeColors = {
   borderLighter: Color;
   borderFocus: Color;
   icon: Color;
-  iconDark: Color;
   iconMenu: Color;
   iconHovered: Color;
-  iconMenuHovered: Color;
   iconSuccessFill: Color;
-  iconReversed: Color;
   textSupporting: Color;
   text: Color;
-  syntax: Color;
   link: Color;
   linkHover: Color;
   buttonDefaultBG: Color;
@@ -50,7 +46,6 @@ type ThemeColors = {
   addPressed: Color;
   transparent: Color;
   signInPage: Color;
-  darkSupportingText: Color;
   searchBarBG: Color;
 
   // Additional keys
@@ -60,41 +55,25 @@ type ThemeColors = {
   componentBG: Color;
   hoverComponentBG: Color;
   activeComponentBG: Color;
-  signInSidebar: Color;
   sidebar: Color;
-  sidebarHover: Color;
   heading: Color;
   textLight: Color;
   textDark: Color;
   textOnBrand: Color;
   textReversed: Color;
-  textBackground: Color;
   textMutedReversed: Color;
   textError: Color;
   offline: Color;
-  modalBackground: Color;
-  safeAreaBackground: Color;
   cardBG: Color;
-  cardBorder: Color;
   spinner: Color;
-  unreadIndicator: Color;
   placeholderText: Color;
-  heroCard: Color;
-  uploadPreviewActivityIndicator: Color;
   checkBox: Color;
-  imageCropBackgroundColor: Color;
-  fallbackIconColor: Color;
   badgeAdHoc: Color;
   badgeAdHocHover: Color;
   tooltipHighlightBG: Color;
-  tooltipHighlightText: Color;
-  tooltipSupportingText: Color;
-  tooltipPrimaryText: Color;
   skeletonBase: Color;
   skeletonHighlight: Color;
-  QRLogo: Color;
   white: Color;
-  transparentWhite: Color;
 
   // Whatever lies on a photo. The same in both themes, because the photo
   // doesn't change with them. Text and icons on one are `white`.

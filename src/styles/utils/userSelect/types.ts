@@ -1,5 +1,5 @@
 type UserSelectStyles = Record<
-  'userSelectText' | 'userSelectNone',
+  'userSelectNone',
   {
     userSelect?: 'none' | 'auto' | 'text';
     WebkitUserSelect?: 'none' | 'auto' | 'text';

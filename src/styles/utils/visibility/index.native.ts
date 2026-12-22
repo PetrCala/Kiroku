@@ -1,7 +1,6 @@
 import type VisibilityStyles from './types';
 
 const visibility: VisibilityStyles = {
-  visible: {},
   hidden: {},
 };
 

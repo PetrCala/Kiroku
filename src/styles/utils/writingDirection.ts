@@ -6,9 +6,6 @@ import type {TextStyle} from 'react-native';
  * https://www.w3.org/International/questions/qa-bidi-unicode-controls
  */
 export default {
-  rtl: {
-    writingDirection: 'rtl',
-  },
   ltr: {
     writingDirection: 'ltr',
   },

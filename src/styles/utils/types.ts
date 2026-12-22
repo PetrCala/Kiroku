@@ -43,7 +43,6 @@ type AvatarStyle = {
   backgroundColor: string;
 };
 
-type ButtonSizeValue = ValueOf<typeof CONST.DROPDOWN_BUTTON_SIZE>;
 type ButtonStateName = ValueOf<typeof CONST.BUTTON_STATES>;
 type AvatarSize = {width: number};
 
@@ -59,7 +58,6 @@ export type {
   AvatarSizeName,
   AvatarSizeValue,
   AvatarStyle,
-  ButtonSizeValue,
   ButtonStateName,
   AvatarSize,
   WorkspaceColorStyle,

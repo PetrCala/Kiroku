@@ -10,11 +10,7 @@ import type {
   ViewStyle,
 } from 'react-native';
 import type {PickerStyle} from 'react-native-picker-select';
-import type {CustomAnimation} from 'react-native-animatable';
-import type {
-  MixedStyleDeclaration,
-  MixedStyleRecord,
-} from 'react-native-render-html';
+import type {MixedStyleDeclaration} from 'react-native-render-html';
 import * as Browser from '@libs/Browser';
 import CONST from '@src/CONST';
 import type {CalendarColors} from '@components/SessionsCalendar/types';
@@ -22,13 +18,10 @@ import {defaultTheme} from './theme';
 import type {ThemeColors} from './theme/types';
 // import addOutlineWidth from './utils/addOutlineWidth';
 import borders from './utils/borders';
-import codeStyles from './utils/codeStyles';
 import cursor from './utils/cursor';
 import display from './utils/display';
-import editedLabelStyles from './utils/editedLabelStyles';
 import flex from './utils/flex';
 import FontUtils from './utils/FontUtils';
-import getPopOverVerticalOffset from './utils/getPopOverVerticalOffset';
 // import objectFit from './utils/objectFit';
 // import optionAlternateTextPlatformStyles from './utils/optionAlternateTextPlatformStyles';
 import overflow from './utils/overflow';
@@ -62,31 +55,11 @@ type AnchorPosition = {
   vertical: number;
 };
 
-type WebViewStyle = {
-  tagStyles: MixedStyleRecord;
-  baseFontStyle: MixedStyleDeclaration;
-};
-
 type CustomPickerStyle = PickerStyle & {icon?: ViewStyle};
 
 type OverlayStylesParams = {
   progress: Animated.AnimatedInterpolation<string | number>;
 };
-
-type Translation =
-  | 'perspective'
-  | 'rotate'
-  | 'rotateX'
-  | 'rotateY'
-  | 'rotateZ'
-  | 'scale'
-  | 'scaleX'
-  | 'scaleY'
-  | 'translateX'
-  | 'translateY'
-  | 'skewX'
-  | 'skewY'
-  | 'matrix';
 
 type OfflineFeedbackStyle = Record<
   | 'deleted'
@@ -105,18 +78,12 @@ type Styles = Record<
   | ViewStyle
   | TextStyle
   | ImageStyle
-  | WebViewStyle
   | OfflineFeedbackStyle
   | ((
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       ...args: any[]
     ) =>
-      | ViewStyle
-      | TextStyle
-      | ImageStyle
-      | AnchorPosition
-      | CustomAnimation
-      | CustomPickerStyle)
+      ViewStyle | TextStyle | ImageStyle | AnchorPosition | CustomPickerStyle)
 >;
 
 // The hairline rim of the round floating button: the ink on its yellow, at
@@ -127,9 +94,6 @@ const FLOATING_ACTION_BUTTON_RIM = 'inset 0 0 0 1px rgba(31, 35, 41, 0.14)';
 const SESSION_SCALE_HEIGHT = 6;
 const SESSION_SCALE_GAP = 2;
 
-// touchCallout is an iOS safari only property that controls the display of the callout information when you touch and hold a target
-const touchCalloutNone: Pick<ViewStyle, 'WebkitTouchCallout'> =
-  Browser.isMobileSafari() ? {WebkitTouchCallout: 'none'} : {};
 // to prevent vertical text offset in Safari for badges, new lineHeight values have been added
 const lineHeightBadge: Pick<ViewStyle, 'lineHeight'> = Browser.isSafari()
   ? {lineHeight: variables.lineHeightXSmall}
@@ -158,14 +122,6 @@ const link = (theme: ThemeColors) =>
     ...FontUtils.fontFamily.platform.EXP_NEUE,
   }) satisfies ViewStyle & MixedStyleDeclaration;
 
-const baseCodeTagStyles = (theme: ThemeColors) =>
-  ({
-    borderWidth: 1,
-    borderRadius: 5,
-    borderColor: theme.border,
-    backgroundColor: theme.textBackground,
-  }) satisfies ViewStyle & MixedStyleDeclaration;
-
 const headlineFont = {
   ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
   fontWeight: '700',
@@ -177,110 +133,6 @@ const headlineFont = {
 //     width: isSmallScreenWidth ? '100%' : variables.sideBarWidth,
 //     height: '100%',
 //   }) satisfies ViewStyle;
-
-const webViewStyles = (theme: ThemeColors) =>
-  ({
-    // As of react-native-render-html v6, don't declare distinct styles for
-    // custom renderers, the API for custom renderers has changed. Declare the
-    // styles in the below "tagStyles" instead. If you need to reuse those
-    // styles from the renderer, just pass the "style" prop to the underlying
-    // component.
-    tagStyles: {
-      em: {
-        ...FontUtils.fontFamily.platform.EXP_NEUE,
-        fontStyle: 'italic',
-      },
-
-      del: {
-        textDecorationLine: 'line-through',
-        textDecorationStyle: 'solid',
-      },
-
-      strong: {
-        ...FontUtils.fontFamily.platform.EXP_NEUE,
-        fontWeight: 'bold',
-      },
-
-      a: link(theme),
-
-      ul: {
-        maxWidth: '100%',
-      },
-
-      ol: {
-        maxWidth: '100%',
-      },
-
-      li: {
-        flexShrink: 1,
-      },
-
-      blockquote: {
-        borderLeftColor: theme.border,
-        borderLeftWidth: 4,
-        paddingLeft: 12,
-        marginTop: 4,
-        marginBottom: 4,
-
-        // Overwrite default HTML margin for blockquotes
-        marginLeft: 0,
-      },
-
-      pre: {
-        ...baseCodeTagStyles(theme),
-        paddingTop: 12,
-        paddingBottom: 12,
-        paddingRight: 8,
-        paddingLeft: 8,
-        ...FontUtils.fontFamily.platform.MONOSPACE,
-        marginTop: 0,
-        marginBottom: 0,
-      },
-
-      code: {
-        ...baseCodeTagStyles(theme),
-        ...(codeStyles.codeTextStyle as MixedStyleDeclaration),
-        paddingLeft: 5,
-        paddingRight: 5,
-        ...FontUtils.fontFamily.platform.MONOSPACE,
-        // Font size is determined by getCodeFontSize function in `StyleUtils.js`
-      },
-
-      img: {
-        borderColor: theme.border,
-        borderRadius: variables.componentBorderRadiusNormal,
-        borderWidth: 1,
-        ...touchCalloutNone,
-      },
-
-      video: {
-        minWidth: CONST.VIDEO_PLAYER.MIN_WIDTH,
-        minHeight: CONST.VIDEO_PLAYER.MIN_HEIGHT,
-        borderRadius: variables.componentBorderRadiusNormal,
-        overflow: 'hidden',
-        backgroundColor: theme.highlightBG,
-        ...touchCalloutNone,
-      },
-
-      p: {
-        marginTop: 0,
-        marginBottom: 0,
-      },
-      h1: {
-        fontSize: variables.fontSizeLarge,
-        marginBottom: 8,
-      },
-    },
-
-    baseFontStyle: {
-      color: theme.text,
-      fontSize: variables.fontSizeNormal,
-      ...FontUtils.fontFamily.platform.EXP_NEUE,
-      flex: 1,
-      lineHeight: variables.fontSizeNormalHeight,
-      ...writingDirection.ltr,
-    },
-  }) satisfies WebViewStyle;
 
 const styles = (theme: ThemeColors) =>
   ({
@@ -300,7 +152,6 @@ const styles = (theme: ThemeColors) =>
     // ...textUnderline,
     // ...objectFit,
     // ...textDecorationLine,
-    editedLabelStyles,
 
     palettePreviewSwatch: {
       width: 40,
@@ -374,16 +225,8 @@ const styles = (theme: ThemeColors) =>
       ...spacing.pt4,
     },
 
-    activeComponentBG: {
-      backgroundColor: theme.activeComponentBG,
-    },
-
     accountSettingsSectionTitle: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
-    },
-
-    appColor: {
-      color: theme.appColor,
     },
 
     appContent: {
@@ -441,15 +284,6 @@ const styles = (theme: ThemeColors) =>
       backgroundColor: theme.dangerPressed,
     },
 
-    badgeBordered: {
-      backgroundColor: theme.transparent,
-      borderWidth: 1,
-      borderRadius: variables.componentBorderRadiusSmall,
-      borderColor: theme.border,
-      paddingHorizontal: 12,
-      minHeight: 28,
-    },
-
     badgeText: {
       color: theme.text,
       fontSize: variables.fontSizeSmall,
@@ -487,11 +321,7 @@ const styles = (theme: ThemeColors) =>
       borderRadius: variables.buttonBorderRadius,
     },
 
-    borderRadiusTiny: {borderRadius: variables.borderRadiusTiny},
-
     borderRadiusSmall: {borderRadius: variables.componentBorderRadiusSmall},
-
-    borderRadiusXLarge: {borderRadius: variables.componentBorderRadiusXLarge},
 
     borderTop: {
       borderTopWidth: variables.borderTopWidth,
@@ -505,30 +335,13 @@ const styles = (theme: ThemeColors) =>
       borderTopRightRadius: variables.componentBorderRadiusNormal,
     },
 
-    borderBottomRounded: {
-      borderBottomWidth: 1,
-      borderColor: theme.border,
-      borderBottomLeftRadius: variables.componentBorderRadiusNormal,
-      borderBottomRightRadius: variables.componentBorderRadiusNormal,
-    },
-
     borderBottom: {
       borderBottomWidth: 1,
       borderColor: theme.border,
     },
 
-    borderNone: {
-      borderWidth: 0,
-      borderBottomWidth: 0,
-    },
-
     borderRight: {
       borderRightWidth: 1,
-      borderColor: theme.border,
-    },
-
-    borderLeft: {
-      borderLeftWidth: 1,
       borderColor: theme.border,
     },
 
@@ -559,20 +372,6 @@ const styles = (theme: ThemeColors) =>
       justifyContent: 'center',
       alignItems: 'center',
       width: '100%',
-    },
-
-    bottomTabBarIcon: {
-      height: variables.iconBottomBar,
-      width: variables.iconBottomBar,
-    },
-
-    bottomTabBarCounter: {
-      width: variables.bottomTabBarCounterSize,
-      height: variables.bottomTabBarCounterSize,
-      backgroundColor: '#4CAF50',
-      borderRadius: variables.bottomTabBarCounterSize / 2,
-      justifyContent: 'center',
-      alignItems: 'center',
     },
 
     bottomTabBarLabel: (isSelected: boolean) =>
@@ -672,14 +471,6 @@ const styles = (theme: ThemeColors) =>
       textAlign: 'center',
     },
 
-    buttonDefaultBG: {
-      backgroundColor: theme.buttonDefaultBG,
-    },
-
-    buttonHoveredBG: {
-      backgroundColor: theme.buttonHoveredBG,
-    },
-
     buttonDefaultHovered: {
       backgroundColor: theme.buttonHoveredBG,
       borderWidth: 0,
@@ -699,11 +490,6 @@ const styles = (theme: ThemeColors) =>
       borderWidth: 0,
     },
 
-    buttonSuccessPressed: {
-      backgroundColor: theme.successPressed,
-      borderWidth: 0,
-    },
-
     buttonSuccessText: {
       color: theme.textDark,
     },
@@ -718,18 +504,8 @@ const styles = (theme: ThemeColors) =>
       borderWidth: 0,
     },
 
-    buttonAddPressed: {
-      backgroundColor: theme.addPressed,
-      borderWidth: 0,
-    },
-
     buttonAddText: {
       color: theme.addPressed,
-    },
-
-    buttonConfirmText: {
-      paddingLeft: 20,
-      paddingRight: 20,
     },
 
     buttonDangerText: {
@@ -751,34 +527,6 @@ const styles = (theme: ThemeColors) =>
       borderWidth: 0,
     },
 
-    buttonDivider: {
-      borderRightWidth: 1,
-      borderRightColor: theme.buttonHoveredBG,
-      ...sizing.h100,
-    },
-
-    buttonSuccessDivider: {
-      borderRightWidth: 1,
-      borderRightColor: theme.successHover,
-      ...sizing.h100,
-    },
-
-    buttonDangerDivider: {
-      borderRightWidth: 1,
-      borderRightColor: theme.dangerHover,
-      ...sizing.h100,
-    },
-
-    calendarHeader: {
-      height: variables.calendarHeaderHeight,
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingHorizontal: 15,
-      paddingRight: 5,
-      ...userSelect.userSelectNone,
-    },
-
     calendarDayRoot: {
       flex: 1,
       height: 45,
@@ -796,10 +544,6 @@ const styles = (theme: ThemeColors) =>
       overflow: 'hidden',
     },
 
-    cardBG: {
-      backgroundColor: theme.border,
-    },
-
     cardSectionContainer: {
       backgroundColor: theme.cardBG,
       borderRadius: variables.componentBorderRadiusCard,
@@ -810,26 +554,9 @@ const styles = (theme: ThemeColors) =>
       marginHorizontal: variables.sectionMargin,
     },
 
-    cardSectionIllustration: {
-      width: 'auto',
-      height: variables.sectionIllustrationHeight,
-    },
-
-    cardStyleNavigator: {
-      overflow: 'hidden',
-      height: '100%',
-    },
-
     cardSectionTitle: {
       fontSize: variables.fontSizeLarge,
       lineHeight: variables.lineHeightXLarge,
-    },
-
-    chatItemMessageHeaderTimestamp: {
-      flexShrink: 0,
-      color: theme.textSupporting,
-      fontSize: variables.fontSizeSmall,
-      paddingTop: 2,
     },
 
     checkboxWithLabelCheckboxStyle: {
@@ -860,35 +587,8 @@ const styles = (theme: ThemeColors) =>
       backgroundColor: theme.transparent,
     },
 
-    colorMutedReversed: {
-      color: theme.textMutedReversed,
-    },
-
     colorMuted: {
       color: theme.textSupporting,
-    },
-
-    colorReversed: {
-      color: theme.textReversed,
-    },
-
-    componentSizeSmall: {
-      width: variables.componentSizeSmall,
-      height: variables.componentSizeSmall,
-    },
-
-    componentSizeNormalSmall: {
-      width: variables.componentSizeNormalSmall,
-      height: variables.componentSizeNormalSmall,
-    },
-
-    componentSizeNormal: {
-      width: variables.componentSizeNormal,
-      height: variables.componentSizeNormal,
-    },
-
-    contextMenuItemPopoverMaxWidth: {
-      maxWidth: 375,
     },
 
     createMenuContainer: {
@@ -910,19 +610,6 @@ const styles = (theme: ThemeColors) =>
       ...FontUtils.fontFamily.platform.EXP_NEUE,
       fontSize: variables.fontSizeLabel,
       color: theme.textSupporting,
-    },
-
-    datePickerRoot: {
-      position: 'relative',
-      zIndex: 99,
-    },
-
-    datePickerPopover: {
-      backgroundColor: theme.appBG,
-      width: '100%',
-      alignSelf: 'center',
-      zIndex: 100,
-      marginTop: 8,
     },
 
     drinkTypesViewTab: {
@@ -981,15 +668,6 @@ const styles = (theme: ThemeColors) =>
       width: '100%',
     },
 
-    drinkingSessionOverview: {
-      flexDirection: 'column',
-      justifyContent: 'center',
-      alignItems: 'flex-start',
-      ...spacing.p1,
-      // width: '100%',
-      // height: '100%',
-    },
-
     avatarInnerText: {
       color: theme.text,
       fontSize: variables.fontSizeSmall,
@@ -1010,12 +688,6 @@ const styles = (theme: ThemeColors) =>
       height: variables.avatarSizeNormal,
       width: variables.avatarSizeNormal,
       borderRadius: variables.avatarSizeNormal / 2,
-    },
-
-    avatarSmallNormal: {
-      height: variables.avatarSizeSmallNormal,
-      width: variables.avatarSizeSmallNormal,
-      borderRadius: variables.avatarSizeSmallNormal / 2,
     },
 
     avatarSmall: {
@@ -1231,13 +903,6 @@ const styles = (theme: ThemeColors) =>
       marginBottom: 4,
     },
 
-    formSuccess: {
-      color: theme.success,
-      fontSize: variables.fontSizeLabel,
-      lineHeight: 18,
-      marginBottom: 4,
-    },
-
     fullScreen: {
       position: 'absolute',
       top: 0,
@@ -1319,25 +984,11 @@ const styles = (theme: ThemeColors) =>
       backgroundColor: theme.success,
     },
 
-    imageCropBG: {
-      backgroundColor: theme.imageCropBackgroundColor,
-    },
-
     invisiblePopover: {
       position: 'absolute',
       opacity: 0,
       left: -9999,
     },
-
-    makeSlideInTranslation: (translationType: Translation, fromValue: number) =>
-      ({
-        from: {
-          [translationType]: fromValue,
-        },
-        to: {
-          [translationType]: 0,
-        },
-      }) satisfies CustomAnimation,
 
     headerText: {
       color: theme.heading,
@@ -2508,11 +2159,6 @@ const styles = (theme: ThemeColors) =>
       width: variables.numericSliderWidth,
     },
 
-    headerGap: {
-      // height: CONST.DESKTOP_HEADER_PADDING,
-      height: 0,
-    },
-
     iPhoneXSafeArea: {
       backgroundColor: theme.inverse,
       flex: 1,
@@ -2534,11 +2180,6 @@ const styles = (theme: ThemeColors) =>
         width: smallerScreenSize * 0.75,
         height: smallerScreenSize * 0.75,
         borderRadius: 12,
-      }) satisfies ViewStyle,
-
-    halfScreenWidth: (screenWidth: number) =>
-      ({
-        width: screenWidth * 0.5,
       }) satisfies ViewStyle,
 
     offlineFeedback: {
@@ -2582,10 +2223,6 @@ const styles = (theme: ThemeColors) =>
 
     opacitySemiTransparent: {
       opacity: 0.5,
-    },
-
-    opacity1: {
-      opacity: 1,
     },
 
     orDelimiterContainer: {
@@ -2632,12 +2269,6 @@ const styles = (theme: ThemeColors) =>
       ...spacing.ph5,
     },
 
-    peopleRowBorderBottom: {
-      borderColor: theme.border,
-      borderBottomWidth: 1,
-      ...spacing.pb2,
-    },
-
     pointerEventsNone,
 
     pointerEventsAuto,
@@ -2664,26 +2295,12 @@ const styles = (theme: ThemeColors) =>
       color: theme.heading,
     },
 
-    popoverMenuOffset: (windowWidth: number) =>
-      ({
-        ...getPopOverVerticalOffset(180),
-        horizontal: windowWidth - 355,
-      }) satisfies AnchorPosition,
-
     profileFriendsInfoContainer: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyItems: 'between',
       ...spacing.pv1,
       ...spacing.mh4, // Horizontal margin to align the border
-    },
-
-    statOverviewContainer: {
-      height: variables.statOverviewHeight,
-      ...sizing.mw100,
-      flexDirection: 'row',
-      flex: 1,
-      justifyContent: 'space-evenly',
     },
 
     rightLabelMenuItem: {
@@ -3024,10 +2641,6 @@ const styles = (theme: ThemeColors) =>
       ...spacing.ph2,
     },
 
-    searchTableHeaderActive: {
-      fontWeight: FontUtils.fontWeight.bold,
-    },
-
     secondAvatar: {
       position: 'absolute',
       right: -18,
@@ -3073,15 +2686,6 @@ const styles = (theme: ThemeColors) =>
       right: 0,
     },
 
-    secondAvatarInline: {
-      bottom: -3,
-      right: -25,
-      borderWidth: 3,
-      borderRadius: 18,
-      borderColor: theme.cardBorder,
-      backgroundColor: theme.appBG,
-    },
-
     selectCircle: {
       width: variables.componentSizeSmall,
       height: variables.componentSizeSmall,
@@ -3094,25 +2698,8 @@ const styles = (theme: ThemeColors) =>
       marginLeft: 8,
     },
 
-    selectionListPressableItemWrapper: {
-      alignItems: 'center',
-      flexDirection: 'row',
-      paddingHorizontal: 16,
-      paddingVertical: 16,
-      marginHorizontal: 20,
-      backgroundColor: theme.highlightBG,
-      borderRadius: 8,
-    },
-
     selectionListStickyHeader: {
       backgroundColor: theme.appBG,
-    },
-
-    sectionSubtitle: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      ...sizing.mw100,
-      ...spacing.mt2,
     },
 
     sessionDetailsWindowHeader: {
@@ -3128,59 +2715,10 @@ const styles = (theme: ThemeColors) =>
       backgroundColor: theme.tooltipHighlightBG,
     },
 
-    sessionTypeTooltipTitle: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
-      fontSize: variables.fontSizeLabel,
-      color: theme.tooltipHighlightText,
-    },
-
-    sessionTypeTooltipSubtitle: {
-      fontSize: variables.fontSizeLabel,
-      color: theme.text,
-    },
-
     signUpScreen: {
       backgroundColor: theme.appBG,
       minHeight: '100%',
       flex: 1,
-    },
-
-    lhnSuccessText: {
-      color: theme.success,
-      fontWeight: FontUtils.fontWeight.bold,
-    },
-
-    signUpScreenHeroCenter: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-
-    signUpScreenGradient: {
-      height: '100%',
-      width: 540,
-      position: 'absolute',
-      top: 0,
-      left: 0,
-    },
-
-    signUpScreenGradientMobile: {
-      height: 300,
-      width: 800,
-      position: 'absolute',
-      top: 0,
-      left: 0,
-    },
-
-    signInBackground: {
-      position: 'absolute',
-      bottom: 0,
-      left: 0,
-      minHeight: 700,
     },
 
     signUpScreenInner: {
@@ -3274,27 +2812,8 @@ const styles = (theme: ThemeColors) =>
       marginBottom: 4,
     },
 
-    optionSelectCircle: {
-      borderRadius: variables.componentSizeSmall / 2 + 1,
-      padding: 1,
-    },
-
     optionRow: {
       minHeight: variables.optionRowHeight,
-      paddingTop: 12,
-      paddingBottom: 12,
-    },
-
-    optionRowSelected: {
-      backgroundColor: theme.activeComponentBG,
-    },
-
-    optionRowDisabled: {
-      color: theme.textSupporting,
-    },
-
-    optionRowCompact: {
-      height: variables.optionRowHeightCompact,
       paddingTop: 12,
       paddingBottom: 12,
     },
@@ -3304,13 +2823,6 @@ const styles = (theme: ThemeColors) =>
       minHeight: variables.alternateTextHeight,
       lineHeight: variables.lineHeightXLarge,
       ...whiteSpace.noWrap,
-    },
-
-    optionDisplayNameCompact: {
-      minWidth: 'auto',
-      flexBasis: 'auto',
-      flexGrow: 0,
-      flexShrink: 1,
     },
 
     sessionDrinksInputContainer: (activeBackground: string | null) =>
@@ -3323,45 +2835,10 @@ const styles = (theme: ThemeColors) =>
         height: variables.sessionDrinksInputWindowSize,
       }) satisfies ViewStyle,
 
-    shortTermsBorder: {
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: variables.componentBorderRadius,
-    },
-
     shortTermsHorizontalRule: {
       borderBottomWidth: 1,
       borderColor: theme.border,
       ...spacing.mh3,
-    },
-
-    shortTermsLargeHorizontalRule: {
-      borderWidth: 1,
-      borderColor: theme.border,
-      ...spacing.mh3,
-    },
-
-    shortTermsRow: {
-      flexDirection: 'row',
-      padding: 12,
-    },
-
-    sidebarFooter: {
-      display: 'flex',
-      justifyContent: 'center',
-      width: '100%',
-      paddingLeft: 20,
-    },
-
-    sidebarLink: {
-      textDecorationLine: 'none',
-    },
-
-    sidebarLinkLHN: {
-      textDecorationLine: 'none',
-      marginLeft: 12,
-      marginRight: 12,
-      borderRadius: 8,
     },
 
     sidebarLinkInner: {
@@ -3371,15 +2848,6 @@ const styles = (theme: ThemeColors) =>
       paddingRight: 20,
     },
 
-    sidebarLinkInnerLHN: {
-      alignItems: 'center',
-      flexDirection: 'row',
-      paddingLeft: 8,
-      paddingRight: 8,
-      marginHorizontal: 12,
-      borderRadius: variables.componentBorderRadiusNormal,
-    },
-
     sidebarLinkText: {
       color: theme.textSupporting,
       fontSize: variables.fontSizeNormal,
@@ -3387,21 +2855,8 @@ const styles = (theme: ThemeColors) =>
       overflow: 'hidden',
     },
 
-    sidebarLinkHover: {
-      backgroundColor: theme.sidebarHover,
-    },
-
-    sidebarLinkHoverLHN: {
-      backgroundColor: theme.highlightBG,
-    },
-
     sidebarLinkActive: {
       backgroundColor: theme.buttonHoveredBG,
-      textDecorationLine: 'none',
-    },
-
-    sidebarLinkActiveLHN: {
-      backgroundColor: theme.highlightBG,
       textDecorationLine: 'none',
     },
 
@@ -3430,20 +2885,6 @@ const styles = (theme: ThemeColors) =>
       minWidth: variables.componentSizeNormal,
     },
 
-    statItemText: {
-      fontSize: variables.fontSizeXXXXLarge,
-      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
-      textAlign: 'center',
-      color: theme.appColor,
-    },
-
-    statItemLabelText: {
-      fontSize: variables.fontSizeNormal,
-      textAlign: 'center',
-      width: variables.statItemTextMaxWidth,
-      flexWrap: 'wrap',
-    },
-
     subscriptIcon: {
       position: 'absolute',
       bottom: -4,
@@ -3451,17 +2892,6 @@ const styles = (theme: ThemeColors) =>
       width: 20,
       height: 20,
       backgroundColor: theme.buttonDefaultBG,
-    },
-
-    successIndicator: {
-      position: 'absolute',
-      width: variables.successIndicatorSize,
-      height: variables.successIndicatorSize,
-      borderRadius: variables.successIndicatorSize,
-      right: 12,
-      top:
-        variables.contentHeaderHeight / 2 - variables.successIndicatorSize / 2,
-      zIndex: 10,
     },
 
     editProfileIndicator: {
@@ -3526,16 +2956,8 @@ const styles = (theme: ThemeColors) =>
       height: variables.iconSizeExtraSmall,
     },
 
-    lh14: {
-      lineHeight: variables.lineHeightSmall,
-    },
-
     lh16: {
       lineHeight: 16,
-    },
-
-    lh20: {
-      lineHeight: 20,
     },
 
     mutedTextLabel: {
@@ -3544,20 +2966,8 @@ const styles = (theme: ThemeColors) =>
       lineHeight: variables.lineHeightLarge,
     },
 
-    textSmall: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE,
-      fontSize: variables.fontSizeSmall,
-    },
-
     textMicro: {
       ...FontUtils.fontFamily.platform.EXP_NEUE,
-      fontSize: variables.fontSizeSmall,
-      lineHeight: variables.lineHeightSmall,
-    },
-
-    textMicroBold: {
-      color: theme.text,
-      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       fontSize: variables.fontSizeSmall,
       lineHeight: variables.lineHeightSmall,
     },
@@ -3567,12 +2977,6 @@ const styles = (theme: ThemeColors) =>
       ...FontUtils.fontFamily.platform.EXP_NEUE,
       fontSize: variables.fontSizeSmall,
       lineHeight: variables.lineHeightSmall,
-    },
-
-    textExtraSmallSupporting: {
-      color: theme.textSupporting,
-      ...FontUtils.fontFamily.platform.EXP_NEUE,
-      fontSize: variables.fontSizeExtraSmall,
     },
 
     textPlainColor: {
@@ -3592,30 +2996,8 @@ const styles = (theme: ThemeColors) =>
       fontSize: variables.fontSizeLarge,
     },
 
-    textXLarge: {
-      fontSize: variables.fontSizeXLarge,
-    },
-
-    textXXLarge: {
-      fontSize: variables.fontSizeXXLarge,
-    },
-
-    textXXXLarge: {
-      fontSize: variables.fontSizeXXXLarge,
-    },
-
-    textXXXXLarge: {
-      fontSize: variables.fontSizeXXXXLarge,
-    },
-
     textSuccess: {
       color: theme.success,
-    },
-
-    textHero: {
-      fontSize: variables.fontSizeHero,
-      ...FontUtils.fontFamily.platform.EXP_NEW_KANSAS_MEDIUM,
-      lineHeight: variables.lineHeightHero,
     },
 
     textStrong: {
@@ -3667,22 +3049,6 @@ const styles = (theme: ThemeColors) =>
       borderBottomRightRadius: 0,
     },
 
-    textInput: {
-      backgroundColor: 'transparent',
-      borderRadius: variables.componentBorderRadiusNormal,
-      height: variables.inputComponentSizeNormal,
-      borderColor: theme.border,
-      borderWidth: 1,
-      color: theme.text,
-      ...FontUtils.fontFamily.platform.EXP_NEUE,
-      fontSize: variables.fontSizeNormal,
-      paddingLeft: 12,
-      paddingRight: 12,
-      paddingTop: 10,
-      paddingBottom: 10,
-      verticalAlign: 'middle',
-    },
-
     textInputPrefixWrapper: {
       position: 'absolute',
       left: 0,
@@ -3721,32 +3087,6 @@ const styles = (theme: ThemeColors) =>
       verticalAlign: 'middle',
     },
 
-    // Be extremely careful when editing the compose styles, as it is easy to introduce regressions.
-    textInputCompose: addOutlineWidth(
-      theme,
-      {
-        backgroundColor: theme.componentBG,
-        borderColor: theme.border,
-        color: theme.text,
-        ...FontUtils.fontFamily.platform.SYSTEM,
-        fontSize: variables.fontSizeNormal,
-        borderWidth: 0,
-        height: 'auto',
-        lineHeight: variables.lineHeightXLarge,
-        ...overflow,
-
-        // On Android, multiline TextInput with height: 'auto' will show extra padding unless they are configured with
-        // paddingVertical: 0, alignSelf: 'center', and verticalAlign: 'middle'
-
-        paddingHorizontal: variables.avatarChatSpacing,
-        paddingTop: 0,
-        paddingBottom: 0,
-        alignSelf: 'center',
-        verticalAlign: 'middle',
-      },
-      0,
-    ),
-
     textInputContainer: {
       flex: 1,
       justifyContent: 'center',
@@ -3755,30 +3095,6 @@ const styles = (theme: ThemeColors) =>
       borderBottomWidth: 2,
       borderColor: theme.border,
       overflow: 'hidden',
-    },
-
-    textInputFullCompose: {
-      alignSelf: 'stretch',
-      flex: 1,
-      maxHeight: '100%',
-      verticalAlign: 'top',
-    },
-
-    textInputCollapseCompose: {
-      maxHeight: '100%',
-      flex: 4,
-    },
-
-    // composer padding should not be modified unless thoroughly tested against the cases in this PR: #12669
-    textInputComposeSpacing: {
-      paddingVertical: 5,
-      ...flex.flexRow,
-      flex: 1,
-    },
-
-    textInputComposeBorder: {
-      borderLeftWidth: 1,
-      borderColor: theme.border,
     },
 
     textInputMultiline: {
@@ -3893,18 +3209,6 @@ const styles = (theme: ThemeColors) =>
       color: theme.textSupporting,
     },
 
-    textLabelSupportingEmptyValue: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE,
-      fontSize: variables.fontSizeNormal,
-      color: theme.textSupporting,
-    },
-
-    textLabelSupportingNormal: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE,
-      fontSize: variables.fontSizeLabel,
-      color: theme.textSupporting,
-    },
-
     textLoading: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       fontSize: variables.fontSizeLarge,
@@ -3917,10 +3221,6 @@ const styles = (theme: ThemeColors) =>
 
     textBlack: {
       color: theme.textDark,
-    },
-
-    textBlue: {
-      color: theme.link,
     },
 
     textHomeScreenNoSessions: {
@@ -3936,28 +3236,6 @@ const styles = (theme: ThemeColors) =>
       fontSize: variables.fontSizeNormal,
       lineHeight: variables.lineHeightNormal,
       ...FontUtils.fontFamily.platform.MONOSPACE,
-    },
-
-    timePickerInput: {
-      fontSize: 69,
-      minWidth: 56,
-      alignSelf: 'center',
-    },
-    timePickerWidth100: {
-      width: 100,
-    },
-    timePickerHeight100: {
-      height: 100,
-    },
-    timePickerSemiDot: {
-      fontSize: 69,
-      height: 84,
-      alignSelf: 'center',
-    },
-    timePickerSwitcherContainer: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      justifyContent: 'center',
     },
 
     touchableButtonImage: {
@@ -3996,18 +3274,9 @@ const styles = (theme: ThemeColors) =>
       verticalAlign: 'top',
     },
 
-    visuallyHidden: {
-      ...visibility.hidden,
-      overflow: 'hidden',
-      width: 0,
-      height: 0,
-    },
-
     visibilityHidden: {
       ...visibility.hidden,
     },
-
-    webViewStyles: webViewStyles(theme),
 
     label: {
       fontSize: variables.fontSizeLabel,

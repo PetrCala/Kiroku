@@ -15,26 +15,8 @@ const cursor: CursorStyles = {
   cursorPointer: {
     cursor: 'pointer',
   },
-  cursorMove: {
-    cursor: 'move' as ViewStyle['cursor'],
-  },
-  cursorUnset: {
-    cursor: 'unset' as ViewStyle['cursor'],
-  },
   cursorAuto: {
     cursor: 'auto',
-  },
-  cursorZoomIn: {
-    cursor: 'zoom-in' as ViewStyle['cursor'],
-  },
-  cursorGrabbing: {
-    cursor: 'grabbing' as ViewStyle['cursor'],
-  },
-  cursorZoomOut: {
-    cursor: 'zoom-out' as ViewStyle['cursor'],
-  },
-  cursorInitial: {
-    cursor: 'initial' as ViewStyle['cursor'],
   },
   cursorText: {
     cursor: 'text' as ViewStyle['cursor'],
