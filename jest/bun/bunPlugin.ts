@@ -1,5 +1,7 @@
+import {ROOT} from './paths';
+
 /**
- * The part of Bun's plugin API the test setup uses. Installing `bun-types`
+ * The part of Bun's own API the test setup uses. Installing `bun-types`
  * would type all of it, but that package also replaces the global `require`
  * type, which breaks every `require<T>()` in the app.
  */
@@ -23,6 +25,7 @@ declare const Bun: {
     name: string;
     setup: (build: PluginBuilder) => void;
   }) => void;
+  resolveSync: (specifier: string, parent: string) => string;
 };
 
 /** Registers module resolution and loading rules for this process. */
@@ -30,4 +33,9 @@ function addPlugin(name: string, setup: (build: PluginBuilder) => void) {
   Bun.plugin({name, setup});
 }
 
-export default addPlugin;
+/** The file an `import` of a package gets. */
+function resolveImport(specifier: string): string {
+  return Bun.resolveSync(specifier, ROOT);
+}
+
+export {addPlugin, resolveImport};

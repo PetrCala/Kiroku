@@ -2,8 +2,10 @@
  * Brings Bun's `jest` object in line with Jest 29 where the suite can tell the
  * difference: module mocks, missing functions and fake timer defaults.
  */
-import Module from 'module';
+import Module, {createRequire} from 'module';
 import path from 'path';
+import {resolveImport} from './bunPlugin';
+import {ROOT} from './paths';
 import {resolvePlatformFile} from './platformResolver';
 
 type Factory = () => unknown;
@@ -78,9 +80,28 @@ function keepInstance(factory: Factory): Factory {
   };
 }
 
+const requireFromRoot = createRequire(path.join(ROOT, 'package.json'));
+
+/**
+ * The file `require` gets for a package whose `import` gets another one. Jest
+ * always takes this one, so a mock has to cover both.
+ */
+function getRequiredTwin(specifier: string): string | undefined {
+  try {
+    const required = requireFromRoot.resolve(specifier);
+    return path.isAbsolute(required) && required !== resolveImport(specifier)
+      ? required
+      : undefined;
+  } catch {
+    // Not installed, or an alias of the app's own code.
+    return undefined;
+  }
+}
+
 function wrapMock(name: 'mock' | 'doMock') {
   const mock = builtIn(name);
   const createMockFromModule = builtIn('createMockFromModule');
+  const requireMock = builtIn('requireMock');
   bunJest[name] = (...args) => {
     const [specifier, factory, ...options] = args as [string, Factory?];
     let target = specifier;
@@ -88,8 +109,15 @@ function wrapMock(name: 'mock' | 'doMock') {
       const absolute = path.resolve(callerDirectory(), specifier);
       target = resolvePlatformFile(absolute) ?? absolute;
     }
+    const twin = specifier.startsWith('.')
+      ? undefined
+      : getRequiredTwin(specifier);
     if (factory) {
-      mock(target, keepInstance(factory), ...options);
+      const shared = keepInstance(factory);
+      mock(target, shared, ...options);
+      if (twin) {
+        mock(twin, shared, ...options);
+      }
     } else if (specifier.startsWith('@actions/')) {
       // An automock of a package whose files import each other in a circle has
       // to be made before the package counts as mocked.
@@ -97,6 +125,9 @@ function wrapMock(name: 'mock' | 'doMock') {
       mock(target, () => automock);
     } else {
       mock(target);
+      if (twin) {
+        mock(twin, () => requireMock(specifier));
+      }
     }
     return bunJest;
   };

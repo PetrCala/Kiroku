@@ -5,7 +5,7 @@
 import fs from 'fs';
 import {createRequire} from 'module';
 import path from 'path';
-import addPlugin from './bunPlugin';
+import {addPlugin} from './bunPlugin';
 import importsToRequires from './importsToRequires';
 import extendJest from './jestApi';
 import {NODE_MODULES, ROOT} from './paths';
