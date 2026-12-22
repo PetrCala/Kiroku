@@ -23,8 +23,8 @@ jobs:
 
       - uses: ./.github/actions/composite/setupBun
 
-      - name: Type check with TypeScript
-        run: npm run typecheck-tsgo
+      - name: Type check with Bun
+        run: bun run typecheck
         env:
           CI: true
 

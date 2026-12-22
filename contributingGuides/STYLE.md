@@ -6,7 +6,7 @@ The linter is the main reference: [`eslint.config.mjs`](../eslint.config.mjs) bu
 
 - **Prettier** formats everything. Run `npx prettier --write <files>` on what you change.
 - **ESLint:** `npm run lint-changed` checks committed changes against `master`. Older violations are grandfathered in `eslint.seatbelt.tsv`.
-- **TypeScript** runs in strict mode. Use `npm run typecheck-tsgo` while developing. CI runs `npm run typecheck`.
+- **TypeScript** runs in strict mode. Run `bun run typecheck` (needs Bun 1.5.0 or later). CI runs the same script.
 - **React Compiler:** new components and hooks must compile. See [`REACT_COMPILER.md`](REACT_COMPILER.md).
 
 ## TypeScript

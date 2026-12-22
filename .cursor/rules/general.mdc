@@ -13,7 +13,7 @@ Run these after every change — CI will reject failures:
 
 1. `npx prettier --write <file>` — mandatory on every modified file
 2. `npm run lint-changed` — catch lint errors early
-3. `npm run typecheck-tsgo` — if you changed types, interfaces, or function signatures
+3. `bun run typecheck` — if you changed types, interfaces, or function signatures
 
 ## Key File Locations
 

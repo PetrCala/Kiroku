@@ -15,26 +15,29 @@ outputs:
 runs:
   using: composite
   steps:
-    # Node is still the runtime for everything (jest, eslint, tsc, scripts);
-    # bun is only the installer. Pin the same version the npm path uses so
+    # Node is still the runtime for jest, eslint, webpack and the scripts. Bun
+    # installs and type checks. Pin the same Node version the npm path uses so
     # gate results don't drift with the runner's default Node.
     - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
       with:
         node-version-file: '.nvmrc'
 
-    - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+    # `bun check` (typecheck.yml) needs 1.5.0 or later.
+    - id: setup-bun
+      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       with:
-        bun-version: 1.4.0
+        bun-version: 1.5.0
 
     # Deliberately a different cache namespace than setupNode's
     # "<os>-node-modules-*" keys: a bun-installed node_modules must never be
-    # restored into an npm job or vice versa.
+    # restored into an npm job or vice versa. The Bun version is part of the key
+    # because two versions can lay out node_modules differently from one bun.lock.
     - id: cache-node-modules
       if: inputs.cache == 'true'
       uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
       with:
         path: node_modules
-        key: ${{ runner.os }}-bun-node-modules-${{ hashFiles('bun.lock', 'patches/**') }}
+        key: ${{ runner.os }}-bun-${{ steps.setup-bun.outputs.bun-version }}-node-modules-${{ hashFiles('bun.lock', 'patches/**') }}
 
     - name: Install root project node packages
       if: steps.cache-node-modules.outputs.cache-hit != 'true'
