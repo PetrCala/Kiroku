@@ -4,6 +4,14 @@ import Log from '@libs/Log';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {Request} from '@src/types/onyx';
 
+/**
+ * `request` marked as one the server may have seen: it is never merged into,
+ * only queued behind (see `RequestConflictUtils`).
+ */
+function markAsAttempted(request: Request): Request {
+  return {...request, isRollbacked: true};
+}
+
 let persistedRequests: Request[] = [];
 let ongoingRequest: Request | null = null;
 
@@ -18,9 +26,15 @@ Onyx.connect({
     if (ongoingRequest && persistedRequests.length > 0) {
       const nextRequestToProcess = persistedRequests.at(0);
 
-      // Storage holds the request being sent at the front (see `toStoredQueue`).
-      // Take it off here so it isn't processed twice.
-      if (isEqual(nextRequestToProcess, ongoingRequest)) {
+      // Storage holds the request being sent at the front (see `toStoredQueue`),
+      // marked or not. Take it off here so it isn't processed twice.
+      if (
+        nextRequestToProcess &&
+        isEqual(
+          markAsAttempted(nextRequestToProcess),
+          markAsAttempted(ongoingRequest),
+        )
+      ) {
         persistedRequests = persistedRequests.slice(1);
       }
     }
@@ -51,10 +65,12 @@ function getLength(): number {
  * What storage has to hold: `requests` behind the one being sent, if any. The
  * queue in memory leaves that one out, so it isn't sent twice or merged into,
  * but storage is all a restart has, so a request stays there until the server
- * answers it.
+ * answers it. A restart can't tell whether the server got it, hence the mark.
  */
 function toStoredQueue(requests: Request[]): Request[] {
-  return ongoingRequest ? [ongoingRequest, ...requests] : requests;
+  return ongoingRequest
+    ? [markAsAttempted(ongoingRequest), ...requests]
+    : requests;
 }
 
 function save(requestToPersist: Request) {
@@ -166,10 +182,7 @@ function rollbackOngoingRequest() {
   }
 
   // Prepend ongoingRequest to persistedRequests
-  persistedRequests = [
-    {...ongoingRequest, isRollbacked: true},
-    ...persistedRequests,
-  ];
+  persistedRequests = [markAsAttempted(ongoingRequest), ...persistedRequests];
 
   // Clear the ongoingRequest
   ongoingRequest = null;

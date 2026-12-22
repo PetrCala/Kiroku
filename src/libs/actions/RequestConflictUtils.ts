@@ -90,7 +90,8 @@ function mergeQueuedRequests(
  *
  * A request that already failed and was put back (`isRollbacked`) is never a
  * candidate: it may be applied on the server already, and it is next in line.
- * The request in flight isn't in the queue at all.
+ * The request in flight isn't in the queue at all, and one that a restart
+ * brought back from storage with writes behind it carries the same mark.
  */
 function resolveCoalescingConflictAction(
   persistedRequests: OnyxRequest[],
