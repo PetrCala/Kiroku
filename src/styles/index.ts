@@ -1514,6 +1514,18 @@ const styles = (theme: ThemeColors) =>
       marginRight: -12,
     },
 
+    // A full touch target that takes only the room of its dots, so that they
+    // end where the row does and a name keeps what it can on a small phone.
+    sessionMemberMenuButton: {
+      marginHorizontal: -12,
+    },
+
+    // Who can take over when the host leaves. Three people and a half, so that
+    // a longer list is seen to go on, and the buttons under it stay in sight.
+    newHostList: {
+      maxHeight: (variables.avatarSizeSmall + 16) * 3.5,
+    },
+
     // The capture screen's header row. The shared header pads its right-hand
     // group for icon buttons, which leaves a labelled button too far in, so
     // this row sets its own edges: the button ends on the page margin.

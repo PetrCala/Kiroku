@@ -17,6 +17,7 @@ import type {
   DrinkingSessionId,
   SharedSession,
 } from '@src/types/onyx';
+import type {FormerSessionMemberStatus} from '@src/types/onyx/DrinkingSession';
 import useCurrentUserDrinkingSessions from './useCurrentUserDrinkingSessions';
 import useSharedSessionsEnabled from './useSharedSessionsEnabled';
 
@@ -81,6 +82,13 @@ type SharedSessionAccess = {
 
   /** Whether the user may change the session's times, as for its name. */
   canSetTimes: boolean;
+
+  /**
+   * Why the user is no longer in the shared session: they left, or the host
+   * removed them. What they have then is their own copy alone, whose note,
+   * caption and privacy stay theirs to change and nothing else.
+   */
+  formerStatus: FormerSessionMemberStatus | undefined;
 };
 
 /**
@@ -113,8 +121,14 @@ function useSharedSessionAccess(
   // alone, which marks the session shared and says nothing about its admin.
   const hasMembers = !!sharedDocument?.members;
   const sharedSession = isEnabled ? sharedDocument : undefined;
+  const isActiveMember =
+    isShared && hasMembers && isActiveSessionMember(sharedDocument, uid);
+  const formerStatus = isActiveMember
+    ? undefined
+    : (storedSession ?? session)?.member_status;
   const canEnd =
-    !isShared || !hasMembers || isSessionAdmin(sharedDocument, uid);
+    !isShared ||
+    (hasMembers ? isSessionAdmin(sharedDocument, uid) : !formerStatus);
   const mayInvite =
     !isShared || !hasMembers
       ? !!session
@@ -123,8 +137,6 @@ function useSharedSessionAccess(
     isEnabled && !!session?.ongoing && isSchemaV2Session(session) && mayInvite;
 
   const isAdmin = isShared && hasMembers && isSessionAdmin(sharedDocument, uid);
-  const isActiveMember =
-    isShared && hasMembers && isActiveSessionMember(sharedDocument, uid);
   const isLiveShared =
     isEnabled &&
     sharedDocument?.ongoing === true &&
@@ -142,6 +154,7 @@ function useSharedSessionAccess(
     canManageMembers: isLiveShared && isAdmin,
     canRename: canChangeMeta,
     canSetTimes: canChangeMeta,
+    formerStatus,
   };
 }
 

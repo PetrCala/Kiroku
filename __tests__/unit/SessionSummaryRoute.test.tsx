@@ -65,11 +65,15 @@ jest.mock('@hooks/useCurrentUserPreferences', () => ({
   __esModule: true,
   default: () => undefined,
 }));
+const SOLO_SESSION = {start_time: 1, end_time: 2, type: 'live', drinks: {}};
+let mockSession: Record<string, unknown>;
 jest.mock('@hooks/useCurrentUserDrinkingSessions', () => ({
   __esModule: true,
-  default: () => ({
-    s1: {start_time: 1, end_time: 2, type: 'live', drinks: {}},
-  }),
+  default: () => ({s1: mockSession}),
+}));
+jest.mock('@hooks/useSharedSessionsEnabled', () => ({
+  __esModule: true,
+  default: () => true,
 }));
 jest.mock('@hooks/useDrinkProfile', () => ({
   __esModule: true,
@@ -124,9 +128,10 @@ jest.mock('@components/ScrollView', () => ({
   __esModule: true,
   default: ({children}: {children?: React.ReactNode}) => children ?? null,
 }));
+const mockMenuItem = jest.fn<null, [MenuItemProps]>(() => null);
 jest.mock('@components/MenuItem', () => ({
   __esModule: true,
-  default: ({children}: {children?: React.ReactNode}) => children ?? null,
+  default: (props: MenuItemProps) => mockMenuItem(props),
 }));
 jest.mock('@components/MenuItemGroup', () => ({
   __esModule: true,
@@ -138,10 +143,12 @@ jest.mock('@components/Section', () => ({
 }));
 const mockGallery = jest.fn<null, [SessionPhotoGalleryProps]>(() => null);
 // A shared session's people; this suite is about the summary's own route.
-jest.mock('@components/SharedSession/SharedSessionPeople', () => ({
-  __esModule: true,
-  default: () => null,
-}));
+jest.mock('@components/SharedSession/SharedSessionPeople', () => {
+  const {View} = require('react-native') as {
+    View: React.ComponentType<{testID?: string}>;
+  };
+  return {__esModule: true, default: () => <View testID="people" />};
+});
 jest.mock('@components/SessionPhotoGallery', () => ({
   __esModule: true,
   default: (props: SessionPhotoGalleryProps) => mockGallery(props),
@@ -154,6 +161,8 @@ jest.mock('@components/Icon', () => ({
   __esModule: true,
   default: ({children}: {children?: React.ReactNode}) => children ?? null,
 }));
+
+type MenuItemProps = {title?: string; onPress?: () => void};
 
 type SessionPhotoGalleryProps = {viewerNumbers?: {units: number}};
 
@@ -181,6 +190,8 @@ function renderRoute(params: Props['route']['params']) {
 beforeEach(() => {
   mockedFlag.mockReturnValue(false);
   mockGallery.mockClear();
+  mockMenuItem.mockClear();
+  mockSession = SOLO_SESSION;
 });
 
 describe('the route', () => {
@@ -249,5 +260,39 @@ describe("the own page's photos", () => {
     renderRoute({sessionId: 's1'});
     expect(mockGallery).toHaveBeenCalled();
     expect(viewerNumbers()).toBeUndefined();
+  });
+});
+
+describe('a session the user is no longer in', () => {
+  const former = (memberStatus: string) => ({
+    ...SOLO_SESSION,
+    schema_version: 2,
+    entries: {},
+    shared: true,
+    ongoing: false,
+    member_status: memberStatus,
+  });
+  const notice = () => screen.queryByTestId('session-membership-notice');
+
+  it.each([
+    ['left', 'sharedSessionAdmin.leftAt'],
+    ['removed', 'sharedSessionAdmin.removedAt'],
+  ])('says that they %s it, and shows nobody else', (memberStatus, text) => {
+    mockSession = former(memberStatus);
+    renderRoute({sessionId: 's1'});
+    expect(notice()).toHaveTextContent(text);
+    expect(screen.queryByTestId('people')).toBeNull();
+  });
+
+  it('says nothing about one they are in, or a solo one', () => {
+    mockSession = {...former('left'), member_status: undefined};
+    renderRoute({sessionId: 's1'});
+    expect(notice()).toBeNull();
+    expect(screen.getByTestId('people')).toBeTruthy();
+    screen.unmount();
+
+    mockSession = SOLO_SESSION;
+    renderRoute({sessionId: 's1'});
+    expect(notice()).toBeNull();
   });
 });

@@ -112,6 +112,8 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | invite link (friend)           | **odkaz pro přidání do přátel** (short: "odkaz")                                    | pozvánkový odkaz           |
 | join (a shared session)        | **připojit se** (k relaci)                                                          | přidat se, vstoupit        |
 | host (of a shared session)     | **hostinský**, an adjective pun on hostitel ("Hostinský: Petr", "s hostinským")     | hostitel, pořadatel, admin |
+| leave (a shared session)       | **opustit** (relaci)                                                                | odejít z, ukončit          |
+| remove (a person)              | **odebrat** (z relace)                                                              | vyloučit, vyhodit          |
 | invite (to a session)          | **pozvánka do relace** ("Petr vás zve do relace")                                   | pozvání, výzva             |
 | QR code                        | **QR kód**                                                                          |                            |
 | reset (an invite link)         | **vytvořit nový odkaz**                                                             | resetovat, obnovit         |

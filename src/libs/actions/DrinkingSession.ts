@@ -392,10 +392,31 @@ function isOlderVersion(theirs: SessionEntry, mine: SessionEntry): boolean {
 }
 
 /**
+ * The name and the times of the shared session, where the live buffer has
+ * others: the host changed them, or the user did on another device.
+ */
+function getNewSharedMeta(
+  shared: SharedSession | undefined,
+  live: DrinkingSession,
+): SessionPatch {
+  if (!shared) {
+    return {};
+  }
+  const {name, start_time: startTime, timezone} = shared;
+  return {
+    // A name that was cleared is gone from the shared session.
+    ...((name ?? '') !== (live.name ?? '') && {name: name ?? null}),
+    ...(startTime && startTime !== live.start_time && {start_time: startTime}),
+    ...(timezone && timezone !== live.timezone && {timezone}),
+  };
+}
+
+/**
  * Bring the user's drinks in the live buffer up to what the shared session says
  * of them: a drink someone else logged for them (a round), an edit or a removal
  * by whoever logged it, a drink handed back on another device. The buffer is
  * where the live screen, Home and the units read the user's own drinks from.
+ * The name and the times come along, which are the host's to change.
  *
  * All of it arrives in the shared session and in the user's stored copy. The
  * buffer takes neither by itself once this device has written to the session
@@ -437,10 +458,14 @@ function matchLiveBufferToSharedSession(): void {
       ...Object.fromEntries(dropped.map(field => [field, null])),
     };
   });
+  const change = getNewSharedMeta(shared, live);
   if (Object.keys(patch).length > 0) {
+    change.entries = patch;
+  }
+  if (Object.keys(change).length > 0) {
     // The next tap on one of these drinks reads the cache.
-    LiveSessionCache.patch(live.id, {entries: patch});
-    Onyx.update([liveBufferApplier()({entries: patch})]);
+    LiveSessionCache.patch(live.id, change);
+    Onyx.update([liveBufferApplier()(change)]);
   }
 }
 

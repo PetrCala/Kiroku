@@ -9,6 +9,7 @@ import DrinkingSessionWindow from '@components/DrinkingSessionWindow';
 import LocationTaggingPrompt from '@components/LocationTaggingPrompt';
 import ScreenWrapper from '@components/ScreenWrapper';
 import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
+import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useIsLeavingSession from '@hooks/useIsLeavingSession';
 import * as App from '@userActions/App';
 import type DeepValueOf from '@src/types/utils/DeepValueOf';
@@ -33,6 +34,12 @@ function LiveSessionScreen({route}: LiveSessionScreenProps) {
   // same way out as a session that was closed somewhere else.
   const isLeaving = useIsLeavingSession(sessionId);
 
+  // The host took the user out of the session. Closing on them without a word
+  // would look like a crash, so this ends on the summary, which says so.
+  const wasRemoved =
+    useCurrentUserDrinkingSessions()?.[sessionId]?.member_status ===
+    CONST.SHARED_SESSION.MEMBER_STATUS.REMOVED;
+
   // The buffer is this screen's session only while it holds one under the
   // screen's id. It is cleared when the session ends or is deleted, here or
   // on another device or tab, and Home may later hand it a different session.
@@ -56,7 +63,7 @@ function LiveSessionScreen({route}: LiveSessionScreenProps) {
   const onNavigateBack = (
     action: DeepValueOf<typeof CONST.NAVIGATION.SESSION_ACTION>,
   ) => {
-    if (action === CONST.NAVIGATION.SESSION_ACTION.SAVE) {
+    if (action === CONST.NAVIGATION.SESSION_ACTION.SAVE || wasRemoved) {
       // REPLACE the live screen with the summary rather than pushing on top of
       // it. The session is saved and its buffer is cleared, so this screen has
       // nothing left to show: leaving it on the stack made every system back

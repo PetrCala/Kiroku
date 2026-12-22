@@ -157,6 +157,15 @@ function getRoundTargets(shared: MaybeShared): UserID[] {
 }
 
 /**
+ * Who the session can go to when `uid`, its host, leaves: the other people in
+ * it, the longest-standing first. That one is who the server picks by itself.
+ * Nobody, when the host is the last one there.
+ */
+function getHostSuccessors(shared: MaybeShared, uid: MaybeUserID): UserID[] {
+  return getRoundTargets(shared).filter(userID => userID !== uid);
+}
+
+/**
  * The live shared session the user is in, which joining or sharing another one
  * makes them leave: one live shared session at a time.
  *
@@ -217,6 +226,7 @@ export {
   canDeleteSharedEntry,
   canEditSharedEntry,
   getClaimableEntries,
+  getHostSuccessors,
   getRoundTargets,
   getSharedSessionToLeave,
   isActiveSessionMember,

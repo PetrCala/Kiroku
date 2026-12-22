@@ -191,6 +191,45 @@ describe('useSharedSessionAccess', () => {
     });
   });
 
+  it.each([
+    CONST.SHARED_SESSION.MEMBER_STATUS.LEFT,
+    CONST.SHARED_SESSION.MEMBER_STATUS.REMOVED,
+  ])('gives nobody who %s anything to do in it', memberStatus => {
+    mockStored = {
+      [SESSION_ID]: liveSession({
+        shared: true,
+        ongoing: false,
+        member_status: memberStatus,
+      }),
+    };
+    expect(access(mockStored[SESSION_ID])).toEqual({
+      isShared: true,
+      sharedSession: undefined,
+      canEnd: false,
+      canInvite: false,
+      isAdmin: false,
+      isActiveMember: false,
+      canLeave: false,
+      canManageMembers: false,
+      canRename: false,
+      canSetTimes: false,
+      formerStatus: memberStatus,
+    });
+  });
+
+  it('believes the session itself when the user has come back to it', () => {
+    // Their copy still says they left until the server's news of it lands.
+    mockStored = {
+      [SESSION_ID]: liveSession({shared: true, member_status: 'left'}),
+    };
+    mockOnyx[SHARED_KEY] = sharedDocument(OTHER);
+    expect(access()).toMatchObject({
+      formerStatus: undefined,
+      isActiveMember: true,
+      canLeave: true,
+    });
+  });
+
   it('changes nothing in a shared session with the flag off', () => {
     mockIsEnabled = false;
     mockOnyx[SHARED_KEY] = sharedDocument(UID);

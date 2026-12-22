@@ -22,6 +22,7 @@ import useCurrentUserData from '@hooks/useCurrentUserData';
 import useFriendsData from '@hooks/useFriendsData';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
+import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -222,8 +223,11 @@ function SessionInviteFriendsPicker({
   }, [isSessionShared, hasSharedDocument, sessionId]);
 
   // Until the session is shared there is no member list; its owner is the
-  // only one in it and may invite.
-  const mayInvite = !shared || mayInviteToSession(shared, uid);
+  // only one in it and may invite. Without one, someone who has left or was
+  // removed may not.
+  const {formerStatus} = useSharedSessionAccess(sessionId, undefined);
+  const mayInvite =
+    !formerStatus && (!shared || mayInviteToSession(shared, uid));
   const remainingSlots = getRemainingInviteSlots(shared);
 
   const getStatus = (userID: UserID) =>
@@ -296,6 +300,8 @@ function SessionInviteFriendsPicker({
     if (errorKind) {
       message = translate(getSharedSessionInviteErrorKey(errorKind));
       isError = true;
+    } else if (formerStatus) {
+      message = translate('sharedSessionAdmin.notInSession');
     } else if (!mayInvite) {
       message = translate('sharedSessionInvites.picker.onlyHost');
     } else if (remainingSlots === 0) {

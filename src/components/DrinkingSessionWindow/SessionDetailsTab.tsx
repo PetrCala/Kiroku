@@ -37,8 +37,8 @@ type SessionDetailsTabProps = {
   shouldAllowTimezoneChange: boolean;
 
   /**
-   * Whether the session's start and end can be changed. Not on a shared
-   * session, whose times stay as they are until W6b lets the admin set them.
+   * Whether the session's start and end can be changed. A shared session's
+   * times are its host's to change.
    */
   shouldAllowTimesChange?: boolean;
 
@@ -50,6 +50,15 @@ type SessionDetailsTabProps = {
 
   /** Whether the session can be thrown away. A shared session can't. */
   shouldAllowDiscard?: boolean;
+
+  /**
+   * Leave a shared session. For the host, who has "End session" in the header
+   * where everyone else leaves from.
+   */
+  onLeavePress?: () => void;
+
+  /** What to say above everything else, when the user is no longer in it */
+  notice?: string;
 
   /** What the destructive row reads: "Discard Session" or "Delete Session" */
   discardLabel: string;
@@ -84,6 +93,8 @@ function SessionDetailsTab({
   shouldAllowTimesChange = true,
   shouldShowPhotos = true,
   shouldAllowDiscard = true,
+  onLeavePress,
+  notice,
   discardLabel,
   onDiscardPress,
 }: SessionDetailsTabProps) {
@@ -156,6 +167,13 @@ function SessionDetailsTab({
       style={styles.flex1}
       contentContainerStyle={[styles.ph2, styles.pb5]}
       testID="session-details-tab">
+      {notice ? (
+        <Text
+          style={[styles.textSupporting, styles.ph2, styles.pt3]}
+          testID="session-membership-notice">
+          {notice}
+        </Text>
+      ) : null}
       {/* Photos lead the tab: they are what friends see of the night. A
           session the server doesn't hold yet (a past session still being
           created) can't take one, so it shows none. */}
@@ -231,6 +249,16 @@ function SessionDetailsTab({
           />
         }
       />
+      {onLeavePress ? (
+        <MenuItem
+          wrapperStyle={styles.sectionMenuItem}
+          title={translate('sharedSessionAdmin.leaveSession')}
+          titleStyle={styles.plainSectionTitle}
+          hoverAndPressStyle={styles.hoveredComponentBG}
+          onPress={onLeavePress}
+          isPaneMenu
+        />
+      ) : null}
       {shouldAllowDiscard ? (
         <MenuItem
           wrapperStyle={styles.sectionMenuItem}

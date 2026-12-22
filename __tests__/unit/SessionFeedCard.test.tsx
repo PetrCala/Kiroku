@@ -119,6 +119,10 @@ jest.mock('@components/SessionPhotoGallery/useSessionPhotoUrls', () => ({
   default: jest.fn(() => ({photos: {}, refresh: jest.fn()})),
 }));
 // Every row as a button that does what it does, without the sheet around it.
+jest.mock('@components/ConfirmModal', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@components/PopoverMenu', () => {
   const {Text, View} = jest.requireActual<{
     Text: React.ComponentType<Record<string, unknown>>;

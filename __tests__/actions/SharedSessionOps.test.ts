@@ -18,6 +18,7 @@ import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import * as DS from '@userActions/DrinkingSession';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as SessionDelete from '@userActions/SessionDelete';
+import {leaveSession} from '@userActions/SessionLeave';
 import * as SharedSessionOps from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -1070,6 +1071,118 @@ describe('leaving', () => {
     SharedSessionOps.leaveSharedSession(SESSION_ID);
     await settle();
     expect(queuedOpTypes()).toEqual([OP.ADD_ENTRY, OP.LEAVE]);
+  });
+});
+
+describe('the host leaving', () => {
+  const left = [
+    {onyxMethod: Onyx.METHOD.SET, key: SHARED_KEY, value: null},
+  ] as OnyxUpdate[];
+
+  it('hands the session to whoever they picked, then leaves', async () => {
+    leaveSession(SESSION_ID, SAM);
+    await settle();
+    expect(queuedOpTypes()).toEqual([OP.TRANSFER_ADMIN, OP.LEAVE]);
+    const shared = await readShared();
+    expect(shared?.admin_uid).toBe(SAM);
+    expect(shared?.members[ME].pending_removal).toBe(true);
+
+    accept(left);
+    await goOnline();
+    expect(sentOps()).toMatchObject([
+      {type: OP.TRANSFER_ADMIN, payload: {uid: SAM}},
+      {type: OP.LEAVE, payload: {}},
+    ]);
+    expect(await readShared()).toBeUndefined();
+    expect(await readLive()).toBeUndefined();
+    expect(await readStored()).toMatchObject({
+      member_status: 'left',
+      ongoing: false,
+    });
+  });
+
+  it('still leaves when the one they picked is gone, and the server picks', async () => {
+    leaveSession(SESSION_ID, SAM);
+    await settle();
+    mockXhr.mockImplementation((_command: string, data: SentOp) =>
+      data.type === OP.TRANSFER_ADMIN
+        ? Promise.reject(
+            refusal(CONST.HTTP_STATUS.UNPROCESSABLE, CODE.BAD_TARGET),
+          )
+        : Promise.resolve({jsonCode: 200, onyxData: left}),
+    );
+    await goOnline();
+    expect(sentOps().map(({type}) => type)).toEqual([
+      OP.TRANSFER_ADMIN,
+      OP.LEAVE,
+    ]);
+    expect(await readLive()).toBeUndefined();
+    expect(await readStored()).toMatchObject({member_status: 'left'});
+  });
+
+  it('is the host again when the server refuses both', async () => {
+    const before = await readAllCopies();
+    leaveSession(SESSION_ID, SAM);
+    await settle();
+    refuse(CONST.HTTP_STATUS.UNPROCESSABLE, CODE.SESSION_ENDED);
+    await goOnline();
+    expect(await readAllCopies()).toEqual(before);
+  });
+
+  it('hands it to nobody when they are the last one there', async () => {
+    leaveSession(SESSION_ID);
+    await settle();
+    expect(queuedOpTypes()).toEqual([OP.LEAVE]);
+  });
+});
+
+describe('a new name or new times from the host', () => {
+  it('reach the live session of everyone in it', async () => {
+    await seed({shared: sharedSession(samAsAdmin)});
+    // Once this device has written to the session, a snapshot no longer
+    // replaces the live buffer.
+    DS.addSessionEntry(SESSION_ID, {
+      drinkKey: 'beer',
+      drinksToUnits: DRINKS_TO_UNITS,
+    });
+    await settle();
+    const entries = (await readLive())?.entries;
+
+    await Onyx.merge(SHARED_KEY, {
+      name: 'Pub quiz',
+      start_time: START - 1000,
+    });
+    await settle();
+    // They wait for what the user did meanwhile to land.
+    expect((await readLive())?.name).toBe('Friday');
+    await goOnline();
+    expect(await readLive()).toMatchObject({
+      name: 'Pub quiz',
+      start_time: START - 1000,
+      timezone: 'Europe/Prague',
+    });
+    expect((await readLive())?.entries).toEqual(entries);
+    // The next tap builds on them too, and doesn't put the old ones back.
+    expect(readCache()).toMatchObject({
+      name: 'Pub quiz',
+      start_time: START - 1000,
+    });
+  });
+
+  it('take a name away as well', async () => {
+    await seed({shared: sharedSession(samAsAdmin)});
+    await Onyx.merge(SHARED_KEY, {name: null});
+    await settle();
+    expect((await readLive())?.name).toBeUndefined();
+    expect(readCache()?.name).toBeUndefined();
+  });
+
+  it("don't undo the host's own rename while it is on its way", async () => {
+    DS.updateSessionName(SESSION_ID, ownCopy(), 'Pub quiz');
+    await settle();
+    expect((await readLive())?.name).toBe('Pub quiz');
+    expect((await readShared())?.name).toBe('Pub quiz');
+    expect(readCache()?.name).toBe('Pub quiz');
   });
 });
 

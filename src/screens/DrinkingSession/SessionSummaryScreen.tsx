@@ -31,7 +31,8 @@ import ROUTES from '@src/ROUTES';
 import {useEffect, useMemo, useState} from 'react';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {getSessionDisplayName} from '@libs/SessionName';
-import {isSharedSession} from '@libs/SharedSessionUtils';
+import getFormerMemberNotice from '@libs/getFormerMemberNotice';
+import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
 import {
   isSessionPrivate,
   visibilityFromIsPrivate,
@@ -154,9 +155,17 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
     session?.timezone,
   );
   const wasLiveSession = session?.type === CONST.SESSION.TYPES.LIVE;
-  // A shared session keeps its name and takes no photo changes until W6b
-  // (RFC §5.2): the server refuses both, so this page offers neither.
-  const isShared = isSharedSession(session);
+  // A shared session takes no photo changes yet, and its name is the host's to
+  // change (RFC §5.2).
+  const {isShared, canRename, formerStatus} = useSharedSessionAccess(
+    sessionId,
+    session,
+  );
+  const formerMemberNotice = getFormerMemberNotice(
+    session,
+    formerStatus,
+    translate,
+  );
   const hasPhotos = Object.keys(session.photos ?? {}).length > 0;
   const sessionName = getSessionDisplayName(session);
   // Figure out last drink added
@@ -206,12 +215,12 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
       {
         titleKey: 'sessionSummaryScreen.generalSection.name',
         description: sessionName,
-        routeName: isShared
-          ? undefined
-          : ROUTES.DRINKING_SESSION_SESSION_NAME_SCREEN.getRoute(
+        routeName: canRename
+          ? ROUTES.DRINKING_SESSION_SESSION_NAME_SCREEN.getRoute(
               sessionId,
               ROUTES.DRINKING_SESSION_SUMMARY.getRoute(sessionId),
-            ),
+            )
+          : undefined,
         shouldHide: session.ongoing,
       },
       {
@@ -374,6 +383,17 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
               ? `${sessionDay} · ${sessionStartTime}`
               : sessionDay}
           </Text>
+          {formerMemberNotice ? (
+            <Text
+              style={[
+                styles.textSupporting,
+                styles.textAlignCenter,
+                styles.mt1,
+              ]}
+              testID="session-membership-notice">
+              {formerMemberNotice}
+            </Text>
+          ) : null}
         </View>
         {/* The three numbers that describe the session, read at a glance. */}
         <View
@@ -437,7 +457,7 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
             </Section>
           ) : null}
           {/* A shared session's other people, each with their drinks. */}
-          {isShared ? (
+          {isShared && !formerStatus ? (
             <SharedSessionPeople sessionId={sessionId} session={session} />
           ) : null}
           {/* What was drunk, per type, straight off the entries. One row per

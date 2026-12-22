@@ -61,6 +61,25 @@ jest.mock('@hooks/useCurrentUserPreferences', () => ({
   __esModule: true,
   default: () => mockPreferences,
 }));
+let mockAreSharedSessionsOn = true;
+jest.mock('@hooks/useSharedSessionsEnabled', () => ({
+  __esModule: true,
+  default: () => mockAreSharedSessionsOn,
+}));
+// The question before a shared session goes, and its yes.
+type ConfirmProps = {
+  isVisible: boolean;
+  prompt: string;
+  onConfirm: () => void;
+};
+let mockConfirm: ConfirmProps | undefined;
+jest.mock('@components/ConfirmModal', () => ({
+  __esModule: true,
+  default: (props: ConfirmProps) => {
+    mockConfirm = props;
+    return null;
+  },
+}));
 jest.mock('@components/Icon', () => ({__esModule: true, default: () => null}));
 jest.mock('@components/Text', () => {
   const {Text} = jest.requireActual<{Text: React.ComponentType}>(
@@ -156,6 +175,8 @@ const choose = (actionName: string) =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockIsLeaving = false;
+  mockAreSharedSessionsOn = true;
+  mockConfirm = undefined;
 });
 
 describe('DrinkingSessionOverview', () => {
@@ -213,6 +234,29 @@ describe('DrinkingSessionOverview', () => {
     expect(SessionDelete.holdSessionDelete).not.toHaveBeenCalled();
     choose('delete');
     expect(SessionDelete.holdSessionDelete).toHaveBeenCalledWith('s1', session);
+  });
+
+  it('asks before a shared session is deleted, and says what that does', () => {
+    const shared = {...session, shared: true as const};
+    renderRow({session: shared});
+    expect(mockConfirm).toBeUndefined();
+
+    choose('delete');
+    expect(SessionDelete.holdSessionDelete).not.toHaveBeenCalled();
+    expect(mockConfirm).toMatchObject({
+      isVisible: true,
+      prompt: 'sharedSessionAdmin.deletePrompt',
+    });
+
+    act(() => mockConfirm?.onConfirm());
+    expect(mockConfirm?.isVisible).toBe(false);
+    expect(SessionDelete.holdSessionDelete).toHaveBeenCalledWith('s1', shared);
+  });
+
+  it('only offers the edit of one while shared sessions are off', () => {
+    mockAreSharedSessionsOn = false;
+    renderRow({session: {...session, shared: true}});
+    expect(offeredActions()).toEqual(['common.edit']);
   });
 
   it('has none of it on a running session', () => {

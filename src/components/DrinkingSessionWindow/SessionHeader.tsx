@@ -45,17 +45,22 @@ type SessionHeaderProps = {
   isFinishDisabled: boolean;
 
   /**
-   * Whether the name can be renamed in place. Not on a shared session, which
-   * keeps its name until W6b lets the admin change it.
+   * Whether the name can be renamed in place. A shared session's name is its
+   * host's to change.
    */
   canRename?: boolean;
 
   /**
-   * Whether the action that ends or saves the session shows at all. A shared
-   * session's member who isn't its admin can't end it, so its place stays
-   * empty for them.
+   * Whether the action that ends or saves the session shows at all. Only the
+   * host ends a shared session.
    */
   shouldShowFinish?: boolean;
+
+  /**
+   * Leave a shared session. Shown where the action above would be, when that
+   * one isn't: everyone but the host leaves from here.
+   */
+  onLeavePress?: () => void;
 
   /** A small control before the finish action, such as Invite */
   accessory?: ReactNode;
@@ -84,6 +89,7 @@ function SessionHeader({
   isFinishDisabled,
   canRename = true,
   shouldShowFinish = true,
+  onLeavePress,
   accessory,
 }: SessionHeaderProps) {
   const styles = useThemeStyles();
@@ -270,6 +276,16 @@ function SessionHeader({
           innerStyles={isLive ? styles.sessionEndButton : undefined}
           onPress={onFinishPress}
           testID="session-finish-button"
+        />
+      ) : null}
+      {!shouldShowFinish && onLeavePress ? (
+        <Button
+          medium
+          text={translate('sharedSessionAdmin.leave')}
+          accessibilityLabel={translate('sharedSessionAdmin.leaveSession')}
+          innerStyles={styles.sessionEndButton}
+          onPress={onLeavePress}
+          testID="session-leave-button"
         />
       ) : null}
     </View>
