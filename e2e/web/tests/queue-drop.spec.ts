@@ -59,8 +59,8 @@ type Injection = {status: number} | undefined;
 
 /**
  * Intercept `POST /v1/sessions/update`. `decide` picks, per request, whether
- * to hand the page an injected status or let it through to the real API. Every request is recorded, including the ones that never reached
- * the server.
+ * to hand the page an injected status or let it through to the real API. Every
+ * request is recorded, including the ones that never reached the server.
  */
 async function interceptSessionUpdates(
   page: Page,

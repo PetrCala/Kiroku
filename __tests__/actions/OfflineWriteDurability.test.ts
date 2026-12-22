@@ -238,6 +238,9 @@ describe('Offline write durability (real write pipeline)', () => {
     expect(originalTuning.LIVE_FLUSH_DROP_COOLDOWN_MS).toBeGreaterThanOrEqual(
       25_000,
     );
+    expect(originalTuning.LIVE_FLUSH_DROP_COOLDOWN_MS).toBeLessThanOrEqual(
+      45_000,
+    );
   });
 
   it('keeps a queued write through retry exhaustion on network-layer failures, then delivers it', async () => {
@@ -897,9 +900,11 @@ describe('Offline write durability (real write pipeline)', () => {
 
     // Three rejections in a row exhaust the automatic re-arm. The server is
     // healthy for anything sent after them.
-    mockXhr.mockImplementation(() =>
-      mockXhr.mock.calls.length <= 3 ? httpFailure('422') : okResponse(),
-    );
+    const sentAt: number[] = [];
+    mockXhr.mockImplementation(() => {
+      sentAt.push(Date.now());
+      return sentAt.length <= 3 ? httpFailure('422') : okResponse();
+    });
     await setNetwork(false);
     await waitFor(async () => {
       const current = await readOnyx<OngoingSessionSync>(
@@ -909,6 +914,11 @@ describe('Offline write durability (real write pipeline)', () => {
     }, 20000);
     await waitFor(() => PersistedRequests.getAll().length === 0);
     await settle();
+
+    // All three went out at full speed: none of them waited for a cooldown.
+    const [first, second, third] = sentAt;
+    expect(second - first).toBeLessThan(1500);
+    expect(third - second).toBeLessThan(1500);
 
     // Nothing goes out for longer than a full-speed re-arm would take.
     await new Promise<void>(resolve => {

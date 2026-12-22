@@ -147,15 +147,25 @@ function uidFromAuthorization(authorization: string): string {
   return claims.sub;
 }
 
-/** The access details an authenticated kiroku-api request gives away. */
-function toApiAccess(request: Request): ApiAccess | undefined {
+/**
+ * The access details an authenticated kiroku-api request gives away. With
+ * `onlyRoot`, only a request to that API root counts.
+ */
+function toApiAccess(
+  request: Request,
+  onlyRoot?: string,
+): ApiAccess | undefined {
   const {authorization} = request.headers();
   if (!isKirokuApi(request) || !authorization) {
     return undefined;
   }
   const url = request.url();
+  const root = url.slice(0, url.indexOf('/v1/'));
+  if (onlyRoot !== undefined && root !== onlyRoot) {
+    return undefined;
+  }
   return {
-    root: url.slice(0, url.indexOf('/v1/')),
+    root,
     authorization,
     uid: uidFromAuthorization(authorization),
   };
@@ -181,13 +191,25 @@ export async function captureApiAccess(page: Page): Promise<ApiAccess> {
 export function trackApiAccess(page: Page): () => ApiAccess | undefined {
   let access: ApiAccess | undefined;
   page.on('request', request => {
-    const seen = toApiAccess(request);
     // The first API the app talks to is the one; later requests renew its token.
-    if (seen && (!access || access.root === seen.root)) {
-      access = seen;
-    }
+    access = toApiAccess(request, access?.root) ?? access;
   });
   return () => access;
+}
+
+/**
+ * Run a request that carries the app's token. When one gets no answer,
+ * Playwright's error quotes its headers, the token included, and the reporter
+ * prints that into the CI log. So none of the original error is passed on.
+ */
+async function sendAuthorized(
+  send: () => Promise<APIResponse>,
+): Promise<APIResponse> {
+  try {
+    return await send();
+  } catch {
+    throw new Error('An authorized kiroku-api request got no answer');
+  }
 }
 
 /**
@@ -200,13 +222,15 @@ export async function serverHandlesIdempotencyKeys(
   page: Page,
   api: ApiAccess,
 ): Promise<boolean> {
-  const response = await page.request.post(`${api.root}/v1/sessions/delete`, {
-    headers: {
-      authorization: api.authorization,
-      [IDEMPOTENCY_KEY_HEADER]: 'not a key',
-    },
-    data: {},
-  });
+  const response = await sendAuthorized(() =>
+    page.request.post(`${api.root}/v1/sessions/delete`, {
+      headers: {
+        authorization: api.authorization,
+        [IDEMPOTENCY_KEY_HEADER]: 'not a key',
+      },
+      data: {},
+    }),
+  );
   const body = (await response.json().catch(() => ({}))) as {
     message?: string;
   };
@@ -224,9 +248,11 @@ export async function readSessionsStartingAt(
   api: ApiAccess,
   startTime: number,
 ): Promise<Record<string, {start_time?: number; drinks?: unknown}>> {
-  const response = await page.request.get(
-    `${api.root}/v1/users/${api.uid}/sessions?from=${startTime}`,
-    {headers: {authorization: api.authorization}},
+  const response = await sendAuthorized(() =>
+    page.request.get(
+      `${api.root}/v1/users/${api.uid}/sessions?from=${startTime}`,
+      {headers: {authorization: api.authorization}},
+    ),
   );
   if (!response.ok()) {
     throw new Error(`Reading sessions failed: ${response.status()}`);
@@ -253,17 +279,18 @@ export async function postSessionWrite(
   endpoint: 'update' | 'delete',
   data: Record<string, unknown>,
   key?: string,
+  timeout?: number,
 ): Promise<ServerAnswer> {
   const sentAt = Date.now();
-  const response = await page.request.post(
-    `${api.root}/v1/sessions/${endpoint}`,
-    {
+  const response = await sendAuthorized(() =>
+    page.request.post(`${api.root}/v1/sessions/${endpoint}`, {
       headers: {
         authorization: api.authorization,
         ...(key === undefined ? {} : {[IDEMPOTENCY_KEY_HEADER]: key}),
       },
       data,
-    },
+      timeout,
+    }),
   );
   const headers = response.headers();
   return {
@@ -276,23 +303,44 @@ export async function postSessionWrite(
   };
 }
 
+// A cleanup delete's budget, well inside a test's timeout: three attempts of
+// 5 s at most, with 1 s and 2 s between them.
+const DELETE_ATTEMPTS = 3;
+const DELETE_TIMEOUT_MS = 5_000;
+const DELETE_RETRY_WAIT_MS = 1_000;
+
 /**
  * Delete a session straight through the API, for a test's cleanup. Deleting a
- * session that is already gone is a no-op on the server. Throws when the server
- * refuses, so a session left behind on the test account doesn't go unnoticed.
+ * session that is already gone is a no-op on the server, so a delete that got
+ * no answer, a 429 or a 5xx is sent again. Throws when it still fails, or the
+ * server refuses, so a session left behind on the test account doesn't go
+ * unnoticed.
  */
 export async function deleteSessionViaApi(
   page: Page,
   api: ApiAccess,
   sessionId: string,
 ): Promise<void> {
-  const answer = await postSessionWrite(page, api, 'delete', {
-    sessionId,
-    sessionIsLive: true,
-  });
-  if (answer.status !== 200) {
-    throw new Error(
-      `Deleting session ${sessionId} failed: ${answer.status} ${answer.body}`,
-    );
+  for (let attempt = 1; ; attempt++) {
+    // `undefined` is a request that got no answer.
+    const answer = await postSessionWrite(
+      page,
+      api,
+      'delete',
+      {sessionId, sessionIsLive: true},
+      undefined,
+      DELETE_TIMEOUT_MS,
+    ).catch(() => undefined);
+    if (answer?.status === 200) {
+      return;
+    }
+    const isTransient =
+      !answer || answer.status === 429 || answer.status >= 500;
+    if (!isTransient || attempt === DELETE_ATTEMPTS) {
+      throw new Error(
+        `Deleting session ${sessionId} failed on attempt ${attempt}: ${answer ? `${answer.status} ${answer.body}` : 'no answer'}`,
+      );
+    }
+    await page.waitForTimeout(attempt * DELETE_RETRY_WAIT_MS);
   }
 }
