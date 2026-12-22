@@ -42,12 +42,10 @@ function logBreadcrumb(
 /**
  * Record a non-fatal event named `name`, with `attributes` attached as custom keys.
  *
- * `Log.alert` has no other production sink in this fork: `LogCommand` in
- * `libs/Log.ts` is a stub that resolves without posting, and the client callback
- * only reaches `console.debug` plus opt-in Onyx log collection. Crashlytics is the
- * one sink that works in a release build, so `Log.alert` mirrors every alert
- * through here. Call it directly only for something that is not also an alert,
- * or the event is recorded twice.
+ * `Log.alert` has no other production sink: `Log` only prints, and only in dev
+ * and ad-hoc builds. Crashlytics is what carries an alert out of a release
+ * build, so `Log.alert` mirrors every alert through here. Call it directly only
+ * for something that is not also an alert, or the event is recorded twice.
  *
  * Collection is gated twice: by the `SEND_CRASH_REPORTS` build flag below, and by
  * the user's own preference inside the SDK (see `setCrashReportingCollectionEnabled`),

@@ -2,7 +2,6 @@ import type Bug from './Bug';
 import type {BugList, BugId} from './Bug';
 import type Config from './Config';
 import type {AppSettings, Maintenance} from './Config';
-import type {CapturedLogs, Log} from './Console';
 import type Credentials from './Credentials';
 import type DataVisibility from './DataVisibility';
 import type DatabaseProps from './DatabaseProps';
@@ -134,7 +133,6 @@ export type {
   Bug,
   BugId,
   BugList,
-  CapturedLogs,
   Config,
   Credentials,
   DatabaseProps,
@@ -165,7 +163,6 @@ export type {
   FriendActionMetadata,
   InvitePreview,
   Locale,
-  Log,
   Login,
   Maintenance,
   Modal,

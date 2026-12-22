@@ -4,19 +4,14 @@ import type FirebaseCrashlyticsType from '@libs/Firebase/FirebaseCrashlytics';
 import type LogType from '@libs/Log';
 
 /**
- * A release bundle strips the console line and `LogCommand` never posts, so
- * Crashlytics is the only place an alert can be read from the field. These pin
- * down what crosses over: the bare message as the issue name, flat parameters
- * as custom keys, and nothing that could be a payload.
+ * A release build prints nothing, so Crashlytics is the only place an alert can
+ * be read from the field. These pin down what crosses over: the bare message as
+ * the issue name, flat parameters as custom keys, and nothing that could be a
+ * payload.
  */
 jest.mock('@libs/Firebase/FirebaseCrashlytics', () => ({
   __esModule: true,
   default: {recordNonFatal: jest.fn()},
-}));
-
-jest.mock('@libs/actions/Console', () => ({
-  addLog: jest.fn(),
-  flushAllLogsOnAppLaunch: () => Promise.resolve(),
 }));
 
 // Each load gets its own "reported once per launch" memory, like a cold start.

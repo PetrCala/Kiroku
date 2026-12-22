@@ -306,12 +306,6 @@ const ONYXKEYS = {
   /** Persisted filters for the Statistics tab navigator (range preset, custom range, drink-type subset). */
   STATISTICS_FILTERS: 'statisticsFilters',
 
-  /** Stores the logs of the app for debugging purposes */
-  LOGS: 'logs',
-
-  /** Indicates whether we should store logs or not */
-  SHOULD_STORE_LOGS: 'shouldStoreLogs',
-
   /** Admin-only: the full feedback collection, fetched on demand by SeeFeedbackScreen */
   FEEDBACK_LIST: 'feedbackList',
 
@@ -475,9 +469,7 @@ type OnyxValuesMapping = {
   [ONYXKEYS.LAST_ROUTE]: string;
   [ONYXKEYS.PENDING_FRIEND_INVITE]: OnyxTypes.PendingFriendInvite;
   [ONYXKEYS.UPDATE_REQUIRED]: boolean;
-  [ONYXKEYS.LOGS]: OnyxTypes.CapturedLogs;
   [ONYXKEYS.STATISTICS_FILTERS]: OnyxTypes.StatisticsFilters;
-  [ONYXKEYS.SHOULD_STORE_LOGS]: boolean;
   [ONYXKEYS.FEEDBACK_LIST]: OnyxTypes.FeedbackList;
   [ONYXKEYS.BUG_LIST]: OnyxTypes.BugList;
 };

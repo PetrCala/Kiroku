@@ -360,14 +360,6 @@ const CONST = {
     MAX_AGE: 150,
   },
 
-  DEBUG_CONSOLE: {
-    LEVELS: {
-      INFO: 'INFO',
-      ERROR: 'ERROR',
-      RESULT: 'RESULT',
-      DEBUG: 'DEBUG',
-    },
-  },
   DEEPLINK_BASE_URL: 'kiroku://',
 
   FRIEND_INVITE: {

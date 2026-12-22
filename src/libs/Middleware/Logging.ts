@@ -41,11 +41,6 @@ function logRequestDetails(
   request: Request,
   response?: Response | void,
 ) {
-  // Don't log about log or else we'd cause an infinite loop
-  if (request.command === 'Log') {
-    return;
-  }
-
   const logParams: Record<string, unknown> = {
     command: request.command,
     shouldUseSecure: request.shouldUseSecure,
@@ -111,12 +106,6 @@ const Logging: Middleware = (response, request) => {
           logParams,
         );
       } else if (error.message === CONST.ERROR.FAILED_TO_FETCH) {
-        // If the command that failed is Log it's possible that the next call to Log may also fail.
-        // This will lead to infinitely complex log params that can eventually crash the app.
-        if (request.command === 'Log') {
-          delete logParams.request;
-        }
-
         // Log when we get a "Failed to fetch" error. Very common if a user is offline or experiencing an unlikely scenario like
         // incorrect url, bad cors headers returned by the server, DNS lookup failure etc.
         Log.hmmm('[Network] API request error: Failed to fetch', logParams);
