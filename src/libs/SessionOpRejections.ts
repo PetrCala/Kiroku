@@ -378,7 +378,7 @@ function getRejectionUpdate(
   return {
     onyxMethod: Onyx.METHOD.MERGE,
     key: ONYXKEYS.SESSION_OP_REJECTIONS,
-    value: value as SessionOpRejectionList,
+    value,
   };
 }
 

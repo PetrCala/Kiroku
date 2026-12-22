@@ -126,12 +126,16 @@ describe('who may change a drink', () => {
   });
 
   it('leaves a deleted drink to nobody', () => {
-    const deleted = {...drink, deleted: true};
+    const deleted = entry({deleted: true});
     expect(canEditSharedEntry(shared(), deleted, KIM)).toBe(false);
     expect(canDeleteSharedEntry(shared(), deleted, HOST)).toBe(false);
     expect(canDeclineSharedEntry(shared(), deleted, KIM)).toBe(false);
     expect(
-      canClaimSharedEntry(shared(), {...tableDrink, deleted: true}, KIM),
+      canClaimSharedEntry(
+        shared(),
+        entry({target_uid: tableDrink.target_uid, deleted: true}),
+        KIM,
+      ),
     ).toBe(false);
   });
 
@@ -153,7 +157,10 @@ describe('getClaimableEntries', () => {
       entries: {
         late: {...tableDrink, ts: 3000},
         theirs: drink,
-        deleted: {...tableDrink, deleted: true},
+        deleted: entry({
+          target_uid: tableDrink.target_uid,
+          deleted: true,
+        }),
         early: {...tableDrink, ts: 2000, declined: true},
       },
     });
@@ -190,7 +197,7 @@ describe('getSharedSessionToLeave', () => {
       ongoing: true,
       shared: true,
       ...overrides,
-    } as DrinkingSession;
+    };
   }
   const key = (id: string) =>
     `${ONYXKEYS.COLLECTION.SHARED_SESSION}${id}` as const;
