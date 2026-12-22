@@ -419,7 +419,7 @@ const openSheet = () => press('session-drinks-door');
 const closeSheet = () => fireEvent.press(screen.getByLabelText('common.close'));
 const sheet = () => screen.getByTestId('session-drinks-sheet');
 // Counted rather than matched, so a failure does not print the whole tree.
-const offerCount = () => screen.queryAllByTestId('removed-drink-toast').length;
+const offerCount = () => screen.queryAllByTestId('session-undo-toast').length;
 const wait = (ms: number) => act(() => jest.advanceTimersByTime(ms));
 
 /** The one offer there is, and whether it is the sheet's */
@@ -427,7 +427,7 @@ function isOfferInSheet(): boolean {
   expect(offerCount()).toBe(1);
   return (
     !!screen.queryByTestId('session-drinks-sheet') &&
-    !!within(sheet()).queryByTestId('removed-drink-toast')
+    !!within(sheet()).queryByTestId('session-undo-toast')
   );
 }
 
@@ -460,7 +460,7 @@ describe('removing a drink from the sheet of every drink', () => {
     openSheet();
     press('swipe-session-drinks-entry-first');
 
-    press('removed-drink-undo');
+    press('session-undo');
 
     expect(DS.addSessionEntry).toHaveBeenCalledTimes(1);
     expect(DS.addSessionEntry).toHaveBeenCalledWith(
@@ -499,7 +499,7 @@ describe('removing a drink from the sheet of every drink', () => {
     press('swipe-session-drinks-entry-first');
     closeSheet();
 
-    press('removed-drink-undo');
+    press('session-undo');
 
     expect(DS.addSessionEntry).toHaveBeenCalledTimes(1);
     expect(offerCount()).toBe(0);
@@ -538,7 +538,7 @@ describe('removing a drink from the sheet of every drink', () => {
 
     expect(screen.queryByTestId('session-drinks-sheet')).toBeNull();
     expect(isOfferInSheet()).toBe(false);
-    press('removed-drink-undo');
+    press('session-undo');
     expect(DS.addSessionEntry).toHaveBeenCalledTimes(1);
   });
 
@@ -573,7 +573,7 @@ describe('removing a drink from the sheet of every drink', () => {
 
     press('swipe-session-drinks-entry-first');
     layOut();
-    press('removed-drink-undo');
+    press('session-undo');
     layOut();
     expect(mockScrollToEnd).toHaveBeenCalledTimes(1);
 
@@ -588,7 +588,7 @@ describe('removing a drink from the sheet of every drink', () => {
     openSheet();
 
     press('swipe-session-drinks-entry-fourth');
-    press('removed-drink-undo');
+    press('session-undo');
     fireEvent(screen.getByTestId('drinks-list'), 'layout');
 
     expect(mockScrollToEnd).toHaveBeenCalledTimes(1);

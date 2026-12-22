@@ -15,6 +15,9 @@ type RoundScopeSwitchProps = {
 
   /** How many people the whole table is */
   peopleCount: number;
+
+  /** Whether the screen is short, so the switch takes as little as it can */
+  isTight?: boolean;
 };
 
 /**
@@ -27,6 +30,7 @@ function RoundScopeSwitch({
   isForTable,
   onChange,
   peopleCount,
+  isTight = false,
 }: RoundScopeSwitchProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
@@ -48,7 +52,7 @@ function RoundScopeSwitch({
 
   return (
     <View
-      style={styles.roundScope}
+      style={[styles.roundScope, isTight && styles.roundScopeTight]}
       accessibilityRole={CONST.ROLE.RADIOGROUP}
       testID="session-round-scope">
       {choices.map(choice => (

@@ -18,6 +18,7 @@ import type {StyleProp, ViewStyle} from 'react-native';
 import SessionDrinkList from '@components/DrinkingSessionWindow/SessionDrinkList';
 import type {SessionDrinkListProps} from '@components/DrinkingSessionWindow/SessionDrinkList';
 import * as DS from '@userActions/DrinkingSession';
+import * as SharedSessionOps from '@userActions/SharedSessionOps';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
 import type {DrinkingSession, SharedSession} from '@src/types/onyx';
@@ -26,6 +27,10 @@ import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 jest.mock('@userActions/DrinkingSession', () => ({
   removeSessionEntry: jest.fn(),
   editSessionEntry: jest.fn(),
+}));
+jest.mock('@userActions/SharedSessionOps', () => ({
+  declineEntry: jest.fn(),
+  removeSharedEntries: jest.fn(),
 }));
 
 // The theme/style hooks reach the whole design system; the list only needs
@@ -156,18 +161,41 @@ jest.mock('@components/DrinkingSessionWindow/DrinkSheet', () => {
     default: ({
       isVisible,
       entry,
+      round,
       onRemove,
+      onRemoveRound,
+      onHandOn,
     }: {
       isVisible: boolean;
       entry?: {id: string};
+      round?: {id: string};
       onRemove: (entry: {id: string}) => void;
+      onRemoveRound: (round: {id: string}) => void;
+      onHandOn: (entry: {id: string}, kind: string) => void;
     }) =>
-      isVisible && entry ? (
-        <View testID={`sheet-${entry.id}`}>
+      isVisible && (entry ?? round) ? (
+        <View testID={`sheet-${entry?.id ?? 'none'}`}>
+          {!!round && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              testID={`sheet-remove-round-${round.id}`}
+              onPress={() => onRemoveRound(round)}
+            />
+          )}
+          <TouchableOpacity
+            accessibilityRole="button"
+            testID="sheet-decline"
+            onPress={() => entry && onHandOn(entry, 'drinkDeclined')}
+          />
+          <TouchableOpacity
+            accessibilityRole="button"
+            testID="sheet-give"
+            onPress={() => entry && onHandOn(entry, 'drinkGiven')}
+          />
           <TouchableOpacity
             accessibilityRole="button"
             testID="sheet-remove"
-            onPress={() => onRemove(entry)}
+            onPress={() => entry && onRemove(entry)}
           />
         </View>
       ) : null,
@@ -226,31 +254,31 @@ jest.mock('@components/DrinkingSessionWindow/SessionDrinksSheet', () => {
     __esModule: true,
     default: ({
       isVisible,
-      entries,
-      onDrinkPress,
-      onDrinkRemove,
+      items,
+      onItemPress,
+      onItemRemove,
       onModalHide,
     }: {
       isVisible: boolean;
-      entries: Array<{id: string}>;
-      onDrinkPress: (entry: {id: string}) => void;
-      onDrinkRemove: (entry: {id: string}) => void;
+      items: Array<{id: string}>;
+      onItemPress: (item: {id: string}) => void;
+      onItemRemove: (item: {id: string}) => void;
       onModalHide?: () => void;
     }) => (
       <View>
         {!!isVisible && (
           <View testID="drinks-sheet">
-            {entries.map(entry => (
-              <View key={entry.id}>
+            {items.map(item => (
+              <View key={item.id}>
                 <TouchableOpacity
                   accessibilityRole="button"
-                  testID={`drinks-sheet-entry-${entry.id}`}
-                  onPress={() => onDrinkPress(entry)}
+                  testID={`drinks-sheet-entry-${item.id}`}
+                  onPress={() => onItemPress(item)}
                 />
                 <TouchableOpacity
                   accessibilityRole="button"
-                  testID={`swipe-drinks-sheet-entry-${entry.id}`}
-                  onPress={() => onDrinkRemove(entry)}
+                  testID={`swipe-drinks-sheet-entry-${item.id}`}
+                  onPress={() => onItemRemove(item)}
                 />
               </View>
             ))}
@@ -304,10 +332,7 @@ beforeEach(() => {
 
 type ListProps = Omit<
   SessionDrinkListProps,
-  | 'isAllDrinksVisible'
-  | 'onAllDrinksVisibilityChange'
-  | 'removedDrink'
-  | 'onUndoRemove'
+  'isAllDrinksVisible' | 'onAllDrinksVisibilityChange' | 'undoOffer' | 'onUndo'
 >;
 
 /** The list, with the sheet's state held for it the way the screen holds it */
@@ -319,8 +344,8 @@ function List(props: ListProps) {
       {...props}
       isAllDrinksVisible={isAllDrinksVisible}
       onAllDrinksVisibilityChange={setIsAllDrinksVisible}
-      removedDrink={null}
-      onUndoRemove={jest.fn()}
+      undoOffer={null}
+      onUndo={jest.fn()}
     />
   );
 }
@@ -558,14 +583,14 @@ describe('SessionDrinkList', () => {
   });
 
   it('removes the swiped entry at once, named by its id, and reports it', () => {
-    const onDrinkRemoved = jest.fn();
+    const onUndoOffer = jest.fn();
     render(
       <List
         session={session({
           older: drinkEntry(),
           newer: drinkEntry({ts: START + 60_000}),
         })}
-        onDrinkRemoved={onDrinkRemoved}
+        onUndoOffer={onUndoOffer}
       />,
     );
 
@@ -575,20 +600,27 @@ describe('SessionDrinkList', () => {
     expect(DS.removeSessionEntry).toHaveBeenCalledTimes(1);
     expect(DS.removeSessionEntry).toHaveBeenCalledWith('-Nsession1', 'older');
     // The caller gets the whole drink, which is what an undo logs again.
-    expect(onDrinkRemoved).toHaveBeenCalledWith(
-      expect.objectContaining({id: 'older', key: 'beer', ts: START}),
+    expect(onUndoOffer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'drinkRemoved',
+        entry: expect.objectContaining({
+          id: 'older',
+          key: 'beer',
+          ts: START,
+        }) as unknown,
+      }),
     );
   });
 
   it('opens the sheet for the tapped entry, and its Remove takes that entry out', () => {
-    const onDrinkRemoved = jest.fn();
+    const onUndoOffer = jest.fn();
     render(
       <List
         session={session({
           older: drinkEntry(),
           newer: drinkEntry({ts: START + 60_000}),
         })}
-        onDrinkRemoved={onDrinkRemoved}
+        onUndoOffer={onUndoOffer}
       />,
     );
     expect(screen.queryByTestId(/^sheet-/)).toBeNull();
@@ -599,14 +631,14 @@ describe('SessionDrinkList', () => {
 
     fireEvent.press(screen.getByTestId('sheet-remove'));
     expect(DS.removeSessionEntry).toHaveBeenCalledWith('-Nsession1', 'newer');
-    expect(onDrinkRemoved).toHaveBeenCalledWith(
+    expect(onUndoOffer).toHaveBeenCalledWith(
       expect.objectContaining({id: 'newer'}),
     );
     expect(screen.queryByTestId('sheet-newer')).toBeNull();
   });
 
   it('removes a drink swiped in the whole session, and leaves that sheet open', () => {
-    const onDrinkRemoved = jest.fn();
+    const onUndoOffer = jest.fn();
     render(
       <List
         session={session({
@@ -615,7 +647,7 @@ describe('SessionDrinkList', () => {
           third: drinkEntry({ts: START + 120_000}),
           fourth: drinkEntry({ts: START + 180_000}),
         })}
-        onDrinkRemoved={onDrinkRemoved}
+        onUndoOffer={onUndoOffer}
       />,
     );
     fireEvent.press(screen.getByTestId('session-drinks-door'));
@@ -625,9 +657,9 @@ describe('SessionDrinkList', () => {
 
     expect(DS.removeSessionEntry).toHaveBeenCalledTimes(1);
     expect(DS.removeSessionEntry).toHaveBeenCalledWith('-Nsession1', 'first');
-    expect(onDrinkRemoved).toHaveBeenCalledTimes(1);
-    expect(onDrinkRemoved).toHaveBeenCalledWith(
-      expect.objectContaining({id: 'first', ts: START}),
+    expect(onUndoOffer).toHaveBeenCalledTimes(1);
+    expect(onUndoOffer).toHaveBeenCalledWith(
+      expect.objectContaining({kind: 'drinkRemoved', id: 'first'}),
     );
     expect(screen.getByTestId('drinks-sheet')).toBeTruthy();
   });
@@ -713,6 +745,123 @@ describe('SessionDrinkList', () => {
 
       fireEvent.press(screen.getByTestId('timeline-entry-mine'));
       expect(screen.getByTestId('sheet-mine')).toBeTruthy();
+    });
+
+    // A round is one tap for many people, so it is one row: Jana's, for her,
+    // the user and one who isn't here yet.
+    const ROUND = '-Nround1';
+    function roundOf(authorID: string): Record<string, SessionEntry> {
+      const inRound = {
+        ts: START + 120_000,
+        author_uid: authorID,
+        round_id: ROUND,
+      };
+      return {
+        roundMine: drinkEntry({...inRound, target_uid: UID}),
+        roundJanas: drinkEntry({...inRound, target_uid: JANA}),
+        roundFree: drinkEntry({
+          ...inRound,
+          target_uid: CONST.SHARED_SESSION.UNCLAIMED_TARGET,
+        }),
+      };
+    }
+
+    function renderRound(authorID: string, onUndoOffer = jest.fn()) {
+      const round = roundOf(authorID);
+      render(
+        <List
+          session={session({mine, roundMine: round.roundMine})}
+          sharedSession={sharedDoc({mine, janas, ...round})}
+          userID={UID}
+          onUndoOffer={onUndoOffer}
+        />,
+      );
+      return onUndoOffer;
+    }
+
+    it('shows a round as one row, with everyone it was for', () => {
+      renderRound(JANA);
+
+      const rowIds = screen
+        .getAllByTestId(/^timeline-entry-/)
+        .map(row => (row.props as {testID: string}).testID);
+      expect(rowIds).toEqual([
+        'timeline-entry-mine',
+        'timeline-entry-janas',
+        `timeline-entry-${ROUND}`,
+      ]);
+      expect(screen.getByText(/entryMultiplier:{"count":3}/)).toBeTruthy();
+      expect(
+        screen.getByTestId(`details-timeline-entry-${ROUND}`).props.children,
+      ).toBe(
+        'sharedSessionTable.roundBy:{"displayName":"Jana"} · sharedSessionTable.unclaimedCount:{"count":1}',
+      );
+    });
+
+    it("removes the user's whole round with one swipe, and offers one undo", () => {
+      const onUndoOffer = renderRound(UID);
+
+      fireEvent.press(screen.getByTestId(`swipe-timeline-entry-${ROUND}`));
+
+      expect(SharedSessionOps.removeSharedEntries).toHaveBeenCalledTimes(1);
+      expect(SharedSessionOps.removeSharedEntries).toHaveBeenCalledWith(
+        '-Nsession1',
+        ['roundMine', 'roundJanas', 'roundFree'],
+      );
+      expect(DS.removeSessionEntry).not.toHaveBeenCalled();
+      expect(onUndoOffer).toHaveBeenCalledTimes(1);
+      expect(onUndoOffer).toHaveBeenCalledWith(
+        expect.objectContaining({kind: 'roundRemoved', id: ROUND}),
+      );
+    });
+
+    it("keeps someone else's round from being swiped away, and opens the user's drink in it", () => {
+      const onUndoOffer = renderRound(JANA);
+      expect(screen.queryByTestId(`swipe-timeline-entry-${ROUND}`)).toBeNull();
+
+      fireEvent.press(screen.getByTestId(`timeline-entry-${ROUND}`));
+      fireEvent.press(screen.getByTestId('sheet-decline'));
+
+      expect(SharedSessionOps.declineEntry).toHaveBeenCalledWith(
+        '-Nsession1',
+        'roundMine',
+      );
+      expect(onUndoOffer).toHaveBeenCalledWith(
+        expect.objectContaining({kind: 'drinkDeclined', id: 'roundMine'}),
+      );
+      expect(screen.queryByTestId('sheet-roundMine')).toBeNull();
+    });
+
+    it('declines a drink someone else logged when it is swiped, and never deletes it', () => {
+      const forMe = drinkEntry({author_uid: JANA});
+      render(
+        <List
+          session={session({forMe})}
+          sharedSession={sharedDoc({forMe, janas})}
+          userID={UID}
+        />,
+      );
+      fireEvent.press(screen.getByTestId('swipe-timeline-entry-forMe'));
+
+      expect(SharedSessionOps.declineEntry).toHaveBeenCalledWith(
+        '-Nsession1',
+        'forMe',
+      );
+      expect(DS.removeSessionEntry).not.toHaveBeenCalled();
+    });
+
+    it('gives a drink of the user to the table', () => {
+      const onUndoOffer = renderRound(JANA);
+      fireEvent.press(screen.getByTestId('timeline-entry-mine'));
+      fireEvent.press(screen.getByTestId('sheet-give'));
+
+      expect(SharedSessionOps.declineEntry).toHaveBeenCalledWith(
+        '-Nsession1',
+        'mine',
+      );
+      expect(onUndoOffer).toHaveBeenCalledWith(
+        expect.objectContaining({kind: 'drinkGiven', id: 'mine'}),
+      );
     });
 
     it('is the user’s own list until the device holds the shared session', () => {

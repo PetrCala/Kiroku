@@ -151,7 +151,10 @@ function SessionDrinkList({
     if (!session.id) {
       return;
     }
-    SharedSessionOps.removeRound(session.id, round.id);
+    SharedSessionOps.removeSharedEntries(
+      session.id,
+      round.entries.map(entry => entry.id),
+    );
     onUndoOffer?.({kind: 'roundRemoved', id: round.id, round});
   };
 
@@ -228,8 +231,8 @@ function SessionDrinkList({
               key={item.id}
               item={item}
               timezone={timezone}
-              onPress={() => setSheet({itemId: item.id, isVisible: true})}
-              onRemove={removeItem}
+              onItemPress={() => setSheet({itemId: item.id, isVisible: true})}
+              onItemRemove={removeItem}
               highlightedEntryId={highlightedEntryId}
               sharedSession={sharedSession}
               userID={userID}
