@@ -1747,7 +1747,48 @@ export default {
     },
   },
   // Rounds and unclaimed drinks (W6b). Filled by the table pieces.
-  sharedSessionTable: {},
+  sharedSessionTable: {
+    // Logging a round: the button beside Add, or the switch above it.
+    round: 'Round',
+    roundButtonLabel: ({drink, count}: DrinkWithCountParams) =>
+      `Round for ${count}: ${drink}`,
+    justMe: 'Just me',
+    wholeTable: ({count}: EntryCountParams) => `Whole table (${count})`,
+    addForCount: ({drink, count}: DrinkWithCountParams) =>
+      `Add ${drink} for ${count}`,
+    // The step for people who haven't joined, and the sheet it opens.
+    roundSheetTitle: ({drink}: DrinkNameParams) => `${drink} for everyone`,
+    atTheTable: ({count}: EntryCountParams) => `At the table (${count})`,
+    notHereYet: 'Not here yet',
+    notHereYetLabel: ({count}: EntryCountParams) =>
+      `People not here yet: ${count}`,
+    oneFewer: 'One fewer',
+    oneMore: 'One more',
+    notHereYetNote:
+      'Their drinks wait in the session until they join and pick theirs.',
+    logRoundFor: ({count}: EntryCountParams) => `Log a round for ${count}`,
+    // A round in the list and in its sheet.
+    yourRound: 'Your round',
+    roundBy: ({displayName}: InviteDisplayNameParams) =>
+      `Round by ${displayName}`,
+    unclaimedCount: ({count}: EntryCountParams) => `${count} unclaimed`,
+    ownDrinkNote: 'Changes below are only for your drink.',
+    removeRound: 'Remove round',
+    removeMyDrink: 'Remove mine',
+    // One drink someone else logged for the user, or one for someone else.
+    loggedBy: ({displayName}: InviteDisplayNameParams) =>
+      `Logged by ${displayName}`,
+    notMine: 'Not mine',
+    giveToTable: 'Give to the table',
+    giveToTableNote:
+      "For someone who isn't here yet. They can claim it once they join.",
+    // Said for a few seconds, next to "Undo".
+    roundAdded: ({drink, count}: DrinkWithCountParams) =>
+      `${drink} for ${count} added`,
+    roundRemoved: 'Round removed',
+    drinkDeclined: ({drink}: DrinkNameParams) => `${drink} handed back`,
+    drinkGiven: ({drink}: DrinkNameParams) => `${drink} given to the table`,
+  },
   // Leaving, members and the host's controls (W6b).
   sharedSessionAdmin: {
     // On the button in the header, where the host has "End session".
@@ -1914,6 +1955,15 @@ export default {
       showNow: 'Show the card now',
       makeEligible: 'Make eligible (then close a session summary)',
       reset: 'Reset card state',
+    },
+    roundVariants: {
+      title: 'Rounds in shared sessions',
+      roundControl: 'Logging a round',
+      button: 'Round button',
+      scope: 'Me / table switch',
+      absentDrinks: "Someone who isn't here yet",
+      step: 'Step on Round',
+      give: 'Give to the table',
     },
     environmentLabel: 'Environment',
     howToOpen:

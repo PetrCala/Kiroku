@@ -9,6 +9,7 @@ import ScrollView from '@components/ScrollView';
 import Text from '@components/Text';
 import TimeOfDayInput from '@components/TimeOfDayInput';
 import useLocalize from '@hooks/useLocalize';
+import useRoundVariants from '@hooks/useRoundVariants';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -24,9 +25,14 @@ import {
 } from '@libs/SessionCapture';
 import {getEntryServing, isSameServing} from '@libs/SessionEntries';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
+import {isLoggedByOther} from '@libs/SessionRounds';
+import type {SessionRound} from '@libs/SessionRounds';
 import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
-import type {DrinkingSession} from '@src/types/onyx';
+import type {DrinkingSession, SharedSession} from '@src/types/onyx';
+import type {UserID} from '@src/types/onyx/OnyxCommon';
+import GiveToTableButton from './GiveToTableButton';
+import RoundSection, {LoggedByLine} from './RoundSection';
 
 const TITLE_ICON_SIZE = 22;
 /** The sheet never covers more of the screen than this share of its height. */
@@ -40,17 +46,40 @@ type DrinkSheetProps = {
   isVisible: boolean;
 
   /** The drink the sheet is about. It reads the live entry, so a change made
-   *  here shows in the sheet the moment it lands. */
+   *  here shows in the sheet the moment it lands. Of a round it is the user's
+   *  own drink, and absent when they have none in it. */
   entry: SessionEntryWithId | undefined;
+
+  /** The round the sheet was opened for, when it was a round */
+  round?: SessionRound;
 
   /** The session the drink belongs to */
   session: DrinkingSession;
+
+  /** The whole shared session, when the session is shared */
+  sharedSession?: SharedSession;
+
+  /** The signed-in user */
+  userID?: UserID;
 
   /** Close the sheet */
   onClose: () => void;
 
   /** Remove the drink. The caller closes the sheet and offers the undo. */
   onRemove: (entry: SessionEntryWithId) => void;
+
+  /** Remove the whole round, for everyone. The caller does the same. */
+  onRemoveRound?: (round: SessionRound) => void;
+
+  /**
+   * Leave the drink in the session as nobody's: it isn't the user's
+   * (`drinkDeclined`), or it was for someone who isn't here yet
+   * (`drinkGiven`). The caller closes the sheet and offers the undo.
+   */
+  onHandOn?: (
+    entry: SessionEntryWithId,
+    kind: 'drinkDeclined' | 'drinkGiven',
+  ) => void;
 };
 
 /**
@@ -66,19 +95,30 @@ type DrinkSheetProps = {
  * entered after the fact that moment is days later and says nothing, so the
  * time of day is typed instead. A typed time is held until the sheet closes:
  * "2" on the way to "21" is not a time anyone meant to save.
+ *
+ * Opened for a round, the sheet first says who logged it and who it was for;
+ * the rest is the user's own drink in it. A drink someone else logged for them
+ * has "Not mine" where "Remove drink" is: it leaves their drinks and stays in
+ * the session for whoever had it.
  */
 function DrinkSheet({
   isVisible,
   entry,
+  round,
   session,
+  sharedSession,
+  userID,
   onClose,
   onRemove,
+  onRemoveRound,
+  onHandOn,
 }: DrinkSheetProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
   const {windowHeight} = useWindowDimensions();
+  const {absentDrinks} = useRoundVariants();
   // The time typed for one drink, until the sheet closes.
   const [typedTime, setTypedTime] = useState<{
     entryId: string;
@@ -98,9 +138,47 @@ function DrinkSheet({
     onClose();
   };
 
-  const renderContent = (drink: SessionEntryWithId) => {
-    const drinkName = translate(findDrinkNameTranslationKey(drink.key));
+  // What the title names: the user's own drink, or the round without them.
+  const titleDrink = entry ?? round?.drink;
+  const isDeclinable =
+    isLive && !!entry && isLoggedByOther(entry, sharedSession, userID);
+
+  const renderTitle = (drink: SessionEntryWithId) => {
     const icon = DrinkData.find(item => item.key === drink.key)?.icon;
+    return (
+      <View
+        style={[
+          styles.flexRow,
+          styles.alignItemsCenter,
+          styles.gap2,
+          styles.ph4,
+        ]}>
+        {!!icon && (
+          <Icon
+            src={icon}
+            width={TITLE_ICON_SIZE}
+            height={TITLE_ICON_SIZE}
+            fill={theme.text}
+          />
+        )}
+        <Text style={[styles.textHeadline, styles.flexShrink1]}>
+          {translate(findDrinkNameTranslationKey(drink.key))}
+        </Text>
+        <Text style={[styles.mutedTextLabel, styles.flex1]}>
+          {DateUtils.getLocalizedTime(draftTs ?? drink.ts, timezone)}
+        </Text>
+        <PressableWithFeedback
+          accessibilityLabel={translate('common.close')}
+          accessibilityRole={CONST.ROLE.BUTTON}
+          onPress={close}
+          style={styles.p2}>
+          <Icon src={KirokuIcons.Close} fill={theme.icon} />
+        </PressableWithFeedback>
+      </View>
+    );
+  };
+
+  const renderDrinkDetails = (drink: SessionEntryWithId) => {
     const currentServing = getEntryServing(drink);
     const minutesBeforeLogged = getMinutesBeforeLogged(drink);
     const countChoices = COUNT_CHOICES.includes(drink.count)
@@ -120,51 +198,69 @@ function DrinkSheet({
 
     return (
       <>
-        <View
-          style={[
-            styles.flexRow,
-            styles.alignItemsCenter,
-            styles.gap2,
-            styles.ph4,
-          ]}>
-          {!!icon && (
-            <Icon
-              src={icon}
-              width={TITLE_ICON_SIZE}
-              height={TITLE_ICON_SIZE}
-              fill={theme.text}
-            />
-          )}
-          <Text style={[styles.textHeadline, styles.flexShrink1]}>
-            {drinkName}
-          </Text>
-          <Text style={[styles.mutedTextLabel, styles.flex1]}>
-            {DateUtils.getLocalizedTime(draftTs ?? drink.ts, timezone)}
-          </Text>
-          <PressableWithFeedback
-            accessibilityLabel={translate('common.close')}
-            accessibilityRole={CONST.ROLE.BUTTON}
-            onPress={close}
-            style={styles.p2}>
-            <Icon src={KirokuIcons.Close} fill={theme.icon} />
-          </PressableWithFeedback>
+        <Text style={styles.captureSheetLabel}>
+          {translate('liveSessionScreen.servingLabel')}
+        </Text>
+        <View style={styles.captureChipRow}>
+          {getServingChoices(drink).map((serving, index) => {
+            const isSelected =
+              !!currentServing && isSameServing(serving, currentServing);
+            const params = getServingLabelParams(serving);
+            return (
+              <PressableWithFeedback
+                key={`${serving.ml}-${serving.abv}`}
+                accessibilityLabel={translate(
+                  'liveSessionScreen.serving',
+                  params,
+                )}
+                accessibilityRole={CONST.ROLE.BUTTON}
+                accessibilityState={{selected: isSelected}}
+                onPress={() => {
+                  if (isSelected) {
+                    return;
+                  }
+                  DS.editSessionEntry(session.id, drink.id, {
+                    volume_ml: serving.ml,
+                    abv: serving.abv,
+                  });
+                }}
+                wrapperStyle={styles.captureChipWrapper}
+                style={[
+                  styles.captureChip,
+                  isSelected && styles.captureChipSelected,
+                ]}
+                testID={`drink-sheet-serving-${index}`}>
+                <Text
+                  style={[
+                    styles.captureChipText,
+                    isSelected && styles.captureChipTextSelected,
+                  ]}
+                  numberOfLines={1}>
+                  {translate('liveSessionScreen.servingVolume', params)}
+                </Text>
+                <Text
+                  style={[
+                    styles.captureChipDetail,
+                    isSelected && styles.captureChipTextSelected,
+                  ]}
+                  numberOfLines={1}>
+                  {translate('liveSessionScreen.servingStrength', params)}
+                </Text>
+              </PressableWithFeedback>
+            );
+          })}
         </View>
-        <ScrollView contentContainerStyle={styles.ph4}>
-          <Text style={styles.captureSheetLabel}>
-            {translate('liveSessionScreen.servingLabel')}
-          </Text>
+        <Text style={styles.captureSheetLabel}>
+          {translate('liveSessionScreen.whenLabel')}
+        </Text>
+        {isLive ? (
           <View style={styles.captureChipRow}>
-            {getServingChoices(drink).map((serving, index) => {
-              const isSelected =
-                !!currentServing && isSameServing(serving, currentServing);
-              const params = getServingLabelParams(serving);
+            {CONST.SESSION.RETRO_ADD_OFFSETS_MINUTES.map((minutes, index) => {
+              const isSelected = minutes === minutesBeforeLogged;
               return (
                 <PressableWithFeedback
-                  key={`${serving.ml}-${serving.abv}`}
-                  accessibilityLabel={translate(
-                    'liveSessionScreen.serving',
-                    params,
-                  )}
+                  key={minutes}
+                  accessibilityLabel={offsetLabel(minutes)}
                   accessibilityRole={CONST.ROLE.BUTTON}
                   accessibilityState={{selected: isSelected}}
                   onPress={() => {
@@ -172,8 +268,7 @@ function DrinkSheet({
                       return;
                     }
                     DS.editSessionEntry(session.id, drink.id, {
-                      volume_ml: serving.ml,
-                      abv: serving.abv,
+                      ts: getTimeBeforeLogged(drink, minutes),
                     });
                   }}
                   wrapperStyle={styles.captureChipWrapper}
@@ -181,132 +276,118 @@ function DrinkSheet({
                     styles.captureChip,
                     isSelected && styles.captureChipSelected,
                   ]}
-                  testID={`drink-sheet-serving-${index}`}>
+                  testID={`drink-sheet-when-${index}`}>
                   <Text
                     style={[
                       styles.captureChipText,
                       isSelected && styles.captureChipTextSelected,
                     ]}
-                    numberOfLines={1}>
-                    {translate('liveSessionScreen.servingVolume', params)}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.captureChipDetail,
-                      isSelected && styles.captureChipTextSelected,
-                    ]}
-                    numberOfLines={1}>
-                    {translate('liveSessionScreen.servingStrength', params)}
+                    numberOfLines={2}>
+                    {offsetLabel(minutes)}
                   </Text>
                 </PressableWithFeedback>
               );
             })}
           </View>
-          <Text style={styles.captureSheetLabel}>
-            {translate('liveSessionScreen.whenLabel')}
-          </Text>
-          {isLive ? (
-            <View style={styles.captureChipRow}>
-              {CONST.SESSION.RETRO_ADD_OFFSETS_MINUTES.map((minutes, index) => {
-                const isSelected = minutes === minutesBeforeLogged;
-                return (
-                  <PressableWithFeedback
-                    key={minutes}
-                    accessibilityLabel={offsetLabel(minutes)}
-                    accessibilityRole={CONST.ROLE.BUTTON}
-                    accessibilityState={{selected: isSelected}}
-                    onPress={() => {
-                      if (isSelected) {
-                        return;
-                      }
-                      DS.editSessionEntry(session.id, drink.id, {
-                        ts: getTimeBeforeLogged(drink, minutes),
-                      });
-                    }}
-                    wrapperStyle={styles.captureChipWrapper}
-                    style={[
-                      styles.captureChip,
-                      isSelected && styles.captureChipSelected,
-                    ]}
-                    testID={`drink-sheet-when-${index}`}>
-                    <Text
-                      style={[
-                        styles.captureChipText,
-                        isSelected && styles.captureChipTextSelected,
-                      ]}
-                      numberOfLines={2}>
-                      {offsetLabel(minutes)}
-                    </Text>
-                  </PressableWithFeedback>
-                );
-              })}
-            </View>
-          ) : (
-            <TimeOfDayInput
-              value={draftTs ?? drink.ts}
-              timezone={timezone}
-              onChange={ts => setTypedTime({entryId: drink.id, ts})}
-              testIDPrefix="drink-sheet-time"
-            />
-          )}
-          <Text style={styles.captureSheetLabel}>
-            {translate('liveSessionScreen.countLabel')}
-          </Text>
-          <View style={styles.captureChipRow}>
-            {countChoices.map(count => {
-              const isSelected = count === drink.count;
-              return (
-                <PressableWithFeedback
-                  key={count}
-                  accessibilityLabel={String(count)}
-                  accessibilityRole={CONST.ROLE.BUTTON}
-                  accessibilityState={{selected: isSelected}}
-                  onPress={() => {
-                    if (isSelected) {
-                      return;
-                    }
-                    DS.editSessionEntry(session.id, drink.id, {count});
-                  }}
-                  wrapperStyle={styles.captureChipWrapper}
+        ) : (
+          <TimeOfDayInput
+            value={draftTs ?? drink.ts}
+            timezone={timezone}
+            onChange={ts => setTypedTime({entryId: drink.id, ts})}
+            testIDPrefix="drink-sheet-time"
+          />
+        )}
+        <Text style={styles.captureSheetLabel}>
+          {translate('liveSessionScreen.countLabel')}
+        </Text>
+        <View style={styles.captureChipRow}>
+          {countChoices.map(count => {
+            const isSelected = count === drink.count;
+            return (
+              <PressableWithFeedback
+                key={count}
+                accessibilityLabel={String(count)}
+                accessibilityRole={CONST.ROLE.BUTTON}
+                accessibilityState={{selected: isSelected}}
+                onPress={() => {
+                  if (isSelected) {
+                    return;
+                  }
+                  DS.editSessionEntry(session.id, drink.id, {count});
+                }}
+                wrapperStyle={styles.captureChipWrapper}
+                style={[
+                  styles.captureChip,
+                  isSelected && styles.captureChipSelected,
+                ]}
+                testID={`drink-sheet-count-${count}`}>
+                <Text
                   style={[
-                    styles.captureChip,
-                    isSelected && styles.captureChipSelected,
-                  ]}
-                  testID={`drink-sheet-count-${count}`}>
-                  <Text
-                    style={[
-                      styles.captureChipText,
-                      isSelected && styles.captureChipTextSelected,
-                    ]}>
-                    {count}
-                  </Text>
-                </PressableWithFeedback>
-              );
-            })}
-          </View>
-          <View style={[styles.flexRow, styles.gap2, styles.mt4]}>
-            <Button
-              large
-              style={styles.flex1}
-              text={translate('liveSessionScreen.removeDrink')}
-              textStyles={styles.textDanger}
-              onPress={() => {
-                setTypedTime(null);
-                onRemove(drink);
-              }}
-              testID="drink-sheet-remove"
-            />
-            <Button
-              large
-              success
-              style={styles.flex1}
-              text={translate('common.done')}
-              onPress={close}
-              testID="drink-sheet-done"
-            />
-          </View>
-        </ScrollView>
+                    styles.captureChipText,
+                    isSelected && styles.captureChipTextSelected,
+                  ]}>
+                  {count}
+                </Text>
+              </PressableWithFeedback>
+            );
+          })}
+        </View>
       </>
+    );
+  };
+
+  const renderActions = () => {
+    if (!entry) {
+      return (
+        <Button
+          large
+          success
+          style={styles.mt4}
+          text={translate('common.done')}
+          onPress={close}
+          testID="drink-sheet-done"
+        />
+      );
+    }
+    return (
+      <View style={[styles.flexRow, styles.gap2, styles.mt4]}>
+        {isDeclinable ? (
+          <Button
+            large
+            style={styles.flex1}
+            text={translate('sharedSessionTable.notMine')}
+            onPress={() => {
+              setTypedTime(null);
+              onHandOn?.(entry, 'drinkDeclined');
+            }}
+            testID="drink-sheet-decline"
+          />
+        ) : (
+          <Button
+            large
+            style={styles.flex1}
+            text={translate(
+              round
+                ? 'sharedSessionTable.removeMyDrink'
+                : 'liveSessionScreen.removeDrink',
+            )}
+            textStyles={styles.textDanger}
+            onPress={() => {
+              setTypedTime(null);
+              onRemove(entry);
+            }}
+            testID="drink-sheet-remove"
+          />
+        )}
+        <Button
+          large
+          success
+          style={styles.flex1}
+          text={translate('common.done')}
+          onPress={close}
+          testID="drink-sheet-done"
+        />
+      </View>
     );
   };
 
@@ -323,7 +404,33 @@ function DrinkSheet({
           StyleUtils.getMaximumHeight(windowHeight * MAX_HEIGHT_RATIO),
         ]}
         testID="drink-sheet">
-        {!!entry && renderContent(entry)}
+        {!!titleDrink && renderTitle(titleDrink)}
+        <ScrollView contentContainerStyle={styles.ph4}>
+          {!!round && (
+            <RoundSection
+              round={round}
+              sharedSession={sharedSession}
+              userID={userID}
+              onRemove={isLive ? onRemoveRound : undefined}
+            />
+          )}
+          {!round && isDeclinable && (
+            <LoggedByLine entry={entry} sharedSession={sharedSession} />
+          )}
+          {!!entry && renderDrinkDetails(entry)}
+          {!!entry && isLive && absentDrinks === 'give' && (
+            <GiveToTableButton
+              entry={entry}
+              sharedSession={sharedSession}
+              userID={userID}
+              onPress={() => {
+                setTypedTime(null);
+                onHandOn?.(entry, 'drinkGiven');
+              }}
+            />
+          )}
+          {renderActions()}
+        </ScrollView>
       </View>
     </Modal>
   );

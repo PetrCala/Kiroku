@@ -1563,6 +1563,102 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.success,
     },
 
+    // The add button, and in a shared session the round control beside it.
+    // The gap is wide enough that a thumb on one doesn't reach the other.
+    addDrinkRow: {
+      flexDirection: 'row',
+      alignItems: 'stretch',
+      gap: 12,
+    },
+
+    // Round, and the "not here yet" step that continues it: one control in
+    // two parts, on the quiet fill, so Add stays the panel's one bright
+    // button.
+    roundControl: {
+      flexDirection: 'row',
+      gap: 2,
+    },
+
+    roundButton: {
+      height: 66,
+      minWidth: 78,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 2,
+      paddingHorizontal: 12,
+      borderRadius: 18,
+      backgroundColor: theme.buttonDefaultBG,
+    },
+
+    roundButtonWithStep: {
+      borderTopRightRadius: 6,
+      borderBottomRightRadius: 6,
+    },
+
+    roundButtonText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeNormal,
+      color: theme.text,
+    },
+
+    roundButtonPeople: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+
+    roundButtonCount: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeNormal,
+      color: theme.text,
+      fontVariant: ['tabular-nums'],
+    },
+
+    absentStepAttached: {
+      width: 44,
+      height: 66,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 18,
+      borderTopLeftRadius: 6,
+      borderBottomLeftRadius: 6,
+      backgroundColor: theme.buttonDefaultBG,
+    },
+
+    // The same step beside the "just me / whole table" switch.
+    absentStepStandalone: {
+      width: 46,
+      height: 46,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 14,
+      backgroundColor: theme.cardBG,
+    },
+
+    // The "just me / whole table" switch, drawn as the screen's tabs are.
+    roundScopeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+
+    roundScope: {
+      flex: 1,
+      flexDirection: 'row',
+      gap: 4,
+      padding: 4,
+      borderRadius: 14,
+      backgroundColor: theme.cardBG,
+    },
+
+    roundScopeChoice: {
+      height: 38,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 6,
+      borderRadius: 10,
+    },
+
     addDrinkButtonText: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       flexShrink: 1,
@@ -1682,6 +1778,70 @@ const staticStyles = (theme: ThemeColors) =>
       height: variables.avatarSizeSubscript,
       width: variables.avatarSizeSubscript,
       borderRadius: variables.avatarSizeSubscript / 2,
+    },
+
+    // The faces of a round overlap, so three of them take the room of two.
+    sessionRoundFaceOverlap: {
+      marginLeft: -6,
+    },
+
+    // Who a round was for, in the drink's sheet: a small pill per person.
+    roundPeople: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 6,
+    },
+
+    roundPerson: {
+      maxWidth: '100%',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingVertical: 5,
+      paddingLeft: 6,
+      paddingRight: 10,
+      borderRadius: 16,
+      backgroundColor: theme.hoverComponentBG,
+    },
+
+    // A drink nobody has claimed: the pill's outline, waiting for a face.
+    roundPersonUnclaimed: {
+      paddingLeft: 10,
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: theme.textSupporting,
+      backgroundColor: theme.transparent,
+    },
+
+    roundPersonName: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      flexShrink: 1,
+      fontSize: variables.fontSizeLabel,
+      lineHeight: variables.fontSizeNormalHeight,
+      color: theme.text,
+    },
+
+    roundSectionHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+
+    roundSectionAction: {
+      minHeight: 40,
+      justifyContent: 'center',
+      paddingHorizontal: 10,
+    },
+
+    // A line under a control of a shared session's drink, saying what it does.
+    sharedDrinkNote: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE,
+      marginTop: 8,
+      marginHorizontal: 2,
+      fontSize: variables.fontSizeLabel,
+      lineHeight: 18,
+      color: theme.textSupporting,
     },
 
     sessionDrinkRow: {

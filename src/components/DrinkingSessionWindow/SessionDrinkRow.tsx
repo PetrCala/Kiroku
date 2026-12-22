@@ -44,6 +44,9 @@ type SessionDrinkRowProps = {
    */
   onRemove?: () => void;
 
+  /** What swiping the row away does, when it isn't removing the drink */
+  removeLabel?: string;
+
   /** Whether to draw attention to the row as it appears (a drink just added) */
   shouldFlash?: boolean;
 
@@ -113,6 +116,7 @@ function SessionDrinkRow({
   timezone,
   onPress,
   onRemove,
+  removeLabel,
   shouldFlash = false,
   testID,
   owner,
@@ -225,7 +229,7 @@ function SessionDrinkRow({
   return (
     <SwipeToRemoveRow
       accessibilityLabel={accessibilityLabel}
-      removeLabel={translate('common.remove')}
+      removeLabel={removeLabel ?? translate('common.remove')}
       onPress={onPress}
       onRemove={onRemove}
       shouldFlash={shouldFlash}

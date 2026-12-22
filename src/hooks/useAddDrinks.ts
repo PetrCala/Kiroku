@@ -1,10 +1,10 @@
 import * as DS from '@userActions/DrinkingSession';
-import * as SessionLocations from '@userActions/SessionLocations';
 import type {AddEntryOverrides} from '@libs/DrinkingSessionUtils';
 import {isSchemaV2Session} from '@libs/SessionEntries';
 import CONST from '@src/CONST';
 import type {DrinkingSession, DrinkKey} from '@src/types/onyx';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
+import useCaptureDrinkLocation from './useCaptureDrinkLocation';
 import useCurrentUserPreferences from './useCurrentUserPreferences';
 
 /** What one add produced, when it produced anything. */
@@ -37,6 +37,7 @@ type AddDrinks = (
  */
 function useAddDrinks(session: DrinkingSession | undefined): AddDrinks {
   const preferences = useCurrentUserPreferences();
+  const captureLocation = useCaptureDrinkLocation(session);
 
   return (drinkKey, amount, overrides) => {
     const added = isSchemaV2Session(session)
@@ -56,18 +57,8 @@ function useAddDrinks(session: DrinkingSession | undefined): AddDrinks {
           ),
         );
 
-    if (
-      added !== undefined &&
-      session?.ongoing === true &&
-      session.id &&
-      preferences?.track_location_during_sessions === true
-    ) {
-      // Fire-and-forget: capture must never block the drink-add UX.
-      // captureForTimestamp swallows its own errors internally; the .catch
-      // is a belt-and-suspenders no-op to satisfy no-floating-promises.
-      SessionLocations.captureForTimestamp(session.id, added.ts).catch(
-        () => {},
-      );
+    if (added !== undefined) {
+      captureLocation(added.ts);
     }
     return added;
   };
