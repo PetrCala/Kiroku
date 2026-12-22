@@ -7,6 +7,7 @@ import Navigation from '@libs/Navigation/Navigation';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import {getClaimableEntries} from '@libs/SharedSessionRights';
 import * as DrinkingSession from '@userActions/DrinkingSession';
+import * as DrinkRemoval from '@userActions/DrinkRemoval';
 import {
   fetchSessionJoinCode,
   getSharedSessionErrorKind,
@@ -133,6 +134,7 @@ async function settleOwnSessionWrites(
 async function settleSessionToLeave(
   sessionId: DrinkingSessionId,
 ): Promise<void> {
+  DrinkRemoval.sendHeldDrinkRemoval();
   if (!(await settleOwnSessionWrites(sessionId))) {
     throw new OwnSessionStillSavingError();
   }

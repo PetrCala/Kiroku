@@ -16,6 +16,8 @@ import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import * as DS from '@userActions/DrinkingSession';
+import * as DrinkRemoval from '@userActions/DrinkRemoval';
+import {leaveSession} from '@userActions/SessionLeave';
 import {
   getJoinErrorKind,
   joinAndOpenSharedSession,
@@ -292,6 +294,25 @@ async function backOnline(): Promise<void> {
   await Onyx.merge(ONYXKEYS.NETWORK, {isOffline: false});
 }
 
+/** A drink the user has just removed, with the undo for it still open. */
+async function holdRemoval(shared = sharedSession(SAM)): Promise<void> {
+  const mine = {
+    ts: START,
+    key: 'beer',
+    count: 1,
+    author_uid: ME,
+    target_uid: ME,
+    created_at: START,
+  } as SessionEntry;
+  await Onyx.set(sharedKey(OLD), {
+    ...shared,
+    entries: {mine},
+  });
+  await settle();
+  DrinkRemoval.holdDrinkRemoval(OLD, 'mine', ['mine']);
+  await settle();
+}
+
 const join = () =>
   joinAndOpenSharedSession({code: 'ABC234'}, {leaveSessionId: OLD});
 
@@ -303,6 +324,7 @@ beforeEach(async () => {
   mockXhr.mockReset();
   answer({[JOIN_SHARED_SESSION]: JOIN_ANSWER});
   SequentialQueue.resetQueue();
+  DrinkRemoval.forgetHeldDrinkRemoval();
   DSUtils.clearOngoingSessionCache();
   await Onyx.clear();
   await Onyx.multiSet({
@@ -372,6 +394,17 @@ describe('joining while in another live shared session', () => {
     await backOnline();
     await join();
     expect(sent()).toEqual([OP.LEAVE, JOIN_SHARED_SESSION]);
+  });
+
+  it('sends a removal that still waits for its undo before the join', async () => {
+    await holdRemoval();
+    expect(sent()).toEqual([]);
+    await join();
+    expect(sent()).toEqual([OP.DELETE_ENTRY, JOIN_SHARED_SESSION]);
+    expect(sentData(WRITE_COMMANDS.SESSION_OP)).toMatchObject({
+      sessionId: OLD,
+      payload: {entryId: 'mine'},
+    });
   });
 
   it('changes nothing about it when the join is refused', async () => {
@@ -545,5 +578,29 @@ describe('sharing a solo session while in another live shared session', () => {
     expect(getJoinErrorKind(codeError)).toBe('still_saving');
     expect(getJoinErrorKind(inviteError)).toBe('still_saving');
     expect(sent()).toEqual([]);
+  });
+});
+
+describe('leaving with a removal that still waits for its undo', () => {
+  it('sends the removal before the leave', async () => {
+    await holdRemoval();
+    leaveSession(OLD);
+    await settle();
+    expect(sent()).toEqual([OP.DELETE_ENTRY, OP.LEAVE]);
+  });
+
+  it('sends it before the host hands the session on', async () => {
+    const {members, ...hosted} = sharedSession(SAM);
+    await holdRemoval({
+      ...hosted,
+      admin_uid: ME,
+      members: {
+        [ME]: {...members[ME], role: 'admin'},
+        [SAM]: {...members[SAM], role: 'member'},
+      },
+    });
+    leaveSession(OLD, SAM);
+    await settle();
+    expect(sent()).toEqual([OP.DELETE_ENTRY, OP.TRANSFER_ADMIN, OP.LEAVE]);
   });
 });
