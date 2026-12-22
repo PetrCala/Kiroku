@@ -41,8 +41,8 @@ function RoundPeople({
   const nameOf = (memberID: UserID) =>
     memberID === userID
       ? translate('sharedSessionLive.drinkOwner.you')
-      : getMemberName(sharedSession, memberID) ??
-        translate('sharedSessionLive.drinkOwner.someone');
+      : (getMemberName(sharedSession, memberID) ??
+        translate('sharedSessionLive.drinkOwner.someone'));
 
   return (
     <View style={styles.roundPeople} testID="round-people">
