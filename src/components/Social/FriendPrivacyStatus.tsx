@@ -58,7 +58,8 @@ function FriendPrivacyStatus({friendId}: FriendPrivacyStatusProps) {
         ? 'profileScreen.hideFromFriendPending'
         : 'profileScreen.showToFriendPending',
     );
-  } else if (isHidden) {
+  } else if (isHidden && !hideState?.pendingAction) {
+    // Only once the server has accepted it.
     message = translate('profileScreen.hiddenFromFriend');
   }
 

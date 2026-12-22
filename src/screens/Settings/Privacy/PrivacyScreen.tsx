@@ -202,7 +202,13 @@ function PrivacyScreen() {
   };
 
   // "Your location history has been cleared." is for this visit only.
-  useEffect(() => () => SessionLocations.forgetPurgeConfirmation(), []);
+  // Forgotten on the way in too: the answer can arrive after the screen is left.
+  useEffect(() => {
+    SessionLocations.forgetPurgeConfirmation();
+    return () => {
+      SessionLocations.forgetPurgeConfirmation();
+    };
+  }, []);
 
   // Match PreferencesScreen: the system back press goes back through the
   // app's navigation stack rather than the OS default.

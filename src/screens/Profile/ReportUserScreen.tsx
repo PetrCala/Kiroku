@@ -277,7 +277,11 @@ function ReportUserScreen({route}: ReportUserScreenProps) {
         <ErrorMessageRow
           errors={report?.errors}
           errorRowStyles={styles.mt5}
-          onClose={() => Report.clearReportError(userID)}
+          onClose={() => {
+            // Dismissing the error ends this attempt, so the form works again.
+            setIsSubmitted(false);
+            Report.clearReportError(userID);
+          }}
         />
         <Button
           success

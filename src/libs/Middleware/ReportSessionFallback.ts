@@ -8,12 +8,12 @@ import type Middleware from './types';
 /**
  * Keeps a session report from being lost when its session is gone.
  *
- * A report is fire-and-forget: the screen says "Report received" as soon as it
- * is queued. If the reported session can no longer be found by the time the
- * report is sent (its owner deleted it, say), the server answers 404 and
- * stores nothing, and the queue would drop the report without anyone knowing.
- * Instead, this replays the same report without `sessionId`, so it is filed
- * against the person with the same reason and description.
+ * A report goes through the queue, so it can be sent long after the user has
+ * left the screen. If the reported session can no longer be found by then (its
+ * owner deleted it, say), the server answers 404 and stores nothing, and the
+ * queue would drop a report that can still be filed. Instead, this replays the
+ * same report without `sessionId`, so it is filed against the person with the
+ * same reason and description.
  *
  * The replay happens inside the queued request's own processing, the way
  * `Reauthentication` replays after a token refresh, so the queue does not move
