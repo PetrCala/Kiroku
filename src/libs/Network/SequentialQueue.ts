@@ -441,6 +441,14 @@ function handleConflictActions(
 }
 
 function push(newRequest: OnyxRequest): Promise<void> {
+  // A write made at launch can be ahead of the stored queue. Saved then, it
+  // would replace whatever an earlier run left unsent, so it waits.
+  if (!PersistedRequests.hasLoaded()) {
+    return new Promise(resolve => {
+      PersistedRequests.onLoad(() => resolve(push(newRequest)));
+    });
+  }
+
   const {checkAndFixConflictingRequest} = newRequest;
 
   if (checkAndFixConflictingRequest) {
