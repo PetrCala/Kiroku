@@ -1,5 +1,6 @@
 import type {DrinkingSessionId} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import * as DrinkRemoval from './DrinkRemoval';
 import * as SharedSessionOps from './SharedSessionOps';
 
 /**
@@ -16,6 +17,7 @@ import * as SharedSessionOps from './SharedSessionOps';
  * @param newHostID Who takes over, when the user is the host and isn't alone
  */
 function leaveSession(sessionId: DrinkingSessionId, newHostID?: UserID): void {
+  DrinkRemoval.sendHeldDrinkRemoval();
   if (newHostID) {
     SharedSessionOps.transferSessionAdmin(sessionId, newHostID);
   }
