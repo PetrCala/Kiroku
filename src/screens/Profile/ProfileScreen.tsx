@@ -300,6 +300,12 @@ function ProfileScreen({route}: ProfileScreenProps) {
             ]}>
             {translate('profileScreen.offlineUnavailableMessage')}
           </Text>
+          {/* A report sent together with a block can be refused after it. */}
+          {isViewingBlockedUser ? (
+            <View style={styles.alignSelfStretch}>
+              <FriendPrivacyStatus friendId={userID} />
+            </View>
+          ) : null}
         </View>
       </ScreenWrapper>
     );

@@ -52,9 +52,15 @@ jest.mock('@components/ErrorMessageRow', () => {
   };
   return {
     __esModule: true,
-    default: ({errors}: {errors?: Record<string, string> | null}) =>
+    default: ({
+      errors,
+      onClose,
+    }: {
+      errors?: Record<string, string> | null;
+      onClose: () => void;
+    }) =>
       Object.values(errors ?? {}).map(message => (
-        <Text key={message} testID="error">
+        <Text key={message} testID="error" onPress={onClose}>
           {message}
         </Text>
       )),
@@ -290,6 +296,18 @@ describe('after submitting', () => {
     expect(screen.queryByTestId('modal')).toBeNull();
     expect(screen.getByTestId('error').props.children).toBe('refused');
     expect(submitState()).toEqual({busy: false, disabled: false});
+  });
+
+  it('works again after the error is dismissed', () => {
+    const answer = submit();
+    answer({errors: {1: 'refused'}});
+    fireEvent.press(screen.getByTestId('error'));
+    expect(Report.clearReportError).toHaveBeenCalledWith(OWNER);
+
+    answer({});
+    expect(submitState()).toEqual({busy: false, disabled: false});
+    fireEvent.press(screen.getByTestId('submit'));
+    expect(mockedReportUser).toHaveBeenCalledTimes(2);
   });
 
   it('forgets how an earlier report ended when it opens', () => {
