@@ -33,25 +33,20 @@ Object.assign(globalThis, {
 });
 extendJest();
 
-/** Same aliases as babel.config.js. */
-const ALIASES = new Map([
-  ['@assets', 'assets'],
-  ['@auth', 'src/auth'],
-  ['@components', 'src/components'],
-  ['@context', 'src/context'],
-  ['@database', 'src/database'],
-  ['@desktop', 'desktop'],
-  ['@github', '.github'],
-  ['@hooks', 'src/hooks'],
-  ['@libs', 'src/libs'],
-  ['@navigation', 'src/libs/Navigation'],
-  ['@screens', 'src/screens'],
-  ['@src', 'src'],
-  ['@storage', 'src/storage'],
-  ['@styles', 'src/styles'],
-  ['@userActions', 'src/libs/actions'],
-  ['@utils', 'src/utils'],
-]);
+/**
+ * The alias list of babel.config.js. Read as text, because loading that file
+ * loads every Babel preset with it.
+ */
+const ALIASES = new Map(
+  [
+    ...fs
+      .readFileSync(path.join(ROOT, 'babel.config.js'), 'utf8')
+      .matchAll(/^ {2}'(@\w+)': '\.\/(.+)',$/gm),
+  ].map(([, alias, folder]) => [alias, folder]),
+);
+if (ALIASES.size === 0) {
+  throw new Error('jest/bun/env.ts found no aliases in babel.config.js');
+}
 const ALIASED = new RegExp(`^(${[...ALIASES.keys()].join('|')})(/|$)`);
 
 const requireFromFirebase = createRequire(

@@ -3,24 +3,32 @@
  * Jest applies those to packages without being asked; Bun only looks there when
  * `jest.mock(name)` is called without a factory.
  */
+import fs from 'fs';
+import {isBuiltin} from 'module';
+import path from 'path';
+import {ROOT} from './paths';
 import type {Exports} from './types';
 
-// Files that export the module themselves.
-[
-  '@react-native-async-storage/async-storage',
-  '@react-native-clipboard/clipboard',
-  'pusher-js/react-native',
-  'react-native-config',
-  'react-native-device-info',
-  'react-native-key-command',
-  'react-native-onyx',
-  'react-native-permissions',
-  'react-native-safe-area-context',
-].forEach(name => jest.mock(name));
+const MOCKS = path.join(ROOT, '__mocks__');
+const EXTENSION = /\.[jt]sx?$/;
 
-// Files that register a factory with `jest.mock` when they are loaded.
-require('../../__mocks__/react-native-localize');
-require('../../__mocks__/react-native-webview');
+// As in Jest, a file's path is the name of the package it stands in for, and
+// Node's own modules are only mocked when a test asks for it.
+fs.readdirSync(MOCKS, {encoding: 'utf8', recursive: true})
+  .filter(file => EXTENSION.test(file))
+  .forEach(file => {
+    const name = file.replace(EXTENSION, '');
+    if (name === 'react-native' || isBuiltin(name)) {
+      return;
+    }
+    const mockPath = path.join(MOCKS, file);
+    if (/^jest\.mock\(/m.test(fs.readFileSync(mockPath, 'utf8'))) {
+      // The file registers a factory itself when it is loaded.
+      require(mockPath);
+    } else {
+      jest.mock(name);
+    }
+  });
 
 /**
  * `__mocks__/react-native.ts` puts its overrides in front of the real module
