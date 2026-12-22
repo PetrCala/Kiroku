@@ -19,14 +19,12 @@ import type {FriendActionMetadata} from '@src/types/onyx/FriendsMetadata';
  * the optimistic Onyx update.
  *
  * The blocked-user list itself is server-authoritative and hydrates into Onyx via
- * `app/open` + `/v1/updates` (like data-visibility in `Privacy.ts`), so we do NOT
- * guess at its Onyx shape here. The only optimistic change is the local unfriend
- * effect (block implies unfriend): `blockUser` mirrors `unfriend`'s keep-and-dim
- * — it dims the friend row while the write is queued (`FRIENDS_METADATA`), drops
- * the friend (and any pending request) from the signed-in user's `userDataList`
- * record only once the server confirms, and surfaces a dismissible error on
- * failure without losing the row. `unblockUser` does NOT re-friend, and the
- * blocked list is server-hydrated, so it carries no optimistic Onyx data.
+ * `app/open` + `/v1/updates`. Both actions keep-and-dim like `unfriend`: the row
+ * dims while the write is queued (`FRIENDS_METADATA`), the signed-in user's
+ * `userDataList` record changes only once the server confirms, and a refusal
+ * surfaces a dismissible error on the row. `blockUser` drops the friend and any
+ * pending request (block implies unfriend), `unblockUser` drops the `blocked`
+ * entry and does NOT re-friend.
  *
  * The helpers below mirror `Friends.ts`, which is the canonical source for this
  * pattern; they are duplicated rather than shared to keep this addition isolated
@@ -103,11 +101,29 @@ function blockUser(otherUserId: string) {
 
 /**
  * Unblock a user the caller previously blocked. This does NOT re-establish the
- * friendship. The blocked-user list is server-authoritative and hydrates into
- * Onyx via app updates, so there is no optimistic Onyx data to apply here.
+ * friendship. The `blocked` entry is dropped only once the server confirms, so
+ * a refused unblock leaves the person listed, with the reason.
  */
 function unblockUser(otherUserId: string) {
-  API.write(WRITE_COMMANDS.UNBLOCK_USER, {otherUserId});
+  const uid = getCurrentUserID();
+  if (!uid) {
+    return;
+  }
+  const optimisticData: OnyxUpdate[] = [
+    metaPatch(otherUserId, {pendingAction: DELETE, errors: null}),
+  ];
+  const successData: OnyxUpdate[] = [
+    userDataPatch(uid, {blocked: {[otherUserId]: null}}),
+    metaPatch(otherUserId, null),
+  ];
+  const failureData: OnyxUpdate[] = [
+    metaPatch(otherUserId, errorMeta('friendAction.error.couldNotUnblockUser')),
+  ];
+  API.write(
+    WRITE_COMMANDS.UNBLOCK_USER,
+    {otherUserId},
+    {optimisticData, successData, failureData},
+  );
 }
 
 export {blockUser, unblockUser};

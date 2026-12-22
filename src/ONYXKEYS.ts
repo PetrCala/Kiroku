@@ -268,6 +268,10 @@ const ONYXKEYS = {
    *  visible (grandfathered default). */
   DATA_VISIBILITY: 'dataVisibility',
 
+  /** Pending, refused and accepted privacy and safety writes (hide, clear
+   *  location history, report), so the screens can say what really happened. */
+  PRIVACY_METADATA: 'privacyMetadata',
+
   /** Global app configuration (version gating, maintenance, terms-update
    *  timestamp). Hydrated from `app/open` (kiroku-api) and kept live via the
    *  public `config` Pusher broadcast — global + last-write-wins, so it bypasses
@@ -443,6 +447,7 @@ type OnyxValuesMapping = {
   [ONYXKEYS.PREFERRED_THEME]: ValueOf<typeof CONST.THEME>;
   [ONYXKEYS.PREFERENCES]: OnyxTypes.Preferences;
   [ONYXKEYS.DATA_VISIBILITY]: OnyxTypes.DataVisibility;
+  [ONYXKEYS.PRIVACY_METADATA]: OnyxTypes.PrivacyMetadata;
   [ONYXKEYS.CONFIG]: OnyxTypes.Config;
   [ONYXKEYS.ONYX_UPDATES_FROM_SERVER]: OnyxTypes.OnyxUpdatesFromServer;
   [ONYXKEYS.ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT]: number;

@@ -97,13 +97,24 @@ describe('Block actions', () => {
     ]);
   });
 
-  it('unblockUser: fire-and-forget command with no optimistic Onyx data', () => {
+  it('unblockUser: keep-and-dim DELETE, drops the blocked entry on success only', () => {
     Block.unblockUser(OTHER);
     const {command, params, onyxData} = lastWrite();
 
     expect(command).toBe(WRITE_COMMANDS.UNBLOCK_USER);
     expect(params).toEqual({otherUserId: OTHER});
-    // Unblock does not re-friend, and the blocked list is server-hydrated.
-    expect(onyxData).toBeUndefined();
+    expect(onyxData?.optimisticData).toEqual([
+      metaPatch(OTHER, {pendingAction: DELETE, errors: null}),
+    ]);
+    // Unblock does not re-friend: only the `blocked` entry goes.
+    expect(onyxData?.successData).toEqual([
+      userDataPatch(ME, {blocked: {[OTHER]: null}}),
+      metaPatch(OTHER, null),
+    ]);
+    expect(onyxData?.failureData).toEqual([
+      metaPatch(OTHER, {
+        errors: {[ERROR_KEY]: 'friendAction.error.couldNotUnblockUser'},
+      }),
+    ]);
   });
 });

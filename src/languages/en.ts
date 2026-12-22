@@ -406,6 +406,7 @@ export default {
         'Could not remove the friend request. Please try again.',
       couldNotUnfriend: 'Could not remove this friend. Please try again.',
       couldNotBlockUser: 'Could not block this user. Please try again.',
+      couldNotUnblockUser: 'Could not unblock this user. Please try again.',
     },
   },
   addFriendsScreen: {
@@ -606,6 +607,8 @@ export default {
     trackLocationDuringSessions: {
       label: 'Tag drinks with location',
       description: 'Tag each drink with where you logged it.',
+      permissionBlocked:
+        "Couldn't get your location. Allow location access for this site in your browser, then try again.",
     },
     clearLocationHistory: {
       label: 'Clear location history',
@@ -616,6 +619,9 @@ export default {
         'This will permanently delete every location attached to a drink in any of your sessions. The sessions themselves stay. You can re-enable location tagging at any time afterwards.',
       confirmAction: 'Clear',
       success: 'Your location history has been cleared.',
+      pending: 'Clearing your location history…',
+      queued: "Your location history will be cleared when you're back online.",
+      error: "Your location history couldn't be cleared. Please try again.",
     },
     blockingSection: {
       title: 'Blocking',
@@ -1118,6 +1124,8 @@ export default {
     successTitle: 'Report received',
     successMessage:
       'Thanks for letting us know. Our moderation team will review this user.',
+    queuedTitle: 'Report saved',
+    queuedMessage: "We'll send it when you're back online.",
   },
   manageAccountScreen: {
     title: 'Manage account',
@@ -1161,6 +1169,11 @@ export default {
       'Blocking removes your friendship and hides each of you from the other. They will not be able to find you or send you a friend request. You can unblock them later.',
     hideDataFromFriend: 'Hide my data from this friend',
     showDataToFriend: 'Show my data to this friend',
+    hiddenFromFriend: "This friend can't see your drinking sessions.",
+    hideFromFriendPending:
+      "Your drinking sessions will be hidden from this friend when you're back online.",
+    showToFriendPending:
+      "Your drinking sessions will be shown to this friend when you're back online.",
     commonFriendsLabel: ({hasCommonFriends}: CommonFriendsLabelParams) =>
       `${hasCommonFriends ? 'Common friends:' : 'Friends:'}`,
     profileImage: 'Profile Image',

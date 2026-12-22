@@ -9,6 +9,9 @@
  * session, never with the name or profile photo reasons, which are about the
  * profile. When the user also blocks, the report goes first: the block hides
  * the session, so a session report sent after it would find nothing.
+ *
+ * What it says after submitting follows the write: "received" only once the
+ * server has answered, "saved" while offline, and the error when refused.
  */
 import {fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
@@ -33,10 +36,30 @@ jest.mock('@components/ScrollView', () => ({
   __esModule: true,
   default: ({children}: {children: React.ReactNode}) => children,
 }));
-jest.mock('@components/ConfirmModal', () => ({
-  __esModule: true,
-  default: () => null,
-}));
+jest.mock('@components/ConfirmModal', () => {
+  const {Text} = require('react-native') as {
+    Text: React.ComponentType<Record<string, unknown>>;
+  };
+  return {
+    __esModule: true,
+    default: ({isVisible, title}: {isVisible: boolean; title: string}) =>
+      isVisible ? <Text testID="modal">{title}</Text> : null,
+  };
+});
+jest.mock('@components/ErrorMessageRow', () => {
+  const {Text} = require('react-native') as {
+    Text: React.ComponentType<Record<string, unknown>>;
+  };
+  return {
+    __esModule: true,
+    default: ({errors}: {errors?: Record<string, string> | null}) =>
+      Object.values(errors ?? {}).map(message => (
+        <Text key={message} testID="error">
+          {message}
+        </Text>
+      )),
+  };
+});
 jest.mock('@components/Text', () => {
   const {Text} = require('react-native') as {
     Text: React.ComponentType<{children?: React.ReactNode}>;
@@ -116,13 +139,39 @@ jest.mock('@components/Button', () => {
   };
   return {
     __esModule: true,
-    default: ({onPress}: {onPress: () => void}) => (
-      <Text testID="submit" onPress={onPress}>
+    default: ({
+      onPress,
+      isLoading,
+      isDisabled,
+    }: {
+      onPress: () => void;
+      isLoading: boolean;
+      isDisabled: boolean;
+    }) => (
+      <Text
+        testID="submit"
+        onPress={onPress}
+        accessibilityState={{busy: isLoading, disabled: isDisabled}}>
         submit
       </Text>
     ),
   };
 });
+
+const mockOffline = {current: false};
+jest.mock('@hooks/useNetwork', () => ({
+  __esModule: true,
+  default: () => ({isOffline: mockOffline.current}),
+}));
+// What PRIVACY_METADATA holds about the report, as the screen selects it.
+const mockReport: {current: Record<string, unknown> | undefined} = {
+  current: undefined,
+};
+jest.mock('react-native-onyx', () => ({
+  __esModule: true,
+  default: {connect: jest.fn(), METHOD: {MERGE: 'merge', SET: 'set'}},
+  useOnyx: () => [mockReport.current],
+}));
 
 jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
@@ -150,6 +199,8 @@ const mockCalls: string[] = [];
 jest.mock('@userActions/Report', () => ({
   __esModule: true,
   reportUser: jest.fn(() => mockCalls.push('report')),
+  forgetReportOutcome: jest.fn(),
+  clearReportError: jest.fn(),
 }));
 jest.mock('@userActions/Block', () => ({
   __esModule: true,
@@ -164,7 +215,17 @@ type AnyScreen = React.ComponentType<{
 
 function renderScreen(params: Params) {
   const Screen = ReportUserScreen as AnyScreen;
-  render(<Screen route={{params}} navigation={{}} />);
+  const element = () => <Screen route={{params}} navigation={{}} />;
+  const view = render(element());
+  // Onyx and the network are mocked, so a change in them needs a new render.
+  return () => view.rerender(element());
+}
+
+function submitState(): {busy: boolean; disabled: boolean} {
+  return screen.getByTestId('submit').props.accessibilityState as {
+    busy: boolean;
+    disabled: boolean;
+  };
 }
 
 function reasonTitles(): string[] {
@@ -186,6 +247,55 @@ const mockedBlockUser = jest.mocked(Block.blockUser);
 beforeEach(() => {
   jest.clearAllMocks();
   mockCalls.length = 0;
+  mockOffline.current = false;
+  mockReport.current = undefined;
+});
+
+describe('after submitting', () => {
+  function submit() {
+    const rerender = renderScreen({userID: OWNER});
+    fireEvent.press(screen.getByText('reportUserScreen.reasons.harassment'));
+    fireEvent.press(screen.getByTestId('submit'));
+    return (report: Record<string, unknown>) => {
+      mockReport.current = report;
+      rerender();
+    };
+  }
+
+  it('says "received" only once the server has answered', () => {
+    const answer = submit();
+    answer({pendingAction: 'add'});
+    expect(screen.queryByTestId('modal')).toBeNull();
+    expect(submitState()).toEqual({busy: true, disabled: true});
+
+    answer({isConfirmed: true});
+    expect(screen.getByTestId('modal').props.children).toBe(
+      'reportUserScreen.successTitle',
+    );
+  });
+
+  it('says the report is saved while offline', () => {
+    mockOffline.current = true;
+    const answer = submit();
+    answer({pendingAction: 'add'});
+    expect(screen.getByTestId('modal').props.children).toBe(
+      'reportUserScreen.queuedTitle',
+    );
+    expect(submitState().busy).toBe(false);
+  });
+
+  it('shows why when the server refuses, and lets the user retry', () => {
+    const answer = submit();
+    answer({errors: {1: 'refused'}});
+    expect(screen.queryByTestId('modal')).toBeNull();
+    expect(screen.getByTestId('error').props.children).toBe('refused');
+    expect(submitState()).toEqual({busy: false, disabled: false});
+  });
+
+  it('forgets how an earlier report ended when it opens', () => {
+    renderScreen({userID: OWNER});
+    expect(Report.forgetReportOutcome).toHaveBeenCalledWith(OWNER);
+  });
 });
 
 describe('opened from a person', () => {

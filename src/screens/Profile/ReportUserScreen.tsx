@@ -1,9 +1,12 @@
-import React, {useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import type {StackScreenProps} from '@react-navigation/stack';
 import {View} from 'react-native';
+import {useOnyx} from 'react-native-onyx';
+import type {OnyxEntry} from 'react-native-onyx';
 import Button from '@components/Button';
 import CheckboxWithLabel from '@components/CheckboxWithLabel';
 import ConfirmModal from '@components/ConfirmModal';
+import ErrorMessageRow from '@components/ErrorMessageRow';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import MenuItem from '@components/MenuItem';
 import ScreenWrapper from '@components/ScreenWrapper';
@@ -11,6 +14,7 @@ import ScrollView from '@components/ScrollView';
 import Text from '@components/Text';
 import TextInput from '@components/TextInput';
 import useLocalize from '@hooks/useLocalize';
+import useNetwork from '@hooks/useNetwork';
 import useStyledSafeAreaInsets from '@hooks/useStyledSafeAreaInsets';
 import useThemeStyles from '@hooks/useThemeStyles';
 import * as ErrorUtils from '@libs/ErrorUtils';
@@ -21,8 +25,11 @@ import * as Report from '@userActions/Report';
 import type {ReportReason} from '@userActions/Report';
 import CONST from '@src/CONST';
 import ERRORS from '@src/ERRORS';
+import ONYXKEYS from '@src/ONYXKEYS';
 import type {TranslationPaths} from '@src/languages/types';
 import type SCREENS from '@src/SCREENS';
+import type {PrivacyMetadata} from '@src/types/onyx';
+import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import variables from '@src/styles/variables';
 
 type ReportUserScreenProps = StackScreenProps<
@@ -136,9 +143,12 @@ function ReportUserScreen({route}: ReportUserScreenProps) {
   // submit button itself, with the device's bottom inset or pb5 when there is
   // none (e.g. Android, devices without a home indicator).
   const {safeAreaPaddingBottomStyle} = useStyledSafeAreaInsets();
-  const footerPaddingStyle = safeAreaPaddingBottomStyle.paddingBottom
-    ? safeAreaPaddingBottomStyle
-    : styles.pb5;
+  const {isOffline} = useNetwork();
+  // Offline, ScreenWrapper pads the bottom inset itself, under its offline bar.
+  const footerPaddingStyle =
+    !isOffline && safeAreaPaddingBottomStyle.paddingBottom
+      ? safeAreaPaddingBottomStyle
+      : styles.pb5;
   // A report opened from a photo or a session starts on that reason: it is
   // what the user tapped, and the other reasons are about the user in general.
   const reasons = getReasons(objectPath, sessionId);
@@ -147,7 +157,27 @@ function ReportUserScreen({route}: ReportUserScreenProps) {
   );
   const [description, setDescription] = useState('');
   const [alsoBlock, setAlsoBlock] = useState(false);
-  const [isSuccessVisible, setIsSuccessVisible] = useState(false);
+  const [isSubmitted, setIsSubmitted] = useState(false);
+
+  const reportSelector = useCallback(
+    (data: OnyxEntry<PrivacyMetadata>) => data?.reports?.[userID],
+    [userID],
+  );
+  const [report] = useOnyx(ONYXKEYS.PRIVACY_METADATA, {
+    selector: reportSelector,
+  });
+  // An earlier report of this user may have left its outcome behind, which
+  // must not read as the outcome of this one.
+  useEffect(() => {
+    Report.forgetReportOutcome(userID);
+  }, [userID]);
+
+  const hasFailed = !isEmptyObject(report?.errors ?? {});
+  const isReceived = isSubmitted && !!report?.isConfirmed;
+  const isAwaitingAnswer = isSubmitted && !hasFailed && !isReceived;
+  // Offline, the answer can be a long way off: say the report is saved.
+  const isQueued = isAwaitingAnswer && isOffline && !!report?.pendingAction;
+  const isSending = isAwaitingAnswer && !isOffline;
 
   const onSubmit = () => {
     if (!selectedReason) {
@@ -169,8 +199,7 @@ function ReportUserScreen({route}: ReportUserScreenProps) {
       ? sessionId
       : undefined;
     try {
-      // Fire-and-forget like feedback: the report is server-only/admin-reviewed,
-      // so there is no optimistic Onyx state and no confirmation to wait on.
+      // What the screen says next follows the write's outcome in Onyx.
       Report.reportUser(
         userID,
         selectedReason,
@@ -185,21 +214,20 @@ function ReportUserScreen({route}: ReportUserScreenProps) {
       if (alsoBlock) {
         Block.blockUser(userID);
       }
-      setIsSuccessVisible(true);
+      setIsSubmitted(true);
     } catch (error) {
       ErrorUtils.raiseAppError(ERRORS.USER.COULD_NOT_REPORT_USER, error);
     }
   };
 
   const onSuccessConfirm = () => {
-    setIsSuccessVisible(false);
+    setIsSubmitted(false);
     Navigation.goBack();
   };
 
   return (
     <ScreenWrapper
       includeSafeAreaPaddingBottom={false}
-      shouldShowOfflineIndicator={false}
       testID={ReportUserScreen.displayName}>
       <HeaderWithBackButton
         title={translate('reportUserScreen.title')}
@@ -246,19 +274,33 @@ function ReportUserScreen({route}: ReportUserScreenProps) {
             style={[styles.mt5]}
           />
         </View>
+        <ErrorMessageRow
+          errors={report?.errors}
+          errorRowStyles={styles.mt5}
+          onClose={() => Report.clearReportError(userID)}
+        />
         <Button
           success
           large
           style={styles.mt5}
           text={translate('reportUserScreen.submit')}
           onPress={onSubmit}
-          isDisabled={!selectedReason}
+          isLoading={isSending}
+          isDisabled={!selectedReason || isAwaitingAnswer}
         />
       </ScrollView>
       <ConfirmModal
-        isVisible={isSuccessVisible}
-        title={translate('reportUserScreen.successTitle')}
-        prompt={translate('reportUserScreen.successMessage')}
+        isVisible={isReceived || isQueued}
+        title={translate(
+          isReceived
+            ? 'reportUserScreen.successTitle'
+            : 'reportUserScreen.queuedTitle',
+        )}
+        prompt={translate(
+          isReceived
+            ? 'reportUserScreen.successMessage'
+            : 'reportUserScreen.queuedMessage',
+        )}
         confirmText={translate('common.ok')}
         onConfirm={onSuccessConfirm}
         onCancel={onSuccessConfirm}

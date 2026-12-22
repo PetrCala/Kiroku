@@ -37,6 +37,7 @@ import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Button from '@components/Button';
 import ManageFriendPopover from '@components/ManageFriendPopover';
+import FriendPrivacyStatus from '@components/Social/FriendPrivacyStatus';
 import ScrollView from '@components/ScrollView';
 import Text from '@components/Text';
 import useStyleUtils from '@hooks/useStyleUtils';
@@ -396,6 +397,7 @@ function ProfileScreen({route}: ProfileScreenProps) {
             </View>
           )}
         </View>
+        {!isSelf && <FriendPrivacyStatus friendId={userID} />}
         <View style={[styles.flexRow, styles.justifyContentEnd]}>
           {user?.uid !== userID && (
             <Button
