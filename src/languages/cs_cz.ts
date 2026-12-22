@@ -1767,6 +1767,8 @@ export default {
       `Runda: ${displayName}`,
     unclaimedCount: ({count}: EntryCountParams) => `volné: ${count}`,
     ownDrinkNote: 'Změny níže platí jen pro váš drink.',
+    yourDrinks: 'Vaše drinky',
+    drinkNumber: ({count}: EntryCountParams) => `Drink ${count}`,
     removeRound: 'Odebrat rundu',
     removeMyDrink: 'Odebrat můj',
     loggedBy: ({displayName}: InviteDisplayNameParams) =>
@@ -1778,6 +1780,8 @@ export default {
     roundAdded: ({drink, count}: DrinkWithCountParams) =>
       `Přidáno pro ${count}: ${drink}`,
     roundRemoved: 'Runda odebrána',
+    roundOverLimit: ({count}: EntryCountParams) =>
+      `Runda nepřidána. Do relace se vejde ${count} jednotek.`,
     drinkDeclined: ({drink}: DrinkNameParams) => `Vráceno na stůl: ${drink}`,
     drinkGiven: ({drink}: DrinkNameParams) => `Necháno na stole: ${drink}`,
   },

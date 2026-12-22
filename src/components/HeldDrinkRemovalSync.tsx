@@ -1,0 +1,59 @@
+import {useEffect, useRef} from 'react';
+import {AppState} from 'react-native';
+import {useOnyx} from 'react-native-onyx';
+import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
+import getPlatform from '@libs/getPlatform';
+import * as DrinkRemoval from '@userActions/DrinkRemoval';
+import CONST from '@src/CONST';
+import ONYXKEYS from '@src/ONYXKEYS';
+import type {HeldDrinkRemoval} from '@src/types/onyx';
+
+/**
+ * Sends a removed round when there's no point in waiting for an undo any longer
+ * (`actions/DrinkRemoval`), by the rules a deleted session has
+ * (`HeldSessionDeleteSync`): left over from a closed app at the next launch,
+ * and at once when the app goes to the background, except on the web.
+ *
+ * Renders nothing.
+ */
+function HeldDrinkRemovalSync() {
+  const isEnabled = useSharedSessionsEnabled();
+  const [held, heldMeta] = useOnyx(ONYXKEYS.HELD_DRINK_REMOVAL);
+  const [sharedSession] = useOnyx(
+    `${ONYXKEYS.COLLECTION.SHARED_SESSION}${held?.sessionId}`,
+  );
+
+  // Only what was there at launch is left over; `null` once that is settled.
+  // On the web, a record that appears later can be another tab's.
+  const leftoverRef = useRef<HeldDrinkRemoval | null | undefined>(undefined);
+  useEffect(() => {
+    if (heldMeta.status !== 'loaded') {
+      return;
+    }
+    if (leftoverRef.current === undefined) {
+      leftoverRef.current = held ?? null;
+    }
+    const leftover = leftoverRef.current;
+    if (leftover && DrinkRemoval.sendLeftoverDrinkRemoval(leftover)) {
+      leftoverRef.current = null;
+    }
+  }, [held, heldMeta.status, isEnabled, sharedSession]);
+
+  useEffect(() => {
+    const isWeb = getPlatform() === CONST.PLATFORM.WEB;
+    const subscription = AppState.addEventListener('change', state => {
+      if (state !== 'background' || isWeb) {
+        return;
+      }
+      DrinkRemoval.sendHeldDrinkRemoval();
+    });
+    return () => {
+      subscription.remove();
+      DrinkRemoval.forgetHeldDrinkRemoval();
+    };
+  }, []);
+
+  return null;
+}
+
+export default HeldDrinkRemovalSync;

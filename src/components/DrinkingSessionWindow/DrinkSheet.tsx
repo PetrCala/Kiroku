@@ -47,8 +47,8 @@ type DrinkSheetProps = {
 
   /** The drink the sheet is about. It reads the live entry, so a change made
    *  here shows in the sheet the moment it lands. Of a round it is the user's
-   *  own drink, and absent when they have none in it. */
-  entry: SessionEntryWithId | undefined;
+   *  own drinks, of which there may be none, or more than one to pick from. */
+  entries: SessionEntryWithId[];
 
   /** The round the sheet was opened for, when it was a round */
   round?: SessionRound;
@@ -97,13 +97,14 @@ type DrinkSheetProps = {
  * "2" on the way to "21" is not a time anyone meant to save.
  *
  * Opened for a round, the sheet first says who logged it and who it was for;
- * the rest is the user's own drink in it. A drink someone else logged for them
+ * the rest is the user's own drink in it. With more than one there (they claimed
+ * another), a row of chips picks the one the rest is about. A drink someone else logged for them
  * has "Not mine" where "Remove drink" is: it leaves their drinks and stays in
  * the session for whoever had it.
  */
 function DrinkSheet({
   isVisible,
-  entry,
+  entries,
   round,
   session,
   sharedSession,
@@ -124,17 +125,26 @@ function DrinkSheet({
     entryId: string;
     ts: number;
   } | null>(null);
+  // Which of the user's drinks in a round the sheet is about.
+  const [pickedEntryId, setPickedEntryId] = useState<string | null>(null);
+  const entry = entries.find(({id}) => id === pickedEntryId) ?? entries.at(0);
+  const hasSeveral = entries.length > 1;
 
   const timezone = session.timezone ?? CONST.DEFAULT_TIME_ZONE.selected;
   const isLive = !!session.ongoing;
   const draftTs =
     entry && typedTime?.entryId === entry.id ? typedTime.ts : undefined;
 
-  const close = () => {
+  const saveTypedTime = () => {
     if (entry && draftTs !== undefined && draftTs !== entry.ts) {
       DS.editSessionEntry(session.id, entry.id, {ts: draftTs});
     }
     setTypedTime(null);
+  };
+
+  const close = () => {
+    saveTypedTime();
+    setPickedEntryId(null);
     onClose();
   };
 
@@ -177,6 +187,70 @@ function DrinkSheet({
       </View>
     );
   };
+
+  const renderDrinkPicker = () => (
+    <>
+      <Text style={styles.captureSheetLabel}>
+        {translate('sharedSessionTable.yourDrinks')}
+      </Text>
+      <View style={styles.captureChipRow} testID="drink-sheet-picker">
+        {entries.map((drink, index) => {
+          const isSelected = drink.id === entry?.id;
+          const serving = getEntryServing(drink);
+          const name = translate('sharedSessionTable.drinkNumber', {
+            count: index + 1,
+          });
+          const detail = [
+            translate('liveSessionScreen.entryMultiplier', {
+              count: drink.count,
+            }),
+            serving
+              ? translate(
+                  'liveSessionScreen.servingVolume',
+                  getServingLabelParams(serving),
+                )
+              : null,
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          return (
+            <PressableWithFeedback
+              key={drink.id}
+              accessibilityLabel={`${name}, ${detail}`}
+              accessibilityRole={CONST.ROLE.BUTTON}
+              accessibilityState={{selected: isSelected}}
+              onPress={() => {
+                saveTypedTime();
+                setPickedEntryId(drink.id);
+              }}
+              wrapperStyle={styles.captureChipWrapper}
+              style={[
+                styles.captureChip,
+                isSelected && styles.captureChipSelected,
+              ]}
+              testID={`drink-sheet-pick-${index}`}>
+              <Text
+                style={[
+                  styles.captureChipText,
+                  isSelected && styles.captureChipTextSelected,
+                ]}
+                numberOfLines={1}>
+                {name}
+              </Text>
+              <Text
+                style={[
+                  styles.captureChipDetail,
+                  isSelected && styles.captureChipTextSelected,
+                ]}
+                numberOfLines={1}>
+                {detail}
+              </Text>
+            </PressableWithFeedback>
+          );
+        })}
+      </View>
+    </>
+  );
 
   const renderDrinkDetails = (drink: SessionEntryWithId) => {
     const currentServing = getEntryServing(drink);
@@ -367,7 +441,7 @@ function DrinkSheet({
             large
             style={styles.flex1}
             text={translate(
-              round
+              round && !hasSeveral
                 ? 'sharedSessionTable.removeMyDrink'
                 : 'liveSessionScreen.removeDrink',
             )}
@@ -417,6 +491,7 @@ function DrinkSheet({
           {!round && !!isDeclinable && (
             <LoggedByLine entry={entry} sharedSession={sharedSession} />
           )}
+          {!!hasSeveral && renderDrinkPicker()}
           {!!entry && renderDrinkDetails(entry)}
           {!!entry && !!isLive && absentDrinks === 'give' && (
             <GiveToTableButton

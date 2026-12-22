@@ -4,7 +4,7 @@
  * in it.
  */
 import {
-  getOwnRoundEntry,
+  getOwnRoundEntries,
   getRoundTargetIDs,
   getSessionListItems,
   getStillAbsentCount,
@@ -124,9 +124,18 @@ describe('a round', () => {
     expect(getRoundTargetIDs(round())).toEqual(['ana', 'ben']);
   });
 
-  it("finds the user's own drink, or none when they have none in it", () => {
-    expect(getOwnRoundEntry(round(), 'ben')?.id).toBe('b');
-    expect(getOwnRoundEntry(round(), 'cara')).toBeUndefined();
+  it("finds the user's own drinks, all of them, or none", () => {
+    expect(getOwnRoundEntries(round(), 'ben').map(({id}) => id)).toEqual(['b']);
+    expect(getOwnRoundEntries(round(), 'cara')).toEqual([]);
+    const withClaimed = onlyRound([
+      inRound('a', 'ana'),
+      inRound('b', 'ben'),
+      inRound('c', 'ben'),
+    ]);
+    expect(getOwnRoundEntries(withClaimed, 'ben').map(({id}) => id)).toEqual([
+      'b',
+      'c',
+    ]);
   });
 });
 

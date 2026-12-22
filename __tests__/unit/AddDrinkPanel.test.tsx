@@ -35,6 +35,11 @@ jest.mock('@hooks/useAddRound', () => ({
   default: () => mockAddRound,
 }));
 
+const mockHasRoom = jest.fn(() => true);
+jest.mock('@userActions/DrinkingSession', () => ({
+  hasRoomForDrink: () => mockHasRoom(),
+}));
+
 // Which of the round controls being compared is on.
 let mockVariants: Required<RoundVariants>;
 jest.mock('@hooks/useRoundVariants', () => ({
@@ -404,12 +409,14 @@ describe('AddDrinkPanel', () => {
     }
 
     const onRoundAdded = jest.fn();
+    const onRoundRefused = jest.fn();
     const panel = (memberIDs: string[], live = true) => (
       <AddDrinkPanel
         session={{...session(), ongoing: live}}
         sharedSession={sharedDoc(memberIDs)}
         userID={UID}
         onRoundAdded={onRoundAdded}
+        onRoundRefused={onRoundRefused}
       />
     );
     const press = (testID: string) =>
@@ -474,6 +481,29 @@ describe('AddDrinkPanel', () => {
         drinkKey: 'beer',
         count: 3,
       });
+    });
+
+    it('says when a round goes over the user’s own limit, and nothing is logged', () => {
+      mockAddRound.mockReturnValueOnce(undefined);
+      mockHasRoom.mockReturnValueOnce(false);
+      render(panel([UID, JANA]));
+      press('session-add-round');
+      expect(onRoundAdded).not.toHaveBeenCalled();
+      expect(onRoundRefused).toHaveBeenCalledTimes(1);
+
+      press('session-add-round');
+      expect(onRoundAdded).toHaveBeenCalledTimes(1);
+      expect(onRoundRefused).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells a screen reader how many drinks the round is, absent people included', () => {
+      render(panel([UID, JANA]));
+      press('session-round-absent');
+      press('round-absent-more');
+      expect(
+        screen.getByLabelText(/roundButtonLabel:.*"count":3/),
+      ).toBeTruthy();
+      expect(screen.getByTestId('session-round-count').props.children).toBe(2);
     });
 
     it('logs a round once the switch is on the whole table, then goes back to the user', () => {

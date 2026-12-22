@@ -2004,6 +2004,12 @@ const staticStyles = (theme: ThemeColors) =>
       boxShadow: shadows.toast,
     },
 
+    // A line that only says something, with no action to give it its height.
+    sessionToastWithoutAction: {
+      paddingRight: 16,
+      paddingVertical: 12,
+    },
+
     sessionToastText: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       flexShrink: 1,

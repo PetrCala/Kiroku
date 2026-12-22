@@ -2,6 +2,7 @@ import React, {useState, useEffect, useMemo, useRef} from 'react';
 import {BackHandler, View} from 'react-native';
 import {useFirebase} from '@context/global/FirebaseContext';
 import * as DS from '@userActions/DrinkingSession';
+import * as DrinkRemoval from '@userActions/DrinkRemoval';
 import * as SessionDelete from '@userActions/SessionDelete';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import Text from '@components/Text';
@@ -49,6 +50,7 @@ import type {User} from 'firebase/auth';
 import ERRORS from '@src/ERRORS';
 import {getVisibleDrinkCount} from '@libs/SessionCapture';
 import useWindowDimensions from '@hooks/useWindowDimensions';
+import useWithoutHeldDrinks from '@hooks/useWithoutHeldDrinks';
 import AddDrinkPanel from './AddDrinkPanel';
 import SessionHeader from './SessionHeader';
 import SessionOpRejectionToast from './SessionOpRejectionToast';
@@ -66,7 +68,7 @@ import type DrinkingSessionWindowProps from './types';
 function DrinkingSessionWindow({
   onNavigateBack,
   sessionId,
-  session,
+  session: storedSession,
   isHeldCopy = false,
   onyxKey,
   type,
@@ -78,6 +80,25 @@ function DrinkingSessionWindow({
   const {translate} = useLocalize();
   const {windowHeight} = useWindowDimensions();
   const preferences = useCurrentUserPreferences();
+  // A shared session takes fewer changes than a solo one (no photo changes, no
+  // delete). Its name, its times and its end are the host's, and everyone can
+  // leave it.
+  const {
+    isShared,
+    sharedSession: storedSharedSession,
+    canEnd,
+    canInvite,
+    canLeave,
+    canRename,
+    canSetTimes,
+    formerStatus: membershipEnd,
+  } = useSharedSessionAccess(sessionId, storedSession);
+  // All of the screen leaves out a round the user has just removed, while its
+  // removal waits for the undo.
+  const {session, sharedSession} = useWithoutHeldDrinks(sessionId, {
+    session: storedSession,
+    sharedSession: storedSharedSession,
+  });
   const sessionRef = useRef<DrinkingSession | undefined>(session);
   // Session details
   const [totalUnits, setTotalUnits] = useState<number>(0);
@@ -110,19 +131,6 @@ function DrinkingSessionWindow({
   // removed by its id), so it shows wherever the capture UI does. Any other
   // session keeps the screen it has always had, further down.
   const shouldShowCaptureUI = useShouldShowCaptureUI(session);
-  // A shared session takes fewer changes than a solo one (no photo changes, no
-  // delete). Its name, its times and its end are the host's, and everyone can
-  // leave it.
-  const {
-    isShared,
-    sharedSession,
-    canEnd,
-    canInvite,
-    canLeave,
-    canRename,
-    canSetTimes,
-    formerStatus: membershipEnd,
-  } = useSharedSessionAccess(sessionId, session);
   useOpenSharedSession(sessionId, isShared && !membershipEnd);
   const onLeavePress =
     canLeave && !isHeldCopy ? () => setIsLeaveConfirmVisible(true) : undefined;
@@ -195,6 +203,8 @@ function DrinkingSessionWindow({
 
       try {
         isLeavingRef.current = true;
+        // Ahead of the end, which would leave a removed round in the session.
+        DrinkRemoval.sendHeldDrinkRemoval();
         await DS.saveDrinkingSessionData(
           usr.uid,
           newSessionData,
@@ -498,6 +508,9 @@ function DrinkingSessionWindow({
                 setHighlightedEntryId(round.entryIds.at(0) ?? null);
                 setUndoOffer({kind: 'roundAdded', ...round});
               }}
+              onRoundRefused={() =>
+                setUndoOffer({kind: 'roundRefused', id: String(Date.now())})
+              }
             />
           </View>
           {shownTab === CONST.SESSION.SCREEN_TABS.DETAILS && (

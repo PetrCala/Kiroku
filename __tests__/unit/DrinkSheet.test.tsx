@@ -9,7 +9,8 @@ import React from 'react';
 import {fireEvent, render, screen} from '@testing-library/react-native';
 import DrinkSheet from '@components/DrinkingSessionWindow/DrinkSheet';
 import {getSessionEntries} from '@libs/SessionEntries';
-import {getOwnRoundEntry, getSessionListItems} from '@libs/SessionRounds';
+import {getOwnRoundEntries, getSessionListItems} from '@libs/SessionRounds';
+import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
 import type {
   DrinkingSession,
@@ -201,8 +202,10 @@ function openSheet(
   render(
     <DrinkSheet
       isVisible
-      entry={
-        item.kind === 'round' ? getOwnRoundEntry(item.round, UID) : item.entry
+      entries={
+        item.kind === 'round'
+          ? getOwnRoundEntries(item.round, UID)
+          : [item.entry]
       }
       round={round}
       session={session}
@@ -233,6 +236,7 @@ const {UNCLAIMED_TARGET} = CONST.SHARED_SESSION;
 describe('DrinkSheet in a shared session', () => {
   beforeEach(() => {
     mockVariants = {roundControl: 'button', absentDrinks: 'step'};
+    jest.clearAllMocks();
   });
 
   it('says who the user’s round was for, and takes all of it back', () => {
@@ -277,6 +281,51 @@ describe('DrinkSheet in a shared session', () => {
       'drinkDeclined',
     );
     expect(onRemove).not.toHaveBeenCalled();
+  });
+
+  describe('with two of the user’s drinks in one round', () => {
+    // Jana's round: one was logged for the user, the other they claimed.
+    const twoOfMine = () => ({
+      ...roundBy(JANA, [UID, JANA]),
+      claimed: drink({author_uid: JANA, round_id: ROUND, count: 2}),
+    });
+
+    it('opens on one of them, and reaches the other', () => {
+      const {onHandOn} = openSheet(twoOfMine());
+      const [first, second] = ['drink-sheet-pick-0', 'drink-sheet-pick-1'];
+      expect(screen.getByTestId(first)).toBeTruthy();
+
+      fireEvent.press(screen.getByTestId('drink-sheet-count-3'));
+      fireEvent.press(screen.getByTestId(second));
+      fireEvent.press(screen.getByTestId('drink-sheet-count-3'));
+      const edited = jest
+        .mocked(DS.editSessionEntry)
+        .mock.calls.map(([, entryId]) => entryId);
+      expect(new Set(edited)).toEqual(new Set([`for-${UID}`, 'claimed']));
+
+      fireEvent.press(screen.getByTestId('drink-sheet-decline'));
+      expect(onHandOn).toHaveBeenCalledWith(
+        expect.objectContaining({id: edited[1]}),
+        'drinkDeclined',
+      );
+    });
+
+    it('removes the picked one alone, and says so', () => {
+      const {onRemove, onRemoveRound} = openSheet({
+        ...roundBy(UID, [UID, JANA]),
+        claimed: drink({round_id: ROUND}),
+      });
+      expect(screen.queryByText('sharedSessionTable.removeMyDrink')).toBeNull();
+      fireEvent.press(screen.getByTestId('drink-sheet-pick-1'));
+      fireEvent.press(screen.getByTestId('drink-sheet-remove'));
+      expect(onRemove).toHaveBeenCalledTimes(1);
+      expect(onRemoveRound).not.toHaveBeenCalled();
+    });
+
+    it('has nothing to pick with only one', () => {
+      openSheet(roundBy(JANA, [UID, JANA]));
+      expect(screen.queryByTestId('drink-sheet-picker')).toBeNull();
+    });
   });
 
   it('names who logged a single drink for the user, with the same way out', () => {

@@ -1774,6 +1774,9 @@ export default {
       `Round by ${displayName}`,
     unclaimedCount: ({count}: EntryCountParams) => `${count} unclaimed`,
     ownDrinkNote: 'Changes below are only for your drink.',
+    // The user's own drinks in a round, when there is more than one to pick from.
+    yourDrinks: 'Your drinks',
+    drinkNumber: ({count}: EntryCountParams) => `Drink ${count}`,
     removeRound: 'Remove round',
     removeMyDrink: 'Remove mine',
     // One drink someone else logged for the user, or one for someone else.
@@ -1787,6 +1790,8 @@ export default {
     roundAdded: ({drink, count}: DrinkWithCountParams) =>
       `${drink} for ${count} added`,
     roundRemoved: 'Round removed',
+    roundOverLimit: ({count}: EntryCountParams) =>
+      `Round not added. A session can hold ${count} units.`,
     drinkDeclined: ({drink}: DrinkNameParams) => `${drink} handed back`,
     drinkGiven: ({drink}: DrinkNameParams) => `${drink} given to the table`,
   },

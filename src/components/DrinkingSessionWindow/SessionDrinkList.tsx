@@ -11,13 +11,14 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import {getSessionEntries} from '@libs/SessionEntries';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
 import {
-  getOwnRoundEntry,
+  getOwnRoundEntries,
   getSessionListItems,
   isLoggedByOther,
 } from '@libs/SessionRounds';
 import type {SessionListItem, SessionRound} from '@libs/SessionRounds';
 import {getSharedTimelineEntries} from '@libs/SharedSessionTimeline';
 import variables from '@styles/variables';
+import * as DrinkRemoval from '@userActions/DrinkRemoval';
 import * as DS from '@userActions/DrinkingSession';
 import * as SharedSessionOps from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
@@ -39,8 +40,9 @@ type SessionDrinkListProps = {
   highlightedEntryId?: SessionEntryId | null;
 
   /** Called right after a drink or a round was removed or handed on, with the
-   *  way to take that back */
-  onUndoOffer?: (offer: UndoOffer) => void;
+   *  way to take that back. A round's removal waits until that offer is gone
+   *  (`actions/DrinkRemoval`), so it has to be put up. */
+  onUndoOffer: (offer: UndoOffer) => void;
 
   /** How many of the newest drinks stay in sight */
   visibleCount?: number;
@@ -125,13 +127,26 @@ function SessionDrinkList({
   const timezone = session.timezone ?? CONST.DEFAULT_TIME_ZONE.selected;
   const isLive = !!session.ongoing;
   const sheetItem = items.find(item => item.id === sheet.itemId);
+  let sheetEntries: SessionEntryWithId[] = [];
+  if (sheetItem) {
+    sheetEntries =
+      sheetItem.kind === 'round'
+        ? getOwnRoundEntries(sheetItem.round, userID)
+        : [sheetItem.entry];
+  }
 
   const closeSheet = () =>
     setSheet(current => ({...current, isVisible: false}));
 
   const removeDrink = (entry: SessionEntryWithId) => {
-    DS.removeSessionEntry(session.id, entry.id);
-    onUndoOffer?.({kind: 'drinkRemoved', id: entry.id, entry});
+    // Logging it again would put it outside its round, so its removal waits.
+    const isHeld = !!entry.round_id && isLive && !!sharedSession;
+    if (isHeld && session.id) {
+      DrinkRemoval.holdDrinkRemoval(session.id, entry.id, [entry.id]);
+    } else {
+      DS.removeSessionEntry(session.id, entry.id);
+    }
+    onUndoOffer({kind: 'drinkRemoved', id: entry.id, entry, isHeld});
   };
 
   // The drink stays in the session, as nobody's. `kind` is what the user said
@@ -144,18 +159,19 @@ function SessionDrinkList({
       return;
     }
     SharedSessionOps.declineEntry(session.id, entry.id);
-    onUndoOffer?.({kind, id: entry.id, entry});
+    onUndoOffer({kind, id: entry.id, entry});
   };
 
   const removeRound = (round: SessionRound) => {
     if (!session.id) {
       return;
     }
-    SharedSessionOps.removeSharedEntries(
+    DrinkRemoval.holdDrinkRemoval(
       session.id,
+      round.id,
       round.entries.map(entry => entry.id),
     );
-    onUndoOffer?.({kind: 'roundRemoved', id: round.id, round});
+    onUndoOffer({kind: 'roundRemoved', id: round.id, round});
   };
 
   const removeItem = (item: SessionListItem) => {
@@ -261,11 +277,7 @@ function SessionDrinkList({
       />
       <DrinkSheet
         isVisible={sheet.isVisible ? !!sheetItem : false}
-        entry={
-          sheetItem?.kind === 'round'
-            ? getOwnRoundEntry(sheetItem.round, userID)
-            : sheetItem?.entry
-        }
+        entries={sheetEntries}
         round={sheetItem?.kind === 'round' ? sheetItem.round : undefined}
         session={session}
         sharedSession={sharedSession}

@@ -7,7 +7,7 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
 import {
   getMemberName,
-  getOwnRoundEntry,
+  getOwnRoundEntries,
   getRoundTargetIDs,
   getUnclaimedCount,
 } from '@libs/SessionRounds';
@@ -79,7 +79,7 @@ function RoundSection({
         sharedSession={sharedSession}
         userID={userID}
       />
-      {!!getOwnRoundEntry(round, userID) && (
+      {getOwnRoundEntries(round, userID).length > 0 && (
         <Text style={styles.sharedDrinkNote}>
           {translate('sharedSessionTable.ownDrinkNote')}
         </Text>

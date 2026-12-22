@@ -102,14 +102,17 @@ function getSessionListItems(
   return items.sort((a, b) => getItemTime(a) - getItemTime(b));
 }
 
-/** The user's own drink in a round, if they (still) have one. */
-function getOwnRoundEntry(
+/**
+ * The user's own drinks in a round. One as a rule, none when it isn't theirs
+ * (any more), and more once they claim one that was for nobody yet.
+ */
+function getOwnRoundEntries(
   round: SessionRound,
   userID: UserID | undefined,
-): SessionEntryWithId | undefined {
+): SessionEntryWithId[] {
   return userID
-    ? round.entries.find(entry => entry.target_uid === userID)
-    : undefined;
+    ? round.entries.filter(entry => entry.target_uid === userID)
+    : [];
 }
 
 /** How many of a round's drinks belong to nobody yet. */
@@ -195,7 +198,7 @@ function getStillAbsentCount(
 export {
   getItemTime,
   getMemberName,
-  getOwnRoundEntry,
+  getOwnRoundEntries,
   getRoundTargetIDs,
   getSessionListItems,
   getStillAbsentCount,

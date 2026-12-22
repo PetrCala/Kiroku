@@ -18,6 +18,7 @@ import type {StyleProp, ViewStyle} from 'react-native';
 import SessionDrinkList from '@components/DrinkingSessionWindow/SessionDrinkList';
 import type {SessionDrinkListProps} from '@components/DrinkingSessionWindow/SessionDrinkList';
 import * as DS from '@userActions/DrinkingSession';
+import * as DrinkRemoval from '@userActions/DrinkRemoval';
 import * as SharedSessionOps from '@userActions/SharedSessionOps';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
@@ -28,9 +29,11 @@ jest.mock('@userActions/DrinkingSession', () => ({
   removeSessionEntry: jest.fn(),
   editSessionEntry: jest.fn(),
 }));
+jest.mock('@userActions/DrinkRemoval', () => ({
+  holdDrinkRemoval: jest.fn(),
+}));
 jest.mock('@userActions/SharedSessionOps', () => ({
   declineEntry: jest.fn(),
-  removeSharedEntries: jest.fn(),
 }));
 
 // The theme/style hooks reach the whole design system; the list only needs
@@ -160,14 +163,14 @@ jest.mock('@components/DrinkingSessionWindow/DrinkSheet', () => {
     __esModule: true,
     default: ({
       isVisible,
-      entry,
+      entries: [entry],
       round,
       onRemove,
       onRemoveRound,
       onHandOn,
     }: {
       isVisible: boolean;
-      entry?: {id: string};
+      entries: Array<{id: string}>;
       round?: {id: string};
       onRemove: (entry: {id: string}) => void;
       onRemoveRound: (round: {id: string}) => void;
@@ -332,14 +335,20 @@ beforeEach(() => {
 
 type ListProps = Omit<
   SessionDrinkListProps,
-  'isAllDrinksVisible' | 'onAllDrinksVisibilityChange' | 'undoOffer' | 'onUndo'
->;
+  | 'isAllDrinksVisible'
+  | 'onAllDrinksVisibilityChange'
+  | 'onUndoOffer'
+  | 'undoOffer'
+  | 'onUndo'
+> &
+  Partial<Pick<SessionDrinkListProps, 'onUndoOffer'>>;
 
 /** The list, with the sheet's state held for it the way the screen holds it */
 function List(props: ListProps) {
   const [isAllDrinksVisible, setIsAllDrinksVisible] = useState(false);
   return (
     <SessionDrinkList
+      onUndoOffer={jest.fn()}
       // eslint-disable-next-line react/jsx-props-no-spreading
       {...props}
       isAllDrinksVisible={isAllDrinksVisible}
@@ -803,15 +812,37 @@ describe('SessionDrinkList', () => {
 
       fireEvent.press(screen.getByTestId(`swipe-timeline-entry-${ROUND}`));
 
-      expect(SharedSessionOps.removeSharedEntries).toHaveBeenCalledTimes(1);
-      expect(SharedSessionOps.removeSharedEntries).toHaveBeenCalledWith(
+      expect(DrinkRemoval.holdDrinkRemoval).toHaveBeenCalledTimes(1);
+      expect(DrinkRemoval.holdDrinkRemoval).toHaveBeenCalledWith(
         '-Nsession1',
+        ROUND,
         ['roundFree', 'roundJanas', 'roundMine'],
       );
       expect(DS.removeSessionEntry).not.toHaveBeenCalled();
       expect(onUndoOffer).toHaveBeenCalledTimes(1);
       expect(onUndoOffer).toHaveBeenCalledWith(
         expect.objectContaining({kind: 'roundRemoved', id: ROUND}),
+      );
+    });
+
+    it("holds the removal of the user's own drink in a round, so an undo keeps it there", () => {
+      const onUndoOffer = renderRound(UID);
+
+      fireEvent.press(screen.getByTestId(`timeline-entry-${ROUND}`));
+      fireEvent.press(screen.getByTestId('sheet-remove'));
+
+      expect(DrinkRemoval.holdDrinkRemoval).toHaveBeenCalledWith(
+        '-Nsession1',
+        'roundMine',
+        ['roundMine'],
+      );
+      expect(DS.removeSessionEntry).not.toHaveBeenCalled();
+      expect(onUndoOffer).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'drinkRemoved',
+          id: 'roundMine',
+          isHeld: true,
+        }),
       );
     });
 

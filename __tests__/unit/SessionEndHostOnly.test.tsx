@@ -7,18 +7,26 @@
  * keep their button, and the host leaves from the Details tab. The name and the
  * times are the host's to change, and someone who is no longer in the session
  * keeps only what is theirs alone.
+ *
+ * And what the host's end does with a round they have only just removed.
  */
 import React from 'react';
 import {act, render, screen} from '@testing-library/react-native';
 import DrinkingSessionWindow from '@components/DrinkingSessionWindow';
 import type {SharedSessionAccess} from '@hooks/useSharedSessionAccess';
+import * as DrinkRemoval from '@userActions/DrinkRemoval';
+import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession, SharedSession} from '@src/types/onyx';
 
+let mockHeldRemoval: {sessionId: string; entryIds: string[]} | undefined;
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
-  useOnyx: () => [undefined, {status: 'loaded'}],
+  useOnyx: (key: string) => [
+    key === 'heldDrinkRemoval' ? mockHeldRemoval : undefined,
+    {status: 'loaded'},
+  ],
   default: {
     connect: jest.fn(),
     connectWithoutView: jest.fn(),
@@ -38,6 +46,10 @@ jest.mock('@userActions/DrinkingSession', () => ({
   clearEditBuffer: jest.fn(),
   isSessionStored: jest.fn(() => true),
   removeDrinkingSessionData: jest.fn(() => Promise.resolve()),
+  saveDrinkingSessionData: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('@userActions/DrinkRemoval', () => ({
+  sendHeldDrinkRemoval: jest.fn(),
 }));
 jest.mock('@userActions/SharedSessionOps', () => ({
   dismissSessionOpRejection: jest.fn(),
@@ -185,6 +197,7 @@ type HeaderProps = {
   shouldShowFinish?: boolean;
   canRename?: boolean;
   isFinishDisabled?: boolean;
+  onFinishPress?: () => void;
   onLeavePress?: () => void;
 };
 let mockHeaderProps: HeaderProps | undefined;
@@ -234,9 +247,16 @@ jest.mock('@components/SharedSession/LeaveSessionModal', () => ({
     return null;
   },
 }));
+type ConfirmProps = {isVisible: boolean; title: string; onConfirm: () => void};
+let mockConfirm: ConfirmProps | undefined;
 jest.mock('@components/ConfirmModal', () => ({
   __esModule: true,
-  default: () => null,
+  default: (props: ConfirmProps) => {
+    if (props.isVisible) {
+      mockConfirm = props;
+    }
+    return null;
+  },
 }));
 
 const START = Date.UTC(2026, 11, 21, 18);
@@ -314,6 +334,8 @@ beforeEach(() => {
   mockTabsProps = undefined;
   mockDetailsProps = undefined;
   mockIsLeaveQuestionUp = undefined;
+  mockHeldRemoval = undefined;
+  mockConfirm = undefined;
 });
 
 /** What the host may do. */
@@ -448,5 +470,45 @@ describe('someone who is no longer in the session', () => {
     renderWindow(live);
     expect(mockTabsProps).toBeDefined();
     expect(mockDetailsProps).toBeUndefined();
+  });
+});
+
+describe('ending a session right after removing a round from it', () => {
+  it('sends the removal first, and saves the session without the round', async () => {
+    const order: string[] = [];
+    jest
+      .mocked(DrinkRemoval.sendHeldDrinkRemoval)
+      .mockImplementation(() => order.push('removal'));
+    jest.mocked(DS.saveDrinkingSessionData).mockImplementation(() => {
+      order.push('end');
+      return Promise.resolve();
+    });
+    const drink = {
+      ts: START,
+      key: 'beer',
+      count: 1,
+      source: CONST.SESSION.ENTRY_SOURCE.PHONE,
+      author_uid: 'me',
+      target_uid: 'me',
+      created_at: START,
+    };
+    mockAccess = access({canEnd: true});
+    mockHeldRemoval = {sessionId: 's1', entryIds: ['inRound', 'janas']};
+    renderWindow({
+      ...live,
+      entries: {kept: drink, inRound: {...drink, round_id: 'round-1'}},
+    } as unknown as DrinkingSession);
+
+    act(() => mockHeaderProps?.onFinishPress?.());
+    expect(mockConfirm?.title).toBe('liveSessionScreen.endSessionPrompt');
+    await act(async () => {
+      mockConfirm?.onConfirm();
+      await Promise.resolve();
+    });
+
+    expect(order).toEqual(['removal', 'end']);
+    const [, saved] = jest.mocked(DS.saveDrinkingSessionData).mock.calls[0];
+    expect(saved.entries?.inRound?.deleted).toBe(true);
+    expect(saved.entries?.kept?.deleted).toBeUndefined();
   });
 });

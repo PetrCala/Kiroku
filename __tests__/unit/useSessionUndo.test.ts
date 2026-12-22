@@ -10,6 +10,7 @@ import type {UndoOffer} from '@components/DrinkingSessionWindow/useSessionUndo';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
 import {getSessionListItems} from '@libs/SessionRounds';
 import type {SessionRound} from '@libs/SessionRounds';
+import * as DrinkRemoval from '@userActions/DrinkRemoval';
 import * as DS from '@userActions/DrinkingSession';
 import * as SharedSessionOps from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
@@ -24,9 +25,20 @@ jest.mock('@userActions/DrinkingSession', () => ({
   addSessionEntry: jest.fn(() => ({entryId: 'restored'})),
 }));
 jest.mock('@userActions/SharedSessionOps', () => ({
-  addRound: jest.fn(() => ({roundId: 'round-2', entryIds: ['again-1']})),
   claimEntries: jest.fn(),
   removeSharedEntries: jest.fn(),
+}));
+jest.mock('@userActions/DrinkRemoval', () => ({
+  restoreEditedDrink: jest.fn(() => false),
+  sendHeldDrinkRemoval: jest.fn(),
+  undoDrinkRemoval: jest.fn(),
+}));
+// The removal being held, as every screen reads it.
+let mockHeld: {id: string} | undefined;
+jest.mock('react-native-onyx', () => ({
+  ...jest.requireActual<Record<string, unknown>>('react-native-onyx'),
+  __esModule: true,
+  useOnyx: () => [mockHeld],
 }));
 jest.mock('@hooks/useCurrentUserPreferences', () => ({
   __esModule: true,
@@ -68,15 +80,18 @@ function roundOfThree(): SessionRound {
 
 function setUp() {
   const onRestored = jest.fn();
-  const {result} = renderHook(() => useSessionUndo(SESSION_ID, onRestored));
+  const {result, rerender, unmount} = renderHook(() =>
+    useSessionUndo(SESSION_ID, onRestored),
+  );
   const offer = (next: UndoOffer) => act(() => result.current.setOffer(next));
   const undo = (taken: UndoOffer) => act(() => result.current.undo(taken));
-  return {result, onRestored, offer, undo};
+  return {result, onRestored, offer, undo, rerender, unmount};
 }
 
 describe('useSessionUndo', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockHeld = undefined;
     jest.useFakeTimers();
   });
 
@@ -104,26 +119,92 @@ describe('useSessionUndo', () => {
     expect(result.current.offer).toBeNull();
   });
 
-  it('logs a removed round again for the people who had it', () => {
-    const {onRestored, offer, undo} = setUp();
-    const removed: UndoOffer = {
+  describe('a removal that waits for its offer to go', () => {
+    const removed = (): UndoOffer => ({
       kind: 'roundRemoved',
       id: 'round-1',
       round: roundOfThree(),
-    };
-    offer(removed);
-    undo(removed);
-
-    expect(SharedSessionOps.addRound).toHaveBeenCalledTimes(1);
-    expect(SharedSessionOps.addRound).toHaveBeenCalledWith(SESSION_ID, {
-      drinkKey: 'beer',
-      ts: START,
-      volume_ml: 300,
-      abv: 0.05,
-      targets: [UID, JANA],
-      unclaimedCount: 1,
     });
-    expect(onRestored).toHaveBeenCalledWith('again-1');
+
+    it('is called off by an undo, which logs nothing', () => {
+      const {result, onRestored, offer, undo} = setUp();
+      mockHeld = {id: 'round-1'};
+      offer(removed());
+      expect(result.current.offer?.id).toBe('round-1');
+      undo(removed());
+
+      expect(DrinkRemoval.undoDrinkRemoval).toHaveBeenCalledTimes(1);
+      expect(DrinkRemoval.undoDrinkRemoval).toHaveBeenCalledWith('round-1');
+      expect(DS.addSessionEntry).not.toHaveBeenCalled();
+      expect(onRestored).toHaveBeenCalledWith('mine');
+      expect(result.current.offer).toBeNull();
+    });
+
+    it("does the same for the user's own drink of a round", () => {
+      const {onRestored, offer, undo} = setUp();
+      const mine: UndoOffer = {
+        kind: 'drinkRemoved',
+        id: 'mine',
+        entry: drink('mine', {round_id: 'round-1'}),
+        isHeld: true,
+      };
+      mockHeld = {id: 'mine'};
+      offer(mine);
+      undo(mine);
+
+      expect(DrinkRemoval.undoDrinkRemoval).toHaveBeenCalledWith('mine');
+      expect(DS.addSessionEntry).not.toHaveBeenCalled();
+      expect(onRestored).toHaveBeenCalledWith('mine');
+    });
+
+    it.each([
+      [
+        'its time is up',
+        () => act(() => jest.advanceTimersByTime(CONST.SESSION.UNDO_WINDOW_MS)),
+      ],
+      [
+        'another offer takes its place',
+        (screen: ReturnType<typeof setUp>) =>
+          screen.offer({kind: 'roundRefused', id: 'now'}),
+      ],
+      [
+        'the screen closes',
+        (screen: ReturnType<typeof setUp>) => screen.unmount(),
+      ],
+    ])('is sent when %s', (_when, end) => {
+      const screen = setUp();
+      mockHeld = {id: 'round-1'};
+      screen.offer(removed());
+      expect(DrinkRemoval.sendHeldDrinkRemoval).not.toHaveBeenCalled();
+      end(screen);
+      expect(DrinkRemoval.sendHeldDrinkRemoval).toHaveBeenCalledTimes(1);
+      expect(DrinkRemoval.sendHeldDrinkRemoval).toHaveBeenCalledWith('round-1');
+    });
+
+    it('is no longer offered once it was sent from under the offer', () => {
+      const {result, offer, rerender} = setUp();
+      mockHeld = {id: 'round-1'};
+      offer(removed());
+      mockHeld = undefined;
+      rerender({});
+      expect(result.current.offer).toBeNull();
+    });
+  });
+
+  it('puts a drink removed from a past session back in its round', () => {
+    jest.mocked(DrinkRemoval.restoreEditedDrink).mockReturnValueOnce(true);
+    const {onRestored, offer, undo} = setUp();
+    const entry = drink('mine', {round_id: 'round-1'});
+    const taken: UndoOffer = {kind: 'drinkRemoved', id: 'mine', entry};
+    offer(taken);
+    undo(taken);
+
+    expect(DrinkRemoval.restoreEditedDrink).toHaveBeenCalledWith(
+      SESSION_ID,
+      entry,
+    );
+    expect(DS.addSessionEntry).not.toHaveBeenCalled();
+    expect(onRestored).toHaveBeenCalledWith('mine');
   });
 
   it.each(['drinkDeclined', 'drinkGiven'] as const)(
