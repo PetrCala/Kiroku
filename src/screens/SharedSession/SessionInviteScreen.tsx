@@ -156,7 +156,7 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
   const code =
     hasEnded || errorMessageKey
       ? undefined
-      : sharedSession?.join_code ?? fetchedCode ?? undefined;
+      : (sharedSession?.join_code ?? fetchedCode ?? undefined);
   const joinLink = code ? getJoinLink(code) : undefined;
   const isAdmin = isSessionAdmin(sharedSession, auth.currentUser?.uid);
   const canRetry = !!fetchError && !errorMessageKey && !isOffline;

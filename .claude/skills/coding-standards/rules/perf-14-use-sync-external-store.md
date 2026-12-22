@@ -55,7 +55,7 @@ function useOnlineStatus() {
   return useSyncExternalStore(
     subscribe, // React won't resubscribe for as long as you pass the same function
     () => navigator.onLine, // How to get the value on the client
-    () => true // How to get the value on the server
+    () => true, // How to get the value on the server
   );
 }
 
@@ -89,6 +89,7 @@ Flag ONLY when ALL of these are true:
 - The subscription is managed by a library (e.g., Onyx's `useOnyx`)
 
 **Search Patterns** (hints for reviewers):
+
 - `addEventListener`
 - `subscribe`
 - `useEffect`

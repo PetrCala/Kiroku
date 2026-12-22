@@ -20,9 +20,7 @@ type EventHandler = {
 const eventHandlers: Record<string, EventHandler[]> = {};
 
 type ShortcutModifiers =
-  | readonly ['CTRL']
-  | readonly ['CTRL', 'SHIFT']
-  | readonly [];
+  readonly ['CTRL'] | readonly ['CTRL', 'SHIFT'] | readonly [];
 
 type Shortcut = {
   displayName: string;

@@ -51,6 +51,7 @@ Flag ONLY when ALL of these are true:
 - The logic is handled through platform-specific file extensions (e.g., `index.web.tsx`, `index.native.tsx`)
 
 **Search Patterns** (hints for reviewers):
+
 - `Platform.OS`
 - `isAndroid`
 - `isIOS`

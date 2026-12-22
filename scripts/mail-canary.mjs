@@ -696,7 +696,7 @@ function contentParameter(contentType, name) {
     `${name}\\s*=\\s*(?:"([^"]*)"|([^;\\s]+))`,
     'i',
   ).exec(contentType);
-  return match ? match[1] ?? match[2] : undefined;
+  return match ? (match[1] ?? match[2]) : undefined;
 }
 
 function decodeQuotedPrintable(text) {

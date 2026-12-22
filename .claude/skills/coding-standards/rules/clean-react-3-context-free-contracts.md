@@ -7,7 +7,7 @@ title: Design context-free component contracts
 
 ### Reasoning
 
-A component's contract should expose its capabilities abstractly, not encode assumptions about how it will be used. When interfaces leak consumer-specific details, the component becomes coupled to that context and requires modification for reuse. Good contracts signal *what the component can do*, not *what the consumer needs*.
+A component's contract should expose its capabilities abstractly, not encode assumptions about how it will be used. When interfaces leak consumer-specific details, the component becomes coupled to that context and requires modification for reuse. Good contracts signal _what the component can do_, not _what the consumer needs_.
 
 **Distinction from CLEAN-REACT-PATTERNS-2**: PATTERNS-2 ensures components fetch their own data. This rule ensures components expose abstract capabilities, not consumer-specific interfaces.
 
@@ -88,13 +88,13 @@ function SaveButton({ getSiblingFormData }: { getSiblingFormData: () => FormData
 
 ```tsx
 function EditProfile() {
-    const [formData, setFormData] = useState<FormData>();
-    return (
-        <>
-            <Form onChangeFormData={setFormData} />
-            <SaveButton onSave={() => API.save(formData)} />
-        </>
-    );
+  const [formData, setFormData] = useState<FormData>();
+  return (
+    <>
+      <Form onChangeFormData={setFormData} />
+      <SaveButton onSave={() => API.save(formData)} />
+    </>
+  );
 }
 ```
 
@@ -113,23 +113,27 @@ Flag ONLY when BOTH of these are true:
    - The component accesses external state through refs or imperative handles
 
 **Signs of violation:**
+
 - Callback signatures that encode consumer assumptions: `navigateToWaypoint(index: number)` instead of `onAddWaypoint()`
 - Props passed only to extract values for callbacks, not for rendering (e.g., `transaction` passed just to compute `waypoints.length`)
 - Imperative access to external state via refs or `useImperativeHandle`
 - Component requires modification to work in a different context
 
 **DO NOT flag if:**
+
 - Component signals events with data it naturally owns (e.g., `onChange(value)` for an input, `onSelectItem(item)` for a list)
 - Callbacks are abstract actions the component can trigger (e.g., `onAddStop()`, `onSubmit()`)
 - State coordination happens at a higher level with clear data flow
 
 **What makes a contract "abstract":**
-- Callback describes *what happened* in component terms: `onAddStop`, `onSelect`, `onChange`
-- Callback does NOT describe *what consumer should do*: `navigateToWaypoint(index)`, `updateParentState(value)`
+
+- Callback describes _what happened_ in component terms: `onAddStop`, `onSelect`, `onChange`
+- Callback does NOT describe _what consumer should do_: `navigateToWaypoint(index)`, `updateParentState(value)`
 - Props are used for rendering or internal logic, not just to compute callback arguments
 - Component works without modification in a different context
 
 **Search Patterns** (hints for reviewers):
+
 - `index: number` (in callback signatures)
 - `useImperativeHandle`
 - `ref`

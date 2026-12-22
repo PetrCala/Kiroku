@@ -20,10 +20,12 @@ import Onyx from 'react-native-onyx';
 import ONYXKEYS from '@src/ONYXKEYS';
 
 function setIsOffline(isNetworkOffline: boolean, reason = '') {
-    if (reason) {
-        Log.info(`[Network] Client is ${isNetworkOffline ? 'offline' : 'online'} because: ${reason}`);
-    }
-    Onyx.merge(ONYXKEYS.NETWORK, {isOffline: isNetworkOffline});
+  if (reason) {
+    Log.info(
+      `[Network] Client is ${isNetworkOffline ? 'offline' : 'online'} because: ${reason}`,
+    );
+  }
+  Onyx.merge(ONYXKEYS.NETWORK, {isOffline: isNetworkOffline});
 }
 
 export {setIsOffline};
@@ -68,7 +70,9 @@ const [allSessions] = useOnyx(ONYXKEYS.COLLECTION.DRINKING_SESSION);
 const mySession = allSessions[`session_${sessionID}`];
 
 // GOOD: re-renders only when this report changes
-const [mySession] = useOnyx(`${ONYXKEYS.COLLECTION.DRINKING_SESSION}${sessionID}`);
+const [mySession] = useOnyx(
+  `${ONYXKEYS.COLLECTION.DRINKING_SESSION}${sessionID}`,
+);
 ```
 
 ### 2. Use Selectors to Narrow Re-renders
@@ -82,7 +86,9 @@ const [accountID] = useOnyx(ONYXKEYS.ACCOUNT, {selector: accountIDSelector});
 
 ```typescript
 // BAD: new function reference on every render defeats caching
-const [accountID] = useOnyx(ONYXKEYS.ACCOUNT, {selector: (account) => account?.accountID});
+const [accountID] = useOnyx(ONYXKEYS.ACCOUNT, {
+  selector: account => account?.accountID,
+});
 
 // GOOD: stable reference defined outside the component
 // src/selectors/accountSelectors.ts
@@ -123,10 +129,14 @@ Onyx.set(ONYXKEYS.ACCOUNT, null);
 const [data] = useOnyx(ONYXKEYS.SOME_KEY);
 
 // Subscribe with selector
-const [field] = useOnyx(ONYXKEYS.SOME_KEY, {selector: (data) => data?.specificField});
+const [field] = useOnyx(ONYXKEYS.SOME_KEY, {
+  selector: data => data?.specificField,
+});
 
 // Update collection member
-Onyx.merge(`${ONYXKEYS.COLLECTION.DRINKING_SESSION}${sessionID}`, {unread: false});
+Onyx.merge(`${ONYXKEYS.COLLECTION.DRINKING_SESSION}${sessionID}`, {
+  unread: false,
+});
 
 // Batch update collection
 Onyx.mergeCollection(ONYXKEYS.COLLECTION.DRINKING_SESSION, updates);

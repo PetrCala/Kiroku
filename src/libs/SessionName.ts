@@ -147,9 +147,7 @@ function getSessionDisplayName(
 
 /** What typing over a session's name amounts to. */
 type SessionRename =
-  | {type: 'unchanged'}
-  | {type: 'invalid'}
-  | {type: 'rename'; name: string};
+  {type: 'unchanged'} | {type: 'invalid'} | {type: 'rename'; name: string};
 
 /**
  * Work out what to do with the text a user left in a session's name field

@@ -72,7 +72,7 @@ export async function overrideRemoteFeatureFlags(
       const body = (await response.json()) as AppOpenResponse;
       const updates = options.transformOnyxData
         ? options.transformOnyxData(body.onyxData ?? [])
-        : body.onyxData ?? [];
+        : (body.onyxData ?? []);
       const configUpdate = updates.find(update => update.key === 'config');
       const config: AppConfig = {
         ...((configUpdate?.value as AppConfig | null) ?? {}),

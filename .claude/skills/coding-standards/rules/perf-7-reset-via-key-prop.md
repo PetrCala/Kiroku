@@ -12,11 +12,11 @@ Using `key` prop for full resets is more React-idiomatic. When a prop changes an
 ### Incorrect
 
 ```tsx
-function ProfilePage({ userId }) {
+function ProfilePage({userId}) {
   return <ProfileView userId={userId} />;
 }
 
-function ProfileView({ userId }) {
+function ProfileView({userId}) {
   const [comment, setComment] = useState('');
   const [rating, setRating] = useState(0);
 
@@ -30,11 +30,11 @@ function ProfileView({ userId }) {
 ### Correct
 
 ```tsx
-function ProfilePage({ userId }) {
+function ProfilePage({userId}) {
   return <ProfileView key={userId} userId={userId} />;
 }
 
-function ProfileView({ userId }) {
+function ProfileView({userId}) {
   const [comment, setComment] = useState('');
   const [rating, setRating] = useState(0);
   // Component resets when userId changes due to key prop
@@ -58,5 +58,6 @@ Flag ONLY when ALL of these are true:
 - Key changes would cause unintended side effects
 
 **Search Patterns** (hints for reviewers):
+
 - `useEffect`
 - `useState`

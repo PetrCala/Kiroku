@@ -20,10 +20,7 @@ type PushNotificationMessage = {
  *  - `unavailable`: the platform has no push support here (web)
  */
 type PushPermissionStatus =
-  | 'granted'
-  | 'undetermined'
-  | 'blocked'
-  | 'unavailable';
+  'granted' | 'undetermined' | 'blocked' | 'unavailable';
 
 type PushPlatform = 'ios' | 'android';
 

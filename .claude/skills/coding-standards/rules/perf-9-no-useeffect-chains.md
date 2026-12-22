@@ -67,5 +67,6 @@ Flag ONLY when ALL of these are true:
 - Separation of concerns requires multiple effects
 
 **Search Patterns** (hints for reviewers):
+
 - `useEffect`
 - `useState`

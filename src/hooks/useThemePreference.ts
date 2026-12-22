@@ -27,7 +27,7 @@ function useThemePreference() {
 
     // If the user chooses to use the device theme settings, set the theme preference to the system theme
     return theme === CONST.THEME.SYSTEM
-      ? debouncedSystemTheme ?? CONST.THEME.FALLBACK
+      ? (debouncedSystemTheme ?? CONST.THEME.FALLBACK)
       : theme;
   }, [preferredThemeFromStorage, debouncedSystemTheme]);
 

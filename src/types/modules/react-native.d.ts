@@ -70,8 +70,9 @@ declare module 'react-native' {
   }
 
   namespace Animated {
-    interface AnimatedInterpolation<OutputT extends number | string>
-      extends AnimatedWithChildren {
+    interface AnimatedInterpolation<
+      OutputT extends number | string,
+    > extends AnimatedWithChildren {
       interpolate(
         config: InterpolationConfigType,
       ): AnimatedInterpolation<OutputT>;
@@ -146,12 +147,7 @@ declare module 'react-native' {
     accessibilityColumnSpan?: number;
     accessibilityControls?: idRefList;
     accessibilityCurrent?:
-      | boolean
-      | 'page'
-      | 'step'
-      | 'location'
-      | 'date'
-      | 'time';
+      boolean | 'page' | 'step' | 'location' | 'date' | 'time';
     accessibilityDescribedBy?: idRefList;
     accessibilityDetails?: idRef;
     accessibilityDisabled?: boolean;
@@ -159,12 +155,7 @@ declare module 'react-native' {
     accessibilityExpanded?: boolean;
     accessibilityFlowTo?: idRefList;
     accessibilityHasPopup?:
-      | 'dialog'
-      | 'grid'
-      | 'listbox'
-      | 'menu'
-      | 'tree'
-      | false;
+      'dialog' | 'grid' | 'listbox' | 'menu' | 'tree' | false;
     accessibilityHidden?: boolean;
     accessibilityInvalid?: boolean;
     accessibilityKeyShortcuts?: string[];
@@ -328,7 +319,8 @@ declare module 'react-native' {
    * Extracted from react-native-web, packages/react-native-web/src/exports/View/types.js
    */
   interface WebSharedProps
-    extends AccessibilityProps,
+    extends
+      AccessibilityProps,
       PointerProps,
       ResponderProps,
       FocusProps,
@@ -370,13 +362,7 @@ declare module 'react-native' {
     dir?: 'auto' | 'ltr' | 'rtl';
     disabled?: boolean;
     enterKeyHint?:
-      | 'enter'
-      | 'done'
-      | 'go'
-      | 'next'
-      | 'previous'
-      | 'search'
-      | 'send';
+      'enter' | 'done' | 'go' | 'next' | 'previous' | 'search' | 'send';
     readOnly?: boolean;
   }
   interface TextInputProps extends WebTextInputProps {

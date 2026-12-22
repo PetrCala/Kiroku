@@ -66,13 +66,18 @@ function getPreviousExistingTag(tag: string, level: SemverLevel): string {
     if (tagExists(previousVersion)) {
       return previousVersion;
     }
-    const nextVersion = VersionUpdater.getPreviousVersion(previousVersion, level);
+    const nextVersion = VersionUpdater.getPreviousVersion(
+      previousVersion,
+      level,
+    );
     console.log(
       `Tag for previous version ${previousVersion} does not exist. Checking for an older version...`,
     );
     previousVersion = nextVersion;
   }
-  console.warn(`Could not find a prior tag for ${tag} after ${MAX_ATTEMPTS} attempts. Fetching without shallow-exclude.`);
+  console.warn(
+    `Could not find a prior tag for ${tag} after ${MAX_ATTEMPTS} attempts. Fetching without shallow-exclude.`,
+  );
   return '';
 }
 
@@ -222,7 +227,9 @@ function getValidMergedPRs(commits: CommitType[]): number[] {
  */
 async function getPullRequestsMergedBetween(fromTag: string, toTag: string) {
   if (!fromTag) {
-    console.log(`No previous tag provided, skipping commit lookup for ${toTag}`);
+    console.log(
+      `No previous tag provided, skipping commit lookup for ${toTag}`,
+    );
     return [];
   }
   console.log(`Looking for commits made between ${fromTag} and ${toTag}...`);

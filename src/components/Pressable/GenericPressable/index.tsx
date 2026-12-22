@@ -9,7 +9,7 @@ function WebGenericPressable(
   ref: PressableRef,
 ) {
   const accessible =
-    props.accessible ?? props.accessible === undefined
+    (props.accessible ?? props.accessible === undefined)
       ? true
       : props.accessible;
 
@@ -20,7 +20,7 @@ function WebGenericPressable(
       ref={ref}
       // change native accessibility props to web accessibility props
       focusable={focusable}
-      tabIndex={props.tabIndex ?? (!accessible || !focusable) ? -1 : 0}
+      tabIndex={(props.tabIndex ?? (!accessible || !focusable)) ? -1 : 0}
       role={(props.accessibilityRole ?? props.role) as Role}
       id={props.id}
       aria-label={props.accessibilityLabel}

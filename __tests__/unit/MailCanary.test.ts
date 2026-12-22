@@ -287,7 +287,7 @@ class FakeImapServer {
       socket.write(`${text}\r\n`);
     };
     const [subcommand = '', ...args] = rest;
-    const messages = selected ? this.mailboxes.get(selected) ?? [] : [];
+    const messages = selected ? (this.mailboxes.get(selected) ?? []) : [];
     switch (subcommand.toUpperCase()) {
       case 'SEARCH': {
         const to = /TO "([^"]+)"/i.exec(args.join(' '))?.[1]?.toLowerCase();

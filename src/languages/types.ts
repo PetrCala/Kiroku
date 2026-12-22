@@ -35,9 +35,8 @@ type FlattenObject<TObject, TPrefix extends string = ''> = {
 /** A type for accessing non final translation node paths */
 type NonFinalPaths<TObject, TPrefix extends string = ''> = {
   [TKey in keyof TObject]: TObject[TKey] extends TranslationBase
-    ?
-        | `${TPrefix}${TKey & string}`
-        | NonFinalPaths<TObject[TKey], `${TPrefix}${TKey & string}.`>
+    ? | `${TPrefix}${TKey & string}`
+      | NonFinalPaths<TObject[TKey], `${TPrefix}${TKey & string}.`>
     : never;
 }[keyof TObject];
 

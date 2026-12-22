@@ -12,16 +12,16 @@ Code duplication increases maintenance overhead, raises bug risk, and complicate
 ### Incorrect
 
 ```tsx
-function TransactionList({ transactions }) {
+function TransactionList({transactions}) {
   return transactions.map(t =>
     new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: t.currency,
-    }).format(t.amount)
+    }).format(t.amount),
   );
 }
 
-function SummaryCard({ total }) {
+function SummaryCard({total}) {
   return (
     <Text>
       {new Intl.NumberFormat('en-US', {
@@ -43,11 +43,11 @@ function formatCurrency(amount: number, currency: string) {
   }).format(amount);
 }
 
-function TransactionList({ transactions }) {
+function TransactionList({transactions}) {
   return transactions.map(t => formatCurrency(t.amount, t.currency));
 }
 
-function SummaryCard({ total }) {
+function SummaryCard({total}) {
   return <Text>{formatCurrency(total, 'USD')}</Text>;
 }
 ```
@@ -71,4 +71,5 @@ Flag ONLY when ALL of these are true:
 - The duplication is a temporary measure with a plan for refactoring
 
 **Search Patterns** (hints for reviewers):
+
 - Similar code patterns repeated across files/components

@@ -26,11 +26,7 @@ type FriendsOpenMark =
 
 /** What let the list out of its loading state. */
 type FriendsOpenReleasedBy =
-  | 'saved_list'
-  | 'fetch'
-  | 'timeout'
-  | 'offline'
-  | 'none';
+  'saved_list' | 'fetch' | 'timeout' | 'offline' | 'none';
 
 /** First open of the tab in this app run, or a later one. */
 type FriendsOpenKind = 'first_in_run' | 'repeat';

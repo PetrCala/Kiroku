@@ -6,8 +6,7 @@ import type {
 } from '@libs/Navigation/types';
 
 function useActiveCentralPaneRoute():
-  | NavigationPartialRoute<keyof AuthScreensParamList>
-  | undefined {
+  NavigationPartialRoute<keyof AuthScreensParamList> | undefined {
   return useContext(ActiveCentralPaneRouteContext);
 }
 

@@ -101,7 +101,7 @@ function Section({
           isCentralPane &&
             (shouldUseNarrowLayout
               ? styles.p5
-              : contentPaddingOnLargeScreens ?? styles.p8),
+              : (contentPaddingOnLargeScreens ?? styles.p8)),
         ]}>
         <View
           style={[

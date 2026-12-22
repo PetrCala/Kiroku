@@ -33,8 +33,7 @@ function userDataPatchFromResponse(
       update.key === ONYXKEYS.USER_DATA_LIST
     ) {
       const value = update.value as
-        | Record<UserID, Partial<UserData>>
-        | undefined;
+        Record<UserID, Partial<UserData>> | undefined;
       const patch = value?.[userID];
       if (patch) {
         return patch;

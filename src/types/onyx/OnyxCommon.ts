@@ -8,10 +8,9 @@ type PendingAction = ValueOf<typeof CONST.RED_BRICK_ROAD_PENDING_ACTION> | null;
 
 /** Pending fields in a form */
 type PendingFields<TKey extends string> = {
-  [key in Exclude<
-    TKey,
-    'pendingAction' | 'pendingFields' | 'errorFields'
-  >]?: PendingAction;
+  [
+    key in Exclude<TKey, 'pendingAction' | 'pendingFields' | 'errorFields'>
+  ]?: PendingAction;
 };
 
 /** A type representing the offline feedback */

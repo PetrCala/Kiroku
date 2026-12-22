@@ -53,5 +53,6 @@ Flag ONLY when ALL of these are true:
 - Computation depends on timing or external events
 
 **Search Patterns** (hints for reviewers):
+
 - `useEffect`
 - `useState`

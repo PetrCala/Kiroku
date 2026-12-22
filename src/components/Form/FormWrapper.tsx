@@ -81,7 +81,7 @@ function FormWrapper({
   const onFixTheErrorsLinkPressed = useCallback(() => {
     const errorFields = !isEmptyObject(errors)
       ? errors
-      : formState?.errorFields ?? {};
+      : (formState?.errorFields ?? {});
     const focusKey = Object.keys(inputRefs.current ?? {}).find(key =>
       Object.keys(errorFields).includes(key),
     );

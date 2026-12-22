@@ -23,7 +23,7 @@ function describeFeedItem(
   translate: LocaleContextProps['translate'],
 ): FeedItemDescription {
   return {
-    ownerName: isOwn ? translate('common.you') : profile?.display_name ?? '',
+    ownerName: isOwn ? translate('common.you') : (profile?.display_name ?? ''),
     sessionName: getSessionDisplayName(session),
     day: formatRelativeDay(session.start_time, new Date(now), translate),
   };

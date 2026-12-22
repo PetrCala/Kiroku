@@ -7,8 +7,6 @@ import {
 import {getPerformance} from '@react-native-firebase/perf';
 import CONFIG from '@src/CONFIG';
 
- 
-
 // Forwards uncaught JS errors to Crashlytics' log buffer before the default
 // handler runs. Worklet/Reanimated errors surface here as fatal JSErrors that
 // otherwise crash the process with only a `facebook::jsi::JSError` type tag

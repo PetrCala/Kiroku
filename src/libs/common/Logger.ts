@@ -1,8 +1,5 @@
 type Parameters =
-  | string
-  | Record<string, unknown>
-  | Array<Record<string, unknown>>
-  | Error;
+  string | Record<string, unknown> | Array<Record<string, unknown>> | Error;
 type ServerLoggingCallbackOptions = {api_setCookie: boolean; logPacket: string};
 type ServerLoggingCallback = (
   logger: Logger,

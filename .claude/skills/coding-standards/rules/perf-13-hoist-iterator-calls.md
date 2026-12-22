@@ -13,7 +13,7 @@ Function calls inside iteration callbacks that don't use the iterator variable e
 
 ```ts
 // getConfig() called on every iteration but doesn't use item
-const results = items.map((item) => {
+const results = items.map(item => {
   const config = getConfig();
   return item.value * config.multiplier;
 });
@@ -25,17 +25,17 @@ const results = items.map((item) => {
 // Hoist iterator-independent calls outside the loop
 const config = getConfig();
 
-const results = items.map((item) => item.value * config.multiplier);
+const results = items.map(item => item.value * config.multiplier);
 ```
 
 ```ts
 // Function receives iterator or iterator-derived value
-const formatted = items.map((item) => formatCurrency(item.amount));
+const formatted = items.map(item => formatCurrency(item.amount));
 ```
 
 ```ts
 // Index used meaningfully
-const indexed = items.map((item, index) => ({ ...item, id: generateId(index) }));
+const indexed = items.map((item, index) => ({...item, id: generateId(index)}));
 ```
 
 ---
@@ -45,6 +45,7 @@ const indexed = items.map((item, index) => ({ ...item, id: generateId(index) }))
 Flag when ALL of these are true:
 
 **For side-effect-free methods** (`.map`, `.reduce`, `.filter`, `.some`, `.every`, `.find`, `.findIndex`, `.flatMap`):
+
 - A function call exists inside the callback
 - The function call does NOT receive:
   - The iterator variable directly (e.g., `transform(item)`)
@@ -53,6 +54,7 @@ Flag when ALL of these are true:
 - The function is not a method called ON the iterator or iterator-derived value (e.g., `item.getValue()`)
 
 **For `.forEach`**:
+
 - Same conditions as above, BUT also verify the side effect doesn't depend on iteration context
 - If the function call would produce the same effect regardless of which iteration it runs in, flag it
 
@@ -64,6 +66,7 @@ Flag when ALL of these are true:
 - Above but applied to index instead of iterator
 
 **Search Patterns** (hints for reviewers):
+
 - `\.map\(`
 - `\.reduce\(`
 - `\.filter\(`

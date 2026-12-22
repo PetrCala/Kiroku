@@ -44,8 +44,7 @@ jest.mock('@userActions/Calendar', () => ({
 // updates the hook's local `loadedMonths` state). Mock-prefixed so the
 // `jest.mock` factory may reference it (jest hoists the factory above imports).
 let mockUserDataList:
-  | Record<string, {earliest_session_at?: number}>
-  | undefined;
+  Record<string, {earliest_session_at?: number}> | undefined;
 const mockUserDataKey = ONYXKEYS.USER_DATA_LIST;
 jest.mock('react-native-onyx', () => {
   const actual = jest.requireActual<typeof OnyxModule>('react-native-onyx');

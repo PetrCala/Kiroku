@@ -73,8 +73,8 @@ function TrendLine({
       weeks.map((w, i) => ({
         x: i,
         y: units[i] ?? 0,
-        ewma: showEwma ? ewma?.[i] ?? 0 : 0,
-        cmp: showComparison ? comparison?.[i] ?? 0 : 0,
+        ewma: showEwma ? (ewma?.[i] ?? 0) : 0,
+        cmp: showComparison ? (comparison?.[i] ?? 0) : 0,
       })),
     [weeks, units, ewma, comparison, showEwma, showComparison],
   );

@@ -20,9 +20,7 @@ const Sparkline = lazy(() => import('@components/Charts/Sparkline/Sparkline'));
 type KpiCardTone = 'neutral' | 'supportive' | 'celebratory';
 
 type KpiCardPolarity =
-  | 'lower-is-supportive'
-  | 'higher-is-supportive'
-  | 'neutral';
+  'lower-is-supportive' | 'higher-is-supportive' | 'neutral';
 
 type KpiCardDelta = {
   value: number;

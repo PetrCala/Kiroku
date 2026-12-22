@@ -21,23 +21,24 @@ When parent components compute and pass behavioral state to children, if a child
 
 ```tsx
 <SessionListItem
-    sessionID={sessionID}
-    sessionData={itemSessionData}
-    sessionStats={itemSessionStats}
-    userProfile={itemUserProfile}
-    preferences={itemPreferences}
-    viewMode={optionMode}
-    isItemFocused={!shouldDisableFocusOptions}
-    onSelectRow={onSelectRow}
-    preferredLocale={preferredLocale}
-    hasDraftNote={hasDraftNote}
-    onLayout={onLayoutItem}
-    isScreenFocused={isScreenFocused}
-    testID={index}
+  sessionID={sessionID}
+  sessionData={itemSessionData}
+  sessionStats={itemSessionStats}
+  userProfile={itemUserProfile}
+  preferences={itemPreferences}
+  viewMode={optionMode}
+  isItemFocused={!shouldDisableFocusOptions}
+  onSelectRow={onSelectRow}
+  preferredLocale={preferredLocale}
+  hasDraftNote={hasDraftNote}
+  onLayout={onLayoutItem}
+  isScreenFocused={isScreenFocused}
+  testID={index}
 />
 ```
 
 In this example:
+
 - The parent fetches `sessionData`, `sessionStats`, `userProfile`, `preferences`, and layout state
 - These dependencies exist only because the child needs them — the parent is a data intermediary
 - If `SessionListItem` requirements change, the parent must change too
@@ -51,27 +52,26 @@ In this example:
 - Children follow the same pattern
 
 ```tsx
-<SessionListItem
-    sessionID={sessionID}
-    onSelectRow={onSelectRow}
-/>
+<SessionListItem sessionID={sessionID} onSelectRow={onSelectRow} />
 ```
 
 ```tsx
 function SessionListItem({sessionID, onSelectRow}) {
-   // Component fetches its own data
-   const [session] = useOnyx(`${ONYXKEYS.COLLECTION.DRINKING_SESSION}${sessionID}`);
-   const [userProfile] = useOnyx(ONYXKEYS.USER_PROFILE);
-   // ... other data this component needs
+  // Component fetches its own data
+  const [session] = useOnyx(
+    `${ONYXKEYS.COLLECTION.DRINKING_SESSION}${sessionID}`,
+  );
+  const [userProfile] = useOnyx(ONYXKEYS.USER_PROFILE);
+  // ... other data this component needs
 
-   return (
-        <View>
-            {/* Children own their state too */}
-            <SessionIcon sessionID={sessionID} />
-            <SessionTitle sessionID={sessionID} />
-            <SessionStats sessionID={sessionID} />
-        </View>
-   );
+  return (
+    <View>
+      {/* Children own their state too */}
+      <SessionIcon sessionID={sessionID} />
+      <SessionTitle sessionID={sessionID} />
+      <SessionStats sessionID={sessionID} />
+    </View>
+  );
 }
 ```
 
@@ -84,12 +84,14 @@ function SessionListItem({sessionID, onSelectRow}) {
 Flag when a parent component acts as a pure data intermediary — fetching or computing state only to pass it to children without using it for its own logic.
 
 **Signs of violation:**
+
 - Parent imports hooks/contexts only to satisfy child's data needs
 - Props that are direct pass-throughs of hook results (e.g., `report={reportOnyx}`)
 - Component receives props that are just passed through to children or that it could fetch itself
 - Removing or commenting out the child would leave unused variables in the parent
 
 **DO NOT flag if:**
+
 - Props are minimal, domain-relevant identifiers (e.g., `sessionID`, `userID`)
 - Props are callback/event handlers for coordination (e.g., `onSelectRow`, `onLayout`, `onPress`)
 - Props are structural/presentational that can't be derived internally (e.g., `style`, `testID`)
@@ -97,6 +99,7 @@ Flag when a parent component acts as a pure data intermediary — fetching or co
 - Data is shared coordination state that parent legitimately owns (e.g., selection state managed by parent)
 
 **Search Patterns** (hints for reviewers):
+
 - `Report`
 - `Policy`
 - `Transaction`

@@ -15,8 +15,7 @@ import type {DrinksToUnits} from '@src/types/onyx/Preferences';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 
 type DrinkEntryInput =
-  | number
-  | {count: number; volume_ml?: number; abv?: number};
+  number | {count: number; volume_ml?: number; abv?: number};
 
 function makeDrinks(
   rows: Array<

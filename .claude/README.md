@@ -19,7 +19,7 @@ A setup for running agents (eg: code review, triage etc.) on **issues and pull r
 
 1. Workflow events (manual dispatch, new comment, PR opened, label changes, etc.) kick things off.
 2. The workflow calls `anthropics/claude-code-action` with:
-   * `prompt`: `/command-name REPO:… [ISSUE_NUMBER:… | PR_NUMBER:…]`
+   - `prompt`: `/command-name REPO:… [ISSUE_NUMBER:… | PR_NUMBER:…]`
 3. The command loads the agent(s).
 
 ## Tools
@@ -39,9 +39,9 @@ description: Review a code contribution pull request
 
 This includes:
 
-* **Bash with restrictions**: `Bash(gh pr comment:*)` allows only specific `gh` subcommands
-* **MCP tools**: `mcp__<server>__<tool>` from attached MCP servers
-* Standard Claude Code tools are available by default (see below)
+- **Bash with restrictions**: `Bash(gh pr comment:*)` allows only specific `gh` subcommands
+- **MCP tools**: `mcp__<server>__<tool>` from attached MCP servers
+- Standard Claude Code tools are available by default (see below)
 
 For details on configuring `allowed-tools`, see the [Claude Code GitHub Action documentation](https://github.com/anthropics/claude-code-action).
 
@@ -60,15 +60,15 @@ model: inherit
 
 Common standard tools:
 
-* **Read** – read files
-* **Write** – create files
-* **Edit / MultiEdit** – change files (single/batch)
-* **Glob** – match files by pattern
-* **Grep** – search in files
-* **Bash** – run shell/CLIs (unrestricted, unless limited by command `allowed-tools`)
-* **TodoWrite** – manage task lists
-* **BashOutput** / **KillBash** – manage long-running bash processes
-* **WebFetch / WebSearch** – fetch/search the web (optional)
+- **Read** – read files
+- **Write** – create files
+- **Edit / MultiEdit** – change files (single/batch)
+- **Glob** – match files by pattern
+- **Grep** – search in files
+- **Bash** – run shell/CLIs (unrestricted, unless limited by command `allowed-tools`)
+- **TodoWrite** – manage task lists
+- **BashOutput** / **KillBash** – manage long-running bash processes
+- **WebFetch / WebSearch** – fetch/search the web (optional)
 
 For a complete list of available Claude Code tools, see the [Claude Code tools documentation](https://docs.anthropic.com/en/docs/claude-code/tools).
 
@@ -105,11 +105,11 @@ tools: Read, Glob, Grep, mcp__github_inline_comment__create_inline_comment
 
 The **claude-code-action** may automatically include these built-in MCP servers depending on context (mode, available tokens, PR vs issue, enabled features):
 
-* **`github_comment`**
-* **`github_file_ops`**
-* **`github_inline_comment`**
-* **`github_ci`**
-* **`github`** (Official GitHub MCP Server)
+- **`github_comment`**
+- **`github_file_ops`**
+- **`github_inline_comment`**
+- **`github_ci`**
+- **`github`** (Official GitHub MCP Server)
 
 Add tools from these servers to your command's `allowed-tools` and agent's `tools` as needed (e.g., `mcp__github_inline_comment__create_inline_comment`).
 
@@ -194,5 +194,5 @@ Always perform a **security assessment**: If an agent with your current tool con
      with:
        anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
        github_token: ${{ secrets.GITHUB_TOKEN }}
-       prompt: "/<command> REPO:${{ github.repository }} PR_NUMBER:${{ github.event.pull_request.number }}"
+       prompt: '/<command> REPO:${{ github.repository }} PR_NUMBER:${{ github.event.pull_request.number }}'
    ```

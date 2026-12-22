@@ -52,7 +52,7 @@ function computeEntries(
   ownerUid: UserID,
 ): SessionEntryWithId[] {
   const map = isSchemaV2Session(session)
-    ? session.entries ?? {}
+    ? (session.entries ?? {})
     : legacyBucketsToEntries(session.drinks, ownerUid);
   const result: SessionEntryWithId[] = [];
   for (const [id, entry] of Object.entries(map)) {

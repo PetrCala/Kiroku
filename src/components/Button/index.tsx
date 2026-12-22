@@ -329,8 +329,8 @@ function Button(
                   hasText={!!text}
                   fill={
                     isHovered
-                      ? iconHoverFill ?? defaultFill
-                      : iconFill ?? defaultFill
+                      ? (iconHoverFill ?? defaultFill)
+                      : (iconFill ?? defaultFill)
                   }
                   small={small}
                   medium={medium}
@@ -352,8 +352,8 @@ function Button(
                   src={iconRight}
                   fill={
                     isHovered
-                      ? iconHoverFill ?? defaultFill
-                      : iconFill ?? defaultFill
+                      ? (iconHoverFill ?? defaultFill)
+                      : (iconFill ?? defaultFill)
                   }
                   small={small}
                   medium={medium}
@@ -364,8 +364,8 @@ function Button(
                   src={iconRight}
                   fill={
                     isHovered
-                      ? iconHoverFill ?? defaultFill
-                      : iconFill ?? defaultFill
+                      ? (iconHoverFill ?? defaultFill)
+                      : (iconFill ?? defaultFill)
                   }
                   small={small}
                   medium={medium}

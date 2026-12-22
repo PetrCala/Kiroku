@@ -68,7 +68,9 @@ const WATCH_MIN_BYTES = 10000;
 // separate CI jobs, so each passes its own scope; `all` is the local default.
 const requiredScope = String(flag('require') ?? 'all');
 if (!['phone', 'watch', 'all'].includes(requiredScope)) {
-  console.error(`FAIL unknown --require value "${requiredScope}" (phone|watch|all)`);
+  console.error(
+    `FAIL unknown --require value "${requiredScope}" (phone|watch|all)`,
+  );
   process.exit(1);
 }
 
@@ -170,7 +172,9 @@ if (requiredScope === 'watch' || requiredScope === 'all') {
   verifyWatch();
 }
 
-console.log(`\nChecked ${checked} expected file(s) (--require ${requiredScope}).`);
+console.log(
+  `\nChecked ${checked} expected file(s) (--require ${requiredScope}).`,
+);
 
 if (problems.length > 0) {
   console.error(`\nFAIL ${problems.length} problem(s):`);

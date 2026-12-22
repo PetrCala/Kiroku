@@ -13,7 +13,7 @@ Parent-child communication should not use useEffect. Instead, lift the state up 
 
 ```tsx
 // Avoid: passing data via useEffect
-function Child({ onValueChange }) {
+function Child({onValueChange}) {
   const [value, setValue] = useState('');
 
   useEffect(() => {
@@ -33,7 +33,7 @@ function Parent() {
   return <Child value={value} onChange={setValue} />;
 }
 
-function Child({ value, onChange }) {
+function Child({value, onChange}) {
   return <input value={value} onChange={e => onChange(e.target.value)} />;
 }
 ```
@@ -55,6 +55,7 @@ Flag ONLY when ALL of these are true:
 - Circular state updates would result from lifting state
 
 **Search Patterns** (hints for reviewers):
+
 - `useEffect`
 - `onChange`
 - `onValueChange`
