@@ -39,9 +39,10 @@ const moduleResolverAliases = {
   '@github': './.github',
 };
 
-// ─── TEST environment (babel-jest) ───────────────────────────────────────────
+// ─── TEST environment (bun test and babel-jest) ──────────────────────────────
 // Intentionally lightweight: no React Compiler, no worklets, no Hermes preset.
-// Unit tests run on Node — they don't need any of that.
+// Unit tests don't run on Hermes, so they don't need any of that. `bun test`
+// uses this for the files with Flow types (jest/bun/rn/transform.ts).
 // Fewer module-resolver extensions = fewer stat() calls per import resolution.
 const testEnv = {
   // @react-native/babel-preset handles the full mix of Flow + TypeScript syntax

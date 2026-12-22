@@ -17,7 +17,7 @@ Here is the list of technologies you should get acquainted with:
 - React
 - React Native
 - Git
-- Jest
+- `bun test`, with Jest's API
 
 #### Useful knowledge:
 
