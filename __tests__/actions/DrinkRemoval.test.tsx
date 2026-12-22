@@ -14,6 +14,7 @@ import Onyx from 'react-native-onyx';
 import HeldDrinkRemovalSync from '@components/HeldDrinkRemovalSync';
 import useWithoutHeldDrinks from '@hooks/useWithoutHeldDrinks';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
+import getPlatform from '@libs/getPlatform';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
 import * as DrinkRemoval from '@userActions/DrinkRemoval';
 import {removeSharedEntries} from '@userActions/SharedSessionOps';
@@ -50,10 +51,9 @@ const mockAuth: {currentUser: {uid: string} | null} = {currentUser: null};
 jest.mock('@libs/Firebase/FirebaseApp', () => ({
   getFirebaseAuth: () => mockAuth,
 }));
-let mockPlatform: string;
 jest.mock('@libs/getPlatform', () => ({
   __esModule: true,
-  default: () => mockPlatform,
+  default: jest.fn(() => 'ios'),
 }));
 
 const ME = 'uid-me';
@@ -126,7 +126,7 @@ describe('DrinkRemoval', () => {
 
   beforeEach(async () => {
     mockAuth.currentUser = {uid: ME};
-    mockPlatform = CONST.PLATFORM.IOS;
+    jest.mocked(getPlatform).mockReturnValue(CONST.PLATFORM.IOS);
     mockHasSharedSession = true;
     jest
       .spyOn(AppState, 'addEventListener')
@@ -200,7 +200,7 @@ describe('DrinkRemoval', () => {
   ])(
     'when the app goes to the background on %s, sends %i',
     async (platform, times) => {
-      mockPlatform = platform;
+      jest.mocked(getPlatform).mockReturnValue(platform);
       render(<HeldDrinkRemovalSync />);
       await settle();
       DrinkRemoval.holdDrinkRemoval(SESSION, ROUND, ['mine', 'janas']);
