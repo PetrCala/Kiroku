@@ -37,11 +37,11 @@ const FirebaseApp: FirebaseAppProps =
 let firebaseAuth: Auth | null = null;
 
 /**
- * Surface a persistence-init failure in production. Native `Log.*` only reaches
- * the Metro/Xcode console (its network sink is a stub), so an AsyncStorage
- * persistence failure — which silently logs the user out on every cold start —
- * would otherwise be invisible. Crashlytics is the real production sink (already
- * wired in `platformSetup`). Gated + wrapped so reporting can never break auth init.
+ * Surface a persistence-init failure in production. A release build prints no
+ * log lines, so an AsyncStorage persistence failure, which silently logs the
+ * user out on every cold start, is recorded in Crashlytics (already wired in
+ * `platformSetup`) to be seen at all. Gated + wrapped so reporting can never
+ * break auth init.
  */
 function reportPersistenceFailure(message: string, error: unknown): void {
   if (!CONFIG.SEND_CRASH_REPORTS) {
