@@ -73,7 +73,7 @@ describe('getLeaveCurrentNotice', () => {
     // A repeat code fetch leaves a document with nothing but the code.
     expect(notice({join_code: 'K7QX2M'} as SharedSession)).toBe(either);
     expect(notice(undefined, CS_CZ)).toBe(
-      'Opustíte relaci, ve které teď jste. Vaše drinky v ní zůstanou. Pokud jste hostinský, převezme to někdo jiný, nebo relace skončí, pokud v ní nikdo další není.',
+      'Opustíte relaci, ve které teď jste. Vaše drinky v ní zůstanou. Pokud jste hostinský, stane se jím někdo jiný, nebo relace skončí, pokud v ní nikdo další není.',
     );
   });
 

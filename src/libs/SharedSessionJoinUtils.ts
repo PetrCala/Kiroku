@@ -111,9 +111,10 @@ function findJoinedSessionForCode(
  * one.
  *
  * Only the shared document names the host; the user's own copy never does. When
- * this device doesn't hold the document, the start time alone decides. Should
- * two sessions have started at the same millisecond, the server still refuses
- * the join and names the one to leave.
+ * this device doesn't hold the document, the start time alone decides. Two
+ * sessions can have the same one, above all when it was edited, since an edited
+ * start time is rounded to the minute. The server then still refuses the join
+ * and names the one to leave.
  */
 function findSessionOfPreview(
   preview: SharedSessionPreview | undefined,
