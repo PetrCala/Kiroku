@@ -314,8 +314,7 @@ function getHeldSharedSession(
  * way.
  */
 function getSettledLiveSession():
-  | (DrinkingSession & {id: DrinkingSessionId})
-  | undefined {
+  (DrinkingSession & {id: DrinkingSessionId}) | undefined {
   const live = ongoingSessionData;
   if (
     !live?.id ||
