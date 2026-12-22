@@ -12,7 +12,7 @@
 #      time the checks ran here: exit 0 after a few git calls.
 #   2. Otherwise run, one after the other:
 #        - ESLint on the changed files (scripts/lint.sh)
-#        - npm run typecheck-tsgo
+#        - bun check, the type checker `typecheck.yml` gates on
 #        - npm run react-compiler-compliance-check check-changed --offline,
 #          and `check` on untracked files, which check-changed can't see
 #   3. All passed: remember this state and exit 0.
@@ -92,7 +92,9 @@ if [ "${1:-}" = "--run" ]; then
     if [ ${#files[@]} -gt 0 ]; then
         check "ESLint" "./scripts/lint.sh <changed files>" ./scripts/lint.sh "${files[@]}"
     fi
-    check "Type check" "npm run typecheck-tsgo" npm run -s typecheck-tsgo
+    # Called directly, not through the package.json script: the worktree may be on
+    # an older branch, where `typecheck` is still tsc and needs over 1.5 GB.
+    check "Type check" "bun check --no-script" bun check --no-script
     # A worktree on an older branch may not know --offline yet. Without it the
     # check fetches, so it is left to CI there.
     if grep -q "offline" scripts/react-compiler-compliance-check.ts 2>/dev/null; then
@@ -179,8 +181,19 @@ if [ "$LAST_STATE" = "$STATE" ]; then
     exit 0
 fi
 
-if [ ! -x node_modules/.bin/eslint ] || [ ! -x node_modules/.bin/tsgo ] || ! command -v npm >/dev/null 2>&1; then
+if [ ! -x node_modules/.bin/eslint ] || ! command -v npm >/dev/null 2>&1; then
     warn_user "skipped. $ROOT has no usable node_modules (or npm isn't on PATH), so the changed source files weren't checked."
+    exit 0
+fi
+
+# `bun check` came with Bun 1.5.0. An older Bun would look for a script named "check".
+bun_can_check() {
+    local major minor
+    IFS=. read -r major minor _ < <(bun --version 2>/dev/null)
+    [ "${major:-0}" -gt 1 ] || { [ "${major:-0}" -eq 1 ] && [ "${minor:-0}" -ge 5 ]; }
+}
+if ! bun_can_check; then
+    warn_user "skipped. The type check needs Bun 1.5.0 or later on PATH, so the changed source files weren't checked."
     exit 0
 fi
 

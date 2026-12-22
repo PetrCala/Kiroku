@@ -78,7 +78,7 @@ in `CONST.LOCALES`.
 npm run test -- __tests__/unit/Translate.test.ts
 
 # Types (fast): catches a translation whose shape diverges from en.ts
-npm run typecheck-tsgo
+bun run typecheck
 ```
 
 Then run Prettier on every file you changed (the PostToolUse hook also does this

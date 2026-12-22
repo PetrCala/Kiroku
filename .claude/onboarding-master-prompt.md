@@ -38,7 +38,7 @@ Run each step. Fix failures before continuing. Do not bypass with `--no-verify`.
 
 1. `npx prettier --write <changed files>`
 2. `npm run lint-changed`, then `npm run lint`
-3. `npm run typecheck-tsgo` (if types/interfaces/function signatures changed)
+3. `bun run typecheck` (if types/interfaces/function signatures changed)
 4. `npm run react-compiler-compliance-check check-changed` (if components or hooks were added or modified)
 
 ## Step 5 — Commit
