@@ -18,8 +18,8 @@ Onyx.connect({
     if (ongoingRequest && persistedRequests.length > 0) {
       const nextRequestToProcess = persistedRequests.at(0);
 
-      // We try to remove the next request from the persistedRequests if it is the same as ongoingRequest
-      // so we don't process it twice.
+      // Storage holds the request being sent at the front (see `toStoredQueue`).
+      // Take it off here so it isn't processed twice.
       if (isEqual(nextRequestToProcess, ongoingRequest)) {
         persistedRequests = persistedRequests.slice(1);
       }
@@ -47,11 +47,21 @@ function getLength(): number {
   return persistedRequests.length + (ongoingRequest ? 1 : 0);
 }
 
+/**
+ * What storage has to hold: `requests` behind the one being sent, if any. The
+ * queue in memory leaves that one out, so it isn't sent twice or merged into,
+ * but storage is all a restart has, so a request stays there until the server
+ * answers it.
+ */
+function toStoredQueue(requests: Request[]): Request[] {
+  return ongoingRequest ? [ongoingRequest, ...requests] : requests;
+}
+
 function save(requestToPersist: Request) {
   // If the command is not in the keepLastInstance array, add the new request as usual
   const requests = [...persistedRequests, requestToPersist];
   persistedRequests = requests;
-  Onyx.set(ONYXKEYS.PERSISTED_REQUESTS, requests).then(() => {
+  Onyx.set(ONYXKEYS.PERSISTED_REQUESTS, toStoredQueue(requests)).then(() => {
     Log.info(
       `[SequentialQueue] '${requestToPersist.command}' command queued. Queue length is ${getLength()}`,
     );
@@ -77,7 +87,12 @@ function endRequestAndRemoveFromQueue(requestToRemove: Request) {
 
   Onyx.multiSet({
     [ONYXKEYS.PERSISTED_REQUESTS]: persistedRequests,
-    [ONYXKEYS.PERSISTED_ONGOING_REQUESTS]: null,
+    // Removed only if this request was stored there. Onyx reports a removal a
+    // tick later, even of a key it never held, and by then the next request is
+    // being sent and would be forgotten.
+    ...(requestToRemove.persistWhenOngoing
+      ? {[ONYXKEYS.PERSISTED_ONGOING_REQUESTS]: null}
+      : {}),
   }).then(() => {
     Log.info(
       `[SequentialQueue] '${requestToRemove.command}' removed from the queue. Queue length is ${getLength()}`,
@@ -95,11 +110,13 @@ function deleteRequestsByIndices(indices: number[]) {
   );
 
   // Update the persisted requests in storage or state as necessary
-  Onyx.set(ONYXKEYS.PERSISTED_REQUESTS, persistedRequests).then(() => {
-    Log.info(
-      `Multiple (${indices.length}) requests removed from the queue. Queue length is ${persistedRequests.length}`,
-    );
-  });
+  Onyx.set(ONYXKEYS.PERSISTED_REQUESTS, toStoredQueue(persistedRequests)).then(
+    () => {
+      Log.info(
+        `Multiple (${indices.length}) requests removed from the queue. Queue length is ${persistedRequests.length}`,
+      );
+    },
+  );
 }
 
 function update(oldRequestIndex: number, newRequest: Request) {
@@ -112,7 +129,7 @@ function update(oldRequestIndex: number, newRequest: Request) {
   });
   requests.splice(oldRequestIndex, 1, newRequest);
   persistedRequests = requests;
-  Onyx.set(ONYXKEYS.PERSISTED_REQUESTS, requests);
+  Onyx.set(ONYXKEYS.PERSISTED_REQUESTS, toStoredQueue(requests));
 }
 
 function processNextRequest(): Request | null {
