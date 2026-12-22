@@ -360,10 +360,6 @@ const CONST = {
   DISPLAY_NAME: {
     RESERVED_NAMES: ['Kiroku'],
   },
-  DROPDOWN_BUTTON_SIZE: {
-    LARGE: 'large',
-    MEDIUM: 'medium',
-  },
   ENVIRONMENT: {
     DEV: 'development',
     ADHOC: 'adhoc',
@@ -1170,10 +1166,6 @@ const CONST = {
      *  the friends saved, waiting for its first read before showing whatever
      *  has arrived. A saved list never waits. */
     FRIENDS_COLD_SYNC_TIMEOUT: 4000,
-  },
-  TIME_PERIOD: {
-    AM: 'AM',
-    PM: 'PM',
   },
   INDENTS: '    ',
   DRINKS: {
