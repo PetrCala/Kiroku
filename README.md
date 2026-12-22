@@ -159,7 +159,6 @@ In most cases, the code written for this repo should be platform-independent. In
 - Mobile => `index.native.js`
 - iOS Native App/Android Native App => `index.ios.js`/`index.android.js`
 - Web => `index.website.js`
-- Desktop => `index.desktop.js`
 
 Note that `index.js` should be the default and only platform-specific implementations should be done in their respective files. i.e: If you have mobile-specific implementation in `index.native.js`, then the desktop/web implementation can be contained in a shared `index.js`.
 

@@ -20,8 +20,6 @@ import type {Errors, Icon, PendingAction} from '@src/types/onyx/OnyxCommon';
 import type ChildrenProps from '@src/types/utils/ChildrenProps';
 import type IconAsset from '@src/types/utils/IconAsset';
 import type RadioListItem from './RadioListItem';
-import type TableListItem from './TableListItem';
-import type UserListItem from './UserListItem';
 
 type TRightHandSideComponent<TItem extends ListItem> = {
   /** Component to display on the right side */
@@ -219,10 +217,7 @@ type RadioListItemProps<TItem extends ListItem> = ListItemProps<TItem>;
 
 type TableListItemProps<TItem extends ListItem> = ListItemProps<TItem>;
 
-type ValidListItem =
-  | typeof RadioListItem
-  | typeof UserListItem
-  | typeof TableListItem;
+type ValidListItem = typeof RadioListItem;
 
 type Section<TItem extends ListItem> = {
   /** Title of the section */

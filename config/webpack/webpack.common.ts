@@ -298,7 +298,6 @@ const getCommonConfiguration = ({
         '@components': path.resolve(__dirname, '../../src/components/'),
         '@context': path.resolve(__dirname, '../../src/context/'),
         '@database': path.resolve(__dirname, '../../src/database/'),
-        '@desktop': path.resolve(__dirname, '../../desktop/'),
         '@github': path.resolve(__dirname, '../../.github/'),
         '@hooks': path.resolve(__dirname, '../../src/hooks/'),
         '@libs': path.resolve(__dirname, '../../src/libs/'),
