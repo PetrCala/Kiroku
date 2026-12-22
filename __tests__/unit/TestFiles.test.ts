@@ -18,8 +18,18 @@ const namesOf = (files: string[]) =>
   files.map(file => path.relative(TESTS, file));
 
 /**
+ * A skipped test or block, up to the line that closes it. The formatter puts
+ * that line at the same indentation as the first.
+ */
+const SKIPPED =
+  /^( *)(?:x(?:describe|it|test)|(?:describe|it|test)(?:\.\w+)*\.(?:skip|todo))\b(?:.*\);$|[\s\S]*?^\1\S*\);$)/gm;
+const TEST = /^\s*(?:test|it)(?:\.\w+)*\s*[(`<]/m;
+
+const runsATest = (source: string) => TEST.test(source.replace(SKIPPED, ''));
+
+/**
  * `bun test` says nothing about a file it doesn't recognize as a test, or one
- * that registers no test. Either would leave the suite green with less in it.
+ * that runs no test. Either would leave the suite green with less in it.
  */
 describe('test files', () => {
   it('have a name that bun test picks up', () => {
@@ -29,12 +39,35 @@ describe('test files', () => {
     ).toEqual([]);
   });
 
-  it('contain at least one test', () => {
-    const hasTest = /^\s*(?:test|it)(?:\.\w+)*\s*[(`<]/m;
+  it('contain at least one test that is not skipped', () => {
     expect(
-      namesOf(
-        FILES.filter(file => !hasTest.test(fs.readFileSync(file, 'utf8'))),
-      ),
+      namesOf(FILES.filter(file => !runsATest(fs.readFileSync(file, 'utf8')))),
     ).toEqual([]);
+  });
+
+  it.each([
+    ['a test', "it('a', () => {\n  b();\n});\n", true],
+    ['a table', "it.each([\n  1,\n])('a %s', () => {});\n", true],
+    ['no test', "describe('a', () => {});\n", false],
+    ['a skipped line', "it.skip('a', () => {});\n", false],
+    ['a todo', "it.todo('a');\n", false],
+    ['a skipped test', "xit('a', () => {\n  b();\n});\n", false],
+    [
+      'a skipped block',
+      "describe.skip('a', () => {\n  it('b', () => {\n    c();\n  });\n});\n",
+      false,
+    ],
+    [
+      'a skipped test before another',
+      "describe('a', () => {\n  it.skip('b', () => {\n    c();\n  });\n\n  it('d', () => {});\n});\n",
+      true,
+    ],
+    [
+      'a skipped table',
+      "it.skip.each([\n  [1],\n])('a %s', () => {\n  b();\n});\n",
+      false,
+    ],
+  ])('are read right: %s', (_, source, expected) => {
+    expect(runsATest(source)).toBe(expected);
   });
 });
