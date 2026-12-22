@@ -316,6 +316,34 @@ describe('joinAndOpenSharedSession', () => {
     expect(mockedClearBuffer).not.toHaveBeenCalled();
   });
 
+  it('waits past the ended copy of an earlier stay when someone comes back', async () => {
+    mockedJoin.mockResolvedValue(SHARED);
+    let deliver: (value: unknown) => void = () => {};
+    serveOnyx(undefined);
+    const serve = mockedConnect.getMockImplementation();
+    mockedConnect.mockImplementation(((options: {
+      key: string;
+      callback: (value: unknown) => void;
+    }) => {
+      if (options.key === ONYXKEYS.CACHED_DRINKING_SESSIONS) {
+        deliver = options.callback;
+      }
+      return serve?.(options as never);
+    }) as never);
+
+    const joining = joinAndOpenSharedSession({code: 'ABC234'});
+    await new Promise(resolve => {
+      setTimeout(resolve, 0);
+    });
+    deliver({
+      'uid-me': {[SHARED]: slice({ongoing: false, member_status: 'left'})},
+    });
+    deliver({'uid-me': {[SHARED]: slice()}});
+
+    await expect(joining).resolves.toEqual({sessionId: SHARED, isOpen: true});
+    expect(mockedAdopt).toHaveBeenCalledWith(slice(), SHARED, 42);
+  });
+
   it('gives up opening when the slice never arrives', async () => {
     jest.useFakeTimers();
     try {

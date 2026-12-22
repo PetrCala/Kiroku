@@ -6,13 +6,18 @@
 import {getDefaultSessionName} from '@libs/SessionName';
 import {
   findJoinedSessionForCode,
+  findSessionOfPreview,
   getInvitedSessionName,
   getOwnSessionOffer,
   isKnownInviter,
 } from '@libs/SharedSessionJoinUtils';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {DrinkingSession, SharedSession} from '@src/types/onyx';
+import type {
+  DrinkingSession,
+  SharedSession,
+  SharedSessionPreview,
+} from '@src/types/onyx';
 
 const SOLO = '-Nsolo0000000000000';
 const PHOTO = {path: 'p', w: 1, h: 1, added_at: 1, added_by: 'uid-me'};
@@ -99,6 +104,34 @@ describe('getOwnSessionOffer', () => {
       type: 'keep',
       keepReason: 'legacy',
     });
+  });
+});
+
+describe('findSessionOfPreview', () => {
+  const preview: SharedSessionPreview = {
+    start_time: 1_000,
+    timezone: 'Europe/Prague',
+    member_count: 3,
+    host: {userID: 'uid-host', profile: {display_name: 'Sam', photo_url: ''}},
+  };
+  const joined = v2Solo({shared: true, admin_uid: 'uid-host'});
+
+  it('is the shared session of the same host with the same start', () => {
+    expect(
+      findSessionOfPreview(preview, {
+        solo: v2Solo({admin_uid: 'uid-host'}),
+        earlier: {...joined, start_time: 500},
+        kims: {...joined, admin_uid: 'uid-kim'},
+        ended: {...joined, ongoing: false},
+        same: joined,
+      }),
+    ).toBe('same');
+  });
+
+  it('is nothing when the user is in no such session, or not known yet', () => {
+    expect(findSessionOfPreview(preview, {solo: v2Solo()})).toBeUndefined();
+    expect(findSessionOfPreview(preview, undefined)).toBeUndefined();
+    expect(findSessionOfPreview(undefined, {same: joined})).toBeUndefined();
   });
 });
 

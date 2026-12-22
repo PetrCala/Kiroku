@@ -8,7 +8,9 @@ import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import {getClaimableEntries} from '@libs/SharedSessionRights';
 import * as DrinkingSession from '@userActions/DrinkingSession';
 import {
+  fetchSessionJoinCode,
   getSharedSessionErrorKind,
+  inviteFriendsToSession,
   joinSharedSession,
   respondToSessionInvite,
 } from '@userActions/SharedSession';
@@ -19,8 +21,10 @@ import ROUTES from '@src/ROUTES';
 import type {
   DrinkingSession as DrinkingSessionType,
   DrinkingSessionId,
+  SessionInviteOutcome,
   SharedSession,
 } from '@src/types/onyx';
+import type {UserID} from '@src/types/onyx/OnyxCommon';
 
 // The shared sessions this device holds whole, to know whether a session just
 // joined has drinks waiting to be claimed.
@@ -39,7 +43,8 @@ Onyx.connect({
  * W6a, RFC §7.3 and §7.5), on top of the plain calls in `SharedSession`: the
  * joiner's own live session is let settle first, and the joined session is
  * then opened in the live buffer, which the sync rule would never do by
- * itself (contract default 2).
+ * itself (contract default 2). Sharing a session of one's own is here as well,
+ * since it takes the user out of another shared session just like a join.
  */
 
 /** How the screens learn a join failed: the server's answer, or ours. */
@@ -116,6 +121,24 @@ async function settleOwnSessionWrites(
 }
 
 /**
+ * Get everything this device has for the shared session `sessionId` to the
+ * server before a join or a share takes the user out of it. The server takes no
+ * drinks from someone who has left, so with some still on their way nothing may
+ * be sent: this throws `OwnSessionStillSavingError` then.
+ *
+ * Unlike the other ways out (`SessionLeave.leaveSession`), the leave is part of
+ * another request here. Whatever is held back for the session has to be queued
+ * on the first line.
+ */
+async function settleSessionToLeave(
+  sessionId: DrinkingSessionId,
+): Promise<void> {
+  if (!(await settleOwnSessionWrites(sessionId))) {
+    throw new OwnSessionStillSavingError();
+  }
+}
+
+/**
  * The newest server update this client has applied, read once Onyx has it
  * loaded. After a join resolves, that is the join's own answer or later.
  */
@@ -140,6 +163,9 @@ function readLastAppliedUpdateID(): Promise<number | undefined> {
  * The signed-in user's own slice of `sessionId`
  * (`cachedDrinkingSessions[uid][sessionId]`, `shared: true`), as soon as it
  * is in the cache, or `undefined` if it doesn't arrive within `timeoutMs`.
+ *
+ * Someone who comes back still has the ended copy of their earlier stay, marked
+ * as left. That one isn't it.
  */
 function waitForOwnSlice(
   userID: string,
@@ -153,7 +179,7 @@ function waitForOwnSlice(
       key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
       callback: value => {
         const slice = value?.[userID]?.[sessionId];
-        if (isDone || !slice) {
+        if (isDone || !slice || slice.member_status) {
           return;
         }
         isDone = true;
@@ -231,11 +257,8 @@ async function joinAndOpenSharedSession(
   request: JoinRequest = {},
 ): Promise<JoinResult> {
   const {ownSession, leaveSessionId} = request;
-  // Joining takes the joiner out of the session they are in, and the server
-  // takes no drinks from them there afterwards. So the ones still on their way
-  // go first, or not at all.
-  if (leaveSessionId && !(await settleOwnSessionWrites(leaveSessionId))) {
-    throw new OwnSessionStillSavingError();
+  if (leaveSessionId) {
+    await settleSessionToLeave(leaveSessionId);
   }
   if (ownSession) {
     const isSettled = await settleOwnSessionWrites(ownSession.sessionId);
@@ -263,7 +286,37 @@ async function joinAndOpenSharedSession(
   return {sessionId, isOpen};
 }
 
-/** Map a failed join to what the screen shows. */
+/**
+ * Fetch a session's join code, which shares one that is still solo. Sharing it
+ * takes the user out of the live shared session they are in, so that one's
+ * drinks go to the server first. Resolves with the code, and rejects like a
+ * join (`getJoinErrorKind`).
+ */
+async function shareSession(
+  sessionId: DrinkingSessionId,
+  leaveSessionId?: DrinkingSessionId,
+): Promise<string> {
+  if (!leaveSessionId) {
+    return fetchSessionJoinCode(sessionId);
+  }
+  await settleSessionToLeave(leaveSessionId);
+  return fetchSessionJoinCode(sessionId, {leaveSessionId});
+}
+
+/** Invite friends to a session, which shares it as `shareSession` does. */
+async function shareWithFriends(
+  sessionId: DrinkingSessionId,
+  userIds: UserID[],
+  leaveSessionId?: DrinkingSessionId,
+): Promise<Record<UserID, SessionInviteOutcome>> {
+  if (!leaveSessionId) {
+    return inviteFriendsToSession(sessionId, userIds);
+  }
+  await settleSessionToLeave(leaveSessionId);
+  return inviteFriendsToSession(sessionId, userIds, {leaveSessionId});
+}
+
+/** Map a failed join or share to what the screen shows. */
 function getJoinErrorKind(error: unknown): JoinErrorKind {
   if (error instanceof OwnSessionStillSavingError) {
     return 'still_saving';
@@ -305,5 +358,7 @@ export {
   navigateToJoinedSession,
   openJoinedSession,
   OwnSessionStillSavingError,
+  shareSession,
+  shareWithFriends,
 };
 export type {JoinErrorKind, JoinRequest, JoinResult, JoinTarget};

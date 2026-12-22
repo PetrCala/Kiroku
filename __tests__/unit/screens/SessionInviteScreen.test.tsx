@@ -17,6 +17,7 @@ import Navigation from '@libs/Navigation/Navigation';
 import {copyToClipboard} from '@libs/StringUtilsKiroku';
 import SessionInviteScreen from '@screens/SharedSession/SessionInviteScreen';
 import * as SharedSession from '@userActions/SharedSession';
+import {shareSession} from '@userActions/SharedSessionJoin';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
@@ -90,10 +91,34 @@ jest.mock('@hooks/useOpenSharedSession', () => ({
   default: jest.fn(),
 }));
 jest.mock('@userActions/SharedSession', () => ({
-  fetchSessionJoinCode: jest.fn(),
   resetSessionJoinCode: jest.fn(),
-  getSharedSessionErrorKind: (error: {kind?: string}) =>
-    error.kind ?? 'unknown',
+  getCurrentSharedSessionId: (error: {currentSessionId?: string}) =>
+    error.currentSessionId,
+}));
+jest.mock('@userActions/SharedSessionJoin', () => ({
+  shareSession: jest.fn(),
+  getJoinErrorKind: (error: {kind?: string}) => error.kind ?? 'unknown',
+}));
+// The session the user is in now, which sharing this one takes them out of.
+let mockCurrent: {sessionId: string; notice: string | undefined} | undefined;
+jest.mock('@hooks/useSharedSessionToLeave', () => ({
+  __esModule: true,
+  default: jest.fn(
+    ({
+      namedSessionId,
+      isNeeded,
+    }: {
+      namedSessionId?: string;
+      isNeeded?: boolean;
+    }) => {
+      if (!isNeeded) {
+        return undefined;
+      }
+      return namedSessionId
+        ? {sessionId: namedSessionId, notice: `leave ${namedSessionId}`}
+        : mockCurrent;
+    },
+  ),
 }));
 
 jest.mock('@screens/ErrorScreen/NotFoundScreen', () => {
@@ -207,7 +232,7 @@ jest.mock('@components/ConfirmModal', () => {
   };
 });
 
-const mockFetch = jest.mocked(SharedSession.fetchSessionJoinCode);
+const mockFetch = jest.mocked(shareSession);
 const mockReset = jest.mocked(SharedSession.resetSessionJoinCode);
 
 type AnyScreen = React.ComponentType<{
@@ -265,6 +290,7 @@ beforeEach(() => {
   mockIsOffline = false;
   mockIsEnabled = true;
   mockStored = undefined;
+  mockCurrent = undefined;
   mockFetch.mockResolvedValue('ABC234');
 });
 
@@ -272,7 +298,8 @@ describe('SessionInviteScreen', () => {
   it('fetches the code on open and shows it as a QR code and in large type', async () => {
     await renderScreen();
 
-    expect(mockFetch).toHaveBeenCalledWith(SESSION_ID);
+    expect(mockFetch).toHaveBeenCalledWith(SESSION_ID, undefined);
+    expect(screen.queryByTestId('session-invite-leave')).toBeNull();
     expect(screen.getByTestId('session-invite-qr').props.children).toBe(
       'https://app.kiroku.cz/s/ABC234',
     );
@@ -481,6 +508,80 @@ describe('SessionInviteScreen', () => {
     expect(screen.getByTestId('session-invite-code').props.children).toBe(
       'ABC 234',
     );
+  });
+
+  describe('while in another live shared session', () => {
+    const agree = () =>
+      act(async () => {
+        fireEvent.press(screen.getByTestId('session-invite-leave-and-share'));
+        await Promise.resolve();
+      });
+
+    it('shares nothing until the user agrees to leave that one', async () => {
+      mockCurrent = {sessionId: 'other', notice: "You'll leave Sam's session."};
+      await renderScreen();
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(screen.getByTestId('session-invite-leave').props.children).toBe(
+        "You'll leave Sam's session.",
+      );
+      expect(screen.queryByTestId('session-invite-qr')).toBeNull();
+      expect(isDisabled('session-invite-share')).toBe(true);
+
+      await agree();
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(mockFetch).toHaveBeenCalledWith(SESSION_ID, 'other');
+      expect(screen.queryByTestId('session-invite-leave')).toBeNull();
+      expect(screen.getByTestId('session-invite-qr')).toBeTruthy();
+    });
+
+    it('asks when only the server knew, and then leaves that one', async () => {
+      mockFetch.mockRejectedValueOnce({
+        kind: 'leave_current_required',
+        currentSessionId: 'elsewhere',
+      });
+      await renderScreen();
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('session-invite-leave').props.children).toBe(
+        'leave elsewhere',
+      );
+      expect(screen.queryByTestId('session-invite-error')).toBeNull();
+
+      await agree();
+      expect(mockFetch).toHaveBeenLastCalledWith(SESSION_ID, 'elsewhere');
+      expect(screen.getByTestId('session-invite-qr')).toBeTruthy();
+    });
+
+    it('says the drinks are still saving, and tries again', async () => {
+      mockCurrent = {sessionId: 'other', notice: "You'll leave Sam's session."};
+      mockFetch.mockRejectedValueOnce({kind: 'still_saving'});
+      await renderScreen();
+      await agree();
+      expect(screen.getByTestId('session-invite-error').props.children).toBe(
+        'sharedSessionJoin.error.stillSaving',
+      );
+
+      await act(async () => {
+        fireEvent.press(screen.getByTestId('session-invite-retry'));
+        await Promise.resolve();
+      });
+      expect(mockFetch).toHaveBeenLastCalledWith(SESSION_ID, 'other');
+      expect(screen.getByTestId('session-invite-qr')).toBeTruthy();
+    });
+
+    it('has nothing to ask about one they have just left', async () => {
+      mockCurrent = {sessionId: 'other', notice: undefined};
+      await renderScreen();
+      expect(mockFetch).toHaveBeenCalledWith(SESSION_ID, 'other');
+      expect(screen.getByTestId('session-invite-qr')).toBeTruthy();
+    });
+
+    it('asks nothing for a session that is shared already', async () => {
+      mockCurrent = {sessionId: 'other', notice: "You'll leave Sam's session."};
+      mockOnyx[ONYXKEYS.ONGOING_SESSION_DATA] = {id: SESSION_ID, shared: true};
+      await renderScreen();
+      expect(screen.queryByTestId('session-invite-leave')).toBeNull();
+      expect(mockFetch).toHaveBeenCalledWith(SESSION_ID, undefined);
+    });
   });
 
   it('is not there with shared sessions off', async () => {

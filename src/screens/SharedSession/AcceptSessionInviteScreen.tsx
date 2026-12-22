@@ -87,6 +87,7 @@ function InviteContent({sessionId, currentUserID}: InviteContentProps) {
   const flow = useSharedSessionJoin({
     target: invite ? {inviteSessionId: sessionId} : undefined,
     isFriendsWithHost,
+    joiningSessionId: sessionId,
   });
 
   const shownInvite =

@@ -2,8 +2,10 @@ import {useCallback, useRef, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import type {ValueOf} from 'type-fest';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
+import useSharedSessionToLeave from '@hooks/useSharedSessionToLeave';
 import {getOwnSessionOffer} from '@libs/SharedSessionJoinUtils';
 import type {OwnSessionOffer} from '@libs/SharedSessionJoinUtils';
+import {getCurrentSharedSessionId} from '@userActions/SharedSession';
 import {
   getJoinErrorKind,
   joinAndOpenSharedSession,
@@ -12,6 +14,7 @@ import {
 import type {JoinErrorKind, JoinTarget} from '@userActions/SharedSessionJoin';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
+import type {DrinkingSessionId} from '@src/types/onyx';
 
 type OwnSessionMode = ValueOf<typeof CONST.SHARED_SESSION.OWN_SESSION_MODE>;
 
@@ -26,6 +29,9 @@ type UseSharedSessionJoinParams = {
    * confirmation from the start; otherwise only once the server asks (428).
    */
   isFriendsWithHost: boolean | undefined;
+
+  /** The session's own id, when this device knows it. */
+  joiningSessionId?: DrinkingSessionId;
 };
 
 type UseSharedSessionJoinResult = {
@@ -37,6 +43,12 @@ type UseSharedSessionJoinResult = {
 
   /** Pick move or keep, where the offer is a choice. */
   setOwnSessionMode: (mode: OwnSessionMode) => void;
+
+  /**
+   * What joining does to the live shared session the user is in now, which it
+   * takes them out of. `undefined` when they are in none.
+   */
+  leaveNotice: string | undefined;
 
   /** Whether joining makes the user friends with the host, and so must say so. */
   shouldConfirmFriendship: boolean;
@@ -63,10 +75,16 @@ type UseSharedSessionJoinResult = {
  * the screen switches to the confirmation, and the next try confirms. A
  * refused move (409 while moving) switches the choice to keep separate, so
  * the next try can go through.
+ *
+ * Joining takes the user out of the live shared session they are in. The screen
+ * says so first, and the join names that session. When this device didn't know
+ * of it, the server names it and writes nothing: the screen then says it too,
+ * and the next try leaves it.
  */
 function useSharedSessionJoin({
   target,
   isFriendsWithHost,
+  joiningSessionId,
 }: UseSharedSessionJoinParams): UseSharedSessionJoinResult {
   const [buffered] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
   const storedSessions = useCurrentUserDrinkingSessions();
@@ -81,6 +99,12 @@ function useSharedSessionJoin({
   const isJoiningRef = useRef(false);
   const [errorKind, setErrorKind] = useState<JoinErrorKind>();
   const [didRefuseMove, setDidRefuseMove] = useState(false);
+  const [namedSessionId, setNamedSessionId] = useState<DrinkingSessionId>();
+  const sessionToLeave = useSharedSessionToLeave({
+    exceptSessionId: joiningSessionId,
+    namedSessionId,
+  });
+  const leaveSessionId = sessionToLeave?.sessionId;
 
   const offeredMode: OwnSessionMode =
     ownSessionOffer?.type === 'keep'
@@ -110,6 +134,7 @@ function useSharedSessionJoin({
       ownSession: ownSessionOffer
         ? {sessionId: ownSessionOffer.sessionId, mode: ownSessionMode}
         : undefined,
+      leaveSessionId,
     })
       .then(({sessionId, isOpen}) => {
         navigateToJoinedSession(sessionId, isOpen);
@@ -122,18 +147,30 @@ function useSharedSessionJoin({
           setHasServerAskedForFriendship(true);
           return;
         }
+        const currentSessionId = getCurrentSharedSessionId(error);
+        if (currentSessionId && currentSessionId !== leaveSessionId) {
+          setNamedSessionId(currentSessionId);
+          return;
+        }
         if (kind === 'conflict' && isMoving) {
           setDidRefuseMove(true);
           setChosenMode(CONST.SHARED_SESSION.OWN_SESSION_MODE.KEEP);
         }
         setErrorKind(kind);
       });
-  }, [target, ownSessionOffer, ownSessionMode, shouldConfirmFriendship]);
+  }, [
+    target,
+    ownSessionOffer,
+    ownSessionMode,
+    shouldConfirmFriendship,
+    leaveSessionId,
+  ]);
 
   return {
     ownSessionOffer,
     ownSessionMode,
     setOwnSessionMode: setChosenMode,
+    leaveNotice: sessionToLeave?.notice,
     shouldConfirmFriendship,
     isJoining,
     errorKind,

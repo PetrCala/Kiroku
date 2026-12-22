@@ -304,6 +304,9 @@ describe('getSharedSessionInviteErrorKey', () => {
     expect(getSharedSessionInviteErrorKey('offline')).toBe(
       'sharedSessionInvites.picker.error.offline',
     );
+    expect(getSharedSessionInviteErrorKey('still_saving')).toBe(
+      'sharedSessionJoin.error.stillSaving',
+    );
   });
 
   it('falls back to the generic message', () => {

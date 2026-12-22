@@ -1747,6 +1747,18 @@ export default {
       'Jste tu poslední, takže vaším odchodem relace skončí. Vaše drinky zůstanou ve vaší historii.',
     newHostLabel: 'Kdo bude novým hostinským?',
     stay: 'Zůstat',
+    leaveCurrent: ({displayName}: InviteDisplayNameParams) =>
+      `Opustíte relaci, kde je hostinským ${displayName}. Vaše drinky v ní zůstanou.`,
+    leaveCurrentGeneric:
+      'Opustíte relaci, ve které teď jste. Vaše drinky v ní zůstanou.',
+    leaveCurrentAsHost: ({displayName}: InviteDisplayNameParams) =>
+      `Opustíte svou sdílenou relaci. Novým hostinským bude ${displayName}. Vaše drinky v ní zůstanou.`,
+    leaveCurrentAsHostGeneric:
+      'Opustíte svou sdílenou relaci. Hostinským se stane někdo jiný, nebo relace skončí, pokud v ní nikdo další není. Vaše drinky v ní zůstanou.',
+    leaveCurrentLast:
+      'Opustíte svou sdílenou relaci. Jste v ní poslední, takže tím skončí. Vaše drinky zůstanou ve vaší historii.',
+    leaveAndJoin: 'Opustit a připojit se',
+    leaveAndShare: 'Opustit a sdílet',
     leftAt: ({time}: SessionStartedAtParams) =>
       `Tuto relaci jste opustil/a v ${time}.`,
     removedAt: ({time}: SessionStartedAtParams) =>

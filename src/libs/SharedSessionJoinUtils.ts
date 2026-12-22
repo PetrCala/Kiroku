@@ -12,8 +12,10 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {
   DrinkingSession,
   DrinkingSessionId,
+  DrinkingSessionList,
   SessionInvite,
   SharedSession,
+  SharedSessionPreview,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
@@ -102,6 +104,28 @@ function findJoinedSessionForCode(
 }
 
 /**
+ * The user's own shared session that a preview shows, if they are in it. The
+ * preview doesn't carry the id, and a member who may not invite has no code to
+ * match either, but one host starts one session at a time. So the user isn't
+ * told that they would leave a session by joining that same one.
+ */
+function findSessionOfPreview(
+  preview: SharedSessionPreview | undefined,
+  storedSessions: DrinkingSessionList | undefined,
+): DrinkingSessionId | undefined {
+  if (!preview || !storedSessions) {
+    return undefined;
+  }
+  return Object.entries(storedSessions).find(
+    ([, session]) =>
+      session?.ongoing &&
+      isSharedSession(session) &&
+      session.admin_uid === preview.host.userID &&
+      session.start_time === preview.start_time,
+  )?.[0];
+}
+
+/**
  * The name to show for a session someone was invited to: the name the host
  * typed, when the invite carries one, or the generated default
  * (`getDefaultSessionName`) like any unnamed session.
@@ -147,6 +171,7 @@ function isKnownInviter(
 
 export {
   findJoinedSessionForCode,
+  findSessionOfPreview,
   getInvitedSessionName,
   getOwnSessionOffer,
   isKnownInviter,
