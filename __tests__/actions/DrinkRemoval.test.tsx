@@ -128,13 +128,14 @@ describe('DrinkRemoval', () => {
     mockAuth.currentUser = {uid: ME};
     mockPlatform = CONST.PLATFORM.IOS;
     mockHasSharedSession = true;
-    jest.spyOn(AppState, 'addEventListener').mockImplementation(((
-      _type: string,
-      listener: (state: AppStateStatus) => void,
-    ) => {
-      goTo = listener;
-      return {remove: jest.fn()};
-    }) as unknown as typeof AppState.addEventListener);
+    jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation(
+        (_type: string, listener: (state: AppStateStatus) => void) => {
+          goTo = listener;
+          return {remove: jest.fn()};
+        },
+      );
     DrinkRemoval.forgetHeldDrinkRemoval();
     await Onyx.clear();
     jest.clearAllMocks();
