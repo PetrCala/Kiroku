@@ -1,3 +1,4 @@
+import type {DrinkingSessionId} from '@src/types/onyx';
 import type OwnSessionChoice from './OwnSessionChoice';
 
 /**
@@ -17,6 +18,13 @@ type JoinSharedSessionParams = {
 
   /** What happens to the joiner's own live session. Absent means keep it. */
   ownSession?: OwnSessionChoice;
+
+  /**
+   * The live shared session the caller is in now, which this makes them leave
+   * (one live shared session at a time). Without it the answer is a 409
+   * `leave_current_required` and nothing is written.
+   */
+  leaveSessionId?: DrinkingSessionId;
 };
 
 export default JoinSharedSessionParams;

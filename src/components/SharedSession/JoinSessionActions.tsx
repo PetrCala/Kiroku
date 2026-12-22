@@ -12,7 +12,10 @@ import type {TranslationPaths} from '@src/languages/types';
 const ERROR_MESSAGES: Record<JoinErrorKind, TranslationPaths> = {
   not_found: 'sharedSessionJoin.notFound',
   unable: 'sharedSessionJoin.error.unable',
+  permission: 'sharedSessionJoin.error.unable',
+  unprocessable: 'sharedSessionJoin.error.conflict',
   conflict: 'sharedSessionJoin.error.conflict',
+  leave_current_required: 'sharedSessionOps.leaveCurrentRequired',
   // Handled by the confirmation itself; listed for completeness.
   needs_friendship: 'sharedSessionJoin.error.generic',
   rate_limited: 'sharedSessionJoin.error.rateLimited',

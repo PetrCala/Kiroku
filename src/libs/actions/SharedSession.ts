@@ -1,7 +1,9 @@
 import * as API from '@libs/API';
 import type {
+  InviteToSharedSessionParams,
   JoinSharedSessionParams,
   RespondSharedSessionInviteParams,
+  SessionJoinCodeParams,
 } from '@libs/API/parameters';
 import {READ_COMMANDS, SIDE_EFFECT_REQUEST_COMMANDS} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
@@ -41,6 +43,16 @@ type SharedSessionErrorKind =
   | 'unable'
   /** 409: full, closed or ended, the move refused (photos), an id clash. */
   | 'conflict'
+  /**
+   * 409 `leave_current_required`: the caller is in another live shared session.
+   * Nothing was written. `getCurrentSharedSessionId` says which one; ask, then
+   * call again with it as `leaveSessionId`.
+   */
+  | 'leave_current_required'
+  /** 460: the caller may not do this, or not any more (a stale admin). */
+  | 'permission'
+  /** 422: well formed, but not possible as the session stands now. */
+  | 'unprocessable'
   /** 428: joining makes the caller friends with the host; confirm first. */
   | 'needs_friendship'
   /** 429: too many tries. */
@@ -59,6 +71,15 @@ type RespondToSessionInviteOptions = Omit<
   'sessionId'
 >;
 
+/** What fetching a session's join code may carry beyond the session id. */
+type SessionJoinCodeOptions = Omit<SessionJoinCodeParams, 'sessionId'>;
+
+/** What an invite call may carry beyond the session and the friends. */
+type InviteFriendsOptions = Omit<
+  InviteToSharedSessionParams,
+  'sessionId' | 'userIds'
+>;
+
 /** Messages of a fetch that never got an answer, on web and on native. */
 const NETWORK_FAILURE_MESSAGES: readonly string[] = [
   CONST.ERROR.FAILED_TO_FETCH,
@@ -69,12 +90,36 @@ const NETWORK_FAILURE_MESSAGES: readonly string[] = [
   CONST.ERROR.SAFARI_DOCUMENT_LOAD_ABORTED,
 ];
 
+/** Whether a request was refused for the other shared session the caller is in. */
+function isLeaveCurrentRequired(error: HttpsError): boolean {
+  return (
+    error.data?.code ===
+    CONST.SHARED_SESSION.OP_ERROR_CODE.LEAVE_CURRENT_REQUIRED
+  );
+}
+
 /**
- * Map a failed shared-session request to what the screen shows. Only the HTTP
- * status survives a failed request (the client drops error bodies), which is
- * what the server's contract encodes: one 404 for every dead code, a neutral
- * 403 for a refusal, 409 for a session that is full, over or clashing, 428 when
- * joining needs the friendship confirmed, 429 when rate limited.
+ * The live shared session the caller is in, as a `leave_current_required`
+ * refusal names it: what to send as `leaveSessionId` once they agree to leave
+ * it. `undefined` for any other error.
+ */
+function getCurrentSharedSessionId(
+  error: unknown,
+): DrinkingSessionId | undefined {
+  if (!(error instanceof HttpsError) || !isLeaveCurrentRequired(error)) {
+    return undefined;
+  }
+  const sessionId = error.data?.current_session_id;
+  return typeof sessionId === 'string' ? sessionId : undefined;
+}
+
+/**
+ * Map a failed shared-session request to what the screen shows. The HTTP status
+ * says most of it: one 404 for every dead code, a neutral 403 for a refusal,
+ * 409 for a session that is full, over or clashing, 428 when joining needs the
+ * friendship confirmed, 429 when rate limited, 460 when the caller may not do
+ * it and 422 when the session no longer takes it. The body's `code` sets apart
+ * the one 409 the user can answer: they are in another live shared session.
  *
  * A request that got no status at all never reached the server, so it reads as
  * offline, like the queue treats it.
@@ -91,11 +136,17 @@ function getSharedSessionErrorKind(error: unknown): SharedSessionErrorKind {
       case CONST.HTTP_STATUS.FORBIDDEN:
         return 'unable';
       case CONST.HTTP_STATUS.CONFLICT:
-        return 'conflict';
+        return isLeaveCurrentRequired(error)
+          ? 'leave_current_required'
+          : 'conflict';
       case CONST.HTTP_STATUS.PRECONDITION_REQUIRED:
         return 'needs_friendship';
       case CONST.HTTP_STATUS.TOO_MANY_REQUESTS:
         return 'rate_limited';
+      case CONST.HTTP_STATUS.PERMISSION_DENIED:
+        return 'permission';
+      case CONST.HTTP_STATUS.UNPROCESSABLE:
+        return 'unprocessable';
       default:
         return 'unknown';
     }
@@ -173,15 +224,18 @@ function openSharedSession(sessionId: DrinkingSessionId): void {
  * The session's join code, created on first use. For a session that is still
  * solo this is the moment it is shared: the server promotes it first, so a
  * live schema 2 session works, an ended one is a 409 and one the caller may
- * not invite to is a 403. Resolves with the code.
+ * not invite to is a 403. Sharing one while in someone else's live session is a
+ * `leave_current_required` until `leaveSessionId` names that one. Resolves with
+ * the code.
  */
 async function fetchSessionJoinCode(
   sessionId: DrinkingSessionId,
+  options: SessionJoinCodeOptions = {},
 ): Promise<string> {
   // eslint-disable-next-line rulesdir/no-api-side-effects-method
   const response = await API.makeRequestWithSideEffects(
     SIDE_EFFECT_REQUEST_COMMANDS.GET_SESSION_JOIN_CODE,
-    {sessionId},
+    {sessionId, ...options},
   );
   if (!response?.joinCode) {
     throw new Error('Join code missing from the response');
@@ -210,18 +264,19 @@ async function resetSessionJoinCode(
 /**
  * Invite friends to a live session, one to `CONST.SHARED_SESSION.MAX_MEMBERS`
  * of them per call. Shares a session that is still solo, like fetching its
- * code. Resolves with what happened to each person: `unable` is one word for
+ * code, `leaveSessionId` included. Resolves with what happened to each person: `unable` is one word for
  * every reason that is not the caller's to know (not a friend, a block, banned).
  * A full or closed session refuses the whole call with a 409.
  */
 async function inviteFriendsToSession(
   sessionId: DrinkingSessionId,
   userIds: UserID[],
+  options: InviteFriendsOptions = {},
 ): Promise<Record<UserID, SessionInviteOutcome>> {
   // eslint-disable-next-line rulesdir/no-api-side-effects-method
   const response = await API.makeRequestWithSideEffects(
     SIDE_EFFECT_REQUEST_COMMANDS.INVITE_TO_SHARED_SESSION,
-    {sessionId, userIds: [...new Set(userIds)]},
+    {sessionId, userIds: [...new Set(userIds)], ...options},
   );
   return response?.invites ?? {};
 }
@@ -247,6 +302,7 @@ async function respondToSessionInvite(
 
 export {
   fetchSessionJoinCode,
+  getCurrentSharedSessionId,
   getSharedSessionErrorKind,
   getSharedSessionPreview,
   inviteFriendsToSession,
@@ -256,7 +312,9 @@ export {
   respondToSessionInvite,
 };
 export type {
+  InviteFriendsOptions,
   JoinSharedSessionOptions,
   RespondToSessionInviteOptions,
+  SessionJoinCodeOptions,
   SharedSessionErrorKind,
 };

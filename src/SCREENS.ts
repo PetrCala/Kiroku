@@ -55,6 +55,7 @@ const SCREENS = {
     INVITE: 'DrinkingSession_Invite',
     INVITE_FRIENDS: 'DrinkingSession_InviteFriends',
     MEMBERS: 'DrinkingSession_Members',
+    CLAIM: 'DrinkingSession_Claim',
   },
 
   SETTINGS: {

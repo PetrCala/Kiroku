@@ -18,6 +18,9 @@ type RespondSharedSessionInviteParams = {
 
   /** What happens to the caller's own live session. Accepting only. */
   ownSession?: OwnSessionChoice;
+
+  /** See `JoinSharedSessionParams.leaveSessionId`. Accepting only. */
+  leaveSessionId?: DrinkingSessionId;
 };
 
 export default RespondSharedSessionInviteParams;

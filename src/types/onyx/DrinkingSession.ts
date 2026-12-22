@@ -201,6 +201,12 @@ type SessionMemberRole = DeepValueOf<typeof CONST.SESSION.MEMBER_ROLE>;
 /** A member's status in a shared session (RFC §4.4) */
 type SessionMemberStatus = DeepValueOf<typeof CONST.SESSION.MEMBER_STATUS>;
 
+/** The status of someone who is no longer in a shared session */
+type FormerSessionMemberStatus = Extract<
+  SessionMemberStatus,
+  'left' | 'removed'
+>;
+
 /** How a member joined a shared session (RFC §4.4) */
 type SessionJoinedVia = DeepValueOf<typeof CONST.SESSION.JOINED_VIA>;
 
@@ -223,6 +229,22 @@ type SessionMember = {
 
   /** When the member was invited (ms). Absent on a member who was not invited. */
   invited_at?: Timestamp;
+
+  /** When the member left (ms). Only with the status `left`. */
+  left_at?: Timestamp;
+
+  /** When the admin removed the member (ms). Only with the status `removed`. */
+  removed_at?: Timestamp;
+
+  /** Who removed the member. Only with the status `removed`. */
+  removed_by?: UserID;
+
+  /**
+   * This device only, never sent (RFC §5.4): the member is leaving, or is
+   * being removed, and the server hasn't confirmed it yet. Their status stays
+   * as it was until it does.
+   */
+  pending_removal?: true;
 };
 
 /** The members of a shared session, keyed by uid */
@@ -317,6 +339,13 @@ type DrinkingSession = {
    */
   shared?: true;
 
+  /**
+   * Shared sessions only: set once the user has left the session or was removed
+   * from it. This copy then stands for itself: it ended when they went and no
+   * longer follows the session. Absent while they are in it.
+   */
+  member_status?: FormerSessionMemberStatus;
+
   /** Shared sessions only: the admin's uid */
   admin_uid?: UserID;
 
@@ -406,6 +435,7 @@ export type {
   DrinkingSessionList,
   DrinkingSessionType,
   DrinkingSessionV2,
+  FormerSessionMemberStatus,
   LegacyDrinkingSession,
   RemoveDrinksOptions,
   SessionJoinedVia,

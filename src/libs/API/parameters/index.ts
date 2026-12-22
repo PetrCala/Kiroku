@@ -62,6 +62,7 @@ export type {default as RespondSharedSessionInviteParams} from './RespondSharedS
 export type {
   default as SessionOpParams,
   AddEntryOpPayload,
+  AddRoundOpPayload,
   SessionOpPayload,
   SessionOpType,
 } from './SessionOpParams';

@@ -140,5 +140,10 @@ function getMemberDrinkTallies(
   }));
 }
 
-export {getMemberDrinkTallies, getSessionDrinkOwner, getSharedTimelineEntries};
+export {
+  getMemberDrinkTallies,
+  getSessionDrinkOwner,
+  getSharedEntries,
+  getSharedTimelineEntries,
+};
 export type {MemberDrinkTally, SessionDrinkOwner};

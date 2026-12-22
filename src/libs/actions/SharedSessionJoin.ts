@@ -1,9 +1,11 @@
 import Onyx from 'react-native-onyx';
+import type {OnyxCollection} from 'react-native-onyx';
 import type {OwnSessionChoice} from '@libs/API/parameters';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import Log from '@libs/Log';
 import Navigation from '@libs/Navigation/Navigation';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
+import {getClaimableEntries} from '@libs/SharedSessionRights';
 import * as DrinkingSession from '@userActions/DrinkingSession';
 import {
   getSharedSessionErrorKind,
@@ -17,7 +19,20 @@ import ROUTES from '@src/ROUTES';
 import type {
   DrinkingSession as DrinkingSessionType,
   DrinkingSessionId,
+  SharedSession,
 } from '@src/types/onyx';
+
+// The shared sessions this device holds whole, to know whether a session just
+// joined has drinks waiting to be claimed.
+let sharedSessions: OnyxCollection<SharedSession> | undefined;
+// eslint-disable-next-line rulesdir/no-onyx-connect -- module-scope action-layer wiring; the join flow reads this once it is done, with no React context to hang a useOnyx on
+Onyx.connect({
+  key: ONYXKEYS.COLLECTION.SHARED_SESSION,
+  waitForCollectionCallback: true,
+  callback: value => {
+    sharedSessions = value ?? undefined;
+  },
+});
 
 /**
  * Joining a shared session from the Join and invite screens (Sessions v2
@@ -40,6 +55,9 @@ type JoinRequest = {
 
   /** What happens to the joiner's own live session, if they have one. */
   ownSession?: OwnSessionChoice;
+
+  /** The live shared session the joiner agreed to leave for this one. */
+  leaveSessionId?: DrinkingSessionId;
 };
 
 /** The way in: a join code, or a pending invite to a session. */
@@ -251,14 +269,25 @@ function getJoinErrorKind(error: unknown): JoinErrorKind {
  * top, so Back from the session goes Home and not to a Join screen that
  * would only open it again. A session that is not live here (it ended right
  * then) is found on Home.
+ *
+ * When there are drinks nobody has claimed yet, the claim screen opens over the
+ * live screen: some of them may be the joiner's (RFC §7.4).
  */
 function navigateToJoinedSession(
   sessionId: DrinkingSessionId,
   isOpen: boolean,
 ): void {
   Navigation.resetToHome();
-  if (isOpen) {
-    Navigation.navigate(ROUTES.DRINKING_SESSION_LIVE.getRoute(sessionId));
+  if (!isOpen) {
+    return;
+  }
+  Navigation.navigate(ROUTES.DRINKING_SESSION_LIVE.getRoute(sessionId));
+  const claimable = getClaimableEntries(
+    sharedSessions?.[`${ONYXKEYS.COLLECTION.SHARED_SESSION}${sessionId}`],
+    getFirebaseAuth().currentUser?.uid,
+  );
+  if (claimable.length > 0) {
+    Navigation.navigate(ROUTES.DRINKING_SESSION_CLAIM.getRoute(sessionId));
   }
 }
 

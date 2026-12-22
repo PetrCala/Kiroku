@@ -1704,6 +1704,32 @@ export default {
       },
     },
   },
+  // Shared sessions (Sessions v2 W6b): what every piece of it says. The toast
+  // for a change the server refused, one line per reason.
+  sharedSessionOps: {
+    claimTitle: 'Unclaimed drinks',
+    leaveCurrentRequired:
+      "You're already in another live session. Leave it first, then try again.",
+    rejected: {
+      alreadyClaimed: ({displayName}: InviteDisplayNameParams) =>
+        `${displayName} already claimed it`,
+      alreadyClaimedGeneric: 'Someone else already claimed it',
+      notAdmin: 'Only the host can do that now',
+      notMember: "You're no longer in this session",
+      notAllowed: "You can't change this drink",
+      notTarget: 'This drink is no longer yours',
+      entryGone: 'This drink is no longer in the session',
+      outsideWindow:
+        "The session has ended and doesn't take drinks from that time",
+      sessionEnded: 'This session has already ended',
+      badTarget: 'This person is no longer in the session',
+      generic: "That change couldn't be saved",
+    },
+  },
+  // Rounds and unclaimed drinks (W6b). Filled by the table pieces.
+  sharedSessionTable: {},
+  // Leaving, members and the host's controls (W6b). Filled by the members pieces.
+  sharedSessionAdmin: {},
   sessionTimesScreen: {
     title: 'Session times',
     prompt:
