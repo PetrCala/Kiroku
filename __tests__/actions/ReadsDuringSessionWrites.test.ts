@@ -739,6 +739,7 @@ describe('a session write that is pending when a full snapshot lands', () => {
       const {cached, stored} = await answerWhilePending(
         () => endSession(liveSessionV2({note: 'done'})),
         // `SessionHistory` turns the user's `null` into one per session then.
+        // Only app open is answered that way so far, once nothing is pending.
         [
           sessionsMerge({[SESSION_ID]: null}),
           sessionsMerge({[SESSION_ID]: liveSessionV2(), [OTHER_ID]: other}),
