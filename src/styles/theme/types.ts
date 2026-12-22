@@ -45,7 +45,6 @@ type ThemeColors = {
   addHover: Color;
   addPressed: Color;
   transparent: Color;
-  signInPage: Color;
   searchBarBG: Color;
 
   // Additional keys

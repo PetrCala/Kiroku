@@ -5,7 +5,7 @@ import type {Color} from './types';
  * For functional components, you can use the `useTheme` and `useThemeStyles` hooks
  * For class components, you can use the `withTheme` and `withThemeStyles` HOCs
  */
-const colors: Record<string, Color> = {
+const colors = {
   // Brand Colors
   black: '#000000',
   white: '#FFFFFF',
@@ -20,7 +20,7 @@ const colors: Record<string, Color> = {
   // The full-color mascot carries the brand yellow in its own body, so the
   // icon field is white, not yellowStrong. The boot splash stays yellowStrong
   // and shows the white-chip splash master instead. Both are synced outward
-  // by scripts/sync-brand-colors.mjs — edit here, then run that script.
+  // by scripts/sync-brand-colors.mjs; edit here, then run that script.
   brandIconBg: '#FFFFFF',
   red: '#FF4949',
   redHover: '#DB2A2A',
@@ -76,12 +76,12 @@ const colors: Record<string, Color> = {
   orange300: '#FFCC80',
   orange800: '#EF6C00',
 
-  // Drink-type categorical palette — Statistics (Breakdown donut + per-type
+  // Drink-type categorical palette for Statistics (Breakdown donut + per-type
   // multiples, Trends "drink mix over time"). The drink→color mapping and a
   // one-line palette switch live in `@libs/Statistics/drinkKeyMeta`. These
   // intentionally include red / green / brown: that's the *categorical* drink
   // palette, exempt from the §3 yellow→orange "intensity/severity" tone rule.
-  // Single stops (not full 100–900 scales); standard Tailwind names where the
+  // Single stops (not full 100 to 900 scales); standard Tailwind names where the
   // hex is an exact stop, descriptive names otherwise.
   //
   // "Vivid & distinct" (active palette):
@@ -100,11 +100,11 @@ const colors: Record<string, Color> = {
   cocoa: '#7A4A2B',
   coral: '#E0566E',
   mauve: '#6E6A86',
-};
+} satisfies Record<string, Color>;
 
 /**
  * Session severity palettes (green → yellow → orange → red → black).
- * Consumed by `src/libs/SessionColorPalettes.ts`. The keys here are the palette ids —
+ * Consumed by `src/libs/SessionColorPalettes.ts`. The keys here are the palette ids;
  * adding a new palette = one new entry. PaletteId, PALETTE_IDS, and PALETTES all derive from this.
  *
  * "Classic" is a calmer traffic-light set. Accounts made before it changed hold the old CSS named

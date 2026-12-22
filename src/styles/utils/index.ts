@@ -29,7 +29,6 @@ import type {ThemeStyles} from '..';
 import FontUtils from './FontUtils';
 import createModalStyleUtils from './generators/ModalStyleUtils';
 import getNavigationModalCardStyle from './getNavigationModalCardStyles';
-import getSignInBgStyles from './getSignInBgStyles';
 import getCardStyles from './cardStyles';
 import createTooltipStyleUtils from './generators/TooltipStyleUtils';
 import type {
@@ -837,7 +836,6 @@ const staticStyleUtils = {
   // getFileExtensionColorCode,
   getNavigationModalCardStyle,
   getCardStyles,
-  getSignInBgStyles,
   getIconWidthAndHeightStyle,
   getButtonStyleWithIcon,
 };
@@ -946,7 +944,7 @@ const createStyleUtils = (theme: ThemeColors, styles: ThemeStyles) => ({
     // at runtime (see node_modules/react-native-calendars/src/calendar/style.js
     // and header/style.js). The exported `Theme` type declares them as a nested
     // `stylesheet.calendar.main` property, which doesn't match the runtime
-    // lookup — using the flat keys works and matches the library's own README
+    // lookup. Using the flat keys works and matches the library's own README
     // examples. Cast through `unknown` so TS doesn't reject the extra keys.
     // Property names are literal dot-keys required by the library's runtime
     // (`theme['stylesheet.calendar.main']`), so the naming-convention rule
@@ -956,8 +954,8 @@ const createStyleUtils = (theme: ThemeColors, styles: ThemeStyles) => ({
       // Horizontal inset is applied by the host screen (HomeScreen wraps the
       // calendar in `styles.ph4`), not by the calendar itself, so every
       // section of the home screen shares one source-of-truth for screen-edge
-      // padding. The fullscreen variant follows the same convention — see
-      // `SessionsCalendarScreen` — so the small→fullscreen transition still
+      // padding. The fullscreen variant follows the same convention (see
+      // `SessionsCalendarScreen`), so the small→fullscreen transition still
       // overlays pixel-perfectly.
       'stylesheet.calendar.main': {
         container: {
@@ -987,7 +985,7 @@ const createStyleUtils = (theme: ThemeColors, styles: ThemeStyles) => ({
           flex: 1,
           flexDirection: 'row',
         },
-        // Day-name row inside the library header — must match the week row's
+        // Day-name row inside the library header; it must match the week row's
         // column distribution so day names line up with the tile columns.
         week: {
           marginTop: 7,
@@ -1276,7 +1274,7 @@ const createStyleUtils = (theme: ThemeColors, styles: ThemeStyles) => ({
 
   /**
    * Card row with a colored 4px left strip and a matching ~12% tinted
-   * background. Pass `null` for an inactive/unhighlighted state — strip and
+   * background. Pass `null` for an inactive/unhighlighted state: strip and
    * background both become transparent so the row keeps its layout but reads
    * as inert. Used for selection highlights (e.g. palette picker) and
    * categorical color-coding (e.g. day overview session rows).

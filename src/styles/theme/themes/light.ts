@@ -37,7 +37,6 @@ const lightTheme = {
   addHover: colors.orange300,
   addPressed: colors.orange800,
   transparent: colors.transparent,
-  signInPage: colors.appBG,
 
   // Additional keys
   overlay: colors.productLight400,
@@ -51,7 +50,7 @@ const lightTheme = {
   textLight: colors.white,
   textDark: colors.productLight900,
   // Always-dark text for use on the fixed brand-yellow surface (success
-  // CTA, supporter "best value" pill) — the brand yellow does not flip
+  // CTA, supporter "best value" pill): the brand yellow does not flip
   // between themes, so its foreground must stay dark in both.
   textOnBrand: colors.productLight900,
   textReversed: colors.productDark900,
