@@ -46,7 +46,7 @@ Request.use(Middleware.ReportSessionFallback);
 Request.use(Middleware.SaveResponseInOnyx);
 
 // A session op the server refuses is rolled back against what the device holds by then, and leaves a record of why. Set here so it is in place before the queue left by an earlier run is sent.
-SequentialQueue.setRollbackData(SessionOpRejections.getRollbackUpdates);
+SequentialQueue.setRollbackData(SessionOpRejections.prepareRollback);
 
 // Use timestamp-based IDs to avoid collisions between browser tabs.
 // Each tab has its own JS context with its own counter, so a simple

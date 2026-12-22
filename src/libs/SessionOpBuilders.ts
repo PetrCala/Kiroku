@@ -131,6 +131,9 @@ function editEntryOp(
   for (const field of CLIENT_ENTRY_FIELDS) {
     undo[field] = previous[field] ?? null;
   }
+  // When it was last changed goes back too. It tells which of two copies of a
+  // drink is the newer one.
+  undo.edited_at = previous.edited_at ?? null;
   return {
     type: EDIT_ENTRY,
     payload: {entryId, ...entryFieldsPayload(entry)},
@@ -147,11 +150,16 @@ function editEntryOp(
 function deleteEntryOp(
   entryId: SessionEntryId,
   previous: SessionEntry,
+  deletedAt?: number,
 ): PendingSessionOp {
+  const tombstone: SessionPatch = {deleted: true};
+  if (deletedAt !== undefined) {
+    tombstone.edited_at = deletedAt;
+  }
   return {
     type: DELETE_ENTRY,
     payload: {entryId},
-    patch: {entries: {[entryId]: {deleted: true}}},
+    patch: {entries: {[entryId]: tombstone}},
     undo: {
       entries: {
         [entryId]: {deleted: null, edited_at: previous.edited_at ?? null},
@@ -178,7 +186,7 @@ function buildEntryPatchOps(
       continue;
     }
     if (entry.deleted === true && previous.deleted !== true) {
-      ops.push(deleteEntryOp(entryId, previous));
+      ops.push(deleteEntryOp(entryId, previous, entry.edited_at));
       continue;
     }
     if (entryFieldsChanged(previous, entry)) {
@@ -390,7 +398,7 @@ function buildEntryDiffOps(
       continue;
     }
     if (entry.deleted === true && previous.deleted !== true) {
-      ops.push(deleteEntryOp(entryId, previous));
+      ops.push(deleteEntryOp(entryId, previous, entry.edited_at));
       continue;
     }
     if (entry.deleted !== true && entryFieldsChanged(previous, entry)) {
@@ -478,18 +486,24 @@ function movesOnlyTheEnd(op: PendingSessionOp): boolean {
  * yet and can't tell. The end then goes as it was built: the server closes on
  * the admin's `end` and refuses anyone else's, so nothing is decided here on a
  * guess. A name or a time isn't sent on one either.
+ *
+ * `mayAdminChangeMeta` is false while shared sessions are switched off: the
+ * app then offers the admin neither change, and a save sends neither.
  */
 function adaptOpsForSharedSession(
   ops: PendingSessionOp[],
   isAdmin: boolean | undefined,
+  mayAdminChangeMeta = true,
 ): PendingSessionOp[] {
   const hasEnd = ops.some(op => op.type === END);
   return ops.flatMap((op): PendingSessionOp[] => {
     if (op.type === RENAME) {
-      return isAdmin ? [op] : [];
+      return isAdmin && mayAdminChangeMeta ? [op] : [];
     }
     if (op.type === SET_TIMES) {
-      return isAdmin && !(hasEnd && movesOnlyTheEnd(op)) ? [op] : [];
+      return isAdmin && mayAdminChangeMeta && !(hasEnd && movesOnlyTheEnd(op))
+        ? [op]
+        : [];
     }
     if (op.type !== END || isAdmin === undefined) {
       return [op];

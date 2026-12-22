@@ -50,6 +50,7 @@ import {
   legacyBucketsToEntries,
   sumEntryUnits,
 } from './SessionEntries';
+import * as LiveSessionCache from './LiveSessionCache';
 import {roundToTwoDecimalPlaces} from './NumberUtils';
 import {getFirebaseAuth} from './Firebase/FirebaseApp';
 import {numberToVerboseString} from './TimeUtils';
@@ -77,31 +78,11 @@ Onyx.connect({
   },
 });
 
-let ongoingSessionData: DrinkingSession | undefined;
-Onyx.connect({
-  key: ONYXKEYS.ONGOING_SESSION_DATA,
-  callback: value => {
-    // For the session we already track, defer to the synchronous
-    // `setLocalSessionCache`: every same-session write (taps, note/blackout/
-    // timezone, cross-device adoption via `updateLocalData`) updates this cache
-    // synchronously, so it is always at least as fresh as this Onyx notification.
-    // The notification can be delayed while the JS thread is busy persisting, and
-    // it may carry an OLDER snapshot of our own in-flight writes. Adopting it
-    // would regress the edit buffer mid-burst and drop/scramble taps. So only
-    // react here to a brand-new session (start / cross-device first arrival / id
-    // change) or a clear (finalize/discard).
-    if (value && ongoingSessionData?.id === value.id) {
-      return;
-    }
-    ongoingSessionData = value ?? undefined;
-  },
-});
-
 let editSessionData: DrinkingSession | undefined;
 Onyx.connect({
   key: ONYXKEYS.EDIT_SESSION_DATA,
   callback: value => {
-    // See ONGOING_SESSION_DATA above: defer same-session updates to the
+    // As in `LiveSessionCache`: defer same-session updates to the
     // synchronous `setLocalSessionCache` so a delayed notification can't regress
     // an in-progress edit; only adopt a new session or a clear here.
     if (value && editSessionData?.id === value.id) {
@@ -115,16 +96,16 @@ Onyx.connect({
  * Synchronously drop the cached ongoing-session copy. Called from the finalize/
  * discard paths so a tap whose handler runs in the same tick as Save can't
  * re-route into `ONGOING_SESSION_DATA` before the async Onyx `set(null)`
- * notification lands. The `Onyx.connect` callback above clears it again when the
- * notification arrives; this just removes the race window.
+ * notification lands. `LiveSessionCache` clears it again when the notification
+ * arrives; this just removes the race window.
  */
 function clearOngoingSessionCache(): void {
-  ongoingSessionData = undefined;
+  LiveSessionCache.set(undefined);
 }
 
 /**
- * Synchronously update the cached live/edit session. The `Onyx.connect` callbacks
- * above only refresh these caches after Onyx applies and notifies a write, which
+ * Synchronously update the cached live/edit session. Their `Onyx.connect`
+ * callbacks only refresh these caches after Onyx applies and notifies a write, which
  * lags a burst of rapid edits, and lags further while the JS thread is busy
  * persisting. Updating the cache here lets the next mutation compose on the
  * freshest value instead of a stale snapshot. Without it, a remove tapped right
@@ -136,7 +117,7 @@ function setLocalSessionCache(
   session: DrinkingSession | undefined,
 ): void {
   if (onyxKey === ONYXKEYS.ONGOING_SESSION_DATA) {
-    ongoingSessionData = session;
+    LiveSessionCache.set(session);
   } else if (onyxKey === ONYXKEYS.EDIT_SESSION_DATA) {
     editSessionData = session;
   }
@@ -168,6 +149,7 @@ function getEmptySession(session: Partial<DrinkingSession>): DrinkingSession {
 function getDrinkingSessionData(
   sessionId: DrinkingSessionId | undefined,
 ): DrinkingSession | undefined {
+  const ongoingSessionData = LiveSessionCache.get();
   if (ongoingSessionData && ongoingSessionData.id === sessionId) {
     return ongoingSessionData;
   }
@@ -183,7 +165,7 @@ function getDrinkingSessionOnyxKey(
   if (!sessionId) {
     return null;
   }
-  if (ongoingSessionData && ongoingSessionData.id === sessionId) {
+  if (LiveSessionCache.get()?.id === sessionId) {
     return ONYXKEYS.ONGOING_SESSION_DATA;
   }
   if (editSessionData && editSessionData.id === sessionId) {

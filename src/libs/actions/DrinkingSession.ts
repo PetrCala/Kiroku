@@ -22,6 +22,7 @@ import type {AddEntryOverrides} from '@libs/DrinkingSessionUtils';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import getPlatform from '@libs/getPlatform';
+import * as LiveSessionCache from '@libs/LiveSessionCache';
 import {isSchemaV2Session} from '@libs/SessionEntries';
 import {
   adaptOpsForSharedSession,
@@ -97,7 +98,7 @@ Onyx.connect({
     ongoingSessionData = value ?? undefined;
     maybeResumeLiveSessionPersist();
     clearLiveBufferOfClosedSharedSession();
-    addSharedDrinksToLiveBuffer();
+    scheduleMatchToSharedSession();
   },
 });
 
@@ -170,7 +171,18 @@ Onyx.connect({
     sessionWriteAcksLoaded = true;
     sessionWriteAcks = value ?? undefined;
     clearLiveBufferOfClosedSharedSession();
-    addSharedDrinksToLiveBuffer();
+    scheduleMatchToSharedSession();
+  },
+});
+
+// A write the server refuses leaves the queue without an ack. What the live
+// buffer held back while the write was pending is due then too.
+// eslint-disable-next-line rulesdir/no-onyx-connect -- module-scope action-layer wiring with no React context to hang a useOnyx on, same as the connections above
+Onyx.connect({
+  key: ONYXKEYS.PERSISTED_REQUESTS,
+  callback: () => {
+    clearLiveBufferOfClosedSharedSession();
+    scheduleMatchToSharedSession();
   },
 });
 
@@ -280,7 +292,7 @@ Onyx.connect({
   callback: value => {
     sharedSessions = value ?? undefined;
     clearLiveBufferOfClosedSharedSession();
-    matchLiveBufferToSharedSession();
+    scheduleMatchToSharedSession();
   },
 });
 
@@ -299,7 +311,8 @@ function getHeldSharedSession(
  * change now, and `undefined` otherwise. A write still on its way keeps the
  * buffer as it is until the server has it: the buffer is ahead of the shared
  * session by just that write, and its rollback, should the server refuse it,
- * writes to the buffer. The write's acknowledgement asks again.
+ * writes to the buffer. It is asked again when the write is settled, whichever
+ * way.
  */
 function getSettledLiveSession():
   | (DrinkingSession & {id: DrinkingSessionId})
@@ -352,46 +365,61 @@ function clearLiveBufferOfClosedSharedSession(): void {
   clearLiveBufferOf(live.id);
 }
 
+/** When a drink was last changed, or logged when it never was. */
+function getEntryStamp(entry: SessionEntry): number {
+  return entry.edited_at ?? entry.created_at ?? 0;
+}
+
 /**
- * Put the drinks other people logged for the user (a round) into the live
- * buffer, which is where the live screen, Home and the units read the user's
- * own drinks from.
+ * Whether `theirs`, the shared session's version of one of the user's drinks,
+ * is behind `mine`, the live buffer's. The user's own change to a drink goes to
+ * the buffer first, and to the shared session only with the server's answer. A
+ * read sent before the change can put the older version back even after that.
  *
- * They arrive in the shared session and in the user's stored copy. The buffer
- * takes neither by itself once this device has written to the session
+ * A deletion is final (RFC §6), so the version without it is the older one.
+ * Otherwise the stamps tell, both on the server's clock
+ * (`DateUtils.getServerTime`). Two versions that say the same are never apart,
+ * so the buffer takes over the server's own stamp as soon as it has it.
+ */
+function isOlderVersion(theirs: SessionEntry, mine: SessionEntry): boolean {
+  if (!!theirs.deleted !== !!mine.deleted) {
+    return !!mine.deleted;
+  }
+  const unstamped = {created_at: 0, edited_at: 0};
+  return (
+    !isEqual({...theirs, ...unstamped}, {...mine, ...unstamped}) &&
+    getEntryStamp(theirs) < getEntryStamp(mine)
+  );
+}
+
+/**
+ * Bring the user's drinks in the live buffer up to what the shared session says
+ * of them: a drink someone else logged for them (a round), an edit or a removal
+ * by whoever logged it, a drink handed back on another device. The buffer is
+ * where the live screen, Home and the units read the user's own drinks from.
+ *
+ * All of it arrives in the shared session and in the user's stored copy. The
+ * buffer takes neither by itself once this device has written to the session
  * (`syncLocalLiveSessionData` waits for the next full snapshot), so a drink
  * from someone else's round would count for nobody until then.
- *
- * Only adds what the buffer has never held, so it is safe to run while the
- * shared session at hand is a moment behind the buffer.
- */
-function addSharedDrinksToLiveBuffer(): void {
-  mergeSharedDrinksIntoLiveBuffer((entryId, mine) => !mine);
-}
-
-/**
- * As `addSharedDrinksToLiveBuffer`, and also takes what happened to the user's
- * drinks elsewhere: an edit or a removal by whoever logged it, a drink handed
- * back on another device. For when the shared session has just changed, so it is
- * at least as new as the buffer.
  */
 function matchLiveBufferToSharedSession(): void {
-  mergeSharedDrinksIntoLiveBuffer(() => true);
-}
-
-function mergeSharedDrinksIntoLiveBuffer(
-  shouldTake: (entryId: SessionEntryId, mine?: SessionEntry) => boolean,
-): void {
   const live = getSettledLiveSession();
   const uid = getFirebaseAuth().currentUser?.uid;
   const shared = live ? getHeldSharedSession(live.id) : undefined;
-  if (!live || !uid || !isActiveSessionMember(shared, uid)) {
+  if (
+    !live ||
+    !uid ||
+    // The buffer of a closed one is being emptied, not filled.
+    shared?.ongoing === false ||
+    !isActiveSessionMember(shared, uid)
+  ) {
     return;
   }
-  const patch: SessionPatch = {};
+  const patch: Record<SessionEntryId, unknown> = {};
   Object.entries(shared?.entries ?? {}).forEach(([entryId, entry]) => {
     const mine = live.entries?.[entryId];
-    if (!shouldTake(entryId, mine)) {
+    if (mine && isOlderVersion(entry, mine)) {
       return;
     }
     if (entry.target_uid !== uid) {
@@ -411,8 +439,33 @@ function mergeSharedDrinksIntoLiveBuffer(
     };
   });
   if (Object.keys(patch).length > 0) {
+    // The next tap on one of these drinks reads the cache.
+    LiveSessionCache.patch(live.id, {entries: patch});
     Onyx.update([liveBufferApplier()({entries: patch})]);
   }
+}
+
+let isMatchScheduled = false;
+
+/**
+ * Run `matchLiveBufferToSharedSession` once everything that is changing now has
+ * changed. Asked for whenever one of the things it goes by does: the buffer,
+ * the shared session, and the writes still on their way.
+ *
+ * One answer, or one rollback, changes several of them, and each callback here
+ * hears of its own in turn. In between, the buffer and the shared session are
+ * one step apart, and a match then would take a change that was just undone for
+ * someone else's.
+ */
+function scheduleMatchToSharedSession(): void {
+  if (isMatchScheduled) {
+    return;
+  }
+  isMatchScheduled = true;
+  setTimeout(() => {
+    isMatchScheduled = false;
+    matchLiveBufferToSharedSession();
+  }, 0);
 }
 
 // The user's own preferences, for the visibility a new session starts with
@@ -1359,7 +1412,11 @@ function sendSessionOps(
   // the live screen's own meta edits, a whole-day shift of a past session.
   const isShared = isSharedSessionId(sessionId);
   const sendable = isShared
-    ? adaptOpsForSharedSession(ops, isSharedSessionAdmin(sessionId))
+    ? adaptOpsForSharedSession(
+        ops,
+        isSharedSessionAdmin(sessionId),
+        isSharedSessionsEnabled(),
+      )
     : ops;
   sendable.forEach(op => {
     const sharedChange = isShared

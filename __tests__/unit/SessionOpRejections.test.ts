@@ -11,7 +11,7 @@ import HttpsError from '@libs/Errors/HttpsError';
 import {
   buildRollbackUpdates,
   getRemainingUndo,
-  getRollbackUpdates,
+  prepareRollback,
 } from '@libs/SessionOpRejections';
 import type {HeldData} from '@libs/SessionOpRejections';
 import CONST from '@src/CONST';
@@ -278,14 +278,14 @@ describe('buildRollbackUpdates', () => {
   });
 });
 
-describe('getRollbackUpdates', () => {
+describe('prepareRollback', () => {
   const failure = [merge(SHARED_KEY, {name: 'Old'})];
 
   it("is a solo user's failure data as it stands while shared sessions are off", () => {
     mockAreSharedSessionsOn = false;
-    expect(
-      getRollbackUpdates(request(OP.RENAME, {failure}), refusal(460)),
-    ).toBe(failure);
+    expect(prepareRollback(request(OP.RENAME, {failure}), refusal(460))).toBe(
+      failure,
+    );
   });
 
   it('leaves every other write to its own failure data', () => {
@@ -293,6 +293,6 @@ describe('getRollbackUpdates', () => {
       ...request(OP.RENAME, {failure}),
       command: WRITE_COMMANDS.UPDATE_SESSION,
     };
-    expect(getRollbackUpdates(other, refusal(460))).toBe(failure);
+    expect(prepareRollback(other, refusal(460))).toBe(failure);
   });
 });
