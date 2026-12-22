@@ -622,14 +622,6 @@
       "count": 1
     }
   },
-  "src/libs/Console/index.ts": {
-    "@typescript-eslint/no-base-to-string": {
-      "count": 2
-    },
-    "rulesdir/no-onyx-connect": {
-      "count": 1
-    }
-  },
   "src/libs/DateUtils.ts": {
     "@typescript-eslint/switch-exhaustiveness-check": {
       "count": 1
@@ -675,14 +667,6 @@
     }
   },
   "src/libs/Localize/index.ts": {
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
-    },
-    "rulesdir/no-onyx-connect": {
-      "count": 1
-    }
-  },
-  "src/libs/Log.ts": {
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
     },
