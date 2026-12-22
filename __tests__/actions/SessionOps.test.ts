@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 /* eslint-disable rulesdir/prefer-actions-set-data -- this test seeds/asserts Onyx directly to model the queue */
+/* eslint-disable rulesdir/no-api-in-views -- this test drives the real API.write pipeline; it is not a view */
 
 /**
  * The session op helper on the real write pipeline (SessionOps -> API.write
@@ -10,6 +11,7 @@
  */
 import Onyx from 'react-native-onyx';
 import type {OnyxUpdate} from 'react-native-onyx';
+import * as API from '@libs/API';
 import HttpsError from '@libs/Errors/HttpsError';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import {WRITE_COMMANDS} from '@libs/API/types';
@@ -311,15 +313,20 @@ describe('Session ops in flight when the app is killed', () => {
   }
 
   /**
-   * One drink is logged and its op gets no answer, another is logged behind
-   * it, and the app is killed. Returns the two op ids.
+   * One drink is logged and its op gets no answer, a write that isn't part of
+   * the session is queued behind it (as a location capture is), and the app is
+   * killed offline. Returns the op ids on disk.
    */
   async function killWithOneOpInFlight(): Promise<unknown[]> {
     await setNetwork(false);
     mockXhr.mockImplementation(() => new Promise(() => {}));
     const first = editEntry({entryId: 'e1', count: 1}, marker(1));
     await settle();
-    const second = editEntry({entryId: 'e2', count: 1});
+    API.write(WRITE_COMMANDS.CAPTURE_SESSION_LOCATION, {
+      sessionId: SESSION,
+      timestamp: 1,
+      location: {latitude: 50, longitude: 14, capturedAt: 1},
+    });
     await settle();
     expect(sentOps()).toHaveLength(1);
     const disk = await readDisk();
@@ -332,7 +339,7 @@ describe('Session ops in flight when the app is killed', () => {
     await PersistedRequests.clear();
     await Onyx.set(ONYXKEYS.PERSISTED_REQUESTS, disk);
     await settle();
-    return [first, second];
+    return [first];
   }
 
   async function sendQueue(): Promise<void> {
@@ -340,6 +347,20 @@ describe('Session ops in flight when the app is killed', () => {
     await waitFor(() => PersistedRequests.getAll().length === 0);
     await settle();
   }
+
+  it('queues a later edit of that drink behind it, not into it', async () => {
+    const opIds = await killWithOneOpInFlight();
+
+    const editID = editEntry({entryId: 'e1', count: 2});
+    await settle();
+
+    // The server may hold `e1` already. Merged into its op, a refused edit
+    // would take the drink off the device with it.
+    expect(queuedOps().map(request => request.data?.opId)).toEqual([
+      ...opIds,
+      editID,
+    ]);
+  });
 
   it('sends it again first, under the same op id', async () => {
     const opIds = await killWithOneOpInFlight();
@@ -360,6 +381,6 @@ describe('Session ops in flight when the app is killed', () => {
     await sendQueue();
 
     expect(await readLoadingApp()).toBe(true);
-    expect(sentOps()).toHaveLength(2);
+    expect(sentOps()).toHaveLength(1);
   });
 });

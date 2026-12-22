@@ -181,7 +181,8 @@ type RequestConflictResolver = {
   persistWhenOngoing?: boolean;
 
   /**
-   * A boolean flag to mark a request as rollbacked, if set to true it means the request failed and was added back into the queue.
+   * Set on a request the server may have seen: one that failed and was added back into the queue, and the stored copy of
+   * the one being sent. Such a request is never merged into.
    */
   isRollbacked?: boolean;
 };

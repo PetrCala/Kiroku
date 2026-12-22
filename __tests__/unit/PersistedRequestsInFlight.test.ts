@@ -16,6 +16,9 @@ const DRINK = request('UpdateSession', 1);
 const LOCATION = request('CaptureSessionLocation', 2);
 const NOTE = request('UpdateSessionNote', 3);
 
+/** The stored copy of the request being sent. */
+const SENT_DRINK = {...DRINK, isRollbacked: true};
+
 // Onyx tells its subscribers, `PersistedRequests` among them, a tick later.
 function settle(): Promise<void> {
   return new Promise(resolve => {
@@ -76,7 +79,7 @@ describe('PersistedRequests while a request is being sent', () => {
       PersistedRequests.save(LOCATION);
       await settle();
 
-      expect(await readDisk()).toEqual([DRINK, LOCATION]);
+      expect(await readDisk()).toEqual([SENT_DRINK, LOCATION]);
       expect(PersistedRequests.getAll()).toEqual([LOCATION]);
     });
 
@@ -86,7 +89,7 @@ describe('PersistedRequests while a request is being sent', () => {
       PersistedRequests.update(0, NOTE);
       await settle();
 
-      expect(await readDisk()).toEqual([DRINK, NOTE]);
+      expect(await readDisk()).toEqual([SENT_DRINK, NOTE]);
       expect(PersistedRequests.getAll()).toEqual([NOTE]);
     });
 
@@ -96,7 +99,7 @@ describe('PersistedRequests while a request is being sent', () => {
       PersistedRequests.deleteRequestsByIndices([0]);
       await settle();
 
-      expect(await readDisk()).toEqual([DRINK, NOTE]);
+      expect(await readDisk()).toEqual([SENT_DRINK, NOTE]);
       expect(PersistedRequests.getAll()).toEqual([NOTE]);
     });
 
@@ -109,11 +112,7 @@ describe('PersistedRequests while a request is being sent', () => {
       PersistedRequests.save(NOTE);
       await settle();
 
-      expect(await readDisk()).toEqual([
-        {...DRINK, isRollbacked: true},
-        LOCATION,
-        NOTE,
-      ]);
+      expect(await readDisk()).toEqual([SENT_DRINK, LOCATION, NOTE]);
     });
 
     it('drops it once it is answered', async () => {
