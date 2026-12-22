@@ -174,6 +174,13 @@ class FakeImapServer {
    */
   shouldDropSelect: (ordinal: number) => boolean = () => false;
 
+  /**
+   * Called with the same count before the SELECT is answered, so a test can
+   * change the mailbox at a known point in the script's polling rather than
+   * after a delay.
+   */
+  onSelect: (ordinal: number) => void = () => {};
+
   private selects = 0;
 
   private readonly server: net.Server;
@@ -249,6 +256,7 @@ class FakeImapServer {
       }
       case 'SELECT': {
         this.selects++;
+        this.onSelect(this.selects);
         if (this.shouldDropSelect(this.selects)) {
           reply('* BYE Temporary System Error');
           socket.end();
@@ -454,7 +462,7 @@ function runCanary(
       CANARY_IMAP_PORT: String(imap.port),
       CANARY_IMAP_TLS: 'off',
       CANARY_IDENTITY_TOOLKIT_URL: `http://127.0.0.1:${toolkit.port}`,
-      CANARY_POLL_SECONDS: '1',
+      CANARY_POLL_SECONDS: '0.2',
       ...extraEnv,
     };
     // Keep Actions annotations and the step summary out of the test output.
@@ -534,9 +542,13 @@ describe('mail-canary run', () => {
 
   it('keeps polling until the mail arrives', async () => {
     await startServers();
-    setTimeout(() => {
-      inbox({uid: 7, internalDate: imapDate(new Date()), raw: resetMail()});
-    }, 1500);
+    // SELECTs 1 and 2 are the first poll (INBOX, Spam), which finds nothing.
+    // The mail arrives as the second poll begins.
+    imap.onSelect = ordinal => {
+      if (ordinal === 3) {
+        inbox({uid: 7, internalDate: imapDate(new Date()), raw: resetMail()});
+      }
+    };
 
     const {status, output} = await runCanary(['run', '--timeout', '15']);
 
@@ -549,9 +561,13 @@ describe('mail-canary run', () => {
     // SELECTs 1 and 2 are the first poll (INBOX, Spam); the second poll's
     // INBOX is where the server hangs up.
     imap.shouldDropSelect = ordinal => ordinal === 3;
-    setTimeout(() => {
-      inbox({uid: 7, internalDate: imapDate(new Date()), raw: resetMail()});
-    }, 2500);
+    // SELECTs 4 and 5 are the first poll on the new connection, which finds
+    // nothing either. The mail arrives as the one after it begins.
+    imap.onSelect = ordinal => {
+      if (ordinal === 6) {
+        inbox({uid: 7, internalDate: imapDate(new Date()), raw: resetMail()});
+      }
+    };
 
     const {status, output} = await runCanary(['run', '--timeout', '15']);
 
@@ -608,7 +624,7 @@ describe('mail-canary run', () => {
   it('fails at the arrival stage when nothing comes before the timeout', async () => {
     await startServers();
 
-    const {status, output} = await runCanary(['run', '--timeout', '3']);
+    const {status, output} = await runCanary(['run', '--timeout', '1']);
 
     expect(status).toBe(1);
     expect(output).toContain('[arrival]');

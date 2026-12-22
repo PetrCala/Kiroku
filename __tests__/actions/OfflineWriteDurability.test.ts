@@ -212,8 +212,6 @@ beforeAll(() => {
   networkTuning.MIN_RETRY_WAIT_TIME_MS = 1;
   networkTuning.MAX_RANDOM_RETRY_WAIT_TIME_MS = 2;
   networkTuning.MAX_RETRY_WAIT_TIME_MS = 4;
-  networkTuning.LIVE_FLUSH_DROP_COOLDOWN_MS = TEST_FLUSH_COOLDOWN_MS;
-  networkTuning.LIVE_FLUSH_DROP_COOLDOWN_MAX_MS = TEST_FLUSH_COOLDOWN_MS * 4;
 });
 
 afterAll(() => {
@@ -221,6 +219,8 @@ afterAll(() => {
 });
 
 beforeEach(async () => {
+  networkTuning.LIVE_FLUSH_DROP_COOLDOWN_MS = TEST_FLUSH_COOLDOWN_MS;
+  networkTuning.LIVE_FLUSH_DROP_COOLDOWN_MAX_MS = TEST_FLUSH_COOLDOWN_MS * 4;
   mockXhr.mockReset();
   mockXhr.mockImplementation(() => okResponse());
   SequentialQueue.resetQueue();
@@ -234,6 +234,12 @@ beforeEach(async () => {
 });
 
 describe('Offline write durability (real write pipeline)', () => {
+  it('ships a cooldown of half a minute or so before a rejected live flush is sent again', () => {
+    expect(originalTuning.LIVE_FLUSH_DROP_COOLDOWN_MS).toBeGreaterThanOrEqual(
+      25_000,
+    );
+  });
+
   it('keeps a queued write through retry exhaustion on network-layer failures, then delivers it', async () => {
     await setNetwork(true);
     const session = DSUtils.getEmptySession({
@@ -330,6 +336,68 @@ describe('Offline write durability (real write pipeline)', () => {
       await waitFor(() => PersistedRequests.getAll().length === 0);
     },
   );
+
+  it('retries a finalize through 408, 425, 429, 503 and no response, and delivers it intact without a reconnection', async () => {
+    // Room for all five failures within one retry budget.
+    networkTuning.MAX_REQUEST_RETRIES = originalTuning.MAX_REQUEST_RETRIES;
+    try {
+      await setNetwork(true);
+      const live: DrinkingSession = {
+        ...DSUtils.getEmptySession({
+          id: 'sess-transient',
+          type: CONST.SESSION.TYPES.LIVE,
+          ongoing: true,
+        }),
+        drinks: {1000: {beer: 1}},
+      };
+      await DS.saveDrinkingSessionData(
+        ME,
+        {...live, ongoing: false},
+        'sess-transient',
+        ONYXKEYS.ONGOING_SESSION_DATA,
+        true,
+      );
+      await settle();
+
+      const failures = [
+        () => httpFailure('408'),
+        () => httpFailure('425'),
+        () => httpFailure('429'),
+        () => httpFailure('503'),
+        networkFailure,
+      ];
+      mockXhr.mockImplementation(() =>
+        (failures[mockXhr.mock.calls.length - 1] ?? okResponse)(),
+      );
+      await setNetwork(false);
+      await waitFor(() => PersistedRequests.getAll().length === 0);
+      await settle();
+
+      expect(mockXhr).toHaveBeenCalledTimes(failures.length + 1);
+      for (const [, data] of mockXhr.mock.calls as Array<
+        [string, Record<string, unknown>]
+      >) {
+        expect((data.session as DrinkingSession).drinks).toEqual(live.drinks);
+      }
+      // Nothing was rolled back or set aside on the way.
+      expect(
+        (
+          await readOnyx<UnsyncedSessionWriteList>(
+            ONYXKEYS.UNSYNCED_SESSION_WRITES,
+          )
+        )?.['sess-transient'],
+      ).toBeUndefined();
+      expect(
+        (
+          await readOnyx<UserDrinkingSessionsList>(
+            ONYXKEYS.CACHED_DRINKING_SESSIONS,
+          )
+        )?.[ME]?.['sess-transient']?.drinks,
+      ).toEqual(live.drinks);
+    } finally {
+      networkTuning.MAX_REQUEST_RETRIES = TEST_MAX_RETRIES;
+    }
+  });
 
   it('drops a deterministic 4xx after one attempt, rolls it back, and sends the write behind it', async () => {
     await setNetwork(true);
@@ -822,8 +890,16 @@ describe('Offline write durability (real write pipeline)', () => {
     );
     await waitFor(() => PersistedRequests.getAll().length === 1, 5000);
 
-    // Three rejections in a row exhaust the automatic re-arm.
-    mockXhr.mockImplementation(() => httpFailure('422'));
+    // A cooldown well past the 500 ms debounce, so that waiting it out can be
+    // told apart from another re-arm at full speed.
+    networkTuning.LIVE_FLUSH_DROP_COOLDOWN_MS = 1500;
+    networkTuning.LIVE_FLUSH_DROP_COOLDOWN_MAX_MS = 1500;
+
+    // Three rejections in a row exhaust the automatic re-arm. The server is
+    // healthy for anything sent after them.
+    mockXhr.mockImplementation(() =>
+      mockXhr.mock.calls.length <= 3 ? httpFailure('422') : okResponse(),
+    );
     await setNetwork(false);
     await waitFor(async () => {
       const current = await readOnyx<OngoingSessionSync>(
@@ -833,11 +909,15 @@ describe('Offline write durability (real write pipeline)', () => {
     }, 20000);
     await waitFor(() => PersistedRequests.getAll().length === 0);
     await settle();
-    const flushesSent = mockXhr.mock.calls.length;
 
-    // The server heals: the slow re-arm re-sends the buffer by itself, and
-    // `syncedAt` catches up without the user touching anything.
-    mockXhr.mockImplementation(() => okResponse());
+    // Nothing goes out for longer than a full-speed re-arm would take.
+    await new Promise<void>(resolve => {
+      setTimeout(resolve, 1000);
+    });
+    expect(mockXhr).toHaveBeenCalledTimes(3);
+
+    // Once the cooldown is over the buffer goes out by itself, and `syncedAt`
+    // catches up without the user touching anything.
     await waitFor(async () => {
       const current = await readOnyx<OngoingSessionSync>(
         ONYXKEYS.ONGOING_SESSION_SYNC,
@@ -849,8 +929,15 @@ describe('Offline write durability (real write pipeline)', () => {
     let sync = await readOnyx<OngoingSessionSync>(
       ONYXKEYS.ONGOING_SESSION_SYNC,
     );
-    expect(mockXhr.mock.calls.length).toBeGreaterThan(flushesSent);
-    const flushesAfterHeal = mockXhr.mock.calls.length;
+    // One re-send, accepted on its first attempt, carrying the drink.
+    expect(mockXhr).toHaveBeenCalledTimes(4);
+    const [, resentData] = mockXhr.mock.calls.at(-1) as [
+      string,
+      Record<string, unknown>,
+    ];
+    const resent = resentData.session as DrinkingSession;
+    expect(resent.ongoing).toBe(true);
+    expect(Object.keys(resent.drinks ?? {})).toHaveLength(1);
 
     // The finalize carries the full buffer, so the drink still reaches the
     // server and nothing is parked.
@@ -870,7 +957,7 @@ describe('Offline write durability (real write pipeline)', () => {
     );
     await waitFor(
       () =>
-        mockXhr.mock.calls.length > flushesAfterHeal &&
+        mockXhr.mock.calls.length > 4 &&
         PersistedRequests.getAll().length === 0,
     );
     await settle();

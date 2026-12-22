@@ -155,8 +155,9 @@ from 2025. Those sit below the app-open window, so `session-window.spec.ts` sees
 a history read. There are no friends, no avatar and nothing in the current month
 (`reconnect.spec.ts` needs a free day there); the specs that need friends or
 photos fake them at the network layer. A spec that comes to need other data on
-the account should create and remove it itself. If it can't, the accounts have
-to be seeded again (the seeding script is kept with their passwords, outside
+the account should create and remove it itself (a session: with
+`fixtures/sessionCleanup`, which deletes it through the API). If it can't, the
+accounts have to be seeded again (the seeding script is kept with their passwords, outside
 the repo).
 
 ## Fast iteration (local build)
