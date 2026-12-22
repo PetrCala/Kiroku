@@ -133,7 +133,7 @@ When dependencies change, both lockfiles must be updated together: run `npm inst
 
 ### Checks at the End of a Turn
 
-A Stop hook (`.claude/scripts/stop-checks.sh`) checks the JS/TS files the branch has changed, committed or not, whenever a turn ends with them different from the last time it looked. It runs ESLint on those files, `bun check`, and the React Compiler check (new components and hooks must compile, compiled files must not regress; see `contributingGuides/REACT_COMPILER.md`). Failures come back once per turn to be fixed. After that they show as a warning to the user.
+A Stop hook (`.claude/scripts/stop-checks.sh`) checks the JS/TS files the branch has changed, committed or not, whenever a turn ends with them different from the last time it looked. It runs ESLint on those files, `bun check` (`tsgo` where Bun is missing or older than 1.5.0), and the React Compiler check (new components and hooks must compile, compiled files must not regress; see `contributingGuides/REACT_COMPILER.md`). Failures come back once per turn to be fixed. After that they show as a warning to the user.
 
 - **Formatting**: a second hook runs Prettier on every file the Edit and Write tools touch. Files changed by a script or a shell command need `npx prettier --write <files>` by hand. CI rejects unformatted code.
 - **CI is still the merge gate**: `lint.yml` lints the whole repo and `typecheck.yml` runs `bun run typecheck` (`bun check`, the same checker the hook runs). Don't run the full `npm run lint` locally; it takes about 10 minutes.

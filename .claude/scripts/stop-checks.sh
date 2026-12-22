@@ -12,7 +12,8 @@
 #      time the checks ran here: exit 0 after a few git calls.
 #   2. Otherwise run, one after the other:
 #        - ESLint on the changed files (scripts/lint.sh)
-#        - bun check, the type checker `typecheck.yml` gates on
+#        - bun check, the type checker `typecheck.yml` gates on, or
+#          `npm run typecheck-tsgo` where Bun is missing or older than 1.5.0
 #        - npm run react-compiler-compliance-check check-changed --offline,
 #          and `check` on untracked files, which check-changed can't see
 #   3. All passed: remember this state and exit 0.
@@ -39,6 +40,9 @@ MAX_LINES=${STOP_CHECKS_MAX_LINES:-60}    # lines per failed check that Claude g
 QUEUE_WAIT=${STOP_CHECKS_QUEUE_WAIT:-120} # seconds to wait for another worktree's run
 LOCK_BUSY=75                              # lockf's EX_TEMPFAIL; flock is told to use the same code
 SHORT_ON_MEMORY=76
+
+# shellcheck source=bun-version.sh
+. "$(dirname "${BASH_SOURCE[0]}")/bun-version.sh"
 
 # --- Second half, run under the lock: stop-checks.sh --run <work dir> ---------
 # Exits 0 when every check passed and 1 otherwise, leaving the names of the
@@ -94,7 +98,13 @@ if [ "${1:-}" = "--run" ]; then
     fi
     # Called directly, not through the package.json script: the worktree may be on
     # an older branch, where `typecheck` is still tsc and needs over 1.5 GB.
-    check "Type check" "bun check --no-script" bun check --no-script
+    if bun_has_own_tools; then
+        check "Type check" "bun check --no-script" bun check --no-script
+    elif [ -x node_modules/.bin/tsgo ]; then
+        check "Type check" "npm run typecheck-tsgo" npm run -s typecheck-tsgo
+    else
+        echo "The type check was skipped: it needs Bun 1.5.0 or later on PATH, or tsgo in node_modules." >"$out/skipped"
+    fi
     # A worktree on an older branch may not know --offline yet. Without it the
     # check fetches, so it is left to CI there.
     if grep -q "offline" scripts/react-compiler-compliance-check.ts 2>/dev/null; then
@@ -186,17 +196,6 @@ if [ ! -x node_modules/.bin/eslint ] || ! command -v npm >/dev/null 2>&1; then
     exit 0
 fi
 
-# `bun check` came with Bun 1.5.0. An older Bun would look for a script named "check".
-bun_can_check() {
-    local major minor
-    IFS=. read -r major minor _ < <(bun --version 2>/dev/null)
-    [ "${major:-0}" -gt 1 ] || { [ "${major:-0}" -eq 1 ] && [ "${minor:-0}" -ge 5 ]; }
-}
-if ! bun_can_check; then
-    warn_user "skipped. The type check needs Bun 1.5.0 or later on PATH, so the changed source files weren't checked."
-    exit 0
-fi
-
 # --- Run the checks, one worktree at a time -----------------------------------
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/stop-checks.XXXXXX") || exit 0
 trap 'rm -rf "$WORK"' EXIT
@@ -221,6 +220,7 @@ case $status in
     0)
         # The timing is only there to be read: cat "$(git rev-parse --absolute-git-dir)/stop-checks.state"
         echo "passed $STATE $(cat "$WORK/timing" 2>/dev/null)" >"$STATE_FILE"
+        [ -s "$WORK/skipped" ] && warn_user "$(cat "$WORK/skipped")"
         exit 0
         ;;
     1) ;;
@@ -254,6 +254,7 @@ fi
     echo "stop-checks: $NAMES failed on the source files this branch has changed."
     echo "Fix what your changes caused, then finish. If a failure isn't yours (it was there before, or another session is editing this checkout), leave it and say so."
     echo "Full output: $LOG"
+    cat "$WORK/skipped" 2>/dev/null
     cat "$WORK/report"
 } >&2
 exit 2
