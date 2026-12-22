@@ -6,12 +6,18 @@
 /* eslint-disable @typescript-eslint/unbound-method -- references to mocked methods are read-only assertions, not actual call sites */
 /* eslint-disable rulesdir/no-api-in-views -- this test asserts on the mocked API.makeRequestWithSideEffects pipeline; it is not a view */
 
-import {signInWithCredential, updateProfile} from 'firebase/auth';
+import {
+  getAdditionalUserInfo,
+  signInWithCredential,
+  updateProfile,
+} from 'firebase/auth';
 import type {Auth, AuthCredential} from 'firebase/auth';
 import Onyx from 'react-native-onyx';
+import showAlert from '@components/Alert';
 import * as API from '@libs/API';
 import {WRITE_COMMANDS} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
+import ERRORS from '@src/ERRORS';
 import ONYXKEYS from '@src/ONYXKEYS';
 import * as Session from '@userActions/Session';
 import * as UserActions from '@userActions/User';
@@ -38,7 +44,11 @@ jest.mock('@libs/Firebase/FirebaseApp', () => ({
 // User.ts pulls native-only modules (apple-auth via OAuthCredential) that jest
 // can't transform; stub them so importing the action under test doesn't load them.
 jest.mock('@libs/OAuthCredential', () => ({getOAuthCredential: jest.fn()}));
-jest.mock('@userActions/Session', () => ({clearSignInData: jest.fn()}));
+jest.mock('@userActions/Session', () => ({
+  clearSignInData: jest.fn(),
+  signOut: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('@components/Alert', () => ({__esModule: true, default: jest.fn()}));
 
 // Log schedules a periodic flush timer at import that fires after teardown.
 jest.mock('@libs/Log', () => ({
@@ -76,6 +86,7 @@ jest.mock('@userActions/OnyxUpdates', () => ({
 // Replace the whole Firebase Auth surface User.ts imports — only the two calls
 // exercised by signInWithOAuth need real behavior; the rest must merely exist.
 jest.mock('firebase/auth', () => ({
+  getAdditionalUserInfo: jest.fn(),
   signInWithCredential: jest.fn(),
   updateProfile: jest.fn(() => Promise.resolve()),
   EmailAuthProvider: {credential: jest.fn()},
@@ -104,6 +115,10 @@ const mockedUpdateProfile = jest.mocked(updateProfile);
 const mockedProvision = jest.mocked(API.makeRequestWithSideEffects);
 const mockedClearSignInData = jest.mocked(Session.clearSignInData);
 const mockedOnyxUpdate = jest.mocked(Onyx.update);
+const mockedUserInfo = jest.mocked(getAdditionalUserInfo);
+const mockedSignOut = jest.mocked(Session.signOut);
+const mockedAlert = jest.mocked(showAlert);
+const mockedDelete = jest.fn(() => Promise.resolve());
 
 const fakeAuth = {} as Auth;
 const fakeCredential = {} as AuthCredential;
@@ -112,7 +127,17 @@ const fakeUser = {
   displayName: null,
   email: 'jane@example.com',
   photoURL: null,
+  delete: mockedDelete,
 };
+
+function signedInAs(who: 'new' | 'existing') {
+  mockedUserInfo.mockReturnValue({
+    isNewUser: who === 'new',
+  } as ReturnType<typeof getAdditionalUserInfo>);
+}
+
+const serverError = () =>
+  new HttpsError({message: 'Server error', status: '500'});
 
 describe('signInWithOAuth', () => {
   beforeEach(() => {
@@ -120,6 +145,7 @@ describe('signInWithOAuth', () => {
     mockedSignIn.mockResolvedValue({
       user: fakeUser,
     } as unknown as Awaited<ReturnType<typeof signInWithCredential>>);
+    signedInAs('new');
   });
 
   it('provisions and sets the display name for a brand-new account (no optimistic data)', async () => {
@@ -221,25 +247,64 @@ describe('signInWithOAuth', () => {
     expect(mockedClearSignInData).toHaveBeenCalledTimes(1);
   });
 
-  it('propagates a non-409 HttpsError and does not complete sign-in', async () => {
-    mockedProvision.mockRejectedValue(
-      new HttpsError({message: 'Server error', status: '500'}),
-    );
+  it.each([
+    ['a non-409 HttpsError', serverError()],
+    ['a failure that is not an HttpsError', new Error('network down')],
+  ])('rolls back a new user and says so on %s', async (_, failure) => {
+    mockedProvision.mockRejectedValue(failure);
 
     await expect(
       UserActions.signInWithOAuth(fakeAuth, fakeCredential, 'Jane Doe'),
-    ).rejects.toThrow('Server error');
+    ).rejects.toThrow(ERRORS.DATABASE.USER_CREATION_FAILED);
 
+    expect(mockedDelete).toHaveBeenCalledTimes(1);
+    expect(mockedAlert).toHaveBeenCalledTimes(1);
     expect(mockedClearSignInData).not.toHaveBeenCalled();
   });
 
-  it('propagates a generic (non-HttpsError) failure', async () => {
-    mockedProvision.mockRejectedValue(new Error('network down'));
+  it('signs the new user out when it cannot be deleted', async () => {
+    mockedProvision.mockRejectedValue(serverError());
+    mockedDelete.mockRejectedValueOnce(new Error('requires recent login'));
 
     await expect(
       UserActions.signInWithOAuth(fakeAuth, fakeCredential, 'Jane Doe'),
-    ).rejects.toThrow('network down');
+    ).rejects.toThrow(ERRORS.DATABASE.USER_CREATION_FAILED);
 
-    expect(mockedClearSignInData).not.toHaveBeenCalled();
+    expect(mockedSignOut).toHaveBeenCalledWith(fakeAuth);
+    expect(mockedAlert).toHaveBeenCalledTimes(1);
+  });
+
+  // A 400 comes back for an existing account too: the route checks the name
+  // before it checks whether the account is there.
+  it.each(['500', '400'])(
+    'keeps an existing user signed in when provisioning answers %s',
+    async status => {
+      signedInAs('existing');
+      mockedProvision.mockRejectedValue(
+        new HttpsError({message: 'no', status}),
+      );
+
+      await expect(
+        UserActions.signInWithOAuth(fakeAuth, fakeCredential, 'Jane Doe'),
+      ).resolves.toBeUndefined();
+
+      expect(mockedDelete).not.toHaveBeenCalled();
+      expect(mockedSignOut).not.toHaveBeenCalled();
+      expect(mockedAlert).not.toHaveBeenCalled();
+      expect(mockedOnyxUpdate).not.toHaveBeenCalled();
+      expect(mockedClearSignInData).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('keeps a created account when only the display name fails to save', async () => {
+    mockedProvision.mockResolvedValue({jsonCode: 200});
+    mockedUpdateProfile.mockRejectedValueOnce(new Error('network down'));
+
+    await expect(
+      UserActions.signInWithOAuth(fakeAuth, fakeCredential, 'Jane Doe'),
+    ).resolves.toBeUndefined();
+
+    expect(mockedDelete).not.toHaveBeenCalled();
+    expect(mockedClearSignInData).toHaveBeenCalledTimes(1);
   });
 });

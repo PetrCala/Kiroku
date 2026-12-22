@@ -84,6 +84,7 @@ function AppleSignIn({
     try {
       const result = await appleSignInRequestAndroid();
       if (!result) {
+        onError(ErrorUtils.getAppError().message);
         return;
       }
 

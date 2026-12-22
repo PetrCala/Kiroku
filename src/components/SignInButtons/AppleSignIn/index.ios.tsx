@@ -80,6 +80,7 @@ function AppleSignIn({
     try {
       const result = await appleSignInRequest();
       if (!result) {
+        onError(ErrorUtils.getAppError().message);
         return;
       }
 

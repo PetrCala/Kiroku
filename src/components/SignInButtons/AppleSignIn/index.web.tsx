@@ -99,6 +99,7 @@ async function runAppleWebSignIn({
     const idToken = data.authorization?.id_token;
     if (!idToken) {
       Log.alert('[Apple Sign In] Web response missing id_token', {data});
+      onError(ErrorUtils.getAppError().message);
       return;
     }
 
