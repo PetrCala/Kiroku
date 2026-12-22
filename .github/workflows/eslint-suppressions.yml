@@ -1,0 +1,60 @@
+name: ESLint suppressions
+
+# Manually-dispatched workflow that rebuilds `eslint-suppressions.json`, the
+# baseline of tolerated lint violations, from scratch and commits the result
+# back to the branch it ran on. Use after a deliberate rule-set change that
+# meaningfully shifts the set of old violations. For a fixed violation, prune
+# the entry instead: `./scripts/lint.sh <files> --prune-suppressions`.
+#
+# Trigger from the CLI:
+#   gh workflow run eslint-suppressions.yml --ref <branch-name>
+#
+# The commit is authored by github-actions[bot] using the default
+# GITHUB_TOKEN. Because GitHub does not trigger downstream workflow runs on
+# commits made by GITHUB_TOKEN, you may need to push a follow-up commit (or
+# re-run the lint check manually) to get the regular `lint.yml` workflow to
+# reflect the new baseline on the PR.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  suppressions:
+    name: Rebuild eslint-suppressions.json
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Setup Bun
+        uses: ./.github/actions/composite/setupBun
+
+      - name: Rebuild the suppressions file
+        # `--suppress-all` writes an entry for every current error and exits 0.
+        # It never drops an entry, so start without the file.
+        run: |
+          rm -f eslint-suppressions.json
+          ./scripts/lint.sh --suppress-all
+
+      - name: Commit and push the file if it changed
+        run: |
+          git add eslint-suppressions.json
+          if git diff --cached --quiet; then
+            echo "::notice::eslint-suppressions.json unchanged; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(lint): rebuild eslint-suppressions.json"
+          git push origin HEAD:${{ github.ref_name }}

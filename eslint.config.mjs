@@ -10,7 +10,6 @@ import reactNativeA11Y from 'eslint-plugin-react-native-a11y';
 import rulesdir from 'eslint-plugin-rulesdir';
 import testingLibrary from 'eslint-plugin-testing-library';
 import youDontNeedLodashUnderscore from 'eslint-plugin-you-dont-need-lodash-underscore';
-import seatbelt from 'eslint-seatbelt';
 import {defineConfig, globalIgnores} from 'eslint/config';
 import globals from 'globals';
 import {createRequire} from 'node:module';
@@ -172,26 +171,6 @@ export default defineConfig([
   expensifyConfig,
   typescriptEslint.configs.recommendedTypeChecked,
   typescriptEslint.configs.stylisticTypeChecked,
-
-  // eslint-seatbelt: reclassify grandfathered violations as warnings using a
-  // checked-in TSV baseline (`eslint.seatbelt.tsv`).
-  {
-    settings: {
-      seatbelt: {
-        seatbeltFile: path.join(dirname, 'eslint.seatbelt.tsv'),
-        threadsafe: true,
-        // Never persist TSV updates locally; CI handles tightening separately.
-        readOnly: !process.env.CI,
-      },
-    },
-    plugins: {
-      'eslint-seatbelt': seatbelt,
-    },
-    rules: {
-      'eslint-seatbelt/configure': 'error',
-    },
-    processor: seatbelt.processors.seatbelt,
-  },
 
   // Main TS/TSX/JS/JSX rules block.
   {
@@ -596,8 +575,8 @@ export default defineConfig([
   // `linterOptions.reportUnusedDisableDirectives: 'error'`, which surfaces
   // hundreds of stale `// eslint-disable-next-line <rule>` comments that
   // reference rules removed in tseslint v8 (e.g. `ban-types`,
-  // `no-empty-interface`). Demote to 'warn' so eslint-seatbelt and `--quiet`
-  // handle them and we clean up gradually. Must come after `expensifyConfig`
+  // `no-empty-interface`). Demote to 'warn' so `--quiet` hides them and we
+  // clean up gradually. Must come after `expensifyConfig`
   // — flat config picks the last-wins linterOptions for each file.
   {
     linterOptions: {
