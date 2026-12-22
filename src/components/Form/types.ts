@@ -19,7 +19,6 @@ import type {ValueOf} from 'type-fest';
 // import type AddressSearch from '@components/AddressSearch';
 // import type AmountForm from '@components/AmountForm';
 // import type AmountPicker from '@components/AmountPicker';
-import type AmountTextInput from '@components/AmountTextInput';
 // import type CheckboxWithLabel from '@components/CheckboxWithLabel';
 // import type CountrySelector from '@components/CountrySelector';
 // import type CurrencySelector from '@components/CurrencySelector';
@@ -45,7 +44,7 @@ import type {BaseForm} from '@src/types/form/Form';
  * This type specifies all the inputs that can be used with `InputWrapper` component. Make sure to update it
  * when adding new inputs or removing old ones.
  */
-type ValidInputs = typeof TextInput | typeof AmountTextInput;
+type ValidInputs = typeof TextInput;
 // | typeof SingleChoiceQuestion
 // | typeof CheckboxWithLabel
 // | typeof Picker

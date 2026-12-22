@@ -32,7 +32,6 @@
 "scripts/sync-brand-colors.mjs"	"no-underscore-dangle"	1
 "src/Kiroku.tsx"	"react-hooks/set-state-in-effect"	1
 "src/Kiroku.tsx"	"react/jsx-no-leaked-render"	4
-"src/components/AnimatedStep/AnimatedStepProvider.tsx"	"rulesdir/context-provider-split-values"	1
 "src/components/Avatar.tsx"	"react-hooks/set-state-in-effect"	1
 "src/components/Badge.tsx"	"react/jsx-no-leaked-render"	1
 "src/components/Button/index.tsx"	"react/jsx-no-leaked-render"	4
@@ -105,14 +104,10 @@
 "src/components/SelectionList/BaseSelectionList.tsx"	"react-hooks/immutability"	1
 "src/components/SelectionList/BaseSelectionList.tsx"	"react-hooks/set-state-in-effect"	2
 "src/components/SelectionList/BaseSelectionList.tsx"	"react/jsx-no-leaked-render"	5
-"src/components/SelectionList/ListItemRightCaretWithLabel.tsx"	"react/jsx-no-leaked-render"	1
-"src/components/SelectionList/TableListItem.tsx"	"react/jsx-no-leaked-render"	3
-"src/components/SelectionList/UserListItem.tsx"	"react/jsx-no-leaked-render"	2
 "src/components/SelectionList/types.ts"	"@typescript-eslint/no-duplicate-type-constituents"	1
 "src/components/SessionsCalendar/DayDrillDownSheet.tsx"	"react/jsx-no-leaked-render"	1
 "src/components/ShowMoreButton.tsx"	"react/jsx-no-leaked-render"	1
 "src/components/Skeletons/ItemListSkeletonView.tsx"	"rulesdir/prefer-narrow-hook-dependencies"	2
-"src/components/Skeletons/SearchRowSkeleton.tsx"	"react/jsx-no-leaked-render"	1
 "src/components/Social/UserOverview.tsx"	"react/jsx-no-leaked-render"	1
 "src/components/StartSessionButtonAndPopover.tsx"	"react-hooks/set-state-in-effect"	1
 "src/components/StartSessionButtonAndPopover.tsx"	"react/jsx-no-leaked-render"	1
@@ -171,7 +166,6 @@
 "src/libs/Navigation/AppNavigator/ModalStackNavigators/useModalScreenOptions.ts"	"rulesdir/prefer-narrow-hook-dependencies"	1
 "src/libs/Navigation/AppNavigator/getPartialStateDiff.ts"	"@typescript-eslint/ban-types"	1
 "src/libs/Navigation/AppNavigator/getPartialStateDiff.ts"	"@typescript-eslint/no-restricted-types"	2
-"src/libs/Navigation/FreezeWrapper.tsx"	"react/jsx-no-leaked-render"	1
 "src/libs/Navigation/Navigation.ts"	"@typescript-eslint/ban-types"	1
 "src/libs/Navigation/Navigation.ts"	"@typescript-eslint/no-unnecessary-type-assertion"	1
 "src/libs/Navigation/NavigationRoot.tsx"	"rulesdir/prefer-narrow-hook-dependencies"	1
@@ -187,8 +181,6 @@
 "src/libs/Permissions/checkPermission.ts"	"arrow-body-style"	1
 "src/libs/Request.ts"	"arrow-body-style"	1
 "src/libs/Search.ts"	"@typescript-eslint/no-base-to-string"	1
-"src/libs/ShortcutManager/index.ts"	"@typescript-eslint/no-unnecessary-type-assertion"	1
-"src/libs/UserDataUtils.ts"	"rulesdir/no-onyx-connect"	1
 "src/libs/UserUtils.ts"	"rulesdir/no-onyx-connect"	1
 "src/libs/actions/App.ts"	"rulesdir/no-onyx-connect"	3
 "src/libs/actions/Device/index.ts"	"rulesdir/no-onyx-connect"	1
@@ -202,10 +194,6 @@
 "src/libs/actions/Session/index.ts"	"rulesdir/no-onyx-connect"	1
 "src/libs/actions/TestTool.ts"	"rulesdir/no-onyx-connect"	1
 "src/libs/actions/User.ts"	"rulesdir/no-onyx-connect"	1
-"src/libs/actions/Welcome.ts"	"rulesdir/no-onyx-connect"	2
-"src/libs/compose.ts"	"@typescript-eslint/ban-types"	1
-"src/libs/compose.ts"	"@typescript-eslint/no-unsafe-call"	2
-"src/libs/compose.ts"	"@typescript-eslint/no-unsafe-function-type"	4
 "src/libs/getOperatingSystem/index.native.ts"	"@typescript-eslint/switch-exhaustiveness-check"	1
 "src/libs/mapChildrenFlat.ts"	"@typescript-eslint/no-unsafe-call"	1
 "src/screens/DayOverview/DayOverviewScreen.tsx"	"react/jsx-no-leaked-render"	4

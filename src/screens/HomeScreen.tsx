@@ -140,8 +140,7 @@ function HomeScreen({route}: HomeScreenProps) {
   // While Home sits blurred under the enlarged calendar or the day-overview
   // scroll, that screen rewrites this user's last-viewed slot each time its
   // scroll comes to rest. On native, Home is NOT frozen underneath a root-stack
-  // modal (`shouldSetScreenBlurred` only freezes screens two or more levels
-  // down), so each such write would re-render the hidden compact calendar and
+  // modal, so each such write would re-render the hidden compact calendar and
   // rebuild the month stats, competing with the modal's own scroll work on the
   // JS thread. Hold the month the calendar was last focused on until Home is
   // focused again; while focused the live derivation is used directly, so the

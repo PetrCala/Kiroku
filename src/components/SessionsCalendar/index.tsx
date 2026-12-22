@@ -83,7 +83,7 @@ function SessionsCalendar({
   const [ongoingSession] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
   // `useIsFocused` is false whenever this calendar's screen sits behind the live
   // session screen (it is presented over the central pane via the RHP, which
-  // blurs the screen underneath — the same signal `FreezeWrapper` relies on).
+  // blurs the screen underneath).
   const isFocused = useIsFocused();
   // Overlay the live session's drinks onto the calendar, but only:
   //  - on the signed-in user's OWN calendar (this same component renders

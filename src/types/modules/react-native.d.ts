@@ -20,7 +20,6 @@ import type {
   LiveActivityModule,
   LiveActivityNativeModule,
 } from '@libs/LiveActivity/types';
-import type {ShortcutManagerModule} from '@libs/ShortcutManager';
 import type {WatchBridgeModule} from '@libs/WatchBridge/types';
 
 type HybridAppModule = {
@@ -65,7 +64,6 @@ declare module 'react-native' {
     HybridAppModule: HybridAppModule;
     RNTextInputReset: RNTextInputResetModule;
     RNNavBarManager: RNNavBarManagerModule;
-    ShortcutManager: ShortcutManagerModule;
     WatchBridge: WatchBridgeModule;
     LiveActivityBridge: LiveActivityNativeModule;
     LiveSessionNotification: LiveActivityModule;

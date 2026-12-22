@@ -33,7 +33,7 @@ import {Dimensions} from 'react-native';
  * `Dimensions.get('window')` + its `'change'` event, so clamping `Dimensions`
  * here is the single source of truth for both the ~28 `useWindowDimensions`
  * consumers AND the few helpers that read `Dimensions.get('window')` directly
- * (e.g. `getIsSmallScreenWidth` -> the navigation router, `commonStyles`). Only
+ * (e.g. `getIsSmallScreenWidth` -> the navigation router). Only
  * the width of `'window'` is clamped, and only above the breakpoint, so real
  * mobile / narrow desktop windows are untouched. Keep FRAME_WIDTH / BREAKPOINT
  * in sync with web/index.html and variables.mobileResponsiveWidthBreakpoint.

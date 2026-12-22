@@ -429,7 +429,6 @@ export default defineConfig([
             '@styles': './src/styles',
             // This path provides aliases for files like `ONYXKEYS` and `CONST`.
             '@src': './src',
-            '@desktop': './desktop',
             '@github': './.github',
           },
         },

@@ -42,7 +42,7 @@ Flag ONLY when ALL of these are true:
 
 - The hex appears in `src/styles/theme/colors.ts`, `src/styles/theme/themes/`, or `src/styles/theme/types.ts` — these are the legitimate palette and theme definitions
 - The hex appears in test fixtures or storybook stories where a hard-coded reference value is intentional
-- The hex appears in `commonStyles.ts` or another file the codebase has explicitly marked as deprecated; legacy violations are grandfathered, but new code must not add to them
+- The hex appears in a file the codebase has explicitly marked as deprecated; legacy violations are grandfathered, but new code must not add to them
 
 **Search Patterns** (hints for reviewers):
 
