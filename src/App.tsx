@@ -13,6 +13,7 @@ import ComposeProviders from './components/ComposeProviders';
 import ErrorBoundary from './components/ErrorBoundary';
 import {LocaleContextProvider} from './components/LocaleContextProvider';
 import OnyxProvider from './components/OnyxProvider';
+import SignOutCleanup from './components/SignOutCleanup';
 import {WindowDimensionsProvider} from './components/withWindowDimensions';
 import {KeyboardStateProvider} from './components/withKeyboardState';
 import {EnvironmentProvider} from './components/withEnvironment';
@@ -67,6 +68,8 @@ function App({url}: KirokuProps): React.JSX.Element {
               ActiveElementRoleProvider,
             ]}>
             <AppleAuthWrapper />
+            {/* Outside the error boundary, so a crash doesn't take it down */}
+            <SignOutCleanup />
             <CustomStatusBarAndBackground />
             <ErrorBoundary errorMessage="Kiroku crash caught by error boundary">
               <ColorSchemeWrapper>

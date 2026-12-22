@@ -68,4 +68,10 @@ describe('the cold-launch reset', () => {
 
     expect(mockedMerge).toHaveBeenCalledWith(ONYXKEYS.APP_LOADING_TEXT, null);
   });
+
+  it('forgets that the API asked for an update', () => {
+    App.resetBootstrapStateForColdLaunch();
+
+    expect(mockedMerge).toHaveBeenCalledWith(ONYXKEYS.UPDATE_REQUIRED, null);
+  });
 });

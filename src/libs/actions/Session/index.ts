@@ -72,7 +72,7 @@ function setHasCheckedAutoLogin(val: boolean) {
 }
 
 /**
- * Put any logic that needs to run when we are signed out here. This can be triggered when the current tab or another tab signs out.
+ * Put any logic that needs to run when we are signed out here. `SignOutCleanup` runs it whenever the login ends, whether this tab or another one signed out.
  * - Cancels pending network calls - any lingering requests are discarded to prevent unwanted storage writes
  * - Clears all current params of the Home route - the login page URL should not contain any parameter
  */
@@ -85,6 +85,9 @@ function cleanupSession() {
   // Drop any queued/in-flight writes so the previous user's pending requests are
   // never replayed under the next account that signs in on this device.
   PersistedRequests.clear();
+  // A delete still waiting out its undo goes with them: its timer would
+  // otherwise put it in the queue after the user is gone.
+  SessionDelete.forgetHeldSessionDelete();
   resetHomeRouteParams();
   // Wipe the entire Onyx store except the device-/build-level allowlist
   // (`KEYS_TO_PRESERVE`). This is the security-critical step of sign-out and of

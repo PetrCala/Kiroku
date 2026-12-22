@@ -595,7 +595,7 @@ async function signInWithOAuth(
   };
   // Drop any persisted record for this user before the new session bootstraps.
   // Sign-out's `cleanupSession` normally clears `USER_DATA_LIST`, but a
-  // force-quit never unmounts `AuthScreens`, so a stale record (e.g. a
+  // force-quit can get in ahead of it, so a stale record (e.g. a
   // new-account skeleton with `username_chosen: false` and no onboarding/terms
   // stamps) can survive on disk into the next sign-in. Left in place, the
   // onboarding gate could read it as "needs onboarding" and strand a returning

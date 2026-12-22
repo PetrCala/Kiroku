@@ -680,14 +680,14 @@ describe('HeldSessionDeleteSync', () => {
     unmount();
   });
 
-  it('forgets the delete when the signed-in app goes away', async () => {
+  it('still sends the delete when the screens go away, signed in', async () => {
     setUndoWindow(BRIEF);
     const {unmount} = render(<HeldSessionDeleteSync />);
     SessionDelete.holdSessionDelete(FRIDAY, friday);
     unmount();
-    await settle(BRIEF * 3);
 
-    expect(deletesSent()).toEqual([]);
+    await waitFor(() => deletesSent().length > 0);
+    expect(deletesSent()).toEqual([FRIDAY]);
   });
 });
 
