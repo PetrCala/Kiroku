@@ -265,11 +265,11 @@ jest.mock('@components/DrinkingSessionWindow/DrinkSheet', () => {
     __esModule: true,
     default: ({
       isVisible,
-      entry,
+      entries: [entry],
       onRemove,
     }: {
       isVisible: boolean;
-      entry?: {id: string};
+      entries: Array<{id: string}>;
       onRemove: (entry: {id: string}) => void;
     }) =>
       isVisible && entry ? (

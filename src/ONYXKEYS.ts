@@ -117,6 +117,13 @@ const ONYXKEYS = {
   HELD_SESSION_DELETE: 'heldSessionDelete',
 
   /**
+   * Drinks the user has just removed from a live shared session (a round, or
+   * their own drink in one), while they can still undo it. Stored for the same
+   * reason. See `actions/DrinkRemoval`.
+   */
+  HELD_DRINK_REMOVAL: 'heldDrinkRemoval',
+
+  /**
    * Session ops the server refused, by op id. The change is already rolled
    * back; the live screen says why, once, and clears the entry. Written only
    * while `SHARED_SESSIONS` is on, and never for a network failure, which
@@ -414,6 +421,7 @@ type OnyxValuesMapping = {
   [ONYXKEYS.UNSYNCED_SESSION_WRITES]: OnyxTypes.UnsyncedSessionWriteList;
   [ONYXKEYS.SESSION_WRITE_ACKS]: OnyxTypes.SessionWriteAckList;
   [ONYXKEYS.HELD_SESSION_DELETE]: OnyxTypes.HeldSessionDelete;
+  [ONYXKEYS.HELD_DRINK_REMOVAL]: OnyxTypes.HeldDrinkRemoval;
   [ONYXKEYS.SESSION_OP_REJECTIONS]: OnyxTypes.SessionOpRejectionList;
   [ONYXKEYS.EDIT_SESSION_DATA]: OnyxTypes.DrinkingSession;
   [ONYXKEYS.IS_CREATING_NEW_SESSION]: boolean;

@@ -26,6 +26,7 @@ import type {ServingDimension, StepDirection} from '@libs/SessionCapture';
 import type {DrinkServing} from '@libs/SessionEntries';
 import {getStillAbsentCount} from '@libs/SessionRounds';
 import {getRoundTargets} from '@libs/SharedSessionRights';
+import {hasRoomForDrink} from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
 import type {DrinkingSession, DrinkKey, SharedSession} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
@@ -76,6 +77,10 @@ type AddDrinkPanelProps = {
     drinkKey: DrinkKey;
     count: number;
   }) => void;
+
+  /** Called when a round would go over the user's own limit, so none was
+   *  logged */
+  onRoundRefused?: () => void;
 };
 
 /**
@@ -99,6 +104,7 @@ function AddDrinkPanel({
   sharedSession,
   userID,
   onRoundAdded,
+  onRoundRefused,
 }: AddDrinkPanelProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
@@ -130,6 +136,7 @@ function AddDrinkPanel({
     canLogRounds && absentDrinks === 'step'
       ? getStillAbsentCount(absent.count, absent.peopleThen, targetIDs.length)
       : 0;
+  const roundCount = targetIDs.length + absentCount;
   const hasRoundButton = canLogRounds && roundControl === 'button';
   const hasScopeSwitch = canLogRounds && roundControl === 'scope';
   const isAddForTable = hasScopeSwitch && isForTable;
@@ -200,8 +207,10 @@ function AddDrinkPanel({
         id: added.roundId,
         entryIds: added.entryIds,
         drinkKey: selectedKey,
-        count: targetIDs.length + absentCount,
+        count: roundCount,
       });
+    } else if (!hasRoomForDrink(session, selectedKey, 1)) {
+      onRoundRefused?.();
     }
   };
 
@@ -216,7 +225,7 @@ function AddDrinkPanel({
     serving: servingLabel,
   });
   if (isAddForTable) {
-    const count = targetIDs.length + absentCount;
+    const count = roundCount;
     addText = translate('sharedSessionTable.addForCount', {
       drink: drinkName.toLowerCase(),
       count,
@@ -317,6 +326,7 @@ function AddDrinkPanel({
           <View style={styles.roundControl}>
             <RoundButton
               peopleCount={targetIDs.length}
+              drinkCount={roundCount}
               drinkLabel={`${drinkName}, ${servingLabel}`}
               onPress={addRoundOfDrinks}
               hasStep={!!absentStep}

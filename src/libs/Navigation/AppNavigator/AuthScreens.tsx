@@ -14,6 +14,7 @@ import NAVIGATORS from '@src/NAVIGATORS';
 import SCREENS from '@src/SCREENS';
 import CrashReportingSync from '@components/CrashReportingSync';
 import FloatingDeletedSessionBar from '@components/DeletedSessionBar/FloatingDeletedSessionBar';
+import HeldDrinkRemovalSync from '@components/HeldDrinkRemovalSync';
 import HeldSessionDeleteSync from '@components/HeldSessionDeleteSync';
 import OwnSessionHistorySync from '@components/OwnSessionHistorySync';
 import PushNotificationManager from '@components/PushNotifications/PushNotificationManager';
@@ -292,6 +293,7 @@ function AuthScreens() {
       <CrashReportingSync />
       <OwnSessionHistorySync />
       <HeldSessionDeleteSync />
+      <HeldDrinkRemovalSync />
       <AuthScreensContent />
       <PushNotificationManager />
     </>

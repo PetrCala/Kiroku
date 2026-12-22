@@ -15,6 +15,9 @@ type RoundButtonProps = {
   /** How many people at the table get a drink */
   peopleCount: number;
 
+  /** How many drinks a tap logs, with those for people who aren't here yet */
+  drinkCount: number;
+
   /** The drink it logs, as the add button names it to a screen reader */
   drinkLabel: string;
 
@@ -33,6 +36,7 @@ type RoundButtonProps = {
  */
 function RoundButton({
   peopleCount,
+  drinkCount,
   drinkLabel,
   onPress,
   hasStep,
@@ -45,7 +49,7 @@ function RoundButton({
     <PressableWithFeedback
       accessibilityLabel={translate('sharedSessionTable.roundButtonLabel', {
         drink: drinkLabel,
-        count: peopleCount,
+        count: drinkCount,
       })}
       accessibilityRole={CONST.ROLE.BUTTON}
       onPress={onPress}
