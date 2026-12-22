@@ -1,8 +1,10 @@
+import noop from 'lodash/noop';
 import {View} from 'react-native';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useGuardedSignOut from '@hooks/useGuardedSignOut';
 import * as Session from '@libs/actions/Session';
 import * as Link from '@libs/actions/Link';
 import CONST from '@src/CONST';
@@ -12,6 +14,7 @@ import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import Modal from '@components/Modal';
 import {PressableWithFeedback} from '@components/Pressable';
 import SafeAreaConsumer from '@components/SafeAreaConsumer';
+import SignOutConfirmModal from '@components/SignOutConfirmModal';
 import Text from '@components/Text';
 
 /**
@@ -29,12 +32,13 @@ function AccountSuspendedModal() {
   const theme = useTheme();
   const {translate} = useLocalize();
 
-  const onSignOutPress = () => {
-    Session.signOut(auth).catch(() => {
-      // Best-effort: even if the network sign-out call fails, the modal stays
-      // up (the user remains locked out) — nothing else to surface here.
+  const {onSignOutPress, isConfirmVisible, onConfirm, onCancel} =
+    useGuardedSignOut(() => {
+      Session.signOut(auth).catch(() => {
+        // Best-effort: even if the network sign-out call fails, the modal stays
+        // up (the user remains locked out), so there's nothing to surface here.
+      });
     });
-  };
 
   const onContactSupportPress = () => {
     Link.openExternalLink(CONST.SUPPORT_URL);
@@ -46,7 +50,8 @@ function AccountSuspendedModal() {
         <Modal
           isVisible
           type={CONST.MODAL.MODAL_TYPE.CENTERED_UNSWIPEABLE}
-          onClose={() => {}}
+          // Stable, or a re-render puts it above the prompt's for Back and Escape.
+          onClose={noop}
           innerContainerStyle={{flex: 1, boxShadow: 'none'}}>
           <View
             style={[
@@ -94,6 +99,11 @@ function AccountSuspendedModal() {
               </PressableWithFeedback>
             </View>
           </View>
+          <SignOutConfirmModal
+            isVisible={isConfirmVisible}
+            onConfirm={onConfirm}
+            onCancel={onCancel}
+          />
         </Modal>
       )}
     </SafeAreaConsumer>

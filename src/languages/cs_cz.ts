@@ -841,6 +841,10 @@ export default {
     adminTools: 'Nástroje pro administrátory',
     about: 'O aplikaci',
     signOutConfirmationText: 'Opravdu se chcete odhlásit?',
+    signOutUnsentSessionsText:
+      'Některé změny u drinků a relací se ještě neodeslaly. Pokud se teď odhlásíte, přijdete o ně.',
+    signOutUnsentChangesText:
+      'Některé změny se ještě neodeslaly. Pokud se teď odhlásíte, přijdete o ně.',
     signingOut: 'Odhlašuji…',
     aboutScreen: {
       viewTheCode: 'Zobrazit zdrojový kód',

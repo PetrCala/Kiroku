@@ -827,8 +827,11 @@ export default {
     shareTheApp: 'Share the app',
     adminTools: 'Admin tools',
     about: 'About',
-    // signOutConfirmationText: "You'll lose any offline changes if you sign out.",
     signOutConfirmationText: 'Do you really want to sign out?',
+    signOutUnsentSessionsText:
+      "Some changes to your drinks and sessions haven't been sent yet. If you sign out now, they'll be lost.",
+    signOutUnsentChangesText:
+      "Some of your changes haven't been sent yet. If you sign out now, they'll be lost.",
     signingOut: 'Signing out...',
     aboutScreen: {
       viewTheCode: 'View the code',

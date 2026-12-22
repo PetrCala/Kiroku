@@ -1,7 +1,7 @@
 import React, {useCallback, useMemo, useRef, useState} from 'react';
 import type {StyleProp, ViewStyle} from 'react-native';
 import {View} from 'react-native';
-import ConfirmModal from '@components/ConfirmModal';
+import SignOutConfirmModal from '@components/SignOutConfirmModal';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import * as Session from '@userActions/Session';
 import MenuItem from '@components/MenuItem';
@@ -327,12 +327,7 @@ function SettingsScreen() {
         {accountMenuItems}
         {generalMenuItems}
         {authenticationMenuItems}
-        <ConfirmModal
-          danger
-          title={translate('common.areYouSure')}
-          prompt={translate('settingsScreen.signOutConfirmationText')}
-          confirmText={translate('settingsScreen.signOut')}
-          cancelText={translate('common.cancel')}
+        <SignOutConfirmModal
           isVisible={shouldShowSignoutConfirmModal}
           onConfirm={onSignOut}
           onCancel={() => toggleSignoutConfirmModal(false)}
