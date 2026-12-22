@@ -399,22 +399,21 @@ test.describe('reconnect catch-up', () => {
   // becoming active where `shouldReportActivity` is true, and it is false on
   // web by design. Web relies on the realtime-reconnect path instead (covered
   // above). Enable this if web should also catch up on visibility changes.
-  test.fixme(
-    'catches up when the page returns to the foreground',
-    async ({harness}) => {
-      const {page, link, calls, reasons} = harness;
-      const dateString = await pickEmptyDay(page);
+  test.fixme('catches up when the page returns to the foreground', async ({
+    harness,
+  }) => {
+    const {page, link, calls, reasons} = harness;
+    const dateString = await pickEmptyDay(page);
 
-      await setPageVisibility(page, 'hidden');
-      await link.drop();
-      const fromUpdateID = await appliedUpdateID(page);
-      const sessionId = await harness.saveSessionElsewhere(dateString);
-      await setPageVisibility(page, 'visible');
+    await setPageVisibility(page, 'hidden');
+    await link.drop();
+    const fromUpdateID = await appliedUpdateID(page);
+    const sessionId = await harness.saveSessionElsewhere(dateString);
+    await setPageVisibility(page, 'visible');
 
-      const catchUp = await waitForCatchUp(calls);
-      expect(reasons).toContain('app returned to the foreground');
-      expectIncrementalCatchUp(catchUp, fromUpdateID, sessionId);
-      await expect(dayWithSessions(page, dateString)).toBeVisible();
-    },
-  );
+    const catchUp = await waitForCatchUp(calls);
+    expect(reasons).toContain('app returned to the foreground');
+    expectIncrementalCatchUp(catchUp, fromUpdateID, sessionId);
+    await expect(dayWithSessions(page, dateString)).toBeVisible();
+  });
 });

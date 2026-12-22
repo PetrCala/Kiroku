@@ -6,8 +6,7 @@ import type {OnyxUpdatesFromServer, Response} from '@src/types/onyx';
 import {isValidOnyxUpdateFromServer} from '@src/types/onyx/OnyxUpdatesFromServer';
 
 let missingOnyxUpdatesQueryPromise:
-  | Promise<Response | Response[] | void>
-  | undefined;
+  Promise<Response | Response[] | void> | undefined;
 let deferredUpdates: DeferredUpdatesDictionary = {};
 
 /**

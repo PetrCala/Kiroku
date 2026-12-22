@@ -1236,9 +1236,7 @@ async function cmdCloneListing() {
   );
   const dstState = versState(dstVer);
   if (!EDITABLE_VERSION_STATES.includes(dstState))
-    L(
-      `  ⚠ destination version is ${dstState}; writes will likely be rejected`,
-    );
+    L(`  ⚠ destination version is ${dstState}; writes will likely be rejected`);
 
   const steps = [];
   const failures = [];
@@ -1600,7 +1598,7 @@ async function cmdCloneListing() {
   const demoRequired = srcDetailAttrs?.demoAccountRequired === true;
   const demoPresent = Boolean(
     dstDetail?.data?.attributes?.demoAccountName &&
-      dstDetail?.data?.attributes?.demoAccountPassword,
+    dstDetail?.data?.attributes?.demoAccountPassword,
   );
   const demoCopied =
     demoRequired &&
@@ -1812,7 +1810,7 @@ async function readManualPrices(appId) {
     return {
       territory: d.relationships?.territory?.data?.id ?? null,
       customerPrice: pp
-        ? inc[`appPricePoints:${pp.id}`]?.attributes?.customerPrice ?? null
+        ? (inc[`appPricePoints:${pp.id}`]?.attributes?.customerPrice ?? null)
         : null,
       startDate: d.attributes?.startDate ?? null,
       endDate: d.attributes?.endDate ?? null,

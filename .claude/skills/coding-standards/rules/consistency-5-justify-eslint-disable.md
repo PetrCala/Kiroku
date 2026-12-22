@@ -42,6 +42,7 @@ Flag ONLY when ALL of these are true:
 - The disablement is justified with a clear comment explaining why the rule is disabled
 
 **Search Patterns** (hints for reviewers):
+
 - `eslint-disable`
 - `eslint-disable-next-line`
 - `eslint-disable-line`

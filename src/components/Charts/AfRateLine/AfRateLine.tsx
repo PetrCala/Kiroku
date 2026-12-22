@@ -72,7 +72,7 @@ function AfRateLine({
       points.map((p, i) => ({
         x: i,
         y: p.rate,
-        cmp: showComparison ? comparisonPoints?.[i]?.rate ?? 0 : 0,
+        cmp: showComparison ? (comparisonPoints?.[i]?.rate ?? 0) : 0,
       })),
     [points, comparisonPoints, showComparison],
   );

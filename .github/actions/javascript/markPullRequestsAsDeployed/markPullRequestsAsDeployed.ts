@@ -161,12 +161,18 @@ async function run() {
       }
 
       if (!deployer) {
-        console.log(`Could not determine deployer for PR #${prNumber}, skipping comment.`);
+        console.log(
+          `Could not determine deployer for PR #${prNumber}, skipping comment.`,
+        );
         continue;
       }
 
       const title = pr.title;
-      const deployMessage = getDeployMessage(deployer, isCP ? 'Cherry-picked' : 'Deployed', title);
+      const deployMessage = getDeployMessage(
+        deployer,
+        isCP ? 'Cherry-picked' : 'Deployed',
+        title,
+      );
       await commentPR(prNumber, deployMessage);
     } catch (error) {
       if ((error as RequestError).status === 404) {

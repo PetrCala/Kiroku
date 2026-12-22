@@ -221,8 +221,7 @@ export function getOnyxValue(page: Page, key: string): Promise<unknown> {
 /** `NETWORK.timeSkew`, the measured server-time offset (ms). */
 export async function getTimeSkew(page: Page): Promise<number | undefined> {
   const network = (await getOnyxValue(page, 'network')) as
-    | {timeSkew?: number}
-    | undefined;
+    {timeSkew?: number} | undefined;
   return network?.timeSkew;
 }
 

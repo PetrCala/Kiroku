@@ -143,7 +143,7 @@ function FriendListScreen() {
   // A list that shrinks under the threshold while the field is open loses the
   // field and its filter with it, so it can't stay narrowed with no way out.
   const isSearchShown = isSearchOpen && canSearch;
-  const friendsToDisplay = isSearchShown ? searchResults ?? friends : friends;
+  const friendsToDisplay = isSearchShown ? (searchResults ?? friends) : friends;
 
   // A friend who invited the reader to their live session gets a Join button
   // on their row. Nothing of it exists while shared sessions are off.

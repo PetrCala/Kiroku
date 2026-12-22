@@ -8,8 +8,7 @@ type ModalId = number | undefined;
 type InputElement = (TextInput & HTMLElement) | null;
 
 type RestoreFocusType =
-  | ValueOf<typeof CONST.MODAL.RESTORE_FOCUS_TYPE>
-  | undefined;
+  ValueOf<typeof CONST.MODAL.RESTORE_FOCUS_TYPE> | undefined;
 
 /**
  * So far, modern browsers only support the file cancel event in some newer versions

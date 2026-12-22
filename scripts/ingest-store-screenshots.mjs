@@ -49,7 +49,7 @@ const ROOT = join(scriptDir, '..');
 const args = process.argv.slice(2);
 const flag = name => {
   const i = args.indexOf(`--${name}`);
-  return i !== -1 ? args[i + 1] ?? true : undefined;
+  return i !== -1 ? (args[i + 1] ?? true) : undefined;
 };
 const fromArg = flag('from');
 const onlyLocale = flag('locale');

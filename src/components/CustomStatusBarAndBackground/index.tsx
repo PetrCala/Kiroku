@@ -103,8 +103,7 @@ function CustomStatusBarAndBackground({
       // If we don't have any colour defined for a route, fall back to
       // appBG color.
       let currentRoute:
-        | ReturnType<typeof navigationRef.getCurrentRoute>
-        | undefined;
+        ReturnType<typeof navigationRef.getCurrentRoute> | undefined;
       if (navigationRef.isReady()) {
         currentRoute = navigationRef.getCurrentRoute();
       }

@@ -79,8 +79,8 @@ function MVCPFlatList<TItem>(
       return 0;
     }
     return horizontal
-      ? getScrollableNode(scrollRef.current)?.scrollLeft ?? 0
-      : getScrollableNode(scrollRef.current)?.scrollTop ?? 0;
+      ? (getScrollableNode(scrollRef.current)?.scrollLeft ?? 0)
+      : (getScrollableNode(scrollRef.current)?.scrollTop ?? 0);
   }, [horizontal]);
 
   const getContentView = useCallback(

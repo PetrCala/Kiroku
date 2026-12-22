@@ -16,6 +16,7 @@ Manual memoization is therefore:
 3. **Noisy** — it clutters the codebase with dependency arrays that must be maintained, reviewed, and debugged
 
 The codebase enforces this via:
+
 - **Babel plugin**: `babel-plugin-react-compiler` in `babel.config.js`
 - **ESLint processor**: `eslint-processor-react-compiler-compat` suppresses redundant lint rules when files compile successfully
 - **CI compliance check**: `scripts/react-compiler-compliance-check.ts` enforces that new components/hooks compile and that existing compiled files don't regress
@@ -28,11 +29,11 @@ Reference: [React Compiler documentation](https://react.dev/learn/react-compiler
 
 ```tsx
 function ReportScreen({reportID}: {reportID: string}) {
-    const handlePress = useCallback(() => {
-        Navigation.navigate(ROUTES.REPORT_DETAILS.getRoute(reportID));
-    }, [reportID]);
+  const handlePress = useCallback(() => {
+    Navigation.navigate(ROUTES.REPORT_DETAILS.getRoute(reportID));
+  }, [reportID]);
 
-    return <Button onPress={handlePress} />;
+  return <Button onPress={handlePress} />;
 }
 ```
 
@@ -40,12 +41,12 @@ function ReportScreen({reportID}: {reportID: string}) {
 
 ```tsx
 function PolicyList({policies}: {policies: Policy[]}) {
-    const sortedPolicies = useMemo(
-        () => policies.sort((a, b) => a.name.localeCompare(b.name)),
-        [policies],
-    );
+  const sortedPolicies = useMemo(
+    () => policies.sort((a, b) => a.name.localeCompare(b.name)),
+    [policies],
+  );
 
-    return <FlatList data={sortedPolicies} renderItem={renderItem} />;
+  return <FlatList data={sortedPolicies} renderItem={renderItem} />;
 }
 ```
 
@@ -53,7 +54,7 @@ function PolicyList({policies}: {policies: Policy[]}) {
 
 ```tsx
 const Avatar = React.memo(function Avatar({source, size}: AvatarProps) {
-    return <Image source={source} style={getAvatarStyle(size)} />;
+  return <Image source={source} style={getAvatarStyle(size)} />;
 });
 ```
 
@@ -63,11 +64,11 @@ const Avatar = React.memo(function Avatar({source, size}: AvatarProps) {
 
 ```tsx
 function ReportScreen({reportID}: {reportID: string}) {
-    const handlePress = () => {
-        Navigation.navigate(ROUTES.REPORT_DETAILS.getRoute(reportID));
-    };
+  const handlePress = () => {
+    Navigation.navigate(ROUTES.REPORT_DETAILS.getRoute(reportID));
+  };
 
-    return <Button onPress={handlePress} />;
+  return <Button onPress={handlePress} />;
 }
 ```
 
@@ -75,9 +76,9 @@ function ReportScreen({reportID}: {reportID: string}) {
 
 ```tsx
 function PolicyList({policies}: {policies: Policy[]}) {
-    const sortedPolicies = policies.sort((a, b) => a.name.localeCompare(b.name));
+  const sortedPolicies = policies.sort((a, b) => a.name.localeCompare(b.name));
 
-    return <FlatList data={sortedPolicies} renderItem={renderItem} />;
+  return <FlatList data={sortedPolicies} renderItem={renderItem} />;
 }
 ```
 
@@ -85,7 +86,7 @@ function PolicyList({policies}: {policies: Policy[]}) {
 
 ```tsx
 function Avatar({source, size}: AvatarProps) {
-    return <Image source={source} style={getAvatarStyle(size)} />;
+  return <Image source={source} style={getAvatarStyle(size)} />;
 }
 ```
 
@@ -118,12 +119,14 @@ The verification step above is a prerequisite. Only flag when the file compiles 
 The goal is to fix the root cause (make code compiler-friendly) rather than slap on manual memoization as a workaround.
 
 **Search Patterns:**
+
 - `useCallback\s*\(` — manual callback memoization
 - `useMemo\s*\(` — manual value memoization
 - `React\.memo\s*\(` or `memo\s*\(` — manual component memoization
 - Import statements: `useCallback`, `useMemo` from `react`
 
 **DO NOT flag if:**
+
 - The file does not compile with React Compiler (verified by the compliance check in the Verification section above)
 - The code is inside `node_modules/`, `patches/`, or test fixtures
 - The manual memoization exists in unchanged lines (pre-existing code not touched by the diff)

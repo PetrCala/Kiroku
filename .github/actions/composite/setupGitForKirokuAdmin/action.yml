@@ -12,11 +12,10 @@ outputs:
     description: Token to use for GitHub API interactions.
     value: ${{ steps.generateToken.outputs.token }}
 
-
 runs:
   using: composite
   steps:
-    - name: Ensure correct GPG configuration 
+    - name: Ensure correct GPG configuration
       run: |
         export GPG_TTY=$(tty) 
       shell: bash

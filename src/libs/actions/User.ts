@@ -765,8 +765,7 @@ async function signUp(
       {},
     );
     const data = response as unknown as
-      | {min_user_creation_possible_version?: string | null}
-      | undefined;
+      {min_user_creation_possible_version?: string | null} | undefined;
     minUserCreationVersion = data?.min_user_creation_possible_version ?? null;
   } catch {
     // Network failure or a non-OK response. Reuse the existing gate error key

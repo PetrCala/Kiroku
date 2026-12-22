@@ -264,8 +264,7 @@ function getLastSession(
   }
 
   let latest:
-    | {sessionId: DrinkingSessionId; session: DrinkingSession}
-    | undefined;
+    {sessionId: DrinkingSessionId; session: DrinkingSession} | undefined;
   Object.entries(drinkingSessions).forEach(([sessionId, session]) => {
     if (!session || session.ongoing) {
       return;
@@ -990,10 +989,7 @@ function isDifferentDay(
  */
 function getEarliestSessionStartTime(
   data:
-    | DrinkingSessionList
-    | Record<string, DrinkingSession>
-    | undefined
-    | null,
+    DrinkingSessionList | Record<string, DrinkingSession> | undefined | null,
 ): number | undefined {
   if (isEmptyObject(data)) {
     return undefined;

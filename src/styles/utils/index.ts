@@ -523,10 +523,7 @@ function getColorPickerThumbStyle(
 }
 
 type MarginPaddingValue = ViewStyle[
-  | 'marginTop'
-  | 'marginBottom'
-  | 'paddingTop'
-  | 'paddingBottom'];
+  'marginTop' | 'marginBottom' | 'paddingTop' | 'paddingBottom'];
 
 /**
  * Combine margin/padding with safe area inset
@@ -587,7 +584,7 @@ function getModalPaddingStyles({
   // More info: issue #17376
   const safeAreaPaddingBottomWithFallback =
     insets.bottom === 0 && typeof modalContainerStylePaddingTop === 'number'
-      ? modalContainerStylePaddingTop ?? 0
+      ? (modalContainerStylePaddingTop ?? 0)
       : safeAreaPaddingBottom;
   return {
     marginTop: getCombinedSpacing(
@@ -1779,7 +1776,7 @@ const createStyleUtils = (theme: ThemeColors, styles: ThemeStyles) => ({
    */
   getColorAccentRowStyle: (color: string | null): ViewStyle => {
     const derived = color
-      ? getDerivedSwatchBorderColor(color, theme.appBG) ?? 'transparent'
+      ? (getDerivedSwatchBorderColor(color, theme.appBG) ?? 'transparent')
       : 'transparent';
     return {
       borderRadius: 12,

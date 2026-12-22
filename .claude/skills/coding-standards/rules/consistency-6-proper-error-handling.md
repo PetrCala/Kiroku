@@ -51,6 +51,7 @@ Flag ONLY when ALL of these are true:
 - The operation is non-critical and errors are acceptable to ignore
 
 **Search Patterns** (hints for reviewers):
+
 - `try`
 - `catch`
 - `async`

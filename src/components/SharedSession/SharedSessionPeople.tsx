@@ -62,7 +62,7 @@ function SharedSessionPeople({sessionId, session}: SharedSessionPeopleProps) {
           const name =
             memberId === userID
               ? translate('sharedSessionLive.drinkOwner.you')
-              : profile?.display_name ?? translate('common.unknown');
+              : (profile?.display_name ?? translate('common.unknown'));
           return (
             <View
               key={memberId}

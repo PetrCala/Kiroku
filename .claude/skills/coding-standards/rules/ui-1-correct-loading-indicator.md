@@ -14,22 +14,27 @@ If loading hangs, users need an escape route. When navigation (back button, clos
 ```tsx
 // Header and FullscreenLoadingIndicator in SAME return - use ActivityIndicator
 <ScreenWrapper>
-    <HeaderWithBackButton title="Settings" />
-    <FullscreenLoadingIndicator />
-</ScreenWrapper>
+  <HeaderWithBackButton title="Settings" />
+  <FullscreenLoadingIndicator />
+</ScreenWrapper>;
 
 // No navigation, missing shouldUseGoBackButton - user trapped if loading hangs
 function ValidateLoginPage() {
-    return <FullscreenLoadingIndicator />;
+  return <FullscreenLoadingIndicator />;
 }
 
 // ActivityIndicator as sole content without navigation - use FullscreenLoadingIndicator
 function AuthLoadingPage() {
-    return (
-        <View style={[styles.flex1, styles.justifyContentCenter, styles.alignItemsCenter]}>
-            <ActivityIndicator size="large" />
-        </View>
-    );
+  return (
+    <View
+      style={[
+        styles.flex1,
+        styles.justifyContentCenter,
+        styles.alignItemsCenter,
+      ]}>
+      <ActivityIndicator size="large" />
+    </View>
+  );
 }
 ```
 
@@ -38,36 +43,41 @@ function AuthLoadingPage() {
 ```tsx
 // No navigation in return - FullscreenLoadingIndicator with shouldUseGoBackButton
 function ValidateLoginPage() {
-    return <FullscreenLoadingIndicator shouldUseGoBackButton />;
+  return <FullscreenLoadingIndicator shouldUseGoBackButton />;
 }
 
 // Loader and navigation in DIFFERENT returns - OK to use FullscreenLoadingIndicator
 function SettingsPage() {
-    if (isLoading) {
-        return <FullscreenLoadingIndicator shouldUseGoBackButton />;
-    }
-    return (
-        <ScreenWrapper>
-            <HeaderWithBackButton title="Settings" />
-            <Content />
-        </ScreenWrapper>
-    );
+  if (isLoading) {
+    return <FullscreenLoadingIndicator shouldUseGoBackButton />;
+  }
+  return (
+    <ScreenWrapper>
+      <HeaderWithBackButton title="Settings" />
+      <Content />
+    </ScreenWrapper>
+  );
 }
 
 // Header visible during loading - use ActivityIndicator
 function SettingsPage() {
-    return (
-        <ScreenWrapper>
-            <HeaderWithBackButton title="Settings" />
-            {isLoading ? (
-                <View style={[styles.flex1, styles.justifyContentCenter, styles.alignItemsCenter]}>
-                    <ActivityIndicator size="large" />
-                </View>
-            ) : (
-                <Content />
-            )}
-        </ScreenWrapper>
-    );
+  return (
+    <ScreenWrapper>
+      <HeaderWithBackButton title="Settings" />
+      {isLoading ? (
+        <View
+          style={[
+            styles.flex1,
+            styles.justifyContentCenter,
+            styles.alignItemsCenter,
+          ]}>
+          <ActivityIndicator size="large" />
+        </View>
+      ) : (
+        <Content />
+      )}
+    </ScreenWrapper>
+  );
 }
 ```
 
@@ -84,13 +94,16 @@ Flag ONLY when ANY of these patterns is found:
 **DO NOT flag if:**
 
 **For `FullscreenLoadingIndicator`:**
+
 - Visibility is controlled by `FullScreenLoaderContext`
 - Navigation visible in different conditional branches (separate return statement) AND has `shouldUseGoBackButton={true}`
 
 **For `ActivityIndicator`:**
+
 - Used within interactive UI elements (buttons, list items, cards) where user can still interact with surrounding navigation
 
 **Search Patterns** (hints for reviewers):
+
 - `FullscreenLoadingIndicator`
 - `FullScreenLoadingIndicator`
 - `ActivityIndicator`

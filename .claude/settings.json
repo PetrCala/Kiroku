@@ -1,41 +1,41 @@
 {
-    "hooks": {
-        "PostToolUse": [
-            {
-                "matcher": "Edit|Write",
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": "\"${CLAUDE_PROJECT_DIR:-.}\"/.claude/scripts/format-edited-file.sh"
-                    }
-                ]
-            }
-        ],
-        "Stop": [
-            {
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": "\"${CLAUDE_PROJECT_DIR:-.}\"/.claude/scripts/stop-checks.sh",
-                        "timeout": 300
-                    }
-                ]
-            }
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR:-.}\"/.claude/scripts/format-edited-file.sh"
+          }
         ]
-    },
-    "extraKnownMarketplaces": {
-        "callstack-agent-skills": {
-            "source": {
-                "source": "github",
-                "repo": "callstackincubator/agent-skills"
-            }
-        }
-    },
-    "worktree": {
-        "symlinkDirectories": ["node_modules"]
-    },
-    "enabledPlugins": {
-        "react-native-best-practices@callstack-agent-skills": true
-    },
-    "skillListingMaxDescChars": 512
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR:-.}\"/.claude/scripts/stop-checks.sh",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  },
+  "extraKnownMarketplaces": {
+    "callstack-agent-skills": {
+      "source": {
+        "source": "github",
+        "repo": "callstackincubator/agent-skills"
+      }
+    }
+  },
+  "worktree": {
+    "symlinkDirectories": ["node_modules"]
+  },
+  "enabledPlugins": {
+    "react-native-best-practices@callstack-agent-skills": true
+  },
+  "skillListingMaxDescChars": 512
 }

@@ -12,20 +12,24 @@ Deep equality checks recursively compare all nested properties, creating perform
 ### Incorrect
 
 ```tsx
-memo(ReportActionItem, (prevProps, nextProps) =>
+memo(
+  ReportActionItem,
+  (prevProps, nextProps) =>
     deepEqual(prevProps.report, nextProps.report) &&
-    prevProps.isSelected === nextProps.isSelected
-)
+    prevProps.isSelected === nextProps.isSelected,
+);
 ```
 
 ### Correct
 
 ```tsx
-memo(ReportActionItem, (prevProps, nextProps) =>
+memo(
+  ReportActionItem,
+  (prevProps, nextProps) =>
     prevProps.report.type === nextProps.report.type &&
     prevProps.report.reportID === nextProps.report.reportID &&
-    prevProps.isSelected === nextProps.isSelected
-)
+    prevProps.isSelected === nextProps.isSelected,
+);
 ```
 
 ---
@@ -45,5 +49,6 @@ Flag ONLY when ALL of these are true:
 - No optimization function is used
 
 **Search Patterns** (hints for reviewers):
+
 - `React.memo`
 - `deepEqual`

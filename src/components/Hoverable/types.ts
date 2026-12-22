@@ -2,8 +2,7 @@ import type {ReactElement, RefAttributes} from 'react';
 
 type HoverableChild = ReactElement & RefAttributes<HTMLElement>;
 type HoverableChildren =
-  | ((isHovered: boolean) => HoverableChild)
-  | HoverableChild;
+  ((isHovered: boolean) => HoverableChild) | HoverableChild;
 
 type HoverableProps = {
   /** Children to wrap with Hoverable. */

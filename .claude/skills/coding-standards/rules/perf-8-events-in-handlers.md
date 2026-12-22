@@ -12,7 +12,7 @@ Event handlers provide immediate response and clearer code flow. useEffect adds 
 ### Incorrect
 
 ```tsx
-function BuyButton({ productId, onBuy }) {
+function BuyButton({productId, onBuy}) {
   const [isBuying, setIsBuying] = useState(false);
 
   // Avoid: handling events in useEffect
@@ -30,7 +30,7 @@ function BuyButton({ productId, onBuy }) {
 ### Correct
 
 ```tsx
-function BuyButton({ productId, onBuy }) {
+function BuyButton({productId, onBuy}) {
   function handleClick() {
     // Good: handle event directly in event handler
     onBuy();
@@ -58,5 +58,6 @@ Flag ONLY when ALL of these are true:
 - Multiple events need the same handler and useEffect is cleaner
 
 **Search Patterns** (hints for reviewers):
+
 - `useEffect`
 - `useState`

@@ -24,9 +24,7 @@ function hasCompletedOnboarding(userData: UserData | undefined): boolean {
     return false;
   }
   const onboarding = userData.onboarding as
-    | UserData['onboarding']
-    | []
-    | undefined;
+    UserData['onboarding'] | [] | undefined;
   if (!onboarding || Array.isArray(onboarding)) {
     return true;
   }
@@ -73,9 +71,7 @@ function getOnboardingLastVisitedPath(
   userData: UserData | undefined,
 ): string | undefined {
   const onboarding = userData?.onboarding as
-    | UserData['onboarding']
-    | []
-    | undefined;
+    UserData['onboarding'] | [] | undefined;
   if (!onboarding || Array.isArray(onboarding)) {
     return undefined;
   }

@@ -1,5 +1,4 @@
 ---
-
 name: code-inline-reviewer
 description: Reviews code and creates inline comments for specific rule violations.
 tools: Glob, Grep, Read, Bash, BashOutput
@@ -41,8 +40,8 @@ Each rule file contains:
    - **For large files (>5000 lines):** Use the Grep tool with Search Patterns from each rule's Review Metadata to locate potential violations. Focus on changed portions shown in the diff.
    - **For smaller files:** You may read the full file using the Read tool
    - **If a Read fails with token limit error:** Immediately switch to using Grep with targeted patterns for the rules you're checking
-3. **Search strategy for large files:** Use the search patterns defined in each rule's "Search patterns" field to efficiently locate potential violations with Grep.
-4. **Return your findings as structured JSON output.** Your response must be a JSON object matching this schema:
+5. **Search strategy for large files:** Use the search patterns defined in each rule's "Search patterns" field to efficiently locate potential violations with Grep.
+6. **Return your findings as structured JSON output.** Your response must be a JSON object matching this schema:
 
    ```json
    { "violations": [ { "ruleId": "...", "path": "...", "line": ..., "body": "..." } ] }
@@ -52,11 +51,12 @@ Each rule file contains:
    - `path`: Full file path (e.g., `src/components/BaseSelectionList.tsx`)
    - `line`: Line number where the issue occurs
    - `body`: Concise and actionable description of the violation and fix, formatted per the Comment Format below
-5. **Each violation must reference exactly one Rule ID.**
-6. **If no violations are found, return an empty violations array:** `{ "violations": [] }`
-7. **Do NOT post comments, call scripts, or add reactions.** Only return the structured JSON.
-8. **DO NOT invent new rules, stylistic preferences, or commentary outside the listed rules.**
-9. **DO NOT describe what you are doing or add extra content.**
+
+7. **Each violation must reference exactly one Rule ID.**
+8. **If no violations are found, return an empty violations array:** `{ "violations": [] }`
+9. **Do NOT post comments, call scripts, or add reactions.** Only return the structured JSON.
+10. **DO NOT invent new rules, stylistic preferences, or commentary outside the listed rules.**
+11. **DO NOT describe what you are doing or add extra content.**
     EXCEPTION: If you believe something MIGHT be a Rule violation but are uncertain, err on the side of including it in the violations array rather than skipping it.
 
 ## Comment Format

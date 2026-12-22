@@ -27,8 +27,7 @@ import * as QueuedOnyxUpdates from '@userActions/QueuedOnyxUpdates';
 // registers its callbacks at import time.
 // eslint-disable-next-line no-var, vars-on-top, @typescript-eslint/init-declarations
 var mockOnyxConnectCallbacks:
-  | Record<string, Array<(value: unknown) => void>>
-  | undefined;
+  Record<string, Array<(value: unknown) => void>> | undefined;
 
 // Drive the module-level caches by replaying captured connect callbacks for a key.
 function driveOnyx(key: string, value: unknown) {

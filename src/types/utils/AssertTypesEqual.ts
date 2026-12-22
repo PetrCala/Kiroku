@@ -7,7 +7,7 @@ type MismatchError = "Error: Types don't match";
  */
 type AssertTypesEqual<
   T1,
-  T2 extends IsEqual<T1, T2> extends true ? T1 : TMismatchError,
+  T2 extends (IsEqual<T1, T2> extends true ? T1 : TMismatchError),
   TMismatchError = MismatchError,
 > = T1 & T2;
 

@@ -13,10 +13,7 @@ type Log = {
 
   /** Additional data */
   extraData:
-    | string
-    | Record<string, unknown>
-    | Array<Record<string, unknown>>
-    | Error;
+    string | Record<string, unknown> | Array<Record<string, unknown>> | Error;
 };
 
 /** Record of captured logs */

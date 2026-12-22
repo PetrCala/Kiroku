@@ -21,8 +21,7 @@ import * as QueuedOnyxUpdates from '@userActions/QueuedOnyxUpdates';
 // DrinkingSession.ts (see DrinkingSession.test.ts for why this is a var).
 // eslint-disable-next-line no-var, vars-on-top, @typescript-eslint/init-declarations
 var mockOnyxConnectCallbacks:
-  | Record<string, Array<(value: unknown) => void>>
-  | undefined;
+  Record<string, Array<(value: unknown) => void>> | undefined;
 
 function driveOnyx(key: string, value: unknown) {
   (mockOnyxConnectCallbacks?.[key] ?? []).forEach(cb => cb(value));

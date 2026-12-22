@@ -13,8 +13,5 @@ export default function useStatsContext(): StatsContextValue {
       'useStatsContext must be used inside a <StatsContextProvider>',
     );
   }
-  return useMemo(
-    () => ({...state, ...actions}),
-    [state, actions],
-  );
+  return useMemo(() => ({...state, ...actions}), [state, actions]);
 }

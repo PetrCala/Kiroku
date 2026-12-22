@@ -169,7 +169,7 @@ function ConfirmContent({
               ]}>
               <Icon
                 src={iconSource}
-                fill={iconFill === false ? undefined : iconFill ?? theme.icon}
+                fill={iconFill === false ? undefined : (iconFill ?? theme.icon)}
                 width={iconWidth}
                 height={iconHeight}
                 additionalStyles={iconAdditionalStyles}

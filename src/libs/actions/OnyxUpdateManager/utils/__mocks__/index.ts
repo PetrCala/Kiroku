@@ -12,8 +12,7 @@ const UtilsImplementation = jest.requireActual<
 
 type OnyxUpdateManagerUtilsMockValues = {
   onValidateAndApplyDeferredUpdates:
-    | ((clientLastUpdateID?: number) => Promise<void>)
-    | undefined;
+    ((clientLastUpdateID?: number) => Promise<void>) | undefined;
 };
 
 type OnyxUpdateManagerUtilsMock = typeof UtilsImplementation & {

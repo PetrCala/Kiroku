@@ -13,10 +13,10 @@ React Strict Mode [intentionally double-invokes Effects](https://react.dev/learn
 
 ```tsx
 function App() {
-    useEffect(() => {
-        loadDataFromLocalStorage();
-        checkAuthToken();
-    }, []);
+  useEffect(() => {
+    loadDataFromLocalStorage();
+    checkAuthToken();
+  }, []);
 }
 ```
 
@@ -26,15 +26,15 @@ function App() {
 let didInit = false;
 
 function App() {
-    useEffect(() => {
-        if (didInit) {
-            return;
-        }
-        didInit = true;
+  useEffect(() => {
+    if (didInit) {
+      return;
+    }
+    didInit = true;
 
-        loadDataFromLocalStorage();
-        checkAuthToken();
-    }, []);
+    loadDataFromLocalStorage();
+    checkAuthToken();
+  }, []);
 }
 ```
 
@@ -42,12 +42,12 @@ function App() {
 
 ```tsx
 if (typeof window !== 'undefined') {
-    checkAuthToken();
-    loadDataFromLocalStorage();
+  checkAuthToken();
+  loadDataFromLocalStorage();
 }
 
 function App() {
-    // ...
+  // ...
 }
 ```
 
@@ -71,5 +71,6 @@ Flag ONLY when ALL of these are true:
 - The Effect has non-empty dependencies (not one-time init)
 
 **Search Patterns** (hints for reviewers):
+
 - `useEffect`
 - `\[\]` (empty dependency array)

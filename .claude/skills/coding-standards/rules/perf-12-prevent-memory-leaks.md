@@ -60,6 +60,7 @@ Flag ONLY when ALL of these are true:
 - The operation is guaranteed to complete before the component unmounts
 
 **Search Patterns** (hints for reviewers):
+
 - `setInterval`
 - `setTimeout`
 - `addEventListener`

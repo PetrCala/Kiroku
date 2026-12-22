@@ -75,8 +75,7 @@ function findRightModal(navigation: NavigationProp<ParamListBase>) {
   while (current) {
     const state = current.getState();
     const route = state?.routes[state.index] as
-      | (Route<string> & {state?: NestedState})
-      | undefined;
+      (Route<string> & {state?: NestedState}) | undefined;
     if (route?.name === NAVIGATORS.RIGHT_MODAL_NAVIGATOR) {
       return {navigation: current, route};
     }

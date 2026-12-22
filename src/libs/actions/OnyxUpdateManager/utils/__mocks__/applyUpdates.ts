@@ -11,8 +11,7 @@ Onyx.connect({
 
 type ApplyUpdatesMockValues = {
   onApplyUpdates:
-    | ((updates: DeferredUpdatesDictionary) => Promise<void>)
-    | undefined;
+    ((updates: DeferredUpdatesDictionary) => Promise<void>) | undefined;
 };
 
 type ApplyUpdatesMock = {

@@ -130,8 +130,8 @@ function Avatar({
             width={iconSize}
             fill={
               imageError
-                ? iconColors?.fill ?? theme.offline
-                : iconColors?.fill ?? fill
+                ? (iconColors?.fill ?? theme.offline)
+                : (iconColors?.fill ?? fill)
             }
             additionalStyles={[
               StyleUtils.getAvatarBorderStyle(size, type),

@@ -14,7 +14,7 @@ Magic numbers and strings reduce code readability and maintainability. Replacing
 ```tsx
 function fetchData() {
   if (attempts < 3) {
-    return apiCall({ timeout: 5000 });
+    return apiCall({timeout: 5000});
   }
 }
 ```
@@ -27,7 +27,7 @@ const API_TIMEOUT_MS = 5000;
 
 function fetchData() {
   if (attempts < MAX_RETRY_ATTEMPTS) {
-    return apiCall({ timeout: API_TIMEOUT_MS });
+    return apiCall({timeout: API_TIMEOUT_MS});
   }
 }
 ```
@@ -50,4 +50,5 @@ Flag ONLY when ALL of these are true:
 - The value is defined as a named constant in the same file or imported module
 
 **Search Patterns** (hints for reviewers):
+
 - Hardcoded numbers/strings (not self-explanatory like Math.PI or "error")

@@ -27,15 +27,15 @@ Reference: [Composition Pattern Guide](https://composition-pattern-starter.verce
   shouldEnableSorting
   shouldShowPagination
   shouldHighlightOnHover
-/>
+/>;
 
 type TableProps = {
   data: Item[];
   columns: Column[];
-  shouldShowSearchBar?: boolean;    // Could be <Table.SearchBar />
-  shouldShowHeader?: boolean;       // Could be <Table.Header />
-  shouldEnableSorting?: boolean;    // Configuration for header behavior
-  shouldShowPagination?: boolean;   // Could be <Table.Pagination />
+  shouldShowSearchBar?: boolean; // Could be <Table.SearchBar />
+  shouldShowHeader?: boolean; // Could be <Table.Header />
+  shouldEnableSorting?: boolean; // Configuration for header behavior
+  shouldShowPagination?: boolean; // Could be <Table.Pagination />
   shouldHighlightOnHover?: boolean; // Configuration for styling behavior
 };
 ```
@@ -48,30 +48,40 @@ type TableProps = {
 
 ```tsx
 <BaseWidgetItem
-    icon={icon}
-    iconBackgroundColor={theme.widgetIconBG}
-    iconFill={theme.widgetIconFill}
-    title={translate(translationKey, {count})}
-    subtitle={subtitle}
-    ctaText={translate('homePage.forYouSection.begin')}
-    onCtaPress={handler}
-/>
+  icon={icon}
+  iconBackgroundColor={theme.widgetIconBG}
+  iconFill={theme.widgetIconFill}
+  title={translate(translationKey, {count})}
+  subtitle={subtitle}
+  ctaText={translate('homePage.forYouSection.begin')}
+  onCtaPress={handler}
+/>;
 
 // Inside the component — conditional rendering controlled by props:
-function BaseWidgetItem({icon, iconBackgroundColor, title, subtitle, ctaText, onCtaPress, iconFill}: BaseWidgetItemProps) {
-    return (
-        <View>
-            <View style={styles.getWidgetItemIconContainerStyle(iconBackgroundColor)}>
-                <Icon src={icon} fill={iconFill ?? theme.white} />
-            </View>
-            <View>
-                {/* ❌ Prop exists solely for this conditional */}
-                {!!subtitle && <Text style={styles.widgetItemSubtitle}>{subtitle}</Text>}
-                <Text style={styles.widgetItemTitle}>{title}</Text>
-            </View>
-            <Button text={ctaText} onPress={onCtaPress} />
-        </View>
-    );
+function BaseWidgetItem({
+  icon,
+  iconBackgroundColor,
+  title,
+  subtitle,
+  ctaText,
+  onCtaPress,
+  iconFill,
+}: BaseWidgetItemProps) {
+  return (
+    <View>
+      <View style={styles.getWidgetItemIconContainerStyle(iconBackgroundColor)}>
+        <Icon src={icon} fill={iconFill ?? theme.white} />
+      </View>
+      <View>
+        {/* ❌ Prop exists solely for this conditional */}
+        {!!subtitle && (
+          <Text style={styles.widgetItemSubtitle}>{subtitle}</Text>
+        )}
+        <Text style={styles.widgetItemTitle}>{title}</Text>
+      </View>
+      <Button text={ctaText} onPress={onCtaPress} />
+    </View>
+  );
 }
 ```
 
@@ -84,29 +94,36 @@ function BaseWidgetItem({icon, iconBackgroundColor, title, subtitle, ctaText, on
 
 ```tsx
 <MenuItem
-    title="Settings"
-    leftComponent={<Avatar source={avatarURL} />}
-    rightComponent={<Badge count={unreadCount} />}
-    furtherDetailsComponent={<CustomDetails />}
-/>
+  title="Settings"
+  leftComponent={<Avatar source={avatarURL} />}
+  rightComponent={<Badge count={unreadCount} />}
+  furtherDetailsComponent={<CustomDetails />}
+/>;
 
 type MenuItemProps = {
-    title: string;
-    leftComponent?: ReactNode;            // Positional slot configured via prop
-    rightComponent?: ReactNode;           // Another positional slot
-    furtherDetailsComponent?: ReactElement; // Yet another slot
+  title: string;
+  leftComponent?: ReactNode; // Positional slot configured via prop
+  rightComponent?: ReactNode; // Another positional slot
+  furtherDetailsComponent?: ReactElement; // Yet another slot
 };
 
 // Inside the component — each slot is a conditional render:
-function MenuItem({title, leftComponent, rightComponent, furtherDetailsComponent}: MenuItemProps) {
-    return (
-        <View style={styles.row}>
-            {!!leftComponent && <View style={styles.left}>{leftComponent}</View>}
-            <Text>{title}</Text>
-            {!!rightComponent && rightComponent}
-            {!!furtherDetailsComponent && <View style={styles.details}>{furtherDetailsComponent}</View>}
-        </View>
-    );
+function MenuItem({
+  title,
+  leftComponent,
+  rightComponent,
+  furtherDetailsComponent,
+}: MenuItemProps) {
+  return (
+    <View style={styles.row}>
+      {!!leftComponent && <View style={styles.left}>{leftComponent}</View>}
+      <Text>{title}</Text>
+      {!!rightComponent && rightComponent}
+      {!!furtherDetailsComponent && (
+        <View style={styles.details}>{furtherDetailsComponent}</View>
+      )}
+    </View>
+  );
 }
 ```
 
@@ -118,18 +135,18 @@ function MenuItem({title, leftComponent, rightComponent, furtherDetailsComponent
 
 ```tsx
 <SettingsDialog
-    isOpen={isOpen}
-    onClose={onClose}
-    title="Settings"
-    description="Manage your preferences"
-    tabs={tabs}
-    activeTab={activeTab}
-    onTabChange={handleTabChange}
-    onSave={handleSave}
-    onReset={handleReset}
-    values={formValues}
-    onChange={handleChange}
-    // ... props grow with every feature
+  isOpen={isOpen}
+  onClose={onClose}
+  title="Settings"
+  description="Manage your preferences"
+  tabs={tabs}
+  activeTab={activeTab}
+  onTabChange={handleTabChange}
+  onSave={handleSave}
+  onReset={handleReset}
+  values={formValues}
+  onChange={handleChange}
+  // ... props grow with every feature
 />
 ```
 
@@ -152,25 +169,27 @@ function MenuItem({title, leftComponent, rightComponent, furtherDetailsComponent
 ```tsx
 // B) With embedded conditionals (worse): business logic mixed into data declarations
 const todoItems = [
-    {
-        key: 'submit',
-        count: submitCount,
-        icon: Send,
-        translationKey: '...',
-        handler: handleSubmit,
-    },
-    {
-        key: 'approve',
-        count: approveCount,
-        icon: ThumbsUp,
-        translationKey: '...',
-        handler: handleApprove,
-    },
-].filter((item) => item.count > 0);
+  {
+    key: 'submit',
+    count: submitCount,
+    icon: Send,
+    translationKey: '...',
+    handler: handleSubmit,
+  },
+  {
+    key: 'approve',
+    count: approveCount,
+    icon: ThumbsUp,
+    translationKey: '...',
+    handler: handleApprove,
+  },
+].filter(item => item.count > 0);
 
-{todoItems.map(({key, icon, ...rest}) => (
+{
+  todoItems.map(({key, icon, ...rest}) => (
     <BaseWidgetItem key={key} icon={icon} {...rest} />
-))}
+  ));
+}
 ```
 
 #### Incorrect (configuration — render function props)
@@ -182,26 +201,31 @@ const todoItems = [
 
 ```tsx
 <Section
-    title="Features"
-    renderSubtitle={() => (
-        <View>
-            <Text style={styles.subtitle}>Advanced features for your workspace</Text>
-            <Badge type="new" />
-        </View>
-    )}
-    overlayContent={() => isLoading && <LoadingOverlay />}
-/>
+  title="Features"
+  renderSubtitle={() => (
+    <View>
+      <Text style={styles.subtitle}>Advanced features for your workspace</Text>
+      <Badge type="new" />
+    </View>
+  )}
+  overlayContent={() => isLoading && <LoadingOverlay />}
+/>;
 
 // Inside the component — render functions called inline:
-function Section({title, renderSubtitle, renderTitle, overlayContent}: SectionProps) {
-    return (
-        <View>
-            {renderTitle ? renderTitle() : <Text>{title}</Text>}
-            {renderSubtitle ? renderSubtitle() : null}
-            {children}
-            {overlayContent?.()}
-        </View>
-    );
+function Section({
+  title,
+  renderSubtitle,
+  renderTitle,
+  overlayContent,
+}: SectionProps) {
+  return (
+    <View>
+      {renderTitle ? renderTitle() : <Text>{title}</Text>}
+      {renderSubtitle ? renderSubtitle() : null}
+      {children}
+      {overlayContent?.()}
+    </View>
+  );
 }
 ```
 
@@ -229,51 +253,118 @@ function Section({title, renderSubtitle, renderTitle, overlayContent}: SectionPr
 ```tsx
 // Implementation — each sub-component owns its behavior:
 
-function Container({children, onPress, accessibilityLabel}: {children: React.ReactNode; onPress?: () => void; accessibilityLabel?: string}) {
-    const styles = useThemeStyles();
-    const content = <View style={[styles.flexRow, styles.alignItemsCenter, styles.gap3]}>{children}</View>;
+function Container({
+  children,
+  onPress,
+  accessibilityLabel,
+}: {
+  children: React.ReactNode;
+  onPress?: () => void;
+  accessibilityLabel?: string;
+}) {
+  const styles = useThemeStyles();
+  const content = (
+    <View style={[styles.flexRow, styles.alignItemsCenter, styles.gap3]}>
+      {children}
+    </View>
+  );
 
-    if (onPress) {
-        return (
-            <PressableWithFeedback onPress={onPress} accessibilityLabel={accessibilityLabel} accessibilityRole="button">
-                {content}
-            </PressableWithFeedback>
-        );
-    }
-    return content;
+  if (onPress) {
+    return (
+      <PressableWithFeedback
+        onPress={onPress}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityRole="button">
+        {content}
+      </PressableWithFeedback>
+    );
+  }
+  return content;
 }
 
-function WidgetIcon({src, backgroundColor, fill}: {src: IconAsset; backgroundColor: string; fill?: string}) {
-    const styles = useThemeStyles();
-    const theme = useTheme();
-    return (
-        <View style={styles.getWidgetItemIconContainerStyle(backgroundColor)}>
-            <Icon src={src} width={variables.iconSizeNormal} height={variables.iconSizeNormal} fill={fill ?? theme.white} />
-        </View>
-    );
+function WidgetIcon({
+  src,
+  backgroundColor,
+  fill,
+}: {
+  src: IconAsset;
+  backgroundColor: string;
+  fill?: string;
+}) {
+  const styles = useThemeStyles();
+  const theme = useTheme();
+  return (
+    <View style={styles.getWidgetItemIconContainerStyle(backgroundColor)}>
+      <Icon
+        src={src}
+        width={variables.iconSizeNormal}
+        height={variables.iconSizeNormal}
+        fill={fill ?? theme.white}
+      />
+    </View>
+  );
 }
 
 function Content({children}: {children: React.ReactNode}) {
-    const styles = useThemeStyles();
-    return <View style={[styles.flex1, styles.flexColumn, styles.justifyContentCenter]}>{children}</View>;
+  const styles = useThemeStyles();
+  return (
+    <View
+      style={[styles.flex1, styles.flexColumn, styles.justifyContentCenter]}>
+      {children}
+    </View>
+  );
 }
 
-function Title({children, numberOfLines}: {children: React.ReactNode; numberOfLines?: number}) {
-    const styles = useThemeStyles();
-    return <Text style={styles.widgetItemTitle} numberOfLines={numberOfLines}>{children}</Text>;
+function Title({
+  children,
+  numberOfLines,
+}: {
+  children: React.ReactNode;
+  numberOfLines?: number;
+}) {
+  const styles = useThemeStyles();
+  return (
+    <Text style={styles.widgetItemTitle} numberOfLines={numberOfLines}>
+      {children}
+    </Text>
+  );
 }
 
 function Subtitle({children}: {children: React.ReactNode}) {
-    const styles = useThemeStyles();
-    return <Text style={styles.widgetItemSubtitle}>{children}</Text>;
+  const styles = useThemeStyles();
+  return <Text style={styles.widgetItemSubtitle}>{children}</Text>;
 }
 
-function Action({onPress, isLoading, children}: {onPress: () => void; isLoading?: boolean; children: string}) {
-    const styles = useThemeStyles();
-    return <Button text={children} onPress={onPress} success small isLoading={isLoading} style={styles.widgetItemButton} />;
+function Action({
+  onPress,
+  isLoading,
+  children,
+}: {
+  onPress: () => void;
+  isLoading?: boolean;
+  children: string;
+}) {
+  const styles = useThemeStyles();
+  return (
+    <Button
+      text={children}
+      onPress={onPress}
+      success
+      small
+      isLoading={isLoading}
+      style={styles.widgetItemButton}
+    />
+  );
 }
 
-const WidgetItem = {Container, Icon: WidgetIcon, Content, Title, Subtitle, Action};
+const WidgetItem = {
+  Container,
+  Icon: WidgetIcon,
+  Content,
+  Title,
+  Subtitle,
+  Action,
+};
 export default WidgetItem;
 ```
 
@@ -306,22 +397,20 @@ export default WidgetItem;
 
 ```tsx
 <Settings.Provider>
-    <Settings.Trigger>
-        <Button>Open Settings</Button>
-    </Settings.Trigger>
+  <Settings.Trigger>
+    <Button>Open Settings</Button>
+  </Settings.Trigger>
 
-    <Settings.Dialog>
-        <Settings.Header title="Settings" description="Manage your preferences" />
+  <Settings.Dialog>
+    <Settings.Header title="Settings" description="Manage your preferences" />
 
-        <Settings.Content>
-            {/* Form content */}
-        </Settings.Content>
+    <Settings.Content>{/* Form content */}</Settings.Content>
 
-        <Settings.Footer>
-            <Settings.ResetButton />
-            <Settings.SaveButton />
-        </Settings.Footer>
-    </Settings.Dialog>
+    <Settings.Footer>
+      <Settings.ResetButton />
+      <Settings.SaveButton />
+    </Settings.Footer>
+  </Settings.Dialog>
 </Settings.Provider>
 
 // No props between blocks — context manages everything
@@ -338,24 +427,28 @@ export default WidgetItem;
 ```tsx
 // Each item declared as JSX — self-contained, type-safe, independently modifiable
 <ForYouSection.Container>
-    {submitCount > 0 && (
-        <WidgetItem.Container onPress={handleSubmit}>
-            <WidgetItem.Icon src={Send} backgroundColor={theme.widgetIconBG} />
-            <WidgetItem.Content>
-                <WidgetItem.Title>{translate('homePage.forYouSection.submit', {count: submitCount})}</WidgetItem.Title>
-            </WidgetItem.Content>
-            <WidgetItem.Action onPress={handleSubmit}>{beginText}</WidgetItem.Action>
-        </WidgetItem.Container>
-    )}
-    {approveCount > 0 && (
-        <WidgetItem.Container onPress={handleApprove}>
-            <WidgetItem.Icon src={ThumbsUp} backgroundColor={theme.widgetIconBG} />
-            <WidgetItem.Content>
-                <WidgetItem.Title>{translate('homePage.forYouSection.approve', {count: approveCount})}</WidgetItem.Title>
-            </WidgetItem.Content>
-            <WidgetItem.Action onPress={handleApprove}>{beginText}</WidgetItem.Action>
-        </WidgetItem.Container>
-    )}
+  {submitCount > 0 && (
+    <WidgetItem.Container onPress={handleSubmit}>
+      <WidgetItem.Icon src={Send} backgroundColor={theme.widgetIconBG} />
+      <WidgetItem.Content>
+        <WidgetItem.Title>
+          {translate('homePage.forYouSection.submit', {count: submitCount})}
+        </WidgetItem.Title>
+      </WidgetItem.Content>
+      <WidgetItem.Action onPress={handleSubmit}>{beginText}</WidgetItem.Action>
+    </WidgetItem.Container>
+  )}
+  {approveCount > 0 && (
+    <WidgetItem.Container onPress={handleApprove}>
+      <WidgetItem.Icon src={ThumbsUp} backgroundColor={theme.widgetIconBG} />
+      <WidgetItem.Content>
+        <WidgetItem.Title>
+          {translate('homePage.forYouSection.approve', {count: approveCount})}
+        </WidgetItem.Title>
+      </WidgetItem.Content>
+      <WidgetItem.Action onPress={handleApprove}>{beginText}</WidgetItem.Action>
+    </WidgetItem.Container>
+  )}
 </ForYouSection.Container>
 ```
 
@@ -369,16 +462,16 @@ export default WidgetItem;
 ```tsx
 // Consumer controls what appears and where — each slot is explicit JSX
 <MenuItem.Container onPress={onNavigate}>
-    <MenuItem.Left>
-        <Avatar source={avatarURL} />
-    </MenuItem.Left>
-    <MenuItem.Content>
-        <MenuItem.Title>Settings</MenuItem.Title>
-        <MenuItem.Description>Manage your preferences</MenuItem.Description>
-    </MenuItem.Content>
-    <MenuItem.Right>
-        <Badge count={unreadCount} />
-    </MenuItem.Right>
+  <MenuItem.Left>
+    <Avatar source={avatarURL} />
+  </MenuItem.Left>
+  <MenuItem.Content>
+    <MenuItem.Title>Settings</MenuItem.Title>
+    <MenuItem.Description>Manage your preferences</MenuItem.Description>
+  </MenuItem.Content>
+  <MenuItem.Right>
+    <Badge count={unreadCount} />
+  </MenuItem.Right>
 </MenuItem.Container>
 ```
 
@@ -392,17 +485,15 @@ export default WidgetItem;
 ```tsx
 // Each area is a composable child — no render functions needed
 <Section>
-    <Section.Title>Features</Section.Title>
-    <Section.Subtitle>
-        <Text style={styles.subtitle}>Advanced features for your workspace</Text>
-        <Badge type="new" />
-    </Section.Subtitle>
-    <Section.Content>
-        {children}
-    </Section.Content>
-    <Suspense fallback={<Section.Skeleton />}>
-        <Section.Overlay />
-    </Suspense>
+  <Section.Title>Features</Section.Title>
+  <Section.Subtitle>
+    <Text style={styles.subtitle}>Advanced features for your workspace</Text>
+    <Badge type="new" />
+  </Section.Subtitle>
+  <Section.Content>{children}</Section.Content>
+  <Suspense fallback={<Section.Skeleton />}>
+    <Section.Overlay />
+  </Suspense>
 </Section>
 ```
 
@@ -415,11 +506,13 @@ export default WidgetItem;
 Flag when ANY of these are true:
 
 **Case 1 — Boolean flag configuration:**
+
 - A component uses boolean/flag props (matching the Case 1 search patterns) that cause `if/else` or ternary branching inside the component body
 - These flags control feature presence, layout strategy, or behavior within the component
 - These features could instead be expressed as composable child components
 
 **Case 2 — Content prop configuration:**
+
 - An optional content prop's **sole purpose** is to conditionally render a UI element
 - The test: if removing the prop would only remove a `{!!prop && <Element />}` or `{prop ? <Element /> : null}` block and nothing else, the element should be a composable child instead
 - This applies when **adding new optional content props** to new or existing components — not when modifying existing conditional rendering during a bug fix
@@ -427,6 +520,7 @@ Flag when ANY of these are true:
 - The test: the component wraps the prop in a conditional render (`{!!prop && <Wrapper>{prop}</Wrapper>}`) or renders it directly — the slot could instead be a compound component child
 
 **Detection steps for Case 2:**
+
 1. In the diff, search for conditional rendering patterns: `{!!prop &&`, `{prop &&`, `{prop ? <...> : null}`
 2. For each match, identify the variable used in the condition (e.g., `subtitle` in `{!!subtitle && <Text>...`)
 3. Check the component's type definition — is this prop optional (`subtitle?: string`)?
@@ -434,11 +528,13 @@ Flag when ANY of these are true:
 5. If yes to both (optional + sole purpose is conditional render) → flag as Case 2 violation
 
 **Case 3 — Monolithic prop interface:**
+
 - A component receives a large set of props that collectively configure its appearance and behavior (e.g., dialog with `isOpen`, `title`, `tabs`, `activeTab`, `onTabChange`, `onSave`, `onReset`, `values`)
 - These props could be broken into independent composable blocks: Provider manages state, sub-components render independently
 - The component becomes a "configuration object consumer" rather than a composition of building blocks
 
 **Case 4 — Config-array driven rendering:**
+
 - Statically-known items (finite, fixed at development time) are encoded as a data array of config objects
 - The array is `.map()`'d through a generic component to produce JSX
 - Each item has distinct behavior or props that could be expressed as individual JSX elements or dedicated components
@@ -446,6 +542,7 @@ Flag when ANY of these are true:
 - **Important**: Using compound components inside `.map()` over a static array does not resolve the violation — the fix is to inline each item as distinct JSX, not to improve the mapped component's API. The anti-pattern is the static config array itself, not the component being mapped.
 
 **Case 5 — Render function props:**
+
 - A component accepts `render*` function props (e.g., `renderTitle`, `renderSubtitle`, `renderFooter`) that return JSX
 - The component calls these functions to fill specific areas of its layout
 - Each render function corresponds to an area that could be a compound component child instead
@@ -456,6 +553,7 @@ In all cases, the rule applies to: **new components**, **new features added to e
 **Consumer vs. Creator:** New code that consumes a component with a known configuration-heavy API (many props controlling what/how to render) SHOULD be flagged. Each new consumer cements the config pattern and makes future refactoring harder. The fix is to advocate for a compositional wrapper or refactor — not to silently adopt the old pattern. Flag new consumers at the same severity as the component creator.
 
 **DO NOT flag if:**
+
 - Props are domain identifiers used for data fetching (e.g., `reportID`, `policyID`, `transactionID`)
 - Props are event handlers for abstract actions (e.g., `onPress`, `onChange`, `onSelectRow`)
 - Props are **purely presentational** (e.g., `style`, `testID`, `numberOfLines`, `fill`, `iconFill`). A prop is presentational ONLY if removing it would change appearance but NOT structure, content, or layout strategy. Props that select between rendering strategies (e.g., `shouldUseAspectRatio` toggling layout modes, `shouldShowX` toggling element visibility) or control which content appears are NOT presentational — they are behavioral flags (Case 1).
@@ -471,6 +569,7 @@ In all cases, the rule applies to: **new components**, **new features added to e
 - The render function receives **per-item runtime data** from a dynamic collection (e.g., `renderSuggestionMenuItem(item, index)`) — this is list-style rendering, not slot configuration
 
 **Search Patterns** (hints for reviewers):
+
 - **Case 1**: `should\w+`, `can\w+`, `enable`, `disable` (boolean flag prefixes in prop types)
 - **Case 2**: `{!!`, `&&\s*<`, `?\s*<`, `: null`, combined with optional prop markers (`?:` in type definitions); named `ReactNode` or `ReactElement` optional props (`\w+\?:\s*(React\.)?React(Node|Element)`)
 - **Case 3**: Components where props collectively configure appearance AND behavior — look for a mix of state props, handler props, and content/slot props in the same type definition

@@ -23,23 +23,23 @@ When unrelated pieces of data are grouped into a single state structure, if an u
 
 ```tsx
 function SessionsDashboardContextProvider({children}) {
-    // Many unrelated Onyx subscriptions bundled together
-    const [session] = useOnyx(ONYXKEYS.SESSION);
-    const [drinkingSessions] = useOnyx(ONYXKEYS.COLLECTION.DRINKING_SESSION);
-    const [network] = useOnyx(ONYXKEYS.NETWORK);
-    const [isSidebarLoaded] = useOnyx(ONYXKEYS.IS_SIDEBAR_LOADED);
-    const [updateAvailable] = useOnyx(ONYXKEYS.UPDATE_AVAILABLE);
-    const [lastRoute] = useOnyx(ONYXKEYS.LAST_ROUTE);
+  // Many unrelated Onyx subscriptions bundled together
+  const [session] = useOnyx(ONYXKEYS.SESSION);
+  const [drinkingSessions] = useOnyx(ONYXKEYS.COLLECTION.DRINKING_SESSION);
+  const [network] = useOnyx(ONYXKEYS.NETWORK);
+  const [isSidebarLoaded] = useOnyx(ONYXKEYS.IS_SIDEBAR_LOADED);
+  const [updateAvailable] = useOnyx(ONYXKEYS.UPDATE_AVAILABLE);
+  const [lastRoute] = useOnyx(ONYXKEYS.LAST_ROUTE);
 
-    // Context value mixes unrelated concerns
-    const contextValue = {
-        orderedSessions,            // List data
-        currentSessionID,           // Navigation state
-        isOnline: !network?.isOffline, // Network utility
-        clearSessionCache,          // Cache management utility
-    };
+  // Context value mixes unrelated concerns
+  const contextValue = {
+    orderedSessions, // List data
+    currentSessionID, // Navigation state
+    isOnline: !network?.isOffline, // Network utility
+    clearSessionCache, // Cache management utility
+  };
 
-    return <Context.Provider value={contextValue}>{children}</Context.Provider>;
+  return <Context.Provider value={contextValue}>{children}</Context.Provider>;
 }
 
 // A component needing only currentSessionID re-renders when orderedSessions changes
@@ -56,37 +56,44 @@ function SessionsDashboardContextProvider({children}) {
 
 ```tsx
 type KeyboardStateContextValue = {
-    isKeyboardShown: boolean;
-    isKeyboardActive: boolean;
-    keyboardHeight: number;
+  isKeyboardShown: boolean;
+  isKeyboardActive: boolean;
+  keyboardHeight: number;
 };
 
 function KeyboardStateProvider({children}: ChildrenProps) {
-    const [keyboardHeight, setKeyboardHeight] = useState(0);
-    const [isKeyboardActive, setIsKeyboardActive] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [isKeyboardActive, setIsKeyboardActive] = useState(false);
 
-    useEffect(() => {
-        const showListener = KeyboardEvents.addListener('keyboardDidShow', (e) => {
-            setKeyboardHeight(e.height);
-            setIsKeyboardActive(true);
-        });
-        const hideListener = KeyboardEvents.addListener('keyboardDidHide', () => {
-            setKeyboardHeight(0);
-            setIsKeyboardActive(false);
-        });
-        return () => {
-            showListener.remove();
-            hideListener.remove();
-        };
-    }, []);
+  useEffect(() => {
+    const showListener = KeyboardEvents.addListener('keyboardDidShow', e => {
+      setKeyboardHeight(e.height);
+      setIsKeyboardActive(true);
+    });
+    const hideListener = KeyboardEvents.addListener('keyboardDidHide', () => {
+      setKeyboardHeight(0);
+      setIsKeyboardActive(false);
+    });
+    return () => {
+      showListener.remove();
+      hideListener.remove();
+    };
+  }, []);
 
-    const contextValue = useMemo(() => ({
-        keyboardHeight,
-        isKeyboardShown: keyboardHeight !== 0,  // Derived, not separate state
-        isKeyboardActive,
-    }), [keyboardHeight, isKeyboardActive]);
+  const contextValue = useMemo(
+    () => ({
+      keyboardHeight,
+      isKeyboardShown: keyboardHeight !== 0, // Derived, not separate state
+      isKeyboardActive,
+    }),
+    [keyboardHeight, isKeyboardActive],
+  );
 
-    return <KeyboardStateContext.Provider value={contextValue}>{children}</KeyboardStateContext.Provider>;
+  return (
+    <KeyboardStateContext.Provider value={contextValue}>
+      {children}
+    </KeyboardStateContext.Provider>
+  );
 }
 ```
 
@@ -99,17 +106,20 @@ function KeyboardStateProvider({children}: ChildrenProps) {
 Flag when a state structure (context, hook, store, or subscription) bundles unrelated concerns together, causing consumers to re-render when data they don't use changes.
 
 **Signs of violation:**
+
 - State provider (context, hook, or store) that bundles unrelated data (e.g., navigation state + list data + cache utilities in one structure)
 - State object where properties serve different purposes and change independently
 - Multiple unrelated subscriptions (`useOnyx`, `useContext`, store selectors) aggregated into a single exposed value
 - Consumers of a state source that only use a subset of the provided values
 
 **DO NOT flag if:**
+
 - State values are cohesive — they change together and serve the same purpose (e.g., `keyboardHeight` + `isKeyboardShown` both relate to keyboard state)
 - The state structure is intentionally designed as an aggregation point and consumers use most/all values
 - Individual `useOnyx` calls without selectors — this is covered by [PERF-11]
 
 **Search Patterns** (hints for reviewers):
+
 - `Context`
 - `Provider`
 - `useOnyx`

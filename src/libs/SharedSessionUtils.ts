@@ -157,9 +157,7 @@ function mayInviteToSession(
  */
 function getSessionHostName(
   shared:
-    | Pick<SharedSession, 'admin_uid' | 'member_profiles'>
-    | null
-    | undefined,
+    Pick<SharedSession, 'admin_uid' | 'member_profiles'> | null | undefined,
 ): string | undefined {
   const adminID = shared?.admin_uid;
   if (!adminID) {

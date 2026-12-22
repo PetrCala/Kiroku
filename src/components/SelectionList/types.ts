@@ -403,8 +403,7 @@ type BaseSelectionListProps<TItem extends ListItem> = Partial<ChildrenProps> & {
 
   /** Ref for textInput */
   textInputRef?:
-    | MutableRefObject<TextInput | null>
-    | ((ref: TextInput | null) => void);
+    MutableRefObject<TextInput | null> | ((ref: TextInput | null) => void);
 
   /** Styles for the section title */
   sectionTitleStyles?: StyleProp<ViewStyle>;

@@ -15,10 +15,12 @@ title: Optimize data selection and handling
 This means selectors are a double-edged sword. A well-written selector that returns a primitive or a small object is highly effective — it skips re-renders when unrelated data changes, and `deepEqual` on a small value is trivial. But a poorly-written selector that returns a large object, a full collection, or a non-plain type like `Set`/`Map` makes things worse — it forces an expensive `deepEqual` on every Onyx update with no re-render savings.
 
 **When to use a selector:**
+
 - To pick a few fields from a single Onyx key (reduces re-renders from unrelated field changes)
 - To compute a final scalar (boolean, number, string) from a larger dataset
 
 **When NOT to use a selector:**
+
 - To transform or reshape data without reducing its size — subscribe without a selector and transform inline instead
 - To extract a large sub-property (e.g., `(data) => data?.reports`) — just access it directly after the hook
 - To filter/map entire collections into arrays — the output is still large, `deepEqual` still expensive
@@ -29,51 +31,54 @@ This means selectors are a double-edged sword. A well-written selector that retu
 ```tsx
 // BAD: No selector — component re-renders when any user field changes, even unused ones
 function UserProfile({userId}) {
-    const [user] = useOnyx(`${ONYXKEYS.USER}${userId}`);
-    return <Text>{user?.name}</Text>;
+  const [user] = useOnyx(`${ONYXKEYS.USER}${userId}`);
+  return <Text>{user?.name}</Text>;
 }
 
 // BAD: Selector maps an entire collection — deepEqual must compare every item
 const [sessions] = useOnyx(ONYXKEYS.COLLECTION.DRINKING_SESSION, {
-    selector: (sessions) =>
-        Object.fromEntries(
-            Object.entries(sessions ?? {}).map(([key, session]) => [
-                key,
-                {id: session?.id, title: session?.title, type: session?.type},
-            ]),
-        ),
+  selector: sessions =>
+    Object.fromEntries(
+      Object.entries(sessions ?? {}).map(([key, session]) => [
+        key,
+        {id: session?.id, title: session?.title, type: session?.type},
+      ]),
+    ),
 });
 
 // BAD: Selector extracts a large sub-property without narrowing
 const [sessionAttributes] = useOnyx(ONYXKEYS.DERIVED.SESSION_ATTRIBUTES, {
-    selector: (data) => data?.sessions,
+  selector: data => data?.sessions,
 });
 
 // BAD: Selector filters/maps a collection into an array — deepEqual on every item
-const [archivedSessionIdsArray] = useOnyx(ONYXKEYS.COLLECTION.DRINKING_SESSION, {
+const [archivedSessionIdsArray] = useOnyx(
+  ONYXKEYS.COLLECTION.DRINKING_SESSION,
+  {
     selector: (data): string[] =>
-        Object.entries(data ?? {})
-            .filter(([, value]) => value?.isArchived)
-            .map(([key]) => key),
-});
+      Object.entries(data ?? {})
+        .filter(([, value]) => value?.isArchived)
+        .map(([key]) => key),
+  },
+);
 
 // BAD: Selector returns a Set — deepEqual is extremely slow on Sets
 const [archivedSessionIds] = useOnyx(ONYXKEYS.COLLECTION.DRINKING_SESSION, {
-    selector: (data): Set<string> => {
-        const ids = new Set<string>();
-        Object.entries(data ?? {}).forEach(([key, value]) => {
-            if (value?.isArchived) {
-                ids.add(key);
-            }
-        });
-        return ids;
-    },
+  selector: (data): Set<string> => {
+    const ids = new Set<string>();
+    Object.entries(data ?? {}).forEach(([key, value]) => {
+      if (value?.isArchived) {
+        ids.add(key);
+      }
+    });
+    return ids;
+  },
 });
 
 // BAD: Selector returns an array when the component only needs a boolean
 const [sessionSummaries] = useOnyx(ONYXKEYS.COLLECTION.DRINKING_SESSION, {
-    selector: (sessions) =>
-        Object.values(sessions ?? {}).filter((s) => s?.total === 0),
+  selector: sessions =>
+    Object.values(sessions ?? {}).filter(s => s?.total === 0),
 });
 const hasEmptySessions = sessionSummaries.length > 0;
 ```
@@ -83,22 +88,22 @@ const hasEmptySessions = sessionSummaries.length > 0;
 ```tsx
 // GOOD: Selector picks only the fields the component needs from a single item
 function UserProfile({userId}) {
-    const [user] = useOnyx(`${ONYXKEYS.USER}${userId}`, {
-        selector: (user) => ({
-            name: user?.name,
-            avatar: user?.avatar,
-        }),
-    });
-    return <Text>{user?.name}</Text>;
+  const [user] = useOnyx(`${ONYXKEYS.USER}${userId}`, {
+    selector: user => ({
+      name: user?.name,
+      avatar: user?.avatar,
+    }),
+  });
+  return <Text>{user?.name}</Text>;
 }
 
 // GOOD: No selector on collection — shallowEqual is cheap, transform inline
 const [sessions] = useOnyx(ONYXKEYS.COLLECTION.DRINKING_SESSION);
 const mappedSessions = Object.fromEntries(
-    Object.entries(sessions ?? {}).map(([key, session]) => [
-        key,
-        {id: session?.id, title: session?.title, type: session?.type},
-    ]),
+  Object.entries(sessions ?? {}).map(([key, session]) => [
+    key,
+    {id: session?.id, title: session?.title, type: session?.type},
+  ]),
 );
 
 // GOOD: No selector — access the property directly
@@ -108,15 +113,14 @@ const sessionList = sessionAttributes?.sessions;
 // GOOD: No selector — filter and compute Set inline
 const [drinkingSessions] = useOnyx(ONYXKEYS.COLLECTION.DRINKING_SESSION);
 const archivedSessionIds = new Set(
-    Object.entries(drinkingSessions ?? {})
-        .filter(([, value]) => value?.isArchived)
-        .map(([key]) => key),
+  Object.entries(drinkingSessions ?? {})
+    .filter(([, value]) => value?.isArchived)
+    .map(([key]) => key),
 );
 
 // GOOD: Selector computes the final boolean directly
 const [hasEmptySessions] = useOnyx(ONYXKEYS.COLLECTION.DRINKING_SESSION, {
-    selector: (sessions) =>
-        Object.values(sessions ?? {}).some((s) => s?.total === 0),
+  selector: sessions => Object.values(sessions ?? {}).some(s => s?.total === 0),
 });
 ```
 
@@ -140,6 +144,7 @@ Flag ONLY when ANY of these are true:
 - The data structure is static or the function requires the entire object for valid operations
 
 **Search Patterns** (hints for reviewers):
+
 - `useOnyx`
 - `selector`
 - `useOnyx.*selector`

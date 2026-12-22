@@ -10,10 +10,12 @@ title: Avoid side-effect spaghetti
 When multiple unrelated responsibilities are grouped into a single component, hook, or utility, if any one concern changes, then unrelated logic must be touched as well, increasing coupling, regression risk, and cognitive load. This is the single responsibility principle for React: extract small units that do very little, very well. A component with several unrelated effects is a code smell - even a single effect can benefit from extraction to something with a good name, proper description, and isolated tests.
 
 **Bucketing questions for refactoring:**
+
 1. Does this logic need the React render loop? YES -> Extract to a focused custom hook. NO -> Extract out of React entirely (e.g., Onyx migration, global initialization).
 2. Does this logic need to be in this component? YES -> Keep it, but use a focused hook. NO -> Extract to a separate component that owns this concern.
 
 **Hook granularity guidance:**
+
 - Group effects that serve the same purpose into one hook (e.g., all telemetry setup in `useTelemetry`)
 - Group effects that can be reused together across components
 - Don't create 15 separate single-effect hooks if 5 well-named grouped hooks make more sense
@@ -86,6 +88,7 @@ function Kiroku() {
 ```
 
 In this example:
+
 - The component handles telemetry, deep linking, audio, session, navigation, splash screen, and more
 - Each concern is interleaved with others, making it hard to modify one without risking regression in another
 - Effects could be extracted to focused hooks: `useTelemetrySpans`, `useDeepLinking`, `useAudioMode`, etc.
@@ -100,29 +103,29 @@ In this example:
 
 ```tsx
 function ForYouSection() {
-    const theme = useTheme();
-    const {translate} = useLocalize();
-    const {submitCount, approveCount} = useTodos();
+  const theme = useTheme();
+  const {translate} = useLocalize();
+  const {submitCount, approveCount} = useTodos();
 
-    // ❌ Internal render helper — closes over everything, hides structure
-    const renderTodoItems = () => (
-        <View style={styles.todoContainer}>
-            {todoItems.map(({key, icon, ...rest}) => (
-                <BaseWidgetItem key={key} icon={icon} {...rest} />
-            ))}
-        </View>
-    );
+  // ❌ Internal render helper — closes over everything, hides structure
+  const renderTodoItems = () => (
+    <View style={styles.todoContainer}>
+      {todoItems.map(({key, icon, ...rest}) => (
+        <BaseWidgetItem key={key} icon={icon} {...rest} />
+      ))}
+    </View>
+  );
 
-    // ❌ Another render helper — branching logic buried in a function
-    const renderContent = () => {
-        if (isLoadingApp) {
-            return <ActivityIndicator size="large" />;
-        }
-        return hasAnyTodos ? renderTodoItems() : <EmptyState />;
-    };
+  // ❌ Another render helper — branching logic buried in a function
+  const renderContent = () => {
+    if (isLoadingApp) {
+      return <ActivityIndicator size="large" />;
+    }
+    return hasAnyTodos ? renderTodoItems() : <EmptyState />;
+  };
 
-    // The return statement hides the actual render tree
-    return <WidgetContainer>{renderContent()}</WidgetContainer>;
+  // The return statement hides the actual render tree
+  return <WidgetContainer>{renderContent()}</WidgetContainer>;
 }
 ```
 
@@ -158,20 +161,20 @@ function ParentComponent({ sessionID }: { sessionID: string }) {
 ```tsx
 // Focused hook that does one thing well
 function useDebugShortcut() {
-    useEffect(() => {
-        const debugShortcutConfig = CONST.KEYBOARD_SHORTCUTS.DEBUG;
-        const unsubscribeDebugShortcut = KeyboardShortcut.subscribe(
-            debugShortcutConfig.shortcutKey,
-            () => toggleTestToolsModal(),
-            debugShortcutConfig.descriptionKey,
-            debugShortcutConfig.modifiers,
-            true,
-        );
+  useEffect(() => {
+    const debugShortcutConfig = CONST.KEYBOARD_SHORTCUTS.DEBUG;
+    const unsubscribeDebugShortcut = KeyboardShortcut.subscribe(
+      debugShortcutConfig.shortcutKey,
+      () => toggleTestToolsModal(),
+      debugShortcutConfig.descriptionKey,
+      debugShortcutConfig.modifiers,
+      true,
+    );
 
-        return () => {
-            unsubscribeDebugShortcut();
-        };
-    }, []);
+    return () => {
+      unsubscribeDebugShortcut();
+    };
+  }, []);
 }
 ```
 
@@ -184,6 +187,7 @@ function useDebugShortcut() {
 Flag when a component, hook, or utility aggregates multiple unrelated responsibilities in a single unit, making it difficult to modify one concern without touching others.
 
 **Signs of violation:**
+
 - Component has several `useEffect` hooks handling unrelated concerns (e.g., telemetry, deep linking, audio, session management all in one component)
 - A single `useEffect` or hook handles multiple distinct responsibilities
 - Unrelated state variables are interdependent or updated together
@@ -194,17 +198,20 @@ Flag when a component, hook, or utility aggregates multiple unrelated responsibi
 - The component's return statement calls these helpers instead of showing the render tree directly
 
 **What counts as "unrelated":**
+
 - Group by responsibility (what the code does), NOT by timing (when it runs)
 - Data fetching and analytics are NOT related — they serve different purposes even if both run on mount
 - Session management and audio configuration are NOT related — different domains entirely
 
 **DO NOT flag if:**
+
 - Component is a thin orchestration layer that ONLY composes child components (no business logic, no effects beyond rendering)
 - Effects are extracted into focused custom hooks with single responsibilities (e.g., `useDebugShortcut`, `usePriorityMode`) — inline `useEffect` calls are a code smell and should be named hooks
 - The internal function is a **callback or event handler** (e.g., `handlePress`, `onSubmit`), not a render helper — only functions that return JSX qualify
 - The internal function is a **single early return** for a guard clause (e.g., `if (!data) return <EmptyState />;` at the top of the component) — simple guards in the component body are not render helpers
 
 **Search Patterns** (hints for reviewers):
+
 - `useEffect`
 - `useOnyx`
 - `const render\w+\s*=` or `function render\w+` inside a component body (internal render helpers)

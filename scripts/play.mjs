@@ -993,7 +993,7 @@ async function cmdPromote({versionCode, track, userFraction, dir, notes}) {
         ? `Ramping the ${onTarget.status} release already on ${track} (${Math.round((onTarget.userFraction ?? 0) * 100)}% now)`
         : 'Promoting from the internal track',
     );
-    const releaseNotes = notes.length ? notes : onTarget?.releaseNotes ?? [];
+    const releaseNotes = notes.length ? notes : (onTarget?.releaseNotes ?? []);
     if (!notes.length && releaseNotes.length)
       L(`Keeping the release notes already on the ${track} release`);
     const listed = new Set(listings.map(l => l.language));
@@ -1133,7 +1133,7 @@ async function cmdRamp({track, versionCode: wanted, complete}) {
     );
     return;
   }
-  const next = complete ? 1 : RAMP_STEPS.find(s => s > now + 1e-9) ?? 1;
+  const next = complete ? 1 : (RAMP_STEPS.find(s => s > now + 1e-9) ?? 1);
   L(
     `${showCode(versionCode)} is at ${percent(staged)} on ${track}; ${next === 1 ? 'completing the rollout' : `stepping to ${Math.round(next * 100)}%`}`,
   );

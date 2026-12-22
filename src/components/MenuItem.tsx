@@ -597,7 +597,7 @@ function MenuItem(
                               fill={
                                 displayInDefaultIconColor
                                   ? undefined
-                                  : iconFill ??
+                                  : (iconFill ??
                                     StyleUtils.getIconFillColor(
                                       getButtonState(
                                         focused || isHovered,
@@ -608,7 +608,7 @@ function MenuItem(
                                       ),
                                       true,
                                       isPaneMenu,
-                                    )
+                                    ))
                               }
                             />
                           )}

@@ -5,62 +5,69 @@ import CONST from '@github/libs/CONST';
 import GitHubUtils from '@github/libs/GithubUtils';
 import {promiseDoWhile} from '@github/libs/promiseWhile';
 
-type CurrentStagingDeploys = Awaited<ReturnType<typeof GitHubUtils.octokit.actions.listWorkflowRuns>>['data']['workflow_runs'];
+type CurrentStagingDeploys = Awaited<
+  ReturnType<typeof GitHubUtils.octokit.actions.listWorkflowRuns>
+>['data']['workflow_runs'];
 
 function run() {
-    const branch = getStringInput('TAG', {required: false}) || 'staging';
+  const branch = getStringInput('TAG', {required: false}) || 'staging';
 
-    let currentStagingDeploys: CurrentStagingDeploys = [];
+  let currentStagingDeploys: CurrentStagingDeploys = [];
 
-    const throttleFunc = () =>
-        Promise.all([
-            // These are active deploys
-            GitHubUtils.octokit.actions.listWorkflowRuns({
-                owner: CONST.GITHUB_OWNER,
-                repo: CONST.APP_REPO,
-                workflow_id: 'deploy.yml',
-                event: 'push',
-                branch,
-            }),
+  const throttleFunc = () =>
+    Promise.all([
+      // These are active deploys
+      GitHubUtils.octokit.actions.listWorkflowRuns({
+        owner: CONST.GITHUB_OWNER,
+        repo: CONST.APP_REPO,
+        workflow_id: 'deploy.yml',
+        event: 'push',
+        branch,
+      }),
 
-            // These have the potential to become active deploys, so we need to wait for them to finish as well (unless we're looking for a specific branch)
-            // In this context, we'll refer to unresolved preDeploy workflow runs as staging deploys as well
-            branch === 'staging' &&
-                GitHubUtils.octokit.actions.listWorkflowRuns({
-                    owner: CONST.GITHUB_OWNER,
-                    repo: CONST.APP_REPO,
-                    workflow_id: 'preDeploy.yml',
-                }),
-        ])
-            .then((responses) => {
-                const workflowRuns = responses[0].data.workflow_runs;
-                if (branch === 'staging' && typeof responses[1] === 'object') {
-                    workflowRuns.push(...responses[1].data.workflow_runs);
-                }
-                return workflowRuns;
-            })
-            .then((workflowRuns) => (currentStagingDeploys = workflowRuns.filter((workflowRun) => workflowRun.status !== 'completed')))
-            .then(() => {
-                console.log(
-                    !currentStagingDeploys.length
-                        ? 'No current staging deploys found'
-                        : `Found ${currentStagingDeploys.length} staging deploy${currentStagingDeploys.length > 1 ? 's' : ''} still running...`,
-                );
-            });
+      // These have the potential to become active deploys, so we need to wait for them to finish as well (unless we're looking for a specific branch)
+      // In this context, we'll refer to unresolved preDeploy workflow runs as staging deploys as well
+      branch === 'staging' &&
+        GitHubUtils.octokit.actions.listWorkflowRuns({
+          owner: CONST.GITHUB_OWNER,
+          repo: CONST.APP_REPO,
+          workflow_id: 'preDeploy.yml',
+        }),
+    ])
+      .then(responses => {
+        const workflowRuns = responses[0].data.workflow_runs;
+        if (branch === 'staging' && typeof responses[1] === 'object') {
+          workflowRuns.push(...responses[1].data.workflow_runs);
+        }
+        return workflowRuns;
+      })
+      .then(
+        workflowRuns =>
+          (currentStagingDeploys = workflowRuns.filter(
+            workflowRun => workflowRun.status !== 'completed',
+          )),
+      )
+      .then(() => {
+        console.log(
+          !currentStagingDeploys.length
+            ? 'No current staging deploys found'
+            : `Found ${currentStagingDeploys.length} staging deploy${currentStagingDeploys.length > 1 ? 's' : ''} still running...`,
+        );
+      });
 
-    return promiseDoWhile(
-        () => !!currentStagingDeploys.length,
-        lodashThrottle(
-            throttleFunc,
+  return promiseDoWhile(
+    () => !!currentStagingDeploys.length,
+    lodashThrottle(
+      throttleFunc,
 
-            // Poll every 60 seconds instead of every 10 seconds
-            CONST.POLL_RATE * 6,
-        ),
-    );
+      // Poll every 60 seconds instead of every 10 seconds
+      CONST.POLL_RATE * 6,
+    ),
+  );
 }
 
 if (require.main === module) {
-    run();
+  run();
 }
 
 export default run;

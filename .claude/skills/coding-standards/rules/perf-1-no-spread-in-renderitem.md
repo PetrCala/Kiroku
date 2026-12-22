@@ -14,9 +14,9 @@ title: No spread in list item's renderItem
 ```tsx
 <Component
   item={{
-      shouldAnimateInHighlight: isItemHighlighted,
-      isSelected: selected,
-      ...item,
+    shouldAnimateInHighlight: isItemHighlighted,
+    isSelected: selected,
+    ...item,
   }}
 />
 ```
@@ -50,5 +50,6 @@ Flag ONLY when ALL of these are true:
 - Spread is used to clone for local manipulation (not passed as prop)
 
 **Search Patterns** (hints for reviewers):
+
 - `renderItem`
 - `\.\.\.` (spread operator)

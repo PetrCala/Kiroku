@@ -19,7 +19,7 @@ type ButtonProps = {
   anotherUnused: number; // Never used in component
 };
 
-function Button({ title, onPress }: ButtonProps) {
+function Button({title, onPress}: ButtonProps) {
   return (
     <TouchableOpacity onPress={onPress}>
       <Text>{title}</Text>
@@ -37,7 +37,7 @@ type ButtonProps = {
   disabled?: boolean;
 };
 
-function Button({ title, onPress, disabled = false }: ButtonProps) {
+function Button({title, onPress, disabled = false}: ButtonProps) {
   return (
     <TouchableOpacity onPress={onPress} disabled={disabled}>
       <Text>{title}</Text>
@@ -64,5 +64,6 @@ Flag ONLY when ALL of these are true:
 - The prop is redundant but serves a distinct purpose (e.g., backward compatibility)
 
 **Search Patterns** (hints for reviewers):
+
 - `type.*Props`
 - `interface.*Props`

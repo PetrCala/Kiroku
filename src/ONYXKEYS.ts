@@ -493,10 +493,7 @@ type OnyxFormDraftKey = keyof OnyxFormDraftValuesMapping;
 type OnyxValueKey = keyof OnyxValuesMapping;
 
 type OnyxKey =
-  | OnyxValueKey
-  | OnyxCollectionKey
-  | OnyxFormKey
-  | OnyxFormDraftKey;
+  OnyxValueKey | OnyxCollectionKey | OnyxFormKey | OnyxFormDraftKey;
 type OnyxValue<TOnyxKey extends OnyxKey> =
   TOnyxKey extends keyof OnyxCollectionValuesMapping
     ? OnyxCollection<OnyxValues[TOnyxKey]>

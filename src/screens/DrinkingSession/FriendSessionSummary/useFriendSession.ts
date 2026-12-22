@@ -120,7 +120,7 @@ function useFriendSession(
   const serverSession = serverAnswer?.session ?? undefined;
   const found = isRefused
     ? undefined
-    : feedSession ?? calendarSession ?? serverSession;
+    : (feedSession ?? calendarSession ?? serverSession);
   const isSessionReadLoading = !isRefused && !found && settledKey !== key;
   const {preferences, isLoading: isPreferencesLoading} =
     useFriendPreferences(ownerID);

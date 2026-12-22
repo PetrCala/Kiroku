@@ -13,12 +13,12 @@ Early returns prevent wasted computation. Validate inputs before passing them to
 
 ```ts
 function clearReportActionErrors(reportID: string, reportAction: ReportAction) {
-    const originalReportID = getOriginalReportID(reportID, reportAction);
+  const originalReportID = getOriginalReportID(reportID, reportAction);
 
-    if (!reportAction?.reportActionID) {
-        return;
-    }
-    // ...
+  if (!reportAction?.reportActionID) {
+    return;
+  }
+  // ...
 }
 ```
 
@@ -26,12 +26,12 @@ function clearReportActionErrors(reportID: string, reportAction: ReportAction) {
 
 ```ts
 function clearReportActionErrors(reportID: string, reportAction: ReportAction) {
-    if (!reportAction?.reportActionID) {
-        return;
-    }
+  if (!reportAction?.reportActionID) {
+    return;
+  }
 
-    const originalReportID = getOriginalReportID(reportID, reportAction);
-    // ...
+  const originalReportID = getOriginalReportID(reportID, reportAction);
+  // ...
 }
 ```
 
@@ -52,5 +52,6 @@ Flag ONLY when ALL of these are true:
 - Expensive work must run for side effects
 
 **Search Patterns** (hints for reviewers):
+
 - `if (!param)`
 - `if (param === undefined)`

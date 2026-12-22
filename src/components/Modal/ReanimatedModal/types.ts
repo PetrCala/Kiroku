@@ -63,10 +63,7 @@ type ReanimatedModalProps = ViewProps &
 
     /** The presentation style of the modal */
     presentationStyle?:
-      | 'fullScreen'
-      | 'pageSheet'
-      | 'formSheet'
-      | 'overFullScreen';
+      'fullScreen' | 'pageSheet' | 'formSheet' | 'overFullScreen';
 
     /** Enum for animation type when modal appears */
     animationIn?: AnimationIn;

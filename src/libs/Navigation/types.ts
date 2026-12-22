@@ -40,23 +40,16 @@ type ActionNavigate = {
 };
 
 type StackNavigationAction =
-  | GoBackAction
-  | ResetAction
-  | SetParamsAction
-  | ActionNavigate
-  | undefined;
+  GoBackAction | ResetAction | SetParamsAction | ActionNavigate | undefined;
 
 type NavigationStateRoute = NavigationState['routes'][number];
 type NavigationPartialRoute<TRouteName extends string = string> = PartialRoute<
   Route<TRouteName>
 >;
 type StateOrRoute =
-  | NavigationState
-  | NavigationStateRoute
-  | NavigationPartialRoute;
+  NavigationState | NavigationStateRoute | NavigationPartialRoute;
 type State<TParamList extends ParamListBase = ParamListBase> =
-  | NavigationState<TParamList>
-  | PartialState<NavigationState<TParamList>>;
+  NavigationState<TParamList> | PartialState<NavigationState<TParamList>>;
 
 type CentralPaneScreensParamList = {
   [SCREENS.HOME]: undefined;
@@ -197,8 +190,7 @@ type SocialNavigatorParamList = {
   [SCREENS.SOCIAL.FRIEND_REQUESTS]: undefined;
   // Add friends hub; `tab` picks "Your code" (default) or "Search".
   [SCREENS.SOCIAL.ADD_FRIENDS]:
-    | {tab?: ValueOf<typeof CONST.ADD_FRIENDS_TAB>}
-    | undefined;
+    {tab?: ValueOf<typeof CONST.ADD_FRIENDS_TAB>} | undefined;
 };
 
 type RightModalNavigatorParamList = {

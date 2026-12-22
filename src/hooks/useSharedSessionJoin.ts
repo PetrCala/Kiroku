@@ -88,7 +88,9 @@ function useSharedSessionJoin({
       : CONST.SHARED_SESSION.OWN_SESSION_MODE.MOVE;
   // A refused move turns a silent move into keep separate too.
   const ownSessionMode =
-    ownSessionOffer?.type === 'keep' ? offeredMode : chosenMode ?? offeredMode;
+    ownSessionOffer?.type === 'keep'
+      ? offeredMode
+      : (chosenMode ?? offeredMode);
   const shouldConfirmFriendship =
     isFriendsWithHost === false || hasServerAskedForFriendship;
 

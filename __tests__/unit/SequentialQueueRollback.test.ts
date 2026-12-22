@@ -117,8 +117,7 @@ function storedNote(): Promise<unknown> {
       callback: (value: unknown) => {
         Onyx.disconnect(connection);
         const sessions = value as
-          | Record<string, Record<string, {note?: string}>>
-          | undefined;
+          Record<string, Record<string, {note?: string}>> | undefined;
         resolve(sessions?.[ME]?.session?.note);
       },
     });
