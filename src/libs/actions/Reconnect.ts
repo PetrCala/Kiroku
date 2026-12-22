@@ -4,6 +4,7 @@ import AppStateMonitor from '@libs/AppStateMonitor';
 import Log from '@libs/Log';
 import * as NetworkStore from '@libs/Network/NetworkStore';
 import NetworkConnection from '@libs/NetworkConnection';
+import * as Trail from '@libs/Trail';
 import ONYXKEYS from '@src/ONYXKEYS';
 import * as App from './App';
 
@@ -36,7 +37,7 @@ Onyx.connectWithoutView({
  * While OpenApp is still loading, it is skipped: the pending OpenApp brings the
  * full state anyway.
  */
-function catchUp(reason: string) {
+function catchUp(reason: string, trailReason: Trail.CatchUpReason) {
   if (isLoadingApp) {
     Log.info(
       `[Reconnect] Skipping catch-up (${reason}): OpenApp is still loading`,
@@ -46,6 +47,7 @@ function catchUp(reason: string) {
   Log.info(
     `[Reconnect] Catching up (${reason}) from update ${lastUpdateIDAppliedToClient ?? 'none'}`,
   );
+  Trail.add('reconnect_catch_up', {reason: trailReason});
   App.reconnectApp(lastUpdateIDAppliedToClient);
 }
 
@@ -57,12 +59,14 @@ function catchUp(reason: string) {
  */
 function subscribeToReconnect(): () => void {
   const unsubscribers = [
-    NetworkStore.onReconnection(() => catchUp('connectivity resumed')),
+    NetworkStore.onReconnection(() =>
+      catchUp('connectivity resumed', 'connectivity_resumed'),
+    ),
     NetworkConnection.onReconnect(() =>
-      catchUp('realtime or auth reconnected'),
+      catchUp('realtime or auth reconnected', 'realtime_or_auth_reconnected'),
     ),
     AppStateMonitor.addBecameActiveListener(() =>
-      catchUp('app returned to the foreground'),
+      catchUp('app returned to the foreground', 'foreground'),
     ),
   ];
   return () => {

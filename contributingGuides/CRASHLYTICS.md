@@ -101,3 +101,5 @@ The CLI login works without the API enabled. The likely explanation is that its 
 `v1alpha` can change without notice. The script stops with an error if a response no longer has the shape it expects.
 
 Stack traces, breadcrumbs and custom keys are on the API's `events` resource, which the script does not read.
+
+The breadcrumbs include a short `[Trail]` event trail of fixed values (`src/libs/Trail.ts`). A bug report and a write the server rejected each record a non-fatal, so the trail arrives without a crash.

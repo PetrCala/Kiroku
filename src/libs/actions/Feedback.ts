@@ -4,6 +4,7 @@ import * as API from '@libs/API';
 import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import getSubmissionContext from '@libs/getSubmissionContext';
 import Log from '@libs/Log';
+import * as Trail from '@libs/Trail';
 import type {Bug, BugList, Feedback, FeedbackList} from '@src/types/onyx';
 import ONYXKEYS from '@src/ONYXKEYS';
 
@@ -54,6 +55,7 @@ function reportABug(text: string) {
     text,
     context: getSubmissionContext(),
   });
+  Trail.bugReported();
 }
 
 function removeFeedback(feedbackId: string, feedback: Feedback) {
