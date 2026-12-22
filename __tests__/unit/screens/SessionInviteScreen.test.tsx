@@ -20,7 +20,10 @@ import * as SharedSession from '@userActions/SharedSession';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
-import type {SharedSession as SharedSessionDocument} from '@src/types/onyx';
+import type {
+  DrinkingSession,
+  SharedSession as SharedSessionDocument,
+} from '@src/types/onyx';
 
 const SESSION_ID = '-Nshared1';
 const UID = 'uid-host';
@@ -39,9 +42,10 @@ jest.mock('react-native-onyx', () => {
     useOnyx: (key: string) => [mockOnyx[key]],
   };
 });
+let mockStored: Record<string, Partial<DrinkingSession>> | undefined;
 jest.mock('@hooks/useCurrentUserDrinkingSessions', () => ({
   __esModule: true,
-  default: () => undefined,
+  default: () => mockStored,
 }));
 jest.mock('@hooks/useNetwork', () => ({
   __esModule: true,
@@ -260,6 +264,7 @@ beforeEach(() => {
   };
   mockIsOffline = false;
   mockIsEnabled = true;
+  mockStored = undefined;
   mockFetch.mockResolvedValue('ABC234');
 });
 
@@ -299,6 +304,50 @@ describe('SessionInviteScreen', () => {
     expect(screen.getByTestId('session-invite-code').props.children).toBe(
       'XYZ 789',
     );
+  });
+
+  it('hides the code from a member once only the host may invite', async () => {
+    const members = {
+      [UID]: {
+        role: CONST.SESSION.MEMBER_ROLE.MEMBER,
+        status: CONST.SESSION.MEMBER_STATUS.ACTIVE,
+      },
+      'uid-guest': {
+        role: CONST.SESSION.MEMBER_ROLE.ADMIN,
+        status: CONST.SESSION.MEMBER_STATUS.ACTIVE,
+      },
+    };
+    const someoneElses = {admin_uid: 'uid-guest', members, join_code: null};
+    mockOnyx[SHARED_KEY] = sharedDocument(someoneElses);
+    await renderScreen();
+    expect(screen.getByTestId('session-invite-code')).toBeTruthy();
+    screen.unmount();
+
+    // The code this screen fetched while they still could is no use either.
+    mockOnyx[SHARED_KEY] = sharedDocument({
+      ...someoneElses,
+      members_can_invite: false,
+    });
+    await renderScreen();
+    expect(screen.queryByTestId('session-invite-code')).toBeNull();
+    expect(screen.queryByTestId('session-invite-qr')).toBeNull();
+    expect(isDisabled('session-invite-friends')).toBe(true);
+  });
+
+  it('has nothing left for someone the host removed while it was open', async () => {
+    mockOnyx = {};
+    mockStored = {
+      [SESSION_ID]: {
+        shared: true,
+        ongoing: false,
+        member_status: CONST.SHARED_SESSION.MEMBER_STATUS.REMOVED,
+      },
+    };
+    await renderScreen();
+    expect(screen.queryByTestId('session-invite-code')).toBeNull();
+    expect(screen.getByText('sharedSessionAdmin.notInSession')).toBeTruthy();
+    expect(isDisabled('session-invite-friends')).toBe(true);
+    expect(useOpenSharedSession).toHaveBeenLastCalledWith(SESSION_ID, false);
   });
 
   it('sends the link through the share sheet', async () => {

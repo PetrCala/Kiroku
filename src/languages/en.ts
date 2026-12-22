@@ -1741,8 +1741,49 @@ export default {
   },
   // Rounds and unclaimed drinks (W6b). Filled by the table pieces.
   sharedSessionTable: {},
-  // Leaving, members and the host's controls (W6b). Filled by the members pieces.
-  sharedSessionAdmin: {},
+  // Leaving, members and the host's controls (W6b).
+  sharedSessionAdmin: {
+    // On the button in the header, where the host has "End session".
+    leave: 'Leave',
+    leaveSession: 'Leave session',
+    leaveTitle: 'Leave this session?',
+    leavePrompt:
+      'Your drinks stay in it and in your history. You can come back with the code while the session is running.',
+    leaveLastPrompt:
+      "You're the last one here, so the session ends when you leave. Your drinks stay in your history.",
+    newHostLabel: 'Who takes over as host?',
+    stay: 'Stay',
+    // The user's own copy, once they are out of the session.
+    leftAt: ({time}: SessionStartedAtParams) =>
+      `You left this session at ${time}.`,
+    removedAt: ({time}: SessionStartedAtParams) =>
+      `The host removed you from this session at ${time}.`,
+    notInSession: "You're not in this session any more.",
+    // The question before "Delete session" on a shared one. The undo that
+    // follows is the same as for any session.
+    deletePrompt:
+      'Your drinks disappear from the shared session too, for everyone. Drinks you logged for others stay.',
+    // The host's actions on a person.
+    memberOptions: ({displayName}: InviteDisplayNameParams) =>
+      `Options for ${displayName}`,
+    makeHost: 'Make host',
+    makeHostTitle: ({displayName}: InviteDisplayNameParams) =>
+      `Make ${displayName} the host?`,
+    makeHostPrompt:
+      "They get to end the session, remove people and change its name. You stay in it, but you won't be the host any more.",
+    remove: 'Remove from session',
+    removeTitle: ({displayName}: InviteDisplayNameParams) =>
+      `Remove ${displayName}?`,
+    removePrompt: "Their drinks stay in the session. They can't join it again.",
+    removeConfirm: 'Remove',
+    removing: 'Removing...',
+    takeBackInvite: 'Take back the invite',
+    // The switch that lets everyone invite, for the host.
+    inviting: 'Inviting',
+    membersCanInvite: 'Everyone can invite',
+    membersCanInviteDescription:
+      'When this is off, only you see the code and can invite people.',
+  },
   sessionTimesScreen: {
     title: 'Session times',
     prompt:

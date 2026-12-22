@@ -260,6 +260,10 @@ jest.mock('@components/DrinkingSessionWindow/SessionPeopleButton', () => ({
   __esModule: true,
   default: () => null,
 }));
+jest.mock('@components/SharedSession/LeaveSessionModal', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@hooks/useOpenSharedSession', () => ({
   __esModule: true,
   default: jest.fn(),
@@ -555,6 +559,25 @@ describe('a live session screen whose session was closed elsewhere', () => {
     expect(mockedNavigation.dismissModal).toHaveBeenCalledTimes(1);
     // The session itself waits for the answer.
     expect((await storedSession())?.ongoing).toBe(true);
+  });
+
+  it('ends on the summary when the host removed the user, which says so', async () => {
+    await renderLiveScreen();
+    await closeElsewhere({
+      [SESSION_ID]: {
+        ...stored,
+        ongoing: false,
+        end_time: Date.now(),
+        shared: true,
+        member_status: 'removed',
+      },
+    });
+    expect(mockedNavigation.navigate).toHaveBeenCalledTimes(1);
+    expect(mockedNavigation.navigate).toHaveBeenCalledWith(
+      ROUTES.DRINKING_SESSION_SUMMARY.getRoute(SESSION_ID),
+      CONST.NAVIGATION.TYPE.UP,
+    );
+    expect(mockedNavigation.dismissModal).not.toHaveBeenCalled();
   });
 
   it('waits for a sub-screen on top to close before leaving', async () => {

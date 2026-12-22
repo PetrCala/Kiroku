@@ -1737,7 +1737,43 @@ export default {
     },
   },
   sharedSessionTable: {},
-  sharedSessionAdmin: {},
+  sharedSessionAdmin: {
+    leave: 'Opustit',
+    leaveSession: 'Opustit relaci',
+    leaveTitle: 'Opustit tuto relaci?',
+    leavePrompt:
+      'Vaše drinky v ní zůstanou a uvidíte je i ve své historii. Dokud relace běží, můžete se vrátit pomocí kódu.',
+    leaveLastPrompt:
+      'Jste tu poslední, takže vaším odchodem relace skončí. Vaše drinky zůstanou ve vaší historii.',
+    newHostLabel: 'Kdo bude novým hostinským?',
+    stay: 'Zůstat',
+    leftAt: ({time}: SessionStartedAtParams) =>
+      `Tuto relaci jste opustil/a v ${time}.`,
+    removedAt: ({time}: SessionStartedAtParams) =>
+      `Hostinský vás z této relace odebral v ${time}.`,
+    notInSession: 'V této relaci už nejste.',
+    deletePrompt:
+      'Vaše drinky zmizí i ze sdílené relace, a to všem. Drinky, které jste zaznamenal/a ostatním, v ní zůstanou.',
+    memberOptions: ({displayName}: InviteDisplayNameParams) =>
+      `Možnosti: ${displayName}`,
+    makeHost: 'Předat roli hostinského',
+    makeHostTitle: ({displayName}: InviteDisplayNameParams) =>
+      `Předat roli hostinského? Novým hostinským bude ${displayName}.`,
+    makeHostPrompt:
+      'Nový hostinský bude moct relaci ukončit, odebírat z ní lidi a měnit její název. Vy v ní zůstanete, ale hostinským už nebudete.',
+    remove: 'Odebrat z relace',
+    removeTitle: ({displayName}: InviteDisplayNameParams) =>
+      `Odebrat z relace: ${displayName}?`,
+    removePrompt:
+      'Drinky tohoto člověka v relaci zůstanou. Znovu se k ní už nepřipojí.',
+    removeConfirm: 'Odebrat',
+    removing: 'Odebírám…',
+    takeBackInvite: 'Zrušit pozvánku',
+    inviting: 'Zvaní lidí',
+    membersCanInvite: 'Zvát mohou všichni',
+    membersCanInviteDescription:
+      'Když je vypnuto, kód vidíte jen vy a jen vy můžete zvát další lidi.',
+  },
   sessionTimesScreen: {
     title: 'Časy relace',
     prompt:

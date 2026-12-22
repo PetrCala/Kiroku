@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
@@ -18,8 +18,10 @@ import {isSharedSession} from '@libs/SharedSessionUtils';
 import CONST from '@src/CONST';
 import {nonMidnightString} from '@libs/StringUtilsKiroku';
 import Button from '@components/Button';
+import DeleteSessionCopyModal from '@components/SharedSession/DeleteSessionCopyModal';
 import useIsLeavingSession from '@hooks/useIsLeavingSession';
 import useLocalize from '@hooks/useLocalize';
+import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useStyleUtils from '@hooks/useStyleUtils';
@@ -49,6 +51,11 @@ function DrinkingSessionOverview({
   // A shared session the user has just left still reads as running until the
   // server confirms it, and its live screen would only close again.
   const isLeaving = useIsLeavingSession(sessionId);
+  const areSharedSessionsOn = useSharedSessionsEnabled();
+  // Undefined until it's asked for the first time: a long history would
+  // otherwise hold a closed question for every shared session in it.
+  const [isDeleteConfirmVisible, setIsDeleteConfirmVisible] =
+    useState<boolean>();
   // Convert the timestamp to a Date object
   const timeString = nonMidnightString(
     DateUtils.getLocalizedTime(session.start_time, session.timezone),
@@ -180,8 +187,8 @@ function DrinkingSessionOverview({
   // open. Anything else can be edited or deleted right here.
   const isOngoing = !!session.ongoing;
   const hasMenu = !!onOpenMenu && !isOngoing;
-  // A shared session is not the user's to delete (the server refuses it), so
-  // its row only offers the edit.
+  // Deleting a shared session asks first, since it changes more than the user's
+  // own history. With shared sessions off there is no deleting one.
   const isShared = isSharedSession(session);
   const actions: RevealedAction[] = [
     {
@@ -194,51 +201,67 @@ function DrinkingSessionOverview({
       testID: `session-row-${sessionId}-swipe-edit`,
     },
   ];
-  if (!isShared) {
+  if (!isShared || areSharedSessionsOn) {
     actions.push({
       name: 'delete',
       label: translate('common.delete'),
       icon: KirokuIcons.Delete,
       backgroundColor: theme.danger,
       color: theme.textOnBrand,
-      onPress: () => SessionDelete.holdSessionDelete(sessionId, session),
+      onPress: isShared
+        ? () => setIsDeleteConfirmVisible(true)
+        : () => SessionDelete.holdSessionDelete(sessionId, session),
       testID: `session-row-${sessionId}-swipe-delete`,
     });
   }
 
   return (
-    <SwipeToRevealRow
-      rowID={sessionId}
-      accessibilityLabel={[
-        sessionName,
-        `${totalUnits} ${translate('sessionNumbers.units', {unitCount: totalUnits})}`,
-        shouldDisplayTime && timeString,
-      ]
-        .filter(Boolean)
-        .join(', ')}
-      onPress={onSessionButtonPress}
-      // The heavy-impact haptic fires from GenericPressable.
-      onLongPress={
-        enableLongPressToEdit && !isOngoing
-          ? onNavigateToEditSession
-          : undefined
-      }
-      actions={hasMenu ? actions : []}
-      onMenuPress={hasMenu ? () => onOpenMenu({sessionId, session}) : undefined}
-      menuLabel={translate('sessionMenu.openFor', {sessionName})}
-      style={[rowStyle, hasMenu && styles.sessionRowWithMenu]}
-      containerStyle={placeInList}
-      testID={`session-row-${sessionId}`}>
-      {sessionDetails}
-      {isOngoing ? (
-        <Button
-          danger
-          style={styles.ml2}
-          onPress={onSessionButtonPress}
-          text={translate('dayOverviewScreen.ongoing')}
+    <>
+      <SwipeToRevealRow
+        rowID={sessionId}
+        accessibilityLabel={[
+          sessionName,
+          `${totalUnits} ${translate('sessionNumbers.units', {unitCount: totalUnits})}`,
+          shouldDisplayTime && timeString,
+        ]
+          .filter(Boolean)
+          .join(', ')}
+        onPress={onSessionButtonPress}
+        // The heavy-impact haptic fires from GenericPressable.
+        onLongPress={
+          enableLongPressToEdit && !isOngoing
+            ? onNavigateToEditSession
+            : undefined
+        }
+        actions={hasMenu ? actions : []}
+        onMenuPress={
+          hasMenu ? () => onOpenMenu({sessionId, session}) : undefined
+        }
+        menuLabel={translate('sessionMenu.openFor', {sessionName})}
+        style={[rowStyle, hasMenu && styles.sessionRowWithMenu]}
+        containerStyle={placeInList}
+        testID={`session-row-${sessionId}`}>
+        {sessionDetails}
+        {isOngoing ? (
+          <Button
+            danger
+            style={styles.ml2}
+            onPress={onSessionButtonPress}
+            text={translate('dayOverviewScreen.ongoing')}
+          />
+        ) : null}
+      </SwipeToRevealRow>
+      {/* Beside the row and not in it: a tap in the question would count as one
+        on the row. */}
+      {isDeleteConfirmVisible !== undefined ? (
+        <DeleteSessionCopyModal
+          sessionId={sessionId}
+          session={session}
+          isVisible={isDeleteConfirmVisible}
+          onClose={() => setIsDeleteConfirmVisible(false)}
         />
       ) : null}
-    </SwipeToRevealRow>
+    </>
   );
 }
 

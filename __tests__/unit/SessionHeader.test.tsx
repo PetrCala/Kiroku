@@ -280,7 +280,7 @@ describe('SessionHeader', () => {
     expect(screen.getByText('common.save')).toBeTruthy();
   });
 
-  // A shared session refuses a rename until W6b, and only its admin ends it.
+  // A shared session's name is its host's to change, and only they end it.
   it('shows a shared session name without a way to rename it', () => {
     render(
       <SessionHeader
@@ -315,6 +315,32 @@ describe('SessionHeader', () => {
       />,
     );
     expect(screen.queryByTestId('session-finish-button')).toBeNull();
+    expect(screen.queryByTestId('session-leave-button')).toBeNull();
     expect(screen.getByTestId('header-accessory')).toBeTruthy();
+  });
+
+  it('has Leave in its place, and never both', () => {
+    const onLeavePress = jest.fn();
+    const props = {
+      sessionId: 'session-1',
+      session: liveSession(),
+      onBackPress: jest.fn(),
+      onFinishPress: jest.fn(),
+      isFinishDisabled: false,
+      onLeavePress,
+    };
+    const {unmount} = render(
+      // eslint-disable-next-line react/jsx-props-no-spreading
+      <SessionHeader {...props} shouldShowFinish={false} />,
+    );
+    fireEvent.press(screen.getByTestId('session-leave-button'));
+    expect(onLeavePress).toHaveBeenCalledTimes(1);
+    unmount();
+
+    // The host ends the session from here, and leaves from the Details tab.
+    // eslint-disable-next-line react/jsx-props-no-spreading
+    render(<SessionHeader {...props} />);
+    expect(screen.getByTestId('session-finish-button')).toBeTruthy();
+    expect(screen.queryByTestId('session-leave-button')).toBeNull();
   });
 });

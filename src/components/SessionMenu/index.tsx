@@ -1,10 +1,12 @@
 import type {ReactNode} from 'react';
-import React, {useRef} from 'react';
+import React, {useRef, useState} from 'react';
 import type {View} from 'react-native';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import PopoverMenu from '@components/PopoverMenu';
 import type {PopoverMenuItem} from '@components/PopoverMenu';
+import DeleteSessionCopyModal from '@components/SharedSession/DeleteSessionCopyModal';
 import useLocalize from '@hooks/useLocalize';
+import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
@@ -62,9 +64,11 @@ function SessionMenu({
   const {windowHeight} = useWindowDimensions();
   const anchorRef = useRef<View>(null);
   const isPrivate = isSessionPrivate(session);
-  // A shared session takes no photo changes and is not the user's to delete
-  // (RFC §5.2, W6a): the server refuses both.
+  // A shared session takes no photo changes yet. What the user deletes of one
+  // is their own copy, and that takes the server's side of shared sessions.
   const isShared = isSharedSession(session);
+  const canDelete = useSharedSessionsEnabled() || !isShared;
+  const [isDeleteConfirmVisible, setIsDeleteConfirmVisible] = useState(false);
 
   const addPhotosItem: PopoverMenuItem = {
     // The session's page is where photos are added.
@@ -104,13 +108,17 @@ function SessionMenu({
         ),
     },
   ];
-  if (!isShared) {
+  if (canDelete) {
     menuItems.push({
       text: translate('sessionMenu.delete'),
       icon: KirokuIcons.Delete,
       iconFill: theme.danger,
       titleStyle: styles.textDanger,
       onSelected: () => {
+        if (isShared) {
+          setIsDeleteConfirmVisible(true);
+          return;
+        }
         onBeforeDelete?.();
         SessionDelete.holdSessionDelete(sessionId, session);
       },
@@ -118,16 +126,27 @@ function SessionMenu({
   }
 
   return (
-    <PopoverMenu
-      isVisible={isVisible}
-      onClose={onClose}
-      onItemSelected={onClose}
-      menuItems={menuItems}
-      header={header ?? <SessionMenuHeader session={session} />}
-      anchorPosition={styles.createMenuPositionSidebar(windowHeight)}
-      anchorRef={anchorRef}
-      fromSidebarMediumScreen={false}
-    />
+    <>
+      <PopoverMenu
+        isVisible={isVisible}
+        onClose={onClose}
+        onItemSelected={onClose}
+        menuItems={menuItems}
+        header={header ?? <SessionMenuHeader session={session} />}
+        anchorPosition={styles.createMenuPositionSidebar(windowHeight)}
+        anchorRef={anchorRef}
+        fromSidebarMediumScreen={false}
+      />
+      {isShared ? (
+        <DeleteSessionCopyModal
+          sessionId={sessionId}
+          session={session}
+          isVisible={isDeleteConfirmVisible}
+          onClose={() => setIsDeleteConfirmVisible(false)}
+          onBeforeDelete={onBeforeDelete}
+        />
+      ) : null}
+    </>
   );
 }
 

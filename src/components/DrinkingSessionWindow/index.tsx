@@ -40,6 +40,8 @@ import Navigation from '@libs/Navigation/Navigation';
 import useShouldShowCaptureUI from '@hooks/useShouldShowCaptureUI';
 import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
+import LeaveSessionModal from '@components/SharedSession/LeaveSessionModal';
+import getFormerMemberNotice from '@libs/getFormerMemberNotice';
 import {getSessionDisplayName} from '@libs/SessionName';
 import ROUTES from '@src/ROUTES';
 import variables from '@styles/variables';
@@ -100,6 +102,7 @@ function DrinkingSessionWindow({
     CONST.SESSION.SCREEN_TABS.ADD,
   );
   const [isEndConfirmVisible, setIsEndConfirmVisible] = useState(false);
+  const [isLeaveConfirmVisible, setIsLeaveConfirmVisible] = useState(false);
   // There is no op that revives a removed drink, so undo logs it again: same
   // type, serving, count and time, under a new id. It goes through the action
   // directly, not `useAddDrinks`, which would tag an old drink with where the
@@ -122,20 +125,36 @@ function DrinkingSessionWindow({
   // removed by its id), so it shows wherever the capture UI does. Any other
   // session keeps the screen it has always had, further down.
   const shouldShowCaptureUI = useShouldShowCaptureUI(session);
-  // A shared session takes fewer changes than a solo one (no rename, no new
-  // times, no photo changes, no delete), and only its admin ends it.
-  const {isShared, sharedSession, canEnd, canInvite} = useSharedSessionAccess(
-    sessionId,
-    session,
-  );
-  useOpenSharedSession(sessionId, isShared);
+  // A shared session takes fewer changes than a solo one (no photo changes, no
+  // delete). Its name, its times and its end are the host's, and everyone can
+  // leave it.
+  const {
+    isShared,
+    sharedSession,
+    canEnd,
+    canInvite,
+    canLeave,
+    canRename,
+    canSetTimes,
+    formerStatus: membershipEnd,
+  } = useSharedSessionAccess(sessionId, session);
+  useOpenSharedSession(sessionId, isShared && !membershipEnd);
+  const onLeavePress =
+    canLeave && !isHeldCopy ? () => setIsLeaveConfirmVisible(true) : undefined;
+  // Someone who left may still change what is theirs alone, which is all on the
+  // second tab. The drinks are the session's, and the server takes no more
+  // changes to them from outside it. The live screen is on its way out by then,
+  // and stays as it is until it's gone.
+  const formerStatus =
+    type === CONST.SESSION.TYPES.LIVE ? undefined : membershipEnd;
+  const shownTab = formerStatus ? CONST.SESSION.SCREEN_TABS.DETAILS : activeTab;
   // Everyone's drinks and the members show once this device holds the whole
   // shared session; until then the screen is the user's own slice.
   const hasSharedDocument = isShared && !!sharedSession?.members;
   const sessionIsLive = session?.ongoing;
   const description = useSessionDescription(session);
   // Saving a past session's edits is anyone's; ending a live shared session is
-  // its admin's. A member has nothing in End's place (no Leave before W6b).
+  // its admin's. A member has Leave in End's place.
   const shouldShowFinish = !sessionIsLive || canEnd;
   const deleteSessionWording = session.ongoing
     ? translate('common.discard')
@@ -149,7 +168,7 @@ function DrinkingSessionWindow({
 
   const hasSessionChanged = () => !isEqual(sessionRef.current, session);
 
-  const isSaveDisabled = totalUnits <= 0;
+  const isSaveDisabled = totalUnits <= 0 && !formerStatus;
 
   const saveSession = (usr: User | null) => {
     (async () => {
@@ -342,6 +361,15 @@ function DrinkingSessionWindow({
 
   const confirmModals = (
     <>
+      {hasSharedDocument ? (
+        <LeaveSessionModal
+          sessionId={sessionId}
+          sharedSession={sharedSession}
+          userID={user?.uid}
+          isVisible={isLeaveConfirmVisible ? !isHeldCopy : false}
+          onClose={() => setIsLeaveConfirmVisible(false)}
+        />
+      ) : null}
       <ConfirmModal
         danger
         title={translate(
@@ -394,8 +422,9 @@ function DrinkingSessionWindow({
               : () => saveSession(user)
           }
           isFinishDisabled={isSaveDisabled}
-          canRename={!isShared}
+          canRename={canRename}
           shouldShowFinish={shouldShowFinish}
+          onLeavePress={onLeavePress}
           accessory={
             type === CONST.SESSION.TYPES.LIVE &&
             !isHeldCopy &&
@@ -407,7 +436,9 @@ function DrinkingSessionWindow({
             ) : null
           }
         />
-        <SessionTabs activeTab={activeTab} onTabPress={setActiveTab} />
+        {!formerStatus && (
+          <SessionTabs activeTab={activeTab} onTabPress={setActiveTab} />
+        )}
         {!!sharedSession && (
           <SessionOpRejectionToast
             sessionId={sessionId}
@@ -418,16 +449,16 @@ function DrinkingSessionWindow({
         {/* A swipe left goes from Add to Details and a swipe right comes
             back. A left swipe on a drink row is the row's: it removes the
             drink. A right swipe on Add is the card's, and goes back home. */}
-        <SessionTabSwipeArea activeTab={activeTab} onTabChange={setActiveTab}>
+        <SessionTabSwipeArea activeTab={shownTab} onTabChange={setActiveTab}>
           {/* The first tab stays mounted while the other one shows, so the
             drink list keeps its place.
             Not `display: none`: on iOS that kills the wheel's and the drink
             rows' drag gestures for good. */}
           <View
-            aria-hidden={activeTab !== CONST.SESSION.SCREEN_TABS.ADD}
+            aria-hidden={shownTab !== CONST.SESSION.SCREEN_TABS.ADD}
             style={[
               styles.flex1,
-              activeTab !== CONST.SESSION.SCREEN_TABS.ADD &&
+              shownTab !== CONST.SESSION.SCREEN_TABS.ADD &&
                 styles.sessionTabPanelHidden,
             ]}
             testID="session-add-tab">
@@ -471,7 +502,7 @@ function DrinkingSessionWindow({
               onDrinkAdded={added => setHighlightedEntryId(added.entryId)}
             />
           </View>
-          {activeTab === CONST.SESSION.SCREEN_TABS.DETAILS && (
+          {shownTab === CONST.SESSION.SCREEN_TABS.DETAILS && (
             <>
               <SessionDetailsTab
                 sessionId={sessionId}
@@ -479,10 +510,12 @@ function DrinkingSessionWindow({
                 shouldAllowDateChange={
                   type !== CONST.SESSION.TYPES.LIVE && !isShared
                 }
-                shouldAllowTimezoneChange={!session?.ongoing && !isShared}
-                shouldAllowTimesChange={!isShared}
+                shouldAllowTimezoneChange={!session?.ongoing && canSetTimes}
+                shouldAllowTimesChange={canSetTimes}
                 shouldShowPhotos={!isShared}
                 shouldAllowDiscard={!isShared}
+                onLeavePress={shouldShowFinish ? onLeavePress : undefined}
+                notice={getFormerMemberNotice(session, formerStatus, translate)}
                 discardLabel={translate('liveSessionScreen.discardSession', {
                   discardWord: deleteSessionWording,
                 })}
@@ -534,14 +567,14 @@ function DrinkingSessionWindow({
                   ),
                 )
               }
-              // A shared session keeps its name until W6b.
-              disabled={isShared}
+              // A shared session's name is its host's to change.
+              disabled={!canRename}
               style={[styles.flexRow, styles.alignItemsCenter]}
               testID="session-name-heading">
               <Text style={styles.textHeadlineH2} numberOfLines={1}>
                 {getSessionDisplayName(session)}
               </Text>
-              {isShared ? null : (
+              {!canRename ? null : (
                 <Icon
                   src={KirokuIcons.Edit}
                   fill={theme.icon}
@@ -609,7 +642,7 @@ function DrinkingSessionWindow({
           // (`set_times`). Without it a session keeps the whole-day shift it
           // has always had.
           shouldAllowTimezoneChange={
-            !session?.ongoing && !isShared
+            !session?.ongoing && canSetTimes
             // session.type !== CONST.SESSION.TYPES.LIVE // Enable this down the line
           }
         />
@@ -626,9 +659,20 @@ function DrinkingSessionWindow({
             A live session persists each drink as it's logged, so its primary
             action is "End session" (it stamps the end time); "Save" is only
             for edits of a past session, which are held until the press. */}
-        {/* A shared session is not deleted from here, and only its admin
-            ends it (the capture layout's rules, for when it falls back to
-            this one). */}
+        {/* A shared session is not deleted from here but left, and only its
+            admin ends it (the capture layout's rules, for when it falls back
+            to this one). */}
+        {onLeavePress ? (
+          <View style={styles.flex1}>
+            <Button
+              large
+              text={translate('sharedSessionAdmin.leave')}
+              accessibilityLabel={translate('sharedSessionAdmin.leaveSession')}
+              style={styles.buttonLarge}
+              onPress={onLeavePress}
+            />
+          </View>
+        ) : null}
         {isShared ? null : (
           <View style={styles.flex1}>
             <Button

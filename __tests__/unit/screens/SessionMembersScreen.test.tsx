@@ -4,18 +4,26 @@
  * The people in a shared session (Sessions v2 W6a, RFC §4.4, §7): everyone in
  * it, the host marked, the people invited shown apart, a friend request on
  * the rows of people the user isn't friends with, and inviting more people
- * when the user may.
+ * when the user may. For the host (W6b), what they can do about each person,
+ * and who may invite; nobody else sees any of it.
  */
-import {fireEvent, render, screen, within} from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import React from 'react';
 import type {ValueOf} from 'type-fest';
 import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import Navigation from '@libs/Navigation/Navigation';
+import * as SharedSessionOps from '@userActions/SharedSessionOps';
 import SessionMembersScreen from '@screens/SharedSession/SessionMembersScreen';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
-import type {SharedSession, UserData} from '@src/types/onyx';
+import type {DrinkingSession, SharedSession, UserData} from '@src/types/onyx';
 
 const SESSION_ID = '-Nshared1';
 const HOST = 'uid-host';
@@ -29,6 +37,7 @@ let mockOnyx: Record<string, unknown> = {};
 let mockIsOffline = false;
 let mockIsEnabled = true;
 let mockUserData: Partial<UserData> | undefined;
+let mockStored: Record<string, Partial<DrinkingSession>> | undefined;
 
 jest.mock('react-native-onyx', () => {
   const actual =
@@ -59,7 +68,14 @@ jest.mock('@hooks/useLocalize', () => ({
 }));
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
-  default: () => new Proxy({}, {get: () => ({})}),
+  default: () =>
+    new Proxy(
+      {},
+      {
+        get: (_target, name) =>
+          name === 'createMenuPositionSidebar' ? () => ({}) : {},
+      },
+    ),
 }));
 jest.mock('@hooks/useTheme', () => ({
   __esModule: true,
@@ -72,6 +88,59 @@ jest.mock('@libs/Navigation/Navigation', () => ({
 jest.mock('@hooks/useOpenSharedSession', () => ({
   __esModule: true,
   default: jest.fn(),
+}));
+jest.mock('@react-navigation/native', () => ({useIsFocused: () => true}));
+jest.mock('@hooks/useCurrentUserDrinkingSessions', () => ({
+  __esModule: true,
+  default: () => mockStored,
+}));
+jest.mock('@hooks/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({windowHeight: 800, windowWidth: 375}),
+}));
+jest.mock('@userActions/SharedSessionOps', () => ({
+  dismissSessionOpRejection: jest.fn(),
+  removeSessionMember: jest.fn(),
+  setMembersCanInvite: jest.fn(),
+  transferSessionAdmin: jest.fn(),
+}));
+// The menu on a person: its items while it is open. The questions after it,
+// by their title.
+type MenuProps = {
+  isVisible: boolean;
+  headerText: string;
+  menuItems: Array<{text: string; onSelected: () => void}>;
+};
+let mockMenu: MenuProps | undefined;
+jest.mock('@components/PopoverMenu', () => ({
+  __esModule: true,
+  default: (props: MenuProps) => {
+    mockMenu = props;
+    return null;
+  },
+}));
+type ConfirmProps = {title: string; isVisible: boolean; onConfirm: () => void};
+const mockConfirms: Record<string, ConfirmProps> = {};
+jest.mock('@components/ConfirmModal', () => ({
+  __esModule: true,
+  default: (props: ConfirmProps) => {
+    mockConfirms[props.title] = props;
+    return null;
+  },
+}));
+jest.mock('@components/MenuItem', () => ({
+  __esModule: true,
+  default: ({rightComponent}: {rightComponent?: React.ReactNode}) =>
+    rightComponent ?? null,
+}));
+type SwitchProps = {isOn: boolean; onToggle: (isOn: boolean) => void};
+let mockSwitch: SwitchProps | undefined;
+jest.mock('@components/Switch', () => ({
+  __esModule: true,
+  default: (props: SwitchProps) => {
+    mockSwitch = props;
+    return null;
+  },
 }));
 jest.mock('@hooks/useCurrentUserData', () => ({
   __esModule: true,
@@ -273,6 +342,9 @@ beforeEach(() => {
   mockOnyx = {[SHARED_KEY]: doc()};
   mockIsOffline = false;
   mockIsEnabled = true;
+  mockStored = undefined;
+  mockMenu = undefined;
+  mockSwitch = undefined;
   mockUserData = {
     friends: {[FRIEND]: true},
     friend_requests: {[STRANGER]: CONST.FRIEND_REQUEST_STATUS.SENT},
@@ -365,5 +437,148 @@ describe('SessionMembersScreen', () => {
     expect(
       screen.getByText('sharedSessionLive.membersScreen.offline'),
     ).toBeTruthy();
+  });
+});
+
+/** The same session with the user as its host. */
+function myDoc(overrides: Partial<SharedSession> = {}): SharedSession {
+  const theirs = doc();
+  return doc({
+    admin_uid: ME,
+    members: {
+      ...theirs.members,
+      [ME]: {...theirs.members[ME], role: CONST.SESSION.MEMBER_ROLE.ADMIN},
+      [HOST]: {...theirs.members[HOST], role: CONST.SESSION.MEMBER_ROLE.MEMBER},
+    },
+    ...overrides,
+  });
+}
+
+const menuOn = (userID: string) =>
+  screen.queryByTestId(`session-member-menu-${userID}`);
+
+function choose(userID: string, text: string): void {
+  fireEvent.press(screen.getByTestId(`session-member-menu-${userID}`));
+  expect(mockMenu?.isVisible).toBe(true);
+  act(() => mockMenu?.menuItems.find(item => item.text === text)?.onSelected());
+}
+
+describe('what the host can do about the people', () => {
+  beforeEach(() => {
+    mockOnyx = {[SHARED_KEY]: myDoc()};
+  });
+
+  it('is on everyone but themself', () => {
+    renderScreen();
+    expect(menuOn(ME)).toBeNull();
+    [HOST, FRIEND, STRANGER, INVITED].forEach(userID =>
+      expect(menuOn(userID)).toBeTruthy(),
+    );
+  });
+
+  it('is nobody else’s to see', () => {
+    mockOnyx = {[SHARED_KEY]: doc()};
+    renderScreen();
+    [ME, HOST, FRIEND, STRANGER, INVITED].forEach(userID =>
+      expect(menuOn(userID)).toBeNull(),
+    );
+    expect(mockSwitch).toBeUndefined();
+  });
+
+  it('is gone once the session has ended', () => {
+    mockOnyx = {[SHARED_KEY]: myDoc({ongoing: false})};
+    renderScreen();
+    expect(menuOn(FRIEND)).toBeNull();
+    expect(mockSwitch).toBeUndefined();
+  });
+
+  it('hands the session on after a question', () => {
+    renderScreen();
+    choose(FRIEND, 'sharedSessionAdmin.makeHost');
+    expect(SharedSessionOps.transferSessionAdmin).not.toHaveBeenCalled();
+    const question =
+      mockConfirms['sharedSessionAdmin.makeHostTitle:{"displayName":"Filip"}'];
+    expect(question.isVisible).toBe(true);
+    act(() => question.onConfirm());
+    expect(SharedSessionOps.transferSessionAdmin).toHaveBeenCalledWith(
+      SESSION_ID,
+      FRIEND,
+    );
+  });
+
+  it('removes someone after a question', () => {
+    renderScreen();
+    choose(STRANGER, 'sharedSessionAdmin.remove');
+    expect(SharedSessionOps.removeSessionMember).not.toHaveBeenCalled();
+    act(() =>
+      mockConfirms[
+        'sharedSessionAdmin.removeTitle:{"displayName":"Stanislav"}'
+      ].onConfirm(),
+    );
+    expect(SharedSessionOps.removeSessionMember).toHaveBeenCalledWith(
+      SESSION_ID,
+      STRANGER,
+    );
+  });
+
+  it('only takes back the invite of someone who has not answered', () => {
+    renderScreen();
+    fireEvent.press(screen.getByTestId(`session-member-menu-${INVITED}`));
+    expect(mockMenu?.menuItems.map(({text}) => text)).toEqual([
+      'sharedSessionAdmin.takeBackInvite',
+    ]);
+    act(() => mockMenu?.menuItems[0].onSelected());
+    expect(SharedSessionOps.removeSessionMember).toHaveBeenCalledWith(
+      SESSION_ID,
+      INVITED,
+    );
+  });
+
+  it('waits for the server on someone just removed', () => {
+    const removing = myDoc();
+    removing.members[FRIEND] = {
+      ...removing.members[FRIEND],
+      pending_removal: true,
+    };
+    mockOnyx = {[SHARED_KEY]: removing};
+    renderScreen();
+    expect(menuOn(FRIEND)).toBeNull();
+    expect(
+      screen.getByTestId(`session-member-role-${FRIEND}`),
+    ).toHaveTextContent('sharedSessionAdmin.removing');
+  });
+
+  it('says who may invite, which is everyone until they turn it off', () => {
+    const {unmount} = renderScreen();
+    expect(mockSwitch?.isOn).toBe(true);
+    act(() => mockSwitch?.onToggle(false));
+    expect(SharedSessionOps.setMembersCanInvite).toHaveBeenCalledWith(
+      SESSION_ID,
+      false,
+    );
+    unmount();
+
+    mockOnyx = {[SHARED_KEY]: myDoc({members_can_invite: false})};
+    renderScreen();
+    expect(mockSwitch?.isOn).toBe(false);
+    expect(screen.getByTestId('session-members-invite')).toBeTruthy();
+  });
+});
+
+describe('someone who is no longer in the session', () => {
+  it('is told so, and nothing is read for them', () => {
+    mockOnyx = {};
+    mockStored = {
+      [SESSION_ID]: {
+        shared: true,
+        member_status: CONST.SHARED_SESSION.MEMBER_STATUS.REMOVED,
+      },
+    };
+    renderScreen();
+    expect(screen.getByTestId('session-members-former')).toHaveTextContent(
+      'sharedSessionAdmin.notInSession',
+    );
+    expect(screen.queryByTestId('session-members-loading')).toBeNull();
+    expect(useOpenSharedSession).toHaveBeenCalledWith(SESSION_ID, false);
   });
 });

@@ -2,11 +2,14 @@
 
 /**
  * A member of someone else's live shared session can't end it, so the
- * session screen has no "End session" for them, in either layout. The host, a
- * solo session's owner and anyone editing a past session keep their button.
+ * session screen has Leave for them instead of "End session", in either
+ * layout. The host, a solo session's owner and anyone editing a past session
+ * keep their button, and the host leaves from the Details tab. The name and the
+ * times are the host's to change, and someone who is no longer in the session
+ * keeps only what is theirs alone.
  */
 import React from 'react';
-import {render, screen} from '@testing-library/react-native';
+import {act, render, screen} from '@testing-library/react-native';
 import DrinkingSessionWindow from '@components/DrinkingSessionWindow';
 import type {SharedSessionAccess} from '@hooks/useSharedSessionAccess';
 import CONST from '@src/CONST';
@@ -178,7 +181,12 @@ jest.mock('@components/DrinkingSessionWindow/RemovedDrinkToast', () => ({
   __esModule: true,
   default: () => null,
 }));
-type HeaderProps = {shouldShowFinish?: boolean};
+type HeaderProps = {
+  shouldShowFinish?: boolean;
+  canRename?: boolean;
+  isFinishDisabled?: boolean;
+  onLeavePress?: () => void;
+};
 let mockHeaderProps: HeaderProps | undefined;
 jest.mock('@components/DrinkingSessionWindow/SessionHeader', () => ({
   __esModule: true,
@@ -195,13 +203,36 @@ jest.mock('@components/DrinkingSessionWindow/SessionTabSwipeArea', () => ({
   __esModule: true,
   default: ({children}: {children: React.ReactNode}) => children,
 }));
+type TabsProps = {onTabPress: (tab: string) => void};
+let mockTabsProps: TabsProps | undefined;
 jest.mock('@components/DrinkingSessionWindow/SessionTabs', () => ({
   __esModule: true,
-  default: () => null,
+  default: (props: TabsProps) => {
+    mockTabsProps = props;
+    return null;
+  },
 }));
+type DetailsProps = {
+  shouldAllowTimesChange?: boolean;
+  shouldAllowDiscard?: boolean;
+  onLeavePress?: () => void;
+  notice?: string;
+};
+let mockDetailsProps: DetailsProps | undefined;
 jest.mock('@components/DrinkingSessionWindow/SessionDetailsTab', () => ({
   __esModule: true,
-  default: () => null,
+  default: (props: DetailsProps) => {
+    mockDetailsProps = props;
+    return null;
+  },
+}));
+let mockIsLeaveQuestionUp: boolean | undefined;
+jest.mock('@components/SharedSession/LeaveSessionModal', () => ({
+  __esModule: true,
+  default: ({isVisible}: {isVisible: boolean}) => {
+    mockIsLeaveQuestionUp = isVisible;
+    return null;
+  },
 }));
 jest.mock('@components/ConfirmModal', () => ({
   __esModule: true,
@@ -254,6 +285,7 @@ function access(extra: Partial<SharedSessionAccess>): SharedSessionAccess {
     canManageMembers: false,
     canRename: false,
     canSetTimes: false,
+    formerStatus: undefined,
     ...extra,
   };
 }
@@ -279,7 +311,22 @@ function renderWindow(session: DrinkingSession) {
 beforeEach(() => {
   mockShowCaptureUI = true;
   mockHeaderProps = undefined;
+  mockTabsProps = undefined;
+  mockDetailsProps = undefined;
+  mockIsLeaveQuestionUp = undefined;
 });
+
+/** What the host may do. */
+const asHost: Partial<SharedSessionAccess> = {
+  canEnd: true,
+  isAdmin: true,
+  canManageMembers: true,
+  canRename: true,
+  canSetTimes: true,
+};
+
+const openDetails = () =>
+  act(() => mockTabsProps?.onTabPress(CONST.SESSION.SCREEN_TABS.DETAILS));
 
 describe('ending a shared session', () => {
   it('is not offered to a member of a live one', () => {
@@ -319,5 +366,87 @@ describe('ending a shared session', () => {
     mockAccess = access({canEnd: true});
     renderWindow(live);
     expect(screen.getByText('liveSessionScreen.endSession')).toBeTruthy();
+  });
+});
+
+describe('leaving a shared session', () => {
+  it('is in the header for a member, and asks first', () => {
+    mockAccess = access({});
+    renderWindow(live);
+    expect(mockIsLeaveQuestionUp).toBe(false);
+    act(() => mockHeaderProps?.onLeavePress?.());
+    expect(mockIsLeaveQuestionUp).toBe(true);
+    openDetails();
+    expect(mockDetailsProps?.onLeavePress).toBeUndefined();
+  });
+
+  it('is in the details for the host, whose header ends the session', () => {
+    mockAccess = access(asHost);
+    renderWindow(live);
+    expect(mockHeaderProps?.shouldShowFinish).toBe(true);
+    openDetails();
+    expect(mockDetailsProps?.shouldAllowDiscard).toBe(false);
+    act(() => mockDetailsProps?.onLeavePress?.());
+    expect(mockIsLeaveQuestionUp).toBe(true);
+  });
+
+  it('is not offered where there is nothing to leave', () => {
+    mockAccess = access({canLeave: false});
+    renderWindow(live);
+    expect(mockHeaderProps?.onLeavePress).toBeUndefined();
+  });
+
+  it('is in the older layout too', () => {
+    mockShowCaptureUI = false;
+    mockAccess = access({});
+    renderWindow(live);
+    expect(screen.getByText('sharedSessionAdmin.leave')).toBeTruthy();
+  });
+});
+
+describe('the name and the times of a shared session', () => {
+  it('are the host’s to change, live or ended', () => {
+    [live, past].forEach(session => {
+      mockAccess = access(asHost);
+      const {unmount} = renderWindow(session);
+      openDetails();
+      expect(mockHeaderProps?.canRename).toBe(true);
+      expect(mockDetailsProps?.shouldAllowTimesChange).toBe(true);
+      unmount();
+
+      mockAccess = access({});
+      const {unmount: unmountMember} = renderWindow(session);
+      openDetails();
+      expect(mockHeaderProps?.canRename).toBe(false);
+      expect(mockDetailsProps?.shouldAllowTimesChange).toBe(false);
+      unmountMember();
+    });
+  });
+});
+
+describe('someone who is no longer in the session', () => {
+  const former = access({
+    sharedSession: undefined,
+    canInvite: false,
+    isActiveMember: false,
+    canLeave: false,
+    formerStatus: CONST.SHARED_SESSION.MEMBER_STATUS.LEFT,
+  });
+
+  it('edits only what is theirs, says so, and can save without a drink', () => {
+    mockAccess = former;
+    renderWindow(past);
+    expect(mockTabsProps).toBeUndefined();
+    expect(mockDetailsProps?.notice).toContain('sharedSessionAdmin.leftAt');
+    expect(mockDetailsProps?.shouldAllowTimesChange).toBe(false);
+    expect(mockHeaderProps?.canRename).toBe(false);
+    expect(mockHeaderProps?.isFinishDisabled).toBe(false);
+  });
+
+  it('keeps the live screen as it was while it goes away', () => {
+    mockAccess = former;
+    renderWindow(live);
+    expect(mockTabsProps).toBeDefined();
+    expect(mockDetailsProps).toBeUndefined();
   });
 });

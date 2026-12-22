@@ -17,6 +17,7 @@ import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSession
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
 import useOpenSharedSession from '@hooks/useOpenSharedSession';
+import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -28,6 +29,7 @@ import {
   getJoinLink,
   isSessionAdmin,
   isSharedSession,
+  mayInviteToSession,
 } from '@libs/SharedSessionUtils';
 import {copyToClipboard} from '@libs/StringUtilsKiroku';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
@@ -144,13 +146,24 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
   // Opened again on a session that is already shared (after a reload, say),
   // the code's answer patches only `join_code`. The whole session says who the
   // host is, and with it whether the code can be reset here.
+  const {formerStatus} = useSharedSessionAccess(sessionId, session);
   useOpenSharedSession(
     sessionId,
-    isSharedSession(session) || !!sharedSession?.members,
+    !formerStatus && (isSharedSession(session) || !!sharedSession?.members),
   );
   const hasEnded =
     sharedSession?.ongoing === false || fetchError === 'conflict';
-  const errorMessageKey = fetchError ? FETCH_ERRORS[fetchError] : undefined;
+  // The host can stop members from inviting while this is open. The code goes
+  // from the shared session then, and the one fetched here has to go too.
+  const isInvitingOff =
+    !!sharedSession?.members &&
+    !mayInviteToSession(sharedSession, auth.currentUser?.uid);
+  const problem = isInvitingOff && !hasEnded ? 'permission' : fetchError;
+  const problemKey = problem ? FETCH_ERRORS[problem] : undefined;
+  // Nor may someone the host removed meanwhile, who has no shared session here.
+  const errorMessageKey = formerStatus
+    ? 'sharedSessionAdmin.notInSession'
+    : problemKey;
   // The shared document holds the code once the session is shared, and is
   // what changes when the code is reset anywhere. Before the first answer
   // arrives (or if its Onyx data hasn't been applied yet) the answer's own
@@ -414,7 +427,12 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
                 ROUTES.DRINKING_SESSION_INVITE_FRIENDS.getRoute(sessionId),
               )
             }
-            isDisabled={hasEnded || fetchError === 'unable'}
+            isDisabled={
+              hasEnded ||
+              isInvitingOff ||
+              !!formerStatus ||
+              fetchError === 'unable'
+            }
             testID="session-invite-friends"
           />
         </View>

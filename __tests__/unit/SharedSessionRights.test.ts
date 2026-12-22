@@ -8,6 +8,7 @@ import {
   canDeleteSharedEntry,
   canEditSharedEntry,
   getClaimableEntries,
+  getHostSuccessors,
   getRoundTargets,
   getSharedSessionToLeave,
   isActiveSessionMember,
@@ -186,6 +187,52 @@ describe('getRoundTargets', () => {
         ),
       ),
     ).toEqual([HOST, KIM]);
+  });
+});
+
+describe('getHostSuccessors', () => {
+  it('is everyone else in the session, the longest-standing first', () => {
+    expect(getHostSuccessors(shared(), HOST)).toEqual([SAM, KIM]);
+  });
+
+  it('goes by who has been there longest, not by who was host before', () => {
+    // Kim handed the session to Sam: the list the members screen shows would
+    // put Sam first, and the server would still pick Kim.
+    const handedOn = shared(
+      {admin_uid: HOST},
+      {
+        [KIM]: {role: 'member', status: 'active', joined_at: 1},
+        [SAM]: {role: 'member', status: 'active', joined_at: 2},
+        [HOST]: {role: 'admin', status: 'active', joined_at: 3},
+      },
+    );
+    expect(getHostSuccessors(handedOn, HOST)).toEqual([KIM, SAM]);
+  });
+
+  it('leaves out whoever is on their way out', () => {
+    const leaving = shared(
+      {},
+      {
+        [SAM]: {
+          role: 'member',
+          status: 'active',
+          joined_at: 2,
+          pending_removal: true,
+        },
+      },
+    );
+    expect(getHostSuccessors(leaving, HOST)).toEqual([KIM]);
+  });
+
+  it('is nobody for the last one there', () => {
+    const alone = shared(
+      {},
+      {
+        [SAM]: {role: 'member', status: 'left', joined_at: 2},
+        [KIM]: {role: 'member', status: 'removed', joined_at: 3},
+      },
+    );
+    expect(getHostSuccessors(alone, HOST)).toEqual([]);
   });
 });
 
