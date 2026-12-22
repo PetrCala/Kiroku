@@ -22,6 +22,13 @@ function notify() {
   listeners.forEach(listener => listener());
 }
 
+/**
+ * Whether the queue an earlier run left in storage has been read. Until then
+ * `persistedRequests` is empty, and saving it would replace that queue.
+ */
+let isLoaded = false;
+let loadListeners: Array<() => void> = [];
+
 Onyx.connect({
   key: ONYXKEYS.PERSISTED_REQUESTS,
   callback: val => {
@@ -46,6 +53,11 @@ Onyx.connect({
       }
     }
     notify();
+
+    isLoaded = true;
+    const waiting = loadListeners;
+    loadListeners = [];
+    waiting.forEach(listener => listener());
   },
 });
 Onyx.connect({
@@ -62,6 +74,19 @@ function clear() {
   ongoingRequest = null;
   Onyx.set(ONYXKEYS.PERSISTED_ONGOING_REQUESTS, null);
   return Onyx.set(ONYXKEYS.PERSISTED_REQUESTS, []);
+}
+
+function hasLoaded(): boolean {
+  return isLoaded;
+}
+
+/**
+ * Calls `listener` from the Onyx callback that delivers the stored queue, so
+ * whatever it saves lands behind that queue and ahead of any later write. Only
+ * for while `hasLoaded` is false.
+ */
+function onLoad(listener: () => void) {
+  loadListeners.push(listener);
 }
 
 function getLength(): number {
@@ -228,6 +253,8 @@ function getOngoingRequest(): Request | null {
 
 export {
   clear,
+  hasLoaded,
+  onLoad,
   save,
   getAll,
   endRequestAndRemoveFromQueue,
