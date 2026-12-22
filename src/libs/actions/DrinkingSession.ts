@@ -1579,14 +1579,19 @@ function resyncSessionAfterPhotoUpload(sessionId: DrinkingSessionId): void {
   }
   const userID = getFirebaseAuth().currentUser?.uid;
   const stored = userID ? cachedSessions?.[userID]?.[sessionId] : undefined;
-  if (!stored || stored.ongoing) {
+  if (!userID || !stored || stored.ongoing) {
     return;
   }
-  API.write(WRITE_COMMANDS.UPDATE_SESSION, {
-    sessionId,
-    session: stored,
-    sessionIsLive: false,
-  });
+  API.write(
+    WRITE_COMMANDS.UPDATE_SESSION,
+    {
+      sessionId,
+      session: stored,
+      sessionIsLive: false,
+    },
+    // The write it follows may be answered first and take its rebase data along.
+    {rebaseData: cachedSessionReplace(userID, sessionId, stored)},
+  );
 }
 
 /** Start a live drinking session
@@ -2491,7 +2496,10 @@ function updateSessionName(
       session: renamed,
       sessionIsLive: false,
     },
-    {optimisticData: sessionUpsertOptimisticData(userID, sessionId, renamed)},
+    {
+      optimisticData: sessionUpsertOptimisticData(userID, sessionId, renamed),
+      rebaseData: cachedSessionReplace(userID, sessionId, renamed),
+    },
   );
 }
 
@@ -2560,7 +2568,10 @@ function updateSessionVisibility(
       session: updated,
       sessionIsLive: false,
     },
-    {optimisticData: sessionUpsertOptimisticData(userID, sessionId, updated)},
+    {
+      optimisticData: sessionUpsertOptimisticData(userID, sessionId, updated),
+      rebaseData: cachedSessionReplace(userID, sessionId, updated),
+    },
   );
 }
 

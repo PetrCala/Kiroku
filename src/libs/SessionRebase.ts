@@ -1,3 +1,5 @@
+import mapValues from 'lodash/mapValues';
+import omitBy from 'lodash/omitBy';
 import Onyx from 'react-native-onyx';
 import type {OnyxUpdate} from 'react-native-onyx';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -16,6 +18,9 @@ import type {UserID} from '@src/types/onyx/OnyxCommon';
  * was saved. That copy is right about everything but `photos`, which change on
  * a path of their own while the save waits: an upload that finishes adds one to
  * the cached session, and `deleteSessionPhoto` takes one off.
+ *
+ * A photo's removal is a pending write too. It is taken out of the answer
+ * instead of going on top of it (`withoutRemovedPhotos`).
  */
 
 /** What a merge into `CACHED_DRINKING_SESSIONS` holds. `null` removes. */
@@ -52,6 +57,59 @@ function withPhotosOf(
   return withPhotos;
 }
 
+/** What `rebaseData` says about sessions, in order. */
+function getSessionsPatches(
+  rebaseData: OnyxUpdate[],
+): Array<SessionsPatch | null> {
+  return rebaseData
+    .filter(update => update.key === ONYXKEYS.CACHED_DRINKING_SESSIONS)
+    .map(update => update.value as SessionsPatch | null);
+}
+
+/** Whether a patch of a session holds anything besides its photos. */
+function holdsMoreThanPhotos(session: Partial<DrinkingSession>): boolean {
+  return Object.keys(session).some(field => field !== 'photos');
+}
+
+/**
+ * `onyxData` without the photos that `rebaseData` removes (sets to `null`).
+ *
+ * The removal can't be merged on top of the answer like other rebase data. After
+ * a full snapshot it would reach memory but not the storage on iOS and Android,
+ * where Onyx stores what follows a `null` as it was in that one update. And a
+ * session the snapshot no longer holds would come back as nothing but `photos`.
+ */
+function withoutRemovedPhotos(
+  onyxData: OnyxUpdate[],
+  rebaseData: OnyxUpdate[],
+): OnyxUpdate[] {
+  const patches = getSessionsPatches(rebaseData);
+  return onyxData.map(update => {
+    if (update.key !== ONYXKEYS.CACHED_DRINKING_SESSIONS || !update.value) {
+      return update;
+    }
+    const value = mapValues(
+      update.value as SessionsPatch,
+      (sessions, userID) =>
+        sessions &&
+        mapValues(sessions, (session, sessionId) =>
+          session?.photos
+            ? {
+                ...session,
+                photos: omitBy(session.photos, (_photo, photoId) =>
+                  patches.some(
+                    patch =>
+                      patch?.[userID]?.[sessionId]?.photos?.[photoId] === null,
+                  ),
+                ),
+              }
+            : session,
+        ),
+    );
+    return {...update, value} as OnyxUpdate;
+  });
+}
+
 /**
  * Whether `onyxData` says anything about the session besides its photos, and so
  * could undo a write to it.
@@ -73,7 +131,7 @@ function changesMoreThanPhotos(
     if (!session) {
       return session === null;
     }
-    return Object.keys(session).some(field => field !== 'photos');
+    return holdsMoreThanPhotos(session);
   });
 }
 
@@ -81,6 +139,7 @@ function changesMoreThanPhotos(
  * One pending write's rebase data, as it goes on top of `onyxData`:
  *
  * - A write that deletes the session always does.
+ * - One that only removes a photo never does (`withoutRemovedPhotos`).
  * - Any other is left out when the answer doesn't mention the session or only
  *   changes its photos, as the answer to a finished upload does. Such an answer
  *   can't undo the write.
@@ -91,9 +150,7 @@ function getSessionRebaseUpdates(
   rebaseData: OnyxUpdate[],
   onyxData: OnyxUpdate[],
 ): OnyxUpdate[] {
-  const patches = rebaseData
-    .filter(update => update.key === ONYXKEYS.CACHED_DRINKING_SESSIONS)
-    .map(update => update.value as SessionsPatch | null);
+  const patches = getSessionsPatches(rebaseData);
 
   const rebaseSession = (
     userID: UserID,
@@ -104,7 +161,10 @@ function getSessionRebaseUpdates(
     if (!versions.some(Boolean)) {
       return session;
     }
-    if (!changesMoreThanPhotos(onyxData, userID, sessionId)) {
+    if (
+      (session && !holdsMoreThanPhotos(session)) ||
+      !changesMoreThanPhotos(onyxData, userID, sessionId)
+    ) {
       return undefined;
     }
     return session && versions.includes(null)
@@ -136,4 +196,4 @@ function getSessionRebaseUpdates(
   });
 }
 
-export {getSessionRebaseUpdates, withPhotosOf};
+export {getSessionRebaseUpdates, withoutRemovedPhotos, withPhotosOf};
