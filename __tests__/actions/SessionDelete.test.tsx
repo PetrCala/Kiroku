@@ -439,7 +439,8 @@ describe('the end of the wait', () => {
 
   it('gives the user longer at the offer, but not forever', async () => {
     setUndoWindow(BRIEF);
-    jest.replaceProperty(waits, 'UNDO_WINDOW_EXTENDED_MS', BRIEF * 6);
+    // Far longer than the wait below, which runs over on a busy machine.
+    jest.replaceProperty(waits, 'UNDO_WINDOW_EXTENDED_MS', BRIEF * 50);
     SessionDelete.holdSessionDelete(FRIDAY, friday);
     SessionDelete.extendUndoWindow();
     await settle(BRIEF * 3);

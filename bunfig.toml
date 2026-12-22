@@ -4,7 +4,8 @@
 #
 # Run the suite with `bun run test`. Every test file needs its own module
 # registry, which takes `--parallel` or `--isolate`, and bunfig.toml can't set
-# either. Plain `bun test <file>` is fine for a single file.
+# either. Plain `bun test <file>` is fine for a single file. The script also
+# raises the 5 s limit per test: a laptop short on memory can stall for longer.
 [test]
 environment = "jsdom"
 preload = [
