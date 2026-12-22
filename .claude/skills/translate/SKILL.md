@@ -81,8 +81,8 @@ npm run test -- __tests__/unit/Translate.test.ts
 bun run typecheck
 ```
 
-Then run Prettier on every file you changed (the PostToolUse hook also does this
-on Edit/Write, but confirm): `npx prettier --write src/languages/<locale>.ts`.
+Then run `bun fmt` on every file you changed (the PostToolUse hook also does this
+on Edit/Write, but confirm): `bun fmt src/languages/<locale>.ts`.
 
 ## Guardrails
 

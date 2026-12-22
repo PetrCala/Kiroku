@@ -1,0 +1,19 @@
+# Files that other tools write in their own format. `bun fmt` and Prettier skip them.
+
+# npm run gh-actions-build
+.github/actions/**/index.js
+
+# npm run sync-brand-colors (writes the colour in upper case and compares it as text)
+web/index.html
+
+# ESLint's suppressions file, rebuilt by a workflow
+eslint-suppressions.json
+
+# Xcode
+*.xcassets
+
+# fastlane
+fastlane/README.md
+
+# Firebase console
+google-services.json
