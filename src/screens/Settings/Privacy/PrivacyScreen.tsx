@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {BackHandler, View} from 'react-native';
+import {useOnyx} from 'react-native-onyx';
 import showAlert from '@components/Alert';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserDataVisibility from '@hooks/useCurrentUserDataVisibility';
@@ -12,6 +13,7 @@ import CONST from '@src/CONST';
 import ScreenWrapper from '@components/ScreenWrapper';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import useLocalize from '@hooks/useLocalize';
+import useNetwork from '@hooks/useNetwork';
 import useThemeStyles from '@hooks/useThemeStyles';
 import ScrollView from '@components/ScrollView';
 import Section from '@components/Section';
@@ -20,6 +22,8 @@ import Text from '@components/Text';
 import Button from '@components/Button';
 import ConfirmModal from '@components/ConfirmModal';
 import MenuItem from '@components/MenuItem';
+import ErrorMessageRow from '@components/ErrorMessageRow';
+import OfflineWithFeedback from '@components/OfflineWithFeedback';
 import SessionVisibilityChoice from '@components/SessionVisibilityChoice';
 import type {SessionVisibility} from '@src/types/onyx';
 import ROUTES from '@src/ROUTES';
@@ -28,11 +32,14 @@ import * as Privacy from '@userActions/Privacy';
 import * as SessionLocations from '@userActions/SessionLocations';
 import checkPermission from '@libs/Permissions/checkPermission';
 import requestPermission from '@libs/Permissions/requestPermission';
+import ONYXKEYS from '@src/ONYXKEYS';
 
 function PrivacyScreen() {
   const {translate} = useLocalize();
   const styles = useThemeStyles();
+  const {isOffline} = useNetwork();
   const dataVisibility = useCurrentUserDataVisibility();
+  const [privacyMetadata] = useOnyx(ONYXKEYS.PRIVACY_METADATA);
   const preferences = useCurrentUserPreferences();
   const {auth} = useFirebase();
   const user = auth.currentUser;
@@ -80,26 +87,30 @@ function PrivacyScreen() {
   >(null);
   const [savingTrackLocation, setSavingTrackLocation] = useState(false);
   const displayTrackLocation = pendingTrackLocation ?? persistedTrackLocation;
+  // Set when the browser would not give the location. Native says so itself,
+  // with an alert from `requestPermission`.
+  const [isLocationBlocked, setIsLocationBlocked] = useState(false);
 
-  const persistedHideFromAll = dataVisibility?.hide_from_all === true;
-  const [pendingHideFromAll, setPendingHideFromAll] = useState<boolean | null>(
-    null,
-  );
-  const displayHideFromAll = pendingHideFromAll ?? persistedHideFromAll;
+  const isHiddenFromAll = dataVisibility?.hide_from_all === true;
 
   const [showPurgeConfirmModal, setShowPurgeConfirmModal] = useState(false);
-  const [isPurging, setIsPurging] = useState(false);
+  const purge = privacyMetadata?.locationPurge;
+  let purgeStatus: string | undefined;
+  if (purge?.pendingAction) {
+    purgeStatus = translate(
+      isOffline
+        ? 'privacyScreen.clearLocationHistory.queued'
+        : 'privacyScreen.clearLocationHistory.pending',
+    );
+  } else if (purge?.isConfirmed) {
+    purgeStatus = translate('privacyScreen.clearLocationHistory.success');
+  }
 
   const onToggleHideFromAll = (next: boolean) => {
-    if (next === displayHideFromAll || !user) {
+    if (next === isHiddenFromAll || !user) {
       return;
     }
-    // Fire-and-forget: the write is queued and replayed offline. Reflect the new
-    // value optimistically — there is no Onyx state to roll back (visibility
-    // re-hydrates from Onyx, server-echoed by the privacy write) and the queued
-    // write never throws.
-    setPendingHideFromAll(next);
-    Privacy.setHideFromAllFriends(next);
+    Privacy.setHideFromAllFriends(next, privacyMetadata?.hideFromAll);
   };
 
   const onChangeDefaultVisibility = (next: SessionVisibility) => {
@@ -158,8 +169,9 @@ function PrivacyScreen() {
     }
     setPendingTrackLocation(next);
     setSavingTrackLocation(true);
-    // requestPermission alerts the user itself on denial; rolling back the
-    // toggle is enough — never persist "enabled" without the OS grant.
+    setIsLocationBlocked(false);
+    // Never persist "enabled" without the OS grant. On denial the toggle goes
+    // back, and native alerts the user itself; the web gets a line under it.
     const permissionCheck: Promise<boolean> = next
       ? checkPermission('location').then(allowed =>
           allowed ? Promise.resolve(true) : requestPermission('location'),
@@ -169,6 +181,7 @@ function PrivacyScreen() {
       .then(isGranted => {
         if (!isGranted) {
           setPendingTrackLocation(null);
+          setIsLocationBlocked(getPlatform() === CONST.PLATFORM.WEB);
           return undefined;
         }
         return Preferences.updatePreferences({
@@ -184,18 +197,12 @@ function PrivacyScreen() {
   };
 
   const onConfirmPurge = () => {
-    if (isPurging) {
-      return;
-    }
-    setIsPurging(true);
-    // Fire-and-forget: the write is queued and replayed offline, so reflect it
-    // optimistically. There is no Onyx state to roll back and the queued write
-    // never throws here.
     SessionLocations.purgeAll();
     setShowPurgeConfirmModal(false);
-    showAlert(translate('privacyScreen.clearLocationHistory.success'));
-    setIsPurging(false);
   };
+
+  // "Your location history has been cleared." is for this visit only.
+  useEffect(() => () => SessionLocations.forgetPurgeConfirmation(), []);
 
   // Match PreferencesScreen: the system back press goes back through the
   // app's navigation stack rather than the OS default.
@@ -248,29 +255,34 @@ function PrivacyScreen() {
                 />
               </View>
             ) : null}
-            <View
-              style={[
-                styles.flexRow,
-                styles.alignItemsCenter,
-                styles.justifyContentBetween,
-                styles.mb4,
-              ]}>
-              <View style={[styles.flexColumn, styles.flex1, styles.mr3]}>
-                <Text style={[styles.textNormal, styles.textStrong]}>
-                  {translate('privacyScreen.hideFromAllFriends.label')}
-                </Text>
-                <Text style={[styles.textMicroSupporting, styles.mt1]}>
-                  {translate('privacyScreen.hideFromAllFriends.description')}
-                </Text>
+            <OfflineWithFeedback
+              pendingAction={privacyMetadata?.hideFromAll?.pendingAction}
+              errors={privacyMetadata?.hideFromAll?.errors}
+              onClose={Privacy.clearHideFromAllError}
+              style={styles.mb4}>
+              <View
+                style={[
+                  styles.flexRow,
+                  styles.alignItemsCenter,
+                  styles.justifyContentBetween,
+                ]}>
+                <View style={[styles.flexColumn, styles.flex1, styles.mr3]}>
+                  <Text style={[styles.textNormal, styles.textStrong]}>
+                    {translate('privacyScreen.hideFromAllFriends.label')}
+                  </Text>
+                  <Text style={[styles.textMicroSupporting, styles.mt1]}>
+                    {translate('privacyScreen.hideFromAllFriends.description')}
+                  </Text>
+                </View>
+                <Switch
+                  accessibilityLabel={translate(
+                    'privacyScreen.hideFromAllFriends.label',
+                  )}
+                  isOn={isHiddenFromAll}
+                  onToggle={onToggleHideFromAll}
+                />
               </View>
-              <Switch
-                accessibilityLabel={translate(
-                  'privacyScreen.hideFromAllFriends.label',
-                )}
-                isOn={displayHideFromAll}
-                onToggle={onToggleHideFromAll}
-              />
-            </View>
+            </OfflineWithFeedback>
           </View>
         </Section>
         <Section
@@ -350,29 +362,51 @@ function PrivacyScreen() {
                 onToggle={onToggleTrackLocation}
               />
             </View>
-            <View
-              style={[
-                styles.flexRow,
-                styles.alignItemsCenter,
-                styles.justifyContentBetween,
-                styles.mb4,
-              ]}>
-              <View style={[styles.flexColumn, styles.flex1, styles.mr3]}>
-                <Text style={[styles.textNormal, styles.textStrong]}>
-                  {translate('privacyScreen.clearLocationHistory.label')}
-                </Text>
-                <Text style={[styles.textMicroSupporting, styles.mt1]}>
-                  {translate('privacyScreen.clearLocationHistory.description')}
-                </Text>
-              </View>
-              <Button
-                small
-                danger
-                text={translate('privacyScreen.clearLocationHistory.button')}
-                isDisabled={isPurging}
-                onPress={() => setShowPurgeConfirmModal(true)}
+            {isLocationBlocked ? (
+              <ErrorMessageRow
+                errors={{
+                  permission: translate(
+                    'privacyScreen.trackLocationDuringSessions.permissionBlocked',
+                  ),
+                }}
+                errorRowStyles={styles.mb4}
+                onClose={() => setIsLocationBlocked(false)}
               />
-            </View>
+            ) : null}
+            <OfflineWithFeedback
+              pendingAction={purge?.pendingAction}
+              errors={purge?.errors}
+              onClose={SessionLocations.clearPurgeError}
+              style={styles.mb4}>
+              <View
+                style={[
+                  styles.flexRow,
+                  styles.alignItemsCenter,
+                  styles.justifyContentBetween,
+                ]}>
+                <View style={[styles.flexColumn, styles.flex1, styles.mr3]}>
+                  <Text style={[styles.textNormal, styles.textStrong]}>
+                    {translate('privacyScreen.clearLocationHistory.label')}
+                  </Text>
+                  <Text style={[styles.textMicroSupporting, styles.mt1]}>
+                    {translate(
+                      'privacyScreen.clearLocationHistory.description',
+                    )}
+                  </Text>
+                  {purgeStatus ? (
+                    <Text style={[styles.textMicro, styles.mt1]}>
+                      {purgeStatus}
+                    </Text>
+                  ) : null}
+                </View>
+                <Button
+                  small
+                  danger
+                  text={translate('privacyScreen.clearLocationHistory.button')}
+                  onPress={() => setShowPurgeConfirmModal(true)}
+                />
+              </View>
+            </OfflineWithFeedback>
           </View>
         </Section>
         <Section

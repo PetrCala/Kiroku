@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useMemo} from 'react';
 import {BackHandler, View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import Button from '@components/Button';
@@ -6,6 +6,7 @@ import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import ProfileImage from '@components/ProfileImage';
 import ScreenWrapper from '@components/ScreenWrapper';
 import ScrollView from '@components/ScrollView';
+import FriendOfflineFeedback from '@components/Social/FriendOfflineFeedback';
 import Section from '@components/Section';
 import Text from '@components/Text';
 import useCurrentUserData from '@hooks/useCurrentUserData';
@@ -31,27 +32,14 @@ function BlockedUsersScreen() {
   // uids is a kiroku-api follow-up).
   const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);
 
-  // `unblockUser` is fire-and-forget with no optimistic Onyx data (the blocked
-  // list is server-authoritative). Hide the row immediately so the unblock
-  // feels responsive; the server's /v1/updates push then drops it from `blocked`
-  // for good.
-  const [locallyUnblocked, setLocallyUnblocked] = useState<
-    Record<string, boolean>
-  >({});
-
+  // The blocked list is server-authoritative: a row leaves it once the server
+  // has confirmed the unblock. Until then, and after a refusal,
+  // `FriendOfflineFeedback` says where it stands.
   const blocked = currentUserData?.blocked;
   const blockedUserIDs = useMemo(
-    () =>
-      Object.keys(blocked ?? {}).filter(
-        uid => blocked?.[uid] && !locallyUnblocked[uid],
-      ),
-    [blocked, locallyUnblocked],
+    () => Object.keys(blocked ?? {}).filter(uid => blocked?.[uid]),
+    [blocked],
   );
-
-  const onUnblock = (uid: string) => {
-    setLocallyUnblocked(prev => ({...prev, [uid]: true}));
-    unblockUser(uid);
-  };
 
   // Match PrivacyScreen: route the Android hardware back press through the
   // app's navigation stack rather than the OS default.
@@ -114,39 +102,42 @@ function BlockedUsersScreen() {
                 profile?.display_name ??
                 translate('blockedUsersScreen.unknownUser');
               return (
-                <View
+                <FriendOfflineFeedback
                   key={uid}
-                  style={[
-                    styles.flexRow,
-                    styles.alignItemsCenter,
-                    styles.justifyContentBetween,
-                    styles.ph5,
-                    styles.pv2,
-                  ]}>
+                  userID={uid}
+                  style={styles.ph5}>
                   <View
                     style={[
                       styles.flexRow,
                       styles.alignItemsCenter,
-                      styles.flex1,
-                      styles.mr3,
+                      styles.justifyContentBetween,
+                      styles.pv2,
                     ]}>
-                    <ProfileImage
-                      photoUrl={profile?.photo_url}
-                      style={styles.avatarMedium}
+                    <View
+                      style={[
+                        styles.flexRow,
+                        styles.alignItemsCenter,
+                        styles.flex1,
+                        styles.mr3,
+                      ]}>
+                      <ProfileImage
+                        photoUrl={profile?.photo_url}
+                        style={styles.avatarMedium}
+                      />
+                      <Text
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
+                        style={[styles.ml3, styles.flex1, styles.textNormal]}>
+                        {displayName}
+                      </Text>
+                    </View>
+                    <Button
+                      small
+                      text={translate('blockedUsersScreen.unblock')}
+                      onPress={() => unblockUser(uid)}
                     />
-                    <Text
-                      numberOfLines={1}
-                      ellipsizeMode="tail"
-                      style={[styles.ml3, styles.flex1, styles.textNormal]}>
-                      {displayName}
-                    </Text>
                   </View>
-                  <Button
-                    small
-                    text={translate('blockedUsersScreen.unblock')}
-                    onPress={() => onUnblock(uid)}
-                  />
-                </View>
+                </FriendOfflineFeedback>
               );
             })}
           </Section>

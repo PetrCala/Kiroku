@@ -1,5 +1,7 @@
-import React, {useRef} from 'react';
+import React, {useCallback, useRef} from 'react';
 import {View} from 'react-native';
+import {useOnyx} from 'react-native-onyx';
+import type {OnyxEntry} from 'react-native-onyx';
 import * as Block from '@userActions/Block';
 import * as Friends from '@userActions/Friends';
 import * as Privacy from '@userActions/Privacy';
@@ -11,7 +13,9 @@ import Navigation from '@libs/Navigation/Navigation';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import ERRORS from '@src/ERRORS';
+import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
+import type {PrivacyMetadata} from '@src/types/onyx';
 import * as KirokuIcons from './Icon/KirokuIcons';
 import type {PopoverMenuItem} from './PopoverMenu';
 import PopoverMenu from './PopoverMenu';
@@ -44,12 +48,19 @@ function ManageFriendPopover({
   const [blockModalVisible, setBlockModalVisible] = React.useState(false);
 
   const isHidden = dataVisibility?.hidden_from?.[friendId] === true;
+  const hideSelector = useCallback(
+    (data: OnyxEntry<PrivacyMetadata>) => data?.hiddenFrom?.[friendId],
+    [friendId],
+  );
+  const [hideState] = useOnyx(ONYXKEYS.PRIVACY_METADATA, {
+    selector: hideSelector,
+  });
 
   const handleToggleHidden = () => {
     if (!user) {
       return;
     }
-    Privacy.setFriendDataHidden(friendId, !isHidden);
+    Privacy.setFriendDataHidden(friendId, !isHidden, hideState);
   };
 
   const menuItems: PopoverMenuItem[] = [

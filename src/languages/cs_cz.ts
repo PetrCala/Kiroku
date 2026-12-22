@@ -414,6 +414,8 @@ export default {
         'Nepodařilo se odebrat tohoto přítele. Zkuste to prosím znovu.',
       couldNotBlockUser:
         'Nepodařilo se zablokovat tohoto uživatele. Zkuste to prosím znovu.',
+      couldNotUnblockUser:
+        'Nepodařilo se odblokovat tohoto uživatele. Zkuste to prosím znovu.',
     },
   },
   addFriendsScreen: {
@@ -618,6 +620,8 @@ export default {
     trackLocationDuringSessions: {
       label: 'Označovat drinky polohou',
       description: 'Označte každý drink místem, kde jste ho zaznamenali.',
+      permissionBlocked:
+        'Nepodařilo se zjistit vaši polohu. Povolte v prohlížeči tomuto webu přístup k poloze a zkuste to znovu.',
     },
     clearLocationHistory: {
       label: 'Vymazat historii polohy',
@@ -629,6 +633,9 @@ export default {
         'Tímto trvale smažete všechny polohy připojené k drinkům ve všech vašich relacích. Samotné relace zůstanou zachovány. Označování polohou můžete kdykoli později znovu zapnout.',
       confirmAction: 'Vymazat',
       success: 'Vaše historie polohy byla vymazána.',
+      pending: 'Mazání historie polohy…',
+      queued: 'Historie polohy se vymaže, až budete zase online.',
+      error: 'Historii polohy se nepodařilo vymazat. Zkuste to prosím znovu.',
     },
     blockingSection: {
       title: 'Blokování',
@@ -1152,6 +1159,8 @@ export default {
     successTitle: 'Hlášení přijato',
     successMessage:
       'Děkujeme za upozornění. Náš moderátorský tým tohoto uživatele prověří.',
+    queuedTitle: 'Hlášení uloženo',
+    queuedMessage: 'Odešleme ho, až budete zase online.',
   },
   manageAccountScreen: {
     title: 'Správa účtu',
@@ -1195,6 +1204,11 @@ export default {
       'Zablokování zruší vaše přátelství a skryje vás navzájem. Daný uživatel vás nenajde ani vám nepošle žádost o přátelství. Později ho můžete odblokovat.',
     hideDataFromFriend: 'Skrýt má data před tímto přítelem',
     showDataToFriend: 'Zobrazit má data tomuto příteli',
+    hiddenFromFriend: 'Tento přítel nevidí vaše alkoholové relace.',
+    hideFromFriendPending:
+      'Vaše alkoholové relace se před tímto přítelem skryjí, až budete zase online.',
+    showToFriendPending:
+      'Vaše alkoholové relace se tomuto příteli zobrazí, až budete zase online.',
     commonFriendsLabel: ({hasCommonFriends}: CommonFriendsLabelParams) =>
       `${hasCommonFriends ? 'Společní přátelé:' : 'Přátelé:'}`,
     profileImage: 'Profilový obrázek',

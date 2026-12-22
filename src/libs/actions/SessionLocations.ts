@@ -3,8 +3,14 @@ import type {OnyxUpdate} from 'react-native-onyx';
 import * as API from '@libs/API';
 import {WRITE_COMMANDS} from '@libs/API/types';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
+import * as ErrorUtils from '@libs/ErrorUtils';
+import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {DrinkingSessionId, DrinksTimestamp} from '@src/types/onyx';
+import type {
+  DrinkingSessionId,
+  DrinksTimestamp,
+  PrivacyActionState,
+} from '@src/types/onyx';
 import checkPermission from '@libs/Permissions/checkPermission';
 import getCurrentLocation from '@libs/getCurrentLocation';
 
@@ -76,6 +82,15 @@ async function captureForTimestamp(
   }
 }
 
+/** `merge privacyMetadata { locationPurge: state }` */
+function purgeState(state: PrivacyActionState): OnyxUpdate {
+  return {
+    onyxMethod: Onyx.METHOD.MERGE,
+    key: ONYXKEYS.PRIVACY_METADATA,
+    value: {locationPurge: state},
+  };
+}
+
 /**
  * Privacy action: wipe ALL session locations the user has ever recorded
  * across all sessions. Sessions themselves are untouched. Used by the
@@ -83,12 +98,48 @@ async function captureForTimestamp(
  *
  * Firebase is authoritative and the server emits no `onyxData` — see the file
  * header for why we intentionally do not invalidate the Onyx caches here in v1.
+ * `PRIVACY_METADATA` says whether the write is pending, done or refused, so the
+ * screen never claims the history is gone before the server has said so.
  */
 function purgeAll() {
   if (!getCurrentUserID()) {
     return;
   }
-  API.write(WRITE_COMMANDS.PURGE_SESSION_LOCATIONS, {});
+  const optimisticData = [
+    purgeState({
+      pendingAction: CONST.RED_BRICK_ROAD_PENDING_ACTION.UPDATE,
+      errors: null,
+      isConfirmed: null,
+    }),
+  ];
+  const successData = [purgeState({pendingAction: null, isConfirmed: true})];
+  const failureData = [
+    purgeState({
+      pendingAction: null,
+      errors: ErrorUtils.getMicroSecondOnyxErrorWithTranslationKey(
+        'privacyScreen.clearLocationHistory.error',
+      ),
+    }),
+  ];
+  API.write(
+    WRITE_COMMANDS.PURGE_SESSION_LOCATIONS,
+    {},
+    {optimisticData, successData, failureData},
+  );
 }
 
-export {captureForTimestamp, purgeAll};
+/** Stop saying the history was cleared, once the user has had a chance to see it. */
+function forgetPurgeConfirmation() {
+  Onyx.merge(ONYXKEYS.PRIVACY_METADATA, {locationPurge: {isConfirmed: null}});
+}
+
+function clearPurgeError() {
+  Onyx.merge(ONYXKEYS.PRIVACY_METADATA, {locationPurge: {errors: null}});
+}
+
+export {
+  captureForTimestamp,
+  purgeAll,
+  forgetPurgeConfirmation,
+  clearPurgeError,
+};
