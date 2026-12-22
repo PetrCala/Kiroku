@@ -86,3 +86,14 @@ it.each(['<html>', '"text"', '[1]', 'null', ''])(
     expect(error.data).toBeUndefined();
   },
 );
+
+// The request queue reads the status to tell a transient failure (kept and
+// retried) from a rejection (dropped).
+it.each([408, 425, 429, 503])(
+  'reports a transient %d with its status',
+  async status => {
+    expect(await failWith(status, '{}')).toMatchObject({
+      status: String(status),
+    });
+  },
+);

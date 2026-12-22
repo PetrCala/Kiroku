@@ -1,4 +1,4 @@
-import {test, expect} from '../fixtures/auth';
+import {test, expect} from '../fixtures/sessionCleanup';
 import {HomePage} from '../pages/HomePage';
 import {SessionPage} from '../pages/SessionPage';
 import {trackErrors} from '../fixtures/consoleErrors';
@@ -14,8 +14,9 @@ import {
  * drink breakdown read through the entries adapter, the note, and the edit
  * actions for name and visibility.
  *
- * Both specs are self-cleaning: each deletes the session it started, so the
- * test account never accumulates sessions across CI runs. Photos are
+ * Both specs are self-cleaning: the session each one starts is deleted through
+ * the API afterwards (`fixtures/sessionCleanup`), so the test account never
+ * accumulates sessions across CI runs. Photos are
  * faked at the network boundary (see `fixtures/sessionPhotos`) rather than
  * uploaded, so nothing is left in the dev bucket and the specs do not need to
  * drive an OS file dialog.
@@ -23,6 +24,7 @@ import {
 test.describe('session detail page', () => {
   test('shows the name, stats and drink breakdown for a session with no photos', async ({
     authedPage,
+    sessionCleanup,
   }) => {
     const errors = trackErrors(authedPage);
     const homePage = new HomePage(authedPage);
@@ -33,6 +35,7 @@ test.describe('session detail page', () => {
     await expect(homePage.screen()).toBeVisible();
 
     await session.startLiveSession();
+    sessionCleanup.add(session.currentSessionId());
     await session.logOneDrink();
     const loggedUnits = await session.totalUnits().innerText();
     await session.save();
@@ -54,10 +57,6 @@ test.describe('session detail page', () => {
     // No photos: the gallery is just the owner's add tile.
     await expect(session.addPhotoButton()).toBeVisible();
 
-    await session.openEditFromSummary();
-    await session.discardAndConfirm();
-    await expect(homePage.screen()).toBeVisible();
-
     expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
       [],
     );
@@ -65,6 +64,7 @@ test.describe('session detail page', () => {
 
   test('shows the gallery for a session that has a photo', async ({
     authedPage,
+    sessionCleanup,
   }) => {
     const errors = trackErrors(authedPage);
     const homePage = new HomePage(authedPage);
@@ -81,6 +81,7 @@ test.describe('session detail page', () => {
 
     await session.startLiveSession();
     sessionId = session.currentSessionId();
+    sessionCleanup.add(sessionId);
     await session.logOneDrink();
     await session.save();
     await expect(session.summaryScreen()).toBeVisible();
@@ -101,10 +102,6 @@ test.describe('session detail page', () => {
       'src',
       /^data:image\/png/,
     );
-
-    await session.openEditFromSummary();
-    await session.discardAndConfirm();
-    await expect(homePage.screen()).toBeVisible();
 
     expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
       [],

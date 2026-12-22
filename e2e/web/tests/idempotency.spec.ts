@@ -1,10 +1,9 @@
 import {randomUUID} from 'node:crypto';
 import type {Page} from '@playwright/test';
-import {test, expect} from '../fixtures/auth';
+import {test, expect} from '../fixtures/sessionCleanup';
 import {
   IDEMPOTENCY_KEY_PATTERN,
   captureApiAccess,
-  deleteSessionViaApi,
   finalizeBody,
   isFinalizeOf,
   postSessionWrite,
@@ -34,9 +33,10 @@ import {SessionPage} from '../pages/SessionPage';
  * that the server holds the session once with the logged drinks.
  *
  * They need a kiroku-api that handles idempotency keys; against an older one
- * they skip (see `serverHandlesIdempotencyKeys`). Each spec deletes the session
- * it creates through the UI, with an API delete as a safety net if it fails
- * first, so the test account does not accumulate sessions.
+ * they skip (see `serverHandlesIdempotencyKeys`). The session each spec creates
+ * is deleted through the API afterwards (`fixtures/sessionCleanup`), so the
+ * test account does not accumulate sessions. The specs that also delete it in
+ * the UI do so because that delete is part of what they check.
  */
 
 /** Open Home, then return the app's API access, or skip on an older server. */
@@ -53,9 +53,13 @@ async function openHome(page: Page): Promise<ApiAccess> {
 }
 
 /** Start a live session and log one drink; resolve with the session id. */
-async function startSessionWithOneDrink(session: SessionPage): Promise<string> {
+async function startSessionWithOneDrink(
+  session: SessionPage,
+  cleanup: {add: (sessionId: string) => void},
+): Promise<string> {
   await session.startLiveSession();
   const sessionId = session.currentSessionId();
+  cleanup.add(sessionId);
   const unitsBefore = Number(await session.totalUnits().innerText());
   await session.logOneDrink();
   await expect
@@ -145,204 +149,173 @@ test.describe('idempotency keys', () => {
 
   test('session writes send an Idempotency-Key header and reads do not', async ({
     authedPage: page,
+    sessionCleanup,
   }) => {
     const calls = recordApiCalls(page);
     const session = new SessionPage(page);
     const api = await openHome(page);
-    let sessionId: string | undefined;
+    const sessionId = await startSessionWithOneDrink(session, sessionCleanup);
+    await session.save();
+    await session.openEditFromSummary();
+    await session.discardAndConfirm();
 
-    try {
-      sessionId = await startSessionWithOneDrink(session);
-      await session.save();
-      await session.openEditFromSummary();
-      await session.discardAndConfirm();
-
-      const writes = calls.filter(
-        call => call.method === 'POST' && call.path.startsWith('/v1/sessions/'),
-      );
-      for (const write of writes) {
-        expect(write.key).toMatch(IDEMPOTENCY_KEY_PATTERN);
-        // The key travels as a header only.
-        expect(write.body).not.toContain('idempotencyKey');
-      }
-      // One key per write: the save and the delete are separate writes. (A
-      // create write is not guaranteed: the FAB resumes a session that is
-      // already ongoing on the test account.)
-      const save = writes.find(call => call.path === '/v1/sessions/update');
-      const deletion = writes.find(call => call.path === '/v1/sessions/delete');
-      expect(save?.key).toBeDefined();
-      expect(deletion?.key).toBeDefined();
-      expect(save?.key).not.toBe(deletion?.key);
-
-      const reads = calls.filter(call => call.method === 'GET');
-      expect(reads.length).toBeGreaterThan(0);
-      expect(reads.filter(call => call.key !== undefined)).toEqual([]);
-    } finally {
-      if (sessionId) {
-        await deleteSessionViaApi(page, api, sessionId);
-      }
+    const writes = calls.filter(
+      call => call.method === 'POST' && call.path.startsWith('/v1/sessions/'),
+    );
+    for (const write of writes) {
+      expect(write.key).toMatch(IDEMPOTENCY_KEY_PATTERN);
+      // The key travels as a header only.
+      expect(write.body).not.toContain('idempotencyKey');
     }
+    // One key per write: the save and the delete are separate writes. (A
+    // create write is not guaranteed: the FAB resumes a session that is
+    // already ongoing on the test account.)
+    const save = writes.find(call => call.path === '/v1/sessions/update');
+    const deletion = writes.find(call => call.path === '/v1/sessions/delete');
+    expect(save?.key).toBeDefined();
+    expect(deletion?.key).toBeDefined();
+    expect(save?.key).not.toBe(deletion?.key);
+
+    const reads = calls.filter(call => call.method === 'GET');
+    expect(reads.length).toBeGreaterThan(0);
+    expect(reads.filter(call => call.key !== undefined)).toEqual([]);
   });
 
   test('a save whose answer is lost is retried with the same key and applied once', async ({
     authedPage: page,
+    sessionCleanup,
   }) => {
     const session = new SessionPage(page);
     const api = await openHome(page);
-    let sessionId: string | undefined;
+    const sessionId = await startSessionWithOneDrink(session, sessionCleanup);
+    const answers = recordFinalizeAnswers(page, sessionId);
+    const {lost} = await loseFirstSaveAnswer(page, sessionId, {
+      awaitServer: true,
+    });
 
-    try {
-      sessionId = await startSessionWithOneDrink(session);
-      const answers = recordFinalizeAnswers(page, sessionId);
-      const {lost} = await loseFirstSaveAnswer(page, sessionId, {
-        awaitServer: true,
-      });
+    await session.saveButton().click();
+    await session.summaryScreen().waitFor({state: 'visible'});
+    // The queue retries the save until an answer reaches the app.
+    await expect.poll(() => answers.length).toBeGreaterThan(0);
 
-      await session.saveButton().click();
-      await session.summaryScreen().waitFor({state: 'visible'});
-      // The queue retries the save until an answer reaches the app.
-      await expect.poll(() => answers.length).toBeGreaterThan(0);
+    expect(lost).toHaveLength(1);
+    const original = await lost[0].answer;
+    // The server ran the handler for the first attempt...
+    expect(original).toMatchObject({status: 200, replayed: false});
+    // ...and answered the retry, sent with the same key, from its record:
+    // the same body (down to its lastUpdateID) without running it again.
+    expect(answers[0]).toMatchObject({
+      key: original.key,
+      status: 200,
+      replayed: true,
+      body: original.body,
+    });
+    await expectSavedOnce(page, api, sessionId, lost[0].payload);
 
-      expect(lost).toHaveLength(1);
-      const original = await lost[0].answer;
-      // The server ran the handler for the first attempt...
-      expect(original).toMatchObject({status: 200, replayed: false});
-      // ...and answered the retry, sent with the same key, from its record:
-      // the same body (down to its lastUpdateID) without running it again.
-      expect(answers[0]).toMatchObject({
-        key: original.key,
-        status: 200,
-        replayed: true,
-        body: original.body,
-      });
-      await expectSavedOnce(page, api, sessionId, lost[0].payload);
-
-      // Deleting through the UI also shows the queue moves on after a replay.
-      await session.openEditFromSummary();
-      await session.discardAndConfirm();
-    } finally {
-      if (sessionId) {
-        await deleteSessionViaApi(page, api, sessionId);
-      }
-    }
+    // Deleting through the UI also shows the queue moves on after a replay.
+    await session.openEditFromSummary();
+    await session.discardAndConfirm();
   });
 
   test('a save whose answer is lost is replayed with the same key after a restart', async ({
     authedPage: page,
+    sessionCleanup,
   }) => {
     const session = new SessionPage(page);
     const dayOverview = new DayOverviewPage(page);
     const api = await openHome(page);
-    let sessionId: string | undefined;
+    const sessionId = await startSessionWithOneDrink(session, sessionCleanup);
+    const answers = recordFinalizeAnswers(page, sessionId);
+    let restarted = false;
+    const {lost, heldRetryKeys} = await loseFirstSaveAnswer(page, sessionId, {
+      awaitServer: true,
+      holdRetries: () => !restarted,
+    });
 
-    try {
-      sessionId = await startSessionWithOneDrink(session);
-      const answers = recordFinalizeAnswers(page, sessionId);
-      let restarted = false;
-      const {lost, heldRetryKeys} = await loseFirstSaveAnswer(page, sessionId, {
-        awaitServer: true,
-        holdRetries: () => !restarted,
-      });
+    await session.saveButton().click();
+    await session.summaryScreen().waitFor({state: 'visible'});
+    // Wait for a retry to prove the save sits in the persisted queue, then
+    // restart the app before any retry reaches the server.
+    await expect.poll(() => heldRetryKeys.length).toBeGreaterThan(0);
+    expect(lost).toHaveLength(1);
+    const original = await lost[0].answer;
+    expect(original).toMatchObject({status: 200, replayed: false});
+    expect(heldRetryKeys).toEqual(heldRetryKeys.map(() => original.key));
 
-      await session.saveButton().click();
-      await session.summaryScreen().waitFor({state: 'visible'});
-      // Wait for a retry to prove the save sits in the persisted queue, then
-      // restart the app before any retry reaches the server.
-      await expect.poll(() => heldRetryKeys.length).toBeGreaterThan(0);
-      expect(lost).toHaveLength(1);
-      const original = await lost[0].answer;
-      expect(original).toMatchObject({status: 200, replayed: false});
-      expect(heldRetryKeys).toEqual(heldRetryKeys.map(() => original.key));
+    restarted = true;
+    await new HomePage(page).goto();
 
-      restarted = true;
-      await new HomePage(page).goto();
+    // The save replays from the queue persisted before the restart.
+    await expect.poll(() => answers.length).toBeGreaterThan(0);
+    expect(answers[0]).toMatchObject({
+      key: original.key,
+      status: 200,
+      replayed: true,
+      body: original.body,
+    });
+    await expectSavedOnce(page, api, sessionId, lost[0].payload);
 
-      // The save replays from the queue persisted before the restart.
-      await expect.poll(() => answers.length).toBeGreaterThan(0);
-      expect(answers[0]).toMatchObject({
-        key: original.key,
-        status: 200,
-        replayed: true,
-        body: original.body,
-      });
-      await expectSavedOnce(page, api, sessionId, lost[0].payload);
-
-      // Reopen the session from today's calendar and delete it through the UI,
-      // which also shows the queue moves on after the replay. The day list is
-      // virtualized and the session just saved is the newest one there, so it
-      // has to be scrolled into the DOM: on a test account, a day that
-      // already holds a run's worth of sessions leaves it well below the rows
-      // the list lands on.
-      await dayOverview.openDay(localDateString());
-      await (await dayOverview.revealSessionTile(sessionId)).click();
-      await session.summaryScreen().waitFor({state: 'visible'});
-      await session.openEditFromSummary();
-      await session.discardAndConfirm();
-    } finally {
-      if (sessionId) {
-        await deleteSessionViaApi(page, api, sessionId);
-      }
-    }
+    // Reopen the session from today's calendar and delete it through the UI,
+    // which also shows the queue moves on after the replay. The day list is
+    // virtualized and the session just saved is the newest one there, so it
+    // has to be scrolled into the DOM: on a test account, a day that
+    // already holds a run's worth of sessions leaves it well below the rows
+    // the list lands on.
+    await dayOverview.openDay(localDateString());
+    await (await dayOverview.revealSessionTile(sessionId)).click();
+    await session.summaryScreen().waitFor({state: 'visible'});
+    await session.openEditFromSummary();
+    await session.discardAndConfirm();
   });
 
   test('a retry racing its still-running original does not apply the save twice', async ({
     authedPage: page,
+    sessionCleanup,
   }) => {
     const session = new SessionPage(page);
     const api = await openHome(page);
-    let sessionId: string | undefined;
+    const sessionId = await startSessionWithOneDrink(session, sessionCleanup);
+    const answers = recordFinalizeAnswers(page, sessionId);
+    // Drop the answer without waiting for the server, so the app's first
+    // retry (10 to 100 ms later) races the original, which is still running.
+    const {lost} = await loseFirstSaveAnswer(page, sessionId, {
+      awaitServer: false,
+    });
 
-    try {
-      sessionId = await startSessionWithOneDrink(session);
-      const answers = recordFinalizeAnswers(page, sessionId);
-      // Drop the answer without waiting for the server, so the app's first
-      // retry (10 to 100 ms later) races the original, which is still running.
-      const {lost} = await loseFirstSaveAnswer(page, sessionId, {
-        awaitServer: false,
-      });
+    await session.saveButton().click();
+    await session.summaryScreen().waitFor({state: 'visible'});
+    await expect
+      .poll(() => answers.some(answer => answer.status === 200))
+      .toBe(true);
 
-      await session.saveButton().click();
-      await session.summaryScreen().waitFor({state: 'visible'});
-      await expect
-        .poll(() => answers.some(answer => answer.status === 200))
-        .toBe(true);
-
-      expect(lost).toHaveLength(1);
-      const all = [await lost[0].answer, ...answers];
-      // Whether a retry lands while the original still runs (and gets a 429)
-      // depends on how fast the server takes up a concurrent request, so the
-      // timeline is recorded rather than asserted. The spec below provokes
-      // the 429 directly.
-      test.info().annotations.push({
-        type: 'attempts',
-        description: all
-          .map(
-            answer =>
-              `+${answer.sentAt - all[0].sentAt}ms ${answer.status}${answer.replayed ? ' replayed' : ''}`,
-          )
-          .join(', '),
-      });
-      expect(all.map(answer => answer.key)).toEqual(all.map(() => all[0].key));
-      // Whichever attempt claimed the key first ran the handler; it ran once.
-      expect(
-        all.filter(answer => answer.status === 200 && !answer.replayed),
-      ).toHaveLength(1);
-      // Any other attempt was either told to retry shortly or replayed.
-      for (const answer of all) {
-        expect([200, 429]).toContain(answer.status);
-        if (answer.status === 429) {
-          expect(answer.retryAfter).toBe('1');
-        }
-      }
-      await expectSavedOnce(page, api, sessionId, lost[0].payload);
-
-      await session.openEditFromSummary();
-      await session.discardAndConfirm();
-    } finally {
-      if (sessionId) {
-        await deleteSessionViaApi(page, api, sessionId);
+    expect(lost).toHaveLength(1);
+    const all = [await lost[0].answer, ...answers];
+    // Whether a retry lands while the original still runs (and gets a 429)
+    // depends on how fast the server takes up a concurrent request, so the
+    // timeline is recorded rather than asserted. The spec below provokes
+    // the 429 directly.
+    test.info().annotations.push({
+      type: 'attempts',
+      description: all
+        .map(
+          answer =>
+            `+${answer.sentAt - all[0].sentAt}ms ${answer.status}${answer.replayed ? ' replayed' : ''}`,
+        )
+        .join(', '),
+    });
+    expect(all.map(answer => answer.key)).toEqual(all.map(() => all[0].key));
+    // Whichever attempt claimed the key first ran the handler; it ran once.
+    expect(
+      all.filter(answer => answer.status === 200 && !answer.replayed),
+    ).toHaveLength(1);
+    // Any other attempt was either told to retry shortly or replayed.
+    for (const answer of all) {
+      expect([200, 429]).toContain(answer.status);
+      if (answer.status === 429) {
+        expect(answer.retryAfter).toBe('1');
       }
     }
+    await expectSavedOnce(page, api, sessionId, lost[0].payload);
   });
 
   // The app's queue sends one request at a time, so the UI can't reliably
@@ -363,12 +336,14 @@ test.describe('idempotency keys', () => {
   // everything that holds for any interleaving is checked on every burst.
   test('a repeat that arrives while the original runs gets 429, and a key reused on another route gets 422', async ({
     authedPage: page,
+    sessionCleanup,
   }) => {
     const MAX_BURSTS = 5;
     const ATTEMPTS_PER_BURST = 3;
     const api = await openHome(page);
     const startTime = Date.now();
     const sessionId = `e2e-idempotency-${startTime}`;
+    sessionCleanup.add(sessionId);
     const payload = {
       sessionId,
       session: {
@@ -383,84 +358,78 @@ test.describe('idempotency keys', () => {
       sessionIsLive: false,
     };
 
-    try {
-      // Serverless backends (and the Functions emulator) take up concurrent
-      // requests on separate instances. Warm a few first, so the repeats
-      // below don't sit in a cold start until the original has finished.
-      await Promise.all(
-        Array.from({length: 4}, () =>
-          page.request.get(`${api.root}/v1/healthz`),
+    // Serverless backends (and the Functions emulator) take up concurrent
+    // requests on separate instances. Warm a few first, so the repeats
+    // below don't sit in a cold start until the original has finished.
+    await Promise.all(
+      Array.from({length: 4}, () => page.request.get(`${api.root}/v1/healthz`)),
+    );
+    let raced: {key: string; attempts: ServerAnswer[]} | undefined;
+    const timelines: string[] = [];
+    for (let burst = 1; burst <= MAX_BURSTS && !raced; burst++) {
+      const key = randomUUID();
+      const attempts = await Promise.all(
+        Array.from({length: ATTEMPTS_PER_BURST}, () =>
+          postSessionWrite(page, api, 'update', payload, key),
         ),
       );
-      let raced: {key: string; attempts: ServerAnswer[]} | undefined;
-      const timelines: string[] = [];
-      for (let burst = 1; burst <= MAX_BURSTS && !raced; burst++) {
-        const key = randomUUID();
-        const attempts = await Promise.all(
-          Array.from({length: ATTEMPTS_PER_BURST}, () =>
-            postSessionWrite(page, api, 'update', payload, key),
-          ),
-        );
-        const timeline = `burst ${burst}: ${attempts
-          .map(
-            answer =>
-              `+${answer.sentAt - attempts[0].sentAt}ms ${answer.status}${answer.replayed ? ' replayed' : ''}`,
-          )
-          .join(', ')}`;
-        timelines.push(timeline);
+      const timeline = `burst ${burst}: ${attempts
+        .map(
+          answer =>
+            `+${answer.sentAt - attempts[0].sentAt}ms ${answer.status}${answer.replayed ? ' replayed' : ''}`,
+        )
+        .join(', ')}`;
+      timelines.push(timeline);
 
-        // Whichever attempt claimed the key first ran the handler, and it ran
-        // once. Every other attempt was told to retry or was replayed.
-        expect(
-          attempts.filter(answer => answer.status === 200 && !answer.replayed),
-          timeline,
-        ).toHaveLength(1);
-        for (const answer of attempts) {
-          expect([200, 429], timeline).toContain(answer.status);
-          if (answer.status === 429) {
-            expect(answer.retryAfter).toBe('1');
-          }
-        }
-        if (attempts.some(answer => answer.status === 429)) {
-          raced = {key, attempts};
-        }
-      }
-      test.info().annotations.push({
-        type: 'bursts',
-        description: timelines.join('; '),
-      });
-      if (!raced) {
-        throw new Error(
-          `No repeat got a 429 in ${MAX_BURSTS} bursts of ${ATTEMPTS_PER_BURST} attempts: ${timelines.join('; ')}`,
-        );
-      }
-      const {key, attempts} = raced;
-      const applied = attempts.filter(
-        answer => answer.status === 200 && !answer.replayed,
-      );
-
-      // Once the original has finished, a repeat is answered from its record.
-      const repeat = await postSessionWrite(page, api, 'update', payload, key);
-      expect(repeat).toMatchObject({
-        status: 200,
-        replayed: true,
-        body: applied[0].body,
-      });
-
-      // The same key on another route is a client bug: rejected, not run.
-      const reused = await postSessionWrite(
-        page,
-        api,
-        'delete',
-        {sessionId},
-        key,
-      );
-      expect(reused.status).toBe(422);
+      // Whichever attempt claimed the key first ran the handler, and it ran
+      // once. Every other attempt was told to retry or was replayed.
       expect(
-        Object.keys(await readSessionsStartingAt(page, api, startTime)),
-      ).toEqual([sessionId]);
-    } finally {
-      await deleteSessionViaApi(page, api, sessionId);
+        attempts.filter(answer => answer.status === 200 && !answer.replayed),
+        timeline,
+      ).toHaveLength(1);
+      for (const answer of attempts) {
+        expect([200, 429], timeline).toContain(answer.status);
+        if (answer.status === 429) {
+          expect(answer.retryAfter).toBe('1');
+        }
+      }
+      if (attempts.some(answer => answer.status === 429)) {
+        raced = {key, attempts};
+      }
     }
+    test.info().annotations.push({
+      type: 'bursts',
+      description: timelines.join('; '),
+    });
+    if (!raced) {
+      throw new Error(
+        `No repeat got a 429 in ${MAX_BURSTS} bursts of ${ATTEMPTS_PER_BURST} attempts: ${timelines.join('; ')}`,
+      );
+    }
+    const {key, attempts} = raced;
+    const applied = attempts.filter(
+      answer => answer.status === 200 && !answer.replayed,
+    );
+
+    // Once the original has finished, a repeat is answered from its record.
+    const repeat = await postSessionWrite(page, api, 'update', payload, key);
+    expect(repeat).toMatchObject({
+      status: 200,
+      replayed: true,
+      body: applied[0].body,
+    });
+
+    // The same key on another route is a client bug: rejected, not run.
+    const reused = await postSessionWrite(
+      page,
+      api,
+      'delete',
+      {sessionId},
+      key,
+    );
+    expect(reused.status).toBe(422);
+    expect(
+      Object.keys(await readSessionsStartingAt(page, api, startTime)),
+    ).toEqual([sessionId]);
   });
 });

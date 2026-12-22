@@ -1,5 +1,5 @@
 import type {Page, Request} from '@playwright/test';
-import {test, expect} from '../fixtures/auth';
+import {test, expect} from '../fixtures/sessionCleanup';
 import {HomePage} from '../pages/HomePage';
 import {SessionPage} from '../pages/SessionPage';
 import {trackErrors} from '../fixtures/consoleErrors';
@@ -178,6 +178,7 @@ test.describe('home session feed', () => {
 
   test('pages your sessions in, and a running one joins once it ends', async ({
     authedPage,
+    sessionCleanup,
   }, testInfo) => {
     const errors = trackErrors(authedPage);
     const homePage = new HomePage(authedPage);
@@ -211,6 +212,7 @@ test.describe('home session feed', () => {
     // doesn't say it twice.
     await session.startLiveSession();
     const sessionId = session.currentSessionId();
+    sessionCleanup.add(sessionId);
     await session.logOneDrink();
     await homePage.goto();
     await expect(homePage.liveSessionCard()).toBeVisible();

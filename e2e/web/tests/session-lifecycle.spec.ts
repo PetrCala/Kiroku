@@ -1,4 +1,4 @@
-import {test, expect} from '../fixtures/auth';
+import {test, expect} from '../fixtures/sessionCleanup';
 import {HomePage} from '../pages/HomePage';
 import {SessionPage} from '../pages/SessionPage';
 import {trackErrors} from '../fixtures/consoleErrors';
@@ -10,10 +10,10 @@ import {trackErrors} from '../fixtures/consoleErrors';
  * screen the app lands on, and that the saved session round-trips with the
  * logged units) rather than just that a screen mounted.
  *
- * Both tests are self-cleaning: each deletes (or discards) the session it
- * starts, and `SessionPage.discardAndConfirm` waits for the delete to reach the
- * server before the test ends. That keeps the test account from
- * accumulating sessions across CI runs.
+ * Every test is self-cleaning, so the test account does not accumulate sessions
+ * across CI runs: two delete or discard theirs in the UI, where
+ * `SessionPage.discardAndConfirm` waits for the delete to reach the server, and
+ * the back-out test leaves its one to `fixtures/sessionCleanup`.
  */
 test.describe('drinking session lifecycle', () => {
   test('creates a live session, logs a drink, saves it, then deletes it', async ({
@@ -79,6 +79,7 @@ test.describe('drinking session lifecycle', () => {
 
   test('back out of a just-ended session lands on Home, not on the dead live screen', async ({
     authedPage,
+    sessionCleanup,
   }) => {
     const homePage = new HomePage(authedPage);
     const session = new SessionPage(authedPage);
@@ -87,7 +88,7 @@ test.describe('drinking session lifecycle', () => {
     await expect(homePage.screen()).toBeVisible();
 
     await session.startLiveSession();
-    const sessionId = session.currentSessionId();
+    sessionCleanup.add(session.currentSessionId());
     await session.logOneDrink();
     await expect(session.saveButton()).toBeEnabled();
     await session.save();
@@ -100,14 +101,6 @@ test.describe('drinking session lifecycle', () => {
     await expect(homePage.screen()).toBeVisible();
     await expect(session.liveScreen()).toBeHidden();
     await expect(authedPage).not.toHaveURL(/drinking-session/);
-
-    // Clean up: reopen the saved session from Home and delete it, so the shared
-    // dev account does not accumulate sessions across runs.
-    await homePage.openLastSession();
-    expect(session.currentSessionId()).toBe(sessionId);
-    await session.openEditFromSummary();
-    await session.discardAndConfirm();
-    await expect(homePage.screen()).toBeVisible();
   });
 
   test('discards an in-progress session without persisting it', async ({

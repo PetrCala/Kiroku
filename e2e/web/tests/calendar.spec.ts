@@ -1,4 +1,4 @@
-import {test, expect} from '../fixtures/auth';
+import {test, expect} from '../fixtures/sessionCleanup';
 import {HomePage} from '../pages/HomePage';
 import {DayOverviewPage, localDateString} from '../pages/DayOverviewPage';
 import {SessionPage} from '../pages/SessionPage';
@@ -39,6 +39,7 @@ test.describe('calendar navigation', () => {
 
   test("opens a session's detail page from the day overview and backs out to it", async ({
     authedPage,
+    sessionCleanup,
   }) => {
     const homePage = new HomePage(authedPage);
     const dayOverview = new DayOverviewPage(authedPage);
@@ -50,6 +51,7 @@ test.describe('calendar navigation', () => {
     // A session to open: start, log a drink and save one on today's date.
     await session.startLiveSession();
     const sessionId = session.currentSessionId();
+    sessionCleanup.add(sessionId);
     await session.logOneDrink();
     await session.save();
     await authedPage.goBack();
@@ -68,15 +70,5 @@ test.describe('calendar navigation', () => {
     await session.detailBackButton().click();
     await expect(dayOverview.screen()).toBeVisible();
     await expect(session.summaryScreen()).toBeHidden();
-
-    // Clean up the session this spec created. It is the most recent one, so
-    // that's what Home opens.
-    await authedPage.goBack();
-    await expect(homePage.screen()).toBeVisible();
-    await homePage.openLastSession();
-    expect(session.currentSessionId()).toBe(sessionId);
-    await session.openEditFromSummary();
-    await session.discardAndConfirm();
-    await expect(homePage.screen()).toBeVisible();
   });
 });

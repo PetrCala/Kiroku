@@ -147,6 +147,20 @@ function uidFromAuthorization(authorization: string): string {
   return claims.sub;
 }
 
+/** The access details an authenticated kiroku-api request gives away. */
+function toApiAccess(request: Request): ApiAccess | undefined {
+  const {authorization} = request.headers();
+  if (!isKirokuApi(request) || !authorization) {
+    return undefined;
+  }
+  const url = request.url();
+  return {
+    root: url.slice(0, url.indexOf('/v1/')),
+    authorization,
+    uid: uidFromAuthorization(authorization),
+  };
+}
+
 /**
  * Resolve on the first authenticated kiroku-api request the page sends and
  * return its API root and credentials, so a spec can talk to the same server
@@ -156,13 +170,24 @@ export async function captureApiAccess(page: Page): Promise<ApiAccess> {
   const request = await page.waitForRequest(
     candidate => isKirokuApi(candidate) && !!candidate.headers().authorization,
   );
-  const {authorization} = request.headers();
-  const url = request.url();
-  return {
-    root: url.slice(0, url.indexOf('/v1/')),
-    authorization,
-    uid: uidFromAuthorization(authorization),
-  };
+  return toApiAccess(request) as ApiAccess;
+}
+
+/**
+ * `captureApiAccess` for a caller that can't wait: follow the page's requests
+ * and hand back the latest access details, or `undefined` while the app has
+ * sent no authenticated request. Call it before the first navigation.
+ */
+export function trackApiAccess(page: Page): () => ApiAccess | undefined {
+  let access: ApiAccess | undefined;
+  page.on('request', request => {
+    const seen = toApiAccess(request);
+    // The first API the app talks to is the one; later requests renew its token.
+    if (seen && (!access || access.root === seen.root)) {
+      access = seen;
+    }
+  });
+  return () => access;
 }
 
 /**
@@ -252,17 +277,22 @@ export async function postSessionWrite(
 }
 
 /**
- * Safety net for the test account: delete the session straight through
- * the API if a spec failed before its own UI cleanup ran. Deleting a session
- * that is already gone is a no-op on the server.
+ * Delete a session straight through the API, for a test's cleanup. Deleting a
+ * session that is already gone is a no-op on the server. Throws when the server
+ * refuses, so a session left behind on the test account doesn't go unnoticed.
  */
 export async function deleteSessionViaApi(
   page: Page,
   api: ApiAccess,
   sessionId: string,
 ): Promise<void> {
-  await page.request.post(`${api.root}/v1/sessions/delete`, {
-    headers: {authorization: api.authorization},
-    data: {sessionId, sessionIsLive: true},
+  const answer = await postSessionWrite(page, api, 'delete', {
+    sessionId,
+    sessionIsLive: true,
   });
+  if (answer.status !== 200) {
+    throw new Error(
+      `Deleting session ${sessionId} failed: ${answer.status} ${answer.body}`,
+    );
+  }
 }
