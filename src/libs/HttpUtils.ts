@@ -16,7 +16,6 @@ import HttpsError from './Errors/HttpsError';
 import {getFirebaseAuth} from './Firebase/FirebaseApp';
 import * as NetworkStore from './Network/NetworkStore';
 
-let shouldFailAllRequests = false;
 let shouldForceOffline = false;
 
 Onyx.connect({
@@ -25,7 +24,6 @@ Onyx.connect({
     if (!network) {
       return;
     }
-    shouldFailAllRequests = !!network.shouldFailAllRequests;
     shouldForceOffline = !!network.shouldForceOffline;
   },
 });
@@ -142,7 +140,7 @@ function processHTTPRequest(
     })
     .then(response => {
       // Test mode where all requests will succeed in the server, but fail to return a response
-      if (shouldFailAllRequests || shouldForceOffline) {
+      if (shouldForceOffline) {
         throw new HttpsError({
           message: CONST.ERROR.FAILED_TO_FETCH,
         });

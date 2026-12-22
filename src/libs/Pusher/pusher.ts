@@ -6,20 +6,13 @@ import type {
 } from 'pusher-js/with-encryption';
 import {InteractionManager} from 'react-native';
 import Onyx from 'react-native-onyx';
-import type {LiteralUnion, ValueOf} from 'type-fest';
+import type {LiteralUnion} from 'type-fest';
 import Log from '@libs/Log';
-import type CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {OnyxUpdatesFromServer, UserIsTyping} from '@src/types/onyx';
 import type DeepValueOf from '@src/types/utils/DeepValueOf';
 import TYPE from './EventType';
 import Pusher from './library';
-import type {SocketEventName} from './library/types';
-
-type States = {
-  previous: string;
-  current: string;
-};
 
 type Args = {
   appKey: string;
@@ -49,17 +42,7 @@ type EventData<EventName extends string> = {
   ? PusherEventMap[EventName]
   : OnyxUpdatesFromServer);
 
-type EventCallbackError = {
-  type: ValueOf<typeof CONST.ERROR>;
-  data: {code: number};
-};
-
 type ChunkedDataEvents = {chunks: unknown[]; receivedFinal: boolean};
-
-type SocketEventCallback = (
-  eventName: SocketEventName,
-  data?: States | EventCallbackError,
-) => void;
 
 type PusherWithAuthParams = InstanceType<typeof Pusher> & {
   config: {
@@ -91,20 +74,9 @@ Onyx.connect({
 
 let socket: PusherWithAuthParams | null;
 let pusherSocketID = '';
-const socketEventCallbacks: SocketEventCallback[] = [];
 let customAuthorizer: ChannelAuthorizerGenerator;
 
 const eventsBoundToChannels = new Map<Channel, Set<PusherEventName>>();
-
-/**
- * Trigger each of the socket event callbacks with the event information
- */
-function callSocketEventCallbacks(
-  eventName: SocketEventName,
-  data?: EventCallbackError | States,
-) {
-  socketEventCallbacks.forEach(cb => cb(eventName, data));
-}
 
 /**
  * Initialize our pusher lib
@@ -144,23 +116,9 @@ function init(args: Args, params?: unknown): Promise<void> {
       socket.config.auth.params = params;
     }
 
-    // Listen for connection errors and log them
-    socket?.connection.bind('error', (error: EventCallbackError) => {
-      callSocketEventCallbacks('error', error);
-    });
-
     socket?.connection.bind('connected', () => {
       pusherSocketID = socket?.connection.socket_id ?? '';
-      callSocketEventCallbacks('connected');
       resolve();
-    });
-
-    socket?.connection.bind('disconnected', () => {
-      callSocketEventCallbacks('disconnected');
-    });
-
-    socket?.connection.bind('state_change', (states: States) => {
-      callSocketEventCallbacks('state_change', states);
     });
   });
 }
@@ -383,9 +341,4 @@ export {
   getPusherSocketID,
 };
 
-export type {
-  EventCallbackError,
-  States,
-  UserIsTypingEvent,
-  UserIsLeavingRoomEvent,
-};
+export type {UserIsTypingEvent, UserIsLeavingRoomEvent};
