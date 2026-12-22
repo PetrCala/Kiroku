@@ -12,6 +12,7 @@ import {
 } from '@libs/SharedSessionUtils';
 import CONST from '@src/CONST';
 import type {DrinkingSession, SharedSession} from '@src/types/onyx';
+import serverSessionCopy from '../utils/serverSessionCopy';
 
 function sharedSession(overrides: Partial<SharedSession> = {}): SharedSession {
   return {
@@ -146,14 +147,10 @@ describe('isSessionAdmin', () => {
     expect(isSessionAdmin(sharedSession(), 'early')).toBe(false);
   });
 
-  it('reads admin_uid on a member slice', () => {
-    const slice: DrinkingSession = {
-      start_time: 1,
-      shared: true,
-      admin_uid: 'host',
-    };
-    expect(isSessionAdmin(slice, 'host')).toBe(true);
-    expect(isSessionAdmin(slice, 'early')).toBe(false);
+  it("can't tell from a member's own copy, even the host's", () => {
+    const copy = serverSessionCopy('a', sharedSession(), 'host');
+    expect(copy.shared).toBe(true);
+    expect(isSessionAdmin(copy, 'host')).toBe(false);
   });
 
   it('is false once the admin is no longer an active member', () => {

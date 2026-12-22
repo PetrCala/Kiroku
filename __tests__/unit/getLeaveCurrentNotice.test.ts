@@ -8,11 +8,7 @@ import {translate} from '@libs/Localize';
 import type {LocaleContextProps} from '@components/LocaleContextProvider';
 import CONST from '@src/CONST';
 import type {TranslationPaths} from '@src/languages/types';
-import type {
-  DrinkingSession,
-  SessionMember,
-  SharedSession,
-} from '@src/types/onyx';
+import type {SessionMember, SharedSession} from '@src/types/onyx';
 
 const ME = 'me';
 const SAM = 'sam';
@@ -43,17 +39,13 @@ function shared(
   } as unknown as SharedSession;
 }
 
-const stored = (adminID?: string) =>
-  ({shared: true, ongoing: true, admin_uid: adminID}) as DrinkingSession;
-
 function notice(
   document: SharedSession | undefined,
-  copy: DrinkingSession | undefined = undefined,
   locale: typeof EN | typeof CS_CZ = EN,
 ) {
   const translateTo = ((key: TranslationPaths, ...params: never[]) =>
     translate(locale, key, ...params)) as LocaleContextProps['translate'];
-  return getLeaveCurrentNotice(document, copy, ME, translateTo);
+  return getLeaveCurrentNotice(document, ME, translateTo);
 }
 
 describe('getLeaveCurrentNotice', () => {
@@ -62,18 +54,27 @@ describe('getLeaveCurrentNotice', () => {
     expect(notice(sams)).toBe(
       "You'll leave Sam's session. Your drinks stay there.",
     );
-    expect(notice(sams, undefined, CS_CZ)).toBe(
+    expect(notice(sams, CS_CZ)).toBe(
       'Opustíte relaci, kde je hostinským Sam. Vaše drinky v ní zůstanou.',
     );
   });
 
-  it('says so without a name while the host is unknown', () => {
-    const nameless =
-      "You'll leave the session you're in now. Your drinks stay there.";
-    expect(notice(undefined)).toBe(nameless);
-    expect(notice(undefined, stored(SAM))).toBe(nameless);
+  it('says so without a name when the host has none', () => {
     // A deleted account has no profile.
-    expect(notice(shared('gone', {[ME]: active(2)}))).toBe(nameless);
+    expect(notice(shared('gone', {[ME]: active(2)}))).toBe(
+      "You'll leave the session you're in now. Your drinks stay there.",
+    );
+  });
+
+  it('covers a host and a member until the document says which', () => {
+    const either =
+      "You'll leave the session you're in now. Your drinks stay there. If you're the host, someone else there takes over, or it ends if you're the only one.";
+    expect(notice(undefined)).toBe(either);
+    // A repeat code fetch leaves a document with nothing but the code.
+    expect(notice({join_code: 'K7QX2M'} as SharedSession)).toBe(either);
+    expect(notice(undefined, CS_CZ)).toBe(
+      'Opustíte relaci, ve které teď jste. Vaše drinky v ní zůstanou. Pokud jste hostinský, převezme to někdo jiný, nebo relace skončí, pokud v ní nikdo další není.',
+    );
   });
 
   it('tells the host who takes over: whoever has been there the longest', () => {
@@ -87,7 +88,7 @@ describe('getLeaveCurrentNotice', () => {
     expect(notice(mine)).toBe(
       "You'll leave the session you host, and Sam becomes its host. Your drinks stay there.",
     );
-    expect(notice(mine, undefined, CS_CZ)).toBe(
+    expect(notice(mine, CS_CZ)).toBe(
       'Opustíte svou sdílenou relaci. Novým hostinským bude Sam. Vaše drinky v ní zůstanou.',
     );
   });
@@ -101,16 +102,14 @@ describe('getLeaveCurrentNotice', () => {
     expect(notice(alone)).toBe(
       "You'll leave the session you host. You're the last one there, so it ends. Your drinks stay in your history.",
     );
-    expect(notice(alone, undefined, CS_CZ)).toBe(
+    expect(notice(alone, CS_CZ)).toBe(
       'Opustíte svou sdílenou relaci. Jste v ní poslední, takže tím skončí. Vaše drinky zůstanou ve vaší historii.',
     );
   });
 
-  it('gives the host both ways it can go until the members are known', () => {
-    const either =
-      "You'll leave the session you host. Someone else there becomes its host, or it ends if you're the only one. Your drinks stay there.";
-    expect(notice(undefined, stored(ME))).toBe(either);
-    // The next host has no name here.
-    expect(notice(shared(ME, {[ME]: host, new: active(2)}))).toBe(either);
+  it('gives the host both ways it can go when the next one has no name', () => {
+    expect(notice(shared(ME, {[ME]: host, new: active(2)}))).toBe(
+      "You'll leave the session you host. Someone else there becomes its host, or it ends if you're the only one. Your drinks stay there.",
+    );
   });
 });

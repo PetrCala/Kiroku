@@ -392,7 +392,6 @@ function SessionInviteFriendsPicker({
           {Array.from({length: skeletonCount}, (_, index) => (
             // Static placeholder list: index keys are stable here.
             // eslint-disable-next-line react/no-array-index-key
-
             <UserOverviewSkeleton key={`invite-friend-skeleton-${index}`} />
           ))}
         </View>

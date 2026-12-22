@@ -18,6 +18,7 @@ import type {
   SharedSession,
   SharedSessionPreview,
 } from '@src/types/onyx';
+import serverSessionCopy from '../utils/serverSessionCopy';
 
 const SOLO = '-Nsolo0000000000000';
 const PHOTO = {path: 'p', w: 1, h: 1, added_at: 1, added_by: 'uid-me'};
@@ -114,24 +115,65 @@ describe('findSessionOfPreview', () => {
     member_count: 3,
     host: {userID: 'uid-host', profile: {display_name: 'Sam', photo_url: ''}},
   };
-  const joined = v2Solo({shared: true, admin_uid: 'uid-host'});
+  const key = (id: string) => `${ONYXKEYS.COLLECTION.SHARED_SESSION}${id}`;
+  // Members may not invite, so the server sends this one no join code.
+  const samsSession: SharedSession = {
+    schema_version: CONST.SESSION.SCHEMA_VERSION,
+    visibility: CONST.SESSION.VISIBILITY.FRIENDS,
+    start_time: 1_000,
+    end_time: 1_000,
+    ongoing: true,
+    timezone: 'Europe/Prague',
+    admin_uid: 'uid-host',
+    members_can_invite: false,
+    members: {
+      'uid-host': {role: 'admin', status: 'active', joined_at: 1},
+      'uid-me': {role: 'member', status: 'active', joined_at: 2},
+    },
+  };
+  const copyOf = (overrides: Partial<SharedSession> = {}) =>
+    serverSessionCopy('any', {...samsSession, ...overrides}, 'uid-me');
 
-  it('is the shared session of the same host with the same start', () => {
+  it('is the session of the same host that started at the same time', () => {
+    const stored = {
+      solo: v2Solo(),
+      earlier: copyOf({start_time: 500}),
+      kims: copyOf(),
+      ended: copyOf({ongoing: false}),
+      same: copyOf(),
+    };
     expect(
-      findSessionOfPreview(preview, {
-        solo: v2Solo({admin_uid: 'uid-host'}),
-        earlier: {...joined, start_time: 500},
-        kims: {...joined, admin_uid: 'uid-kim'},
-        ended: {...joined, ongoing: false},
-        same: joined,
+      findSessionOfPreview(preview, stored, {
+        [key('kims')]: {...samsSession, admin_uid: 'uid-kim'},
+        [key('same')]: samsSession,
       }),
     ).toBe('same');
   });
 
+  it('goes by the start alone until the document names the host', () => {
+    const stored = {earlier: copyOf({start_time: 500}), same: copyOf()};
+    expect(findSessionOfPreview(preview, stored, undefined)).toBe('same');
+    expect(findSessionOfPreview(preview, stored, {})).toBe('same');
+    // A repeat code fetch leaves a document with nothing but the code.
+    const codeAlone = {join_code: 'K7QX2M'} as SharedSession;
+    expect(
+      findSessionOfPreview(preview, stored, {[key('same')]: codeAlone}),
+    ).toBe('same');
+  });
+
   it('is nothing when the user is in no such session, or not known yet', () => {
-    expect(findSessionOfPreview(preview, {solo: v2Solo()})).toBeUndefined();
-    expect(findSessionOfPreview(preview, undefined)).toBeUndefined();
-    expect(findSessionOfPreview(undefined, {same: joined})).toBeUndefined();
+    const held = {[key('same')]: samsSession};
+    const same = copyOf();
+    expect(findSessionOfPreview(preview, {solo: v2Solo()}, {})).toBeUndefined();
+    expect(findSessionOfPreview(preview, undefined, held)).toBeUndefined();
+    expect(findSessionOfPreview(undefined, {same}, held)).toBeUndefined();
+    expect(
+      findSessionOfPreview(
+        preview,
+        {same},
+        {[key('same')]: {...samsSession, admin_uid: 'uid-kim'}},
+      ),
+    ).toBeUndefined();
   });
 });
 

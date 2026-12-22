@@ -106,23 +106,36 @@ function findJoinedSessionForCode(
 /**
  * The user's own shared session that a preview shows, if they are in it. The
  * preview doesn't carry the id, and a member who may not invite has no code to
- * match either, but one host starts one session at a time. So the user isn't
- * told that they would leave a session by joining that same one.
+ * match either, so it goes by when the session started and by its host. That
+ * way the user isn't told that they would leave a session by joining that same
+ * one.
+ *
+ * Only the shared document names the host; the user's own copy never does. When
+ * this device doesn't hold the document, the start time alone decides. Should
+ * two sessions have started at the same millisecond, the server still refuses
+ * the join and names the one to leave.
  */
 function findSessionOfPreview(
   preview: SharedSessionPreview | undefined,
   storedSessions: DrinkingSessionList | undefined,
+  sharedSessions: OnyxCollection<SharedSession>,
 ): DrinkingSessionId | undefined {
   if (!preview || !storedSessions) {
     return undefined;
   }
-  return Object.entries(storedSessions).find(
-    ([, session]) =>
-      session?.ongoing &&
-      isSharedSession(session) &&
-      session.admin_uid === preview.host.userID &&
-      session.start_time === preview.start_time,
-  )?.[0];
+  return Object.entries(storedSessions).find(([sessionId, session]) => {
+    if (
+      !session?.ongoing ||
+      !isSharedSession(session) ||
+      session.start_time !== preview.start_time
+    ) {
+      return false;
+    }
+    const hostID =
+      sharedSessions?.[`${ONYXKEYS.COLLECTION.SHARED_SESSION}${sessionId}`]
+        ?.admin_uid;
+    return !hostID || hostID === preview.host.userID;
+  })?.[0];
 }
 
 /**

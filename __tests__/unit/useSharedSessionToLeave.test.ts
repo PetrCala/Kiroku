@@ -9,6 +9,7 @@ import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import useSharedSessionToLeave from '@hooks/useSharedSessionToLeave';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession, SharedSession} from '@src/types/onyx';
+import serverSessionCopy from '../utils/serverSessionCopy';
 
 const ME = 'me';
 const SAM = 'sam';
@@ -55,8 +56,11 @@ function stored(overrides: Partial<DrinkingSession> = {}): DrinkingSession {
   };
 }
 
+/** The shared document of `id`, held here, and the user's own copy of it. */
 function hold(id: string, me: Record<string, unknown> = {}) {
-  mockShared[`${ONYXKEYS.COLLECTION.SHARED_SESSION}${id}`] = {
+  const document = {
+    start_time: 1000,
+    end_time: 1000,
     ongoing: true,
     admin_uid: SAM,
     members: {
@@ -65,6 +69,8 @@ function hold(id: string, me: Record<string, unknown> = {}) {
     },
     member_profiles: {[SAM]: {display_name: 'Sam'}},
   } as unknown as SharedSession;
+  mockShared[`${ONYXKEYS.COLLECTION.SHARED_SESSION}${id}`] = document;
+  mockStored = {...mockStored, [id]: serverSessionCopy(id, document, ME)};
 }
 
 type Params = Parameters<typeof useSharedSessionToLeave>[0];
@@ -76,7 +82,7 @@ const SAMS = 'sharedSessionAdmin.leaveCurrent:{"displayName":"Sam"}';
 beforeEach(() => {
   jest.clearAllMocks();
   mockIsEnabled = true;
-  mockStored = {a: stored()};
+  mockStored = undefined;
   mockShared = {};
   hold('a');
 });
@@ -104,10 +110,20 @@ describe('useSharedSessionToLeave', () => {
     ).toBeUndefined();
   });
 
+  it("doesn't take the user for a member while it can't tell", () => {
+    // Their own copy is here, and it doesn't say who the host is.
+    mockShared = {};
+    expect(toLeave()).toEqual({
+      sessionId: 'a',
+      notice: 'sharedSessionAdmin.leaveCurrentUnknown',
+    });
+    expect(useOpenSharedSession).toHaveBeenLastCalledWith('a', true);
+  });
+
   it("goes by the server's word over its own, and reads that session", () => {
     expect(toLeave({exceptSessionId: undefined, namedSessionId: 'b'})).toEqual({
       sessionId: 'b',
-      notice: 'sharedSessionAdmin.leaveCurrentGeneric',
+      notice: 'sharedSessionAdmin.leaveCurrentUnknown',
     });
     expect(useOpenSharedSession).toHaveBeenLastCalledWith('b', true);
 
