@@ -1,16 +1,12 @@
-import CONFIG from '@src/CONFIG';
 import CONST from '@src/CONST';
-import ROUTES from '@src/ROUTES';
 import type {
   GetBrowser,
   IsAutomated,
-  IsChromeIOS,
   IsMobile,
   IsMobileChrome,
   IsMobileSafari,
   IsMobileWebKit,
   IsSafari,
-  OpenRouteInDesktopApp,
 } from './types';
 
 /**
@@ -84,14 +80,6 @@ const isMobileWebKit: IsMobileWebKit = () => {
   return /iP(ad|od|hone)/i.test(userAgent) && /WebKit/i.test(userAgent);
 };
 
-/**
- * Checks if the requesting user agent is a Chrome browser on an iOS mobile device.
- */
-const isChromeIOS: IsChromeIOS = () => {
-  const userAgent = navigator.userAgent;
-  return /iP(ad|od|hone)/i.test(userAgent) && /CriOS/i.test(userAgent);
-};
-
 const isSafari: IsSafari = () => getBrowser() === 'safari' || isMobileSafari();
 
 /**
@@ -100,55 +88,6 @@ const isSafari: IsSafari = () => getBrowser() === 'safari' || isMobileSafari();
  */
 const isAutomated: IsAutomated = () => window.navigator.webdriver === true;
 
-/**
- * The session information needs to be passed to the Desktop app, and the only way to do that is by using query params. There is no other way to transfer the data.
- */
-const openRouteInDesktopApp: OpenRouteInDesktopApp = (
-  shortLivedAuthToken = '',
-  email = '',
-  initialRoute = '',
-) => {
-  const params = new URLSearchParams();
-  // If the user is opening the desktop app through a third party signin flow, we need to manually add the exitTo param
-  // so that the desktop app redirects to the correct home route after signin is complete.
-  const openingFromDesktopRedirect =
-    window.location.pathname === `/${ROUTES.DESKTOP_SIGN_IN_REDIRECT}`;
-  params.set(
-    'exitTo',
-    `${openingFromDesktopRedirect ? '/r' : initialRoute || window.location.pathname}${window.location.search}${window.location.hash}`,
-  );
-  if (email && shortLivedAuthToken) {
-    params.set('email', email);
-    params.set('shortLivedAuthToken', shortLivedAuthToken);
-  }
-  const kirokuUrl = new URL(CONFIG.KIROKU.KIROKU_URL);
-  const kirokuDeeplinkUrl = `${CONST.DEEPLINK_BASE_URL}${kirokuUrl.host}/transition?${params.toString()}`;
-
-  const browser = getBrowser();
-
-  // This check is necessary for Safari, otherwise, if the user
-  // does NOT have the Expensify desktop app installed, it's gonna
-  // show an error in the page saying that the address is invalid.
-  // It is also necessary for Firefox, otherwise the window.location.href redirect
-  // will abort the fetch request from NetInfo, which will cause the app to go offline temporarily.
-  if (browser === CONST.BROWSER.SAFARI || browser === CONST.BROWSER.FIREFOX) {
-    const iframe = document.createElement('iframe');
-    iframe.style.display = 'none';
-    document.body.appendChild(iframe);
-    if (iframe.contentWindow) {
-      iframe.contentWindow.location.href = kirokuDeeplinkUrl;
-    }
-    // Since we're creating an iframe for Safari to handle deeplink,
-    // we need to give Safari some time to open the pop-up window.
-    // After that we can just remove the iframe.
-    setTimeout(() => {
-      document.body.removeChild(iframe);
-    }, 0);
-  } else {
-    window.location.href = kirokuDeeplinkUrl;
-  }
-};
-
 export {
   getBrowser,
   isMobile,
@@ -156,7 +95,5 @@ export {
   isMobileWebKit,
   isSafari,
   isMobileChrome,
-  isChromeIOS,
   isAutomated,
-  openRouteInDesktopApp,
 };

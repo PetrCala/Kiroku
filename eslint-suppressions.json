@@ -613,9 +613,6 @@
     }
   },
   "src/libs/DateUtils.ts": {
-    "@typescript-eslint/switch-exhaustiveness-check": {
-      "count": 1
-    },
     "rulesdir/no-onyx-connect": {
       "count": 2
     }
@@ -680,14 +677,6 @@
     },
     "@typescript-eslint/no-restricted-types": {
       "count": 2
-    }
-  },
-  "src/libs/Navigation/Navigation.ts": {
-    "@typescript-eslint/ban-types": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unnecessary-type-assertion": {
-      "count": 1
     }
   },
   "src/libs/Navigation/NavigationRoot.tsx": {
@@ -760,7 +749,7 @@
   },
   "src/libs/actions/App.ts": {
     "rulesdir/no-onyx-connect": {
-      "count": 3
+      "count": 2
     }
   },
   "src/libs/actions/Device/index.ts": {

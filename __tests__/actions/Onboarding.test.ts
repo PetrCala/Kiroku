@@ -239,24 +239,3 @@ describe('completeOnboarding', () => {
     expect(mockedWrite).not.toHaveBeenCalled();
   });
 });
-
-describe('setLastVisitedPath', () => {
-  test('writes the path via kiroku-api with mirrored optimistic data', () => {
-    Onboarding.setLastVisitedPath(ROUTES.ONBOARDING_TERMS);
-
-    expect(mockedWrite).toHaveBeenCalledTimes(1);
-    const [command, params] = firstWriteCall();
-    expect(command).toBe(WRITE_COMMANDS.SET_ONBOARDING_LAST_VISITED_PATH);
-    expect(params).toEqual({path: ROUTES.ONBOARDING_TERMS});
-  });
-
-  test('no-op when signed out', () => {
-    mockedGetFirebaseAuth.mockReturnValue({
-      currentUser: null,
-    } as ReturnType<typeof getFirebaseAuth>);
-
-    Onboarding.setLastVisitedPath(ROUTES.ONBOARDING_TERMS);
-
-    expect(mockedWrite).not.toHaveBeenCalled();
-  });
-});

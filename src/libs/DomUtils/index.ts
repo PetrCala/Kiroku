@@ -63,5 +63,4 @@ export default {
   addCSS,
   getAutofilledInputStyle,
   getActiveElement,
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
 };

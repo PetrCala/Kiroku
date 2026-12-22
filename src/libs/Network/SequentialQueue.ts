@@ -360,10 +360,6 @@ function isRunning(): boolean {
   return isSequentialQueueRunning;
 }
 
-function isPaused(): boolean {
-  return isQueuePaused;
-}
-
 // Flush the queue when the connection resumes. Each online window also gets a
 // fresh retry budget: the throttle counter only resets on success or drop, so
 // without this, brief dead windows (VPN black-hole, airplane-mode toggles)
@@ -439,13 +435,6 @@ function push(newRequest: OnyxRequest): Promise<void> {
   return Promise.resolve();
 }
 
-function getCurrentRequest(): Promise<void> {
-  if (currentRequestPromise === null) {
-    return Promise.resolve();
-  }
-  return currentRequestPromise;
-}
-
 /**
  * Returns a promise that resolves when the sequential queue is done processing all persisted write requests.
  */
@@ -469,9 +458,7 @@ function resetQueue(): void {
 
 export {
   flush,
-  getCurrentRequest,
   isRunning,
-  isPaused,
   push,
   waitForIdle,
   pause,

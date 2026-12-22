@@ -22,11 +22,6 @@ function shortMonth(date: Date, locale: DateFnsLocale): string {
   return Str.UCFirst(format(date, 'LLL', {locale}));
 }
 
-/** Full, standalone month name (e.g. "May"). */
-function longMonth(date: Date, locale: DateFnsLocale): string {
-  return Str.UCFirst(format(date, 'LLLL', {locale}));
-}
-
 /** Abbreviated, standalone weekday name (e.g. "Mon", "Po"). */
 function shortWeekday(date: Date, locale: DateFnsLocale): string {
   return Str.UCFirst(format(date, 'EEE', {locale}));
@@ -50,4 +45,4 @@ function dayAndShortMonth(date: Date, locale: DateFnsLocale): string {
   return /d+\./.test(pattern) ? `${day}. ${month}` : `${day} ${month}`;
 }
 
-export {dayAndShortMonth, longMonth, shortMonth, shortWeekday};
+export {dayAndShortMonth, shortMonth, shortWeekday};

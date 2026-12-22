@@ -12,16 +12,6 @@ const hapticFeedback: HapticFeedback = {
       enableVibrateFallback: true,
     });
   },
-  success: () => {
-    ReactNativeHapticFeedback.trigger('notificationSuccess', {
-      enableVibrateFallback: true,
-    });
-  },
-  error: () => {
-    ReactNativeHapticFeedback.trigger('notificationError', {
-      enableVibrateFallback: true,
-    });
-  },
 };
 
 export default hapticFeedback;

@@ -77,28 +77,6 @@ async function captureForTimestamp(
 }
 
 /**
- * Delete every location captured for a single session, so locations don't
- * outlive the sessions they describe.
- */
-function removeAllForSession(sessionId: DrinkingSessionId) {
-  if (!getCurrentUserID()) {
-    return;
-  }
-  const optimisticData: OnyxUpdate[] = [
-    {
-      onyxMethod: Onyx.METHOD.SET,
-      key: onyxKeyForSession(sessionId),
-      value: null,
-    },
-  ];
-  API.write(
-    WRITE_COMMANDS.CLEAR_SESSION_LOCATIONS,
-    {sessionId},
-    {optimisticData},
-  );
-}
-
-/**
  * Privacy action: wipe ALL session locations the user has ever recorded
  * across all sessions. Sessions themselves are untouched. Used by the
  * "Clear location history" settings entry.
@@ -113,4 +91,4 @@ function purgeAll() {
   API.write(WRITE_COMMANDS.PURGE_SESSION_LOCATIONS, {});
 }
 
-export {captureForTimestamp, removeAllForSession, purgeAll};
+export {captureForTimestamp, purgeAll};

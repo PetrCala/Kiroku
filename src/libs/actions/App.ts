@@ -45,13 +45,6 @@ Onyx.connect({
   },
 });
 
-let isSidebarLoaded: boolean | undefined;
-Onyx.connect({
-  key: ONYXKEYS.IS_SIDEBAR_LOADED,
-  callback: val => (isSidebarLoaded = val),
-  initWithStoredValues: false,
-});
-
 let preferredLocale: string | undefined;
 Onyx.connect({
   key: ONYXKEYS.NVP_PREFERRED_LOCALE,
@@ -112,15 +105,6 @@ const KEYS_TO_PRESERVE: OnyxKey[] = [
   ONYXKEYS.TIP_JAR_PROMPT,
 ];
 
-let resolveIsReadyPromise: () => void;
-const isReadyToOpenApp = new Promise<void>(resolve => {
-  resolveIsReadyPromise = resolve;
-});
-
-function confirmReadyToOpenApp() {
-  resolveIsReadyPromise();
-}
-
 function setLocale(locale: Locale) {
   if (locale === preferredLocale) {
     return;
@@ -148,14 +132,6 @@ function setLocale(locale: Locale) {
 function setLocaleAndNavigate(locale: Locale) {
   setLocale(locale);
   Navigation.goBack();
-}
-
-function setSidebarLoaded() {
-  if (isSidebarLoaded) {
-    return;
-  }
-
-  Onyx.set(ONYXKEYS.IS_SIDEBAR_LOADED, true);
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -420,23 +396,6 @@ function getMissingOnyxUpdates(
 }
 
 /**
- * This promise is used so that deeplink component know when a transition is end.
- * This is necessary because we want to begin deeplink redirection after the transition is end.
- */
-let resolveSignOnTransitionToFinishPromise: () => void;
-const signOnTransitionToFinishPromise = new Promise<void>(resolve => {
-  resolveSignOnTransitionToFinishPromise = resolve;
-});
-
-function waitForSignOnTransitionToFinish(): Promise<void> {
-  return signOnTransitionToFinishPromise;
-}
-
-function endSignOnTransition() {
-  return resolveSignOnTransitionToFinishPromise();
-}
-
-/**
  * Runs when AuthScreens mounts. If the current URL has an `exitTo` param,
  * navigates there once the protected routes are ready.
  */
@@ -459,13 +418,11 @@ function setUpPoliciesAndNavigate(user: User | null) {
     transitionEmail.toLowerCase() !== (user.email ?? '').toLowerCase();
 
   if (!isLoggingInAsNewUser && exitTo) {
-    Navigation.waitForProtectedRoutes()
-      .then(() => {
-        // We must call goBack() to remove the /transition route from history
-        Navigation.goBack();
-        Navigation.navigate(exitTo);
-      })
-      .then(endSignOnTransition);
+    Navigation.waitForProtectedRoutes().then(() => {
+      // We must call goBack() to remove the /transition route from history
+      Navigation.goBack();
+      Navigation.navigate(exitTo);
+    });
   }
 }
 
@@ -521,17 +478,13 @@ export {
   clearLastViewedCalendarDate,
   setLocale,
   setLocaleAndNavigate,
-  setSidebarLoaded,
   setUpPoliciesAndNavigate,
   redirectThirdPartyDesktopSignIn,
-  isReadyToOpenApp,
   openApp,
   resetBootstrapStateForColdLaunch,
   reconnectApp,
-  confirmReadyToOpenApp,
   getMissingOnyxUpdates,
   finalReconnectAppAfterActivatingReliableUpdates,
   updateLastRoute,
-  waitForSignOnTransitionToFinish,
   KEYS_TO_PRESERVE,
 };

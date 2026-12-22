@@ -4,21 +4,13 @@
 
 import type {DateData} from 'react-native-calendars';
 import {
-  // calculateThisMonthUnits,
-  // calculateThisMonthDrinks,
-  changeDateBySomeDays,
   dateToDateData,
   formatDate,
   getLastDrinkAddedTime,
   getNextMonth,
   getPreviousMonth,
   getRandomDrinksList,
-  getTimestampAtMidnight,
-  getTimestampAtNoon,
-  getYearMonth,
-  getYearMonthVerbose,
   getZeroDrinksList,
-  setDateToCurrentTime,
   sumAllDrinks,
   sumDrinkTypes,
   sumDrinksOfSingleType,
@@ -87,90 +79,6 @@ describe('dateToDateData function', () => {
   });
 });
 
-describe('getTimestampAtMidnight function', () => {
-  function checkTimePropertiesForMidnight(date: Date) {
-    expect(date.getHours()).toEqual(0);
-    expect(date.getMinutes()).toEqual(0);
-    expect(date.getSeconds()).toEqual(0);
-    expect(date.getMilliseconds()).toEqual(0);
-  }
-
-  it('creates a timestamp corresponding to midnight of a given date', () => {
-    const today = new Date();
-    const timestampAtMidnight = getTimestampAtMidnight(today);
-    const midnightDate = timestampToDate(timestampAtMidnight);
-    checkTimePropertiesForMidnight(midnightDate);
-    expect(midnightDate.getDate()).toEqual(today.getDate());
-  });
-});
-
-describe('getTimestampAtNoon function', () => {
-  function checkTimePropertiesForNoon(date: Date) {
-    expect(date.getHours()).toEqual(12);
-    expect(date.getMinutes()).toEqual(0);
-    expect(date.getSeconds()).toEqual(0);
-    expect(date.getMilliseconds()).toEqual(0);
-  }
-
-  it('creates a timestamp corresponding to noon of a given date', () => {
-    const today = new Date();
-    const timestampAtNoon = getTimestampAtNoon(today);
-    const noonDate = timestampToDate(timestampAtNoon);
-    checkTimePropertiesForNoon(noonDate);
-    expect(noonDate.getDate()).toEqual(today.getDate());
-  });
-});
-
-describe('changeDateBySomeDays function', () => {
-  function checkDateValues(
-    actualDate: Date,
-    expectedYear: number,
-    expectedMonth: number,
-    expectedDay: number,
-  ) {
-    expect(actualDate).toBeInstanceOf(Date);
-    expect(actualDate.getFullYear()).toEqual(expectedYear);
-    expect(actualDate.getMonth() + 1).toEqual(expectedMonth); // Month is 0-based
-    expect(actualDate.getDate()).toEqual(expectedDay);
-  }
-
-  it('adds a positive number of days', () => {
-    const originalDate = new Date(2023, 7, 15); // 15th August 2023
-    const newDate = changeDateBySomeDays(originalDate, 10);
-    checkDateValues(newDate, 2023, 8, 25); // Expected: 25th August 2023
-  });
-
-  it('subtracts days', () => {
-    const originalDate = new Date(2023, 7, 15); // 15th August 2023
-    const newDate = changeDateBySomeDays(originalDate, -10);
-    checkDateValues(newDate, 2023, 8, 5); // Expected: 5th August 2023
-  });
-
-  it('handles month rollover when adding days', () => {
-    const originalDate = new Date(2023, 7, 25); // 25th August 2023
-    const newDate = changeDateBySomeDays(originalDate, 10);
-    checkDateValues(newDate, 2023, 9, 4); // Expected: 4th September 2023
-  });
-
-  it('handles month rollback when subtracting days', () => {
-    const originalDate = new Date(2023, 7, 5); // 5th August 2023
-    const newDate = changeDateBySomeDays(originalDate, -10);
-    checkDateValues(newDate, 2023, 7, 26); // Expected: 26th July 2023
-  });
-
-  it('handles year change when adding days', () => {
-    const originalDate = new Date(2023, 11, 30); // 30th December 2023
-    const newDate = changeDateBySomeDays(originalDate, 5);
-    checkDateValues(newDate, 2024, 1, 4); // Expected: 4th January 2024
-  });
-
-  it('handles year change when subtracting days', () => {
-    const originalDate = new Date(2024, 0, 5); // 5th January 2024
-    const newDate = changeDateBySomeDays(originalDate, -10);
-    checkDateValues(newDate, 2023, 12, 26); // Expected: 26th December 2023
-  });
-});
-
 describe('getNextMonth function', () => {
   function checkIsDateAndHasExpectedValues(
     acualDate: DateData,
@@ -216,54 +124,6 @@ describe('getNextMonth function', () => {
     const originalDateObj: DateData = dateToDateData(new Date(2023, 3, 30));
     const newDate = getNextMonth(originalDateObj);
     checkIsDateAndHasExpectedValues(newDate, 30, 5); // Expected: May 30 (as May has 31 days)
-  });
-});
-
-describe('getYearMonth', () => {
-  it('should correctly format year and month for valid dates', () => {
-    const testCases: Array<{input: Date; expected: string}> = [
-      {input: new Date(2023, 7), expected: '2023-08'}, // 0-indexed vs 1-indexed
-      {input: new Date(2021, 1), expected: '2021-02'},
-      {input: new Date(1999, 11), expected: '1999-12'},
-      {input: new Date(2000, 0), expected: '2000-01'},
-    ];
-
-    testCases.forEach(({input, expected}) => {
-      const dateData = dateToDateData(input);
-      expect(getYearMonth(dateData)).toBe(expected);
-    });
-  });
-
-  it('should handle month values with single digits', () => {
-    const dateData: DateData = dateToDateData(new Date(2023, 4));
-    expect(getYearMonth(dateData)).toBe('2023-05');
-  });
-
-  it('should handle month values with two digits', () => {
-    const dateData: DateData = dateToDateData(new Date(2023, 9));
-    expect(getYearMonth(dateData)).toBe('2023-10');
-  });
-});
-
-describe('getYearMonthVerbose', () => {
-  it('should return full month name by default', () => {
-    const date: DateData = dateToDateData(new Date(2023, 9));
-    expect(getYearMonthVerbose(date)).toBe('October 2023');
-  });
-
-  it('should return abbreviated month name when specified', () => {
-    const date: DateData = dateToDateData(new Date(2023, 9));
-    expect(getYearMonthVerbose(date, true)).toBe('Oct 2023');
-  });
-
-  it('should handle all months correctly', () => {
-    for (let i = 0; i < 12; i++) {
-      const date: DateData = dateToDateData(new Date(2023, i));
-      expect(getYearMonthVerbose(date)).toBe(`${CONST.MONTHS[i]} 2023`);
-      expect(getYearMonthVerbose(date, true)).toBe(
-        `${CONST.MONTHS_ABBREVIATED[i]} 2023`,
-      );
-    }
   });
 });
 
@@ -315,22 +175,6 @@ describe('getPreviousMonth function', () => {
     const originalDateObj: DateData = dateToDateData(new Date(2024, 0, 1));
     const newDate = getPreviousMonth(originalDateObj);
     checkDateValues(newDate, 2023, 12, 1); // Expected: 1st December 2023
-  });
-});
-
-describe('setDateToCurrentTime function', () => {
-  it('should change the time to current while keeping the date component the same', () => {
-    const inputDate = new Date(2023, 7, 15, 5, 5, 5); // 15th August 2023, 05:05:05
-    const modifiedDate = setDateToCurrentTime(inputDate);
-
-    const currentTime = new Date();
-
-    expect(modifiedDate.getFullYear()).toEqual(2023);
-    expect(modifiedDate.getMonth()).toEqual(7);
-    expect(modifiedDate.getDate()).toEqual(15);
-    expect(modifiedDate.getHours()).toEqual(currentTime.getHours());
-    expect(modifiedDate.getMinutes()).toEqual(currentTime.getMinutes());
-    expect(modifiedDate.getSeconds()).toEqual(currentTime.getSeconds());
   });
 });
 

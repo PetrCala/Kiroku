@@ -1,12 +1,6 @@
 import PropTypes from 'prop-types';
-import * as RNLocalize from 'react-native-localize';
 import Onyx from 'react-native-onyx';
-import LocaleUtils from '@libs/LocaleUtils';
 import Log from '@libs/Log';
-import type {
-  MessageElementBase,
-  MessageTextElement,
-} from '@libs/MessageElement';
 import Config from '@src/CONFIG';
 import CONST from '@src/CONST';
 import translations from '@src/languages/translations';
@@ -33,23 +27,6 @@ Onyx.connect({
 
 // Listener when an update in Onyx happens so we use the updated locale when translating/localizing items.
 LocaleListener.connect();
-
-// Note: This has to be initialized inside a function and not at the top level of the file, because Intl is polyfilled,
-// and if React Native executes this code upon import, then the polyfill will not be available yet and it will barf
-let CONJUNCTION_LIST_FORMATS_FOR_LOCALES: Record<string, Intl.ListFormat>;
-function init() {
-  CONJUNCTION_LIST_FORMATS_FOR_LOCALES = Object.values(CONST.LOCALES).reduce(
-    (memo: Record<string, Intl.ListFormat>, locale) => {
-      // eslint-disable-next-line no-param-reassign
-      memo[locale] = new Intl.ListFormat(LocaleUtils.getIntlLocale(locale), {
-        style: 'long',
-        type: 'conjunction',
-      });
-      return memo;
-    },
-    {},
-  );
-}
 
 type PhraseParameters<T> = T extends (...args: infer A) => string ? A : never[];
 type Phrase<TKey extends TranslationPaths> =
@@ -256,71 +233,10 @@ function translateIfPhraseKey(message: MaybePhraseKey): string {
   }
 }
 
-function getPreferredListFormat(): Intl.ListFormat {
-  if (!CONJUNCTION_LIST_FORMATS_FOR_LOCALES) {
-    init();
-  }
-
-  return CONJUNCTION_LIST_FORMATS_FOR_LOCALES[
-    BaseLocaleListener.getPreferredLocale()
-  ];
-}
-
-/**
- * Format an array into a string with comma and "and" ("a dog, a cat and a chicken")
- */
-function formatList(components: string[]) {
-  const listFormat = getPreferredListFormat();
-  return listFormat.format(components);
-}
-
-function formatMessageElementList<E extends MessageElementBase>(
-  elements: readonly E[],
-): ReadonlyArray<E | MessageTextElement> {
-  const listFormat = getPreferredListFormat();
-  const parts = listFormat.formatToParts(elements.map(e => e.content));
-  const resultElements: Array<E | MessageTextElement> = [];
-
-  let nextElementIndex = 0;
-  for (const part of parts) {
-    if (part.type === 'element') {
-      /**
-       * The standard guarantees that all input elements will be present in the constructed parts, each exactly
-       * once, and without any modifications: https://tc39.es/ecma402/#sec-createpartsfromlist
-       */
-      const element = elements[nextElementIndex++];
-
-      resultElements.push(element);
-    } else {
-      const literalElement: MessageTextElement = {
-        kind: 'text',
-        content: part.value,
-      };
-
-      resultElements.push(literalElement);
-    }
-  }
-
-  return resultElements;
-}
-
-/**
- * Returns the user device's preferred language.
- */
-function getDevicePreferredLocale(): Locale {
-  return (
-    RNLocalize.findBestLanguageTag([CONST.LOCALES.EN, CONST.LOCALES.CS_CZ])
-      ?.languageTag ?? CONST.LOCALES.DEFAULT
-  );
-}
-
 export {
   translatableTextPropTypes,
   translate,
   translateLocal,
   translateIfPhraseKey,
-  formatList,
-  formatMessageElementList,
-  getDevicePreferredLocale,
 };
 export type {PhraseParameters, Phrase, MaybePhraseKey};

@@ -9,7 +9,6 @@ import type IconAsset from '@src/types/utils/IconAsset';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {User} from 'firebase/auth';
 import type {UserDataList, UserPrivateData} from '@src/types/onyx/UserData';
-import hashCode from './hashCode';
 
 let appUpdateDismissed: OnyxEntry<Timestamp | null> = null;
 Onyx.connect({
@@ -19,105 +18,10 @@ Onyx.connect({
   },
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-type AvatarRange =
-  | 1
-  | 2
-  | 3
-  | 4
-  | 5
-  | 6
-  | 7
-  | 8
-  | 9
-  | 10
-  | 11
-  | 12
-  | 13
-  | 14
-  | 15
-  | 16
-  | 17
-  | 18
-  | 19
-  | 20
-  | 21
-  | 22
-  | 23
-  | 24;
-
 type AvatarSource = IconAsset | string;
 
 type LoginListIndicator =
   ValueOf<typeof CONST.BRICK_ROAD_INDICATOR_STATUS> | undefined;
-
-/**
- * Searches through given loginList for any contact method / login with an error.
- *
- * Example that should return false:
- * {{
- *      test@test.com: {
- *          errorFields: {
- *              validateCodeSent: null
- *          }
- *      }
- * }}
- *
- * Example that should return true:
- * {{
- *      test@test.com: {
- *          errorFields: {
- *              validateCodeSent: { 18092081290: 'An error' }
- *          }
- *      }
- * }}
- */
-// function hasLoginListError(loginList: OnyxEntry<LoginList>): boolean {
-//   return Object.values(loginList ?? {}).some(loginData =>
-//     Object.values(loginData.errorFields ?? {}).some(
-//       field => Object.keys(field ?? {}).length > 0,
-//     ),
-//   );
-// }
-
-/**
- * Searches through given loginList for any contact method / login that requires
- * an Info brick road status indicator. Currently this only applies if the user
- * has an unvalidated contact method.
- */
-// function hasLoginListInfo(loginList: OnyxEntry<LoginList>): boolean {
-//   return !Object.values(loginList ?? {}).every(field => field.validatedDate);
-// }
-
-// /**
-//  * Gets the appropriate brick road indicator status for a given loginList.
-//  * Error status is higher priority, so we check for that first.
-//  */
-// function getLoginListBrickRoadIndicator(
-//   loginList: OnyxEntry<LoginList>,
-// ): LoginListIndicator {
-//   if (hasLoginListError(loginList)) {
-//     return CONST.BRICK_ROAD_INDICATOR_STATUS.ERROR;
-//   }
-//   if (hasLoginListInfo(loginList)) {
-//     return CONST.BRICK_ROAD_INDICATOR_STATUS.INFO;
-//   }
-//   return undefined;
-// }
-
-/**
- * Hashes provided string and returns a value between [0, range)
- */
-function hashText(text: string, range: number): number {
-  return Math.abs(hashCode(text.toLowerCase())) % range;
-}
-
-/**
- * Generate a random userID base on searchValue.
- */
-function generateUserID(searchValue: string): number {
-  return hashText(searchValue, 2 ** 32);
-}
 
 /**
  * Helper method to return the default avatar associated with the given userID
@@ -133,13 +37,6 @@ function getDefaultAvatar(
   }
 
   return {uri: avatarURL ?? ''};
-}
-
-/**
- * Helper method to return default avatar URL associated with the userID
- */
-function getDefaultAvatarURL(): IconAsset {
-  return KirokuIcons.UserIcon;
 }
 
 /**
@@ -178,55 +75,6 @@ function getAvatar(avatarSource?: AvatarSource, userID?: UserID): AvatarSource {
   return isDefaultAvatar(avatarSource)
     ? getDefaultAvatar(userID, avatarSource)
     : avatarSource;
-}
-
-/**
- * Provided an avatar URL, if avatar is a default avatar, return NewDot default avatar URL.
- * Otherwise, return the URL pointing to a user-uploaded avatar.
- *
- * @param avatarURL - the avatar source from user's personalDetails
- * @param userID - the userID of the user
- */
-function getAvatarUrl(avatarSource: AvatarSource | undefined): AvatarSource {
-  return isDefaultAvatar(avatarSource) ? getDefaultAvatarURL() : avatarSource;
-}
-
-/**
- * Avatars uploaded by users will have a _128 appended so that the asset server returns a small version.
- * This removes that part of the URL so the full version of the image can load.
- */
-function getFullSizeAvatar(
-  avatarSource: AvatarSource | undefined,
-  userID?: UserID,
-): AvatarSource {
-  const source = getAvatar(avatarSource, userID);
-  if (typeof source !== 'string') {
-    return source;
-  }
-  return source.replace('_128', '');
-}
-
-/**
- * Small sized avatars end with _128.<file-type>. This adds the _128 at the end of the
- * source URL (before the file type) if it doesn't exist there already.
- */
-function getSmallSizeAvatar(
-  avatarSource: AvatarSource,
-  userID?: UserID,
-): AvatarSource {
-  const source = getAvatar(avatarSource, userID);
-  if (typeof source !== 'string') {
-    return source;
-  }
-
-  // If image source already has _128 at the end, the given avatar URL is already what we want to use here.
-  const lastPeriodIndex = source.lastIndexOf('.');
-  if (source.substring(lastPeriodIndex - 4, lastPeriodIndex) === '_128') {
-    return source;
-  }
-  return `${source.substring(0, lastPeriodIndex)}_128${source.substring(
-    lastPeriodIndex,
-  )}`;
 }
 
 // /**
@@ -329,20 +177,10 @@ function shouldShowUpdateModal(
 }
 
 export {
-  generateUserID,
   getAvatar,
-  getAvatarUrl,
   getCurrentUserSupporterStatus,
   getDefaultAvatar,
-  getDefaultAvatarURL,
-  getFullSizeAvatar,
-  // getLoginListBrickRoadIndicator,
-  // getSecondaryPhoneLogin,
-  getSmallSizeAvatar,
   getUserIsSupporter,
-  // hasLoginListError,
-  // hasLoginListInfo,
-  hashText,
   isDefaultAvatar,
   setDevBypassEmailVerification,
   shouldShowVerifyEmailModal,

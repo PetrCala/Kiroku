@@ -40,17 +40,6 @@ function rand64(): string {
 }
 
 /**
- * Returns a hexadecimal value of the specified length
- */
-function generateHexadecimalValue(num: number): string {
-  const result: string[] = [];
-  for (let i = 0; i < num; i++) {
-    result.push(Math.floor(Math.random() * 16).toString(16));
-  }
-  return result.join('').toUpperCase();
-}
-
-/**
  * Generates a random integer between a and b
  * It's and equivalent of _.random(a, b)
  *
@@ -60,35 +49,6 @@ function generateRandomInt(a: number, b: number): number {
   const lower = Math.ceil(Math.min(a, b));
   const upper = Math.floor(Math.max(a, b));
   return Math.floor(lower + Math.random() * (upper - lower + 1));
-}
-
-/**
- * Parses a numeric string value containing a decimal separator from any locale.
- *
- * @param value the string value to parse
- * @returns a floating point number parsed from the string value
- */
-function parseFloatAnyLocale(value: string): number {
-  return parseFloat(value ? value.replace(',', '.') : value);
-}
-
-/**
- * This repo is very consistent about doing spacing in multiples of 4.
- * In an effort to maintain that consistency, we'll make sure that any distance we're shifting the components
- * are a multiple of 4.
- *
- * Round number to the nearest multiple of 4
- */
-function roundToNearestMultipleOfFour(n: number): number {
-  if (n > 0) {
-    return Math.ceil(n / 4.0) * 4;
-  }
-
-  if (n < 0) {
-    return Math.floor(n / 4.0) * 4;
-  }
-
-  return 0;
 }
 
 /**
@@ -104,13 +64,4 @@ function roundToTwoDecimalPlaces(value: number): number {
   return value;
 }
 
-export default roundToNearestMultipleOfFour;
-
-export {
-  rand64,
-  generateHexadecimalValue,
-  generateRandomInt,
-  parseFloatAnyLocale,
-  roundToNearestMultipleOfFour,
-  roundToTwoDecimalPlaces,
-};
+export {rand64, generateRandomInt, roundToTwoDecimalPlaces};

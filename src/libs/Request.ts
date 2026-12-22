@@ -5,7 +5,7 @@ import type Middleware from './Middleware/types';
 import enhanceParameters from './Network/enhanceParameters';
 import * as NetworkStore from './Network/NetworkStore';
 
-let middlewares: Middleware[] = [];
+const middlewares: Middleware[] = [];
 
 function makeXHR(request: Request): Promise<Response | void> {
   const finalParameters = enhanceParameters(
@@ -45,9 +45,5 @@ function use(middleware: Middleware) {
   middlewares.push(middleware);
 }
 
-function clearMiddlewares() {
-  middlewares = [];
-}
-
-export {clearMiddlewares, processWithMiddleware, use};
+export {processWithMiddleware, use};
 export type {Middleware};

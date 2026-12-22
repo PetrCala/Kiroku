@@ -43,47 +43,6 @@ function getActiveInput() {
   ) as InputElement;
 }
 
-/**
- * On web platform, if the modal is displayed by a click, the blur event is fired before the modal appears,
- * so we need to cache the focused input in the pointerdown handler, which is fired before the blur event.
- */
-function saveFocusedInput() {
-  focusedInput = getActiveInput();
-}
-
-/**
- * If a click does not display the modal, we also should clear the cached value to avoid potential issues.
- */
-function clearFocusedInput() {
-  if (!focusedInput) {
-    return;
-  }
-
-  // For the PopoverWithMeasuredContent component, Modal is only mounted after onLayout event is triggered,
-  // this event is placed within a setTimeout in react-native-web,
-  // so we can safely clear the cached value only after this event.
-  setTimeout(() => (focusedInput = null), CONST.ANIMATION_IN_TIMING);
-}
-
-/**
- * When a TextInput is unmounted, we also should release the reference here to avoid potential issues.
- *
- */
-function releaseInput(input: InputElement) {
-  if (!input) {
-    return;
-  }
-  if (input === focusedInput) {
-    focusedInput = null;
-  }
-  focusMap.forEach((value, key) => {
-    if (value.input !== input) {
-      return;
-    }
-    focusMap.delete(key);
-  });
-}
-
 function getId() {
   return uniqueModalId++;
 }
@@ -253,14 +212,8 @@ export type {InputElement};
 
 export default {
   getId,
-  saveFocusedInput,
-  clearFocusedInput,
-  releaseInput,
   saveFocusState,
-  restoreFocusState,
   resetReadyToFocus,
   setReadyToFocus,
-  isReadyToFocus,
   refocusAfterModalFullyClosed,
-  tryRestoreTopmostFocus,
 };

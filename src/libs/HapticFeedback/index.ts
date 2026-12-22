@@ -6,8 +6,6 @@ import type HapticFeedback from './types';
 const hapticFeedback: HapticFeedback = {
   press: () => {},
   longPress: () => {},
-  success: () => {},
-  error: () => {},
 };
 
 export default hapticFeedback;
