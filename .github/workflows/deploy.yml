@@ -10,9 +10,14 @@ permissions:
   # React Native artifacts from GitHub Packages.
   packages: read
 
+# A push to staging lets the running staging deploy finish. Cancelling it throws away half-done
+# builds, and can leave Android shipped without iOS. GitHub keeps one more run waiting, and a newer
+# push replaces the waiting one, so the newest commit can wait for one whole deploy (about 45
+# minutes). To start it sooner, cancel the running deploy by hand.
+# On production, a newer push still cancels the running deploy.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/staging' }}
 
 jobs:
   prep:
