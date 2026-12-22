@@ -8,7 +8,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import {NODE_MODULES} from '../paths';
+import {NODE_MODULES, ROOT} from '../paths';
 
 /**
  * Inside `node_modules`, so git ignores it and worktrees that link to one
@@ -16,9 +16,6 @@ import {NODE_MODULES} from '../paths';
  * so checkouts on different branches can't read each other's stale output.
  */
 const CACHE_DIR = path.join(NODE_MODULES, '.cache/bun-rn');
-
-/** Bump when the Babel options below change, so old cache entries are not reused. */
-const FORMAT_VERSION = '3';
 
 /**
  * Every Flow file in the family carries the pragma; the `type` import forms
@@ -35,22 +32,24 @@ const REACT_NATIVE_JEST_FILE =
   /[\\/]node_modules[\\/]react-native[\\/]jest[\\/]/;
 const REQUIRE_ACTUAL_CALL = /\bjest\.requireActual\(/g;
 
-let fingerprint: string | undefined;
+let fingerprint: Buffer | undefined;
 
 /** Everything besides the file itself that shapes the output. */
-function getFingerprint(): string {
-  const versionOf = (name: string) =>
-    (
-      JSON.parse(
-        fs.readFileSync(path.join(NODE_MODULES, name, 'package.json'), 'utf8'),
-      ) as {version: string}
-    ).version;
-  fingerprint ??= [
-    FORMAT_VERSION,
-    versionOf('@babel/core'),
-    versionOf('@react-native/babel-preset'),
-    versionOf('hermes-parser'),
-  ].join(':');
+function getFingerprint(): Buffer {
+  if (!fingerprint) {
+    const hash = crypto.createHash('sha1');
+    [
+      __filename,
+      path.join(ROOT, 'babel.config.js'),
+      path.join(ROOT, 'bun.lock'),
+      // What npm has installed. A worktree that links to another checkout's
+      // `node_modules` can have a lockfile that doesn't describe it.
+      path.join(NODE_MODULES, '.package-lock.json'),
+    ].forEach(file => {
+      hash.update(fs.existsSync(file) ? fs.readFileSync(file) : 'missing');
+    });
+    fingerprint = hash.digest();
+  }
   return fingerprint;
 }
 
@@ -61,23 +60,20 @@ type Babel = {
   ) => {code?: string | null} | null;
 };
 
-/**
- * The same preset and plugins as the `testEnv` block of `babel.config.js`,
- * without `module-resolver` (its aliases only exist in the app's own code) and
- * without evaluating that file, which loads dotenv as a side effect.
- */
+/** The transform Jest does: the `testEnv` block of `babel.config.js`. */
 function runBabel(filename: string, source: string): string {
   // Loaded here because a warm run never needs it.
   const babel = require<Babel>('@babel/core');
-  const loose = {loose: true};
   const result = babel.transformSync(source, {
     filename,
+    cwd: ROOT,
     babelrc: false,
-    configFile: false,
+    configFile: path.join(ROOT, 'babel.config.js'),
     browserslistConfigFile: false,
     compact: false,
     retainLines: true,
     sourceMaps: false,
+    // `babel.config.js` picks the block by this name.
     caller: {
       name: 'babel-jest',
       supportsStaticESM: false,
@@ -85,19 +81,6 @@ function runBabel(filename: string, source: string): string {
       supportsTopLevelAwait: false,
       supportsExportNamespaceFrom: false,
     },
-    presets: [
-      [require.resolve('@react-native/babel-preset'), {withDevTools: false}],
-    ],
-    plugins: [
-      [require.resolve('@babel/plugin-transform-flow-strip-types')],
-      [require.resolve('@babel/plugin-proposal-class-properties'), loose],
-      [require.resolve('@babel/plugin-proposal-private-methods'), loose],
-      [
-        require.resolve('@babel/plugin-proposal-private-property-in-object'),
-        loose,
-      ],
-      require.resolve('@babel/plugin-transform-export-namespace-from'),
-    ],
   });
   if (typeof result?.code !== 'string') {
     throw new Error(`Babel returned no code for ${filename}`);
