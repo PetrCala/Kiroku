@@ -220,7 +220,8 @@ function SignedInJoin({rawCode, currentUserID}: SignedInJoinProps) {
     target: code ? {code} : undefined,
     isFriendsWithHost,
     joiningSessionId:
-      memberSessionId ?? findSessionOfPreview(preview, storedSessions),
+      memberSessionId ??
+      findSessionOfPreview(preview, storedSessions, sharedSessions),
   });
 
   // The link was opened signed out and the user is here now: the stash has

@@ -10,9 +10,9 @@ import * as FeatureFlags from './FeatureFlags';
 /**
  * A shared session as the app holds it: the whole document
  * (`sharedSessions_<id>`) or a member's own slice of it
- * (`cachedDrinkingSessions[uid][id]`, marked `shared: true`). Both carry the
- * session meta (`admin_uid`, `members_can_invite`), which is what most of the
- * helpers below read.
+ * (`cachedDrinkingSessions[uid][id]`, marked `shared: true`). Only the document
+ * says who the host is and whether members may invite (`admin_uid`,
+ * `members_can_invite`): the server leaves both out of a member's slice.
  */
 type SharedSessionLike = DrinkingSession | SharedSession;
 
@@ -110,9 +110,9 @@ function getActiveMembers(
 }
 
 /**
- * Whether `uid` is the session's admin. Reads `admin_uid` from the meta, so it
- * works on a member's slice too; on the whole document it also requires an
- * active admin member record, like the server.
+ * Whether `uid` is the session's admin. Ask it about the whole document, where
+ * it also requires an active admin member record, like the server. A member's
+ * slice doesn't carry `admin_uid`, so the answer for one is always no.
  */
 function isSessionAdmin(
   session: SharedSessionLike | null | undefined,

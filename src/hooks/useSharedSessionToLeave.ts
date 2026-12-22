@@ -76,12 +76,7 @@ function useSharedSessionToLeave({
     sessionId,
     notice: isPendingRemoval(shared, uid)
       ? undefined
-      : getLeaveCurrentNotice(
-          shared,
-          storedSessions?.[sessionId],
-          uid,
-          translate,
-        ),
+      : getLeaveCurrentNotice(shared, uid, translate),
   };
 }
 

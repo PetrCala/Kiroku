@@ -1758,6 +1758,9 @@ export default {
       `You'll leave ${displayName}'s session. Your drinks stay there.`,
     leaveCurrentGeneric:
       "You'll leave the session you're in now. Your drinks stay there.",
+    // Until the app knows whether the user is its host.
+    leaveCurrentUnknown:
+      "You'll leave the session you're in now. Your drinks stay there. If you're the host, someone else there takes over, or it ends if you're the only one.",
     leaveCurrentAsHost: ({displayName}: InviteDisplayNameParams) =>
       `You'll leave the session you host, and ${displayName} becomes its host. Your drinks stay there.`,
     leaveCurrentAsHostGeneric:

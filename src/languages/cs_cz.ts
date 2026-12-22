@@ -1751,6 +1751,8 @@ export default {
       `Opustíte relaci, kde je hostinským ${displayName}. Vaše drinky v ní zůstanou.`,
     leaveCurrentGeneric:
       'Opustíte relaci, ve které teď jste. Vaše drinky v ní zůstanou.',
+    leaveCurrentUnknown:
+      'Opustíte relaci, ve které teď jste. Vaše drinky v ní zůstanou. Pokud jste hostinský, převezme to někdo jiný, nebo relace skončí, pokud v ní nikdo další není.',
     leaveCurrentAsHost: ({displayName}: InviteDisplayNameParams) =>
       `Opustíte svou sdílenou relaci. Novým hostinským bude ${displayName}. Vaše drinky v ní zůstanou.`,
     leaveCurrentAsHostGeneric:
