@@ -56,13 +56,13 @@ function useSharedSessionToLeave({
 
   const sessionId =
     isEnabled && isNeeded
-      ? namedSessionId ??
+      ? (namedSessionId ??
         getSharedSessionToLeave(
           storedSessions,
           sharedSessions,
           uid,
           exceptSessionId,
-        )?.sessionId
+        )?.sessionId)
       : undefined;
   // The whole session says who the host is, and who would be the next one.
   useOpenSharedSession(sessionId, !!sessionId);
