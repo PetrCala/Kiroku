@@ -26,6 +26,7 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import {KEYS_TO_PRESERVE} from '@userActions/App';
 import * as Session from '@userActions/Session';
 import * as PersistedRequests from '@userActions/PersistedRequests';
+import * as SessionDelete from '@userActions/SessionDelete';
 import * as Pusher from '@libs/Pusher/pusher';
 import Timing from '@userActions/Timing';
 
@@ -94,6 +95,7 @@ jest.mock('@libs/setCalendarLocale', () => ({
 jest.mock('@libs/Pusher/pusher', () => ({disconnect: jest.fn()}));
 jest.mock('@userActions/PersistedRequests', () => ({clear: jest.fn()}));
 jest.mock('@userActions/SessionDelete', () => ({
+  forgetHeldSessionDelete: jest.fn(),
   sendHeldSessionDeleteBeforeSignOut: jest.fn(() => Promise.resolve()),
 }));
 jest.mock('@userActions/Subscriptions', () => ({
@@ -151,6 +153,7 @@ describe('Session.cleanupSession – Onyx purge wiring', () => {
 
     expect(Pusher.disconnect).toHaveBeenCalledTimes(1);
     expect(PersistedRequests.clear).toHaveBeenCalledTimes(1);
+    expect(SessionDelete.forgetHeldSessionDelete).toHaveBeenCalledTimes(1);
     expect(Timing.clearData).toHaveBeenCalledTimes(1);
   });
 });

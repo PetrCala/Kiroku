@@ -43,10 +43,7 @@ function HeldSessionDeleteSync() {
       }
       SessionDelete.sendHeldSessionDelete();
     });
-    return () => {
-      subscription.remove();
-      SessionDelete.forgetHeldSessionDelete();
-    };
+    return () => subscription.remove();
   }, []);
 
   return null;

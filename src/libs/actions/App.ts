@@ -268,11 +268,16 @@ function forgetUnconfirmedSessionFloors(): void {
  * it when its work ends, but a run that stops first (the app killed, or the web
  * page reloaded, during "Ending your session...") leaves it stored, and on the
  * next launch it covers every screen with nothing left to clear it.
+ *
+ * And the API's "update required" answer: nothing else clears it for someone
+ * who stays signed in, so stored it would hold back the updated app for good.
+ * A build that is still too old gets the same answer again.
  */
 function resetBootstrapStateForColdLaunch(): void {
   Onyx.merge(ONYXKEYS.IS_LOADING_APP, null);
   Onyx.set(ONYXKEYS.USER_DATA_HYDRATED, false);
   Onyx.merge(ONYXKEYS.APP_LOADING_TEXT, null);
+  Onyx.merge(ONYXKEYS.UPDATE_REQUIRED, null);
   forgetUnconfirmedSessionFloors();
 }
 

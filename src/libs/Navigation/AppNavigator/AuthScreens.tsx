@@ -5,7 +5,6 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import * as App from '@userActions/App';
 import * as Modal from '@userActions/Modal';
 import * as Reconnect from '@userActions/Reconnect';
-import * as Session from '@userActions/Session';
 import Timing from '@userActions/Timing';
 import * as User from '@userActions/User';
 import CONFIG from '@src/CONFIG';
@@ -189,9 +188,14 @@ function AuthScreensContent() {
 
     App.redirectThirdPartyDesktopSignIn();
 
+    // These screens also come down with the user still signed in (a render
+    // crash, a forced update), so only what the effect above set up goes here.
+    // Clearing the user's data is for `SignOutCleanup`.
     return () => {
       unsubscribeReconnect();
-      Session.cleanupSession();
+      // A socket left open would get every event handler bound a second time
+      // on the next mount.
+      Pusher.disconnect();
     };
 
     // Rule disabled because this effect is only for component did mount & will component unmount lifecycle event

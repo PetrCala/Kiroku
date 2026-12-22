@@ -38,10 +38,10 @@ let cancellationController = new AbortController();
 // recover a revoked token, so the only correct response is to sign the user out
 // and let the app fall back to the login screen.
 //
-// `Session.signOut` flips Firebase auth state, which unmounts `AuthScreens` and
-// runs `cleanupSession()` (it clears the persisted-request queue, the
-// lastUpdateID baseline, and cached user data) — the exact path the in-app
-// "Sign out" button uses, so we never hand-roll a new one.
+// `Session.signOut` flips Firebase auth state, on which `SignOutCleanup` runs
+// `cleanupSession()` (it clears the persisted-request queue, the lastUpdateID
+// baseline, and cached user data). It's the exact path the in-app "Sign out"
+// button uses, so we never hand-roll a new one.
 //
 // A burst of in-flight requests (e.g. the SequentialQueue replay) can each see a
 // 401 at once; this flag collapses the burst into a single sign-out. It re-arms
