@@ -15,7 +15,7 @@
  *  - the wiring: `cleanupSession` purges through a single
  *    `Onyx.clear(KEYS_TO_PRESERVE)` and never falls back to a per-key denylist
  *    (no stray `Onyx.set(piiKey, null)`), while still tearing down the realtime
- *    socket, the request queue, and timing data;
+ *    socket, the request queue, the updates waiting on it, and timing data;
  *  - the allowlist: `KEYS_TO_PRESERVE` keeps the device/UI keys and EXCLUDES
  *    every sensitive key the audit flagged — which, under `Onyx.clear`'s
  *    "clear everything except the preserved keys" contract, is exactly what
@@ -27,6 +27,7 @@ import {KEYS_TO_PRESERVE} from '@userActions/App';
 import * as Session from '@userActions/Session';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as SessionDelete from '@userActions/SessionDelete';
+import * as QueuedOnyxUpdates from '@userActions/QueuedOnyxUpdates';
 import * as Pusher from '@libs/Pusher/pusher';
 import Timing from '@userActions/Timing';
 
@@ -94,6 +95,7 @@ jest.mock('@libs/setCalendarLocale', () => ({
 // `PersistedRequests.clear`; the rest just need to exist.
 jest.mock('@libs/Pusher/pusher', () => ({disconnect: jest.fn()}));
 jest.mock('@userActions/PersistedRequests', () => ({clear: jest.fn()}));
+jest.mock('@userActions/QueuedOnyxUpdates', () => ({clear: jest.fn()}));
 jest.mock('@userActions/SessionDelete', () => ({
   forgetHeldSessionDelete: jest.fn(),
   sendHeldSessionDeleteBeforeSignOut: jest.fn(() => Promise.resolve()),
@@ -153,6 +155,7 @@ describe('Session.cleanupSession – Onyx purge wiring', () => {
 
     expect(Pusher.disconnect).toHaveBeenCalledTimes(1);
     expect(PersistedRequests.clear).toHaveBeenCalledTimes(1);
+    expect(QueuedOnyxUpdates.clear).toHaveBeenCalledTimes(1);
     expect(SessionDelete.forgetHeldSessionDelete).toHaveBeenCalledTimes(1);
     expect(Timing.clearData).toHaveBeenCalledTimes(1);
   });

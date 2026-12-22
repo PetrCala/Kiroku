@@ -356,9 +356,6 @@ function applyHTTPSOnyxUpdates(
   // the UI. See https://github.com/Expensify/App/issues/12775 for more info.
   const isWrite =
     request?.data?.apiRequestType === CONST.API_REQUEST_TYPE.WRITE;
-  const updateHandler: (updates: OnyxUpdate[]) => Promise<unknown> = isWrite
-    ? QueuedOnyxUpdates.queueOnyxUpdates
-    : Onyx.update;
 
   const {before, getOnyxData, after} = withSessionsBookkeeping(
     request,
@@ -382,21 +379,34 @@ function applyHTTPSOnyxUpdates(
     : undefined;
 
   // What the response withdraws goes to storage first, and the data is not
-  // applied until it is there. A write's data waits in the queue anyway, so
-  // the queue is told what to wait for and what to record once it has stored
-  // the data. Everything else is applied here, in that order.
+  // applied until it is there.
   const withdrawn = storeWithdrawn(before);
-  let onyxDataUpdatePromise: Promise<unknown>;
+
+  // A write's answer joins the queue in one piece, the request's own data
+  // behind the response's. The queue is told what to wait for and what to
+  // record once it has stored the data. It takes until what was withdrawn and
+  // the answer itself are stored, and the request queue keeps the write until
+  // then: killed any sooner, the app sends it again. It cannot drain before
+  // then either, so a read that waits for it is not sent while the data it
+  // must land after is still held back.
   if (isWrite) {
-    const queued = QueuedOnyxUpdates.queueOnyxUpdates(
-      getOnyxDataToApply() ?? [],
+    const requestData = [
+      ...((response.jsonCode === 200 ? successData : request.failureData) ??
+        []),
+      ...(request.finallyData ?? []),
+    ];
+    return QueuedOnyxUpdates.queueOnyxUpdates(
+      [...(getOnyxDataToApply() ?? []), ...requestData],
       {storedFirst: withdrawn, storedAfter: after},
-    );
-    // The answer is not done until that write is stored either. The request
-    // queue cannot drain before then, so a read that waits for it is not sent
-    // while the data it must land after is still held back.
-    onyxDataUpdatePromise = withdrawn ? withdrawn.then(() => queued) : queued;
-  } else if (withdrawn) {
+    ).then(() => {
+      console.debug('[OnyxUpdateManager] Done applying HTTPS update');
+      return response;
+    });
+  }
+
+  // Everything else is applied here, in that order.
+  let onyxDataUpdatePromise: Promise<unknown>;
+  if (withdrawn) {
     onyxDataUpdatePromise = withdrawn.then(() =>
       storeIfAny(getOnyxDataToApply() ?? []),
     );
@@ -413,31 +423,27 @@ function applyHTTPSOnyxUpdates(
     .then(() => {
       // Handle the request's success/failure data (client-side data)
       if (response.jsonCode === 200 && successData) {
-        return updateHandler(successData);
+        return Onyx.update(successData);
       }
       if (response.jsonCode !== 200 && request.failureData) {
-        return updateHandler(request.failureData);
+        return Onyx.update(request.failureData);
       }
       return Promise.resolve();
     })
     .then(() => {
       if (request.finallyData) {
-        return updateHandler(request.finallyData);
+        return Onyx.update(request.finallyData);
       }
       return Promise.resolve();
     })
-    .then(() => {
-      // The data is stored, so what it proves can be recorded. For a write
-      // the queue does that when it has stored the data.
-      if (isWrite) {
-        return undefined;
-      }
-      // Anything else first lets the queue finish what it is applying. The
-      // history read is sent the moment the queue drains, and its answer can
-      // be stored before app open's snapshot is done: what it proves about
-      // the rebuilt history is judged once the rebuild is on record.
-      return QueuedOnyxUpdates.whenFlushed().then(() => storeIfAny(after()));
-    })
+    .then(() =>
+      // The data is stored, so what it proves can be recorded. First the queue
+      // finishes what it is applying. The history read is sent the moment the
+      // queue drains, and its answer can be stored before app open's snapshot
+      // is done: what it proves about the rebuilt history is judged once the
+      // rebuild is on record.
+      QueuedOnyxUpdates.whenFlushed().then(() => storeIfAny(after())),
+    )
     .then(() => {
       console.debug('[OnyxUpdateManager] Done applying HTTPS update');
       return Promise.resolve(response);

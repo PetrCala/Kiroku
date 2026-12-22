@@ -471,6 +471,23 @@ function push(newRequest: OnyxRequest): Promise<void> {
   return Promise.resolve();
 }
 
+// Updates an earlier run had answers for and did not apply are applied when the
+// queue drains, as they would have been then. With nothing left to send nothing
+// would drain it, so it is flushed here.
+QueuedOnyxUpdates.restored.then(() => {
+  const connection = Onyx.connectWithoutView({
+    key: ONYXKEYS.PERSISTED_REQUESTS,
+    callback: () => {
+      Onyx.disconnect(connection);
+      // Requests still to be sent are left to the usual triggers.
+      if (PersistedRequests.getAll().length > 0) {
+        return;
+      }
+      flush();
+    },
+  });
+});
+
 /**
  * Returns a promise that resolves when the sequential queue is done processing all persisted write requests.
  */

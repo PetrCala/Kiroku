@@ -1,4 +1,4 @@
-import type {OnyxCollection, OnyxEntry} from 'react-native-onyx';
+import type {OnyxCollection, OnyxEntry, OnyxUpdate} from 'react-native-onyx';
 import type {ValueOf} from 'type-fest';
 import type CONST from './CONST';
 import type * as FormTypes from './types/form';
@@ -329,6 +329,12 @@ const ONYXKEYS = {
      * `SHARED_SESSIONS` is on.
      */
     SHARED_SESSION: 'sharedSessions_',
+    /**
+     * The updates of answered writes that wait for the request queue to drain,
+     * one batch per key. Kept only until they are applied
+     * (`QueuedOnyxUpdates`).
+     */
+    QUEUED_ONYX_UPDATES: 'queuedOnyxUpdates_',
   },
 
   //   /** List of Form ids */
@@ -391,6 +397,7 @@ type OnyxCollectionValuesMapping = {
   [ONYXKEYS.COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID]: number;
   [ONYXKEYS.COLLECTION.SESSION_LOCATIONS]: OnyxTypes.SessionLocations;
   [ONYXKEYS.COLLECTION.SHARED_SESSION]: OnyxTypes.SharedSession;
+  [ONYXKEYS.COLLECTION.QUEUED_ONYX_UPDATES]: OnyxUpdate[];
 };
 
 type OnyxValuesMapping = {

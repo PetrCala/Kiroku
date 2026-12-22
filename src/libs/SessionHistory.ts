@@ -42,8 +42,9 @@ import * as SessionWindow from './SessionWindow';
  * used for this:
  *
  * - The id `OnyxUpdates` keeps of the last update applied. It moves BEFORE the
- *   data is stored: a write's answer waits in memory until the request queue
- *   has drained, so an app killed in between has the id and not the data.
+ *   data is stored: a write's answer waits in `QueuedOnyxUpdates` until the
+ *   request queue has drained. An app killed in between keeps the answer, and
+ *   has the id and not the data until the queue next drains.
  * - A replay of the server's log (`GET /v1/updates`, a reconnect answered from
  *   the log). The log is best effort: an update whose log entry was never
  *   written, or was trimmed while the replay was read, is skipped without a

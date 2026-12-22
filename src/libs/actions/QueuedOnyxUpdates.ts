@@ -1,9 +1,42 @@
-import type {OnyxUpdate} from 'react-native-onyx';
+import type {OnyxMultiSetInput, OnyxUpdate} from 'react-native-onyx';
 import Onyx from 'react-native-onyx';
+import Log from '@libs/Log';
+import ONYXKEYS from '@src/ONYXKEYS';
 
 // In this file we manage a queue of Onyx updates while the SequentialQueue is processing. There are functions to get the updates and clear the queue after saving the updates in Onyx.
+//
+// An answered write leaves the persisted request queue before its updates are
+// applied, so nothing would send it again. Each batch of updates is therefore
+// kept in storage too, under a key of its own, from before its write is dropped
+// until it is applied. An app closed in between finds the batches at its next
+// launch and applies them when the request queue drains.
+//
+// A stored batch is its updates and nothing more. `storedFirst` needs no record:
+// a batch is stored only after what it has to follow. `storedAfter` is a
+// function, so it is lost with the run that queued it. It records what the data
+// proves (`SessionHistory`), and with less on record the history is read again.
+
+// What describes the launch under way, which every launch starts over
+// (`App.resetBootstrapStateForColdLaunch`). Restored batches must not set it:
+// they would say this launch's app open has answered.
+const PER_LAUNCH_KEYS = new Set<string>([
+  ONYXKEYS.IS_LOADING_APP,
+  ONYXKEYS.USER_DATA_HYDRATED,
+  ONYXKEYS.APP_LOADING_TEXT,
+]);
+
+/** A batch's copy in storage. */
+type StoredCopy = {
+  key: `${typeof ONYXKEYS.COLLECTION.QUEUED_ONYX_UPDATES}${string}`;
+
+  /** Settles once the copy is written */
+  written: Promise<unknown>;
+};
 
 let queuedOnyxUpdates: OnyxUpdate[] = [];
+
+// The copies of the batches in `queuedOnyxUpdates`.
+let queuedCopies: StoredCopy[] = [];
 
 // What the queued updates prove once they are stored, in the order queued.
 let queuedStoredAfter: Array<() => OnyxUpdate[]> = [];
@@ -21,6 +54,80 @@ let applyGate: Promise<unknown> | undefined;
 
 // Settles once every flush so far has stored its updates and what they prove.
 let flushing: Promise<void> | undefined;
+
+// How many times `clear` has run. What was under way before one is dropped.
+let clearCount = 0;
+
+// Names the copies. Starts at the time, so a run does not reuse the names of an
+// earlier one, and goes up, so the copies can be put back in order.
+let lastCopyID = Date.now();
+
+/** Writes a batch's copy, once `after` has settled. */
+function storeCopy(updates: OnyxUpdate[], after: Promise<unknown>): StoredCopy {
+  lastCopyID += 1;
+  const key =
+    `${ONYXKEYS.COLLECTION.QUEUED_ONYX_UPDATES}${lastCopyID}` as const;
+  const clearsBefore = clearCount;
+  const written = after
+    .then(() =>
+      clearsBefore === clearCount ? Onyx.set(key, updates) : undefined,
+    )
+    // Not worth holding the request queue for: this run still has the batch.
+    .catch((error: unknown) =>
+      Log.warn('[QueuedOnyxUpdates] Could not store a batch', {error}),
+    );
+  return {key, written};
+}
+
+/** Removes copies that are no longer needed, after they have been written. */
+function dropCopies(copies: StoredCopy[]) {
+  if (copies.length === 0) {
+    return;
+  }
+  Promise.all(copies.map(copy => copy.written)).then(() =>
+    Onyx.multiSet(
+      Object.fromEntries(
+        copies.map(copy => [copy.key, null]),
+      ) as OnyxMultiSetInput,
+    ),
+  );
+}
+
+/**
+ * Settles once the batches an earlier run stored and never applied are back at
+ * the front of the queue.
+ */
+const restored = new Promise<void>(resolve => {
+  const connection = Onyx.connectWithoutView({
+    key: ONYXKEYS.COLLECTION.QUEUED_ONYX_UPDATES,
+    waitForCollectionCallback: true,
+    callback: stored => {
+      Onyx.disconnect(connection);
+      const getID = (key: string) =>
+        Number(key.slice(ONYXKEYS.COLLECTION.QUEUED_ONYX_UPDATES.length));
+      const found = Object.entries(stored ?? {}).sort(
+        ([a], [b]) => getID(a) - getID(b),
+      );
+      // A `clear` since the launch means these are a signed-out user's.
+      if (found.length > 0 && clearCount === 0) {
+        Log.info(
+          `[QueuedOnyxUpdates] Restored ${found.length} batches an earlier run did not apply`,
+        );
+        queuedOnyxUpdates = found
+          .flatMap(([, updates]) => updates ?? [])
+          .filter(update => !PER_LAUNCH_KEYS.has(update.key))
+          .concat(queuedOnyxUpdates);
+        queuedCopies = found
+          .map(([key]): StoredCopy => ({
+            key: key as StoredCopy['key'],
+            written: Promise.resolve(),
+          }))
+          .concat(queuedCopies);
+      }
+      resolve();
+    },
+  });
+});
 
 /**
  * What goes around a response's updates in storage, for a record that vouches
@@ -41,12 +148,13 @@ type StorageOrder = {
 /**
  * @param updates Onyx updates to queue for later
  * @param order what has to be stored before them, and what only after
+ * @returns settles once the updates are in storage. The write they answer has
+ * to stay in the persisted request queue until then.
  */
 function queueOnyxUpdates(
   updates: OnyxUpdate[],
   {storedFirst, storedAfter}: StorageOrder = {},
 ): Promise<void> {
-  queuedOnyxUpdates = queuedOnyxUpdates.concat(updates);
   if (storedFirst) {
     // One that failed is not waited for: there is nothing more to wait for.
     const settled: Promise<unknown> = storedFirst
@@ -61,7 +169,16 @@ function queueOnyxUpdates(
   if (storedAfter) {
     queuedStoredAfter.push(storedAfter);
   }
-  return Promise.resolve();
+  const first = Promise.all(unsettledStoredFirst);
+  if (updates.length === 0) {
+    return first.then(() => undefined);
+  }
+  queuedOnyxUpdates = queuedOnyxUpdates.concat(updates);
+  // Nor before the earlier run's batches are read back: Onyx tells the reader of
+  // a member written meanwhile, and of that one only, so they would be missed.
+  const copy = storeCopy(updates, Promise.all([restored, first]));
+  queuedCopies.push(copy);
+  return copy.written.then(() => undefined);
 }
 
 function applyQueue(): Promise<void> {
@@ -71,9 +188,21 @@ function applyQueue(): Promise<void> {
   // meantime) applied these same updates again, and anything queued during
   // the window was wiped by the late clear.
   const updates = queuedOnyxUpdates;
+  const copies = queuedCopies;
   const storedAfter = queuedStoredAfter;
   queuedOnyxUpdates = [];
+  queuedCopies = [];
   queuedStoredAfter = [];
+
+  // The copies go once the updates are applied. Also when that fails: what
+  // could not be applied now would fail again at every launch.
+  const apply = async () => {
+    try {
+      await Onyx.update(updates);
+    } finally {
+      dropCopies(copies);
+    }
+  };
 
   // Applied at once, as ever, unless something has to reach storage first and
   // has not yet, or an earlier flush is still waiting for that.
@@ -82,17 +211,22 @@ function applyQueue(): Promise<void> {
     : unsettledStoredFirst;
   let applied: Promise<void>;
   if (waitFor.length === 0) {
-    applied = Onyx.update(updates);
+    applied = apply();
   } else {
     const gate = Promise.all(waitFor);
     applyGate = gate;
     heldBackUpdates.push(updates);
+    const clearsBefore = clearCount;
     applied = gate.then(() => {
       if (applyGate === gate) {
         applyGate = undefined;
       }
       heldBackUpdates = heldBackUpdates.filter(batch => batch !== updates);
-      return Onyx.update(updates);
+      if (clearsBefore !== clearCount) {
+        dropCopies(copies);
+        return undefined;
+      }
+      return apply();
     });
   }
   if (storedAfter.length === 0) {
@@ -118,6 +252,19 @@ function flushQueue(): Promise<void> {
     });
   flushing = settled;
   return flushed;
+}
+
+/**
+ * Drops everything that waits to be applied, its copies included. For sign-out:
+ * it is the signed-out user's data.
+ */
+function clear(): void {
+  clearCount += 1;
+  dropCopies(queuedCopies);
+  queuedOnyxUpdates = [];
+  queuedCopies = [];
+  queuedStoredAfter = [];
+  heldBackUpdates = [];
 }
 
 /**
@@ -163,4 +310,6 @@ export {
   hasQueuedUpdate,
   hasUnappliedUpdates,
   whenFlushed,
+  clear,
+  restored,
 };

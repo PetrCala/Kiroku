@@ -16,6 +16,7 @@ jest.mock('react-native-onyx', () => ({
   __esModule: true,
   default: {
     connect: jest.fn(),
+    connectWithoutView: jest.fn(),
     disconnect: jest.fn(),
     update: jest.fn(() => Promise.resolve()),
     merge: jest.fn(() => Promise.resolve()),
