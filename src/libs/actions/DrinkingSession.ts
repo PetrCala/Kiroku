@@ -45,6 +45,7 @@ import {
   isSharedSessionsEnabled,
 } from '@libs/SharedSessionUtils';
 import * as SessionHistory from '@libs/SessionHistory';
+import {withPhotosOf} from '@libs/SessionRebase';
 import * as SessionWindow from '@libs/SessionWindow';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
@@ -220,7 +221,7 @@ function resendUnsyncedSessionWrites(): void {
         rebaseData: cachedSessionReplace(
           entry.userID,
           entry.sessionId,
-          entry.session,
+          session,
         ),
         successData: [
           {
@@ -336,17 +337,10 @@ function withCachedPhotos(
   sessionId: DrinkingSessionId,
   session: DrinkingSession,
 ): DrinkingSession {
-  const cached = userID ? cachedSessions?.[userID]?.[sessionId] : undefined;
-  if (!cached) {
-    return session;
-  }
-  const withPhotos: DrinkingSession = {...session};
-  if (cached.photos) {
-    withPhotos.photos = cached.photos;
-  } else {
-    delete withPhotos.photos;
-  }
-  return withPhotos;
+  return withPhotosOf(
+    userID ? cachedSessions?.[userID]?.[sessionId] : undefined,
+    session,
+  );
 }
 
 /**
@@ -1538,7 +1532,8 @@ async function saveDrinkingSessionData(
       ),
       // A read that lands before this write is acknowledged may carry the
       // server's copy from before it (still ongoing, say); the saved session
-      // goes back on top of it (Kiroku#1918).
+      // goes back on top of it (Kiroku#1918), with the photos as they are by
+      // then (`SessionRebase`).
       rebaseData: cachedSessionReplace(userID, sessionKey, sessionToPersist),
       // The ack lets a later snapshot that still shows this session as
       // ongoing be recognised as older than the finalize.

@@ -6,6 +6,7 @@ import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import Log from '@libs/Log';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import PusherUtils from '@libs/PusherUtils';
+import {getSessionRebaseUpdates} from '@libs/SessionRebase';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -257,6 +258,9 @@ function withSessionsBookkeeping(
  * puts their effect back before anything renders. A write that already reached
  * the server is harmless to re-apply: it states the same intent again.
  *
+ * A session's photos may have changed since the write was made, so what a write
+ * says about a session goes through `SessionRebase`.
+ *
  * Write responses don't need this. They wait in `QueuedOnyxUpdates` until the
  * queue is empty, so no write is pending when they are applied.
  */
@@ -273,7 +277,10 @@ function getPendingWriteRebaseUpdates(onyxData: OnyxUpdate[]): OnyxUpdate[] {
   }
   const touchedKeys = new Set<string>(onyxData.map(update => update.key));
   return pending.flatMap(request =>
-    (request.rebaseData ?? []).filter(update => touchedKeys.has(update.key)),
+    getSessionRebaseUpdates(
+      (request.rebaseData ?? []).filter(update => touchedKeys.has(update.key)),
+      onyxData,
+    ),
   );
 }
 
