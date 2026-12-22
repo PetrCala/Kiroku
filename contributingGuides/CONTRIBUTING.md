@@ -24,7 +24,7 @@ All code changes go through a pull request.
 5. These checks must pass before a merge:
    - ESLint
    - TypeScript
-   - Jest unit tests
+   - Unit tests
    - React Compiler compliance
 6. A maintainer reviews the pull request, may ask for changes, and merges it.
 
