@@ -61,14 +61,6 @@ Patches are named `<package>+<version>+<NNN>+<short-description>.patch` so `patc
 - **Upstream PR/issue**: 🛑 (no tracking issue filed; behavior reproduces against `react-native-calendars` 1.1304.1).
 - **Removable when**: upstream switches the cached stylesheet to recompute on theme change, or we migrate off this calendar library.
 
-## `react-native-modal`
-
-### `react-native-modal+13.0.1.patch`
-
-- **Reason**: Pre-existing patch on the modal library. _TODO: document specific behavior change._
-- **Upstream PR/issue**: 🛑
-- **Removable when**: documented behavior is fixed upstream.
-
 ## `react-native-reanimated`
 
 ### `react-native-reanimated+4.2.1+001+catch-all-exceptions-on-stoi.patch`

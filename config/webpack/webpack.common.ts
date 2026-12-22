@@ -36,7 +36,6 @@ const includeModules = [
   'react-native-tab-view',
   // Transitive dep of react-native-calendars that ships untranspiled JSX
   'react-native-swipe-gestures',
-  'react-native-modal',
   'react-native-animatable',
   'react-native-linear-gradient',
   '@gorhom/portal',
@@ -157,8 +156,8 @@ const getCommonConfiguration = ({
         process: {env: {}},
         // Define EXPO_OS for the web platform to silence the expo-modules-core warning
         'process.env.EXPO_OS': JSON.stringify('web'),
-        // react-native-config does not work on web; the `react-native-config` -> `react-web-config`
-        // alias reads the injected config object instead. See config/webpack/webpack.common.ts (#927).
+        // react-native-config does not work on web; its alias below points at a shim that
+        // reads this injected config object instead (#927).
         __REACT_WEB_CONFIG__: JSON.stringify(
           dotenv.config({path: file}).parsed,
         ),
@@ -257,7 +256,10 @@ const getCommonConfiguration = ({
     },
     resolve: {
       alias: {
-        'react-native-config': 'react-web-config',
+        'react-native-config$': path.resolve(
+          __dirname,
+          '../../src/libs/shims/ReactNativeConfigWeb.js',
+        ),
         'react-native$': 'react-native-web',
         // react-native-linear-gradient has no web build (it calls requireNativeComponent). Point it at a
         // local CSS-gradient shim so the login landing renders on web. A faithful impl is deferred to #930.
