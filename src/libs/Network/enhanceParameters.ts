@@ -21,9 +21,7 @@ Onyx.connect({
  * Does this command require an authToken?
  */
 function isAuthTokenRequired(command: string): boolean {
-  return !['Log', 'Authenticate', 'BeginSignIn', 'SetPassword'].includes(
-    command,
-  );
+  return !['Authenticate', 'BeginSignIn', 'SetPassword'].includes(command);
 }
 
 /**

@@ -1,10 +1,12 @@
+/* eslint-disable no-underscore-dangle -- `__DEV__` is React Native's global */
+
 import type LogType from '@libs/Log';
 
 /**
- * `Log`'s client callback is the only client sink this fork has, and a release
- * bundle deletes every `console.debug` in it. Which console method a line takes
- * is therefore the difference between an ad-hoc build that can be debugged and
- * one that logs nothing, so it is worth pinning down.
+ * The console is the only place `Log` writes to, and it does so on dev and
+ * ad-hoc builds only. A native release bundle also deletes every
+ * `console.debug`, so which console method a line takes is the difference
+ * between an ad-hoc build that can be debugged and one that logs nothing.
  */
 const mockIsInAdhoc = {value: false};
 
@@ -20,18 +22,14 @@ jest.mock('@src/CONFIG', () => ({
   ),
 }));
 
-jest.mock('@libs/actions/Console', () => ({
-  addLog: jest.fn(),
-  flushAllLogsOnAppLaunch: () => Promise.resolve(),
-}));
+type Build = 'dev' | 'adhoc' | 'release';
 
-const flushPromises = () =>
-  new Promise(resolve => {
-    process.nextTick(resolve);
-  });
+const globals = global as unknown as Record<'__DEV__', boolean>;
+const originalDev = globals.__DEV__;
 
-function loadLog(isInAdhoc: boolean): typeof LogType {
-  mockIsInAdhoc.value = isInAdhoc;
+function loadLog(build: Build): typeof LogType {
+  mockIsInAdhoc.value = build === 'adhoc';
+  globals.__DEV__ = build === 'dev';
   let log: typeof LogType | undefined;
   jest.isolateModules(() => {
     // eslint-disable-next-line global-require, @typescript-eslint/no-require-imports
@@ -43,8 +41,15 @@ function loadLog(isInAdhoc: boolean): typeof LogType {
   return log;
 }
 
-const messages = (spy: jest.SpyInstance): string[] =>
-  (spy.mock.calls as unknown[][]).map(call => String(call[0]));
+const levels = (spy: jest.SpyInstance): string[] =>
+  (spy.mock.calls as unknown[][]).map(call => String(call[0]).slice(0, 6));
+
+function logEveryLevel(Log: typeof LogType): void {
+  Log.info('routine startup chatter');
+  Log.hmmm('something mildly odd');
+  Log.warn('a warning worth reading in the field');
+  Log.alert('[BootSplash] something got stuck', {}, false);
+}
 
 describe('Log console sink', () => {
   let warnSpy: jest.SpyInstance;
@@ -56,57 +61,35 @@ describe('Log console sink', () => {
   });
 
   afterEach(() => {
+    globals.__DEV__ = originalDev;
     warnSpy.mockRestore();
     debugSpy.mockRestore();
   });
 
-  it('surfaces alerts through console.warn on an ad-hoc build', async () => {
-    const Log = loadLog(true);
+  // The web E2E reconnect specs read a `[Reconnect]` info line from the console.
+  it('prints every level on console.debug on a dev build', () => {
+    logEveryLevel(loadLog('dev'));
 
-    Log.alert('[BootSplash] something got stuck', {}, false);
-    await flushPromises();
-
-    expect(
-      messages(warnSpy).filter(message => message.startsWith('[alrt]')),
-    ).toHaveLength(1);
+    expect(levels(debugSpy)).toEqual(['[info]', '[hmmm]', '[warn]', '[alrt]']);
+    expect(levels(warnSpy)).toEqual([]);
   });
 
-  it('surfaces warns too', async () => {
-    const Log = loadLog(true);
+  it('surfaces warns and alerts through console.warn on an ad-hoc build, and leaves the chatty levels on console.debug', () => {
+    logEveryLevel(loadLog('adhoc'));
 
-    Log.warn('a warning worth reading in the field');
-    await flushPromises();
-
-    expect(
-      messages(warnSpy).filter(message => message.startsWith('[warn]')),
-    ).toHaveLength(1);
+    expect(levels(warnSpy)).toEqual(['[warn]', '[alrt]']);
+    expect(levels(debugSpy)).toEqual(['[info]', '[hmmm]']);
   });
 
-  it('leaves the chatty levels on console.debug, so an ad-hoc log still reads like production', async () => {
-    const Log = loadLog(true);
+  it('prints nothing on any other build, and does not serialize the parameters', () => {
+    const toJSON = jest.fn();
+    const Log = loadLog('release');
 
-    Log.info('routine startup chatter');
-    Log.hmmm('something mildly odd');
-    await flushPromises();
+    logEveryLevel(Log);
+    Log.info('a line with a payload', false, {payload: {toJSON}});
 
-    expect(messages(warnSpy)).toHaveLength(0);
-    expect(
-      messages(debugSpy).some(message => message.startsWith('[info]')),
-    ).toBe(true);
-    expect(
-      messages(debugSpy).some(message => message.startsWith('[hmmm]')),
-    ).toBe(true);
-  });
-
-  it('changes nothing off an ad-hoc build, where a release bundle strips the line', async () => {
-    const Log = loadLog(false);
-
-    Log.alert('[BootSplash] something got stuck', {}, false);
-    await flushPromises();
-
-    expect(messages(warnSpy)).toHaveLength(0);
-    expect(
-      messages(debugSpy).filter(message => message.startsWith('[alrt]')),
-    ).toHaveLength(1);
+    expect(levels(debugSpy)).toEqual([]);
+    expect(levels(warnSpy)).toEqual([]);
+    expect(toJSON).not.toHaveBeenCalled();
   });
 });
