@@ -1116,12 +1116,14 @@ export default {
     prompt: 'Co se stalo? Prosím podrobně popište vzniklou chybu níže.',
     describeBug: 'Popište chybu zde',
     submit: 'Odeslat hlášení',
+    sent: 'Hlášení chyby bylo odesláno!',
   },
   feedbackScreen: {
     title: 'Zpětná vazba',
     prompt: 'Co byste chtěli, abychom zlepšili?',
     enterFeedback: 'Zadejte svou zpětnou vazbu zde',
     submit: 'Odeslat zpětnou vazbu',
+    sent: 'Zpětná vazba odeslána!',
   },
   accountSuspendedScreen: {
     title: 'Účet pozastaven',

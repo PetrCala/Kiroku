@@ -1082,12 +1082,14 @@ export default {
     prompt: 'What happened? Please describe the bug in detail.',
     describeBug: 'Describe the bug here',
     submit: 'Submit bug report',
+    sent: 'Bug report sent!',
   },
   feedbackScreen: {
     title: 'Feedback',
     prompt: 'What would you like us to improve?',
     enterFeedback: 'Enter your feedback here',
     submit: 'Submit feedback',
+    sent: 'Feedback sent!',
   },
   accountSuspendedScreen: {
     title: 'Account suspended',
