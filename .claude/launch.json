@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "web"],
       "port": 8082
+    },
+    {
+      "name": "web-static",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "web:static"],
+      "port": 8082
     }
   ]
 }
