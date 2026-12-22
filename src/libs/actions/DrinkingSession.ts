@@ -1308,12 +1308,11 @@ function cachedSessionApplier(
 
 /** Applier for a whole shared session. */
 function sharedSessionApplier(sessionId: DrinkingSessionId): PatchApplier {
-  return patch =>
-    ({
-      onyxMethod: Onyx.METHOD.MERGE,
-      key: `${ONYXKEYS.COLLECTION.SHARED_SESSION}${sessionId}`,
-      value: patch,
-    }) as OnyxUpdate;
+  return patch => ({
+    onyxMethod: Onyx.METHOD.MERGE,
+    key: `${ONYXKEYS.COLLECTION.SHARED_SESSION}${sessionId}`,
+    value: patch,
+  });
 }
 
 /** The ops whose patch is the same in the shared session as in a copy of it. */

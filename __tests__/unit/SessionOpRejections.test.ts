@@ -67,7 +67,7 @@ function request(
     data: {sessionId: SESSION_ID, opId: 'op1', type, payload: {name: 'New'}},
     failureData: failure,
     rebaseData: wrote,
-  } as unknown as OnyxRequest;
+  };
 }
 
 function refusal(status: number, data?: Record<string, unknown>): HttpsError {
@@ -261,7 +261,7 @@ describe('buildRollbackUpdates', () => {
     const restore = {
       onyxMethod: Onyx.METHOD.SET,
       key: ONYXKEYS.ONGOING_SESSION_DATA,
-      value: {id: SESSION_ID} as DrinkingSession,
+      value: {id: SESSION_ID},
     } as OnyxUpdate;
     const deleteCopy = request(OP.DELETE_COPY, {failure: [restore]});
     expect(

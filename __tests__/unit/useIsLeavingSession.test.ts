@@ -10,7 +10,7 @@ import useIsLeavingSession, {
   useIsLeavingLiveSession,
 } from '@hooks/useIsLeavingSession';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {DrinkingSession, SharedSession} from '@src/types/onyx';
+import type {SharedSession} from '@src/types/onyx';
 
 jest.mock('@context/global/FirebaseContext', () => ({
   useFirebase: () => ({auth: {currentUser: {uid: 'me'}}}),
@@ -35,7 +35,7 @@ beforeEach(async () => {
     await Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, {
       id: 's1',
       ongoing: true,
-    } as DrinkingSession);
+    });
   });
 });
 
@@ -66,7 +66,7 @@ it("doesn't hide another session that is live meanwhile", async () => {
     await Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, {
       id: 's2',
       ongoing: true,
-    } as DrinkingSession);
+    });
   });
   expect(renderHook(() => useIsLeavingLiveSession()).result.current).toBe(
     false,

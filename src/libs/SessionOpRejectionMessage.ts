@@ -43,6 +43,9 @@ function getSessionOpRejectionMessage(
       return translate('sharedSessionOps.rejected.sessionEnded');
     case CODE.BAD_TARGET:
       return translate('sharedSessionOps.rejected.badTarget');
+    // Never an op's own refusal, or a refusal that gave no reason.
+    case CODE.LEAVE_CURRENT_REQUIRED:
+    case undefined:
     default:
       return translate('sharedSessionOps.rejected.generic');
   }

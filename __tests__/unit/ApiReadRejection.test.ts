@@ -61,7 +61,12 @@ jest.mock('@libs/Request', () => ({
 jest.mock('@libs/Network/SequentialQueue', () => ({
   waitForIdle: jest.fn(() => Promise.resolve()),
   push: jest.fn(() => Promise.resolve()),
+  setRollbackData: jest.fn(),
 }));
+
+// The API layer hands it to the queue at load, and it reads what the device
+// holds of the sessions; no session op is rolled back here.
+jest.mock('@libs/SessionOpRejections', () => ({getRollbackUpdates: jest.fn()}));
 
 jest.mock('@libs/Network/NetworkStore', () => ({
   isOffline: jest.fn(() => false),

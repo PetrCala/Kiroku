@@ -357,6 +357,7 @@ describe('navigateToJoinedSession', () => {
   // The module's own connection, made when it was loaded: what it is handed is
   // what this device holds of the shared sessions.
   const connection = [
+    // eslint-disable-next-line rulesdir/no-onyx-connect, rulesdir/prefer-onyx-connect-in-libs -- reads the mock's calls, connects nothing
     ...jest.mocked(Onyx.connect).mock.calls,
     ...mockedConnect.mock.calls,
   ].find(([{key}]) => key === ONYXKEYS.COLLECTION.SHARED_SESSION);

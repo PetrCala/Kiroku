@@ -1,8 +1,17 @@
+import {useCallback} from 'react';
 import {useOnyx} from 'react-native-onyx';
+import type {OnyxEntry} from 'react-native-onyx';
 import {useFirebase} from '@context/global/FirebaseContext';
 import {isPendingRemoval} from '@libs/SharedSessionRights';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {DrinkingSessionId} from '@src/types/onyx';
+import type {
+  DrinkingSession,
+  DrinkingSessionId,
+  SharedSession,
+} from '@src/types/onyx';
+
+const liveSessionIdSelector = (session: OnyxEntry<DrinkingSession>) =>
+  session?.ongoing ? session.id : undefined;
 
 /**
  * Whether the user is on their way out of a shared session: they left it on
@@ -17,13 +26,17 @@ function useIsLeavingSession(
 ): boolean {
   const {auth} = useFirebase();
   const uid = auth.currentUser?.uid;
+  const isLeavingSelector = useCallback(
+    (shared: OnyxEntry<SharedSession>) => isPendingRemoval(shared, uid),
+    [uid],
+  );
   const [isLeaving = false] = useOnyx(
     // An id no session has, for when there is no session to ask about.
     `${ONYXKEYS.COLLECTION.SHARED_SESSION}${sessionId ?? 'none'}`,
     {
       allowDynamicKey: true,
       canBeMissing: true,
-      selector: shared => isPendingRemoval(shared, uid),
+      selector: isLeavingSelector,
     },
     [uid],
   );
@@ -34,7 +47,7 @@ function useIsLeavingSession(
 function useIsLeavingLiveSession(): boolean {
   const [liveSessionID] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA, {
     canBeMissing: true,
-    selector: session => (session?.ongoing ? session.id : undefined),
+    selector: liveSessionIdSelector,
   });
   return useIsLeavingSession(liveSessionID);
 }

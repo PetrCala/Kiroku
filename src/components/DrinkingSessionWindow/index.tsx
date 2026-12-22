@@ -142,6 +142,7 @@ function DrinkingSessionWindow({
     : translate('common.delete');
 
   const isFocused = useIsFocused();
+  const canShowRejection = isFocused && !removedDrink;
   // Set once this window is on its way out: by its own save or discard, which
   // empty the buffer and then navigate themselves, or by the leave below.
   const isLeavingRef = useRef(false);
@@ -407,11 +408,11 @@ function DrinkingSessionWindow({
           }
         />
         <SessionTabs activeTab={activeTab} onTabPress={setActiveTab} />
-        {isShared && !!sharedSession && (
+        {!!sharedSession && (
           <SessionOpRejectionToast
             sessionId={sessionId}
             sharedSession={sharedSession}
-            isVisible={isFocused && !removedDrink}
+            isVisible={canShowRejection}
           />
         )}
         {/* A swipe left goes from Add to Details and a swipe right comes
