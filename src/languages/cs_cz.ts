@@ -1843,6 +1843,8 @@ export default {
     email: 'E-mail',
     existingAccount: 'Už máte účet?',
     noAccount: 'Ještě nemáte účet?',
+    googleSignInUnavailable:
+      'Přihlášení přes Google se nenačetlo. Zkontrolujte připojení nebo blokování reklam a obnovte stránku.',
   },
   password: {
     currentPassword: 'Aktuální heslo',
@@ -2093,6 +2095,11 @@ export default {
         title: 'Nelze odpojit',
         message:
           'Nelze odpojit poslední způsob přihlášení, jinak byste ztratili přístup k účtu. Nejprve přidejte jiný způsob.',
+      },
+      providerLinkFailed: {
+        title: 'Účet se nepropojil',
+        message:
+          'Přihlášení proběhlo, ale účet Apple nebo Google se nepodařilo propojit. Chcete-li to zkusit znovu, odhlaste se a přihlaste se přes něj.',
       },
     },
     database: {

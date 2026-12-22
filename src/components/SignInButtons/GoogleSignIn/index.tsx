@@ -1,6 +1,7 @@
-import React, {useCallback, useEffect, useRef} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {View} from 'react-native';
 import {GoogleAuthProvider} from 'firebase/auth';
+import DotIndicatorMessage from '@components/DotIndicatorMessage';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import Text from '@components/Text';
@@ -42,6 +43,9 @@ const DEFAULT_BUTTON_WIDTH = 320;
  *
  * The credential handler mirrors the upstream Expensify web implementation; only
  * the button presentation is Kiroku-specific.
+ *
+ * Without Google's script (blocked, or no connection) there is nothing to
+ * click, so the button is dimmed and says why.
  */
 function GoogleSignIn({
   onPress = () => {},
@@ -51,6 +55,7 @@ function GoogleSignIn({
   const {translate} = useLocalize();
   const styles = useThemeStyles();
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [isUnavailable, setIsUnavailable] = useState(false);
 
   const signIn = useCallback(
     async (idToken: string) => {
@@ -162,49 +167,71 @@ function GoogleSignIn({
     script.src = GSI_SCRIPT_SRC;
     script.async = true;
     script.defer = true;
-    script.addEventListener('load', renderGoogleButton);
+    const onLoad = () => {
+      // A blocker can answer with an empty script, which loads all the same.
+      if (!window.google) {
+        setIsUnavailable(true);
+        return;
+      }
+      renderGoogleButton();
+    };
+    const onFail = () => setIsUnavailable(true);
+    script.addEventListener('load', onLoad);
+    script.addEventListener('error', onFail);
     document.body.appendChild(script);
 
     return () => {
-      script.removeEventListener('load', renderGoogleButton);
+      script.removeEventListener('load', onLoad);
+      script.removeEventListener('error', onFail);
     };
   }, []);
 
   return (
-    <View
-      style={[
-        styles.signInProviderButton,
-        styles.googleSignInButton,
-        // Anchor the invisible GIS overlay and clip it to the button's radius.
-        {position: 'relative', overflow: 'hidden'},
-      ]}>
-      {/* Visual layer — clicks pass through to the GIS button beneath. */}
-      <View style={styles.signInProviderButtonContent} pointerEvents="none">
-        <Icon src={KirokuIcons.GoogleG} width={16} height={16} />
-        <Text
-          style={[
-            styles.signInProviderButtonLabel,
-            styles.googleSignInButtonLabel,
-          ]}>
-          {translate('common.signInWithGoogle')}
-        </Text>
+    <View style={styles.gap2}>
+      <View
+        aria-disabled={isUnavailable}
+        style={[
+          styles.signInProviderButton,
+          styles.googleSignInButton,
+          isUnavailable && styles.buttonOpacityDisabled,
+          // Anchor the invisible GIS overlay and clip it to the button's radius.
+          {position: 'relative', overflow: 'hidden'},
+        ]}>
+        {/* Visual layer: clicks pass through to the GIS button beneath. */}
+        <View style={styles.signInProviderButtonContent} pointerEvents="none">
+          <Icon src={KirokuIcons.GoogleG} width={16} height={16} />
+          <Text
+            style={[
+              styles.signInProviderButtonLabel,
+              styles.googleSignInButtonLabel,
+            ]}>
+            {translate('common.signInWithGoogle')}
+          </Text>
+        </View>
+        {/* Invisible GIS button that actually issues the credential on click. */}
+        <div
+          ref={containerRef}
+          aria-hidden
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: 0,
+          }}
+        />
       </View>
-      {/* Invisible GIS button that actually issues the credential on click. */}
-      <div
-        ref={containerRef}
-        aria-hidden
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          opacity: 0,
-        }}
-      />
+      {!!isUnavailable && (
+        <DotIndicatorMessage
+          type="error"
+          // eslint-disable-next-line @typescript-eslint/naming-convention
+          messages={{0: translate('login.googleSignInUnavailable')}}
+        />
+      )}
     </View>
   );
 }

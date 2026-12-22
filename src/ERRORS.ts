@@ -39,6 +39,7 @@ const ERRORS = {
     CREDENTIAL_ALREADY_IN_USE: 'auth/credential-already-in-use',
     NO_SUCH_PROVIDER: 'auth/no-such-provider',
     LAST_PROVIDER: 'auth/last-provider',
+    PROVIDER_LINK_FAILED: 'auth/provider-link-failed',
   },
   DATABASE: {
     DATA_FETCH_FAILED: 'database/data-fetch-failed',

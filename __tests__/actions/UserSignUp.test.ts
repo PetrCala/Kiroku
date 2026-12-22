@@ -13,11 +13,13 @@ import {
 } from 'firebase/auth';
 import type {Auth, User} from 'firebase/auth';
 import Onyx from 'react-native-onyx';
+import showAlert from '@components/Alert';
 import * as API from '@libs/API';
 import {WRITE_COMMANDS} from '@libs/API/types';
 import Log from '@libs/Log';
 import ERRORS from '@src/ERRORS';
 import ONYXKEYS from '@src/ONYXKEYS';
+import * as Session from '@userActions/Session';
 import * as UserActions from '@userActions/User';
 
 /**
@@ -50,7 +52,11 @@ jest.mock('@libs/Firebase/FirebaseApp', () => ({
 // User.ts pulls native-only modules (apple-auth via OAuthCredential) that jest
 // can't transform; stub them so importing the action under test doesn't load them.
 jest.mock('@libs/OAuthCredential', () => ({getOAuthCredential: jest.fn()}));
-jest.mock('@userActions/Session', () => ({clearSignInData: jest.fn()}));
+jest.mock('@userActions/Session', () => ({
+  clearSignInData: jest.fn(),
+  signOut: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('@components/Alert', () => ({__esModule: true, default: jest.fn()}));
 
 // Log schedules a periodic flush timer at import that fires after teardown.
 jest.mock('@libs/Log', () => ({
@@ -224,6 +230,39 @@ describe('signUp verification email', () => {
     expect(markerWrites()).toEqual([null, null]);
     expect(sentTimestampWrites()).toHaveLength(1);
     expect(mockedAlert).not.toHaveBeenCalled();
+  });
+});
+
+describe('signUp when provisioning fails', () => {
+  beforeEach(() => {
+    mockedRequest.mockImplementation(command =>
+      command === WRITE_COMMANDS.PROVISION_USER
+        ? Promise.reject(new Error('Server error'))
+        : Promise.resolve({}),
+    );
+  });
+
+  it('deletes the new user and says so', async () => {
+    await expect(
+      UserActions.signUp(fakeAuth, 'jane@example.com', 'hunter22'),
+    ).rejects.toThrow(ERRORS.DATABASE.USER_CREATION_FAILED);
+
+    expect(newUser.delete).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(showAlert)).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(Session.signOut)).not.toHaveBeenCalled();
+  });
+
+  it('signs the new user out when it cannot be deleted', async () => {
+    jest
+      .mocked(newUser.delete)
+      .mockRejectedValueOnce(new Error('requires recent login'));
+
+    await expect(
+      UserActions.signUp(fakeAuth, 'jane@example.com', 'hunter22'),
+    ).rejects.toThrow(ERRORS.DATABASE.USER_CREATION_FAILED);
+
+    expect(jest.mocked(Session.signOut)).toHaveBeenCalledWith(fakeAuth);
+    expect(jest.mocked(showAlert)).toHaveBeenCalledTimes(1);
   });
 });
 

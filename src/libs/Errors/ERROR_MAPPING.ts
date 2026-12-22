@@ -35,6 +35,7 @@ const ERROR_MAPPING: ErrorMapping = {
   [ERRORS.AUTH.CREDENTIAL_ALREADY_IN_USE]: 'errors.auth.credentialAlreadyInUse',
   [ERRORS.AUTH.NO_SUCH_PROVIDER]: 'errors.auth.noSuchProvider',
   [ERRORS.AUTH.LAST_PROVIDER]: 'errors.auth.lastProvider',
+  [ERRORS.AUTH.PROVIDER_LINK_FAILED]: 'errors.auth.providerLinkFailed',
   [ERRORS.DATABASE.DATA_FETCH_FAILED]: 'errors.database.dataFetchFailed',
   [ERRORS.DATABASE.OUTDATED_APP_VERSION]: 'errors.database.outdatedAppVersion',
   [ERRORS.DATABASE.SEARCH_FAILED]: 'errors.database.searchFailed',

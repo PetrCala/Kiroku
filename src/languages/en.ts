@@ -1852,6 +1852,8 @@ export default {
     email: 'Email',
     existingAccount: 'Already have an account?',
     noAccount: 'Don’t have an account yet?',
+    googleSignInUnavailable:
+      "Google sign-in didn't load. Check your connection or ad blocker, then reload the page.",
   },
   password: {
     currentPassword: 'Current password',
@@ -2108,6 +2110,11 @@ export default {
         title: "Can't Remove",
         message:
           "You can't disconnect your last sign-in method, or you'd be locked out. Connect another method first.",
+      },
+      providerLinkFailed: {
+        title: 'Account Not Connected',
+        message:
+          "You're signed in, but your Apple or Google account couldn't be connected. To try again, sign out and sign in with it.",
       },
     },
     database: {

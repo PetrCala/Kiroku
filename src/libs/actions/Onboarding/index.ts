@@ -16,9 +16,6 @@ import ROUTES from '@src/ROUTES';
  * `API.write` calls (#778). Authority is server-side (the caller's Firebase ID
  * token), so the uid is used only for the optimistic Onyx update, which mirrors
  * each server route's `onyxData` to keep the inline/pushed response idempotent.
- *
- * `setDisplayName` still wraps {@link setUsername}, which has no server endpoint
- * yet and remains a direct Firebase write — a separate chip cuts it over.
  */
 
 function getCurrentUserID(): string | undefined {
@@ -116,8 +113,7 @@ function acceptTerms(onboardingPath?: string): void {
  * records the onboarding resume path via kiroku-api so the flow resumes where
  * it left off.
  *
- * `setUsername` is fire-and-forget (optimistic API write), so it is not
- * awaited; only the resume-path write is awaited here.
+ * @throws when there's no user, or when the server refuses the name
  */
 async function setDisplayName(
   user: User | null,
@@ -127,7 +123,7 @@ async function setDisplayName(
     throw new Error(Localize.translateLocal('common.error.userNull'));
   }
 
-  setUsername(user, newDisplayName);
+  await setUsername(user, newDisplayName);
 
   writeLastVisitedPath(ROUTES.ONBOARDING_DISPLAY_NAME, user.uid);
 }

@@ -14,6 +14,7 @@ import {
   GoogleAuthProvider,
   OAuthProvider,
   createUserWithEmailAndPassword,
+  getAdditionalUserInfo,
   linkWithCredential,
   reauthenticateWithCredential,
   sendEmailVerification,
@@ -48,6 +49,7 @@ import * as Pusher from '@libs/Pusher/pusher';
 import * as OnyxUpdates from '@userActions/OnyxUpdates';
 import {fetchUserProfiles} from '@userActions/Profile';
 import {PALETTES} from '@libs/SessionColorPalettes';
+import * as ErrorUtils from '@libs/ErrorUtils';
 import Log from '@libs/Log';
 import ERRORS from '@src/ERRORS';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
@@ -464,19 +466,28 @@ async function setAppUpdateDismissed(timestamp: Timestamp): Promise<void> {
  * `profile.display_name`, rebuilds the `nickname_to_id` search index from the
  * name currently stored (so renames never leave stale tokens), and flips
  * `profile.username_chosen` in the SAME update so the routing gate can never
- * observe an inconsistent state. The optimistic Onyx update mirrors the
- * server's `onyxData`. The Firebase Auth profile is kept in sync separately
+ * observe an inconsistent state. The Onyx update mirrors the server's
+ * `onyxData`. The Firebase Auth profile is kept in sync separately
  * (best-effort); it is not RTDB state.
+ *
+ * The request is awaited, because the queue never says that the server turned
+ * a write down and the username screen has to. Any other failure (offline, a
+ * server error) leaves the write in the queue, so it doesn't hold up
+ * onboarding.
  *
  * @param user User choosing the username
  * @param newUsername The chosen username (also stored as the display name)
+ * @throws when the server refuses the name
  */
-function setUsername(user: User | null, newUsername: string): void {
+async function setUsername(
+  user: User | null,
+  newUsername: string,
+): Promise<void> {
   if (!user) {
     return;
   }
   const trimmed = newUsername.trim();
-  const optimisticData: OnyxUpdate[] = [
+  const usernameData: OnyxUpdate[] = [
     {
       onyxMethod: Onyx.METHOD.MERGE,
       key: ONYXKEYS.USER_DATA_LIST,
@@ -487,10 +498,51 @@ function setUsername(user: User | null, newUsername: string): void {
       },
     },
   ];
-  API.write(WRITE_COMMANDS.SET_USERNAME, {username: trimmed}, {optimisticData});
+  try {
+    // eslint-disable-next-line rulesdir/no-api-side-effects-method
+    await API.makeRequestWithSideEffects(
+      WRITE_COMMANDS.SET_USERNAME,
+      {username: trimmed},
+      {successData: usernameData},
+    );
+  } catch (error) {
+    // `400` is how the route says no to the name itself.
+    if (
+      error instanceof HttpsError &&
+      error.status === String(CONST.HTTP_STATUS.BAD_REQUEST)
+    ) {
+      throw error;
+    }
+    // eslint-disable-next-line rulesdir/no-multiple-api-calls -- the same write, queued because the direct request didn't get through
+    API.write(
+      WRITE_COMMANDS.SET_USERNAME,
+      {username: trimmed},
+      {optimisticData: usernameData},
+    );
+  }
   updateProfile(user, {displayName: trimmed}).catch(() => {
     // Auth profile sync is best-effort; the server write is authoritative.
   });
+}
+
+/**
+ * Undo a sign-up whose account got no record: delete the Firebase user it had
+ * just created, so the next attempt starts over, or at least sign it out. The
+ * alert is raised from here because signing in already swapped out the screen
+ * that asked, which leaves it nowhere to show an error.
+ */
+async function rollBackNewUser(
+  auth: Auth,
+  newUser: User,
+  cause: unknown,
+): Promise<void> {
+  await newUser.delete().catch(async deleteError => {
+    Log.alert('[signUp] failed to roll back Firebase Auth user', {
+      error: deleteError,
+    });
+    await Session.signOut(auth);
+  });
+  ErrorUtils.raiseAppError(ERRORS.DATABASE.USER_CREATION_FAILED, cause);
 }
 
 /**
@@ -501,7 +553,12 @@ function setUsername(user: User | null, newUsername: string): void {
  * is the authority. `provisionUser` creates a brand-new account; a returning
  * account is refused with `409` (the route is 409-guarded so a replay can never
  * clobber an established record), which we treat as "already provisioned" and
- * swallow. Any other failure propagates so the caller can surface it.
+ * swallow.
+ *
+ * Any other failure depends on who signed in. A user that this sign-in created
+ * has no record and can't use the app, so it is rolled back and said. An
+ * existing user stays signed in: every sign-in provisions, so failing theirs
+ * here would lock them out for as long as provisioning fails.
  *
  * @param auth The Firebase authentication object
  * @param credential The OAuth credential (OAuthProvider or GoogleAuthProvider)
@@ -530,6 +587,7 @@ async function signInWithOAuth(
   // user. `openApp` re-hydrates the authoritative record below; until it
   // succeeds, `USER_DATA_HYDRATED` keeps the gate shut.
   Onyx.merge(ONYXKEYS.USER_DATA_LIST, {[user.uid]: null});
+  let isNewRecord = false;
   try {
     // Speculative: optimistic Onyx defaults are intentionally NOT applied (see
     // `provisionUser`) because a returning user reaches this on every sign-in
@@ -548,16 +606,8 @@ async function signInWithOAuth(
     // creation signal — the server's own `jsonCode === 200` envelope — before
     // seeding, and treat anything else as "already provisioned".
     const jsonCode = (response as Response | undefined)?.jsonCode;
-    if (jsonCode === 200) {
-      // Seed the default user data into Onyx now that the `200` has confirmed a
-      // genuinely new account, mirroring the synchronous optimistic write the
-      // email/password signup already does. The post-auth OnboardingGuard reads
-      // the user's record to route a brand-new account into onboarding; seeding
-      // here makes that record available locally rather than depending solely on
-      // the server's `onyxData` echo racing `openApp`.
-      await Onyx.update(getNewUserOnyxData(user.uid, profileData));
-      await updateProfile(user, {displayName: name});
-    } else {
+    isNewRecord = jsonCode === 200;
+    if (!isNewRecord) {
       // Any non-200 resolution is treated as "already provisioned": a returning
       // user whose record must NOT be shadowed with new-account defaults. This is
       // intentionally defensive — a `409` normally rejects into the catch below,
@@ -573,16 +623,32 @@ async function signInWithOAuth(
     }
   } catch (error) {
     // `409 Conflict` = the account already exists (returning user). That is the
-    // expected replay outcome — proceed to sign-in. Everything else is a real
-    // provisioning failure and must propagate.
-    if (
-      !(error instanceof HttpsError) ||
-      error.status !== String(CONST.HTTP_STATUS.CONFLICT)
-    ) {
-      throw error;
+    // expected replay outcome: no seed runs and we fall through to sign-in.
+    const isAlreadyProvisioned =
+      error instanceof HttpsError &&
+      error.status === String(CONST.HTTP_STATUS.CONFLICT);
+    if (!isAlreadyProvisioned) {
+      if (getAdditionalUserInfo(userCredential)?.isNewUser) {
+        await rollBackNewUser(auth, user, error);
+        throw new Error(ERRORS.DATABASE.USER_CREATION_FAILED);
+      }
+      Log.alert('[signInWithOAuth] provisioning failed for an existing user', {
+        error,
+      });
     }
-    // A `409 Conflict` is the expected returning-user replay outcome: the
-    // account already exists, so no seed runs and we fall through to sign-in.
+  }
+  if (isNewRecord) {
+    // Seed the default user data into Onyx now that the `200` has confirmed a
+    // genuinely new account, mirroring the synchronous optimistic write the
+    // email/password signup already does. The post-auth OnboardingGuard reads
+    // the user's record to route a brand-new account into onboarding; seeding
+    // here makes that record available locally rather than depending solely on
+    // the server's `onyxData` echo racing `openApp`.
+    await Onyx.update(getNewUserOnyxData(user.uid, profileData));
+    await updateProfile(user, {displayName: name}).catch(error => {
+      // The record holds the name; the Auth profile copy is best-effort.
+      Log.alert('[signInWithOAuth] failed to set the display name', {error});
+    });
   }
   Session.clearSignInData();
   // Post-auth routing is owned by OnboardingGuard. Navigating here would
@@ -634,8 +700,8 @@ function clearPendingOAuthCredential(): void {
  *
  * - Wrong password → throws Firebase's wrong-password error; the caller should
  *   keep the pending credential stash so the user can retry.
- * - linkWithCredential failure → clears the stash and re-throws; the user must
- *   re-OAuth because the token is likely stale.
+ * - linkWithCredential failure → clears the stash, raises an alert and
+ *   re-throws; the user must re-OAuth because the token is likely stale.
  */
 async function linkPendingOAuthCredential(
   auth: Auth,
@@ -661,6 +727,9 @@ async function linkPendingOAuthCredential(
   } catch (linkError) {
     // Stale/invalid token — drop the stash; the user must re-OAuth.
     clearPendingOAuthCredential();
+    // The password sign-in above already swapped out the screen, link modal
+    // and all, so the modal has nowhere left to show this.
+    ErrorUtils.raiseAppError(ERRORS.AUTH.PROVIDER_LINK_FAILED, linkError);
     throw linkError;
   }
 
@@ -862,14 +931,9 @@ async function signUp(
   } catch (error) {
     // Provisioning is atomic + 409-guarded server-side, so a failure leaves no
     // partial RTDB graph to clean up — only the just-created Firebase Auth user
-    // needs rolling back, which frees the claimed email for a retry. The delete
-    // is best-effort; surface the canonical creation-failed error regardless.
-    await newUser.delete().catch(deleteError => {
-      Log.alert('[signUp] failed to roll back Firebase Auth user', {
-        error: deleteError,
-      });
-    });
-    throw new Error('database/user-creation-failed');
+    // needs rolling back, which frees the claimed email for a retry.
+    await rollBackNewUser(auth, newUser, error);
+    throw new Error(ERRORS.DATABASE.USER_CREATION_FAILED);
   }
 }
 

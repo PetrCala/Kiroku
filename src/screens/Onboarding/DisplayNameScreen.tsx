@@ -13,6 +13,7 @@ import {useFirebase} from '@context/global/FirebaseContext';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import * as ErrorUtils from '@libs/ErrorUtils';
+import Log from '@libs/Log';
 import type {OnboardingModalNavigatorParamList} from '@libs/Navigation/types';
 import * as ValidationUtils from '@libs/ValidationUtils';
 import * as Onboarding from '@userActions/Onboarding';
@@ -37,6 +38,8 @@ function DisplayNameScreen({}: DisplayNameScreenProps) {
   const currentDisplayName = userData?.profile?.display_name ?? '';
   const [isSaving, setIsSaving] = useState(false);
   const [serverErrorMessage, setServerErrorMessage] = useState('');
+  // The spinner replaces the form, so what was typed is kept here to come back.
+  const [submittedUsername, setSubmittedUsername] = useState<string>();
 
   const onSubmit = (
     values: FormOnyxValues<typeof ONYXKEYS.FORMS.PICK_USERNAME_FORM>,
@@ -46,15 +49,14 @@ function DisplayNameScreen({}: DisplayNameScreenProps) {
         return;
       }
       setIsSaving(true);
+      setSubmittedUsername(values.username);
       try {
         await Onboarding.setDisplayName(auth.currentUser, values.username);
         await Onboarding.completeOnboarding();
         Onboarding.navigateAfterOnboarding();
       } catch (error) {
-        const appError = ErrorUtils.getAppError(undefined, error);
-        setServerErrorMessage(
-          appError.message || translate('pickUsernameScreen.error.generic'),
-        );
+        Log.warn('[DisplayNameScreen] could not save the username', {error});
+        setServerErrorMessage(translate('pickUsernameScreen.error.generic'));
       } finally {
         setIsSaving(false);
       }
@@ -112,7 +114,7 @@ function DisplayNameScreen({}: DisplayNameScreenProps) {
               label={translate('common.username')}
               aria-label={translate('common.username')}
               role={CONST.ROLE.PRESENTATION}
-              defaultValue={currentDisplayName}
+              defaultValue={submittedUsername ?? currentDisplayName}
               spellCheck={false}
               autoCapitalize="none"
               autoCorrect={false}
