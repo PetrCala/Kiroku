@@ -37,15 +37,13 @@ jest.mock('@components/Icon', () => ({
 }));
 jest.mock('@components/ProfileImage', () => {
   const {useEffect} = jest.requireActual<typeof React>('react');
-  return {
-    __esModule: true,
-    default: () => {
-      useEffect(() => {
-        mockPhotoMounted();
-      }, []);
-      return null;
-    },
-  };
+  function MockProfileImage() {
+    useEffect(() => {
+      mockPhotoMounted();
+    }, []);
+    return null;
+  }
+  return {__esModule: true, default: MockProfileImage};
 });
 
 const PLACES: SessionMemberAvatarPlace[] = [
