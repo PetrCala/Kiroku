@@ -105,19 +105,12 @@ const UNTRANSLATED_ALLOWLIST = new Set<string>([
   'common.apple',
   'connectedAccounts.providers.google',
   'connectedAccounts.providers.apple',
-  'supporter.tierName',
   'supporter.badgeAccessibilityLabel',
   'premiumFeatures.plusBadge',
-  'bottomTabBar.menu',
   'onboarding.title',
   // Format / placeholder strings
-  'common.dateFormat',
-  'common.phoneNumberPlaceholder',
   'colorPaletteScreen.hex.placeholder',
   // Universal abbreviations (time, version, range)
-  'common.am',
-  'common.pm',
-  'common.na',
   'timePeriods.abbreviated.second',
   'timePeriods.abbreviated.minute',
   'timePeriods.abbreviated.hour',
@@ -129,7 +122,6 @@ const UNTRANSLATED_ALLOWLIST = new Set<string>([
   'testTools.override.auto',
   // Correct Czech happens to be identical to the English word
   'common.ok',
-  'common.role',
   'statistics.tabs.trends.weeklyTrend.legend.trend',
   'errors.auth.networkRequestFailed.title',
   // "Blackout" kept as a loanword in Czech (casual register, used as a

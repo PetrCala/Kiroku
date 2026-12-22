@@ -72,10 +72,6 @@ type SessionStartedAtParams = {
   time: string;
 };
 
-type DrinkingSessionsParams = {
-  sessionsCount: number;
-};
-
 type ForgotPasswordSuccessParams = {
   email: string;
 };
@@ -242,10 +238,6 @@ type VerifyEmailScreenEmailParmas = {
   email: string;
 };
 
-type SupporterPurchaseCtaParams = {
-  price: string;
-};
-
 type SupporterPriceParams = {
   price: string;
 };
@@ -296,7 +288,6 @@ export type {
   HoursAgoParams,
   MinutesAgoParams,
   SessionStartedAtParams,
-  DrinkingSessionsParams,
   ForgotPasswordSuccessParams,
   FriendRequestsCountParams,
   InviteDisplayNameParams,
@@ -325,7 +316,6 @@ export type {
   WeekOfParams,
   SupporterCancelledStatusParams,
   SupporterPriceParams,
-  SupporterPurchaseCtaParams,
   SupporterPurchaseErrorParams,
   SupporterRenewalDateParams,
   SupporterTipCountParams,

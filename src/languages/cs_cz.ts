@@ -1,10 +1,6 @@
 import Str from '@libs/common/str';
 import pluralizeCzech from '@libs/pluralizeCzech';
-import type {
-  CharacterLimitParams,
-  TranslationBase,
-  UntilTimeParams,
-} from './types';
+import type {TranslationBase} from './types';
 import type {
   BreakdownCenterUnitsParams,
   BreakdownDrinkLabelParams,
@@ -24,7 +20,6 @@ import type {
   HoursAgoParams,
   MinutesAgoParams,
   SessionStartedAtParams,
-  DrinkingSessionsParams,
   ForgotPasswordSuccessParams,
   FriendRequestsCountParams,
   InviteDisplayNameParams,
@@ -53,7 +48,6 @@ import type {
   StatsThresholdParams,
   SupporterCancelledStatusParams,
   SupporterPriceParams,
-  SupporterPurchaseCtaParams,
   SupporterPurchaseErrorParams,
   SupporterRenewalDateParams,
   SupporterTipCountParams,
@@ -68,57 +62,29 @@ import type {
 export default {
   common: {
     cancel: 'Zrušit',
-    dismiss: 'Zavřít',
     yes: 'Ano',
     no: 'Ne',
     ok: 'OK',
     askMeLater: 'Zeptat se později',
-    buttonConfirm: 'Rozumím',
     name: 'Jméno',
-    attachment: 'Příloha',
-    to: 'K',
     or: 'Nebo',
-    optional: 'Volitelné',
     ago: 'Zpět',
-    new: 'Nové',
     search: 'Hledat',
-    searchWithThreeDots: 'Hledat...',
     textInputField: 'Textové pole',
     next: 'Další',
     previous: 'Předchozí',
-    goBack: 'Jít zpět',
     logIn: 'Přihlásit se',
     logInHere: 'Přihlaste se zde',
-    signUp: 'Zaregistrovat se',
     signUpHere: 'Zaregistrujte se zde',
-    create: 'Vytvořit',
-    add: 'Přidat',
-    resend: 'Odeslat znovu',
     save: 'Uložit',
-    select: 'Vybrat',
-    saveChanges: 'Uložit změny',
-    submit: 'Odeslat',
-    rotate: 'Otočit',
-    zoom: 'Přiblížit',
     password: 'Heslo',
-    magicCode: 'Magický kód',
-    twoFactorCode: 'Dvoufaktorový kód',
-    workspaces: 'Pracovní prostory',
-    chats: 'Chaty',
-    group: 'Skupina',
     profile: 'Profil',
     account: 'Účet',
     username: 'Uživatelské jméno',
-    referral: 'Doporučení',
-    payments: 'Platby',
-    wallet: 'Peněženka',
     clear: 'Vymazat',
     preferences: 'Předvolby',
-    view: 'Zobrazit',
-    not: 'Ne',
     unknown: 'Neznámé',
     authentication: 'Ověření',
-    signIn: 'Přihlásit se',
     google: 'Google',
     apple: 'Apple',
     signInWithGoogle: 'Přihlásit se přes Google',
@@ -126,171 +92,66 @@ export default {
     signInWith: 'Přihlásit se přes',
     continue: 'Pokračovat',
     createAccount: 'Vytvořit účet',
-    getStarted: 'Začít',
     firstName: 'Křestní jméno',
     lastName: 'Příjmení',
     displayName: 'Přezdívka',
     nickname: 'Přezdívka',
-    phone: 'Telefon',
-    phoneNumber: 'Telefonní číslo',
-    phoneNumberPlaceholder: '(xxx) xxx-xxx-xxx',
     email: 'E-mail',
-    and: 'a',
-    details: 'Podrobnosti',
     privacy: 'Soukromí',
     hidden: 'Skryté',
     visible: 'Viditelné',
     delete: 'Smazat',
     discard: 'Zahodit',
-    archived: 'archivováno',
-    contacts: 'Kontakty',
-    recents: 'Nedávné',
     close: 'Zavřít',
     loading: 'Načítání',
     download: 'Stáhnout',
-    downloading: 'Stahování',
     warning: 'Varování',
     manage: 'Spravovat',
-    pin: 'Připnout',
-    unPin: 'Odepnout',
     back: 'Zpět',
     yesIKnowWhatIAmDoing: 'Ano, vím, co dělám',
-    saveAndContinue: 'Uložit a pokračovat',
-    settings: 'Nastavení',
     termsOfService: 'Podmínky služby',
-    kirokuTermsOfService: 'Kiroku Podmínky služby',
     privacyPolicy: 'Zásady ochrany osobních údajů',
     subscriptionTerms: 'Podmínky předplatného',
-    members: 'Členové',
-    invite: 'Pozvat',
-    here: 'zde',
     date: 'Datum',
     dob: 'Datum narození',
     gender: 'Pohlaví',
     weight: 'Váha',
-    currentYear: 'Aktuální rok',
-    currentMonth: 'Aktuální měsíc',
-    city: 'Město',
-    state: 'Stát',
-    streetAddress: 'Ulice a číslo',
-    stateOrProvince: 'Stát / Provincie',
-    country: 'Země',
-    zip: 'PSČ',
-    zipPostCode: 'PSČ',
-    whatThis: 'Co to je?',
-    iAcceptThe: 'Souhlasím s ',
     remove: 'Odstranit',
-    admin: 'Administrátor',
-    owner: 'Vlastník',
-    dateFormat: 'YYYY-MM-DD',
-    send: 'Odeslat',
     great: 'Skvělé!',
     notifications: 'Oznámení',
-    na: 'N/A',
     noResultsFound: 'Žádné výsledky nebyly nalezeny',
-    recentDestinations: 'Nedávné cíle',
-    timePrefix: 'Teď je',
-    time: 'Čas',
     units: 'Jednotky',
-    drinks: 'Drinky',
-    conjunctionFor: 'pro',
     todayAt: 'Dnes v',
     tomorrowAt: 'Zítra v',
     yesterdayAt: 'Včera v',
     success: 'Úspěch',
     copiedToClipboard: 'Zkopírováno do schránky',
     conjunctionAt: 'v',
-    genericErrorMessage:
-      'Ups… něco se pokazilo a váš požadavek se nepodařilo dokončit. Zkuste to prosím později.',
     error: {
-      error: 'Chyba',
-      unknown: 'Neznámá chyba',
-      invalidAmount: 'Neplatná částka',
-      acceptTerms: 'Musíte přijmout Podmínky služby, abyste mohli pokračovat',
       fieldRequired: 'Toto pole je povinné.',
-      requestModified: 'Tento požadavek upravuje jiný člen.',
-      characterLimit: ({limit}: CharacterLimitParams) =>
-        `Překračuje maximální délku ${limit} znaků`,
       characterLimitExceedCounter: ({length, limit}) =>
         `Byl překročen limit znaků (${length}/${limit})`,
-      dateInvalid: 'Vyberte prosím platné datum',
-      invalidDateShouldBeFuture: 'Vyberte dnešek nebo budoucí datum.',
-      invalidTimeShouldBeFuture:
-        'Vyberte prosím čas alespoň o minutu pozdější.',
       invalidCharacter: 'Neplatný znak',
-      enterAmount: 'Zadejte částku',
-      enterDate: 'Zadejte datum',
       userNull:
         'Nepodařilo se najít vašeho uživatele. Prosím přihlaste se znovu.',
-      notFound: 'Nenalezeno',
       reauthenticationFailed: 'Opětovné ověření selhalo',
-      sessionIdCreation: 'Nepodařilo se vytvořit nové ID relace',
     },
-    comma: 'čárka',
-    semicolon: 'středník',
     please: 'Prosím',
-    contactUs: 'kontaktujte nás',
     fixTheErrors: 'opravte chyby',
     inTheFormBeforeContinuing: 've formuláři před pokračováním',
     confirm: 'Potvrdit',
-    reset: 'Obnovit',
     done: 'Hotovo',
     more: 'Více',
-    join: 'Připojit se',
-    leave: 'Odebrat se',
-    decline: 'Odmítnout',
-    cantFindAddress: 'Nemůžete najít vaši adresu? ',
-    enterManually: 'Zadejte ručně',
-    message: 'Zpráva ',
-    leaveRoom: 'Opustit místnost',
-    leaveThread: 'Opustit vlákno',
     you: 'Vy',
-    youAfterPreposition: 'vám',
-    your: 'váš',
     youAppearToBeOffline: 'Vypadá to, že jste offline.',
     thisFeatureRequiresInternet:
       'Tato funkce vyžaduje aktivní připojení k internetu.',
     areYouSure: 'Jste si jisti?',
-    verify: 'Ověřit',
     yesContinue: 'Ano, pokračovat',
-    websiteExample: 'např. https://www.kiroku.cz',
-    description: 'Popis',
-    with: 's',
-    shareCode: 'Sdílet kód',
-    share: 'Sdílet',
-    per: 'za',
-    mi: 'míli',
-    km: 'kilometr',
-    copied: 'Zkopírováno!',
-    someone: 'Někdo',
-    total: 'Celkem',
     edit: 'Upravit',
-    letsDoThis: 'Jdeme na to!',
-    letsStart: 'Začít',
     showMore: 'Zobrazit více',
-    category: 'Kategorie',
-    tag: 'Štítek',
-    receipt: 'Účtenka',
-    replace: 'Nahradit',
-    distance: 'Vzdálenost',
-    mile: 'míle',
-    miles: 'míle',
-    kilometer: 'kilometr',
-    kilometers: 'kilometry',
-    recent: 'Nedávné',
-    all: 'Vše',
-    am: 'AM',
-    pm: 'PM',
-    tbd: 'Bude upřesněno',
-    card: 'Karta',
-    whyDoWeAskForThis: 'Proč to požadujeme?',
-    required: 'Povinné',
     showing: 'Zobrazeno',
     of: 'z',
-    default: 'Výchozí',
-    update: 'Aktualizovat',
-    member: 'Člen',
-    role: 'Role',
     note: 'Poznámka',
     blackout: 'Blackout',
     timezone: 'Časové pásmo',
@@ -347,15 +208,12 @@ export default {
   },
   textInput: {
     accessibilityLabel: 'Textové pole',
-    resetSearch: 'Resetovat hledání',
   },
   bottomTabBar: {
     home: 'Domů',
     friends: 'Přátelé',
-    profile: 'Profil',
     settings: 'Nastavení',
     statistics: 'Statistiky',
-    menu: 'Menu',
   },
   drinks: {
     // The keys are in snake_case to match the API
@@ -372,14 +230,6 @@ export default {
     moderate: 'Střední',
   },
   timePeriods: {
-    never: 'Nikdy',
-    thirtyMinutes: '30 minut',
-    oneHour: '1 hodina',
-    afterToday: 'Dnes',
-    afterWeek: 'Týden',
-    custom: 'Vlastní',
-    untilTomorrow: 'Do zítřka',
-    untilTime: ({time}: UntilTimeParams) => `Do ${time}`,
     fullSingle: {
       second: 'sekunda',
       minute: 'minuta',
@@ -412,8 +262,6 @@ export default {
     people: {
       selectAll: 'Vybrat vše',
     },
-    offlineMessageRetry:
-      'Vypadá to, že jste offline. Zkontrolujte prosím připojení a zkuste to znovu.',
   },
   agreeToTerms: {
     title: 'Aktualizovali jsme naše podmínky služby',
@@ -424,18 +272,7 @@ export default {
     mustAgree:
       'Než budete pokračovat, musíte souhlasit s podmínkami služby a zásadami ochrany osobních údajů.',
   },
-  location: {
-    useCurrent: 'Použít aktuální polohu',
-    notFound:
-      'Nepodařilo se nám zjistit vaši polohu, zkuste to prosím znovu nebo zadejte adresu ručně.',
-    permissionDenied:
-      'Vypadá to, že jste zamítli oprávnění k přístupu k poloze.',
-    please: 'Prosím',
-    allowPermission: 'povolte přístup k poloze v nastavení',
-    tryAgain: 'a poté to zkuste znovu.',
-  },
   imageUpload: {
-    uploadSuccess: 'Obrázek byl úspěšně nahrán!',
     uploadingImage: 'Nahrávání obrázku…',
     uploadFinished: 'Nahrávání dokončeno!',
     pleaseReload: 'Znovu načtěte aplikaci, abyste viděli změny.',
@@ -444,7 +281,6 @@ export default {
   sessionPhotos: {
     title: 'Fotografie',
     addPhoto: 'Přidat fotografii',
-    uploading: 'Přidávám vaši fotografii…',
     photo: ({index, count}: SessionPhotoParams) =>
       `Fotografie ${index} z ${count}`,
     limitReached: ({limit}: SessionPhotoLimitParams) =>
@@ -473,12 +309,6 @@ export default {
     error: {
       load: 'Fotografie této relace se nepodařilo načíst.',
     },
-  },
-  storage: {
-    permissionDenied: 'Je vyžadováno oprávnění k úložišti',
-    appNeedsAccess:
-      'Aplikace potřebuje přístup k vašemu úložišti pro čtení souborů. Přejděte prosím do nastavení aplikace a udělte oprávnění.',
-    openSettings: 'Otevřít nastavení',
   },
   permissions: {
     permissionDenied: 'Přístup zamítnut',
@@ -516,13 +346,7 @@ export default {
       containsReservedWord: 'Toto jméno obsahuje vyhrazené slovo.',
       containsProfanity:
         'Toto jméno obsahuje nevhodné výrazy. Zvolte prosím jiné.',
-      characterLimitExceedCounter: ({length, limit}) =>
-        `Byl překročen limit znaků (${length}/${limit})`,
-      characterLimit: ({limit}: CharacterLimitParams) =>
-        `Překračuje maximální délku ${limit} znaků`,
       requiredFirstName: 'Křestní jméno nesmí být prázdné',
-      requiredLastName: 'Příjmení nesmí být prázdné',
-      requiredDisplayName: 'Přezdívka nesmí být prázdná',
     },
   },
   searchResult: {
@@ -535,7 +359,6 @@ export default {
   },
   socialScreen: {
     title: 'Přátelé',
-    friendSearch: 'Vyhledat přátele',
     friendRequests: 'Žádosti o přátelství',
     noFriendsYet: 'Zatím žádní přátelé',
     noFriendsYetDetail:
@@ -566,11 +389,6 @@ export default {
     lookingForNewFriends: 'Hledáte nové přátele?',
     accept: 'Přijmout',
     remove: 'Odstranit',
-    error: {
-      userDoesNotExist: 'Tento uživatel neexistuje.',
-      couldNotAccept: 'Nepodařilo se přijmout žádost o přátelství.',
-      couldNotRemove: 'Nepodařilo se odstranit žádost o přátelství.',
-    },
   },
   friendListScreen: {
     searchYourFriendList: 'Prohledat seznam přátel',
@@ -722,7 +540,6 @@ export default {
       label: 'Kód relace',
       invalid: 'Tohle není kód relace. Kód má 6 písmen a číslic.',
     },
-    friendsTabEntry: 'Připojit se k relaci',
     signInToJoin: 'Přihlásit se a připojit',
     signInHint: 'Přihlaste se nebo si vytvořte účet a hned vás sem vrátíme.',
     unavailableTitle: 'Zatím není k dispozici',
@@ -745,7 +562,6 @@ export default {
     generalSection: {
       title: 'Obecné',
       firstDayOfWeek: 'První den v týdnu',
-      theme: 'Motiv aplikace',
     },
     drinksAndUnitsSection: {
       title: 'Drinky a jednotky',
@@ -755,7 +571,6 @@ export default {
       unitsToColors: 'Jednotky na barvy',
       colorPalette: 'Barevná paleta',
     },
-    save: 'Uložit předvolby',
     saving: 'Ukládání vašich předvoleb…',
     unsavedChanges: 'Máte neuložené změny. Opravdu se chcete vrátit zpět?',
     error: {
@@ -814,7 +629,6 @@ export default {
         'Tímto trvale smažete všechny polohy připojené k drinkům ve všech vašich relacích. Samotné relace zůstanou zachovány. Označování polohou můžete kdykoli později znovu zapnout.',
       confirmAction: 'Vymazat',
       success: 'Vaše historie polohy byla vymazána.',
-      error: 'Nepodařilo se vymazat historii polohy. Zkuste to prosím znovu.',
     },
     blockingSection: {
       title: 'Blokování',
@@ -973,17 +787,14 @@ export default {
     bugReports: 'Hlášení chyb',
   },
   sessionSummaryScreen: {
-    title: 'Souhrn relace',
     friend: {
       report: 'Nahlásit tuto relaci',
       unavailable: 'Tato relace není dostupná.',
     },
     generalSection: {
-      title: 'Obecné',
       sessionColor: 'Barva relace',
       name: 'Název',
       units: 'Jednotky',
-      date: 'Datum',
       type: 'Typ relace',
       startTime: 'Čas zahájení',
       lastDrinkAdded: 'Poslední přidaný drink',
@@ -1014,8 +825,6 @@ export default {
   },
   settingsScreen: {
     title: 'Nastavení',
-    deleteAccount: 'Smazat účet',
-    improvementThoughts: 'Co byste chtěli zlepšit?',
     general: 'Obecné',
     reportBug: 'Nahlásit chybu',
     giveFeedback: 'Poslat zpětnou vazbu',
@@ -1033,18 +842,9 @@ export default {
         'Kiroku je mobilní aplikace, která vám pomáhá sledovat konzumaci alkoholu.',
       joinDiscord: 'Připojte se na náš Discord',
       versionLetter: 'v',
-      readTheTermsAndPrivacy: {
-        phrase1: 'Přečtěte si',
-        phrase2: 'Podmínky služby',
-        phrase3: 'a',
-        phrase4: 'Zásady ochrany osobních údajů',
-      },
     },
     termsOfServiceScreen: {
       loading: 'Načítám Podmínky služby…',
-    },
-    privacyPolicyScreen: {
-      loading: 'Načítám Zásady ochrany osobních údajů…',
     },
     subscriptionTermsScreen: {
       loading: 'Načítám Podmínky předplatného…',
@@ -1055,11 +855,7 @@ export default {
     error: {},
   },
   supporter: {
-    tierName: 'Kiroku Supporter',
     badgeAccessibilityLabel: 'Kiroku Supporter',
-    benefit: 'Odznak podporovatele na profilu',
-    description:
-      'Podpořte Kiroku a získejte odznak podporovatele 🍺 na svém profilu.',
     menuEntry: 'Podpořit Kiroku',
     tipJar: {
       title: 'Dýško koutek',
@@ -1140,8 +936,6 @@ export default {
       unavailableTitle: 'Předplatné není dostupné',
       unavailableSubtitle:
         'Nepodařilo se nám načíst předplatné podporovatele. Zkontrolujte připojení a zkuste to znovu.',
-      purchaseCta: ({price}: SupporterPurchaseCtaParams) =>
-        `Stát se podporovatelem za ${price} / měsíc`,
       purchaseError: ({message}: SupporterPurchaseErrorParams) =>
         `Nákup se nezdařil: ${message}. Zkuste to prosím znovu.`,
       restoreError: ({message}: SupporterPurchaseErrorParams) =>
@@ -1209,9 +1003,7 @@ export default {
       description: 'Zaznamenejte své minulé relace',
     },
     error: {
-      sessionOpen: 'Nepodařilo se otevřít relaci',
       missingId: 'Chybí ID relace',
-      missingData: 'Chybí data relace',
     },
     // Czech says "Páteční večer", not "Pátek večer": the weekday becomes an
     // adjective, picked by index (0 is Sunday) instead of the noun the code
@@ -1240,7 +1032,6 @@ export default {
   startSession: {
     ongoingSessions: 'Probíhající relace',
     startNewSession: 'Spustit novou relaci',
-    newSession: 'Spustit relaci',
     newSessionExplained: 'Spustit relaci (plovoucí tlačítko)',
     sessionFrom: ({startTime}: SessionStartTimeParams) =>
       `Relace od ${startTime}`,
@@ -1253,12 +1044,10 @@ export default {
     explanation:
       'Zobrazení vašeho jména pomáhá vašim přátelům snadno vás najít a poznat na vašem profilu.',
     note: 'Poznámka: Vaše jméno se zatím jinde v aplikaci nezobrazuje. Pracujeme na tom!',
-    updatingUserName: 'Aktualizujeme vaše jméno…',
   },
   displayNameScreen: {
     headerTitle: 'Přezdívka',
     isShownOnProfile: 'Vaše přezdívka se zobrazuje na vašem profilu.',
-    updatingDisplayName: 'Aktualizujeme vaši přezdívku…',
   },
   onboarding: {
     title: 'Onboarding',
@@ -1274,7 +1063,6 @@ export default {
     timezone: 'Časové pásmo',
     isShownOnProfile: 'Vaše časové pásmo je zobrazeno na vašem profilu.',
     getLocationAutomatically: 'Automaticky zjistit polohu',
-    saving: 'Vaše časové pásmo se ukládá…',
   },
   emailScreen: {
     title: 'Aktualizovat e-mail',
@@ -1283,7 +1071,6 @@ export default {
     note: 'Poznámka: Po potvrzení vám na novou adresu pošleme ověřovací e-mail. Pro dokončení změny ji budete muset ověřit a poté aplikaci restartovat, abyste viděli změny.',
     enterEmail: 'Zadejte svou e-mailovou adresu',
     submit: 'Aktualizovat e-mail',
-    sent: 'E-mail byl úspěšně aktualizován!',
     sending: 'Aktualizujeme e-mail…',
     success: ({email}: UpdateEmailSentEmailParams) =>
       `E-mail s instrukcemi ke změně e-mailové adresy byl odeslán na ${email}. Po změně e-mailu prosím znovu načtěte aplikaci.`,
@@ -1329,18 +1116,12 @@ export default {
     prompt: 'Co se stalo? Prosím podrobně popište vzniklou chybu níže.',
     describeBug: 'Popište chybu zde',
     submit: 'Odeslat hlášení',
-    sent: 'Hlášení chyby bylo odesláno!',
-    sending: 'Odesílám hlášení chyby…',
-    error: 'Nastala chyba při odesílání hlášení. Zkuste to prosím znovu.',
   },
   feedbackScreen: {
     title: 'Zpětná vazba',
     prompt: 'Co byste chtěli, abychom zlepšili?',
     enterFeedback: 'Zadejte svou zpětnou vazbu zde',
     submit: 'Odeslat zpětnou vazbu',
-    sent: 'Zpětná vazba odeslána!',
-    sending: 'Odesílám zpětnou vazbu…',
-    error: 'Došlo k chybě při odesílání zpětné vazby. Zkuste to prosím znovu.',
   },
   accountSuspendedScreen: {
     title: 'Účet pozastaven',
@@ -1402,10 +1183,6 @@ export default {
     title: 'Profil',
     titleNotSelf: 'Profil uživatele',
     seeAllFriends: 'Zobrazit všechny přátele',
-    drinkingSessions: ({sessionsCount}: DrinkingSessionsParams) =>
-      `${Str.pluralize('Alkoholová relace', 'Alkoholových relací', sessionsCount)}`,
-    unitsConsumed: ({unitCount}: UnitCountParams) =>
-      `${Str.pluralize('Zkonzumovaná jednotka', 'Zkonzumovaných jednotek', unitCount)}`,
     manageFriend: 'Spravovat přítele',
     report: 'Nahlásit',
     unfriendPrompt: 'Opravdu chcete tohoto uživatele odebrat z přátel?',
@@ -1522,8 +1299,6 @@ export default {
       },
       patterns: {
         label: 'Návyky',
-        placeholder:
-          'Zde se objeví, kdy a jak pijete (hodina dne a den v týdnu).',
       },
       breakdown: {
         label: 'Rozpis',
@@ -1569,12 +1344,6 @@ export default {
       drinkTypeA11y: 'Legenda druhů drinků',
     },
     charts: {
-      weeklyBars: {
-        title: 'Posledních 8 týdnů',
-      },
-      calendarHeatmap: {
-        title: 'Tento měsíc',
-      },
       hourOfDay: {
         title: 'Hodina dne',
         empty: 'Zatím není co zobrazit.',
@@ -1640,7 +1409,6 @@ export default {
         thisMonth: 'Tento měsíc',
         thisYear: 'Tento rok',
         allTime: 'Celé období',
-        jumpToLatest: 'Přejít na nejnovější',
       },
       customRange: {
         title: 'Vyberte rozsah dat',
@@ -1665,10 +1433,6 @@ export default {
     addSessionExplained: 'Přidat relaci (plovoucí tlačítko)',
     selectSessionDate: 'Vyberte datum nové relace',
     ongoing: 'Probíhá',
-    loadingDate: 'Načítám datum…',
-    error: {
-      open: 'Nepodařilo se otevřít novou relaci. Zkuste to prosím znovu.',
-    },
   },
   sessionNumbers: {
     units: ({unitCount}: UnitCountParams) =>
@@ -1741,7 +1505,6 @@ export default {
     },
   },
   homeScreen: {
-    startingSession: 'Spouštím novou relaci…',
     welcomeToKiroku: 'Vítejte v Kiroku!',
     startNewSessionByClickingPlus:
       'Klepnutím na tlačítko plus dole na obrazovce spustíte novou relaci',
@@ -1802,22 +1565,18 @@ export default {
       units: 'Jednotky',
       sessions: 'Relace',
       alcoholFree: 'Bez alkoholu',
-      statistics: 'Statistiky',
       viewStatistics: 'Zobrazit statistiky',
-      vsLastMonth: 'vs minulý měsíc',
       monthToDate: 'k dnešku',
       unitsByWeek: 'Jednotky podle týdne',
       unitsPerWeekA11y: 'Zkonzumované jednotky za týden v tomto měsíci',
     },
   },
   sessionsCalendar: {
-    dayOverviewButton: 'Přehled dne',
     jumpToCurrentMonth: 'Přejít na aktuální měsíc',
   },
   liveSessionScreen: {
     saving: 'Ukládám vaši relaci…',
     ending: 'Ukončuji vaši relaci…',
-    synchronizing: 'Synchronizuji data…',
     loading: 'Načítám vaši relaci…',
     drinksConsumed: 'Zkonzumované drinky',
     sessionFrom: 'Relace od',
@@ -1960,7 +1719,6 @@ export default {
     prompt: 'Vyberte prosím datum, kdy jste tuto relaci zahájili.',
     error: {
       load: 'Nepodařilo se načíst podrobnosti této relace.',
-      generic: 'Nepodařilo se upravit datum relace.',
     },
   },
   sessionNameScreen: {
@@ -1975,8 +1733,6 @@ export default {
     title: 'Poznámka k relaci',
     noteDescription: 'Tato poznámka je soukromá a nebude sdílena s ostatními.',
     error: {
-      load: 'Nepodařilo se načíst podrobnosti této relace.',
-      generic: 'Nepodařilo se upravit poznámku k relaci.',
       noteTooLongError: 'Vaše poznámka je příliš dlouhá.',
     },
   },
@@ -2015,7 +1771,6 @@ export default {
     confirmPrompt: ({newTimezone}: SessionConfirmTimezoneChangeParams) =>
       `Nastavení časového pásma na ${newTimezone} změní datum této relace. Opravdu chcete pokračovat?`,
     error: {
-      generic: 'Nepodařilo se upravit časové pásmo relace.',
       errorSelectTimezone:
         'Nepodařilo se vybrat časové pásmo. Zkuste to znovu.',
     },
@@ -2027,8 +1782,6 @@ export default {
   testTools: {
     title: 'Testovací nástroje',
     intro: 'Vývojářský panel pro úpravy za běhu a ladění.',
-    placeholderNotice:
-      'Toto je zástupný panel. Skutečné přepínače (feature flagy, přepsání prostředí, vynucené stavy sítě) sem postupně přibudou.',
     simulatePlus: 'Simulovat Plus',
     simulatePlusDescription:
       'Považovat tento účet za podporovatele Kiroku Plus, aby se uzamčené funkce odemkly.',
@@ -2076,10 +1829,6 @@ export default {
     noSessionsYet: 'Zatím žádné relace',
     private: 'Soukromé',
   },
-  yearPickerScreen: {
-    year: 'Rok',
-    selectYear: 'Vyberte prosím rok',
-  },
   forceUpdate: {
     heading: 'Je vyžadována aktualizace aplikace',
     text: 'Tato verze aplikace již není podporována. Aktualizujte ji na nejnovější verzi pomocí odkazu níže.',
@@ -2088,35 +1837,22 @@ export default {
   login: {
     hero: {
       header: 'Mějte přehled o svých alkoholových dobrodružstvích',
-      body: 'Zapisujte své drinky a sdílejte je s přáteli.',
     },
     email: 'E-mail',
     existingAccount: 'Už máte účet?',
     noAccount: 'Ještě nemáte účet?',
   },
   password: {
-    changePassword: 'Změnit heslo',
     currentPassword: 'Aktuální heslo',
     newPassword: 'Nové heslo',
     reEnter: 'Zadejte heslo znovu',
     requirements:
       'Vaše heslo musí mít alespoň 8 znaků, 1 velké písmeno, 1 malé písmeno a 1 číslici.',
-    pleaseFillOutAllFields: 'Vyplňte prosím všechna pole',
     pleaseFillPassword: 'Zadejte prosím své heslo',
     forgot: 'Zapomněli jste heslo?',
     changingPassword: 'Měním vaše heslo…',
     error: {
       samePassword: 'Toto heslo je stejné jako vaše aktuální',
-      incorrectPassword: 'Nesprávné heslo. Zkuste to prosím znovu.',
-      incorrectLoginOrPassword:
-        'Nesprávné přihlašovací jméno nebo heslo. Zkuste to znovu.',
-      invalidLoginOrPassword:
-        'Neplatné přihlašovací jméno nebo heslo. Zkuste to znovu nebo resetujte heslo.',
-      unableToResetPassword:
-        'Nepodařilo se změnit vaše heslo. Pravděpodobně vypršela platnost odkazu z dřívějšího resetu hesla. Poslali jsme vám nový e-mail s odkazem pro reset. Zkontrolujte poštu (včetně spamu), měl by dorazit během několika minut.',
-      accountLocked:
-        'Váš účet byl uzamčen po příliš mnoha neúspěšných pokusech. Zkuste to znovu za 1 hodinu.',
-      fallback: 'Něco se pokazilo. Zkuste to prosím později.',
       passwordsMustMatch: 'Zadaná hesla se neshodují.',
     },
   },
@@ -2142,14 +1878,11 @@ export default {
     },
   },
   emailForm: {
-    email: 'E-mail',
     error: {
       invalidEmail: 'Neplatná e-mailová adresa',
       sameEmail: 'Toto je stejná e-mailová adresa jako vaše stávající',
       emailTooLong: 'Tato e-mailová adresa je příliš dlouhá',
-      emailRequired: 'E-mailová adresa je povinná',
       pleaseEnterEmail: 'Zadejte prosím e-mailovou adresu',
-      generic: 'Při aktualizaci vaší e-mailové adresy došlo k chybě.',
     },
   },
   logInScreen: {
@@ -2168,9 +1901,6 @@ export default {
     enterEmail: 'Zadejte sem svůj e-mail',
     success: ({email}: ForgotPasswordSuccessParams) =>
       `E-mail s pokyny pro reset hesla byl odeslán na adresu ${email}. Nevidíte ho? Podívejte se do složky spamu.`,
-    error: {
-      generic: 'Při pokusu o reset hesla došlo k chybě.',
-    },
   },
   connectedAccounts: {
     title: 'Propojené účty',
@@ -2216,10 +1946,6 @@ export default {
       disconnected: ({provider}: {provider: string}) =>
         `${provider} byl odpojen.`,
     },
-    error: {
-      generic:
-        'Propojené účty se nepodařilo aktualizovat. Zkuste to prosím znovu.',
-    },
   },
   oauthLinkModal: {
     appleTitle: 'Propojit účet Apple',
@@ -2236,21 +1962,9 @@ export default {
     prompt: 'Zadejte prosím své stávající heslo a poté nové heslo.',
     submit: 'Změnit heslo',
     success: 'Heslo bylo úspěšně změněno!',
-    error: {
-      generic: 'Při pokusu o změnu hesla došlo k chybě.',
-    },
   },
   closeAccount: {
     successMessage: 'Váš účet byl úspěšně smazán.',
-  },
-  database: {
-    loading: 'Načítám data…',
-    error: {
-      generic: 'Nepodařilo se připojit k databázi',
-      userDoesNotExist: 'Uživatel v databázi neexistuje',
-      saveData:
-        'Nepodařilo se uložit vaše data do databáze. Zkuste to prosím znovu.',
-    },
   },
   genericErrorScreen: {
     title: 'Ups, něco se pokazilo!',
