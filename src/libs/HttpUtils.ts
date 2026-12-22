@@ -236,7 +236,6 @@ function processHTTPRequest(
       ) {
         if (response.data) {
           const {phpCommandName, authWriteCommands} = response.data;
-          // eslint-disable-next-line max-len
           const message = `The API call (${phpCommandName}) did more Auth write requests than allowed. Count ${
             authWriteCommands.length
           }, commands: ${authWriteCommands.join(

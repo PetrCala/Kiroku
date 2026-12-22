@@ -13,8 +13,8 @@ const mockAlert = jest.fn();
 const mockConfirm = jest.fn<boolean, [string?]>();
 
 describe('web alert', () => {
-  const originalAlert = window.alert;
-  const originalConfirm = window.confirm;
+  const originalAlert = window.alert.bind(window);
+  const originalConfirm = window.confirm.bind(window);
 
   beforeAll(() => {
     window.alert = mockAlert;

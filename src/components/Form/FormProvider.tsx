@@ -119,9 +119,9 @@ function FormProvider(
   const [formState] = useOnyx(formID as OnyxKey, {
     canBeMissing: true,
   }) as [OnyxEntry<Form>, unknown];
-  const [draftValues] = useOnyx(`${formID}Draft` as OnyxKey, {
+  const [draftValues] = useOnyx<OnyxKey, Form>(`${formID}Draft`, {
     canBeMissing: true,
-  }) as [OnyxEntry<Form>, unknown];
+  });
 
   const inputRefs = useRef<InputRefs>({});
   const touchedInputs = useRef<Record<string, boolean>>({});

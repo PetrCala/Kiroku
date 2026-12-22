@@ -20,7 +20,7 @@ type TimezoneSelectProps = {
   onSelectedTimezone?: (timezone: SelectedTimezone) => void;
 };
 
-const TimezoneSelect = forwardRef(function TimezoneSelect(
+function TimezoneSelect(
   {initialTimezone, onSelectedTimezone}: TimezoneSelectProps,
   ref: React.ForwardedRef<SelectionListHandle>,
 ) {
@@ -89,6 +89,6 @@ const TimezoneSelect = forwardRef(function TimezoneSelect(
       ListItem={RadioListItem}
     />
   );
-});
+}
 
-export default TimezoneSelect;
+export default forwardRef(TimezoneSelect);

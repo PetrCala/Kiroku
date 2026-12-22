@@ -76,11 +76,12 @@ function FloatingActionButton(
   const buttonRef = ref;
 
   useEffect(() => {
-    // eslint-disable-next-line react-compiler/react-compiler
-    sharedValue.value = withTiming(isActive ? 1 : 0, {
-      duration: 340,
-      easing: Easing.inOut(Easing.ease),
-    });
+    sharedValue.set(
+      withTiming(isActive ? 1 : 0, {
+        duration: 340,
+        easing: Easing.inOut(Easing.ease),
+      }),
+    );
   }, [isActive, sharedValue]);
 
   // Rotation only: it wraps just the icon. The disc is rotationally symmetric, so
