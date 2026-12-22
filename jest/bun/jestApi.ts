@@ -4,7 +4,7 @@
  */
 import Module, {createRequire} from 'module';
 import path from 'path';
-import {resolveImport} from './bunPlugin';
+import {keepModules, resolveImport} from './bunPlugin';
 import {ROOT} from './paths';
 import {resolvePlatformFile} from './platformResolver';
 
@@ -29,6 +29,19 @@ function builtIn(name: string): JestFunction {
  */
 let mainRegistry = Symbol('registry');
 let currentRegistry = mainRegistry;
+
+/**
+ * Calls that mocked or unmocked a module inside `isolateModules`. They have to
+ * be repeated on the way out, over the outer registry that comes back.
+ */
+const isolatedCalls: Array<() => void> = [];
+
+function register(call: () => void) {
+  call();
+  if (currentRegistry !== mainRegistry) {
+    isolatedCalls.push(call);
+  }
+}
 
 /** The file that called `jest.mock`, for relative paths. */
 function callerDirectory(): string {
@@ -98,59 +111,98 @@ function getRequiredTwin(specifier: string): string | undefined {
   }
 }
 
+/** The path Bun knows a module by, and its twin's if it has one. */
+function getTargets(specifier: string): [string, string?] {
+  if (!specifier.startsWith('.')) {
+    return [specifier, getRequiredTwin(specifier)];
+  }
+  const absolute = path.resolve(callerDirectory(), specifier);
+  return [resolvePlatformFile(absolute) ?? absolute];
+}
+
 function wrapMock(name: 'mock' | 'doMock') {
   const mock = builtIn(name);
   const createMockFromModule = builtIn('createMockFromModule');
   const requireMock = builtIn('requireMock');
   bunJest[name] = (...args) => {
     const [specifier, factory, ...options] = args as [string, Factory?];
-    let target = specifier;
-    if (specifier.startsWith('.')) {
-      const absolute = path.resolve(callerDirectory(), specifier);
-      target = resolvePlatformFile(absolute) ?? absolute;
-    }
-    const twin = specifier.startsWith('.')
-      ? undefined
-      : getRequiredTwin(specifier);
+    const [target, twin] = getTargets(specifier);
     if (factory) {
       const shared = keepInstance(factory);
-      mock(target, shared, ...options);
+      register(() => mock(target, shared, ...options));
       if (twin) {
-        mock(twin, shared, ...options);
+        register(() => mock(twin, shared, ...options));
       }
     } else if (specifier.startsWith('@actions/')) {
       // An automock of a package whose files import each other in a circle has
       // to be made before the package counts as mocked.
       const automock = createMockFromModule(specifier);
-      mock(target, () => automock);
+      register(() => mock(target, () => automock));
     } else {
-      mock(target);
+      register(() => mock(target));
       if (twin) {
-        mock(twin, () => requireMock(specifier));
+        register(() => mock(twin, () => requireMock(specifier)));
       }
     }
     return bunJest;
   };
 }
 
+function wrapUnmock(name: 'unmock' | 'dontMock') {
+  const unmock = builtIn(name);
+  bunJest[name] = specifier => {
+    getTargets(specifier as string).forEach(
+      target => target && register(() => unmock(target)),
+    );
+    return bunJest;
+  };
+}
+
 function wrapRegistries() {
   const resetModules = builtIn('resetModules');
-  const enter = () => {
-    currentRegistry = Symbol('isolated registry');
-    resetModules();
-  };
-  const leave = () => {
-    currentRegistry = mainRegistry;
-    resetModules();
-  };
   bunJest.resetModules = () => {
     mainRegistry = Symbol('registry');
     currentRegistry = mainRegistry;
+    keepModules(new Map());
     resetModules();
     return bunJest;
   };
+
+  /** Starts an empty registry, and returns what brings the outer one back. */
+  const isolate = () => {
+    if (currentRegistry !== mainRegistry) {
+      throw new Error(
+        'isolateModules cannot be nested inside another isolateModules or isolateModulesAsync.',
+      );
+    }
+    const outer = {...require.cache};
+    const isolated = Symbol('isolated registry');
+    isolatedCalls.length = 0;
+    currentRegistry = isolated;
+    keepModules(new Map());
+    resetModules();
+    return () => {
+      if (currentRegistry !== isolated) {
+        // The callback called `resetModules`, which drops the outer one too.
+        return;
+      }
+      currentRegistry = mainRegistry;
+      resetModules();
+      // `require` looks here first. An `import` never does.
+      Object.assign(require.cache, outer);
+      keepModules(
+        new Map(
+          Object.entries(outer).map(([file, loaded]) => [
+            file,
+            loaded?.exports as unknown,
+          ]),
+        ),
+      );
+      isolatedCalls.forEach(call => call());
+    };
+  };
   bunJest.isolateModules = callback => {
-    enter();
+    const leave = isolate();
     try {
       (callback as () => void)();
     } finally {
@@ -158,7 +210,7 @@ function wrapRegistries() {
     }
   };
   bunJest.isolateModulesAsync = async callback => {
-    enter();
+    const leave = isolate();
     try {
       await (callback as () => Promise<void>)();
     } finally {
@@ -190,6 +242,7 @@ const FAKE_ONLY = [
   'advanceTimersByTime',
   'advanceTimersByTimeAsync',
   'advanceTimersToNextTimer',
+  'advanceTimersToNextTimerAsync',
   'clearAllTimers',
   'getTimerCount',
   'runAllTicks',
@@ -225,6 +278,16 @@ function wrapTimers() {
     bunJest[name] = (...args) => {
       if (isFake) {
         return run(...args);
+      }
+      // Jest stays silent for this one, which cleanup code calls either way.
+      if (name !== 'clearAllTimers') {
+        // eslint-disable-next-line no-console
+        console.warn(
+          `jest.${name} was called but the timers APIs are not replaced with fake timers. Call \`jest.useFakeTimers()\` first.\n${new Error().stack}`,
+        );
+      }
+      if (name === 'getTimerCount') {
+        return 0;
       }
       return name.endsWith('Async') ? Promise.resolve() : undefined;
     };
@@ -272,10 +335,29 @@ function addMissing() {
   };
 }
 
+/** Jest fails on an empty `.each` table. Bun registers nothing and moves on. */
+function refuseEmptyTables() {
+  [test, describe].forEach(target => {
+    const each = target.each.bind(target) as JestFunction;
+    Object.defineProperty(target, 'each', {
+      configurable: true,
+      value: (table: unknown, ...values: unknown[]) => {
+        if (Array.isArray(table) && table.length === 0) {
+          throw new Error('`.each` called with an empty Array of table data.');
+        }
+        return each(table, ...values);
+      },
+    });
+  });
+}
+
 function extendJest() {
   addMissing();
+  refuseEmptyTables();
   wrapMock('mock');
   wrapMock('doMock');
+  wrapUnmock('unmock');
+  wrapUnmock('dontMock');
   wrapRegistries();
   wrapTimers();
 }
