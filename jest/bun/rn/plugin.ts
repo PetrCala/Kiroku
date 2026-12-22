@@ -5,7 +5,7 @@
  */
 import fs from 'fs';
 import path from 'path';
-import addPlugin from '../bunPlugin';
+import {addPlugin} from '../bunPlugin';
 import {NODE_MODULES} from '../paths';
 import {isPlatformFile, resolvePlatformFile} from '../platformResolver';
 import transformFlow from './transform';
