@@ -1,5 +1,6 @@
 import {useCallback} from 'react';
 import {View} from 'react-native';
+import showAlert from '@components/Alert';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import ScreenWrapper from '@components/ScreenWrapper';
 import useLocalize from '@hooks/useLocalize';
@@ -36,6 +37,7 @@ function ReportBugScreen({route}: ReportBugScreenProps) {
   ) => {
     reportABug(values.text);
     Navigation.goBack();
+    showAlert(translate('reportBugScreen.sent'));
   };
 
   const validate = useCallback(
