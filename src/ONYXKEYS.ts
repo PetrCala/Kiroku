@@ -32,7 +32,6 @@ const ONYXKEYS = {
 
   /** Credentials to authenticate the user */
   CREDENTIALS: 'credentials',
-  STASHED_CREDENTIALS: 'stashedCredentials',
 
   /**
    * Raw OAuth materials stashed when Apple/Google sign-in collides with an
@@ -73,20 +72,6 @@ const ONYXKEYS = {
   /** Contains all the private user data details of the user */
   USER_PRIVATE_DATA: 'private_userData',
 
-  /**
-   * USER_DATA_METADATA is a perf optimization used to hold loading states of each entry in USER_DATA_LIST.
-   * A lot of components are connected to the USER_DATA_LIST entity and do not care about the loading state.
-   * Setting the loading state directly on the personal details entry caused a lot of unnecessary re-renders.
-   */
-  USER_DATA_METADATA: 'personalDetailsMetadata',
-
-  /** Indicates whether an update is available and ready to be installed. */
-  UPDATE_AVAILABLE: 'updateAvailable',
-
-  /** Saves the current country code which is displayed when the user types a phone number without
-   *  an international code */
-  COUNTRY_CODE: 'countryCode',
-
   /** Contains all the users settings for the Settings page and sub pages */
   USER: 'user',
 
@@ -109,9 +94,6 @@ const ONYXKEYS = {
 
   /** One-time soft ask for push notification permission (see actions/PushNotification) */
   PUSH_NOTIFICATION_PROMPT: 'pushNotificationPrompt',
-
-  /** Boolean flag used to display the focus mode notification */
-  FOCUS_MODE_NOTIFICATION: 'focusModeNotification',
 
   /** Ongoing session data */
   ONGOING_SESSION_DATA: 'ongoingSessionData',
@@ -314,7 +296,6 @@ const ONYXKEYS = {
 
   //   /** Collection Keys */
   COLLECTION: {
-    DOWNLOAD: 'download_',
     DRINKS: 'drinks_',
     DRINKING_SESSION: 'drinkingSession_',
     FEEDBACK: 'feedback_',
@@ -395,7 +376,6 @@ type OnyxFormDraftValuesMapping = {
 };
 
 type OnyxCollectionValuesMapping = {
-  [ONYXKEYS.COLLECTION.DOWNLOAD]: OnyxTypes.Download;
   [ONYXKEYS.COLLECTION.DRINKS]: OnyxTypes.Drinks;
   [ONYXKEYS.COLLECTION.DRINKING_SESSION]: OnyxTypes.DrinkingSession;
   [ONYXKEYS.COLLECTION.FEEDBACK]: OnyxTypes.Feedback;
@@ -414,7 +394,6 @@ type OnyxValuesMapping = {
   [ONYXKEYS.PERSISTED_ONGOING_REQUESTS]: OnyxTypes.Request;
   [ONYXKEYS.CURRENT_DATE]: string;
   [ONYXKEYS.CREDENTIALS]: OnyxTypes.Credentials;
-  [ONYXKEYS.STASHED_CREDENTIALS]: OnyxTypes.Credentials;
   [ONYXKEYS.PENDING_OAUTH_CREDENTIAL]: OnyxTypes.PendingOAuthCredential;
   [ONYXKEYS.START_SESSION_GLOBAL_CREATE]: OnyxTypes.StartSession;
   [ONYXKEYS.MODAL]: OnyxTypes.Modal;
@@ -422,13 +401,9 @@ type OnyxValuesMapping = {
   [ONYXKEYS.USER_DATA_LIST]: OnyxTypes.UserDataList;
   [ONYXKEYS.FRIENDS_METADATA]: OnyxTypes.FriendsMetadata;
   [ONYXKEYS.USER_PRIVATE_DATA]: OnyxTypes.UserPrivateData;
-  [ONYXKEYS.USER_DATA_METADATA]: Record<string, OnyxTypes.UserDataMetadata>;
-  [ONYXKEYS.UPDATE_AVAILABLE]: boolean;
-  [ONYXKEYS.COUNTRY_CODE]: number;
   [ONYXKEYS.USER]: OnyxTypes.User;
   [ONYXKEYS.USER_LOCATION]: OnyxTypes.UserLocation;
   [ONYXKEYS.SESSION]: OnyxTypes.Session;
-  [ONYXKEYS.FOCUS_MODE_NOTIFICATION]: boolean;
   [ONYXKEYS.PUSH_NOTIFICATION_PROMPT]: OnyxTypes.PushNotificationPrompt;
   [ONYXKEYS.NVP_PREFERRED_LOCALE]: OnyxTypes.Locale;
   [ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE]: Record<string, DateString>;

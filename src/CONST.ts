@@ -1,4 +1,4 @@
-import {add as dateAdd, sub as dateSubtract} from 'date-fns';
+import {sub as dateSubtract} from 'date-fns';
 import Config from 'react-native-config';
 import * as KeyCommand from 'react-native-key-command';
 import {getDeviceTimezone} from './libs/TimezoneUtils';
@@ -12,22 +12,7 @@ const PLATFORM_OS_MACOS = 'Mac OS';
 const PLATFORM_IOS = 'iOS';
 const ANDROID_PACKAGE_NAME = 'com.alcohol_tracker';
 const KIROKU_URL = 'https://kiroku.cz';
-// Custom sender domains for Firebase Authentication transactional mail
-// (email verification, password reset, email-change confirmation). Configured
-// in the Firebase Console per project with matching DNS records (DKIM/SPF).
-// Subdomain isolates transactional mail reputation from the apex domain.
-// Each template sends from its own address on that domain
-// (email.verification@, password.reset@, email.change@); there is no noreply@.
-const TRANSACTIONAL_MAIL_DOMAINS = {
-  DEV: 'mail.dev.kiroku.cz',
-  PROD: 'mail.kiroku.cz',
-};
-const TRANSACTIONAL_MAIL_DOMAIN =
-  Config?.ENVIRONMENT === 'production'
-    ? TRANSACTIONAL_MAIL_DOMAINS.PROD
-    : TRANSACTIONAL_MAIL_DOMAINS.DEV;
 const PULL_REQUEST_NUMBER = Config?.PULL_REQUEST_NUMBER ?? '';
-const MAX_DATE = dateAdd(new Date(), {years: 1});
 const MIN_DATE = dateSubtract(new Date(), {years: 20});
 
 const keyModifierControl =
@@ -60,23 +45,15 @@ const SESSION_TYPES = {
 } as const;
 
 const CONST = {
-  ANDROID_PACKAGE_NAME,
   ANIMATED_TRANSITION: 300,
-  ANIMATED_TRANSITION_FROM_VALUE: 100,
   // Safety-net upper bound for a screen's entry transition. Deferred heavy
   // content flips on at `transitionEnd`; this only matters if that event never
   // fires for a given platform/modal presentation.
   SCREEN_TRANSITION_END_TIMEOUT: 1000,
-  ANIMATION_IN_TIMING: 100,
-  ANIMATION_DIRECTION: {
-    IN: 'in',
-    OUT: 'out',
-  },
   APP_DOWNLOAD_LINK: `${KIROKU_URL}/get`,
   APP_URLS: {
     DEV: 'https://dev.kiroku.cz',
     STAGING: 'https://staging.kiroku.cz',
-    PROD: KIROKU_URL,
     ADHOC: 'https://adhoc.kiroku.cz',
     TEST: 'https://test.kiroku.cz',
   },
@@ -103,7 +80,6 @@ const CONST = {
     BACKGROUND: 'background',
     INACTIVE: 'inactive',
   },
-  APP_IN_BETA: true,
   // Compile-time feature-flag defaults. Read through `FeatureFlags.isEnabled`
   // or `useFeatureFlag`, never directly: a remote override in the global config
   // (`config/feature_flags/<FLAG>`) wins over these. See
@@ -238,7 +214,6 @@ const CONST = {
     ANONYMOUS: 'anonymousAccount',
     SUPPORT: 'support',
   },
-  AVAILABLE_PLATFORMS: ['ios', 'android'],
   ACTIVITY_INDICATOR_SIZE: {
     SMALL: 'small',
     LARGE: 'large',
@@ -260,14 +235,8 @@ const CONST = {
   },
   AVATAR_ROW_SIZE: {
     DEFAULT: 4,
-    LARGE_SCREEN: 8,
   },
   BROWSER: {
-    CHROME: 'chrome',
-    FIREFOX: 'firefox',
-    IE: 'ie',
-    EDGE: 'edge',
-    Opera: 'opera',
     SAFARI: 'safari',
     OTHER: 'other',
   },
@@ -279,15 +248,6 @@ const CONST = {
     DISABLED: 'disabled',
   },
   CALENDAR_COLORS: {
-    LIGHT: {
-      YELLOW: 'yellow',
-      ORANGE: 'orange',
-    },
-    DARK: {
-      RED: 'red',
-      BLACK: 'black',
-      GREEN: 'green',
-    },
     TEXT: {
       WHITE: 'white',
       BLACK: 'black',
@@ -298,7 +258,6 @@ const CONST = {
     // Numbers were arbitrarily picked.
     MIN_YEAR: CURRENT_YEAR - 100,
     MAX_YEAR: CURRENT_YEAR + 100,
-    MAX_DATE,
     MIN_DATE,
   },
   COLOR_SCHEME: {
@@ -309,40 +268,18 @@ const CONST = {
     HEIGHT: 220,
     WIDTH: 130,
   },
-  COUNTRY: {
-    US: 'US',
-    CZ: 'CZ',
-  },
-  CUSTOM_STATUS_TYPES: {
-    NEVER: 'never',
-    THIRTY_MINUTES: 'thirtyMinutes',
-    ONE_HOUR: 'oneHour',
-    AFTER_TODAY: 'afterToday',
-    AFTER_WEEK: 'afterWeek',
-    CUSTOM: 'custom',
-  },
   DATE: {
-    SQL_DATE_TIME: 'YYYY-MM-DD HH:mm:ss',
     FNS_FORMAT_STRING: 'yyyy-MM-dd',
     LOCAL_TIME_FORMAT: 'h:mm a',
     SHORT_TIME_FORMAT: 'HH:mm',
-    YEAR_MONTH_FORMAT: 'yyyyMM',
     MONTH_FORMAT: 'MMMM',
     SHORT_MONTH_FORMAT: 'LLL',
-    WEEKDAY_TIME_FORMAT: 'eeee',
     MONTH_DAY_ABBR_FORMAT: 'MMM d',
     SHORT_DATE_FORMAT: 'MM-dd',
     MONTH_DAY_YEAR_ABBR_FORMAT: 'MMM d, yyyy',
-    MONTH_DAY_YEAR_FORMAT: 'MMMM d, yyyy',
     MONTH_YEAR_ABBR_FORMAT: 'MMM yyyy',
-    FNS_TIMEZONE_FORMAT_STRING: "yyyy-MM-dd'T'HH:mm:ssXXX",
-    FNS_DB_FORMAT_STRING: 'yyyy-MM-dd HH:mm:ss.SSS',
-    LONG_DATE_FORMAT_WITH_WEEKDAY: 'eeee, MMMM d, yyyy',
     CALENDAR_FORMAT: 'yyyy-MM-dd',
-    UNIX_EPOCH: '1970-01-01 00:00:00.000',
-    MAX_DATE: '9999-12-31',
     MIN_DATE: '0001-01-01',
-    ORDINAL_DAY_OF_MONTH: 'do',
   },
 
   TIME_UNITS: {
@@ -353,11 +290,6 @@ const CONST = {
     WEEK: 'week',
     MONTH: 'month',
     YEAR: 'year',
-  },
-
-  DATE_BIRTH: {
-    MIN_AGE: 18,
-    MAX_AGE: 150,
   },
 
   DEEPLINK_BASE_URL: 'kiroku://',
@@ -421,7 +353,6 @@ const CONST = {
   },
   /** The friend list offers search from this many friends up. */
   FRIEND_LIST_SEARCH_MIN_FRIENDS: 8,
-  DEFAULT_AVATAR_COUNT: 24,
   DIRECTION: {
     LEFT: 'left',
     RIGHT: 'right',
@@ -441,12 +372,9 @@ const CONST = {
     TEST: 'test',
   },
   LHN_SKELETON_VIEW_ITEM_HEIGHT: 64,
-  SEARCH_SKELETON_VIEW_ITEM_HEIGHT: 108,
   EMAIL: {
     KIROKU: 'kiroku.alcohol.tracker@gmail.com',
     KIROKU_EMAIL_DOMAIN: '@kiroku.cz',
-    TRANSACTIONAL_MAIL_DOMAIN,
-    TRANSACTIONAL_MAIL_DOMAINS,
   },
   EMPTY_ARRAY,
   EMPTY_OBJECT,
@@ -474,14 +402,7 @@ const CONST = {
   EVENTS: {
     SCROLLING: 'scrolling',
   },
-
-  // Character Limits
-  FORM_CHARACTER_LIMIT: 50,
-  LEGAL_NAMES_CHARACTER_LIMIT: 150,
-  LOGIN_CHARACTER_LIMIT: 254,
   SESSION_NOTE_CHARACTER_LIMIT: 256,
-  CATEGORY_NAME_LIMIT: 256,
-  TAG_NAME_LIMIT: 256,
   TITLE_CHARACTER_LIMIT: 100,
   DESCRIPTION_LIMIT: 1000,
   SESSION_NAME_CHARACTER_LIMIT: 80,
@@ -576,81 +497,14 @@ const CONST = {
   MISSING_TRANSLATION: 'MISSING TRANSLATION',
   LANGUAGES: ['en', 'cs_cz'],
 
-  SEARCH: {
-    RESULTS_PAGE_SIZE: 50,
-    // Minimum normalized-prefix length for a `nickname_to_id` range query.
-    // Shorter prefixes are rejected to avoid scanning most of the index.
-    MIN_NICKNAME_PREFIX_LENGTH: 2,
-    // Upper bound on token buckets pulled for a single prefix range query.
-    NICKNAME_MAX_RESULTS: 50,
-    // Upper bound on token entries written per user, to cap index fan-out.
-    NICKNAME_MAX_TOKENS: 8,
-    DATA_TYPES: {
-      SESSION: 'session',
-    },
-    ACTION_TYPES: {
-      VIEW: 'view',
-    },
-    SORT_ORDER: {
-      ASC: 'asc',
-      DESC: 'desc',
-    },
-    STATUS: {
-      SESSION: {
-        ALL: 'all',
-        FINISHED: 'finished',
-      },
-    },
-    TABLE_COLUMNS: {
-      DATE: 'date',
-      DESCRIPTION: 'description',
-      FROM: 'from',
-      TO: 'to',
-      CATEGORY: 'category',
-      TAG: 'tag',
-      TYPE: 'type',
-      ACTION: 'action',
-    },
-    SYNTAX_OPERATORS: {
-      AND: 'and',
-      OR: 'or',
-      EQUAL_TO: 'eq',
-      NOT_EQUAL_TO: 'neq',
-      GREATER_THAN: 'gt',
-      GREATER_THAN_OR_EQUAL_TO: 'gte',
-      LOWER_THAN: 'lt',
-      LOWER_THAN_OR_EQUAL_TO: 'lte',
-    },
-    SYNTAX_ROOT_KEYS: {
-      TYPE: 'type',
-      STATUS: 'status',
-      SORT_BY: 'sortBy',
-      SORT_ORDER: 'sortOrder',
-    },
-    SYNTAX_FILTER_KEYS: {
-      DATE: 'date',
-      AMOUNT: 'amount',
-      FROM: 'from',
-      TO: 'to',
-      CATEGORY: 'category',
-      TAG: 'tag',
-      KEYWORD: 'keyword',
-      IN: 'in',
-    },
-  },
-
-  DESKTOP_HEADER_PADDING: 12,
-
   ICON_TYPE_ICON: 'icon',
   ICON_TYPE_AVATAR: 'avatar',
   INVALID_CHARS: ['.', '#', '$', '[', ']'],
   JSON_CODE: {
-    SUCCESS: 200,
     BAD_REQUEST: 400,
     NOT_AUTHENTICATED: 407,
     EXP_ERROR: 666,
     MANY_WRITES_ERROR: 665,
-    UNABLE_TO_RETRY: 'unableToRetry',
     UPDATE_REQUIRED: 426,
   },
   PLATFORM_SPECIFIC_KEYS: {
@@ -662,10 +516,6 @@ const CONST = {
     SHIFT: {
       DEFAULT: 'shift',
     },
-  },
-  ENVIRONMENT_SUFFIX: {
-    DEV: ' Dev',
-    ADHOC: ' AdHoc',
   },
   KEYBOARD_SHORTCUTS: {
     SEARCH: {
@@ -795,9 +645,6 @@ const CONST = {
       modifiers: [],
     },
   },
-  KEYBOARD_SHORTCUTS_TYPES: {
-    NAVIGATION_SHORTCUT: KEYBOARD_SHORTCUT_NAVIGATION_TYPE,
-  },
   KEYBOARD_SHORTCUT_KEY_DISPLAY_NAME: {
     CONTROL: 'CTRL',
     ESCAPE: 'ESC',
@@ -819,7 +666,6 @@ const CONST = {
    */
   MAX_TO_RENDER_PER_BATCH: {
     DEFAULT: 5,
-    CAROUSEL: 3,
   },
 
   /**
@@ -838,7 +684,6 @@ const CONST = {
 
   // When generating a random value to fit in 7 digits (for the `middle` or `right` parts above), this is the maximum value to multiply by Math.random().
   MAX_INT_FOR_RANDOM_7_DIGIT_VALUE: 10000000,
-  MERGED_ACCOUNT_PREFIX: 'MERGED_',
   MODAL: {
     MODAL_TYPE: {
       CONFIRM: 'confirm',
@@ -860,7 +705,6 @@ const CONST = {
       CENTER: 'center',
       RIGHT: 'right',
     },
-    POPOVER_MENU_PADDING: 8,
     RESTORE_FOCUS_TYPE: {
       DEFAULT: 'default',
       DELETE: 'delete',
@@ -869,43 +713,10 @@ const CONST = {
     ANIMATION_TIMING: {
       DEFAULT_IN: 300,
       DEFAULT_OUT: 200,
-      DEFAULT_RIGHT_DOCKED_IOS_IN: 500,
-      DEFAULT_RIGHT_DOCKED_IOS_OUT: 400,
-      FAB_IN: 350,
-      FAB_OUT: 200,
     },
   },
-  MONTHS: [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
-  ],
-  MONTHS_ABBREVIATED: [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ],
   NAVIGATION: {
     TYPE: {
-      FORCED_UP: 'FORCED_UP',
       UP: 'UP',
     },
     ACTION_TYPE: {
@@ -974,20 +785,13 @@ const CONST = {
 
   KEYBOARD_TYPE: {
     VISIBLE_PASSWORD: 'visible-password',
-    ASCII_CAPABLE: 'ascii-capable',
     NUMBER_PAD: 'number-pad',
-    DECIMAL_PAD: 'decimal-pad',
   },
 
   INPUT_MODE: {
     NONE: 'none',
     TEXT: 'text',
-    DECIMAL: 'decimal',
-    NUMERIC: 'numeric',
-    TEL: 'tel',
-    SEARCH: 'search',
     EMAIL: 'email',
-    URL: 'url',
   },
 
   VERIFY_EMAIL: {
@@ -996,21 +800,14 @@ const CONST = {
   },
 
   SESSION_STORAGE_KEYS: {
-    INITIAL_URL: 'INITIAL_URL',
-    ACTIVE_WORKSPACE_ID: 'ACTIVE_WORKSPACE_ID',
     RETRY_LAZY_REFRESHED: 'RETRY_LAZY_REFRESHED',
   },
 
   NETWORK: {
-    METHOD: {
-      POST: 'post',
-    },
     MIN_RETRY_WAIT_TIME_MS: 10,
     MAX_RANDOM_RETRY_WAIT_TIME_MS: 100,
     MAX_RETRY_WAIT_TIME_MS: 10 * 1000,
-    PROCESS_REQUEST_DELAY_MS: 1000,
     MAX_PENDING_TIME_MS: 10 * 1000,
-    RECHECK_INTERVAL_MS: 60 * 1000,
     MAX_REQUEST_RETRIES: 10,
     // Once the request queue has dropped a live-session flush
     // MAX_LIVE_FLUSH_DROPS times in a row (see `DrinkingSession`), the
@@ -1045,7 +842,6 @@ const CONST = {
     automatic: true,
     selected: getDeviceTimezone(),
   },
-  DEFAULT_ACCOUNT_DATA: {errors: null, success: '', isLoading: false},
   DEFAULT_NETWORK_DATA: {isOffline: false},
   DEFAULT_CLOSE_ACCOUNT_DATA: {errors: null, success: '', isLoading: false},
 
@@ -1170,33 +966,15 @@ const CONST = {
     CONFIG_CHANNEL: 'config',
     CONFIG_UPDATE_EVENT: 'configUpdate',
   },
-  REASON_FOR_LEAVING: {
-    DB_KEY_LENGTH: 32,
-  },
 
   REGEX: {
-    SPECIAL_CHARS_WITHOUT_NEWLINE: /((?!\n)[()-\s\t])/g,
-    DIGITS_AND_PLUS: /^\+?[0-9]*$/,
-    ALPHABETIC_AND_LATIN_CHARS: /^[\p{Script=Latin} ]*$/u,
-    NON_ALPHABETIC_AND_NON_LATIN_CHARS: /[^\p{Script=Latin}]/gu,
-    ACCENT_LATIN_CHARS: /[\u00C0-\u017F]/g,
     INVISIBLE_CHARACTERS_GROUPS: /[\p{C}\p{Z}]/gu,
     EMAIL:
       /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|.(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/,
     OTHER_INVISIBLE_CHARACTERS: /[\u3164]/g,
-    POSITIVE_INTEGER: /^\d+$/,
     ROUTES: {
       REDUNDANT_SLASHES: /(\/{2,})|(\/$)/g,
     },
-    NON_NUMERIC: /\D/g,
-    CODE_2FA: /^\d{6}$/,
-    NUMBER: /^[0-9]+$/,
-    CARD_NUMBER: /^[0-9]{15,16}$/,
-    CARD_SECURITY_CODE: /^[0-9]{3,4}$/,
-    CARD_EXPIRATION_DATE: /^(0[1-9]|1[0-2])([^0-9])?([0-9]{4}|([0-9]{2}))$/,
-    TIME_FORMAT: /^\d{2}:\d{2} [AP]M$/,
-    DATE_TIME_FORMAT: /^\d{2}-\d{2} \d{2}:\d{2} [AP]M$/,
-    YEAR_DATE_TIME_FORMAT: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} [AP]M$/,
     // at least 8 characters, 1 capital letter, 1 lowercase number, 1 number
     COMPLEX_PASSWORD: /^(?=.*[A-Z])(?=.*[0-9])(?=.*[a-z]).{8,}$/,
   },
@@ -1281,7 +1059,6 @@ const CONST = {
   SESSION_EXPIRY: 60 * 60 * 1000 * 12, // 12 hours
   SESSION: {
     TYPES: SESSION_TYPES,
-    REALTIME: [SESSION_TYPES.LIVE],
     // The tabs under the capture screen's header: logging drinks, and
     // everything else about the session.
     SCREEN_TABS: {
@@ -1362,13 +1139,6 @@ const CONST = {
       NIGHT: 22,
     },
   },
-  SOCIALS: {
-    TWITTER: '',
-    INSTAGRAM: '',
-    FACEBOOK: '',
-    LINKEDIN: '',
-  },
-  SPACE_CHARACTER_WIDTH: 4,
   STATUS_BAR_STYLE: {
     LIGHT_CONTENT: 'light-content',
     DARK_CONTENT: 'dark-content',
@@ -1378,7 +1148,6 @@ const CONST = {
     // The App Store listing (com.kiroku.app, app id 6670502234). Update and
     // force-update prompts open this, so it must point at the live store app.
     IOS: 'https://apps.apple.com/app/id6670502234',
-    DESKTOP: '',
   },
   TOOLTIP_MAX_LINES: 3,
   THEME: {
@@ -1394,10 +1163,6 @@ const CONST = {
   },
   TIMING: {
     HOMEPAGE_INITIAL_RENDER: 'homepage_initial_render',
-    SEARCH_RENDER: 'search_render',
-    COLD: 'cold',
-    WARM: 'warm',
-    COMMENT_LENGTH_DEBOUNCE_TIME: 500,
     RESIZE_DEBOUNCE_TIME: 100,
     SEARCH_OPTION_LIST_DEBOUNCE_TIME: 300,
     TOOLTIP_SENSE: 1000,
@@ -1412,13 +1177,6 @@ const CONST = {
     PM: 'PM',
   },
   INDENTS: '    ',
-  TWO_FACTOR_AUTH_STEPS: {
-    CODES: 'CODES',
-    VERIFY: 'VERIFY',
-    SUCCESS: 'SUCCESS',
-    ENABLED: 'ENABLED',
-    DISABLED: 'DISABLED',
-  },
   DRINKS: {
     // Perhaps move to types?
     KEYS: {
@@ -1521,18 +1279,6 @@ const CONST = {
     other: {ml: [40, 100, 200, 330], abv: [0.05, 0.1, 0.4]},
   },
 
-  GENDER: {
-    MALE: 'male',
-    FEMALE: 'female',
-    OTHER: 'other',
-  },
-
-  // 6 numeric digits
-  VALIDATE_CODE_REGEX_STRING: /^\d{6}$/,
-
-  // 8 alphanumeric characters
-  RECOVERY_CODE_REGEX_STRING: /^[a-zA-Z0-9]{8}$/,
-
   UNICODE: {
     LTR: '\u2066',
   },
@@ -1544,16 +1290,8 @@ const CONST = {
   VALIDATE_FOR_LEADINGSPACES_HTML_TAG_REGEX: /<([\s]+.+[\s]*)>/g,
 
   VIDEO_PLAYER: {
-    POPOVER_Y_OFFSET: -30,
-    PLAYBACK_SPEEDS: [0.25, 0.5, 1, 1.5, 2],
-    HIDE_TIME_TEXT_WIDTH: 250,
     MIN_WIDTH: 170,
     MIN_HEIGHT: 120,
-    CONTROLS_POSITION: {
-      NATIVE: 32,
-      NORMAL: 8,
-    },
-    DEFAULT_VIDEO_DIMENSIONS: {width: 1900, height: 1400},
   },
 
   WHITELISTED_TAGS: [/<>/, /< >/, /<->/, /<-->/, /<br>/, /<br\/>/],
