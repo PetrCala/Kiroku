@@ -622,7 +622,7 @@
       "count": 1
     },
     "rulesdir/no-onyx-connect": {
-      "count": 3
+      "count": 2
     }
   },
   "src/libs/Environment/betaChecker/index.android.ts": {

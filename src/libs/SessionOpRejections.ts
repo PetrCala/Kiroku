@@ -359,7 +359,7 @@ function buildRejection(
     sessionId: op.sessionId,
     type: op.type,
     status: status as SessionOpRejection['status'],
-    message: typeof message === 'string' ? message : error.message ?? '',
+    message: typeof message === 'string' ? message : (error.message ?? ''),
     payload: op.payload,
     at,
   };
