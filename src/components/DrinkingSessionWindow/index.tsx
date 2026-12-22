@@ -50,6 +50,7 @@ import {getVisibleDrinkCount} from '@libs/SessionCapture';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import AddDrinkPanel from './AddDrinkPanel';
 import SessionHeader from './SessionHeader';
+import SessionOpRejectionToast from './SessionOpRejectionToast';
 import SessionPeopleButton from './SessionPeopleButton';
 import SessionDetailsTab from './SessionDetailsTab';
 import SessionSummaryRow from './SessionSummaryRow';
@@ -406,6 +407,13 @@ function DrinkingSessionWindow({
           }
         />
         <SessionTabs activeTab={activeTab} onTabPress={setActiveTab} />
+        {isShared && !!sharedSession && (
+          <SessionOpRejectionToast
+            sessionId={sessionId}
+            sharedSession={sharedSession}
+            isVisible={isFocused && !removedDrink}
+          />
+        )}
         {/* A swipe left goes from Add to Details and a swipe right comes
             back. A left swipe on a drink row is the row's: it removes the
             drink. A right swipe on Add is the card's, and goes back home. */}

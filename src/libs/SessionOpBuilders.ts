@@ -450,14 +450,26 @@ function buildSessionDiffOps(
 }
 
 /**
+ * Whether a `set_times` only moves the session's end. A live save always
+ * carries one of these, since the end moves to now.
+ */
+function movesOnlyTheEnd(op: PendingSessionOp): boolean {
+  return (
+    op.patch.start_time === op.undo.start_time &&
+    op.patch.timezone === undefined
+  );
+}
+
+/**
  * The ops a SHARED session takes, out of the ones a change to it was built as
- * (RFC §5.2, W6a). A shared session goes through the same builders as a solo
- * one, so a save or a whole-day shift may come out with ops the server refuses
- * there, and those are dropped here rather than sent to bounce:
+ * (RFC §5.2). A shared session goes through the same builders as a solo one, so
+ * a save may come out with ops the server refuses there, and those are dropped
+ * here rather than sent to bounce:
  *
- * - `rename` and `set_times` are 422 on a shared session until W6b. A live
- *   save always carries a `set_times` (its end time moved), and the end it
- *   closes with names the end time anyway.
+ * - The name and the times are the admin's. Anyone else's `rename` and
+ *   `set_times` are dropped. So is the admin's `set_times` next to an `end`
+ *   that says the same: every op on a shared session goes to every member's
+ *   phone.
  * - Only the admin ends a shared session. The admin's end goes as `close`,
  *   the shared session's own op; anyone else's is dropped, since the server
  *   would answer it with a permission error.
@@ -465,15 +477,19 @@ function buildSessionDiffOps(
  * `isAdmin` is `undefined` when this device doesn't hold the shared document
  * yet and can't tell. The end then goes as it was built: the server closes on
  * the admin's `end` and refuses anyone else's, so nothing is decided here on a
- * guess.
+ * guess. A name or a time isn't sent on one either.
  */
 function adaptOpsForSharedSession(
   ops: PendingSessionOp[],
   isAdmin: boolean | undefined,
 ): PendingSessionOp[] {
+  const hasEnd = ops.some(op => op.type === END);
   return ops.flatMap((op): PendingSessionOp[] => {
-    if (op.type === RENAME || op.type === SET_TIMES) {
-      return [];
+    if (op.type === RENAME) {
+      return isAdmin ? [op] : [];
+    }
+    if (op.type === SET_TIMES) {
+      return isAdmin && !(hasEnd && movesOnlyTheEnd(op)) ? [op] : [];
     }
     if (op.type !== END || isAdmin === undefined) {
       return [op];

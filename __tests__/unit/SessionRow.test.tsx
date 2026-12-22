@@ -48,6 +48,11 @@ jest.mock('@hooks/useLocalize', () => ({
       params ? `${key}:${JSON.stringify(params)}` : key,
   }),
 }));
+let mockIsLeaving = false;
+jest.mock('@hooks/useIsLeavingSession', () => ({
+  __esModule: true,
+  default: () => mockIsLeaving,
+}));
 const mockPreferences = {
   drinks_to_units: {beer: 1, wine: 1.5},
   units_to_colors: {yellow: 3, orange: 6},
@@ -150,6 +155,7 @@ const choose = (actionName: string) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockIsLeaving = false;
 });
 
 describe('DrinkingSessionOverview', () => {
@@ -173,6 +179,16 @@ describe('DrinkingSessionOverview', () => {
     );
     fireEvent(row(), 'longPress');
     expect(DS.navigateToEditSessionScreen).toHaveBeenCalledWith('s1', session);
+  });
+
+  it('opens the summary of a running session the user is leaving', () => {
+    mockIsLeaving = true;
+    renderRow({session: {...session, ongoing: true}});
+    fireEvent.press(row());
+    expect(Navigation.navigate).toHaveBeenCalledWith(
+      ROUTES.DRINKING_SESSION_SUMMARY.getRoute('s1'),
+    );
+    expect(DS.navigateToOngoingSessionScreen).not.toHaveBeenCalled();
   });
 
   it('opens the menu from its own button alone', () => {

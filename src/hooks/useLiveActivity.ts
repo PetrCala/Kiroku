@@ -6,6 +6,7 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {Config} from '@src/types/onyx';
 import useCurrentUserPreferences from './useCurrentUserPreferences';
 import useFeatureFlag from './useFeatureFlag';
+import {useIsLeavingLiveSession} from './useIsLeavingSession';
 import useLocalize from './useLocalize';
 
 const autoCloseDefaultSelector = (config: OnyxEntry<Config>) =>
@@ -28,6 +29,7 @@ function useLiveActivity(): void {
     ONYXKEYS.ONGOING_SESSION_DATA,
   );
   const isSessionHydrated = ongoingSessionMetadata.status === 'loaded';
+  const isLeavingLiveSession = useIsLeavingLiveSession();
   const preferences = useCurrentUserPreferences();
   const {translate} = useLocalize();
   const [autoCloseDefaultHours] = useOnyx(ONYXKEYS.CONFIG, {
@@ -45,7 +47,7 @@ function useLiveActivity(): void {
       return;
     }
     LiveActivityActions.sync({
-      session: isEnabled ? ongoingSession : undefined,
+      session: isEnabled && !isLeavingLiveSession ? ongoingSession : undefined,
       drinksToUnits,
       translate,
       autoClosePreference,
@@ -53,6 +55,7 @@ function useLiveActivity(): void {
     });
   }, [
     isEnabled,
+    isLeavingLiveSession,
     isSessionHydrated,
     ongoingSession,
     drinksToUnits,

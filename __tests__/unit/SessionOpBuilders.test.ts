@@ -395,8 +395,8 @@ describe('buildSessionDiffOps end op', () => {
 /**
  * W6a: what a shared session refuses never leaves the device. A live save on
  * one comes out of `buildSessionDiffOps` with the `set_times` every live save
- * carries and a solo `end`; the server answers the first with 422 and only the
- * admin's end closes.
+ * carries and a solo `end`; the name and the times are the admin's to change,
+ * and only the admin's end closes.
  */
 describe('adaptOpsForSharedSession', () => {
   const liveSave = () =>
@@ -412,15 +412,15 @@ describe('adaptOpsForSharedSession', () => {
       {shouldIncludeEntries: false},
     );
 
-  it("sends the admin's end as close, and drops rename and set_times", () => {
+  it("sends the admin's end as close, with the name but not the end again", () => {
     const before = liveSave();
     expect(types(before)).toEqual(
       expect.arrayContaining([RENAME, SET_TIMES, SET_NOTE, END]),
     );
 
     const ops = adaptOpsForSharedSession(before, true);
-    expect(types(ops)).toEqual([SET_NOTE, CLOSE]);
-    const close = ops.at(-1);
+    expect([...types(ops)].sort()).toEqual([CLOSE, RENAME, SET_NOTE].sort());
+    const close = ops.find(op => op.type === CLOSE);
     const end = before.find(op => op.type === END);
     // The same op, renamed: its payload, patch, undo and id are the end's.
     expect(close).toEqual({...end, type: CLOSE});
@@ -437,6 +437,27 @@ describe('adaptOpsForSharedSession', () => {
       SET_NOTE,
       END,
     ]);
+  });
+
+  it("keeps the admin's new times, also when the same save ends the session", () => {
+    const save = (ongoing: boolean) =>
+      buildSessionDiffOps(
+        session({ongoing: true}),
+        session({
+          ongoing,
+          start_time: START - 60_000,
+          end_time: START + 3_600_000,
+        }),
+        {shouldIncludeEnd: !ongoing},
+      );
+    expect(types(adaptOpsForSharedSession(save(true), true))).toEqual([
+      SET_TIMES,
+    ]);
+    expect(types(adaptOpsForSharedSession(save(false), true))).toEqual(
+      expect.arrayContaining([SET_TIMES, CLOSE]),
+    );
+    expect(types(adaptOpsForSharedSession(save(true), false))).toEqual([]);
+    expect(types(adaptOpsForSharedSession(save(true), undefined))).toEqual([]);
   });
 
   it('passes entry ops through untouched', () => {

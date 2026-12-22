@@ -6,7 +6,10 @@ import getPlatform from '@libs/getPlatform';
 import Log from '@libs/Log';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import {getSessionDisplayName} from '@libs/SessionName';
-import {isSharedSession} from '@libs/SharedSessionUtils';
+import {
+  isSharedSession,
+  isSharedSessionsEnabled,
+} from '@libs/SharedSessionUtils';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -15,6 +18,7 @@ import type {
   HeldSessionDelete,
 } from '@src/types/onyx';
 import * as DS from './DrinkingSession';
+import * as SharedSessionOps from './SharedSessionOps';
 
 /**
  * Deleting a finished session, with a few seconds to take it back.
@@ -36,6 +40,10 @@ import * as DS from './DrinkingSession';
  * - the app was closed before any of that: the next launch sends it.
  *
  * Offline, the request joins the queue like any other write.
+ *
+ * A shared session goes the same way, only what is deleted is the user's own
+ * copy of it (`SharedSessionOps.deleteSharedSessionCopy`). It may still be
+ * running, since deleting it leaves it first.
  */
 
 /** Tells this run of the app from an earlier one, or from another tab. */
@@ -43,6 +51,12 @@ const RUN_ID = Str.guid();
 
 /** What this run is holding. The stored copy follows it. */
 let held: HeldSessionDelete | undefined;
+
+/**
+ * The running shared session taken out of the live buffer for the held delete,
+ * for an undo to put back. Gone with the app, and so is the undo.
+ */
+let heldLiveSession: DrinkingSession | undefined;
 
 let undoWindowMs: number = CONST.SESSION.UNDO_WINDOW_MS;
 let undoWindowTimer: ReturnType<typeof setTimeout> | undefined;
@@ -78,6 +92,7 @@ function extendUndoWindow(): void {
 function release(): HeldSessionDelete | undefined {
   const released = held;
   held = undefined;
+  heldLiveSession = undefined;
   clearTimeout(undoWindowTimer);
   return released;
 }
@@ -86,6 +101,10 @@ function release(): HeldSessionDelete | undefined {
 function send({userID, sessionId}: HeldSessionDelete): void {
   if (getFirebaseAuth().currentUser?.uid !== userID) {
     Log.warn('[SessionDelete] Dropped a delete held for another account');
+    return;
+  }
+  if (DS.isSharedSessionId(sessionId)) {
+    SharedSessionOps.deleteSharedSessionCopy(sessionId);
     return;
   }
   DS.sendSessionDelete(userID, sessionId);
@@ -124,8 +143,9 @@ function extendForScreenReader(record: HeldSessionDelete): void {
 }
 
 /**
- * Delete a finished session that has been saved. It's gone from every screen at
- * once, and for good when the time to undo it is up.
+ * Delete a finished session that has been saved, or the user's copy of a shared
+ * one. It's gone from every screen at once, and for good when the time to undo
+ * it is up.
  */
 function holdSessionDelete(
   sessionId: DrinkingSessionId,
@@ -136,9 +156,10 @@ function holdSessionDelete(
     Log.warn('[SessionDelete] No signed-in user to delete a session for');
     return;
   }
-  // Nothing offers to delete a shared session (the server refuses it), and a
-  // held one would vanish from every screen only to come back.
-  if (isSharedSession(session) || DS.isSharedSessionId(sessionId)) {
+  // With shared sessions off there is no way to delete one, and a held one
+  // would vanish from every screen only to come back.
+  const isShared = isSharedSession(session) || DS.isSharedSessionId(sessionId);
+  if (isShared && !isSharedSessionsEnabled()) {
     Log.warn('[SessionDelete] Not deleting a shared session', {sessionId});
     return;
   }
@@ -157,6 +178,10 @@ function holdSessionDelete(
     runID: RUN_ID,
   };
   held = record;
+  const live = isShared
+    ? DS.getSharedSessionCopies(sessionId)?.live
+    : undefined;
+  heldLiveSession = live?.ongoing ? live : undefined;
   // A merge, because Onyx applies merges in order: this way the previous
   // session is out of the snapshot before this record stops hiding it.
   Onyx.merge(ONYXKEYS.HELD_SESSION_DELETE, record);
@@ -167,12 +192,19 @@ function holdSessionDelete(
   extendForScreenReader(record);
 }
 
-/** Take the delete back. The session was never touched, so it's just there. */
+/**
+ * Take the delete back. The session was never touched, so it's just there. One
+ * that was running goes back to being the live one.
+ */
 function undoSessionDelete(): void {
+  const live = heldLiveSession;
   if (!release()) {
     return;
   }
   Onyx.merge(ONYXKEYS.HELD_SESSION_DELETE, null);
+  if (live?.id) {
+    DS.restoreLiveSession(live, live.id);
+  }
 }
 
 /**

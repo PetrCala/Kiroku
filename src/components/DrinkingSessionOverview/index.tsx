@@ -18,6 +18,7 @@ import {isSharedSession} from '@libs/SharedSessionUtils';
 import CONST from '@src/CONST';
 import {nonMidnightString} from '@libs/StringUtilsKiroku';
 import Button from '@components/Button';
+import useIsLeavingSession from '@hooks/useIsLeavingSession';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -45,6 +46,9 @@ function DrinkingSessionOverview({
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
   const [ongoingSession] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
+  // A shared session the user has just left still reads as running until the
+  // server confirms it, and its live screen would only close again.
+  const isLeaving = useIsLeavingSession(sessionId);
   // Convert the timestamp to a Date object
   const timeString = nonMidnightString(
     DateUtils.getLocalizedTime(session.start_time, session.timezone),
@@ -53,7 +57,7 @@ function DrinkingSessionOverview({
 
   const onSessionButtonPress = () => {
     (async () => {
-      if (!session?.ongoing) {
+      if (!session?.ongoing || isLeaving) {
         Navigation.navigate(
           ROUTES.DRINKING_SESSION_SUMMARY.getRoute(sessionId),
         );

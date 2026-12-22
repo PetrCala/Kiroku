@@ -67,6 +67,8 @@ describe('getSharedSessionErrorKind', () => {
     [500, 'unknown'],
     [502, 'unknown'],
     [400, 'unknown'],
+    [460, 'permission'],
+    [422, 'unprocessable'],
   ])('maps status %s to %s', (status, kind) => {
     expect(SharedSession.getSharedSessionErrorKind(httpsError(status))).toBe(
       kind,
@@ -100,6 +102,40 @@ describe('getSharedSessionErrorKind', () => {
     );
     expect(SharedSession.getSharedSessionErrorKind(undefined)).toBe('unknown');
     expect(SharedSession.getSharedSessionErrorKind('404')).toBe('unknown');
+  });
+});
+
+describe('getCurrentSharedSessionId', () => {
+  function conflict(data?: Record<string, unknown>): HttpsError {
+    return new HttpsError({message: 'Conflict', status: '409', data});
+  }
+
+  it('sets apart the 409 the user can answer, and names the session', () => {
+    const error = conflict({
+      code: 'leave_current_required',
+      current_session_id: '-Ncurrent',
+    });
+    expect(SharedSession.getSharedSessionErrorKind(error)).toBe(
+      'leave_current_required',
+    );
+    expect(SharedSession.getCurrentSharedSessionId(error)).toBe('-Ncurrent');
+  });
+
+  it('names nothing for any other failure', () => {
+    expect(
+      SharedSession.getSharedSessionErrorKind(
+        conflict({code: 'session_full', current_session_id: '-Ncurrent'}),
+      ),
+    ).toBe('conflict');
+    [
+      conflict({code: 'session_full', current_session_id: '-Ncurrent'}),
+      conflict({code: 'leave_current_required'}),
+      conflict(),
+      new Error('boom'),
+      undefined,
+    ].forEach(error =>
+      expect(SharedSession.getCurrentSharedSessionId(error)).toBeUndefined(),
+    );
   });
 });
 
@@ -225,6 +261,21 @@ describe('fetchSessionJoinCode / resetSessionJoinCode', () => {
     );
   });
 
+  it('names the session to leave when sharing one means leaving another', async () => {
+    mockedRequest.mockResolvedValueOnce({
+      jsonCode: 200,
+      onyxData: [],
+      joinCode: CODE,
+    });
+    await SharedSession.fetchSessionJoinCode(SESSION_ID, {
+      leaveSessionId: '-Ncurrent',
+    });
+    expect(mockedRequest).toHaveBeenCalledWith(
+      SIDE_EFFECT_REQUEST_COMMANDS.GET_SESSION_JOIN_CODE,
+      {sessionId: SESSION_ID, leaveSessionId: '-Ncurrent'},
+    );
+  });
+
   it('resets the code and resolves with the new one', async () => {
     mockedRequest.mockResolvedValueOnce({
       jsonCode: 200,
@@ -261,6 +312,17 @@ describe('inviteFriendsToSession', () => {
     expect(mockedRequest).toHaveBeenCalledWith(
       SIDE_EFFECT_REQUEST_COMMANDS.INVITE_TO_SHARED_SESSION,
       {sessionId: SESSION_ID, userIds: ['a', 'b', 'c']},
+    );
+  });
+
+  it('names the session to leave when there is one', async () => {
+    mockedRequest.mockResolvedValueOnce({jsonCode: 200, onyxData: []});
+    await SharedSession.inviteFriendsToSession(SESSION_ID, ['a'], {
+      leaveSessionId: '-Ncurrent',
+    });
+    expect(mockedRequest).toHaveBeenCalledWith(
+      SIDE_EFFECT_REQUEST_COMMANDS.INVITE_TO_SHARED_SESSION,
+      {sessionId: SESSION_ID, userIds: ['a'], leaveSessionId: '-Ncurrent'},
     );
   });
 

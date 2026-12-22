@@ -411,6 +411,9 @@ const CONST = {
       ALREADY_MEMBER: 'already_member',
       UNABLE: 'unable',
     },
+    // How long the live screen says why a change was refused. As long as an
+    // undo offer: it is read in passing, and there is nothing to tap.
+    REJECTION_NOTICE_MS: 5000,
     // The `type` of the push sent to a friend who is invited to a session.
     PUSH_TYPE_SESSION_INVITE: 'session_invite',
     // A member's status in the session (`SESSION.MEMBER_STATUS`). `left` and
