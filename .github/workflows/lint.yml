@@ -15,6 +15,7 @@ permissions:
 
 jobs:
   lint:
+    # A required check on master goes by this name, so it stays.
     name: ESLint check
     if: ${{ github.actor != 'KirokuAdmin' || github.event_name == 'workflow_call' }}
     runs-on: ubuntu-latest
@@ -27,23 +28,7 @@ jobs:
       - name: Setup Bun
         uses: ./.github/actions/composite/setupBun
 
-      - name: Cache ESLint cache
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
-        with:
-          path: node_modules/.cache/eslint
-          key: ${{ runner.os }}-eslint-${{ hashFiles('bun.lock', 'eslint.config.mjs') }}
-          restore-keys: |
-            ${{ runner.os }}-eslint-
-
-      # ESLint's cache doesn't track cross-file TypeScript dependencies, which
-      # can cause stale errors. If lint fails, clear the cache and retry to
-      # rule out false positives.
-      - name: Lint JavaScript and Typescript with ESLint
-        run: |
-          if ! npm run lint; then
-            echo "Lint failed, clearing cache and retrying..."
-            rm -rf node_modules/.cache/eslint
-            npm run lint
-          fi
+      - name: Lint JavaScript and TypeScript with Bun
+        run: bun run lint
         env:
           CI: true

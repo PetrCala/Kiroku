@@ -231,8 +231,9 @@ export default defineConfig([
         // Type-aware linting: every ESLint run (even a single-file
         // `lint-changed`) builds the FULL TypeScript program from this
         // tsconfig, so each invocation costs ~a `tsc` run in memory. That is
-        // why scripts/lint.sh adapts `--concurrency` and the Node heap ceiling
-        // to total RAM -- see the RESOURCE POLICY note there before tuning.
+        // why scripts/eslint.sh adapts `--concurrency` and the Node heap ceiling
+        // to total RAM; see the RESOURCE POLICY note there before tuning.
+        // `bun lint` reads the same tsconfig but needs none of that.
         project: path.resolve(dirname, './tsconfig.json'),
         tsconfigRootDir: dirname,
       },
@@ -581,6 +582,15 @@ export default defineConfig([
   {
     linterOptions: {
       reportUnusedDisableDirectives: 'warn',
+    },
+  },
+
+  // The two rules of this config that `bun lint` doesn't have. Off, so that it
+  // and ESLint keep reporting the same.
+  {
+    rules: {
+      'lines-around-directive': 'off',
+      'spaced-comment': 'off',
     },
   },
 

@@ -5,14 +5,14 @@ The linter is the main reference: [`eslint.config.mjs`](../eslint.config.mjs) bu
 ## Tooling
 
 - **`bun fmt`** formats everything, with the options in `.prettierrc.js`. Run `bun fmt <files>` on what you change (needs Bun 1.5.0 or later).
-- **ESLint:** `npm run lint-changed` checks committed changes against `master`. Older violations are [tolerated for now](#old-lint-violations).
+- **`bun lint`** runs the rules. `bun run lint-changed` checks committed changes against `master` (with ESLint itself where Bun is older than 1.5.0). Older violations are [tolerated for now](#old-lint-violations).
 - **TypeScript** runs in strict mode. Run `bun run typecheck` (needs Bun 1.5.0 or later). CI runs the same script.
 - **Unit tests** run on Bun (1.5.0 or later): `bun run test` for the suite, `bun test <file>` for one file. Don't run plain `bun test` over several files; they leak into each other without the flag the script sets. The setup is in `bunfig.toml` and `jest/bun/`, and `npm run test:jest` still runs the suite on Jest.
 - **React Compiler:** new components and hooks must compile. See [`REACT_COMPILER.md`](REACT_COMPILER.md).
 
 ## Old lint violations
 
-`eslint-suppressions.json` counts, per file and rule, the violations that were there before a rule was enforced. ESLint reads it by itself ([bulk suppressions](https://eslint.org/docs/latest/use/suppressions)). A file may have as many violations of a rule as its entry allows. One more, and all of them are reported.
+`eslint-suppressions.json` counts, per file and rule, the violations that were there before a rule was enforced. The linter reads it by itself (ESLint's [bulk suppressions](https://eslint.org/docs/latest/use/suppressions) format). A file may have as many violations of a rule as its entry allows. One more, and all of them are reported.
 
 - **You fixed one:** lint now fails with "There are suppressions left that do not occur anymore". Run `./scripts/lint.sh <files> --prune-suppressions` and commit `eslint-suppressions.json`.
 - **You moved or renamed a file:** its entries don't follow. Fix the violations, or rename the key in `eslint-suppressions.json`.
