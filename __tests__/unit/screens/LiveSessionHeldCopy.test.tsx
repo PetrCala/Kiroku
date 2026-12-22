@@ -31,6 +31,7 @@ import ROUTES from '@src/ROUTES';
 import type {
   DrinkingSession,
   DrinkingSessionList,
+  SharedSession,
   UserDrinkingSessionsList,
 } from '@src/types/onyx';
 
@@ -533,6 +534,28 @@ describe('a live session screen whose session was closed elsewhere', () => {
       expect(mockedNavigation.navigate).not.toHaveBeenCalled();
     },
   );
+
+  it('leaves once the user leaves the shared session, before the server says so', async () => {
+    const member = {role: 'member', status: 'active'};
+    const sharedKey =
+      `${ONYXKEYS.COLLECTION.SHARED_SESSION}${SESSION_ID}` as const;
+    await Onyx.set(sharedKey, {
+      ongoing: true,
+      members: {[ME]: member},
+    } as unknown as SharedSession);
+    await renderLiveScreen();
+    expect(mockedNavigation.dismissModal).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await Onyx.merge(sharedKey, {
+        members: {[ME]: {pending_removal: true}},
+      } as unknown as SharedSession);
+    });
+    await settle();
+    expect(mockedNavigation.dismissModal).toHaveBeenCalledTimes(1);
+    // The session itself waits for the answer.
+    expect((await storedSession())?.ongoing).toBe(true);
+  });
 
   it('waits for a sub-screen on top to close before leaving', async () => {
     await renderLiveScreen();

@@ -54,6 +54,7 @@ import SessionFeed from '@components/SessionFeed';
 import FeedIntro from '@components/FeedIntro';
 import getFeedIntroState from '@components/FeedIntro/getFeedIntroState';
 import useFeatureFlag from '@hooks/useFeatureFlag';
+import {useIsLeavingLiveSession} from '@hooks/useIsLeavingSession';
 import HomeHeaderSkeleton from './HomeScreenSkeleton';
 import getHomeContentState from './getHomeContentState';
 
@@ -86,6 +87,7 @@ function HomeScreen({route}: HomeScreenProps) {
   const [isSessionOngoing] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA, {
     selector: isSessionOngoingSelector,
   });
+  const isLeavingLiveSession = useIsLeavingLiveSession();
   const [lastViewedByUser] = useOnyx(ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE);
   const [snapshotUpdateID] = useOnyx(ONYXKEYS.SESSIONS_SNAPSHOT_UPDATE_ID);
   // The signed-in user's OWN last-viewed day (the home calendar is always self).
@@ -303,7 +305,7 @@ function HomeScreen({route}: HomeScreenProps) {
   // Invites to friends' sessions follow, one compact row, so they never push
   // adding a drink further down than that (`SessionInvitesCard`).
   const renderBanner = () => {
-    if (isSessionOngoing) {
+    if (isSessionOngoing && !isLeavingLiveSession) {
       return <LiveSessionCard />;
     }
     if (lastSession && !isFeedShown) {

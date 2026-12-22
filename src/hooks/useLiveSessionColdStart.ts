@@ -13,6 +13,7 @@ import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import useCurrentUserData from './useCurrentUserData';
+import {useIsLeavingLiveSession} from './useIsLeavingSession';
 
 // One decision per JS runtime: a process launch is a cold start, anything
 // after it (a sign-out and back in, a remount) is not.
@@ -41,6 +42,8 @@ function useLiveSessionColdStart(): boolean {
   const {splashScreenState} = useSplashScreenStateContext();
   const [hasFinished, setHasFinished] = useState(hasDecided);
 
+  const isLeavingLiveSession = useIsLeavingLiveSession();
+
   const isSplashHidden = splashScreenState === CONST.BOOT_SPLASH_STATE.HIDDEN;
   const isSessionHydrated = ongoingSessionMetadata.status === 'loaded';
   const isResolved =
@@ -65,7 +68,7 @@ function useLiveSessionColdStart(): boolean {
     ])
       .then(([initialUrl, initialNotificationRoute]) => {
         const route = getColdStartLiveSessionRoute({
-          ongoingSession,
+          ongoingSession: isLeavingLiveSession ? undefined : ongoingSession,
           initialUrl,
           initialNotificationRoute,
           activeRoute: Navigation.getActiveRoute(),
@@ -85,7 +88,13 @@ function useLiveSessionColdStart(): boolean {
         });
       })
       .catch(() => setHasFinished(true));
-  }, [isResolved, isSessionHydrated, userData, ongoingSession]);
+  }, [
+    isResolved,
+    isSessionHydrated,
+    userData,
+    ongoingSession,
+    isLeavingLiveSession,
+  ]);
 
   return isResolved;
 }

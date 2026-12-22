@@ -9,6 +9,7 @@ import DrinkingSessionWindow from '@components/DrinkingSessionWindow';
 import LocationTaggingPrompt from '@components/LocationTaggingPrompt';
 import ScreenWrapper from '@components/ScreenWrapper';
 import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
+import useIsLeavingSession from '@hooks/useIsLeavingSession';
 import * as App from '@userActions/App';
 import type DeepValueOf from '@src/types/utils/DeepValueOf';
 import Navigation from '@libs/Navigation/Navigation';
@@ -26,6 +27,11 @@ function LiveSessionScreen({route}: LiveSessionScreenProps) {
   // action pipeline (see DrinkingSession.scheduleLiveSessionPersist), so the
   // screen no longer runs its own debounced sync.
   const [session] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
+
+  // Once the user leaves a shared session there is nothing left to do in it. The
+  // buffer keeps it until the server has confirmed they left, so this takes the
+  // same way out as a session that was closed somewhere else.
+  const isLeaving = useIsLeavingSession(sessionId);
 
   // The buffer is this screen's session only while it holds one under the
   // screen's id. It is cleared when the session ends or is deleted, here or
@@ -93,7 +99,7 @@ function LiveSessionScreen({route}: LiveSessionScreenProps) {
         onNavigateBack={onNavigateBack}
         sessionId={sessionId}
         session={displaySession}
-        isHeldCopy={!bufferedSession}
+        isHeldCopy={!bufferedSession || isLeaving}
         onyxKey={ONYXKEYS.ONGOING_SESSION_DATA}
         type={CONST.SESSION.TYPES.LIVE}
       />

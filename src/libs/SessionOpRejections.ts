@@ -1,0 +1,432 @@
+import isEqual from 'lodash/isEqual';
+import isPlainObject from 'lodash/isPlainObject';
+import Onyx from 'react-native-onyx';
+import type {OnyxCollection, OnyxUpdate} from 'react-native-onyx';
+import CONST from '@src/CONST';
+import ONYXKEYS from '@src/ONYXKEYS';
+import type {
+  DrinkingSession,
+  SessionOpRejection,
+  SessionOpRejectionList,
+  SharedSession,
+  UserDrinkingSessionsList,
+} from '@src/types/onyx';
+import type OnyxRequest from '@src/types/onyx/Request';
+import type SessionEntries from '@src/types/onyx/SessionEntries';
+import type {
+  SessionLateWindow,
+  SessionOpErrorCode,
+} from '@src/types/onyx/SessionOpRejection';
+import type {SessionOpParams} from './API/parameters';
+import {WRITE_COMMANDS} from './API/types';
+import DateUtils from './DateUtils';
+import type {RequestError} from './Network/SequentialQueue';
+import {isSharedSessionsEnabled} from './SharedSessionUtils';
+
+/**
+ * What a session op the server refuses leaves behind on this device (Sessions
+ * v2 RFC §5.3 and §6): the op's change is taken back, and a record of why goes
+ * to `SESSION_OP_REJECTIONS`, for the screen to tell the user.
+ *
+ * The queue calls `getRollbackUpdates` when it drops the op (`API/index`), and
+ * only then: an op that never got an answer stays queued and leaves nothing.
+ *
+ * A solo session's op can be undone as it was written, since nobody else
+ * writes to the session. A shared session moves on while the op is on its way,
+ * and the usual reason for a refusal is that it did: someone else has the
+ * drink, someone else is the host. Their change may be on this device already,
+ * and undoing past it would show the user something the server no longer says.
+ * So each value goes back only while it is still the one the op put there.
+ */
+
+type PlainObject = Record<string, unknown>;
+
+/** What this device holds under the keys a session op writes. */
+type HeldData = {
+  sharedSessions: OnyxCollection<SharedSession> | undefined;
+  liveSession: DrinkingSession | undefined;
+  storedSessions: UserDrinkingSessionsList | undefined;
+  rejections: SessionOpRejectionList | undefined;
+};
+
+/** A record nobody has looked at for this long goes when a new one comes. */
+const REJECTION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+const RECORDED_STATUSES: ReadonlySet<number> = new Set<
+  SessionOpRejection['status']
+>([
+  CONST.HTTP_STATUS.CONFLICT,
+  CONST.HTTP_STATUS.UNPROCESSABLE,
+  CONST.HTTP_STATUS.PERMISSION_DENIED,
+]);
+
+const ERROR_CODES: ReadonlySet<unknown> = new Set(
+  Object.values(CONST.SHARED_SESSION.OP_ERROR_CODE),
+);
+
+const held: HeldData = {
+  sharedSessions: undefined,
+  liveSession: undefined,
+  storedSessions: undefined,
+  rejections: undefined,
+};
+// eslint-disable-next-line rulesdir/no-onyx-connect -- module-scope wiring; the request queue rolls back outside React, with no context to hang a useOnyx on
+Onyx.connect({
+  key: ONYXKEYS.COLLECTION.SHARED_SESSION,
+  waitForCollectionCallback: true,
+  callback: value => {
+    held.sharedSessions = value ?? undefined;
+  },
+});
+// eslint-disable-next-line rulesdir/no-onyx-connect -- same as above
+Onyx.connect({
+  key: ONYXKEYS.ONGOING_SESSION_DATA,
+  callback: value => {
+    held.liveSession = value ?? undefined;
+  },
+});
+// eslint-disable-next-line rulesdir/no-onyx-connect -- same as above
+Onyx.connect({
+  key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+  callback: value => {
+    held.storedSessions = value ?? undefined;
+  },
+});
+// eslint-disable-next-line rulesdir/no-onyx-connect -- same as above
+Onyx.connect({
+  key: ONYXKEYS.SESSION_OP_REJECTIONS,
+  callback: value => {
+    held.rejections = value ?? undefined;
+  },
+});
+
+function isObject(value: unknown): value is PlainObject {
+  return isPlainObject(value);
+}
+
+/**
+ * The part of `undo` that takes back what the op itself did and nothing else.
+ *
+ * @param undo What would undo the op, from its failure data
+ * @param current What the device holds there now
+ * @param written What the op wrote there: one value, or one per op when the
+ *   queue folded an edit into the op before it
+ * @returns what to merge, or `undefined` when nothing of the op's is left
+ */
+function getRemainingUndo(
+  undo: unknown,
+  current: unknown,
+  written: unknown[],
+): unknown {
+  // The op's data doesn't say what it wrote here, so there is nothing to
+  // compare with.
+  if (written.length === 0) {
+    return undo;
+  }
+  const writtenObjects = written.filter(isObject);
+  if (writtenObjects.length === 0) {
+    // Onyx has no `null` inside a value: a `null` that was merged is a key
+    // that isn't there.
+    return written.some(value => isEqual(value ?? null, current ?? null))
+      ? undo
+      : undefined;
+  }
+  // The op put the whole thing there, a new drink: all of it goes.
+  if (undo === null) {
+    return null;
+  }
+  // What the op changed is gone altogether, and a merge would bring back a
+  // fragment of it.
+  if (!isObject(undo) || !isObject(current)) {
+    return undefined;
+  }
+  const remaining: PlainObject = {};
+  for (const [key, value] of Object.entries(undo)) {
+    const part = getRemainingUndo(
+      value,
+      current[key],
+      writtenObjects.filter(object => key in object).map(object => object[key]),
+    );
+    if (part !== undefined) {
+      remaining[key] = part;
+    }
+  }
+  return Object.keys(remaining).length > 0 ? remaining : undefined;
+}
+
+/** What the op wrote under `key`, as its rebase data repeats it. */
+function getWrittenValues(request: OnyxRequest, key: string): unknown[] {
+  return (request.rebaseData ?? [])
+    .filter(update => update.key === key)
+    .map(update => update.value);
+}
+
+/**
+ * The undo of a shared session, with what the refusal itself says put right:
+ * a claim that came too late names who has the drink, and a handover from
+ * someone who isn't the host any more must not make them look like one again.
+ */
+function withRefusalFacts(
+  undo: PlainObject,
+  op: SessionOpParams,
+  rejection: Pick<SessionOpRejection, 'code' | 'claimed_by'>,
+): PlainObject {
+  if (
+    op.type === CONST.SESSION_OP.TYPE.CLAIM_ENTRY &&
+    rejection.claimed_by &&
+    isObject(undo.entries)
+  ) {
+    const entries = Object.fromEntries(
+      Object.entries(undo.entries).map(([entryId, entry]) => [
+        entryId,
+        isObject(entry) && 'target_uid' in entry
+          ? {...entry, target_uid: rejection.claimed_by}
+          : entry,
+      ]),
+    );
+    return {...undo, entries};
+  }
+  if (
+    op.type === CONST.SESSION_OP.TYPE.TRANSFER_ADMIN &&
+    !('admin_uid' in undo) &&
+    isObject(undo.members)
+  ) {
+    const members = Object.fromEntries(
+      Object.entries(undo.members).filter(
+        ([, member]) =>
+          !isObject(member) || member.role !== CONST.SESSION.MEMBER_ROLE.ADMIN,
+      ),
+    );
+    return {...undo, members};
+  }
+  return undo;
+}
+
+/**
+ * The undo of a session, or of a copy of it, when the refusal says the drink
+ * is deleted. A deletion wins over any other change (RFC §6), so each copy the
+ * op had changed ends up with the drink deleted, whether or not this device has
+ * heard of the deletion otherwise.
+ */
+function withDeletion(
+  undo: unknown,
+  session: {entries?: SessionEntries} | undefined,
+  op: SessionOpParams,
+  code: SessionOpErrorCode | undefined,
+): unknown {
+  const entryId = op.payload.entryId;
+  if (
+    code !== CONST.SHARED_SESSION.OP_ERROR_CODE.ENTRY_DELETED ||
+    typeof entryId !== 'string'
+  ) {
+    return undo;
+  }
+  const base = isObject(undo) ? undo : {};
+  const entries = isObject(base.entries) ? base.entries : {};
+  const entryUndo = entries[entryId];
+  if (entryUndo === null || (!entryUndo && !session?.entries?.[entryId])) {
+    return undo;
+  }
+  return {
+    ...base,
+    entries: {
+      ...entries,
+      [entryId]: {...(isObject(entryUndo) && entryUndo), deleted: true},
+    },
+  };
+}
+
+/** The rollback of one update of a refused op, as the device stands now. */
+function getUndoUpdates(
+  update: OnyxUpdate,
+  request: OnyxRequest,
+  op: SessionOpParams,
+  rejection: Pick<SessionOpRejection, 'code' | 'claimed_by'>,
+  data: HeldData,
+): OnyxUpdate[] {
+  const key: string = update.key;
+  const written = getWrittenValues(request, key);
+
+  if (key === `${ONYXKEYS.COLLECTION.SHARED_SESSION}${op.sessionId}`) {
+    const shared = data.sharedSessions?.[key];
+    if (!shared) {
+      // The user is out of the session, and this device holds it no more.
+      return [];
+    }
+    if (!shared.members) {
+      // The session went while the op was pending, and what is left is the
+      // op's own data, put back on top of nothing.
+      return [
+        {onyxMethod: Onyx.METHOD.SET, key: update.key, value: null},
+      ] as OnyxUpdate[];
+    }
+    const undo = withDeletion(
+      getRemainingUndo(update.value, shared, written),
+      shared,
+      op,
+      rejection.code,
+    );
+    return isObject(undo)
+      ? ([
+          {...update, value: withRefusalFacts(undo, op, rejection)},
+        ] as OnyxUpdate[])
+      : [];
+  }
+
+  if (key === ONYXKEYS.ONGOING_SESSION_DATA) {
+    const live = data.liveSession;
+    // The buffer moved on: it holds another session, or none.
+    if (update.onyxMethod === Onyx.METHOD.SET) {
+      return live ? [] : [update];
+    }
+    if (!live || (live.id && live.id !== op.sessionId)) {
+      return [];
+    }
+    const undo = withDeletion(
+      getRemainingUndo(update.value, live, written),
+      live,
+      op,
+      rejection.code,
+    );
+    return undo === undefined
+      ? []
+      : ([{...update, value: undo}] as OnyxUpdate[]);
+  }
+
+  if (key === ONYXKEYS.CACHED_DRINKING_SESSIONS) {
+    const undo = getRemainingUndo(
+      update.value,
+      data.storedSessions ?? {},
+      written,
+    );
+    const value = Object.fromEntries(
+      Object.keys(isObject(update.value) ? update.value : {}).flatMap(uid => {
+        const sessions = isObject(undo) ? undo[uid] : undefined;
+        const session = withDeletion(
+          isObject(sessions) ? sessions[op.sessionId] : undefined,
+          data.storedSessions?.[uid]?.[op.sessionId],
+          op,
+          rejection.code,
+        );
+        return session === undefined ? [] : [[uid, {[op.sessionId]: session}]];
+      }),
+    );
+    return Object.keys(value).length > 0
+      ? ([{...update, value}] as OnyxUpdate[])
+      : [];
+  }
+
+  return [update];
+}
+
+function getLateWindow(value: unknown): SessionLateWindow | undefined {
+  return isObject(value) &&
+    typeof value.start === 'number' &&
+    typeof value.end === 'number'
+    ? {start: value.start, end: value.end}
+    : undefined;
+}
+
+/**
+ * The record of a refusal, or `undefined` for one that isn't about the session
+ * as it stands: a malformed op (400) says nothing the user could act on.
+ */
+function buildRejection(
+  op: SessionOpParams,
+  error: RequestError,
+  at: number,
+): SessionOpRejection | undefined {
+  const status = Number(error.status);
+  if (!RECORDED_STATUSES.has(status)) {
+    return undefined;
+  }
+  const {code, message, claimed_by: claimedBy, window} = error.data ?? {};
+  const rejection: SessionOpRejection = {
+    sessionId: op.sessionId,
+    type: op.type,
+    status: status as SessionOpRejection['status'],
+    message: typeof message === 'string' ? message : error.message ?? '',
+    payload: op.payload,
+    at,
+  };
+  if (ERROR_CODES.has(code)) {
+    rejection.code = code as SessionOpErrorCode;
+  }
+  if (typeof claimedBy === 'string') {
+    rejection.claimed_by = claimedBy;
+  }
+  const lateWindow = getLateWindow(window);
+  if (lateWindow) {
+    rejection.window = lateWindow;
+  }
+  return rejection;
+}
+
+/** The update that records a refusal and forgets the ones long past. */
+function getRejectionUpdate(
+  opId: string,
+  rejection: SessionOpRejection,
+  rejections: SessionOpRejectionList | undefined,
+): OnyxUpdate {
+  const value: Record<string, SessionOpRejection | null> = {};
+  Object.entries(rejections ?? {}).forEach(([id, {at}]) => {
+    if (rejection.at - at > REJECTION_MAX_AGE_MS) {
+      value[id] = null;
+    }
+  });
+  value[opId] = rejection;
+  return {
+    onyxMethod: Onyx.METHOD.MERGE,
+    key: ONYXKEYS.SESSION_OP_REJECTIONS,
+    value: value as SessionOpRejectionList,
+  };
+}
+
+/** `getRollbackUpdates`, given what the device holds and the time. */
+function buildRollbackUpdates(
+  request: OnyxRequest,
+  error: RequestError,
+  data: HeldData,
+  now: number,
+): OnyxUpdate[] {
+  const failureData = request.failureData ?? [];
+  const op = request.data as SessionOpParams | undefined;
+  if (!op?.opId || !op.sessionId) {
+    return failureData;
+  }
+  const rejection = buildRejection(op, error, now);
+  // A drink the user handed back isn't theirs, says the server. So it is not
+  // to be put back: whose it is comes with the session's own updates.
+  const isUndoWrong =
+    op.type === CONST.SESSION_OP.TYPE.DECLINE_ENTRY &&
+    rejection?.code === CONST.SHARED_SESSION.OP_ERROR_CODE.NOT_TARGET;
+  const undo = isUndoWrong
+    ? []
+    : failureData.flatMap(update =>
+        getUndoUpdates(update, request, op, rejection ?? {}, data),
+      );
+  return rejection
+    ? [...undo, getRejectionUpdate(op.opId, rejection, data.rejections)]
+    : undo;
+}
+
+/**
+ * What takes a refused write back and, for a session op, records why. Every
+ * other write is rolled back through its failure data as it stands, and so is
+ * a session op while shared sessions are off.
+ */
+function getRollbackUpdates(
+  request: OnyxRequest,
+  error: RequestError,
+): OnyxUpdate[] {
+  if (
+    request.command !== WRITE_COMMANDS.SESSION_OP ||
+    !isSharedSessionsEnabled()
+  ) {
+    return request.failureData ?? [];
+  }
+  return buildRollbackUpdates(request, error, held, DateUtils.getServerTime());
+}
+
+export {buildRollbackUpdates, getRemainingUndo, getRollbackUpdates};
+export type {HeldData};

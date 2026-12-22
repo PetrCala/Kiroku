@@ -143,6 +143,65 @@ describe('useSharedSessionAccess', () => {
     expect(access().canInvite).toBe(false);
   });
 
+  it('gives the host the name, the times and the people, and a member the way out', () => {
+    mockOnyx[SHARED_KEY] = sharedDocument(UID);
+    expect(access()).toMatchObject({
+      isAdmin: true,
+      isActiveMember: true,
+      canLeave: true,
+      canManageMembers: true,
+      canRename: true,
+      canSetTimes: true,
+    });
+    mockOnyx[SHARED_KEY] = sharedDocument(OTHER);
+    expect(access()).toMatchObject({
+      isAdmin: false,
+      isActiveMember: true,
+      canLeave: true,
+      canManageMembers: false,
+      canRename: false,
+      canSetTimes: false,
+    });
+  });
+
+  it('leaves the host of an ended session only its name and times', () => {
+    mockOnyx[SHARED_KEY] = sharedDocument(UID, {ongoing: false});
+    expect(access(liveSession({ongoing: false}))).toMatchObject({
+      canLeave: false,
+      canManageMembers: false,
+      canRename: true,
+      canSetTimes: true,
+    });
+  });
+
+  it('offers no way out twice, and none from a solo session', () => {
+    const leaving = sharedDocument(OTHER);
+    leaving.members[UID] = {...leaving.members[UID], pending_removal: true};
+    mockOnyx[SHARED_KEY] = leaving;
+    expect(access()).toMatchObject({isActiveMember: true, canLeave: false});
+
+    mockOnyx = {};
+    expect(access()).toMatchObject({
+      isAdmin: false,
+      isActiveMember: false,
+      canLeave: false,
+      canManageMembers: false,
+      canRename: true,
+      canSetTimes: true,
+    });
+  });
+
+  it('changes nothing in a shared session with the flag off', () => {
+    mockIsEnabled = false;
+    mockOnyx[SHARED_KEY] = sharedDocument(UID);
+    expect(access()).toMatchObject({
+      canLeave: false,
+      canManageMembers: false,
+      canRename: false,
+      canSetTimes: false,
+    });
+  });
+
   it('leaves both to the server while the document is missing or partial', () => {
     mockStored = {[SESSION_ID]: liveSession({shared: true})};
     expect(access()).toMatchObject({canEnd: true, canInvite: true});

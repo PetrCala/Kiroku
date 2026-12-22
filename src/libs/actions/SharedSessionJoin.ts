@@ -67,9 +67,9 @@ type JoinTarget = {code: string} | {inviteSessionId: DrinkingSessionId};
 type JoinResult = {sessionId: DrinkingSessionId; isOpen: boolean};
 
 /**
- * Thrown before anything is sent when the joiner's own session can't move
- * yet: some of its drinks have not reached the server, and moving now would
- * leave them behind.
+ * Thrown before anything is sent when the session the joiner is in can't be
+ * moved or left yet: some of its drinks have not reached the server, and
+ * joining now would leave them behind.
  */
 class OwnSessionStillSavingError extends Error {
   constructor() {
@@ -216,7 +216,8 @@ async function openJoinedSession(
  * `getJoinErrorKind`): on a 428 nothing was written, so show the friendship
  * confirmation and call again with `confirmFriendship`.
  *
- * The joiner's own live session gets its writes out first. Moving it takes
+ * The session they leave for this one (`leaveSessionId`) gets its writes out
+ * first, and so does their own live session. Moving it takes
  * the drinks the server holds, so the move is refused here, before anything
  * is sent, while some are still on their way.
  *
@@ -229,7 +230,13 @@ async function joinAndOpenSharedSession(
   target: JoinTarget,
   request: JoinRequest = {},
 ): Promise<JoinResult> {
-  const {ownSession} = request;
+  const {ownSession, leaveSessionId} = request;
+  // Joining takes the joiner out of the session they are in, and the server
+  // takes no drinks from them there afterwards. So the ones still on their way
+  // go first, or not at all.
+  if (leaveSessionId && !(await settleOwnSessionWrites(leaveSessionId))) {
+    throw new OwnSessionStillSavingError();
+  }
   if (ownSession) {
     const isSettled = await settleOwnSessionWrites(ownSession.sessionId);
     if (

@@ -2124,6 +2124,20 @@ const styles = (theme: ThemeColors) =>
       textDecorationLine: 'underline',
     },
 
+    // Why a shared session took a change back, in the same look but with nothing
+    // to tap. It hangs from the tabs over whichever of them is open, and has no
+    // height of its own.
+    sessionRejectionToastPlace: {
+      zIndex: 1,
+    },
+
+    sessionRejectionToast: {
+      top: 8,
+      bottom: 'auto',
+      paddingRight: 16,
+      paddingVertical: 12,
+    },
+
     // The same offer for a deleted session. It floats over a whole screen, so
     // it's as wide as there's room for: over the app that's up to the round
     // button in the corner, which stays free.

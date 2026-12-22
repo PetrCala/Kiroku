@@ -41,6 +41,9 @@ jest.mock('@userActions/DrinkingSession', () => ({
 }));
 
 // Deleting the whole session, which nothing here does.
+jest.mock('@userActions/SharedSessionOps', () => ({
+  dismissSessionOpRejection: jest.fn(),
+}));
 jest.mock('@userActions/SessionDelete', () => ({
   __esModule: true,
   holdSessionDelete: jest.fn(),

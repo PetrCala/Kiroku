@@ -39,6 +39,7 @@ import type {
   SessionPatch,
 } from '@libs/SessionOpBuilders';
 import {getDefaultSessionVisibility} from '@libs/SessionVisibility';
+import {isActiveSessionMember} from '@libs/SharedSessionRights';
 import {
   isSessionAdmin,
   isSharedSession,
@@ -48,9 +49,13 @@ import * as SessionHistory from '@libs/SessionHistory';
 import {withPhotosOf} from '@libs/SessionRebase';
 import * as SessionWindow from '@libs/SessionWindow';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
-import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
+import type {
+  SessionEntry,
+  SessionEntryId,
+} from '@src/types/onyx/SessionEntries';
 import type SessionEntries from '@src/types/onyx/SessionEntries';
 import DateUtils from '@libs/DateUtils';
+import isEqual from 'lodash/isEqual';
 import type {User} from 'firebase/auth';
 import CONST from '@src/CONST';
 import generatePushID from '@libs/generatePushID';
@@ -92,6 +97,7 @@ Onyx.connect({
     ongoingSessionData = value ?? undefined;
     maybeResumeLiveSessionPersist();
     clearLiveBufferOfClosedSharedSession();
+    addSharedDrinksToLiveBuffer();
   },
 });
 
@@ -164,6 +170,7 @@ Onyx.connect({
     sessionWriteAcksLoaded = true;
     sessionWriteAcks = value ?? undefined;
     clearLiveBufferOfClosedSharedSession();
+    addSharedDrinksToLiveBuffer();
   },
 });
 
@@ -258,6 +265,7 @@ Onyx.connect({
   key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
   callback: value => {
     cachedSessions = value ?? undefined;
+    clearLiveBufferOfClosedSharedSession();
   },
 });
 
@@ -272,42 +280,139 @@ Onyx.connect({
   callback: value => {
     sharedSessions = value ?? undefined;
     clearLiveBufferOfClosedSharedSession();
+    matchLiveBufferToSharedSession();
   },
 });
 
+/** The whole shared session `sessionId`, if this device holds it. */
+function getHeldSharedSession(
+  sessionId: DrinkingSessionId,
+): SharedSession | undefined {
+  return (
+    sharedSessions?.[`${ONYXKEYS.COLLECTION.SHARED_SESSION}${sessionId}`] ??
+    undefined
+  );
+}
+
 /**
- * Empty the live buffer once its shared session has been closed by the admin
- * or the stale-session sweep. The shared document says so first: the member's
- * own slice follows, but a snapshot older than the member's last op is held
- * back (`syncLocalLiveSessionData`), and the buffer must not wait for the
- * next full one. The live screen then takes its closed-elsewhere path
- * (Kiroku#1934). The server takes late drinks for 12 hours after the close.
+ * The live buffer's session, when it is one the shared session's own data may
+ * change now, and `undefined` otherwise. A write still on its way keeps the
+ * buffer as it is until the server has it: the buffer is ahead of the shared
+ * session by just that write, and its rollback, should the server refuse it,
+ * writes to the buffer. The write's acknowledgement asks again.
  */
-function clearLiveBufferOfClosedSharedSession(): void {
+function getSettledLiveSession():
+  | (DrinkingSession & {id: DrinkingSessionId})
+  | undefined {
   const live = ongoingSessionData;
   if (
     !live?.id ||
     !live.ongoing ||
     !sessionWriteAcksLoaded ||
-    !isSharedSessionsEnabled()
+    !isSharedSessionsEnabled() ||
+    hasUnacknowledgedLocalEdits(live)
   ) {
+    return undefined;
+  }
+  return {...live, id: live.id};
+}
+
+/**
+ * Empty the live buffer once its shared session is over for the user: closed by
+ * the admin or the stale-session sweep, or going on without them, because they
+ * left or were removed.
+ *
+ * The shared document says the first: the member's own slice follows, but a
+ * snapshot older than the member's last op is held back
+ * (`syncLocalLiveSessionData`), and the buffer must not wait for the next full
+ * one. For the second there is no document any more, and the user's own copy
+ * says it. The live screen then takes its closed-elsewhere path (Kiroku#1934).
+ * The server takes late drinks for 12 hours after the close.
+ *
+ * It goes by the session's id, not by the data of the write that ended it: by
+ * the time a queued leave is answered, the user may be in another session.
+ */
+function clearLiveBufferOfClosedSharedSession(): void {
+  const live = getSettledLiveSession();
+  if (!live) {
     return;
   }
-  const shared =
-    sharedSessions?.[`${ONYXKEYS.COLLECTION.SHARED_SESSION}${live.id}`];
-  if (shared?.ongoing !== false) {
+  const uid = getFirebaseAuth().currentUser?.uid;
+  const shared = getHeldSharedSession(live.id);
+  const stored = uid ? cachedSessions?.[uid]?.[live.id] : undefined;
+  const isFormerMember =
+    !!stored?.member_status && !isActiveSessionMember(shared, uid);
+  if (shared?.ongoing !== false && !isFormerMember) {
     return;
   }
-  // A drink still on its way keeps the buffer until the server has it: its
-  // rollback, should the server refuse it, writes to the buffer. The write's
-  // acknowledgement calls this again.
-  if (hasUnacknowledgedLocalEdits(live)) {
-    return;
-  }
-  Log.info('[DrinkingSession] The shared live session was closed', false, {
+  Log.info('[DrinkingSession] The shared live session is over', false, {
     sessionId: live.id,
+    isFormerMember,
   });
   clearLiveBufferOf(live.id);
+}
+
+/**
+ * Put the drinks other people logged for the user (a round) into the live
+ * buffer, which is where the live screen, Home and the units read the user's
+ * own drinks from.
+ *
+ * They arrive in the shared session and in the user's stored copy. The buffer
+ * takes neither by itself once this device has written to the session
+ * (`syncLocalLiveSessionData` waits for the next full snapshot), so a drink
+ * from someone else's round would count for nobody until then.
+ *
+ * Only adds what the buffer has never held, so it is safe to run while the
+ * shared session at hand is a moment behind the buffer.
+ */
+function addSharedDrinksToLiveBuffer(): void {
+  mergeSharedDrinksIntoLiveBuffer((entryId, mine) => !mine);
+}
+
+/**
+ * As `addSharedDrinksToLiveBuffer`, and also takes what happened to the user's
+ * drinks elsewhere: an edit or a removal by whoever logged it, a drink handed
+ * back on another device. For when the shared session has just changed, so it is
+ * at least as new as the buffer.
+ */
+function matchLiveBufferToSharedSession(): void {
+  mergeSharedDrinksIntoLiveBuffer(() => true);
+}
+
+function mergeSharedDrinksIntoLiveBuffer(
+  shouldTake: (entryId: SessionEntryId, mine?: SessionEntry) => boolean,
+): void {
+  const live = getSettledLiveSession();
+  const uid = getFirebaseAuth().currentUser?.uid;
+  const shared = live ? getHeldSharedSession(live.id) : undefined;
+  if (!live || !uid || !isActiveSessionMember(shared, uid)) {
+    return;
+  }
+  const patch: SessionPatch = {};
+  Object.entries(shared?.entries ?? {}).forEach(([entryId, entry]) => {
+    const mine = live.entries?.[entryId];
+    if (!shouldTake(entryId, mine)) {
+      return;
+    }
+    if (entry.target_uid !== uid) {
+      if (mine) {
+        patch[entryId] = null;
+      }
+      return;
+    }
+    if (isEqual(mine, entry)) {
+      return;
+    }
+    // A merge keeps the fields the new value leaves out, so those go by name.
+    const dropped = Object.keys(mine ?? {}).filter(field => !(field in entry));
+    patch[entryId] = {
+      ...entry,
+      ...Object.fromEntries(dropped.map(field => [field, null])),
+    };
+  });
+  if (Object.keys(patch).length > 0) {
+    Onyx.update([liveBufferApplier()({entries: patch})]);
+  }
 }
 
 // The user's own preferences, for the visibility a new session starts with
@@ -902,6 +1007,67 @@ async function syncLocalLiveSessionData(
   await updateLocalData(ONYXKEYS.ONGOING_SESSION_DATA, candidate, candidateId);
 }
 
+/** What this device holds of a shared session, for an op on it. */
+type SharedSessionCopies = {
+  /** The signed-in user */
+  userID: UserID;
+
+  /** The whole shared session. Absent for someone who isn't in it any more. */
+  shared: SharedSession | undefined;
+
+  /** The user's stored copy: their history */
+  stored: DrinkingSession | undefined;
+
+  /** The user's copy in the live buffer, when it holds this session */
+  live: DrinkingSession | undefined;
+};
+
+/**
+ * Every copy of a shared session on this device, for `SharedSessionOps`: an op
+ * there changes the shared session and the user's own copies of it together.
+ * `undefined` when nobody is signed in.
+ */
+function getSharedSessionCopies(
+  sessionId: DrinkingSessionId,
+): SharedSessionCopies | undefined {
+  const userID = getFirebaseAuth().currentUser?.uid;
+  if (!userID) {
+    return undefined;
+  }
+  const shared = getHeldSharedSession(sessionId);
+  const isBuffered =
+    DSUtils.getDrinkingSessionOnyxKey(sessionId) ===
+    ONYXKEYS.ONGOING_SESSION_DATA;
+  return {
+    userID,
+    // Without its members it isn't the session but a stray patch of it.
+    shared: shared?.members ? shared : undefined,
+    stored: cachedSessions?.[userID]?.[sessionId],
+    // From the cache a tap writes to at once, so two quick ones build on each
+    // other.
+    live: isBuffered ? DSUtils.getDrinkingSessionData(sessionId) : undefined,
+  };
+}
+
+/**
+ * Whether the user may still log `amount` of a drink in `session`, by the same
+ * limit a drink of their own is held to (`DSUtils.modifySessionEntries`).
+ */
+function hasRoomForDrink(
+  session: DrinkingSession | undefined,
+  drinkKey: DrinkKey,
+  amount: number,
+): boolean {
+  const drinksToUnits = preferences?.drinks_to_units;
+  const units = drinksToUnits?.[drinkKey];
+  return (
+    !!drinksToUnits &&
+    !!units &&
+    amount > 0 &&
+    amount * units <= DSUtils.calculateAvailableUnits(session, drinksToUnits)
+  );
+}
+
 /**
  * Send now a save of `sessionId` that is still waiting on its debounce, and
  * say whether any write to the session is still on its way to the server.
@@ -964,6 +1130,20 @@ async function adoptLiveSession(
   const buffered: DrinkingSession = {...session, id: sessionId};
   ongoingSessionData = buffered;
   await updateLocalData(ONYXKEYS.ONGOING_SESSION_DATA, buffered, sessionId);
+}
+
+/**
+ * Put back a live session taken out of the buffer a moment ago, unless the user
+ * has started another one meanwhile.
+ */
+function restoreLiveSession(
+  session: DrinkingSession,
+  sessionId: DrinkingSessionId,
+): void {
+  if (ongoingSessionData?.ongoing) {
+    return;
+  }
+  adoptLiveSession(session, sessionId);
 }
 
 /**
@@ -1044,7 +1224,7 @@ function isSharedSessionId(sessionId: DrinkingSessionId | undefined): boolean {
   return (
     isSharedSession(stored) ||
     isSharedSession(buffered) ||
-    !!sharedSessions?.[`${ONYXKEYS.COLLECTION.SHARED_SESSION}${sessionId}`]
+    !!getHeldSharedSession(sessionId)
   );
 }
 
@@ -1056,8 +1236,7 @@ function isSharedSessionId(sessionId: DrinkingSessionId | undefined): boolean {
 function isSharedSessionAdmin(
   sessionId: DrinkingSessionId,
 ): boolean | undefined {
-  const shared =
-    sharedSessions?.[`${ONYXKEYS.COLLECTION.SHARED_SESSION}${sessionId}`];
+  const shared = getHeldSharedSession(sessionId);
   // A document without its members (a lone `join_code` patch) can't say.
   if (!shared?.members) {
     return undefined;
@@ -1066,16 +1245,24 @@ function isSharedSessionAdmin(
 }
 
 /**
- * Whether a change a shared session refuses (its name, times, timezone or
- * date until W6b) stops before it touches anything. The screens offer none of
- * them on a shared session; this keeps a stray caller from showing the change
- * locally only to lose it when the server says no.
+ * Whether a change a shared session refuses stops before it touches anything.
+ * Its name, times and timezone are the admin's to change; moving it to another
+ * day is nobody's, since that rewrites everyone's drinks. The screens offer
+ * none of what isn't the user's; this keeps a stray caller from showing the
+ * change locally only to lose it when the server says no.
  */
 function isRefusedOnSharedSession(
   sessionId: DrinkingSessionId | undefined,
-  change: string,
+  change: 'rename' | 'times' | 'timezone' | 'date',
 ): boolean {
-  if (!isSharedSessionId(sessionId)) {
+  if (!sessionId || !isSharedSessionId(sessionId)) {
+    return false;
+  }
+  if (
+    change !== 'date' &&
+    isSharedSessionsEnabled() &&
+    isSharedSessionAdmin(sessionId)
+  ) {
     return false;
   }
   Log.warn('[DrinkingSession] Not changing a shared session', {
@@ -1113,6 +1300,42 @@ function cachedSessionApplier(
   });
 }
 
+/** Applier for a whole shared session. */
+function sharedSessionApplier(sessionId: DrinkingSessionId): PatchApplier {
+  return patch =>
+    ({
+      onyxMethod: Onyx.METHOD.MERGE,
+      key: `${ONYXKEYS.COLLECTION.SHARED_SESSION}${sessionId}`,
+      value: patch,
+    }) as OnyxUpdate;
+}
+
+/** The ops whose patch is the same in the shared session as in a copy of it. */
+const SHARED_META_OPS: ReadonlySet<string> = new Set([
+  CONST.SESSION_OP.TYPE.RENAME,
+  CONST.SESSION_OP.TYPE.SET_TIMES,
+]);
+
+/**
+ * What an op changes in the whole shared session, next to the user's own copy,
+ * and what undoes it. `undefined` when it changes nothing there, or this device
+ * doesn't hold it.
+ */
+function getSharedMetaChange(
+  op: PendingSessionOp,
+  sessionId: DrinkingSessionId,
+): Pick<PendingSessionOp, 'patch' | 'undo'> | undefined {
+  const shared = getHeldSharedSession(sessionId);
+  if (!shared?.members || !SHARED_META_OPS.has(op.type)) {
+    return undefined;
+  }
+  const current = shared as Record<string, unknown>;
+  const undo = Object.fromEntries(
+    Object.keys(op.patch).map(field => [field, current[field] ?? null]),
+  );
+  return {patch: op.patch, undo};
+}
+
 /**
  * Send a list of ops, each with its own optimistic and failure data (RFC
  * §5.3). `API.write` puts every op in the persisted queue synchronously, so an
@@ -1135,10 +1358,14 @@ function sendSessionOps(
   // A shared session takes fewer ops than a solo one, and refuses the rest
   // (`adaptOpsForSharedSession`). Adapting here covers every way in: a save,
   // the live screen's own meta edits, a whole-day shift of a past session.
-  const sendable = isSharedSessionId(sessionId)
+  const isShared = isSharedSessionId(sessionId);
+  const sendable = isShared
     ? adaptOpsForSharedSession(ops, isSharedSessionAdmin(sessionId))
     : ops;
   sendable.forEach(op => {
+    const sharedChange = isShared
+      ? getSharedMetaChange(op, sessionId)
+      : undefined;
     // Every op's acknowledgement stamps the session's write ack (see
     // `sessionWriteAckData`), so a snapshot older than this op can be told
     // apart from one that already reflects it.
@@ -1150,11 +1377,20 @@ function sendSessionOps(
     // replace here would bring back a value a rejected sibling op rolled back,
     // and wipe entries other members added to a shared session since.
     if (Object.keys(op.patch).length > 0) {
-      onyxData.optimisticData = [apply(op.patch)];
-      onyxData.rebaseData = [apply(op.patch)];
+      const patches = [apply(op.patch)];
+      if (sharedChange) {
+        patches.push(sharedSessionApplier(sessionId)(sharedChange.patch));
+      }
+      onyxData.optimisticData = patches;
+      onyxData.rebaseData = patches;
     }
     if (Object.keys(op.undo).length > 0) {
       onyxData.failureData = [apply(op.undo)];
+      if (sharedChange) {
+        onyxData.failureData.push(
+          sharedSessionApplier(sessionId)(sharedChange.undo),
+        );
+      }
     }
     sendSessionOp({sessionId, type: op.type, payload: op.payload}, onyxData);
   });
@@ -1620,9 +1856,9 @@ async function sendSessionDelete(
   sessionKey: DrinkingSessionId,
   sessionIsLive = false,
 ): Promise<void> {
-  // A shared session is not the member's to delete: the server refuses it,
-  // and leaving one is an op of its own (`leave`, W6b). The screens offer no
-  // delete for one; this keeps a stray caller from sending it anyway.
+  // A shared session is not the member's to delete, only their copy of it is,
+  // and that is an op of its own (`SharedSessionOps.deleteSharedSessionCopy`).
+  // The server refuses this one, so a stray caller is stopped here.
   if (isSharedSessionId(sessionKey)) {
     Log.warn('[DrinkingSession] Not deleting a shared session', {
       sessionId: sessionKey,
@@ -2591,15 +2827,23 @@ function readFullSessionHistory(userID: UserID): void {
 export {
   addSessionEntry,
   adoptLiveSession,
+  cachedSessionApplier,
   clearEditBuffer,
   clearLiveBufferOf,
+  detachLiveBuffer,
   editSessionEntry,
   generateDrinkingSessionId,
+  getEntrySource,
+  getSharedSessionCopies,
+  hasRoomForDrink,
   isSessionStored,
   isSharedSessionId,
+  liveBufferApplier,
   removeSessionEntry,
   sendSessionDelete,
+  sessionWriteAckData,
   setSessionTimes,
+  sharedSessionApplier,
   openFriendDrinkingSessions,
   openOwnDrinkingSessions,
   readFullSessionHistory,
@@ -2607,6 +2851,7 @@ export {
   navigateToOngoingSessionScreen,
   removeDrinkingSessionData,
   resendUnsyncedSessionWrites,
+  restoreLiveSession,
   resyncSessionAfterPhotoUpload,
   saveDrinkingSessionData,
   setIsCreatingNewSession,
@@ -2626,3 +2871,4 @@ export {
   getNewSessionToEdit,
   hasPendingSessionWrite,
 };
+export type {PatchApplier, SharedSessionCopies};

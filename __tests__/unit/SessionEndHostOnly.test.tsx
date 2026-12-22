@@ -36,6 +36,9 @@ jest.mock('@userActions/DrinkingSession', () => ({
   isSessionStored: jest.fn(() => true),
   removeDrinkingSessionData: jest.fn(() => Promise.resolve()),
 }));
+jest.mock('@userActions/SharedSessionOps', () => ({
+  dismissSessionOpRejection: jest.fn(),
+}));
 jest.mock('@userActions/SessionDelete', () => ({
   __esModule: true,
   holdSessionDelete: jest.fn(),

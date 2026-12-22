@@ -1,0 +1,1275 @@
+/* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
+/* eslint-disable rulesdir/prefer-actions-set-data -- this test seeds/asserts Onyx directly to model what the device holds */
+
+/**
+ * The shared session ops of Sessions v2 W6b, end to end through the real
+ * pipeline (`SharedSessionOps` -> `SessionOps` -> `API.write` ->
+ * `SequentialQueue` -> middleware) with only the HTTP layer stubbed. What it
+ * pins down is the app's side of RFC §6: what shows at once, what the server's
+ * no takes back and leaves on record, and that no answer at all takes back
+ * nothing.
+ */
+import Onyx from 'react-native-onyx';
+import type {OnyxKey, OnyxUpdate} from 'react-native-onyx';
+import HttpsError from '@libs/Errors/HttpsError';
+import {WRITE_COMMANDS} from '@libs/API/types';
+import * as DSUtils from '@libs/DrinkingSessionUtils';
+import * as SequentialQueue from '@libs/Network/SequentialQueue';
+import * as DS from '@userActions/DrinkingSession';
+import * as PersistedRequests from '@userActions/PersistedRequests';
+import * as SessionDelete from '@userActions/SessionDelete';
+import * as SharedSessionOps from '@userActions/SharedSessionOps';
+import CONST from '@src/CONST';
+import ONYXKEYS from '@src/ONYXKEYS';
+import type {
+  DrinkingSession,
+  SessionEntry,
+  SessionOpRejection,
+  SessionOpRejectionList,
+  SharedSession,
+  UserDrinkingSessionsList,
+} from '@src/types/onyx';
+
+// Onyx batches updates through react-dom's unstable_batchedUpdates, which is
+// undefined in this RN test environment; run the callback synchronously.
+jest.mock('react-native-onyx/dist/batch', () => ({
+  __esModule: true,
+  default: (callback: () => void) => callback(),
+}));
+
+const mockXhr = jest.fn();
+jest.mock('@libs/HttpUtils', () => ({
+  __esModule: true,
+  default: {
+    xhr: (command: string, data: Record<string, unknown>): Promise<unknown> =>
+      mockXhr(command, data) as Promise<unknown>,
+    cancelPendingRequests: jest.fn(),
+  },
+}));
+
+let mockAreSharedSessionsOn = true;
+jest.mock('@libs/FeatureFlags', () => ({
+  isEnabled: (flag: string) =>
+    flag === 'SHARED_SESSIONS'
+      ? mockAreSharedSessionsOn
+      : flag === 'SESSION_OPS' || flag === 'SESSIONS_V2_SCHEMA',
+}));
+
+jest.mock('@libs/Firebase/FirebaseApp', () => ({
+  getFirebaseAuth: () => ({currentUser: {uid: 'me'}}),
+}));
+
+jest.mock('@libs/ActiveClientManager', () => ({
+  isClientTheLeader: () => true,
+  isReady: () => true,
+}));
+
+jest.mock('@libs/Pusher/pusher', () => ({getPusherSocketID: () => ''}));
+
+jest.mock('@react-native-community/netinfo', () =>
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-return
+  require('@react-native-community/netinfo/jest/netinfo-mock'),
+);
+
+let mockPushIdCounter = 0;
+jest.mock('@libs/generatePushID', () => ({
+  __esModule: true,
+  default: () => {
+    mockPushIdCounter += 1;
+    return `-Nid${String(mockPushIdCounter).padStart(4, '0')}`;
+  },
+}));
+
+jest.mock('@libs/Navigation/Navigation', () => ({
+  navigate: jest.fn(),
+  goBack: jest.fn(),
+}));
+
+jest.mock('@libs/Localize', () => ({
+  translateLocal: (key: string) => key,
+  translate: (_locale: string, key: string) => key,
+}));
+
+jest.setTimeout(30000);
+
+const ME = 'me';
+const SAM = 'sam';
+const KIM = 'kim';
+const SESSION_ID = '-Nshared';
+const OTHER_SESSION_ID = '-Nother';
+const START = 1_700_000_000_000;
+const SHARED_KEY =
+  `${ONYXKEYS.COLLECTION.SHARED_SESSION}${SESSION_ID}` as const;
+const CODE = CONST.SHARED_SESSION.OP_ERROR_CODE;
+const OP = CONST.SESSION_OP.TYPE;
+
+const DRINKS_TO_UNITS = {
+  small_beer: 0.5,
+  beer: 1,
+  cocktail: 1.5,
+  other: 1,
+  strong_shot: 1,
+  weak_shot: 0.5,
+  wine: 1,
+};
+
+function drink(overrides: Partial<SessionEntry> = {}): SessionEntry {
+  return {
+    ts: START + 1000,
+    key: 'beer',
+    count: 1,
+    source: 'phone',
+    author_uid: ME,
+    target_uid: ME,
+    created_at: START + 1000,
+    ...overrides,
+  };
+}
+
+const MY_DRINK = drink();
+const ROUND_DRINK = drink({
+  ts: START + 2000,
+  author_uid: SAM,
+  round_id: '-Nround',
+});
+const SAMS_DRINK = drink({
+  ts: START + 3000,
+  author_uid: ME,
+  target_uid: SAM,
+});
+const TABLE_DRINK = drink({
+  ts: START + 4000,
+  author_uid: SAM,
+  target_uid: CONST.SHARED_SESSION.UNCLAIMED_TARGET,
+});
+
+/** The session as every member sees it. The user is its admin by default. */
+function sharedSession(overrides: Partial<SharedSession> = {}): SharedSession {
+  return {
+    name: 'Friday',
+    start_time: START,
+    end_time: START,
+    timezone: 'Europe/Prague',
+    ongoing: true,
+    admin_uid: ME,
+    members: {
+      [ME]: {role: 'admin', status: 'active', joined_at: 1},
+      [SAM]: {role: 'member', status: 'active', joined_at: 2},
+      [KIM]: {role: 'member', status: 'invited', invited_by: ME},
+    },
+    entries: {
+      mine: MY_DRINK,
+      round: ROUND_DRINK,
+      sams: SAMS_DRINK,
+      table: TABLE_DRINK,
+    },
+    ...overrides,
+  } as SharedSession;
+}
+
+/** The user's own copy of it: the same session with only their drinks. */
+function ownCopy(overrides: Partial<DrinkingSession> = {}): DrinkingSession {
+  return {
+    id: SESSION_ID,
+    schema_version: CONST.SESSION.SCHEMA_VERSION,
+    name: 'Friday',
+    start_time: START,
+    end_time: START,
+    blackout: false,
+    note: '',
+    timezone: 'Europe/Prague',
+    type: CONST.SESSION.TYPES.LIVE,
+    ongoing: true,
+    shared: true,
+    entries: {mine: MY_DRINK, round: ROUND_DRINK},
+    ...overrides,
+  };
+}
+
+const samAsAdmin: Partial<SharedSession> = {
+  admin_uid: SAM,
+  members: {
+    [ME]: {role: 'member', status: 'active', joined_at: 1},
+    [SAM]: {role: 'admin', status: 'active', joined_at: 2},
+  },
+};
+
+async function settle(): Promise<void> {
+  for (let i = 0; i < 10; i++) {
+    // eslint-disable-next-line no-await-in-loop
+    await new Promise<void>(resolve => {
+      setTimeout(resolve, 0);
+    });
+  }
+}
+
+function readOnyx<T>(key: OnyxKey): Promise<T | undefined> {
+  return new Promise<T | undefined>(resolve => {
+    // eslint-disable-next-line rulesdir/no-onyx-connect, rulesdir/prefer-onyx-connect-in-libs -- test-only Onyx read; useOnyx() requires a React render this node test doesn't have
+    const connection = Onyx.connect({
+      key,
+      reuseConnection: false,
+      callback: (value: unknown) => {
+        Onyx.disconnect(connection);
+        resolve(value as T | undefined);
+      },
+    });
+  });
+}
+
+const readShared = () => readOnyx<SharedSession>(SHARED_KEY);
+const readLive = () => readOnyx<DrinkingSession>(ONYXKEYS.ONGOING_SESSION_DATA);
+async function readStored(): Promise<DrinkingSession | undefined> {
+  const all = await readOnyx<UserDrinkingSessionsList>(
+    ONYXKEYS.CACHED_DRINKING_SESSIONS,
+  );
+  return all?.[ME]?.[SESSION_ID];
+}
+async function readRejections(): Promise<SessionOpRejection[]> {
+  const all = await readOnyx<SessionOpRejectionList>(
+    ONYXKEYS.SESSION_OP_REJECTIONS,
+  );
+  return Object.values(all ?? {});
+}
+
+/** Everything the device holds about the session, to compare before and after. */
+async function readAllCopies() {
+  return {
+    shared: await readShared(),
+    stored: await readStored(),
+    live: await readLive(),
+  };
+}
+
+type SentOp = {
+  opId: string;
+  type: string;
+  payload: Record<string, unknown>;
+  sessionId: string;
+};
+
+function sentOps(): SentOp[] {
+  return mockXhr.mock.calls
+    .filter(([command]) => command === WRITE_COMMANDS.SESSION_OP)
+    .map(([, data]: [string, SentOp]) => data);
+}
+
+function queuedOpTypes(): unknown[] {
+  return PersistedRequests.getAll()
+    .filter(request => request.command === WRITE_COMMANDS.SESSION_OP)
+    .map(request => (request.data as SentOp).type);
+}
+
+/** The server says yes, with the changes it sends the caller. */
+function accept(onyxData: OnyxUpdate[] = []): void {
+  mockXhr.mockImplementation(() => Promise.resolve({jsonCode: 200, onyxData}));
+}
+
+/** A refusal as `HttpUtils` throws it. */
+function refusal(
+  status: number,
+  code?: string,
+  details: Record<string, unknown> = {},
+): HttpsError {
+  return new HttpsError({
+    message: `HTTP ${status}`,
+    status: String(status),
+    data: {
+      jsonCode: status,
+      onyxData: [],
+      message: 'No',
+      ...(code && {code}),
+      ...details,
+    },
+  });
+}
+
+function refuse(
+  status: number,
+  code?: string,
+  details?: Record<string, unknown>,
+): void {
+  mockXhr.mockImplementation(() =>
+    Promise.reject(refusal(status, code, details)),
+  );
+}
+
+async function setOffline(isOffline: boolean): Promise<void> {
+  await Onyx.merge(ONYXKEYS.NETWORK, {isOffline});
+  await settle();
+}
+
+/** Let the queue send what it holds, and everything it answers land. */
+async function goOnline(): Promise<void> {
+  await setOffline(false);
+  SequentialQueue.flush();
+  await SequentialQueue.waitForIdle();
+  await settle();
+}
+
+async function seed({
+  shared = sharedSession(),
+  stored = ownCopy(),
+  live = ownCopy(),
+}: {
+  shared?: SharedSession | null;
+  stored?: DrinkingSession | null;
+  live?: DrinkingSession | null;
+} = {}): Promise<void> {
+  DSUtils.setLocalSessionCache(
+    ONYXKEYS.ONGOING_SESSION_DATA,
+    live ?? undefined,
+  );
+  await Onyx.multiSet({
+    [SHARED_KEY]: shared,
+    [ONYXKEYS.ONGOING_SESSION_DATA]: live,
+    [ONYXKEYS.CACHED_DRINKING_SESSIONS]: stored
+      ? {[ME]: {[SESSION_ID]: stored}}
+      : null,
+  } as Parameters<typeof Onyx.multiSet>[0]);
+  await settle();
+}
+
+beforeAll(() => {
+  Onyx.init({keys: ONYXKEYS});
+});
+
+beforeEach(async () => {
+  mockAreSharedSessionsOn = true;
+  mockPushIdCounter = 0;
+  mockXhr.mockReset();
+  accept();
+  SequentialQueue.resetQueue();
+  DSUtils.clearOngoingSessionCache();
+  await Onyx.clear();
+  await Onyx.multiSet({
+    // Resolve NetworkStore readiness (it waits for SESSION + CREDENTIALS).
+    [ONYXKEYS.SESSION]: {authToken: 'tok', userID: ME},
+    [ONYXKEYS.CREDENTIALS]: {autoGeneratedLogin: 'x'},
+    [ONYXKEYS.NETWORK]: {isOffline: true},
+    [ONYXKEYS.PREFERENCES]: {drinks_to_units: DRINKS_TO_UNITS},
+  } as Parameters<typeof Onyx.multiSet>[0]);
+  await settle();
+  // Every test starts offline, so what shows before any answer can be told
+  // from what the answer changes.
+  await seed();
+});
+
+describe('a round', () => {
+  it('shows for everyone at once and goes out as one op', async () => {
+    const logged = SharedSessionOps.addRound(SESSION_ID, {
+      drinkKey: 'wine',
+      volume_ml: 200,
+      unclaimedCount: 2,
+    });
+    await settle();
+
+    // Two people in the session and two not here yet. The invited one isn't in
+    // it, so nobody logs a drink for them.
+    expect(logged?.entryIds).toHaveLength(4);
+    const {shared, stored, live} = await readAllCopies();
+    const added = logged!.entryIds.map(id => shared?.entries?.[id]);
+    expect(added.map(entry => entry?.target_uid)).toEqual([
+      ME,
+      SAM,
+      'unclaimed',
+      'unclaimed',
+    ]);
+    added.forEach(entry =>
+      expect(entry).toMatchObject({
+        key: 'wine',
+        count: 1,
+        volume_ml: 200,
+        author_uid: ME,
+        round_id: logged?.roundId,
+        ts: logged?.ts,
+      }),
+    );
+    // Only the user's own counts for them, in history and on the live screen.
+    const [mine, ...others] = logged!.entryIds;
+    expect(stored?.entries?.[mine]).toEqual(shared?.entries?.[mine]);
+    expect(live?.entries?.[mine]).toEqual(shared?.entries?.[mine]);
+    others.forEach(id => {
+      expect(stored?.entries).not.toHaveProperty(id);
+      expect(live?.entries).not.toHaveProperty(id);
+    });
+
+    await goOnline();
+    expect(sentOps()).toHaveLength(1);
+    expect(sentOps()[0]).toMatchObject({
+      type: OP.ADD_ROUND,
+      sessionId: SESSION_ID,
+      payload: {
+        round_id: logged?.roundId,
+        ts: logged?.ts,
+        key: 'wine',
+        count: 1,
+        source: 'phone',
+        volume_ml: 200,
+        entries: Object.fromEntries(
+          logged!.entryIds.map((id, index) => [id, added[index]?.target_uid]),
+        ),
+      },
+    });
+    expect(await readRejections()).toEqual([]);
+  });
+
+  it('is taken back whole when the server refuses it', async () => {
+    const before = await readAllCopies();
+    SharedSessionOps.addRound(SESSION_ID, {drinkKey: 'beer'});
+    await settle();
+    expect(await readAllCopies()).not.toEqual(before);
+
+    refuse(CONST.HTTP_STATUS.PERMISSION_DENIED, CODE.NOT_MEMBER);
+    await goOnline();
+
+    expect(await readAllCopies()).toEqual(before);
+    expect(await readRejections()).toMatchObject([
+      {type: OP.ADD_ROUND, status: 460, code: CODE.NOT_MEMBER},
+    ]);
+  });
+
+  it('never carries more drinks than the server takes', () => {
+    const logged = SharedSessionOps.addRound(SESSION_ID, {
+      drinkKey: 'beer',
+      unclaimedCount: 60,
+    });
+    expect(logged?.entryIds).toHaveLength(CONST.SHARED_SESSION.MAX_MEMBERS);
+  });
+
+  it("isn't logged past the user's own limit", async () => {
+    expect(
+      SharedSessionOps.addRound(SESSION_ID, {
+        drinkKey: 'beer',
+        amount: CONST.MAX_ALLOWED_UNITS,
+      }),
+    ).toBeUndefined();
+    expect(queuedOpTypes()).toEqual([]);
+  });
+
+  it('can be undone, and a drink the server keeps comes back alone', async () => {
+    const before = await readAllCopies();
+    const logged = SharedSessionOps.addRound(SESSION_ID, {drinkKey: 'beer'});
+    await settle();
+    SharedSessionOps.removeSharedEntries(SESSION_ID, logged!.entryIds);
+    await settle();
+
+    const [mine, sams] = logged!.entryIds;
+    let copies = await readAllCopies();
+    expect(copies.shared?.entries?.[mine]?.deleted).toBe(true);
+    expect(copies.shared?.entries?.[sams]?.deleted).toBe(true);
+    expect(copies.live?.entries?.[mine]?.deleted).toBe(true);
+    expect(copies.stored?.entries?.[mine]?.deleted).toBe(true);
+    expect(copies.live?.entries).not.toHaveProperty(sams);
+
+    mockXhr.mockImplementation((_command: string, data: SentOp) =>
+      data.type === OP.DELETE_ENTRY && data.payload.entryId === sams
+        ? Promise.reject(refusal(460, CODE.NOT_ALLOWED))
+        : Promise.resolve({jsonCode: 200, onyxData: []}),
+    );
+    await goOnline();
+
+    copies = await readAllCopies();
+    expect(copies.shared?.entries?.[mine]?.deleted).toBe(true);
+    expect(copies.shared?.entries?.[sams]).toMatchObject({target_uid: SAM});
+    expect(copies.shared?.entries?.[sams]).not.toHaveProperty('deleted');
+    expect(copies.shared?.entries?.round).toEqual(
+      before.shared?.entries?.round,
+    );
+    expect(await readRejections()).toMatchObject([
+      {type: OP.DELETE_ENTRY, code: CODE.NOT_ALLOWED},
+    ]);
+  });
+});
+
+describe('a drink nobody has claimed yet', () => {
+  it("counts for the table and not for the user's own copies", async () => {
+    const before = await readAllCopies();
+    const logged = SharedSessionOps.addUnclaimedDrink(SESSION_ID, {
+      drinkKey: 'cocktail',
+    });
+    await settle();
+
+    const after = await readAllCopies();
+    expect(after.shared?.entries?.[logged!.entryId]).toMatchObject({
+      key: 'cocktail',
+      author_uid: ME,
+      target_uid: 'unclaimed',
+    });
+    expect(after.stored).toEqual(before.stored);
+    expect(after.live).toEqual(before.live);
+
+    refuse(CONST.HTTP_STATUS.UNPROCESSABLE);
+    await goOnline();
+    expect(sentOps()[0]).toMatchObject({
+      type: OP.ADD_ENTRY,
+      payload: {entryId: logged?.entryId, target_uid: 'unclaimed'},
+    });
+    expect(await readAllCopies()).toEqual(before);
+  });
+});
+
+describe('a drink that arrives after the session has ended', () => {
+  it('outside its times is taken back, with the times it still takes and the drink', async () => {
+    const before = await readAllCopies();
+    const window = {start: START, end: START + 43_200_000};
+    const added = DS.addSessionEntry(SESSION_ID, {
+      drinkKey: 'beer',
+      drinksToUnits: DRINKS_TO_UNITS,
+      ts: START - 5000,
+    });
+    await settle();
+    expect((await readLive())?.entries).toHaveProperty(added!.entryId);
+
+    refuse(CONST.HTTP_STATUS.UNPROCESSABLE, CODE.OUTSIDE_WINDOW, {window});
+    await goOnline();
+
+    expect(await readAllCopies()).toEqual(before);
+    expect(await readRejections()).toMatchObject([
+      {
+        sessionId: SESSION_ID,
+        type: OP.ADD_ENTRY,
+        status: 422,
+        code: CODE.OUTSIDE_WINDOW,
+        window,
+        payload: {entryId: added?.entryId, key: 'beer', ts: START - 5000},
+      },
+    ]);
+  });
+
+  it("leaves no trace in another session's live buffer", async () => {
+    DS.addSessionEntry(SESSION_ID, {
+      drinkKey: 'beer',
+      drinksToUnits: DRINKS_TO_UNITS,
+    });
+    await settle();
+    const other = ownCopy({id: OTHER_SESSION_ID, entries: {}});
+    delete other.shared;
+    await Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, other);
+    await settle();
+
+    refuse(CONST.HTTP_STATUS.UNPROCESSABLE, CODE.OUTSIDE_WINDOW);
+    await goOnline();
+    expect(await readLive()).toEqual(other);
+  });
+
+  it('leaves no fragment in an empty live buffer', async () => {
+    DS.addSessionEntry(SESSION_ID, {
+      drinkKey: 'beer',
+      drinksToUnits: DRINKS_TO_UNITS,
+    });
+    await settle();
+    await Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, null);
+    await settle();
+
+    refuse(CONST.HTTP_STATUS.UNPROCESSABLE, CODE.OUTSIDE_WINDOW);
+    await goOnline();
+    expect(await readLive()).toBeUndefined();
+  });
+});
+
+describe('a drink the host deletes while its author is changing it', () => {
+  it('is deleted on the live screen too, not back as it was', async () => {
+    DS.editSessionEntry(SESSION_ID, 'mine', {count: 3});
+    await settle();
+    expect((await readLive())?.entries?.mine?.count).toBe(3);
+
+    // The answer comes before the news of the deletion.
+    refuse(CONST.HTTP_STATUS.UNPROCESSABLE, CODE.ENTRY_DELETED);
+    await goOnline();
+
+    const live = await readLive();
+    expect(sentOps()[0]).toMatchObject({
+      type: OP.EDIT_ENTRY,
+      payload: {entryId: 'mine', count: 3},
+    });
+    expect(live?.entries?.mine).toMatchObject({count: 1, deleted: true});
+    expect(live?.entries?.round).toEqual(ROUND_DRINK);
+    expect(await readRejections()).toMatchObject([
+      {type: OP.EDIT_ENTRY, status: 422, code: CODE.ENTRY_DELETED},
+    ]);
+  });
+
+  it('stays deleted when the news of it came first', async () => {
+    DS.editSessionEntry(SESSION_ID, 'mine', {count: 3});
+    await settle();
+    await Onyx.merge(SHARED_KEY, {
+      entries: {mine: {deleted: true, edited_at: START + 9000}},
+    });
+    await settle();
+    refuse(CONST.HTTP_STATUS.UNPROCESSABLE, CODE.ENTRY_DELETED);
+    await goOnline();
+    const {shared, live} = await readAllCopies();
+    expect(shared?.entries?.mine.deleted).toBe(true);
+    expect(live?.entries?.mine.deleted).toBe(true);
+  });
+});
+
+describe('declining a drink', () => {
+  it('hands it back to the table at once', async () => {
+    SharedSessionOps.declineEntry(SESSION_ID, 'round');
+    await settle();
+
+    const {shared, stored, live} = await readAllCopies();
+    expect(shared?.entries?.round).toMatchObject({
+      target_uid: 'unclaimed',
+      declined: true,
+      round_id: '-Nround',
+    });
+    expect(stored?.entries).toEqual({mine: MY_DRINK});
+    expect(live?.entries).toEqual({mine: MY_DRINK});
+
+    await goOnline();
+    expect(sentOps()).toMatchObject([
+      {type: OP.DECLINE_ENTRY, payload: {entryId: 'round'}},
+    ]);
+  });
+
+  it('gives it back to the user when the server refuses', async () => {
+    const before = await readAllCopies();
+    SharedSessionOps.declineEntry(SESSION_ID, 'round');
+    await settle();
+    refuse(CONST.HTTP_STATUS.PERMISSION_DENIED, CODE.NOT_MEMBER);
+    await goOnline();
+
+    expect(await readAllCopies()).toEqual(before);
+    expect(await readRejections()).toMatchObject([
+      {type: OP.DECLINE_ENTRY, status: 460, code: CODE.NOT_MEMBER},
+    ]);
+  });
+
+  it("doesn't give back a drink that has been deleted", async () => {
+    SharedSessionOps.declineEntry(SESSION_ID, 'round');
+    await settle();
+    refuse(CONST.HTTP_STATUS.UNPROCESSABLE, CODE.ENTRY_DELETED);
+    await goOnline();
+
+    const {shared, stored, live} = await readAllCopies();
+    [shared, stored, live].forEach(copy =>
+      expect(copy?.entries?.round).toMatchObject({
+        target_uid: ME,
+        deleted: true,
+      }),
+    );
+  });
+
+  it("doesn't give back a drink the server says isn't theirs", async () => {
+    SharedSessionOps.declineEntry(SESSION_ID, 'round');
+    await settle();
+    refuse(CONST.HTTP_STATUS.PERMISSION_DENIED, CODE.NOT_TARGET);
+    await goOnline();
+
+    const {shared, stored, live} = await readAllCopies();
+    expect(shared?.entries?.round?.target_uid).toBe('unclaimed');
+    expect(stored?.entries).not.toHaveProperty('round');
+    expect(live?.entries).not.toHaveProperty('round');
+  });
+
+  it("isn't offered for someone else's drink", () => {
+    SharedSessionOps.declineEntry(SESSION_ID, 'sams');
+    expect(queuedOpTypes()).toEqual([]);
+  });
+});
+
+describe('claiming a drink', () => {
+  it('makes it the user’s at once, one op each', async () => {
+    await seed({
+      shared: sharedSession({
+        entries: {
+          table: TABLE_DRINK,
+          declined: {...TABLE_DRINK, declined: true},
+          sams: SAMS_DRINK,
+        },
+      }),
+    });
+    SharedSessionOps.claimEntries(SESSION_ID, ['table', 'declined', 'sams']);
+    await settle();
+
+    const {shared, stored, live} = await readAllCopies();
+    for (const id of ['table', 'declined']) {
+      expect(shared?.entries?.[id].target_uid).toBe(ME);
+      expect(shared?.entries?.[id]).not.toHaveProperty('declined');
+      expect(stored?.entries?.[id]).toEqual(shared?.entries?.[id]);
+      expect(live?.entries?.[id]).toEqual(shared?.entries?.[id]);
+    }
+    await goOnline();
+    expect(sentOps().map(({type, payload}) => [type, payload])).toEqual([
+      [OP.CLAIM_ENTRY, {entryId: 'table'}],
+      [OP.CLAIM_ENTRY, {entryId: 'declined'}],
+    ]);
+  });
+
+  it('that someone else got first goes to them, on record', async () => {
+    const before = await readAllCopies();
+    SharedSessionOps.claimEntries(SESSION_ID, ['table']);
+    await settle();
+    refuse(CONST.HTTP_STATUS.CONFLICT, CODE.ALREADY_CLAIMED, {claimed_by: SAM});
+    await goOnline();
+
+    const {shared, stored, live} = await readAllCopies();
+    expect(shared?.entries?.table).toEqual({...TABLE_DRINK, target_uid: SAM});
+    expect(stored).toEqual(before.stored);
+    expect(live).toEqual(before.live);
+    expect(await readRejections()).toMatchObject([
+      {
+        sessionId: SESSION_ID,
+        type: OP.CLAIM_ENTRY,
+        status: 409,
+        code: CODE.ALREADY_CLAIMED,
+        claimed_by: SAM,
+      },
+    ]);
+  });
+
+  it("doesn't undo past the winner's claim when that arrives first", async () => {
+    SharedSessionOps.claimEntries(SESSION_ID, ['table']);
+    await settle();
+    // Sam's claim reaches every member's phone on its own.
+    const samsClaim = {target_uid: SAM, edited_at: START + 9000};
+    await Onyx.merge(SHARED_KEY, {entries: {table: samsClaim}});
+    await settle();
+    refuse(CONST.HTTP_STATUS.CONFLICT, CODE.ALREADY_CLAIMED, {claimed_by: SAM});
+    await goOnline();
+
+    const {shared, stored, live} = await readAllCopies();
+    expect(shared?.entries?.table).toEqual({...TABLE_DRINK, ...samsClaim});
+    expect(stored?.entries).not.toHaveProperty('table');
+    expect(live?.entries).not.toHaveProperty('table');
+  });
+
+  it('works on a session that has ended, from history alone', async () => {
+    await seed({
+      shared: sharedSession({ongoing: false}),
+      stored: ownCopy({ongoing: false}),
+      live: null,
+    });
+    SharedSessionOps.claimEntries(SESSION_ID, ['table']);
+    await settle();
+    const {stored, live} = await readAllCopies();
+    expect(stored?.entries?.table?.target_uid).toBe(ME);
+    expect(live).toBeUndefined();
+  });
+});
+
+describe('editing a drink logged for someone else', () => {
+  it('changes only what was edited, and goes back on a refusal', async () => {
+    const before = await readAllCopies();
+    SharedSessionOps.editSharedEntry(SESSION_ID, 'sams', {
+      count: 2,
+      drinkKey: 'wine',
+    });
+    await settle();
+    let copies = await readAllCopies();
+    expect(copies.shared?.entries?.sams).toMatchObject({
+      count: 2,
+      key: 'wine',
+      target_uid: SAM,
+    });
+    expect(copies.stored).toEqual(before.stored);
+    expect(copies.live).toEqual(before.live);
+
+    // Sam hands it back while the edit is on its way: that stands.
+    await Onyx.merge(SHARED_KEY, {
+      entries: {sams: {target_uid: 'unclaimed', declined: true}},
+    });
+    refuse(CONST.HTTP_STATUS.PERMISSION_DENIED, CODE.NOT_ALLOWED);
+    await goOnline();
+    copies = await readAllCopies();
+    expect(sentOps()[0]).toMatchObject({
+      type: OP.EDIT_ENTRY,
+      payload: {entryId: 'sams', count: 2, key: 'wine'},
+    });
+    expect(copies.shared?.entries?.sams).toEqual({
+      ...SAMS_DRINK,
+      target_uid: 'unclaimed',
+      declined: true,
+    });
+  });
+
+  it('goes back in one piece when two edits went out as one', async () => {
+    const before = await readAllCopies();
+    SharedSessionOps.editSharedEntry(SESSION_ID, 'sams', {count: 2});
+    await settle();
+    SharedSessionOps.editSharedEntry(SESSION_ID, 'sams', {count: 3});
+    await settle();
+    expect(queuedOpTypes()).toEqual([OP.EDIT_ENTRY]);
+    refuse(CONST.HTTP_STATUS.PERMISSION_DENIED, CODE.NOT_ALLOWED);
+    await goOnline();
+    expect(await readAllCopies()).toEqual(before);
+  });
+});
+
+describe('leaving', () => {
+  const leaveAnswer: OnyxUpdate[] = [
+    {onyxMethod: Onyx.METHOD.SET, key: SHARED_KEY, value: null},
+    {
+      onyxMethod: Onyx.METHOD.MERGE,
+      key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+      value: {
+        [ME]: {
+          [SESSION_ID]: {
+            member_status: 'left',
+            ongoing: false,
+            end_time: START + 5000,
+          },
+        },
+      } as unknown as UserDrinkingSessionsList,
+    },
+  ];
+
+  it('is only marked until the server confirms it, then the session is history', async () => {
+    const before = await readAllCopies();
+    SharedSessionOps.leaveSharedSession(SESSION_ID);
+    await settle();
+
+    let copies = await readAllCopies();
+    expect(copies.shared).toEqual({
+      ...before.shared,
+      members: {
+        ...before.shared?.members,
+        [ME]: {...before.shared?.members[ME], pending_removal: true},
+      },
+    });
+    expect(copies.stored).toEqual(before.stored);
+    expect(copies.live).toEqual(before.live);
+
+    accept(leaveAnswer);
+    await goOnline();
+    copies = await readAllCopies();
+    expect(sentOps()).toMatchObject([{type: OP.LEAVE, payload: {}}]);
+    expect(copies.shared).toBeUndefined();
+    expect(copies.stored).toMatchObject({
+      member_status: 'left',
+      ongoing: false,
+      end_time: START + 5000,
+      entries: before.stored?.entries,
+    });
+    expect(copies.live).toBeUndefined();
+  });
+
+  it('is unmarked when the server refuses it', async () => {
+    const before = await readAllCopies();
+    SharedSessionOps.leaveSharedSession(SESSION_ID);
+    await settle();
+    refuse(CONST.HTTP_STATUS.UNPROCESSABLE, CODE.SESSION_ENDED);
+    await goOnline();
+
+    expect(await readAllCopies()).toEqual(before);
+    expect(await readRejections()).toMatchObject([
+      {type: OP.LEAVE, status: 422, code: CODE.SESSION_ENDED},
+    ]);
+  });
+
+  it('leaves alone a session started while it was on its way', async () => {
+    SharedSessionOps.leaveSharedSession(SESSION_ID);
+    await settle();
+    const other = ownCopy({id: OTHER_SESSION_ID, entries: {}});
+    delete other.shared;
+    await Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, other);
+    await settle();
+
+    accept(leaveAnswer);
+    await goOnline();
+    expect(await readLive()).toEqual(other);
+  });
+
+  it('goes out once, after the drinks logged before it', async () => {
+    DS.addSessionEntry(SESSION_ID, {
+      drinkKey: 'beer',
+      drinksToUnits: DRINKS_TO_UNITS,
+    });
+    await settle();
+    SharedSessionOps.leaveSharedSession(SESSION_ID);
+    await settle();
+    SharedSessionOps.leaveSharedSession(SESSION_ID);
+    await settle();
+    expect(queuedOpTypes()).toEqual([OP.ADD_ENTRY, OP.LEAVE]);
+  });
+});
+
+describe('being removed by the host', () => {
+  it('closes the live session here, and keeps it in history', async () => {
+    await Onyx.multiSet({
+      [SHARED_KEY]: null,
+      [ONYXKEYS.CACHED_DRINKING_SESSIONS]: {
+        [ME]: {
+          [SESSION_ID]: ownCopy({ongoing: false, member_status: 'removed'}),
+        },
+      },
+    } as Parameters<typeof Onyx.multiSet>[0]);
+    await settle();
+    expect(await readLive()).toBeUndefined();
+    expect((await readStored())?.entries).toEqual(ownCopy().entries);
+  });
+
+  it('waits for the drinks still on their way', async () => {
+    DS.addSessionEntry(SESSION_ID, {
+      drinkKey: 'beer',
+      drinksToUnits: DRINKS_TO_UNITS,
+    });
+    await settle();
+    await Onyx.multiSet({
+      [SHARED_KEY]: null,
+      [ONYXKEYS.CACHED_DRINKING_SESSIONS]: {
+        [ME]: {
+          [SESSION_ID]: ownCopy({ongoing: false, member_status: 'removed'}),
+        },
+      },
+    } as Parameters<typeof Onyx.multiSet>[0]);
+    await settle();
+    expect((await readLive())?.id).toBe(SESSION_ID);
+
+    refuse(CONST.HTTP_STATUS.PERMISSION_DENIED, CODE.NOT_MEMBER);
+    await goOnline();
+    expect(await readLive()).toBeUndefined();
+    expect(await readRejections()).toMatchObject([
+      {type: OP.ADD_ENTRY, status: 460, code: CODE.NOT_MEMBER},
+    ]);
+  });
+});
+
+describe('removing a member', () => {
+  it('is only marked until the server confirms it', async () => {
+    const before = await readAllCopies();
+    SharedSessionOps.removeSessionMember(SESSION_ID, SAM);
+    await settle();
+    expect((await readShared())?.members[SAM]).toEqual({
+      ...before.shared?.members[SAM],
+      pending_removal: true,
+    });
+
+    await goOnline();
+    expect(sentOps()).toMatchObject([
+      {type: OP.REMOVE_MEMBER, payload: {uid: SAM}},
+    ]);
+    const after = await readShared();
+    expect(after?.members[SAM]).toEqual({
+      ...before.shared?.members[SAM],
+      status: 'removed',
+    });
+    // Their drinks are their history, and stay in the session's.
+    expect(after?.entries).toEqual(before.shared?.entries);
+  });
+
+  it('is unmarked when the server refuses it', async () => {
+    const before = await readAllCopies();
+    SharedSessionOps.removeSessionMember(SESSION_ID, SAM);
+    await settle();
+    refuse(CONST.HTTP_STATUS.PERMISSION_DENIED, CODE.NOT_ADMIN);
+    await goOnline();
+    expect(await readAllCopies()).toEqual(before);
+    expect(await readRejections()).toMatchObject([
+      {type: OP.REMOVE_MEMBER, status: 460, code: CODE.NOT_ADMIN},
+    ]);
+  });
+
+  it('takes back an invite without a trace', async () => {
+    SharedSessionOps.removeSessionMember(SESSION_ID, KIM);
+    await goOnline();
+    expect((await readShared())?.members).not.toHaveProperty(KIM);
+  });
+
+  it("is the admin's alone, and never of themself", async () => {
+    SharedSessionOps.removeSessionMember(SESSION_ID, ME);
+    await seed({shared: sharedSession(samAsAdmin)});
+    SharedSessionOps.removeSessionMember(SESSION_ID, SAM);
+    expect(queuedOpTypes()).toEqual([]);
+  });
+});
+
+describe('an admin op from someone who is no longer the admin', () => {
+  async function refuseAsStaleAdmin(): Promise<void> {
+    refuse(CONST.HTTP_STATUS.PERMISSION_DENIED, CODE.NOT_ADMIN);
+    await goOnline();
+  }
+
+  it('rolls back a handover', async () => {
+    const before = await readAllCopies();
+    SharedSessionOps.transferSessionAdmin(SESSION_ID, SAM);
+    await settle();
+    expect(await readShared()).toMatchObject({
+      admin_uid: SAM,
+      members: {[ME]: {role: 'member'}, [SAM]: {role: 'admin'}},
+    });
+    await refuseAsStaleAdmin();
+    expect(sentOps()[0]).toMatchObject({
+      type: OP.TRANSFER_ADMIN,
+      payload: {uid: SAM},
+    });
+    expect(await readAllCopies()).toEqual(before);
+    expect(await readRejections()).toMatchObject([
+      {type: OP.TRANSFER_ADMIN, status: 460, code: CODE.NOT_ADMIN},
+    ]);
+  });
+
+  it("doesn't undo a handover past the one that really happened", async () => {
+    const withKim = sharedSession();
+    withKim.members[KIM] = {role: 'member', status: 'active', joined_at: 3};
+    await seed({shared: withKim});
+    SharedSessionOps.transferSessionAdmin(SESSION_ID, SAM);
+    await settle();
+    // The user's other phone had already made Kim the host.
+    await Onyx.merge(SHARED_KEY, {
+      admin_uid: KIM,
+      members: {[ME]: {role: 'member'}, [KIM]: {role: 'admin'}},
+    });
+    await settle();
+    await refuseAsStaleAdmin();
+    expect(await readShared()).toMatchObject({
+      admin_uid: KIM,
+      members: {
+        [ME]: {role: 'member'},
+        [SAM]: {role: 'member'},
+        [KIM]: {role: 'admin'},
+      },
+    });
+  });
+
+  it('rolls back who may invite', async () => {
+    const before = await readAllCopies();
+    SharedSessionOps.setMembersCanInvite(SESSION_ID, false);
+    await settle();
+    expect((await readShared())?.members_can_invite).toBe(false);
+    await refuseAsStaleAdmin();
+    expect(sentOps()[0]).toMatchObject({
+      type: OP.SET_MEMBERS_CAN_INVITE,
+      payload: {members_can_invite: false},
+    });
+    expect(await readAllCopies()).toEqual(before);
+  });
+
+  it('rolls back a new name, for everyone and for the user', async () => {
+    const before = await readAllCopies();
+    DS.updateSessionName(SESSION_ID, ownCopy(), 'Saturday');
+    await settle();
+    let copies = await readAllCopies();
+    expect(copies.shared?.name).toBe('Saturday');
+    expect(copies.live?.name).toBe('Saturday');
+    await refuseAsStaleAdmin();
+    copies = await readAllCopies();
+    expect(sentOps()[0]).toMatchObject({
+      type: OP.RENAME,
+      payload: {name: 'Saturday'},
+    });
+    expect(copies).toEqual(before);
+    expect(await readRejections()).toMatchObject([
+      {type: OP.RENAME, status: 460, code: CODE.NOT_ADMIN},
+    ]);
+  });
+
+  it('keeps the name the new host gave it', async () => {
+    DS.updateSessionName(SESSION_ID, ownCopy(), 'Saturday');
+    await settle();
+    await Onyx.merge(SHARED_KEY, {name: "Sam's"});
+    await settle();
+    await refuseAsStaleAdmin();
+    expect((await readShared())?.name).toBe("Sam's");
+  });
+
+  it('rolls back new times', async () => {
+    const before = await readAllCopies();
+    DS.setSessionTimes(SESSION_ID, START - 60_000, START);
+    await settle();
+    expect((await readShared())?.start_time).toBe(START - 60_000);
+    expect((await readLive())?.start_time).toBe(START - 60_000);
+    await refuseAsStaleAdmin();
+    expect(sentOps()[0]).toMatchObject({
+      type: OP.SET_TIMES,
+      payload: {start_time: START - 60_000, end_time: START},
+    });
+    expect(await readAllCopies()).toEqual(before);
+  });
+});
+
+describe('the name and the times', () => {
+  it("aren't a member's to change", async () => {
+    await seed({shared: sharedSession(samAsAdmin)});
+    const before = await readAllCopies();
+    DS.updateSessionName(SESSION_ID, ownCopy(), 'Saturday');
+    DS.setSessionTimes(SESSION_ID, START - 60_000, START);
+    await settle();
+    expect(queuedOpTypes()).toEqual([]);
+    expect(await readAllCopies()).toEqual(before);
+  });
+});
+
+describe("deleting the user's copy", () => {
+  const ended = {
+    shared: sharedSession({ongoing: false}),
+    stored: ownCopy({ongoing: false}),
+    live: null,
+  };
+
+  it('takes it out of history at once, and for good on a yes', async () => {
+    await seed(ended);
+    await Onyx.merge(
+      `${ONYXKEYS.COLLECTION.SESSION_LOCATIONS}${SESSION_ID}`,
+      {} as never,
+    );
+    SharedSessionOps.deleteSharedSessionCopy(SESSION_ID);
+    await settle();
+    expect(await readStored()).toBeUndefined();
+    // The others' session is not the user's to hide before the server says so.
+    expect(await readShared()).toEqual(ended.shared);
+
+    await goOnline();
+    expect(sentOps()).toMatchObject([{type: OP.DELETE_COPY, payload: {}}]);
+    expect(await readStored()).toBeUndefined();
+    expect(await readShared()).toBeUndefined();
+  });
+
+  it('brings it back when the server refuses', async () => {
+    await seed(ended);
+    const before = await readAllCopies();
+    SharedSessionOps.deleteSharedSessionCopy(SESSION_ID);
+    await settle();
+    refuse(CONST.HTTP_STATUS.PERMISSION_DENIED, CODE.NOT_MEMBER);
+    await goOnline();
+    expect(await readAllCopies()).toEqual(before);
+    expect(await readRejections()).toMatchObject([
+      {type: OP.DELETE_COPY, status: 460, code: CODE.NOT_MEMBER},
+    ]);
+  });
+
+  it('leaves a session that is still running, and comes back to it on a refusal', async () => {
+    const before = await readAllCopies();
+    SharedSessionOps.deleteSharedSessionCopy(SESSION_ID);
+    await settle();
+    const {shared, stored, live} = await readAllCopies();
+    expect(shared?.members[ME].pending_removal).toBe(true);
+    expect(stored).toBeUndefined();
+    expect(live).toBeUndefined();
+
+    refuse(CONST.HTTP_STATUS.PERMISSION_DENIED, CODE.NOT_MEMBER);
+    await goOnline();
+    expect(await readAllCopies()).toEqual(before);
+  });
+
+  it('can be undone for a few seconds first, like any session', async () => {
+    const before = await readAllCopies();
+    SessionDelete.holdSessionDelete(SESSION_ID, ownCopy());
+    await settle();
+    expect(queuedOpTypes()).toEqual([]);
+    expect(await readLive()).toBeUndefined();
+    SessionDelete.undoSessionDelete();
+    await settle();
+    expect(await readAllCopies()).toEqual(before);
+
+    SessionDelete.holdSessionDelete(SESSION_ID, ownCopy());
+    await settle();
+    SessionDelete.sendHeldSessionDelete();
+    await settle();
+    expect(queuedOpTypes()).toEqual([OP.DELETE_COPY]);
+    expect(await readStored()).toBeUndefined();
+  });
+});
+
+describe('no answer from the server', () => {
+  it('keeps the op queued, its change on screen and nothing on record', async () => {
+    SharedSessionOps.claimEntries(SESSION_ID, ['table']);
+    SharedSessionOps.leaveSharedSession(SESSION_ID);
+    await settle();
+    const before = await readAllCopies();
+
+    const waits = jest
+      .spyOn(SequentialQueue.sequentialQueueRequestThrottle, 'sleep')
+      // The retry budget is spent at once, so the queue stalls with the op in it.
+      .mockImplementation(() => Promise.reject(new Error('spent')));
+    mockXhr.mockImplementation(() =>
+      Promise.reject(new HttpsError({message: CONST.ERROR.FAILED_TO_FETCH})),
+    );
+    await goOnline();
+    expect(sentOps().length).toBeGreaterThan(0);
+    expect(queuedOpTypes()).toEqual([OP.CLAIM_ENTRY, OP.LEAVE]);
+    expect(await readAllCopies()).toEqual(before);
+    expect(await readRejections()).toEqual([]);
+
+    // A server that is down is no refusal either.
+    refuse(500);
+    await goOnline();
+    expect(queuedOpTypes()).toEqual([OP.CLAIM_ENTRY, OP.LEAVE]);
+    expect(await readRejections()).toEqual([]);
+    waits.mockRestore();
+  });
+});
+
+describe('what a refusal leaves', () => {
+  it('goes once the user has seen it', async () => {
+    SharedSessionOps.claimEntries(SESSION_ID, ['table']);
+    refuse(CONST.HTTP_STATUS.CONFLICT, CODE.ALREADY_CLAIMED, {claimed_by: SAM});
+    await goOnline();
+    const [opId] = Object.keys(
+      (await readOnyx<SessionOpRejectionList>(
+        ONYXKEYS.SESSION_OP_REJECTIONS,
+      )) ?? {},
+    );
+    expect(opId).toBe(sentOps()[0].opId);
+    SharedSessionOps.dismissSessionOpRejection(opId);
+    await settle();
+    expect(await readRejections()).toEqual([]);
+  });
+
+  it('is nothing for a request the server could not read', async () => {
+    const before = await readAllCopies();
+    SharedSessionOps.claimEntries(SESSION_ID, ['table']);
+    await settle();
+    refuse(400);
+    await goOnline();
+    expect(await readAllCopies()).toEqual(before);
+    expect(await readRejections()).toEqual([]);
+  });
+
+  it("isn't put on top of a session that is gone from the device", async () => {
+    SharedSessionOps.claimEntries(SESSION_ID, ['table']);
+    await settle();
+    await Onyx.set(SHARED_KEY, null);
+    await settle();
+    refuse(CONST.HTTP_STATUS.PERMISSION_DENIED, CODE.NOT_MEMBER);
+    await goOnline();
+    expect(await readShared()).toBeUndefined();
+  });
+});
+
+describe('what others do to the drinks of the user', () => {
+  it('reaches their live buffer without a new snapshot', async () => {
+    // This device has written to the session, so snapshots are held back.
+    await Onyx.merge(ONYXKEYS.SESSION_WRITE_ACKS, {[SESSION_ID]: 50});
+    const poured = drink({ts: START + 6000, author_uid: SAM, round_id: 'r2'});
+    await Onyx.merge(SHARED_KEY, {entries: {poured}});
+    await settle();
+    expect((await readLive())?.entries?.poured).toEqual(poured);
+
+    // Whoever logged it changes it, then takes it out.
+    await Onyx.merge(SHARED_KEY, {entries: {poured: {count: 2}}});
+    await settle();
+    expect((await readLive())?.entries?.poured?.count).toBe(2);
+    await Onyx.merge(SHARED_KEY, {entries: {poured: {deleted: true}}});
+    await settle();
+    expect((await readLive())?.entries?.poured?.deleted).toBe(true);
+    // Nobody else's drinks come along.
+    expect((await readLive())?.entries).not.toHaveProperty('sams');
+  });
+
+  it("waits for the user's own changes to land", async () => {
+    DS.editSessionEntry(SESSION_ID, 'mine', {count: 3});
+    await settle();
+    await Onyx.merge(SHARED_KEY, {name: 'Renamed'});
+    await settle();
+    expect((await readLive())?.entries?.mine?.count).toBe(3);
+  });
+});
+
+describe('with shared sessions switched off', () => {
+  it('sends nothing', async () => {
+    mockAreSharedSessionsOn = false;
+    expect(
+      SharedSessionOps.addRound(SESSION_ID, {drinkKey: 'beer'}),
+    ).toBeUndefined();
+    SharedSessionOps.claimEntries(SESSION_ID, ['table']);
+    SharedSessionOps.leaveSharedSession(SESSION_ID);
+    SharedSessionOps.deleteSharedSessionCopy(SESSION_ID);
+    DS.updateSessionName(SESSION_ID, ownCopy(), 'Saturday');
+    await settle();
+    expect(queuedOpTypes()).toEqual([]);
+  });
+});

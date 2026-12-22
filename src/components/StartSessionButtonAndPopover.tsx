@@ -19,6 +19,7 @@ import * as ErrorUtils from '@libs/ErrorUtils';
 import * as App from '@userActions/App';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
+import {useIsLeavingLiveSession} from '@hooks/useIsLeavingSession';
 import useLocalize from '@hooks/useLocalize';
 import usePrevious from '@hooks/usePrevious';
 import useResponsiveLayout from '@hooks/useResponsiveLayout';
@@ -69,7 +70,11 @@ function StartSessionButtonAndPopover(
   const user = auth.currentUser;
   const userData = useCurrentUserData();
   const drinkingSessionData = useCurrentUserDrinkingSessions();
-  const [ongoingSessionData] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
+  const [liveSessionData] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
+  // A shared session the user is leaving is over for them, so they start a new
+  // one rather than go back to it.
+  const isLeavingLiveSession = useIsLeavingLiveSession();
+  const ongoingSessionData = isLeavingLiveSession ? undefined : liveSessionData;
   const [startSession] = useOnyx(ONYXKEYS.START_SESSION_GLOBAL_CREATE);
   // The user's session snapshot is `undefined` until `app/open` delivers it (or
   // a warm cache hydrates from disk). Creating a session before then would write

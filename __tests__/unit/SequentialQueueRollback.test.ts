@@ -213,4 +213,37 @@ describe('the rollback of a write the server refused', () => {
     expect(mockXhr).toHaveBeenCalledTimes(2);
     expect(await storedRequests()).toEqual([]);
   });
+
+  it('writes what the rollback hook makes of the refusal, once the rollback is due', async () => {
+    let finish: () => void = () => undefined;
+    SequentialQueue.setBeforeRollback(
+      () =>
+        new Promise<void>(resolve => {
+          finish = resolve;
+        }),
+    );
+    const refusal = new HttpsError({
+      message: 'Conflict',
+      status: '409',
+      data: {code: 'already_claimed'},
+    });
+    mockXhr.mockImplementation(() => Promise.reject(refusal));
+    const rollbackData = jest.fn(() => [mergeNote('as the server says')]);
+    SequentialQueue.setRollbackData(rollbackData);
+    try {
+      sendRefusedWrite();
+      await settle();
+      // Not yet: it is worked out from what the device holds by then.
+      expect(rollbackData).not.toHaveBeenCalled();
+
+      finish();
+      await settle();
+      expect(rollbackData.mock.calls).toMatchObject([
+        [{command: WRITE_COMMANDS.UPDATE_SESSION}, {data: refusal.data}],
+      ]);
+      expect(await storedNote()).toBe('as the server says');
+    } finally {
+      SequentialQueue.setRollbackData(request => request.failureData ?? []);
+    }
+  });
 });

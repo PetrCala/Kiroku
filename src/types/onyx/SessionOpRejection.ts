@@ -44,6 +44,12 @@ type SessionOpRejection = {
   /** The times the session still takes, with `outside_window` */
   window?: SessionLateWindow;
 
+  /**
+   * What the op carried. It is all that is left of a drink the session didn't
+   * take, which can still be offered as a session of its own (RFC §6).
+   */
+  payload?: Record<string, unknown>;
+
   /** When the refusal arrived (ms, on the server's clock) */
   at: Timestamp;
 };

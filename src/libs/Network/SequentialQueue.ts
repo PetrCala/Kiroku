@@ -1,6 +1,7 @@
 import Onyx from 'react-native-onyx';
 import type {OnyxUpdate} from 'react-native-onyx';
 import * as ActiveClientManager from '@libs/ActiveClientManager';
+import type {HttpsErrorData} from '@libs/Errors/HttpsError';
 import Log from '@libs/Log';
 import * as Request from '@libs/Request';
 import RequestThrottle from '@libs/RequestThrottle';
@@ -16,6 +17,7 @@ type RequestError = Error & {
   name?: string;
   message?: string;
   status?: string;
+  data?: HttpsErrorData;
 };
 
 let resolveIsReadyPromise: ((args?: unknown[]) => void) | undefined;
@@ -96,16 +98,37 @@ function setBeforeRollback(callback: BeforeRollback) {
 }
 
 /**
- * Rolls a refused write back through its failure data: at once, unless
- * something has to be stored first, and then once that is stored. In that
- * case it returns a promise that settles when the rollback has started, for
- * the caller to keep the request queued until then.
+ * What rolls a refused write back, given what the server said. The write's own
+ * failure data unless whoever makes the write knows better.
  */
-function rollBack(request: OnyxRequest): Promise<void> | undefined {
-  const failureData = request.failureData ?? [];
-  const stored = beforeRollback(failureData);
+type RollbackData = (request: OnyxRequest, error: RequestError) => OnyxUpdate[];
+
+let getRollbackData: RollbackData = request => request.failureData ?? [];
+
+/**
+ * Failure data is written before the write is sent, so it can say neither why
+ * the server refused nor what has changed on the device since. This lets
+ * whoever makes the writes work the rollback out when it happens
+ * (`SessionOpRejections`, for session ops). The queue itself knows nothing
+ * about the data.
+ */
+function setRollbackData(callback: RollbackData) {
+  getRollbackData = callback;
+}
+
+/**
+ * Rolls a refused write back: at once, unless something has to be stored
+ * first, and then once that is stored. In that case it returns a promise that
+ * settles when the rollback has started, for the caller to keep the request
+ * queued until then.
+ */
+function rollBack(
+  request: OnyxRequest,
+  error: RequestError,
+): Promise<void> | undefined {
+  const stored = beforeRollback(request.failureData ?? []);
   if (!stored) {
-    Onyx.update(failureData);
+    Onyx.update(getRollbackData(request, error));
     return undefined;
   }
   return (
@@ -113,7 +136,7 @@ function rollBack(request: OnyxRequest): Promise<void> | undefined {
       // Stored or not, there is nothing more to wait for.
       .catch(() => undefined)
       .then(() => {
-        Onyx.update(failureData);
+        Onyx.update(getRollbackData(request, error));
       })
   );
 }
@@ -219,7 +242,7 @@ function process(): Promise<void> {
       // failure data, rather than resending a known rejection through the
       // whole retry backoff while the writes queued behind it wait.
       if (isDroppableFailure(error)) {
-        const rolledBack = rollBack(requestToProcess);
+        const rolledBack = rollBack(requestToProcess, error);
         // A permission refusal (460) is called out separately from every other
         // deterministic rejection: it means the caller may not make this
         // change, not that the payload was malformed, and it is the failure
@@ -467,5 +490,6 @@ export {
   resetQueue,
   sequentialQueueRequestThrottle,
   setBeforeRollback,
+  setRollbackData,
 };
 export type {RequestError};

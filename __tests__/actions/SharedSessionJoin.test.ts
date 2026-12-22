@@ -8,7 +8,9 @@ import Onyx from 'react-native-onyx';
 import HttpsError from '@libs/Errors/HttpsError';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
+import ROUTES from '@src/ROUTES';
 import type {DrinkingSession} from '@src/types/onyx';
+import Navigation from '@libs/Navigation/Navigation';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import * as DrinkingSessionActions from '@userActions/DrinkingSession';
 import {
@@ -18,6 +20,7 @@ import {
 import {
   getJoinErrorKind,
   joinAndOpenSharedSession,
+  navigateToJoinedSession,
   OwnSessionStillSavingError,
 } from '@userActions/SharedSessionJoin';
 
@@ -79,6 +82,7 @@ const mockedClearBuffer = jest.mocked(DrinkingSessionActions.clearLiveBufferOf);
 
 const SHARED = '-Nshared00000000000';
 const SOLO = '-Nsolo0000000000000';
+const OLD = '-Nold00000000000000';
 
 function slice(overrides: Partial<DrinkingSession> = {}): DrinkingSession {
   return {
@@ -232,6 +236,26 @@ describe('joinAndOpenSharedSession', () => {
     ).resolves.toEqual({sessionId: SHARED, isOpen: true});
   });
 
+  it('lets the session it leaves send its drinks first, then names it', async () => {
+    mockedJoin.mockResolvedValue(SHARED);
+    mockedSendSave.mockReturnValue(true);
+    await joinAndOpenSharedSession({code: 'ABC234'}, {leaveSessionId: OLD});
+    expect(mockedSendSave).toHaveBeenCalledWith(OLD);
+    expect(mockedWaitForIdle.mock.invocationCallOrder[0]).toBeLessThan(
+      mockedJoin.mock.invocationCallOrder[0],
+    );
+    expect(mockedJoin).toHaveBeenCalledWith('ABC234', {leaveSessionId: OLD});
+  });
+
+  it('leaves no session whose drinks have not reached the server', async () => {
+    mockedSendSave.mockReturnValue(true);
+    mockedHasPending.mockReturnValue(true);
+    await expect(
+      joinAndOpenSharedSession({code: 'ABC234'}, {leaveSessionId: OLD}),
+    ).rejects.toBeInstanceOf(OwnSessionStillSavingError);
+    expect(mockedJoin).not.toHaveBeenCalled();
+  });
+
   it('accepts an invite through the respond call', async () => {
     mockedRespond.mockResolvedValue(SHARED);
 
@@ -326,5 +350,57 @@ describe('joinAndOpenSharedSession', () => {
 
     expect(getJoinErrorKind(error)).toBe(kind);
     expect(mockedAdopt).not.toHaveBeenCalled();
+  });
+});
+
+describe('navigateToJoinedSession', () => {
+  // The module's own connection, made when it was loaded: what it is handed is
+  // what this device holds of the shared sessions.
+  const connection = [
+    ...jest.mocked(Onyx.connect).mock.calls,
+    ...mockedConnect.mock.calls,
+  ].find(([{key}]) => key === ONYXKEYS.COLLECTION.SHARED_SESSION);
+  const holdShared = (targetUid: string, isDeleted = false) =>
+    (connection?.[0].callback as unknown as (value: unknown) => void)({
+      [`${ONYXKEYS.COLLECTION.SHARED_SESSION}${SHARED}`]: {
+        members: {'uid-me': {role: 'member', status: 'active'}},
+        entries: {
+          drink: {
+            ts: 1000,
+            key: 'beer',
+            count: 1,
+            author_uid: 'uid-host',
+            target_uid: targetUid,
+            ...(isDeleted && {deleted: true}),
+          },
+        },
+      },
+    });
+  const opened = () =>
+    jest.mocked(Navigation.navigate).mock.calls.map(([route]) => route);
+  const LIVE = ROUTES.DRINKING_SESSION_LIVE.getRoute(SHARED);
+
+  it('asks about the drinks nobody has claimed, over the live screen', () => {
+    holdShared(CONST.SHARED_SESSION.UNCLAIMED_TARGET);
+    navigateToJoinedSession(SHARED, true);
+    expect(Navigation.resetToHome).toHaveBeenCalledTimes(1);
+    expect(opened()).toEqual([
+      LIVE,
+      ROUTES.DRINKING_SESSION_CLAIM.getRoute(SHARED),
+    ]);
+  });
+
+  it('opens just the live screen when there is nothing to claim', () => {
+    holdShared('uid-host');
+    navigateToJoinedSession(SHARED, true);
+    holdShared(CONST.SHARED_SESSION.UNCLAIMED_TARGET, true);
+    navigateToJoinedSession(SHARED, true);
+    expect(opened()).toEqual([LIVE, LIVE]);
+  });
+
+  it('stays on Home when the session is not live here', () => {
+    holdShared(CONST.SHARED_SESSION.UNCLAIMED_TARGET);
+    navigateToJoinedSession(SHARED, false);
+    expect(opened()).toEqual([]);
   });
 });
