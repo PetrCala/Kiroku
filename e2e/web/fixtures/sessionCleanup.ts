@@ -25,7 +25,10 @@ export const test = authTest.extend<{sessionCleanup: SessionCleanup}>({
     // Stop the app first: a write still in its queue could put a session back
     // after the delete. Then let the route handlers still talking to the
     // server finish.
-    await page.goto('about:blank');
+    // A page that won't leave must not keep the delete from being tried.
+    await page.goto('about:blank', {timeout: 5_000}).catch(() => {
+      console.warn('Could not stop the app before deleting its sessions');
+    });
     await page.unrouteAll({behavior: 'wait'}).catch(() => {});
 
     const api = apiAccess();
