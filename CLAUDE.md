@@ -126,17 +126,17 @@ When dependencies change, both lockfiles must be updated together: run `npm inst
 ### Code Quality
 
 - **TypeScript**: Strict mode enabled
-- **ESLint**: Linter. Old violations are counted per file in `eslint-suppressions.json`. When you fix one, lint fails until you run `./scripts/lint.sh <files> --prune-suppressions` and commit the file. Never add entries for new code.
+- **Linting**: `bun lint` (`scripts/lint.sh`) with the rules in `eslint.config.mjs`. Old violations are counted per file in `eslint-suppressions.json`. When you fix one, lint fails until you run `./scripts/lint.sh <files> --prune-suppressions` and commit the file. Never add entries for new code.
 - **Formatting**: `bun fmt` with the options in `.prettierrc.js`. Run it on the files you change.
 - **Patch Management**: patch-package for dependency fixes
 - **TypeScript / ESLint conventions**: Kiroku-specific rules (e.g. `any` handling, module declarations) live in [`contributingGuides/STYLE.md`](contributingGuides/STYLE.md).
 
 ### Checks at the End of a Turn
 
-A Stop hook (`.claude/scripts/stop-checks.sh`) checks the JS/TS files the branch has changed, committed or not, whenever a turn ends with them different from the last time it looked. It runs ESLint on those files, `bun check` (`tsgo` where Bun is missing or older than 1.5.0), and the React Compiler check (new components and hooks must compile, compiled files must not regress; see `contributingGuides/REACT_COMPILER.md`). Failures come back once per turn to be fixed. After that they show as a warning to the user.
+A Stop hook (`.claude/scripts/stop-checks.sh`) checks the JS/TS files the branch has changed, committed or not, whenever a turn ends with them different from the last time it looked. It runs `bun lint` on those files and `bun check` (ESLint and `tsgo` where Bun is missing or older than 1.5.0), and the React Compiler check (new components and hooks must compile, compiled files must not regress; see `contributingGuides/REACT_COMPILER.md`). Failures come back once per turn to be fixed. After that they show as a warning to the user.
 
 - **Formatting**: a second hook runs `bun fmt` on every file the Edit and Write tools touch (the installed Prettier where Bun is missing or older than 1.5.0). Files changed by a script or a shell command need `bun fmt <files>` by hand (with no path it formats the whole repo). Don't run `npx prettier`: the installed version formats some files differently. CI doesn't check formatting.
-- **CI is still the merge gate**: `lint.yml` lints the whole repo and `typecheck.yml` runs `bun run typecheck` (`bun check`, the same checker the hook runs). Don't run the full `npm run lint` locally; it takes about 10 minutes.
+- **CI is still the merge gate**: `lint.yml` lints the whole repo and `typecheck.yml` runs `bun run typecheck` (`bun check`, the same checker the hook runs). Don't run the full `bun run lint` locally; it needs about 1 GB. Pass files to `./scripts/lint.sh`.
 - **No `node_modules`, no checks**: the hook skips with a warning in a worktree that has no install.
 - **Turning it off**: set `SKIP_STOP_CHECKS=1`, for example in the `env` block of `.claude/settings.local.json`.
 
@@ -164,8 +164,8 @@ npm run clean
 # Type checking (bun check, the CI gate; needs Bun 1.5.0 or later)
 bun run typecheck
 
-# Linting
-npm run lint
+# Linting the files this branch changed (Bun 1.5.0 or later)
+bun run lint-changed
 
 # Format the files this branch changed (Bun 1.5.0 or later)
 bun run format-changed

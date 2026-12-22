@@ -11,7 +11,8 @@
 #   1. Nothing changed, or the changed files are exactly what they were the last
 #      time the checks ran here: exit 0 after a few git calls.
 #   2. Otherwise run, one after the other:
-#        - ESLint on the changed files (scripts/lint.sh)
+#        - bun lint on the changed files (scripts/lint.sh), the linter `lint.yml`
+#          gates on, or ESLint where Bun is missing or older than 1.5.0
 #        - bun check, the type checker `typecheck.yml` gates on, or
 #          `npm run typecheck-tsgo` where Bun is missing or older than 1.5.0
 #        - npm run react-compiler-compliance-check check-changed --offline,
@@ -26,7 +27,8 @@
 #
 # One run at a time across the worktrees of this repository (a kernel file lock,
 # so there is never a stale one), and none while macOS reports memory pressure.
-# ESLint with type information peaks near 1 GB, and sessions often stop together.
+# The checks peak near 0.4 GB (1 GB and more without Bun 1.5), and sessions often
+# stop together.
 #
 # Turn it off for a session or a machine with SKIP_STOP_CHECKS=1, for example in
 # the "env" block of .claude/settings.local.json.
@@ -52,7 +54,7 @@ if [ "${1:-}" = "--run" ]; then
     names=""
     timing=""
 
-    # 1 is normal, 2 is warn, 4 is critical. Starting a 1 GB lint on a Mac that
+    # 1 is normal, 2 is warn, 4 is critical. Starting these checks on a Mac that
     # is already short on memory is how it ends up swapping.
     pressure=$(/usr/sbin/sysctl -n kern.memorystatus_vm_pressure_level 2>/dev/null || echo 1)
     [ "$pressure" -ge 2 ] && exit "$SHORT_ON_MEMORY"
@@ -94,7 +96,7 @@ if [ "${1:-}" = "--run" ]; then
     done <"$out/untracked"
 
     if [ ${#files[@]} -gt 0 ]; then
-        check "ESLint" "./scripts/lint.sh <changed files>" ./scripts/lint.sh "${files[@]}"
+        check "Lint" "./scripts/lint.sh <changed files>" ./scripts/lint.sh "${files[@]}"
     fi
     # Called directly, not through the package.json script: the worktree may be on
     # an older branch, where `typecheck` is still tsc and needs over 1.5 GB.
