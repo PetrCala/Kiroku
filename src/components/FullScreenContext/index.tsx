@@ -1,4 +1,4 @@
-import React, {useCallback, useContext, useMemo, useRef} from 'react';
+import React, {useCallback, useMemo, useRef} from 'react';
 import type ChildrenProps from '@src/types/utils/ChildrenProps';
 import type {
   ResponsiveLayoutProperties,
@@ -43,17 +43,7 @@ function FullScreenContextProvider({children}: ChildrenProps) {
   );
 }
 
-function useFullScreenContext() {
-  const fullscreenContext = useContext(FullScreenContext);
-  if (!fullscreenContext) {
-    throw new Error(
-      'useFullScreenContext must be used within a FullScreenContextProvider',
-    );
-  }
-  return fullscreenContext;
-}
-
 FullScreenContextProvider.displayName = 'FullScreenContextProvider';
 
-export {FullScreenContext, FullScreenContextProvider, useFullScreenContext};
+export {FullScreenContext, FullScreenContextProvider};
 export type {ResponsiveLayoutProperties};

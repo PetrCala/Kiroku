@@ -8,17 +8,9 @@ type IsMobileChrome = () => boolean;
 
 type IsMobileWebKit = () => boolean;
 
-type IsChromeIOS = () => boolean;
-
 type IsSafari = () => boolean;
 
 type IsAutomated = () => boolean;
-
-type OpenRouteInDesktopApp = (
-  shortLivedAuthToken?: string,
-  email?: string,
-  initialRoute?: string,
-) => void;
 
 export type {
   GetBrowser,
@@ -27,7 +19,5 @@ export type {
   IsMobileChrome,
   IsMobileWebKit,
   IsSafari,
-  IsChromeIOS,
   IsAutomated,
-  OpenRouteInDesktopApp,
 };

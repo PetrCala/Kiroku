@@ -1,17 +1,14 @@
 import Onyx from 'react-native-onyx';
-import type {ValueOf} from 'type-fest';
 // import {
 //   READ_COMMANDS,
 //   SIDE_EFFECT_REQUEST_COMMANDS,
 //   WRITE_COMMANDS,
 // } from '@libs/API/types';
-import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type Credentials from '@src/types/onyx/Credentials';
 
 let credentials: Credentials | null | undefined;
 let authToken: string | null | undefined;
-let authTokenType: ValueOf<typeof CONST.AUTH_TOKEN_TYPES> | null;
 let currentUserEmail: string | null = null;
 let offline = false;
 // Whether we've ever received a connectivity signal. A fresh launch starts in
@@ -20,7 +17,6 @@ let offline = false;
 // reconnection makes writes persisted during a prior offline session replay
 // after an app reload.
 let hasConfirmedConnectivity = false;
-let authenticating = false;
 
 // Code outside the network layer listens for reconnection to run side-effects:
 // the sequential queue flushes, and the reconnect catch-up fetches what was
@@ -62,7 +58,7 @@ function onSuccessfulResponse(callbackFunction: () => void): () => void {
 }
 
 let resolveIsReadyPromise: (args?: unknown[]) => void;
-let isReadyPromise = new Promise(resolve => {
+const isReadyPromise = new Promise(resolve => {
   resolveIsReadyPromise = resolve;
 });
 
@@ -78,18 +74,10 @@ function checkRequiredData() {
   resolveIsReadyPromise();
 }
 
-function resetHasReadRequiredDataFromStorage() {
-  // Create a new promise and a new resolve function
-  isReadyPromise = new Promise(resolve => {
-    resolveIsReadyPromise = resolve;
-  });
-}
-
 Onyx.connect({
   key: ONYXKEYS.SESSION,
   callback: val => {
     authToken = val?.authToken ?? null;
-    authTokenType = val?.authTokenType ?? null;
     currentUserEmail = val?.email ?? null;
     checkRequiredData();
   },
@@ -132,24 +120,12 @@ Onyx.connect({
   },
 });
 
-function getCredentials(): Credentials | null | undefined {
-  return credentials;
-}
-
 function isOffline(): boolean {
   return offline;
 }
 
 function getAuthToken(): string | null | undefined {
   return authToken;
-}
-
-function isSupportAuthToken(): boolean {
-  return authTokenType === CONST.AUTH_TOKEN_TYPES.SUPPORT;
-}
-
-function setAuthToken(newAuthToken: string | null) {
-  authToken = newAuthToken;
 }
 
 function getCurrentUserEmail(): string | null {
@@ -160,27 +136,13 @@ function hasReadRequiredDataFromStorage(): Promise<unknown> {
   return isReadyPromise;
 }
 
-function isAuthenticating(): boolean {
-  return authenticating;
-}
-
-function setIsAuthenticating(val: boolean) {
-  authenticating = val;
-}
-
 export {
   getAuthToken,
-  setAuthToken,
   getCurrentUserEmail,
   hasReadRequiredDataFromStorage,
-  resetHasReadRequiredDataFromStorage,
   isOffline,
   onReconnection,
   onSuccessfulResponse,
   reportSuccessfulResponse,
-  isAuthenticating,
-  setIsAuthenticating,
-  getCredentials,
   checkRequiredData,
-  isSupportAuthToken,
 };

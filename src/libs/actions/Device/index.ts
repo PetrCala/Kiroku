@@ -2,7 +2,6 @@ import Onyx from 'react-native-onyx';
 import Log from '@libs/Log';
 import ONYXKEYS from '@src/ONYXKEYS';
 import generateDeviceID from './generateDeviceID';
-import getDeviceInfo from './getDeviceInfo';
 
 let deviceID: string | null = null;
 
@@ -48,21 +47,4 @@ function setDeviceID() {
       Log.info('Found existing deviceID', false, error.message),
     );
 }
-
-/**
- * Returns a string object with device info and uniqueID
- * @returns - device info with ID
- */
-function getDeviceInfoWithID(): Promise<string> {
-  return new Promise(resolve => {
-    getDeviceID().then(currentDeviceID =>
-      resolve(
-        JSON.stringify({
-          ...getDeviceInfo(),
-          deviceID: currentDeviceID,
-        }),
-      ),
-    );
-  });
-}
-export {getDeviceID, setDeviceID, getDeviceInfoWithID};
+export {getDeviceID, setDeviceID};

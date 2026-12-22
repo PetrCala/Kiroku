@@ -1,8 +1,4 @@
 import {findFocusedRoute} from '@react-navigation/core';
-import type {
-  EventArg,
-  NavigationContainerEventMap,
-} from '@react-navigation/native';
 import {
   CommonActions,
   getPathFromState,
@@ -14,8 +10,6 @@ import type {Route} from '@src/ROUTES';
 import ROUTES from '@src/ROUTES';
 import Log from '@libs/Log';
 import {isCentralPaneName} from '@libs/NavigationUtils';
-import SCREENS from '@src/SCREENS';
-import type {EmptyObject} from '@src/types/utils/EmptyObject';
 import originalDismissModal from './dismissModal';
 import linkingConfig from './linkingConfig';
 import linkTo from './linkTo';
@@ -307,18 +301,6 @@ function goBack(
 }
 
 /**
- * Pop `count` screens off the active stack in a single action (one animation).
- * Useful when more than one screen has gone stale at once — e.g. deleting a
- * session needs to skip both the edit screen and its now-deleted summary.
- */
-function pop(count = 1) {
-  if (!canNavigate('pop') || !navigationRef.current?.canGoBack()) {
-    return;
-  }
-  navigationRef.current.dispatch(StackActions.pop(count));
-}
-
-/**
  * Pop the topmost modal flow off, landing on whatever is beneath it (e.g. the
  * Day Overview), or the central pane if nothing is beneath. The target-selection
  * logic — and why a single-flow modal must be popped off the ROOT rather than
@@ -333,57 +315,6 @@ function popModalFlow() {
     ...StackActions.pop(),
     target,
   });
-}
-
-/**
- * Close the current screen and navigate to the route.
- * If the current screen is the first screen in the navigator, we force using the fallback route to replace the current screen.
- * It's useful in a case where we want to close an RHP and navigate to another RHP to prevent any blink effect.
- */
-function closeAndNavigate(route: Route) {
-  if (!navigationRef.current) {
-    return;
-  }
-
-  const isFirstRouteInNavigator = !getActiveRouteIndex(
-    navigationRef.current.getState(),
-  );
-  if (isFirstRouteInNavigator) {
-    goBack(route, true);
-    return;
-  }
-  goBack();
-  navigate(route);
-}
-
-/** Attempts to extract the last route name from the root state.
- *
- * @returns The name of the last route in the navigation stack, if found.
- */
-function getLastRouteName(): string | undefined {
-  const rootState = navigationRef.getRootState();
-
-  return rootState?.routes?.[rootState.routes.length - 1]?.path;
-}
-
-/**
- * Attempts to get the name of the last screen in the navigation stack.
- * If the last screen is a modal, it will attempt to get the name of the last screen in the modal stack.
- * If the last screen is a modal and the modal stack is empty, it will attempt to get the name of the screen before the modal.
- *
- * @returns The name of the last screen in the navigation stack.
- */
-function getLastScreenName(
-  getOneDeepInstead = false,
-): Exclude<keyof typeof Screen, 'prototype'> | string {
-  const rootState = navigationRef.getRootState();
-  const route = rootState.routes[rootState.routes.length - 1];
-  // eslint-disable-next-line @typescript-eslint/ban-types
-  const idx = getOneDeepInstead ? -2 : -1;
-  const routeLength = route?.state?.routes?.length ?? 0;
-  const screenParams = route?.state?.routes?.[routeLength + idx]
-    ?.params as EmptyObject;
-  return (screenParams?.screen as keyof typeof SCREENS) ?? SCREENS.HOME;
 }
 
 /**
@@ -417,29 +348,6 @@ function setParams(params: Record<string, unknown>, routeKey = '') {
     ...CommonActions.setParams(params),
     source: routeKey,
   });
-}
-
-/**
- * Returns the current active route without the URL params
- */
-function getActiveRouteWithoutParams(): string {
-  return getActiveRoute().replace(/\?.*/, '');
-}
-
-/** Returns the active route name from a state event from the navigationRef  */
-function getRouteNameFromStateEvent(
-  event: EventArg<'state', false, NavigationContainerEventMap['state']['data']>,
-): string | undefined {
-  if (!event.data.state) {
-    return;
-  }
-  const currentRouteName =
-    event.data.state.routes[event.data.state.routes.length - 1]?.name;
-
-  // Check to make sure we have a route name
-  if (currentRouteName) {
-    return currentRouteName;
-  }
 }
 
 /**
@@ -488,27 +396,13 @@ function waitForProtectedRoutes(): Promise<void> {
   return isNavigationReady();
 }
 
-function getTopMostCentralPaneRouteFromRootState() {
-  return getTopmostCentralPaneRoute(
-    navigationRef.getRootState() as State<RootStackParamList>,
-  );
-}
-
 export default {
-  closeAndNavigate,
   dismissModal,
   getActiveRoute,
-  getActiveRouteWithoutParams,
-  getLastRouteName,
-  getLastScreenName,
   getPreviousScreenName,
-  getRouteNameFromStateEvent,
-  getTopMostCentralPaneRouteFromRootState,
   goBack,
-  isActiveRoute,
   isNavigationReady,
   navigate,
-  pop,
   popModalFlow,
   resetToHome,
   setIsNavigationReady,

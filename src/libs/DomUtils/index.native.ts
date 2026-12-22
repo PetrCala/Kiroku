@@ -6,17 +6,8 @@ const addCSS = () => {};
 
 const getAutofilledInputStyle = () => null;
 
-const requestAnimationFrame = (callback: () => void) => {
-  if (!callback) {
-    return;
-  }
-
-  callback();
-};
-
 export default {
   addCSS,
   getAutofilledInputStyle,
   getActiveElement,
-  requestAnimationFrame,
 };

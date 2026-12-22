@@ -4,12 +4,6 @@ import type {TimeUnit} from '@src/types/onyx/OnyxCommon';
 import * as Localize from './Localize';
 import {shouldUsePlural} from './StringUtilsKiroku';
 
-function isRecent(timestamp: number): boolean {
-  const now = Date.now();
-  const fiveMinutes = 5 * 60 * 1000; // 5 minutes in milliseconds
-  return now - timestamp < fiveMinutes;
-}
-
 /**
  * Converts a number into a verbose string representation of its age.
  * @param number - The number to convert.
@@ -68,19 +62,6 @@ function numberToVerboseString(
   return `${count}${spaceString}${unitsString}${agoString}`;
 }
 
-function getTimestampAge(
-  timestamp: number | null | undefined,
-  addAgo = true,
-  useAbbreviation = false,
-): string {
-  if (!timestamp) {
-    return '';
-  }
-  const now = Date.now();
-  const difference = now - timestamp;
-  return numberToVerboseString(difference, addAgo, useAbbreviation);
-}
-
 /**
  * Asynchronously waits for a specified number of milliseconds.
  * @example
@@ -92,4 +73,4 @@ function sleep(ms: number): Promise<void> {
   });
 }
 
-export {isRecent, getTimestampAge, sleep, numberToVerboseString};
+export {sleep, numberToVerboseString};

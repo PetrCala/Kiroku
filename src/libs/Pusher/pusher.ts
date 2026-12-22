@@ -338,104 +338,6 @@ function subscribe<EventName extends PusherEventName>(
 }
 
 /**
- * Unsubscribe from a channel and optionally a specific event
- */
-function unsubscribe(channelName: string, eventName: PusherEventName = '') {
-  const channel = getChannel(channelName);
-
-  if (!channel) {
-    Log.hmmm(
-      '[Pusher] Attempted to unsubscribe or unbind from a channel, but Pusher-JS has no knowledge of it',
-      {channelName, eventName},
-    );
-    return;
-  }
-
-  if (eventName) {
-    Log.info('[Pusher] Unbinding event', false, {eventName, channelName});
-    channel.unbind(eventName);
-    eventsBoundToChannels.get(channel)?.delete(eventName);
-    if (eventsBoundToChannels.get(channel)?.size === 0) {
-      Log.info(
-        `[Pusher] After unbinding ${eventName} from channel ${channelName}, no other events were bound to that channel. Unsubscribing...`,
-        false,
-      );
-      eventsBoundToChannels.delete(channel);
-      socket?.unsubscribe(channelName);
-    }
-  } else {
-    if (!channel.subscribed) {
-      Log.info(
-        'Pusher] Attempted to unsubscribe from channel, but we are not subscribed to begin with',
-        false,
-        {channelName},
-      );
-      return;
-    }
-    Log.info('[Pusher] Unsubscribing from channel', false, {channelName});
-
-    channel.unbind();
-    socket?.unsubscribe(channelName);
-  }
-}
-
-/**
- * Are we already in the process of subscribing to this channel?
- */
-function isAlreadySubscribing(channelName: string): boolean {
-  if (!socket) {
-    return false;
-  }
-
-  const channel = getChannel(channelName);
-  return channel ? channel.subscriptionPending : false;
-}
-
-/**
- * Are we already subscribed to this channel?
- */
-function isSubscribed(channelName: string): boolean {
-  if (!socket) {
-    return false;
-  }
-
-  const channel = getChannel(channelName);
-  return channel ? channel.subscribed : false;
-}
-
-/**
- * Sends an event over a specific event/channel in pusher.
- */
-function sendEvent<EventName extends PusherEventName>(
-  channelName: string,
-  eventName: EventName,
-  payload: EventData<EventName>,
-) {
-  // Check to see if we are subscribed to this channel before sending the event. Sending client events over channels
-  // we are not subscribed too will throw errors and cause reconnection attempts. Subscriptions are not instant and
-  // can happen later than we expect.
-  if (!isSubscribed(channelName)) {
-    return;
-  }
-
-  if (shouldForceOffline) {
-    Log.info(
-      '[Pusher] Ignoring a Send event because shouldForceOffline = true',
-    );
-    return;
-  }
-
-  socket?.send_event(eventName, payload, channelName);
-}
-
-/**
- * Register a method that will be triggered when a socket event happens (like disconnecting)
- */
-function registerSocketEventCallback(cb: SocketEventCallback) {
-  socketEventCallbacks.push(cb);
-}
-
-/**
  * A custom authorizer allows us to take a more fine-grained approach to
  * authenticating Pusher. e.g. we can handle failed attempts to authorize
  * with an expired authToken and retry the attempt.
@@ -460,22 +362,6 @@ function disconnect() {
   pusherSocketID = '';
 }
 
-/**
- * Disconnect and Re-Connect Pusher
- */
-function reconnect() {
-  if (!socket) {
-    Log.info(
-      '[Pusher] Unable to reconnect since Pusher instance does not yet exist.',
-    );
-    return;
-  }
-
-  Log.info('[Pusher] Reconnecting to Pusher');
-  socket.disconnect();
-  socket.connect();
-}
-
 function getPusherSocketID(): string {
   return pusherSocketID;
 }
@@ -490,14 +376,8 @@ if (typeof window !== 'undefined') {
 export {
   init,
   subscribe,
-  unsubscribe,
   getChannel,
-  isSubscribed,
-  isAlreadySubscribing,
-  sendEvent,
   disconnect,
-  reconnect,
-  registerSocketEventCallback,
   registerCustomAuthorizer,
   TYPE,
   getPusherSocketID,

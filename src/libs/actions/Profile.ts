@@ -125,21 +125,6 @@ async function fetchUserProfiles(userIDs: UserID[]): Promise<ProfileList> {
 }
 
 /**
- * Mirrors a user's already-known `is_supporter` flag into USER_DATA_LIST.
- * Used by surfaces that have just fetched the value off `users/{userID}`
- * (e.g. the profile screen) so the SupporterBadge wrapper doesn't have to
- * re-fetch.
- */
-async function setSupporterFlagInList(
-  userID: UserID,
-  isSupporter: boolean,
-): Promise<void> {
-  await Onyx.merge(ONYXKEYS.USER_DATA_LIST, {
-    [userID]: {is_supporter: isSupporter},
-  });
-}
-
-/**
  * Fetches the given users' public profile AND privacy-gated status in ONE
  * batched call (`GET /v1/users/batch?fields=profile,status`), replacing the two
  * separate `fetchUserProfiles` + `fetchUserStatuses` round trips the friend list
@@ -214,10 +199,4 @@ function openFriendList(userID: UserID): Promise<void | Response> {
   );
 }
 
-export {
-  fetchUserProfiles,
-  fetchUsersData,
-  openPublicProfile,
-  openFriendList,
-  setSupporterFlagInList,
-};
+export {fetchUserProfiles, fetchUsersData, openPublicProfile, openFriendList};

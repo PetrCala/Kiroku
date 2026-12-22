@@ -92,10 +92,6 @@ jest.mock('@libs/setCalendarLocale', () => ({
 // Session.ts side-effect collaborators — assert on `Pusher.disconnect` and
 // `PersistedRequests.clear`; the rest just need to exist.
 jest.mock('@libs/Pusher/pusher', () => ({disconnect: jest.fn()}));
-jest.mock('@libs/Timers', () => ({
-  __esModule: true,
-  default: {clearAll: jest.fn()},
-}));
 jest.mock('@userActions/PersistedRequests', () => ({clear: jest.fn()}));
 jest.mock('@userActions/SessionDelete', () => ({
   sendHeldSessionDeleteBeforeSignOut: jest.fn(() => Promise.resolve()),

@@ -109,15 +109,5 @@ function computeDrinkShares(
   return {entries, total};
 }
 
-function getDrinkKeyColor(key: DrinkKey): string {
-  return DRINK_KEY_COLORS[key];
-}
-
-export {
-  DRINK_KEY_COLORS,
-  DRINK_KEY_ORDER,
-  DRINK_KEY_LABEL,
-  computeDrinkShares,
-  getDrinkKeyColor,
-};
+export {DRINK_KEY_COLORS, DRINK_KEY_ORDER, DRINK_KEY_LABEL, computeDrinkShares};
 export type {DrinkShare};

@@ -20,23 +20,6 @@ function isDevelopment(): boolean {
 }
 
 /**
- * Are we running the app in production?
- */
-function isProduction(): Promise<boolean> {
-  return getEnvironment().then(
-    environment => environment === CONST.ENVIRONMENT.PROD,
-  );
-}
-
-/** Are we running the app in a test environment?
- */
-function isTest(): Promise<boolean> {
-  return getEnvironment().then(
-    environment => environment === CONST.ENVIRONMENT.TEST,
-  );
-}
-
-/**
  * Are we running an internal test build?
  */
 function isInternalTestBuild(): boolean {
@@ -58,11 +41,4 @@ function getEnvironmentURL(): Promise<string> {
   });
 }
 
-export {
-  getEnvironment,
-  isInternalTestBuild,
-  isDevelopment,
-  isProduction,
-  isTest,
-  getEnvironmentURL,
-};
+export {getEnvironment, isInternalTestBuild, isDevelopment, getEnvironmentURL};

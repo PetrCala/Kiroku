@@ -176,14 +176,9 @@ function navigateAfterOnboarding(): void {
   Navigation.dismissModal();
 }
 
-function setLastVisitedPath(path: string): void {
-  writeLastVisitedPath(path, getCurrentUserID());
-}
-
 export {
   acceptTerms,
   setDisplayName,
   completeOnboarding,
   navigateAfterOnboarding,
-  setLastVisitedPath,
 };

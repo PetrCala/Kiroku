@@ -32,12 +32,6 @@ type Shortcut = {
 // Documentation information for keyboard shortcuts that are displayed in the keyboard shortcuts informational modal
 const documentedShortcuts: Record<string, Shortcut> = {};
 
-function getDocumentedShortcuts(): Shortcut[] {
-  return Object.values(documentedShortcuts).sort((a, b) =>
-    a.displayName.localeCompare(b.displayName),
-  );
-}
-
 const keyInputEnter =
   KeyCommand?.constants?.keyInputEnter?.toString() ?? 'keyInputEnter';
 const keyInputEscape =
@@ -216,9 +210,6 @@ function subscribe(
  */
 const KeyboardShortcut = {
   subscribe,
-  getDisplayName,
-  getDocumentedShortcuts,
-  getPlatformEquivalentForKeys,
 };
 
 export default KeyboardShortcut;

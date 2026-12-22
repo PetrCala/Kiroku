@@ -25,17 +25,4 @@ function setShouldForceOffline(shouldForceOffline: boolean) {
   Onyx.merge(ONYXKEYS.NETWORK, {shouldForceOffline});
 }
 
-/**
- * Test tool that will fail all network requests when enabled
- */
-function setShouldFailAllRequests(shouldFailAllRequests: boolean) {
-  Onyx.merge(ONYXKEYS.NETWORK, {shouldFailAllRequests});
-}
-
-export {
-  setIsOffline,
-  setShouldForceOffline,
-  setShouldFailAllRequests,
-  setTimeSkew,
-  setNetWorkStatus,
-};
+export {setIsOffline, setShouldForceOffline, setTimeSkew, setNetWorkStatus};

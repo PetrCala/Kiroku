@@ -47,10 +47,6 @@ const createQueryPromiseWrapper = () =>
 // eslint-disable-next-line import/no-mutable-exports
 let queryPromiseWrapper = createQueryPromiseWrapper();
 
-const resetDeferralLogicVariables = () => {
-  DeferredOnyxUpdates.clear({shouldUnpauseSequentialQueue: false});
-};
-
 // This function will reset the query variables, unpause the SequentialQueue and log an info to the user.
 function finalizeUpdatesAndResumeQueue() {
   console.debug('[OnyxUpdateManager] Done applying all updates');
@@ -179,8 +175,4 @@ export default () => {
   });
 };
 
-export {
-  handleOnyxUpdateGap,
-  queryPromiseWrapper as queryPromise,
-  resetDeferralLogicVariables,
-};
+export {handleOnyxUpdateGap, queryPromiseWrapper as queryPromise};

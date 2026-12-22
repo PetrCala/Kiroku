@@ -32,8 +32,6 @@ import type {
 } from '@src/types/onyx/DrinkingSession';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import cloneDeep from 'lodash/cloneDeep';
-// eslint-disable-next-line you-dont-need-lodash-underscore/includes
-import includes from 'lodash/includes';
 import min from 'lodash/min';
 import type {ValueOf} from 'type-fest';
 import type {ImageSourcePropType} from 'react-native';
@@ -162,20 +160,6 @@ function getEmptySession(session: Partial<DrinkingSession>): DrinkingSession {
 }
 
 /**
- * Check whether a drinking session is empty.
- */
-function isEmptySession(session: DrinkingSession): boolean {
-  return (
-    session.start_time === 0 &&
-    session.end_time === 0 &&
-    isEmptyObject(session?.drinks) &&
-    isEmptyObject(session?.entries) &&
-    session.blackout === false &&
-    session.note === ''
-  );
-}
-
-/**
  * Based on the session ID, get the drinking session data.
  *
  * @param sessionId The ID of the session.
@@ -206,11 +190,6 @@ function getDrinkingSessionOnyxKey(
     return ONYXKEYS.EDIT_SESSION_DATA;
   }
   return null;
-}
-
-/** Type guard to check if a given key is a valid DrinkType key */
-function isDrinkTypeKey(key: string): key is keyof Drinks {
-  return includes(Object.values(CONST.DRINKS.KEYS), key);
 }
 
 /**
@@ -1089,10 +1068,6 @@ function getIconForSession(
   }
 }
 
-function isRealtimeSession(type: DrinkingSessionType): boolean {
-  return type in CONST.SESSION.REALTIME;
-}
-
 function getSessionTypeTitle(
   sessionType: DrinkingSessionType,
 ): TranslationPaths {
@@ -1146,9 +1121,6 @@ export {
   getUserDetailTooltipText,
   getUserTrackingStartDate,
   isDifferentDay,
-  isDrinkTypeKey,
-  isEmptySession,
-  isRealtimeSession,
   modifySessionDrinks,
   modifySessionEntries,
   removeDrinksFromList,

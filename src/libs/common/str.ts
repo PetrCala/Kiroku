@@ -21,39 +21,6 @@ function resultFn<R, A extends unknown[]>(
 
 const Str = {
   /**
-   * Returns a string containing all the characters str from the beginning
-   * of str to the first occurrence of substr.
-   * Example: Str.cutAfter( 'hello$%world', '$%' ) // returns 'hello'
-   *
-   * @param str The string to modify.
-   * @param substr The substring to search for.
-   * @returns The cut/trimmed string.
-   */
-  cutAfter(str: string, substr: string): string {
-    const index = str.indexOf(substr);
-    if (index !== -1) {
-      return str.substring(0, index);
-    }
-    return str;
-  },
-
-  /**
-   * Returns a string containing all the characters str from after the first
-   * occurrence of substr to the end of the string.
-   * Example: Str.cutBefore( 'hello$%world', '$%' ) // returns 'world'
-   *
-   * @param str The string to modify.
-   * @param substr The substring to search for.
-   * @returns The cut/trimmed string.
-   */
-  cutBefore(str: string, substr: string): string {
-    const index = str.indexOf(substr);
-    if (index !== -1) {
-      return str.substring(index + substr.length);
-    }
-    return str;
-  },
-  /**
    * A simple GUID generator taken from https://stackoverflow.com/a/32760401/9114791
    *
    * @param [prefix] an optional prefix to put in front of the guid
@@ -76,25 +43,6 @@ const Str = {
    */
   UCFirst(str: string): string {
     return str.substr(0, 1).toUpperCase() + str.substr(1);
-  },
-
-  /**
-   * Extracts the domain name from the given email address
-   * (e.g. "domain.com" for "joe@domain.com").
-   *
-   * @param email The email address.
-   *
-   * @returns The domain name in the email address.
-   */
-  extractEmailDomain(email: string): string {
-    return this.cutBefore(email, '@');
-  },
-
-  /**
-   * Remove all the spaces from a string
-   */
-  removeSpaces(input: string): string {
-    return String(input).replace(' ', '');
   },
 
   /**

@@ -11,7 +11,6 @@ import Log from '@libs/Log';
 import Navigation from '@libs/Navigation/Navigation';
 import navigationRef from '@libs/Navigation/navigationRef';
 import * as Pusher from '@libs/Pusher/pusher';
-import Timers from '@libs/Timers';
 import Timing from '@userActions/Timing';
 import ONYXKEYS from '@src/ONYXKEYS';
 import SCREENS from '@src/SCREENS';
@@ -83,7 +82,6 @@ function cleanupSession() {
   // switches on the same device, leaving the previous user's channel bound and
   // leaking their onyxApiUpdate stream into the next user's Onyx store.
   Pusher.disconnect();
-  Timers.clearAll();
   // Drop any queued/in-flight writes so the previous user's pending requests are
   // never replayed under the next account that signs in on this device.
   PersistedRequests.clear();

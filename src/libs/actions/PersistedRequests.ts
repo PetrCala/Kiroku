@@ -115,18 +115,6 @@ function update(oldRequestIndex: number, newRequest: Request) {
   Onyx.set(ONYXKEYS.PERSISTED_REQUESTS, requests);
 }
 
-function updateOngoingRequest(newRequest: Request) {
-  Log.info('[PersistedRequests] Updating the ongoing request', false, {
-    ongoingRequest,
-    newRequest,
-  });
-  ongoingRequest = newRequest;
-
-  if (newRequest.persistWhenOngoing) {
-    Onyx.set(ONYXKEYS.PERSISTED_ONGOING_REQUESTS, newRequest);
-  }
-}
-
 function processNextRequest(): Request | null {
   if (ongoingRequest) {
     Log.info(
@@ -187,7 +175,6 @@ export {
   getLength,
   getOngoingRequest,
   processNextRequest,
-  updateOngoingRequest,
   rollbackOngoingRequest,
   deleteRequestsByIndices,
 };
