@@ -1,9 +1,5 @@
 import Str from '@libs/common/str';
-import type {
-  CharacterLimitParams,
-  TranslationBase,
-  UntilTimeParams,
-} from './types';
+import type {TranslationBase} from './types';
 import type {
   BreakdownCenterUnitsParams,
   BreakdownDrinkLabelParams,
@@ -23,7 +19,6 @@ import type {
   HoursAgoParams,
   MinutesAgoParams,
   SessionStartedAtParams,
-  DrinkingSessionsParams,
   ForgotPasswordSuccessParams,
   FriendRequestsCountParams,
   InviteDisplayNameParams,
@@ -52,7 +47,6 @@ import type {
   StatsThresholdParams,
   SupporterCancelledStatusParams,
   SupporterPriceParams,
-  SupporterPurchaseCtaParams,
   SupporterPurchaseErrorParams,
   SupporterRenewalDateParams,
   SupporterTipCountParams,
@@ -67,57 +61,29 @@ import type {
 export default {
   common: {
     cancel: 'Cancel',
-    dismiss: 'Dismiss',
     yes: 'Yes',
     no: 'No',
     ok: 'OK',
     askMeLater: 'Ask Me Later',
-    buttonConfirm: 'Got it',
     name: 'Name',
-    attachment: 'Attachment',
-    to: 'To',
     or: 'Or',
-    optional: 'Optional',
     ago: 'Ago',
-    new: 'New',
     search: 'Search',
-    searchWithThreeDots: 'Search...',
     textInputField: 'Text input field',
     next: 'Next',
     previous: 'Previous',
-    goBack: 'Go back',
     logIn: 'Log in',
     logInHere: 'Log in',
-    signUp: 'Sign up',
     signUpHere: 'Sign up',
-    create: 'Create',
-    add: 'Add',
-    resend: 'Resend',
     save: 'Save',
-    select: 'Select',
-    saveChanges: 'Save changes',
-    submit: 'Submit',
-    rotate: 'Rotate',
-    zoom: 'Zoom',
     password: 'Password',
-    magicCode: 'Magic code',
-    twoFactorCode: 'Two-factor code',
-    workspaces: 'Workspaces',
-    chats: 'Chats',
-    group: 'Group',
     profile: 'Profile',
     account: 'Account',
     username: 'Username',
-    referral: 'Referral',
-    payments: 'Payments',
-    wallet: 'Wallet',
     clear: 'Clear',
     preferences: 'Preferences',
-    view: 'View',
-    not: 'Not',
     unknown: 'Unknown',
     authentication: 'Authentication',
-    signIn: 'Sign in',
     google: 'Google',
     apple: 'Apple',
     signInWithGoogle: 'Sign in with Google',
@@ -125,170 +91,65 @@ export default {
     signInWith: 'Sign in with',
     continue: 'Continue',
     createAccount: 'Create account',
-    getStarted: 'Get started',
     firstName: 'First name',
     lastName: 'Last name',
     displayName: 'Display name',
     nickname: 'Nickname',
-    phone: 'Phone',
-    phoneNumber: 'Phone number',
-    phoneNumberPlaceholder: '(xxx) xxx-xxx-xxx',
     email: 'Email',
-    and: 'and',
-    details: 'Details',
     privacy: 'Privacy',
     hidden: 'Hidden',
     visible: 'Visible',
     delete: 'Delete',
     discard: 'Discard',
-    archived: 'archived',
-    contacts: 'Contacts',
-    recents: 'Recents',
     close: 'Close',
     loading: 'Loading',
     download: 'Download',
-    downloading: 'Downloading',
     warning: 'Warning',
     manage: 'Manage',
-    pin: 'Pin',
-    unPin: 'Unpin',
     back: 'Back',
     yesIKnowWhatIAmDoing: 'Yes, I know what I am doing',
-    saveAndContinue: 'Save & continue',
-    settings: 'Settings',
     termsOfService: 'Terms of Service',
-    kirokuTermsOfService: 'Kiroku Terms of Service',
     privacyPolicy: 'Privacy Policy',
     subscriptionTerms: 'Subscription Terms',
-    members: 'Members',
-    invite: 'Invite',
-    here: 'here',
     date: 'Date',
     dob: 'Date of birth',
     gender: 'Gender',
     weight: 'Weight',
-    currentYear: 'Current year',
-    currentMonth: 'Current month',
-    city: 'City',
-    state: 'State',
-    streetAddress: 'Street address',
-    stateOrProvince: 'State / Province',
-    country: 'Country',
-    zip: 'Zip code',
-    zipPostCode: 'Zip / Postcode',
-    whatThis: "What's this?",
-    iAcceptThe: 'I accept the ',
     remove: 'Remove',
-    admin: 'Admin',
-    owner: 'Owner',
-    dateFormat: 'YYYY-MM-DD',
-    send: 'Send',
     great: 'Great!',
     notifications: 'Notifications',
-    na: 'N/A',
     noResultsFound: 'No results found',
-    recentDestinations: 'Recent destinations',
-    timePrefix: "It's",
-    time: 'Time',
     units: 'Units',
-    drinks: 'Drinks',
-    conjunctionFor: 'for',
     todayAt: 'Today at',
     tomorrowAt: 'Tomorrow at',
     yesterdayAt: 'Yesterday at',
     success: 'Success',
     copiedToClipboard: 'Copied to clipboard',
     conjunctionAt: 'at',
-    genericErrorMessage:
-      'Oops... something went wrong and your request could not be completed. Please try again later.',
     error: {
-      error: 'Error',
-      unknown: 'Unknown error',
-      invalidAmount: 'Invalid amount',
-      acceptTerms: 'You must accept the Terms of Service to continue',
       fieldRequired: 'This field is required.',
-      requestModified: 'This request is being modified by another member.',
-      characterLimit: ({limit}: CharacterLimitParams) =>
-        `Exceeds the maximum length of ${limit} characters`,
       characterLimitExceedCounter: ({length, limit}) =>
         `Character limit exceeded (${length}/${limit})`,
-      dateInvalid: 'Please select a valid date',
-      invalidDateShouldBeFuture: 'Please choose today or a future date.',
-      invalidTimeShouldBeFuture:
-        'Please choose a time at least one minute ahead.',
       invalidCharacter: 'Invalid character',
-      enterAmount: 'Enter an amount',
-      enterDate: 'Enter a date',
       userNull: 'We could not find your user. Please log in again.',
-      notFound: 'Not found',
       reauthenticationFailed: 'Reauthentication failed',
-      sessionIdCreation: 'Failed to create a new session ID',
     },
-    comma: 'comma',
-    semicolon: 'semicolon',
     please: 'Please',
-    contactUs: 'contact us',
     fixTheErrors: 'fix the errors',
     inTheFormBeforeContinuing: 'in the form before continuing',
     confirm: 'Confirm',
-    reset: 'Reset',
     done: 'Done',
     more: 'More',
-    join: 'Join',
-    leave: 'Leave',
-    decline: 'Decline',
-    cantFindAddress: "Can't find your address? ",
-    enterManually: 'Enter it manually',
-    message: 'Message ',
-    leaveRoom: 'Leave room',
-    leaveThread: 'Leave thread',
     you: 'You',
-    youAfterPreposition: 'you',
-    your: 'your',
     youAppearToBeOffline: 'You appear to be offline.',
     thisFeatureRequiresInternet:
       'This feature requires an active internet connection to be used.',
     areYouSure: 'Are you sure?',
-    verify: 'Verify',
     yesContinue: 'Yes, continue',
-    websiteExample: 'e.g. https://www.kiroku.cz',
-    description: 'Description',
-    with: 'with',
-    shareCode: 'Share code',
-    share: 'Share',
-    per: 'per',
-    mi: 'mile',
-    km: 'kilometer',
-    copied: 'Copied!',
-    someone: 'Someone',
-    total: 'Total',
     edit: 'Edit',
-    letsDoThis: `Let's do this!`,
-    letsStart: `Let's start`,
     showMore: 'Show more',
-    category: 'Category',
-    tag: 'Tag',
-    receipt: 'Receipt',
-    replace: 'Replace',
-    distance: 'Distance',
-    mile: 'mile',
-    miles: 'miles',
-    kilometer: 'kilometer',
-    kilometers: 'kilometers',
-    recent: 'Recent',
-    all: 'All',
-    am: 'AM',
-    pm: 'PM',
-    tbd: 'TBD',
-    card: 'Card',
-    whyDoWeAskForThis: 'Why do we ask for this?',
-    required: 'Required',
     showing: 'Showing',
     of: 'of',
-    default: 'Default',
-    update: 'Update',
-    member: 'Member',
-    role: 'Role',
     note: 'Note',
     blackout: 'Blackout',
     timezone: 'Timezone',
@@ -345,15 +206,12 @@ export default {
   },
   textInput: {
     accessibilityLabel: 'Text input',
-    resetSearch: 'Reset search',
   },
   bottomTabBar: {
     home: 'Home',
     friends: 'Friends',
-    profile: 'Profile',
     settings: 'Settings',
     statistics: 'Statistics',
-    menu: 'Menu',
   },
   drinks: {
     // The keys are in snake_case to match the API
@@ -370,14 +228,6 @@ export default {
     moderate: 'Moderate',
   },
   timePeriods: {
-    never: 'Never',
-    thirtyMinutes: '30 minutes',
-    oneHour: '1 hour',
-    afterToday: 'Today',
-    afterWeek: 'A week',
-    custom: 'Custom',
-    untilTomorrow: 'Until tomorrow',
-    untilTime: ({time}: UntilTimeParams) => `Until ${time}`,
     fullSingle: {
       second: 'second',
       minute: 'minute',
@@ -410,8 +260,6 @@ export default {
     people: {
       selectAll: 'Select all',
     },
-    offlineMessageRetry:
-      "Looks like you're offline. Please check your connection and try again.",
   },
   agreeToTerms: {
     title: "We've updated our terms of service",
@@ -422,18 +270,7 @@ export default {
     mustAgree:
       'You must agree to the terms of service and privacy policy before continuing.',
   },
-  location: {
-    useCurrent: 'Use current location',
-    notFound:
-      'We were unable to find your location, please try again or enter an address manually.',
-    permissionDenied:
-      'It looks like you have denied permission to your location.',
-    please: 'Please',
-    allowPermission: 'allow location permission in settings',
-    tryAgain: 'and then try again.',
-  },
   imageUpload: {
-    uploadSuccess: 'Image uploaded successfully!',
     uploadingImage: 'Uploading image...',
     uploadFinished: 'Upload finished!',
     pleaseReload: 'Please reload the app to see changes.',
@@ -442,7 +279,6 @@ export default {
   sessionPhotos: {
     title: 'Photos',
     addPhoto: 'Add a photo',
-    uploading: 'Adding your photo...',
     photo: ({index, count}: SessionPhotoParams) => `Photo ${index} of ${count}`,
     limitReached: ({limit}: SessionPhotoLimitParams) =>
       `A session can hold ${limit} photos.`,
@@ -469,12 +305,6 @@ export default {
     error: {
       load: 'We could not load the photos for this session.',
     },
-  },
-  storage: {
-    permissionDenied: 'Storage Permission Required',
-    appNeedsAccess:
-      'App needs access to your storage to read files. Please go to app settings and grant permission.',
-    openSettings: 'Open Settings',
   },
   permissions: {
     permissionDenied: 'Permission Denied',
@@ -511,13 +341,7 @@ export default {
       containsReservedWord: 'This name contains a reserved word.',
       containsProfanity:
         'This name contains inappropriate language. Please choose another.',
-      characterLimitExceedCounter: ({length, limit}) =>
-        `Character limit exceeded (${length}/${limit})`,
-      characterLimit: ({limit}: CharacterLimitParams) =>
-        `Exceeds the maximum length of ${limit} characters`,
       requiredFirstName: 'First name cannot be empty',
-      requiredLastName: 'Last name cannot be empty',
-      requiredDisplayName: 'Nickname cannot be empty',
     },
   },
   searchResult: {
@@ -530,7 +354,6 @@ export default {
   },
   socialScreen: {
     title: 'Friends',
-    friendSearch: 'Friend Search',
     friendRequests: 'Friend requests',
     noFriendsYet: 'No friends yet',
     noFriendsYetDetail: 'Invite friends with your code, or find them by name.',
@@ -560,11 +383,6 @@ export default {
     lookingForNewFriends: 'Looking for new friends?',
     accept: 'Accept',
     remove: 'Remove',
-    error: {
-      userDoesNotExist: "This user doesn't exist.",
-      couldNotAccept: 'Could not accept the friend request.',
-      couldNotRemove: 'Could not remove the friend request.',
-    },
   },
   friendListScreen: {
     searchYourFriendList: 'Search your friend list',
@@ -710,7 +528,6 @@ export default {
       label: 'Session code',
       invalid: "That's not a session code. Codes have 6 letters and numbers.",
     },
-    friendsTabEntry: 'Join a session',
     signInToJoin: 'Sign in to join',
     signInHint:
       "Sign in or create an account and we'll bring you right back here.",
@@ -734,7 +551,6 @@ export default {
     generalSection: {
       title: 'General',
       firstDayOfWeek: 'First day of the week',
-      theme: "App's theme",
     },
     drinksAndUnitsSection: {
       title: 'Drinks and Units',
@@ -744,7 +560,6 @@ export default {
       unitsToColors: 'Units to colors',
       colorPalette: 'Color palette',
     },
-    save: 'Save preferences',
     saving: 'Saving your preferences...',
     unsavedChanges:
       'You have unsaved changes. Are you sure you want to go back?',
@@ -801,7 +616,6 @@ export default {
         'This will permanently delete every location attached to a drink in any of your sessions. The sessions themselves stay. You can re-enable location tagging at any time afterwards.',
       confirmAction: 'Clear',
       success: 'Your location history has been cleared.',
-      error: "We couldn't clear your location history. Please try again.",
     },
     blockingSection: {
       title: 'Blocking',
@@ -960,18 +774,15 @@ export default {
     bugReports: 'Bug reports',
   },
   sessionSummaryScreen: {
-    title: 'Session Summary',
     // A friend's session, read-only (docs/session-feed.md, 8.7).
     friend: {
       report: 'Report this session',
       unavailable: "This session isn't available.",
     },
     generalSection: {
-      title: 'General',
       sessionColor: 'Session color',
       name: 'Name',
       units: 'Units',
-      date: 'Date',
       type: 'Session type',
       startTime: 'Start time',
       lastDrinkAdded: 'Last drink added',
@@ -1002,8 +813,6 @@ export default {
   },
   settingsScreen: {
     title: 'Settings',
-    deleteAccount: 'Delete account',
-    improvementThoughts: 'What would you like us to improve?',
     general: 'General',
     reportBug: 'Report a bug',
     giveFeedback: 'Give us feedback',
@@ -1022,18 +831,9 @@ export default {
         'Kiroku is a mobile app that helps you track your alcohol consumption.',
       joinDiscord: 'Join our Discord server',
       versionLetter: 'v',
-      readTheTermsAndPrivacy: {
-        phrase1: 'Read the',
-        phrase2: 'Terms of Service',
-        phrase3: 'and',
-        phrase4: 'Privacy Policy',
-      },
     },
     termsOfServiceScreen: {
       loading: 'Loading Terms of Service...',
-    },
-    privacyPolicyScreen: {
-      loading: 'Loading Privacy Policy...',
     },
     subscriptionTermsScreen: {
       loading: 'Loading Subscription Terms...',
@@ -1044,11 +844,7 @@ export default {
     error: {},
   },
   supporter: {
-    tierName: 'Kiroku Supporter',
     badgeAccessibilityLabel: 'Kiroku Supporter',
-    benefit: 'Supporter badge on your profile',
-    description:
-      'Support Kiroku and get the 🍺 supporter badge on your profile.',
     menuEntry: 'Support Kiroku',
     tipJar: {
       title: 'Tip jar',
@@ -1116,8 +912,6 @@ export default {
       unavailableTitle: 'Subscription unavailable',
       unavailableSubtitle:
         "We couldn't load the supporter subscription right now. Check your connection and try again.",
-      purchaseCta: ({price}: SupporterPurchaseCtaParams) =>
-        `Become a supporter for ${price} / month`,
       purchaseError: ({message}: SupporterPurchaseErrorParams) =>
         `Purchase failed: ${message}. Please try again.`,
       restoreError: ({message}: SupporterPurchaseErrorParams) =>
@@ -1185,9 +979,7 @@ export default {
       description: 'Log past sessions',
     },
     error: {
-      sessionOpen: 'Failed to open a session',
       missingId: 'Missing session ID',
-      missingData: 'Missing session data',
     },
     // The name a session shows until the user gives it one: the weekday and
     // the part of the day it started in, e.g. "Friday evening". A session
@@ -1206,7 +998,6 @@ export default {
   startSession: {
     ongoingSessions: 'Ongoing sessions',
     startNewSession: 'Start a new session',
-    newSession: 'Start a session',
     newSessionExplained: 'Start a session (Floating action)',
     sessionFrom: ({startTime}: SessionStartTimeParams) =>
       `A session from ${startTime}`,
@@ -1219,12 +1010,10 @@ export default {
     explanation:
       'Displaying your name helps your friends easily find and recognize you on your profile.',
     note: "Note: Your name will not show up elsewhere in the app just yet. We're working on it!",
-    updatingUserName: 'Updating your name...',
   },
   displayNameScreen: {
     headerTitle: 'Nickname',
     isShownOnProfile: 'Your nickname is shown on your profile.',
-    updatingDisplayName: 'Updating your nickname...',
   },
   onboarding: {
     title: 'Onboarding',
@@ -1240,7 +1029,6 @@ export default {
     timezone: 'Timezone',
     isShownOnProfile: 'Your timezone is shown on your profile.',
     getLocationAutomatically: 'Automatically determine your location',
-    saving: 'Saving your timezone...',
   },
   emailScreen: {
     title: 'Update Email',
@@ -1248,7 +1036,6 @@ export default {
     note: "Note: Upon confirmation, we will send a verification email to your new address. You'll need to verify it to complete the change, and restart the app afterwards to see changes.",
     enterEmail: 'Your email address',
     submit: 'Update email',
-    sent: 'Email updated successfully!',
     sending: 'Updating email...',
     success: ({email}: UpdateEmailSentEmailParams) =>
       `An email with instructions to change your email address has been sent to ${email}. Please reload the app after changing your email.`,
@@ -1295,18 +1082,12 @@ export default {
     prompt: 'What happened? Please describe the bug in detail.',
     describeBug: 'Describe the bug here',
     submit: 'Submit bug report',
-    sent: 'Bug report sent!',
-    sending: 'Sending a bug report...',
-    error: 'There was bug reporting your bug. Please try again.',
   },
   feedbackScreen: {
     title: 'Feedback',
     prompt: 'What would you like us to improve?',
     enterFeedback: 'Enter your feedback here',
     submit: 'Submit feedback',
-    sent: 'Feedback sent!',
-    sending: 'Sending feedback...',
-    error: 'There was an error sending your feedback. Please try again.',
   },
   accountSuspendedScreen: {
     title: 'Account suspended',
@@ -1368,10 +1149,6 @@ export default {
     title: 'Profile',
     titleNotSelf: 'Friend Overview',
     seeAllFriends: 'See all friends',
-    drinkingSessions: ({sessionsCount}: DrinkingSessionsParams) =>
-      `Drinking ${Str.pluralize('Session', 'Sessions', sessionsCount)}`,
-    unitsConsumed: ({unitCount}: UnitCountParams) =>
-      `${Str.pluralize('Unit', 'Units', unitCount)} Consumed`,
     manageFriend: 'Manage Friend',
     report: 'Report',
     unfriendPrompt: 'Do you really want to unfriend this user?',
@@ -1487,8 +1264,6 @@ export default {
       },
       patterns: {
         label: 'Patterns',
-        placeholder:
-          'Your when-and-how (hour of day and day of week) will live here.',
       },
       breakdown: {
         label: 'Breakdown',
@@ -1534,12 +1309,6 @@ export default {
       drinkTypeA11y: 'Drink type legend',
     },
     charts: {
-      weeklyBars: {
-        title: 'Last 8 weeks',
-      },
-      calendarHeatmap: {
-        title: 'This month',
-      },
       hourOfDay: {
         title: 'Hour of day',
         empty: 'Nothing to plot here.',
@@ -1605,7 +1374,6 @@ export default {
         thisMonth: 'This Month',
         thisYear: 'This Year',
         allTime: 'All time',
-        jumpToLatest: 'Jump to latest',
       },
       customRange: {
         title: 'Pick a date range',
@@ -1630,10 +1398,6 @@ export default {
     addSessionExplained: 'Add a session (Floating action)',
     selectSessionDate: 'Select a date for the new session',
     ongoing: 'Ongoing',
-    loadingDate: 'Loading date...',
-    error: {
-      open: 'Failed to open a new session. Please try again.',
-    },
   },
   // What stands beside a session's number on its feed card, its page and in the
   // photo viewer.
@@ -1715,7 +1479,6 @@ export default {
     },
   },
   homeScreen: {
-    startingSession: 'Starting a new session...',
     welcomeToKiroku: 'Welcome to Kiroku!',
     startNewSessionByClickingPlus:
       'Start a new session by clicking the plus button at the bottom of your screen',
@@ -1784,22 +1547,18 @@ export default {
       units: 'Units',
       sessions: 'Sessions',
       alcoholFree: 'Alcohol-free',
-      statistics: 'Statistics',
       viewStatistics: 'View statistics',
-      vsLastMonth: 'vs last month',
       monthToDate: 'to date',
       unitsByWeek: 'Units by week',
       unitsPerWeekA11y: 'Units consumed per week this month',
     },
   },
   sessionsCalendar: {
-    dayOverviewButton: "Day's overview",
     jumpToCurrentMonth: 'Jump to the current month',
   },
   liveSessionScreen: {
     saving: 'Saving your session...',
     ending: 'Ending your session...',
-    synchronizing: 'Synchronizing data...',
     loading: 'Loading your session...',
     drinksConsumed: 'Drinks consumed',
     sessionFrom: 'Session from',
@@ -1961,7 +1720,6 @@ export default {
     prompt: 'Please choose a date when you started this session.',
     error: {
       load: 'Failed to fetch details of this session.',
-      generic: 'Failed to modify the session date.',
     },
   },
   sessionNameScreen: {
@@ -1976,8 +1734,6 @@ export default {
     title: 'Session note',
     noteDescription: "This note is private and won't be shared with others.",
     error: {
-      load: 'Failed to fetch details of this session.',
-      generic: 'Failed to modify the session note.',
       noteTooLongError: 'Your note is too long.',
     },
   },
@@ -2019,7 +1775,6 @@ export default {
     confirmPrompt: ({newTimezone}: SessionConfirmTimezoneChangeParams) =>
       `Setting the timezone to ${newTimezone} will change the date of this session. Are you sure you'd like to proceed?`,
     error: {
-      generic: 'Failed to modify the session timezone.',
       errorSelectTimezone: 'Failed to select a timezone. Please try again.',
     },
   },
@@ -2030,8 +1785,6 @@ export default {
   testTools: {
     title: 'Test Tools',
     intro: 'Developer-only panel for runtime tweaks and debugging.',
-    placeholderNotice:
-      'This is a placeholder. Real toggles (feature flags, environment overrides, forced network states) will land here over time.',
     simulatePlus: 'Simulate Plus',
     simulatePlusDescription:
       'Treat this account as a Kiroku Plus supporter so gated features unlock.',
@@ -2085,10 +1838,6 @@ export default {
     noSessionsYet: 'No sessions yet',
     private: 'Private',
   },
-  yearPickerScreen: {
-    year: 'Year',
-    selectYear: 'Please select a year',
-  },
   forceUpdate: {
     heading: 'App Update Required',
     text: 'This version of the app is no longer supported. Update to the latest version using the link below.',
@@ -2097,35 +1846,22 @@ export default {
   login: {
     hero: {
       header: 'Keep track of your alcohol adventures',
-      body: 'Log your drinks and share them with your friends.',
     },
     email: 'Email',
     existingAccount: 'Already have an account?',
     noAccount: 'Don’t have an account yet?',
   },
   password: {
-    changePassword: 'Change password',
     currentPassword: 'Current password',
     newPassword: 'New password',
     reEnter: 'Re-enter your password',
     requirements:
       'Your password must contain at least 8 characters, 1 capital letter, 1 lowercase letter, and 1 number.',
-    pleaseFillOutAllFields: 'Please fill out all fields',
     pleaseFillPassword: 'Please enter your password',
     forgot: 'Forgot password?',
     changingPassword: 'Changing your password...',
     error: {
       samePassword: 'This is the same password as your current one',
-      incorrectPassword: 'Incorrect password. Please try again.',
-      incorrectLoginOrPassword:
-        'Incorrect login or password. Please try again.',
-      invalidLoginOrPassword:
-        'Invalid login or password. Please try again or reset your password.',
-      unableToResetPassword:
-        'We were unable to change your password. This is likely due to an expired password reset link in an old password reset email. We have emailed you a new link so you can try again. Check your Inbox and your Spam folder; it should arrive in just a few minutes.',
-      accountLocked:
-        'Your account has been locked after too many unsuccessful attempts. Please try again after 1 hour.',
-      fallback: 'Something went wrong. Please try again later.',
       passwordsMustMatch: 'The passwords do not match.',
     },
   },
@@ -2150,14 +1886,11 @@ export default {
     },
   },
   emailForm: {
-    email: 'Email',
     error: {
       invalidEmail: 'Invalid email address',
       sameEmail: 'This is the same email address as your current one',
       emailTooLong: 'The email address is too long',
-      emailRequired: 'An email address is required',
       pleaseEnterEmail: 'Please enter an email address',
-      generic: 'There was an error updating your email address.',
     },
   },
   logInScreen: {
@@ -2176,9 +1909,6 @@ export default {
     enterEmail: 'Enter your email here',
     success: ({email}: ForgotPasswordSuccessParams) =>
       `An email with password reset instructions has been sent to ${email}. Don't see it? Check your spam folder.`,
-    error: {
-      generic: 'There was an error when attempting to reset your password.',
-    },
   },
   connectedAccounts: {
     title: 'Connected accounts',
@@ -2224,9 +1954,6 @@ export default {
       disconnected: ({provider}: {provider: string}) =>
         `${provider} has been disconnected.`,
     },
-    error: {
-      generic: "We couldn't update your connected accounts. Please try again.",
-    },
   },
   oauthLinkModal: {
     appleTitle: 'Connect your Apple account',
@@ -2243,20 +1970,9 @@ export default {
     prompt: 'Please enter your current password and then your new password.',
     submit: 'Change password',
     success: 'Password changed successfully!',
-    error: {
-      generic: 'There was an error when attempting to change your password.',
-    },
   },
   closeAccount: {
     successMessage: 'Your account has been successfully deleted.',
-  },
-  database: {
-    loading: 'Fetching data...',
-    error: {
-      generic: 'Failed to reach the database',
-      userDoesNotExist: 'User does not exist in the database',
-      saveData: 'Failed to save your data to the database. Please try again.',
-    },
   },
   genericErrorScreen: {
     title: 'Oops, something went wrong!',

@@ -1,15 +1,9 @@
 import type en from './en';
 
-type CharacterLimitParams = {
-  limit: number;
-};
-
 type LocalTimeParams = {
   user: string;
   time: string;
 };
-
-type UntilTimeParams = {time: string};
 
 /* Translation Object types */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -60,7 +54,6 @@ type TranslationFlatObject = {
 };
 
 export type {
-  CharacterLimitParams,
   EnglishTranslation,
   LocalTimeParams,
   NonFinalPaths,
@@ -70,5 +63,4 @@ export type {
   TranslationPaths,
   TranslateType,
   TranslationFlatObject,
-  UntilTimeParams,
 };
