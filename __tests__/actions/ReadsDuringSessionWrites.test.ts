@@ -21,9 +21,15 @@ import * as DSUtils from '@libs/DrinkingSessionUtils';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import * as DS from '@userActions/DrinkingSession';
 import * as PersistedRequests from '@userActions/PersistedRequests';
+import {deleteSessionPhoto} from '@userActions/SessionPhoto';
+import {addSessionPhotos} from '@userActions/SessionPhotoUpload';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {DrinkingSession, UserDrinkingSessionsList} from '@src/types/onyx';
+import type {
+  DrinkingSession,
+  SessionPhoto,
+  UserDrinkingSessionsList,
+} from '@src/types/onyx';
 
 jest.mock('react-native-onyx/dist/batch', () => ({
   __esModule: true,
@@ -75,6 +81,12 @@ jest.mock('@libs/Navigation/Navigation', () => ({
 jest.mock('@libs/Localize', () => ({
   translateLocal: (key: string) => key,
   translate: (_locale: string, key: string) => key,
+}));
+
+jest.mock('@libs/SessionPhotoPicker', () => ({
+  preparePhoto: (photo: {uri: string}) =>
+    Promise.resolve({uri: photo.uri, width: 1080, height: 720}),
+  releasePhoto: jest.fn(),
 }));
 
 jest.mock('react-native/Libraries/Interaction/InteractionManager', () => ({
@@ -447,5 +459,305 @@ describe('a session write made while a read is out survives its answer', () => {
       ongoing: true,
       note: 'from another device',
     });
+  });
+});
+
+describe('photos that change while a save of their session is pending', () => {
+  const realFetch = global.fetch;
+  const realXMLHttpRequest = global.XMLHttpRequest;
+
+  /** The bucket, which takes every upload at once. */
+  class BucketRequest {
+    status = 200;
+
+    upload = {};
+
+    onload?: () => void;
+
+    open = jest.fn();
+
+    setRequestHeader = jest.fn();
+
+    send() {
+      this.onload?.();
+    }
+  }
+
+  beforeEach(() => {
+    global.fetch = jest.fn(() =>
+      Promise.resolve({blob: () => Promise.resolve({})}),
+    ) as unknown as typeof fetch;
+    global.XMLHttpRequest = BucketRequest as unknown as typeof XMLHttpRequest;
+  });
+
+  afterEach(async () => {
+    await setNetwork(false);
+    global.fetch = realFetch;
+    global.XMLHttpRequest = realXMLHttpRequest;
+  });
+
+  function photo(id: string): SessionPhoto {
+    return {
+      path: `session-photos/${ME}/${SESSION_ID}/${id}.jpg`,
+      w: 1080,
+      h: 720,
+      added_at: START,
+      added_by: ME,
+    };
+  }
+
+  /** What finalize answers: the one photo it stored, as a merge. */
+  function stored(id: string): unknown {
+    return ok([
+      {
+        onyxMethod: Onyx.METHOD.MERGE,
+        key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+        value: {[ME]: {[SESSION_ID]: {photos: {[id]: photo(id)}}}},
+      },
+    ]);
+  }
+
+  /**
+   * Hold the saves, the photo finalizes and the history reads until the test
+   * answers them. Everything else, the upload url included, is answered at once.
+   */
+  function holdRequestsAroundPhotos() {
+    const saves: Answer[] = [];
+    const finalizes: Answer[] = [];
+    const reads: Answer[] = [];
+    mockXhr.mockImplementation((command: string) => {
+      if (command === WRITE_COMMANDS.UPDATE_SESSION) {
+        return new Promise(resolve => {
+          saves.push(resolve);
+        });
+      }
+      if (command === WRITE_COMMANDS.FINALIZE_IMAGE) {
+        return new Promise(resolve => {
+          finalizes.push(resolve);
+        });
+      }
+      if (command === READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS) {
+        return new Promise(resolve => {
+          reads.push(resolve);
+        });
+      }
+      if (command === READ_COMMANDS.GET_IMAGE_UPLOAD_URL) {
+        return Promise.resolve({
+          ...ok(),
+          uploadUrl: 'https://bucket.test/put',
+          objectPath: 'path',
+        });
+      }
+      return Promise.resolve(ok());
+    });
+    return {saves, finalizes, reads};
+  }
+
+  function sentSessions(): Array<DrinkingSession | undefined> {
+    return mockXhr.mock.calls
+      .filter(([command]) => command === WRITE_COMMANDS.UPDATE_SESSION)
+      .map(([, data]) => (data as {session?: DrinkingSession}).session);
+  }
+
+  function endSession() {
+    return DS.saveDrinkingSessionData(
+      ME,
+      liveSession({ongoing: false, end_time: START + 1000}),
+      SESSION_ID,
+      ONYXKEYS.ONGOING_SESSION_DATA,
+      true,
+    );
+  }
+
+  it('keeps a photo stored meanwhile, and sends it with the write that follows', async () => {
+    await seedLiveSession(liveSession());
+    const {saves, finalizes} = holdRequestsAroundPhotos();
+
+    // The user ends the session. The save is out, built without the photo.
+    await endSession();
+    await waitFor(() => saves.length === 1);
+    expect(sentSessions().at(0)?.photos).toBeUndefined();
+
+    // A photo added from the summary is stored before the save is answered.
+    addSessionPhotos(SESSION_ID, [{uri: 'file:///new.jpg'}]);
+    await waitFor(() => finalizes.length === 1);
+    finalizes.at(0)?.(stored('new'));
+
+    expect(await cachedSession()).toMatchObject({
+      ongoing: false,
+      photos: {new: photo('new')},
+    });
+
+    // The save replaces the stored session without the photo, so the write
+    // queued behind it has to carry the photo back.
+    saves.at(0)?.(ok());
+    await waitFor(() => saves.length === 2);
+    expect(sentSessions().at(1)?.photos).toEqual({new: photo('new')});
+    saves.at(1)?.(ok());
+    await waitFor(() => PersistedRequests.getLength() === 0);
+  });
+
+  it('keeps both of two photos stored at the same moment', async () => {
+    await seedLiveSession(liveSession());
+    const {saves, finalizes} = holdRequestsAroundPhotos();
+    await endSession();
+    await waitFor(() => saves.length === 1);
+
+    addSessionPhotos(SESSION_ID, [
+      {uri: 'file:///a.jpg'},
+      {uri: 'file:///b.jpg'},
+    ]);
+    await waitFor(() => finalizes.length === 2);
+    finalizes.at(0)?.(stored('a'));
+    finalizes.at(1)?.(stored('b'));
+
+    expect((await cachedSession())?.photos).toEqual({
+      a: photo('a'),
+      b: photo('b'),
+    });
+  });
+
+  it('puts the save back over a history read with the photos as they are now', async () => {
+    const photos = {
+      kept: photo('kept'),
+      removedBefore: photo('removedBefore'),
+      removedAfter: photo('removedAfter'),
+    };
+    await seedLiveSession(liveSession({photos}));
+    const {saves, finalizes, reads} = holdRequestsAroundPhotos();
+    const read = DS.openFriendDrinkingSessions(ME, 0);
+    await waitFor(() => reads.length === 1);
+
+    // One photo goes before the save, one after it, and a new one is stored.
+    deleteSessionPhoto(SESSION_ID, 'removedBefore');
+    await settle();
+    await endSession();
+    await waitFor(() => saves.length === 1);
+    deleteSessionPhoto(SESSION_ID, 'removedAfter');
+    addSessionPhotos(SESSION_ID, [{uri: 'file:///new.jpg'}]);
+    await waitFor(() => finalizes.length === 1);
+    finalizes.at(0)?.(stored('new'));
+    await settle();
+
+    // The server's copy is from before all of that.
+    reads.at(0)?.(staleHistory(liveSession({photos})));
+    await read;
+
+    const cached = await cachedSession();
+    expect(cached).toMatchObject({ongoing: false, end_time: START + 1000});
+    expect(cached?.photos).toEqual({kept: photo('kept'), new: photo('new')});
+  });
+
+  it('puts the save back with its photos when a snapshot leaves the session out', async () => {
+    await seedLiveSession(liveSession({photos: {kept: photo('kept')}}));
+    const {saves, reads} = holdRequestsAroundPhotos();
+    const read = DS.openFriendDrinkingSessions(ME, 0);
+    await waitFor(() => reads.length === 1);
+    await endSession();
+    await waitFor(() => saves.length === 1);
+
+    reads.at(0)?.(
+      ok([
+        {
+          onyxMethod: Onyx.METHOD.MERGE,
+          key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+          value: {[ME]: null},
+        },
+      ]),
+    );
+    await read;
+
+    expect(await cachedSession()).toMatchObject({
+      ongoing: false,
+      photos: {kept: photo('kept')},
+    });
+  });
+
+  it('does the same for a parked save that is sent again', async () => {
+    const saved = liveSession({ongoing: false, end_time: START + 1000});
+    await Onyx.multiSet({
+      [ONYXKEYS.CACHED_DRINKING_SESSIONS]: {
+        [ME]: {[SESSION_ID]: {...saved, photos: {new: photo('new')}}},
+      },
+      [ONYXKEYS.UNSYNCED_SESSION_WRITES]: {
+        [SESSION_ID]: {
+          sessionId: SESSION_ID,
+          userID: ME,
+          // Parked in an earlier run, before the photos changed.
+          session: {...saved, photos: {removed: photo('removed')}},
+          sessionIsLive: false,
+          enqueuedAt: START,
+        },
+      },
+    });
+    await settle();
+    const {saves, reads} = holdRequestsAroundPhotos();
+    const read = DS.openFriendDrinkingSessions(ME, 0);
+    await waitFor(() => reads.length === 1);
+
+    DS.resendUnsyncedSessionWrites();
+    await waitFor(() => saves.length === 1);
+    reads.at(0)?.(staleHistory(liveSession()));
+    await read;
+
+    const cached = await cachedSession();
+    expect(cached).toMatchObject({ongoing: false});
+    expect(cached?.photos).toEqual({new: photo('new')});
+  });
+
+  it('does not re-apply an older op on its own when only a photo changes', async () => {
+    // Both write paths have a request queued: an edit went out as ops, then
+    // the flag was turned off and the next edit was saved whole. Leaving out
+    // the save alone would put the op's note back over the save's.
+    const session = liveSessionV2({ongoing: false, end_time: START + 1000});
+    await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      [ME]: {[SESSION_ID]: session},
+    });
+    const {finalizes} = holdRequestsAroundPhotos();
+    await setNetwork(true);
+    mockFlags = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: true};
+    const save = (note: string) =>
+      DS.saveDrinkingSessionData(
+        ME,
+        {...session, note},
+        SESSION_ID,
+        ONYXKEYS.EDIT_SESSION_DATA,
+      );
+    await save('first');
+    await settle();
+    mockFlags = {};
+    await save('second');
+    await settle();
+    expect(PersistedRequests.getAll().map(({command}) => command)).toEqual([
+      WRITE_COMMANDS.SESSION_OP,
+      WRITE_COMMANDS.UPDATE_SESSION,
+    ]);
+
+    addSessionPhotos(SESSION_ID, [{uri: 'file:///new.jpg'}]);
+    await waitFor(() => finalizes.length === 1);
+    finalizes.at(0)?.(stored('new'));
+
+    expect(await cachedSession()).toMatchObject({
+      note: 'second',
+      photos: {new: photo('new')},
+    });
+  });
+
+  it('does not bring back a deleted session when its photo is stored', async () => {
+    await seedLiveSession(liveSession());
+    const {saves, finalizes} = holdRequestsAroundPhotos();
+    await endSession();
+    await waitFor(() => saves.length === 1);
+    addSessionPhotos(SESSION_ID, [{uri: 'file:///new.jpg'}]);
+    await waitFor(() => finalizes.length === 1);
+    await DS.removeDrinkingSessionData(
+      ME,
+      SESSION_ID,
+      ONYXKEYS.EDIT_SESSION_DATA,
+    );
+
+    finalizes.at(0)?.(stored('new'));
+
+    expect(await cachedSession()).toBeUndefined();
   });
 });
