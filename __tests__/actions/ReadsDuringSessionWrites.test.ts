@@ -14,6 +14,9 @@
  * Runs on the real pipeline (action -> API -> SequentialQueue -> middleware ->
  * OnyxUpdates -> Onyx) with only the HTTP layer stubbed.
  */
+import cloneDeep from 'lodash/cloneDeep';
+import has from 'lodash/has';
+import set from 'lodash/set';
 import Onyx from 'react-native-onyx';
 import type {OnyxKey, OnyxUpdate} from 'react-native-onyx';
 import StorageMock from 'react-native-onyx/dist/storage/__mocks__';
@@ -197,6 +200,72 @@ function staleHistory(session: DrinkingSession): unknown {
       value: {[ME]: {[SESSION_ID]: session}},
     },
   ]);
+}
+
+/** One merge into the user's cached sessions. */
+function sessionsMerge(
+  sessions: Record<string, DrinkingSession | null> | null,
+): OnyxUpdate {
+  return {
+    onyxMethod: Onyx.METHOD.MERGE,
+    key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+    value: {[ME]: sessions},
+  };
+}
+
+/** What a full snapshot answers: the user's whole map, replaced. */
+function fullSnapshot(sessions: Record<string, DrinkingSession>): OnyxUpdate[] {
+  return [sessionsMerge(null), sessionsMerge(sessions)];
+}
+
+/** What SQLite's `JSON_PATCH` makes of `target`: a `null` removes. */
+function jsonPatch(target: unknown, patch: unknown): unknown {
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+    return patch;
+  }
+  const result: Record<string, unknown> =
+    target && typeof target === 'object' && !Array.isArray(target)
+      ? {...target}
+      : {};
+  Object.entries(patch).forEach(([key, value]) => {
+    if (value === null) {
+      delete result[key];
+    } else {
+      result[key] = jsonPatch(result[key], value);
+    }
+  });
+  return result;
+}
+
+/**
+ * What iOS and Android have in storage after the merges Onyx has sent there
+ * since the last `mockClear`, on top of `before`. The storage mock merges the
+ * way the cache does, so it can't show where the two part.
+ *
+ * Mirrors `SQLiteProvider.multiMerge`: the whole change goes in as one
+ * `JSON_PATCH`, then each object that followed a `null` as a `JSON_REPLACE`,
+ * which does nothing for a path that isn't there.
+ */
+function storedOnNative(key: OnyxKey, before: unknown): unknown {
+  return jest
+    .mocked(StorageMock.mergeItem)
+    .mock.calls.filter(([mergedKey]) => mergedKey === key)
+    .reduce<unknown>((stored, [, change, replaceNullPatches]) => {
+      const patched = jsonPatch(
+        stored,
+        JSON.parse(
+          JSON.stringify(change, (field: string, value: unknown) =>
+            field.startsWith('ONYX_INTERNALS__') ? undefined : value,
+          ),
+        ),
+      ) as Record<string, unknown>;
+      replaceNullPatches?.forEach(([path, value]) => {
+        if (has(patched, path)) {
+          set(patched, path, JSON.parse(JSON.stringify(value)));
+        }
+      });
+      return patched;
+    }, before);
 }
 
 /**
@@ -541,6 +610,201 @@ describe('a session write made while a read is out survives its answer', () => {
       ongoing: true,
       note: 'from another device',
     });
+  });
+});
+
+describe('a session write that is pending when a full snapshot lands', () => {
+  const OTHER_ID = '-Nother';
+  const other = liveSession({id: OTHER_ID, ongoing: false});
+  const ended = {ongoing: false, end_time: START + 1000};
+
+  /**
+   * Send a read, make the write while it is out, then answer the read.
+   * Returns the user's sessions as the app sees them and as a phone stores
+   * them, and the requests still held.
+   */
+  async function answerWhilePending(
+    write: () => unknown,
+    onyxData: OnyxUpdate[],
+  ) {
+    const key = ONYXKEYS.CACHED_DRINKING_SESSIONS;
+    const held = holdRequests(
+      READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS,
+      WRITE_COMMANDS.UPDATE_SESSION,
+      WRITE_COMMANDS.SESSION_OP,
+      WRITE_COMMANDS.DELETE_SESSION,
+    );
+    const read = DS.openFriendDrinkingSessions(ME, 0);
+    await waitFor(() => held.length === 1);
+    await write();
+    await waitFor(() => held.length === 2);
+    await settle();
+
+    const before = cloneDeep(StorageMock.getMockStore()[key]);
+    jest.mocked(StorageMock.mergeItem).mockClear();
+    held.at(0)?.(ok(onyxData));
+    await read;
+    await settle();
+    const cached = await readOnce<UserDrinkingSessionsList>(key);
+    const stored = storedOnNative(key, before) as UserDrinkingSessionsList;
+    return {cached: cached?.[ME], stored: stored[ME], held};
+  }
+
+  function endSession(session: DrinkingSession) {
+    return DS.saveDrinkingSessionData(
+      ME,
+      {...session, ...ended},
+      SESSION_ID,
+      ONYXKEYS.ONGOING_SESSION_DATA,
+      true,
+    );
+  }
+
+  it('a save is kept in storage too when the snapshot leaves the session out', async () => {
+    await seedLiveSession(liveSession());
+    const {cached, stored} = await answerWhilePending(
+      () => endSession(liveSession()),
+      fullSnapshot({[OTHER_ID]: other}),
+    );
+
+    expect(cached?.[SESSION_ID]).toMatchObject(ended);
+    expect(Object.keys(cached ?? {}).sort()).toEqual([OTHER_ID, SESSION_ID]);
+    expect(stored).toEqual(cached);
+  });
+
+  it('a save leaves no field of Onyx behind, on the device or in the next save', async () => {
+    await seedLiveSession(liveSession());
+    const {cached, stored, held} = await answerWhilePending(
+      () => endSession(liveSession()),
+      fullSnapshot({[SESSION_ID]: liveSession(), [OTHER_ID]: other}),
+    );
+
+    expect(cached?.[SESSION_ID]).toMatchObject(ended);
+    expect(JSON.stringify(cached)).not.toContain('ONYX_INTERNALS__');
+    expect(stored).toEqual(cached);
+
+    // The next whole save is built from the cached session.
+    DS.updateSessionName(SESSION_ID, cached?.[SESSION_ID], 'After');
+    held.at(1)?.(ok());
+    await waitFor(() => held.length === 3);
+    const [, data] = mockXhr.mock.calls.at(-1) as [
+      string,
+      {session?: DrinkingSession},
+    ];
+    expect(data.session).toMatchObject({...ended, name: 'After'});
+    expect(JSON.stringify(data.session)).not.toContain('ONYX_INTERNALS__');
+  });
+
+  it('a delete is kept in storage too', async () => {
+    const session = liveSession({ongoing: false});
+    await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      [ME]: {[SESSION_ID]: session, [OTHER_ID]: other},
+    });
+    const {cached, stored} = await answerWhilePending(
+      () =>
+        DS.removeDrinkingSessionData(
+          ME,
+          SESSION_ID,
+          ONYXKEYS.EDIT_SESSION_DATA,
+        ),
+      // The new note makes it differ from the cache, or nothing is stored.
+      fullSnapshot({
+        [SESSION_ID]: session,
+        [OTHER_ID]: {...other, note: 'new'},
+      }),
+    );
+
+    expect(cached).toEqual({[OTHER_ID]: {...other, note: 'new'}});
+    expect(stored).toEqual(cached);
+  });
+
+  describe('SESSION_OPS', () => {
+    beforeEach(() => {
+      mockFlags = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: true};
+    });
+
+    it('ops are kept in storage too', async () => {
+      await seedLiveSession(liveSessionV2());
+      const {cached, stored} = await answerWhilePending(
+        () => endSession(liveSessionV2({note: 'done'})),
+        fullSnapshot({[SESSION_ID]: liveSessionV2(), [OTHER_ID]: other}),
+      );
+
+      expect(cached?.[SESSION_ID]).toMatchObject({...ended, note: 'done'});
+      expect(stored).toEqual(cached);
+    });
+
+    it('ops are kept in storage too when older sessions stay in place', async () => {
+      await seedLiveSession(liveSessionV2());
+      const {cached, stored} = await answerWhilePending(
+        () => endSession(liveSessionV2({note: 'done'})),
+        // `SessionHistory` turns the user's `null` into one per session then.
+        [
+          sessionsMerge({[SESSION_ID]: null}),
+          sessionsMerge({[SESSION_ID]: liveSessionV2(), [OTHER_ID]: other}),
+        ],
+      );
+
+      expect(cached?.[SESSION_ID]).toMatchObject({...ended, note: 'done'});
+      expect(stored).toEqual(cached);
+    });
+
+    it('ops for a session the snapshot leaves out keep the whole session', async () => {
+      const session = liveSessionV2({drinks: {[START]: {beer: 3}}});
+      await seedLiveSession(session);
+      const {cached, stored} = await answerWhilePending(
+        () => endSession({...session, note: 'done'}),
+        fullSnapshot({[OTHER_ID]: other}),
+      );
+
+      expect(cached).toEqual({
+        [OTHER_ID]: other,
+        [SESSION_ID]: {...session, ...ended, note: 'done'},
+      });
+      expect(stored).toEqual(cached);
+    });
+
+    it.each([
+      {
+        answer: 'a full snapshot',
+        getOnyxData: (session: DrinkingSession) =>
+          fullSnapshot({[SESSION_ID]: session, [OTHER_ID]: other}),
+      },
+      {
+        answer: 'a history read',
+        getOnyxData: (session: DrinkingSession) => [
+          sessionsMerge({[SESSION_ID]: session, [OTHER_ID]: other}),
+        ],
+      },
+    ])(
+      'an op queued behind a whole save survives $answer',
+      async ({getOnyxData}) => {
+        const session = liveSessionV2({ongoing: false});
+        await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+          [ME]: {[SESSION_ID]: session},
+        });
+        const save = (changes: Partial<DrinkingSession>) =>
+          DS.saveDrinkingSessionData(
+            ME,
+            {...session, ...changes},
+            SESSION_ID,
+            ONYXKEYS.EDIT_SESSION_DATA,
+          );
+        const {cached, stored} = await answerWhilePending(async () => {
+          mockFlags = {};
+          await save({note: 'saved whole'});
+          await settle();
+          mockFlags = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: true};
+          await save({note: 'saved whole', blackout: true});
+        }, getOnyxData(session));
+
+        expect(cached?.[SESSION_ID]).toMatchObject({
+          note: 'saved whole',
+          blackout: true,
+        });
+        expect(stored).toEqual(cached);
+      },
+    );
   });
 });
 

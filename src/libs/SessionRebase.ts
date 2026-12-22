@@ -1,3 +1,4 @@
+import isPlainObject from 'lodash/isPlainObject';
 import mapValues from 'lodash/mapValues';
 import omitBy from 'lodash/omitBy';
 import Onyx from 'react-native-onyx';
@@ -21,6 +22,9 @@ import type {UserID} from '@src/types/onyx/OnyxCommon';
  *
  * A photo's removal is a pending write too. It is taken out of the answer
  * instead of going on top of it (`withoutRemovedPhotos`).
+ *
+ * Where the answer replaces what is cached, as a full snapshot does, the write
+ * goes into the answer's own copy instead of on top of it (`mergeOnTop`).
  */
 
 /** What a merge into `CACHED_DRINKING_SESSIONS` holds. `null` removes. */
@@ -28,6 +32,8 @@ type SessionsPatch = Record<
   UserID,
   Record<DrinkingSessionId, Partial<DrinkingSession> | null> | null
 >;
+
+type Fields = Record<string, unknown>;
 
 let sessionsByUser: UserDrinkingSessionsList = {};
 Onyx.connectWithoutView({
@@ -108,6 +114,171 @@ function withoutRemovedPhotos(
     );
     return {...update, value} as OnyxUpdate;
   });
+}
+
+/** The sessions `update` merges, by user. `undefined` if it does anything else. */
+function getMergedSessions(update: OnyxUpdate): SessionsPatch | undefined {
+  return update.key === ONYXKEYS.CACHED_DRINKING_SESSIONS &&
+    update.onyxMethod === Onyx.METHOD.MERGE &&
+    update.value
+    ? (update.value as SessionsPatch)
+    : undefined;
+}
+
+/** `target` with `patch` merged in the way Onyx does it: a `null` removes. */
+function withPatch(target: unknown, patch: Fields): Fields {
+  const base = isPlainObject(target) ? (target as Fields) : {};
+  const changes = mapValues(
+    omitBy(patch, value => value === undefined),
+    (value, field) =>
+      isPlainObject(value) ? withPatch(base[field], value as Fields) : value,
+  );
+  return omitBy({...base, ...changes}, value => value === null);
+}
+
+/** `update` with `session` as its copy of the session, or without one. */
+function withSession(
+  update: OnyxUpdate,
+  userID: UserID,
+  sessionId: DrinkingSessionId,
+  session: Fields | undefined,
+): OnyxUpdate {
+  const users = getMergedSessions(update);
+  const sessions = omitBy(
+    {...users?.[userID], [sessionId]: session},
+    value => value === undefined,
+  );
+  return {...update, value: {...users, [userID]: sessions}} as OnyxUpdate;
+}
+
+/**
+ * Whether `updates` clear the session (a `null` for it, or for all of the
+ * user's), and the index of the update whose object then takes its place.
+ */
+function findReplacement(
+  updates: OnyxUpdate[],
+  userID: UserID,
+  sessionId: DrinkingSessionId,
+): {isCleared: boolean; filledAt: number | undefined} {
+  let isUserCleared = false;
+  let isCleared = false;
+  let filledAt: number | undefined;
+  updates.forEach((update, index) => {
+    const sessions = getMergedSessions(update)?.[userID];
+    if (sessions === undefined) {
+      return;
+    }
+    if (sessions === null) {
+      isUserCleared = true;
+      isCleared = true;
+      filledAt = undefined;
+    } else if (isUserCleared) {
+      filledAt ??= index;
+    } else if (sessions[sessionId] === null) {
+      isCleared = true;
+      filledAt = undefined;
+    } else if (isCleared && sessions[sessionId]) {
+      filledAt ??= index;
+    }
+  });
+  return {isCleared, filledAt};
+}
+
+/**
+ * `onyxData` with the sessions that a full snapshot leaves out and a pending
+ * write changes in part (an op), as this device holds them. The write says
+ * nothing but what it changed, so on its own it would leave a piece of a
+ * session. The device's copy has the change in it.
+ */
+function withSessionsLeftOut(
+  onyxData: OnyxUpdate[],
+  rebaseData: OnyxUpdate[],
+): OnyxUpdate[] {
+  const updates = [...onyxData];
+  getSessionsPatches(rebaseData).forEach(patch =>
+    Object.entries(patch ?? {}).forEach(([userID, sessions]) =>
+      Object.entries(sessions ?? {}).forEach(([sessionId, session]) => {
+        const held = sessionsByUser[userID]?.[sessionId];
+        const {filledAt} = findReplacement(updates, userID, sessionId);
+        if (
+          !held ||
+          !session ||
+          !holdsMoreThanPhotos(session) ||
+          filledAt === undefined ||
+          getMergedSessions(updates[filledAt])?.[userID]?.[sessionId]
+        ) {
+          return;
+        }
+        updates[filledAt] = withSession(
+          updates[filledAt],
+          userID,
+          sessionId,
+          held,
+        );
+      }),
+    ),
+  );
+  return updates;
+}
+
+/**
+ * `onyxData` with `rebaseUpdates` merged on top.
+ *
+ * Where a session was cleared and then filled again, the merge goes into the
+ * object that filled it, not after it. iOS and Android store an object that
+ * follows a `null` as it was in that one update, so what a later update of the
+ * same batch merges into it would reach memory but not storage. And a `null`
+ * inside such an object, followed by the session, would leave Onyx's own mark
+ * for a replaced object on the cached session.
+ */
+function mergeOnTop(
+  onyxData: OnyxUpdate[],
+  rebaseUpdates: OnyxUpdate[],
+): OnyxUpdate[] {
+  const updates = [...onyxData];
+  rebaseUpdates.forEach(rebaseUpdate => {
+    const value = getMergedSessions(rebaseUpdate);
+    if (!value) {
+      updates.push(rebaseUpdate);
+      return;
+    }
+    Object.entries(value).forEach(([userID, sessions]) =>
+      Object.entries(sessions ?? {}).forEach(([sessionId, session]) => {
+        const {isCleared, filledAt} = findReplacement(
+          updates,
+          userID,
+          sessionId,
+        );
+        if (!isCleared) {
+          updates.push({
+            ...rebaseUpdate,
+            value: {[userID]: {[sessionId]: session}},
+          } as OnyxUpdate);
+          return;
+        }
+        const filled =
+          filledAt === undefined
+            ? undefined
+            : getMergedSessions(updates[filledAt])?.[userID]?.[sessionId];
+        const merged = session ? withPatch(filled, session) : undefined;
+        if (filledAt !== undefined) {
+          updates[filledAt] = withSession(
+            updates[filledAt],
+            userID,
+            sessionId,
+            merged,
+          );
+        } else if (merged) {
+          // The first to fill it.
+          updates.push({
+            ...rebaseUpdate,
+            value: {[userID]: {[sessionId]: merged}},
+          } as OnyxUpdate);
+        }
+      }),
+    );
+  });
+  return updates;
 }
 
 /**
@@ -196,4 +367,10 @@ function getSessionRebaseUpdates(
   });
 }
 
-export {getSessionRebaseUpdates, withoutRemovedPhotos, withPhotosOf};
+export {
+  getSessionRebaseUpdates,
+  mergeOnTop,
+  withoutRemovedPhotos,
+  withPhotosOf,
+  withSessionsLeftOut,
+};

@@ -8,7 +8,9 @@ import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import PusherUtils from '@libs/PusherUtils';
 import {
   getSessionRebaseUpdates,
+  mergeOnTop,
   withoutRemovedPhotos,
+  withSessionsLeftOut,
 } from '@libs/SessionRebase';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -263,7 +265,8 @@ function withSessionsBookkeeping(
  *
  * A session's photos may have changed since the write was made, so what a write
  * says about a session goes through `SessionRebase`. A photo whose removal is
- * pending is taken out of `onyxData` itself.
+ * pending is taken out of `onyxData` itself, and where `onyxData` replaces a
+ * session, as a full snapshot does, the write goes into it (`mergeOnTop`).
  *
  * Write responses don't need this. They wait in `QueuedOnyxUpdates` until the
  * queue is empty, so no write is pending when they are applied.
@@ -285,12 +288,14 @@ function withPendingWrites(onyxData: OnyxUpdate[]): OnyxUpdate[] {
   if (rebaseData.length === 0) {
     return onyxData;
   }
-  return [
-    ...withoutRemovedPhotos(onyxData, rebaseData.flat()),
-    ...rebaseData.flatMap(updates =>
-      getSessionRebaseUpdates(updates, onyxData),
+  const allRebaseData = rebaseData.flat();
+  return mergeOnTop(
+    withSessionsLeftOut(
+      withoutRemovedPhotos(onyxData, allRebaseData),
+      allRebaseData,
     ),
-  ];
+    rebaseData.flatMap(updates => getSessionRebaseUpdates(updates, onyxData)),
+  );
 }
 
 /** What a push withdraws before its data is applied and records after. */
