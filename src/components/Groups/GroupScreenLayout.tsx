@@ -40,8 +40,9 @@ type GroupScreenLayoutProps = {
   deniedText?: TranslationPaths;
 
   /**
-   * The user is leaving the group or deleting it. It's gone a moment before the
-   * screen is, and meanwhile what was there stays.
+   * The user is leaving the group, deleting it or handing it over. It's gone, or
+   * no longer theirs, a moment before the screen is, and meanwhile the screen
+   * stays as it was.
    */
   isEnding?: boolean;
 
@@ -75,7 +76,7 @@ function GroupScreenLayout({
   const [lastState, setLastState] = useState<LoadedGroupState>();
 
   const {status, group} = state;
-  if (group && group !== lastState?.group) {
+  if (group && group !== lastState?.group && !isEnding) {
     setLastState({...state, group});
   }
 
@@ -84,8 +85,9 @@ function GroupScreenLayout({
   }
 
   const renderBody = () => {
-    const shown = group ? {...state, group} : lastState;
-    if (shown && (status === 'ready' || isEnding)) {
+    const current = group && status === 'ready' ? {...state, group} : undefined;
+    const shown = isEnding ? lastState : current;
+    if (shown) {
       if (isAllowed && !isAllowed(shown.permissions)) {
         return (
           <View

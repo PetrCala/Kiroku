@@ -1,28 +1,37 @@
-import React from 'react';
-import HeaderWithBackButton from '@components/HeaderWithBackButton';
-import ScreenWrapper from '@components/ScreenWrapper';
-import useGroupsEnabled from '@hooks/useGroupsEnabled';
+import type {StackScreenProps} from '@react-navigation/stack';
+import React, {useState} from 'react';
+import GroupHandOverView from '@components/Groups/GroupHandOverView';
+import GroupScreenLayout from '@components/Groups/GroupScreenLayout';
 import useLocalize from '@hooks/useLocalize';
-import Navigation from '@libs/Navigation/Navigation';
-import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
+import type {GroupNavigatorParamList} from '@libs/Navigation/types';
+import type SCREENS from '@src/SCREENS';
 
-/**
- * Picking who gets a group, on its own or before leaving (docs/groups.md, 4.7).
- * TODO: only the header is here. The body is the next piece of the feature.
- */
-function GroupHandOverScreen() {
+type GroupHandOverScreenProps = StackScreenProps<
+  GroupNavigatorParamList,
+  typeof SCREENS.GROUP.HAND_OVER
+>;
+
+/** Picking who gets a group, on its own or before leaving (docs/groups.md, 4.7). */
+function GroupHandOverScreen({route}: GroupHandOverScreenProps) {
+  const {groupID, leave} = route.params;
   const {translate} = useLocalize();
-  const isEnabled = useGroupsEnabled();
-  if (!isEnabled) {
-    return <NotFoundScreen />;
-  }
+  const [isEnding, setIsEnding] = useState(false);
   return (
-    <ScreenWrapper testID={GroupHandOverScreen.displayName}>
-      <HeaderWithBackButton
-        title={translate('groups.handOver.title')}
-        onBackButtonPress={() => Navigation.goBack()}
-      />
-    </ScreenWrapper>
+    <GroupScreenLayout
+      testID={GroupHandOverScreen.displayName}
+      groupID={groupID}
+      title={translate('groups.handOver.title')}
+      isAllowed={permissions => permissions.canHandOver}
+      isEnding={isEnding}>
+      {state => (
+        <GroupHandOverView
+          groupID={groupID}
+          state={state}
+          isLeaving={leave === 'true'}
+          onEndingChange={setIsEnding}
+        />
+      )}
+    </GroupScreenLayout>
   );
 }
 

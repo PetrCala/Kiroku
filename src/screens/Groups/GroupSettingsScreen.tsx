@@ -1,28 +1,35 @@
-import React from 'react';
-import HeaderWithBackButton from '@components/HeaderWithBackButton';
-import ScreenWrapper from '@components/ScreenWrapper';
-import useGroupsEnabled from '@hooks/useGroupsEnabled';
+import type {StackScreenProps} from '@react-navigation/stack';
+import React, {useState} from 'react';
+import GroupScreenLayout from '@components/Groups/GroupScreenLayout';
+import GroupSettingsList from '@components/Groups/GroupSettingsList';
 import useLocalize from '@hooks/useLocalize';
-import Navigation from '@libs/Navigation/Navigation';
-import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
+import type {GroupNavigatorParamList} from '@libs/Navigation/types';
+import type SCREENS from '@src/SCREENS';
 
-/**
- * A group's settings (docs/groups.md, 4.7).
- * TODO: only the header is here. The body is the next piece of the feature.
- */
-function GroupSettingsScreen() {
+type GroupSettingsScreenProps = StackScreenProps<
+  GroupNavigatorParamList,
+  typeof SCREENS.GROUP.SETTINGS
+>;
+
+/** A group's settings (docs/groups.md, 4.7). */
+function GroupSettingsScreen({route}: GroupSettingsScreenProps) {
+  const {groupID} = route.params;
   const {translate} = useLocalize();
-  const isEnabled = useGroupsEnabled();
-  if (!isEnabled) {
-    return <NotFoundScreen />;
-  }
+  const [isEnding, setIsEnding] = useState(false);
   return (
-    <ScreenWrapper testID={GroupSettingsScreen.displayName}>
-      <HeaderWithBackButton
-        title={translate('groups.settings.title')}
-        onBackButtonPress={() => Navigation.goBack()}
-      />
-    </ScreenWrapper>
+    <GroupScreenLayout
+      testID={GroupSettingsScreen.displayName}
+      groupID={groupID}
+      title={translate('groups.settings.title')}
+      isEnding={isEnding}>
+      {state => (
+        <GroupSettingsList
+          groupID={groupID}
+          state={state}
+          onEndingChange={setIsEnding}
+        />
+      )}
+    </GroupScreenLayout>
   );
 }
 

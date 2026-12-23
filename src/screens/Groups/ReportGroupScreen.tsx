@@ -1,28 +1,27 @@
+import type {StackScreenProps} from '@react-navigation/stack';
 import React from 'react';
-import HeaderWithBackButton from '@components/HeaderWithBackButton';
-import ScreenWrapper from '@components/ScreenWrapper';
-import useGroupsEnabled from '@hooks/useGroupsEnabled';
+import GroupReportForm from '@components/Groups/GroupReportForm';
+import GroupScreenLayout from '@components/Groups/GroupScreenLayout';
 import useLocalize from '@hooks/useLocalize';
-import Navigation from '@libs/Navigation/Navigation';
-import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
+import type {GroupNavigatorParamList} from '@libs/Navigation/types';
+import type SCREENS from '@src/SCREENS';
 
-/**
- * Reporting a group (docs/groups.md, 4.7).
- * TODO: only the header is here. The body is the next piece of the feature.
- */
-function ReportGroupScreen() {
+type ReportGroupScreenProps = StackScreenProps<
+  GroupNavigatorParamList,
+  typeof SCREENS.GROUP.REPORT
+>;
+
+/** Reporting a group to our moderation (docs/groups.md, 4.7). */
+function ReportGroupScreen({route}: ReportGroupScreenProps) {
+  const {groupID} = route.params;
   const {translate} = useLocalize();
-  const isEnabled = useGroupsEnabled();
-  if (!isEnabled) {
-    return <NotFoundScreen />;
-  }
   return (
-    <ScreenWrapper testID={ReportGroupScreen.displayName}>
-      <HeaderWithBackButton
-        title={translate('groups.report.title')}
-        onBackButtonPress={() => Navigation.goBack()}
-      />
-    </ScreenWrapper>
+    <GroupScreenLayout
+      testID={ReportGroupScreen.displayName}
+      groupID={groupID}
+      title={translate('groups.report.title')}>
+      {() => <GroupReportForm groupID={groupID} />}
+    </GroupScreenLayout>
   );
 }
 

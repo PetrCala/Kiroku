@@ -4377,6 +4377,25 @@ const staticStyles = (theme: ThemeColors) =>
       justifyContent: 'center',
     },
 
+    // The settings, and picking one of several: rows on cards.
+    groupSettingsCard: {
+      marginHorizontal: variables.sectionMargin,
+      marginBottom: 16,
+      paddingVertical: 4,
+      borderRadius: variables.componentBorderRadiusCard,
+      backgroundColor: theme.cardBG,
+      overflow: 'hidden',
+    },
+
+    groupSettingsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: 56,
+      paddingHorizontal: 20,
+      paddingVertical: 12,
+      gap: variables.groupRowGap,
+    },
+
     groupFirstLine: {
       minHeight: 56,
       flexDirection: 'row',
