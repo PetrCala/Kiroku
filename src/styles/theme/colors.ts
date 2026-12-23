@@ -21,7 +21,6 @@ const colors = {
   redHover: '#DB2A2A',
   transparent: 'transparent',
 
-  gray: '#808080',
   // Too faint to see. On a view it's enough to catch a touch.
   nearlyTransparent: 'rgba(0, 0, 0, 0.005)',
 
