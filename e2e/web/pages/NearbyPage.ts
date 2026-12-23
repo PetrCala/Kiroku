@@ -30,8 +30,12 @@ export class NearbyPage {
     });
   }
 
+  /** By the whole name: the test account has friends of its own in the list. */
   friendSwitch(name: string): Locator {
-    return this.settings().getByRole('switch', {name: new RegExp(name)});
+    return this.settings().getByRole('switch', {
+      name: `Match with ${name}`,
+      exact: true,
+    });
   }
 
   /** Asks the browser again. There only while it won't say. */
