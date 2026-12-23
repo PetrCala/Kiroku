@@ -55,6 +55,11 @@ jest.mock('@hooks/useFeatureFlag', () => ({
   __esModule: true,
   default: (flag: string) => !!mockFlags[flag],
 }));
+// The row for nearby friends reads the user's friends.
+jest.mock('@hooks/useCurrentUserData', () => ({
+  __esModule: true,
+  default: () => undefined,
+}));
 jest.mock('@hooks/useCurrentUserDataVisibility', () => ({
   __esModule: true,
   default: () => undefined,

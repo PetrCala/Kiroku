@@ -83,6 +83,12 @@ jest.mock('@components/OnyxProvider', () => ({
       }>('react-native-onyx')
       .useOnyx('userDataList')[0],
 }));
+// The friend menu is the real one, without nearby friends in it.
+jest.mock('@hooks/useNearbyFriends', () => ({
+  __esModule: true,
+  default: () => ({isAvailable: false, isOn: false, pickedFriendIDs: []}),
+}));
+jest.mock('@userActions/Nearby', () => ({__esModule: true}));
 jest.mock('@hooks/useNetwork', () => {
   const {useEffect} = jest.requireActual<typeof React>('react');
   return {
