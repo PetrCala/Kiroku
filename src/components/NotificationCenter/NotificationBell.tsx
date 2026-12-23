@@ -1,5 +1,5 @@
 import React from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import CountBadge from '@components/CountBadge';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
@@ -15,28 +15,6 @@ import {countNew} from '@libs/NotificationCenter/list';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
-
-const TOUCH_SIZE = 44;
-const BADGE_RING = 2;
-
-const localStyles = StyleSheet.create({
-  target: {
-    width: TOUCH_SIZE,
-    height: TOUCH_SIZE,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // The ring is a disc behind the badge, not a border on it: a border would
-  // take its width from the badge. The badge itself sits 6 from the top of the
-  // target and ends at its right edge, so a wider number grows to the left.
-  badgeRing: {
-    position: 'absolute',
-    top: 6 - BADGE_RING,
-    right: -BADGE_RING,
-    padding: BADGE_RING,
-    borderRadius: 9 + BADGE_RING,
-  },
-});
 
 /**
  * The bell at the end of Home's header, with how many notifications came since
@@ -59,7 +37,7 @@ function NotificationBell() {
       accessibilityLabel={translate('notificationCenter.bellA11y', {count})}
       accessibilityRole={CONST.ROLE.BUTTON}
       onPress={() => Navigation.navigate(ROUTES.NOTIFICATION_CENTER)}
-      style={localStyles.target}
+      style={styles.notificationBell}
       wrapperStyle={styles.flexShrink0}
       testID="notification-bell">
       <Icon
@@ -70,7 +48,7 @@ function NotificationBell() {
       />
       {count > 0 && (
         <View
-          style={[localStyles.badgeRing, {backgroundColor: theme.appBG}]}
+          style={styles.notificationBellCount}
           testID="notification-bell-count">
           <CountBadge count={count} />
         </View>

@@ -1,34 +1,14 @@
 import React from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import Button from '@components/Button';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import Text from '@components/Text';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 
 const BELL_SIZE = 36;
-
-const localStyles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 44,
-    // Lifts it above the middle of the screen.
-    paddingBottom: 132,
-  },
-  title: {
-    marginTop: 16,
-    lineHeight: 22,
-  },
-  message: {
-    marginTop: 6,
-  },
-  action: {
-    marginTop: 16,
-  },
-});
 
 type NotificationsEmptyProps = {
   title: string;
@@ -42,8 +22,9 @@ type NotificationsEmptyProps = {
 function NotificationsEmpty({title, message, action}: NotificationsEmptyProps) {
   const theme = useTheme();
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   return (
-    <View style={localStyles.container} testID="notifications-empty">
+    <View style={styles.notificationsEmpty} testID="notifications-empty">
       <Icon
         src={KirokuIcons.Bell}
         width={BELL_SIZE}
@@ -55,7 +36,8 @@ function NotificationsEmpty({title, message, action}: NotificationsEmptyProps) {
           styles.headerText,
           styles.textLarge,
           styles.textAlignCenter,
-          localStyles.title,
+          styles.mt4,
+          styles.notificationsEmptyTitle,
         ]}>
         {title}
       </Text>
@@ -63,14 +45,14 @@ function NotificationsEmpty({title, message, action}: NotificationsEmptyProps) {
         <Text
           style={[
             styles.textAlignCenter,
-            {color: theme.icon},
-            localStyles.message,
+            StyleUtils.getColorStyle(theme.icon),
+            styles.mt1Half,
           ]}>
           {message}
         </Text>
       )}
       {!!action && (
-        <View style={localStyles.action}>
+        <View style={styles.mt4}>
           <Button text={action.text} onPress={action.onPress} />
         </View>
       )}

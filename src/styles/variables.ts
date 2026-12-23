@@ -119,6 +119,8 @@ export default {
   sessionUnitCountFontSize: 90,
   sessionSummaryUnitsFontSize: 44,
   sessionSummaryUnitsLineHeight: 48,
+  // The title is 17 and grows with the phone's text size, so its line does too.
+  notificationsEmptyTitleLineHeight: getValueUsingPixelRatio(22, 25),
   // One drink in the session screen's list of the newest ones.
   sessionDrinkRowHeight: 52,
   // One row of the session screen's drink wheel.

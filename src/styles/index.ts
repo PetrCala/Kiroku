@@ -1243,6 +1243,80 @@ const staticStyles = (theme: ThemeColors) =>
       lineHeight: variables.lineHeightXLarge,
     },
 
+    notificationBell: {
+      width: 44,
+      height: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    // The ring around the number, 2 wide. It's a disc behind the badge, not a
+    // border on it: a border would take its width from the badge. The badge
+    // itself sits 6 from the top of the target and ends at its right edge, so a
+    // wider number grows to the left.
+    notificationBellCount: {
+      position: 'absolute',
+      top: 4,
+      right: -2,
+      padding: 2,
+      borderRadius: 11,
+      backgroundColor: theme.appBG,
+    },
+
+    // The Friends tab's row (`UserOverview`): a 52 pt photo in a 72 pt row, the
+    // same name and second line. `minHeight`, because the second line may take
+    // two.
+    notificationRowContent: {
+      flex: 1,
+      minHeight: 72,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingLeft: 16,
+      paddingVertical: 8,
+      gap: 14,
+    },
+
+    notificationRowContentText: {
+      flex: 1,
+      minWidth: 0,
+      gap: 3,
+    },
+
+    // The bottom padding lifts it above the middle of the screen.
+    notificationsEmpty: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 44,
+      paddingBottom: 132,
+    },
+
+    notificationsEmptyTitle: {
+      lineHeight: variables.notificationsEmptyTitleLineHeight,
+    },
+
+    waitingNotificationRowDecline: {
+      width: variables.componentSizeSmall,
+      height: variables.componentSizeSmall,
+      borderRadius: variables.componentSizeSmall / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.buttonDefaultBG,
+    },
+
+    kirokuPhoto: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+      backgroundColor: theme.white,
+    },
+
+    // White on white needs an edge.
+    kirokuPhotoEdge: {
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+
     // The header pads its right-hand group for buttons narrower than these.
     sessionSummaryActions: {
       flexDirection: 'row',
