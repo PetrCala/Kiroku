@@ -511,7 +511,8 @@ test.describe('groups', () => {
     await compare.click();
     await expect(compare).not.toBeChecked();
     // Turning it on again waits until they stop hiding.
-    await expect(compare).toBeDisabled();
+    await compare.click();
+    await expect(compare).not.toBeChecked();
     expect(
       api.callsTo('POST', /compare$/).map(call => call.body),
     ).toMatchObject([{share: false}]);
@@ -645,7 +646,9 @@ test.describe('groups', () => {
     });
     await expect(groups.id('group-people-count')).toBeVisible();
     await page.context().setOffline(true);
-    await expect(groups.id('group-invite')).toBeDisabled();
+    await expect(
+      groups.groupScreen().getByText('You appear to be offline.'),
+    ).toBeVisible({timeout: 30_000});
 
     await groups.id('group-start-session').click();
     await groups.id('group-start-submit').click();

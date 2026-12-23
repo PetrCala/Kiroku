@@ -135,6 +135,9 @@ export const FLAGS = {
 
 export const CODE = 'abcdefgh23';
 
+/** The code of a session on a group's page */
+export const SESSION_CODE = 'KUBA23';
+
 export function emptyWorld(overrides: Partial<World> = {}): World {
   return {
     flags: FLAGS,
@@ -390,7 +393,7 @@ export class FakeGroupsApi {
       }
       case 'sessions':
         if (sub) {
-          return ok([], {joinCode: CODE});
+          return ok([], {joinCode: SESSION_CODE});
         }
         group.sessions = {
           ...group.sessions,
@@ -557,7 +560,10 @@ export class FakeGroupsApi {
       return;
     }
     const {sessionPreview} = this.world;
-    if (sessionPreview && url.pathname === `/v1/shared-sessions/join/${CODE}`) {
+    if (
+      sessionPreview &&
+      url.pathname === `/v1/shared-sessions/join/${SESSION_CODE}`
+    ) {
       await send(200, {jsonCode: 200, onyxData: [], sessionPreview});
       return;
     }
