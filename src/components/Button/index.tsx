@@ -25,9 +25,6 @@ import type IconAsset from '@src/types/utils/IconAsset';
 import validateSubmitShortcut from './validateSubmitShortcut';
 
 type ButtonProps = Partial<ChildrenProps> & {
-  /** Should the press event bubble across multiple instances when Enter key triggers it. */
-  allowBubble?: boolean;
-
   /** The icon asset to display to the right of the text */
   iconRight?: IconAsset;
 
@@ -88,9 +85,6 @@ type ButtonProps = Partial<ChildrenProps> & {
   /** Additional text styles */
   textStyles?: StyleProp<TextStyle>;
 
-  /** Additional text styles when the button is hovered */
-  textHoverStyles?: StyleProp<TextStyle>;
-
   /** Whether we should use the default hover style */
   shouldUseDefaultHover?: boolean;
 
@@ -108,12 +102,6 @@ type ButtonProps = Partial<ChildrenProps> & {
 
   /** Whether we should display the button as a link */
   link?: boolean;
-
-  /** Should we remove the right border radius top + bottom? */
-  shouldRemoveRightBorderRadius?: boolean;
-
-  /** Should we remove the left border radius top + bottom? */
-  shouldRemoveLeftBorderRadius?: boolean;
 
   /** Should enable the haptic feedback? */
   shouldEnableHapticFeedback?: boolean;
@@ -138,12 +126,6 @@ type ButtonProps = Partial<ChildrenProps> & {
 
   /** Boolean whether to display the right icon */
   shouldShowRightIcon?: boolean;
-
-  /** Whether the button should use split style or not */
-  isSplitButton?: boolean;
-
-  /** Whether button's content should be centered */
-  isContentCentered?: boolean;
 };
 
 type KeyboardShortcutComponentProps = Pick<
@@ -152,7 +134,6 @@ type KeyboardShortcutComponentProps = Pick<
   | 'isLoading'
   | 'onPress'
   | 'pressOnEnter'
-  | 'allowBubble'
   | 'enterKeyEventListenerPriority'
 >;
 
@@ -163,7 +144,6 @@ function KeyboardShortcutComponent({
   isLoading = false,
   onPress = () => {},
   pressOnEnter,
-  allowBubble,
   enterKeyEventListenerPriority,
 }: KeyboardShortcutComponentProps) {
   const isFocused = useIsFocused();
@@ -189,7 +169,6 @@ function KeyboardShortcutComponent({
   const config = useMemo(
     () => ({
       isActive: pressOnEnter && !shouldDisableEnterShortcut && isFocused,
-      shouldBubble: allowBubble,
       priority: enterKeyEventListenerPriority,
       shouldPreventDefault: false,
     }),
@@ -210,8 +189,6 @@ KeyboardShortcutComponent.displayName = 'KeyboardShortcutComponent';
 
 function Button(
   {
-    allowBubble = false,
-
     iconRight = KirokuIcons.ArrowRight,
     iconFill,
     iconHoverFill,
@@ -239,7 +216,6 @@ function Button(
     style = [],
     innerStyles = [],
     textStyles = [],
-    textHoverStyles = [],
 
     shouldUseDefaultHover = true,
     hoverStyles = undefined,
@@ -247,8 +223,6 @@ function Button(
     success = false,
     danger = false,
 
-    shouldRemoveRightBorderRadius = false,
-    shouldRemoveLeftBorderRadius = false,
     shouldEnableHapticFeedback = false,
     isLongPressDisabled = false,
     shouldShowRightIcon = false,
@@ -256,9 +230,7 @@ function Button(
     id = '',
     accessibilityLabel = '',
     testID,
-    isSplitButton = false,
     link = false,
-    isContentCentered = false,
     ...rest
   }: ButtonProps,
   ref: ForwardedRef<View>,
@@ -288,7 +260,6 @@ function Button(
           danger && styles.buttonDangerText,
           !!icon && styles.textAlignLeft,
           textStyles,
-          isHovered && textHoverStyles,
           link && styles.link,
           link && isHovered && StyleUtils.getColorStyle(theme.linkHover),
           link && styles.fontWeightNormal,
@@ -304,13 +275,7 @@ function Button(
     // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
     if (icon || shouldShowRightIcon) {
       return (
-        <View
-          style={[
-            isContentCentered
-              ? styles.justifyContentCenter
-              : styles.justifyContentBetween,
-            styles.flexRow,
-          ]}>
+        <View style={[styles.justifyContentBetween, styles.flexRow]}>
           <View
             style={[
               styles.alignItemsCenter,
@@ -347,31 +312,17 @@ function Button(
                 large ? styles.ml2 : styles.ml1,
                 iconRightStyles,
               ]}>
-              {!isSplitButton ? (
-                <Icon
-                  src={iconRight}
-                  fill={
-                    isHovered
-                      ? (iconHoverFill ?? defaultFill)
-                      : (iconFill ?? defaultFill)
-                  }
-                  small={small}
-                  medium={medium}
-                  large={large}
-                />
-              ) : (
-                <Icon
-                  src={iconRight}
-                  fill={
-                    isHovered
-                      ? (iconHoverFill ?? defaultFill)
-                      : (iconFill ?? defaultFill)
-                  }
-                  small={small}
-                  medium={medium}
-                  large={large}
-                />
-              )}
+              <Icon
+                src={iconRight}
+                fill={
+                  isHovered
+                    ? (iconHoverFill ?? defaultFill)
+                    : (iconFill ?? defaultFill)
+                }
+                small={small}
+                medium={medium}
+                large={large}
+              />
             </View>
           )}
         </View>
@@ -387,7 +338,6 @@ function Button(
         <KeyboardShortcutComponent
           isDisabled={isDisabled}
           isLoading={isLoading}
-          allowBubble={allowBubble}
           onPress={onPress}
           pressOnEnter={pressOnEnter}
           enterKeyEventListenerPriority={enterKeyEventListenerPriority}
@@ -422,10 +372,6 @@ function Button(
         wrapperStyle={[
           isDisabled ? {...styles.cursorDisabled, ...styles.noSelect} : {},
           styles.buttonContainer,
-          shouldRemoveRightBorderRadius
-            ? styles.noRightBorderRadius
-            : undefined,
-          shouldRemoveLeftBorderRadius ? styles.noLeftBorderRadius : undefined,
           style,
         ]}
         style={[
@@ -446,10 +392,6 @@ function Button(
           isDisabled && !danger && !success && !add
             ? styles.buttonDisabled
             : undefined,
-          shouldRemoveRightBorderRadius
-            ? styles.noRightBorderRadius
-            : undefined,
-          shouldRemoveLeftBorderRadius ? styles.noLeftBorderRadius : undefined,
           // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
           text && shouldShowRightIcon ? styles.alignItemsStretch : undefined,
           innerStyles,
