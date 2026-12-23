@@ -14,15 +14,15 @@ The flag is `NEARBY_FRIENDS`, off in every build. It needs shared sessions (`doc
 | --- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | L1  | How "near" is found   | **The phone's location, rounded on the phone, compared on the server.** Reasons in §2.                                                                                                                    |
 | L2  | What leaves the phone | **The number of a map square about 800 m wide.** Never a coordinate, an accuracy, a speed or a place name.                                                                                                |
-| L3  | What counts as near   | **The same square or one touching it.** Always true within about 800 m, never true beyond about 2 km.                                                                                                     |
-| L4  | Who takes part        | **Only friends you picked, who also picked you.** Off by default. A new friend is never added by itself.                                                                                                  |
-| L5  | When it runs          | **While your live session runs and Kiroku is open on screen.** No background location. A private session takes no part.                                                                                    |
+| L3 | What counts as near | **The same square or one touching it.** Always true within about 800 m, never true beyond about 2.3 km in Prague. |
+| L4 | Who takes part | **Only friends you picked, who also picked you.** Off by default. A new friend is never added by itself. |
+| L5 | When it runs | **While your live session runs and Kiroku is open on screen, on the one device where you turned it on.** No background location. A private session takes no part, nor does one with no drink in the last 3 hours. |
 | L6  | How long it's kept    | **One square per person, replaced each time, ignored after 30 minutes, deleted when the session ends.** No history, not in backups, not in logs.                                                          |
-| L7  | Who is told           | **Both, at the same moment, once per pair of sessions.** Nobody can learn that you're near without you learning the same about them.                                                                      |
-| L8  | What it says          | **"Kuba might be nearby".** No distance, direction, place or time. "Might", because a square can be 30 minutes old and 2 km off.                                                                          |
+| L7 | Who is told | **Both, at the same moment, once until both sessions are over.** Nobody can learn that you're near without you being told the same about them, and they can't take that notice back. |
+| L8 | What it says | **"Kuba might be nearby"** in the app, and **"A friend might be nearby"** in the push, which names nobody. No distance, direction, place or time. "Might", because a square can be 30 minutes old and 2 km off. |
 | L9  | Accepting             | **An ordinary invite to a shared session.** Both people say yes before anybody sees a drink. No new way into a session.                                                                                   |
-| L10 | Turning it off        | **One tap, from Home and from the session, and it deletes your square at once.** Nobody is told, and nothing they see changes because of it.                                                              |
-| L11 | No record             | **It isn't written to the notification list's history.** "Kuba was near you at 21:40" is location history. It shows under "Waiting for you" while it lasts, then it's gone.                               |
+| L10 | Turning it off | **One tap, from Home and from the session, and it stops at once, offline too.** Nobody is told, and nothing they see changes because of it. |
+| L11 | No record | **It isn't written to the notification list's history.** "Kuba was near you at 21:40" is location history. It shows under "Waiting for you" for its hour, then it's gone. |
 | L12 | Not a nudge to drink  | **Only somebody whose own session is already running hears anything.** This is where it stays inside N8 of `docs/notifications.md`: there is no "your friend started drinking", and the words don't mention drinking. |
 
 Everything in this table is a proposal until Petr confirms it (§9). His starting points were: opt-in on both sides, foreground only, coarse, only during a live session, matched on the server between friends only, never stored after the session. Each row keeps to those or is stricter.
@@ -64,6 +64,12 @@ Someone who granted only approximate location gets no matches, and the settings 
 
 Both are single constants, to be tuned on two real phones before the flag goes on.
 
+### 2.5 Why one device
+
+Settings belong to an account, and an account can be signed in on a second phone or a partner's tablet. If the switch followed the account, whoever held that tablet could turn it on for the phone in your pocket, add themselves to your friends list, and read your notices.
+
+So turning it on ties it to the device in your hand. Only that device sends squares, picks friends, shows cards and gets the push. Turning it on somewhere else moves it there, and the first device shows it as off.
+
 ---
 
 ## 3. How it behaves
@@ -79,6 +85,8 @@ The screen has, top to bottom:
 3. **Friends**: one switch each, all off at first, with "Turn on for all" above them. That sets the friends you have today; one you add later starts off.
 4. **How it works**: only while a session runs and Kiroku is open; both have to pick each other; your phone sends a square about 800 m wide, never your exact spot; it's deleted when your session ends; friends never see where you are, and aren't told when you turn this off.
 
+On any other device signed in to the same account the switch is off, with a line saying that it's on on another one.
+
 Flipping the switch is what asks for the system's location permission, after the text above has been read. No permission, no switch. Precise location turned off, or the permission taken away later, shows as one line under the switch with a button to the system's settings.
 
 Location per drink is a separate setting. Neither one turns on the other.
@@ -86,19 +94,20 @@ Location per drink is a separate setting. Neither one turns on the other.
 ### 3.2 While a session runs
 
 - The app sends its square when the session starts, when the app comes to the front, and every 5 minutes while it stays on screen. Never more often than that.
-- Home shows one slim line under the live card: "Nearby friends is on", with **Turn off**. One tap, no question. It's a control and a reminder in one, so nobody has this on without knowing.
+- Home shows one slim line under the live card: "Nearby friends is on · 4 friends", with **Turn off**. One tap, no question. It's a control and a reminder in one, so nobody has this on without knowing, and an added friend shows in the count. The line is there only when squares are really being sent: permission given, somebody picked, session not private.
+- A session with no drink for 3 hours stops taking part until the next one. A session somebody forgot to end shouldn't match over breakfast.
 - Nothing is added to the drink-logging screen. Logging comes first.
-- Nothing is queued offline. A square that couldn't be sent is dropped, because a late one would be wrong.
+- Nothing is queued offline. A square that couldn't be sent is dropped, because a late one would be wrong. Turning off is the exception: the phone stops at once and tells the server when it can.
 
 ### 3.3 A match
 
 Both people get it at the same moment:
 
 - **App open:** a card on Home, in the place and the look of the session invite card, and the in-app banner over any other screen.
-- **App closed:** a push. It has its own switch in Settings > Notifications.
+- **App closed:** a push, which has its own switch in Settings > Notifications. It names nobody, because a lock screen is read by whoever is beside you. Tapping it opens Home, where the card is.
 
-> **Kuba might be nearby**
-> You both have a session running. Start a shared one?
+> **A friend might be nearby**
+> You both have a session running. Open Kiroku to see who.
 
 The card has a round "Not now" and **Join**. Join opens a screen that says what a shared session means (you'll see each other's drinks) with the real buttons at the bottom:
 
@@ -107,14 +116,17 @@ The card has a round "Not now" and **Join**. Join opens a screen that says what 
 | Neither is in a shared session, or you are and may invite | **Invite Kuba**   | An ordinary friend invite to your session. Kuba gets the usual invite and the usual join screen, with "move my drinks" or "keep them". |
 | Kuba is in a shared session, and you aren't              | **Ask to join**   | Kuba's card changes to "Tomas would like to join". **Let Tomas in** sends the ordinary invite.                                    |
 | Each is in a different shared session                    | none              | No match is made. Neither could join without leaving people behind.                                                                |
+| One is in a shared session but may not invite people to it | none            | No match is made. There would be nothing to press.                                                                                  |
 | Both are already in the same one                         | none              | No match is made.                                                                                                                   |
 
 Under the main button: **Not now**, and a quieter **Stop matching with Kuba**, which turns that friend off.
 
-- A card goes away after an hour, when you answer it, when either session ends, or when an invite from that friend arrives (the invite takes its place).
+- A card goes away after an hour, when you answer it, when your own session ends, or when an invite from that friend arrives (the invite takes its place).
+- It doesn't go away because of anything the other person does. If they end their session, the card stays for its hour and its screen says that the session is over. Otherwise somebody could look for you, find you, end their session and leave you none the wiser.
 - "Not now" isn't sent to anybody. Neither is not answering.
-- One pair is told once. They hear about each other again only when one of them starts a new session.
-- At most one push in 30 minutes, whoever it's about. The rest wait on Home.
+- One pair is told once. They hear about each other again only when both have ended the sessions they had.
+- Every match sends its push, and a newer one replaces the older on the phone. Within 30 minutes of the last it comes without a sound, so a party isn't ten alarms.
+- A push that can't be delivered within the hour isn't delivered at all.
 
 ### 3.4 Per friend
 
@@ -152,22 +164,29 @@ type Preferences = {
   nearby_friends?: Record<UserID, true>;
   /** Push switch. Absent means on, like the others. */
   push_friend_nearby_enabled?: boolean;
+  /** The one device it's on for. Set with `nearby_enabled: true`. */
+  nearby_device?: string;
 };
 ```
 
-`POST /v1/nearby/settings` with `{enabled?: boolean, friends?: Record<UserID, boolean>}`. Answers with a `preferences` merge. Ids that aren't friends are skipped. `enabled: false` also deletes the caller's square. Switching a friend off, or everything off, removes the caller's own cards.
+Every nearby request carries `deviceId`, a random id the app makes once per install and keeps to itself.
+
+`POST /v1/nearby/settings` with `{deviceId, enabled?: boolean, friends?: Record<UserID, boolean>}`. Answers with a `preferences` merge. Ids that aren't friends are skipped. `enabled: false` also deletes the caller's square. Switching a friend off, or everything off, removes the caller's own cards.
+
+- `enabled: true` ties it to `deviceId`, taking it from any other device and deleting the square that one left.
+- Turning things off works from any device. Turning a friend on works only from the tied one; anywhere else it's 403 `other_device`.
 
 ### 4.3 Sending a square
 
-`POST /v1/nearby/ping` with `{sessionId, cell: {z: 15, x, y}}`. The answer always sets the caller's whole `nearbyMatches` (§4.4), so every ping also repairs a client that missed something.
+`POST /v1/nearby/ping` with `{deviceId, sessionId, cell: {z: 15, x, y}}`. The answer always sets the caller's whole `nearbyMatches` (§4.4), so every ping also repairs a client that missed something.
 
-Refused with 403 `nearby_off` when the caller hasn't turned it on, 409 `session_not_live` when the session isn't theirs, isn't running or is private, and 403 `nearby_unavailable` when the server's kill switch is set (`config/feature_flags/NEARBY_FRIENDS` is `false`). Everything else that stops a match answers exactly like "nobody is near".
+Refused with 403 `nearby_off` when the caller hasn't turned it on or sends from another device, 409 `session_not_live` when the session isn't theirs, isn't running or is private, and 403 `nearby_unavailable` when the server's kill switch is set (`config/feature_flags/NEARBY_FRIENDS` is `false`). A refused ping also deletes the square stored before it, unless it came from another device. Everything else that stops a match answers exactly like "nobody is near".
 
 The server then:
 
 1. Applies the limits in §5.2 and stores the square, replacing the last one.
 2. Reads the squares of the friends the caller picked. Only those, by id: there is no way to look people up by place.
-3. For each one that touches and is at most 30 minutes old, checks: friends both ways, picked both ways, turned on both ways, no block, no ban, no "hide my data" either way, both sessions live and not private, not in the same shared session nor in two different ones, not matched already.
+3. For each one that touches and is at most 30 minutes old, checks: friends both ways, picked both ways, turned on both ways, no block, no ban, no "hide my data" either way, both sessions live and not private, somebody able to invite (§3.3), not told about each other already.
 4. Creates the match in a transaction, so two pings at once make one match and one notice.
 5. Tells the other person: a live update, then a push. The caller has the answer already.
 
@@ -186,16 +205,20 @@ type NearbyMatches = Record<
     action: 'invite' | 'ask';
     /** They asked to join your session */
     asked_by_friend?: true;
-    /** You asked to join theirs */
+    /** You asked to join theirs. Set whether or not the ask reached them. */
     asked_by_me?: true;
+    /** Their session is over, so there's nothing left to join */
+    ended?: true;
   }
 >;
 ```
 
-- `GET /v1/nearby/matches` answers with a `set` of the whole key. The app reads it when it comes to the front during a live session with this turned on.
+- The app keeps this in memory only. It's dropped at launch, at sign-out and when the session ends, and read again.
+- `GET /v1/nearby/matches?deviceId=` answers with a `set` of the whole key, empty for any other device. The app reads it when it comes to the front during a live session with this turned on.
 - `POST /v1/nearby/dismiss` with `{friendId}`: takes the caller's card away and nothing else.
 - `POST /v1/nearby/ask` with `{friendId}`: for `action: "ask"`. Marks the match and notifies the friend, once. The answer is the same whether or not the friend can still be asked.
 - `POST /v1/nearby/clear`: deletes the caller's square and their own cards. Sent on sign-out and when the system permission is gone.
+- None of these go through the app's stored request queue, except turning things off.
 - Inviting uses the existing invite route. Nothing in `nearbyMatches` is needed to send it, and it gives no right to anything.
 
 ### 4.5 What the server stores
@@ -205,14 +228,17 @@ Everything under one root, closed to clients in the database rules:
 ```
 nearby/pings/<uid>            {z, x, y, at, session_id}
 nearby/matches/<pair>         {at, expires_at, users, sessions, per-person state}
-nearby/quota/<uid>            {since, jumps, last_push_at}        no location in it
+nearby/quota/<uid>            {since, moves, jumps, last_push_at}        no location in it
 ```
 
-- **Deleted when the session ends**, whichever way it ends: ended, discarded, replaced by a new one, left, removed from, closed by the host, closed automatically, deleted account. A job every 15 minutes removes anything a crash left behind, any square past 30 minutes, and any match whose sessions aren't both live.
+- **The square is deleted when the session ends**, whichever way it ends: ended, discarded, replaced by a new one, left, removed from, closed by the host, closed automatically, deleted account. A job every 15 minutes removes anything a crash left behind, and any square past 30 minutes.
+- **A match** holds no square. After its hour, or once one of the two sessions is over and the other person's card has run out, all that's left of it is a mark that these two have been told, with no time and no place. The mark goes when both sessions are over.
+- **The quota outlives the session on purpose**, or ending and starting again would reset it. It holds counts, not places, and goes after 12 hours.
 - **Not in the daily backup.** The backup copies the whole database, so `nearby` is taken out of the copy before it's packed and uploaded.
 - **Not in the update log.** Live updates are normally stored so a phone can catch up later. These are sent without being stored; the app asks for the current list instead.
 - **Not in the notification list's records** (L11).
-- **Not in logs.** The server doesn't log request bodies. The app logs its requests, so the ping is excluded there by name, as the realtime sign-in already is.
+- **Not in logs.** The server doesn't log request bodies. The app logs what it sends in two places (the API layer and the logging middleware), so the nearby requests are excluded from both by name, as the realtime sign-in already is.
+- **Not left at Apple's or Google's push service.** The push expires with the card, and says neither who nor where.
 
 ---
 
@@ -224,30 +250,32 @@ Who could misuse this, and what stops them. The first group is the one that matt
 
 | Threat                                                                 | Answer                                                                                                                                                                                                                                                     | What's left                                                                                                                                                             |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Stalking by a friend or an ex**                                      | Off by default, friend by friend, both ways. Never automatic for new friends. No map, no distance, no history. Only while your own session runs. Whoever learns that you're near is shown to you at the same moment.                                         | A friend you picked can learn that you're out within a kilometre or two.                                                                                                |
-| **A friend you no longer want near you**                               | Their switch, "Stop matching" on the card, "Hide my data", unfriend and block all end it at once and silently.                                                                                                                                             | They may already have a card, which runs out within the hour.                                                                                                            |
-| **Someone else turns it on, on your phone**                            | Home says it's on during every session, with Turn off beside it. The system shows its own location indicator.                                                                                                                                              | Someone with your unlocked phone can already read your diary.                                                                                                            |
+| **Stalking by a friend or an ex** | Off by default, friend by friend, both ways. Never automatic for new friends. No map, no distance, no history. Only while your own session runs. Whoever learns that you're near is shown to you, and can't take it back. | A friend you picked can learn that you're out and roughly which part of town, once a night. Night after night, that adds up to a pattern. The answer is the friend's switch. |
+| **A friend you no longer want near you** | Their switch, "Stop matching" on the card, "Hide my data", unfriend and block all end it at once and silently. | They may already have a card, which runs out within the hour. |
+| **A partner with your account or your phone** | It's tied to one device (§2.5), so a second device on your account can't turn it on for your phone, add a friend to it or read the notices. Home says that it's on, and for how many friends, during every session. The push names nobody. | Somebody holding your unlocked phone can turn it on there. The line on Home is what gives it away. They can also already read your diary. |
 | **Pressure to turn it on**                                             | Kiroku never shows whether a friend has it on, never suggests asking them, and never says why there's no match.                                                                                                                                             | Pressure outside the app.                                                                                                                                                |
-| **Reading a place out of the notice**                                  | It says "might be nearby" and nothing else. Same words at 50 m and at 1.5 km. Once per pair of sessions, so no string of notices to follow. The card ends on its own clock, not when you leave.                                                              | "Near me, in the last half hour" is what the feature is. A friend at home learns you're in their part of town.                                                           |
-| **Faking a location to search for someone**                            | Limits on jumping around (§5.2), one notice per pair of sessions, and the person searched for is notified too, so a search shows. A fix that Android marks as fake isn't sent; the limits are the real protection, because that check is easy to get around. | A picked friend with a changed app gets a few guesses a night, each 2 km wide, and only succeeds by announcing themselves.                                                |
-| **Learning who switched them off**                                     | Every reason for "no match" gives the same answer. An ask to someone who switched off looks unanswered.                                                                                                                                                    | None known.                                                                                                                                                              |
+| **Reading a place out of the notice** | It says "might be nearby" and nothing else. Same words at 50 m and at 2 km. Once until both sessions are over, so no string of notices to follow. The card ends on its own clock, not when you leave. | "Near me, in the last half hour" is what the feature is. A friend at home learns you're in their part of town. |
+| **Faking a location to search for someone** | A budget of moves and jumps (§5.2), one notice until both sessions are over, and the person searched for is always notified. A fix that Android marks as fake isn't sent; the budget is the real protection, because that check is easy to get around. | A picked friend with a changed app can try up to about 45 km² in a night, and a hit after a careful approach narrows you down to a strip of about 800 m by 2.5 km. It costs them a notice with their name on your phone. |
+| **Learning who switched them off** | Every reason for "no match" gives the same answer. An ask to someone who switched off looks unanswered. | Somebody who knows from elsewhere that you're close, and that you both used this last week, can guess. |
 | **Getting into a session uninvited**                                   | A match gives no access. The way in is the existing invite with its own checks.                                                                                                                                                                             | None beyond invites today.                                                                                                                                               |
-| **Our own database or a backup leaking**                               | One square per person with a running session, half an hour old at most. No coordinates, no history, nothing in backups or logs.                                                                                                                             | Whoever reads the live database sees squares about 800 m wide for people out right now.                                                                                  |
+| **Our own database or a backup leaking** | One square per person with a running session, half an hour old at most. No coordinates, no history, nothing in backups or logs. | Whoever reads the live database sees squares about 800 m wide for people out right now, and which friends are near each other. |
 | **Reading it as "go and drink"**                                       | Only people already in a session. Plain words. No streaks, counts or repeated notices.                                                                                                                                                                      | A reviewer at a store may still ask. The answer is in §7.                                                                                                                 |
 
 ### 5.2 Limits, all on the server
 
-| What                                                              | Limit                                                                  |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Moving to a different square                                      | once in 4 minutes. An earlier move is ignored and the old square stays |
-| A jump (further than one square, or a session's first square)     | 6 in 12 hours. After that nothing is stored until the window passes    |
-| Notices per pair                                                  | one per pair of sessions                                               |
-| Pushes per person                                                 | one in 30 minutes                                                      |
-| Requests                                                          | 20 a minute for each person, across the nearby routes                  |
+| What | Limit |
+| --- | --- |
+| Moving to a different square | once in 10 minutes. An earlier move is ignored and the old square stays |
+| All moves, a session's first square included | 12 in 12 hours |
+| Jumps: a move further than a touching square, or a session's first square | 6 of those 12 |
+| Notices per pair | one until both sessions are over |
+| Requests | 20 a minute for each person, across the nearby routes |
 
-Moving to a touching square isn't a jump. Somebody sitting on the edge of two squares flips between them all evening, and that mustn't use up their limit. It also means a search one step at a time goes no faster than walking.
+Past the 12 or the 6, the stored square is deleted and no new one is taken until the window passes. The count belongs to the person, not to the session.
 
-Running into a limit answers like "nobody is near".
+Somebody sitting on the edge of two squares mustn't burn through this by flipping between them. The phone sees to that: it stays with the square it last sent until it's clearly (150 m) outside it.
+
+Running into a limit answers like "nobody is near". The cost is honest use at the extremes: a tram across the city with Kiroku open the whole way can use up the evening.
 
 ---
 
@@ -264,12 +292,12 @@ Everything uses what's there: `SessionInvitesCard` for the card, the join screen
 | Where                 | English                                                                                                          | Czech                                                                                                                 |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | Name                  | Nearby friends                                                                                                   | Přátelé poblíž                                                                                                        |
-| Card and push, title  | Kuba might be nearby                                                                                             | Kuba je možná poblízku                                                                                                |
+| Card, title | Kuba might be nearby | Kuba je možná poblízku |
 | Card, second line     | Start a shared session?                                                                                          | Spustit společnou relaci?                                                                                             |
-| Push, second line     | You both have a session running. Start a shared one?                                                             | Oběma vám běží relace. Spustit společnou?                                                                             |
-| Asked, title          | Tomas would like to join                                                                                         | Tomas se chce přidat                                                                                                  |
+| Push | A friend might be nearby / You both have a session running. Open Kiroku to see who. | Někdo z přátel je možná poblízku / Oběma vám běží relace. Kdo to je, uvidíte v Kiroku. |
+| Asked, title | Tomas would like to join | Tomas se chce přidat |
 | Buttons               | Join · Invite Kuba · Ask to join · Let Tomas in · Not now · Stop matching with Kuba                              | Připojit se · Pozvat · Požádat o připojení · Pustit dál · Teď ne · Přestat upozorňovat na Kubu                        |
-| Home line             | Nearby friends is on · Turn off                                                                                  | Přátelé poblíž jsou zapnutí · Vypnout                                                                                 |
+| Home line | Nearby friends is on · 4 friends · Turn off | Přátelé poblíž jsou zapnutí · 4 přátelé · Vypnout |
 
 The final wording goes through the glossary and copy rules in `contributingGuides/COPY_VOICE.md`. Czech avoids verbs and cases that need a person's gender or an inflected name where it can.
 
@@ -314,9 +342,14 @@ No new dependency and no new permission: `expo-location`, both Android location 
 6. **Accepting is an invite, so both say yes** (L9).
 7. **It leaves no trace in the notification list** (L11).
 8. **The line on Home during every session** (§3.2).
+9. **One device per account** (§2.5).
+10. **A notice stays for its hour even if the other person's session ends** (§3.3). It holds a name and no place. The alternative hides a search from the person searched for.
+11. **The push names nobody** (L8). Friendlier would be "Kuba might be nearby" on the lock screen.
 
 ## 10. Later
 
 - **Bluetooth as a second signal** for "at the same table", if people want it for that.
-- **An off switch for one evening** without losing the friends picked. Turning off keeps the list today.
+- **Off for one evening**, coming back by itself. Turning off keeps the friends picked, but it stays off.
+- **A reminder now and then** of who can match with you.
+- **A second notice when a friend comes much closer.** Today a pair told at 2 km isn't told again at the next table.
 - **Offering the shared session's name** in the card, once there's a reason to choose between several.
