@@ -16,7 +16,6 @@ declare -r GITHUB_ACTIONS=(
     "$ACTIONS_DIR/createOrUpdateStagingDeploy/createOrUpdateStagingDeploy.ts"
     "$ACTIONS_DIR/failureNotifier/failureNotifier.ts"
     "$ACTIONS_DIR/getDeployPullRequestList/getDeployPullRequestList.ts"
-    # "$ACTIONS_DIR/getPreviousVersion/getPreviousVersion.ts"
     # "$ACTIONS_DIR/getPullRequestDetails/getPullRequestDetails.ts"
     # "$ACTIONS_DIR/getReleaseBody/getReleaseBody.ts"
     "$ACTIONS_DIR/isStagingDeployLocked/isStagingDeployLocked.ts"
