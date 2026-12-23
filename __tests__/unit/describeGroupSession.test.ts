@@ -40,13 +40,13 @@ describe('describeGroupSession', () => {
       other_count: 2,
     });
     expect(host).toBe('Hosted by Kuba');
-    expect(detail).toBe(`Kuba, Terka and 2 more · ${SINCE}`);
+    expect(detail).toBe(`${SINCE} · Kuba, Terka and 2 more`);
   });
 
   it('counts somebody the user has unfriended since the last read', () => {
     expect(
       describeIt({member_ids: [KUBA, TERKA], other_count: 1}, [KUBA]).detail,
-    ).toBe(`Kuba and 2 more · ${SINCE}`);
+    ).toBe(`${SINCE} · Kuba and 2 more`);
   });
 
   it("names a host who isn't a friend: joining goes through them", () => {
@@ -55,21 +55,21 @@ describe('describeGroupSession', () => {
       member_ids: [ADAM, TERKA],
     });
     expect(host).toBe('Hosted by Adam');
-    expect(detail).toBe(`Adam, Terka · ${SINCE}`);
+    expect(detail).toBe(`${SINCE} · Adam, Terka`);
   });
 
   it('puts the user first when they are in it, and counts them once', () => {
     const inIt = {is_member: true, member_ids: [KUBA, TERKA]};
-    expect(describeIt(inIt).detail).toBe(`You, Kuba and 1 more · ${SINCE}`);
+    expect(describeIt(inIt).detail).toBe(`${SINCE} · You, Kuba and 1 more`);
     expect(describeIt({...inIt, member_ids: [KUBA, ME, TERKA]}).detail).toBe(
-      `You, Kuba and 1 more · ${SINCE}`,
+      `${SINCE} · You, Kuba and 1 more`,
     );
   });
 
   it('says when it is their own', () => {
     expect(
       describeIt({host_id: ME, is_member: true, member_ids: [ME]}),
-    ).toMatchObject({host: 'You host it', detail: `You · ${SINCE}`});
+    ).toMatchObject({host: 'You host it', detail: `${SINCE} · You`});
   });
 
   it('counts everybody when nobody can be named', () => {
@@ -79,7 +79,7 @@ describe('describeGroupSession', () => {
       other_count: 2,
     });
     expect(host).toBeUndefined();
-    expect(detail).toBe(`3 people · ${SINCE}`);
+    expect(detail).toBe(`${SINCE} · 3 people`);
   });
 
   it('uses the name the host typed, or the one every session has', () => {
