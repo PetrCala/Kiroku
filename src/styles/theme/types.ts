@@ -53,7 +53,6 @@ type ThemeColors = {
   shadow: Color;
   componentBG: Color;
   hoverComponentBG: Color;
-  sidebar: Color;
   heading: Color;
   textLight: Color;
   textDark: Color;

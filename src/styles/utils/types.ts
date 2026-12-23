@@ -44,7 +44,6 @@ type AvatarStyle = {
 };
 
 type ButtonStateName = ValueOf<typeof CONST.BUTTON_STATES>;
-type AvatarSize = {width: number};
 
 type SVGAvatarColorStyle = {backgroundColor: ColorValue; fill: ColorValue};
 type TextColorStyle = {color: string};
@@ -57,7 +56,6 @@ export type {
   AvatarSizeValue,
   AvatarStyle,
   ButtonStateName,
-  AvatarSize,
   TextColorStyle,
   SVGAvatarColorStyle,
 };
