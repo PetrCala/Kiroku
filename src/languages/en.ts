@@ -23,6 +23,11 @@ import type {
   SessionStartedAtParams,
   ForgotPasswordSuccessParams,
   FriendRequestsCountParams,
+  GroupFreeDaysParams,
+  GroupInviteLinkParams,
+  GroupNameParams,
+  GroupPeopleParams,
+  GroupPersonFreeDaysParams,
   InviteDisplayNameParams,
   InviteLinkParams,
   SessionInviteFromParams,
@@ -60,6 +65,19 @@ import type {
   VerifyEmailScreenEmailParmas,
   WeekOfParams,
 } from './params';
+
+/**
+ * What a group is called on screen, and nowhere else: a different name is a
+ * change of these forms (docs/groups.md, section 2). Code says "group".
+ */
+const GROUP_NOUN = {
+  /** In a sentence */
+  one: 'crew',
+  many: 'crews',
+  /** On a label, or first in a sentence */
+  One: 'Crew',
+  Many: 'Crews',
+};
 
 export default {
   common: {
@@ -662,6 +680,10 @@ export default {
     sessionInvites: {
       label: 'Session invites',
       description: 'When a friend invites you to a session.',
+    },
+    groupInvites: {
+      label: `${GROUP_NOUN.One} invites`,
+      description: `When a friend invites you to a ${GROUP_NOUN.one}.`,
     },
     blockedBySystem:
       'Notifications for Kiroku are turned off in your phone settings.',
@@ -1523,11 +1545,378 @@ export default {
         `Invited you to ${sessionName}`,
       sessionAutoClosed: ({sessionName}: SessionNameParams) =>
         `Your session ${sessionName} was still open, so we closed it.`,
+      groupInvite: ({groupName}: GroupNameParams) =>
+        `Invited you to ${groupName}`,
+      groupMemberJoined: ({groupName}: GroupNameParams) =>
+        `Joined ${groupName}`,
+      groupAdmin: ({groupName}: GroupNameParams) =>
+        `You're an admin of ${groupName} now.`,
+      groupOwner: ({groupName}: GroupNameParams) =>
+        `You're the owner of ${groupName} now.`,
     },
     empty: {
       title: 'Nothing here yet',
       message:
         'Friend requests, session invites and news from Kiroku will show up here.',
+    },
+  },
+  // Groups, shown to people as crews (docs/groups.md). The word itself comes
+  // from GROUP_NOUN, never spelled out here.
+  groups: {
+    // Shared by the screens.
+    screenTitle: GROUP_NOUN.One,
+    peopleCount: ({count}: EntryCountParams) =>
+      `${count} ${Str.pluralize('person', 'people', count)}`,
+    you: 'You',
+    someone: 'Someone',
+    tryAgain: 'Try again',
+    loading: 'Loading…',
+    goneTitle: `This ${GROUP_NOUN.one} isn't here any more`,
+    gone: "It may have been deleted, or you're no longer in it.",
+    couldNotLoadTitle: `Couldn't load this ${GROUP_NOUN.one}`,
+    offlineNoData: "You're offline. It shows up here once you're back.",
+    unavailableTitle: 'Not available yet',
+    unavailable: `${GROUP_NOUN.Many} aren't in Kiroku yet.`,
+    roles: {
+      owner: 'Owner',
+      admin: 'Admin',
+    },
+    // What went wrong, one line per kind of refusal.
+    error: {
+      notFound: "That isn't available any more.",
+      notAllowed: `Your role in the ${GROUP_NOUN.one} doesn't allow that.`,
+      full: `The ${GROUP_NOUN.one} is full.`,
+      tooManyGroups: `You can't be in any more ${GROUP_NOUN.many}. Leave one first.`,
+      notSharing: 'Compare your month to see everyone else.',
+      sessionNotLive: 'This session has ended.',
+      conflict: 'Something changed in the meantime. Try again.',
+      profanity: 'This name contains inappropriate language. Choose another.',
+      invalid: "That didn't work. Check it and try again.",
+      rateLimited: 'Too many tries. Wait a minute and try again.',
+      offline: "You're offline. Connect and try again.",
+      stillSaving: 'Your drinks are still saving. Try again in a moment.',
+      generic: 'Something went wrong. Try again.',
+    },
+    // The pictures to pick from, for screen readers.
+    icons: {
+      fox: 'Fox',
+      bear: 'Bear',
+      owl: 'Owl',
+      cat: 'Cat',
+      dog: 'Dog',
+      octopus: 'Octopus',
+      pizza: 'Pizza',
+      burger: 'Burger',
+      taco: 'Taco',
+      avocado: 'Avocado',
+      football: 'Football',
+      basketball: 'Basketball',
+      bike: 'Bike',
+      ski: 'Skis',
+      guitar: 'Guitar',
+      headphones: 'Headphones',
+      microphone: 'Microphone',
+      sun: 'Sun',
+      moon: 'Moon',
+      lightning: 'Lightning',
+      snowflake: 'Snowflake',
+      beer: 'Beer',
+      wine: 'Wine',
+      coffee: 'Coffee',
+    },
+    // On the Friends tab: the strip, or the line that offers to start one.
+    strip: {
+      heading: ({count}: EntryCountParams) => `${GROUP_NOUN.Many} · ${count}`,
+      listA11y: `Your ${GROUP_NOUN.many}`,
+      open: ({groupName}: GroupNameParams) => `Open ${groupName}`,
+      openWithSession: ({groupName}: GroupNameParams) =>
+        `Open ${groupName}, a session is on`,
+      new: 'New',
+      newA11y: `Start a new ${GROUP_NOUN.one}`,
+      question: 'Going out with the same people?',
+      start: `Start a ${GROUP_NOUN.one}`,
+    },
+    // Invites waiting for an answer, on the Friends tab.
+    invites: {
+      invitedYou: ({displayName}: InviteDisplayNameParams) =>
+        `${displayName} invited you`,
+      someoneInvitedYou: 'Someone invited you',
+      join: 'Join',
+      joinA11y: ({groupName}: GroupNameParams) => `Join ${groupName}`,
+      declineA11y: ({groupName}: GroupNameParams) =>
+        `Decline the invite to ${groupName}`,
+      more: ({count}: EntryCountParams) => `and ${count} more`,
+      moreA11y: 'Show all invites',
+      less: 'Show fewer',
+      declineFailed: "Couldn't decline the invite. Try again.",
+    },
+    // Making one, and changing its name and picture later.
+    create: {
+      title: `New ${GROUP_NOUN.one}`,
+      nameLabel: 'Name',
+      pictureLabel: 'Picture',
+      submit: 'Create',
+      couldNotCreate: `Couldn't create the ${GROUP_NOUN.one}. Try again.`,
+      nameError: {
+        empty: `Give the ${GROUP_NOUN.one} a name.`,
+        tooLong: ({count}: EntryCountParams) =>
+          `The name can have up to ${count} characters.`,
+        profanity: 'This name contains inappropriate language. Choose another.',
+      },
+    },
+    edit: {
+      title: 'Name and picture',
+      save: 'Save',
+      couldNotSave: "Couldn't save the change. Try again.",
+    },
+    page: {
+      membersA11y: ({count}: EntryCountParams) =>
+        `${count} ${Str.pluralize('person', 'people', count)}. Open the list`,
+      settingsA11y: `Settings of the ${GROUP_NOUN.one}`,
+      startSession: 'Start a session',
+      bringIn: `Bring the ${GROUP_NOUN.one} in`,
+      openYours: 'Open your session',
+      invite: 'Invite',
+      inviteA11y: `Invite people to the ${GROUP_NOUN.one}`,
+      onlyYou: "It's just you so far. Invite the people you go out with.",
+      nonFriends: ({count}: EntryCountParams) =>
+        `You're not friends with ${count} ${Str.pluralize('person', 'people', count)} here, so you don't see their sessions or their month`,
+      sessions: 'Sessions',
+      noSessions: 'No sessions yet',
+      noSessionsDetail:
+        'When you or one of your friends here logs a session, it shows up in this list.',
+      sessionsFailed: "Couldn't load the sessions.",
+    },
+    // A session that's on, on the page.
+    session: {
+      host: ({displayName}: InviteDisplayNameParams) =>
+        `Hosted by ${displayName}`,
+      yours: 'You host it',
+      people: ({names, otherCount}: GroupPeopleParams) =>
+        otherCount > 0
+          ? `${names.join(', ')} and ${otherCount} more`
+          : names.join(', '),
+      since: ({time}: SessionStartedAtParams) => `since ${time}`,
+      join: 'Join',
+      joinA11y: ({sessionName}: SessionNameParams) => `Join ${sessionName}`,
+      open: 'Open',
+      openA11y: ({sessionName}: SessionNameParams) => `Open ${sessionName}`,
+      couldNotJoin: "Couldn't open the session. Try again.",
+    },
+    // Comparing: the section on the page, and the month's own screen.
+    month: {
+      title: 'This month',
+      lastMonth: 'Last month',
+      freeDays: 'Alcohol-free days',
+      count: ({freeDays, days}: GroupFreeDaysParams) =>
+        `${freeDays} of ${days}`,
+      rowA11y: ({displayName, freeDays, days}: GroupPersonFreeDaysParams) =>
+        `${displayName}, ${freeDays} alcohol-free ${Str.pluralize('day', 'days', freeDays)} of ${days}`,
+      nothingLogged: 'Nothing logged',
+      usual: {
+        beer: 'Mostly beer',
+        wine: 'Mostly wine',
+        cocktail: 'Mostly cocktails',
+        shot: 'Mostly shots',
+      },
+      ownBefore: ({count}: EntryCountParams) =>
+        `By this day last month: ${count}`,
+      seeEveryone: 'See everyone',
+      onlyYou:
+        'Nobody else here compares yet. Friends who do will show up below you.',
+      drinks: `What the ${GROUP_NOUN.one} drinks`,
+      drink: {
+        beer: ({count}: EntryCountParams) => `Beer ${count}`,
+        wine: ({count}: EntryCountParams) => `Wine ${count}`,
+        cocktail: ({count}: EntryCountParams) => `Cocktails ${count}`,
+        shot: ({count}: EntryCountParams) => `Shots ${count}`,
+      },
+      drinkA11y: {
+        beer: ({count}: EntryCountParams) =>
+          `Mostly beer: ${count} ${Str.pluralize('person', 'people', count)}`,
+        wine: ({count}: EntryCountParams) =>
+          `Mostly wine: ${count} ${Str.pluralize('person', 'people', count)}`,
+        cocktail: ({count}: EntryCountParams) =>
+          `Mostly cocktails: ${count} ${Str.pluralize('person', 'people', count)}`,
+        shot: ({count}: EntryCountParams) =>
+          `Mostly shots: ${count} ${Str.pluralize('person', 'people', count)}`,
+      },
+      note: "Days with nothing logged. Private sessions aren't counted.",
+      noDaysYet: 'The month starts counting tomorrow.',
+      failed: "Couldn't load the month.",
+      offline: "You're offline. The month shows up here once you're back.",
+      // Asking first. Nothing is shown before "Compare my month".
+      offer: {
+        title: "How's everyone's month?",
+        text: `Compare alcohol-free days and everyone's usual drink with your friends in the ${GROUP_NOUN.one}.`,
+        terms:
+          'Friends here who compare, now or later, will see how many alcohol-free days you had this month and last, and what you drink most. Never how much, or where.',
+        accept: 'Compare my month',
+      },
+      stop: 'Stop comparing',
+      couldNotStart: "Couldn't start comparing. Try again.",
+      couldNotStop: "Couldn't stop comparing. Try again.",
+      hiddenFromAll:
+        "You hide your data from all friends, so you're not in the comparison.",
+      openPrivacy: 'Open privacy settings',
+    },
+    members: {
+      title: 'People',
+      addFriend: 'Add friend',
+      addFriendA11y: ({displayName}: InviteDisplayNameParams) =>
+        `Add ${displayName} as a friend`,
+      requestSent: 'Request sent',
+      acceptRequest: 'Accept request',
+      optionsA11y: ({displayName}: InviteDisplayNameParams) =>
+        `Options for ${displayName}`,
+      block: 'Block',
+      report: 'Report',
+      makeAdmin: 'Make admin',
+      makeAdminTitle: ({displayName}: InviteDisplayNameParams) =>
+        `Make ${displayName} an admin?`,
+      makeAdminPrompt: `Admins can invite people, remove members, reset the link and change the ${GROUP_NOUN.one}'s name and picture.`,
+      unmakeAdmin: 'Remove as admin',
+      remove: `Remove from the ${GROUP_NOUN.one}`,
+      removeTitle: ({displayName}: InviteDisplayNameParams) =>
+        `Remove ${displayName}?`,
+      removePrompt:
+        "They aren't told. The link won't let them back in, only an invite from an admin will.",
+      removeConfirm: 'Remove',
+      couldNotRemove: "Couldn't remove them. Try again.",
+      couldNotChangeRole: "Couldn't change the role. Try again.",
+      invited: ({count}: EntryCountParams) => `Invited · ${count}`,
+      invitedBy: ({displayName}: InviteDisplayNameParams) =>
+        `Invited by ${displayName}`,
+      invitedByYou: 'Invited by you',
+      takeBack: 'Take back',
+      takeBackA11y: ({displayName}: InviteDisplayNameParams) =>
+        `Take back the invite to ${displayName}`,
+      couldNotTakeBack: "Couldn't take the invite back. Try again.",
+    },
+    // The QR code and the link.
+    invite: {
+      title: 'Invite',
+      scanToJoin: 'Scan to join',
+      qrCodeLabel: `QR code with the link to this ${GROUP_NOUN.one}`,
+      explain:
+        'Friends scan it with their phone camera, or open the link. It works until somebody resets it.',
+      shareLink: 'Share link',
+      shareMessage: ({groupName, link}: GroupInviteLinkParams) =>
+        `Join ${groupName} on Kiroku: ${link}`,
+      copyLink: 'Copy link',
+      linkCopied: 'Link copied',
+      pickFriends: 'Pick friends',
+      done: 'Done',
+      couldNotLoad: "Couldn't load the link.",
+      offline: "You're offline. The link shows up here once you're back.",
+      onlyAdmins: `Only admins can invite people to this ${GROUP_NOUN.one}.`,
+    },
+    inviteFriends: {
+      title: 'Invite friends',
+      // Where a friend stands, beside their name.
+      inGroup: `In the ${GROUP_NOUN.one}`,
+      invited: 'Invited',
+      alreadyInvited: 'Already invited',
+      // One answer for every refusal, so it never says why.
+      unable: "Can't be invited",
+      roomLeft: ({count}: EntryCountParams) =>
+        `The ${GROUP_NOUN.one} has room for ${count} more.`,
+      full: `The ${GROUP_NOUN.one} is full.`,
+      couldNotSend: "Couldn't send the invites. Try again.",
+    },
+    // One screen for the link and for an invite.
+    join: {
+      title: ({groupName}: GroupNameParams) => `Join ${groupName}?`,
+      friendsInIt: ({names, otherCount}: GroupPeopleParams) => {
+        if (otherCount > 0) {
+          return `${names.join(', ')} and ${otherCount} other ${Str.pluralize('friend', 'friends', otherCount)} of yours are in it.`;
+        }
+        return names.length > 1
+          ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)} are in it.`
+          : `${names.join('')} is in it.`;
+      },
+      whatOthersSee: `Everyone in the ${GROUP_NOUN.one} will see your name and photo. Your sessions stay with your friends.`,
+      join: 'Join',
+      notNow: 'Not now',
+      signInToJoin: 'Sign in to join',
+      signInHint:
+        "Sign in or create an account and we'll bring you right back here.",
+      goneTitle: "This link doesn't work any more",
+      gone: "This link doesn't work any more. Ask for a new one.",
+      inviteGoneTitle: 'This invite is closed',
+      inviteGone: 'You may have answered it already, or it was taken back.',
+      fullTitle: `This ${GROUP_NOUN.one} is full`,
+      full: 'Somebody has to leave before you can join.',
+      couldNotLoad: "Couldn't load the invite.",
+      couldNotJoin: "Couldn't join. Try again.",
+    },
+    settings: {
+      title: 'Settings',
+      nameAndPicture: 'Name and picture',
+      membersCanInvite: 'Everyone can invite',
+      membersCanInviteDescription:
+        'When this is off, only admins can invite people. Turning it off also resets the link, since the old one has been shared around.',
+      resetLink: 'Reset the link',
+      resetTitle: 'Reset the link?',
+      resetPrompt: `The current link and QR code stop working. Everyone already in the ${GROUP_NOUN.one} stays.`,
+      resetConfirm: 'Reset',
+      resetDone: 'The old link no longer works',
+      couldNotReset: "Couldn't reset the link. Try again.",
+      compare: 'Compare my month',
+      compareDescription:
+        'Friends here who compare too see your alcohol-free days and your usual drink.',
+      handOver: `Hand over the ${GROUP_NOUN.one}`,
+      report: `Report this ${GROUP_NOUN.one}`,
+      leave: `Leave the ${GROUP_NOUN.one}`,
+      leaveTitle: ({groupName}: GroupNameParams) => `Leave ${groupName}?`,
+      leavePrompt:
+        "Nobody is told. You'll need an invite or the link to come back.",
+      leaveLastPrompt: `You're the last one here, so the ${GROUP_NOUN.one} ends when you leave. Your sessions stay.`,
+      leaveConfirm: 'Leave',
+      stay: 'Stay',
+      couldNotLeave: `Couldn't leave the ${GROUP_NOUN.one}. Try again.`,
+      delete: `Delete the ${GROUP_NOUN.one}`,
+      deleteTitle: ({groupName}: GroupNameParams) => `Delete ${groupName}?`,
+      deletePrompt:
+        "It ends for everyone, and the link and the invites stop working. Everyone's sessions stay.",
+      deleteConfirm: 'Delete',
+      couldNotDelete: `Couldn't delete the ${GROUP_NOUN.one}. Try again.`,
+    },
+    // The owner picks who takes over.
+    handOver: {
+      title: 'Who takes over?',
+      explain: "They become the owner, and you'll be an admin.",
+      explainLeaving: 'They become the owner once you leave.',
+      submit: 'Hand over',
+      submitAndLeave: 'Hand over and leave',
+      nobody: `There's nobody else in the ${GROUP_NOUN.one} yet.`,
+      couldNotHandOver: `Couldn't hand over the ${GROUP_NOUN.one}. Try again.`,
+    },
+    // Starting a session with the group, or bringing it into one that's on.
+    start: {
+      title: "Who's coming?",
+      note: `Everyone in the ${GROUP_NOUN.one} can see that it's on and join. Somebody who isn't your friend becomes one when they join.`,
+      privateSession: `Your session is private. The ${GROUP_NOUN.one} will still see that it's on.`,
+      privateByDefault: `Your new sessions are private. The ${GROUP_NOUN.one} will still see that this one is on.`,
+      noFriends: `None of your friends are in the ${GROUP_NOUN.one} yet.`,
+      select: ({displayName}: InviteDisplayNameParams) =>
+        `Invite ${displayName}`,
+      start: 'Start',
+      bringIn: `Bring the ${GROUP_NOUN.one} in`,
+      someNotInvited:
+        "The session is on the page, but the invites didn't go out. You can invite people from the session.",
+      notReachedTitle: "We couldn't reach the others",
+      notReached:
+        "Your session is on. The others don't know about it yet, but you can invite them from there.",
+      // The chips over the friend list when inviting to any shared session.
+      chipsA11y: `Your ${GROUP_NOUN.many}`,
+      chipA11y: ({groupName}: GroupNameParams) =>
+        `Pick everyone from ${groupName}`,
+    },
+    report: {
+      title: `Report this ${GROUP_NOUN.one}`,
+      prompt: `Why are you reporting this ${GROUP_NOUN.one}? Your report is private and goes to our moderation team.`,
+      successMessage: `Thanks for letting us know. Our moderation team will review this ${GROUP_NOUN.one}.`,
     },
   },
   homeScreen: {

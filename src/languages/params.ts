@@ -109,6 +109,33 @@ type FriendRequestsCountParams = {
   requestsCount: number;
 };
 
+type GroupNameParams = {
+  /** What the group calls itself */
+  groupName: string;
+};
+
+type GroupInviteLinkParams = {
+  groupName: string;
+  link: string;
+};
+
+/** The people somebody knows in a group or a session, and how many more. */
+type GroupPeopleParams = {
+  names: string[];
+  otherCount: number;
+};
+
+type GroupFreeDaysParams = {
+  /** Alcohol-free days */
+  freeDays: number;
+  /** Days of the month that are over */
+  days: number;
+};
+
+type GroupPersonFreeDaysParams = GroupFreeDaysParams & {
+  displayName: string;
+};
+
 type LastSessionSummaryParams = {
   when: string;
   units: string;
@@ -308,6 +335,11 @@ export type {
   SessionStartedAtParams,
   ForgotPasswordSuccessParams,
   FriendRequestsCountParams,
+  GroupFreeDaysParams,
+  GroupInviteLinkParams,
+  GroupNameParams,
+  GroupPeopleParams,
+  GroupPersonFreeDaysParams,
   InviteDisplayNameParams,
   InviteLinkParams,
   SessionInviteFromParams,
