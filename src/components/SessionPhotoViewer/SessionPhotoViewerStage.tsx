@@ -137,7 +137,7 @@ function ViewerPage({
             <View style={styles.sessionPhotoViewerLoading}>
               {hasFailed ? (
                 <Text
-                  style={styles.sessionPhotoViewerError}
+                  style={[styles.textOnPhoto, styles.textAlignCenter]}
                   testID="session-photo-viewer-failed">
                   {translate('sessionPhotos.error.load')}
                 </Text>
@@ -699,8 +699,10 @@ function SessionPhotoViewerStage({
       <Animated.View
         style={[styles.sessionPhotoViewerBackground, backgroundStyle]}
       />
+      {/* The header and the footer lie above the photo, which may be zoomed or
+          pulled over them. */}
       <Animated.View
-        style={[styles.sessionPhotoViewerChrome, chromeStyle]}
+        style={[styles.zIndex1, chromeStyle]}
         pointerEvents="box-none">
         {header}
       </Animated.View>
@@ -748,7 +750,7 @@ function SessionPhotoViewerStage({
         </View>
       </GestureDetector>
       <Animated.View
-        style={[styles.sessionPhotoViewerChrome, chromeStyle]}
+        style={[styles.zIndex1, chromeStyle]}
         pointerEvents="box-none">
         {footer}
       </Animated.View>

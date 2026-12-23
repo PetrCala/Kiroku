@@ -942,10 +942,6 @@ const staticStyles = (theme: ThemeColors) =>
       fontVariant: ['tabular-nums'],
     },
 
-    sessionSummaryColorMarker: {
-      borderRadius: variables.componentBorderRadiusNormal,
-    },
-
     // The units scale that closes the summary row, in place of a divider. Its
     // margin and height add up to what a divider with `pb2` takes.
     sessionUnitsScale: {
@@ -3209,12 +3205,6 @@ const staticStyles = (theme: ThemeColors) =>
       fontWeight: '600',
     },
 
-    dateSelectorActions: {
-      flexDirection: 'row',
-      columnGap: 8,
-      justifyContent: 'flex-end',
-    },
-
     dateSelectorButton: {
       minWidth: 96,
     },
@@ -3319,12 +3309,6 @@ const staticStyles = (theme: ThemeColors) =>
       justifyContent: 'center',
     },
 
-    sessionPhotoViewerCount: {
-      flex: 1,
-      textAlign: 'center',
-      color: theme.white,
-    },
-
     sessionPhotoViewerScale: {
       marginTop: 8,
       borderRadius: 3,
@@ -3337,21 +3321,11 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.black,
     },
 
-    // Above the photo, which may be zoomed or pulled over them.
-    sessionPhotoViewerChrome: {
-      zIndex: 1,
-    },
-
     sessionPhotoViewerLoading: {
       ...StyleSheet.absoluteFillObject,
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: 20,
-    },
-
-    sessionPhotoViewerError: {
-      color: theme.white,
-      textAlign: 'center',
     },
 
     // What `@components/Text` applies on top of a caller's style: the app font
@@ -3524,11 +3498,6 @@ const staticStyles = (theme: ThemeColors) =>
     statsFilterToolbarSkeletonRange: {
       flex: 1,
       height: 32,
-    },
-
-    statsFilterToolbarSkeletonChips: {
-      flexDirection: 'row',
-      columnGap: 8,
     },
 
     topTabBar: {
