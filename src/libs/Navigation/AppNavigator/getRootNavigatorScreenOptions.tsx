@@ -31,8 +31,6 @@ type ScreenOptions = {
   onboardingModalNavigator: GetOnboardingModalNavigatorOptions;
   sessionsCalendarNavigator: StackNavigationOptions;
   dayOverviewNavigator: StackNavigationOptions;
-  leftModalNavigator: StackNavigationOptions;
-  homeScreen: StackNavigationOptions;
   fullScreen: StackNavigationOptions;
   centralPaneNavigator: StackNavigationOptions;
   bottomTab: StackNavigationOptions;
@@ -183,41 +181,6 @@ const getRootNavigatorScreenOptions: GetRootNavigatorScreenOptions = (
     // drill-downs feel identical.
     sessionsCalendarNavigator: centerModalScreenOptions,
     dayOverviewNavigator: centerModalScreenOptions,
-    leftModalNavigator: {
-      ...commonScreenOptions,
-      cardStyleInterpolator: props =>
-        modalCardStyleInterpolator(isSmallScreenWidth, false, false, props),
-      presentation: getModalPresentationStyle(),
-      gestureDirection: 'horizontal-inverted',
-
-      // We want pop in LHP since there are some flows that would work weird otherwise
-      animationTypeForReplace: 'pop',
-      cardStyle: {
-        ...StyleUtils.getNavigationModalCardStyle(),
-
-        // This is necessary to cover translated sidebar with overlay.
-        width: isSmallScreenWidth ? '100%' : '200%',
-
-        // LHP should be displayed in place of the sidebar
-        left: isSmallScreenWidth ? 0 : -variables.sideBarWidth,
-      },
-    },
-    homeScreen: {
-      title: CONFIG.SITE_TITLE,
-      ...commonScreenOptions,
-      cardStyleInterpolator: (props: StackCardInterpolationProps) =>
-        modalCardStyleInterpolator(isSmallScreenWidth, false, false, props),
-
-      cardStyle: {
-        ...StyleUtils.getNavigationModalCardStyle(),
-        width: isSmallScreenWidth ? '100%' : variables.sideBarWidth,
-
-        // We need to shift the sidebar to not be covered by the StackNavigator so it can be clickable.
-        marginLeft: isSmallScreenWidth ? 0 : -variables.sideBarWidth,
-        ...(isSmallScreenWidth ? {} : themeStyles.borderRight),
-      },
-    },
-
     fullScreen: {
       ...commonScreenOptions,
       cardStyleInterpolator: (props: StackCardInterpolationProps) =>

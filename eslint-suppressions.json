@@ -257,7 +257,7 @@
   },
   "src/components/HeaderWithBackButton/index.tsx": {
     "react/jsx-no-leaked-render": {
-      "count": 8
+      "count": 5
     }
   },
   "src/components/Hoverable/ActiveHoverable.tsx": {
