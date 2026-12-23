@@ -3,23 +3,26 @@ import {AppState} from 'react-native';
 import CONST from '@src/CONST';
 import shouldReportActivity from './shouldReportActivity';
 
-let appState: AppStateStatus = CONST.APP_STATE.ACTIVE;
-
 /**
  * Listener that will only fire the callback when the user has become active.
  * @returns callback to unsubscribe
  */
 function addBecameActiveListener(callback: () => void): () => void {
+  // Each listener keeps its own. Shared, the first listener to hear that the
+  // app is active would record it before the next one had compared.
+  let previousAppState: AppStateStatus =
+    AppState.currentState ?? CONST.APP_STATE.ACTIVE;
+
   function appStateChangeCallback(state: AppStateStatus) {
     if (
       shouldReportActivity &&
-      (appState === CONST.APP_STATE.INACTIVE ||
-        appState === CONST.APP_STATE.BACKGROUND) &&
+      (previousAppState === CONST.APP_STATE.INACTIVE ||
+        previousAppState === CONST.APP_STATE.BACKGROUND) &&
       state === CONST.APP_STATE.ACTIVE
     ) {
       callback();
     }
-    appState = state;
+    previousAppState = state;
   }
   const appStateChangeSubscription = AppState.addEventListener(
     'change',
