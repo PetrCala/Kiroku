@@ -16,7 +16,7 @@ import CONST from '@src/CONST';
 import type {CalendarColors} from '@components/SessionsCalendar/types';
 import {defaultTheme} from './theme';
 import type {ThemeColors} from './theme/types';
-import colors, {shadows} from './theme/colors';
+import {shadows} from './theme/colors';
 import borders from './utils/borders';
 import cursor from './utils/cursor';
 import display from './utils/display';
@@ -2470,11 +2470,11 @@ const staticStyles = (theme: ThemeColors) =>
     googleSignInButton: {
       backgroundColor: theme.white,
       borderWidth: 1,
-      borderColor: colors.googleButtonBorder,
+      borderColor: theme.googleButtonBorder,
     },
 
     googleSignInButtonLabel: {
-      color: colors.googleButtonText,
+      color: theme.googleButtonText,
     },
 
     changeSignUpScreenLinkContainer: {
@@ -3172,7 +3172,7 @@ const staticStyles = (theme: ThemeColors) =>
     // Covers the screen and closes a modal when pressed. Without a colour of its
     // own it would let the touch through to what's under it.
     transparentOverlay: {
-      backgroundColor: colors.nearlyTransparent,
+      backgroundColor: theme.nearlyTransparent,
     },
 
     countBadge: {

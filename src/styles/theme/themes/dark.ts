@@ -72,6 +72,9 @@ const darkTheme = {
   iconMenuBack: colors.gray,
   confirmImageBG: colors.pink800,
   chartTrendLine: colors.yellow600,
+  nearlyTransparent: colors.nearlyTransparent,
+  googleButtonBorder: colors.googleButtonBorder,
+  googleButtonText: colors.googleButtonText,
   photoScrim: colors.productDark100,
   photoScaleEdge: colors.productDark900,
 

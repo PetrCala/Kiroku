@@ -79,6 +79,11 @@ type ThemeColors = {
   confirmImageBG: Color;
   /** The weekly trend line, darker than the bars under it. */
   chartTrendLine: Color;
+  /** Can't be seen, but a view with it catches touches. */
+  nearlyTransparent: Color;
+  /** Google's guidelines set these two for their button on white. */
+  googleButtonBorder: Color;
+  googleButtonText: Color;
 
   // Whatever lies on a photo. The same in both themes, because the photo
   // doesn't change with them. Text and icons on one are `white`.
