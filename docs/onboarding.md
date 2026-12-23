@@ -100,7 +100,7 @@ Settings > Preferences > Drinks and Units > **Your usual drinks**: the same pick
 - Someone with a saved pick sees it. Someone without one, but with sessions, sees the drinks they log most already picked, in order, so changing a serving doesn't need a pick from scratch.
 - "The drinks they log most" are the ones that make up 80% of the drinks they've logged, four at most.
 - Saving only a serving leaves the order alone (§4.1).
-- Saving writes what was changed on this screen and keeps the rest as stored by then, so it doesn't undo a pick made meanwhile on another phone.
+- Saving writes what was changed on this screen and keeps the rest as stored by then. So a changed serving doesn't undo a pick made meanwhile on another phone. Changed drinks do replace that pick: the last save wins.
 - A drink that's already picked when the screen opens shows its saved serving, or the app's default. The local pours (O6) apply only to a drink picked after that, so saving never changes a serving the person didn't see.
 - Unpicking everything and saving clears the pick.
 - Nothing points existing users to it.

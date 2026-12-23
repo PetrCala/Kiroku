@@ -167,6 +167,19 @@ export async function serveFirstRun(
   const writes: FakedWrite[] = [];
   const emptySuccess = {jsonCode: 200, onyxData: []};
 
+  // The page's routes go before the page does (`authedPage` in auth.ts), and the
+  // app can still send a write in between. The context's stay until it closes.
+  await page.context().route(
+    url => isApiHost(url) || isFirebaseProfileUpdate(url),
+    async route => {
+      if (route.request().method() === 'GET') {
+        await route.fallback();
+        return;
+      }
+      // Rejects for a write that was answered below just before.
+      await route.fulfill({json: emptySuccess}).catch(() => {});
+    },
+  );
   await page.route(isApiHost, async route => {
     const request = route.request();
     const {pathname} = new URL(request.url());
