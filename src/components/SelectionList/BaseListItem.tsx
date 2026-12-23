@@ -5,7 +5,6 @@ import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import OfflineWithFeedback from '@components/OfflineWithFeedback';
 import PressableWithFeedback from '@components/Pressable/PressableWithFeedback';
 import useHover from '@hooks/useHover';
-import {useMouseContext} from '@hooks/useMouseContext';
 import useSyncFocus from '@hooks/useSyncFocus';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -37,7 +36,6 @@ function BaseListItem<TItem extends ListItem>({
   const theme = useTheme();
   const styles = useThemeStyles();
   const {hovered, bind} = useHover();
-  const {isMouseDownOnInput, setMouseUp} = useMouseContext();
 
   const pressableRef = useRef<View | null>(null);
 
@@ -45,7 +43,6 @@ function BaseListItem<TItem extends ListItem>({
   useSyncFocus(pressableRef, !!isFocused, shouldSyncFocus);
   const handleMouseLeave = (e: React.MouseEvent<Element, MouseEvent>) => {
     e.stopPropagation();
-    setMouseUp();
   };
 
   const rightHandSideComponentRender = () => {
@@ -75,10 +72,6 @@ function BaseListItem<TItem extends ListItem>({
           onLongPressRow?.(item);
         }}
         onPress={e => {
-          if (isMouseDownOnInput) {
-            e?.stopPropagation(); // Preventing the click action
-            return;
-          }
           if (
             shouldPreventEnterKeySubmit &&
             e &&
