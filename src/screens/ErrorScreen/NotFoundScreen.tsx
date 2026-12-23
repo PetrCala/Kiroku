@@ -1,7 +1,6 @@
 import React from 'react';
 import {View} from 'react-native';
 import useThemeStyles from '@hooks/useThemeStyles';
-import useTheme from '@hooks/useTheme';
 import Navigation from '@libs/Navigation/Navigation';
 import ScreenWrapper from '@components/ScreenWrapper';
 import ROUTES from '@src/ROUTES';
@@ -11,7 +10,6 @@ import useLocalize from '@hooks/useLocalize';
 // eslint-disable-next-line rulesdir/no-negated-variables
 function NotFoundScreen() {
   const styles = useThemeStyles();
-  const theme = useTheme();
   const {translate} = useLocalize();
 
   return (
@@ -22,7 +20,7 @@ function NotFoundScreen() {
         title={translate('notFoundScreen.title')}
         onBackButtonPress={() => Navigation.goBack(ROUTES.HOME)}
       />
-      <View style={{backgroundColor: theme.appBG}} />
+      <View style={styles.appBG} />
       {/* TODO: only the header is shown. The body needs a design and copy. */}
     </ScreenWrapper>
   );

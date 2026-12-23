@@ -43,7 +43,7 @@ function JoinSessionEntry() {
       <Text
         style={[styles.textLabelSupporting, styles.flex1, {color: theme.icon}]}>
         {`${translate('friendListScreen.haveSessionCode')} `}
-        <Text style={[styles.textStrong, {color: theme.text}]}>
+        <Text style={[styles.textStrong, styles.textPlainColor]}>
           {translate('friendListScreen.joinWithCode')}
         </Text>
       </Text>

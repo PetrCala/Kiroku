@@ -1,7 +1,6 @@
 import React from 'react';
 import {View} from 'react-native';
 import Skeleton from '@components/Skeleton';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import variables from '@styles/variables';
 
@@ -25,13 +24,12 @@ const MONTH_SECTIONS = [0, 1];
  */
 function SessionsCalendarSkeleton() {
   const styles = useThemeStyles();
-  const theme = useTheme();
   const daySize = variables.sessionsCalendarDaySize;
   const dayRadius = variables.sessionsCalendarTileRadius;
 
   return (
     <View
-      style={[styles.flex1, {backgroundColor: theme.appBG}]}
+      style={[styles.flex1, styles.appBG]}
       testID="SessionsCalendarSkeleton">
       <View style={styles.sessionsCalendarDayNamesRow}>
         {DAY_COLUMNS.map(col => (

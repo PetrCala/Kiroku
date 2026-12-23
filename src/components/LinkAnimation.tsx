@@ -221,7 +221,7 @@ function LinkAnimation({
           duration={duration}
           easing="ease-in-out"
           useNativeDriver={useNativeDriver}
-          style={{position: 'absolute'}}
+          style={styles.pAbsolute}
           onAnimationEnd={mode === 'link' ? undefined : onLongestEnd}>
           <Icon
             src={providerIcon}
@@ -235,7 +235,7 @@ function LinkAnimation({
           duration={duration}
           easing="ease-in-out"
           useNativeDriver={useNativeDriver}
-          style={{position: 'absolute'}}>
+          style={styles.pAbsolute}>
           <Icon
             src={KirokuIcons.Profile}
             width={ICON_SIZE}
@@ -249,7 +249,7 @@ function LinkAnimation({
             duration={duration}
             easing="ease-out"
             useNativeDriver={useNativeDriver}
-            style={{position: 'absolute'}}
+            style={styles.pAbsolute}
             onAnimationEnd={onLongestEnd}>
             <Icon
               src={KirokuIcons.Checkmark}

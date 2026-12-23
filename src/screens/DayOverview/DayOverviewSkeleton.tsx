@@ -15,7 +15,7 @@ function DayOverviewSkeleton() {
 
   return (
     <View
-      style={[styles.flex1, styles.ph2, {backgroundColor: theme.appBG}]}
+      style={[styles.flex1, styles.ph2, styles.appBG]}
       testID="DayOverviewSkeleton">
       {DAY_SECTIONS.map(section => (
         <View key={`section-${section}`}>

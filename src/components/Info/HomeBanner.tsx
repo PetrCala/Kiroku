@@ -76,7 +76,7 @@ function HomeBanner({
               styles.textLabelSupporting,
               styles.textStrong,
               styles.mb1,
-              isActive && {color: theme.danger},
+              isActive && styles.textDanger,
             ]}
             numberOfLines={1}>
             {label}

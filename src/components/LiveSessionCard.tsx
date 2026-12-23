@@ -126,7 +126,7 @@ function LiveSessionCard() {
               style={[
                 styles.textLabelSupporting,
                 styles.textStrong,
-                {color: theme.danger},
+                styles.textDanger,
               ]}
               numberOfLines={1}>
               {translate('homeScreen.liveSessionCard.label')}
@@ -160,7 +160,7 @@ function LiveSessionCard() {
           </View>
         </View>
         <View style={[styles.flexRow, styles.alignItemsCenter, styles.ml2]}>
-          <Text style={[styles.textStrong, styles.mr1, {color: theme.danger}]}>
+          <Text style={[styles.textStrong, styles.mr1, styles.textDanger]}>
             {translate('homeScreen.liveSessionCard.open')}
           </Text>
           <Icon

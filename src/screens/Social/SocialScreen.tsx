@@ -46,12 +46,7 @@ function AddFriendsButton() {
         height={variables.iconSizeSmall}
         fill={theme.textOnBrand}
       />
-      <Text
-        style={[
-          styles.textNormal,
-          styles.textStrong,
-          {color: theme.textOnBrand},
-        ]}>
+      <Text style={[styles.textNormal, styles.textStrong, styles.textOnBrand]}>
         {translate('socialScreen.addFriends')}
       </Text>
     </PressableWithFeedback>

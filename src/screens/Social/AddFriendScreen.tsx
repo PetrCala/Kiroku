@@ -15,7 +15,6 @@ import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {getInviteErrorKind, normalizeInviteCode} from '@libs/FriendInviteUtils';
 import type {InviteErrorKind} from '@libs/FriendInviteUtils';
@@ -50,7 +49,6 @@ const REDEEM_ERROR_MESSAGES: Record<InviteErrorKind, TranslationPaths> = {
  */
 function AddFriendScreen({route}: AddFriendScreenProps) {
   const styles = useThemeStyles();
-  const theme = useTheme();
   const {translate} = useLocalize();
   const {auth} = useFirebase();
   const currentUserID = auth?.currentUser?.uid;
@@ -240,8 +238,7 @@ function AddFriendScreen({route}: AddFriendScreenProps) {
           </Text>
         ) : null}
         {redeemError ? (
-          <Text
-            style={[styles.textAlignCenter, styles.mt3, {color: theme.danger}]}>
+          <Text style={[styles.textAlignCenter, styles.mt3, styles.textDanger]}>
             {translate(REDEEM_ERROR_MESSAGES[redeemError])}
           </Text>
         ) : null}

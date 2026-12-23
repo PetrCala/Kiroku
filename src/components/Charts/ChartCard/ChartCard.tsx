@@ -1,7 +1,6 @@
 import type {ReactNode} from 'react';
 import {View} from 'react-native';
 import Text from '@components/Text';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 
 type ChartCardProps = {
@@ -18,18 +17,9 @@ type ChartCardProps = {
  */
 function ChartCard({title, subtitle, footer, children}: ChartCardProps) {
   const styles = useThemeStyles();
-  const theme = useTheme();
 
   return (
-    <View
-      style={[
-        styles.p4,
-        styles.mv2,
-        {
-          backgroundColor: theme.highlightBG,
-          borderRadius: 12,
-        },
-      ]}>
+    <View style={[styles.p4, styles.mv2, styles.br3, styles.highlightBG]}>
       <View style={styles.mb2}>
         <Text style={[styles.textLabelSupporting, styles.textStrong]}>
           {title}

@@ -195,7 +195,8 @@ function GoogleSignIn({
           styles.googleSignInButton,
           isUnavailable && styles.buttonOpacityDisabled,
           // Anchor the invisible GIS overlay and clip it to the button's radius.
-          {position: 'relative', overflow: 'hidden'},
+          styles.overflowHidden,
+          styles.pRelative,
         ]}>
         {/* Visual layer: clicks pass through to the GIS button beneath. */}
         <View

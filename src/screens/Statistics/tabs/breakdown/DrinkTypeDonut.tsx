@@ -248,7 +248,7 @@ function DrinkTypeDonut({
               style={[
                 styles.textSupporting,
                 styles.textAlignCenter,
-                {paddingHorizontal: 16},
+                styles.ph4,
               ]}>
               {translate('statistics.tabs.breakdown.donut.empty')}
             </Text>
