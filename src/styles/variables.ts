@@ -164,6 +164,8 @@ export default {
   drinkCardRowHeight: Math.max(60, getValueUsingPixelRatio(60, 70)),
   drinkCardCheckIconSize: 13,
   drinkCardChevronSize: 10,
+  // Holds the longest text of the two buttons under Home's first drinks.
+  firstDrinkOtherStartMinWidth: getValueUsingPixelRatio(155, 212),
   // Two narrow buttons with a size like "1000 ml" between them.
   drinkCardStepperMinWidth: getValueUsingPixelRatio(152, 164),
   sessionDrinksTabHeight: 50,

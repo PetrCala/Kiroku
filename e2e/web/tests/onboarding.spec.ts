@@ -84,6 +84,16 @@ test.describe('Onboarding', {tag: '@dev-build'}, () => {
     await expect(firstRun.usualDrinksScreen()).toBeVisible();
     expect(writesTo(USERNAME_PATH)).toHaveLength(1);
 
+    expect(await firstRun.drinkRowKeys()).toEqual([
+      'beer',
+      'small_beer',
+      'wine',
+      'strong_shot',
+      'weak_shot',
+      'cocktail',
+      'other',
+    ]);
+
     // Picked against the order of the rows, so that Home can only have the
     // order from the taps.
     await expect(firstRun.finishButton()).toHaveText('Skip');
@@ -96,8 +106,17 @@ test.describe('Onboarding', {tag: '@dev-build'}, () => {
 
     await expect(firstRun.drinkServing('beer')).toHaveText('500 ml · 5%');
     await firstRun.drinkServing('beer').click();
-    await firstRun.servingStep('size', 'less').click();
+    await firstRun.servingStep('beer', 'size', 'less').click();
     await expect(firstRun.drinkServing('beer')).toHaveText('400 ml · 5%');
+
+    // The row above stays open, so the tapped one stays under the thumb.
+    const servingTop = async () =>
+      (await firstRun.drinkServing('wine').boundingBox())?.y;
+    const topBefore = await servingTop();
+    await firstRun.drinkServing('wine').click();
+    await expect(firstRun.servingStep('wine', 'size', 'less')).toBeVisible();
+    await expect(firstRun.servingStep('beer', 'size', 'less')).toBeVisible();
+    expect(await servingTop()).toBe(topBefore);
 
     await firstRun.finishButton().click();
     await expect(firstRun.firstDrinks()).toBeVisible();
@@ -241,6 +260,50 @@ test.describe('Home before the first session', () => {
     await authedPage.goBack();
     await expect(home.liveSessionCard()).toBeVisible();
     await expect(firstRun.firstDrinks()).toBeHidden();
+  });
+
+  test('the two other ways to begin are buttons of one size', async ({
+    authedPage,
+  }) => {
+    const firstRun = new FirstRunPage(authedPage);
+    const session = new SessionPage(authedPage);
+    await serveFirstRun(authedPage, {
+      flags: FLAGS,
+      isOnboarded: true,
+      preferences: {usual_drinks: PICKED},
+    });
+    await new HomePage(authedPage).goto();
+    await expect(firstRun.firstDrinks()).toBeVisible();
+
+    const boxes = async () => {
+      const left = await firstRun.somethingElseButton().boundingBox();
+      const right = await firstRun.pastNightButton().boundingBox();
+      if (!left || !right) {
+        throw new Error('Home shows only one of the two buttons.');
+      }
+      return {left, right};
+    };
+
+    const wide = await boxes();
+    expect(wide.right.y).toBe(wide.left.y);
+    expect(wide.right.width).toBeCloseTo(wide.left.width, 0);
+    expect(wide.right.height).toBe(wide.left.height);
+    expect(wide.left.height).toBeGreaterThanOrEqual(44);
+
+    // Too narrow for both texts: one under the other, still equally wide.
+    await authedPage.setViewportSize({width: 320, height: 640});
+    await expect
+      .poll(async () => {
+        const {left, right} = await boxes();
+        return right.y - left.y;
+      })
+      .toBeGreaterThanOrEqual(44);
+    const narrow = await boxes();
+    expect(narrow.right.width).toBeCloseTo(narrow.left.width, 0);
+
+    await firstRun.somethingElseButton().click();
+    await expect(session.liveScreen()).toBeVisible();
+    await expect(session.drinkRows()).toHaveCount(0);
   });
 
   test('works offline', {tag: '@dev-build'}, async ({authedPage}) => {

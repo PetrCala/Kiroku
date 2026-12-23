@@ -84,15 +84,40 @@ jest.mock('@components/Pressable', () => {
   };
 });
 
+const mockScrollTo = jest.fn<void, [{y: number}]>();
+jest.mock('@components/ScrollView', () => {
+  const {useImperativeHandle} = require('react') as typeof React;
+  const {View} = require('react-native') as {
+    View: React.ComponentType<Record<string, unknown>>;
+  };
+  function MockScrollView({
+    ref,
+    onLayout,
+    children,
+  }: {
+    ref: React.Ref<{scrollTo: typeof mockScrollTo}>;
+    onLayout: () => void;
+    children: React.ReactNode;
+  }) {
+    useImperativeHandle(ref, () => ({scrollTo: mockScrollTo}));
+    return (
+      <View testID="scroll" onLayout={onLayout}>
+        {children}
+      </View>
+    );
+  }
+  return {__esModule: true, default: MockScrollView};
+});
+
 const ROW_PREFIX = 'usual-drink-';
-const IN_GENERAL_ORDER = [
+const IN_READING_ORDER = [
   'beer',
-  'strong_shot',
-  'wine',
-  'weak_shot',
-  'other',
-  'cocktail',
   'small_beer',
+  'wine',
+  'strong_shot',
+  'weak_shot',
+  'cocktail',
+  'other',
 ];
 
 /** Every pick the parent was left with, the latest last. */
@@ -134,13 +159,13 @@ const servingOf = (drinkKey: DrinkKey) =>
   screen.queryByTestId(`${ROW_PREFIX}serving-${drinkKey}`);
 
 describe('picking', () => {
-  it('lists every drink once, the most common first, as an empty checkbox', () => {
+  it('lists every drink once, like next to like, as an empty checkbox', () => {
     show();
 
     const rows = screen.getAllByRole('checkbox');
     expect(
       rows.map(({props}) => String(props.testID).replace(ROW_PREFIX, '')),
-    ).toEqual(IN_GENERAL_ORDER);
+    ).toEqual(IN_READING_ORDER);
     rows.forEach(checkbox => expect(checkbox).not.toBeChecked());
   });
 
@@ -158,7 +183,7 @@ describe('picking', () => {
       screen
         .getAllByRole('checkbox')
         .map(({props}) => String(props.testID).replace(ROW_PREFIX, '')),
-    ).toEqual(IN_GENERAL_ORDER);
+    ).toEqual(IN_READING_ORDER);
   });
 
   it('puts a drink that is picked again at the end', () => {
@@ -197,7 +222,7 @@ describe('the serving of a picked drink', () => {
     expect(servingOf('beer')).toBeNull();
   });
 
-  it('opens the steppers of one row at a time', () => {
+  it('opens and closes each row on its own', () => {
     show();
     tapRow('beer');
     tapRow('wine');
@@ -205,15 +230,43 @@ describe('the serving of a picked drink', () => {
 
     tapServing('beer');
     expect(servingOf('beer')).toBeExpanded();
-    expect(screen.getAllByTestId('usual-drink-size-value')).toHaveLength(1);
+    expect(servingOf('wine')).not.toBeExpanded();
 
+    // The one above stays open, so the row under the thumb stays put.
     tapServing('wine');
+    expect(servingOf('beer')).toBeExpanded();
+    expect(servingOf('wine')).toBeExpanded();
+    expect(screen.getAllByTestId('usual-drink-size-value')).toHaveLength(2);
+
+    tapServing('beer');
     expect(servingOf('beer')).not.toBeExpanded();
     expect(servingOf('wine')).toBeExpanded();
+
+    // Unpicking closes a drink's own row and no other.
+    tapServing('beer');
+    tapRow('wine');
+    expect(servingOf('beer')).toBeExpanded();
     expect(screen.getAllByTestId('usual-drink-size-value')).toHaveLength(1);
+  });
+
+  it('scrolls to the row just opened, not to open ones that it pushed down', () => {
+    const layOut = (testID: string, y: number, height: number) =>
+      fireEvent(screen.getByTestId(testID), 'layout', {
+        nativeEvent: {layout: {x: 0, y, width: 300, height}},
+      });
+    show();
+    layOut('scroll', 0, 400);
+    tapRow('beer');
+    tapRow('wine');
 
     tapServing('wine');
-    expect(screen.queryByTestId('usual-drink-size-value')).toBeNull();
+    layOut(`${ROW_PREFIX}card-wine`, 300, 200);
+    expect(mockScrollTo).toHaveBeenCalledTimes(1);
+
+    tapServing('beer');
+    layOut(`${ROW_PREFIX}card-beer`, 0, 200);
+    layOut(`${ROW_PREFIX}card-wine`, 440, 200);
+    expect(mockScrollTo).toHaveBeenCalledTimes(1);
   });
 
   it('steps through the sizes and strengths of that drink alone', () => {

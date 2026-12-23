@@ -1960,26 +1960,23 @@ const staticStyles = (theme: ThemeColors) =>
       minWidth: variables.drinkCardStepperMinWidth,
     },
 
-    // The two other ways to begin, under the first drinks on Home. They wrap
-    // when a long translation or large text doesn't fit on one line.
-    firstDrinkTextButtons: {
+    // The two other ways to begin, under the first drinks on Home: equally wide
+    // side by side, or one under the other where the texts don't fit.
+    firstDrinkOtherStarts: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      justifyContent: 'space-between',
-      marginTop: 8,
+      gap: 8,
+      marginTop: 16,
     },
 
-    firstDrinkTextButton: {
-      minHeight: 44,
-      justifyContent: 'center',
-      paddingHorizontal: 4,
+    firstDrinkOtherStart: {
+      flexGrow: 1,
+      flexBasis: 0,
+      minWidth: variables.firstDrinkOtherStartMinWidth,
     },
 
-    firstDrinkTextButtonText: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
-      fontSize: variables.fontSizeNormal,
-      lineHeight: variables.lineHeightXLarge,
-      color: theme.textSupporting,
+    firstDrinkOtherStartButton: {
+      minHeight: variables.componentSizeMedium,
     },
 
     // The sheet a logged drink opens: section labels and rows of choices

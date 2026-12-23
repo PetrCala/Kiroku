@@ -78,8 +78,8 @@ function UsualDrinksForm() {
       <UsualDrinksPicker
         pick={pick}
         onChange={setPick}
-        contentContainerStyle={[styles.ph4, styles.pt3, styles.pb5]}>
-        <View style={[styles.ph1, styles.mb4]}>
+        contentContainerStyle={[styles.ph5, styles.pt3, styles.pb5]}>
+        <View style={styles.mb4}>
           <Text style={[styles.textNormal, styles.colorMuted]}>
             {translate('usualDrinks.description')}
           </Text>
