@@ -28,9 +28,11 @@ type GroupFeedState = MergedFeed & {
 const NO_FRIENDS: UserID[] = [];
 
 /**
- * The sessions on a group's page, with the paging of Home's feed: the user's own
- * that aren't private, and those of the members who are their friends right now
- * (docs/groups.md, 4.3). A session the page shows as on isn't repeated.
+ * The sessions on a group's page, with the paging of Home's feed: those of the
+ * members who are the user's friends right now, and between them the user's own
+ * that aren't private (docs/groups.md, 4.3). It ends with a friend's oldest one,
+ * and is empty until a friend has one. A session the page shows as on isn't
+ * repeated.
  *
  * Reads the newest page on a visit, at most once a minute, like Home does.
  */
@@ -84,6 +86,7 @@ function useGroupFeed(groupID: GroupID): GroupFeedState {
     friendIDs,
     isEnabled: isReady,
     isListed,
+    isBoundByFriends: true,
   });
 
   useReadOnVisit({
