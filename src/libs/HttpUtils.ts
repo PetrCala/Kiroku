@@ -33,30 +33,59 @@ Onyx.connect({
 // All requests of one login share its signal: once aborted, that login has ended.
 let cancellationController = new AbortController();
 
-/** Direct requests that only bring the store up to date. */
+/** Requests that only bring the store up to date. */
 const CATCH_UP_COMMANDS: ReadonlySet<string> = new Set([
+  WRITE_COMMANDS.OPEN_APP,
   SIDE_EFFECT_REQUEST_COMMANDS.RECONNECT_APP,
   SIDE_EFFECT_REQUEST_COMMANDS.GET_MISSING_ONYX_MESSAGES,
 ]);
 
-/**
- * Whether a sign-out cuts the request off: queued writes, reads and catch-ups.
- *
- * Any other request has a caller waiting for the outcome, which would take the
- * abort for a failure: delete the account it was setting up, queue the new
- * username again, tell the user their photo didn't upload. Those run on, and
- * only what they bring for the store is dropped (see `kirokuXhr`). Account
- * deletion, sign-out's own calls and the public routes are among them.
- */
-function canCancelRequest(
-  command: string,
-  data: Record<string, unknown>,
-): boolean {
+/** Whether a sign-out aborts the request: reads and catch-ups. */
+function isAbortable(command: string, data: Record<string, unknown>): boolean {
   return (
-    !!data.canCancel ||
     data.apiRequestType === CONST.API_REQUEST_TYPE.READ ||
     CATCH_UP_COMMANDS.has(command)
   );
+}
+
+/**
+ * Whether the app lets go of the request at a sign-out, as if it was cancelled:
+ * what is abortable, and queued writes. A write that is on its way still
+ * reaches the server, since it may be a drink the user just logged, but nobody
+ * hears the answer.
+ *
+ * Any other request has a caller waiting for the outcome, which would take that
+ * for a failure: delete the account it was setting up, queue the new username
+ * again, tell the user their photo didn't upload. Those run on, and only what
+ * they bring for the store is dropped (see `kirokuXhr`). Account deletion,
+ * sign-out's own calls and the public routes are among them.
+ */
+function endsWithLogin(
+  command: string,
+  data: Record<string, unknown>,
+): boolean {
+  return !!data.canCancel || isAbortable(command, data);
+}
+
+/**
+ * `promise`, or a rejection as cancelled the moment the user signs out. What
+ * the promise comes to after that is ignored, a rejection included.
+ */
+function untilSignOut<T>(
+  promise: Promise<T>,
+  login: AbortSignal = cancellationController.signal,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const letGo = () => {
+      const error = new Error('The user signed out');
+      error.name = CONST.ERROR.REQUEST_CANCELLED;
+      reject(error);
+    };
+    login.addEventListener('abort', letGo);
+    promise
+      .then(resolve, reject)
+      .finally(() => login.removeEventListener('abort', letGo));
+  });
 }
 
 // A 401 from kiroku-api means the caller's Firebase ID token was
@@ -156,6 +185,9 @@ async function readFailureBody(
 /**
  * Send an HTTP request, and attempt to resolve the json response.
  * If there is a network error, we'll set the application offline.
+ *
+ * `login` is the signal of the login the request belongs to. It may have ended
+ * by the time the answer comes.
  */
 function processHTTPRequest(
   url: string,
@@ -164,6 +196,7 @@ function processHTTPRequest(
   signal?: AbortSignal,
   headers?: Record<string, string>,
   command?: string,
+  login?: AbortSignal,
 ): Promise<Response> {
   const startTime = Date.now();
   return fetch(url, {
@@ -227,7 +260,9 @@ function processHTTPRequest(
         // generic throw below so the failing request rolls back its optimistic
         // data like any other failure. The `Bearer` guard scopes this to
         // authenticated kiroku-api calls and ignores any unrelated legacy 401.
+        // After a sign-out it would end the next user's login.
         if (
+          !login?.aborted &&
           response.status === CONST.HTTP_STATUS.UNAUTHORIZED &&
           headers?.Authorization
         ) {
@@ -362,14 +397,16 @@ async function kirokuXhr(
   command: string,
   data: Record<string, unknown>,
   route: KirokuRoute,
+  login: AbortSignal,
 ): Promise<Response> {
-  // Taken before the wait for the token: a request still waiting for it when
-  // the user signs out belongs to the login that ended.
-  const {signal} = cancellationController;
-  const canCancel = canCancelRequest(command, data);
-
   const requiresAuth = route.requiresAuth !== false;
   const token = await getFirebaseIdToken();
+  // Signed out during the wait. What the app has let go of is not sent any
+  // more. A request that runs on is: its caller counts on it, and the token is
+  // that of the user it was made for, who was read before the wait.
+  if (login.aborted && endsWithLogin(command, data)) {
+    throw new Error('Not sent, the user signed out');
+  }
   if (!token && requiresAuth) {
     throw new HttpsError({
       message: CONST.ERROR.FAILED_TO_FETCH,
@@ -413,20 +450,25 @@ async function kirokuXhr(
     url,
     route.method,
     body,
-    canCancel ? signal : undefined,
+    isAbortable(command, data) ? login : undefined,
     headers,
     command,
+    login,
   );
-  if (!signal.aborted) {
+  if (!login.aborted) {
     return response;
   }
 
-  // The user has signed out since, so nothing of theirs may reach the store.
-  if (canCancel) {
-    const error = new Error('Signed out before the answer was read');
-    error.name = CONST.ERROR.REQUEST_CANCELLED;
-    throw error;
+  // The user has signed out since. An expired token must not be refreshed and
+  // the request replayed (`Reauthentication`): that would be with the token of
+  // whoever is signed in by now.
+  if (response.jsonCode === CONST.JSON_CODE.NOT_AUTHENTICATED) {
+    throw new HttpsError({
+      message: CONST.ERROR.FAILED_TO_FETCH,
+      title: 'Not authenticated',
+    });
   }
+  // And nothing of theirs may reach the store.
   const {onyxData, lastUpdateID, previousUpdateID, ...answer} = response;
   return answer;
 }
@@ -450,10 +492,14 @@ function xhr(
       }),
     );
   }
-  return kirokuXhr(command, data, kirokuRoute);
+  const login = cancellationController.signal;
+  const response = kirokuXhr(command, data, kirokuRoute, login);
+  return endsWithLogin(command, data)
+    ? untilSignOut(response, login)
+    : response;
 }
 
-/** Ends the login's requests. Only for a sign-out: see `canCancelRequest`. */
+/** Ends the login's requests. Only for a sign-out: see `endsWithLogin`. */
 function cancelPendingRequests() {
   cancellationController.abort();
 
@@ -465,6 +511,7 @@ function cancelPendingRequests() {
 export default {
   xhr,
   cancelPendingRequests,
+  untilSignOut,
 };
 
 export {buildKirokuBody};

@@ -1,5 +1,6 @@
 import {getKirokuRoute} from '@libs/API/kirokuRoutes';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
+import HttpUtils from '@libs/HttpUtils';
 import Log from '@libs/Log';
 import * as NetworkStore from '@libs/Network/NetworkStore';
 import NetworkConnection from '@libs/NetworkConnection';
@@ -84,7 +85,9 @@ const Reauthentication: Middleware = (
 
     const apiRequestType = request?.data?.apiRequestType;
 
-    return reauthenticate().then(
+    // Given up at a sign-out: the replay would go out with the token of whoever
+    // is signed in by the time the refresh is done.
+    return HttpUtils.untilSignOut(reauthenticate()).then(
       () => {
         // Queue writes and side-effect requests replay through the full chain
         // (which re-reads a fresh Firebase ID token in HttpUtils).
@@ -108,7 +111,10 @@ const Reauthentication: Middleware = (
       },
       // Not a `.catch` behind the replay: the replay's own refusal has to keep
       // its status, or the queue retries what the server rejected for good.
-      () => {
+      (error: Error) => {
+        if (error.name === CONST.ERROR.REQUEST_CANCELLED) {
+          throw error;
+        }
         throw new Error('Failed to reauthenticate');
       },
     );

@@ -6,12 +6,15 @@
  * An answer that arrives after a sign-out must not reach the store: it was
  * just cleared, and what lands there now shows up under the next account. A
  * late update id alone is enough to make the app think it missed updates.
+ * Reads are aborted. A write that is on its way runs on, or the user would lose
+ * what they just logged, but its answer is ignored.
  *
  * Runs the real sign-out cleanup, API layer, request queue, middlewares and
  * Onyx. Only `fetch` is the test's own.
  */
 import Onyx from 'react-native-onyx';
 import type {OnyxKey, OnyxUpdate} from 'react-native-onyx';
+import type {Auth} from 'firebase/auth';
 import * as API from '@libs/API';
 import {
   READ_COMMANDS,
@@ -21,6 +24,7 @@ import {
 import Log from '@libs/Log';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as Session from '@userActions/Session';
+import * as SessionDelete from '@userActions/SessionDelete';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 
@@ -31,13 +35,15 @@ jest.mock('react-native-onyx/dist/batch', () => ({
   default: (callback: () => void) => callback(),
 }));
 
-type MockUser = {uid: string; getIdToken: () => Promise<string>};
+type GetIdToken = (forceRefresh?: boolean) => Promise<string>;
+type MockUser = {uid: string; getIdToken: GetIdToken};
 
 const mockAuth: {currentUser: MockUser | null} = {currentUser: null};
 jest.mock('@libs/Firebase/FirebaseApp', () => ({
   getFirebaseAuth: () => mockAuth,
 }));
-jest.mock('firebase/auth', () => ({signOut: () => Promise.resolve()}));
+const mockFirebaseSignOut = jest.fn(() => Promise.resolve());
+jest.mock('firebase/auth', () => ({signOut: () => mockFirebaseSignOut()}));
 
 // The sequential queue only flushes from the leader client.
 jest.mock('@libs/ActiveClientManager', () => ({
@@ -76,11 +82,13 @@ jest.mock('@libs/Navigation/navigationRef', () => ({
   default: {current: null},
 }));
 
-jest.mock('@libs/Localize', () => ({translateLocal: (key: string) => key}));
+jest.mock('@libs/Localize', () => ({
+  translate: (_locale: string, key: string) => key,
+  translateLocal: (key: string) => key,
+}));
 
-jest.mock('@userActions/PushNotification', () => ({}));
-jest.mock('@userActions/SessionDelete', () => ({
-  forgetHeldSessionDelete: () => {},
+jest.mock('@userActions/PushNotification', () => ({
+  unregisterDevice: () => Promise.resolve(),
 }));
 jest.mock('@userActions/Subscriptions', () => ({}));
 jest.mock('@userActions/Session/clearCache', () => ({
@@ -93,7 +101,12 @@ jest.mock('@userActions/Timing', () => ({
 }));
 
 /** A request on its way, answered when the test says so. */
-type HeldRequest = {path: string; answer: (body: unknown) => void};
+type HeldRequest = {
+  path: string;
+  isAborted: () => boolean;
+  answer: (body: unknown, status?: number) => void;
+  fail: () => void;
+};
 
 const held: HeldRequest[] = [];
 
@@ -114,13 +127,16 @@ function mockFetch(
     signal?.addEventListener('abort', abort);
     held.push({
       path: url.replace('https://api.test', ''),
-      answer: body =>
+      isAborted: () => !!signal?.aborted,
+      answer: (body, status = 200) =>
         resolve({
-          ok: true,
-          status: 200,
+          ok: status === 200,
+          status,
           headers: {get: () => null},
           json: () => Promise.resolve(body),
+          text: () => Promise.resolve(JSON.stringify(body)),
         }),
+      fail: () => reject(new TypeError('Network request failed')),
     });
   });
 }
@@ -166,7 +182,10 @@ function stored(key: OnyxKey): Promise<unknown> {
   });
 }
 
-function signIn(uid: string, getIdToken = () => Promise.resolve('token')) {
+function signIn(
+  uid: string,
+  getIdToken: GetIdToken = () => Promise.resolve('token'),
+) {
   mockAuth.currentUser = {uid, getIdToken};
 }
 
@@ -223,6 +242,7 @@ beforeAll(() => {
 
 beforeEach(async () => {
   held.length = 0;
+  mockFirebaseSignOut.mockClear();
   PersistedRequests.clear();
   await Onyx.clear();
   // The client is up to date, so an answer is applied as it is.
@@ -284,23 +304,153 @@ describe('an answer that arrives after a sign-out', () => {
     expect(await answered).toMatchObject({joinCode: 'ABC123'});
   });
 
-  it('is never asked for when the request still waited for its token', async () => {
-    let giveToken: (token: string) => void = () => {};
-    signIn(
-      ME,
-      () =>
-        new Promise(resolve => {
+  it.each([
+    ['write', write],
+    ['read', read],
+  ])(
+    'is never asked for when the %s still waited for its token',
+    async (_kind, send) => {
+      let giveToken: (token: string) => void = () => {};
+      signIn(
+        ME,
+        () =>
+          new Promise(resolve => {
+            giveToken = resolve;
+          }),
+      );
+      send(ME);
+      await settle();
+
+      await signOut();
+      signIn(NEXT);
+      giveToken('token');
+      await settle();
+
+      expect(held).toEqual([]);
+    },
+  );
+
+  it.each([401, 407])(
+    'with an expired login (%i) leaves the next account alone',
+    async code => {
+      const answered = API.makeRequestWithSideEffects(
+        SIDE_EFFECT_REQUEST_COMMANDS.GET_SESSION_JOIN_CODE,
+        {sessionId: 'session'},
+      ).then(
+        () => 'answered',
+        () => 'refused',
+      );
+      await settle();
+      const [request] = held.splice(0);
+
+      await signOut();
+      const refreshToken = jest.fn(() => Promise.resolve('next token'));
+      signIn(NEXT, refreshToken);
+      request.answer({jsonCode: code}, code === 401 ? 401 : 200);
+      await settle();
+
+      expect(await answered).toBe('refused');
+      expect(mockFirebaseSignOut).not.toHaveBeenCalled();
+      // Nor is the request sent again with their token.
+      expect(refreshToken).not.toHaveBeenCalled();
+      expect(held).toEqual([]);
+    },
+  );
+});
+
+// The answer came while the user was signed in, so only the new token is late.
+it('a request that waits for a new token is not sent again after a sign-out', async () => {
+  let giveToken: (token: string) => void = () => {};
+  signIn(ME, forceRefresh =>
+    forceRefresh
+      ? new Promise(resolve => {
           giveToken = resolve;
-        }),
-    );
-    read(ME);
-    await settle();
+        })
+      : Promise.resolve('token'),
+  );
+  write(ME);
+  await settle();
+  await answerAll({jsonCode: 407});
 
+  await signOut();
+  signIn(NEXT);
+  API.read(READ_COMMANDS.OPEN_PUBLIC_PROFILE_PAGE, {userID: NEXT});
+  await settle();
+  giveToken('new token');
+  await settle();
+
+  expect(held.map(({path}) => path)).toEqual([`/v1/users/${NEXT}/profile`]);
+});
+
+describe('a write that is on its way when the user signs out', () => {
+  const unhandled = jest.fn();
+  beforeEach(() => {
+    unhandled.mockClear();
+    process.on('unhandledRejection', unhandled);
+  });
+  afterEach(() => {
+    process.off('unhandledRejection', unhandled);
+  });
+
+  it.each<[string, (request: HeldRequest) => void]>([
+    [
+      'success',
+      request =>
+        request.answer(answerFor(ME, {lastUpdateID: 40, previousUpdateID: 39})),
+    ],
+    ['401', request => request.answer({}, 401)],
+    ['407', request => request.answer({jsonCode: 407})],
+    ['network failure', request => request.fail()],
+  ])(
+    'runs on, and its late %s changes nothing for the next account',
+    async (_kind, answerLate) => {
+      write(ME);
+      await settle();
+      const [request] = held.splice(0);
+
+      await signOut();
+      signIn(NEXT);
+      await Onyx.merge(
+        ONYXKEYS.ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT,
+        11,
+      );
+      // Behind the queue, which must not wait for the write any more.
+      API.read(READ_COMMANDS.OPEN_PUBLIC_PROFILE_PAGE, {userID: NEXT});
+      await settle();
+      expect(request.path).toBe('/v1/status/sync');
+      expect(request.isAborted()).toBe(false);
+      expect(held.map(({path}) => path)).toEqual([`/v1/users/${NEXT}/profile`]);
+      await answerAll(answerFor(NEXT));
+
+      answerLate(request);
+      await settle();
+
+      expect(await stored(ONYXKEYS.USER_DATA_LIST)).toEqual({
+        [NEXT]: {profile: {display_name: 'from the server'}},
+      });
+      expect(
+        await stored(ONYXKEYS.ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT),
+      ).toBe(12);
+      expect(await stored(ONYXKEYS.ONYX_UPDATES_FROM_SERVER)).toBeUndefined();
+      expect(mockFirebaseSignOut).not.toHaveBeenCalled();
+      expect(held).toEqual([]);
+      expect(unhandled).not.toHaveBeenCalled();
+    },
+  );
+
+  it('still arrives when it is a session delete that sign-out sent', async () => {
+    const wait = CONST.SESSION.UNDO_SIGN_OUT_WAIT_MS;
+    Object.assign(CONST.SESSION, {UNDO_SIGN_OUT_WAIT_MS: 50});
+    SessionDelete.holdSessionDelete('session', {
+      start_time: 1,
+      end_time: 2,
+    });
+    await Session.signOut(mockAuth as unknown as Auth);
     await signOut();
-    giveToken('token');
-    await settle();
+    Object.assign(CONST.SESSION, {UNDO_SIGN_OUT_WAIT_MS: wait});
 
-    expect(held).toEqual([]);
+    expect(held.map(({path}) => path)).toEqual(['/v1/sessions/delete']);
+    expect(held[0].isAborted()).toBe(false);
   });
 });
 
