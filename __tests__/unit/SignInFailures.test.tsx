@@ -81,6 +81,7 @@ jest.mock('@libs/API', () => ({
 
 let mockPendingCredential: Record<string, string> | undefined;
 
+jest.mock('@libs/Network/SequentialQueue', () => ({flush: jest.fn()}));
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
   default: {
