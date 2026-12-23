@@ -162,12 +162,10 @@ end
 #      to a beta group, and App Store Connect refuses that for a still-PROCESSING
 #      build with 422 "Build is not in an internally testable state".
 #
-# The wait is capped well under the deploy step's own 60-minute budget, most of
-# which the iOS archive has already spent by the time we get here: processing
-# has been running ~3 minutes, and a build that is not ready inside 15 is one to
-# report, not to keep the runner sitting on. build-status gives up sooner still
-# when the build never shows up at all.
-TESTFLIGHT_PROCESSING_TIMEOUT_S = "900"
+# The wait is capped well under the upload step's 100 minutes. Processing takes
+# about 3 minutes, but App Store Connect has taken up to 37 to list a build it
+# had accepted. build-status gives up at 40 if the build never shows up at all.
+TESTFLIGHT_PROCESSING_TIMEOUT_S = "2700"
 
 def kiroku_testflight_build_ready?(build_number)
   if build_number.to_s.strip.empty?

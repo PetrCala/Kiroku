@@ -2089,13 +2089,12 @@ const BUILD_POLL_INTERVAL_MS = 30_000;
 const DEFAULT_BUILD_TIMEOUT_S = 900;
 // A build takes a while to become visible after its upload ("It might take a
 // few minutes until it's visible online"), so --wait tolerates an absence.
-// Two minutes was too short: 1.0.3.8 was still missing 3m45s after altool
-// delivered it, the deploy failed, and the build turned up VALID later. Past
-// ten minutes, a build that is still nowhere is not a slow one: 90189 came back
-// for a build string Apple holds from some earlier upload, or from nothing at
-// all. Fail there rather than spending the whole --timeout on it, because the
-// deploy job's own clock is already most of the way through an iOS archive.
-const BUILD_APPEARANCE_GRACE_MS = 600_000;
+// Ten minutes was too short: of 13 staging deploys in December 2026 whose
+// upload Apple had accepted, six were listed later than that, the slowest after
+// 37 minutes. Giving up early only uploads the same binary again. The wait has
+// an end because 90189 can also come back for a build string from some earlier
+// upload, or from nothing at all.
+const BUILD_APPEARANCE_GRACE_MS = 2_400_000;
 const sleep = ms =>
   new Promise(resolve => {
     setTimeout(resolve, ms);

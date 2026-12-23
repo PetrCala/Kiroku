@@ -506,11 +506,11 @@ jobs:
       - name: ${{ inputs.SHOULD_DEPLOY_PRODUCTION && 'Submit the iOS build to the App Store' || 'Upload iOS build to TestFlight' }}
         uses: nick-fields/retry@7152eba30c6575329ac0576536151aca5a72780e # v3.0.0
         with:
-          # App Store Connect calls only. The lane may upload twice and wait 15 min for
-          # processing each time. Retry guards against transient App Store Connect
+          # App Store Connect calls only. The lane may wait 45 min for the build to be listed
+          # and processed, and upload again after that. Retry guards against transient App Store Connect
           # failures (e.g. altool HTTP 500 during the upload-complete step), mirroring
           # the Android step above.
-          timeout_minutes: 60
+          timeout_minutes: 100
           max_attempts: 3
           retry_wait_seconds: 30
           command: bundle exec fastlane ios ${{ inputs.SHOULD_DEPLOY_PRODUCTION && 'production' || 'upload_beta_to_testflight' }}
