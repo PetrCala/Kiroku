@@ -57,7 +57,7 @@ async function flush(): Promise<void> {
 beforeEach(() => {
   mockFetch.mockReset().mockReturnValue(new Promise(() => {}));
   mockGetIdToken.mockReset().mockResolvedValue('token');
-  global.fetch = mockFetch as unknown as typeof fetch;
+  global.fetch = mockFetch;
 });
 
 it('stops a ping on its way, but not the clear that follows', async () => {
