@@ -487,8 +487,36 @@ describe('answers', () => {
 
   it('says nothing when the read fails', async () => {
     mockedRequest.mockRejectedValue(refusal(500));
+    MatchesStore.setMatches({kuba: MATCH});
     await expect(Nearby.readNearbyMatches()).resolves.toBeUndefined();
     expect(sentCommands()).toEqual([GET_NEARBY_MATCHES]);
+    expect(MatchesStore.getMatches()).toEqual({kuba: MATCH});
+  });
+
+  it('takes a refused read as nobody nearby', async () => {
+    MatchesStore.setMatches({kuba: MATCH});
+    mockedRequest.mockRejectedValue(refusal(403));
+    await Nearby.readNearbyMatches();
+    expect(MatchesStore.getMatches()).toEqual({});
+  });
+
+  it('does not let an old refusal clear what came after it', async () => {
+    let refuse: (error: Error) => void = () => {};
+    mockedRequest.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        refuse = reject;
+      }),
+    );
+    const first = Nearby.readNearbyMatches();
+    await flush();
+    mockedRequest.mockResolvedValueOnce({
+      jsonCode: 200,
+      nearbyMatches: {kuba: MATCH},
+    });
+    await Nearby.readNearbyMatches();
+    refuse(refusal(403));
+    await first;
+    expect(MatchesStore.getMatches()).toEqual({kuba: MATCH});
   });
 });
 
