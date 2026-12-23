@@ -355,6 +355,7 @@ function navigateToJoinedSession(
 
 export {
   settleOwnSessionWrites,
+  settleSessionToLeave,
   getJoinErrorKind,
   joinAndOpenSharedSession,
   navigateToJoinedSession,
