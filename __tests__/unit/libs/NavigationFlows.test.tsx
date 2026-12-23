@@ -508,6 +508,73 @@ describe('navigate from a root screen', () => {
   });
 });
 
+describe('navigate to the screen in front', () => {
+  const dayOverview = ROUTES.DAY_OVERVIEW.getRoute(FRIEND, DAY);
+  const profile = ROUTES.PROFILE.getRoute(FRIEND);
+
+  it.each([
+    ['a screen in its own navigator', dayOverview, DAY_OVERVIEW],
+    ['a root screen with params', 's/K7QX2M', JOIN],
+    [
+      'a root screen without params',
+      ROUTES.SHARED_SESSION_JOIN_CODE,
+      SCREENS.SHARED_SESSION_JOIN_CODE,
+    ],
+    ['a modal', profile, modal(inProfile(`${SCREENS.PROFILE.ROOT}:${FRIEND}`))],
+  ])('keeps one copy of %s', async (_, path, screen) => {
+    await open('social');
+    await navigate(path as Route);
+    await navigate(path as Route);
+    expect(shown()).toEqual([FRIENDS, screen]);
+  });
+
+  it.each([
+    ['a screen in its own navigator', dayOverview, DAY_OVERVIEW],
+    ['a modal', profile, modal(inProfile(`${SCREENS.PROFILE.ROOT}:${FRIEND}`))],
+  ])('keeps one copy of %s for two calls at once', async (_, path, screen) => {
+    await open('social');
+    await go(() => {
+      Navigation.navigate(path);
+      Navigation.navigate(path);
+    });
+    expect(shown()).toEqual([FRIENDS, screen]);
+  });
+
+  it('opens the later of two modal screens asked for at once', async () => {
+    await open();
+    await go(() => {
+      Navigation.navigate(ROUTES.SETTINGS_ACCOUNT);
+      Navigation.navigate(profile);
+    });
+    expect(shown()).toEqual([
+      HOME,
+      modal(inProfile(`${SCREENS.PROFILE.ROOT}:${FRIEND}`)),
+    ]);
+  });
+
+  it('opens the same screen for something else', async () => {
+    await open(dayOverview);
+    await navigate(ROUTES.DAY_OVERVIEW.getRoute(FRIEND, '2024-01-16'));
+    expect(shown()).toEqual([
+      HOME,
+      DAY_OVERVIEW,
+      DAY_OVERVIEW.replace(DAY, '2024-01-16'),
+    ]);
+  });
+
+  it('opens a screen again when another one covers it', async () => {
+    await open(dayOverview);
+    await navigate(profile);
+    await navigate(dayOverview);
+    expect(shown()).toEqual([
+      HOME,
+      DAY_OVERVIEW,
+      modal(inProfile(`${SCREENS.PROFILE.ROOT}:${FRIEND}`)),
+      DAY_OVERVIEW,
+    ]);
+  });
+});
+
 describe('goBack', () => {
   it('goes to the fallback from the first screen of a modal', async () => {
     await open('settings/timezone-select');

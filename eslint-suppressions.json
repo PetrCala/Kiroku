@@ -671,11 +671,6 @@
       "count": 1
     }
   },
-  "src/libs/Navigation/extrapolateStateFromParams.ts": {
-    "@typescript-eslint/ban-types": {
-      "count": 1
-    }
-  },
   "src/libs/Navigation/linkingConfig/customGetPathFromState.ts": {
     "arrow-body-style": {
       "count": 1
