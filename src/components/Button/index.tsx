@@ -127,7 +127,10 @@ type ButtonProps = Partial<ChildrenProps> & {
   /** Boolean whether to display the right icon */
   shouldShowRightIcon?: boolean;
 
-  /** Pads the touch area of a button smaller than a finger to 44 points */
+  /**
+   * Pads the touch area of a button smaller than a finger to 44 points, on
+   * phones. The web keeps the drawn size.
+   */
   shouldUseAutoHitSlop?: boolean;
 };
 

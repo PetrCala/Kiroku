@@ -21,12 +21,12 @@ const useScreenReaderStatus = (): boolean => {
   return isScreenReaderEnabled;
 };
 
-const getHitSlopForSize = ({x, y}: HitSlop) => {
+const getHitSlopForSize = ({x: width, y: height}: HitSlop) => {
   /* according to https://developer.apple.com/design/human-interface-guidelines/ios/visual-design/adaptivity-and-layout/
     the minimum tappable area is 44x44 points */
   const minimumSize = 44;
-  const hitSlopVertical = Math.max(minimumSize - x, 0) / 2;
-  const hitSlopHorizontal = Math.max(minimumSize - y, 0) / 2;
+  const hitSlopVertical = Math.max(minimumSize - height, 0) / 2;
+  const hitSlopHorizontal = Math.max(minimumSize - width, 0) / 2;
   return {
     top: hitSlopVertical,
     bottom: hitSlopVertical,
