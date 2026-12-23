@@ -62,6 +62,6 @@ Keep the split in `src/libs/Experiments` as it is. The server and the analysis s
 Product events (`src/libs/ProductEvents`) count what the server can't see for itself. They're sent only while `PRODUCT_EVENTS` is on and the person has switched on the setting in Privacy. To add one:
 
 1. Write down the question it answers. If the server's own data answers it, stop here.
-2. Add it to the table in [`docs/experiments.md`](../docs/experiments.md) §3.1, to `src/libs/ProductEvents/events.ts`, and to the same list in kiroku-api, which has to be deployed first: it drops events it doesn't know.
+2. Add it to the table in [`docs/experiments.md`](../docs/experiments.md) §3.1, to `src/libs/ProductEvents/events.ts`, and to the same list in kiroku-api, which has to be deployed first: it drops events it doesn't know. The analysis scripts keep the list too (`scripts/product-analysis/events.mjs` and `reduce.mjs`), or the new event is left out of every readout.
 3. A property is one of a few fixed words or a whole number in a range. Never an amount, a drink, a place, typed text, or the id of a person or a session.
 4. Call `ProductEvents.log('name', {...})`. It never throws and never waits, so no `try` or `await` is needed around it.
