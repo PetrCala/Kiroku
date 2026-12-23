@@ -8,6 +8,6 @@
 
 "NSCameraUsageDescription" = "Kiroku potřebuje přístup k fotoaparátu, abyste mohli fotit a přidávat fotografie do svých relací.";
 
-"NSLocationWhenInUseUsageDescription" = "Kiroku může ke každému drinku v živé relaci připojit vaši aktuální polohu, abyste později viděli, kde jste ho zaznamenali. Záznam polohy je ve výchozím nastavení vypnutý a probíhá jen během otevřené živé relace, když máte v aplikaci zapnutou příslušnou předvolbu.";
+"NSLocationWhenInUseUsageDescription" = "Kiroku používá vaši polohu jen pro funkce, které si zapnete, a jen když máte aplikaci otevřenou: aby si u každého drinku v živé relaci zapamatovalo, kde jste ho zaznamenali, a aby vám řeklo, když je někdo z přátel možná poblízku. Obojí je vypnuté, dokud to v aplikaci nezapnete.";
 
 "NSPhotoLibraryUsageDescription" = "Kiroku potřebuje přístup k vašim fotografiím, abyste si mohli vybrat profilový obrázek a přidávat fotografie do svých relací.";
