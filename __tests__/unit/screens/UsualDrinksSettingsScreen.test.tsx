@@ -316,6 +316,20 @@ describe('Save', () => {
     });
   });
 
+  it('keeps what another device saved meanwhile, untouched here', async () => {
+    await show({usualDrinks: {order: ['beer'], order_at: START, servings: []}});
+    await act(async () => {
+      await Onyx.merge(ONYXKEYS.PREFERENCES, {
+        usual_drinks: {...SAVED, order_at: START + 1},
+      });
+    });
+    expect(currentPick().order).toEqual(['beer']);
+
+    await save();
+
+    expect(mockedSave).toHaveBeenCalledWith({...SAVED, order_at: START + 1});
+  });
+
   it('saves and leaves once for a double tap', async () => {
     await show({usualDrinks: SAVED});
 
