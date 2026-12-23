@@ -43,6 +43,7 @@ function PrivacyScreen() {
   const preferences = useCurrentUserPreferences();
   const {auth} = useFirebase();
   const user = auth.currentUser;
+  const areProductEventsEnabled = useFeatureFlag('PRODUCT_EVENTS');
   // Who sees new sessions comes with the feed (docs/session-feed.md, 4.4).
   const isFeedEnabled = useFeatureFlag('SESSION_FEED');
 
@@ -70,6 +71,14 @@ function PrivacyScreen() {
   const [savingCrashReporting, setSavingCrashReporting] = useState(false);
   const displayCrashReporting =
     pendingCrashReporting ?? persistedCrashReporting;
+
+  // Absent ⇒ off: nothing is collected before somebody says yes.
+  const persistedUsageData = preferences?.usage_data_enabled === true;
+  const [pendingUsageData, setPendingUsageData] = useState<boolean | null>(
+    null,
+  );
+  const [savingUsageData, setSavingUsageData] = useState(false);
+  const displayUsageData = pendingUsageData ?? persistedUsageData;
 
   // Absent ⇒ off (strict opt-in consent default).
   const persistedEmailMarketing = preferences?.email_marketing_consent === true;
@@ -144,6 +153,23 @@ function PrivacyScreen() {
         showAlert(translate('privacyScreen.error.save'), errorMessage);
       })
       .finally(() => setSavingCrashReporting(false));
+  };
+
+  const onToggleUsageData = (next: boolean) => {
+    if (savingUsageData || next === displayUsageData) {
+      return;
+    }
+    setPendingUsageData(next);
+    setSavingUsageData(true);
+    Preferences.updatePreferences({
+      usage_data_enabled: next,
+    })
+      .catch(error => {
+        setPendingUsageData(null);
+        const errorMessage = error instanceof Error ? error.message : '';
+        showAlert(translate('privacyScreen.error.save'), errorMessage);
+      })
+      .finally(() => setSavingUsageData(false));
   };
 
   const onToggleEmailMarketing = (next: boolean) => {
@@ -335,6 +361,31 @@ function PrivacyScreen() {
                 onToggle={onToggleCrashReporting}
               />
             </View>
+            {areProductEventsEnabled ? (
+              <View
+                style={[
+                  styles.flexRow,
+                  styles.alignItemsCenter,
+                  styles.justifyContentBetween,
+                  styles.mb4,
+                ]}>
+                <View style={[styles.flexColumn, styles.flex1, styles.mr3]}>
+                  <Text style={[styles.textNormal, styles.textStrong]}>
+                    {translate('privacyScreen.usageData.label')}
+                  </Text>
+                  <Text style={[styles.textMicroSupporting, styles.mt1]}>
+                    {translate('privacyScreen.usageData.description')}
+                  </Text>
+                </View>
+                <Switch
+                  accessibilityLabel={translate(
+                    'privacyScreen.usageData.label',
+                  )}
+                  isOn={displayUsageData}
+                  onToggle={onToggleUsageData}
+                />
+              </View>
+            ) : null}
           </View>
         </Section>
         <Section
