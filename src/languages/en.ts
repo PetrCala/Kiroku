@@ -596,7 +596,7 @@ export default {
     usageData: {
       label: 'Share how you use Kiroku',
       description:
-        'Sends which parts of the app you open and how long it takes to log a session. Never what or how much you drink, where you are, or anything you write.',
+        'Sends which parts of the app you open, when you log a session and how long that takes. Never what or how much you drink, where you are, or anything you write.',
     },
     communicationsSection: {
       title: 'Communications',

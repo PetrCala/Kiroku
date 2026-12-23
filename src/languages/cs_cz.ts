@@ -609,7 +609,7 @@ export default {
     usageData: {
       label: 'Sdílet, jak používáte Kiroku',
       description:
-        'Odesílá, které části aplikace otevíráte a jak dlouho vám trvá zaznamenat relaci. Nikdy neodesílá, co a kolik pijete, kde jste, ani nic z toho, co napíšete.',
+        'Odesílá, které části aplikace otevíráte, kdy zaznamenáváte relaci a jak dlouho vám to trvá. Nikdy neodesílá, co a kolik pijete, kde jste, ani nic z toho, co napíšete.',
     },
     communicationsSection: {
       title: 'Komunikace',
