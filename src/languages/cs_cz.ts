@@ -24,6 +24,11 @@ import type {
   SessionStartedAtParams,
   ForgotPasswordSuccessParams,
   FriendRequestsCountParams,
+  GroupFreeDaysParams,
+  GroupInviteLinkParams,
+  GroupNameParams,
+  GroupPeopleParams,
+  GroupPersonFreeDaysParams,
   InviteDisplayNameParams,
   InviteLinkParams,
   SessionInviteFromParams,
@@ -61,6 +66,29 @@ import type {
   VerifyEmailScreenEmailParmas,
   WeekOfParams,
 } from './params';
+
+/**
+ * What a group is called on screen, and nowhere else: a different name is a
+ * change of these forms (docs/groups.md, section 2). The plural "party" reads
+ * like the English word, so there's no plural here and no text needs one. The
+ * words that agree with the noun's gender are here too.
+ */
+const GROUP_NOUN = {
+  nominative: 'parta',
+  genitive: 'party',
+  dative: 'partě',
+  accusative: 'partu',
+  locative: 'partě',
+  thisAccusative: 'tuto partu',
+  oneOfYoursAccusative: 'některou ze svých',
+  /** On a label, or first in a sentence */
+  Nominative: 'Parta',
+  Accusative: 'Partu',
+  ThisNominative: 'Tato parta',
+  NewNominative: 'Nová parta',
+  /** "New" by itself, under the plus */
+  New: 'Nová',
+};
 
 export default {
   common: {
@@ -677,6 +705,10 @@ export default {
     sessionInvites: {
       label: 'Pozvánky do relací',
       description: 'Když vás přítel pozve do relace.',
+    },
+    groupInvites: {
+      label: `Pozvánky do ${GROUP_NOUN.genitive}`,
+      description: `Když vás přítel pozve do ${GROUP_NOUN.genitive}.`,
     },
     blockedBySystem: 'Oznámení pro Kiroku máte vypnutá v nastavení telefonu.',
     openSettings: 'Otevřít nastavení',
@@ -1551,11 +1583,357 @@ export default {
         `Zve vás do relace ${sessionName}`,
       sessionAutoClosed: ({sessionName}: SessionNameParams) =>
         `Vaše relace ${sessionName} zůstala otevřená, tak jsme ji ukončili.`,
+      groupInvite: ({groupName}: GroupNameParams) => `Zve vás: ${groupName}`,
+      groupMemberJoined: ({groupName}: GroupNameParams) =>
+        `Nový člen: ${groupName}`,
+      groupAdmin: ({groupName}: GroupNameParams) =>
+        `${groupName}: jste teď správce.`,
+      groupOwner: ({groupName}: GroupNameParams) =>
+        `${groupName}: jste teď vlastník.`,
     },
     empty: {
       title: 'Zatím tu nic není',
       message:
         'Objeví se tu žádosti o přátelství, pozvánky do relací a novinky z Kiroku.',
+    },
+  },
+  // Groups (docs/groups.md). The word itself comes from GROUP_NOUN.
+  groups: {
+    screenTitle: GROUP_NOUN.Nominative,
+    peopleCount: ({count}: EntryCountParams) =>
+      `${count} ${pluralizeCzech('člověk', 'lidé', 'lidí', count)}`,
+    you: 'Vy',
+    someone: 'Někdo',
+    tryAgain: 'Zkusit znovu',
+    loading: 'Načítání…',
+    goneTitle: `${GROUP_NOUN.ThisNominative} už tu není`,
+    gone: `Možná už neexistuje, nebo v ${GROUP_NOUN.locative} už nejste.`,
+    couldNotLoadTitle: `${GROUP_NOUN.Accusative} se nepodařilo načíst`,
+    offlineNoData: 'Jste offline. Objeví se tu, až budete zase online.',
+    unavailableTitle: 'Zatím není k dispozici',
+    unavailable: `${GROUP_NOUN.Nominative} v Kiroku zatím není.`,
+    roles: {
+      owner: 'Vlastník',
+      admin: 'Správce',
+    },
+    error: {
+      notFound: 'Tohle už není k dispozici.',
+      notAllowed: `Na tohle vaše role v ${GROUP_NOUN.locative} nestačí.`,
+      full: `V ${GROUP_NOUN.locative} už není místo.`,
+      tooManyGroups: `Další ${GROUP_NOUN.accusative} už mít nemůžete. Nejdřív opusťte ${GROUP_NOUN.oneOfYoursAccusative}.`,
+      notSharing: 'Měsíc ostatních uvidíte, až se zapojíte do srovnání.',
+      sessionNotLive: 'Tato relace už skončila.',
+      conflict: 'Mezitím se něco změnilo. Zkuste to znovu.',
+      profanity: 'Toto jméno obsahuje nevhodný výraz. Zvolte jiné.',
+      invalid: 'Nepovedlo se to. Zkontrolujte údaje a zkuste to znovu.',
+      rateLimited: 'Příliš mnoho pokusů. Počkejte chvíli a zkuste to znovu.',
+      offline: 'Jste offline. Připojte se a zkuste to znovu.',
+      stillSaving: 'Vaše drinky se ještě ukládají. Zkuste to za chvíli znovu.',
+      generic: 'Něco se pokazilo. Zkuste to znovu.',
+    },
+    icons: {
+      fox: 'Liška',
+      bear: 'Medvěd',
+      owl: 'Sova',
+      cat: 'Kočka',
+      dog: 'Pes',
+      octopus: 'Chobotnice',
+      pizza: 'Kousek pizzy',
+      burger: 'Hamburger',
+      taco: 'Mexické taco',
+      avocado: 'Avokádo',
+      football: 'Fotbalový míč',
+      basketball: 'Basketbalový míč',
+      bike: 'Kolo',
+      ski: 'Lyže',
+      guitar: 'Kytara',
+      headphones: 'Sluchátka',
+      microphone: 'Mikrofon',
+      sun: 'Slunce',
+      moon: 'Měsíc',
+      lightning: 'Blesk',
+      snowflake: 'Vločka',
+      beer: 'Pivo',
+      wine: 'Víno',
+      coffee: 'Káva',
+    },
+    strip: {
+      heading: ({count}: EntryCountParams) =>
+        `${GROUP_NOUN.Nominative} · ${count}`,
+      listA11y: GROUP_NOUN.Nominative,
+      open: ({groupName}: GroupNameParams) => `Otevřít: ${groupName}`,
+      openWithSession: ({groupName}: GroupNameParams) =>
+        `Otevřít: ${groupName}, běží relace`,
+      new: GROUP_NOUN.New,
+      newA11y: `Založit ${GROUP_NOUN.accusative}`,
+      question: 'Chodíte ven pořád se stejnými lidmi?',
+      start: `Založte ${GROUP_NOUN.accusative}`,
+    },
+    invites: {
+      invitedYou: ({displayName}: InviteDisplayNameParams) =>
+        `${displayName} vás zve`,
+      someoneInvitedYou: 'Někdo vás zve',
+      join: 'Připojit se',
+      joinA11y: ({groupName}: GroupNameParams) => `Připojit se: ${groupName}`,
+      declineA11y: ({groupName}: GroupNameParams) =>
+        `Odmítnout pozvánku: ${groupName}`,
+      more: ({count}: EntryCountParams) =>
+        `a ${count} ${pluralizeCzech('další', 'další', 'dalších', count)}`,
+      moreA11y: 'Zobrazit všechny pozvánky',
+      less: 'Zobrazit méně',
+      declineFailed: 'Pozvánku se nepodařilo odmítnout. Zkuste to znovu.',
+    },
+    create: {
+      title: GROUP_NOUN.NewNominative,
+      nameLabel: 'Jméno',
+      pictureLabel: 'Obrázek',
+      submit: 'Vytvořit',
+      couldNotCreate: `${GROUP_NOUN.Accusative} se nepodařilo vytvořit. Zkuste to znovu.`,
+      nameError: {
+        empty: `Dejte ${GROUP_NOUN.dative} jméno.`,
+        tooLong: ({count}: EntryCountParams) =>
+          `Jméno může mít nejvýš ${count} ${pluralizeCzech('znak', 'znaky', 'znaků', count)}.`,
+        profanity: 'Toto jméno obsahuje nevhodný výraz. Zvolte jiné.',
+      },
+    },
+    edit: {
+      title: 'Jméno a obrázek',
+      save: 'Uložit',
+      couldNotSave: 'Změnu se nepodařilo uložit. Zkuste to znovu.',
+    },
+    page: {
+      membersA11y: ({count}: EntryCountParams) =>
+        `${count} ${pluralizeCzech('člověk', 'lidé', 'lidí', count)}. Otevřít seznam`,
+      settingsA11y: `Nastavení ${GROUP_NOUN.genitive}`,
+      startSession: 'Začít relaci',
+      bringIn: `Přizvat ${GROUP_NOUN.accusative}`,
+      openYours: 'Otevřít vaši relaci',
+      invite: 'Pozvat',
+      inviteA11y: `Pozvat lidi do ${GROUP_NOUN.genitive}`,
+      onlyYou: 'Zatím jste tu jen vy. Pozvěte lidi, se kterými chodíte ven.',
+      nonFriends: ({count}: EntryCountParams) =>
+        `S ${count} ${pluralizeCzech('člověkem', 'lidmi', 'lidmi', count)} odsud nejste přátelé, takže nevidíte jejich relace ani měsíc`,
+      sessions: 'Relace',
+      noSessions: 'Zatím žádné relace',
+      noSessionsDetail: 'Uvidíte tu své relace a relace přátel odsud.',
+      sessionsFailed: 'Relace se nepodařilo načíst.',
+    },
+    session: {
+      host: ({displayName}: InviteDisplayNameParams) =>
+        `Hostinský: ${displayName}`,
+      yours: 'Hostinský: vy',
+      people: ({names, otherCount}: GroupPeopleParams) =>
+        otherCount > 0
+          ? `${names.join(', ')} a ${otherCount} ${pluralizeCzech('další', 'další', 'dalších', otherCount)}`
+          : names.join(', '),
+      since: ({time}: SessionStartedAtParams) => `od ${time}`,
+      join: 'Připojit se',
+      joinA11y: ({sessionName}: SessionNameParams) =>
+        `Připojit se k relaci ${sessionName}`,
+      open: 'Otevřít',
+      openA11y: ({sessionName}: SessionNameParams) =>
+        `Otevřít relaci ${sessionName}`,
+      couldNotJoin: 'Relaci se nepodařilo otevřít. Zkuste to znovu.',
+    },
+    month: {
+      title: 'Tento měsíc',
+      lastMonth: 'Minulý měsíc',
+      freeDays: 'Dny bez alkoholu',
+      count: ({freeDays, days}: GroupFreeDaysParams) => `${freeDays} z ${days}`,
+      rowA11y: ({displayName, freeDays, days}: GroupPersonFreeDaysParams) =>
+        `${displayName}, dny bez alkoholu: ${freeDays} z ${days}`,
+      nothingLogged: 'Nic zaznamenaného',
+      usual: {
+        beer: 'Hlavně pivo',
+        wine: 'Hlavně víno',
+        cocktail: 'Hlavně koktejly',
+        shot: 'Hlavně panáky',
+      },
+      ownBefore: ({count}: EntryCountParams) =>
+        `Minulý měsíc ke stejnému dni: ${count}`,
+      seeEveryone: 'Zobrazit všechny',
+      onlyYou:
+        'Zatím tu nikdo další nesrovnává. Přátelé, kteří se přidají, se ukážou pod vámi.',
+      drinks: `Co ${GROUP_NOUN.nominative} pije`,
+      drink: {
+        beer: ({count}: EntryCountParams) => `Pivo ${count}`,
+        wine: ({count}: EntryCountParams) => `Víno ${count}`,
+        cocktail: ({count}: EntryCountParams) => `Koktejly ${count}`,
+        shot: ({count}: EntryCountParams) => `Panáky ${count}`,
+      },
+      drinkA11y: {
+        beer: ({count}: EntryCountParams) =>
+          `Hlavně pivo: ${count} ${pluralizeCzech('člověk', 'lidé', 'lidí', count)}`,
+        wine: ({count}: EntryCountParams) =>
+          `Hlavně víno: ${count} ${pluralizeCzech('člověk', 'lidé', 'lidí', count)}`,
+        cocktail: ({count}: EntryCountParams) =>
+          `Hlavně koktejly: ${count} ${pluralizeCzech('člověk', 'lidé', 'lidí', count)}`,
+        shot: ({count}: EntryCountParams) =>
+          `Hlavně panáky: ${count} ${pluralizeCzech('člověk', 'lidé', 'lidí', count)}`,
+      },
+      note: 'Dny, kdy není nic zaznamenáno. Soukromé relace se nepočítají.',
+      noDaysYet: 'Měsíc se začne počítat zítra.',
+      failed: 'Měsíc se nepodařilo načíst.',
+      offline: 'Jste offline. Měsíc se tu ukáže, až budete zase online.',
+      offer: {
+        title: 'Jaký mají ostatní měsíc?',
+        text: `Srovnejte si s přáteli v ${GROUP_NOUN.locative} dny bez alkoholu a to, co kdo obvykle pije.`,
+        terms:
+          'Přátelé, kteří tu srovnávají teď nebo začnou později, uvidí, kolik dnů bez alkoholu máte tento a minulý měsíc a co pijete nejčastěji. Nikdy kolik, ani kde.',
+        accept: 'Srovnat můj měsíc',
+      },
+      stop: 'Přestat srovnávat',
+      couldNotStart: 'Srovnání se nepodařilo zapnout. Zkuste to znovu.',
+      couldNotStop: 'Srovnání se nepodařilo vypnout. Zkuste to znovu.',
+      hiddenFromAll:
+        'Svá data skrýváte před všemi přáteli, proto ve srovnání nejste.',
+      openPrivacy: 'Otevřít nastavení soukromí',
+    },
+    members: {
+      title: 'Lidé',
+      addFriend: 'Přidat do přátel',
+      addFriendA11y: ({displayName}: InviteDisplayNameParams) =>
+        `Přidat do přátel: ${displayName}`,
+      requestSent: 'Žádost odeslána',
+      acceptRequest: 'Přijmout žádost',
+      optionsA11y: ({displayName}: InviteDisplayNameParams) =>
+        `Možnosti: ${displayName}`,
+      block: 'Zablokovat',
+      report: 'Nahlásit',
+      makeAdmin: 'Přidat roli správce',
+      makeAdminTitle: ({displayName}: InviteDisplayNameParams) =>
+        `Přidat roli správce? Novým správcem bude ${displayName}.`,
+      makeAdminPrompt: `Správce může zvát lidi, odebírat členy, vytvořit nový odkaz a měnit jméno a obrázek ${GROUP_NOUN.genitive}.`,
+      unmakeAdmin: 'Odebrat roli správce',
+      remove: `Odebrat z ${GROUP_NOUN.genitive}`,
+      removeTitle: ({displayName}: InviteDisplayNameParams) =>
+        `Odebrat: ${displayName}?`,
+      removePrompt:
+        'Oznámení o tom nikdo nedostane. Přes odkaz už se tento člověk nevrátí, jen na pozvánku od správce.',
+      removeConfirm: 'Odebrat',
+      couldNotRemove: 'Odebrání se nepovedlo. Zkuste to znovu.',
+      couldNotChangeRole: 'Roli se nepodařilo změnit. Zkuste to znovu.',
+      invited: ({count}: EntryCountParams) => `Pozvaní · ${count}`,
+      invitedBy: ({displayName}: InviteDisplayNameParams) =>
+        `Zve: ${displayName}`,
+      invitedByYou: 'Zvete vy',
+      takeBack: 'Zrušit',
+      takeBackA11y: ({displayName}: InviteDisplayNameParams) =>
+        `Zrušit pozvánku: ${displayName}`,
+      couldNotTakeBack: 'Pozvánku se nepodařilo zrušit. Zkuste to znovu.',
+    },
+    invite: {
+      title: 'Pozvat',
+      scanToJoin: 'Naskenujte a připojte se',
+      qrCodeLabel: `QR kód s odkazem do ${GROUP_NOUN.genitive}`,
+      explain:
+        'Přátelé kód naskenují fotoaparátem v telefonu, nebo otevřou odkaz. Funguje, dokud ho někdo nezmění.',
+      shareLink: 'Sdílet odkaz',
+      shareMessage: ({groupName, link}: GroupInviteLinkParams) =>
+        `Přidej se v Kiroku, jsme tam jako ${groupName}: ${link}`,
+      copyLink: 'Kopírovat odkaz',
+      linkCopied: 'Odkaz zkopírován',
+      pickFriends: 'Vybrat přátele',
+      done: 'Hotovo',
+      couldNotLoad: 'Odkaz se nepodařilo načíst.',
+      offline: 'Jste offline. Odkaz se tu ukáže, až budete zase online.',
+      onlyAdmins: `Do ${GROUP_NOUN.genitive} tu mohou zvát jen správci.`,
+    },
+    inviteFriends: {
+      title: 'Pozvat přátele',
+      inGroup: `Je v ${GROUP_NOUN.locative}`,
+      invited: 'Pozvánka odeslána',
+      alreadyInvited: 'Už má pozvánku',
+      unable: 'Nelze pozvat',
+      roomLeft: ({count}: EntryCountParams) =>
+        `V ${GROUP_NOUN.locative} je místo ještě pro ${count} ${pluralizeCzech('osobu', 'osoby', 'osob', count)}.`,
+      full: `V ${GROUP_NOUN.locative} už není místo.`,
+      couldNotSend: 'Pozvánky se nepodařilo odeslat. Zkuste to znovu.',
+    },
+    join: {
+      title: ({groupName}: GroupNameParams) => `Připojit se: ${groupName}?`,
+      friendsInIt: ({names, otherCount}: GroupPeopleParams) =>
+        otherCount > 0
+          ? `Z vašich přátel tu jsou ${names.join(', ')} a ${otherCount} ${pluralizeCzech('další', 'další', 'dalších', otherCount)}.`
+          : `Vaši přátelé tady: ${names.join(', ')}.`,
+      whatOthersSee: `Všichni v ${GROUP_NOUN.locative} uvidí vaše jméno a profilový obrázek. Vaše relace dál uvidí jen vaši přátelé.`,
+      join: 'Připojit se',
+      notNow: 'Teď ne',
+      signInToJoin: 'Přihlásit se a připojit',
+      signInHint: 'Přihlaste se nebo si vytvořte účet a hned vás sem vrátíme.',
+      goneTitle: 'Tento odkaz už nefunguje',
+      gone: 'Tento odkaz už nefunguje. Požádejte o nový.',
+      inviteGoneTitle: 'Pozvánka už neplatí',
+      inviteGone: 'Možná jste na ni už odpověděli, nebo ji někdo zrušil.',
+      fullTitle: `V ${GROUP_NOUN.locative} už není místo`,
+      full: 'Připojit se půjde, až někdo odejde.',
+      couldNotLoad: 'Pozvánku se nepodařilo načíst.',
+      couldNotJoin: 'Připojení se nepovedlo. Zkuste to znovu.',
+    },
+    settings: {
+      title: 'Nastavení',
+      nameAndPicture: 'Jméno a obrázek',
+      membersCanInvite: 'Zvát mohou všichni',
+      membersCanInviteDescription:
+        'Když je vypnuto, zvát mohou jen správci. Vypnutím zároveň přestane fungovat současný odkaz, protože už koluje mezi lidmi.',
+      resetLink: 'Vytvořit nový odkaz',
+      resetTitle: 'Vytvořit nový odkaz?',
+      resetPrompt: `Současný odkaz a QR kód přestanou fungovat. Kdo už v ${GROUP_NOUN.locative} je, zůstane.`,
+      resetConfirm: 'Vytvořit nový',
+      resetDone: 'Starý odkaz už nefunguje',
+      couldNotReset: 'Nový odkaz se nepodařilo vytvořit. Zkuste to znovu.',
+      compare: 'Srovnávat můj měsíc',
+      compareDescription:
+        'Přátelé odsud, kteří také srovnávají, uvidí vaše dny bez alkoholu a co obvykle pijete.',
+      handOver: `Předat ${GROUP_NOUN.accusative}`,
+      report: `Nahlásit ${GROUP_NOUN.accusative}`,
+      leave: `Opustit ${GROUP_NOUN.accusative}`,
+      leaveTitle: ({groupName}: GroupNameParams) => `Opustit: ${groupName}?`,
+      leavePrompt:
+        'Nikdo se to nedozví. Vrátit se můžete na pozvánku nebo přes odkaz.',
+      leaveLastPrompt: `Kromě vás tu nikdo není, takže vaším odchodem ${GROUP_NOUN.nominative} skončí. Vaše relace zůstanou.`,
+      leaveConfirm: 'Opustit',
+      stay: 'Zůstat',
+      couldNotLeave: `${GROUP_NOUN.Accusative} se nepodařilo opustit. Zkuste to znovu.`,
+      delete: `Smazat ${GROUP_NOUN.accusative}`,
+      deleteTitle: ({groupName}: GroupNameParams) => `Smazat: ${groupName}?`,
+      deletePrompt:
+        'Smaže se všem a odkaz i pozvánky přestanou fungovat. Relace zůstanou všem.',
+      deleteConfirm: 'Smazat',
+      couldNotDelete: `${GROUP_NOUN.Accusative} se nepodařilo smazat. Zkuste to znovu.`,
+    },
+    handOver: {
+      title: 'Kdo to převezme?',
+      explain: 'Vybraný člověk převezme vaši roli a z vás bude správce.',
+      explainLeaving: 'Vybraný člověk převezme vaši roli, jakmile odejdete.',
+      submit: 'Předat',
+      submitAndLeave: 'Předat a odejít',
+      nobody: `V ${GROUP_NOUN.locative} zatím nikdo další není.`,
+      couldNotHandOver: 'Předání se nepovedlo. Zkuste to znovu.',
+    },
+    start: {
+      title: 'Kdo jde?',
+      note: `Všichni v ${GROUP_NOUN.locative} uvidí, že relace běží, a mohou se připojit. Kdo ještě není váš přítel, připojením se jím stane.`,
+      privateSession: `Vaše relace je soukromá. ${GROUP_NOUN.Nominative} přesto uvidí, že běží.`,
+      privateByDefault: `Vaše nové relace jsou soukromé. ${GROUP_NOUN.Nominative} přesto uvidí, že tahle běží.`,
+      noFriends: `V ${GROUP_NOUN.locative} zatím nejsou žádní vaši přátelé.`,
+      select: ({displayName}: InviteDisplayNameParams) =>
+        `Pozvat: ${displayName}`,
+      start: 'Začít',
+      bringIn: `Přizvat ${GROUP_NOUN.accusative}`,
+      someNotInvited:
+        'Relace je na stránce vidět, ale pozvánky se nepodařilo odeslat. Lidi můžete pozvat přímo z relace.',
+      notReachedTitle: 'Ostatní se nepodařilo pozvat',
+      notReached:
+        'Vaše relace běží. Ostatní o ní zatím nevědí, ale můžete je pozvat přímo z ní.',
+      chipsA11y: GROUP_NOUN.Nominative,
+      chipA11y: ({groupName}: GroupNameParams) =>
+        `Vybrat všechny: ${groupName}`,
+    },
+    report: {
+      title: `Nahlásit ${GROUP_NOUN.accusative}`,
+      prompt: `Proč ${GROUP_NOUN.thisAccusative} nahlašujete? Vaše hlášení je soukromé a bude předáno našemu moderátorskému týmu.`,
+      successMessage: `Děkujeme za upozornění. Náš moderátorský tým ${GROUP_NOUN.thisAccusative} prověří.`,
     },
   },
   homeScreen: {
