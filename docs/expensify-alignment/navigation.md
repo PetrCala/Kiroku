@@ -55,15 +55,14 @@ Paths are under `src/libs/Navigation/` unless they start with `src/` or name ano
 
 ## Adopt later
 
-| Item                                                                                                                                                                                                         | What it needs                                                                               | Effort | Risk   |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | ------ | ------ |
-| Android hardware back above a session screen runs the hidden session window's handler: it closes the whole modal, and in edit mode leaves without the unsaved changes prompt. A Kiroku bug, found by reading | a back handler registered only while focused, like upstream's `useAndroidBackButtonHandler` | S      | low    |
-| Drop the custom `getStateFromPath`; React Navigation 7 already does the work                                                                                                                                 | a deep link smoke test on web                                                               | S      | medium |
-| Replace the rest of `linkTo` with `getActionFromState` and `getMinimalAction`, and use `popTo` for `backTo`                                                                                                  | tests are a base now                                                                        | M      | medium |
-| `usePreventRemove` in `useDiscardChangesGuard`                                                                                                                                                               | nothing                                                                                     | S      | low    |
-| `useWaitForNavigation` with `useFocusEffect`                                                                                                                                                                 | nothing                                                                                     | S      | low    |
-| Probably dead: `LAST_ROUTE` and its effect, the old `exitTo` flow, `resetHomeRouteParams`                                                                                                                    | a decision on `exitTo`                                                                      | S      | low    |
-| Upstream's current design                                                                                                                                                                                    | React Native and React Navigation upgrades and patches. Not recommended                     | L      | high   |
+| Item                                                                                                        | What it needs                                                           | Effort | Risk   |
+| ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------ | ------ |
+| Drop the custom `getStateFromPath`; React Navigation 7 already does the work                                | a deep link smoke test on web                                           | S      | medium |
+| Replace the rest of `linkTo` with `getActionFromState` and `getMinimalAction`, and use `popTo` for `backTo` | tests are a base now                                                    | M      | medium |
+| `usePreventRemove` in `useDiscardChangesGuard`                                                              | nothing                                                                 | S      | low    |
+| `useWaitForNavigation` with `useFocusEffect`                                                                | nothing                                                                 | S      | low    |
+| Probably dead: `LAST_ROUTE` and its effect, the old `exitTo` flow, `resetHomeRouteParams`                   | a decision on `exitTo`                                                  | S      | low    |
+| Upstream's current design                                                                                   | React Native and React Navigation upgrades and patches. Not recommended | L      | high   |
 
 ## Not checked
 

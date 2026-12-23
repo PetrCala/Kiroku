@@ -139,26 +139,24 @@ Upstream has no-need-here components we never copied: Table, BlockingViews, Deci
 
 ## Adopt later
 
-| Item                                                                                             | What it needs                                                             | Effort | Risk             |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- | ------ | ---------------- |
-| Ignore a second submit on web, validate latest values on blur                                    | small hook in FormProvider; reproduce the double click first              | S      | low              |
-| Screen reader announcements for form errors                                                      | role=alert first; upstream also re-announces on submit                    | S to M | low              |
-| Session note length limit never blocks (a Kiroku bug: wrong error key)                           | use the input ID on the note screen; check long notes can still be edited | S      | low              |
-| "button" is read for every drink input                                                           | a translated accessibility label                                          | S      | low              |
-| Web focus returns to the trigger after a modal (`832dfc9c45c`, `2bc5680b4c5`)                    | launcher ref, blur only inside the closing modal                          | M      | medium           |
-| Hide a modal that unmounts while closing ([#65738](https://github.com/Expensify/App/pull/65738)) | a case that shows it happens                                              | S      | low              |
-| Android navigation bar under modals                                                              | check on Android whether the backdrop stops above it                      | S      | low, look change |
-| Screen reader dismiss button on bottom sheets (`e800de4bcf3`)                                    | port and test                                                             | M      | low              |
-| Popover opens without the hidden measuring pass on narrow screens                                | render the Modal directly                                                 | S      | low              |
-| React Compiler failures in ScreenWrapper, OfflineWithFeedback, Modal/index and tooltips          | refactor each                                                             | S each | low              |
-| Switch without InteractionManager                                                                | swap for requestAnimationFrame                                            | S      | low              |
-| ImageSVG Android remount key, iOS cache policy                                                   | next Expo SDK upgrade                                                     | S      | low              |
-| Scroll multiline inputs above the keyboard (`08591ba7da8`)                                       | only if users report hidden fields                                        | M      | medium           |
-| "Taking longer than expected" with Go back on the loading screen                                 | a product decision                                                        | S      | low              |
-| Rebuild SelectionList on FlashList or FlatList for our three screens                             | follows the trimming in this change                                       | M      | low              |
-| TransitionTracker instead of InteractionManager in ReanimatedModal                               | with navigation work                                                      | M      | medium           |
-| Gesture Handler 3 modal gestures, edge-to-edge ScreenWrapper                                     | dependency upgrade                                                        | L      | medium           |
-| Remove the `react-native-render-html` package                                                    | lockfiles, pod change, bundle comparison, one type import in styles       | M      | native build     |
+| Item                                                                                             | What it needs                                                       | Effort | Risk             |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | ------ | ---------------- |
+| Ignore a second submit on web, validate latest values on blur                                    | small hook in FormProvider; reproduce the double click first        | S      | low              |
+| Screen reader announcements for form errors                                                      | role=alert first; upstream also re-announces on submit              | S to M | low              |
+| Web focus returns to the trigger after a modal (`832dfc9c45c`, `2bc5680b4c5`)                    | launcher ref, blur only inside the closing modal                    | M      | medium           |
+| Hide a modal that unmounts while closing ([#65738](https://github.com/Expensify/App/pull/65738)) | a case that shows it happens                                        | S      | low              |
+| Android navigation bar under modals                                                              | check on Android whether the backdrop stops above it                | S      | low, look change |
+| Screen reader dismiss button on bottom sheets (`e800de4bcf3`)                                    | port and test                                                       | M      | low              |
+| Popover opens without the hidden measuring pass on narrow screens                                | render the Modal directly                                           | S      | low              |
+| React Compiler failures in ScreenWrapper, OfflineWithFeedback, Modal/index and tooltips          | refactor each                                                       | S each | low              |
+| Switch without InteractionManager                                                                | swap for requestAnimationFrame                                      | S      | low              |
+| ImageSVG Android remount key, iOS cache policy                                                   | next Expo SDK upgrade                                               | S      | low              |
+| Scroll multiline inputs above the keyboard (`08591ba7da8`)                                       | only if users report hidden fields                                  | M      | medium           |
+| "Taking longer than expected" with Go back on the loading screen                                 | a product decision                                                  | S      | low              |
+| Rebuild SelectionList on FlashList or FlatList for our three screens                             | follows the trimming in this change                                 | M      | low              |
+| TransitionTracker instead of InteractionManager in ReanimatedModal                               | with navigation work                                                | M      | medium           |
+| Gesture Handler 3 modal gestures, edge-to-edge ScreenWrapper                                     | dependency upgrade                                                  | L      | medium           |
+| Remove the `react-native-render-html` package                                                    | lockfiles, pod change, bundle comparison, one type import in styles | M      | native build     |
 
 ## Not checked
 
