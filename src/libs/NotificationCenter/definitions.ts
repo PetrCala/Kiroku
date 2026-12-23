@@ -31,6 +31,9 @@ function getRecordSessionName(
     {
       start_time: startTime,
       timezone: (params?.timezone as SelectedTimezone | undefined) ?? timezone,
+      // It was running until the server closed it, so its start is a real
+      // clock reading: "Friday night", not just "Friday".
+      type: CONST.SESSION.TYPES.LIVE,
     },
     preferredLocale,
   );

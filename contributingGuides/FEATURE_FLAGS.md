@@ -21,7 +21,7 @@ A remote override still wins on internal installs, so `false` in `config/feature
 ## Reading a flag
 
 - Non-React code: `FeatureFlags.isEnabled('FLAG')` (`src/libs/FeatureFlags.ts`).
-- Components and hooks: `useFeatureFlag('FLAG')` (`src/hooks/useFeatureFlag.ts`). It re-renders when an override changes, so a kill switch takes effect on screen right away. Calling `isEnabled` during a render only picks up the change on the next unrelated re-render.
+- Components and hooks: `useFeatureFlag('FLAG')` (`src/hooks/useFeatureFlag.ts`). It re-renders when an override changes, so a kill switch takes effect on screen right away. Calling `isEnabled` during a render only picks up the change on the next unrelated re-render. Where the flag is only known at run time, `useFeatureFlagResolver()` returns a function that answers for any of them the same way.
 
 Never read `CONST.FEATURES` or `CONST.INTERNAL_BUILD_FEATURES` directly, and don't keep a copy of the answer: it can differ between two accounts on one device.
 
