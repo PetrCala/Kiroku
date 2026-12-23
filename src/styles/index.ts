@@ -4337,6 +4337,46 @@ const staticStyles = (theme: ThemeColors) =>
       borderColor: theme.border,
     },
 
+    // The members: one row per person, on a card.
+    groupMemberRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: 56,
+      gap: 8,
+    },
+
+    groupMemberRowContent: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingVertical: 8,
+    },
+
+    groupMemberTextAndButton: {
+      flex: 1,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      columnGap: 12,
+      rowGap: 8,
+    },
+
+    // As wide as there's room, but a name this short sends the button under it.
+    groupMemberText: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 104,
+    },
+
+    // The dots line up with the edge of the card, and the finger gets all of 44.
+    groupMemberMenuButton: {
+      width: variables.minTouchTargetSize,
+      height: variables.minTouchTargetSize,
+      marginRight: -12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
     groupFirstLine: {
       minHeight: 56,
       flexDirection: 'row',

@@ -43,6 +43,9 @@ const CUTOUT_RATIO = 24 / 20;
 type HostCrownProps = {
   /** Where the photo it sits on stands */
   place: SessionMemberAvatarPlace;
+
+  /** What the crown is read as */
+  label: string;
 };
 
 /**
@@ -50,11 +53,10 @@ type HostCrownProps = {
  * under it, in the colour of the surface behind the photo, keeps the crown
  * clear of whatever the photo shows.
  */
-function HostCrown({place}: HostCrownProps) {
+function HostCrown({place, label}: HostCrownProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
   const theme = useTheme();
-  const {translate} = useLocalize();
   const {size, top, left} = CROWN_LAYOUT[place];
   const cutoutSize = size * CUTOUT_RATIO;
 
@@ -62,7 +64,7 @@ function HostCrown({place}: HostCrownProps) {
     <View
       accessible
       role={CONST.ROLE.IMG}
-      accessibilityLabel={translate('sharedSessionLive.membersScreen.host')}
+      accessibilityLabel={label}
       style={[
         styles.sessionHostCrown,
         StyleUtils.getAbsolutePositionStyle(left, top, cutoutSize, cutoutSize),
@@ -95,6 +97,9 @@ type SessionMemberAvatarProps = {
 
   /** Where the photo stands */
   place: SessionMemberAvatarPlace;
+
+  /** What the crown is read as, when it doesn't mark a session's host */
+  crownLabel?: string;
 };
 
 /**
@@ -106,8 +111,10 @@ function SessionMemberAvatar({
   photoUrl,
   isHost,
   place,
+  crownLabel,
 }: SessionMemberAvatarProps) {
   const styles = useThemeStyles();
+  const {translate} = useLocalize();
   const photoStyle = {
     header: styles.sessionPeopleAvatar,
     summary: styles.avatarSmall,
@@ -118,7 +125,14 @@ function SessionMemberAvatar({
   return (
     <View>
       <ProfileImage photoUrl={photoUrl} style={photoStyle} />
-      {isHost ? <HostCrown place={place} /> : null}
+      {isHost ? (
+        <HostCrown
+          place={place}
+          label={
+            crownLabel ?? translate('sharedSessionLive.membersScreen.host')
+          }
+        />
+      ) : null}
     </View>
   );
 }
