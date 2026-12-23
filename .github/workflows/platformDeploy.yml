@@ -363,10 +363,9 @@ jobs:
           path: |
             ios/Pods
             ios/build/generated
-          # normalized-package-lock.json is written by setupNode (above); it strips the
-          # version fields npm rewrites on every release bump so the key doesn't miss
-          # on a version-only change.
-          key: ${{ runner.os }}-pods-cache-${{ hashFiles('ios/Podfile', 'ios/Podfile.lock', 'ios/kiroku.xcodeproj/project.pbxproj', 'Gemfile.lock', 'firebase.json', 'react-native.config.js', 'package-expo-config.json', 'normalized-package-lock.json', 'patches/**') }}
+          # setupNode (above) writes this file with .github/scripts/podsCacheInputs.sh. It holds
+          # everything `pod install` reads, without the app version.
+          key: ${{ runner.os }}-pods-cache-${{ hashFiles('pods-cache-inputs.txt') }}
           restore-keys: |
             ${{ runner.os }}-pods-cache-
 

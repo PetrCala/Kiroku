@@ -1,6 +1,5 @@
-# Listens for failures of the "Process new code merged to master" pipeline (preDeploy.yml) and of the
-# two workflows that fill the compile caches, and posts an enriched Discord message naming the
-# failing job(s), the blamed merged PR, and the error.
+# Listens for failures of the "Process new code merged to master" pipeline (preDeploy.yml) and posts
+# an enriched Discord message naming the failing job(s), the blamed merged PR, and the error.
 #
 # Decoupled from the deploy path on purpose: it runs after the pipeline completes and never slows it
 # down. workflow_run listeners only fire from the version of this file on the default branch (master).
@@ -8,10 +7,7 @@ name: Notify on Workflow Failure
 
 on:
   workflow_run:
-    workflows:
-      - Process new code merged to master
-      - Warm the Android build caches
-      - Seed the iOS compile cache
+    workflows: ['Process new code merged to master']
     types: [completed]
   # Manual testing against a past failed run (mirrors translation-review.yml's dispatch-for-testing).
   workflow_dispatch:
@@ -32,9 +28,8 @@ jobs:
   notifyFailure:
     name: Announce failed master pipeline in Discord
     runs-on: ubuntu-latest
-    # The trigger matches on workflow name alone, so also require a run on master of this repository
-    # that no pull request started. The cache workflows also run on a schedule and by dispatch.
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'failure' && contains(fromJSON('["push", "schedule", "workflow_dispatch"]'), github.event.workflow_run.event) && github.event.workflow_run.head_branch == 'master' && github.event.workflow_run.head_repository.full_name == github.repository) }}
+    # The trigger matches on workflow name alone, so also require a push run from this repository.
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository) }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 

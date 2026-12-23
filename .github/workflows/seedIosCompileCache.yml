@@ -67,7 +67,7 @@ jobs:
           path: |
             ios/Pods
             ios/build/generated
-          key: ${{ runner.os }}-pods-cache-${{ hashFiles('ios/Podfile', 'ios/Podfile.lock', 'ios/kiroku.xcodeproj/project.pbxproj', 'Gemfile.lock', 'firebase.json', 'react-native.config.js', 'package-expo-config.json', 'normalized-package-lock.json', 'patches/**') }}
+          key: ${{ runner.os }}-pods-cache-${{ hashFiles('pods-cache-inputs.txt') }}
 
       - name: Compare Podfile.lock and Manifest.lock
         id: compare-podfile-and-manifest
@@ -106,14 +106,17 @@ jobs:
         with:
           flavor: adhoc
 
+      # `pod install` rewrites Podfile.lock when the committed one is out of date. The key then
+      # differs from the one the job above looked up, and the cache for it may be there already.
       # Builds go on without ccache if it can't be set up. Here there would be nothing to save.
       - name: Stop if ccache is missing
-        if: env.CCACHE_BINARY == ''
+        if: steps.compile-cache.outputs.cache-hit != 'true' && env.CCACHE_BINARY == ''
         run: |
           echo "::error::ccache could not be set up, see the step before."
           exit 1
 
       - name: Compile
+        if: steps.compile-cache.outputs.cache-hit != 'true'
         run: bundle exec fastlane ios seed_compile_cache
         env:
           SKIP_BUNDLING: '1'
@@ -121,10 +124,26 @@ jobs:
           FASTLANE_XCODEBUILD_SETTINGS_RETRIES: '5'
 
       - name: Show what was compiled
+        if: steps.compile-cache.outputs.cache-hit != 'true'
         run: '"$CCACHE_BINARY" --show-stats'
 
       - name: Save the compile cache
+        if: steps.compile-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ~/Library/Caches/ccache
           key: ${{ steps.compile-cache.outputs.cache-key }}
+
+  # A job of its own, so that the webhook stays away from the build. failureNotifier.yml listens to
+  # preDeploy.yml alone.
+  announceFailure:
+    name: Announce the failure in Discord
+    needs: [lookUp, seed]
+    if: ${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: ./.github/actions/composite/announceFailedWorkflowInDiscord
+        with:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
