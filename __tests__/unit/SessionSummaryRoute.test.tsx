@@ -11,6 +11,7 @@ import React from 'react';
 import {render, screen} from '@testing-library/react-native';
 import type {StackScreenProps} from '@react-navigation/stack';
 import useFeatureFlag from '@hooks/useFeatureFlag';
+import Navigation from '@libs/Navigation/Navigation';
 import type {DrinkingSessionNavigatorParamList} from '@libs/Navigation/types';
 import SessionSummaryScreen from '@screens/DrinkingSession/SessionSummaryScreen';
 import type CONST from '@src/CONST';
@@ -84,7 +85,12 @@ jest.mock('@userActions/DrinkingSession', () => ({}));
 jest.mock('@userActions/TipJarPrompt', () => ({armMoment: jest.fn()}));
 jest.mock('@libs/Navigation/Navigation', () => ({
   __esModule: true,
-  default: {navigate: jest.fn(), dismissModal: jest.fn()},
+  default: {
+    navigate: jest.fn(),
+    dismissModal: jest.fn(),
+    popModalFlow: jest.fn(),
+    getModalFlowBeneath: jest.fn(),
+  },
 }));
 
 jest.mock('@components/ScreenWrapper', () => {
@@ -103,26 +109,32 @@ jest.mock('@components/ScreenWrapper', () => {
   };
 });
 
+type HeaderProps = {onBackButtonPress: () => void};
+const mockHeader = jest.fn<null, [HeaderProps]>(() => null);
 jest.mock('@components/HeaderWithBackButton', () => ({
   __esModule: true,
-  default: ({children}: {children?: React.ReactNode}) => children ?? null,
+  default: (props: HeaderProps) => mockHeader(props),
 }));
 jest.mock('@components/BottomActionBar', () => ({
   __esModule: true,
   default: ({children}: {children?: React.ReactNode}) => children ?? null,
 }));
+type ButtonProps = {text: string; onPress: () => void};
+const mockButton = jest.fn<null, [ButtonProps]>(() => null);
 jest.mock('@components/Button', () => ({
   __esModule: true,
-  default: ({children}: {children?: React.ReactNode}) => children ?? null,
+  default: (props: ButtonProps) => mockButton(props),
 }));
 jest.mock('@components/Pressable', () => ({
   __esModule: true,
   PressableWithoutFeedback: ({children}: {children?: React.ReactNode}) =>
     children ?? null,
 }));
+type SessionMenuProps = {onBeforeDelete: () => void};
+const mockSessionMenu = jest.fn<null, [SessionMenuProps]>(() => null);
 jest.mock('@components/SessionMenu', () => ({
   __esModule: true,
-  default: () => null,
+  default: (props: SessionMenuProps) => mockSessionMenu(props),
 }));
 jest.mock('@components/ScrollView', () => ({
   __esModule: true,
@@ -244,6 +256,58 @@ describe('which page opens', () => {
 
     expect(screen.getByTestId('Session Summary Screen')).toBeTruthy();
     expect(screen.queryByTestId('friend-page')).toBeNull();
+  });
+});
+
+describe('leaving the own page', () => {
+  const pressArrow = () => mockHeader.mock.lastCall?.[0].onBackButtonPress();
+  const pressConfirm = () => {
+    const [button] = mockButton.mock.lastCall ?? [];
+    expect(button?.text).toBe('common.confirm');
+    button?.onPress();
+  };
+  const startDelete = () => mockSessionMenu.mock.lastCall?.[0].onBeforeDelete();
+  const mockedBeneath = jest.mocked(Navigation.getModalFlowBeneath);
+
+  beforeEach(() => {
+    jest.mocked(Navigation.dismissModal).mockClear();
+    jest.mocked(Navigation.popModalFlow).mockClear();
+  });
+
+  it.each([
+    ['the header arrow', pressArrow],
+    ['Confirm', pressConfirm],
+  ])('goes back to the notification list by %s', (_name, press) => {
+    mockedBeneath.mockReturnValue(SCREENS.RIGHT_MODAL.NOTIFICATION_CENTER);
+    renderRoute({sessionId: 's1'});
+    press();
+    expect(Navigation.popModalFlow).toHaveBeenCalledTimes(1);
+    expect(Navigation.dismissModal).not.toHaveBeenCalled();
+  });
+
+  // Home, the day overview and the live screen have nothing beneath in the
+  // modal. A profile does.
+  it.each([
+    ['the header arrow', pressArrow, undefined],
+    ['the header arrow', pressArrow, SCREENS.RIGHT_MODAL.PROFILE],
+    ['Confirm', pressConfirm, undefined],
+    ['Confirm', pressConfirm, SCREENS.RIGHT_MODAL.PROFILE],
+  ])(
+    'closes the modal by %s from anywhere else',
+    (_name, press, flowBeneath) => {
+      mockedBeneath.mockReturnValue(flowBeneath);
+      renderRoute({sessionId: 's1'});
+      press();
+      expect(Navigation.dismissModal).toHaveBeenCalledTimes(1);
+      expect(Navigation.popModalFlow).not.toHaveBeenCalled();
+    },
+  );
+
+  it('closes the modal when the session is deleted, wherever it was opened', () => {
+    mockedBeneath.mockReturnValue(SCREENS.RIGHT_MODAL.NOTIFICATION_CENTER);
+    renderRoute({sessionId: 's1'});
+    startDelete();
+    expect(Navigation.dismissModal).toHaveBeenCalledTimes(1);
   });
 });
 
