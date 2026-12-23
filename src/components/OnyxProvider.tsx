@@ -12,7 +12,6 @@ const [UserDataProvider, , useUserData] = createOnyxContext(
 const [PreferredThemeProvider, PreferredThemeContext] = createOnyxContext(
   ONYXKEYS.PREFERRED_THEME,
 );
-const [SessionProvider, , useSession] = createOnyxContext(ONYXKEYS.SESSION);
 
 type OnyxProviderProps = {
   /** Rendered child component */
@@ -22,12 +21,7 @@ type OnyxProviderProps = {
 function OnyxProvider(props: OnyxProviderProps) {
   return (
     <ComposeProviders
-      components={[
-        NetworkProvider,
-        UserDataProvider,
-        PreferredThemeProvider,
-        SessionProvider,
-      ]}>
+      components={[NetworkProvider, UserDataProvider, PreferredThemeProvider]}>
       {props.children}
     </ComposeProviders>
   );
@@ -37,4 +31,4 @@ OnyxProvider.displayName = 'OnyxProvider';
 
 export default OnyxProvider;
 
-export {useUserData, NetworkContext, PreferredThemeContext, useSession};
+export {useUserData, NetworkContext, PreferredThemeContext};
