@@ -63,8 +63,6 @@ Onyx.registerLogger(({level, message}) => {
   }
 });
 
-const SplashScreenHiddenContext = React.createContext({});
-
 function Kiroku() {
   const {auth} = useFirebase();
   const appStateChangeListener = useRef<NativeEventSubscription | null>(null);
@@ -354,4 +352,3 @@ function Kiroku() {
 }
 
 export default Kiroku;
-export {SplashScreenHiddenContext};

@@ -1,5 +1,4 @@
 import React from 'react';
-import {PortalProvider} from '@gorhom/portal';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {FirebaseProvider} from '@context/global/FirebaseContext';
 import {UserConnectionProvider} from '@context/global/UserConnectionContext';
@@ -13,7 +12,6 @@ import ErrorBoundary from './components/ErrorBoundary';
 import {LocaleContextProvider} from './components/LocaleContextProvider';
 import OnyxProvider from './components/OnyxProvider';
 import SignOutCleanup from './components/SignOutCleanup';
-import {WindowDimensionsProvider} from './components/withWindowDimensions';
 import {KeyboardStateProvider} from './components/withKeyboardState';
 import {EnvironmentProvider} from './components/withEnvironment';
 import ThemeProvider from './components/ThemeProvider';
@@ -50,10 +48,8 @@ function App(): React.JSX.Element {
             ConfigProvider,
             UserConnectionProvider,
             SafeAreaProvider,
-            PortalProvider,
             SafeArea,
             LocaleContextProvider,
-            WindowDimensionsProvider,
             KeyboardStateProvider,
             EnvironmentProvider,
             CustomStatusBarAndBackgroundContextProvider,
