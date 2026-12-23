@@ -13,8 +13,8 @@ import type {DrinkKey, UsualDrinks, UsualServing} from '@src/types/onyx';
 const {KEYS} = CONST.DRINKS;
 
 /**
- * The drink types in the order people log them most. It lists the picker's
- * rows, and it's what somebody who picked nothing gets.
+ * The drink types in the order people log them most, which is what somebody
+ * who picked nothing gets. The picker lists them in `PICKER_DRINK_ORDER`.
  */
 const GENERAL_DRINK_ORDER: readonly DrinkKey[] = [
   KEYS.BEER,
@@ -24,6 +24,22 @@ const GENERAL_DRINK_ORDER: readonly DrinkKey[] = [
   KEYS.OTHER,
   KEYS.COCKTAIL,
   KEYS.SMALL_BEER,
+];
+
+/**
+ * The picker's rows from top to bottom. People scan these for the drinks they
+ * know they have, so like sits with like and "Other", which only means
+ * something after the rest, ends them. How often a drink is logged has no say
+ * here: by that order the small beer stands furthest from the beer.
+ */
+const PICKER_DRINK_ORDER: readonly DrinkKey[] = [
+  KEYS.BEER,
+  KEYS.SMALL_BEER,
+  KEYS.WINE,
+  KEYS.STRONG_SHOT,
+  KEYS.WEAK_SHOT,
+  KEYS.COCKTAIL,
+  KEYS.OTHER,
 ];
 
 /** How many picked drinks the first-drink list on Home has room for. */
@@ -313,6 +329,7 @@ function getUsualDrinksFromSettings(
 
 export {
   GENERAL_DRINK_ORDER,
+  PICKER_DRINK_ORDER,
   getFirstDrinkKeys,
   getOnboardingPick,
   getPickSignature,

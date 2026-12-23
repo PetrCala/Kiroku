@@ -57,6 +57,18 @@ export class FirstRunPage {
     return this.page.getByTestId(`usual-drink-${drinkKey}`);
   }
 
+  /** Every drink the picker lists, from top to bottom. */
+  async drinkRowKeys(): Promise<string[]> {
+    return this.page
+      .getByRole('checkbox')
+      .and(this.page.getByTestId(/^usual-drink-/))
+      .evaluateAll(rows =>
+        rows.map(row =>
+          (row.getAttribute('data-testid') ?? '').replace('usual-drink-', ''),
+        ),
+      );
+  }
+
   async toggleDrink(drinkKey: string): Promise<void> {
     await this.drinkRow(drinkKey).click({position: {x: 200, y: 12}});
   }
@@ -66,11 +78,15 @@ export class FirstRunPage {
     return this.page.getByTestId(`usual-drink-serving-${drinkKey}`);
   }
 
+  // Several rows can be open at once, so a stepper is looked up in its row.
   servingStep(
+    drinkKey: string,
     dimension: 'size' | 'strength',
     direction: 'less' | 'more',
   ): Locator {
-    return this.page.getByTestId(`usual-drink-${dimension}-${direction}`);
+    return this.page
+      .getByTestId(`usual-drink-card-${drinkKey}`)
+      .getByTestId(`usual-drink-${dimension}-${direction}`);
   }
 
   // The settings screen's button.
@@ -86,6 +102,15 @@ export class FirstRunPage {
 
   firstDrink(drinkKey: string): Locator {
     return this.page.getByTestId(`first-drink-${drinkKey}`);
+  }
+
+  // The two other ways to begin, under the drinks.
+  somethingElseButton(): Locator {
+    return this.page.getByTestId('first-drink-something-else');
+  }
+
+  pastNightButton(): Locator {
+    return this.page.getByTestId('first-drink-past-night');
   }
 
   /** The drinks Home offers, in their order. */

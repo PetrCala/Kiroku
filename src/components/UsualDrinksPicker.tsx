@@ -14,7 +14,7 @@ import {
 } from '@libs/SessionCapture';
 import type {ServingDimension, StepDirection} from '@libs/SessionCapture';
 import type {DrinkServing} from '@libs/SessionEntries';
-import {GENERAL_DRINK_ORDER, togglePickedDrink} from '@libs/UsualDrinks';
+import {PICKER_DRINK_ORDER, togglePickedDrink} from '@libs/UsualDrinks';
 import type {UsualDrinksPick} from '@libs/UsualDrinks';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
@@ -211,9 +211,9 @@ type UsualDrinksPickerProps = {
  * screen share it.
  *
  * A picked row shows its serving, which opens the session screen's steppers.
- * One row is open at a time. The rows themselves never move or change their
- * height; an opened one grows downwards, and the list scrolls to it when it
- * ends up below the screen.
+ * Each row opens and closes on its own: closing another one above would move
+ * the tapped row away from the thumb. An opened row grows downwards, and the
+ * list scrolls to it when it ends up below the screen.
  */
 function UsualDrinksPicker({
   pick,
@@ -224,17 +224,32 @@ function UsualDrinksPicker({
   const styles = useThemeStyles();
   // A serving is only ever logged by the session screen that has servings.
   const hasServings = useFeatureFlag('SESSIONS_V2_SCHEMA');
-  const [openKey, setOpenKey] = useState<DrinkKey | null>(null);
+  const [openKeys, setOpenKeys] = useState<readonly DrinkKey[]>([]);
+  // The row a tap has just opened, until it has its new height. The open rows
+  // under it lay out again too, and those mustn't scroll the list.
+  const openingKey = useRef<DrinkKey | null>(null);
   const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const scrollOffset = useRef(0);
   const viewportHeight = useRef(0);
   const listTop = useRef(0);
 
+  const closeServing = (drinkKey: DrinkKey) => {
+    openingKey.current = null;
+    setOpenKeys(current => current.filter(key => key !== drinkKey));
+  };
+
+  const toggleServing = (drinkKey: DrinkKey) => {
+    if (openKeys.includes(drinkKey)) {
+      closeServing(drinkKey);
+      return;
+    }
+    openingKey.current = drinkKey;
+    setOpenKeys(current => [...current, drinkKey]);
+  };
+
   const toggleDrink = (drinkKey: DrinkKey) => {
     onChange(current => togglePickedDrink(current, drinkKey));
-    if (openKey === drinkKey) {
-      setOpenKey(null);
-    }
+    closeServing(drinkKey);
   };
 
   const step = (
@@ -256,10 +271,11 @@ function UsualDrinksPicker({
     }));
   };
 
-  const keepOpenRowInView = (drinkKey: DrinkKey, event: LayoutChangeEvent) => {
-    if (drinkKey !== openKey) {
+  const showOpenedRow = (drinkKey: DrinkKey, event: LayoutChangeEvent) => {
+    if (drinkKey !== openingKey.current) {
       return;
     }
+    openingKey.current = null;
     const {y, height} = event.nativeEvent.layout;
     const hidden =
       listTop.current +
@@ -290,21 +306,19 @@ function UsualDrinksPicker({
         onLayout={event => {
           listTop.current = event.nativeEvent.layout.y;
         }}>
-        {GENERAL_DRINK_ORDER.map(drinkKey => (
+        {PICKER_DRINK_ORDER.map(drinkKey => (
           <UsualDrinkRow
             key={drinkKey}
             drinkKey={drinkKey}
             isPicked={pick.order.includes(drinkKey)}
             serving={hasServings ? pick.servings[drinkKey] : undefined}
-            isOpen={drinkKey === openKey}
+            isOpen={openKeys.includes(drinkKey)}
             onToggle={() => toggleDrink(drinkKey)}
-            onToggleServing={() =>
-              setOpenKey(drinkKey === openKey ? null : drinkKey)
-            }
+            onToggleServing={() => toggleServing(drinkKey)}
             onStep={(dimension, direction) =>
               step(drinkKey, dimension, direction)
             }
-            onLayout={event => keepOpenRowInView(drinkKey, event)}
+            onLayout={event => showOpenedRow(drinkKey, event)}
           />
         ))}
       </View>
