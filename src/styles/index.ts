@@ -189,6 +189,11 @@ const staticStyles = (theme: ThemeColors) =>
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
     },
 
+    connectedAccountRow: {
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+
     appContent: {
       backgroundColor: theme.appBG,
       overflow: 'hidden',
@@ -554,6 +559,25 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.black,
     },
 
+    zIndex1: {
+      zIndex: 1,
+    },
+
+    promptModalContainer: {
+      flex: 1,
+      boxShadow: 'none',
+    },
+
+    fullScreenModalContainer: {
+      borderWidth: 0,
+    },
+
+    termsReConsentModalContainer: {
+      boxShadow: 'none',
+      borderRadius: 16,
+      paddingBottom: 20,
+    },
+
     displayNameTooltipEllipsis: {
       position: 'absolute',
       opacity: 0,
@@ -716,6 +740,14 @@ const staticStyles = (theme: ThemeColors) =>
 
     highlightBG: {
       backgroundColor: theme.highlightBG,
+    },
+
+    cardSoftBG: {
+      backgroundColor: theme.cardSoftBG,
+    },
+
+    skeletonBG: {
+      backgroundColor: theme.skeletonBase,
     },
 
     appBG: {
@@ -917,6 +949,10 @@ const staticStyles = (theme: ThemeColors) =>
       fontVariant: ['tabular-nums'],
     },
 
+    sessionSummaryColorMarker: {
+      borderRadius: variables.componentBorderRadiusNormal,
+    },
+
     // The units scale that closes the summary row, in place of a divider. Its
     // margin and height add up to what a divider with `pb2` takes.
     sessionUnitsScale: {
@@ -1069,6 +1105,90 @@ const staticStyles = (theme: ThemeColors) =>
     // An outer dot with more photos beyond it.
     sessionPhotoDotSmall: {
       transform: [{scale: 0.6}],
+    },
+
+    textOnPhoto: {
+      color: theme.white,
+    },
+
+    // Three fit a phone row with the row's own gaps.
+    sessionPhotoTile: {
+      width: 104,
+      height: 104,
+      borderRadius: 10,
+    },
+
+    sessionPhotoTileImage: {
+      width: 104,
+      height: 104,
+    },
+
+    sessionPhotoTileFailed: {
+      borderWidth: 2,
+      borderColor: theme.danger,
+    },
+
+    sessionPhotoTileAction: {
+      right: 0,
+      bottom: 0,
+      borderTopLeftRadius: 10,
+    },
+
+    // How far an uploading photo fades toward the background.
+    sessionPhotoUploadScrim: {
+      opacity: 0.55,
+    },
+
+    sessionPhotoUploadProgressTrack: {
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: 4,
+      backgroundColor: theme.border,
+    },
+
+    sessionPhotoUploadProgressFill: {
+      height: 4,
+      backgroundColor: theme.success,
+    },
+
+    sessionPhotoUploadDiscard: {
+      top: 0,
+      right: 0,
+      borderBottomLeftRadius: 10,
+    },
+
+    // The shade reaches this far above the number row, from the photo's bottom.
+    friendSessionPhotosShade: {
+      left: 0,
+      right: 0,
+      bottom: 0,
+      paddingTop: 72,
+    },
+
+    friendSessionPhotosBack: {
+      left: 8,
+    },
+
+    friendSessionPhotosCount: {
+      right: 16,
+      paddingHorizontal: 10,
+      borderRadius: 12,
+    },
+
+    friendSessionScale: {
+      marginTop: 10,
+    },
+
+    // The gap before the drinks, and between the drinks and the report row.
+    friendSessionDrinksGap: {
+      height: 20,
+    },
+
+    friendSessionReportRow: {
+      minHeight: 52,
+      borderRadius: variables.componentBorderRadiusCard,
+      backgroundColor: theme.cardBG,
     },
 
     // The shade under the number on a photo: as tall as the number and the
@@ -1980,6 +2100,10 @@ const staticStyles = (theme: ThemeColors) =>
       borderBottomWidth: 1,
     },
 
+    sessionsCalendarCompactSkeleton: {
+      backgroundColor: theme.componentBG,
+    },
+
     // Shared period-navigation header (compact sessions calendar, Statistics
     // range navigator): label leading, controls trailing. The row is as tall as
     // the calendar library's arrow row used to be (48 + its 6px top margin), so
@@ -2349,6 +2473,11 @@ const staticStyles = (theme: ThemeColors) =>
       color: theme.white,
     },
 
+    appleSignInNativeButton: {
+      height: 48,
+      width: '100%',
+    },
+
     googleSignInButton: {
       backgroundColor: theme.white,
       borderWidth: 1,
@@ -2424,6 +2553,17 @@ const staticStyles = (theme: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
       zIndex: 20,
+    },
+
+    splashScreenBG: {
+      backgroundColor: theme.splashBG,
+    },
+
+    // The storyboard asset is 108pt (108/216/324 at 1x/2x/3x). The logo of the JS
+    // overlay is as large, so the native to JS handoff doesn't show.
+    splashScreenLogo: {
+      width: 108,
+      height: 108,
     },
 
     settingValueButton: {
@@ -2523,6 +2663,10 @@ const staticStyles = (theme: ThemeColors) =>
 
     textPlainColor: {
       color: theme.text,
+    },
+
+    textIconColor: {
+      color: theme.icon,
     },
 
     textNormal: {
@@ -3129,6 +3273,10 @@ const staticStyles = (theme: ThemeColors) =>
       justifyContent: 'center',
     },
 
+    dateSelectorMonthSelected: {
+      backgroundColor: theme.appColor,
+    },
+
     pushNotificationBannerContainer: {
       position: 'absolute',
       left: 12,
@@ -3321,6 +3469,13 @@ const staticStyles = (theme: ThemeColors) =>
       borderWidth: 1,
       alignItems: 'center',
       justifyContent: 'center',
+      backgroundColor: 'transparent',
+      borderColor: theme.border,
+    },
+
+    filterPillSelected: {
+      backgroundColor: theme.appColor,
+      borderColor: theme.appColor,
     },
 
     drinkTypeChipRow: {
@@ -3408,6 +3563,12 @@ const staticStyles = (theme: ThemeColors) =>
       bottom: 20,
     },
 
+    dayOverviewSkeletonTile: {
+      minHeight: 84,
+      borderRadius: 8,
+      backgroundColor: theme.cardBG,
+    },
+
     // The code reads like the one under the QR code: big, spaced, centred.
     joinSessionCodeInput: {
       fontSize: variables.joinSessionCodeInputFontSize,
@@ -3425,6 +3586,14 @@ const staticStyles = (theme: ThemeColors) =>
       borderRadius: variables.componentBorderRadiusCard,
       backgroundColor: theme.cardBG,
       borderColor: theme.border,
+    },
+
+    sessionInviteStackedAvatar: {
+      borderRadius: variables.avatarSizeNormal / 2 + 2,
+      borderWidth: 2,
+      borderColor: theme.cardSoftBG,
+      backgroundColor: theme.buttonDefaultBG,
+      overflow: 'hidden',
     },
 
     sessionInviteResetRow: {
@@ -3527,6 +3696,155 @@ const staticStyles = (theme: ThemeColors) =>
       paddingBottom: 24,
     },
 
+    drillDownSheet: {
+      minHeight: 240,
+      maxHeight: 560,
+    },
+
+    overviewEmptyTitle: {
+      color: theme.successHover,
+    },
+
+    overviewHeroChart: {
+      borderTopWidth: 1,
+      borderTopColor: theme.border,
+    },
+
+    liveDot: {
+      width: variables.liveDotSize,
+      height: variables.liveDotSize,
+      borderRadius: variables.liveDotSize / 2,
+      backgroundColor: theme.danger,
+    },
+
+    // Every chip is at least this wide, so the row overflows the card on a phone
+    // and the chip cut off at the edge shows there is more to scroll to.
+    liveSessionCardQuickAddWrapper: {
+      minWidth: 80,
+    },
+
+    liveSessionCardQuickAdd: {
+      backgroundColor: theme.buttonDefaultBG,
+      borderRadius: 8,
+    },
+
+    profileImageFallbackIcon: {
+      tintColor: theme.icon,
+    },
+
+    kpiCard: {
+      minHeight: 96,
+    },
+
+    kpiValue: {
+      fontSize: variables.kpiValueFontSize,
+      lineHeight: variables.kpiValueLineHeight,
+    },
+
+    miniLineChart: {
+      borderRadius: 10,
+    },
+
+    barListTrack: {
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: theme.border,
+      overflow: 'hidden',
+    },
+
+    barListFill: {
+      height: '100%',
+      borderRadius: 4,
+    },
+
+    barListValue: {
+      width: 34,
+    },
+
+    distributionBar: {
+      height: 12,
+    },
+
+    distributionBarTrack: {
+      borderRadius: 6,
+      backgroundColor: theme.border,
+      overflow: 'hidden',
+    },
+
+    distributionBarLegendDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      marginRight: 4,
+    },
+
+    hourPolar: {
+      aspectRatio: 1,
+    },
+
+    chartLegend: {
+      columnGap: 14,
+      rowGap: 6,
+    },
+
+    chartLegendItem: {
+      columnGap: 6,
+    },
+
+    chartLegendDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+    },
+
+    weeklyTrendLegendBar: {
+      width: 12,
+      height: 10,
+      borderRadius: 2,
+    },
+
+    weeklyTrendLegendLine: {
+      width: 16,
+      height: 2.5,
+      borderRadius: 2,
+    },
+
+    weeklyTrendLegendDashes: {
+      columnGap: 2,
+    },
+
+    weeklyTrendLegendDash: {
+      width: 4,
+      height: 2,
+    },
+
+    // The parts of a chart skeleton that don't shimmer (rings, grid lines, dense
+    // cell grids) have the resting colour of the blocks that do, so every
+    // skeleton reads as one colour family.
+    chartSkeletonGridLine: {
+      height: 1,
+      width: '100%',
+      backgroundColor: theme.skeletonBase,
+    },
+
+    chartSkeletonCalendarCell: {
+      aspectRatio: 1,
+      marginHorizontal: 1,
+      borderRadius: 3,
+      backgroundColor: theme.skeletonBase,
+    },
+
+    chartSkeletonHeatmapCell: {
+      margin: 0.5,
+      borderRadius: 2,
+      backgroundColor: theme.skeletonBase,
+    },
+
+    chartSkeletonRing: {
+      borderWidth: 1,
+      borderColor: theme.skeletonBase,
+    },
+
     // Fixed-width digits, so the text doesn't jitter as the seconds change.
     elapsedTime: {
       fontVariant: ['tabular-nums'],
@@ -3605,6 +3923,13 @@ const dynamicStyles = (theme: ThemeColors) =>
           (variables.fabBottom + variables.componentSizeLarge + 12),
       }) satisfies AnchorPosition,
 
+    distributionBarSegment: (value: number, color: string) =>
+      ({
+        flexGrow: value,
+        flexBasis: 0,
+        backgroundColor: color,
+      }) satisfies ViewStyle,
+
     editProfileImageContainer: (screenWidth: number) =>
       ({
         position: 'absolute',
@@ -3618,6 +3943,24 @@ const dynamicStyles = (theme: ThemeColors) =>
         borderRadius: variables.avatarSizeXLarge / 3,
         zIndex: 10,
       }) satisfies ViewStyle,
+
+    // The width and height are those of the original layout
+    enlargedImage: (
+      width: number,
+      height: number,
+      position: Animated.ValueXY,
+      scale: Animated.Value,
+    ) =>
+      ({
+        width,
+        height,
+        transform: [
+          {translateX: position.x},
+          {translateY: position.y},
+          {scale},
+        ],
+        resizeMode: 'cover',
+      }) satisfies Animated.WithAnimatedValue<ImageStyle>,
 
     nativeOverlayStyles: (current: OverlayStylesParams) =>
       ({
@@ -3688,6 +4031,13 @@ const dynamicStyles = (theme: ThemeColors) =>
       } satisfies ViewStyle;
     },
 
+    // A plain object on purpose. A created style would also set the pointer
+    // events of the children on web.
+    sessionFeedNewButtonTouches: (isVisible: boolean) =>
+      ({
+        pointerEvents: isVisible ? 'box-none' : 'none',
+      }) satisfies ViewStyle,
+
     maintenanceBeaverImage: (smallerScreenSize: number) =>
       ({
         width: smallerScreenSize * 0.75,
@@ -3753,6 +4103,12 @@ const dynamicStyles = (theme: ThemeColors) =>
         height: variables.sessionDrinksInputWindowSize,
       }) satisfies ViewStyle,
 
+    singleLineTextInput: (height: number | undefined, lineHeight?: number) =>
+      ({
+        height,
+        lineHeight,
+      }) satisfies TextStyle,
+
     switchThumbTransformation: (translateX: AnimatableNumericValue) =>
       ({
         transform: [{translateX}],
@@ -3792,6 +4148,12 @@ const plainStyles = (theme: ThemeColors) =>
       boxShadow: shadows.devMenuButton,
     },
 
+    // The style before it holds the modal's margins, one per side. On web a
+    // created `margin` loses to those.
+    modalKeyboardAvoidingView: {
+      margin: 0,
+    },
+
     floatingActionButton: {
       backgroundColor: theme.appColor,
       height: variables.floatingActionButtonSize,
@@ -3822,6 +4184,33 @@ const plainStyles = (theme: ThemeColors) =>
       borderColor: theme.border,
       backgroundColor: theme.appBG,
       boxShadow: shadows.sessionFeedNewButton,
+    },
+
+    // These are styles of HTML elements, not of React Native views.
+    googleSignInOverlay: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      opacity: 0,
+    },
+
+    webViewFrame: {
+      flex: 1,
+      width: '100%',
+      height: '100%',
+      border: 0,
+    },
+
+    // Web only: the height has to go again after `singleLineTextInput`.
+    singleLineTextInputMobileChrome: {
+      boxSizing: 'content-box',
+      height: undefined,
+      ...overflow.overflowAuto,
     },
 
     textInputDesktop: addOutlineWidth(theme, {}, 0),

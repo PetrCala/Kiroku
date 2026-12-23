@@ -1,4 +1,5 @@
 import type {
+  Animated,
   ColorValue,
   DimensionValue,
   ImageStyle,
@@ -292,7 +293,7 @@ function getSafeAreaPadding(
 /**
  * Returns auto grow text input style
  */
-function getWidthStyle(width: number): ViewStyle & ImageStyle {
+function getWidthStyle(width: DimensionValue): Pick<ViewStyle, 'width'> {
   return {
     width,
   };
@@ -402,7 +403,10 @@ function getBackgroundColorWithOpacityStyle(
     : {backgroundColor: getColorWithOpacity(backgroundColor, opacity)};
 }
 
-function getWidthAndHeightStyle(width: number, height?: number): ViewStyle {
+function getWidthAndHeightStyle(
+  width: DimensionValue,
+  height?: DimensionValue,
+): ViewStyle & ImageStyle {
   return {
     width,
     height: height ?? width,
@@ -619,6 +623,15 @@ function combineStyles<T extends AllStyles>(...allStyles: Array<T | T[]>): T[] {
 }
 
 /**
+ * Get variable padding-bottom as style
+ */
+function getPaddingBottom(paddingBottom: number): ViewStyle {
+  return {
+    paddingBottom,
+  };
+}
+
+/**
  * Get variable padding-left as style
  */
 function getPaddingLeft(paddingLeft: number): ViewStyle {
@@ -637,6 +650,141 @@ function getPaddingRight(paddingRight: number): ViewStyle {
 }
 
 /**
+ * Get variable padding-top as style
+ */
+function getPaddingTop(paddingTop: number): ViewStyle {
+  return {
+    paddingTop,
+  };
+}
+
+/**
+ * Get variable margin-bottom as style
+ */
+function getMarginBottom(marginBottom: number): ViewStyle {
+  return {
+    marginBottom,
+  };
+}
+
+/**
+ * Get variable margin-top as style
+ */
+function getMarginTop(marginTop: number): ViewStyle {
+  return {
+    marginTop,
+  };
+}
+
+/**
+ * Get the distance from the top as style
+ */
+function getTop(top: number): ViewStyle {
+  return {
+    top,
+  };
+}
+
+/**
+ * Get the distance from the left as style
+ */
+function getLeft(left: DimensionValue): Pick<ViewStyle, 'left'> {
+  return {
+    left,
+  };
+}
+
+/**
+ * Get the distance from the bottom as style
+ */
+function getBottom(bottom: number): ViewStyle {
+  return {
+    bottom,
+  };
+}
+
+/**
+ * Returns a style that puts an element at a place in its parent. Without a
+ * height it is as high as its content.
+ */
+function getAbsolutePositionStyle(
+  left: number,
+  top: number,
+  width: number,
+  height?: number,
+): ViewStyle {
+  return {
+    position: 'absolute',
+    left,
+    top,
+    width,
+    height,
+  };
+}
+
+/**
+ * Returns a style that makes a circle of an element
+ */
+function getCircleStyle(size: number): ViewStyle {
+  return {
+    width: size,
+    height: size,
+    borderRadius: size / 2,
+  };
+}
+
+/**
+ * Returns a style with the specified place in the order of layers
+ */
+function getZIndexStyle(zIndex: number): ViewStyle {
+  return {
+    zIndex,
+  };
+}
+
+/**
+ * Returns a style for one of several elements in a row that overlap. The first
+ * lies on top, and each of the others is tucked under the one before it.
+ */
+function getOverlappingItemStyle(
+  index: number,
+  count: number,
+  overlap: number,
+): ViewStyle {
+  return {
+    marginLeft: index === 0 ? 0 : -overlap,
+    zIndex: count - index,
+  };
+}
+
+/**
+ * Returns a style with the specified width to height ratio
+ */
+function getAspectRatioStyle(aspectRatio: number): ViewStyle {
+  return {
+    aspectRatio,
+  };
+}
+
+/**
+ * Returns a style with the specified opacity, which may be animated
+ */
+function getOpacityStyle<T extends number | Animated.Value>(
+  opacity: T,
+): {opacity: T} {
+  return {opacity};
+}
+
+/**
+ * Returns a style with the specified scale, which may be animated
+ */
+function getTransformScaleStyle<T extends number | Animated.Value>(
+  scale: T,
+): {transform: [{scale: T}]} {
+  return {transform: [{scale}]};
+}
+
+/**
  * Get height as style
  */
 function getHeight(height: number): ViewStyle {
@@ -651,6 +799,33 @@ function getHeight(height: number): ViewStyle {
 function getMinimumHeight(minHeight: number): ViewStyle {
   return {
     minHeight,
+  };
+}
+
+/**
+ * Get minimum width as style
+ */
+function getMinimumWidth(minWidth: number): ViewStyle {
+  return {
+    minWidth,
+  };
+}
+
+/**
+ * Get maximum height as style
+ */
+function getMaximumHeight(maxHeight: number): ViewStyle {
+  return {
+    maxHeight,
+  };
+}
+
+/**
+ * Get maximum width as style
+ */
+function getMaximumWidth(maxWidth: number): ViewStyle {
+  return {
+    maxWidth,
   };
 }
 
@@ -808,11 +983,28 @@ const staticStyleUtils = {
   getBackgroundColorStyle,
   getBackgroundColorWithOpacityStyle,
   getColorWithOpacity,
+  getPaddingBottom,
   getPaddingLeft,
   getPaddingRight,
+  getPaddingTop,
+  getMarginBottom,
+  getMarginTop,
+  getTop,
+  getBottom,
+  getLeft,
+  getZIndexStyle,
+  getAbsolutePositionStyle,
+  getOverlappingItemStyle,
+  getAspectRatioStyle,
+  getCircleStyle,
+  getOpacityStyle,
+  getTransformScaleStyle,
   getQrCodeSizeStyle,
   getHeight,
   getMinimumHeight,
+  getMinimumWidth,
+  getMaximumHeight,
+  getMaximumWidth,
   getHorizontalStackedAvatarBorderStyle,
   getHorizontalStackedAvatarStyle,
   getHorizontalStackedOverlayAvatarStyle,
