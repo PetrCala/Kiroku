@@ -101,8 +101,9 @@
  *            processing? Exit 0 only when the build is there and VALID; exit 1
  *            when it is missing, expired, failed processing, or --wait ran out
  *            of time. --wait polls (30s) until the build appears and leaves
- *            PROCESSING, which is what the fastlane `ios beta` lane needs after
- *            an upload that reported a failure Apple had in fact accepted.
+ *            PROCESSING, which is what fastlane's upload_beta_to_testflight
+ *            lane needs after an upload that reported a failure Apple had in
+ *            fact accepted.
  *            Writes nothing.
  *   clone-testflight
  *            Recreate the source record's TestFlight beta groups on the
@@ -144,7 +145,8 @@
  *                      processing, instead of reporting the state right now
  *   --timeout <s>      build-status: seconds --wait may spend on PROCESSING
  *                      (default 900); a build that never shows up at all is
- *                      given 600s before --wait gives up on it
+ *                      given 2400s before --wait gives up on it, or
+ *                      --timeout if that is shorter
  *                      distribute: seconds to keep retrying a group that
  *                      refuses the build with 404/422 (default 300)
  *   --with-testers     clone-testflight: also add the source groups' testers,
@@ -2073,7 +2075,7 @@ async function cmdDistribute(appId) {
 // Read-only: is this CFBundleVersion on App Store Connect, and has it finished
 // processing?
 //
-// The fastlane `ios beta` lane asks after an upload altool reported as failed,
+// fastlane's upload_beta_to_testflight asks after an upload altool reported as failed,
 // to tell a binary that never landed from one that landed and lost the
 // connection on the way back. Apple rejects the retry of the latter with 90189
 // (Redundant Binary Upload), which proves the delivery worked, but the error
