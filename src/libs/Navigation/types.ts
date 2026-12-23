@@ -13,7 +13,7 @@ import type CONST from '@src/CONST';
 import type NAVIGATORS from '@src/NAVIGATORS';
 import type SCREENS from '@src/SCREENS';
 import type {Route as Routes} from '@src/ROUTES';
-import type {DrinkingSessionId} from '@src/types/onyx';
+import type {DrinkingSessionId, GroupID} from '@src/types/onyx';
 import type {DateString, UserID} from '@src/types/onyx/OnyxCommon';
 
 type NavigationRef = NavigationContainerRefWithCurrent<RootStackParamList>;
@@ -193,12 +193,30 @@ type NotificationCenterNavigatorParamList = {
   [SCREENS.NOTIFICATION_CENTER.ROOT]: undefined;
 };
 
+// Groups (docs/groups.md). The screen a link or an invite opens is a root
+// screen instead, see SharedScreensParamList and AuthScreensParamList.
+type GroupNavigatorParamList = {
+  [SCREENS.GROUP.CREATE]: undefined;
+  [SCREENS.GROUP.ROOT]: {groupID: GroupID};
+  [SCREENS.GROUP.MONTH]: {groupID: GroupID};
+  [SCREENS.GROUP.MEMBERS]: {groupID: GroupID};
+  [SCREENS.GROUP.INVITE]: {groupID: GroupID};
+  [SCREENS.GROUP.INVITE_FRIENDS]: {groupID: GroupID};
+  [SCREENS.GROUP.SETTINGS]: {groupID: GroupID};
+  [SCREENS.GROUP.EDIT]: {groupID: GroupID};
+  // `leave`: the owner picks who takes over because they're leaving.
+  [SCREENS.GROUP.HAND_OVER]: {groupID: GroupID; leave?: 'true'};
+  [SCREENS.GROUP.START_SESSION]: {groupID: GroupID};
+  [SCREENS.GROUP.REPORT]: {groupID: GroupID};
+};
+
 type RightModalNavigatorParamList = {
   [SCREENS.RIGHT_MODAL
     .DRINKING_SESSION]: NavigatorScreenParams<DrinkingSessionNavigatorParamList>;
   [SCREENS.RIGHT_MODAL
     .PROFILE]: NavigatorScreenParams<ProfileNavigatorParamList>;
   [SCREENS.RIGHT_MODAL.SOCIAL]: NavigatorScreenParams<SocialNavigatorParamList>;
+  [SCREENS.RIGHT_MODAL.GROUP]: NavigatorScreenParams<GroupNavigatorParamList>;
   [SCREENS.RIGHT_MODAL
     .NOTIFICATION_CENTER]: NavigatorScreenParams<NotificationCenterNavigatorParamList>;
   [SCREENS.RIGHT_MODAL
@@ -233,6 +251,10 @@ type SharedScreensParamList = {
   // Shared session join link target (`s/<code>`); signed-out visitors land
   // here too.
   [SCREENS.SHARED_SESSION_JOIN]: {
+    code: string;
+  };
+  // A group's link target (`g/<code>`); signed-out visitors land here too.
+  [SCREENS.GROUP_JOIN]: {
     code: string;
   };
   // [SCREENS.TRANSITION_BETWEEN_APPS]: {
@@ -270,6 +292,10 @@ type AuthScreensParamList = SharedScreensParamList & {
   [SCREENS.SHARED_SESSION_INVITE_ACCEPT]: {
     sessionId: DrinkingSessionId;
   };
+  // An invite to a group, waiting for an answer.
+  [SCREENS.GROUP_INVITED]: {
+    groupID: GroupID;
+  };
   [NAVIGATORS.RIGHT_MODAL_NAVIGATOR]: NavigatorScreenParams<RightModalNavigatorParamList>;
   [NAVIGATORS.SESSIONS_CALENDAR_NAVIGATOR]: NavigatorScreenParams<SessionsCalendarNavigatorParamList>;
   [NAVIGATORS.DAY_OVERVIEW_NAVIGATOR]: NavigatorScreenParams<DayOverviewNavigatorParamList>;
@@ -288,6 +314,7 @@ export type {
   BackToParams,
   DayOverviewNavigatorParamList,
   DrinkingSessionNavigatorParamList,
+  GroupNavigatorParamList,
   OnboardingModalNavigatorParamList,
   NavigationStateRoute,
   NavigationPartialRoute,

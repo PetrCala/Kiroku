@@ -22,6 +22,9 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
     [SCREENS.SHARED_SESSION_JOIN_CODE]: ROUTES.SHARED_SESSION_JOIN_CODE,
     [SCREENS.SHARED_SESSION_INVITE_ACCEPT]:
       ROUTES.SHARED_SESSION_INVITE_ACCEPT.route,
+    // A group's link (`g/<code>`), in both stacks too, and an invite to it.
+    [SCREENS.GROUP_JOIN]: ROUTES.GROUP_JOIN.route,
+    [SCREENS.GROUP_INVITED]: ROUTES.GROUP_INVITED.route,
 
     // Sidebar
     [NAVIGATORS.BOTTOM_TAB_NAVIGATOR]: {
@@ -239,6 +242,21 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
         [SCREENS.RIGHT_MODAL.NOTIFICATION_CENTER]: {
           screens: {
             [SCREENS.NOTIFICATION_CENTER.ROOT]: ROUTES.NOTIFICATION_CENTER,
+          },
+        },
+        [SCREENS.RIGHT_MODAL.GROUP]: {
+          screens: {
+            [SCREENS.GROUP.CREATE]: ROUTES.GROUP_CREATE,
+            [SCREENS.GROUP.ROOT]: ROUTES.GROUP.route,
+            [SCREENS.GROUP.MONTH]: ROUTES.GROUP_MONTH.route,
+            [SCREENS.GROUP.MEMBERS]: ROUTES.GROUP_MEMBERS.route,
+            [SCREENS.GROUP.INVITE]: ROUTES.GROUP_INVITE.route,
+            [SCREENS.GROUP.INVITE_FRIENDS]: ROUTES.GROUP_INVITE_FRIENDS.route,
+            [SCREENS.GROUP.SETTINGS]: ROUTES.GROUP_SETTINGS.route,
+            [SCREENS.GROUP.EDIT]: ROUTES.GROUP_EDIT.route,
+            [SCREENS.GROUP.HAND_OVER]: ROUTES.GROUP_HAND_OVER.route,
+            [SCREENS.GROUP.START_SESSION]: ROUTES.GROUP_START_SESSION.route,
+            [SCREENS.GROUP.REPORT]: ROUTES.GROUP_REPORT.route,
           },
         },
       },

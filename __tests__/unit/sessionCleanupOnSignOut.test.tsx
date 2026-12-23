@@ -242,6 +242,10 @@ jest.mock('@hooks/useLiveSessionColdStart', () => ({
   __esModule: true,
   default: () => true,
 }));
+jest.mock('@components/GroupListSync', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock(
   '@libs/Navigation/AppNavigator/getRootNavigatorScreenOptions',
   () => ({

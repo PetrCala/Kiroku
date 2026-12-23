@@ -18,18 +18,22 @@ import {NAVIGATE_SETTLE_MS, isOnboardingPath} from './OnboardingGuard';
  */
 const MAX_SETTLE_ATTEMPTS = 10;
 
-/** The screen a pending link reopens: a friend invite or a join link. */
+/** The screen a pending link reopens: a friend invite, a session or a group. */
 function getPendingInviteRoute(pendingInvite: PendingFriendInvite): Route {
   if (pendingInvite.kind === CONST.FRIEND_INVITE.PENDING_KIND.SESSION) {
     return ROUTES.SHARED_SESSION_JOIN.getRoute(pendingInvite.code);
+  }
+  if (pendingInvite.kind === CONST.FRIEND_INVITE.PENDING_KIND.GROUP) {
+    return ROUTES.GROUP_JOIN.getRoute(pendingInvite.code);
   }
   return ROUTES.ADD_FRIEND.getRoute(pendingInvite.code);
 }
 
 /**
  * Reopens a link that was opened while signed out, once the user has signed
- * in and finished onboarding: a friend invite (`add/<code>`) or a shared
- * session's join link (`s/<code>`). The signed-out screen stashes the code in
+ * in and finished onboarding: a friend invite (`add/<code>`), a shared
+ * session's join link (`s/<code>`) or a group's (`g/<code>`). The signed-out
+ * screen stashes the code in
  * `PENDING_FRIEND_INVITE`, with the kind of link (none means a friend invite,
  * as stashed by older builds); this guard, mounted next to `OnboardingGuard`,
  * waits for the same readiness signal (`isReady` and no onboarding to run)

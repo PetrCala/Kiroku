@@ -88,6 +88,10 @@ function RightModalNavigator({navigation}: RightModalNavigatorProps) {
                 ModalStackNavigators.NotificationCenterModalStackNavigator
               }
             />
+            <Stack.Screen
+              name={SCREENS.RIGHT_MODAL.GROUP}
+              component={ModalStackNavigators.GroupModalStackNavigator}
+            />
           </Stack.Navigator>
         </RightModalSwipeBackContext.Provider>
       </View>

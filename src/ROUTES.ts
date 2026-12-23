@@ -1,7 +1,7 @@
 import type {ValueOf} from 'type-fest';
 import type {SocialTab} from '@libs/Navigation/types';
 import type CONST from './CONST';
-import type {DrinkingSessionId} from './types/onyx';
+import type {DrinkingSessionId, GroupID} from './types/onyx';
 import type {UserID, DateString} from './types/onyx/OnyxCommon';
 
 /**
@@ -264,6 +264,68 @@ const ROUTES = {
     route: 'session-invite/:sessionId',
     getRoute: (sessionId: DrinkingSessionId) =>
       `session-invite/${sessionId}` as const,
+  },
+
+  // Groups, shown to people as "Crews" (docs/groups.md), behind GROUPS. The
+  // link (https://app.kiroku.cz/g/<code>, also what the QR code holds) is in
+  // both root stacks, like SHARED_SESSION_JOIN.
+  GROUP_JOIN: {
+    route: 'g/:code',
+    getRoute: (code: string) => `g/${code}` as const,
+  },
+  // Answer an invite: the same screen as the link's. The path a push about an
+  // invite opens, so kiroku-api names it too.
+  GROUP_INVITED: {
+    route: 'groups/:groupID/invited',
+    getRoute: (groupID: GroupID) => `groups/${groupID}/invited` as const,
+  },
+  // Never a group's id: those have 20 characters.
+  GROUP_CREATE: 'groups/new',
+  // The path a push about a group opens, so kiroku-api names it too.
+  GROUP: {
+    route: 'groups/:groupID',
+    getRoute: (groupID: GroupID) => `groups/${groupID}` as const,
+  },
+  GROUP_MONTH: {
+    route: 'groups/:groupID/month',
+    getRoute: (groupID: GroupID) => `groups/${groupID}/month` as const,
+  },
+  GROUP_MEMBERS: {
+    route: 'groups/:groupID/members',
+    getRoute: (groupID: GroupID) => `groups/${groupID}/members` as const,
+  },
+  // The QR code and the link.
+  GROUP_INVITE: {
+    route: 'groups/:groupID/invite',
+    getRoute: (groupID: GroupID) => `groups/${groupID}/invite` as const,
+  },
+  GROUP_INVITE_FRIENDS: {
+    route: 'groups/:groupID/invite-friends',
+    getRoute: (groupID: GroupID) => `groups/${groupID}/invite-friends` as const,
+  },
+  GROUP_SETTINGS: {
+    route: 'groups/:groupID/settings',
+    getRoute: (groupID: GroupID) => `groups/${groupID}/settings` as const,
+  },
+  GROUP_EDIT: {
+    route: 'groups/:groupID/edit',
+    getRoute: (groupID: GroupID) => `groups/${groupID}/edit` as const,
+  },
+  // Pick who gets the group. With `leave` the owner leaves it right after.
+  GROUP_HAND_OVER: {
+    route: 'groups/:groupID/hand-over',
+    getRoute: (groupID: GroupID, isLeaving = false) =>
+      isLeaving
+        ? (`groups/${groupID}/hand-over?leave=true` as const)
+        : (`groups/${groupID}/hand-over` as const),
+  },
+  GROUP_START_SESSION: {
+    route: 'groups/:groupID/start-session',
+    getRoute: (groupID: GroupID) => `groups/${groupID}/start-session` as const,
+  },
+  GROUP_REPORT: {
+    route: 'groups/:groupID/report',
+    getRoute: (groupID: GroupID) => `groups/${groupID}/report` as const,
   },
 
   STATISTICS: 'statistics',

@@ -16,6 +16,7 @@ import CrashReportingSync from '@components/CrashReportingSync';
 import FloatingDeletedSessionBar from '@components/DeletedSessionBar/FloatingDeletedSessionBar';
 import HeldDrinkRemovalSync from '@components/HeldDrinkRemovalSync';
 import HeldSessionDeleteSync from '@components/HeldSessionDeleteSync';
+import GroupListSync from '@components/GroupListSync';
 import OwnSessionHistorySync from '@components/OwnSessionHistorySync';
 import PushNotificationManager from '@components/PushNotifications/PushNotificationManager';
 import RefusedWriteAlert from '@components/RefusedWriteAlert';
@@ -64,6 +65,9 @@ const joinSessionCodeScreen = () =>
 const acceptSessionInviteScreen = () =>
   require<ReactComponentModule>('@screens/SharedSession/AcceptSessionInviteScreen')
     .default;
+
+const joinGroupScreen = () =>
+  require<ReactComponentModule>('@screens/Groups/JoinGroupScreen').default;
 
 const RootStack = createStackNavigator<AuthScreensParamList>();
 
@@ -241,6 +245,18 @@ function AuthScreensContent() {
           options={screenOptions.fullScreen}
           getComponent={acceptSessionInviteScreen}
         />
+        {/* Groups (GROUPS): the same screen for a group's link, which also
+            resolves in the public stack, and for an invite to it. */}
+        <RootStack.Screen
+          name={SCREENS.GROUP_JOIN}
+          options={screenOptions.fullScreen}
+          getComponent={joinGroupScreen}
+        />
+        <RootStack.Screen
+          name={SCREENS.GROUP_INVITED}
+          options={screenOptions.fullScreen}
+          getComponent={joinGroupScreen}
+        />
         <RootStack.Screen
           name={NAVIGATORS.RIGHT_MODAL_NAVIGATOR}
           options={screenOptions.rightModalNavigator}
@@ -296,6 +312,7 @@ function AuthScreens() {
       <OwnSessionHistorySync />
       <HeldSessionDeleteSync />
       <HeldDrinkRemovalSync />
+      <GroupListSync />
       <AuthScreensContent />
       <PushNotificationManager />
     </>

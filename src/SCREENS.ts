@@ -19,6 +19,10 @@ const SCREENS = {
   SHARED_SESSION_JOIN: 'SharedSessionJoin',
   SHARED_SESSION_JOIN_CODE: 'SharedSessionJoinCode',
   SHARED_SESSION_INVITE_ACCEPT: 'SharedSessionInviteAccept',
+  // Groups (docs/groups.md): one screen for a group's link, in both root
+  // stacks, and for an invite to it, signed in only.
+  GROUP_JOIN: 'GroupJoin',
+  GROUP_INVITED: 'GroupInvited',
 
   ONBOARDING: {
     TERMS: 'Onboarding_Terms',
@@ -31,6 +35,7 @@ const SCREENS = {
     PROFILE: 'Profile',
     SOCIAL: 'Social',
     NOTIFICATION_CENTER: 'NotificationCenter',
+    GROUP: 'Group',
   },
 
   DAY_OVERVIEW: {
@@ -128,6 +133,20 @@ const SCREENS = {
   // `SETTINGS.NOTIFICATIONS`.
   NOTIFICATION_CENTER: {
     ROOT: 'NotificationCenter_Root',
+  },
+
+  GROUP: {
+    CREATE: 'Group_Create',
+    ROOT: 'Group_Root',
+    MONTH: 'Group_Month',
+    MEMBERS: 'Group_Members',
+    INVITE: 'Group_Invite',
+    INVITE_FRIENDS: 'Group_InviteFriends',
+    SETTINGS: 'Group_Settings',
+    EDIT: 'Group_Edit',
+    HAND_OVER: 'Group_HandOver',
+    START_SESSION: 'Group_StartSession',
+    REPORT: 'Group_Report',
   },
 
   STATISTICS: {

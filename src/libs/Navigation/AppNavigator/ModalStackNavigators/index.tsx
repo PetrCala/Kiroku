@@ -9,6 +9,7 @@ import type {
   DayOverviewNavigatorParamList,
   DrinkingSessionNavigatorParamList,
   ProfileNavigatorParamList,
+  GroupNavigatorParamList,
   SessionsCalendarNavigatorParamList,
   SettingsNavigatorParamList,
   NotificationCenterNavigatorParamList,
@@ -284,10 +285,45 @@ const NotificationCenterModalStackNavigator =
         .default,
   });
 
+const GroupModalStackNavigator =
+  createModalStackNavigator<GroupNavigatorParamList>({
+    [SCREENS.GROUP.CREATE]: () =>
+      require<ReactComponentModule>('@screens/Groups/CreateGroupScreen')
+        .default,
+    [SCREENS.GROUP.ROOT]: () =>
+      require<ReactComponentModule>('@screens/Groups/GroupScreen').default,
+    [SCREENS.GROUP.MONTH]: () =>
+      require<ReactComponentModule>('@screens/Groups/GroupMonthScreen').default,
+    [SCREENS.GROUP.MEMBERS]: () =>
+      require<ReactComponentModule>('@screens/Groups/GroupMembersScreen')
+        .default,
+    [SCREENS.GROUP.INVITE]: () =>
+      require<ReactComponentModule>('@screens/Groups/GroupInviteScreen')
+        .default,
+    [SCREENS.GROUP.INVITE_FRIENDS]: () =>
+      require<ReactComponentModule>('@screens/Groups/GroupInviteFriendsScreen')
+        .default,
+    [SCREENS.GROUP.SETTINGS]: () =>
+      require<ReactComponentModule>('@screens/Groups/GroupSettingsScreen')
+        .default,
+    [SCREENS.GROUP.EDIT]: () =>
+      require<ReactComponentModule>('@screens/Groups/EditGroupScreen').default,
+    [SCREENS.GROUP.HAND_OVER]: () =>
+      require<ReactComponentModule>('@screens/Groups/GroupHandOverScreen')
+        .default,
+    [SCREENS.GROUP.START_SESSION]: () =>
+      require<ReactComponentModule>('@screens/Groups/GroupStartSessionScreen')
+        .default,
+    [SCREENS.GROUP.REPORT]: () =>
+      require<ReactComponentModule>('@screens/Groups/ReportGroupScreen')
+        .default,
+  });
+
 export {
   DayOverviewModalStackNavigator,
   DrinkingSessionModalStackNavigator,
   NotificationCenterModalStackNavigator,
+  GroupModalStackNavigator,
   ProfileModalStackNavigator,
   SessionsCalendarModalStackNavigator,
   SettingsModalStackNavigator,
