@@ -8,8 +8,7 @@ description: Say which of the caches the native builds restore are missing, with
 # Each key and path list below has to match the place that saves or restores the cache:
 #   node_modules  .github/actions/composite/setupNode
 #   Pods          the Pods steps in testBuild.yml, platformDeploy.yml, screenshots.yml and
-#                 seedIosCompileCache.yml. A hit skips `pod install`, so the key holds everything
-#                 that reads. With a file missing there, a change to it would not reach the app.
+#                 seedIosCompileCache.yml. .github/scripts/podsCacheInputs.sh says what is in the key.
 #   gems          ruby/setup-ruby with `bundler-cache: true`, which builds its own key. Its version
 #                 and the runner image's name for itself are part of that key, so look at the key in
 #                 a "Setup Ruby" log after moving either.
@@ -47,7 +46,7 @@ runs:
       shell: bash
       run: |
         jq 'del(.version, .packages[""].version)' package-lock.json > normalized-package-lock.json
-        jq '{expo}' package.json > package-expo-config.json
+        .github/scripts/podsCacheInputs.sh > pods-cache-inputs.txt
 
     # setup-ruby puts the plain SHA-256 of Gemfile.lock at the end of its key. `hashFiles` hashes
     # that hash once more, so it can't be used here.
@@ -79,7 +78,7 @@ runs:
         path: |
           ios/Pods
           ios/build/generated
-        key: ${{ inputs.os }}-pods-cache-${{ hashFiles('ios/Podfile', 'ios/Podfile.lock', 'ios/kiroku.xcodeproj/project.pbxproj', 'Gemfile.lock', 'firebase.json', 'react-native.config.js', 'package-expo-config.json', 'normalized-package-lock.json', 'patches/**') }}
+        key: ${{ inputs.os }}-pods-cache-${{ hashFiles('pods-cache-inputs.txt') }}
         lookup-only: true
 
     - name: Look up Ruby gems

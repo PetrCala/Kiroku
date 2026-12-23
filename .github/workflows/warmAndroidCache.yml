@@ -62,6 +62,13 @@ jobs:
         with:
           restore-gradle: false
 
+      # Builds go on without ccache if it can't be installed. Here there would be nothing to save.
+      - name: Stop if ccache is missing
+        if: steps.caches.outputs.cache-hit != 'true' && env.CCACHE == ''
+        run: |
+          echo "::error::ccache could not be installed, see the step before."
+          exit 1
+
       # The release bundle up to the point where it would be signed, and without sending its R8
       # mapping to Crashlytics, because nobody gets this build. The ad hoc test build shares all of
       # the library tasks and compiles two of the same four ABIs.
@@ -73,11 +80,11 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: Show what was compiled
-        if: steps.caches.outputs.cache-hit != 'true' && env.CCACHE != ''
+        if: steps.caches.outputs.cache-hit != 'true'
         run: '"$CCACHE" --show-stats'
 
       - name: Save the C++ compile cache
-        if: steps.caches.outputs.cache-hit != 'true' && env.CCACHE != ''
+        if: steps.caches.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ~/.ccache
@@ -103,8 +110,10 @@ jobs:
             ~/.gradle/wrapper
           key: ${{ steps.caches.outputs.gradle-key }}
 
-  # Together they are 2.4 GB of the 10 GB the repository gets, and only the newest of each is any
-  # use. A job of its own, because it needs a token that can delete, which the build must not have.
+  # Together they are 2.4 GB of the 10 GB the repository gets. Of the Gradle ones (2 GB) only the
+  # newest is any use, because every build can start from it. The C++ ones (0.3 GB) work only for the
+  # dependencies they came from, so a few stay for branches that don't have the newest yet. A job of
+  # its own, because it needs a token that can delete, which the build must not have.
   dropOldCaches:
     name: Drop older Android build caches
     needs: warm
@@ -112,14 +121,31 @@ jobs:
     permissions:
       actions: write
     steps:
-      - name: Delete all but the newest of each
+      - name: Delete all but the newest Gradle cache and the newest three C++ caches
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for prefix in Linux-android-gradle-home- Linux-android-ccache-; do
-            gh cache list --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key "$prefix" \
-              --sort created_at --order desc --limit 100 --json id --jq '.[1:][].id' |
+          drop() { # key prefix, how many to keep
+            gh cache list --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key "$1" \
+              --sort created_at --order desc --limit 100 --json id --jq ".[$2:][].id" |
               while read -r id; do
                 gh cache delete "$id" --repo "$GITHUB_REPOSITORY" || true
               done
-          done
+          }
+          drop Linux-android-gradle-home- 1
+          drop Linux-android-ccache- 3
+
+  # A job of its own, so that the webhook stays away from the build. failureNotifier.yml listens to
+  # preDeploy.yml alone.
+  announceFailure:
+    name: Announce the failure in Discord
+    needs: warm
+    # `cancelled` is a build that ran out of time.
+    if: ${{ !cancelled() && contains(fromJSON('["failure", "cancelled"]'), needs.warm.result) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: ./.github/actions/composite/announceFailedWorkflowInDiscord
+        with:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
