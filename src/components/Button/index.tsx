@@ -370,13 +370,12 @@ function Button(
         onMouseDown={onMouseDown}
         disabled={isLoading || isDisabled}
         wrapperStyle={[
-          isDisabled ? {...styles.cursorDisabled, ...styles.noSelect} : {},
+          isDisabled && [styles.cursorDisabled, styles.noSelect],
           styles.buttonContainer,
           style,
         ]}
-        // Flattened, so that on web too the last style wins: `innerStyles` may
-        // set `padding`, which loses to the button's own `paddingVertical` when
-        // both are created styles.
+        // Flattened because `innerStyles` may set `padding`: on web that loses to
+        // the button's own `paddingVertical` when both are created styles.
         style={StyleSheet.flatten([
           styles.button,
           StyleUtils.getButtonStyleWithIcon(
