@@ -1,5 +1,5 @@
 import type {StackScreenProps} from '@react-navigation/stack';
-import React, {useRef, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
@@ -17,7 +17,7 @@ import useNetwork from '@hooks/useNetwork';
 import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import useSharedSessionToLeave from '@hooks/useSharedSessionToLeave';
 import useThemeStyles from '@hooks/useThemeStyles';
-import {getNearbyTitle} from '@libs/Nearby/texts';
+import {getNearbyDeclineText, getNearbyTitle} from '@libs/Nearby/texts';
 import Navigation from '@libs/Navigation/Navigation';
 import type {AuthScreensParamList} from '@libs/Navigation/types';
 import {getSharedSessionInviteErrorKey} from '@libs/SessionInviteUtils';
@@ -45,7 +45,7 @@ type NearbyMatchScreenProps = StackScreenProps<
 /** What the user is waiting for, or got, on this screen. */
 type Answer = 'answering' | 'dismissing' | 'invited';
 
-type NearbyMatchContentProps = {
+type NearbyMatchContentProps = Pick<NearbyMatchScreenProps, 'navigation'> & {
   friendID: UserID;
 };
 
@@ -58,7 +58,7 @@ type NearbyMatchContentProps = {
  * It lives off the match in memory. Once that is gone (an hour passed, a
  * session ended, it was answered on another screen) it says so.
  */
-function NearbyMatchContent({friendID}: NearbyMatchContentProps) {
+function NearbyMatchContent({friendID, navigation}: NearbyMatchContentProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const {isOffline} = useNetwork();
@@ -105,6 +105,15 @@ function NearbyMatchContent({friendID}: NearbyMatchContentProps) {
   // The people already in it decide whether there is room.
   useOpenSharedSession(liveSessionID, isOwnSessionShared && mayAnswer);
 
+  // False too once another friend's match has been opened over this one.
+  const isMountedRef = useRef(false);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   const goBack = () => Navigation.goBack(ROUTES.HOME);
 
   const start = (next: Answer): boolean => {
@@ -134,7 +143,7 @@ function NearbyMatchContent({friendID}: NearbyMatchContentProps) {
           return;
         }
         settle('invited');
-        Nearby.finishNearbyMatch(friendID);
+        Nearby.replaceMatchWithInvite(friendID);
       })
       .catch((error: unknown) => {
         const currentSessionId = SharedSession.getCurrentSharedSessionId(error);
@@ -169,7 +178,15 @@ function NearbyMatchContent({friendID}: NearbyMatchContentProps) {
       return;
     }
     Nearby.dismissNearbyMatch(friendID)
-      .then(goBack)
+      .then(() => {
+        if (isMountedRef.current && navigation.isFocused()) {
+          goBack();
+          return;
+        }
+        // The user has moved on, and going back would close what they look at
+        // now. If this screen is still under it, it says that the match is gone.
+        settle(undefined);
+      })
       .catch(() => settle(undefined, 'nearbyFriends.screen.failed'));
   };
 
@@ -319,7 +336,7 @@ function NearbyMatchContent({friendID}: NearbyMatchContentProps) {
           )}
           <Button
             large
-            text={translate('nearbyFriends.match.notNow')}
+            text={getNearbyDeclineText(match, translate)}
             onPress={dismiss}
             isLoading={answer === 'dismissing'}
             isDisabled={isOffline || answer === 'answering'}
@@ -365,7 +382,7 @@ function NearbyMatchContent({friendID}: NearbyMatchContentProps) {
  * `nearby/<friendID>`, behind the nearby friends flags: with them off the route
  * shows the not-found view.
  */
-function NearbyMatchScreen({route}: NearbyMatchScreenProps) {
+function NearbyMatchScreen({route, navigation}: NearbyMatchScreenProps) {
   const isEnabled = useNearbyFriendsEnabled();
   const friendID = route.params?.friendID;
   if (!isEnabled || !friendID) {
@@ -374,7 +391,11 @@ function NearbyMatchScreen({route}: NearbyMatchScreenProps) {
   return (
     // Keyed on the friend: another one opened over this screen only changes its
     // params, and nothing from the first may carry over.
-    <NearbyMatchContent key={friendID} friendID={friendID} />
+    <NearbyMatchContent
+      key={friendID}
+      friendID={friendID}
+      navigation={navigation}
+    />
   );
 }
 

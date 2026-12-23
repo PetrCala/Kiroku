@@ -159,6 +159,19 @@ describe('the card', () => {
     expect(screen.queryByText('nearbyFriends.match.join')).toBeNull();
   });
 
+  it.each<[string, Partial<NearbyMatch>, string]>([
+    ['answers an offer', {}, 'notNow'],
+    ['only puts away a session that is over', {ended: true}, 'dismiss'],
+  ])('says out loud that the round button %s', (_name, changes, label) => {
+    mockWaiting = [waiting('kuba', 'Kuba', changes)];
+    render(<NearbyCard />);
+    expect(
+      screen.getByTestId('nearby-match-decline-kuba').props.accessibilityLabel,
+    ).toBe(
+      `nearbyFriends.match.${label}: nearbyFriends.match.title:{"displayName":"Kuba"}`,
+    );
+  });
+
   it('leaves the first line to the name of a friend who asked', () => {
     mockWaiting = [
       waiting('tomas', 'Tomáš Novotný', {asked_by_friend: true}),

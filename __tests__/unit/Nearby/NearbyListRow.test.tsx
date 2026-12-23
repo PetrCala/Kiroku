@@ -124,7 +124,7 @@ describe.each<[Locale, string[][]]>([
       [
         'Someone, Might be nearby. Their session is over',
         'Open, Someone',
-        'Not now, Someone',
+        'Dismiss, Someone',
       ],
     ],
   ],
@@ -136,7 +136,7 @@ describe.each<[Locale, string[][]]>([
       [
         'Někdo, Je možná poblízku. Relace už skončila',
         'Otevřít, Někdo',
-        'Teď ne, Někdo',
+        'Zavřít, Někdo',
       ],
     ],
   ],

@@ -8,6 +8,7 @@ import {useWaitingNearbyMatches} from '@hooks/useNearbyMatches';
 import useNetwork from '@hooks/useNetwork';
 import {
   getNearbyAcceptText,
+  getNearbyDeclineText,
   getNearbyHeading,
   getNearbyLine,
   getNearbySummary,
@@ -69,7 +70,7 @@ function NearbyCard() {
       ),
       acceptText,
       acceptAccessibilityLabel: `${acceptText}: ${title}`,
-      declineAccessibilityLabel: `${translate('nearbyFriends.match.notNow')}: ${title}`,
+      declineAccessibilityLabel: `${getNearbyDeclineText(match, translate)}: ${title}`,
       onAccept: () =>
         Navigation.navigate(ROUTES.NEARBY_MATCH.getRoute(friendID)),
       onDecline: () => dismiss(friendID),

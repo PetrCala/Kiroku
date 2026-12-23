@@ -1643,6 +1643,9 @@ export default {
       openSettings: 'Otevřít nastavení',
       allowInBrowser:
         'Kiroku nemá přístup k vaší poloze. Povolte ho tomuto webu v prohlížeči a zkuste to znovu.',
+      allowAgain:
+        'Prohlížeč chce znovu povolit přístup k poloze. Do té doby vás Kiroku nemůže s nikým spojit.',
+      allowLocation: 'Povolit polohu',
       friends: 'Přátelé',
       friendsDescription:
         'Vyberte, s kým vás může Kiroku spojit. Druhá strana si musí vybrat i vás. Neřekneme jim to.',
@@ -1687,6 +1690,7 @@ export default {
       join: 'Připojit se',
       open: 'Otevřít',
       notNow: 'Teď ne',
+      dismiss: 'Zavřít',
       showAll: 'Zobrazit přátele',
       hideAll: 'Skrýt přátele',
       dismissFailed: 'Nepodařilo se to skrýt. Zkuste to znovu.',
