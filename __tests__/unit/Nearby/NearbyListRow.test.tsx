@@ -100,6 +100,8 @@ function Rows() {
         key={notification.key}
         notification={notification}
         profile={name ? {display_name: name, photo_url: ''} : undefined}
+        // The pause after the rows move is the list's, and tested there.
+        onAnswer={giveAnswer => giveAnswer()}
       />
     );
   });

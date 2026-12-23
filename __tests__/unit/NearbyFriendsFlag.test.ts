@@ -14,6 +14,7 @@ import isNearbyFriendsEnabled from '@libs/Nearby/isNearbyFriendsEnabled';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {Config} from '@src/types/onyx';
+import type Experiment from '@src/types/onyx/Experiment';
 
 // Onyx batches updates through react-dom's unstable_batchedUpdates, which is
 // undefined in this RN test environment; run the callback synchronously.
@@ -44,11 +45,26 @@ const CASES: Array<[string, Flags, boolean]> = [
   ['all but SESSIONS_V2_SCHEMA', {...ALL_ON, SESSIONS_V2_SCHEMA: false}, false],
 ];
 
-async function setFlags(flags: Flags): Promise<void> {
+/** One that puts every account in the group with the flag on. */
+const EXPERIMENT: Experiment = {
+  id: 'nearby_1',
+  status: 'running',
+  treatment: 100,
+  min_version: '1.0.0',
+  started_at: 1,
+  planned_end_at: 2,
+  steps: [{at: 1, treatment: 100}],
+};
+
+async function setFlags(
+  flags: Partial<Flags> & {EXPERIMENTS?: boolean},
+  experiments?: Config['experiments'],
+): Promise<void> {
   const config: Config = {
     app_settings: {},
     maintenance: {maintenance_mode: false},
     feature_flags: flags,
+    ...(experiments && {experiments}),
   };
   await act(async () => {
     await Onyx.set(ONYXKEYS.CONFIG, config);
@@ -68,6 +84,7 @@ beforeEach(async () => {
 afterEach(() => {
   act(() => {
     FeatureFlags.setIsInternalBuild(false);
+    FeatureFlags.setAccountID(null);
   });
 });
 
@@ -96,4 +113,21 @@ it('re-renders when the kill switch flips', async () => {
   await waitFor(() => expect(result.current).toBe(true));
   await setFlags({...ALL_ON, NEARBY_FRIENDS: false});
   await waitFor(() => expect(result.current).toBe(false));
+});
+
+it('is never decided by an experiment, in a component or outside one', async () => {
+  act(() => FeatureFlags.setAccountID('account'));
+  const {result} = renderHook(() => useNearbyFriendsEnabled());
+  const {NEARBY_FRIENDS, ...others} = ALL_ON;
+  await setFlags({...others, EXPERIMENTS: true}, {NEARBY_FRIENDS: EXPERIMENT});
+  expect(result.current).toBe(false);
+  expect(isNearbyFriendsEnabled()).toBe(false);
+
+  // Nor does it get in the way of the switch.
+  await setFlags(
+    {...others, NEARBY_FRIENDS, EXPERIMENTS: true},
+    {NEARBY_FRIENDS: {...EXPERIMENT, treatment: 0}},
+  );
+  await waitFor(() => expect(result.current).toBe(true));
+  expect(isNearbyFriendsEnabled()).toBe(true);
 });
