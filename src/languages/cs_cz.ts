@@ -606,6 +606,11 @@ export default {
       description:
         'Odesílejte hlášení o pádech, abychom mohli rychleji opravovat chyby.',
     },
+    usageData: {
+      label: 'Sdílet, jak Kiroku používáš',
+      description:
+        'Odesílá, které části aplikace otevíráš a jak dlouho ti trvá zapsat sezení. Nikdy ne co a kolik piješ, kde jsi, ani nic, co napíšeš.',
+    },
     communicationsSection: {
       title: 'Komunikace',
     },
