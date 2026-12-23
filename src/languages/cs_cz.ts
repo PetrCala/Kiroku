@@ -1835,7 +1835,6 @@ export default {
       copyLink: 'Kopírovat odkaz',
       linkCopied: 'Odkaz zkopírován',
       pickFriends: 'Vybrat přátele',
-      done: 'Hotovo',
       couldNotLoad: 'Odkaz se nepodařilo načíst.',
       offline: 'Jste offline. Odkaz se tu ukáže, až budete zase online.',
       onlyAdmins: `Do ${GROUP_NOUN.genitive} tu mohou zvát jen správci.`,
