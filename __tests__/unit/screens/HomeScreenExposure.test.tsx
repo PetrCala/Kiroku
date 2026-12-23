@@ -83,8 +83,9 @@ jest.mock('@context/global/FirebaseContext', () => ({
     auth: {currentUser: {uid: 'AbCdEfGhIjKlMnOpQrStUvWxYz01'}},
   }),
 }));
+let mockIsInFront = true;
 jest.mock('@react-navigation/native', () => ({
-  useIsFocused: () => true,
+  useIsFocused: () => mockIsInFront,
   useFocusEffect: () => undefined,
 }));
 jest.mock('@navigation/Navigation', () => mockNothing());
@@ -154,8 +155,52 @@ beforeAll(() => {
   Onyx.init({keys: ONYXKEYS});
 });
 
+beforeEach(() => {
+  mockIsInFront = true;
+  mockLogOnce.mockClear();
+  mockSessionFeed.mockClear();
+});
+
 afterEach(() => {
   act(() => FeatureFlags.setAccountID(null));
+});
+
+/** Home for an account, with the feed and the check at these shares. */
+async function renderHome(feed: number, check: number) {
+  FeatureFlags.setAccountID(ACCOUNT);
+  await Onyx.set(ONYXKEYS.CONFIG, {
+    app_settings: {},
+    maintenance: {maintenance_mode: false},
+    feature_flags: {EXPERIMENTS: true},
+    experiments: {
+      SESSION_FEED: experiment('feed_1', feed),
+      AA_CHECK: experiment('check_1', check),
+    },
+  });
+  const getHome = () => {
+    const props = {
+      route: {params: undefined},
+      navigation: {},
+    } as unknown as ScreenProps;
+    // eslint-disable-next-line react/jsx-props-no-spreading
+    return <HomeScreen {...props} />;
+  };
+  const {rerender} = render(getHome());
+  await act(async () => {});
+  return {rerender: () => rerender(getHome())};
+}
+
+// Home stays mounted under every other tab, with nobody looking at it.
+it('counts nobody until Home is in front', async () => {
+  mockIsInFront = false;
+  const {rerender} = await renderHome(100, 100);
+  rerender();
+  expect(mockSessionFeed).toHaveBeenCalled();
+  expect(mockLogOnce).not.toHaveBeenCalled();
+
+  mockIsInFront = true;
+  rerender();
+  expect(mockLogOnce).toHaveBeenCalledTimes(2);
 });
 
 it.each([
@@ -164,25 +209,7 @@ it.each([
 ])(
   'Home counts both experiments with the feed at $feed',
   async ({feed, check, isFeedDrawn}) => {
-    mockLogOnce.mockClear();
-    mockSessionFeed.mockClear();
-    FeatureFlags.setAccountID(ACCOUNT);
-    await Onyx.set(ONYXKEYS.CONFIG, {
-      app_settings: {},
-      maintenance: {maintenance_mode: false},
-      feature_flags: {EXPERIMENTS: true},
-      experiments: {
-        SESSION_FEED: experiment('feed_1', feed),
-        AA_CHECK: experiment('check_1', check),
-      },
-    });
-    const props = {
-      route: {params: undefined},
-      navigation: {},
-    } as unknown as ScreenProps;
-    // eslint-disable-next-line react/jsx-props-no-spreading
-    render(<HomeScreen {...props} />);
-    await act(async () => {});
+    await renderHome(feed, check);
 
     expect(mockSessionFeed.mock.calls.length > 0).toBe(isFeedDrawn);
     const logged = mockLogOnce.mock.calls.map(([, name, what]) => [name, what]);
