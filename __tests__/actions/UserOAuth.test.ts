@@ -102,6 +102,9 @@ jest.mock('firebase/auth', () => ({
   verifyBeforeUpdateEmail: jest.fn(),
 }));
 
+// Only flushed after a password change, which these tests don't make.
+jest.mock('@libs/Network/SequentialQueue', () => ({flush: jest.fn()}));
+
 // provisionUser routes through API.makeRequestWithSideEffects; control it to
 // simulate the brand-new (resolve) vs returning (409 reject) server outcomes.
 jest.mock('@libs/API', () => ({

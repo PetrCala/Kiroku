@@ -53,7 +53,8 @@ async function captureForTimestamp(
   sessionId: DrinkingSessionId,
   timestamp: DrinksTimestamp,
 ): Promise<void> {
-  if (!getCurrentUserID()) {
+  const userID = getCurrentUserID();
+  if (!userID) {
     return;
   }
   try {
@@ -62,7 +63,9 @@ async function captureForTimestamp(
       return;
     }
     const location = await getCurrentLocation();
-    if (!location) {
+    // The fix can take seconds, and the queue sends as whoever is signed in by
+    // then.
+    if (!location || getCurrentUserID() !== userID) {
       return;
     }
     const optimisticData: OnyxUpdate[] = [

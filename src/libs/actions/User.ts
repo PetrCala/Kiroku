@@ -51,6 +51,7 @@ import {fetchUserProfiles} from '@userActions/Profile';
 import {PALETTES} from '@libs/SessionColorPalettes';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import Log from '@libs/Log';
+import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import ERRORS from '@src/ERRORS';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import * as Session from './Session';
@@ -296,6 +297,9 @@ async function sendUpdateEmailLink(
   }
 
   await verifyBeforeUpdateEmail(user, newEmail);
+  // Confirming the password was a new sign-in. Writes the server refused over
+  // the old one get another go.
+  SequentialQueue.flush();
   // A link is now on its way to the new address, so "no mail went out" no
   // longer holds.
   await Onyx.set(ONYXKEYS.VERIFY_EMAIL_SEND_FAILED, null);
@@ -320,8 +324,9 @@ async function updatePassword(
   }
 
   await fbUpdatePassword(user, newPassword);
-
-  await Onyx.set(ONYXKEYS.FORMS.PASSWORD_FORM_DRAFT, null); // Reset upon success
+  // A new sign-in, as in `sendUpdateEmailLink`. Not before the change: it
+  // revokes the token the writes would go out with.
+  SequentialQueue.flush();
 }
 
 /**
@@ -478,9 +483,13 @@ async function setAppUpdateDismissed(timestamp: Timestamp): Promise<void> {
  * server error, no answer in time) leaves the write in the queue, so it
  * doesn't hold up onboarding.
  *
+ * The queue sends as whoever is signed in, and so does everything onboarding
+ * does next. With `user` no longer signed in once the wait is over, this
+ * throws, so that none of it runs.
+ *
  * @param user User choosing the username
  * @param newUsername The chosen username (also stored as the display name)
- * @throws when the server refuses the name
+ * @throws when the server refuses the name, or the login ended meanwhile
  */
 async function setUsername(
   user: User | null,
@@ -489,6 +498,12 @@ async function setUsername(
   if (!user) {
     return;
   }
+  const assertStillSignedIn = () => {
+    if (getFirebaseAuth().currentUser?.uid === user.uid) {
+      return;
+    }
+    throw new Error('The login ended before the username was saved');
+  };
   const trimmed = newUsername.trim();
   const usernameData: OnyxUpdate[] = [
     {
@@ -511,13 +526,14 @@ async function setUsername(
   try {
     await Promise.race([
       // eslint-disable-next-line rulesdir/no-api-side-effects-method
-      API.makeRequestWithSideEffects(
-        WRITE_COMMANDS.SET_USERNAME,
-        {username: trimmed},
-        {successData: usernameData},
-      ),
+      API.makeRequestWithSideEffects(WRITE_COMMANDS.SET_USERNAME, {
+        username: trimmed,
+      }),
       timeout,
     ]);
+    assertStillSignedIn();
+    // Not the request's `successData`: that is stored after a sign-out too.
+    await Onyx.update(usernameData);
   } catch (error) {
     // `400` is how the route says no to the name itself.
     if (
@@ -526,6 +542,7 @@ async function setUsername(
     ) {
       throw error;
     }
+    assertStillSignedIn();
     // eslint-disable-next-line rulesdir/no-multiple-api-calls -- the same write, queued because the direct request didn't get through
     API.write(
       WRITE_COMMANDS.SET_USERNAME,

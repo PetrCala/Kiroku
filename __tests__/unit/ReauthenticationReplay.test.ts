@@ -7,14 +7,24 @@
  * sent it as it is: without the status the queue takes a refusal for a network
  * failure and sends the write again.
  *
+ * A second 407 says nothing about the write. It has to stay in the queue as it
+ * was made, or a drink the user logged is gone, and wait for a reason to try
+ * again.
+ *
  * On the real queue and middlewares, with only the HTTP layer stubbed.
  */
 import Onyx from 'react-native-onyx';
 import type {OnyxUpdate} from 'react-native-onyx';
 import * as API from '@libs/API';
-import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
+import {
+  READ_COMMANDS,
+  SIDE_EFFECT_REQUEST_COMMANDS,
+  WRITE_COMMANDS,
+} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
 import * as PersistedRequests from '@userActions/PersistedRequests';
+import * as User from '@userActions/User';
+import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 
 // Onyx batches updates through react-dom's unstable_batchedUpdates, which is
@@ -45,13 +55,24 @@ jest.mock('@libs/Firebase/FirebaseApp', () => ({
   }),
 }));
 
+const mockUpdatePassword = jest.fn();
+jest.mock('firebase/auth', () => ({
+  EmailAuthProvider: {credential: () => 'credential'},
+  reauthenticateWithCredential: () => Promise.resolve({user: {}}),
+  updatePassword: () => mockUpdatePassword() as Promise<void>,
+}));
+jest.mock('@libs/OAuthCredential', () => ({getOAuthCredential: {}}));
+
 // The sequential queue only flushes from the leader client.
 jest.mock('@libs/ActiveClientManager', () => ({
   isClientTheLeader: () => true,
   isReady: () => true,
 }));
 
-jest.mock('@libs/Pusher/pusher', () => ({getPusherSocketID: () => ''}));
+jest.mock('@libs/Pusher/pusher', () => ({
+  getPusherSocketID: () => '',
+  TYPE: {},
+}));
 
 jest.mock('@react-native-community/netinfo', () =>
   // eslint-disable-next-line @typescript-eslint/no-unsafe-return
@@ -85,12 +106,12 @@ function mergeNote(note: string): OnyxUpdate {
   };
 }
 
-function sendWrite(): void {
+function sendWrite(note = 'changed'): void {
   API.write(
     WRITE_COMMANDS.UPDATE_SESSION,
-    {sessionID: 'session', session: {note: 'changed'}} as never,
+    {sessionID: 'session', session: {note}} as never,
     {
-      optimisticData: [mergeNote('changed')],
+      optimisticData: [mergeNote(note)],
       failureData: [mergeNote('as before')],
     },
   );
@@ -124,6 +145,25 @@ function storedNote(): Promise<unknown> {
         resolve(sessions?.[ME]?.session?.note);
       },
     });
+  });
+}
+
+/** The notes of the session saves in `requests`. */
+function notesOf(requests: Array<{data?: unknown}>): Array<string | undefined> {
+  return requests.map(
+    ({data}) => (data as {session?: {note?: string}}).session?.note,
+  );
+}
+
+/** The notes the server was sent, in order. */
+function notesSent(): Array<string | undefined> {
+  return notesOf(mockXhr.mock.calls.map(([, data]: unknown[]) => ({data})));
+}
+
+/** Longer than the queue waits before it retries a failed request. */
+function waitOutRetries(): Promise<void> {
+  return new Promise(resolve => {
+    setTimeout(resolve, CONST.NETWORK.MAX_RANDOM_RETRY_WAIT_TIME_MS * 5);
   });
 }
 
@@ -165,4 +205,95 @@ it('a token that cannot be refreshed is still reported as such', async () => {
 
   await expect(fetchJoinCode()).rejects.toThrow('Failed to reauthenticate');
   expect(mockXhr).toHaveBeenCalledTimes(1);
+});
+
+describe('a write whose fresh token is refused as expired too', () => {
+  beforeEach(async () => {
+    mockUpdatePassword.mockReset();
+    mockUpdatePassword.mockResolvedValue(undefined);
+    mockXhr.mockResolvedValue(EXPIRED);
+    sendWrite();
+    await settle();
+  });
+
+  it('stays queued as it was made, and is not sent over and over', async () => {
+    await waitOutRetries();
+
+    expect(mockXhr).toHaveBeenCalledTimes(2);
+    expect(mockRefreshToken).toHaveBeenCalledTimes(1);
+    expect(notesOf(PersistedRequests.getUnanswered())).toEqual(['changed']);
+    expect(await storedNote()).toBe('changed');
+  });
+
+  it('goes out before the next write, once the server takes the token', async () => {
+    mockXhr.mockClear();
+    mockXhr.mockResolvedValue({jsonCode: 200});
+
+    sendWrite('changed again');
+    await settle();
+
+    expect(notesSent()).toEqual(['changed', 'changed again']);
+    expect(PersistedRequests.getUnanswered()).toEqual([]);
+    expect(await storedNote()).toBe('changed again');
+  });
+
+  it('costs one more round per new write while the server still refuses', async () => {
+    mockXhr.mockClear();
+    mockRefreshToken.mockClear();
+
+    sendWrite('changed again');
+    await settle();
+    await waitOutRetries();
+
+    expect(notesSent()).toEqual(['changed', 'changed']);
+    expect(mockRefreshToken).toHaveBeenCalledTimes(1);
+    expect(notesOf(PersistedRequests.getUnanswered())).toEqual([
+      'changed',
+      'changed again',
+    ]);
+  });
+
+  it('does not hold up the reads behind it', async () => {
+    mockXhr.mockClear();
+
+    API.read(READ_COMMANDS.OPEN_PUBLIC_PROFILE_PAGE, {userID: ME});
+    await settle();
+
+    expect(mockXhr.mock.calls.map(([command]: unknown[]) => command)).toEqual([
+      READ_COMMANDS.OPEN_PUBLIC_PROFILE_PAGE,
+    ]);
+  });
+
+  it('goes out once the user has signed in again to change their password', async () => {
+    let finishChange: () => void = () => undefined;
+    mockUpdatePassword.mockReturnValue(
+      new Promise<void>(resolve => {
+        finishChange = resolve;
+      }),
+    );
+    mockXhr.mockClear();
+    mockXhr.mockResolvedValue({jsonCode: 200});
+
+    const changed = User.updatePassword(
+      {uid: ME, email: 'me@example.com'} as never,
+      'old',
+      'new',
+    );
+    await settle();
+    // The change revokes the token it would go out with.
+    expect(notesSent()).toEqual([]);
+
+    finishChange();
+    await changed;
+    await settle();
+    expect(notesSent()).toEqual(['changed']);
+    expect(PersistedRequests.getUnanswered()).toEqual([]);
+  });
+});
+
+it('a caller hears that the fresh token was refused too', async () => {
+  mockXhr.mockResolvedValue(EXPIRED);
+
+  await expect(fetchJoinCode()).rejects.toMatchObject({status: '407'});
+  expect(mockXhr).toHaveBeenCalledTimes(2);
 });

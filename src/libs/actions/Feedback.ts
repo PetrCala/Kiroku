@@ -2,6 +2,7 @@ import Onyx from 'react-native-onyx';
 import type {OnyxUpdate} from 'react-native-onyx';
 import * as API from '@libs/API';
 import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
+import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import getSubmissionContext from '@libs/getSubmissionContext';
 import Log from '@libs/Log';
 import * as Trail from '@libs/Trail';
@@ -40,6 +41,9 @@ import ONYXKEYS from '@src/ONYXKEYS';
  * overlay. Each read therefore catches its own failure: it logs and resolves WITHOUT
  * touching the Onyx key, so a transient failure leaves the cached list intact rather
  * than clearing it (which is why we don't simply resolve-undefined-on-error).
+ *
+ * A list that arrives once somebody else is signed in, or nobody, is dropped: the
+ * store was cleared at the sign-out and must not get it back.
  * Part of the #809 realtime cutover.
  */
 
@@ -99,12 +103,16 @@ function removeBug(bugId: string, bug: Bug) {
 }
 
 function getFeedbackList(): Promise<void> {
+  const userID = getFirebaseAuth().currentUser?.uid;
   // eslint-disable-next-line rulesdir/no-api-side-effects-method
   return API.makeRequestWithSideEffects(
     SIDE_EFFECT_REQUEST_COMMANDS.GET_FEEDBACK_LIST,
     {},
   )
     .then(response => {
+      if (getFirebaseAuth().currentUser?.uid !== userID) {
+        return;
+      }
       const list = (response as unknown as FeedbackList | undefined) ?? {};
       return Onyx.set(ONYXKEYS.FEEDBACK_LIST, list);
     })
@@ -117,12 +125,16 @@ function getFeedbackList(): Promise<void> {
 }
 
 function getBugList(): Promise<void> {
+  const userID = getFirebaseAuth().currentUser?.uid;
   // eslint-disable-next-line rulesdir/no-api-side-effects-method
   return API.makeRequestWithSideEffects(
     SIDE_EFFECT_REQUEST_COMMANDS.GET_BUG_LIST,
     {},
   )
     .then(response => {
+      if (getFirebaseAuth().currentUser?.uid !== userID) {
+        return;
+      }
       const list = (response as unknown as BugList | undefined) ?? {};
       return Onyx.set(ONYXKEYS.BUG_LIST, list);
     })

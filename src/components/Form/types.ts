@@ -89,6 +89,8 @@ type InputComponentValueProps<TValue extends ValueTypeKey = ValueTypeKey> = {
   value?: ValueTypeMap[TValue];
   defaultValue?: ValueTypeMap[TValue];
   onValueChange?: (value: ValueTypeMap[TValue], key: string) => void;
+
+  /** Keep what is typed on the device, unsent, for the next visit. Ignored for a `secureTextEntry` input. */
   shouldSaveDraft?: boolean;
   shouldUseDefaultValue?: boolean;
 };
@@ -128,6 +130,7 @@ type InputComponentBaseProps<TValue extends ValueTypeKey = ValueTypeKey> =
     ref?: Ref<unknown>;
     multiline?: boolean;
     autoGrowHeight?: boolean;
+    secureTextEntry?: boolean;
     blurOnSubmit?: boolean;
     shouldSubmitForm?: boolean;
   };

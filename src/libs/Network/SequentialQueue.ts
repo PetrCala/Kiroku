@@ -75,6 +75,16 @@ function isDroppableFailure(error: RequestError): boolean {
 }
 
 /**
+ * Whether the server took the user's token for an expired one, and then the
+ * fresh one too (see `Reauthentication`). That says nothing about the write, so
+ * it is kept. It is also not worth the usual retries: each of them refreshes
+ * the token again, and seconds later the answer is the same.
+ */
+function isTokenRefusal(error: RequestError): boolean {
+  return Number(error.status) === CONST.JSON_CODE.NOT_AUTHENTICATED;
+}
+
+/**
  * Starts storing whatever has to be stored before `failureData` is applied,
  * and returns a promise that settles once it is. `undefined` when nothing has
  * to be.
@@ -138,6 +148,27 @@ function rollBack(
         Onyx.update(getRollbackData(request, error));
       })
   );
+}
+
+/**
+ * Leaves a request that failed for now at the front of the queue, with the rest
+ * behind it, until the next flush trigger (reconnection, app foreground, a new
+ * write, a changed password or email) sends it again with a fresh budget.
+ * Dropping on transient failures silently destroyed offline-queued session
+ * writes during flaky-network windows.
+ */
+function stall(request: OnyxRequest, error: RequestError) {
+  Trail.add('queue_stalled', {command: request.command, status: error.status});
+  Log.info(
+    '[SequentialQueue] Request keeps failing; keeping it queued for the next flush trigger.',
+    false,
+    {error, request},
+  );
+  sequentialQueueRequestThrottle.clear();
+  // Unblock `waitForIdle()` waiters the same way the offline early-return
+  // does: the queue is intentionally stalled, and holding reads hostage to an
+  // unreachable server helps nobody.
+  resolveIsReadyPromise?.();
 }
 
 /**
@@ -243,6 +274,12 @@ function process(): Promise<void> {
         return process();
       }
 
+      if (isTokenRefusal(error)) {
+        PersistedRequests.rollbackOngoingRequest();
+        stall(requestToProcess, error);
+        return undefined;
+      }
+
       // The server deterministically rejected this exact payload (see
       // `isDroppableFailure`): drop it now and roll it back through its
       // failure data, rather than resending a known rejection through the
@@ -280,31 +317,14 @@ function process(): Promise<void> {
       }
 
       PersistedRequests.rollbackOngoingRequest();
-      return sequentialQueueRequestThrottle
-        .sleep(error, requestToProcess.command)
-        .then(process)
-        .catch(() => {
-          Trail.add('queue_stalled', {
-            command: requestToProcess.command,
-            status: error.status,
-          });
-          // The retry budget is exhausted on a transient failure
-          // (network-layer, 5xx, 408, 425, 429). Keep the request persisted
-          // and stall the queue until the next flush trigger (reconnection,
-          // app foreground, a new write) retries it with a fresh budget.
-          // Dropping on transient failures silently destroyed offline-queued
-          // session writes during flaky-network windows.
-          Log.info(
-            '[SequentialQueue] Request failed too many times; keeping it queued for the next flush trigger.',
-            false,
-            {error, request: requestToProcess},
-          );
-          sequentialQueueRequestThrottle.clear();
-          // Unblock `waitForIdle()` waiters the same way the offline
-          // early-return does: the queue is intentionally stalled, and
-          // holding reads hostage to an unreachable server helps nobody.
-          resolveIsReadyPromise?.();
-        });
+      return (
+        sequentialQueueRequestThrottle
+          .sleep(error, requestToProcess.command)
+          .then(process)
+          // The retry budget is exhausted on a transient failure (network-layer,
+          // 5xx, 408, 425, 429).
+          .catch(() => stall(requestToProcess, error))
+      );
     });
 
   return currentRequestPromise;

@@ -8,13 +8,16 @@
  */
 import React from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import Onyx from 'react-native-onyx';
 import * as API from '@libs/API';
 import {WRITE_COMMANDS} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
 import Navigation from '@libs/Navigation/Navigation';
 import DisplayNameScreen from '@screens/Onboarding/DisplayNameScreen';
+import ONYXKEYS from '@src/ONYXKEYS';
 
 const mockUser = {uid: 'uid-1'};
+const mockAuth = {currentUser: mockUser};
 
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
@@ -33,6 +36,7 @@ jest.mock('@libs/API', () => ({
   write: jest.fn(),
   read: jest.fn(),
 }));
+jest.mock('@libs/Network/SequentialQueue', () => ({flush: jest.fn()}));
 jest.mock('firebase/auth', () => ({
   updateProfile: jest.fn(() => Promise.resolve()),
   EmailAuthProvider: {},
@@ -40,7 +44,7 @@ jest.mock('firebase/auth', () => ({
   OAuthProvider: jest.fn(),
 }));
 jest.mock('@libs/Firebase/FirebaseApp', () => ({
-  getFirebaseAuth: () => ({currentUser: mockUser}),
+  getFirebaseAuth: () => mockAuth,
 }));
 jest.mock('@libs/OAuthCredential', () => ({getOAuthCredential: jest.fn()}));
 jest.mock('@userActions/Session', () => ({}));
@@ -157,6 +161,7 @@ function serverAnswers(status: string) {
 describe('picking a username during onboarding', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockAuth.currentUser = mockUser;
     mockedRequest.mockResolvedValue({jsonCode: 200});
   });
 
@@ -176,11 +181,17 @@ describe('picking a username during onboarding', () => {
   it('finishes onboarding once the server has taken it', async () => {
     await submit();
 
-    expect(mockedRequest).toHaveBeenCalledWith(
-      WRITE_COMMANDS.SET_USERNAME,
-      {username: 'janedoe'},
-      expect.anything(),
-    );
+    expect(mockedRequest).toHaveBeenCalledWith(WRITE_COMMANDS.SET_USERNAME, {
+      username: 'janedoe',
+    });
+    expect(Onyx.update).toHaveBeenCalledWith([
+      expect.objectContaining({
+        key: ONYXKEYS.USER_DATA_LIST,
+        value: {
+          'uid-1': {profile: {display_name: 'janedoe', username_chosen: true}},
+        },
+      }),
+    ]);
     expect(queued()).not.toContain(WRITE_COMMANDS.SET_USERNAME);
     expect(queued()).toContain(WRITE_COMMANDS.COMPLETE_ONBOARDING);
     expect(Navigation.dismissModal).toHaveBeenCalled();
@@ -219,4 +230,17 @@ describe('picking a username during onboarding', () => {
       expect(screen.queryByText(ERROR)).toBeNull();
     },
   );
+
+  // Whatever is queued now goes out as whoever is signed in.
+  it('leaves the next account alone when the login ended meanwhile', async () => {
+    mockedRequest.mockImplementation(() => {
+      mockAuth.currentUser = {uid: 'uid-2'};
+      return Promise.reject(new TypeError('Failed to fetch'));
+    });
+
+    await submit();
+
+    expect(queued()).toEqual([]);
+    expect(Navigation.dismissModal).not.toHaveBeenCalled();
+  });
 });

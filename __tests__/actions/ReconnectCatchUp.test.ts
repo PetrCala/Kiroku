@@ -14,6 +14,8 @@ import Onyx from 'react-native-onyx';
 import type {OnyxKey, OnyxUpdate} from 'react-native-onyx';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import {WRITE_COMMANDS} from '@libs/API/types';
+import HttpsError from '@libs/Errors/HttpsError';
+import * as App from '@userActions/App';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as Reconnect from '@userActions/Reconnect';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -269,6 +271,25 @@ describe('Reconnect catch-up (real write pipeline)', () => {
     await settle();
 
     expect(reconnectCalls()).toHaveLength(0);
+  });
+
+  it('sends an OpenApp the server would not take yet when the app returns to the foreground', async () => {
+    mockXhr.mockRejectedValue(
+      new HttpsError({message: 'Expired', status: '407'}),
+    );
+    App.openApp();
+    await settle();
+    expect(PersistedRequests.getAll()).toHaveLength(1);
+    mockXhr.mockClear();
+    mockXhr.mockImplementation(() => okResponse());
+
+    mockBecameActive?.();
+    await settle();
+
+    expect(mockXhr.mock.calls.map(([command]: [string]) => command)).toEqual([
+      WRITE_COMMANDS.OPEN_APP,
+    ]);
+    expect(PersistedRequests.getAll()).toHaveLength(0);
   });
 
   it('stops catching up after sign-out', async () => {

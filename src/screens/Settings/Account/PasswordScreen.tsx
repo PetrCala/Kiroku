@@ -41,12 +41,17 @@ function PasswordScreen({route}: PasswordScreenProps) {
   const user = auth.currentUser;
   const [serverErrorMessage, setServerErrorMessage] = React.useState('');
   const [isLoading, setIsLoading] = React.useState(false);
+  // The spinner replaces the form, so what was typed is kept here to come back
+  // when the change fails.
+  const [submittedValues, setSubmittedValues] =
+    React.useState<FormOnyxValues<typeof ONYXKEYS.FORMS.PASSWORD_FORM>>();
 
   const onSubmit = (
     values: FormOnyxValues<typeof ONYXKEYS.FORMS.PASSWORD_FORM>,
   ) => {
     (async () => {
       setIsLoading(true);
+      setSubmittedValues(values);
 
       try {
         await User.updatePassword(
@@ -136,8 +141,7 @@ function PasswordScreen({route}: PasswordScreenProps) {
               inputID={INPUT_IDS.CURRENT_PASSWORD}
               label={translate('password.currentPassword')}
               aria-label={translate('password.currentPassword')}
-              shouldSaveDraft
-              defaultValue=""
+              defaultValue={submittedValues?.[INPUT_IDS.CURRENT_PASSWORD] ?? ''}
               spellCheck={false}
               secureTextEntry
               autoComplete={
@@ -153,8 +157,7 @@ function PasswordScreen({route}: PasswordScreenProps) {
               name="password"
               label={translate('password.newPassword')}
               aria-label={translate('password.newPassword')}
-              shouldSaveDraft
-              defaultValue=""
+              defaultValue={submittedValues?.[INPUT_IDS.NEW_PASSWORD] ?? ''}
               spellCheck={false}
               secureTextEntry
               autoComplete={
@@ -170,8 +173,9 @@ function PasswordScreen({route}: PasswordScreenProps) {
               name="re-enter-password"
               label={translate('password.reEnter')}
               aria-label={translate('password.reEnter')}
-              shouldSaveDraft
-              defaultValue=""
+              defaultValue={
+                submittedValues?.[INPUT_IDS.RE_ENTER_PASSWORD] ?? ''
+              }
               spellCheck={false}
               secureTextEntry
               autoComplete={

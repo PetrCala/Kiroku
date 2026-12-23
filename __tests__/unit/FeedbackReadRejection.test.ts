@@ -39,6 +39,10 @@ jest.mock('@libs/Log', () => ({
   },
 }));
 
+jest.mock('@libs/Firebase/FirebaseApp', () => ({
+  getFirebaseAuth: () => ({currentUser: {uid: 'user-1'}}),
+}));
+
 // The middleware values are only forwarded to the mocked `Request.use`, so their
 // shape is irrelevant — stub them to keep the heavy real middleware out of the run.
 jest.mock('@libs/Middleware', () => ({
