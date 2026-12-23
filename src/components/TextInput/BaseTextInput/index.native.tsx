@@ -285,13 +285,7 @@ function BaseTextInput(
   // Disabling this line for safeness as nullish coalescing works only if the value is undefined or null, and errorText can be an empty string
   // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
   const inputHelpText = errorText || hint;
-  const placeholderValue =
-    !!prefixCharacter ||
-    isFocused ||
-    !hasLabel ||
-    (hasLabel && forceActiveLabel)
-      ? placeholder
-      : undefined;
+  const placeholderValue = isFocused || !hasLabel ? placeholder : undefined;
   const newTextInputContainerStyles: StyleProp<ViewStyle> = StyleSheet.flatten([
     styles.textInputContainer,
     textInputContainerStyles,
