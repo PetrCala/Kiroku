@@ -7,7 +7,7 @@ import getRecordRoute from '@libs/NotificationCenter/getRecordRoute';
 import type {NotificationTextContext} from '@libs/NotificationCenter/types';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
-import type {NotificationRecord} from '@src/types/onyx';
+import type {DrinkingSession, NotificationRecord} from '@src/types/onyx';
 
 const {TYPE} = CONST.NOTIFICATIONS;
 const {EN, CS_CZ} = CONST.LOCALES;
@@ -97,13 +97,22 @@ describe('the definitions', () => {
 });
 
 describe('getRecordRoute', () => {
+  const session: DrinkingSession = {start_time: 1, type: 'live'};
+
   it("opens the person's profile, or the session", () => {
     const profile = ROUTES.PROFILE.getRoute('ann');
     expect(getRecordRoute(full(TYPE.FRIEND_REQUEST_ACCEPTED))).toBe(profile);
     expect(getRecordRoute(full(TYPE.FRIEND_VIA_INVITE_LINK))).toBe(profile);
-    expect(getRecordRoute(full(TYPE.SESSION_AUTO_CLOSED))).toBe(
+    expect(getRecordRoute(full(TYPE.SESSION_AUTO_CLOSED), {s1: session})).toBe(
       ROUTES.DRINKING_SESSION_SUMMARY.getRoute('s1'),
     );
+  });
+
+  it('opens nothing for a session that is not there', () => {
+    // Nor what the record itself says.
+    const record = {...full(TYPE.SESSION_AUTO_CLOSED), path: 'statistics'};
+    expect(getRecordRoute(record)).toBeUndefined();
+    expect(getRecordRoute(record, {s2: session})).toBeUndefined();
   });
 
   it("falls back to the record's own path", () => {

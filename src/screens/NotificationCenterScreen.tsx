@@ -12,6 +12,7 @@ import ScreenWrapper from '@components/ScreenWrapper';
 import FriendListSectionHeader from '@components/Social/FriendListSectionHeader';
 import FriendRowSkeleton from '@components/Social/FriendRowSkeleton';
 import useCurrentUserData from '@hooks/useCurrentUserData';
+import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useFeatureFlag from '@hooks/useFeatureFlag';
 import useIsOnScreen from '@hooks/useIsOnScreen';
 import useLocalize from '@hooks/useLocalize';
@@ -64,6 +65,7 @@ function NotificationList() {
   const {isOffline} = useNetwork();
   const {timezone} = useCurrentUserData();
   const userDataList = useUserData();
+  const sessions = useCurrentUserDrinkingSessions();
   const isOnScreen = useIsOnScreen();
   const now = useNow(isOnScreen);
   const {userID, data, isLoaded, list, seenAt} = useNotificationList(now);
@@ -219,7 +221,7 @@ function NotificationList() {
     const {record, sender, text} = item.notification;
     const isFromKiroku = sender === 'kiroku';
     const {profile} = item;
-    const route = getRecordRoute(record);
+    const route = getRecordRoute(record, sessions);
     // There's nothing to see on the profile of somebody without one.
     const isDeadEnd =
       !isFromKiroku &&
