@@ -200,11 +200,46 @@ describe('getNotificationList and countNew', () => {
       });
       expect(list.told).toEqual([]);
       expect(list.waiting.map(({notification}) => notification.key)).toEqual([
-        'friend_request_received:ann',
         'friend_request_received:bob',
+        'friend_request_received:ann',
       ]);
       expect(countNew(list, 0)).toBe(2);
       expect(countNew(list, 200)).toBe(1);
+    });
+
+    it('has the newest friend request first, one without a record last', () => {
+      const invite = (id: string) => waitingRow(TYPE.SESSION_INVITE, id);
+      const inviteRecord = (createdAt: number, id: string) =>
+        record(TYPE.SESSION_INVITE, createdAt, {
+          actor_id: 'x',
+          key: `session_invite:${id}`,
+        });
+      expect(
+        read(
+          [
+            received(100, 'ann'),
+            received(300, 'cat'),
+            received(200, 'dan'),
+            inviteRecord(50, 's1'),
+            inviteRecord(400, 's2'),
+          ],
+          {
+            // The invites come in an order of their own, and keep it.
+            waiting: [
+              invite('s1'),
+              invite('s2'),
+              ...['ann', 'bob', 'cat', 'dan'].map(userID => request(userID)),
+            ],
+          },
+        ).waiting,
+      ).toEqual([
+        'session_invite:s1',
+        'session_invite:s2',
+        'friend_request_received:cat',
+        'friend_request_received:dan',
+        'friend_request_received:ann',
+        'friend_request_received:bob',
+      ]);
     });
 
     it('is not counted once it was answered, though its record is here', () => {
