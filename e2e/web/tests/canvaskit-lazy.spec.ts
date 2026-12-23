@@ -1,5 +1,6 @@
 import type {Page} from '@playwright/test';
 import {test, expect} from '../fixtures/auth';
+import {overrideRemoteFeatureFlags} from '../fixtures/featureFlags';
 import {HomePage} from '../pages/HomePage';
 import {LoginPage} from '../pages/LoginPage';
 import {TabNav} from '../pages/TabNav';
@@ -66,6 +67,9 @@ test.describe('CanvasKit lazy load', () => {
     const homePage = new HomePage(authedPage);
     const tabNav = new TabNav(authedPage);
 
+    // The old tabs are the ones with Skia charts. A staging build shows the new
+    // screen by default, and that one never loads them (statistics.spec.ts).
+    await overrideRemoteFeatureFlags(authedPage, {NEW_STATISTICS: false});
     await homePage.goto();
     await expect(homePage.screen()).toBeVisible();
     expect(requests).toEqual([]);
