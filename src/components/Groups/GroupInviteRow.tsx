@@ -70,10 +70,11 @@ function GroupInviteRow({invite, inviterName}: GroupInviteRowProps) {
           testID={`group-invite-open-${groupID}`}>
           <GroupTile icon={icon} name={name} size={52} />
           <View style={[styles.flex1, styles.gap1]}>
-            <Text style={styles.groupRowTitle} numberOfLines={1}>
+            {/* On a narrow phone the two buttons leave little for either. */}
+            <Text style={styles.groupRowTitle} numberOfLines={2}>
               {name}
             </Text>
-            <Text style={styles.groupRowDetail} numberOfLines={1}>
+            <Text style={styles.groupRowDetail} numberOfLines={2}>
               {invitedYou}
             </Text>
           </View>

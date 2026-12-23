@@ -269,13 +269,12 @@ function GroupInviteView({groupID, group}: GroupInviteViewProps) {
           </Text>
         </View>
       </ScrollView>
-      {/* Two buttons share the bar, each half of it, as for a shared session. */}
-      <BottomActionBar containerStyle={styles.gap2}>
-        <View style={styles.flex1}>
+      <BottomActionBar containerStyle={styles.groupInviteActions}>
+        <View style={styles.groupInviteAction}>
           <Button
             large
             success
-            style={styles.buttonLargeSuccess}
+            innerStyles={styles.groupInviteActionButton}
             text={translate(
               copiedFrom === 'share'
                 ? 'groups.invite.linkCopied'
@@ -286,10 +285,10 @@ function GroupInviteView({groupID, group}: GroupInviteViewProps) {
             testID="group-invite-share"
           />
         </View>
-        <View style={styles.flex1}>
+        <View style={styles.groupInviteAction}>
           <Button
             large
-            style={styles.buttonLarge}
+            innerStyles={styles.groupInviteActionButton}
             text={translate('groups.invite.pickFriends')}
             onPress={() =>
               Navigation.navigate(ROUTES.GROUP_INVITE_FRIENDS.getRoute(groupID))
