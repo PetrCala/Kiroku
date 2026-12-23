@@ -42,6 +42,7 @@ function useNotificationList(now: Timestamp): UseNotificationList {
   const [seenAtByUser, seenAtMetadata] = useOnyx(
     ONYXKEYS.NOTIFICATIONS_SEEN_AT,
   );
+  const [groupList] = useOnyx(ONYXKEYS.GROUP_LIST);
   const {blocked, timezone} = useCurrentUserData();
   const waiting = useWaitingNotifications();
   const isFlagEnabled = useFeatureFlagResolver();
@@ -53,7 +54,12 @@ function useNotificationList(now: Timestamp): UseNotificationList {
     appVersion: pkg.version,
     now,
     isOffline,
-    textContext: {translate, preferredLocale, timezone: timezone?.selected},
+    textContext: {
+      translate,
+      preferredLocale,
+      timezone: timezone?.selected,
+      groups: groupList?.groups,
+    },
   });
 
   return {

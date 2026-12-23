@@ -18,12 +18,18 @@ import HttpsError from '@libs/Errors/HttpsError';
 import Navigation from '@libs/Navigation/Navigation';
 import NotificationCenterScreen from '@screens/NotificationCenterScreen';
 import * as Friends from '@userActions/Friends';
+import {respondToGroupInvite} from '@userActions/GroupMembership';
 import {fetchUserProfiles} from '@userActions/Profile';
 import declineSessionInvite from '@userActions/SessionInvite';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
-import type {NotificationRecord, NotificationsData} from '@src/types/onyx';
+import type {
+  GroupList,
+  NotificationRecord,
+  NotificationsData,
+} from '@src/types/onyx';
+import {buildGroupListItem, GROUP_ID} from '../../utils/groupFixtures';
 
 const ME = 'me';
 const {TYPE} = CONST.NOTIFICATIONS;
@@ -89,6 +95,10 @@ jest.mock('@userActions/Friends', () => ({
   acceptFriendRequest: jest.fn(),
   deleteFriendRequest: jest.fn(),
   clearFriendActionError: jest.fn(),
+}));
+jest.mock('@userActions/GroupMembership', () => ({
+  __esModule: true,
+  respondToGroupInvite: jest.fn(() => Promise.resolve()),
 }));
 jest.mock('@userActions/SessionInvite', () => ({
   __esModule: true,
@@ -220,11 +230,14 @@ async function open({
   data,
   users = {},
   me = {},
+  groups,
   isEnabled = true,
 }: {
   data?: NotificationsData;
   users?: Record<string, unknown>;
   me?: Record<string, unknown>;
+  /** The user's groups. Leaving them out leaves the feature off. */
+  groups?: GroupList;
   isEnabled?: boolean;
 }) {
   await Onyx.multiSet({
@@ -234,8 +247,10 @@ async function open({
         SHARED_SESSIONS: true,
         SESSION_OPS: true,
         SESSIONS_V2_SCHEMA: true,
+        GROUPS: !!groups,
       },
     },
+    ...(groups && {[ONYXKEYS.GROUP_LIST]: groups}),
     [ONYXKEYS.USER_DATA_LIST]: {[ME]: {...profile('Me'), ...me}, ...users},
     ...(data && {[ONYXKEYS.NOTIFICATIONS]: data}),
   });
@@ -935,6 +950,93 @@ describe('a press right after the rows have moved', () => {
     await settle();
     press('accept', request('bob'));
     expect(accept).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a group', () => {
+  const OTHER_ID = '-Ngroup00000000000zz';
+  const users = {kuba: profile('Kuba'), terka: profile('Terka')};
+  const params = {groupId: GROUP_ID, groupName: 'The old name'};
+  const groups: GroupList = {
+    groups: {[GROUP_ID]: buildGroupListItem()},
+    invites: {
+      [OTHER_ID]: {
+        name: 'Vinaři',
+        icon: 'wine',
+        invited_by: 'terka',
+        invited_at: NOW,
+      },
+    },
+  };
+  const joined = () =>
+    record(TYPE.GROUP_MEMBER_JOINED, 20, {actor_id: 'kuba', params});
+  const data = () =>
+    list([
+      record(TYPE.GROUP_INVITE, 10, {
+        actor_id: 'terka',
+        key: `group_invite:${OTHER_ID}`,
+        params: {groupId: OTHER_ID, groupName: 'Vinaři'},
+      }),
+      joined(),
+      record(TYPE.GROUP_ROLE_CHANGED, 30, {
+        params: {...params, role: 'admin'},
+      }),
+      // Somebody joined a group the user has left since.
+      record(TYPE.GROUP_MEMBER_JOINED, 40, {
+        actor_id: 'kuba',
+        params: {groupId: '-Ngroup0000000000out', groupName: 'Gone'},
+      }),
+    ]);
+
+  it("has its invite among what waits, and its news under today's name", async () => {
+    await open({users, groups, data: data()});
+    expect(texts()).toEqual([
+      'Waiting for you · 1',
+      'Terka',
+      'Invited you to Vinaři',
+      'Join',
+      'New · 2',
+      'Kuba',
+      'Joined Pivaři',
+      'Kiroku',
+      "You're an admin of Pivaři now.",
+    ]);
+  });
+
+  it('is opened by its news, and the join screen by its invite', async () => {
+    const news = joined();
+    await open({users, groups, data: list([news])});
+    fireEvent.press(screen.getByTestId(`notification-${news.id}`));
+    expect(mockedNavigate).toHaveBeenLastCalledWith(
+      ROUTES.GROUP.getRoute(GROUP_ID),
+    );
+    fireEvent.press(screen.getByLabelText('Join Vinaři, Terka'));
+    expect(mockedNavigate).toHaveBeenLastCalledWith(
+      ROUTES.GROUP_INVITED.getRoute(OTHER_ID),
+    );
+    // The button only opens the screen that asks.
+    expect(respondToGroupInvite).not.toHaveBeenCalled();
+    fireEvent.press(
+      screen.getByLabelText('Decline the invite to Vinaři, Terka'),
+    );
+    expect(respondToGroupInvite).toHaveBeenCalledWith(OTHER_ID, false);
+  });
+
+  it('can be looked at offline, and not declined', async () => {
+    mockIsOffline = true;
+    await open({users, groups, data: list([])});
+    const key = `group_invite:${OTHER_ID}`;
+    fireEvent.press(screen.getByTestId(`notification-decline-${key}`));
+    expect(respondToGroupInvite).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByTestId(`notification-accept-${key}`));
+    expect(mockedNavigate).toHaveBeenCalledWith(
+      ROUTES.GROUP_INVITED.getRoute(OTHER_ID),
+    );
+  });
+
+  it('has nothing here while groups are off', async () => {
+    await open({users, data: data()});
+    expect(texts().join()).not.toMatch(/Pivaři|Vinaři|Gone|old name/);
   });
 });
 

@@ -1,25 +1,6 @@
-import type * as Definitions from '@libs/NotificationCenter/definitions';
 import {countNew, getNotificationList} from '@libs/NotificationCenter/list';
 import type {FeatureFlag} from '@libs/FeatureFlags';
 import CONST from '@src/CONST';
-
-// No type has a flag of its own yet, so one is given to a real type here.
-jest.mock('@libs/NotificationCenter/definitions', () => {
-  const actual = jest.requireActual<typeof Definitions>(
-    '@libs/NotificationCenter/definitions',
-  );
-  return {
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- the module's shape
-    __esModule: true,
-    ...actual,
-    default: (type: string) => {
-      const definition = actual.default(type);
-      return type === 'friend_via_invite_link' && definition
-        ? {...definition, flag: 'SHARED_SESSIONS'}
-        : definition;
-    },
-  };
-});
 
 const {TYPE} = CONST.NOTIFICATIONS;
 
@@ -29,9 +10,10 @@ function read(isOn: boolean) {
     {
       a: {
         id: 'a',
-        type: TYPE.FRIEND_VIA_INVITE_LINK,
+        type: TYPE.GROUP_MEMBER_JOINED,
         created_at: 2,
         actor_id: 'ann',
+        params: {groupId: 'g1', groupName: 'Pivaři'},
       },
       b: {
         id: 'b',
@@ -54,6 +36,7 @@ function read(isOn: boolean) {
         translate: () => 'text',
         preferredLocale: CONST.LOCALES.EN,
         timezone: undefined,
+        groups: undefined,
       },
     },
   );
@@ -65,14 +48,6 @@ function read(isOn: boolean) {
 }
 
 it('ignores a type whose feature is off, in the list and in the number', () => {
-  expect(read(false)).toEqual({
-    ids: ['b'],
-    count: 1,
-    asked: ['SHARED_SESSIONS'],
-  });
-  expect(read(true)).toEqual({
-    ids: ['a', 'b'],
-    count: 2,
-    asked: ['SHARED_SESSIONS'],
-  });
+  expect(read(false)).toEqual({ids: ['b'], count: 1, asked: ['GROUPS']});
+  expect(read(true)).toEqual({ids: ['a', 'b'], count: 2, asked: ['GROUPS']});
 });
