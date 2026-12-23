@@ -40,7 +40,9 @@ function loadNativeBuild<T>(
   ) as (...args: unknown[]) => void;
   run(
     (id: string) =>
-      id === '../CONST' ? constModule : jest.requireActual<unknown>(id),
+      id === '../CONST'
+        ? constModule
+        : jest.requireActual<Record<string, unknown>>(id),
     compiled,
     compiled.exports,
   );
