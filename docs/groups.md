@@ -76,9 +76,10 @@ The apps that track pub nights compare how much people drank. The apps that help
 
 From the top: friend requests (as today), group invites waiting for an answer, the groups, then the friend list as today.
 
-- **An invite** is one row: the group's tile, "Kuba invited you", the group's name, a round decline and a yellow **Join**. At most two show, then "and 1 more" opens the rest.
+- **An invite** is one row: the group's tile, the group's name, "Kuba invited you", a round decline and a yellow **Join**. At most two show, then "and 1 more" opens the rest.
 - **The groups** are one strip that scrolls sideways, so ten groups take the same room as one, and the friend list stays where it is. Each is a tile with the name under it. A red dot on the tile means a session is on in that group. The last tile is a plus with "New".
-- **No groups and no invites**: no strip, no heading. One quiet line under the friend list, in the style of "Have a session code?", says "Going out with the same people? **Start a crew**".
+- **No groups**: no strip, no heading. One quiet line under the friend list, in the style of "Have a session code?", says "Going out with the same people? **Start a crew**". It's there with an invite waiting too, so an invite never stands between somebody and a crew of their own.
+- The first time ever this is read, nothing is put in above a friend list that's already on screen. It's there on the next visit.
 
 ### 4.2 Making one
 
@@ -90,7 +91,7 @@ One screen, scrolled from the top:
 
 1. **The tile, the name, and the people**: up to five photos in a stack and "7 people". Tapping them opens the members.
 2. **A session that's on**, when there is one: its name, whose it is, who's in it, since when, and **Join**, or **Open** if you're in it.
-3. **Start a session** (yellow) and **Invite** next to it. With a session on, Start becomes the quieter of the two, because joining is the likelier choice. If you're in the session that's shown, its card already has **Open**, so only Invite is left here.
+3. **Start a session** (yellow) and **Invite** next to it. With a session on, Start becomes the quieter of the two, because joining is the likelier choice. If you're in the session that's shown, its card already has **Open**, so only Invite is left here. Alone in a new group, Invite is the yellow one. If the page can't be loaded, Start is still there (§4.8).
 4. **This month** (§6): you, up to three more people, and "See everyone".
 5. **Sessions**: the same cards as on Home, only those of the members who are your friends, newest first. Your own aren't here: the page answers how the others are doing, and Home has your history. A session you shared with a friend shows once, as that friend's card. Until a friend has logged something the list is empty, and says so. A session shown as on (2) isn't repeated here.
 
@@ -121,12 +122,14 @@ Opening the link, or tapping an invite, leads to one screen. **Join** on an invi
 - After joining, the group's page opens.
 - A link that was reset, a group that's gone, a person who was removed, and a block between the joiner and any member all get the same answer: "This link doesn't work any more. Ask for a new one." Nobody is told which. Somebody who opens the link signed out can work out that it's about them. That's accepted, as it is for session links.
 - A full group says it's full.
+- An invite that was answered or taken back says it's closed, and doesn't say which.
+- Somebody who's only been invited can report the group from this screen, with a quiet **Report** under the text.
 
 ### 4.6 The members
 
 A list like the friend list: the photo, the name, and "Owner", "Admin" or nothing. The owner has the crown that marks the host of a shared session. You come first, then the owner, the admins and the rest by when they joined.
 
-- Tapping a friend opens their profile. Somebody who isn't your friend has **Add friend**, or "Request sent", and their row doesn't open anything.
+- Tapping a friend opens their profile. Somebody who isn't your friend has **Add friend**, **Accept request** or "Request sent", and their row doesn't open anything.
 - Three dots on a row offer block and report, and to admins what they may do (§5.2).
 - Pending invites are at the bottom, with **Take back**. A member sees the ones they sent, admins see all.
 
@@ -136,7 +139,7 @@ A list like the friend list: the photo, the name, and "Owner", "Admin" or nothin
 - For everyone: "Compare my month" (§6.3), report the group, leave.
 - For the owner: hand over, delete the group.
 
-**Leaving** asks once: "Leave Pivaři? Nobody is told. You'll need an invite or the link to come back." The owner first picks who takes over. The last person to leave ends the group, and the question says that.
+**Leaving** asks once: "Leave Pivaři? Nobody is told. You'll need an invite or the link to come back." The owner first picks who takes over, on a screen that says the same and has "Hand over and leave". The last person to leave ends the group, and the question says that.
 
 **Deleting** ends it for everyone and removes the link and the pending invites. Sessions belong to people, not to the group, so nothing anybody logged is touched.
 
@@ -259,6 +262,9 @@ Until you say yes, the section has no numbers, only an offer:
 - Friends could count these days in your calendar already. Being put in a list next to others is still a choice of its own. It isn't part of joining, and nothing is ticked in advance: a log of drinking is health data in the sense of the GDPR as we read it, and agreeing to share it has to be a separate, clear act.
 - **"Not now" folds it away** into one quiet line, "Compare months with friends", on that device and for that group. So does stopping. An offer that's back on every visit is pressure to share health data.
 - It's per group. Leaving ends it, and coming back starts without it.
+- The offer shows once a friend of yours is in the group. Before that there's nobody to compare with.
+- **Stopping always works**, also while you hide from all your friends. Hiding takes your row away by itself, and the switch still shows what you agreed to.
+- "What the crew drinks" shows from two people up.
 - Switching it off takes your row away from everyone, also from phones that have already loaded it, and the others' numbers from yours.
 - The server keeps when you agreed and when you stopped.
 
