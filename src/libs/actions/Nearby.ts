@@ -201,6 +201,17 @@ function forgetNearby(): void {
 }
 
 /**
+ * Whether the server won't have this device: turned off or taken over by
+ * another one, or switched off for everybody. Nobody can be nearby then.
+ */
+function isRefusal(error: unknown): boolean {
+  return (
+    error instanceof HttpsError &&
+    Number(error.status) === CONST.HTTP_STATUS.FORBIDDEN
+  );
+}
+
+/**
  * Read who might be nearby. Called when the app comes to the front during a
  * live session, and when the server says that something changed.
  */
@@ -221,8 +232,11 @@ async function readNearbyMatches(): Promise<void> {
       {deviceId},
     );
     applyAnswer(response, asked);
-  } catch {
-    // The next ping brings them.
+  } catch (error) {
+    // After any other failure the next ping brings them.
+    if (isRefusal(error)) {
+      applyAnswer({nearbyMatches: {}}, asked);
+    }
   }
 }
 
@@ -335,12 +349,8 @@ async function sendPing(sessionID: DrinkingSessionId): Promise<PingOutcome> {
     applyAnswer(response, asked);
     return 'sent';
   } catch (error) {
-    // Turned off or taken over by another device, or switched off for
-    // everybody. Nobody can be nearby then, and trying again won't help.
-    if (
-      error instanceof HttpsError &&
-      Number(error.status) === CONST.HTTP_STATUS.FORBIDDEN
-    ) {
+    if (isRefusal(error)) {
+      // Trying again soon won't help.
       if (startedIn === period) {
         MatchesStore.clearMatches();
       }
