@@ -1,28 +1,30 @@
+import type {StackScreenProps} from '@react-navigation/stack';
 import React from 'react';
-import HeaderWithBackButton from '@components/HeaderWithBackButton';
-import ScreenWrapper from '@components/ScreenWrapper';
-import useGroupsEnabled from '@hooks/useGroupsEnabled';
+import GroupInviteView from '@components/Groups/GroupInviteView';
+import GroupScreenLayout from '@components/Groups/GroupScreenLayout';
 import useLocalize from '@hooks/useLocalize';
-import Navigation from '@libs/Navigation/Navigation';
-import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
+import type {GroupNavigatorParamList} from '@libs/Navigation/types';
+import type SCREENS from '@src/SCREENS';
 
-/**
- * The QR code and the link of a group (docs/groups.md, 4.4).
- * TODO: only the header is here. The body is the next piece of the feature.
- */
-function GroupInviteScreen() {
+type GroupInviteScreenProps = StackScreenProps<
+  GroupNavigatorParamList,
+  typeof SCREENS.GROUP.INVITE
+>;
+
+/** The QR code and the link of a group (docs/groups.md, 4.4). */
+function GroupInviteScreen({route}: GroupInviteScreenProps) {
+  const {groupID} = route.params;
   const {translate} = useLocalize();
-  const isEnabled = useGroupsEnabled();
-  if (!isEnabled) {
-    return <NotFoundScreen />;
-  }
   return (
-    <ScreenWrapper testID={GroupInviteScreen.displayName}>
-      <HeaderWithBackButton
-        title={translate('groups.invite.title')}
-        onBackButtonPress={() => Navigation.goBack()}
-      />
-    </ScreenWrapper>
+    <GroupScreenLayout
+      testID={GroupInviteScreen.displayName}
+      groupID={groupID}
+      title={translate('groups.invite.title')}
+      isAllowed={permissions => permissions.canInvite}
+      deniedText="groups.invite.onlyAdmins"
+      hasOwnOfflineLine>
+      {({group}) => <GroupInviteView groupID={groupID} group={group} />}
+    </GroupScreenLayout>
   );
 }
 

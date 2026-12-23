@@ -1,28 +1,29 @@
+import type {StackScreenProps} from '@react-navigation/stack';
 import React from 'react';
-import HeaderWithBackButton from '@components/HeaderWithBackButton';
-import ScreenWrapper from '@components/ScreenWrapper';
-import useGroupsEnabled from '@hooks/useGroupsEnabled';
+import GroupFriendsToInvite from '@components/Groups/GroupFriendsToInvite';
+import GroupScreenLayout from '@components/Groups/GroupScreenLayout';
 import useLocalize from '@hooks/useLocalize';
-import Navigation from '@libs/Navigation/Navigation';
-import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
+import type {GroupNavigatorParamList} from '@libs/Navigation/types';
+import type SCREENS from '@src/SCREENS';
 
-/**
- * Picking friends to invite to a group (docs/groups.md, 4.4).
- * TODO: only the header is here. The body is the next piece of the feature.
- */
-function GroupInviteFriendsScreen() {
+type GroupInviteFriendsScreenProps = StackScreenProps<
+  GroupNavigatorParamList,
+  typeof SCREENS.GROUP.INVITE_FRIENDS
+>;
+
+/** Picking friends to invite to a group (docs/groups.md, 4.4). */
+function GroupInviteFriendsScreen({route}: GroupInviteFriendsScreenProps) {
+  const {groupID} = route.params;
   const {translate} = useLocalize();
-  const isEnabled = useGroupsEnabled();
-  if (!isEnabled) {
-    return <NotFoundScreen />;
-  }
   return (
-    <ScreenWrapper testID={GroupInviteFriendsScreen.displayName}>
-      <HeaderWithBackButton
-        title={translate('groups.inviteFriends.title')}
-        onBackButtonPress={() => Navigation.goBack()}
-      />
-    </ScreenWrapper>
+    <GroupScreenLayout
+      testID={GroupInviteFriendsScreen.displayName}
+      groupID={groupID}
+      title={translate('groups.inviteFriends.title')}
+      isAllowed={permissions => permissions.canInvite}
+      deniedText="groups.invite.onlyAdmins">
+      {({group}) => <GroupFriendsToInvite groupID={groupID} group={group} />}
+    </GroupScreenLayout>
   );
 }
 
