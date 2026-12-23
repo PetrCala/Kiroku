@@ -3,7 +3,7 @@
 /**
  * What a drink's sheet offers in a shared session: who a round was for, the
  * way to take a round back, "Not mine" on a drink someone else logged, and
- * "Give to the table" while that variant is on.
+ * "Give to the table" on the user's own.
  */
 import React from 'react';
 import {fireEvent, render, screen} from '@testing-library/react-native';
@@ -12,11 +12,7 @@ import {getSessionEntries} from '@libs/SessionEntries';
 import {getOwnRoundEntries, getSessionListItems} from '@libs/SessionRounds';
 import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
-import type {
-  DrinkingSession,
-  RoundVariants,
-  SharedSession,
-} from '@src/types/onyx';
+import type {DrinkingSession, SharedSession} from '@src/types/onyx';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 
 const UID = 'uid-me';
@@ -24,14 +20,6 @@ const JANA = 'uid-jana';
 const START = Date.UTC(2023, 10, 14, 20, 0, 0);
 const ROUND = 'round-1';
 
-let mockVariants: Required<RoundVariants> = {
-  roundControl: 'button',
-  absentDrinks: 'step',
-};
-jest.mock('@hooks/useRoundVariants', () => ({
-  __esModule: true,
-  default: () => mockVariants,
-}));
 jest.mock('@userActions/DrinkingSession', () => ({
   editSessionEntry: jest.fn(),
 }));
@@ -235,7 +223,6 @@ const {UNCLAIMED_TARGET} = CONST.SHARED_SESSION;
 
 describe('DrinkSheet in a shared session', () => {
   beforeEach(() => {
-    mockVariants = {roundControl: 'button', absentDrinks: 'step'};
     jest.clearAllMocks();
   });
 
@@ -364,13 +351,12 @@ describe('DrinkSheet in a shared session', () => {
   });
 
   describe('giving a drink to someone who isn’t here yet', () => {
-    it('isn’t offered while a round has its own step for that', () => {
-      openSheet({one: drink()});
+    it('isn’t offered once the session has ended', () => {
+      openSheet({one: drink()}, {isLive: false});
       expect(screen.queryByTestId('drink-sheet-give')).toBeNull();
     });
 
     it('hands on the user’s own drink', () => {
-      mockVariants = {roundControl: 'button', absentDrinks: 'give'};
       const {onHandOn} = openSheet({one: drink()});
       fireEvent.press(screen.getByTestId('drink-sheet-give'));
       expect(onHandOn).toHaveBeenCalledWith(
@@ -380,7 +366,6 @@ describe('DrinkSheet in a shared session', () => {
     });
 
     it('isn’t offered for a drink someone else logged, which has "Not mine"', () => {
-      mockVariants = {roundControl: 'button', absentDrinks: 'give'};
       openSheet({one: drink({author_uid: JANA})});
       expect(screen.queryByTestId('drink-sheet-give')).toBeNull();
       expect(screen.getByTestId('drink-sheet-decline')).toBeTruthy();

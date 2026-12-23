@@ -25,7 +25,6 @@ import type {
   AuthScreensParamList,
   RootStackParamList,
 } from '@libs/Navigation/types';
-import {areRoundVariantsSwitchable} from '@userActions/RoundVariants';
 import toggleTestToolsModal from '@userActions/TestTool';
 import CONST from '@src/CONST';
 // import CustomDevMenu from './CustomDevMenu';
@@ -145,9 +144,6 @@ function ScreenWrapper(
   const StyleUtils = useStyleUtils();
   const keyboardState = useKeyboardState();
   const {isDevelopment} = useEnvironment();
-  // Ad-hoc builds get the test tools too while the round controls are being
-  // compared (Sessions v2 W6b), by the four-finger tap.
-  const hasTestTools = isDevelopment || areRoundVariantsSwitchable();
   const {isOffline} = useNetwork();
   const [didScreenTransitionEnd, setDidScreenTransitionEnd] = useState(false);
   const maxHeight = shouldEnableMaxHeight ? windowHeight : undefined;
@@ -160,11 +156,12 @@ function ScreenWrapper(
 
   const panResponder = useRef(
     PanResponder.create({
-      // Gate the gesture to where `<TestToolsModal />` is actually rendered
-      // (see `hasTestTools &&` below). Elsewhere the modal never mounts, so
-      // capturing the multi-touch gesture would only fire a no-op toggle.
+      // Gate the gesture to dev only, matching where `<TestToolsModal />` is
+      // actually rendered (see `isDevelopment &&` below). Outside dev the modal
+      // never mounts, so capturing the multi-touch gesture would only fire a
+      // no-op toggle.
       onStartShouldSetPanResponderCapture: (_e, gestureState) =>
-        hasTestTools &&
+        isDevelopment &&
         gestureState.numberActiveTouches === CONST.TEST_TOOL.NUMBER_OF_TAPS,
       onPanResponderRelease: toggleTestToolsModal,
     }),
@@ -303,7 +300,7 @@ function ScreenWrapper(
                 ]}
                 behavior={keyboardAvoidingViewBehavior}
                 enabled={shouldEnableKeyboardAvoidingView}>
-                {hasTestTools && <TestToolsModal />}
+                {isDevelopment && <TestToolsModal />}
                 {isDevelopment && <CustomDevMenu />}
                 <ScreenWrapperStatusContext.Provider value={contextValue}>
                   {

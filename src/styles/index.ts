@@ -1570,15 +1570,7 @@ const staticStyles = (theme: ThemeColors) =>
       paddingHorizontal: 10,
     },
 
-    // With the "just me / whole table" switch on a short screen: the space
-    // between the controls gives way, never the button's own height.
-    addDrinkPanelTight: {
-      gap: 4,
-      paddingTop: 0,
-      paddingBottom: 8,
-    },
-
-    // The add button, and in a shared session the round control beside it.
+    // The add button, and in a shared session Round beside it.
     // The gap is wide enough that a thumb on one doesn't reach the other.
     addDrinkRow: {
       flexDirection: 'row',
@@ -1586,14 +1578,7 @@ const staticStyles = (theme: ThemeColors) =>
       gap: 12,
     },
 
-    // Round, and the "not here yet" step that continues it: one control in
-    // two parts, on the quiet fill, so Add stays the panel's one bright
-    // button.
-    roundControl: {
-      flexDirection: 'row',
-      gap: 2,
-    },
-
+    // On the quiet fill, so Add stays the panel's one bright button.
     roundButton: {
       height: 66,
       minWidth: 78,
@@ -1603,11 +1588,6 @@ const staticStyles = (theme: ThemeColors) =>
       paddingHorizontal: 12,
       borderRadius: 18,
       backgroundColor: theme.buttonDefaultBG,
-    },
-
-    roundButtonWithStep: {
-      borderTopRightRadius: 6,
-      borderBottomRightRadius: 6,
     },
 
     roundButtonText: {
@@ -1627,55 +1607,6 @@ const staticStyles = (theme: ThemeColors) =>
       fontSize: variables.fontSizeNormal,
       color: theme.text,
       fontVariant: ['tabular-nums'],
-    },
-
-    absentStepAttached: {
-      width: 44,
-      height: 66,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: 18,
-      borderTopLeftRadius: 6,
-      borderBottomLeftRadius: 6,
-      backgroundColor: theme.buttonDefaultBG,
-    },
-
-    // The same step beside the "just me / whole table" switch.
-    absentStepStandalone: {
-      width: 46,
-      height: 46,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: 14,
-      backgroundColor: theme.cardBG,
-    },
-
-    // The "just me / whole table" switch, drawn as the screen's tabs are.
-    roundScopeRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-    },
-
-    roundScope: {
-      flex: 1,
-      flexDirection: 'row',
-      gap: 4,
-      padding: 4,
-      borderRadius: 14,
-      backgroundColor: theme.cardBG,
-    },
-
-    roundScopeTight: {
-      paddingVertical: 1,
-    },
-
-    roundScopeChoice: {
-      height: 38,
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingHorizontal: 6,
-      borderRadius: 10,
     },
 
     addDrinkButtonText: {

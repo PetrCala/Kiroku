@@ -123,8 +123,11 @@ function sendLeftoverDrinkRemoval(leftover: HeldDrinkRemoval): boolean {
 }
 
 /**
- * Forget the removal without sending it: the user is signed out, and it must
- * not go out under the next account.
+ * Forget the removal without sending it, once the user is signed out: it must
+ * not go out under the next account. Only the end of the login may do this. The
+ * signed-in screens also come down while the user stays signed in (a render
+ * crash, a forced update), and a removal forgotten then would leave its drinks
+ * hidden here and still in the session for everyone else.
  */
 function forgetHeldDrinkRemoval(): void {
   release();

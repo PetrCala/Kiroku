@@ -4,10 +4,9 @@ import type {LoggedRound} from '@userActions/SharedSessionOps';
 import type {DrinkingSession, DrinkKey} from '@src/types/onyx';
 import useCaptureDrinkLocation from './useCaptureDrinkLocation';
 
-/** Log a drink for everyone at the table, and for `unclaimedCount` more. */
+/** Log a drink for everyone at the table. */
 type AddRound = (
   drinkKey: DrinkKey,
-  unclaimedCount: number,
   overrides?: AddEntryOverrides,
 ) => LoggedRound | undefined;
 
@@ -18,13 +17,12 @@ type AddRound = (
 function useAddRound(session: DrinkingSession): AddRound {
   const captureLocation = useCaptureDrinkLocation(session);
 
-  return (drinkKey, unclaimedCount, overrides) => {
+  return (drinkKey, overrides) => {
     if (!session.id) {
       return undefined;
     }
     const added = SharedSessionOps.addRound(session.id, {
       drinkKey,
-      unclaimedCount,
       ...overrides,
     });
     if (added) {

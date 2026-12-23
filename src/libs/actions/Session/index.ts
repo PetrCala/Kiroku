@@ -4,6 +4,7 @@ import Onyx from 'react-native-onyx';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import HttpUtils from '@libs/HttpUtils';
 import {KEYS_TO_PRESERVE} from '@userActions/App';
+import * as DrinkRemoval from '@userActions/DrinkRemoval';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as PushNotification from '@userActions/PushNotification';
 import * as QueuedOnyxUpdates from '@userActions/QueuedOnyxUpdates';
@@ -96,6 +97,8 @@ function cleanupSession() {
   // A delete still waiting out its undo goes with them: its timer would
   // otherwise put it in the queue after the user is gone.
   SessionDelete.forgetHeldSessionDelete();
+  // So does a round whose removal is still waiting out its undo.
+  DrinkRemoval.forgetHeldDrinkRemoval();
   resetHomeRouteParams();
   // Wipe the entire Onyx store except the device-/build-level allowlist
   // (`KEYS_TO_PRESERVE`). This is the security-critical step of sign-out and of

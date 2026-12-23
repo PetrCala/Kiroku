@@ -1749,19 +1749,6 @@ export default {
     round: 'Runda',
     roundButtonLabel: ({drink, count}: DrinkWithCountParams) =>
       `Runda pro ${count}: ${drink}`,
-    justMe: 'Jen já',
-    wholeTable: ({count}: EntryCountParams) => `Celý stůl (${count})`,
-    addForCount: ({drink, count}: DrinkWithCountParams) =>
-      `Přidat ${drink} pro ${count}`,
-    roundSheetTitle: ({drink}: DrinkNameParams) => `${drink} pro všechny`,
-    atTheTable: ({count}: EntryCountParams) => `U stolu (${count})`,
-    notHereYet: 'Ještě dorazí',
-    notHereYetLabel: ({count}: EntryCountParams) => `Ještě dorazí: ${count}`,
-    oneFewer: 'O jednoho méně',
-    oneMore: 'O jednoho více',
-    notHereYetNote:
-      'Jejich drinky v relaci počkají, než se připojí a vyberou si je.',
-    logRoundFor: ({count}: EntryCountParams) => `Zaznamenat rundu pro ${count}`,
     yourRound: 'Vaše runda',
     roundBy: ({displayName}: InviteDisplayNameParams) =>
       `Runda: ${displayName}`,
@@ -1941,15 +1928,6 @@ export default {
       showNow: 'Zobrazit kartu hned',
       makeEligible: 'Splnit podmínky (pak zavřete souhrn relace)',
       reset: 'Resetovat stav karty',
-    },
-    roundVariants: {
-      title: 'Rundy ve sdílené relaci',
-      roundControl: 'Zaznamenání rundy',
-      button: 'Tlačítko Runda',
-      scope: 'Přepínač já / stůl',
-      absentDrinks: 'Kdo ještě nedorazil',
-      step: 'Krok u rundy',
-      give: 'Nechat na stole',
     },
     environmentLabel: 'Prostředí',
     howToOpen:

@@ -1749,25 +1749,10 @@ export default {
   },
   // Rounds and unclaimed drinks (W6b). Filled by the table pieces.
   sharedSessionTable: {
-    // Logging a round: the button beside Add, or the switch above it.
+    // Logging a round: the button beside Add.
     round: 'Round',
     roundButtonLabel: ({drink, count}: DrinkWithCountParams) =>
       `Round for ${count}: ${drink}`,
-    justMe: 'Just me',
-    wholeTable: ({count}: EntryCountParams) => `Whole table (${count})`,
-    addForCount: ({drink, count}: DrinkWithCountParams) =>
-      `Add ${drink} for ${count}`,
-    // The step for people who haven't joined, and the sheet it opens.
-    roundSheetTitle: ({drink}: DrinkNameParams) => `${drink} for everyone`,
-    atTheTable: ({count}: EntryCountParams) => `At the table (${count})`,
-    notHereYet: 'Not here yet',
-    notHereYetLabel: ({count}: EntryCountParams) =>
-      `People not here yet: ${count}`,
-    oneFewer: 'One fewer',
-    oneMore: 'One more',
-    notHereYetNote:
-      'Their drinks wait in the session until they join and pick theirs.',
-    logRoundFor: ({count}: EntryCountParams) => `Log a round for ${count}`,
     // A round in the list and in its sheet.
     yourRound: 'Your round',
     roundBy: ({displayName}: InviteDisplayNameParams) =>
@@ -1961,15 +1946,6 @@ export default {
       showNow: 'Show the card now',
       makeEligible: 'Make eligible (then close a session summary)',
       reset: 'Reset card state',
-    },
-    roundVariants: {
-      title: 'Rounds in shared sessions',
-      roundControl: 'Logging a round',
-      button: 'Round button',
-      scope: 'Me / table switch',
-      absentDrinks: "Someone who isn't here yet",
-      step: 'Step on Round',
-      give: 'Give to the table',
     },
     environmentLabel: 'Environment',
     howToOpen:

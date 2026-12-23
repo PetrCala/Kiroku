@@ -25,8 +25,7 @@ type GiveToTableButtonProps = {
 };
 
 /**
- * The `'give'` way to log a drink for someone who hasn't joined yet (contract
- * 2.6): the drink is logged like any other, and this makes it nobody's until
+ * Logs a drink for someone who hasn't joined yet (contract 2.6): the drink is logged like any other, and this makes it nobody's until
  * they join and claim it. Only for a drink the user logged for themselves, and
  * only while there is a table to give it to.
  */
