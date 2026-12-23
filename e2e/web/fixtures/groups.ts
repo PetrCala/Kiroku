@@ -78,6 +78,15 @@ export type GroupPreview = {
   group_id?: string;
 };
 
+/** What anybody with a shared session's code sees of it */
+export type SessionPreview = {
+  name?: string;
+  start_time: number;
+  timezone?: string;
+  member_count: number;
+  host: {userID: string; profile: {display_name: string; photo_url?: string}};
+};
+
 export type Person = {name: string; photo?: string};
 
 export type World = {
@@ -96,6 +105,10 @@ export type World = {
   codes: Record<string, {groupID: string; preview: GroupPreview}>;
   /** Sessions on a group's feed: owner id, session id, and the session */
   feed: Record<string, Array<{owner: string; id: string; session: unknown}>>;
+  /** What the join screen of a session on a group's page shows */
+  sessionPreview?: SessionPreview;
+  /** Whether the user hides their data from all friends */
+  hidesFromAll?: boolean;
   theme?: 'light' | 'dark';
   locale?: 'en' | 'cs_cz';
 };
@@ -376,7 +389,20 @@ export class FakeGroupsApi {
         );
       }
       case 'sessions':
-        return sub ? ok([], {joinCode: CODE}) : ok(this.setGroup(group));
+        if (sub) {
+          return ok([], {joinCode: CODE});
+        }
+        group.sessions = {
+          ...group.sessions,
+          [body.session_id]: {
+            start_time: Date.now(),
+            host_id: ME,
+            member_ids: [ME],
+            other_count: 0,
+            is_member: true,
+          },
+        };
+        return ok(this.setGroup(group));
       default:
         return notFound;
     }
@@ -425,6 +451,9 @@ export class FakeGroupsApi {
         if (world.locale) {
           value.locale = world.locale;
         }
+      }
+      if (update.key === 'dataVisibility' && world.hidesFromAll) {
+        update.value = {...value, hide_from_all: true};
       }
       if (update.key === 'preferredTheme' && world.theme) {
         update.value = world.theme;
@@ -525,6 +554,11 @@ export class FakeGroupsApi {
         return;
       }
       await route.fallback();
+      return;
+    }
+    const {sessionPreview} = this.world;
+    if (sessionPreview && url.pathname === `/v1/shared-sessions/join/${CODE}`) {
+      await send(200, {jsonCode: 200, onyxData: [], sessionPreview});
       return;
     }
     const isOpen = url.pathname === '/v1/app/open';
