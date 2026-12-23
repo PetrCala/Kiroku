@@ -46,6 +46,7 @@ type E2EHooks = {
   getQueuedRequests: () => QueuedRequest[];
   getOnyxValue: (key: string) => Promise<unknown>;
   deleteSession: (sessionId: string) => Promise<void>;
+  isOnboardingSkipped: () => boolean;
 };
 
 declare global {
@@ -129,6 +130,15 @@ export function opBody(request: Request): Record<string, unknown> {
 
 export function hasE2EHooks(page: Page): Promise<boolean> {
   return page.evaluate(() => window.kirokuE2E !== undefined);
+}
+
+/**
+ * Whether this build was made with `SKIP_ONBOARDING=true`, as CI's previews
+ * are: a new account goes straight to Home on those. Asked of the build, so a
+ * spec can skip there and still fail wherever onboarding should have come up.
+ */
+export function isOnboardingSkipped(page: Page): Promise<boolean> {
+  return page.evaluate(() => window.kirokuE2E?.isOnboardingSkipped() === true);
 }
 
 export function setSessionOpsEnabled(

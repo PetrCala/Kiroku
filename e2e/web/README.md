@@ -6,6 +6,13 @@ flows the web surface can exercise:
 - **Sign-in & boot** (`smoke.spec.ts`): email/password sign-in, booting an
   authenticated session straight to Home, and navigating the four bottom tabs
   (Home, Friends, Statistics, Settings) console-clean.
+- **First run** (`onboarding.spec.ts`): with the `FIRST_RUN_SETUP` override on,
+  onboarding from the terms to the usual drinks, answered and skipped, in a
+  Czech browser too; Home's first drinks, which start a session with exactly the
+  tapped drink, offline as well; and the same drinks in Settings. With the flag
+  off, the two steps from before. The test account plays a new one
+  (`fixtures/firstRun.ts`): what the app boots with is rewritten and every write
+  is answered in the browser, so nothing is written to it.
 - **Drinking session lifecycle** (`session-lifecycle.spec.ts`): the core flow.
   Start a live session, log a drink, save it, re-open it through its summary to
   confirm the drink persisted across the save round-trip, then delete it; plus a
@@ -87,12 +94,20 @@ flows the web surface can exercise:
   builds without the hooks and on a kiroku-api without the ops endpoint.
 
 > **`@dev-build` tag.** Tests that need the dev-only `window.kirokuE2E` hooks
-> (`session-ops`, `session-capture` and `sessions-v2-schema`) are tagged
-> `@dev-build`. A production-grade build, such as app-dev.kiroku.cz (staging),
-> has no hooks, so they would boot the app and then skip. When you point the
-> suite at one, pass `--grep-invert @dev-build` to leave them out, as the web
-> canary does. Local dev servers and PR preview channels are dev builds and run
-> everything. The in-test `test.skip` stays as the fallback for unfiltered runs.
+> (`session-ops`, `session-capture`, `sessions-v2-schema` and most of
+> `onboarding`) are tagged `@dev-build`. A production-grade build, such as
+> app-dev.kiroku.cz (staging), has no hooks, so they would boot the app and then
+> skip. When you point the suite at one, pass `--grep-invert @dev-build` to leave
+> them out, as the web canary does. Local dev servers and PR preview channels are
+> dev builds and run everything. The in-test `test.skip` stays as the fallback
+> for unfiltered runs.
+
+> **Builds without onboarding.** The preview channels are built with
+> `SKIP_ONBOARDING=true`, and there a new account never sees the onboarding
+> modal. The specs that walk through it ask the build
+> (`isOnboardingSkipped` in `fixtures/e2eHooks.ts`) and skip, so run them
+> against a local build. On one of those a modal that doesn't come up is a
+> failure.
 
 > **Dev flag overrides.** Every run against the dev backend picks up whatever
 > `config/feature_flags` holds in the dev RTDB, on top of the build's defaults.
