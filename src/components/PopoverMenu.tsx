@@ -239,9 +239,6 @@ function PopoverMenu({
             shouldPutLeftPaddingWhenNoIcon={item.shouldPutLeftPaddingWhenNoIcon}
             label={item.label}
             isLabelHoverable={item.isLabelHoverable}
-            floatRightAvatars={item.floatRightAvatars}
-            floatRightAvatarSize={item.floatRightAvatarSize}
-            shouldShowSubscriptRightAvatar={item.shouldShowSubscriptRightAvatar}
             disabled={item.disabled}
           />
         ))}

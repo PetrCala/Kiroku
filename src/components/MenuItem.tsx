@@ -17,28 +17,24 @@ import ControlSelection from '@libs/ControlSelection';
 import convertToLTR from '@libs/convertToLTR';
 import * as DeviceCapabilities from '@libs/DeviceCapabilities';
 import getButtonState from '@libs/getButtonState';
+import getPlatform from '@libs/getPlatform';
 import type {MaybePhraseKey} from '@libs/Localize';
 import type {AvatarSource} from '@libs/UserUtils';
 import variables from '@styles/variables';
 import * as Session from '@userActions/Session';
 import CONST from '@src/CONST';
-import type {Icon as IconType} from '@src/types/onyx/OnyxCommon';
 import type IconAsset from '@src/types/utils/IconAsset';
 import useResponsiveLayout from '@hooks/useResponsiveLayout';
 import * as KirokuIcons from './Icon/KirokuIcons';
 import Avatar from './Avatar';
 import Badge from './Badge';
-import DisplayNames from './DisplayNames';
-import type {DisplayNameWithTooltip} from './DisplayNames/types';
 import FormHelpMessage from './FormHelpMessage';
 import Hoverable from './Hoverable';
 import Icon from './Icon';
 import {MenuItemGroupContext} from './MenuItemGroup';
-import MultipleAvatars from './MultipleAvatars';
 import type {PressableRef} from './Pressable/GenericPressable/types';
-import PressableWithSecondaryInteraction from './PressableWithSecondaryInteraction';
+import PressableWithFeedback from './Pressable/PressableWithFeedback';
 import SelectCircle from './SelectCircle';
-import SubscriptAvatar from './SubscriptAvatar';
 import Text from './Text';
 
 type IconProps = {
@@ -46,13 +42,13 @@ type IconProps = {
   iconType?: typeof CONST.ICON_TYPE_ICON;
 
   /** Icon to display on the left side of component */
-  icon: IconAsset | IconType[];
+  icon: IconAsset;
 };
 
 type AvatarProps = {
   iconType?: typeof CONST.ICON_TYPE_AVATAR;
 
-  icon: AvatarSource | IconType[];
+  icon: AvatarSource;
 };
 
 type NoIcon = {
@@ -186,23 +182,8 @@ type MenuItemBaseProps = {
   /** Whether this item is selected */
   isSelected?: boolean;
 
-  /** Prop to identify if we should load avatars vertically instead of diagonally */
-  shouldStackHorizontally?: boolean;
-
   /** Prop to represent the size of the avatar images to be shown */
   avatarSize?: ValueOf<typeof CONST.AVATAR_SIZE>;
-
-  /** Avatars to show on the right of the menu item */
-  floatRightAvatars?: IconType[];
-
-  /** Prop to represent the size of the float right avatar images to be shown */
-  floatRightAvatarSize?: ValueOf<typeof CONST.AVATAR_SIZE>;
-
-  /** Whether the secondary right avatar should show as a subscript */
-  shouldShowSubscriptRightAvatar?: boolean;
-
-  /** Affects avatar size  */
-  viewMode?: ValueOf<typeof CONST.OPTION_MODE>;
 
   /** Used to truncate the text with an ellipsis after computing the text layout */
   numberOfLinesTitle?: number;
@@ -216,9 +197,6 @@ type MenuItemBaseProps = {
   /** The type of brick road indicator to show. */
   brickRoadIndicator?: ValueOf<typeof CONST.BRICK_ROAD_INDICATOR_STATUS>;
 
-  /** Should render the content in HTML format */
-  shouldRenderAsHTML?: boolean;
-
   /** Should we grey out the menu item when it is disabled? */
   shouldGreyOutWhenDisabled?: boolean;
 
@@ -231,20 +209,11 @@ type MenuItemBaseProps = {
   /** Flag to indicate whether or not text selection should be disabled from long-pressing the menu item. */
   shouldBlockSelection?: boolean;
 
-  /** Whether should render title as HTML or as Text */
-  shouldParseTitle?: boolean;
-
   /** Should check anonymous user in onPress function */
   shouldCheckActionAllowedOnPress?: boolean;
 
   /** Text to display under the main item */
   furtherDetails?: string;
-
-  /** The function that should be called when this component is LongPressed or right-clicked. */
-  onSecondaryInteraction?: (event: GestureResponderEvent | MouseEvent) => void;
-
-  /** Array of objects that map display names to their corresponding tooltip */
-  titleWithTooltips?: DisplayNameWithTooltip[] | undefined;
 
   /** Icon should be displayed in its own color */
   displayInDefaultIconColor?: boolean;
@@ -277,7 +246,6 @@ function MenuItem(
     hoverAndPressStyle,
     descriptionTextStyle,
     badgeStyle,
-    viewMode = CONST.OPTION_MODE.DEFAULT,
     numberOfLinesTitle = 1,
     numberOfLinesDescription = 2,
     icon,
@@ -309,26 +277,18 @@ function MenuItem(
     rightLabel,
     shouldShowSelectedState = false,
     isSelected = false,
-    shouldStackHorizontally = false,
     shouldShowDescriptionOnTop = false,
     shouldShowRightComponent = false,
     shouldUseRowFlexDirection = false,
     rightComponent,
-    floatRightAvatars = [],
-    floatRightAvatarSize,
-    shouldShowSubscriptRightAvatar = false,
     avatarSize = CONST.AVATAR_SIZE.DEFAULT,
     isSmallAvatarSubscriptMenu = false,
     brickRoadIndicator,
-    shouldRenderAsHTML = false,
     shouldGreyOutWhenDisabled = true,
     shouldUseDefaultCursorWhenDisabled = false,
     isAnonymousAction = false,
     shouldBlockSelection = false,
-    shouldParseTitle = false,
     shouldCheckActionAllowedOnPress = true,
-    onSecondaryInteraction,
-    titleWithTooltips,
     displayInDefaultIconColor = false,
     contentFit = 'cover',
     isPaneMenu = false,
@@ -342,6 +302,10 @@ function MenuItem(
   const StyleUtils = useStyleUtils();
   const combinedStyle = [style, styles.popoverMenuItem];
   const {shouldUseNarrowLayout} = useResponsiveLayout();
+  // Keeps a long press from selecting the item's text in a phone browser
+  const isTouchWeb =
+    getPlatform() === CONST.PLATFORM.WEB &&
+    DeviceCapabilities.canUseTouchScreen();
   const {isExecuting, singleExecution, waitForNavigate} =
     useContext(MenuItemGroupContext) ?? {};
 
@@ -355,16 +319,12 @@ function MenuItem(
     : shouldShowDescriptionOnTop
       ? styles.mb1
       : styles.mt1;
-  const fallbackAvatarSize =
-    viewMode === CONST.OPTION_MODE.COMPACT
-      ? CONST.AVATAR_SIZE.SMALL
-      : CONST.AVATAR_SIZE.DEFAULT;
   const combinedTitleTextStyle = StyleUtils.combineStyles(
     [
       styles.flexShrink1,
       styles.popoverMenuText,
       // eslint-disable-next-line no-nested-ternary
-      shouldPutLeftPaddingWhenNoIcon || (icon && !Array.isArray(icon))
+      shouldPutLeftPaddingWhenNoIcon || icon
         ? avatarSize === CONST.AVATAR_SIZE.SMALL
           ? styles.ml2
           : styles.ml3
@@ -379,7 +339,7 @@ function MenuItem(
   );
   const descriptionTextStyles = StyleUtils.combineStyles<TextStyle>([
     styles.textLabelSupporting,
-    icon && !Array.isArray(icon) ? styles.ml3 : {},
+    icon ? styles.ml3 : {},
     title && !shouldUseRowFlexDirection
       ? descriptionVerticalMargin
       : StyleUtils.getFontSizeStyle(variables.fontSizeNormal),
@@ -387,49 +347,8 @@ function MenuItem(
     isDeleted ? styles.offlineFeedback.deleted : {},
   ]);
 
-  //   const html = useMemo(() => {
-  //     if (!title || !shouldParseTitle) {
-  //       return '';
-  //     }
-  //     const parser = new ExpensiMark();
-  //     return parser.replace(title);
-  //   }, [title, shouldParseTitle]);
-
-  //   const processedTitle = useMemo(() => {
-  //     let titleToWrap = '';
-  //     if (shouldRenderAsHTML) {
-  //       titleToWrap = title ? convertToLTR(title) : '';
-  //     }
-
-  //     if (shouldParseTitle) {
-  //       titleToWrap = html;
-  //     }
-
-  //     return titleToWrap ? `<comment>${titleToWrap}</comment>` : '';
-  //   }, [title, shouldRenderAsHTML, shouldParseTitle, html]);
-
   const hasPressableRightComponent =
     iconRight || (shouldShowRightComponent && rightComponent);
-
-  const renderTitleContent = () => {
-    if (
-      title &&
-      titleWithTooltips &&
-      Array.isArray(titleWithTooltips) &&
-      titleWithTooltips.length > 0
-    ) {
-      return (
-        <DisplayNames
-          fullTitle={title}
-          displayNamesWithTooltips={titleWithTooltips}
-          tooltipEnabled
-          numberOfLines={1}
-        />
-      );
-    }
-
-    return title ? convertToLTR(title) : '';
-  };
 
   const onPressAction = (
     event: GestureResponderEvent | KeyboardEvent | undefined,
@@ -472,7 +391,7 @@ function MenuItem(
       )}
       <Hoverable>
         {isHovered => (
-          <PressableWithSecondaryInteraction
+          <PressableWithFeedback
             onPress={
               shouldCheckActionAllowedOnPress
                 ? Session.checkIfActionIsAllowed(
@@ -488,8 +407,11 @@ function MenuItem(
               ControlSelection.block()
             }
             onPressOut={ControlSelection.unblock}
-            onSecondaryInteraction={onSecondaryInteraction}
-            wrapperStyle={outerWrapperStyle}
+            wrapperStyle={[
+              isTouchWeb && [styles.userSelectNone, styles.noSelect],
+              outerWrapperStyle,
+            ]}
+            pressDimmingValue={1}
             style={({pressed}) =>
               [
                 containerStyle,
@@ -548,27 +470,6 @@ function MenuItem(
                         !shouldUseDefaultCursorWhenDisabled &&
                         styles.cursorDisabled,
                     ]}>
-                    {!!icon && Array.isArray(icon) && (
-                      <MultipleAvatars
-                        isHovered={isHovered}
-                        isPressed={pressed}
-                        icons={icon as IconType[]}
-                        size={avatarSize}
-                        secondAvatarStyle={[
-                          StyleUtils.getBackgroundAndBorderStyle(theme.sidebar),
-                          pressed && interactive
-                            ? StyleUtils.getBackgroundAndBorderStyle(
-                                theme.buttonPressedBG,
-                              )
-                            : undefined,
-                          isHovered && !pressed && interactive
-                            ? StyleUtils.getBackgroundAndBorderStyle(
-                                theme.border,
-                              )
-                            : undefined,
-                        ]}
-                      />
-                    )}
                     {!icon && shouldPutLeftPaddingWhenNoIcon && (
                       <View
                         style={[
@@ -578,7 +479,7 @@ function MenuItem(
                         ]}
                       />
                     )}
-                    {icon && !Array.isArray(icon) && (
+                    {icon && (
                       <View
                         style={[
                           styles.popoverMenuIcon,
@@ -662,26 +563,17 @@ function MenuItem(
                         </Text>
                       )}
                       <View style={[styles.flexRow, styles.alignItemsCenter]}>
-                        {/* {!!title &&
-                      (shouldRenderAsHTML ||
-                        (shouldParseTitle && !!html.length)) && (
-                        <View style={styles.renderHTMLTitle}>
-                          <RenderHTML html={processedTitle} />
-                        </View>
-                      )} */}
-                        {!shouldRenderAsHTML &&
-                          !shouldParseTitle &&
-                          !!title && (
-                            <Text
-                              style={combinedTitleTextStyle}
-                              numberOfLines={numberOfLinesTitle || undefined}
-                              dataSet={{
-                                [CONST.SELECTION_SCRAPER_HIDDEN_ELEMENT]:
-                                  interactive && disabled,
-                              }}>
-                              {renderTitleContent()}
-                            </Text>
-                          )}
+                        {!!title && (
+                          <Text
+                            style={combinedTitleTextStyle}
+                            numberOfLines={numberOfLinesTitle || undefined}
+                            dataSet={{
+                              [CONST.SELECTION_SCRAPER_HIDDEN_ELEMENT]:
+                                interactive && disabled,
+                            }}>
+                            {convertToLTR(title)}
+                          </Text>
+                        )}
                         {shouldShowTitleIcon && titleIcon && (
                           <View style={[styles.ml2]}>
                             <Icon
@@ -756,37 +648,6 @@ function MenuItem(
                       </Text>
                     </View>
                   )}
-                  {floatRightAvatars?.length > 0 && (
-                    <View
-                      style={[
-                        styles.alignItemsCenter,
-                        styles.justifyContentCenter,
-                        styles.mr2,
-                      ]}>
-                      {shouldShowSubscriptRightAvatar ? (
-                        <SubscriptAvatar
-                          backgroundColor={
-                            isHovered
-                              ? theme.activeComponentBG
-                              : theme.componentBG
-                          }
-                          mainAvatar={floatRightAvatars[0]}
-                          secondaryAvatar={floatRightAvatars[1]}
-                          size={floatRightAvatarSize ?? fallbackAvatarSize}
-                        />
-                      ) : (
-                        <MultipleAvatars
-                          isHovered={isHovered}
-                          isPressed={pressed}
-                          icons={floatRightAvatars}
-                          size={floatRightAvatarSize ?? fallbackAvatarSize}
-                          fallbackIcon={KirokuIcons.UserIcon}
-                          shouldStackHorizontally={shouldStackHorizontally}
-                          isFocusMode
-                        />
-                      )}
-                    </View>
-                  )}
                   {!!brickRoadIndicator && (
                     <View
                       style={[
@@ -850,7 +711,7 @@ function MenuItem(
                 )}
               </>
             )}
-          </PressableWithSecondaryInteraction>
+          </PressableWithFeedback>
         )}
       </Hoverable>
     </View>

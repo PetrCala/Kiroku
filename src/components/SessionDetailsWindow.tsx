@@ -30,7 +30,6 @@ type MenuData = {
   brickRoadIndicator?: ValueOf<typeof CONST.BRICK_ROAD_INDICATOR_STATUS>;
   action?: () => void;
   link?: string | (() => Promise<string>);
-  shouldStackHorizontally?: boolean;
   title?: string;
   disabled?: boolean;
   description?: string;
@@ -217,7 +216,6 @@ function SessionDetailsWindow({
                 }
               })}
               brickRoadIndicator={item.brickRoadIndicator}
-              shouldStackHorizontally={item.shouldStackHorizontally}
               shouldShowRightIcon={item.shouldShowRightIcon}
               ref={popoverAnchor}
               hoverAndPressStyle={!item.disabled && styles.hoveredComponentBG}
