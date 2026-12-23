@@ -203,8 +203,8 @@ read a minute less. Taken again four times on both builds, that picture was iden
 have a name in `SCREENS.ts`; the five other names there belong to navigators.
 
 The main flow was also walked through on both builds: signing in, a live session, editing, the calendar, friends, statistics, the
-settings, dialogs and the keyboard. Both behaved the same. When a drink opens in its sheet, the keyboard focus lands now on "Done", now on
-"Close"; `15a69eed2` does that on its own too.
+settings, dialogs and the keyboard. Both behaved the same. One thing varies on `15a69eed2` itself: when a drink opens in its sheet, the
+keyboard focus was on "Done" in five of seven runs and on "Close" in two. After the change it was on "Done" in all seven.
 
 What this doesn't show:
 
