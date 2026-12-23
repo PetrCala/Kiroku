@@ -6,30 +6,6 @@ import type DeepValueOf from '@src/types/utils/DeepValueOf';
 /** A pending action */
 type PendingAction = ValueOf<typeof CONST.RED_BRICK_ROAD_PENDING_ACTION> | null;
 
-/** Pending fields in a form */
-type PendingFields<TKey extends string> = {
-  [
-    key in Exclude<TKey, 'pendingAction' | 'pendingFields' | 'errorFields'>
-  ]?: PendingAction;
-};
-
-/** A type representing the offline feedback */
-type OfflineFeedback<TKey extends string> = {
-  /** The type of action that's pending  */
-  pendingAction?: PendingAction;
-
-  /** Field-specific pending states for offline updates */
-  pendingFields?: PendingFields<TKey>;
-};
-
-/** Onyx data with offline properties that store information about data that was written while the app was offline */
-type OnyxValueWithOfflineFeedback<
-  TOnyx,
-  TKey extends string = never,
-> = keyof TOnyx extends string
-  ? TOnyx & OfflineFeedback<keyof TOnyx | TKey>
-  : never;
-
 /** Mapping of form fields with errors */
 type ErrorFields<TKey extends string = string> = Record<
   TKey,
@@ -94,7 +70,6 @@ export type {
   Errors,
   Icon,
   MeasureType,
-  OnyxValueWithOfflineFeedback,
   PendingAction,
   Semver,
   Timestamp,
