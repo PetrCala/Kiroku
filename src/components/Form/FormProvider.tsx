@@ -287,11 +287,14 @@ function FormProvider({
       if (inputRefs.current[inputID] !== newRef) {
         inputRefs.current[inputID] = newRef;
       }
+      // A draft is stored on the device as plain text, so never a password.
+      const isSavedAsDraft =
+        !!inputProps.shouldSaveDraft && !inputProps.secureTextEntry;
       if (inputProps.value !== undefined) {
         // eslint-disable-next-line react-compiler/react-compiler
         inputValues[inputID] = inputProps.value;
       } else if (
-        inputProps.shouldSaveDraft &&
+        isSavedAsDraft &&
         draftValues?.[inputID] !== undefined &&
         inputValues[inputID] === undefined
       ) {
@@ -419,7 +422,7 @@ function FormProvider({
             return newState as Form;
           });
 
-          if (inputProps.shouldSaveDraft && !formID.includes('Draft')) {
+          if (isSavedAsDraft && !formID.includes('Draft')) {
             FormActions.setDraftValues(formID, {[inputKey]: value});
           }
           inputProps.onValueChange?.(value, inputKey);

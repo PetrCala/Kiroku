@@ -3,6 +3,7 @@ import Onyx from 'react-native-onyx';
 import AppStateMonitor from '@libs/AppStateMonitor';
 import Log from '@libs/Log';
 import * as NetworkStore from '@libs/Network/NetworkStore';
+import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import NetworkConnection from '@libs/NetworkConnection';
 import * as Trail from '@libs/Trail';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -35,13 +36,14 @@ Onyx.connectWithoutView({
  * after any writes that were queued while offline.
  *
  * While OpenApp is still loading, it is skipped: the pending OpenApp brings the
- * full state anyway.
+ * full state anyway. It may be waiting in a stalled queue, so that is started.
  */
 function catchUp(reason: string, trailReason: Trail.CatchUpReason) {
   if (isLoadingApp) {
     Log.info(
       `[Reconnect] Skipping catch-up (${reason}): OpenApp is still loading`,
     );
+    SequentialQueue.flush();
     return;
   }
   Log.info(

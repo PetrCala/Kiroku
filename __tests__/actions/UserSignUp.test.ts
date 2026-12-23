@@ -107,6 +107,9 @@ jest.mock('firebase/auth', () => ({
   verifyBeforeUpdateEmail: jest.fn(),
 }));
 
+// Only flushed after a password change, which these tests don't make.
+jest.mock('@libs/Network/SequentialQueue', () => ({flush: jest.fn()}));
+
 // Both the version gate and provisionUser route through
 // API.makeRequestWithSideEffects. An empty body means "no minimum version" to
 // the gate and "provisioned" to the caller.

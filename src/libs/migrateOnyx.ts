@@ -2,6 +2,7 @@ import Onyx from 'react-native-onyx';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import Log from './Log';
+import ClearPasswordDrafts from './migrations/ClearPasswordDrafts';
 import DropLegacySessionsCalendarMonthsLoaded from './migrations/DropLegacySessionsCalendarMonthsLoaded';
 import HydrateLegacyDrinkEntries from './migrations/HydrateLegacyDrinkEntries';
 
@@ -14,6 +15,7 @@ import HydrateLegacyDrinkEntries from './migrations/HydrateLegacyDrinkEntries';
 const MIGRATIONS = [
   DropLegacySessionsCalendarMonthsLoaded,
   HydrateLegacyDrinkEntries,
+  ClearPasswordDrafts,
 ];
 
 const LATEST_SCHEMA_VERSION = MIGRATIONS.length;

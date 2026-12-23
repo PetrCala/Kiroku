@@ -14,7 +14,7 @@
  */
 import Onyx from 'react-native-onyx';
 import type {OnyxKey, OnyxUpdate} from 'react-native-onyx';
-import type {Auth} from 'firebase/auth';
+import type {Auth, User} from 'firebase/auth';
 import * as API from '@libs/API';
 import {
   READ_COMMANDS,
@@ -22,10 +22,13 @@ import {
   WRITE_COMMANDS,
 } from '@libs/API/types';
 import Log from '@libs/Log';
+import {getBugList, getFeedbackList} from '@userActions/Feedback';
+import * as Onboarding from '@userActions/Onboarding';
 import {handleOnyxUpdateGap} from '@userActions/OnyxUpdateManager';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as Session from '@userActions/Session';
 import * as SessionDelete from '@userActions/SessionDelete';
+import * as SessionLocations from '@userActions/SessionLocations';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 
@@ -44,7 +47,21 @@ jest.mock('@libs/Firebase/FirebaseApp', () => ({
   getFirebaseAuth: () => mockAuth,
 }));
 const mockFirebaseSignOut = jest.fn(() => Promise.resolve());
-jest.mock('firebase/auth', () => ({signOut: () => mockFirebaseSignOut()}));
+jest.mock('firebase/auth', () => ({
+  signOut: () => mockFirebaseSignOut(),
+  updateProfile: () => Promise.resolve(),
+}));
+jest.mock('@libs/OAuthCredential', () => ({getOAuthCredential: {}}));
+
+const mockGetCurrentLocation = jest.fn();
+jest.mock('@libs/getCurrentLocation', () => ({
+  __esModule: true,
+  default: () => mockGetCurrentLocation() as Promise<unknown>,
+}));
+jest.mock('@libs/Permissions/checkPermission', () => ({
+  __esModule: true,
+  default: () => Promise.resolve(true),
+}));
 
 // The sequential queue only flushes from the leader client.
 jest.mock('@libs/ActiveClientManager', () => ({
@@ -59,6 +76,7 @@ jest.mock('@libs/ApiUtils', () => ({
 jest.mock('@libs/Pusher/pusher', () => ({
   getPusherSocketID: () => '',
   disconnect: () => {},
+  TYPE: {},
 }));
 
 jest.mock('@react-native-community/netinfo', () =>
@@ -498,5 +516,92 @@ it('the next account’s requests go out and are stored', async () => {
   await answerAll(answerFor(NEXT));
   expect(await stored(ONYXKEYS.USER_DATA_LIST)).toEqual({
     [NEXT]: {profile: {display_name: 'from the server'}},
+  });
+});
+
+// These go on after the answer, and whatever they do then would be done as the
+// next account.
+describe('an action that is still waiting when the user signs out', () => {
+  it.each<[string, (request: HeldRequest) => void]>([
+    ['success', request => request.answer({jsonCode: 200})],
+    ['500', request => request.answer({}, 500)],
+    ['407', request => request.answer({jsonCode: 407})],
+    ['network failure', request => request.fail()],
+  ])('picking a username stops at a late %s', async (_kind, answerLate) => {
+    const saved = Onboarding.setDisplayName(
+      mockAuth.currentUser as unknown as User,
+      'janedoe',
+    ).then(
+      () => 'saved',
+      () => 'stopped',
+    );
+    await settle();
+    const [request] = held.splice(0);
+    expect(request.path).toBe('/v1/profile/username');
+
+    await signOut();
+    signIn(NEXT);
+    answerLate(request);
+    await settle();
+
+    expect(await saved).toBe('stopped');
+    expect(held).toEqual([]);
+    await expectNothingStored();
+  });
+
+  it('picking a username is still queued for the user who did', async () => {
+    const saved = Onboarding.setDisplayName(
+      mockAuth.currentUser as unknown as User,
+      'janedoe',
+    );
+    await settle();
+    held.splice(0).forEach(request => request.fail());
+    await saved;
+    await settle();
+
+    expect(held.map(({path}) => path)).toEqual(['/v1/profile/username']);
+    expect(await stored(ONYXKEYS.USER_DATA_LIST)).toMatchObject({
+      [ME]: {profile: {display_name: 'janedoe', username_chosen: true}},
+    });
+  });
+
+  it.each<[string, () => Promise<void>, OnyxKey]>([
+    ['feedback', getFeedbackList, ONYXKEYS.FEEDBACK_LIST],
+    ['bug', getBugList, ONYXKEYS.BUG_LIST],
+  ])(
+    'reading the %s list stores nothing for the next account',
+    async (_kind, readList, key) => {
+      const done = readList();
+      await settle();
+      const [request] = held.splice(0);
+
+      await signOut();
+      signIn(NEXT);
+      request.answer({item: {text: 'text', submit_time: 1, user_id: 'x'}});
+      await done;
+      await settle();
+
+      expect(await stored(key)).toBeUndefined();
+    },
+  );
+
+  it('looking up a drink’s location sends nothing as the next account', async () => {
+    let giveLocation: (location: unknown) => void = () => {};
+    mockGetCurrentLocation.mockReturnValue(
+      new Promise(resolve => {
+        giveLocation = resolve;
+      }),
+    );
+    const captured = SessionLocations.captureForTimestamp('session', 1);
+    await settle();
+
+    await signOut();
+    signIn(NEXT);
+    giveLocation({latitude: 1, longitude: 2});
+    await captured;
+    await settle();
+
+    expect(held).toEqual([]);
+    expect(PersistedRequests.getUnanswered()).toEqual([]);
   });
 });

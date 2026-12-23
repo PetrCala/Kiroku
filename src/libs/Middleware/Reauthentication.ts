@@ -1,4 +1,5 @@
 import {getKirokuRoute} from '@libs/API/kirokuRoutes';
+import HttpsError from '@libs/Errors/HttpsError';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import HttpUtils from '@libs/HttpUtils';
 import Log from '@libs/Log';
@@ -77,9 +78,16 @@ const Reauthentication: Middleware = (
       throw new Error('Unable to reauthenticate because we are offline');
     }
 
-    // Already retried once after a refresh — give up rather than loop forever.
+    // Already retried once after a refresh: give up rather than loop forever.
+    // As a failure, not as an answer: nothing was done with the request, and an
+    // answer would take a write out of the queue. The queue keeps it on this
+    // status (`isTokenRefusal`).
     if (reauthenticatedRequests.has(request)) {
-      return data;
+      throw new HttpsError({
+        message: 'The server took a fresh token for an expired one',
+        status: String(CONST.JSON_CODE.NOT_AUTHENTICATED),
+        title: 'Not authenticated',
+      });
     }
     reauthenticatedRequests.add(request);
 
