@@ -40,6 +40,36 @@ function getRecordSessionName(
 }
 
 /**
+ * The name of the group a record is about: today's, or the one it had then
+ * while the user's groups haven't loaded. Undefined for a group the user is no
+ * longer in, which hides the row (docs/groups.md, 7).
+ */
+function getRecordGroupName(
+  {params}: NotificationRecord,
+  {groups}: NotificationTextContext,
+): string | undefined {
+  if (!params?.groupId) {
+    return undefined;
+  }
+  return groups ? groups[params.groupId]?.name : params.groupName;
+}
+
+/** Opens the group. */
+function getGroupRoute({params}: NotificationRecord) {
+  return params?.groupId ? ROUTES.GROUP.getRoute(params.groupId) : undefined;
+}
+
+/** What the user became. Undefined for a role nobody is told about. */
+function getGroupRoleTextPath(role: string | undefined) {
+  if (role === CONST.GROUP.ROLE.OWNER) {
+    return 'notificationCenter.text.groupOwner';
+  }
+  return role === CONST.GROUP.ROLE.ADMIN
+    ? 'notificationCenter.text.groupAdmin'
+    : undefined;
+}
+
+/**
  * Every type of notification this build can show, one entry each.
  *
  * To add one:
@@ -92,6 +122,38 @@ const NOTIFICATION_DEFINITIONS: Record<
         ? ROUTES.DRINKING_SESSION_SUMMARY.getRoute(params.sessionId)
         : undefined,
     getSessionID: ({params}) => params?.sessionId,
+  },
+  [TYPE.GROUP_INVITE]: {
+    sender: 'actor',
+    flag: 'GROUPS',
+    isWaiting: true,
+    getText: () => undefined,
+  },
+  [TYPE.GROUP_MEMBER_JOINED]: {
+    sender: 'actor',
+    flag: 'GROUPS',
+    getText: (record, context) => {
+      const groupName = getRecordGroupName(record, context);
+      return groupName
+        ? context.translate('notificationCenter.text.groupMemberJoined', {
+            groupName,
+          })
+        : undefined;
+    },
+    getRoute: getGroupRoute,
+  },
+  [TYPE.GROUP_ROLE_CHANGED]: {
+    // Nobody may have done it: the server picks an owner when the last one goes.
+    sender: 'kiroku',
+    flag: 'GROUPS',
+    getText: (record, context) => {
+      const groupName = getRecordGroupName(record, context);
+      const textPath = getGroupRoleTextPath(record.params?.role);
+      return groupName && textPath
+        ? context.translate(textPath, {groupName})
+        : undefined;
+    },
+    getRoute: getGroupRoute,
   },
   [TYPE.ANNOUNCEMENT]: {
     sender: 'kiroku',

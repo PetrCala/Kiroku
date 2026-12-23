@@ -1,5 +1,6 @@
 import type {WaitingNotification} from '@libs/NotificationCenter/types';
 import useWaitingFriendRequests from './useWaitingFriendRequests';
+import useWaitingGroupInvites from './useWaitingGroupInvites';
 import useWaitingSessionInvites from './useWaitingSessionInvites';
 
 /**
@@ -10,7 +11,8 @@ import useWaitingSessionInvites from './useWaitingSessionInvites';
 function useWaitingNotifications(): WaitingNotification[] {
   const sessionInvites = useWaitingSessionInvites();
   const friendRequests = useWaitingFriendRequests();
-  return [...sessionInvites, ...friendRequests];
+  const groupInvites = useWaitingGroupInvites();
+  return [...sessionInvites, ...friendRequests, ...groupInvites];
 }
 
 export default useWaitingNotifications;

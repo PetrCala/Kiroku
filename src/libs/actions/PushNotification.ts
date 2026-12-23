@@ -203,6 +203,11 @@ function setSessionInviteNotificationsEnabled(enabled: boolean): void {
   Preferences.updatePreferences({push_session_invites_enabled: enabled});
 }
 
+/** Save the switch for invites to a group (`group_invite`). */
+function setGroupInviteNotificationsEnabled(enabled: boolean): void {
+  Preferences.updatePreferences({push_group_invites_enabled: enabled});
+}
+
 /**
  * Turn push on from Settings. On devices with push, asks for the OS permission
  * when it isn't granted yet (the permission helper explains a denial and
@@ -287,6 +292,7 @@ export {
   setPushNotificationsEnabled,
   setFriendRequestNotificationsEnabled,
   setSessionInviteNotificationsEnabled,
+  setGroupInviteNotificationsEnabled,
   enablePushNotifications,
   getNotificationRoute,
   getInitialNotificationRoute,
