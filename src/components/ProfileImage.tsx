@@ -42,7 +42,6 @@ type AvatarImageProps = {
 };
 
 function AvatarImage({uri, tintColor, style, onSettled}: AvatarImageProps) {
-  const theme = useTheme();
   const styles = useThemeStyles();
   const [isLoaded, setIsLoaded] = useState(false);
   const [prevUri, setPrevUri] = useState(uri);
@@ -85,7 +84,7 @@ function AvatarImage({uri, tintColor, style, onSettled}: AvatarImageProps) {
             StyleSheet.absoluteFill,
             styles.justifyContentCenter,
             styles.alignItemsCenter,
-            {backgroundColor: theme.appBG},
+            styles.appBG,
           ]}>
           <FlexibleLoadingIndicator
             size={CONST.ACTIVITY_INDICATOR_SIZE.SMALL}

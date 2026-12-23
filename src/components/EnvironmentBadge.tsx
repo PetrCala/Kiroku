@@ -33,7 +33,7 @@ function EnvironmentBadge() {
       error={environment !== CONST.ENVIRONMENT.STAGING}
       text={text}
       badgeStyles={[styles.alignSelfStart, styles.headerEnvBadge]}
-      textStyles={[styles.headerEnvBadgeText, {fontWeight: '700'}]}
+      textStyles={[styles.headerEnvBadgeText, styles.textBold]}
       environment={environment}
       pressable
     />
