@@ -52,7 +52,6 @@ function PopoverWithMeasuredContent({
     width: 0,
   },
   shoudSwitchPositionIfOverflow = false,
-  //   shouldEnableNewFocusManagement,
   ...props
 }: PopoverWithMeasuredContentProps) {
   const styles = useThemeStyles();
@@ -64,16 +63,11 @@ function PopoverWithMeasuredContent({
   );
   const [isPopoverVisible, setIsPopoverVisible] = useState(false);
 
-  //   const modalId = useMemo(() => ComposerFocusManager.getId(), []);
-
   /**
    * When Popover becomes visible, we need to recalculate the Dimensions.
    * Skip render on Popover until recalculations are done by setting isContentMeasured to false as early as possible.
    */
   if (!isPopoverVisible && isVisible) {
-    // if (shouldEnableNewFocusManagement) {
-    //   ComposerFocusManager.saveFocusState(modalId);
-    // }
     // When Popover is shown recalculate
     setIsContentMeasured(
       popoverDimensions.width > 0 && popoverDimensions.height > 0,
@@ -162,8 +156,6 @@ function PopoverWithMeasuredContent({
       statusBarTranslucent={statusBarTranslucent}
       avoidKeyboard={avoidKeyboard}
       hideModalContentWhileAnimating={hideModalContentWhileAnimating}
-      //   modalId={modalId}
-      //   shouldEnableNewFocusManagement={shouldEnableNewFocusManagement}
       // eslint-disable-next-line react/jsx-props-no-spreading
       {...props}
       anchorPosition={shiftedAnchorPosition}>

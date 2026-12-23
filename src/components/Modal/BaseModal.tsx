@@ -16,7 +16,6 @@ import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
-import ComposerFocusManager from '@libs/ComposerFocusManager';
 import getIsInPhoneFrame from '@libs/getIsInPhoneFrame';
 import Overlay from '@libs/Navigation/AppNavigator/Navigators/Overlay';
 import variables from '@styles/variables';
@@ -72,9 +71,6 @@ function BaseModal(
     children,
     shouldUseCustomBackdrop = false,
     onBackdropPress,
-    modalId,
-    shouldEnableNewFocusManagement = false,
-    restoreFocusType,
     shouldUseModalPaddingStyle = true,
     initialFocus = false,
     shouldUseGlassBackground = false,
@@ -106,17 +102,6 @@ function BaseModal(
   const isVisibleRef = useRef(isVisible);
   const wasVisible = usePrevious(isVisible);
 
-  const uniqueModalId = useMemo(
-    () => modalId ?? ComposerFocusManager.getId(),
-    [modalId],
-  );
-  const saveFocusState = useCallback(() => {
-    if (shouldEnableNewFocusManagement) {
-      ComposerFocusManager.saveFocusState(uniqueModalId);
-    }
-    ComposerFocusManager.resetReadyToFocus(uniqueModalId);
-  }, [shouldEnableNewFocusManagement, uniqueModalId]);
-
   /**
    * Hides modal
    * @param callHideCallback - Should we call the onModalHide callback
@@ -133,12 +118,8 @@ function BaseModal(
         onModalHide();
       }
       Modal.onModalDidClose();
-      ComposerFocusManager.refocusAfterModalFullyClosed(
-        uniqueModalId,
-        restoreFocusType,
-      );
     },
-    [shouldSetModalVisibility, onModalHide, restoreFocusType, uniqueModalId],
+    [shouldSetModalVisibility, onModalHide],
   );
 
   useEffect(() => {
@@ -191,10 +172,6 @@ function BaseModal(
     } else {
       onClose();
     }
-  };
-
-  const handleDismissModal = () => {
-    ComposerFocusManager.setReadyToFocus(uniqueModalId);
   };
 
   const {
@@ -303,7 +280,6 @@ function BaseModal(
           onBackButtonPress={Modal.closeTop}
           onModalShow={handleShowModal}
           onModalHide={hideModal}
-          onModalWillShow={saveFocusState}
           onModalWillHide={() => {
             // Reset willAlertModalBecomeVisible when modal is about to hide
             // This ensures it's cleared before any other components check its value
@@ -311,7 +287,6 @@ function BaseModal(
               Modal.willAlertModalBecomeVisible(false);
             }
           }}
-          onDismiss={handleDismissModal}
           onSwipeComplete={() => onClose?.()}
           swipeDirection={swipeDirection}
           isVisible={isVisible}
@@ -343,8 +318,7 @@ function BaseModal(
             ) : undefined
           }
           type={type}
-          initialFocus={initialFocus}
-          shouldEnableNewFocusManagement={shouldEnableNewFocusManagement}>
+          initialFocus={initialFocus}>
           <Animated.View
             style={[
               styles.defaultModalContainer,
