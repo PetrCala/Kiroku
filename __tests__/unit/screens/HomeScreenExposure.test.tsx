@@ -63,6 +63,9 @@ jest.mock('@components/Items/MonthlyOverviewCard', () => ({
 }));
 jest.mock('@components/LiveSessionCard', () => mockNothing());
 jest.mock('@components/NoSessionsInfo', () => mockNothing());
+jest.mock('@components/NotificationCenter/NotificationBell', () =>
+  mockNothing(),
+);
 jest.mock('@components/OfflineIndicator', () => mockNothing());
 jest.mock('@components/ProfileImage', () => mockNothing());
 jest.mock('@components/SessionInvitesCard', () => mockNothing());

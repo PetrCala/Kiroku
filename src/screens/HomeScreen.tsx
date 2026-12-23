@@ -43,6 +43,7 @@ import type {OnyxEntry} from 'react-native-onyx';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession} from '@src/types/onyx';
 import LiveSessionCard from '@components/LiveSessionCard';
+import NotificationBell from '@components/NotificationCenter/NotificationBell';
 import SessionInvitesCard from '@components/SessionInvitesCard';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import Button from '@components/Button';
@@ -125,6 +126,8 @@ function HomeScreen({route}: HomeScreenProps) {
   // up, so the experiment that changes nothing is counted here too.
   useExperimentExposure('SESSION_FEED');
   useExperimentExposure('AA_CHECK');
+  // The bell in the header (docs/notifications.md). It reads its own data.
+  const isBellShown = useFeatureFlag('NOTIFICATION_BELL');
   // The feed waits for its one-time screen (docs/session-feed.md, 8.10), which
   // comes up over Home for a user who hasn't been past it yet.
   const {isFeedShown, isFeedIntroDue} = getFeedIntroState(
@@ -357,7 +360,12 @@ function HomeScreen({route}: HomeScreenProps) {
               ]}>
               <Button
                 testID="home-profile-button"
-                style={[styles.flexRow, styles.bgTransparent]}
+                style={[
+                  styles.flexRow,
+                  styles.bgTransparent,
+                  // A long name ends in dots before the bell.
+                  isBellShown && styles.flexShrink1,
+                ]}
                 onPress={() =>
                   Navigation.navigate(ROUTES.PROFILE.getRoute(user.uid))
                 }>
@@ -365,13 +373,21 @@ function HomeScreen({route}: HomeScreenProps) {
                   photoUrl={userData?.profile?.photo_url}
                   style={styles.avatarMedium}
                 />
-                <Text style={[styles.headerText, styles.textLarge, styles.ml3]}>
+                <Text
+                  style={[
+                    styles.headerText,
+                    styles.textLarge,
+                    styles.ml3,
+                    isBellShown && styles.flexShrink1,
+                  ]}
+                  numberOfLines={isBellShown ? 1 : undefined}>
                   {userData?.profile?.display_name ?? ''}
                 </Text>
                 <View style={styles.ml1}>
                   <SupporterBadgeForUser userID={user.uid} size="medium" />
                 </View>
               </Button>
+              {!!isBellShown && <NotificationBell />}
             </View>
           </View>
         ) : (

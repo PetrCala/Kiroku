@@ -213,6 +213,10 @@ const ROUTES = {
     },
   },
 
+  // The list behind the bell on Home. The push switches are
+  // `SETTINGS_NOTIFICATIONS`.
+  NOTIFICATION_CENTER: 'notifications',
+
   SOCIAL: 'social',
   // The Friends tab, asked for its list or for the friend requests screen over
   // it (SocialScreen reads the `tab` param). Link-building only; the linking

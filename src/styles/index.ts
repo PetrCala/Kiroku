@@ -2986,7 +2986,7 @@ const staticStyles = (theme: ThemeColors) =>
       fontSize: variables.countBadgeFontSize,
       fontWeight: '700',
       textAlign: 'center',
-      color: theme.textLight,
+      color: theme.textOnBrand,
     },
 
     dateSelector: {
