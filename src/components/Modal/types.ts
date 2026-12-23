@@ -14,10 +14,6 @@ type PopoverAnchorPosition = {
   left?: number;
 };
 
-type WindowState = {
-  shouldGoBack: boolean;
-};
-
 /** Hand-written keyframes, which `getModalStyles` returns for right-docked modals */
 type SlideKeyframes = Record<'from' | 'to', {translateX: number}>;
 
@@ -29,12 +25,6 @@ type BaseModalProps = Partial<
 
   /** Animation played when the modal hides. `BaseModal` turns keyframes into a slide. */
   animationOut?: AnimationOut | SlideKeyframes;
-
-  /** Passed by the native `Modal` wrappers. Nothing reads it. */
-  useNativeDriver?: boolean;
-
-  /** Passed by the Android `Modal` wrapper. Nothing reads it. */
-  useNativeDriverForBackdrop?: boolean;
 
   /** Decides whether the modal should cover fullscreen. FullScreen modal has backdrop */
   fullscreen?: boolean;
@@ -80,16 +70,8 @@ type BaseModalProps = Partial<
   /** Modal container styles  */
   innerContainerStyle?: ViewStyle;
 
-  /**
-   * Whether the modal should hide its content while animating. On iOS, set to true
-   * if `useNativeDriver` is also true, to avoid flashes in the UI.
-   *
-   * See: https://github.com/react-native-modal/react-native-modal/pull/116
-   * */
+  /** Whether the modal should hide its content while animating. */
   hideModalContentWhileAnimating?: boolean;
-
-  /** Whether handle navigation back when modal show. */
-  shouldHandleNavigationBack?: boolean;
 
   /** Should we use a custom backdrop for the modal? (This prevents focus issues on desktop) */
   shouldUseCustomBackdrop?: boolean;
@@ -121,4 +103,4 @@ type BaseModalProps = Partial<
 };
 
 export default BaseModalProps;
-export type {PopoverAnchorPosition, WindowState};
+export type {PopoverAnchorPosition};
