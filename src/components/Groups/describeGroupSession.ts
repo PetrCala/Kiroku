@@ -15,7 +15,10 @@ type GroupSessionDescription = {
   /** Whose it is. `undefined` when the server sent no name for them */
   host: string | undefined;
 
-  /** Who's in it and since when: "Kuba, Terka and 2 more · since 18:47" */
+  /**
+   * Since when, and who's in it: "since 18:47 · Kuba, Terka and 2 more". The
+   * time comes first, so that long names can't push it out.
+   */
   detail: string;
 };
 
@@ -107,7 +110,7 @@ function describeGroupSession({
   return {
     sessionName: typedName === '' ? defaultName : typedName,
     host: getHost(),
-    detail: `${people} · ${since}`,
+    detail: `${since} · ${people}`,
   };
 }
 

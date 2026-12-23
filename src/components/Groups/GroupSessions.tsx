@@ -30,7 +30,7 @@ type GroupSessionCardProps = {
 
 /**
  * One session that's on: the badge Home's live card has, whose it is, its name,
- * who's in it since when, and the button that leads there.
+ * since when it's on and who's in it, and the button that leads there.
  */
 function GroupSessionCard({
   session,
@@ -63,6 +63,8 @@ function GroupSessionCard({
             styles.textLabelSupporting,
             styles.textStrong,
             styles.textDanger,
+            // Whoever hosts it, their name is what gets cut.
+            styles.flexShrink0,
           ]}
           numberOfLines={1}>
           {translate('homeScreen.liveSessionCard.label')}
@@ -83,7 +85,6 @@ function GroupSessionCard({
           </Text>
           <Text
             style={styles.mutedTextLabel}
-            // The time comes last, and long names mustn't push it out.
             numberOfLines={2}
             testID={`group-session-detail-${sessionId}`}>
             {detail}
