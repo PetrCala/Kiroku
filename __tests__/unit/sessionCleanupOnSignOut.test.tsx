@@ -116,9 +116,6 @@ jest.mock('@screens/ErrorScreen/GenericErrorScreen', () => {
 });
 
 // Providers above the error boundary. None of them matters here.
-jest.mock('@gorhom/portal', () => ({
-  PortalProvider: ({children}: {children: unknown}) => children,
-}));
 jest.mock('react-native-safe-area-context', () => ({
   SafeAreaProvider: ({children}: {children: unknown}) => children,
 }));
@@ -146,9 +143,6 @@ jest.mock('@components/LocaleContextProvider', () => ({
 jest.mock('@components/OnyxProvider', () => ({
   __esModule: true,
   default: ({children}: {children: unknown}) => children,
-}));
-jest.mock('@components/withWindowDimensions', () => ({
-  WindowDimensionsProvider: ({children}: {children: unknown}) => children,
 }));
 jest.mock('@components/withKeyboardState', () => ({
   KeyboardStateProvider: ({children}: {children: unknown}) => children,
