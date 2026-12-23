@@ -8,7 +8,4 @@ function hide(): Promise<void> {
   return BootSplash.hide();
 }
 
-export default {
-  hide,
-  getVisibilityStatus: BootSplash.getVisibilityStatus,
-};
+export default {hide};

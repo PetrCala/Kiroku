@@ -55,8 +55,6 @@ import {roundToTwoDecimalPlaces} from './NumberUtils';
 import {getFirebaseAuth} from './Firebase/FirebaseApp';
 import {numberToVerboseString} from './TimeUtils';
 
-const PlaceholderDrinks: DrinksList = {[Date.now()]: {other: 0}};
-
 let timezone: Required<Timezone> = CONST.DEFAULT_TIME_ZONE;
 let userDataList: OnyxEntry<UserDataList>;
 Onyx.connect({
@@ -1079,7 +1077,6 @@ function getSessionTypeDescription(
 
 export type {AddEntryOverrides, SessionEntriesChange};
 export {
-  PlaceholderDrinks,
   addDrinksToList,
   calculateAvailableUnits,
   calculateSessionLength,

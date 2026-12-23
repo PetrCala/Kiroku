@@ -1,4 +1,3 @@
-import PropTypes from 'prop-types';
 import Onyx from 'react-native-onyx';
 import Log from '@libs/Log';
 import Config from '@src/CONFIG';
@@ -194,16 +193,10 @@ function translateLocal<TKey extends TranslationPaths>(
 }
 
 /**
- * Traslatable text with phrase key and/or variables
- * Use MaybePhraseKey for Typescript
+ * Translatable text with phrase key and/or variables
  *
  * E.g. ['common.error.characterLimitExceedCounter', {length: 5, limit: 20}]
  */
-const translatableTextPropTypes = PropTypes.oneOfType([
-  PropTypes.string,
-  PropTypes.arrayOf(PropTypes.oneOfType([PropTypes.string, PropTypes.object])),
-]);
-
 type MaybePhraseKey =
   | string
   | null
@@ -233,10 +226,5 @@ function translateIfPhraseKey(message: MaybePhraseKey): string {
   }
 }
 
-export {
-  translatableTextPropTypes,
-  translate,
-  translateLocal,
-  translateIfPhraseKey,
-};
+export {translate, translateLocal, translateIfPhraseKey};
 export type {PhraseParameters, Phrase, MaybePhraseKey};

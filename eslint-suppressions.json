@@ -741,11 +741,6 @@
       "count": 3
     }
   },
-  "src/libs/actions/OnyxUpdateManager/utils/__mocks__/applyUpdates.ts": {
-    "rulesdir/no-onyx-connect": {
-      "count": 1
-    }
-  },
   "src/libs/actions/OnyxUpdateManager/utils/index.ts": {
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1

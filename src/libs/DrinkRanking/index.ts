@@ -52,8 +52,6 @@ const POPULATION_PRIOR: DrinkDistribution = {
   other: 0.05,
 };
 
-const TIME_BUCKETS: readonly TimeBucket[] = ['day', 'evening', 'night', 'late'];
-
 /** Ties keep the app's drink order, so the row looks the same across launches. */
 const DRINK_KEY_ORDER: readonly DrinkKey[] = Object.values(CONST.DRINKS.KEYS);
 
@@ -336,7 +334,6 @@ export {
   PRIOR_WEIGHT,
   SESSION_DECAY,
   SESSION_WINDOW,
-  TIME_BUCKETS,
   buildDrinkProfile,
   getLatestDrinkKey,
   getTimeBucket,
