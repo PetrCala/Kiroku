@@ -1645,7 +1645,7 @@ export default {
         'Kiroku nemá přístup k vaší poloze. Povolte ho tomuto webu v prohlížeči a zkuste to znovu.',
       friends: 'Přátelé',
       friendsDescription:
-        'Vyberte, s kým vás může Kiroku spojit. Druhá strana si musí vybrat i vás. Nedozví se to.',
+        'Vyberte, s kým vás může Kiroku spojit. Druhá strana si musí vybrat i vás. Neřekneme jim to.',
       friendsOff:
         'Zapněte přátele poblíž a vyberte, s kým vás může Kiroku spojit.',
       noFriends: 'Až si přidáte přátele, objeví se tady.',
@@ -1660,7 +1660,7 @@ export default {
         'Telefon odesílá čtverec mapy široký asi 800\u00A0m, nikdy přesné místo.',
       howItWorksDeleted: 'Čtverec se smaže, jakmile vaše relace skončí.',
       howItWorksSilent:
-        'Přátelé nikdy nevidí, kde jste, a nedozví se, že jste funkci vypnuli.',
+        'Přátelé nikdy nevidí, kde jste, a o vypnutí se nedozví.',
       saveFailed: 'Změnu se nepodařilo uložit. Zkuste to znovu.',
     },
     homeLine: {
@@ -1681,7 +1681,7 @@ export default {
       startShared: 'Spojit relace?',
       inviteToShared: 'Poslat pozvánku?',
       askToJoin: 'Připojit se k relaci?',
-      letIn: 'Pustit dál?',
+      wantsToJoin: 'Chce se přidat',
       ended: 'Relace už skončila',
       someone: 'Někdo z přátel',
       join: 'Připojit se',
@@ -1718,8 +1718,8 @@ export default {
       failed: 'Nepovedlo se to. Zkuste to znovu.',
     },
     menu: {
-      turnOn: 'Upozornit, když je poblízku',
-      turnOff: 'Neupozorňovat, když je poblízku',
+      turnOn: 'Zapnout upozornění na blízkost',
+      turnOff: 'Vypnout upozornění na blízkost',
       failed: 'Upozornění se nepodařilo zapnout. Zkuste to znovu.',
     },
   },

@@ -6,8 +6,8 @@ import * as ErrorUtils from '@libs/ErrorUtils';
 import {getNearbyNotificationType} from '@libs/Nearby/notifications';
 import {
   getNearbyAcceptText,
-  getNearbyLine,
   getNearbyListText,
+  getNearbySummary,
   getNearbyTitle,
 } from '@libs/Nearby/texts';
 import Navigation from '@libs/Navigation/Navigation';
@@ -48,7 +48,6 @@ function useWaitingNearbyFriends(): WaitingNotification[] {
     const type = getNearbyNotificationType(match);
     const route = ROUTES.NEARBY_MATCH.getRoute(friendID);
     const title = getNearbyTitle(match, displayName, translate);
-    const offer = getNearbyLine(match, isSharedSession(session), translate);
     return {
       type,
       key: `${type}:${friendID}`,
@@ -58,7 +57,12 @@ function useWaitingNearbyFriends(): WaitingNotification[] {
       route,
       accept: {
         text: getNearbyAcceptText(match, translate),
-        accessibilityLabel: `${title}. ${offer}`,
+        accessibilityLabel: getNearbySummary(
+          match,
+          displayName,
+          isSharedSession(session),
+          translate,
+        ),
         onPress: () => Navigation.navigate(route),
       },
       decline: {

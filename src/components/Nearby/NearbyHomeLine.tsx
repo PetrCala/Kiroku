@@ -18,24 +18,23 @@ import CONST from '@src/CONST';
 
 const LOCATION_ICON_SIZE = 14;
 
-/**
- * One slim line under the live session on Home while the phone's square is
- * being sent: that it's on, for how many friends, and Turn off
- * (docs/nearby-join.md, 3.2). It's how somebody notices that this was turned on
- * for them, so it shows whenever something is sent and never otherwise.
- */
-function NearbyHomeLine() {
+type SendingLineProps = {
+  /** How many friends it's on for */
+  friendCount: number;
+};
+
+/** The line itself, for somebody who takes part. */
+function SendingLine({friendCount}: SendingLineProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
   const {translate} = useLocalize();
-  const {takesPart, pickedFriendIDs} = useNearbyFriends();
   const {access} = useLocationAccess();
   const isLocationRough = useSyncExternalStore(
     subscribeToLocationRough,
     getIsLocationRough,
   );
 
-  if (!takesPart || access !== 'precise' || isLocationRough) {
+  if (access !== 'precise' || isLocationRough) {
     return null;
   }
 
@@ -54,7 +53,7 @@ function NearbyHomeLine() {
         numberOfLines={1}
         testID="nearby-home-line-status">
         {translate('nearbyFriends.homeLine.status', {
-          count: pickedFriendIDs.length,
+          count: friendCount,
         })}
       </Text>
       <PressableWithFeedback
@@ -71,6 +70,20 @@ function NearbyHomeLine() {
       </PressableWithFeedback>
     </View>
   );
+}
+
+/**
+ * One slim line under the live session on Home while the phone's square is
+ * being sent: that it's on, for how many friends, and Turn off
+ * (docs/nearby-join.md, 3.2). It's how somebody notices that this was turned on
+ * for them, so it shows whenever something is sent and never otherwise. The
+ * system permission is looked up only for somebody who takes part.
+ */
+function NearbyHomeLine() {
+  const {takesPart, pickedFriendIDs} = useNearbyFriends();
+  return takesPart ? (
+    <SendingLine friendCount={pickedFriendIDs.length} />
+  ) : null;
 }
 
 NearbyHomeLine.displayName = 'NearbyHomeLine';

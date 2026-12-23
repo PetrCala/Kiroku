@@ -1636,7 +1636,8 @@ export default {
       startShared: 'Start a shared session?',
       inviteToShared: 'Send them an invite?',
       askToJoin: 'Join their session?',
-      letIn: 'Let them in?',
+      // The name is the line above.
+      wantsToJoin: 'Would like to join',
       ended: 'Their session is over',
       someone: 'A friend',
       join: 'Join',
@@ -1676,8 +1677,8 @@ export default {
       failed: "That didn't work. Try again.",
     },
     menu: {
-      turnOn: 'Match when nearby',
-      turnOff: 'Stop matching when nearby',
+      turnOn: 'Turn on nearby matching',
+      turnOff: 'Turn off nearby matching',
       failed: "Couldn't turn on matching with this friend. Try again.",
     },
   },

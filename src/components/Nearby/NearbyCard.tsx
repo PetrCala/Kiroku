@@ -8,7 +8,9 @@ import {useWaitingNearbyMatches} from '@hooks/useNearbyMatches';
 import useNetwork from '@hooks/useNetwork';
 import {
   getNearbyAcceptText,
+  getNearbyHeading,
   getNearbyLine,
+  getNearbySummary,
   getNearbyTitle,
 } from '@libs/Nearby/texts';
 import Navigation from '@libs/Navigation/Navigation';
@@ -46,16 +48,21 @@ function NearbyCard() {
   const requests = waiting.map((nearby): HomeRequest => {
     const {friendID, match, displayName, photoUrl} = nearby;
     const title = getNearbyTitle(match, displayName, translate);
-    const line = getNearbyLine(match, isSharedSession(session), translate);
+    const isOwnSessionShared = isSharedSession(session);
     const acceptText = getNearbyAcceptText(match, translate);
     return {
       id: friendID,
       userID: friendID,
       name: displayName ?? translate('nearbyFriends.match.someone'),
       photoUrl,
-      title,
-      line,
-      accessibilityLabel: `${title}. ${line}`,
+      title: getNearbyHeading(match, displayName, translate),
+      line: getNearbyLine(match, isOwnSessionShared, translate),
+      accessibilityLabel: getNearbySummary(
+        match,
+        displayName,
+        isOwnSessionShared,
+        translate,
+      ),
       acceptText,
       acceptAccessibilityLabel: `${acceptText}: ${title}`,
       declineAccessibilityLabel: `${translate('nearbyFriends.match.notNow')}: ${title}`,

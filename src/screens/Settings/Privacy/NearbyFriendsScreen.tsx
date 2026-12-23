@@ -247,7 +247,7 @@ function NearbyFriendsSettings() {
     }
     return (
       <View
-        style={[styles.flexRow, styles.alignItemsCenter, styles.mb4]}
+        style={[styles.flexRow, styles.alignItemsCenter, styles.mt4]}
         testID="nearby-settings-location">
         <Text style={[styles.textMicroSupporting, styles.flex1, styles.mr3]}>
           {translate(messageKey)}
@@ -317,11 +317,7 @@ function NearbyFriendsSettings() {
         onBackButtonPress={() => Navigation.goBack()}
       />
       <ScrollView contentContainerStyle={[styles.w100]}>
-        <Section
-          title={translate('nearbyFriends.title')}
-          titleStyles={styles.generalSectionTitle}
-          isCentralPane
-          childrenStyles={styles.pt3}>
+        <Section isCentralPane>
           <View style={styles.sectionMenuItemTopDescription}>
             <Text style={[styles.textNormal, styles.mb5]}>
               {translate('nearbyFriends.settings.intro')}
@@ -331,7 +327,6 @@ function NearbyFriendsSettings() {
                 styles.flexRow,
                 styles.alignItemsCenter,
                 styles.justifyContentBetween,
-                styles.mb4,
               ]}
               testID="nearby-settings-main">
               <View style={[styles.flexColumn, styles.flex1, styles.mr3]}>
@@ -354,7 +349,7 @@ function NearbyFriendsSettings() {
               />
             </View>
             {needsNetwork ? (
-              <Text style={[styles.textMicroSupporting, styles.mb4]}>
+              <Text style={[styles.textMicroSupporting, styles.mt4]}>
                 {translate('common.thisFeatureRequiresInternet')}
               </Text>
             ) : null}
@@ -364,7 +359,7 @@ function NearbyFriendsSettings() {
                 style={[
                   styles.textLabelSupporting,
                   styles.textDanger,
-                  styles.mb4,
+                  styles.mt4,
                 ]}
                 testID="nearby-settings-error">
                 {translate('nearbyFriends.settings.saveFailed')}

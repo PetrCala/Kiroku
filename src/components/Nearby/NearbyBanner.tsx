@@ -10,7 +10,7 @@ import {
   hideNotices,
   subscribeToNotices,
 } from '@libs/Nearby/notifications';
-import {getNearbyLine, getNearbyTitle} from '@libs/Nearby/texts';
+import {getNearbyHeading, getNearbyLine} from '@libs/Nearby/texts';
 import Navigation from '@libs/Navigation/Navigation';
 import {isSharedSession} from '@libs/SharedSessionUtils';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -22,7 +22,9 @@ const SEPARATOR = ',';
 
 /** Whether the user is looking at a card or a screen that says the same. */
 function isInView(friendID: UserID | undefined): boolean {
-  const current = Navigation.getActiveRoute().replace(/^\//, '').split('?')[0];
+  // The bare address of the web app is Home too.
+  const current =
+    Navigation.getActiveRoute().replace(/^\//, '').split('?')[0] || ROUTES.HOME;
   const routes: Route[] = [ROUTES.HOME];
   if (friendID) {
     routes.push(ROUTES.NEARBY_MATCH.getRoute(friendID));
@@ -72,10 +74,10 @@ function NearbyBanner() {
 
   return (
     <ForegroundBanner
-      key={shownNotices.join(SEPARATOR)}
+      shownFor={shownNotices}
       title={
         isSingle
-          ? getNearbyTitle(first.match, first.displayName, translate)
+          ? getNearbyHeading(first.match, first.displayName, translate)
           : translate('nearbyFriends.match.count', {count: shown.length})
       }
       body={
