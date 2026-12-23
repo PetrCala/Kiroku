@@ -55,25 +55,15 @@ function getAppError(errorKey?: ErrorKey, error?: unknown): AppError {
 }
 
 /**
- * Raise an alert message from an error key. If the error key is not provided, try searching for the known error key in the error message, and extract the error key from there, if found.
- *
- * @param errorKey The error key
- * @param error The error (unknown type)
- */
-function raiseAlert(errorKey?: ErrorKey, error?: unknown): void {
-  const appError = getAppError(errorKey, error);
-  showAlert(appError.title, appError.message);
-}
-
-/**
- * Raise an alert safely in the application.
+ * Raise an alert safely in the application. Without an error key, a known one is searched for in the error's message.
  *
  * @param errorKey The key of the error to raise
  * @param error The error to raise the app error from
  */
 function raiseAppError(errorKey?: ErrorKey, error?: unknown): void {
   // Show a controlled message to the user first
-  raiseAlert(errorKey, error);
+  const appError = getAppError(errorKey, error);
+  showAlert(appError.title, appError.message);
 
   if (error) {
     const errorMessage = error instanceof Error ? error.message : '';
@@ -94,11 +84,6 @@ function getMicroSecondOnyxErrorWithTranslationKey(
   };
 }
 
-// We can assume that if error is a string, it has already been translated because it is server error
-function getErrorMessageWithTranslationData(error: string | null): string {
-  return error ?? '';
-}
-
 type OnyxDataWithErrors = {
   errors?: Errors | null;
 };
@@ -113,7 +98,8 @@ function getLatestErrorMessage<TOnyxData extends OnyxDataWithErrors>(
   }
 
   const key = Object.keys(errors).sort().reverse()[0];
-  return getErrorMessageWithTranslationData(errors[key] ?? '');
+  // A server error arrives translated already
+  return errors[key] ?? '';
 }
 
 /**
@@ -143,10 +129,8 @@ function addErrorMessage(
 export {
   getAppError,
   addErrorMessage,
-  getErrorMessageWithTranslationData,
   getLatestErrorMessage,
   getMicroSecondOnyxErrorWithTranslationKey,
-  raiseAlert,
   raiseAppError,
 };
 
