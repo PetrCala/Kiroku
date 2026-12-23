@@ -123,6 +123,13 @@ const ONYXKEYS = {
   UNSYNCED_SESSION_WRITES: 'unsyncedSessionWrites',
 
   /**
+   * What was turned off in nearby friends that the server hasn't confirmed, by
+   * user. It holds as off on this device until then, and survives sign-out
+   * (see KEYS_TO_PRESERVE). Nothing about matches or places.
+   */
+  NEARBY_OWED_TURN_OFFS: 'nearbyOwedTurnOffs',
+
+  /**
    * Per session, the server update (`lastUpdateID`) that acknowledged this
    * device's newest write to it. Compared with `SESSIONS_SNAPSHOT_UPDATE_ID`:
    * a full snapshot older than a session's acknowledged write predates that
@@ -494,6 +501,7 @@ type OnyxValuesMapping = {
   [ONYXKEYS.ONGOING_SESSION_DATA]: OnyxTypes.DrinkingSession;
   [ONYXKEYS.ONGOING_SESSION_SYNC]: OnyxTypes.OngoingSessionSync;
   [ONYXKEYS.UNSYNCED_SESSION_WRITES]: OnyxTypes.UnsyncedSessionWriteList;
+  [ONYXKEYS.NEARBY_OWED_TURN_OFFS]: OnyxTypes.NearbyOwedTurnOffs;
   [ONYXKEYS.SESSION_WRITE_ACKS]: OnyxTypes.SessionWriteAckList;
   [ONYXKEYS.HELD_SESSION_DELETE]: OnyxTypes.HeldSessionDelete;
   [ONYXKEYS.HELD_DRINK_REMOVAL]: OnyxTypes.HeldDrinkRemoval;

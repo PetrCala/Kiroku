@@ -3,6 +3,8 @@ import {
   getTakesPartUntil,
   isTurnedOnElsewhere,
   isTurnedOnHere,
+  isTurnOffOwed,
+  withoutOwedTurnOffs,
 } from '@libs/Nearby/rules';
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
@@ -37,6 +39,31 @@ describe('one device', () => {
     expect(isTurnedOnHere({nearby_device: 'phone'}, 'phone')).toBe(false);
     expect(isTurnedOnElsewhere({nearby_device: 'phone'}, 'x')).toBe(false);
     expect(isTurnedOnHere(undefined, 'phone')).toBe(false);
+  });
+});
+
+describe('what is owed off', () => {
+  const on = {
+    nearby_enabled: true,
+    nearby_device: 'phone',
+    nearby_friends: {kuba: true, eva: true} as const,
+  };
+
+  it('is nothing once every entry is gone', () => {
+    expect(isTurnOffOwed(undefined)).toBe(false);
+    expect(isTurnOffOwed({})).toBe(false);
+    expect(isTurnOffOwed({friends: {}})).toBe(false);
+    expect(isTurnOffOwed({friends: {kuba: true}})).toBe(true);
+    expect(withoutOwedTurnOffs(on, {friends: {}})).toBe(on);
+  });
+
+  it('comes off what the server says', () => {
+    expect(
+      isTurnedOnHere(withoutOwedTurnOffs(on, {everything: true}), 'phone'),
+    ).toBe(false);
+    const withoutKuba = withoutOwedTurnOffs(on, {friends: {kuba: true}});
+    expect(isTurnedOnHere(withoutKuba, 'phone')).toBe(true);
+    expect(getPickedFriendIDs(withoutKuba, ['kuba', 'eva'])).toEqual(['eva']);
   });
 });
 

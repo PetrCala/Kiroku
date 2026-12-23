@@ -20,6 +20,7 @@ let mockOnyx: Record<string, unknown> = {};
 let mockPreferences: Partial<Preferences> = {};
 let mockUserData: Partial<UserData> = {};
 let mockIsEnabled = true;
+let mockOwedStatus = 'loaded';
 
 jest.mock('react-native-onyx', () => {
   const actual =
@@ -27,9 +28,12 @@ jest.mock('react-native-onyx', () => {
   return {
     ...actual,
     __esModule: true,
-    useOnyx: (key: string) => [mockOnyx[key]],
+    useOnyx: (key: string) => [mockOnyx[key], {status: mockOwedStatus}],
   };
 });
+jest.mock('@context/global/FirebaseContext', () => ({
+  useFirebase: () => ({auth: {currentUser: {uid: 'petr'}}}),
+}));
 jest.mock('@hooks/useCurrentUserPreferences', () => ({
   __esModule: true,
   default: () => mockPreferences,
@@ -61,6 +65,7 @@ const match = (changes: Partial<NearbyMatch> = {}): NearbyMatch => ({
 beforeEach(() => {
   jest.useFakeTimers({now: NOW});
   mockIsEnabled = true;
+  mockOwedStatus = 'loaded';
   mockPreferences = {
     nearby_enabled: true,
     nearby_device: 'phone',
@@ -94,7 +99,42 @@ describe('useNearbyFriends', () => {
       pickedFriendIDs: ['kuba', 'eva'],
       liveSessionID: 'session-1',
       takesPart: true,
+      isTurnOffOwed: false,
     });
+  });
+
+  it('counts what is owed off as off, whatever the server says', () => {
+    mockOnyx[ONYXKEYS.NEARBY_OWED_TURN_OFFS] = {petr: {everything: true}};
+    const {result} = renderHook(() => useNearbyFriends());
+    expect(result.current).toMatchObject({
+      isOn: false,
+      takesPart: false,
+      isTurnOffOwed: true,
+    });
+  });
+
+  it('counts a friend owed off as not picked', () => {
+    mockOnyx[ONYXKEYS.NEARBY_OWED_TURN_OFFS] = {
+      petr: {friends: {kuba: true}},
+    };
+    const {result} = renderHook(() => useNearbyFriends());
+    expect(result.current).toMatchObject({
+      isOn: true,
+      pickedFriendIDs: ['eva'],
+      isTurnOffOwed: true,
+    });
+  });
+
+  it('does not mind what another user of this phone owes', () => {
+    mockOnyx[ONYXKEYS.NEARBY_OWED_TURN_OFFS] = {eva: {everything: true}};
+    const {result} = renderHook(() => useNearbyFriends());
+    expect(result.current).toMatchObject({isOn: true, isTurnOffOwed: false});
+  });
+
+  it('is off until it is known what is owed', () => {
+    mockOwedStatus = 'loading';
+    const {result} = renderHook(() => useNearbyFriends());
+    expect(result.current.isOn).toBe(false);
   });
 
   it.each<[string, () => void]>([

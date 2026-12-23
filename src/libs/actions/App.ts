@@ -102,6 +102,12 @@ const KEYS_TO_PRESERVE: OnyxKey[] = [
   // How the size and strength bar on the session screen was left. A layout
   // choice with no user data, there again when the same person signs back in.
   ONYXKEYS.IS_SERVING_DETAILS_EXPANDED,
+  // The one key here about an account, on purpose: what somebody turned off in
+  // nearby friends that the server hasn't confirmed. Sign-out drops the request
+  // that says so, and without this their position would be shared again after
+  // the next sign-in. By user id, with the ids of friends turned off; it goes
+  // once the server has confirmed.
+  ONYXKEYS.NEARBY_OWED_TURN_OFFS,
 ];
 
 function setLocale(locale: Locale) {

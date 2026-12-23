@@ -562,6 +562,8 @@ const CONST = {
     },
     // Sign-out waits this long at most for the server to hear about it.
     SIGN_OUT_WAIT_MS: 500,
+    // The part of that a square already on its way gets to arrive in.
+    SIGN_OUT_PING_WAIT_MS: 300,
   },
 
   /** Tabs of the Add friends hub (`social/add-friends?tab=`). */
