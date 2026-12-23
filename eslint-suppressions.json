@@ -147,7 +147,7 @@
   },
   "src/components/Buttons/EnlargableImage.tsx": {
     "react-hooks/refs": {
-      "count": 9
+      "count": 2
     }
   },
   "src/components/Buttons/SessionDrinksInputWindow.tsx": {

@@ -49,7 +49,10 @@ function FullScreenModal({
       // Reanimated view) rather than a child view. On the New Architecture, RN
       // can flatten a background-only child away, which left the modal
       // see-through; the container is never flattened.
-      innerContainerStyle={StyleSheet.flatten([{borderWidth: 0}, style])}
+      innerContainerStyle={StyleSheet.flatten([
+        styles.fullScreenModalContainer,
+        style,
+      ])}
       animationIn="fadeIn"
       animationOut="fadeOut">
       <View style={styles.fullScreenCenteredContent}>

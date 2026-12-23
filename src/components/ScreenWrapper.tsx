@@ -16,6 +16,7 @@ import useEnvironment from '@hooks/useEnvironment';
 import useInitialDimensions from '@hooks/useInitialWindowDimensions';
 import useKeyboardState from '@hooks/useKeyboardState';
 import useNetwork from '@hooks/useNetwork';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTackInputFocus from '@hooks/useTackInputFocus';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
@@ -140,6 +141,7 @@ function ScreenWrapper(
   // const {isSmallScreenWidth, shouldUseNarrowLayout} = useResponsiveLayout();
   const {initialHeight} = useInitialDimensions();
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const keyboardState = useKeyboardState();
   const {isDevelopment} = useEnvironment();
   const {isOffline} = useNetwork();
@@ -277,7 +279,10 @@ function ScreenWrapper(
         return (
           <View
             ref={ref}
-            style={[styles.flex1, {minHeight}]}
+            style={[
+              styles.flex1,
+              minHeight !== undefined && StyleUtils.getMinimumHeight(minHeight),
+            ]}
             // eslint-disable-next-line react/jsx-props-no-spreading
             {...panResponder.panHandlers}
             testID={testID}>
@@ -286,10 +291,12 @@ function ScreenWrapper(
                 style={[
                   styles.w100,
                   styles.h100,
-                  {maxHeight},
-                  isAvoidingViewportScroll
-                    ? [styles.overflowAuto, styles.overscrollBehaviorContain]
-                    : {},
+                  maxHeight !== undefined &&
+                    StyleUtils.getMaximumHeight(maxHeight),
+                  isAvoidingViewportScroll && [
+                    styles.overflowAuto,
+                    styles.overscrollBehaviorContain,
+                  ],
                 ]}
                 behavior={keyboardAvoidingViewBehavior}
                 enabled={shouldEnableKeyboardAvoidingView}>

@@ -6,7 +6,7 @@ import Skeleton from '@components/Skeleton';
 import Text from '@components/Text';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
-import variables from '@styles/variables';
+import useStyleUtils from '@hooks/useStyleUtils';
 
 type HomeBannerTone = 'neutral' | 'active';
 
@@ -38,6 +38,7 @@ function HomeBanner({
   actionLabel,
 }: HomeBannerProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const isActive = tone === 'active';
   const accent = isActive ? theme.danger : theme.appColor;
@@ -53,23 +54,12 @@ function HomeBanner({
         styles.flexRow,
         styles.alignItemsCenter,
         styles.justifyContentBetween,
-        {backgroundColor: theme.cardSoftBG, borderRadius: 12},
+        styles.cardSoftBG,
+        styles.br3,
       ]}>
       <View
         style={[styles.flexRow, styles.alignItemsCenter, styles.flexShrink1]}>
-        {isActive ? (
-          <View
-            style={[
-              styles.mr2,
-              {
-                width: variables.liveDotSize,
-                height: variables.liveDotSize,
-                borderRadius: variables.liveDotSize / 2,
-                backgroundColor: theme.danger,
-              },
-            ]}
-          />
-        ) : null}
+        {isActive ? <View style={[styles.mr2, styles.liveDot]} /> : null}
         <View style={styles.flexShrink1}>
           <Text
             style={[
@@ -86,7 +76,12 @@ function HomeBanner({
       </View>
       <View style={[styles.flexRow, styles.alignItemsCenter, styles.ml2]}>
         {actionLabel ? (
-          <Text style={[styles.textStrong, styles.mr1, {color: accent}]}>
+          <Text
+            style={[
+              styles.textStrong,
+              styles.mr1,
+              StyleUtils.getTextColorStyle(accent),
+            ]}>
             {actionLabel}
           </Text>
         ) : null}

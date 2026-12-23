@@ -82,7 +82,7 @@ type MenuItemBaseProps = {
   containerStyle?: StyleProp<ViewStyle>;
 
   /** Used to apply styles specifically to the title */
-  titleStyle?: ViewStyle;
+  titleStyle?: TextStyle | TextStyle[];
 
   /** Any additional styles to apply on the badge element */
   badgeStyle?: ViewStyle;
@@ -331,7 +331,7 @@ function MenuItem(
         : {},
       shouldShowBasicTitle ? {} : styles.textStrong,
       numberOfLinesTitle !== 1 ? styles.preWrap : styles.pre,
-      interactive && disabled ? {...styles.userSelectNone} : {},
+      interactive && disabled ? styles.userSelectNone : {},
       styles.ltr,
       isDeleted ? styles.offlineFeedback.deleted : {},
     ],
@@ -415,7 +415,7 @@ function MenuItem(
             style={({pressed}) =>
               [
                 containerStyle,
-                errorText ? styles.pb5 : {},
+                !!errorText && styles.pb5,
                 combinedStyle,
                 !interactive && styles.cursorDefault,
                 StyleUtils.getButtonBackgroundColorStyle(

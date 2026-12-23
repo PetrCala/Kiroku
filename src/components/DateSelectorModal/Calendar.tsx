@@ -22,6 +22,7 @@ import PressableWithFeedback from '@components/Pressable/PressableWithFeedback';
 import PressableWithoutFeedback from '@components/Pressable/PressableWithoutFeedback';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import DateUtils from '@libs/DateUtils';
@@ -38,6 +39,7 @@ import type {CalendarProps, CalendarView} from './types';
  */
 function Calendar(props: CalendarProps) {
   const themeStyles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {preferredLocale} = useLocalize();
 
@@ -178,12 +180,12 @@ function Calendar(props: CalendarProps) {
                 accessibilityLabel={`${monthName} ${year}`}
                 style={[
                   themeStyles.dateSelectorMonth,
-                  isSelectedMonth
-                    ? {backgroundColor: theme.appColor}
-                    : undefined,
+                  isSelectedMonth && themeStyles.dateSelectorMonthSelected,
                 ]}>
                 <Text
-                  style={isDisabled ? themeStyles.buttonOpacityDisabled : {}}
+                  style={
+                    isDisabled ? themeStyles.buttonOpacityDisabled : undefined
+                  }
                   color={
                     // eslint-disable-next-line no-nested-ternary
                     isDisabled
@@ -319,13 +321,13 @@ function Calendar(props: CalendarProps) {
                           <View
                             style={[
                               themeStyles.calendarDayContainer,
-                              {backgroundColor: bgColor},
+                              StyleUtils.getBackgroundColorStyle(bgColor),
                             ]}>
                             <Text
                               style={
                                 disabled
                                   ? themeStyles.buttonOpacityDisabled
-                                  : {}
+                                  : undefined
                               }
                               color={
                                 disabled ? theme.textSupporting : textColor

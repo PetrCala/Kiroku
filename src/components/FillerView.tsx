@@ -1,4 +1,5 @@
-import useTheme from '@hooks/useTheme';
+import useStyleUtils from '@hooks/useStyleUtils';
+import useThemeStyles from '@hooks/useThemeStyles';
 import type {StyleProp, ViewStyle} from 'react-native';
 import {View} from 'react-native';
 
@@ -9,16 +10,11 @@ type FillerViewProps = {
 
 function FillerView({height, styles}: FillerViewProps) {
   const fillerHeight = height ?? 200;
-  const theme = useTheme();
+  const themeStyles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   return (
     <View
-      style={[
-        {
-          height: fillerHeight,
-          backgroundColor: theme.appBG,
-        },
-        styles,
-      ]}
+      style={[themeStyles.appBG, StyleUtils.getHeight(fillerHeight), styles]}
     />
   );
 }

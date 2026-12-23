@@ -3,6 +3,7 @@ import {AccessibilityInfo, View} from 'react-native';
 import type {StyleProp, ViewStyle, TextStyle} from 'react-native';
 import * as Animatable from 'react-native-animatable';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useNativeDriver from '@libs/useNativeDriver';
@@ -136,6 +137,7 @@ function LinkAnimation({
   textStyles,
 }: LinkAnimationProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
   const reduceMotion = useReduceMotion();
@@ -160,7 +162,8 @@ function LinkAnimation({
             styles.flexRow,
             styles.alignItemsCenter,
             styles.justifyContentCenter,
-            {height: ICON_SIZE * 2, gap: 16},
+            styles.gap4,
+            StyleUtils.getHeight(ICON_SIZE * 2),
           ]}>
           {mode === 'link' ? (
             <Icon
@@ -214,7 +217,7 @@ function LinkAnimation({
         style={[
           styles.alignItemsCenter,
           styles.justifyContentCenter,
-          {height: ICON_SIZE * 2, width: ICON_SIZE * 4},
+          StyleUtils.getWidthAndHeightStyle(ICON_SIZE * 4, ICON_SIZE * 2),
         ]}>
         <Animatable.View
           animation={providerKeyframes}

@@ -56,6 +56,7 @@ import getFeedIntroState from '@components/FeedIntro/getFeedIntroState';
 import useExperimentExposure from '@hooks/useExperimentExposure';
 import useFeatureFlag from '@hooks/useFeatureFlag';
 import {useIsLeavingLiveSession} from '@hooks/useIsLeavingSession';
+import useStyleUtils from '@hooks/useStyleUtils';
 import HomeHeaderSkeleton from './HomeScreenSkeleton';
 import getHomeContentState from './getHomeContentState';
 
@@ -70,6 +71,7 @@ type HomeScreenProps = StackScreenProps<
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 function HomeScreen({route}: HomeScreenProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const {auth} = useFirebase();
   const {translate} = useLocalize();
   // Inset for the native tab bar, which overlays the scene: scroll content and
@@ -392,7 +394,7 @@ function HomeScreen({route}: HomeScreenProps) {
             isReady={contentState === 'data' || contentState === 'empty'}
             contentContainerStyle={[
               styles.ph4,
-              {paddingBottom: startButtonBottom},
+              StyleUtils.getPaddingBottom(startButtonBottom),
             ]}
             newButtonBottom={
               startButtonBottom +
@@ -405,14 +407,16 @@ function HomeScreen({route}: HomeScreenProps) {
           <ScrollView
             contentContainerStyle={[
               styles.ph4,
-              {paddingBottom: startButtonBottom},
+              StyleUtils.getPaddingBottom(startButtonBottom),
             ]}>
             {renderBanner()}
             <SessionInvitesCard />
             {renderMainContent()}
           </ScrollView>
         )}
-        <OfflineIndicator style={{marginBottom: bottomTabBarHeight}} />
+        <OfflineIndicator
+          style={StyleUtils.getMarginBottom(bottomTabBarHeight)}
+        />
         {/* Start-session FAB, floating bottom-right above the bottom tab bar.
             Home-only so the session modal's back-nav assumption (Home sits
             underneath the modal) stays intact. The bottom offset clears the
@@ -420,7 +424,7 @@ function HomeScreen({route}: HomeScreenProps) {
         <View
           style={[
             styles.floatingActionButtonContainer,
-            {bottom: startButtonBottom},
+            StyleUtils.getBottom(startButtonBottom),
           ]}>
           <StartSessionButtonAndPopover />
         </View>

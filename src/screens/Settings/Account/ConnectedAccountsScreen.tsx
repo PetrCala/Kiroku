@@ -440,7 +440,7 @@ function ProviderRowView({
         styles.mv2,
         styles.p3,
         styles.br3,
-        {borderWidth: 1, borderColor: theme.border},
+        styles.connectedAccountRow,
       ]}>
       <View style={[styles.flexRow, styles.alignItemsCenter, styles.flex1]}>
         {row.icon ? (

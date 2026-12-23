@@ -14,6 +14,7 @@ import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import useTheme from '@hooks/useTheme';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import type IconAsset from '@src/types/utils/IconAsset';
 
 /** Size of the icon that leads a status line. */
@@ -67,6 +68,7 @@ function UserOverview({
   onJoinPress,
 }: UserOverviewProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate, preferredLocale} = useLocalize();
   const {latest_session: latestSession} = userStatusData;
@@ -161,7 +163,7 @@ function UserOverview({
             style={[
               styles.textLabelSupporting,
               styles.flexShrink1,
-              {color: statusColor},
+              StyleUtils.getTextColorStyle(statusColor),
             ]}
             numberOfLines={1}>
             {status.text}

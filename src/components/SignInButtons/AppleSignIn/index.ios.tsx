@@ -10,6 +10,7 @@ import {OAuthProvider} from 'firebase/auth';
 import React from 'react';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useLocalize from '@hooks/useLocalize';
+import useThemeStyles from '@hooks/useThemeStyles';
 import ERRORS from '@src/ERRORS';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import Log from '@libs/Log';
@@ -72,6 +73,7 @@ function AppleSignIn({
   onPress = () => {},
   onError = () => {},
 }: AppleSignInProps) {
+  const styles = useThemeStyles();
   const {auth} = useFirebase();
   const {translate} = useLocalize();
 
@@ -145,7 +147,7 @@ function AppleSignIn({
       buttonStyle={AppleButton.Style.BLACK}
       buttonType={AppleButton.Type.SIGN_IN}
       cornerRadius={8}
-      style={{height: 48, width: '100%'}}
+      style={styles.appleSignInNativeButton}
       onPress={() => {
         handleSignIn();
       }}

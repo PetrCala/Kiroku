@@ -6,6 +6,7 @@ import PressableWithFeedback from '@components/Pressable/PressableWithFeedback';
 import useEnvironment from '@hooks/useEnvironment';
 import useLocalize from '@hooks/useLocalize';
 import useSafeAreaInsets from '@hooks/useSafeAreaInsets';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {isAutomated} from '@libs/Browser';
@@ -33,6 +34,7 @@ function DevMenuButton() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const {translate} = useLocalize();
 
   if (!isDevelopment || isAutomated()) {
@@ -44,7 +46,7 @@ function DevMenuButton() {
       pointerEvents="box-none"
       style={[
         styles.devMenuButtonContainer,
-        {top: insets.top + variables.spacing2},
+        StyleUtils.getTop(insets.top + variables.spacing2),
       ]}>
       <PressableWithFeedback
         accessibilityLabel={translate('testTools.title')}

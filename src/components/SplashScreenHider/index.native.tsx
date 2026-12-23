@@ -3,16 +3,13 @@ import {Animated, Easing, Image, Platform, StyleSheet} from 'react-native';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import ImageSVG from '@components/ImageSVG';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useStyleUtils from '@hooks/useStyleUtils';
 import BootSplash from '@libs/BootSplash';
 import StartupMetrics from '@libs/StartupMetrics';
 import type {
   SplashScreenHiderProps,
   SplashScreenHiderReturnType,
 } from './types';
-
-// Storyboard asset is 108pt (108/216/324 at 1×/2×/3×). The JS overlay
-// renders the logo at the same size so the native → JS handoff is seamless.
-const LOGO_SIZE = 108;
 
 // Shrink-out: the centered logo shrinks while the overlay fades, revealing
 // whatever is underneath.
@@ -35,6 +32,7 @@ function SplashScreenHider({
   canDissolveNativeSplash = false,
 }: SplashScreenHiderProps): SplashScreenHiderReturnType {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
 
   // Use React Native's Animated API (not Reanimated). Reanimated 4 on Fabric
   // binds animated styles via a worklet that may not execute on the first
@@ -158,8 +156,12 @@ function SplashScreenHider({
 
   return (
     <Animated.View
-      style={[StyleSheet.absoluteFill, styles.splashScreenHider, {opacity}]}>
-      <Animated.View style={{transform: [{scale}]}}>
+      style={[
+        StyleSheet.absoluteFill,
+        styles.splashScreenHider,
+        StyleUtils.getOpacityStyle(opacity),
+      ]}>
+      <Animated.View style={StyleUtils.getTransformScaleStyle(scale)}>
         {Platform.OS === 'ios' ? (
           // iOS: load BootSplashLogo from the asset catalog via
           // [UIImage imageNamed:]. The string-uri form falls through to
@@ -171,7 +173,7 @@ function SplashScreenHider({
           // cross-dissolve boundary, even though positions and sizes match.
           <Image
             source={{uri: 'BootSplashLogo'}}
-            style={{width: LOGO_SIZE, height: LOGO_SIZE}}
+            style={styles.splashScreenLogo}
             resizeMode="contain"
             onLoad={markLogoDisplayed}
           />
@@ -182,7 +184,7 @@ function SplashScreenHider({
           // the yellow splash backdrop.
           <ImageSVG
             contentFit="fill"
-            style={{width: LOGO_SIZE, height: LOGO_SIZE}}
+            style={styles.splashScreenLogo}
             src={KirokuIcons.LogoSplash}
             onDisplay={markLogoDisplayed}
           />

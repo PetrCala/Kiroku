@@ -270,7 +270,7 @@ function BaseModal(
         // a conflict between RN core and Reanimated shadow tree operations
         // position absolute is needed to prevent the view from interfering with flex layout
         collapsable={false}
-        style={[styles.pAbsolute, {zIndex: 1}]}>
+        style={[styles.pAbsolute, styles.zIndex1]}>
         <ReanimatedModal
           // Prevent the parent element to capture a click. This is useful when the modal component is put inside a pressable.
           onClick={e => e.stopPropagation()}

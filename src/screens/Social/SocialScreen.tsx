@@ -17,6 +17,7 @@ import Text from '@components/Text';
 import useBottomTabBarHeight from '@hooks/useBottomTabBarHeight';
 import useFriendsOpenOnArrival from '@hooks/useFriendsOpenOnArrival';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import FriendListScreen from './FriendListScreen';
@@ -66,6 +67,7 @@ type SocialScreenProps = StackScreenProps<
 function SocialScreen({route, navigation}: SocialScreenProps) {
   const {translate} = useLocalize();
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const bottomTabBarHeight = useBottomTabBarHeight();
 
   // A `tab` param arrives with a tapped friend-request notification and with
@@ -98,10 +100,13 @@ function SocialScreen({route, navigation}: SocialScreenProps) {
         customRightButton={<AddFriendsButton />}
       />
       {/* The native bottom tab bar overlays the screen: keep the list above it. */}
-      <View style={[styles.flex1, {paddingBottom: bottomTabBarHeight}]}>
+      <View
+        style={[styles.flex1, StyleUtils.getPaddingBottom(bottomTabBarHeight)]}>
         <FriendListScreen />
       </View>
-      <OfflineIndicator style={{marginBottom: bottomTabBarHeight}} />
+      <OfflineIndicator
+        style={StyleUtils.getMarginBottom(bottomTabBarHeight)}
+      />
     </ScreenWrapper>
   );
 }

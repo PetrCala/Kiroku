@@ -2,7 +2,7 @@ import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import type {BottomTabBarProps} from '@react-navigation/bottom-tabs';
 import React from 'react';
 import useLocalize from '@hooks/useLocalize';
-import useTheme from '@hooks/useTheme';
+import useThemeStyles from '@hooks/useThemeStyles';
 import BottomTabBar from '@navigation/AppNavigator/createCustomBottomTabNavigator/BottomTabBar';
 import SCREENS from '@src/SCREENS';
 import BOTTOM_TAB_CONFIG from './bottomTabConfig';
@@ -33,8 +33,8 @@ function renderTabBar(props: BottomTabBarProps) {
 }
 
 function BottomTabNavigator() {
+  const styles = useThemeStyles();
   const {translate} = useLocalize();
-  const theme = useTheme();
 
   return (
     <Tab.Navigator
@@ -49,7 +49,7 @@ function BottomTabNavigator() {
         freezeOnBlur: true,
         // Opaque scene background so switching tabs never shows the previous
         // screen through during the swap.
-        sceneStyle: {backgroundColor: theme.appBG},
+        sceneStyle: styles.appBG,
       }}
       tabBar={renderTabBar}>
       {BOTTOM_TAB_CONFIG.map(tab => (

@@ -58,7 +58,7 @@ function AvatarImage({uri, tintColor, style, onSettled}: AvatarImageProps) {
   const isLoading = !!uri && !isLoaded;
 
   return (
-    <View style={[style as StyleProp<ViewStyle>, {overflow: 'hidden'}]}>
+    <View style={[style as StyleProp<ViewStyle>, styles.overflowHidden]}>
       <Image
         source={uri ? {uri} : KirokuIcons.UserIcon}
         placeholder={KirokuIcons.UserIcon}
@@ -101,6 +101,7 @@ function ProfileImage({
   enlargable,
   onSettled,
 }: ProfileImageProps) {
+  const styles = useThemeStyles();
   const theme = useTheme();
   // Render the stored profile photo URL directly (an empty/missing value falls
   // back to the placeholder icon via the truthy checks below). Image caching is
@@ -124,7 +125,7 @@ function ProfileImage({
     return (
       <EnlargableImage
         imageSource={imageSource}
-        imageStyle={[style, {tintColor: iconTint}]}>
+        imageStyle={[style, !photoUrl && styles.profileImageFallbackIcon]}>
         {avatar}
       </EnlargableImage>
     );
