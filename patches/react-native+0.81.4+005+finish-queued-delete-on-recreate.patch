@@ -1,0 +1,20 @@
+diff --git a/node_modules/react-native/ReactAndroid/src/main/java/com/facebook/react/fabric/mounting/SurfaceMountingManager.java b/node_modules/react-native/ReactAndroid/src/main/java/com/facebook/react/fabric/mounting/SurfaceMountingManager.java
+index b8d5c3c..f8cb042 100644
+--- a/node_modules/react-native/ReactAndroid/src/main/java/com/facebook/react/fabric/mounting/SurfaceMountingManager.java
++++ b/node_modules/react-native/ReactAndroid/src/main/java/com/facebook/react/fabric/mounting/SurfaceMountingManager.java
+@@ -619,6 +619,15 @@ public class SurfaceMountingManager {
+     if (isStopped()) {
+       return;
+     }
++    // The tag was deleted while it was touched, and is created again before the touch ended. Finish
++    // the queued delete now. Otherwise it would remove the new view once the touch ends.
++    if (mViewsToDeleteAfterTouchFinishes.remove(reactTag)) {
++      ViewState staleViewState = mTagToViewState.remove(reactTag);
++      if (staleViewState != null) {
++        onViewStateDeleted(staleViewState);
++      }
++    }
++
+     // We treat this as a perf problem and not a logical error. View Preallocation or unexpected
+     // changes to Differ or C++ Binding could cause some redundant Create instructions.
+     // There are cases where preallocation happens and a node is recreated: if a node is
