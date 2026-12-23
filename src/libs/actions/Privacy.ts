@@ -8,25 +8,28 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {PrivacyActionState} from '@src/types/onyx';
 
 /**
- * Data-visibility actions, cut over from direct Firebase RTDB writes
- * (`src/database/privacy.ts`) to kiroku-api `API.write` calls. Authority is
- * server-side: the owner uid is derived from the caller's Firebase ID token, so
- * callers pass only the target value (and the friend's id for the per-friend
- * toggle).
+ * Privacy settings, through kiroku-api `API.write` calls (the data-visibility
+ * ones were direct Firebase RTDB writes in `src/database/privacy.ts` before).
+ * Authority is server-side: the owner uid is derived from the caller's Firebase
+ * ID token, so callers pass only the target value (and the friend's id for the
+ * per-friend toggle).
  *
  * `API.write` never reports a refusal back to its caller, so the outcome lives
- * in Onyx. The new value goes into `DATA_VISIBILITY` at once and is put back on
- * top of any read that lands while the write is queued. `PRIVACY_METADATA` says
- * the write is pending, and keeps the error when the server refuses it, after
- * the value has been rolled back.
+ * in Onyx. The new value goes where the setting is stored at once, and is put
+ * back on top of any read that lands while the write is queued.
+ * `PRIVACY_METADATA` says the write is pending, and keeps the error when the
+ * server refuses it, after the value has been rolled back.
  */
 
 const {UPDATE} = CONST.RED_BRICK_ROAD_PENDING_ACTION;
 
-/** One visibility setting: all friends, or one of them. */
-type VisibilityFlag = {
-  /** The `DATA_VISIBILITY` patch for a value; `null` removes the setting */
-  visibilityPatch: (value: true | null) => Record<string, unknown>;
+/** One setting that is on or off. */
+type PrivacyFlag = {
+  /** Where the setting is stored */
+  key: typeof ONYXKEYS.DATA_VISIBILITY | typeof ONYXKEYS.PREFERENCES;
+
+  /** The patch of `key` for a value */
+  valuePatch: (value: boolean) => Record<string, unknown>;
 
   /** The `PRIVACY_METADATA` patch for a state */
   metadataPatch: (state: PrivacyActionState) => Record<string, unknown>;
@@ -35,36 +38,32 @@ type VisibilityFlag = {
 /** What the caller knows about the setting's earlier writes. */
 type WriteState = PrivacyActionState | null | undefined;
 
-function getVisibilityOnyxData(
-  flag: VisibilityFlag,
-  hidden: boolean,
-  state: WriteState,
-) {
+function getFlagOnyxData(flag: PrivacyFlag, next: boolean, state: WriteState) {
   // A write still pending may yet be refused, so a rollback goes back to the
   // value from before the first of them, not to the one on screen. With none
   // pending, that is the opposite of the value asked for.
   const valueBeforePending = state?.pendingAction
     ? state.valueBeforePending === true
-    : !hidden;
+    : !next;
 
   const setValue = (value: boolean): OnyxUpdate => ({
     onyxMethod: Onyx.METHOD.MERGE,
-    key: ONYXKEYS.DATA_VISIBILITY,
-    value: flag.visibilityPatch(value || null),
+    key: flag.key,
+    value: flag.valuePatch(value),
   });
-  const setState = (next: PrivacyActionState): OnyxUpdate => ({
+  const setState = (nextState: PrivacyActionState): OnyxUpdate => ({
     onyxMethod: Onyx.METHOD.MERGE,
     key: ONYXKEYS.PRIVACY_METADATA,
-    value: flag.metadataPatch(next),
+    value: flag.metadataPatch(nextState),
   });
   const settled = {pendingAction: null, valueBeforePending: null};
 
   return {
     optimisticData: [
-      setValue(hidden),
+      setValue(next),
       setState({pendingAction: UPDATE, errors: null, valueBeforePending}),
     ],
-    rebaseData: [setValue(hidden)],
+    rebaseData: [setValue(next)],
     successData: [setState(settled)],
     failureData: [
       setValue(valueBeforePending),
@@ -86,9 +85,10 @@ function setHideFromAllFriends(hidden: boolean, state: WriteState) {
   API.write(
     WRITE_COMMANDS.SET_HIDE_FROM_ALL_FRIENDS,
     {hidden},
-    getVisibilityOnyxData(
+    getFlagOnyxData(
       {
-        visibilityPatch: value => ({hide_from_all: value}),
+        key: ONYXKEYS.DATA_VISIBILITY,
+        valuePatch: value => ({hide_from_all: value || null}),
         metadataPatch: next => ({hideFromAll: next}),
       },
       hidden,
@@ -109,9 +109,10 @@ function setFriendDataHidden(
   API.write(
     WRITE_COMMANDS.SET_FRIEND_DATA_HIDDEN,
     {friendUid, hidden},
-    getVisibilityOnyxData(
+    getFlagOnyxData(
       {
-        visibilityPatch: value => ({hidden_from: {[friendUid]: value}}),
+        key: ONYXKEYS.DATA_VISIBILITY,
+        valuePatch: value => ({hidden_from: {[friendUid]: value || null}}),
         metadataPatch: next => ({hiddenFrom: {[friendUid]: next}}),
       },
       hidden,
@@ -120,8 +121,33 @@ function setFriendDataHidden(
   );
 }
 
+/**
+ * Let the app count which parts of it are used (`true`), or stop it
+ * (docs/experiments.md §4). Call it to change the setting, with the setting's
+ * `PRIVACY_METADATA` state.
+ */
+function setUsageDataEnabled(isEnabled: boolean, state: WriteState) {
+  API.write(
+    WRITE_COMMANDS.UPDATE_PREFERENCES,
+    {usage_data_enabled: isEnabled},
+    getFlagOnyxData(
+      {
+        key: ONYXKEYS.PREFERENCES,
+        valuePatch: value => ({usage_data_enabled: value}),
+        metadataPatch: next => ({usageData: next}),
+      },
+      isEnabled,
+      state,
+    ),
+  );
+}
+
 function clearHideFromAllError() {
   Onyx.merge(ONYXKEYS.PRIVACY_METADATA, {hideFromAll: {errors: null}});
+}
+
+function clearUsageDataError() {
+  Onyx.merge(ONYXKEYS.PRIVACY_METADATA, {usageData: {errors: null}});
 }
 
 function clearFriendHiddenError(friendUid: string) {
@@ -133,6 +159,8 @@ function clearFriendHiddenError(friendUid: string) {
 export {
   setHideFromAllFriends,
   setFriendDataHidden,
+  setUsageDataEnabled,
   clearHideFromAllError,
+  clearUsageDataError,
   clearFriendHiddenError,
 };

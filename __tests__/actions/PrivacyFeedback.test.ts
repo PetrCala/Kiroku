@@ -24,6 +24,7 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {
   DataVisibility,
   FriendsMetadata,
+  Preferences,
   PrivacyMetadata,
 } from '@src/types/onyx';
 import type {Errors} from '@src/types/onyx/OnyxCommon';
@@ -124,6 +125,7 @@ function readOnyx<T>(key: OnyxKey): Promise<T | undefined> {
 }
 
 const visibility = () => readOnyx<DataVisibility>(ONYXKEYS.DATA_VISIBILITY);
+const preferences = () => readOnyx<Preferences>(ONYXKEYS.PREFERENCES);
 const metadata = () => readOnyx<PrivacyMetadata>(ONYXKEYS.PRIVACY_METADATA);
 const errorCount = (errors: Errors | null | undefined) =>
   Object.keys(errors ?? {}).length;
@@ -138,6 +140,11 @@ async function hideFromFriend(hidden: boolean) {
     hidden,
     (await metadata())?.hiddenFrom?.[OTHER],
   );
+  await settle();
+}
+
+async function shareUsage(isEnabled: boolean) {
+  Privacy.setUsageDataEnabled(isEnabled, (await metadata())?.usageData);
   await settle();
 }
 
@@ -252,6 +259,95 @@ describe('hide my data from one friend', () => {
 
     expect((await visibility())?.hidden_from?.[OTHER]).toBe(true);
     expect(errorCount((await metadata())?.hiddenFrom?.[OTHER]?.errors)).toBe(1);
+  });
+});
+
+// The same way out as above, for a setting that lives in the preferences.
+describe('share how you use Kiroku', () => {
+  const isShared = async () => (await preferences())?.usage_data_enabled;
+
+  it('sends its own setting only, and leaves the others alone', async () => {
+    await Onyx.merge(ONYXKEYS.PREFERENCES, {crash_reporting_enabled: false});
+    await shareUsage(true);
+
+    const [command, data] = mockXhr.mock.calls[0] as [
+      string,
+      Record<string, unknown>,
+    ];
+    expect(command).toBe(WRITE_COMMANDS.UPDATE_PREFERENCES);
+    expect(data).toMatchObject({usage_data_enabled: true});
+    expect(data).not.toHaveProperty('crash_reporting_enabled');
+    expect(await preferences()).toMatchObject({
+      crash_reporting_enabled: false,
+      usage_data_enabled: true,
+    });
+    expect((await metadata())?.usageData?.pendingAction).toBeUndefined();
+  });
+
+  it.each([
+    ['yes', false, true],
+    ['no', true, false],
+  ])(
+    'puts a refused %s back and says why',
+    async (_, valueBefore, valueAsked) => {
+      await Onyx.merge(ONYXKEYS.PREFERENCES, {usage_data_enabled: valueBefore});
+      await goOffline();
+      await shareUsage(valueAsked);
+      expect(await isShared()).toBe(valueAsked);
+      expect((await metadata())?.usageData?.pendingAction).toBe(UPDATE);
+
+      refuse();
+      await goOnline();
+      expect(await isShared()).toBe(valueBefore);
+      expect((await metadata())?.usageData?.pendingAction).toBeUndefined();
+      expect(errorCount((await metadata())?.usageData?.errors)).toBe(1);
+
+      Privacy.clearUsageDataError();
+      await settle();
+      expect(errorCount((await metadata())?.usageData?.errors)).toBe(0);
+    },
+  );
+
+  it('goes back to the first value when two queued changes are refused', async () => {
+    await Onyx.merge(ONYXKEYS.PREFERENCES, {usage_data_enabled: true});
+    refuse();
+    await goOffline();
+    await shareUsage(false);
+    await shareUsage(true);
+    await goOnline();
+
+    expect(PersistedRequests.getAll()).toHaveLength(0);
+    expect(await isShared()).toBe(true);
+  });
+
+  it('keeps a queued no when a read lands with the old yes', async () => {
+    await Onyx.merge(ONYXKEYS.PREFERENCES, {usage_data_enabled: true});
+    await goOffline();
+    await shareUsage(false);
+    await OnyxUpdates.apply({
+      type: CONST.ONYX_UPDATE_TYPES.HTTPS,
+      lastUpdateID: 0,
+      previousUpdateID: 0,
+      request: {
+        command: SIDE_EFFECT_REQUEST_COMMANDS.RECONNECT_APP,
+        data: {
+          apiRequestType: CONST.API_REQUEST_TYPE.MAKE_REQUEST_WITH_SIDE_EFFECTS,
+        },
+      },
+      response: {
+        jsonCode: 200,
+        onyxData: [
+          {
+            onyxMethod: Onyx.METHOD.SET,
+            key: ONYXKEYS.PREFERENCES,
+            value: {usage_data_enabled: true},
+          },
+        ],
+      },
+    });
+    await settle();
+
+    expect(await isShared()).toBe(false);
   });
 });
 
