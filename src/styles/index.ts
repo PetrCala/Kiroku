@@ -4251,13 +4251,6 @@ const plainStyles = (theme: ThemeColors) =>
         // it's a temporary solution while we are working on a permanent fix
         opacity: Platform.OS === 'ios' ? 0.99 : undefined,
       },
-      error: {
-        flexDirection: 'row',
-        alignItems: 'center',
-      },
-      container: {
-        ...spacing.pv2,
-      },
       textContainer: {
         flexDirection: 'column',
         flex: 1,
