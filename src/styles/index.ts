@@ -97,6 +97,12 @@ const link = (theme: ThemeColors) =>
     ...FontUtils.fontFamily.platform.EXP_NEUE,
   }) satisfies ViewStyle & MixedStyleDeclaration;
 
+const topTabBarIndicator = (theme: ThemeColors) =>
+  ({
+    height: 2,
+    backgroundColor: theme.success,
+  }) satisfies ViewStyle;
+
 const headlineFont = {
   ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
   fontWeight: '700',
@@ -3504,10 +3510,7 @@ const staticStyles = (theme: ThemeColors) =>
       borderBottomColor: theme.border,
     },
 
-    topTabBarIndicator: {
-      height: 2,
-      backgroundColor: theme.success,
-    },
+    topTabBarIndicator: topTabBarIndicator(theme),
 
     topTabBarLabel: {
       fontSize: variables.topTabBarLabelFontSize,
@@ -3639,9 +3642,8 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     statisticsSkeletonTabIndicator: {
-      height: 2,
+      ...topTabBarIndicator(theme),
       width: '25%',
-      backgroundColor: theme.success,
     },
 
     statisticsPlaceholderGap: {
@@ -3668,10 +3670,11 @@ const staticStyles = (theme: ThemeColors) =>
       borderTopColor: theme.border,
     },
 
+    // The red dot beside a session that is live
     liveDot: {
-      width: variables.liveDotSize,
-      height: variables.liveDotSize,
-      borderRadius: variables.liveDotSize / 2,
+      width: 8,
+      height: 8,
+      borderRadius: 4,
       backgroundColor: theme.danger,
     },
 
@@ -3828,7 +3831,7 @@ const staticStyles = (theme: ThemeColors) =>
     // One column for the body and the footer, so on a wide screen the buttons
     // line up with the text they act on.
     narrowColumn: {
-      maxWidth: variables.narrowColumnWidth,
+      maxWidth: 420,
     },
   }) satisfies StaticStyles;
 

@@ -143,8 +143,6 @@ export default {
 
   // The least a button gives a finger to hit, in both directions.
   touchTargetSize: 44,
-  // The red dot beside a session that is live.
-  liveDotSize: 8,
 
   // Text that keeps its size whatever text size is set on the phone. Don't swap
   // these for `fontSize*` or `lineHeight*` entries with the same number: most
@@ -172,8 +170,6 @@ export default {
   // For the helper class `lh16`, which is named by its number as well.
   fixedLineHeight16: 16,
 
-  // The widest a column of text and buttons gets on a large screen.
-  narrowColumnWidth: 420,
   // The white margin around a QR code, which cameras need to find its edge.
   qrCodePanelPadding: 12,
   // Legible and above both stores' minimum badge size.
