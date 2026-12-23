@@ -155,7 +155,7 @@ function SwipeToRemoveRow({
 
   return (
     <View
-      style={styles.swipeRow}
+      style={styles.overflowHidden}
       onLayout={event => rowWidth.set(event.nativeEvent.layout.width)}>
       {/* Shown to a finger mid-swipe only. A screen reader would otherwise
           read it out on every row, where it does nothing. */}

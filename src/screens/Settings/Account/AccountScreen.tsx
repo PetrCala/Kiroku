@@ -134,7 +134,7 @@ function AccountScreen({route}: AccountScreenProps) {
             title={translate('accountScreen.generalOptions.title')}
             isCentralPane
             childrenStyles={styles.pt3}
-            titleStyles={styles.generalSectionTitle}>
+            titleStyles={styles.textStrong}>
             {loadingText ? (
               <FullScreenLoadingIndicator
                 loadingText={loadingText}

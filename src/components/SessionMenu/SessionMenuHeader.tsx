@@ -15,7 +15,7 @@ function SessionMenuHeader({session}: SessionMenuHeaderProps) {
   const {name, day, units} = useSessionDescription(session);
 
   return (
-    <View style={styles.sessionMenuHeader} testID="session-menu-header">
+    <View style={[styles.ph5, styles.pb3]} testID="session-menu-header">
       <Text style={styles.mutedTextLabel} numberOfLines={1}>
         <Text style={[styles.textLabel, styles.textStrong]}>{name}</Text>
         {` · ${day}, ${units}`}

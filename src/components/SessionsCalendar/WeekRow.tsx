@@ -80,7 +80,7 @@ function WeekDayCellInner({
   StyleUtils,
 }: WeekDayCellProps) {
   if (!dayKey) {
-    return <View style={styles.sessionsCalendarWeekCellBlank} />;
+    return <View style={styles.flex1} />;
   }
   const marking = cell?.marking;
   const units = cell?.units;

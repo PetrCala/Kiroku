@@ -122,7 +122,7 @@ function NotificationsScreen() {
       <ScrollView contentContainerStyle={[styles.w100]}>
         <Section
           title={translate('notificationsScreen.pushSection.title')}
-          titleStyles={styles.generalSectionTitle}
+          titleStyles={styles.textStrong}
           isCentralPane
           childrenStyles={styles.pt3}>
           <View style={styles.sectionMenuItemTopDescription}>

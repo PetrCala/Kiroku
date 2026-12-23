@@ -51,7 +51,7 @@ function ServingStepper({
 
   return (
     <View style={styles.servingStepper}>
-      <Text style={styles.servingStepperLabel} numberOfLines={1}>
+      <Text style={styles.microCapsLabel} numberOfLines={1}>
         {label}
       </Text>
       <View style={styles.servingStepperRow}>

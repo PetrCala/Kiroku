@@ -250,7 +250,7 @@ function PrivacyScreen() {
       <ScrollView contentContainerStyle={[styles.w100]}>
         <Section
           title={translate('privacyScreen.friendsVisibilitySection.title')}
-          titleStyles={styles.generalSectionTitle}
+          titleStyles={styles.textStrong}
           isCentralPane
           childrenStyles={styles.pt3}>
           <View style={styles.sectionMenuItemTopDescription}>
@@ -304,7 +304,7 @@ function PrivacyScreen() {
         </Section>
         <Section
           title={translate('privacyScreen.blockingSection.title')}
-          titleStyles={styles.generalSectionTitle}
+          titleStyles={styles.textStrong}
           isCentralPane
           childrenStyles={styles.pt3}>
           <MenuItem
@@ -319,7 +319,7 @@ function PrivacyScreen() {
         </Section>
         <Section
           title={translate('privacyScreen.diagnosticsSection.title')}
-          titleStyles={styles.generalSectionTitle}
+          titleStyles={styles.textStrong}
           isCentralPane
           childrenStyles={styles.pt3}>
           <View style={styles.sectionMenuItemTopDescription}>
@@ -380,7 +380,7 @@ function PrivacyScreen() {
         </Section>
         <Section
           title={translate('privacyScreen.locationSection.title')}
-          titleStyles={styles.generalSectionTitle}
+          titleStyles={styles.textStrong}
           isCentralPane
           childrenStyles={styles.pt3}>
           <View style={styles.sectionMenuItemTopDescription}>
@@ -458,7 +458,7 @@ function PrivacyScreen() {
         </Section>
         <Section
           title={translate('privacyScreen.communicationsSection.title')}
-          titleStyles={styles.generalSectionTitle}
+          titleStyles={styles.textStrong}
           isCentralPane
           childrenStyles={styles.pt3}>
           <View style={styles.sectionMenuItemTopDescription}>
@@ -489,7 +489,7 @@ function PrivacyScreen() {
         </Section>
         <Section
           title={translate('privacyScreen.accountSection.title')}
-          titleStyles={styles.generalSectionTitle}
+          titleStyles={styles.textStrong}
           isCentralPane
           childrenStyles={styles.pt3}>
           <MenuItem

@@ -198,7 +198,9 @@ function GoogleSignIn({
           {position: 'relative', overflow: 'hidden'},
         ]}>
         {/* Visual layer: clicks pass through to the GIS button beneath. */}
-        <View style={styles.signInProviderButtonContent} pointerEvents="none">
+        <View
+          style={[styles.flexRow, styles.alignItemsCenter, styles.gap2]}
+          pointerEvents="none">
           <Icon src={KirokuIcons.GoogleG} width={16} height={16} />
           <Text
             style={[

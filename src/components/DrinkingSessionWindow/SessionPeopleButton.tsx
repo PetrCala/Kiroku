@@ -100,7 +100,7 @@ function SessionPeopleButton({
         }
         style={[styles.sessionPeopleButton, styles.sessionPeopleButtonShared]}
         testID="session-members-button">
-        <View style={styles.sessionPeopleAvatars}>
+        <View style={[styles.flexRow, styles.alignItemsCenter]}>
           {faces.map(({userID}, index) => (
             <View
               key={userID}

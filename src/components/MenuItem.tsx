@@ -553,7 +553,11 @@ function MenuItem(
                         StyleUtils.getMenuItemTextContainerStyle(
                           isSmallAvatarSubscriptMenu,
                         ),
-                        shouldUseRowFlexDirection && styles.menuItemRowFlex,
+                        shouldUseRowFlexDirection && [
+                          styles.flexRow,
+                          styles.justifyContentBetween,
+                          styles.alignItemsCenter,
+                        ],
                       ]}>
                       {!!description && shouldShowDescriptionOnTop && (
                         <Text

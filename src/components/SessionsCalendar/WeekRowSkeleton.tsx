@@ -41,11 +41,7 @@ function WeekRowSkeleton({row}: WeekRowSkeletonProps) {
           // Index is stable within a row of fixed width 7.
           // eslint-disable-next-line react/no-array-index-key
           key={idx}
-          style={
-            dayKey
-              ? styles.sessionsCalendarWeekCell
-              : styles.sessionsCalendarWeekCellBlank
-          }>
+          style={dayKey ? styles.sessionsCalendarWeekCell : styles.flex1}>
           {dayKey ? (
             <View
               style={[

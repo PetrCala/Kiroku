@@ -43,7 +43,7 @@ function PaletteWeekPreview({palette}: PaletteWeekPreviewProps) {
   const accentTint = `${theme.appColor}1F`;
 
   return (
-    <View style={[styles.ph5, styles.pv2, styles.paletteWeekPreviewSurface]}>
+    <View style={[styles.ph5, styles.pv2, styles.appBG]}>
       <View
         style={[
           styles.overflowHidden,

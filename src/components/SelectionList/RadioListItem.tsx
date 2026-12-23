@@ -38,7 +38,7 @@ function RadioListItem<TItem extends ListItem>({
           text={item.text ?? ''}
           style={[
             styles.optionDisplayName,
-            isFocused ? styles.sidebarLinkActiveText : styles.sidebarLinkText,
+            styles.sidebarLinkText,
             styles.sidebarLinkTextBold,
             styles.pre,
             isDisabled && styles.colorMuted,

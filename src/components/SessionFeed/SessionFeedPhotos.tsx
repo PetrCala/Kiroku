@@ -192,7 +192,8 @@ function SessionFeedPhotos({
           numbers={numbers}
           isOnPhoto
           rowStyle={styles.ph3}
-          scaleStyle={styles.sessionFeedPhotoScale}
+          // Closer than on a plain card, where the number has only text above it.
+          scaleStyle={styles.mt1Half}
           cardRadius={styles.sessionFeedCard.borderRadius}
         />
       </View>

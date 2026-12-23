@@ -1248,21 +1248,21 @@ const createStyleUtils = (theme: ThemeColors, styles: ThemeStyles) => ({
 
     switch (size) {
       case CONST.AVATAR_SIZE.SMALL:
-        containerStyles = [styles.avatarSmall, styles.avatarMarginSmall];
+        containerStyles = [styles.avatarSmall, styles.mr2];
         break;
       case CONST.AVATAR_SIZE.SMALLER:
-        containerStyles = [styles.avatarSmaller, styles.avatarMarginSmaller];
+        containerStyles = [styles.avatarSmaller, styles.mr2];
         break;
       case CONST.AVATAR_SIZE.MEDIUM:
-        containerStyles = [styles.avatarMedium, styles.avatarMargin];
+        containerStyles = [styles.avatarMedium, styles.mr3];
         break;
       case CONST.AVATAR_SIZE.LARGE:
         containerStyles = [styles.avatarLarge, styles.mb2, styles.mr2];
         break;
       default:
         containerStyles = [
-          styles.avatar,
-          isInReportAction ? styles.avatarMarginChat : styles.avatarMargin,
+          styles.avatarNormal,
+          isInReportAction ? styles.mr0 : styles.mr3,
         ];
     }
 

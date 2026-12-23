@@ -144,7 +144,7 @@ function SessionDrinkList({
   return (
     <View style={styles.sessionDrinkStrip} testID="session-drink-strip">
       <View style={styles.sessionDrinkStripHeader}>
-        <Text style={styles.sessionDrinkStripLabel}>
+        <Text style={styles.microCapsLabel}>
           {translate('liveSessionScreen.lastDrinks')}
         </Text>
         {!!hasMore && (

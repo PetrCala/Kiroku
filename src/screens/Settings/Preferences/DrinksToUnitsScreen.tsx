@@ -191,7 +191,7 @@ function DrinksToUnitsScreen() {
       <ScrollView style={[styles.flexGrow1, styles.mnw100]}>
         <Section
           title={translate('drinksToUnitsScreen.title')}
-          titleStyles={styles.generalSectionTitle}
+          titleStyles={styles.textStrong}
           subtitle={translate('drinksToUnitsScreen.description')}
           subtitleMuted
           isCentralPane

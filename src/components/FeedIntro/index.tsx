@@ -107,7 +107,7 @@ function FeedIntro({isVisible, userID, profile, preferences}: FeedIntroProps) {
             />
           ) : null}
           <View
-            style={styles.feedIntroBody}
+            style={[styles.ph5, styles.pt5, styles.pb2]}
             testID="feed-intro-body"
             onLayout={(event: LayoutChangeEvent) =>
               setBodyHeight(event.nativeEvent.layout.height)
@@ -135,7 +135,9 @@ function FeedIntro({isVisible, userID, profile, preferences}: FeedIntroProps) {
         </ScrollView>
         <View
           style={[
-            styles.feedIntroFooter,
+            styles.ph5,
+            styles.pt4,
+            styles.gap3,
             {paddingBottom: Math.max(insets.bottom, MIN_BOTTOM_SPACE)},
           ]}>
           <Text style={styles.mutedTextLabel}>
