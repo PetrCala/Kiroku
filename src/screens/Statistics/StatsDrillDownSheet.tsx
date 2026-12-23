@@ -139,7 +139,7 @@ function StatsDrillDownSheet() {
       onClose={closeDrillDown}
       type={CONST.MODAL.MODAL_TYPE.BOTTOM_DOCKED}
       shouldUseGlassBackground>
-      <View style={[styles.pt3, styles.pb5, {minHeight: 240, maxHeight: 560}]}>
+      <View style={[styles.pt3, styles.pb5, styles.drillDownSheet]}>
         <View
           style={[
             styles.flexRow,

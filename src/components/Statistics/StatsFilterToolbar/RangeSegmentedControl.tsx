@@ -29,7 +29,7 @@ type Props = {
 function RangeSegmentedControl({value, onChange}: Props) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
-  const {appColor, border, text, textReversed} = useTheme();
+  const {text, textReversed} = useTheme();
 
   const renderPill = useCallback(
     (preset: RangePreset, labelKey: TranslationPaths) => {
@@ -44,10 +44,7 @@ function RangeSegmentedControl({value, onChange}: Props) {
           style={[
             styles.filterPill,
             styles.rangeSegmentedControlPill,
-            {
-              backgroundColor: isSelected ? appColor : 'transparent',
-              borderColor: isSelected ? appColor : border,
-            },
+            isSelected && styles.filterPillSelected,
           ]}>
           <Text
             color={isSelected ? textReversed : text}
@@ -60,9 +57,8 @@ function RangeSegmentedControl({value, onChange}: Props) {
     [
       value,
       onChange,
-      appColor,
-      border,
       styles.filterPill,
+      styles.filterPillSelected,
       styles.rangeSegmentedControlPill,
       text,
       textReversed,

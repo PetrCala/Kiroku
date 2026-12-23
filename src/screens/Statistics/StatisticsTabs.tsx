@@ -19,6 +19,7 @@ import {StatsFilterToolbarSkeleton} from '@components/Statistics/StatsFilterTool
 import TopTabBar, {TOP_TAB_COMMON_OPTIONS} from '@components/TopTabBar';
 import useBottomTabBarHeight from '@hooks/useBottomTabBarHeight';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import type {TranslationPaths} from '@src/languages/types';
@@ -130,6 +131,7 @@ function renderLazyPlaceholder(): React.ReactNode {
 
 function StatisticsTabs() {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const {translate} = useLocalize();
   const {windowWidth} = useWindowDimensions();
   const bottomTabBarHeight = useBottomTabBarHeight();
@@ -177,9 +179,9 @@ function StatisticsTabs() {
   const commonOptions = useMemo<TabDescriptor<TabRoute>>(
     () => ({
       ...TOP_TAB_COMMON_OPTIONS,
-      sceneStyle: {paddingBottom: bottomTabBarHeight},
+      sceneStyle: StyleUtils.getPaddingBottom(bottomTabBarHeight),
     }),
-    [bottomTabBarHeight],
+    [StyleUtils, bottomTabBarHeight],
   );
 
   return (

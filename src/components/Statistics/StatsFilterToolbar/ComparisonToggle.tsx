@@ -36,7 +36,7 @@ type Props = {
 function ComparisonToggle({value, onChange}: Props) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
-  const {appColor, border, text, textReversed} = useTheme();
+  const {text, textReversed} = useTheme();
 
   const cycle = useCallback(() => {
     onChange(getNextComparison(value));
@@ -50,13 +50,7 @@ function ComparisonToggle({value, onChange}: Props) {
       accessibilityRole="button"
       accessibilityState={{selected: isActive}}
       onPress={cycle}
-      style={[
-        styles.filterPill,
-        {
-          backgroundColor: isActive ? appColor : 'transparent',
-          borderColor: isActive ? appColor : border,
-        },
-      ]}>
+      style={[styles.filterPill, isActive && styles.filterPillSelected]}>
       <Text
         color={isActive ? textReversed : text}
         fontSize={variables.filterPillFontSize}>

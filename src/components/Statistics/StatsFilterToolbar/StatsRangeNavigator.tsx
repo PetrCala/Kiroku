@@ -5,6 +5,7 @@ import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import PeriodHeader from '@components/PeriodHeader';
 import PressableWithFeedback from '@components/Pressable/PressableWithFeedback';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import getStatsRangeLabel from '@libs/StatsRangeLabel';
@@ -30,6 +31,7 @@ function StatsRangeNavigator({
 }: Props) {
   const {translate, preferredLocale} = useLocalize();
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const {textReversed} = useTheme();
 
   const label = getStatsRangeLabel({range, translate, preferredLocale});
@@ -58,7 +60,7 @@ function StatsRangeNavigator({
   let sideSlot: React.ReactNode = null;
   if (showJump) {
     sideSlot = (
-      <Animated.View style={{opacity: jumpOpacity}}>
+      <Animated.View style={StyleUtils.getOpacityStyle(jumpOpacity)}>
         <PressableWithFeedback
           onPress={onJumpToLatest}
           role={CONST.ROLE.BUTTON}

@@ -6,6 +6,7 @@ import {ChartSkeleton} from '@components/Charts/ChartSkeleton';
 import PressableWithoutFeedback from '@components/Pressable/PressableWithoutFeedback';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {
@@ -142,6 +143,7 @@ function DrinkTypeDonut({
   isLoading,
 }: DrinkTypeDonutProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
   const [selectedIdx, setSelectedIdx] = useState<number>(-1);
@@ -192,8 +194,8 @@ function DrinkTypeDonut({
         accessibilityLabel={a11yLabel}
         accessibilityRole="image"
         onPress={handlePress}
-        style={{width: size, height: size}}>
-        <Canvas style={{width: size, height: size}}>
+        style={StyleUtils.getWidthAndHeightStyle(size)}>
+        <Canvas style={StyleUtils.getWidthAndHeightStyle(size)}>
           {isEmpty ? (
             <Path
               path={arcSectorPath(
@@ -235,13 +237,7 @@ function DrinkTypeDonut({
           style={[
             styles.alignItemsCenter,
             styles.justifyContentCenter,
-            {
-              position: 'absolute',
-              left: 0,
-              top: 0,
-              width: size,
-              height: size,
-            },
+            StyleUtils.getAbsolutePositionStyle(0, 0, size, size),
           ]}>
           {isEmpty ? (
             <Text
@@ -272,15 +268,15 @@ function DrinkTypeDonut({
             styles.flexRow,
             styles.alignItemsCenter,
             styles.mt2,
-            {columnGap: 8},
+            styles.columnGap2,
           ]}>
           <View
-            style={{
-              width: 10,
-              height: 10,
-              borderRadius: 5,
-              backgroundColor: DRINK_KEY_COLORS[selected.key],
-            }}
+            style={[
+              styles.chartLegendDot,
+              StyleUtils.getBackgroundColorStyle(
+                DRINK_KEY_COLORS[selected.key],
+              ),
+            ]}
           />
           <Text style={[styles.textLabelSupporting]}>
             {translate('statistics.tabs.breakdown.donut.sliceCaption', {

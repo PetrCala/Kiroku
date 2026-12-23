@@ -18,7 +18,7 @@ import variables from '@styles/variables';
 function SessionTypeToggle() {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
-  const {appColor, border, text, textReversed} = useTheme();
+  const {text, textReversed} = useTheme();
   const {liveOnly, setLiveOnly} = useStatsContext();
 
   const toggle = useCallback(() => {
@@ -33,13 +33,7 @@ function SessionTypeToggle() {
       accessibilityRole="button"
       accessibilityState={{selected: liveOnly}}
       onPress={toggle}
-      style={[
-        styles.filterPill,
-        {
-          backgroundColor: liveOnly ? appColor : 'transparent',
-          borderColor: liveOnly ? appColor : border,
-        },
-      ]}>
+      style={[styles.filterPill, liveOnly && styles.filterPillSelected]}>
       <Text
         color={liveOnly ? textReversed : text}
         fontSize={variables.filterPillFontSize}>

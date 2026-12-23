@@ -1,5 +1,5 @@
 import {useMemo, useState} from 'react';
-import {View} from 'react-native';
+import {StyleSheet, View} from 'react-native';
 import {Canvas, Circle, Path, Skia} from '@shopify/react-native-skia';
 import type {SkPath} from '@shopify/react-native-skia';
 import {useChartTheme} from '@components/Charts/BaseChart';
@@ -7,6 +7,7 @@ import {ChartSkeleton} from '@components/Charts/ChartSkeleton';
 import {PressableWithoutFeedback} from '@components/Pressable';
 import Text from '@components/Text';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useStyleUtils from '@hooks/useStyleUtils';
 
 type HourPolarProps = {
   /** Bucket value (units) keyed by `localHour` 0..23. Missing hours = 0. */
@@ -77,6 +78,7 @@ function HourPolar({
   const [measuredWidth, setMeasuredWidth] = useState(0);
   const theme = useChartTheme();
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
 
   const side = size ?? measuredWidth;
   const cx = side / 2;
@@ -153,15 +155,20 @@ function HourPolar({
     <View
       accessible
       accessibilityLabel={accessibilityLabel}
-      style={{
-        width: '100%',
-        aspectRatio: 1,
-        maxHeight: size,
-      }}
+      style={[
+        styles.w100,
+        styles.hourPolar,
+        size !== undefined && StyleUtils.getMaximumHeight(size),
+      ]}
       onLayout={e => setMeasuredWidth(e.nativeEvent.layout.width)}>
       {side > 0 ? (
         <>
-          <Canvas style={{width: side, height: side, position: 'absolute'}}>
+          <Canvas
+            // On web Skia spreads the style, so it can't be a list
+            style={StyleSheet.flatten([
+              styles.pAbsolute,
+              StyleUtils.getWidthAndHeightStyle(side),
+            ])}>
             {axisRadius > 0 ? (
               <Circle
                 cx={cx}
@@ -187,13 +194,10 @@ function HourPolar({
               <View
                 key={`label-${hour}`}
                 pointerEvents="none"
-                style={{
-                  position: 'absolute',
-                  left: lx - 24,
-                  top: ly - 8,
-                  width: 48,
-                  alignItems: 'center',
-                }}>
+                style={[
+                  styles.alignItemsCenter,
+                  StyleUtils.getAbsolutePositionStyle(lx - 24, ly - 8, 48),
+                ]}>
                 <Text style={[styles.textLabelSupporting]}>{hour}</Text>
               </View>
             );
@@ -215,13 +219,12 @@ function HourPolar({
                 role="button"
                 accessibilityLabel={`${labelForHour(hour)}, ${Math.round(value * 10) / 10} units`}
                 onPress={() => onSpokePress?.(hour)}
-                style={{
-                  position: 'absolute',
-                  left: ax - targetSize / 2,
-                  top: ay - targetSize / 2,
-                  width: targetSize,
-                  height: targetSize,
-                }}
+                style={StyleUtils.getAbsolutePositionStyle(
+                  ax - targetSize / 2,
+                  ay - targetSize / 2,
+                  targetSize,
+                  targetSize,
+                )}
               />
             );
           })}
@@ -231,13 +234,7 @@ function HourPolar({
               style={[
                 styles.alignItemsCenter,
                 styles.justifyContentCenter,
-                {
-                  position: 'absolute',
-                  left: 0,
-                  top: 0,
-                  width: side,
-                  height: side,
-                },
+                StyleUtils.getAbsolutePositionStyle(0, 0, side, side),
               ]}>
               <Text style={[styles.textSupporting, styles.textAlignCenter]}>
                 {emptyLabel}

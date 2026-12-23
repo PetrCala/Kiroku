@@ -27,20 +27,14 @@ type ChipProps = {
 
 function Chip({label, selected, onPress}: ChipProps) {
   const styles = useThemeStyles();
-  const {appColor, border, text, textReversed} = useTheme();
+  const {text, textReversed} = useTheme();
   return (
     <PressableWithFeedback
       accessibilityLabel={label}
       accessibilityRole="button"
       accessibilityState={{selected}}
       onPress={onPress}
-      style={[
-        styles.filterPill,
-        {
-          backgroundColor: selected ? appColor : 'transparent',
-          borderColor: selected ? appColor : border,
-        },
-      ]}>
+      style={[styles.filterPill, selected && styles.filterPillSelected]}>
       <Text
         color={selected ? textReversed : text}
         fontSize={variables.filterPillFontSize}>

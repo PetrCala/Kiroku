@@ -6,6 +6,7 @@ import OfflineIndicator from '@components/OfflineIndicator';
 import ScreenWrapper from '@components/ScreenWrapper';
 import useBottomTabBarHeight from '@hooks/useBottomTabBarHeight';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import StatisticsScreenSkeleton from './StatisticsScreenSkeleton';
 
 /**
@@ -26,6 +27,7 @@ import StatisticsScreenSkeleton from './StatisticsScreenSkeleton';
  * skeleton stays visible until the aggregates are ready.
  */
 function StatisticsScreen() {
+  const StyleUtils = useStyleUtils();
   const {translate} = useLocalize();
   const bottomTabBarHeight = useBottomTabBarHeight();
   const [isReady, setIsReady] = useState(false);
@@ -71,7 +73,9 @@ function StatisticsScreen() {
         shouldShowBackButton={false}
       />
       {Content ? <Content /> : <StatisticsScreenSkeleton />}
-      <OfflineIndicator style={{marginBottom: bottomTabBarHeight}} />
+      <OfflineIndicator
+        style={StyleUtils.getMarginBottom(bottomTabBarHeight)}
+      />
     </ScreenWrapper>
   );
 }

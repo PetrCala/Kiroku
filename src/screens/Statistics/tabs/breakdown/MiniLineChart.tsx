@@ -2,7 +2,6 @@ import {View} from 'react-native';
 import {DashPathEffect} from '@shopify/react-native-skia';
 import {BaseChart, Line} from '@components/Charts/BaseChart';
 import Text from '@components/Text';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import type {ChartDatum} from '@libs/Statistics';
 
@@ -38,7 +37,6 @@ function MiniLineChart({
   strokeColor,
 }: MiniLineChartProps) {
   const styles = useThemeStyles();
-  const theme = useTheme();
 
   const showComparison = !!comparison && comparison.length === data.length;
   const rows = showComparison
@@ -49,14 +47,7 @@ function MiniLineChart({
     : undefined;
 
   return (
-    <View
-      style={[
-        styles.p3,
-        {
-          backgroundColor: theme.highlightBG,
-          borderRadius: 10,
-        },
-      ]}>
+    <View style={[styles.p3, styles.highlightBG, styles.miniLineChart]}>
       <Text style={[styles.textLabelSupporting, styles.textStrong]}>
         {title}
       </Text>

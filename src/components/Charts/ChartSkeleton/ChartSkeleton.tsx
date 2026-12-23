@@ -1,8 +1,8 @@
 import {useState} from 'react';
 import {View} from 'react-native';
 import Skeleton from '@components/Skeleton';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useStyleUtils from '@hooks/useStyleUtils';
 import KpiRowSkeleton from './KpiRowSkeleton';
 
 type ChartSkeletonVariant =
@@ -76,14 +76,13 @@ function ChartSkeleton({
   accessibilityLabel,
   count,
 }: ChartSkeletonProps) {
-  const theme = useTheme();
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const resolvedHeight = height ?? DEFAULT_HEIGHT[variant];
-  // Static fill for decorative structure that doesn't shimmer (rings, grid
-  // lines, dense cell grids) — the resting tone of the shimmering blocks so
-  // every skeleton reads as one colour family.
-  const fill = theme.skeletonBase;
-  const cardFill = theme.highlightBG;
+  const containerSize = StyleUtils.getWidthAndHeightStyle(
+    width,
+    resolvedHeight,
+  );
   const a11yLabel = accessibilityLabel ?? 'Loading';
 
   if (variant === 'card') {
@@ -108,7 +107,7 @@ function ChartSkeleton({
           styles.alignItemsEnd,
           styles.justifyContentBetween,
           styles.ph2,
-          {height: resolvedHeight, width},
+          containerSize,
         ]}>
         {[0.5, 0.8, 0.65, 0.95, 0.55, 0.75, 0.6].map((h, idx) => {
           const barHeight = Math.round(h * resolvedHeight);
@@ -116,7 +115,11 @@ function ChartSkeleton({
             <View
               // eslint-disable-next-line react/no-array-index-key
               key={`bar-${idx}`}
-              style={[styles.flex1, styles.mh1, {height: barHeight}]}>
+              style={[
+                styles.flex1,
+                styles.mh1,
+                StyleUtils.getHeight(barHeight),
+              ]}>
               <Skeleton width="100%" height={barHeight} radius={4} />
             </View>
           );
@@ -131,7 +134,7 @@ function ChartSkeleton({
         accessible
         accessibilityRole="progressbar"
         accessibilityLabel={a11yLabel}
-        style={[styles.justifyContentCenter, {height: resolvedHeight, width}]}>
+        style={[styles.justifyContentCenter, containerSize]}>
         <Skeleton width="100%" height={2} radius={1} />
       </View>
     );
@@ -146,7 +149,7 @@ function ChartSkeleton({
         accessible
         accessibilityRole="progressbar"
         accessibilityLabel={a11yLabel}
-        style={{height: resolvedHeight, width}}>
+        style={containerSize}>
         {fractions.map((frac, idx) => (
           <View
             // eslint-disable-next-line react/no-array-index-key
@@ -171,7 +174,7 @@ function ChartSkeleton({
         accessible
         accessibilityRole="progressbar"
         accessibilityLabel={a11yLabel}
-        style={{height: resolvedHeight, width}}>
+        style={containerSize}>
         <Skeleton width="100%" height={12} radius={6} />
         <View style={[styles.flexRow, styles.flexWrap, styles.mt2]}>
           {[0, 1, 2, 3].map(i => (
@@ -193,16 +196,9 @@ function ChartSkeleton({
         accessible
         accessibilityRole="progressbar"
         accessibilityLabel={a11yLabel}
-        style={[
-          styles.justifyContentBetween,
-          styles.pv4,
-          {height: resolvedHeight, width},
-        ]}>
+        style={[styles.justifyContentBetween, styles.pv4, containerSize]}>
         {[0, 1, 2, 3].map(i => (
-          <View
-            key={`gridline-${i}`}
-            style={{height: 1, width: '100%', backgroundColor: fill}}
-          />
+          <View key={`gridline-${i}`} style={styles.chartSkeletonGridLine} />
         ))}
       </View>
     );
@@ -216,7 +212,7 @@ function ChartSkeleton({
         accessible
         accessibilityRole="progressbar"
         accessibilityLabel={a11yLabel}
-        style={[styles.justifyContentBetween, {height: resolvedHeight, width}]}>
+        style={[styles.justifyContentBetween, containerSize]}>
         {Array.from({length: ROWS}, (_row, row) => (
           <View
             key={`cal-row-${row}`}
@@ -224,15 +220,7 @@ function ChartSkeleton({
             {Array.from({length: COLS}, (_col, col) => (
               <View
                 key={`cal-${row}-${col}`}
-                style={[
-                  styles.flex1,
-                  {
-                    aspectRatio: 1,
-                    marginHorizontal: 1,
-                    backgroundColor: fill,
-                    borderRadius: 3,
-                  },
-                ]}
+                style={[styles.flex1, styles.chartSkeletonCalendarCell]}
               />
             ))}
           </View>
@@ -250,12 +238,9 @@ function ChartSkeleton({
         style={[
           styles.p3,
           styles.justifyContentBetween,
-          {
-            height: resolvedHeight,
-            width,
-            backgroundColor: cardFill,
-            borderRadius: 12,
-          },
+          styles.highlightBG,
+          styles.br3,
+          containerSize,
         ]}>
         <Skeleton width="50%" height={10} radius={2} />
         <Skeleton width="40%" height={24} radius={4} />
@@ -284,16 +269,13 @@ function ChartSkeleton({
         style={[
           styles.alignItemsCenter,
           styles.justifyContentCenter,
-          {height: resolvedHeight, width},
+          containerSize,
         ]}>
         <View
-          style={{
-            width: diameter,
-            height: diameter,
-            borderRadius: diameter / 2,
-            borderWidth: 1,
-            borderColor: fill,
-          }}
+          style={[
+            styles.chartSkeletonRing,
+            StyleUtils.getCircleStyle(diameter),
+          ]}
         />
       </View>
     );
@@ -310,26 +292,17 @@ function ChartSkeleton({
         style={[
           styles.alignItemsCenter,
           styles.justifyContentCenter,
-          {height: resolvedHeight, width},
+          containerSize,
         ]}>
         <View
           style={[
             styles.alignItemsCenter,
             styles.justifyContentCenter,
-            {
-              width: outer,
-              height: outer,
-              borderRadius: outer / 2,
-              backgroundColor: fill,
-            },
+            styles.skeletonBG,
+            StyleUtils.getCircleStyle(outer),
           ]}>
           <View
-            style={{
-              width: inner,
-              height: inner,
-              borderRadius: inner / 2,
-              backgroundColor: cardFill,
-            }}
+            style={[styles.highlightBG, StyleUtils.getCircleStyle(inner)]}
           />
         </View>
       </View>
@@ -340,7 +313,6 @@ function ChartSkeleton({
   return (
     <HeatmapWeekHourSkeleton
       height={resolvedHeight}
-      fill={fill}
       accessibilityLabel={a11yLabel}
     />
   );
@@ -348,7 +320,6 @@ function ChartSkeleton({
 
 type HeatmapWeekHourSkeletonProps = {
   height: number;
-  fill: string;
   accessibilityLabel: string;
 };
 
@@ -357,18 +328,18 @@ const HEATMAP_COLS = 24;
 
 function HeatmapWeekHourSkeleton({
   height,
-  fill,
   accessibilityLabel,
 }: HeatmapWeekHourSkeletonProps) {
   const [width, setWidth] = useState(0);
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const cellSize = width > 0 ? Math.floor(width / HEATMAP_COLS) : 0;
   return (
     <View
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}
-      style={{height, width: '100%'}}
+      style={[styles.w100, StyleUtils.getHeight(height)]}
       onLayout={e => setWidth(e.nativeEvent.layout.width)}>
       {cellSize > 0 ? (
         <View style={styles.flexColumn}>
@@ -377,13 +348,10 @@ function HeatmapWeekHourSkeleton({
               {Array.from({length: HEATMAP_COLS}, (_col, c) => (
                 <View
                   key={`cell-${r}-${c}`}
-                  style={{
-                    width: cellSize - 1,
-                    height: cellSize - 1,
-                    margin: 0.5,
-                    backgroundColor: fill,
-                    borderRadius: 2,
-                  }}
+                  style={[
+                    styles.chartSkeletonHeatmapCell,
+                    StyleUtils.getWidthAndHeightStyle(cellSize - 1),
+                  ]}
                 />
               ))}
             </View>
