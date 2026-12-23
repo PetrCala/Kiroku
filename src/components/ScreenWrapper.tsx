@@ -58,9 +58,6 @@ type ScreenWrapperProps = {
   /** Additional styles for header gap */
   headerGapStyles?: StyleProp<ViewStyle>;
 
-  /** Styles for the offline indicator */
-  offlineIndicatorStyle?: StyleProp<ViewStyle>;
-
   /** Whether to include padding bottom */
   includeSafeAreaPaddingBottom?: boolean;
 
@@ -129,7 +126,6 @@ function ScreenWrapper(
     headerGapStyles,
     children,
     shouldShowOfflineIndicator = true,
-    offlineIndicatorStyle,
     style,
     shouldDismissKeyboardBeforeClose = true,
     onEntryTransitionEnd,
@@ -164,7 +160,6 @@ function ScreenWrapper(
   const maxHeight = shouldEnableMaxHeight ? windowHeight : undefined;
   const minHeight =
     shouldEnableMinHeight && !Browser.isSafari() ? initialHeight : undefined;
-  const isKeyboardShown = keyboardState?.isKeyboardShown ?? false;
 
   const isKeyboardShownRef = useRef<boolean>(false);
 
@@ -180,22 +175,6 @@ function ScreenWrapper(
         isDevelopment &&
         gestureState.numberActiveTouches === CONST.TEST_TOOL.NUMBER_OF_TAPS,
       onPanResponderRelease: toggleTestToolsModal,
-    }),
-  ).current;
-
-  const keyboardDissmissPanResponder = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_e, gestureState) => {
-        const isHorizontalSwipe =
-          Math.abs(gestureState.dx) > Math.abs(gestureState.dy);
-        const shouldDismissKeyboard =
-          shouldDismissKeyboardBeforeClose &&
-          isKeyboardShown &&
-          Browser.isMobile();
-
-        return isHorizontalSwipe && shouldDismissKeyboard;
-      },
-      onPanResponderGrant: Keyboard.dismiss,
     }),
   ).current;
 
@@ -280,10 +259,7 @@ function ScreenWrapper(
             // eslint-disable-next-line react/jsx-props-no-spreading
             {...panResponder.panHandlers}
             testID={testID}>
-            <View
-              style={[styles.flex1, paddingStyle, style]}
-              // eslint-disable-next-line react/jsx-props-no-spreading
-              {...keyboardDissmissPanResponder.panHandlers}>
+            <View style={[styles.flex1, paddingStyle, style]}>
               <KeyboardAvoidingView
                 style={[
                   styles.w100,
@@ -316,9 +292,7 @@ function ScreenWrapper(
                         })
                       : children
                   }
-                  {shouldShowOfflineIndicator && (
-                    <OfflineIndicator style={offlineIndicatorStyle} />
-                  )}
+                  {shouldShowOfflineIndicator && <OfflineIndicator />}
                 </ScreenWrapperStatusContext.Provider>
                 {/* </PickerAvoidingView> */}
               </KeyboardAvoidingView>
