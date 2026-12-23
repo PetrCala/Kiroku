@@ -16,14 +16,11 @@ import CONST from '@src/CONST';
 import type {CalendarColors} from '@components/SessionsCalendar/types';
 import {defaultTheme} from './theme';
 import type {ThemeColors} from './theme/types';
-// import addOutlineWidth from './utils/addOutlineWidth';
 import borders from './utils/borders';
 import cursor from './utils/cursor';
 import display from './utils/display';
 import flex from './utils/flex';
 import FontUtils from './utils/FontUtils';
-// import objectFit from './utils/objectFit';
-// import optionAlternateTextPlatformStyles from './utils/optionAlternateTextPlatformStyles';
 import overflow from './utils/overflow';
 import pointerEventsAuto from './utils/pointerEventsAuto';
 import pointerEventsBoxNone from './utils/pointerEventsBoxNone';
@@ -33,8 +30,6 @@ import positioning from './utils/positioning';
 import sizing from './utils/sizing';
 import spacing from './utils/spacing';
 import addOutlineWidth from './utils/addOutlineWidth';
-// import textDecorationLine from './utils/textDecorationLine';
-// import textUnderline from './utils/textUnderline';
 import userSelect from './utils/userSelect';
 import visibility from './utils/visibility';
 import whiteSpace from './utils/whiteSpace';
@@ -99,22 +94,6 @@ const lineHeightBadge: Pick<ViewStyle, 'lineHeight'> = Browser.isSafari()
   ? {lineHeight: variables.lineHeightXSmall}
   : {lineHeight: variables.lineHeightNormal};
 
-// const picker = (theme: ThemeColors) =>
-//   ({
-//     backgroundColor: theme.transparent,
-//     color: theme.text,
-//     ...FontUtils.fontFamily.platform.EXP_NEUE,
-//     fontSize: variables.fontSizeNormal,
-//     lineHeight: variables.fontSizeNormalHeight,
-//     paddingBottom: 8,
-//     paddingTop: 23,
-//     paddingLeft: 0,
-//     paddingRight: 25,
-//     height: variables.inputHeight,
-//     borderWidth: 0,
-//     textAlign: 'left',
-//   }) satisfies TextStyle;
-
 const link = (theme: ThemeColors) =>
   ({
     color: theme.link,
@@ -126,13 +105,6 @@ const headlineFont = {
   ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
   fontWeight: '700',
 } satisfies TextStyle;
-
-// const modalNavigatorContainer = (isSmallScreenWidth: boolean) =>
-//   ({
-//     position: 'absolute',
-//     width: isSmallScreenWidth ? '100%' : variables.sideBarWidth,
-//     height: '100%',
-//   }) satisfies ViewStyle;
 
 const styles = (theme: ThemeColors) =>
   ({
@@ -149,9 +121,6 @@ const styles = (theme: ThemeColors) =>
     ...writingDirection,
     ...cursor,
     ...userSelect,
-    // ...textUnderline,
-    // ...objectFit,
-    // ...textDecorationLine,
 
     palettePreviewSwatch: {
       width: 40,
@@ -757,7 +726,6 @@ const styles = (theme: ThemeColors) =>
       }) satisfies ViewStyle,
 
     flipUpsideDown: {
-      // transform: `rotate(180deg)`,
       transform: [{rotate: '180deg'}],
     },
 
@@ -915,7 +883,6 @@ const styles = (theme: ThemeColors) =>
 
     fullScreenLoading: {
       backgroundColor: theme.componentBG,
-      // opacity: 0.8,
       justifyContent: 'center',
       alignItems: 'center',
       zIndex: 10,

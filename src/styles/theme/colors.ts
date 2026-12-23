@@ -1,18 +1,13 @@
 import type {Color} from './types';
 
 /**
- * DO NOT import colors.js into files. Use the theme switching hooks and HOCs instead.
- * For functional components, you can use the `useTheme` and `useThemeStyles` hooks
- * For class components, you can use the `withTheme` and `withThemeStyles` HOCs
+ * DO NOT import colors.ts into components. Use the `useTheme` and `useThemeStyles` hooks instead.
  */
 const colors = {
   // Brand Colors
   black: '#000000',
   white: '#FFFFFF',
   yellow: '#FFFF99',
-  // yellowHover: '#FFFF66',
-  // yellowPressed: '#FFFF7A',
-  // yellowStrong: '#FCF50F',
   yellowHover: '#FFE072',
   yellowPressed: '#FFC457',
   yellowStrong: '#F5C400',
@@ -27,7 +22,6 @@ const colors = {
   transparent: 'transparent',
 
   // Dark Mode Theme Colors
-  // productDark100: '#010409', // black
   productDark100: '#0D1117', // appBG
   productDark150: '#11161D', // soft card (between appBG and card)
   productDark200: '#151B23', // card

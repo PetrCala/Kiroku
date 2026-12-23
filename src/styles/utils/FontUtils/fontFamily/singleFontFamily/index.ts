@@ -4,21 +4,10 @@ import type FontFamilyStyles from '@styles/utils/FontUtils/fontFamily/types';
 import fontWeight from '@styles/utils/FontUtils/fontWeight';
 
 const fontFamily: FontFamilyStyles = {
-  SYSTEM: {
-    fontFamily: 'System',
-    fontStyle: 'normal',
-    fontWeight: fontWeight.normal,
-  },
-
   MONOSPACE: {
     fontFamily: 'Expensify Mono',
     fontStyle: 'normal',
     fontWeight: fontWeight.normal,
-  },
-  MONOSPACE_BOLD: {
-    fontFamily: 'Expensify Mono',
-    fontStyle: 'normal',
-    fontWeight: fontWeight.bold,
   },
 
   EXP_NEUE: {
@@ -31,25 +20,10 @@ const fontFamily: FontFamilyStyles = {
     fontStyle: 'normal',
     fontWeight: fontWeight.bold,
   },
-  EXP_NEUE_ITALIC: {
-    fontFamily: 'Expensify Neue',
-    fontStyle: 'italic',
-    fontWeight: fontWeight.normal,
-  },
-  EXP_NEUE_BOLD_ITALIC: {
-    fontFamily: 'Expensify Neue',
-    fontStyle: 'italic',
-    fontWeight: fontWeight.bold,
-  },
 
   EXP_NEW_KANSAS_MEDIUM: {
     fontFamily: 'Expensify New Kansas',
     fontStyle: 'normal',
-    fontWeight: fontWeight.medium,
-  },
-  EXP_NEW_KANSAS_MEDIUM_ITALIC: {
-    fontFamily: 'Expensify New Kansas',
-    fontStyle: 'italic',
     fontWeight: fontWeight.medium,
   },
 };
