@@ -2,6 +2,8 @@
 /* eslint-disable rulesdir/no-api-in-views -- this test mocks the API that the real actions under the screen call */
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
+import NearbyBanner from '@components/Nearby/NearbyBanner';
+import NearbyCard from '@components/Nearby/NearbyCard';
 import * as API from '@libs/API';
 import {SIDE_EFFECT_REQUEST_COMMANDS} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
@@ -10,7 +12,8 @@ import AcceptSessionInviteScreen from '@screens/SharedSession/AcceptSessionInvit
 
 /**
  * Declining a session invite on its own screen, down to the matches in memory:
- * it's the user's answer to that friend, so their match is finished too.
+ * it's the user's answer to that friend, so their match is finished too. A match
+ * from after the no is another matter, up to the card and the banner.
  */
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
@@ -39,14 +42,28 @@ jest.mock('@hooks/useCurrentUserDrinkingSessions', () => ({
   __esModule: true,
   default: () => undefined,
 }));
-const mockUserData = {
+const INVITED = {
+  friends: {kuba: true},
   session_invites: {
     theirs: {session_id: 'theirs', invited_by: 'kuba', invited_at: 1},
   },
 };
+let mockUserData: Record<string, unknown> = INVITED;
 jest.mock('@hooks/useCurrentUserData', () => ({
   __esModule: true,
   default: () => mockUserData,
+}));
+jest.mock('@hooks/useNearbyFriends', () => ({
+  __esModule: true,
+  default: () => ({isOn: true, liveSessionID: 'mine', friendIDs: ['kuba']}),
+}));
+jest.mock('@hooks/useMissingProfiles', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+jest.mock('@hooks/useNetwork', () => ({
+  __esModule: true,
+  default: () => ({isOffline: false}),
 }));
 jest.mock('@hooks/useOpenSessionWhenMember', () => ({
   __esModule: true,
@@ -62,7 +79,7 @@ jest.mock('@hooks/useSharedSessionsEnabled', () => ({
 }));
 jest.mock('@libs/Navigation/Navigation', () => ({
   __esModule: true,
-  default: {goBack: jest.fn()},
+  default: {goBack: jest.fn(), getActiveRoute: () => '/statistics'},
 }));
 
 type Mocks = {default: Record<string, () => unknown>};
@@ -72,6 +89,15 @@ function mockUi(name: string) {
 }
 jest.mock('@hooks/useLocalize', () => mockUi('localize'));
 jest.mock('@hooks/useThemeStyles', () => mockUi('styles'));
+jest.mock('@hooks/useTheme', () => mockUi('theme'));
+jest.mock('@components/Icon', () => mockUi('nothing'));
+jest.mock('@components/Icon/KirokuIcons', () => ({}));
+jest.mock('@components/ProfileImage', () => mockUi('nothing'));
+jest.mock('@components/Button', () => mockUi('button'));
+jest.mock('@components/Pressable', () => mockUi('pressable'));
+jest.mock('@components/PushNotifications/ForegroundBanner', () =>
+  mockUi('banner'),
+);
 jest.mock('@components/Text', () => mockUi('text'));
 jest.mock('@components/FlexibleLoadingIndicator', () => mockUi('nothing'));
 jest.mock('@components/SharedSession/JoinSessionLayout', () => mockUi('frame'));
@@ -113,6 +139,7 @@ async function decline(): Promise<void> {
 beforeEach(() => {
   jest.clearAllMocks();
   mockRequest.mockResolvedValue({jsonCode: 200});
+  mockUserData = INVITED;
   MatchesStore.clearMatches();
   MatchesStore.setMatches({
     kuba: {at: 1, expires_at: Date.now() + 60 * 60 * 1000, action: 'invite'},
@@ -135,4 +162,32 @@ it.each([
   mockRequest.mockRejectedValueOnce(new HttpsError({message: 'no', status}));
   await decline();
   expect(Object.keys(MatchesStore.getMatches())).toEqual(left);
+});
+
+it('hides a match from before the no that comes late, but shows a new one', async () => {
+  MatchesStore.clearMatches();
+  await decline();
+  // The answer took the invite away.
+  mockUserData = {friends: {kuba: true}};
+  screen.unmount();
+  render(
+    <>
+      <NearbyCard />
+      <NearbyBanner />
+    </>,
+  );
+  const list = (at: number) =>
+    act(() =>
+      MatchesStore.setMatches({
+        kuba: {at, expires_at: at + 60 * 60 * 1000, action: 'invite'},
+      }),
+    );
+  list(Date.now() - 1000);
+  expect(screen.queryByTestId('nearby-card')).toBeNull();
+  expect(screen.queryByTestId('nearby-banner')).toBeNull();
+
+  // Otherwise inviting the user first would be a way to look for them unnoticed.
+  list(Date.now() + 1000);
+  expect(screen.getByTestId('nearby-card')).toBeTruthy();
+  expect(screen.getByTestId('nearby-banner')).toBeTruthy();
 });

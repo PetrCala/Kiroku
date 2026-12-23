@@ -12,18 +12,37 @@ import type {UserID} from '@src/types/onyx/OnyxCommon';
  * these never go into it. The app reads them again after a launch.
  *
  * A match is gone the moment it expires: every read drops the ones that are
- * over, and a timer tells the subscribers when the next one is.
+ * over, and a timer tells the subscribers when the next one is. It is also gone
+ * once the user is done with it (`Answer`).
  */
+
+/**
+ * That the user is done with a friend, and since when, by the server's clock.
+ * They answered the match or that friend's invite, switched the friend off,
+ * unfriended or blocked them.
+ *
+ * It covers every match found up to then, also one that isn't here yet: a list
+ * on its way may still bring it. One found after that is news and always shows.
+ * Otherwise a friend could invite the user, be turned down, and then look for
+ * them without the user ever hearing of it.
+ */
+type Answer = {
+  friendID: UserID;
+  at: number;
+
+  /** False while the server may still refuse it, which would undo it. */
+  isCertain: boolean;
+};
 
 const NO_MATCHES: NearbyMatches = {};
 
+/** The matches as the server last listed them. */
+let listed: NearbyMatches = NO_MATCHES;
+/** Those of them that the user isn't done with. */
 let matches: NearbyMatches = NO_MATCHES;
-/**
- * The matches the user has answered or otherwise put an end to, by when each
- * was found. An answer from the server that was on its way at that moment still
- * lists them.
- */
-const answered = new Map<UserID, {at: number}>();
+const answers = new Set<Answer>();
+/** The matches the server was told to put away, by when each was found. */
+const dismissed = new Map<UserID, number>();
 let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
@@ -69,12 +88,34 @@ function scheduleExpiry(): void {
 }
 
 function update(next: NearbyMatches): void {
-  if (next === matches) {
-    return;
-  }
   matches = next;
   scheduleExpiry();
   listeners.forEach(listener => listener());
+}
+
+/** What the user did that puts an end to this match. */
+function getAnswersTo(friendID: UserID, match: NearbyMatch): Answer[] {
+  return [...answers].filter(
+    answer => answer.friendID === friendID && match.at <= answer.at,
+  );
+}
+
+/** Work out again what there is to show. No news if that comes to the same. */
+function refresh(): void {
+  const next = withoutExpired(
+    Object.fromEntries(
+      Object.entries(listed).filter(
+        ([friendID, match]) => getAnswersTo(friendID, match).length === 0,
+      ),
+    ),
+  );
+  const friendIDs = Object.keys(next);
+  const isSame =
+    friendIDs.length === Object.keys(matches).length &&
+    friendIDs.every(friendID => next[friendID] === matches[friendID]);
+  if (!isSame) {
+    update(next);
+  }
 }
 
 /** Every match that isn't over. The same object until something changes. */
@@ -85,54 +126,91 @@ function getMatches(): NearbyMatches {
 
 /** Replace them all, as every answer from the server does. */
 function setMatches(next: NearbyMatches | null | undefined): void {
-  const valid = Object.entries(next ?? {}).filter(
-    ([friendID, match]) =>
-      isValidMatch(match) && answered.get(friendID)?.at !== match.at,
+  listed = Object.fromEntries(
+    Object.entries(next ?? {}).filter(([, match]) => isValidMatch(match)),
   );
-  update(
-    valid.length > 0
-      ? withoutExpired(Object.fromEntries(valid))
-      : // Emptying an empty list isn't a change.
-        clearedMatches(),
-  );
+  refresh();
 }
 
-function clearedMatches(): NearbyMatches {
-  return Object.keys(matches).length === 0 ? matches : NO_MATCHES;
-}
-
+/** Forget the matches, and what the user did about them. */
 function clearMatches(): void {
-  answered.clear();
-  update(clearedMatches());
+  answers.clear();
+  dismissed.clear();
+  listed = NO_MATCHES;
+  refresh();
+}
+
+function addAnswer(friendID: UserID, isCertain: boolean): Answer {
+  const answer = {
+    friendID,
+    // The clock here may be a little behind the server's. A match the user
+    // could already see is covered either way.
+    at: Math.max(DateUtils.getServerTime(), listed[friendID]?.at ?? 0),
+    isCertain,
+  };
+  answers.add(answer);
+  refresh();
+  return answer;
 }
 
 /**
- * Take a match away because of something the user did: they answered it, or
- * want nothing to do with that friend any more. Returns what brings it back,
- * should the server not take the answer.
+ * The user is done with this friend for now, whatever the server says: takes
+ * their match away, and keeps away one that was found before this moment.
  */
-function answerMatch(friendID: UserID): () => void {
-  const match = matches[friendID];
-  if (!match) {
-    const earlier = answered.get(friendID);
-    if (earlier) {
-      // Switched off, say, while "Not now" is on its way. If that one fails, the
-      // match must not come back.
-      answered.set(friendID, {...earlier});
-    }
+function answerMatch(friendID: UserID): void {
+  addAnswer(friendID, true);
+}
+
+/**
+ * The same while the answer is on its way to the server. It has to be confirmed
+ * once the server has taken it. Taken back, it leaves the matches as the server
+ * listed them last, unless something else the user did covers them.
+ */
+function startAnswer(friendID: UserID): {
+  confirm: () => void;
+  takeBack: () => void;
+} {
+  const answer = addAnswer(friendID, false);
+  return {
+    confirm: () => {
+      answer.isCertain = true;
+    },
+    takeBack: () => {
+      answers.delete(answer);
+      refresh();
+    },
+  };
+}
+
+/**
+ * The friends whose match the server still lists though the user is done with
+ * it, and hasn't been told to put away.
+ */
+function getFriendsToDismiss(): UserID[] {
+  return Object.entries(withoutExpired(listed))
+    .filter(
+      ([friendID, match]) =>
+        dismissed.get(friendID) !== match.at &&
+        getAnswersTo(friendID, match).some(({isCertain}) => isCertain),
+    )
+    .map(([friendID]) => friendID);
+}
+
+/**
+ * Note that the server is being told to put this friend's match away. Once is
+ * enough: a list that was on its way may still have it. Returns what forgets
+ * that again, for when the request fails.
+ */
+function noteDismissal(friendID: UserID): () => void {
+  const at = listed[friendID]?.at;
+  if (at === undefined) {
     return () => {};
   }
-  const answer = {at: match.at};
-  answered.set(friendID, answer);
-  const {[friendID]: removed, ...rest} = matches;
-  update(rest);
+  dismissed.set(friendID, at);
   return () => {
-    // Cleared or answered again in the meantime: leave it at that.
-    if (answered.get(friendID) !== answer) {
-      return;
+    if (dismissed.get(friendID) === at) {
+      dismissed.delete(friendID);
     }
-    answered.delete(friendID);
-    update(withoutExpired({...matches, [friendID]: match}));
   };
 }
 
@@ -154,7 +232,8 @@ function markAsked(friendID: UserID): void {
   if (!match) {
     return;
   }
-  update({...matches, [friendID]: {...match, asked_by_me: true}});
+  listed = {...listed, [friendID]: {...match, asked_by_me: true}};
+  refresh();
 }
 
 function subscribe(listener: () => void): () => void {
@@ -168,8 +247,11 @@ export {
   answerMatch,
   asEnded,
   clearMatches,
+  getFriendsToDismiss,
   getMatches,
   markAsked,
+  noteDismissal,
   setMatches,
+  startAnswer,
   subscribe,
 };
