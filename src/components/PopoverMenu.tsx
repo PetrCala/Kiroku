@@ -9,7 +9,6 @@ import CONST from '@src/CONST';
 import type {AnchorPosition} from '@src/styles';
 import type AnchorAlignment from '@src/types/utils/AnchorAlignment';
 import useResponsiveLayout from '@hooks/useResponsiveLayout';
-import * as KirokuIcons from './Icon/KirokuIcons';
 import type {MenuItemProps} from './MenuItem';
 import MenuItem from './MenuItem';
 import PopoverWithMeasuredContent from './PopoverWithMeasuredContent';
@@ -21,9 +20,6 @@ type PopoverMenuItem = MenuItemProps & {
 
   /** A callback triggered when this item is selected */
   onSelected?: () => void;
-
-  /** Sub menu items to be rendered after a menu item is selected */
-  subMenuItems?: PopoverMenuItem[];
 
   /** Determines whether the menu item is disabled or not */
   disabled?: boolean;
@@ -106,9 +102,6 @@ function PopoverMenu({
   const selectedItemIndex = useRef<number | null>(null);
 
   const [currentMenuItems, setCurrentMenuItems] = useState(menuItems);
-  const [enteredSubMenuIndexes, setEnteredSubMenuIndexes] = useState<number[]>(
-    [],
-  );
 
   const [focusedIndex, setFocusedIndex] = useArrowKeyFocusManager({
     initialFocusedIndex: -1,
@@ -117,49 +110,8 @@ function PopoverMenu({
   });
 
   const selectItem = (index: number) => {
-    const selectedItem = currentMenuItems[index];
-    if (selectedItem?.subMenuItems) {
-      setCurrentMenuItems([...selectedItem.subMenuItems]);
-      setEnteredSubMenuIndexes([...enteredSubMenuIndexes, index]);
-    } else {
-      onItemSelected(selectedItem, index);
-      selectedItemIndex.current = index;
-    }
-  };
-
-  const getPreviousSubMenu = () => {
-    let currentItems = menuItems;
-    for (let i = 0; i < enteredSubMenuIndexes.length - 1; i++) {
-      const nextItems = currentItems[enteredSubMenuIndexes[i]].subMenuItems;
-      if (!nextItems) {
-        return currentItems;
-      }
-      currentItems = nextItems;
-    }
-    return currentItems;
-  };
-
-  const renderBackButtonItem = () => {
-    const previousMenuItems = getPreviousSubMenu();
-    const previouslySelectedItem =
-      previousMenuItems[
-        enteredSubMenuIndexes[enteredSubMenuIndexes.length - 1]
-      ];
-
-    return (
-      <MenuItem
-        key={previouslySelectedItem.text}
-        icon={KirokuIcons.ArrowBack}
-        iconFill="gray"
-        title={previouslySelectedItem.text}
-        shouldCheckActionAllowedOnPress={false}
-        description={previouslySelectedItem.description}
-        onPress={() => {
-          setCurrentMenuItems(previousMenuItems);
-          enteredSubMenuIndexes.splice(-1);
-        }}
-      />
-    );
+    onItemSelected(currentMenuItems[index], index);
+    selectedItemIndex.current = index;
   };
 
   useKeyboardShortcut(
@@ -186,7 +138,6 @@ function PopoverMenu({
     if (menuItems.length === 0) {
       return;
     }
-    setEnteredSubMenuIndexes([]);
     setCurrentMenuItems(menuItems);
   }, [menuItems]);
 
@@ -197,7 +148,6 @@ function PopoverMenu({
       anchorAlignment={anchorAlignment}
       onClose={() => {
         setCurrentMenuItems(menuItems);
-        setEnteredSubMenuIndexes([]);
         onClose();
       }}
       isVisible={isVisible}
@@ -217,7 +167,6 @@ function PopoverMenu({
           </Text>
         )}
         {header}
-        {enteredSubMenuIndexes.length > 0 && renderBackButtonItem()}
         {currentMenuItems.map((item, menuIndex) => (
           <MenuItem
             key={item.text}
