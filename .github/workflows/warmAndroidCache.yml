@@ -13,7 +13,8 @@ name: Warm the Android build caches
 on:
   workflow_dispatch:
 
-# One at a time and never cancelled. A run that had to wait finds the caches of the one before it.
+# One at a time and never cancelled. A run that had to wait for
+# one with the same dependencies finds its caches and stops.
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
@@ -54,8 +55,7 @@ jobs:
           distribution: 'oracle'
           java-version: '17'
 
-      # Starts from the previous C++ cache, but from an empty Gradle one, so that what is saved
-      # below holds only what this build used.
+      # Without the older Gradle cache, so that what is saved below holds only what this build used.
       - name: Set up the C++ compile cache
         if: steps.caches.outputs.cache-hit != 'true'
         uses: ./.github/actions/composite/setupAndroidBuildCache
@@ -72,12 +72,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
-      # Entries older than this job can be are ones it didn't use.
-      - name: Drop C++ that is no longer compiled
+      - name: Show what was compiled
         if: steps.caches.outputs.cache-hit != 'true' && env.CCACHE != ''
-        run: |
-          "$CCACHE" --evict-older-than 7200s
-          "$CCACHE" --show-stats
+        run: '"$CCACHE" --show-stats'
 
       - name: Save the C++ compile cache
         if: steps.caches.outputs.cache-hit != 'true' && env.CCACHE != ''
