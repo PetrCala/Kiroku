@@ -31,6 +31,7 @@ jest.mock('@libs/HttpUtils', () => ({
     xhr: (command: string, data: Record<string, unknown>): Promise<unknown> =>
       mockXhr(command, data) as Promise<unknown>,
     cancelPendingRequests: jest.fn(),
+    untilSignOut: (promise: Promise<unknown>) => promise,
   },
 }));
 
