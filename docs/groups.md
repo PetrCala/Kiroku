@@ -90,9 +90,9 @@ One screen, scrolled from the top:
 
 1. **The tile, the name, and the people**: up to five photos in a stack and "7 people". Tapping them opens the members.
 2. **A session that's on**, when there is one: its name, whose it is, who's in it, since when, and **Join**, or **Open** if you're in it.
-3. **Start a session** (yellow) and **Invite** next to it. With a session on, Start becomes the quieter of the two, because joining is the likelier choice.
+3. **Start a session** (yellow) and **Invite** next to it. With a session on, Start becomes the quieter of the two, because joining is the likelier choice. If you're in the session that's shown, its card already has **Open**, so only Invite is left here.
 4. **This month** (§6): you, up to three more people, and "See everyone".
-5. **Sessions**: the same cards as on Home, only those of the members who are your friends, with your own in between. Newest first. Yours that are private aren't here, and none that's older than the oldest one of a friend: this is the crew's list, and Home has your whole history. Until a friend has logged something the list is empty, and says so. A session shown as on (2) isn't repeated here.
+5. **Sessions**: the same cards as on Home, only those of the members who are your friends, newest first. Your own aren't here: the page answers how the others are doing, and Home has your history. A session you shared with a friend shows once, as that friend's card. Until a friend has logged something the list is empty, and says so. A session shown as on (2) isn't repeated here.
 
 When some members aren't your friends, one line says so once: "You're not friends with 2 people here, so you don't see their sessions or their month". It opens the members.
 
@@ -153,7 +153,7 @@ Then, in this order:
 - If the host leaves and somebody else becomes the host, the session is taken off the page. The new host never agreed to show it, and can put it back.
 - Joining from the group's page goes through the join screen shared sessions have. Somebody who isn't friends with the host becomes one there, after the same clear question as today.
 - If you already have a live session of your own, the button says **Bring the crew in** and shares that one. If that session is private, the sheet says: "Your session is private. The crew will still see that it's on." The copy in your calendar stays private.
-- If you're in somebody else's session, the button says **Open your session**.
+- If you're in a session that isn't on this page, somebody else's, the button says **Open your session**.
 - Nobody gets a push without being ticked by a person. The session appearing on the page is silent.
 - When it ends, it's gone from the page. What people logged is in the feed below.
 
