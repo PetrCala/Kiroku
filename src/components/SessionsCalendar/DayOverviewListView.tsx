@@ -12,6 +12,7 @@ import {closeOpenSwipeRow} from '@components/SwipeToRevealRow/openSwipeRow';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useDrinkProfile from '@hooks/useDrinkProfile';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import {dateStringToDate} from '@libs/DataHandling';
@@ -123,6 +124,7 @@ function DayOverviewListView({
   onSwipeBack,
 }: DayOverviewListViewProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const drinkProfile = useDrinkProfile();
   const {openMenu, menu} = useSessionMenu();
   const theme = useTheme();
@@ -141,14 +143,16 @@ function DayOverviewListView({
   const contentContainerStyle = useMemo(
     () =>
       hasSessions
-        ? {
+        ? [
             // Here, and not around the list: a row that's swiped aside leaves
             // at the edge of the screen instead of being cut off short of it.
-            ...styles.ph2,
-            paddingBottom: Math.round(windowHeight * BOTTOM_SPACER_RATIO),
-          }
-        : {flexGrow: 1},
-    [hasSessions, styles.ph2, windowHeight],
+            styles.ph2,
+            StyleUtils.getPaddingBottom(
+              Math.round(windowHeight * BOTTOM_SPACER_RATIO),
+            ),
+          ]
+        : styles.flexGrow1,
+    [StyleUtils, hasSessions, styles.flexGrow1, styles.ph2, windowHeight],
   );
 
   // Flatten the day→sessions map into a single list: each day emits a header
