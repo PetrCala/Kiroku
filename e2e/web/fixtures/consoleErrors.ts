@@ -17,6 +17,9 @@ export const BENIGN_CONSOLE_PATTERNS = [
   // (common in third-party libs not yet updated for React 19). Not actionable
   // in a smoke run.
   'Accessing element.ref was removed in React 19',
+  // pusher-js: the HTTP transport it falls back to while the WebSocket isn't up
+  // (`HTTPRequest.start`) listens for `unload`, which Chrome no longer allows.
+  'Permissions policy violation: unload is not allowed in this document',
 ];
 
 export function isBenign(text: string): boolean {
