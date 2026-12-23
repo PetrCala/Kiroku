@@ -37,7 +37,6 @@ type MenuData = {
   link?: string | (() => Promise<string>);
   iconStyles?: StyleProp<ViewStyle>;
   fallbackIcon?: IconAsset;
-  shouldStackHorizontally?: boolean;
   title?: string;
   shouldShowRightIcon?: boolean;
   iconRight?: IconAsset;
@@ -252,7 +251,6 @@ function SettingsScreen() {
                 })}
                 iconStyles={item.iconStyles}
                 fallbackIcon={item.fallbackIcon}
-                shouldStackHorizontally={item.shouldStackHorizontally}
                 ref={popoverAnchor}
                 hoverAndPressStyle={styles.hoveredComponentBG}
                 shouldBlockSelection={!!item.link}

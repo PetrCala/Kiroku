@@ -2,7 +2,7 @@ import React from 'react';
 import type {StyleProp, TextStyle, ViewStyle} from 'react-native';
 import {View} from 'react-native';
 import type {ValueOf} from 'type-fest';
-import type {MenuItemWithLink} from '@components/MenuItemList';
+import type {MenuItemProps} from '@components/MenuItem';
 import MenuItemList from '@components/MenuItemList';
 import Text from '@components/Text';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -19,7 +19,7 @@ const CARD_LAYOUT = {
 
 type SectionProps = ChildrenProps & {
   /** An array of props that are passed to individual MenuItem components */
-  menuItems?: MenuItemWithLink[];
+  menuItems?: MenuItemProps[];
 
   /** The text to display in the title of the section */
   title: string;
