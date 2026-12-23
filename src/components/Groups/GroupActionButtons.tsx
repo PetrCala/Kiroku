@@ -75,6 +75,9 @@ type GroupActionButtonsProps = {
   /** Whether a session is on: joining it is likelier than starting another */
   hasSessionOn: boolean;
 
+  /** Whether the user is in a session that's on here. Its card opens it */
+  isInSession: boolean;
+
   /** Whether the user is the only one in the group */
   isAlone: boolean;
 };
@@ -82,21 +85,24 @@ type GroupActionButtonsProps = {
 /**
  * What to do on a group's page: start a session, and invite people. One of them
  * is yellow at most: starting, but not while a session is on, and as long as
- * nobody else is here, inviting.
+ * nobody else is here, inviting. Somebody in a session that's on the page has
+ * its card to open it, so for them only inviting is left.
  */
 function GroupActionButtons({
   groupID,
   canInvite,
   isOffline,
   hasSessionOn,
+  isInSession,
   isAlone,
 }: GroupActionButtonsProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const areSessionsEnabled = useGroupSessionsEnabled();
   const isInvitePrimary = isAlone && canInvite;
+  const isStartShown = areSessionsEnabled && !isInSession;
 
-  if (!areSessionsEnabled && !canInvite) {
+  if (!isStartShown && !canInvite) {
     return null;
   }
   return (
@@ -107,7 +113,7 @@ function GroupActionButtons({
         </Text>
       ) : null}
       <View style={[styles.flexRow, styles.gap2]}>
-        {areSessionsEnabled ? (
+        {isStartShown ? (
           <GroupStartButton
             groupID={groupID}
             isOffline={isOffline}
@@ -125,7 +131,7 @@ function GroupActionButtons({
             }
             isDisabled={isOffline}
             // Alone in the row it takes all of it.
-            style={!areSessionsEnabled && styles.flex1}
+            style={!isStartShown && styles.flex1}
             innerStyles={styles.groupPageButton}
             testID="group-invite"
           />
@@ -138,3 +144,4 @@ function GroupActionButtons({
 GroupActionButtons.displayName = 'GroupActionButtons';
 
 export default GroupActionButtons;
+export {GroupStartButton};
