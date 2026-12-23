@@ -76,7 +76,7 @@ Three sections, top to bottom. A section with nothing in it isn't drawn, and nei
 - A request or invite appears under "Waiting for you" and nowhere else. Once it's answered, withdrawn or over, it's gone from the list.
 - A request that was pending before this feature existed has no record (§4.1). It still shows, because the row comes from the pending data. That's why waiting rows show no time.
 - Friend requests are ordered newest first.
-- A row whose person has since been blocked isn't shown. When somebody closes their account, the server takes their rows out of other people's lists.
+- A row whose person has since been blocked isn't shown. The server doesn't take rows back after a block. When somebody closes their account, it takes their rows out of the lists of their friends and of anyone with a request pending. A former friend can keep one, and it says "Someone".
 - **A missing profile never hides a row.** While it's being fetched the row is a placeholder. If it can't be had, the row says "Someone", and an ordinary row that would have opened that profile opens nothing.
 - Offline shows what was loaded last. The buttons follow the rules of the actions behind them: Join only opens the invite screen, so it works. Answering a friend request is sent once the phone is back online, as in the Friends tab. Only declining an invite needs the server, so that button is off.
 - Every opening reads the newest page in the background, and so does pull to refresh. Older pages load as you scroll.
@@ -122,20 +122,22 @@ type NotificationRecord = {
 
 ### 4.2 Reading
 
-`GET /v1/notifications?limit=&before=`, in the shape of `GET /v1/feed`: `limit` 1 to 50 with a default of 20, `before` the opaque `nextCursor` of the previous page.
+`GET /v1/notifications?limit=&before=`, in the shape of `GET /v1/feed`: `limit` 1 to 50 with a default of 20, `before` the opaque `next_cursor` of the previous page. The answer is an update of the Onyx key `notifications`:
 
 ```ts
-type NotificationsResponse = {
-  items: NotificationRecord[];
-  nextCursor: string | null;
+type NotificationsData = {
+  /** By id. A map, so it has no order of its own. */
+  items: Record<string, NotificationRecord>;
+  /** `before` for the next page. Absent or null at the end. */
+  next_cursor?: string | null;
   /** When the list was last opened (ms). Absent means never. */
-  seenAt?: number;
+  seen_at?: number;
 };
 ```
 
-- App open carries the newest page and `seenAt`, so the bell is right at launch without a second request.
+- App open carries the newest page and `seen_at`, so the bell is right at launch without a second request.
 - A new record reaches a running app over the user's own channel, as every other server change does.
-- In the app the list, its `seen_at` and the cursor of the next page (`next_cursor`) are one Onyx value, `notifications`. The newest page replaces it, later pages merge into it, so items and cursor always belong together.
+- The newest page replaces the value, later pages merge into it, so items and cursor always belong together.
 - The number on the bell is counted in the app: records and announcements newer than the last time the list was seen (§4.3).
 - A server without these routes answers 404. The app takes that as an empty list: a bell without a number, and whatever is waiting for an answer.
 
@@ -316,10 +318,10 @@ Made during the build on 2026-12-23, where this document was silent or something
 
 **Different from what this document said before**
 
-| Decision                                                                       | Why                                                                                                                                                                      |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A row never disappears because a profile is missing. It says "Someone" (§3.2). | The bell counted such rows and the list hid them, so it could say 1 over an empty list. The server now removes the rows of closed accounts, so "Someone" should be rare. |
-| "Seen" doesn't wait in the write queue while offline (§4.3).                   | That queue carries logged drinks. An error on "seen" would have held them up.                                                                                            |
+| Decision                                                                       | Why                                                                                                                                                                       |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A row never disappears because a profile is missing. It says "Someone" (§3.2). | The bell counted such rows and the list hid them, so it could say 1 over an empty list. The server now removes most rows of closed accounts, so "Someone" should be rare. |
+| "Seen" doesn't wait in the write queue while offline (§4.3).                   | That queue carries logged drinks. An error on "seen" would have held them up.                                                                                             |
 
 **What people see**
 
@@ -331,6 +333,7 @@ Made during the build on 2026-12-23, where this document was silent or something
 | Every active member of a shared session is told when it's closed for them.                                        | It ended for all of them.                                                                                                              |
 | Offline, every button works except declining an invite.                                                           | Each button does what it does on Home and in the Friends tab.                                                                          |
 | A failed page waits for a tap on Refresh.                                                                         | Asking again by itself sent dozens of requests in a second.                                                                            |
+| Somebody you got a notification from can block you, and the row stays, as "Someone" once their profile is gone.   | It was true when it was sent. Clearing it would mean two more reads and a write with every block.                                      |
 | The supporter badge isn't shown next to names here.                                                               | It isn't in the drawings.                                                                                                              |
 
 **News from Kiroku**
