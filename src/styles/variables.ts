@@ -107,7 +107,6 @@ export default {
   INACTIVE_LABEL_TRANSLATE_Y: getValueUsingPixelRatio(16, 21),
   checkboxLabelActiveOpacity: 0.7,
   checkboxLabelHoverOpacity: 1,
-  avatarChatSpacing: 12,
   borderTopWidth: 1,
   onboardingModalWidth: 500,
   signInContentMinHeight: 800,

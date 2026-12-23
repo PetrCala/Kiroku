@@ -53,9 +53,7 @@ function SessionsCalendarCompactSkeleton() {
         <Skeleton width={78} height={18} radius={3} animate={false} />
         <View style={styles.flex1} />
         {NAV_BUTTONS.map(button => (
-          <View
-            key={`nav-${button}`}
-            style={styles.sessionsCalendarCompactSkeletonNavButton}>
+          <View key={`nav-${button}`} style={styles.periodHeaderNavButtonGap}>
             <Skeleton
               width={variables.periodHeaderNavButtonSize}
               height={variables.periodHeaderNavButtonSize}

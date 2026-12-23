@@ -120,7 +120,7 @@ function GoogleSignIn({
       }}
       accessibilityRole="button"
       accessibilityLabel={translate('common.signInWithGoogle')}>
-      <View style={styles.signInProviderButtonContent}>
+      <View style={[styles.flexRow, styles.alignItemsCenter, styles.gap2]}>
         <Icon src={KirokuIcons.GoogleG} width={16} height={16} />
         <Text
           style={[

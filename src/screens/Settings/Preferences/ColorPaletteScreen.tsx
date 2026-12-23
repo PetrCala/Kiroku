@@ -264,7 +264,7 @@ function ColorPaletteScreen() {
               styles.flex1,
               styles.alignItemsCenter,
               styles.justifyContentCenter,
-              styles.colorPaletteEditButton,
+              styles.ph4,
             ]}>
             <Icon
               src={KirokuIcons.Edit}
@@ -329,7 +329,7 @@ function ColorPaletteScreen() {
         stickyHeaderIndices={[1]}>
         <Section
           title={translate('colorPaletteScreen.title')}
-          titleStyles={styles.generalSectionTitle}
+          titleStyles={styles.textStrong}
           subtitle={translate('colorPaletteScreen.description')}
           subtitleMuted
           isCentralPane>

@@ -55,10 +55,7 @@ function SessionTabs({activeTab, onTabPress}: SessionTabsProps) {
             style={[styles.sessionTab, isActive && styles.sessionTabActive]}
             testID={`session-tab-${tab.key}`}>
             <Text
-              style={[
-                styles.sessionTabText,
-                isActive && styles.sessionTabTextActive,
-              ]}
+              style={[styles.sessionTabText, isActive && styles.textPlainColor]}
               numberOfLines={1}>
               {translate(tab.translationKey)}
             </Text>

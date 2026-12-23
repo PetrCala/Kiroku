@@ -57,7 +57,7 @@ function OwnSessionChoice({
     <View
       role={CONST.ROLE.RADIOGROUP}
       aria-label={translate('sharedSessionJoin.ownSession.label')}
-      style={styles.sessionVisibilityChoices}>
+      style={styles.gap2}>
       {options.map(option => {
         const isChosen = option.mode === value;
         return (
@@ -75,12 +75,10 @@ function OwnSessionChoice({
             testID={`shared-session-own-session-${option.mode}`}>
             <View
               style={[
-                styles.sessionVisibilityChoiceRing,
+                styles.radioButton,
                 isChosen && styles.sessionVisibilityChoiceChosen,
               ]}>
-              {isChosen ? (
-                <View style={styles.sessionVisibilityChoiceDot} />
-              ) : null}
+              {isChosen ? <View style={styles.radioButtonDot} /> : null}
             </View>
             <View style={styles.flex1}>
               <Text style={styles.sessionVisibilityChoiceTitle}>

@@ -161,7 +161,7 @@ function UnitsToColorsScreen() {
       <ScrollView style={[styles.flexGrow1, styles.mnw100]}>
         <Section
           title={translate('unitsToColorsScreen.title')}
-          titleStyles={styles.generalSectionTitle}
+          titleStyles={styles.textStrong}
           subtitle={translate('unitsToColorsScreen.description')}
           subtitleMuted
           isCentralPane

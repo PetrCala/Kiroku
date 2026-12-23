@@ -43,7 +43,7 @@ function ManageAccountScreen({route}: ManageAccountScreenProps) {
             isCentralPane
             subtitleMuted
             childrenStyles={styles.pt3}
-            titleStyles={styles.generalSectionTitle}>
+            titleStyles={styles.textStrong}>
             <MenuItem
               title={translate('manageAccountScreen.deleteAccount.title')}
               icon={KirokuIcons.Delete}

@@ -100,7 +100,9 @@ function PeriodHeader({
             fill={theme.textSupporting}
             width={12}
             height={12}
-            additionalStyles={styles.periodHeaderCaret}
+            // Subtle caret trailing the label, hinting that tapping it opens a picker
+            // or an expanded view. Shown only when the label is pressable.
+            additionalStyles={styles.ml1}
           />
         </PressableWithFeedback>
       ) : (

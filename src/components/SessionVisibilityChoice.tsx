@@ -63,7 +63,7 @@ function SessionVisibilityChoice({
     <View
       role={CONST.ROLE.RADIOGROUP}
       aria-label={accessibilityLabel}
-      style={[styles.sessionVisibilityChoices, style]}>
+      style={[styles.gap2, style]}>
       {OPTIONS.map(option => {
         const isChosen = option.value === value;
         const title = translate(option.title);
@@ -82,12 +82,10 @@ function SessionVisibilityChoice({
             testID={`session-visibility-choice-${option.value}`}>
             <View
               style={[
-                styles.sessionVisibilityChoiceRing,
+                styles.radioButton,
                 isChosen && styles.sessionVisibilityChoiceChosen,
               ]}>
-              {isChosen ? (
-                <View style={styles.sessionVisibilityChoiceDot} />
-              ) : null}
+              {isChosen ? <View style={styles.radioButtonDot} /> : null}
             </View>
             <View style={styles.flex1}>
               <Text style={styles.sessionVisibilityChoiceTitle}>{title}</Text>

@@ -55,7 +55,7 @@ function ScalePiece({
 
   return (
     <View style={styles.sessionNumberPiece(edge)} testID={testID}>
-      <View style={styles.sessionNumberPieceClip}>
+      <View style={[styles.flex1, styles.overflowHidden]}>
         <View
           style={styles.sessionNumberPieceFill(color, leftRadius, rightRadius)}
           testID={fillTestID}
@@ -157,7 +157,7 @@ function SessionNumberBlock({
           testID="session-number-units">
           {units}
         </Text>
-        <View style={styles.sessionNumberLabels}>
+        <View style={[styles.flexShrink0, styles.ml2]}>
           <Text style={supportingTextStyle} numberOfLines={1}>
             {translate('sessionNumbers.units', {unitCount: units})}
           </Text>

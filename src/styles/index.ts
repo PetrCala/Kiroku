@@ -127,10 +127,6 @@ const staticStyles = (theme: ThemeColors) =>
       marginRight: 8,
     },
 
-    colorPaletteEditButton: {
-      paddingHorizontal: 16,
-    },
-
     paletteBandChip: {
       width: 44,
       height: 44,
@@ -139,10 +135,6 @@ const staticStyles = (theme: ThemeColors) =>
 
     paletteBandChipSelected: {
       borderWidth: 3,
-    },
-
-    paletteWeekPreviewSurface: {
-      backgroundColor: theme.appBG,
     },
 
     paletteWeekPreviewCard: {
@@ -168,10 +160,6 @@ const staticStyles = (theme: ThemeColors) =>
       shadowRadius: 2,
       shadowOffset: {width: 0, height: 1},
       elevation: 2,
-    },
-
-    generalSectionTitle: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
     },
 
     plainSectionTitle: {
@@ -595,12 +583,6 @@ const staticStyles = (theme: ThemeColors) =>
       textAlign: 'center',
     },
 
-    avatar: {
-      height: variables.avatarSizeNormal,
-      width: variables.avatarSizeNormal,
-      borderRadius: variables.avatarSizeNormal / 2,
-    },
-
     avatarSmall: {
       height: variables.avatarSizeSmall,
       width: variables.avatarSizeSmall,
@@ -635,22 +617,6 @@ const staticStyles = (theme: ThemeColors) =>
       height: variables.avatarSizeXLarge,
       width: variables.avatarSizeXLarge,
       borderRadius: variables.avatarSizeXLarge / 2,
-    },
-
-    avatarMargin: {
-      marginRight: variables.avatarChatSpacing,
-    },
-
-    avatarMarginChat: {
-      marginRight: variables.avatarChatSpacing - 12,
-    },
-
-    avatarMarginSmall: {
-      marginRight: variables.avatarChatSpacing - 4,
-    },
-
-    avatarMarginSmaller: {
-      marginRight: variables.avatarChatSpacing - 4,
     },
 
     flipUpsideDown: {
@@ -900,12 +866,6 @@ const staticStyles = (theme: ThemeColors) =>
       minHeight: variables.componentSizeNormal,
     },
 
-    menuItemRowFlex: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-
     noBorderRadius: {
       borderRadius: 0,
     },
@@ -998,11 +958,6 @@ const staticStyles = (theme: ThemeColors) =>
       minHeight: variables.sessionSummaryUnitsLineHeight,
     },
 
-    sessionNumberLabels: {
-      flexShrink: 0,
-      marginLeft: 8,
-    },
-
     sessionNumberDrinks: {
       flex: 1,
       flexDirection: 'row',
@@ -1024,11 +979,6 @@ const staticStyles = (theme: ThemeColors) =>
     sessionNumberScale: {
       flexDirection: 'row',
       height: SESSION_SCALE_HEIGHT,
-    },
-
-    sessionNumberPieceClip: {
-      flex: 1,
-      overflow: 'hidden',
     },
 
     // One session in the Home feed (docs/session-feed.md, 8.3). Everything is
@@ -1066,13 +1016,6 @@ const staticStyles = (theme: ThemeColors) =>
       height: 44,
       alignItems: 'center',
       justifyContent: 'center',
-    },
-
-    // The name with "Live" or "Only you" beside it. Only the name gives way.
-    sessionFeedNameRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
     },
 
     sessionFeedPrivate: {
@@ -1133,11 +1076,6 @@ const staticStyles = (theme: ThemeColors) =>
       paddingTop: 52,
     },
 
-    // Closer than on a plain card, where the number has only text above it.
-    sessionFeedPhotoScale: {
-      marginTop: 6,
-    },
-
     // Between the line under the calendar and the first card.
     sessionFeedGap: {
       height: 16,
@@ -1185,17 +1123,8 @@ const staticStyles = (theme: ThemeColors) =>
       paddingBottom: 8,
     },
 
-    sessionMenuHeader: {
-      paddingHorizontal: 20,
-      paddingBottom: 12,
-    },
-
     // The two answers to "who sees your new sessions?" (docs/session-feed.md,
     // 8.10): the one-time screen before the feed and Settings > Privacy.
-    sessionVisibilityChoices: {
-      gap: 8,
-    },
-
     sessionVisibilityChoice: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1209,26 +1138,9 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.cardBG,
     },
 
-    sessionVisibilityChoiceRing: {
-      width: 20,
-      height: 20,
-      borderRadius: 10,
-      borderWidth: 2,
-      borderColor: theme.border,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-
     // The outline of the chosen answer and its ring.
     sessionVisibilityChoiceChosen: {
       borderColor: theme.text,
-    },
-
-    sessionVisibilityChoiceDot: {
-      width: 10,
-      height: 10,
-      borderRadius: 5,
-      backgroundColor: theme.appColor,
     },
 
     sessionVisibilityChoiceTitle: {
@@ -1270,22 +1182,10 @@ const staticStyles = (theme: ThemeColors) =>
       transformOrigin: 'top center',
     },
 
-    feedIntroBody: {
-      paddingTop: 20,
-      paddingHorizontal: 20,
-      paddingBottom: 8,
-    },
-
     feedIntroText: {
       color: theme.textSupporting,
       fontSize: variables.fontSizeNormal,
       lineHeight: variables.lineHeightXLarge,
-    },
-
-    feedIntroFooter: {
-      paddingTop: 16,
-      paddingHorizontal: 20,
-      gap: 12,
     },
 
     // The header pads its right-hand group for buttons narrower than these.
@@ -1379,11 +1279,6 @@ const staticStyles = (theme: ThemeColors) =>
       gap: 6,
     },
 
-    sessionPeopleAvatars: {
-      flexDirection: 'row',
-      alignItems: 'center',
-    },
-
     sessionPeopleAvatar: {
       height: variables.avatarSizeSmaller,
       width: variables.avatarSizeSmaller,
@@ -1449,10 +1344,6 @@ const staticStyles = (theme: ThemeColors) =>
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       fontSize: variables.fontSizeNormal,
       color: theme.textSupporting,
-    },
-
-    sessionTabTextActive: {
-      color: theme.text,
     },
 
     // A tab's content while the other tab shows. It stays mounted, and its
@@ -1572,7 +1463,7 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.cardBG,
     },
 
-    servingStepperLabel: {
+    microCapsLabel: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       fontSize: variables.fontSizeSmall,
       lineHeight: 14,
@@ -1709,15 +1600,6 @@ const staticStyles = (theme: ThemeColors) =>
       paddingRight: 6,
     },
 
-    sessionDrinkStripLabel: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
-      fontSize: variables.fontSizeSmall,
-      lineHeight: 14,
-      letterSpacing: 0.8,
-      textTransform: 'uppercase',
-      color: theme.textSupporting,
-    },
-
     sessionDrinkStripDoor: {
       height: 40,
       flexDirection: 'row',
@@ -1796,10 +1678,6 @@ const staticStyles = (theme: ThemeColors) =>
 
     // A row that is removed by swiping it left: the strip it uncovers, the
     // part that slides, and the wash that marks a row as just added.
-    swipeRow: {
-      overflow: 'hidden',
-    },
-
     swipeRowStrip: {
       position: 'absolute',
       top: 0,
@@ -2107,14 +1985,6 @@ const staticStyles = (theme: ThemeColors) =>
       minHeight: 48,
     },
 
-    // The calendar library wraps the custom header in its own row; grow to
-    // fill it and inset by 4 so the label sits flush with the first tile
-    // column and the last nav button with the last.
-    sessionsCalendarHeader: {
-      flex: 1,
-      paddingHorizontal: 4,
-    },
-
     periodHeaderLabelText: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       color: theme.text,
@@ -2127,12 +1997,6 @@ const staticStyles = (theme: ThemeColors) =>
       paddingRight: 8,
       paddingVertical: 4,
       alignItems: 'center',
-    },
-
-    // Subtle caret trailing the label, hinting that tapping it opens a picker
-    // or an expanded view. Shown only when the label is pressable.
-    periodHeaderCaret: {
-      marginLeft: 4,
     },
 
     // Fixed-size slot for the revert / jump control or a spinner, so the nav
@@ -2199,21 +2063,12 @@ const staticStyles = (theme: ThemeColors) =>
       justifyContent: 'center',
     },
 
-    sessionsCalendarWeekCellBlank: {
-      flex: 1,
-    },
-
     sessionsCalendarDayNamesRow: {
       flexDirection: 'row',
       paddingVertical: 8,
       borderBottomWidth: 1,
       borderColor: theme.border,
       backgroundColor: theme.appBG,
-    },
-
-    sessionsCalendarDayNameCell: {
-      flex: 1,
-      alignItems: 'center',
     },
 
     sessionsCalendarDayNameText: {
@@ -2236,10 +2091,6 @@ const staticStyles = (theme: ThemeColors) =>
       marginTop: 6,
       paddingHorizontal: 4,
       minHeight: 48,
-    },
-
-    sessionsCalendarCompactSkeletonNavButton: {
-      marginLeft: 6,
     },
 
     sessionsCalendarCompactSkeletonDayNamesRow: {
@@ -2480,12 +2331,6 @@ const staticStyles = (theme: ThemeColors) =>
       alignItems: 'center',
     },
 
-    signInProviderButtonContent: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-    },
-
     signInProviderButtonLabel: {
       fontSize: 17,
       fontWeight: '600',
@@ -2567,13 +2412,6 @@ const staticStyles = (theme: ThemeColors) =>
     sidebarLinkTextBold: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       color: theme.heading,
-    },
-
-    sidebarLinkActiveText: {
-      color: theme.textSupporting,
-      fontSize: variables.fontSizeNormal,
-      textDecorationLine: 'none',
-      overflow: 'hidden',
     },
 
     splashScreenHider: {
@@ -3006,7 +2844,7 @@ const staticStyles = (theme: ThemeColors) =>
       borderColor: theme.success,
     },
 
-    supporterPlanRadioOuter: {
+    radioButton: {
       width: variables.iconSizeNormal,
       height: variables.iconSizeNormal,
       borderRadius: variables.iconSizeNormal / 2,
@@ -3016,11 +2854,11 @@ const staticStyles = (theme: ThemeColors) =>
       justifyContent: 'center',
     },
 
-    supporterPlanRadioOuterSelected: {
+    radioButtonSelected: {
       borderColor: theme.success,
     },
 
-    supporterPlanRadioInner: {
+    radioButtonDot: {
       width: variables.iconSizeNormal / 2,
       height: variables.iconSizeNormal / 2,
       borderRadius: variables.iconSizeNormal / 4,
@@ -3028,12 +2866,8 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     // "Best value" and hero tags reuse the shared <Badge> component; these only
-    // adjust its defaults — reset the built-in left margin, fix on-brand text
-    // contrast, and anchor the floating best-value tag to the plan card.
-    supporterBadgePill: {
-      marginLeft: 0,
-    },
-
+    // adjust its defaults: fix on-brand text contrast, and anchor the floating
+    // best-value tag to the plan card.
     supporterBadgePillText: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       color: theme.textOnBrand,
@@ -3055,7 +2889,7 @@ const staticStyles = (theme: ThemeColors) =>
       paddingVertical: 6,
     },
 
-    supporterCtaText: {
+    textOnBrand: {
       color: theme.textOnBrand,
     },
 
@@ -3114,13 +2948,6 @@ const staticStyles = (theme: ThemeColors) =>
       lineHeight: variables.fontSizeNormalHeight,
     },
 
-    tipJarReceiptNote: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE,
-      color: theme.textSupporting,
-      fontSize: variables.fontSizeLabel,
-      lineHeight: variables.lineHeightLarge,
-    },
-
     tipJarTierRow: {
       flexDirection: 'row',
       gap: 10,
@@ -3165,10 +2992,6 @@ const staticStyles = (theme: ThemeColors) =>
       marginTop: 12,
     },
 
-    tipJarTierNameSelected: {
-      color: theme.text,
-    },
-
     tipJarTierPrice: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       color: theme.text,
@@ -3194,10 +3017,6 @@ const staticStyles = (theme: ThemeColors) =>
       fontSize: variables.fontSizeExtraSmall,
       letterSpacing: 0.4,
       textTransform: 'uppercase',
-    },
-
-    tipJarCtaText: {
-      color: theme.textOnBrand,
     },
 
     tipJarFinePrint: {

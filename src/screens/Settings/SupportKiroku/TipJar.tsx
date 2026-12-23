@@ -88,10 +88,7 @@ function TipJarTier({
       </View>
       <Text
         numberOfLines={2}
-        style={[
-          styles.tipJarTierName,
-          isSelected && styles.tipJarTierNameSelected,
-        ]}>
+        style={[styles.tipJarTierName, isSelected && styles.textPlainColor]}>
         {label}
       </Text>
       <Text
@@ -189,7 +186,7 @@ function TipJar() {
               count: tipJar.tipsGiven,
             })}
           </Text>
-          <Text style={styles.tipJarReceiptNote}>
+          <Text style={styles.tipJarFinePrint}>
             {translate('supporter.tipJar.receiptNote')}
           </Text>
         </View>
@@ -263,7 +260,7 @@ function TipJar() {
             isLoading={!!tipJar.pendingId}
             isDisabled={!!tipJar.pendingId}
             text={getCtaLabel(selectedProduct)}
-            textStyles={styles.tipJarCtaText}
+            textStyles={styles.textOnBrand}
             onPress={() => tipJar.tip(selectedProduct.id)}
           />
         </View>

@@ -219,11 +219,11 @@ function SupportKirokuScreen() {
         ]}>
         <View
           style={[
-            styles.supporterPlanRadioOuter,
-            isSelected && styles.supporterPlanRadioOuterSelected,
+            styles.radioButton,
+            isSelected && styles.radioButtonSelected,
             styles.mr3,
           ]}>
-          {isSelected ? <View style={styles.supporterPlanRadioInner} /> : null}
+          {isSelected ? <View style={styles.radioButtonDot} /> : null}
         </View>
         <View style={styles.flex1}>
           <Text style={styles.textStrong}>{title}</Text>
@@ -238,7 +238,7 @@ function SupportKirokuScreen() {
               success
               text={translate('supporter.paywallScreen.bestValue')}
               textStyles={styles.supporterBadgePillText}
-              badgeStyles={styles.supporterBadgePill}
+              badgeStyles={styles.ml0}
             />
           </View>
         ) : null}
@@ -308,7 +308,7 @@ function SupportKirokuScreen() {
               success
               text={translate('supporter.paywallScreen.heroPill')}
               textStyles={styles.supporterBadgePillText}
-              badgeStyles={styles.supporterBadgePill}
+              badgeStyles={styles.ml0}
             />
           </View>
         </View>
@@ -360,7 +360,7 @@ function SupportKirokuScreen() {
             text={translate('supporter.paywallScreen.startSupportingCta', {
               price: ctaPrice,
             })}
-            textStyles={styles.supporterCtaText}
+            textStyles={styles.textOnBrand}
             onPress={() => handlePurchase(plans, selectedPlan.pkg)}
           />
         </View>

@@ -279,7 +279,10 @@ function SessionsCalendarView({
           canGoPrevious={canGoToPreviousMonth}
           canGoNext={canGoToNextMonth}
           hideNavButtons={hideArrows}
-          style={styles.sessionsCalendarHeader}
+          // The calendar library wraps the custom header in its own row; grow to
+          // fill it and inset by 4 so the label sits flush with the first tile
+          // column and the last nav button with the last.
+          style={[styles.flex1, styles.ph1]}
         />
       );
     },
@@ -298,7 +301,8 @@ function SessionsCalendarView({
       canGoToNextMonth,
       goToPreviousMonth,
       goToNextMonth,
-      styles.sessionsCalendarHeader,
+      styles.flex1,
+      styles.ph1,
       styles.periodHeaderRevert,
       theme.spinner,
       theme.textReversed,

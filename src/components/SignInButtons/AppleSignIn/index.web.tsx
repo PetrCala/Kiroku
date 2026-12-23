@@ -210,7 +210,7 @@ function AppleSignIn({
       }}
       accessibilityRole="button"
       accessibilityLabel={translate('common.signInWithApple')}>
-      <View style={styles.signInProviderButtonContent}>
+      <View style={[styles.flexRow, styles.alignItemsCenter, styles.gap2]}>
         <Icon
           src={KirokuIcons.AppleLogo}
           width={18}

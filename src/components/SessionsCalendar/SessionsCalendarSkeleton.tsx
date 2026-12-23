@@ -35,7 +35,9 @@ function SessionsCalendarSkeleton() {
       testID="SessionsCalendarSkeleton">
       <View style={styles.sessionsCalendarDayNamesRow}>
         {DAY_COLUMNS.map(col => (
-          <View key={`dn-${col}`} style={styles.sessionsCalendarDayNameCell}>
+          <View
+            key={`dn-${col}`}
+            style={[styles.flex1, styles.alignItemsCenter]}>
             <Skeleton width={18} height={10} radius={3} animate={false} />
           </View>
         ))}

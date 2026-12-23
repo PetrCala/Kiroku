@@ -70,7 +70,7 @@ function AdminScreen({route}: AdminScreenProps) {
       return (
         <Section
           title={translate(menuItemsData.sectionTranslationKey)}
-          titleStyles={styles.generalSectionTitle}
+          titleStyles={styles.textStrong}
           subtitle={menuItemsData.subtitle}
           subtitleMuted
           isCentralPane
@@ -99,7 +99,7 @@ function AdminScreen({route}: AdminScreenProps) {
     },
     [
       singleExecution,
-      styles.generalSectionTitle,
+      styles.textStrong,
       styles.plainSectionTitle,
       styles.sectionMenuItemTopDescription,
       styles.pt3,

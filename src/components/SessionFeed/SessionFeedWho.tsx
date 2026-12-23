@@ -43,7 +43,9 @@ function SessionFeedWho({
     <View style={styles.sessionFeedWho}>
       <ProfileImage photoUrl={photoUrl} style={styles.avatarNormal} />
       <View style={styles.flex1}>
-        <View style={styles.sessionFeedNameRow}>
+        <View
+          // The name with "Live" or "Only you" beside it. Only the name gives way.
+          style={[styles.flexRow, styles.alignItemsCenter, styles.gap2]}>
           <Text
             style={[styles.textNormal, styles.textStrong, styles.flexShrink1]}
             numberOfLines={1}
