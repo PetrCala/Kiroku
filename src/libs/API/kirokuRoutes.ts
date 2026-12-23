@@ -498,8 +498,8 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
  * knows about. Always combine with `ApiUtils.getKirokuApiRoot()` for the root.
  *
  * Unlike public routes (which now live in `KIROKU_ROUTES` with
- * `requiresAuth: false`), the entry below genuinely cannot be dispatched through
- * the pipeline at all.
+ * `requiresAuth: false`), the entries below cannot or must not go through the
+ * pipeline; each says why.
  */
 const KIROKU_DIRECT_PATHS = {
   /**
@@ -519,6 +519,14 @@ const KIROKU_DIRECT_PATHS = {
    * pipeline.
    */
   HEALTHZ: '/v1/healthz',
+
+  /**
+   * Product events (docs/experiments.md §3.3). Sent beside the pipeline so that
+   * a stuck event never waits in front of a drink, and its refusal neither signs
+   * the user out nor raises an alert. Authenticated: the fetch attaches the ID
+   * token itself. See `ProductEvents/sendEvents`.
+   */
+  EVENTS: '/v1/events',
 } as const;
 
 /** Returns the kiroku-api route for a command, or undefined for an unknown one. */

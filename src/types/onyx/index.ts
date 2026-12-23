@@ -125,6 +125,7 @@ import type {
 } from './SessionFeed';
 import type SessionsPage from './SessionsPage';
 import type UserStatus from './UserStatus';
+import type WaitingProductEvents from './WaitingProductEvents';
 import type {UserStatusList} from './UserStatus';
 
 export type {
@@ -247,4 +248,5 @@ export type {
   SessionsPage,
   UserStatus,
   UserStatusList,
+  WaitingProductEvents,
 };
