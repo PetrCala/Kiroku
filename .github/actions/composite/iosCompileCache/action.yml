@@ -3,8 +3,11 @@ description: Route Xcode's C, C++ and Objective-C compiles through ccache, on wh
 
 # Most of an iOS build is compiling pods, and nearly every commit compiles the same ones. ccache
 # hands back an object file only when the compiler, its arguments, the source and every header the
-# source read are the same, by content. So an old cache costs some compiling and can't put an
-# outdated object into the app. A damaged entry counts as a miss. Swift isn't cached.
+# source read are the same, by content. A damaged entry counts as a miss. Swift isn't cached.
+#
+# It can't notice a header that wasn't there before, though: a file that asks for an optional one
+# (`__has_include`) keeps its old object after the header arrives. So a cache is only used for
+# exactly the pods it was made from, and a new one starts from nothing. Don't add `restore-keys`.
 #
 # Run it after setupNode: the compiler wrapper is React Native's own. If anything in here fails,
 # GYM_XCARGS stays unset and Xcode compiles as if this action didn't exist.
@@ -49,8 +52,7 @@ runs:
       uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
       with:
         path: ~/Library/Caches/ccache
-        key: ${{ steps.key.outputs.PREFIX }}${{ hashFiles('ios/Podfile.lock', 'patches/**') }}
-        restore-keys: ${{ steps.key.outputs.PREFIX }}
+        key: ${{ steps.key.outputs.PREFIX }}${{ hashFiles('ios/Podfile', 'ios/Podfile.lock', 'patches/**') }}
         lookup-only: ${{ inputs.lookup-only == 'true' }}
 
     - name: Set up ccache
