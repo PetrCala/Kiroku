@@ -109,7 +109,7 @@ jobs:
           path: |
             ios/Pods
             ios/build/generated
-          key: ${{ runner.os }}-pods-cache-${{ hashFiles('ios/Podfile.lock', 'firebase.json', 'package-lock.json') }}
+          key: ${{ runner.os }}-pods-cache-${{ hashFiles('ios/Podfile.lock', 'firebase.json', 'normalized-package-lock.json') }}
           restore-keys: ${{ runner.os }}-pods-cache-
 
       - name: Compare Podfile.lock and Manifest.lock
@@ -129,9 +129,8 @@ jobs:
           # attempt and killed the run seven minutes in, before a single
           # screenshot. A minute between attempts outlasts the limit.
           #
-          # This bites on the first run of a new branch. The Pods cache key is
-          # branch-scoped, so a branch that has never run installs cold even
-          # though every earlier run restored the cache and skipped this step.
+          # This bites when no cache for these lockfiles exists on `master` or on
+          # this branch. A run can't read what another branch saved.
           retry_wait_seconds: 60
           command: cd ios && bundle exec pod install
 
@@ -347,7 +346,7 @@ jobs:
           path: |
             ios/Pods
             ios/build/generated
-          key: ${{ runner.os }}-pods-cache-${{ hashFiles('ios/Podfile.lock', 'firebase.json', 'package-lock.json') }}
+          key: ${{ runner.os }}-pods-cache-${{ hashFiles('ios/Podfile.lock', 'firebase.json', 'normalized-package-lock.json') }}
           restore-keys: ${{ runner.os }}-pods-cache-
 
       - name: Compare Podfile.lock and Manifest.lock
@@ -367,9 +366,8 @@ jobs:
           # attempt and killed the run seven minutes in, before a single
           # screenshot. A minute between attempts outlasts the limit.
           #
-          # This bites on the first run of a new branch. The Pods cache key is
-          # branch-scoped, so a branch that has never run installs cold even
-          # though every earlier run restored the cache and skipped this step.
+          # This bites when no cache for these lockfiles exists on `master` or on
+          # this branch. A run can't read what another branch saved.
           retry_wait_seconds: 60
           command: cd ios && bundle exec pod install
 
