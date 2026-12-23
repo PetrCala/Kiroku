@@ -15,6 +15,10 @@ jest.mock('@hooks/useFeatureFlag', () => ({
   __esModule: true,
   default: (flag: string) => flag === 'FIRST_RUN_SETUP' && mockIsEnabled,
 }));
+jest.mock('@hooks/useExperimentExposure', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
 
 let mockIsLive = false;
 let mockIsLeaving = false;
