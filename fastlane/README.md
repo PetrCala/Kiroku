@@ -108,6 +108,14 @@ Generate a local iOS production build
 
 Build app for testing
 
+### ios seed_compile_cache
+
+```sh
+[bundle exec] fastlane ios seed_compile_cache
+```
+
+Compile the ad hoc app unsigned, only to fill the compile cache (seedIosCompileCache.yml)
+
 ### ios build_beta
 
 ```sh

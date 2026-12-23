@@ -291,6 +291,12 @@ jobs:
           # flaky "Unable to connect to simulator." retry rationale as iOS above.
           command: xcodebuild -downloadPlatform watchOS
 
+      # Restore only. seedIosCompileCache.yml saves it on the default branch.
+      - name: Set up the compile cache
+        uses: ./.github/actions/composite/iosCompileCache
+        with:
+          flavor: adhoc
+
       - name: Run Fastlane
         run: bundle exec fastlane ios build_internal
         env:
