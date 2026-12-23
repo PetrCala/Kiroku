@@ -35,9 +35,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  # Not on `master`: the version bump that follows most merges would cancel the
-  # run that saves the cache.
+  # A version bump on `master` gets a group of its own. It builds nothing (see
+  # the job), but GitHub keeps only the newest waiting run of a group, so it
+  # would push out a merge that still has to save its cache.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'push' && github.actor == 'KirokuAdmin' && '-version-bump' || '' }}
+  # Not on `master`, where the next merge would cancel the run that saves the
+  # cache.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
