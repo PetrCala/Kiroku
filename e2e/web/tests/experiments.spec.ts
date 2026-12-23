@@ -376,7 +376,12 @@ test.describe('product events', () => {
   }) => {
     test.setTimeout(SESSION_TEST_TIMEOUT_MS);
     const unanswered: Route[] = [];
+    let isOver = false;
     const batches = await answerEvents(page, async route => {
+      if (isOver) {
+        await route.abort();
+        return;
+      }
       unanswered.push(route);
     });
     try {
@@ -394,7 +399,9 @@ test.describe('product events', () => {
       await expect(session.detailDrinkRows()).toHaveCount(1);
       expectClosedShape(batches);
     } finally {
-      // The cleanup waits for every request a route still holds.
+      // The cleanup waits for every request a route still holds, and it leaves
+      // the page first, on which the app sends what it has once more.
+      isOver = true;
       await Promise.all(
         unanswered.map(route => route.abort().catch(() => undefined)),
       );
