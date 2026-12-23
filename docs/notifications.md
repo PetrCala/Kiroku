@@ -57,6 +57,7 @@ Later kinds are in §7.
 
 - It shows on Home only.
 - The number is how many notifications arrived since the list was last opened. Nothing new means no number, just the bell.
+- It counts what the app holds. That's the newest 20 when the app opens, plus whatever arrives while it runs. Somebody with 35 new ones sees 20, and the rest turn up under "New" as they scroll.
 - A pending request you've already seen doesn't count again. It stays in the list until it's answered (§3.2).
 - The number and the list follow the same rules, so the bell never counts a row the list doesn't show: nothing from a blocked person, of a type this version doesn't know, behind a flag that's off, past its end date or meant for a newer version.
 - Tapping the bell opens the list. That's the moment the number clears.
@@ -80,7 +81,8 @@ Three sections, top to bottom. A section with nothing in it isn't drawn, and nei
 - Offline shows what was loaded last. The buttons follow the rules of the actions behind them: Join only opens the invite screen, so it works. Answering a friend request is sent once the phone is back online, as in the Friends tab. Only declining an invite needs the server, so that button is off.
 - Every opening reads the newest page in the background, and so does pull to refresh. Older pages load as you scroll.
 - **A page that fails stops there.** Scrolling doesn't ask again by itself. The end of the list shows a Refresh button. If the very first read fails and there's nothing else to show, the whole screen says so, with the same button.
-- Back from anything a row opened returns to the list.
+- Back from a profile, an invite or a session that a row opened returns to the list. News that links to one of the tabs closes the list and goes there.
+- Reading the newest page again drops older pages that were loaded before, and they load again as you scroll.
 
 ---
 
@@ -226,7 +228,7 @@ Home's header keeps its 72 height, its line underneath, and the photo and name o
 - A wider number grows to the left, over the bell, and stays on screen.
 - **`CountBadge` changes.** It drew its digits in `theme.textLight`, which is hard to read on yellow. The picked look uses `theme.textOnBrand`, the Join button's dark text. The Friends tab's count changes with it. (**Proposal**: it's in every drawing, but he wasn't asked.)
 - **Yellow, not red.** Red already means "live" on the start button and the live card.
-- "99+" covers most of the bell. Counts that high are unlikely. A lower cap such as "9+" would avoid it. (**Proposal**: keep `CountBadge`'s 99.)
+- "99+" covers most of the bell. Counts that high are unlikely: the app starts from 20 at most (§3.1). A lower cap such as "9+" would avoid it. (**Proposal**: keep `CountBadge`'s 99.)
 
 ### 6.2 The list screen
 
@@ -321,15 +323,15 @@ Made during the build on 2026-12-23, where this document was silent or something
 
 **What people see**
 
-| Decision                                                                                                    | Why                                                                               |
-| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `CountBadge` has dark digits everywhere, so the Friends tab's count changes too, with the flag off as well. | One badge, one look, and dark on yellow is easier to read. It's in every drawing. |
-| The count stops at "99+".                                                                                   | It's what the badge does already, and nobody should get near it.                  |
-| The same thing twice is one row, back at the top and new again.                                             | Two rows about one session or one person say nothing more.                        |
-| Every active member of a shared session is told when it's closed for them.                                  | It ended for all of them.                                                         |
-| Offline, every button works except declining an invite.                                                     | Each button does what it does on Home and in the Friends tab.                     |
-| A failed page waits for a tap on Refresh.                                                                   | Asking again by itself sent dozens of requests in a second.                       |
-| The supporter badge isn't shown next to names here.                                                         | It isn't in the drawings.                                                         |
+| Decision                                                                                                          | Why                                                                                                                                    |
+| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `CountBadge` has dark digits everywhere, so the Friends tab's count changes too, with the flag off as well.       | One badge, one look, and dark on yellow is easier to read. It's in every drawing.                                                      |
+| The number counts the newest 20 at most when the app opens, and more only as they arrive. "99+" stays as the cap. | An exact number would need a count from the server on every opening. The difference shows only to somebody with more than 20 new ones. |
+| The same thing twice is one row, back at the top and new again.                                                   | Two rows about one session or one person say nothing more.                                                                             |
+| Every active member of a shared session is told when it's closed for them.                                        | It ended for all of them.                                                                                                              |
+| Offline, every button works except declining an invite.                                                           | Each button does what it does on Home and in the Friends tab.                                                                          |
+| A failed page waits for a tap on Refresh.                                                                         | Asking again by itself sent dozens of requests in a second.                                                                            |
+| The supporter badge isn't shown next to names here.                                                               | It isn't in the drawings.                                                                                                              |
 
 **News from Kiroku**
 
