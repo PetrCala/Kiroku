@@ -16,23 +16,35 @@ runs:
     #
     # Fetched here in about a second. actions/setup-node takes 4 to 6 for a version the runner
     # image doesn't carry, mostly to copy it into a tool cache that nothing reads again, so it's
-    # only the fallback.
+    # only the fallback for when nodejs.org can't be reached. A download that doesn't match its
+    # published checksum fails the job: this Node also builds the site we deploy.
     - name: Install the pinned Node
       id: node
       if: inputs.node == 'true'
-      continue-on-error: true
       shell: bash
       run: |
-        set -o pipefail
+        set -euo pipefail
         version="$(tr -d 'v[:space:]' < .nvmrc)"
+        url="https://nodejs.org/dist/v$version"
+        file="node-v$version-linux-x64.tar.xz"
         dir="$RUNNER_TEMP/node-$version"
         mkdir -p "$dir"
-        curl -fsSL --retry 3 --max-time 60 "https://nodejs.org/dist/v$version/node-v$version-linux-x64.tar.xz" |
-          tar -xJ --strip-components=1 -C "$dir"
-        [[ "$("$dir/bin/node" --version)" == "v$version" ]]
+        cd "$dir"
+        if ! curl -fsSL --fail-early --retry 3 --max-time 60 -o "$file" "$url/$file" -o SHASUMS256.txt "$url/SHASUMS256.txt"; then
+          echo "::warning::Couldn't download Node $version from nodejs.org, so actions/setup-node installs it."
+          echo "FALLBACK=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        if ! grep -F "  $file" SHASUMS256.txt | sha256sum --check --strict; then
+          echo "::error::$url/$file doesn't match its checksum in SHASUMS256.txt."
+          exit 1
+        fi
+        tar -xJf "$file" --strip-components=1
+        rm "$file"
+        [[ "$(bin/node --version)" == "v$version" ]]
         echo "$dir/bin" >> "$GITHUB_PATH"
 
-    - if: inputs.node == 'true' && steps.node.outcome != 'success'
+    - if: inputs.node == 'true' && steps.node.outputs.FALLBACK == 'true'
       uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
       with:
         node-version-file: '.nvmrc'
