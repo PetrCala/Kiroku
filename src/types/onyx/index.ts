@@ -66,6 +66,8 @@ import type PendingFriendInvite from './PendingFriendInvite';
 import type Locale from './Locale';
 import type Modal from './Modal';
 import type Network from './Network';
+import type NearbyMatches from './NearbyMatches';
+import type {NearbyMatch, NearbyMatchAction} from './NearbyMatches';
 import type NicknameToId from './NicknameToId';
 import type PendingOAuthCredential from './PendingOAuthCredential';
 import type {Nickname, NicknameKey, NicknameToIdList} from './NicknameToId';
@@ -204,6 +206,9 @@ export type {
   Network,
   Nickname,
   NicknameKey,
+  NearbyMatch,
+  NearbyMatchAction,
+  NearbyMatches,
   NicknameToId,
   NicknameToIdList,
   PendingFriendInvite,

@@ -5,6 +5,7 @@ import type {SessionPhotoId, SignedSessionPhoto} from './DrinkingSession';
 import type {GroupID, GroupPreview} from './Group';
 import type SharedSessionPreview from './SharedSessionPreview';
 import type {SessionInviteOutcome} from './SessionInvite';
+import type NearbyMatches from './NearbyMatches';
 import type NicknameToId from './NicknameToId';
 import type {UserID} from './OnyxCommon';
 import type {FeedPage} from './SessionFeed';
@@ -135,6 +136,13 @@ type Response = {
    * (`POST /v1/shared-sessions/:sessionId/invite`), keyed by user id.
    */
   invites?: Record<UserID, SessionInviteOutcome>;
+
+  /**
+   * The user's nearby matches, all of them. The server sends them as an update
+   * of a key; `Middleware.NearbyMatches` moves them here so that they never
+   * reach Onyx, which would write them to disk.
+   */
+  nearbyMatches?: NearbyMatches;
 
   /**
    * The group a request landed in: one just made, joined by a link, or entered
