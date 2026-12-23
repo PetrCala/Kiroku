@@ -640,6 +640,25 @@ describe("the month's own screen", () => {
     expect(rowIDs()).toHaveLength(5);
   });
 
+  it.each([
+    ['for somebody who hides from all friends', () => (mockIsHidden = true)],
+    ['when the month did not come', () => hold(null, {errorKind: 'unknown'})],
+  ])('can stop %s', async (_when, set) => {
+    set();
+    openScreen();
+    expect(rowIDs()).toEqual([]);
+    await press('group-month-stop');
+    expect(mockedCompare).toHaveBeenCalledWith(GROUP_ID, false);
+    expect(mockedGoBack).toHaveBeenCalledWith(ROUTES.GROUP.getRoute(GROUP_ID));
+  });
+
+  it('has nothing to stop for somebody who does not compare', () => {
+    mockIsHidden = true;
+    hold(null, {isSharing: false});
+    openScreen();
+    expect(screen.queryByTestId('group-month-stop')).toBeNull();
+  });
+
   it('cannot stop without a connection', async () => {
     mockState = {...mockState, isOffline: true};
     openScreen();

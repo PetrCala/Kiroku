@@ -14,6 +14,7 @@ import GroupMonthSkeleton from '@components/Groups/GroupMonthSkeleton';
 import GroupMonthTab from '@components/Groups/GroupMonthTab';
 import GroupScreenLayout from '@components/Groups/GroupScreenLayout';
 import type {LoadedGroupState} from '@components/Groups/GroupScreenLayout';
+import GroupStopComparing from '@components/Groups/GroupStopComparing';
 import ScrollView from '@components/ScrollView';
 import TopTabBar, {TOP_TAB_COMMON_OPTIONS} from '@components/TopTabBar';
 import type {TopTabRoute} from '@components/TopTabBar';
@@ -111,6 +112,26 @@ function GroupMonthBody({groupID, state}: GroupMonthBodyProps) {
       </ScrollView>
     );
   }
+
+  // What the user agreed to stands, whatever keeps the rows away.
+  const stopLink =
+    monthsState.isSharing || isStopping ? (
+      <GroupStopComparing
+        isOffline={isOffline}
+        onStop={stop}
+        isStopping={isStopping}
+        stopError={
+          stopErrorKind
+            ? translate(
+                getGroupErrorTextPath(
+                  stopErrorKind,
+                  'groups.month.couldNotStop',
+                ),
+              )
+            : undefined
+        }
+      />
+    ) : null;
   if (content !== 'rows' && content !== 'loading') {
     return (
       <View style={styles.pt3}>
@@ -120,6 +141,7 @@ function GroupMonthBody({groupID, state}: GroupMonthBodyProps) {
             refresh();
           }}
         />
+        {stopLink}
       </View>
     );
   }
@@ -128,11 +150,6 @@ function GroupMonthBody({groupID, state}: GroupMonthBodyProps) {
     {key: MONTH_KEYS[0], title: translate('groups.month.title')},
     {key: MONTH_KEYS[1], title: translate('groups.month.lastMonth')},
   ];
-  const stopError = stopErrorKind
-    ? translate(
-        getGroupErrorTextPath(stopErrorKind, 'groups.month.couldNotStop'),
-      )
-    : undefined;
   const renderScene = ({route}: SceneRendererProps & {route: TopTabRoute}) => {
     const month = months?.[route.key === 'previous' ? 'previous' : 'current'];
     return (
@@ -150,10 +167,7 @@ function GroupMonthBody({groupID, state}: GroupMonthBodyProps) {
         }
         expectedRowCount={expectedRowCount}
         hasNoDaysYet={month?.days === 0}
-        isOffline={isOffline}
-        onStop={stop}
-        isStopping={isStopping}
-        stopError={stopError}
+        footer={stopLink}
         testID={`group-month-tab-${route.key}`}
       />
     );

@@ -1,13 +1,10 @@
 import React from 'react';
-import {ActivityIndicator, View} from 'react-native';
-import {PressableWithFeedback} from '@components/Pressable';
+import type {ReactNode} from 'react';
 import ScrollView from '@components/ScrollView';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import type {GroupMonthRow} from '@libs/GroupUtils';
-import CONST from '@src/CONST';
 import GroupDrinks from './GroupDrinks';
 import GroupMonthPerson from './GroupMonthPerson';
 import GroupMonthSkeleton from './GroupMonthSkeleton';
@@ -23,14 +20,8 @@ type GroupMonthTabProps = {
   /** Whether none of the month's days are over yet, which is so on the 1st */
   hasNoDaysYet: boolean;
 
-  isOffline: boolean;
-
-  /** Stop comparing. The screen does it, since it closes after that */
-  onStop: () => void;
-  isStopping: boolean;
-
-  /** Why stopping didn't work, if it didn't */
-  stopError: string | undefined;
+  /** What the tab ends with once the rows are there: the way out of it */
+  footer: ReactNode;
 
   testID: string;
 };
@@ -43,14 +34,10 @@ function GroupMonthTab({
   rows,
   expectedRowCount,
   hasNoDaysYet,
-  isOffline,
-  onStop,
-  isStopping,
-  stopError,
+  footer,
   testID,
 }: GroupMonthTabProps) {
   const styles = useThemeStyles();
-  const theme = useTheme();
   const {translate} = useLocalize();
 
   const renderRows = () => {
@@ -93,45 +80,7 @@ function GroupMonthTab({
       contentContainerStyle={[styles.pt2, styles.pb5]}
       testID={testID}>
       {renderRows()}
-      {!!rows && (
-        <View style={styles.pt4}>
-          {!!stopError && (
-            <Text
-              accessibilityLiveRegion="polite"
-              style={[
-                styles.textLabel,
-                styles.textDanger,
-                styles.textAlignCenter,
-                styles.ph4,
-              ]}
-              testID="group-month-stop-error">
-              {stopError}
-            </Text>
-          )}
-          <PressableWithFeedback
-            accessibilityLabel={translate('groups.month.stop')}
-            accessibilityRole={CONST.ROLE.BUTTON}
-            accessibilityState={{busy: isStopping}}
-            disabled={isOffline || isStopping}
-            disabledStyle={styles.opacitySemiTransparent}
-            onPress={onStop}
-            style={styles.groupStopLink}
-            testID="group-month-stop">
-            {isStopping ? (
-              <ActivityIndicator size="small" color={theme.spinner} />
-            ) : (
-              <Text
-                style={[
-                  styles.textLabel,
-                  styles.textStrong,
-                  styles.groupQuietText,
-                ]}>
-                {translate('groups.month.stop')}
-              </Text>
-            )}
-          </PressableWithFeedback>
-        </View>
-      )}
+      {rows ? footer : null}
     </ScrollView>
   );
 }

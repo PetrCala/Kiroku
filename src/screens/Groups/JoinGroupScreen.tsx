@@ -4,6 +4,7 @@ import type {ReactNode} from 'react';
 import {View} from 'react-native';
 import Button from '@components/Button';
 import GroupJoinFrame from '@components/Groups/GroupJoinFrame';
+import GroupQuietLink from '@components/Groups/GroupQuietLink';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import InviteAppDownloadButtons from '@components/Social/InviteAppDownloadButtons';
 import StackedAvatars from '@components/StackedAvatars';
@@ -244,6 +245,23 @@ function SignedInJoin({code, invitedToGroupID}: JoinProps) {
     );
   }
 
+  // A link can come from anywhere, but an invite puts the group's name in front
+  // of the user, so there's a way to report it without joining.
+  const reportLink =
+    isInvite && invitedToGroupID ? (
+      <View style={styles.mt3}>
+        <GroupQuietLink
+          text={translate('groups.join.report')}
+          accessibilityLabel={translate('groups.report.title')}
+          onPress={() =>
+            Navigation.navigate(ROUTES.GROUP_REPORT.getRoute(invitedToGroupID))
+          }
+          isDisabled={isJoining}
+          testID="group-join-report"
+        />
+      </View>
+    ) : null;
+
   const memberCount = preview.member_count ?? 0;
   const isFull =
     joinErrorKind === 'full' || memberCount >= CONST.GROUP.MAX_MEMBERS;
@@ -261,6 +279,7 @@ function SignedInJoin({code, invitedToGroupID}: JoinProps) {
         <Text style={styles.groupJoinText}>
           {translate('groups.join.full')}
         </Text>
+        {reportLink}
       </GroupJoinFrame>
     );
   }
@@ -350,6 +369,7 @@ function SignedInJoin({code, invitedToGroupID}: JoinProps) {
       <Text style={[styles.groupJoinText, styles.textSupporting]}>
         {translate('groups.join.whatOthersSee')}
       </Text>
+      {reportLink}
     </GroupJoinFrame>
   );
 }

@@ -186,7 +186,6 @@ describe('invites', () => {
     expect(screen.getByTestId('group-invite-row-a')).toBeTruthy();
     expect(screen.queryByTestId('group-invites-more')).toBeNull();
     expect(screen.queryByTestId('groups-strip')).toBeNull();
-    expect(screen.queryByTestId('groups-start-first')).toBeNull();
   });
 
   it('opens the join screen and never joins by itself', () => {
@@ -233,9 +232,17 @@ describe('invites', () => {
 });
 
 describe('the line that offers a first group', () => {
-  it('shows with no group and no invite', () => {
+  it('shows with no group', () => {
     render(buildTree());
     expect(screen.queryByTestId('groups-strip')).toBeNull();
+    fireEvent.press(screen.getByTestId('groups-start-first'));
+    expect(mockedNavigate).toHaveBeenCalledWith(ROUTES.GROUP_CREATE);
+  });
+
+  it('shows next to an invite that waits for an answer', () => {
+    hold({groups: {}, invites: {a: buildInvite('Áčko', 1)}});
+    render(buildTree());
+    expect(screen.getByTestId('group-invite-row-a')).toBeTruthy();
     fireEvent.press(screen.getByTestId('groups-start-first'));
     expect(mockedNavigate).toHaveBeenCalledWith(ROUTES.GROUP_CREATE);
   });

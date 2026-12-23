@@ -16,16 +16,17 @@ import ROUTES from '@src/ROUTES';
 /**
  * The way to a first group: a quiet line that ends the friend list, in the style
  * of "Have a session code?" above it (docs/groups.md, 4.1). It's the last one,
- * so that nothing moves when it comes. Renders nothing for somebody with a group
- * or an invite, and until that's known.
+ * so that nothing moves when it comes. An invite doesn't take it away: nobody has
+ * to answer one to get a group of their own. Renders nothing for somebody with a
+ * group, and until that's known.
  */
 function FirstGroupEntry() {
   const {translate} = useLocalize();
   const styles = useThemeStyles();
   const theme = useTheme();
   const isCodeLineShown = useSharedSessionsEnabled();
-  const {groups, invites, isLoaded} = useGroupList();
-  if (!isLoaded || groups.length > 0 || invites.length > 0) {
+  const {groups, isLoaded} = useGroupList();
+  if (!isLoaded || groups.length > 0) {
     return null;
   }
   return (

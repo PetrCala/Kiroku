@@ -39,6 +39,7 @@ const {OWNER, ADMIN, MEMBER} = CONST.GROUP.ROLE;
 
 let mockAreGroupsEnabled = true;
 let mockState: GroupState;
+let mockInvites: Array<{groupID: string}> = [];
 let mockVisibility: Partial<DataVisibility> | undefined;
 
 function mockPart(name: keyof Mocks) {
@@ -70,6 +71,10 @@ jest.mock('@hooks/useNetwork', () => ({
 jest.mock('@hooks/useGroup', () => ({
   __esModule: true,
   default: () => mockState,
+}));
+jest.mock('@hooks/useGroupList', () => ({
+  __esModule: true,
+  default: () => ({groups: [], invites: mockInvites, isLoaded: true}),
 }));
 jest.mock('@hooks/useCurrentUserDataVisibility', () => ({
   __esModule: true,
@@ -150,6 +155,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockAreGroupsEnabled = true;
   mockVisibility = undefined;
+  mockInvites = [];
   mockState = buildGroupState(buildGroup(), ME);
   mocked.deleteGroup.mockResolvedValue(undefined);
   mocked.handOver.mockResolvedValue(undefined);
@@ -278,9 +284,22 @@ describe('comparing', () => {
     expect(screen.getByTestId('group-settings-compare-error')).toBeTruthy();
   });
 
-  it('is off for somebody who hides from all friends, and says why', async () => {
+  it('can be stopped by somebody who hides from all friends', async () => {
     mockVisibility = {hide_from_all: true};
     openSettingsAs(ME, buildGroup({shares_month: true}));
+    const control = screen.getByRole('switch', {name: NAME});
+    expect(control).toBeChecked();
+    expect(control).toBeEnabled();
+    expect(
+      screen.getByTestId('group-settings-compare-detail'),
+    ).toHaveTextContent(/You hide your data from all friends/);
+    await flip(NAME);
+    expect(mocked.compare).toHaveBeenCalledWith(GROUP_ID, false);
+  });
+
+  it('cannot be started by them, and says why', async () => {
+    mockVisibility = {hide_from_all: true};
+    openSettingsAs(ME, buildGroup());
     const control = screen.getByRole('switch', {name: NAME});
     expect(control).not.toBeChecked();
     expect(control).toBeDisabled();
@@ -476,6 +495,24 @@ describe('reporting', () => {
     await press('confirm-yes');
     expect(Navigation.goBack).toHaveBeenCalledWith(
       ROUTES.GROUP_SETTINGS.getRoute(GROUP_ID),
+    );
+  });
+
+  it('is there for somebody only invited, and goes back to the invite', async () => {
+    mockInvites = [{groupID: GROUP_ID}];
+    // The server doesn't show the group to them.
+    mockState = buildGroupState(undefined, ME, {status: 'gone'});
+    render(report());
+    expect(screen.queryByTestId('group-gone')).toBeNull();
+    await press('group-report-inappropriate-name');
+    await press('group-report-submit');
+    expect(mocked.report).toHaveBeenCalledWith(GROUP_ID, {
+      reason: CONST.REPORT.REASON.INAPPROPRIATE_NAME,
+      description: '',
+    });
+    await press('confirm-yes');
+    expect(Navigation.goBack).toHaveBeenCalledWith(
+      ROUTES.GROUP_INVITED.getRoute(GROUP_ID),
     );
   });
 

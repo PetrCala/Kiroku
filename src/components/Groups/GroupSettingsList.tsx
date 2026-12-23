@@ -128,6 +128,9 @@ function GroupSettingsList({
   const isInviteOn =
     (group.members_can_invite !== false) !== (change === 'invite');
   const isCompareOn = (group.shares_month === true) !== (change === 'compare');
+  // Hiding from everybody takes the user's row away. It doesn't take back what
+  // they agreed to, so the switch still shows that and still turns off.
+  const canSwitchCompare = canChange && (isCompareOn || !isHiddenFromAll);
 
   const isAdmin =
     permissions.canEdit ||
@@ -198,7 +201,7 @@ function GroupSettingsList({
                 : 'groups.settings.compareDescription',
             )}
             icon={KirokuIcons.Statistics}
-            isOn={!isHiddenFromAll && isCompareOn}
+            isOn={isCompareOn}
             onToggle={isOn => {
               run(
                 'compare',
@@ -208,7 +211,7 @@ function GroupSettingsList({
                   : 'groups.month.couldNotStop',
               );
             }}
-            isDisabled={!canChange || isHiddenFromAll}
+            isDisabled={!canSwitchCompare}
             errorText={getErrorText('compare')}
             testID="group-settings-compare">
             {isHiddenFromAll ? (

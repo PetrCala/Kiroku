@@ -219,10 +219,6 @@ jest.mock('@hooks/useCurrentUserDataVisibility', () => ({
   __esModule: true,
   default: () => undefined,
 }));
-jest.mock('@hooks/useCurrentUserPreferences', () => ({
-  __esModule: true,
-  default: () => undefined,
-}));
 jest.mock('@components/OnyxProvider', () => ({
   __esModule: true,
   useUserData: () => ({}),
@@ -444,6 +440,23 @@ describe('a session that is on', () => {
     expect(mockedJoin).not.toHaveBeenCalled();
   });
 
+  it('is the only thing to open it with: the row has just the invite then', () => {
+    mockKind = 'open';
+    hold(withSession({is_member: true}));
+    const {unmount} = open();
+    expect(partsInOrder()).toEqual(
+      expect.arrayContaining(['group-sessions', 'group-invite']),
+    );
+    expect(screen.queryByTestId('group-start-session')).toBeNull();
+    expect(screen.getAllByText('Open')).toHaveLength(1);
+    unmount();
+
+    // Their session is another one, so it can only be opened from the row.
+    hold(withSession());
+    open();
+    expect(screen.getByTestId('group-start-session')).toBeTruthy();
+  });
+
   it('cannot be joined offline', () => {
     hold(withSession(), {isOffline: true});
     open();
@@ -595,6 +608,7 @@ describe('a group that is not there', () => {
     expect(screen.getByTestId('header-title')).toHaveTextContent('Pivaři');
     expect(screen.getByTestId('group-people-loading')).toBeTruthy();
     expect(screen.getByTestId('group-loading')).toBeTruthy();
+    expect(screen.queryByTestId('group-start-session')).toBeNull();
     expect(screen.queryByTestId('group-settings')).toBeNull();
     expect(screen.queryByTestId('group-feed-heading')).toBeNull();
   });
@@ -604,6 +618,7 @@ describe('a group that is not there', () => {
     open();
     expect(screen.getByTestId('group-gone')).toBeTruthy();
     expect(screen.queryByTestId('group-retry')).toBeNull();
+    expect(screen.queryByTestId('group-start-session')).toBeNull();
   });
 
   it('can be read again when it did not load', async () => {
@@ -619,5 +634,23 @@ describe('a group that is not there', () => {
     open();
     expect(screen.getByTestId('group-failed')).toBeTruthy();
     expect(screen.queryByTestId('group-retry')).toBeNull();
+  });
+
+  it.each([
+    ['a failed read', {errorKind: 'unknown'}],
+    ['no connection', {errorKind: 'offline', isOffline: true}],
+  ] as const)('leaves starting a session on after %s', async (_why, rest) => {
+    hold(undefined, {status: 'failed', ...rest});
+    const {unmount} = open();
+    expect(isDisabled('group-start-session')).toBe(false);
+    await press('group-start-session');
+    expect(mockedNavigate).toHaveBeenCalledWith(
+      ROUTES.GROUP_START_SESSION.getRoute(GROUP_ID),
+    );
+    unmount();
+
+    mockAreSessionsEnabled = false;
+    open();
+    expect(screen.queryByTestId('group-start-session')).toBeNull();
   });
 });
