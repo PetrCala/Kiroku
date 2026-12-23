@@ -293,12 +293,6 @@ describe('useNearbyMatches', () => {
       },
     ],
     [
-      'of a friend who is no longer picked',
-      () => {
-        mockPreferences.nearby_friends = {eva: true};
-      },
-    ],
-    [
       'before the user own data is here',
       () => {
         mockUserData = {};
@@ -360,6 +354,40 @@ describe('useNearbyMatches', () => {
     expect(result.current).toMatchObject([
       {friendID: 'kuba', isFriend: false, match: {ended: true}},
     ]);
+  });
+
+  it('keeps the card of a friend who left and came back, as over', () => {
+    // They ended the friendship, which took the pick along, and used an old
+    // invite link. The user has done nothing.
+    const found = match({ended: true});
+    MatchesStore.setMatches({kuba: found});
+    mockPreferences.nearby_friends = {eva: true};
+    const {result} = renderHook(() => useNearbyMatches());
+    expect(result.current).toMatchObject([
+      {friendID: 'kuba', isFriend: true, match: {ended: true}},
+    ]);
+  });
+
+  it('brings the card back when the friend takes their invite back', () => {
+    MatchesStore.setMatches({kuba: match()});
+    const {result, rerender} = renderHook(() => useNearbyMatches());
+    mockUserData = {
+      ...mockUserData,
+      session_invites: {
+        theirs: {session_id: 'theirs', invited_by: 'kuba', invited_at: NOW},
+      },
+    };
+    rerender({});
+    expect(result.current).toEqual([]);
+
+    mockUserData = {friends: mockUserData.friends};
+    rerender({});
+    expect(result.current).toMatchObject([{friendID: 'kuba', match: match()}]);
+    // For the rest of its hour, and no longer.
+    act(() => {
+      jest.advanceTimersByTime(HOUR);
+    });
+    expect(result.current).toEqual([]);
   });
 
   it('counts an ask as answered', () => {

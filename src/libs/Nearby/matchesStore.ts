@@ -19,10 +19,11 @@ const NO_MATCHES: NearbyMatches = {};
 
 let matches: NearbyMatches = NO_MATCHES;
 /**
- * The matches the user has answered, by when each was found. An answer from the
- * server that was on its way at that moment still lists them.
+ * The matches the user has answered or otherwise put an end to, by when each
+ * was found. An answer from the server that was on its way at that moment still
+ * lists them.
  */
-const answered = new Map<UserID, number>();
+const answered = new Map<UserID, {at: number}>();
 let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
@@ -86,7 +87,7 @@ function getMatches(): NearbyMatches {
 function setMatches(next: NearbyMatches | null | undefined): void {
   const valid = Object.entries(next ?? {}).filter(
     ([friendID, match]) =>
-      isValidMatch(match) && answered.get(friendID) !== match.at,
+      isValidMatch(match) && answered.get(friendID)?.at !== match.at,
   );
   update(
     valid.length > 0
@@ -105,28 +106,29 @@ function clearMatches(): void {
   update(clearedMatches());
 }
 
-function removeMatch(friendID: UserID): void {
-  if (!matches[friendID]) {
-    return;
-  }
-  const {[friendID]: removed, ...rest} = matches;
-  update(rest);
-}
-
 /**
- * Take a match away because the user answered it. Returns what brings it back,
+ * Take a match away because of something the user did: they answered it, or
+ * want nothing to do with that friend any more. Returns what brings it back,
  * should the server not take the answer.
  */
 function answerMatch(friendID: UserID): () => void {
   const match = matches[friendID];
   if (!match) {
+    const earlier = answered.get(friendID);
+    if (earlier) {
+      // Switched off, say, while "Not now" is on its way. If that one fails, the
+      // match must not come back.
+      answered.set(friendID, {...earlier});
+    }
     return () => {};
   }
-  answered.set(friendID, match.at);
-  removeMatch(friendID);
+  const answer = {at: match.at};
+  answered.set(friendID, answer);
+  const {[friendID]: removed, ...rest} = matches;
+  update(rest);
   return () => {
     // Cleared or answered again in the meantime: leave it at that.
-    if (answered.get(friendID) !== match.at) {
+    if (answered.get(friendID) !== answer) {
       return;
     }
     answered.delete(friendID);
@@ -168,7 +170,6 @@ export {
   clearMatches,
   getMatches,
   markAsked,
-  removeMatch,
   setMatches,
   subscribe,
 };

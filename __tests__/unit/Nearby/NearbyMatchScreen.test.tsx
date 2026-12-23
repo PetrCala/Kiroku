@@ -13,6 +13,7 @@ const KUBA = 'kuba';
 
 let mockMatch: NearbyMatch | undefined;
 let mockIsFriend = true;
+let mockPicked = ['kuba'];
 let mockIsEnabled = true;
 let mockIsOffline = false;
 let mockOnyx: Record<string, unknown> = {};
@@ -37,7 +38,7 @@ jest.mock('@hooks/useNearbyMatches', () => ({
 }));
 jest.mock('@hooks/useNearbyFriends', () => ({
   __esModule: true,
-  default: () => ({liveSessionID: 'mine'}),
+  default: () => ({liveSessionID: 'mine', pickedFriendIDs: mockPicked}),
 }));
 jest.mock('@hooks/useNearbyFriendsEnabled', () => ({
   __esModule: true,
@@ -79,7 +80,7 @@ jest.mock('@userActions/SharedSessionJoin', () => ({
 jest.mock('@userActions/Nearby', () => ({
   askToJoinNearbyFriend: jest.fn(),
   dismissNearbyMatch: jest.fn(),
-  replaceMatchWithInvite: jest.fn(() => Promise.resolve()),
+  finishNearbyMatch: jest.fn(() => Promise.resolve()),
   turnOffNearbyFriend: jest.fn(),
 }));
 jest.mock('@libs/Navigation/Navigation', () => ({
@@ -108,7 +109,7 @@ jest.mock('@screens/ErrorScreen/NotFoundScreen', () => {
 const mockShare = jest.mocked(shareWithFriends);
 const mockAsk = jest.mocked(Nearby.askToJoinNearbyFriend);
 const mockDismiss = jest.mocked(Nearby.dismissNearbyMatch);
-const mockReplace = jest.mocked(Nearby.replaceMatchWithInvite);
+const mockFinish = jest.mocked(Nearby.finishNearbyMatch);
 const mockGoBack = jest.mocked(Navigation.goBack);
 
 const match = (changes: Partial<NearbyMatch> = {}): NearbyMatch => ({
@@ -142,6 +143,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockMatch = match();
   mockIsFriend = true;
+  mockPicked = [KUBA];
   mockIsEnabled = true;
   mockIsOffline = false;
   isFocused = true;
@@ -164,7 +166,7 @@ it('invites into the user own session, and says it is sent', async () => {
   expect(answer()).toHaveTextContent(/screen.invite:{"displayName":"Kuba"}/);
   await press('nearby-match-answer');
   expect(mockShare).toHaveBeenCalledWith('mine', [KUBA], undefined);
-  expect(mockReplace).toHaveBeenCalledWith(KUBA);
+  expect(mockFinish).toHaveBeenCalledWith(KUBA);
   // The answered match is gone by now, and the screen still says what happened.
   mockMatch = undefined;
   screen.rerender(screenOf(KUBA));
@@ -182,7 +184,7 @@ it('names the session the invite leaves, and leaves it on the next tap', async (
   expect(screen.getByTestId('nearby-match-leave')).toHaveTextContent(
     'leave other',
   );
-  expect(mockReplace).not.toHaveBeenCalled();
+  expect(mockFinish).not.toHaveBeenCalled();
   await press('nearby-match-answer');
   expect(mockShare).toHaveBeenLastCalledWith('mine', [KUBA], 'other');
 });
@@ -194,7 +196,7 @@ it('says when the friend cannot be invited', async () => {
   expect(screen.getByTestId('nearby-match-error')).toHaveTextContent(
     'nearbyFriends.screen.cannotInvite',
   );
-  expect(mockReplace).not.toHaveBeenCalled();
+  expect(mockFinish).not.toHaveBeenCalled();
 });
 
 it('says when the invite failed, and can try again', async () => {
@@ -256,6 +258,16 @@ it('offers only Dismiss for somebody who is no longer a friend', async () => {
   await press('nearby-match-not-now');
   expect(mockDismiss).toHaveBeenCalledWith(KUBA);
   expect(mockGoBack).toHaveBeenCalled();
+});
+
+it('has nothing to stop for a friend who left and came back', () => {
+  // The pick went with the friendship.
+  mockPicked = [];
+  mockMatch = match({ended: true});
+  renderScreen();
+  expect(body()).toHaveTextContent('nearbyFriends.screen.endedBody');
+  expect(screen.getByTestId('nearby-match-not-now')).toBeTruthy();
+  expect(screen.queryByTestId('nearby-match-stop')).toBeNull();
 });
 
 it('says that the notice is gone', () => {
@@ -340,7 +352,7 @@ describe('an answer that comes after the user has left', () => {
     >('nearby-match-answer', request => mockShare.mockReturnValueOnce(request));
     screen.unmount();
     await settle({[KUBA]: 'invited'});
-    expect(mockReplace).toHaveBeenCalledWith(KUBA);
+    expect(mockFinish).toHaveBeenCalledWith(KUBA);
     expect(mockGoBack).not.toHaveBeenCalled();
   });
 

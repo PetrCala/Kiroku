@@ -29,6 +29,7 @@ import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
   DrinkingSessionId,
+  NearbyMatches,
   NearbyOwedTurnOff,
   NearbyOwedTurnOffs,
   Preferences,
@@ -123,6 +124,13 @@ let pingRequest: Promise<unknown> | undefined;
 let pingInFlight:
   {sessionID: DrinkingSessionId; promise: Promise<PingOutcome>} | undefined;
 
+/**
+ * Friends the user switched off here during this session. An answer from before
+ * the server heard of it may still list them, also with a match that wasn't
+ * known here yet.
+ */
+const switchedOffFriends = new Set<UserID>();
+
 /** `/clear` goes out once each time the system permission is found missing. */
 let hasClearedForPermission = false;
 
@@ -165,6 +173,20 @@ async function getDeviceID(): Promise<string> {
   return deviceID;
 }
 
+/**
+ * An answer's matches without the friends the user has switched off. Not
+ * without everybody who isn't picked: a friend who ended the friendship and came
+ * back isn't, and that must not take their card away (`useNearbyMatches`).
+ */
+function withoutSwitchedOff(matches: NearbyMatches): NearbyMatches {
+  const owed = getOwed()?.friends;
+  return Object.fromEntries(
+    Object.entries(matches).filter(
+      ([friendID]) => !switchedOffFriends.has(friendID) && !owed?.[friendID],
+    ),
+  );
+}
+
 /** Put an answer's matches in the store, unless they come too late. */
 function applyAnswer(
   response: Response | void,
@@ -178,7 +200,7 @@ function applyAnswer(
     return;
   }
   newestAppliedNumber = askedIn.number;
-  MatchesStore.setMatches(response.nearbyMatches);
+  MatchesStore.setMatches(withoutSwitchedOff(response.nearbyMatches));
 }
 
 function startRequest(): {period: number; number: number} {
@@ -197,6 +219,7 @@ function forgetNearby(): void {
   lastSent = undefined;
   pingInFlight = undefined;
   setIsLocationRough(false);
+  switchedOffFriends.clear();
   MatchesStore.clearMatches();
 }
 
@@ -624,12 +647,13 @@ function turnOnNearby(): Promise<void> {
 }
 
 /** Pick friends. Each still has to pick the user before anything can happen. */
-function turnOnNearbyFriends(friendIDs: UserID[]): Promise<void> {
-  return sendTurnOn({
+async function turnOnNearbyFriends(friendIDs: UserID[]): Promise<void> {
+  await sendTurnOn({
     friends: Object.fromEntries(
       friendIDs.map(friendID => [friendID, true] as const),
     ),
   });
+  friendIDs.forEach(friendID => switchedOffFriends.delete(friendID));
 }
 
 /**
@@ -658,9 +682,13 @@ function turnOffNearby(): Promise<void> {
   return sendTurnOff({everything: true});
 }
 
-/** Stop matching with one friend. They aren't told. */
+/**
+ * Stop matching with one friend. They aren't told. Their card goes at once,
+ * without a connection too, and stays away.
+ */
 function turnOffNearbyFriend(friendID: UserID): Promise<void> {
-  MatchesStore.removeMatch(friendID);
+  switchedOffFriends.add(friendID);
+  MatchesStore.answerMatch(friendID);
   return sendTurnOff({friends: {[friendID]: true}});
 }
 
@@ -690,19 +718,60 @@ async function dismissNearbyMatch(friendID: UserID): Promise<void> {
   }
 }
 
-/**
- * A session invite takes the place of a match's card, for good, whichever of
- * the two sent it. The server doesn't put the card away by itself, so without
- * this the next square would bring it back and offer another invite. If the
- * request fails the card still stays away here.
- */
-async function replaceMatchWithInvite(friendID: UserID): Promise<void> {
-  MatchesStore.answerMatch(friendID);
+/** Send the dismissal of a match that is over here either way. Never rejects. */
+async function dismissOnServer(friendID: UserID): Promise<void> {
   const asked = startRequest();
   try {
     applyAnswer(await sendDismissal(friendID), asked);
   } catch {
     // Hidden here for as long as this session runs.
+  }
+}
+
+/**
+ * Finish a match that the user has answered with a session invite: they invited
+ * the friend, or joined the session the friend had invited them to. The server
+ * doesn't put the card away by itself, so without this the next square would
+ * bring it back. If the request fails the card still stays away here.
+ */
+async function finishNearbyMatch(friendID: UserID): Promise<void> {
+  if (!MatchesStore.getMatches()[friendID]) {
+    return;
+  }
+  MatchesStore.answerMatch(friendID);
+  await dismissOnServer(friendID);
+}
+
+/**
+ * Send the user's answer to a friend's session invite, which finishes the match
+ * with that friend as well. An invite that is still waiting only hides the
+ * match: the friend can take it back, and the match must be there again then.
+ *
+ * The match goes ahead of the request, because the request's answer takes the
+ * invite away and the card would be back for a moment. If the request fails,
+ * nothing was answered and the match is back behind the invite, unless
+ * `isAnswered` says that the error comes to the same as an answer.
+ */
+async function answerInviteFrom<TResult>(
+  inviterID: UserID | undefined,
+  sendAnswer: () => Promise<TResult>,
+  isAnswered: (error: unknown) => boolean = () => false,
+): Promise<TResult> {
+  if (!inviterID || !MatchesStore.getMatches()[inviterID]) {
+    return sendAnswer();
+  }
+  const restore = MatchesStore.answerMatch(inviterID);
+  try {
+    const result = await sendAnswer();
+    dismissOnServer(inviterID);
+    return result;
+  } catch (error) {
+    if (isAnswered(error)) {
+      dismissOnServer(inviterID);
+    } else {
+      restore();
+    }
+    throw error;
   }
 }
 
@@ -766,13 +835,14 @@ async function clearNearbyBeforeSignOut(isSignedIn: boolean): Promise<void> {
 }
 
 export {
+  answerInviteFrom,
   askToJoinNearbyFriend,
   clearNearbyBeforeSignOut,
   dismissNearbyMatch,
+  finishNearbyMatch,
   forgetNearby,
   forgetOwedTurnOffs,
   readNearbyMatches,
-  replaceMatchWithInvite,
   sendOwedTurnOffs,
   startSendingPings,
   turnOffNearby,

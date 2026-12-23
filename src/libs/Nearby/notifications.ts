@@ -46,16 +46,24 @@ function getShownNotices(): string[] {
 }
 
 /**
- * Put the notices that are new in the banner. With `isInView` the user is
- * looking at the same thing already, which counts as having seen them.
+ * Put the notices that are new in the banner, out of all that are waiting. With
+ * `isInView` the user is looking at the same thing already, which counts as
+ * having seen them.
+ *
+ * One that no longer waits leaves the banner for good. It can wait again, when
+ * the friend takes back the invite that stood in for it, and that is no news.
  */
 function announceNotices(noticeKeys: string[], isInView: boolean): void {
   const fresh = noticeKeys.filter(key => !seenNotices.has(key));
   fresh.forEach(key => seenNotices.add(key));
-  if (fresh.length === 0 || isInView) {
+  if (fresh.length > 0 && !isInView) {
+    setShownNotices(fresh);
     return;
   }
-  setShownNotices(fresh);
+  const left = shownNotices.filter(key => noticeKeys.includes(key));
+  if (left.length < shownNotices.length) {
+    setShownNotices(left.length > 0 ? left : NO_NOTICES);
+  }
 }
 
 function hideNotices(): void {

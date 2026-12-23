@@ -26,6 +26,7 @@ import {
   isKnownInviter,
 } from '@libs/SharedSessionJoinUtils';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
+import * as Nearby from '@userActions/Nearby';
 import * as SharedSession from '@userActions/SharedSession';
 import type {SharedSessionErrorKind} from '@userActions/SharedSession';
 import {openJoinedSession} from '@userActions/SharedSessionJoin';
@@ -120,7 +121,12 @@ function InviteContent({sessionId, currentUserID}: InviteContentProps) {
     isDecliningRef.current = true;
     setIsDeclining(true);
     setDeclineError(undefined);
-    SharedSession.respondToSessionInvite(sessionId, {accept: false})
+    Nearby.answerInviteFrom(
+      shownInvite?.invited_by,
+      () => SharedSession.respondToSessionInvite(sessionId, {accept: false}),
+      // Too late, but still a no.
+      error => SharedSession.getSharedSessionErrorKind(error) === 'not_found',
+    )
       .then(goBack)
       .catch((error: unknown) => {
         isDecliningRef.current = false;

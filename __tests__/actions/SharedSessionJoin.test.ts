@@ -3,9 +3,13 @@
  */
 
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
+/* eslint-disable rulesdir/no-api-in-views -- this test mocks the API that the actions under test call */
 
 import Onyx from 'react-native-onyx';
+import * as API from '@libs/API';
+import {SIDE_EFFECT_REQUEST_COMMANDS} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
+import * as MatchesStore from '@libs/Nearby/matchesStore';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
@@ -54,6 +58,9 @@ jest.mock('@libs/Network/SequentialQueue', () => ({
   flush: jest.fn(),
   waitForIdle: jest.fn(() => Promise.resolve()),
 }));
+jest.mock('@userActions/Device', () => ({
+  getDeviceID: () => Promise.resolve('phone'),
+}));
 jest.mock('@libs/Firebase/FirebaseApp', () => ({
   getFirebaseAuth: jest.fn(() => ({currentUser: {uid: 'uid-me'}})),
 }));
@@ -79,6 +86,19 @@ const mockedFlush = jest.mocked(SequentialQueue.flush);
 const mockedWaitForIdle = jest.mocked(SequentialQueue.waitForIdle);
 const mockedAdopt = jest.mocked(DrinkingSessionActions.adoptLiveSession);
 const mockedClearBuffer = jest.mocked(DrinkingSessionActions.clearLiveBufferOf);
+
+const mockedRequest = jest.mocked(API.makeRequestWithSideEffects);
+
+type OnyxConnection = {key: string; callback: (value: unknown) => void};
+// What the modules connected with as they loaded, before the mocks are cleared.
+const connections = mockedConnect.mock.calls.map(
+  ([options]) => options as unknown as OnyxConnection,
+);
+/** The user's own data, as every connected module has it from now on. */
+const setInvites = (invites: Record<string, unknown> | undefined) =>
+  connections
+    .filter(({key}) => key === ONYXKEYS.USER_DATA_LIST)
+    .forEach(({callback}) => callback({'uid-me': {session_invites: invites}}));
 
 const SHARED = '-Nshared00000000000';
 const SOLO = '-Nsolo0000000000000';
@@ -134,6 +154,9 @@ beforeEach(() => {
   mockedSendSave.mockReturnValue(false);
   mockedHasPending.mockReturnValue(false);
   mockedWaitForIdle.mockResolvedValue(undefined);
+  mockedRequest.mockResolvedValue({jsonCode: 200});
+  MatchesStore.clearMatches();
+  setInvites(undefined);
   serveOnyx(slice());
 });
 
@@ -447,5 +470,74 @@ describe('navigateToJoinedSession', () => {
     holdShared(CONST.SHARED_SESSION.UNCLAIMED_TARGET);
     navigateToJoinedSession(SHARED, false);
     expect(opened()).toEqual([]);
+  });
+});
+
+describe('the nearby match with the friend who invited', () => {
+  const match = {
+    at: 1,
+    expires_at: Date.now() + 60 * 60 * 1000,
+    action: 'invite' as const,
+  };
+  const shown = () => Object.keys(MatchesStore.getMatches());
+  const dismissal = [
+    SIDE_EFFECT_REQUEST_COMMANDS.DISMISS_NEARBY_MATCH,
+    {deviceId: 'phone', friendId: 'kuba'},
+  ];
+
+  beforeEach(() => {
+    MatchesStore.setMatches({kuba: match, eva: match});
+    setInvites({
+      [SHARED]: {session_id: SHARED, invited_by: 'kuba', invited_at: 1},
+      [OLD]: {session_id: OLD, invited_by: 'eva', invited_at: 1},
+    });
+  });
+
+  it('is finished by accepting the invite', async () => {
+    let shownMeanwhile: string[] | undefined;
+    mockedRespond.mockImplementation(() => {
+      shownMeanwhile = shown();
+      // The answer takes the invite away.
+      setInvites(undefined);
+      return Promise.resolve(SHARED);
+    });
+    await joinAndOpenSharedSession({inviteSessionId: SHARED});
+    expect(shownMeanwhile).toEqual(['eva']);
+    expect(shown()).toEqual(['eva']);
+    expect(mockedRequest.mock.calls).toEqual([dismissal]);
+  });
+
+  it('is finished by joining the same session with its code', async () => {
+    mockedJoin.mockImplementation(() => {
+      setInvites(undefined);
+      return Promise.resolve(SHARED);
+    });
+    await joinAndOpenSharedSession({code: 'ABC234'});
+    expect(shown()).toEqual(['eva']);
+    expect(mockedRequest.mock.calls).toEqual([dismissal]);
+  });
+
+  it.each([404, 409, 428])(
+    'stays when the join is refused (%d)',
+    async status => {
+      mockedRespond.mockRejectedValue(httpError(status));
+      mockedJoin.mockRejectedValue(httpError(status));
+      await expect(
+        joinAndOpenSharedSession({inviteSessionId: SHARED}),
+      ).rejects.toThrow();
+      await expect(
+        joinAndOpenSharedSession({code: 'ABC234'}),
+      ).rejects.toThrow();
+      expect(shown().sort()).toEqual(['eva', 'kuba']);
+      expect(mockedRequest).not.toHaveBeenCalled();
+    },
+  );
+
+  it('stays when another session is joined', async () => {
+    setInvites({[OLD]: {session_id: OLD, invited_by: 'kuba', invited_at: 1}});
+    mockedJoin.mockResolvedValue(SHARED);
+    await joinAndOpenSharedSession({code: 'ABC234'});
+    expect(shown()).toEqual(['kuba', 'eva']);
+    expect(mockedRequest).not.toHaveBeenCalled();
   });
 });
