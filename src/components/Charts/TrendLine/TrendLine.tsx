@@ -9,7 +9,6 @@ import {
 import buildDateTicks from '@components/Charts/BaseChart/dateTicks';
 import {PressableWithoutFeedback} from '@components/Pressable';
 import useLocalize from '@hooks/useLocalize';
-import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
 
 type TrendLineProps = {
@@ -51,8 +50,6 @@ const COMPARISON_DASH: number[] = [4, 4];
  * missing series upstream (in `useTrendsTabData`) so the underlying chart
  * doesn't ingest NaN.
  */
-const MIN_TAP_TARGET = 44;
-
 function TrendLine({
   weeks,
   units,
@@ -64,7 +61,6 @@ function TrendLine({
   onWeekPress,
   isLoading,
 }: TrendLineProps) {
-  const StyleUtils = useStyleUtils();
   const styles = useThemeStyles();
   const axisFont = useChartFont();
   const {preferredLocale} = useLocalize();
@@ -174,7 +170,7 @@ function TrendLine({
             accessibilityRole="button"
             accessibilityLabel={week}
             onPress={() => onWeekPress?.(week)}
-            style={[styles.flex1, StyleUtils.getMinimumWidth(MIN_TAP_TARGET)]}
+            style={[styles.flex1, styles.trendLineWeek]}
           />
         ))}
       </View>

@@ -452,7 +452,7 @@ const staticStyles = (theme: ThemeColors) =>
 
     calendarDayRoot: {
       flex: 1,
-      height: 45,
+      height: DATE_SELECTOR_DAY_HEIGHT,
       justifyContent: 'center',
       alignItems: 'center',
       ...userSelect.userSelectNone,
@@ -3738,6 +3738,11 @@ const staticStyles = (theme: ThemeColors) =>
       height: 8,
       borderRadius: 4,
       marginRight: 4,
+    },
+
+    // The tap target over a week's bar
+    trendLineWeek: {
+      minWidth: variables.touchTargetSize,
     },
 
     hourPolar: {

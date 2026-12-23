@@ -8,6 +8,7 @@ import {PressableWithoutFeedback} from '@components/Pressable';
 import Text from '@components/Text';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useStyleUtils from '@hooks/useStyleUtils';
+import variables from '@styles/variables';
 
 type HourPolarProps = {
   /** Bucket value (units) keyed by `localHour` 0..23. Missing hours = 0. */
@@ -31,7 +32,6 @@ const WEDGE_RAD = TAU / WEDGE_COUNT;
 const ARC_SEGMENTS = 6;
 const CENTER_PADDING = 18;
 const RIM_INSET = 4;
-const MIN_TAP_TARGET = 44;
 
 function intensityFor(value: number, max: number): 0 | 1 | 2 | 3 | 4 {
   if (max <= 0 || value <= 0) {
@@ -212,7 +212,7 @@ function HourPolar({
             const anchorR = radius * 0.5;
             const ax = cx + anchorR * Math.cos(angle);
             const ay = cy + anchorR * Math.sin(angle);
-            const targetSize = Math.max(MIN_TAP_TARGET, radius / 4);
+            const targetSize = Math.max(variables.touchTargetSize, radius / 4);
             return (
               <PressableWithoutFeedback
                 key={`spoke-${hour}`}
