@@ -1,26 +1,14 @@
 import React from 'react';
 import type {StyleProp, ViewStyle} from 'react-native';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
-import useTheme from '@hooks/useTheme';
-
-/** The white margin around the code, which cameras need to find its edge. */
-const QR_PANEL_PADDING = 12;
+import useThemeStyles from '@hooks/useThemeStyles';
+import variables from '@styles/variables';
 
 /** Share of the QR edge the Kiroku mark covers (safe at error correction H). */
 const QR_LOGO_RATIO = 0.22;
-
-const localStyles = StyleSheet.create({
-  panel: {
-    padding: QR_PANEL_PADDING,
-    borderRadius: 14,
-  },
-  logo: {
-    position: 'absolute',
-  },
-});
 
 type QRCodePanelProps = {
   /** What the code encodes: a link */
@@ -52,18 +40,18 @@ function QRCodePanel({
   style,
   testID,
 }: QRCodePanelProps) {
-  const theme = useTheme();
+  const styles = useThemeStyles();
   const logoSize = Math.round(size * QR_LOGO_RATIO);
-  const logoOffset = QR_PANEL_PADDING + (size - logoSize) / 2;
+  const logoOffset = variables.qrCodePanelPadding + (size - logoSize) / 2;
 
   return (
     <View
-      style={[localStyles.panel, {backgroundColor: theme.white}, style]}
+      style={[styles.qrCodePanel, style]}
       accessible
       accessibilityLabel={accessibilityLabel}
       testID={testID}>
       <QRCode value={value} size={size} ecl="H" />
-      <View style={[localStyles.logo, {top: logoOffset, left: logoOffset}]}>
+      <View style={[styles.pAbsolute, {top: logoOffset, left: logoOffset}]}>
         <Icon src={KirokuIcons.LogoSplash} width={logoSize} height={logoSize} />
       </View>
     </View>
@@ -73,5 +61,4 @@ function QRCodePanel({
 QRCodePanel.displayName = 'QRCodePanel';
 
 export default QRCodePanel;
-export {QR_PANEL_PADDING};
 export type {QRCodePanelProps};

@@ -1,8 +1,8 @@
 import React, {useCallback, useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import useLocalize from '@hooks/useLocalize';
 import useStatsContext from '@hooks/useStatsContext';
-import useTheme from '@hooks/useTheme';
+import useThemeStyles from '@hooks/useThemeStyles';
 import DateSelectorModal from '@components/DateSelectorModal';
 import type {RangePreset} from '@components/StatsContextProvider/types';
 import ComparisonToggle from './ComparisonToggle';
@@ -10,31 +10,6 @@ import DrinkTypeChipRow from './DrinkTypeChipRow';
 import RangeSegmentedControl from './RangeSegmentedControl';
 import SessionTypeToggle from './SessionTypeToggle';
 import StatsRangeNavigator from './StatsRangeNavigator';
-
-const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    rowGap: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    columnGap: 8,
-  },
-  rangeWrapper: {
-    flex: 1,
-  },
-  rightColumn: {
-    // Right-align Compare + Live only so their right edges sit flush.
-    alignItems: 'flex-end',
-    // MUST match RangeSegmentedControl's rowGap so a wrapped period row lines up
-    // with the Live-only button on the second row.
-    rowGap: 6,
-  },
-});
 
 type StatsFilterToolbarProps = {
   /**
@@ -56,7 +31,7 @@ function StatsFilterToolbar({
   showDrinkTypeFilter = true,
   showSessionTypeToggle = false,
 }: StatsFilterToolbarProps) {
-  const {appBG, border} = useTheme();
+  const styles = useThemeStyles();
   const {translate} = useLocalize();
   const {
     range,
@@ -85,19 +60,15 @@ function StatsFilterToolbar({
   );
 
   return (
-    <View
-      style={[
-        styles.container,
-        {backgroundColor: appBG, borderBottomColor: border},
-      ]}>
-      <View style={styles.row}>
-        <View style={styles.rangeWrapper}>
+    <View style={styles.statsFilterToolbar}>
+      <View style={styles.statsFilterToolbarRow}>
+        <View style={styles.flex1}>
           <RangeSegmentedControl
             value={range.preset}
             onChange={handleRangeChange}
           />
         </View>
-        <View style={styles.rightColumn}>
+        <View style={styles.statsFilterToolbarToggles}>
           <ComparisonToggle value={comparison} onChange={setComparison} />
           {showSessionTypeToggle ? <SessionTypeToggle /> : null}
         </View>

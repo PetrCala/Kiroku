@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLocalize from '@hooks/useLocalize';
@@ -41,14 +41,6 @@ const MAX_STACKED_AVATARS = 3;
 /** How far each stacked avatar tucks under the one before it. */
 const STACKED_AVATAR_OVERLAP = 14;
 const STACKED_AVATAR_BORDER = 2;
-
-const localStyles = StyleSheet.create({
-  declineButton: {
-    width: variables.componentSizeSmall,
-    height: variables.componentSizeSmall,
-    borderRadius: variables.componentSizeSmall / 2,
-  },
-});
 
 type InviteRowProps = {
   invite: PendingSessionInvite;
@@ -118,10 +110,9 @@ function InviteRow({
         shouldUseAutoHitSlop
         testID={`session-invite-decline-${sessionId}`}
         style={[
-          localStyles.declineButton,
+          styles.sessionInviteDeclineButton,
           styles.alignItemsCenter,
           styles.justifyContentCenter,
-          {backgroundColor: theme.buttonDefaultBG},
           isOffline && styles.opacitySemiTransparent,
         ]}>
         <Icon

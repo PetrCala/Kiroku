@@ -84,6 +84,14 @@ type Styles = Record<string, StyleObject | StyleFunction>;
 const SESSION_SCALE_HEIGHT = 6;
 const SESSION_SCALE_GAP = 2;
 
+// The date picker. A month spans 4-6 weeks; the grid is pinned to the 6-week
+// height so the modal never resizes between months (or when switching to the
+// year overview).
+const DATE_SELECTOR_DAY_HEIGHT = 45;
+const DATE_SELECTOR_WEEKS_HEIGHT = 6 * DATE_SELECTOR_DAY_HEIGHT;
+const DATE_SELECTOR_MONTH_HEIGHT = 48;
+const DATE_SELECTOR_YEAR_LABEL_HEIGHT = 34;
+
 // to prevent vertical text offset in Safari for badges, new lineHeight values have been added
 const lineHeightBadge: Pick<ViewStyle, 'lineHeight'> = Browser.isSafari()
   ? {lineHeight: variables.lineHeightXSmall}
@@ -3032,6 +3040,514 @@ const staticStyles = (theme: ThemeColors) =>
     // own it would let the touch through to what's under it.
     transparentOverlay: {
       backgroundColor: colors.nearlyTransparent,
+    },
+
+    countBadge: {
+      minWidth: 18,
+      height: 18,
+      borderRadius: 9,
+      paddingHorizontal: 4,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: theme.success,
+    },
+
+    countBadgeText: {
+      fontSize: variables.countBadgeFontSize,
+      fontWeight: '700',
+      textAlign: 'center',
+      color: theme.textLight,
+    },
+
+    dateSelector: {
+      padding: 16,
+      rowGap: 12,
+      borderRadius: variables.componentBorderRadiusLarge,
+      borderWidth: 1,
+      backgroundColor: theme.componentBG,
+      borderColor: theme.border,
+    },
+
+    dateSelectorTitle: {
+      fontWeight: '600',
+    },
+
+    dateSelectorActions: {
+      flexDirection: 'row',
+      columnGap: 8,
+      justifyContent: 'flex-end',
+    },
+
+    dateSelectorButton: {
+      minWidth: 96,
+    },
+
+    dateSelectorHeader: {
+      height: 50,
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+
+    // Mirrors the trailing dropdown chevron (12px icon + ml1 4px) so the
+    // month/year label is the true horizontal center of the header.
+    dateSelectorHeaderSpacer: {
+      width: 16,
+    },
+
+    dateSelectorOverview: {
+      height: DATE_SELECTOR_WEEKS_HEIGHT + DATE_SELECTOR_DAY_HEIGHT,
+    },
+
+    dateSelectorWeeks: {
+      height: DATE_SELECTOR_WEEKS_HEIGHT,
+    },
+
+    dateSelectorYear: {
+      height: DATE_SELECTOR_YEAR_LABEL_HEIGHT + 4 * DATE_SELECTOR_MONTH_HEIGHT,
+    },
+
+    dateSelectorYearLabel: {
+      height: DATE_SELECTOR_YEAR_LABEL_HEIGHT,
+      justifyContent: 'flex-end',
+      paddingHorizontal: 8,
+      paddingBottom: 4,
+    },
+
+    dateSelectorMonthCell: {
+      width: '33.33%',
+      height: DATE_SELECTOR_MONTH_HEIGHT,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+
+    dateSelectorMonth: {
+      minWidth: 72,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    pushNotificationBannerContainer: {
+      position: 'absolute',
+      left: 12,
+      right: 12,
+      zIndex: 1000,
+    },
+
+    pushNotificationBanner: {
+      borderRadius: 12,
+      borderWidth: StyleSheet.hairlineWidth,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      shadowOffset: {width: 0, height: 2},
+      shadowOpacity: 0.15,
+      shadowRadius: 8,
+      elevation: 6,
+      backgroundColor: theme.cardBG,
+      borderColor: theme.border,
+      shadowColor: theme.shadow,
+    },
+
+    qrCodePanel: {
+      padding: variables.qrCodePanelPadding,
+      borderRadius: 14,
+      backgroundColor: theme.white,
+    },
+
+    sessionInviteDeclineButton: {
+      width: variables.componentSizeSmall,
+      height: variables.componentSizeSmall,
+      borderRadius: variables.componentSizeSmall / 2,
+      backgroundColor: theme.buttonDefaultBG,
+    },
+
+    // The photo viewer. The bar at the top holds close, the count and "...".
+    sessionPhotoViewerBar: {
+      height: 56,
+      paddingHorizontal: 8,
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+
+    sessionPhotoViewerButton: {
+      width: variables.touchTargetSize,
+      height: variables.touchTargetSize,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    sessionPhotoViewerCount: {
+      flex: 1,
+      textAlign: 'center',
+      color: theme.white,
+    },
+
+    sessionPhotoViewerScale: {
+      marginTop: 8,
+      borderRadius: 3,
+      overflow: 'hidden',
+    },
+
+    // Black in both themes, as a photo doesn't change with the theme.
+    sessionPhotoViewerBackground: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: theme.black,
+    },
+
+    // Above the photo, which may be zoomed or pulled over them.
+    sessionPhotoViewerChrome: {
+      zIndex: 1,
+    },
+
+    sessionPhotoViewerLoading: {
+      ...StyleSheet.absoluteFillObject,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 20,
+    },
+
+    sessionPhotoViewerError: {
+      color: theme.white,
+      textAlign: 'center',
+    },
+
+    // What `@components/Text` applies on top of a caller's style: the app font
+    // and, for the normal size, its matching line height.
+    sessionsCalendarDayText: {...FontUtils.fontFamily.platform.EXP_NEUE},
+
+    sessionsCalendarDayUnitsText: {lineHeight: variables.fontSizeNormalHeight},
+
+    // Same press dim as `PressableWithFeedback`, applied by the pressable's own
+    // state instead of a per-cell animated opacity.
+    sessionsCalendarDayPressed: {opacity: variables.pressDimValue},
+
+    sessionsCalendarSkeletonTile: {
+      width: variables.sessionsCalendarDaySize,
+      height: variables.sessionsCalendarDaySize,
+      borderRadius: variables.sessionsCalendarTileRadius,
+      backgroundColor: theme.skeletonBase,
+    },
+
+    joinSessionEntry: {
+      minHeight: 56,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 20,
+      paddingVertical: 12,
+      marginTop: 8,
+      gap: 12,
+    },
+
+    friendListSectionHeader: {
+      minHeight: 36,
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      paddingBottom: 6,
+    },
+
+    friendRequestsRow: {
+      minHeight: 56,
+      marginHorizontal: 12,
+      marginVertical: 4,
+      borderRadius: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      gap: 10,
+      backgroundColor: theme.cardSoftBG,
+    },
+
+    friendRequestsRowAvatar: {
+      borderRadius: variables.avatarSizeSmall / 2 + 2,
+      borderWidth: 2,
+      overflow: 'hidden',
+      borderColor: theme.cardSoftBG,
+      backgroundColor: theme.buttonDefaultBG,
+    },
+
+    inviteAppDivider: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.border,
+    },
+
+    // Aspect ratios of the bundled 450px badge renders.
+    inviteAppStoreBadge: {
+      height: variables.storeBadgeHeight,
+      aspectRatio: 450 / 133,
+    },
+
+    inviteGooglePlayBadge: {
+      height: variables.storeBadgeHeight,
+      aspectRatio: 450 / 132,
+    },
+
+    noFriendInfo: {
+      width: '100%',
+      maxWidth: 360,
+    },
+
+    // A 52 pt photo in a 72 pt row. `minHeight`, so larger system text grows the
+    // row instead of clipping the status line.
+    userOverviewRow: {
+      minHeight: 72,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      gap: 14,
+    },
+
+    userOverviewText: {
+      flex: 1,
+      minWidth: 0,
+      gap: 3,
+    },
+
+    userOverviewStatusLine: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+
+    filterPill: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 16,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    drinkTypeChipRow: {
+      flexDirection: 'row',
+      columnGap: 6,
+      paddingVertical: 2,
+    },
+
+    rangeSegmentedControl: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      columnGap: 6,
+      rowGap: 6,
+    },
+
+    rangeSegmentedControlPill: {
+      minWidth: variables.touchTargetSize,
+    },
+
+    // Shared with its skeleton, so the swap to the real toolbar
+    // doesn't shift the content below it.
+    statsFilterToolbar: {
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      rowGap: 8,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      backgroundColor: theme.appBG,
+      borderBottomColor: theme.border,
+    },
+
+    statsFilterToolbarRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      columnGap: 8,
+    },
+
+    statsFilterToolbarToggles: {
+      // Right-align Compare + Live only so their right edges sit flush.
+      alignItems: 'flex-end',
+      // MUST match RangeSegmentedControl's rowGap so a wrapped period row lines up
+      // with the Live-only button on the second row.
+      rowGap: 6,
+    },
+
+    statsFilterToolbarSkeletonRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      columnGap: 8,
+    },
+
+    statsFilterToolbarSkeletonRange: {
+      flex: 1,
+      height: 32,
+    },
+
+    statsFilterToolbarSkeletonChips: {
+      flexDirection: 'row',
+      columnGap: 8,
+    },
+
+    topTabBar: {
+      elevation: 0,
+      shadowOpacity: 0,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      backgroundColor: theme.appBG,
+      borderBottomColor: theme.border,
+    },
+
+    topTabBarIndicator: {
+      height: 2,
+      backgroundColor: theme.success,
+    },
+
+    topTabBarLabel: {
+      fontSize: variables.topTabBarLabelFontSize,
+      fontWeight: '600',
+      textAlign: 'center',
+    },
+
+    dayOverviewAddButton: {
+      position: 'absolute',
+      right: 20,
+      bottom: 20,
+    },
+
+    // The code reads like the one under the QR code: big, spaced, centred.
+    joinSessionCodeInput: {
+      fontSize: variables.joinSessionCodeInputFontSize,
+      letterSpacing: 4,
+      textAlign: 'center',
+    },
+
+    sessionInviteCard: {
+      width: '100%',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingTop: 20,
+      paddingBottom: 24,
+      borderWidth: 1,
+      borderRadius: variables.componentBorderRadiusCard,
+      backgroundColor: theme.cardBG,
+      borderColor: theme.border,
+    },
+
+    sessionInviteResetRow: {
+      minHeight: variables.touchTargetSize,
+      justifyContent: 'center',
+      paddingHorizontal: 16,
+    },
+
+    inviteCodePass: {
+      width: '100%',
+      alignItems: 'center',
+      borderWidth: 1,
+      borderRadius: variables.componentBorderRadiusCard,
+      overflow: 'hidden',
+      backgroundColor: theme.cardBG,
+      borderColor: theme.border,
+    },
+
+    inviteCodeBand: {
+      width: '100%',
+      height: 44,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-around',
+      overflow: 'hidden',
+      backgroundColor: theme.appColor,
+    },
+
+    inviteCodeBandGlyph: {
+      opacity: 0.18,
+    },
+
+    inviteCodeAvatarRing: {
+      marginTop: -(
+        variables.inviteCodeAvatarSize / 2 +
+        variables.inviteCodeAvatarRing
+      ),
+      borderWidth: variables.inviteCodeAvatarRing,
+      borderRadius:
+        variables.inviteCodeAvatarSize / 2 + variables.inviteCodeAvatarRing,
+      borderColor: theme.cardBG,
+      backgroundColor: theme.cardBG,
+    },
+
+    inviteCodeAvatar: {
+      width: variables.inviteCodeAvatarSize,
+      height: variables.inviteCodeAvatarSize,
+      borderRadius: variables.inviteCodeAvatarSize / 2,
+    },
+
+    inviteCodeQRPanel: {
+      marginTop: 16,
+      padding: variables.qrCodePanelPadding,
+      borderRadius: 14,
+    },
+
+    inviteCodeLinkRow: {
+      width: '100%',
+      minHeight: variables.touchTargetSize,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 16,
+      borderWidth: 1,
+      borderRadius: 999,
+      borderColor: theme.border,
+    },
+
+    // Same brand pill as DayOverviewScreen's edit toggle, widened for a label.
+    addFriendsButton: {
+      height: 36,
+      paddingHorizontal: 14,
+      borderRadius: 999,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: theme.appColor,
+    },
+
+    statisticsSkeletonTabBar: {
+      flexDirection: 'row',
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      backgroundColor: theme.appBG,
+      borderBottomColor: theme.border,
+    },
+
+    statisticsSkeletonTabIndicator: {
+      height: 2,
+      width: '25%',
+      backgroundColor: theme.success,
+    },
+
+    statisticsPlaceholderGap: {
+      height: 16,
+    },
+
+    trendsTab: {
+      flexGrow: 1,
+      paddingHorizontal: 12,
+      paddingBottom: 24,
+    },
+
+    // Fixed-width digits, so the text doesn't jitter as the seconds change.
+    elapsedTime: {
+      fontVariant: ['tabular-nums'],
+    },
+
+    // Painted on top of NavigationRoot but below SplashScreenHider (zIndex 20)
+    // while the splash is up, so any one-frame mount lag in SplashScreenHider's
+    // tree can never expose React Navigation's white appBG. Plain View only:
+    // every JS-rendered child has its own first-paint lag, so the guard
+    // contributes the color, not the logo. The native loadingView covers the
+    // logo until SplashScreenHider catches up.
+    splashGuard: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: theme.splashBG,
+      zIndex: 19,
+    },
+
+    // One column for the body and the footer, so on a wide screen the buttons
+    // line up with the text they act on.
+    narrowColumn: {
+      maxWidth: variables.narrowColumnWidth,
     },
   }) satisfies StaticStyles;
 

@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import Button from '@components/Button';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import ScreenWrapper from '@components/ScreenWrapper';
@@ -12,7 +12,6 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
 import {normalizeJoinCode} from '@libs/SharedSessionUtils';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
-import variables from '@styles/variables';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 
@@ -21,18 +20,6 @@ import ROUTES from '@src/ROUTES';
  * `K7Q-X2M`), which `normalizeJoinCode` drops.
  */
 const MAX_TYPED_LENGTH = CONST.SHARED_SESSION.JOIN_CODE_LENGTH + 4;
-
-const localStyles = StyleSheet.create({
-  content: {
-    maxWidth: 420,
-  },
-  // The code reads like the one under the QR code: big, spaced, centred.
-  codeInput: {
-    fontSize: variables.joinSessionCodeInputFontSize,
-    letterSpacing: 4,
-    textAlign: 'center',
-  },
-});
 
 /**
  * Type a shared session's code by hand (RFC §7.1), for when scanning the QR
@@ -80,7 +67,7 @@ function JoinSessionCodeScreen() {
           styles.alignItemsCenter,
           styles.p5,
         ]}>
-        <View style={[styles.w100, localStyles.content]}>
+        <View style={[styles.w100, styles.narrowColumn]}>
           <Text style={[styles.textNormal, styles.mb5]}>
             {translate('sharedSessionJoin.code.hint')}
           </Text>
@@ -104,7 +91,7 @@ function JoinSessionCodeScreen() {
             spellCheck={false}
             maxLength={MAX_TYPED_LENGTH}
             returnKeyType="go"
-            inputStyle={localStyles.codeInput}
+            inputStyle={styles.joinSessionCodeInput}
             errorText={
               isInvalid
                 ? translate('sharedSessionJoin.code.invalid')

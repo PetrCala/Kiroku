@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {Share, StyleSheet, View} from 'react-native';
+import {Share, View} from 'react-native';
 import BottomActionBar from '@components/BottomActionBar';
 import Button from '@components/Button';
 import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
@@ -41,10 +41,6 @@ const QR_HORIZONTAL_INSET = 128;
 /** How long the copy row reads "Link copied". */
 const COPIED_FEEDBACK_MS = 2000;
 
-const AVATAR_SIZE = 76;
-const AVATAR_RING = 4;
-const BAND_HEIGHT = 44;
-
 // Decorative drink glyphs tiled across the pass band.
 const BAND_GLYPHS = [KirokuIcons.Beer, KirokuIcons.Wine, KirokuIcons.Cocktail];
 const BAND_SLOTS = Array.from({length: 14}, (_, slot) => ({
@@ -52,72 +48,17 @@ const BAND_SLOTS = Array.from({length: 14}, (_, slot) => ({
   src: BAND_GLYPHS[slot % BAND_GLYPHS.length],
 }));
 
-const localStyles = StyleSheet.create({
-  content: {
-    maxWidth: 420,
-  },
-  pass: {
-    width: '100%',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: variables.componentBorderRadiusCard,
-    overflow: 'hidden',
-  },
-  band: {
-    width: '100%',
-    height: BAND_HEIGHT,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    overflow: 'hidden',
-  },
-  bandGlyph: {
-    opacity: 0.18,
-  },
-  avatarRing: {
-    marginTop: -(AVATAR_SIZE / 2 + AVATAR_RING),
-    borderWidth: AVATAR_RING,
-    borderRadius: AVATAR_SIZE / 2 + AVATAR_RING,
-  },
-  avatar: {
-    width: AVATAR_SIZE,
-    height: AVATAR_SIZE,
-    borderRadius: AVATAR_SIZE / 2,
-  },
-  qrPanel: {
-    marginTop: 16,
-    padding: 12,
-    borderRadius: 14,
-  },
-  qrPlaceholder: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  linkRow: {
-    width: '100%',
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderRadius: 999,
-  },
-  linkText: {
-    flex: 1,
-  },
-});
-
 /** The pass card's brand band: faint drink glyphs on the brand color. */
 function DrinkPatternBand() {
+  const styles = useThemeStyles();
   const theme = useTheme();
   return (
     <View
-      style={[localStyles.band, {backgroundColor: theme.appColor}]}
+      style={styles.inviteCodeBand}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants">
       {BAND_SLOTS.map(slot => (
-        <View key={slot.id} style={localStyles.bandGlyph}>
+        <View key={slot.id} style={styles.inviteCodeBandGlyph}>
           <Icon
             src={slot.src}
             width={variables.iconSizeSmall}
@@ -212,7 +153,7 @@ function InviteCodeView({isResetting, hasResetFailed}: InviteCodeViewProps) {
           value={inviteLink}
           size={qrSize}
           accessibilityLabel={translate('inviteCode.qrCodeLabel')}
-          style={localStyles.qrPanel}
+          style={styles.inviteCodeQRPanel}
         />
       );
     }
@@ -221,8 +162,9 @@ function InviteCodeView({isResetting, hasResetFailed}: InviteCodeViewProps) {
       return (
         <View
           style={[
-            localStyles.qrPanel,
-            localStyles.qrPlaceholder,
+            styles.inviteCodeQRPanel,
+            styles.justifyContentCenter,
+            styles.alignItemsCenter,
             placeholderSize,
           ]}>
           <Text style={[styles.textNormal, styles.textAlignCenter]}>
@@ -235,8 +177,9 @@ function InviteCodeView({isResetting, hasResetFailed}: InviteCodeViewProps) {
       return (
         <View
           style={[
-            localStyles.qrPanel,
-            localStyles.qrPlaceholder,
+            styles.inviteCodeQRPanel,
+            styles.justifyContentCenter,
+            styles.alignItemsCenter,
             placeholderSize,
           ]}>
           <Text style={[styles.textNormal, styles.textAlignCenter]}>
@@ -254,8 +197,9 @@ function InviteCodeView({isResetting, hasResetFailed}: InviteCodeViewProps) {
     return (
       <View
         style={[
-          localStyles.qrPanel,
-          localStyles.qrPlaceholder,
+          styles.inviteCodeQRPanel,
+          styles.justifyContentCenter,
+          styles.alignItemsCenter,
           placeholderSize,
         ]}>
         <FlexibleLoadingIndicator />
@@ -272,21 +216,13 @@ function InviteCodeView({isResetting, hasResetFailed}: InviteCodeViewProps) {
           styles.p5,
         ]}>
         <View
-          style={[styles.w100, styles.alignItemsCenter, localStyles.content]}>
-          <View
-            style={[
-              localStyles.pass,
-              {backgroundColor: theme.cardBG, borderColor: theme.border},
-            ]}>
+          style={[styles.w100, styles.alignItemsCenter, styles.narrowColumn]}>
+          <View style={styles.inviteCodePass}>
             <DrinkPatternBand />
-            <View
-              style={[
-                localStyles.avatarRing,
-                {borderColor: theme.cardBG, backgroundColor: theme.cardBG},
-              ]}>
+            <View style={styles.inviteCodeAvatarRing}>
               <ProfileImage
                 photoUrl={userData?.profile?.photo_url}
-                style={localStyles.avatar}
+                style={styles.inviteCodeAvatar}
               />
             </View>
             <View
@@ -334,11 +270,7 @@ function InviteCodeView({isResetting, hasResetFailed}: InviteCodeViewProps) {
             accessibilityRole={CONST.ROLE.BUTTON}
             onPress={copyLink}
             disabled={!inviteLink}
-            style={[
-              localStyles.linkRow,
-              styles.mt5,
-              {borderColor: theme.border},
-            ]}>
+            style={[styles.inviteCodeLinkRow, styles.mt5]}>
             <Icon
               src={KirokuIcons.Link}
               width={variables.iconSizeSmall}
@@ -346,7 +278,7 @@ function InviteCodeView({isResetting, hasResetFailed}: InviteCodeViewProps) {
               fill={theme.icon}
             />
             <Text
-              style={[styles.textLabelSupporting, localStyles.linkText]}
+              style={[styles.textLabelSupporting, styles.flex1]}
               numberOfLines={1}>
               {inviteLink?.replace(/^https?:\/\//, '')}
             </Text>

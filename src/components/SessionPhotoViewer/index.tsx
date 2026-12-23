@@ -2,7 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import type {LayoutChangeEvent} from 'react-native';
 // The viewer covers everything, the app's own screens and modals included, and
 // draws its own close button, so it takes React Native's modal directly.
-import {Modal, StyleSheet, View} from 'react-native';
+import {Modal, View} from 'react-native';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import ConfirmModal from '@components/ConfirmModal';
 import CustomStatusBarAndBackground from '@components/CustomStatusBarAndBackground';
@@ -29,45 +29,11 @@ import type {SessionPhotoId} from '@src/types/onyx';
 import SessionPhotoViewerStage from './SessionPhotoViewerStage';
 import type {SessionPhotoViewerProps} from './types';
 
-/** The bar at the top: close, the count and "...". */
-const BAR_HEIGHT = 56;
-const BAR_INSET = 8;
-const BUTTON_SIZE = 44;
 const CLOSE_ICON_SIZE = 18;
 const MORE_ICON_SIZE = 16;
 
-/** The number at the bottom, inset from the edges and from the safe area. */
-const NUMBER_INSET = 16;
+/** Between the number at the bottom and the safe area. */
 const NUMBER_BOTTOM_GAP = 20;
-const SCALE_GAP = 8;
-const SCALE_RADIUS = 3;
-
-const viewerStyles = StyleSheet.create({
-  bar: {
-    height: BAR_HEIGHT,
-    paddingHorizontal: BAR_INSET,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  button: {
-    width: BUTTON_SIZE,
-    height: BUTTON_SIZE,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  count: {
-    flex: 1,
-    textAlign: 'center',
-  },
-  numbers: {
-    paddingHorizontal: NUMBER_INSET,
-  },
-  scale: {
-    marginTop: SCALE_GAP,
-    borderRadius: SCALE_RADIUS,
-    overflow: 'hidden',
-  },
-});
 
 /**
  * A session's photos full screen (docs/session-feed.md, 8.8): black in both
@@ -224,12 +190,13 @@ function SessionPhotoViewer({
           onClose={onClose}
           areKeysPaused={isMenuVisible || !!photoPendingRemoval}
           header={
-            <View style={[viewerStyles.bar, {marginTop: insets.top}]}>
+            <View
+              style={[styles.sessionPhotoViewerBar, {marginTop: insets.top}]}>
               <PressableWithFeedback
                 accessibilityLabel={translate('common.close')}
                 accessibilityRole={CONST.ROLE.BUTTON}
                 onPress={onClose}
-                style={viewerStyles.button}
+                style={styles.sessionPhotoViewerButton}
                 testID="session-photo-viewer-close">
                 <Icon
                   src={KirokuIcons.Close}
@@ -244,8 +211,7 @@ function SessionPhotoViewer({
                   style={[
                     styles.textNormal,
                     styles.textStrong,
-                    viewerStyles.count,
-                    {color: theme.white},
+                    styles.sessionPhotoViewerCount,
                   ]}
                   numberOfLines={1}
                   testID="session-photo-viewer-count">
@@ -263,7 +229,7 @@ function SessionPhotoViewer({
                     accessibilityLabel={translate('common.more')}
                     accessibilityRole={CONST.ROLE.BUTTON}
                     onPress={onMorePress}
-                    style={viewerStyles.button}
+                    style={styles.sessionPhotoViewerButton}
                     testID="session-photo-viewer-more">
                     <Icon
                       src={KirokuIcons.ThreeDots}
@@ -273,7 +239,7 @@ function SessionPhotoViewer({
                     />
                   </PressableWithFeedback>
                 ) : (
-                  <View style={viewerStyles.button} />
+                  <View style={styles.sessionPhotoViewerButton} />
                 )}
               </View>
             </View>
@@ -281,13 +247,13 @@ function SessionPhotoViewer({
           footer={
             <View
               style={[
-                viewerStyles.numbers,
+                styles.ph4,
                 {paddingBottom: insets.bottom + NUMBER_BOTTOM_GAP},
               ]}>
               <SessionNumberBlock
                 numbers={numbers}
                 isOnPhoto
-                scaleStyle={viewerStyles.scale}
+                scaleStyle={styles.sessionPhotoViewerScale}
               />
             </View>
           }

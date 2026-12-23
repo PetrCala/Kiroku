@@ -1,5 +1,5 @@
 import React, {useMemo} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import ScrollView from '@components/ScrollView';
 import {DowHourHeatmap} from '@components/Charts/DowHourHeatmap';
 import {Histogram} from '@components/Charts/Histogram';
@@ -29,23 +29,6 @@ import {
 } from '@libs/Statistics';
 import type {WeekStart} from '@libs/Statistics';
 import {useStatsDrillDown} from '@src/screens/Statistics/drilldown/DrillDownContext';
-
-const styles = StyleSheet.create({
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingBottom: 32,
-    paddingHorizontal: 16,
-  },
-  histogramRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  histogramCell: {
-    flex: 1,
-  },
-});
 
 const WEEK_START_BY_LABEL: Record<string, WeekStart> = {
   Sunday: 0,
@@ -198,8 +181,8 @@ function PatternsTab() {
     <View style={themeStyles.flex1}>
       <StatsFilterToolbar showSessionTypeToggle />
       <ScrollView
-        style={[styles.scroll, {backgroundColor: undefined}]}
-        contentContainerStyle={styles.scrollContent}>
+        style={[themeStyles.flex1, {backgroundColor: undefined}]}
+        contentContainerStyle={[themeStyles.ph4, themeStyles.pb8]}>
         <ChartCard title={translate('statistics.charts.hourOfDay.title')}>
           <HourPolar
             buckets={hourBuckets}
@@ -218,8 +201,8 @@ function PatternsTab() {
             isLoading={isLoading}
           />
         </ChartCard>
-        <View style={styles.histogramRow}>
-          <View style={styles.histogramCell}>
+        <View style={[themeStyles.flexRow, themeStyles.gap2]}>
+          <View style={themeStyles.flex1}>
             <ChartCard
               title={translate('statistics.charts.drinksPerSession.title')}
               footer={
@@ -244,7 +227,7 @@ function PatternsTab() {
               />
             </ChartCard>
           </View>
-          <View style={styles.histogramCell}>
+          <View style={themeStyles.flex1}>
             <ChartCard
               title={translate('statistics.charts.sessionDuration.title')}
               footer={

@@ -7,7 +7,7 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import {InteractionManager, StyleSheet, View} from 'react-native';
+import {InteractionManager, View} from 'react-native';
 import {SceneMap, TabView} from 'react-native-tab-view';
 import type {
   NavigationState,
@@ -19,7 +19,7 @@ import {StatsFilterToolbarSkeleton} from '@components/Statistics/StatsFilterTool
 import TopTabBar, {TOP_TAB_COMMON_OPTIONS} from '@components/TopTabBar';
 import useBottomTabBarHeight from '@hooks/useBottomTabBarHeight';
 import useLocalize from '@hooks/useLocalize';
-import useTheme from '@hooks/useTheme';
+import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import type {TranslationPaths} from '@src/languages/types';
 import waitForCanvasKit from '@libs/skiaWeb';
@@ -103,22 +103,6 @@ const renderScene = SceneMap({
   breakdown: BreakdownScene,
 });
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  lazyPlaceholder: {
-    flex: 1,
-  },
-  lazyPlaceholderBody: {
-    paddingHorizontal: 12,
-    paddingTop: 16,
-  },
-  lazyPlaceholderGap: {
-    height: 16,
-  },
-});
-
 // First mount of an inactive tab: paint a generic tab-shell skeleton so the
 // user sees structure for the 200–400ms it takes the tab's actual render +
 // deferred compute to land. Every lazy tab (Trends/Patterns/Breakdown) leads
@@ -127,12 +111,13 @@ const styles = StyleSheet.create({
 // "tap" and "mount" — used both as the TabView placeholder and as the Suspense
 // fallback while the tab's lazily-imported chart module is parsing.
 function TabLazyPlaceholder(): React.ReactNode {
+  const styles = useThemeStyles();
   return (
-    <View style={styles.lazyPlaceholder}>
+    <View style={styles.flex1}>
       <StatsFilterToolbarSkeleton />
-      <View style={styles.lazyPlaceholderBody}>
+      <View style={[styles.ph3, styles.pt4]}>
         <ChartSkeleton variant="card" />
-        <View style={styles.lazyPlaceholderGap} />
+        <View style={styles.statisticsPlaceholderGap} />
         <ChartSkeleton variant="card" />
       </View>
     </View>
@@ -144,8 +129,8 @@ function renderLazyPlaceholder(): React.ReactNode {
 }
 
 function StatisticsTabs() {
+  const styles = useThemeStyles();
   const {translate} = useLocalize();
-  const theme = useTheme();
   const {windowWidth} = useWindowDimensions();
   const bottomTabBarHeight = useBottomTabBarHeight();
   const [index, setIndex] = useState(0);
@@ -199,7 +184,7 @@ function StatisticsTabs() {
 
   return (
     <TabView
-      style={[styles.container, {backgroundColor: theme.appBG}]}
+      style={[styles.flex1, styles.appBG]}
       navigationState={{index, routes}}
       onIndexChange={setIndex}
       renderScene={renderScene}

@@ -7,33 +7,17 @@ import React, {memo} from 'react';
 // profiled, that machinery was most of the JS time of a fast fling. The raw
 // primitives below give the same tile, press dim, testIDs and a11y role.
 // eslint-disable-next-line no-restricted-imports
-import {Pressable, StyleSheet, Text, View} from 'react-native';
-import type {PressableStateCallbackType} from 'react-native';
+import {Pressable, Text, View} from 'react-native';
 import type {DateData} from 'react-native-calendars';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
 import HapticFeedback from '@libs/HapticFeedback';
-import FontUtils from '@styles/utils/FontUtils';
-import variables from '@styles/variables';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
 import type {MonthWeek} from './buildMonthSections';
 import type {DayCellData} from './deriveCalendarMonth';
 
 type ThemeStyles = ReturnType<typeof useThemeStyles>;
 type StyleUtils = ReturnType<typeof useStyleUtils>;
-
-const internalStyles = StyleSheet.create({
-  // What `@components/Text` applies on top of a caller's style: the app font
-  // and, for the normal size, its matching line height.
-  text: {...FontUtils.fontFamily.platform.EXP_NEUE},
-  unitsText: {lineHeight: variables.fontSizeNormalHeight},
-  // Same press dim as `PressableWithFeedback`, applied by the pressable's own
-  // state instead of a per-cell animated opacity.
-  pressed: {opacity: variables.pressDimValue},
-});
-
-const pressableStyle = ({pressed}: PressableStateCallbackType) =>
-  pressed ? internalStyles.pressed : undefined;
 
 /** Press payload, built only when a cell is actually pressed. */
 function dayKeyToDateData(key: DateString): DateData {
@@ -99,7 +83,9 @@ function WeekDayCellInner({
       <Pressable
         testID={`calendar-day-${dayKey}`}
         accessibilityRole="button"
-        style={pressableStyle}
+        style={({pressed}) =>
+          pressed ? styles.sessionsCalendarDayPressed : undefined
+        }
         onPress={() => onDayPress?.(dayKeyToDateData(dayKey))}
         onLongPress={
           onDayLongPress
@@ -118,7 +104,7 @@ function WeekDayCellInner({
           <Text
             allowFontScaling={false}
             style={[
-              internalStyles.text,
+              styles.sessionsCalendarDayText,
               StyleUtils.getSessionsCalendarDayLabelStyle(
                 marking,
                 isBeforeTracking,
@@ -130,8 +116,8 @@ function WeekDayCellInner({
             <Text
               allowFontScaling={false}
               style={[
-                internalStyles.text,
-                internalStyles.unitsText,
+                styles.sessionsCalendarDayText,
+                styles.sessionsCalendarDayUnitsText,
                 StyleUtils.getSessionsCalendarDayUnitsTextStyle(marking),
               ]}>
               {unitsText}

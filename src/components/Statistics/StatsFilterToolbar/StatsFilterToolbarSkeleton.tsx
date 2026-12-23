@@ -1,6 +1,6 @@
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import Skeleton from '@components/Skeleton';
-import useTheme from '@hooks/useTheme';
+import useThemeStyles from '@hooks/useThemeStyles';
 
 type StatsFilterToolbarSkeletonProps = {
   /**
@@ -9,45 +9,6 @@ type StatsFilterToolbarSkeletonProps = {
    */
   showDrinkTypeFilter?: boolean;
 };
-
-// Mirrors the real toolbar container in StatsFilterToolbar/index.tsx so the
-// strip occupies the same vertical space and the swap to the real toolbar
-// doesn't shift the content below it.
-const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    rowGap: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    columnGap: 8,
-  },
-  segmented: {
-    flex: 1,
-    height: 32,
-  },
-  // Mirrors the shared PeriodHeader row: label leading, two round 32pt nav
-  // buttons trailing, 48pt tall.
-  periodRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 48,
-  },
-  periodSpacer: {
-    flex: 1,
-  },
-  periodNavButton: {
-    marginLeft: 6,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    columnGap: 8,
-  },
-});
 
 const CHIP_COUNT = 4;
 
@@ -60,35 +21,35 @@ const CHIP_COUNT = 4;
 function StatsFilterToolbarSkeleton({
   showDrinkTypeFilter = true,
 }: StatsFilterToolbarSkeletonProps) {
-  const theme = useTheme();
+  const styles = useThemeStyles();
 
   return (
     <View
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel="Loading"
-      style={[
-        styles.container,
-        {backgroundColor: theme.appBG, borderBottomColor: theme.border},
-      ]}>
-      <View style={styles.row}>
-        <View style={styles.segmented}>
+      style={styles.statsFilterToolbar}>
+      <View style={styles.statsFilterToolbarSkeletonRow}>
+        <View style={styles.statsFilterToolbarSkeletonRange}>
           <Skeleton width="100%" height={32} radius={8} />
         </View>
         <Skeleton width={88} height={32} radius={8} />
       </View>
-      <View style={styles.periodRow}>
+      <View
+        // Mirrors the shared PeriodHeader row: label leading, two round 32pt nav
+        // buttons trailing, 48pt tall.
+        style={styles.periodHeader}>
         <Skeleton width={140} height={18} radius={6} />
-        <View style={styles.periodSpacer} />
-        <View style={styles.periodNavButton}>
+        <View style={styles.flex1} />
+        <View style={styles.periodHeaderNavButtonGap}>
           <Skeleton width={32} height={32} radius={16} />
         </View>
-        <View style={styles.periodNavButton}>
+        <View style={styles.periodHeaderNavButtonGap}>
           <Skeleton width={32} height={32} radius={16} />
         </View>
       </View>
       {showDrinkTypeFilter ? (
-        <View style={styles.chipRow}>
+        <View style={styles.statsFilterToolbarSkeletonChips}>
           {Array.from({length: CHIP_COUNT}, (_v, i) => (
             <Skeleton
               // eslint-disable-next-line react/no-array-index-key

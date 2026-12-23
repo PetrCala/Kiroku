@@ -1,6 +1,6 @@
 import type {StackScreenProps} from '@react-navigation/stack';
 import React, {useCallback, useEffect, useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import showAlert from '@components/Alert';
 import Button from '@components/Button';
@@ -40,12 +40,6 @@ const REDEEM_ERROR_MESSAGES: Record<InviteErrorKind, TranslationPaths> = {
   unavailable: 'addFriendScreen.error.couldNotAdd',
   failed: 'addFriendScreen.error.generic',
 };
-
-const localStyles = StyleSheet.create({
-  content: {
-    maxWidth: 420,
-  },
-});
 
 /**
  * Target of a personal invite link (`add/<code>`), registered in both root
@@ -307,7 +301,7 @@ function AddFriendScreen({route}: AddFriendScreenProps) {
           styles.p5,
         ]}>
         <View
-          style={[styles.w100, styles.alignItemsCenter, localStyles.content]}>
+          style={[styles.w100, styles.alignItemsCenter, styles.narrowColumn]}>
           {renderBody()}
         </View>
       </ScrollView>

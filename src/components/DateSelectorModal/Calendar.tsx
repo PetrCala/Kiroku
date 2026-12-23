@@ -13,7 +13,7 @@ import {
 import {FlashList} from '@shopify/flash-list';
 import type {FlashListRef} from '@shopify/flash-list';
 import React, {useCallback, useRef, useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import generateMonthMatrix from '@components/DatePicker/CalendarPicker/generateMonthMatrix';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
@@ -28,73 +28,6 @@ import DateUtils from '@libs/DateUtils';
 import Str from '@libs/common/str';
 import CONST from '@src/CONST';
 import type {CalendarProps, CalendarView} from './types';
-
-const DAY_CELL_HEIGHT = 45;
-const MONTH_CELL_HEIGHT = 48;
-const YEAR_LABEL_HEIGHT = 34;
-const YEAR_BLOCK_HEIGHT = YEAR_LABEL_HEIGHT + 4 * MONTH_CELL_HEIGHT;
-// A month spans 4-6 weeks; pin the grid to the 6-week height so the modal
-// never resizes between months (or when switching to the year overview).
-const WEEKS_HEIGHT = 6 * DAY_CELL_HEIGHT;
-const OVERVIEW_HEIGHT = WEEKS_HEIGHT + DAY_CELL_HEIGHT;
-
-const localStyles = StyleSheet.create({
-  header: {
-    height: 50,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  // PressableWithFeedback applies `style` to the inner pressable, not to the
-  // OpacityView wrapper that is the actual flex child of the header row. The
-  // grow-to-fill must live on `wrapperStyle` or the title collapses to content
-  // width and the whole row packs to the left.
-  headerTitleWrapper: {
-    flex: 1,
-  },
-  headerTitle: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  // Mirrors the trailing dropdown chevron (12px icon + ml1 4px) so the
-  // month/year label is the true horizontal center of the header.
-  headerTitleChevronSpacer: {
-    width: 16,
-  },
-  overview: {
-    height: OVERVIEW_HEIGHT,
-  },
-  weeks: {
-    height: WEEKS_HEIGHT,
-  },
-  yearBlock: {
-    height: YEAR_BLOCK_HEIGHT,
-  },
-  yearLabel: {
-    height: YEAR_LABEL_HEIGHT,
-    justifyContent: 'flex-end',
-    paddingHorizontal: 8,
-    paddingBottom: 4,
-  },
-  monthGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  monthCell: {
-    width: '33.33%',
-    height: MONTH_CELL_HEIGHT,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  monthPill: {
-    minWidth: 72,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
 
 /**
  * Unified calendar grid powering both the single-date and date-range pickers.
@@ -224,11 +157,11 @@ function Calendar(props: CalendarProps) {
   }, [initialScrollIndex]);
 
   const renderYearBlock = ({item: year}: {item: number}) => (
-    <View style={localStyles.yearBlock}>
-      <View style={localStyles.yearLabel}>
+    <View style={themeStyles.dateSelectorYear}>
+      <View style={themeStyles.dateSelectorYearLabel}>
         <Text style={themeStyles.sidebarLinkTextBold}>{year}</Text>
       </View>
-      <View style={localStyles.monthGrid}>
+      <View style={[themeStyles.flexRow, themeStyles.flexWrap]}>
         {monthShortNames.map((monthName, month) => {
           const monthStart = startOfMonth(new Date(year, month, 1));
           const monthEnd = endOfMonth(monthStart);
@@ -237,14 +170,14 @@ function Calendar(props: CalendarProps) {
           const isSelectedMonth =
             year === monthView.getFullYear() && month === monthView.getMonth();
           return (
-            <View key={monthName} style={localStyles.monthCell}>
+            <View key={monthName} style={themeStyles.dateSelectorMonthCell}>
               <PressableWithFeedback
                 disabled={isDisabled}
                 onPress={() => handleMonthSelect(year, month)}
                 hoverDimmingValue={1}
                 accessibilityLabel={`${monthName} ${year}`}
                 style={[
-                  localStyles.monthPill,
+                  themeStyles.dateSelectorMonth,
                   isSelectedMonth
                     ? {backgroundColor: theme.appColor}
                     : undefined,
@@ -271,7 +204,7 @@ function Calendar(props: CalendarProps) {
 
   return (
     <View>
-      <View style={localStyles.header}>
+      <View style={themeStyles.dateSelectorHeader}>
         {view === 'month' ? (
           <PeriodNavButton
             direction={CONST.DIRECTION.LEFT}
@@ -282,10 +215,18 @@ function Calendar(props: CalendarProps) {
         <PressableWithFeedback
           onPress={() => setView(view === 'month' ? 'overview' : 'month')}
           hoverDimmingValue={1}
-          wrapperStyle={localStyles.headerTitleWrapper}
-          style={localStyles.headerTitle}
+          // PressableWithFeedback applies `style` to the inner pressable, not to the
+          // OpacityView wrapper that is the actual flex child of the header row. The
+          // grow-to-fill must live on `wrapperStyle` or the title collapses to content
+          // width and the whole row packs to the left.
+          wrapperStyle={themeStyles.flex1}
+          style={[
+            themeStyles.flexRow,
+            themeStyles.justifyContentCenter,
+            themeStyles.alignItemsCenter,
+          ]}
           accessibilityLabel={titleLabel}>
-          <View style={localStyles.headerTitleChevronSpacer} />
+          <View style={themeStyles.dateSelectorHeaderSpacer} />
           <Text style={themeStyles.sidebarLinkTextBold}>{titleLabel}</Text>
           <Icon
             src={KirokuIcons.DownArrow}
@@ -305,7 +246,7 @@ function Calendar(props: CalendarProps) {
       </View>
 
       {view === 'overview' ? (
-        <View style={localStyles.overview}>
+        <View style={themeStyles.dateSelectorOverview}>
           <FlashList
             ref={yearListRef}
             data={years}
@@ -334,7 +275,7 @@ function Calendar(props: CalendarProps) {
             ))}
           </View>
 
-          <View style={localStyles.weeks}>
+          <View style={themeStyles.dateSelectorWeeks}>
             {monthMatrix.map(week => {
               const firstRealDay = week.find(d => !!d) ?? 0;
               const weekKey = `${monthView.getFullYear()}-${monthView.getMonth()}-w${firstRealDay}`;

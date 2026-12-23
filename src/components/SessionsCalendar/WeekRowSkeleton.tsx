@@ -1,17 +1,7 @@
 import React, {memo} from 'react';
-import {StyleSheet, View} from 'react-native';
-import useTheme from '@hooks/useTheme';
+import {View} from 'react-native';
 import useThemeStyles from '@hooks/useThemeStyles';
-import variables from '@styles/variables';
 import type {MonthWeek} from './buildMonthSections';
-
-const internalStyles = StyleSheet.create({
-  tile: {
-    width: variables.sessionsCalendarDaySize,
-    height: variables.sessionsCalendarDaySize,
-    borderRadius: variables.sessionsCalendarTileRadius,
-  },
-});
 
 type WeekRowSkeletonProps = {
   /** The week-row geometry to mirror — blank cells stay blank so the skeleton
@@ -33,7 +23,6 @@ type WeekRowSkeletonProps = {
  */
 function WeekRowSkeleton({row}: WeekRowSkeletonProps) {
   const styles = useThemeStyles();
-  const theme = useTheme();
   return (
     <View style={styles.sessionsCalendarWeekRow}>
       {row.days.map((dayKey, idx) => (
@@ -42,14 +31,7 @@ function WeekRowSkeleton({row}: WeekRowSkeletonProps) {
           // eslint-disable-next-line react/no-array-index-key
           key={idx}
           style={dayKey ? styles.sessionsCalendarWeekCell : styles.flex1}>
-          {dayKey ? (
-            <View
-              style={[
-                internalStyles.tile,
-                {backgroundColor: theme.skeletonBase},
-              ]}
-            />
-          ) : null}
+          {dayKey ? <View style={styles.sessionsCalendarSkeletonTile} /> : null}
         </View>
       ))}
     </View>

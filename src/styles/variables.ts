@@ -171,4 +171,13 @@ export default {
   sessionJoinCodeLineHeight: 44,
   // For the helper class `lh16`, which is named by its number as well.
   fixedLineHeight16: 16,
+
+  // The widest a column of text and buttons gets on a large screen.
+  narrowColumnWidth: 420,
+  // The white margin around a QR code, which cameras need to find its edge.
+  qrCodePanelPadding: 12,
+  // Legible and above both stores' minimum badge size.
+  storeBadgeHeight: 44,
+  inviteCodeAvatarSize: 76,
+  inviteCodeAvatarRing: 4,
 } as const;

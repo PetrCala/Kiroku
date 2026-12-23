@@ -1,5 +1,5 @@
 import React from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
@@ -9,17 +9,6 @@ import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
-
-const localStyles = StyleSheet.create({
-  header: {
-    minHeight: 36,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingBottom: 6,
-  },
-});
 
 type FriendListSectionHeaderProps = {
   /** The section's name with its count, for example "Friends · 9" */
@@ -42,7 +31,7 @@ function FriendListSectionHeader({
   const theme = useTheme();
   const {translate} = useLocalize();
   return (
-    <View style={localStyles.header}>
+    <View style={styles.friendListSectionHeader}>
       <Text
         accessibilityRole="header"
         style={[

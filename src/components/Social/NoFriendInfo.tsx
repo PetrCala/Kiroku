@@ -1,5 +1,5 @@
 import React from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import Button from '@components/Button';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
@@ -13,13 +13,6 @@ type NoFriendInfoProps = {
   title?: string;
 };
 
-const localStyles = StyleSheet.create({
-  content: {
-    width: '100%',
-    maxWidth: 360,
-  },
-});
-
 /**
  * Empty state for the friend list and the empty Friend Requests tab: a
  * headline, one plain line, and both ways to add someone. Each opens the Add
@@ -31,7 +24,7 @@ function NoFriendInfo({title}: NoFriendInfoProps) {
 
   return (
     <View style={[styles.fullScreenCenteredContent, styles.ph5]}>
-      <View style={[styles.alignItemsCenter, localStyles.content]}>
+      <View style={[styles.alignItemsCenter, styles.noFriendInfo]}>
         <Text style={[styles.textHeadlineH1, styles.textAlignCenter]}>
           {title ?? translate('socialScreen.noFriendsYet')}
         </Text>

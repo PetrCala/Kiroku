@@ -1,22 +1,11 @@
 import React, {useCallback} from 'react';
-import {StyleSheet} from 'react-native';
 import PressableWithFeedback from '@components/Pressable/PressableWithFeedback';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useStatsContext from '@hooks/useStatsContext';
 import useTheme from '@hooks/useTheme';
+import useThemeStyles from '@hooks/useThemeStyles';
 import variables from '@styles/variables';
-
-const styles = StyleSheet.create({
-  pill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
 
 /**
  * "Live only" filter chip for the Patterns-tab timing charts (hour-of-day,
@@ -27,6 +16,7 @@ const styles = StyleSheet.create({
  * every timing chart switches together. Alignment is left to the parent.
  */
 function SessionTypeToggle() {
+  const styles = useThemeStyles();
   const {translate} = useLocalize();
   const {appColor, border, text, textReversed} = useTheme();
   const {liveOnly, setLiveOnly} = useStatsContext();
@@ -44,7 +34,7 @@ function SessionTypeToggle() {
       accessibilityState={{selected: liveOnly}}
       onPress={toggle}
       style={[
-        styles.pill,
+        styles.filterPill,
         {
           backgroundColor: liveOnly ? appColor : 'transparent',
           borderColor: liveOnly ? appColor : border,

@@ -1,23 +1,12 @@
 import React, {useCallback} from 'react';
-import {StyleSheet} from 'react-native';
 import PressableWithFeedback from '@components/Pressable/PressableWithFeedback';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
+import useThemeStyles from '@hooks/useThemeStyles';
 import type {Comparison} from '@components/StatsContextProvider/types';
 import variables from '@styles/variables';
 import type {TranslationPaths} from '@src/languages/types';
-
-const styles = StyleSheet.create({
-  pill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
 
 function getNextComparison(current: Comparison): Comparison {
   if (current === 'none') {
@@ -45,6 +34,7 @@ type Props = {
 };
 
 function ComparisonToggle({value, onChange}: Props) {
+  const styles = useThemeStyles();
   const {translate} = useLocalize();
   const {appColor, border, text, textReversed} = useTheme();
 
@@ -61,7 +51,7 @@ function ComparisonToggle({value, onChange}: Props) {
       accessibilityState={{selected: isActive}}
       onPress={cycle}
       style={[
-        styles.pill,
+        styles.filterPill,
         {
           backgroundColor: isActive ? appColor : 'transparent',
           borderColor: isActive ? appColor : border,

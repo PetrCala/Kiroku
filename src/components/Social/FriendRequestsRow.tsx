@@ -1,5 +1,5 @@
 import React, {useEffect, useRef} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import CountBadge from '@components/CountBadge';
 import Icon from '@components/Icon';
@@ -24,26 +24,6 @@ import ROUTES from '@src/ROUTES';
 const MAX_STACKED_AVATARS = 3;
 /** How far each stacked photo tucks under the one before it. */
 const STACKED_AVATAR_OVERLAP = 8;
-const STACKED_AVATAR_BORDER = 2;
-
-const localStyles = StyleSheet.create({
-  card: {
-    minHeight: 56,
-    marginHorizontal: 12,
-    marginVertical: 4,
-    borderRadius: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    gap: 10,
-  },
-  stackedAvatar: {
-    borderRadius: (variables.avatarSizeSmall + 2 * STACKED_AVATAR_BORDER) / 2,
-    borderWidth: STACKED_AVATAR_BORDER,
-    overflow: 'hidden',
-  },
-});
 
 /**
  * Friend requests waiting for an answer, as one row at the top of the friend
@@ -98,18 +78,16 @@ function FriendRequestsRow() {
       accessibilityRole={CONST.ROLE.BUTTON}
       onPress={() => Navigation.navigate(ROUTES.SOCIAL_FRIEND_REQUESTS)}
       testID="friends-requests-row"
-      style={[localStyles.card, {backgroundColor: theme.cardSoftBG}]}>
+      style={styles.friendRequestsRow}>
       <View style={styles.flexRow}>
         {stackedIDs.map((userID, index) => (
           <View
             key={userID}
             style={[
-              localStyles.stackedAvatar,
+              styles.friendRequestsRowAvatar,
               {
                 marginLeft: index === 0 ? 0 : -STACKED_AVATAR_OVERLAP,
                 zIndex: stackedIDs.length - index,
-                borderColor: theme.cardSoftBG,
-                backgroundColor: theme.buttonDefaultBG,
               },
             ]}>
             <ProfileImage

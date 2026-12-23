@@ -1,4 +1,4 @@
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import Button from '@components/Button';
 import ProfileImage from '@components/ProfileImage';
 import {SupporterBadgeForUser} from '@components/SupporterBadge';
@@ -18,34 +18,6 @@ import type IconAsset from '@src/types/utils/IconAsset';
 
 /** Size of the icon that leads a status line. */
 const STATUS_ICON_SIZE = 14;
-
-const localStyles = StyleSheet.create({
-  // A 52 pt photo in a 72 pt row. `minHeight`, so larger system text grows the
-  // row instead of clipping the status line.
-  row: {
-    minHeight: 72,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    gap: 14,
-  },
-  text: {
-    flex: 1,
-    minWidth: 0,
-    gap: 3,
-  },
-  nameLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  statusLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-});
 
 type UserOverviewProps = {
   userID: string;
@@ -157,15 +129,15 @@ function UserOverview({
   const statusColor = status.isActive ? theme.textSupporting : theme.icon;
 
   return (
-    <View key={`${userID}-container`} style={localStyles.row}>
+    <View key={`${userID}-container`} style={styles.userOverviewRow}>
       <ProfileImage
         key={`${userID}-profile-icon`}
         photoUrl={profileData.photo_url}
         style={styles.avatarMedium}
         onSettled={onAvatarSettled ? () => onAvatarSettled(userID) : undefined}
       />
-      <View style={localStyles.text}>
-        <View style={localStyles.nameLine}>
+      <View style={styles.userOverviewText}>
+        <View style={[styles.flexRow, styles.alignItemsCenter, styles.gap1]}>
           <Text
             key={`${userID}-nickname`}
             style={[styles.headerText, styles.flexShrink1]}
@@ -175,7 +147,7 @@ function UserOverview({
           </Text>
           <SupporterBadgeForUser userID={userID} size="small" />
         </View>
-        <View style={localStyles.statusLine}>
+        <View style={styles.userOverviewStatusLine}>
           {!!status.icon && (
             <Icon
               src={status.icon}
@@ -213,5 +185,4 @@ function UserOverview({
   );
 }
 
-export {localStyles as userOverviewStyles};
 export default UserOverview;
