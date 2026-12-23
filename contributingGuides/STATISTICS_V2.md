@@ -1,5 +1,7 @@
 # Statistics — v2 direction (supersedes STATISTICS.md §7)
 
+> This design is being replaced by [`docs/statistics.md`](../docs/statistics.md), behind the flag `NEW_STATISTICS`.
+
 Status: **shipped 2026-05-26 — epic #576**
 Last updated: 2026-05-25
 Authors: design conversation summarised from `mockups/DIRECTION_REVIEW.md` + the §9 fork resolutions
