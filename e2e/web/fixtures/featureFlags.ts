@@ -151,29 +151,39 @@ export async function emitConfigUpdate(
 }
 
 /**
- * The `feature_flags` Onyx has persisted for `config` (IndexedDB `OnyxDB`), or
- * `undefined` when the key or the field is absent. Reads storage, not React, so
- * it shows whether an override reached the app even when nothing re-rendered.
+ * What Onyx has persisted under `key` (IndexedDB `OnyxDB`), or `undefined` when
+ * it holds nothing. Reads storage, not React, so it shows whether a value
+ * reached the app even when nothing re-rendered.
  */
-export async function readPersistedFeatureFlags(page: Page): Promise<unknown> {
+export async function readPersistedOnyxValue(
+  page: Page,
+  key: string,
+): Promise<Record<string, unknown> | undefined> {
   return page.evaluate(
-    () =>
-      new Promise<unknown>((resolve, reject) => {
+    onyxKey =>
+      new Promise<Record<string, unknown> | undefined>((resolve, reject) => {
         const open = indexedDB.open('OnyxDB');
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
           const read = open.result
             .transaction('keyvaluepairs', 'readonly')
             .objectStore('keyvaluepairs')
-            .get('config');
+            .get(onyxKey);
           read.onerror = () => reject(read.error);
-          read.onsuccess = () => {
-            const config = read.result as {feature_flags?: unknown} | undefined;
-            resolve(config?.feature_flags);
-          };
+          read.onsuccess = () =>
+            resolve(read.result as Record<string, unknown> | undefined);
         };
       }),
+    key,
   );
+}
+
+/**
+ * The `feature_flags` Onyx has persisted for `config`, or `undefined` when the
+ * key or the field is absent.
+ */
+export async function readPersistedFeatureFlags(page: Page): Promise<unknown> {
+  return (await readPersistedOnyxValue(page, 'config'))?.feature_flags;
 }
 
 /**
