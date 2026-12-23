@@ -14,34 +14,23 @@ The canonical list of valid token names is the `ThemeColors` type in [`src/style
 ### Incorrect
 
 ```tsx
-function DestructiveButton() {
+function DeleteIcon() {
   const theme = useTheme();
-  const StyleUtils = useStyleUtils();
-  // appColor is the brand-yellow accent — wrong semantic for a destructive button
-  return (
-    <Button
-      style={StyleUtils.getBackgroundColorStyle(theme.appColor)}
-      title="Delete"
-    />
-  );
+  // appColor is the brand yellow, the wrong meaning for a destructive action
+  return <Icon src={KirokuIcons.Delete} fill={theme.appColor} />;
 }
 ```
 
 ### Correct
 
 ```tsx
-function DestructiveButton() {
+function DeleteIcon() {
   const theme = useTheme();
-  const StyleUtils = useStyleUtils();
-  return (
-    <Button
-      style={StyleUtils.getBackgroundColorStyle(theme.danger)}
-      hoverStyles={StyleUtils.getBackgroundColorStyle(theme.dangerHover)}
-      title="Delete"
-    />
-  );
+  return <Icon src={KirokuIcons.Delete} fill={theme.danger} />;
 }
 ```
+
+A component that knows the role picks the token itself: `<Button danger text="Delete" />`.
 
 #### Common disambiguations
 

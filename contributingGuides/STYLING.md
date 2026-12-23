@@ -4,28 +4,32 @@ How to style a component in Kiroku. The system is Expensify's, organised the sam
 
 ## Where to define styles
 
-| What you have                                                    | Where it goes                                                                    |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Common spacing, flex, size, border, position                     | Nothing to define: helper classes from `src/styles/utils/*.ts`, like `styles.p3` |
-| A style of its own                                               | `staticStyles` in `src/styles/index.ts`                                          |
-| A style that depends on a state or a value                       | a function in `dynamicStyles`, same file                                         |
-| An object that a library or a DOM element (`<iframe>`) needs raw | `plainStyles`, same file                                                         |
-| A computed style that any component could use                    | `StyleUtils`, in `src/styles/utils/index.ts` or `utils/generators/`              |
-| A size: font, line height, radius, icon, column                  | `src/styles/variables.ts`                                                        |
-| A new shade, or a shadow                                         | `src/styles/theme/colors.ts`                                                     |
-| What a colour means in light and dark                            | `src/styles/theme/themes/*.ts`, typed in `theme/types.ts`                        |
+| What you have                                                           | Where it goes                                                                    |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Common spacing, flex, size, border, position                            | Nothing to define: helper classes from `src/styles/utils/*.ts`, like `styles.p3` |
+| A style of its own                                                      | `staticStyles` in `src/styles/index.ts`                                          |
+| A style that depends on a state or a value                              | a function in `dynamicStyles`, same file                                         |
+| An object that must stay uncompiled ([why](#static-dynamic-and-plain))  | `plainStyles`, same file                                                         |
+| A computed style that any component could use                           | `StyleUtils`, in `src/styles/utils/index.ts` or `utils/generators/`              |
+| A font size, a line height, or a size that several places must agree on | `src/styles/variables.ts`. Any other number stays in the style                   |
+| A new shade, or a shadow                                                | `src/styles/theme/colors.ts`                                                     |
+| What a colour means in light and dark                                   | `src/styles/theme/themes/*.ts`, typed in `theme/types.ts`                        |
 
-Components read all of it through `useThemeStyles()`, `useStyleUtils()` and `useTheme()`. They don't import the files.
+Components read all of it through `useThemeStyles()`, `useStyleUtils()` and `useTheme()`. The one file they import is `variables`, for a size needed outside a style: an icon's `width` prop, a breakpoint. If the size only ends up in a style, put that style in `src/styles` instead.
 
 ### Static, dynamic and plain
 
 `staticStyles(theme)` goes through `StyleSheet.create`, so it holds objects only. Everything else follows from that: a function belongs in `dynamicStyles`, and an object that must stay uncompiled in `plainStyles`. The type check rejects a function among the static styles.
 
+On web a created style loses to the page's focus ring (`web/index.html`) and to the browser's own look of a filled-in field. So a shadow or an outline on anything that can have the focus, such as a button, goes into `plainStyles`, and so do the overrides for such a field. Otherwise the ring replaces the shadow. The rest of `plainStyles` is styles for DOM elements (`<iframe>`) or libraries that read them raw, `pointerEventsBoxNone`, and groups of styles such as `offlineFeedback`. The comments there give the reason for each.
+
 ```ts
 // staticStyles
 countBadgeText: {
+  fontSize: variables.countBadgeFontSize,
   fontWeight: '700',
   textAlign: 'center',
+  color: theme.textLight,
 },
 
 // dynamicStyles
@@ -38,7 +42,9 @@ sessionColorMarker: (sessionColor: CalendarColors) =>
   }) satisfies ViewStyle,
 ```
 
-On web, a specific property of a created style beats a general one whatever their order, so `[styles.pl4, styles.p2]` keeps its left padding of 16. With plain objects the later one wins. iOS and Android treat every object the way web treats a created style. A property set to `undefined` clears an earlier value on iOS and Android and does nothing on web, so don't rely on it.
+**Don't set the same side twice through different property names in one list**, such as `padding` and `paddingLeft`, `margin` and `marginHorizontal`, or `borderWidth` and `borderTopWidth`. The specific name wins on iOS and Android whatever the order, and on web only between created styles. What `StyleUtils`, `dynamicStyles` and `plainStyles` build is plain, and on web a plain object beats a created style: `[{padding: 8}, styles.pl4]` has a left padding of 8 on web and 16 on a phone. When you must override, set the exact same property. Then the later one wins everywhere.
+
+A property set to `undefined` clears an earlier value on iOS and Android and does nothing on web, so don't rely on it.
 
 ## Colours and text sizes
 
@@ -77,7 +83,7 @@ The same array of styles on the same kind of element, for the third time, become
 
 ## No inline styles
 
-Don't write a style object in a `style` prop, or in any `*Style` or `*Styles` prop: not alone, not in an array, not behind `&&` or a ternary. Moving the object to a constant or a `useMemo` gets it past lint, and is the same thing.
+Don't write a style object in a `style` prop, or in any `*Style` or `*Styles` prop, or under such a key of `screenOptions`: not alone, not in an array, not behind `&&` or a ternary. Moving the object to a constant or a `useMemo` gets it past lint, and is the same thing.
 
 ```tsx
 // Bad
@@ -103,7 +109,7 @@ Don't write a style object in a `style` prop, or in any `*Style` or `*Styles` pr
 
 ## Passing styles through props
 
-Name the prop after the element it changes, such as `titleStyles` or `containerStyle`. A plain `style` prop belongs to the root of a simple component. Type it `StyleProp<ViewStyle>` or `StyleProp<TextStyle>`, and put it last in the array, so that the caller wins:
+Name the prop after the element it changes, such as `titleStyles` or `containerStyle`. A plain `style` prop belongs to the root of a simple component. Type it `StyleProp<ViewStyle>` or `StyleProp<TextStyle>`, and put it last in the array. The caller then wins wherever both set [the exact same property](#static-dynamic-and-plain):
 
 ```tsx
 <View style={[styles.countBadge, style]} />
@@ -124,7 +130,7 @@ A style that nothing reads any more should go in the same pull request as its la
 bun run gh-actions-unused-styles
 ```
 
-It takes about ten seconds and lists keys of `src/styles/index.ts` that the app doesn't use. A key that only tests read counts as unused. CI runs the same script on pull requests that touch `src`.
+It takes about ten seconds and lists keys of `src/styles/index.ts` that the app doesn't use. A key that only tests read counts as unused. It looks at top-level keys only, so a group such as `offlineFeedback` counts as used when any style in it is. CI runs the same script on pull requests that touch `src`.
 
 ## When lint fails
 
@@ -146,4 +152,8 @@ For a single line that can't follow the rule, say why:
 
 The comment turns off all the rules above for that line, except the import one (`no-restricted-imports`). Don't add entries to `eslint-suppressions.json`.
 
-Lint can't see everything. It misses colour names (`'black'`), opacity glued onto a colour (`${theme.appColor}33`), sizes that arrive through a constant, and style objects built outside the JSX. Those are left to review.
+Lint can't see everything. These are left to review:
+
+- **Colours:** names (`'black'`), opacity glued onto a colour (`${theme.appColor}33`), a hex inside markup (`'<path fill="#fff">'`).
+- **Sizes:** a number that arrives through a constant or a function argument (`useChartFont(11)`), and arithmetic (`13 * scale`).
+- **Style objects:** built outside the JSX, or inside a call. The calls it does check are `StyleSheet.*`, `Object.assign` and a callback that is only the object, like `useMemo(() => ({...}))`.

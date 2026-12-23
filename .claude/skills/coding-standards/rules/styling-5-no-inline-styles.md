@@ -9,7 +9,7 @@ title: Do not use inline style objects
 
 Per [`contributingGuides/STYLING.md`](../../../../contributingGuides/STYLING.md), style object literals don't belong in components. Styles come from the shared style system: `useThemeStyles()`, `useStyleUtils()`, or an array of both. An inline object duplicates values the system already names, so the copies drift apart, and nobody finds it when the design changes.
 
-Lint (`no-restricted-syntax`) rejects an object literal written in a style prop, and `StyleSheet.create` outside `src/styles`. Reviewers look for what it misses: the same object built a few lines earlier, or passed through an options prop.
+Lint (`no-restricted-syntax`) rejects an object literal written in a style prop, and `StyleSheet.create` outside `src/styles`. Reviewers look for what it misses: the same object built a few lines earlier, or in an options object outside the JSX.
 
 ### Incorrect
 
@@ -46,7 +46,7 @@ A value known only while rendering goes through a function:
 
 Flag ONLY when ALL of these are true:
 
-- The changed code builds a style object in a component: in a constant, a `useMemo` or a local function, or inside an options prop (`screenOptions={{cardStyle: {...}}}`)
+- The changed code builds a style object in a component: in a constant, a `useMemo` or a local function, or in screen options built outside the JSX (`cardStyle: {...}`)
 - The object ends up in a style prop
 - An equivalent exists in `styles` or `StyleUtils`, or the values belong in the style system (a static style in `staticStyles`, a computed one in `dynamicStyles` or `StyleUtils`)
 
@@ -63,5 +63,5 @@ Also flag an `eslint-disable` of `no-restricted-syntax` on a style that comes wi
 
 - `: ViewStyle = {`, `: TextStyle = {`, `StyleProp<`
 - `useMemo(() => ({` next to `width`, `height`, `backgroundColor`, `padding`, `margin`
-- `Style: {` inside `options` or `screenOptions`
+- `Style: {` in functions and constants that hold screen options
 - `eslint-disable` with `no-restricted-syntax`
