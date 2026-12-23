@@ -63,10 +63,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      # The runner ships with ~14 GB free; an RN Android release build
-      # (Gradle cache + .rn-downloads + Hermes + AAB) exhausts it. Reclaim
-      # ~20-30 GB by removing preinstalled toolchains we don't use.
+      # The runner image comes with about 85 GB free and a build takes about 20, but GitHub only
+      # promises 14. So clear the toolchains we don't use only when there really is little room:
+      # that takes about 40 seconds.
+      - name: Check free disk space
+        id: disk
+        run: |
+          free_gb="$(df --output=avail --block-size=1G / | tail -1 | tr -d ' ')"
+          echo "$free_gb GB free"
+          echo "LOW=$([[ "$free_gb" -lt 40 ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
       - name: Free disk space
+        if: steps.disk.outputs.LOW == 'true'
         uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # v1.3.1
         with:
           android: false # keep the Android SDK the build needs
