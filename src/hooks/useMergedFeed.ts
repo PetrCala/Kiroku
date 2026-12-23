@@ -23,6 +23,12 @@ type MergedFeedParams = {
    * and still count for the paging. Has to stay the same while it means the same.
    */
   isListed?: (item: SessionFeedItem) => boolean;
+
+  /**
+   * Whether the user's own sessions only stand between their friends': none is
+   * older than the oldest one of a friend, and without any there are none.
+   */
+  isBoundByFriends?: boolean;
 };
 
 type MergedFeed = {
@@ -64,6 +70,7 @@ function useMergedFeed({
   friendIDs,
   isEnabled,
   isListed = listAll,
+  isBoundByFriends = false,
 }: MergedFeedParams): MergedFeed {
   // A side with nothing on the device and no way to get it doesn't hold the
   // other one back.
@@ -99,17 +106,21 @@ function useMergedFeed({
     [ownPages.items, ownPages.hasMore, ownPages.floor, isWithoutOwn, isListed],
   );
   const items = useMemo(
-    () => mergeSessionFeed(ownSource, friendsSource),
-    [ownSource, friendsSource],
+    () => mergeSessionFeed(ownSource, friendsSource, isBoundByFriends),
+    [ownSource, friendsSource, isBoundByFriends],
   );
 
   // How long the list is wanted. It starts at one, which fills an empty feed.
   const [wantedCount, setWantedCount] = useState(1);
   // A side that was left out for want of a connection is still to be read, so
-  // this isn't the end of the feed.
-  const leftOutSource = isWithoutOwn ? 'own' : undefined;
+  // this isn't the end of the feed. The user's own side isn't missed where it
+  // has no friend's session to stand next to.
+  const leftOutSource =
+    isWithoutOwn && !(isBoundByFriends && friendsSource.items.length === 0)
+      ? 'own'
+      : undefined;
   const nextSource =
-    getNextFeedSource(ownSource, friendsSource) ??
+    getNextFeedSource(ownSource, friendsSource, isBoundByFriends) ??
     (isWithoutFriends ? 'friends' : leftOutSource);
   const hasFailed =
     nextSource === 'own' ? ownPages.hasFailed : friendPages.hasFailed;
