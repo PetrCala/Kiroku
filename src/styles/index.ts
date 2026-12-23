@@ -1849,16 +1849,12 @@ const staticStyles = (theme: ThemeColors) =>
     // before the first session. On a wide screen the list stops growing.
     drinkCardColumn: {
       width: '100%',
-      maxWidth: variables.drinkCardMaxWidth,
+      maxWidth: 520,
       alignSelf: 'center',
     },
 
-    drinkCardList: {
-      gap: 8,
-    },
-
     drinkCard: {
-      borderRadius: variables.drinkCardBorderRadius,
+      borderRadius: 12,
       backgroundColor: theme.cardSoftBG,
       overflow: 'hidden',
       ...userSelect.userSelectNone,
@@ -1883,7 +1879,8 @@ const staticStyles = (theme: ThemeColors) =>
       flex: 1,
       minWidth: 0,
       alignItems: 'flex-start',
-      paddingVertical: 8,
+      paddingTop: 8,
+      paddingBottom: 8,
     },
 
     drinkCardName: {
@@ -1906,12 +1903,8 @@ const staticStyles = (theme: ThemeColors) =>
       marginTop: 2,
     },
 
-    // With the serving as a button, the space under the text belongs to it, so
+    // The space under the text belongs to the button (its label has `pb0`), so
     // there is more to tap than the text.
-    drinkCardLabelWithButton: {
-      paddingBottom: 0,
-    },
-
     drinkCardServingButton: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1960,15 +1953,9 @@ const staticStyles = (theme: ThemeColors) =>
       minWidth: variables.drinkCardStepperMinWidth,
     },
 
-    // The two other ways to begin, under the first drinks on Home: equally wide
-    // side by side, or one under the other where the texts don't fit.
-    firstDrinkOtherStarts: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 8,
-      marginTop: 16,
-    },
-
+    // One of the two other ways to begin, under the first drinks on Home. In a
+    // row that wraps: equally wide side by side, or one under the other where
+    // the texts don't fit.
     firstDrinkOtherStart: {
       flexGrow: 1,
       flexBasis: 0,
