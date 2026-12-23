@@ -1,0 +1,354 @@
+import type {Page, Route} from '@playwright/test';
+import {test, expect} from '../fixtures/sessionCleanup';
+import {trackErrors} from '../fixtures/consoleErrors';
+import {reachAuthenticatedApp} from '../fixtures/devGates';
+import {
+  overrideRemoteFeatureFlags,
+  readPersistedFeatureFlags,
+  readPersistedOnyxValue,
+} from '../fixtures/featureFlags';
+import {HomePage} from '../pages/HomePage';
+import {SessionPage} from '../pages/SessionPage';
+import {TabNav} from '../pages/TabNav';
+
+/**
+ * Experiments and product events (docs/experiments.md). An experiment gives
+ * `SESSION_FEED` to a share of accounts, and the events the app counts reach
+ * `POST /v1/events` in batches of a closed shape.
+ *
+ * Nothing here touches the shared account or the dev database for good. The
+ * experiment, the flags and the setting that allows counting are put into this
+ * page's app-open answer, `/v1/events` is answered here and never reaches a
+ * server, and the sessions the last tests save are deleted after them.
+ */
+
+/** An Onyx update instruction as kiroku-api sends it (`src/lib/onyx.ts`). */
+type OnyxUpdate = {onyxMethod: string; key: string; value: unknown};
+
+type EventBatch = {events: Array<Record<string, unknown>>} & Record<
+  string,
+  unknown
+>;
+
+const EXPERIMENT_ID = 'e2e_feed_1';
+
+// A batch leaves 10 s after its first event, and its request is given up after
+// another 15 s.
+const BATCH_TIMEOUT_MS = 30_000;
+const SESSION_TEST_TIMEOUT_MS = 90_000;
+
+function feedExperiment(treatment: number): Record<string, unknown> {
+  return {
+    SESSION_FEED: {
+      id: EXPERIMENT_ID,
+      status: 'running',
+      treatment,
+      min_version: '1.0.0',
+      started_at: 1_800_000_000_000,
+      steps: [{at: 1_800_000_000_000, treatment}],
+    },
+  };
+}
+
+/**
+ * Put `experiments` into the config and `preferences` over the account's own.
+ * The feed's one-time screen counts as seen, because going past it for real
+ * would write to the account.
+ */
+function withExperiments(
+  experiments: Record<string, unknown>,
+  preferences: Record<string, unknown> = {},
+) {
+  return (updates: OnyxUpdate[]): OnyxUpdate[] => {
+    const config = updates.find(({key}) => key === 'config');
+    return [
+      ...updates.filter(update => update !== config),
+      {
+        onyxMethod: 'set',
+        key: 'config',
+        value: {...(config?.value as object | undefined), experiments},
+      },
+      {
+        onyxMethod: 'merge',
+        key: 'preferences',
+        value: {feed_intro_seen_at: 1_800_000_000_000, ...preferences},
+      },
+    ];
+  };
+}
+
+/** Open Home once the app has stored `flags` and what `transform` put in. */
+async function openHome(
+  page: Page,
+  flags: Record<string, unknown>,
+  transform: ReturnType<typeof withExperiments>,
+): Promise<HomePage> {
+  await overrideRemoteFeatureFlags(page, flags, {transformOnyxData: transform});
+  const homePage = new HomePage(page);
+  await homePage.goto();
+  await expect(homePage.screen()).toBeVisible();
+  await expect.poll(() => readPersistedFeatureFlags(page)).toEqual(flags);
+  return homePage;
+}
+
+/**
+ * Open Home with events counted, and the account in the feed's treatment.
+ *
+ * Launches twice. The first launch starts from what the cached sign-in stored,
+ * where the account hasn't said yes, so the app counts nothing about it. The
+ * second is the first one that starts with the yes on the device.
+ */
+async function openHomeCounting(page: Page): Promise<HomePage> {
+  const homePage = await openHome(
+    page,
+    {EXPERIMENTS: true, PRODUCT_EVENTS: true},
+    withExperiments(feedExperiment(100), {usage_data_enabled: true}),
+  );
+  await expect
+    .poll(async () => {
+      const preferences = await readPersistedOnyxValue(page, 'preferences');
+      return preferences?.usage_data_enabled;
+    })
+    .toBe(true);
+  await page.reload();
+  await reachAuthenticatedApp(page);
+  await expect(homePage.feed()).toBeVisible();
+  return homePage;
+}
+
+/** Answer `POST /v1/events` here, and keep every batch that was posted. */
+async function answerEvents(
+  page: Page,
+  answer: (route: Route) => Promise<void>,
+): Promise<EventBatch[]> {
+  const batches: EventBatch[] = [];
+  await page.route(
+    url => url.pathname.endsWith('/v1/events'),
+    async route => {
+      batches.push(route.request().postDataJSON() as EventBatch);
+      await answer(route);
+    },
+  );
+  return batches;
+}
+
+function namesIn(batches: EventBatch[]): unknown[] {
+  return batches.flatMap(({events}) => events.map(({name}) => name));
+}
+
+/**
+ * The events of §3.1 and what each may say, written down again on purpose: read
+ * from the app, this list would follow a mistake there.
+ */
+const MODE = /^(live|past)$/;
+const SECONDS = /^\d{1,5}$/;
+const EVENT_PROPS: Record<string, Record<string, RegExp>> = {
+  experiment_exposed: {
+    flag: /^(SESSION_FEED|AA_CHECK)$/,
+    experiment: /^[a-z][a-z0-9_]{0,39}$/,
+    group: /^(control|treatment)$/,
+  },
+  app_opened: {start: /^(cold|resume)$/},
+  tab_viewed: {tab: /^(home|friends|statistics|settings)$/},
+  logging_opened: {mode: MODE},
+  logging_first_drink: {mode: MODE, seconds: SECONDS},
+  logging_finished: {
+    mode: MODE,
+    outcome: /^(saved|discarded)$/,
+    seconds: SECONDS,
+  },
+};
+
+function expectClosedShape(batches: EventBatch[]) {
+  for (const {events, ...rest} of batches) {
+    expect(rest).toEqual({
+      app_version: expect.stringMatching(/^\d+\.\d+\.\d+(-\d+)?$/) as unknown,
+      device_platform: 'web',
+      install: expect.stringMatching(/^(store|internal|adhoc|dev)$/) as unknown,
+    });
+    expect(events.length).toBeGreaterThan(0);
+    expect(events.length).toBeLessThanOrEqual(50);
+    for (const {props, ...event} of events) {
+      expect(event).toEqual({
+        id: expect.stringMatching(/^[A-Za-z0-9-]{8,40}$/) as unknown,
+        name: expect.any(String) as unknown,
+        age_ms: expect.any(Number) as unknown,
+      });
+      expect(Number(event.age_ms)).toBeGreaterThanOrEqual(0);
+      const rules = EVENT_PROPS[String(event.name)];
+      expect(rules, `${String(event.name)} is on the list`).toBeDefined();
+      const values = props as Record<string, unknown>;
+      expect(Object.keys(values).sort()).toEqual(Object.keys(rules).sort());
+      for (const [prop, rule] of Object.entries(rules)) {
+        expect(String(values[prop])).toMatch(rule);
+      }
+    }
+  }
+}
+
+test.describe('an experiment on the session feed', () => {
+  test('shows the feed to an account in treatment', async ({
+    authedPage: page,
+  }) => {
+    const errors = trackErrors(page);
+    const homePage = await openHome(
+      page,
+      {EXPERIMENTS: true},
+      withExperiments(feedExperiment(100)),
+    );
+    await expect(homePage.feed()).toBeVisible();
+
+    expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
+      [],
+    );
+  });
+
+  // The three ways to be without the feed while the experiment is in the config.
+  for (const {name, flags, treatment} of [
+    {
+      name: 'an account in control',
+      flags: {EXPERIMENTS: true},
+      treatment: 0,
+    },
+    {
+      name: 'anybody once a remote false is set',
+      flags: {EXPERIMENTS: true, SESSION_FEED: false},
+      treatment: 100,
+    },
+    {
+      name: 'anybody while EXPERIMENTS is off',
+      flags: {EXPERIMENTS: false},
+      treatment: 100,
+    },
+  ]) {
+    test(`does not show it to ${name}`, async ({authedPage: page}) => {
+      const homePage = await openHome(
+        page,
+        flags,
+        withExperiments(feedExperiment(treatment)),
+      );
+      await expect(homePage.feed()).toHaveCount(0);
+    });
+  }
+});
+
+test.describe('product events', () => {
+  test('are posted in the closed shape', async ({authedPage: page}) => {
+    test.setTimeout(SESSION_TEST_TIMEOUT_MS);
+    const batches = await answerEvents(page, route =>
+      route.fulfill({status: 200, json: {accepted: 1, dropped: 0}}),
+    );
+    await openHomeCounting(page);
+    const tabs = new TabNav(page);
+    await tabs.open('Settings');
+    await expect(tabs.tabScreen('Settings')).toBeVisible();
+
+    await expect
+      .poll(() => namesIn(batches), {timeout: BATCH_TIMEOUT_MS})
+      .toEqual(
+        expect.arrayContaining([
+          'app_opened',
+          'tab_viewed',
+          'experiment_exposed',
+        ]),
+      );
+    expectClosedShape(batches);
+
+    const events = batches.flatMap(batch => batch.events);
+    const propsOf = (name: string) =>
+      events.filter(event => event.name === name).map(({props}) => props);
+    expect(propsOf('app_opened')).toEqual([{start: 'cold'}]);
+    expect(propsOf('tab_viewed').slice(-2)).toEqual([
+      {tab: 'home'},
+      {tab: 'settings'},
+    ]);
+    // Once per launch, and the first of the two may have counted it as well.
+    const exposures = propsOf('experiment_exposed');
+    expect(exposures.length).toBeLessThanOrEqual(2);
+    for (const exposure of exposures) {
+      expect(exposure).toEqual({
+        flag: 'SESSION_FEED',
+        experiment: EXPERIMENT_ID,
+        group: 'treatment',
+      });
+    }
+    // Nothing is sent twice once the server has taken it.
+    const ids = events.map(({id}) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  test('are not collected without a yes', async ({authedPage: page}) => {
+    const batches = await answerEvents(page, route =>
+      route.fulfill({status: 200, json: {accepted: 1, dropped: 0}}),
+    );
+    await openHome(
+      page,
+      {EXPERIMENTS: true, PRODUCT_EVENTS: true},
+      withExperiments(feedExperiment(100), {usage_data_enabled: false}),
+    );
+    // A batch would leave 10 s after the first event, which is the app opening.
+    await page.waitForTimeout(12_000);
+    expect(batches).toEqual([]);
+  });
+
+  test('do not hold up a drink while the server refuses them', async ({
+    authedPage: page,
+    sessionCleanup,
+  }) => {
+    test.setTimeout(SESSION_TEST_TIMEOUT_MS);
+    const batches = await answerEvents(page, route =>
+      route.fulfill({status: 500, json: {}}),
+    );
+    await openHomeCounting(page);
+    const session = new SessionPage(page);
+    await session.startLiveSession();
+    sessionCleanup.add(session.currentSessionId());
+    await session.logOneDrink();
+    await session.save();
+    await expect(session.detailDrinkRows()).toHaveCount(1);
+
+    // Everything refused before is still there and goes out again.
+    await expect
+      .poll(() => namesIn(batches.slice(-1)), {timeout: BATCH_TIMEOUT_MS})
+      .toEqual(
+        expect.arrayContaining([
+          'app_opened',
+          'logging_opened',
+          'logging_first_drink',
+          'logging_finished',
+        ]),
+      );
+    expectClosedShape(batches);
+  });
+
+  test('do not hold up a drink while the server never answers', async ({
+    authedPage: page,
+    sessionCleanup,
+  }) => {
+    test.setTimeout(SESSION_TEST_TIMEOUT_MS);
+    const unanswered: Route[] = [];
+    const batches = await answerEvents(page, async route => {
+      unanswered.push(route);
+    });
+    try {
+      await openHomeCounting(page);
+      await expect
+        .poll(() => namesIn(batches), {timeout: BATCH_TIMEOUT_MS})
+        .toContain('app_opened');
+
+      // That request is out, and stays out while a session is logged.
+      const session = new SessionPage(page);
+      await session.startLiveSession();
+      sessionCleanup.add(session.currentSessionId());
+      await session.logOneDrink();
+      await session.save();
+      await expect(session.detailDrinkRows()).toHaveCount(1);
+      expectClosedShape(batches);
+    } finally {
+      // The cleanup waits for every request a route still holds.
+      await Promise.all(
+        unanswered.map(route => route.abort().catch(() => undefined)),
+      );
+    }
+  });
+});

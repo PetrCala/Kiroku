@@ -33,6 +33,12 @@ flows the web surface can exercise:
   override injected into the app-open response or a simulated Pusher `config`
   broadcast (never written to the dev RTDB) is stored, survives a
   relaunch and clears again. How a flag resolves is left to the unit test.
+- **Experiments and product events** (`experiments.spec.ts`): an experiment
+  injected into the app-open response shows the feed in treatment and not in
+  control, and a remote `false` beats it. With counting allowed, the batches for
+  `POST /v1/events` have exactly the shape of `docs/experiments.md`, and an
+  endpoint that fails or never answers doesn't hold up a drink. The endpoint is
+  answered by the spec, so no server sees the events.
 - **Home session feed** (`session-feed.spec.ts`): with the `SESSION_FEED`
   override on (injected into the app-open response), Home lists the user's
   sessions below the calendar, asks the server for a page of older ones
