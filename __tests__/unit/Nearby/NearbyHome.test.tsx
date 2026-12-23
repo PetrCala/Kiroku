@@ -12,6 +12,7 @@ import React from 'react';
 import NearbyBanner from '@components/Nearby/NearbyBanner';
 import NearbyCard from '@components/Nearby/NearbyCard';
 import NearbyHomeLine from '@components/Nearby/NearbyHomeLine';
+import useLocationAccess from '@hooks/useLocationAccess';
 import useWaitingNearbyFriends from '@hooks/useWaitingNotifications/useWaitingNearbyFriends';
 import {hideNotices} from '@libs/Nearby/notifications';
 import {setIsLocationRough} from '@libs/Nearby/roughLocation';
@@ -50,7 +51,7 @@ jest.mock('@hooks/useNearbyFriends', () => ({
 }));
 jest.mock('@hooks/useLocationAccess', () => ({
   __esModule: true,
-  default: () => ({access: mockAccess}),
+  default: jest.fn(() => ({access: mockAccess})),
 }));
 jest.mock('@hooks/useMissingProfiles', () => ({
   __esModule: true,
@@ -137,7 +138,7 @@ describe('the card', () => {
 
   it.each<[string, Partial<NearbyMatch>, string]>([
     ['a friend in a shared session', {action: 'ask'}, 'askToJoin'],
-    ['a friend who asked', {asked_by_friend: true}, 'letIn'],
+    ['a friend who asked', {asked_by_friend: true}, 'wantsToJoin'],
     ['a session that is over', {ended: true}, 'ended'],
   ])('says what there is to do for %s', (_name, changes, line) => {
     mockWaiting = [waiting('kuba', 'Kuba', changes)];
@@ -153,6 +154,23 @@ describe('the card', () => {
     render(<NearbyCard />);
     expect(screen.getByText('nearbyFriends.match.open')).toBeTruthy();
     expect(screen.queryByText('nearbyFriends.match.join')).toBeNull();
+  });
+
+  it('leaves the first line to the name of a friend who asked', () => {
+    mockWaiting = [
+      waiting('tomas', 'Tomáš Novotný', {asked_by_friend: true}),
+      waiting('eva', undefined, {asked_by_friend: true, ended: true}),
+    ];
+    render(<NearbyCard />);
+    fireEvent.press(screen.getByTestId('nearby-card-toggle'));
+    expect(screen.getByText('Tomáš Novotný')).toBeTruthy();
+    expect(screen.getByText('nearbyFriends.match.someone')).toBeTruthy();
+    // A screen reader still gets it as a sentence, once.
+    expect(
+      screen.getByLabelText(
+        'nearbyFriends.match.askedTitle:{"displayName":"Tomáš Novotný"}',
+      ),
+    ).toBeTruthy();
   });
 
   it('does without a name until the profile is here', () => {
@@ -203,6 +221,12 @@ describe('the line', () => {
     ).toBeTruthy();
     fireEvent.press(screen.getByTestId('nearby-home-line-turn-off'));
     expect(Nearby.turnOffNearby).toHaveBeenCalledTimes(1);
+  });
+
+  it('looks up no permission for somebody who takes no part', () => {
+    mockTakesPart = false;
+    render(<NearbyHomeLine />);
+    expect(useLocationAccess).not.toHaveBeenCalled();
   });
 
   it.each<[string, () => void]>([
@@ -265,6 +289,7 @@ describe('the banner', () => {
 
   it.each([
     ['Home, which has the card', '/home'],
+    ['Home at the bare address of the web app', '/'],
     ["that friend's screen", '/nearby/kuba?from=home'],
   ])('stays away on %s, for good', (_name, route) => {
     mockRoute = route;
@@ -285,7 +310,9 @@ describe('the banner', () => {
       {...mockWaiting[0], match: {...match, asked_by_friend: true}},
     ];
     rerender(<NearbyBanner />);
-    expect(banner()).toHaveTextContent(/askedTitle/);
+    expect(banner()).toHaveTextContent(
+      'Kuba / nearbyFriends.match.wantsToJoin',
+    );
   });
 
   it('goes with the match', () => {

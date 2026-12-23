@@ -21,8 +21,9 @@ type SectionProps = ChildrenProps & {
   /** An array of props that are passed to individual MenuItem components */
   menuItems?: MenuItemProps[];
 
-  /** The text to display in the title of the section */
-  title: string;
+  /** The text to display in the title of the section. Leave it out where the
+   *  screen's header says the same. */
+  title?: string;
 
   /** The text to display in the subtitle of the section */
   subtitle?: string;
@@ -103,40 +104,42 @@ function Section({
               ? styles.p5
               : (contentPaddingOnLargeScreens ?? styles.p8)),
         ]}>
-        <View
-          style={[
-            styles.flexRow,
-            styles.alignItemsCenter,
-            styles.w100,
-            cardLayout === CARD_LAYOUT.ICON_ON_TOP && styles.mh1,
-          ]}>
-          {cardLayout === CARD_LAYOUT.ICON_ON_LEFT && (
-            <IconSection
-              icon={icon}
-              iconContainerStyles={[
-                styles.flexGrow0,
-                styles.justifyContentStart,
-                iconContainerStyles,
-              ]}
-            />
-          )}
-          <View style={[styles.flexShrink1]}>
-            <Text
-              style={[
-                styles.textHeadline,
-                styles.cardSectionTitle,
-                titleStyles,
-              ]}>
-              {title}
-            </Text>
+        {!!title && (
+          <View
+            style={[
+              styles.flexRow,
+              styles.alignItemsCenter,
+              styles.w100,
+              cardLayout === CARD_LAYOUT.ICON_ON_TOP && styles.mh1,
+            ]}>
+            {cardLayout === CARD_LAYOUT.ICON_ON_LEFT && (
+              <IconSection
+                icon={icon}
+                iconContainerStyles={[
+                  styles.flexGrow0,
+                  styles.justifyContentStart,
+                  iconContainerStyles,
+                ]}
+              />
+            )}
+            <View style={[styles.flexShrink1]}>
+              <Text
+                style={[
+                  styles.textHeadline,
+                  styles.cardSectionTitle,
+                  titleStyles,
+                ]}>
+                {title}
+              </Text>
+            </View>
+            {cardLayout === CARD_LAYOUT.ICON_ON_RIGHT && (
+              <IconSection
+                icon={icon}
+                iconContainerStyles={iconContainerStyles}
+              />
+            )}
           </View>
-          {cardLayout === CARD_LAYOUT.ICON_ON_RIGHT && (
-            <IconSection
-              icon={icon}
-              iconContainerStyles={iconContainerStyles}
-            />
-          )}
-        </View>
+        )}
 
         {!!subtitle && (
           <View

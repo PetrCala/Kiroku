@@ -119,6 +119,11 @@ it('is not there with the feature off', () => {
   expect(screen.queryByLabelText('nearbyFriends.title')).toBeNull();
 });
 
+it('is named once below the header, by the switch', () => {
+  render(<NearbyFriendsScreen />);
+  expect(screen.getAllByText('nearbyFriends.title')).toHaveLength(1);
+});
+
 describe('the switch', () => {
   it('asks for the permission first, without an alert of its own', async () => {
     mockAccess = 'none';

@@ -20,7 +20,22 @@ function getNearbyTitle(
     : translate('nearbyFriends.match.titleGeneric');
 }
 
-/** What the match offers, as the second line of its card. */
+/**
+ * The first line where there is a second one below it: a card or the banner.
+ * Somebody who asked is just their name there, because a long name would cut
+ * off what they want, and the second line says it.
+ */
+function getNearbyHeading(
+  match: Pick<NearbyMatch, 'asked_by_friend'>,
+  displayName: string | undefined,
+  translate: Translate,
+): string {
+  return match.asked_by_friend
+    ? (displayName ?? translate('nearbyFriends.match.someone'))
+    : getNearbyTitle(match, displayName, translate);
+}
+
+/** What the match offers, or what the friend wants, as the second line. */
 function getNearbyLine(
   match: Pick<NearbyMatch, 'action' | 'asked_by_friend' | 'ended'>,
   isOwnSessionShared: boolean,
@@ -30,7 +45,7 @@ function getNearbyLine(
     return translate('nearbyFriends.match.ended');
   }
   if (match.asked_by_friend) {
-    return translate('nearbyFriends.match.letIn');
+    return translate('nearbyFriends.match.wantsToJoin');
   }
   if (match.action === CONST.NEARBY.MATCH_ACTION.ASK) {
     return translate('nearbyFriends.match.askToJoin');
@@ -40,6 +55,21 @@ function getNearbyLine(
       ? 'nearbyFriends.match.inviteToShared'
       : 'nearbyFriends.match.startShared',
   );
+}
+
+/** The whole match in words, for screen readers. */
+function getNearbySummary(
+  match: Pick<NearbyMatch, 'action' | 'asked_by_friend' | 'ended'>,
+  displayName: string | undefined,
+  isOwnSessionShared: boolean,
+  translate: Translate,
+): string {
+  const title = getNearbyTitle(match, displayName, translate);
+  if (match.asked_by_friend && !match.ended) {
+    // The title says it all.
+    return title;
+  }
+  return `${title}. ${getNearbyLine(match, isOwnSessionShared, translate)}`;
 }
 
 /**
@@ -72,4 +102,11 @@ function getNearbyListText(
   );
 }
 
-export {getNearbyAcceptText, getNearbyLine, getNearbyListText, getNearbyTitle};
+export {
+  getNearbyAcceptText,
+  getNearbyHeading,
+  getNearbyLine,
+  getNearbyListText,
+  getNearbySummary,
+  getNearbyTitle,
+};
