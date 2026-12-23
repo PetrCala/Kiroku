@@ -132,6 +132,24 @@ get the new record submittable, then take these up on their own.
   (`track_location_during_sessions`), which the label has no way to express.
   Declaring it is correct regardless: the capability exists in the binary.
 
+## To add before nearby friends goes on
+
+`NEARBY_FRIENDS` is off in every build. With it on, a phone sends a square of
+the map about 800 m wide every five minutes while a session is running
+([`docs/nearby-join.md`](../docs/nearby-join.md)). Apple calls that Coarse
+Location: it's less exact than three decimal places.
+
+Before a store build ships with the flag on, add a fourteenth type by hand in
+App Store Connect:
+
+| Category | Data type       | Purposes          | Linked | Tracking |
+| -------- | --------------- | ----------------- | ------ | -------- |
+| Location | Coarse Location | App Functionality | Yes    | No       |
+
+`ios/kiroku/PrivacyInfo.xcprivacy` declares it already, with the same answers.
+Precise Location stays as it is: drinks are still tagged with an exact place for
+those who turn that on.
+
 ## Rebuilding it on record `6670502234`
 
 **Done and published on 8 September 2026.** The label was re-answered by hand

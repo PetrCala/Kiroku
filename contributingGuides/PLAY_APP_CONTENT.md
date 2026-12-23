@@ -80,7 +80,9 @@ Two answers that rest on the code:
 
 - **Shares location with other users: No.** Drink locations are never shown to
   friends. `user_session_locations` is readable only by admins in the database
-  rules, and location tagging is off by default.
+  rules, and location tagging is off by default. Nearby friends
+  (`NEARBY_FRIENDS`, off) doesn't change the answer: a friend reads "might be
+  nearby", never a location, a distance or a place.
 - **User content is the primary source of content: No.** The main content is
   the user's own diary. Friends see display names, profile photos and sessions;
   session notes are private.
@@ -143,7 +145,11 @@ Calendar, Contacts and Web browsing stay empty.
 Why the less obvious ones are there:
 
 - **Both location types:** the Android manifest requests fine and coarse
-  location. Tagging drinks with a location is opt-in and off by default.
+  location. Tagging drinks with a location is opt-in and off by default. So is
+  nearby friends, which sends a square about 800 m wide while a session runs.
+  The answers for Approximate location below already cover it: optional, app
+  functionality, and not processed ephemerally, because the server keeps the
+  square for up to 30 minutes.
 - **Purchase history:** the tip jar, through Google Play Billing and RevenueCat.
 - **Device or other IDs:** the device ID sent when push notifications are turned
   on or off.
@@ -188,7 +194,8 @@ adds Account management, which has no App Store equivalent. The two lists
 differ in one type each way:
 
 - **Approximate location** is declared on Play only, because the Android
-  manifest requests coarse location as well as fine.
+  manifest requests coarse location as well as fine. The App Store label gets it
+  too once nearby friends goes on.
 - **Other Data Types** is declared on the App Store only. Play has no catch-all
   type, and drinking sessions are covered by Health info on both stores.
 
