@@ -30,8 +30,6 @@ jobs:
 
       - name: Setup Bun
         uses: ./.github/actions/composite/setupBun
-        with:
-          cache: 'false'
 
       # `--parallel` also gives every test file its own module registry, which
       # the suite needs; plain `bun test` lets files leak into each other.

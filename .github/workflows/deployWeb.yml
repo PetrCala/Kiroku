@@ -133,8 +133,6 @@ jobs:
 
       - name: Setup Bun
         uses: ./.github/actions/composite/setupBun
-        with:
-          cache: 'false'
 
       - name: Build web
         run: npm run ${{ steps.target.outputs.BUILD_SCRIPT }}
@@ -316,8 +314,6 @@ jobs:
 
       - name: Setup Bun
         uses: ./.github/actions/composite/setupBun
-        with:
-          cache: 'false'
 
       - name: Build web
         run: npm run build-web-dev
