@@ -152,13 +152,14 @@ function GroupInviteView({groupID, group}: GroupInviteViewProps) {
             testID="group-invite-error">
             {translate('groups.invite.couldNotLoad')}
           </Text>
-          <Button
-            large
-            text={translate('groups.tryAgain')}
-            onPress={retry}
-            style={[styles.w100, styles.mt3]}
-            testID="group-invite-retry"
-          />
+          <View style={styles.mt4}>
+            <Button
+              large
+              text={translate('groups.tryAgain')}
+              onPress={retry}
+              testID="group-invite-retry"
+            />
+          </View>
         </>
       );
     }

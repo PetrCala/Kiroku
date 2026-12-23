@@ -1863,7 +1863,7 @@ export default {
       signInToJoin: 'Přihlásit se a připojit',
       signInHint: 'Přihlaste se nebo si vytvořte účet a hned vás sem vrátíme.',
       goneTitle: 'Tento odkaz už nefunguje',
-      gone: 'Tento odkaz už nefunguje. Požádejte o nový.',
+      gone: 'Požádejte o nový.',
       inviteGoneTitle: 'Pozvánka už neplatí',
       inviteGone: 'Možná jste na ni už odpověděli, nebo ji někdo zrušil.',
       fullTitle: `V ${GROUP_NOUN.locative} už není místo`,
