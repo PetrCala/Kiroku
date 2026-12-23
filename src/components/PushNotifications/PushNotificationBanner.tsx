@@ -4,6 +4,7 @@ import Animated, {FadeInUp, FadeOutUp} from 'react-native-reanimated';
 import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
 import useSafeAreaInsets from '@hooks/useSafeAreaInsets';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
 import PushNotification from '@libs/Notification/PushNotification';
 import type {PushNotificationMessage} from '@libs/Notification/PushNotification/types';
@@ -24,6 +25,7 @@ const BANNER_TOP_OFFSET = 8;
  */
 function PushNotificationBanner() {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const insets = useSafeAreaInsets();
   const [message, setMessage] = useState<PushNotificationMessage | null>(null);
 
@@ -53,7 +55,7 @@ function PushNotificationBanner() {
       pointerEvents="box-none"
       style={[
         styles.pushNotificationBannerContainer,
-        {top: insets.top + BANNER_TOP_OFFSET},
+        StyleUtils.getTop(insets.top + BANNER_TOP_OFFSET),
       ]}>
       <PressableWithFeedback
         onPress={onPress}

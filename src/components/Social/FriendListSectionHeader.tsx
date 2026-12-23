@@ -37,7 +37,7 @@ function FriendListSectionHeader({
         style={[
           styles.textLabelSupporting,
           styles.textStrong,
-          {color: theme.icon},
+          styles.textIconColor,
         ]}
         numberOfLines={1}>
         {title}

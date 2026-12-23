@@ -14,6 +14,7 @@ import {
 } from '@components/Modal/ReanimatedModal/utils';
 import {PressableWithoutFeedback} from '@components/Pressable';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
@@ -27,6 +28,7 @@ function Backdrop({
   backdropOpacity = variables.overlayOpacity,
 }: BackdropProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const {translate} = useLocalize();
   const initProgress = useSharedValue(0);
   const isInitiated = useSharedValue(false);
@@ -76,7 +78,9 @@ function Backdrop({
           <View
             style={[
               StyleSheet.absoluteFill,
-              {backgroundColor, opacity: backdropOpacity},
+              !!backgroundColor &&
+                StyleUtils.getBackgroundColorStyle(backgroundColor),
+              StyleUtils.getOpacityStyle(backdropOpacity),
             ]}
           />
         )}

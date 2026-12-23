@@ -15,6 +15,7 @@ import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
@@ -80,6 +81,7 @@ function DrinkPatternBand() {
  */
 function InviteCodeView({isResetting, hasResetFailed}: InviteCodeViewProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
   const {windowWidth} = useWindowDimensions();
@@ -157,7 +159,7 @@ function InviteCodeView({isResetting, hasResetFailed}: InviteCodeViewProps) {
         />
       );
     }
-    const placeholderSize = {width: qrSize, height: qrSize};
+    const placeholderSize = StyleUtils.getWidthAndHeightStyle(qrSize);
     if (isOffline) {
       return (
         <View

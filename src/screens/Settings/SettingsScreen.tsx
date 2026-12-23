@@ -25,6 +25,7 @@ import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import {useFirebase} from '@context/global/FirebaseContext';
 import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
 import useCurrentUserData from '@hooks/useCurrentUserData';
+import useStyleUtils from '@hooks/useStyleUtils';
 import {useOnyx} from 'react-native-onyx';
 import * as UserUtils from '@libs/UserUtils';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -51,6 +52,7 @@ type Menu = {
 function SettingsScreen() {
   const {auth} = useFirebase();
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const bottomTabBarHeight = useBottomTabBarHeight();
   const userData = useCurrentUserData();
   const {isExecuting, singleExecution} = useSingleExecution();
@@ -190,9 +192,7 @@ function SettingsScreen() {
    */
   const authenticationMenuItemsData: Menu = useMemo(() => {
     return {
-      sectionStyle: {
-        ...styles.pt4,
-      },
+      sectionStyle: styles.pt4,
       sectionTranslationKey: 'common.authentication',
       items: [
         {
@@ -307,7 +307,7 @@ function SettingsScreen() {
       <ScrollView
         contentContainerStyle={[
           styles.w100,
-          {paddingBottom: bottomTabBarHeight},
+          StyleUtils.getPaddingBottom(bottomTabBarHeight),
         ]}>
         {accountMenuItems}
         {generalMenuItems}
@@ -318,7 +318,9 @@ function SettingsScreen() {
           onCancel={() => toggleSignoutConfirmModal(false)}
         />
       </ScrollView>
-      <OfflineIndicator style={{marginBottom: bottomTabBarHeight}} />
+      <OfflineIndicator
+        style={StyleUtils.getMarginBottom(bottomTabBarHeight)}
+      />
     </ScreenWrapper>
   );
 }

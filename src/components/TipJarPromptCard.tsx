@@ -7,7 +7,6 @@ import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useLocalize from '@hooks/useLocalize';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import getPlatform from '@libs/getPlatform';
@@ -33,7 +32,6 @@ import ONYXKEYS from '@src/ONYXKEYS';
  */
 function TipJarPromptCard() {
   const styles = useThemeStyles();
-  const theme = useTheme();
   const {translate} = useLocalize();
   const [prompt, promptMetadata] = useOnyx(ONYXKEYS.TIP_JAR_PROMPT, {
     canBeMissing: true,
@@ -104,12 +102,7 @@ function TipJarPromptCard() {
   }
 
   return (
-    <View
-      style={[
-        styles.mt2,
-        styles.p3,
-        {backgroundColor: theme.cardSoftBG, borderRadius: 12},
-      ]}>
+    <View style={[styles.mt2, styles.p3, styles.cardSoftBG, styles.br3]}>
       <Text style={[styles.textStrong, styles.mb1]}>
         {translate('supporter.tipJarPrompt.title', {
           sessionCount: completedSessionCount,

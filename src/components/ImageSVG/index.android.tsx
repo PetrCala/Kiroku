@@ -1,6 +1,7 @@
 import {Image} from 'expo-image';
 import React, {useEffect} from 'react';
 import type {ImageSourcePropType} from 'react-native';
+import useStyleUtils from '@hooks/useStyleUtils';
 import type ImageSVGProps from './types';
 
 function ImageSVG({
@@ -12,6 +13,7 @@ function ImageSVG({
   style,
   onDisplay,
 }: ImageSVGProps) {
+  const StyleUtils = useStyleUtils();
   const tintColorProp = fill ? {tintColor: fill} : {};
 
   // Clear memory cache when unmounting images to avoid memory overload
@@ -29,7 +31,7 @@ function ImageSVG({
       cachePolicy="memory"
       contentFit={contentFit}
       source={src as ImageSourcePropType}
-      style={[{width, height}, style]}
+      style={[StyleUtils.getWidthAndHeightStyle(width, height), style]}
       onDisplay={onDisplay}
       // eslint-disable-next-line react/jsx-props-no-spreading
       {...tintColorProp}

@@ -7,6 +7,7 @@ import type {
 } from 'react-native-tab-view';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useStyleUtils from '@hooks/useStyleUtils';
 import Text from './Text';
 
 /** Minimal route shape shared by every top-tab screen. */
@@ -33,13 +34,14 @@ type TopTabLabelProps = {
 
 function TopTabLabel({title, color}: TopTabLabelProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   // Tabs are fixed equal-width (`scrollEnabled={false}`), so a long label like
   // "Breakdown" can overflow a narrow tab. Keep it on one line and let it shrink
   // to fit rather than wrap or truncate, so every label stays readable at any
   // screen width.
   return (
     <Text
-      style={[styles.topTabBarLabel, {color}]}
+      style={[styles.topTabBarLabel, StyleUtils.getTextColorStyle(color)]}
       numberOfLines={1}
       adjustsFontSizeToFit
       minimumFontScale={0.8}>

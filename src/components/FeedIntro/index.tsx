@@ -7,6 +7,7 @@ import SessionVisibilityChoice from '@components/SessionVisibilityChoice';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useSafeAreaInsets from '@hooks/useSafeAreaInsets';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import {getDefaultSessionVisibility} from '@libs/SessionVisibility';
@@ -54,6 +55,7 @@ const noop = () => {};
  */
 function FeedIntro({isVisible, userID, profile, preferences}: FeedIntroProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const {translate} = useLocalize();
   const insets = useSafeAreaInsets();
   // On a desktop browser this is the width of the app's frame, not the window.
@@ -90,7 +92,8 @@ function FeedIntro({isVisible, userID, profile, preferences}: FeedIntroProps) {
       <View
         style={[
           styles.feedIntroScreen,
-          {maxWidth: appWidth, paddingTop: insets.top},
+          StyleUtils.getMaximumWidth(appWidth),
+          StyleUtils.getPaddingTop(insets.top),
         ]}>
         <ScrollView
           style={styles.flex1}
@@ -138,7 +141,9 @@ function FeedIntro({isVisible, userID, profile, preferences}: FeedIntroProps) {
             styles.ph5,
             styles.pt4,
             styles.gap3,
-            {paddingBottom: Math.max(insets.bottom, MIN_BOTTOM_SPACE)},
+            StyleUtils.getPaddingBottom(
+              Math.max(insets.bottom, MIN_BOTTOM_SPACE),
+            ),
           ]}>
           <Text style={styles.mutedTextLabel}>
             {translate('feedIntro.footer')}

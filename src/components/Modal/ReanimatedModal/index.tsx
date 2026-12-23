@@ -262,7 +262,7 @@ function ReanimatedModal({
           <KeyboardAvoidingView
             behavior="padding"
             pointerEvents="box-none"
-            style={[style, {margin: 0}]}>
+            style={[style, styles.modalKeyboardAvoidingView]}>
             {isVisibleState && containerView}
           </KeyboardAvoidingView>
         ) : (

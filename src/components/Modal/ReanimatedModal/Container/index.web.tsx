@@ -80,7 +80,7 @@ function Container({
           type !== CONST.MODAL.MODAL_TYPE.POPOVER &&
           styles.modalAnimatedContainer,
         animatedStyles,
-        {zIndex: 1},
+        styles.zIndex1,
       ]}
       exiting={Exiting}
       // eslint-disable-next-line react/jsx-props-no-spreading

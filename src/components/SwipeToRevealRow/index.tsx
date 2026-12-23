@@ -23,6 +23,7 @@ import {
 import Text from '@components/Text';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useStyleUtils from '@hooks/useStyleUtils';
 import CONST from '@src/CONST';
 import type IconAsset from '@src/types/utils/IconAsset';
 import {
@@ -125,6 +126,7 @@ function SwipeToRevealRow({
   children,
 }: SwipeToRevealRowProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const actionsWidth = actions.length * ACTION_WIDTH;
   const translateX = useSharedValue(0);
@@ -257,7 +259,7 @@ function SwipeToRevealRow({
               }}
               style={[
                 styles.swipeRevealAction,
-                {backgroundColor: action.backgroundColor},
+                StyleUtils.getBackgroundColorStyle(action.backgroundColor),
               ]}
               testID={action.testID}>
               <Icon
@@ -267,7 +269,10 @@ function SwipeToRevealRow({
                 height={ACTION_ICON_SIZE}
               />
               <Text
-                style={[styles.swipeRevealActionText, {color: action.color}]}
+                style={[
+                  styles.swipeRevealActionText,
+                  StyleUtils.getTextColorStyle(action.color),
+                ]}
                 numberOfLines={1}>
                 {action.label}
               </Text>

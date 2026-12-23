@@ -10,6 +10,7 @@ import Text from '@components/Text';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {objKeys} from '@libs/DataHandling';
@@ -33,6 +34,7 @@ const STACKED_AVATAR_OVERLAP = 8;
  */
 function FriendRequestsRow() {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
   const {isOffline} = useNetwork();
@@ -85,10 +87,11 @@ function FriendRequestsRow() {
             key={userID}
             style={[
               styles.friendRequestsRowAvatar,
-              {
-                marginLeft: index === 0 ? 0 : -STACKED_AVATAR_OVERLAP,
-                zIndex: stackedIDs.length - index,
-              },
+              StyleUtils.getOverlappingItemStyle(
+                index,
+                stackedIDs.length,
+                STACKED_AVATAR_OVERLAP,
+              ),
             ]}>
             <ProfileImage
               photoUrl={userDataList?.[userID]?.profile?.photo_url}

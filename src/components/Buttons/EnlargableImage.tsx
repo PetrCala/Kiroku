@@ -125,17 +125,12 @@ function EnlargableImage({
           source={imageSource}
           style={[
             imageStyle,
-            {
-              // The "base" width/height from the original layout
-              width: layout.width,
-              height: layout.height,
-              transform: [
-                {translateX: positionAnimation.x},
-                {translateY: positionAnimation.y},
-                {scale: scaleAnimation},
-              ],
-              resizeMode: 'cover',
-            },
+            styles.enlargedImage(
+              layout.width,
+              layout.height,
+              positionAnimation,
+              scaleAnimation,
+            ),
           ]}
         />
       </FullScreenModal>

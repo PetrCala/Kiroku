@@ -3,6 +3,7 @@ import {View} from 'react-native';
 import {Rect} from 'react-native-svg';
 import SkeletonViewContentLoader from '@components/SkeletonViewContentLoader';
 import useTheme from '@hooks/useTheme';
+import useStyleUtils from '@hooks/useStyleUtils';
 import variables from '@styles/variables';
 import type SkeletonProps from './types';
 
@@ -28,6 +29,7 @@ function Skeleton({
   style,
   accessibilityLabel,
 }: SkeletonProps) {
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const resolvedRadius = circle ? height / 2 : radius;
   const resolvedWidth = circle ? height : width;
@@ -43,7 +45,7 @@ function Skeleton({
     <View
       // eslint-disable-next-line react/jsx-props-no-spreading
       {...a11yProps}
-      style={[{width: resolvedWidth, height}, style]}>
+      style={[StyleUtils.getWidthAndHeightStyle(resolvedWidth, height), style]}>
       <SkeletonViewContentLoader
         animate={animate}
         height={height}

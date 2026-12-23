@@ -396,7 +396,7 @@ function BaseTextInput(
                   (!hasLabel || isMultiline) && styles.pv0,
                   inputProps.secureTextEntry && styles.secureInput,
 
-                  !isMultiline && {height, lineHeight: undefined},
+                  !isMultiline && styles.singleLineTextInput(height),
 
                   // Stop scrollbar flashing when breaking lines with autoGrowHeight enabled.
                   ...(autoGrowHeight

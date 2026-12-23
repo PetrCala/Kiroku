@@ -7,6 +7,7 @@ import {useConfig} from '@context/global/ConfigContext';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLocalize from '@hooks/useLocalize';
+import useThemeStyles from '@hooks/useThemeStyles';
 import * as Onboarding from '@userActions/Onboarding';
 import {
   hasAcceptedCurrentTerms,
@@ -24,6 +25,7 @@ import {View} from 'react-native';
  * post-onboarding re-consent stay independent flows.
  */
 function TermsReConsentGuard() {
+  const styles = useThemeStyles();
   const {auth} = useFirebase();
   const {translate} = useLocalize();
   const {config} = useConfig();
@@ -67,11 +69,7 @@ function TermsReConsentGuard() {
           type={CONST.MODAL.MODAL_TYPE.BOTTOM_DOCKED}
           onClose={() => {}}
           onDismiss={() => {}}
-          innerContainerStyle={{
-            boxShadow: 'none',
-            borderRadius: 16,
-            paddingBottom: 20,
-          }}>
+          innerContainerStyle={styles.termsReConsentModalContainer}>
           <View style={safeAreaPaddingBottomStyle}>
             <TermsScreenContent
               title={translate('agreeToTerms.title')}

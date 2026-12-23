@@ -52,7 +52,7 @@ function AccountSuspendedModal() {
           type={CONST.MODAL.MODAL_TYPE.CENTERED_UNSWIPEABLE}
           // Stable, or a re-render puts it above the prompt's for Back and Escape.
           onClose={noop}
-          innerContainerStyle={{flex: 1, boxShadow: 'none'}}>
+          innerContainerStyle={styles.promptModalContainer}>
           <View
             style={[
               styles.flex1,

@@ -415,18 +415,16 @@ function BaseTextInput(
 
                   // Explicitly remove `lineHeight` from single line inputs so that long text doesn't disappear
                   // once it exceeds the input space (See https://github.com/Expensify/App/issues/13802)
-                  !isMultiline && {height, lineHeight},
+                  !isMultiline &&
+                    styles.singleLineTextInput(height, lineHeight),
 
                   // Explicitly change boxSizing attribute for mobile chrome in order to apply line-height
                   // for the issue mentioned here https://github.com/Expensify/App/issues/26735
                   // Set overflow property to enable the parent flexbox to shrink its size
                   // (See https://github.com/Expensify/App/issues/41766)
                   !isMultiline &&
-                    Browser.isMobileChrome() && {
-                      boxSizing: 'content-box',
-                      height: undefined,
-                      ...styles.overflowAuto,
-                    },
+                    Browser.isMobileChrome() &&
+                    styles.singleLineTextInputMobileChrome,
 
                   // Stop scrollbar flashing when breaking lines with autoGrowHeight enabled.
                   ...(autoGrowHeight

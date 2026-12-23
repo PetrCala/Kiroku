@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import {Animated} from 'react-native';
 import * as styleConst from '@components/TextInput/styleConst';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useStyleUtils from '@hooks/useStyleUtils';
 import type TextInputLabelProps from './types';
 
 function TextInputLabel({
@@ -11,6 +12,7 @@ function TextInputLabel({
   labelTranslateY,
 }: TextInputLabelProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const [width, setWidth] = useState(0);
 
   return (
@@ -39,9 +41,10 @@ function TextInputLabel({
         // making the label sits at the top center instead of the top left of the input. To solve it
         // move the label by a percentage value with left style as translateX doesn't support percentage value.
         width === 0 &&
-          isLabelActive && {
-            left: `${-((1 - styleConst.ACTIVE_LABEL_SCALE) * 100) / 2}%`,
-          },
+          isLabelActive &&
+          StyleUtils.getLeft(
+            `${-((1 - styleConst.ACTIVE_LABEL_SCALE) * 100) / 2}%`,
+          ),
       ]}>
       {label}
     </Animated.Text>
