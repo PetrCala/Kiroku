@@ -47,7 +47,7 @@ What `Navigation.navigate(route)` does depends on where the route's screen lives
 
 Navigating to the screen that's already in front, with the same params, does nothing. So a double tap opens one copy.
 
-- `Navigation.goBack(fallbackRoute)`: goes back. If the current screen is the first one in its navigator, it goes to `fallbackRoute`, so a screen opened by deep link still has somewhere to return to.
+- `Navigation.goBack(fallbackRoute)`: goes back. On the first screen of a modal with no other modal flow open below it, it goes to `fallbackRoute`, so a screen opened by deep link still has somewhere to return to.
 - `Navigation.dismissModal()`: closes the open modal.
 - `Navigation.popModalFlow()`: closes the topmost modal flow and keeps what's underneath.
 - `Navigation.resetToHome()`: closes everything over the tabs and selects Home.

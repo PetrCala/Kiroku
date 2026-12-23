@@ -115,7 +115,7 @@ These were decided while writing this. Say if you want any of them the other way
 1. A write on its way at sign-out still reaches the server (see above).
 2. On iOS the catch-up now also runs after short interruptions such as Control Center, as it does upstream. That's one more light request each time.
 3. Czech dates read "pro 24, 2026", because the patterns are written in English order. They already did after opening a calendar. A Czech pattern would be a separate change.
-4. Password fields get the same corrected cleaning as other fields. A password with an emoji that was set on a phone before this change was stored without it, so it would need a reset.
+4. Password fields get the same corrected cleaning as other fields. A password with an emoji (set on a phone) or a non-breaking space (set anywhere) was stored without it before this change, so it needs a reset.
 
 ## Doing this again
 
