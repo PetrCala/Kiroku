@@ -109,7 +109,18 @@ const nearbyMocks = {
         params ? `${key}:${JSON.stringify(params)}` : key,
       preferredLocale: 'en',
     })),
-  styles: () => asModule(() => new Proxy({}, {get: () => ({})})),
+  styles: () =>
+    asModule(
+      () =>
+        new Proxy<Record<string | symbol, unknown>>(
+          // The styles here that are worked out from what they're given.
+          {
+            foregroundBannerContainer: (top: number) => ({top}),
+            stackedAvatarRing: () => ({}),
+          },
+          {get: (styles, name) => styles[name] ?? {}},
+        ),
+    ),
   theme: () => asModule(() => ({})),
 };
 

@@ -3,6 +3,8 @@
 /** What a push that arrives while the app is open puts on screen. */
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
+import {StyleSheet} from 'react-native';
+import type {ViewStyle} from 'react-native';
 import PushNotificationBanner from '@components/PushNotifications/PushNotificationBanner';
 import type {PushNotificationMessage} from '@libs/Notification/PushNotification/types';
 import {readNearbyMatches} from '@userActions/Nearby';
@@ -39,14 +41,20 @@ type Mocks = {default: Record<string, () => unknown>};
 function mockUi(name: string) {
   return jest.requireActual<Mocks>('../../utils/nearbyMocks').default[name]();
 }
-jest.mock('@hooks/useThemeStyles', () => mockUi('styles'));
-jest.mock('@hooks/useStyleUtils', () => ({
-  __esModule: true,
-  default: () => ({getSafeAreaPadding: () => ({})}),
-}));
+// The real ones: how the banner looks is part of what's tested.
+jest.mock('@hooks/useThemeStyles', () => {
+  const {default: getStyles} = jest.requireActual<{
+    default: (theme: unknown) => unknown;
+  }>('@styles/index');
+  const {default: theme} = jest.requireActual<{default: unknown}>(
+    '@styles/theme/themes/light',
+  );
+  const mockStyles = getStyles(theme);
+  return {__esModule: true, default: () => mockStyles};
+});
 jest.mock('@hooks/useSafeAreaInsets', () => ({
   __esModule: true,
-  default: () => ({top: 0, bottom: 0, left: 0, right: 0}),
+  default: () => ({top: 47, bottom: 34, left: 0, right: 0}),
 }));
 jest.mock('@components/Text', () => mockUi('text'));
 jest.mock('@components/Pressable', () => mockUi('pressable'));
@@ -69,6 +77,18 @@ it('shows a push, opens it on a tap and goes', () => {
   fireEvent.press(screen.getByText('Eva'));
   expect(openNotification).toHaveBeenCalledTimes(1);
   expect(screen.queryByText('Eva')).toBeNull();
+});
+
+it('fills the width below the safe area, as it always did', () => {
+  receive({title: 'Eva'});
+  const banner = screen.toJSON() as {props: {style: ViewStyle}} | null;
+  expect(StyleSheet.flatten(banner?.props.style)).toEqual({
+    position: 'absolute',
+    top: 55,
+    left: 12,
+    right: 12,
+    zIndex: 1000,
+  });
 });
 
 it('hides itself, and gives a newer push its full time', () => {
