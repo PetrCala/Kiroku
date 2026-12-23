@@ -4300,7 +4300,6 @@ const staticStyles = (theme: ThemeColors) =>
       width: '100%',
       flexGrow: 1,
       alignItems: 'center',
-      paddingTop: 20,
     },
 
     groupJoinText: {
