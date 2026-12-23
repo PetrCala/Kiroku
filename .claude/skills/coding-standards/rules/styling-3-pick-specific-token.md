@@ -16,8 +16,14 @@ The canonical list of valid token names is the `ThemeColors` type in [`src/style
 ```tsx
 function DestructiveButton() {
   const theme = useTheme();
+  const StyleUtils = useStyleUtils();
   // appColor is the brand-yellow accent — wrong semantic for a destructive button
-  return <Button style={{backgroundColor: theme.appColor}} title="Delete" />;
+  return (
+    <Button
+      style={StyleUtils.getBackgroundColorStyle(theme.appColor)}
+      title="Delete"
+    />
+  );
 }
 ```
 
@@ -26,10 +32,11 @@ function DestructiveButton() {
 ```tsx
 function DestructiveButton() {
   const theme = useTheme();
+  const StyleUtils = useStyleUtils();
   return (
     <Button
-      style={{backgroundColor: theme.danger}}
-      hoverStyle={{backgroundColor: theme.dangerHover}}
+      style={StyleUtils.getBackgroundColorStyle(theme.danger)}
+      hoverStyles={StyleUtils.getBackgroundColorStyle(theme.dangerHover)}
       title="Delete"
     />
   );
