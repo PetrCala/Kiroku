@@ -88,7 +88,8 @@ function getHelperModules(rootDir: string): string[] {
 
 /**
  * Turns a value into plain JSON data with sorted keys. What JSON would drop or blur gets a marker. `undefined` matters most: in a list of
- * styles `{lineHeight: undefined}` clears the line height that an earlier style set, while a missing key leaves it alone.
+ * styles on iOS and Android `{lineHeight: undefined}` clears the line height that an earlier style set, while a missing key leaves it alone.
+ * On web both leave it alone.
  */
 function toPlain(
   value: unknown,
