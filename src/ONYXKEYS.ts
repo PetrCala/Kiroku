@@ -273,6 +273,9 @@ const ONYXKEYS = {
   ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT:
     'OnyxUpdatesLastUpdateIDAppliedToClient',
 
+  /** Product events that haven't reached the server yet, for the next try (see `libs/ProductEvents`) */
+  WAITING_PRODUCT_EVENTS: 'waitingProductEvents',
+
   /** Stores the route to open after changing app permission from settings */
   LAST_ROUTE: 'lastRoute',
 
@@ -438,6 +441,7 @@ type OnyxValuesMapping = {
   [ONYXKEYS.CONFIG]: OnyxTypes.Config;
   [ONYXKEYS.ONYX_UPDATES_FROM_SERVER]: OnyxTypes.OnyxUpdatesFromServer;
   [ONYXKEYS.ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT]: number;
+  [ONYXKEYS.WAITING_PRODUCT_EVENTS]: OnyxTypes.WaitingProductEvents;
   [ONYXKEYS.LAST_ROUTE]: string;
   [ONYXKEYS.PENDING_FRIEND_INVITE]: OnyxTypes.PendingFriendInvite;
   [ONYXKEYS.UPDATE_REQUIRED]: boolean;

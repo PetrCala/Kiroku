@@ -78,6 +78,11 @@ type Preferences = {
    *  CONFIG.SEND_CRASH_REPORTS is also true. */
   crash_reporting_enabled?: boolean;
 
+  /** Whether the user lets the app report how it's used: the events in
+   *  `libs/ProductEvents` and nothing else. Strictly opt-in, so absent or
+   *  false means nothing is collected. The server checks it too. */
+  usage_data_enabled?: boolean;
+
   /** True once the user has answered the one-time location-tagging soft-ask
    *  shown at live-session start. Gates that prompt so it appears at most once
    *  per account; undefined means it has not been shown yet. */

@@ -23,6 +23,7 @@ import * as FeatureFlags from '@libs/FeatureFlags';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import getPlatform from '@libs/getPlatform';
 import * as LiveSessionCache from '@libs/LiveSessionCache';
+import * as LoggingFlow from '@libs/ProductEvents/LoggingFlow';
 import {isSchemaV2Session} from '@libs/SessionEntries';
 import {
   adaptOpsForSharedSession,
@@ -1714,6 +1715,8 @@ async function startLiveDrinkingSession(
     );
   }
 
+  LoggingFlow.opened(newSessionId, 'live');
+
   // Seed the synchronous cache so a tap fired before the Onyx.connect callback
   // lands still composes on the new session instead of an empty base.
   DSUtils.setLocalSessionCache(ONYXKEYS.ONGOING_SESSION_DATA, newSessionData);
@@ -1809,6 +1812,8 @@ async function saveDrinkingSessionData(
   onyxKey: OnyxKey,
   sessionIsLive?: boolean,
 ): Promise<void> {
+  LoggingFlow.finished(sessionKey, 'saved');
+
   // This finalize carries the full session and must be the deterministic last
   // writer for it. Cancel any pending debounced live persist, and synchronously
   // drop the cached ongoing copy so a stray tap whose handler runs in this same
@@ -2013,6 +2018,7 @@ async function removeDrinkingSessionData(
   sessionIsLive?: boolean,
 ): Promise<void> {
   const deletion = sendSessionDelete(userID, sessionKey, !!sessionIsLive);
+  LoggingFlow.finished(sessionKey, 'discarded');
   await Onyx.set(onyxKey, null);
   await deletion;
 }
@@ -2101,6 +2107,9 @@ function updateDrinks(
       added = timestamp;
     }
   }
+  if (added !== undefined) {
+    LoggingFlow.drinkAdded(session);
+  }
   return added;
 }
 
@@ -2159,6 +2168,7 @@ function applyEntriesPatch(
   if (Object.keys(patch).length === 0) {
     return false;
   }
+  LoggingFlow.entriesChanged(session, patch);
   // Compose the next mutation on the freshest value, not on a lagging
   // Onyx.connect snapshot: the cache is read synchronously by the next tap.
   DSUtils.setLocalSessionCache(onyxKey, {
@@ -2755,6 +2765,7 @@ async function getNewSessionToEdit(
 
   if (shouldUpdateLocalData) {
     await updateLocalData(ONYXKEYS.EDIT_SESSION_DATA, newSession, newSessionId);
+    LoggingFlow.opened(newSessionId, 'past');
   }
 
   return newSession;

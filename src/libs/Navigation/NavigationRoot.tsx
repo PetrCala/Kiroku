@@ -7,6 +7,7 @@ import {
 import React, {useMemo} from 'react';
 import useTheme from '@hooks/useTheme';
 import Log from '@libs/Log';
+import * as ProductEvents from '@libs/ProductEvents';
 import AppNavigator from './AppNavigator';
 import linkingConfig from './linkingConfig';
 import Navigation, {navigationRef} from './Navigation';
@@ -62,6 +63,13 @@ function NavigationRoot({authenticated, onReady}: NavigationRootProps) {
     }
 
     parseAndLogRoute(state);
+    ProductEvents.handleNavigation(state);
+  };
+
+  const handleReady = () => {
+    onReady();
+    // The state the app starts in isn't a change of state.
+    ProductEvents.handleNavigation(navigationRef.getRootState());
   };
 
   return (
@@ -69,7 +77,7 @@ function NavigationRoot({authenticated, onReady}: NavigationRootProps) {
     // A native cold start has no URL, so it opens Home too.
     <NavigationContainer
       onStateChange={handleStateChange}
-      onReady={onReady}
+      onReady={handleReady}
       theme={navigationTheme}
       ref={navigationRef}
       linking={linkingConfig}

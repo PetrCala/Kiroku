@@ -11,6 +11,7 @@ import installE2EHooks from '@libs/E2EHooks';
 import * as Environment from '@libs/Environment/Environment';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import {initFirebaseAuth} from '@libs/Firebase/FirebaseApp';
+import * as ProductEvents from '@libs/ProductEvents';
 import StartupMetrics from '@libs/StartupMetrics';
 import WatchBridge from '@libs/WatchBridge';
 import platformSetup from './platformSetup';
@@ -109,6 +110,9 @@ export default function () {
   // mounts, so it always runs before the one in `Kiroku` that shows those
   // screens. Signing out comes the same way, as no user.
   auth.onAuthStateChanged(user => FeatureFlags.setAccountID(user?.uid ?? null));
+
+  // Counts nothing unless `PRODUCT_EVENTS` is on and the person switched it on.
+  ProductEvents.init();
 
   // Feed the Apple Watch companion its credential (iOS-only; a no-op
   // elsewhere). Needs the auth singleton from initFirebaseAuth() above, since

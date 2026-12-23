@@ -53,6 +53,7 @@ import useBottomTabBarHeight from '@hooks/useBottomTabBarHeight';
 import SessionFeed from '@components/SessionFeed';
 import FeedIntro from '@components/FeedIntro';
 import getFeedIntroState from '@components/FeedIntro/getFeedIntroState';
+import useExperimentExposure from '@hooks/useExperimentExposure';
 import useFeatureFlag from '@hooks/useFeatureFlag';
 import {useIsLeavingLiveSession} from '@hooks/useIsLeavingSession';
 import HomeHeaderSkeleton from './HomeScreenSkeleton';
@@ -118,6 +119,10 @@ function HomeScreen({route}: HomeScreenProps) {
   // The session feed below the calendar (RFC §10). Read as a hook so the
   // remote kill switch takes Home back to the plain scroll without a restart.
   const isFeedEnabled = useFeatureFlag('SESSION_FEED');
+  // Home is where the feed's two groups first differ, and where everybody ends
+  // up, so the experiment that changes nothing is counted here too.
+  useExperimentExposure('SESSION_FEED');
+  useExperimentExposure('AA_CHECK');
   // The feed waits for its one-time screen (docs/session-feed.md, 8.10), which
   // comes up over Home for a user who hasn't been past it yet.
   const {isFeedShown, isFeedIntroDue} = getFeedIntroState(
