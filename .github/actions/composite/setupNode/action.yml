@@ -25,7 +25,8 @@ runs:
       uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
       with:
         path: node_modules
-        key: ${{ runner.os }}-node-modules-${{ hashFiles('normalized-package-lock.json', 'patches/**') }}
+        # Also in ../lookUpNativeCaches. `v2`: without the unused Skia libraries (below).
+        key: ${{ runner.os }}-node-modules-v2-${{ hashFiles('normalized-package-lock.json', 'patches/**') }}
 
     - name: Install root project node packages
       if: steps.node-modules-cache.outputs.cache-hit != 'true'
@@ -34,6 +35,24 @@ runs:
         timeout_minutes: 30
         max_attempts: 3
         command: npm ci
+
+    # Skia's prebuilt libraries were half of node_modules. npm leaves them here twice: in the react-native-skia-* packages, and
+    # as the copies that @shopify/react-native-skia's postinstall makes in its own libs/, the only
+    # ones a build reads. A build needs just its own platform's. The folders stay, because the
+    # podspec checks that some of them exist, and lists the tvOS libraries if that one does.
+    - name: Drop the Skia libraries no build reads
+      if: steps.node-modules-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        libs=node_modules/@shopify/react-native-skia/libs
+        if [[ "$RUNNER_OS" == macOS ]]; then
+          unused=("$libs/android" "$libs/tvos")
+        else
+          unused=("$libs/ios" "$libs/macos" "$libs/tvos")
+        fi
+        for dir in node_modules/react-native-skia-*/libs "${unused[@]}"; do
+          if [[ -d "$dir" ]]; then find "$dir" -mindepth 1 -delete; fi
+        done
 
     # Saved here, straight after the install, and not in a post-job step: by the end of a native
     # build node_modules also holds the libraries' build outputs, which once made this cache
