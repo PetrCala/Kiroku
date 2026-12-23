@@ -4,6 +4,7 @@ import * as API from '@libs/API';
 import {WRITE_COMMANDS} from '@libs/API/types';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
+import * as MatchesStore from '@libs/Nearby/matchesStore';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {TranslationPaths} from '@src/languages/types';
@@ -163,6 +164,8 @@ function unfriend(otherUserId: string) {
   const failureData: OnyxUpdate[] = [
     metaPatch(otherUserId, errorMeta('friendAction.error.couldNotUnfriend')),
   ];
+  // Their nearby card goes with this tap. The server deletes it too.
+  MatchesStore.answerMatch(otherUserId);
   API.write(
     WRITE_COMMANDS.UNFRIEND,
     {otherUserId},
