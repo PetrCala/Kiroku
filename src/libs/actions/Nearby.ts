@@ -572,8 +572,11 @@ async function sendTurnOn(
   }
   const deviceId = await getDeviceID();
   // The answer names this device by its hash. With that here already, the
-  // switch goes on with the answer.
-  await loadDeviceHash();
+  // switch goes on with the answer. Without it, it would be on at the server
+  // and never here.
+  if (!(await loadDeviceHash())) {
+    throw new Error('This device cannot be told from others');
+  }
   // eslint-disable-next-line rulesdir/no-api-side-effects-method -- must not wait in the stored queue: nobody's location may start being shared by a request from an hour ago
   await API.makeRequestWithSideEffects(WRITE_COMMANDS.UPDATE_NEARBY_SETTINGS, {
     deviceId,

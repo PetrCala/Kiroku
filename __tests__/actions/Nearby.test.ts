@@ -11,6 +11,8 @@ import * as API from '@libs/API';
 import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
 import HttpUtils from '@libs/HttpUtils';
+import {loadDeviceHash} from '@libs/Nearby/deviceHash';
+import type * as DeviceHash from '@libs/Nearby/deviceHash';
 import getNearbyCell from '@libs/Nearby/getNearbyCell';
 import * as MatchesStore from '@libs/Nearby/matchesStore';
 import {getIsLocationRough} from '@libs/Nearby/roughLocation';
@@ -51,6 +53,12 @@ jest.mock('@libs/Nearby/isNearbyFriendsEnabled', () => ({
   __esModule: true,
   default: jest.fn(() => true),
 }));
+jest.mock('@libs/Nearby/deviceHash', () => {
+  const actual = jest.requireActual<typeof DeviceHash>(
+    '@libs/Nearby/deviceHash',
+  );
+  return {...actual, loadDeviceHash: jest.fn(actual.loadDeviceHash)};
+});
 jest.mock('@libs/Nearby/getNearbyCell', () => ({
   __esModule: true,
   default: jest.fn(),
@@ -464,6 +472,12 @@ describe('turning on and off', () => {
         {deviceId: 'phone', friends: {kuba: true, eva: true}},
       ],
     ]);
+  });
+
+  it('does not turn on what it could not tell is on here', async () => {
+    jest.mocked(loadDeviceHash).mockResolvedValueOnce(null);
+    await expect(Nearby.turnOnNearby()).rejects.toThrow();
+    expect(mockedRequest).not.toHaveBeenCalled();
   });
 
   it('lets a waiting turn-off go first, or it would undo this one', async () => {
