@@ -152,7 +152,7 @@ function FormWrapper({
               containerStyles={[
                 styles.mh0,
                 styles.mt5,
-                submitFlexEnabled ? styles.flex1 : {},
+                submitFlexEnabled && styles.flex1,
                 submitButtonStyles,
               ]}
               enabledWhenOffline={enabledWhenOffline}

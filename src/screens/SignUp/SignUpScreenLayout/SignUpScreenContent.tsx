@@ -66,8 +66,8 @@ function SignUpScreenContent({
                     StyleUtils.getFontSizeStyle(
                       variables.fontSizeSignInHeroXSmall,
                     ),
-                    !welcomeText ? styles.mb5 : {},
-                    !shouldUseNarrowLayout ? styles.textAlignLeft : {},
+                    !welcomeText && styles.mb5,
+                    !shouldUseNarrowLayout && styles.textAlignLeft,
                     styles.mb5,
                   ]}>
                   {welcomeHeader}
@@ -79,7 +79,7 @@ function SignUpScreenContent({
                     styles.loginHeroBody,
                     styles.mb5,
                     styles.textNormal,
-                    !shouldUseNarrowLayout ? styles.textAlignLeft : {},
+                    !shouldUseNarrowLayout && styles.textAlignLeft,
                   ]}>
                   {welcomeText}
                 </Text>

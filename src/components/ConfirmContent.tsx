@@ -179,14 +179,13 @@ function ConfirmContent({
           <View
             style={[
               styles.flexRow,
-              isCentered ? {} : styles.mb4,
+              !isCentered && styles.mb4,
               titleContainerStyles,
             ]}>
             <Header title={title} textStyles={titleStyles} />
           </View>
           {typeof prompt === 'string' ? (
-            <Text
-              style={[promptStyles, isCentered ? styles.textAlignCenter : {}]}>
+            <Text style={[promptStyles, isCentered && styles.textAlignCenter]}>
               {prompt}
             </Text>
           ) : (
