@@ -84,6 +84,9 @@ jest.mock('@libs/HttpUtils', () => ({
 // Session.ts side-effect collaborators — assert on `Pusher.disconnect` and
 // `PersistedRequests.clear`; the rest just need to exist.
 jest.mock('@libs/Pusher/pusher', () => ({disconnect: jest.fn()}));
+jest.mock('@userActions/Nearby', () => ({
+  forgetNearby: jest.fn(),
+}));
 jest.mock('@userActions/PersistedRequests', () => ({clear: jest.fn()}));
 jest.mock('@userActions/QueuedOnyxUpdates', () => ({clear: jest.fn()}));
 jest.mock('@userActions/SessionDelete', () => ({

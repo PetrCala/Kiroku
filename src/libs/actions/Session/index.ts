@@ -5,6 +5,7 @@ import * as ErrorUtils from '@libs/ErrorUtils';
 import HttpUtils from '@libs/HttpUtils';
 import {KEYS_TO_PRESERVE} from '@userActions/App';
 import * as DrinkRemoval from '@userActions/DrinkRemoval';
+import * as Nearby from '@userActions/Nearby';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as PushNotification from '@userActions/PushNotification';
 import * as QueuedOnyxUpdates from '@userActions/QueuedOnyxUpdates';
@@ -99,6 +100,8 @@ function cleanupSession() {
   SessionDelete.forgetHeldSessionDelete();
   // So does a round whose removal is still waiting out its undo.
   DrinkRemoval.forgetHeldDrinkRemoval();
+  // Who might be nearby is kept in memory, out of reach of the clear below.
+  Nearby.forgetNearby();
   resetHomeRouteParams();
   // Wipe the entire Onyx store except the device-/build-level allowlist
   // (`KEYS_TO_PRESERVE`). This is the security-critical step of sign-out and of
@@ -140,6 +143,9 @@ function cleanupSession() {
  */
 async function signOut(auth: Auth) {
   try {
+    // Also needs the ID token. Runs next to the steps below, so it hardly ever
+    // adds to them, and it gives up after half a second.
+    const nearbyCleared = Nearby.clearNearbyBeforeSignOut(!!auth.currentUser);
     // A delete that could still be undone has to go out while there's a user to
     // send it as. Bounded too.
     await SessionDelete.sendHeldSessionDeleteBeforeSignOut();
@@ -149,6 +155,7 @@ async function signOut(auth: Auth) {
     // (account just deleted, the server already dropped its devices) only the
     // local FCM token is deleted.
     await PushNotification.unregisterDevice(!!auth.currentUser);
+    await nearbyCleared;
     await fbSignOut(auth);
     Subscriptions.forget();
   } catch (error) {

@@ -48,6 +48,7 @@ const WRITE_COMMANDS = {
   COMPLETE_ONBOARDING: 'CompleteOnboarding',
   SET_ONBOARDING_LAST_VISITED_PATH: 'SetOnboardingLastVisitedPath',
   SESSION_OP: 'SessionOp',
+  UPDATE_NEARBY_SETTINGS: 'UpdateNearbySettings',
 } as const;
 
 type WriteCommand = ValueOf<typeof WRITE_COMMANDS>;
@@ -95,6 +96,7 @@ type WriteCommandParameters = {
   [WRITE_COMMANDS.COMPLETE_ONBOARDING]: EmptyObject;
   [WRITE_COMMANDS.SET_ONBOARDING_LAST_VISITED_PATH]: Parameters.SetOnboardingLastVisitedPathParams;
   [WRITE_COMMANDS.SESSION_OP]: Parameters.SessionOpParams;
+  [WRITE_COMMANDS.UPDATE_NEARBY_SETTINGS]: Parameters.UpdateNearbySettingsParams;
 };
 
 const READ_COMMANDS = {
@@ -160,6 +162,11 @@ const SIDE_EFFECT_REQUEST_COMMANDS = {
   INVITE_TO_SHARED_SESSION: 'InviteToSharedSession',
   RESPOND_SHARED_SESSION_INVITE: 'RespondSharedSessionInvite',
   MARK_NOTIFICATIONS_SEEN: 'MarkNotificationsSeen',
+  SEND_NEARBY_PING: 'SendNearbyPing',
+  GET_NEARBY_MATCHES: 'GetNearbyMatches',
+  DISMISS_NEARBY_MATCH: 'DismissNearbyMatch',
+  ASK_NEARBY_FRIEND: 'AskNearbyFriend',
+  CLEAR_NEARBY: 'ClearNearby',
   CREATE_GROUP: 'CreateGroup',
   UPDATE_GROUP: 'UpdateGroup',
   DELETE_GROUP: 'DeleteGroup',
@@ -200,6 +207,11 @@ type SideEffectRequestCommandParameters = {
   [SIDE_EFFECT_REQUEST_COMMANDS.INVITE_TO_SHARED_SESSION]: Parameters.InviteToSharedSessionParams;
   [SIDE_EFFECT_REQUEST_COMMANDS.RESPOND_SHARED_SESSION_INVITE]: Parameters.RespondSharedSessionInviteParams;
   [SIDE_EFFECT_REQUEST_COMMANDS.MARK_NOTIFICATIONS_SEEN]: Parameters.MarkNotificationsSeenParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.SEND_NEARBY_PING]: Parameters.SendNearbyPingParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.GET_NEARBY_MATCHES]: Parameters.NearbyParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.DISMISS_NEARBY_MATCH]: Parameters.NearbyFriendParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.ASK_NEARBY_FRIEND]: Parameters.NearbyFriendParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.CLEAR_NEARBY]: Parameters.NearbyParams;
   [SIDE_EFFECT_REQUEST_COMMANDS.CREATE_GROUP]: Parameters.CreateGroupParams;
   [SIDE_EFFECT_REQUEST_COMMANDS.UPDATE_GROUP]: Parameters.UpdateGroupParams;
   [SIDE_EFFECT_REQUEST_COMMANDS.DELETE_GROUP]: Parameters.GroupIDParams;

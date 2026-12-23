@@ -46,6 +46,8 @@ import type Response from '@src/types/onyx/Response';
 import type {UserSearchResults} from '@src/types/various/Search';
 import PusherUtils from '@libs/PusherUtils';
 import * as Pusher from '@libs/Pusher/pusher';
+import {isNearbyNudge, withoutNearbyUpdates} from '@libs/Nearby/updates';
+import * as Nearby from '@userActions/Nearby';
 import * as OnyxUpdates from '@userActions/OnyxUpdates';
 import {fetchUserProfiles} from '@userActions/Profile';
 import {PALETTES} from '@libs/SessionColorPalettes';
@@ -1042,7 +1044,7 @@ function subscribeToUserEvents() {
   // The handler that applies an `onyxApiUpdate`'s OnyxUpdate[] to Onyx.
   PusherUtils.subscribeToMultiEvent(
     Pusher.TYPE.MULTIPLE_EVENT_TYPE.ONYX_API_UPDATE,
-    (updates: OnyxUpdate[]) => Onyx.update(updates),
+    (updates: OnyxUpdate[]) => Onyx.update(withoutNearbyUpdates(updates)),
   );
 
   PusherUtils.subscribeToPrivateUserChannelEvent(
@@ -1050,12 +1052,22 @@ function subscribeToUserEvents() {
     userID,
     pushJSON => {
       const event = pushJSON as unknown as KirokuOnyxApiUpdateEvent;
+      if (isNearbyNudge(event.data)) {
+        Nearby.readNearbyMatches();
+      }
       const previousUpdateID = Number(event.previousUpdateID ?? 0);
       const updateParams: OnyxUpdatesFromServer = {
         type: CONST.ONYX_UPDATE_TYPES.PUSHER,
         lastUpdateID: Number(event.lastUpdateID ?? 0),
         previousUpdateID,
-        updates: [{eventType: event.eventType, data: event.data}],
+        // An update that has to wait for missed ones is stored on disk, which
+        // is no place for who is nearby.
+        updates: [
+          {
+            eventType: event.eventType,
+            data: withoutNearbyUpdates(event.data),
+          },
+        ],
       };
 
       // If the client missed updates (e.g. pushes that arrived while offline),

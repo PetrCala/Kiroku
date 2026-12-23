@@ -1,5 +1,6 @@
 import Onyx from 'react-native-onyx';
 import type {OnyxUpdate} from 'react-native-onyx';
+import {getLoggableRequest} from '@libs/API/privateCommands';
 import * as ActiveClientManager from '@libs/ActiveClientManager';
 import type {HttpsErrorData} from '@libs/Errors/HttpsError';
 import Log from '@libs/Log';
@@ -162,7 +163,7 @@ function stall(request: OnyxRequest, error: RequestError) {
   Log.info(
     '[SequentialQueue] Request keeps failing; keeping it queued for the next flush trigger.',
     false,
-    {error, request},
+    {error, request: getLoggableRequest(request)},
   );
   sequentialQueueRequestThrottle.clear();
   // Unblock `waitForIdle()` waiters the same way the offline early-return
@@ -242,7 +243,7 @@ function process(): Promise<void> {
       Log.info(
         '[SequentialQueue] Removing persisted request because it was processed successfully.',
         false,
-        {request: requestToProcess},
+        {request: getLoggableRequest(requestToProcess)},
       );
       PersistedRequests.endRequestAndRemoveFromQueue(requestToProcess);
       sequentialQueueRequestThrottle.clear();
@@ -258,7 +259,7 @@ function process(): Promise<void> {
         Log.info(
           "[SequentialQueue] Removing persisted request because it failed and doesn't need to be retried.",
           false,
-          {error, request: requestToProcess},
+          {error, request: getLoggableRequest(requestToProcess)},
         );
         PersistedRequests.endRequestAndRemoveFromQueue(requestToProcess);
         sequentialQueueRequestThrottle.clear();
@@ -291,7 +292,7 @@ function process(): Promise<void> {
             ? '[SequentialQueue] Removing persisted request because the caller is not allowed to make this change.'
             : '[SequentialQueue] Removing persisted request because the server rejected it.',
           false,
-          {error, request: requestToProcess},
+          {error, request: getLoggableRequest(requestToProcess)},
         );
         Trail.writeRejected(requestToProcess.command, error.status);
         const drop = () => {

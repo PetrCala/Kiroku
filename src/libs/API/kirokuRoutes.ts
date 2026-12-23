@@ -365,6 +365,33 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
     toPath: data =>
       `/v1/shared-sessions/${encodeURIComponent(String(data.sessionId))}/invite/respond`,
   },
+  // Nearby friends (docs/nearby-join.md, 4). Named in `privateCommands`, which
+  // keeps what they send and what they answer out of the logs.
+  [WRITE_COMMANDS.UPDATE_NEARBY_SETTINGS]: {
+    method: 'post',
+    path: '/v1/nearby/settings',
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.SEND_NEARBY_PING]: {
+    method: 'post',
+    path: '/v1/nearby/ping',
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.GET_NEARBY_MATCHES]: {
+    method: 'get',
+    path: '/v1/nearby/matches',
+    toQuery: data => ({deviceId: String(data.deviceId)}),
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.DISMISS_NEARBY_MATCH]: {
+    method: 'post',
+    path: '/v1/nearby/dismiss',
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.ASK_NEARBY_FRIEND]: {
+    method: 'post',
+    path: '/v1/nearby/ask',
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.CLEAR_NEARBY]: {
+    method: 'post',
+    path: '/v1/nearby/clear',
+  },
   // Groups (docs/groups.md, 8.3), kiroku-api `/v1/groups`. One 404 for
   // everything the caller may not know about.
   //

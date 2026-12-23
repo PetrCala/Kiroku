@@ -1,5 +1,6 @@
 import isEqual from 'lodash/isEqual';
 import Onyx from 'react-native-onyx';
+import {getLoggableRequest} from '@libs/API/privateCommands';
 import Log from '@libs/Log';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {Request} from '@src/types/onyx';
@@ -169,8 +170,8 @@ function update(oldRequestIndex: number, newRequest: Request) {
   const requests = [...persistedRequests];
   const oldRequest = requests.at(oldRequestIndex);
   Log.info('[PersistedRequests] Updating a request', false, {
-    oldRequest,
-    newRequest,
+    oldRequest: oldRequest && getLoggableRequest(oldRequest),
+    newRequest: getLoggableRequest(newRequest),
     oldRequestIndex,
   });
   requests.splice(oldRequestIndex, 1, newRequest);

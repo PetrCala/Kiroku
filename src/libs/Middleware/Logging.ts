@@ -1,4 +1,4 @@
-// import {SIDE_EFFECT_REQUEST_COMMANDS} from '@libs/API/types';
+import {getLoggableRequest, isPrivateCommand} from '@libs/API/privateCommands';
 import Log from '@libs/Log';
 import CONST from '@src/CONST';
 import type HttpsError from '@libs/Errors/HttpsError';
@@ -63,11 +63,8 @@ function logRequestDetails(
 
   const extraData: Record<string, unknown> = {};
 
-  /**
-   * We don't want to log the request and response data for AuthenticatePusher
-   * requests because they contain sensitive information.
-   */
-  if (request.command !== 'AuthenticatePusher') {
+  // What a private command sends and gets back is not for the log.
+  if (!isPrivateCommand(request.command)) {
     extraData.request = {
       ...request,
       data: serializeLoggingData(request.data),
@@ -95,7 +92,8 @@ const Logging: Middleware = (response, request) => {
         message: error.message,
         status: error.status,
         title: error.title,
-        request,
+        // A private command's request holds what may not be logged.
+        request: getLoggableRequest(request),
       };
 
       if (error.name === CONST.ERROR.REQUEST_CANCELLED) {
