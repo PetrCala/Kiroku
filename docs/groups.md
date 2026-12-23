@@ -150,6 +150,7 @@ Then, in this order:
 2. The session becomes shared and shows on the group's page.
 3. The ticked friends get today's session invite, with its push. With nobody ticked nobody is notified, and the session still shows on the page.
 
+- If the host leaves and somebody else becomes the host, the session is taken off the page. The new host never agreed to show it, and can put it back.
 - Joining from the group's page goes through the join screen shared sessions have. Somebody who isn't friends with the host becomes one there, after the same clear question as today.
 - If you already have a live session of your own, the button says **Bring the crew in** and shares that one. If that session is private, the sheet says: "Your session is private. The crew will still see that it's on." The copy in your calendar stays private.
 - If you're in somebody else's session, the button says **Open your session**.
