@@ -22,6 +22,7 @@ import {
   WRITE_COMMANDS,
 } from '@libs/API/types';
 import Log from '@libs/Log';
+import {handleOnyxUpdateGap} from '@userActions/OnyxUpdateManager';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as Session from '@userActions/Session';
 import * as SessionDelete from '@userActions/SessionDelete';
@@ -103,6 +104,7 @@ jest.mock('@userActions/Timing', () => ({
 /** A request on its way, answered when the test says so. */
 type HeldRequest = {
   path: string;
+  authorization?: string;
   isAborted: () => boolean;
   answer: (body: unknown, status?: number) => void;
   fail: () => void;
@@ -112,7 +114,10 @@ const held: HeldRequest[] = [];
 
 function mockFetch(
   url: string,
-  {signal}: {signal?: AbortSignal} = {},
+  {
+    signal,
+    headers,
+  }: {signal?: AbortSignal; headers?: Record<string, string>} = {},
 ): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const abort = () => {
@@ -127,6 +132,7 @@ function mockFetch(
     signal?.addEventListener('abort', abort);
     held.push({
       path: url.replace('https://api.test', ''),
+      authorization: headers?.Authorization,
       isAborted: () => !!signal?.aborted,
       answer: (body, status = 200) =>
         resolve({
@@ -289,6 +295,25 @@ describe('an answer that arrives after a sign-out', () => {
     expect(await answered).toBe(CONST.ERROR.REQUEST_CANCELLED);
   });
 
+  it('to a catch-up the app started itself goes unnoticed', async () => {
+    const unhandled = jest.fn();
+    process.on('unhandledRejection', unhandled);
+    handleOnyxUpdateGap({
+      type: CONST.ONYX_UPDATE_TYPES.PUSHER,
+      lastUpdateID: 21,
+      previousUpdateID: 20,
+      updates: [],
+    });
+    await settle();
+    expect(held).toHaveLength(1);
+
+    await signOut();
+    process.off('unhandledRejection', unhandled);
+
+    expect(unhandled).not.toHaveBeenCalled();
+    await expectNothingStored();
+  });
+
   // Its caller would take an abort for a failure and act on it.
   it('to a request somebody waits for goes to them, not to the store', async () => {
     const answered = API.makeRequestWithSideEffects(
@@ -304,12 +329,13 @@ describe('an answer that arrives after a sign-out', () => {
     expect(await answered).toMatchObject({joinCode: 'ABC123'});
   });
 
-  it.each([
-    ['write', write],
-    ['read', read],
+  it.each<[string, (uid: string) => unknown, string[]]>([
+    ['a read is not asked for', read, []],
+    // It may be a drink. It goes out as the user who logged it.
+    ['a write is sent as its own user', write, ['Bearer token']],
   ])(
-    'is never asked for when the %s still waited for its token',
-    async (_kind, send) => {
+    'when the request still waited for its token: %s',
+    async (_kind, send, sentAs) => {
       let giveToken: (token: string) => void = () => {};
       signIn(
         ME,
@@ -322,11 +348,13 @@ describe('an answer that arrives after a sign-out', () => {
       await settle();
 
       await signOut();
-      signIn(NEXT);
+      signIn(NEXT, () => Promise.resolve('next token'));
       giveToken('token');
       await settle();
 
-      expect(held).toEqual([]);
+      expect(held.map(({authorization}) => authorization)).toEqual(sentAs);
+      await answerAll(answerFor(ME));
+      await expectNothingStored();
     },
   );
 

@@ -401,10 +401,10 @@ async function kirokuXhr(
 ): Promise<Response> {
   const requiresAuth = route.requiresAuth !== false;
   const token = await getFirebaseIdToken();
-  // Signed out during the wait. What the app has let go of is not sent any
-  // more. A request that runs on is: its caller counts on it, and the token is
-  // that of the user it was made for, who was read before the wait.
-  if (login.aborted && endsWithLogin(command, data)) {
+  // Signed out during the wait. A read is not sent any more. Everything else
+  // is, a write above all: the token is that of the user it was made for, who
+  // was read before the wait.
+  if (login.aborted && isAbortable(command, data)) {
     throw new Error('Not sent, the user signed out');
   }
   if (!token && requiresAuth) {

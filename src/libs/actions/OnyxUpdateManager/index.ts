@@ -4,6 +4,7 @@ import * as ActiveClientManager from '@libs/ActiveClientManager';
 import Log from '@libs/Log';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import * as App from '@userActions/App';
+import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {OnyxUpdatesFromServer} from '@src/types/onyx';
 import {isValidOnyxUpdateFromServer} from '@src/types/onyx/OnyxUpdatesFromServer';
@@ -162,9 +163,18 @@ function handleOnyxUpdateGap(
     );
   }
 
-  DeferredOnyxUpdates.getMissingOnyxUpdatesQueryPromise()?.finally(
-    finalizeUpdatesAndResumeQueue,
-  );
+  DeferredOnyxUpdates.getMissingOnyxUpdatesQueryPromise()
+    ?.finally(finalizeUpdatesAndResumeQueue)
+    .catch((error: unknown) => {
+      // A sign-out cancels the catch-up. There is nothing left to catch up with.
+      if (
+        error instanceof Error &&
+        error.name === CONST.ERROR.REQUEST_CANCELLED
+      ) {
+        return;
+      }
+      throw error;
+    });
 }
 
 export default () => {
