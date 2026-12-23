@@ -52,8 +52,11 @@ function PrivacyScreen() {
   const [friendSuggestions, friendSuggestionsMeta] = useOnyx(
     ONYXKEYS.FRIEND_SUGGESTIONS,
   );
-  const {isAvailable: isNearbyFriendsAvailable, isOn: isNearbyFriendsOn} =
-    useNearbyFriends();
+  const {
+    isAvailable: isNearbyFriendsAvailable,
+    isReady: isNearbyFriendsReady,
+    isOn: isNearbyFriendsOn,
+  } = useNearbyFriends();
 
   // Absent means friends, as on the server.
   const persistedDefaultVisibility = getDefaultSessionVisibility(preferences);
@@ -479,11 +482,15 @@ function PrivacyScreen() {
             <MenuItem
               title={translate('nearbyFriends.title')}
               description={translate('privacyScreen.nearbyFriends.description')}
-              subtitle={translate(
-                isNearbyFriendsOn
-                  ? 'privacyScreen.nearbyFriends.on'
-                  : 'privacyScreen.nearbyFriends.off',
-              )}
+              subtitle={
+                isNearbyFriendsReady
+                  ? translate(
+                      isNearbyFriendsOn
+                        ? 'privacyScreen.nearbyFriends.on'
+                        : 'privacyScreen.nearbyFriends.off',
+                    )
+                  : undefined
+              }
               wrapperStyle={[styles.sectionMenuItemTopDescription, styles.mb4]}
               shouldShowRightIcon
               onPress={() =>

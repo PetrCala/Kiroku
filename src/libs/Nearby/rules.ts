@@ -47,27 +47,29 @@ function withoutOwedTurnOffs<TPreferences extends NearbyPreferences>(
 
 /**
  * Whether the user turned it on, on this device. An account can be signed in
- * on more devices, and on the others it counts as off (2.5).
+ * on more devices, and on the others it counts as off (2.5). Takes this
+ * device's hash (`deviceHash`); without one it isn't known, which is a no.
  */
 function isTurnedOnHere(
   preferences: NearbyPreferences,
-  deviceID: string | null | undefined,
+  deviceHash: string | null | undefined,
 ): boolean {
   return (
     preferences?.nearby_enabled === true &&
-    !!deviceID &&
-    preferences.nearby_device === deviceID
+    !!deviceHash &&
+    preferences.nearby_device === deviceHash
   );
 }
 
-/** Whether it's on, but on another device of the same account. */
+/** Whether it's on for certain, but on another device of the same account. */
 function isTurnedOnElsewhere(
   preferences: NearbyPreferences,
-  deviceID: string | null | undefined,
+  deviceHash: string | null | undefined,
 ): boolean {
   return (
     preferences?.nearby_enabled === true &&
-    !isTurnedOnHere(preferences, deviceID)
+    !!deviceHash &&
+    preferences.nearby_device !== deviceHash
   );
 }
 

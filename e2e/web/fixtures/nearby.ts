@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import type {Page} from '@playwright/test';
 import {overrideRemoteFeatureFlags} from './featureFlags';
 
@@ -182,7 +183,10 @@ async function serveNearby(
     if (path.endsWith('/settings')) {
       if (enabled !== undefined) {
         preferences.nearby_enabled = enabled;
-        preferences.nearby_device = deviceId;
+        // Every device of the account reads this, so it isn't the id itself.
+        preferences.nearby_device = createHash('sha256')
+          .update(deviceId ?? '')
+          .digest('hex');
       }
       Object.assign(preferences.nearby_friends, picked);
       onyxData.push({

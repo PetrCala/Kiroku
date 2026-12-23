@@ -115,7 +115,8 @@ function NearbyFriendsSettings() {
   const {translate} = useLocalize();
   const styles = useThemeStyles();
   const {isOffline} = useNetwork();
-  const {isOn, isOnElsewhere, friendIDs, pickedFriendIDs} = useNearbyFriends();
+  const {isReady, isOn, isOnElsewhere, friendIDs, pickedFriendIDs} =
+    useNearbyFriends();
   const {profileList} = useFriendsData(friendIDs);
   const {access, refresh: refreshAccess} = useLocationAccess();
   const isLocationRough = useSyncExternalStore(
@@ -310,86 +311,92 @@ function NearbyFriendsSettings() {
     );
   };
 
+  const renderSettings = () => (
+    <ScrollView contentContainerStyle={[styles.w100]}>
+      <Section isCentralPane>
+        <View style={styles.sectionMenuItemTopDescription}>
+          <Text style={[styles.textNormal, styles.mb5]}>
+            {translate('nearbyFriends.settings.intro')}
+          </Text>
+          <View
+            style={[
+              styles.flexRow,
+              styles.alignItemsCenter,
+              styles.justifyContentBetween,
+            ]}
+            testID="nearby-settings-main">
+            <View style={[styles.flexColumn, styles.flex1, styles.mr3]}>
+              <Text style={[styles.textNormal, styles.textStrong]}>
+                {translate('nearbyFriends.title')}
+              </Text>
+              <Text style={[styles.textMicroSupporting, styles.mt1]}>
+                {translate(
+                  isOnElsewhere
+                    ? 'nearbyFriends.settings.onOtherDevice'
+                    : 'nearbyFriends.settings.switchDescription',
+                )}
+              </Text>
+            </View>
+            <Switch
+              accessibilityLabel={translate('nearbyFriends.title')}
+              isOn={isSwitchOn}
+              onToggle={onToggle}
+              disabled={needsNetwork}
+            />
+          </View>
+          {needsNetwork ? (
+            <Text style={[styles.textMicroSupporting, styles.mt4]}>
+              {translate('common.thisFeatureRequiresInternet')}
+            </Text>
+          ) : null}
+          {renderLocationProblem()}
+          {hasFailed ? (
+            <Text
+              style={[
+                styles.textLabelSupporting,
+                styles.textDanger,
+                styles.mt4,
+              ]}
+              testID="nearby-settings-error">
+              {translate('nearbyFriends.settings.saveFailed')}
+            </Text>
+          ) : null}
+        </View>
+      </Section>
+      <Section
+        title={translate('nearbyFriends.settings.friends')}
+        titleStyles={styles.generalSectionTitle}
+        isCentralPane
+        childrenStyles={styles.pt3}>
+        <View style={styles.sectionMenuItemTopDescription}>
+          {renderFriends()}
+        </View>
+      </Section>
+      <Section
+        title={translate('nearbyFriends.settings.howItWorks')}
+        titleStyles={styles.generalSectionTitle}
+        isCentralPane
+        childrenStyles={styles.pt3}>
+        <View style={styles.sectionMenuItemTopDescription}>
+          {HOW_IT_WORKS.map(key => (
+            <Text key={key} style={[styles.textNormal, styles.mb3]}>
+              {translate(key)}
+            </Text>
+          ))}
+        </View>
+      </Section>
+    </ScrollView>
+  );
+
+  // The switch waits for the moment it takes to know whether it's on here, so
+  // that it never shows as off and jumps.
   return (
     <ScreenWrapper testID={NearbyFriendsScreen.displayName}>
       <HeaderWithBackButton
         title={translate('nearbyFriends.title')}
         onBackButtonPress={() => Navigation.goBack()}
       />
-      <ScrollView contentContainerStyle={[styles.w100]}>
-        <Section isCentralPane>
-          <View style={styles.sectionMenuItemTopDescription}>
-            <Text style={[styles.textNormal, styles.mb5]}>
-              {translate('nearbyFriends.settings.intro')}
-            </Text>
-            <View
-              style={[
-                styles.flexRow,
-                styles.alignItemsCenter,
-                styles.justifyContentBetween,
-              ]}
-              testID="nearby-settings-main">
-              <View style={[styles.flexColumn, styles.flex1, styles.mr3]}>
-                <Text style={[styles.textNormal, styles.textStrong]}>
-                  {translate('nearbyFriends.title')}
-                </Text>
-                <Text style={[styles.textMicroSupporting, styles.mt1]}>
-                  {translate(
-                    isOnElsewhere
-                      ? 'nearbyFriends.settings.onOtherDevice'
-                      : 'nearbyFriends.settings.switchDescription',
-                  )}
-                </Text>
-              </View>
-              <Switch
-                accessibilityLabel={translate('nearbyFriends.title')}
-                isOn={isSwitchOn}
-                onToggle={onToggle}
-                disabled={needsNetwork}
-              />
-            </View>
-            {needsNetwork ? (
-              <Text style={[styles.textMicroSupporting, styles.mt4]}>
-                {translate('common.thisFeatureRequiresInternet')}
-              </Text>
-            ) : null}
-            {renderLocationProblem()}
-            {hasFailed ? (
-              <Text
-                style={[
-                  styles.textLabelSupporting,
-                  styles.textDanger,
-                  styles.mt4,
-                ]}
-                testID="nearby-settings-error">
-                {translate('nearbyFriends.settings.saveFailed')}
-              </Text>
-            ) : null}
-          </View>
-        </Section>
-        <Section
-          title={translate('nearbyFriends.settings.friends')}
-          titleStyles={styles.generalSectionTitle}
-          isCentralPane
-          childrenStyles={styles.pt3}>
-          <View style={styles.sectionMenuItemTopDescription}>
-            {renderFriends()}
-          </View>
-        </Section>
-        <Section
-          title={translate('nearbyFriends.settings.howItWorks')}
-          titleStyles={styles.generalSectionTitle}
-          isCentralPane
-          childrenStyles={styles.pt3}>
-          <View style={styles.sectionMenuItemTopDescription}>
-            {HOW_IT_WORKS.map(key => (
-              <Text key={key} style={[styles.textNormal, styles.mb3]}>
-                {translate(key)}
-              </Text>
-            ))}
-          </View>
-        </Section>
-      </ScrollView>
+      {isReady ? renderSettings() : null}
     </ScreenWrapper>
   );
 }

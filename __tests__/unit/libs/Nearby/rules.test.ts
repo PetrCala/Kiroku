@@ -30,9 +30,11 @@ describe('one device', () => {
     expect(isTurnedOnElsewhere(on, 'tablet')).toBe(true);
   });
 
-  it('is off while this device does not know its id', () => {
+  it('is neither here nor elsewhere while this device is not known', () => {
     expect(isTurnedOnHere(on, undefined)).toBe(false);
     expect(isTurnedOnHere({nearby_enabled: true}, undefined)).toBe(false);
+    expect(isTurnedOnElsewhere(on, undefined)).toBe(false);
+    expect(isTurnedOnElsewhere(on, null)).toBe(false);
   });
 
   it('is off without the switch', () => {

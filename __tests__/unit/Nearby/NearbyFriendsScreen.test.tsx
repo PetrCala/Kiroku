@@ -7,6 +7,7 @@ import * as Nearby from '@userActions/Nearby';
 
 type Standing = {
   isAvailable: boolean;
+  isReady: boolean;
   isOn: boolean;
   isOnElsewhere: boolean;
   friendIDs: string[];
@@ -100,6 +101,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockStanding = {
     isAvailable: true,
+    isReady: true,
     isOn: false,
     isOnElsewhere: false,
     friendIDs: ['kuba', 'eva'],
@@ -117,6 +119,15 @@ it('is not there with the feature off', () => {
   mockStanding.isAvailable = false;
   render(<NearbyFriendsScreen />);
   expect(screen.queryByLabelText('nearbyFriends.title')).toBeNull();
+});
+
+it('shows no switch until it is known whether it is on here', () => {
+  mockStanding.isReady = false;
+  const {rerender} = render(<NearbyFriendsScreen />);
+  expect(screen.queryByLabelText('nearbyFriends.title')).toBeNull();
+  mockStanding = {...mockStanding, isReady: true, isOn: true};
+  rerender(<NearbyFriendsScreen />);
+  expect(mainSwitch()).toHaveTextContent('on');
 });
 
 it('is named once below the header, by the switch', () => {

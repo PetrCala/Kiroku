@@ -4,6 +4,7 @@ import useNearbyFriends from '@hooks/useNearbyFriends';
 import useNearbyMatches, {
   useWaitingNearbyMatches,
 } from '@hooks/useNearbyMatches';
+import {loadDeviceHash} from '@libs/Nearby/deviceHash';
 import * as MatchesStore from '@libs/Nearby/matchesStore';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -21,6 +22,7 @@ let mockPreferences: Partial<Preferences> = {};
 let mockUserData: Partial<UserData> = {};
 let mockIsEnabled = true;
 let mockOwedStatus = 'loaded';
+let mockDeviceHash: string | null | undefined = 'hash-of-phone';
 
 jest.mock('react-native-onyx', () => {
   const actual =
@@ -31,6 +33,11 @@ jest.mock('react-native-onyx', () => {
     useOnyx: (key: string) => [mockOnyx[key], {status: mockOwedStatus}],
   };
 });
+jest.mock('@libs/Nearby/deviceHash', () => ({
+  getDeviceHash: () => mockDeviceHash,
+  loadDeviceHash: jest.fn(),
+  subscribeToDeviceHash: () => () => {},
+}));
 jest.mock('@context/global/FirebaseContext', () => ({
   useFirebase: () => ({auth: {currentUser: {uid: 'petr'}}}),
 }));
@@ -66,9 +73,11 @@ beforeEach(() => {
   jest.useFakeTimers({now: NOW});
   mockIsEnabled = true;
   mockOwedStatus = 'loaded';
+  mockDeviceHash = 'hash-of-phone';
+  jest.mocked(loadDeviceHash).mockClear();
   mockPreferences = {
     nearby_enabled: true,
-    nearby_device: 'phone',
+    nearby_device: 'hash-of-phone',
     nearby_friends: {kuba: true, eva: true, former: true},
   };
   mockUserData = {friends: {kuba: true, eva: true, tom: true}};
@@ -93,6 +102,7 @@ describe('useNearbyFriends', () => {
     const {result} = renderHook(() => useNearbyFriends());
     expect(result.current).toEqual({
       isAvailable: true,
+      isReady: true,
       isOn: true,
       isOnElsewhere: false,
       friendIDs: ['kuba', 'eva', 'tom'],
@@ -134,7 +144,50 @@ describe('useNearbyFriends', () => {
   it('is off until it is known what is owed', () => {
     mockOwedStatus = 'loading';
     const {result} = renderHook(() => useNearbyFriends());
-    expect(result.current.isOn).toBe(false);
+    expect(result.current).toMatchObject({isReady: false, isOn: false});
+  });
+
+  it('is off, here and elsewhere, until it is known which device this is', () => {
+    mockDeviceHash = undefined;
+    const {result} = renderHook(() => useNearbyFriends());
+    expect(result.current).toMatchObject({
+      isReady: false,
+      isOn: false,
+      isOnElsewhere: false,
+      takesPart: false,
+    });
+    expect(loadDeviceHash).toHaveBeenCalled();
+  });
+
+  it('stays off, and does not wait, when that cannot be told', () => {
+    mockDeviceHash = null;
+    const {result} = renderHook(() => useNearbyFriends());
+    expect(result.current).toMatchObject({
+      isReady: true,
+      isOn: false,
+      isOnElsewhere: false,
+    });
+  });
+
+  it.each<[string, () => void]>([
+    [
+      'with the feature off',
+      () => {
+        mockIsEnabled = false;
+      },
+    ],
+    [
+      'with the switch off',
+      () => {
+        mockPreferences.nearby_enabled = false;
+      },
+    ],
+  ])('has nothing to work out %s', (_name, arrange) => {
+    mockDeviceHash = undefined;
+    arrange();
+    const {result} = renderHook(() => useNearbyFriends());
+    expect(result.current.isReady).toBe(true);
+    expect(loadDeviceHash).not.toHaveBeenCalled();
   });
 
   it.each<[string, () => void]>([
@@ -153,7 +206,7 @@ describe('useNearbyFriends', () => {
     [
       'on another device',
       () => {
-        mockOnyx[ONYXKEYS.DEVICE_ID] = 'tablet';
+        mockDeviceHash = 'hash-of-tablet';
       },
     ],
     [
@@ -187,7 +240,7 @@ describe('useNearbyFriends', () => {
   });
 
   it('says when it is on for another device', () => {
-    mockOnyx[ONYXKEYS.DEVICE_ID] = 'tablet';
+    mockDeviceHash = 'hash-of-tablet';
     const {result} = renderHook(() => useNearbyFriends());
     expect(result.current).toMatchObject({isOn: false, isOnElsewhere: true});
   });
@@ -198,10 +251,11 @@ describe('useNearbyMatches', () => {
     MatchesStore.setMatches({kuba: match(), eva: match({at: NOW + 1})});
     const {result} = renderHook(() => useNearbyMatches());
     expect(result.current).toEqual([
-      {friendID: 'eva', match: match({at: NOW + 1})},
+      {friendID: 'eva', match: match({at: NOW + 1}), isFriend: true},
       {
         friendID: 'kuba',
         match: match(),
+        isFriend: true,
         displayName: 'Kuba',
         photoUrl: 'k.webp',
       },
@@ -233,9 +287,15 @@ describe('useNearbyMatches', () => {
       },
     ],
     [
-      'of somebody who is no longer a friend',
+      'before the user own data is here',
       () => {
-        mockUserData.friends = {eva: true};
+        mockUserData = {};
+      },
+    ],
+    [
+      'of somebody the user has blocked',
+      () => {
+        mockUserData = {friends: {eva: true}, blocked: {kuba: true}};
       },
     ],
     [
@@ -251,6 +311,43 @@ describe('useNearbyMatches', () => {
     arrange();
     const {result} = renderHook(() => useNearbyMatches());
     expect(result.current).toEqual([]);
+  });
+
+  it('keeps the card of somebody who ended the friendship, as over', () => {
+    const found = match({asked_by_friend: true});
+    MatchesStore.setMatches({kuba: found, eva: match()});
+    // Theirs is the only side that changes: the pick goes along with it.
+    mockUserData = {friends: {eva: true}};
+    mockPreferences.nearby_friends = {eva: true};
+    mockOnyx[ONYXKEYS.USER_DATA_LIST] = {};
+    const {result, rerender} = renderHook(() => useNearbyMatches());
+    expect(result.current).toContainEqual({
+      friendID: 'kuba',
+      match: {...found, ended: true},
+      isFriend: false,
+      displayName: undefined,
+      photoUrl: undefined,
+    });
+    const before = result.current.map(nearby => nearby.match);
+    rerender({});
+    const after = result.current.map(nearby => nearby.match);
+    // The same objects: the screen compares them while it renders.
+    after.forEach((shown, index) => expect(shown).toBe(before[index]));
+    // And gone after its hour, like any other.
+    act(() => {
+      jest.advanceTimersByTime(HOUR);
+    });
+    expect(result.current).toEqual([]);
+  });
+
+  it('keeps that card when they were the only friend picked', () => {
+    MatchesStore.setMatches({kuba: match()});
+    mockUserData = {friends: {}};
+    mockPreferences.nearby_friends = undefined;
+    const {result} = renderHook(() => useNearbyMatches());
+    expect(result.current).toMatchObject([
+      {friendID: 'kuba', isFriend: false, match: {ended: true}},
+    ]);
   });
 
   it('counts an ask as answered', () => {
