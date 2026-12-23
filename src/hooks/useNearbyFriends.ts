@@ -1,11 +1,14 @@
 import {useOnyx} from 'react-native-onyx';
 import {filterBlockedUsers} from '@libs/BlockUtils';
+import {useFirebase} from '@context/global/FirebaseContext';
 import {objKeys} from '@libs/DataHandling';
 import {
   getPickedFriendIDs,
   getTakesPartUntil,
+  isTurnOffOwed,
   isTurnedOnElsewhere,
   isTurnedOnHere,
+  withoutOwedTurnOffs,
 } from '@libs/Nearby/rules';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSessionId} from '@src/types/onyx';
@@ -40,12 +43,24 @@ type NearbyFriendsState = {
    * forgotten.
    */
   takesPart: boolean;
+
+  /**
+   * Something was turned off that the server may not know about yet, and there
+   * is a signed-in user with their preferences to settle it for. It already
+   * counts as off in the rest of this.
+   */
+  isTurnOffOwed: boolean;
 };
 
 /** Where the user stands with nearby friends (docs/nearby-join.md, 3). */
 function useNearbyFriends(): NearbyFriendsState {
   const isAvailable = useNearbyFriendsEnabled();
-  const preferences = useCurrentUserPreferences();
+  const {auth} = useFirebase();
+  const userID = auth.currentUser?.uid;
+  const serverPreferences = useCurrentUserPreferences();
+  const [allOwed, owedMetadata] = useOnyx(ONYXKEYS.NEARBY_OWED_TURN_OFFS);
+  const owed = userID ? allOwed?.[userID] : undefined;
+  const preferences = withoutOwedTurnOffs(serverPreferences, owed);
   const userData = useCurrentUserData();
   const [deviceID] = useOnyx(ONYXKEYS.DEVICE_ID);
   const [session] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
@@ -56,7 +71,12 @@ function useNearbyFriends(): NearbyFriendsState {
     userData?.blocked,
   );
   const pickedFriendIDs = getPickedFriendIDs(preferences, friendIDs);
-  const isOn = isAvailable && isTurnedOnHere(preferences, deviceID);
+  // Until it's known what is owed, the preferences may say "on" for something
+  // the user has turned off.
+  const isOn =
+    isAvailable &&
+    owedMetadata.status !== 'loading' &&
+    isTurnedOnHere(preferences, deviceID);
 
   return {
     isAvailable,
@@ -66,6 +86,7 @@ function useNearbyFriends(): NearbyFriendsState {
     pickedFriendIDs,
     liveSessionID: session?.ongoing ? session.id : undefined,
     takesPart: isOn && isSessionRecent && pickedFriendIDs.length > 0,
+    isTurnOffOwed: serverPreferences !== undefined && isTurnOffOwed(owed),
   };
 }
 

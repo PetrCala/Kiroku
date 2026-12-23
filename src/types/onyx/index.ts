@@ -68,6 +68,8 @@ import type Modal from './Modal';
 import type Network from './Network';
 import type NearbyMatches from './NearbyMatches';
 import type {NearbyMatch, NearbyMatchAction} from './NearbyMatches';
+import type NearbyOwedTurnOffs from './NearbyOwedTurnOffs';
+import type {NearbyOwedTurnOff} from './NearbyOwedTurnOffs';
 import type NicknameToId from './NicknameToId';
 import type PendingOAuthCredential from './PendingOAuthCredential';
 import type {Nickname, NicknameKey, NicknameToIdList} from './NicknameToId';
@@ -209,6 +211,8 @@ export type {
   NearbyMatch,
   NearbyMatchAction,
   NearbyMatches,
+  NearbyOwedTurnOff,
+  NearbyOwedTurnOffs,
   NicknameToId,
   NicknameToIdList,
   PendingFriendInvite,

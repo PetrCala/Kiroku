@@ -1,7 +1,11 @@
 import CONST from '@src/CONST';
 import {getLastDrinkAddedTime} from '@libs/DataHandling';
 import {isSessionPrivate} from '@libs/SessionVisibility';
-import type {DrinkingSession, Preferences} from '@src/types/onyx';
+import type {
+  DrinkingSession,
+  NearbyOwedTurnOff,
+  Preferences,
+} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 
 /**
@@ -13,6 +17,33 @@ import type {UserID} from '@src/types/onyx/OnyxCommon';
 type NearbyPreferences =
   | Pick<Preferences, 'nearby_enabled' | 'nearby_device' | 'nearby_friends'>
   | undefined;
+
+/** Whether anything turned off still has to be confirmed by the server. */
+function isTurnOffOwed(owed: NearbyOwedTurnOff | undefined): boolean {
+  return !!owed?.everything || Object.keys(owed?.friends ?? {}).length > 0;
+}
+
+/**
+ * The preferences without what the user turned off and the server may not know
+ * about yet. What it sends until then still says "on".
+ */
+function withoutOwedTurnOffs<TPreferences extends NearbyPreferences>(
+  preferences: TPreferences,
+  owed: NearbyOwedTurnOff | undefined,
+): TPreferences {
+  if (!preferences || !isTurnOffOwed(owed)) {
+    return preferences;
+  }
+  return {
+    ...preferences,
+    nearby_enabled: owed?.everything ? undefined : preferences.nearby_enabled,
+    nearby_friends: Object.fromEntries(
+      Object.entries(preferences.nearby_friends ?? {}).filter(
+        ([friendID]) => !owed?.friends?.[friendID],
+      ),
+    ),
+  };
+}
 
 /**
  * Whether the user turned it on, on this device. An account can be signed in
@@ -78,6 +109,8 @@ export {
   getPickedFriendIDs,
   getTakesPartUntil,
   isFriendPicked,
+  isTurnOffOwed,
   isTurnedOnElsewhere,
   isTurnedOnHere,
+  withoutOwedTurnOffs,
 };

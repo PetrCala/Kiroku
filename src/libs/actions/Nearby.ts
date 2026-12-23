@@ -3,13 +3,20 @@ import type {OnyxUpdate} from 'react-native-onyx';
 import * as API from '@libs/API';
 import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
+import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
+import HttpUtils from '@libs/HttpUtils';
 import type {NearbyCell} from '@libs/Nearby/cell';
 import getNearbyCell from '@libs/Nearby/getNearbyCell';
 import isNearbyFriendsEnabled from '@libs/Nearby/isNearbyFriendsEnabled';
 import * as MatchesStore from '@libs/Nearby/matchesStore';
 import otherTabs from '@libs/Nearby/otherTabs';
 import {setIsLocationRough} from '@libs/Nearby/roughLocation';
-import {isTurnedOnHere} from '@libs/Nearby/rules';
+import {
+  isTurnedOnElsewhere,
+  isTurnedOnHere,
+  isTurnOffOwed,
+  withoutOwedTurnOffs,
+} from '@libs/Nearby/rules';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import getLocationAccess from '@libs/Permissions/getLocationAccess';
 import Visibility from '@libs/Visibility';
@@ -18,7 +25,12 @@ import * as DrinkingSession from '@userActions/DrinkingSession';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {DrinkingSessionId, Preferences} from '@src/types/onyx';
+import type {
+  DrinkingSessionId,
+  NearbyOwedTurnOff,
+  NearbyOwedTurnOffs,
+  Preferences,
+} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type Response from '@src/types/onyx/Response';
 
@@ -28,7 +40,9 @@ import type Response from '@src/types/onyx/Response';
  * Everything here is a direct request except turning things off. A square, or an
  * answer to a match, that sat in the stored queue and went out an hour later
  * would be wrong. Turning off is the other way round: it holds on this phone at
- * once, offline too, and the queue tells the server when it can.
+ * once, offline too, and the queue tells the server when it can. Until the
+ * server has confirmed it stays noted as owed (`NEARBY_OWED_TURN_OFFS`), which
+ * outlives the queue: sign-out empties that.
  *
  * What the server says about who is nearby goes to `matchesStore`, in memory.
  */
@@ -47,13 +61,27 @@ const QUEUE_TIMEOUT_MS = 10 * 1000;
  */
 type PingOutcome = 'sent' | 'failed' | 'skipped';
 
-let preferences: Preferences | undefined;
+/** As the server last sent them. What counts is `getPreferences`. */
+let serverPreferences: Preferences | undefined;
 Onyx.connectWithoutView({
   key: ONYXKEYS.PREFERENCES,
   callback: value => {
-    preferences = value;
+    serverPreferences = value;
   },
 });
+
+let owedTurnOffs: NearbyOwedTurnOffs = {};
+const owedListeners = new Set<() => void>();
+Onyx.connectWithoutView({
+  key: ONYXKEYS.NEARBY_OWED_TURN_OFFS,
+  callback: value => {
+    owedTurnOffs = value ?? {};
+    owedListeners.forEach(listener => listener());
+  },
+});
+
+/** Turn-offs noted as owed whose request isn't in the queue yet. */
+let turnOffsUnderWay = 0;
 
 let liveSessionID: DrinkingSessionId | undefined;
 Onyx.connectWithoutView({
@@ -84,7 +112,10 @@ let lastSent:
 /** The session `startSendingPings` is running for. */
 let sendingFor: DrinkingSessionId | undefined;
 
-/** The ping on its way, so that two callers share one. */
+/** A ping's request, from when it goes out until it's answered. */
+let pingRequest: Promise<unknown> | undefined;
+
+/** The ping being worked out or sent, so that two callers share one. */
 let pingInFlight:
   {sessionID: DrinkingSessionId; promise: Promise<PingOutcome>} | undefined;
 
@@ -97,6 +128,29 @@ otherTabs.onPingInOtherTab(ping => {
   }
   lastSent = ping;
 });
+
+/** What the signed-in user turned off and the server hasn't confirmed. */
+function getOwed(): NearbyOwedTurnOff | undefined {
+  const userID = getFirebaseAuth().currentUser?.uid;
+  return userID ? owedTurnOffs[userID] : undefined;
+}
+
+/** The preferences as they count here: what is owed is off already. */
+function getPreferences(): Preferences | undefined {
+  return withoutOwedTurnOffs(serverPreferences, getOwed());
+}
+
+/** Wait for something, but not for longer than this. Never rejects. */
+async function waitAtMost(ms: number, work: Promise<unknown>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    work.catch(() => undefined),
+    new Promise<void>(resolve => {
+      timer = setTimeout(resolve, ms);
+    }),
+  ]);
+  clearTimeout(timer);
+}
 
 /** This device's id. Every nearby request needs one. */
 async function getDeviceID(): Promise<string> {
@@ -134,6 +188,8 @@ function startRequest(): {period: number; number: number} {
  */
 function forgetNearby(): void {
   period += 1;
+  // A timer that is due any moment must find nothing to send for.
+  sendingFor = undefined;
   lastSent = undefined;
   pingInFlight = undefined;
   setIsLocationRough(false);
@@ -151,7 +207,7 @@ async function readNearbyMatches(): Promise<void> {
   const asked = startRequest();
   try {
     const deviceId = await getDeviceID();
-    if (!isTurnedOnHere(preferences, deviceId)) {
+    if (!isTurnedOnHere(getPreferences(), deviceId)) {
       return;
     }
     // eslint-disable-next-line rulesdir/no-api-side-effects-method -- the answer goes to memory, not Onyx, and only if it's still wanted by then
@@ -191,16 +247,9 @@ async function waitForSessionToReachServer(
 }
 
 /** Give the stored queue a chance to empty. */
-async function waitForQueue(): Promise<void> {
+function waitForQueue(): Promise<void> {
   SequentialQueue.flush();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    SequentialQueue.waitForIdle(),
-    new Promise<void>(resolve => {
-      timer = setTimeout(resolve, QUEUE_TIMEOUT_MS);
-    }),
-  ]);
-  clearTimeout(timer);
+  return waitAtMost(QUEUE_TIMEOUT_MS, SequentialQueue.waitForIdle());
 }
 
 async function sendPing(sessionID: DrinkingSessionId): Promise<PingOutcome> {
@@ -231,6 +280,11 @@ async function sendPing(sessionID: DrinkingSessionId): Promise<PingOutcome> {
   }
 
   try {
+    // A friend turned off may still be on at the server, and this square would
+    // be matched with theirs.
+    if (!(await settleOwedTurnOffs())) {
+      return 'failed';
+    }
     if (!(await waitForSessionToReachServer(sessionID))) {
       return 'failed';
     }
@@ -243,17 +297,26 @@ async function sendPing(sessionID: DrinkingSessionId): Promise<PingOutcome> {
       return 'skipped';
     }
     setIsLocationRough(reading.status === 'rough');
-    if (reading.status !== 'ok' || !isTurnedOnHere(preferences, deviceId)) {
+    if (
+      reading.status !== 'ok' ||
+      !isTurnedOnHere(getPreferences(), deviceId)
+    ) {
       return 'skipped';
     }
 
     const asked = startRequest();
     const {cell} = reading;
     // eslint-disable-next-line rulesdir/no-api-side-effects-method -- must not wait in the stored queue: a square sent late is wrong
-    const response = await API.makeRequestWithSideEffects(
+    const request = API.makeRequestWithSideEffects(
       SIDE_EFFECT_REQUEST_COMMANDS.SEND_NEARBY_PING,
       {deviceId, sessionId: sessionID, cell},
     );
+    pingRequest = request;
+    const response = await request.finally(() => {
+      if (pingRequest === request) {
+        pingRequest = undefined;
+      }
+    });
     if (startedIn === period) {
       lastSent = {sessionID, sentAt: Date.now(), cell};
       otherTabs.tellOtherTabs(lastSent);
@@ -298,10 +361,13 @@ function getWaitForNextPing(sessionID: DrinkingSessionId): number {
   if (lastSent?.sessionID !== sessionID) {
     return 0;
   }
-  return Math.max(
-    0,
-    lastSent.sentAt + CONST.NEARBY.SEND_INTERVAL_MS - Date.now(),
-  );
+  const now = Date.now();
+  if (lastSent.sentAt > now) {
+    // The clock was moved back. Count from here, or the next one would wait
+    // until the clock catches up.
+    lastSent = {...lastSent, sentAt: now};
+  }
+  return Math.max(0, lastSent.sentAt + CONST.NEARBY.SEND_INTERVAL_MS - now);
 }
 
 /**
@@ -347,27 +413,159 @@ function startSendingPings(sessionID: DrinkingSessionId): () => void {
   };
 }
 
-/** Whether something was turned off that the server hasn't heard about yet. */
-function hasTurnOffWaiting(): boolean {
+/** Whether a turn-off is in the stored queue. */
+function isTurnOffQueued(): boolean {
   return [
     PersistedRequests.getOngoingRequest(),
     ...PersistedRequests.getAll(),
   ].some(request => request?.command === WRITE_COMMANDS.UPDATE_NEARBY_SETTINGS);
 }
 
+/** The same friends, each with this value. */
+function withEveryFriend<TValue>(
+  friends: Record<UserID, true>,
+  value: TValue,
+): Record<UserID, TValue> {
+  return Object.fromEntries(
+    Object.keys(friends).map(friendID => [friendID, value] as const),
+  );
+}
+
+/** Note what is owed by the signed-in user, or that it no longer is. */
+function getOwedUpdate(
+  userID: UserID,
+  owed: {
+    everything?: true | null;
+    friends?: Record<UserID, true | null>;
+  },
+): OnyxUpdate {
+  return {
+    onyxMethod: Onyx.METHOD.MERGE,
+    key: ONYXKEYS.NEARBY_OWED_TURN_OFFS,
+    value: {[userID]: owed},
+  };
+}
+
+/** The same note with every entry taken back, for when the server confirms. */
+function getSettledUpdate(userID: UserID, owed: NearbyOwedTurnOff): OnyxUpdate {
+  return getOwedUpdate(userID, {
+    ...(owed.everything ? {everything: null} : {}),
+    ...(owed.friends ? {friends: withEveryFriend(owed.friends, null)} : {}),
+  });
+}
+
+/** The user's preferences with what is owed off. */
+function getOffUpdate(owed: NearbyOwedTurnOff): OnyxUpdate {
+  return {
+    onyxMethod: Onyx.METHOD.MERGE,
+    key: ONYXKEYS.PREFERENCES,
+    value: {
+      ...(owed.everything ? {nearby_enabled: null} : {}),
+      ...(owed.friends
+        ? {nearby_friends: withEveryFriend(owed.friends, null)}
+        : {}),
+    },
+  };
+}
+
+/** Put what is off in the stored queue. The note goes when it's confirmed. */
+async function queueTurnOff(
+  userID: UserID | undefined,
+  owed: NearbyOwedTurnOff,
+): Promise<void> {
+  const deviceId = await getDeviceID();
+  const off = getOffUpdate(owed);
+  API.write(
+    WRITE_COMMANDS.UPDATE_NEARBY_SETTINGS,
+    {
+      deviceId,
+      ...(owed.everything ? {enabled: false} : {}),
+      ...(owed.friends ? {friends: withEveryFriend(owed.friends, false)} : {}),
+    },
+    {
+      optimisticData: [off],
+      // An app open answered from before the server heard would turn it back on.
+      rebaseData: [off],
+      successData: userID ? [getSettledUpdate(userID, owed)] : [],
+    },
+  );
+}
+
+/**
+ * Send again what was turned off and never confirmed. The usual reason is that
+ * it was turned off without a connection and the user signed out, which emptied
+ * the queue. Does nothing while the request for it is still there.
+ */
+async function sendOwedTurnOffs(): Promise<void> {
+  const userID = getFirebaseAuth().currentUser?.uid;
+  const owed = getOwed();
+  if (
+    !userID ||
+    !owed ||
+    !isTurnOffOwed(owed) ||
+    turnOffsUnderWay > 0 ||
+    isTurnOffQueued()
+  ) {
+    return;
+  }
+  turnOffsUnderWay += 1;
+  try {
+    const deviceID = await getDeviceID();
+    if (owed.everything && isTurnedOnElsewhere(serverPreferences, deviceID)) {
+      // The user has turned it on for another device since. That one isn't what
+      // they turned off here, and it's off here either way.
+      await Onyx.update([getOwedUpdate(userID, {everything: null})]);
+      if (owed.friends) {
+        await queueTurnOff(userID, {friends: owed.friends});
+      }
+      return;
+    }
+    await queueTurnOff(userID, owed);
+  } catch {
+    // Still noted, so the next try comes with the next launch or square.
+  } finally {
+    turnOffsUnderWay -= 1;
+  }
+}
+
+/** Resolves to whether the server has confirmed everything turned off. */
+async function settleOwedTurnOffs(): Promise<boolean> {
+  if (!isTurnOffOwed(getOwed()) && !isTurnOffQueued()) {
+    return true;
+  }
+  await sendOwedTurnOffs();
+  SequentialQueue.flush();
+  // The queue being empty isn't enough: the note goes with the answer.
+  let stopListening = () => {};
+  const confirmed = new Promise<void>(resolve => {
+    const check = () => {
+      if (!isTurnOffOwed(getOwed())) {
+        resolve();
+      }
+    };
+    owedListeners.add(check);
+    stopListening = () => owedListeners.delete(check);
+    check();
+  });
+  await waitAtMost(QUEUE_TIMEOUT_MS, confirmed);
+  stopListening();
+  if (isTurnOffQueued()) {
+    // The same thing sent twice. It must not land after a turn-on.
+    await waitForQueue();
+  }
+  return !isTurnOffOwed(getOwed()) && !isTurnOffQueued();
+}
+
 /**
  * Turn things on. Only the server's yes counts: the answer carries the new
- * preferences, and rejects like any request. A turn-off still waiting in the
- * queue has to go first, or it would undo this one when it's sent.
+ * preferences, and rejects like any request. A turn-off the server hasn't
+ * confirmed has to go first, or it would undo this one when it's sent.
  */
 async function sendTurnOn(
   change: {enabled: true} | {friends: Record<UserID, true>},
 ): Promise<void> {
-  if (hasTurnOffWaiting()) {
-    await waitForQueue();
-    if (hasTurnOffWaiting()) {
-      throw new HttpsError({message: CONST.ERROR.FAILED_TO_FETCH});
-    }
+  if (!(await settleOwedTurnOffs())) {
+    throw new HttpsError({message: CONST.ERROR.FAILED_TO_FETCH});
   }
   const deviceId = await getDeviceID();
   // eslint-disable-next-line rulesdir/no-api-side-effects-method -- must not wait in the stored queue: nobody's location may start being shared by a request from an hour ago
@@ -396,44 +594,40 @@ function turnOnNearbyFriends(friendIDs: UserID[]): Promise<void> {
  * There is no way back on a refusal, on purpose: off means off on this phone
  * whatever the server says.
  */
-async function sendTurnOff(
-  change: {enabled: false} | {friends: Record<UserID, false>},
-  off: OnyxUpdate,
-): Promise<void> {
-  // Ahead of the write, which waits for the device's id.
-  await Onyx.update([off]);
-  const deviceId = await getDeviceID();
-  API.write(
-    WRITE_COMMANDS.UPDATE_NEARBY_SETTINGS,
-    {deviceId, ...change},
-    // An app open answered from before the server heard would turn it back on.
-    {optimisticData: [off], rebaseData: [off]},
-  );
+async function sendTurnOff(owed: NearbyOwedTurnOff): Promise<void> {
+  const userID = getFirebaseAuth().currentUser?.uid;
+  turnOffsUnderWay += 1;
+  try {
+    // Ahead of the write, which waits for the device's id.
+    await Onyx.update([
+      ...(userID ? [getOwedUpdate(userID, owed)] : []),
+      getOffUpdate(owed),
+    ]);
+    await queueTurnOff(userID, owed);
+  } finally {
+    turnOffsUnderWay -= 1;
+  }
 }
 
 /** Turn nearby friends off. The friends picked stay picked. */
 function turnOffNearby(): Promise<void> {
   forgetNearby();
-  return sendTurnOff(
-    {enabled: false},
-    {
-      onyxMethod: Onyx.METHOD.MERGE,
-      key: ONYXKEYS.PREFERENCES,
-      value: {nearby_enabled: null},
-    },
-  );
+  return sendTurnOff({everything: true});
 }
 
 /** Stop matching with one friend. They aren't told. */
 function turnOffNearbyFriend(friendID: UserID): Promise<void> {
   MatchesStore.removeMatch(friendID);
-  return sendTurnOff(
-    {friends: {[friendID]: false}},
-    {
-      onyxMethod: Onyx.METHOD.MERGE,
-      key: ONYXKEYS.PREFERENCES,
-      value: {nearby_friends: {[friendID]: null}},
-    },
+  return sendTurnOff({friends: {[friendID]: true}});
+}
+
+/** Tell the server to put the user's own card away. Nobody else hears of it. */
+async function sendDismissal(friendID: UserID): Promise<Response | void> {
+  const deviceId = await getDeviceID();
+  // eslint-disable-next-line rulesdir/no-api-side-effects-method -- must not wait in the stored queue: the match is over within the hour
+  return API.makeRequestWithSideEffects(
+    SIDE_EFFECT_REQUEST_COMMANDS.DISMISS_NEARBY_MATCH,
+    {deviceId, friendId: friendID},
   );
 }
 
@@ -446,13 +640,7 @@ async function dismissNearbyMatch(friendID: UserID): Promise<void> {
   const restore = MatchesStore.answerMatch(friendID);
   const asked = startRequest();
   try {
-    const deviceId = await getDeviceID();
-    // eslint-disable-next-line rulesdir/no-api-side-effects-method -- must not wait in the stored queue: the match is over within the hour
-    const response = await API.makeRequestWithSideEffects(
-      SIDE_EFFECT_REQUEST_COMMANDS.DISMISS_NEARBY_MATCH,
-      {deviceId, friendId: friendID},
-    );
-    applyAnswer(response, asked);
+    applyAnswer(await sendDismissal(friendID), asked);
   } catch (error) {
     restore();
     throw error;
@@ -467,6 +655,22 @@ function finishNearbyMatch(friendID: UserID): void {
   dismissNearbyMatch(friendID).catch(() => {
     // The card comes back and can be put away by hand.
   });
+}
+
+/**
+ * A friend in a match has sent a session invite, which takes the place of their
+ * card, for good. The server doesn't put the card away by itself, so without
+ * this the next square would bring it back once the invite is answered. If the
+ * request fails the card still stays away here.
+ */
+async function replaceMatchWithInvite(friendID: UserID): Promise<void> {
+  MatchesStore.answerMatch(friendID);
+  const asked = startRequest();
+  try {
+    applyAnswer(await sendDismissal(friendID), asked);
+  } catch {
+    // Hidden here for as long as this session runs.
+  }
 }
 
 /**
@@ -485,33 +689,46 @@ async function askToJoinNearbyFriend(friendID: UserID): Promise<void> {
   MatchesStore.markAsked(friendID);
 }
 
+/** Leave nothing about this user in the note, for example with the account. */
+function forgetOwedTurnOffs(userID: UserID): void {
+  Onyx.merge(ONYXKEYS.NEARBY_OWED_TURN_OFFS, {[userID]: null});
+}
+
 /**
  * Take the user's square off the server while there is still a user to do it
  * as. Call it first thing in sign-out and wait for it last: it runs next to the
  * other steps, and gives up after `SIGN_OUT_WAIT_MS`. Never rejects.
  */
 async function clearNearbyBeforeSignOut(isSignedIn: boolean): Promise<void> {
-  const isOn =
+  // A turn-off the server hasn't heard about left the square there.
+  const mayHaveSquare =
     isNearbyFriendsEnabled() &&
-    preferences?.nearby_enabled === true &&
-    !!liveSessionID;
+    !!liveSessionID &&
+    (serverPreferences?.nearby_enabled === true || !!getOwed()?.everything);
+  const pingOnItsWay = pingRequest;
+  const userID = getFirebaseAuth().currentUser?.uid;
+  if (userID && owedTurnOffs[userID] && !isTurnOffOwed(getOwed())) {
+    // Everything was confirmed. Only an open note outlives sign-out.
+    forgetOwedTurnOffs(userID);
+  }
   // Nothing may be sent from here on, whatever the clear comes to.
   forgetNearby();
-  if (!isSignedIn || !isOn) {
+  if (!isSignedIn || !mayHaveSquare) {
     return;
   }
   const deviceID = await Device.getDeviceID();
-  if (preferences?.nearby_device !== deviceID) {
+  if (isTurnedOnElsewhere(serverPreferences, deviceID)) {
     return;
   }
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([
-    clearOnServer(),
-    new Promise<void>(resolve => {
-      timer = setTimeout(resolve, CONST.NEARBY.SIGN_OUT_WAIT_MS);
-    }),
-  ]);
-  clearTimeout(timer);
+  const clear = async () => {
+    if (pingOnItsWay) {
+      // One that lands after the clear would put the square back.
+      await waitAtMost(CONST.NEARBY.SIGN_OUT_PING_WAIT_MS, pingOnItsWay);
+      HttpUtils.cancelRequests(SIDE_EFFECT_REQUEST_COMMANDS.SEND_NEARBY_PING);
+    }
+    await clearOnServer();
+  };
+  await waitAtMost(CONST.NEARBY.SIGN_OUT_WAIT_MS, clear());
 }
 
 export {
@@ -520,7 +737,10 @@ export {
   dismissNearbyMatch,
   finishNearbyMatch,
   forgetNearby,
+  forgetOwedTurnOffs,
   readNearbyMatches,
+  replaceMatchWithInvite,
+  sendOwedTurnOffs,
   startSendingPings,
   turnOffNearby,
   turnOffNearbyFriend,

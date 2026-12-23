@@ -33,6 +33,13 @@ Onyx.connect({
 // All requests of one login share its signal: once aborted, that login has ended.
 let cancellationController = new AbortController();
 
+// The requests that can be stopped on their own (`cancelRequests`), by command.
+// A nearby ping still on its way at sign-out must not land after the request
+// that deletes the user's square.
+const commandControllers = new Map<string, AbortController>([
+  [SIDE_EFFECT_REQUEST_COMMANDS.SEND_NEARBY_PING, new AbortController()],
+]);
+
 /** Requests that only bring the store up to date. */
 const CATCH_UP_COMMANDS: ReadonlySet<string> = new Set([
   WRITE_COMMANDS.OPEN_APP,
@@ -400,6 +407,8 @@ async function kirokuXhr(
   login: AbortSignal,
 ): Promise<Response> {
   const requiresAuth = route.requiresAuth !== false;
+  // Taken before the wait for the token, or cancelling during it would miss.
+  const commandSignal = commandControllers.get(command)?.signal;
   const token = await getFirebaseIdToken();
   // Signed out during the wait. A read is not sent any more. Everything else
   // is, a write above all: the token is that of the user it was made for, who
@@ -450,7 +459,7 @@ async function kirokuXhr(
     url,
     route.method,
     body,
-    isAbortable(command, data) ? login : undefined,
+    commandSignal ?? (isAbortable(command, data) ? login : undefined),
     headers,
     command,
     login,
@@ -508,9 +517,20 @@ function cancelPendingRequests() {
   cancellationController = new AbortController();
 }
 
+/** Stop the requests of one command. Only the ones in `commandControllers`. */
+function cancelRequests(command: string) {
+  const controller = commandControllers.get(command);
+  if (!controller) {
+    return;
+  }
+  controller.abort();
+  commandControllers.set(command, new AbortController());
+}
+
 export default {
   xhr,
   cancelPendingRequests,
+  cancelRequests,
   untilSignOut,
 };
 

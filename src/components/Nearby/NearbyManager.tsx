@@ -1,9 +1,9 @@
-import {useEffect} from 'react';
+import {useEffect, useSyncExternalStore} from 'react';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useIsAppVisible from '@hooks/useIsAppVisible';
 import useNearbyFriends from '@hooks/useNearbyFriends';
 import useNetwork from '@hooks/useNetwork';
-import {removeMatch} from '@libs/Nearby/matchesStore';
+import {getMatches, subscribe} from '@libs/Nearby/matchesStore';
 import {getPendingSessionInvites} from '@libs/SessionInviteUtils';
 import * as Nearby from '@userActions/Nearby';
 
@@ -15,10 +15,20 @@ import * as Nearby from '@userActions/Nearby';
  * `actions/Nearby`. It never asks for a permission.
  */
 function NearbyManager() {
-  const {isOn, liveSessionID, takesPart} = useNearbyFriends();
+  const {isOn, isTurnOffOwed, liveSessionID, takesPart} = useNearbyFriends();
+  const matches = useSyncExternalStore(subscribe, getMatches);
   const isVisible = useIsAppVisible();
   const {isOffline} = useNetwork();
   const userData = useCurrentUserData();
+
+  // Something turned off before a sign-out, or before the app was closed, may
+  // not have reached the server. It doesn't wait for a session or the flag.
+  useEffect(() => {
+    if (!isTurnOffOwed) {
+      return;
+    }
+    Nearby.sendOwedTurnOffs();
+  }, [isTurnOffOwed]);
 
   // What is known belongs to one session on this device. When that ends,
   // becomes another one, or this is turned off, it goes.
@@ -48,13 +58,19 @@ function NearbyManager() {
   }, [canSend, liveSessionID]);
 
   // A session invite from a friend takes the place of their match, for good:
-  // declining the invite doesn't bring the match back.
+  // declining the invite doesn't bring the match back. The match may also come
+  // after the invite.
   const inviterKey = getPendingSessionInvites(userData?.session_invites)
     .map(invite => invite.invited_by)
     .join(',');
   useEffect(() => {
-    inviterKey.split(',').filter(Boolean).forEach(removeMatch);
-  }, [inviterKey]);
+    inviterKey
+      .split(',')
+      .filter(inviterID => !!matches[inviterID])
+      .forEach(inviterID => {
+        Nearby.replaceMatchWithInvite(inviterID);
+      });
+  }, [inviterKey, matches]);
 
   return null;
 }

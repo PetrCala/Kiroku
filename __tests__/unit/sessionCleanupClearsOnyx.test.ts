@@ -180,6 +180,12 @@ describe('KEYS_TO_PRESERVE allowlist', () => {
     );
   });
 
+  it('keeps what was turned off and never confirmed, by user', () => {
+    // The one key about an account: without it, nearby friends turned off
+    // offline is on again after the next sign-in.
+    expect(KEYS_TO_PRESERVE).toContain(ONYXKEYS.NEARBY_OWED_TURN_OFFS);
+  });
+
   it('excludes every sensitive / per-user key so they are cleared by default', () => {
     // Single-value PII + per-user state flagged by the audit, plus the auth keys
     // (Kiroku auth is Firebase-gated, so SESSION/CREDENTIALS are pure leak

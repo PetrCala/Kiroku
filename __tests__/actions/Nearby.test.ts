@@ -9,6 +9,7 @@ import Onyx from 'react-native-onyx';
 import * as API from '@libs/API';
 import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
+import HttpUtils from '@libs/HttpUtils';
 import getNearbyCell from '@libs/Nearby/getNearbyCell';
 import * as MatchesStore from '@libs/Nearby/matchesStore';
 import {getIsLocationRough} from '@libs/Nearby/roughLocation';
@@ -28,6 +29,7 @@ jest.mock('react-native-onyx', () => ({
     connect: jest.fn(),
     connectWithoutView: jest.fn(),
     update: jest.fn(() => Promise.resolve()),
+    merge: jest.fn(() => Promise.resolve()),
     METHOD: {MERGE: 'merge', SET: 'set'},
   },
   useOnyx: jest.fn(),
@@ -36,6 +38,13 @@ jest.mock('react-native-onyx', () => ({
 jest.mock('@libs/API', () => ({
   makeRequestWithSideEffects: jest.fn(),
   write: jest.fn(),
+}));
+jest.mock('@libs/HttpUtils', () => ({
+  __esModule: true,
+  default: {cancelRequests: jest.fn()},
+}));
+jest.mock('@libs/Firebase/FirebaseApp', () => ({
+  getFirebaseAuth: () => ({currentUser: {uid: 'petr'}}),
 }));
 jest.mock('@libs/Nearby/isNearbyFriendsEnabled', () => ({
   __esModule: true,
@@ -124,6 +133,8 @@ const deliver = (key: string, value: unknown) =>
     .forEach(connection => connection.callback(value));
 
 const setPreferences = (value: unknown) => deliver(ONYXKEYS.PREFERENCES, value);
+const setOwed = (value: unknown) =>
+  deliver(ONYXKEYS.NEARBY_OWED_TURN_OFFS, value);
 const setSession = (id: string | undefined) =>
   deliver(
     ONYXKEYS.ONGOING_SESSION_DATA,
@@ -145,6 +156,7 @@ beforeEach(() => {
   mockedPendingWrite.mockReturnValue(false);
   mockedQueue.mockReturnValue([]);
   setPreferences({nearby_enabled: true, nearby_device: 'phone'});
+  setOwed(undefined);
   setSession('session-1');
 });
 
@@ -190,6 +202,27 @@ describe('sending squares', () => {
     expect(countOf(SEND_NEARBY_PING)).toBe(1);
     await advance(1);
     expect(countOf(SEND_NEARBY_PING)).toBe(2);
+  });
+
+  it('waits five minutes at most after the clock was moved back', async () => {
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    stop();
+    jest.setSystemTime(NOW - 6 * 60 * MINUTE);
+    stop = Nearby.startSendingPings('session-1');
+    await advance(5 * MINUTE);
+    expect(countOf(SEND_NEARBY_PING)).toBe(2);
+    await advance(5 * MINUTE);
+    expect(countOf(SEND_NEARBY_PING)).toBe(3);
+  });
+
+  it('sends nothing more once everything is forgotten', async () => {
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    // Sign-out does this while the timer is still set.
+    Nearby.forgetNearby();
+    await advance(10 * MINUTE);
+    expect(countOf(SEND_NEARBY_PING)).toBe(1);
   });
 
   it('sends one when mounted twice at once', async () => {
@@ -382,13 +415,22 @@ describe('turning on and off', () => {
       key: ONYXKEYS.PREFERENCES,
       value: {nearby_enabled: null},
     };
+    const getOwedUpdate = (everything: true | null) => ({
+      onyxMethod: 'merge',
+      key: ONYXKEYS.NEARBY_OWED_TURN_OFFS,
+      value: {petr: {everything}},
+    });
     expect(MatchesStore.getMatches()).toEqual({});
-    expect(Onyx.update).toHaveBeenCalledWith([off]);
+    expect(Onyx.update).toHaveBeenCalledWith([getOwedUpdate(true), off]);
     expect(mockedWrite).toHaveBeenCalledWith(
       WRITE_COMMANDS.UPDATE_NEARBY_SETTINGS,
       {deviceId: 'phone', enabled: false},
       // No failure data: off means off, whatever the server says.
-      {optimisticData: [off], rebaseData: [off]},
+      {
+        optimisticData: [off],
+        rebaseData: [off],
+        successData: [getOwedUpdate(null)],
+      },
     );
     expect(mockedRequest).not.toHaveBeenCalled();
   });
@@ -422,7 +464,10 @@ describe('turning on and off', () => {
 
   it('lets a waiting turn-off go first, or it would undo this one', async () => {
     const waiting = {command: WRITE_COMMANDS.UPDATE_NEARBY_SETTINGS} as Request;
-    mockedQueue.mockReturnValueOnce([waiting]).mockReturnValue([]);
+    mockedQueue
+      .mockReturnValueOnce([waiting])
+      .mockReturnValueOnce([waiting])
+      .mockReturnValue([]);
     await Nearby.turnOnNearby();
     expect(SequentialQueue.waitForIdle).toHaveBeenCalled();
     expect(mockedRequest).toHaveBeenCalledTimes(1);
@@ -434,6 +479,34 @@ describe('turning on and off', () => {
 });
 
 describe('answering a match', () => {
+  it('keeps the card of a friend who sent an invite away for good', async () => {
+    MatchesStore.setMatches({kuba: MATCH, eva: MATCH});
+    // An answer that was on its way still lists it.
+    mockedRequest.mockResolvedValue({
+      jsonCode: 200,
+      nearbyMatches: {kuba: MATCH, eva: MATCH},
+    });
+    await Nearby.replaceMatchWithInvite('kuba');
+    expect(mockedRequest).toHaveBeenCalledWith(DISMISS_NEARBY_MATCH, {
+      deviceId: 'phone',
+      friendId: 'kuba',
+    });
+    await Nearby.readNearbyMatches();
+    expect(Object.keys(MatchesStore.getMatches())).toEqual(['eva']);
+  });
+
+  it('keeps it away here even when the server did not hear', async () => {
+    MatchesStore.setMatches({kuba: MATCH});
+    mockedRequest.mockRejectedValueOnce(refusal(500));
+    await Nearby.replaceMatchWithInvite('kuba');
+    mockedRequest.mockResolvedValue({
+      jsonCode: 200,
+      nearbyMatches: {kuba: MATCH},
+    });
+    await Nearby.readNearbyMatches();
+    expect(MatchesStore.getMatches()).toEqual({});
+  });
+
   it('puts it away at once and keeps it away', async () => {
     MatchesStore.setMatches({kuba: MATCH});
     const dismissing = Nearby.dismissNearbyMatch('kuba');
@@ -489,6 +562,57 @@ describe('signing out', () => {
     expect(done).not.toHaveBeenCalled();
     await advance(1);
     expect(done).toHaveBeenCalled();
+  });
+
+  it('lets a ping on its way land first, then clears', async () => {
+    let answerPing: (value: Response) => void = () => {};
+    mockedRequest.mockReturnValueOnce(
+      new Promise(resolve => {
+        answerPing = resolve;
+      }),
+    );
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    const done = jest.fn();
+    Nearby.clearNearbyBeforeSignOut(true).then(done);
+    await advance(100);
+    expect(sentCommands()).toEqual([SEND_NEARBY_PING]);
+    answerPing({jsonCode: 200, nearbyMatches: {kuba: MATCH}});
+    await flush();
+    expect(sentCommands()).toEqual([SEND_NEARBY_PING, CLEAR_NEARBY]);
+    expect(done).toHaveBeenCalled();
+    expect(MatchesStore.getMatches()).toEqual({});
+  });
+
+  it('stops a slow ping, and still takes half a second at most', async () => {
+    mockedRequest
+      .mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          jest
+            .mocked(HttpUtils.cancelRequests)
+            .mockImplementationOnce(() => reject(new Error('AbortError')));
+        }),
+      )
+      .mockReturnValue(new Promise(() => {}));
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    const done = jest.fn();
+    Nearby.clearNearbyBeforeSignOut(true).then(done);
+    await flush();
+    await advance(299);
+    expect(HttpUtils.cancelRequests).not.toHaveBeenCalled();
+    await advance(1);
+    expect(HttpUtils.cancelRequests).toHaveBeenCalledWith(SEND_NEARBY_PING);
+    expect(sentCommands()).toEqual([SEND_NEARBY_PING, CLEAR_NEARBY]);
+    await advance(200);
+    expect(done).toHaveBeenCalled();
+  });
+
+  it('clears after a turn-off the server has not heard about', async () => {
+    setPreferences({nearby_device: 'phone'});
+    setOwed({petr: {everything: true}});
+    await Nearby.clearNearbyBeforeSignOut(true);
+    expect(sentCommands()).toEqual([CLEAR_NEARBY]);
   });
 
   it.each([

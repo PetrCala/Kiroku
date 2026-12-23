@@ -6,6 +6,7 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import * as Localize from '@libs/Localize';
 import * as API from '@libs/API';
 import {WRITE_COMMANDS} from '@libs/API/types';
+import {forgetOwedTurnOffs} from './Nearby';
 import {reauthentificateUser, reauthenticateWithOAuth} from './User';
 
 /**
@@ -70,6 +71,7 @@ async function closeAccount(
   );
 
   await deleteUser(user);
+  forgetOwedTurnOffs(user.uid);
 
   // Updating the loading state here might cause some issues
   await signOut(auth);
