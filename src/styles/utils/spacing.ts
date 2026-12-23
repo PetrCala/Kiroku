@@ -47,6 +47,10 @@ export default {
     marginHorizontal: 20,
   },
 
+  mhn1: {
+    marginHorizontal: -4,
+  },
+
   mhn8: {
     marginHorizontal: -32,
   },
@@ -372,6 +376,14 @@ export default {
 
   gap4: {
     gap: 16,
+  },
+
+  rowGap2: {
+    rowGap: 8,
+  },
+
+  columnGap2: {
+    columnGap: 8,
   },
 
   minHeight5: {
