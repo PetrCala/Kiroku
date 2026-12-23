@@ -159,6 +159,10 @@ let arrived: string[];
 let pingedWith: ServerPreferences[];
 /** Makes the server refuse to save the settings. */
 let isRefusing: boolean;
+/** Set by turning off, and ends with turning on: no square is taken meanwhile. */
+let isCleared: boolean;
+/** How many squares the server took. */
+let takenPings: number;
 
 type SentData = {
   deviceId?: string;
@@ -175,6 +179,7 @@ function answerRequest(command: string, data: SentData): Promise<unknown> {
   if (command === SEND_NEARBY_PING) {
     arrived.push(command);
     pingedWith.push(server);
+    takenPings += isCleared ? 0 : 1;
   }
   if (command !== UPDATE_NEARBY_SETTINGS) {
     return Promise.resolve({jsonCode: 200, onyxData: []});
@@ -184,9 +189,15 @@ function answerRequest(command: string, data: SentData): Promise<unknown> {
     return Promise.reject(new HttpsError({message: 'refused', status: '400'}));
   }
   const friends = Object.entries({...server.nearby_friends, ...data.friends});
+  // "Off" from a device it isn't tied to changes nothing, and is told so.
+  const isLateOff =
+    data.enabled === false &&
+    server.nearby_device !== hashOf(data.deviceId ?? '');
+  const enabled = isLateOff ? undefined : data.enabled;
+  isCleared = enabled === undefined ? isCleared : !enabled;
   server = {
     ...server,
-    nearby_enabled: data.enabled ?? server.nearby_enabled,
+    nearby_enabled: enabled ?? server.nearby_enabled,
     nearby_device: data.enabled
       ? hashOf(data.deviceId ?? '')
       : server.nearby_device,
@@ -287,6 +298,8 @@ beforeAll(() => {
 beforeEach(async () => {
   mockUserID = undefined;
   isRefusing = false;
+  isCleared = false;
+  takenPings = 0;
   server = {
     nearby_enabled: true,
     nearby_device: hashOf('phone'),
@@ -406,3 +419,50 @@ it('goes on with the answer, without a moment of not knowing', async () => {
   );
   expect(changes.length).toBeLessThanOrEqual(2);
 });
+
+it('takes the answer for what it is when another device has taken over', async () => {
+  await setOffline(true);
+  await act(() => Nearby.turnOffNearby());
+  // Turned on with the tablet meanwhile, which this phone hasn't heard.
+  server = {...server, nearby_device: hashOf('tablet')};
+  await setOffline(false);
+  await settle();
+  expect(arrived).toEqual([UPDATE_NEARBY_SETTINGS]);
+  expect(server).toMatchObject({
+    nearby_enabled: true,
+    nearby_device: hashOf('tablet'),
+  });
+  // Nothing left to ask for, and settings can say where it's on.
+  expect(owed?.petr?.everything).toBeUndefined();
+  expect(PersistedRequests.getAll()).toEqual([]);
+  expect(getStanding()).toMatchObject({
+    isOn: false,
+    isOnElsewhere: true,
+    isTurnOffOwed: false,
+  });
+  expect(getStanding().pickedFriendIDs).toEqual(['kuba', 'eva']);
+});
+
+it.each([
+  ['with a connection', false],
+  ['with the "off" sent later than it was tapped', true],
+])(
+  'has its square taken after off and on again, %s',
+  async (_name, wasOffline) => {
+    const takenBefore = takenPings;
+    await setOffline(wasOffline);
+    await act(() => Nearby.turnOffNearby());
+    if (wasOffline) {
+      await setOffline(false);
+    }
+    await act(() => Nearby.turnOnNearby());
+    await settle();
+    expect(arrived).toEqual([
+      UPDATE_NEARBY_SETTINGS,
+      UPDATE_NEARBY_SETTINGS,
+      SEND_NEARBY_PING,
+    ]);
+    expect(takenPings).toBe(takenBefore + 1);
+    expect(getStanding().isOn).toBe(true);
+  },
+);

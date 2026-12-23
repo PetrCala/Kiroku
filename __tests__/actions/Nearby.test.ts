@@ -14,6 +14,7 @@ import HttpUtils from '@libs/HttpUtils';
 import {loadDeviceHash} from '@libs/Nearby/deviceHash';
 import type * as DeviceHash from '@libs/Nearby/deviceHash';
 import getNearbyCell from '@libs/Nearby/getNearbyCell';
+import isNearbyFriendsEnabled from '@libs/Nearby/isNearbyFriendsEnabled';
 import * as MatchesStore from '@libs/Nearby/matchesStore';
 import {getIsLocationRough} from '@libs/Nearby/roughLocation';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
@@ -94,6 +95,7 @@ jest.mock('@userActions/PersistedRequests', () => ({
 const mockedRequest = jest.mocked(API.makeRequestWithSideEffects);
 const mockedWrite = jest.mocked(API.write);
 const mockedCell = jest.mocked(getNearbyCell);
+const mockedIsEnabled = jest.mocked(isNearbyFriendsEnabled);
 const mockedAccess = jest.mocked(getLocationAccess);
 const mockedPendingWrite = jest.mocked(DrinkingSession.hasPendingSessionWrite);
 const mockedQueue = jest.mocked(PersistedRequests.getAll);
@@ -169,6 +171,7 @@ beforeEach(() => {
   mockedRequest.mockResolvedValue({jsonCode: 200, nearbyMatches: {}});
   mockedCell.mockResolvedValue({status: 'ok', cell: CELL});
   mockedAccess.mockResolvedValue('precise');
+  mockedIsEnabled.mockReturnValue(true);
   mockedPendingWrite.mockReturnValue(false);
   mockedQueue.mockReturnValue([]);
   setPreferences({nearby_enabled: true, nearby_device: PHONE});
@@ -289,6 +292,20 @@ describe('sending squares', () => {
     happen();
     resolveCell({status: 'ok', cell: CELL});
     await flush();
+    expect(mockedRequest).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['another device took over', {nearby_enabled: true, nearby_device: TABLET}],
+    ['it was turned off somewhere', {nearby_device: PHONE}],
+  ])('drops a position read while %s', async (_name, preferences) => {
+    mockedCell.mockImplementationOnce(() => {
+      setPreferences(preferences);
+      return Promise.resolve({status: 'ok', cell: CELL});
+    });
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    expect(mockedCell).toHaveBeenCalledTimes(1);
     expect(mockedRequest).not.toHaveBeenCalled();
   });
 
@@ -479,6 +496,10 @@ describe('answers', () => {
       () => setPreferences({nearby_enabled: true, nearby_device: TABLET}),
     ],
     ['while it is off', () => setPreferences({nearby_device: PHONE})],
+    [
+      'with the feature off for everybody',
+      () => mockedIsEnabled.mockReturnValue(false),
+    ],
   ])('asks nothing %s', async (_name, arrange) => {
     arrange();
     await Nearby.readNearbyMatches();
