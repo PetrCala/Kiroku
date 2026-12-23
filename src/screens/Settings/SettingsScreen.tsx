@@ -9,7 +9,6 @@ import OfflineIndicator from '@components/OfflineIndicator';
 import ScreenWrapper from '@components/ScreenWrapper';
 import ScrollView from '@components/ScrollView';
 import Text from '@components/Text';
-import useActiveCentralPaneRoute from '@hooks/useActiveCentralPaneRoute';
 import useLocalize from '@hooks/useLocalize';
 import useSingleExecution from '@hooks/useSingleExecution';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -59,7 +58,6 @@ function SettingsScreen() {
   const waitForNavigate = useWaitForNavigation();
   const popoverAnchor = useRef(null);
   const {translate} = useLocalize();
-  const activeCentralPaneRoute = useActiveCentralPaneRoute();
   const [isLoading, setIsLoading] = useState(false);
   const [loadingText, setLoadingText] = useState('');
   const userIsAdmin = userData?.role === 'admin';
@@ -258,16 +256,6 @@ function SettingsScreen() {
                 ref={popoverAnchor}
                 hoverAndPressStyle={styles.hoveredComponentBG}
                 shouldBlockSelection={!!item.link}
-                focused={
-                  !!activeCentralPaneRoute &&
-                  !!item.routeName &&
-                  !!(
-                    activeCentralPaneRoute.name
-                      .toLowerCase()
-                      .replaceAll('_', '') ===
-                    item.routeName.toLowerCase().replaceAll('/', '')
-                  )
-                }
                 isPaneMenu
                 iconRight={item.iconRight}
                 shouldShowRightIcon={item.shouldShowRightIcon}
@@ -286,7 +274,6 @@ function SettingsScreen() {
       translate,
       isExecuting,
       singleExecution,
-      activeCentralPaneRoute,
       waitForNavigate,
     ],
   );

@@ -48,11 +48,6 @@ type StateOrRoute =
 type State<TParamList extends ParamListBase = ParamListBase> =
   NavigationState<TParamList> | PartialState<NavigationState<TParamList>>;
 
-type CentralPaneScreensParamList = {
-  [SCREENS.HOME]: undefined;
-  // Other screens that are not part of the bottom tab navigator, such as drinking session?, statistics, etc.
-};
-
 type BackToParams = {
   backTo?: Routes;
 };
@@ -262,25 +257,22 @@ type PublicScreensParamList = SharedScreensParamList & {
   // [SCREENS.CONNECTION_COMPLETE]: undefined;
 };
 
-type AuthScreensParamList = CentralPaneScreensParamList &
-  SharedScreensParamList & {
-    [SCREENS.NOT_FOUND]: undefined;
-    // Shared sessions: manual join-code entry, and accepting an invite.
-    [SCREENS.SHARED_SESSION_JOIN_CODE]: undefined;
-    [SCREENS.SHARED_SESSION_INVITE_ACCEPT]: {
-      sessionId: DrinkingSessionId;
-    };
-    [NAVIGATORS.RIGHT_MODAL_NAVIGATOR]: NavigatorScreenParams<RightModalNavigatorParamList>;
-    [NAVIGATORS.SESSIONS_CALENDAR_NAVIGATOR]: NavigatorScreenParams<SessionsCalendarNavigatorParamList>;
-    [NAVIGATORS.DAY_OVERVIEW_NAVIGATOR]: NavigatorScreenParams<DayOverviewNavigatorParamList>;
-    [NAVIGATORS.ONBOARDING_MODAL_NAVIGATOR]: NavigatorScreenParams<OnboardingModalNavigatorParamList>;
+type AuthScreensParamList = SharedScreensParamList & {
+  [SCREENS.NOT_FOUND]: undefined;
+  // Shared sessions: manual join-code entry, and accepting an invite.
+  [SCREENS.SHARED_SESSION_JOIN_CODE]: undefined;
+  [SCREENS.SHARED_SESSION_INVITE_ACCEPT]: {
+    sessionId: DrinkingSessionId;
   };
+  [NAVIGATORS.RIGHT_MODAL_NAVIGATOR]: NavigatorScreenParams<RightModalNavigatorParamList>;
+  [NAVIGATORS.SESSIONS_CALENDAR_NAVIGATOR]: NavigatorScreenParams<SessionsCalendarNavigatorParamList>;
+  [NAVIGATORS.DAY_OVERVIEW_NAVIGATOR]: NavigatorScreenParams<DayOverviewNavigatorParamList>;
+  [NAVIGATORS.ONBOARDING_MODAL_NAVIGATOR]: NavigatorScreenParams<OnboardingModalNavigatorParamList>;
+};
 
 type RootStackParamList = PublicScreensParamList & AuthScreensParamList;
 
 type BottomTabName = keyof BottomTabNavigatorParamList;
-
-type CentralPaneName = keyof CentralPaneScreensParamList;
 
 export type {
   SocialTab,
@@ -288,8 +280,6 @@ export type {
   BottomTabName,
   BottomTabNavigatorParamList,
   BackToParams,
-  CentralPaneScreensParamList,
-  CentralPaneName,
   DayOverviewNavigatorParamList,
   DrinkingSessionNavigatorParamList,
   OnboardingModalNavigatorParamList,

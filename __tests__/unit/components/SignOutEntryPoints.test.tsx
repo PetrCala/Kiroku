@@ -251,10 +251,6 @@ jest.mock('@components/HeaderWithBackButton', () => ({
   default: () => null,
 }));
 jest.mock('@react-navigation/native', () => ({useRoute: () => ({})}));
-jest.mock('@hooks/useActiveCentralPaneRoute', () => ({
-  __esModule: true,
-  default: () => undefined,
-}));
 jest.mock('@hooks/useSingleExecution', () => ({
   __esModule: true,
   default: () => ({

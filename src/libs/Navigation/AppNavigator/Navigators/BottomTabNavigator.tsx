@@ -1,19 +1,11 @@
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import type {BottomTabBarProps} from '@react-navigation/bottom-tabs';
-import {useNavigationState} from '@react-navigation/native';
 import React from 'react';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import BottomTabBar from '@navigation/AppNavigator/createCustomBottomTabNavigator/BottomTabBar';
-import getTopmostCentralPaneRoute from '@navigation/getTopmostCentralPaneRoute';
-import type {
-  CentralPaneName,
-  NavigationPartialRoute,
-  RootStackParamList,
-} from '@navigation/types';
 import SCREENS from '@src/SCREENS';
 import BOTTOM_TAB_CONFIG from './bottomTabConfig';
-import ActiveCentralPaneRouteContext from './ActiveRouteContext';
 
 /**
  * The bottom tab navigator, shared across web, iOS, and Android.
@@ -43,38 +35,32 @@ function renderTabBar(props: BottomTabBarProps) {
 function BottomTabNavigator() {
   const {translate} = useLocalize();
   const theme = useTheme();
-  const activeRoute = useNavigationState<
-    RootStackParamList,
-    NavigationPartialRoute<CentralPaneName> | undefined
-  >(getTopmostCentralPaneRoute);
 
   return (
-    <ActiveCentralPaneRouteContext.Provider value={activeRoute}>
-      <Tab.Navigator
-        initialRouteName={SCREENS.HOME}
-        screenOptions={{
-          headerShown: false,
-          // Instant tab switch on every platform: no native zoom, no JS fade.
-          animation: 'none',
-          lazy: true,
-          // Keep each tab root mounted but frozen while blurred, so switching
-          // back is instant and cheap.
-          freezeOnBlur: true,
-          // Opaque scene background so switching tabs never shows the previous
-          // screen through during the swap.
-          sceneStyle: {backgroundColor: theme.appBG},
-        }}
-        tabBar={renderTabBar}>
-        {BOTTOM_TAB_CONFIG.map(tab => (
-          <Tab.Screen
-            key={tab.name}
-            name={tab.name}
-            getComponent={tab.getComponent}
-            options={{tabBarLabel: translate(tab.labelKey)}}
-          />
-        ))}
-      </Tab.Navigator>
-    </ActiveCentralPaneRouteContext.Provider>
+    <Tab.Navigator
+      initialRouteName={SCREENS.HOME}
+      screenOptions={{
+        headerShown: false,
+        // Instant tab switch on every platform: no native zoom, no JS fade.
+        animation: 'none',
+        lazy: true,
+        // Keep each tab root mounted but frozen while blurred, so switching
+        // back is instant and cheap.
+        freezeOnBlur: true,
+        // Opaque scene background so switching tabs never shows the previous
+        // screen through during the swap.
+        sceneStyle: {backgroundColor: theme.appBG},
+      }}
+      tabBar={renderTabBar}>
+      {BOTTOM_TAB_CONFIG.map(tab => (
+        <Tab.Screen
+          key={tab.name}
+          name={tab.name}
+          getComponent={tab.getComponent}
+          options={{tabBarLabel: translate(tab.labelKey)}}
+        />
+      ))}
+    </Tab.Navigator>
   );
 }
 BottomTabNavigator.displayName = 'BottomTabNavigator';
