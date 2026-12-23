@@ -21,13 +21,11 @@ type RequestError = Error & {
   data?: HttpsErrorData;
 };
 
-let resolveIsReadyPromise: ((args?: unknown[]) => void) | undefined;
-let isReadyPromise = new Promise(resolve => {
-  resolveIsReadyPromise = resolve;
-});
+// Set only while `isReadyPromise` is unresolved.
+let resolveIsReadyPromise: (() => void) | undefined;
 
-// Resolve the isReadyPromise immediately so that the queue starts working as soon as the page loads
-resolveIsReadyPromise?.();
+// Resolved from the start, so that the queue starts working as soon as the page loads
+let isReadyPromise: Promise<unknown> = Promise.resolve();
 
 let isSequentialQueueRunning = false;
 let currentRequestPromise: Promise<void> | null = null;
@@ -328,6 +326,9 @@ function flush() {
     Log.info(
       '[SequentialQueue] Unable to flush. No requests or queued Onyx updates to process.',
     );
+    // The writes a paused queue held may be gone (a sign-out clears them), and
+    // then nothing else would let the reads behind them go.
+    resolveIsReadyPromise?.();
     return;
   }
 
@@ -340,10 +341,16 @@ function flush() {
 
   isSequentialQueueRunning = true;
 
-  // Reset the isReadyPromise so that the queue will be flushed as soon as the request is finished
-  isReadyPromise = new Promise(resolve => {
-    resolveIsReadyPromise = resolve;
-  });
+  // Reset the isReadyPromise so that the queue will be flushed as soon as the request is finished. One that is
+  // still unresolved (the queue was paused with writes left) is kept: replaced, it would never release its reads.
+  if (!resolveIsReadyPromise) {
+    isReadyPromise = new Promise<void>(resolve => {
+      resolveIsReadyPromise = () => {
+        resolveIsReadyPromise = undefined;
+        resolve();
+      };
+    });
+  }
 
   // Ensure persistedRequests are read from storage before proceeding with the queue
   const connection = Onyx.connect({
@@ -503,10 +510,8 @@ function resetQueue(): void {
   isSequentialQueueRunning = false;
   currentRequestPromise = null;
   isQueuePaused = false;
-  isReadyPromise = new Promise(resolve => {
-    resolveIsReadyPromise = resolve;
-  });
   resolveIsReadyPromise?.();
+  isReadyPromise = Promise.resolve();
 }
 
 export {
