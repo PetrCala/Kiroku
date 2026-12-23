@@ -45,6 +45,10 @@ export class FirstRunPage {
     return this.page.getByTestId('usual-drinks-finish');
   }
 
+  async goBackFromUsername(): Promise<void> {
+    await this.usernameScreen().getByRole('button', {name: 'Back'}).click();
+  }
+
   async goBackFromUsualDrinks(): Promise<void> {
     await this.usualDrinksScreen().getByRole('button', {name: 'Back'}).click();
   }

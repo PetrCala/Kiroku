@@ -38,4 +38,13 @@ describe('useOnboardingStep', () => {
     mockIsEnabled = false;
     expect(step(USUAL_DRINKS)).toBe('3 of 3');
   });
+
+  it.each([false, true])('leads back a step at a time, flag %s', isEnabled => {
+    mockIsEnabled = isEnabled;
+    const previous = (screen: OnboardingScreenName) =>
+      renderHook(() => useOnboardingStep(screen)).result.current.previousScreen;
+    expect(previous(USUAL_DRINKS)).toBe(DISPLAY_NAME);
+    expect(previous(DISPLAY_NAME)).toBe(TERMS);
+    expect(previous(TERMS)).toBeUndefined();
+  });
 });
