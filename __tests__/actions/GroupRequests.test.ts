@@ -19,6 +19,8 @@ import {
   SIDE_EFFECT_REQUEST_COMMANDS as COMMANDS,
 } from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
+import HttpUtils from '@libs/HttpUtils';
+import type * as HttpUtilsModule from '@libs/HttpUtils';
 import * as Group from '@userActions/Group';
 import {leaveGroup} from '@userActions/GroupMembership';
 import CONST from '@src/CONST';
@@ -37,15 +39,22 @@ jest.mock('react-native-onyx/dist/batch', () => ({
   default: (callback: () => void) => callback(),
 }));
 
+// What ends with a sign-out stays real.
 const mockXhr = jest.fn();
-jest.mock('@libs/HttpUtils', () => ({
-  __esModule: true,
-  default: {
-    xhr: (command: string, data: Record<string, unknown>): Promise<unknown> =>
-      mockXhr(command, data) as Promise<unknown>,
-    cancelPendingRequests: jest.fn(),
-  },
-}));
+jest.mock('@libs/HttpUtils', () => {
+  const actual = jest.requireActual<typeof HttpUtilsModule>('@libs/HttpUtils');
+  return {
+    ...actual,
+    __esModule: true,
+    default: {
+      ...actual.default,
+      xhr: (command: string, data: Record<string, unknown>): Promise<unknown> =>
+        mockXhr(command, data) as Promise<unknown>,
+    },
+  };
+});
+// `HttpUtils` only signs out with it, and it brings the navigation along.
+jest.mock('@userActions/Session', () => ({__esModule: true}));
 
 let mockUserID = '';
 jest.mock('@libs/Firebase/FirebaseApp', () => ({
@@ -154,6 +163,14 @@ function stored(key: OnyxKey): Promise<unknown> {
   });
 }
 
+async function signIn(): Promise<void> {
+  await Onyx.multiSet({
+    [ONYXKEYS.SESSION]: {authToken: 'tok'},
+    [ONYXKEYS.CREDENTIALS]: {},
+  });
+  await settle();
+}
+
 let userCount = 0;
 
 beforeAll(() => {
@@ -174,11 +191,7 @@ beforeEach(async () => {
     Promise.resolve(answers[command]?.() ?? answer()),
   );
   await Onyx.clear();
-  await Onyx.multiSet({
-    [ONYXKEYS.SESSION]: {authToken: 'tok'},
-    [ONYXKEYS.CREDENTIALS]: {},
-  });
-  await settle();
+  await signIn();
 });
 
 afterEach(() => {
@@ -226,6 +239,31 @@ describe('the month', () => {
     await settle();
     expect(asked(MONTHS)).toBe(2);
     expect(result.current.months?.current.days).toBe(23);
+  });
+
+  it('is asked for again when the same user signed out and in before it came', async () => {
+    await holdGroup();
+    const before = hold();
+    answers[MONTHS] = before.read;
+    const {unmount} = renderHook(() => useGroupMonths(GROUP_ID));
+    await settle();
+    expect(asked(MONTHS)).toBe(1);
+
+    unmount();
+    HttpUtils.cancelPendingRequests();
+    await Onyx.clear();
+    await signIn();
+    answers[MONTHS] = monthsAnswer;
+    await holdGroup();
+    const {result} = renderHook(() => useGroupMonths(GROUP_ID));
+    await settle();
+    expect(asked(MONTHS)).toBe(2);
+    expect(result.current.months?.current.days).toBe(22);
+
+    // What comes for a login that's over has nothing for the store any more.
+    before.answerWith(answer());
+    await settle();
+    expect(result.current.months?.current.days).toBe(22);
   });
 
   it('is asked for when the app comes back to the front, unless it is fresh', async () => {
