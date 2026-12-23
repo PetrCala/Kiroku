@@ -415,7 +415,11 @@ declare module 'react-native' {
    */
   // We extend CSSProperties (alias to "csstype" library) which provides all CSS style properties for Web,
   // but properties that are already defined on RN won't be overrided / augmented.
-  interface WebStyle extends CSSProperties {
+  // CSS animations are left out: Reanimated runs them and types them itself (`CSSStyle`).
+  interface WebStyle extends Omit<
+    CSSProperties,
+    'animationName' | 'animationDuration' | 'animationTimingFunction'
+  > {
     // https://necolas.github.io/react-native-web/docs/styling/#non-standard-properties
     // Exclusive to react-native-web, "pointerEvents" already included on RN
     animationKeyframes?: string | Record<string, ViewStyle>;
