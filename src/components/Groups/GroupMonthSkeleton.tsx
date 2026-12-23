@@ -25,9 +25,9 @@ function GroupMonthSkeleton({rowCount}: GroupMonthSkeletonProps) {
           <Skeleton height={variables.groupMonthPhotoSize} circle />
           <View style={[styles.flex1, styles.gap2]}>
             <Skeleton width={112} height={variables.fontSizeLabel} />
-            <Skeleton width={80} height={variables.fontSizeSmall} />
+            <Skeleton width={144} height={variables.fontSizeSmall} />
           </View>
-          <Skeleton width={56} height={variables.fontSizeLabel} />
+          <Skeleton width={48} height={variables.fontSizeSmall} />
         </View>
       ))}
     </View>

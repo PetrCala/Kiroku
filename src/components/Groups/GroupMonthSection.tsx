@@ -1,5 +1,8 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {View} from 'react-native';
+import {useOnyx} from 'react-native-onyx';
+import * as KirokuIcons from '@components/Icon/KirokuIcons';
+import FriendListSectionHeader from '@components/Social/FriendListSectionHeader';
 import Text from '@components/Text';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import type {GroupMonthsState} from '@hooks/useGroupMonths';
@@ -11,11 +14,11 @@ import {
   getGroupMonthToShow,
 } from '@libs/GroupUtils';
 import Navigation from '@libs/Navigation/Navigation';
+import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type {Group, GroupID} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {GroupMonthContent} from './getGroupMonthContent';
-import GroupMonthHeading from './GroupMonthHeading';
 import GroupMonthOffer from './GroupMonthOffer';
 import GroupMonthPerson from './GroupMonthPerson';
 import GroupMonthProblem from './GroupMonthProblem';
@@ -43,8 +46,9 @@ type GroupMonthSectionProps = {
  * friends by name, and the way to everybody. It's never sorted by the numbers,
  * so the first four aren't the best or the worst four.
  *
- * The offer waits until there's a friend here to compare with. The settings
- * have it all the time.
+ * The offer waits until there's a friend here to compare with. Once it's been
+ * put away it's one line, which opens it for this visit only: an offer that's
+ * back every time would be pressure to share. The settings have it all the time.
  */
 function GroupMonthSection({
   groupID,
@@ -59,13 +63,32 @@ function GroupMonthSection({
   const {friends, blocked} = useCurrentUserData();
   const {months, refresh} = monthsState;
   const friendCount = getFriendsInGroup(group, userID, friends, blocked).length;
+  const [foldedOffers, foldedOffersMeta] = useOnyx(
+    ONYXKEYS.GROUP_MONTH_OFFERS_FOLDED,
+  );
+  const [isOfferOpened, setIsOfferOpened] = useState(false);
 
   if (content === 'offer') {
-    return friendCount > 0 ? (
+    if (friendCount === 0 || foldedOffersMeta.status !== 'loaded') {
+      return null;
+    }
+    return foldedOffers?.[groupID] && !isOfferOpened ? (
+      <GroupPageLine
+        text={translate('groups.month.offer.folded')}
+        icon={KirokuIcons.Calendar}
+        opensInPlace
+        onPress={() => setIsOfferOpened(true)}
+        testID="group-month-offer-folded"
+      />
+    ) : (
       <View style={styles.pt2}>
-        <GroupMonthOffer groupID={groupID} isOffline={isOffline} />
+        <GroupMonthOffer
+          groupID={groupID}
+          isOffline={isOffline}
+          onNotNow={() => setIsOfferOpened(false)}
+        />
       </View>
-    ) : null;
+    );
   }
 
   const monthKey = getGroupMonthToShow(months);
@@ -123,15 +146,12 @@ function GroupMonthSection({
 
   return (
     <View testID="group-month">
-      <GroupMonthHeading
+      <FriendListSectionHeader
         title={translate(
           monthKey === 'previous'
             ? 'groups.month.lastMonth'
             : 'groups.month.title',
         )}
-        hasCounts={
-          content === 'loading' || rows.some(row => row.freeDays !== undefined)
-        }
       />
       {renderContent()}
     </View>

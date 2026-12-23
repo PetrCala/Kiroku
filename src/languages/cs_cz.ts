@@ -28,7 +28,6 @@ import type {
   GroupInviteLinkParams,
   GroupNameParams,
   GroupPeopleParams,
-  GroupPersonFreeDaysParams,
   InviteDisplayNameParams,
   InviteLinkParams,
   SessionInviteFromParams,
@@ -89,6 +88,12 @@ const GROUP_NOUN = {
   /** "New" by itself, under the plus */
   New: 'Nová',
 };
+
+/**
+ * The numbers up to 31 that take "ze", because of how they start when they're
+ * read out ("6 ze 7 dnů").
+ */
+const DAY_COUNTS_WITH_ZE = new Set([2, 3, 4, 6, 7, 13, 14, 16, 17, 30, 31]);
 
 export default {
   common: {
@@ -1715,9 +1720,10 @@ export default {
         `S ${count} ${pluralizeCzech('člověkem', 'lidmi', 'lidmi', count)} odsud nejste přátelé, takže nevidíte jejich relace ani měsíc`,
       sessions: 'Relace',
       noSessions: 'Zatím žádné relace',
-      noSessionsDetail: 'Uvidíte tu své relace a relace přátel odsud.',
+      noSessionsDetail:
+        'Až někdo z vašich přátel odsud zaznamená relaci, objeví se tu spolu s vašimi.',
       sessionsFailed: 'Relace se nepodařilo načíst.',
-      sessionsEnd: 'To jsou všechny relace, vaše i přátel odsud.',
+      sessionsEnd: 'To jsou všechny relace vašich přátel odsud.',
     },
     session: {
       host: ({displayName}: InviteDisplayNameParams) =>
@@ -1739,19 +1745,26 @@ export default {
     month: {
       title: 'Tento měsíc',
       lastMonth: 'Minulý měsíc',
-      freeDays: 'Dny bez alkoholu',
-      count: ({freeDays, days}: GroupFreeDaysParams) => `${freeDays} z ${days}`,
-      rowA11y: ({displayName, freeDays, days}: GroupPersonFreeDaysParams) =>
-        `${displayName}, dny bez alkoholu: ${freeDays} z ${days}`,
+      // The noun and the preposition both go with the second number.
+      count: ({freeDays, days}: GroupFreeDaysParams) =>
+        `${freeDays} ${DAY_COUNTS_WITH_ZE.has(days) ? 'ze' : 'z'} ${days} ${pluralizeCzech('dne', 'dnů', 'dnů', days)} bez alkoholu`,
       nothingLogged: 'Nic zaznamenaného',
       usual: {
-        beer: 'Hlavně pivo',
-        wine: 'Hlavně víno',
-        cocktail: 'Hlavně koktejly',
-        shot: 'Hlavně panáky',
+        beer: 'Pivo',
+        wine: 'Víno',
+        cocktail: 'Koktejly',
+        shot: 'Panáky',
+      },
+      usualA11y: {
+        beer: 'hlavně pivo',
+        wine: 'hlavně víno',
+        cocktail: 'hlavně koktejly',
+        shot: 'hlavně panáky',
       },
       ownBefore: ({count}: EntryCountParams) =>
         `Minulý měsíc ke stejnému dni: ${count}`,
+      ownBeforeA11y: ({count}: EntryCountParams) =>
+        `minulý měsíc ke stejnému dni ${count}`,
       seeEveryone: 'Zobrazit všechny',
       onlyYou:
         'Zatím tu nikdo další nesrovnává. Přátelé, kteří se přidají, se ukážou pod vámi.',
@@ -1782,6 +1795,8 @@ export default {
         terms:
           'Přátelé, kteří tu srovnávají teď nebo začnou později, uvidí, kolik dnů bez alkoholu máte tento a minulý měsíc a co pijete nejčastěji. Nikdy kolik, ani kde.',
         accept: 'Srovnat můj měsíc',
+        notNow: 'Teď ne',
+        folded: 'Srovnat si měsíc s přáteli',
       },
       stop: 'Přestat srovnávat',
       couldNotStart: 'Srovnání se nepodařilo zapnout. Zkuste to znovu.',
@@ -1800,6 +1815,7 @@ export default {
       optionsA11y: ({displayName}: InviteDisplayNameParams) =>
         `Možnosti: ${displayName}`,
       block: 'Zablokovat',
+      blockAlsoRemoves: `Zároveň tím tohoto člověka odeberete z ${GROUP_NOUN.genitive}.`,
       report: 'Nahlásit',
       makeAdmin: 'Přidat roli správce',
       makeAdminTitle: ({displayName}: InviteDisplayNameParams) =>
@@ -1867,7 +1883,6 @@ export default {
       inviteGone: 'Možná jste na ni už odpověděli, nebo ji někdo zrušil.',
       fullTitle: `V ${GROUP_NOUN.locative} už není místo`,
       full: 'Připojit se půjde, až někdo odejde.',
-      couldNotLoad: 'Pozvánku se nepodařilo načíst.',
       couldNotJoin: 'Připojení se nepovedlo. Zkuste to znovu.',
     },
     settings: {
@@ -1884,7 +1899,7 @@ export default {
       couldNotReset: 'Nový odkaz se nepodařilo vytvořit. Zkuste to znovu.',
       compare: 'Srovnávat můj měsíc',
       compareDescription:
-        'Přátelé odsud, kteří také srovnávají, uvidí vaše dny bez alkoholu a co obvykle pijete.',
+        'Přátelé, kteří tu srovnávají teď nebo začnou později, uvidí, kolik dnů bez alkoholu máte tento a minulý měsíc a co pijete nejčastěji. Nikdy kolik, ani kde.',
       handOver: `Předat ${GROUP_NOUN.accusative}`,
       report: `Nahlásit ${GROUP_NOUN.accusative}`,
       leave: `Opustit ${GROUP_NOUN.accusative}`,

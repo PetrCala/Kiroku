@@ -16,7 +16,9 @@ import type {GroupState} from '@hooks/useGroup';
 import type {GroupMonthsState} from '@hooks/useGroupMonths';
 import Navigation from '@libs/Navigation/Navigation';
 import GroupMonthScreen from '@screens/Groups/GroupMonthScreen';
-import {setGroupCompare} from '@userActions/Group';
+import {foldGroupMonthOffer, setGroupCompare} from '@userActions/Group';
+import csCz from '@src/languages/cs_cz';
+import en from '@src/languages/en';
 import ROUTES from '@src/ROUTES';
 import type {GroupMonth, GroupMonths} from '@src/types/onyx';
 import {
@@ -37,6 +39,9 @@ let mockIsHidden = false;
 let mockFriends: Record<string, true> = {};
 let mockState: Partial<GroupState> = {};
 let mockMonths: Partial<GroupMonthsState> = {};
+/** The groups whose offer was put away, and whether that's been read yet. */
+let mockFolded: Record<string, true> | undefined;
+let mockIsStorageRead = true;
 
 const MOCKS = '../../utils/groupScreenMocks';
 jest.mock('@components/Button', () => jest.requireActual<Mocks>(MOCKS).button);
@@ -138,13 +143,27 @@ jest.mock('@libs/Navigation/Navigation', () => ({
   __esModule: true,
   default: {goBack: jest.fn(), navigate: jest.fn()},
 }));
+jest.mock('react-native-onyx', () => {
+  const actual =
+    jest.requireActual<Record<string, unknown>>('react-native-onyx');
+  return {
+    ...actual,
+    __esModule: true,
+    useOnyx: () => [
+      mockFolded,
+      {status: mockIsStorageRead ? 'loaded' : 'loading'},
+    ],
+  };
+});
 jest.mock('@userActions/Group', () => ({
   __esModule: true,
   setGroupCompare: jest.fn(),
+  foldGroupMonthOffer: jest.fn(),
   getGroupErrorKind: (error: {kind: string}) => error.kind,
 }));
 
 const mockedCompare = jest.mocked(setGroupCompare);
+const mockedFold = jest.mocked(foldGroupMonthOffer);
 const mockedNavigate = jest.mocked(Navigation.navigate);
 const mockedGoBack = jest.mocked(Navigation.goBack);
 const refreshMonths = jest.fn(() => Promise.resolve());
@@ -218,20 +237,17 @@ const openScreen = () =>
     <GroupMonthScreen route={PROPS.route} navigation={PROPS.navigation} />,
   );
 /** The month as it is on the group's page. */
-const openSection = (group = buildBigGroup()) =>
-  render(
-    <GroupMonthSection
-      groupID={GROUP_ID}
-      group={group}
-      userID={ME}
-      isOffline={!!mockState.isOffline}
-      monthsState={mockMonths as GroupMonthsState}
-      content={getGroupMonthContent(
-        mockMonths as GroupMonthsState,
-        mockIsHidden,
-      )}
-    />,
-  );
+const section = () => (
+  <GroupMonthSection
+    groupID={GROUP_ID}
+    group={buildBigGroup()}
+    userID={ME}
+    isOffline={!!mockState.isOffline}
+    monthsState={mockMonths as GroupMonthsState}
+    content={getGroupMonthContent(mockMonths as GroupMonthsState, mockIsHidden)}
+  />
+);
+const openSection = () => render(section());
 
 const rowIDs = () =>
   screen
@@ -252,6 +268,8 @@ const press = (testID: string) =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockAreGroupsEnabled = true;
+  mockFolded = undefined;
+  mockIsStorageRead = true;
   mockIsHidden = false;
   mockFriends = {[KUBA]: true, [TERKA]: true, [EVA]: true, [ZOE]: true};
   mockState = {
@@ -261,6 +279,7 @@ beforeEach(() => {
     isOffline: false,
     refresh: () => Promise.resolve(),
   };
+  mockedCompare.mockReset();
   mockedCompare.mockResolvedValue(undefined);
   hold();
 });
@@ -289,19 +308,37 @@ describe('the rows of a month', () => {
     expect(rowIDs()).toEqual([ME, EVA, KUBA, TERKA, ZOE]);
   });
 
-  it('look the same for every number, the user and nobody else included', () => {
+  it('have the days under the name, as small as everything else there', () => {
     openScreen();
     const styles = [ME, KUBA, TERKA, ZOE].map(userID =>
       styleOf(`group-month-count-${userID}`),
     );
     styles.forEach(style => expect(style).toEqual(styles[0]));
-    expect(styles[0]).toMatchObject({fontWeight: '400'});
+    expect(styles[0]).toEqual(styleOf(`group-month-nothing-${EVA}`));
+    // Never a column of numbers on the right: that would sort people.
+    expect(screen.queryByText('Alcohol-free days')).toBeNull();
+    expect(screen.queryByText(/^\d+ of \d+$/)).toBeNull();
+  });
+
+  it('say what the numbers are', () => {
+    openScreen();
     expect(screen.getByTestId(`group-month-count-${ZOE}`)).toHaveTextContent(
-      '22 of 22',
+      '22 of 22 alcohol-free days',
     );
     expect(screen.getByTestId(`group-month-count-${TERKA}`)).toHaveTextContent(
-      '0 of 22',
+      '0 of 22 alcohol-free days',
     );
+  });
+
+  it.each([
+    [1, 1, '1 of 1 alcohol-free day', '1 z 1 dne bez alkoholu'],
+    [2, 3, '2 of 3 alcohol-free days', '2 ze 3 dnů bez alkoholu'],
+    [6, 7, '6 of 7 alcohol-free days', '6 ze 7 dnů bez alkoholu'],
+    [19, 22, '19 of 22 alcohol-free days', '19 z 22 dnů bez alkoholu'],
+    [0, 31, '0 of 31 alcohol-free days', '0 ze 31 dnů bez alkoholu'],
+  ])('put %i of %i into words', (freeDays, days, english, czech) => {
+    expect(en.groups.month.count({freeDays, days})).toBe(english);
+    expect(csCz.groups.month.count({freeDays, days})).toBe(czech);
   });
 
   it('have no number for somebody with nothing logged, and say why', () => {
@@ -310,23 +347,25 @@ describe('the rows of a month', () => {
     expect(screen.getByTestId(`group-month-nothing-${EVA}`)).toHaveTextContent(
       'Nothing logged',
     );
-    expect(labelOf(EVA)).toBe('Eva, Nothing logged');
+    expect(screen.queryByTestId(`group-month-usual-${EVA}`)).toBeNull();
+    expect(labelOf(EVA)).toBe('Eva: Nothing logged');
   });
 
   it('say what somebody mostly drinks, and nothing when nothing stands out', () => {
     openScreen();
     expect(screen.getByTestId(`group-month-usual-${KUBA}`)).toHaveTextContent(
-      'Mostly beer',
+      /^Beer$/,
     );
     expect(screen.queryByTestId(`group-month-usual-${ZOE}`)).toBeNull();
-    expect(labelOf(KUBA)).toBe('Kuba, 7 alcohol-free days of 22, Mostly beer');
+    expect(labelOf(KUBA)).toBe('Kuba: 7 of 22 alcohol-free days, mostly beer');
+    expect(labelOf(ZOE)).toBe('Zoe: 22 of 22 alcohol-free days');
   });
 
   it("have last month's count under the user's own and under no other", () => {
     openScreen();
     expect(screen.getAllByTestId('group-month-own-before')).toHaveLength(1);
     expect(labelOf(ME)).toBe(
-      'You, 19 alcohol-free days of 22, Mostly beer, By this day last month: 17',
+      'You: 19 of 22 alcohol-free days, mostly beer, 17 by this day last month',
     );
   });
 
@@ -365,7 +404,6 @@ describe("the month on the group's page", () => {
     openSection();
     expect(rowIDs()).toEqual([ME, EVA, KUBA, TERKA]);
     expect(screen.getByText('This month')).toBeTruthy();
-    expect(screen.getByText('Alcohol-free days')).toBeTruthy();
     expect(screen.getByTestId('group-month-note')).toHaveTextContent(
       "Days with nothing logged. Private sessions aren't counted.",
     );
@@ -380,7 +418,7 @@ describe("the month on the group's page", () => {
     openSection();
     expect(screen.getByText('Last month')).toBeTruthy();
     expect(screen.getByTestId(`group-month-count-${KUBA}`)).toHaveTextContent(
-      '12 of 30',
+      '12 of 30 alcohol-free days',
     );
     expect(screen.queryByTestId('group-month-own-before')).toBeNull();
   });
@@ -440,7 +478,6 @@ describe('the offer to compare', () => {
   it('comes before any number and says what is shared', async () => {
     openSection();
     expect(rowIDs()).toEqual([]);
-    expect(screen.queryByText('Alcohol-free days')).toBeNull();
     expect(screen.getByText(/Never how much, or where/)).toBeTruthy();
     expect(mockedCompare).not.toHaveBeenCalled();
     await press('group-month-accept');
@@ -472,10 +509,57 @@ describe('the offer to compare', () => {
     expect(mockedCompare).toHaveBeenCalledTimes(2);
   });
 
-  it("is all there is on the month's own screen too", () => {
+  it('can be put away, here and on this device', async () => {
+    const {rerender} = openSection();
+    await press('group-month-not-now');
+    expect(mockedFold).toHaveBeenCalledWith(GROUP_ID);
+    expect(mockedCompare).not.toHaveBeenCalled();
+    mockFolded = {[GROUP_ID]: true};
+    rerender(section());
+    expect(screen.queryByTestId('group-month-offer')).toBeNull();
+    expect(screen.getByTestId('group-month-offer-folded')).toHaveTextContent(
+      'Compare months with friends',
+    );
+  });
+
+  it('is one line after that, which opens it for this visit only', async () => {
+    mockFolded = {[GROUP_ID]: true};
+    const {unmount} = openSection();
+    expect(screen.queryByTestId('group-month-offer')).toBeNull();
+    expect(screen.getByTestId('group-month-offer-folded')).toBeCollapsed();
+
+    await press('group-month-offer-folded');
+    expect(screen.getByTestId('group-month-offer')).toBeTruthy();
+    expect(screen.queryByTestId('group-month-offer-folded')).toBeNull();
+    await press('group-month-not-now');
+    expect(screen.getByTestId('group-month-offer-folded')).toBeTruthy();
+
+    await press('group-month-offer-folded');
+    unmount();
+    openSection();
+    expect(screen.queryByTestId('group-month-offer')).toBeNull();
+  });
+
+  it('stays open in a group where it was not put away', () => {
+    mockFolded = {'another-group': true};
+    openSection();
+    expect(screen.getByTestId('group-month-offer')).toBeTruthy();
+  });
+
+  it('is not shown before the device knows whether it was put away', () => {
+    mockIsStorageRead = false;
+    openSection();
+    expect(screen.queryByTestId('group-month-offer')).toBeNull();
+    expect(screen.queryByTestId('group-month-offer-folded')).toBeNull();
+  });
+
+  it("is all there is on the month's own screen too, and Not now goes back", async () => {
     openScreen();
     expect(screen.getByTestId('group-month-offer')).toBeTruthy();
     expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    await press('group-month-not-now');
+    expect(mockedFold).toHaveBeenCalledWith(GROUP_ID);
+    expect(mockedGoBack).toHaveBeenCalledWith(ROUTES.GROUP.getRoute(GROUP_ID));
   });
 });
 

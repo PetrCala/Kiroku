@@ -27,7 +27,6 @@ import type {
   GroupInviteLinkParams,
   GroupNameParams,
   GroupPeopleParams,
-  GroupPersonFreeDaysParams,
   InviteDisplayNameParams,
   InviteLinkParams,
   SessionInviteFromParams,
@@ -1684,9 +1683,9 @@ export default {
       sessions: 'Sessions',
       noSessions: 'No sessions yet',
       noSessionsDetail:
-        'When you or one of your friends here logs a session, it shows up in this list.',
+        'When a friend here logs a session, it shows up in this list, with yours in between.',
       sessionsFailed: "Couldn't load the sessions.",
-      sessionsEnd: "That's every session from you and your friends here.",
+      sessionsEnd: "That's every session from your friends here.",
     },
     // A session that's on, on the page.
     session: {
@@ -1708,20 +1707,27 @@ export default {
     month: {
       title: 'This month',
       lastMonth: 'Last month',
-      freeDays: 'Alcohol-free days',
       count: ({freeDays, days}: GroupFreeDaysParams) =>
-        `${freeDays} of ${days}`,
-      rowA11y: ({displayName, freeDays, days}: GroupPersonFreeDaysParams) =>
-        `${displayName}, ${freeDays} alcohol-free ${Str.pluralize('day', 'days', freeDays)} of ${days}`,
+        `${freeDays} of ${days} alcohol-free ${Str.pluralize('day', 'days', days)}`,
       nothingLogged: 'Nothing logged',
+      // What somebody drinks most: a word on the row, and for screen readers a
+      // part of the sentence that reads the whole row.
       usual: {
-        beer: 'Mostly beer',
-        wine: 'Mostly wine',
-        cocktail: 'Mostly cocktails',
-        shot: 'Mostly shots',
+        beer: 'Beer',
+        wine: 'Wine',
+        cocktail: 'Cocktails',
+        shot: 'Shots',
+      },
+      usualA11y: {
+        beer: 'mostly beer',
+        wine: 'mostly wine',
+        cocktail: 'mostly cocktails',
+        shot: 'mostly shots',
       },
       ownBefore: ({count}: EntryCountParams) =>
         `By this day last month: ${count}`,
+      ownBeforeA11y: ({count}: EntryCountParams) =>
+        `${count} by this day last month`,
       seeEveryone: 'See everyone',
       onlyYou:
         'Nobody else here compares yet. Friends who do will show up below you.',
@@ -1753,6 +1759,9 @@ export default {
         terms:
           'Friends here who compare, now or later, will see how many alcohol-free days you had this month and last, and what you drink most. Never how much, or where.',
         accept: 'Compare my month',
+        notNow: 'Not now',
+        // The offer once it's been put away.
+        folded: 'Compare months with friends',
       },
       stop: 'Stop comparing',
       couldNotStart: "Couldn't start comparing. Try again.",
@@ -1771,6 +1780,8 @@ export default {
       optionsA11y: ({displayName}: InviteDisplayNameParams) =>
         `Options for ${displayName}`,
       block: 'Block',
+      // Added to the question about blocking when the user may also remove them.
+      blockAlsoRemoves: `This also removes them from the ${GROUP_NOUN.one}.`,
       report: 'Report',
       makeAdmin: 'Make admin',
       makeAdminTitle: ({displayName}: InviteDisplayNameParams) =>
@@ -1847,7 +1858,6 @@ export default {
       inviteGone: 'You may have answered it already, or it was taken back.',
       fullTitle: `This ${GROUP_NOUN.one} is full`,
       full: 'Somebody has to leave before you can join.',
-      couldNotLoad: "Couldn't load the invite.",
       couldNotJoin: "Couldn't join. Try again.",
     },
     settings: {
@@ -1863,8 +1873,9 @@ export default {
       resetDone: 'The old link no longer works',
       couldNotReset: "Couldn't reset the link. Try again.",
       compare: 'Compare my month',
+      // The switch says yes just like the offer does, so it says as much.
       compareDescription:
-        'Friends here who compare too see your alcohol-free days and your usual drink.',
+        'Friends here who compare, now or later, see how many alcohol-free days you had this month and last, and what you drink most. Never how much, or where.',
       handOver: `Hand over the ${GROUP_NOUN.one}`,
       report: `Report this ${GROUP_NOUN.one}`,
       leave: `Leave the ${GROUP_NOUN.one}`,

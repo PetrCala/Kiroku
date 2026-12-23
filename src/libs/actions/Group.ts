@@ -458,6 +458,14 @@ async function resetGroupCode(groupID: GroupID): Promise<string> {
  * of its own (docs/groups.md, 6.3), so call it only from the button that says
  * what it shares.
  */
+/**
+ * Keep the offer to compare folded on a group's page, on this device only
+ * (docs/groups.md, 6.3).
+ */
+function foldGroupMonthOffer(groupID: GroupID): void {
+  Onyx.merge(ONYXKEYS.GROUP_MONTH_OFFERS_FOLDED, {[groupID]: true});
+}
+
 async function setGroupCompare(
   groupID: GroupID,
   isSharing: boolean,
@@ -469,6 +477,9 @@ async function setGroupCompare(
       {groupID, share: isSharing},
     ),
   );
+  if (!isSharing) {
+    foldGroupMonthOffer(groupID);
+  }
 }
 
 /** Report a group, as a member or as somebody invited to it. */
@@ -488,6 +499,7 @@ export {
   deleteGroup,
   fetchGroupCode,
   fetchGroupFeedPage,
+  foldGroupMonthOffer,
   getGroupErrorKind,
   isGroupMonthsFresh,
   noteGroupEntered,

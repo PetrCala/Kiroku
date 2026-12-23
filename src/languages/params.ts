@@ -132,10 +132,6 @@ type GroupFreeDaysParams = {
   days: number;
 };
 
-type GroupPersonFreeDaysParams = GroupFreeDaysParams & {
-  displayName: string;
-};
-
 type LastSessionSummaryParams = {
   when: string;
   units: string;
@@ -339,7 +335,6 @@ export type {
   GroupInviteLinkParams,
   GroupNameParams,
   GroupPeopleParams,
-  GroupPersonFreeDaysParams,
   InviteDisplayNameParams,
   InviteLinkParams,
   SessionInviteFromParams,

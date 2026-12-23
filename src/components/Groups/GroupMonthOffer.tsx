@@ -12,14 +12,18 @@ import type {GroupID} from '@src/types/onyx';
 type GroupMonthOfferProps = {
   groupID: GroupID;
   isOffline: boolean;
+
+  /** Called once the user has put the offer away, which is kept here */
+  onNotNow: () => void;
 };
 
 /**
  * Asks before anything is compared (docs/groups.md, 6.3). Saying yes shares
  * something, so the card says what and with whom, the button does nothing else,
- * and it isn't yellow: nobody is pushed into it.
+ * and it isn't yellow: nobody is pushed into it. "Not now" puts it away for this
+ * group, on this device.
  */
-function GroupMonthOffer({groupID, isOffline}: GroupMonthOfferProps) {
+function GroupMonthOffer({groupID, isOffline, onNotNow}: GroupMonthOfferProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const [isSending, setIsSending] = useState(false);
@@ -34,6 +38,11 @@ function GroupMonthOffer({groupID, isOffline}: GroupMonthOfferProps) {
         setErrorKind(GroupActions.getGroupErrorKind(error)),
       )
       .finally(() => setIsSending(false));
+  };
+
+  const putAway = () => {
+    GroupActions.foldGroupMonthOffer(groupID);
+    onNotNow();
   };
 
   return (
@@ -57,16 +66,26 @@ function GroupMonthOffer({groupID, isOffline}: GroupMonthOfferProps) {
           )}
         </Text>
       )}
-      <Button
-        medium
-        text={translate('groups.month.offer.accept')}
-        onPress={accept}
-        isLoading={isSending}
-        isDisabled={isOffline}
-        style={styles.mt1}
-        innerStyles={styles.groupCardButton}
-        testID="group-month-accept"
-      />
+      <View style={[styles.flexRow, styles.gap2, styles.mt1]}>
+        <Button
+          medium
+          text={translate('groups.month.offer.accept')}
+          onPress={accept}
+          isLoading={isSending}
+          isDisabled={isOffline}
+          style={styles.flex1}
+          innerStyles={styles.groupCardButton}
+          testID="group-month-accept"
+        />
+        <Button
+          medium
+          text={translate('groups.month.offer.notNow')}
+          onPress={putAway}
+          isDisabled={isSending}
+          innerStyles={[styles.groupCardButton, styles.bgTransparent]}
+          testID="group-month-not-now"
+        />
+      </View>
     </View>
   );
 }
