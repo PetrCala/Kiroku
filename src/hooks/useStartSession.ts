@@ -1,0 +1,141 @@
+import type {User} from 'firebase/auth';
+import {useOnyx} from 'react-native-onyx';
+import showAlert from '@components/Alert';
+import type {LocaleContextProps} from '@components/LocaleContextProvider';
+import {useFirebase} from '@context/global/FirebaseContext';
+import * as ErrorUtils from '@libs/ErrorUtils';
+import Navigation from '@libs/Navigation/Navigation';
+import * as App from '@userActions/App';
+import * as DS from '@userActions/DrinkingSession';
+import ERRORS from '@src/ERRORS';
+import ONYXKEYS from '@src/ONYXKEYS';
+import ROUTES from '@src/ROUTES';
+import type {DrinkingSession} from '@src/types/onyx';
+import type {SelectedTimezone} from '@src/types/onyx/UserData';
+import useCurrentUserData from './useCurrentUserData';
+import useCurrentUserDrinkingSessions from './useCurrentUserDrinkingSessions';
+import {useIsLeavingLiveSession} from './useIsLeavingSession';
+import useLocalize from './useLocalize';
+
+type StartContext = {
+  user: User | null;
+  timezone: SelectedTimezone | undefined;
+  translate: LocaleContextProps['translate'];
+
+  /** Whether there is no live session to go back to */
+  isStartingNewSession: boolean;
+
+  /** Whether the user's sessions have loaded (see `useStartSession`) */
+  isSessionDataLoaded: boolean;
+};
+
+type StartSession = {
+  /**
+   * Opens the live session, starting one first when there is none.
+   * `onStarted` gets the new session before it opens; it isn't called when a
+   * session was already live. Resolves to whether a session opened. When it
+   * didn't, the user has been told.
+   */
+  startLiveDrinkingSession: (
+    onStarted?: (session: DrinkingSession) => void,
+  ) => Promise<boolean>;
+
+  /** Starts a session entered after the fact, on its date screen. */
+  createEditDrinkingSession: () => Promise<void>;
+};
+
+function showSessionsUnavailableAlert({translate}: StartContext): void {
+  showAlert(
+    translate('startSession.unavailableTitle'),
+    translate('startSession.unavailableMessage'),
+  );
+}
+
+async function startLive(
+  context: StartContext,
+  onStarted?: (session: DrinkingSession) => void,
+): Promise<boolean> {
+  const {user, timezone, translate, isStartingNewSession, isSessionDataLoaded} =
+    context;
+  try {
+    // Resuming an already-ongoing session is always allowed; only starting a
+    // brand-new one requires the snapshot to have loaded.
+    if (isStartingNewSession && !isSessionDataLoaded) {
+      showSessionsUnavailableAlert(context);
+      return false;
+    }
+    await App.setLoadingText(translate('liveSessionScreen.loading'));
+    if (isStartingNewSession) {
+      const session = await DS.startLiveDrinkingSession(user, timezone);
+      onStarted?.(session);
+    }
+    DS.navigateToOngoingSessionScreen();
+    return true;
+  } catch (error) {
+    ErrorUtils.raiseAppError(ERRORS.SESSION.START_FAILED, error);
+    return false;
+  }
+}
+
+async function createEdit(context: StartContext): Promise<void> {
+  const {user, timezone, translate, isSessionDataLoaded} = context;
+  if (!isSessionDataLoaded) {
+    showSessionsUnavailableAlert(context);
+    return;
+  }
+  try {
+    await App.setLoadingText(translate('common.loading'));
+    await DS.setIsCreatingNewSession(true);
+    const newSession = await DS.getNewSessionToEdit(user, new Date(), timezone);
+    if (!newSession?.id) {
+      throw new Error('Failed to create a new session: no session ID');
+    }
+    Navigation.navigate(
+      ROUTES.DRINKING_SESSION_SESSION_DATE_SCREEN.getRoute(
+        newSession.id,
+        ROUTES.HOME,
+      ),
+    );
+  } catch (error) {
+    await DS.setIsCreatingNewSession(false);
+    ErrorUtils.raiseAppError(ERRORS.SESSION.START_FAILED, error);
+  } finally {
+    await App.setLoadingText(null);
+  }
+}
+
+/** The two ways to start a session, for the plus button and Home's first drinks. */
+function useStartSession(): StartSession {
+  const {auth} = useFirebase();
+  const {translate} = useLocalize();
+  const userData = useCurrentUserData();
+  const drinkingSessionData = useCurrentUserDrinkingSessions();
+  const [liveSessionData] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
+  // A shared session the user is leaving is over for them, so they start a new
+  // one rather than go back to it.
+  const isLeavingLiveSession = useIsLeavingLiveSession();
+
+  const context: StartContext = {
+    user: auth.currentUser,
+    timezone: userData?.timezone?.selected,
+    translate,
+    isStartingNewSession: isLeavingLiveSession || !liveSessionData?.ongoing,
+    // The user's session snapshot is `undefined` until `app/open` delivers it (or
+    // a warm cache hydrates from disk). Creating a session before then would write
+    // onto a never-loaded base: the home "couldn't load" notice flips into a
+    // misleading one-session calendar, and the server snapshot discards the local
+    // session on reconnect. Gate new-session creation until the snapshot resolves.
+    // `{}` (resolved-empty, e.g. a brand-new user) is allowed; only `undefined` is
+    // blocked. This is the snapshot itself, NOT `IS_LOADING_APP`, so an
+    // offline-with-warm-cache user can still log sessions.
+    isSessionDataLoaded: drinkingSessionData !== undefined,
+  };
+
+  return {
+    startLiveDrinkingSession: onStarted => startLive(context, onStarted),
+    createEditDrinkingSession: () => createEdit(context),
+  };
+}
+
+export default useStartSession;
+export type {StartSession};
