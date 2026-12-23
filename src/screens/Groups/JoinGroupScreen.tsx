@@ -45,9 +45,12 @@ type JoinGroupScreenProps =
   | StackScreenProps<PublicScreensParamList, typeof SCREENS.GROUP_JOIN>
   | StackScreenProps<AuthScreensParamList, typeof SCREENS.GROUP_INVITED>;
 
-/** The group's page over the tabs, so that going back doesn't lead here. */
+/**
+ * The group's page over the tab the user came from, so that going back leads
+ * there and not here.
+ */
 function openGroup(groupID: GroupID) {
-  Navigation.resetToHome();
+  Navigation.popToTabs();
   Navigation.navigate(ROUTES.GROUP.getRoute(groupID));
 }
 

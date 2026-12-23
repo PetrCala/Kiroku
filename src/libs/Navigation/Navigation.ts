@@ -183,6 +183,12 @@ function getModalFlowBeneath(): string | undefined {
   return getModalFlowBeneathFromState(navigationRef.getRootState());
 }
 
+/** Close everything over the tabs, and stay on the tab the user is on. */
+function popToTabs() {
+  const rootState = navigationRef.getRootState();
+  navigationRef.dispatch({...StackActions.popToTop(), target: rootState.key});
+}
+
 /** Close everything over the tabs and select Home. */
 function resetToHome() {
   const rootState = navigationRef.getRootState();
@@ -264,6 +270,7 @@ export default {
   isNavigationReady,
   navigate,
   popModalFlow,
+  popToTabs,
   resetToHome,
   setIsNavigationReady,
   setParams,
