@@ -15,7 +15,7 @@ type CountBadgeProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Small pill with a count, used for pending friend requests. */
+/** Small pill with a count, used for pending friend requests and new notifications. */
 function CountBadge({count, style}: CountBadgeProps) {
   const styles = useThemeStyles();
   return (
