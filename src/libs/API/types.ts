@@ -104,6 +104,10 @@ const READ_COMMANDS = {
   GET_IMAGE_UPLOAD_URL: 'GetImageUploadURL',
   GET_SESSION_PHOTOS: 'GetSessionPhotos',
   OPEN_SHARED_SESSION: 'OpenSharedSession',
+  OPEN_GROUP_LIST: 'OpenGroupList',
+  OPEN_GROUP: 'OpenGroup',
+  OPEN_GROUP_MONTHS: 'OpenGroupMonths',
+  OPEN_GROUP_FEED: 'OpenGroupFeed',
 } as const;
 
 type ReadCommand = ValueOf<typeof READ_COMMANDS>;
@@ -123,6 +127,10 @@ type ReadCommandParameters = {
   [READ_COMMANDS.GET_IMAGE_UPLOAD_URL]: Parameters.GetImageUploadURLParams;
   [READ_COMMANDS.GET_SESSION_PHOTOS]: Parameters.GetSessionPhotosParams;
   [READ_COMMANDS.OPEN_SHARED_SESSION]: Parameters.OpenSharedSessionParams;
+  [READ_COMMANDS.OPEN_GROUP_LIST]: EmptyObject;
+  [READ_COMMANDS.OPEN_GROUP]: Parameters.GroupIDParams;
+  [READ_COMMANDS.OPEN_GROUP_MONTHS]: Parameters.GroupIDParams;
+  [READ_COMMANDS.OPEN_GROUP_FEED]: Parameters.OpenGroupFeedParams;
 };
 
 const SIDE_EFFECT_REQUEST_COMMANDS = {
@@ -142,6 +150,25 @@ const SIDE_EFFECT_REQUEST_COMMANDS = {
   INVITE_TO_SHARED_SESSION: 'InviteToSharedSession',
   RESPOND_SHARED_SESSION_INVITE: 'RespondSharedSessionInvite',
   MARK_NOTIFICATIONS_SEEN: 'MarkNotificationsSeen',
+  CREATE_GROUP: 'CreateGroup',
+  UPDATE_GROUP: 'UpdateGroup',
+  DELETE_GROUP: 'DeleteGroup',
+  GET_GROUP_CODE: 'GetGroupCode',
+  RESET_GROUP_CODE: 'ResetGroupCode',
+  INVITE_TO_GROUP: 'InviteToGroup',
+  WITHDRAW_GROUP_INVITE: 'WithdrawGroupInvite',
+  GET_GROUP_INVITE_PREVIEW: 'GetGroupInvitePreview',
+  RESPOND_GROUP_INVITE: 'RespondGroupInvite',
+  GET_GROUP_CODE_PREVIEW: 'GetGroupCodePreview',
+  GET_GROUP_JOIN_PREVIEW: 'GetGroupJoinPreview',
+  JOIN_GROUP: 'JoinGroup',
+  LEAVE_GROUP: 'LeaveGroup',
+  REMOVE_GROUP_MEMBER: 'RemoveGroupMember',
+  SET_GROUP_ROLE: 'SetGroupRole',
+  SET_GROUP_COMPARE: 'SetGroupCompare',
+  ADD_GROUP_SESSION: 'AddGroupSession',
+  GET_GROUP_SESSION_CODE: 'GetGroupSessionCode',
+  REPORT_GROUP: 'ReportGroup',
 } as const;
 
 type SideEffectRequestCommand = ValueOf<typeof SIDE_EFFECT_REQUEST_COMMANDS>;
@@ -163,6 +190,25 @@ type SideEffectRequestCommandParameters = {
   [SIDE_EFFECT_REQUEST_COMMANDS.INVITE_TO_SHARED_SESSION]: Parameters.InviteToSharedSessionParams;
   [SIDE_EFFECT_REQUEST_COMMANDS.RESPOND_SHARED_SESSION_INVITE]: Parameters.RespondSharedSessionInviteParams;
   [SIDE_EFFECT_REQUEST_COMMANDS.MARK_NOTIFICATIONS_SEEN]: Parameters.MarkNotificationsSeenParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.CREATE_GROUP]: Parameters.CreateGroupParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.UPDATE_GROUP]: Parameters.UpdateGroupParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.DELETE_GROUP]: Parameters.GroupIDParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.GET_GROUP_CODE]: Parameters.GroupIDParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.RESET_GROUP_CODE]: Parameters.GroupIDParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.INVITE_TO_GROUP]: Parameters.InviteToGroupParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.WITHDRAW_GROUP_INVITE]: Parameters.GroupPersonParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.GET_GROUP_INVITE_PREVIEW]: Parameters.GroupIDParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.RESPOND_GROUP_INVITE]: Parameters.RespondGroupInviteParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.GET_GROUP_CODE_PREVIEW]: Parameters.GroupCodeParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.GET_GROUP_JOIN_PREVIEW]: Parameters.GroupCodeParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.JOIN_GROUP]: Parameters.GroupCodeParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.LEAVE_GROUP]: Parameters.LeaveGroupParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.REMOVE_GROUP_MEMBER]: Parameters.GroupPersonParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.SET_GROUP_ROLE]: Parameters.SetGroupRoleParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.SET_GROUP_COMPARE]: Parameters.SetGroupCompareParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.ADD_GROUP_SESSION]: Parameters.AddGroupSessionParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.GET_GROUP_SESSION_CODE]: Parameters.GroupSessionCodeParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.REPORT_GROUP]: Parameters.ReportGroupParams;
 };
 
 type ApiRequestCommandParameters = WriteCommandParameters &

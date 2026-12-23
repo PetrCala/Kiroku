@@ -108,6 +108,10 @@ type Preferences = {
    *  means on. Only applies while push_notifications_enabled is on. */
   push_session_invites_enabled?: boolean;
 
+  /** Push notifications for invites to a group. Undefined/true means on. Only
+   *  applies while push_notifications_enabled is on. */
+  push_group_invites_enabled?: boolean;
+
   /** After how many hours of inactivity the server's sweep auto-closes this
    *  user's ongoing sessions. `'never'` is an explicit opt-out; undefined
    *  falls back to the global `config.auto_close_default_hours`. Written by
