@@ -98,22 +98,10 @@ jobs:
         with:
           bundler-cache: true
 
-      - name: Set REACT_NATIVE_DOWNLOADS_DIR
-        run: echo "REACT_NATIVE_DOWNLOADS_DIR=$HOME/.rn-downloads" >> "$GITHUB_ENV"
-
-      - name: Cache Gradle and React Native downloads (Boost, etc.)
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-            ~/.rn-downloads
-          # normalized-package-lock.json is written by setupNode (above); it strips the
-          # version fields npm rewrites on every release bump so the key doesn't miss
-          # on a version-only change.
-          key: ${{ runner.os }}-android-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'normalized-package-lock.json', 'patches/**') }}
-          restore-keys: |
-            ${{ runner.os }}-android-gradle-
+      # The production path builds nothing: it promotes the bundle that staging uploaded.
+      - name: Setup Android build caches
+        if: ${{ !inputs.SHOULD_DEPLOY_PRODUCTION }}
+        uses: ./.github/actions/composite/setupAndroidBuildCache
 
       - name: Decrypt keystore
         run: cd android/app && gpg --quiet --batch --yes --decrypt --passphrase="$LARGE_SECRET_PASSPHRASE" --output kiroku-play-key.keystore kiroku-play-key.keystore.gpg
@@ -142,8 +130,9 @@ jobs:
           max_attempts: 3
           command: bundle exec fastlane android build_beta
           # A killed attempt can leave native intermediates Gradle wrongly considers
-          # up-to-date (truncated prefab .so files); retries must not reuse them
-          on_retry_command: rm -rf node_modules/*/android/build android/app/.cxx
+          # up-to-date (truncated prefab .so files); retries must not reuse them. They also start
+          # without the restored caches: Gradle stops at a damaged entry instead of redoing the work.
+          on_retry_command: rm -rf node_modules/*/android/build android/app/.cxx ~/.ccache ~/.gradle/caches/build-cache-1
         env:
           MYAPP_UPLOAD_STORE_PASSWORD: ${{ secrets.MYAPP_UPLOAD_STORE_PASSWORD }}
           MYAPP_UPLOAD_KEY_PASSWORD: ${{ secrets.MYAPP_UPLOAD_KEY_PASSWORD }}
