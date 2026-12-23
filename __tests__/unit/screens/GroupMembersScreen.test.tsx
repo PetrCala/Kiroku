@@ -249,6 +249,22 @@ describe('the menu on somebody', () => {
     expect(blockUser).toHaveBeenCalledWith(ADAM);
   });
 
+  it('says that blocking also removes them, to somebody who may do that', async () => {
+    const alsoRemoves = /This also removes them from the crew\.$/;
+    openAs(ME);
+    await press(`group-member-menu-${ADAM}`);
+    await choose('Block');
+    expect(screen.getByTestId('confirm-prompt')).not.toHaveTextContent(
+      alsoRemoves,
+    );
+    screen.unmount();
+
+    openAs(KUBA);
+    await press(`group-member-menu-${ADAM}`);
+    await choose('Block');
+    expect(screen.getByTestId('confirm-prompt')).toHaveTextContent(alsoRemoves);
+  });
+
   it('lets an admin remove a member, and nobody else', async () => {
     openAs(ME, buildGroupWithAdmins());
     await press(`group-member-menu-${TERKA}`);
