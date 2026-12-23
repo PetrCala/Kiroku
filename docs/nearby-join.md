@@ -89,6 +89,8 @@ On any other device signed in to the same account the switch is off, with a line
 
 Flipping the switch is what asks for the system's location permission, after the text above has been read. No permission, no switch. Precise location turned off, or the permission taken away later, shows as one line under the switch with a button to the system's settings.
 
+Some browsers don't say after a reload whether location is allowed. Then nothing is sent, nothing is deleted, and the same line has an **Allow location** button that asks again.
+
 Location per drink is a separate setting. Neither one turns on the other.
 
 ### 3.2 While a session runs
@@ -119,10 +121,10 @@ The card has a round "Not now" and **Join**. Join opens a screen that says what 
 | One is in a shared session but may not invite people to it | none            | No match is made. There would be nothing to press.                                                                                  |
 | Both are already in the same one                         | none              | No match is made.                                                                                                                   |
 
-Under the main button: **Not now**, and a quieter **Stop matching with Kuba**, which turns that friend off.
+Under the main button: **Not now**, and a quieter **Stop matching with Kuba**, which turns that friend off. Once the friend's session is over there's nothing to answer, so the button that puts the card away says **Dismiss**.
 
 - A card goes away after an hour, when you answer it, when your own session ends, or when an invite from that friend arrives (the invite takes its place).
-- It doesn't go away because of anything the other person does. If they end their session, the card stays for its hour and its screen says that the session is over. Otherwise somebody could look for you, find you, end their session and leave you none the wiser.
+- It doesn't go away because of anything the other person does. If they end their session, the card stays for its hour and its screen says that the session is over. Otherwise somebody could look for you, find you, end their session and leave you none the wiser. Closing an account is the one exception: it deletes that person's data everywhere, their side of a match included.
 - "Not now" isn't sent to anybody. Neither is not answering.
 - One pair is told once. They hear about each other again only when both have ended the sessions they had.
 - Every match sends its push, and a newer one replaces the older on the phone. Within 30 minutes of the last it comes without a sound on iOS, so a party isn't ten alarms. Android ties the sound to a notification channel, so there it rings each time for now.
@@ -253,7 +255,7 @@ Who could misuse this, and what stops them. The first group is the one that matt
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Stalking by a friend or an ex** | Off by default, friend by friend, both ways. Never automatic for new friends. No map, no distance, no history. Only while your own session runs. Whoever learns that you're near is shown to you, and can't take it back. | A friend you picked can learn that you're out and roughly which part of town, once a night. Night after night, that adds up to a pattern. The answer is the friend's switch. |
 | **A friend you no longer want near you** | Their switch, "Stop matching" on the card, "Hide my data", unfriend and block all end it at once and silently. | They may already have a card. It runs out within the hour, and unfriending or blocking leaves nothing on it to press. |
-| **A partner with your account or your phone** | It's tied to one device (§2.5), so a second device on your account can't turn it on for your phone, add a friend to it or read the notices. Home says that it's on, and for how many friends, during every session. The push names nobody. | Somebody holding your unlocked phone can turn it on there. The line on Home is what gives it away. They can also already read your diary. |
+| **A partner with your account or your phone** | It's tied to one device (§2.5), so a second device on your account can't turn it on for your phone, add a friend to it or read the notices. Home says that it's on, and for how many friends, during every session. The push names nobody. | Somebody holding your unlocked phone can turn it on there. The line on Home is what gives it away. They can also already read your diary. In a browser, the history shows that a match was opened and when, with the friend's id in the address and no name. |
 | **Pressure to turn it on**                                             | Kiroku never shows whether a friend has it on, never suggests asking them, and never says why there's no match.                                                                                                                                             | Pressure outside the app.                                                                                                                                                |
 | **Reading a place out of the notice** | It says "might be nearby" and nothing else. Same words at 50 m and at 2 km. Once until both sessions are over, so no string of notices to follow. The card ends on its own clock, not when you leave. | "Near me, in the last half hour" is what the feature is. A friend at home learns you're in their part of town. |
 | **Faking a location to search for someone** | A budget of moves and jumps (§5.2), one notice until both sessions are over, and the person searched for is always notified. A fix that Android marks as fake isn't sent; the budget is the real protection, because that check is easy to get around. | A picked friend with a changed app can try up to about 45 km² in a night, and a hit after a careful approach narrows you down to a strip of about 800 m by 2.5 km. It costs them a notice with their name on your phone. |
@@ -299,7 +301,7 @@ Everything uses what's there: `SessionInvitesCard` for the card, the join screen
 | Card, second line | Start a shared session? | Spojit relace? |
 | Push | A friend might be nearby / You both have a session running. Open Kiroku to see who. | Někdo z přátel je možná poblízku / Oběma vám běží relace. Kdo to je, uvidíte v Kiroku. |
 | Asked | Tomas / Would like to join | Tomas / Chce se přidat |
-| Buttons | Join · Open · Invite Kuba · Ask to join · Let Tomas in · Not now · Stop matching with Kuba | Připojit se · Otevřít · Pozvat · Požádat o připojení · Pustit dál · Teď ne · Přestat upozorňovat |
+| Buttons | Join · Open · Invite Kuba · Ask to join · Let Tomas in · Not now · Dismiss · Stop matching with Kuba | Připojit se · Otevřít · Pozvat · Požádat o připojení · Pustit dál · Teď ne · Zavřít · Přestat upozorňovat |
 | Home line | Nearby friends is on · 4 friends · Turn off | Přátelé poblíž: zapnuto · 4 přátelé · Vypnout |
 
 The final wording goes through the glossary and copy rules in `contributingGuides/COPY_VOICE.md`. Czech avoids verbs and cases that need a person's gender or an inflected name where it can.
