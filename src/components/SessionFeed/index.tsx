@@ -14,24 +14,22 @@ import type {
   StyleProp,
   ViewStyle,
 } from 'react-native';
-import {ActivityIndicator, View} from 'react-native';
+import {View} from 'react-native';
 import {useUserData} from '@components/OnyxProvider';
-import {PressableWithFeedback} from '@components/Pressable';
-import Text from '@components/Text';
 import useAppFocusEvent from '@hooks/useAppFocusEvent';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
-import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
 import useNewFeedItems from '@hooks/useNewFeedItems';
 import useSessionFeed from '@hooks/useSessionFeed';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import CONST from '@src/CONST';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import {getFeedCardType, getFeedItemKey} from './feedList';
 import NewSessionsButton from './NewSessionsButton';
 import openFeedSession from './openFeedSession';
 import SessionFeedCard from './SessionFeedCard';
+import SessionFeedFooter from './SessionFeedFooter';
 import SessionFeedMenu from './SessionFeedMenu';
 
 /**
@@ -97,8 +95,6 @@ function SessionFeed({
   newButtonBottom,
 }: SessionFeedProps) {
   const styles = useThemeStyles();
-  const theme = useTheme();
-  const {translate} = useLocalize();
   const isFocused = useIsFocused();
   const userDataList = useUserData();
   const ownPreferences = useCurrentUserPreferences();
@@ -231,52 +227,14 @@ function SessionFeed({
     [markSeen],
   );
 
-  const renderFooter = () => {
-    if (!hasCards) {
-      return null;
-    }
-    if (isLoadingMore) {
-      return (
-        <View style={[styles.alignItemsCenter, styles.p3]}>
-          <ActivityIndicator
-            size="small"
-            color={theme.spinner}
-            testID="session-feed-loading"
-          />
-        </View>
-      );
-    }
-    if (hasMore) {
-      return null;
-    }
-    return (
-      <View style={styles.sessionFeedEnd} testID="session-feed-end">
-        <Text style={[styles.mutedTextLabel, styles.textAlignCenter]}>
-          {translate('homeScreen.feed.end')}
-        </Text>
-        <PressableWithFeedback
-          accessibilityLabel={translate('homeScreen.feed.backToTop')}
-          accessibilityRole={CONST.ROLE.BUTTON}
-          style={styles.sessionFeedBackToTop}
-          onPress={() =>
-            listRef.current?.scrollToOffset({offset: 0, animated: true})
-          }>
-          <Text style={[styles.textLabel, styles.textStrong]}>
-            {translate('homeScreen.feed.backToTop')}
-          </Text>
-        </PressableWithFeedback>
-      </View>
-    );
-  };
-
   return (
     <>
       <FlashList
         ref={listRef}
         data={isReady ? items : undefined}
         renderItem={renderItem}
-        keyExtractor={keyExtractor}
-        getItemType={getItemType}
+        keyExtractor={getFeedItemKey}
+        getItemType={getFeedCardType}
         ListHeaderComponent={
           <View>
             {header}
@@ -289,7 +247,17 @@ function SessionFeed({
             )}
           </View>
         }
-        ListFooterComponent={renderFooter()}
+        ListFooterComponent={
+          hasCards ? (
+            <SessionFeedFooter
+              isLoadingMore={isLoadingMore}
+              hasMore={hasMore}
+              onBackToTop={() =>
+                listRef.current?.scrollToOffset({offset: 0, animated: true})
+              }
+            />
+          ) : null
+        }
         onEndReached={isReady ? loadMore : undefined}
         onEndReachedThreshold={END_REACHED_THRESHOLD}
         onViewableItemsChanged={onViewableItemsChanged}
@@ -330,15 +298,6 @@ function SessionFeed({
       )}
     </>
   );
-}
-
-function keyExtractor({ownerID, sessionId}: SessionFeedItem): string {
-  return `${ownerID}_${sessionId}`;
-}
-
-/** Cards with a photo are twice as tall, so the two are recycled apart. */
-function getItemType({session}: SessionFeedItem): string {
-  return session.photos ? 'photo' : 'plain';
 }
 
 SessionFeed.displayName = 'SessionFeed';
