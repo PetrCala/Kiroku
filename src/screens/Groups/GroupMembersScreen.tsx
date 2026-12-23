@@ -1,28 +1,31 @@
+import type {StackScreenProps} from '@react-navigation/stack';
 import React from 'react';
-import HeaderWithBackButton from '@components/HeaderWithBackButton';
-import ScreenWrapper from '@components/ScreenWrapper';
-import useGroupsEnabled from '@hooks/useGroupsEnabled';
+import GroupMemberList from '@components/Groups/GroupMemberList';
+import GroupMembersSkeleton from '@components/Groups/GroupMembersSkeleton';
+import GroupScreenLayout from '@components/Groups/GroupScreenLayout';
 import useLocalize from '@hooks/useLocalize';
-import Navigation from '@libs/Navigation/Navigation';
-import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
+import type {GroupNavigatorParamList} from '@libs/Navigation/types';
+import type SCREENS from '@src/SCREENS';
 
-/**
- * The people in a group and the pending invites (docs/groups.md, 4.6).
- * TODO: only the header is here. The body is the next piece of the feature.
- */
-function GroupMembersScreen() {
+type GroupMembersScreenProps = StackScreenProps<
+  GroupNavigatorParamList,
+  typeof SCREENS.GROUP.MEMBERS
+>;
+
+/** The people in a group and the pending invites (docs/groups.md, 4.6). */
+function GroupMembersScreen({route}: GroupMembersScreenProps) {
+  const {groupID} = route.params;
   const {translate} = useLocalize();
-  const isEnabled = useGroupsEnabled();
-  if (!isEnabled) {
-    return <NotFoundScreen />;
-  }
   return (
-    <ScreenWrapper testID={GroupMembersScreen.displayName}>
-      <HeaderWithBackButton
-        title={translate('groups.members.title')}
-        onBackButtonPress={() => Navigation.goBack()}
-      />
-    </ScreenWrapper>
+    <GroupScreenLayout
+      testID={GroupMembersScreen.displayName}
+      groupID={groupID}
+      title={translate('groups.members.title')}
+      loading={<GroupMembersSkeleton />}>
+      {({group, userID}) => (
+        <GroupMemberList groupID={groupID} group={group} myID={userID} />
+      )}
+    </GroupScreenLayout>
   );
 }
 
