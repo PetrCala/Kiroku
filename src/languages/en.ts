@@ -1501,6 +1501,34 @@ export default {
       declineFailed: "Couldn't decline the invite. Try again.",
     },
   },
+  // The bell on Home and the list behind it (docs/notifications.md).
+  notificationCenter: {
+    title: 'Notifications',
+    // The bell, for screen readers.
+    bellA11y: ({count}: EntryCountParams) =>
+      count > 0 ? `Notifications, ${count} new` : 'Notifications',
+    waiting: ({count}: EntryCountParams) => `Waiting for you · ${count}`,
+    new: ({count}: EntryCountParams) => `New · ${count}`,
+    earlier: 'Earlier',
+    accept: 'Accept',
+    acceptFriendRequestA11y: 'Accept the friend request',
+    declineFriendRequestA11y: 'Decline the friend request',
+    // The second line of a row. The first is who it's from.
+    text: {
+      friendRequestReceived: 'Wants to be friends',
+      friendRequestAccepted: 'Accepted your friend request',
+      friendViaInviteLink: 'Became your friend through your invite link',
+      sessionInvite: ({sessionName}: SessionNameParams) =>
+        `Invited you to ${sessionName}`,
+      sessionAutoClosed: ({sessionName}: SessionNameParams) =>
+        `Your session ${sessionName} was still open, so we closed it.`,
+    },
+    empty: {
+      title: 'Nothing here yet',
+      message:
+        'Friend requests, session invites and news from Kiroku will show up here.',
+    },
+  },
   homeScreen: {
     welcomeToKiroku: 'Welcome to Kiroku!',
     startNewSessionByClickingPlus:

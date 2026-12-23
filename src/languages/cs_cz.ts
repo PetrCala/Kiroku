@@ -1529,6 +1529,34 @@ export default {
       declineFailed: 'Pozvánku se nepodařilo odmítnout. Zkuste to znovu.',
     },
   },
+  // The bell on Home and the list behind it (docs/notifications.md).
+  notificationCenter: {
+    title: 'Oznámení',
+    // The bell, for screen readers.
+    bellA11y: ({count}: EntryCountParams) =>
+      count > 0 ? `Oznámení, nové: ${count}` : 'Oznámení',
+    waiting: ({count}: EntryCountParams) => `Čeká na vás · ${count}`,
+    new: ({count}: EntryCountParams) => `Nové · ${count}`,
+    earlier: 'Dříve',
+    accept: 'Přijmout',
+    acceptFriendRequestA11y: 'Přijmout žádost o přátelství',
+    declineFriendRequestA11y: 'Odmítnout žádost o přátelství',
+    // The second line of a row. The first is who it's from.
+    text: {
+      friendRequestReceived: 'Chce se s vámi přátelit',
+      friendRequestAccepted: 'Žádost o přátelství přijata',
+      friendViaInviteLink: 'Jste přátelé díky vašemu zvacímu odkazu',
+      sessionInvite: ({sessionName}: SessionNameParams) =>
+        `Zve vás do relace ${sessionName}`,
+      sessionAutoClosed: ({sessionName}: SessionNameParams) =>
+        `Vaše relace ${sessionName} zůstala otevřená, tak jsme ji ukončili.`,
+    },
+    empty: {
+      title: 'Zatím tu nic není',
+      message:
+        'Objeví se tu žádosti o přátelství, pozvánky do relací a novinky z Kiroku.',
+    },
+  },
   homeScreen: {
     welcomeToKiroku: 'Vítejte v Kiroku!',
     startNewSessionByClickingPlus:

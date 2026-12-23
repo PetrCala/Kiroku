@@ -191,6 +191,20 @@ const ONYXKEYS = {
    */
   SESSION_FEED_SEEN: 'sessionFeedSeen',
 
+  /**
+   * The user's notification list as far as it was loaded last, and when the
+   * server last heard it was opened (docs/notifications.md, 4). Replaced by app
+   * open and by the first page, merged into by the rest.
+   */
+  NOTIFICATIONS: 'notifications',
+
+  /**
+   * When the list was last opened on this device, per signed-in user. Ahead of
+   * `NOTIFICATIONS.seen_at` until the server has heard, and the later of the two
+   * counts, so an app open answered from before that can't bring the number back.
+   */
+  NOTIFICATIONS_SEEN_AT: 'notificationsSeenAt',
+
   /** Is the app loading? */
   IS_LOADING_APP: 'isLoadingApp',
 
@@ -422,6 +436,8 @@ type OnyxValuesMapping = {
   [ONYXKEYS.SESSIONS_STORED_UPDATE_RANGES]: Record<string, number>;
   [ONYXKEYS.SESSION_FEED]: OnyxTypes.SessionFeedData;
   [ONYXKEYS.SESSION_FEED_SEEN]: OnyxTypes.SessionFeedSeen;
+  [ONYXKEYS.NOTIFICATIONS]: OnyxTypes.NotificationsData;
+  [ONYXKEYS.NOTIFICATIONS_SEEN_AT]: OnyxTypes.NotificationsSeenAt;
   [ONYXKEYS.APP_LOADING_TEXT]: string;
   [ONYXKEYS.IS_LOADING_APP]: boolean;
   [ONYXKEYS.USER_DATA_HYDRATED]: boolean;

@@ -129,6 +129,10 @@ const CONST = {
     // Changes nothing. An experiment on it shows whether the split, the
     // counting and the readout agree (docs/experiments.md §7).
     AA_CHECK: false,
+    // The notification center (docs/notifications.md): the bell on Home with
+    // its number, and the list behind it. Off in every build, internal ones
+    // included, until kiroku-api's notification routes are on production.
+    NOTIFICATION_BELL: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be
   // swapped at any moment belongs here, so never one that decides how data is
@@ -148,6 +152,21 @@ const CONST = {
     SESSION_OPS: true,
     SESSIONS_V2_SCHEMA: true,
     SESSION_FEED: true,
+  },
+  // The notification center (docs/notifications.md).
+  NOTIFICATIONS: {
+    // What a notification is about. All but `announcement` mirror kiroku-api
+    // `lib/notifications/registry.ts`. How each one looks and where it leads
+    // is in `src/libs/NotificationCenter/definitions.ts`.
+    TYPE: {
+      FRIEND_REQUEST_RECEIVED: 'friend_request_received',
+      FRIEND_REQUEST_ACCEPTED: 'friend_request_accepted',
+      FRIEND_VIA_INVITE_LINK: 'friend_via_invite_link',
+      SESSION_INVITE: 'session_invite',
+      SESSION_AUTO_CLOSED: 'session_auto_closed',
+      ANNOUNCEMENT: 'announcement',
+    },
+    PAGE_SIZE: 20,
   },
   // Session op types (Sessions v2 RFC §5.1). Mirrors kiroku-api
   // `lib/sessions/ops.ts`, which rejects anything else.
