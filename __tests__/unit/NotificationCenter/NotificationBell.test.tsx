@@ -1,10 +1,12 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
-/* eslint-disable rulesdir/prefer-actions-set-data -- the test stands in for the server, it is not a view */
+/* eslint-disable rulesdir/no-api-in-views, rulesdir/prefer-actions-set-data -- the test stands in for the server, it is not a view */
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import type {ReactNode} from 'react';
 import Onyx from 'react-native-onyx';
 import NotificationBell from '@components/NotificationCenter/NotificationBell';
+import * as API from '@libs/API';
+import {SIDE_EFFECT_REQUEST_COMMANDS} from '@libs/API/types';
 import Navigation from '@libs/Navigation/Navigation';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -181,6 +183,18 @@ it('follows what arrives and what is seen, here or on another device', async () 
   await settle();
   expect(label()).toBe('Notifications');
   expect(screen.queryByTestId('notification-bell-count')).toBeNull();
+});
+
+it('tells the server once what it missed, when the app opens', async () => {
+  // Seen on this device, and the call never made it.
+  await Onyx.set(ONYXKEYS.NOTIFICATIONS_SEEN_AT, {me: 1001});
+  await show(2);
+  expect(label()).toBe('Notifications');
+  await act(() => Onyx.merge(ONYXKEYS.NOTIFICATIONS, {items: items(3)}));
+  await settle();
+  expect(jest.mocked(API.makeRequestWithSideEffects).mock.calls).toEqual([
+    [SIDE_EFFECT_REQUEST_COMMANDS.MARK_NOTIFICATIONS_SEEN, {seenAt: 1001}],
+  ]);
 });
 
 it('opens the list', async () => {

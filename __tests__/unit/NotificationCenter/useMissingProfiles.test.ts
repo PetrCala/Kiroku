@@ -44,6 +44,9 @@ async function render(initialProps: string[]) {
   };
 }
 
+type Result = {current: ReturnType<typeof useMissingProfiles>};
+const pending = (result: Result) => [...result.current.pendingIDs];
+
 beforeEach(() => {
   mockUserData = {};
   mockIsOffline = false;
@@ -61,21 +64,22 @@ it('asks for nothing when everybody is here', async () => {
   mockUserData = known('ann');
   const {result} = await render(['ann']);
   expect(mockedFetch).not.toHaveBeenCalled();
-  expect(result.current.isFetching).toBe(false);
+  expect(pending(result)).toEqual([]);
 });
 
-it('is fetching until the answer came, with a profile or without', async () => {
+it('waits for somebody until the answer came, with a profile or without', async () => {
   let answer: () => void = () => {};
   mockedFetch.mockReturnValueOnce(
     new Promise<void>(resolve => {
       answer = resolve;
     }) as never,
   );
-  const {result} = await render(['bob']);
-  expect(result.current.isFetching).toBe(true);
+  mockUserData = known('ann');
+  const {result} = await render(['ann', 'bob', DELETED_ACCOUNT_UID]);
+  expect(pending(result)).toEqual(['bob']);
   await act(async () => answer());
   // The account is gone: no profile, and no further asking either.
-  expect(result.current.isFetching).toBe(false);
+  expect(pending(result)).toEqual([]);
   expect(mockedFetch).toHaveBeenCalledTimes(1);
 });
 
@@ -88,17 +92,22 @@ it('asks only for who is new in a longer list', async () => {
 it('stops waiting when the request fails, and asks again on retry', async () => {
   mockedFetch.mockRejectedValueOnce(new Error('No'));
   const {result} = await render(['bob']);
-  expect(result.current.isFetching).toBe(false);
+  expect(pending(result)).toEqual([]);
+  mockedFetch.mockReturnValueOnce(new Promise(() => {}));
   await act(async () => result.current.retry());
   expect(mockedFetch.mock.calls).toEqual([[['bob']], [['bob']]]);
+  // The row is on the screen by now, and doesn't turn back into a placeholder.
+  expect(pending(result)).toEqual([]);
 });
 
-it('waits while offline and asks on reconnect', async () => {
+it('waits for nobody while offline, and asks on reconnect', async () => {
   mockIsOffline = true;
   const {result, update} = await render(['bob']);
   expect(mockedFetch).not.toHaveBeenCalled();
-  expect(result.current.isFetching).toBe(false);
+  expect(pending(result)).toEqual([]);
   mockIsOffline = false;
+  mockedFetch.mockReturnValueOnce(new Promise(() => {}));
   await update(['bob']);
   expect(mockedFetch.mock.calls).toEqual([[['bob']]]);
+  expect(pending(result)).toEqual([]);
 });

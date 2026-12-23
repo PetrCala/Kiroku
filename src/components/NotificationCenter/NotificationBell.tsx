@@ -8,6 +8,7 @@ import useIsOnScreen from '@hooks/useIsOnScreen';
 import useLocalize from '@hooks/useLocalize';
 import useNotificationList from '@hooks/useNotificationList';
 import useNow from '@hooks/useNow';
+import useSeenCatchUp from '@hooks/useSeenCatchUp';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
@@ -29,7 +30,8 @@ function NotificationBell() {
   const {translate} = useLocalize();
   const isOnScreen = useIsOnScreen();
   const now = useNow(isOnScreen);
-  const {list, seenAt} = useNotificationList(now);
+  const {data, isLoaded, list, seenAt} = useNotificationList(now);
+  useSeenCatchUp({data, isLoaded, seenAt});
   const count = countNew(list, seenAt);
 
   return (

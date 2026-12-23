@@ -3,22 +3,26 @@
  */
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 /* eslint-disable rulesdir/no-api-in-views, rulesdir/prefer-actions-set-data -- this test mocks the API and Onyx modules the action under test calls */
+import Onyx from 'react-native-onyx';
 import * as API from '@libs/API';
 import {getKirokuRoute} from '@libs/API/kirokuRoutes';
-import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
+import {READ_COMMANDS, SIDE_EFFECT_REQUEST_COMMANDS} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
 import {
   markNotificationsSeen,
   openNotifications,
+  reportNotificationsSeen,
 } from '@userActions/NotificationCenter';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type Request from '@src/types/onyx/Request';
+
+let mockIsOffline = false;
 
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
   default: {
     connect: jest.fn(),
     connectWithoutView: jest.fn(),
+    merge: jest.fn(),
     METHOD: {MERGE: 'merge', SET: 'set'},
   },
 }));
@@ -28,21 +32,28 @@ jest.mock('@libs/API', () => ({
   write: jest.fn(),
 }));
 
+jest.mock('@libs/Network/NetworkStore', () => ({
+  isOffline: () => mockIsOffline,
+}));
+
 const mockedRequest = jest.mocked(API.makeRequestWithSideEffects);
-const mockedWrite = jest.mocked(API.write);
+const sent = () => mockedRequest.mock.calls.map(call => call.slice(0, 2));
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockIsOffline = false;
+  mockedRequest.mockReset();
+  mockedRequest.mockResolvedValue({jsonCode: 200, onyxData: []});
 });
 
+// What becomes of an older page is in `unit/NotificationCenter/seenQueue`, on a
+// real store.
 describe('openNotifications', () => {
   it('reads the newest page, and older ones by the cursor it was given', async () => {
-    mockedRequest.mockResolvedValue({jsonCode: 200, onyxData: []});
+    await expect(openNotifications()).resolves.toBe('done');
+    await openNotifications('opaque==');
 
-    await expect(openNotifications()).resolves.toBe(true);
-    await expect(openNotifications('opaque==')).resolves.toBe(true);
-
-    expect(mockedRequest.mock.calls.map(call => call.slice(0, 2))).toEqual([
+    expect(sent()).toEqual([
       [READ_COMMANDS.OPEN_NOTIFICATIONS, {limit: 20, before: undefined}],
       [READ_COMMANDS.OPEN_NOTIFICATIONS, {limit: 20, before: 'opaque=='}],
     ]);
@@ -52,50 +63,45 @@ describe('openNotifications', () => {
     mockedRequest.mockRejectedValueOnce(
       new HttpsError({message: 'Not Found', status: '404'}),
     );
-    await expect(openNotifications()).resolves.toBe(true);
+    await expect(openNotifications()).resolves.toBe('done');
   });
 
   it('tells when there was no answer', async () => {
     mockedRequest.mockResolvedValueOnce(undefined);
-    await expect(openNotifications()).resolves.toBe(false);
+    await expect(openNotifications()).resolves.toBe('failed');
     mockedRequest.mockRejectedValueOnce(
       new HttpsError({message: 'Interrupted', status: '500'}),
     );
-    await expect(openNotifications()).resolves.toBe(false);
+    await expect(openNotifications()).resolves.toBe('failed');
     mockedRequest.mockRejectedValueOnce(new Error('Failed to fetch'));
-    await expect(openNotifications()).resolves.toBe(false);
+    await expect(openNotifications()).resolves.toBe('failed');
   });
 });
 
-describe('markNotificationsSeen', () => {
-  it('clears the bell on the device at once, for this user only', () => {
-    markNotificationsSeen('user-1', 500);
-
-    expect(mockedWrite).toHaveBeenCalledTimes(1);
-    const [command, parameters, onyxData] = mockedWrite.mock.calls[0];
-    expect(command).toBe(WRITE_COMMANDS.MARK_NOTIFICATIONS_SEEN);
-    expect(parameters).toEqual({seenAt: 500});
-    expect(onyxData).toEqual({
-      optimisticData: [
-        {
-          onyxMethod: 'merge',
-          key: ONYXKEYS.NOTIFICATIONS_SEEN_AT,
-          value: {'user-1': 500},
-        },
-      ],
-    });
+describe('what was seen', () => {
+  beforeEach(async () => {
+    // A page that came clears the 404 above.
+    await openNotifications();
+    mockedRequest.mockClear();
   });
 
-  it('takes the place of an earlier one still in the queue', () => {
+  it('is kept on the device at once, for this user only, and sent', () => {
     markNotificationsSeen('user-1', 500);
-    const resolver = mockedWrite.mock.calls[0][3];
-    const seen: Request = {command: WRITE_COMMANDS.MARK_NOTIFICATIONS_SEEN};
-    const other: Request = {command: WRITE_COMMANDS.ACCEPT_FRIEND_REQUEST};
-    const resolve = (queue: Request[]) =>
-      resolver?.checkAndFixConflictingRequest?.(queue, seen).conflictAction;
+    expect(Onyx.merge).toHaveBeenCalledWith(ONYXKEYS.NOTIFICATIONS_SEEN_AT, {
+      'user-1': 500,
+    });
+    expect(sent()).toEqual([
+      [SIDE_EFFECT_REQUEST_COMMANDS.MARK_NOTIFICATIONS_SEEN, {seenAt: 500}],
+    ]);
+    expect(API.write).not.toHaveBeenCalled();
+  });
 
-    expect(resolve([other, seen])).toMatchObject({type: 'replace', index: 1});
-    expect(resolve([other])).toMatchObject({type: 'push'});
+  it('is only kept while offline', async () => {
+    mockIsOffline = true;
+    markNotificationsSeen('user-1', 600);
+    await reportNotificationsSeen(600);
+    expect(Onyx.merge).toHaveBeenCalledTimes(1);
+    expect(sent()).toEqual([]);
   });
 });
 
@@ -114,7 +120,9 @@ describe('the routes', () => {
   });
 
   it('posts what was seen', () => {
-    const route = getKirokuRoute(WRITE_COMMANDS.MARK_NOTIFICATIONS_SEEN);
+    const route = getKirokuRoute(
+      SIDE_EFFECT_REQUEST_COMMANDS.MARK_NOTIFICATIONS_SEEN,
+    );
     expect(route?.method).toBe('post');
     expect(route?.path).toBe('/v1/notifications/seen');
   });

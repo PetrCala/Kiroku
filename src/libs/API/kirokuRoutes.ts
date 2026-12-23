@@ -244,8 +244,8 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
       `/v1/notifications/devices/${encodeURIComponent(String(data.deviceID))}`,
   },
   // The notification list was opened. The server keeps the later of the stored
-  // time and this one, so a replay or an older request can't move it back.
-  [WRITE_COMMANDS.MARK_NOTIFICATIONS_SEEN]: {
+  // time and this one, so an older request can't move it back.
+  [SIDE_EFFECT_REQUEST_COMMANDS.MARK_NOTIFICATIONS_SEEN]: {
     method: 'post',
     path: '/v1/notifications/seen',
   },
