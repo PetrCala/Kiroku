@@ -1,21 +1,16 @@
 import React, {useEffect, useState} from 'react';
-import {View} from 'react-native';
-import Animated, {FadeInUp, FadeOutUp} from 'react-native-reanimated';
-import {PressableWithFeedback} from '@components/Pressable';
-import Text from '@components/Text';
-import useSafeAreaInsets from '@hooks/useSafeAreaInsets';
-import useStyleUtils from '@hooks/useStyleUtils';
-import useThemeStyles from '@hooks/useThemeStyles';
+import {isNearbyNotification} from '@libs/Nearby/notifications';
 import PushNotification from '@libs/Notification/PushNotification';
 import type {PushNotificationMessage} from '@libs/Notification/PushNotification/types';
+import * as Nearby from '@userActions/Nearby';
 import * as PushNotificationActions from '@userActions/PushNotification';
-import CONST from '@src/CONST';
+import ForegroundBanner from './ForegroundBanner';
 
-/** How long a foreground banner stays up before hiding itself. */
-const BANNER_DURATION_MS = 5000;
-
-/** Gap between the banner and the top safe-area edge. */
-const BANNER_TOP_OFFSET = 8;
+/** A push on screen, numbered so that the same text twice is two banners. */
+type ShownMessage = {
+  message: PushNotificationMessage;
+  number: number;
+};
 
 /**
  * In-app banner for pushes that arrive while the app is open. The system
@@ -24,60 +19,38 @@ const BANNER_TOP_OFFSET = 8;
  * seconds. A newer push replaces the one on screen.
  */
 function PushNotificationBanner() {
-  const styles = useThemeStyles();
-  const StyleUtils = useStyleUtils();
-  const insets = useSafeAreaInsets();
-  const [message, setMessage] = useState<PushNotificationMessage | null>(null);
+  const [shown, setShown] = useState<ShownMessage | null>(null);
 
-  useEffect(() => PushNotification.onForegroundMessage(setMessage), []);
+  useEffect(
+    () =>
+      PushNotification.onForegroundMessage(message => {
+        // This push names nobody, and `NearbyBanner` can. Showing both would
+        // say it twice. It still tells the app to look, should the live update
+        // not have come through.
+        if (isNearbyNotification(message.type)) {
+          Nearby.readNearbyMatches();
+          return;
+        }
+        setShown(current => ({message, number: (current?.number ?? 0) + 1}));
+      }),
+    [],
+  );
 
-  useEffect(() => {
-    if (!message) {
-      return undefined;
-    }
-    const timer = setTimeout(() => setMessage(null), BANNER_DURATION_MS);
-    return () => clearTimeout(timer);
-  }, [message]);
-
-  if (!message || (!message.title && !message.body)) {
+  if (!shown || (!shown.message.title && !shown.message.body)) {
     return null;
   }
 
-  const onPress = () => {
-    setMessage(null);
-    PushNotificationActions.openNotification(message);
-  };
-
   return (
-    <Animated.View
-      entering={FadeInUp}
-      exiting={FadeOutUp}
-      pointerEvents="box-none"
-      style={[
-        styles.pushNotificationBannerContainer,
-        StyleUtils.getTop(insets.top + BANNER_TOP_OFFSET),
-      ]}>
-      <PressableWithFeedback
-        onPress={onPress}
-        role={CONST.ROLE.BUTTON}
-        accessibilityLabel={[message.title, message.body]
-          .filter(Boolean)
-          .join('. ')}
-        style={styles.pushNotificationBanner}>
-        <View>
-          {!!message.title && (
-            <Text style={[styles.textNormal, styles.textStrong]}>
-              {message.title}
-            </Text>
-          )}
-          {!!message.body && (
-            <Text style={[styles.textNormal, styles.mt1]} numberOfLines={3}>
-              {message.body}
-            </Text>
-          )}
-        </View>
-      </PressableWithFeedback>
-    </Animated.View>
+    <ForegroundBanner
+      key={shown.number}
+      title={shown.message.title}
+      body={shown.message.body}
+      onPress={() => {
+        setShown(null);
+        PushNotificationActions.openNotification(shown.message);
+      }}
+      onHide={() => setShown(null)}
+    />
   );
 }
 

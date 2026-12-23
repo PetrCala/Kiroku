@@ -667,6 +667,11 @@ export default {
       permissionBlocked:
         "Couldn't get your location. Allow location access for this site in your browser, then try again.",
     },
+    nearbyFriends: {
+      description: 'Find out when a friend might be close by.',
+      on: 'On',
+      off: 'Off',
+    },
     clearLocationHistory: {
       label: 'Clear location history',
       description: 'Delete all saved locations. Your sessions and drinks stay.',
@@ -714,6 +719,11 @@ export default {
     sessionInvites: {
       label: 'Session invites',
       description: 'When a friend invites you to a session.',
+    },
+    friendNearby: {
+      label: 'Nearby friends',
+      description:
+        "When a friend might be nearby while you both have a session running. It doesn't say who.",
     },
     groupInvites: {
       label: `${GROUP_NOUN.One} invites`,
@@ -1568,6 +1578,107 @@ export default {
       showInvites: 'Show invites',
       hideInvites: 'Hide invites',
       declineFailed: "Couldn't decline the invite. Try again.",
+    },
+  },
+  // Nearby friends (docs/nearby-join.md). Never says that anybody is drinking,
+  // and never where anybody is.
+  nearbyFriends: {
+    title: 'Nearby friends',
+    settings: {
+      intro:
+        'When you and a friend both have a session running in the same part of town, Kiroku tells you both. Then either of you can start a shared session.',
+      switchDescription: 'Uses your location, on this device only.',
+      onOtherDevice:
+        "It's on on another device. Turning it on here moves it to this one.",
+      permissionOff:
+        "Kiroku can't use your location, so nobody can match with you.",
+      preciseOff:
+        'Kiroku only gets your approximate location, so nobody can match with you. Turn on precise location in the settings.',
+      openSettings: 'Open settings',
+      allowInBrowser:
+        "Kiroku can't use your location. Allow it for this site in your browser, then try again.",
+      friends: 'Friends',
+      friendsDescription:
+        "Pick who you want to match with. They have to pick you too. We won't tell them.",
+      friendsOff: 'Turn on nearby friends to pick who you want to match with.',
+      noFriends: 'Your friends will show up here once you add some.',
+      turnOnForAll: 'Turn on for all',
+      friendSwitchA11y: ({displayName}: InviteDisplayNameParams) =>
+        `Match with ${displayName}`,
+      howItWorks: 'How it works',
+      howItWorksRunning:
+        'It works only while your session is running and Kiroku is open.',
+      howItWorksBoth: 'You and your friend both have to pick each other.',
+      howItWorksSquare:
+        'Your phone sends a square of the map about 800\u00A0m wide, never your exact spot.',
+      howItWorksDeleted: 'The square is deleted when your session ends.',
+      howItWorksSilent:
+        "Friends never see where you are, and they aren't told when you turn this off.",
+      saveFailed: "Couldn't save the change. Try again.",
+    },
+    // Under the live session on Home, while squares are being sent.
+    homeLine: {
+      status: ({count}: EntryCountParams) =>
+        `Nearby friends is on · ${count} ${Str.pluralize('friend', 'friends', count)}`,
+      turnOff: 'Turn off',
+      turnOffA11y: 'Turn off nearby friends',
+    },
+    // A match, on Home, in the banner and in the list behind the bell.
+    match: {
+      title: ({displayName}: InviteDisplayNameParams) =>
+        `${displayName} might be nearby`,
+      titleGeneric: 'A friend might be nearby',
+      askedTitle: ({displayName}: InviteDisplayNameParams) =>
+        `${displayName} would like to join`,
+      askedTitleGeneric: 'A friend would like to join',
+      count: ({count}: EntryCountParams) =>
+        `${count} ${Str.pluralize('friend', 'friends', count)} might be nearby`,
+      startShared: 'Start a shared session?',
+      inviteToShared: 'Send them an invite?',
+      askToJoin: 'Join their session?',
+      letIn: 'Let them in?',
+      ended: 'Their session is over',
+      someone: 'A friend',
+      join: 'Join',
+      // In place of Join where there's nothing for the user to join.
+      open: 'Open',
+      notNow: 'Not now',
+      showAll: 'Show friends',
+      hideAll: 'Hide friends',
+      dismissFailed: "Couldn't put this away. Try again.",
+      listText: 'Might be nearby',
+      listTextAsked: 'Would like to join your session',
+    },
+    screen: {
+      invite: ({displayName}: InviteDisplayNameParams) =>
+        `Invite ${displayName}`,
+      inviteGeneric: 'Invite',
+      ask: 'Ask to join',
+      letIn: ({displayName}: InviteDisplayNameParams) =>
+        `Let ${displayName} in`,
+      letInGeneric: 'Let them in',
+      stopMatching: ({displayName}: InviteDisplayNameParams) =>
+        `Stop matching with ${displayName}`,
+      stopMatchingGeneric: 'Stop matching with this friend',
+      done: 'Done',
+      inviteBody:
+        "You both have a session running. If your friend accepts the invite, you'll be in one session and see each other's drinks.",
+      askBody:
+        "Your friend is in a shared session. If they let you in, you'll get an invite. Everyone in a shared session sees each other's drinks.",
+      letInBody:
+        "Your friend gets an invite to your session. Once they join, you'll see each other's drinks.",
+      endedBody: "Their session is over, so there's nothing to join.",
+      sent: "Invite sent. You'll be in one session once your friend accepts.",
+      asked: "You asked to join. If they let you in, you'll get an invite.",
+      goneTitle: 'This notice is gone',
+      gone: 'These notices go away after an hour, or when your session ends.',
+      cannotInvite: "You can't invite this friend to your session.",
+      failed: "That didn't work. Try again.",
+    },
+    menu: {
+      turnOn: 'Match when nearby',
+      turnOff: 'Stop matching when nearby',
+      failed: "Couldn't turn on matching with this friend. Try again.",
     },
   },
   // The bell on Home and the list behind it (docs/notifications.md).

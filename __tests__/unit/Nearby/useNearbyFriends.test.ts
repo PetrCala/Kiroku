@@ -1,0 +1,225 @@
+/* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
+import {act, renderHook} from '@testing-library/react-native';
+import useNearbyFriends from '@hooks/useNearbyFriends';
+import useNearbyMatches, {
+  useWaitingNearbyMatches,
+} from '@hooks/useNearbyMatches';
+import * as MatchesStore from '@libs/Nearby/matchesStore';
+import ONYXKEYS from '@src/ONYXKEYS';
+import type {
+  DrinkingSession,
+  NearbyMatch,
+  Preferences,
+  UserData,
+} from '@src/types/onyx';
+
+const NOW = 1_790_000_000_000;
+const HOUR = 60 * 60 * 1000;
+
+let mockOnyx: Record<string, unknown> = {};
+let mockPreferences: Partial<Preferences> = {};
+let mockUserData: Partial<UserData> = {};
+let mockIsEnabled = true;
+
+jest.mock('react-native-onyx', () => {
+  const actual =
+    jest.requireActual<Record<string, unknown>>('react-native-onyx');
+  return {
+    ...actual,
+    __esModule: true,
+    useOnyx: (key: string) => [mockOnyx[key]],
+  };
+});
+jest.mock('@hooks/useCurrentUserPreferences', () => ({
+  __esModule: true,
+  default: () => mockPreferences,
+}));
+jest.mock('@hooks/useCurrentUserData', () => ({
+  __esModule: true,
+  default: () => mockUserData,
+}));
+jest.mock('@hooks/useNearbyFriendsEnabled', () => ({
+  __esModule: true,
+  default: () => mockIsEnabled,
+}));
+
+const setSession = (changes: Partial<DrinkingSession> | undefined) => {
+  mockOnyx[ONYXKEYS.ONGOING_SESSION_DATA] = changes && {
+    id: 'session-1',
+    ongoing: true,
+    start_time: NOW,
+    ...changes,
+  };
+};
+const match = (changes: Partial<NearbyMatch> = {}): NearbyMatch => ({
+  at: NOW,
+  expires_at: NOW + HOUR,
+  action: 'invite',
+  ...changes,
+});
+
+beforeEach(() => {
+  jest.useFakeTimers({now: NOW});
+  mockIsEnabled = true;
+  mockPreferences = {
+    nearby_enabled: true,
+    nearby_device: 'phone',
+    nearby_friends: {kuba: true, eva: true, former: true},
+  };
+  mockUserData = {friends: {kuba: true, eva: true, tom: true}};
+  mockOnyx = {
+    [ONYXKEYS.DEVICE_ID]: 'phone',
+    [ONYXKEYS.USER_DATA_LIST]: {
+      kuba: {profile: {display_name: ' Kuba ', photo_url: 'k.webp'}},
+      eva: {profile: {display_name: ''}},
+    },
+  };
+  setSession({});
+  MatchesStore.clearMatches();
+});
+
+afterEach(() => {
+  MatchesStore.clearMatches();
+  jest.useRealTimers();
+});
+
+describe('useNearbyFriends', () => {
+  it('takes part with everything in place', () => {
+    const {result} = renderHook(() => useNearbyFriends());
+    expect(result.current).toEqual({
+      isAvailable: true,
+      isOn: true,
+      isOnElsewhere: false,
+      friendIDs: ['kuba', 'eva', 'tom'],
+      pickedFriendIDs: ['kuba', 'eva'],
+      liveSessionID: 'session-1',
+      takesPart: true,
+    });
+  });
+
+  it.each<[string, () => void]>([
+    [
+      'with the feature off',
+      () => {
+        mockIsEnabled = false;
+      },
+    ],
+    [
+      'with the switch off',
+      () => {
+        mockPreferences.nearby_enabled = undefined;
+      },
+    ],
+    [
+      'on another device',
+      () => {
+        mockOnyx[ONYXKEYS.DEVICE_ID] = 'tablet';
+      },
+    ],
+    [
+      'with nobody picked',
+      () => {
+        mockPreferences.nearby_friends = {former: true};
+      },
+    ],
+    ['without a session', () => setSession(undefined)],
+    ['in a private session', () => setSession({visibility: 'private'})],
+    [
+      'in a session forgotten for hours',
+      () => setSession({start_time: NOW - 3 * HOUR}),
+    ],
+  ])('does not take part %s', (_name, arrange) => {
+    arrange();
+    const {result} = renderHook(() => useNearbyFriends());
+    expect(result.current.takesPart).toBe(false);
+  });
+
+  it('stops by itself three hours after the last drink', () => {
+    const {result} = renderHook(() => useNearbyFriends());
+    act(() => {
+      jest.advanceTimersByTime(3 * HOUR - 1);
+    });
+    expect(result.current.takesPart).toBe(true);
+    act(() => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(result.current.takesPart).toBe(false);
+  });
+
+  it('says when it is on for another device', () => {
+    mockOnyx[ONYXKEYS.DEVICE_ID] = 'tablet';
+    const {result} = renderHook(() => useNearbyFriends());
+    expect(result.current).toMatchObject({isOn: false, isOnElsewhere: true});
+  });
+});
+
+describe('useNearbyMatches', () => {
+  it('lists the matches, newest first, with who they are', () => {
+    MatchesStore.setMatches({kuba: match(), eva: match({at: NOW + 1})});
+    const {result} = renderHook(() => useNearbyMatches());
+    expect(result.current).toEqual([
+      {friendID: 'eva', match: match({at: NOW + 1})},
+      {
+        friendID: 'kuba',
+        match: match(),
+        displayName: 'Kuba',
+        photoUrl: 'k.webp',
+      },
+    ]);
+  });
+
+  it('lets one go the moment it expires, with the screen open', () => {
+    MatchesStore.setMatches({kuba: match()});
+    const {result} = renderHook(() => useNearbyMatches());
+    expect(result.current).toHaveLength(1);
+    act(() => {
+      jest.advanceTimersByTime(HOUR);
+    });
+    expect(result.current).toHaveLength(0);
+  });
+
+  it.each<[string, () => void]>([
+    ['without a session', () => setSession(undefined)],
+    [
+      'once it is off here',
+      () => {
+        mockPreferences.nearby_enabled = undefined;
+      },
+    ],
+    [
+      'of a friend who is no longer picked',
+      () => {
+        mockPreferences.nearby_friends = {eva: true};
+      },
+    ],
+    [
+      'of somebody who is no longer a friend',
+      () => {
+        mockUserData.friends = {eva: true};
+      },
+    ],
+    [
+      'of a friend whose session invite is waiting',
+      () => {
+        mockUserData.session_invites = {
+          theirs: {session_id: 'theirs', invited_by: 'kuba', invited_at: NOW},
+        };
+      },
+    ],
+  ])('shows none %s', (_name, arrange) => {
+    MatchesStore.setMatches({kuba: match()});
+    arrange();
+    const {result} = renderHook(() => useNearbyMatches());
+    expect(result.current).toEqual([]);
+  });
+
+  it('counts an ask as answered', () => {
+    MatchesStore.setMatches({
+      kuba: match({action: 'ask', asked_by_me: true}),
+    });
+    expect(renderHook(() => useNearbyMatches()).result.current).toHaveLength(1);
+    expect(
+      renderHook(() => useWaitingNearbyMatches()).result.current,
+    ).toHaveLength(0);
+  });
+});

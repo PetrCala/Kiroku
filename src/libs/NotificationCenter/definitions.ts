@@ -107,6 +107,20 @@ const NOTIFICATION_DEFINITIONS: Record<
     isWaiting: true,
     getText: () => undefined,
   },
+  // No server ever writes a record of these two, on purpose: who is near whom
+  // stays in memory (docs/nearby-join.md).
+  [TYPE.FRIEND_NEARBY]: {
+    sender: 'actor',
+    isWaiting: true,
+    flag: 'NEARBY_FRIENDS',
+    getText: () => undefined,
+  },
+  [TYPE.FRIEND_NEARBY_ASK]: {
+    sender: 'actor',
+    isWaiting: true,
+    flag: 'NEARBY_FRIENDS',
+    getText: () => undefined,
+  },
   [TYPE.SESSION_AUTO_CLOSED]: {
     sender: 'kiroku',
     getText: (record, context) => {

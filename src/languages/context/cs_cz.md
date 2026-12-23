@@ -117,6 +117,8 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | invite (to a session)            | **pozvánka do relace** ("Petr vás zve do relace")                                   | pozvání, výzva             |
 | claim (a drink)                  | **vzít si** ("Vzít si (2)", "Tenhle drink už má Sam")                               | nárokovat, převzít         |
 | unclaimed (drink)                | **nerozebraný** ("Nerozebrané drinky", "K rozebrání: 2"; in a round "volné: 2")     | nevyzvednutý               |
+| nearby friends (the feature)     | **přátelé poblíž** (its state is "zapnuto", never "zapnutí")                        | blízcí přátelé, okolí      |
+| match with (a nearby friend)     | **spojit** ("s kým vás může Kiroku spojit")                                         | párovat, matchnout         |
 | QR code                          | **QR kód**                                                                          |                            |
 | reset (an invite link)           | **vytvořit nový odkaz**                                                             | resetovat, obnovit         |
 | crew (a group of friends)        | **parta** (sg only, see below; the forms are in `GROUP_NOUN` in `cs_cz.ts`)         | party (pl), skupina, tým   |

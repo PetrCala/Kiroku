@@ -1,0 +1,356 @@
+/* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
+
+/** What nearby friends puts on Home, over other screens and behind the bell. */
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react-native';
+import React from 'react';
+import NearbyBanner from '@components/Nearby/NearbyBanner';
+import NearbyCard from '@components/Nearby/NearbyCard';
+import NearbyHomeLine from '@components/Nearby/NearbyHomeLine';
+import useWaitingNearbyFriends from '@hooks/useWaitingNotifications/useWaitingNearbyFriends';
+import {hideNotices} from '@libs/Nearby/notifications';
+import {setIsLocationRough} from '@libs/Nearby/roughLocation';
+import Navigation from '@libs/Navigation/Navigation';
+import * as Nearby from '@userActions/Nearby';
+import type {NearbyMatch} from '@src/types/onyx';
+
+type Waiting = {
+  friendID: string;
+  match: NearbyMatch;
+  displayName?: string;
+};
+
+let mockWaiting: Waiting[] = [];
+let mockIsOffline = false;
+let mockAccess: string | undefined = 'precise';
+let mockTakesPart = true;
+let mockRoute = '/profile/kuba';
+
+jest.mock('react-native-onyx', () => {
+  const actual =
+    jest.requireActual<Record<string, unknown>>('react-native-onyx');
+  return {...actual, __esModule: true, useOnyx: () => [undefined]};
+});
+jest.mock('@hooks/useNearbyMatches', () => ({
+  __esModule: true,
+  default: () => mockWaiting,
+  useWaitingNearbyMatches: () => mockWaiting,
+}));
+jest.mock('@hooks/useNearbyFriends', () => ({
+  __esModule: true,
+  default: () => ({
+    takesPart: mockTakesPart,
+    pickedFriendIDs: ['kuba', 'eva', 'tom', 'jan'],
+  }),
+}));
+jest.mock('@hooks/useLocationAccess', () => ({
+  __esModule: true,
+  default: () => ({access: mockAccess}),
+}));
+jest.mock('@hooks/useMissingProfiles', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+jest.mock('@hooks/useNetwork', () => ({
+  __esModule: true,
+  default: () => ({isOffline: mockIsOffline}),
+}));
+jest.mock('@userActions/Nearby', () => ({
+  dismissNearbyMatch: jest.fn(() => Promise.resolve()),
+  turnOffNearby: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('@libs/Navigation/Navigation', () => ({
+  __esModule: true,
+  default: {navigate: jest.fn(), getActiveRoute: () => mockRoute},
+}));
+
+type Mocks = {default: Record<string, () => unknown>};
+// Declared as a function: the mocks run before any `const` here is set.
+function mockUi(name: string) {
+  return jest.requireActual<Mocks>('../../utils/nearbyMocks').default[name]();
+}
+jest.mock('@hooks/useLocalize', () => mockUi('localize'));
+jest.mock('@hooks/useThemeStyles', () => mockUi('styles'));
+jest.mock('@hooks/useTheme', () => mockUi('theme'));
+jest.mock('@components/Icon', () => mockUi('nothing'));
+jest.mock('@components/Icon/KirokuIcons', () => ({}));
+jest.mock('@components/ProfileImage', () => mockUi('nothing'));
+jest.mock('@components/Button', () => mockUi('button'));
+jest.mock('@components/Text', () => mockUi('text'));
+jest.mock('@components/Pressable', () => mockUi('pressable'));
+jest.mock('@components/PushNotifications/ForegroundBanner', () =>
+  mockUi('banner'),
+);
+
+const mockDismiss = jest.mocked(Nearby.dismissNearbyMatch);
+const mockNavigate = jest.mocked(Navigation.navigate);
+
+let nextAt = 1000;
+/** A match nobody has seen yet. */
+const waiting = (
+  friendID: string,
+  displayName?: string,
+  changes: Partial<NearbyMatch> = {},
+): Waiting => {
+  nextAt += 1;
+  return {
+    friendID,
+    displayName,
+    match: {at: nextAt, expires_at: nextAt + 1, action: 'invite', ...changes},
+  };
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockWaiting = [];
+  mockIsOffline = false;
+  mockAccess = 'precise';
+  mockTakesPart = true;
+  mockRoute = '/profile/kuba';
+  act(() => {
+    hideNotices();
+    setIsLocationRough(false);
+  });
+});
+
+describe('the card', () => {
+  it('is not there without a match', () => {
+    render(<NearbyCard />);
+    expect(screen.queryByTestId('nearby-card')).toBeNull();
+  });
+
+  it('names the friend, and opens their screen', () => {
+    mockWaiting = [waiting('kuba', 'Kuba')];
+    render(<NearbyCard />);
+    expect(
+      screen.getByText('nearbyFriends.match.title:{"displayName":"Kuba"}'),
+    ).toBeTruthy();
+    expect(screen.getByText('nearbyFriends.match.startShared')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('nearby-match-accept-kuba'));
+    expect(mockNavigate).toHaveBeenCalledWith('nearby/kuba');
+  });
+
+  it.each<[string, Partial<NearbyMatch>, string]>([
+    ['a friend in a shared session', {action: 'ask'}, 'askToJoin'],
+    ['a friend who asked', {asked_by_friend: true}, 'letIn'],
+    ['a session that is over', {ended: true}, 'ended'],
+  ])('says what there is to do for %s', (_name, changes, line) => {
+    mockWaiting = [waiting('kuba', 'Kuba', changes)];
+    render(<NearbyCard />);
+    expect(screen.getByText(`nearbyFriends.match.${line}`)).toBeTruthy();
+  });
+
+  it.each<[string, Partial<NearbyMatch>]>([
+    ['a session that is over', {ended: true}],
+    ['a friend who wants to be let in', {asked_by_friend: true}],
+  ])('does not say Join for %s', (_name, changes) => {
+    mockWaiting = [waiting('kuba', 'Kuba', changes)];
+    render(<NearbyCard />);
+    expect(screen.getByText('nearbyFriends.match.open')).toBeTruthy();
+    expect(screen.queryByText('nearbyFriends.match.join')).toBeNull();
+  });
+
+  it('does without a name until the profile is here', () => {
+    mockWaiting = [waiting('kuba')];
+    render(<NearbyCard />);
+    expect(screen.getByText('nearbyFriends.match.titleGeneric')).toBeTruthy();
+  });
+
+  it('folds several into one row that opens', () => {
+    mockWaiting = [waiting('kuba', 'Kuba'), waiting('eva', 'Eva')];
+    render(<NearbyCard />);
+    expect(
+      screen.getByText('nearbyFriends.match.count:{"count":2}'),
+    ).toBeTruthy();
+    expect(screen.getByText('Kuba, Eva')).toBeTruthy();
+    expect(screen.queryByTestId('nearby-match-eva')).toBeNull();
+    fireEvent.press(screen.getByTestId('nearby-card-toggle'));
+    expect(screen.getByTestId('nearby-match-eva')).toBeTruthy();
+    expect(screen.getByTestId('nearby-match-kuba')).toBeTruthy();
+  });
+
+  it('says so when "Not now" did not get through', async () => {
+    mockWaiting = [waiting('kuba', 'Kuba')];
+    mockDismiss.mockRejectedValueOnce(new Error('refused'));
+    render(<NearbyCard />);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('nearby-match-decline-kuba'));
+      await Promise.resolve();
+    });
+    expect(mockDismiss).toHaveBeenCalledWith('kuba');
+    expect(screen.getByTestId('nearby-card-error')).toBeTruthy();
+  });
+
+  it('keeps "Not now" for when there is a connection', () => {
+    mockWaiting = [waiting('kuba', 'Kuba')];
+    mockIsOffline = true;
+    render(<NearbyCard />);
+    fireEvent.press(screen.getByTestId('nearby-match-decline-kuba'));
+    expect(mockDismiss).not.toHaveBeenCalled();
+  });
+});
+
+describe('the line', () => {
+  it('counts the friends picked, and turns it off with one tap', () => {
+    render(<NearbyHomeLine />);
+    expect(
+      screen.getByText('nearbyFriends.homeLine.status:{"count":4}'),
+    ).toBeTruthy();
+    fireEvent.press(screen.getByTestId('nearby-home-line-turn-off'));
+    expect(Nearby.turnOffNearby).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, () => void]>([
+    [
+      'nothing takes part',
+      () => {
+        mockTakesPart = false;
+      },
+    ],
+    [
+      'the permission is gone',
+      () => {
+        mockAccess = 'none';
+      },
+    ],
+    [
+      'only the approximate location is given',
+      () => {
+        mockAccess = 'approximate';
+      },
+    ],
+    [
+      'the permission is not known yet',
+      () => {
+        mockAccess = undefined;
+      },
+    ],
+    ['the position is too vague', () => setIsLocationRough(true)],
+  ])('is not there while %s, because nothing is sent', (_name, arrange) => {
+    act(arrange);
+    render(<NearbyHomeLine />);
+    expect(screen.queryByTestId('nearby-home-line')).toBeNull();
+  });
+});
+
+describe('the banner', () => {
+  const banner = () => screen.queryByTestId('nearby-banner');
+
+  it('names the friend over another screen, and opens theirs', () => {
+    mockWaiting = [waiting('kuba', 'Kuba')];
+    render(<NearbyBanner />);
+    expect(banner()).toHaveTextContent(/title:{"displayName":"Kuba"}/);
+    fireEvent.press(screen.getByTestId('nearby-banner'));
+    expect(mockNavigate).toHaveBeenCalledWith('nearby/kuba');
+    expect(banner()).toBeNull();
+  });
+
+  it('never shows twice for one match', () => {
+    mockWaiting = [waiting('kuba', 'Kuba')];
+    const {rerender, unmount} = render(<NearbyBanner />);
+    act(hideNotices);
+    // The next ping brings the same match again.
+    mockWaiting = [{...mockWaiting[0], match: {...mockWaiting[0].match}}];
+    rerender(<NearbyBanner />);
+    expect(banner()).toBeNull();
+    unmount();
+    render(<NearbyBanner />);
+    expect(banner()).toBeNull();
+  });
+
+  it.each([
+    ['Home, which has the card', '/home'],
+    ["that friend's screen", '/nearby/kuba?from=home'],
+  ])('stays away on %s, for good', (_name, route) => {
+    mockRoute = route;
+    mockWaiting = [waiting('kuba', 'Kuba')];
+    const {rerender} = render(<NearbyBanner />);
+    expect(banner()).toBeNull();
+    mockRoute = '/profile/kuba';
+    rerender(<NearbyBanner />);
+    expect(banner()).toBeNull();
+  });
+
+  it('speaks up again when the friend asks to join', () => {
+    mockWaiting = [waiting('kuba', 'Kuba')];
+    const {rerender} = render(<NearbyBanner />);
+    act(hideNotices);
+    const [{match}] = mockWaiting;
+    mockWaiting = [
+      {...mockWaiting[0], match: {...match, asked_by_friend: true}},
+    ];
+    rerender(<NearbyBanner />);
+    expect(banner()).toHaveTextContent(/askedTitle/);
+  });
+
+  it('goes with the match', () => {
+    mockWaiting = [waiting('kuba', 'Kuba')];
+    const {rerender} = render(<NearbyBanner />);
+    expect(banner()).toBeTruthy();
+    mockWaiting = [];
+    rerender(<NearbyBanner />);
+    expect(banner()).toBeNull();
+  });
+
+  it('counts several at once, and opens Home', () => {
+    mockWaiting = [waiting('kuba', 'Kuba'), waiting('eva')];
+    render(<NearbyBanner />);
+    expect(banner()).toHaveTextContent(/count:{"count":2} \/ Kuba, /);
+    fireEvent.press(screen.getByTestId('nearby-banner'));
+    expect(mockNavigate).toHaveBeenCalledWith('home');
+  });
+
+  it('says nothing of a session that is over', () => {
+    mockWaiting = [waiting('kuba', 'Kuba', {ended: true})];
+    render(<NearbyBanner />);
+    expect(banner()).toBeNull();
+  });
+});
+
+describe('the rows behind the bell', () => {
+  it('has one per friend, by what they say', () => {
+    mockWaiting = [
+      waiting('kuba', 'Kuba'),
+      waiting('eva', 'Eva', {asked_by_friend: true}),
+      waiting('jan', 'Jan', {ended: true}),
+    ];
+    const {result} = renderHook(() => useWaitingNearbyFriends());
+    expect(result.current).toMatchObject([
+      {
+        type: 'friend_nearby',
+        key: 'friend_nearby:kuba',
+        actorID: 'kuba',
+        route: 'nearby/kuba',
+        needsNetwork: true,
+      },
+      {
+        type: 'friend_nearby_ask',
+        key: 'friend_nearby_ask:eva',
+        actorID: 'eva',
+        text: 'nearbyFriends.match.listTextAsked',
+      },
+      {actorID: 'jan', text: 'nearbyFriends.match.ended'},
+    ]);
+    result.current[1].accept.onPress();
+    expect(mockNavigate).toHaveBeenCalledWith('nearby/eva');
+  });
+
+  it('declines with "Not now", and says when that failed', async () => {
+    mockWaiting = [waiting('kuba', 'Kuba')];
+    mockDismiss.mockRejectedValueOnce(new Error('refused'));
+    const {result} = renderHook(() => useWaitingNearbyFriends());
+    await act(async () => {
+      result.current[0].decline.onPress();
+      await Promise.resolve();
+    });
+    expect(mockDismiss).toHaveBeenCalledWith('kuba');
+    expect(Object.values(result.current[0].errors ?? {})).toHaveLength(1);
+    act(() => result.current[0].onDismissErrors?.());
+    expect(result.current[0].errors).toBeUndefined();
+  });
+});

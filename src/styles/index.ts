@@ -3563,18 +3563,21 @@ const staticStyles = (theme: ThemeColors) =>
       zIndex: 1000,
     },
 
-    pushNotificationBanner: {
-      borderRadius: 12,
-      borderWidth: StyleSheet.hairlineWidth,
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      shadowOffset: {width: 0, height: 2},
-      shadowOpacity: 0.15,
-      shadowRadius: 8,
-      elevation: 6,
-      backgroundColor: theme.cardBG,
-      borderColor: theme.border,
-      shadowColor: theme.shadow,
+    // A notice over whatever screen is open. On a wide window it stays in the
+    // middle, wide enough for two lines of text.
+    foregroundBannerContainer: {
+      position: 'absolute',
+      top: 0,
+      left: 12,
+      right: 12,
+      zIndex: 1000,
+      alignItems: 'center',
+    },
+
+    foregroundBannerWrapper: {
+      width: '100%',
+      maxWidth: 480,
+      marginTop: 8,
     },
 
     qrCodePanel: {
@@ -3845,10 +3848,28 @@ const staticStyles = (theme: ThemeColors) =>
       borderColor: theme.border,
     },
 
+    // "Turn off" is small text, so its button gives a finger the room.
+    nearbyHomeLineButton: {
+      minHeight: 44,
+      paddingHorizontal: 12,
+      justifyContent: 'center',
+    },
+
     sessionInviteResetRow: {
       minHeight: variables.touchTargetSize,
       justifyContent: 'center',
       paddingHorizontal: 16,
+    },
+
+    // Nearby friends on the live session's invite screen, a card like the one
+    // with the code above it.
+    sessionInviteNearbyRow: {
+      width: '100%',
+      overflow: 'hidden',
+      borderWidth: 1,
+      borderRadius: variables.componentBorderRadiusCard,
+      borderColor: theme.border,
+      backgroundColor: theme.cardBG,
     },
 
     inviteCodePass: {
@@ -4751,6 +4772,20 @@ const plainStyles = (theme: ThemeColors) =>
     noSelect: {
       boxShadow: 'none',
       outlineWidth: 0,
+    },
+
+    pushNotificationBanner: {
+      borderRadius: 12,
+      borderWidth: StyleSheet.hairlineWidth,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      shadowOffset: {width: 0, height: 2},
+      shadowOpacity: 0.15,
+      shadowRadius: 8,
+      elevation: 6,
+      backgroundColor: theme.cardBG,
+      borderColor: theme.border,
+      shadowColor: theme.shadow,
     },
 
     sessionFeedFloatingButton: {
