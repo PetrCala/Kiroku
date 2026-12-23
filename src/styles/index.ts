@@ -4035,6 +4035,154 @@ const staticStyles = (theme: ThemeColors) =>
         lineHeight: size * variables.groupTileLineHeightRatio,
       }) satisfies TextStyle,
 
+    // The group's page, its month, and starting a session with it
+    // (docs/groups.md, 9.3 and 9.4).
+    groupCard: {
+      marginHorizontal: 16,
+      padding: 12,
+      borderRadius: variables.groupCardRadius,
+      backgroundColor: theme.cardSoftBG,
+    },
+
+    // Text as quiet as the section headings it stands beside.
+    groupQuietText: {
+      color: theme.icon,
+    },
+
+    groupHeaderButton: {
+      width: variables.minTouchTargetSize,
+      height: variables.minTouchTargetSize,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    // Two of these stand side by side, also in Czech and 320 wide.
+    groupPageButton: {
+      minHeight: variables.componentSizeMedium,
+      paddingHorizontal: 16,
+    },
+
+    // A button in a card or at the end of a list, still as tall as a finger.
+    groupCardButton: {
+      minHeight: variables.minTouchTargetSize,
+    },
+
+    groupLiveDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: theme.danger,
+    },
+
+    // One line that leads somewhere, across the page.
+    groupPageLine: {
+      minHeight: 56,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+    },
+
+    // The section's name on the left, what the numbers are on the right. Both
+    // sit as low as `FriendListSectionHeader` puts its own text.
+    groupMonthHeading: {
+      minHeight: 36,
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      justifyContent: 'space-between',
+    },
+
+    groupMonthHeadingLabel: {
+      flexShrink: 0,
+      marginLeft: 'auto',
+      paddingRight: 16,
+      paddingBottom: 6,
+    },
+
+    groupMonthRow: {
+      minHeight: 56,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: variables.groupMonthRowGap,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+    },
+
+    groupMonthPhoto: {
+      width: variables.groupMonthPhotoSize,
+      height: variables.groupMonthPhotoSize,
+      borderRadius: variables.groupMonthPhotoSize / 2,
+    },
+
+    groupMonthUsual: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+
+    // The user's own line about last month, under their name.
+    groupMonthOwnBefore: {
+      marginTop: -4,
+      paddingBottom: 8,
+      paddingRight: 16,
+      paddingLeft:
+        16 + variables.groupMonthPhotoSize + variables.groupMonthRowGap,
+    },
+
+    groupDrinks: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      paddingHorizontal: 16,
+      paddingTop: 2,
+      paddingBottom: 8,
+    },
+
+    groupDrink: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      minHeight: 36,
+      paddingHorizontal: 12,
+      borderRadius: 18,
+      backgroundColor: theme.cardSoftBG,
+    },
+
+    // The way out of the comparison: there for whoever looks for it.
+    groupStopLink: {
+      alignSelf: 'center',
+      justifyContent: 'center',
+      minHeight: variables.minTouchTargetSize,
+      paddingHorizontal: 16,
+    },
+
+    // The groups over the friend list, when inviting to a shared session.
+    groupChips: {
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+    },
+
+    groupChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      maxWidth: 220,
+      minHeight: variables.minTouchTargetSize,
+      paddingLeft: 8,
+      paddingRight: 14,
+      borderWidth: 1,
+      borderRadius: variables.minTouchTargetSize / 2,
+      borderColor: theme.border,
+    },
+
+    groupChipPicked: {
+      borderColor: theme.success,
+      backgroundColor: theme.cardSoftBG,
+    },
+
     // Groups on the Friends tab, and the screens for joining a group, inviting
     // to it, its people, its settings and its form (docs/groups.md, 4.1 to 4.7).
     groupRowTitle: {

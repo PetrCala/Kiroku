@@ -1,27 +1,213 @@
-import React from 'react';
+import type {StackScreenProps} from '@react-navigation/stack';
+import React, {useState} from 'react';
+import {View} from 'react-native';
+import {TabView} from 'react-native-tab-view';
+import type {
+  NavigationState,
+  SceneRendererProps,
+  TabDescriptor,
+} from 'react-native-tab-view';
+import getGroupMonthContent from '@components/Groups/getGroupMonthContent';
+import GroupMonthOffer from '@components/Groups/GroupMonthOffer';
+import GroupMonthProblem from '@components/Groups/GroupMonthProblem';
+import GroupMonthSkeleton from '@components/Groups/GroupMonthSkeleton';
+import GroupMonthTab from '@components/Groups/GroupMonthTab';
+import GroupUnavailable from '@components/Groups/GroupUnavailable';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import ScreenWrapper from '@components/ScreenWrapper';
+import ScrollView from '@components/ScrollView';
+import TopTabBar, {TOP_TAB_COMMON_OPTIONS} from '@components/TopTabBar';
+import type {TopTabRoute} from '@components/TopTabBar';
+import useCurrentUserData from '@hooks/useCurrentUserData';
+import useCurrentUserDataVisibility from '@hooks/useCurrentUserDataVisibility';
+import useGroup from '@hooks/useGroup';
+import type {GroupState} from '@hooks/useGroup';
+import useGroupMonths from '@hooks/useGroupMonths';
 import useGroupsEnabled from '@hooks/useGroupsEnabled';
 import useLocalize from '@hooks/useLocalize';
+import useThemeStyles from '@hooks/useThemeStyles';
+import useWindowDimensions from '@hooks/useWindowDimensions';
+import getGroupErrorTextPath from '@libs/GroupErrorText';
+import {
+  getFriendsInGroup,
+  getGroupMonthRows,
+  getGroupMonthToShow,
+} from '@libs/GroupUtils';
 import Navigation from '@libs/Navigation/Navigation';
+import type {GroupNavigatorParamList} from '@libs/Navigation/types';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
+import * as GroupActions from '@userActions/Group';
+import type {GroupErrorKind} from '@userActions/Group';
+import ROUTES from '@src/ROUTES';
+import type SCREENS from '@src/SCREENS';
+import type {GroupID, GroupMonths} from '@src/types/onyx';
 
-/**
- * A group's month, this one and the last (docs/groups.md, 6 and 9.4).
- * TODO: only the header is here. The body is the next piece of the feature.
- */
-function GroupMonthScreen() {
+type GroupMonthScreenProps = StackScreenProps<
+  GroupNavigatorParamList,
+  typeof SCREENS.GROUP.MONTH
+>;
+
+/** The tabs, in order. Their keys are the months the server sends. */
+const MONTH_KEYS: Array<keyof GroupMonths> = ['current', 'previous'];
+
+/** How many rows to hold a place for: no use in more than fit the screen. */
+const MAX_EXPECTED_ROWS = 6;
+
+function renderTabBar(
+  tabBarProps: SceneRendererProps & {
+    navigationState: NavigationState<TopTabRoute>;
+    options: Record<string, TabDescriptor<TopTabRoute>> | undefined;
+  },
+) {
+  return <TopTabBar tabBarProps={tabBarProps} />;
+}
+
+type GroupMonthBodyProps = {
+  groupID: GroupID;
+  state: GroupState;
+};
+
+/** What's under the header once it's known that there is such a group. */
+function GroupMonthBody({groupID, state}: GroupMonthBodyProps) {
+  const {group, userID, isOffline} = state;
+  const styles = useThemeStyles();
+  const {translate, preferredLocale} = useLocalize();
+  const {windowWidth} = useWindowDimensions();
+  const {friends, blocked} = useCurrentUserData();
+  const dataVisibility = useCurrentUserDataVisibility();
+  const monthsState = useGroupMonths(groupID);
+  const {months, refresh} = monthsState;
+  // Until the user picks one it's the month that has something to show.
+  const [pickedIndex, setPickedIndex] = useState<number>();
+  const [isStopping, setIsStopping] = useState(false);
+  const [stopErrorKind, setStopErrorKind] = useState<GroupErrorKind>();
+
+  const content = getGroupMonthContent(
+    monthsState,
+    dataVisibility?.hide_from_all === true,
+  );
+  const expectedRowCount = Math.min(
+    getFriendsInGroup(group, userID, friends, blocked).length + 1,
+    MAX_EXPECTED_ROWS,
+  );
+
+  // It stays marked as stopping while the screen closes. The month is gone by
+  // then, and the offer to compare would show up on the way out.
+  const stop = () => {
+    setStopErrorKind(undefined);
+    setIsStopping(true);
+    GroupActions.setGroupCompare(groupID, false)
+      .then(() => Navigation.goBack(ROUTES.GROUP.getRoute(groupID)))
+      .catch((error: unknown) => {
+        setStopErrorKind(GroupActions.getGroupErrorKind(error));
+        setIsStopping(false);
+      });
+  };
+
+  if (!group) {
+    return (
+      <View style={styles.pt2}>
+        <GroupMonthSkeleton rowCount={MAX_EXPECTED_ROWS} />
+      </View>
+    );
+  }
+  if (content === 'offer') {
+    return isStopping ? null : (
+      <ScrollView contentContainerStyle={styles.pv3}>
+        <GroupMonthOffer groupID={groupID} isOffline={isOffline} />
+      </ScrollView>
+    );
+  }
+  if (content !== 'rows' && content !== 'loading') {
+    return (
+      <View style={styles.pt3}>
+        <GroupMonthProblem
+          content={content}
+          onRetry={() => {
+            refresh();
+          }}
+        />
+      </View>
+    );
+  }
+
+  const routes = [
+    {key: MONTH_KEYS[0], title: translate('groups.month.title')},
+    {key: MONTH_KEYS[1], title: translate('groups.month.lastMonth')},
+  ];
+  const stopError = stopErrorKind
+    ? translate(
+        getGroupErrorTextPath(stopErrorKind, 'groups.month.couldNotStop'),
+      )
+    : undefined;
+  const renderScene = ({route}: SceneRendererProps & {route: TopTabRoute}) => {
+    const month = months?.[route.key === 'previous' ? 'previous' : 'current'];
+    return (
+      <GroupMonthTab
+        rows={
+          months
+            ? getGroupMonthRows({
+                group,
+                month,
+                userID,
+                friends,
+                locale: preferredLocale,
+              })
+            : undefined
+        }
+        expectedRowCount={expectedRowCount}
+        hasNoDaysYet={month?.days === 0}
+        isOffline={isOffline}
+        onStop={stop}
+        isStopping={isStopping}
+        stopError={stopError}
+        testID={`group-month-tab-${route.key}`}
+      />
+    );
+  };
+
+  return (
+    <TabView
+      navigationState={{
+        index: pickedIndex ?? MONTH_KEYS.indexOf(getGroupMonthToShow(months)),
+        routes,
+      }}
+      onIndexChange={setPickedIndex}
+      renderScene={renderScene}
+      renderTabBar={renderTabBar}
+      initialLayout={{width: windowWidth}}
+      commonOptions={TOP_TAB_COMMON_OPTIONS}
+    />
+  );
+}
+
+GroupMonthBody.displayName = 'GroupMonthBody';
+
+/** A group's month, this one and the last (docs/groups.md, 6 and 9.4). */
+function GroupMonthScreen({route}: GroupMonthScreenProps) {
+  const groupID = route?.params?.groupID;
   const {translate} = useLocalize();
   const isEnabled = useGroupsEnabled();
+  const state = useGroup(groupID);
+  const {status, group, listItem} = state;
   if (!isEnabled) {
     return <NotFoundScreen />;
   }
+
+  const isAvailable = status === 'ready' || status === 'loading';
   return (
     <ScreenWrapper testID={GroupMonthScreen.displayName}>
       <HeaderWithBackButton
-        title={translate('groups.month.title')}
-        onBackButtonPress={() => Navigation.goBack()}
+        title={group?.name ?? listItem?.name ?? translate('groups.screenTitle')}
+        onBackButtonPress={() =>
+          Navigation.goBack(ROUTES.GROUP.getRoute(groupID))
+        }
       />
+      {isAvailable ? (
+        <GroupMonthBody key={groupID} groupID={groupID} state={state} />
+      ) : (
+        <GroupUnavailable state={state} />
+      )}
     </ScreenWrapper>
   );
 }

@@ -180,6 +180,14 @@ export default {
   groupIconEmojiSize: 26,
   groupIconEmojiLineHeight: 34,
   groupStripNameFontSize: getValueUsingPixelRatio(12, 18),
+  groupCardRadius: 12,
+  // One person's row in a group's month.
+  groupMonthPhotoSize: 36,
+  groupMonthRowGap: 12,
+  groupUsualIconSize: 14,
+  // As tall as what comes in their place on a group's page.
+  groupSessionSkeletonHeight: 92,
+  groupFeedSkeletonHeight: 144,
   // The ring that keeps two overlapping photos apart.
   stackedAvatarBorderWidth: 2,
   qrCodeScreenSizePercentage: 0.7,
