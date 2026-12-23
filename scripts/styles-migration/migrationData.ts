@@ -372,8 +372,6 @@ const TOKEN_INSERTIONS: Insertion[] = [
     text: `
   // The least a button gives a finger to hit, in both directions.
   touchTargetSize: 44,
-  // The red dot beside a session that is live.
-  liveDotSize: 8,
 `,
   },
   {
@@ -451,6 +449,11 @@ const shadows = {
   confirmImageBG: Color;
   /** The weekly trend line, darker than the bars under it. */
   chartTrendLine: Color;
+  /** Can't be seen, but a view with it catches touches. */
+  nearlyTransparent: Color;
+  /** Google's guidelines set these two for their button on white. */
+  googleButtonBorder: Color;
+  googleButtonText: Color;
 `,
   },
   ...['dark', 'light'].map(theme => ({
@@ -460,6 +463,9 @@ const shadows = {
   iconMenuBack: colors.gray,
   confirmImageBG: colors.pink800,
   chartTrendLine: colors.yellow600,
+  nearlyTransparent: colors.nearlyTransparent,
+  googleButtonBorder: colors.googleButtonBorder,
+  googleButtonText: colors.googleButtonText,
 `,
   })),
 ];
@@ -519,9 +525,9 @@ const TOKEN_VALUES: StyleValue[] = [
     'googleSignInButton',
     'borderColor',
     "'#DADCE0'",
-    'colors.googleButtonBorder',
+    'theme.googleButtonBorder',
   ],
-  ['googleSignInButtonLabel', 'color', "'#1F1F1F'", 'colors.googleButtonText'],
+  ['googleSignInButtonLabel', 'color', "'#1F1F1F'", 'theme.googleButtonText'],
   // Type
   ['headerEnvBadgeText', 'fontSize', '7', 'variables.headerEnvBadgeFontSize'],
   ['sectionTitle', 'fontSize', '13', 'variables.sectionTitleFontSize'],
@@ -839,7 +845,7 @@ const ${RIM} = 'inset 0 0 0 1px rgba(31, 35, 41, 0.14)';
         file,
         when: name,
         find: `${space}width: ${name},\n${space}height: ${name},\n${space}borderRadius: ${name} / 2,\n`,
-        replace: `${space}width: variables.liveDotSize,\n${space}height: variables.liveDotSize,\n${space}borderRadius: variables.liveDotSize / 2,\n`,
+        replace: `${space}width: 8,\n${space}height: 8,\n${space}borderRadius: 4,\n`,
       },
     ];
   }),
@@ -852,7 +858,7 @@ const TOKEN_STYLES: Array<{key: string; text: string}> = [
     text: `    // Covers the screen and closes a modal when pressed. Without a colour of its
     // own it would let the touch through to what's under it.
     transparentOverlay: {
-      backgroundColor: colors.nearlyTransparent,
+      backgroundColor: theme.nearlyTransparent,
     },
 `,
   },
@@ -864,7 +870,7 @@ const VARIABLES_IMPORT = {name: 'variables', from: '@styles/variables'};
 const TOKEN_IMPORTS: ImportSpec[] = [
   {
     file: 'src/styles/index.ts',
-    name: 'colors, {shadows}',
+    name: '{shadows}',
     from: './theme/colors',
   },
   {
@@ -881,7 +887,6 @@ const TOKEN_IMPORTS: ImportSpec[] = [
     ...FILTER_PILLS,
     ...KPI_VALUES,
     ...SHEET_TYPE_SIZES.map(([file]) => file),
-    ...LIVE_DOTS.map(({file}) => file),
   ].map(file => ({file, ...VARIABLES_IMPORT})),
 ];
 
@@ -899,8 +904,6 @@ const SHEET_INSERTIONS: Insertion[] = [
     file: VARIABLES,
     before: VARIABLES_END,
     text: `
-  // The widest a column of text and buttons gets on a large screen.
-  narrowColumnWidth: 420,
   // The white margin around a QR code, which cameras need to find its edge.
   qrCodePanelPadding: 12,
   // Legible and above both stores' minimum badge size.
@@ -954,7 +957,7 @@ const SHEET_STYLES: Array<{key: string; text: string}> = [
     text: `    // One column for the body and the footer, so on a wide screen the buttons
     // line up with the text they act on.
     narrowColumn: {
-      maxWidth: variables.narrowColumnWidth,
+      maxWidth: 420,
     },
 `,
   },
@@ -1057,7 +1060,7 @@ const LOCAL_SHEETS: LocalSheet[] = [
     sheet: 'localStyles',
     styles: {
       declineButton: {
-        to: 'sessionInviteDeclineButton',
+        to: 'sessionInvitesCardDeclineButton',
         colors: {backgroundColor: 'buttonDefaultBG'},
       },
     },
