@@ -91,7 +91,7 @@ jest.mock('@libs/Navigation/Navigation', () => ({
   default: {
     navigate: jest.fn(),
     goBack: jest.fn(),
-    resetToHome: jest.fn(),
+    popToTabs: jest.fn(),
   },
 }));
 jest.mock('@userActions/FriendInvite', () => ({
@@ -139,7 +139,7 @@ const press = (testID: string) =>
     fireEvent.press(screen.getByTestId(testID));
   });
 const expectGroupOpened = (groupID: string) => {
-  expect(Navigation.resetToHome).toHaveBeenCalledTimes(1);
+  expect(Navigation.popToTabs).toHaveBeenCalledTimes(1);
   expect(Navigation.navigate).toHaveBeenCalledWith(
     ROUTES.GROUP.getRoute(groupID),
   );
@@ -272,7 +272,7 @@ describe('what stops a join', () => {
     await open();
     await press('group-join-button');
     expect(screen.getByTestId('group-join-gone')).toBeTruthy();
-    expect(Navigation.resetToHome).not.toHaveBeenCalled();
+    expect(Navigation.popToTabs).not.toHaveBeenCalled();
   });
 
   it('is a full group, before the join or at it', async () => {

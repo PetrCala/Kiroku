@@ -59,6 +59,7 @@ const FRIEND = 'friend-1';
 const DAY = '2024-01-15' as DateString;
 const NEXT_DAY = '2024-01-16' as DateString;
 const SESSION = 'session-1';
+const GROUP = 'group-1';
 
 /** The screens the linking config lists under a navigator. */
 function screensOf(entry: unknown): ScreenMap {
@@ -210,6 +211,8 @@ const inProfile = (...screens: string[]) =>
   `${SCREENS.RIGHT_MODAL.PROFILE}[${screens.join(', ')}]`;
 const inSession = (...screens: string[]) =>
   `${SCREENS.RIGHT_MODAL.DRINKING_SESSION}[${screens.join(', ')}]`;
+const inGroup = (...screens: string[]) =>
+  `${SCREENS.RIGHT_MODAL.GROUP}[${screens.map(screen => `${screen}:${GROUP}`).join(', ')}]`;
 const NOTIFICATIONS = `${SCREENS.RIGHT_MODAL.NOTIFICATION_CENTER}[${SCREENS.NOTIFICATION_CENTER.ROOT}]`;
 const modal = (...flows: string[]) => `${MODAL}[${flows.join(', ')}]`;
 
@@ -258,6 +261,9 @@ const LINKS: Array<[path: string, expected: string[]]> = [
     `session-invite/${SESSION}`,
     [HOME, `${SCREENS.SHARED_SESSION_INVITE_ACCEPT}:${SESSION}`],
   ],
+  ['g/abcd234567', [HOME, `${SCREENS.GROUP_JOIN}:abcd234567`]],
+  [`groups/${GROUP}/invited`, [HOME, `${SCREENS.GROUP_INVITED}:${GROUP}`]],
+  [`groups/${GROUP}`, [HOME, modal(inGroup(SCREENS.GROUP.ROOT))]],
   [`day-overview/${FRIEND}/${DAY}`, [HOME, DAY_OVERVIEW]],
   [
     `sessions-calendar/${FRIEND}?monthYear=2024-01`,
@@ -739,5 +745,113 @@ describe('closing modals', () => {
     await open('statistics');
     await go(() => Navigation.resetToHome());
     expect(shown()).toEqual([HOME]);
+  });
+});
+
+describe('groups', () => {
+  const INVITED = `${SCREENS.GROUP_INVITED}:${GROUP}`;
+  const PAGE = modal(inGroup(SCREENS.GROUP.ROOT));
+  // What the join screen does once the user is in.
+  const openJoined = () => {
+    Navigation.popToTabs();
+    Navigation.navigate(ROUTES.GROUP.getRoute(GROUP));
+  };
+
+  it('a joined one opens over the tab the invite was opened from', async () => {
+    await open('social');
+    await navigate(ROUTES.GROUP_INVITED.getRoute(GROUP));
+    expect(shown()).toEqual([FRIENDS, INVITED]);
+    await go(openJoined);
+    expect(shown()).toEqual([FRIENDS, PAGE]);
+    await go(() => Navigation.goBack());
+    expect(shown()).toEqual([FRIENDS]);
+  });
+
+  it('a joined one leaves neither the invite nor the list it came from', async () => {
+    await open();
+    await navigate(ROUTES.NOTIFICATION_CENTER);
+    await navigate(ROUTES.GROUP_INVITED.getRoute(GROUP));
+    expect(shown()).toEqual([HOME, modal(NOTIFICATIONS), INVITED]);
+    await go(openJoined);
+    expect(shown()).toEqual([HOME, PAGE]);
+  });
+
+  it('a joined one has the tabs below it after a link too', async () => {
+    await open('g/abcd234567');
+    await go(openJoined);
+    expect(shown()).toEqual([HOME, PAGE]);
+    await go(() => Navigation.goBack());
+    expect(shown()).toEqual([HOME]);
+  });
+
+  it('"Not now" on a link leads to the tabs', async () => {
+    await open('g/abcd234567');
+    await go(() => Navigation.goBack(ROUTES.HOME));
+    expect(shown()).toEqual([HOME]);
+  });
+
+  it('a new one takes the place of the form, with the invite over it', async () => {
+    await open('social');
+    await navigate(ROUTES.GROUP_CREATE);
+    await go(() => {
+      Navigation.navigate(
+        ROUTES.GROUP.getRoute(GROUP),
+        CONST.NAVIGATION.TYPE.UP,
+      );
+      Navigation.navigate(ROUTES.GROUP_INVITE.getRoute(GROUP));
+    });
+    expect(shown()).toEqual([
+      FRIENDS,
+      modal(inGroup(SCREENS.GROUP.ROOT, SCREENS.GROUP.INVITE)),
+    ]);
+    await go(() => Navigation.goBack());
+    expect(shown()).toEqual([FRIENDS, PAGE]);
+    await go(() => Navigation.goBack());
+    expect(shown()).toEqual([FRIENDS]);
+  });
+
+  it('reporting an invite returns to the one that was open', async () => {
+    await open('social');
+    await navigate(ROUTES.GROUP_INVITED.getRoute(GROUP));
+    await navigate(ROUTES.GROUP_REPORT.getRoute(GROUP));
+    expect(shown()).toEqual([
+      FRIENDS,
+      INVITED,
+      modal(inGroup(SCREENS.GROUP.REPORT)),
+    ]);
+    await go(() => Navigation.dismissModal());
+    expect(shown()).toEqual([FRIENDS, INVITED]);
+  });
+
+  it('leaving one closes its page as well', async () => {
+    await open('social');
+    await navigate(ROUTES.GROUP.getRoute(GROUP));
+    await navigate(ROUTES.GROUP_SETTINGS.getRoute(GROUP));
+    await go(() => Navigation.dismissModal());
+    expect(shown()).toEqual([FRIENDS]);
+  });
+
+  it('a screen opened from a link goes back to the one it belongs to', async () => {
+    await open(`groups/${GROUP}/edit`);
+    await go(() => Navigation.goBack(ROUTES.GROUP_SETTINGS.getRoute(GROUP)));
+    expect(shown()).toEqual([HOME, modal(inGroup(SCREENS.GROUP.SETTINGS))]);
+  });
+
+  it('two taps open one screen', async () => {
+    await open('social');
+    await go(() => {
+      Navigation.navigate(ROUTES.GROUP_INVITED.getRoute(GROUP));
+      Navigation.navigate(ROUTES.GROUP_INVITED.getRoute(GROUP));
+    });
+    expect(shown()).toEqual([FRIENDS, INVITED]);
+    await go(openJoined);
+    await go(() => {
+      Navigation.navigate(ROUTES.GROUP_MEMBERS.getRoute(GROUP));
+      Navigation.navigate(ROUTES.GROUP_MEMBERS.getRoute(GROUP));
+    });
+    expect(shown()).toEqual([
+      FRIENDS,
+      modal(inGroup(SCREENS.GROUP.ROOT, SCREENS.GROUP.MEMBERS)),
+    ]);
   });
 });
