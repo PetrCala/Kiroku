@@ -75,6 +75,8 @@ function FriendPickerRow({
       }
       accessibilityRole={CONST.ROLE.CHECKBOX}
       accessibilityState={{checked: isSelected, disabled: isDisabled}}
+      // On web only this says it.
+      aria-checked={isSelected}
       disabled={isDisabled}
       onPress={() => onToggle(userID)}
       testID={`${testIDPrefix}-${userID}`}
