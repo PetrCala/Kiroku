@@ -114,10 +114,7 @@ function UsualDrinkRow({
         </View>
         <View
           pointerEvents="box-none"
-          style={[
-            styles.drinkCardLabel,
-            !!servingParams && styles.drinkCardLabelWithButton,
-          ]}>
+          style={[styles.drinkCardLabel, !!servingParams && styles.pb0]}>
           <View pointerEvents="none" aria-hidden>
             <Text style={styles.drinkCardName} numberOfLines={1}>
               {drinkName}
@@ -310,7 +307,7 @@ function UsualDrinksPicker({
       scrollEventThrottle={16}>
       {children}
       <View
-        style={styles.drinkCardList}
+        style={styles.gap2}
         onLayout={event => {
           listTop.current = event.nativeEvent.layout.y;
         }}>

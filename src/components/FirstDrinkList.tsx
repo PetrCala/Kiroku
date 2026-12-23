@@ -165,7 +165,7 @@ function FirstDrinkList() {
           {translate('homeScreen.firstDrink.description')}
         </Text>
       </View>
-      <View style={styles.drinkCardList}>
+      <View style={styles.gap2}>
         {getFirstDrinkKeys(usualDrinks).map(drinkKey => (
           <FirstDrinkRow
             key={drinkKey}
@@ -184,7 +184,7 @@ function FirstDrinkList() {
           />
         ))}
       </View>
-      <View style={styles.firstDrinkOtherStarts}>
+      <View style={[styles.flexRow, styles.flexWrap, styles.gap2, styles.mt4]}>
         <OtherStartButton
           text={translate('homeScreen.firstDrink.somethingElse')}
           onPress={() => startOnce(() => startLive())}
