@@ -14,9 +14,11 @@
 import type {AppStateStatus} from 'react-native';
 import {AppState} from 'react-native';
 import Onyx from 'react-native-onyx';
+import {WRITE_COMMANDS} from '@libs/API/types';
 import Str from '@libs/common/str';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import type {SignedInAccount} from '@libs/FeatureFlags';
+import * as PersistedRequests from '@userActions/PersistedRequests';
 import {storeWaitingEvents} from '@userActions/ProductEvents';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -35,7 +37,7 @@ const FLUSH_COUNT = 25;
 /** The most events the server takes in one request. */
 const BATCH_SIZE = 50;
 
-/** The most events that wait. Beyond it the oldest make room. */
+/** The most events that wait. Beyond it some make room (see `makeRoom`). */
 const MAX_WAITING = 200;
 
 const EVENT_ID_PATTERN = /^[A-Za-z0-9-]{8,40}$/;
@@ -63,12 +65,16 @@ let period = 0;
 /** What has been counted and may be counted only once in a run. */
 const counted = new Set<string>();
 
-// Which of those are in events that no request has carried yet, by event id.
+// Which of those are in events that no request has gone out with, by event id.
 // When such an event is thrown away it was never counted, and may be again.
 const countedButNotCarried = new Map<string, string>();
 
 /** Who wants to know when events start or stop being collected. */
 const listeners = new Set<() => void>();
+
+// Whether something had to stay because the person's answer to the setting is
+// still on its way to the server.
+let isHeldBack = false;
 
 let flushTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -130,13 +136,54 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/** Whether the server has yet to hear what the person last set. */
+function isAnswerOnItsWay(): boolean {
+  return PersistedRequests.getUnanswered().some(
+    ({command, data}) =>
+      command === WRITE_COMMANDS.UPDATE_PREFERENCES &&
+      data?.usage_data_enabled !== undefined,
+  );
+}
+
+/**
+ * Whether what's waiting may leave now. Not ahead of the yes itself: the server
+ * goes by the answer it has, and takes events without a yes only to throw them
+ * away.
+ */
+function canSend(): boolean {
+  if (getStatus() !== 'on') {
+    return false;
+  }
+  isHeldBack = isAnswerOnItsWay();
+  return !isHeldBack;
+}
+
 function stopTimer() {
   clearTimeout(flushTimer);
   flushTimer = undefined;
 }
 
+/**
+ * As many events as may wait. The oldest go first, but an exposure only when
+ * there's nothing else: it's the one event of its kind in a run, and an
+ * experiment can't be read without it.
+ */
+function makeRoom(events: WaitingProductEvent[]): WaitingProductEvent[] {
+  let excess = events.length - MAX_WAITING;
+  if (excess <= 0) {
+    return events;
+  }
+  return events
+    .filter(({name}) => {
+      const isDropped = excess > 0 && name !== 'experiment_exposed';
+      excess -= isDropped ? 1 : 0;
+      return !isDropped;
+    })
+    .slice(-MAX_WAITING);
+}
+
 function setWaiting(events: WaitingProductEvent[]) {
-  waiting = events.slice(-MAX_WAITING);
+  waiting = makeRoom(events);
   isStoredCopyStale = true;
 }
 
@@ -227,7 +274,7 @@ function takeOverLeftover() {
 async function flush(): Promise<void> {
   stopTimer();
   const account = FeatureFlags.getAccountID();
-  if (currentAttempt || !account || getStatus() !== 'on') {
+  if (currentAttempt || !account || !canSend()) {
     return;
   }
   const attempt = new AbortController();
@@ -236,10 +283,11 @@ async function flush(): Promise<void> {
   let isThrough = true;
   while (isThrough && waiting.length > 0) {
     const batch = waiting.slice(0, BATCH_SIZE);
-    batch.forEach(({id}) => countedButNotCarried.delete(id));
     // One batch at a time: they share the server's limit and the order.
     // eslint-disable-next-line no-await-in-loop
-    isThrough = await sendEvents(batch, account, attempt);
+    isThrough = await sendEvents(batch, account, attempt, () =>
+      batch.forEach(({id}) => countedButNotCarried.delete(id)),
+    );
     if (currentAttempt !== attempt) {
       // Thrown away in the meantime. What's waiting now came after that, and may
       // already be on its way in an attempt of its own.
@@ -264,11 +312,23 @@ function flushQuietly() {
 
 /** See to it that what's waiting leaves, now or when the delay is up. */
 function scheduleFlush() {
-  if (waiting.length === 0 || getStatus() !== 'on') {
+  if (waiting.length === 0 || !canSend()) {
     return;
   }
   if (newCount >= FLUSH_COUNT) {
     flushQuietly();
+    return;
+  }
+  flushTimer ??= setTimeout(flushQuietly, FLUSH_DELAY_MS);
+}
+
+/**
+ * Send what was held back, once the server has answered the write it waited
+ * for. After the usual delay and never at once: when the server refused the
+ * yes, it's taken back a moment later than the write leaves the queue.
+ */
+function releaseHeldBack() {
+  if (!isHeldBack || !canSend() || waiting.length === 0) {
     return;
   }
   flushTimer ??= setTimeout(flushQuietly, FLUSH_DELAY_MS);
@@ -400,6 +460,7 @@ function init() {
           }),
       });
     }
+    PersistedRequests.subscribe(() => quietly(releaseHeldBack));
     AppState.addEventListener('change', state =>
       quietly(() => handleAppStateChange(state)),
     );

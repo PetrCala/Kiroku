@@ -1,3 +1,4 @@
+import type {User} from 'firebase/auth';
 import {KIROKU_DIRECT_PATHS} from '@libs/API/kirokuRoutes';
 import * as ApiUtils from '@libs/ApiUtils';
 import {getEnvironment} from '@libs/Environment/Environment';
@@ -25,6 +26,32 @@ const INSTALLS = {
   [CONST.ENVIRONMENT.TEST]: 'dev',
 } as const;
 
+/** The last token the server called expired. */
+let expiredToken: string | undefined;
+
+/**
+ * Firebase goes by the device's clock, so with a wrong one it keeps handing out
+ * a token the server no longer takes, until it's told to get another.
+ */
+async function getToken(user: Pick<User, 'getIdToken'>): Promise<string> {
+  const token = await user.getIdToken();
+  return token === expiredToken ? user.getIdToken(true) : token;
+}
+
+/**
+ * Whether a 200 says that the token has expired, which is how kiroku-api
+ * answers one (`middleware/authenticate`). An answer that can't be read isn't
+ * that one: the batch was taken.
+ */
+async function isExpiredTokenAnswer(response: Response): Promise<boolean> {
+  try {
+    const body = (await response.json()) as {jsonCode?: unknown} | null;
+    return body?.jsonCode === CONST.JSON_CODE.NOT_AUTHENTICATED;
+  } catch {
+    return false;
+  }
+}
+
 /** Refusals that say nothing about the batch itself, so it's worth keeping. */
 function isWorthAnotherTry(status: number): boolean {
   return (
@@ -39,6 +66,7 @@ async function postEvents(
   events: WaitingProductEvent[],
   accountID: UserID,
   signal: AbortSignal,
+  onRequest: () => void,
 ): Promise<boolean> {
   const user = getFirebaseAuth().currentUser;
   // The token says whose events these are, so it has to be their own.
@@ -47,14 +75,14 @@ async function postEvents(
   }
   // The environment also decides which server `getKirokuApiRoot` names.
   const [token, environment] = await Promise.all([
-    user.getIdToken(),
+    getToken(user),
     getEnvironment(),
   ]);
   if (signal.aborted) {
     return false;
   }
   const now = Date.now();
-  const response = await fetch(
+  const request = fetch(
     `${ApiUtils.getKirokuApiRoot()}${KIROKU_DIRECT_PATHS.EVENTS}`,
     {
       method: 'post',
@@ -81,7 +109,16 @@ async function postEvents(
       keepalive: true,
     },
   );
-  return response.ok || !isWorthAnotherTry(response.status);
+  onRequest();
+  const response = await request;
+  if (!response.ok) {
+    return !isWorthAnotherTry(response.status);
+  }
+  if (await isExpiredTokenAnswer(response)) {
+    expiredToken = token;
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -92,23 +129,25 @@ async function postEvents(
  * Resolves to whether the server is done with the batch, by taking it or by
  * refusing it for good. `false` means it's worth sending again. Never rejects,
  * and always settles: neither a token refresh nor `fetch` has a timeout of its
- * own.
+ * own. Calls `onRequest` once a request is out, since from then on the server
+ * may have the batch, whatever comes back.
  */
 async function sendEvents(
   events: WaitingProductEvent[],
   accountID: UserID,
   controller: AbortController,
+  onRequest: () => void,
 ): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<boolean>(resolve => {
     timer = setTimeout(() => {
-      controller.abort();
       resolve(false);
+      controller.abort();
     }, SEND_TIMEOUT_MS);
   });
   try {
     return await Promise.race([
-      postEvents(events, accountID, controller.signal),
+      postEvents(events, accountID, controller.signal, onRequest),
       timeout,
     ]);
   } catch {
