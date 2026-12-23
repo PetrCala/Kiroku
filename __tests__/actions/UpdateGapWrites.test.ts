@@ -345,6 +345,46 @@ describe('A write whose answer shows missing updates', () => {
     }
   });
 
+  it('stays queued until its success data is stored', async () => {
+    serve();
+    const storage = require<Storage>('react-native-onyx/dist/storage');
+    const setItem = storage.setItem.getMockImplementation();
+    if (!setItem) {
+      throw new Error('the storage mock has no setItem');
+    }
+    let store = () => {};
+    storage.setItem.mockImplementation((key, value) =>
+      key.startsWith(app.ONYXKEYS.COLLECTION.QUEUED_ONYX_UPDATES)
+        ? new Promise(resolve => {
+            store = () => resolve(setItem(key, value));
+          })
+        : setItem(key, value),
+    );
+    const queuedCommands = async () => {
+      const queued = (await storage.getItem(
+        app.ONYXKEYS.PERSISTED_REQUESTS,
+      )) as Array<{command: string}>;
+      return queued.map(request => request.command);
+    };
+
+    try {
+      await sendWrites();
+      expect(await queuedCommands()).toEqual([
+        app.WRITE_COMMANDS.PURGE_SESSION_LOCATIONS,
+        app.WRITE_COMMANDS.DELETE_SESSION,
+      ]);
+
+      store();
+      await settle();
+
+      expect(await queuedCommands()).toEqual([
+        app.WRITE_COMMANDS.DELETE_SESSION,
+      ]);
+    } finally {
+      storage.setItem.mockImplementation(setItem);
+    }
+  });
+
   it('has its success data applied when it was sent directly', async () => {
     serve({missing: () => Promise.reject(new Error('Failed to fetch'))});
 
