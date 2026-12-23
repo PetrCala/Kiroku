@@ -33,6 +33,8 @@ export default {
   componentSizeNormal: 40,
   componentSizeMedium: 48,
   componentSizeLarge: 52,
+  // As small as something to tap gets.
+  minTouchTargetSize: 44,
   spacing2: 8,
   componentBorderRadius: 8,
   componentBorderRadiusSmall: 4,
@@ -172,6 +174,9 @@ export default {
   groupTileRadiusRatio: 0.3,
   groupTileFontRatio: 0.5,
   groupTileLineHeightRatio: 0.625,
+  // From a photo or a group's tile to the text, in a row of a list.
+  groupRowGap: 14,
+  groupStripNameFontSize: getValueUsingPixelRatio(12, 18),
   // The ring that keeps two overlapping photos apart.
   stackedAvatarBorderWidth: 2,
   qrCodeScreenSizePercentage: 0.7,

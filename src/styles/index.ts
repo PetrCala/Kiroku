@@ -4034,6 +4034,107 @@ const staticStyles = (theme: ThemeColors) =>
         fontSize: size * variables.groupTileFontRatio,
         lineHeight: size * variables.groupTileLineHeightRatio,
       }) satisfies TextStyle,
+
+    // Groups on the Friends tab, and the screens for joining a group, inviting
+    // to it, its people, its settings and its form (docs/groups.md, 4.1 to 4.7).
+    groupRowTitle: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      color: theme.heading,
+      fontSize: variables.fontSizeNormal,
+      lineHeight: variables.fontSizeNormalHeight,
+    },
+
+    groupRowDetail: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE,
+      color: theme.textSupporting,
+      fontSize: variables.fontSizeLabel,
+      lineHeight: variables.lineHeightLarge,
+    },
+
+    groupInviteRow: {
+      minHeight: 72,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingRight: 16,
+    },
+
+    groupInviteRowContent: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: variables.groupRowGap,
+      minHeight: 72,
+      paddingLeft: 16,
+      paddingRight: 8,
+      paddingVertical: 10,
+    },
+
+    groupDeclineButton: {
+      width: variables.componentSizeSmall,
+      height: variables.componentSizeSmall,
+      borderRadius: variables.componentSizeSmall / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.buttonDefaultBG,
+    },
+
+    // Starts where the invites' names do.
+    groupInvitesMore: {
+      minHeight: variables.minTouchTargetSize,
+      justifyContent: 'center',
+      paddingLeft: 16 + variables.avatarSizeMedium + variables.groupRowGap,
+      paddingRight: 16,
+    },
+
+    // The names are wider than the tiles, so the space at the ends and between
+    // the tiles is partly theirs: 16 and 14 from tile to edge and tile to tile.
+    groupStrip: {
+      gap: 2,
+      paddingHorizontal: 10,
+      paddingBottom: 8,
+    },
+
+    groupStripItem: {
+      width: 72,
+      alignItems: 'center',
+      gap: 6,
+    },
+
+    groupStripName: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE,
+      width: '100%',
+      color: theme.text,
+      fontSize: variables.groupStripNameFontSize,
+      lineHeight: variables.lineHeightNormal,
+      textAlign: 'center',
+    },
+
+    // On the tile's corner. The ring is part of the width.
+    groupStripSessionDot: {
+      position: 'absolute',
+      top: -2,
+      right: -2,
+      width: 16,
+      height: 16,
+      borderWidth: 2,
+      borderRadius: 8,
+      borderColor: theme.appBG,
+      backgroundColor: theme.danger,
+    },
+
+    groupFirstLine: {
+      minHeight: 56,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingHorizontal: 20,
+      paddingVertical: 12,
+    },
+
+    groupFirstLineText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE,
+      color: theme.icon,
+      fontSize: variables.fontSizeLabel,
+    },
   }) satisfies StaticStyles;
 
 const dynamicStyles = (theme: ThemeColors) =>
