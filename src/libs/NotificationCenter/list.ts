@@ -216,6 +216,14 @@ function countNew(
     .length;
 }
 
+/** When the newest of these records was created. Zero without any. */
+function getNewestTime(items: NotificationsData['items']): Timestamp {
+  return Object.values(items ?? {}).reduce(
+    (latest, {created_at: createdAt}) => Math.max(latest, createdAt),
+    0,
+  );
+}
+
 /**
  * What to report as seen while the list is on screen: the time of the newest
  * record held, shown or not, or undefined when that is known already. The
@@ -230,14 +238,18 @@ function getUnreportedSeenAt(
   items: Record<NotificationId, NotificationRecord> | undefined,
   seenAt: Timestamp,
 ): Timestamp | undefined {
-  const newest = Object.values(items ?? {}).reduce(
-    (latest, {created_at: createdAt}) => Math.max(latest, createdAt),
-    0,
-  );
+  const newest = getNewestTime(items);
   return newest > seenAt ? newest : undefined;
 }
 
-export {countNew, getNotificationList, getSeenAt, getUnreportedSeenAt, isNew};
+export {
+  countNew,
+  getNewestTime,
+  getNotificationList,
+  getSeenAt,
+  getUnreportedSeenAt,
+  isNew,
+};
 export type {
   NotificationList,
   NotificationListOptions,

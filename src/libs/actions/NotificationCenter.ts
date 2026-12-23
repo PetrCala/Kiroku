@@ -7,9 +7,12 @@ import type {
 import {READ_COMMANDS, SIDE_EFFECT_REQUEST_COMMANDS} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
 import * as NetworkStore from '@libs/Network/NetworkStore';
+import {getNewestTime} from '@libs/NotificationCenter/list';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
+import type {NotificationsData} from '@src/types/onyx';
 import type {Timestamp, UserID} from '@src/types/onyx/OnyxCommon';
+import type Response from '@src/types/onyx/Response';
 
 /**
  * How asking for a page went. `outdated` is an older page that came, but onto a
@@ -17,20 +20,30 @@ import type {Timestamp, UserID} from '@src/types/onyx/OnyxCommon';
  */
 type NotificationsRead = 'done' | 'failed' | 'outdated';
 
+// The records the device holds.
+let heldItems: NotificationsData['items'];
+
 // The cursor the held list ends with, and the one it ended with before that.
 // Kept here and not in the screen, which can miss a change between two renders.
 let heldCursor: string | undefined;
 let previousCursor: string | undefined;
-Onyx.connectWithoutView({
-  key: ONYXKEYS.NOTIFICATIONS,
-  callback: data => {
-    const cursor = data?.next_cursor;
-    if (cursor === heldCursor) {
-      return;
-    }
-    previousCursor = heldCursor;
-    heldCursor = cursor;
-  },
+
+// Settles once storage has said what the device holds. It may not have by the
+// first read: on phones this module is only loaded when somebody calls it.
+const storageRead = new Promise<void>(resolve => {
+  Onyx.connectWithoutView({
+    key: ONYXKEYS.NOTIFICATIONS,
+    callback: data => {
+      resolve();
+      heldItems = data?.items;
+      const cursor = data?.next_cursor;
+      if (cursor === heldCursor) {
+        return;
+      }
+      previousCursor = heldCursor;
+      heldCursor = cursor;
+    },
+  });
 });
 
 // The server answered 404: it's one from before the notification center. Asked
@@ -49,9 +62,53 @@ function isNotFound(error: unknown): boolean {
 }
 
 /**
+ * Sends the request for the newest page, which replaces the list, and then puts
+ * back what came live while it was on its way. That's only what is newer than
+ * the whole page and than all that was held before. Anything else the page
+ * lacks is gone, because the server says so.
+ */
+async function keepLiveRecords(
+  send: () => Promise<Response | void>,
+): Promise<Response | void> {
+  await storageRead;
+  const newestBefore = getNewestTime(heldItems);
+  let previous: NotificationsData['items'];
+  let latest: NotificationsData['items'];
+  const connection = Onyx.connectWithoutView({
+    key: ONYXKEYS.NOTIFICATIONS,
+    // Without the stored value, Onyx also reports a write that changes nothing.
+    // So once there's an answer, the last write was the page, and `previous` is
+    // the list it replaced, without what was removed live by then.
+    initWithStoredValues: false,
+    callback: data => {
+      previous = latest;
+      latest = data?.items;
+    },
+  });
+  try {
+    const response = await send();
+    const page = response?.onyxData?.find(
+      ({key, onyxMethod}) =>
+        key === ONYXKEYS.NOTIFICATIONS && onyxMethod === Onyx.METHOD.SET,
+    )?.value as NotificationsData | undefined;
+    const newest = Math.max(newestBefore, getNewestTime(page?.items));
+    const live = Object.entries(previous ?? {}).filter(
+      ([, record]) => record.created_at > newest,
+    );
+    if (page && live.length > 0) {
+      Onyx.merge(ONYXKEYS.NOTIFICATIONS, {items: Object.fromEntries(live)});
+    }
+    return response;
+  } finally {
+    Onyx.disconnect(connection);
+  }
+}
+
+/**
  * Read one page of the notification list (docs/notifications.md, 4.2). Without
- * `before` it's the newest page, which REPLACES `notifications`. Later pages
- * merge into it, and bring the next `next_cursor` along.
+ * `before` it's the newest page, which REPLACES `notifications`, except for what
+ * came live meanwhile. Later pages merge into it, and bring the next
+ * `next_cursor` along.
  *
  * A 404 for the newest page counts as an answer: it's a server from before the
  * notification center, which has nothing to list. Anything else that goes wrong
@@ -62,13 +119,17 @@ async function openNotifications(before?: string): Promise<NotificationsRead> {
     limit: CONST.NOTIFICATIONS.PAGE_SIZE,
     before,
   };
-  try {
+  const send = () =>
     // Not typed as a `READ`: that swallows the refusal, and with it the status.
     // eslint-disable-next-line rulesdir/no-api-side-effects-method
-    const response = await API.makeRequestWithSideEffects(
+    API.makeRequestWithSideEffects(
       READ_COMMANDS.OPEN_NOTIFICATIONS,
       parameters,
     );
+  try {
+    const response = await (before === undefined
+      ? keepLiveRecords(send)
+      : send());
     if (!response) {
       return 'failed';
     }
