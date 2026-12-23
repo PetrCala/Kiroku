@@ -36,9 +36,8 @@ Guidance tied to specific files lives in [`.claude/rules/`](.claude/rules/). Eac
 The application uses a nested provider structure for context management:
 
 1. **SplashScreenStateContextProvider**: Manages splash screen visibility
-2. **InitialURLContextProvider**: Handles deep linking
-3. **ThemeProvider**: Theme management
-4. **LocaleContextProvider**: Internationalization
+2. **ThemeProvider**: Theme management
+3. **LocaleContextProvider**: Internationalization
 
 ### Data Layer
 
