@@ -6,6 +6,7 @@ import {PressableWithFeedback} from '@components/Pressable';
 import ProfileImage from '@components/ProfileImage';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
@@ -30,6 +31,8 @@ const ROW_ICON_SIZE_SMALL = 18;
 const CHEVRON_SIZE = 16;
 /** How many faces a round shows; the count beside the drink says the rest. */
 const MAX_FACES = 3;
+/** How far the faces overlap: three of them take the room of two. */
+const FACE_OVERLAP = 6;
 
 type SessionRoundRowProps = {
   /** The round the row stands for */
@@ -74,6 +77,7 @@ function SessionRoundRow({
   testID,
 }: SessionRoundRowProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
 
@@ -135,11 +139,15 @@ function SessionRoundRow({
           {details.join(' · ')}
         </Text>
       </View>
-      <View style={styles.sessionPeopleAvatars}>
+      <View style={[styles.flexRow, styles.alignItemsCenter]}>
         {faces.map((faceID, index) => (
           <View
             key={faceID}
-            style={index > 0 ? styles.sessionRoundFaceOverlap : undefined}>
+            style={StyleUtils.getOverlappingItemStyle(
+              index,
+              MAX_FACES,
+              FACE_OVERLAP,
+            )}>
             <ProfileImage
               photoUrl={sharedSession?.member_profiles?.[faceID]?.photo_url}
               style={styles.sessionDrinkRowAvatar}

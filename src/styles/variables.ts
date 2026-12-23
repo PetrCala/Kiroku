@@ -160,6 +160,7 @@ export default {
   captureChipTextLineHeight: 16,
   sectionTitleLineHeight: 16,
   sessionDrinkRowDetailLineHeight: 17,
+  sharedDrinkNoteLineHeight: 18,
   drinkWheelRowNameLineHeight: 26,
   kpiValueLineHeight: 28,
   sessionJoinCodeLineHeight: 44,

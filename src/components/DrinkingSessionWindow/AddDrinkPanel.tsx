@@ -246,7 +246,7 @@ function AddDrinkPanel({
             })}
           </Text>
         </PressableWithFeedback>
-        {canLogRounds && (
+        {!!canLogRounds && (
           <RoundButton
             count={targetIDs.length}
             drinkLabel={`${drinkName}, ${servingLabel}`}

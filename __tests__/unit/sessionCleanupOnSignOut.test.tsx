@@ -55,6 +55,11 @@ function mockSetUser(user: MockUser) {
 let mockBreakScreen: () => void = () => {};
 let mockShowUpdateGate: () => void = () => {};
 let mockRemoveRound: () => void = () => {};
+const mockRound = {
+  id: 'round-1',
+  entries: [],
+  count: 2,
+} as unknown as SessionRound;
 
 jest.mock('react-native-onyx/dist/batch', () => ({
   __esModule: true,
@@ -370,11 +375,6 @@ jest.mock('@libs/Navigation/navigationRef', () => ({
 }));
 jest.mock('@libs/ErrorUtils', () => ({raiseAppError: jest.fn()}));
 
-const mockRound = {
-  id: 'round-1',
-  entries: [],
-  count: 2,
-} as unknown as SessionRound;
 const ME = {uid: 'user-1'};
 const NEXT_USER = {uid: 'user-2'};
 const DRINK_SAVE = {command: 'UpdateSession', data: {sessionId: 'tonight'}};
