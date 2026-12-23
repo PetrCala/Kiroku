@@ -15,6 +15,7 @@ Key GitHub Actions workflows:
 - `deploy.yml`: Production deployment
 - `preDeploy.yml`: Staging deployment
 - `testBuild.yml`: PR test builds
+- `warmAndroidCache.yml`, `seedIosCompileCache.yml`: fill the compile caches that Android and iOS builds restore
 - `test.yml`: Unit tests
 - `typecheck.yml`: TypeScript validation
 - `lint.yml`: Code quality checks
@@ -28,6 +29,7 @@ CI dependency installs are split by workflow:
 - Native-build workflows (`testBuild.yml`, `platformDeploy.yml`, `screenshots.yml`) still use npm (`setupNode`, a cache keyed on `package-lock.json`), because dependency postinstall scripts (e.g. `@shopify/react-native-skia`) and the iOS Pods cache key depend on the npm install. Two jobs in `preDeploy.yml` fill their caches from `master`, the only branch whose caches a pull request can read. The Linux one looks first (`lookUpNativeCaches`), and the macOS one starts only if something is missing. A cache key exists in both places: change them together.
 - iOS builds compile C, C++ and Objective-C through ccache (`iosCompileCache`). `seedIosCompileCache.yml` fills it from `master` for test builds. The staging deploy keeps its own, because the production scheme compiles with other paths.
 - Commit what `pod install` writes to `ios/Podfile.lock` and the Xcode project. While `Podfile.lock` and the cached pods differ, every iOS build installs the pods again.
+- Android builds also restore compiled C++ (ccache) and Gradle's outputs through `.github/actions/composite/setupAndroidBuildCache`, and never save them. `warmAndroidCache.yml` builds and saves both on `master`; `preDeploy.yml` starts it when a dependency, a patch or a Gradle file changed. Pull requests from forks can read those caches, so that build gets no secrets.
 
 Node remains the runtime for the app's build and the scripts; Bun installs, `typecheck.yml` gates on its type checker (`bun check`), `lint.yml` on its linter (`bun lint`) and `test.yml` on its test runner (`bun test`). When dependencies change, both lockfiles must be updated together: run `npm install` and then `bun install` so `package-lock.json` and `bun.lock` stay in sync.
 
