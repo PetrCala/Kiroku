@@ -129,6 +129,7 @@ When dependencies change, both lockfiles must be updated together: run `npm inst
 - **Formatting**: `bun fmt` with the options in `.prettierrc.js`. Run it on the files you change.
 - **Patch Management**: patch-package for dependency fixes
 - **TypeScript / ESLint conventions**: Kiroku-specific rules (e.g. `any` handling, module declarations) live in [`contributingGuides/STYLE.md`](contributingGuides/STYLE.md).
+- **Styles**: read [`contributingGuides/STYLING.md`](contributingGuides/STYLING.md) before adding one. Lint rejects inline style objects, local style sheets, raw colours and raw font sizes.
 
 ### Checks at the End of a Turn
 

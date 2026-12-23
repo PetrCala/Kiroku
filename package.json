@@ -24,6 +24,7 @@
     "lint-eslint": "./scripts/eslint.sh",
     "gh-actions-build": "./.github/scripts/buildActions.sh",
     "gh-actions-validate": "./.github/scripts/validateActionsAndWorkflows.sh",
+    "gh-actions-unused-styles": "bun scripts/findUnusedStyles.ts",
     "merge": "./scripts/mergeAndPush.sh",
     "pull-all": "./scripts/pullAll.sh",
     "format": "bun fmt --no-script",

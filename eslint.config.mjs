@@ -140,6 +140,92 @@ const restrictedImportPatterns = [
   },
 ];
 
+const restrictedSyntax = [
+  {
+    selector: 'TSEnumDeclaration',
+    message: "Please don't declare enums, use union types instead.",
+  },
+];
+
+// The rules of contributingGuides/STYLING.md, one constant per rule. The blocks
+// under "Styling rules" below decide which files each one covers.
+const STYLING_GUIDE = 'See contributingGuides/STYLING.md.';
+
+// A hex colour, or an rgb()/hsl() with a number written out. A string that only
+// gets its numbers at run time (`rgba(${red}, ...)`) is not a raw colour.
+const rawColor =
+  '/(^|[^\\w&#])#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\\w-])|\\b(rgb|hsl)a?\\(\\s*[.\\d]/i';
+const rawColors = [
+  {
+    selector: `:matches(Literal[value=${rawColor}], TemplateElement[value.raw=${rawColor}])`,
+    message: `Don't write a raw colour here. Use a token from \`useTheme()\` or a named style. A new shade goes into src/styles/theme/colors.ts and gets a meaning in both themes. ${STYLING_GUIDE}`,
+  },
+];
+
+// `raw` starts with a digit for numbers only, a string's starts with a quote.
+const typeSizeName = '/^(fontSize|lineHeight)$/';
+const typeSizeNumber =
+  ':matches(Literal[raw=/^[.\\d]/], UnaryExpression[argument.raw=/^[.\\d]/])';
+const rawTypeSizes = [
+  {
+    selector: [
+      `Property:matches([key.name=${typeSizeName}], [key.value=${typeSizeName}])`,
+      `JSXAttribute[name.name=${typeSizeName}] > JSXExpressionContainer`,
+      'CallExpression[callee.property.name=/^get(FontSize|LineHeight)Style$/]',
+    ]
+      .flatMap(parent => [
+        `${parent} > ${typeSizeNumber}`,
+        `${parent} > :matches(ConditionalExpression, LogicalExpression, TSAsExpression) > ${typeSizeNumber}`,
+      ])
+      .join(', '),
+    message: `Don't write a font size or line height as a number. Use an entry of src/styles/variables.ts, or add one there. Entries made with getValueUsingPixelRatio grow with the phone's text size, so they don't equal a plain number. ${STYLING_GUIDE}`,
+  },
+];
+
+const localStyleSheets = [
+  {
+    selector:
+      'MemberExpression[object.name="StyleSheet"][property.name="create"]',
+    message: `Don't create a style sheet outside src/styles. Use helper classes, or add a style named after the component to \`staticStyles\` in src/styles/index.ts. ${STYLING_GUIDE}`,
+  },
+];
+
+// Any object written inside a style prop: alone, in an array, behind `&&` or a
+// ternary, or returned from a function. Not the arguments of a call, such as
+// `StyleUtils.getX({...})`, and not an object inside an object already reported.
+const styleProp = 'JSXAttribute[name.name=/^(style|styles|\\w+Styles?)$/]';
+const inlineStyles = [
+  {
+    selector: [
+      `${styleProp} ObjectExpression:not(${styleProp} :matches(CallExpression, ObjectExpression) ObjectExpression)`,
+      `${styleProp} > JSXExpressionContainer > CallExpression[callee.object.name="StyleSheet"] > ArrayExpression > ObjectExpression`,
+    ].join(', '),
+    message: `Don't write a style object inline. Pass an array of helper classes and named styles from \`useThemeStyles()\`. A value known only while rendering goes through a function in \`dynamicStyles\` or \`StyleUtils\`. ${STYLING_GUIDE}`,
+  },
+];
+
+// A pattern, so that it matches the alias and relative paths alike.
+const themeColorsImport = {
+  group: ['@styles/theme/colors', '**/styles/theme/colors'],
+  message:
+    'Do not import colors directly. Please use the `useTheme` hook instead.',
+};
+
+// A later block replaces the options of an earlier one, so every block that sets
+// one of these two rules has to start from the entries that apply everywhere.
+const restrictSyntax = (...rules) => [
+  'error',
+  ...restrictedSyntax,
+  ...rules.flat(),
+];
+const restrictImports = (...patterns) => [
+  'error',
+  {
+    paths: restrictedImportPaths,
+    patterns: [...restrictedImportPatterns, ...patterns],
+  },
+];
+
 export default defineConfig([
   expensifyConfig,
   typescriptEslint.configs.recommendedTypeChecked,
@@ -331,13 +417,7 @@ export default defineConfig([
       'react-compiler/react-compiler': 'error',
 
       // Disallow usage of certain functions and imports
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: 'TSEnumDeclaration',
-          message: "Please don't declare enums, use union types instead.",
-        },
-      ],
+      'no-restricted-syntax': restrictSyntax(),
       'no-restricted-properties': [
         'error',
         {
@@ -347,13 +427,7 @@ export default defineConfig([
             'Usage of Image.getSize is restricted. Please use the width and height that the image picker or `expo-image-manipulator` returns.',
         },
       ],
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: restrictedImportPaths,
-          patterns: restrictedImportPatterns,
-        },
-      ],
+      'no-restricted-imports': restrictImports(),
 
       // Other rules
       curly: 'error',
@@ -386,6 +460,65 @@ export default defineConfig([
         },
       ],
     },
+  },
+
+  // Styling rules. Each block repeats what still applies to its files.
+  {
+    files: ['src/**/*.{ts,tsx,js,jsx}'],
+    ignores: ['**/__tests__/**', '**/__mocks__/**'],
+    rules: {
+      'no-restricted-syntax': restrictSyntax(
+        rawColors,
+        rawTypeSizes,
+        localStyleSheets,
+        inlineStyles,
+      ),
+      'no-restricted-imports': restrictImports(themeColorsImport),
+    },
+  },
+  // Files that hold a colour as data, not as a style.
+  {
+    files: [
+      // The mascot's artwork, the same in every theme.
+      'src/components/KirokuLogo/**',
+      // Session palettes as accounts have them saved.
+      'src/libs/SessionColorPalettes.ts',
+      // An example of a colour code, shown to the user.
+      'src/languages/**/*.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': restrictSyntax(
+        rawTypeSizes,
+        localStyleSheets,
+        inlineStyles,
+      ),
+    },
+  },
+  {
+    // These read colors.ts outside React, so no hook can give them a theme.
+    files: [
+      // The palettes a user can pick.
+      'src/libs/SessionColorPalettes.ts',
+      // One colour per kind of drink in the charts, the same in every theme.
+      'src/libs/Statistics/drinkKeyMeta.ts',
+    ],
+    rules: {'no-restricted-imports': restrictImports()},
+  },
+  // The style system itself.
+  {
+    files: ['src/styles/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': restrictSyntax(rawColors, rawTypeSizes),
+      'no-restricted-imports': restrictImports(),
+    },
+  },
+  {
+    files: ['src/styles/theme/**/*.{ts,tsx}'],
+    rules: {'no-restricted-syntax': restrictSyntax(rawTypeSizes)},
+  },
+  {
+    files: ['src/styles/variables.ts'],
+    rules: {'no-restricted-syntax': restrictSyntax(rawColors)},
   },
 
   // Enforce every Onyx type and its properties to have a JSDoc comment.

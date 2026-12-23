@@ -15,7 +15,7 @@ Coding standards for the Kiroku app. Each standard is a standalone file in `rule
 | Performance          | `PERF-*`                 | Render optimization, memo patterns, useEffect hygiene, data selection |
 | Consistency          | `CONSISTENCY-*`          | Platform checks, magic values, unused props, ESLint discipline        |
 | Clean React Patterns | `CLEAN-REACT-PATTERNS-*` | Composition, component ownership, state structure                     |
-| Styling              | `STYLING-*`              | Theme tokens, semantic color choice, brand color sync                 |
+| Styling              | `STYLING-*`              | Theme tokens, brand color sync, no inline styles, reuse before adding |
 
 ## Quick Reference
 
@@ -57,10 +57,14 @@ Coding standards for the Kiroku app. Each standard is a standalone file in `rule
 
 ### Styling
 
-- [STYLING-1](rules/styling-1-no-raw-hex.md) — No raw hex codes in components
+- [STYLING-1](rules/styling-1-no-raw-hex.md) — No raw colors outside the theme
 - [STYLING-2](rules/styling-2-use-theme-hook.md) — Use the useTheme hook, never import theme files directly
 - [STYLING-3](rules/styling-3-pick-specific-token.md) — Pick the most specific semantic token for the role
 - [STYLING-4](rules/styling-4-brand-color-sync.md) — Brand color edits go through the sync script
+- [STYLING-5](rules/styling-5-no-inline-styles.md): Do not use inline style objects
+- [STYLING-6](rules/styling-6-reuse-existing-styles.md): Reuse an existing style or StyleUtils helper before adding one
+
+How styles are organized, and how to fix a failing lint rule: [`contributingGuides/STYLING.md`](../../../contributingGuides/STYLING.md).
 
 ## Usage
 

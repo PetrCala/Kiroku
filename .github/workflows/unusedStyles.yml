@@ -1,0 +1,41 @@
+name: Check unused styles
+
+# Fails when nothing in the app reads a key of src/styles/index.ts any more. Not a
+# required check on master, which is why it may skip pull requests that don't touch
+# the app: a required one that never starts blocks the merge.
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+    branches-ignore: [staging, production]
+    paths:
+      - src/**
+      - scripts/findUnusedStyles.ts
+      - scripts/utils/StyleUsage.ts
+      - .github/workflows/unusedStyles.yml
+
+concurrency:
+  group: ${{ github.ref }}-unused-styles
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  unusedStyles:
+    name: Check for unused styles
+    if: ${{ github.actor != 'KirokuAdmin' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: ./.github/actions/composite/setupBun
+
+      - name: Look for unused styles
+        run: bun run gh-actions-unused-styles
+        env:
+          CI: true
