@@ -18,7 +18,7 @@ type DrinkProfile = {
   /** When the profile was computed, in epoch ms. */
   computed_at: number;
 
-  /** How many sessions fed it; 0 means the population prior alone. */
+  /** How many sessions fed it; 0 means the prior alone. */
   session_count: number;
 
   /** What the user drinks, regardless of the time of day. */

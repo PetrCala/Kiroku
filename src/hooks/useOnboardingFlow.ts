@@ -3,6 +3,7 @@ import {useOnyx} from 'react-native-onyx';
 import {useConfig} from '@context/global/ConfigContext';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserData from '@hooks/useCurrentUserData';
+import useFeatureFlag from '@hooks/useFeatureFlag';
 import {
   getOnboardingLastVisitedPath,
   hasAcceptedCurrentTerms,
@@ -24,7 +25,10 @@ type OnboardingFlowState = {
   /** The route to land on when onboarding mounts. Null when no step applies. */
   currentOnboardingRoute: Route | null;
 
-  /** Last onboarding path the user visited, used to resume progress. */
+  /**
+   * Last onboarding path the user visited, used to resume progress. Undefined
+   * when only the usual drinks step is left, which is never stored as a path.
+   */
   lastVisitedPath: string | undefined;
 
   /** Honors `CONFIG.SKIP_ONBOARDING` — dev/E2E escape hatch. */
@@ -35,6 +39,7 @@ function useOnboardingFlow(): OnboardingFlowState {
   const {auth} = useFirebase();
   const userID = auth?.currentUser?.uid;
   const {config} = useConfig();
+  const isFirstRunSetupEnabled = useFeatureFlag('FIRST_RUN_SETUP');
   // Positive proof that THIS session's `app/open` succeeded and delivered the
   // user record. Set only by OpenApp's `successData` (reset on cold launch and
   // sign-out), so unlike `isLoadingApp === false` it can't be flipped by a
@@ -85,8 +90,28 @@ function useOnboardingFlow(): OnboardingFlowState {
       };
     }
 
+    const hasAcceptedTerms = hasAcceptedCurrentTerms(userData, config);
+
+    // Terms and username are done, so only the usual drinks step is left. That
+    // step isn't stored as the last visited path, because an older build would
+    // try to open it. The stored path is the step before, and resuming there
+    // would ask for the username again.
+    if (
+      isFirstRunSetupEnabled &&
+      hasAcceptedTerms &&
+      userData?.profile?.username_chosen === true
+    ) {
+      return {
+        isReady,
+        shouldFireOnboarding: true,
+        currentOnboardingRoute: ROUTES.ONBOARDING_USUAL_DRINKS,
+        lastVisitedPath: undefined,
+        skipOnboarding,
+      };
+    }
+
     let currentOnboardingRoute: Route;
-    if (!hasAcceptedCurrentTerms(userData, config)) {
+    if (!hasAcceptedTerms) {
       currentOnboardingRoute = ROUTES.ONBOARDING_TERMS;
     } else if (userData?.profile?.username_chosen === false) {
       currentOnboardingRoute = ROUTES.ONBOARDING_DISPLAY_NAME;
@@ -101,7 +126,7 @@ function useOnboardingFlow(): OnboardingFlowState {
       lastVisitedPath: getOnboardingLastVisitedPath(userData),
       skipOnboarding,
     };
-  }, [userID, userData, config, userDataHydrated]);
+  }, [userID, userData, config, userDataHydrated, isFirstRunSetupEnabled]);
 
   return flowState;
 }

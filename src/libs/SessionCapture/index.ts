@@ -7,8 +7,9 @@ import {
   isSameServing,
 } from '@libs/SessionEntries';
 import type {DrinkServing, SessionEntryWithId} from '@libs/SessionEntries';
+import {getUsualServing} from '@libs/UsualDrinks';
 import CONST from '@src/CONST';
-import type {DrinkingSession, DrinkKey} from '@src/types/onyx';
+import type {DrinkingSession, DrinkKey, UsualDrinks} from '@src/types/onyx';
 
 const MINUTE_MS = 60_000;
 
@@ -55,22 +56,35 @@ function isLaterEntry(a: SessionEntryWithId, b: SessionEntryWithId): boolean {
 }
 
 /**
- * The serving the session screen offers for `drinkKey` before the user
- * changes it: the serving of the latest drink of that type in this session,
- * before the first one the serving they had it in on another night
- * (`earlierServing`, from `ServingHistory`), and without one the type's
- * default. Someone on 0.5 l of 7% tonight gets that again when the wheel is
- * back on beer, and next week too.
+ * The serving offered for `drinkKey` before the user changes it, the first of
+ * these there is:
+ *
+ * 1. the serving of the latest drink of that type in this session,
+ * 2. the serving they had it in on another night (`earlierServing`, from
+ *    `ServingHistory`),
+ * 3. their usual serving,
+ * 4. the type's default.
+ *
+ * Someone on 0.5 l of 7% tonight gets that again when the wheel is back on
+ * beer, and next week too, whatever they said they usually have.
+ *
+ * A usual serving counts only here, when a drink is about to be logged, and is
+ * stamped on it (`getServingOverrides`). A logged drink that names no serving
+ * still reads as the type's default, so changing what is usual never changes
+ * history.
  */
 function getQuickAddServing(
   session: DrinkingSession | null | undefined,
   drinkKey: DrinkKey,
   earlierServing?: DrinkServing,
+  usualDrinks?: UsualDrinks,
 ): DrinkServing | undefined {
   const latest = getLatestEntry(session, drinkKey);
   return latest
     ? getEntryServing(latest)
-    : (earlierServing ?? getDefaultServing(drinkKey));
+    : (earlierServing ??
+        getUsualServing(usualDrinks, drinkKey) ??
+        getDefaultServing(drinkKey));
 }
 
 /**
