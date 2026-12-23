@@ -53,13 +53,9 @@ function BaseTextInput(
     iconLeft = null,
     icon = null,
     textInputContainerStyles,
-    touchableInputWrapperStyle,
     containerStyles,
     inputStyle,
-    forceActiveLabel = false,
     autoFocus = false,
-    disableKeyboard = false,
-    autoGrow = false,
     autoGrowHeight = false,
     maxAutoGrowHeight,
     hideFocusedState = false,
@@ -69,12 +65,8 @@ function BaseTextInput(
     shouldDelayFocus = false,
     multiline = false,
     autoCorrect = true,
-    prefixCharacter = '',
     inputID,
     shouldShowClearButton = false,
-    prefixContainerStyle = [],
-    prefixStyle = [],
-    contentWidth,
     ...props
   }: BaseTextInputProps,
   ref: ForwardedRef<BaseTextInputRef>,
@@ -95,15 +87,13 @@ function BaseTextInput(
   // Disabling this line for safeness as nullish coalescing works only if the value is undefined or null
   // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
   const initialValue = value || defaultValue || '';
-  const initialActiveLabel =
-    !!forceActiveLabel || initialValue.length > 0 || !!prefixCharacter;
+  const initialActiveLabel = initialValue.length > 0;
   const isMultiline = multiline || autoGrowHeight;
 
   const [isFocused, setIsFocused] = useState(false);
   const [passwordHidden, setPasswordHidden] = useState(
     inputProps.secureTextEntry,
   );
-  const [textInputWidth, setTextInputWidth] = useState(0);
   const [textInputHeight, setTextInputHeight] = useState(0);
   const [height, setHeight] = useState<number>(variables.componentSizeLarge);
   const [width, setWidth] = useState<number | null>(null);
@@ -176,7 +166,7 @@ function BaseTextInput(
   const deactivateLabel = useCallback(() => {
     const inputValue = value ?? '';
 
-    if (!!forceActiveLabel || inputValue.length !== 0 || prefixCharacter) {
+    if (inputValue.length !== 0) {
       return;
     }
 
@@ -185,7 +175,7 @@ function BaseTextInput(
       styleConst.INACTIVE_LABEL_SCALE,
     );
     isLabelActive.current = false;
-  }, [animateLabel, forceActiveLabel, prefixCharacter, value]);
+  }, [animateLabel, value]);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const onFocus = (event: any) => {
@@ -305,7 +295,6 @@ function BaseTextInput(
   const newTextInputContainerStyles: StyleProp<ViewStyle> = StyleSheet.flatten([
     styles.textInputContainer,
     textInputContainerStyles,
-    (autoGrow || !!contentWidth) && StyleUtils.getWidthStyle(textInputWidth),
     !hideFocusedState && isFocused && styles.borderColorFocus,
     (!!hasError || !!errorText) && styles.borderColorDanger,
     autoGrowHeight && {
@@ -315,12 +304,6 @@ function BaseTextInput(
           : undefined,
     },
   ]);
-
-  const inputPaddingLeft =
-    !!prefixCharacter &&
-    StyleUtils.getPaddingLeft(
-      StyleUtils.getCharacterPadding(prefixCharacter) + styles.pl1.paddingLeft,
-    );
 
   return (
     <>
@@ -346,15 +329,8 @@ function BaseTextInput(
                 typeof maxAutoGrowHeight === 'number' ? maxAutoGrowHeight : 0,
               ),
             !isMultiline && styles.componentHeightLarge,
-            touchableInputWrapperStyle,
           ]}>
-          <View
-            style={[
-              newTextInputContainerStyles,
-
-              // When autoGrow is on and minWidth is not supplied, add a minWidth to allow the input to be focusable.
-              autoGrow && !newTextInputContainerStyles?.minWidth && styles.mnw2,
-            ]}>
+          <View style={newTextInputContainerStyles}>
             {hasLabel ? (
               <>
                 {/* Adding this background to the label only for multiline text input,
@@ -392,22 +368,6 @@ function BaseTextInput(
                   />
                 </View>
               )}
-              {!!prefixCharacter && (
-                <View
-                  style={[styles.textInputPrefixWrapper, prefixContainerStyle]}>
-                  <Text
-                    tabIndex={-1}
-                    style={[
-                      styles.textInputPrefix,
-                      !hasLabel && styles.pv0,
-                      styles.pointerEventsNone,
-                      prefixStyle,
-                    ]}
-                    dataSet={{[CONST.SELECTION_SCRAPER_HIDDEN_ELEMENT]: true}}>
-                    {prefixCharacter}
-                  </Text>
-                </View>
-              )}
               <InputComponent
                 ref={(element: AnimatedTextInputRef | null): void => {
                   const baseTextInputRef = element as BaseTextInputRef | null;
@@ -440,7 +400,6 @@ function BaseTextInput(
                   styles.w100,
                   inputStyle,
                   (!hasLabel || isMultiline) && styles.pv0,
-                  inputPaddingLeft,
                   inputProps.secureTextEntry && styles.secureInput,
 
                   !isMultiline && {height, lineHeight: undefined},
@@ -468,17 +427,12 @@ function BaseTextInput(
                 onChangeText={setValue}
                 secureTextEntry={passwordHidden}
                 onPressOut={inputProps.onPress}
-                showSoftInputOnFocus={!disableKeyboard}
                 keyboardType={getSecureEntryKeyboardType(
                   inputProps.keyboardType,
                   inputProps.secureTextEntry ?? false,
                   passwordHidden ?? false,
                 )}
-                inputMode={
-                  !disableKeyboard
-                    ? inputProps.inputMode
-                    : CONST.INPUT_MODE.NONE
-                }
+                inputMode={inputProps.inputMode}
                 value={value}
                 selection={inputProps.selection}
                 readOnly={isReadOnly}
@@ -528,64 +482,22 @@ function BaseTextInput(
           <FormHelpMessage isError={!!errorText} message={inputHelpText} />
         )}
       </View>
-      {contentWidth && (
-        <View
-          style={[
-            inputStyle as ViewStyle,
-            styles.hiddenElementOutsideOfWindow,
-            styles.visibilityHidden,
-            styles.wAuto,
-            inputPaddingLeft,
-          ]}
-          onLayout={e => {
-            if (
-              e.nativeEvent.layout.width === 0 &&
-              e.nativeEvent.layout.height === 0
-            ) {
-              return;
-            }
-            setTextInputWidth(e.nativeEvent.layout.width);
-            setTextInputHeight(e.nativeEvent.layout.height);
-          }}>
-          <Text
-            style={[
-              inputStyle,
-              autoGrowHeight &&
-                styles.autoGrowHeightHiddenInput(
-                  width ?? 0,
-                  typeof maxAutoGrowHeight === 'number'
-                    ? maxAutoGrowHeight
-                    : undefined,
-                ),
-              {width: contentWidth},
-            ]}>
-            {/* \u200B added to solve the issue of not expanding the text input enough when the value ends with '\n' (https://github.com/Expensify/App/issues/21271) */}
-            {value
-              ? `${value}${value.endsWith('\n') ? '\u200B' : ''}`
-              : placeholder}
-          </Text>
-        </View>
-      )}
       {/*
                  Text input component doesn't support auto grow by default.
                  We're using a hidden text input to achieve that.
-                 This text view is used to calculate width or height of the input value given textStyle in this component.
+                 This text view is used to calculate the height of the input value given textStyle in this component.
                  This Text component is intentionally positioned out of the screen.
              */}
-      {(!!autoGrow || autoGrowHeight) && (
-        // Add +2 to width on Safari browsers so that text is not cut off due to the cursor or when changing the value
-        // https://github.com/Expensify/App/issues/8158
-        // https://github.com/Expensify/App/issues/26628
+      {autoGrowHeight && (
         <Text
           style={[
             inputStyle,
-            autoGrowHeight &&
-              styles.autoGrowHeightHiddenInput(
-                width ?? 0,
-                typeof maxAutoGrowHeight === 'number'
-                  ? maxAutoGrowHeight
-                  : undefined,
-              ),
+            styles.autoGrowHeightHiddenInput(
+              width ?? 0,
+              typeof maxAutoGrowHeight === 'number'
+                ? maxAutoGrowHeight
+                : undefined,
+            ),
             styles.hiddenElementOutsideOfWindow,
             styles.visibilityHidden,
           ]}
@@ -596,7 +508,6 @@ function BaseTextInput(
             ) {
               return;
             }
-            setTextInputWidth(e.nativeEvent.layout.width);
             setTextInputHeight(e.nativeEvent.layout.height);
           }}>
           {/* \u200B added to solve the issue of not expanding the text input enough when the value ends with '\n' (https://github.com/Expensify/App/issues/21271) */}

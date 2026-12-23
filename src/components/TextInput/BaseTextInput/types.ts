@@ -36,28 +36,14 @@ type CustomBaseTextInputProps = {
   /** Customize the TextInput container */
   textInputContainerStyles?: StyleProp<ViewStyle>;
 
-  /** Customizes the touchable wrapper of the TextInput component */
-  touchableInputWrapperStyle?: StyleProp<ViewStyle>;
-
   /** Customize the main container */
   containerStyles?: StyleProp<ViewStyle>;
 
   /** input style */
   inputStyle?: StyleProp<TextStyle>;
 
-  /** If present, this prop forces the label to remain in a position where it will not collide with input text */
-  forceActiveLabel?: boolean;
-
   /** Should the input auto focus? */
   autoFocus?: boolean;
-
-  /** Disable the virtual keyboard  */
-  disableKeyboard?: boolean;
-
-  /**
-   * Autogrow input container length based on the entered text.
-   */
-  autoGrow?: boolean;
 
   /**
    * Autogrow input container height based on the entered text
@@ -74,12 +60,6 @@ type CustomBaseTextInputProps = {
 
   /** Hint text to display below the TextInput */
   hint?: string;
-
-  /** Prefix character */
-  prefixCharacter?: string;
-
-  /** Suffix character */
-  suffixCharacter?: string;
 
   /** Whether autoCorrect functionality should enable  */
   autoCorrect?: boolean;
@@ -123,21 +103,6 @@ type CustomBaseTextInputProps = {
 
   /** Callback when the clear button is pressed */
   onClear?: () => void;
-
-  /** Style for the prefix */
-  prefixStyle?: StyleProp<TextStyle>;
-
-  /** Style for the prefix container */
-  prefixContainerStyle?: StyleProp<ViewStyle>;
-
-  /** Style for the suffix */
-  suffixStyle?: StyleProp<TextStyle>;
-
-  /** Style for the suffix container */
-  suffixContainerStyle?: StyleProp<ViewStyle>;
-
-  /** The width of inner content */
-  contentWidth?: number;
 };
 
 type BaseTextInputRef = HTMLFormElement | AnimatedTextInputRef;
