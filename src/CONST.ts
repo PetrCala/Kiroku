@@ -1010,7 +1010,8 @@ const CONST = {
     INVISIBLE_CHARACTERS_GROUPS: /[\p{C}\p{Z}]/gu,
     EMAIL:
       /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|.(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/,
-    OTHER_INVISIBLE_CHARACTERS: /[\u3164]/g,
+    // Hangul fillers and the blank Braille pattern: letters and symbols to Unicode, nothing on screen.
+    OTHER_INVISIBLE_CHARACTERS: /[\u3164\u115f\u1160\uffa0\u2800]/g,
     // at least 8 characters, 1 capital letter, 1 lowercase number, 1 number
     COMPLEX_PASSWORD: /^(?=.*[A-Z])(?=.*[0-9])(?=.*[a-z]).{8,}$/,
   },
