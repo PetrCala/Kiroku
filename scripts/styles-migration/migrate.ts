@@ -2,7 +2,7 @@
 /**
  * Moves Kiroku's styles into the form that `docs/styles.md` describes, one step at a time:
  *
- *   bun scripts/styles-migration/migrate.ts comments|split|merge|tokens|localSheets
+ *   bun scripts/styles-migration/migrate.ts comments|split|merge|tokens|localSheets|inline
  *
  * The README next to this file has the order of commands. A step changes only what `migrationData.ts` lists, prints what it couldn't change
  * (exit code 1), and does nothing the second time.
@@ -23,6 +23,7 @@ import {
   DEAD_FONTS,
   DEAD_TYPES,
   FONT_FILES,
+  GENERAL_KEYS,
   LOCAL_SHEETS,
   MERGES,
   MERGE_PATCHES,
@@ -54,6 +55,8 @@ import {
   removeUnusedHooks,
   removeUnusedImports,
 } from './utils/imports';
+import {isFunctionNode, shorten} from './utils/StyleExpressions';
+import InlineStyles from './utils/InlineStyles';
 import replaceReference, {getCommentLines} from './utils/references';
 import type {Outcome} from './utils/references';
 import SourceEditor from './utils/SourceEditor';
@@ -66,7 +69,14 @@ import {loadStyleCases, toText} from './utils/StyleValues';
 import type {StyleObject} from './utils/StyleValues';
 
 const ROOT = path.resolve(__dirname, '../..');
-const STEPS = ['comments', 'split', 'merge', 'tokens', 'localSheets'] as const;
+const STEPS = [
+  'comments',
+  'split',
+  'merge',
+  'tokens',
+  'localSheets',
+  'inline',
+] as const;
 type Step = TupleToUnion<typeof STEPS>;
 
 /** Names that a step can leave without a use, checked in every file with a local sheet. */
@@ -104,6 +114,9 @@ class StyleMigration {
 
   private readonly lists: string[] = [];
 
+  /** Places that lint doesn't report, for information. */
+  private readonly others: string[] = [];
+
   run(step: Step): boolean {
     this[step]();
     this.editors.forEach(editor => editor.save());
@@ -133,6 +146,11 @@ class StyleMigration {
     if (this.lists.length > 0) {
       logInfo(
         `Lists of styles where one style stood. Check that the component takes a list:\n${this.lists.map(item => `  ${item}`).join('\n')}`,
+      );
+    }
+    if (this.others.length > 0) {
+      logInfo(
+        `Not converted, and lint doesn't ask for it (${this.others.length}):\n${this.others.map(item => `  ${item}`).join('\n')}`,
       );
     }
     if (this.problems.length > 0) {
@@ -289,6 +307,59 @@ class StyleMigration {
       this.problems.push(`${STYLE_INDEX}: run split first`);
     }
     this.reportOtherSheets();
+  }
+
+  /** Replaces inline objects by helper classes. What is left needs a style of its own, and that takes a name. */
+  private inline(): void {
+    const program = createStyleProgram(ROOT);
+    const usage = new StyleUsage(program);
+    const styles = new InlineStyles(
+      program,
+      usage,
+      loadStyleCases(ROOT),
+      GENERAL_KEYS,
+    );
+    const components = new Map<string, Map<ts.Node, string>>();
+    styles.find().forEach(({file, node, keys, reason, isDirect}) => {
+      const place = `${file}:${usage.getLine(node)} ${shorten(node)}`;
+      if (!keys) {
+        const isAllowed = /eslint-disable-next-line no-restricted-syntax/.test(
+          node.getSourceFile().text.slice(node.getFullStart() - 400, node.end),
+        );
+        if (!isAllowed) {
+          (isDirect ? this.problems : this.others).push(`${place}: ${reason}`);
+        }
+        return;
+      }
+      const functions = components.get(file) ?? new Map<ts.Node, string>();
+      components.set(file, functions);
+      const owner = isDirect
+        ? StyleMigration.getStylesName(node, functions)
+        : null;
+      if (!owner) {
+        this.others.push(`${place}: the same as ${keys.join(' + ')}`);
+        return;
+      }
+      this.note(
+        replaceReference(this.getEditor(file), {
+          node,
+          references: keys.map(key => `${owner}.${key}`),
+        }),
+      );
+    });
+    components.forEach((functions, file) => {
+      if (functions.size === 0) {
+        return;
+      }
+      const editor = this.getEditor(file);
+      const needsImport = StyleMigration.insertHooks(editor, functions);
+      editor.apply();
+      if (needsImport) {
+        addImport(editor, 'useThemeStyles', '@hooks/useThemeStyles');
+      }
+      removeUnusedHooks(editor, ['useTheme']);
+      removeUnusedImports(editor, ['useTheme', 'variables']);
+    });
   }
 
   // ------------------------------------------------------- texts and values
@@ -681,20 +752,7 @@ const styles = (theme: ThemeColors) =>
         this.takeColors(editor, node, style.colors);
       }
     });
-    functions.forEach((name, node) => {
-      if (name !== 'new') {
-        return;
-      }
-      const {body} = node as ts.FunctionDeclaration;
-      if (body) {
-        const position = editor.getLineEnd(body.getStart());
-        editor.replace(
-          position,
-          position,
-          '  const styles = useThemeStyles();\n',
-        );
-      }
-    });
+    const needsImport = StyleMigration.insertHooks(editor, functions);
     StyleMigration.removeStatement(editor, statement);
     const texts = Object.entries(sheet.styles).flatMap(([name, {to}]) => {
       const block = properties.get(name);
@@ -714,7 +772,7 @@ const styles = (theme: ThemeColors) =>
       }
     });
     editor.apply();
-    if ([...functions.values()].includes('new')) {
+    if (needsImport) {
       addImport(editor, 'useThemeStyles', '@hooks/useThemeStyles');
     }
     this.patch(after.map(patch => ({...patch, file})));
@@ -821,6 +879,27 @@ const styles = (theme: ThemeColors) =>
     }
   }
 
+  /** Gives each component that has none its `styles`. Says whether the file needs the import. */
+  private static insertHooks(
+    editor: SourceEditor,
+    functions: Map<ts.Node, string>,
+  ): boolean {
+    const components = [...functions].flatMap(([node, name]) =>
+      name === 'new' && ts.isFunctionDeclaration(node) && node.body
+        ? [node.body]
+        : [],
+    );
+    components.forEach(body => {
+      const position = editor.getLineEnd(body.getStart());
+      editor.replace(
+        position,
+        position,
+        '  const styles = useThemeStyles();\n',
+      );
+    });
+    return components.length > 0;
+  }
+
   private reportOtherSheets(): void {
     const known = new Set(
       LOCAL_SHEETS.map(({file, sheet}) => `${file} ${sheet}`),
@@ -880,12 +959,13 @@ const styles = (theme: ThemeColors) =>
         component = current;
       }
     }
-    if (!component || !ts.isFunctionDeclaration(component)) {
+    if (!component || !isFunctionNode(component)) {
       return null;
     }
     let name = functions.get(component);
     if (!name) {
-      const hook = component.body?.statements
+      const {body} = component;
+      const hook = (body && ts.isBlock(body) ? [...body.statements] : [])
         .filter(ts.isVariableStatement)
         .flatMap(({declarationList}) => [...declarationList.declarations])
         .find(({initializer}) => initializer?.getText() === 'useThemeStyles()');
@@ -895,6 +975,9 @@ const styles = (theme: ThemeColors) =>
         ts.isObjectBindingPattern(props) &&
         props.elements.some(item => item.name.getText() === 'styles');
       name = hook?.name.getText() ?? (isProp ? 'styles' : 'new');
+      if (name === 'new' && !ts.isFunctionDeclaration(component)) {
+        return null;
+      }
       functions.set(component, name);
     }
     return name === 'new' ? 'styles' : name;

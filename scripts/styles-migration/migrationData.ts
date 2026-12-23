@@ -1615,6 +1615,17 @@ const SHEET_UNUSED: Record<string, string[]> = {
   'src/Kiroku.tsx': ['StyleSheet', 'colors'],
 };
 
+/** Keys of `index.ts` that say no more than their value, with the theme colour in them. An inline object with that value can become one. */
+const GENERAL_KEYS: Record<string, string | null> = {
+  appBG: 'appBG',
+  bgTransparent: null,
+  highlightBG: 'highlightBG',
+  textBold: null,
+  textDanger: 'danger',
+  textOnBrand: 'textOnBrand',
+  textPlainColor: 'text',
+};
+
 export type {
   CommentRule,
   ImportSpec,
@@ -1630,6 +1641,7 @@ export {
   DEAD_FONTS,
   DEAD_TYPES,
   FONT_FILES,
+  GENERAL_KEYS,
   LOCAL_SHEETS,
   MERGES,
   MERGE_PATCHES,
