@@ -10,9 +10,9 @@ paths:
 
 ## Key Navigators
 
-- **ProtectedScreens**: Authenticated app screens
-- **PublicScreens**: Login and onboarding screens
-- **RHP (Right Hand Panel/Pane)**: Settings and details panel
-- **Central Pane**: Main content area
-- **LHN (Left Hand Navigation)**: Unused currently
-- **RHP**: Contextual panels and settings
+- **PublicScreens**: root stack for signed-out users
+- **AuthScreens**: root stack for signed-in users
+- **BottomTabNavigator**: Home, Friends, Statistics and Settings, always at the bottom of the signed-in stack
+- **RHP (Right Hand Panel, `RightModalNavigator`)**: sessions, profiles, settings and social screens, opened over the tabs
+
+There's one layout on every platform. More in `contributingGuides/NAVIGATION.md`.
