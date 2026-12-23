@@ -11,22 +11,26 @@ The refactor changes no pixel. It has no feature flag, because there's nothing t
 
 Measured on `2bfb27ec7` (2026-12-23), against Expensify's `main` of the same day.
 
-| Measure                                                         | Number                                   |
-| --------------------------------------------------------------- | ---------------------------------------- |
-| Lines under `src/styles`                                        | 7,647 in 80 files                        |
-| Largest files                                                   | `index.ts` 3,583, `utils/index.ts` 1,340 |
-| Style keys in `index.ts` (Expensify: 1,251)                     | 474                                      |
-| Same key and value as Expensify / different value / Kiroku only | 92 / 71 / 311                            |
-| Unused style keys, helper classes, variables, theme keys        | 0                                        |
-| Other dead entries (fonts, types)                               | 7                                        |
-| Lines of commented-out code                                     | 38                                       |
-| Groups of keys with equal values                                | 33 (39 keys too many)                    |
-| Keys that equal one to three helper classes                     | 32                                       |
-| Files with their own `StyleSheet.create` (Expensify: 2)         | 36, with 111 keys                        |
-| Inline style objects                                            | 297: 160 static, 137 dynamic             |
-| Styles written out in more than one component                   | 33                                       |
-| Raw colours outside `theme/colors.ts`                           | 42                                       |
-| Raw font sizes and line heights                                 | 31                                       |
+| Measure                                                         | Before                                   | After                                    |
+| --------------------------------------------------------------- | ---------------------------------------- | ---------------------------------------- |
+| Lines under `src/styles`                                        | 7,647 in 80 files                        | 8,516 in 80 files                        |
+| Largest files                                                   | `index.ts` 3,583, `utils/index.ts` 1,340 | `index.ts` 4,256, `utils/index.ts` 1,509 |
+| Style keys in `index.ts` (Expensify: 1,251)                     | 474                                      | 576                                      |
+| Same key and value as Expensify / different value / Kiroku only | 92 / 71 / 311                            | not measured                             |
+| Unused style keys, helper classes, variables, theme keys        | 0                                        | 0                                        |
+| Other dead entries (fonts, types)                               | 7                                        | 0                                        |
+| Lines of commented-out code                                     | 38                                       | 0                                        |
+| Groups of keys with equal values                                | 33 (39 keys too many)                    | 27 (33 keys too many)                    |
+| Keys that equal one to three helper classes                     | 32                                       | 11                                       |
+| Files with their own `StyleSheet.create` (Expensify: 2)         | 36, with 111 keys                        | 0                                        |
+| Inline style objects                                            | 297: 160 static, 137 dynamic             | 32: 8 static, 24 dynamic                 |
+| Styles written out in more than one component                   | 33                                       | 0                                        |
+| Raw colours outside `theme/colors.ts`                           | 42                                       | 13                                       |
+| Raw font sizes and line heights                                 | 31                                       | 0                                        |
+
+"After" was measured on `68213df2c`. Lines and keys went up, because the styles that components kept for themselves moved in. The equal
+keys that are left stay under rules 2 and 3 of section 3. Of the 13 raw colours, 11 add transparency to a colour in code and two are
+functions that build a colour from numbers.
 
 What it means:
 
@@ -90,3 +94,130 @@ ignores the entry, and compiling the style doesn't change either.
 | `Badge`, `Switch`, `Skeleton`, `Section` and the tab bars keep Kiroku's look and code     | Expensify's versions look different                                                                           | Adopt them as a visible design change                     |
 | The provider and hook names stay                                                          | No gain on screen, some risk                                                                                  | Align them during a later sync                            |
 | Lint now rejects raw colours, raw font sizes, local style sheets and inline style objects | Otherwise the second system grows back                                                                        | Keep them as review rules only                            |
+
+## 5. Names that changed
+
+474 keys became 576. 40 went and 142 came, most of them from the components' own style sheets and inline objects. No key that
+stays changed its value; `modalBackdrop` only spells black as `#000000` now.
+
+### Style keys removed
+
+| Old key                                                  | Use instead                                            |
+| -------------------------------------------------------- | ------------------------------------------------------ |
+| `supporterPlanRadioOuter`, `sessionVisibilityChoiceRing` | `radioButton`                                          |
+| `supporterPlanRadioInner`, `sessionVisibilityChoiceDot`  | `radioButtonDot`                                       |
+| `supporterPlanRadioOuterSelected`                        | `radioButtonSelected`                                  |
+| `supporterCtaText`, `tipJarCtaText`                      | `textOnBrand`                                          |
+| `servingStepperLabel`, `sessionDrinkStripLabel`          | `microCapsLabel`                                       |
+| `tipJarTierNameSelected`, `sessionTabTextActive`         | `textPlainColor`                                       |
+| `paletteWeekPreviewSurface`                              | `appBG`                                                |
+| `generalSectionTitle`                                    | `textStrong`                                           |
+| `avatar`                                                 | `avatarNormal`                                         |
+| `avatarMargin`, `avatarMarginChat`                       | `mr3`, `mr0`                                           |
+| `avatarMarginSmall`, `avatarMarginSmaller`               | `mr2`                                                  |
+| `tipJarReceiptNote`                                      | `tipJarFinePrint`                                      |
+| `sidebarLinkActiveText`                                  | `sidebarLinkText`                                      |
+| `sessionsCalendarCompactSkeletonNavButton`               | `periodHeaderNavButtonGap`                             |
+| `sessionPeopleAvatarOverlap`                             | `StyleUtils.getOverlappingItemStyle`                   |
+| `colorPaletteEditButton`                                 | `ph4`                                                  |
+| `supporterBadgePill`                                     | `ml0`                                                  |
+| `sessionFeedPhotoScale`                                  | `mt1Half`                                              |
+| `sessionVisibilityChoices`                               | `gap2`                                                 |
+| `periodHeaderCaret`                                      | `ml1`                                                  |
+| `sessionsCalendarWeekCellBlank`                          | `flex1`                                                |
+| `swipeRow`                                               | `overflowHidden`                                       |
+| `sessionNumberLabels`                                    | `flexShrink0`, `ml2`                                   |
+| `sessionNumberPieceClip`                                 | `flex1`, `overflowHidden`                              |
+| `sessionFeedNameRow`, `signInProviderButtonContent`      | `flexRow`, `alignItemsCenter`, `gap2`                  |
+| `sessionPeopleAvatars`                                   | `flexRow`, `alignItemsCenter`                          |
+| `sessionMenuHeader`                                      | `ph5`, `pb3`                                           |
+| `feedIntroBody`                                          | `ph5`, `pt5`, `pb2`                                    |
+| `feedIntroFooter`                                        | `ph5`, `pt4`, `gap3`                                   |
+| `menuItemRowFlex`                                        | `flexRow`, `justifyContentBetween`, `alignItemsCenter` |
+| `sessionsCalendarHeader`                                 | `flex1`, `ph1`                                         |
+| `sessionsCalendarDayNameCell`                            | `flex1`, `alignItemsCenter`                            |
+
+`offlineFeedback` lost its parts `container` and `error`, which nothing read.
+
+### Other names removed
+
+- `variables.avatarChatSpacing` (its styles became margin helpers) and `variables.popoverMenuShadow` (now in `shadows`).
+- Five font entries nothing used: `EXP_NEUE_BOLD_ITALIC`, `EXP_NEUE_ITALIC`, `EXP_NEW_KANSAS_MEDIUM_ITALIC`, `MONOSPACE_BOLD`,
+  `SYSTEM`. The font files themselves didn't change.
+- Two types nothing used: `EreceiptColorStyle` and `WorkspaceColorStyle`.
+
+### Added outside `index.ts`
+
+- **Theme keys**, with the same value in both themes where the old code had one value: `black`, `chartTrendLine`,
+  `confirmImageBG`, `googleButtonBorder`, `googleButtonText`, `iconMenuBack`, `nearlyTransparent`.
+- **`StyleUtils`** with Expensify's names: `getMaximumHeight`, `getMaximumWidth`, `getOpacityStyle`, `getPaddingBottom`,
+  `getTransformScaleStyle`. With names of our own, where Expensify has none: `getAbsolutePositionStyle`, `getAspectRatioStyle`,
+  `getBottom`, `getCircleStyle`, `getLeft`, `getMarginBottom`, `getMarginTop`, `getOverlappingItemStyle`, `getPaddingTop`, `getTop`.
+- **Helper classes**: `columnGap2`, `rowGap2`, `mhn1`.
+- **Sizes**: 26 entries of `variables.ts` for numbers that were written out before, most of them font sizes and line heights.
+- **Colours**: `gray`, `nearlyTransparent`, `googleButtonBorder` and `googleButtonText` in `theme/colors.ts`, and `shadows` next to them.
+
+## 6. How we know nothing changed
+
+| Check                                      | Result                                                                                                          |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Values of the merged, moved and named keys | 192 names, the same in 20 cases: web, iOS and Android, both themes, text sizes 1, 1.35 and 3 (3 on phones only) |
+| Values of the inline objects that went     | 298 places, 144,500 comparisons with sample values, no difference                                               |
+| Order of styles on web                     | 440 pairs that set related properties, run through react-native-web's own code, no difference                   |
+| Screens on web                             | SCREENS_RESULT                                                                                                  |
+
+The screens are pictures of one build before and one after, on a made-up account with a stopped clock. The comparison looks at every
+pixel and at the computed style of every element. It covers all 71 screens that have a name in `SCREENS.ts`; the five other names
+there belong to navigators.
+
+What this doesn't show:
+
+- **iOS and Android weren't photographed.** For them the evidence is the value comparison and a read of the whole diff. Native code
+  already resolved every style the way compiled styles do on web.
+- **At least 64 of the 474 named styles of the old build aren't reached by any picture**, such as swipe actions, stacked avatars and
+  disabled inputs. Their values were compared.
+- One value was written out: the first avatar in the row of people on a session has `marginLeft: 0` where it had no margin.
+
+Seven pairs of styles would have changed on web, because an earlier padding or corner radius started to beat a later one, most often
+the caller's. `Button` and `Checkbox` flatten their list for that reason.
+
+### What stays outside the system
+
+32 style objects, each because something wants it that way: the options React Navigation reads (12), the inside of the modals (8),
+texts and text inputs (4), the safe-area helpers (3), and five single places such as `App.tsx`, which renders above the style provider.
+
+## 7. Running it again
+
+The change was made by script where a script could do it, then by hand. The scripts aren't part of the final state, because they've
+nothing left to do in this repo. They're in this pull request's history, in the parent of the commit
+`chore(styles): remove the migration scripts`:
+
+```bash
+git fetch origin pull/PR_NUMBER/head
+git log --oneline FETCH_HEAD -- scripts/styles-migration   # the newest line is the removal
+git checkout <that commit>~1 -- scripts/styles-migration scripts/utils/StyleUsage.ts
+```
+
+**A branch that was started before this change** and adds style sheets, inline objects or raw colours: rebase it, get the scripts
+as above, and run the steps from the README there (`comments`, `split`, `merge`, `tokens`, `localSheets`, `inline`). Each step does
+nothing where there's nothing to do and lists the places it can't handle (`inline` always lists the 32 objects that stay). Then drop
+the scripts again. Lint names whatever is left.
+
+**This change on a newer `master`:** take the script commits, run the same steps, then cherry-pick the hand edits.
+
+## 8. Found on the way, not changed
+
+These would change what people see, or go past styling. None has been checked on a phone.
+
+1. **Some labels may be cut off at large text sizes.** `bottomTabBarLabel`, `captureChipDetail`, `captureChipText`,
+   `captureSheetLabel`, `microCapsLabel` and `sessionDrinkRowDetail` have a font that grows with the phone's text setting and a line
+   height that doesn't. So does the second line of a radio list item, which adds `lh16`.
+2. **Some texts ignore the phone's text setting**, among them the count badge, the numbers on the KPI cards and the labels of the
+   tabs at the top of a screen. They have plain font sizes.
+3. **`pointerEventsBoxNone` does nothing on any platform.** It's empty on phones, and on web a plain style can't express it. The strip
+   that holds the undo bar for a deleted session may therefore catch taps next to the bar on wide screens, where the bar stops at 440.
+4. **`TextInput/index.tsx` sets three CSS variables** that nothing reads.
+5. **Colours made by adding transparency in code** in the chart theme, the palette preview and the first screen. They should be theme
+   keys.
+6. **Constants repeated between components**: `CHEVRON_SIZE` in four of them, and `SHADE_STOPS` and `COUNT_OPACITY` in the two photo
+   strips.
