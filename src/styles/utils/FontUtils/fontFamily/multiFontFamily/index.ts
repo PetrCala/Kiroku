@@ -8,21 +8,10 @@ import CONST from '@src/CONST';
 // In windows and ubuntu, we need some extra system fonts for emojis to work properly
 // otherwise few of them will appear as black and white
 const fontFamily: FontFamilyStyles = {
-  SYSTEM: {
-    fontFamily: 'System',
-    fontStyle: 'normal',
-    fontWeight: fontWeight.normal,
-  },
-
   MONOSPACE: {
     fontFamily: 'Expensify Mono, Segoe UI Emoji, Noto Color Emoji',
     fontStyle: 'normal',
     fontWeight: fontWeight.normal,
-  },
-  MONOSPACE_BOLD: {
-    fontFamily: 'Expensify Mono, Segoe UI Emoji, Noto Color Emoji',
-    fontStyle: 'normal',
-    fontWeight: fontWeight.bold,
   },
 
   EXP_NEUE: {
@@ -35,25 +24,10 @@ const fontFamily: FontFamilyStyles = {
     fontStyle: 'normal',
     fontWeight: fontWeight.bold,
   },
-  EXP_NEUE_ITALIC: {
-    fontFamily: 'Expensify Neue, Segoe UI Emoji, Noto Color Emoji',
-    fontStyle: 'italic',
-    fontWeight: fontWeight.normal,
-  },
-  EXP_NEUE_BOLD_ITALIC: {
-    fontFamily: 'Expensify Neue, Segoe UI Emoji, Noto Color Emoji',
-    fontStyle: 'italic',
-    fontWeight: fontWeight.bold,
-  },
 
   EXP_NEW_KANSAS_MEDIUM: {
     fontFamily: 'Expensify New Kansas, Segoe UI Emoji, Noto Color Emoji',
     fontStyle: 'normal',
-    fontWeight: fontWeight.medium,
-  },
-  EXP_NEW_KANSAS_MEDIUM_ITALIC: {
-    fontFamily: 'Expensify New Kansas, Segoe UI Emoji, Noto Color Emoji',
-    fontStyle: 'italic',
     fontWeight: fontWeight.medium,
   },
 };

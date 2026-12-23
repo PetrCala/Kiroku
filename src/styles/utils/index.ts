@@ -833,7 +833,6 @@ const staticStyleUtils = {
   getWidthAndHeightStyle,
   getWidthStyle,
   parseStyleFromFunction,
-  // getFileExtensionColorCode,
   getNavigationModalCardStyle,
   getCardStyles,
   getIconWidthAndHeightStyle,
@@ -1027,8 +1026,6 @@ const createStyleUtils = (theme: ThemeColors, styles: ThemeStyles) => ({
       // Customize day text
       dayTextColor: theme.text,
       todayTextColor: theme.link,
-      // selectedDayBackgroundColor: theme.selectedDayBackground,
-      // selectedDayTextColor: theme.selectedDayTextColor,
 
       // Customize day header text
       textDayHeaderFontSize: variables.fontSizeSmall,

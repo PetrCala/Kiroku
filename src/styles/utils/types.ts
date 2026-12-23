@@ -47,8 +47,6 @@ type ButtonStateName = ValueOf<typeof CONST.BUTTON_STATES>;
 type AvatarSize = {width: number};
 
 type SVGAvatarColorStyle = {backgroundColor: ColorValue; fill: ColorValue};
-type WorkspaceColorStyle = {backgroundColor: ColorValue; fill: ColorValue};
-type EreceiptColorStyle = {backgroundColor: ColorValue; color: ColorValue};
 type TextColorStyle = {color: string};
 
 export type {
@@ -60,8 +58,6 @@ export type {
   AvatarStyle,
   ButtonStateName,
   AvatarSize,
-  WorkspaceColorStyle,
-  EreceiptColorStyle,
   TextColorStyle,
   SVGAvatarColorStyle,
 };
