@@ -2,6 +2,9 @@ import {useContext, useLayoutEffect} from 'react';
 import type {RefObject} from 'react';
 import type {View} from 'react-native';
 import {ScreenWrapperStatusContext} from '@components/ScreenWrapper';
+import DomUtils from '@libs/DomUtils';
+
+const TEXT_FIELD_TAGS = ['INPUT', 'TEXTAREA'];
 
 /**
  * Custom React hook created to handle sync of focus on an element when the user navigates through the app with keyboard.
@@ -23,6 +26,12 @@ const useSyncFocus = (
 
   useLayoutEffect(() => {
     if (!isFocused || !shouldSyncFocus || !didScreenTransitionEnd) {
+      return;
+    }
+
+    // The transition can end late (see ScreenWrapper), after a search field has
+    // got the focus. Whoever is typing there must not lose it to a row.
+    if (TEXT_FIELD_TAGS.includes(DomUtils.getActiveElement()?.tagName ?? '')) {
       return;
     }
 
