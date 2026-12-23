@@ -4,12 +4,8 @@
  */
 import type DeepValueOf from './types/utils/DeepValueOf';
 
-const PROTECTED_SCREENS = {
-  HOME: 'Home',
-} as const;
-
 const SCREENS = {
-  ...PROTECTED_SCREENS,
+  HOME: 'Home',
   NOT_FOUND: 'not-found',
   // Public screens
   INITIAL: 'Initial',
@@ -34,7 +30,6 @@ const SCREENS = {
     SETTINGS: 'Settings',
     PROFILE: 'Profile',
     SOCIAL: 'Social',
-    STATISTICS: 'Statistics',
   },
 
   DAY_OVERVIEW: {
@@ -136,5 +131,4 @@ const SCREENS = {
 type Screen = DeepValueOf<typeof SCREENS>;
 
 export default SCREENS;
-export {PROTECTED_SCREENS};
 export type {Screen};
