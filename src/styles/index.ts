@@ -58,14 +58,7 @@ type OverlayStylesParams = {
 };
 
 type OfflineFeedbackStyle = Record<
-  | 'deleted'
-  | 'pending'
-  | 'default'
-  | 'error'
-  | 'container'
-  | 'textContainer'
-  | 'text'
-  | 'errorDot',
+  'deleted' | 'pending' | 'default' | 'textContainer' | 'text' | 'errorDot',
   ViewStyle | TextStyle
 >;
 
