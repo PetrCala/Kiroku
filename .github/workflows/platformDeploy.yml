@@ -131,7 +131,7 @@ jobs:
           command: bundle exec fastlane android build_beta
           # A killed attempt can leave native intermediates Gradle wrongly considers
           # up-to-date (truncated prefab .so files); retries must not reuse them. They also start
-          # without the restored caches: Gradle stops at a damaged entry instead of redoing the work.
+          # without the restored build outputs: Gradle stops at a damaged one and doesn't redo the work.
           on_retry_command: rm -rf node_modules/*/android/build android/app/.cxx ~/.ccache ~/.gradle/caches/build-cache-1
         env:
           MYAPP_UPLOAD_STORE_PASSWORD: ${{ secrets.MYAPP_UPLOAD_STORE_PASSWORD }}
@@ -333,8 +333,8 @@ jobs:
       # upload_to_testflight/deliver against the App Store Connect API for a
       # build that TestFlight already has (distribute_only: true, see the
       # Fastfile), it never runs gym/pod install and never touches JS. Skip
-      # both setup steps on that path; the staging `beta` lane below, which
-      # does build and needs them, is unaffected.
+      # both setup steps on that path; the staging build below, which
+      # needs them, is unaffected.
       #
       # The production lane does still run `node scripts/asc.mjs submit-gate`
       # before deliver. That script has no dependencies, so the production path
@@ -366,7 +366,7 @@ jobs:
           # normalized-package-lock.json is written by setupNode (above); it strips the
           # version fields npm rewrites on every release bump so the key doesn't miss
           # on a version-only change.
-          key: ${{ runner.os }}-pods-cache-${{ hashFiles('ios/Podfile.lock', 'firebase.json', 'normalized-package-lock.json', 'patches/**') }}
+          key: ${{ runner.os }}-pods-cache-${{ hashFiles('ios/Podfile', 'ios/Podfile.lock', 'ios/kiroku.xcodeproj/project.pbxproj', 'Gemfile.lock', 'firebase.json', 'react-native.config.js', 'package-expo-config.json', 'normalized-package-lock.json', 'patches/**') }}
           restore-keys: |
             ${{ runner.os }}-pods-cache-
 
@@ -462,12 +462,14 @@ jobs:
       # upload retries the upload alone. In one step it rebuilt the app: another 15 to
       # 30 minutes, and dSYMs of a second binary while Apple already had the first.
       - name: Run Fastlane - Build iOS
+        id: build-ios
         if: ${{ !inputs.SHOULD_DEPLOY_PRODUCTION }}
         uses: nick-fields/retry@7152eba30c6575329ac0576536151aca5a72780e # v3.0.0
         with:
-          # An archive without a compile cache takes 15 to 30 min.
+          # An archive without a compile cache takes 15 to 30 min. Two attempts here and two at the
+          # upload fit the six hours GitHub gives a job.
           timeout_minutes: 60
-          max_attempts: 3
+          max_attempts: 2
           retry_wait_seconds: 30
           command: bundle exec fastlane ios build_beta
           new_command_on_retry: CCACHE_DISABLE=1 bundle exec fastlane ios build_beta
@@ -482,18 +484,11 @@ jobs:
           FASTLANE_XCODEBUILD_SETTINGS_RETRIES: '5'
 
       # Only this job compiles the production configuration, so it keeps its own cache: the first
-      # deploy after a pod changed saves one, and later staging deploys read it. What this build
-      # didn't use belongs to older pods.
-      - name: Drop unused compile cache entries
-        id: trim-compile-cache
-        if: ${{ !inputs.SHOULD_DEPLOY_PRODUCTION && steps.compile-cache.outputs.cache-hit != 'true' && env.CCACHE_BINARY != '' }}
-        continue-on-error: true
-        run: |
-          "$CCACHE_BINARY" --evict-older-than 2h
-          "$CCACHE_BINARY" --show-stats
-
+      # deploy after a pod changed saves one, and later staging deploys read it. Not after a second
+      # attempt, which compiles without ccache: the cache would hold only part of the app, and
+      # nothing replaces a cache once it's saved.
       - name: Save the compile cache
-        if: ${{ steps.trim-compile-cache.outcome == 'success' }}
+        if: ${{ !inputs.SHOULD_DEPLOY_PRODUCTION && steps.compile-cache.outputs.cache-hit != 'true' && env.CCACHE_BINARY != '' && steps.build-ios.outputs.total_attempts == '1' }}
         continue-on-error: true
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
@@ -508,7 +503,7 @@ jobs:
           # failures (e.g. altool HTTP 500 during the upload-complete step), mirroring
           # the Android step above.
           timeout_minutes: 100
-          max_attempts: 3
+          max_attempts: ${{ inputs.SHOULD_DEPLOY_PRODUCTION && 3 || 2 }}
           retry_wait_seconds: 30
           command: bundle exec fastlane ios ${{ inputs.SHOULD_DEPLOY_PRODUCTION && 'production' || 'upload_beta_to_testflight' }}
         env:
