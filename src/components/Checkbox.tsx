@@ -5,7 +5,7 @@ import type {
   KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import type {GestureResponderEvent, StyleProp, ViewStyle} from 'react-native';
-import {View} from 'react-native';
+import {StyleSheet, View} from 'react-native';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -106,10 +106,11 @@ function Checkbox(
         onMouseDown?.(e);
       }}
       ref={ref}
-      style={[
+      // Flattened, so that on web too `style` wins over the padding set here
+      style={StyleSheet.flatten([
         StyleUtils.getCheckboxPressableStyle(containerBorderRadius + 2),
         style,
-      ]} // to align outline on focus, border-radius of pressable should be 2px more than Checkbox
+      ])} // to align outline on focus, border-radius of pressable should be 2px more than Checkbox
       onKeyDown={handleSpaceKey}
       role={CONST.ROLE.CHECKBOX}
       aria-checked={isChecked}
