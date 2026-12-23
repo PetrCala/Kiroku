@@ -18,6 +18,8 @@ import {
 } from '../fixtures/groupWorlds';
 import {FriendsPage} from '../pages/FriendsPage';
 import {GroupsPage} from '../pages/GroupsPage';
+import {HomePage} from '../pages/HomePage';
+import {NotificationsPage} from '../pages/NotificationsPage';
 import {SessionPage} from '../pages/SessionPage';
 
 /**
@@ -39,6 +41,24 @@ function invite(): World['invites'] {
       icon: 'owl',
       invited_by: KUBA,
       invited_at: Date.now() - 60_000,
+    },
+  };
+}
+
+/** A session of a friend's, as a group's feed carries it. */
+function feedSession(owner: string, id: string, startTime: number) {
+  return {
+    owner,
+    id,
+    session: {
+      schema_version: 2,
+      start_time: startTime,
+      end_time: startTime + 60_000,
+      ongoing: false,
+      timezone: 'Europe/Prague',
+      type: 'live',
+      visibility: 'friends',
+      entries: {e1: {ts: startTime, key: 'beer', count: 2}},
     },
   };
 }
@@ -189,7 +209,13 @@ test.describe('groups', () => {
     expect(api.callsTo('GET', /\/month$/)).toEqual([]);
 
     await groups.id('group-month-accept').click();
-    await expect(groups.id(`group-month-count-${KUBA}`)).toHaveText('12 of 22');
+    await expect(groups.id(`group-month-count-${KUBA}`)).toHaveText(
+      '12 of 22 alcohol-free days',
+    );
+    await expect(groups.id(`group-month-usual-${KUBA}`)).toHaveText('Beer');
+    await expect(groups.id(`group-month-row-${KUBA}`)).toHaveAccessibleName(
+      'Kuba Dvořák: 12 of 22 alcohol-free days, mostly beer',
+    );
     // You first, then by name, whatever the numbers. Not a friend, not shown.
     const rows = await groups.monthRowIDs();
     expect(rows.slice(1)).toEqual([BARA, KUBA, TERKA]);
@@ -201,12 +227,78 @@ test.describe('groups', () => {
     await expect(groups.id('GroupMonthScreen')).toBeVisible();
     await groups.id('group-month-stop').first().click();
 
+    // Who has stopped isn't asked again at every visit.
     await expect(groups.groupScreen()).toBeVisible();
-    await expect(groups.id('group-month-offer')).toBeVisible();
+    await expect(groups.id('group-month-offer-folded')).toBeVisible();
+    await expect(groups.id('group-month-offer')).toHaveCount(0);
     await expect(groups.id(/^group-month-count-/)).toHaveCount(0);
     expect(
       api.callsTo('POST', /compare$/).map(call => call.body),
     ).toMatchObject([{share: true}, {share: false}]);
+  });
+
+  test('keep the offer to compare folded once it was put away', async ({
+    authedPage: page,
+  }) => {
+    const groups = new GroupsPage(page);
+    const api = await open(
+      page,
+      world({groups: {[GROUP_ID]: buildGroup()}}),
+      `/groups/${GROUP_ID}`,
+    );
+    const offer = groups.id('group-month-offer');
+    const folded = groups.id('group-month-offer-folded');
+
+    await groups.id('group-month-not-now').click();
+    await expect(offer).toHaveCount(0);
+    await expect(folded).toHaveText('Compare months with friends');
+    await expect(folded).toHaveAttribute('aria-expanded', 'false');
+
+    // It opens again when asked to, and the next visit starts without it.
+    await folded.click();
+    await expect(offer).toBeVisible();
+    await page.reload();
+    await expect(folded).toBeVisible();
+    await expect(offer).toHaveCount(0);
+    expect(api.callsTo('POST', /compare$/)).toEqual([]);
+  });
+
+  test("list friends' sessions, and nothing older than the last of them", async ({
+    authedPage: page,
+  }) => {
+    const groups = new GroupsPage(page);
+    // Newer than anything the account has, so none of its own fits in.
+    const sessionID = '-Ne2eFeed00000000001';
+    const feed = {
+      [GROUP_ID]: [feedSession(KUBA, sessionID, Date.now() - 1_000)],
+    };
+    await open(
+      page,
+      world({groups: {[GROUP_ID]: buildGroup()}, feed}),
+      `/groups/${GROUP_ID}`,
+    );
+
+    await expect(groups.id('session-feed-end')).toBeVisible();
+    await expect(groups.feedCards()).toHaveCount(1);
+    await expect(groups.id(`session-feed-card-${sessionID}`)).toContainText(
+      'Kuba',
+    );
+  });
+
+  test('have an empty list until a friend has a session', async ({
+    authedPage: page,
+  }) => {
+    const groups = new GroupsPage(page);
+    await open(
+      page,
+      world({groups: {[GROUP_ID]: buildGroup()}}),
+      `/groups/${GROUP_ID}`,
+    );
+
+    await expect(groups.id('group-feed-empty')).toContainText(
+      'No sessions yet',
+    );
+    await expect(groups.feedCards()).toHaveCount(0);
   });
 
   test('let the owner make an admin and remove somebody', async ({
@@ -283,6 +375,40 @@ test.describe('groups', () => {
     ).toMatchObject([{accept: false}]);
   });
 
+  test('wait for an answer in the notification list too', async ({
+    authedPage: page,
+  }) => {
+    const groups = new GroupsPage(page);
+    const notifications = new NotificationsPage(page);
+    const key = `group_invite:${INVITE_ID}`;
+    const api = await open(
+      page,
+      world({flags: {...FLAGS, NOTIFICATION_BELL: true}, invites: invite()}),
+      '/',
+    );
+
+    await expect(new HomePage(page).screen()).toBeVisible();
+    await notifications.open();
+    await expect(notifications.waitingRow(key)).toContainText('Parta z práce');
+    await expect(notifications.waitingRow(key)).toContainText('Kuba');
+    await expect(notifications.acceptButton(key)).toHaveAccessibleName(
+      /^Join Parta z práce/,
+    );
+
+    // As on the Friends tab, this only opens the screen that asks.
+    await notifications.accept(key);
+    await expect(groups.id('group-join-title')).toHaveText(
+      'Join Parta z práce?',
+    );
+    expect(api.callsTo('POST', /respond$/)).toEqual([]);
+
+    await groups.id('group-join-button').click();
+    await expect(groups.groupScreen()).toBeVisible();
+    expect(
+      api.callsTo('POST', /respond$/).map(call => call.body),
+    ).toMatchObject([{accept: true}]);
+  });
+
   test('start a session with whoever is ticked', async ({authedPage: page}) => {
     const groups = new GroupsPage(page);
     const api = await open(
@@ -292,13 +418,12 @@ test.describe('groups', () => {
     );
 
     await groups.id('group-start-session').click();
-    // Which rows are ticked isn't readable on web (the row has no
-    // `aria-checked`), so who gets the invites below is what proves it.
     for (const friend of FRIENDS) {
-      await expect(groups.id(`group-start-friend-${friend}`)).toBeVisible();
+      await expect(groups.id(`group-start-friend-${friend}`)).toBeChecked();
     }
     await expect(groups.id(`group-start-friend-${ADAM}`)).toHaveCount(0);
     await groups.id(`group-start-friend-${BARA}`).click();
+    await expect(groups.id(`group-start-friend-${BARA}`)).not.toBeChecked();
     await groups.id('group-start-submit').click();
 
     await expect(new SessionPage(page).liveScreen()).toBeVisible();

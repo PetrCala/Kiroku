@@ -25,6 +25,11 @@ export class GroupsPage {
     return this.id('GroupScreen');
   }
 
+  /** The sessions on a group's page */
+  feedCards(): Locator {
+    return this.id('group-page').getByTestId(/^session-feed-card-/);
+  }
+
   /** The month's rows on a group's page, in the order they're shown */
   async monthRowIDs(): Promise<string[]> {
     const rows = this.id('group-month').getByTestId(/^group-month-row-/);
