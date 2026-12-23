@@ -1,4 +1,3 @@
-import {PortalHost} from '@gorhom/portal';
 import {GlassView, isLiquidGlassAvailable} from 'expo-glass-effect';
 import React, {
   forwardRef,
@@ -363,7 +362,6 @@ function BaseModal(
               />
             )}
             <ColorSchemeWrapper>{children}</ColorSchemeWrapper>
-            <PortalHost name="modal" />
           </Animated.View>
         </ReanimatedModal>
       </View>
