@@ -17,9 +17,6 @@ type FormAlertWithSubmitButtonProps = {
   /** Whether the button is disabled */
   isDisabled?: boolean;
 
-  /** Whether message is in html format */
-  isMessageHtml?: boolean;
-
   /** Styles for container element */
   containerStyles?: StyleProp<ViewStyle>;
 
@@ -72,7 +69,6 @@ type FormAlertWithSubmitButtonProps = {
 function FormAlertWithSubmitButton({
   message = '',
   isDisabled = false,
-  isMessageHtml = false,
   containerStyles,
   isLoading = false,
   onFixTheErrorsLinkPressed = () => {},
@@ -108,7 +104,6 @@ function FormAlertWithSubmitButton({
         containerStyles,
       ]}
       isAlertVisible={isAlertVisible}
-      isMessageHtml={isMessageHtml}
       message={message}
       onFixTheErrorsLinkPressed={onFixTheErrorsLinkPressed}
       errorMessageStyle={errorMessageStyle}>

@@ -6,7 +6,6 @@ import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
 import useThemeStyles from '@hooks/useThemeStyles';
 import FormHelpMessage from './FormHelpMessage';
-import RenderHTML from './RenderHTML';
 import Text from './Text';
 import TextLink from './TextLink';
 
@@ -22,9 +21,6 @@ type FormAlertWrapperProps = {
 
   /** Whether to show the alert text */
   isAlertVisible?: boolean;
-
-  /** Whether message is in html format */
-  isMessageHtml?: boolean;
 
   /** Error message to display above button */
   message?: string;
@@ -42,7 +38,6 @@ function FormAlertWrapper({
   containerStyles,
   errorMessageStyle,
   isAlertVisible = false,
-  isMessageHtml = false,
   message = '',
   onFixTheErrorsLinkPressed = () => {},
 }: FormAlertWrapperProps) {
@@ -61,8 +56,6 @@ function FormAlertWrapper({
         {` ${translate('common.inTheFormBeforeContinuing')}.`}
       </Text>
     );
-  } else if (isMessageHtml && typeof message === 'string') {
-    content = <RenderHTML html={`<alert-text>${message}</alert-text>`} />;
   }
 
   return (
