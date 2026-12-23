@@ -42,7 +42,10 @@ function mockPart(name: keyof Mocks) {
 }
 jest.mock('@components/Button', () => mockPart('button'));
 jest.mock('@components/FixedFooter', () => mockPart('frame'));
-jest.mock('@components/FlexibleLoadingIndicator', () => mockPart('nothing'));
+jest.mock('@components/Icon', () => mockPart('nothing'));
+jest.mock('@components/Icon/KirokuIcons', () => ({}));
+jest.mock('@components/ProfileImage', () => mockPart('nothing'));
+jest.mock('@components/Skeleton', () => mockPart('nothing'));
 jest.mock('@components/HeaderWithBackButton', () => mockPart('header'));
 jest.mock('@components/ScreenWrapper', () => mockPart('frame'));
 jest.mock('@components/Social/InviteAppDownloadButtons', () =>
@@ -171,6 +174,7 @@ describe('signed in', () => {
         'Everyone in the crew will see your name and photo. Your sessions stay with your friends.',
       ),
     ).toBeTruthy();
+    expect(screen.getByTestId('group-join-friends')).toBeTruthy();
     expect(mockedJoin).not.toHaveBeenCalled();
   });
 
@@ -312,7 +316,7 @@ describe('what stops a join', () => {
     mockedCodePreview.mockRejectedValueOnce({kind: 'unknown'});
     await open();
     expect(screen.getByTestId('group-join-failed')).toHaveTextContent(
-      /Couldn't load the invite\./,
+      /^Couldn't load this crew.*Something went wrong\. Try again\.$/,
     );
     await press('group-join-retry');
     expect(screen.getByTestId('group-join-button')).toBeTruthy();

@@ -22,6 +22,15 @@ type JoinSessionLayoutProps = {
 
   /** The actions fixed at the bottom, under the body, if there are any */
   footer?: ReactNode;
+
+  /** Keeps the body under the header instead of in the middle of its room */
+  isBodyAtTop?: boolean;
+
+  /**
+   * Whether the screen says at its bottom that there's no connection. Unless
+   * it's told otherwise, that's when there are no actions to say it.
+   */
+  shouldShowOfflineIndicator?: boolean;
 };
 
 /**
@@ -30,7 +39,8 @@ type JoinSessionLayoutProps = {
  * With actions to offer, it's laid out like the app's other full screens that
  * end in a choice (`VerifyEmailModal`): the actions at the bottom, and the
  * body in the middle of the room above them, so a short one doesn't leave a
- * gap over the buttons. A body that doesn't fit (a small phone, large text)
+ * gap over the buttons. With `isBodyAtTop` it starts at the same place whether
+ * there are actions or not (joining a group). A body that doesn't fit (a small phone, large text)
  * scrolls, and the bottom bar's line shows over the actions then: what's
  * below the edge can be the choice about the user's own live session, and
  * without the line nothing would say there is more.
@@ -41,6 +51,10 @@ function JoinSessionLayout({
   onBack,
   children,
   footer,
+  isBodyAtTop = false,
+  // The actions say it themselves, above the button it greys out. The
+  // wrapper's own line would come second, below them.
+  shouldShowOfflineIndicator = !footer,
 }: JoinSessionLayoutProps) {
   const styles = useThemeStyles();
   const [roomHeight, setRoomHeight] = useState(0);
@@ -52,9 +66,7 @@ function JoinSessionLayout({
   return (
     <ScreenWrapper
       testID={testID}
-      // The actions say it themselves, above the button it greys out. The
-      // wrapper's own line would come second, below them.
-      shouldShowOfflineIndicator={!footer}>
+      shouldShowOfflineIndicator={shouldShowOfflineIndicator}>
       <HeaderWithBackButton
         title={title}
         onBackButtonPress={onBack}
@@ -66,11 +78,17 @@ function JoinSessionLayout({
         contentContainerStyle={[
           styles.flexGrow1,
           styles.alignItemsCenter,
-          !!footer && styles.justifyContentCenter,
+          !!footer && !isBodyAtTop && styles.justifyContentCenter,
           styles.p5,
         ]}>
         <View
-          style={[styles.w100, styles.alignItemsCenter, styles.narrowColumn]}>
+          style={[
+            styles.w100,
+            styles.alignItemsCenter,
+            styles.narrowColumn,
+            // For something that belongs at the end of the room, above the actions.
+            isBodyAtTop && styles.flexGrow1,
+          ]}>
           {children}
         </View>
       </ScrollView>
