@@ -21,7 +21,7 @@ Components read all of it through `useThemeStyles()`, `useStyleUtils()` and `use
 
 `staticStyles(theme)` goes through `StyleSheet.create`, so it holds objects only. Everything else follows from that: a function belongs in `dynamicStyles`, and an object that must stay uncompiled in `plainStyles`. The type check rejects a function among the static styles.
 
-On web a created style loses to the page's focus ring (`web/index.html`) and to the browser's own look of a filled-in field. So a shadow or an outline on anything that can have the focus, such as a button, goes into `plainStyles`, and so do the overrides for such a field. Otherwise the ring replaces the shadow. The rest of `plainStyles` is styles for DOM elements (`<iframe>`) or libraries that read them raw, `pointerEventsBoxNone`, and groups of styles such as `offlineFeedback`. The comments there give the reason for each.
+On web a created style loses to the page's focus ring (`web/index.html`) and to the browser's own look of a filled-in field. So a shadow or an outline on anything that can have the focus, such as a button, goes into `plainStyles`, and so do the overrides for such a field. Otherwise the ring replaces the shadow. The rest of `plainStyles` is styles for DOM elements (`<iframe>`) or libraries that read them raw, `pointerEventsBoxNone`, the text shadow `shadowStrong`, and groups of styles such as `offlineFeedback`. The comments there give the reason for each.
 
 ```ts
 // staticStyles

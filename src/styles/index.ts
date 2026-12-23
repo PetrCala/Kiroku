@@ -930,14 +930,6 @@ const staticStyles = (theme: ThemeColors) =>
       borderBottomLeftRadius: 0,
     },
 
-    shadowStrong: {
-      textShadowColor: theme.shadow,
-      textShadowOffset: {width: 1, height: 1},
-      textShadowRadius: 8,
-      elevation: 5,
-      zIndex: 1,
-    },
-
     // The session screen's summary row: the units so far, sized to lead the
     // row without taking the screen the way the legacy headline number does.
     sessionSummaryUnits: {
@@ -4151,6 +4143,17 @@ const plainStyles = (theme: ThemeColors) =>
       borderColor: theme.border,
       backgroundColor: theme.appBG,
       boxShadow: shadows.sessionFeedNewButton,
+    },
+
+    // As a created style it would log a warning on web each time the app starts:
+    // `textShadow*` is deprecated there. iOS and Android don't support the single
+    // `textShadow` that web asks for.
+    shadowStrong: {
+      textShadowColor: theme.shadow,
+      textShadowOffset: {width: 1, height: 1},
+      textShadowRadius: 8,
+      elevation: 5,
+      zIndex: 1,
     },
 
     // These are styles of HTML elements, not of React Native views.
