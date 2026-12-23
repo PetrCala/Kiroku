@@ -1011,9 +1011,6 @@ const CONST = {
     EMAIL:
       /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|.(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/,
     OTHER_INVISIBLE_CHARACTERS: /[\u3164]/g,
-    ROUTES: {
-      REDUNDANT_SLASHES: /(\/{2,})|(\/$)/g,
-    },
     // at least 8 characters, 1 capital letter, 1 lowercase number, 1 number
     COMPLEX_PASSWORD: /^(?=.*[A-Z])(?=.*[0-9])(?=.*[a-z]).{8,}$/,
   },
