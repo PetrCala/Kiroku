@@ -1,3 +1,4 @@
+import {createStackNavigator} from '@react-navigation/stack';
 import React, {memo, useEffect, useMemo, useRef} from 'react';
 import {View} from 'react-native';
 import useStyleUtils from '@hooks/useStyleUtils';
@@ -30,10 +31,10 @@ import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useLiveActivity from '@hooks/useLiveActivity';
 import useLiveSessionColdStart from '@hooks/useLiveSessionColdStart';
 import {useFirebase} from '@context/global/FirebaseContext';
+import type {AuthScreensParamList} from '@navigation/types';
 import OnboardingGuard from '@libs/Navigation/guards/OnboardingGuard';
 import PendingFriendInviteGuard from '@libs/Navigation/guards/PendingFriendInviteGuard';
 import TermsReConsentGuard from '@libs/Navigation/guards/TermsReConsentGuard';
-import createCustomStackNavigator from './createCustomStackNavigator';
 import getRootNavigatorScreenOptions from './getRootNavigatorScreenOptions';
 import BottomTabNavigator from './Navigators/BottomTabNavigator';
 import OnboardingModalNavigator from './Navigators/OnboardingModalNavigator';
@@ -62,8 +63,8 @@ const acceptSessionInviteScreen = () =>
   require<ReactComponentModule>('@screens/SharedSession/AcceptSessionInviteScreen')
     .default;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-const RootStack = createCustomStackNavigator();
+const RootStack = createStackNavigator<AuthScreensParamList>();
+
 // We want to delay the re-rendering for components
 // that depends on modal visibility until Modal is completely closed and its focused
 // When modal screen is focused, update modal visibility in Onyx
@@ -204,9 +205,7 @@ function AuthScreensContent() {
 
   return (
     <View style={styles.rootNavigatorContainerStyles(shouldUseNarrowLayout)}>
-      <RootStack.Navigator
-        screenOptions={screenOptions.centralPaneNavigator}
-        isSmallScreenWidth={isSmallScreenWidth}>
+      <RootStack.Navigator screenOptions={screenOptions.centralPaneNavigator}>
         <RootStack.Screen
           name={NAVIGATORS.BOTTOM_TAB_NAVIGATOR}
           options={screenOptions.bottomTab}

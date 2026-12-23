@@ -1,4 +1,3 @@
-import {findFocusedRoute} from '@react-navigation/core';
 import {
   CommonActions,
   getPathFromState,
@@ -9,22 +8,13 @@ import NAVIGATORS from '@src/NAVIGATORS';
 import type {Route} from '@src/ROUTES';
 import ROUTES from '@src/ROUTES';
 import Log from '@libs/Log';
-import {isCentralPaneName} from '@libs/NavigationUtils';
 import originalDismissModal from './dismissModal';
 import linkingConfig from './linkingConfig';
 import linkTo from './linkTo';
 import navigationRef from './navigationRef';
-import type {
-  NavigationStateRoute,
-  RootStackParamList,
-  State,
-  StateOrRoute,
-} from './types';
-import getTopmostCentralPaneRoute from './getTopmostCentralPaneRoute';
-import getTopmostBottomTabRoute from './getTopmostBottomTabRoute';
+import type {NavigationStateRoute, StateOrRoute} from './types';
 import getPreviousScreenNameFromState from './getPreviousScreenName';
 import getPopModalFlowTarget from './getPopModalFlowTarget';
-import getMatchingBottomTabRouteForState from './linkingConfig/getMatchingBottomTabRouteForState';
 
 let resolveNavigationIsReadyPromise: () => void;
 const navigationIsReadyPromise = new Promise<void>(resolve => {
@@ -79,43 +69,12 @@ function getActiveRouteIndex(
 
   if (
     'name' in stateOrRoute &&
-    (stateOrRoute.name === NAVIGATORS.RIGHT_MODAL_NAVIGATOR ||
-      stateOrRoute.name === NAVIGATORS.LEFT_MODAL_NAVIGATOR ||
-      stateOrRoute.name === NAVIGATORS.FULL_SCREEN_NAVIGATOR)
+    stateOrRoute.name === NAVIGATORS.RIGHT_MODAL_NAVIGATOR
   ) {
     return 0;
   }
 
   return index;
-}
-
-/**
- * Gets distance from the path in root navigator. In other words how much screen you have to pop to get to the route with this path.
- * The search is limited to 5 screens from the top for performance reasons.
- * @param path - Path that you are looking for.
- * @returns- Returns distance to path or -1 if the path is not found in root navigator.
- */
-function getDistanceFromPathInRootNavigator(path?: string): number {
-  let currentState = navigationRef.getRootState();
-
-  for (let index = 0; index < 5; index++) {
-    if (!currentState.routes.length) {
-      break;
-    }
-
-    const pathFromState = getPathFromState(currentState, linkingConfig.config);
-    if (path === pathFromState.substring(1)) {
-      return index;
-    }
-
-    currentState = {
-      ...currentState,
-      routes: currentState.routes.slice(0, -1),
-      index: currentState.index - 1,
-    };
-  }
-
-  return -1;
 }
 
 /** Returns the current active route */
@@ -143,30 +102,6 @@ function getActiveRoute(): string {
 }
 
 /**
- * Check whether the passed route is currently Active or not.
- *
- * Building path with getPathFromState since navigationRef.current.getCurrentRoute().path
- * is undefined in the first navigation.
- *
- * @param routePath Path to check
- * @returnsis active
- */
-function isActiveRoute(routePath: Route): boolean {
-  let activeRoute = getActiveRoute();
-  activeRoute = activeRoute.startsWith('/')
-    ? activeRoute.substring(1)
-    : activeRoute;
-
-  // We remove redundant (consecutive and trailing) slashes from path before matching
-  return (
-    activeRoute ===
-    routePath.replace(CONST.REGEX.ROUTES.REDUNDANT_SLASHES, (match, p1) =>
-      p1 ? '/' : '',
-    )
-  );
-}
-
-/**
  * Main navigation method for redirecting to a route.
  * @param [type] - Type of action to perform. Currently UP is supported.
  */
@@ -180,7 +115,7 @@ function navigate(route: Route = ROUTES.HOME, type?: string) {
     pendingRoute = route;
     return;
   }
-  linkTo(navigationRef.current, route, type, isActiveRoute(route));
+  linkTo(navigationRef.current, route, type);
 }
 
 /**
@@ -210,16 +145,14 @@ function goBack(
     return;
   }
 
-  const isFirstRouteInNavigator = !getActiveRouteIndex(
-    navigationRef.current.getState(),
-  );
+  // `getRootState`, since `getState` is empty until the first navigation.
+  const rootState = navigationRef.getRootState();
+  const isFirstRouteInNavigator = !getActiveRouteIndex(rootState);
   if (isFirstRouteInNavigator) {
-    const rootState = navigationRef.getRootState();
     const lastRoute = rootState.routes[rootState.routes.length - 1];
     // If the user comes from a different flow (there is more than one route in ModalNavigator) we should go back to the previous flow on UP button press instead of using the fallbackRoute.
     if (
-      (lastRoute?.name === NAVIGATORS.RIGHT_MODAL_NAVIGATOR ||
-        lastRoute?.name === NAVIGATORS.LEFT_MODAL_NAVIGATOR) &&
+      lastRoute?.name === NAVIGATORS.RIGHT_MODAL_NAVIGATOR &&
       (lastRoute.state?.index ?? 0) > 0
     ) {
       navigationRef.current.goBack();
@@ -232,77 +165,12 @@ function goBack(
     return;
   }
 
-  const isCentralPaneFocused = isCentralPaneName(
-    findFocusedRoute(navigationRef.current.getState())?.name,
-  );
-  const distanceFromPathInRootNavigator = getDistanceFromPathInRootNavigator(
-    fallbackRoute ?? '',
-  );
-
-  if (isCentralPaneFocused && fallbackRoute) {
-    // Allow CentralPane to use UP with fallback route if the path is not found in root navigator.
-    if (distanceFromPathInRootNavigator === -1) {
-      navigate(fallbackRoute, CONST.NAVIGATION.TYPE.UP);
-      return;
-    }
-
-    // Add possibility to go back more than one screen in root navigator if that screen is on the stack.
-    if (distanceFromPathInRootNavigator > 0) {
-      navigationRef.current.dispatch(
-        StackActions.pop(distanceFromPathInRootNavigator),
-      );
-      return;
-    }
-  }
-
-  // If the central pane is focused, it's possible that we navigated from other central pane with different matching bottom tab.
-  if (isCentralPaneFocused) {
-    const rootState = navigationRef.getRootState();
-    const stateAfterPop = {
-      routes: rootState.routes.slice(0, -1),
-    } as State<RootStackParamList>;
-    const topmostCentralPaneRouteAfterPop =
-      getTopmostCentralPaneRoute(stateAfterPop);
-
-    const topmostBottomTabRoute = getTopmostBottomTabRoute(
-      rootState as State<RootStackParamList>,
-    );
-    const matchingBottomTabRoute =
-      getMatchingBottomTabRouteForState(stateAfterPop);
-
-    // If the central pane is defined after the pop action, we need to check if it's synced with the bottom tab screen.
-    // If not, we need to pop to the bottom tab screen/screens to sync it with the new central pane.
-    if (
-      topmostCentralPaneRouteAfterPop &&
-      topmostBottomTabRoute?.name !== matchingBottomTabRoute.name
-    ) {
-      const bottomTabNavigator = rootState.routes.find(
-        (item: NavigationStateRoute) =>
-          item.name === NAVIGATORS.BOTTOM_TAB_NAVIGATOR,
-      )?.state;
-
-      if (bottomTabNavigator && bottomTabNavigator.index) {
-        const matchingIndex = bottomTabNavigator.routes.findLastIndex(
-          item => item.name === matchingBottomTabRoute.name,
-        );
-        const indexToPop =
-          matchingIndex !== -1
-            ? bottomTabNavigator.index - matchingIndex
-            : undefined;
-        navigationRef.current.dispatch({
-          ...StackActions.pop(indexToPop),
-          target: bottomTabNavigator?.key,
-        });
-      }
-    }
-  }
-
   navigationRef.current.goBack();
 }
 
 /**
  * Pop the topmost modal flow off, landing on whatever is beneath it (e.g. the
- * Day Overview), or the central pane if nothing is beneath. The target-selection
+ * Day Overview), or the tabs if nothing is beneath. The target-selection
  * logic — and why a single-flow modal must be popped off the ROOT rather than
  * its own inner stack — lives in {@link getPopModalFlowTarget}.
  */

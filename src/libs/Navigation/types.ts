@@ -1,7 +1,6 @@
 import type {
   CommonActions,
   NavigationContainerRefWithCurrent,
-  NavigationHelpers,
   NavigationState,
   NavigatorScreenParams,
   ParamListBase,
@@ -18,8 +17,6 @@ import type {DrinkingSessionId} from '@src/types/onyx';
 import type {DateString, UserID} from '@src/types/onyx/OnyxCommon';
 
 type NavigationRef = NavigationContainerRefWithCurrent<RootStackParamList>;
-
-type NavigationRoot = NavigationHelpers<RootStackParamList>;
 
 type GoBackAction = Extract<CommonActions.Action, {type: 'GO_BACK'}>;
 type ResetAction = Extract<CommonActions.Action, {type: 'RESET'}>;
@@ -207,16 +204,6 @@ type RightModalNavigatorParamList = {
     .SETTINGS]: NavigatorScreenParams<SettingsNavigatorParamList>;
 };
 
-type LeftModalNavigatorParamList = {
-  // [SCREENS.LEFT_MODAL.SEARCH]: NavigatorScreenParams<SearchNavigatorParamList>;
-  // [SCREENS.LEFT_MODAL.WORKSPACE_SWITCHER]: NavigatorScreenParams<WorkspaceSwitcherNavigatorParamList>;
-};
-
-// type FullScreenNavigatorParamList = {
-//   [SCREENS.SETTINGS.ROOT]: undefined;
-//   [SCREENS.SETTINGS_CENTRAL_PANE]: NavigatorScreenParams<SettingsCentralPaneNavigatorParamList>;
-// };
-
 type OnboardingModalNavigatorParamList = {
   [SCREENS.ONBOARDING.TERMS]: undefined;
   [SCREENS.ONBOARDING.DISPLAY_NAME]: undefined;
@@ -283,21 +270,15 @@ type AuthScreensParamList = CentralPaneScreensParamList &
     [SCREENS.SHARED_SESSION_INVITE_ACCEPT]: {
       sessionId: DrinkingSessionId;
     };
-    [NAVIGATORS.LEFT_MODAL_NAVIGATOR]: NavigatorScreenParams<LeftModalNavigatorParamList>;
     [NAVIGATORS.RIGHT_MODAL_NAVIGATOR]: NavigatorScreenParams<RightModalNavigatorParamList>;
     [NAVIGATORS.SESSIONS_CALENDAR_NAVIGATOR]: NavigatorScreenParams<SessionsCalendarNavigatorParamList>;
     [NAVIGATORS.DAY_OVERVIEW_NAVIGATOR]: NavigatorScreenParams<DayOverviewNavigatorParamList>;
     [NAVIGATORS.ONBOARDING_MODAL_NAVIGATOR]: NavigatorScreenParams<OnboardingModalNavigatorParamList>;
-    // [NAVIGATORS.FULL_SCREEN_NAVIGATOR]: NavigatorScreenParams<FullScreenNavigatorParamList>;
   };
 
-type RootStackParamList = PublicScreensParamList &
-  AuthScreensParamList &
-  LeftModalNavigatorParamList;
+type RootStackParamList = PublicScreensParamList & AuthScreensParamList;
 
 type BottomTabName = keyof BottomTabNavigatorParamList;
-
-// type FullScreenName = keyof FullScreenNavigatorParamList;
 
 type CentralPaneName = keyof CentralPaneScreensParamList;
 
@@ -311,14 +292,10 @@ export type {
   CentralPaneName,
   DayOverviewNavigatorParamList,
   DrinkingSessionNavigatorParamList,
-  // FullScreenName,
-  // FullScreenNavigatorParamList,
-  LeftModalNavigatorParamList,
   OnboardingModalNavigatorParamList,
   NavigationStateRoute,
   NavigationPartialRoute,
   NavigationRef,
-  NavigationRoot,
   ProfileNavigatorParamList,
   PublicScreensParamList,
   RightModalNavigatorParamList,

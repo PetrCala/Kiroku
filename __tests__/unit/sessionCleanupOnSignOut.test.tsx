@@ -91,7 +91,7 @@ jest.mock('@src/Kiroku', () => {
   return {__esModule: true, default: MockKiroku};
 });
 
-jest.mock('@libs/Navigation/AppNavigator/createCustomStackNavigator', () => {
+jest.mock('@react-navigation/stack', () => {
   const MockReact = jest.requireActual<typeof React>('react');
   const {Text} = jest.requireActual<MockReactNative>('react-native');
 
@@ -106,8 +106,7 @@ jest.mock('@libs/Navigation/AppNavigator/createCustomStackNavigator', () => {
     return <Text>signed-in screens</Text>;
   }
   return {
-    __esModule: true,
-    default: () => ({Navigator: MockScreens, Screen: () => null}),
+    createStackNavigator: () => ({Navigator: MockScreens, Screen: () => null}),
   };
 });
 

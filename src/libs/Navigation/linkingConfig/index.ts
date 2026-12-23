@@ -8,13 +8,7 @@ import prefixes from './prefixes';
 import subscribe from './subscribe';
 
 const linkingConfig: LinkingOptions<RootStackParamList> = {
-  getStateFromPath: (...args) => {
-    const {adaptedState} = getAdaptedStateFromPath(...args);
-
-    // ResultState | undefined is the type this function expect.
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-return
-    return adaptedState;
-  },
+  getStateFromPath: getAdaptedStateFromPath,
   subscribe,
   getPathFromState: customGetPathFromState,
   prefixes,

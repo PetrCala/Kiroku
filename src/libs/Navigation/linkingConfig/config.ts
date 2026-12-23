@@ -2,10 +2,7 @@ import type {LinkingOptions} from '@react-navigation/native';
 import type {RootStackParamList} from '@navigation/types';
 import NAVIGATORS from '@src/NAVIGATORS';
 import ROUTES from '@src/ROUTES';
-import type {Screen} from '@src/SCREENS';
 import SCREENS from '@src/SCREENS';
-import type {RouteConfig} from './createNormalizedConfigs';
-import createNormalizedConfigs from './createNormalizedConfigs';
 
 // Moved to a separate file to avoid cyclic dependencies.
 const config: LinkingOptions<RootStackParamList>['config'] = {
@@ -42,17 +39,6 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
     },
 
     [SCREENS.NOT_FOUND]: '*',
-    [NAVIGATORS.LEFT_MODAL_NAVIGATOR]: {
-      screens: {
-        //         [SCREENS.LEFT_MODAL.SEARCH]: {
-        //             screens: {
-        //                 [SCREENS.SEARCH_ROOT]: ROUTES.SEARCH,
-        //             },
-        //         },
-        // ...
-      },
-    },
-
     [NAVIGATORS.ONBOARDING_MODAL_NAVIGATOR]: {
       path: ROUTES.ONBOARDING_TERMS,
       initialRouteName: SCREENS.ONBOARDING.TERMS,
@@ -271,30 +257,4 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
   },
 };
 
-const normalizedConfigs = Object.keys(config.screens)
-  .map(key =>
-    createNormalizedConfigs(
-      key,
-      config.screens,
-      [],
-      config.initialRouteName
-        ? [
-            {
-              initialRouteName: config.initialRouteName,
-              parentScreens: [],
-            },
-          ]
-        : [],
-      [],
-    ),
-  )
-  .flat()
-  .reduce(
-    (acc, route) => {
-      acc[route.screen as Screen] = route;
-      return acc;
-    },
-    {} as Record<Screen, RouteConfig>,
-  );
-export {normalizedConfigs};
 export default config;
