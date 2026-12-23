@@ -10,14 +10,12 @@ import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
 import useThemeStyles from '@hooks/useThemeStyles';
 import getGroupErrorTextPath from '@libs/GroupErrorText';
-import Navigation from '@libs/Navigation/Navigation';
 import variables from '@styles/variables';
 import {getGroupErrorKind, reportGroup} from '@userActions/Group';
 import type {GroupErrorKind} from '@userActions/Group';
 import type {ReportReason} from '@userActions/Report';
 import CONST from '@src/CONST';
 import type {TranslationPaths} from '@src/languages/types';
-import type {Route} from '@src/ROUTES';
 import type {GroupID} from '@src/types/onyx';
 import GroupChoiceRow from './GroupChoiceRow';
 
@@ -46,12 +44,12 @@ const REASONS = [
 type GroupReportFormProps = {
   groupID: GroupID;
 
-  /** Where it was opened from, to go back to once the report is in */
-  backTo: Route;
+  /** The report is in, and the user has read that it is */
+  onDone: () => void;
 };
 
 /** Reporting a group: why, a few words if the user has any, and send. */
-function GroupReportForm({groupID, backTo}: GroupReportFormProps) {
+function GroupReportForm({groupID, onDone}: GroupReportFormProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const {isOffline} = useNetwork();
@@ -75,7 +73,7 @@ function GroupReportForm({groupID, backTo}: GroupReportFormProps) {
 
   const finish = () => {
     setIsReceived(false);
-    Navigation.goBack(backTo);
+    onDone();
   };
 
   return (

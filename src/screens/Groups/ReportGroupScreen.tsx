@@ -28,14 +28,13 @@ function ReportGroupScreen({route}: ReportGroupScreenProps) {
   const title = translate('groups.report.title');
 
   if (invites.some(invite => invite.groupID === groupID)) {
-    const backTo = ROUTES.GROUP_INVITED.getRoute(groupID);
+    // The invite is a screen of its own under this modal, so closing the modal
+    // leads back to it.
+    const close = () => Navigation.dismissModal();
     return (
       <ScreenWrapper testID={ReportGroupScreen.displayName}>
-        <HeaderWithBackButton
-          title={title}
-          onBackButtonPress={() => Navigation.goBack(backTo)}
-        />
-        <GroupReportForm groupID={groupID} backTo={backTo} />
+        <HeaderWithBackButton title={title} onBackButtonPress={close} />
+        <GroupReportForm groupID={groupID} onDone={close} />
       </ScreenWrapper>
     );
   }
@@ -47,7 +46,9 @@ function ReportGroupScreen({route}: ReportGroupScreenProps) {
       {() => (
         <GroupReportForm
           groupID={groupID}
-          backTo={ROUTES.GROUP_SETTINGS.getRoute(groupID)}
+          onDone={() =>
+            Navigation.goBack(ROUTES.GROUP_SETTINGS.getRoute(groupID))
+          }
         />
       )}
     </GroupScreenLayout>
