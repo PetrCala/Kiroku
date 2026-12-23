@@ -84,8 +84,8 @@ const Reauthentication: Middleware = (
 
     const apiRequestType = request?.data?.apiRequestType;
 
-    return reauthenticate()
-      .then(() => {
+    return reauthenticate().then(
+      () => {
         // Queue writes and side-effect requests replay through the full chain
         // (which re-reads a fresh Firebase ID token in HttpUtils).
         if (
@@ -105,10 +105,13 @@ const Reauthentication: Middleware = (
         }
 
         return Request.processWithMiddleware(request, isFromSequentialQueue);
-      })
-      .catch(() => {
+      },
+      // Not a `.catch` behind the replay: the replay's own refusal has to keep
+      // its status, or the queue retries what the server rejected for good.
+      () => {
         throw new Error('Failed to reauthenticate');
-      });
+      },
+    );
   });
 
 export default Reauthentication;
