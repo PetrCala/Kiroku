@@ -86,7 +86,10 @@ describe('hasCodeChanges.sh', () => {
         'contributingGuides/STYLE.md',
         '.claude/rules/navigation.md',
         '.claude/settings.json',
+        '.claude/skills/translate/review-categories.txt',
         '.cursor/rules/a.mdc',
+        'docs/images/a.png',
+        'contributingGuides/a.svg',
         'README.md',
       ].forEach(file => write(file, 'changed'));
     });
@@ -97,6 +100,12 @@ describe('hasCodeChanges.sh', () => {
     'src/a.ts',
     'src/languages/context/cs_cz.md',
     '.claude/scripts/bun-version.sh',
+    '.claude/hooks/a.ts',
+    '.claude/skills/a/b.mjs',
+    'docs/examples/a.ts',
+    'docs/a.test.tsx',
+    'docs/package.json',
+    'contributingGuides/a.js',
     '.github/workflows/test.yml',
     'package.json',
     'docsite/a.md',
