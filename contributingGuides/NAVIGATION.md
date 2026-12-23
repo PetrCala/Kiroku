@@ -1,6 +1,6 @@
 # Navigation
 
-Kiroku uses [React Navigation](https://reactnavigation.org/). Its navigation layer was adapted from the [Expensify App](https://github.com/Expensify/App), so some helpers still handle layouts that Kiroku doesn't use.
+Kiroku uses [React Navigation](https://reactnavigation.org/). Its navigation layer was adapted from the [Expensify App](https://github.com/Expensify/App) and cut down to the one layout Kiroku has: tabs, with screens opening over them. A wide browser window gets the same layout, because `index.web.js` tells the app the window is phone-sized.
 
 ## Where things live
 
@@ -25,9 +25,7 @@ The signed-in root stack contains:
 - `RightModalNavigator`: the right-hand panel, with a stack each for drinking sessions, profiles, settings and social screens
 - `SessionsCalendarNavigator` and `DayOverviewNavigator`
 - `OnboardingModalNavigator`, which is always mounted. `OnboardingGuard` opens it.
-- The "not found" and add-friend screens
-
-`NAVIGATORS.ts` also names central pane, left modal and full screen navigators. They aren't mounted, so don't add screens to them.
+- The "not found", add-friend and shared session join screens
 
 ## Navigating
 
@@ -41,14 +39,24 @@ Navigation.navigate(ROUTES.SETTINGS_ACCOUNT);
 Navigation.navigate(ROUTES.DRINKING_SESSION_LIVE.getRoute(sessionId));
 ```
 
+What `Navigation.navigate(route)` does depends on where the route's screen lives:
+
+- A tab: the tab is selected, and everything open over the tabs closes.
+- The right-hand panel: the screen opens inside the panel if that's what the user is looking at, or in a new panel on top if it isn't.
+- Any other screen: it's pushed onto the root stack.
+
+Navigating to the screen that's already in front, with the same params, does nothing. So a double tap opens one copy.
+
 - `Navigation.goBack(fallbackRoute)`: goes back. If the current screen is the first one in its navigator, it goes to `fallbackRoute`, so a screen opened by deep link still has somewhere to return to.
 - `Navigation.dismissModal()`: closes the open modal.
 - `Navigation.popModalFlow()`: closes the topmost modal flow and keeps what's underneath.
-- `Navigation.resetToHome()`: clears the stack back to Home.
+- `Navigation.resetToHome()`: closes everything over the tabs and selects Home.
 
 Some routes accept a `backTo` param, which the destination screen passes to `goBack`.
 
 `navigate` stores the route and replays it if the navigation container isn't ready yet.
+
+To read the current state, use `navigationRef.getRootState()`. `navigationRef.getState()` returns nothing until the first navigation after a start.
 
 ## Adding a screen
 
