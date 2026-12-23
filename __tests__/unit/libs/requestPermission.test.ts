@@ -6,8 +6,10 @@
  * mocked in __mocks__/react-native-permissions.ts; getPlatform is pinned to iOS
  * and react-native is reduced to the surface the helper touches.
  */
+import {PermissionsAndroid} from 'react-native';
 import {RESULTS, requestNotifications} from 'react-native-permissions';
 import showAlert from '@components/Alert';
+import getPlatform from '@libs/getPlatform';
 import requestPermission from '@libs/Permissions/requestPermission';
 
 jest.mock('@components/Alert', () => ({
@@ -15,10 +17,15 @@ jest.mock('@components/Alert', () => ({
   default: jest.fn(),
 }));
 
+const mockRequest = jest.fn();
+const mockRequestMultiple = jest.fn();
 jest.mock('react-native', () => ({
   Linking: {openSettings: jest.fn()},
   Platform: {OS: 'ios', Version: '18.0'},
   PermissionsAndroid: {
+    request: (...args: unknown[]): unknown => mockRequest(...args),
+    requestMultiple: (...args: unknown[]): unknown =>
+      mockRequestMultiple(...args),
     RESULTS: {
       GRANTED: 'granted',
       DENIED: 'denied',
@@ -27,6 +34,8 @@ jest.mock('react-native', () => ({
     PERMISSIONS: {
       READ_EXTERNAL_STORAGE: 'android.permission.READ_EXTERNAL_STORAGE',
       WRITE_EXTERNAL_STORAGE: 'android.permission.WRITE_EXTERNAL_STORAGE',
+      ACCESS_FINE_LOCATION: 'android.permission.ACCESS_FINE_LOCATION',
+      ACCESS_COARSE_LOCATION: 'android.permission.ACCESS_COARSE_LOCATION',
     },
   },
 }));
@@ -73,5 +82,50 @@ describe('requestPermission on iOS', () => {
       'permissions.appNeedsAccess',
       expect.any(Array),
     );
+  });
+});
+
+describe('requestPermission for the location on Android', () => {
+  const FINE = PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION;
+  const COARSE = PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION;
+
+  /** What the system answers for the precise and the approximate location. */
+  const answer = (fine: string, coarse: string) =>
+    mockRequestMultiple.mockResolvedValue({[FINE]: fine, [COARSE]: coarse});
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(getPlatform).mockReturnValue('android' as never);
+  });
+
+  afterEach(() => {
+    jest.mocked(getPlatform).mockReturnValue('ios' as never);
+  });
+
+  it('asks for both together, which Android 12 needs', async () => {
+    answer('granted', 'granted');
+    await expect(requestPermission('location')).resolves.toBe(true);
+    expect(mockRequestMultiple).toHaveBeenCalledWith([FINE, COARSE]);
+    expect(mockRequest).not.toHaveBeenCalled();
+    expect(mockAlert).not.toHaveBeenCalled();
+  });
+
+  it('is not granted with the approximate location alone', async () => {
+    answer('denied', 'granted');
+    await expect(requestPermission('location')).resolves.toBe(false);
+    expect(mockAlert).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing about a denial when asked not to', async () => {
+    answer('never_ask_again', 'never_ask_again');
+    await expect(
+      requestPermission('location', {shouldAlertOnDenial: false}),
+    ).resolves.toBe(false);
+    expect(mockAlert).not.toHaveBeenCalled();
+  });
+
+  it('counts a request that throws as a denial', async () => {
+    mockRequestMultiple.mockRejectedValue(new Error('no activity'));
+    await expect(requestPermission('location')).resolves.toBe(false);
   });
 });

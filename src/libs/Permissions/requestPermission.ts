@@ -63,6 +63,25 @@ async function hasAndroidFilePermission(): Promise<boolean> {
   );
 }
 
+/**
+ * Ask Android for the precise and the approximate position together. Android 12
+ * and later may ignore a request for the precise one alone. Resolves to the
+ * answer for the precise one: someone who allows only the approximate position
+ * counts as not granted, as before.
+ *
+ * There is no `rationale` for a request that names two permissions. The app
+ * explains itself before it asks.
+ */
+async function requestLocationAndroid(): Promise<PermissionStatus> {
+  const {ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION} =
+    PermissionsAndroid.PERMISSIONS;
+  const statuses = await PermissionsAndroid.requestMultiple([
+    ACCESS_FINE_LOCATION,
+    ACCESS_COARSE_LOCATION,
+  ]);
+  return statuses[ACCESS_FINE_LOCATION];
+}
+
 const requestPermissionAndroid = async (
   permission: Permission,
   permissionType: PermissionKey,
@@ -75,6 +94,9 @@ const requestPermissionAndroid = async (
         return PermissionsAndroid.RESULTS.GRANTED;
       }
       return PermissionsAndroid.RESULTS.DENIED;
+    }
+    if (permissionType === 'location') {
+      return await requestLocationAndroid();
     }
     const rationale: Rationale = {
       title: permissionsMessages[permissionType].title,
