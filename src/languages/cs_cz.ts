@@ -607,9 +607,9 @@ export default {
         'Odesílejte hlášení o pádech, abychom mohli rychleji opravovat chyby.',
     },
     usageData: {
-      label: 'Sdílet, jak Kiroku používáš',
+      label: 'Sdílet, jak používáte Kiroku',
       description:
-        'Odesílá, které části aplikace otevíráš a jak dlouho ti trvá zapsat sezení. Nikdy ne co a kolik piješ, kde jsi, ani nic, co napíšeš.',
+        'Odesílá, které části aplikace otevíráte a jak dlouho vám trvá zaznamenat relaci. Nikdy neodesílá, co a kolik pijete, kde jste, ani nic z toho, co napíšete.',
     },
     communicationsSection: {
       title: 'Komunikace',
