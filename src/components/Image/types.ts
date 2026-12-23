@@ -6,15 +6,8 @@ import type {
   ImageURISource,
   StyleProp,
 } from 'react-native';
-import type {OnyxEntry} from 'react-native-onyx';
-import type {Session} from '@src/types/onyx';
 
 type ExpoImageSource = ImageSource | number | ImageSource[];
-
-type ImageOnyxProps = {
-  /** Session info for the currently logged in user. */
-  session: OnyxEntry<Session>;
-};
 
 type ImageOnLoadEvent = {
   nativeEvent: {
@@ -39,9 +32,6 @@ type ImageOwnProps = BaseImageProps & {
   /** Styles for the Image */
   style?: StyleProp<ImageStyle>;
 
-  /** Should an auth token be included in the image request */
-  isAuthTokenRequired?: boolean;
-
   /** How should the image fit within its container */
   resizeMode?: ImageResizeMode;
 
@@ -58,13 +48,4 @@ type ImageOwnProps = BaseImageProps & {
   onProgress?: () => void;
 };
 
-type ImageProps = ImageOnyxProps & ImageOwnProps;
-
-export type {
-  BaseImageProps,
-  ImageOwnProps,
-  ImageOnyxProps,
-  ImageProps,
-  ExpoImageSource,
-  ImageOnLoadEvent,
-};
+export type {BaseImageProps, ImageOwnProps, ExpoImageSource, ImageOnLoadEvent};

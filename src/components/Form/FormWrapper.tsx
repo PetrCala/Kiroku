@@ -14,7 +14,6 @@ import FormElement from '@components/FormElement';
 import SafeAreaConsumer from '@components/SafeAreaConsumer';
 import type {SafeAreaChildrenProps} from '@components/SafeAreaConsumer/types';
 import ScrollView from '@components/ScrollView';
-import ScrollViewWithContext from '@components/ScrollViewWithContext';
 import useThemeStyles from '@hooks/useThemeStyles';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import type {OnyxFormKey} from '@src/ONYXKEYS';
@@ -62,8 +61,6 @@ function FormWrapper({
   isSubmitActionDangerous = false,
   formID,
   shouldUseScrollView = true,
-  scrollContextEnabled = false,
-  shouldHideFixErrorsAlert = false,
   disablePressOnEnter = false,
   includeSafeAreaPaddingBottom = true,
   isSubmitDisabled = false,
@@ -141,9 +138,8 @@ function FormWrapper({
               shouldShowOfflineIndicator={shouldShowOfflineIndicator}
               isDisabled={isSubmitDisabled}
               isAlertVisible={
-                ((!isEmptyObject(errors) ||
-                  !isEmptyObject(formState?.errorFields)) &&
-                  !shouldHideFixErrorsAlert) ||
+                !isEmptyObject(errors) ||
+                !isEmptyObject(formState?.errorFields) ||
                 !!errorMessage
               }
               isLoading={!!formState?.isLoading}
@@ -184,7 +180,6 @@ function FormWrapper({
       errors,
       formState?.errorFields,
       formState?.isLoading,
-      shouldHideFixErrorsAlert,
       errorMessage,
       onSubmit,
       footerContent,
@@ -203,25 +198,15 @@ function FormWrapper({
 
   return (
     <SafeAreaConsumer>
-      {({safeAreaPaddingBottomStyle}) =>
-        scrollContextEnabled ? (
-          <ScrollViewWithContext
-            style={[styles.w100, styles.flex1]}
-            contentContainerStyle={styles.flexGrow1}
-            keyboardShouldPersistTaps="handled"
-            ref={formRef}>
-            {scrollViewContent(safeAreaPaddingBottomStyle)}
-          </ScrollViewWithContext>
-        ) : (
-          <ScrollView
-            style={[styles.w100, styles.flex1]}
-            contentContainerStyle={styles.flexGrow1}
-            keyboardShouldPersistTaps="handled"
-            ref={formRef}>
-            {scrollViewContent(safeAreaPaddingBottomStyle)}
-          </ScrollView>
-        )
-      }
+      {({safeAreaPaddingBottomStyle}) => (
+        <ScrollView
+          style={[styles.w100, styles.flex1]}
+          contentContainerStyle={styles.flexGrow1}
+          keyboardShouldPersistTaps="handled"
+          ref={formRef}>
+          {scrollViewContent(safeAreaPaddingBottomStyle)}
+        </ScrollView>
+      )}
     </SafeAreaConsumer>
   );
 }

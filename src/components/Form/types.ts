@@ -164,12 +164,6 @@ type FormProps<TFormID extends OnyxFormKey = OnyxFormKey> = {
   /** Whether the form submit action is dangerous */
   isSubmitActionDangerous?: boolean;
 
-  /** Should fix the errors alert be displayed when there is an error in the form */
-  shouldHideFixErrorsAlert?: boolean;
-
-  /** Whether ScrollWithContext should be used instead of regular ScrollView. Set to true when there's a nested Picker component in Form. */
-  scrollContextEnabled?: boolean;
-
   /** Whether to use ScrollView */
   shouldUseScrollView?: boolean;
 
@@ -181,10 +175,6 @@ type FormProps<TFormID extends OnyxFormKey = OnyxFormKey> = {
 
   /** Disable press on enter for submit button */
   disablePressOnEnter?: boolean;
-};
-
-type FormRef<TFormID extends OnyxFormKey = OnyxFormKey> = {
-  resetForm: (optionalValue: FormOnyxValues<TFormID>) => void;
 };
 
 type InputRefs = Record<string, MutableRefObject<InputComponentBaseProps>>;
@@ -205,5 +195,4 @@ export type {
   InputRefs,
   InputComponentBaseProps,
   ValueTypeMap,
-  FormRef,
 };
