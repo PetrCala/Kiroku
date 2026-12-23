@@ -91,6 +91,7 @@ const NOTIFICATION_DEFINITIONS: Record<
       params?.sessionId
         ? ROUTES.DRINKING_SESSION_SUMMARY.getRoute(params.sessionId)
         : undefined,
+    getSessionID: ({params}) => params?.sessionId,
   },
   [TYPE.ANNOUNCEMENT]: {
     sender: 'kiroku',

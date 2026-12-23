@@ -667,6 +667,62 @@ describe('the rows', () => {
   });
 });
 
+describe('a row about a session of theirs', () => {
+  const closed = record(TYPE.SESSION_AUTO_CLOSED, 5, {
+    params: {sessionId: 's1', sessionName: 'Quiz'},
+  });
+  const session = {start_time: NOW - 300 * MINUTE, type: 'live'};
+  const holdSessions = async (sessions: Record<string, unknown>) => {
+    await act(() =>
+      Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {[ME]: sessions} as never),
+    );
+    await settle();
+  };
+  const row = () => screen.getByTestId(`notification-${closed.id}`);
+  const isPressable = () => row().props.accessibilityRole === 'button';
+
+  it('opens it while the app holds it', async () => {
+    await holdSessions({s1: session});
+    await open({data: list([closed], {seen_at: NOW})});
+    fireEvent.press(row());
+    expect(mockedNavigate).toHaveBeenCalledWith(
+      ROUTES.DRINKING_SESSION_SUMMARY.getRoute('s1'),
+    );
+  });
+
+  it('opens nothing without it, until it comes', async () => {
+    await holdSessions({s2: session});
+    await open({data: list([closed], {seen_at: NOW})});
+    expect(texts()).toContain('Kiroku');
+    expect(isPressable()).toBe(false);
+    fireEvent.press(row());
+    expect(mockedNavigate).not.toHaveBeenCalled();
+
+    await holdSessions({s1: session});
+    expect(isPressable()).toBe(true);
+    fireEvent.press(row());
+    expect(mockedNavigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens nothing once it is deleted, unless that is undone', async () => {
+    await holdSessions({s1: session});
+    await open({data: list([closed], {seen_at: NOW})});
+    await act(() =>
+      Onyx.set(ONYXKEYS.HELD_SESSION_DELETE, {
+        userID: ME,
+        sessionId: 's1',
+        sessionName: 'Quiz',
+        runID: 'run',
+      }),
+    );
+    await settle();
+    expect(isPressable()).toBe(false);
+    await act(() => Onyx.set(ONYXKEYS.HELD_SESSION_DELETE, null));
+    await settle();
+    expect(isPressable()).toBe(true);
+  });
+});
+
 describe('the buttons', () => {
   it('answer a request, and say whose', async () => {
     await open({

@@ -1,7 +1,11 @@
 import type {LocaleContextProps} from '@components/LocaleContextProvider';
 import type {FeatureFlag} from '@libs/FeatureFlags';
 import type {Route} from '@src/ROUTES';
-import type {NotificationRecord, NotificationType} from '@src/types/onyx';
+import type {
+  DrinkingSessionId,
+  NotificationRecord,
+  NotificationType,
+} from '@src/types/onyx';
 import type Locale from '@src/types/onyx/Locale';
 import type {Errors, PendingAction, UserID} from '@src/types/onyx/OnyxCommon';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
@@ -47,6 +51,13 @@ type NotificationDefinition = {
    * isn't pressable.
    */
   getRoute?: (record: NotificationRecord) => Route | undefined;
+
+  /**
+   * The user's own session that a tap opens, if it opens one. The row is only
+   * pressable while the app holds that session: without it the summary would
+   * show an empty one, with buttons to edit it.
+   */
+  getSessionID?: (record: NotificationRecord) => DrinkingSessionId | undefined;
 };
 
 /** One of the two buttons at the end of a waiting row. */
