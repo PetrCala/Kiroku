@@ -1,0 +1,87 @@
+name: Look up native caches
+description: Say which of the caches the native builds restore are missing, without downloading any of them
+
+# The cache warm-up jobs in preDeploy.yml use this. It answers from any runner, because a cache is
+# found by its key and its list of paths, so a cheap Linux job can tell whether a macOS runner has
+# anything to do.
+#
+# Each key and path list below has to match the place that saves or restores the cache:
+#   node_modules  .github/actions/composite/setupNode
+#   Pods          the Pods steps in testBuild.yml, platformDeploy.yml and screenshots.yml
+#   gems          ruby/setup-ruby with `bundler-cache: true`, which builds its own key. Its version
+#                 and the runner image's name for itself are part of that key, so look at the key in
+#                 a "Setup Ruby" log after moving either.
+# If one drifts, that cache always looks missing and its warm-up job runs on every merge again.
+inputs:
+  os:
+    description: Whose caches to look for, as in `runner.os` (macOS or Linux)
+    required: true
+  gems-platform:
+    description: The platform part of setup-ruby's cache key, for example macos-18-arm64
+    required: true
+
+outputs:
+  node-modules-hit:
+    description: Is there a node_modules cache?
+    value: ${{ steps.node-modules.outputs.cache-hit == 'true' }}
+  pods-hit:
+    description: Is there a Pods cache? Always true for Linux, which has none.
+    value: ${{ inputs.os != 'macOS' || steps.pods.outputs.cache-hit == 'true' }}
+  pods-key:
+    description: Key to save the Pods cache under
+    value: ${{ steps.pods.outputs.cache-primary-key }}
+  gems-hit:
+    description: Is there a Ruby gems cache?
+    value: ${{ steps.gems.outputs.cache-hit == 'true' }}
+  all-hit:
+    description: Are all of them there?
+    value: ${{ steps.node-modules.outputs.cache-hit == 'true' && steps.gems.outputs.cache-hit == 'true' && (inputs.os != 'macOS' || steps.pods.outputs.cache-hit == 'true') }}
+
+runs:
+  using: composite
+  steps:
+    # The same command as in setupNode.
+    - name: Normalize package-lock.json
+      shell: bash
+      run: jq 'del(.version, .packages[""].version)' package-lock.json > normalized-package-lock.json
+
+    # setup-ruby puts the plain SHA-256 of Gemfile.lock at the end of its key. `hashFiles` hashes
+    # that hash once more, so it can't be used here.
+    - name: Work out the gems key
+      id: gems-key
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.gems-platform }}
+        HOME_DIR: ${{ inputs.os == 'macOS' && '/Users/runner' || '/home/runner' }}
+        REPOSITORY_NAME: ${{ github.event.repository.name }}
+      run: |
+        lock="$( (sha256sum Gemfile.lock 2>/dev/null || shasum -a 256 Gemfile.lock) | cut -d ' ' -f 1)"
+        workspace="$HOME_DIR/work/$REPOSITORY_NAME/$REPOSITORY_NAME"
+        echo "KEY=setup-ruby-bundler-cache-v6-$PLATFORM-ruby-$(cat .ruby-version)-wd-$workspace-with--without--only--Gemfile.lock-$lock" >> "$GITHUB_OUTPUT"
+
+    - name: Look up node_modules
+      id: node-modules
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: node_modules
+        key: ${{ inputs.os }}-node-modules-${{ hashFiles('normalized-package-lock.json', 'patches/**') }}
+        lookup-only: true
+
+    - name: Look up Pods
+      id: pods
+      if: inputs.os == 'macOS'
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: |
+          ios/Pods
+          ios/build/generated
+        key: ${{ inputs.os }}-pods-cache-${{ hashFiles('ios/Podfile.lock', 'firebase.json', 'normalized-package-lock.json') }}
+        lookup-only: true
+
+    - name: Look up Ruby gems
+      id: gems
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: vendor/bundle
+        key: ${{ steps.gems-key.outputs.KEY }}
+        lookup-only: true
