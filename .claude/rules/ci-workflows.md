@@ -22,4 +22,17 @@ Key GitHub Actions workflows:
 - `claude-review.yml`: Automated PR review, **intentionally disabled** (manual `workflow_dispatch` only; do not switch to `pull_request`)
 - `translation-review.yml`: AI review of translation quality, manual `workflow_dispatch` only (the always-on translation gate is the `TranslationContext` unit test)
 
-CI dependency installs are split by workflow: all JS-only workflows (`lint.yml`, `typecheck.yml`, `react-compiler-compliance.yml`, `test.yml`, `webBuild.yml`, `deployWeb.yml`, `eslint-suppressions.yml`) install `node_modules` with Bun (`.github/actions/composite/setupBun`, keyed on `bun.lock` and the Bun version); the native-build workflows (`testBuild.yml`, `platformDeploy.yml`, `screenshots.yml`, plus the two cache-warming jobs in `preDeploy.yml`) still use npm (`setupNode`, keyed on `package-lock.json`) because dependency postinstall scripts (e.g. `@shopify/react-native-skia`) and the iOS Pods cache key depend on the npm install. Node remains the runtime for the app's build and the scripts; Bun installs, `typecheck.yml` gates on its type checker (`bun check`), `lint.yml` on its linter (`bun lint`) and `test.yml` on its test runner (`bun test`). When dependencies change, both lockfiles must be updated together: run `npm install` and then `bun install` so `package-lock.json` and `bun.lock` stay in sync.
+CI dependency installs are split by workflow:
+
+- JS-only workflows (`lint.yml`, `typecheck.yml`, `test.yml`, `webBuild.yml`, `deployWeb.yml`, `webCanary.yml`, `eslint-suppressions.yml`) install with Bun through `.github/actions/composite/setupBun`. It installs from scratch into a RAM disk, which is faster than any cache of `node_modules`, so don't add one. Pass `node: 'false'` where only Bun runs.
+- Native-build workflows (`testBuild.yml`, `platformDeploy.yml`, `screenshots.yml`) still use npm (`setupNode`, a cache keyed on `package-lock.json`), because dependency postinstall scripts (e.g. `@shopify/react-native-skia`) and the iOS Pods cache key depend on the npm install. Two jobs in `preDeploy.yml` fill their caches from `master`, the only branch whose caches a pull request can read. The Linux one looks first (`lookUpNativeCaches`), and the macOS one starts only if something is missing. A cache key exists in both places: change them together.
+
+Node remains the runtime for the app's build and the scripts; Bun installs, `typecheck.yml` gates on its type checker (`bun check`), `lint.yml` on its linter (`bun lint`) and `test.yml` on its test runner (`bun test`). When dependencies change, both lockfiles must be updated together: run `npm install` and then `bun install` so `package-lock.json` and `bun.lock` stay in sync.
+
+The ruleset on `master` requires `ESLint check`, `typecheck`, `test (job 1)` to `test (job 3)` and `React Compiler Compliance` by name. A required check that never reports blocks every merge, so:
+
+- Don't give those workflows `paths` filters. They run `.github/scripts/hasCodeChanges.sh` first and skip their own steps when a pull request changes only docs.
+- Don't skip the test job as a whole: a skipped matrix job reports under its unexpanded name.
+- `React Compiler Compliance` runs inside the `typecheck` job. The job with the required name is skipped, which counts as passed, unless the check failed.
+
+`webBuild.yml` builds with `config/webpack/webpack.check.ts`, on a webpack cache that its runs on `master` save. What ships is always a full build without a cache (`deployWeb.yml`).
