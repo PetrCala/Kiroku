@@ -70,7 +70,6 @@ export default {
     or: 'Nebo',
     ago: 'Zpět',
     search: 'Hledat',
-    textInputField: 'Textové pole',
     next: 'Další',
     previous: 'Předchozí',
     logIn: 'Přihlásit se',

@@ -1,6 +1,9 @@
 import React, {useState, useRef, useEffect} from 'react';
 import {Keyboard, TextInput, View} from 'react-native';
-import {sumSessionDrinksOfType} from '@libs/DataHandling';
+import {
+  findDrinkNameTranslationKey,
+  sumSessionDrinksOfType,
+} from '@libs/DataHandling';
 import * as DSUtils from '@src/libs/DrinkingSessionUtils';
 import * as DS from '@userActions/DrinkingSession';
 import type {
@@ -171,16 +174,23 @@ function SessionDrinksInputWindow({
     return;
   }
 
+  const drinkName = translate(findDrinkNameTranslationKey(drinkKey));
+
   return (
     <View style={[styles.alignItemsCenter, styles.justifyContentCenter]}>
       <PressableWithoutFeedback
-        accessibilityLabel="button"
+        accessibilityLabel={translate('liveSessionScreen.drinkWithCount', {
+          drink: drinkName,
+          count: sumSessionDrinksOfType(session, drinkKey),
+        })}
+        accessibilityRole={CONST.ROLE.BUTTON}
         onPress={handleContainerPress}
         style={styles.sessionDrinksInputContainer(
           shouldHighlight ? activeColor : null,
         )}>
         <TextInput
-          accessibilityLabel={translate('common.textInputField')}
+          // The field reads out its own value, which is the count.
+          accessibilityLabel={drinkName}
           ref={inputRef}
           style={[
             // A web <input> is ~200px wide by default and would cover the

@@ -69,7 +69,6 @@ export default {
     or: 'Or',
     ago: 'Ago',
     search: 'Search',
-    textInputField: 'Text input field',
     next: 'Next',
     previous: 'Previous',
     logIn: 'Log in',
