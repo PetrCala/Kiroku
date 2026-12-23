@@ -685,7 +685,7 @@ platform :ios do
   desc "Move app to App Store Review"
   lane :production do
     # The binary was already built and uploaded to TestFlight by the staging
-    # `beta` lane, so this lane must NOT rebuild or re-upload. It selects that
+    # lanes above, so this lane must NOT rebuild or re-upload. It selects that
     # existing build by app_version/build_number and submits it for App Store
     # review; `skip_binary_upload: true` below is what tells deliver there is
     # nothing to upload.
