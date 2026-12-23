@@ -17,6 +17,8 @@ export type {default as SearchUsersParams} from './SearchUsersParams';
 export type {default as OpenFriendDrinkingSessionsParams} from './OpenFriendDrinkingSessionsParams';
 export type {default as OpenSessionsPageParams} from './OpenSessionsPageParams';
 export type {default as OpenSessionFeedParams} from './OpenSessionFeedParams';
+export type {default as OpenNotificationsParams} from './OpenNotificationsParams';
+export type {default as MarkNotificationsSeenParams} from './MarkNotificationsSeenParams';
 export type {default as OpenFriendSessionParams} from './OpenFriendSessionParams';
 export type {default as OpenFriendPreferencesParams} from './OpenFriendPreferencesParams';
 export type {default as OpenFriendStatusParams} from './OpenFriendStatusParams';

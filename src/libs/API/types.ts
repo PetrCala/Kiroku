@@ -17,6 +17,7 @@ const WRITE_COMMANDS = {
   CLOSE_ACCOUNT: 'CloseAccount',
   REGISTER_PUSH_DEVICE: 'RegisterPushDevice',
   UNREGISTER_PUSH_DEVICE: 'UnregisterPushDevice',
+  MARK_NOTIFICATIONS_SEEN: 'MarkNotificationsSeen',
   REGISTER_LIVE_ACTIVITY: 'RegisterLiveActivity',
   UNREGISTER_LIVE_ACTIVITY: 'UnregisterLiveActivity',
   SEND_FRIEND_REQUEST: 'SendFriendRequest',
@@ -60,6 +61,7 @@ type WriteCommandParameters = {
   [WRITE_COMMANDS.CLOSE_ACCOUNT]: Parameters.CloseAccountParams;
   [WRITE_COMMANDS.REGISTER_PUSH_DEVICE]: Parameters.RegisterPushDeviceParams;
   [WRITE_COMMANDS.UNREGISTER_PUSH_DEVICE]: Parameters.UnregisterPushDeviceParams;
+  [WRITE_COMMANDS.MARK_NOTIFICATIONS_SEEN]: Parameters.MarkNotificationsSeenParams;
   [WRITE_COMMANDS.REGISTER_LIVE_ACTIVITY]: Parameters.RegisterLiveActivityParams;
   [WRITE_COMMANDS.UNREGISTER_LIVE_ACTIVITY]: Parameters.UnregisterLiveActivityParams;
   [WRITE_COMMANDS.SEND_FRIEND_REQUEST]: Parameters.SendFriendRequestParams;
@@ -96,6 +98,7 @@ const READ_COMMANDS = {
   OPEN_SESSIONS_PAGE: 'OpenSessionsPage',
   OPEN_SESSION_FEED: 'OpenSessionFeed',
   OPEN_FRIEND_SESSION: 'OpenFriendSession',
+  OPEN_NOTIFICATIONS: 'OpenNotifications',
   OPEN_FRIEND_PREFERENCES: 'OpenFriendPreferences',
   OPEN_FRIEND_STATUS: 'OpenFriendStatus',
   GET_USERS_BATCH: 'GetUsersBatch',
@@ -114,6 +117,7 @@ type ReadCommandParameters = {
   [READ_COMMANDS.OPEN_SESSIONS_PAGE]: Parameters.OpenSessionsPageParams;
   [READ_COMMANDS.OPEN_SESSION_FEED]: Parameters.OpenSessionFeedParams;
   [READ_COMMANDS.OPEN_FRIEND_SESSION]: Parameters.OpenFriendSessionParams;
+  [READ_COMMANDS.OPEN_NOTIFICATIONS]: Parameters.OpenNotificationsParams;
   [READ_COMMANDS.OPEN_FRIEND_PREFERENCES]: Parameters.OpenFriendPreferencesParams;
   [READ_COMMANDS.OPEN_FRIEND_STATUS]: Parameters.OpenFriendStatusParams;
   [READ_COMMANDS.GET_USERS_BATCH]: Parameters.GetUsersBatchParams;

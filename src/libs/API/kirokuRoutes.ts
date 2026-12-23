@@ -145,6 +145,22 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
     toPath: data =>
       `/v1/users/${encodeURIComponent(String(data.userID))}/sessions/${encodeURIComponent(String(data.sessionId))}`,
   },
+  // One page of the notification list (docs/notifications.md, 4.2). The newest
+  // page replaces `notifications` and an older one merges into it, its
+  // `next_cursor` included.
+  [READ_COMMANDS.OPEN_NOTIFICATIONS]: {
+    method: 'get',
+    path: '/v1/notifications',
+    toQuery: data => {
+      const query: Record<string, string | number> = {
+        limit: Number(data.limit),
+      };
+      if (typeof data.before === 'string') {
+        query.before = data.before;
+      }
+      return query;
+    },
+  },
   // Public profile read (profile + public_data + public is_supporter flag). Any
   // authenticated user may read it (mirrors the rules' `users/$uid/profile`).
   [READ_COMMANDS.OPEN_PUBLIC_PROFILE_PAGE]: {
@@ -226,6 +242,12 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
     path: '/v1/notifications/devices/:deviceID',
     toPath: data =>
       `/v1/notifications/devices/${encodeURIComponent(String(data.deviceID))}`,
+  },
+  // The notification list was opened. The server keeps the later of the stored
+  // time and this one, so a replay or an older request can't move it back.
+  [WRITE_COMMANDS.MARK_NOTIFICATIONS_SEEN]: {
+    method: 'post',
+    path: '/v1/notifications/seen',
   },
   // The iOS Live Activity this device is currently showing (Sessions v2 W4).
   // Keyed by session so the server can target a specific activity; nothing

@@ -9,6 +9,7 @@
 import {act, renderHook, waitFor} from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
 import useFeatureFlag from '@hooks/useFeatureFlag';
+import useFeatureFlagResolver from '@hooks/useFeatureFlagResolver';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -216,9 +217,12 @@ describe('a running experiment', () => {
 });
 
 describe('a component on screen', () => {
-  it('follows the experiment, the account and the kind of install', async () => {
+  it.each([
+    ['useFeatureFlag', () => useFeatureFlag(FLAG)],
+    ['useFeatureFlagResolver', () => useFeatureFlagResolver()(FLAG)],
+  ])('%s follows the experiment, account and install', async (_name, read) => {
     const running = {feature_flags: ON, experiments: {[FLAG]: experiment()}};
-    const {result} = renderHook(() => useFeatureFlag(FLAG));
+    const {result} = renderHook(read);
     expect(result.current).toBe(false);
 
     await setConfig(running);
