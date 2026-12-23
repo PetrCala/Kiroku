@@ -20,6 +20,7 @@ import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
 import useSharedSessionToLeave from '@hooks/useSharedSessionToLeave';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import Navigation from '@libs/Navigation/Navigation';
@@ -97,6 +98,7 @@ function formatJoinCode(code: string): string {
 function SessionInviteScreen({route}: SessionInviteScreenProps) {
   const {sessionId} = route.params;
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const {translate} = useLocalize();
   const {windowWidth} = useWindowDimensions();
   const {isOffline} = useNetwork();
@@ -244,7 +246,7 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
   const qrSize = Math.min(QR_MAX_SIZE, windowWidth - QR_HORIZONTAL_INSET);
 
   const renderPlaceholder = () => {
-    const sizeStyle = {width: qrSize, height: qrSize};
+    const sizeStyle = StyleUtils.getWidthAndHeightStyle(qrSize);
     if (errorMessageKey) {
       return (
         <View

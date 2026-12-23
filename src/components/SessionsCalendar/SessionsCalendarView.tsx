@@ -248,7 +248,7 @@ function SessionsCalendarView({
         sideSlot = <ActivityIndicator size="small" color={theme.spinner} />;
       } else if (showRevert) {
         sideSlot = (
-          <Animated.View style={{opacity: revertOpacity}}>
+          <Animated.View style={StyleUtils.getOpacityStyle(revertOpacity)}>
             <PressableWithFeedback
               onPress={onJumpToCurrent}
               role={CONST.ROLE.BUTTON}
@@ -287,6 +287,7 @@ function SessionsCalendarView({
       );
     },
     [
+      StyleUtils,
       dateFnsLocale,
       hideMonthHeader,
       hideArrows,

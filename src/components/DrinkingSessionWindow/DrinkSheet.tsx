@@ -9,6 +9,7 @@ import ScrollView from '@components/ScrollView';
 import Text from '@components/Text';
 import TimeOfDayInput from '@components/TimeOfDayInput';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
@@ -74,6 +75,7 @@ function DrinkSheet({
   onRemove,
 }: DrinkSheetProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
   const {windowHeight} = useWindowDimensions();
@@ -318,7 +320,7 @@ function DrinkSheet({
         style={[
           styles.pt3,
           styles.pb5,
-          {maxHeight: windowHeight * MAX_HEIGHT_RATIO},
+          StyleUtils.getMaximumHeight(windowHeight * MAX_HEIGHT_RATIO),
         ]}
         testID="drink-sheet">
         {!!entry && renderContent(entry)}

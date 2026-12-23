@@ -105,7 +105,7 @@ function DayDrillDownSheet({
       {/* A modal is a window of its own on Android, where gestures need their
           own root. Without it the rows couldn't be swiped. */}
       <GestureHandlerRootView
-        style={[styles.pt3, styles.pb5, {minHeight: 240, maxHeight: 560}]}>
+        style={[styles.pt3, styles.pb5, styles.drillDownSheet]}>
         <View
           style={[
             styles.flexRow,

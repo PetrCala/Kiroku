@@ -1,5 +1,5 @@
 import React, {useMemo, useRef, useState} from 'react';
-import {ActivityIndicator, View} from 'react-native';
+import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import ConfirmModal from '@components/ConfirmModal';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
@@ -14,6 +14,7 @@ import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
 import useSessionPhotoUploads from '@hooks/useSessionPhotoUploads';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import * as ErrorUtils from '@libs/ErrorUtils';
@@ -36,15 +37,8 @@ import type {
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import useSessionPhotoUrls from './useSessionPhotoUrls';
 
-/** Side of a gallery tile. Three fit a phone row with the row's own gaps. */
-const TILE_SIZE = 104;
-const TILE_RADIUS = 10;
 const ACTION_ICON_SIZE = 16;
 const STATUS_ICON_SIZE = 24;
-const PROGRESS_HEIGHT = 4;
-
-/** How far an uploading photo fades toward the background. */
-const UPLOAD_SCRIM_OPACITY = 0.55;
 
 type SessionPhotoGalleryProps = {
   /** The session the photos hang off. */
@@ -89,6 +83,7 @@ type UploadTileProps = {
  */
 function UploadTile({upload, canRetry}: UploadTileProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
   const isFailed = upload.status === CONST.SESSION_PHOTO_UPLOAD.STATUS.FAILED;
@@ -104,14 +99,10 @@ function UploadTile({upload, canRetry}: UploadTileProps) {
   return (
     <View
       style={[
-        {
-          width: TILE_SIZE,
-          height: TILE_SIZE,
-          borderRadius: TILE_RADIUS,
-          backgroundColor: theme.cardSoftBG,
-        },
+        styles.sessionPhotoTile,
+        styles.cardSoftBG,
         styles.overflowHidden,
-        isFailed && {borderWidth: 2, borderColor: theme.danger},
+        isFailed && styles.sessionPhotoTileFailed,
       ]}
       testID="session-photo-upload">
       <PressableWithFeedback
@@ -122,28 +113,21 @@ function UploadTile({upload, canRetry}: UploadTileProps) {
         style={[styles.flex1]}>
         <Image
           source={{uri: upload.previewUri}}
-          style={{width: TILE_SIZE, height: TILE_SIZE}}
+          style={styles.sessionPhotoTileImage}
           resizeMode={RESIZE_MODES.cover}
         />
         <View
           style={[
-            styles.pAbsolute,
-            {
-              top: 0,
-              right: 0,
-              bottom: 0,
-              left: 0,
-              backgroundColor: theme.appBG,
-              opacity: UPLOAD_SCRIM_OPACITY,
-            },
+            StyleSheet.absoluteFill,
+            styles.appBG,
+            styles.sessionPhotoUploadScrim,
           ]}
         />
         <View
           style={[
-            styles.pAbsolute,
+            StyleSheet.absoluteFill,
             styles.alignItemsCenter,
             styles.justifyContentCenter,
-            {top: 0, right: 0, bottom: 0, left: 0},
           ]}>
           {isFailed ? (
             <Icon
@@ -158,22 +142,12 @@ function UploadTile({upload, canRetry}: UploadTileProps) {
         </View>
         {isFailed ? null : (
           <View
-            style={[
-              styles.pAbsolute,
-              {
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: PROGRESS_HEIGHT,
-                backgroundColor: theme.border,
-              },
-            ]}>
+            style={[styles.pAbsolute, styles.sessionPhotoUploadProgressTrack]}>
             <View
-              style={{
-                width: `${percent}%`,
-                height: PROGRESS_HEIGHT,
-                backgroundColor: theme.success,
-              }}
+              style={[
+                styles.sessionPhotoUploadProgressFill,
+                StyleUtils.getWidthStyle(`${percent}%`),
+              ]}
               testID="session-photo-upload-progress"
             />
           </View>
@@ -189,12 +163,8 @@ function UploadTile({upload, canRetry}: UploadTileProps) {
           style={[
             styles.pAbsolute,
             styles.p1,
-            {
-              top: 0,
-              right: 0,
-              borderBottomLeftRadius: TILE_RADIUS,
-              backgroundColor: theme.appBG,
-            },
+            styles.appBG,
+            styles.sessionPhotoUploadDiscard,
           ]}
           testID="session-photo-upload-discard">
           <Icon
@@ -311,12 +281,8 @@ function SessionPhotoGallery({
       style={[
         styles.alignItemsCenter,
         styles.justifyContentCenter,
-        {
-          width: TILE_SIZE,
-          height: TILE_SIZE,
-          borderRadius: TILE_RADIUS,
-          backgroundColor: theme.cardSoftBG,
-        },
+        styles.sessionPhotoTile,
+        styles.cardSoftBG,
       ]}>
       <ActivityIndicator size="small" color={theme.spinner} />
     </View>
@@ -438,17 +404,13 @@ function SessionPhotoGallery({
               }
             }}
             style={[
-              {
-                width: TILE_SIZE,
-                height: TILE_SIZE,
-                borderRadius: TILE_RADIUS,
-                backgroundColor: theme.cardSoftBG,
-              },
+              styles.sessionPhotoTile,
+              styles.cardSoftBG,
               styles.overflowHidden,
             ]}>
             <Image
               source={{uri: photo.url}}
-              style={{width: TILE_SIZE, height: TILE_SIZE}}
+              style={styles.sessionPhotoTileImage}
               resizeMode={RESIZE_MODES.cover}
             />
             {/* The action a tap performs, said once on the tile itself. A tap
@@ -458,12 +420,8 @@ function SessionPhotoGallery({
                 style={[
                   styles.pAbsolute,
                   styles.p1,
-                  {
-                    right: 0,
-                    bottom: 0,
-                    borderTopLeftRadius: TILE_RADIUS,
-                    backgroundColor: theme.appBG,
-                  },
+                  styles.appBG,
+                  styles.sessionPhotoTileAction,
                 ]}
                 testID="session-photo-tile-action">
                 <Icon
@@ -494,11 +452,7 @@ function SessionPhotoGallery({
                 styles.justifyContentCenter,
                 styles.border,
                 styles.appBG,
-                {
-                  width: TILE_SIZE,
-                  height: TILE_SIZE,
-                  borderRadius: TILE_RADIUS,
-                },
+                styles.sessionPhotoTile,
                 isOffline && styles.buttonOpacityDisabled,
               ]}
               testID="session-add-photo">

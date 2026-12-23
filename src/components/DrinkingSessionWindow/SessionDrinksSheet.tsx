@@ -9,6 +9,7 @@ import {PressableWithFeedback} from '@components/Pressable';
 import ScrollView from '@components/ScrollView';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
@@ -79,6 +80,7 @@ function SessionDrinksSheet({
   getOwner,
 }: SessionDrinksSheetProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
   const {windowHeight} = useWindowDimensions();
@@ -108,7 +110,7 @@ function SessionDrinksSheet({
         style={[
           styles.pt3,
           styles.pb5,
-          {maxHeight: windowHeight * MAX_HEIGHT_RATIO},
+          StyleUtils.getMaximumHeight(windowHeight * MAX_HEIGHT_RATIO),
         ]}
         testID="session-drinks-sheet">
         <View

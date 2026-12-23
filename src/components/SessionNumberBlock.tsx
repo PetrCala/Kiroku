@@ -126,7 +126,10 @@ function SessionNumberBlock({
   } = numbers;
 
   const supportingColor = isOnPhoto ? theme.white : theme.textSupporting;
-  const supportingTextStyle = [styles.mutedTextLabel, {color: supportingColor}];
+  const supportingTextStyle = [
+    styles.mutedTextLabel,
+    StyleUtils.getTextColorStyle(supportingColor),
+  ];
   const getEdge = (color: string) =>
     isOnPhoto
       ? getVisibleSwatchEdge(color, theme.photoScrim, theme.photoScaleEdge)
@@ -150,10 +153,7 @@ function SessionNumberBlock({
     <View>
       <View style={[styles.sessionNumberRow, rowStyle]}>
         <Text
-          style={[
-            styles.sessionSummaryUnits,
-            isOnPhoto && {color: theme.white},
-          ]}
+          style={[styles.sessionSummaryUnits, isOnPhoto && styles.textOnPhoto]}
           testID="session-number-units">
           {units}
         </Text>
@@ -198,7 +198,7 @@ function SessionNumberBlock({
                   style={[
                     styles.mutedTextLabel,
                     styles.sessionSummaryTallyText,
-                    {color: supportingColor},
+                    StyleUtils.getTextColorStyle(supportingColor),
                   ]}>
                   {count}
                 </Text>

@@ -1,7 +1,6 @@
 import React from 'react';
 import {View} from 'react-native';
 import Skeleton from '@components/Skeleton';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 
 // One placeholder day section: a day-header row (date + units) followed by a
@@ -11,7 +10,6 @@ const DAY_SECTIONS = [0, 1] as const;
 
 function DayOverviewSkeleton() {
   const styles = useThemeStyles();
-  const theme = useTheme();
 
   return (
     <View
@@ -34,7 +32,7 @@ function DayOverviewSkeleton() {
                 styles.mb2,
                 styles.p4,
                 styles.justifyContentCenter,
-                {minHeight: 84, borderRadius: 8, backgroundColor: theme.cardBG},
+                styles.dayOverviewSkeletonTile,
               ]}>
               <Skeleton width={90} height={16} />
               <Skeleton width={140} height={12} style={styles.mt2} />

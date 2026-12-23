@@ -263,7 +263,7 @@ function SessionDetailsTab({
         <MenuItem
           wrapperStyle={styles.sectionMenuItem}
           title={discardLabel}
-          titleStyle={{...styles.plainSectionTitle, ...styles.textDanger}}
+          titleStyle={[styles.plainSectionTitle, styles.textDanger]}
           hoverAndPressStyle={styles.hoveredComponentBG}
           onPress={onDiscardPress}
           isPaneMenu

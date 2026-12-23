@@ -37,10 +37,6 @@ import useFriendSession from './useFriendSession';
 
 const EMPTY_PHOTOS: SessionPhotos = {};
 
-/** The gap before the drinks, and between the drinks and the report row. */
-const BEFORE_DRINKS = 20;
-const REPORT_ROW_HEIGHT = 52;
-
 type FriendSessionSummaryProps = {
   sessionId: DrinkingSessionId;
 
@@ -202,11 +198,11 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
               numbers={numbers}
               surfaceColor={theme.appBG}
               rowStyle={styles.ph4}
-              scaleStyle={{marginTop: 10}}
+              scaleStyle={styles.friendSessionScale}
             />
           </View>
         )}
-        <View style={{height: BEFORE_DRINKS}} />
+        <View style={styles.friendSessionDrinksGap} />
         {numbers.drinkCounts.length > 0 ? (
           <Section
             title={translate('sessionSummaryScreen.drinksSection.title')}
@@ -264,11 +260,7 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
             styles.alignItemsCenter,
             styles.mh4,
             styles.ph5,
-            {
-              minHeight: REPORT_ROW_HEIGHT,
-              borderRadius: variables.componentBorderRadiusCard,
-              backgroundColor: theme.cardBG,
-            },
+            styles.friendSessionReportRow,
           ]}
           testID="friend-session-report">
           <Icon

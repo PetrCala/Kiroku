@@ -12,6 +12,7 @@ import {PressableWithFeedback} from '@components/Pressable';
 import ProfileImage from '@components/ProfileImage';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import type {NewFeedItems} from '@libs/SessionFeed';
@@ -44,6 +45,7 @@ function NewSessionsButton({
   onPress,
 }: NewSessionsButtonProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
   const userDataList = useUserData();
@@ -59,10 +61,10 @@ function NewSessionsButton({
     <Animated.View
       style={[
         styles.sessionFeedNewButtonContainer,
-        {bottom},
+        StyleUtils.getBottom(bottom),
         // Beside the button the list stays touchable, and all of it once the
         // button has faded out.
-        {pointerEvents: isVisible ? 'box-none' : 'none'},
+        styles.sessionFeedNewButtonTouches(isVisible),
         animatedStyle,
       ]}
       accessibilityElementsHidden={!isVisible}

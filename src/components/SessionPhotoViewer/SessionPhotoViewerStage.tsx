@@ -16,6 +16,7 @@ import Animated, {
 import type {SharedValue} from 'react-native-reanimated';
 import {scheduleOnRN} from 'react-native-worklets';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import getPlatform from '@libs/getPlatform';
@@ -89,6 +90,7 @@ function ViewerPage({
   onLoadError,
 }: ViewerPageProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
   const [isLoaded, setIsLoaded] = useState(false);
@@ -123,11 +125,14 @@ function ViewerPage({
         styles.justifyContentCenter,
         styles.alignItemsCenter,
         styles.pointerEventsNone,
-        {width: stageSize.width, height: stageSize.height},
+        StyleUtils.getWidthAndHeightStyle(stageSize.width, stageSize.height),
       ]}>
       {isNear ? (
         <Animated.View
-          style={[{width: fitted.width, height: fitted.height}, photoStyle]}>
+          style={[
+            StyleUtils.getWidthAndHeightStyle(fitted.width, fitted.height),
+            photoStyle,
+          ]}>
           {!isLoaded && (
             <View style={styles.sessionPhotoViewerLoading}>
               {hasFailed ? (
@@ -234,6 +239,7 @@ function SessionPhotoViewerStage({
   footer,
 }: SessionPhotoViewerStageProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const {translate} = useLocalize();
   const photoCount = photos.length;
   const currentPhoto = photos.at(index);
@@ -720,7 +726,7 @@ function SessionPhotoViewerStage({
             style={[
               styles.flexRow,
               styles.h100,
-              {width: photoCount * stageSize.width},
+              StyleUtils.getWidthStyle(photoCount * stageSize.width),
               stripStyle,
             ]}>
             {photos.map((photo, photoIndex) => (

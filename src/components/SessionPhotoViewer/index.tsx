@@ -16,6 +16,7 @@ import Text from '@components/Text';
 import ThemeProvider from '@components/ThemeProvider';
 import useLocalize from '@hooks/useLocalize';
 import useSafeAreaInsets from '@hooks/useSafeAreaInsets';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
@@ -59,6 +60,7 @@ function SessionPhotoViewer({
   onClose,
 }: SessionPhotoViewerProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
   const insets = useSafeAreaInsets();
@@ -191,7 +193,10 @@ function SessionPhotoViewer({
           areKeysPaused={isMenuVisible || !!photoPendingRemoval}
           header={
             <View
-              style={[styles.sessionPhotoViewerBar, {marginTop: insets.top}]}>
+              style={[
+                styles.sessionPhotoViewerBar,
+                StyleUtils.getMarginTop(insets.top),
+              ]}>
               <PressableWithFeedback
                 accessibilityLabel={translate('common.close')}
                 accessibilityRole={CONST.ROLE.BUTTON}
@@ -248,7 +253,7 @@ function SessionPhotoViewer({
             <View
               style={[
                 styles.ph4,
-                {paddingBottom: insets.bottom + NUMBER_BOTTOM_GAP},
+                StyleUtils.getPaddingBottom(insets.bottom + NUMBER_BOTTOM_GAP),
               ]}>
               <SessionNumberBlock
                 numbers={numbers}

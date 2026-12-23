@@ -65,8 +65,7 @@ function HostCrown({place}: HostCrownProps) {
       accessibilityLabel={translate('sharedSessionLive.membersScreen.host')}
       style={[
         styles.sessionHostCrown,
-        StyleUtils.getWidthAndHeightStyle(cutoutSize),
-        {top, left},
+        StyleUtils.getAbsolutePositionStyle(left, top, cutoutSize, cutoutSize),
       ]}
       testID="session-host-crown">
       <View style={styles.pAbsolute}>

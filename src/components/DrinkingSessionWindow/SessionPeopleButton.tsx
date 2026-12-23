@@ -7,6 +7,7 @@ import SessionMemberAvatar from '@components/SharedSession/SessionMemberAvatar';
 import Text from '@components/Text';
 import Tooltip from '@components/Tooltip';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
@@ -51,6 +52,7 @@ function SessionPeopleButton({
   sharedSession,
 }: SessionPeopleButtonProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
   const members = getActiveMembers(sharedSession);
@@ -108,7 +110,7 @@ function SessionPeopleButton({
                 index > 0 && styles.sessionPeopleAvatarOverlap,
                 // The host comes first and stays whole, crown and all: each
                 // face lies on top of the one after it.
-                {zIndex: MAX_FACES - index},
+                StyleUtils.getZIndexStyle(MAX_FACES - index),
               ]}
               testID={`session-member-face-${userID}`}>
               <SessionMemberAvatar
