@@ -1,22 +1,34 @@
 name: Web build
 
-# Regression gate for the react-native-web build. Runs `npm run build-web`
-# (production webpack config, no deploy) so a web break can't merge silently.
-# Path-filtered to web-relevant changes; can also be triggered manually.
-# Forcing a full build + hosted preview for an arbitrary PR is the job of the
-# `Ready To Build - Web` label, handled by deployWeb.yml.
+# Regression gate for the react-native-web build. Runs `npm run build-web-check`
+# (the production webpack config plus a cache, no deploy) so a web break can't
+# merge silently. Path-filtered to web-relevant changes; can also be triggered
+# manually. Forcing a full build + hosted preview for an arbitrary PR is the job
+# of the `Ready To Build - Web` label, handled by deployWeb.yml.
+#
+# On `master` it runs for the cache: a pull request can only restore what a run
+# on the default branch saved, and starting from it saves more than half of the
+# build.
 on:
   pull_request:
-    paths:
+    paths: &web-paths
       - src/**
       - web/**
       - assets/**
-      - config/webpack/**
+      - config/**
+      - patches/**
+      - babel.config.js
+      - index.js
+      - index.web.js
       - package.json
       - package-lock.json
       - bun.lock
+      - .nvmrc
       - .github/workflows/webBuild.yml
       - .github/actions/composite/setupBun/**
+  push:
+    branches: [master]
+    paths: *web-paths
   workflow_dispatch:
 
 permissions:
@@ -24,26 +36,86 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # Not on `master`: the version bump that follows most merges would cancel the
+  # run that saves the cache.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   webBuild:
     name: Build web (no deploy)
+    # A version bump changes nothing a build could break on, but it was every
+    # fourth run. KirokuAdmin's pushes to `master` are the same bumps, merged.
+    if: ${{ !startsWith(github.head_ref, 'automation/version-bump/') && (github.event_name != 'push' || github.actor != 'KirokuAdmin') }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      # build-web runs webpack with `--env file=.env.production`; dotenv needs
-      # the file to exist. Stage it from the same secret the native production
-      # build and the screenshots workflow use.
-      - name: Stage .env.production from secret
-        run: echo "${{ secrets.PRODUCTION_ENV_FILE }}" > .env.production
+      # The config reads this file's values into the bundle and nothing else, so
+      # a stand-in builds the same way. It also keeps the real values out of a
+      # job that runs a pull request's code, and out of the cache.
+      - name: Write a stand-in .env.production
+        run: echo "ENVIRONMENT=production" > .env.production
 
       - name: Setup Bun
         uses: ./.github/actions/composite/setupBun
+
+      # Everything webpack takes for granted while a cache lasts is in the key:
+      # it trusts a package's version number and never looks inside node_modules.
+      # Source files aren't, because webpack compares those itself.
+      - name: Restore the webpack cache
+        id: webpack-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
-          cache: 'false'
+          path: .webpack-cache
+          key: web-build-${{ hashFiles('bun.lock', 'patches/**', 'config/**', 'babel.config.js', '.nvmrc') }}-${{ github.sha }}
+          restore-keys: web-build-${{ hashFiles('bun.lock', 'patches/**', 'config/**', 'babel.config.js', '.nvmrc') }}-
+
+      # Each run on `master` adds to the cache of the one before, and webpack is
+      # slow to drop what's no longer used: over 75 merges it went from 560 MB
+      # to 1,050. So start over now and then, where nobody waits for it.
+      - name: Start over if the cache is missing or has grown
+        id: fresh
+        if: github.event_name == 'push'
+        run: |
+          if [[ ! -d .webpack-cache ]] || (( $(du -sm .webpack-cache | cut -f1) > 900 )); then
+            rm -rf .webpack-cache
+            echo "FRESH=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Build web
-        run: npm run build-web
+        run: npm run build-web-check
+
+      # The first build on top of a fresh cache joins some modules in another
+      # order and minifies those files again, about 15 seconds. Do it here, once,
+      # and not in every pull request.
+      - name: Settle a fresh cache
+        if: steps.fresh.outputs.FRESH == 'true'
+        run: npm run build-web-check
+
+      - name: Save the webpack cache
+        if: github.event_name == 'push' && steps.webpack-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .webpack-cache
+          key: ${{ steps.webpack-cache.outputs.cache-primary-key }}
+
+  # Every merge saves about 40 MB, and only the newest is any use. A job of its
+  # own, because it needs a token that can delete, which the build must not have.
+  dropOldCaches:
+    name: Drop older webpack caches
+    needs: webBuild
+    if: ${{ github.event_name == 'push' && needs.webBuild.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Delete all but the newest two
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh cache list --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --key web-build- \
+            --sort created_at --order desc --limit 100 --json id --jq '.[2:][].id' |
+            while read -r id; do
+              gh cache delete "$id" --repo "$GITHUB_REPOSITORY" || true
+            done
