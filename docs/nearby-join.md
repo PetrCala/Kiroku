@@ -97,7 +97,7 @@ Location per drink is a separate setting. Neither one turns on the other.
 - Home shows one slim line under the live card: "Nearby friends is on · 4 friends", with **Turn off**. One tap, no question. It's a control and a reminder in one, so nobody has this on without knowing, and an added friend shows in the count. The line is there only when squares are really being sent: permission given, somebody picked, session not private.
 - A session with no drink for 3 hours stops taking part until the next one. A session somebody forgot to end shouldn't match over breakfast.
 - Nothing is added to the drink-logging screen. Logging comes first.
-- Nothing is queued offline. A square that couldn't be sent is dropped, because a late one would be wrong. Turning off is the exception: the phone stops at once and tells the server when it can.
+- Nothing is queued offline. A square that couldn't be sent is dropped, because a late one would be wrong. Turning off is the exception: the phone stops at once and tells the server when it can, even if that's after signing out and in again.
 
 ### 3.3 A match
 
@@ -169,7 +169,7 @@ type Preferences = {
 };
 ```
 
-Every nearby request carries `deviceId`, a random id the app makes once per install and keeps to itself.
+Every nearby request carries `deviceId`, the id the app already registers its pushes with. So the push can go to the tied device alone.
 
 `POST /v1/nearby/settings` with `{deviceId, enabled?: boolean, friends?: Record<UserID, boolean>}`. Answers with a `preferences` merge. Ids that aren't friends are skipped. `enabled: false` also deletes the caller's square. Switching a friend off, or everything off, removes the caller's own cards.
 
@@ -293,11 +293,11 @@ Everything uses what's there: `SessionInvitesCard` for the card, the join screen
 | --------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | Name                  | Nearby friends                                                                                                   | Přátelé poblíž                                                                                                        |
 | Card, title | Kuba might be nearby | Kuba je možná poblízku |
-| Card, second line     | Start a shared session?                                                                                          | Spustit společnou relaci?                                                                                             |
+| Card, second line | Start a shared session? | Spojit relace? |
 | Push | A friend might be nearby / You both have a session running. Open Kiroku to see who. | Někdo z přátel je možná poblízku / Oběma vám běží relace. Kdo to je, uvidíte v Kiroku. |
-| Asked, title | Tomas would like to join | Tomas se chce přidat |
-| Buttons               | Join · Invite Kuba · Ask to join · Let Tomas in · Not now · Stop matching with Kuba                              | Připojit se · Pozvat · Požádat o připojení · Pustit dál · Teď ne · Přestat upozorňovat na Kubu                        |
-| Home line | Nearby friends is on · 4 friends · Turn off | Přátelé poblíž jsou zapnutí · 4 přátelé · Vypnout |
+| Asked | Tomas / Would like to join | Tomas / Chce se přidat |
+| Buttons | Join · Open · Invite Kuba · Ask to join · Let Tomas in · Not now · Stop matching with Kuba | Připojit se · Otevřít · Pozvat · Požádat o připojení · Pustit dál · Teď ne · Přestat upozorňovat |
+| Home line | Nearby friends is on · 4 friends · Turn off | Přátelé poblíž: zapnuto · 4 přátelé · Vypnout |
 
 The final wording goes through the glossary and copy rules in `contributingGuides/COPY_VOICE.md`. Czech avoids verbs and cases that need a person's gender or an inflected name where it can.
 
