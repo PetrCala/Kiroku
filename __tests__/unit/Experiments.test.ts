@@ -7,7 +7,7 @@ import {
   getExperimentAssignment,
   getExperimentBucket,
   getExperimentGroup,
-  isExperiment,
+  isExperimentSplit,
 } from '@libs/Experiments';
 import type Experiment from '@src/types/onyx/Experiment';
 
@@ -20,6 +20,7 @@ const EXPERIMENT: Experiment = {
   treatment: 50,
   min_version: '1.0.6',
   started_at: 1_800_000_000_000,
+  planned_end_at: 1_802_000_000_000,
   steps: [{at: 1_800_000_000_000, treatment: 50}],
 };
 
@@ -65,6 +66,27 @@ describe('the group', () => {
     expect(groupAt(100)).toBe('treatment');
   });
 
+  // `share * 100` gives 110.00000000000001, 56.99999999999999 and 3333.
+  it.each([
+    [1.1, 110],
+    [0.57, 57],
+    [33.33, 3333],
+  ])('of a share of %d is cut off at bucket %i', (treatment, cutOff) => {
+    const groupInBucket = (bucket: number) => {
+      let index = 0;
+      while (getExperimentBucket('cut_off', `user-${index}`) !== bucket) {
+        index++;
+      }
+      return getExperimentGroup(
+        {...EXPERIMENT, id: 'cut_off', treatment},
+        `user-${index}`,
+      );
+    };
+
+    expect(groupInBucket(cutOff - 1)).toBe('treatment');
+    expect(groupInBucket(cutOff)).toBe('control');
+  });
+
   it('only gains people when the share is raised', () => {
     const accounts = Array.from({length: 500}, (_, index) => `user-${index}`);
     const inTreatment = (treatment: number) =>
@@ -100,7 +122,6 @@ describe('an entry', () => {
     ['swapped', {...EXPERIMENT, swapped_at: 1_800_000_500_000}],
     ['with a share of two decimals', {...EXPERIMENT, treatment: 33.33}],
     ['with a share that floats badly', {...EXPERIMENT, treatment: 1.1}],
-    ['with a field a newer server added', {...EXPERIMENT, note: 'hello'}],
     [
       'raised twice',
       {
@@ -114,7 +135,7 @@ describe('an entry', () => {
       },
     ],
   ])('is well formed %s', (_, entry) => {
-    expect(isExperiment(entry)).toBe(true);
+    expect(isExperimentSplit(entry)).toBe(true);
   });
 
   it.each([
@@ -146,27 +167,31 @@ describe('an entry', () => {
     ['a version with a v', {...EXPERIMENT, min_version: 'v1.0.6'}],
     ['a version with a leading zero', {...EXPERIMENT, min_version: '1.0.06'}],
     ['a version that is a number', {...EXPERIMENT, min_version: 1}],
-    ['no start', without('started_at')],
-    ['a start in a string', {...EXPERIMENT, started_at: '2027-01-01'}],
-    ['a start of zero', {...EXPERIMENT, started_at: 0}],
-    ['no steps', without('steps')],
-    ['an empty list of steps', {...EXPERIMENT, steps: []}],
-    ['steps in an object', {...EXPERIMENT, steps: {a: EXPERIMENT.steps[0]}}],
-    ['a step without a time', {...EXPERIMENT, steps: [{treatment: 50}]}],
-    [
-      'a step with a bad share',
-      {...EXPERIMENT, steps: [{at: 1, treatment: 200}]},
-    ],
-    [
-      'a hole in the steps',
-      {...EXPERIMENT, steps: [EXPERIMENT.steps[0], null]},
-    ],
     ['a swap that is a boolean', {...EXPERIMENT, swapped_at: true}],
     ['a swap that is null', {...EXPERIMENT, swapped_at: null}],
-    ['a stop in a string', {...EXPERIMENT, stopped_at: 'now'}],
   ])('with %s counts as absent', (_, entry) => {
-    expect(isExperiment(entry)).toBe(false);
+    expect(isExperimentSplit(entry)).toBe(false);
     expect(getExperimentAssignment(entry, ACCOUNT, '9.9.9')).toBeUndefined();
+  });
+});
+
+describe('what the app does not use', () => {
+  it.each([
+    ['no start', without('started_at')],
+    ['a start in a string', {...EXPERIMENT, started_at: '2027-01-01'}],
+    ['no planned end', without('planned_end_at')],
+    ['a planned end long gone', {...EXPERIMENT, planned_end_at: 1}],
+    ['a planned end in a string', {...EXPERIMENT, planned_end_at: 'May'}],
+    ['no steps', without('steps')],
+    ['no step in the list', {...EXPERIMENT, steps: []}],
+    ['steps of another shape', {...EXPERIMENT, steps: {a: {share: 200}}}],
+    ['a stop in a string', {...EXPERIMENT, stopped_at: 'now'}],
+    ['fields of a newer server', {...EXPERIMENT, note: 'hi', weeks: null}],
+  ])('changes nothing: %s', (_, entry) => {
+    expect(getExperimentAssignment(entry, ACCOUNT, '1.0.6')).toEqual({
+      id: 'aa_check_1',
+      group: 'treatment',
+    });
   });
 });
 

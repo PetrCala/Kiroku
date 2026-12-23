@@ -29,6 +29,9 @@ type Experiment = {
   /** When it started (ms) */
   started_at: Timestamp;
 
+  /** When it's meant to end (ms). Nothing in the app happens then: the readout goes by it */
+  planned_end_at: Timestamp;
+
   /** Every share it has had, oldest first, the first one included */
   steps: ExperimentStep[];
 
