@@ -4,10 +4,9 @@ import type {
   NavigationState,
   PartialState,
 } from '@react-navigation/native';
-import {findFocusedRoute, StackActions} from '@react-navigation/native';
-import shallowCompare from '@libs/ObjectUtils';
-import extrapolateStateFromParams from '@navigation/extrapolateStateFromParams';
+import {StackActions} from '@react-navigation/native';
 import getStateFromPath from '@navigation/getStateFromPath';
+import isRouteFocused from '@navigation/isRouteFocused';
 import linkingConfig from '@navigation/linkingConfig';
 import type {
   RootStackParamList,
@@ -25,6 +24,9 @@ import getMinimalAction from './getMinimalAction';
  *  - a right modal screen opens over everything, or inside the modal when that
  *    is what the user is looking at
  *  - any other screen is pushed onto the root stack
+ *
+ * Nothing happens when the screen is already the one in front, so a double tap
+ * can't stack two copies.
  *
  * @param type - `UP` puts a right modal screen in place of the current one
  */
@@ -65,26 +67,13 @@ export default function linkTo(
     return;
   }
 
-  if (action.payload.name !== NAVIGATORS.RIGHT_MODAL_NAVIGATOR) {
-    action.type = CONST.NAVIGATION.ACTION_TYPE.PUSH;
-    navigation.dispatch(action);
+  if (isRouteFocused(rootState, stateFromPath)) {
     return;
   }
 
-  // Information about the state may be in the params.
-  const currentFocusedRoute = findFocusedRoute(
-    extrapolateStateFromParams(rootState),
-  );
-  const targetFocusedRoute = findFocusedRoute(stateFromPath);
-
-  // If the current focused route is the same as the target focused route, we don't want to navigate.
-  if (
-    currentFocusedRoute?.name === targetFocusedRoute?.name &&
-    shallowCompare(
-      currentFocusedRoute?.params as Record<string, string | undefined>,
-      targetFocusedRoute?.params as Record<string, string | undefined>,
-    )
-  ) {
+  if (action.payload.name !== NAVIGATORS.RIGHT_MODAL_NAVIGATOR) {
+    action.type = CONST.NAVIGATION.ACTION_TYPE.PUSH;
+    navigation.dispatch(action);
     return;
   }
 
