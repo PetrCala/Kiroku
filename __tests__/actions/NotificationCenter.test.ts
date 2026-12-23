@@ -21,7 +21,9 @@ jest.mock('react-native-onyx', () => ({
   __esModule: true,
   default: {
     connect: jest.fn(),
-    connectWithoutView: jest.fn(),
+    // Storage has nothing.
+    connectWithoutView: ({callback}: {callback: () => void}) => callback(),
+    disconnect: jest.fn(),
     merge: jest.fn(),
     METHOD: {MERGE: 'merge', SET: 'set'},
   },
