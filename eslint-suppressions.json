@@ -275,11 +275,6 @@
       "count": 1
     }
   },
-  "src/components/LocaleContextProvider.tsx": {
-    "rulesdir/prefer-narrow-hook-dependencies": {
-      "count": 1
-    }
-  },
   "src/components/MenuItem.tsx": {
     "react/jsx-no-leaked-render": {
       "count": 12
@@ -671,14 +666,6 @@
       "count": 1
     }
   },
-  "src/libs/Navigation/AppNavigator/getPartialStateDiff.ts": {
-    "@typescript-eslint/ban-types": {
-      "count": 1
-    },
-    "@typescript-eslint/no-restricted-types": {
-      "count": 2
-    }
-  },
   "src/libs/Navigation/NavigationRoot.tsx": {
     "rulesdir/prefer-narrow-hook-dependencies": {
       "count": 1
@@ -689,21 +676,8 @@
       "count": 1
     }
   },
-  "src/libs/Navigation/linkingConfig/createNormalizedConfigs.ts": {
-    "@typescript-eslint/ban-types": {
-      "count": 1
-    },
-    "@typescript-eslint/no-restricted-types": {
-      "count": 2
-    }
-  },
   "src/libs/Navigation/linkingConfig/customGetPathFromState.ts": {
     "arrow-body-style": {
-      "count": 1
-    }
-  },
-  "src/libs/Navigation/types.ts": {
-    "@typescript-eslint/no-empty-object-type": {
       "count": 1
     }
   },

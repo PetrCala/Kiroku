@@ -7,6 +7,8 @@
  */
 import Onyx from 'react-native-onyx';
 import DateUtils from '@libs/DateUtils';
+// Follows the language, as in the app, where the locale provider loads it.
+import '@libs/Localize';
 import bucketToTitle from '@screens/Statistics/drilldown/bucketToTitle';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';

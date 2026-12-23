@@ -13,15 +13,5 @@ function format(
   ).format(number);
 }
 
-function formatToParts(
-  locale: ValueOf<typeof CONST.LOCALES>,
-  number: number,
-  options?: Intl.NumberFormatOptions,
-): Intl.NumberFormatPart[] {
-  return new Intl.NumberFormat(
-    LocaleUtils.getIntlLocale(locale),
-    options,
-  ).formatToParts(number);
-}
-
-export {format, formatToParts};
+// eslint-disable-next-line import/prefer-default-export
+export {format};

@@ -34,16 +34,4 @@ describe('NumberFormatUtils', () => {
       );
     });
   });
-
-  describe('formatToParts', () => {
-    it('reports the Czech group and decimal separators', () => {
-      const parts = NumberFormatUtils.formatToParts(
-        CONST.LOCALES.CS_CZ,
-        1000000.5,
-      );
-
-      expect(parts.find(part => part.type === 'group')?.value).toBe(NBSP);
-      expect(parts.find(part => part.type === 'decimal')?.value).toBe(',');
-    });
-  });
 });
