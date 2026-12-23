@@ -271,22 +271,16 @@ function togglePickedDrink(
 }
 
 /**
- * The servings worth saving: those of the picked drinks that differ from their
- * type's default, which is what a drink without a saved serving gets anyway.
- *
- * A picker without servings leaves the saved ones as they are. Its pick still
- * holds some, the local pours among them, but nobody saw those.
+ * These servings as they are stored: only those that differ from their type's
+ * default, which is what a drink without a saved serving gets anyway.
  */
-function getServingsToSave(
-  {order, servings}: UsualDrinksPick,
-  {usualDrinks, hasServings}: SaveOptions,
+function toUsualServings(
+  drinkKeys: readonly DrinkKey[],
+  getServing: (drinkKey: DrinkKey) => DrinkServing | undefined,
 ): UsualServing[] {
-  if (!hasServings) {
-    return [...(usualDrinks?.servings ?? [])];
-  }
-  return order.flatMap(key => {
-    const serving = servings[key];
-    return isSameServing(serving, CONST.DRINK_DEFAULTS[key])
+  return drinkKeys.flatMap(key => {
+    const serving = getServing(key);
+    return !serving || isSameServing(serving, CONST.DRINK_DEFAULTS[key])
       ? []
       : [{key, volume_ml: serving.ml, abv: serving.abv}];
   });
@@ -295,40 +289,72 @@ function getServingsToSave(
 /**
  * What the onboarding step saves, "Skip" included: the step asks for the
  * order, so it's an answer either way.
+ *
+ * Without servings in the picker, the saved ones stay as they are. The pick
+ * still holds some, the local pours among them, but nobody saw those.
  */
 function getUsualDrinksFromOnboarding(
-  pick: UsualDrinksPick,
-  options: SaveOptions,
+  {order, servings}: UsualDrinksPick,
+  {usualDrinks, hasServings, now = Date.now()}: SaveOptions,
 ): UsualDrinks {
   return {
-    order: [...pick.order],
-    order_at: options.now ?? Date.now(),
-    servings: getServingsToSave(pick, options),
+    order: [...order],
+    order_at: now,
+    servings: hasServings
+      ? toUsualServings(order, key => servings[key])
+      : [...(usualDrinks?.servings ?? [])],
   };
 }
 
 /**
- * What the settings screen saves. The order counts as answered again only when
- * the user changed it from what the screen opened with. Otherwise the saved
- * one stays, so a changed serving doesn't renew an old pick, and doesn't turn
- * the drinks somebody logs most into a pick they never made.
+ * What the settings screen saves: what the user changed there, on top of what
+ * is stored by now, which another device may have changed since the screen
+ * opened.
+ *
+ * - **Order:** counts as answered again only when it's another one than the
+ *   screen opened with. Otherwise the stored one stays, so a changed serving
+ *   doesn't renew an old pick, and doesn't turn the drinks somebody logs most
+ *   into a pick they never made.
+ * - **Servings:** those of drinks picked here or stepped here. Every other
+ *   drink keeps its stored one, also a drink this screen never showed as
+ *   picked, as long as the stored order stays.
  */
 function getUsualDrinksFromSettings(
-  pick: UsualDrinksPick,
-  options: SettingsSaveOptions,
+  {order, servings}: UsualDrinksPick,
+  {
+    usualDrinks,
+    hasServings,
+    startingPick,
+    now = Date.now(),
+  }: SettingsSaveOptions,
 ): UsualDrinks {
-  const {usualDrinks, startingPick, now = Date.now()} = options;
-  const servings = getServingsToSave(pick, options);
+  const storedServings = usualDrinks?.servings ?? [];
   const isSameOrder =
-    pick.order.length === startingPick.order.length &&
-    pick.order.every((key, index) => key === startingPick.order.at(index));
-  return isSameOrder
-    ? {
-        order: [...(usualDrinks?.order ?? [])],
-        order_at: usualDrinks?.order_at ?? 0,
-        servings,
-      }
-    : {order: [...pick.order], order_at: now, servings};
+    order.length === startingPick.order.length &&
+    order.every((key, index) => key === startingPick.order.at(index));
+
+  const isServingFromHere = (key: DrinkKey) =>
+    order.includes(key) &&
+    (!startingPick.order.includes(key) ||
+      !isSameServing(servings[key], startingPick.servings[key]));
+  const drinkKeys = isSameOrder
+    ? putPickedFirst(
+        order,
+        storedServings.map(({key}) => key),
+      )
+    : order;
+
+  return {
+    order: isSameOrder ? [...(usualDrinks?.order ?? [])] : [...order],
+    order_at: isSameOrder ? (usualDrinks?.order_at ?? 0) : now,
+    servings: hasServings
+      ? toUsualServings(drinkKeys, key =>
+          isServingFromHere(key)
+            ? servings[key]
+            : getUsualServing(usualDrinks, key),
+        )
+      : [...storedServings],
+  };
 }
 
 export {

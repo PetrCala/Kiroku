@@ -61,7 +61,11 @@ Not established: nobody has published a controlled test of the number of onboard
 3. **Usual drinks** (new, skippable).
 4. Home with the first-drink list (§3.3).
 
-The counter reads "Step 1 of 3". With the flag off it stays "of 2" and nothing else changes.
+The counter reads "Step 1 of 3". With the flag off it stays "of 2", and three small things change for everybody:
+
+- Back on a step leads to the step before, also when onboarding opened on that step.
+- On iOS a swipe from the edge no longer dismisses onboarding.
+- Small beer has a 300 ml step (§4.3).
 
 ### 3.2 The usual drinks step
 
@@ -74,7 +78,7 @@ The counter reads "Step 1 of 3". With the flag off it stays "of 2" and nothing e
 - The serving shows only where the session screen has servings (`SESSIONS_V2_SCHEMA` on). On the older session screen it would change nothing, so it isn't there, and no serving is saved that wasn't shown.
 - One footer button: "Skip" while nothing is picked, "Continue" once something is. Under it: "You can change this in Settings."
 - Both finish onboarding. Neither waits for the network.
-- Back returns to the username, also when the app was reopened on this step. Back never leads out of onboarding.
+- Back returns to the username, also when the app was reopened on this step. The picks made so far are dropped. The arrow and Android's back button never lead out of onboarding; the browser's Back still can (§9).
 
 ### 3.3 Home before the first session
 
@@ -96,6 +100,7 @@ Settings > Preferences > Drinks and Units > **Your usual drinks**: the same pick
 - Someone with a saved pick sees it. Someone without one, but with sessions, sees the drinks they log most already picked, in order, so changing a serving doesn't need a pick from scratch.
 - "The drinks they log most" are the ones that make up 80% of the drinks they've logged, four at most.
 - Saving only a serving leaves the order alone (§4.1).
+- Saving writes what was changed on this screen and keeps the rest as stored by then, so it doesn't undo a pick made meanwhile on another phone.
 - A drink that's already picked when the screen opens shows its saved serving, or the app's default. The local pours (O6) apply only to a drink picked after that, so saving never changes a serving the person didn't see.
 - Unpicking everything and saving clears the pick.
 - Nothing points existing users to it.
@@ -214,6 +219,7 @@ All of §1 is a proposal. These are the ones most worth a look:
 - **The Czech names of the two shots are about size, the servings about strength.** "Malý panák" (small shot) is the weak shot, 40 ml at 20%, but a Czech small shot is 20 ml at 40%. The pure alcohol is the same, so statistics aren't off, but this step now shows the serving beside the name. Either the Czech name or the Czech serving should change. Not changed here, because the wheel has the same mismatch.
 - **In a shared session, "the latest drink of that type" can be a friend's.** The wheel already offers the serving of whoever logged last. With this flag on, the live card's quick add does too. The person's own latest would be better, once shared sessions are on.
 - **A start that fails from the plus button leaves the loading overlay up.** Home's list clears its own.
+- **The browser's Back can leave onboarding** from the first step it opened on, the terms included. Home opens without the steps being finished, and onboarding is back at the next load. It was so before, and it's web only.
 
 ## 10. Later
 

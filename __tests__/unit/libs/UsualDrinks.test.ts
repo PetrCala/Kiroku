@@ -466,6 +466,53 @@ describe('getUsualDrinksFromSettings', () => {
     ).toEqual(usual({order: [KEYS.WINE]}));
   });
 
+  describe('when another device saved a pick while the screen was open', () => {
+    const startingPick = open(usual({order: [KEYS.BEER]}));
+    const BEER_330 = {key: KEYS.BEER, volume_ml: 330, abv: 0.05};
+    const stored = usual({
+      order: [KEYS.WINE, KEYS.BEER],
+      order_at: NOW - 1,
+      servings: [WINE_200, BEER_330],
+    });
+    const saveOver = (pick: UsualDrinksPick) =>
+      getUsualDrinksFromSettings(pick, {
+        usualDrinks: stored,
+        startingPick,
+        hasServings: true,
+        now: NOW,
+      });
+
+    it('saves that one as it is when nothing changed here', () => {
+      const saved = saveOver(startingPick);
+      expect({...saved, servings: new Set(saved.servings)}).toEqual({
+        ...stored,
+        servings: new Set(stored.servings),
+      });
+    });
+
+    it('changes only the serving that was stepped here', () => {
+      const saved = saveOver({
+        ...startingPick,
+        servings: {...startingPick.servings, beer: {ml: 400, abv: 0.05}},
+      });
+      expect(saved.order).toEqual(stored.order);
+      expect(saved.order_at).toBe(stored.order_at);
+      expect(new Set(saved.servings)).toEqual(
+        new Set([WINE_200, {...BEER_330, volume_ml: 400}]),
+      );
+    });
+
+    it('takes the order from here once it changed, with the servings seen here', () => {
+      const saved = saveOver(togglePickedDrink(startingPick, KEYS.WINE));
+      // Wine was picked here at its default. Beer wasn't touched here.
+      expect(saved).toEqual({
+        order: [KEYS.BEER, KEYS.WINE],
+        order_at: NOW,
+        servings: [BEER_330],
+      });
+    });
+  });
+
   it('leaves the saved servings alone while the picker shows none', () => {
     const usualDrinks = usual({order: [KEYS.WINE], servings: [WINE_200]});
     const startingPick = open(usualDrinks);
