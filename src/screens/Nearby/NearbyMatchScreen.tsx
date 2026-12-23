@@ -12,6 +12,7 @@ import useMissingProfiles from '@hooks/useMissingProfiles';
 import useNearbyFriends from '@hooks/useNearbyFriends';
 import useNearbyFriendsEnabled from '@hooks/useNearbyFriendsEnabled';
 import useNearbyMatches from '@hooks/useNearbyMatches';
+import type {NearbyFriendMatch} from '@hooks/useNearbyMatches';
 import useNetwork from '@hooks/useNetwork';
 import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import useSharedSessionToLeave from '@hooks/useSharedSessionToLeave';
@@ -33,7 +34,7 @@ import type {TranslationPaths} from '@src/languages/types';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type SCREENS from '@src/SCREENS';
-import type {DrinkingSessionId, NearbyMatch} from '@src/types/onyx';
+import type {DrinkingSessionId} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 
 type NearbyMatchScreenProps = StackScreenProps<
@@ -69,11 +70,12 @@ function NearbyMatchContent({friendID}: NearbyMatchContentProps) {
   const [ongoingSession] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
 
   // Answering takes the match away before the screen has said what came of it.
-  const [heldMatch, setHeldMatch] = useState<NearbyMatch | undefined>(
-    current?.match,
-  );
-  if (current && current.match !== heldMatch) {
-    setHeldMatch(current.match);
+  const [held, setHeld] = useState<NearbyFriendMatch | undefined>(current);
+  if (
+    current &&
+    (current.match !== held?.match || current.isFriend !== held.isFriend)
+  ) {
+    setHeld(current);
   }
   const [answer, setAnswer] = useState<Answer>();
   // Set at once, so a second tap before the next render sends nothing.
@@ -83,9 +85,9 @@ function NearbyMatchContent({friendID}: NearbyMatchContentProps) {
 
   const profile = userDataList?.[friendID]?.profile;
   const displayName = (profile?.display_name ?? '').trim() || undefined;
-  useMissingProfiles(displayName ? [] : [friendID]);
-
-  const match = current?.match ?? (answer ? heldMatch : undefined);
+  const nearby = current ?? (answer ? held : undefined);
+  const match = nearby?.match;
+  useMissingProfiles(nearby?.isFriend && !displayName ? [friendID] : []);
   const isAsk =
     !!match &&
     !match.asked_by_friend &&
@@ -324,19 +326,23 @@ function NearbyMatchContent({friendID}: NearbyMatchContentProps) {
             style={match.ended ? undefined : styles.mt1}
             testID="nearby-match-not-now"
           />
-          <Button
-            link
-            large
-            text={
-              displayName
-                ? translate('nearbyFriends.screen.stopMatching', {displayName})
-                : translate('nearbyFriends.screen.stopMatchingGeneric')
-            }
-            onPress={stopMatching}
-            isDisabled={!!answer}
-            style={styles.mt1}
-            testID="nearby-match-stop"
-          />
+          {nearby?.isFriend ? (
+            <Button
+              link
+              large
+              text={
+                displayName
+                  ? translate('nearbyFriends.screen.stopMatching', {
+                      displayName,
+                    })
+                  : translate('nearbyFriends.screen.stopMatchingGeneric')
+              }
+              onPress={stopMatching}
+              isDisabled={!!answer}
+              style={styles.mt1}
+              testID="nearby-match-stop"
+            />
+          ) : null}
         </View>
       ),
     };

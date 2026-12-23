@@ -44,14 +44,16 @@ function useWaitingNearbyFriends(): WaitingNotification[] {
     );
   };
 
-  return waiting.map(({friendID, match, displayName}) => {
+  return waiting.map(({friendID, match, displayName, isFriend}) => {
     const type = getNearbyNotificationType(match);
     const route = ROUTES.NEARBY_MATCH.getRoute(friendID);
     const title = getNearbyTitle(match, displayName, translate);
     return {
       type,
       key: `${type}:${friendID}`,
-      actorID: friendID,
+      // The list fetches the profile of whoever is named here. Somebody who
+      // ended the friendship is shown only with what the app still has.
+      actorID: isFriend || displayName ? friendID : undefined,
       // The row's first line is the friend's name.
       text: getNearbyListText(match, translate),
       route,
