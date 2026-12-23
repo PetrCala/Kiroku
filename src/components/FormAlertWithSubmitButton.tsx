@@ -1,4 +1,3 @@
-import type {Ref} from 'react';
 import React from 'react';
 import type {StyleProp, ViewStyle} from 'react-native';
 import {View} from 'react-native';
@@ -50,14 +49,8 @@ type FormAlertWithSubmitButtonProps = {
   /** Whether to show the offline indicator directly above the submit button */
   shouldShowOfflineIndicator?: boolean;
 
-  /** React ref being forwarded to the submit button */
-  buttonRef?: Ref<View>;
-
   /** Text for the button */
   buttonText: string;
-
-  /** Whether to use a smaller submit button size */
-  useSmallerSubmitButtonSize?: boolean;
 
   /** Style for the error message for submit button */
   errorMessageStyle?: StyleProp<ViewStyle>;
@@ -76,12 +69,10 @@ function FormAlertWithSubmitButton({
   disablePressOnEnter = false,
   isSubmitActionDangerous = false,
   footerContent,
-  buttonRef,
   buttonStyles,
   buttonText,
   isAlertVisible = false,
   onSubmit,
-  useSmallerSubmitButtonSize = false,
   errorMessageStyle,
   enterKeyEventListenerPriority = 0,
   shouldShowOfflineIndicator = true,
@@ -123,12 +114,10 @@ function FormAlertWithSubmitButton({
               text={buttonText}
               style={style}
               danger={isSubmitActionDangerous}
-              medium={useSmallerSubmitButtonSize}
-              large={!useSmallerSubmitButtonSize}
+              large
             />
           ) : (
             <Button
-              ref={buttonRef}
               success
               pressOnEnter={pressOnEnter}
               enterKeyEventListenerPriority={enterKeyEventListenerPriority}
@@ -138,8 +127,7 @@ function FormAlertWithSubmitButton({
               isDisabled={isDisabled}
               isLoading={isLoading}
               danger={isSubmitActionDangerous}
-              medium={useSmallerSubmitButtonSize}
-              large={!useSmallerSubmitButtonSize}
+              large
             />
           )}
           {footerContent}

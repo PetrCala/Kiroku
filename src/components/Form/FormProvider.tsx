@@ -1,17 +1,10 @@
 import {useFocusEffect} from '@react-navigation/native';
 import lodashIsEqual from 'lodash/isEqual';
-import type {
-  ForwardedRef,
-  MutableRefObject,
-  ReactNode,
-  RefAttributes,
-} from 'react';
+import type {MutableRefObject, ReactNode} from 'react';
 import React, {
   createRef,
-  forwardRef,
   useCallback,
   useEffect,
-  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -40,7 +33,6 @@ import type {
   FormInputErrors,
   FormOnyxValues,
   FormProps,
-  FormRef,
   InputComponentBaseProps,
   InputRefs,
   ValueTypeKey,
@@ -99,21 +91,18 @@ type FormProviderProps<TFormID extends OnyxFormKey = OnyxFormKey> =
     includeSafeAreaPaddingBottom?: boolean;
   };
 
-function FormProvider(
-  {
-    formID,
-    validate,
-    shouldValidateOnBlur = true,
-    shouldValidateOnChange = true,
-    children,
-    enabledWhenOffline = false,
-    onSubmit,
-    shouldTrimValues = true,
-    includeSafeAreaPaddingBottom = true,
-    ...rest
-  }: FormProviderProps,
-  forwardedRef: ForwardedRef<FormRef>,
-) {
+function FormProvider({
+  formID,
+  validate,
+  shouldValidateOnBlur = true,
+  shouldValidateOnChange = true,
+  children,
+  enabledWhenOffline = false,
+  onSubmit,
+  shouldTrimValues = true,
+  includeSafeAreaPaddingBottom = true,
+  ...rest
+}: FormProviderProps) {
   const {preferredLocale, translate} = useLocalize();
   const [network] = useOnyx(ONYXKEYS.NETWORK, {canBeMissing: true});
   const [formState] = useOnyx(formID as OnyxKey, {
@@ -290,27 +279,6 @@ function FormProvider(
       };
     }, []),
   );
-
-  const resetForm = useCallback(
-    (optionalValue: FormOnyxValues) => {
-      Object.keys(inputValues).forEach(inputID => {
-        setInputValues(prevState => {
-          const copyPrevState = {...prevState};
-
-          touchedInputs.current[inputID] = false;
-          copyPrevState[inputID] =
-            optionalValue[inputID as keyof FormOnyxValues] || '';
-
-          return copyPrevState;
-        });
-      });
-      setErrors({});
-    },
-    [inputValues],
-  );
-  useImperativeHandle(forwardedRef, () => ({
-    resetForm,
-  }));
 
   const registerInput = useCallback<RegisterInput>(
     (inputID, shouldSubmitForm, inputProps) => {
@@ -493,8 +461,8 @@ function FormProvider(
 
 FormProvider.displayName = 'Form';
 
-export default forwardRef(FormProvider) as <TFormID extends OnyxFormKey>(
-  props: FormProviderProps<TFormID> & RefAttributes<FormRef>,
+export default FormProvider as <TFormID extends OnyxFormKey>(
+  props: FormProviderProps<TFormID>,
 ) => ReactNode;
 
 export type {FormProviderProps};
