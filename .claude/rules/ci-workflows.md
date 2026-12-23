@@ -26,6 +26,8 @@ CI dependency installs are split by workflow:
 
 - JS-only workflows (`lint.yml`, `typecheck.yml`, `test.yml`, `webBuild.yml`, `deployWeb.yml`, `webCanary.yml`, `eslint-suppressions.yml`) install with Bun through `.github/actions/composite/setupBun`. It installs from scratch into a RAM disk, which is faster than any cache of `node_modules`, so don't add one. Pass `node: 'false'` where only Bun runs.
 - Native-build workflows (`testBuild.yml`, `platformDeploy.yml`, `screenshots.yml`) still use npm (`setupNode`, a cache keyed on `package-lock.json`), because dependency postinstall scripts (e.g. `@shopify/react-native-skia`) and the iOS Pods cache key depend on the npm install. Two jobs in `preDeploy.yml` fill their caches from `master`, the only branch whose caches a pull request can read. The Linux one looks first (`lookUpNativeCaches`), and the macOS one starts only if something is missing. A cache key exists in both places: change them together.
+- iOS builds compile C, C++ and Objective-C through ccache (`iosCompileCache`). `seedIosCompileCache.yml` fills it from `master` for test builds. The staging deploy keeps its own, because the production scheme compiles with other paths.
+- Commit what `pod install` writes to `ios/Podfile.lock` and the Xcode project. While `Podfile.lock` and the cached pods differ, every iOS build installs the pods again.
 
 Node remains the runtime for the app's build and the scripts; Bun installs, `typecheck.yml` gates on its type checker (`bun check`), `lint.yml` on its linter (`bun lint`) and `test.yml` on its test runner (`bun test`). When dependencies change, both lockfiles must be updated together: run `npm install` and then `bun install` so `package-lock.json` and `bun.lock` stay in sync.
 

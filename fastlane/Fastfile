@@ -498,6 +498,21 @@ platform :ios do
   end
 
 
+  desc "Compile the ad hoc app unsigned, only to fill the compile cache (seedIosCompileCache.yml)"
+  lane :seed_compile_cache do
+    ENV["ENVFILE"] = ".env.adhoc"
+
+    # The scheme and the archive action of build_internal: both are part of the paths the compiler
+    # is given, and with other paths nothing of this would be found again.
+    build_app(
+        workspace: "./ios/kiroku.xcworkspace",
+        scheme: "Kiroku (AdHoc)",
+        skip_profile_detection: true,
+        skip_codesigning: true,
+        skip_package_ipa: true
+    )
+  end
+
   desc "Build the app for TestFlight (no upload)"
   lane :build_beta do
     require 'securerandom'

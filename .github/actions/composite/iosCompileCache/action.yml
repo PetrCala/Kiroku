@@ -1,0 +1,95 @@
+name: Set up the iOS compile cache
+description: Route Xcode's C, C++ and Objective-C compiles through ccache, on what an earlier build compiled
+
+# Most of an iOS build is compiling pods, and nearly every commit compiles the same ones. ccache
+# hands back an object file only when the compiler, its arguments, the source and every header the
+# source read are the same, by content. So an old cache costs some compiling and can't put an
+# outdated object into the app. A damaged entry counts as a miss. Swift isn't cached.
+#
+# Run it after setupNode: the compiler wrapper is React Native's own. If anything in here fails,
+# GYM_XCARGS stays unset and Xcode compiles as if this action didn't exist.
+#
+# Who saves it: seedIosCompileCache.yml on the default branch for `adhoc` (test builds), and the
+# staging deploy for `production`.
+
+inputs:
+  flavor:
+    description: Which scheme's cache, adhoc or production
+    required: true
+  lookup-only:
+    description: Only say whether the cache exists. Works on any runner.
+    default: 'false'
+
+outputs:
+  cache-hit:
+    description: Is there a cache for exactly these pods?
+    value: ${{ steps.restore.outputs.cache-hit == 'true' }}
+  cache-key:
+    description: Key to save the cache under
+    value: ${{ steps.restore.outputs.cache-primary-key }}
+
+runs:
+  using: composite
+  steps:
+    - name: Work out the cache key
+      id: key
+      shell: bash
+      env:
+        FLAVOR: ${{ inputs.flavor }}
+      # DEVELOPER_DIR is /Applications/Xcode_<version>.app/Contents/Developer. "macOS" is spelled
+      # out because the lookup runs on Linux.
+      run: |
+        xcode="${DEVELOPER_DIR:?}"
+        xcode="${xcode%.app/*}"
+        echo "PREFIX=macOS-ios-ccache-$FLAVOR-${xcode##*/}-" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the compile cache
+      id: restore
+      continue-on-error: true
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: ~/Library/Caches/ccache
+        key: ${{ steps.key.outputs.PREFIX }}${{ hashFiles('ios/Podfile.lock', 'patches/**') }}
+        restore-keys: ${{ steps.key.outputs.PREFIX }}
+        lookup-only: ${{ inputs.lookup-only == 'true' }}
+
+    - name: Set up ccache
+      if: inputs.lookup-only != 'true'
+      continue-on-error: true
+      shell: bash
+      env:
+        VERSION: 4.14.4
+        SHA256: de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72
+      run: |
+        archive="$RUNNER_TEMP/ccache.tar.gz"
+        curl -sSfL --retry 3 --max-time 120 -o "$archive" "https://github.com/ccache/ccache/releases/download/v$VERSION/ccache-$VERSION-darwin.tar.gz"
+        echo "$SHA256  $archive" | shasum -a 256 -c -
+        tar -xzf "$archive" -C "$RUNNER_TEMP"
+        ccache="$RUNNER_TEMP/ccache-$VERSION-darwin/ccache"
+
+        # CCACHE_COMPILERCHECK: by default ccache tells compilers apart by date, and each runner
+        # image has its own dates for the same Xcode.
+        # The other settings are React Native's own, in the ccache.conf its wrappers load.
+        settings="$RUNNER_TEMP/ccache.env"
+        {
+          echo "CCACHE_BINARY=$ccache"
+          echo "CCACHE_DIR=$HOME/Library/Caches/ccache"
+          echo "CCACHE_MAXSIZE=2G"
+          echo "CCACHE_COMPILERCHECK=content"
+        } > "$settings"
+
+        # Compile one file through each wrapper first. ccache fails a compile when it can't use its
+        # folder, and that has to show here and not in the build.
+        wrappers="$GITHUB_WORKSPACE/node_modules/react-native/scripts/xcode"
+        echo 'int kiroku;' | tee "$RUNNER_TEMP/try.c" > "$RUNNER_TEMP/try.cpp"
+        (
+          set -a
+          source "$settings"
+          "$wrappers/ccache-clang.sh" -c "$RUNNER_TEMP/try.c" -o "$RUNNER_TEMP/try.o"
+          "$wrappers/ccache-clang++.sh" -c "$RUNNER_TEMP/try.cpp" -o "$RUNNER_TEMP/try.o"
+        )
+
+        {
+          cat "$settings"
+          echo "GYM_XCARGS=CC=$wrappers/ccache-clang.sh CXX=$wrappers/ccache-clang++.sh"
+        } >> "$GITHUB_ENV"

@@ -1,0 +1,121 @@
+name: Seed the iOS compile cache
+
+# A pull request can read a cache only if a run on the default branch saved it. This is that run
+# for the iOS test builds (testBuild.yml). It is its own workflow and not a job in preDeploy.yml,
+# because failureNotifier.yml waits for all of preDeploy.yml, and a seed takes about 25 minutes.
+on:
+  push:
+    branches: [master]
+    paths:
+      - ios/Podfile.lock
+      - patches/**
+      - .github/actions/composite/iosCompileCache/**
+      - .github/workflows/seedIosCompileCache.yml
+  # GitHub evicts caches, the least recently used first. This looks once a day and also counts as
+  # a use.
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # The same Xcode as the iOS job in testBuild.yml.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+jobs:
+  lookUp:
+    name: Look up the iOS compile cache
+    runs-on: ubuntu-latest
+    outputs:
+      HIT: ${{ steps.cache.outputs.cache-hit }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - id: cache
+        uses: ./.github/actions/composite/iosCompileCache
+        with:
+          flavor: adhoc
+          lookup-only: 'true'
+
+  seed:
+    name: Compile the iOS pods
+    needs: lookUp
+    if: needs.lookUp.outputs.HIT != 'true'
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: ./.github/actions/composite/setupNode
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        with:
+          bundler-cache: true
+
+      # The same key and paths as in lookUpNativeCaches. preDeploy.yml saves it.
+      - name: Restore Pod dependencies
+        id: pods-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ios/Pods
+            ios/build/generated
+          key: ${{ runner.os }}-pods-cache-${{ hashFiles('ios/Podfile.lock', 'firebase.json', 'normalized-package-lock.json', 'patches/**') }}
+
+      - name: Install cocoapods
+        if: steps.pods-cache.outputs.cache-hit != 'true'
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+        with:
+          timeout_minutes: 10
+          max_attempts: 5
+          command: cd ios && bundle exec pod install
+
+      # This cache is readable from every pull request, forks included, so nothing secret goes into
+      # the build: react-native-config compiles the values of the .env file in, and these are none.
+      # The Crashlytics build phase would upload symbols of an app nobody gets.
+      - name: Prepare an unsigned build without secrets
+        run: |
+          echo "SEED=1" > .env.adhoc
+          echo "export NODE_BINARY=$(command -v node)" > ios/.xcode.env.local
+          echo "export NODE_BINARY=$(command -v node)" >> "$HOME/.bash_profile"
+          printf '#!/bin/sh\nexit 0\n' > ios/Pods/FirebaseCrashlytics/run
+
+      - name: Install the iOS and watchOS platform SDKs
+        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+        with:
+          timeout_minutes: 20
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: xcodebuild -downloadPlatform iOS && xcodebuild -downloadPlatform watchOS
+
+      # Starts from the last cache, if there is one, so a changed pod compiles alone.
+      - name: Set up the compile cache
+        id: compile-cache
+        uses: ./.github/actions/composite/iosCompileCache
+        with:
+          flavor: adhoc
+
+      - name: Compile
+        run: bundle exec fastlane ios seed_compile_cache
+        env:
+          SKIP_BUNDLING: '1'
+          FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: '120'
+          FASTLANE_XCODEBUILD_SETTINGS_RETRIES: '5'
+
+      # What this build didn't use belongs to older pods.
+      - name: Drop unused entries
+        run: |
+          "$CCACHE_BINARY" --evict-older-than 2h
+          "$CCACHE_BINARY" --show-stats
+
+      - name: Save the compile cache
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/Library/Caches/ccache
+          key: ${{ steps.compile-cache.outputs.cache-key }}
