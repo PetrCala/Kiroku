@@ -28,6 +28,28 @@ jest.mock('@libs/ProductEvents/reportExposure', () => ({
     mockReportExposure(...args),
 }));
 
+let mockIsInFront = true;
+jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => mockIsInFront,
+}));
+
+let mockAreEventsOn = true;
+const mockListeners = new Set<() => void>();
+jest.mock('@libs/ProductEvents/EventBuffer', () => ({
+  isOn: () => mockAreEventsOn,
+  subscribe: (listener: () => void) => {
+    mockListeners.add(listener);
+    return () => mockListeners.delete(listener);
+  },
+}));
+
+function setEventsOn(areEventsOn: boolean) {
+  act(() => {
+    mockAreEventsOn = areEventsOn;
+    mockListeners.forEach(listener => listener());
+  });
+}
+
 const FLAG = 'SESSION_FEED';
 
 // Buckets 479 and 5851 in `aa_check_1`: on either side of a share of 50.
@@ -74,6 +96,8 @@ beforeEach(async () => {
     await Onyx.clear();
   });
   setAccount(IN_TREATMENT);
+  mockIsInFront = true;
+  mockAreEventsOn = true;
   mockReportExposure.mockClear();
 });
 
@@ -152,4 +176,32 @@ it('reports nobody on an internal install or signed out', async () => {
   renderHook(() => useExperimentExposure(FLAG));
 
   expect(mockReportExposure).not.toHaveBeenCalled();
+});
+
+// The setting is in Settings, with Home mounted under it.
+it('waits for events to be on, and for the screen to be in front', async () => {
+  mockAreEventsOn = false;
+  await setConfig({EXPERIMENTS: true}, experiment());
+  const {rerender} = renderHook(() => useExperimentExposure(FLAG));
+  expect(mockReportExposure).not.toHaveBeenCalled();
+
+  mockIsInFront = false;
+  rerender({});
+  setEventsOn(true);
+  expect(mockReportExposure).not.toHaveBeenCalled();
+
+  mockIsInFront = true;
+  rerender({});
+  expect(mockReportExposure.mock.calls).toEqual([
+    [IN_TREATMENT, FLAG, 'aa_check_1', 'treatment'],
+  ]);
+});
+
+it('reports when events come on while the screen is in front', async () => {
+  mockAreEventsOn = false;
+  await setConfig({EXPERIMENTS: true}, experiment());
+  renderHook(() => useExperimentExposure(FLAG));
+  setEventsOn(true);
+
+  expect(mockReportExposure).toHaveBeenCalledTimes(1);
 });

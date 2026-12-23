@@ -53,7 +53,7 @@ An experiment gives a flag to a share of accounts and leaves the rest without it
 
 1. Every read of it goes through the two readers above, and turning it off again leaves no data the old code can't read.
 2. Its name is in `CONST.EXPERIMENT_READY_FLAGS`.
-3. `useExperimentExposure('FLAG')` sits next to `useFeatureFlag('FLAG')` in the component where the two groups first differ, and runs in both. Never put it below a check of the flag.
+3. `useExperimentExposure('FLAG')` sits next to `useFeatureFlag('FLAG')` in the screen where the two groups first differ, and runs in both. Never put it below a check of the flag. It counts while that screen is in front.
 
 Keep the split in `src/libs/Experiments` as it is. The server and the analysis scripts have copies of it, and the shared vectors in `__tests__/unit/Experiments.test.ts` hold them together.
 
