@@ -75,7 +75,7 @@ runs:
         path: |
           ios/Pods
           ios/build/generated
-        key: ${{ inputs.os }}-pods-cache-${{ hashFiles('ios/Podfile.lock', 'firebase.json', 'normalized-package-lock.json') }}
+        key: ${{ inputs.os }}-pods-cache-${{ hashFiles('ios/Podfile.lock', 'firebase.json', 'normalized-package-lock.json', 'patches/**') }}
         lookup-only: true
 
     - name: Look up Ruby gems
