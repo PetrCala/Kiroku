@@ -110,7 +110,7 @@ function SignUpScreenLayout(
             style={[
               styles.flex1,
               styles.flexColumn,
-              Browser.isMobileSafari() ? styles.overflowHidden : {},
+              Browser.isMobileSafari() && styles.overflowHidden,
               StyleUtils.getMinimumHeight(backgroundImageHeight),
             ]}>
             <SignUpScreenContent

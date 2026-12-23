@@ -160,7 +160,7 @@ function PopoverMenu({
       withoutOverlay={withoutOverlay}
       shouldSetModalVisibility={shouldSetModalVisibility}
       shouldUseGlassBackground={shouldUseGlassBackground}>
-      <View style={shouldUseNarrowLayout ? {} : styles.createMenuContainer}>
+      <View style={!shouldUseNarrowLayout && styles.createMenuContainer}>
         {!!headerText && (
           <Text style={[styles.createMenuHeaderText, styles.ml3]}>
             {headerText}

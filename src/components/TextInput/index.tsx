@@ -80,7 +80,7 @@ function TextInput(
       inputStyle={[
         styles.baseTextInput,
         styles.textInputDesktop,
-        isLabeledMultiline ? styles.textInputMultiline : {},
+        isLabeledMultiline && styles.textInputMultiline,
         props.inputStyle,
       ]}
       textInputContainerStyles={[

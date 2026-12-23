@@ -31,10 +31,9 @@ function KirokuLogo({style}: KirokuLogoProps) {
             : variables.signInLogoSize,
         ),
         shouldUseNarrowLayout &&
-        (environment === CONST.ENVIRONMENT.DEV ||
-          environment === CONST.ENVIRONMENT.STAGING)
-          ? styles.mr3
-          : {},
+          (environment === CONST.ENVIRONMENT.DEV ||
+            environment === CONST.ENVIRONMENT.STAGING) &&
+          styles.mr3,
         style,
       ]}>
       <KirokuLogoSvg environment={environment} />

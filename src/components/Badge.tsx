@@ -134,7 +134,7 @@ function Badge({
           styles.badgeText,
           textColorStyles,
           textStyles,
-          isDeleted ? styles.offlineFeedback.deleted : {},
+          isDeleted && styles.offlineFeedback.deleted,
         ]}
         numberOfLines={1}>
         {text}

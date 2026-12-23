@@ -135,7 +135,7 @@ function ConfirmModal({
           ? CONST.MODAL.MODAL_TYPE.BOTTOM_DOCKED
           : CONST.MODAL.MODAL_TYPE.CONFIRM
       }
-      innerContainerStyle={image ? styles.pt0 : {}}>
+      innerContainerStyle={image ? styles.pt0 : undefined}>
       <ConfirmContent
         title={title}
         /* Disable onConfirm function if the modal is being dismissed, otherwise the confirmation

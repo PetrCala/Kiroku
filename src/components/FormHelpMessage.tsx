@@ -56,7 +56,7 @@ function FormHelpMessage({
       <View
         style={[
           styles.flex1,
-          isError && shouldShowRedDotIndicator ? styles.ml2 : {},
+          isError && shouldShowRedDotIndicator && styles.ml2,
         ]}>
         {children ?? (
           <Text
