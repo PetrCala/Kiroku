@@ -76,6 +76,35 @@ const ROUTE_CASES: RouteCase[] = [
     screen: SCREENS.DRINKING_SESSION.MEMBERS,
     params: {sessionId: 'abc'},
   },
+  // Groups: the link is root level like the two links above, the invite a push
+  // opens is a signed-in root screen, and the rest lives in the group modal.
+  // `new` isn't a group.
+  {
+    path: 'g/k7qx2mabcd',
+    screen: SCREENS.GROUP_JOIN,
+    params: {code: 'k7qx2mabcd'},
+  },
+  {
+    path: 'groups/abc/invited',
+    screen: SCREENS.GROUP_INVITED,
+    params: {groupID: 'abc'},
+  },
+  {path: 'groups/new', screen: SCREENS.GROUP.CREATE},
+  {
+    path: 'groups/abc',
+    screen: SCREENS.GROUP.ROOT,
+    params: {groupID: 'abc'},
+  },
+  {
+    path: 'groups/abc/members',
+    screen: SCREENS.GROUP.MEMBERS,
+    params: {groupID: 'abc'},
+  },
+  {
+    path: 'groups/abc/hand-over?leave=true',
+    screen: SCREENS.GROUP.HAND_OVER,
+    params: {groupID: 'abc', leave: 'true'},
+  },
   {path: 'social/add-friends', screen: SCREENS.SOCIAL.ADD_FRIENDS},
   {
     path: 'social/add-friends?tab=search',

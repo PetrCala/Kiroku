@@ -52,6 +52,15 @@ jest.mock('@hooks/useBottomTabBarHeight', () => ({
   __esModule: true,
   default: () => 0,
 }));
+const mockRefreshGroupList = jest.fn();
+jest.mock('@hooks/useGroupListRefresh', () => ({
+  __esModule: true,
+  default: () => mockRefreshGroupList,
+}));
+// On focus, which here is when it's rendered.
+jest.mock('@react-navigation/native', () => ({
+  useFocusEffect: (effect: () => void) => effect(),
+}));
 jest.mock('@hooks/useFriendsOpenOnArrival', () => ({
   __esModule: true,
   default: () => undefined,
@@ -108,5 +117,12 @@ describe('SocialScreen tab param', () => {
 
     expect(mockedNavigate).not.toHaveBeenCalled();
     expect(setParams).not.toHaveBeenCalled();
+  });
+});
+
+describe('SocialScreen on focus', () => {
+  it('asks for fresh groups and invites', () => {
+    renderScreen();
+    expect(mockRefreshGroupList).toHaveBeenCalledTimes(1);
   });
 });

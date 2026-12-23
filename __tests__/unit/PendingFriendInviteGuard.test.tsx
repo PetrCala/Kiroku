@@ -55,6 +55,7 @@ const mockedClear = jest.mocked(clearPendingInvite);
 const NOW = 1_800_000_000_000;
 const CODE = 'abcd234567';
 const JOIN_CODE = 'K7MP2Q';
+const GROUP_CODE = 'k7qx2mabcd';
 
 function setPending(pending: PendingFriendInvite | undefined) {
   mockedUseOnyx.mockReturnValue([
@@ -119,6 +120,21 @@ describe('PendingFriendInviteGuard', () => {
     expect(mockedClear).toHaveBeenCalled();
     expect(mockedNavigate).toHaveBeenCalledWith(
       ROUTES.SHARED_SESSION_JOIN.getRoute(JOIN_CODE),
+    );
+  });
+
+  it('reopens the group for a stashed group link', async () => {
+    setPending({
+      code: GROUP_CODE,
+      createdAt: NOW - 1000,
+      kind: CONST.FRIEND_INVITE.PENDING_KIND.GROUP,
+    });
+    setFlow({});
+    render(<PendingFriendInviteGuard />);
+    await settle();
+    expect(mockedClear).toHaveBeenCalled();
+    expect(mockedNavigate).toHaveBeenCalledWith(
+      ROUTES.GROUP_JOIN.getRoute(GROUP_CODE),
     );
   });
 

@@ -1,3 +1,4 @@
+import {useFocusEffect} from '@react-navigation/native';
 import React, {useEffect} from 'react';
 import {View} from 'react-native';
 import Navigation from '@libs/Navigation/Navigation';
@@ -16,6 +17,7 @@ import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
 import useBottomTabBarHeight from '@hooks/useBottomTabBarHeight';
 import useFriendsOpenOnArrival from '@hooks/useFriendsOpenOnArrival';
+import useGroupListRefresh from '@hooks/useGroupListRefresh';
 import useLocalize from '@hooks/useLocalize';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
@@ -69,6 +71,10 @@ function SocialScreen({route, navigation}: SocialScreenProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
   const bottomTabBarHeight = useBottomTabBarHeight();
+
+  // Their groups and the invites waiting for them, whenever they look here.
+  const refreshGroupList = useGroupListRefresh();
+  useFocusEffect(refreshGroupList);
 
   // A `tab` param arrives with a tapped friend-request notification and with
   // links made when requests were a tab here (`social?tab=friendRequests`).
