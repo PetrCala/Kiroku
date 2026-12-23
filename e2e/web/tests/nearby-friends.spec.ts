@@ -8,6 +8,7 @@ import {
 } from '../fixtures/nearby';
 import {HomePage} from '../pages/HomePage';
 import {NearbyPage} from '../pages/NearbyPage';
+import {NotificationsPage} from '../pages/NotificationsPage';
 
 /**
  * Nearby friends (docs/nearby-join.md) from turning it on to turning it off. The
@@ -30,7 +31,11 @@ test.describe('nearby friends', () => {
     const errors = trackErrors(authedPage);
     const homePage = new HomePage(authedPage);
     const nearby = new NearbyPage(authedPage);
-    const server = await serveNearby(authedPage, {friends: FRIENDS});
+    const notifications = new NotificationsPage(authedPage);
+    const server = await serveNearby(authedPage, {
+      friends: FRIENDS,
+      flags: {NOTIFICATION_BELL: true},
+    });
     await authedPage.context().grantPermissions(['geolocation']);
     await authedPage.context().setGeolocation(PRAGUE);
     const attach = async (name: string) =>
@@ -83,6 +88,18 @@ test.describe('nearby friends', () => {
     await expect(nearby.card()).toContainText('Kuba might be nearby');
     await expect(nearby.banner()).toHaveCount(0);
     await attach('nearby-home');
+
+    // Behind the bell too, where each button says who it is about.
+    await notifications.open();
+    const row = notifications.waitingRow(`friend_nearby:${KUBA}`);
+    await expect(row).toContainText('Might be nearby');
+    await expect(
+      row.getByRole('button', {name: 'Join, Kuba', exact: true}),
+    ).toBeVisible();
+    await expect(
+      row.getByRole('button', {name: 'Not now, Kuba', exact: true}),
+    ).toBeVisible();
+    await notifications.goBack();
 
     await nearby.openMatch(KUBA);
     await expect(nearby.answer()).toHaveText('Invite Kuba');

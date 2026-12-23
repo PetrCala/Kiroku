@@ -243,7 +243,10 @@ async function serveNearby(
         await route.fulfill({json: {jsonCode: 200, onyxData: [], invites}});
         return;
       }
-      if (request.url().includes(FRIEND_ID_PREFIX)) {
+      if (
+        request.url().includes(FRIEND_ID_PREFIX) ||
+        pathname === '/v1/notifications'
+      ) {
         await route.fulfill({json: {jsonCode: 200, onyxData: []}});
         return;
       }
