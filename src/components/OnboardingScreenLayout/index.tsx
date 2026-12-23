@@ -10,6 +10,8 @@ import SignOutConfirmModal from '@components/SignOutConfirmModal';
 import Text from '@components/Text';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useLocalize from '@hooks/useLocalize';
+import useOnboardingStep from '@hooks/useOnboardingStep';
+import type {OnboardingScreenName} from '@hooks/useOnboardingStep';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
@@ -18,14 +20,14 @@ import CONST from '@src/CONST';
 import * as Session from '@userActions/Session';
 
 type OnboardingScreenLayoutProps = {
-  /** 1-based position of this screen in the flow */
-  currentStep: number;
+  /**
+   * The screen this lays out. Its place in the flow gives the step counter, and
+   * the first one has no back arrow and ignores the hardware back press.
+   */
+  screen: OnboardingScreenName;
 
-  /** Total number of screens currently known in the flow */
-  totalSteps: number;
-
-  /** First screen blocks the back arrow and the hardware back press */
-  isFirstScreen?: boolean;
+  /** Where the back arrow and the hardware back press lead, if not to the screen below */
+  onBack?: () => void;
 
   /** testID forwarded to the ScreenWrapper for test discovery */
   testID: string;
@@ -37,10 +39,13 @@ type OnboardingScreenLayoutProps = {
   children: React.ReactNode;
 };
 
+function goBack() {
+  Navigation.goBack();
+}
+
 function OnboardingScreenLayout({
-  currentStep,
-  totalSteps,
-  isFirstScreen = false,
+  screen,
+  onBack = goBack,
   testID,
   shouldShowOfflineIndicator = true,
   children,
@@ -49,6 +54,8 @@ function OnboardingScreenLayout({
   const theme = useTheme();
   const {translate} = useLocalize();
   const {auth} = useFirebase();
+  const {currentStep, totalSteps} = useOnboardingStep(screen);
+  const isFirstScreen = currentStep === 1;
   const [isSignOutConfirmVisible, setIsSignOutConfirmVisible] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
 
@@ -61,7 +68,7 @@ function OnboardingScreenLayout({
       if (isFirstScreen) {
         return true;
       }
-      Navigation.goBack();
+      onBack();
       return true;
     };
 
@@ -73,7 +80,7 @@ function OnboardingScreenLayout({
     return () => {
       subscription.remove();
     };
-  }, [isFirstScreen]);
+  }, [isFirstScreen, onBack]);
 
   const onSignOutConfirm = useCallback(() => {
     (async () => {
@@ -107,7 +114,7 @@ function OnboardingScreenLayout({
         <View style={[styles.flexRow, styles.alignItemsCenter, styles.flex1]}>
           {!isFirstScreen && (
             <PressableWithoutFeedback
-              onPress={() => Navigation.goBack()}
+              onPress={onBack}
               accessibilityLabel={translate('common.back')}
               role="button"
               style={[styles.mr2]}>

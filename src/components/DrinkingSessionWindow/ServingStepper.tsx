@@ -1,5 +1,6 @@
 import React from 'react';
 import {View} from 'react-native';
+import type {StyleProp, ViewStyle} from 'react-native';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
@@ -35,15 +36,24 @@ type StepButtonProps = {
   testID: string;
 };
 
-type ServingStepperProps = Pick<
-  ServingFieldProps,
-  'value' | 'number' | 'typing'
-> & {
+/** What makes the value a field that opens the number pad. */
+type ValueFieldProps = Pick<ServingFieldProps, 'number' | 'typing'> & {
+  /** What the value does when pressed, for a screen reader */
+  valueLabel: string;
+
+  /** Open the number pad for the value, or close it */
+  onValuePress: () => void;
+};
+
+/** Where there is no number pad, the value only shows. */
+type PlainValueProps = {[Key in keyof ValueFieldProps]?: undefined};
+
+type ServingStepperProps = (ValueFieldProps | PlainValueProps) & {
   /** What the stepper changes, e.g. "Size" */
   label: string;
 
-  /** What the value does when pressed, for a screen reader */
-  valueLabel: string;
+  /** The value with its unit, ready to show */
+  value: string;
 
   /** What the minus button does, for a screen reader */
   decreaseLabel: string;
@@ -57,11 +67,11 @@ type ServingStepperProps = Pick<
   /** Step up. Left out when the value is already the largest. */
   onIncrease?: () => void;
 
-  /** Open the number pad for the value, or close it */
-  onValuePress: () => void;
-
   /** Whether the buttons are a little narrower, to leave the value its room */
   isNarrow?: boolean;
+
+  /** What the place it stands in needs, e.g. how narrow it may get */
+  style?: StyleProp<ViewStyle>;
 
   /** Prefix of the test ids of the value and the two buttons */
   testID: string;
@@ -108,8 +118,9 @@ function StepButton({
 /**
  * One of a serving's two dimensions as a value between a minus and a plus.
  * Each press moves one step and applies at once; nothing has to be confirmed.
- * Holding a button keeps stepping, and the value itself is a field that opens
- * the number pad for anything between two steps.
+ * Holding a button keeps stepping. On the session screen the value itself is a
+ * field that opens the number pad for anything between two steps; without
+ * `onValuePress` it is only text, as in the usual drinks picker.
  *
  * Give it the drink type as its `key`, so a button still held when the type
  * changes stops there.
@@ -126,12 +137,13 @@ function ServingStepper({
   onIncrease,
   onValuePress,
   isNarrow = false,
+  style,
   testID,
 }: ServingStepperProps) {
   const styles = useThemeStyles();
 
   return (
-    <View style={styles.servingStepper}>
+    <View style={[styles.servingStepper, style]}>
       <Text style={styles.microCapsLabel} numberOfLines={1}>
         {label}
       </Text>
@@ -147,14 +159,28 @@ function ServingStepper({
           isNarrow={isNarrow}
           testID={`${testID}-less`}
         />
-        <ServingField
-          value={value}
-          number={number}
-          typing={typing}
-          accessibilityLabel={valueLabel}
-          onPress={onValuePress}
-          testID={`${testID}-value`}
-        />
+        {onValuePress ? (
+          <ServingField
+            value={value}
+            number={number}
+            typing={typing}
+            accessibilityLabel={valueLabel}
+            onPress={onValuePress}
+            testID={`${testID}-value`}
+          />
+        ) : (
+          <Text
+            style={[
+              styles.servingFieldText,
+              styles.textLarge,
+              styles.textAlignCenter,
+              styles.flex1,
+            ]}
+            numberOfLines={1}
+            testID={`${testID}-value`}>
+            {value}
+          </Text>
+        )}
         <StepButton
           icon={KirokuIcons.Plus}
           accessibilityLabel={increaseLabel}
