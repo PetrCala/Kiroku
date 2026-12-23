@@ -290,7 +290,6 @@ jest.mock('@userActions/App', () => ({
   KEYS_TO_PRESERVE: ['deviceID'],
   openApp: () => {},
   setUpPoliciesAndNavigate: () => {},
-  redirectThirdPartyDesktopSignIn: () => {},
 }));
 jest.mock('@userActions/Modal', () => ({}));
 jest.mock('@userActions/Reconnect', () => ({

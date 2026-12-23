@@ -2,16 +2,11 @@ import type Request from '@src/types/onyx/Request';
 import type Response from '@src/types/onyx/Response';
 import HttpUtils from './HttpUtils';
 import type Middleware from './Middleware/types';
-import enhanceParameters from './Network/enhanceParameters';
 import * as NetworkStore from './Network/NetworkStore';
 
 const middlewares: Middleware[] = [];
 
 function makeXHR(request: Request): Promise<Response | void> {
-  const finalParameters = enhanceParameters(
-    request.command,
-    request?.data ?? {},
-  );
   return NetworkStore.hasReadRequiredDataFromStorage().then(
     (): Promise<Response | void> => {
       // If we're using the Supportal token and this is not a Supportal request
@@ -26,7 +21,7 @@ function makeXHR(request: Request): Promise<Response | void> {
       //   });
       // }
 
-      return HttpUtils.xhr(request.command, finalParameters);
+      return HttpUtils.xhr(request.command, request.data ?? {});
     },
   );
 }

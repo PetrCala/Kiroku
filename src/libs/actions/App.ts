@@ -1,5 +1,3 @@
-import type {AppStateStatus} from 'react-native';
-import {AppState} from 'react-native';
 import type {
   KeyValueMapping,
   OnyxEntry,
@@ -24,7 +22,6 @@ import setCalendarLocale from '@libs/setCalendarLocale';
 import type CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {Route} from '@src/ROUTES';
-import ROUTES from '@src/ROUTES';
 import type * as OnyxTypes from '@src/types/onyx';
 import type {OnyxData} from '@src/types/onyx/Request';
 import type {DateString, UserID} from '@src/types/onyx/OnyxCommon';
@@ -34,13 +31,10 @@ import {resolveDuplicationConflictAction} from './RequestConflictUtils';
 
 type Locale = ValueOf<typeof CONST.LOCALES>;
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-let currentUserEmail: string;
 let currentUserID: UserID | undefined;
 Onyx.connect({
   key: ONYXKEYS.SESSION,
   callback: val => {
-    currentUserEmail = val?.email ?? '';
     currentUserID = val?.userID ?? undefined;
   },
 });
@@ -133,12 +127,6 @@ function setLocaleAndNavigate(locale: Locale) {
   setLocale(locale);
   Navigation.goBack();
 }
-
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-let appState: AppStateStatus;
-AppState.addEventListener('change', nextAppState => {
-  appState = nextAppState;
-});
 
 /**
  * Returns the Onyx data that is used for both the OpenApp and ReconnectApp API commands.
@@ -432,24 +420,6 @@ function setUpPoliciesAndNavigate(user: User | null) {
   }
 }
 
-function redirectThirdPartyDesktopSignIn() {
-  const currentUrl = getCurrentUrl();
-  if (!currentUrl) {
-    return;
-  }
-  const url = new URL(currentUrl);
-
-  if (
-    url.pathname === `/${ROUTES.GOOGLE_SIGN_IN}` ||
-    url.pathname === `/${ROUTES.APPLE_SIGN_IN}`
-  ) {
-    Navigation.isNavigationReady().then(() => {
-      Navigation.goBack();
-      Navigation.navigate(ROUTES.DESKTOP_SIGN_IN_REDIRECT);
-    });
-  }
-}
-
 function updateLastRoute(screen: string) {
   Onyx.set(ONYXKEYS.LAST_ROUTE, screen);
 }
@@ -485,7 +455,6 @@ export {
   setLocale,
   setLocaleAndNavigate,
   setUpPoliciesAndNavigate,
-  redirectThirdPartyDesktopSignIn,
   openApp,
   resetBootstrapStateForColdLaunch,
   reconnectApp,

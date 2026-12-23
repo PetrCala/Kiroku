@@ -9,7 +9,6 @@ import type Credentials from '@src/types/onyx/Credentials';
 
 let credentials: Credentials | null | undefined;
 let authToken: string | null | undefined;
-let currentUserEmail: string | null = null;
 let offline = false;
 // Whether we've ever received a connectivity signal. A fresh launch starts in
 // the default (online) state, so no offline->online edge fires on boot and
@@ -78,7 +77,6 @@ Onyx.connect({
   key: ONYXKEYS.SESSION,
   callback: val => {
     authToken = val?.authToken ?? null;
-    currentUserEmail = val?.email ?? null;
     checkRequiredData();
   },
 });
@@ -124,25 +122,14 @@ function isOffline(): boolean {
   return offline;
 }
 
-function getAuthToken(): string | null | undefined {
-  return authToken;
-}
-
-function getCurrentUserEmail(): string | null {
-  return currentUserEmail;
-}
-
 function hasReadRequiredDataFromStorage(): Promise<unknown> {
   return isReadyPromise;
 }
 
 export {
-  getAuthToken,
-  getCurrentUserEmail,
   hasReadRequiredDataFromStorage,
   isOffline,
   onReconnection,
   onSuccessfulResponse,
   reportSuccessfulResponse,
-  checkRequiredData,
 };

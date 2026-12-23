@@ -114,12 +114,6 @@ function endRequestAndRemoveFromQueue(requestToRemove: Request) {
 
   Onyx.multiSet({
     [ONYXKEYS.PERSISTED_REQUESTS]: persistedRequests,
-    // Removed only if this request was stored there. Onyx reports a removal a
-    // tick later, even of a key it never held, and by then the next request is
-    // being sent and would be forgotten.
-    ...(requestToRemove.persistWhenOngoing
-      ? {[ONYXKEYS.PERSISTED_ONGOING_REQUESTS]: null}
-      : {}),
   }).then(() => {
     Log.info(
       `[SequentialQueue] '${requestToRemove.command}' removed from the queue. Queue length is ${getLength()}`,
@@ -179,10 +173,6 @@ function processNextRequest(): Request | null {
   const [nextRequest, ...remainingRequests] = persistedRequests;
   ongoingRequest = nextRequest ?? null;
   persistedRequests = remainingRequests;
-
-  if (ongoingRequest && ongoingRequest.persistWhenOngoing) {
-    Onyx.set(ONYXKEYS.PERSISTED_ONGOING_REQUESTS, ongoingRequest);
-  }
 
   return ongoingRequest;
 }
