@@ -9,9 +9,13 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Normalize package-lock.json
+    # package-expo-config.json is for the Pods cache key: Expo's autolinking settings, which `pod
+    # install` reads from package.json.
+    - name: Write the version-free files behind the cache keys
       shell: bash
-      run: jq 'del(.version, .packages[""].version)' package-lock.json > normalized-package-lock.json
+      run: |
+        jq 'del(.version, .packages[""].version)' package-lock.json > normalized-package-lock.json
+        jq '{expo}' package.json > package-expo-config.json
 
     # No `cache: npm` here. That caches npm's download folder (~600 MB per OS) under the same
     # lockfile hash as node_modules below, so it only hit when node_modules hit as well. It cost
