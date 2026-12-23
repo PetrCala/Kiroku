@@ -12,34 +12,34 @@ Everything here is behind the `GROUPS` flag, off for store installs.
 
 Petr asked for groups like Strava clubs: see how friends in the group are doing, compare statistics, start shared sessions with the group easily, and a better name. How it's done below is a proposal. The ones most worth a look come first.
 
-| #   | Decision                      | Choice |
-| --- | ----------------------------- | ------ |
-| G1  | The name                      | **Crew / Parta** (§2). |
+| #   | Decision                      | Choice                                                                                                                                                                                                                         |
+| --- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| G1  | The name                      | **Crew / Parta** (§2).                                                                                                                                                                                                         |
 | G2  | What's compared               | **Alcohol-free days and everyone's usual drink.** Units, drinks and sessions are never lined up, and nothing is ranked (§6). It still shows who drinks on more days. It's the least harmful measure found, not a harmless one. |
-| G3  | Who's in the comparison       | **Friends in the group who both said yes.** Each person switches it on for each group, and off again at any time. |
-| G4  | What being in a group reveals | **Your name, your photo and that you're in it.** Everything about your drinking stays with your friends. A group never widens who sees it (§5). |
-| G5  | Joining doesn't make friends  | Unlike joining a session. Members you aren't friends with have an "Add friend" button. |
-| G6  | Getting in                    | **An invite you accept, or a link you open.** Nobody is ever added without saying yes. |
-| G7  | Roles                         | **Owner, admin, member.** One owner. An owner who leaves picks who takes over, with the longest-standing member preselected, as Petr decided for shared sessions on 2026-12-22. |
-| G8  | Leaving, removing             | **Quiet.** Nobody is told. Somebody who was removed can't come back through the link, only by an admin's invite. |
-| G9  | Starting a session            | **One button on the group's page.** The friends in the group are ticked already. The session also shows on the group's page, where any member can join it. Only the session's host can put it there. |
-| G10 | Where it lives                | **A strip at the top of the Friends tab.** Not a new tab, and nothing on Home. With no groups there's only one quiet line under the friend list. |
-| G11 | Notifications                 | **An invite is a push and a row in the list. The rest is a row only.** Nothing tells you that somebody is drinking, and nothing reminds you that it's been a while. |
-| G12 | Size                          | **40 people per group**, the same as a shared session, so a whole group fits in one. **20 groups per person.** |
-| G13 | The picture                   | **An emoji on a tile, picked from a set.** No uploads, so nothing to moderate, and a tile can't be mistaken for a person. |
-| G14 | Left out for now              | Chat, posts, events, goals (§11). |
+| G3  | Who's in the comparison       | **Friends in the group who both said yes.** Each person switches it on for each group, and off again at any time.                                                                                                              |
+| G4  | What being in a group reveals | **Your name, your photo and that you're in it.** Everything about your drinking stays with your friends. A group never widens who sees it (§5).                                                                                |
+| G5  | Joining doesn't make friends  | Unlike joining a session. Members you aren't friends with have an "Add friend" button.                                                                                                                                         |
+| G6  | Getting in                    | **An invite you accept, or a link you open.** Nobody is ever added without saying yes.                                                                                                                                         |
+| G7  | Roles                         | **Owner, admin, member.** One owner. An owner who leaves picks who takes over, with the longest-standing member preselected, as Petr decided for shared sessions on 2026-12-22.                                                |
+| G8  | Leaving, removing             | **Quiet.** Nobody is told. Somebody who was removed can't come back through the link, only by an admin's invite.                                                                                                               |
+| G9  | Starting a session            | **One button on the group's page.** The friends in the group are ticked already. The session also shows on the group's page, where any member can join it. Only the session's host can put it there.                           |
+| G10 | Where it lives                | **A strip at the top of the Friends tab.** Not a new tab, and nothing on Home. With no groups there's only one quiet line under the friend list.                                                                               |
+| G11 | Notifications                 | **An invite is a push and a row in the list. The rest is a row only.** Nothing tells you that somebody is drinking, and nothing reminds you that it's been a while.                                                            |
+| G12 | Size                          | **40 people per group**, the same as a shared session, so a whole group fits in one. **20 groups per person.**                                                                                                                 |
+| G13 | The picture                   | **An emoji on a tile, picked from a set.** No uploads, so nothing to moderate, and a tile can't be mistaken for a person.                                                                                                      |
+| G14 | Left out for now              | Chat, posts, events, goals (§11).                                                                                                                                                                                              |
 
 ---
 
 ## 2. The name
 
-| English / Czech          | For                                                                                                        | Against                                                                                                                                                        |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Crew / Parta** (pick)  | Says "our people" and nothing about drinking. "Parta" is the everyday Czech word for exactly this.         | Common word, so it can't be owned. Na pivo, a Czech beer app, calls its friends tab "Parta". The Czech plural "party" reads like the English word (see below). |
-| Table / Stůl             | Who you sit with. A Czech pub has its regulars' table, and the picture is easy to draw.                    | "Your tables" sounds like bookings or spreadsheets.                                                                                                            |
-| Regulars / Štamgasti     | Warm, and very Czech.                                                                                      | Suggests drinking often, and has no natural singular for one group.                                                                                            |
-| Circle / Kruh            | Clear, hints at privacy.                                                                                   | Generic, no character, and Life360 is known for it.                                                                                                            |
-| Nakama                   | Japanese for close companions, a sibling of the name Kiroku.                                               | Most people would need it explained, and it doesn't bend in Czech sentences.                                                                                   |
+| English / Czech         | For                                                                                                | Against                                                                                                                                                        |
+| ----------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Crew / Parta** (pick) | Says "our people" and nothing about drinking. "Parta" is the everyday Czech word for exactly this. | Common word, so it can't be owned. Na pivo, a Czech beer app, calls its friends tab "Parta". The Czech plural "party" reads like the English word (see below). |
+| Table / Stůl            | Who you sit with. A Czech pub has its regulars' table, and the picture is easy to draw.            | "Your tables" sounds like bookings or spreadsheets.                                                                                                            |
+| Regulars / Štamgasti    | Warm, and very Czech.                                                                              | Suggests drinking often, and has no natural singular for one group.                                                                                            |
+| Circle / Kruh           | Clear, hints at privacy.                                                                           | Generic, no character, and Life360 is known for it.                                                                                                            |
+| Nakama                  | Japanese for close companions, a sibling of the name Kiroku.                                       | Most people would need it explained, and it doesn't bend in Czech sentences.                                                                                   |
 
 "Rounds" is out: it means something else in shared sessions already, and other drinking trackers use it as a name. "Club" and "team" sound organised or competitive.
 
@@ -53,18 +53,18 @@ No trademark register was searched. That's worth doing before the name goes into
 
 ## 3. What others do
 
-| Product      | Taken from it                                                                                                                    | Left behind                                                                                                                      |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Strava clubs | Owner, admin and member. The owner hands over before leaving. Private activities stay out. This week and last week, nothing else. | The leaderboard. Club posts in the main feed, their most common complaint.                                                       |
-| Discord      | A link that can be reset.                                                                                                        | Expiry, use limits and permission grids. Too much for ten friends.                                                               |
-| WhatsApp     | Asking first. Its "who can add me to groups" setting had to be added because people were being added without a say.                | Adding people directly. A random new admin when the last one leaves.                                                             |
-| Duolingo     | Working together goes down better than leagues.                                                                                  | Leagues, streaks, reminders.                                                                                                     |
-| Splitwise    | A group is a name, a picture and people. It takes seconds to make.                                                               | Not being able to leave with something open.                                                                                     |
-| Garmin       | Nothing                                                                                                                          | Leaderboards that everybody on them is part of by default.                                                                       |
-| Fitbit       | Private groups of friends stayed when open groups and challenges were shut in 2023.                                              | Open groups.                                                                                                                     |
-| Untappd      | Nothing                                                                                                                          | Badges for more check-ins.                                                                                                       |
-| Na pivo      | Seeing who's out, and joining at the table with a code.                                                                          | The 30-day ranking by beers.                                                                                                     |
-| Dry Days     | Comparing alcohol-free days between friends.                                                                                     | Ranking them.                                                                                                                    |
+| Product      | Taken from it                                                                                                                     | Left behind                                                                |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Strava clubs | Owner, admin and member. The owner hands over before leaving. Private activities stay out. This week and last week, nothing else. | The leaderboard. Club posts in the main feed, their most common complaint. |
+| Discord      | A link that can be reset.                                                                                                         | Expiry, use limits and permission grids. Too much for ten friends.         |
+| WhatsApp     | Asking first. Its "who can add me to groups" setting had to be added because people were being added without a say.               | Adding people directly. A random new admin when the last one leaves.       |
+| Duolingo     | Working together goes down better than leagues.                                                                                   | Leagues, streaks, reminders.                                               |
+| Splitwise    | A group is a name, a picture and people. It takes seconds to make.                                                                | Not being able to leave with something open.                               |
+| Garmin       | Nothing                                                                                                                           | Leaderboards that everybody on them is part of by default.                 |
+| Fitbit       | Private groups of friends stayed when open groups and challenges were shut in 2023.                                               | Open groups.                                                               |
+| Untappd      | Nothing                                                                                                                           | Badges for more check-ins.                                                 |
+| Na pivo      | Seeing who's out, and joining at the table with a code.                                                                           | The 30-day ranking by beers.                                               |
+| Dry Days     | Comparing alcohol-free days between friends.                                                                                      | Ranking them.                                                              |
 
 The apps that track pub nights compare how much people drank. The apps that help people cut down compare alcohol-free days, if anything. Kiroku is the first kind of app, and takes the second kind's measure.
 
@@ -173,13 +173,13 @@ The page, the members and the comparison show what was loaded last. Everything t
 
 **Being in a group together shows a name and a photo. Being friends shows the rest, by the settings that exist. The comparison is for friends who both agreed to it.**
 
-| What                                   | Friend in the group                | Member who isn't a friend                          | Outside the group                          |
-| -------------------------------------- | ---------------------------------- | -------------------------------------------------- | ------------------------------------------ |
-| Name, photo, role                      | yes                                | yes                                                | no, except to friends who open the link    |
-| Sessions, photos, calendar, "live now" | as today, by their settings        | **no**                                             | as today                                   |
-| A session started with the group       | that it's on, whose it is, friends in it | that it's on, whose it is, and how many are in | no                                         |
-| Alcohol-free days, usual drink         | if both compare                    | **no**                                             | no                                         |
-| Units, drinks, times, places           | in the calendar, as today          | **no**                                             | as today                                   |
+| What                                   | Friend in the group                      | Member who isn't a friend                      | Outside the group                       |
+| -------------------------------------- | ---------------------------------------- | ---------------------------------------------- | --------------------------------------- |
+| Name, photo, role                      | yes                                      | yes                                            | no, except to friends who open the link |
+| Sessions, photos, calendar, "live now" | as today, by their settings              | **no**                                         | as today                                |
+| A session started with the group       | that it's on, whose it is, friends in it | that it's on, whose it is, and how many are in | no                                      |
+| Alcohol-free days, usual drink         | if both compare                          | **no**                                         | no                                      |
+| Units, drinks, times, places           | in the calendar, as today                | **no**                                         | as today                                |
 
 Why friendship stays the gate: a session's setting says "friends" or "private". If a group showed "friends" sessions to somebody who isn't a friend, the setting would stop meaning what it says, and it would do so for sessions logged years before the group existed. The comparison follows the same gate because a count that's looked at every day gives away the days: "1 of 1" on Tuesday and "1 of 2" on Wednesday name the evening. Friends see those days in the calendar already. Others mustn't.
 
@@ -264,21 +264,21 @@ Until you say yes, the section has no numbers, only an offer:
 
 ### 6.4 What was considered and dropped
 
-| Idea                                 | Why not |
-| ------------------------------------ | ------- |
-| Ranking by units, drinks or sessions | §6.1. |
-| Ranking by fewest units              | Won by not logging, and the last place is the same shaming. |
-| Biggest night, longest session       | Rewards the most dangerous way to drink. |
-| The group's total units              | Reads as a score to beat. No single person is exposed, and the group still pushes. |
+| Idea                                 | Why not                                                                                                                                                                                                                                                            |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Ranking by units, drinks or sessions | §6.1.                                                                                                                                                                                                                                                              |
+| Ranking by fewest units              | Won by not logging, and the last place is the same shaming.                                                                                                                                                                                                        |
+| Biggest night, longest session       | Rewards the most dangerous way to drink.                                                                                                                                                                                                                           |
+| The group's total units              | Reads as a score to beat. No single person is exposed, and the group still pushes.                                                                                                                                                                                 |
 | You against the group's average      | Feedback like this lowers drinking a little when the average is lower than people think (about one drink a week in student trials). Inside a group that drinks a lot, it tells everyone that a lot is normal. And in a group of four an average gives people away. |
-| Which weekdays the crew takes off    | The same average in another form: "nobody here takes Fridays off". With three people it also gives the third one away. |
-| A bar, or the numbers in a column     | It sorts the list for the eye, and the ranking is back. |
-| Each month as a strip of days        | Filled days read as a score, whichever kind is filled. |
-| Streaks of alcohol-free days         | A streak that breaks is visible to everyone, and a broken streak is a known moment for giving up. |
-| "More than usual", "less than usual" | "More than usual" next to somebody's name is a comment on their drinking. Leaving it blank says the same thing. |
-| Evenings out together                | Friendly, but it makes a month with fewer evenings out look like a failure. The feed shows shared evenings without counting them. |
-| Comparing with everyone in the group | §5.1: a daily look gives away the days to people who aren't friends. |
-| A goal together                      | The best of the ideas not built (§11). |
+| Which weekdays the crew takes off    | The same average in another form: "nobody here takes Fridays off". With three people it also gives the third one away.                                                                                                                                             |
+| A bar, or the numbers in a column    | It sorts the list for the eye, and the ranking is back.                                                                                                                                                                                                            |
+| Each month as a strip of days        | Filled days read as a score, whichever kind is filled.                                                                                                                                                                                                             |
+| Streaks of alcohol-free days         | A streak that breaks is visible to everyone, and a broken streak is a known moment for giving up.                                                                                                                                                                  |
+| "More than usual", "less than usual" | "More than usual" next to somebody's name is a comment on their drinking. Leaving it blank says the same thing.                                                                                                                                                    |
+| Evenings out together                | Friendly, but it makes a month with fewer evenings out look like a failure. The feed shows shared evenings without counting them.                                                                                                                                  |
+| Comparing with everyone in the group | §5.1: a daily look gives away the days to people who aren't friends.                                                                                                                                                                                               |
+| A goal together                      | The best of the ideas not built (§11).                                                                                                                                                                                                                             |
 
 ### 6.5 How it's counted
 
@@ -295,11 +295,11 @@ Until you say yes, the section has no numbers, only an offer:
 
 Built on the notification system ([`notifications.md`](./notifications.md)). Its rule N8 holds: nothing nudges towards drinking.
 
-| Kind                  | Who gets it                                        | Push | List                                         | A tap opens          | Subject                 |
-| --------------------- | -------------------------------------------------- | ---- | -------------------------------------------- | -------------------- | ----------------------- |
-| `group_invite`        | the person invited                                 | yes  | Waiting for you: Join (opens the join screen), decline | the join screen | the group           |
-| `group_member_joined` | who invited them; for a link, the owner and admins | no   | yes                                          | the group            | the group and the joiner |
-| `group_role_changed`  | the person who was made an admin or the owner      | no   | yes                                          | the group            | the group               |
+| Kind                  | Who gets it                                        | Push | List                                                   | A tap opens     | Subject                  |
+| --------------------- | -------------------------------------------------- | ---- | ------------------------------------------------------ | --------------- | ------------------------ |
+| `group_invite`        | the person invited                                 | yes  | Waiting for you: Join (opens the join screen), decline | the join screen | the group                |
+| `group_member_joined` | who invited them; for a link, the owner and admins | no   | yes                                                    | the group       | the group and the joiner |
+| `group_role_changed`  | the person who was made an admin or the owner      | no   | yes                                                    | the group       | the group                |
 
 - `group_invite` has its own switch in Settings > Notifications (`push_group_invites_enabled`), on by default.
 - The waiting row comes from the pending invite itself, so it goes away wherever it's answered.
@@ -325,11 +325,14 @@ type GroupDoc = {
   created_at: number;
   members_can_invite?: false; // absent means true
   invite_code?: string;
-  members: Record<UserID, {
-    role: 'owner' | 'admin' | 'member';
-    joined_at: number;
-    shares_month_at?: number; // when they agreed to compare. Absent means they don't
-  }>;
+  members: Record<
+    UserID,
+    {
+      role: 'owner' | 'admin' | 'member';
+      joined_at: number;
+      shares_month_at?: number; // when they agreed to compare. Absent means they don't
+    }
+  >;
   invites?: Record<UserID, {invited_by: UserID; invited_at: number}>;
   sessions?: Record<DrinkingSessionId, {host_id: UserID; added_at: number}>; // one per host, ten at most
 };
@@ -358,14 +361,20 @@ type GroupDoc = {
 ```ts
 // groupList: `set` whole by GET /v1/groups, `merge`d by later changes
 type GroupList = {
-  groups: Record<GroupID, {
-    name: string;
-    icon: string;
-    role: GroupRole;
-    friend_ids: Record<UserID, true>; // members who are the reader's friends
-    has_session: boolean; // checked against the sessions when read
-  }>;
-  invites: Record<GroupID, {name: string; icon: string; invited_by: UserID; invited_at: number}>;
+  groups: Record<
+    GroupID,
+    {
+      name: string;
+      icon: string;
+      role: GroupRole;
+      friend_ids: Record<UserID, true>; // members who are the reader's friends
+      has_session: boolean; // checked against the sessions when read
+    }
+  >;
+  invites: Record<
+    GroupID,
+    {name: string; icon: string; invited_by: UserID; invited_at: number}
+  >;
 };
 
 // groups_{groupId}: `set` whole by GET /v1/groups/{id}, `merge`d by later changes
@@ -379,15 +388,18 @@ type Group = {
   member_profiles: Record<UserID, {display_name: string; photo_url?: string}>;
   invites?: Record<UserID, {invited_by: UserID; invited_at: number}>; // all for admins, their own for a member
   shares_month: boolean; // the reader's own choice, as stored
-  sessions?: Record<DrinkingSessionId, {
-    name?: string;
-    start_time: number;
-    timezone?: string;
-    host_id: UserID; // always a member of the group
-    member_ids: UserID[]; // the host, and those in it whose live session the reader may see today
-    other_count: number; // everybody else in it
-    is_member: boolean; // whether the reader is in it
-  }>;
+  sessions?: Record<
+    DrinkingSessionId,
+    {
+      name?: string;
+      start_time: number;
+      timezone?: string;
+      host_id: UserID; // always a member of the group
+      member_ids: UserID[]; // the host, and those in it whose live session the reader may see today
+      other_count: number; // everybody else in it
+      is_member: boolean; // whether the reader is in it
+    }
+  >;
 };
 ```
 
@@ -400,37 +412,38 @@ type Group = {
 
 ### 8.3 Routes
 
-| Route                                | Body                                  | Who                    | Does |
-| ------------------------------------ | ------------------------------------- | ---------------------- | ---- |
-| `GET /`                              |                                       |                        | `set groupList`. Stamps `seen_at`. |
-| `POST /`                             | `{group_id, name, icon}`              |                        | Creates. The app makes the id, so sending it twice creates one group. An id that isn't the caller's is a 409. |
-| `GET /{id}`                          |                                       | member                 | `set groups_{id}`. Checks which sessions are still on. |
-| `POST /{id}/update`                  | `{name?, icon?, members_can_invite?}` | admin, owner           | Also updates the pending invites' name and icon. Switching `members_can_invite` off resets the code. |
-| `POST /{id}/delete`                  |                                       | owner                  | Ends the group for everyone, with its code and invites. |
-| `GET /{id}/code`                     |                                       | who may invite         | Sidecar `groupCode: {code}`. Made on first use. Never stored in Onyx. |
-| `POST /{id}/code/reset`              |                                       | admin, owner           | A new code. The old one stops at once. |
-| `POST /{id}/invites`                 | `{user_ids}` (1 to 39)                | who may invite         | Sidecar `groupInvites: Record<uid, 'invited' \| 'already_invited' \| 'already_member' \| 'unable'>`. `unable` covers: not a mutual friend, a block with any member, banned, no account, removed (unless an admin invites). |
-| `POST /{id}/invites/withdraw`        | `{user_id}`                           | inviter, admin, owner  | |
-| `GET /{id}/invite`                   |                                       | the invited person     | Sidecar `groupPreview`, as for a signed-in code. |
-| `POST /{id}/invites/respond`         | `{accept}`                            | the invited person     | Joins, or drops the invite. Accepting into a full group is a 409 `full`, and the invite stays. |
-| `GET /code/{code}`                   |                                       | anyone, signed out too | Sidecar `groupPreview: {name, icon}`. |
-| `GET /code/{code}/preview`           |                                       | signed in              | Sidecar `groupPreview: {name, icon, member_count, friend_ids, group_id?}`. `group_id` only for a member. The count is after the reader's own filter. |
-| `POST /join`                         | `{code}`                              |                        | Joining a group you're in already succeeds. |
-| `POST /{id}/leave`                   | `{successor_id?}`                     | member                 | Without a successor the server picks (§5.2). The last one out ends the group. |
-| `POST /{id}/members/remove`          | `{user_id}`                           | by §5.2                | |
-| `POST /{id}/members/role`            | `{user_id, role}`                     | owner                  | `owner` hands over, and the old owner becomes an admin. |
-| `POST /{id}/compare`                 | `{share}`                             | member                 | §6.3. |
-| `GET /{id}/month`                    |                                       | member who compares    | §8.4. |
-| `GET /{id}/feed?limit=&before=`      |                                       | member                 | As `GET /v1/feed`, over the members who are the caller's friends. Onyx key `groupFeed_{id}`, sidecar `feedPage`. |
-| `POST /{id}/sessions`                | `{session_id, leave_session_id?}`     | the session's host, a member | Makes the caller's own live session shared if it isn't, gives it a join code, and shows it on the page. Passes on the refusals of sharing. |
-| `GET /{id}/sessions/{session_id}/code` |                                     | member                 | Sidecar `joinCode`, read when Join is tapped. |
-| `POST /{id}/report`                  | `{reason, description?}`              | member or invited      | Stored in `reports` with the group's id, its name and icon at that moment, and its owner. |
+| Route                                  | Body                                  | Who                          | Does                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------------------------- | ------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /`                                |                                       |                              | `set groupList`. Stamps `seen_at`.                                                                                                                                                                                                                                                                                                                    |
+| `POST /`                               | `{group_id, name, icon}`              |                              | Creates. The app makes the id, so sending it twice creates one group. An id that isn't the caller's is a 409.                                                                                                                                                                                                                                         |
+| `GET /{id}`                            |                                       | member                       | `set groups_{id}`. Checks which sessions are still on.                                                                                                                                                                                                                                                                                                |
+| `POST /{id}/update`                    | `{name?, icon?, members_can_invite?}` | admin, owner                 | Also updates the pending invites' name and icon. Switching `members_can_invite` off resets the code.                                                                                                                                                                                                                                                  |
+| `POST /{id}/delete`                    |                                       | owner                        | Ends the group for everyone, with its code and invites.                                                                                                                                                                                                                                                                                               |
+| `GET /{id}/code`                       |                                       | who may invite               | Sidecar `groupCode: {code}`. Made on first use. Never stored in Onyx.                                                                                                                                                                                                                                                                                 |
+| `POST /{id}/code/reset`                |                                       | admin, owner                 | A new code. The old one stops at once.                                                                                                                                                                                                                                                                                                                |
+| `POST /{id}/invites`                   | `{user_ids}` (1 to 39)                | who may invite               | Sidecar `groupInvites: Record<uid, 'invited' \| 'already_invited' \| 'already_member' \| 'unable'>`. `unable` covers: not a mutual friend, a block with any member, banned, no account, removed (unless an admin invites). A member who isn't an admin gets `already_invited` only for their own invite or a mutual friend's, and `unable` otherwise. |
+| `POST /{id}/invites/withdraw`          | `{user_id}`                           | inviter, admin, owner        | For anybody else it's a 200 that changes nothing, whether or not there's an invite, so nobody can find out who's been invited.                                                                                                                                                                                                                        |
+| `GET /{id}/invite`                     |                                       | the invited person           | Sidecar `groupPreview`, as for a signed-in code.                                                                                                                                                                                                                                                                                                      |
+| `POST /{id}/invites/respond`           | `{accept}`                            | the invited person           | Joins, or drops the invite. Accepting into a full group is a 409 `full`, and the invite stays.                                                                                                                                                                                                                                                        |
+| `GET /code/{code}`                     |                                       | anyone, signed out too       | Sidecar `groupPreview: {name, icon}`.                                                                                                                                                                                                                                                                                                                 |
+| `GET /code/{code}/preview`             |                                       | signed in                    | Sidecar `groupPreview: {name, icon, member_count, friend_ids, group_id?}`. `group_id` only for a member. The count is after the reader's own filter.                                                                                                                                                                                                  |
+| `POST /join`                           | `{code}`                              |                              | Joining a group you're in already succeeds.                                                                                                                                                                                                                                                                                                           |
+| `POST /{id}/leave`                     | `{successor_id?}`                     | member                       | Without a successor the server picks (§5.2). The last one out ends the group.                                                                                                                                                                                                                                                                         |
+| `POST /{id}/members/remove`            | `{user_id}`                           | by §5.2                      |                                                                                                                                                                                                                                                                                                                                                       |
+| `POST /{id}/members/role`              | `{user_id, role}`                     | owner                        | `owner` hands over, and the old owner becomes an admin.                                                                                                                                                                                                                                                                                               |
+| `POST /{id}/compare`                   | `{share}`                             | member                       | §6.3.                                                                                                                                                                                                                                                                                                                                                 |
+| `GET /{id}/month`                      |                                       | member who compares          | §8.4.                                                                                                                                                                                                                                                                                                                                                 |
+| `GET /{id}/feed?limit=&before=`        |                                       | member                       | As `GET /v1/feed`, over the members who are the caller's friends. Onyx key `groupFeed_{id}`, sidecar `feedPage`.                                                                                                                                                                                                                                      |
+| `POST /{id}/sessions`                  | `{session_id, leave_session_id?}`     | the session's host, a member | Makes the caller's own live session shared if it isn't, gives it a join code, and shows it on the page. Passes on the refusals of sharing.                                                                                                                                                                                                            |
+| `GET /{id}/sessions/{session_id}/code` |                                       | member                       | Sidecar `joinCode`, read when Join is tapped.                                                                                                                                                                                                                                                                                                         |
+| `POST /{id}/report`                    | `{reason, description?}`              | member or invited            | Stored in `reports` with the group's id, its name and icon at that moment, and its owner.                                                                                                                                                                                                                                                             |
 
 - Creating, joining and accepting answer with `set groups_{id}`, a `merge` of `groupList`, and a sidecar `groupId`.
 - **404**, one body for all: a group the caller isn't in, an unknown id, a code that doesn't work, somebody who was removed, a block, a target who's gone or hidden from the caller.
 - **403**: something the caller's role doesn't allow.
 - **409** with `reason`: `full`, `too_many_groups`, `not_sharing`, `session_not_live`, and what sharing a session answers today. Every 404 reason is checked first.
-- **400**: a bad name, icon or id, with the reason for bad language where the profile route gives one.
+- **400**: a bad name, icon or id, with `reason` `name_language` or `name_invalid` for a name. A name that shows nothing is refused.
+- **429** with `Retry-After: 1`: too many changes to one group at the same moment.
 - Doing the same thing twice succeeds and changes nothing.
 - **Limits per person and minute**: create 5, invite 10, join and respond 10, code lookups 20 (and per address), month 20, feed 60, one group 60, the rest 30.
 
@@ -442,11 +455,14 @@ type GroupMonths = {current: GroupMonth; previous: GroupMonth};
 type GroupMonth = {
   month: string; // 'YYYY-MM'
   days: number; // days of the month that are over
-  people: Record<UserID, {
-    free_days?: number; // of those days, the ones with nothing logged
-    usual?: 'beer' | 'wine' | 'cocktail' | 'shot';
-    nothing_logged?: true; // nothing in either month, so there's no count
-  }>;
+  people: Record<
+    UserID,
+    {
+      free_days?: number; // of those days, the ones with nothing logged
+      usual?: 'beer' | 'wine' | 'cocktail' | 'shot';
+      nothing_logged?: true; // nothing in either month, so there's no count
+    }
+  >;
   /** The reader's own count by the same day a month earlier. Only in `current` */
   own_before?: {days: number; free_days: number};
 };
@@ -460,15 +476,15 @@ type GroupMonth = {
 
 ### 8.5 What other routes do
 
-| Event                                                 | Does |
-| ----------------------------------------------------- | ---- |
-| Block                                                 | Drops group invites between the two. In every group they share where the one who blocks may remove the other, the other is removed. In the rest, each one's entry goes `null` for the other, and so do both `groupMonths_{id}`. To the other person it reads as somebody leaving. |
-| Unblock                                               | Nothing. The next read shows them. |
-| Unfriend                                              | Drops group invites between the two. `groupMonths_{id}` and the `friend_ids` entries go `null` for both. |
-| Becoming friends                                      | Nothing. The next read has it. |
-| Hiding from all friends, or from one                  | `groupMonths_{id}` goes `null` for the caller and for whoever loses the row. |
-| A ban                                                 | Nothing at once. A banned owner is replaced at the next change or read. |
-| **Closing an account**                                | Before the user's record is wiped: leave every group in the index, hand over what they own, end the groups they're alone in, drop invites to and by them. `user_groups/{uid}` is wiped with the rest. If this fails the closing fails and can be tried again, as with shared sessions. |
+| Event                                | Does                                                                                                                                                                                                                                                                                   |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Block                                | Drops group invites between the two. In every group they share where the one who blocks may remove the other, the other is removed. In the rest, each one's entry goes `null` for the other, and so do both `groupMonths_{id}`. To the other person it reads as somebody leaving.      |
+| Unblock                              | Nothing. The next read shows them.                                                                                                                                                                                                                                                     |
+| Unfriend                             | Drops group invites between the two. `groupMonths_{id}` and the `friend_ids` entries go `null` for both.                                                                                                                                                                               |
+| Becoming friends                     | Nothing. The next read has it.                                                                                                                                                                                                                                                         |
+| Hiding from all friends, or from one | `groupMonths_{id}` goes `null` for the caller and for whoever loses the row.                                                                                                                                                                                                           |
+| A ban                                | Nothing at once. A banned owner is replaced at the next change or read.                                                                                                                                                                                                                |
+| **Closing an account**               | Before the user's record is wiped: leave every group in the index, hand over what they own, end the groups they're alone in, drop invites to and by them. `user_groups/{uid}` is wiped with the rest. If this fails the closing fails and can be tried again, as with shared sessions. |
 
 ### 8.6 Flags
 
@@ -492,27 +508,27 @@ A square with rounded corners (30% of its size), `theme.cardSoftBG` behind, the 
 
 ### 9.2 The strip on the Friends tab
 
-| Part         | Value                                                                                                  |
-| ------------ | ------------------------------------------------------------------------------------------------------ |
-| Heading      | `FriendListSectionHeader`, "Crews · 2" (Czech "Parta · 2")                                             |
-| Tiles        | 60, 14 between them, 16 at both ends, scrolling sideways without a bar                                 |
-| Name         | 12/16, `theme.text`, one line, centred in 72, 6 under the tile                                         |
-| Session on   | a 12 dot in `theme.danger` with a 2 ring in `theme.appBG`, on the tile's top right corner              |
-| New          | a tile with a 20 plus in `theme.icon`, "New" under it in `theme.textSupporting`                        |
-| Invite row   | as `UserOverview`: 72 high, 52 tile, 14 gap, name 15/20 bold, "Kuba invited you" 13/18, round decline 28, yellow **Join** 28 |
+| Part       | Value                                                                                                                        |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Heading    | `FriendListSectionHeader`, "Crews · 2" (Czech "Parta · 2")                                                                   |
+| Tiles      | 60, 14 between them, 16 at both ends, scrolling sideways without a bar                                                       |
+| Name       | 12/16, `theme.text`, one line, centred in 72, 6 under the tile                                                               |
+| Session on | a 12 dot in `theme.danger` with a 2 ring in `theme.appBG`, on the tile's top right corner                                    |
+| New        | a tile with a 20 plus in `theme.icon`, "New" under it in `theme.textSupporting`                                              |
+| Invite row | as `UserOverview`: 72 high, 52 tile, 14 gap, name 15/20 bold, "Kuba invited you" 13/18, round decline 28, yellow **Join** 28 |
 
 ### 9.3 The group's page
 
-| Part             | Value |
-| ---------------- | ----- |
-| Header           | `HeaderWithBackButton`, the group's name as the title, three dots on the right |
-| Top              | the 72 tile on the left, to its right the photos (28, overlapping by 8, ring 2) and "7 people" 13/18 under them, a small arrow at the end |
-| Buttons          | side by side, 48 high: **Start a session** takes the room, **Invite** is as wide as its text |
+| Part             | Value                                                                                                                                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Header           | `HeaderWithBackButton`, the group's name as the title, three dots on the right                                                                                                                                            |
+| Top              | the 72 tile on the left, to its right the photos (28, overlapping by 8, ring 2) and "7 people" 13/18 under them, a small arrow at the end                                                                                 |
+| Buttons          | side by side, 48 high: **Start a session** takes the room, **Invite** is as wide as its text                                                                                                                              |
 | Session on       | a card (`theme.cardSoftBG`, radius 12, 12 inside): the red live badge, name 15/20 bold, "since 18:47 · Kuba, Terka and 2 more" 13/18, the time first so that long names can't push it out, the yellow button on the right |
-| Section heading  | `FriendListSectionHeader` |
-| Row in the month | 56 high, photo 36, 12 to the text, name 15/20 bold, under it "19 of 22 alcohol-free days" 13/18 in `theme.textSupporting`; on the right the drink's icon 14 and "Beer" 13/18 |
-| The offer        | a card as above: the title 15/20 bold, the text 13/18, the button under it |
-| Feed             | `SessionFeedCard` as on Home |
+| Section heading  | `FriendListSectionHeader`                                                                                                                                                                                                 |
+| Row in the month | 56 high, photo 36, 12 to the text, name 15/20 bold, under it "19 of 22 alcohol-free days" 13/18 in `theme.textSupporting`; on the right the drink's icon 14 and "Beer" 13/18                                              |
+| The offer        | a card as above: the title 15/20 bold, the text 13/18, the button under it                                                                                                                                                |
+| Feed             | `SessionFeedCard` as on Home                                                                                                                                                                                              |
 
 Every number has the same size, weight and colour.
 
