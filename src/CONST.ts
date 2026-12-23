@@ -132,6 +132,12 @@ const CONST = {
     // its number, and the list behind it. Off in every build, internal ones
     // included, until kiroku-api's notification routes are on production.
     NOTIFICATION_BELL: false,
+    // Nearby friends (docs/nearby-join.md): tells two friends who picked each
+    // other that both have a session running in the same part of town. Off in
+    // every build, internal ones included, until the API and the store forms
+    // are in place. It counts only while shared sessions are on; read it
+    // through `useNearbyFriendsEnabled` or `isNearbyFriendsEnabled`.
+    NEARBY_FRIENDS: false,
     // Groups, shown to people as "Crews" (docs/groups.md): the strip on the
     // Friends tab, a group's page, the month comparison and the join link. Off
     // in every build, internal ones included, until kiroku-api's group routes
@@ -192,6 +198,11 @@ const CONST = {
       GROUP_MEMBER_JOINED: 'group_member_joined',
       GROUP_ROLE_CHANGED: 'group_role_changed',
       ANNOUNCEMENT: 'announcement',
+      // Nearby friends never leave a record on the server
+      // (docs/nearby-join.md, L11): these two only ever come from the matches
+      // the app holds in memory, and in a push.
+      FRIEND_NEARBY: 'friend_nearby',
+      FRIEND_NEARBY_ASK: 'friend_nearby_ask',
     },
     PAGE_SIZE: 20,
   },
@@ -521,6 +532,36 @@ const CONST = {
       // naming it in `leaveSessionId` (409, `current_session_id`).
       LEAVE_CURRENT_REQUIRED: 'leave_current_required',
     },
+  },
+
+  // Nearby friends (docs/nearby-join.md). The square and its limits mirror
+  // kiroku-api; the rest is the app's own.
+  NEARBY: {
+    // The square is a standard web map tile at this zoom, about 800 m wide in
+    // Prague.
+    CELL_ZOOM: 15,
+    // Web map tiles end here, short of the poles.
+    MAX_LATITUDE: 85.05,
+    // The phone keeps the square it sent last until it's this far outside it,
+    // so sitting on an edge doesn't flip between two squares and use up the
+    // moves the server allows.
+    STAY_MARGIN_METERS: 150,
+    // A worse fix than this would name the wrong square.
+    MAX_FIX_ACCURACY_METERS: 500,
+    MAX_FIX_AGE_MS: 2 * 60 * 1000,
+    SEND_INTERVAL_MS: 5 * 60 * 1000,
+    // A session takes part this long after its last drink (or its start), so
+    // one that somebody forgot to end doesn't match over breakfast.
+    SESSION_ACTIVE_MS: 3 * 60 * 60 * 1000,
+    // The key the server's answers carry the matches under. It is not an Onyx
+    // key: matches stay in memory (`src/libs/Nearby/matchesStore`).
+    MATCHES_KEY: 'nearbyMatches',
+    MATCH_ACTION: {
+      INVITE: 'invite',
+      ASK: 'ask',
+    },
+    // Sign-out waits this long at most for the server to hear about it.
+    SIGN_OUT_WAIT_MS: 500,
   },
 
   /** Tabs of the Add friends hub (`social/add-friends?tab=`). */
