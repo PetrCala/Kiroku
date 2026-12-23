@@ -76,6 +76,8 @@ Three sections, top to bottom. A section with nothing in it isn't drawn, and nei
 - A request or invite appears under "Waiting for you" and nowhere else. Once it's answered, withdrawn or over, it's gone from the list.
 - A request that was pending before this feature existed has no record (§4.1). It still shows, because the row comes from the pending data. That's why waiting rows show no time.
 - Friend requests are ordered newest first.
+- Accept and decline ignore presses for 400 ms after the waiting rows change. A row that leaves puts the next one's buttons under the finger, and a double tap would answer both.
+- A row about a session opens it only while the app holds that session. Otherwise it opens nothing.
 - A row whose person has since been blocked isn't shown. The server doesn't take rows back after a block. When somebody closes their account, it takes their rows out of the lists of their friends and of anyone with a request pending. A former friend can keep one, and it says "Someone".
 - **A missing profile never hides a row.** While it's being fetched the row is a placeholder. If it can't be had, the row says "Someone", and an ordinary row that would have opened that profile opens nothing.
 - Offline shows what was loaded last. The buttons follow the rules of the actions behind them: Join only opens the invite screen, so it works. Answering a friend request is sent once the phone is back online, as in the Friends tab. Only declining an invite needs the server, so that button is off.
@@ -138,6 +140,7 @@ type NotificationsData = {
 - App open carries the newest page and `seen_at`, so the bell is right at launch without a second request.
 - A new record reaches a running app over the user's own channel, as every other server change does.
 - The newest page replaces the value, later pages merge into it, so items and cursor always belong together.
+- What came live while the newest page was loading is kept if it's newer than everything on the page. App open's answer doesn't do this, so such a record can be missing until the list is next opened.
 - The number on the bell is counted in the app: records and announcements newer than the last time the list was seen (§4.3).
 - A server without these routes answers 404. The app takes that as an empty list: a bell without a number, and whatever is waiting for an answer.
 
@@ -332,6 +335,7 @@ Made during the build on 2026-12-23, where this document was silent or something
 | The same thing twice is one row, back at the top and new again.                                                   | Two rows about one session or one person say nothing more.                                                                             |
 | Every active member of a shared session is told when it's closed for them.                                        | It ended for all of them.                                                                                                              |
 | Offline, every button works except declining an invite.                                                           | Each button does what it does on Home and in the Friends tab.                                                                          |
+| The buttons pause for 400 ms after a waiting row comes or goes.                                                   | A double tap on decline removed two people's requests, with no undo.                                                                   |
 | A failed page waits for a tap on Refresh.                                                                         | Asking again by itself sent dozens of requests in a second.                                                                            |
 | Somebody you got a notification from can block you, and the row stays, as "Someone" once their profile is gone.   | It was true when it was sent. Clearing it would mean two more reads and a write with every block.                                      |
 | The supporter badge isn't shown next to names here.                                                               | It isn't in the drawings.                                                                                                              |
