@@ -53,6 +53,14 @@ Patches are named `<package>+<version>+<NNN>+<short-description>.patch` so `patc
 - **Upstream PR/issue**: [react/react-native#59587](https://github.com/react/react-native/issues/59587).
 - **Removable when**: the installed React Native release flattens the tarball without matching the owner name.
 
+### `react-native+0.81.4+004+soft-log-missing-view-state.patch`
+
+- **Reason**: Stops the fatal Android crash `RetryableMountingLayerException: Unable to find viewState for tag N`. `SurfaceMountingManager` throws when an update arrives for a view that is no longer registered, and only view commands are retried, so the exception kills the app. The patch makes `updateProps`, `updateState`, `updatePadding`, `updateLayout` and `updateOverflowInset` log a soft exception and skip that one update. All five are needed: a batch runs them in that order, so a view missing in one is missing in the next. The soft exception goes to logcat only, not to Crashlytics. `addViewAt` still throws the same message, on purpose: skipping an insert leaves the parent a child short, and the next sibling's insert then crashes.
+- **What it doesn't fix**: why the view is missing. A likely cause is a delete that is queued while the view is touched and then hits the same tag after it was created again. 0.81.4 has that bug; Expensify's fix is [Expensify/App#106278](https://github.com/Expensify/App/pull/106278).
+- **Upstream PR/issue**: [facebook/react-native#49077](https://github.com/facebook/react-native/issues/49077). React Native 0.86 guards `updateProps` and `updateLayout`; `main` guards all five.
+- **Cherry-picked from**: [Expensify/App#84303](https://github.com/Expensify/App/pull/84303) (`updateProps`) and their later 0.86 patch (`updateOverflowInset`), extended to the other three.
+- **Removable when**: the installed React Native release uses `getNullableViewState` in all five methods.
+
 ## `react-native-calendars`
 
 ### `react-native-calendars+1.1304.1.patch`
