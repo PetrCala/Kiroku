@@ -48,15 +48,18 @@ jobs:
         run: bun test --parallel --shard=${{ matrix.chunk }}/${{ strategy.job-total }}
 
   # A required check on master from when the suite ran in three parts. GitHub counts a skipped job
-  # as passed, so this only takes a runner to report that one of the two parts failed. Once the
+  # as passed, so this only takes a runner to report that one of the two parts failed or was
+  # cancelled (`always()`, so that it also reports in a run that was cancelled as a whole). Once the
   # ruleset no longer asks for the name, delete it.
   test-job-3:
     name: test (job 3)
     needs: test
-    if: ${{ failure() && github.event_name == 'pull_request' }}
+    if: ${{ always() && github.event_name == 'pull_request' && contains(fromJSON('["failure", "cancelled"]'), needs.test.result) }}
     runs-on: ubuntu-latest
     steps:
       - name: Report the failed part
+        env:
+          RESULT: ${{ needs.test.result }}
         run: |
-          echo "::error::A part of the unit tests failed. See test (job 1) and test (job 2)."
+          echo "::error::The unit tests ended with: $RESULT. See test (job 1) and test (job 2)."
           exit 1

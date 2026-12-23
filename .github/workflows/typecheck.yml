@@ -77,14 +77,23 @@ jobs:
       #     GITHUB_TOKEN: ${{ github.token }}
 
   # A required check on master goes by this name. GitHub counts a skipped job as passed, so this
-  # one needs a runner only to report a failure.
+  # one needs a runner only to report a failure. That includes a `typecheck` job that failed or was
+  # cancelled at any other step, because the compiler check may not have run then. `always()`, so
+  # that it also reports in a run that was cancelled as a whole.
   react-compiler-compliance:
     name: React Compiler Compliance
     needs: typecheck
-    if: ${{ !cancelled() && needs.typecheck.outputs.REACT_COMPILER == 'failure' }}
+    if: ${{ always() && github.event_name == 'pull_request' && (needs.typecheck.outputs.REACT_COMPILER == 'failure' || contains(fromJSON('["failure", "cancelled"]'), needs.typecheck.result)) }}
     runs-on: ubuntu-latest
     steps:
       - name: Report the failed check
+        env:
+          REACT_COMPILER: ${{ needs.typecheck.outputs.REACT_COMPILER }}
+          RESULT: ${{ needs.typecheck.result }}
         run: |
-          echo "::error::A component or hook doesn't compile with React Compiler. The step 'Check React Compiler compliance' of the typecheck job names it."
+          if [[ "$REACT_COMPILER" == failure ]]; then
+            echo "::error::A component or hook doesn't compile with React Compiler. The step 'Check React Compiler compliance' of the typecheck job names it."
+          else
+            echo "::error::The typecheck job, which also runs this check, ended with: $RESULT. See that job."
+          fi
           exit 1
