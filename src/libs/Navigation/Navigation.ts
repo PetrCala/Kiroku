@@ -17,6 +17,7 @@ import navigationRef from './navigationRef';
 import type {NavigationStateRoute, StateOrRoute} from './types';
 import getPreviousScreenNameFromState from './getPreviousScreenName';
 import getPopModalFlowTarget from './getPopModalFlowTarget';
+import getModalFlowBeneathFromState from './getModalFlowBeneath';
 
 let resolveNavigationIsReadyPromise: () => void;
 const navigationIsReadyPromise = new Promise<void>(resolve => {
@@ -174,6 +175,14 @@ function getPreviousScreenName(): string | undefined {
   return getPreviousScreenNameFromState(navigationRef.getRootState());
 }
 
+/**
+ * Returns the name of the flow {@link popModalFlow} would land on inside the
+ * open modal. See {@link getModalFlowBeneathFromState}.
+ */
+function getModalFlowBeneath(): string | undefined {
+  return getModalFlowBeneathFromState(navigationRef.getRootState());
+}
+
 /** Close everything over the tabs and select Home. */
 function resetToHome() {
   const rootState = navigationRef.getRootState();
@@ -249,6 +258,7 @@ function waitForProtectedRoutes(): Promise<void> {
 export default {
   dismissModal,
   getActiveRoute,
+  getModalFlowBeneath,
   getPreviousScreenName,
   goBack,
   isNavigationReady,

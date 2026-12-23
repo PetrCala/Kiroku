@@ -23,7 +23,7 @@ import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSession
 import useDrinkProfile from '@hooks/useDrinkProfile';
 import type {StackScreenProps} from '@react-navigation/stack';
 import CONST from '@src/CONST';
-import type SCREENS from '@src/SCREENS';
+import SCREENS from '@src/SCREENS';
 import Text from '@components/Text';
 import type {DrinkingSessionNavigatorParamList} from '@libs/Navigation/types';
 import type {Route} from '@src/ROUTES';
@@ -180,14 +180,28 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
   // the header arrow, Android back, the iOS swipe and browser back.
   useEffect(() => () => TipJarPromptActions.armMoment(), []);
 
-  const onBackPress = () => {
+  const closeModal = () => {
     // The summary is the flow's leaf: every route into it opens the
     // DrinkingSession modal over its origin (Home, or the day overview), and
     // ending a live session replaces the live screen rather than stacking on
     // it. So leaving is always "close the modal" and the origin is already
     // underneath -- dismissModal instead of navigate(HOME), which would animate
-    // twice.
+    // twice. The one origin inside the modal is handled in `onBackPress`.
     Navigation.dismissModal();
+  };
+
+  /** The header arrow and Confirm. */
+  const onBackPress = () => {
+    // The notification list is a modal itself and opens the summary inside it,
+    // so closing the modal would close the list as well.
+    if (
+      Navigation.getModalFlowBeneath() ===
+      SCREENS.RIGHT_MODAL.NOTIFICATION_CENTER
+    ) {
+      Navigation.popModalFlow();
+      return;
+    }
+    closeModal();
   };
 
   const onEditSessionPress = () => {
@@ -565,7 +579,7 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
         isVisible={isMenuVisible}
         onClose={() => setIsMenuVisible(false)}
         isOnSessionPage
-        onBeforeDelete={onBackPress}
+        onBeforeDelete={closeModal}
       />
     </ScreenWrapper>
   );

@@ -210,6 +210,7 @@ const inProfile = (...screens: string[]) =>
   `${SCREENS.RIGHT_MODAL.PROFILE}[${screens.join(', ')}]`;
 const inSession = (...screens: string[]) =>
   `${SCREENS.RIGHT_MODAL.DRINKING_SESSION}[${screens.join(', ')}]`;
+const NOTIFICATIONS = `${SCREENS.RIGHT_MODAL.NOTIFICATION_CENTER}[${SCREENS.NOTIFICATION_CENTER.ROOT}]`;
 const modal = (...flows: string[]) => `${MODAL}[${flows.join(', ')}]`;
 
 beforeEach(() => {
@@ -245,6 +246,7 @@ const LINKS: Array<[path: string, expected: string[]]> = [
     `profile/${FRIEND}`,
     [HOME, modal(inProfile(`${SCREENS.PROFILE.ROOT}:${FRIEND}`))],
   ],
+  ['notifications', [HOME, modal(NOTIFICATIONS)]],
   [
     `drinking-session/${SESSION}/live`,
     [HOME, modal(inSession(`${SCREENS.DRINKING_SESSION.LIVE}:${SESSION}`))],
@@ -698,6 +700,25 @@ describe('closing modals', () => {
     ]);
     await go(() => Navigation.popModalFlow());
     expect(shown()).toEqual([HOME]);
+  });
+
+  it('popModalFlow returns from a summary to the notification list', async () => {
+    await open();
+    await navigate(ROUTES.NOTIFICATION_CENTER);
+    expect(Navigation.getModalFlowBeneath()).toBeUndefined();
+    await navigate(ROUTES.DRINKING_SESSION_SUMMARY.getRoute(SESSION));
+    expect(shown()).toEqual([
+      HOME,
+      modal(
+        NOTIFICATIONS,
+        inSession(`${SCREENS.DRINKING_SESSION.SUMMARY}:${SESSION}`),
+      ),
+    ]);
+    expect(Navigation.getModalFlowBeneath()).toBe(
+      SCREENS.RIGHT_MODAL.NOTIFICATION_CENTER,
+    );
+    await go(() => Navigation.popModalFlow());
+    expect(shown()).toEqual([HOME, modal(NOTIFICATIONS)]);
   });
 
   it('resetToHome closes everything over Home', async () => {
