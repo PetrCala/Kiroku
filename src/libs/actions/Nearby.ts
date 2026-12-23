@@ -233,7 +233,7 @@ async function clearOnServer(): Promise<void> {
       {deviceId},
     );
   } catch {
-    // The server drops the square by itself after half an hour.
+    // A square matches nobody after half an hour, and goes by itself later.
   }
 }
 
