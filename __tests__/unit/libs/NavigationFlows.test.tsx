@@ -1,0 +1,591 @@
+/* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys are dictated by the mocked modules */
+
+/**
+ * What the app shows after a deep link, a `navigate`, a `goBack` or a
+ * dismissed modal.
+ *
+ * Runs the real `Navigation` helpers, linking config and React Navigation
+ * container. The navigators are built from the linking config with empty
+ * screens, nested the way AuthScreens nests them.
+ */
+import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
+import type * as ReactNavigation from '@react-navigation/native';
+import {NavigationContainer} from '@react-navigation/native';
+import {createStackNavigator} from '@react-navigation/stack';
+import {act, render} from '@testing-library/react-native';
+import React from 'react';
+import type {ComponentType} from 'react';
+import {Linking} from 'react-native';
+import createCustomStackNavigator from '@libs/Navigation/AppNavigator/createCustomStackNavigator';
+import linkingConfig from '@libs/Navigation/linkingConfig';
+import config from '@libs/Navigation/linkingConfig/config';
+import Navigation, {navigationRef} from '@libs/Navigation/Navigation';
+import CONST from '@src/CONST';
+import NAVIGATORS from '@src/NAVIGATORS';
+import type {Route} from '@src/ROUTES';
+import ROUTES from '@src/ROUTES';
+import SCREENS from '@src/SCREENS';
+
+// `@react-navigation/elements` names an export the installed version lacks.
+// Metro and webpack leave it undefined; Bun refuses to link the import.
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual<typeof ReactNavigation>('@react-navigation/native'),
+  NavigationProvider: undefined,
+}));
+
+// The stack's cards drop their animation listeners when they unmount, which
+// needs a subscription the shared mock doesn't return.
+jest.mock('react-native/Libraries/EventEmitter/NativeEventEmitter', () => ({
+  __esModule: true,
+  default: class {
+    addListener = () => ({remove: () => {}});
+  },
+}));
+
+jest.mock('@libs/Log', () => ({
+  __esModule: true,
+  default: {hmmm: jest.fn(), info: jest.fn(), warn: jest.fn()},
+}));
+
+type ScreenMap = Record<string, unknown>;
+
+const NAVIGATOR_NAMES = Object.values(NAVIGATORS) as string[];
+const TABS = NAVIGATORS.BOTTOM_TAB_NAVIGATOR;
+const MODAL = NAVIGATORS.RIGHT_MODAL_NAVIGATOR;
+
+const NO_HEADER = {headerShown: false};
+
+const FRIEND = 'friend-1';
+const DAY = '2024-01-15';
+const SESSION = 'session-1';
+
+/** The screens the linking config lists under a navigator. */
+function screensOf(entry: unknown): ScreenMap {
+  return (entry as {screens?: ScreenMap}).screens ?? {};
+}
+
+function EmptyScreen() {
+  return null;
+}
+
+/** A stack of what the config lists, with a stack inside for a nested list. */
+function createStackOf(screens: ScreenMap): ComponentType {
+  const Stack = createStackNavigator();
+  const entries = Object.entries(screens).map(
+    ([name, entry]) =>
+      [
+        name,
+        Object.keys(screensOf(entry)).length > 0
+          ? createStackOf(screensOf(entry))
+          : EmptyScreen,
+      ] as const,
+  );
+  function TestStack() {
+    return (
+      <Stack.Navigator screenOptions={NO_HEADER}>
+        {entries.map(([name, component]) => (
+          <Stack.Screen key={name} name={name} component={component} />
+        ))}
+      </Stack.Navigator>
+    );
+  }
+  return TestStack;
+}
+
+function createTabs(screens: ScreenMap): ComponentType {
+  const Tab = createBottomTabNavigator();
+  function TestTabs() {
+    return (
+      <Tab.Navigator
+        initialRouteName={SCREENS.HOME}
+        screenOptions={NO_HEADER}
+        tabBar={() => null}>
+        {Object.keys(screens).map(name => (
+          <Tab.Screen key={name} name={name} component={EmptyScreen} />
+        ))}
+      </Tab.Navigator>
+    );
+  }
+  return TestTabs;
+}
+
+// The public screens have no place in the signed-in stack.
+const PUBLIC_SCREENS: string[] = [
+  SCREENS.INITIAL,
+  SCREENS.AUTH,
+  SCREENS.FORGOT_PASSWORD,
+  SCREENS.FORCE_UPDATE,
+];
+const UNMOUNTED_NAVIGATORS: string[] = [NAVIGATORS.LEFT_MODAL_NAVIGATOR];
+
+const ROOT_SCREENS = Object.entries((config?.screens ?? {}) as ScreenMap)
+  .filter(
+    ([name]) =>
+      !PUBLIC_SCREENS.includes(name) && !UNMOUNTED_NAVIGATORS.includes(name),
+  )
+  // The tabs come first in AuthScreens, which makes them the initial route.
+  .sort(([a], [b]) => Number(b === TABS) - Number(a === TABS))
+  .map(([name, entry]) => {
+    if (name === TABS) {
+      return [name, createTabs(screensOf(entry))] as const;
+    }
+    return [
+      name,
+      NAVIGATOR_NAMES.includes(name)
+        ? createStackOf(screensOf(entry))
+        : EmptyScreen,
+    ] as const;
+  });
+
+// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+const RootStack = createCustomStackNavigator();
+
+const mockUnhandledAction = jest.fn();
+let sendUrl: (url: string) => void = () => {};
+
+/** Opens the app from a link, or from its icon when there is no path. */
+async function open(path?: string) {
+  render(
+    <NavigationContainer
+      ref={navigationRef}
+      onUnhandledAction={mockUnhandledAction}
+      linking={{
+        ...linkingConfig,
+        getInitialURL: () =>
+          path === undefined ? null : `${CONST.DEEPLINK_BASE_URL}${path}`,
+      }}>
+      <RootStack.Navigator screenOptions={NO_HEADER}>
+        {ROOT_SCREENS.map(([name, component]) => (
+          <RootStack.Screen key={name} name={name} component={component} />
+        ))}
+      </RootStack.Navigator>
+    </NavigationContainer>,
+  );
+  await act(async () => {});
+}
+
+/** Runs a navigation call and lets the navigators it opens mount. */
+async function go(...calls: Array<() => void>) {
+  for (const call of calls) {
+    // eslint-disable-next-line no-await-in-loop
+    await act(async () => call());
+  }
+}
+
+const navigate = (route: Route) => go(() => Navigation.navigate(route));
+
+type StateLike =
+  | ReactNavigation.NavigationState
+  | ReactNavigation.PartialState<ReactNavigation.NavigationState>;
+type RouteLike = StateLike['routes'][number];
+
+function describeRoute(route: RouteLike): string {
+  const {name, state} = route;
+  if (state?.type === 'tab') {
+    return `${name}(${describeRoute(state.routes[state.index ?? 0])})`;
+  }
+  if (state) {
+    return `${name}[${state.routes.map(describeRoute).join(', ')}]`;
+  }
+  const params = Object.values(route.params ?? {});
+  return params.length > 0 ? `${name}:${params.join(':')}` : name;
+}
+
+/**
+ * The root stack, bottom to top. `()` holds the selected tab, `[]` a nested
+ * stack, `:` the params of a screen.
+ */
+function shown(): string[] {
+  const state = navigationRef.getRootState();
+  expect(state.index).toBe(state.routes.length - 1);
+  return state.routes.map(describeRoute);
+}
+
+const HOME = `${TABS}(${SCREENS.HOME})`;
+const FRIENDS = `${TABS}(${SCREENS.SOCIAL.ROOT})`;
+const STATISTICS = `${TABS}(${SCREENS.STATISTICS.ROOT})`;
+const SETTINGS = `${TABS}(${SCREENS.SETTINGS.ROOT})`;
+const DAY_OVERVIEW = `${NAVIGATORS.DAY_OVERVIEW_NAVIGATOR}[${SCREENS.DAY_OVERVIEW.ROOT}:${FRIEND}:${DAY}]`;
+const JOIN = `${SCREENS.SHARED_SESSION_JOIN}:K7QX2M`;
+
+const inSettings = (...screens: string[]) =>
+  `${SCREENS.RIGHT_MODAL.SETTINGS}[${screens.join(', ')}]`;
+const inProfile = (...screens: string[]) =>
+  `${SCREENS.RIGHT_MODAL.PROFILE}[${screens.join(', ')}]`;
+const inSession = (...screens: string[]) =>
+  `${SCREENS.RIGHT_MODAL.DRINKING_SESSION}[${screens.join(', ')}]`;
+const modal = (...flows: string[]) => `${MODAL}[${flows.join(', ')}]`;
+
+beforeEach(() => {
+  mockUnhandledAction.mockClear();
+  jest.spyOn(Linking, 'addEventListener').mockImplementation(((
+    type: string,
+    listener: (event: unknown) => void,
+  ) => {
+    sendUrl = url => listener({url});
+    return {remove: () => {}};
+  }) as typeof Linking.addEventListener);
+});
+
+afterEach(() => {
+  // An action no navigator took is a console error in development.
+  expect(mockUnhandledAction).not.toHaveBeenCalled();
+});
+
+const LINKS: Array<[path: string, expected: string[]]> = [
+  ['home', [HOME]],
+  ['social', [FRIENDS]],
+  [
+    'social?tab=friendRequests',
+    [`${TABS}(${SCREENS.SOCIAL.ROOT}:friendRequests)`],
+  ],
+  ['statistics', [STATISTICS]],
+  ['settings', [SETTINGS]],
+  [
+    'settings/account',
+    [HOME, modal(inSettings(SCREENS.SETTINGS.ACCOUNT.ROOT))],
+  ],
+  [
+    `profile/${FRIEND}`,
+    [HOME, modal(inProfile(`${SCREENS.PROFILE.ROOT}:${FRIEND}`))],
+  ],
+  [
+    `drinking-session/${SESSION}/live`,
+    [HOME, modal(inSession(`${SCREENS.DRINKING_SESSION.LIVE}:${SESSION}`))],
+  ],
+  ['s/K7QX2M', [HOME, JOIN]],
+  ['add/abcd234567', [HOME, `${SCREENS.ADD_FRIEND}:abcd234567`]],
+  ['join', [HOME, SCREENS.SHARED_SESSION_JOIN_CODE]],
+  [
+    `session-invite/${SESSION}`,
+    [HOME, `${SCREENS.SHARED_SESSION_INVITE_ACCEPT}:${SESSION}`],
+  ],
+  [`day-overview/${FRIEND}/${DAY}`, [HOME, DAY_OVERVIEW]],
+  [
+    `sessions-calendar/${FRIEND}?monthYear=2024-01`,
+    [
+      HOME,
+      `${NAVIGATORS.SESSIONS_CALENDAR_NAVIGATOR}[${SCREENS.SESSIONS_CALENDAR.FULLSCREEN}:${FRIEND}:2024-01]`,
+    ],
+  ],
+  [
+    'onboarding/terms',
+    [
+      HOME,
+      `${NAVIGATORS.ONBOARDING_MODAL_NAVIGATOR}[${SCREENS.ONBOARDING.TERMS}]`,
+    ],
+  ],
+  [
+    'onboarding/display-name',
+    [
+      HOME,
+      `${NAVIGATORS.ONBOARDING_MODAL_NAVIGATOR}[${SCREENS.ONBOARDING.TERMS}, ${SCREENS.ONBOARDING.DISPLAY_NAME}]`,
+    ],
+  ],
+  ['no/such/page', [HOME, SCREENS.NOT_FOUND]],
+];
+
+describe('opening the app', () => {
+  it('shows Home when there is no link', async () => {
+    await open();
+    expect(shown()).toEqual([HOME]);
+  });
+
+  it('shows Home for the bare address', async () => {
+    await open('');
+    expect(shown()).toEqual([HOME]);
+  });
+
+  it.each(LINKS)('from /%s', async (path, expected) => {
+    await open(path);
+    expect(shown()).toEqual(expected);
+    expect(Navigation.getActiveRoute()).toBe(path);
+  });
+
+  it.each(LINKS)(
+    'goes to /%s with navigate as well',
+    async (path, expected) => {
+      await open();
+      await navigate(path as Route);
+      expect(shown()).toEqual(expected);
+    },
+  );
+});
+
+describe('a link tapped while the app is open', () => {
+  it('opens a modal over the tab the user is on', async () => {
+    await open('social');
+    await go(() => sendUrl(`${CONST.DEEPLINK_BASE_URL}profile/${FRIEND}`));
+    expect(shown()).toEqual([
+      FRIENDS,
+      modal(inProfile(`${SCREENS.PROFILE.ROOT}:${FRIEND}`)),
+    ]);
+  });
+
+  it('opens a root screen over the tab the user is on', async () => {
+    await open('social');
+    await go(() => sendUrl('https://app.kiroku.cz/s/K7QX2M'));
+    expect(shown()).toEqual([FRIENDS, JOIN]);
+  });
+});
+
+describe('navigate to a tab', () => {
+  it('switches from another tab', async () => {
+    await open();
+    await navigate(ROUTES.STATISTICS);
+    expect(shown()).toEqual([STATISTICS]);
+    await navigate(ROUTES.HOME);
+    expect(shown()).toEqual([HOME]);
+  });
+
+  it('keeps the tab when it is the current one', async () => {
+    await open('statistics');
+    await navigate(ROUTES.STATISTICS);
+    expect(shown()).toEqual([STATISTICS]);
+  });
+
+  it('closes the right modal', async () => {
+    await open(`profile/${FRIEND}`);
+    await navigate(ROUTES.STATISTICS);
+    expect(shown()).toEqual([STATISTICS]);
+  });
+
+  it('closes a root screen, also one the app was opened on', async () => {
+    await open('add/abcd234567');
+    await navigate(ROUTES.SOCIAL_TAB.getRoute('friendList'));
+    expect(shown()).toEqual([`${TABS}(${SCREENS.SOCIAL.ROOT}:friendList)`]);
+  });
+
+  it('closes everything on top when several screens are', async () => {
+    await open('social');
+    await navigate(ROUTES.DAY_OVERVIEW.getRoute(FRIEND, DAY));
+    await navigate(ROUTES.DRINKING_SESSION_SUMMARY.getRoute(SESSION));
+    await navigate(ROUTES.SOCIAL);
+    expect(shown()).toEqual([FRIENDS]);
+  });
+
+  it('can be followed by a modal right away', async () => {
+    await open('add/abcd234567');
+    await go(() => {
+      Navigation.navigate(ROUTES.SOCIAL_TAB.getRoute('friendList'));
+      Navigation.navigate(ROUTES.PROFILE.getRoute(FRIEND));
+    });
+    expect(shown()).toEqual([
+      `${TABS}(${SCREENS.SOCIAL.ROOT}:friendList)`,
+      modal(inProfile(`${SCREENS.PROFILE.ROOT}:${FRIEND}`)),
+    ]);
+  });
+});
+
+describe('navigate within the right modal', () => {
+  it('pushes a screen of the same flow', async () => {
+    await open('settings');
+    await navigate(ROUTES.SETTINGS_ACCOUNT);
+    await navigate(ROUTES.SETTINGS_TIMEZONE);
+    expect(shown()).toEqual([
+      SETTINGS,
+      modal(
+        inSettings(
+          SCREENS.SETTINGS.ACCOUNT.ROOT,
+          SCREENS.SETTINGS.ACCOUNT.TIMEZONE,
+        ),
+      ),
+    ]);
+  });
+
+  it('puts another flow on top of the current one', async () => {
+    await open();
+    await navigate(ROUTES.DRINKING_SESSION_SUMMARY.getRoute(SESSION, FRIEND));
+    await navigate(ROUTES.PROFILE.getRoute(FRIEND));
+    expect(shown()).toEqual([
+      HOME,
+      modal(
+        inSession(`${SCREENS.DRINKING_SESSION.SUMMARY}:${SESSION}:${FRIEND}`),
+        inProfile(`${SCREENS.PROFILE.ROOT}:${FRIEND}`),
+      ),
+    ]);
+  });
+
+  it('stays when the screen is already open', async () => {
+    await open(`profile/${FRIEND}`);
+    await navigate(ROUTES.PROFILE.getRoute(FRIEND));
+    expect(shown()).toEqual([
+      HOME,
+      modal(inProfile(`${SCREENS.PROFILE.ROOT}:${FRIEND}`)),
+    ]);
+  });
+
+  it('shows the other profile in place of the current one', async () => {
+    await open(`profile/${FRIEND}`);
+    await navigate(ROUTES.PROFILE.getRoute('friend-2'));
+    expect(shown()).toEqual([
+      HOME,
+      modal(inProfile(`${SCREENS.PROFILE.ROOT}:friend-2`)),
+    ]);
+  });
+
+  it('reopens a profile from the friends of another one', async () => {
+    await open(`profile/${FRIEND}`);
+    await navigate(ROUTES.PROFILE_FRIENDS_FRIENDS.getRoute(FRIEND));
+    await navigate(ROUTES.PROFILE.getRoute(FRIEND));
+    expect(shown()).toEqual([
+      HOME,
+      modal(
+        inProfile(
+          `${SCREENS.PROFILE.ROOT}:${FRIEND}`,
+          `${SCREENS.PROFILE.FRIENDS_FRIENDS}:${FRIEND}`,
+          `${SCREENS.PROFILE.ROOT}:${FRIEND}`,
+        ),
+      ),
+    ]);
+  });
+
+  it('replaces the live session with its summary for an UP navigation', async () => {
+    await open(`drinking-session/${SESSION}/live`);
+    await go(() =>
+      Navigation.navigate(
+        ROUTES.DRINKING_SESSION_SUMMARY.getRoute(SESSION),
+        CONST.NAVIGATION.TYPE.UP,
+      ),
+    );
+    expect(shown()).toEqual([
+      HOME,
+      modal(inSession(`${SCREENS.DRINKING_SESSION.SUMMARY}:${SESSION}`)),
+    ]);
+  });
+});
+
+describe('navigate from a root screen', () => {
+  it('opens the right modal over it', async () => {
+    await open(`day-overview/${FRIEND}/${DAY}`);
+    await navigate(ROUTES.DRINKING_SESSION_SUMMARY.getRoute(SESSION));
+    expect(shown()).toEqual([
+      HOME,
+      DAY_OVERVIEW,
+      modal(inSession(`${SCREENS.DRINKING_SESSION.SUMMARY}:${SESSION}`)),
+    ]);
+  });
+
+  it('opens a root screen over the right modal', async () => {
+    await open(`profile/${FRIEND}`);
+    await navigate(ROUTES.DAY_OVERVIEW.getRoute(FRIEND, DAY));
+    expect(shown()).toEqual([
+      HOME,
+      modal(inProfile(`${SCREENS.PROFILE.ROOT}:${FRIEND}`)),
+      DAY_OVERVIEW,
+    ]);
+  });
+});
+
+describe('goBack', () => {
+  it('goes to the fallback from the first screen of a modal', async () => {
+    await open('settings/timezone-select');
+    await go(() => Navigation.goBack(ROUTES.SETTINGS_TIMEZONE));
+    expect(shown()).toEqual([
+      HOME,
+      modal(inSettings(SCREENS.SETTINGS.ACCOUNT.TIMEZONE)),
+    ]);
+  });
+
+  it('closes the modal from its first screen without a fallback', async () => {
+    await open('settings/timezone-select');
+    await go(() => Navigation.goBack());
+    expect(shown()).toEqual([HOME]);
+  });
+
+  it('pops one screen, whatever the fallback, when there is one below', async () => {
+    await open('settings/account');
+    await navigate(ROUTES.SETTINGS_TIMEZONE_SELECT);
+    await go(() => Navigation.goBack(ROUTES.SETTINGS_TIMEZONE));
+    expect(shown()).toEqual([
+      HOME,
+      modal(inSettings(SCREENS.SETTINGS.ACCOUNT.ROOT)),
+    ]);
+  });
+
+  it('returns to the flow below instead of the fallback', async () => {
+    await open(`profile/${FRIEND}`);
+    await navigate(ROUTES.SETTINGS_TIMEZONE_SELECT);
+    await go(() => Navigation.goBack(ROUTES.SETTINGS_TIMEZONE));
+    expect(shown()).toEqual([
+      HOME,
+      modal(inProfile(`${SCREENS.PROFILE.ROOT}:${FRIEND}`)),
+    ]);
+  });
+
+  it('returns from a modal to the root screen below', async () => {
+    await open(`day-overview/${FRIEND}/${DAY}`);
+    await navigate(ROUTES.DRINKING_SESSION_SUMMARY.getRoute(SESSION));
+    await go(() => Navigation.goBack());
+    expect(shown()).toEqual([HOME, DAY_OVERVIEW]);
+  });
+
+  it.each(['s/K7QX2M', 'no/such/page', `session-invite/${SESSION}`])(
+    'returns Home from /%s, which passes Home as the fallback',
+    async path => {
+      await open(path);
+      await go(() => Navigation.goBack(ROUTES.HOME));
+      expect(shown()).toEqual([HOME]);
+    },
+  );
+
+  it('returns to the tab the root screen was opened from', async () => {
+    await open('social');
+    await navigate(ROUTES.SHARED_SESSION_JOIN.getRoute('K7QX2M'));
+    await go(() => Navigation.goBack(ROUTES.HOME));
+    expect(shown()).toEqual([FRIENDS]);
+  });
+
+  it('goes Home from another tab, and stays there', async () => {
+    await open('statistics');
+    await go(() => Navigation.goBack());
+    expect(shown()).toEqual([HOME]);
+    await go(() => Navigation.goBack());
+    expect(shown()).toEqual([HOME]);
+  });
+});
+
+describe('closing modals', () => {
+  it('dismissModal closes the whole right modal', async () => {
+    await open('social');
+    await navigate(ROUTES.PROFILE.getRoute(FRIEND));
+    await navigate(ROUTES.SETTINGS_ACCOUNT);
+    await navigate(ROUTES.SETTINGS_TIMEZONE);
+    await go(() => Navigation.dismissModal());
+    expect(shown()).toEqual([FRIENDS]);
+  });
+
+  it.each([
+    ['onboarding', 'onboarding/display-name'],
+    ['the not found screen', 'no/such/page'],
+  ])('dismissModal closes %s', async (_, path) => {
+    await open(path);
+    await go(() => Navigation.dismissModal());
+    expect(shown()).toEqual([HOME]);
+  });
+
+  it('dismissModal leaves a screen that is no modal', async () => {
+    await open('s/K7QX2M');
+    await go(() => Navigation.dismissModal());
+    expect(shown()).toEqual([HOME, JOIN]);
+  });
+
+  it('popModalFlow closes the top flow only', async () => {
+    await open(`profile/${FRIEND}`);
+    await navigate(ROUTES.DRINKING_SESSION_SUMMARY.getRoute(SESSION, FRIEND));
+    await go(() => Navigation.popModalFlow());
+    expect(shown()).toEqual([
+      HOME,
+      modal(inProfile(`${SCREENS.PROFILE.ROOT}:${FRIEND}`)),
+    ]);
+    await go(() => Navigation.popModalFlow());
+    expect(shown()).toEqual([HOME]);
+  });
+
+  it('resetToHome closes everything over Home', async () => {
+    await open('s/K7QX2M');
+    await navigate(ROUTES.PROFILE.getRoute(FRIEND));
+    await go(() => Navigation.resetToHome());
+    expect(shown()).toEqual([HOME]);
+  });
+});
