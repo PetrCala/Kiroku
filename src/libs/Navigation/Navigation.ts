@@ -2,11 +2,13 @@ import {
   CommonActions,
   getPathFromState,
   StackActions,
+  TabActions,
 } from '@react-navigation/native';
 import CONST from '@src/CONST';
 import NAVIGATORS from '@src/NAVIGATORS';
 import type {Route} from '@src/ROUTES';
 import ROUTES from '@src/ROUTES';
+import SCREENS from '@src/SCREENS';
 import Log from '@libs/Log';
 import originalDismissModal from './dismissModal';
 import linkingConfig from './linkingConfig';
@@ -193,9 +195,7 @@ function getPreviousScreenName(): string | undefined {
   return getPreviousScreenNameFromState(navigationRef.getRootState());
 }
 
-/**
- * Reset the navigation state to Home page
- */
+/** Close everything over the tabs and select Home. */
 function resetToHome() {
   const rootState = navigationRef.getRootState();
   const bottomTabKey = rootState.routes.find(
@@ -203,7 +203,10 @@ function resetToHome() {
       item.name === NAVIGATORS.BOTTOM_TAB_NAVIGATOR,
   )?.state?.key;
   if (bottomTabKey) {
-    navigationRef.dispatch({...StackActions.popToTop(), target: bottomTabKey});
+    navigationRef.dispatch({
+      ...TabActions.jumpTo(SCREENS.HOME),
+      target: bottomTabKey,
+    });
   }
   navigationRef.dispatch({...StackActions.popToTop(), target: rootState.key});
 }

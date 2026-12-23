@@ -637,4 +637,17 @@ describe('closing modals', () => {
     await go(() => Navigation.resetToHome());
     expect(shown()).toEqual([HOME]);
   });
+
+  it('resetToHome selects Home when another tab is below', async () => {
+    await open('social');
+    await navigate(ROUTES.DAY_OVERVIEW.getRoute(FRIEND, DAY));
+    await go(() => Navigation.resetToHome());
+    expect(shown()).toEqual([HOME]);
+  });
+
+  it('resetToHome selects Home from another tab with nothing over it', async () => {
+    await open('statistics');
+    await go(() => Navigation.resetToHome());
+    expect(shown()).toEqual([HOME]);
+  });
 });
