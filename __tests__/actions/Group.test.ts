@@ -144,6 +144,9 @@ describe('getGroupErrorKind', () => {
     [409, undefined, 'conflict'],
     [429, undefined, 'rate_limited'],
     [400, undefined, 'invalid'],
+    [400, {reason: 'name_language'}, 'profanity'],
+    [400, {reason: 'name_invalid'}, 'invalid'],
+    // From a server that doesn't send the reason yet.
     [400, {message: 'Name contains inappropriate language'}, 'profanity'],
     [500, undefined, 'unknown'],
   ])('reads %s with %j as %s', (status, data, kind) => {

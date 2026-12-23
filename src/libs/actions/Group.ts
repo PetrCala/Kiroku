@@ -94,8 +94,8 @@ function isConflictReason(
 }
 
 /**
- * What the server says about a name with bad language in it. It has no code for
- * it, only this wording, the same as for a display name.
+ * What the server says about a name with bad language in it, the same as for a
+ * display name. Only for an answer without a `reason`.
  */
 const PROFANITY_MESSAGE = /inappropriate language/i;
 
@@ -125,7 +125,13 @@ function getGroupErrorKind(error: unknown): GroupErrorKind {
     return isConflictReason(reason) ? reason : 'conflict';
   }
   if (Number(error.status) === CONST.HTTP_STATUS.BAD_REQUEST) {
-    const message = error.data?.message;
+    const {reason, message} = error.data ?? {};
+    if (reason === CONST.GROUP.NAME_REASON.LANGUAGE) {
+      return 'profanity';
+    }
+    if (reason === CONST.GROUP.NAME_REASON.INVALID) {
+      return 'invalid';
+    }
     return typeof message === 'string' && PROFANITY_MESSAGE.test(message)
       ? 'profanity'
       : 'invalid';

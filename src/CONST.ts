@@ -392,6 +392,11 @@ const CONST = {
       NOT_SHARING: 'not_sharing',
       SESSION_NOT_LIVE: 'session_not_live',
     },
+    // Why a name was refused with a 400, from the body's `reason`.
+    NAME_REASON: {
+      LANGUAGE: 'name_language',
+      INVALID: 'name_invalid',
+    },
     // The pictures to choose from, in the order the picker shows them. The
     // server stores the key only. Adding one is safe (an older app shows the
     // name's first letter for it), renaming or removing one isn't.
