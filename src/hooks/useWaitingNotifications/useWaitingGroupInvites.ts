@@ -16,7 +16,8 @@ const TYPE = CONST.NOTIFICATIONS.TYPE.GROUP_INVITE;
 function useWaitingGroupInvites(): WaitingNotification[] {
   const {translate} = useLocalize();
   const {invites} = useGroupList();
-  const [decliningID, setDecliningID] = useState<GroupID | null>(null);
+  // More than one can be on its way.
+  const [decliningIDs, setDecliningIDs] = useState<GroupID[]>([]);
   const [failedDecline, setFailedDecline] = useState<{
     groupID: GroupID;
     errors: Errors;
@@ -26,7 +27,7 @@ function useWaitingGroupInvites(): WaitingNotification[] {
   // until then.
   const decline = (groupID: GroupID) => {
     setFailedDecline(null);
-    setDecliningID(groupID);
+    setDecliningIDs(current => [...current, groupID]);
     respondToGroupInvite(groupID, false)
       .catch(() =>
         setFailedDecline({
@@ -36,7 +37,9 @@ function useWaitingGroupInvites(): WaitingNotification[] {
           ),
         }),
       )
-      .finally(() => setDecliningID(null));
+      .finally(() =>
+        setDecliningIDs(current => current.filter(id => id !== groupID)),
+      );
   };
 
   return invites.map(({groupID, name: groupName, invited_by: actorID}) => {
@@ -62,10 +65,9 @@ function useWaitingGroupInvites(): WaitingNotification[] {
         onPress: () => decline(groupID),
       },
       needsNetwork: true,
-      pendingAction:
-        decliningID === groupID
-          ? CONST.RED_BRICK_ROAD_PENDING_ACTION.DELETE
-          : undefined,
+      pendingAction: decliningIDs.includes(groupID)
+        ? CONST.RED_BRICK_ROAD_PENDING_ACTION.DELETE
+        : undefined,
       errors:
         failedDecline?.groupID === groupID ? failedDecline.errors : undefined,
       onDismissErrors: () => setFailedDecline(null),

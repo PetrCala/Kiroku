@@ -2,7 +2,11 @@ import * as API from '@libs/API';
 import {SIDE_EFFECT_REQUEST_COMMANDS} from '@libs/API/types';
 import generatePushID from '@libs/generatePushID';
 import {normalizeGroupName} from '@libs/GroupUtils';
-import {noteGroupEntered, withGroupCheck} from '@userActions/Group';
+import {
+  noteGroupEntered,
+  withGroupCheck,
+  withGroupExit,
+} from '@userActions/Group';
 import CONST from '@src/CONST';
 import type {
   GroupIconKey,
@@ -169,10 +173,13 @@ async function leaveGroup(
   groupID: GroupID,
   successorID?: UserID,
 ): Promise<void> {
-  // eslint-disable-next-line rulesdir/no-api-side-effects-method
-  await API.makeRequestWithSideEffects(
-    SIDE_EFFECT_REQUEST_COMMANDS.LEAVE_GROUP,
-    {groupID, ...(successorID ? {successor_id: successorID} : {})},
+  await withGroupExit(
+    groupID,
+    // eslint-disable-next-line rulesdir/no-api-side-effects-method
+    API.makeRequestWithSideEffects(SIDE_EFFECT_REQUEST_COMMANDS.LEAVE_GROUP, {
+      groupID,
+      ...(successorID ? {successor_id: successorID} : {}),
+    }),
   );
 }
 
