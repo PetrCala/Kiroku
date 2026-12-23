@@ -33,6 +33,7 @@ const SHARED_KEY = `${ONYXKEYS.COLLECTION.SHARED_SESSION}${SESSION_ID}`;
 let mockOnyx: Record<string, unknown> = {};
 let mockIsOffline = false;
 let mockIsEnabled = true;
+let mockIsNearbyEnabled = false;
 
 jest.mock('react-native-onyx', () => {
   const actual =
@@ -55,6 +56,10 @@ jest.mock('@hooks/useNetwork', () => ({
 jest.mock('@hooks/useSharedSessionsEnabled', () => ({
   __esModule: true,
   default: () => mockIsEnabled,
+}));
+jest.mock('@hooks/useNearbyFriendsEnabled', () => ({
+  __esModule: true,
+  default: () => mockIsNearbyEnabled,
 }));
 jest.mock('@context/global/FirebaseContext', () => ({
   useFirebase: () => ({auth: {currentUser: {uid: 'uid-host'}}}),
@@ -189,6 +194,17 @@ jest.mock('@components/Button', () => {
     ),
   };
 });
+jest.mock('@components/MenuItem', () => {
+  const {Text} = require('react-native') as {
+    Text: React.ComponentType<Record<string, unknown>>;
+  };
+  return {
+    __esModule: true,
+    default: ({title, onPress}: {title: string; onPress: () => void}) => (
+      <Text onPress={onPress}>{title}</Text>
+    ),
+  };
+});
 jest.mock('@components/Pressable', () => {
   const {Text} = require('react-native') as {
     Text: React.ComponentType<Record<string, unknown>>;
@@ -289,6 +305,7 @@ beforeEach(() => {
   };
   mockIsOffline = false;
   mockIsEnabled = true;
+  mockIsNearbyEnabled = false;
   mockStored = undefined;
   mockCurrent = undefined;
   mockFetch.mockResolvedValue('ABC234');
@@ -582,6 +599,19 @@ describe('SessionInviteScreen', () => {
       expect(screen.queryByTestId('session-invite-leave')).toBeNull();
       expect(mockFetch).toHaveBeenCalledWith(SESSION_ID, undefined);
     });
+  });
+
+  it('leads to nearby friends, where that is on', async () => {
+    await renderScreen();
+    expect(screen.queryByText('nearbyFriends.title')).toBeNull();
+    screen.unmount();
+
+    mockIsNearbyEnabled = true;
+    await renderScreen();
+    fireEvent.press(screen.getByText('nearbyFriends.title'));
+    expect(Navigation.navigate).toHaveBeenCalledWith(
+      ROUTES.SETTINGS_PRIVACY_NEARBY_FRIENDS,
+    );
   });
 
   it('is not there with shared sessions off', async () => {

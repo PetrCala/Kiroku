@@ -1,0 +1,89 @@
+import React, {useState} from 'react';
+import {useOnyx} from 'react-native-onyx';
+import HomeRequestCard from '@components/HomeRequestCard';
+import type {HomeRequest} from '@components/HomeRequestCard';
+import useLocalize from '@hooks/useLocalize';
+import useMissingProfiles from '@hooks/useMissingProfiles';
+import {useWaitingNearbyMatches} from '@hooks/useNearbyMatches';
+import useNetwork from '@hooks/useNetwork';
+import {
+  getNearbyAcceptText,
+  getNearbyLine,
+  getNearbyTitle,
+} from '@libs/Nearby/texts';
+import Navigation from '@libs/Navigation/Navigation';
+import {isSharedSession} from '@libs/SharedSessionUtils';
+import * as Nearby from '@userActions/Nearby';
+import ONYXKEYS from '@src/ONYXKEYS';
+import ROUTES from '@src/ROUTES';
+import type {UserID} from '@src/types/onyx/OnyxCommon';
+
+/**
+ * Friends who might be nearby, on Home below the session invites and looking
+ * like them (docs/nearby-join.md, 3.3). Join opens the friend's screen, where
+ * the real buttons are; "Not now" puts the match away and nobody hears of it.
+ */
+function NearbyCard() {
+  const {translate} = useLocalize();
+  const {isOffline} = useNetwork();
+  const waiting = useWaitingNearbyMatches();
+  const [session] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
+  const [failedFriendID, setFailedFriendID] = useState<UserID>();
+
+  useMissingProfiles(
+    waiting
+      .filter(({displayName}) => !displayName)
+      .map(({friendID}) => friendID),
+  );
+
+  const dismiss = (friendID: UserID) => {
+    setFailedFriendID(undefined);
+    Nearby.dismissNearbyMatch(friendID).catch(() =>
+      setFailedFriendID(friendID),
+    );
+  };
+
+  const requests = waiting.map((nearby): HomeRequest => {
+    const {friendID, match, displayName, photoUrl} = nearby;
+    const title = getNearbyTitle(match, displayName, translate);
+    const line = getNearbyLine(match, isSharedSession(session), translate);
+    const acceptText = getNearbyAcceptText(match, translate);
+    return {
+      id: friendID,
+      userID: friendID,
+      name: displayName ?? translate('nearbyFriends.match.someone'),
+      photoUrl,
+      title,
+      line,
+      accessibilityLabel: `${title}. ${line}`,
+      acceptText,
+      acceptAccessibilityLabel: `${acceptText}: ${title}`,
+      declineAccessibilityLabel: `${translate('nearbyFriends.match.notNow')}: ${title}`,
+      onAccept: () =>
+        Navigation.navigate(ROUTES.NEARBY_MATCH.getRoute(friendID)),
+      onDecline: () => dismiss(friendID),
+    };
+  });
+  const hasFailed = waiting.some(({friendID}) => friendID === failedFriendID);
+
+  return (
+    <HomeRequestCard
+      requests={requests}
+      countText={translate('nearbyFriends.match.count', {
+        count: requests.length,
+      })}
+      showLabel={translate('nearbyFriends.match.showAll')}
+      hideLabel={translate('nearbyFriends.match.hideAll')}
+      isOffline={isOffline}
+      errorText={
+        hasFailed ? translate('nearbyFriends.match.dismissFailed') : undefined
+      }
+      testID="nearby-card"
+      rowTestID="nearby-match"
+    />
+  );
+}
+
+NearbyCard.displayName = 'NearbyCard';
+
+export default NearbyCard;

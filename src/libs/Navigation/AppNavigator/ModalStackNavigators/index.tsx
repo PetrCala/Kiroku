@@ -196,6 +196,9 @@ const SettingsModalStackNavigator =
     [SCREENS.SETTINGS.PRIVACY.BLOCKED_USERS]: () =>
       require<ReactComponentModule>('@screens/Settings/Privacy/BlockedUsersScreen')
         .default,
+    [SCREENS.SETTINGS.PRIVACY.NEARBY_FRIENDS]: () =>
+      require<ReactComponentModule>('@screens/Settings/Privacy/NearbyFriendsScreen')
+        .default,
     [SCREENS.SETTINGS.ADMIN.ROOT]: () =>
       require<ReactComponentModule>('@screens/Settings/Admin/AdminScreen')
         .default,

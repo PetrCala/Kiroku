@@ -19,6 +19,7 @@ const SCREENS = {
   SHARED_SESSION_JOIN: 'SharedSessionJoin',
   SHARED_SESSION_JOIN_CODE: 'SharedSessionJoinCode',
   SHARED_SESSION_INVITE_ACCEPT: 'SharedSessionInviteAccept',
+  NEARBY_MATCH: 'NearbyMatch',
   // Groups (docs/groups.md): one screen for a group's link, in both root
   // stacks, and for an invite to it, signed in only.
   GROUP_JOIN: 'GroupJoin',
@@ -91,6 +92,7 @@ const SCREENS = {
     PRIVACY: {
       ROOT: 'Settings_Privacy',
       BLOCKED_USERS: 'Settings_Privacy_BlockedUsers',
+      NEARBY_FRIENDS: 'Settings_Privacy_NearbyFriends',
     },
 
     ADMIN: {

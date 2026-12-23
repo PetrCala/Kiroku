@@ -96,6 +96,10 @@ jest.mock('@userActions/Friends', () => ({
   deleteFriendRequest: jest.fn(),
   clearFriendActionError: jest.fn(),
 }));
+jest.mock('@userActions/Nearby', () => ({
+  __esModule: true,
+  dismissNearbyMatch: jest.fn(),
+}));
 jest.mock('@userActions/GroupMembership', () => ({
   __esModule: true,
   respondToGroupInvite: jest.fn(() => Promise.resolve()),

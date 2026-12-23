@@ -699,6 +699,11 @@ export default {
       permissionBlocked:
         'Nepodařilo se zjistit vaši polohu. Povolte v prohlížeči tomuto webu přístup k poloze a zkuste to znovu.',
     },
+    nearbyFriends: {
+      description: 'Zjistěte, když je někdo z přátel možná poblízku.',
+      on: 'Zapnuto',
+      off: 'Vypnuto',
+    },
     clearLocationHistory: {
       label: 'Vymazat historii polohy',
       description:
@@ -748,6 +753,11 @@ export default {
     sessionInvites: {
       label: 'Pozvánky do relací',
       description: 'Když vás přítel pozve do relace.',
+    },
+    friendNearby: {
+      label: 'Přátelé poblíž',
+      description:
+        'Když je někdo z přátel možná poblízku a oběma vám běží relace. Neříká kdo.',
     },
     groupInvites: {
       label: `Pozvánky do ${GROUP_NOUN.genitive}`,
@@ -1614,6 +1624,103 @@ export default {
       showInvites: 'Zobrazit pozvánky',
       hideInvites: 'Skrýt pozvánky',
       declineFailed: 'Pozvánku se nepodařilo odmítnout. Zkuste to znovu.',
+    },
+  },
+  // Nearby friends (docs/nearby-join.md). Never says that anybody is drinking,
+  // and never where anybody is. Names stay in the nominative.
+  nearbyFriends: {
+    title: 'Přátelé poblíž',
+    settings: {
+      intro:
+        'Když vám i někomu z přátel běží relace ve stejné části města, Kiroku to řekne vám oběma. Pak může kdokoli z vás spustit společnou relaci.',
+      switchDescription: 'Používá vaši polohu, a to jen na tomto zařízení.',
+      onOtherDevice:
+        'Zapnuto na jiném zařízení. Když funkci zapnete tady, přesune se sem.',
+      permissionOff:
+        'Kiroku nemá přístup k vaší poloze, takže vás nemůže s nikým spojit.',
+      preciseOff:
+        'Kiroku zná jen vaši přibližnou polohu, takže vás nemůže s nikým spojit. Zapněte přesnou polohu v nastavení.',
+      openSettings: 'Otevřít nastavení',
+      allowInBrowser:
+        'Kiroku nemá přístup k vaší poloze. Povolte ho tomuto webu v prohlížeči a zkuste to znovu.',
+      friends: 'Přátelé',
+      friendsDescription:
+        'Vyberte, s kým vás může Kiroku spojit. Druhá strana si musí vybrat i vás. Nedozví se to.',
+      friendsOff:
+        'Zapněte přátele poblíž a vyberte, s kým vás může Kiroku spojit.',
+      noFriends: 'Až si přidáte přátele, objeví se tady.',
+      turnOnForAll: 'Zapnout u všech',
+      friendSwitchA11y: ({displayName}: InviteDisplayNameParams) =>
+        `Přátelé poblíž: ${displayName}`,
+      howItWorks: 'Jak to funguje',
+      howItWorksRunning:
+        'Funguje to, jen když vám běží relace a máte otevřené Kiroku.',
+      howItWorksBoth: 'Musíte se vybrat navzájem.',
+      howItWorksSquare:
+        'Telefon odesílá čtverec mapy široký asi 800\u00A0m, nikdy přesné místo.',
+      howItWorksDeleted: 'Čtverec se smaže, jakmile vaše relace skončí.',
+      howItWorksSilent:
+        'Přátelé nikdy nevidí, kde jste, a nedozví se, že jste funkci vypnuli.',
+      saveFailed: 'Změnu se nepodařilo uložit. Zkuste to znovu.',
+    },
+    homeLine: {
+      status: ({count}: EntryCountParams) =>
+        `Přátelé poblíž: zapnuto · ${count} ${pluralizeCzech('přítel', 'přátelé', 'přátel', count)}`,
+      turnOff: 'Vypnout',
+      turnOffA11y: 'Vypnout přátele poblíž',
+    },
+    match: {
+      title: ({displayName}: InviteDisplayNameParams) =>
+        `${displayName} je možná poblízku`,
+      titleGeneric: 'Někdo z přátel je možná poblízku',
+      askedTitle: ({displayName}: InviteDisplayNameParams) =>
+        `${displayName} se chce připojit`,
+      askedTitleGeneric: 'Někdo z přátel se chce připojit',
+      count: ({count}: EntryCountParams) =>
+        `${count} ${pluralizeCzech('přítel je možná', 'přátelé jsou možná', 'přátel je možná', count)} poblízku`,
+      startShared: 'Spojit relace?',
+      inviteToShared: 'Poslat pozvánku?',
+      askToJoin: 'Připojit se k relaci?',
+      letIn: 'Pustit dál?',
+      ended: 'Relace už skončila',
+      someone: 'Někdo z přátel',
+      join: 'Připojit se',
+      open: 'Otevřít',
+      notNow: 'Teď ne',
+      showAll: 'Zobrazit přátele',
+      hideAll: 'Skrýt přátele',
+      dismissFailed: 'Nepodařilo se to skrýt. Zkuste to znovu.',
+      listText: 'Je možná poblízku',
+      listTextAsked: 'Chce se připojit k vaší relaci',
+    },
+    screen: {
+      invite: () => 'Pozvat',
+      inviteGeneric: 'Pozvat',
+      ask: 'Požádat o připojení',
+      letIn: () => 'Pustit dál',
+      letInGeneric: 'Pustit dál',
+      stopMatching: () => 'Přestat upozorňovat',
+      stopMatchingGeneric: 'Přestat upozorňovat',
+      done: 'Hotovo',
+      inviteBody:
+        'Oběma vám běží relace. Když druhá strana pozvánku přijme, budete v jedné relaci a uvidíte navzájem své drinky.',
+      askBody:
+        'Druhá strana už je ve společné relaci. Když vás pustí dál, přijde vám pozvánka. Ve společné relaci vidí všichni navzájem své drinky.',
+      letInBody:
+        'Odešleme pozvánku do vaší relace. Po připojení uvidíte navzájem své drinky.',
+      endedBody: 'Relace už skončila, takže se není k čemu připojit.',
+      sent: 'Pozvánka odeslána. Jakmile ji druhá strana přijme, budete v jedné relaci.',
+      asked:
+        'Žádost odeslána. Když vás druhá strana pustí dál, přijde vám pozvánka.',
+      goneTitle: 'Tohle oznámení už tu není',
+      gone: 'Tato oznámení zmizí po hodině nebo po skončení vaší relace.',
+      cannotInvite: 'Do vaší relace teď nelze pozvat.',
+      failed: 'Nepovedlo se to. Zkuste to znovu.',
+    },
+    menu: {
+      turnOn: 'Upozornit, když je poblízku',
+      turnOff: 'Neupozorňovat, když je poblízku',
+      failed: 'Upozornění se nepodařilo zapnout. Zkuste to znovu.',
     },
   },
   // The bell on Home and the list behind it (docs/notifications.md).

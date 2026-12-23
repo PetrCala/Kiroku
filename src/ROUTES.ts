@@ -159,6 +159,7 @@ const ROUTES = {
   SETTINGS_PRIVACY: 'settings/privacy',
   SETTINGS_NOTIFICATIONS: 'settings/notifications',
   SETTINGS_PRIVACY_BLOCKED_USERS: 'settings/privacy/blocked-users',
+  SETTINGS_PRIVACY_NEARBY_FRIENDS: 'settings/privacy/nearby-friends',
   SETTINGS_LANGUAGE: 'settings/preferences/language',
   SETTINGS_THEME: 'settings/preferences/theme',
   SETTINGS_FIRST_DAY_OF_WEEK: 'settings/preferences/first-day-of-week',
@@ -264,6 +265,12 @@ const ROUTES = {
     route: 'session-invite/:sessionId',
     getRoute: (sessionId: DrinkingSessionId) =>
       `session-invite/${sessionId}` as const,
+  },
+  // A friend who might be nearby (docs/nearby-join.md): invite them, or ask to
+  // join them.
+  NEARBY_MATCH: {
+    route: 'nearby/:friendID',
+    getRoute: (friendID: string) => `nearby/${friendID}` as const,
   },
 
   // Groups, shown to people as "Crews" (docs/groups.md), behind GROUPS. The

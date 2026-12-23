@@ -10,6 +10,7 @@ import Text from '@components/Text';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useGroupsEnabled from '@hooks/useGroupsEnabled';
 import useLocalize from '@hooks/useLocalize';
+import useNearbyFriendsEnabled from '@hooks/useNearbyFriendsEnabled';
 import usePushPermissionStatus from '@hooks/usePushPermissionStatus';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -95,10 +96,13 @@ function NotificationsScreen() {
   // Invites to shared sessions exist only while shared sessions are on, and
   // invites to groups while groups are.
   const isSharedSessionsEnabled = useSharedSessionsEnabled();
+  const isNearbyFriendsEnabled = useNearbyFriendsEnabled();
+  const isFriendNearbyOn = preferences?.push_friend_nearby_enabled !== false;
   const isGroupsEnabled = useGroupsEnabled();
   const isOffInSystem =
     permissionStatus === 'blocked' || permissionStatus === 'undetermined';
   const isPushOn = isPushPreferenceOn && !isOffInSystem;
+  const isFriendNearbySwitchOn = isPushOn && isFriendNearbyOn;
   const isFriendRequestsSwitchOn = isPushOn && isFriendRequestsOn;
   const isSessionInvitesSwitchOn = isPushOn && isSessionInvitesOn;
   const isGroupInvitesSwitchOn = isPushOn && isGroupInvitesOn;
@@ -157,6 +161,18 @@ function NotificationsScreen() {
                 }
                 disabled={!isPushOn}
                 testID="notifications-session-invites"
+              />
+            ) : null}
+            {isNearbyFriendsEnabled ? (
+              <ToggleRow
+                label="notificationsScreen.friendNearby.label"
+                description="notificationsScreen.friendNearby.description"
+                isOn={isFriendNearbySwitchOn}
+                onToggle={
+                  PushNotificationActions.setFriendNearbyNotificationsEnabled
+                }
+                disabled={!isPushOn}
+                testID="notifications-friend-nearby"
               />
             ) : null}
             {isGroupsEnabled ? (

@@ -14,6 +14,10 @@ export default {
     flexDirection: 'row',
   },
 
+  flexRowReverse: {
+    flexDirection: 'row-reverse',
+  },
+
   flexColumn: {
     flexDirection: 'column',
   },

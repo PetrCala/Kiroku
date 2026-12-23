@@ -39,6 +39,11 @@ const ROUTE_CASES: RouteCase[] = [
     screen: SCREENS.DRINKING_SESSION.EDIT,
     params: {sessionId: 'abc'},
   },
+  {
+    path: 'nearby/abc',
+    screen: SCREENS.NEARBY_MATCH,
+    params: {friendID: 'abc'},
+  },
   // Personal invite link target: root level, so it resolves for signed-out
   // visitors (public stack) and signed-in users alike.
   {

@@ -53,6 +53,10 @@ jest.mock('@libs/API', () => ({
   write: jest.fn(),
 }));
 jest.mock('@userActions/Friends', () => ({__esModule: true}));
+jest.mock('@userActions/Nearby', () => ({
+  __esModule: true,
+  dismissNearbyMatch: jest.fn(),
+}));
 jest.mock('@userActions/GroupMembership', () => ({__esModule: true}));
 jest.mock('@userActions/SessionInvite', () => ({
   __esModule: true,

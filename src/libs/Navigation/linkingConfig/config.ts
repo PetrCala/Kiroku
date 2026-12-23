@@ -22,6 +22,7 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
     [SCREENS.SHARED_SESSION_JOIN_CODE]: ROUTES.SHARED_SESSION_JOIN_CODE,
     [SCREENS.SHARED_SESSION_INVITE_ACCEPT]:
       ROUTES.SHARED_SESSION_INVITE_ACCEPT.route,
+    [SCREENS.NEARBY_MATCH]: ROUTES.NEARBY_MATCH.route,
     // A group's link (`g/<code>`), in both stacks too, and an invite to it.
     [SCREENS.GROUP_JOIN]: ROUTES.GROUP_JOIN.route,
     [SCREENS.GROUP_INVITED]: ROUTES.GROUP_INVITED.route,
@@ -152,6 +153,10 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
             },
             [SCREENS.SETTINGS.PRIVACY.BLOCKED_USERS]: {
               path: ROUTES.SETTINGS_PRIVACY_BLOCKED_USERS,
+              exact: true,
+            },
+            [SCREENS.SETTINGS.PRIVACY.NEARBY_FRIENDS]: {
+              path: ROUTES.SETTINGS_PRIVACY_NEARBY_FRIENDS,
               exact: true,
             },
             [SCREENS.SETTINGS.ACCOUNT.USER_NAME]: {

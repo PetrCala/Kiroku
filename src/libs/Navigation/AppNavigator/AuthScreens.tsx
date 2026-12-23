@@ -14,9 +14,11 @@ import NAVIGATORS from '@src/NAVIGATORS';
 import SCREENS from '@src/SCREENS';
 import CrashReportingSync from '@components/CrashReportingSync';
 import FloatingDeletedSessionBar from '@components/DeletedSessionBar/FloatingDeletedSessionBar';
+import GroupListSync from '@components/GroupListSync';
 import HeldDrinkRemovalSync from '@components/HeldDrinkRemovalSync';
 import HeldSessionDeleteSync from '@components/HeldSessionDeleteSync';
-import GroupListSync from '@components/GroupListSync';
+import NearbyBanner from '@components/Nearby/NearbyBanner';
+import NearbyManager from '@components/Nearby/NearbyManager';
 import OwnSessionHistorySync from '@components/OwnSessionHistorySync';
 import PushNotificationManager from '@components/PushNotifications/PushNotificationManager';
 import RefusedWriteAlert from '@components/RefusedWriteAlert';
@@ -62,6 +64,8 @@ const joinSessionCodeScreen = () =>
   require<ReactComponentModule>('@screens/SharedSession/JoinSessionCodeScreen')
     .default;
 
+const nearbyMatchScreen = () =>
+  require<ReactComponentModule>('@screens/Nearby/NearbyMatchScreen').default;
 const acceptSessionInviteScreen = () =>
   require<ReactComponentModule>('@screens/SharedSession/AcceptSessionInviteScreen')
     .default;
@@ -258,6 +262,11 @@ function AuthScreensContent() {
           getComponent={joinGroupScreen}
         />
         <RootStack.Screen
+          name={SCREENS.NEARBY_MATCH}
+          options={screenOptions.fullScreen}
+          getComponent={nearbyMatchScreen}
+        />
+        <RootStack.Screen
           name={NAVIGATORS.RIGHT_MODAL_NAVIGATOR}
           options={screenOptions.rightModalNavigator}
           component={RightModalNavigator}
@@ -315,6 +324,8 @@ function AuthScreens() {
       <GroupListSync />
       <AuthScreensContent />
       <PushNotificationManager />
+      <NearbyManager />
+      <NearbyBanner />
     </>
   );
 }

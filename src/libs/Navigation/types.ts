@@ -135,6 +135,7 @@ type SettingsNavigatorParamList = {
   [SCREENS.SETTINGS.NOTIFICATIONS]: undefined;
   [SCREENS.SETTINGS.PRIVACY.ROOT]: undefined;
   [SCREENS.SETTINGS.PRIVACY.BLOCKED_USERS]: undefined;
+  [SCREENS.SETTINGS.PRIVACY.NEARBY_FRIENDS]: undefined;
   [SCREENS.SETTINGS.ADMIN.ROOT]: undefined;
   [SCREENS.SETTINGS.ADMIN.FEEDBACK]: undefined;
   [SCREENS.SETTINGS.ADMIN.BUGS]: undefined;
@@ -291,6 +292,9 @@ type AuthScreensParamList = SharedScreensParamList & {
   [SCREENS.SHARED_SESSION_JOIN_CODE]: undefined;
   [SCREENS.SHARED_SESSION_INVITE_ACCEPT]: {
     sessionId: DrinkingSessionId;
+  };
+  [SCREENS.NEARBY_MATCH]: {
+    friendID: string;
   };
   // An invite to a group, waiting for an answer.
   [SCREENS.GROUP_INVITED]: {
