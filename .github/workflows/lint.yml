@@ -24,11 +24,21 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
+          # Both parents of the pull request's merge commit, for the step below.
+          fetch-depth: 2
+
+      - name: Check for changes beyond docs
+        id: changes
+        run: echo "HAS_CODE_CHANGES=$(.github/scripts/hasCodeChanges.sh)" >> "$GITHUB_OUTPUT"
 
       - name: Setup Bun
+        if: steps.changes.outputs.HAS_CODE_CHANGES != 'false'
         uses: ./.github/actions/composite/setupBun
+        with:
+          node: 'false'
 
       - name: Lint JavaScript and TypeScript with Bun
+        if: steps.changes.outputs.HAS_CODE_CHANGES != 'false'
         run: bun run lint
         env:
           CI: true
