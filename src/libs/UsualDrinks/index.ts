@@ -185,17 +185,6 @@ function getFirstDrinkKeys(usualDrinks: UsualDrinks | undefined): DrinkKey[] {
     : GENERAL_DRINK_ORDER.slice(0, FIRST_DRINKS_WITHOUT_PICK);
 }
 
-/**
- * Tells one answer to the order question from another, for lists that hold
- * their order still and rank again only when the pick changes. A changed
- * serving is the same pick.
- */
-function getPickSignature(usualDrinks: UsualDrinks | undefined): string {
-  return usualDrinks
-    ? [usualDrinks.order_at, ...usualDrinks.order].join(':')
-    : '';
-}
-
 /** A type's default serving, with the local pour where there is one. */
 function getLocalServing(
   drinkKey: DrinkKey,
@@ -332,7 +321,6 @@ export {
   PICKER_DRINK_ORDER,
   getFirstDrinkKeys,
   getOnboardingPick,
-  getPickSignature,
   getSettingsPick,
   getUsualDrinksFromOnboarding,
   getUsualDrinksFromSettings,

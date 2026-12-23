@@ -10,6 +10,7 @@ import React from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
 import LiveSessionCard from '@components/LiveSessionCard';
+import useAppFocusEvent from '@hooks/useAppFocusEvent';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -166,7 +167,7 @@ const LEGACY_SESSION: DrinkingSession = {
 async function show(
   session: DrinkingSession,
   flags: {FIRST_RUN_SETUP?: boolean; SESSIONS_V2_SCHEMA?: boolean},
-  usualDrinks: UsualDrinks | undefined = USUAL,
+  usualDrinks: UsualDrinks | null = USUAL,
 ) {
   await act(async () => {
     await Onyx.multiSet({
@@ -175,7 +176,7 @@ async function show(
         maintenance: {maintenance_mode: false},
         feature_flags: flags,
       },
-      [ONYXKEYS.PREFERENCES]: {usual_drinks: usualDrinks},
+      [ONYXKEYS.PREFERENCES]: {usual_drinks: usualDrinks ?? undefined},
       [ONYXKEYS.ONGOING_SESSION_DATA]: session,
     });
   });
@@ -281,13 +282,28 @@ describe('what a quick add logs', () => {
 });
 
 describe('the order of the row', () => {
-  it('follows the pick, and ranks again when its order changes', async () => {
-    await show(V2_SESSION, ON);
+  it('follows the pick, also when that loads after the card', async () => {
+    await show(V2_SESSION, ON, null);
+    expect(row().at(0)).toBe('beer');
+
+    await mergePreferences({usual_drinks: USUAL});
     expect(row().slice(0, 2)).toEqual(['wine', 'cocktail']);
+  });
+
+  it('takes up a pick changed on another device only when the app comes back', async () => {
+    await show(V2_SESSION, ON);
+    const before = row();
 
     await mergePreferences({
-      usual_drinks: {...USUAL, order: ['small_beer', 'wine']},
+      usual_drinks: {
+        ...USUAL,
+        order: ['small_beer', 'wine'],
+        order_at: START + 1,
+      },
     });
+    expect(row()).toEqual(before);
+
+    act(() => jest.mocked(useAppFocusEvent).mock.calls.at(-1)?.[0]());
     expect(row().slice(0, 2)).toEqual(['small_beer', 'wine']);
   });
 

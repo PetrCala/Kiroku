@@ -9,6 +9,7 @@
  */
 import {act, renderHook, waitFor} from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
+import useAppFocusEvent from '@hooks/useAppFocusEvent';
 import useDrinkProfile from '@hooks/useDrinkProfile';
 import useRankedDrinkKeys from '@hooks/useRankedDrinkKeys';
 import useUsualDrinks from '@hooks/useUsualDrinks';
@@ -192,39 +193,34 @@ describe('useDrinkProfile', () => {
 });
 
 describe('useRankedDrinkKeys', () => {
-  it('ranks again when the order of the pick changes', async () => {
+  it('ranks again once the pick has loaded', async () => {
     await setFlag(true);
-    await setPreferences({usual_drinks: usual()});
     const {result} = renderHook(() => useRankedDrinkKeys(LIVE));
+    await waitFor(() => expect(result.current).toEqual(GENERAL_DRINK_ORDER));
+
+    await setPreferences({usual_drinks: usual()});
     await waitFor(() =>
       expect(result.current.slice(0, 2)).toEqual([KEYS.WINE, KEYS.COCKTAIL]),
     );
-
-    await mergePreferences({
-      usual_drinks: usual({order: [KEYS.COCKTAIL, KEYS.WINE]}),
-    });
-    await waitFor(() =>
-      expect(result.current.slice(0, 2)).toEqual([KEYS.COCKTAIL, KEYS.WINE]),
-    );
   });
 
-  it('ranks again when the same drinks are picked anew', async () => {
+  it('takes up a pick changed on another device only when the app comes back', async () => {
     await setFlag(true);
-    await setSessions({
-      ...SESSIONS,
-      second: {
-        start_time: START + 1000,
-        timezone: 'UTC' as DrinkingSession['timezone'],
-        drinks: {[START]: {strong_shot: 2}},
-      },
-    });
-    // Both evenings are newer than the pick, so they outweigh it.
-    await setPreferences({usual_drinks: usual({order_at: START - 1000})});
+    await setPreferences({usual_drinks: usual()});
     const {result} = renderHook(() => useRankedDrinkKeys(LIVE));
-    await waitFor(() => expect(result.current.at(0)).toBe(KEYS.STRONG_SHOT));
-
-    await mergePreferences({usual_drinks: usual()});
     await waitFor(() => expect(result.current.at(0)).toBe(KEYS.WINE));
+    const before = result.current;
+
+    await mergePreferences({
+      usual_drinks: usual({
+        order: [KEYS.COCKTAIL, KEYS.WINE],
+        order_at: PICKED_AT + 1,
+      }),
+    });
+    expect(result.current).toBe(before);
+
+    act(() => jest.mocked(useAppFocusEvent).mock.calls.at(-1)?.[0]());
+    expect(result.current.slice(0, 2)).toEqual([KEYS.COCKTAIL, KEYS.WINE]);
   });
 
   it('holds still when something else changes under it', async () => {
