@@ -1,9 +1,13 @@
 import {getCountry, getLocales} from 'react-native-localize';
 import {getDeviceCountryCode, getDeviceLocale} from '@libs/DeviceLocale';
+import getPlatform from '@libs/getPlatform';
 import CONST from '@src/CONST';
+
+jest.mock('@libs/getPlatform', () => jest.fn(() => 'ios'));
 
 const mockGetLocales = jest.mocked(getLocales);
 const mockGetCountry = jest.mocked(getCountry);
+const mockGetPlatform = jest.mocked(getPlatform);
 
 function speak(...languageCodes: string[]) {
   mockGetLocales.mockReturnValueOnce(
@@ -61,5 +65,50 @@ describe('getDeviceCountryCode', () => {
     expect(getDeviceCountryCode()).toBeUndefined();
     mockGetCountry.mockImplementationOnce(fail);
     expect(getDeviceCountryCode()).toBeUndefined();
+  });
+
+  describe('in a browser', () => {
+    const languages = Object.getOwnPropertyDescriptor(navigator, 'languages');
+
+    function browse(...languageTags: string[]) {
+      mockGetPlatform.mockReturnValue(CONST.PLATFORM.WEB);
+      Object.defineProperty(navigator, 'languages', {
+        value: languageTags,
+        configurable: true,
+      });
+    }
+
+    afterEach(() => {
+      mockGetCountry.mockReturnValue('CZ');
+      mockGetPlatform.mockReturnValue(CONST.PLATFORM.IOS);
+      if (languages) {
+        Object.defineProperty(navigator, 'languages', languages);
+      } else {
+        Reflect.deleteProperty(navigator, 'languages');
+      }
+    });
+
+    it.each([
+      ['CZ', ['cs']],
+      ['SK', ['sk']],
+      ['CZ', ['cs', 'sk', 'en-US', 'en']],
+    ])(
+      'is %s when the first language is %s, with no region',
+      (country, tags) => {
+        browse(...tags);
+        mockGetCountry.mockReturnValue('US');
+        expect(getDeviceCountryCode()).toBe(country);
+      },
+    );
+
+    it.each([
+      ['US', ['cs-US', 'cs']],
+      ['GB', ['en-GB', 'cs']],
+      ['US', ['en', 'cs']],
+    ])("is the library's answer, %s, for %s", (country, tags) => {
+      browse(...tags);
+      mockGetCountry.mockReturnValue(country);
+      expect(getDeviceCountryCode()).toBe(country);
+    });
   });
 });
