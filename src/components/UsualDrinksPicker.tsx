@@ -77,6 +77,10 @@ function UsualDrinkRow({
       ? () => onStep(dimension, direction)
       : undefined;
 
+  // Several rows can be open at once, and to a screen reader their buttons would
+  // otherwise all sound the same.
+  const nameStep = (action: string) => `${action}: ${drinkName}`;
+
   return (
     <View
       style={[styles.drinkCard, isHovered && styles.drinkCardHovered]}
@@ -165,8 +169,8 @@ function UsualDrinkRow({
           <ServingStepper
             label={translate('liveSessionScreen.sizeLabel')}
             value={translate('liveSessionScreen.servingVolume', servingParams)}
-            decreaseLabel={translate('liveSessionScreen.smallerSize')}
-            increaseLabel={translate('liveSessionScreen.largerSize')}
+            decreaseLabel={nameStep(translate('liveSessionScreen.smallerSize'))}
+            increaseLabel={nameStep(translate('liveSessionScreen.largerSize'))}
             onDecrease={stepHandler('ml', -1)}
             onIncrease={stepHandler('ml', 1)}
             isNarrow
@@ -179,8 +183,12 @@ function UsualDrinkRow({
               'liveSessionScreen.servingStrength',
               servingParams,
             )}
-            decreaseLabel={translate('liveSessionScreen.weakerStrength')}
-            increaseLabel={translate('liveSessionScreen.strongerStrength')}
+            decreaseLabel={nameStep(
+              translate('liveSessionScreen.weakerStrength'),
+            )}
+            increaseLabel={nameStep(
+              translate('liveSessionScreen.strongerStrength'),
+            )}
             onDecrease={stepHandler('abv', -1)}
             onIncrease={stepHandler('abv', 1)}
             isNarrow

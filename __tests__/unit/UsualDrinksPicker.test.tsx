@@ -287,6 +287,21 @@ describe('the serving of a picked drink', () => {
     expect(currentPick().order).toEqual(['beer', 'wine']);
   });
 
+  it('names the drink on every step, for two open rows to sound apart', () => {
+    show();
+    tapRow('beer');
+    tapRow('wine');
+    tapServing('beer');
+    tapServing('wine');
+
+    const labels = ['usual-drink-size', 'usual-drink-strength']
+      .flatMap(prefix => [`${prefix}-less`, `${prefix}-more`])
+      .flatMap(testID => screen.getAllByTestId(testID))
+      .map(button => String(button.props.accessibilityLabel));
+    expect(labels).toHaveLength(8);
+    expect(new Set(labels).size).toBe(8);
+  });
+
   it('stops at the largest size', () => {
     show();
     tapRow('beer');
