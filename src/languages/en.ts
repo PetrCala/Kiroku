@@ -1683,7 +1683,7 @@ export default {
       sessions: 'Sessions',
       noSessions: 'No sessions yet',
       noSessionsDetail:
-        'When a friend here logs a session, it shows up in this list, with yours in between.',
+        'When a friend here logs a session, it shows up in this list.',
       sessionsFailed: "Couldn't load the sessions.",
       sessionsEnd: "That's every session from your friends here.",
     },
@@ -1849,6 +1849,8 @@ export default {
       whatOthersSee: `Everyone in the ${GROUP_NOUN.one} will see your name and photo. Your sessions stay with your friends.`,
       join: 'Join',
       notNow: 'Not now',
+      // For an invite: a group can be reported without joining it.
+      report: 'Report',
       signInToJoin: 'Sign in to join',
       signInHint:
         "Sign in or create an account and we'll bring you right back here.",
