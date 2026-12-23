@@ -176,6 +176,9 @@ export default {
   groupTileLineHeightRatio: 0.625,
   // From a photo or a group's tile to the text, in a row of a list.
   groupRowGap: 14,
+  groupColumnMaxWidth: 420,
+  groupIconEmojiSize: 26,
+  groupIconEmojiLineHeight: 34,
   groupStripNameFontSize: getValueUsingPixelRatio(12, 18),
   // The ring that keeps two overlapping photos apart.
   stackedAvatarBorderWidth: 2,

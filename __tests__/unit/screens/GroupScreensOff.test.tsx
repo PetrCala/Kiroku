@@ -1,23 +1,15 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 
-/** With groups off no screen of theirs opens, whatever link leads to it. */
+/**
+ * With groups off, their link and their switch in the settings do nothing. That
+ * no other screen of theirs opens is in the tests of each.
+ */
 import type {StackScreenProps} from '@react-navigation/stack';
 import {act, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import type {ComponentType, ReactNode} from 'react';
 import type {PublicScreensParamList} from '@libs/Navigation/types';
-import CreateGroupScreen from '@screens/Groups/CreateGroupScreen';
-import EditGroupScreen from '@screens/Groups/EditGroupScreen';
-import GroupHandOverScreen from '@screens/Groups/GroupHandOverScreen';
-import GroupInviteFriendsScreen from '@screens/Groups/GroupInviteFriendsScreen';
-import GroupInviteScreen from '@screens/Groups/GroupInviteScreen';
-import GroupMembersScreen from '@screens/Groups/GroupMembersScreen';
-import GroupMonthScreen from '@screens/Groups/GroupMonthScreen';
-import GroupScreen from '@screens/Groups/GroupScreen';
-import GroupSettingsScreen from '@screens/Groups/GroupSettingsScreen';
-import GroupStartSessionScreen from '@screens/Groups/GroupStartSessionScreen';
 import JoinGroupScreen from '@screens/Groups/JoinGroupScreen';
-import ReportGroupScreen from '@screens/Groups/ReportGroupScreen';
 import NotificationsScreen from '@screens/Settings/NotificationsScreen';
 import {stashPendingInvite} from '@userActions/FriendInvite';
 import {setGroupInviteNotificationsEnabled} from '@userActions/PushNotification';
@@ -136,47 +128,12 @@ jest.mock('@screens/ErrorScreen/NotFoundScreen', () => {
   return {__esModule: true, default: () => <View testID="not-found" />};
 });
 
-const SCREENS_OF_GROUPS: Array<[name: string, screen: ComponentType]> = [
-  ['CreateGroupScreen', CreateGroupScreen],
-  ['GroupScreen', GroupScreen],
-  ['GroupMonthScreen', GroupMonthScreen],
-  ['GroupMembersScreen', GroupMembersScreen],
-  ['GroupInviteScreen', GroupInviteScreen],
-  ['GroupInviteFriendsScreen', GroupInviteFriendsScreen],
-  ['GroupSettingsScreen', GroupSettingsScreen],
-  ['EditGroupScreen', EditGroupScreen],
-  ['GroupHandOverScreen', GroupHandOverScreen],
-  ['ReportGroupScreen', ReportGroupScreen],
-];
-
 beforeEach(() => {
   jest.clearAllMocks();
   mockAreGroupsEnabled = false;
   mockAreSessionsEnabled = false;
   mockUserID = 'me';
   mockSwitches = {};
-});
-
-describe('the screens of groups', () => {
-  it.each(SCREENS_OF_GROUPS)('%s opens only with groups on', (name, Screen) => {
-    const {unmount} = render(<Screen />);
-    expect(screen.getByTestId('not-found')).toBeTruthy();
-    unmount();
-    mockAreGroupsEnabled = true;
-    render(<Screen />);
-    expect(screen.queryByTestId('not-found')).toBeNull();
-    expect(screen.getByTestId(name)).toBeTruthy();
-  });
-
-  it('starting a session with one needs shared sessions too', () => {
-    mockAreGroupsEnabled = true;
-    const {unmount} = render(<GroupStartSessionScreen />);
-    expect(screen.getByTestId('not-found')).toBeTruthy();
-    unmount();
-    mockAreSessionsEnabled = true;
-    render(<GroupStartSessionScreen />);
-    expect(screen.getByTestId('GroupStartSessionScreen')).toBeTruthy();
-  });
 });
 
 describe('the link of a group', () => {
