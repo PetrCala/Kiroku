@@ -34,6 +34,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       MACOS_ALL_HIT: ${{ steps.macos.outputs.all-hit }}
+      ANDROID_HIT: ${{ steps.android.outputs.cache-hit }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
@@ -51,6 +52,12 @@ jobs:
           os: Linux
           gems-platform: ubuntu-24.04-x64
 
+      - name: Look up the Android build caches
+        id: android
+        uses: ./.github/actions/composite/setupAndroidBuildCache
+        with:
+          lookup-only: true
+
       - name: Seed node_modules
         if: steps.linux.outputs.node-modules-hit != 'true'
         uses: ./.github/actions/composite/setupNode
@@ -62,6 +69,24 @@ jobs:
         uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
         with:
           bundler-cache: true
+
+  # Only starts warmAndroidCache.yml, which says why it's a run of its own. If one is building these
+  # caches already, the new run waits for it, finds them and stops. A separate job from the lookup,
+  # because this token can start workflows and that job runs npm's install scripts.
+  startAndroidWarmup:
+    name: Start the Android cache build
+    needs: warmLinuxCache
+    # `!cancelled()` for the same reason as in the macOS job below.
+    if: ${{ !cancelled() && needs.warmLinuxCache.outputs.ANDROID_HIT != 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start warmAndroidCache.yml
+        continue-on-error: true
+        run: gh workflow run warmAndroidCache.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   warmMacosCache:
     name: Seed macOS native build caches
