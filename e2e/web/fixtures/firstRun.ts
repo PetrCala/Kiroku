@@ -1,4 +1,4 @@
-import {expect, type Page} from '@playwright/test';
+import {expect, type Locator, type Page} from '@playwright/test';
 import {overrideRemoteFeatureFlags} from './featureFlags';
 
 /**
@@ -210,11 +210,14 @@ export async function serveFirstRun(
 }
 
 /**
- * Wait for the onboarding modal's first step, past the verify-email screen that
- * a dev build shows an unverified account.
+ * Wait for the onboarding modal, past the verify-email screen that a dev build
+ * shows an unverified account. It opens on `step`, the first one unless the
+ * account got further before.
  */
-export async function reachOnboarding(page: Page): Promise<void> {
-  const terms = page.getByTestId('TermsScreen');
+export async function reachOnboarding(
+  page: Page,
+  step: Locator = page.getByTestId('TermsScreen'),
+): Promise<void> {
   const skipVerification = page.getByRole('button', {
     name: /^(Skip verification|Přeskočit ověření)/,
   });
@@ -222,7 +225,7 @@ export async function reachOnboarding(page: Page): Promise<void> {
     if (await skipVerification.isVisible()) {
       await skipVerification.click({timeout: 2_000});
     }
-    await expect(terms).toBeVisible({timeout: 2_000});
+    await expect(step).toBeVisible({timeout: 2_000});
     await expect(skipVerification).toBeHidden({timeout: 500});
   }).toPass({timeout: 45_000});
 }

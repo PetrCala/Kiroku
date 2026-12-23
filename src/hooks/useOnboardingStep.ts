@@ -10,6 +10,9 @@ type OnboardingStep = {
 
   /** How many steps the flow has */
   totalSteps: number;
+
+  /** The screen of the step before, where back leads. The first step has none. */
+  previousScreen: OnboardingScreenName | undefined;
 };
 
 /** The steps of onboarding, in order. */
@@ -32,7 +35,12 @@ function useOnboardingStep(screen: OnboardingScreenName): OnboardingStep {
       isFirstRunSetupEnabled ||
       step === screen,
   );
-  return {currentStep: steps.indexOf(screen) + 1, totalSteps: steps.length};
+  const index = steps.indexOf(screen);
+  return {
+    currentStep: index + 1,
+    totalSteps: steps.length,
+    previousScreen: index > 0 ? steps.at(index - 1) : undefined,
+  };
 }
 
 export default useOnboardingStep;
