@@ -149,19 +149,24 @@ type Account = {
   usualDrinks?: UsualDrinks;
   sessions?: DrinkingSessionList | null;
   isEnabled?: boolean;
+  hasServings?: boolean;
 };
 
 async function show({
   usualDrinks,
   sessions = {},
   isEnabled = true,
+  hasServings = true,
 }: Account = {}) {
   await act(async () => {
     await Onyx.multiSet({
       [ONYXKEYS.CONFIG]: {
         app_settings: {},
         maintenance: {maintenance_mode: false},
-        feature_flags: {FIRST_RUN_SETUP: isEnabled, SESSIONS_V2_SCHEMA: true},
+        feature_flags: {
+          FIRST_RUN_SETUP: isEnabled,
+          SESSIONS_V2_SCHEMA: hasServings,
+        },
       },
       [ONYXKEYS.PREFERENCES]: {theme: 'dark', usual_drinks: usualDrinks},
       ...(sessions
@@ -244,6 +249,20 @@ describe('what it starts from', () => {
     expect(currentPick().order).toEqual([]);
   });
 
+  it('stays open, with its changes, when the connection comes back first', async () => {
+    mockIsOffline = true;
+    await show({sessions: null});
+    answer({order: ['wine']});
+
+    mockIsOffline = false;
+    screen.rerender(<UsualDrinksScreen />);
+    await settle();
+
+    expect(screen.queryByTestId('loading')).toBeNull();
+    expect(currentPick().order).toEqual(['wine']);
+    expect(asksBeforeLeaving()).toBe(true);
+  });
+
   it('is nothing at all while the flag is off', async () => {
     await show({usualDrinks: SAVED, isEnabled: false});
     expect(screen.getByTestId('not-found')).toBeTruthy();
@@ -280,6 +299,20 @@ describe('Save', () => {
       order: SAVED.order,
       order_at: START,
       servings: [{key: 'wine', volume_ml: 100, abv: 0.12}],
+    });
+  });
+
+  it('keeps the stored servings while the picker shows none', async () => {
+    await show({usualDrinks: SAVED, hasServings: false});
+    // Small beer comes with a Czech pour that nobody could have seen.
+    answer({order: ['small_beer']});
+
+    await save();
+
+    expect(mockedSave).toHaveBeenCalledWith({
+      order: ['small_beer'],
+      order_at: expect.any(Number) as number,
+      servings: SAVED.servings,
     });
   });
 

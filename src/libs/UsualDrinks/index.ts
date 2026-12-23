@@ -86,15 +86,20 @@ type SettingsPickOptions = {
   countryCode: string | undefined;
 };
 
-type SettingsSaveOptions = {
+type SaveOptions = {
   /** What is saved, as `useUsualDrinks` returns it */
   usualDrinks: UsualDrinks | undefined;
 
-  /** The pick the screen opened with (`getSettingsPick`) */
-  startingPick: UsualDrinksPick;
+  /** Whether the picker shows servings, which `SESSIONS_V2_SCHEMA` decides */
+  hasServings: boolean;
 
   /** When the user saved (ms), by the device's clock like a session's id */
   now?: number;
+};
+
+type SettingsSaveOptions = SaveOptions & {
+  /** The pick the screen opened with (`getSettingsPick`) */
+  startingPick: UsualDrinksPick;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -268,8 +273,17 @@ function togglePickedDrink(
 /**
  * The servings worth saving: those of the picked drinks that differ from their
  * type's default, which is what a drink without a saved serving gets anyway.
+ *
+ * A picker without servings leaves the saved ones as they are. Its pick still
+ * holds some, the local pours among them, but nobody saw those.
  */
-function getServingsToSave({order, servings}: UsualDrinksPick): UsualServing[] {
+function getServingsToSave(
+  {order, servings}: UsualDrinksPick,
+  {usualDrinks, hasServings}: SaveOptions,
+): UsualServing[] {
+  if (!hasServings) {
+    return [...(usualDrinks?.servings ?? [])];
+  }
   return order.flatMap(key => {
     const serving = servings[key];
     return isSameServing(serving, CONST.DRINK_DEFAULTS[key])
@@ -284,12 +298,12 @@ function getServingsToSave({order, servings}: UsualDrinksPick): UsualServing[] {
  */
 function getUsualDrinksFromOnboarding(
   pick: UsualDrinksPick,
-  now: number = Date.now(),
+  options: SaveOptions,
 ): UsualDrinks {
   return {
     order: [...pick.order],
-    order_at: now,
-    servings: getServingsToSave(pick),
+    order_at: options.now ?? Date.now(),
+    servings: getServingsToSave(pick, options),
   };
 }
 
@@ -301,9 +315,10 @@ function getUsualDrinksFromOnboarding(
  */
 function getUsualDrinksFromSettings(
   pick: UsualDrinksPick,
-  {usualDrinks, startingPick, now = Date.now()}: SettingsSaveOptions,
+  options: SettingsSaveOptions,
 ): UsualDrinks {
-  const servings = getServingsToSave(pick);
+  const {usualDrinks, startingPick, now = Date.now()} = options;
+  const servings = getServingsToSave(pick, options);
   const isSameOrder =
     pick.order.length === startingPick.order.length &&
     pick.order.every((key, index) => key === startingPick.order.at(index));

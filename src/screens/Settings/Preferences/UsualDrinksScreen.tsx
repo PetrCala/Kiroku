@@ -31,6 +31,8 @@ function UsualDrinksForm() {
   const {translate} = useLocalize();
   const usualDrinks = useUsualDrinks();
   const sessions = useCurrentUserDrinkingSessions();
+  // The picker shows servings by the same flag.
+  const hasServings = useFeatureFlag('SESSIONS_V2_SCHEMA');
   // What the screen opened with. A change is measured from here, also when a
   // session is logged or the pick is saved on another device meanwhile.
   const [startingPick] = useState(() =>
@@ -44,7 +46,12 @@ function UsualDrinksForm() {
   const isSaved = useRef(false);
 
   const toUsualDrinks = (value: UsualDrinksPick, now: number) =>
-    getUsualDrinksFromSettings(value, {usualDrinks, startingPick, now});
+    getUsualDrinksFromSettings(value, {
+      usualDrinks,
+      startingPick,
+      hasServings,
+      now,
+    });
 
   const hasUnsavedChanges = () => {
     const now = Date.now();
@@ -110,15 +117,20 @@ function UsualDrinksScreen() {
   const isEnabled = useFeatureFlag('FIRST_RUN_SETUP');
   const preferences = useCurrentUserPreferences();
   const sessions = useCurrentUserDrinkingSessions();
+  // Without the sessions, somebody who never picked would start from nothing
+  // instead of from what they log. Offline they may never come.
+  const canStart =
+    preferences !== undefined && (sessions !== undefined || isOffline);
+  // Once open, the form stays: a connection that comes back before the sessions
+  // do would otherwise take it away, and unsaved changes with it.
+  const [isStarted, setIsStarted] = useState(false);
+  if (canStart && !isStarted) {
+    setIsStarted(true);
+  }
 
   if (!isEnabled) {
     return <NotFoundScreen />;
   }
-
-  // Without the sessions, somebody who never picked would start from nothing
-  // instead of from what they log. Offline they may never come.
-  const isLoaded =
-    preferences !== undefined && (sessions !== undefined || isOffline);
 
   return (
     <ScreenWrapper
@@ -130,7 +142,7 @@ function UsualDrinksScreen() {
         onBackButtonPress={() => Navigation.goBack()}
         onCloseButtonPress={() => Navigation.dismissModal()}
       />
-      {isLoaded ? <UsualDrinksForm /> : <FullScreenLoadingIndicator />}
+      {isStarted ? <UsualDrinksForm /> : <FullScreenLoadingIndicator />}
     </ScreenWrapper>
   );
 }
