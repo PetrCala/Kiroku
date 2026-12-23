@@ -1686,6 +1686,7 @@ export default {
       noSessionsDetail:
         'When you or one of your friends here logs a session, it shows up in this list.',
       sessionsFailed: "Couldn't load the sessions.",
+      sessionsEnd: "That's every session from you and your friends here.",
     },
     // A session that's on, on the page.
     session: {
