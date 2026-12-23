@@ -126,6 +126,9 @@ type ButtonProps = Partial<ChildrenProps> & {
 
   /** Boolean whether to display the right icon */
   shouldShowRightIcon?: boolean;
+
+  /** Pads the touch area of a button smaller than a finger to 44 points */
+  shouldUseAutoHitSlop?: boolean;
 };
 
 type KeyboardShortcutComponentProps = Pick<
@@ -231,6 +234,7 @@ function Button(
     accessibilityLabel = '',
     testID,
     link = false,
+    shouldUseAutoHitSlop = false,
     ...rest
   }: ButtonProps,
   ref: ForwardedRef<View>,
@@ -369,6 +373,7 @@ function Button(
         onPressOut={onPressOut}
         onMouseDown={onMouseDown}
         disabled={isLoading || isDisabled}
+        shouldUseAutoHitSlop={shouldUseAutoHitSlop}
         wrapperStyle={[
           isDisabled && [styles.cursorDisabled, styles.noSelect],
           styles.buttonContainer,

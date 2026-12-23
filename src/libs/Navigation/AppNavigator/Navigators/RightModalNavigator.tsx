@@ -82,6 +82,12 @@ function RightModalNavigator({navigation}: RightModalNavigatorProps) {
               name={SCREENS.RIGHT_MODAL.SOCIAL}
               component={ModalStackNavigators.SocialModalStackNavigator}
             />
+            <Stack.Screen
+              name={SCREENS.RIGHT_MODAL.NOTIFICATION_CENTER}
+              component={
+                ModalStackNavigators.NotificationCenterModalStackNavigator
+              }
+            />
           </Stack.Navigator>
         </RightModalSwipeBackContext.Provider>
       </View>
