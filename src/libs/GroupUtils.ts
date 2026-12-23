@@ -718,6 +718,7 @@ export {
   getGroupStartKind,
   getHandOverCandidates,
   getInvitedToGroup,
+  getNameComparator,
   getPreviewFriendIDs,
   getRandomGroupIcon,
   getRemainingGroupSlots,
