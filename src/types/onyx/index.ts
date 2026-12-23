@@ -5,7 +5,6 @@ import type {AppSettings, Maintenance} from './Config';
 import type Credentials from './Credentials';
 import type DataVisibility from './DataVisibility';
 import type DatabaseProps from './DatabaseProps';
-import type Download from './Download';
 import type DrinkingSession from './DrinkingSession';
 import type FeatureAccessOverrides from './FeatureAccessOverrides';
 import type {FeatureOverride} from './FeatureAccessOverrides';
@@ -61,7 +60,6 @@ import type {SessionOpRejectionList} from './SessionOpRejection';
 import type InvitePreview from './InvitePreview';
 import type PendingFriendInvite from './PendingFriendInvite';
 import type Locale from './Locale';
-import type Login from './Login';
 import type Modal from './Modal';
 import type Network from './Network';
 import type NicknameToId from './NicknameToId';
@@ -107,9 +105,7 @@ import type UnconfirmedDays from './UnconfirmedDays';
 import type {UnconfirmedDaysList, UnconfirmedDayKey} from './UnconfirmedDays';
 import type Drinks from './Drinks';
 import type {DrinkKey, DrinksList, DrinksTimestamp} from './Drinks';
-import type User from './User';
 import type UserIsTyping from './UserIsTyping';
-import type UserLocation from './UserLocation';
 import type UserData from './UserData';
 import type {
   OnboardingData,
@@ -141,7 +137,6 @@ export type {
   Credentials,
   DatabaseProps,
   DataVisibility,
-  Download,
   DrinkingSession,
   DrinkingSessionArray,
   DrinkingSessionId,
@@ -169,7 +164,6 @@ export type {
   FriendActionMetadata,
   InvitePreview,
   Locale,
-  Login,
   Maintenance,
   Modal,
   Network,
@@ -239,7 +233,6 @@ export type {
   UnconfirmedDays,
   UnconfirmedDaysList,
   UnitsToColors,
-  User,
   UserPublicData,
   UserPrivateData,
   UserData,
@@ -247,7 +240,6 @@ export type {
   UserDataMetadata,
   UserDrinkingSessionsList,
   UserIsTyping,
-  UserLocation,
   FeedItem,
   FeedItemId,
   FeedPage,

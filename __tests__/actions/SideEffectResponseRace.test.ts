@@ -187,7 +187,7 @@ describe('a side-effect answer whose update is already applied', () => {
         successData: [
           {
             onyxMethod: Onyx.METHOD.SET,
-            key: ONYXKEYS.IS_SIDEBAR_LOADED,
+            key: ONYXKEYS.IS_BETA,
             value: true,
           },
         ],
@@ -201,7 +201,7 @@ describe('a side-effect answer whose update is already applied', () => {
       previousUpdateID: APPLIED_UPDATE_ID - 1,
       joinCode: NEW_CODE,
     });
-    expect(await readOnyx(ONYXKEYS.IS_SIDEBAR_LOADED)).toBe(true);
+    expect(await readOnyx(ONYXKEYS.IS_BETA)).toBe(true);
     expect(await readOnyx(SESSION_KEY)).toEqual({join_code: OLD_CODE});
   });
 

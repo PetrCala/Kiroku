@@ -1,5 +1,4 @@
 import {rand, randParagraph, randPastDate} from '@ngneat/falso';
-import ONYXKEYS from '@src/ONYXKEYS';
 import type {Feedback, FeedbackList} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import {randDbKey, randUserID, randUserIDs} from '../firebase/rand';
@@ -49,7 +48,7 @@ function randFeedbackList({
   const ids = userIDs ?? randUserIDs({length: defaultIdsLength});
 
   return createCollection<Feedback>(
-    () => `${ONYXKEYS.COLLECTION.FEEDBACK}${randDbKey()}`,
+    () => `feedback_${randDbKey()}`,
     () => randFeedback({userID: rand(ids)}),
     length,
   );

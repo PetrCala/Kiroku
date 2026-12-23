@@ -32,22 +32,6 @@ import HttpUtils from '@libs/HttpUtils';
 import * as Pusher from '@libs/Pusher/pusher';
 import Timing from '@userActions/Timing';
 
-// This project's jest.config overrides `setupFiles`, which drops the RN preset's
-// AppState mock, so importing the real App.ts (for the real KEYS_TO_PRESERVE)
-// hits `AppState.addEventListener` at module load. Shim only AppState via a Proxy
-// and pass every other react-native export through untouched (CONST etc. read
-// Platform/Dimensions from the real jest-expo mock).
-jest.mock('react-native', () => {
-  const ReactNative =
-    jest.requireActual<Record<PropertyKey, unknown>>('react-native');
-  return new Proxy(ReactNative, {
-    get: (target, prop) =>
-      prop === 'AppState'
-        ? {addEventListener: jest.fn(() => ({remove: jest.fn()}))}
-        : target[prop],
-  });
-});
-
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
   default: {
@@ -197,11 +181,9 @@ describe('KEYS_TO_PRESERVE allowlist', () => {
     // (Kiroku auth is Firebase-gated, so SESSION/CREDENTIALS are pure leak
     // surface) and the bootstrap flag that must reset between accounts.
     const mustBeCleared = [
-      ONYXKEYS.USER_LOCATION,
       ONYXKEYS.USER_PRIVATE_DATA,
       ONYXKEYS.DATA_VISIBILITY,
       ONYXKEYS.PREFERENCES,
-      ONYXKEYS.USER,
       ONYXKEYS.USER_DATA_LIST,
       ONYXKEYS.CACHED_DRINKING_SESSIONS,
       ONYXKEYS.FEEDBACK_LIST,
@@ -217,7 +199,6 @@ describe('KEYS_TO_PRESERVE allowlist', () => {
       ONYXKEYS.ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT,
       // Collection prefixes — Onyx.clear wipes their member keys too.
       ONYXKEYS.COLLECTION.DRINKING_SESSION,
-      ONYXKEYS.COLLECTION.DRINKS,
       ONYXKEYS.COLLECTION.SESSION_LOCATIONS,
     ];
 

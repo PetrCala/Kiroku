@@ -23,9 +23,6 @@ const ONYXKEYS = {
    */
   ONYX_SCHEMA_VERSION: 'onyxSchemaVersion',
 
-  //   /** Boolean flag set whenever the sidebar has loaded */
-  IS_SIDEBAR_LOADED: 'isSidebarLoaded',
-
   /** Note: These are Persisted Requests - not all requests in the main queue as the key name might lead one to believe */
   PERSISTED_REQUESTS: 'networkRequestQueue',
   PERSISTED_ONGOING_REQUESTS: 'networkOngoingRequestQueue',
@@ -68,12 +65,6 @@ const ONYXKEYS = {
 
   /** Contains all the private user data details of the user */
   USER_PRIVATE_DATA: 'private_userData',
-
-  /** Contains all the users settings for the Settings page and sub pages */
-  USER: 'user',
-
-  /** Contains latitude and longitude of user's last known location */
-  USER_LOCATION: 'userLocation',
 
   //   /** Information about the current session (authToken, userID, email, loading, error) */
   SESSION: 'session',
@@ -302,9 +293,7 @@ const ONYXKEYS = {
 
   //   /** Collection Keys */
   COLLECTION: {
-    DRINKS: 'drinks_',
     DRINKING_SESSION: 'drinkingSession_',
-    FEEDBACK: 'feedback_',
     /**
      * Per-user count of months the sessions calendar has been scrolled back.
      * Drives the Firebase `start_time` window for both the auth-user live
@@ -388,9 +377,7 @@ type OnyxFormDraftValuesMapping = {
 };
 
 type OnyxCollectionValuesMapping = {
-  [ONYXKEYS.COLLECTION.DRINKS]: OnyxTypes.Drinks;
   [ONYXKEYS.COLLECTION.DRINKING_SESSION]: OnyxTypes.DrinkingSession;
-  [ONYXKEYS.COLLECTION.FEEDBACK]: OnyxTypes.Feedback;
   [ONYXKEYS.COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID]: number;
   [ONYXKEYS.COLLECTION.SESSION_LOCATIONS]: OnyxTypes.SessionLocations;
   [ONYXKEYS.COLLECTION.SHARED_SESSION]: OnyxTypes.SharedSession;
@@ -402,7 +389,6 @@ type OnyxValuesMapping = {
   [ONYXKEYS.NVP_TERMS_ACCEPTED_VERSION]: number;
   [ONYXKEYS.DEVICE_ID]: string;
   [ONYXKEYS.ONYX_SCHEMA_VERSION]: number;
-  [ONYXKEYS.IS_SIDEBAR_LOADED]: boolean;
   [ONYXKEYS.PERSISTED_REQUESTS]: OnyxTypes.Request[];
   [ONYXKEYS.PERSISTED_ONGOING_REQUESTS]: OnyxTypes.Request;
   [ONYXKEYS.CREDENTIALS]: OnyxTypes.Credentials;
@@ -413,8 +399,6 @@ type OnyxValuesMapping = {
   [ONYXKEYS.USER_DATA_LIST]: OnyxTypes.UserDataList;
   [ONYXKEYS.FRIENDS_METADATA]: OnyxTypes.FriendsMetadata;
   [ONYXKEYS.USER_PRIVATE_DATA]: OnyxTypes.UserPrivateData;
-  [ONYXKEYS.USER]: OnyxTypes.User;
-  [ONYXKEYS.USER_LOCATION]: OnyxTypes.UserLocation;
   [ONYXKEYS.SESSION]: OnyxTypes.Session;
   [ONYXKEYS.PUSH_NOTIFICATION_PROMPT]: OnyxTypes.PushNotificationPrompt;
   [ONYXKEYS.NVP_PREFERRED_LOCALE]: OnyxTypes.Locale;
