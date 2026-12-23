@@ -54,24 +54,31 @@ runs:
       shell: bash
       run: echo "VERSION=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
 
-    - name: Cache Playwright browsers
+    # The suite runs headless, so it needs Chromium's headless build and not the full browser.
+    - name: Cache the Playwright browser
       id: playwright-cache
       uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
       with:
         path: ~/.cache/ms-playwright
-        key: ${{ runner.os }}-playwright-${{ steps.playwright-version.outputs.VERSION }}
+        key: ${{ runner.os }}-playwright-headless-${{ steps.playwright-version.outputs.VERSION }}
 
-    - name: Install Playwright browser (Chromium)
+    - name: Install the Playwright browser (headless Chromium)
       if: steps.playwright-cache.outputs.cache-hit != 'true'
       shell: bash
-      run: npx playwright install --with-deps chromium
+      run: npx playwright install --only-shell chromium
 
-    # The browser binaries were restored from cache, but the runner's apt
-    # packages were not; install-deps is quick and idempotent.
-    - name: Install Playwright system dependencies
-      if: steps.playwright-cache.outputs.cache-hit == 'true'
+    # The runner image already has every library the browser links to. `install-deps` spent 16
+    # seconds upgrading a few of them and adding fonts no test looks at, so it
+    # runs only if a library is missing, which a new image or Playwright version could bring.
+    - name: Install missing Playwright system dependencies
       shell: bash
-      run: npx playwright install-deps chromium
+      run: |
+        browser="$(find ~/.cache/ms-playwright -type f -name chrome-headless-shell | head -1)"
+        if [[ -n "$browser" ]] && ! ldd "$browser" | grep 'not found'; then
+          echo "Nothing is missing."
+        else
+          npx playwright install-deps chromium
+        fi
 
     # `--reporter` replaces the config's reporters, so `list` is named again. The
     # global timeout (45 minutes) makes a hung suite stop and still report, instead
