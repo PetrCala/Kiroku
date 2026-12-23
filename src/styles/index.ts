@@ -3563,23 +3563,6 @@ const staticStyles = (theme: ThemeColors) =>
       zIndex: 1000,
     },
 
-    // A notice over whatever screen is open. On a wide window it stays in the
-    // middle, wide enough for two lines of text.
-    foregroundBannerContainer: {
-      position: 'absolute',
-      top: 0,
-      left: 12,
-      right: 12,
-      zIndex: 1000,
-      alignItems: 'center',
-    },
-
-    foregroundBannerWrapper: {
-      width: '100%',
-      maxWidth: 480,
-      marginTop: 8,
-    },
-
     qrCodePanel: {
       padding: variables.qrCodePanelPadding,
       borderRadius: 14,

@@ -11,6 +11,9 @@ import CONST from '@src/CONST';
 /** How long a foreground banner stays up before hiding itself. */
 const BANNER_DURATION_MS = 5000;
 
+/** Gap between the banner and the top safe-area edge. */
+const BANNER_TOP_OFFSET = 8;
+
 type ForegroundBannerProps = {
   title?: string;
   body?: string;
@@ -18,26 +21,29 @@ type ForegroundBannerProps = {
 
   /** Its time is up */
   onHide: () => void;
+
+  /** What the banner is about. Something new gets the full time again. */
+  shownFor: unknown;
   testID?: string;
 };
 
 /**
  * A notice over whatever screen is open: a title, a line, and a tap that opens
- * what it's about. It hides itself after a few seconds. Give it a `key` that
- * changes with the notice, so that a newer one gets its full time.
+ * what it's about. It hides itself after a few seconds.
  */
 function ForegroundBanner({
   title,
   body,
   onPress,
   onHide,
+  shownFor,
   testID,
 }: ForegroundBannerProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
   const insets = useSafeAreaInsets();
 
-  // The timer runs once per banner, whatever the parent renders meanwhile.
+  // The timer runs once per notice, whatever the parent renders meanwhile.
   const onHideRef = useRef(onHide);
   useEffect(() => {
     onHideRef.current = onHide;
@@ -45,7 +51,7 @@ function ForegroundBanner({
   useEffect(() => {
     const timer = setTimeout(() => onHideRef.current(), BANNER_DURATION_MS);
     return () => clearTimeout(timer);
-  }, []);
+  }, [shownFor]);
 
   return (
     <Animated.View
@@ -53,15 +59,14 @@ function ForegroundBanner({
       exiting={FadeOutUp}
       pointerEvents="box-none"
       style={[
-        styles.foregroundBannerContainer,
-        StyleUtils.getSafeAreaPadding(insets),
+        styles.pushNotificationBannerContainer,
+        StyleUtils.getTop(insets.top + BANNER_TOP_OFFSET),
       ]}>
       <PressableWithFeedback
         onPress={onPress}
         role={CONST.ROLE.BUTTON}
         accessibilityLabel={[title, body].filter(Boolean).join('. ')}
         testID={testID}
-        wrapperStyle={styles.foregroundBannerWrapper}
         style={styles.pushNotificationBanner}>
         <View>
           {!!title && (
