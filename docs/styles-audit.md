@@ -1,17 +1,17 @@
 # Style audit
 
-Measured on `2bfb27ec7` on 2026-12-23, before the refactor, by a script that lives in the pull request's history. Line numbers belong to that commit.
+Measured on `15a69eed2` on 2026-12-23, before the refactor, by a script that lives in the pull request's history. Line numbers belong to that commit.
 
 | What | Total | Used | Only by tests | Dead after another | Dead |
 | --- | --- | --- | --- | --- | --- |
-| keys of index.ts | 474 | 474 | 0 | 0 | 0 |
-| helper classes | 148 | 148 | 0 | 0 | 0 |
-| variables | 121 | 121 | 0 | 0 | 0 |
-| theme keys | 63 | 63 | 0 | 0 | 0 |
+| keys of index.ts | 474 | 440 | 0 | 5 | 29 |
+| helper classes | 148 | 139 | 0 | 0 | 9 |
+| variables | 121 | 115 | 0 | 5 | 1 |
+| theme keys | 63 | 61 | 0 | 0 | 2 |
 | colors.ts entries | 64 | 63 | 0 | 0 | 1 |
-| StyleUtils functions | 59 | 59 | 0 | 0 | 0 |
+| StyleUtils functions | 59 | 47 | 0 | 0 | 12 |
 | font entries | 12 | 7 | 0 | 0 | 5 |
-| other exports and types | 169 | 167 | 0 | 0 | 2 |
+| other exports and types | 169 | 154 | 0 | 13 | 2 |
 
 | Measure | Number |
 | --- | --- |
@@ -21,14 +21,14 @@ Measured on `2bfb27ec7` on 2026-12-23, before the refactor, by a script that liv
 | Pairs that differ in one property | 83 |
 | Groups of equal variables, colors.ts entries, theme keys | 16, 2, 12 |
 | Keys of local `StyleSheet.create` (with an exact equivalent) | 111 in 36 files (34) |
-| Inline style objects: static (with an exact equivalent), dynamic | 160 (56), 137 |
+| Inline style objects: static (with an exact equivalent), dynamic | 159 (56), 130 |
 | Styles written out in more than one place in components | 33 |
 | `useAnimatedStyle` calls, skipped | 22 |
-| Raw colours to move: in `src/styles`, in components | 26, 16 |
+| Raw colours to move: in `src/styles`, in components | 26, 15 |
 | Direct imports of `@styles/theme/colors` outside `src/styles` | 6 |
 | Raw font sizes and line heights: in `src/styles`, in components | 18, 13 |
 | Of those: with an exact variable, only with a scaled one | 0, 20 |
-| Raw spacing, sizes, radii: index.ts, StyleUtils, components | 566, 51, 287 |
+| Raw spacing, sizes, radii: index.ts, StyleUtils, components | 566, 51, 285 |
 | Raw spacing other than 0 (with a helper class for the same property and value) | 320 (179) |
 
 ## a. Size of the files under `src/styles`
@@ -121,18 +121,31 @@ Measured on `2bfb27ec7` on 2026-12-23, before the refactor, by a script that liv
 
 | What | Total | Used | Only by tests | Dead after another | Dead |
 | --- | --- | --- | --- | --- | --- |
-| keys of index.ts | 474 | 474 | 0 | 0 | 0 |
-| helper classes | 148 | 148 | 0 | 0 | 0 |
-| variables | 121 | 121 | 0 | 0 | 0 |
-| theme keys | 63 | 63 | 0 | 0 | 0 |
+| keys of index.ts | 474 | 440 | 0 | 5 | 29 |
+| helper classes | 148 | 139 | 0 | 0 | 9 |
+| variables | 121 | 115 | 0 | 5 | 1 |
+| theme keys | 63 | 61 | 0 | 0 | 2 |
 | colors.ts entries | 64 | 63 | 0 | 0 | 1 |
-| StyleUtils functions | 59 | 59 | 0 | 0 | 0 |
+| StyleUtils functions | 59 | 47 | 0 | 0 | 12 |
 | font entries | 12 | 7 | 0 | 0 | 5 |
-| other exports and types | 169 | 167 | 0 | 0 | 2 |
+| other exports and types | 169 | 154 | 0 | 13 | 2 |
 
 | Kind | Name | Place | Why | Still named by | Read by a script |
 | --- | --- | --- | --- | --- | --- |
 | color | `brandIconBg` | src/styles/theme/colors.ts:24 | nothing uses it |  | scripts/generate-icons.mjs, scripts/sync-brand-colors.mjs |
+| declaration | `avatarFontSizes` | src/styles/utils/index.ts:77 | only dead code uses it | declaration:utils#getAvatarExtraFontSizeStyle |  |
+| declaration | `avatarBorderWidths` | src/styles/utils/index.ts:89 | only dead code uses it | declaration:utils#getAvatarBorderWidth |  |
+| declaration | `getAvatarExtraFontSizeStyle` | src/styles/utils/index.ts:223 | only dead code uses it | styleUtil:getAvatarExtraFontSizeStyle |  |
+| declaration | `getAvatarBorderWidth` | src/styles/utils/index.ts:232 | only dead code uses it | styleUtil:getAvatarBorderWidth |  |
+| declaration | `getBackgroundAndBorderStyle` | src/styles/utils/index.ts:304 | only dead code uses it | styleUtil:getBackgroundAndBorderStyle |  |
+| declaration | `getTextColorStyle` | src/styles/utils/index.ts:325 | only dead code uses it | styleUtil:getTextColorStyle |  |
+| declaration | `getPaddingLeft` | src/styles/utils/index.ts:624 | only dead code uses it | styleUtil:getPaddingLeft |  |
+| declaration | `getPaddingRight` | src/styles/utils/index.ts:633 | only dead code uses it | styleUtil:getPaddingRight |  |
+| declaration | `AvatarBorderStyleParams` | src/styles/utils/index.ts:674 | only dead code uses it | declaration:utils#getHorizontalStackedAvatarBorderStyle (type) |  |
+| declaration | `getHorizontalStackedAvatarBorderStyle` | src/styles/utils/index.ts:682 | only dead code uses it | styleUtil:getHorizontalStackedAvatarBorderStyle |  |
+| declaration | `getHorizontalStackedAvatarStyle` | src/styles/utils/index.ts:707 | only dead code uses it | styleUtil:getHorizontalStackedAvatarStyle |  |
+| declaration | `getHorizontalStackedOverlayAvatarStyle` | src/styles/utils/index.ts:720 | only dead code uses it | styleUtil:getHorizontalStackedOverlayAvatarStyle |  |
+| declaration | `AvatarSize` | src/styles/utils/types.ts:47 | only dead code uses it | declaration:utils#getHorizontalStackedOverlayAvatarStyle (type) |  |
 | declaration | `WorkspaceColorStyle` | src/styles/utils/types.ts:50 | nothing uses it |  |  |
 | declaration | `EreceiptColorStyle` | src/styles/utils/types.ts:51 | nothing uses it |  |  |
 | font | `SYSTEM` | src/styles/utils/FontUtils/fontFamily/multiFontFamily/index.ts:11 | nothing uses it |  |  |
@@ -140,6 +153,69 @@ Measured on `2bfb27ec7` on 2026-12-23, before the refactor, by a script that liv
 | font | `EXP_NEUE_ITALIC` | src/styles/utils/FontUtils/fontFamily/multiFontFamily/index.ts:38 | nothing uses it |  |  |
 | font | `EXP_NEUE_BOLD_ITALIC` | src/styles/utils/FontUtils/fontFamily/multiFontFamily/index.ts:43 | nothing uses it |  |  |
 | font | `EXP_NEW_KANSAS_MEDIUM_ITALIC` | src/styles/utils/FontUtils/fontFamily/multiFontFamily/index.ts:54 | nothing uses it |  |  |
+| helper | `br2` | src/styles/utils/borders.ts:7 | nothing uses it |  |  |
+| helper | `dInline` | src/styles/utils/display.ts:21 | nothing uses it |  |  |
+| helper | `mnw2` | src/styles/utils/sizing.ts:17 | nothing uses it |  |  |
+| helper | `wAuto` | src/styles/utils/sizing.ts:40 | nothing uses it |  |  |
+| helper | `mr5` | src/styles/utils/spacing.ts:78 | nothing uses it |  |  |
+| helper | `ml0` | src/styles/utils/spacing.ts:82 | nothing uses it |  |  |
+| helper | `mtAuto` | src/styles/utils/spacing.ts:134 | nothing uses it |  |  |
+| helper | `pr1` | src/styles/utils/spacing.ts:257 | nothing uses it |  |  |
+| helper | `pl1` | src/styles/utils/spacing.ts:281 | nothing uses it |  |  |
+| style | `displayNameTooltipEllipsis` | src/styles/index.ts:653 | nothing uses it |  |  |
+| style | `avatarInnerText` | src/styles/index.ts:671 | nothing uses it |  |  |
+| style | `avatarInnerTextSmall` | src/styles/index.ts:679 | nothing uses it |  |  |
+| style | `avatar` | src/styles/index.ts:687 | only dead code uses it | styleUtil:getContainerStyles |  |
+| style | `avatarMargin` | src/styles/index.ts:729 | only dead code uses it | styleUtil:getContainerStyles |  |
+| style | `avatarMarginChat` | src/styles/index.ts:733 | only dead code uses it | styleUtil:getContainerStyles |  |
+| style | `avatarMarginSmall` | src/styles/index.ts:737 | only dead code uses it | styleUtil:getContainerStyles |  |
+| style | `avatarMarginSmaller` | src/styles/index.ts:741 | only dead code uses it | styleUtil:getContainerStyles |  |
+| style | `highlightBG` | src/styles/index.ts:876 | nothing uses it |  |  |
+| style | `headerBarDesktopHeight` | src/styles/index.ts:945 | nothing uses it |  |  |
+| style | `headerProgressBarContainer` | src/styles/index.ts:967 | nothing uses it |  |  |
+| style | `headerProgressBar` | src/styles/index.ts:973 | nothing uses it |  |  |
+| style | `headerProgressBarFill` | src/styles/index.ts:981 | nothing uses it |  |  |
+| style | `noRightBorderRadius` | src/styles/index.ts:1071 | nothing uses it |  |  |
+| style | `noLeftBorderRadius` | src/styles/index.ts:1076 | nothing uses it |  |  |
+| style | `peopleRow` | src/styles/index.ts:2290 | nothing uses it |  |  |
+| style | `singleAvatar` | src/styles/index.ts:2627 | nothing uses it |  |  |
+| style | `singleAvatarSmall` | src/styles/index.ts:2634 | nothing uses it |  |  |
+| style | `singleAvatarMedium` | src/styles/index.ts:2641 | nothing uses it |  |  |
+| style | `secondAvatar` | src/styles/index.ts:2670 | nothing uses it |  |  |
+| style | `secondAvatarSmall` | src/styles/index.ts:2679 | nothing uses it |  |  |
+| style | `secondAvatarMedium` | src/styles/index.ts:2688 | nothing uses it |  |  |
+| style | `secondAvatarSubscript` | src/styles/index.ts:2697 | nothing uses it |  |  |
+| style | `secondAvatarSubscriptCompact` | src/styles/index.ts:2703 | nothing uses it |  |  |
+| style | `secondAvatarSubscriptSmallNormal` | src/styles/index.ts:2709 | nothing uses it |  |  |
+| style | `selectionListStickyHeader` | src/styles/index.ts:2727 | nothing uses it |  |  |
+| style | `optionsListSectionHeader` | src/styles/index.ts:2836 | nothing uses it |  |  |
+| style | `shortTermsHorizontalRule` | src/styles/index.ts:2864 | nothing uses it |  |  |
+| style | `subscriptIcon` | src/styles/index.ts:2914 | nothing uses it |  |  |
+| style | `lh16` | src/styles/index.ts:2985 | nothing uses it |  |  |
+| style | `textInputPrefixWrapper` | src/styles/index.ts:3078 | nothing uses it |  |  |
+| style | `textInputSuffixWrapper` | src/styles/index.ts:3090 | nothing uses it |  |  |
+| style | `textInputPrefix` | src/styles/index.ts:3102 | nothing uses it |  |  |
+| style | `textInputSuffix` | src/styles/index.ts:3109 | nothing uses it |  |  |
+| styleUtil | `getAvatarBorderRadius` | src/styles/utils/index.ts:801 | nothing uses it |  |  |
+| styleUtil | `getAvatarBorderWidth` | src/styles/utils/index.ts:803 | nothing uses it |  |  |
+| styleUtil | `getAvatarExtraFontSizeStyle` | src/styles/utils/index.ts:804 | nothing uses it |  |  |
+| styleUtil | `getBackgroundAndBorderStyle` | src/styles/utils/index.ts:807 | nothing uses it |  |  |
+| styleUtil | `getPaddingLeft` | src/styles/utils/index.ts:811 | nothing uses it |  |  |
+| styleUtil | `getPaddingRight` | src/styles/utils/index.ts:812 | nothing uses it |  |  |
+| styleUtil | `getHorizontalStackedAvatarBorderStyle` | src/styles/utils/index.ts:816 | nothing uses it |  |  |
+| styleUtil | `getHorizontalStackedAvatarStyle` | src/styles/utils/index.ts:817 | nothing uses it |  |  |
+| styleUtil | `getHorizontalStackedOverlayAvatarStyle` | src/styles/utils/index.ts:818 | nothing uses it |  |  |
+| styleUtil | `getTextColorStyle` | src/styles/utils/index.ts:831 | nothing uses it |  |  |
+| styleUtil | `getContainerStyles` | src/styles/utils/index.ts:1249 | nothing uses it |  |  |
+| styleUtil | `getCharacterPadding` | src/styles/utils/index.ts:1320 | nothing uses it |  |  |
+| themeKey | `activeComponentBG` | src/styles/theme/types.ts:56 | nothing uses it |  |  |
+| themeKey | `sidebar` | src/styles/theme/types.ts:57 | nothing uses it |  |  |
+| variable | `contentHeaderDesktopHeight` | src/styles/variables.ts:22 | only dead code uses it | style:headerBarDesktopHeight |  |
+| variable | `componentSizeMedium` | src/styles/variables.ts:29 | only dead code uses it | style:headerProgressBar |  |
+| variable | `fontSizeMedium` | src/styles/variables.ts:61 | only dead code uses it | declaration:utils#avatarFontSizes |  |
+| variable | `iconSizeXXXSmall` | src/styles/variables.ts:71 | only dead code uses it | style:headerProgressBar |  |
+| variable | `iconHeader` | src/styles/variables.ts:81 | nothing uses it |  |  |
+| variable | `avatarChatSpacing` | src/styles/variables.ts:110 | only dead code uses it | style:avatarMargin, style:avatarMarginChat, style:avatarMarginSmall, style:avatarMarginSmaller |  |
 
 ### Whole style files that nothing imports, or that hold only dead code
 
@@ -149,7 +225,7 @@ None.
 
 None.
 
-Files no import leads to from the entry points: src/components/Charts/WeeklyBars/WeeklyBars.tsx, src/components/FeatureGate.tsx, `src/components/Icon/__mocks__/KirokuIcons.ts`, `src/hooks/useResponsiveLayout/__mocks__/useResponsiveLayout.ts`, src/libs/MessageElement.ts, src/libs/actions/Device/getDeviceInfo/getBaseInfo.ts, src/libs/actions/Device/getDeviceInfo/getOSAndName/index.native.ts, src/libs/actions/Device/getDeviceInfo/getOSAndName/index.ts, src/libs/actions/Device/getDeviceInfo/getOSAndName/types.ts, src/libs/actions/Device/getDeviceInfo/index.android.ts, src/libs/actions/Device/getDeviceInfo/index.ios.ts, src/libs/actions/Device/getDeviceInfo/index.ts, src/libs/actions/Device/getDeviceInfo/types.ts, `src/libs/actions/OnyxUpdateManager/utils/__mocks__/applyUpdates.ts`, `src/libs/actions/OnyxUpdateManager/utils/__mocks__/index.ts`, `src/libs/actions/__mocks__/App.ts`, src/libs/common/Url.js, src/libs/common/tlds.jsx, src/libs/hashCode.ts, src/libs/shims/LinearGradientWeb.tsx, src/libs/shims/ReactNativeConfigWeb.js, src/types/utils/asMutable.ts, src/utils/SafeString.ts, src/utils/createProxyForObject.ts.
+Files no import leads to from the entry points: src/components/Charts/WeeklyBars/WeeklyBars.tsx, src/components/FeatureGate.tsx, src/libs/BootSplash/types.ts, src/libs/shims/LinearGradientWeb.tsx, src/libs/shims/ReactNativeConfigWeb.js, src/types/utils/asMutable.ts, src/utils/SafeString.ts.
 
 ### Uses the check can only read in part
 
@@ -519,14 +595,14 @@ By file: src/components/DateSelectorModal/Calendar.tsx 11, src/screens/Social/Ad
 
 ## f. Inline style objects
 
-How they reach the prop: direct 265, local constant 13, useMemo 7, module constant 5, function 4, typed as a style 3.
+How they reach the prop: direct 257, local constant 14, useMemo 6, module constant 5, function 4, typed as a style 3.
 
 ### Static: the same on every render, apart from the theme
 
 | Place | Prop | Text | Exact equivalent |
 | --- | --- | --- | --- |
-| src/App.tsx:43 | GestureHandlerRootView.style | `{flex: 1}` | `flex1` or `sessionsCalendarWeekCellBlank` |
-| src/components/Button/index.tsx:423 | PressableWithFeedback.wrapperStyle | `{...styles.cursorDisabled, ...styles.noSelect}` | by value only: `cursorDisabled` + `noSelect` |
+| src/App.tsx:34 | GestureHandlerRootView.style | `{flex: 1}` | `flex1` or `sessionsCalendarWeekCellBlank` |
+| src/components/Button/index.tsx:373 | PressableWithFeedback.wrapperStyle | `{...styles.cursorDisabled, ...styles.noSelect}` | by value only: `cursorDisabled` + `noSelect` |
 | src/components/Charts/BarList/BarList.tsx:70 | View.style | `{height: ROW_HEIGHT}` | none |
 | src/components/Charts/BarList/BarList.tsx:81 | View.style | `{ height: TRACK_HEIGHT, borderRadius: TRACK_HEIGHT / 2, backgroundColor: theme.border, overflow: 'hidden', }` | none |
 | src/components/Charts/BarList/BarList.tsx:98 | Text.style | `{width: 34}` | none |
@@ -574,11 +650,11 @@ How they reach the prop: direct 265, local constant 13, useMemo 7, module consta
 | src/components/LiveSessionCard.tsx:163 | Text.style | `{color: theme.danger}` | `textDanger` |
 | src/components/LiveSessionCard.tsx:205 | PressableWithFeedback.wrapperStyle | `{minWidth: QUICK_ADD_MIN_WIDTH}` | none |
 | src/components/LiveSessionCard.tsx:211 | PressableWithFeedback.style | `{ backgroundColor: theme.buttonDefaultBG, borderRadius: QUICK_ADD_RADIUS, }` | by value only: `br2` + `sessionTabActive` |
-| src/components/MenuItem.tsx:374 | Text.style | `{...styles.userSelectNone}` | `userSelectNone` |
-| src/components/Modal/BaseModal.tsx:282 | Animated.View.style | `{ backgroundColor: theme.transparent, borderWidth: 0, boxShadow: undefined, }` | none |
-| src/components/Modal/BaseModal.tsx:297 | View.style | `{zIndex: 1}` | `sessionRejectionToastPlace` |
+| src/components/MenuItem.tsx:334 | Text.style | `{...styles.userSelectNone}` | `userSelectNone` |
+| src/components/Modal/BaseModal.tsx:258 | Animated.View.style | `{ backgroundColor: theme.transparent, borderWidth: 0, boxShadow: undefined, }` | none |
+| src/components/Modal/BaseModal.tsx:273 | View.style | `{zIndex: 1}` | `sessionRejectionToastPlace` |
 | src/components/Modal/ReanimatedModal/Container/index.web.tsx:83 | Animated.View.style | `{zIndex: 1}` | `sessionRejectionToastPlace` |
-| src/components/Modal/ReanimatedModal/index.tsx:267 | KeyboardAvoidingView.style | `{margin: 0}` | `m0` |
+| src/components/Modal/ReanimatedModal/index.tsx:262 | KeyboardAvoidingView.style | `{margin: 0}` | `m0` |
 | src/components/Modals/AccountSuspendedModal.tsx:55 | Modal.innerContainerStyle | `{flex: 1, boxShadow: 'none'}` | by value only: `flex1` + `boxShadowNone` |
 | src/components/Modals/FullScreenModal.tsx:52 | Modal.innerContainerStyle | `{borderWidth: 0}` | none |
 | src/components/ProfileImage.tsx:62 | View.style | `{overflow: 'hidden'}` | `overflowHidden` or `swipeRow` |
@@ -586,7 +662,6 @@ How they reach the prop: direct 265, local constant 13, useMemo 7, module consta
 | src/components/PushNotifications/PushNotificationBanner.tsx:84 | PressableWithFeedback.style | `{ backgroundColor: theme.cardBG, borderColor: theme.border, shadowColor: theme.shadow, }` | none |
 | src/components/QRCodePanel.tsx:61 | View.style | `{backgroundColor: theme.white}` | none |
 | src/components/SafeArea/index.ios.tsx:23 | SafeAreaView.style | `{backgroundColor: theme.splashBG}` | `badgeSuccess` or `captureChipSelected` or `tipJarTierDiscSelected` |
-| src/components/SelectionList/RadioListItem.tsx:84 | TextWithTooltip.style | `{maxWidth: alternateTextMaxWidth}` | none |
 | src/components/SessionFeed/SessionFeedCaption.tsx:36 | Text.style, TextLines.style | `{color: theme.icon}` | none |
 | src/components/SessionFeed/SessionFeedPhotos.tsx:167 | Text.style | `{color: theme.white}` | `appleSignInButtonLabel` |
 | src/components/SessionFeed/SessionFeedWho.tsx:58 | View.style | `{ width: LIVE_DOT_SIZE, height: LIVE_DOT_SIZE, borderRadius: LIVE_DOT_SIZE / 2, backgroundColor: theme.danger, }` | by value only: `badgeDanger` + `sessionPhotoDot` |
@@ -623,7 +698,7 @@ How they reach the prop: direct 265, local constant 13, useMemo 7, module consta
 | src/components/SplashScreenHider/index.native.tsx:185 | ImageSVG.style | `{width: LOGO_SIZE, height: LOGO_SIZE}` | none |
 | src/components/Statistics/StatsFilterToolbar/index.tsx:91 | View.style | `{backgroundColor: appBG, borderBottomColor: border}` | none |
 | src/components/Statistics/StatsFilterToolbar/StatsFilterToolbarSkeleton.tsx:72 | View.style | `{backgroundColor: theme.appBG, borderBottomColor: theme.border}` | none |
-| src/components/TextInput/BaseTextInput/index.tsx:495 | InputComponent.style | `{ boxSizing: 'content-box', height: undefined, ...styles.overflowAuto, }` | none |
+| src/components/TextInput/BaseTextInput/index.tsx:425 | InputComponent.style | `{ boxSizing: 'content-box', height: undefined, ...styles.overflowAuto, }` | none |
 | src/components/TipJarPromptCard.tsx:111 | View.style | `{backgroundColor: theme.cardSoftBG, borderRadius: 12}` | none |
 | src/components/TopTabBar.tsx:90 | TabBar.style | `{backgroundColor: theme.appBG, borderBottomColor: theme.border}` | none |
 | src/components/TopTabBar.tsx:94 | TabBar.indicatorStyle | `{backgroundColor: theme.success}` | `badgeSuccess` or `captureChipSelected` or `tipJarTierDiscSelected` |
@@ -633,9 +708,9 @@ How they reach the prop: direct 265, local constant 13, useMemo 7, module consta
 | src/Kiroku.tsx:51 | View.style | `{ ...StyleSheet.absoluteFillObject, backgroundColor: colors.yellowStrong, zIndex: 19, }` | none |
 | src/libs/Navigation/AppNavigator/createModalCardStyleInterpolator.ts:57 | {containerStyle} | `{ overflow: 'hidden', }` | `overflowHidden` or `swipeRow` |
 | src/libs/Navigation/AppNavigator/defaultScreenOptions.ts:4 | {cardStyle} | `{ overflow: 'visible', flex: 1, }` | `flex1` + `overflowVisible` |
-| src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:133 | {cardStyle} | `{backgroundColor: 'transparent'}` | `bgTransparent` |
-| src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:171 | {cardStyle} | `{ ...StyleUtils.getNavigationModalCardStyle(), backgroundColor: 'transparent', width: '100%', top: 0, left: 0, position: 'fixed' as ViewStyle['position'], }` | none |
-| src/libs/Navigation/AppNavigator/Navigators/BottomTabNavigator.tsx:65 | {sceneStyle} | `{backgroundColor: theme.appBG}` | `paletteWeekPreviewSurface` or `appBG` or `selectionListStickyHeader` |
+| src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:131 | {cardStyle} | `{backgroundColor: 'transparent'}` | `bgTransparent` |
+| src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:169 | {cardStyle} | `{ ...StyleUtils.getNavigationModalCardStyle(), backgroundColor: 'transparent', width: '100%', top: 0, left: 0, position: 'fixed' as ViewStyle['position'], }` | none |
+| src/libs/Navigation/AppNavigator/Navigators/BottomTabNavigator.tsx:52 | {sceneStyle} | `{backgroundColor: theme.appBG}` | `paletteWeekPreviewSurface` or `appBG` or `selectionListStickyHeader` |
 | src/libs/Navigation/guards/TermsReConsentGuard.tsx:70 | Modal.innerContainerStyle | `{ boxShadow: 'none', borderRadius: 16, paddingBottom: 20, }` | none |
 | src/screens/DayOverview/DayOverviewSkeleton.tsx:18 | View.style | `{backgroundColor: theme.appBG}` | `paletteWeekPreviewSurface` or `appBG` or `selectionListStickyHeader` |
 | src/screens/DayOverview/DayOverviewSkeleton.tsx:37 | View.style | `{minHeight: 84, borderRadius: 8, backgroundColor: theme.cardBG}` | none |
@@ -650,14 +725,14 @@ How they reach the prop: direct 265, local constant 13, useMemo 7, module consta
 | src/screens/DrinkingSession/FriendSessionSummary/SessionOwnerRow.tsx:60 | View.style | `{ width: LIVE_DOT_SIZE, height: LIVE_DOT_SIZE, borderRadius: LIVE_DOT_SIZE / 2, backgroundColor: theme.danger, }` | by value only: `badgeDanger` + `sessionPhotoDot` |
 | src/screens/DrinkingSession/SessionSummaryScreen.tsx:251 | View.style | `{borderRadius: variables.componentBorderRadiusNormal}` | `br2` |
 | src/screens/ErrorScreen/NotFoundScreen.tsx:25 | View.style | `{backgroundColor: theme.appBG}` | `paletteWeekPreviewSurface` or `appBG` or `selectionListStickyHeader` |
-| src/screens/HomeScreen.tsx:390 | SessionFeed.contentContainerStyle | `{paddingBottom: startButtonBottom}` | `pb4` |
-| src/screens/HomeScreen.tsx:403 | ScrollView.contentContainerStyle | `{paddingBottom: startButtonBottom}` | `pb4` |
-| src/screens/HomeScreen.tsx:410 | OfflineIndicator.style | `{marginBottom: bottomTabBarHeight}` | `mb0` |
-| src/screens/HomeScreen.tsx:418 | View.style | `{bottom: startButtonBottom}` | none |
+| src/screens/HomeScreen.tsx:395 | SessionFeed.contentContainerStyle | `{paddingBottom: startButtonBottom}` | `pb4` |
+| src/screens/HomeScreen.tsx:408 | ScrollView.contentContainerStyle | `{paddingBottom: startButtonBottom}` | `pb4` |
+| src/screens/HomeScreen.tsx:415 | OfflineIndicator.style | `{marginBottom: bottomTabBarHeight}` | `mb0` |
+| src/screens/HomeScreen.tsx:423 | View.style | `{bottom: startButtonBottom}` | none |
 | src/screens/Settings/Account/ConnectedAccountsScreen.tsx:443 | View.style | `{borderWidth: 1, borderColor: theme.border}` | none |
-| src/screens/Settings/SettingsScreen.tsx:196 | {sectionStyle} | `{ ...styles.pt4, }` | `pt4` |
-| src/screens/Settings/SettingsScreen.tsx:325 | ScrollView.contentContainerStyle | `{paddingBottom: bottomTabBarHeight}` | `pb0` |
-| src/screens/Settings/SettingsScreen.tsx:336 | OfflineIndicator.style | `{marginBottom: bottomTabBarHeight}` | `mb0` |
+| src/screens/Settings/SettingsScreen.tsx:193 | {sectionStyle} | `{ ...styles.pt4, }` | `pt4` |
+| src/screens/Settings/SettingsScreen.tsx:310 | ScrollView.contentContainerStyle | `{paddingBottom: bottomTabBarHeight}` | `pb0` |
+| src/screens/Settings/SettingsScreen.tsx:321 | OfflineIndicator.style | `{marginBottom: bottomTabBarHeight}` | `mb0` |
 | src/screens/SharedSession/SessionInviteScreen.tsx:372 | View.style | `{backgroundColor: theme.cardBG, borderColor: theme.border}` | by value only: `borderColorTheme` + `highlightBG` |
 | src/screens/Social/AddFriends/InviteCodeView.tsx:116 | View.style | `{backgroundColor: theme.appColor}` | `badgeSuccess` or `captureChipSelected` or `tipJarTierDiscSelected` |
 | src/screens/Social/AddFriends/InviteCodeView.tsx:279 | View.style | `{backgroundColor: theme.cardBG, borderColor: theme.border}` | by value only: `borderColorTheme` + `highlightBG` |
@@ -739,28 +814,26 @@ How they reach the prop: direct 265, local constant 13, useMemo 7, module consta
 | src/components/FeedIntro/index.tsx:93 | View.style | `{maxWidth: appWidth, paddingTop: insets.top}` | `useWindowDimensions()` |  |
 | src/components/FeedIntro/index.tsx:139 | View.style | `{paddingBottom: Math.max(insets.bottom, MIN_BOTTOM_SPACE)}` | `useSafeAreaInsets()` |  |
 | src/components/FillerView.tsx:16 | View.style | `{ height: fillerHeight, backgroundColor: theme.appBG, }` | `height` | `backgroundColor: theme.appBG` |
-| src/components/HeaderWithBackButton/index.tsx:87 | View.style | `{width: '${progressBarPercentage}%'}` | `progressBarPercentage` |  |
 | src/components/ImageSVG/index.android.tsx:32 | Image.style | `{width, height}` | `width` |  |
 | src/components/ImageSVG/index.ios.tsx:21 | Image.style | `{width, height}` | `width` |  |
 | src/components/Info/HomeBanner.tsx:90 | Text.style | `{color: accent}` | `tone` |  |
 | src/components/Items/MonthlyOverviewCard.tsx:94 | Text.style | `{color: accentColor, fontSize: 24, lineHeight: 28}` | `accentColor` | `fontSize: 24`, `lineHeight: 28` |
 | src/components/Items/MonthlyOverviewCard.tsx:109 | Text.style | `{color: deltaColor}` | `deltaColor` |  |
-| src/components/Modal/BaseModal.tsx:262 | Animated.View.style | `{ paddingLeft: safeAreaPaddingLeft ?? 0, paddingRight: safeAreaPaddingRight ?? 0, }` | `useSafeAreaInsets()` |  |
+| src/components/Modal/BaseModal.tsx:238 | Animated.View.style | `{ paddingLeft: safeAreaPaddingLeft ?? 0, paddingRight: safeAreaPaddingRight ?? 0, }` | `useSafeAreaInsets()` |  |
 | src/components/Modal/ReanimatedModal/Backdrop/index.tsx:79 | View.style | `{backgroundColor, opacity: backdropOpacity}` | `style` |  |
-| src/components/Modal/ReanimatedModal/Backdrop/index.web.tsx:46 | Animated.View.style | `{ opacity: backdropOpacity, }` | `backdropOpacity` |  |
-| src/components/Modal/ReanimatedModal/index.tsx:153 | Backdrop.style | `{ width: '100%', height: windowHeight, backgroundColor: backdropColor, }` | `useWindowDimensions()` | `width: '100%'` |
-| src/components/Modal/ReanimatedModal/index.tsx:193 | Modal.style | `{zIndex: StyleSheet.flatten(style)?.zIndex}` | `style` |  |
-| src/components/Modal/ReanimatedModal/utils.ts:47 | a value of a style type | `{ transform: [{translateX: '${100 * (1 - progress)}%'}], }` | `progress` |  |
-| src/components/Modal/ReanimatedModal/utils.ts:51 | a value of a style type | `{ transform: [{translateY: '${100 * (1 - progress)}%'}], }` | `progress` |  |
-| src/components/Modal/ReanimatedModal/utils.ts:55 | a value of a style type | `{opacity: progress}` | `progress` |  |
+| src/components/Modal/ReanimatedModal/Backdrop/index.web.tsx:46 | Animated.View.style | `{ opacity: backdropOpacity, animationName: {from: {opacity: 0}, to: {opacity: backdropOpacity}}, animationDuration: animationInTiming, animationTimingFunction: cssEasing, }` | `backdropOpacity` |  |
+| src/components/Modal/ReanimatedModal/index.tsx:148 | Backdrop.style | `{ width: '100%', height: windowHeight, backgroundColor: backdropColor, }` | `useWindowDimensions()` | `width: '100%'` |
+| src/components/Modal/ReanimatedModal/index.tsx:188 | Modal.style | `{zIndex: StyleSheet.flatten(style)?.zIndex}` | `style` |  |
+| src/components/Modal/ReanimatedModal/utils.ts:20 | a value of a style type | `{ transform: [{translateX: '${100 * (1 - progress)}%'}], }` | `progress` |  |
+| src/components/Modal/ReanimatedModal/utils.ts:24 | a value of a style type | `{ transform: [{translateY: '${100 * (1 - progress)}%'}], }` | `progress` |  |
+| src/components/Modal/ReanimatedModal/utils.ts:28 | a value of a style type | `{opacity: progress}` | `progress` |  |
 | src/components/ProfileImage.tsx:128 | EnlargableImage.imageStyle | `{tintColor: iconTint}` | `photoUrl` |  |
 | src/components/PushNotifications/PushNotificationBanner.tsx:75 | Animated.View.style | `{top: insets.top + BANNER_TOP_OFFSET}` | `useSafeAreaInsets()` |  |
 | src/components/QRCodePanel.tsx:66 | View.style | `{top: logoOffset, left: logoOffset}` | `size` |  |
 | src/components/SafeAreaConsumer/index.android.tsx:37 | {safeAreaPaddingBottomStyle} | `{paddingBottom}` | `insets` |  |
 | src/components/SafeAreaConsumer/index.tsx:24 | {safeAreaPaddingBottomStyle} | `{paddingBottom}` | `insets` |  |
-| src/components/ScreenWrapper.tsx:279 | View.style | `{minHeight}` | `shouldEnableMinHeight` |  |
-| src/components/ScreenWrapper.tsx:291 | KeyboardAvoidingView.style | `{maxHeight}` | `shouldEnableMaxHeight` |  |
-| src/components/SelectionList/RadioListItem.tsx:70 | TextWithTooltip.style | `{paddingLeft}` | `item` |  |
+| src/components/ScreenWrapper.tsx:280 | View.style | `{minHeight}` | `shouldEnableMinHeight` |  |
+| src/components/ScreenWrapper.tsx:289 | KeyboardAvoidingView.style | `{maxHeight}` | `shouldEnableMaxHeight` |  |
 | src/components/SessionFeed/NewSessionsButton.tsx:62 | Animated.View.style | `{bottom}` | `bottom` |  |
 | src/components/SessionFeed/NewSessionsButton.tsx:65 | Animated.View.style | `{pointerEvents: isVisible ? 'box-none' : 'none'}` | `isVisible` |  |
 | src/components/SessionFeed/SessionFeedPhotos.tsx:108 | View.style | `{ aspectRatio: shape, backgroundColor: theme.skeletonBase, }` | `getShape()` | `backgroundColor: theme.skeletonBase` |
@@ -780,7 +853,6 @@ How they reach the prop: direct 265, local constant 13, useMemo 7, module consta
 | src/components/SessionsCalendar/SessionsCalendarWeekListView.tsx:291 | FlashList.contentContainerStyle | `{paddingBottom: Math.round(windowHeight * BOTTOM_SPACER_RATIO)}` | `useWindowDimensions()` |  |
 | src/components/SharedSession/SessionMemberAvatar.tsx:69 | View.style | `{top, left}` | `place` |  |
 | src/components/Skeleton/index.tsx:46 | View.style | `{width: resolvedWidth, height}` | `circle` |  |
-| src/components/Skeletons/ItemListSkeletonView.tsx:68 | View.style | `{opacity}` | `gradientOpacityEnabled` |  |
 | src/components/Social/FriendRequestsRow.tsx:108 | View.style | `{ marginLeft: index === 0 ? 0 : -STACKED_AVATAR_OVERLAP, zIndex: stackedIDs.length - index, borderColor: theme.cardSoftBG, backgroundColor: theme.buttonDefaultBG, }` | `index` | `borderColor: theme.cardSoftBG`, `backgroundColor: theme.buttonDefaultBG` |
 | src/components/Social/UserOverview.tsx:192 | Text.style | `{color: statusColor}` | `getStatusLine()` |  |
 | src/components/SplashScreenHider/index.native.tsx:161 | Animated.View.style | `{opacity}` | `new Animated.Value(1)` |  |
@@ -793,23 +865,19 @@ How they reach the prop: direct 265, local constant 13, useMemo 7, module consta
 | src/components/SwipeToRevealRow/index.tsx:260 | PressableWithFeedback.style | `{backgroundColor: action.backgroundColor}` | `action` |  |
 | src/components/SwipeToRevealRow/index.tsx:270 | Text.style | `{color: action.color}` | `action` |  |
 | src/components/Text.tsx:44 | RNText.style | `{ color: color ?? theme.text, fontSize, textAlign, ...FontUtils.fontFamily.platform[family], ...StyleSheet.flatten(style), }` | `color` |  |
-| src/components/TextInput/BaseTextInput/index.native.tsx:311 | View.style | `{ scrollPaddingTop: typeof maxAutoGrowHeight === 'number' ? 2 * maxAutoGrowHeight : undefined, }` | `typeof maxAutoGrowHeight` |  |
-| src/components/TextInput/BaseTextInput/index.native.tsx:446 | InputComponent.style | `{height, lineHeight: undefined}` | `height` | `lineHeight: undefined` |
-| src/components/TextInput/BaseTextInput/index.native.tsx:560 | Text.style | `{width: contentWidth}` | `contentWidth` |  |
-| src/components/TextInput/BaseTextInput/index.tsx:316 | View.style | `{ scrollPaddingTop: typeof maxAutoGrowHeight === 'number' ? 2 * maxAutoGrowHeight : undefined, }` | `typeof maxAutoGrowHeight` |  |
-| src/components/TextInput/BaseTextInput/index.tsx:488 | InputComponent.style | `{height, lineHeight}` | `height` |  |
-| src/components/TextInput/BaseTextInput/index.tsx:621 | Text.style | `{width: contentWidth}` | `contentWidth` |  |
-| src/components/TextInput/index.tsx:55 | BaseTextInput.textInputContainerStyles | `{ '--active-label-translate-y': '${styleConst.ACTIVE_LABEL_TRANSLATE_Y}px', '--active-label-scale': '${styleConst.ACTIVE_LABEL_SCALE}', '--label-transition-duration': '${styleConst.LABEL_ANIMATION_DURATION}ms', }` | `styleConst` |  |
+| src/components/TextInput/BaseTextInput/index.native.tsx:294 | View.style | `{ scrollPaddingTop: typeof maxAutoGrowHeight === 'number' ? 2 * maxAutoGrowHeight : undefined, }` | `typeof maxAutoGrowHeight` |  |
+| src/components/TextInput/BaseTextInput/index.native.tsx:399 | InputComponent.style | `{height, lineHeight: undefined}` | `height` | `lineHeight: undefined` |
+| src/components/TextInput/BaseTextInput/index.tsx:285 | View.style | `{ scrollPaddingTop: typeof maxAutoGrowHeight === 'number' ? 2 * maxAutoGrowHeight : undefined, }` | `typeof maxAutoGrowHeight` |  |
+| src/components/TextInput/BaseTextInput/index.tsx:418 | InputComponent.style | `{height, lineHeight}` | `height` |  |
+| src/components/TextInput/index.tsx:52 | BaseTextInput.textInputContainerStyles | `{ '--active-label-translate-y': '${styleConst.ACTIVE_LABEL_TRANSLATE_Y}px', '--active-label-scale': '${styleConst.ACTIVE_LABEL_SCALE}', '--label-transition-duration': '${styleConst.LABEL_ANIMATION_DURATION}ms', }` | `styleConst` |  |
 | src/components/TextInput/TextInputLabel/index.native.tsx:42 | Animated.Text.style | `{ left: '${-((1 - styleConst.ACTIVE_LABEL_SCALE) * 100) / 2}%', }` | `styleConst` |  |
 | src/components/TopTabBar.tsx:58 | Text.style | `{color}` | `color` |  |
 | src/hooks/useStyledSafeAreaInsets.ts:47 | {safeAreaPaddingBottomStyle} | `{paddingBottom}` | `useSafeAreaInsets()` |  |
 | src/libs/Navigation/AppNavigator/createModalCardStyleInterpolator.ts:31 | {cardStyle} | `{ opacity: progress, }` | `progress` |  |
-| src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:111 | {cardStyle} | `{ ...StyleUtils.getNavigationModalCardStyle(), width: isSmallScreenWidth ? '100%' : '200%', right: 0, }` | `isSmallScreenWidth` | `right: 0` |
-| src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:195 | {cardStyle} | `{ ...StyleUtils.getNavigationModalCardStyle(), width: isSmallScreenWidth ? '100%' : '200%', left: isSmallScreenWidth ? 0 : -variables.sideBarWidth, }` | `isSmallScreenWidth` |  |
-| src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:211 | {cardStyle} | `{ ...StyleUtils.getNavigationModalCardStyle(), width: isSmallScreenWidth ? '100%' : variables.sideBarWidth, marginLeft: isSmallScreenWidth ? 0 : -variables.sideBarWidth, ...(isSmallScreenWidth ? {} : themeStyles.borderRight), }` | `isSmallScreenWidth` |  |
-| src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:225 | {cardStyle} | `{ ...StyleUtils.getNavigationModalCardStyle(), marginLeft: isSmallScreenWidth ? 0 : -variables.sideBarWidth, }` | `isSmallScreenWidth` |  |
-| src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:239 | {cardStyle} | `{ ...StyleUtils.getNavigationModalCardStyle(), paddingRight: isSmallScreenWidth ? 0 : variables.sideBarWidth, }` | `isSmallScreenWidth` |  |
-| src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:250 | {cardStyle} | `{ ...StyleUtils.getNavigationModalCardStyle(), width: isSmallScreenWidth ? '100%' : variables.sideBarWidth, marginLeft: isSmallScreenWidth ? 0 : -variables.sideBarWidth, ...(isSmallScreenWidth ? {} : themeStyles.borderRight), }` | `isSmallScreenWidth` |  |
+| src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:109 | {cardStyle} | `{ ...StyleUtils.getNavigationModalCardStyle(), width: isSmallScreenWidth ? '100%' : '200%', right: 0, }` | `isSmallScreenWidth` | `right: 0` |
+| src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:188 | {cardStyle} | `{ ...StyleUtils.getNavigationModalCardStyle(), marginLeft: isSmallScreenWidth ? 0 : -variables.sideBarWidth, }` | `isSmallScreenWidth` |  |
+| src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:202 | {cardStyle} | `{ ...StyleUtils.getNavigationModalCardStyle(), paddingRight: isSmallScreenWidth ? 0 : variables.sideBarWidth, }` | `isSmallScreenWidth` |  |
+| src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:213 | {cardStyle} | `{ ...StyleUtils.getNavigationModalCardStyle(), width: isSmallScreenWidth ? '100%' : variables.sideBarWidth, marginLeft: isSmallScreenWidth ? 0 : -variables.sideBarWidth, ...(isSmallScreenWidth ? {} : themeStyles.borderRight), }` | `isSmallScreenWidth` |  |
 | src/libs/Navigation/AppNavigator/ModalStackNavigators/sessionsCalendarTransition.ts:16 | {cardStyle} | `{ opacity: progress, transform: [ { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1], }), }, ], }` | `current` |  |
 | src/libs/shims/LinearGradientWeb.tsx:37 | View.style | `{backgroundColor: colors[0]}` | `colors` |  |
 | src/libs/shims/LinearGradientWeb.tsx:45 | View.style | `{backgroundImage: 'linear-gradient(to bottom, ${stops.join(', ')})'}` | `colors` |  |
@@ -832,9 +900,9 @@ How they reach the prop: direct 265, local constant 13, useMemo 7, module consta
 
 | Times | Value in the dark theme on web | Places |
 | --- | --- | --- |
-| 10 | `{"flex":1}` | src/App.tsx:43, src/components/DateSelectorModal/Calendar.tsx:51, src/components/SessionPhotoViewer/SessionPhotoViewerStage.tsx:75, src/components/Statistics/StatsFilterToolbar/index.tsx:27, src/components/Statistics/StatsFilterToolbar/StatsFilterToolbarSkeleton.tsx:40, src/screens/Social/AddFriends/InviteCodeView.tsx:106, src/screens/Statistics/StatisticsTabs.tsx:107, src/screens/Statistics/StatisticsTabs.tsx:110, src/screens/Statistics/tabs/PatternsTab.tsx:34, src/screens/Statistics/tabs/PatternsTab.tsx:45 |
+| 10 | `{"flex":1}` | src/App.tsx:34, src/components/DateSelectorModal/Calendar.tsx:51, src/components/SessionPhotoViewer/SessionPhotoViewerStage.tsx:75, src/components/Statistics/StatsFilterToolbar/index.tsx:27, src/components/Statistics/StatsFilterToolbar/StatsFilterToolbarSkeleton.tsx:40, src/screens/Social/AddFriends/InviteCodeView.tsx:106, src/screens/Statistics/StatisticsTabs.tsx:107, src/screens/Statistics/StatisticsTabs.tsx:110, src/screens/Statistics/tabs/PatternsTab.tsx:34, src/screens/Statistics/tabs/PatternsTab.tsx:45 |
 | 7 | `{"backgroundColor":"#F5C400"}` | src/components/CountBadge.tsx:39, src/components/DateSelectorModal/Calendar.tsx:249, src/components/SafeArea/index.ios.tsx:23, src/components/TopTabBar.tsx:94, src/screens/Social/AddFriends/InviteCodeView.tsx:116, src/screens/Social/SocialScreen.tsx:54, src/screens/Statistics/StatisticsScreenSkeleton.tsx:91 |
-| 7 | `{"backgroundColor":"#0D1117"}` | src/components/ProfileImage.tsx:88, src/components/SessionsCalendar/SessionsCalendarCompactSkeleton.tsx:49, src/components/SessionsCalendar/SessionsCalendarSkeleton.tsx:34, src/libs/Navigation/AppNavigator/Navigators/BottomTabNavigator.tsx:65, src/screens/DayOverview/DayOverviewSkeleton.tsx:18, src/screens/ErrorScreen/NotFoundScreen.tsx:25, src/screens/Statistics/StatisticsTabs.tsx:202 |
+| 7 | `{"backgroundColor":"#0D1117"}` | src/components/ProfileImage.tsx:88, src/components/SessionsCalendar/SessionsCalendarCompactSkeleton.tsx:49, src/components/SessionsCalendar/SessionsCalendarSkeleton.tsx:34, src/libs/Navigation/AppNavigator/Navigators/BottomTabNavigator.tsx:52, src/screens/DayOverview/DayOverviewSkeleton.tsx:18, src/screens/ErrorScreen/NotFoundScreen.tsx:25, src/screens/Statistics/StatisticsTabs.tsx:202 |
 | 5 | `{"backgroundColor":"#11161D","borderRadius":12}` | src/components/Info/HomeBanner.tsx:57, src/components/Items/MonthlyOverviewCard.tsx:193, src/components/LiveSessionCard.tsx:97, src/components/SessionInvitesCard.tsx:350, src/components/TipJarPromptCard.tsx:111 |
 | 4 | `{"marginHorizontal":-4}` | src/components/Charts/ChartSkeleton/KpiRowSkeleton.tsx:46, src/components/Charts/KpiCard/KpiCardGroup.tsx:28, src/screens/Statistics/tabs/breakdown/PerTypeWeeklyMultiples.tsx:137, src/screens/Statistics/tabs/breakdown/PerTypeWeeklyMultiples.tsx:178 |
 | 4 | `{"columnGap":6}` | src/components/Charts/TrendLine/WeeklyTrendLegend.tsx:36, src/components/Charts/TrendLine/WeeklyTrendLegend.tsx:51, src/components/Charts/TrendLine/WeeklyTrendLegend.tsx:67, src/screens/Statistics/tabs/breakdown/DrinkTypeLegend.tsx:63 |
@@ -843,13 +911,13 @@ How they reach the prop: direct 265, local constant 13, useMemo 7, module consta
 | 4 | `{"position":"absolute"}` | src/components/LinkAnimation.tsx:224, src/components/LinkAnimation.tsx:238, src/components/LinkAnimation.tsx:252, src/components/QRCodePanel.tsx:20 |
 | 4 | `{"color":"#FFFFFF"}` | src/components/SessionFeed/SessionFeedPhotos.tsx:167, src/components/SessionNumberBlock.tsx:155, src/components/SessionPhotoViewer/index.tsx:248, src/screens/DrinkingSession/FriendSessionSummary/FriendSessionPhotos.tsx:226 |
 | 4 | `{"backgroundColor":"#0D1117","borderBottomColor":"#3D444D"}` | src/components/Statistics/StatsFilterToolbar/index.tsx:91, src/components/Statistics/StatsFilterToolbar/StatsFilterToolbarSkeleton.tsx:72, src/components/TopTabBar.tsx:90, src/screens/Statistics/StatisticsScreenSkeleton.tsx:73 |
-| 4 | `{"marginBottom":0}` | src/screens/HomeScreen.tsx:410, src/screens/Settings/SettingsScreen.tsx:336, src/screens/Social/SocialScreen.tsx:121, src/screens/Statistics/StatisticsScreen.tsx:74 |
+| 4 | `{"marginBottom":0}` | src/screens/HomeScreen.tsx:415, src/screens/Settings/SettingsScreen.tsx:321, src/screens/Social/SocialScreen.tsx:121, src/screens/Statistics/StatisticsScreen.tsx:74 |
 | 4 | `{"maxWidth":420}` | src/screens/SharedSession/JoinSessionCodeScreen.tsx:25, src/screens/SharedSession/SessionInviteScreen.tsx:63, src/screens/Social/AddFriends/InviteCodeView.tsx:56, src/screens/Social/AddFriendScreen.tsx:45 |
 | 3 | `{"backgroundColor":"#E1E7EDAA","height":2,"width":4}` | src/components/Charts/TrendLine/WeeklyTrendLegend.tsx:71, src/components/Charts/TrendLine/WeeklyTrendLegend.tsx:74, src/components/Charts/TrendLine/WeeklyTrendLegend.tsx:77 |
-| 3 | `{"zIndex":1}` | src/components/Modal/BaseModal.tsx:297, src/components/Modal/ReanimatedModal/Container/index.web.tsx:83, src/components/SessionPhotoViewer/SessionPhotoViewerStage.tsx:72 |
+| 3 | `{"zIndex":1}` | src/components/Modal/BaseModal.tsx:273, src/components/Modal/ReanimatedModal/Container/index.web.tsx:83, src/components/SessionPhotoViewer/SessionPhotoViewerStage.tsx:72 |
 | 3 | `{"color":"#9198A1"}` | src/components/SessionFeed/SessionFeedCaption.tsx:36, src/components/SharedSession/JoinSessionEntry.tsx:57, src/components/Social/FriendListSectionHeader.tsx:51 |
 | 3 | `{"backgroundColor":"#11161D","borderRadius":10,"height":104,"width":104}` | src/components/SessionPhotoGallery/index.tsx:107, src/components/SessionPhotoGallery/index.tsx:314, src/components/SessionPhotoGallery/index.tsx:441 |
-| 3 | `{"paddingBottom":0}` | src/screens/Settings/SettingsScreen.tsx:325, src/screens/Social/SocialScreen.tsx:118, src/screens/Statistics/StatisticsTabs.tsx:195 |
+| 3 | `{"paddingBottom":0}` | src/screens/Settings/SettingsScreen.tsx:310, src/screens/Social/SocialScreen.tsx:118, src/screens/Statistics/StatisticsTabs.tsx:195 |
 | 3 | `{"alignItems":"center","borderRadius":16,"borderWidth":1,"justifyContent":"center","paddingHorizontal":12,"paddingVertical":6}` | src/components/Statistics/StatsFilterToolbar/ComparisonToggle.tsx:11, src/components/Statistics/StatsFilterToolbar/DrinkTypeChipRow.tsx:22, src/components/Statistics/StatsFilterToolbar/SessionTypeToggle.tsx:10 |
 | 2 | `{"columnGap":14,"rowGap":6}` | src/components/Charts/TrendLine/WeeklyTrendLegend.tsx:34, src/screens/Statistics/tabs/breakdown/DrinkTypeLegend.tsx:49 |
 | 2 | `{"boxShadow":"none","flex":1}` | src/components/Modals/AccountSuspendedModal.tsx:55, src/components/VerifyEmailModal.tsx:411 |
@@ -859,7 +927,7 @@ How they reach the prop: direct 265, local constant 13, useMemo 7, module consta
 | 2 | `{"height":108,"width":108}` | src/components/SplashScreenHider/index.native.tsx:174, src/components/SplashScreenHider/index.native.tsx:185 |
 | 2 | `{"marginTop":10}` | src/screens/DrinkingSession/FriendSessionSummary/FriendSessionPhotos.tsx:169, src/screens/DrinkingSession/FriendSessionSummary/index.tsx:205 |
 | 2 | `{"gap":12}` | src/screens/DrinkingSession/FriendSessionSummary/SessionOwnerRow.tsx:43, src/components/Social/InviteAppDownloadButtons/index.tsx:29 |
-| 2 | `{"paddingBottom":16}` | src/screens/HomeScreen.tsx:390, src/screens/HomeScreen.tsx:403 |
+| 2 | `{"paddingBottom":16}` | src/screens/HomeScreen.tsx:395, src/screens/HomeScreen.tsx:408 |
 | 2 | `{"backgroundColor":"#151B23","borderColor":"#3D444D"}` | src/screens/SharedSession/SessionInviteScreen.tsx:372, src/screens/Social/AddFriends/InviteCodeView.tsx:279 |
 | 2 | `{"paddingHorizontal":16}` | src/screens/Statistics/tabs/breakdown/DrinkTypeDonut.tsx:251, src/components/SessionPhotoViewer/index.tsx:62 |
 | 2 | `{"borderBottomWidth":1,"paddingHorizontal":16,"paddingVertical":8,"rowGap":8}` | src/components/Statistics/StatsFilterToolbar/index.tsx:15, src/components/Statistics/StatsFilterToolbar/StatsFilterToolbarSkeleton.tsx:17 |
@@ -870,7 +938,7 @@ How they reach the prop: direct 265, local constant 13, useMemo 7, module consta
 
 ## g. Raw colours outside `theme/colors.ts`
 
-By kind: hex 41, transparent 21, rgb 16, alpha suffix 11, name 8.
+By kind: hex 41, transparent 21, rgb 16, alpha suffix 11, name 7.
 
 | Place | Kind | Text | Given to | Same value | Note |
 | --- | --- | --- | --- | --- | --- |
@@ -909,23 +977,22 @@ By kind: hex 41, transparent 21, rgb 16, alpha suffix 11, name 8.
 | src/components/KirokuLogo/logoShapes.ts:126 | hex | `#FFFFFF` | `fill` | `colors.white`, `colors.brandIconBg`, `colors.productLight100`, `theme.white` | logo artwork, keep |
 | src/components/KirokuLogo/logoShapes.ts:131 | hex | `#1A1A1A` | `fill` |  | logo artwork, keep |
 | src/components/Modal/ReanimatedModal/index.tsx:36 | name | `black` | `backdropColor` |  |  |
-| src/components/PopoverMenu.tsx:153 | name | `gray` | `iconFill` |  |  |
 | src/components/Popups/NumericSlider.tsx:53 | hex | `#000000` | `tintColor` | `colors.black`, `theme.shadow` |  |
 | src/components/Statistics/StatsFilterToolbar/ComparisonToggle.tsx:65 | transparent | `transparent` | `backgroundColor` | `colors.transparent`, `theme.transparent` |  |
 | src/components/Statistics/StatsFilterToolbar/DrinkTypeChipRow.tsx:54 | transparent | `transparent` | `backgroundColor` | `colors.transparent`, `theme.transparent` |  |
 | src/components/Statistics/StatsFilterToolbar/RangeSegmentedControl.tsx:62 | transparent | `transparent` | `backgroundColor` | `colors.transparent`, `theme.transparent` |  |
 | src/components/Statistics/StatsFilterToolbar/SessionTypeToggle.tsx:48 | transparent | `transparent` | `backgroundColor` | `colors.transparent`, `theme.transparent` |  |
-| src/components/TextInput/BaseTextInput/index.native.tsx:437 | transparent | `transparent` | `underlineColorAndroid` | `colors.transparent`, `theme.transparent` |  |
-| src/components/TextInput/BaseTextInput/index.tsx:476 | transparent | `transparent` | `underlineColorAndroid` | `colors.transparent`, `theme.transparent` |  |
+| src/components/TextInput/BaseTextInput/index.native.tsx:391 | transparent | `transparent` | `underlineColorAndroid` | `colors.transparent`, `theme.transparent` |  |
+| src/components/TextInput/BaseTextInput/index.tsx:408 | transparent | `transparent` | `underlineColorAndroid` | `colors.transparent`, `theme.transparent` |  |
 | src/components/TransparentOverlay/TransparentOverlay.tsx:36 | rgb | `rgba(0, 0, 0, 0.005)` | `backgroundColor` |  |  |
-| src/languages/cs_cz.ts:753 | hex | `#1A2B3C` | `invalid` |  | example in a text, keep |
-| src/languages/en.ts:739 | hex | `#1A2B3C` | `invalid` |  | example in a text, keep |
+| src/languages/cs_cz.ts:758 | hex | `#1A2B3C` | `invalid` |  | example in a text, keep |
+| src/languages/en.ts:744 | hex | `#1A2B3C` | `invalid` |  | example in a text, keep |
 | src/libs/DataHandling.ts:362 | name | `green` | `UNITS_SCALE_COLORS` |  | names of palette steps |
 | src/libs/DataHandling.ts:362 | name | `yellow` | `UNITS_SCALE_COLORS` |  | names of palette steps |
 | src/libs/DataHandling.ts:362 | name | `orange` | `UNITS_SCALE_COLORS` |  | names of palette steps |
 | src/libs/DataHandling.ts:362 | name | `red` | `UNITS_SCALE_COLORS` |  | names of palette steps |
-| src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:133 | transparent | `transparent` | `backgroundColor` | `colors.transparent`, `theme.transparent` |  |
-| src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:173 | transparent | `transparent` | `backgroundColor` | `colors.transparent`, `theme.transparent` |  |
+| src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:131 | transparent | `transparent` | `backgroundColor` | `colors.transparent`, `theme.transparent` |  |
+| src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:171 | transparent | `transparent` | `backgroundColor` | `colors.transparent`, `theme.transparent` |  |
 | src/libs/SessionColorPalettes.ts:18 | hex | `#008000` | `green` |  | saved palette data, keep |
 | src/libs/SessionColorPalettes.ts:19 | hex | `#FFFF00` | `yellow` |  | saved palette data, keep |
 | src/libs/SessionColorPalettes.ts:20 | hex | `#FFA500` | `orange` |  | saved palette data, keep |
@@ -1040,13 +1107,13 @@ A scaled variable grows with the text size set on the phone, so it never equals 
 
 - index: spacing 211, position 113, size 108, radius 78, border width 56
 - styleUtils: spacing 28, border width 10, position 6, radius 4, size 3
-- components: spacing 113, size 62, position 50, radius 48, border width 14
+- components: spacing 112, size 62, position 49, radius 48, border width 14
 
 ### By value
 
 | Value | index.ts | StyleUtils | Components | Properties | Helper classes | Variables |
 | --- | --- | --- | --- | --- | --- | --- |
-| 0 | 92 | 26 | 51 | right 27, left 26, top 24, bottom 19, borderWidth 14, marginLeft 9, paddingRight 7, paddingLeft 6, minWidth 5, borderRadius 5, width 3, margin 2, borderTopRightRadius 2, borderBottomRightRadius 2, marginTop 2, marginBottom 2, flexBasis 1, marginHorizontal 1, borderTopWidth 1, borderBottomWidth 1, borderLeftWidth 1, borderRightWidth 1, borderTopLeftRadius 1, borderBottomLeftRadius 1, outlineWidth 1, paddingVertical 1, minHeight 1, height 1, paddingTop 1, paddingBottom 1 | flexGrow0 (flexGrow), flexShrink0 (flexShrink), l0 (left), r0 (right), m0 (margin), mh0 (marginHorizontal), mr0 (marginRight), ml0 (marginLeft), mt0 (marginTop), mb0 (marginBottom), ph0 (paddingHorizontal), pr0 (paddingRight), pl0 (paddingLeft), pt0 (paddingTop), pb0 (paddingBottom) |  |
+| 0 | 92 | 26 | 49 | right 27, left 25, top 24, bottom 19, borderWidth 14, marginLeft 8, paddingRight 7, paddingLeft 6, minWidth 5, borderRadius 5, width 3, margin 2, borderTopRightRadius 2, borderBottomRightRadius 2, marginTop 2, marginBottom 2, flexBasis 1, marginHorizontal 1, borderTopWidth 1, borderBottomWidth 1, borderLeftWidth 1, borderRightWidth 1, borderTopLeftRadius 1, borderBottomLeftRadius 1, outlineWidth 1, paddingVertical 1, minHeight 1, height 1, paddingTop 1, paddingBottom 1 | flexGrow0 (flexGrow), flexShrink0 (flexShrink), l0 (left), r0 (right), m0 (margin), mh0 (marginHorizontal), mr0 (marginRight), ml0 (marginLeft), mt0 (marginTop), mb0 (marginBottom), ph0 (paddingHorizontal), pr0 (paddingRight), pl0 (paddingLeft), pt0 (paddingTop), pb0 (paddingBottom) |  |
 | 2 | 50 | 7 | 38 | borderRadius 45, borderWidth 13, height 10, top 5, marginTop 4, left 3, width 3, paddingVertical 2, gap 2, borderBottomWidth 2, columnGap 1, marginHorizontal 1, paddingTop 1, borderLeftWidth 1, borderRightWidth 1, padding 1 | flexGrow2 (flexGrow) |  |
 | 12 | 41 | 1 | 30 | borderRadius 20, paddingHorizontal 10, gap 6, paddingVertical 5, right 4, marginRight 4, marginHorizontal 3, paddingTop 3, left 2, paddingBottom 2, marginTop 2, width 1, rowGap 1, padding 1, height 1, marginLeft 1, columnGap 1, marginBottom 1, paddingLeft 1, top 1, paddingRight 1, bottom 1 | br3 (borderRadius), mh3 (marginHorizontal), mr3 (marginRight), ml3 (marginLeft), mt3 (marginTop), mb3 (marginBottom), p3 (padding), pv3 (paddingVertical), ph3 (paddingHorizontal), pr3 (paddingRight), pl3 (paddingLeft), pt3 (paddingTop), pb3 (paddingBottom), gap3 (gap) | `avatarSizeSmallSubscript` (avatar size, unscaled), `iconSizeExtraSmall` (icon size, unscaled), `gutterWidth` (spacing, unscaled), `avatarChatSpacing` (spacing, unscaled) |
 | 8 | 44 | 0 | 23 | paddingVertical 6, gap 6, paddingHorizontal 5, columnGap 5, marginTop 5, borderRadius 5, marginLeft 5, paddingBottom 5, height 4, rowGap 3, paddingRight 3, marginRight 3, marginBottom 3, width 2, top 2, paddingLeft 2, paddingTop 1, bottom 1, right 1 | br2 (borderRadius), mnw2 (minWidth), m2 (margin), mh2 (marginHorizontal), mv2 (marginVertical), mr2 (marginRight), ml2 (marginLeft), mt2 (marginTop), mb2 (marginBottom), p2 (padding), pv2 (paddingVertical), ph2 (paddingHorizontal), pr2 (paddingRight), pl2 (paddingLeft), pt2 (paddingTop), pb2 (paddingBottom), gap2 (gap) | `spacing2` (spacing, unscaled), `componentBorderRadius` (radius, unscaled), `componentBorderRadiusNormal` (radius, unscaled), `borderRadiusSmall` (radius, unscaled) |
@@ -1199,7 +1266,7 @@ A scaled variable grows with the text size set on the phone, so it never equals 
 
 #### components
 
-- 0: flexBasis src/components/Charts/DistributionBar/DistributionBar.tsx:68, left src/components/Charts/DowHourHeatmap/DowHourHeatmap.tsx:147, top src/components/Charts/DowHourHeatmap/DowHourHeatmap.tsx:162, top src/components/Charts/DowHourHeatmap/DowHourHeatmap.tsx:216, left src/components/Charts/HourPolar/HourPolar.tsx:236, top src/components/Charts/HourPolar/HourPolar.tsx:237, top src/components/Charts/TrendLine/TrendLine.tsx:168, left src/components/Charts/TrendLine/TrendLine.tsx:169, right src/components/Charts/TrendLine/TrendLine.tsx:170, bottom src/components/Charts/TrendLine/TrendLine.tsx:171, paddingLeft src/components/Modal/BaseModal.tsx:263, paddingRight src/components/Modal/BaseModal.tsx:264, borderWidth src/components/Modal/BaseModal.tsx:284, margin src/components/Modal/ReanimatedModal/index.tsx:267, borderWidth src/components/Modals/FullScreenModal.tsx:52, width src/components/PushNotifications/PushNotificationBanner.tsx:32, marginLeft src/components/SessionInvitesCard.tsx:191, top src/components/SessionPhotoGallery/index.tsx:132, right src/components/SessionPhotoGallery/index.tsx:133, bottom src/components/SessionPhotoGallery/index.tsx:134, left src/components/SessionPhotoGallery/index.tsx:135, top src/components/SessionPhotoGallery/index.tsx:146, right src/components/SessionPhotoGallery/index.tsx:146, bottom src/components/SessionPhotoGallery/index.tsx:146, left src/components/SessionPhotoGallery/index.tsx:146, left src/components/SessionPhotoGallery/index.tsx:164, right src/components/SessionPhotoGallery/index.tsx:165, bottom src/components/SessionPhotoGallery/index.tsx:166, top src/components/SessionPhotoGallery/index.tsx:193, right src/components/SessionPhotoGallery/index.tsx:194, right src/components/SessionPhotoGallery/index.tsx:462, bottom src/components/SessionPhotoGallery/index.tsx:463, top src/components/SignInButtons/GoogleSignIn/index.tsx:217, left src/components/SignInButtons/GoogleSignIn/index.tsx:218, right src/components/SignInButtons/GoogleSignIn/index.tsx:219, bottom src/components/SignInButtons/GoogleSignIn/index.tsx:220, marginLeft src/components/Social/FriendRequestsRow.tsx:109, minWidth src/components/Social/UserOverview.tsx:35, right src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:117, top src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:175, left src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:176, left src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:202, marginLeft src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:216, marginLeft src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:229, paddingRight src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:241, marginLeft src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:255, left src/screens/DrinkingSession/FriendSessionSummary/FriendSessionPhotos.tsx:144, right src/screens/DrinkingSession/FriendSessionSummary/FriendSessionPhotos.tsx:144, bottom src/screens/DrinkingSession/FriendSessionSummary/FriendSessionPhotos.tsx:144, left src/screens/Statistics/tabs/breakdown/DrinkTypeDonut.tsx:240, top src/screens/Statistics/tabs/breakdown/DrinkTypeDonut.tsx:241
+- 0: flexBasis src/components/Charts/DistributionBar/DistributionBar.tsx:68, left src/components/Charts/DowHourHeatmap/DowHourHeatmap.tsx:147, top src/components/Charts/DowHourHeatmap/DowHourHeatmap.tsx:162, top src/components/Charts/DowHourHeatmap/DowHourHeatmap.tsx:216, left src/components/Charts/HourPolar/HourPolar.tsx:236, top src/components/Charts/HourPolar/HourPolar.tsx:237, top src/components/Charts/TrendLine/TrendLine.tsx:168, left src/components/Charts/TrendLine/TrendLine.tsx:169, right src/components/Charts/TrendLine/TrendLine.tsx:170, bottom src/components/Charts/TrendLine/TrendLine.tsx:171, paddingLeft src/components/Modal/BaseModal.tsx:239, paddingRight src/components/Modal/BaseModal.tsx:240, borderWidth src/components/Modal/BaseModal.tsx:260, margin src/components/Modal/ReanimatedModal/index.tsx:262, borderWidth src/components/Modals/FullScreenModal.tsx:52, width src/components/PushNotifications/PushNotificationBanner.tsx:32, marginLeft src/components/SessionInvitesCard.tsx:191, top src/components/SessionPhotoGallery/index.tsx:132, right src/components/SessionPhotoGallery/index.tsx:133, bottom src/components/SessionPhotoGallery/index.tsx:134, left src/components/SessionPhotoGallery/index.tsx:135, top src/components/SessionPhotoGallery/index.tsx:146, right src/components/SessionPhotoGallery/index.tsx:146, bottom src/components/SessionPhotoGallery/index.tsx:146, left src/components/SessionPhotoGallery/index.tsx:146, left src/components/SessionPhotoGallery/index.tsx:164, right src/components/SessionPhotoGallery/index.tsx:165, bottom src/components/SessionPhotoGallery/index.tsx:166, top src/components/SessionPhotoGallery/index.tsx:193, right src/components/SessionPhotoGallery/index.tsx:194, right src/components/SessionPhotoGallery/index.tsx:462, bottom src/components/SessionPhotoGallery/index.tsx:463, top src/components/SignInButtons/GoogleSignIn/index.tsx:217, left src/components/SignInButtons/GoogleSignIn/index.tsx:218, right src/components/SignInButtons/GoogleSignIn/index.tsx:219, bottom src/components/SignInButtons/GoogleSignIn/index.tsx:220, marginLeft src/components/Social/FriendRequestsRow.tsx:109, minWidth src/components/Social/UserOverview.tsx:35, right src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:115, top src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:173, left src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:174, marginLeft src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:192, paddingRight src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:204, marginLeft src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:218, left src/screens/DrinkingSession/FriendSessionSummary/FriendSessionPhotos.tsx:144, right src/screens/DrinkingSession/FriendSessionSummary/FriendSessionPhotos.tsx:144, bottom src/screens/DrinkingSession/FriendSessionSummary/FriendSessionPhotos.tsx:144, left src/screens/Statistics/tabs/breakdown/DrinkTypeDonut.tsx:240, top src/screens/Statistics/tabs/breakdown/DrinkTypeDonut.tsx:241
 - 2: borderRadius src/components/Charts/BarList/BarList.tsx:83 (part of a sum), borderRadius src/components/Charts/BarList/BarList.tsx:92 (part of a sum), borderRadius src/components/Charts/ChartSkeleton/ChartSkeleton.tsx:293 (part of a sum), borderRadius src/components/Charts/ChartSkeleton/ChartSkeleton.tsx:322 (part of a sum), borderRadius src/components/Charts/ChartSkeleton/ChartSkeleton.tsx:330 (part of a sum), borderRadius src/components/Charts/ChartSkeleton/ChartSkeleton.tsx:385, borderRadius src/components/Charts/DistributionBar/DistributionBar.tsx:56 (part of a sum), top src/components/Charts/DowHourHeatmap/DowHourHeatmap.tsx:200 (part of a sum), left src/components/Charts/HourPolar/HourPolar.tsx:220 (part of a sum), top src/components/Charts/HourPolar/HourPolar.tsx:221 (part of a sum), borderRadius src/components/Charts/TrendLine/WeeklyTrendLegend.tsx:41, borderRadius src/components/Charts/TrendLine/WeeklyTrendLegend.tsx:56, columnGap src/components/Charts/TrendLine/WeeklyTrendLegend.tsx:69, height src/components/Charts/TrendLine/WeeklyTrendLegend.tsx:71, height src/components/Charts/TrendLine/WeeklyTrendLegend.tsx:74, height src/components/Charts/TrendLine/WeeklyTrendLegend.tsx:77, top src/components/Icon/IconWrapperStyles/index.ts:4, borderRadius src/components/Info/HomeBanner.tsx:68 (part of a sum), height src/components/LinkAnimation.tsx:163 (part of a sum), height src/components/LinkAnimation.tsx:217 (part of a sum), borderRadius src/components/LiveSessionCard.tsx:120 (part of a sum), height src/components/PushNotifications/PushNotificationBanner.tsx:32, borderRadius src/components/SessionFeed/SessionFeedWho.tsx:61 (part of a sum), borderRadius src/components/SessionInvitesCard.tsx:49 (part of a sum), borderRadius src/components/SessionInvitesCard.tsx:194 (part of a sum), borderRadius src/components/SessionInvitesCard.tsx:194 (part of a sum), borderWidth src/components/SessionPhotoGallery/index.tsx:114, borderRadius src/components/Social/FriendRequestsRow.tsx:42 (part of a sum), borderRadius src/components/Social/FriendRequestsRow.tsx:42 (part of a sum), paddingVertical src/components/Statistics/StatsFilterToolbar/DrinkTypeChipRow.tsx:20, height src/components/TopTabBar.tsx:36, borderRadius src/screens/DrinkingSession/FriendSessionSummary/FriendSessionPhotos.tsx:186 (part of a sum), top src/screens/DrinkingSession/FriendSessionSummary/FriendSessionPhotos.tsx:213 (part of a sum), borderRadius src/screens/DrinkingSession/FriendSessionSummary/FriendSessionPhotos.tsx:217 (part of a sum), borderRadius src/screens/DrinkingSession/FriendSessionSummary/SessionOwnerRow.tsx:63 (part of a sum), borderRadius src/screens/Social/AddFriends/InviteCodeView.tsx:80 (part of a sum), borderRadius src/screens/Social/AddFriends/InviteCodeView.tsx:85 (part of a sum), height src/screens/Statistics/StatisticsScreenSkeleton.tsx:35
 - 12: borderRadius src/components/Charts/ChartCard/ChartCard.tsx:30, borderRadius src/components/Charts/ChartSkeleton/ChartSkeleton.tsx:257, borderRadius src/components/Charts/ChartSkeleton/KpiRowSkeleton.tsx:59, left src/components/Charts/DowHourHeatmap/DowHourHeatmap.tsx:199 (part of a sum), borderRadius src/components/Charts/KpiCard/KpiCard.tsx:141, width src/components/Charts/TrendLine/WeeklyTrendLegend.tsx:39, paddingHorizontal src/components/DateSelectorModal/Calendar.tsx:91, rowGap src/components/DateSelectorModal/index.tsx:15, borderRadius src/components/Info/HomeBanner.tsx:57, borderRadius src/components/Items/MonthlyOverviewCard.tsx:193, left src/components/PushNotifications/PushNotificationBanner.tsx:23, right src/components/PushNotifications/PushNotificationBanner.tsx:24, borderRadius src/components/PushNotifications/PushNotificationBanner.tsx:28, paddingVertical src/components/PushNotifications/PushNotificationBanner.tsx:31, paddingVertical src/components/SharedSession/JoinSessionEntry.tsx:22, gap src/components/SharedSession/JoinSessionEntry.tsx:24, marginHorizontal src/components/Social/FriendRequestsRow.tsx:32, borderRadius src/components/Social/FriendRequestsRow.tsx:34, gap src/components/Social/InviteAppDownloadButtons/index.tsx:30, paddingHorizontal src/components/Statistics/StatsFilterToolbar/ComparisonToggle.tsx:12, paddingHorizontal src/components/Statistics/StatsFilterToolbar/DrinkTypeChipRow.tsx:23, paddingHorizontal src/components/Statistics/StatsFilterToolbar/RangeSegmentedControl.tsx:30, paddingHorizontal src/components/Statistics/StatsFilterToolbar/SessionTypeToggle.tsx:11, borderRadius src/components/TipJarPromptCard.tsx:111, paddingHorizontal src/screens/SharedSession/SessionInviteScreen.tsx:81, padding src/screens/Social/AddFriends/InviteCodeView.tsx:89, paddingVertical src/screens/Statistics/StatisticsScreenSkeleton.tsx:31, paddingHorizontal src/screens/Statistics/StatisticsTabs.tsx:114, paddingTop src/screens/Statistics/tabs/OverviewTab.tsx:245, paddingHorizontal src/screens/Statistics/tabs/TrendsTab.tsx:21
 - 8: width src/components/Charts/DistributionBar/DistributionBar.tsx:84, height src/components/Charts/DistributionBar/DistributionBar.tsx:85, height src/components/Charts/DowHourHeatmap/DowHourHeatmap.tsx:136, top src/components/Charts/HourPolar/HourPolar.tsx:193 (part of a sum), paddingHorizontal src/components/DateSelectorModal/Calendar.tsx:76, paddingVertical src/components/DateSelectorModal/Calendar.tsx:92, columnGap src/components/DateSelectorModal/index.tsx:24, marginTop src/components/SharedSession/JoinSessionEntry.tsx:23, paddingVertical src/components/Social/FriendRequestsRow.tsx:38, paddingVertical src/components/Statistics/StatsFilterToolbar/index.tsx:17, rowGap src/components/Statistics/StatsFilterToolbar/index.tsx:18, columnGap src/components/Statistics/StatsFilterToolbar/index.tsx:25, paddingVertical src/components/Statistics/StatsFilterToolbar/StatsFilterToolbarSkeleton.tsx:19, rowGap src/components/Statistics/StatsFilterToolbar/StatsFilterToolbarSkeleton.tsx:20, columnGap src/components/Statistics/StatsFilterToolbar/StatsFilterToolbarSkeleton.tsx:27, columnGap src/components/Statistics/StatsFilterToolbar/StatsFilterToolbarSkeleton.tsx:48, borderRadius src/screens/DayOverview/DayOverviewSkeleton.tsx:37, gap src/screens/Social/AddFriends/InviteCodeView.tsx:101, paddingRight src/screens/Social/FriendListScreen.tsx:37, marginTop src/screens/Social/FriendListScreen.tsx:41, columnGap src/screens/Statistics/tabs/breakdown/DrinkTypeDonut.tsx:275, gap src/screens/Statistics/tabs/PatternsTab.tsx:43, rowGap src/screens/Statistics/tabs/TrendsTab.tsx:110
@@ -1237,9 +1304,9 @@ A scaled variable grows with the text size set on the phone, so it never equals 
 
 ## j. How components reach the system
 
-Files that call each hook: `useThemeStyles` 288, `useStyleUtils` 56, `useTheme` 150.
+Files that call each hook: `useThemeStyles` 278, `useStyleUtils` 50, `useTheme` 146.
 
-Direct imports by module: variables 81, theme/colors 6, theme/context/ThemeStylesContext 3, utils/FontUtils 2, theme/context/ThemeContext 2, theme 1, index 1, utils 1.
+Direct imports by module: variables 74, theme/colors 6, theme/context/ThemeStylesContext 3, utils/FontUtils 2, theme/context/ThemeContext 2, theme 1, index 1, utils 1.
 
 ### Past the hooks: the styles, themes, colours or `StyleUtils` themselves
 
@@ -1276,22 +1343,19 @@ Direct imports by module: variables 81, theme/colors 6, theme/context/ThemeStyle
 | src/components/DrinkingSessionWindow/SessionPeopleButton.tsx:18 | `variables` | default |
 | src/components/FeatureGate.tsx:9 | `variables` | default |
 | src/components/FloatingActionButton.tsx:18 | `variables` | default |
-| src/components/HeaderWithBackButton/index.tsx:19 | `variables` | default |
+| src/components/HeaderWithBackButton/index.tsx:15 | `variables` | default |
 | src/components/Icon/index.tsx:8 | `variables` | default |
 | src/components/KirokuLogo/index.tsx:8 | `variables` | default |
-| src/components/MenuItem.tsx:22 | `variables` | default |
-| src/components/Modal/BaseModal.tsx:23 | `variables` | default |
+| src/components/MenuItem.tsx:23 | `variables` | default |
+| src/components/Modal/BaseModal.tsx:21 | `variables` | default |
 | src/components/Modal/ReanimatedModal/Backdrop/index.tsx:18 | `variables` | default |
-| src/components/Modal/ReanimatedModal/Backdrop/index.web.tsx:12 | `variables` | default |
+| src/components/Modal/ReanimatedModal/Backdrop/index.web.tsx:18 | `variables` | default |
 | src/components/Modal/ReanimatedModal/index.tsx:19 | `variables` | default |
-| src/components/MultipleAvatars.tsx:10 | `variables` | default |
 | src/components/NoSessionsInfo.tsx:4 | `variables` | default |
 | src/components/OfflineIndicator.tsx:9 | `variables` | default |
 | src/components/OpacityView.tsx:10 | `variables` | default |
-| src/components/Pressable/PressableWithDelayToggle.tsx:12 | `variables` | default |
 | src/components/Pressable/PressableWithFeedback.tsx:6 | `variables` | default |
-| src/components/SelectionList/BaseSelectionList.tsx:40 | `variables` | default |
-| src/components/SelectionList/RadioListItem.tsx:5 | `variables` | default |
+| src/components/SelectionList/BaseSelectionList.tsx:23 | `variables` | default |
 | src/components/SessionInvitesCard.tsx:21 | `variables` | default |
 | src/components/SessionPhotoViewer/SessionPhotoViewerStage.tsx:21 | `theme/colors` | default |
 | src/components/SessionsCalendar/SessionsCalendarCompactSkeleton.tsx:7 | `variables` | default |
@@ -1310,7 +1374,7 @@ Direct imports by module: variables 81, theme/colors 6, theme/context/ThemeStyle
 | src/components/Text.tsx:8 | `utils/FontUtils` | default |
 | src/components/Text.tsx:9 | `variables` | default |
 | src/components/TextInput/BaseTextInput/index.native.tsx:38 | `variables` | default |
-| src/components/TextInput/BaseTextInput/index.tsx:39 | `variables` | default |
+| src/components/TextInput/BaseTextInput/index.tsx:38 | `variables` | default |
 | src/components/TextInput/styleConst.ts:1 | `variables` | default |
 | src/components/ThemeProvider.tsx:5 | `theme` | default |
 | src/components/ThemeProvider.tsx:6 | `theme/context/ThemeContext` | default |
@@ -1318,18 +1382,14 @@ Direct imports by module: variables 81, theme/colors 6, theme/context/ThemeStyle
 | src/components/ThemeStylesProvider.tsx:5 | `theme/context/ThemeStylesContext` | default |
 | src/components/ThemeStylesProvider.tsx:7 | `utils` | default |
 | src/components/Tooltip/GenericTooltip.tsx:17 | `variables` | default |
-| src/components/withWindowDimensions/index.native.tsx:8 | `variables` | default |
-| src/components/withWindowDimensions/index.tsx:9 | `variables` | default |
 | src/hooks/useOnboardingLayout.ts:3 | `variables` | default |
 | src/hooks/useResponsiveLayout/index.native.ts:8 | `variables` | default |
 | src/hooks/useResponsiveLayout/index.ts:9 | `variables` | default |
 | src/hooks/useStyleUtils.tsx:2 | `theme/context/ThemeStylesContext` | default |
 | src/hooks/useTheme.tsx:2 | `theme/context/ThemeContext` | default |
 | src/hooks/useThemeStyles.tsx:2 | `theme/context/ThemeStylesContext` | default |
-| src/hooks/useWindowDimensions/index.ts:8 | `variables` | default |
 | src/Kiroku.tsx:42 | `theme/colors` | default |
 | src/libs/getIsInPhoneFrame/index.web.ts:1 | `variables` | default |
-| src/libs/getIsSmallScreenWidth.ts:2 | `variables` | default |
 | src/libs/Navigation/AppNavigator/createModalCardStyleInterpolator.ts:7 | `variables` | default |
 | src/libs/Navigation/AppNavigator/getRootNavigatorScreenOptions.tsx:14 | `variables` | default |
 | src/libs/PopoverWithMeasuredContentUtils.ts:1 | `variables` | default |
