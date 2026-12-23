@@ -9,32 +9,35 @@ The refactor changes no pixel. It has no feature flag, because there's nothing t
 
 ## 1. What the audit found
 
-Measured on `2bfb27ec7` (2026-12-23), against Expensify's `main` of the same day.
+Measured on `15a69eed2` (2026-12-23), the commit of `master` the change starts from, against Expensify's `main` of the same day.
 
 | Measure                                                         | Before                                   | After                                    |
 | --------------------------------------------------------------- | ---------------------------------------- | ---------------------------------------- |
-| Lines under `src/styles`                                        | 7,647 in 80 files                        | 8,516 in 80 files                        |
-| Largest files                                                   | `index.ts` 3,583, `utils/index.ts` 1,340 | `index.ts` 4,256, `utils/index.ts` 1,509 |
-| Style keys in `index.ts` (Expensify: 1,251)                     | 474                                      | 576                                      |
+| Lines under `src/styles`                                        | 7,647 in 80 files                        | 8,082 in 80 files                        |
+| Largest files                                                   | `index.ts` 3,583, `utils/index.ts` 1,340 | `index.ts` 4,062, `utils/index.ts` 1,318 |
+| Style keys in `index.ts` (Expensify: 1,251)                     | 474                                      | 548                                      |
 | Same key and value as Expensify / different value / Kiroku only | 92 / 71 / 311                            | not measured                             |
-| Unused style keys, helper classes, variables, theme keys        | 0                                        | 0                                        |
+| Unused style keys / helper classes / `StyleUtils` functions     | 34 / 9 / 12                              | 0 / 0 / 0                                |
+| Unused variables / theme keys                                   | 6 / 2                                    | 1 / 0                                    |
 | Other dead entries (fonts, types)                               | 7                                        | 0                                        |
 | Lines of commented-out code                                     | 38                                       | 0                                        |
-| Groups of keys with equal values                                | 33 (39 keys too many)                    | 27 (33 keys too many)                    |
-| Keys that equal one to three helper classes                     | 32                                       | 11                                       |
+| Groups of keys with equal values                                | 33 (39 keys too many)                    | 25 (30 keys too many)                    |
+| Keys that equal one to three helper classes                     | 32                                       | 9                                        |
 | Files with their own `StyleSheet.create` (Expensify: 2)         | 36, with 111 keys                        | 0                                        |
-| Inline style objects                                            | 297: 160 static, 137 dynamic             | 32: 8 static, 24 dynamic                 |
+| Inline style objects                                            | 289: 159 static, 130 dynamic             | 30: 8 static, 22 dynamic                 |
 | Styles written out in more than one component                   | 33                                       | 0                                        |
-| Raw colours outside `theme/colors.ts`                           | 42                                       | 13                                       |
+| Raw colours outside `theme/colors.ts`                           | 41                                       | 13                                       |
 | Raw font sizes and line heights                                 | 31                                       | 0                                        |
 
-"After" was measured on `68213df2c`. Lines and keys went up, because the styles that components kept for themselves moved in. The equal
-keys that are left stay under rules 2 and 3 of section 3. Of the 13 raw colours, 11 add transparency to a colour in code and two are
-functions that build a colour from numbers.
+"After" was measured on `8ae7fb6c1`. The comparison with Expensify's values was made on `2bfb27ec7`, where `src/styles` is the same.
+The one variable without a user is `componentSizeMedium`, which open work needs. Lines and keys went up, because the styles that
+components kept for themselves moved in. The equal keys that are left stay under rules 2 and 3 of section 3. Of the 13 raw
+colours, 11 add transparency to a colour in code and two are functions that build a colour from numbers.
 
 What it means:
 
-- **Nothing is dead.** The unused inherited styles were already removed. The size comes from repetition.
+- **What's dead is recent.** The unused inherited styles were removed earlier, and on `2bfb27ec7` every style was in use. Pull request
+  2166 then removed the components and options that used the names counted above. The size comes from repetition.
 - **The second system lives in the components.** Expensify, several times larger, has two files with a style sheet of their
   own. Kiroku has 36. The filter pill is written four times, the soft card five times, the live dot four times.
 - **Kiroku's `index.ts` missed Expensify's reorganisation of September 2025**, which split one function into static
@@ -97,7 +100,7 @@ ignores the entry, and compiling the style doesn't change either.
 
 ## 5. Names that changed
 
-474 keys became 576. 40 went and 142 came, most of them from the components' own style sheets and inline objects. No key that
+474 keys became 548. 68 went and 142 came, most of them from the components' own style sheets and inline objects. No key that
 stays changed its value; `modalBackdrop` only spells black as `#000000` now.
 
 ### Style keys removed
@@ -139,6 +142,22 @@ stays changed its value; `modalBackdrop` only spells black as `#000000` now.
 
 `offlineFeedback` lost its parts `container` and `error`, which nothing read.
 
+### Style keys removed because nothing uses them any more
+
+Pull request 2166 removed the code that used these last, so there's nothing to use instead:
+
+| Removed keys                                                                                                                                                    | Last used by              |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `singleAvatar`, `singleAvatarSmall`, `singleAvatarMedium`, `secondAvatar`, `secondAvatarSmall`, `secondAvatarMedium`, `avatarInnerText`, `avatarInnerTextSmall` | `MultipleAvatars`         |
+| `secondAvatarSubscript`, `secondAvatarSubscriptCompact`, `secondAvatarSubscriptSmallNormal`, `subscriptIcon`                                                    | `SubscriptAvatar`         |
+| `headerBarDesktopHeight`, `headerProgressBarContainer`, `headerProgressBar`, `headerProgressBarFill`                                                            | `HeaderWithBackButton`    |
+| `textInputPrefixWrapper`, `textInputPrefix`, `textInputSuffixWrapper`, `textInputSuffix`                                                                        | `BaseTextInput`           |
+| `peopleRow`, `selectionListStickyHeader`, `optionsListSectionHeader`                                                                                            | `BaseSelectionList`       |
+| `lh16`                                                                                                                                                          | `RadioListItem`           |
+| `noLeftBorderRadius`, `noRightBorderRadius`                                                                                                                     | `Button`                  |
+| `displayNameTooltipEllipsis`                                                                                                                                    | `DisplayNamesWithTooltip` |
+| `shortTermsHorizontalRule`                                                                                                                                      | `ShowMoreButton`          |
+
 ### Other names removed
 
 - `variables.avatarChatSpacing` (its styles became margin helpers) and `variables.popoverMenuShadow` (now in `shadows`).
@@ -146,16 +165,27 @@ stays changed its value; `modalBackdrop` only spells black as `#000000` now.
   `SYSTEM`. The font files themselves didn't change.
 - Two types nothing used: `EreceiptColorStyle` and `WorkspaceColorStyle`.
 
+These lost their last user in pull request 2166 too:
+
+- **`StyleUtils`**: `getAvatarBorderWidth`, `getAvatarExtraFontSizeStyle`, `getBackgroundAndBorderStyle`, `getCharacterPadding`,
+  `getContainerStyles`, `getHorizontalStackedAvatarBorderStyle`, `getHorizontalStackedAvatarStyle`,
+  `getHorizontalStackedOverlayAvatarStyle`, `getPaddingLeft`, `getPaddingRight`. `getAvatarBorderRadius` is only used inside
+  `utils/index.ts` now.
+- **Helper classes**: `dInline`, `mnw2`, `mr5`, `mtAuto`, `pl1`, `pr1`, `wAuto`.
+- **Sizes**: `contentHeaderDesktopHeight`, `fontSizeMedium`, `iconHeader`, `iconSizeXXXSmall`. `componentSizeMedium` has no user on
+  `master` either, but stays, because open work uses it.
+- **Theme keys**: `activeComponentBG`, `sidebar`.
+
 ### Added outside `index.ts`
 
 - **Theme keys**, with the same value in both themes where the old code had one value: `black`, `chartTrendLine`,
-  `confirmImageBG`, `googleButtonBorder`, `googleButtonText`, `iconMenuBack`, `nearlyTransparent`.
+  `confirmImageBG`, `googleButtonBorder`, `googleButtonText`, `nearlyTransparent`.
 - **`StyleUtils`** with Expensify's names: `getMaximumHeight`, `getMaximumWidth`, `getOpacityStyle`, `getPaddingBottom`,
   `getTransformScaleStyle`. With names of our own, where Expensify has none: `getAbsolutePositionStyle`, `getAspectRatioStyle`,
   `getBottom`, `getCircleStyle`, `getLeft`, `getMarginBottom`, `getMarginTop`, `getOverlappingItemStyle`, `getPaddingTop`, `getTop`.
 - **Helper classes**: `columnGap2`, `rowGap2`, `mhn1`.
-- **Sizes**: 26 entries of `variables.ts` for numbers that were written out before, most of them font sizes and line heights.
-- **Colours**: `gray`, `nearlyTransparent`, `googleButtonBorder` and `googleButtonText` in `theme/colors.ts`, and `shadows` next to them.
+- **Sizes**: 25 entries of `variables.ts` for numbers that were written out before, most of them font sizes and line heights.
+- **Colours**: `nearlyTransparent`, `googleButtonBorder` and `googleButtonText` in `theme/colors.ts`, and `shadows` next to them.
 
 ## 6. How we know nothing changed
 
@@ -183,7 +213,7 @@ the caller's. `Button` and `Checkbox` flatten their list for that reason.
 
 ### What stays outside the system
 
-32 style objects, each because something wants it that way: the options React Navigation reads (12), the inside of the modals (8),
+30 style objects, each because something wants it that way: the options React Navigation reads (10), the inside of the modals (8),
 texts and text inputs (4), the safe-area helpers (3), and five single places such as `App.tsx`, which renders above the style provider.
 
 ## 7. Running it again
@@ -200,7 +230,7 @@ git checkout <that commit>~1 -- scripts/styles-migration scripts/utils/StyleUsag
 
 **A branch that was started before this change** and adds style sheets, inline objects or raw colours: rebase it, get the scripts
 as above, and run the steps from the README there (`comments`, `split`, `merge`, `tokens`, `localSheets`, `inline`). Each step does
-nothing where there's nothing to do and lists the places it can't handle (`inline` always lists the 32 objects that stay). Then drop
+nothing where there's nothing to do and lists the places it can't handle (`inline` always lists the 30 objects that stay). Then drop
 the scripts again. Lint names whatever is left.
 
 **This change on a newer `master`:** take the script commits, run the same steps, then cherry-pick the hand edits.
@@ -211,7 +241,7 @@ These would change what people see, or go past styling. None has been checked on
 
 1. **Some labels may be cut off at large text sizes.** `bottomTabBarLabel`, `captureChipDetail`, `captureChipText`,
    `captureSheetLabel`, `microCapsLabel` and `sessionDrinkRowDetail` have a font that grows with the phone's text setting and a line
-   height that doesn't. So does the second line of a radio list item, which adds `lh16`.
+   height that doesn't.
 2. **Some texts ignore the phone's text setting**, among them the count badge, the numbers on the KPI cards and the labels of the
    tabs at the top of a screen. They have plain font sizes.
 3. **`pointerEventsBoxNone` does nothing on any platform.** It's empty on phones, and on web a plain style can't express it. The strip
