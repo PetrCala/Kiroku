@@ -3,38 +3,11 @@ import {Easing} from 'react-native-reanimated';
 import type {ValidKeyframeProps} from 'react-native-reanimated/lib/typescript/commonTypes';
 import type {AnimationIn, AnimationOut} from './types';
 
-const easing = Easing.bezier(0.76, 0.0, 0.24, 1.0).factory();
+// Shared by the worklet easing below and the web backdrop's CSS easing, so the
+// backdrop and the content keep the same curve.
+const EASING_CONTROL_POINTS = [0.76, 0.0, 0.24, 1.0] as const;
 
-function getModalInAnimation(animationType: AnimationIn): ValidKeyframeProps {
-  switch (animationType) {
-    case 'slideInRight':
-      return {
-        from: {transform: [{translateX: '100%'}]},
-        to: {
-          transform: [{translateX: '0%'}],
-          easing,
-        },
-      };
-    case 'slideInUp':
-      return {
-        from: {transform: [{translateY: '100%'}]},
-        to: {
-          transform: [{translateY: '0%'}],
-          easing,
-        },
-      };
-    case 'fadeIn':
-      return {
-        from: {opacity: 0},
-        to: {
-          opacity: 1,
-          easing,
-        },
-      };
-    default:
-      throw new Error('Unknown animation type');
-  }
-}
+const easing = Easing.bezier(...EASING_CONTROL_POINTS).factory();
 
 /**
  * @returns A function that takes a number between 0 and 1 and returns a ViewStyle object.
@@ -58,7 +31,15 @@ function getModalInAnimationStyle(
   }
 }
 
-function getModalOutAnimation(animationType: AnimationOut): ValidKeyframeProps {
+/**
+ * @param fadeOpacity - Opacity the faded view rests at, where 'fadeOut' starts.
+ *   Content is opaque. Only the web backdrop, whose dim is its own opacity,
+ *   passes a lower value.
+ */
+function getModalOutAnimation(
+  animationType: AnimationOut,
+  fadeOpacity = 1,
+): ValidKeyframeProps {
   switch (animationType) {
     case 'slideOutRight':
       return {
@@ -78,7 +59,7 @@ function getModalOutAnimation(animationType: AnimationOut): ValidKeyframeProps {
       };
     case 'fadeOut':
       return {
-        from: {opacity: 1},
+        from: {opacity: fadeOpacity},
         to: {
           opacity: 0,
           easing,
@@ -90,8 +71,8 @@ function getModalOutAnimation(animationType: AnimationOut): ValidKeyframeProps {
 }
 
 export {
-  getModalInAnimation,
   getModalOutAnimation,
   getModalInAnimationStyle,
   easing,
+  EASING_CONTROL_POINTS,
 };

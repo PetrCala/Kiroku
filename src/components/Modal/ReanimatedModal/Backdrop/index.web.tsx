@@ -1,9 +1,15 @@
-import React, {useMemo} from 'react';
+import React from 'react';
+import type {ViewStyle} from 'react-native';
 import {View} from 'react-native';
-import Animated, {Keyframe, ReduceMotion} from 'react-native-reanimated';
+import type {CSSStyle} from 'react-native-reanimated';
+import Animated, {
+  cubicBezier,
+  Keyframe,
+  ReduceMotion,
+} from 'react-native-reanimated';
 import type {BackdropProps} from '@components/Modal/ReanimatedModal/types';
 import {
-  getModalInAnimation,
+  EASING_CONTROL_POINTS,
   getModalOutAnimation,
 } from '@components/Modal/ReanimatedModal/utils';
 import {PressableWithoutFeedback} from '@components/Pressable';
@@ -11,6 +17,8 @@ import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
+
+const cssEasing = cubicBezier(...EASING_CONTROL_POINTS);
 
 function Backdrop({
   style,
@@ -24,30 +32,23 @@ function Backdrop({
   const styles = useThemeStyles();
   const {translate} = useLocalize();
 
-  const Entering = useMemo(() => {
-    if (!backdropOpacity) {
-      return;
-    }
-    const FadeIn = new Keyframe(getModalInAnimation('fadeIn'));
-    return FadeIn.duration(animationInTiming).reduceMotion(ReduceMotion.Never);
-  }, [animationInTiming, backdropOpacity]);
+  const Exiting = backdropOpacity
+    ? new Keyframe(getModalOutAnimation('fadeOut', backdropOpacity))
+        .duration(animationOutTiming)
+        .reduceMotion(ReduceMotion.Never)
+    : undefined;
 
-  const Exiting = useMemo(() => {
-    if (!backdropOpacity) {
-      return;
-    }
-    const FadeOut = new Keyframe(getModalOutAnimation('fadeOut'));
-    return FadeOut.duration(animationOutTiming).reduceMotion(
-      ReduceMotion.Never,
-    );
-  }, [animationOutTiming, backdropOpacity]);
-
-  const backdropStyle = useMemo(
-    () => ({
-      opacity: backdropOpacity,
-    }),
-    [backdropOpacity],
-  );
+  // The dim is this view's own opacity, so both fades have to meet at
+  // `backdropOpacity`. The reveal is a CSS animation, not an `entering`
+  // keyframe: on web Reanimated hides an entering view until its keyframe
+  // starts, holds the keyframe's last frame, and deletes the keyframe on a
+  // timer, which can leave the backdrop hidden for good in a background tab.
+  const backdropStyle: CSSStyle<ViewStyle> = {
+    opacity: backdropOpacity,
+    animationName: {from: {opacity: 0}, to: {opacity: backdropOpacity}},
+    animationDuration: animationInTiming,
+    animationTimingFunction: cssEasing,
+  };
 
   if (!customBackdrop) {
     return (
@@ -60,7 +61,6 @@ function Backdrop({
         {isBackdropVisible && (
           <Animated.View
             style={[styles.modalBackdrop, backdropStyle, style]}
-            entering={Entering}
             exiting={Exiting}
           />
         )}
@@ -73,7 +73,6 @@ function Backdrop({
         style={[styles.userSelectNone]}
         dataSet={{[CONST.SELECTION_SCRAPER_HIDDEN_ELEMENT]: true}}>
         <Animated.View
-          entering={Entering}
           exiting={Exiting}
           style={[styles.modalBackdrop, backdropStyle, style]}>
           {!!customBackdrop && customBackdrop}

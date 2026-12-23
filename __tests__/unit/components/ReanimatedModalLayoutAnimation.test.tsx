@@ -3,6 +3,7 @@ import {render} from '@testing-library/react-native';
 import React from 'react';
 import type {ValueOf} from 'type-fest';
 import Backdrop from '@components/Modal/ReanimatedModal/Backdrop';
+import WebBackdrop from '@components/Modal/ReanimatedModal/Backdrop/index.web';
 import Container from '@components/Modal/ReanimatedModal/Container';
 import type {
   AnimationIn,
@@ -60,8 +61,15 @@ jest.mock('react-native-reanimated', () => {
     };
   };
 
-  // Chainable Keyframe stub; truthy so it reads as a layout animation.
+  // Chainable Keyframe stub; truthy so it reads as a layout animation. Keeps its
+  // definitions, like the real one, so a test can read what it animates.
   class Keyframe {
+    definitions: unknown;
+
+    constructor(definitions: unknown) {
+      this.definitions = definitions;
+    }
+
     duration() {
       return this;
     }
@@ -106,6 +114,7 @@ jest.mock('react-native-reanimated', () => {
       return toValue;
     },
     Easing: {bezier: () => ({factory: () => () => 0})},
+    cubicBezier: (...points: number[]) => points,
   };
 });
 
@@ -195,6 +204,23 @@ function expectNoLayoutAnimatedViewSetsConflictingStyle() {
   });
 }
 
+const BACKDROP_OPACITY = 0.7;
+
+const BACKDROP_PROPS = {
+  style: {width: 100, height: 100, backgroundColor: 'black'},
+  isBackdropVisible: true,
+  animationInTiming: 300,
+  animationOutTiming: 200,
+  backdropOpacity: BACKDROP_OPACITY,
+};
+
+/** The one view that carries the exit animation. */
+function getExitingView() {
+  const views = mockCapturedAnimatedViewProps.filter(props => !!props.exiting);
+  expect(views).toHaveLength(1);
+  return views[0];
+}
+
 type ContainerScenario = {
   name: string;
   type: ValueOf<typeof CONST.MODAL.MODAL_TYPE>;
@@ -255,17 +281,74 @@ describe('ReanimatedModal layout-animation / style separation', () => {
 
   describe('Backdrop', () => {
     test('the exiting fade animation is not on a view that also sets opacity', () => {
-      render(
-        <Backdrop
-          style={{width: 100, height: 100, backgroundColor: 'black'}}
-          isBackdropVisible
-          animationInTiming={300}
-          animationOutTiming={300}
-          backdropOpacity={0.7}
-        />,
-      );
+      // eslint-disable-next-line react/jsx-props-no-spreading
+      render(<Backdrop {...BACKDROP_PROPS} />);
 
       expectNoLayoutAnimatedViewSetsConflictingStyle();
     });
+  });
+});
+
+// Each fade has to meet the opacity its view rests at, or the view jumps when
+// the fade ends (opening) or starts (closing). On native the animated views rest
+// at 1, because the dim is on a child. On web the dim is the animated view's own
+// opacity, so there both fades have to meet at `backdropOpacity`.
+describe('ReanimatedModal fade opacity', () => {
+  beforeEach(() => {
+    mockCapturedAnimatedViewProps.length = 0;
+  });
+
+  test('modal content fades out from fully opaque', () => {
+    render(
+      <Container
+        onOpenCallBack={jest.fn()}
+        onCloseCallBack={jest.fn()}
+        animationIn="fadeIn"
+        animationOut="fadeOut"
+        type={CONST.MODAL.MODAL_TYPE.CONFIRM}
+      />,
+    );
+
+    expect(getExitingView().exiting).toHaveProperty(
+      'definitions.from.opacity',
+      1,
+    );
+  });
+
+  test('the native backdrop fades out from 1, with the dim on a child', () => {
+    // eslint-disable-next-line react/jsx-props-no-spreading
+    render(<Backdrop {...BACKDROP_PROPS} />);
+
+    expect(getExitingView().exiting).toHaveProperty(
+      'definitions.from.opacity',
+      1,
+    );
+  });
+
+  test('the web backdrop fades out from the opacity it rests at', () => {
+    // eslint-disable-next-line react/jsx-props-no-spreading
+    render(<WebBackdrop {...BACKDROP_PROPS} />);
+
+    const view = getExitingView();
+    expect(flattenStyle(view.style).opacity).toBe(BACKDROP_OPACITY);
+    expect(view.exiting).toHaveProperty(
+      'definitions.from.opacity',
+      BACKDROP_OPACITY,
+    );
+    expect(view.exiting).toHaveProperty('definitions.to.opacity', 0);
+  });
+
+  test('the web backdrop fades in from 0 to the opacity it rests at', () => {
+    // eslint-disable-next-line react/jsx-props-no-spreading
+    render(<WebBackdrop {...BACKDROP_PROPS} />);
+
+    const view = getExitingView();
+    expect(flattenStyle(view.style)).toMatchObject({
+      animationName: {from: {opacity: 0}, to: {opacity: BACKDROP_OPACITY}},
+      animationDuration: BACKDROP_PROPS.animationInTiming,
+    });
+    // An `entering` keyframe would hide the view until it starts, and would
+    // compete with the CSS animation for the same opacity.
+    expect(view.entering).toBeUndefined();
   });
 });
