@@ -50,7 +50,11 @@ jest.mock('@hooks/useThemeStyles', () => ({
 jest.mock('@hooks/useTheme', () => ({__esModule: true, default: () => ({})}));
 jest.mock('@hooks/useStyleUtils', () => ({
   __esModule: true,
-  default: () => ({getErrorScreenContainerStyle: () => ({})}),
+  default: () => ({
+    getErrorScreenContainerStyle: () => ({}),
+    getMarginBottom: () => ({}),
+    getPaddingBottom: () => ({}),
+  }),
 }));
 
 jest.mock('react-native-onyx', () => ({

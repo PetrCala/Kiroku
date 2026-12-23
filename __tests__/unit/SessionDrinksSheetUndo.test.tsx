@@ -83,7 +83,10 @@ jest.mock('@hooks/useThemeStyles', () => ({
 }));
 jest.mock('@hooks/useStyleUtils', () => ({
   __esModule: true,
-  default: () => ({getMinimumHeight: (minHeight: number) => ({minHeight})}),
+  default: () => ({
+    getMinimumHeight: (minHeight: number) => ({minHeight}),
+    getMaximumHeight: (maxHeight: number) => ({maxHeight}),
+  }),
 }));
 jest.mock('@hooks/useTheme', () => ({
   __esModule: true,

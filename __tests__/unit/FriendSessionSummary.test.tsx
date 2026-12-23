@@ -67,6 +67,11 @@ jest.mock('@hooks/useStyleUtils', () => ({
   default: () => ({
     getColorWithOpacity: () => '#000000',
     getBackgroundColorWithOpacityStyle: () => ({}),
+    getBackgroundColorStyle: () => ({}),
+    getWidthAndHeightStyle: () => ({}),
+    getCircleStyle: () => ({}),
+    getHeight: () => ({}),
+    getTop: () => ({}),
   }),
 }));
 
