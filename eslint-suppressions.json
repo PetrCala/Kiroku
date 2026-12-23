@@ -178,11 +178,6 @@
       "count": 2
     }
   },
-  "src/components/FlatList/index.tsx": {
-    "react-hooks/refs": {
-      "count": 1
-    }
-  },
   "src/components/FlexibleLoadingIndicator.tsx": {
     "react/jsx-no-leaked-render": {
       "count": 1
