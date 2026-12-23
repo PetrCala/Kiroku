@@ -1,11 +1,12 @@
 import type {StackScreenProps} from '@react-navigation/stack';
 import React, {useEffect, useRef, useState} from 'react';
+import type {ReactNode} from 'react';
 import {View} from 'react-native';
 import Button from '@components/Button';
-import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
-import GroupTile from '@components/Groups/GroupTile';
-import JoinSessionLayout from '@components/SharedSession/JoinSessionLayout';
+import GroupJoinFrame from '@components/Groups/GroupJoinFrame';
+import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import InviteAppDownloadButtons from '@components/Social/InviteAppDownloadButtons';
+import StackedAvatars from '@components/StackedAvatars';
 import Text from '@components/Text';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useFriendsData from '@hooks/useFriendsData';
@@ -16,6 +17,7 @@ import type {GroupPreviewState} from '@hooks/useGroupPreview';
 import useGroupsEnabled from '@hooks/useGroupsEnabled';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
+import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import getGroupErrorTextPath from '@libs/GroupErrorText';
 import {
@@ -28,13 +30,15 @@ import type {
   AuthScreensParamList,
   PublicScreensParamList,
 } from '@libs/Navigation/types';
+import variables from '@styles/variables';
 import {getGroupErrorKind} from '@userActions/Group';
 import type {GroupErrorKind} from '@userActions/Group';
 import {joinGroup, respondToGroupInvite} from '@userActions/GroupMembership';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 import type SCREENS from '@src/SCREENS';
-import type {GroupID, GroupPreview} from '@src/types/onyx';
+import type {GroupID} from '@src/types/onyx';
+import type IconAsset from '@src/types/utils/IconAsset';
 
 type JoinGroupScreenProps =
   | StackScreenProps<PublicScreensParamList, typeof SCREENS.GROUP_JOIN>
@@ -49,35 +53,50 @@ function openGroup(groupID: GroupID) {
 const goBackSignedIn = () => Navigation.goBack(ROUTES.HOME);
 const goBackSignedOut = () => Navigation.goBack();
 
+/** The photos over the line that names them. That line has the number. */
+const MAX_PHOTOS = 5;
+const PHOTO_OVERLAP = 10;
+
 type DeadEndProps = {
+  onBack: () => void;
+  icon: IconAsset;
   title: string;
   text: string;
   testID: string;
+  footer?: ReactNode;
 };
 
 /** Why there's nothing to join here. */
-function DeadEnd({title, text, testID}: DeadEndProps) {
+function DeadEnd({onBack, icon, title, text, testID, footer}: DeadEndProps) {
   const styles = useThemeStyles();
   return (
-    <View style={[styles.w100, styles.alignItemsCenter]} testID={testID}>
-      <Text
-        accessibilityRole="header"
-        style={[styles.headerText, styles.textAlignCenter, styles.mb3]}>
-        {title}
-      </Text>
-      <Text style={[styles.textNormal, styles.textAlignCenter]}>{text}</Text>
-    </View>
+    <GroupJoinFrame
+      screenTestID={JoinGroupScreen.displayName}
+      onBack={onBack}
+      icon={icon}
+      title={title}
+      testID={testID}
+      footer={footer}>
+      <Text style={styles.groupJoinText}>{text}</Text>
+    </GroupJoinFrame>
   );
 }
+
+type StateProps = {
+  onBack: () => void;
+  isInvite: boolean;
+};
 
 /**
  * A link or an invite that leads nowhere. There are several reasons, and the
  * answer is one and the same (docs/groups.md, 4.5).
  */
-function Gone({isInvite}: {isInvite: boolean}) {
+function Gone({onBack, isInvite}: StateProps) {
   const {translate} = useLocalize();
   return (
     <DeadEnd
+      onBack={onBack}
+      icon={isInvite ? KirokuIcons.Users : KirokuIcons.Link}
       title={translate(
         isInvite ? 'groups.join.inviteGoneTitle' : 'groups.join.goneTitle',
       )}
@@ -90,84 +109,49 @@ function Gone({isInvite}: {isInvite: boolean}) {
 /** What the screen shows until there's a preview. */
 function PreviewStatus({
   state,
+  onBack,
   isInvite,
-}: {
-  state: GroupPreviewState;
-  isInvite: boolean;
-}) {
+}: StateProps & {state: Omit<GroupPreviewState, 'preview'>}) {
   const {errorKind, isOffline, retry} = state;
   const styles = useThemeStyles();
   const {translate} = useLocalize();
 
   if (errorKind === 'not_found') {
-    return <Gone isInvite={isInvite} />;
+    return <Gone onBack={onBack} isInvite={isInvite} />;
   }
   if (isOffline || errorKind) {
     const canRetry = !isOffline && errorKind !== 'offline';
     return (
-      <View style={styles.w100} testID="group-join-failed">
-        <Text style={[styles.textNormal, styles.textAlignCenter]}>
-          {translate(
-            canRetry
-              ? getGroupErrorTextPath(
-                  errorKind ?? 'unknown',
-                  'groups.join.couldNotLoad',
-                )
-              : 'groups.error.offline',
-          )}
-        </Text>
-        {canRetry ? (
-          <View style={styles.mt5}>
+      <DeadEnd
+        onBack={onBack}
+        icon={KirokuIcons.Users}
+        title={translate('groups.couldNotLoadTitle')}
+        text={translate(
+          canRetry
+            ? getGroupErrorTextPath(errorKind ?? 'unknown')
+            : 'groups.offlineNoData',
+        )}
+        testID="group-join-failed"
+        footer={
+          canRetry ? (
             <Button
               large
               text={translate('groups.tryAgain')}
               onPress={retry}
+              style={styles.w100}
               testID="group-join-retry"
             />
-          </View>
-        ) : null}
-      </View>
+          ) : undefined
+        }
+      />
     );
   }
   return (
-    <View
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel={translate('groups.loading')}
-      testID="group-join-loading">
-      <FlexibleLoadingIndicator />
-    </View>
-  );
-}
-
-type GroupIntroProps = {
-  preview: GroupPreview;
-  title: string;
-
-  /** What's said about the group under its name */
-  lines?: string[];
-};
-
-/** The group somebody is about to join: its picture, the question, the facts. */
-function GroupIntro({preview, title, lines = []}: GroupIntroProps) {
-  const styles = useThemeStyles();
-  return (
-    <View style={[styles.w100, styles.alignItemsCenter]}>
-      <GroupTile icon={preview.icon} name={preview.name} size={72} />
-      <Text
-        accessibilityRole="header"
-        style={[styles.headerText, styles.textAlignCenter, styles.mt4]}
-        testID="group-join-title">
-        {title}
-      </Text>
-      {lines.map(line => (
-        <Text
-          key={line}
-          style={[styles.textNormal, styles.textAlignCenter, styles.mt3]}>
-          {line}
-        </Text>
-      ))}
-    </View>
+    <GroupJoinFrame
+      screenTestID={JoinGroupScreen.displayName}
+      onBack={onBack}
+      testID="group-join-loading"
+    />
   );
 }
 
@@ -186,6 +170,7 @@ type JoinProps = {
  */
 function SignedInJoin({code, invitedToGroupID}: JoinProps) {
   const styles = useThemeStyles();
+  const theme = useTheme();
   const {translate} = useLocalize();
   const {isOffline} = useNetwork();
   const {groups} = useGroupList();
@@ -240,33 +225,22 @@ function SignedInJoin({code, invitedToGroupID}: JoinProps) {
 
   const isGone = (!code && !invitedToGroupID) || joinErrorKind === 'not_found';
   if (isGone) {
-    return (
-      <JoinSessionLayout
-        testID={JoinGroupScreen.displayName}
-        title={translate('groups.screenTitle')}
-        onBack={goBackSignedIn}>
-        <Gone isInvite={isInvite} />
-      </JoinSessionLayout>
-    );
+    return <Gone onBack={goBackSignedIn} isInvite={isInvite} />;
   }
 
   // The names come a moment after the group. One loading state covers both, so
   // the text doesn't grow under the user's eyes.
   if (!preview || !!memberOfID || areNamesLoading) {
     return (
-      <JoinSessionLayout
-        testID={JoinGroupScreen.displayName}
-        title={translate('groups.screenTitle')}
-        onBack={goBackSignedIn}>
-        <PreviewStatus
-          state={
-            preview || memberOfID
-              ? {...state, errorKind: undefined, isOffline: false}
-              : state
-          }
-          isInvite={isInvite}
-        />
-      </JoinSessionLayout>
+      <PreviewStatus
+        state={
+          preview || memberOfID
+            ? {...state, errorKind: undefined, isOffline: false}
+            : state
+        }
+        onBack={goBackSignedIn}
+        isInvite={isInvite}
+      />
     );
   }
 
@@ -275,18 +249,19 @@ function SignedInJoin({code, invitedToGroupID}: JoinProps) {
     joinErrorKind === 'full' || memberCount >= CONST.GROUP.MAX_MEMBERS;
   if (isFull) {
     return (
-      <JoinSessionLayout
-        testID={JoinGroupScreen.displayName}
-        title={translate('groups.screenTitle')}
-        onBack={goBackSignedIn}>
-        <View style={styles.w100} testID="group-join-full">
-          <GroupIntro
-            preview={preview}
-            title={translate('groups.join.fullTitle')}
-            lines={[preview.name, translate('groups.join.full')]}
-          />
-        </View>
-      </JoinSessionLayout>
+      <GroupJoinFrame
+        screenTestID={JoinGroupScreen.displayName}
+        onBack={goBackSignedIn}
+        group={preview}
+        title={translate('groups.join.fullTitle')}
+        testID="group-join-full">
+        <Text style={[styles.groupJoinText, styles.textStrong]}>
+          {preview.name}
+        </Text>
+        <Text style={styles.groupJoinText}>
+          {translate('groups.join.full')}
+        </Text>
+      </GroupJoinFrame>
     );
   }
 
@@ -317,10 +292,12 @@ function SignedInJoin({code, invitedToGroupID}: JoinProps) {
   const message = getMessage();
 
   return (
-    <JoinSessionLayout
-      testID={JoinGroupScreen.displayName}
-      title={translate('groups.screenTitle')}
+    <GroupJoinFrame
+      screenTestID={JoinGroupScreen.displayName}
       onBack={goBackSignedIn}
+      group={preview}
+      title={translate('groups.join.title', {groupName: preview.name})}
+      footerSaysOffline
       footer={
         <View style={styles.w100}>
           {message ? (
@@ -356,20 +333,31 @@ function SignedInJoin({code, invitedToGroupID}: JoinProps) {
           </View>
         </View>
       }>
-      <GroupIntro
-        preview={preview}
-        title={translate('groups.join.title', {groupName: preview.name})}
-        lines={[people, translate('groups.join.whatOthersSee')].filter(
-          line => line !== '',
-        )}
-      />
-    </JoinSessionLayout>
+      {friendIDs.length > 0 && (
+        <View style={styles.mt5} testID="group-join-friends">
+          <StackedAvatars
+            avatars={friendIDs.slice(0, MAX_PHOTOS).map(userID => ({
+              id: userID,
+              photoUrl: profileList[userID]?.photo_url,
+            }))}
+            size={variables.avatarSizeNormal}
+            overlap={PHOTO_OVERLAP}
+            ringColor={theme.appBG}
+          />
+        </View>
+      )}
+      {people !== '' && <Text style={styles.groupJoinText}>{people}</Text>}
+      <Text style={[styles.groupJoinText, styles.textSupporting]}>
+        {translate('groups.join.whatOthersSee')}
+      </Text>
+    </GroupJoinFrame>
   );
 }
 
 /**
  * The link opened signed out: the group's name and picture, no more, and the way
- * in. The link is kept through sign-up. On web the store buttons offer the app.
+ * in. The link is kept through sign-up. On web the store buttons offer the app,
+ * above the action: on a short screen they scroll and it stays.
  */
 function SignedOutJoin({code}: Pick<JoinProps, 'code'>) {
   const styles = useThemeStyles();
@@ -377,20 +365,22 @@ function SignedOutJoin({code}: Pick<JoinProps, 'code'>) {
   const state = useGroupPreview({code, isSignedIn: false});
   const {preview} = state;
 
-  const renderBody = () => {
-    if (!code) {
-      return <Gone isInvite={false} />;
-    }
-    if (!preview) {
-      return <PreviewStatus state={state} isInvite={false} />;
-    }
+  if (!code) {
+    return <Gone onBack={goBackSignedOut} isInvite={false} />;
+  }
+  if (!preview) {
     return (
-      <>
-        <GroupIntro
-          preview={preview}
-          title={translate('groups.join.title', {groupName: preview.name})}
-        />
-        <View style={[styles.w100, styles.mt5]}>
+      <PreviewStatus state={state} onBack={goBackSignedOut} isInvite={false} />
+    );
+  }
+  return (
+    <GroupJoinFrame
+      screenTestID={JoinGroupScreen.displayName}
+      onBack={goBackSignedOut}
+      group={preview}
+      title={translate('groups.join.title', {groupName: preview.name})}
+      footer={
+        <View style={styles.w100}>
           <Button
             success
             large
@@ -398,23 +388,16 @@ function SignedOutJoin({code}: Pick<JoinProps, 'code'>) {
             onPress={() => Navigation.navigate(ROUTES.AUTH)}
             testID="group-join-sign-in"
           />
+          <Text
+            style={[styles.groupRowDetail, styles.textAlignCenter, styles.mt3]}>
+            {translate('groups.join.signInHint')}
+          </Text>
         </View>
-        <Text
-          style={[styles.groupRowDetail, styles.textAlignCenter, styles.mt3]}>
-          {translate('groups.join.signInHint')}
-        </Text>
+      }>
+      <View style={styles.groupJoinEnd}>
         <InviteAppDownloadButtons />
-      </>
-    );
-  };
-
-  return (
-    <JoinSessionLayout
-      testID={JoinGroupScreen.displayName}
-      title={translate('groups.screenTitle')}
-      onBack={goBackSignedOut}>
-      {renderBody()}
-    </JoinSessionLayout>
+      </View>
+    </GroupJoinFrame>
   );
 }
 
@@ -441,16 +424,13 @@ function JoinGroupScreen({route}: JoinGroupScreenProps) {
 
   if (!isEnabled) {
     return (
-      <JoinSessionLayout
-        testID={JoinGroupScreen.displayName}
-        title={translate('groups.screenTitle')}
-        onBack={isSignedIn ? goBackSignedIn : goBackSignedOut}>
-        <DeadEnd
-          title={translate('groups.unavailableTitle')}
-          text={translate('groups.unavailable')}
-          testID="group-join-unavailable"
-        />
-      </JoinSessionLayout>
+      <DeadEnd
+        onBack={isSignedIn ? goBackSignedIn : goBackSignedOut}
+        icon={KirokuIcons.Users}
+        title={translate('groups.unavailableTitle')}
+        text={translate('groups.unavailable')}
+        testID="group-join-unavailable"
+      />
     );
   }
   // A second link opened over this screen only changes its params, and nothing
