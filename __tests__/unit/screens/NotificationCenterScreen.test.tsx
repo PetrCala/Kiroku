@@ -8,15 +8,18 @@
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import type {ReactNode} from 'react';
+import {AppState} from 'react-native';
+import type {AppStateStatus} from 'react-native';
 import Onyx from 'react-native-onyx';
-import type {OnyxUpdate} from 'react-native-onyx';
+import WaitingNotificationRow from '@components/NotificationCenter/WaitingNotificationRow';
 import * as API from '@libs/API';
-import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
+import {READ_COMMANDS, SIDE_EFFECT_REQUEST_COMMANDS} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
 import Navigation from '@libs/Navigation/Navigation';
 import NotificationCenterScreen from '@screens/NotificationCenterScreen';
 import * as Friends from '@userActions/Friends';
 import {fetchUserProfiles} from '@userActions/Profile';
+import declineSessionInvite from '@userActions/SessionInvite';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
@@ -29,21 +32,11 @@ const NOW = Date.now();
 
 let mockIsOffline = false;
 let mockIsFocused = true;
-let mockIsVisible = true;
-let mockOnReconnect: Array<() => void> = [];
 
 jest.mock('@react-navigation/native', () => ({
   __esModule: true,
   useIsFocused: () => mockIsFocused,
   useFocusEffect: () => undefined,
-}));
-jest.mock('@libs/Visibility', () => ({
-  __esModule: true,
-  default: {
-    isVisible: () => mockIsVisible,
-    hasFocus: () => true,
-    onVisibilityChange: () => () => undefined,
-  },
 }));
 jest.mock('@context/global/FirebaseContext', () => ({
   __esModule: true,
@@ -60,12 +53,11 @@ jest.mock('@components/OnyxProvider', () => ({
 }));
 jest.mock('@hooks/useNetwork', () => ({
   __esModule: true,
-  default: ({onReconnect}: {onReconnect?: () => void} = {}) => {
-    if (onReconnect) {
-      mockOnReconnect.push(onReconnect);
-    }
-    return {isOffline: mockIsOffline};
-  },
+  default: () => ({isOffline: mockIsOffline}),
+}));
+jest.mock('@libs/Network/NetworkStore', () => ({
+  __esModule: true,
+  isOffline: () => mockIsOffline,
 }));
 jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
@@ -107,6 +99,7 @@ jest.mock('@userActions/SessionInvite', () => ({
 type MockPressableProps = {
   children?: ReactNode;
   text?: string;
+  isLoading?: boolean;
   onPress?: () => void;
   disabled?: boolean;
   isDisabled?: boolean;
@@ -116,6 +109,7 @@ type MockPressableProps = {
 function mockPressable({
   children,
   text,
+  isLoading,
   onPress,
   disabled,
   isDisabled,
@@ -130,7 +124,8 @@ function mockPressable({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      disabled={!!disabled || !!isDisabled}
+      accessibilityState={{busy: !!isLoading}}
+      disabled={!!disabled || !!isDisabled || !!isLoading}
       onPress={onPress}
       testID={testID}>
       {text ? <Text>{text}</Text> : children}
@@ -180,8 +175,7 @@ jest.mock('@screens/ErrorScreen/NotFoundScreen', () => {
   return {__esModule: true, default: () => <Text>Not found</Text>};
 });
 
-const mockedRead = jest.mocked(API.makeRequestWithSideEffects);
-const mockedWrite = jest.mocked(API.write);
+const mockedRequest = jest.mocked(API.makeRequestWithSideEffects);
 const mockedNavigate = jest.mocked(Navigation.navigate);
 const mockedFetchProfiles = jest.mocked(fetchUserProfiles);
 
@@ -248,7 +242,10 @@ async function open({
   const view = render(<NotificationCenterScreen />);
   await settle();
   return {
-    rerender: () => view.rerender(<NotificationCenterScreen />),
+    rerender: async () => {
+      view.rerender(<NotificationCenterScreen />);
+      await settle();
+    },
   };
 }
 
@@ -259,40 +256,123 @@ const texts = () =>
     .map(node => String(node.props.children))
     .filter(text => !/^\d+ (min|h)$/.test(text));
 
+const NEWEST = 'the newest';
+
+/** The rows in the list, drawn or not. A test has no window to draw them in. */
+const listItems = () =>
+  screen.getByTestId('notifications-list').props.data as Array<{type: string}>;
+
 /** The times the screen has reported as seen. */
 const seenCalls = () =>
-  mockedWrite.mock.calls
-    .filter(([command]) => command === WRITE_COMMANDS.MARK_NOTIFICATIONS_SEEN)
+  mockedRequest.mock.calls
+    .filter(
+      ([command]) =>
+        command === SIDE_EFFECT_REQUEST_COMMANDS.MARK_NOTIFICATIONS_SEEN,
+    )
     .map(([, parameters]) => (parameters as {seenAt: number}).seenAt);
 
+/**
+ * The pages the screen has asked for, by their cursor. The newest one has none,
+ * and gets a name: `toEqual` takes a missing `undefined` for a match.
+ */
 const pages = () =>
-  mockedRead.mock.calls
+  mockedRequest.mock.calls
     .filter(([command]) => command === READ_COMMANDS.OPEN_NOTIFICATIONS)
-    .map(([, parameters]) => (parameters as {before?: string}).before);
+    .map(
+      ([, parameters]) => (parameters as {before?: string}).before ?? NEWEST,
+    );
+
+/** Whether the Refresh button shows that it's at work. */
+const isBusy = () => {
+  const {accessibilityState} = screen.getByRole('button', {name: 'Refresh'})
+    .props as {accessibilityState: {busy: boolean}};
+  return accessibilityState.busy;
+};
+
+type Answer = () => Promise<unknown>;
+const refuse = (status: string) => () =>
+  Promise.reject(new HttpsError({message: 'No', status}));
+const never: Answer = () => new Promise(() => {});
+
+/** What the server says. It takes "seen", and has nothing new, unless told. */
+function serve({
+  newest = () => Promise.resolve({jsonCode: 200}),
+  older = () => Promise.resolve({jsonCode: 200}),
+  seen = () => Promise.resolve({jsonCode: 200}),
+}: {newest?: Answer; older?: Answer; seen?: Answer} = {}) {
+  mockedRequest.mockImplementation(((command: string, parameters: unknown) => {
+    if (command === SIDE_EFFECT_REQUEST_COMMANDS.MARK_NOTIFICATIONS_SEEN) {
+      return seen();
+    }
+    return (parameters as {before?: string}).before ? older() : newest();
+  }) as typeof API.makeRequestWithSideEffects);
+}
+
+/** An answer that comes when the test says so. */
+function hold(answer: Answer): {answer: Answer; release: () => Promise<void>} {
+  let resolve: (value: Promise<unknown>) => void = () => {};
+  return {
+    answer: () =>
+      new Promise(res => {
+        resolve = res;
+      }),
+    release: async () => {
+      resolve(answer());
+      await settle();
+    },
+  };
+}
+const answerList = (data: NotificationsData) => async () => {
+  await Onyx.set(ONYXKEYS.NOTIFICATIONS, data);
+  return {jsonCode: 200};
+};
+/** An older page. The last one, unless it has a cursor: `null` takes it away. */
+const answerMerge = (data: NotificationsData) => async () => {
+  await Onyx.merge(ONYXKEYS.NOTIFICATIONS, {
+    ...data,
+    next_cursor: data.next_cursor ?? null,
+  });
+  return {jsonCode: 200};
+};
+
+let appState: AppStateStatus = 'active';
+let appStateListeners: Array<(state: AppStateStatus) => void> = [];
+
+/** The app goes to the back or comes to the front, as the device reports it. */
+async function changeAppState(state: AppStateStatus) {
+  appState = state;
+  act(() => appStateListeners.forEach(listener => listener(state)));
+  await settle();
+}
 
 beforeAll(() => {
   Onyx.init({keys: ONYXKEYS});
+  Object.defineProperty(AppState, 'currentState', {get: () => appState});
 });
 
 beforeEach(async () => {
   nextId = 0;
   mockIsOffline = false;
   mockIsFocused = true;
-  mockIsVisible = true;
-  mockOnReconnect = [];
   jest.clearAllMocks();
-  mockedRead.mockReset();
-  mockedRead.mockResolvedValue(undefined);
+  appStateListeners = [];
+  appState = 'active';
+  jest
+    .spyOn(AppState, 'addEventListener')
+    .mockImplementation((_event, listener) => {
+      appStateListeners.push(listener);
+      return {
+        remove: () => {
+          appStateListeners = appStateListeners.filter(
+            other => other !== listener,
+          );
+        },
+      };
+    });
   mockedFetchProfiles.mockReset();
-  mockedFetchProfiles.mockResolvedValue(undefined as never);
-  // As the real one: what the device can know already goes in at once.
-  mockedWrite.mockImplementation(((
-    _command: string,
-    _parameters: unknown,
-    {optimisticData = []}: {optimisticData?: OnyxUpdate[]} = {},
-  ) => {
-    Onyx.update(optimisticData);
-  }) as typeof API.write);
+  mockedFetchProfiles.mockResolvedValue({});
+  mockedRequest.mockReset();
+  serve();
   await Onyx.clear();
 });
 
@@ -407,32 +487,147 @@ describe('what counts as seen', () => {
   });
 
   it('waits until somebody is looking', async () => {
-    mockIsVisible = false;
+    appState = 'background';
+    const item = accepted(35, 'terka');
+    await open({users, data: list([item])});
+    expect(seenCalls()).toEqual([]);
+    await changeAppState('active');
+    expect(seenCalls()).toEqual([item.created_at]);
+  });
+
+  it('leaves out what comes while the app is in the back', async () => {
+    const first = accepted(35, 'terka');
+    await open({users, data: list([first])});
+    await changeAppState('background');
+    const second = accepted(1, 'terka');
+    await act(() =>
+      Onyx.merge(ONYXKEYS.NOTIFICATIONS, {items: {[second.id]: second}}),
+    );
+    await settle();
+    expect(seenCalls()).toEqual([first.created_at]);
+    await changeAppState('active');
+    expect(seenCalls()).toEqual([first.created_at, second.created_at]);
+  });
+
+  it('is sent once more on the next visit after a failure, and not before', async () => {
+    serve({seen: refuse('500')});
+    const item = accepted(35, 'terka');
+    const {rerender} = await open({users, data: list([item])});
+    await rerender();
+    await changeAppState('background');
+    await changeAppState('active');
+    expect(seenCalls()).toEqual([item.created_at]);
+
+    screen.unmount();
+    render(<NotificationCenterScreen />);
+    await settle();
+    expect(seenCalls()).toEqual([item.created_at, item.created_at]);
+    // It's not new again for that.
+    expect(texts()).toEqual(['Terka', 'Accepted your friend request']);
+  });
+
+  it('is sent when the connection comes back', async () => {
+    mockIsOffline = true;
     const item = accepted(35, 'terka');
     const {rerender} = await open({users, data: list([item])});
     expect(seenCalls()).toEqual([]);
-    mockIsVisible = true;
-    rerender();
+    mockIsOffline = false;
+    await rerender();
+    expect(seenCalls()).toEqual([item.created_at]);
+  });
+
+  it('stays seen when the server brings an older time', async () => {
+    const item = accepted(35, 'terka');
+    const older = {seen_at: NOW - 60 * MINUTE};
+    // The page was put together before the server heard.
+    const page = hold(answerList(list([item], older)));
+    serve({newest: page.answer});
+    await open({users, data: list([item], older)});
+    expect(seenCalls()).toEqual([item.created_at]);
+    await page.release();
+    // App open can do the same, at any time.
+    await act(() => Onyx.set(ONYXKEYS.NOTIFICATIONS, list([item], older)));
     await settle();
     expect(seenCalls()).toEqual([item.created_at]);
+    expect(texts()).toContain('New · 1');
+
+    screen.unmount();
+    render(<NotificationCenterScreen />);
+    await settle();
+    expect(texts()).toEqual(['Terka', 'Accepted your friend request']);
   });
 });
 
 describe('the rows', () => {
-  it('are hidden until their person is known, and asked for at once', async () => {
+  const NEWS = 'Accepted your friend request';
+
+  it('wait for their person, and show without one who has no profile', async () => {
+    const fetched = hold(async () => {
+      await Onyx.merge(ONYXKEYS.USER_DATA_LIST, {bob: profile('Bob')});
+      return {};
+    });
+    mockedFetchProfiles.mockImplementation(fetched.answer as never);
     await open({
       data: list([accepted(1, 'ann'), accepted(2, 'bob')], {seen_at: NOW}),
     });
     expect(mockedFetchProfiles.mock.calls).toEqual([[['ann', 'bob']]]);
-    // Both are gone: nothing to show, and nothing to wait for.
-    expect(screen.getByText('Nothing here yet')).toBeTruthy();
+    // Still what it looks like while it loads.
+    expect(screen.queryByText(/./)).toBeNull();
+    expect(listItems()).toHaveLength(8);
 
+    await fetched.release();
+    expect(texts()).toEqual(['Someone', NEWS, 'Bob', NEWS]);
+    expect(mockedFetchProfiles).toHaveBeenCalledTimes(1);
+
+    // The name is there as soon as the profile is.
     await act(() =>
-      Onyx.merge(ONYXKEYS.USER_DATA_LIST, {bob: profile('Bob')} as never),
+      Onyx.merge(ONYXKEYS.USER_DATA_LIST, {ann: profile('Ann')} as never),
     );
     await settle();
-    expect(texts()).toEqual(['Bob', 'Accepted your friend request']);
+    expect(texts()).toEqual(['Ann', NEWS, 'Bob', NEWS]);
   });
+
+  it('keep the place of somebody who is still being fetched', async () => {
+    mockedFetchProfiles.mockImplementation(never as never);
+    await open({
+      users: {bob: profile('Bob')},
+      me: {friend_requests: {cat: 'received'}},
+      data: list([accepted(1, 'ann'), accepted(2, 'bob')], {seen_at: 1}),
+    });
+    expect(texts()).toEqual(['Waiting for you · 1', 'New · 2', 'Bob', NEWS]);
+    expect(listItems().map(({type}) => type)).toEqual([
+      'header',
+      'skeleton',
+      'header',
+      'skeleton',
+      'told',
+    ]);
+  });
+
+  it.each([
+    ['the profiles cannot be fetched', false],
+    ['offline', true],
+  ])(
+    'show without a name when %s, and ask again on the next visit',
+    async (_name, isOffline) => {
+      mockIsOffline = isOffline;
+      mockedFetchProfiles.mockRejectedValue(new Error('No'));
+      await open({data: list([accepted(1, 'ann')], {seen_at: NOW})});
+      expect(texts()).toEqual(['Someone', NEWS]);
+
+      screen.unmount();
+      mockIsOffline = false;
+      mockedFetchProfiles.mockImplementation(async () => {
+        await Onyx.merge(ONYXKEYS.USER_DATA_LIST, {
+          ann: profile('Ann'),
+        });
+        return {};
+      });
+      render(<NotificationCenterScreen />);
+      await settle();
+      expect(texts()).toEqual(['Ann', NEWS]);
+    },
+  );
 
   it('open what they are about, and read as one', async () => {
     const item = accepted(35, 'terka');
@@ -449,6 +644,16 @@ describe('the rows', () => {
     );
   });
 
+  it('do not open the profile of somebody without one', async () => {
+    const item = accepted(35, 'terka');
+    await open({data: list([item], {seen_at: NOW})});
+    const row = screen.getByTestId(`notification-${item.id}`);
+    expect(row.props.accessibilityLabel).toMatch(/^Someone, Accepted/);
+    expect(row.props.accessibilityRole).toBeUndefined();
+    fireEvent.press(row);
+    expect(mockedNavigate).not.toHaveBeenCalled();
+  });
+
   it('open nothing for a path that is not one of ours', async () => {
     const item = record(TYPE.ANNOUNCEMENT, 5, {
       text: {en: 'News'},
@@ -460,26 +665,34 @@ describe('the rows', () => {
     fireEvent.press(row);
     expect(mockedNavigate).not.toHaveBeenCalled();
   });
+});
 
-  it('answer a request, also from somebody without a profile', async () => {
-    await open({me: {friend_requests: {ann: 'received'}}, data: list([])});
-    expect(screen.getByText('Someone')).toBeTruthy();
-
-    fireEvent.press(screen.getByLabelText('Accept the friend request'));
-    expect(Friends.acceptFriendRequest).toHaveBeenCalledWith('ann');
-    fireEvent.press(screen.getByLabelText('Decline the friend request'));
+describe('the buttons', () => {
+  it('answer a request, and say whose', async () => {
+    await open({
+      users: {lucie: profile('Lucie')},
+      me: {friend_requests: {ann: 'received', lucie: 'received'}},
+      data: list([]),
+    });
+    fireEvent.press(screen.getByLabelText('Accept the friend request, Lucie'));
+    expect(Friends.acceptFriendRequest).toHaveBeenCalledWith('lucie');
+    // Also from somebody without a profile.
+    fireEvent.press(
+      screen.getByLabelText('Decline the friend request, Someone'),
+    );
     expect(Friends.deleteFriendRequest).toHaveBeenCalledWith('ann');
     // The buttons aren't the row.
     expect(mockedNavigate).not.toHaveBeenCalled();
   });
 
-  it('cannot be answered twice, and say when an answer failed', async () => {
+  it('cannot be pressed twice, and say when an answer failed', async () => {
+    const label = 'Accept the friend request, Someone';
     await open({me: {friend_requests: {ann: 'received'}}, data: list([])});
     await act(() =>
       Onyx.merge(ONYXKEYS.FRIENDS_METADATA, {ann: {pendingAction: 'update'}}),
     );
     await settle();
-    fireEvent.press(screen.getByLabelText('Accept the friend request'));
+    fireEvent.press(screen.getByLabelText(label));
     expect(Friends.acceptFriendRequest).not.toHaveBeenCalled();
 
     await act(() =>
@@ -487,53 +700,356 @@ describe('the rows', () => {
     );
     await settle();
     expect(screen.getByText('Failed')).toBeTruthy();
-    fireEvent.press(screen.getByLabelText('Accept the friend request'));
+    fireEvent.press(screen.getByLabelText(label));
     expect(Friends.acceptFriendRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('open an invite offline, and do not decline it', async () => {
+    mockIsOffline = true;
+    await open({
+      users: {kuba: profile('Kuba')},
+      me: {
+        session_invites: {
+          s1: {
+            session_id: 's1',
+            invited_by: 'kuba',
+            invited_at: NOW,
+            name: 'Quiz',
+          },
+        },
+      },
+      data: list([]),
+    });
+    fireEvent.press(
+      screen.getByTestId('notification-decline-session_invite:s1'),
+    );
+    expect(declineSessionInvite).not.toHaveBeenCalled();
+    fireEvent.press(
+      screen.getByTestId('notification-accept-session_invite:s1'),
+    );
+    expect(mockedNavigate).toHaveBeenCalledWith(
+      ROUTES.SHARED_SESSION_INVITE_ACCEPT.getRoute('s1'),
+    );
+  });
+});
+
+describe.each([
+  // [the row's own, the button's, whether the button works offline]
+  [undefined, undefined, true],
+  [true, undefined, false],
+  [false, undefined, true],
+  [true, false, true],
+  [undefined, true, false],
+  [false, true, false],
+])('offline, with the row at %s and a button at %s', (row, button, works) => {
+  it(`the button ${works ? 'works' : 'is off'}`, async () => {
+    mockIsOffline = true;
+    const onAccept = jest.fn();
+    const onDecline = jest.fn();
+    await Onyx.clear();
+    render(
+      <WaitingNotificationRow
+        profile={undefined}
+        notification={{
+          type: TYPE.FRIEND_REQUEST_RECEIVED,
+          key: 'x:1',
+          text: 'Asks',
+          needsNetwork: row,
+          accept: {
+            text: 'Yes',
+            accessibilityLabel: 'Yes',
+            onPress: onAccept,
+            needsNetwork: button,
+          },
+          decline: {accessibilityLabel: 'No', onPress: onDecline},
+        }}
+      />,
+    );
+    fireEvent.press(screen.getByTestId('notification-accept-x:1'));
+    expect(onAccept).toHaveBeenCalledTimes(works ? 1 : 0);
+    // The other button goes by the row alone.
+    fireEvent.press(screen.getByTestId('notification-decline-x:1'));
+    expect(onDecline).toHaveBeenCalledTimes(row ? 0 : 1);
+  });
+});
+
+describe('the newest page', () => {
+  const users = {terka: profile('Terka'), ben: profile('Ben')};
+  const NEWS = 'Accepted your friend request';
+
+  it('comes behind what the device holds', async () => {
+    const [missed, held] = [accepted(20, 'ben'), accepted(35, 'terka')];
+    const page = hold(answerList(list([missed, held], {seen_at: 1})));
+    serve({newest: page.answer});
+    await open({users, data: list([held], {seen_at: 1})});
+    expect(texts()).toEqual(['New · 1', 'Terka', NEWS]);
+    await page.release();
+    expect(texts()).toEqual(['New · 2', 'Ben', NEWS, 'Terka', NEWS]);
+    expect(pages()).toEqual([NEWEST]);
+  });
+
+  it('completes a list that only a live notification has started', async () => {
+    const live = accepted(1, 'terka');
+    const old = accepted(300, 'ben');
+    const page = hold(
+      answerList(list([live, old], {seen_at: NOW - 60 * MINUTE})),
+    );
+    serve({newest: page.answer});
+    await open({users, data: {items: {[live.id]: live}}});
+    expect(texts()).toEqual(['New · 1', 'Terka', NEWS]);
+    await page.release();
+    // The device didn't know when the list was last opened. The page did.
+    expect(texts()).toEqual(['New · 1', 'Terka', NEWS, 'Earlier', 'Ben', NEWS]);
+  });
+
+  it('is waited for when another device has only said "seen"', async () => {
+    const page = hold(
+      answerList(list([accepted(35, 'terka')], {seen_at: NOW})),
+    );
+    serve({newest: page.answer});
+    await open({users, data: {seen_at: NOW}});
+    expect(screen.queryByText(/./)).toBeNull();
+    expect(listItems()).toHaveLength(8);
+    await page.release();
+    expect(texts()).toEqual(['Terka', NEWS]);
+  });
+
+  it('is read once, whatever comes of it', async () => {
+    serve({newest: refuse('500')});
+    const {rerender} = await open({
+      users,
+      data: list([accepted(35, 'terka')], {seen_at: NOW}),
+    });
+    await rerender();
+    // There is a list to show, so the failure is not worth a word.
+    expect(texts()).toEqual(['Terka', NEWS]);
+    expect(pages()).toEqual([NEWEST]);
+  });
+});
+
+/**
+ * Nothing is laid out in a test, so the sizes a device would report are given by
+ * hand: rows of 72 in a window of 600, scrolled to the end. The spinner after
+ * the last row takes 44 and the button 52, and a new height is reported each
+ * time either comes or goes. That's what makes the real `VirtualizedList` ask
+ * for more again.
+ */
+async function sitAtTheEnd(rounds: number) {
+  const listView = () => screen.getByTestId('notifications-list');
+  const getHeight = () => {
+    const rows = listItems().length * 72;
+    if (screen.queryByTestId('notifications-loading-more')) {
+      return rows + 44;
+    }
+    return screen.queryByText('Refresh') ? rows + 52 : rows;
+  };
+  let height = getHeight();
+  fireEvent(listView(), 'layout', {
+    nativeEvent: {layout: {x: 0, y: 0, width: 390, height: 600}},
+  });
+  fireEvent(listView(), 'contentSizeChange', 390, height);
+  fireEvent.scroll(listView(), {
+    nativeEvent: {
+      contentOffset: {x: 0, y: Math.max(height - 600, 0)},
+      contentSize: {width: 390, height},
+      layoutMeasurement: {width: 390, height: 600},
+    },
+  });
+  for (let round = 0; round < rounds; round += 1) {
+    // eslint-disable-next-line no-await-in-loop -- one tick after another
+    await act(async () => {
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, 5);
+      });
+    });
+    if (getHeight() !== height) {
+      height = getHeight();
+      fireEvent(listView(), 'contentSizeChange', 390, height);
+    }
+  }
+}
+
+describe('older pages', () => {
+  const users = {terka: profile('Terka')};
+  const rows = (count: number, from = 1) =>
+    Array.from({length: count}, (_, index) => accepted(index + from, 'terka'));
+  /** Late enough for the screen to have shown that it's loading. */
+  const refuseLate = () =>
+    new Promise<never>((_resolve, reject) => {
+      setTimeout(
+        () => reject(new HttpsError({message: 'Interrupted', status: '500'})),
+        15,
+      );
+    });
+
+  it('come unasked while there are too few rows for a screen', async () => {
+    serve({older: answerMerge(list(rows(5, 100)))});
+    await open({
+      users,
+      data: list(rows(9), {seen_at: NOW, next_cursor: 'c1'}),
+    });
+    expect(pages()).toEqual([NEWEST, 'c1']);
+    expect(listItems()).toHaveLength(14);
+    expect(screen.queryByText('Refresh')).toBeNull();
+  });
+
+  it('come once for each time the end is reached', async () => {
+    serve({
+      older: async () => {
+        const cursor = `c${pages().length}`;
+        await Onyx.merge(
+          ONYXKEYS.NOTIFICATIONS,
+          list(rows(15, pages().length * 100), {next_cursor: cursor}),
+        );
+        return {jsonCode: 200};
+      },
+    });
+    await open({
+      users,
+      data: list(rows(15), {seen_at: NOW, next_cursor: 'c1'}),
+    });
+    expect(pages()).toEqual([NEWEST]);
+    const reachTheEnd = async () => {
+      fireEvent(screen.getByTestId('notifications-list'), 'endReached');
+      await settle();
+    };
+    await reachTheEnd();
+    expect(pages()).toEqual([NEWEST, 'c1']);
+    await reachTheEnd();
+    expect(pages()).toEqual([NEWEST, 'c1', 'c2']);
+  });
+
+  it('stop after a failure, however long somebody sits at the end', async () => {
+    serve({older: refuseLate});
+    await open({
+      users,
+      data: list(rows(8), {seen_at: NOW, next_cursor: 'c1'}),
+    });
+    await sitAtTheEnd(60);
+    expect(pages()).toEqual([NEWEST, 'c1']);
+  });
+
+  it('come after a failure when somebody asks, by a button that shows it', async () => {
+    serve({older: refuse('500')});
+    await open({
+      users,
+      data: list(rows(8), {seen_at: NOW, next_cursor: 'c1'}),
+    });
+    expect(isBusy()).toBe(false);
+
+    const page = hold(answerMerge(list(rows(5, 100))));
+    serve({older: page.answer});
+    fireEvent.press(screen.getByText('Refresh'));
+    await settle();
+    expect(isBusy()).toBe(true);
+    // One at a time.
+    expect(screen.queryByTestId('notifications-loading-more')).toBeNull();
+    fireEvent.press(screen.getByText('Refresh'));
+    await page.release();
+    expect(pages()).toEqual([NEWEST, 'c1', 'c1']);
+    expect(listItems()).toHaveLength(13);
+    expect(screen.queryByText('Refresh')).toBeNull();
+  });
+
+  it('do not end in "nothing here yet" when they fail', async () => {
+    // Everything on the newest page was answered long ago.
+    serve({older: refuse('500')});
+    const answered = record(TYPE.FRIEND_REQUEST_RECEIVED, 5, {
+      actor_id: 'x',
+      key: 'friend_request_received:x',
+    });
+    await open({data: list([answered], {next_cursor: 'c1'})});
+    expect(screen.queryByText('Nothing here yet')).toBeNull();
+    expect(screen.getByText('Refresh')).toBeTruthy();
+  });
+
+  it('are counted by the rows that are drawn', async () => {
+    // Twelve records, enough for a screen, and none of them has a row.
+    const hidden = Array.from({length: 12}, (_, index) =>
+      accepted(index + 1, 'blocked'),
+    );
+    serve({older: answerMerge(list(rows(13, 100)))});
+    await open({
+      users,
+      me: {blocked: {blocked: true}},
+      data: list(hidden, {seen_at: NOW, next_cursor: 'c1'}),
+    });
+    expect(pages()).toEqual([NEWEST, 'c1']);
+    expect(listItems()).toHaveLength(13);
+  });
+
+  it('bring the newest one along when app open replaced the list', async () => {
+    const page = hold(answerMerge(list(rows(2, 300))));
+    serve({older: page.answer});
+    await open({
+      users,
+      data: list(rows(8), {seen_at: NOW, next_cursor: 'c1'}),
+    });
+    expect(pages()).toEqual([NEWEST, 'c1']);
+    await act(() =>
+      Onyx.set(
+        ONYXKEYS.NOTIFICATIONS,
+        list(rows(20), {seen_at: NOW, next_cursor: 'newer'}),
+      ),
+    );
+    await page.release();
+    expect(pages()).toEqual([NEWEST, 'c1', NEWEST]);
   });
 });
 
 describe('without a list on the device', () => {
   it('shows placeholders until the first page comes', async () => {
-    let answer: () => void = () => {};
-    mockedRead.mockImplementation(
-      () =>
-        new Promise(resolve => {
-          answer = () => {
-            Onyx.set(ONYXKEYS.NOTIFICATIONS, list([accepted(5, 'terka')])).then(
-              () => resolve({jsonCode: 200}),
-            );
-          };
-        }),
-    );
+    const page = hold(answerList(list([accepted(5, 'terka')])));
+    serve({newest: page.answer});
     await open({users: {terka: profile('Terka')}});
-    expect(pages()).toEqual([undefined]);
+    expect(pages()).toEqual([NEWEST]);
     expect(screen.queryByText(/./)).toBeNull();
-    expect(screen.getByTestId('notifications-list').props.data).toHaveLength(8);
+    expect(listItems()).toHaveLength(8);
 
-    act(() => answer());
-    await settle();
+    await page.release();
     expect(texts()).toEqual([
       'New · 1',
       'Terka',
       'Accepted your friend request',
     ]);
-    expect(pages()).toEqual([undefined]);
+    expect(pages()).toEqual([NEWEST]);
   });
 
-  it('says so when the first page fails, and tries again', async () => {
-    mockedRead.mockRejectedValueOnce(
-      new HttpsError({message: 'Interrupted', status: '500'}),
-    );
+  it('says so when the first page fails, and that it is trying again', async () => {
+    serve({newest: refuse('500')});
     await open({});
-    expect(screen.queryByText('Nothing here yet')).toBeNull();
-    mockedRead.mockImplementationOnce(async () => {
-      await Onyx.set(ONYXKEYS.NOTIFICATIONS, list([]));
-      return {jsonCode: 200};
-    });
+    expect(texts()).toEqual(['Oops, something went wrong!', 'Refresh']);
+
+    const page = hold(answerList(list([])));
+    serve({newest: page.answer});
+    expect(isBusy()).toBe(false);
     fireEvent.press(screen.getByText('Refresh'));
     await settle();
+    expect(isBusy()).toBe(true);
+    fireEvent.press(screen.getByText('Refresh'));
+    await page.release();
     expect(screen.getByText('Nothing here yet')).toBeTruthy();
-    expect(pages()).toEqual([undefined, undefined]);
+    expect(pages()).toEqual([NEWEST, NEWEST]);
+  });
+
+  it('says so under what waits for an answer', async () => {
+    serve({newest: refuse('500')});
+    await open({
+      users: {lucie: profile('Lucie')},
+      me: {friend_requests: {lucie: 'received'}},
+    });
+    expect(texts()).toEqual([
+      'Waiting for you · 1',
+      'Lucie',
+      'Wants to be friends',
+      'Accept',
+      'Refresh',
+    ]);
+    serve({newest: answerList(list([]))});
+    fireEvent.press(screen.getByText('Refresh'));
+    await settle();
+    expect(texts()).not.toContain('Refresh');
+    expect(pages()).toEqual([NEWEST, NEWEST]);
   });
 
   it('does not claim there is nothing while offline', async () => {
@@ -548,9 +1064,7 @@ describe('without a list on the device', () => {
 // that doesn't have the routes: app open brings no list, and both answer 404.
 describe('on a server without notifications', () => {
   beforeEach(() => {
-    mockedRead.mockRejectedValue(
-      new HttpsError({message: 'Not Found', status: '404'}),
-    );
+    serve({newest: refuse('404'), older: refuse('404'), seen: refuse('404')});
   });
 
   it('is an empty list, asked for once', async () => {
@@ -559,8 +1073,19 @@ describe('on a server without notifications', () => {
       'Nothing here yet',
       'Friend requests, session invites and news from Kiroku will show up here.',
     ]);
-    expect(pages()).toEqual([undefined]);
+    expect(pages()).toEqual([NEWEST]);
     expect(seenCalls()).toEqual([]);
+  });
+
+  it('is told what was seen once at most', async () => {
+    const users = {terka: profile('Terka')};
+    await open({users, data: list([accepted(5, 'terka')])});
+    expect(seenCalls().length).toBeLessThanOrEqual(1);
+    const before = seenCalls().length;
+    screen.unmount();
+    render(<NotificationCenterScreen />);
+    await settle();
+    expect(seenCalls()).toHaveLength(before);
   });
 
   it('still shows what waits for an answer', async () => {
@@ -575,28 +1100,25 @@ describe('on a server without notifications', () => {
       'Accept',
     ]);
     // No placeholder rows left under it.
-    expect(screen.getByTestId('notifications-list').props.data).toHaveLength(2);
+    expect(listItems()).toHaveLength(2);
   });
 
   it('ends a pull to refresh', async () => {
     await open({});
-    act(() => {
-      (
-        screen.getByTestId('notifications-list').props as {
-          onRefresh: () => void;
-        }
-      ).onRefresh();
-    });
+    const {onRefresh} = screen.getByTestId('notifications-list').props as {
+      onRefresh: () => void;
+    };
     const isRefreshing = () =>
       (
         screen.getByTestId('notifications-list').props as {
           refreshing: boolean;
         }
       ).refreshing;
+    act(() => onRefresh());
     expect(isRefreshing()).toBe(true);
     await settle();
     expect(isRefreshing()).toBe(false);
-    expect(pages()).toEqual([undefined, undefined]);
+    expect(pages()).toEqual([NEWEST, NEWEST]);
   });
 });
 

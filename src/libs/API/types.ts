@@ -17,7 +17,6 @@ const WRITE_COMMANDS = {
   CLOSE_ACCOUNT: 'CloseAccount',
   REGISTER_PUSH_DEVICE: 'RegisterPushDevice',
   UNREGISTER_PUSH_DEVICE: 'UnregisterPushDevice',
-  MARK_NOTIFICATIONS_SEEN: 'MarkNotificationsSeen',
   REGISTER_LIVE_ACTIVITY: 'RegisterLiveActivity',
   UNREGISTER_LIVE_ACTIVITY: 'UnregisterLiveActivity',
   SEND_FRIEND_REQUEST: 'SendFriendRequest',
@@ -61,7 +60,6 @@ type WriteCommandParameters = {
   [WRITE_COMMANDS.CLOSE_ACCOUNT]: Parameters.CloseAccountParams;
   [WRITE_COMMANDS.REGISTER_PUSH_DEVICE]: Parameters.RegisterPushDeviceParams;
   [WRITE_COMMANDS.UNREGISTER_PUSH_DEVICE]: Parameters.UnregisterPushDeviceParams;
-  [WRITE_COMMANDS.MARK_NOTIFICATIONS_SEEN]: Parameters.MarkNotificationsSeenParams;
   [WRITE_COMMANDS.REGISTER_LIVE_ACTIVITY]: Parameters.RegisterLiveActivityParams;
   [WRITE_COMMANDS.UNREGISTER_LIVE_ACTIVITY]: Parameters.UnregisterLiveActivityParams;
   [WRITE_COMMANDS.SEND_FRIEND_REQUEST]: Parameters.SendFriendRequestParams;
@@ -143,6 +141,7 @@ const SIDE_EFFECT_REQUEST_COMMANDS = {
   RESET_SESSION_JOIN_CODE: 'ResetSessionJoinCode',
   INVITE_TO_SHARED_SESSION: 'InviteToSharedSession',
   RESPOND_SHARED_SESSION_INVITE: 'RespondSharedSessionInvite',
+  MARK_NOTIFICATIONS_SEEN: 'MarkNotificationsSeen',
 } as const;
 
 type SideEffectRequestCommand = ValueOf<typeof SIDE_EFFECT_REQUEST_COMMANDS>;
@@ -163,6 +162,7 @@ type SideEffectRequestCommandParameters = {
   [SIDE_EFFECT_REQUEST_COMMANDS.RESET_SESSION_JOIN_CODE]: Parameters.SessionJoinCodeParams;
   [SIDE_EFFECT_REQUEST_COMMANDS.INVITE_TO_SHARED_SESSION]: Parameters.InviteToSharedSessionParams;
   [SIDE_EFFECT_REQUEST_COMMANDS.RESPOND_SHARED_SESSION_INVITE]: Parameters.RespondSharedSessionInviteParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.MARK_NOTIFICATIONS_SEEN]: Parameters.MarkNotificationsSeenParams;
 };
 
 type ApiRequestCommandParameters = WriteCommandParameters &

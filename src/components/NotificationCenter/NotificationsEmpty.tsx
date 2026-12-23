@@ -14,8 +14,8 @@ type NotificationsEmptyProps = {
   title: string;
   message?: string;
 
-  /** What the user can do about it */
-  action?: {text: string; onPress: () => void};
+  /** What the user can do about it. While it's being done, `isLoading`. */
+  action?: {text: string; onPress: () => void; isLoading: boolean};
 };
 
 /** What the notification list shows instead of rows. */
@@ -53,7 +53,11 @@ function NotificationsEmpty({title, message, action}: NotificationsEmptyProps) {
       )}
       {!!action && (
         <View style={styles.mt4}>
-          <Button text={action.text} onPress={action.onPress} />
+          <Button
+            text={action.text}
+            isLoading={action.isLoading}
+            onPress={action.onPress}
+          />
         </View>
       )}
     </View>

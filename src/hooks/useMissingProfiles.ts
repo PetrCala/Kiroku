@@ -6,8 +6,11 @@ import type {UserID} from '@src/types/onyx/OnyxCommon';
 import useNetwork from './useNetwork';
 
 type UseMissingProfiles = {
-  /** Some profiles aren't here, and an answer is still expected for them */
-  isFetching: boolean;
+  /**
+   * The people whose profile isn't here and is being fetched for the first time.
+   * Everybody else either has one or has to be shown without.
+   */
+  pendingIDs: ReadonlySet<UserID>;
 
   /** Ask again for everybody still missing */
   retry: () => void;
@@ -25,7 +28,9 @@ function useMissingProfiles(userIDs: UserID[]): UseMissingProfiles {
   const userDataList = useUserData();
   const {isOffline} = useNetwork();
   const requestedRef = useRef(new Set<UserID>());
-  const [answered, setAnswered] = useState<ReadonlySet<UserID>>(new Set());
+  // The answer came, with a profile or without, or there was no connection to
+  // wait for one. It doesn't become pending again.
+  const [settled, setSettled] = useState<ReadonlySet<UserID>>(new Set());
   const [attempt, setAttempt] = useState(0);
 
   const missingIDs = [...new Set(userIDs)].filter(
@@ -35,6 +40,10 @@ function useMissingProfiles(userIDs: UserID[]): UseMissingProfiles {
       !userDataList?.[userID]?.profile,
   );
   const missingKey = missingIDs.join(',');
+  const unsettledIDs = missingIDs.filter(userID => !settled.has(userID));
+  if (isOffline && unsettledIDs.length > 0) {
+    setSettled(new Set([...settled, ...unsettledIDs]));
+  }
 
   useEffect(() => {
     if (isOffline) {
@@ -50,13 +59,11 @@ function useMissingProfiles(userIDs: UserID[]): UseMissingProfiles {
     toRequest.forEach(userID => requestedRef.current.add(userID));
     Profile.fetchUserProfiles(toRequest)
       .catch(() => undefined)
-      .then(() =>
-        setAnswered(previous => new Set([...previous, ...toRequest])),
-      );
+      .then(() => setSettled(previous => new Set([...previous, ...toRequest])));
   }, [missingKey, isOffline, attempt]);
 
   return {
-    isFetching: !isOffline && missingIDs.some(userID => !answered.has(userID)),
+    pendingIDs: new Set(isOffline ? [] : unsettledIDs),
     retry: () => {
       requestedRef.current.clear();
       setAttempt(previous => previous + 1);
