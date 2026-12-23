@@ -9,6 +9,7 @@ import useTheme from '@hooks/useTheme';
 import Log from '@libs/Log';
 import * as ProductEvents from '@libs/ProductEvents';
 import AppNavigator from './AppNavigator';
+import getLoggablePath from './getLoggablePath';
 import linkingConfig from './linkingConfig';
 import Navigation, {navigationRef} from './Navigation';
 
@@ -29,7 +30,9 @@ function parseAndLogRoute(state: NavigationState) {
   }
 
   const currentPath = getPathFromState(state, linkingConfig.config);
-  Log.info('Navigating to route', false, {path: currentPath});
+  Log.info('Navigating to route', false, {
+    path: getLoggablePath(currentPath),
+  });
 
   Navigation.setIsNavigationReady();
 }
