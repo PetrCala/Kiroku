@@ -34,7 +34,10 @@ type WaitingEntry = {
 };
 
 type NotificationList = {
-  /** In the order `useWaitingNotifications` gives them */
+  /**
+   * In the order `useWaitingNotifications` gives them, except that friend
+   * requests are newest first
+   */
   waiting: WaitingEntry[];
 
   /** Newest first */
@@ -97,9 +100,27 @@ function compareNewestFirst(a: ToldNotification, b: ToldNotification): number {
 }
 
 /**
+ * Pending friend requests carry no time, so they come in the order of the user
+ * ids. Their records know when each one came: newest first, and those without a
+ * record last. Every other row keeps its place.
+ */
+function sortFriendRequests(waiting: WaitingEntry[]): WaitingEntry[] {
+  const isRequest = ({notification}: WaitingEntry) =>
+    notification.type === CONST.NOTIFICATIONS.TYPE.FRIEND_REQUEST_RECEIVED;
+  const requests = waiting
+    .filter(isRequest)
+    .sort((a, b) => (b.record?.created_at ?? 0) - (a.record?.created_at ?? 0));
+  return waiting.map(entry =>
+    isRequest(entry) ? (requests.shift() ?? entry) : entry,
+  );
+}
+
+/**
  * What there is to show, and so also what there is to count: the one place that
  * decides which records this build and this user get to see. The bell and the
  * list both start here, so the number is never about something the list hides.
+ * A person without a profile is no reason to leave a row out: only the list
+ * knows about profiles, and the two would disagree.
  *
  * Left out: types this build doesn't know, types whose feature is off, people
  * the user has blocked, announcements that ran out or are about a later
@@ -161,7 +182,10 @@ function getNotificationList(
     told.push({record, sender: definition.sender, text});
   });
 
-  return {waiting, told: told.sort(compareNewestFirst)};
+  return {
+    waiting: sortFriendRequests(waiting),
+    told: told.sort(compareNewestFirst),
+  };
 }
 
 /**
@@ -196,6 +220,11 @@ function countNew(
  * What to report as seen while the list is on screen: the time of the newest
  * record held, shown or not, or undefined when that is known already. The
  * server's own time, never this device's, whose clock may be wrong.
+ *
+ * An announcement can turn out to be seen before it ever arrived. It comes with
+ * a page, while the rest arrives live, so a later notification may have been
+ * seen by then. It's in the list, under "Earlier", and was never counted. That
+ * is accepted: it takes a list opened between two app opens.
  */
 function getUnreportedSeenAt(
   items: Record<NotificationId, NotificationRecord> | undefined,
