@@ -16,12 +16,8 @@ import type {
 } from '@src/types/onyx';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
-import type {
-  SelectedTimezone,
-  Timezone,
-  UserDataList,
-} from '@src/types/onyx/UserData';
-import type {OnyxEntry, OnyxKey} from 'react-native-onyx';
+import type {SelectedTimezone, Timezone} from '@src/types/onyx/UserData';
+import type {OnyxKey} from 'react-native-onyx';
 import Onyx from 'react-native-onyx';
 import ONYXKEYS from '@src/ONYXKEYS';
 import {format, subMilliseconds} from 'date-fns';
@@ -56,11 +52,9 @@ import {getFirebaseAuth} from './Firebase/FirebaseApp';
 import {numberToVerboseString} from './TimeUtils';
 
 let timezone: Required<Timezone> = CONST.DEFAULT_TIME_ZONE;
-let userDataList: OnyxEntry<UserDataList>;
 Onyx.connect({
   key: ONYXKEYS.USER_DATA_LIST,
   callback: value => {
-    userDataList = value;
     // Safe to call getFirebaseAuth() here - Onyx callbacks run after app initialization
     const auth = getFirebaseAuth();
     if (!auth?.currentUser) {
@@ -909,18 +903,6 @@ function getSingleMonthDrinkingSessions(
   return filteredSessions;
 }
 /**
- * The name to show in a user's avatar tooltip: the display name from their
- * cached profile, or the fallback when we don't have one.
- */
-function getUserDetailTooltipText(
-  userID: UserID,
-  fallbackUserDisplayName = '',
-): string {
-  const displayName = userDataList?.[userID]?.profile?.display_name ?? '';
-  return displayName || fallbackUserDisplayName;
-}
-
-/**
  * Determine whether the given session is on a different day when converted to the given timezone.
  *
  * @param session The session to check
@@ -1097,7 +1079,6 @@ export {
   getSessionTypeTitle,
   getSingleDayDrinkingSessions,
   getSingleMonthDrinkingSessions,
-  getUserDetailTooltipText,
   getUserTrackingStartDate,
   isDifferentDay,
   modifySessionDrinks,
