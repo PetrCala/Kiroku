@@ -1,35 +1,12 @@
 import React from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import ProfileImage from '@components/ProfileImage';
 import Text from '@components/Text';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import variables from '@styles/variables';
 import KirokuPhoto from './KirokuPhoto';
-
-// The Friends tab's row (`UserOverview`): a 52 pt photo in a 72 pt row, the
-// same name and second line. `minHeight`, because the second line may take two.
-const localStyles = StyleSheet.create({
-  content: {
-    flex: 1,
-    minHeight: 72,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 16,
-    paddingVertical: 8,
-    gap: 14,
-  },
-  text: {
-    flex: 1,
-    minWidth: 0,
-    gap: 3,
-  },
-  nameLine: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 8,
-  },
-});
 
 type NotificationRowContentProps = {
   /** The person's photo. Without one they get the usual silhouette. */
@@ -61,15 +38,19 @@ function NotificationRowContent({
 }: NotificationRowContentProps) {
   const theme = useTheme();
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
+  const lineHeightStyle = StyleUtils.getLineHeightStyle(
+    variables.lineHeightLarge,
+  );
   return (
-    <View style={localStyles.content}>
+    <View style={styles.notificationRowContent}>
       {isFromKiroku ? (
         <KirokuPhoto />
       ) : (
         <ProfileImage photoUrl={photoUrl} style={styles.avatarMedium} />
       )}
-      <View style={localStyles.text}>
-        <View style={localStyles.nameLine}>
+      <View style={styles.notificationRowContentText}>
+        <View style={[styles.flexRow, styles.alignItemsBaseline, styles.gap2]}>
           <Text style={[styles.headerText, styles.flex1]} numberOfLines={1}>
             {name}
           </Text>
@@ -77,7 +58,8 @@ function NotificationRowContent({
             <Text
               style={[
                 styles.textLabelSupporting,
-                {color: theme.icon, lineHeight: variables.lineHeightLarge},
+                StyleUtils.getColorStyle(theme.icon),
+                lineHeightStyle,
               ]}
               numberOfLines={1}>
               {time}
@@ -87,8 +69,8 @@ function NotificationRowContent({
         <Text
           style={[
             styles.textLabelSupporting,
-            {lineHeight: variables.lineHeightLarge},
-            isEarlier && {color: theme.icon},
+            lineHeightStyle,
+            isEarlier && StyleUtils.getColorStyle(theme.icon),
           ]}
           numberOfLines={2}>
           {text}

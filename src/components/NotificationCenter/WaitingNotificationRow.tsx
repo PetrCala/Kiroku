@@ -1,5 +1,5 @@
 import React from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import Button from '@components/Button';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
@@ -11,21 +11,12 @@ import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
 import type {WaitingNotification} from '@libs/NotificationCenter/types';
-import variables from '@styles/variables';
 import CONST from '@src/CONST';
 import type {Profile} from '@src/types/onyx';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import NotificationRowContent from './NotificationRowContent';
 
 const DECLINE_ICON_SIZE = 12;
-
-const localStyles = StyleSheet.create({
-  declineButton: {
-    width: variables.componentSizeSmall,
-    height: variables.componentSizeSmall,
-    borderRadius: variables.componentSizeSmall / 2,
-  },
-});
 
 type WaitingNotificationRowProps = {
   notification: WaitingNotification;
@@ -100,15 +91,13 @@ function WaitingNotificationRow({
           accessibilityRole={CONST.ROLE.BUTTON}
           disabled={isDisabled}
           onPress={decline.onPress}
-          // The round button is smaller than a finger; pad its touch area to 44.
+          // The round button is smaller than a finger. Pads its touch area to 44
+          // on phones; the web keeps the drawn size.
           shouldUseAutoHitSlop
           testID={`notification-decline-${key}`}
           style={[
-            localStyles.declineButton,
-            styles.alignItemsCenter,
-            styles.justifyContentCenter,
+            styles.waitingNotificationRowDecline,
             styles.ml2,
-            {backgroundColor: theme.buttonDefaultBG},
             isDisabled && styles.opacitySemiTransparent,
           ]}>
           <Icon
