@@ -4,10 +4,9 @@ import {
   getPathFromState,
   NavigationContainer,
 } from '@react-navigation/native';
-import React, {useEffect, useMemo, useRef} from 'react';
+import React, {useMemo} from 'react';
 import useTheme from '@hooks/useTheme';
 import Log from '@libs/Log';
-import useResponsiveLayout from '@hooks/useResponsiveLayout';
 import AppNavigator from './AppNavigator';
 import linkingConfig from './linkingConfig';
 import Navigation, {navigationRef} from './Navigation';
@@ -35,9 +34,7 @@ function parseAndLogRoute(state: NavigationState) {
 }
 
 function NavigationRoot({authenticated, onReady}: NavigationRootProps) {
-  const firstRenderRef = useRef(true);
   const theme = useTheme();
-  const {shouldUseNarrowLayout} = useResponsiveLayout();
 
   // https://reactnavigation.org/docs/themes
   const navigationTheme = useMemo(
@@ -50,17 +47,6 @@ function NavigationRoot({authenticated, onReady}: NavigationRootProps) {
     }),
     [theme],
   );
-
-  useEffect(() => {
-    if (firstRenderRef.current) {
-      // we don't want to make the report back button go back to LHN if the user
-      // started on the small screen so we don't set it on the first render
-      // making it only work on consecutive changes of the screen size
-      firstRenderRef.current = false;
-      return;
-    }
-    Navigation.setShouldPopAllStateOnUP(!shouldUseNarrowLayout);
-  }, [shouldUseNarrowLayout]);
 
   const handleStateChange = (state: NavigationState | undefined) => {
     if (!state) {

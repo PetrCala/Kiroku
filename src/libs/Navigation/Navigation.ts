@@ -25,15 +25,6 @@ const navigationIsReadyPromise = new Promise<void>(resolve => {
 
 let pendingRoute: Route | null = null;
 
-let shouldPopAllStateOnUP = false;
-
-/**
- * Inform the navigation that next time user presses UP we should pop all the state back to LHN.
- */
-function setShouldPopAllStateOnUP(shouldPopAllStateFlag: boolean) {
-  shouldPopAllStateOnUP = shouldPopAllStateFlag;
-}
-
 function canNavigate(
   methodName: string,
   params: Record<string, unknown> = {},
@@ -121,25 +112,13 @@ function navigate(route: Route = ROUTES.HOME, type?: string) {
 }
 
 /**
- * @param fallbackRoute - Fallback route if pop/goBack action should, but is not possible within RHP
- * @param shouldEnforceFallback - Enforces navigation to fallback route
- * @param shouldPopToTop - Should we navigate to LHN on back press
+ * Goes one screen back.
+ *
+ * @param fallbackRoute - Where to go from the first screen of a modal, when no other modal is open below it
  */
-function goBack(
-  fallbackRoute?: Route,
-  shouldEnforceFallback = false,
-  shouldPopToTop = false,
-) {
+function goBack(fallbackRoute?: Route) {
   if (!canNavigate('goBack')) {
     return;
-  }
-
-  if (shouldPopToTop) {
-    if (shouldPopAllStateOnUP) {
-      shouldPopAllStateOnUP = false;
-      navigationRef.current?.dispatch(StackActions.popToTop());
-      return;
-    }
   }
 
   if (!navigationRef.current?.canGoBack()) {
@@ -162,7 +141,7 @@ function goBack(
     }
   }
 
-  if (shouldEnforceFallback || (isFirstRouteInNavigator && fallbackRoute)) {
+  if (isFirstRouteInNavigator && fallbackRoute) {
     navigate(fallbackRoute, CONST.NAVIGATION.TYPE.UP);
     return;
   }
@@ -278,7 +257,6 @@ export default {
   resetToHome,
   setIsNavigationReady,
   setParams,
-  setShouldPopAllStateOnUP,
   waitForProtectedRoutes,
 };
 
