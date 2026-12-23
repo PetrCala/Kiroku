@@ -152,9 +152,17 @@ const restrictedSyntax = [
 const STYLING_GUIDE = 'See contributingGuides/STYLING.md.';
 
 // A hex colour, or an rgb()/hsl() with a number written out. A string that only
-// gets its numbers at run time (`rgba(${red}, ...)`) is not a raw colour.
-const rawColor =
-  '/(^|[^\\w&#])#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\\w-])|\\b(rgb|hsl)a?\\(\\s*[.\\d]/i';
+// gets its numbers at run time (`rgba(${red}, ...)`) is not a raw colour. Text
+// has '#' and digits too ('PR #2163'), so a hex counts only as the whole string,
+// next to a length or a line style, or in a gradient.
+const hexColor = '#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\\w-])';
+const rawColor = `/${[
+  `^${hexColor}$`,
+  `(\\b0|px|em|%|deg|solid|dashed|dotted|inset)\\s+${hexColor}`,
+  `${hexColor}\\s+-?(0|[.\\d]+px)\\b`,
+  `gradient\\(.*${hexColor}`,
+  '\\b(rgb|hsl)a?\\(\\s*[.\\d]',
+].join('|')}/i`;
 const rawColors = [
   {
     selector: `:matches(Literal[value=${rawColor}], TemplateElement[value.raw=${rawColor}])`,
@@ -162,20 +170,25 @@ const rawColors = [
   },
 ];
 
-// `raw` starts with a digit for numbers only, a string's starts with a quote.
+// A number, or a string that starts with one ('13px'). `raw` has the quotes.
 const typeSizeName = '/^(fontSize|lineHeight)$/';
 const typeSizeNumber =
-  ':matches(Literal[raw=/^[.\\d]/], UnaryExpression[argument.raw=/^[.\\d]/])';
+  ':matches(Literal[raw=/^["\']?[.\\d]/], UnaryExpression[argument.raw=/^[.\\d]/])';
+// What a number can stand in and still be the size: `isBig ? 13 : x`, `13 as T`,
+// `Math.min(13, x)`. Not arithmetic: `size * 1.4` is a ratio, not a size.
+const typeSizeWrapper =
+  ':matches(ConditionalExpression, LogicalExpression, TSAsExpression, TSSatisfiesExpression, CallExpression[callee.object.name="Math"])';
 const rawTypeSizes = [
   {
     selector: [
       `Property:matches([key.name=${typeSizeName}], [key.value=${typeSizeName}])`,
+      `JSXAttribute[name.name=${typeSizeName}]`,
       `JSXAttribute[name.name=${typeSizeName}] > JSXExpressionContainer`,
       'CallExpression[callee.property.name=/^get(FontSize|LineHeight)Style$/]',
     ]
       .flatMap(parent => [
         `${parent} > ${typeSizeNumber}`,
-        `${parent} > :matches(ConditionalExpression, LogicalExpression, TSAsExpression) > ${typeSizeNumber}`,
+        `${parent} > ${typeSizeWrapper} > ${typeSizeNumber}`,
       ])
       .join(', '),
     message: `Don't write a font size or line height as a number. Use an entry of src/styles/variables.ts, or add one there. Entries made with getValueUsingPixelRatio grow with the phone's text size, so they don't equal a plain number. ${STYLING_GUIDE}`,
@@ -184,21 +197,33 @@ const rawTypeSizes = [
 
 const localStyleSheets = [
   {
-    selector:
+    selector: [
       'MemberExpression[object.name="StyleSheet"][property.name="create"]',
+      'VariableDeclarator[init.name="StyleSheet"] Property[key.name="create"]',
+    ].join(', '),
     message: `Don't create a style sheet outside src/styles. Use helper classes, or add a style named after the component to \`staticStyles\` in src/styles/index.ts. ${STYLING_GUIDE}`,
   },
 ];
 
-// Any object written inside a style prop: alone, in an array, behind `&&` or a
-// ternary, or returned from a function. Not the arguments of a call, such as
-// `StyleUtils.getX({...})`, and not an object inside an object already reported.
-const styleProp = 'JSXAttribute[name.name=/^(style|styles|\\w+Styles?)$/]';
+const styleName = '/^(style|styles|\\w+Styles?)$/';
+const styleProp = `JSXAttribute[name.name=${styleName}]`;
 const inlineStyles = [
   {
     selector: [
+      // An object in a style prop: alone, in an array, behind `&&` or a ternary,
+      // or returned from a function. Not inside a call, because the arguments of
+      // `StyleUtils.getX({...})` are fine, and not inside an object already reported.
       `${styleProp} ObjectExpression:not(${styleProp} :matches(CallExpression, ObjectExpression) ObjectExpression)`,
-      `${styleProp} > JSXExpressionContainer > CallExpression[callee.object.name="StyleSheet"] > ArrayExpression > ObjectExpression`,
+      // The calls that only pass a style on: `StyleSheet.flatten([{...}])`,
+      // `StyleSheet.compose(a, {...})`, `Object.assign({}, {...})`.
+      `${styleProp} CallExpression[callee.object.name="StyleSheet"] > ObjectExpression`,
+      `${styleProp} CallExpression[callee.object.name="StyleSheet"] > ArrayExpression > ObjectExpression`,
+      `${styleProp} CallExpression[callee.object.name="Object"][callee.property.name="assign"] > ObjectExpression[properties.length>0]`,
+      // `useMemo(() => ({...}))` and `list.map(() => ({...}))`, unless the result is
+      // the argument of another call.
+      `${styleProp} CallExpression[callee.name!="useAnimatedStyle"] > ArrowFunctionExpression > ObjectExpression:not(${styleProp} CallExpression CallExpression ObjectExpression)`,
+      // `screenOptions={{cardStyle: {...}}}`
+      `JSXAttribute[name.name=/^(options|\\w+Options)$/] Property[key.name=${styleName}] > ObjectExpression`,
     ].join(', '),
     message: `Don't write a style object inline. Pass an array of helper classes and named styles from \`useThemeStyles()\`. A value known only while rendering goes through a function in \`dynamicStyles\` or \`StyleUtils\`. ${STYLING_GUIDE}`,
   },

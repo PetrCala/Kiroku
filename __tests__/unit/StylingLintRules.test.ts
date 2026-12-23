@@ -89,6 +89,16 @@ const COMPONENT: Line[] = [
   ['const a7 = `rgba(${red}, ${green}, ${blue}, 0.5)`;'],
   ["const a8 = 'https://kiroku.cz/faq#added';"],
   ["const a9 = 'kiroku#1234';"],
+  ["const a10 = '0 1px 2px #000';", 'colour'],
+  ["const a11 = '#000 0 1px 2px';", 'colour'],
+  ["const a12 = 'linear-gradient(90deg, #fff 0%, #F5C400 100%)';", 'colour'],
+  ['const a13 = `${width}px solid #fff`;', 'colour'],
+  ["const a14 = 'hsl(48, 100%, 48%)';", 'colour'],
+  ["const a15 = 'Order #4521';"],
+  ["const a16 = 'see issue #123';"],
+  ["const a17 = 'PR #2163';"],
+  ["const a18 = 'room #bad';"],
+  ["const a19 = 'Fixes #123, #456 (#789)';"],
 
   // Font sizes and line heights
   ['const b1 = {fontSize: 13, lineHeight: 1.5};', 'size', 'size'],
@@ -97,10 +107,18 @@ const COMPONENT: Line[] = [
   ['const b4 = StyleUtils.getFontSizeStyle(13);', 'size'],
   ['const b5 = {fontSize: variables.fontSizeNormal, lineHeight: undefined};'],
   ['const b6 = <Text fontSize={variables.fontSizeNormal} width={13} />;'],
+  ['const b7 = <Text fontSize="13" />;', 'size'],
+  ["const b8 = {fontSize: '13px'};", 'size'],
+  ['const b9 = {fontSize: Math.min(13, size)};', 'size'],
+  ['const b10 = {fontSize: 13 satisfies number};', 'size'],
+  ['const b11 = {fontSize: Math.min(variables.fontSizeNormal, size)};'],
+  ["const b12 = {lineHeight: size * 1.4, fontSize: 'inherit'};"],
 
   // Local style sheets
   ['const c1 = StyleSheet.create({});', 'sheet'],
   ['const c2 = StyleSheet.flatten(style);'],
+  ['const {create} = StyleSheet;', 'sheet'],
+  ['const {flatten} = StyleSheet;'],
 
   // Inline styles
   ['const d1 = <View style={{flex: 1}} />;', 'inline'],
@@ -120,6 +138,15 @@ const COMPONENT: Line[] = [
   ['const d8 = <View style={[styles.a, on && styles.b]} />;'],
   ['const d9 = <View style={[StyleUtils.getBarStyle({width: 1})]} />;'],
   ['const d10 = <View hitSlop={{top: 8}} />;'],
+  ['const d11 = <View style={useMemo(() => ({flex: 1}), [])} />;', 'inline'],
+  ['const d12 = <View style={[...list.map(() => ({flex: 1}))]} />;', 'inline'],
+  ['const d13 = <View style={StyleSheet.compose(a, {flex: 1})} />;', 'inline'],
+  ['const d14 = <View style={Object.assign({}, {flex: 1})} />;', 'inline'],
+  ['const d15 = <Nav screenOptions={{cardStyle: {flex: 1}}} />;', 'inline'],
+  ['const d16 = <View style={StyleUtils.getX(list.map(w => ({w})))} />;'],
+  ['const d17 = <View style={useAnimatedStyle(() => ({opacity: 1}))} />;'],
+  ['const d18 = <View style={StyleSheet.compose(a, styles.b)} />;'],
+  ['const d19 = <Nav screenOptions={{cardStyle: styles.card, a: {b: 1}}} />;'],
 
   // The palette itself
   ["import colors from '@styles/theme/colors';", 'colorsImport'],
