@@ -104,6 +104,11 @@ REDUNDANT_BINARY_UPLOAD = /Redundant Binary Upload|already been used|already exi
 # Connect, not proof: a build that is not there still gets re-uploaded.
 DELIVERED_UPLOAD_NOISE = /CDUploaderStateInfoResumeFilePath/
 
+# What `ios build_beta` writes and `ios upload_beta_to_testflight` sends, relative to the
+# repo root. The two lanes run as separate workflow steps, so no lane_context reaches the second.
+KIROKU_BETA_IPA = "./kiroku.ipa"
+KIROKU_BETA_DSYM = "./kiroku.app.dSYM.zip"
+
 # Lanes run with cwd = ./fastlane; scripts/ and the ASC API key live one up.
 def kiroku_repo_root
   File.basename(Dir.pwd) == "fastlane" ? File.expand_path("..") : Dir.pwd
@@ -493,9 +498,10 @@ platform :ios do
   end
 
 
-  desc "Build and upload app to TestFlight"
-  lane :beta do
+  desc "Build the app for TestFlight (no upload)"
+  lane :build_beta do
     require 'securerandom'
+    require 'fileutils'
     ENV["ENVFILE"]=".env.production"
 
     keychain_password = SecureRandom.uuid
@@ -541,6 +547,12 @@ platform :ios do
         path: "./ios/KirokuLiveActivity.mobileprovision"
     )
 
+    # Nothing from an earlier attempt may reach the upload lane: gym adds to a dSYM zip it
+    # finds in place, and the dSYMs have to belong to the binary that is uploaded.
+    [KIROKU_BETA_IPA, KIROKU_BETA_DSYM].each do |path|
+      FileUtils.rm_f(File.expand_path(path, kiroku_repo_root))
+    end
+
     # Xcode will handle JS bundling via bundle-react-native-code-and-images.sh (uses rock bundler)
     build_app(
         workspace: "./ios/kiroku.xcworkspace",
@@ -557,7 +569,10 @@ platform :ios do
             manageAppVersionAndBuildNumber: false
         }
     )
+  end
 
+  desc "Upload the built app to TestFlight and its dSYMs to Crashlytics"
+  lane :upload_beta_to_testflight do
     # App Store Connect's TestFlight ingestion (altool / the "ContentDelivery"
     # pipeline) intermittently returns a transient HTTP 500 on the final
     # "CHANGE UPLOAD STATE TO COMPLETE (ASSET_UPLOAD)" call *after* the binary
@@ -572,6 +587,7 @@ platform :ios do
       testflight_upload_attempts += 1
       upload_to_testflight(
           api_key_path: "./ios/ios-fastlane-json-key.json",
+          ipa: KIROKU_BETA_IPA,
           distribute_external: false,
       )
     rescue => e
@@ -627,8 +643,8 @@ platform :ios do
     # success. -gsp takes the Firebase app id from the prod plist, so no id is
     # hardcoded here. `sh` runs from ./fastlane, so these paths are absolute.
     begin
-      dsym_path = lane_context[SharedValues::DSYM_OUTPUT_PATH]
-      UI.user_error!("build_app produced no dSYM") unless dsym_path
+      dsym_path = File.expand_path(KIROKU_BETA_DSYM, kiroku_repo_root)
+      UI.user_error!("build_app produced no dSYM") unless File.exist?(dsym_path)
 
       sh(
         File.join(kiroku_repo_root, "ios/Pods/FirebaseCrashlytics/upload-symbols"),
@@ -638,13 +654,19 @@ platform :ios do
       )
     rescue => e
       # Not fatal: the build is already on TestFlight, and failing the lane
-      # would make the workflow's retry rebuild and re-upload it. The ::error
+      # would make the workflow's retry upload it again. The ::error
       # line puts it on the run's summary page. It has to start the line, so it
       # bypasses fastlane's timestamped `puts`.
       UI.error("Failed to upload dSYMs to Crashlytics: #{e.message}")
       $stdout.puts("::error title=Crashlytics dSYM upload failed::Upload the ios-dsym artifact by hand. The cause is in the iOS job log.")
     end
 
+  end
+
+  desc "Build and upload app to TestFlight"
+  lane :beta do
+    build_beta
+    upload_beta_to_testflight
   end
 
   desc "Move app to App Store Review"
