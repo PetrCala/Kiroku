@@ -1,11 +1,7 @@
 import React from 'react';
 import {View} from 'react-native';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import ProfileImage from './ProfileImage';
-
-/** The ring that keeps two overlapping photos apart. */
-const RING_WIDTH = 2;
 
 type StackedAvatar = {
   /** Who it is, or anything else that's stable and unique in the stack */
@@ -40,25 +36,22 @@ function StackedAvatars({
   overlap,
   ringColor,
 }: StackedAvatarsProps) {
-  const theme = useTheme();
   const styles = useThemeStyles();
   return (
     <View style={styles.flexRow}>
       {avatars.map(({id, photoUrl}, index) => (
         <View
           key={id}
-          style={{
-            marginLeft: index === 0 ? 0 : -overlap,
-            zIndex: avatars.length - index,
-            borderRadius: size / 2 + RING_WIDTH,
-            borderWidth: RING_WIDTH,
-            borderColor: ringColor,
-            backgroundColor: theme.buttonDefaultBG,
-            overflow: 'hidden',
-          }}>
+          style={[
+            styles.stackedAvatar,
+            styles.stackedAvatarPlace(size, overlap, ringColor, {
+              index,
+              count: avatars.length,
+            }),
+          ]}>
           <ProfileImage
             photoUrl={photoUrl}
-            style={{width: size, height: size, borderRadius: size / 2}}
+            style={styles.stackedAvatarPhoto(size)}
           />
         </View>
       ))}

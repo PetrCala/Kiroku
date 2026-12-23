@@ -3986,6 +3986,54 @@ const staticStyles = (theme: ThemeColors) =>
     narrowColumn: {
       maxWidth: 420,
     },
+
+    // A few people as overlapping photos (StackedAvatars).
+    stackedAvatar: {
+      borderWidth: variables.stackedAvatarBorderWidth,
+      backgroundColor: theme.buttonDefaultBG,
+      overflow: 'hidden',
+    },
+
+    stackedAvatarPlace: (
+      size: number,
+      overlap: number,
+      ringColor: string,
+      {index, count}: {index: number; count: number},
+    ) =>
+      ({
+        marginLeft: index === 0 ? 0 : -overlap,
+        zIndex: count - index,
+        borderRadius: size / 2 + variables.stackedAvatarBorderWidth,
+        borderColor: ringColor,
+      }) satisfies ViewStyle,
+
+    stackedAvatarPhoto: (size: number) =>
+      ({
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+      }) satisfies ImageStyle,
+
+    // Groups (docs/groups.md): everything that only their screens and
+    // components use, each key starting with `group`.
+    groupTile: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.cardSoftBG,
+    },
+
+    groupTileSize: (size: number) =>
+      ({
+        width: size,
+        height: size,
+        borderRadius: size * variables.groupTileRadiusRatio,
+      }) satisfies ViewStyle,
+
+    groupTileText: (size: number) =>
+      ({
+        fontSize: size * variables.groupTileFontRatio,
+        lineHeight: size * variables.groupTileLineHeightRatio,
+      }) satisfies TextStyle,
   }) satisfies StaticStyles;
 
 const dynamicStyles = (theme: ThemeColors) =>

@@ -166,6 +166,14 @@ export default {
   floatingActionButtonSize: 56,
   floatingActionButtonLiveDotSize: 14,
   floatingActionButtonLiveDotRing: 2.5,
+  // A group's picture, whatever its size: people are round and groups are square,
+  // so the two can't be mixed up. Emoji are drawn taller than their font size,
+  // and Android clips them.
+  groupTileRadiusRatio: 0.3,
+  groupTileFontRatio: 0.5,
+  groupTileLineHeightRatio: 0.625,
+  // The ring that keeps two overlapping photos apart.
+  stackedAvatarBorderWidth: 2,
   qrCodeScreenSizePercentage: 0.7,
   qrCodeMinSizeLargeScreen: 300,
 
