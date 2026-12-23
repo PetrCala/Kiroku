@@ -6,7 +6,6 @@ import {UserConnectionProvider} from '@context/global/UserConnectionContext';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {SplashScreenStateContextProvider} from '@context/global/SplashScreenStateContext';
 import {ConfigProvider} from '@context/global/ConfigContext';
-import InitialUrlContext from './libs/InitialUrlContext';
 import ColorSchemeWrapper from './components/ColorSchemeWrapper';
 import ActiveElementRoleProvider from './components/ActiveElementRoleProvider';
 import ComposeProviders from './components/ComposeProviders';
@@ -23,15 +22,9 @@ import SafeArea from './components/SafeArea';
 import CustomStatusBarAndBackground from './components/CustomStatusBarAndBackground';
 import CustomStatusBarAndBackgroundContextProvider from './components/CustomStatusBarAndBackground/CustomStatusBarAndBackgroundContextProvider';
 import AppleAuthWrapper from './components/SignInButtons/AppleAuthWrapper';
-import type {Route} from './ROUTES';
 import Kiroku from './Kiroku';
 import OnyxUpdateManager from './libs/actions/OnyxUpdateManager';
 // import {LogBox} from 'react-native';
-
-type KirokuProps = {
-  /** true if there is an authToken */
-  url?: Route;
-};
 
 // LogBox.ignoreLogs([
 // Basically it means that if the app goes in the background and back to foreground on Android,
@@ -42,43 +35,41 @@ type KirokuProps = {
 
 const fill = {flex: 1};
 
-function App({url}: KirokuProps): React.JSX.Element {
+function App(): React.JSX.Element {
   OnyxUpdateManager();
 
   return (
     <SplashScreenStateContextProvider>
-      <InitialUrlContext.Provider value={url}>
-        <GestureHandlerRootView style={fill}>
-          <ComposeProviders
-            components={[
-              OnyxProvider,
-              ThemeProvider,
-              ThemeStylesProvider,
-              FirebaseProvider,
-              ConfigProvider,
-              UserConnectionProvider,
-              SafeAreaProvider,
-              PortalProvider,
-              SafeArea,
-              LocaleContextProvider,
-              WindowDimensionsProvider,
-              KeyboardStateProvider,
-              EnvironmentProvider,
-              CustomStatusBarAndBackgroundContextProvider,
-              ActiveElementRoleProvider,
-            ]}>
-            <AppleAuthWrapper />
-            {/* Outside the error boundary, so a crash doesn't take it down */}
-            <SignOutCleanup />
-            <CustomStatusBarAndBackground />
-            <ErrorBoundary errorMessage="Kiroku crash caught by error boundary">
-              <ColorSchemeWrapper>
-                <Kiroku />
-              </ColorSchemeWrapper>
-            </ErrorBoundary>
-          </ComposeProviders>
-        </GestureHandlerRootView>
-      </InitialUrlContext.Provider>
+      <GestureHandlerRootView style={fill}>
+        <ComposeProviders
+          components={[
+            OnyxProvider,
+            ThemeProvider,
+            ThemeStylesProvider,
+            FirebaseProvider,
+            ConfigProvider,
+            UserConnectionProvider,
+            SafeAreaProvider,
+            PortalProvider,
+            SafeArea,
+            LocaleContextProvider,
+            WindowDimensionsProvider,
+            KeyboardStateProvider,
+            EnvironmentProvider,
+            CustomStatusBarAndBackgroundContextProvider,
+            ActiveElementRoleProvider,
+          ]}>
+          <AppleAuthWrapper />
+          {/* Outside the error boundary, so a crash doesn't take it down */}
+          <SignOutCleanup />
+          <CustomStatusBarAndBackground />
+          <ErrorBoundary errorMessage="Kiroku crash caught by error boundary">
+            <ColorSchemeWrapper>
+              <Kiroku />
+            </ColorSchemeWrapper>
+          </ErrorBoundary>
+        </ComposeProviders>
+      </GestureHandlerRootView>
     </SplashScreenStateContextProvider>
   );
 }
