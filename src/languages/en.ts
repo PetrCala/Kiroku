@@ -1807,7 +1807,6 @@ export default {
       copyLink: 'Copy link',
       linkCopied: 'Link copied',
       pickFriends: 'Pick friends',
-      done: 'Done',
       couldNotLoad: "Couldn't load the link.",
       offline: "You're offline. The link shows up here once you're back.",
       onlyAdmins: `Only admins can invite people to this ${GROUP_NOUN.one}.`,
