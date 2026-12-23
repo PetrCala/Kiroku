@@ -108,6 +108,22 @@ Generate a local iOS production build
 
 Build app for testing
 
+### ios build_beta
+
+```sh
+[bundle exec] fastlane ios build_beta
+```
+
+Build the app for TestFlight (no upload)
+
+### ios upload_beta_to_testflight
+
+```sh
+[bundle exec] fastlane ios upload_beta_to_testflight
+```
+
+Upload the built app to TestFlight and its dSYMs to Crashlytics
+
 ### ios beta
 
 ```sh

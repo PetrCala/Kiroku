@@ -449,17 +449,39 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: bash scripts/generateReleaseNotes.sh
 
-      - name: Run Fastlane
+      # Build and upload are separate steps, like the Android job above, so a failed
+      # upload retries the upload alone. In one step it rebuilt the app: another 15 to
+      # 30 minutes, and dSYMs of a second binary while Apple already had the first.
+      - name: Run Fastlane - Build iOS
+        if: ${{ !inputs.SHOULD_DEPLOY_PRODUCTION }}
         uses: nick-fields/retry@7152eba30c6575329ac0576536151aca5a72780e # v3.0.0
         with:
-          # The iOS archive+upload took ~27 min in a single attempt, so 60 min
-          # comfortably exceeds one full `fastlane ios` lane re-run. Retry guards
-          # against transient App Store Connect failures (e.g. altool HTTP 500
-          # during the upload-complete step), mirroring the Android step above.
+          # An archive without a compile cache takes 15 to 30 min.
           timeout_minutes: 60
           max_attempts: 3
           retry_wait_seconds: 30
-          command: bundle exec fastlane ios ${{ inputs.SHOULD_DEPLOY_PRODUCTION && 'production' || 'beta' }}
+          command: bundle exec fastlane ios build_beta
+        env:
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          VERSION: ${{ env.IOS_VERSION }}
+          # `xcodebuild -showBuildSettings` on this workspace can take much
+          # longer than fastlane's 3s default × 4 retries (~45s total),
+          # especially on a fresh-SDK install pass. Bump both knobs so the
+          # build_app step doesn't time out before xcodebuild has answered.
+          FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: '120'
+          FASTLANE_XCODEBUILD_SETTINGS_RETRIES: '5'
+
+      - name: ${{ inputs.SHOULD_DEPLOY_PRODUCTION && 'Submit the iOS build to the App Store' || 'Upload iOS build to TestFlight' }}
+        uses: nick-fields/retry@7152eba30c6575329ac0576536151aca5a72780e # v3.0.0
+        with:
+          # App Store Connect calls only. The lane may upload twice and wait 15 min for
+          # processing each time. Retry guards against transient App Store Connect
+          # failures (e.g. altool HTTP 500 during the upload-complete step), mirroring
+          # the Android step above.
+          timeout_minutes: 60
+          max_attempts: 3
+          retry_wait_seconds: 30
+          command: bundle exec fastlane ios ${{ inputs.SHOULD_DEPLOY_PRODUCTION && 'production' || 'upload_beta_to_testflight' }}
         env:
           APPLE_CONTACT_EMAIL: ${{ secrets.APPLE_CONTACT_EMAIL }}
           APPLE_CONTACT_PHONE: ${{ secrets.APPLE_CONTACT_PHONE }}
@@ -468,15 +490,8 @@ jobs:
           # Unlisted screen-recording link for the App Review notes (point 1).
           # A secret rather than a variable only because the repo is public.
           APPLE_REVIEW_VIDEO_URL: ${{ secrets.APPLE_REVIEW_VIDEO_URL }}
-          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
           VERSION: ${{ env.IOS_VERSION }}
           TESTFLIGHT_CHANGELOG: ${{ env.TESTFLIGHT_CHANGELOG }}
-          # `xcodebuild -showBuildSettings` on this workspace can take much
-          # longer than fastlane's 3s default × 4 retries (~45s total),
-          # especially on a fresh-SDK install pass. Bump both knobs so the
-          # build_app step doesn't time out before xcodebuild has answered.
-          FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: '120'
-          FASTLANE_XCODEBUILD_SETTINGS_RETRIES: '5'
 
       # Preserve the dSYM as a workflow artifact so we can symbolicate native
       # crash reports later without trips to App Store Connect. Fastlane's
