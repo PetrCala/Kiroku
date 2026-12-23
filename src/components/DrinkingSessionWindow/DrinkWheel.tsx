@@ -13,22 +13,17 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import type {SharedValue} from 'react-native-reanimated';
-import Icon from '@components/Icon';
+import DrinkTypeIcon from '@components/DrinkTypeIcon';
 import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
-import DrinkData from '@libs/DrinkData';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
 import type {DrinkKey} from '@src/types/onyx';
 
 const ROW_HEIGHT = variables.drinkWheelRowHeight;
-const ICON_SIZE = 34;
-/** Small beer shares the beer icon; it is drawn this much smaller to tell them apart. */
-const SMALL_BEER_ICON_SCALE = 0.8;
 /** A drag counts as turning the wheel once it has moved this far up or down. */
 const TURN_START_DISTANCE = 8;
 /**
@@ -108,7 +103,6 @@ function DrinkWheelRow({
   onPress,
 }: DrinkWheelRowProps) {
   const styles = useThemeStyles();
-  const theme = useTheme();
   const {translate} = useLocalize();
 
   // Every row is drawn at the centre and moved from there by how far the
@@ -127,11 +121,6 @@ function DrinkWheelRow({
     };
   });
   const drinkName = translate(findDrinkNameTranslationKey(drinkKey));
-  const icon = DrinkData.find(drink => drink.key === drinkKey)?.icon;
-  const iconSize =
-    drinkKey === CONST.DRINKS.KEYS.SMALL_BEER
-      ? Math.round(ICON_SIZE * SMALL_BEER_ICON_SCALE)
-      : ICON_SIZE;
 
   return (
     <Animated.View style={[styles.drinkWheelRow, rowStyle]}>
@@ -152,16 +141,7 @@ function DrinkWheelRow({
         <View
           style={styles.drinkWheelRowLabel}
           testID={`drink-wheel-label-${drinkKey}`}>
-          <View style={styles.drinkWheelRowIcon}>
-            {!!icon && (
-              <Icon
-                src={icon}
-                width={iconSize}
-                height={iconSize}
-                fill={theme.text}
-              />
-            )}
-          </View>
+          <DrinkTypeIcon drinkKey={drinkKey} />
           <Text style={styles.drinkWheelRowName} numberOfLines={1}>
             {drinkName}
           </Text>

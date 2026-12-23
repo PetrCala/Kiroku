@@ -91,6 +91,7 @@ export default {
     signInWithApple: 'Sign in with Apple',
     signInWith: 'Sign in with',
     continue: 'Continue',
+    skip: 'Skip',
     createAccount: 'Create account',
     firstName: 'First name',
     lastName: 'Last name',
@@ -1039,6 +1040,20 @@ export default {
       description:
         'Please read the terms of service and privacy policy before continuing.',
     },
+    usualDrinks: {
+      heading: 'What do you usually drink?',
+      changeLater: 'You can change this in Settings.',
+    },
+  },
+  // The picker of usual drinks, in onboarding and in Settings. A screen reader
+  // hears what a tap on a drink's serving does.
+  usualDrinks: {
+    title: 'Your usual drinks',
+    description:
+      "Start with the one you have most. They'll be first when you add a drink.",
+    serving: ({ml, abv}: DrinkServingParams) => `${ml} ml · ${abv}%`,
+    changeServing: ({drink, serving}: DrinkWithServingParams) =>
+      `Change size and strength: ${drink}, ${serving}`,
   },
   timezoneScreen: {
     timezone: 'Timezone',
@@ -1538,6 +1553,16 @@ export default {
       title: "You're offline",
       message:
         "We couldn't load your sessions. Reconnect and they'll show up here.",
+    },
+    // Home before the first session: a row per drink, each starting a session
+    // with that drink in it. `startWith` is what a screen reader hears.
+    firstDrink: {
+      title: 'Log your first drink',
+      description: "Tap what you're having to start a session.",
+      startWith: ({drink}: DrinkNameParams) =>
+        `Start a session and add: ${drink}`,
+      somethingElse: 'Something else',
+      addPastNight: 'Add a past night',
     },
     liveSessionCard: {
       label: 'Live session',

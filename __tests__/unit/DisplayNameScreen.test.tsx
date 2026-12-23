@@ -15,6 +15,7 @@ import HttpsError from '@libs/Errors/HttpsError';
 import Navigation from '@libs/Navigation/Navigation';
 import DisplayNameScreen from '@screens/Onboarding/DisplayNameScreen';
 import ONYXKEYS from '@src/ONYXKEYS';
+import SCREENS from '@src/SCREENS';
 
 const mockUser = {uid: 'uid-1'};
 const mockAuth = {currentUser: mockUser};
@@ -63,9 +64,16 @@ jest.mock('@libs/Navigation/Navigation', () => ({
 jest.mock('@context/global/FirebaseContext', () => ({
   useFirebase: () => ({auth: {currentUser: mockUser}}),
 }));
+let mockProfile: {display_name: string; username_chosen?: boolean};
 jest.mock('@hooks/useCurrentUserData', () => ({
   __esModule: true,
-  default: () => ({profile: {display_name: 'jane'}}),
+  default: () => ({profile: mockProfile}),
+}));
+let mockIsFirstRunSetupEnabled = false;
+jest.mock('@hooks/useFeatureFlag', () => ({
+  __esModule: true,
+  default: (flag: string) =>
+    flag === 'FIRST_RUN_SETUP' && mockIsFirstRunSetupEnabled,
 }));
 jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
@@ -141,10 +149,13 @@ async function settle() {
   });
 }
 
+const navigate = jest.fn();
+
 async function submit() {
-  // The screen reads neither of its navigation props.
-  const Screen = DisplayNameScreen as React.ComponentType;
-  render(<Screen />);
+  const Screen = DisplayNameScreen as unknown as React.ComponentType<{
+    navigation: {navigate: typeof navigate};
+  }>;
+  render(<Screen navigation={{navigate}} />);
   fireEvent.press(screen.getByText('submit'));
   await settle();
 }
@@ -162,6 +173,8 @@ describe('picking a username during onboarding', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockAuth.currentUser = mockUser;
+    mockProfile = {display_name: 'jane'};
+    mockIsFirstRunSetupEnabled = false;
     mockedRequest.mockResolvedValue({jsonCode: 200});
   });
 
@@ -195,6 +208,7 @@ describe('picking a username during onboarding', () => {
     expect(queued()).not.toContain(WRITE_COMMANDS.SET_USERNAME);
     expect(queued()).toContain(WRITE_COMMANDS.COMPLETE_ONBOARDING);
     expect(Navigation.dismissModal).toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('queues the name and carries on when the server never answers', async () => {
@@ -242,5 +256,56 @@ describe('picking a username during onboarding', () => {
 
     expect(queued()).toEqual([]);
     expect(Navigation.dismissModal).not.toHaveBeenCalled();
+  });
+
+  describe('with the usual drinks step after it', () => {
+    beforeEach(() => {
+      mockIsFirstRunSetupEnabled = true;
+    });
+
+    /** The step after this one ends onboarding, not this one. */
+    function expectNextStep() {
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(SCREENS.ONBOARDING.USUAL_DRINKS);
+      expect(queued()).not.toContain(WRITE_COMMANDS.COMPLETE_ONBOARDING);
+      expect(Navigation.dismissModal).not.toHaveBeenCalled();
+    }
+
+    it('saves the name and goes on without ending onboarding', async () => {
+      await submit();
+
+      expect(mockedRequest).toHaveBeenCalledWith(WRITE_COMMANDS.SET_USERNAME, {
+        username: 'janedoe',
+      });
+      expectNextStep();
+    });
+
+    it('stays when the server refuses the name', async () => {
+      serverAnswers('400');
+
+      await submit();
+
+      expect(screen.getByText(ERROR)).toBeTruthy();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('goes on without saving a name that is saved already', async () => {
+      mockProfile = {display_name: 'janedoe', username_chosen: true};
+
+      await submit();
+
+      expect(mockedRequest).not.toHaveBeenCalled();
+      expect(queued()).toEqual([]);
+      expectNextStep();
+    });
+
+    it('saves the suggested name, which nobody has chosen yet', async () => {
+      mockProfile = {display_name: 'janedoe', username_chosen: false};
+
+      await submit();
+
+      expect(mockedRequest).toHaveBeenCalledTimes(1);
+      expectNextStep();
+    });
   });
 });

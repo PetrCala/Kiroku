@@ -13,13 +13,14 @@ import type {OnboardingModalNavigatorParamList} from '@libs/Navigation/types';
 import OnboardingRefManager from '@libs/OnboardingRefManager';
 import DisplayNameScreen from '@screens/Onboarding/DisplayNameScreen';
 import TermsScreen from '@screens/Onboarding/TermsScreen';
+import UsualDrinksScreen from '@screens/Onboarding/UsualDrinksScreen';
 import CONST from '@src/CONST';
 import SCREENS from '@src/SCREENS';
 import Overlay from './Overlay';
 
 const Stack = createStackNavigator<OnboardingModalNavigatorParamList>();
 
-// Inner-stack options for Terms → DisplayName. `forHorizontalIOS` animates
+// Inner-stack options for Terms → DisplayName → UsualDrinks. `forHorizontalIOS` animates
 // both cards — outgoing slides left, incoming slides in from the right —
 // matching the Expensify navigator default. Gestures are disabled so users
 // don't swipe back through the flow.
@@ -68,6 +69,13 @@ function OnboardingModalNavigator() {
               <Stack.Screen
                 name={SCREENS.ONBOARDING.DISPLAY_NAME}
                 component={DisplayNameScreen}
+              />
+              <Stack.Screen
+                name={SCREENS.ONBOARDING.USUAL_DRINKS}
+                component={UsualDrinksScreen}
+                // As tall as the modal, for its list to scroll inside. On web
+                // a card otherwise grows with its content.
+                options={{cardStyle: styles.navigationScreenCardStyle}}
               />
             </Stack.Navigator>
           </View>

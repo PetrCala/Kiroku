@@ -124,6 +124,8 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | undo (a just-added drink)      | **vrátit**                                                                          | zrušit, vzít zpět          |
 | same as your last (drink)      | **totéž co minule** (no gender to agree with the drink's)                           | stejný jako poslední       |
 | your usual (drink)             | **jako obvykle**                                                                    | váš obvyklý                |
+| your usual drinks (the pick)   | **co obvykle pijete** (question or title)                                           | vaše obvyklé drinky        |
+| add a past night               | **přidat večer zpětně**                                                             | přidat minulý večer        |
 | remove (a logged drink)        | **odebrat** ("Odebrat drink", "Odebráno: pivo")                                     | smazat, odstranit          |
 | source: watch                  | **hodinky**                                                                         |                            |
 | source: Live Activity          | **uzamčená obrazovka**                                                              | živá aktivita              |

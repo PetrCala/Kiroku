@@ -14,6 +14,7 @@ import type {UnsentChanges} from '@libs/UnsentChangesUtils';
 import GenericErrorScreen from '@screens/ErrorScreen/GenericErrorScreen';
 import SettingsScreen from '@screens/Settings/SettingsScreen';
 import * as Session from '@userActions/Session';
+import SCREENS from '@src/SCREENS';
 
 let mockUnsentChanges: UnsentChanges | undefined;
 jest.mock('@hooks/useUnsentChanges', () => ({
@@ -28,6 +29,11 @@ jest.mock('@context/global/FirebaseContext', () => ({
   useFirebase: () => ({
     auth: {currentUser: {email: 'jane@example.com', reload: jest.fn()}},
   }),
+}));
+
+jest.mock('@hooks/useFeatureFlag', () => ({
+  __esModule: true,
+  default: () => false,
 }));
 
 jest.mock('@hooks/useLocalize', () => ({
@@ -357,7 +363,7 @@ describe.each([
   [
     'onboarding',
     () => (
-      <OnboardingScreenLayout currentStep={1} totalSteps={2} testID="step">
+      <OnboardingScreenLayout screen={SCREENS.ONBOARDING.TERMS} testID="step">
         {null}
       </OnboardingScreenLayout>
     ),

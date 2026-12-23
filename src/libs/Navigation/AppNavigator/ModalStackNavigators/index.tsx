@@ -180,6 +180,9 @@ const SettingsModalStackNavigator =
     [SCREENS.SETTINGS.PREFERENCES.DRINKS_TO_UNITS]: () =>
       require<ReactComponentModule>('@screens/Settings/Preferences/DrinksToUnitsScreen')
         .default,
+    [SCREENS.SETTINGS.PREFERENCES.USUAL_DRINKS]: () =>
+      require<ReactComponentModule>('@screens/Settings/Preferences/UsualDrinksScreen')
+        .default,
     [SCREENS.SETTINGS.PREFERENCES.COLOR_PALETTE]: () =>
       require<ReactComponentModule>('@screens/Settings/Preferences/ColorPaletteScreen')
         .default,
