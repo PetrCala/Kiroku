@@ -13,34 +13,21 @@ const PEOPLE_ICON_SIZE = 18;
 
 type RoundButtonProps = {
   /** How many people at the table get a drink */
-  peopleCount: number;
-
-  /** How many drinks a tap logs, with those for people who aren't here yet */
-  drinkCount: number;
+  count: number;
 
   /** The drink it logs, as the add button names it to a screen reader */
   drinkLabel: string;
 
   /** Log the round */
   onPress: () => void;
-
-  /** Whether another control continues the button on its right */
-  hasStep: boolean;
 };
 
 /**
- * The `'button'` way to log a round (contract 2.6): beside the add button, one
- * tap logs the wheel's drink for everyone in the session. It is quieter and
+ * Logs a round (contract 2.6): beside the add button, one tap logs the wheel's drink for everyone in the session. It is quieter and
  * narrower than Add, so a drink for the user alone stays what the panel is
  * about, and it says how many people it is for before it is tapped.
  */
-function RoundButton({
-  peopleCount,
-  drinkCount,
-  drinkLabel,
-  onPress,
-  hasStep,
-}: RoundButtonProps) {
+function RoundButton({count, drinkLabel, onPress}: RoundButtonProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
   const {translate} = useLocalize();
@@ -49,11 +36,11 @@ function RoundButton({
     <PressableWithFeedback
       accessibilityLabel={translate('sharedSessionTable.roundButtonLabel', {
         drink: drinkLabel,
-        count: drinkCount,
+        count,
       })}
       accessibilityRole={CONST.ROLE.BUTTON}
       onPress={onPress}
-      style={[styles.roundButton, hasStep && styles.roundButtonWithStep]}
+      style={styles.roundButton}
       testID="session-add-round">
       <Text style={styles.roundButtonText} numberOfLines={1}>
         {translate('sharedSessionTable.round')}
@@ -66,7 +53,7 @@ function RoundButton({
           fill={theme.icon}
         />
         <Text style={styles.roundButtonCount} testID="session-round-count">
-          {peopleCount}
+          {count}
         </Text>
       </View>
     </PressableWithFeedback>

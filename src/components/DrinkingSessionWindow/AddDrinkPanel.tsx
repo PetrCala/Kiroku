@@ -8,10 +8,8 @@ import useAddDrinks from '@hooks/useAddDrinks';
 import useAddRound from '@hooks/useAddRound';
 import useLocalize from '@hooks/useLocalize';
 import useRankedDrinkKeys from '@hooks/useRankedDrinkKeys';
-import useRoundVariants from '@hooks/useRoundVariants';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
-import useWindowDimensions from '@hooks/useWindowDimensions';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
 import {
   getLatestEntry,
@@ -24,25 +22,19 @@ import {
 } from '@libs/SessionCapture';
 import type {ServingDimension, StepDirection} from '@libs/SessionCapture';
 import type {DrinkServing} from '@libs/SessionEntries';
-import {getStillAbsentCount} from '@libs/SessionRounds';
 import {getRoundTargets} from '@libs/SharedSessionRights';
 import {hasRoomForDrink} from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
 import type {DrinkingSession, DrinkKey, SharedSession} from '@src/types/onyx';
-import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
-import AbsentDrinksStep from './AbsentDrinksStep';
 import DrinkWheel from './DrinkWheel';
 import RoundButton from './RoundButton';
-import RoundScopeSwitch from './RoundScopeSwitch';
 import ServingStepper from './ServingStepper';
 import {countDrinksByType} from './SessionSummaryRow';
 
 const ADD_ICON_SIZE = 20;
 /** A round needs someone besides the user: alone, it would only be Add again. */
 const MIN_ROUND_PEOPLE = 2;
-/** Below this window height the `'scope'` switch has no room of its own. */
-const SHORT_WINDOW_HEIGHT = 680;
 
 /**
  * A serving the steppers were moved to, and the latest drink of its type at
@@ -66,9 +58,6 @@ type AddDrinkPanelProps = {
    * holds it: with someone else in it, rounds can be logged too.
    */
   sharedSession?: SharedSession;
-
-  /** The signed-in user */
-  userID?: UserID;
 
   /** Called with the round a tap just logged, and how many drinks it was */
   onRoundAdded?: (added: {
@@ -102,7 +91,6 @@ function AddDrinkPanel({
   session,
   onDrinkAdded,
   sharedSession,
-  userID,
   onRoundAdded,
   onRoundRefused,
 }: AddDrinkPanelProps) {
@@ -111,8 +99,6 @@ function AddDrinkPanel({
   const {translate} = useLocalize();
   const addDrinks = useAddDrinks(session);
   const addRound = useAddRound(session);
-  const {roundControl, absentDrinks} = useRoundVariants();
-  const {windowHeight} = useWindowDimensions();
   const drinkKeys = useRankedDrinkKeys(session);
   // The drink the user turned the wheel to. Until they do, the wheel follows
   // the session's latest drink, which a watch or the lock screen can add.
@@ -120,28 +106,9 @@ function AddDrinkPanel({
   const [pickedServings, setPickedServings] = useState<
     Partial<Record<DrinkKey, PickedServing>>
   >({});
-  // How many people a round is for besides those in the session, and how many
-  // were in it when that was set.
-  const [absent, setAbsent] = useState({count: 0, peopleThen: 0});
-  // The `'scope'` control: whether the next add is for the whole table.
-  const [isForTable, setIsForTable] = useState(false);
 
   const targetIDs = session.ongoing ? getRoundTargets(sharedSession) : [];
-  // The user first, as everywhere the round's people are listed.
-  const peopleIDs = [...targetIDs].sort(
-    (a, b) => Number(b === userID) - Number(a === userID),
-  );
   const canLogRounds = targetIDs.length >= MIN_ROUND_PEOPLE;
-  const absentCount =
-    canLogRounds && absentDrinks === 'step'
-      ? getStillAbsentCount(absent.count, absent.peopleThen, targetIDs.length)
-      : 0;
-  const roundCount = targetIDs.length + absentCount;
-  const hasRoundButton = canLogRounds && roundControl === 'button';
-  const hasScopeSwitch = canLogRounds && roundControl === 'scope';
-  const isAddForTable = hasScopeSwitch && isForTable;
-  // The switch is a row more than the panel was laid out for.
-  const isTight = hasScopeSwitch && windowHeight < SHORT_WINDOW_HEIGHT;
 
   const selectedKey = pickedKey ?? getStartingDrinkKey(session, drinkKeys);
   if (!selectedKey) {
@@ -195,19 +162,15 @@ function AddDrinkPanel({
   const addRoundOfDrinks = () => {
     const added = addRound(
       selectedKey,
-      absentCount,
       getServingOverrides(selectedKey, serving),
     );
     setPickedKey(selectedKey);
-    // Back to a drink for the user alone: the next tap on Add is not a round
-    // unless they say so again.
-    setIsForTable(false);
     if (added) {
       onRoundAdded?.({
         id: added.roundId,
         entryIds: added.entryIds,
         drinkKey: selectedKey,
-        count: roundCount,
+        count: targetIDs.length,
       });
     } else if (!hasRoomForDrink(session, selectedKey, 1)) {
       onRoundRefused?.();
@@ -217,45 +180,9 @@ function AddDrinkPanel({
   const servingLabel = servingParams
     ? translate('liveSessionScreen.serving', servingParams)
     : '';
-  let addText = translate('liveSessionScreen.addDrinkNamed', {
-    drink: drinkName.toLowerCase(),
-  });
-  let addLabel = translate('liveSessionScreen.addDrinkWithServing', {
-    drink: drinkName,
-    serving: servingLabel,
-  });
-  if (isAddForTable) {
-    const count = roundCount;
-    addText = translate('sharedSessionTable.addForCount', {
-      drink: drinkName.toLowerCase(),
-      count,
-    });
-    addLabel = translate('sharedSessionTable.roundButtonLabel', {
-      drink: `${drinkName}, ${servingLabel}`,
-      count,
-    });
-  }
-
-  const absentStep =
-    canLogRounds && absentDrinks === 'step' ? (
-      <AbsentDrinksStep
-        targetIDs={peopleIDs}
-        absentCount={absentCount}
-        onAbsentCountChange={count =>
-          setAbsent({count, peopleThen: targetIDs.length})
-        }
-        drinkName={drinkName}
-        onLogRound={addRoundOfDrinks}
-        sharedSession={sharedSession}
-        userID={userID}
-        isAttached={roundControl === 'button'}
-      />
-    ) : null;
 
   return (
-    <View
-      style={[styles.addDrinkPanel, isTight && styles.addDrinkPanelTight]}
-      testID="session-add-drink-panel">
+    <View style={styles.addDrinkPanel} testID="session-add-drink-panel">
       <DrinkWheel
         drinkKeys={drinkKeys}
         selectedKey={selectedKey}
@@ -287,26 +214,21 @@ function AddDrinkPanel({
           />
         </View>
       )}
-      {!!hasScopeSwitch && (
-        <View style={styles.roundScopeRow}>
-          <RoundScopeSwitch
-            isForTable={isForTable}
-            onChange={setIsForTable}
-            peopleCount={targetIDs.length}
-            isTight={isTight}
-          />
-          {absentStep}
-        </View>
-      )}
       <View style={styles.addDrinkRow}>
         <PressableWithFeedback
-          accessibilityLabel={addLabel}
+          accessibilityLabel={translate(
+            'liveSessionScreen.addDrinkWithServing',
+            {
+              drink: drinkName,
+              serving: servingLabel,
+            },
+          )}
           accessibilityRole={CONST.ROLE.BUTTON}
-          onPress={isAddForTable ? addRoundOfDrinks : addDrink}
+          onPress={addDrink}
           wrapperStyle={styles.flex1}
           style={[
             styles.addDrinkButton,
-            hasRoundButton && styles.addDrinkButtonBesideRound,
+            canLogRounds && styles.addDrinkButtonBesideRound,
           ]}
           testID="session-add-drink">
           <Icon
@@ -319,20 +241,17 @@ function AddDrinkPanel({
             style={styles.addDrinkButtonText}
             numberOfLines={canLogRounds ? 2 : 1}
             testID="session-add-drink-text">
-            {addText}
+            {translate('liveSessionScreen.addDrinkNamed', {
+              drink: drinkName.toLowerCase(),
+            })}
           </Text>
         </PressableWithFeedback>
-        {!!hasRoundButton && (
-          <View style={styles.roundControl}>
-            <RoundButton
-              peopleCount={targetIDs.length}
-              drinkCount={roundCount}
-              drinkLabel={`${drinkName}, ${servingLabel}`}
-              onPress={addRoundOfDrinks}
-              hasStep={!!absentStep}
-            />
-            {absentStep}
-          </View>
+        {canLogRounds && (
+          <RoundButton
+            count={targetIDs.length}
+            drinkLabel={`${drinkName}, ${servingLabel}`}
+            onPress={addRoundOfDrinks}
+          />
         )}
       </View>
     </View>

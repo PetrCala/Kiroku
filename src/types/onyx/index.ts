@@ -93,7 +93,6 @@ import type {
   ReasonForLeavingList,
 } from './ReasonForLeaving';
 import type Response from './Response';
-import type RoundVariants from './RoundVariants';
 import type Session from './Session';
 import type SessionLocations from './SessionLocations';
 import type {DrinkLocation} from './SessionLocations';
@@ -195,7 +194,6 @@ export type {
   ReasonForLeavingList,
   Request,
   Response,
-  RoundVariants,
   DrinkLocation,
   Session,
   SessionColorPalette,

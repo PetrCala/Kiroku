@@ -177,31 +177,12 @@ function isOwnDrinkToGive(
   );
 }
 
-/**
- * How many people "not here yet" still stands for. Someone who has joined
- * since the number was set is at the table now and gets their drink as a
- * member, so they no longer count as missing.
- *
- * @param absentCount The number as it was set
- * @param activeCountThen How many people were in the session at the time
- * @param activeCountNow How many are in it now
- */
-function getStillAbsentCount(
-  absentCount: number,
-  activeCountThen: number,
-  activeCountNow: number,
-): number {
-  const joined = Math.max(0, activeCountNow - activeCountThen);
-  return Math.max(0, absentCount - joined);
-}
-
 export {
   getItemTime,
   getMemberName,
   getOwnRoundEntries,
   getRoundTargetIDs,
   getSessionListItems,
-  getStillAbsentCount,
   getUnclaimedCount,
   isLoggedByOther,
   isOwnDrinkToGive,

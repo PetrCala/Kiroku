@@ -7,7 +7,6 @@ import {
   getOwnRoundEntries,
   getRoundTargetIDs,
   getSessionListItems,
-  getStillAbsentCount,
   getUnclaimedCount,
 } from '@libs/SessionRounds';
 import type {SessionRound} from '@libs/SessionRounds';
@@ -136,18 +135,5 @@ describe('a round', () => {
       'b',
       'c',
     ]);
-  });
-});
-
-describe('getStillAbsentCount', () => {
-  it.each([
-    // [set to, people then, people now, still absent]
-    [2, 3, 3, 2],
-    [2, 3, 4, 1],
-    [2, 3, 6, 0],
-    // Someone leaving doesn't make anyone late.
-    [2, 3, 2, 2],
-  ])('%i with %i people is, with %i, %i', (count, then, now, expected) => {
-    expect(getStillAbsentCount(count, then, now)).toBe(expected);
   });
 });

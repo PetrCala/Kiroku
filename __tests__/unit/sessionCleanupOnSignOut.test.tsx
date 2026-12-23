@@ -6,7 +6,8 @@
  * Drinks that haven't been sent must survive anything that takes the signed-in
  * screens down while the user stays signed in: a render crash caught by the
  * error boundary, or a gate replacing the app. Only the end of the login may
- * clear the request queue and the stored data.
+ * clear the request queue and the stored data. The same goes for a round whose
+ * removal waits out its undo.
  *
  * Runs the real App wiring, error boundary, AuthScreens, sign-out action,
  * request queue and Onyx. Providers and screens are stubbed, and `Kiroku` is
@@ -19,7 +20,11 @@ import type {OnyxKey} from 'react-native-onyx';
 import App from '@src/App';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as Session from '@userActions/Session';
+import {removeSharedEntries} from '@userActions/SharedSessionOps';
 import ONYXKEYS from '@src/ONYXKEYS';
+import type UseSessionUndo from '@components/DrinkingSessionWindow/useSessionUndo';
+import type * as DrinkRemoval from '@userActions/DrinkRemoval';
+import type {SessionRound} from '@libs/SessionRounds';
 import type {Auth} from 'firebase/auth';
 
 type MockUser = {uid: string} | null;
@@ -49,6 +54,7 @@ function mockSetUser(user: MockUser) {
 
 let mockBreakScreen: () => void = () => {};
 let mockShowUpdateGate: () => void = () => {};
+let mockRemoveRound: () => void = () => {};
 
 jest.mock('react-native-onyx/dist/batch', () => ({
   __esModule: true,
@@ -94,12 +100,24 @@ jest.mock('@src/Kiroku', () => {
 jest.mock('@react-navigation/stack', () => {
   const MockReact = jest.requireActual<typeof React>('react');
   const {Text} = jest.requireActual<MockReactNative>('react-native');
+  const useSessionUndo = jest.requireActual<{default: typeof UseSessionUndo}>(
+    '@components/DrinkingSessionWindow/useSessionUndo',
+  ).default;
+  const {holdDrinkRemoval} = jest.requireActual<typeof DrinkRemoval>(
+    '@userActions/DrinkRemoval',
+  );
 
   function MockScreens() {
     const [isBroken, setIsBroken] = MockReact.useState(false);
+    // What the session screen does with a round the user removes.
+    const {setOffer} = useSessionUndo('tonight', () => {});
     MockReact.useEffect(() => {
       mockBreakScreen = () => setIsBroken(true);
-    }, []);
+      mockRemoveRound = () => {
+        holdDrinkRemoval('tonight', 'round-1', ['mine', 'theirs']);
+        setOffer({kind: 'roundRemoved', id: 'round-1', round: mockRound});
+      };
+    }, [setOffer]);
     if (isBroken) {
       throw new Error('render crash');
     }
@@ -256,10 +274,6 @@ jest.mock('@components/DeletedSessionBar/FloatingDeletedSessionBar', () => ({
   __esModule: true,
   default: () => null,
 }));
-jest.mock('@components/HeldDrinkRemovalSync', () => ({
-  __esModule: true,
-  default: () => null,
-}));
 jest.mock('@components/HeldSessionDeleteSync', () => ({
   __esModule: true,
   default: () => null,
@@ -312,6 +326,24 @@ jest.mock('@libs/Pusher/kirokuAuthorizer', () => ({
 }));
 jest.mock('@libs/ApiUtils', () => ({getKirokuApiRoot: () => ''}));
 
+// What a held drink removal reaches for.
+jest.mock('@libs/Firebase/FirebaseApp', () => ({
+  getFirebaseAuth: () => mockAuth,
+}));
+jest.mock('@userActions/DrinkingSession', () => ({
+  getSharedSessionCopies: () => ({shared: {}}),
+}));
+jest.mock('@userActions/SharedSessionOps', () => ({
+  removeSharedEntries: jest.fn(),
+}));
+jest.mock('@hooks/useSharedSessionsEnabled', () => ({
+  __esModule: true,
+  default: () => true,
+}));
+jest.mock('@libs/SharedSessionUtils', () => ({
+  isSharedSessionsEnabled: () => true,
+}));
+
 // What the sign-out action and its cleanup reach for.
 jest.mock('@userActions/PushNotification', () => ({
   unregisterDevice: () => Promise.resolve(),
@@ -338,7 +370,13 @@ jest.mock('@libs/Navigation/navigationRef', () => ({
 }));
 jest.mock('@libs/ErrorUtils', () => ({raiseAppError: jest.fn()}));
 
+const mockRound = {
+  id: 'round-1',
+  entries: [],
+  count: 2,
+} as unknown as SessionRound;
 const ME = {uid: 'user-1'};
+const NEXT_USER = {uid: 'user-2'};
 const DRINK_SAVE = {command: 'UpdateSession', data: {sessionId: 'tonight'}};
 const STORED = {user: 'kept while signed in'};
 
@@ -395,6 +433,7 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
+  jest.mocked(removeSharedEntries).mockClear();
   mockAuth.currentUser = null;
   mockAuth.listeners.clear();
   await settle(() => Onyx.clear());
@@ -453,6 +492,56 @@ describe('when the login ends', () => {
     await settle(signOut);
 
     await expectCleared();
+  });
+});
+
+describe('a round removed a moment ago', () => {
+  /** Opens the app signed in and removes a round, whose undo is still open. */
+  async function openAndRemoveRound() {
+    await openWithUnsentDrink();
+    await settle(() => mockRemoveRound());
+    expect(removeSharedEntries).not.toHaveBeenCalled();
+    expect(await read(ONYXKEYS.HELD_DRINK_REMOVAL)).toBeTruthy();
+  }
+
+  it.each([
+    ['a render crash', () => mockBreakScreen()],
+    ['a gate replacing the app', () => mockShowUpdateGate()],
+  ])('is sent when %s takes the screens down', async (_name, takeDown) => {
+    await openAndRemoveRound();
+
+    await settle(takeDown);
+
+    expect(removeSharedEntries).toHaveBeenCalledTimes(1);
+    expect(removeSharedEntries).toHaveBeenCalledWith('tonight', [
+      'mine',
+      'theirs',
+    ]);
+    expect((await read(ONYXKEYS.HELD_DRINK_REMOVAL)) ?? null).toBeNull();
+  });
+
+  it('is not sent by signing out, nor under the next account', async () => {
+    await openAndRemoveRound();
+
+    await settle(signOut);
+    expect((await read(ONYXKEYS.HELD_DRINK_REMOVAL)) ?? null).toBeNull();
+    await settle(() => mockSetUser(NEXT_USER));
+    expect(screen.getByText('signed-in screens')).toBeTruthy();
+    await settle(() => mockShowUpdateGate());
+
+    expect(removeSharedEntries).not.toHaveBeenCalled();
+  });
+
+  it('is not sent by its screen closing after the sign-out', async () => {
+    await openAndRemoveRound();
+
+    await settle(() => {
+      mockAuth.currentUser = null;
+      Session.cleanupSession();
+    });
+    await settle(() => mockShowUpdateGate());
+
+    expect(removeSharedEntries).not.toHaveBeenCalled();
   });
 });
 

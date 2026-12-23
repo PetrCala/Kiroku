@@ -9,7 +9,6 @@ import ScrollView from '@components/ScrollView';
 import Text from '@components/Text';
 import TimeOfDayInput from '@components/TimeOfDayInput';
 import useLocalize from '@hooks/useLocalize';
-import useRoundVariants from '@hooks/useRoundVariants';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -119,7 +118,6 @@ function DrinkSheet({
   const theme = useTheme();
   const {translate} = useLocalize();
   const {windowHeight} = useWindowDimensions();
-  const {absentDrinks} = useRoundVariants();
   // The time typed for one drink, until the sheet closes.
   const [typedTime, setTypedTime] = useState<{
     entryId: string;
@@ -493,7 +491,7 @@ function DrinkSheet({
           )}
           {!!hasSeveral && renderDrinkPicker()}
           {!!entry && renderDrinkDetails(entry)}
-          {!!entry && !!isLive && absentDrinks === 'give' && (
+          {!!entry && !!isLive && (
             <GiveToTableButton
               entry={entry}
               sharedSession={sharedSession}

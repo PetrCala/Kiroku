@@ -47,10 +47,7 @@ function HeldDrinkRemovalSync() {
       }
       DrinkRemoval.sendHeldDrinkRemoval();
     });
-    return () => {
-      subscription.remove();
-      DrinkRemoval.forgetHeldDrinkRemoval();
-    };
+    return () => subscription.remove();
   }, []);
 
   return null;

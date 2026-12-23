@@ -13,12 +13,7 @@ import React from 'react';
 import {render, screen, fireEvent} from '@testing-library/react-native';
 import AddDrinkPanel from '@components/DrinkingSessionWindow/AddDrinkPanel';
 import CONST from '@src/CONST';
-import type {
-  DrinkingSession,
-  DrinkKey,
-  RoundVariants,
-  SharedSession,
-} from '@src/types/onyx';
+import type {DrinkingSession, DrinkKey, SharedSession} from '@src/types/onyx';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 
 const mockAddDrinks = jest.fn();
@@ -27,8 +22,8 @@ jest.mock('@hooks/useAddDrinks', () => ({
   default: () => mockAddDrinks,
 }));
 
-// A round goes out through its own action, which the panel owes the drink, the
-// serving and how many are for people who aren't here yet.
+// A round goes out through its own action, which the panel owes the drink and
+// the serving.
 const mockAddRound = jest.fn();
 jest.mock('@hooks/useAddRound', () => ({
   __esModule: true,
@@ -39,59 +34,6 @@ const mockHasRoom = jest.fn(() => true);
 jest.mock('@userActions/DrinkingSession', () => ({
   hasRoomForDrink: () => mockHasRoom(),
 }));
-
-// Which of the round controls being compared is on.
-let mockVariants: Required<RoundVariants>;
-jest.mock('@hooks/useRoundVariants', () => ({
-  __esModule: true,
-  default: () => mockVariants,
-}));
-
-// The sheet of the "not here yet" step is a modal: here it shows its children
-// while it is up.
-jest.mock('@components/Modal', () => ({
-  __esModule: true,
-  default: ({
-    isVisible,
-    children,
-  }: {
-    isVisible: boolean;
-    children?: React.ReactNode;
-  }) => (isVisible ? children : null),
-}));
-jest.mock('@components/ScrollView', () => ({
-  __esModule: true,
-  default: ({children}: {children?: React.ReactNode}) => children,
-}));
-jest.mock('@components/ProfileImage', () => ({
-  __esModule: true,
-  default: () => null,
-}));
-jest.mock('@components/Button', () => {
-  const {TouchableOpacity, Text} = require('react-native') as {
-    TouchableOpacity: React.ComponentType<TouchableProps>;
-    Text: React.ComponentType<{children?: React.ReactNode}>;
-  };
-  return {
-    __esModule: true,
-    default: ({
-      text,
-      onPress,
-      testID,
-    }: {
-      text: string;
-      onPress: () => void;
-      testID: string;
-    }) => (
-      <TouchableOpacity
-        accessibilityRole="button"
-        onPress={onPress}
-        testID={testID}>
-        <Text>{text}</Text>
-      </TouchableOpacity>
-    ),
-  };
-});
 
 // The order comes from the user's history; the panel only has to follow it.
 const mockRankedDrinkKeys: DrinkKey[] = ['wine', 'beer', 'cocktail'];
@@ -256,7 +198,6 @@ beforeEach(() => {
     entryIds: ['round-entry'],
     ts: START,
   });
-  mockVariants = {roundControl: 'button', absentDrinks: 'step'};
 });
 
 describe('AddDrinkPanel', () => {
@@ -414,51 +355,29 @@ describe('AddDrinkPanel', () => {
       <AddDrinkPanel
         session={{...session(), ongoing: live}}
         sharedSession={sharedDoc(memberIDs)}
-        userID={UID}
         onRoundAdded={onRoundAdded}
         onRoundRefused={onRoundRefused}
       />
     );
     const press = (testID: string) =>
       fireEvent.press(screen.getByTestId(testID));
-    const VARIANTS: Array<Required<RoundVariants>> = [
-      {roundControl: 'button', absentDrinks: 'step'},
-      {roundControl: 'button', absentDrinks: 'give'},
-      {roundControl: 'scope', absentDrinks: 'step'},
-      {roundControl: 'scope', absentDrinks: 'give'},
-    ];
 
-    /** No control of a round, whichever variant is on. */
-    function expectNoRoundControls() {
+    it('changes nothing alone in a shared session, or once it has ended', () => {
+      const {rerender} = render(panel([UID]));
       expect(screen.queryByTestId('session-add-round')).toBeNull();
-      expect(screen.queryByTestId('session-round-scope')).toBeNull();
-      expect(screen.queryByTestId('session-round-absent')).toBeNull();
-    }
+      rerender(panel([UID, JANA], false));
+      expect(screen.queryByTestId('session-add-round')).toBeNull();
+    });
 
-    it.each(VARIANTS)(
-      'changes nothing alone in a shared session, or once it has ended (%p)',
-      variants => {
-        mockVariants = variants;
-        const {rerender} = render(panel([UID]));
-        expectNoRoundControls();
-        rerender(panel([UID, JANA], false));
-        expectNoRoundControls();
-      },
-    );
+    it('still logs one drink for the user with one tap on Add', () => {
+      render(panel([UID, JANA, TOM]));
 
-    it.each(VARIANTS)(
-      'still logs one drink for the user with one tap on Add (%p)',
-      variants => {
-        mockVariants = variants;
-        render(panel([UID, JANA, TOM]));
+      press('session-add-drink');
 
-        press('session-add-drink');
-
-        expect(mockAddDrinks).toHaveBeenCalledTimes(1);
-        expect(mockAddDrinks).toHaveBeenCalledWith('wine', 1, {});
-        expect(mockAddRound).not.toHaveBeenCalled();
-      },
-    );
+      expect(mockAddDrinks).toHaveBeenCalledTimes(1);
+      expect(mockAddDrinks).toHaveBeenCalledWith('wine', 1, {});
+      expect(mockAddRound).not.toHaveBeenCalled();
+    });
 
     it('logs a round of the drink on the wheel, at its serving, with one tap', () => {
       render(panel([UID, JANA, TOM]));
@@ -469,7 +388,7 @@ describe('AddDrinkPanel', () => {
       press('session-add-round');
 
       expect(mockAddRound).toHaveBeenCalledTimes(1);
-      expect(mockAddRound).toHaveBeenCalledWith('beer', 0, {
+      expect(mockAddRound).toHaveBeenCalledWith('beer', {
         volume_ml: 400,
         abv: 0.05,
       });
@@ -496,79 +415,11 @@ describe('AddDrinkPanel', () => {
       expect(onRoundRefused).toHaveBeenCalledTimes(1);
     });
 
-    it('tells a screen reader how many drinks the round is, absent people included', () => {
+    it('tells a screen reader how many people the round is for', () => {
       render(panel([UID, JANA]));
-      press('session-round-absent');
-      press('round-absent-more');
       expect(
-        screen.getByLabelText(/roundButtonLabel:.*"count":3/),
+        screen.getByLabelText(/roundButtonLabel:.*"count":2/),
       ).toBeTruthy();
-      expect(screen.getByTestId('session-round-count').props.children).toBe(2);
-    });
-
-    it('logs a round once the switch is on the whole table, then goes back to the user', () => {
-      mockVariants = {roundControl: 'scope', absentDrinks: 'give'};
-      render(panel([UID, JANA, TOM]));
-
-      press('round-scope-table');
-      expect(
-        screen.getByText(/sharedSessionTable\.addForCount:.*"count":3/),
-      ).toBeTruthy();
-      press('session-add-drink');
-      expect(mockAddRound).toHaveBeenCalledWith('wine', 0, {});
-      expect(mockAddDrinks).not.toHaveBeenCalled();
-
-      press('session-add-drink');
-      expect(mockAddRound).toHaveBeenCalledTimes(1);
-      expect(mockAddDrinks).toHaveBeenCalledTimes(1);
-    });
-
-    it.each(['button', 'scope'] as const)(
-      'puts a drink on the table for everyone who is not here yet (%s)',
-      roundControl => {
-        mockVariants = {roundControl, absentDrinks: 'step'};
-        render(panel([UID, JANA]));
-
-        // The step only opens a sheet: a tap that misses Round logs nothing.
-        press('session-round-absent');
-        expect(mockAddRound).not.toHaveBeenCalled();
-        press('round-absent-more');
-        press('round-absent-more');
-        expect(
-          screen.getByText('sharedSessionTable.logRoundFor:{"count":4}'),
-        ).toBeTruthy();
-        press('round-sheet-log');
-
-        expect(mockAddRound).toHaveBeenCalledTimes(1);
-        expect(mockAddRound).toHaveBeenCalledWith('wine', 2, {});
-        expect(onRoundAdded).toHaveBeenCalledWith(
-          expect.objectContaining({count: 4}),
-        );
-        expect(screen.queryByTestId('round-sheet')).toBeNull();
-      },
-    );
-
-    it('keeps the number for the next round, less whoever has joined since', () => {
-      const {rerender} = render(panel([UID, JANA]));
-      press('session-round-absent');
-      press('round-absent-more');
-      press('round-absent-more');
-      press('round-sheet-log');
-
-      press('session-add-round');
-      expect(mockAddRound).toHaveBeenLastCalledWith('wine', 2, {});
-
-      rerender(panel([UID, JANA, TOM]));
-      expect(screen.getByText('+1')).toBeTruthy();
-      press('session-add-round');
-      expect(mockAddRound).toHaveBeenLastCalledWith('wine', 1, {});
-    });
-
-    it('has no such step while drinks are given to the table instead', () => {
-      mockVariants = {roundControl: 'button', absentDrinks: 'give'};
-      render(panel([UID, JANA]));
-      expect(screen.getByTestId('session-add-round')).toBeTruthy();
-      expect(screen.queryByTestId('session-round-absent')).toBeNull();
     });
   });
 });

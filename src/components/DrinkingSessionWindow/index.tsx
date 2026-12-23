@@ -486,7 +486,6 @@ function DrinkingSessionWindow({
               session={session}
               onDrinkAdded={added => setHighlightedEntryId(added.entryId)}
               sharedSession={hasSharedDocument ? sharedSession : undefined}
-              userID={user?.uid}
               onRoundAdded={round => {
                 setHighlightedEntryId(round.entryIds.at(0) ?? null);
                 setUndoOffer({kind: 'roundAdded', ...round});
