@@ -105,7 +105,6 @@ import type UnconfirmedDays from './UnconfirmedDays';
 import type {UnconfirmedDaysList, UnconfirmedDayKey} from './UnconfirmedDays';
 import type Drinks from './Drinks';
 import type {DrinkKey, DrinksList, DrinksTimestamp} from './Drinks';
-import type UserIsTyping from './UserIsTyping';
 import type UserData from './UserData';
 import type {
   OnboardingData,
@@ -239,7 +238,6 @@ export type {
   UserDataList,
   UserDataMetadata,
   UserDrinkingSessionsList,
-  UserIsTyping,
   FeedItem,
   FeedItemId,
   FeedPage,

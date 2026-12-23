@@ -9,7 +9,7 @@ import Onyx from 'react-native-onyx';
 import type {LiteralUnion} from 'type-fest';
 import Log from '@libs/Log';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {OnyxUpdatesFromServer, UserIsTyping} from '@src/types/onyx';
+import type {OnyxUpdatesFromServer} from '@src/types/onyx';
 import type DeepValueOf from '@src/types/utils/DeepValueOf';
 import TYPE from './EventType';
 import Pusher from './library';
@@ -20,27 +20,12 @@ type Args = {
   authEndpoint: string;
 };
 
-type UserIsTypingEvent = UserIsTyping & {
-  userLogin?: string;
-};
-
-type UserIsLeavingRoomEvent = Record<string, boolean> & {
-  userLogin?: string;
-};
-
-type PusherEventMap = {
-  [TYPE.USER_IS_TYPING]: UserIsTypingEvent;
-  [TYPE.USER_IS_LEAVING_ROOM]: UserIsLeavingRoomEvent;
-};
-
-type EventData<EventName extends string> = {
+type EventData = {
   chunk?: string;
   id?: string;
   index?: number;
   final?: boolean;
-} & (EventName extends keyof PusherEventMap
-  ? PusherEventMap[EventName]
-  : OnyxUpdatesFromServer);
+} & OnyxUpdatesFromServer;
 
 type ChunkedDataEvents = {chunks: unknown[]; receivedFinal: boolean};
 
@@ -137,17 +122,17 @@ function getChannel(channelName: string): Channel | undefined {
 /**
  * Binds an event callback to a channel + eventName
  */
-function bindEventToChannel<EventName extends PusherEventName>(
+function bindEventToChannel(
   channel: Channel | undefined,
-  eventName?: EventName,
-  eventCallback: (data: EventData<EventName>) => void = () => {},
+  eventName?: PusherEventName,
+  eventCallback: (data: EventData) => void = () => {},
 ) {
   if (!eventName || !channel) {
     return;
   }
 
   const chunkedDataEvents: Record<string, ChunkedDataEvents> = {};
-  const callback = (eventData: EventData<EventName>) => {
+  const callback = (eventData: EventData) => {
     if (shouldForceOffline) {
       Log.info(
         '[Pusher] Ignoring a Push event because shouldForceOffline = true',
@@ -155,11 +140,11 @@ function bindEventToChannel<EventName extends PusherEventName>(
       return;
     }
 
-    let data: EventData<EventName>;
+    let data: EventData;
     try {
       data = isObject(eventData)
         ? eventData
-        : (JSON.parse(eventData) as EventData<EventName>);
+        : (JSON.parse(eventData) as EventData);
     } catch (err) {
       // The raw event stays out of the alert: `Log.alert` mirrors its parameters into Crashlytics, and a payload can carry user data.
       Log.alert('[Pusher] Unable to parse single JSON event data from Pusher', {
@@ -203,9 +188,7 @@ function bindEventToChannel<EventName extends PusherEventName>(
       chunkedEvent.chunks.length === Object.keys(chunkedEvent.chunks).length
     ) {
       try {
-        eventCallback(
-          JSON.parse(chunkedEvent.chunks.join('')) as EventData<EventName>,
-        );
+        eventCallback(JSON.parse(chunkedEvent.chunks.join('')) as EventData);
       } catch (err) {
         // No raw payload here either, for the same reason as the single-event alert above.
         Log.alert(
@@ -232,10 +215,10 @@ function bindEventToChannel<EventName extends PusherEventName>(
  * Subscribe to a channel and an event
  * @param [onResubscribe] Callback to be called when reconnection happen
  */
-function subscribe<EventName extends PusherEventName>(
+function subscribe(
   channelName: string,
-  eventName?: EventName,
-  eventCallback: (data: EventData<EventName>) => void = () => {},
+  eventName?: PusherEventName,
+  eventCallback: (data: EventData) => void = () => {},
   onResubscribe = () => {},
 ): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -346,5 +329,3 @@ export {
   TYPE,
   getPusherSocketID,
 };
-
-export type {UserIsTypingEvent, UserIsLeavingRoomEvent};
