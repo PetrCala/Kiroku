@@ -1,4 +1,5 @@
 import React from 'react';
+import {View} from 'react-native';
 import type {StyleProp, ViewStyle} from 'react-native';
 import type {ValueOf} from 'type-fest';
 import Icon from '@components/Icon';
@@ -25,6 +26,9 @@ type PeriodNavButtonProps = {
 
   /** Extra style for the pressable (e.g. the gap between two buttons) */
   style?: StyleProp<ViewStyle>;
+
+  /** Takes presses in 44pt around the circle, which looks the same */
+  hasLargeTarget?: boolean;
 };
 
 /**
@@ -38,12 +42,26 @@ function PeriodNavButton({
   disabled = false,
   accessibilityLabel,
   style,
+  hasLargeTarget = false,
 }: PeriodNavButtonProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
   const isLeft = direction === CONST.DIRECTION.LEFT;
+  const circleStyle = [
+    styles.periodHeaderNavButton,
+    disabled && styles.buttonOpacityDisabled,
+  ];
+  const arrow = (
+    <Icon
+      src={KirokuIcons.ArrowRight}
+      fill={theme.icon}
+      width={14}
+      height={14}
+      additionalStyles={StyleUtils.getDirectionStyle(direction)}
+    />
+  );
 
   return (
     <PressableWithFeedback
@@ -55,17 +73,10 @@ function PeriodNavButton({
         translate(isLeft ? 'common.previous' : 'common.next')
       }
       style={[
-        styles.periodHeaderNavButton,
-        disabled && styles.buttonOpacityDisabled,
+        hasLargeTarget ? styles.periodHeaderNavTarget : circleStyle,
         style,
       ]}>
-      <Icon
-        src={KirokuIcons.ArrowRight}
-        fill={theme.icon}
-        width={14}
-        height={14}
-        additionalStyles={StyleUtils.getDirectionStyle(direction)}
-      />
+      {hasLargeTarget ? <View style={circleStyle}>{arrow}</View> : arrow}
     </PressableWithFeedback>
   );
 }

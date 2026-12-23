@@ -163,6 +163,11 @@ const CONST = {
     // stores the choice on production. Read it through `useDayStartHour` or
     // `DayBoundary`.
     DAY_BOUNDARY: false,
+    // The Statistics tab as one screen about one period (docs/statistics.md),
+    // in place of the four tabs with their Skia charts. Off in store builds
+    // until testers have used it for a while; the old tabs go once it's on for
+    // everyone.
+    NEW_STATISTICS: false,
     // First-run setup (docs/onboarding.md): the question what somebody usually
     // drinks, the same picker in Settings, the first-drink list on Home, and
     // the pick's say in the order and the servings drinks are offered in. Off
@@ -201,6 +206,9 @@ const CONST = {
     // What's left of the Sessions v2 revamp, so testers use it on production
     // data before it reaches the stores.
     LIVE_SESSION_LOCK_SCREEN: true,
+    // The new screen is best judged with a long history, which the accounts
+    // made for testing don't have.
+    NEW_STATISTICS: true,
     // Friends with a test install go out with it before the stores get it.
     // Test installs run on production, so kiroku-api's `/v1/joined-sessions`
     // routes have to be there before a build with this in it goes out.
@@ -805,6 +813,9 @@ const CONST = {
   /** How many seen feed items to remember per user, the latest ones. */
   SESSION_FEED_SEEN_LIMIT: 500,
 
+  /** How long a read of the whole history may take before it counts as failed (ms). */
+  SESSION_HISTORY_READ_TIMEOUT_MS: 60 * 1000,
+
   // Debounce window (ms) for persisting the calendar's scroll depth. Coalesces
   // rapid left-arrow scrolls into a single Firebase listener resubscribe /
   // friend-profile refetch at the end of the run. Long enough to absorb a
@@ -1169,6 +1180,7 @@ const CONST = {
 
   SESSION_STORAGE_KEYS: {
     RETRY_LAZY_REFRESHED: 'RETRY_LAZY_REFRESHED',
+    RETRY_STATISTICS_REFRESHED: 'RETRY_STATISTICS_REFRESHED',
   },
 
   NETWORK: {

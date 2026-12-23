@@ -131,6 +131,13 @@ export default {
   joinedFeedUnitsLineHeight: 28,
   // The title is 17 and grows with the phone's text size, so its line does too.
   notificationsEmptyTitleLineHeight: getValueUsingPixelRatio(22, 25),
+  // A figure inside a card of the Statistics screen.
+  statsFigureFontSize: 24,
+  statsFigureLineHeight: 28,
+  // The labels around a chart, in `fontSizeSmall`.
+  statsAxisLineHeight: getValueUsingPixelRatio(15, 23),
+  // Two lines of text, which grow with the system's text size.
+  statsPeriodRowHeight: getValueUsingPixelRatio(52, 64),
   // The session screen's tab bar: the space around its tabs and between them.
   sessionTabsPadding: 4,
   sessionTabsGap: 4,
