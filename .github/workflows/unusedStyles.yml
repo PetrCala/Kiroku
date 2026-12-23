@@ -38,6 +38,8 @@ jobs:
 
       - name: Setup Bun
         uses: ./.github/actions/composite/setupBun
+        with:
+          node: 'false'
 
       - name: Look for unused styles
         run: bun run gh-actions-unused-styles
