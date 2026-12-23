@@ -16,10 +16,8 @@
     "paths": {
       "*": ["./*"],
       "@assets/*": ["./assets/*"],
-      "@auth/*": ["./src/libs/auth/*"],
       "@components/*": ["./src/components/*"],
       "@context/*": ["./src/context/*"],
-      "@database/*": ["./src/database/*"],
       "@firebase/auth": ["./node_modules/@firebase/auth/dist/index.rn.d.ts"],
       "@github/*": ["./.github/*"],
       "@hooks/*": ["./src/hooks/*"],
@@ -27,7 +25,6 @@
       "@navigation/*": ["./src/libs/Navigation/*"],
       "@screens/*": ["./src/screens/*"],
       "@src/*": ["./src/*"],
-      "@storage/*": ["./src/storage/*"],
       "@styles/*": ["./src/styles/*"],
       "@utils/*": ["./src/utils/*"],
       "@userActions/*": ["./src/libs/actions/*"]

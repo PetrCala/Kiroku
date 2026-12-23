@@ -296,10 +296,8 @@ const getCommonConfiguration = ({
         ),
         // Module aliases for web (mirrors tsconfig.json `paths` and babel module-resolver)
         '@assets': path.resolve(__dirname, '../../assets'),
-        '@auth': path.resolve(__dirname, '../../src/libs/auth/'),
         '@components': path.resolve(__dirname, '../../src/components/'),
         '@context': path.resolve(__dirname, '../../src/context/'),
-        '@database': path.resolve(__dirname, '../../src/database/'),
         '@github': path.resolve(__dirname, '../../.github/'),
         '@hooks': path.resolve(__dirname, '../../src/hooks/'),
         '@libs': path.resolve(__dirname, '../../src/libs/'),
@@ -307,7 +305,6 @@ const getCommonConfiguration = ({
         '@screens': path.resolve(__dirname, '../../src/screens/'),
         // Alias for files like `ONYXKEYS` and `CONST`.
         '@src': path.resolve(__dirname, '../../src/'),
-        '@storage': path.resolve(__dirname, '../../src/storage/'),
         '@styles': path.resolve(__dirname, '../../src/styles/'),
         '@userActions': path.resolve(__dirname, '../../src/libs/actions/'),
         '@utils': path.resolve(__dirname, '../../src/utils/'),

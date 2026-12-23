@@ -72,11 +72,6 @@ const restrictedImportPaths = [
       "Please use 'PressableWithFeedback' and/or 'PressableWithoutFeedback' from '@components/Pressable' instead.",
   },
   {
-    name: 'awesome-phonenumber',
-    importNames: ['parsePhoneNumber'],
-    message: "Please use '@libs/PhoneNumber' instead.",
-  },
-  {
     name: 'react-native-safe-area-context',
     importNames: [
       'useSafeAreaInsets',
@@ -84,7 +79,7 @@ const restrictedImportPaths = [
       'SafeAreaInsetsContext',
     ],
     message:
-      "Please use 'useSafeAreaInsets' from '@src/hooks/useSafeAreaInset' and/or 'SafeAreaConsumer' from '@components/SafeAreaConsumer' instead.",
+      "Please use 'useSafeAreaInsets' from '@hooks/useSafeAreaInsets' and/or 'SafeAreaConsumer' from '@components/SafeAreaConsumer' instead.",
   },
   {
     name: 'react',
@@ -111,41 +106,24 @@ const restrictedImportPaths = [
       'Do not import themes directly. Please use the `useTheme` hook instead.',
   },
   {
-    name: '@styles/theme/illustrations',
-    message:
-      'Do not import theme illustrations directly. Please use the `useThemeIllustrations` hook instead.',
-  },
-  {
     name: 'date-fns/locale',
     message:
       "Do not import 'date-fns/locale' directly. Please use the submodule import instead, like 'date-fns/locale/en-GB'.",
   },
   {
-    name: 'expensify-common',
-    importNames: ['Device', 'ExpensiMark'],
-    message: [
-      '',
-      "For 'Device', do not import it directly, it's known to make VSCode's IntelliSense crash. Please import the desired module from `expensify-common/dist/Device` instead.",
-      "For 'ExpensiMark', please use '@libs/Parser' instead.",
-    ].join('\n'),
-  },
-  {
     name: 'lodash/memoize',
-    message: "Please use '@src/libs/memoize' instead.",
+    message:
+      "lodash's memoize never drops an entry, so its cache only grows. Keep the few values you need yourself.",
   },
   {
     name: 'lodash',
     importNames: ['memoize'],
-    message: "Please use '@src/libs/memoize' instead.",
+    message:
+      "lodash's memoize never drops an entry, so its cache only grows. Keep the few values you need yourself.",
   },
 ];
 
 const restrictedImportPatterns = [
-  {
-    group: ['**/assets/animations/**/*.json'],
-    message:
-      "Do not import animations directly. Please use the '@components/LottieAnimations' import instead.",
-  },
   {
     group: ['@styles/theme/themes/**'],
     message:
@@ -159,11 +137,6 @@ const restrictedImportPatterns = [
     ],
     message:
       'Do not import style util functions directly. Please use the `useStyleUtils` hook instead.',
-  },
-  {
-    group: ['@styles/theme/illustrations/themes/**'],
-    message:
-      'Do not import theme illustrations directly. Please use the `useThemeIllustrations` hook instead.',
   },
 ];
 
@@ -371,7 +344,7 @@ export default defineConfig([
           object: 'Image',
           property: 'getSize',
           message:
-            'Usage of Image.getImage is restricted. Please use the `react-native-image-size`.',
+            'Usage of Image.getSize is restricted. Please use the width and height that the image picker or `expo-image-manipulator` returns.',
         },
       ],
       'no-restricted-imports': [
@@ -405,7 +378,6 @@ export default defineConfig([
             '@userActions': './src/libs/actions',
             '@libs': './src/libs',
             '@navigation': './src/libs/Navigation',
-            '@pages': './src/pages',
             '@styles': './src/styles',
             // This path provides aliases for files like `ONYXKEYS` and `CONST`.
             '@src': './src',
