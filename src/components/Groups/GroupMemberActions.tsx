@@ -173,7 +173,13 @@ function GroupMemberActions({
       <ConfirmModal
         danger
         title={translate('profileScreen.blockUserTitle')}
-        prompt={translate('profileScreen.blockUserPrompt')}
+        // With the right to remove them, blocking does that too.
+        prompt={[
+          translate('profileScreen.blockUserPrompt'),
+          canRemove ? translate('groups.members.blockAlsoRemoves') : '',
+        ]
+          .filter(text => text !== '')
+          .join(' ')}
         confirmText={translate('groups.members.block')}
         cancelText={translate('common.cancel')}
         isVisible={question === 'block'}
