@@ -62,6 +62,10 @@ type ThemeColors = {
   textError: Color;
   offline: Color;
   cardBG: Color;
+  /** Marks of a chart that don't stand for a session colour. At least 3:1 on `cardBG`, and so is the next one. */
+  chartInk: Color;
+  /** What a chart compares with, paler than the ink. */
+  chartComparison: Color;
   spinner: Color;
   placeholderText: Color;
   checkBox: Color;

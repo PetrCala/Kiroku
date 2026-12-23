@@ -57,6 +57,8 @@ const darkTheme = {
   textError: colors.red,
   offline: colors.productDark700,
   cardBG: colors.productDark200,
+  chartInk: colors.productDark750,
+  chartComparison: colors.productDark650,
   spinner: colors.productDark800,
   placeholderText: colors.productDark700,
   checkBox: colors.orange300,
