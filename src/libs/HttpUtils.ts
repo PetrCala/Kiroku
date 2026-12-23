@@ -57,8 +57,9 @@ function isAbortable(command: string, data: Record<string, unknown>): boolean {
  * Any other request has a caller waiting for the outcome, which would take that
  * for a failure: delete the account it was setting up, queue the new username
  * again, tell the user their photo didn't upload. Those run on, and only what
- * they bring for the store is dropped (see `kirokuXhr`). Account deletion,
- * sign-out's own calls and the public routes are among them.
+ * the server sends for the store is dropped (see `kirokuXhr`), not the
+ * request's own success data. Account deletion, sign-out's own calls and the
+ * public routes are among them.
  */
 function endsWithLogin(
   command: string,
