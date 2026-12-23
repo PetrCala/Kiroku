@@ -37,7 +37,8 @@ colours, 11 add transparency to a colour in code and two are functions that buil
 What it means:
 
 - **What's dead is recent.** The unused inherited styles were removed earlier, and on `2bfb27ec7` every style was in use. Pull request
-  2166 then removed the components and options that used the names counted above. The size comes from repetition.
+  2166 then removed the components and options that used the style keys, helpers, sizes and theme keys counted above. The five fonts
+  and two types were dead before that. The size comes from repetition.
 - **The second system lives in the components.** Expensify, several times larger, has two files with a style sheet of their
   own. Kiroku has 36. The filter pill is written four times, the soft card five times, the live dot four times.
 - **Kiroku's `index.ts` missed Expensify's reorganisation of September 2025**, which split one function into static
@@ -191,24 +192,30 @@ These lost their last user in pull request 2166 too:
 
 | Check                                      | Result                                                                                                          |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| Values of the merged, moved and named keys | 192 names, the same in 20 cases: web, iOS and Android, both themes, text sizes 1, 1.35 and 3 (3 on phones only) |
-| Values of the inline objects that went     | 298 places, 144,500 comparisons with sample values, no difference                                               |
-| Order of styles on web                     | 440 pairs that set related properties, run through react-native-web's own code, no difference                   |
+| Values of the merged, moved and named keys | 190 names, the same in 20 cases: web, iOS and Android, both themes, text sizes 1, 1.35 and 3 (3 on phones only) |
+| Values of the inline objects that went     | 288 places, 139,580 comparisons with sample values, no difference                                               |
+| Order of styles on web                     | 329 pairs that set related properties, run through react-native-web's own code, no difference                   |
 | Screens on web                             | 262 screens and states in light and dark, 711,108 elements: no pixel and no computed style differs              |
 
-The screens are pictures of one build before and one after, on a made-up account with a stopped clock. The comparison looks at every
-pixel and at the computed style of every element. One picture was taken again, because its clock read a minute less. It covers all 71 screens that have a name in `SCREENS.ts`; the five other names
-there belong to navigators.
+The screens are pictures of `15a69eed2` and of `cfd7e5f9f`, on a made-up account with a stopped clock. Later commits only change
+documents. The comparison looks at every pixel and at the computed style of every element. In one picture a clock on a hidden screen
+read a minute less. Taken again four times on both builds, that picture was identical each time. The pictures cover all 71 screens that
+have a name in `SCREENS.ts`; the five other names there belong to navigators.
+
+The main flow was also walked through on both builds: signing in, a live session, editing, the calendar, friends, statistics, the
+settings, dialogs and the keyboard. Both behaved the same. When a drink opens in its sheet, the keyboard focus lands now on "Done", now on
+"Close"; `15a69eed2` does that on its own too.
 
 What this doesn't show:
 
 - **iOS and Android weren't photographed.** For them the evidence is the value comparison and a read of the whole diff. Native code
   already resolved every style the way compiled styles do on web.
-- **At least 64 of the 474 named styles of the old build aren't reached by any picture**, such as swipe actions, stacked avatars and
-  disabled inputs. Their values were compared.
+- **At least 32 named styles aren't reached by any picture**, such as swipe actions and disabled inputs. Their values were compared.
+  (Counted on `2bfb27ec7`, without the keys that are gone.)
+- The banner for a push notification would now draw its shadow on web, as it does on native. On web it never appears.
 - One value was written out: the first avatar in the row of people on a session has `marginLeft: 0` where it had no margin.
 
-Seven pairs of styles would have changed on web, because an earlier padding or corner radius started to beat a later one, most often
+Five pairs of styles would have changed on web, because an earlier padding or corner radius started to beat a later one, most often
 the caller's. `Button` and `Checkbox` flatten their list for that reason.
 
 ### What stays outside the system
