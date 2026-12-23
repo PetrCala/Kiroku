@@ -68,6 +68,8 @@ function useWaitingSessionInvites(): WaitingNotification[] {
           },
         ),
         onPress: () => Navigation.navigate(route),
+        // It only opens the invite screen, so it stays on, as on Home's card.
+        needsNetwork: false,
       },
       decline: {
         accessibilityLabel: translate(

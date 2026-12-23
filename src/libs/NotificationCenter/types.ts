@@ -18,8 +18,8 @@ type NotificationTextContext = {
 type NotificationDefinition = {
   /**
    * Whose photo and name the row shows: the person who did it, or Kiroku. A
-   * person's row is hidden while their profile can't be shown (they were
-   * blocked, or the account is gone).
+   * person's row is hidden while they're blocked. If their profile can't be had
+   * it says "Someone".
    */
   sender: 'actor' | 'kiroku';
 
@@ -52,7 +52,12 @@ type NotificationDefinition = {
 /** One of the two buttons at the end of a waiting row. */
 type WaitingNotificationAction = {
   onPress: () => void;
+
+  /** What it does, for screen readers. The row adds who is asking. */
   accessibilityLabel: string;
+
+  /** Whether this button is off while offline. Wins over the row's own. */
+  needsNetwork?: boolean;
 };
 
 /**
@@ -84,7 +89,10 @@ type WaitingNotification = {
   /** The round close button */
   decline: WaitingNotificationAction;
 
-  /** Answering needs the server, so the buttons are off while offline. */
+  /**
+   * Answering needs the server, so the buttons are off while offline. A button
+   * can say otherwise for itself.
+   */
   needsNetwork?: boolean;
 
   /** An answer is on its way: the row dims, as elsewhere in the app. */

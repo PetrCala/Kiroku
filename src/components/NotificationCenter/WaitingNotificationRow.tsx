@@ -10,7 +10,10 @@ import useNetwork from '@hooks/useNetwork';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
-import type {WaitingNotification} from '@libs/NotificationCenter/types';
+import type {
+  WaitingNotification,
+  WaitingNotificationAction,
+} from '@libs/NotificationCenter/types';
 import CONST from '@src/CONST';
 import type {Profile} from '@src/types/onyx';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
@@ -56,7 +59,12 @@ function WaitingNotificationRow({
   // Answered already, and the server hasn't said yet. After a refusal the row
   // is there to be answered again.
   const isAnswering = !!pendingAction && isEmptyObject(errors);
-  const isDisabled = isAnswering || (!!needsNetwork && isOffline);
+  const isOff = (action: WaitingNotificationAction) =>
+    isAnswering || (isOffline && !!(action.needsNetwork ?? needsNetwork));
+  const isDeclineOff = isOff(decline);
+  // With several requests waiting, "Accept the friend request" says too little.
+  const getLabel = ({accessibilityLabel}: WaitingNotificationAction) =>
+    [accessibilityLabel, name].join(', ');
 
   return (
     <OfflineWithFeedback
@@ -87,9 +95,9 @@ function WaitingNotificationRow({
           />
         </PressableWithFeedback>
         <PressableWithFeedback
-          accessibilityLabel={decline.accessibilityLabel}
+          accessibilityLabel={getLabel(decline)}
           accessibilityRole={CONST.ROLE.BUTTON}
-          disabled={isDisabled}
+          disabled={isDeclineOff}
           onPress={decline.onPress}
           // The round button is smaller than a finger. Pads its touch area to 44
           // on phones; the web keeps the drawn size.
@@ -98,7 +106,7 @@ function WaitingNotificationRow({
           style={[
             styles.waitingNotificationRowDecline,
             styles.ml2,
-            isDisabled && styles.opacitySemiTransparent,
+            isDeclineOff && styles.opacitySemiTransparent,
           ]}>
           <Icon
             src={KirokuIcons.Close}
@@ -113,8 +121,8 @@ function WaitingNotificationRow({
             success
             small
             text={accept.text}
-            accessibilityLabel={accept.accessibilityLabel}
-            isDisabled={isDisabled}
+            accessibilityLabel={getLabel(accept)}
+            isDisabled={isOff(accept)}
             onPress={accept.onPress}
             shouldUseAutoHitSlop
             testID={`notification-accept-${key}`}

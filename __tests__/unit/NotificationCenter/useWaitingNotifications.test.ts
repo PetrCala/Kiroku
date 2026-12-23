@@ -123,12 +123,14 @@ it('answers a friend request, and passes on how that is going', () => {
   expect(Friends.clearFriendActionError).toHaveBeenCalledWith('ann', 'update');
 });
 
-it('opens an invite to join it, and needs the network to answer', () => {
+it('opens an invite to join it, and needs the network only to decline', () => {
   mockMe = {session_invites: {s1: invite('s1', 100)}};
   const [first] = render().current;
   const route = ROUTES.SHARED_SESSION_INVITE_ACCEPT.getRoute('s1');
   expect(first.route).toBe(route);
   expect(first.needsNetwork).toBe(true);
+  expect(first.decline.needsNetwork).toBeUndefined();
+  expect(first.accept.needsNetwork).toBe(false);
   first.accept.onPress();
   expect(Navigation.navigate).toHaveBeenCalledWith(route);
 });
