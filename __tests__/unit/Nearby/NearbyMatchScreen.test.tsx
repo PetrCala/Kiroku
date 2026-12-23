@@ -271,6 +271,24 @@ it('"Not now" closes the screen, unless it did not get through', async () => {
   expect(mockGoBack).toHaveBeenCalledTimes(1);
 });
 
+it.each<[string, Partial<NearbyMatch>]>([
+  ['inviting', {}],
+  ['asking', {action: 'ask'}],
+  ['letting them in', {asked_by_friend: true}],
+])('shows the match offline, and why %s has to wait', (_name, changes) => {
+  mockIsOffline = true;
+  mockMatch = match(changes);
+  renderScreen();
+  expect(
+    screen.getByText(/nearbyFriends\.match\.(title|askedTitle):/),
+  ).toBeTruthy();
+  expect(body()).toBeTruthy();
+  expect(screen.getByTestId('nearby-match-offline')).toHaveTextContent(
+    'common.thisFeatureRequiresInternet',
+  );
+  expect(answer()).toBeDisabled();
+});
+
 it('stops matching with the friend, offline too', async () => {
   mockIsOffline = true;
   renderScreen();

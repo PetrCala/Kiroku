@@ -23,14 +23,15 @@ function getNearbyTitle(
 /**
  * The first line where there is a second one below it: a card or the banner.
  * Somebody who asked is just their name there, because a long name would cut
- * off what they want, and the second line says it.
+ * off what they want, and the second line says it. Once their session is over,
+ * that is what the second line says instead.
  */
 function getNearbyHeading(
-  match: Pick<NearbyMatch, 'asked_by_friend'>,
+  match: Pick<NearbyMatch, 'asked_by_friend' | 'ended'>,
   displayName: string | undefined,
   translate: Translate,
 ): string {
-  return match.asked_by_friend
+  return match.asked_by_friend && !match.ended
     ? (displayName ?? translate('nearbyFriends.match.someone'))
     : getNearbyTitle(match, displayName, translate);
 }
@@ -87,19 +88,22 @@ function getNearbyAcceptText(
   );
 }
 
-/** The line under the friend's name in the list behind the bell. */
+/**
+ * The line under the friend's name in the list behind the bell. The name says
+ * nothing about nearby, so this does, also once their session is over.
+ */
 function getNearbyListText(
   match: Pick<NearbyMatch, 'asked_by_friend' | 'ended'>,
   translate: Translate,
 ): string {
-  if (match.ended) {
-    return translate('nearbyFriends.match.ended');
-  }
-  return translate(
+  const text = translate(
     match.asked_by_friend
       ? 'nearbyFriends.match.listTextAsked'
       : 'nearbyFriends.match.listText',
   );
+  return match.ended
+    ? `${text}. ${translate('nearbyFriends.match.ended')}`
+    : text;
 }
 
 export {

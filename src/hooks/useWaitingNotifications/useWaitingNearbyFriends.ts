@@ -1,20 +1,12 @@
 import {useState} from 'react';
-import {useOnyx} from 'react-native-onyx';
 import useLocalize from '@hooks/useLocalize';
 import {useWaitingNearbyMatches} from '@hooks/useNearbyMatches';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import {getNearbyNotificationType} from '@libs/Nearby/notifications';
-import {
-  getNearbyAcceptText,
-  getNearbyListText,
-  getNearbySummary,
-  getNearbyTitle,
-} from '@libs/Nearby/texts';
+import {getNearbyAcceptText, getNearbyListText} from '@libs/Nearby/texts';
 import Navigation from '@libs/Navigation/Navigation';
 import type {WaitingNotification} from '@libs/NotificationCenter/types';
-import {isSharedSession} from '@libs/SharedSessionUtils';
 import * as Nearby from '@userActions/Nearby';
-import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type {Errors, UserID} from '@src/types/onyx/OnyxCommon';
 
@@ -26,7 +18,6 @@ import type {Errors, UserID} from '@src/types/onyx/OnyxCommon';
 function useWaitingNearbyFriends(): WaitingNotification[] {
   const {translate} = useLocalize();
   const waiting = useWaitingNearbyMatches();
-  const [session] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
   const [failedDecline, setFailedDecline] = useState<{
     friendID: UserID;
     errors: Errors;
@@ -47,7 +38,7 @@ function useWaitingNearbyFriends(): WaitingNotification[] {
   return waiting.map(({friendID, match, displayName, isFriend}) => {
     const type = getNearbyNotificationType(match);
     const route = ROUTES.NEARBY_MATCH.getRoute(friendID);
-    const title = getNearbyTitle(match, displayName, translate);
+    const acceptText = getNearbyAcceptText(match, translate);
     return {
       type,
       key: `${type}:${friendID}`,
@@ -58,17 +49,15 @@ function useWaitingNearbyFriends(): WaitingNotification[] {
       text: getNearbyListText(match, translate),
       route,
       accept: {
-        text: getNearbyAcceptText(match, translate),
-        accessibilityLabel: getNearbySummary(
-          match,
-          displayName,
-          isSharedSession(session),
-          translate,
-        ),
+        text: acceptText,
+        // The row adds the name to both labels.
+        accessibilityLabel: acceptText,
         onPress: () => Navigation.navigate(route),
+        // It only opens the friend's screen, which says what needs a connection.
+        needsNetwork: false,
       },
       decline: {
-        accessibilityLabel: `${translate('nearbyFriends.match.notNow')}: ${title}`,
+        accessibilityLabel: translate('nearbyFriends.match.notNow'),
         onPress: () => decline(friendID),
       },
       needsNetwork: true,
