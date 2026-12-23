@@ -12,6 +12,8 @@ const answer = (value: Partial<Permissions>) =>
 
 it.each([
   ['nothing granted', {granted: false}, 'none'],
+  // A browser that says only this much is `unknown`. A phone always knows.
+  ['nobody asked yet', {granted: false, canAskAgain: true}, 'none'],
   ['both on Android', {granted: true, android: {accuracy: 'fine'}}, 'precise'],
   [
     'only the approximate location on Android',

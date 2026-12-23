@@ -1,10 +1,18 @@
 /**
  * Whether the browser gives the position, as far as it can be told. Safari may
- * answer `prompt` after the user has allowed it.
+ * answer `prompt` after the user has allowed it, and does so after a reload.
  */
-import getCurrentPosition from '@libs/getCurrentPosition/index.web';
-import getLocationAccess from '@libs/Permissions/getLocationAccess/index.web';
-import requestPermission from '@libs/Permissions/requestPermission.web';
+import type {GetCurrentPosition} from '@libs/getCurrentPosition/types';
+import type * as BrowserLocationGrant from '@libs/Permissions/browserLocationGrant';
+import type {GetLocationAccess} from '@libs/Permissions/getLocationAccess/types';
+import type requestPermissionType from '@libs/Permissions/requestPermission.web';
+
+type Page = {
+  getCurrentPosition: GetCurrentPosition;
+  getLocationAccess: GetLocationAccess;
+  requestPermission: typeof requestPermissionType;
+  subscribe: typeof BrowserLocationGrant.subscribeToLocationAnswers;
+};
 
 type Browser = {
   /** What a permission query answers. It throws without one. */
@@ -48,13 +56,46 @@ afterAll(() => {
   }
 });
 
-beforeEach(async () => {
+/* eslint-disable global-require, @typescript-eslint/no-require-imports -- a fresh copy per test needs require */
+/** The page right after a reload, when nothing has asked for the position. */
+function reload(): Page {
+  let page: Page | undefined;
+  jest.isolateModules(() => {
+    page = {
+      getCurrentPosition: (
+        require('@libs/getCurrentPosition/index.web') as {
+          default: GetCurrentPosition;
+        }
+      ).default,
+      getLocationAccess: (
+        require('@libs/Permissions/getLocationAccess/index.web') as {
+          default: GetLocationAccess;
+        }
+      ).default,
+      requestPermission: (
+        require('@libs/Permissions/requestPermission.web') as {
+          default: typeof requestPermissionType;
+        }
+      ).default,
+      subscribe: (
+        require('@libs/Permissions/browserLocationGrant') as typeof BrowserLocationGrant
+      ).subscribeToLocationAnswers,
+    };
+  });
+  if (!page) {
+    throw new Error('The page did not load');
+  }
+  return page;
+}
+/* eslint-enable global-require, @typescript-eslint/no-require-imports */
+
+let page: Page;
+
+beforeEach(() => {
   jest.useFakeTimers();
-  // A denial forgets what an earlier test was given.
-  browser.read = 1;
-  await getCurrentPosition();
   browser.read = 'position';
   browser.state = 'prompt';
+  page = reload();
 });
 
 afterEach(() => {
@@ -63,29 +104,58 @@ afterEach(() => {
 
 it('takes the word of a browser that says yes or no', async () => {
   browser.state = 'granted';
-  await expect(getLocationAccess()).resolves.toBe('precise');
-  await getCurrentPosition();
+  await expect(page.getLocationAccess()).resolves.toBe('precise');
+  await page.getCurrentPosition();
   browser.state = 'denied';
-  await expect(getLocationAccess()).resolves.toBe('none');
+  await expect(page.getLocationAccess()).resolves.toBe('none');
 });
 
-it.each([
-  ['asking for it', () => requestPermission('location')],
-  ['reading it', () => getCurrentPosition()],
+it.each<[string, PermissionState | undefined]>([
+  ['would ask', 'prompt'],
+  ['says nothing', undefined],
+])('cannot tell after a reload when the browser %s', async (_name, state) => {
+  browser.state = state;
+  await expect(page.getLocationAccess()).resolves.toBe('unknown');
+});
+
+it.each<[string, () => Promise<unknown>]>([
+  ['asking for it', () => page.requestPermission('location')],
+  ['reading it', () => page.getCurrentPosition()],
 ])('counts a position given while %s as access', async (_name, read) => {
-  await expect(getLocationAccess()).resolves.toBe('none');
   await read();
-  await expect(getLocationAccess()).resolves.toBe('precise');
+  await expect(page.getLocationAccess()).resolves.toBe('precise');
   browser.state = undefined;
-  await expect(getLocationAccess()).resolves.toBe('precise');
+  await expect(page.getLocationAccess()).resolves.toBe('precise');
+  await expect(reload().getLocationAccess()).resolves.toBe('unknown');
 });
 
-it('forgets it with a denial, but not with a slow answer', async () => {
-  await getCurrentPosition();
+it('takes a denial for a no, but not a slow answer', async () => {
   browser.read = 3;
-  await getCurrentPosition();
-  await expect(getLocationAccess()).resolves.toBe('precise');
+  await page.getCurrentPosition();
+  await expect(page.getLocationAccess()).resolves.toBe('unknown');
+  browser.read = 'position';
+  await page.getCurrentPosition();
+  browser.read = 3;
+  await page.getCurrentPosition();
+  await expect(page.getLocationAccess()).resolves.toBe('precise');
   browser.read = 1;
-  await getCurrentPosition();
-  await expect(getLocationAccess()).resolves.toBe('none');
+  await page.getCurrentPosition();
+  await expect(page.getLocationAccess()).resolves.toBe('none');
+});
+
+it('tells whoever listens about each yes and no', async () => {
+  const listener = jest.fn();
+  const stop = page.subscribe(listener);
+  await page.requestPermission('location');
+  await page.getCurrentPosition();
+  expect(listener).toHaveBeenCalledTimes(2);
+  browser.read = 3;
+  await page.getCurrentPosition();
+  expect(listener).toHaveBeenCalledTimes(2);
+  browser.read = 1;
+  await page.getCurrentPosition();
+  expect(listener).toHaveBeenCalledTimes(3);
+  stop();
+  await page.getCurrentPosition();
+  expect(listener).toHaveBeenCalledTimes(3);
 });

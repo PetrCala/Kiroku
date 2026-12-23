@@ -19,6 +19,7 @@ import {
   withoutOwedTurnOffs,
 } from '@libs/Nearby/rules';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
+import {subscribeToLocationAnswers} from '@libs/Permissions/browserLocationGrant';
 import getLocationAccess from '@libs/Permissions/getLocationAccess';
 import Visibility from '@libs/Visibility';
 import * as Device from '@userActions/Device';
@@ -59,8 +60,10 @@ const QUEUE_TIMEOUT_MS = 10 * 1000;
  * - `sent`: the server has the square.
  * - `failed`: it didn't get there. Worth another try soon.
  * - `skipped`: there was nothing to send, or no longer a reason to.
+ * - `unknown`: the browser won't say whether it gives the position. Worth a try
+ *   as soon as it does.
  */
-type PingOutcome = 'sent' | 'failed' | 'skipped';
+type PingOutcome = 'sent' | 'failed' | 'skipped' | 'unknown';
 
 /** As the server last sent them. What counts is `getPreferences`. */
 let serverPreferences: Preferences | undefined;
@@ -268,6 +271,11 @@ async function sendPing(sessionID: DrinkingSessionId): Promise<PingOutcome> {
   if (!isStillWanted()) {
     return 'skipped';
   }
+  if (access === 'unknown') {
+    // Not a no, so nothing is deleted. Reading the position would settle it, but
+    // that may show a prompt nobody asked for.
+    return 'unknown';
+  }
   if (access === 'none') {
     if (!hasClearedForPermission) {
       hasClearedForPermission = true;
@@ -378,12 +386,15 @@ function getWaitForNextPing(sessionID: DrinkingSessionId): number {
  * returned function is called. Starting again within the five minutes waits out
  * the rest of them, so leaving the app and coming back sends nothing extra.
  *
- * Each square is one reading of the position. Nothing watches it in between.
+ * Each square is one reading of the position. Nothing watches it in between. In
+ * a browser that won't say whether it gives one, the first square goes out when
+ * something else on the page has asked for it and got an answer.
  */
 function startSendingPings(sessionID: DrinkingSessionId): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let isStopped = false;
   let failures = 0;
+  let isWaitingForBrowser = false;
   sendingFor = sessionID;
 
   const schedule = (delay: number) => {
@@ -398,6 +409,7 @@ function startSendingPings(sessionID: DrinkingSessionId): () => void {
         if (isStopped) {
           return;
         }
+        isWaitingForBrowser = outcome === 'unknown';
         failures = outcome === 'failed' ? failures + 1 : 0;
         schedule(
           failures > 0 && failures <= MAX_QUICK_RETRIES
@@ -409,10 +421,22 @@ function startSendingPings(sessionID: DrinkingSessionId): () => void {
   };
   schedule(getWaitForNextPing(sessionID));
 
+  // Each square reads the position too, so this must act only on the answer it
+  // waited for.
+  const stopListening = subscribeToLocationAnswers(() => {
+    if (!isWaitingForBrowser) {
+      return;
+    }
+    isWaitingForBrowser = false;
+    clearTimeout(timer);
+    schedule(getWaitForNextPing(sessionID));
+  });
+
   return () => {
     isStopped = true;
     sendingFor = undefined;
     clearTimeout(timer);
+    stopListening();
   };
 }
 
@@ -657,19 +681,9 @@ async function dismissNearbyMatch(friendID: UserID): Promise<void> {
 }
 
 /**
- * The user answered a match by inviting that friend, so its card is done. The
- * invite is what counts; the server only learns not to show the card again.
- */
-function finishNearbyMatch(friendID: UserID): void {
-  dismissNearbyMatch(friendID).catch(() => {
-    // The card comes back and can be put away by hand.
-  });
-}
-
-/**
- * A friend in a match has sent a session invite, which takes the place of their
- * card, for good. The server doesn't put the card away by itself, so without
- * this the next square would bring it back once the invite is answered. If the
+ * A session invite takes the place of a match's card, for good, whichever of
+ * the two sent it. The server doesn't put the card away by itself, so without
+ * this the next square would bring it back and offer another invite. If the
  * request fails the card still stays away here.
  */
 async function replaceMatchWithInvite(friendID: UserID): Promise<void> {
@@ -745,7 +759,6 @@ export {
   askToJoinNearbyFriend,
   clearNearbyBeforeSignOut,
   dismissNearbyMatch,
-  finishNearbyMatch,
   forgetNearby,
   forgetOwedTurnOffs,
   readNearbyMatches,

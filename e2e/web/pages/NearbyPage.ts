@@ -34,6 +34,11 @@ export class NearbyPage {
     return this.settings().getByRole('switch', {name: new RegExp(name)});
   }
 
+  /** Asks the browser again. There only while it won't say. */
+  allowLocation(): Locator {
+    return this.page.getByTestId('nearby-settings-allow-location');
+  }
+
   banner(): Locator {
     return this.page.getByTestId('nearby-banner');
   }
