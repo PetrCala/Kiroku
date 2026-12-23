@@ -3283,7 +3283,7 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.white,
     },
 
-    sessionInviteDeclineButton: {
+    sessionInvitesCardDeclineButton: {
       width: variables.componentSizeSmall,
       height: variables.componentSizeSmall,
       borderRadius: variables.componentSizeSmall / 2,
@@ -3546,7 +3546,7 @@ const staticStyles = (theme: ThemeColors) =>
       borderColor: theme.border,
     },
 
-    sessionInviteStackedAvatar: {
+    sessionInvitesCardStackedAvatar: {
       borderRadius: variables.avatarSizeNormal / 2 + 2,
       borderWidth: 2,
       borderColor: theme.cardSoftBG,

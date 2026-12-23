@@ -108,7 +108,7 @@ function InviteRow({
         shouldUseAutoHitSlop
         testID={`session-invite-decline-${sessionId}`}
         style={[
-          styles.sessionInviteDeclineButton,
+          styles.sessionInvitesCardDeclineButton,
           styles.alignItemsCenter,
           styles.justifyContentCenter,
           isOffline && styles.opacitySemiTransparent,
@@ -176,7 +176,7 @@ function StackedInviters({photoUrls}: StackedInvitersProps) {
           // eslint-disable-next-line react/no-array-index-key
           key={`stacked-inviter-${index}`}
           style={[
-            styles.sessionInviteStackedAvatar,
+            styles.sessionInvitesCardStackedAvatar,
             StyleUtils.getOverlappingItemStyle(
               index,
               photoUrls.length,
