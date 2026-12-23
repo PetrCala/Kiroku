@@ -5,25 +5,27 @@ import OnboardingScreenLayout from '@components/OnboardingScreenLayout';
 import SafeAreaConsumer from '@components/SafeAreaConsumer';
 import Text from '@components/Text';
 import UsualDrinksPicker from '@components/UsualDrinksPicker';
+import useFeatureFlag from '@hooks/useFeatureFlag';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useUsualDrinks from '@hooks/useUsualDrinks';
 import {getDeviceCountryCode} from '@libs/DeviceLocale';
 import Log from '@libs/Log';
 import {
   getOnboardingPick,
   getUsualDrinksFromOnboarding,
 } from '@libs/UsualDrinks';
-import type {UsualDrinksPick} from '@libs/UsualDrinks';
 import * as Onboarding from '@userActions/Onboarding';
 import * as Preferences from '@userActions/Preferences';
 import SCREENS from '@src/SCREENS';
+import type {UsualDrinks} from '@src/types/onyx';
 
 /**
  * Saves the answer, an empty one included, and ends onboarding. Everything here
  * is applied on the device and queued for the server, so it works offline.
  */
-async function finishOnboarding(pick: UsualDrinksPick): Promise<void> {
-  await Preferences.saveUsualDrinks(getUsualDrinksFromOnboarding(pick));
+async function finishOnboarding(usualDrinks: UsualDrinks): Promise<void> {
+  await Preferences.saveUsualDrinks(usualDrinks);
   await Onboarding.completeOnboarding();
   Onboarding.navigateAfterOnboarding();
 }
@@ -38,6 +40,9 @@ function UsualDrinksScreen() {
   const [pick, setPick] = useState(() =>
     getOnboardingPick(getDeviceCountryCode()),
   );
+  const usualDrinks = useUsualDrinks();
+  // The picker shows servings by the same flag.
+  const hasServings = useFeatureFlag('SESSIONS_V2_SCHEMA');
   const isFinishing = useRef(false);
   const hasPick = pick.order.length > 0;
 
@@ -46,7 +51,11 @@ function UsualDrinksScreen() {
       return;
     }
     isFinishing.current = true;
-    finishOnboarding(pick).catch((error: unknown) => {
+    const answer = getUsualDrinksFromOnboarding(pick, {
+      usualDrinks,
+      hasServings,
+    });
+    finishOnboarding(answer).catch((error: unknown) => {
       isFinishing.current = false;
       Log.warn('[UsualDrinksScreen] could not finish onboarding', {error});
     });

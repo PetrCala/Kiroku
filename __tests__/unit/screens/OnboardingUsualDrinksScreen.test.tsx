@@ -172,6 +172,26 @@ describe('the button', () => {
     });
   });
 
+  it('saves none of the servings while the picker shows none', async () => {
+    mockHasServings = false;
+    mockUsualDrinks = {
+      order: [],
+      order_at: 0,
+      servings: [{key: 'beer', volume_ml: 300, abv: 0.05}],
+    };
+    show();
+    answer({order: ['wine', 'beer']});
+
+    pressFinish();
+    await settle();
+
+    expect(mockedSave).toHaveBeenCalledWith({
+      order: ['wine', 'beer'],
+      order_at: expect.any(Number) as number,
+      servings: mockUsualDrinks.servings,
+    });
+  });
+
   it('saves a skip as an answer, with nothing in it', async () => {
     show();
 
