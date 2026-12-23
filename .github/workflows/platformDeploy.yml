@@ -349,7 +349,6 @@ jobs:
           node-version-file: '.nvmrc'
 
       - name: Setup Node
-        id: setup-node
         if: ${{ !inputs.SHOULD_DEPLOY_PRODUCTION }}
         uses: ./.github/actions/composite/setupNode
 
@@ -358,8 +357,9 @@ jobs:
         with:
           bundler-cache: true
 
-      - name: Cache Pod dependencies
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      # Restore only. The macOS warm-up job in preDeploy.yml saves it on the default branch.
+      - name: Restore Pod dependencies
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         id: pods-cache
         if: ${{ !inputs.SHOULD_DEPLOY_PRODUCTION }}
         with:
@@ -369,7 +369,7 @@ jobs:
           # normalized-package-lock.json is written by setupNode (above); it strips the
           # version fields npm rewrites on every release bump so the key doesn't miss
           # on a version-only change.
-          key: ${{ runner.os }}-pods-cache-${{ hashFiles('ios/Podfile.lock', 'firebase.json', 'normalized-package-lock.json') }}
+          key: ${{ runner.os }}-pods-cache-${{ hashFiles('ios/Podfile.lock', 'firebase.json', 'normalized-package-lock.json', 'patches/**') }}
           restore-keys: |
             ${{ runner.os }}-pods-cache-
 
@@ -380,11 +380,16 @@ jobs:
 
       - name: Install cocoapods
         uses: nick-fields/retry@7152eba30c6575329ac0576536151aca5a72780e # v3.0.0
-        if: ${{ !inputs.SHOULD_DEPLOY_PRODUCTION && (steps.pods-cache.outputs.cache-hit != 'true' || steps.compare-podfile-and-manifest.outputs.IS_PODFILE_SAME_AS_MANIFEST != 'true' || steps.setup-node.outputs.cache-hit != 'true') }}
+        if: ${{ !inputs.SHOULD_DEPLOY_PRODUCTION && (steps.pods-cache.outputs.cache-hit != 'true' || steps.compare-podfile-and-manifest.outputs.IS_PODFILE_SAME_AS_MANIFEST != 'true') }}
         with:
           timeout_minutes: 10
           max_attempts: 5
           command: scripts/pod-install.sh
+
+      # Written by `pod install` too, which a Pods cache hit skips.
+      - name: Tell Xcode where Node is
+        if: ${{ !inputs.SHOULD_DEPLOY_PRODUCTION }}
+        run: echo "export NODE_BINARY=$(command -v node)" > ios/.xcode.env.local
 
       - name: Decrypt AppStore profile
         run: cd ios && gpg --quiet --batch --yes --decrypt --passphrase="$LARGE_SECRET_PASSPHRASE" --output Kiroku.mobileprovision Kiroku.mobileprovision.gpg

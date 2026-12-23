@@ -200,7 +200,6 @@ jobs:
           echo "PULL_REQUEST_NUMBER=$PULL_REQUEST_NUMBER" >> .env.adhoc
 
       - name: Setup Node
-        id: setup-node
         uses: ./.github/actions/composite/setupNode
 
       - name: Setup Ruby
@@ -221,7 +220,7 @@ jobs:
           # normalized-package-lock.json is written by setupNode (above); it strips the
           # version fields npm rewrites on every release bump so the key doesn't miss
           # on a version-only change.
-          key: ${{ runner.os }}-pods-cache-${{ hashFiles('ios/Podfile.lock', 'firebase.json', 'normalized-package-lock.json') }}
+          key: ${{ runner.os }}-pods-cache-${{ hashFiles('ios/Podfile.lock', 'firebase.json', 'normalized-package-lock.json', 'patches/**') }}
           restore-keys: ${{ runner.os }}-pods-cache-
 
       - name: Compare Podfile.lock and Manifest.lock
@@ -230,7 +229,7 @@ jobs:
 
       - name: Install cocoapods
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
-        if: steps.pods-cache.outputs.cache-hit != 'true' || steps.compare-podfile-and-manifest.outputs.IS_PODFILE_SAME_AS_MANIFEST != 'true' || steps.setup-node.outputs.cache-hit != 'true'
+        if: steps.pods-cache.outputs.cache-hit != 'true' || steps.compare-podfile-and-manifest.outputs.IS_PODFILE_SAME_AS_MANIFEST != 'true'
         with:
           timeout_minutes: 10
           max_attempts: 5
@@ -238,6 +237,8 @@ jobs:
 
       - name: Set up environment for Xcode
         run: |
+          # Written by `pod install` too, which a Pods cache hit skips.
+          echo "export NODE_BINARY=$(command -v node)" > ios/.xcode.env.local
           echo "export NODE_BINARY=$(which node)" >> "$HOME/.bash_profile"
           source "$HOME/.bash_profile"
 
