@@ -61,7 +61,9 @@ function PickerFrame({
         {backgroundColor: componentBG, borderColor: border},
       ]}>
       {title ? (
-        <Text fontSize={17} style={localStyles.title}>
+        <Text
+          fontSize={variables.dateSelectorTitleFontSize}
+          style={localStyles.title}>
           {title}
         </Text>
       ) : null}

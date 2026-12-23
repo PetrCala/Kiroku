@@ -5,6 +5,7 @@ import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import type {Comparison} from '@components/StatsContextProvider/types';
+import variables from '@styles/variables';
 import type {TranslationPaths} from '@src/languages/types';
 
 const styles = StyleSheet.create({
@@ -66,7 +67,9 @@ function ComparisonToggle({value, onChange}: Props) {
           borderColor: isActive ? appColor : border,
         },
       ]}>
-      <Text color={isActive ? textReversed : text} fontSize={13}>
+      <Text
+        color={isActive ? textReversed : text}
+        fontSize={variables.filterPillFontSize}>
         {translate(getLabelKey(value))}
       </Text>
     </PressableWithFeedback>

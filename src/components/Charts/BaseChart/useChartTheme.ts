@@ -1,6 +1,5 @@
 import {useMemo} from 'react';
 import useTheme from '@hooks/useTheme';
-import colors from '@styles/theme/colors';
 import type {ChartTheme} from './types';
 
 /**
@@ -15,8 +14,15 @@ import type {ChartTheme} from './types';
  * already own the bucketing thresholds — see selectCalendarHeatmap.
  */
 function useChartTheme(): ChartTheme {
-  const {textSupporting, border, borderLighter, appColor, warning, add} =
-    useTheme();
+  const {
+    textSupporting,
+    border,
+    borderLighter,
+    appColor,
+    chartTrendLine,
+    warning,
+    add,
+  } = useTheme();
   return useMemo<ChartTheme>(
     () => ({
       axisLabel: textSupporting,
@@ -31,7 +37,7 @@ function useChartTheme(): ChartTheme {
       barFill: `${appColor}55`,
       // A deeper amber for the weekly trend line so it pops above the faint
       // bars. Brand-family (yellow→amber), never red — per design doc §3.
-      trendStroke: colors.yellow600,
+      trendStroke: chartTrendLine,
       // Muted ~67% alpha on the supporting text color for dashed
       // "vs previous period" overlays — visible but never competes with
       // the primary series.
@@ -44,7 +50,15 @@ function useChartTheme(): ChartTheme {
         add,
       ],
     }),
-    [textSupporting, border, borderLighter, appColor, warning, add],
+    [
+      textSupporting,
+      border,
+      borderLighter,
+      appColor,
+      chartTrendLine,
+      warning,
+      add,
+    ],
   );
 }
 

@@ -88,7 +88,6 @@ export default {
   sideBarWidth: 375,
   tooltipzIndex: 10050,
   gutterWidth: 12,
-  popoverMenuShadow: '0px 4px 12px 0px rgba(0, 0, 0, 0.06)',
   optionRowHeight: 64,
   optionsListSectionHeaderHeight: getValueUsingPixelRatio(32, 38),
   overlayOpacity: 0.72,
@@ -141,4 +140,35 @@ export default {
   floatingActionButtonLiveDotRing: 2.5,
   qrCodeScreenSizePercentage: 0.7,
   qrCodeMinSizeLargeScreen: 300,
+
+  // The least a button gives a finger to hit, in both directions.
+  touchTargetSize: 44,
+  // The red dot beside a session that is live.
+  liveDotSize: 8,
+
+  // Text that keeps its size whatever text size is set on the phone. Don't swap
+  // these for `fontSize*` or `lineHeight*` entries with the same number: most
+  // of those grow with the setting.
+  headerEnvBadgeFontSize: 7,
+  countBadgeFontSize: 11,
+  filterPillFontSize: 13,
+  sectionTitleFontSize: 13,
+  topTabBarLabelFontSize: 14,
+  dateSelectorTitleFontSize: 17,
+  signInProviderButtonFontSize: 17,
+  drinkWheelRowNameFontSize: 21,
+  joinSessionCodeInputFontSize: 24,
+  kpiValueFontSize: 24,
+  sessionsCalendarDayLabelLineHeight: 10,
+  bottomTabBarLabelLineHeight: 14,
+  captureChipDetailLineHeight: 14,
+  microCapsLabelLineHeight: 14,
+  captureChipTextLineHeight: 16,
+  sectionTitleLineHeight: 16,
+  sessionDrinkRowDetailLineHeight: 17,
+  drinkWheelRowNameLineHeight: 26,
+  kpiValueLineHeight: 28,
+  sessionJoinCodeLineHeight: 44,
+  // For the helper class `lh16`, which is named by its number as well.
+  fixedLineHeight16: 16,
 } as const;

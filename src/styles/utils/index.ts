@@ -1104,7 +1104,7 @@ const createStyleUtils = (theme: ThemeColors, styles: ThemeStyles) => ({
       left: 6,
       fontSize: variables.sessionsCalendarDayLabelFontSize,
       fontWeight: '600',
-      lineHeight: 10,
+      lineHeight: variables.sessionsCalendarDayLabelLineHeight,
       color: textColor,
     };
   },

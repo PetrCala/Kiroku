@@ -12,6 +12,7 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
 import {normalizeJoinCode} from '@libs/SharedSessionUtils';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
+import variables from '@styles/variables';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 
@@ -27,7 +28,7 @@ const localStyles = StyleSheet.create({
   },
   // The code reads like the one under the QR code: big, spaced, centred.
   codeInput: {
-    fontSize: 24,
+    fontSize: variables.joinSessionCodeInputFontSize,
     letterSpacing: 4,
     textAlign: 'center',
   },

@@ -6,6 +6,7 @@ import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import {DRINK_KEY_LABEL, DRINK_KEY_ORDER} from '@libs/Statistics/drinkKeyMeta';
+import variables from '@styles/variables';
 import type {DrinkKey} from '@src/types/onyx/Drinks';
 
 const DRINK_LABELS = DRINK_KEY_ORDER.map(key => ({
@@ -55,7 +56,9 @@ function Chip({label, selected, onPress}: ChipProps) {
           borderColor: selected ? appColor : border,
         },
       ]}>
-      <Text color={selected ? textReversed : text} fontSize={13}>
+      <Text
+        color={selected ? textReversed : text}
+        fontSize={variables.filterPillFontSize}>
         {label}
       </Text>
     </PressableWithFeedback>

@@ -5,6 +5,7 @@ import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import type {RangePreset} from '@components/StatsContextProvider/types';
+import variables from '@styles/variables';
 import type {TranslationPaths} from '@src/languages/types';
 
 const PRESETS: ReadonlyArray<{
@@ -63,7 +64,9 @@ function RangeSegmentedControl({value, onChange}: Props) {
               borderColor: isSelected ? appColor : border,
             },
           ]}>
-          <Text color={isSelected ? textReversed : text} fontSize={13}>
+          <Text
+            color={isSelected ? textReversed : text}
+            fontSize={variables.filterPillFontSize}>
             {translate(labelKey)}
           </Text>
         </PressableWithFeedback>

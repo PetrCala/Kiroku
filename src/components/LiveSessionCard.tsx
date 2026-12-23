@@ -14,6 +14,7 @@ import DrinkData from '@libs/DrinkData';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {getSessionDisplayName} from '@libs/SessionName';
 import {rankQuickAdd} from '@libs/DrinkRanking';
+import variables from '@styles/variables';
 import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -27,7 +28,6 @@ import ScrollView from './ScrollView';
 
 const CARD_RADIUS = 12;
 const QUICK_ADD_RADIUS = 8;
-const LIVE_DOT_SIZE = 8;
 const CHEVRON_SIZE = 16;
 const QUICK_ADD_ICON_SIZE = 22;
 const QUICK_ADD_PLUS_SIZE = 16;
@@ -115,9 +115,9 @@ function LiveSessionCard() {
               style={[
                 styles.mr2,
                 {
-                  width: LIVE_DOT_SIZE,
-                  height: LIVE_DOT_SIZE,
-                  borderRadius: LIVE_DOT_SIZE / 2,
+                  width: variables.liveDotSize,
+                  height: variables.liveDotSize,
+                  borderRadius: variables.liveDotSize / 2,
                   backgroundColor: theme.danger,
                 },
               ]}
