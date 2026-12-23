@@ -35,6 +35,12 @@ type MergedFeed = {
   /** True while older sessions are being fetched to show */
   isLoadingMore: boolean;
 
+  /**
+   * Whether what's missing from the list didn't come, for being offline or a
+   * failed request. `loadMore` asks for it again.
+   */
+  hasFailed: boolean;
+
   /** Fetch until something older shows up. A no-op meanwhile and at the end. */
   loadMore: () => void;
 
@@ -150,6 +156,7 @@ function useMergedFeed({
     items,
     hasMore: nextSource !== undefined,
     isLoadingMore: isShort && (isLoading || !hasFailed),
+    hasFailed: isShort && !isLoading && hasFailed,
     loadMore,
     refresh,
   };
