@@ -33,6 +33,9 @@ type HomeRequest = {
   /** The first line */
   title: string;
 
+  /** How many lines it may take before it's cut off. One if left out. */
+  titleLines?: number;
+
   /** The second line */
   line: string;
 
@@ -102,7 +105,7 @@ function RequestRow({
         style={[styles.flex1, styles.ml3, styles.mr2]}>
         <Text
           style={[styles.textLabelSupporting, styles.textStrong, styles.mb1]}
-          numberOfLines={1}>
+          numberOfLines={request.titleLines ?? 1}>
           {request.title}
         </Text>
         <Text numberOfLines={1} testID={`${rowTestID}-name-${id}`}>

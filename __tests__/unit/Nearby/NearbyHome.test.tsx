@@ -176,6 +176,13 @@ describe('the card', () => {
     ).toBeTruthy();
   });
 
+  it('gives a long name a second line, not to cut off what it says', () => {
+    mockWaiting = [waiting('tomas', 'Tomáš Novotný')];
+    render(<NearbyCard />);
+    const title = screen.getByText(/nearbyFriends\.match\.title/);
+    expect(title.props.numberOfLines).toBe(2);
+  });
+
   it('does without a name until the profile is here', () => {
     mockWaiting = [waiting('kuba')];
     render(<NearbyCard />);

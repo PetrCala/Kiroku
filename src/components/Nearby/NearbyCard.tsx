@@ -58,6 +58,8 @@ function NearbyCard() {
       name: displayName ?? translate('nearbyFriends.match.someone'),
       photoUrl,
       title: getNearbyHeading(match, displayName, translate),
+      // A long name would cut off "might be nearby", which is all it says.
+      titleLines: 2,
       line: getNearbyLine(match, isOwnSessionShared, translate),
       accessibilityLabel: getNearbySummary(
         match,
