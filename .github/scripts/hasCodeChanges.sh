@@ -11,10 +11,16 @@ set -euo pipefail
 
 isDocsPath() {
   case "$1" in
-    .claude/scripts/*) return 1 ;; # scripts/lint.sh reads one of these.
-    .claude/* | .cursor/* | docs/* | contributingGuides/*) return 0 ;;
+    .claude/* | .cursor/* | docs/* | contributingGuides/*) ;;
     */*) return 1 ;; # Not *.md everywhere: a unit test reads src/languages/context/*.md.
     *.md) return 0 ;;
+    *) return 1 ;;
+  esac
+  # By type as well, because the type check, the linter and the tests read a code file in these
+  # folders like any other, and scripts/lint.sh runs a shell script from .claude/.
+  case "$1" in
+    *.md | *.mdc | *.png | *.jpg | *.jpeg | *.gif | *.webp | *.svg) return 0 ;;
+    .claude/*.json | .claude/*.html | .claude/*.txt) return 0 ;; # Settings and notes for Claude.
     *) return 1 ;;
   esac
 }
