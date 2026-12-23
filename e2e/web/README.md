@@ -46,8 +46,9 @@ flows the web surface can exercise:
   (`GET /v1/users/:uid/sessions?limit=20`), leads with a freshly started live
   session badged live, and opens it from its card. Absent with the flag off.
 - **Notifications** (`notifications.spec.ts`): the bell's number, the list behind
-  it, accepting a request there, and both on a server without the routes. Each
-  case sets the `NOTIFICATION_BELL` flag and makes up its data in the browser.
+  it, accepting a request there, the way back from a session it opened, and both
+  on a server without the routes. Each case sets the `NOTIFICATION_BELL` flag and
+  makes up its data in the browser.
 - **Windowed app open** (`session-window.spec.ts`): the bootstrap
   `GET /v1/app/open` carries a `sessionsFrom` floor at the start of the month
   three months back, so app open no longer ships the whole session history. A

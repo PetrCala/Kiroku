@@ -53,7 +53,12 @@ export class NotificationsPage {
     await this.screen().waitFor({state: 'hidden'});
   }
 
+  /** The main button of such a row. Its accessible name says who is asking. */
+  acceptButton(key: string): Locator {
+    return this.page.getByTestId(`notification-accept-${key}`);
+  }
+
   async accept(key: string): Promise<void> {
-    await this.page.getByTestId(`notification-accept-${key}`).click();
+    await this.acceptButton(key).click();
   }
 }

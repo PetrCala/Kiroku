@@ -536,6 +536,14 @@ export class SessionPage {
     });
   }
 
+  // The button at the bottom of the detail page, which leaves it as well.
+  detailConfirmButton(): Locator {
+    return this.summaryScreen().getByRole('button', {
+      name: 'Confirm',
+      exact: true,
+    });
+  }
+
   /** From the summary, open the edit screen for the saved session. */
   async openEditFromSummary(): Promise<void> {
     await this.summaryEditButton().click();

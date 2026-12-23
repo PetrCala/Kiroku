@@ -4,6 +4,7 @@ import {trackErrors} from '../fixtures/consoleErrors';
 import {overrideRemoteFeatureFlags} from '../fixtures/featureFlags';
 import {HomePage} from '../pages/HomePage';
 import {NotificationsPage} from '../pages/NotificationsPage';
+import {SessionPage} from '../pages/SessionPage';
 
 /** An Onyx update instruction as kiroku-api sends it (`src/lib/onyx.ts`). */
 type OnyxUpdate = {onyxMethod: string; key: string; value: unknown};
@@ -27,7 +28,15 @@ const NAMES: Record<string, string> = {
 };
 const REQUEST_KEY = `friend_request_received:${LUCIE}`;
 
+/** A session of the user's own, which Kiroku has ended for them. */
+const SESSION = 'notifications-spec-session';
+
 const MINUTE = 60 * 1000;
+
+type NotificationList = {
+  items: Record<string, {id: string; created_at: number}>;
+  seen_at: number;
+};
 
 /** Two that are new, one of them a request, and one that was seen before. */
 function makeNotifications(now: number) {
@@ -81,29 +90,86 @@ function withPeople(updates: OnyxUpdate[]): OnyxUpdate[] {
   });
 }
 
+/** The user has had this session, whatever else the account holds. */
+function withSession(updates: OnyxUpdate[], now: number): OnyxUpdate[] {
+  const session = {
+    start_time: now - 300 * MINUTE,
+    end_time: now - 180 * MINUTE,
+    type: 'live',
+    blackout: false,
+    note: '',
+    drinks: {[now - 290 * MINUTE]: {beer: 1}},
+  };
+  return updates.map(update => {
+    if (update.key !== 'cachedDrinkingSessions' || !update.value) {
+      return update;
+    }
+    const byUser = update.value as Record<string, Record<string, unknown>>;
+    const withIt = Object.entries(byUser).map(([uid, sessions]) => [
+      uid,
+      {...sessions, [SESSION]: session},
+    ]);
+    return {
+      ...update,
+      value: Object.fromEntries(withIt) as Record<string, unknown>,
+    };
+  });
+}
+
+/** The newest page, as app open and `GET /v1/notifications` both carry it. */
+function toUpdate(notifications: NotificationList): OnyxUpdate {
+  return {onyxMethod: 'set', key: 'notifications', value: notifications};
+}
+
 /** The app-open answer with this list in it, or without any. */
 function withNotifications(
   updates: OnyxUpdate[],
-  notifications?: ReturnType<typeof makeNotifications>,
+  notifications?: NotificationList,
 ): OnyxUpdate[] {
   const others = updates.filter(update => update.key !== 'notifications');
-  return notifications
-    ? [
-        ...others,
-        {onyxMethod: 'set', key: 'notifications', value: notifications},
-      ]
-    : others;
+  return notifications ? [...others, toUpdate(notifications)] : others;
 }
 
 type Write = {path: string; body: Record<string, unknown>};
 
+type ServedApi = {
+  /** Everything the app has written, in order. */
+  writes: Write[];
+  /** How many times the app has asked for a page of the list. */
+  reads: () => number;
+};
+
 /**
  * Answers in the server's place: every write, everything about the made-up
- * people, and the notification routes, with `status`. Returns the writes.
+ * people and session, and the notification routes. Those serve this list and
+ * keep when it was seen, or answer 404 when there is none.
  */
-async function serveApi(page: Page, status: 200 | 404): Promise<Write[]> {
+async function serveApi(
+  page: Page,
+  notifications?: NotificationList,
+): Promise<ServedApi> {
   const writes: Write[] = [];
-  const ok = {json: {jsonCode: 200, onyxData: []}};
+  let reads = 0;
+  let served = notifications;
+
+  /** What the notification routes answer with. */
+  const answer = (body?: Record<string, unknown>) => {
+    if (!served) {
+      return {status: 404, json: {message: 'Not Found'}};
+    }
+    if (!body) {
+      return {json: {jsonCode: 200, onyxData: [toUpdate(served)]}};
+    }
+    served = {...served, seen_at: Number(body.seenAt)};
+    const value = {seen_at: served.seen_at};
+    return {
+      json: {
+        jsonCode: 200,
+        onyxData: [{onyxMethod: 'merge', key: 'notifications', value}],
+      },
+    };
+  };
+
   await page.route(
     // Firebase has a `/v1/` of its own, and signs the user in with it.
     url =>
@@ -113,25 +179,29 @@ async function serveApi(page: Page, status: 200 | 404): Promise<Write[]> {
       const request = route.request();
       const {pathname} = new URL(request.url());
       const isOurs = pathname.startsWith('/v1/notifications');
+      const isRead = request.method() === 'GET';
       if (request.method() === 'OPTIONS') {
         await route.fallback();
         return;
       }
-      if (request.method() !== 'GET') {
-        writes.push({
-          path: pathname,
-          body: (request.postDataJSON() ?? {}) as Record<string, unknown>,
-        });
-      } else if (!isOurs && !request.url().includes('notifications-spec-')) {
+      if (isRead && !isOurs && !request.url().includes('notifications-spec-')) {
         await route.fallback();
         return;
       }
+      const body = isRead
+        ? undefined
+        : ((request.postDataJSON() ?? {}) as Record<string, unknown>);
+      if (body) {
+        writes.push({path: pathname, body});
+      } else if (isOurs) {
+        reads += 1;
+      }
       await route.fulfill(
-        isOurs && status === 404 ? {status, json: {message: 'Not Found'}} : ok,
+        isOurs ? answer(body) : {json: {jsonCode: 200, onyxData: []}},
       );
     },
   );
-  return writes;
+  return {writes, reads: () => reads};
 }
 
 test.describe('notifications', () => {
@@ -146,7 +216,7 @@ test.describe('notifications', () => {
       transformOnyxData: updates =>
         withNotifications(withPeople(updates), served),
     });
-    const writes = await serveApi(authedPage, 200);
+    const {writes, reads} = await serveApi(authedPage, served);
     const seenWrites = () =>
       writes.filter(({path}) => path === '/v1/notifications/seen');
 
@@ -181,14 +251,19 @@ test.describe('notifications', () => {
     await notifications.goBack();
     await expect(notifications.bell()).toHaveAccessibleName('Notifications');
 
-    // Opened again, nothing is new any more.
+    // Opened again, nothing is new any more. The newest page is read each time.
+    expect(reads()).toBe(1);
     await notifications.open();
+    await expect.poll(reads).toBe(2);
     await expect(notifications.sectionHeadings()).toHaveText([
       'Waiting for you · 1',
       'Earlier',
     ]);
     await expect(notifications.row('spec-accepted')).toBeVisible();
 
+    await expect(notifications.acceptButton(REQUEST_KEY)).toHaveAccessibleName(
+      'Accept the friend request, Lucie',
+    );
     await notifications.accept(REQUEST_KEY);
     await expect(notifications.waitingRow(REQUEST_KEY)).toHaveCount(0);
     expect(
@@ -206,6 +281,48 @@ test.describe('notifications', () => {
     );
   });
 
+  test('are still there after the session one of them opened', async ({
+    authedPage,
+  }) => {
+    const errors = trackErrors(authedPage);
+    const homePage = new HomePage(authedPage);
+    const notifications = new NotificationsPage(authedPage);
+    const session = new SessionPage(authedPage);
+    const now = Date.now();
+    const closed = {
+      id: 'spec-closed',
+      type: 'session_auto_closed',
+      created_at: now - 170 * MINUTE,
+      params: {sessionId: SESSION, sessionName: 'Quiz night'},
+    };
+    const served = {items: {[closed.id]: closed}, seen_at: now};
+    await overrideRemoteFeatureFlags(authedPage, FLAG_ON, {
+      transformOnyxData: updates =>
+        withNotifications(withSession(updates, now), served),
+    });
+    await serveApi(authedPage, served);
+
+    await homePage.goto();
+    await notifications.open();
+    for (const leave of [
+      session.detailBackButton(),
+      session.detailConfirmButton(),
+    ]) {
+      await notifications.row(closed.id).click();
+      await expect(session.summaryScreen()).toBeVisible();
+      await leave.click();
+      await expect(session.summaryScreen()).toHaveCount(0);
+      await expect(notifications.row(closed.id)).toBeVisible();
+    }
+    // One step each: Home is right behind the list.
+    await notifications.goBack();
+    await expect(homePage.screen()).toBeVisible();
+
+    expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
+      [],
+    );
+  });
+
   // The app and the API are deployed separately, so a build can meet a server
   // that doesn't have the routes.
   test('look like an empty list on a server without them', async ({
@@ -214,19 +331,10 @@ test.describe('notifications', () => {
     const errors = trackErrors(authedPage);
     const homePage = new HomePage(authedPage);
     const notifications = new NotificationsPage(authedPage);
-    const reads: string[] = [];
-    authedPage.on('request', request => {
-      if (
-        request.method() === 'GET' &&
-        new URL(request.url()).pathname === '/v1/notifications'
-      ) {
-        reads.push(request.url());
-      }
-    });
     await overrideRemoteFeatureFlags(authedPage, FLAG_ON, {
       transformOnyxData: updates => withNotifications(withPeople(updates)),
     });
-    const writes = await serveApi(authedPage, 404);
+    const {writes, reads} = await serveApi(authedPage);
 
     await homePage.goto();
     await expect(notifications.bell()).toHaveAccessibleName('Notifications');
@@ -246,7 +354,7 @@ test.describe('notifications', () => {
     expect(writes.map(({path}) => path)).not.toContain(
       '/v1/notifications/seen',
     );
-    expect(reads).toHaveLength(1);
+    expect(reads()).toBe(1);
 
     // The browser reports the 404 itself. The app adds nothing to it.
     const others = errors.filter(error => !error.includes('status of 404'));
@@ -258,15 +366,16 @@ test.describe('notifications', () => {
   test('have no bell while the flag is off', async ({authedPage}) => {
     const homePage = new HomePage(authedPage);
     const notifications = new NotificationsPage(authedPage);
+    const served = makeNotifications(Date.now());
     await overrideRemoteFeatureFlags(
       authedPage,
       {NOTIFICATION_BELL: false},
       {
         transformOnyxData: updates =>
-          withNotifications(withPeople(updates), makeNotifications(Date.now())),
+          withNotifications(withPeople(updates), served),
       },
     );
-    await serveApi(authedPage, 200);
+    await serveApi(authedPage, served);
 
     await homePage.goto();
     await expect(homePage.profileEntry()).toBeVisible();
