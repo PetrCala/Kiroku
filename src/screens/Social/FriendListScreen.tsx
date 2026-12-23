@@ -1,6 +1,8 @@
 import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import Button from '@components/Button';
+import FirstGroupEntry from '@components/Groups/FirstGroupEntry';
+import FriendsTabGroups from '@components/Groups/FriendsTabGroups';
 import JoinSessionEntry from '@components/SharedSession/JoinSessionEntry';
 import FriendRequestsRow from '@components/Social/FriendRequestsRow';
 import SearchWindow from '@components/Social/SearchWindow';
@@ -30,9 +32,10 @@ import ERRORS from '@src/ERRORS';
 
 /**
  * The Friends tab's content: one scrolling list under the screen's header.
- * A row for waiting friend requests, friends in a live session, then everyone
- * else, and the way to type a session code as the last line. Search shows
- * only once the list is long enough to need it.
+ * A row for waiting friend requests, the user's groups and the invites to
+ * them, friends in a live session, then everyone else. Quiet lines end it: the
+ * way to type a session code, and to a first group. Search shows only once the
+ * list is long enough to need it.
  */
 function FriendListScreen() {
   const userData = useCurrentUserData();
@@ -82,6 +85,7 @@ function FriendListScreen() {
     (isLoadingApp !== false || !isUserRecordLoaded) && !userHasFriends;
   const isInitialFriendsLoad = isBootstrapPending && !isOffline;
   const isFriendsUnavailableOffline = isBootstrapPending && isOffline;
+  const isListShown = userHasFriends && !isLoadingFriends;
 
   // No `finally` here: the React Compiler can't lower one, and it skips the
   // whole component when it meets it. The search is synchronous, so there is
@@ -162,8 +166,18 @@ function FriendListScreen() {
         userSubset={friendsToDisplay}
         orderUsers
         isLoading={isLoadingFriends || isInitialFriendsLoad}
-        listHeaderComponent={<FriendRequestsRow />}
-        listFooterComponent={<JoinSessionEntry />}
+        listHeaderComponent={
+          <>
+            <FriendRequestsRow />
+            <FriendsTabGroups isListShown={isListShown} />
+          </>
+        }
+        listFooterComponent={
+          <>
+            <JoinSessionEntry />
+            <FirstGroupEntry />
+          </>
+        }
         onSearchPress={canSearch ? () => setIsSearchOpen(true) : undefined}
         invitesByInviter={invitesByInviter}
         searchComponent={

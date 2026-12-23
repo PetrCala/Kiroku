@@ -73,6 +73,14 @@ jest.mock('@components/Social/FriendRequestsRow', () => ({
   __esModule: true,
   default: () => null,
 }));
+jest.mock('@components/Groups/FriendsTabGroups', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@components/Groups/FirstGroupEntry', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@components/Button', () => ({
   __esModule: true,
   default: () => null,
