@@ -117,7 +117,24 @@ const CONST = {
     // `SESSIONS_V2_SCHEMA` are on too (shared writes are ops only); read it
     // through `useSharedSessionsEnabled` or `isSharedSessionsEnabled`.
     SHARED_SESSIONS: false,
+    // Gives some flags to a share of accounts instead of everybody
+    // (docs/experiments.md §2). While it's off the app ignores
+    // `config/experiments`. It can't be experimented on itself.
+    EXPERIMENTS: false,
+    // The short list of things the app reports about its own use, for people
+    // who switched that on in Settings > Privacy (docs/experiments.md §3). The
+    // privacy policy and the store forms have to say so before this is on in
+    // any build that reaches the stores (§4).
+    PRODUCT_EVENTS: false,
+    // Changes nothing. An experiment on it shows whether the split, the
+    // counting and the readout agree (docs/experiments.md §7).
+    AA_CHECK: false,
   },
+  // The flags an experiment may split. Only a flag whose two sides can be
+  // swapped at any moment belongs here, so never one that decides how data is
+  // written. `FeatureFlags` checks the names against `FEATURES` at compile
+  // time. See docs/experiments.md.
+  EXPERIMENT_READY_FLAGS: ['SESSION_FEED', 'AA_CHECK'],
   // Defaults that replace `FEATURES` on internal test installs: TestFlight and
   // the Play internal track, which `getEnvironment()` reports as staging. The
   // store install of the same binary keeps `FEATURES`, and a remote override

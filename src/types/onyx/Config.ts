@@ -1,3 +1,4 @@
+import type Experiment from './Experiment';
 import type {Semver, Timestamp} from './OnyxCommon';
 
 /** A model of global application settings */
@@ -31,6 +32,13 @@ type Maintenance = {
  */
 type FeatureFlagOverrides = Partial<Record<string, boolean>>;
 
+/**
+ * Experiments, keyed by the flag they split (RTDB `config/experiments/<FLAG>`).
+ * The type is what kiroku-api writes. Read an entry only through
+ * `libs/Experiments`, which checks it field by field.
+ */
+type ExperimentEntries = Partial<Record<string, Experiment>>;
+
 /** Global configuration data */
 type Config = {
   /** Application settings */
@@ -45,6 +53,9 @@ type Config = {
   /** Remote feature-flag overrides (kill switches) */
   feature_flags?: FeatureFlagOverrides;
 
+  /** Flags that are on for a share of accounts (docs/experiments.md) */
+  experiments?: ExperimentEntries;
+
   /**
    * How many hours of inactivity before the server's sweep auto-closes an
    * ongoing session (kiroku-api `POST /v1/jobs/close-stale-sessions`). Absent
@@ -55,4 +66,4 @@ type Config = {
 };
 
 export default Config;
-export type {Maintenance, AppSettings, FeatureFlagOverrides};
+export type {Maintenance, AppSettings, ExperimentEntries, FeatureFlagOverrides};

@@ -101,7 +101,14 @@ export default function () {
   // getFirebaseAuth() first - guarantees auth is created with persistence
   // (AsyncStorage on native, IndexedDB on web) so the session survives a cold
   // start. Resolves by platform extension, so no platform branching is needed.
-  initFirebaseAuth();
+  const auth = initFirebaseAuth();
+
+  // An experiment gives a flag by account, so the flags have to know who is
+  // signed in before the first signed-in screen renders. Firebase tells its
+  // listeners in the order they subscribed, and this one is in before React
+  // mounts, so it always runs before the one in `Kiroku` that shows those
+  // screens. Signing out comes the same way, as no user.
+  auth.onAuthStateChanged(user => FeatureFlags.setAccountID(user?.uid ?? null));
 
   // Feed the Apple Watch companion its credential (iOS-only; a no-op
   // elsewhere). Needs the auth singleton from initFirebaseAuth() above, since
