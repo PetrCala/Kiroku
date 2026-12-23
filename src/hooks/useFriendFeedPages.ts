@@ -2,10 +2,24 @@ import {useCallback, useMemo, useRef, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import {getFriendFeedItems} from '@libs/SessionFeed';
 import type {FriendsSource} from '@libs/SessionFeed';
-import {fetchFeedPage} from '@userActions/SessionFeed';
 import CONST from '@src/CONST';
-import ONYXKEYS from '@src/ONYXKEYS';
+import type ONYXKEYS from '@src/ONYXKEYS';
+import type {FeedPage} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+
+/** Which feed of friends' sessions: where it's stored and how it's read. */
+type FriendFeed = {
+  /** The key its items are under: Home's feed, or one group's */
+  key:
+    | typeof ONYXKEYS.SESSION_FEED
+    | `${typeof ONYXKEYS.COLLECTION.GROUP_FEED}${string}`;
+
+  /** Read one page into that key. `undefined` when it didn't come */
+  fetchPage: (
+    before: string | undefined,
+    limit: number,
+  ) => Promise<FeedPage | undefined>;
+};
 
 type FriendFeedPages = FriendsSource & {
   /** Whether friends' sessions were ever read on this device */
@@ -38,17 +52,24 @@ type PageRequest = {
 };
 
 /**
- * Friends' side of the Home feed and its pagination (docs/session-feed.md,
- * 4.2). The items live in Onyx, so the feed opens on what was loaded last, with
- * or without a connection. The cursor is local: it belongs to the pages read
- * since Home was mounted, and until the first one is in, more may remain.
+ * Friends' side of a feed and its pagination (docs/session-feed.md, 4.2): all
+ * friends on Home, the ones in a group on its page. The items live in Onyx, so
+ * the feed opens on what was loaded last, with or without a connection. The
+ * cursor is local: it belongs to the pages read since the screen was mounted,
+ * and until the first one is in, more may remain.
  *
  * One request runs at a time. The first page replaces the items and a later one
  * merges into them, so an older page landing behind a fresh first page would
  * leave a hole between the two.
+ *
+ * @param friendIDs - whose sessions, in an array that stays the same while they do
+ * @param source - which feed. Its `fetchPage` has to stay the same too.
  */
-function useFriendFeedPages(friendIDs: UserID[]): FriendFeedPages {
-  const [feed] = useOnyx(ONYXKEYS.SESSION_FEED);
+function useFriendFeedPages(
+  friendIDs: UserID[],
+  {key, fetchPage}: FriendFeed,
+): FriendFeedPages {
+  const [feed] = useOnyx(key);
   // `undefined` until a first page was read.
   const [cursor, setCursor] = useState<string | null>();
   const [isLoading, setIsLoading] = useState(false);
@@ -66,7 +87,7 @@ function useFriendFeedPages(friendIDs: UserID[]): FriendFeedPages {
   const request = useCallback(
     (before: string | undefined, limit: number) => {
       setIsLoading(true);
-      const promise = fetchFeedPage(before, limit)
+      const promise = fetchPage(before, limit)
         .then(page => {
           if (!page) {
             // The read was discarded offline.
@@ -87,7 +108,7 @@ function useFriendFeedPages(friendIDs: UserID[]): FriendFeedPages {
       };
       return promise;
     },
-    [friendKey],
+    [friendKey, fetchPage],
   );
 
   const loadedCount = items.length;
@@ -143,4 +164,4 @@ function useFriendFeedPages(friendIDs: UserID[]): FriendFeedPages {
 }
 
 export default useFriendFeedPages;
-export type {FriendFeedPages};
+export type {FriendFeed, FriendFeedPages};
