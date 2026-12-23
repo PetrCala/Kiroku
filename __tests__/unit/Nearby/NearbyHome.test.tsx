@@ -13,6 +13,7 @@ import NearbyBanner from '@components/Nearby/NearbyBanner';
 import NearbyCard from '@components/Nearby/NearbyCard';
 import NearbyHomeLine from '@components/Nearby/NearbyHomeLine';
 import useLocationAccess from '@hooks/useLocationAccess';
+import useMissingProfiles from '@hooks/useMissingProfiles';
 import useWaitingNearbyFriends from '@hooks/useWaitingNotifications/useWaitingNearbyFriends';
 import {hideNotices} from '@libs/Nearby/notifications';
 import {setIsLocationRough} from '@libs/Nearby/roughLocation';
@@ -23,6 +24,7 @@ import type {NearbyMatch} from '@src/types/onyx';
 type Waiting = {
   friendID: string;
   match: NearbyMatch;
+  isFriend: boolean;
   displayName?: string;
 };
 
@@ -101,6 +103,7 @@ const waiting = (
   nextAt += 1;
   return {
     friendID,
+    isFriend: true,
     displayName,
     match: {at: nextAt, expires_at: nextAt + 1, action: 'invite', ...changes},
   };
@@ -177,6 +180,22 @@ describe('the card', () => {
     mockWaiting = [waiting('kuba')];
     render(<NearbyCard />);
     expect(screen.getByText('nearbyFriends.match.titleGeneric')).toBeTruthy();
+  });
+
+  it('has a row for somebody who is nobody to the user any more', () => {
+    mockWaiting = [
+      {...waiting('kuba', undefined, {ended: true}), isFriend: false},
+      waiting('eva'),
+    ];
+    render(<NearbyCard />);
+    // Their profile isn't asked for behind their back.
+    expect(useMissingProfiles).toHaveBeenLastCalledWith(['eva']);
+    mockWaiting = [mockWaiting[0]];
+    screen.rerender(<NearbyCard />);
+    expect(screen.getByText('nearbyFriends.match.titleGeneric')).toBeTruthy();
+    expect(screen.getByText('nearbyFriends.match.ended')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('nearby-match-decline-kuba'));
+    expect(mockDismiss).toHaveBeenCalledWith('kuba');
   });
 
   it('folds several into one row that opens', () => {
@@ -332,6 +351,18 @@ describe('the banner', () => {
     expect(mockNavigate).toHaveBeenCalledWith('home');
   });
 
+  it('goes when the friendship or the session ends', () => {
+    mockWaiting = [waiting('kuba', 'Kuba')];
+    const {rerender} = render(<NearbyBanner />);
+    expect(banner()).toBeTruthy();
+    const [{match}] = mockWaiting;
+    mockWaiting = [
+      {friendID: 'kuba', match: {...match, ended: true}, isFriend: false},
+    ];
+    rerender(<NearbyBanner />);
+    expect(banner()).toBeNull();
+  });
+
   it('says nothing of a session that is over', () => {
     mockWaiting = [waiting('kuba', 'Kuba', {ended: true})];
     render(<NearbyBanner />);
@@ -344,7 +375,7 @@ describe('the rows behind the bell', () => {
     mockWaiting = [
       waiting('kuba', 'Kuba'),
       waiting('eva', 'Eva', {asked_by_friend: true}),
-      waiting('jan', 'Jan', {ended: true}),
+      waiting('jan', undefined, {ended: true}),
     ];
     const {result} = renderHook(() => useWaitingNearbyFriends());
     expect(result.current).toMatchObject([
@@ -365,6 +396,21 @@ describe('the rows behind the bell', () => {
     ]);
     result.current[1].accept.onPress();
     expect(mockNavigate).toHaveBeenCalledWith('nearby/eva');
+  });
+
+  it('names nobody to look up once they are no friend and unknown', () => {
+    const gone = {isFriend: false};
+    mockWaiting = [
+      {...waiting('kuba', undefined, {ended: true}), ...gone},
+      {...waiting('eva', 'Eva', {ended: true}), ...gone},
+      waiting('jan'),
+    ];
+    const {result} = renderHook(() => useWaitingNearbyFriends());
+    expect(result.current.map(({key, actorID}) => [key, actorID])).toEqual([
+      ['friend_nearby:kuba', undefined],
+      ['friend_nearby:eva', 'eva'],
+      ['friend_nearby:jan', 'jan'],
+    ]);
   });
 
   it('declines with "Not now", and says when that failed', async () => {

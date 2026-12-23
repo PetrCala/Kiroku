@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
+import useMissingProfiles from '@hooks/useMissingProfiles';
 import Navigation from '@libs/Navigation/Navigation';
 import NearbyMatchScreen from '@screens/Nearby/NearbyMatchScreen';
 import * as Nearby from '@userActions/Nearby';
@@ -11,6 +12,7 @@ import type {NearbyMatch} from '@src/types/onyx';
 const KUBA = 'kuba';
 
 let mockMatch: NearbyMatch | undefined;
+let mockIsFriend = true;
 let mockIsEnabled = true;
 let mockIsOffline = false;
 let mockOnyx: Record<string, unknown> = {};
@@ -26,7 +28,10 @@ jest.mock('react-native-onyx', () => {
 });
 jest.mock('@hooks/useNearbyMatches', () => ({
   __esModule: true,
-  default: () => (mockMatch ? [{friendID: 'kuba', match: mockMatch}] : []),
+  default: () =>
+    mockMatch
+      ? [{friendID: 'kuba', match: mockMatch, isFriend: mockIsFriend}]
+      : [],
 }));
 jest.mock('@hooks/useNearbyFriends', () => ({
   __esModule: true,
@@ -130,6 +135,7 @@ const body = () => screen.getByTestId('nearby-match-body');
 beforeEach(() => {
   jest.clearAllMocks();
   mockMatch = match();
+  mockIsFriend = true;
   mockIsEnabled = true;
   mockIsOffline = false;
   mockOnyx = {
@@ -230,6 +236,21 @@ it('offers only the ways out once their session is over', () => {
   expect(screen.queryByTestId('nearby-match-answer')).toBeNull();
   expect(screen.getByTestId('nearby-match-not-now')).toBeTruthy();
   expect(screen.getByTestId('nearby-match-stop')).toBeTruthy();
+});
+
+it('offers only Not now for somebody who is no longer a friend', async () => {
+  mockIsFriend = false;
+  mockMatch = match({ended: true});
+  mockOnyx = {[ONYXKEYS.USER_DATA_LIST]: {}};
+  renderScreen();
+  expect(useMissingProfiles).toHaveBeenLastCalledWith([]);
+  expect(screen.getByText('nearbyFriends.match.titleGeneric')).toBeTruthy();
+  expect(body()).toHaveTextContent('nearbyFriends.screen.endedBody');
+  expect(screen.queryByTestId('nearby-match-answer')).toBeNull();
+  expect(screen.queryByTestId('nearby-match-stop')).toBeNull();
+  await press('nearby-match-not-now');
+  expect(mockDismiss).toHaveBeenCalledWith(KUBA);
+  expect(mockGoBack).toHaveBeenCalled();
 });
 
 it('says that the notice is gone', () => {

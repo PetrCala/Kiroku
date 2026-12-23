@@ -32,9 +32,11 @@ function NearbyCard() {
   const [session] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
   const [failedFriendID, setFailedFriendID] = useState<UserID>();
 
+  // Somebody who ended the friendship stays without a name: their profile isn't
+  // asked for behind their back.
   useMissingProfiles(
     waiting
-      .filter(({displayName}) => !displayName)
+      .filter(({displayName, isFriend}) => !displayName && isFriend)
       .map(({friendID}) => friendID),
   );
 

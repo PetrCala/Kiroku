@@ -134,6 +134,18 @@ function answerMatch(friendID: UserID): () => void {
   };
 }
 
+const endedCopies = new WeakMap<NearbyMatch, NearbyMatch>();
+
+/** The match as one that is over. The same object for the same match. */
+function asEnded(match: NearbyMatch): NearbyMatch {
+  if (match.ended) {
+    return match;
+  }
+  const copy = endedCopies.get(match) ?? {...match, ended: true};
+  endedCopies.set(match, copy);
+  return copy;
+}
+
 /** Note on a match that the user asked to join that friend's session. */
 function markAsked(friendID: UserID): void {
   const match = matches[friendID];
@@ -152,6 +164,7 @@ function subscribe(listener: () => void): () => void {
 
 export {
   answerMatch,
+  asEnded,
   clearMatches,
   getMatches,
   markAsked,
