@@ -6,7 +6,6 @@ export type {FeedbackForm} from './FeedbackForm';
 export type {ForgotPasswordForm} from './ForgotPasswordForm';
 export type {PasswordForm} from './PasswordForm';
 export type {PickUsernameForm} from './PickUsernameForm';
-export type {ProfileSettingsForm} from './ProfileSettingsForm';
 export type {ReportBugForm} from './ReportBugForm';
 export type {SessionNameForm} from './SessionNameForm';
 export type {SessionNoteForm} from './SessionNoteForm';

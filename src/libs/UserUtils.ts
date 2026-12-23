@@ -1,7 +1,5 @@
-// import Str from 'expensify-common/lib/str';
 import Onyx from 'react-native-onyx';
 import type {OnyxEntry} from 'react-native-onyx';
-import type {ValueOf} from 'type-fest';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import CONST from '@src/CONST';
 import type {Timestamp, UserID} from '@src/types/onyx/OnyxCommon';
@@ -19,9 +17,6 @@ Onyx.connect({
 });
 
 type AvatarSource = IconAsset | string;
-
-type LoginListIndicator =
-  ValueOf<typeof CONST.BRICK_ROAD_INDICATOR_STATUS> | undefined;
 
 /**
  * Helper method to return the default avatar associated with the given userID
@@ -76,18 +71,6 @@ function getAvatar(avatarSource?: AvatarSource, userID?: UserID): AvatarSource {
     ? getDefaultAvatar(userID, avatarSource)
     : avatarSource;
 }
-
-// /**
-//  * Gets the secondary phone login number
-//  */
-// function getSecondaryPhoneLogin(
-//   loginList: OnyxEntry<Login>,
-// ): string | undefined {
-//   const parsedLoginList = Object.keys(loginList ?? {}).map(login =>
-//     Str.removeSMSDomain(login),
-//   );
-//   return parsedLoginList.find(login => Str.isValidE164Phone(login));
-// }
 
 /**
  * Non-production-only session bypass for the mandatory email-verification modal.
@@ -186,4 +169,4 @@ export {
   shouldShowVerifyEmailModal,
   shouldShowUpdateModal,
 };
-export type {AvatarSource, LoginListIndicator};
+export type {AvatarSource};
