@@ -22,6 +22,12 @@ type ExperimentAssignment = {
   group: ExperimentGroup;
 };
 
+/** The part of an entry that decides who gets the flag. */
+type ExperimentSplit = Pick<
+  Experiment,
+  'id' | 'status' | 'treatment' | 'min_version' | 'swapped_at'
+>;
+
 const EXPERIMENT_ID_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
 
 /** The app versions an entry may name: three numbers, no build number. */
@@ -76,17 +82,16 @@ function isTimestamp(value: unknown): value is number {
   return Number.isSafeInteger(value) && Number(value) > 0;
 }
 
-function isStep(value: unknown): boolean {
-  return isRecord(value) && isTimestamp(value.at) && isShare(value.treatment);
-}
-
 /**
- * Whether a value out of `config/experiments` is a whole, well-formed entry.
- * One bad field and the entry counts as absent: the config is typed by hand or
- * by a newer server, and half an entry would split people differently here than
- * on the server.
+ * Whether a value out of `config/experiments` can decide a flag. One bad field
+ * among the ones the split needs and the entry counts as absent, because half
+ * of it would split people differently here than on the server.
+ *
+ * The rest of an entry (its dates, its steps, whatever a newer server adds) is
+ * for the readout and isn't looked at. Checking it would drop every older app
+ * out of an experiment as soon as the server changes one of those fields.
  */
-function isExperiment(value: unknown): value is Experiment {
+function isExperimentSplit(value: unknown): value is ExperimentSplit {
   return (
     isRecord(value) &&
     isExperimentID(value.id) &&
@@ -94,26 +99,20 @@ function isExperiment(value: unknown): value is Experiment {
     isShare(value.treatment) &&
     typeof value.min_version === 'string' &&
     MIN_VERSION_PATTERN.test(value.min_version) &&
-    isTimestamp(value.started_at) &&
-    Array.isArray(value.steps) &&
-    value.steps.length > 0 &&
-    value.steps.every(isStep) &&
-    (value.swapped_at === undefined || isTimestamp(value.swapped_at)) &&
-    (value.stopped_at === undefined || isTimestamp(value.stopped_at))
+    (value.swapped_at === undefined || isTimestamp(value.swapped_at))
   );
 }
 
 /** The group an account is in while the experiment runs. */
 function getExperimentGroup(
-  experiment: Experiment,
+  experiment: ExperimentSplit,
   accountID: string,
 ): ExperimentGroup {
-  // The product isn't rounded, because the spec doesn't round it. A few shares
-  // (1.1 gives 110.00000000000001) take in one bucket more that way, which is
-  // harmless as long as every copy of the split does the same.
+  // Rounded because a share like 1.1 comes out as 110.00000000000001, which
+  // would let one bucket too many in.
   const isInShare =
     getExperimentBucket(experiment.id, accountID) <
-    experiment.treatment * BUCKETS_PER_PERCENT;
+    Math.round(experiment.treatment * BUCKETS_PER_PERCENT);
   const haveGroupsSwapped = experiment.swapped_at !== undefined;
   return isInShare !== haveGroupsSwapped ? 'treatment' : 'control';
 }
@@ -138,7 +137,7 @@ function getExperimentAssignment(
 ): ExperimentAssignment | undefined {
   if (
     !accountID ||
-    !isExperiment(entry) ||
+    !isExperimentSplit(entry) ||
     entry.status !== 'running' ||
     !isVersionIncluded(entry.min_version, appVersion)
   ) {
@@ -151,7 +150,7 @@ export {
   getExperimentAssignment,
   getExperimentBucket,
   getExperimentGroup,
-  isExperiment,
   isExperimentID,
+  isExperimentSplit,
 };
 export type {ExperimentAssignment, ExperimentGroup};

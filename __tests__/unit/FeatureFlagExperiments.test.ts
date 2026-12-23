@@ -37,6 +37,7 @@ function experiment(changes: Partial<Experiment> = {}): Experiment {
     treatment: 50,
     min_version: '1.0.0',
     started_at: 1_800_000_000_000,
+    planned_end_at: 1_802_000_000_000,
     steps: [{at: 1_800_000_000_000, treatment: 50}],
     ...changes,
   };
@@ -185,7 +186,7 @@ describe('a running experiment', () => {
     await setConfig({
       feature_flags: ON,
       experiments: {
-        [FLAG]: experiment({treatment: 100, steps: []}),
+        [FLAG]: experiment({treatment: 100, min_version: '1.0'}),
       },
     });
     expect(readFlag()).toBe(false);

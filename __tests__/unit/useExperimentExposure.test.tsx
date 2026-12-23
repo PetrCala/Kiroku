@@ -41,6 +41,7 @@ function experiment(changes: Partial<Experiment> = {}): Experiment {
     treatment: 50,
     min_version: '1.0.0',
     started_at: 1_800_000_000_000,
+    planned_end_at: 1_802_000_000_000,
     steps: [{at: 1_800_000_000_000, treatment: 50}],
     ...changes,
   };
