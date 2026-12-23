@@ -68,7 +68,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Kiroku uses your camera so you can take photos and add them to your sessions.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Kiroku can optionally tag each drink in a live session with your current location, so you can see where you logged it later. Location capture is off by default and only happens while you have a live session open with the in-app preference enabled.</string>
+	<string>Kiroku uses your location only for features you turn on, and only while the app is open: to remember where you logged each drink in a live session, and to tell you when a friend might be nearby. Both are off until you turn them on in the app.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Kiroku accesses your photos so you can choose a profile picture and add photos to your sessions.</string>
 	<key>NSSupportsLiveActivities</key>
