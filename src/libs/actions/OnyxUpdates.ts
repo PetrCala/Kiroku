@@ -493,6 +493,60 @@ function applyHTTPSOnyxUpdates(
     });
 }
 
+/**
+ * Applies what an answered request says about itself: its success or failure
+ * data and its finally data. The answer's onyxData is left out, and whoever
+ * asked for the answer gets it without it.
+ */
+function applyRequestDataOnly(
+  request: Request,
+  response: Response,
+  appliedUpdateCount: number,
+): Promise<Response> {
+  // We use a spread here instead of delete because we don't want to change the response for other middlewares
+  const {onyxData, ...responseWithoutOnyxData} = response;
+
+  if (
+    isEmptyObject(request.successData) &&
+    isEmptyObject(request.failureData) &&
+    isEmptyObject(request.finallyData)
+  ) {
+    return Promise.resolve(responseWithoutOnyxData);
+  }
+
+  Log.info(
+    '[OnyxUpdateManager] Applying success or failure data from request without onyxData from response',
+  );
+
+  // Its data is skipped, so it has no range of updates to record either.
+  return applyHTTPSOnyxUpdates(request, responseWithoutOnyxData, {
+    appliedUpdateCount,
+    previousUpdateID: undefined,
+    isLogReplay: isLogReplay(request),
+  });
+}
+
+/**
+ * For an answer that shows the device is missing updates. Its onyxData waits
+ * for those (`OnyxUpdateManager`), and may never be applied: the server has it
+ * anyway. The request's own data must not wait with it. An answered write
+ * leaves the request queue, so nothing would bring that data back.
+ *
+ * A write's joins the queue of answered writes, which is stored, and this
+ * settles once it is. When the answer is applied after all, the data goes in
+ * once more, on top of the onyxData as ever.
+ */
+function applyRequestData(
+  request: Request,
+  response: Response,
+): Promise<Response> {
+  return applyRequestDataOnly(
+    request,
+    response,
+    SessionHistory.getAppliedUpdateCount(),
+  );
+}
+
 function applyPusherOnyxUpdates(
   events: OnyxUpdateEvent[],
   {before, after}: PushBookkeeping,
@@ -612,32 +666,12 @@ function apply({
     if (type === CONST.ONYX_UPDATE_TYPES.HTTPS && request && response) {
       Trail.add('update_skipped', {command: request.command});
 
-      // We use a spread here instead of delete because we don't want to change the response for other middlewares
-      const {onyxData, ...responseWithoutOnyxData} = response;
-
-      if (
-        !isEmptyObject(request.successData) ||
-        !isEmptyObject(request.failureData) ||
-        !isEmptyObject(request.finallyData)
-      ) {
-        Log.info(
-          '[OnyxUpdateManager] Applying success or failure data from request without onyxData from response',
-        );
-
-        // Its data is skipped, so it has no range of updates to record either.
-        return applyHTTPSOnyxUpdates(request, responseWithoutOnyxData, {
-          appliedUpdateCount,
-          previousUpdateID: undefined,
-          isLogReplay: isLogReplay(request),
-        });
-      }
-
-      // The rest of the answer still goes back to the caller. Usually the
-      // update's push simply landed before this answer did, and a
-      // `makeRequestWithSideEffects` caller reads its sidecar (a join code, a
-      // session id) off the answer: resolving nothing made a request that
-      // worked look failed.
-      return Promise.resolve(responseWithoutOnyxData);
+      // The rest of the answer goes back to the caller even with no data of
+      // its own to apply. Usually the update's push simply landed before this
+      // answer did, and a `makeRequestWithSideEffects` caller reads its
+      // sidecar (a join code, a session id) off the answer: resolving nothing
+      // made a request that worked look failed.
+      return applyRequestDataOnly(request, response, appliedUpdateCount);
     }
 
     return Promise.resolve();
@@ -740,4 +774,9 @@ function doesClientNeedToBeUpdated(
 }
 
 // eslint-disable-next-line import/prefer-default-export
-export {apply, doesClientNeedToBeUpdated, saveUpdateInformation};
+export {
+  apply,
+  applyRequestData,
+  doesClientNeedToBeUpdated,
+  saveUpdateInformation,
+};

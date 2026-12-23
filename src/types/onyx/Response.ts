@@ -29,12 +29,6 @@ type Response = {
   /** Report ID of the updated report */
   reportID?: string;
 
-  /**
-   * Whether the sequential queue should not send any requests to the server.
-   * Used when there's a gap between client and server updates.
-   */
-  shouldPauseQueue?: boolean;
-
   /** User session auth token */
   authToken?: string;
 
