@@ -26,6 +26,9 @@ type WaitingNotificationRowProps = {
 
   /** Who is asking. Without a profile the row says "Someone", and still works. */
   profile: Profile | undefined;
+
+  /** Gives the answer, unless the list has a reason not to take the press */
+  onAnswer: (giveAnswer: () => void) => void;
 };
 
 /**
@@ -36,6 +39,7 @@ type WaitingNotificationRowProps = {
 function WaitingNotificationRow({
   notification,
   profile,
+  onAnswer,
 }: WaitingNotificationRowProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
@@ -98,7 +102,7 @@ function WaitingNotificationRow({
           accessibilityLabel={getLabel(decline)}
           accessibilityRole={CONST.ROLE.BUTTON}
           disabled={isDeclineOff}
-          onPress={decline.onPress}
+          onPress={() => onAnswer(decline.onPress)}
           // The round button is smaller than a finger. Pads its touch area to 44
           // on phones; the web keeps the drawn size.
           shouldUseAutoHitSlop
@@ -123,7 +127,7 @@ function WaitingNotificationRow({
             text={accept.text}
             accessibilityLabel={getLabel(accept)}
             isDisabled={isOff(accept)}
-            onPress={accept.onPress}
+            onPress={() => onAnswer(accept.onPress)}
             shouldUseAutoHitSlop
             testID={`notification-accept-${key}`}
           />

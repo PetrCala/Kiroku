@@ -733,6 +733,124 @@ describe('the buttons', () => {
   });
 });
 
+describe('a press right after the rows have moved', () => {
+  const press = (button: 'accept' | 'decline', key: string) =>
+    fireEvent.press(screen.getByTestId(`notification-${button}-${key}`));
+  const request = (userID: string) => `friend_request_received:${userID}`;
+  const changeMe = async (me: Record<string, unknown>) => {
+    await act(() => Onyx.merge(ONYXKEYS.USER_DATA_LIST, {[ME]: me} as never));
+    await settle();
+  };
+  const accept = jest.mocked(Friends.acceptFriendRequest);
+  const decline = jest.mocked(Friends.deleteFriendRequest);
+
+  // Stands still unless a test moves it.
+  let clock = 0;
+  let clockSpy: jest.SpyInstance;
+  beforeEach(() => {
+    clock = 0;
+    clockSpy = jest.spyOn(performance, 'now').mockImplementation(() => clock);
+  });
+  afterEach(() => clockSpy.mockRestore());
+
+  it('does not answer the row that took the place of another', async () => {
+    await open({
+      me: {
+        friend_requests: {ann: 'received', bob: 'received', cat: 'received'},
+      },
+      data: list([]),
+    });
+    // The rows have only just come, and that's no reason to wait.
+    press('decline', request('ann'));
+    expect(decline).toHaveBeenCalledWith('ann');
+    await changeMe({friend_requests: {ann: null}});
+
+    clock = 399;
+    press('decline', request('bob'));
+    press('accept', request('bob'));
+    expect(decline).toHaveBeenCalledTimes(1);
+    expect(accept).not.toHaveBeenCalled();
+    // They look as they do at any other time.
+    expect(
+      screen.getByTestId(`notification-decline-${request('bob')}`).props
+        .accessibilityState,
+    ).toMatchObject({disabled: false});
+
+    clock = 400;
+    press('decline', request('bob'));
+    press('accept', request('cat'));
+    expect(decline).toHaveBeenLastCalledWith('bob');
+    expect(accept).toHaveBeenCalledWith('cat');
+  });
+
+  it('counts from the change, whenever the row leaves', async () => {
+    const invite = (id: string) => ({
+      session_id: id,
+      invited_by: 'kuba',
+      invited_at: NOW,
+      name: 'Quiz',
+    });
+    await open({
+      me: {session_invites: {s1: invite('s1'), s2: invite('s2')}},
+      data: list([]),
+    });
+    press('decline', 'session_invite:s1');
+    // It takes the server a second to answer.
+    clock = 1000;
+    await changeMe({session_invites: {s1: null}});
+    clock = 1399;
+    press('decline', 'session_invite:s2');
+    expect(declineSessionInvite).toHaveBeenCalledTimes(1);
+    clock = 1400;
+    press('decline', 'session_invite:s2');
+    expect(declineSessionInvite).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits again for a row that comes, and for a new order', async () => {
+    await open({me: {friend_requests: {bob: 'received'}}, data: list([])});
+    clock = 1000;
+    await changeMe({friend_requests: {ann: 'received'}});
+    press('accept', request('bob'));
+    clock = 1300;
+    await changeMe({friend_requests: {cat: 'received'}});
+    clock = 1699;
+    press('accept', request('bob'));
+    expect(accept).not.toHaveBeenCalled();
+    clock = 1700;
+    press('accept', request('bob'));
+    expect(accept).toHaveBeenCalledTimes(1);
+
+    // The same rows. The record of one says it's the latest.
+    clock = 3000;
+    const latest = record(TYPE.FRIEND_REQUEST_RECEIVED, 1, {
+      actor_id: 'cat',
+      key: request('cat'),
+    });
+    await act(() =>
+      Onyx.merge(ONYXKEYS.NOTIFICATIONS, {items: {[latest.id]: latest}}),
+    );
+    await settle();
+    press('accept', request('ann'));
+    expect(accept).toHaveBeenCalledTimes(1);
+  });
+
+  it('is taken when the rows are where they were', async () => {
+    await open({me: {friend_requests: {bob: 'received'}}, data: list([])});
+    clock = 1000;
+    // News below, and a name for somebody who had none.
+    const news = accepted(1, 'terka');
+    await act(() =>
+      Onyx.merge(ONYXKEYS.NOTIFICATIONS, {items: {[news.id]: news}}),
+    );
+    await act(() =>
+      Onyx.merge(ONYXKEYS.USER_DATA_LIST, {bob: profile('Bob')} as never),
+    );
+    await settle();
+    press('accept', request('bob'));
+    expect(accept).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe.each([
   // [the row's own, the button's, whether the button works offline]
   [undefined, undefined, true],
@@ -763,6 +881,7 @@ describe.each([
           },
           decline: {accessibilityLabel: 'No', onPress: onDecline},
         }}
+        onAnswer={giveAnswer => giveAnswer()}
       />,
     );
     fireEvent.press(screen.getByTestId('notification-accept-x:1'));

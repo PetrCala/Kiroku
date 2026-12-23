@@ -21,6 +21,7 @@ import useNotificationList from '@hooks/useNotificationList';
 import useNotificationPages from '@hooks/useNotificationPages';
 import useNow from '@hooks/useNow';
 import useSeenCatchUp from '@hooks/useSeenCatchUp';
+import useSteadyPress from '@hooks/useSteadyPress';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
@@ -67,6 +68,9 @@ function NotificationList() {
   const now = useNow(isOnScreen);
   const {userID, data, isLoaded, list, seenAt} = useNotificationList(now);
   const {waiting, told} = list;
+  const answerIfSteady = useSteadyPress(
+    waiting.map(({notification}) => notification.key).join(),
+  );
 
   const {
     isPending,
@@ -208,6 +212,7 @@ function NotificationList() {
         <WaitingNotificationRow
           notification={item.notification}
           profile={getProfile(item.notification.actorID)}
+          onAnswer={answerIfSteady}
         />
       );
     }
