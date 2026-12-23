@@ -86,19 +86,75 @@ it('does not let a late answer bring back one the user has answered', () => {
   expect(Object.keys(MatchesStore.getMatches())).toEqual(['kuba']);
 });
 
+it('covers one from before that is not here yet, and none from after', () => {
+  const listener = jest.fn();
+  const unsubscribe = MatchesStore.subscribe(listener);
+  MatchesStore.answerMatch('kuba');
+  MatchesStore.setMatches({kuba: match({at: NOW - MINUTE})});
+  expect(MatchesStore.getMatches()).toEqual({});
+  // Not even for a moment, or its banner would show.
+  expect(listener).not.toHaveBeenCalled();
+
+  MatchesStore.setMatches({kuba: match({at: NOW + 1})});
+  expect(Object.keys(MatchesStore.getMatches())).toEqual(['kuba']);
+  unsubscribe();
+});
+
+it('covers one the user could see, though the clock here is behind', () => {
+  MatchesStore.setMatches({kuba: match({at: NOW + MINUTE})});
+  MatchesStore.answerMatch('kuba');
+  MatchesStore.setMatches({kuba: match({at: NOW + MINUTE})});
+  expect(MatchesStore.getMatches()).toEqual({});
+});
+
 it('puts an answered match back when the server refuses', () => {
   MatchesStore.setMatches({kuba: match()});
-  const restore = MatchesStore.answerMatch('kuba');
-  restore();
+  const answer = MatchesStore.startAnswer('kuba');
+  expect(MatchesStore.getMatches()).toEqual({});
+  answer.takeBack();
   expect(MatchesStore.getMatches()).toEqual({kuba: match()});
+});
+
+it('puts back what the server listed last, also what came meanwhile', () => {
+  MatchesStore.setMatches({kuba: match()});
+  const toKuba = MatchesStore.startAnswer('kuba');
+  const toEva = MatchesStore.startAnswer('eva');
+  MatchesStore.setMatches({eva: match()});
+  expect(MatchesStore.getMatches()).toEqual({});
+  toKuba.takeBack();
+  toEva.takeBack();
+  expect(MatchesStore.getMatches()).toEqual({eva: match()});
 });
 
 it('puts nothing back once everything was cleared', () => {
   MatchesStore.setMatches({kuba: match()});
-  const restore = MatchesStore.answerMatch('kuba');
+  const answer = MatchesStore.startAnswer('kuba');
   MatchesStore.clearMatches();
-  restore();
+  answer.takeBack();
   expect(MatchesStore.getMatches()).toEqual({});
+});
+
+it('forgets with the matches what the user did about them', () => {
+  MatchesStore.answerMatch('kuba');
+  MatchesStore.clearMatches();
+  MatchesStore.setMatches({kuba: match()});
+  expect(Object.keys(MatchesStore.getMatches())).toEqual(['kuba']);
+});
+
+it('knows which ones the server still has to put away', () => {
+  const answer = MatchesStore.startAnswer('kuba');
+  MatchesStore.setMatches({kuba: match(), eva: match()});
+  // It may still turn out that nothing was answered.
+  expect(MatchesStore.getFriendsToDismiss()).toEqual([]);
+  answer.confirm();
+  expect(MatchesStore.getFriendsToDismiss()).toEqual(['kuba']);
+
+  const forgetDismissal = MatchesStore.noteDismissal('kuba');
+  expect(MatchesStore.getFriendsToDismiss()).toEqual([]);
+  forgetDismissal();
+  expect(MatchesStore.getFriendsToDismiss()).toEqual(['kuba']);
+  jest.setSystemTime(NOW + 60 * MINUTE);
+  expect(MatchesStore.getFriendsToDismiss()).toEqual([]);
 });
 
 it('notes that the user asked', () => {

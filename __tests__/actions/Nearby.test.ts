@@ -581,27 +581,28 @@ describe('turning on and off', () => {
   });
 
   it('keeps the card of a friend turned off away, whatever is on its way', async () => {
-    MatchesStore.setMatches({kuba: MATCH});
-    await Nearby.turnOffNearbyFriend('kuba');
-    // From before the server heard: the match that was here, then a later one.
-    for (const at of [NOW, NOW + 1]) {
+    const readWith = async (at: number) => {
       mockedRequest.mockResolvedValueOnce({
         jsonCode: 200,
         nearbyMatches: {kuba: {...MATCH, at}, eva: MATCH},
       });
-      // eslint-disable-next-line no-await-in-loop -- one answer after the other
       await Nearby.readNearbyMatches();
-      expect(Object.keys(MatchesStore.getMatches())).toEqual(['eva']);
-    }
+      return Object.keys(MatchesStore.getMatches());
+    };
+    MatchesStore.setMatches({kuba: MATCH});
+    await Nearby.turnOffNearbyFriend('kuba');
+    setOwed({petr: {friends: {kuba: true}}});
+    // The server hasn't heard: the match that was here, then a later one.
+    expect(await readWith(NOW)).toEqual(['eva']);
+    jest.setSystemTime(NOW + 2 * MINUTE);
+    expect(await readWith(NOW + MINUTE)).toEqual(['eva']);
+    // Now it has, and a list from before that is still on its way.
+    setOwed({petr: {}});
+    expect(await readWith(NOW + MINUTE)).toEqual(['eva']);
 
-    // Turned on again: a match from now on is one the user wants.
-    await Nearby.turnOnNearbyFriends(['kuba']);
-    mockedRequest.mockResolvedValueOnce({
-      jsonCode: 200,
-      nearbyMatches: {kuba: {...MATCH, at: NOW + 2}},
-    });
-    await Nearby.readNearbyMatches();
-    expect(Object.keys(MatchesStore.getMatches())).toEqual(['kuba']);
+    // On again, here or on another device: a match from now on is wanted.
+    jest.setSystemTime(NOW + 4 * MINUTE);
+    expect(await readWith(NOW + 3 * MINUTE)).toEqual(['kuba', 'eva']);
   });
 
   it('lists no friend whose turn-off the server still has to hear', async () => {
@@ -662,29 +663,40 @@ describe('answering a match', () => {
       jsonCode: 200,
       nearbyMatches: {kuba: MATCH, eva: MATCH},
     });
-    await Nearby.finishNearbyMatch('kuba');
+    Nearby.finishNearbyMatch('kuba');
+    await flush();
     expect(mockedRequest).toHaveBeenCalledWith(DISMISS_NEARBY_MATCH, {
       deviceId: 'phone',
       friendId: 'kuba',
     });
     await Nearby.readNearbyMatches();
+    await flush();
     expect(Object.keys(MatchesStore.getMatches())).toEqual(['eva']);
+    // Told once, though both answers still had it.
+    expect(countOf(DISMISS_NEARBY_MATCH)).toBe(1);
   });
 
-  it('keeps it away here even when the server did not hear', async () => {
+  it('keeps it away even when the server did not hear, and says it again', async () => {
     MatchesStore.setMatches({kuba: MATCH});
     mockedRequest.mockRejectedValueOnce(refusal(500));
-    await Nearby.finishNearbyMatch('kuba');
+    Nearby.finishNearbyMatch('kuba');
+    await flush();
     mockedRequest.mockResolvedValue({
       jsonCode: 200,
       nearbyMatches: {kuba: MATCH},
     });
     await Nearby.readNearbyMatches();
+    await flush();
     expect(MatchesStore.getMatches()).toEqual({});
+    expect(sentCommands()).toEqual([
+      DISMISS_NEARBY_MATCH,
+      GET_NEARBY_MATCHES,
+      DISMISS_NEARBY_MATCH,
+    ]);
   });
 
   it('has nothing to tell the server without a match', async () => {
-    await Nearby.finishNearbyMatch('kuba');
+    Nearby.finishNearbyMatch('kuba');
     await Nearby.answerInviteFrom('kuba', () => Promise.resolve());
     await Nearby.answerInviteFrom(undefined, () => Promise.resolve());
     expect(mockedRequest).not.toHaveBeenCalled();
@@ -716,6 +728,105 @@ describe('answering a match', () => {
       [DISMISS_NEARBY_MATCH, {deviceId: 'phone', friendId: 'kuba'}],
     ]);
     expect(Object.keys(MatchesStore.getMatches())).toEqual(['eva']);
+  });
+
+  it('finishes a match that comes after the invite was declined', async () => {
+    // From a cold start, say: the invite is answered before the list is here.
+    await Nearby.answerInviteFrom('kuba', () => Promise.resolve());
+    jest.setSystemTime(NOW + 2 * MINUTE);
+    mockedRequest.mockResolvedValue({
+      jsonCode: 200,
+      nearbyMatches: {kuba: MATCH, eva: MATCH},
+    });
+    await Nearby.readNearbyMatches();
+    await flush();
+    expect(Object.keys(MatchesStore.getMatches())).toEqual(['eva']);
+    // A restart forgets the answer, so the server has to know.
+    expect(mockedRequest.mock.calls).toEqual([
+      [GET_NEARBY_MATCHES, {deviceId: 'phone'}],
+      [DISMISS_NEARBY_MATCH, {deviceId: 'phone', friendId: 'kuba'}],
+    ]);
+
+    // Found again after the no: they looked for the user, who must hear of it.
+    mockedRequest.mockResolvedValue({
+      jsonCode: 200,
+      nearbyMatches: {kuba: {...MATCH, at: NOW + MINUTE}},
+    });
+    await Nearby.readNearbyMatches();
+    await flush();
+    expect(Object.keys(MatchesStore.getMatches())).toEqual(['kuba']);
+    expect(countOf(DISMISS_NEARBY_MATCH)).toBe(1);
+  });
+
+  it.each([
+    ['is taken', true],
+    ['fails', false],
+  ])(
+    'waits with a match that comes during an answer that %s',
+    async (_name, isTaken) => {
+      let settle: () => void = () => {};
+      const answering = Nearby.answerInviteFrom(
+        'kuba',
+        () =>
+          new Promise<void>((resolve, reject) => {
+            settle = () => (isTaken ? resolve() : reject(refusal(500)));
+          }),
+      ).catch(() => undefined);
+      mockedRequest.mockResolvedValue({
+        jsonCode: 200,
+        nearbyMatches: {kuba: MATCH},
+      });
+      await Nearby.readNearbyMatches();
+      await flush();
+      expect(MatchesStore.getMatches()).toEqual({});
+      expect(countOf(DISMISS_NEARBY_MATCH)).toBe(0);
+
+      settle();
+      await answering;
+      await flush();
+      expect(Object.keys(MatchesStore.getMatches())).toEqual(
+        isTaken ? [] : ['kuba'],
+      );
+      expect(countOf(DISMISS_NEARBY_MATCH)).toBe(isTaken ? 1 : 0);
+    },
+  );
+
+  it.each([
+    [
+      'a refusal',
+      async () => {
+        mockedRequest.mockRejectedValueOnce(refusal(403));
+        await advance(0);
+      },
+    ],
+    [
+      'the permission going',
+      async () => {
+        mockedAccess.mockResolvedValueOnce('none');
+        await advance(0);
+      },
+    ],
+  ])('remembers what was answered through %s', async (_name, happen) => {
+    await Nearby.answerInviteFrom('kuba', () => Promise.resolve());
+    stop = Nearby.startSendingPings('session-1');
+    await happen();
+    mockedRequest.mockResolvedValue({
+      jsonCode: 200,
+      nearbyMatches: {kuba: MATCH},
+    });
+    await Nearby.readNearbyMatches();
+    expect(MatchesStore.getMatches()).toEqual({});
+  });
+
+  it('forgets what was answered with the session', async () => {
+    await Nearby.answerInviteFrom('kuba', () => Promise.resolve());
+    Nearby.forgetNearby();
+    mockedRequest.mockResolvedValue({
+      jsonCode: 200,
+      nearbyMatches: {kuba: MATCH},
+    });
+    await Nearby.readNearbyMatches();
+    expect(Object.keys(MatchesStore.getMatches())).toEqual(['kuba']);
   });
 
   it('keeps the match behind an invite whose answer did not get through', async () => {
