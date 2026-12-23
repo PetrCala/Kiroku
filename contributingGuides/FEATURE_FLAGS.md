@@ -1,10 +1,11 @@
 # Feature flags
 
-Feature flags gate work that ships dark or needs a kill switch. There are three layers:
+Feature flags gate work that ships dark or needs a kill switch. There are four layers, each beating the ones above it:
 
 1. **Compile-time default:** `CONST.FEATURES` in `src/CONST.ts`. This is what a build does when nothing else says otherwise.
 2. **Internal test default:** `CONST.INTERNAL_BUILD_FEATURES`. On an internal test install it replaces the compile-time default for the flags it names (see below).
-3. **Remote override:** `config/feature_flags/<FLAG>` in the Realtime Database, a boolean. When it's present it wins over both defaults, so a flag can be switched without a release.
+3. **Experiment:** `config/experiments/<FLAG>`, for the flags in `CONST.EXPERIMENT_READY_FLAGS` and only while `EXPERIMENTS` is on. It turns the flag on for a share of accounts. Internal test installs are never in one, so they stay on layer 2 (see "Trying a flag on some accounts").
+4. **Remote override:** `config/feature_flags/<FLAG>` in the Realtime Database, a boolean. When it's present it wins over everything above, so a flag can be switched without a release and a kill switch also ends an experiment.
 
 ## Internal test installs
 
@@ -22,7 +23,7 @@ A remote override still wins on internal installs, so `false` in `config/feature
 - Non-React code: `FeatureFlags.isEnabled('FLAG')` (`src/libs/FeatureFlags.ts`).
 - Components and hooks: `useFeatureFlag('FLAG')` (`src/hooks/useFeatureFlag.ts`). It re-renders when an override changes, so a kill switch takes effect on screen right away. Calling `isEnabled` during a render only picks up the change on the next unrelated re-render.
 
-Never read `CONST.FEATURES` or `CONST.INTERNAL_BUILD_FEATURES` directly.
+Never read `CONST.FEATURES` or `CONST.INTERNAL_BUILD_FEATURES` directly, and don't keep a copy of the answer: it can differ between two accounts on one device.
 
 ## How an override reaches the app
 
@@ -45,3 +46,22 @@ With admin rights, through kiroku-api, which writes the value and broadcasts the
 - `GET /v1/admin/feature-flags` lists the current overrides.
 
 Prefer overrides as kill switches. Forcing a flag on also works, but only builds that contain the feature's code can act on it. Do that only for flags whose code shipped in every build still in use.
+
+## Trying a flag on some accounts
+
+An experiment gives a flag to a share of accounts and leaves the rest without it, so the two groups can be compared. [`docs/experiments.md`](../docs/experiments.md) has the whole contract: how accounts are split, what an entry holds, how to start, raise and stop one, and how to read the result. In the app, a flag is ready for one when:
+
+1. Every read of it goes through the two readers above, and turning it off again leaves no data the old code can't read.
+2. Its name is in `CONST.EXPERIMENT_READY_FLAGS`.
+3. `useExperimentExposure('FLAG')` sits next to `useFeatureFlag('FLAG')` in the component where the two groups first differ, and runs in both. Never put it below a check of the flag.
+
+Keep the split in `src/libs/Experiments` as it is. The server and the analysis scripts have copies of it, and the shared vectors in `__tests__/unit/Experiments.test.ts` hold them together.
+
+## Adding a product event
+
+Product events (`src/libs/ProductEvents`) count what the server can't see for itself. They're sent only while `PRODUCT_EVENTS` is on and the person has switched on the setting in Privacy. To add one:
+
+1. Write down the question it answers. If the server's own data answers it, stop here.
+2. Add it to the table in [`docs/experiments.md`](../docs/experiments.md) §3.1, to `src/libs/ProductEvents/events.ts`, and to the same list in kiroku-api, which has to be deployed first: it drops events it doesn't know.
+3. A property is one of a few fixed words or a whole number in a range. Never an amount, a drink, a place, typed text, or the id of a person or a session.
+4. Call `ProductEvents.log('name', {...})`. It never throws and never waits, so no `try` or `await` is needed around it.
