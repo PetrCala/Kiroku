@@ -33,7 +33,7 @@ async function setLanguage(locale: Locale) {
 function getSessionDay(): string {
   return DateUtils.getLocalizedDay(
     CHRISTMAS,
-    'UTC',
+    'Europe/London',
     CONST.DATE.MONTH_DAY_YEAR_ABBR_FORMAT,
   );
 }
