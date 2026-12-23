@@ -3,7 +3,7 @@ import ts from 'typescript';
 import type SourceEditor from './SourceEditor';
 
 type Replacement = {
-  node: ts.PropertyAccessExpression;
+  node: ts.Expression;
   /** What goes in its place, such as `styles.flexRow`. */
   references: string[];
   /** Comment lines to put above the place, without the slashes. */
