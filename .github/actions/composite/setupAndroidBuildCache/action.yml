@@ -1,0 +1,113 @@
+name: Set up the Android build caches
+description: Restore the Gradle and C++ compile caches that warmAndroidCache.yml saves on master, and run the C++ compiler through ccache
+
+inputs:
+  lookup-only:
+    description: Only say whether both caches exist, without downloading or installing anything.
+    required: false
+    default: 'false'
+  restore-gradle:
+    description: Restore the Gradle cache too, not only the C++ one.
+    required: false
+    default: 'true'
+
+outputs:
+  cache-hit:
+    description: Do both caches exist for exactly these dependencies?
+    value: ${{ steps.gradle.outputs.cache-hit == 'true' && steps.cpp.outputs.cache-hit == 'true' }}
+  gradle-key:
+    description: Key to save the Gradle cache under
+    value: ${{ steps.keys.outputs.GRADLE }}
+  cpp-key:
+    description: Key to save the C++ compile cache under
+    value: ${{ steps.keys.outputs.CPP }}
+
+runs:
+  using: composite
+  steps:
+    # Every release commit edits the version in these two files, and a key that held it would
+    # miss on every deploy.
+    - name: Strip the app version from the files behind the keys
+      shell: bash
+      run: |
+        jq 'del(.version, .packages[""].version)' package-lock.json > normalized-package-lock.json
+        sed -E '/^[[:space:]]*version(Code|Name)[[:space:]]/d' android/app/build.gradle > normalized-app-build-gradle.txt
+
+    # The last two files are here because they decide what the caches hold.
+    - name: Work out the keys
+      id: keys
+      shell: bash
+      env:
+        HASH: ${{ hashFiles('normalized-package-lock.json', 'patches/**', 'normalized-app-build-gradle.txt', 'android/**/*.gradle', '!android/app/build.gradle', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'gradleUtils/**', '.github/workflows/warmAndroidCache.yml', '.github/actions/composite/setupAndroidBuildCache/action.yml') }}
+      run: |
+        {
+          echo "GRADLE=$RUNNER_OS-android-gradle-home-$HASH"
+          echo "CPP=$RUNNER_OS-android-ccache-$HASH"
+        } >> "$GITHUB_OUTPUT"
+
+    # Restore only: warmAndroidCache.yml saves both on master, the one branch whose caches every
+    # pull request and deploy can read. A miss costs time and nothing else. The newest older cache
+    # still covers whatever did not change, and with none at all the build does all of it itself.
+    - name: Restore the Gradle cache
+      id: gradle
+      if: inputs.restore-gradle == 'true'
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: ${{ steps.keys.outputs.GRADLE }}
+        restore-keys: ${{ runner.os }}-android-gradle-home-
+        lookup-only: ${{ inputs.lookup-only }}
+
+    - name: Restore the C++ compile cache
+      id: cpp
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: ~/.ccache
+        key: ${{ steps.keys.outputs.CPP }}
+        restore-keys: ${{ runner.os }}-android-ccache-
+        lookup-only: ${{ inputs.lookup-only }}
+
+    # A download or unpacking that breaks off only logs a warning, reports no key, and leaves the
+    # files it got to. Gradle stops at a damaged one instead of making it again.
+    - name: Clear what a failed restore left behind
+      if: inputs.lookup-only != 'true'
+      shell: bash
+      env:
+        GRADLE_KEY: ${{ steps.gradle.outputs.cache-matched-key }}
+        CPP_KEY: ${{ steps.cpp.outputs.cache-matched-key }}
+        RESTORE_GRADLE: ${{ inputs.restore-gradle }}
+      run: |
+        [[ -n "$GRADLE_KEY" || "$RESTORE_GRADLE" != 'true' ]] || rm -rf ~/.gradle/caches ~/.gradle/wrapper
+        [[ -n "$CPP_KEY" ]] || rm -rf ~/.ccache
+
+    # CMake reads the two LAUNCHER variables, so this covers every library as well as the app.
+    # ccache stays off PATH on purpose: React Native's own CMake file wraps the app's compile in any
+    # ccache it finds there, on top of this. The compiler is compared by content, because Gradle
+    # installs the NDK anew in each job and its timestamps never match.
+    - name: Install ccache
+      if: inputs.lookup-only != 'true'
+      shell: bash
+      env:
+        VERSION: 4.14.4
+        SHA256: fd8e69ccb112308b60e4d2af96dab4f862f92118d115a10510bd6bfd8f52285b
+      run: |
+        dir="$RUNNER_TEMP/ccache"
+        archive="$RUNNER_TEMP/ccache.tar.xz"
+        mkdir -p "$dir"
+        if curl -fsSL --retry 5 --retry-all-errors --max-time 60 -o "$archive" "https://github.com/ccache/ccache/releases/download/v$VERSION/ccache-$VERSION-linux-x86_64-musl-static.tar.xz" &&
+          echo "$SHA256  $archive" | sha256sum --check --quiet - &&
+          tar -xJf "$archive" -C "$dir" --strip-components=1 &&
+          CCACHE_DIR="$HOME/.ccache" "$dir/ccache" --zero-stats; then
+          {
+            echo "CCACHE=$dir/ccache"
+            echo "CCACHE_DIR=$HOME/.ccache"
+            echo "CCACHE_COMPILERCHECK=content"
+            echo "CCACHE_MAXSIZE=2G"
+            echo "CMAKE_C_COMPILER_LAUNCHER=$dir/ccache"
+            echo "CMAKE_CXX_COMPILER_LAUNCHER=$dir/ccache"
+          } >> "$GITHUB_ENV"
+        else
+          echo '::warning title=ccache::Could not install ccache, so this build compiles all of its C++.'
+        fi
