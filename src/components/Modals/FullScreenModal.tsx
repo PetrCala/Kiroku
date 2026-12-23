@@ -50,7 +50,6 @@ function FullScreenModal({
       // can flatten a background-only child away, which left the modal
       // see-through; the container is never flattened.
       innerContainerStyle={StyleSheet.flatten([{borderWidth: 0}, style])}
-      swipeDirection={['up', 'down']}
       animationIn="fadeIn"
       animationOut="fadeOut">
       <View style={styles.fullScreenCenteredContent}>
