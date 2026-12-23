@@ -1,4 +1,5 @@
 import React, {useState} from 'react';
+import type {ReactNode} from 'react';
 import {View} from 'react-native';
 import Button from '@components/Button';
 import Text from '@components/Text';
@@ -10,6 +11,9 @@ import getGroupErrorTextPath from '@libs/GroupErrorText';
 type GroupUnavailableProps = {
   /** What `useGroup` says about the group: `gone` or `failed`, and why */
   state: Pick<GroupState, 'status' | 'errorKind' | 'refresh'>;
+
+  /** What can be done all the same */
+  children?: ReactNode;
 };
 
 /**
@@ -17,7 +21,7 @@ type GroupUnavailableProps = {
  * user is no longer in it (one text for both, docs/groups.md, 4.5), or it didn't
  * load. Offline there's nothing to try, and it loads by itself after that.
  */
-function GroupUnavailable({state}: GroupUnavailableProps) {
+function GroupUnavailable({state, children}: GroupUnavailableProps) {
   const {status, errorKind, refresh} = state;
   const styles = useThemeStyles();
   const {translate} = useLocalize();
@@ -69,6 +73,7 @@ function GroupUnavailable({state}: GroupUnavailableProps) {
           testID="group-retry"
         />
       )}
+      {children}
     </View>
   );
 }

@@ -44,6 +44,7 @@ jest.mock('@components/Button', () => mockPart('button'));
 jest.mock('@components/FixedFooter', () => mockPart('frame'));
 jest.mock('@components/Icon', () => mockPart('nothing'));
 jest.mock('@components/Icon/KirokuIcons', () => ({}));
+jest.mock('@components/Pressable', () => mockPart('pressable'));
 jest.mock('@components/ProfileImage', () => mockPart('nothing'));
 jest.mock('@components/Skeleton', () => mockPart('nothing'));
 jest.mock('@components/HeaderWithBackButton', () => mockPart('header'));
@@ -204,6 +205,19 @@ describe('signed in', () => {
     await press('group-join-not-now');
     expect(Navigation.goBack).toHaveBeenCalledTimes(1);
     expect(mockedRespond).not.toHaveBeenCalled();
+  });
+
+  it('has a way to report an invite, and none on a link', async () => {
+    await open(INVITE);
+    await press('group-join-report');
+    expect(Navigation.navigate).toHaveBeenCalledWith(
+      ROUTES.GROUP_REPORT.getRoute(GROUP_ID),
+    );
+    expect(mockedRespond).not.toHaveBeenCalled();
+    screen.unmount();
+
+    await open(LINK);
+    expect(screen.queryByTestId('group-join-report')).toBeNull();
   });
 
   it('opens the group of somebody who is in it already', async () => {

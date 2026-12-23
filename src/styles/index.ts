@@ -4136,7 +4136,8 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     // The way out of the comparison: there for whoever looks for it.
-    groupStopLink: {
+    // An action nobody is pushed to: a line of text, as tall as a finger.
+    groupQuietLink: {
       alignSelf: 'center',
       justifyContent: 'center',
       minHeight: variables.minTouchTargetSize,

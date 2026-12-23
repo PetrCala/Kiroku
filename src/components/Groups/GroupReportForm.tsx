@@ -17,7 +17,7 @@ import type {GroupErrorKind} from '@userActions/Group';
 import type {ReportReason} from '@userActions/Report';
 import CONST from '@src/CONST';
 import type {TranslationPaths} from '@src/languages/types';
-import ROUTES from '@src/ROUTES';
+import type {Route} from '@src/ROUTES';
 import type {GroupID} from '@src/types/onyx';
 import GroupChoiceRow from './GroupChoiceRow';
 
@@ -43,8 +43,15 @@ const REASONS = [
   text: TranslationPaths;
 }>;
 
+type GroupReportFormProps = {
+  groupID: GroupID;
+
+  /** Where it was opened from, to go back to once the report is in */
+  backTo: Route;
+};
+
 /** Reporting a group: why, a few words if the user has any, and send. */
-function GroupReportForm({groupID}: {groupID: GroupID}) {
+function GroupReportForm({groupID, backTo}: GroupReportFormProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const {isOffline} = useNetwork();
@@ -68,7 +75,7 @@ function GroupReportForm({groupID}: {groupID: GroupID}) {
 
   const finish = () => {
     setIsReceived(false);
-    Navigation.goBack(ROUTES.GROUP_SETTINGS.getRoute(groupID));
+    Navigation.goBack(backTo);
   };
 
   return (

@@ -1,5 +1,7 @@
 import type {StackScreenProps} from '@react-navigation/stack';
 import React from 'react';
+import {View} from 'react-native';
+import {GroupStartButton} from '@components/Groups/GroupActionButtons';
 import GroupPage from '@components/Groups/GroupPage';
 import GroupUnavailable from '@components/Groups/GroupUnavailable';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
@@ -8,6 +10,7 @@ import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import PressableWithoutFeedback from '@components/Pressable/PressableWithoutFeedback';
 import ScreenWrapper from '@components/ScreenWrapper';
 import useGroup from '@hooks/useGroup';
+import useGroupSessionsEnabled from '@hooks/useGroupSessionsEnabled';
 import useGroupsEnabled from '@hooks/useGroupsEnabled';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
@@ -31,8 +34,9 @@ function GroupScreen({route}: GroupScreenProps) {
   const theme = useTheme();
   const {translate} = useLocalize();
   const isEnabled = useGroupsEnabled();
+  const areSessionsEnabled = useGroupSessionsEnabled();
   const state = useGroup(groupID);
-  const {status, group, listItem} = state;
+  const {status, group, listItem, isOffline} = state;
   if (!isEnabled) {
     return <NotFoundScreen />;
   }
@@ -62,7 +66,18 @@ function GroupScreen({route}: GroupScreenProps) {
       {isAvailable ? (
         <GroupPage key={groupID} groupID={groupID} state={state} />
       ) : (
-        <GroupUnavailable state={state} />
+        <GroupUnavailable state={state}>
+          {/* Starting never waits for the group (docs/groups.md, 4.8). */}
+          {status === 'failed' && areSessionsEnabled ? (
+            <View style={[styles.flexRow, styles.mt5]}>
+              <GroupStartButton
+                groupID={groupID}
+                isOffline={isOffline}
+                isPrimary
+              />
+            </View>
+          ) : null}
+        </GroupUnavailable>
       )}
     </ScreenWrapper>
   );

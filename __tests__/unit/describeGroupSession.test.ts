@@ -18,13 +18,29 @@ const PRAGUE = 'Europe/Prague';
 const START = Date.UTC(2026, 11, 22, 17, 47);
 const SINCE = `since ${DateUtils.getLocalizedTime(START, PRAGUE)}`;
 
-function describeIt(overrides: Partial<GroupSession>, friends = [KUBA, TERKA]) {
+function describeIt(
+  overrides: Partial<GroupSession>,
+  friends = [KUBA, TERKA],
+  names: Record<string, string> = {},
+) {
+  const group = buildGroup();
   return describeGroupSession({
     session: {
       ...buildGroupSession({start_time: START, ...overrides}),
       sessionId: 's1',
     },
-    group: buildGroup(),
+    group: {
+      ...group,
+      member_profiles: {
+        ...group.member_profiles,
+        ...Object.fromEntries(
+          Object.entries(names).map(([userID, name]) => [
+            userID,
+            {display_name: name},
+          ]),
+        ),
+      },
+    },
     userID: ME,
     friends: Object.fromEntries(friends.map(friendID => [friendID, true])),
     timezone: PRAGUE,
@@ -41,6 +57,32 @@ describe('describeGroupSession', () => {
     });
     expect(host).toBe('Hosted by Kuba');
     expect(detail).toBe(`${SINCE} · Kuba, Terka and 2 more`);
+  });
+
+  it('names one when two are long, and keeps the count', () => {
+    const names = {[KUBA]: 'Maxmilián Štěpánek', [TERKA]: 'Kateřina Nováková'};
+    const inIt = {member_ids: [KUBA, TERKA]};
+    expect(describeIt({...inIt, other_count: 2}, undefined, names).detail).toBe(
+      `${SINCE} · Maxmilián Štěpánek and 3 more`,
+    );
+    expect(describeIt(inIt, undefined, names).detail).toBe(
+      `${SINCE} · Maxmilián Štěpánek and 1 more`,
+    );
+    // The user is one of the two.
+    expect(
+      describeIt({...inIt, is_member: true}, undefined, {
+        ...names,
+        [KUBA]: 'Maxmilián Štěpánek z Podolí',
+      }).detail,
+    ).toBe(`${SINCE} · You and 2 more`);
+  });
+
+  it('cuts a name that is too long by itself, never the count', () => {
+    const {detail} = describeIt({member_ids: [KUBA], other_count: 2}, [KUBA], {
+      [KUBA]: 'K'.repeat(60),
+    });
+    expect(detail).toMatch(/ · K+… and 2 more$/);
+    expect(detail.length).toBeLessThan(60);
   });
 
   it('counts somebody the user has unfriended since the last read', () => {

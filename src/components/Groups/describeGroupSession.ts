@@ -1,7 +1,8 @@
+import truncate from 'lodash/truncate';
 import type {LocaleContextProps} from '@components/LocaleContextProvider';
 import DateUtils from '@libs/DateUtils';
 import {summarizePeople} from '@libs/GroupUtils';
-import type {GroupSessionEntry} from '@libs/GroupUtils';
+import type {GroupSessionEntry, PeopleSummary} from '@libs/GroupUtils';
 import {getDefaultSessionName} from '@libs/SessionName';
 import type {Group} from '@src/types/onyx';
 import type Locale from '@src/types/onyx/Locale';
@@ -40,6 +41,24 @@ type DescribeGroupSessionParams = {
 };
 
 /**
+ * How many characters of names there can be before they bury how many more
+ * people there are. About a line and a half on a small phone.
+ */
+const MAX_NAMES_LENGTH = 28;
+
+/** The names that fit: two, or one when they're long, and of one its beginning. */
+function fitNames({names, otherCount}: PeopleSummary): PeopleSummary {
+  if (names.join(', ').length <= MAX_NAMES_LENGTH) {
+    return {names, otherCount};
+  }
+  const [first] = names;
+  return {
+    names: [truncate(first, {length: MAX_NAMES_LENGTH, omission: '…'})],
+    otherCount: otherCount + names.length - 1,
+  };
+}
+
+/**
  * What the group's page says about a session that's on (docs/groups.md, 4.3).
  * Whose it is everybody may know. Of the rest only the reader's friends are
  * named, whatever the server sent, and the others are a number (5.1).
@@ -74,10 +93,12 @@ function describeGroupSession({
         Number(b === userID) - Number(a === userID) ||
         Number(b === hostID) - Number(a === hostID),
     );
-  const {names, otherCount} = summarizePeople(
-    named,
-    getName,
-    (session.other_count ?? 0) + inIt.size - named.length,
+  const {names, otherCount} = fitNames(
+    summarizePeople(
+      named,
+      getName,
+      (session.other_count ?? 0) + inIt.size - named.length,
+    ),
   );
   const people =
     names.length > 0

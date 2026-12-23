@@ -83,9 +83,9 @@ function GroupSessionCard({
           <Text style={styles.headerText} numberOfLines={1}>
             {sessionName}
           </Text>
+          {/* It ends with how many more there are, so none of it is cut. */}
           <Text
             style={styles.mutedTextLabel}
-            numberOfLines={2}
             testID={`group-session-detail-${sessionId}`}>
             {detail}
           </Text>
