@@ -135,6 +135,19 @@ describe.each([
       expect(utils.removeInvisibleCharacters('\uD83C🍺')).toBe('🍺');
     });
 
+    it.each([
+      ['a Hangul filler', '\u3164'],
+      ['a Hangul lead filler', '\u115F'],
+      ['a Hangul vowel filler', '\u1160'],
+      ['a halfwidth Hangul filler', '\uFFA0'],
+      ['a blank Braille pattern', '\u2800'],
+    ])('leaves nothing of a text that is only %s', (_name, value) => {
+      expect(utils.removeInvisibleCharacters(` ${value}${value} `)).toBe('');
+      expect(utils.removeInvisibleCharacters(`pivo${value}`)).toBe(
+        `pivo${value}`,
+      );
+    });
+
     it('trims spaces around the text', () => {
       expect(utils.removeInvisibleCharacters(' \u00A0pivo 🍺\u00A0\n')).toBe(
         'pivo 🍺',
