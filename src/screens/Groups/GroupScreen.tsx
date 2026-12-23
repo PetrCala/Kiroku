@@ -69,7 +69,7 @@ function GroupScreen({route}: GroupScreenProps) {
         <GroupUnavailable state={state}>
           {/* Starting never waits for the group (docs/groups.md, 4.8). */}
           {status === 'failed' && areSessionsEnabled ? (
-            <View style={[styles.flexRow, styles.mt5]}>
+            <View style={styles.flexRow}>
               <GroupStartButton
                 groupID={groupID}
                 isOffline={isOffline}

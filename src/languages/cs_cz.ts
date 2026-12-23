@@ -1838,10 +1838,10 @@ export default {
       invitedBy: ({displayName}: InviteDisplayNameParams) =>
         `Zve: ${displayName}`,
       invitedByYou: 'Zvete vy',
-      takeBack: 'Zrušit pozvánku',
+      takeBack: 'Stáhnout',
       takeBackA11y: ({displayName}: InviteDisplayNameParams) =>
-        `Zrušit pozvánku: ${displayName}`,
-      couldNotTakeBack: 'Pozvánku se nepodařilo zrušit. Zkuste to znovu.',
+        `Stáhnout pozvánku: ${displayName}`,
+      couldNotTakeBack: 'Pozvánku se nepodařilo stáhnout. Zkuste to znovu.',
     },
     invite: {
       title: 'Pozvat',

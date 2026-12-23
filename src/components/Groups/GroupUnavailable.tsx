@@ -63,17 +63,20 @@ function GroupUnavailable({state, children}: GroupUnavailableProps) {
         ]}>
         {getText()}
       </Text>
-      {!isGone && !isOffline && (
-        <Button
-          large
-          text={translate('groups.tryAgain')}
-          onPress={retry}
-          isLoading={isRetrying}
-          style={styles.mt5}
-          testID="group-retry"
-        />
-      )}
-      {children}
+      {/* As wide as the widest of them. */}
+      <View style={[styles.mt5, styles.gap2]}>
+        {!isGone && !isOffline && (
+          <Button
+            large
+            text={translate('groups.tryAgain')}
+            onPress={retry}
+            isLoading={isRetrying}
+            innerStyles={styles.groupPageButton}
+            testID="group-retry"
+          />
+        )}
+        {children}
+      </View>
     </View>
   );
 }
