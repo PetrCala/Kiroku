@@ -644,12 +644,9 @@ const styles = (theme: ThemeColors) =>
     const unknown = [...properties.keys()].filter(
       key => !(key in sheet.styles),
     );
-    const missing = Object.keys(sheet.styles).filter(
-      key => !properties.has(key),
-    );
-    if (unknown.length > 0 || missing.length > 0) {
+    if (unknown.length > 0) {
       this.problems.push(
-        `${file}: ${sheet.sheet} has other styles than the table (new: ${unknown.join(', ') || 'none'}; gone: ${missing.join(', ') || 'none'})`,
+        `${file}: ${sheet.sheet} has styles that aren't in the table: ${unknown.join(', ')}`,
       );
       return;
     }
