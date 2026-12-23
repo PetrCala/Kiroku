@@ -10,7 +10,7 @@ Paths are under `src/libs/Navigation/` unless they start with `src/` or name ano
 
 - Two `navigate` calls into the right modal in one tick threw in development, because `extrapolateStateFromParams` wrote to frozen state.
 - `resetToHome` never selected the Home tab.
-- The same root screen could be stacked twice. Upstream guards against this too (`ec4a01e74ba`).
+- The same root screen could be stacked twice. Upstream has the same guard today.
 
 ## Files
 
