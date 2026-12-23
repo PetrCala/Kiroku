@@ -443,7 +443,7 @@
       "count": 5
     },
     "react/jsx-no-leaked-render": {
-      "count": 7
+      "count": 6
     }
   },
   "src/components/TextInput/BaseTextInput/index.tsx": {
@@ -451,7 +451,7 @@
       "count": 5
     },
     "react/jsx-no-leaked-render": {
-      "count": 6
+      "count": 5
     }
   },
   "src/components/ThreeDotsMenu/index.tsx": {

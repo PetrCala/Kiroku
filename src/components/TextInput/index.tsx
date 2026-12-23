@@ -21,9 +21,6 @@ function TextInput(
 
   useEffect(() => {
     let removeVisibilityListener = removeVisibilityListenerRef.current;
-    if (props.disableKeyboard) {
-      textInputRef.current?.setAttribute('inputmode', 'none');
-    }
 
     if (props.name) {
       textInputRef.current?.setAttribute('name', props.name);

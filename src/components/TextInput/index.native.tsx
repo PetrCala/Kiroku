@@ -1,6 +1,5 @@
 import type {ForwardedRef} from 'react';
-import React, {forwardRef, useEffect} from 'react';
-import {AppState, Keyboard} from 'react-native';
+import React, {forwardRef} from 'react';
 import useThemeStyles from '@hooks/useThemeStyles';
 import BaseTextInput from './BaseTextInput';
 import type {BaseTextInputProps, BaseTextInputRef} from './BaseTextInput/types';
@@ -10,27 +9,6 @@ function TextInput(
   ref: ForwardedRef<BaseTextInputRef>,
 ) {
   const styles = useThemeStyles();
-
-  useEffect(() => {
-    if (!props.disableKeyboard) {
-      return;
-    }
-
-    const appStateSubscription = AppState.addEventListener(
-      'change',
-      nextAppState => {
-        if (!nextAppState.match(/inactive|background/)) {
-          return;
-        }
-
-        Keyboard.dismiss();
-      },
-    );
-
-    return () => {
-      appStateSubscription.remove();
-    };
-  }, [props.disableKeyboard]);
 
   return (
     <BaseTextInput
