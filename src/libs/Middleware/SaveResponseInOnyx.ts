@@ -43,14 +43,19 @@ const SaveResponseInOnyx: Middleware = (requestResponse, request) =>
       return OnyxUpdates.apply(responseToApply);
     }
 
-    // Save the update IDs to Onyx so they can be used to fetch incremental updates if the client gets out of sync from the server
+    // The request's own data is applied (for a write: queued and stored) whatever is missing. Only the response's onyxData waits for the missing updates.
+    const requestDataApplied = OnyxUpdates.applyRequestData(
+      request,
+      responseToApply.response,
+    );
+
+    // Save the update IDs to Onyx so they can be used to fetch incremental updates if the client gets out of sync from the server.
+    // This also pauses the queue while the gap is resolved, so that updates happen in order. Whoever resolves it unpauses the queue, which can
+    // be before this request is handled: nothing may pause it again for this response.
     OnyxUpdates.saveUpdateInformation(responseToApply);
 
-    // Ensure the queue is paused while the client resolves the gap in onyx updates so that updates are guaranteed to happen in a specific order.
-    return Promise.resolve({
-      ...response,
-      shouldPauseQueue: true,
-    });
+    // The request queue keeps a write until this settles.
+    return requestDataApplied.then(() => response);
   });
 
 export default SaveResponseInOnyx;

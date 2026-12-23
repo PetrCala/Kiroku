@@ -208,15 +208,6 @@ function process(): Promise<void> {
         status: response?.jsonCode,
       });
 
-      // A response might indicate that the queue should be paused. This happens when a gap in onyx updates is detected between the client and the server and
-      // that gap needs resolved before the queue can continue.
-      if (response?.shouldPauseQueue) {
-        Log.info(
-          "[SequentialQueue] Handled 'shouldPauseQueue' in response. Pausing the queue.",
-        );
-        pause();
-      }
-
       Log.info(
         '[SequentialQueue] Removing persisted request because it was processed successfully.',
         false,

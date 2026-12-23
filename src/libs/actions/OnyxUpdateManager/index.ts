@@ -71,6 +71,8 @@ function handleOnyxUpdateGap(
   // If isLoadingApp is positive it means that OpenApp command hasn't finished yet, and in that case
   // we don't have base state of the app (reports, policies, etc) setup. If we apply this update,
   // we'll only have them overriten by the openApp response. So let's skip it and return.
+  // Only the onyxData is skipped: an answer's request data was applied when the answer arrived
+  // (`SaveResponseInOnyx`), and the same goes for every other way out of here.
   if (isLoadingApp) {
     // When ONYX_UPDATES_FROM_SERVER is set, we pause the queue. Let's unpause
     // it so the app is not stuck forever without processing requests.
@@ -173,7 +175,10 @@ function handleOnyxUpdateGap(
       ) {
         return;
       }
-      throw error;
+      // The queue has resumed, and the next answer finds the gap again.
+      Log.info('[OnyxUpdateManager] Could not get the missing updates', false, {
+        error: error instanceof Error ? error.message : String(error),
+      });
     });
 }
 
