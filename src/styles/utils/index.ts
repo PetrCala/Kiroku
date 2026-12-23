@@ -34,7 +34,6 @@ import getCardStyles from './cardStyles';
 import createTooltipStyleUtils from './generators/TooltipStyleUtils';
 import type {
   AllStyles,
-  AvatarSize,
   AvatarSizeName,
   AvatarSizeValue,
   AvatarStyle,
@@ -254,18 +253,6 @@ function getSafeAreaPadding(
 function getWidthStyle(width: DimensionValue): Pick<ViewStyle, 'width'> {
   return {
     width,
-  };
-}
-
-/**
- * Returns a style with backgroundColor and borderColor set to the same color
- */
-function getBackgroundAndBorderStyle(
-  backgroundColor: ColorValue | undefined,
-): ViewStyle {
-  return {
-    backgroundColor,
-    borderColor: backgroundColor,
   };
 }
 
@@ -590,15 +577,6 @@ function getPaddingBottom(paddingBottom: number): ViewStyle {
 }
 
 /**
- * Get variable padding-right as style
- */
-function getPaddingRight(paddingRight: number): ViewStyle {
-  return {
-    paddingRight,
-  };
-}
-
-/**
  * Get variable padding-top as style
  */
 function getPaddingTop(paddingTop: number): ViewStyle {
@@ -777,65 +755,6 @@ function getQrCodeSizeStyle(
   };
 }
 
-type AvatarBorderStyleParams = {
-  theme: ThemeColors;
-  isHovered: boolean;
-  isPressed: boolean;
-  isInReportAction: boolean;
-  shouldUseCardBackground: boolean;
-};
-
-function getHorizontalStackedAvatarBorderStyle({
-  theme,
-  isHovered,
-  isPressed,
-  isInReportAction = false,
-  shouldUseCardBackground = false,
-}: AvatarBorderStyleParams): ViewStyle {
-  let borderColor = shouldUseCardBackground ? theme.cardBG : theme.appBG;
-
-  if (isHovered) {
-    borderColor = isInReportAction ? theme.hoverComponentBG : theme.border;
-  }
-
-  if (isPressed) {
-    borderColor = isInReportAction
-      ? theme.hoverComponentBG
-      : theme.buttonPressedBG;
-  }
-
-  return {borderColor};
-}
-
-/**
- * Get computed avatar styles based on position and border size
- */
-function getHorizontalStackedAvatarStyle(
-  index: number,
-  overlapSize: number,
-): ViewStyle {
-  return {
-    marginLeft: index > 0 ? -overlapSize : 0,
-    zIndex: index + 2,
-  };
-}
-
-/**
- * Get computed avatar styles of '+1' overlay based on size
- */
-function getHorizontalStackedOverlayAvatarStyle(
-  oneAvatarSize: AvatarSize,
-  oneAvatarBorderWidth: number,
-): ViewStyle {
-  return {
-    borderWidth: oneAvatarBorderWidth,
-    borderRadius: oneAvatarSize.width,
-    marginLeft: -(oneAvatarSize.width + oneAvatarBorderWidth * 2),
-    zIndex: 6,
-    borderStyle: 'solid',
-  };
-}
-
 /**
  * Returns fontSize style
  */
@@ -904,16 +823,13 @@ function getCheckboxPressableStyle(borderRadius = 6): ViewStyle {
 
 const staticStyleUtils = {
   combineStyles,
-  getAvatarBorderRadius,
   getAvatarBorderStyle,
   getAvatarSize,
   getAvatarWidthStyle,
-  getBackgroundAndBorderStyle,
   getBackgroundColorStyle,
   getBackgroundColorWithOpacityStyle,
   getColorWithOpacity,
   getPaddingBottom,
-  getPaddingRight,
   getPaddingTop,
   getMarginBottom,
   getMarginTop,
@@ -931,9 +847,6 @@ const staticStyleUtils = {
   getMinimumHeight,
   getMaximumHeight,
   getMaximumWidth,
-  getHorizontalStackedAvatarBorderStyle,
-  getHorizontalStackedAvatarStyle,
-  getHorizontalStackedOverlayAvatarStyle,
   getBackgroundColorAndFill,
   getBorderColorStyle,
   getCheckboxPressableStyle,

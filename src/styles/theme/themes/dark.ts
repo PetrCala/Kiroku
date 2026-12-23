@@ -45,7 +45,6 @@ const darkTheme = {
   shadow: colors.black,
   componentBG: colors.productDark100,
   hoverComponentBG: colors.productDark300,
-  sidebar: colors.productDark100,
   heading: colors.productDark900,
   textLight: colors.productDark900,
   textDark: colors.productDark100,
