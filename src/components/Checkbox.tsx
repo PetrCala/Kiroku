@@ -106,7 +106,8 @@ function Checkbox(
         onMouseDown?.(e);
       }}
       ref={ref}
-      // Flattened, so that on web too `style` wins over the padding set here
+      // Flattened because `style` may set the padding of one side: on web that
+      // loses to the padding set here when it's a created style
       style={StyleSheet.flatten([
         StyleUtils.getCheckboxPressableStyle(containerBorderRadius + 2),
         style,
