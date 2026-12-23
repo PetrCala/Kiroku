@@ -66,7 +66,10 @@ jobs:
   warmMacosCache:
     name: Seed macOS native build caches
     needs: warmLinuxCache
-    if: needs.warmLinuxCache.outputs.MACOS_ALL_HIT != 'true'
+    # `!cancelled()`, because without a status function a failed Linux job would skip this one. It
+    # looks the caches up before it installs anything, so its answer holds even if it fails later.
+    # No answer at all counts as a miss.
+    if: ${{ !cancelled() && needs.warmLinuxCache.outputs.MACOS_ALL_HIT != 'true' }}
     # The same image and Xcode as the iOS jobs in testBuild.yml and platformDeploy.yml, which
     # restore what this job saves. Move this job in the same pull request as those two.
     runs-on: xcode-27
