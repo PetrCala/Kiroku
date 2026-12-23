@@ -1,14 +1,16 @@
 import type {NavigationState} from '@react-navigation/native';
-import {DefaultTheme, NavigationContainer} from '@react-navigation/native';
+import {
+  DefaultTheme,
+  getPathFromState,
+  NavigationContainer,
+} from '@react-navigation/native';
 import React, {useEffect, useMemo, useRef} from 'react';
 import useTheme from '@hooks/useTheme';
 import Log from '@libs/Log';
 import useResponsiveLayout from '@hooks/useResponsiveLayout';
 import AppNavigator from './AppNavigator';
 import linkingConfig from './linkingConfig';
-import customGetPathFromState from './linkingConfig/customGetPathFromState';
 import Navigation, {navigationRef} from './Navigation';
-import setupCustomAndroidBackHandler from './setupCustomAndroidBackHandler';
 
 type NavigationRootProps = {
   /** Whether the current user is logged in with an authToken */
@@ -26,16 +28,8 @@ function parseAndLogRoute(state: NavigationState) {
     return;
   }
 
-  const currentPath = customGetPathFromState(state, linkingConfig.config);
-
-  // Don't log the route transitions from OldDot because they contain authTokens
-  if (currentPath.includes('/transition')) {
-    Log.info(
-      'Navigating from transition link from OldDot using short lived authToken',
-    );
-  } else {
-    Log.info('Navigating to route', false, {path: currentPath});
-  }
+  const currentPath = getPathFromState(state, linkingConfig.config);
+  Log.info('Navigating to route', false, {path: currentPath});
 
   Navigation.setIsNavigationReady();
 }
@@ -59,8 +53,6 @@ function NavigationRoot({authenticated, onReady}: NavigationRootProps) {
 
   useEffect(() => {
     if (firstRenderRef.current) {
-      setupCustomAndroidBackHandler();
-
       // we don't want to make the report back button go back to LHN if the user
       // started on the small screen so we don't set it on the first render
       // making it only work on consecutive changes of the screen size
@@ -82,13 +74,6 @@ function NavigationRoot({authenticated, onReady}: NavigationRootProps) {
         `[NAVIGATION] screen: ${currentRoute?.name}, params: ${JSON.stringify(currentRoute?.params ?? {})}`,
       );
     }
-
-    // const activeWorkspaceID = getPolicyIDFromState(state as NavigationState<RootStackParamList>);
-    // // Performance optimization to avoid context consumers to delay first render
-    // setTimeout(() => {
-    //     currentReportIDValue?.updateCurrentReportID(state);
-    //     setActiveWorkspaceID(activeWorkspaceID);
-    // }, 0);
 
     parseAndLogRoute(state);
   };

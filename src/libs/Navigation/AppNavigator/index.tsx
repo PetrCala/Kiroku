@@ -1,7 +1,4 @@
-import React, {lazy, Suspense, useContext, useEffect} from 'react';
-import {NativeModules} from 'react-native';
-import InitialUrlContext from '@libs/InitialUrlContext';
-import Navigation from '@navigation/Navigation';
+import React, {lazy, Suspense} from 'react';
 import lazyRetry from '@src/utils/lazyRetry';
 
 // Start the authenticated chunk's fetch at module evaluation, i.e. at app
@@ -23,18 +20,6 @@ type AppNavigatorProps = {
 };
 
 function AppNavigator({authenticated}: AppNavigatorProps) {
-  const initUrl = useContext(InitialUrlContext);
-
-  useEffect(() => {
-    if (!NativeModules.HybridAppModule || !initUrl) {
-      return;
-    }
-
-    Navigation.isNavigationReady().then(() => {
-      Navigation.navigate(initUrl);
-    });
-  }, [initUrl]);
-
   if (authenticated) {
     // These are the protected screens and only accessible when an authToken is present
     return (
