@@ -23,6 +23,7 @@ const context = (
     )) as NotificationTextContext['translate'],
   preferredLocale,
   timezone: 'Europe/Prague',
+  groups: undefined,
 });
 
 /** A record with everything the server puts into one. */
@@ -31,7 +32,13 @@ const full = (type: string): NotificationRecord => ({
   type,
   created_at: 1,
   actor_id: 'ann',
-  params: {sessionId: 's1', sessionName: 'Quiz'},
+  params: {
+    sessionId: 's1',
+    sessionName: 'Quiz',
+    groupId: 'g1',
+    groupName: 'Pivaři',
+    role: 'admin',
+  },
   text: {en: 'News', cs: 'Novinky'},
 });
 

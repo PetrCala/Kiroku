@@ -50,8 +50,10 @@ function useWaitingGroupInvites(): WaitingNotification[] {
       accept: {
         text: translate('groups.invites.join'),
         accessibilityLabel: translate('groups.invites.joinA11y', {groupName}),
-        // Never joins by itself: the screen says first what joining shows.
+        // Never joins by itself: the screen says first what joining shows. So
+        // it stays on without a connection.
         onPress: () => Navigation.navigate(route),
+        needsNetwork: false,
       },
       decline: {
         accessibilityLabel: translate('groups.invites.declineA11y', {

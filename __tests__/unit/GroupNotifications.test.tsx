@@ -134,7 +134,9 @@ describe('the invites that wait', () => {
       actorID: KUBA,
       text: 'notificationCenter.text.groupInvite:{"groupName":"Pivaři"}',
       route: `groups/${GROUP_ID}/invited`,
+      // Only the no needs the server.
       needsNetwork: true,
+      accept: {needsNetwork: false},
     });
     row?.accept?.onPress();
     expect(Navigation.navigate).toHaveBeenCalledWith(
