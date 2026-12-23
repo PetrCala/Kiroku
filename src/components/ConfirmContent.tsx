@@ -7,7 +7,6 @@ import useNetwork from '@hooks/useNetwork';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
-import colors from '@styles/theme/colors';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
 import type IconAsset from '@src/types/utils/IconAsset';
@@ -135,7 +134,8 @@ function ConfirmContent({
   return (
     <>
       {!!image && (
-        <View style={[StyleUtils.getBackgroundColorStyle(colors.pink800)]}>
+        <View
+          style={[StyleUtils.getBackgroundColorStyle(theme.confirmImageBG)]}>
           <ImageSVG
             contentFit="contain"
             src={image}

@@ -50,7 +50,7 @@ function NumericSlider({
     Number.isFinite(step) && step > 0 && step <= safeMaxValue ? step : 1;
   const safeValue = Math.min(Math.max(localValue, 0), safeMaxValue);
   const tintColor =
-    typeof theme.text === 'string' && theme.text ? theme.text : '#000000';
+    typeof theme.text === 'string' && theme.text ? theme.text : theme.black;
 
   return (
     <FullScreenModal visible={visible} onClose={onRequestClose} hideCloseButton>

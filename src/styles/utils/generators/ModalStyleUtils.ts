@@ -2,6 +2,7 @@ import type {ViewStyle} from 'react-native';
 import type BaseModalProps from '@components/Modal/types';
 import type {ThemeStyles} from '@styles/index';
 import variables from '@styles/variables';
+import {shadows} from '@styles/theme/colors';
 import CONST from '@src/CONST';
 import type ModalType from '@src/types/utils/ModalType';
 import type StyleUtilGenerator from './types';
@@ -107,7 +108,7 @@ const createModalStyleUtils: StyleUtilGenerator<GetModalStylesStyleUtil> = ({
           },
         };
         modalContainerStyle = {
-          boxShadow: '0px 0px 5px 5px rgba(0, 0, 0, 0.1)',
+          boxShadow: shadows.modal,
           borderRadius: variables.componentBorderRadiusLarge,
           overflow: 'hidden',
           width: variables.sideBarWidth,
@@ -134,7 +135,7 @@ const createModalStyleUtils: StyleUtilGenerator<GetModalStylesStyleUtil> = ({
           },
         };
         modalContainerStyle = {
-          boxShadow: '0px 0px 5px 5px rgba(0, 0, 0, 0.1)',
+          boxShadow: shadows.modal,
           flex: 1,
           marginTop: isSmallScreenWidth ? 0 : 20,
           marginBottom: isSmallScreenWidth ? 0 : 20,
@@ -163,7 +164,7 @@ const createModalStyleUtils: StyleUtilGenerator<GetModalStylesStyleUtil> = ({
           },
         };
         modalContainerStyle = {
-          boxShadow: '0px 0px 5px 5px rgba(0, 0, 0, 0.1)',
+          boxShadow: shadows.modal,
           flex: 1,
           marginTop: isSmallScreenWidth ? 0 : 20,
           marginBottom: isSmallScreenWidth ? 0 : 20,
@@ -199,7 +200,7 @@ const createModalStyleUtils: StyleUtilGenerator<GetModalStylesStyleUtil> = ({
           },
         };
         modalContainerStyle = {
-          boxShadow: '0px 0px 5px 5px rgba(0, 0, 0, 0.1)',
+          boxShadow: shadows.modal,
           borderRadius: variables.componentBorderRadiusLarge,
           borderWidth: 0,
         };
@@ -258,7 +259,7 @@ const createModalStyleUtils: StyleUtilGenerator<GetModalStylesStyleUtil> = ({
           borderColor: theme.border,
           justifyContent: 'center',
           overflow: 'hidden',
-          boxShadow: variables.popoverMenuShadow,
+          boxShadow: shadows.popoverMenu,
         };
 
         hideBackdrop = true;

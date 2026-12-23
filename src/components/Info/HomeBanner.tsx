@@ -6,6 +6,7 @@ import Skeleton from '@components/Skeleton';
 import Text from '@components/Text';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import variables from '@styles/variables';
 
 type HomeBannerTone = 'neutral' | 'active';
 
@@ -21,8 +22,6 @@ type HomeBannerProps = {
   /** Optional trailing text before the chevron, e.g. "Resume". */
   actionLabel?: string;
 };
-
-const DOT_SIZE = 8;
 
 /**
  * Single home-screen banner shared by the in-session ("active") and
@@ -63,9 +62,9 @@ function HomeBanner({
             style={[
               styles.mr2,
               {
-                width: DOT_SIZE,
-                height: DOT_SIZE,
-                borderRadius: DOT_SIZE / 2,
+                width: variables.liveDotSize,
+                height: variables.liveDotSize,
+                borderRadius: variables.liveDotSize / 2,
                 backgroundColor: theme.danger,
               },
             ]}

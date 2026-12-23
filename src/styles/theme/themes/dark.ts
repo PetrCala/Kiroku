@@ -68,6 +68,10 @@ const darkTheme = {
   skeletonBase: colors.productDark350,
   skeletonHighlight: colors.productDark400,
   white: colors.white,
+  black: colors.black,
+  iconMenuBack: colors.gray,
+  confirmImageBG: colors.pink800,
+  chartTrendLine: colors.yellow600,
   photoScrim: colors.productDark100,
   photoScaleEdge: colors.productDark900,
 

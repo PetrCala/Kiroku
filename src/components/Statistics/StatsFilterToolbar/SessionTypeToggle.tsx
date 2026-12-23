@@ -5,6 +5,7 @@ import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useStatsContext from '@hooks/useStatsContext';
 import useTheme from '@hooks/useTheme';
+import variables from '@styles/variables';
 
 const styles = StyleSheet.create({
   pill: {
@@ -49,7 +50,9 @@ function SessionTypeToggle() {
           borderColor: liveOnly ? appColor : border,
         },
       ]}>
-      <Text color={liveOnly ? textReversed : text} fontSize={13}>
+      <Text
+        color={liveOnly ? textReversed : text}
+        fontSize={variables.filterPillFontSize}>
         {translate('statistics.filters.sessionType.liveOnly')}
       </Text>
     </PressableWithFeedback>

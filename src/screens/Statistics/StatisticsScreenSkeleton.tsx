@@ -8,6 +8,7 @@ import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import variables from '@styles/variables';
 import type {TranslationPaths} from '@src/languages/types';
 
 const TAB_LABEL_KEYS: readonly TranslationPaths[] = [
@@ -36,7 +37,7 @@ const skeletonStyles = StyleSheet.create({
     width: '25%',
   },
   tabLabel: {
-    fontSize: 14,
+    fontSize: variables.topTabBarLabelFontSize,
     fontWeight: '600',
     textAlign: 'center',
   },

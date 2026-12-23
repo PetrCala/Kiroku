@@ -7,8 +7,8 @@ import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import variables from '@styles/variables';
 
-const LIVE_DOT_SIZE = 8;
 const LOCK_SIZE = 12;
 
 type SessionFeedWhoProps = {
@@ -58,9 +58,9 @@ function SessionFeedWho({
               testID="session-feed-live">
               <View
                 style={{
-                  width: LIVE_DOT_SIZE,
-                  height: LIVE_DOT_SIZE,
-                  borderRadius: LIVE_DOT_SIZE / 2,
+                  width: variables.liveDotSize,
+                  height: variables.liveDotSize,
+                  borderRadius: variables.liveDotSize / 2,
                   backgroundColor: theme.danger,
                 }}
               />

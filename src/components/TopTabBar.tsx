@@ -7,6 +7,7 @@ import type {
   TabDescriptor,
 } from 'react-native-tab-view';
 import useTheme from '@hooks/useTheme';
+import variables from '@styles/variables';
 import Text from './Text';
 
 /** Minimal route shape shared by every top-tab screen. */
@@ -36,7 +37,7 @@ const styles = StyleSheet.create({
     height: 2,
   },
   tabBarLabel: {
-    fontSize: 14,
+    fontSize: variables.topTabBarLabelFontSize,
     fontWeight: '600',
     textAlign: 'center',
   },

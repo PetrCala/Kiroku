@@ -2,6 +2,7 @@ import React from 'react';
 import type {StyleProp, ViewStyle} from 'react-native';
 import {StyleSheet, View} from 'react-native';
 import useTheme from '@hooks/useTheme';
+import variables from '@styles/variables';
 import Text from './Text';
 
 /** Counts above this render as "99+" so the pill stays small. */
@@ -17,7 +18,7 @@ const localStyles = StyleSheet.create({
     alignItems: 'center',
   },
   badgeText: {
-    fontSize: 11,
+    fontSize: variables.countBadgeFontSize,
     fontWeight: '700',
     textAlign: 'center',
   },

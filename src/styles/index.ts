@@ -16,6 +16,7 @@ import CONST from '@src/CONST';
 import type {CalendarColors} from '@components/SessionsCalendar/types';
 import {defaultTheme} from './theme';
 import type {ThemeColors} from './theme/types';
+import colors, {shadows} from './theme/colors';
 import borders from './utils/borders';
 import cursor from './utils/cursor';
 import display from './utils/display';
@@ -79,10 +80,6 @@ type StaticStyles = Record<string, StyleObject>;
 type DynamicStyles = Record<string, StyleFunction>;
 type Styles = Record<string, StyleObject | StyleFunction>;
 
-// The hairline rim of the round floating button: the ink on its yellow, at
-// 14%, so it keeps an edge where what's behind it is pale or amber.
-const FLOATING_ACTION_BUTTON_RIM = 'inset 0 0 0 1px rgba(31, 35, 41, 0.14)';
-
 // The bar of drinks under a session's number (docs/session-feed.md, 8.5)
 const SESSION_SCALE_HEIGHT = 6;
 const SESSION_SCALE_GAP = 2;
@@ -128,9 +125,9 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     paletteBandChip: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
+      width: variables.touchTargetSize,
+      height: variables.touchTargetSize,
+      borderRadius: variables.touchTargetSize / 2,
     },
 
     paletteBandChipSelected: {
@@ -154,8 +151,8 @@ const staticStyles = (theme: ThemeColors) =>
     colorPickerThumb: {
       position: 'absolute',
       borderWidth: 3,
-      borderColor: '#FFFFFF',
-      shadowColor: '#000000',
+      borderColor: theme.white,
+      shadowColor: theme.shadow,
       shadowOpacity: 0.35,
       shadowRadius: 2,
       shadowOffset: {width: 0, height: 1},
@@ -546,7 +543,7 @@ const staticStyles = (theme: ThemeColors) =>
       bottom: 0,
       left: 0,
       right: 0,
-      backgroundColor: 'black',
+      backgroundColor: theme.black,
     },
 
     displayNameTooltipEllipsis: {
@@ -640,7 +637,7 @@ const staticStyles = (theme: ThemeColors) =>
     floatingActionButtonGlassOverlay: {
       backgroundColor: theme.buttonDefaultBG,
       borderRadius: variables.floatingActionButtonSize / 2,
-      boxShadow: FLOATING_ACTION_BUTTON_RIM,
+      boxShadow: shadows.floatingActionButtonRim,
     },
 
     // Opaque brand fill laid behind a glass FAB's content. `glassEffectStyle`
@@ -653,7 +650,7 @@ const staticStyles = (theme: ThemeColors) =>
     floatingActionButtonGlassTint: {
       backgroundColor: theme.appColor,
       borderRadius: variables.floatingActionButtonSize / 2,
-      boxShadow: FLOATING_ACTION_BUTTON_RIM,
+      boxShadow: shadows.floatingActionButtonRim,
     },
 
     // Fades in over the yellow while the button is held. It carries the rim
@@ -661,7 +658,7 @@ const staticStyles = (theme: ThemeColors) =>
     floatingActionButtonPressed: {
       backgroundColor: theme.successPressed,
       borderRadius: variables.floatingActionButtonSize / 2,
-      boxShadow: FLOATING_ACTION_BUTTON_RIM,
+      boxShadow: shadows.floatingActionButtonRim,
     },
 
     // The red dot that says a session is live, on the rim at the top right. It
@@ -794,7 +791,7 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     headerEnvBadgeText: {
-      fontSize: 7,
+      fontSize: variables.headerEnvBadgeFontSize,
       fontWeight: FontUtils.fontWeight.bold,
       lineHeight: undefined,
     },
@@ -1000,7 +997,7 @@ const staticStyles = (theme: ThemeColors) =>
       height: 44 + 10,
       paddingTop: 10,
       paddingLeft: 12,
-      paddingRight: 44,
+      paddingRight: variables.touchTargetSize,
     },
 
     // With nothing between the two rows, the number comes a little closer.
@@ -1012,8 +1009,8 @@ const staticStyles = (theme: ThemeColors) =>
       position: 'absolute',
       top: 10,
       right: 0,
-      width: 44,
-      height: 44,
+      width: variables.touchTargetSize,
+      height: variables.touchTargetSize,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -1109,7 +1106,7 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     sessionFeedBackToTop: {
-      height: 44,
+      height: variables.touchTargetSize,
       marginTop: 8,
       paddingHorizontal: 16,
       justifyContent: 'center',
@@ -1177,7 +1174,7 @@ const staticStyles = (theme: ThemeColors) =>
       paddingBottom: 60,
       borderRadius: 24,
       backgroundColor: theme.appBG,
-      boxShadow: '0 8px 32px rgba(0, 0, 0, 0.12)',
+      boxShadow: shadows.feedIntroPreview,
       transform: [{scale: 0.6}],
       transformOrigin: 'top center',
     },
@@ -1312,7 +1309,7 @@ const staticStyles = (theme: ThemeColors) =>
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       color: theme.heading,
       fontSize: variables.fontSizeHero,
-      lineHeight: 44,
+      lineHeight: variables.sessionJoinCodeLineHeight,
       letterSpacing: 6,
       textAlign: 'center',
     },
@@ -1426,8 +1423,8 @@ const staticStyles = (theme: ThemeColors) =>
     drinkWheelRowName: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       flexShrink: 1,
-      fontSize: 21,
-      lineHeight: 26,
+      fontSize: variables.drinkWheelRowNameFontSize,
+      lineHeight: variables.drinkWheelRowNameLineHeight,
       color: theme.text,
     },
 
@@ -1466,7 +1463,7 @@ const staticStyles = (theme: ThemeColors) =>
     microCapsLabel: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       fontSize: variables.fontSizeSmall,
-      lineHeight: 14,
+      lineHeight: variables.microCapsLabelLineHeight,
       letterSpacing: 0.8,
       textTransform: 'uppercase',
       color: theme.textSupporting,
@@ -1489,7 +1486,7 @@ const staticStyles = (theme: ThemeColors) =>
 
     servingStepperButton: {
       width: 46,
-      height: 44,
+      height: variables.touchTargetSize,
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: 12,
@@ -1524,7 +1521,7 @@ const staticStyles = (theme: ThemeColors) =>
     captureSheetLabel: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       fontSize: variables.fontSizeSmall,
-      lineHeight: 14,
+      lineHeight: variables.microCapsLabelLineHeight,
       letterSpacing: 0.8,
       textTransform: 'uppercase',
       color: theme.textSupporting,
@@ -1560,7 +1557,7 @@ const staticStyles = (theme: ThemeColors) =>
     captureChipText: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       fontSize: variables.fontSizeLabel,
-      lineHeight: 16,
+      lineHeight: variables.captureChipTextLineHeight,
       textAlign: 'center',
       color: theme.text,
     },
@@ -1573,7 +1570,7 @@ const staticStyles = (theme: ThemeColors) =>
     captureChipDetail: {
       ...FontUtils.fontFamily.platform.EXP_NEUE,
       fontSize: variables.fontSizeSmall,
-      lineHeight: 14,
+      lineHeight: variables.captureChipDetailLineHeight,
       textAlign: 'center',
       color: theme.textSupporting,
       fontVariant: ['tabular-nums'],
@@ -1671,7 +1668,7 @@ const staticStyles = (theme: ThemeColors) =>
     sessionDrinkRowDetail: {
       ...FontUtils.fontFamily.platform.EXP_NEUE,
       fontSize: variables.fontSizeLabel,
-      lineHeight: 17,
+      lineHeight: variables.sessionDrinkRowDetailLineHeight,
       color: theme.textSupporting,
       fontVariant: ['tabular-nums'],
     },
@@ -1743,7 +1740,7 @@ const staticStyles = (theme: ThemeColors) =>
       top: 0,
       right: 3,
       bottom: 0,
-      width: 44,
+      width: variables.touchTargetSize,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -1771,7 +1768,7 @@ const staticStyles = (theme: ThemeColors) =>
       paddingRight: 6,
       borderRadius: 14,
       backgroundColor: theme.text,
-      boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+      boxShadow: shadows.toast,
     },
 
     sessionToastText: {
@@ -1782,7 +1779,7 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     sessionToastAction: {
-      minHeight: 44,
+      minHeight: variables.touchTargetSize,
       justifyContent: 'center',
       paddingHorizontal: 10,
     },
@@ -1830,12 +1827,12 @@ const staticStyles = (theme: ThemeColors) =>
       alignItems: 'center',
       width: '100%',
       maxWidth: 440,
-      minHeight: 44,
+      minHeight: variables.touchTargetSize,
       paddingLeft: 16,
       paddingRight: 6,
       borderRadius: 14,
       backgroundColor: theme.text,
-      boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+      boxShadow: shadows.toast,
     },
 
     numericSlider: {
@@ -1949,17 +1946,17 @@ const staticStyles = (theme: ThemeColors) =>
       ...spacing.pr3,
       ...spacing.pb4,
       paddingLeft: 13,
-      fontSize: 13,
+      fontSize: variables.sectionTitleFontSize,
       ...FontUtils.fontFamily.platform.EXP_NEUE,
-      lineHeight: 16,
+      lineHeight: variables.sectionTitleLineHeight,
       color: theme.textSupporting,
     },
 
     sectionTitleSimple: {
       ...FontUtils.fontFamily.platform.EXP_NEUE,
       color: theme.textSupporting,
-      fontSize: 13,
-      lineHeight: 16,
+      fontSize: variables.sectionTitleFontSize,
+      lineHeight: variables.sectionTitleLineHeight,
     },
 
     sectionMenuItem: {
@@ -2332,26 +2329,26 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     signInProviderButtonLabel: {
-      fontSize: 17,
+      fontSize: variables.signInProviderButtonFontSize,
       fontWeight: '600',
     },
 
     appleSignInButton: {
-      backgroundColor: '#000000',
+      backgroundColor: theme.black,
     },
 
     appleSignInButtonLabel: {
-      color: '#FFFFFF',
+      color: theme.white,
     },
 
     googleSignInButton: {
-      backgroundColor: '#FFFFFF',
+      backgroundColor: theme.white,
       borderWidth: 1,
-      borderColor: '#DADCE0',
+      borderColor: colors.googleButtonBorder,
     },
 
     googleSignInButtonLabel: {
-      color: '#1F1F1F',
+      color: colors.googleButtonText,
     },
 
     changeSignUpScreenLinkContainer: {
@@ -2494,7 +2491,7 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     lh16: {
-      lineHeight: 16,
+      lineHeight: variables.fixedLineHeight16,
     },
 
     mutedTextLabel: {
@@ -3030,6 +3027,12 @@ const staticStyles = (theme: ThemeColors) =>
       paddingHorizontal: 20,
       paddingVertical: 8,
     },
+
+    // Covers the screen and closes a modal when pressed. Without a colour of its
+    // own it would let the touch through to what's under it.
+    transparentOverlay: {
+      backgroundColor: colors.nearlyTransparent,
+    },
   }) satisfies StaticStyles;
 
 const dynamicStyles = (theme: ThemeColors) =>
@@ -3056,7 +3059,7 @@ const dynamicStyles = (theme: ThemeColors) =>
         ...FontUtils.fontFamily.platform.EXP_NEUE,
         fontSize: variables.fontSizeSmall,
         textAlign: 'center',
-        lineHeight: 14,
+        lineHeight: variables.bottomTabBarLabelLineHeight,
         height: 16,
         ...spacing.mt1Half,
         color: isSelected ? theme.text : theme.textSupporting,
@@ -3270,7 +3273,7 @@ const plainStyles = (theme: ThemeColors) =>
       borderWidth: 1,
       borderColor: theme.border,
       opacity: 0.9,
-      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)',
+      boxShadow: shadows.devMenuButton,
     },
 
     floatingActionButton: {
@@ -3280,10 +3283,9 @@ const plainStyles = (theme: ThemeColors) =>
       borderRadius: variables.floatingActionButtonSize / 2,
       alignItems: 'center',
       justifyContent: 'center',
-      // The rim, then a tight shadow under a soft one. A `boxShadow` string is
-      // the established pattern here (see boxShadowNone) and renders on iOS,
-      // Android, and web under RN 0.81.
-      boxShadow: `${FLOATING_ACTION_BUTTON_RIM}, 0 1px 3px rgba(0, 0, 0, 0.2), 0 6px 16px rgba(0, 0, 0, 0.24)`,
+      // A `boxShadow` string is the established pattern here (see
+      // boxShadowNone) and renders on iOS, Android, and web under RN 0.81.
+      boxShadow: shadows.floatingActionButton,
     },
 
     noSelect: {
@@ -3296,14 +3298,14 @@ const plainStyles = (theme: ThemeColors) =>
       alignItems: 'center',
       flexShrink: 1,
       gap: 8,
-      height: 44,
+      height: variables.touchTargetSize,
       paddingLeft: 8,
       paddingRight: 14,
       borderWidth: 1,
-      borderRadius: 22,
+      borderRadius: variables.touchTargetSize / 2,
       borderColor: theme.border,
       backgroundColor: theme.appBG,
-      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.16)',
+      boxShadow: shadows.sessionFeedNewButton,
     },
 
     textInputDesktop: addOutlineWidth(theme, {}, 0),

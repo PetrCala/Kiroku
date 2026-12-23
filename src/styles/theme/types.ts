@@ -73,6 +73,12 @@ type ThemeColors = {
   skeletonBase: Color;
   skeletonHighlight: Color;
   white: Color;
+  black: Color;
+  iconMenuBack: Color;
+  /** Behind the picture at the top of a confirmation. */
+  confirmImageBG: Color;
+  /** The weekly trend line, darker than the bars under it. */
+  chartTrendLine: Color;
 
   // Whatever lies on a photo. The same in both themes, because the photo
   // doesn't change with them. Text and icons on one are `white`.

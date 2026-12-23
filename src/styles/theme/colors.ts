@@ -21,6 +21,14 @@ const colors = {
   redHover: '#DB2A2A',
   transparent: 'transparent',
 
+  gray: '#808080',
+  // Too faint to see. On a view it's enough to catch a touch.
+  nearlyTransparent: 'rgba(0, 0, 0, 0.005)',
+
+  // Google's sign-in button, as their guidelines want it
+  googleButtonBorder: '#DADCE0',
+  googleButtonText: '#1F1F1F',
+
   // Dark Mode Theme Colors
   productDark100: '#0D1117', // appBG
   productDark150: '#11161D', // soft card (between appBG and card)
@@ -159,5 +167,22 @@ const sessionPaletteColors = {
   },
 };
 
-export {sessionPaletteColors};
+// The hairline rim of the round floating button: the ink on its yellow, at
+// 14%, so it keeps an edge where what's behind it is pale or amber.
+const FLOATING_ACTION_BUTTON_RIM = 'inset 0 0 0 1px rgba(31, 35, 41, 0.14)';
+
+/** Values for `boxShadow`, the same in both themes. */
+const shadows = {
+  // The rim, then a tight shadow under a soft one.
+  floatingActionButton: `${FLOATING_ACTION_BUTTON_RIM}, 0 1px 3px rgba(0, 0, 0, 0.2), 0 6px 16px rgba(0, 0, 0, 0.24)`,
+  floatingActionButtonRim: FLOATING_ACTION_BUTTON_RIM,
+  devMenuButton: '0 2px 8px rgba(0, 0, 0, 0.2)',
+  feedIntroPreview: '0 8px 32px rgba(0, 0, 0, 0.12)',
+  modal: '0px 0px 5px 5px rgba(0, 0, 0, 0.1)',
+  popoverMenu: '0px 4px 12px 0px rgba(0, 0, 0, 0.06)',
+  sessionFeedNewButton: '0 4px 12px rgba(0, 0, 0, 0.16)',
+  toast: '0 8px 24px rgba(0, 0, 0, 0.45)',
+} satisfies Record<string, string>;
+
+export {sessionPaletteColors, shadows};
 export default colors;

@@ -7,6 +7,7 @@ import {ChartSkeleton} from '@components/Charts/ChartSkeleton';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import type {ChartDatum} from '@libs/Statistics';
+import variables from '@styles/variables';
 
 // Lazy so the hero sparkline's chart stack (Sparkline → BaseChart →
 // victory-native + @shopify/react-native-skia, ~2 s to evaluate on Hermes) is
@@ -165,7 +166,11 @@ function KpiCard({
         <Text
           style={[
             styles.textHeadline,
-            {color: accentColor, fontSize: 24, lineHeight: 28},
+            {
+              color: accentColor,
+              fontSize: variables.kpiValueFontSize,
+              lineHeight: variables.kpiValueLineHeight,
+            },
           ]}
           numberOfLines={1}>
           {value}

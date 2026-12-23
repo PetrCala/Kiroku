@@ -10,6 +10,7 @@ import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@navigation/Navigation';
 import type {MonthlyStats} from '@libs/Statistics/overview';
+import variables from '@styles/variables';
 import ROUTES from '@src/ROUTES';
 
 type Polarity = 'lower-is-supportive' | 'higher-is-supportive';
@@ -91,7 +92,11 @@ function MetricColumn({
         <Text
           style={[
             styles.textHeadline,
-            {color: accentColor, fontSize: 24, lineHeight: 28},
+            {
+              color: accentColor,
+              fontSize: variables.kpiValueFontSize,
+              lineHeight: variables.kpiValueLineHeight,
+            },
           ]}
           numberOfLines={1}>
           {value}

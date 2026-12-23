@@ -14,6 +14,7 @@ import FocusTrapForModal from '@components/FocusTrap/FocusTrapForModal';
 import KeyboardAvoidingView from '@components/KeyboardAvoidingView';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
+import useTheme from '@hooks/useTheme';
 import blurActiveElement from '@libs/Accessibility/blurActiveElement';
 import getPlatform from '@libs/getPlatform';
 import variables from '@styles/variables';
@@ -33,7 +34,7 @@ function ReanimatedModal({
   coverScreen = true,
   children,
   hasBackdrop = true,
-  backdropColor = 'black',
+  backdropColor: backdropColorProp,
   backdropOpacity = variables.overlayOpacity,
   customBackdrop = null,
   isVisible = false,
@@ -61,7 +62,9 @@ function ReanimatedModal({
   const backHandlerListener = useRef<NativeEventSubscription | null>(null);
   const handleRef = useRef<number | undefined>(undefined);
 
+  const theme = useTheme();
   const styles = useThemeStyles();
+  const backdropColor = backdropColorProp ?? theme.black;
 
   const onBackButtonPressHandler = useCallback(() => {
     if (shouldIgnoreBackHandlerDuringTransition && isTransitioning) {

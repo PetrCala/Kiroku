@@ -4,6 +4,7 @@ import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import {runOnJS} from 'react-native-reanimated';
 import Svg, {Defs, LinearGradient, Rect, Stop} from 'react-native-svg';
 import useStyleUtils from '@hooks/useStyleUtils';
+import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {hsvToHex} from '@libs/Color';
 
@@ -41,6 +42,7 @@ function SaturationValuePanel({
   onChange,
   size = DEFAULT_SIZE,
 }: SaturationValuePanelProps) {
+  const theme = useTheme();
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
   const gradientId = useId().replace(/:/g, '');
@@ -86,8 +88,8 @@ function SaturationValuePanel({
               y1="0%"
               x2="100%"
               y2="0%">
-              <Stop offset="0%" stopColor="#FFFFFF" stopOpacity={1} />
-              <Stop offset="100%" stopColor="#FFFFFF" stopOpacity={0} />
+              <Stop offset="0%" stopColor={theme.white} stopOpacity={1} />
+              <Stop offset="100%" stopColor={theme.white} stopOpacity={0} />
             </LinearGradient>
             <LinearGradient
               id={valGradientId}
@@ -95,8 +97,8 @@ function SaturationValuePanel({
               y1="0%"
               x2="0%"
               y2="100%">
-              <Stop offset="0%" stopColor="#000000" stopOpacity={0} />
-              <Stop offset="100%" stopColor="#000000" stopOpacity={1} />
+              <Stop offset="0%" stopColor={theme.black} stopOpacity={0} />
+              <Stop offset="100%" stopColor={theme.black} stopOpacity={1} />
             </LinearGradient>
           </Defs>
           <Rect
