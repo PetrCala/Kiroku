@@ -24,6 +24,12 @@ jest.mock('@hooks/useCurrentUserData', () => ({
   __esModule: true,
   default: () => mockMe,
 }));
+// Friends nearby have their own tests, in unit/Nearby.
+jest.mock('@hooks/useNearbyMatches', () => ({
+  __esModule: true,
+  default: () => [],
+  useWaitingNearbyMatches: () => [],
+}));
 jest.mock('@hooks/useSharedSessionsEnabled', () => ({
   __esModule: true,
   default: () => mockIsSharedOn,
