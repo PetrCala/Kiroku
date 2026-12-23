@@ -140,10 +140,7 @@ function AboutScreen() {
   );
 
   return (
-    <ScreenWrapper
-      shouldEnablePickerAvoiding={false}
-      shouldShowOfflineIndicatorInWideScreen
-      testID={AboutScreen.displayName}>
+    <ScreenWrapper testID={AboutScreen.displayName}>
       <HeaderWithBackButton
         title={translate('settingsScreen.about')}
         shouldShowBackButton={shouldUseNarrowLayout}

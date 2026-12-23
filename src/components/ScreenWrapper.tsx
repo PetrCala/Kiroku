@@ -11,7 +11,6 @@ import React, {
 } from 'react';
 import type {DimensionValue, StyleProp, ViewStyle} from 'react-native';
 import {Keyboard, PanResponder, View} from 'react-native';
-// import PickerAvoidingView from 'react-native-picker-select';
 import type {EdgeInsets} from 'react-native-safe-area-context';
 import useEnvironment from '@hooks/useEnvironment';
 import useInitialDimensions from '@hooks/useInitialWindowDimensions';
@@ -28,7 +27,6 @@ import type {
 import toggleTestToolsModal from '@userActions/TestTool';
 import CONST from '@src/CONST';
 // import CustomDevMenu from './CustomDevMenu';
-import HeaderGap from './HeaderGap';
 import KeyboardAvoidingView from './KeyboardAvoidingView';
 import OfflineIndicator from './OfflineIndicator';
 import SafeAreaConsumer from './SafeAreaConsumer';
@@ -55,9 +53,6 @@ type ScreenWrapperProps = {
   /** Additional styles to add */
   style?: StyleProp<ViewStyle>;
 
-  /** Additional styles for header gap */
-  headerGapStyles?: StyleProp<ViewStyle>;
-
   /** Whether to include padding bottom */
   includeSafeAreaPaddingBottom?: boolean;
 
@@ -75,10 +70,6 @@ type ScreenWrapperProps = {
 
   /** Whether KeyboardAvoidingView should be enabled. Use false for screens where this functionality is not necessary */
   shouldEnableKeyboardAvoidingView?: boolean;
-
-  /** Whether picker modal avoiding should be enabled. Should be enabled when there's a picker at the bottom of a
-   *  scrollable form, gives a subtly better UX if disabled on non-scrollable screens with a submit button */
-  shouldEnablePickerAvoiding?: boolean;
 
   /** Whether to dismiss keyboard before leaving a screen */
   shouldDismissKeyboardBeforeClose?: boolean;
@@ -107,9 +98,6 @@ type ScreenWrapperProps = {
   navigation?:
     | StackNavigationProp<RootStackParamList>
     | StackNavigationProp<AuthScreensParamList>;
-
-  /** Whether to show offline indicator on wide screens */
-  shouldShowOfflineIndicatorInWideScreen?: boolean;
 };
 
 const ScreenWrapperStatusContext = createContext({
@@ -124,8 +112,6 @@ function ScreenWrapper(
     keyboardAvoidingViewBehavior = 'padding',
     includeSafeAreaPaddingBottom = true,
     shouldEnableKeyboardAvoidingView = true,
-    shouldEnablePickerAvoiding = true, // eslint-disable-line @typescript-eslint/no-unused-vars
-    headerGapStyles,
     children,
     shouldShowOfflineIndicator = true,
     style,
@@ -134,7 +120,6 @@ function ScreenWrapper(
     testID,
     navigation: navigationProp,
     shouldAvoidScrollOnVirtualViewport = true,
-    shouldShowOfflineIndicatorInWideScreen = false, // eslint-disable-line @typescript-eslint/no-unused-vars
     shouldUseCachedViewportHeight = false,
   }: ScreenWrapperProps,
   ref: ForwardedRef<View>,
@@ -308,14 +293,6 @@ function ScreenWrapper(
                 ]}
                 behavior={keyboardAvoidingViewBehavior}
                 enabled={shouldEnableKeyboardAvoidingView}>
-                {/* <PickerAvoidingView
-                  style={
-                    isAvoidingViewportScroll
-                      ? [styles.h100, {marginTop: 1}]
-                      : styles.flex1
-                  }
-                  enabled={shouldEnablePickerAvoiding}> */}
-                <HeaderGap styles={headerGapStyles} />
                 {isDevelopment && <TestToolsModal />}
                 {isDevelopment && <CustomDevMenu />}
                 <ScreenWrapperStatusContext.Provider value={contextValue}>
@@ -331,7 +308,6 @@ function ScreenWrapper(
                   }
                   {shouldShowOfflineIndicator && <OfflineIndicator />}
                 </ScreenWrapperStatusContext.Provider>
-                {/* </PickerAvoidingView> */}
               </KeyboardAvoidingView>
             </View>
           </View>

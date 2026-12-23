@@ -120,8 +120,7 @@ function AccountScreen({route}: AccountScreenProps) {
   return (
     <ScreenWrapper
       testID={AccountScreen.displayName}
-      includeSafeAreaPaddingBottom={false}
-      shouldShowOfflineIndicatorInWideScreen>
+      includeSafeAreaPaddingBottom={false}>
       <HeaderWithBackButton
         title={translate('accountScreen.title')}
         onBackButtonPress={Navigation.goBack}
