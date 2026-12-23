@@ -207,6 +207,12 @@ const ONYXKEYS = {
   SESSION_FEED_SEEN: 'sessionFeedSeen',
 
   /**
+   * The user's groups and the invites waiting for them (`GET /v1/groups`). A
+   * group that isn't in here isn't shown, whatever `COLLECTION.GROUP` holds.
+   */
+  GROUP_LIST: 'groupList',
+
+  /**
    * The user's notification list as far as it was loaded last, and when the
    * server last heard it was opened (docs/notifications.md, 4). Replaced by app
    * open and by the first page, merged into by the rest.
@@ -348,6 +354,16 @@ const ONYXKEYS = {
      */
     SHARED_SESSION: 'sharedSessions_',
     /**
+     * One group with its people, keyed by group id. The three group prefixes
+     * are the ones kiroku-api writes, so its updates land here untouched. All
+     * three are removed once `GROUP_LIST` no longer has the group.
+     */
+    GROUP: 'groups_',
+    /** The sessions of the members who are friends, as `SESSION_FEED` */
+    GROUP_FEED: 'groupFeed_',
+    /** The comparison of a group, this month and last */
+    GROUP_MONTHS: 'groupMonths_',
+    /**
      * The updates of answered writes that wait for the request queue to drain,
      * one batch per key. Kept only until they are applied
      * (`QueuedOnyxUpdates`).
@@ -377,6 +393,8 @@ const ONYXKEYS = {
     REPORT_BUG_FORM_DRAFT: 'reportBugFormDraft',
     FEEDBACK_FORM: 'feedbackForm',
     FEEDBACK_FORM_DRAFT: 'feedbackFormDraft',
+    GROUP_NAME_FORM: 'groupNameForm',
+    GROUP_NAME_FORM_DRAFT: 'groupNameFormDraft',
     SESSION_NAME_FORM: 'sessionNameForm',
     SESSION_NAME_FORM_DRAFT: 'sessionNameFormDraft',
     SESSION_NOTE_FORM: 'sessionNoteForm',
@@ -399,6 +417,7 @@ type OnyxFormValuesMapping = {
   [ONYXKEYS.FORMS.PASSWORD_FORM]: FormTypes.PasswordForm;
   [ONYXKEYS.FORMS.REPORT_BUG_FORM]: FormTypes.ReportBugForm;
   [ONYXKEYS.FORMS.FEEDBACK_FORM]: FormTypes.FeedbackForm;
+  [ONYXKEYS.FORMS.GROUP_NAME_FORM]: FormTypes.GroupNameForm;
   [ONYXKEYS.FORMS.SESSION_NAME_FORM]: FormTypes.SessionNameForm;
   [ONYXKEYS.FORMS.SESSION_NOTE_FORM]: FormTypes.SessionNoteForm;
   [ONYXKEYS.FORMS.SESSION_CAPTION_FORM]: FormTypes.SessionCaptionForm;
@@ -413,6 +432,9 @@ type OnyxCollectionValuesMapping = {
   [ONYXKEYS.COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID]: number;
   [ONYXKEYS.COLLECTION.SESSION_LOCATIONS]: OnyxTypes.SessionLocations;
   [ONYXKEYS.COLLECTION.SHARED_SESSION]: OnyxTypes.SharedSession;
+  [ONYXKEYS.COLLECTION.GROUP]: OnyxTypes.Group;
+  [ONYXKEYS.COLLECTION.GROUP_FEED]: OnyxTypes.SessionFeedData;
+  [ONYXKEYS.COLLECTION.GROUP_MONTHS]: OnyxTypes.GroupMonths;
   [ONYXKEYS.COLLECTION.QUEUED_ONYX_UPDATES]: OnyxUpdate[];
 };
 
@@ -453,6 +475,7 @@ type OnyxValuesMapping = {
   [ONYXKEYS.SESSIONS_STORED_UPDATE_RANGES]: Record<string, number>;
   [ONYXKEYS.SESSION_FEED]: OnyxTypes.SessionFeedData;
   [ONYXKEYS.SESSION_FEED_SEEN]: OnyxTypes.SessionFeedSeen;
+  [ONYXKEYS.GROUP_LIST]: OnyxTypes.GroupList;
   [ONYXKEYS.NOTIFICATIONS]: OnyxTypes.NotificationsData;
   [ONYXKEYS.NOTIFICATIONS_SEEN_AT]: OnyxTypes.NotificationsSeenAt;
   [ONYXKEYS.APP_LOADING_TEXT]: string;

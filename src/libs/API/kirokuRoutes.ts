@@ -55,6 +55,23 @@ function sessionsFromQuery(
   return {};
 }
 
+/** A path under one group: `/v1/groups/:id` and whatever follows it. */
+function toGroupPath(suffix = '') {
+  return (data: Record<string, unknown>): string =>
+    `/v1/groups/${encodeURIComponent(String(data.groupID))}${suffix}`;
+}
+
+/** A feed's page: how many sessions, and the cursor it was handed. */
+function feedPageQuery(
+  data: Record<string, unknown>,
+): Record<string, string | number> {
+  const query: Record<string, string | number> = {limit: Number(data.limit)};
+  if (typeof data.before === 'string') {
+    query.before = data.before;
+  }
+  return query;
+}
+
 const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
   [WRITE_COMMANDS.OPEN_APP]: {
     method: 'get',
@@ -124,15 +141,7 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
   [READ_COMMANDS.OPEN_SESSION_FEED]: {
     method: 'get',
     path: '/v1/feed',
-    toQuery: data => {
-      const query: Record<string, string | number> = {
-        limit: Number(data.limit),
-      };
-      if (typeof data.before === 'string') {
-        query.before = data.before;
-      }
-      return query;
-    },
+    toQuery: feedPageQuery,
   },
   // One session of a friend (or the caller's own) for its session page, when
   // neither the feed nor the calendar has it. The session comes back as a
@@ -349,6 +358,145 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
     path: '/v1/shared-sessions/:sessionId/invite/respond',
     toPath: data =>
       `/v1/shared-sessions/${encodeURIComponent(String(data.sessionId))}/invite/respond`,
+  },
+  // Groups (docs/groups.md, 8.3), kiroku-api `/v1/groups`. One 404 for
+  // everything the caller may not know about.
+  //
+  // The user's groups and invites: replaces `groupList`. Only a build with
+  // groups on calls it, which is how the server knows whom to notify.
+  [READ_COMMANDS.OPEN_GROUP_LIST]: {
+    method: 'get',
+    path: '/v1/groups',
+  },
+  // One group with its people: replaces `groups_<id>`.
+  [READ_COMMANDS.OPEN_GROUP]: {
+    method: 'get',
+    path: '/v1/groups/:id',
+    toPath: toGroupPath(),
+  },
+  // The comparison, for a member who takes part in it: replaces
+  // `groupMonths_<id>`. A 409 `not_sharing` for one who doesn't.
+  [READ_COMMANDS.OPEN_GROUP_MONTHS]: {
+    method: 'get',
+    path: '/v1/groups/:id/month',
+    toPath: toGroupPath('/month'),
+  },
+  // Like `GET /v1/feed`, over the members who are the caller's friends, into
+  // `groupFeed_<id>`.
+  [READ_COMMANDS.OPEN_GROUP_FEED]: {
+    method: 'get',
+    path: '/v1/groups/:id/feed',
+    toPath: toGroupPath('/feed'),
+    toQuery: feedPageQuery,
+  },
+  // Making, joining and accepting answer with the group, the changed list and
+  // the `groupId` sidecar.
+  [SIDE_EFFECT_REQUEST_COMMANDS.CREATE_GROUP]: {
+    method: 'post',
+    path: '/v1/groups',
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.UPDATE_GROUP]: {
+    method: 'post',
+    path: '/v1/groups/:id/update',
+    toPath: toGroupPath('/update'),
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.DELETE_GROUP]: {
+    method: 'post',
+    path: '/v1/groups/:id/delete',
+    toPath: toGroupPath('/delete'),
+  },
+  // The link's code (`groupCode` sidecar), made on first use.
+  [SIDE_EFFECT_REQUEST_COMMANDS.GET_GROUP_CODE]: {
+    method: 'get',
+    path: '/v1/groups/:id/code',
+    toPath: toGroupPath('/code'),
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.RESET_GROUP_CODE]: {
+    method: 'post',
+    path: '/v1/groups/:id/code/reset',
+    toPath: toGroupPath('/code/reset'),
+  },
+  // Invite friends (`groupInvites` sidecar, one outcome per person named).
+  [SIDE_EFFECT_REQUEST_COMMANDS.INVITE_TO_GROUP]: {
+    method: 'post',
+    path: '/v1/groups/:id/invites',
+    toPath: toGroupPath('/invites'),
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.WITHDRAW_GROUP_INVITE]: {
+    method: 'post',
+    path: '/v1/groups/:id/invites/withdraw',
+    toPath: toGroupPath('/invites/withdraw'),
+  },
+  // What the invited person sees before answering (`groupPreview` sidecar).
+  [SIDE_EFFECT_REQUEST_COMMANDS.GET_GROUP_INVITE_PREVIEW]: {
+    method: 'get',
+    path: '/v1/groups/:id/invite',
+    toPath: toGroupPath('/invite'),
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.RESPOND_GROUP_INVITE]: {
+    method: 'post',
+    path: '/v1/groups/:id/invites/respond',
+    toPath: toGroupPath('/invites/respond'),
+  },
+  // The name and the picture behind a link, for anybody. Runs without a token,
+  // like a session's join preview.
+  [SIDE_EFFECT_REQUEST_COMMANDS.GET_GROUP_CODE_PREVIEW]: {
+    method: 'get',
+    path: '/v1/groups/code/:code',
+    toPath: data => `/v1/groups/code/${encodeURIComponent(String(data.code))}`,
+    requiresAuth: false,
+  },
+  // The same for somebody signed in, with how many are in it and which of them
+  // are their friends.
+  [SIDE_EFFECT_REQUEST_COMMANDS.GET_GROUP_JOIN_PREVIEW]: {
+    method: 'get',
+    path: '/v1/groups/code/:code/preview',
+    toPath: data =>
+      `/v1/groups/code/${encodeURIComponent(String(data.code))}/preview`,
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.JOIN_GROUP]: {
+    method: 'post',
+    path: '/v1/groups/join',
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.LEAVE_GROUP]: {
+    method: 'post',
+    path: '/v1/groups/:id/leave',
+    toPath: toGroupPath('/leave'),
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.REMOVE_GROUP_MEMBER]: {
+    method: 'post',
+    path: '/v1/groups/:id/members/remove',
+    toPath: toGroupPath('/members/remove'),
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.SET_GROUP_ROLE]: {
+    method: 'post',
+    path: '/v1/groups/:id/members/role',
+    toPath: toGroupPath('/members/role'),
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.SET_GROUP_COMPARE]: {
+    method: 'post',
+    path: '/v1/groups/:id/compare',
+    toPath: toGroupPath('/compare'),
+  },
+  // Shows the caller's own live session on the group's page, and shares it if
+  // it wasn't shared yet.
+  [SIDE_EFFECT_REQUEST_COMMANDS.ADD_GROUP_SESSION]: {
+    method: 'post',
+    path: '/v1/groups/:id/sessions',
+    toPath: toGroupPath('/sessions'),
+  },
+  // The join code of a session on the group's page (`joinCode` sidecar), read
+  // when somebody taps Join.
+  [SIDE_EFFECT_REQUEST_COMMANDS.GET_GROUP_SESSION_CODE]: {
+    method: 'get',
+    path: '/v1/groups/:id/sessions/:sessionId/code',
+    toPath: data =>
+      `${toGroupPath('/sessions')(data)}/${encodeURIComponent(String(data.sessionID))}/code`,
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.REPORT_GROUP]: {
+    method: 'post',
+    path: '/v1/groups/:id/report',
+    toPath: toGroupPath('/report'),
   },
   [WRITE_COMMANDS.ACCEPT_FRIEND_REQUEST]: {
     method: 'post',

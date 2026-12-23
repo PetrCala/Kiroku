@@ -2,6 +2,7 @@ import type {OnyxUpdate} from 'react-native-onyx';
 import type InvitePreview from './InvitePreview';
 import type DrinkingSession from './DrinkingSession';
 import type {SessionPhotoId, SignedSessionPhoto} from './DrinkingSession';
+import type {GroupID, GroupPreview} from './Group';
 import type SharedSessionPreview from './SharedSessionPreview';
 import type {SessionInviteOutcome} from './SessionInvite';
 import type NicknameToId from './NicknameToId';
@@ -122,7 +123,11 @@ type Response = {
    */
   sessionId?: string;
 
-  /** The session's join code (`POST /v1/shared-sessions/:sessionId/join-code[/reset]`). */
+  /**
+   * A live session's join code: its host's
+   * (`POST /v1/shared-sessions/:sessionId/join-code[/reset]`), or that of a
+   * session on a group's page (`GET /v1/groups/:id/sessions/:sessionId/code`).
+   */
   joinCode?: string;
 
   /**
@@ -130,6 +135,28 @@ type Response = {
    * (`POST /v1/shared-sessions/:sessionId/invite`), keyed by user id.
    */
   invites?: Record<UserID, SessionInviteOutcome>;
+
+  /**
+   * The group a request landed in: one just made, joined by a link, or entered
+   * by accepting an invite (`/v1/groups`).
+   */
+  groupId?: GroupID;
+
+  /** A group's link code (`GET /v1/groups/:id/code`, `.../code/reset`). */
+  groupCode?: {
+    /** The code itself. The screen holds it, it's never stored */
+    code: string;
+  };
+
+  /** The group behind a link or an invite, before joining it. */
+  groupPreview?: GroupPreview;
+
+  /**
+   * What happened to each person invited to a group
+   * (`POST /v1/groups/:id/invites`), keyed by user id. The same answers as an
+   * invite to a session.
+   */
+  groupInvites?: Record<UserID, SessionInviteOutcome>;
 };
 
 export default Response;

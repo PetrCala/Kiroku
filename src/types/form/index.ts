@@ -4,6 +4,7 @@ export type {DisplayNameForm} from './DisplayNameForm';
 export type {EmailForm} from './EmailForm';
 export type {FeedbackForm} from './FeedbackForm';
 export type {ForgotPasswordForm} from './ForgotPasswordForm';
+export type {GroupNameForm} from './GroupNameForm';
 export type {PasswordForm} from './PasswordForm';
 export type {PickUsernameForm} from './PickUsernameForm';
 export type {ReportBugForm} from './ReportBugForm';

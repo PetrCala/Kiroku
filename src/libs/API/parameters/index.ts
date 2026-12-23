@@ -59,6 +59,20 @@ export type {default as JoinSharedSessionParams} from './JoinSharedSessionParams
 export type {default as SessionJoinCodeParams} from './SessionJoinCodeParams';
 export type {default as InviteToSharedSessionParams} from './InviteToSharedSessionParams';
 export type {default as RespondSharedSessionInviteParams} from './RespondSharedSessionInviteParams';
+export type {default as GroupIDParams} from './GroupIDParams';
+export type {default as GroupCodeParams} from './GroupCodeParams';
+export type {default as CreateGroupParams} from './CreateGroupParams';
+export type {default as UpdateGroupParams} from './UpdateGroupParams';
+export type {default as InviteToGroupParams} from './InviteToGroupParams';
+export type {default as GroupPersonParams} from './GroupPersonParams';
+export type {default as SetGroupRoleParams} from './SetGroupRoleParams';
+export type {default as RespondGroupInviteParams} from './RespondGroupInviteParams';
+export type {default as LeaveGroupParams} from './LeaveGroupParams';
+export type {default as SetGroupCompareParams} from './SetGroupCompareParams';
+export type {default as OpenGroupFeedParams} from './OpenGroupFeedParams';
+export type {default as AddGroupSessionParams} from './AddGroupSessionParams';
+export type {default as GroupSessionCodeParams} from './GroupSessionCodeParams';
+export type {default as ReportGroupParams} from './ReportGroupParams';
 export type {
   default as SessionOpParams,
   AddEntryOpPayload,

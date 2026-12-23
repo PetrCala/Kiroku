@@ -6,8 +6,8 @@ type PendingInviteKind = ValueOf<typeof CONST.FRIEND_INVITE.PENDING_KIND>;
 
 /**
  * A link opened while signed out, kept so its screen can reopen after sign-in
- * and onboarding: a friend invite ("Add friend") or a shared session's join
- * link (the Join screen). Cleared once it is resumed, when it expires, and on
+ * and onboarding: a friend invite ("Add friend"), a shared session's join
+ * link (the Join screen) or a group's. Cleared once it is resumed, when it expires, and on
  * sign-out. The key keeps its name from when only friend invites used it.
  */
 type PendingFriendInvite = {

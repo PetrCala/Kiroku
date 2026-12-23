@@ -133,6 +133,13 @@ const CONST = {
     // its number, and the list behind it. Off in every build, internal ones
     // included, until kiroku-api's notification routes are on production.
     NOTIFICATION_BELL: false,
+    // Groups, shown to people as "Crews" (docs/groups.md): the strip on the
+    // Friends tab, a group's page, the month comparison and the join link. Off
+    // in every build, internal ones included, until kiroku-api's group routes
+    // are on production. Read it through `useGroupsEnabled` or
+    // `isGroupsEnabled`. Whatever starts or joins a session from a group also
+    // needs shared sessions (`useGroupSessionsEnabled`).
+    GROUPS: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be
   // swapped at any moment belongs here, so never one that decides how data is
@@ -164,6 +171,9 @@ const CONST = {
       FRIEND_VIA_INVITE_LINK: 'friend_via_invite_link',
       SESSION_INVITE: 'session_invite',
       SESSION_AUTO_CLOSED: 'session_auto_closed',
+      GROUP_INVITE: 'group_invite',
+      GROUP_MEMBER_JOINED: 'group_member_joined',
+      GROUP_ROLE_CHANGED: 'group_role_changed',
       ANNOUNCEMENT: 'announcement',
     },
     PAGE_SIZE: 20,
@@ -341,13 +351,85 @@ const CONST = {
     PENDING_TTL_MS: 24 * 60 * 60 * 1000,
     /**
      * Which screen a link opened while signed out reopens after sign-in: a
-     * friend invite (`add/<code>`) or a shared session's join link
-     * (`s/<code>`). A stash without one is a friend invite.
+     * friend invite (`add/<code>`), a shared session's join link (`s/<code>`)
+     * or a group's (`g/<code>`). A stash without one is a friend invite.
      */
     PENDING_KIND: {
       FRIEND: 'friend',
       SESSION: 'session',
+      GROUP: 'group',
     },
+  },
+
+  // Groups, shown to people as "Crews" (docs/groups.md, section 8). Mirrors
+  // kiroku-api `lib/groups`.
+  GROUP: {
+    // Group links open the web app, or the native app through universal links
+    // and app links, like personal invite links. The code has the same shape as
+    // a friend invite's.
+    LINK_BASE_URL: 'https://app.kiroku.cz/g/',
+    // The same as a shared session's, so a whole group fits into one.
+    MAX_MEMBERS: 40,
+    MAX_GROUPS_PER_PERSON: 20,
+    // In code points, after trimming.
+    NAME_MAX_LENGTH: 30,
+    ROLE: {
+      OWNER: 'owner',
+      ADMIN: 'admin',
+      MEMBER: 'member',
+    },
+    // The kind of drink somebody logged most in a month. "Other" is never one.
+    USUAL: {
+      BEER: 'beer',
+      WINE: 'wine',
+      COCKTAIL: 'cocktail',
+      SHOT: 'shot',
+    },
+    // Why a request was refused with a 409, from the body's `reason`.
+    CONFLICT_REASON: {
+      FULL: 'full',
+      TOO_MANY_GROUPS: 'too_many_groups',
+      NOT_SHARING: 'not_sharing',
+      SESSION_NOT_LIVE: 'session_not_live',
+    },
+    // The pictures to choose from, in the order the picker shows them. The
+    // server stores the key only. Adding one is safe (an older app shows the
+    // name's first letter for it), renaming or removing one isn't.
+    ICONS: {
+      fox: '🦊',
+      bear: '🐻',
+      owl: '🦉',
+      cat: '🐱',
+      dog: '🐶',
+      octopus: '🐙',
+      pizza: '🍕',
+      burger: '🍔',
+      taco: '🌮',
+      avocado: '🥑',
+      football: '⚽',
+      basketball: '🏀',
+      bike: '🚲',
+      ski: '🎿',
+      guitar: '🎸',
+      headphones: '🎧',
+      microphone: '🎤',
+      sun: '☀️',
+      moon: '🌙',
+      lightning: '⚡',
+      snowflake: '❄️',
+      beer: '🍺',
+      wine: '🍷',
+      coffee: '☕',
+    },
+    // Never the picture a new group starts with.
+    DRINK_ICONS: ['beer', 'wine', 'coffee'],
+    // How often the app may read the list again (ms).
+    LIST_REFRESH_INTERVAL: 60 * 1000,
+    // How often a group's page reads its group while a session is on (ms).
+    SESSION_REFRESH_INTERVAL: 60 * 1000,
+    // How long a loaded month is good for (ms). As long as the server keeps
+    // the counts.
+    MONTHS_REFRESH_INTERVAL: 10 * 60 * 1000,
   },
 
   // Shared sessions (Sessions v2 W6a, RFC §7). Mirrors kiroku-api
