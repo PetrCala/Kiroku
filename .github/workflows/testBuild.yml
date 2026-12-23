@@ -270,8 +270,10 @@ jobs:
           # flaky "Unable to connect to simulator." retry rationale as iOS above.
           command: xcodebuild -downloadPlatform watchOS
 
-      # Restore only. seedIosCompileCache.yml saves it on the default branch.
+      # Restore only. seedIosCompileCache.yml saves it on the default branch. A branch from before
+      # this action existed builds without it, as in the Android job.
       - name: Set up the compile cache
+        if: hashFiles('.github/actions/composite/iosCompileCache/action.yml') != ''
         uses: ./.github/actions/composite/iosCompileCache
         with:
           flavor: adhoc
