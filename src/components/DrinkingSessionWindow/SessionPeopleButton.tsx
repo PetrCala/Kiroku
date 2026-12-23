@@ -23,6 +23,7 @@ import type {DrinkingSessionId, SharedSession} from '@src/types/onyx';
 
 /** How many faces the control shows before the count says the rest. */
 const MAX_FACES = 3;
+const FACE_OVERLAP = 8;
 
 type SessionPeopleButtonProps = {
   /** The live session the people are in, or are invited to */
@@ -106,12 +107,13 @@ function SessionPeopleButton({
           {faces.map(({userID}, index) => (
             <View
               key={userID}
-              style={[
-                index > 0 && styles.sessionPeopleAvatarOverlap,
-                // The host comes first and stays whole, crown and all: each
-                // face lies on top of the one after it.
-                StyleUtils.getZIndexStyle(MAX_FACES - index),
-              ]}
+              // The host comes first and stays whole, crown and all: each face
+              // lies on top of the one after it.
+              style={StyleUtils.getOverlappingItemStyle(
+                index,
+                MAX_FACES,
+                FACE_OVERLAP,
+              )}
               testID={`session-member-face-${userID}`}>
               <SessionMemberAvatar
                 photoUrl={sharedSession?.member_profiles?.[userID]?.photo_url}

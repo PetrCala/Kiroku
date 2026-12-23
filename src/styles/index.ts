@@ -1401,10 +1401,6 @@ const staticStyles = (theme: ThemeColors) =>
       borderColor: theme.cardBG,
     },
 
-    sessionPeopleAvatarOverlap: {
-      marginLeft: -8,
-    },
-
     // The crown a shared session's host wears, tilted on the top left of
     // their photo (`SessionMemberAvatar`).
     sessionHostCrown: {

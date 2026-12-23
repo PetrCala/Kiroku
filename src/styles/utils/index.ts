@@ -734,15 +734,6 @@ function getCircleStyle(size: number): ViewStyle {
 }
 
 /**
- * Returns a style with the specified place in the order of layers
- */
-function getZIndexStyle(zIndex: number): ViewStyle {
-  return {
-    zIndex,
-  };
-}
-
-/**
  * Returns a style for one of several elements in a row that overlap. The first
  * lies on top, and each of the others is tucked under the one before it.
  */
@@ -799,15 +790,6 @@ function getHeight(height: number): ViewStyle {
 function getMinimumHeight(minHeight: number): ViewStyle {
   return {
     minHeight,
-  };
-}
-
-/**
- * Get minimum width as style
- */
-function getMinimumWidth(minWidth: number): ViewStyle {
-  return {
-    minWidth,
   };
 }
 
@@ -992,7 +974,6 @@ const staticStyleUtils = {
   getTop,
   getBottom,
   getLeft,
-  getZIndexStyle,
   getAbsolutePositionStyle,
   getOverlappingItemStyle,
   getAspectRatioStyle,
@@ -1002,7 +983,6 @@ const staticStyleUtils = {
   getQrCodeSizeStyle,
   getHeight,
   getMinimumHeight,
-  getMinimumWidth,
   getMaximumHeight,
   getMaximumWidth,
   getHorizontalStackedAvatarBorderStyle,
