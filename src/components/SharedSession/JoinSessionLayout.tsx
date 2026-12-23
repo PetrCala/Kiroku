@@ -40,10 +40,10 @@ type JoinSessionLayoutProps = {
  * end in a choice (`VerifyEmailModal`): the actions at the bottom, and the
  * body in the middle of the room above them, so a short one doesn't leave a
  * gap over the buttons. With `isBodyAtTop` it starts at the same place whether
- * there are actions or not (joining a group). A body that doesn't fit (a small phone, large text)
- * scrolls, and the bottom bar's line shows over the actions then: what's
- * below the edge can be the choice about the user's own live session, and
- * without the line nothing would say there is more.
+ * there are actions or not (joining a group). A body that doesn't fit (a small
+ * phone, large text) scrolls, and the bottom bar's line shows over the actions
+ * then: what's below the edge can be the choice about the user's own live
+ * session, and without the line nothing would say there is more.
  */
 function JoinSessionLayout({
   testID,
