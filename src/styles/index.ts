@@ -1730,11 +1730,6 @@ const staticStyles = (theme: ThemeColors) =>
       borderRadius: variables.avatarSizeSubscript / 2,
     },
 
-    // The faces of a round overlap, so three of them take the room of two.
-    sessionRoundFaceOverlap: {
-      marginLeft: -6,
-    },
-
     // Who a round was for, in the drink's sheet: a small pill per person.
     roundPeople: {
       flexDirection: 'row',
@@ -1790,7 +1785,7 @@ const staticStyles = (theme: ThemeColors) =>
       marginTop: 8,
       marginHorizontal: 2,
       fontSize: variables.fontSizeLabel,
-      lineHeight: 18,
+      lineHeight: variables.sharedDrinkNoteLineHeight,
       color: theme.textSupporting,
     },
 

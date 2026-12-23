@@ -61,6 +61,7 @@ jest.mock('@hooks/useStyleUtils', () => ({
   __esModule: true,
   default: () => ({
     getMinimumHeight: (minHeight: number) => ({minHeight}),
+    getOverlappingItemStyle: () => ({}),
   }),
 }));
 
