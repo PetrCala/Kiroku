@@ -1,21 +1,11 @@
 import React, {useState} from 'react';
 import type {ReactNode} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import FixedFooter from '@components/FixedFooter';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import ScreenWrapper from '@components/ScreenWrapper';
 import ScrollView from '@components/ScrollView';
 import useThemeStyles from '@hooks/useThemeStyles';
-
-const localStyles = StyleSheet.create({
-  // One column for the body and the footer, so on a wide screen the buttons
-  // line up with the text they act on.
-  column: {
-    width: '100%',
-    maxWidth: 420,
-    alignItems: 'center',
-  },
-});
 
 type JoinSessionLayoutProps = {
   /** Test ID of the screen */
@@ -79,7 +69,10 @@ function JoinSessionLayout({
           !!footer && styles.justifyContentCenter,
           styles.p5,
         ]}>
-        <View style={localStyles.column}>{children}</View>
+        <View
+          style={[styles.w100, styles.alignItemsCenter, styles.narrowColumn]}>
+          {children}
+        </View>
       </ScrollView>
       {footer ? (
         <FixedFooter
@@ -88,7 +81,10 @@ function JoinSessionLayout({
             styles.alignItemsCenter,
             isBodyCut && styles.borderTop,
           ]}>
-          <View style={localStyles.column}>{footer}</View>
+          <View
+            style={[styles.w100, styles.alignItemsCenter, styles.narrowColumn]}>
+            {footer}
+          </View>
         </FixedFooter>
       ) : null}
     </ScreenWrapper>

@@ -1,5 +1,5 @@
 import React, {useEffect} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import Navigation from '@libs/Navigation/Navigation';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
@@ -24,18 +24,6 @@ import FriendListScreen from './FriendListScreen';
 /** Extends the 36px pill's touch target to 44pt vertically. */
 const ADD_FRIENDS_HIT_SLOP = {top: 4, bottom: 4, left: 4, right: 4};
 
-const localStyles = StyleSheet.create({
-  // Same brand pill as DayOverviewScreen's edit toggle, widened for a label.
-  addFriendsPill: {
-    height: 36,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-});
-
 /**
  * The one entry point for adding friends: a labeled brand pill in the header,
  * so it reads as a button. It opens the Add friends hub on
@@ -51,7 +39,7 @@ function AddFriendsButton() {
       accessibilityRole={CONST.ROLE.BUTTON}
       onPress={() => Navigation.navigate(ROUTES.SOCIAL_ADD_FRIENDS.getRoute())}
       hitSlop={ADD_FRIENDS_HIT_SLOP}
-      style={[localStyles.addFriendsPill, {backgroundColor: theme.appColor}]}>
+      style={styles.addFriendsButton}>
       <Icon
         src={KirokuIcons.AddUser}
         width={variables.iconSizeSmall}

@@ -1,6 +1,6 @@
 import type {StackScreenProps} from '@react-navigation/stack';
 import React, {useCallback, useEffect, useState} from 'react';
-import {Share, StyleSheet, View} from 'react-native';
+import {Share, View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import BottomActionBar from '@components/BottomActionBar';
 import Button from '@components/Button';
@@ -20,7 +20,6 @@ import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
 import useSharedSessionToLeave from '@hooks/useSharedSessionToLeave';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import Navigation from '@libs/Navigation/Navigation';
@@ -34,7 +33,6 @@ import {
 } from '@libs/SharedSessionUtils';
 import {copyToClipboard} from '@libs/StringUtilsKiroku';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
-import variables from '@styles/variables';
 import * as SharedSession from '@userActions/SharedSession';
 import {getJoinErrorKind, shareSession} from '@userActions/SharedSessionJoin';
 import type {JoinErrorKind} from '@userActions/SharedSessionJoin';
@@ -58,34 +56,6 @@ const QR_HORIZONTAL_INSET = 112;
 
 /** How long the share button reads "Link copied" after copying instead. */
 const COPIED_FEEDBACK_MS = 2000;
-
-const localStyles = StyleSheet.create({
-  content: {
-    maxWidth: 420,
-  },
-  card: {
-    width: '100%',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 20,
-    paddingBottom: 24,
-    borderWidth: 1,
-    borderRadius: variables.componentBorderRadiusCard,
-  },
-  qrPanel: {
-    marginTop: 16,
-  },
-  placeholder: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-  },
-  resetRow: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-  },
-});
 
 /**
  * Where a failed fetch leaves the screen, by what went wrong. A session that
@@ -127,7 +97,6 @@ function formatJoinCode(code: string): string {
 function SessionInviteScreen({route}: SessionInviteScreenProps) {
   const {sessionId} = route.params;
   const styles = useThemeStyles();
-  const theme = useTheme();
   const {translate} = useLocalize();
   const {windowWidth} = useWindowDimensions();
   const {isOffline} = useNetwork();
@@ -278,7 +247,14 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
     const sizeStyle = {width: qrSize, height: qrSize};
     if (errorMessageKey) {
       return (
-        <View style={[localStyles.qrPanel, localStyles.placeholder, sizeStyle]}>
+        <View
+          style={[
+            styles.mt4,
+            styles.justifyContentCenter,
+            styles.alignItemsCenter,
+            styles.ph3,
+            sizeStyle,
+          ]}>
           <Text
             style={[styles.textNormal, styles.textAlignCenter]}
             testID="session-invite-error">
@@ -289,7 +265,14 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
     }
     if (isOffline || fetchError === 'offline') {
       return (
-        <View style={[localStyles.qrPanel, localStyles.placeholder, sizeStyle]}>
+        <View
+          style={[
+            styles.mt4,
+            styles.justifyContentCenter,
+            styles.alignItemsCenter,
+            styles.ph3,
+            sizeStyle,
+          ]}>
           <Text
             style={[styles.textNormal, styles.textAlignCenter]}
             testID="session-invite-offline">
@@ -300,7 +283,14 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
     }
     if (leaveNotice) {
       return (
-        <View style={[localStyles.qrPanel, localStyles.placeholder, sizeStyle]}>
+        <View
+          style={[
+            styles.mt4,
+            styles.justifyContentCenter,
+            styles.alignItemsCenter,
+            styles.ph3,
+            sizeStyle,
+          ]}>
           <Text
             style={[styles.textNormal, styles.textAlignCenter]}
             testID="session-invite-leave">
@@ -319,7 +309,14 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
     }
     if (fetchError) {
       return (
-        <View style={[localStyles.qrPanel, localStyles.placeholder, sizeStyle]}>
+        <View
+          style={[
+            styles.mt4,
+            styles.justifyContentCenter,
+            styles.alignItemsCenter,
+            styles.ph3,
+            sizeStyle,
+          ]}>
           <Text
             style={[styles.textNormal, styles.textAlignCenter]}
             testID="session-invite-error">
@@ -343,7 +340,13 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
     }
     return (
       <View
-        style={[localStyles.qrPanel, localStyles.placeholder, sizeStyle]}
+        style={[
+          styles.mt4,
+          styles.justifyContentCenter,
+          styles.alignItemsCenter,
+          styles.ph3,
+          sizeStyle,
+        ]}
         testID="session-invite-loading">
         <FlexibleLoadingIndicator />
       </View>
@@ -365,12 +368,8 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
           styles.p5,
         ]}>
         <View
-          style={[styles.w100, styles.alignItemsCenter, localStyles.content]}>
-          <View
-            style={[
-              localStyles.card,
-              {backgroundColor: theme.cardBG, borderColor: theme.border},
-            ]}>
+          style={[styles.w100, styles.alignItemsCenter, styles.narrowColumn]}>
+          <View style={styles.sessionInviteCard}>
             {!!session && (
               <Text
                 style={[styles.textHeadlineH2, styles.textAlignCenter]}
@@ -394,7 +393,7 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
                 accessibilityLabel={translate(
                   'sharedSessionLive.inviteScreen.qrCodeLabel',
                 )}
-                style={localStyles.qrPanel}
+                style={styles.mt4}
                 testID="session-invite-qr"
               />
             ) : (
@@ -432,7 +431,7 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
               onPress={() => setIsResetConfirmVisible(true)}
               disabled={isOffline || isResetting}
               style={[
-                localStyles.resetRow,
+                styles.sessionInviteResetRow,
                 styles.mt3,
                 (isOffline || isResetting) && styles.buttonOpacityDisabled,
               ]}

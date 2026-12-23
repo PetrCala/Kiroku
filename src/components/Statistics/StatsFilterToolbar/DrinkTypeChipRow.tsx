@@ -1,10 +1,10 @@
 import React, {useCallback} from 'react';
-import {StyleSheet} from 'react-native';
 import PressableWithFeedback from '@components/Pressable/PressableWithFeedback';
 import ScrollView from '@components/ScrollView';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
+import useThemeStyles from '@hooks/useThemeStyles';
 import {DRINK_KEY_LABEL, DRINK_KEY_ORDER} from '@libs/Statistics/drinkKeyMeta';
 import variables from '@styles/variables';
 import type {DrinkKey} from '@src/types/onyx/Drinks';
@@ -13,22 +13,6 @@ const DRINK_LABELS = DRINK_KEY_ORDER.map(key => ({
   key,
   labelKey: DRINK_KEY_LABEL[key],
 }));
-
-const styles = StyleSheet.create({
-  content: {
-    flexDirection: 'row',
-    columnGap: 6,
-    paddingVertical: 2,
-  },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
 
 type Props = {
   value: ReadonlySet<DrinkKey>;
@@ -42,6 +26,7 @@ type ChipProps = {
 };
 
 function Chip({label, selected, onPress}: ChipProps) {
+  const styles = useThemeStyles();
   const {appColor, border, text, textReversed} = useTheme();
   return (
     <PressableWithFeedback
@@ -50,7 +35,7 @@ function Chip({label, selected, onPress}: ChipProps) {
       accessibilityState={{selected}}
       onPress={onPress}
       style={[
-        styles.chip,
+        styles.filterPill,
         {
           backgroundColor: selected ? appColor : 'transparent',
           borderColor: selected ? appColor : border,
@@ -66,6 +51,7 @@ function Chip({label, selected, onPress}: ChipProps) {
 }
 
 function DrinkTypeChipRow({value, onChange}: Props) {
+  const styles = useThemeStyles();
   const {translate} = useLocalize();
   const isAllSelected = value.size === 0;
 
@@ -93,7 +79,7 @@ function DrinkTypeChipRow({value, onChange}: Props) {
       // chip scroll fully isolated.
       bounces={false}
       overScrollMode="never"
-      contentContainerStyle={styles.content}
+      contentContainerStyle={styles.drinkTypeChipRow}
       accessibilityLabel={translate(
         'statistics.filters.a11y.drinkTypeChipRow',
       )}>

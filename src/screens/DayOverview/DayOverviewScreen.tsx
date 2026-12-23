@@ -38,17 +38,6 @@ type DayOverviewScreenProps = StackScreenProps<
   typeof SCREENS.DAY_OVERVIEW.ROOT
 >;
 
-const internalStyles = StyleSheet.create({
-  // Mounted-but-invisible until the list applies its initial scroll, so the
-  // user never sees a jump to the focused day.
-  hidden: {opacity: 0},
-  fab: {
-    position: 'absolute',
-    right: 20,
-    bottom: 20,
-  },
-});
-
 function noop() {}
 
 function DayOverviewScreen({route}: DayOverviewScreenProps) {
@@ -160,7 +149,10 @@ function DayOverviewScreen({route}: DayOverviewScreenProps) {
       />
       <View style={styles.flex1}>
         {isReady && didScreenTransitionEnd && (
-          <View style={[styles.flex1, !isScrollReady && internalStyles.hidden]}>
+          <View
+            // Mounted-but-invisible until the list applies its initial scroll, so the
+            // user never sees a jump to the focused day.
+            style={[styles.flex1, !isScrollReady && styles.opacity0]}>
             <SessionsCalendar
               userID={userID}
               visibleDate={placeholderVisibleDate}
@@ -198,7 +190,7 @@ function DayOverviewScreen({route}: DayOverviewScreenProps) {
             )}
             accessibilityRole={CONST.ROLE.BUTTON}
             onPress={() => setIsDatePickerVisible(true)}
-            style={[styles.floatingActionButton, internalStyles.fab]}>
+            style={[styles.floatingActionButton, styles.dayOverviewAddButton]}>
             <Icon
               src={KirokuIcons.Plus}
               fill={theme.textOnBrand}

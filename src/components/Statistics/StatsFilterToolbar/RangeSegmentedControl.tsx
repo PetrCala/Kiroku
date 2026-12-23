@@ -1,9 +1,10 @@
 import React, {useCallback} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import PressableWithFeedback from '@components/Pressable/PressableWithFeedback';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
+import useThemeStyles from '@hooks/useThemeStyles';
 import type {RangePreset} from '@components/StatsContextProvider/types';
 import variables from '@styles/variables';
 import type {TranslationPaths} from '@src/languages/types';
@@ -20,30 +21,13 @@ const PRESETS: ReadonlyArray<{
   {value: 'Custom', labelKey: 'statistics.filters.range.custom'},
 ];
 
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    columnGap: 6,
-    rowGap: 6,
-  },
-  pill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 44,
-  },
-});
-
 type Props = {
   value: RangePreset;
   onChange: (next: RangePreset) => void;
 };
 
 function RangeSegmentedControl({value, onChange}: Props) {
+  const styles = useThemeStyles();
   const {translate} = useLocalize();
   const {appColor, border, text, textReversed} = useTheme();
 
@@ -58,7 +42,8 @@ function RangeSegmentedControl({value, onChange}: Props) {
           accessibilityState={{selected: isSelected}}
           onPress={() => onChange(preset)}
           style={[
-            styles.pill,
+            styles.filterPill,
+            styles.rangeSegmentedControlPill,
             {
               backgroundColor: isSelected ? appColor : 'transparent',
               borderColor: isSelected ? appColor : border,
@@ -72,7 +57,17 @@ function RangeSegmentedControl({value, onChange}: Props) {
         </PressableWithFeedback>
       );
     },
-    [value, onChange, appColor, border, text, textReversed, translate],
+    [
+      value,
+      onChange,
+      appColor,
+      border,
+      styles.filterPill,
+      styles.rangeSegmentedControlPill,
+      text,
+      textReversed,
+      translate,
+    ],
   );
 
   return (
@@ -81,7 +76,7 @@ function RangeSegmentedControl({value, onChange}: Props) {
         'statistics.filters.a11y.rangeSegmentedControl',
       )}
       accessibilityRole="tablist"
-      style={styles.row}>
+      style={styles.rangeSegmentedControl}>
       {PRESETS.map(({value: preset, labelKey}) => renderPill(preset, labelKey))}
     </View>
   );

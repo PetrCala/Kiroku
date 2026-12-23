@@ -7,7 +7,7 @@ import React, {
   useState,
 } from 'react';
 import type {NativeEventSubscription} from 'react-native';
-import {AppState, Platform, StyleSheet, View} from 'react-native';
+import {AppState, Platform, View} from 'react-native';
 import Onyx, {useOnyx} from 'react-native-onyx';
 import {useFirebase} from '@context/global/FirebaseContext';
 import SplashScreenStateContext from '@context/global/SplashScreenStateContext';
@@ -39,20 +39,8 @@ import DevMenuButton from './components/DevMenuButton';
 import useNativeAppearanceSync from './hooks/useNativeAppearanceSync';
 import useCurrentUserData from './hooks/useCurrentUserData';
 import useBootGate from './hooks/useBootGate';
-import colors from './styles/theme/colors';
+import useThemeStyles from './hooks/useThemeStyles';
 import CONST from './CONST';
-
-// Painted on top of NavigationRoot but below SplashScreenHider (zIndex 20)
-// while the splash is up, so any one-frame mount lag in SplashScreenHider's
-// tree can never expose React Navigation's white appBG. Plain View only
-// — every JS-rendered child has its own first-paint lag, so the guard
-// contributes the color, not the logo. The native loadingView covers the
-// logo until SplashScreenHider catches up.
-const splashGuardStyle = {
-  ...StyleSheet.absoluteFillObject,
-  backgroundColor: colors.yellowStrong,
-  zIndex: 19,
-};
 
 Onyx.registerLogger(({level, message}) => {
   if (level === 'alert') {
@@ -64,6 +52,7 @@ Onyx.registerLogger(({level, message}) => {
 });
 
 function Kiroku() {
+  const styles = useThemeStyles();
   const {auth} = useFirebase();
   const appStateChangeListener = useRef<NativeEventSubscription | null>(null);
   const {splashScreenState} = useContext(SplashScreenStateContext);
@@ -328,7 +317,7 @@ function Kiroku() {
       */}
       {splashScreenState !== CONST.BOOT_SPLASH_STATE.HIDDEN &&
         !shouldHideSplash && (
-          <View pointerEvents="none" style={splashGuardStyle} />
+          <View pointerEvents="none" style={styles.splashGuard} />
         )}
       {/*
         The gate (`useBootGate`) decides when the splash may go, deadlines

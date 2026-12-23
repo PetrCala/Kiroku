@@ -17,8 +17,8 @@ import type {SharedValue} from 'react-native-reanimated';
 import {scheduleOnRN} from 'react-native-worklets';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
+import useThemeStyles from '@hooks/useThemeStyles';
 import getPlatform from '@libs/getPlatform';
-import colors from '@styles/theme/colors';
 import CONST from '@src/CONST';
 import type {SessionPhotoViewerPhoto} from './types';
 import {
@@ -58,46 +58,6 @@ const DISMISS_FADE_DISTANCE = 400;
 /** The bar and the number are gone once the photo is this far down. */
 const CHROME_FADE_DISTANCE = 120;
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    overflow: 'hidden',
-  },
-  // Black in both themes, as a photo doesn't change with the theme.
-  background: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: colors.black,
-  },
-  // Above the photo, which may be zoomed or pulled over them.
-  chrome: {
-    zIndex: 1,
-  },
-  stage: {
-    flex: 1,
-  },
-  strip: {
-    flexDirection: 'row',
-    height: '100%',
-  },
-  // The stage takes every touch. A photo that took them would start the
-  // browser's own image drag, which cancels the gesture.
-  page: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    pointerEvents: 'none',
-  },
-  loading: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-  },
-  failed: {
-    color: colors.white,
-    textAlign: 'center',
-  },
-});
-
 type ZoomState = {
   scale: SharedValue<number>;
   offsetX: SharedValue<number>;
@@ -128,6 +88,7 @@ function ViewerPage({
   zoom,
   onLoadError,
 }: ViewerPageProps) {
+  const styles = useThemeStyles();
   const theme = useTheme();
   const {translate} = useLocalize();
   const [isLoaded, setIsLoaded] = useState(false);
@@ -156,15 +117,22 @@ function ViewerPage({
 
   return (
     <View
-      style={[styles.page, {width: stageSize.width, height: stageSize.height}]}>
+      // The stage takes every touch. A photo that took them would start the
+      // browser's own image drag, which cancels the gesture.
+      style={[
+        styles.justifyContentCenter,
+        styles.alignItemsCenter,
+        styles.pointerEventsNone,
+        {width: stageSize.width, height: stageSize.height},
+      ]}>
       {isNear ? (
         <Animated.View
           style={[{width: fitted.width, height: fitted.height}, photoStyle]}>
           {!isLoaded && (
-            <View style={styles.loading}>
+            <View style={styles.sessionPhotoViewerLoading}>
               {hasFailed ? (
                 <Text
-                  style={styles.failed}
+                  style={styles.sessionPhotoViewerError}
                   testID="session-photo-viewer-failed">
                   {translate('sessionPhotos.error.load')}
                 </Text>
@@ -265,6 +233,7 @@ function SessionPhotoViewerStage({
   header,
   footer,
 }: SessionPhotoViewerStageProps) {
+  const styles = useThemeStyles();
   const {translate} = useLocalize();
   const photoCount = photos.length;
   const currentPhoto = photos.at(index);
@@ -720,16 +689,18 @@ function SessionPhotoViewerStage({
   const zoom: ZoomState = {scale, offsetX, offsetY, dismissY};
 
   return (
-    <Animated.View style={[styles.root, viewerStyle]}>
-      <Animated.View style={[styles.background, backgroundStyle]} />
+    <Animated.View style={[styles.flex1, styles.overflowHidden, viewerStyle]}>
       <Animated.View
-        style={[styles.chrome, chromeStyle]}
+        style={[styles.sessionPhotoViewerBackground, backgroundStyle]}
+      />
+      <Animated.View
+        style={[styles.sessionPhotoViewerChrome, chromeStyle]}
         pointerEvents="box-none">
         {header}
       </Animated.View>
       <GestureDetector gesture={gesture}>
         <View
-          style={styles.stage}
+          style={styles.flex1}
           onLayout={onStageLayout}
           accessible
           // A screen reader can't swipe the photos, so it adjusts them instead.
@@ -747,7 +718,8 @@ function SessionPhotoViewerStage({
           testID="session-photo-viewer-stage">
           <Animated.View
             style={[
-              styles.strip,
+              styles.flexRow,
+              styles.h100,
               {width: photoCount * stageSize.width},
               stripStyle,
             ]}>
@@ -770,7 +742,7 @@ function SessionPhotoViewerStage({
         </View>
       </GestureDetector>
       <Animated.View
-        style={[styles.chrome, chromeStyle]}
+        style={[styles.sessionPhotoViewerChrome, chromeStyle]}
         pointerEvents="box-none">
         {footer}
       </Animated.View>

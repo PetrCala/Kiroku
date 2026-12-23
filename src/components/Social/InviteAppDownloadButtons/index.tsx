@@ -1,6 +1,6 @@
 import React from 'react';
-import {Image, Linking, StyleSheet, View} from 'react-native';
-import type {ImageSourcePropType, ImageStyle} from 'react-native';
+import {Image, Linking, View} from 'react-native';
+import type {ImageSourcePropType} from 'react-native';
 import AppStoreBadge from '@assets/images/store-badges/app-store-badge.png';
 import GooglePlayBadge from '@assets/images/store-badges/google-play-badge.png';
 import Icon from '@components/Icon';
@@ -8,7 +8,6 @@ import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import getOperatingSystem from '@libs/getOperatingSystem';
 import getStoreBadgeLayout from '@libs/StoreBadgeUtils';
@@ -16,33 +15,12 @@ import type {StoreBadge} from '@libs/StoreBadgeUtils';
 import CONST from '@src/CONST';
 import type {TranslationPaths} from '@src/languages/types';
 
-/** Legible and above both stores' minimum badge size. */
-const BADGE_HEIGHT = 44;
-
 /** The app mark next to the "Get the Kiroku app" line. */
 const BRAND_MARK_SIZE = 32;
 
-const localStyles = StyleSheet.create({
-  divider: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  badgeRow: {
-    gap: 12,
-  },
-  // Aspect ratios of the bundled 450px badge renders.
-  appStoreBadge: {
-    height: BADGE_HEIGHT,
-    aspectRatio: 450 / 133,
-  },
-  googlePlayBadge: {
-    height: BADGE_HEIGHT,
-    aspectRatio: 450 / 132,
-  },
-});
-
 type BadgeConfig = {
   source: ImageSourcePropType;
-  style: ImageStyle;
+  styleName: 'inviteAppStoreBadge' | 'inviteGooglePlayBadge';
   url: string;
   label: TranslationPaths;
 };
@@ -52,13 +30,13 @@ type BadgeConfig = {
 const BADGES: Record<StoreBadge, BadgeConfig> = {
   appStore: {
     source: AppStoreBadge,
-    style: localStyles.appStoreBadge,
+    styleName: 'inviteAppStoreBadge',
     url: CONST.STORE_LINKS.IOS,
     label: 'addFriendScreen.appStoreBadge',
   },
   googlePlay: {
     source: GooglePlayBadge,
-    style: localStyles.googlePlayBadge,
+    styleName: 'inviteGooglePlayBadge',
     url: CONST.STORE_LINKS.ANDROID,
     label: 'addFriendScreen.googlePlayBadge',
   },
@@ -73,7 +51,6 @@ const BADGES: Record<StoreBadge, BadgeConfig> = {
  */
 function InviteAppDownloadButtons() {
   const styles = useThemeStyles();
-  const theme = useTheme();
   const {translate} = useLocalize();
   const {badges, hint} = getStoreBadgeLayout(getOperatingSystem());
 
@@ -84,8 +61,7 @@ function InviteAppDownloadButtons() {
         styles.alignItemsCenter,
         styles.mt8,
         styles.pt5,
-        localStyles.divider,
-        {borderTopColor: theme.border},
+        styles.inviteAppDivider,
       ]}>
       <View style={[styles.flexRow, styles.alignItemsCenter]}>
         <Icon
@@ -111,7 +87,7 @@ function InviteAppDownloadButtons() {
           styles.flexWrap,
           styles.justifyContentCenter,
           styles.mt4,
-          localStyles.badgeRow,
+          styles.gap3,
         ]}>
         {badges.map(badge => {
           const config = BADGES[badge];
@@ -125,7 +101,7 @@ function InviteAppDownloadButtons() {
               }}>
               <Image
                 source={config.source}
-                style={config.style}
+                style={styles[config.styleName]}
                 resizeMode="contain"
               />
             </PressableWithFeedback>

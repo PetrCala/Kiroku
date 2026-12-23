@@ -1,5 +1,6 @@
 import type {StyleProp, TextStyle} from 'react-native';
 import useCurrentTime from '@hooks/useCurrentTime';
+import useThemeStyles from '@hooks/useThemeStyles';
 import formatElapsedTime from '@libs/formatElapsedTime';
 import Text from './Text';
 
@@ -14,18 +15,16 @@ type ElapsedTimeProps = {
   testID?: string;
 };
 
-// Fixed-width digits, so the text doesn't jitter as the seconds change.
-const tabularNumbersStyle: TextStyle = {fontVariant: ['tabular-nums']};
-
 /**
  * A running `h:mm:ss` timer since `startTime`. It subscribes to the shared
  * clock itself, so each tick re-renders only this text, never its parent.
  */
 function ElapsedTime({startTime, style, testID}: ElapsedTimeProps) {
+  const styles = useThemeStyles();
   const now = useCurrentTime();
 
   return (
-    <Text style={[tabularNumbersStyle, style]} testID={testID}>
+    <Text style={[styles.elapsedTime, style]} testID={testID}>
       {formatElapsedTime(now - startTime)}
     </Text>
   );

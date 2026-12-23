@@ -1,4 +1,4 @@
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import {ChartCard} from '@components/Charts/ChartCard';
 import {ChartSkeleton} from '@components/Charts/ChartSkeleton';
 import ScrollView from '@components/ScrollView';
@@ -8,7 +8,6 @@ import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
-import variables from '@styles/variables';
 import type {TranslationPaths} from '@src/languages/types';
 
 const TAB_LABEL_KEYS: readonly TranslationPaths[] = [
@@ -21,30 +20,6 @@ const TAB_LABEL_KEYS: readonly TranslationPaths[] = [
 // Tile counts for Overview's three KPI groups: wins / load / risk. Matching
 // the real card counts lets the skeleton tiles wrap exactly like KpiCardGroup.
 const KPI_GROUP_COUNTS = [2, 3, 3] as const;
-
-const skeletonStyles = StyleSheet.create({
-  tabBar: {
-    flexDirection: 'row',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  tabItem: {
-    flex: 1,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  tabIndicator: {
-    height: 2,
-    width: '25%',
-  },
-  tabLabel: {
-    fontSize: variables.topTabBarLabelFontSize,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  sectionLabel: {
-    marginBottom: 4,
-  },
-});
 
 /**
  * Layout-faithful placeholder mirroring the Overview tab — the default
@@ -68,19 +43,14 @@ function StatisticsScreenSkeleton() {
 
   return (
     <View style={styles.flex1}>
-      <View
-        style={[
-          skeletonStyles.tabBar,
-          {
-            backgroundColor: theme.appBG,
-            borderBottomColor: theme.border,
-          },
-        ]}>
+      <View style={styles.statisticsSkeletonTabBar}>
         {TAB_LABEL_KEYS.map((labelKey, idx) => (
-          <View key={labelKey} style={skeletonStyles.tabItem}>
+          <View
+            key={labelKey}
+            style={[styles.flex1, styles.alignItemsCenter, styles.pv3]}>
             <Text
               style={[
-                skeletonStyles.tabLabel,
+                styles.topTabBarLabel,
                 {color: idx === 0 ? theme.text : theme.textSupporting},
               ]}>
               {translate(labelKey)}
@@ -88,9 +58,7 @@ function StatisticsScreenSkeleton() {
           </View>
         ))}
       </View>
-      <View
-        style={[skeletonStyles.tabIndicator, {backgroundColor: theme.success}]}
-      />
+      <View style={styles.statisticsSkeletonTabIndicator} />
 
       <StatsFilterToolbarSkeleton showDrinkTypeFilter={false} />
 
@@ -106,12 +74,7 @@ function StatisticsScreenSkeleton() {
             // eslint-disable-next-line react/no-array-index-key
             key={`kpi-group-${idx}`}
             style={styles.mb3}>
-            <Skeleton
-              width="30%"
-              height={10}
-              radius={2}
-              style={skeletonStyles.sectionLabel}
-            />
+            <Skeleton width="30%" height={10} radius={2} style={styles.mb1} />
             <ChartSkeleton variant="kpiRow" count={groupCount} />
           </View>
         ))}

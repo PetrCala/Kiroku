@@ -27,12 +27,6 @@ type SessionsCalendarScreenProps = StackScreenProps<
   typeof SCREENS.SESSIONS_CALENDAR.FULLSCREEN
 >;
 
-const internalStyles = StyleSheet.create({
-  // Render the calendar mounted but invisible so FlashList can lay out and
-  // apply the initial scroll. Switched to visible by `onInitialScrollReady`.
-  hidden: {opacity: 0},
-});
-
 /**
  * Full-screen, scrollable sessions calendar.
  *
@@ -115,10 +109,12 @@ function SessionsCalendarScreen({route}: SessionsCalendarScreenProps) {
       <View style={styles.flex1}>
         {didScreenTransitionEnd && !isLoading && preferences && (
           <View
+            // Render the calendar mounted but invisible so FlashList can lay out and
+            // apply the initial scroll. Switched to visible by `onInitialScrollReady`.
             style={[
               styles.flex1,
               styles.ph2,
-              !isScrollReady && internalStyles.hidden,
+              !isScrollReady && styles.opacity0,
             ]}>
             <SessionsCalendar
               userID={userID}

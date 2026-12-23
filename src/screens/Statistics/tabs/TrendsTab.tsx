@@ -1,5 +1,5 @@
 import React, {useMemo} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import {AfRateLine} from '@components/Charts/AfRateLine';
 import {ChartCard} from '@components/Charts/ChartCard';
 import {StackedArea} from '@components/Charts/StackedArea';
@@ -14,14 +14,6 @@ import {DRINK_KEY_ORDER} from '@libs/Statistics/drinkKeyMeta';
 import type {TranslationPaths} from '@src/languages/types';
 import {useStatsDrillDown} from '@src/screens/Statistics/drilldown/DrillDownContext';
 import DrinkTypeLegend from './breakdown/DrinkTypeLegend';
-
-const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    paddingHorizontal: 12,
-    paddingBottom: 24,
-  },
-});
 
 const CAPTION_KEYS: Record<string, TranslationPaths> = {
   trendingUp: 'statistics.tabs.trends.weeklyTrend.captions.trendingUp',
@@ -58,7 +50,7 @@ function TrendsTab() {
       <StatsFilterToolbar />
       <ScrollView
         style={themeStyles.flex1}
-        contentContainerStyle={styles.container}>
+        contentContainerStyle={themeStyles.trendsTab}>
         <ChartCard
           title={translate('statistics.tabs.trends.weeklyTrend.title')}
           footer={

@@ -1,33 +1,14 @@
 import React, {useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import Button from '@components/Button';
 import Modal from '@components/Modal';
 import Text from '@components/Text';
 import useTheme from '@hooks/useTheme';
+import useThemeStyles from '@hooks/useThemeStyles';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
 import Calendar from './Calendar';
 import type {DateSelectorModalProps} from './types';
-
-const localStyles = StyleSheet.create({
-  container: {
-    padding: 16,
-    rowGap: 12,
-    borderRadius: variables.componentBorderRadiusLarge,
-    borderWidth: 1,
-  },
-  title: {
-    fontWeight: '600',
-  },
-  actions: {
-    flexDirection: 'row',
-    columnGap: 8,
-    justifyContent: 'flex-end',
-  },
-  button: {
-    minWidth: 96,
-  },
-});
 
 type FrameProps = {
   title?: string;
@@ -48,38 +29,34 @@ function PickerFrame({
   onCancel,
   children,
 }: FrameProps) {
-  const {componentBG, textSupporting, border} = useTheme();
+  const styles = useThemeStyles();
+  const {textSupporting} = useTheme();
   return (
     // `collapsable={false}` forces this view to materialize as a real native
     // view so its background paints. Without it RN can flatten a
     // background-only view inside the animated modal container, which leaves
     // the surface see-through (only the card's shadow/border edge shows).
-    <View
-      collapsable={false}
-      style={[
-        localStyles.container,
-        {backgroundColor: componentBG, borderColor: border},
-      ]}>
+    <View collapsable={false} style={styles.dateSelector}>
       {title ? (
         <Text
           fontSize={variables.dateSelectorTitleFontSize}
-          style={localStyles.title}>
+          style={styles.dateSelectorTitle}>
           {title}
         </Text>
       ) : null}
       {description ? <Text color={textSupporting}>{description}</Text> : null}
       {children}
-      <View style={localStyles.actions}>
+      <View style={styles.dateSelectorActions}>
         <Button
           text={cancelText}
           onPress={onCancel}
-          style={localStyles.button}
+          style={styles.dateSelectorButton}
         />
         <Button
           success
           text={applyText}
           onPress={onApply}
-          style={localStyles.button}
+          style={styles.dateSelectorButton}
         />
       </View>
     </View>

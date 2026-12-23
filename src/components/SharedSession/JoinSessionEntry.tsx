@@ -1,5 +1,4 @@
 import React from 'react';
-import {StyleSheet} from 'react-native';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
@@ -12,18 +11,6 @@ import Navigation from '@libs/Navigation/Navigation';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
-
-const localStyles = StyleSheet.create({
-  line: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    marginTop: 8,
-    gap: 12,
-  },
-});
 
 /**
  * The way to type a shared session's code by hand, as a quiet line at the end
@@ -46,7 +33,7 @@ function JoinSessionEntry() {
       accessibilityRole={CONST.ROLE.BUTTON}
       onPress={() => Navigation.navigate(ROUTES.SHARED_SESSION_JOIN_CODE)}
       testID="friends-join-session"
-      style={[localStyles.line, styles.borderTop]}>
+      style={[styles.joinSessionEntry, styles.borderTop]}>
       <Icon
         src={KirokuIcons.Users}
         width={variables.iconSizeMedium}

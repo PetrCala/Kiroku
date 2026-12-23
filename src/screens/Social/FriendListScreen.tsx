@@ -1,4 +1,4 @@
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import Button from '@components/Button';
 import JoinSessionEntry from '@components/SharedSession/JoinSessionEntry';
@@ -27,20 +27,6 @@ import CONST from '@src/CONST';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ERRORS from '@src/ERRORS';
-
-const localStyles = StyleSheet.create({
-  // The open search field sits where the "Friends" heading was, with the
-  // field's own gap above it and the list's side padding.
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingRight: 8,
-  },
-  searchField: {
-    flex: 1,
-    marginTop: 8,
-  },
-});
 
 /**
  * The Friends tab's content: one scrolling list under the screen's header.
@@ -182,14 +168,17 @@ function FriendListScreen() {
         invitesByInviter={invitesByInviter}
         searchComponent={
           isSearchShown ? (
-            <View style={localStyles.searchRow}>
+            <View
+              // The open search field sits where the "Friends" heading was, with the
+              // field's own gap above it and the list's side padding.
+              style={[styles.flexRow, styles.alignItemsCenter, styles.pr2]}>
               <SearchWindow
                 windowText={translate('friendListScreen.searchYourFriendList')}
                 onSearch={localSearch}
                 onResetSearch={resetSearch}
                 searchOnTextChange
                 autoFocus
-                style={localStyles.searchField}
+                style={[styles.flex1, styles.mt2]}
               />
               <Button
                 text={translate('common.cancel')}
