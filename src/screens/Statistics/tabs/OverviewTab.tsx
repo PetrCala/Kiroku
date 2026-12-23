@@ -63,7 +63,7 @@ function OverviewTab() {
               style={[
                 styles.textHeadline,
                 styles.textAlignCenter,
-                {color: theme.successHover},
+                styles.overviewEmptyTitle,
               ]}>
               {translate('statistics.tabs.overview.empty.neverLogged.title')}
             </Text>
@@ -238,12 +238,7 @@ function OverviewTab() {
             polarity="lower-is-supportive"
             isLoading={isLoading}
             chart={
-              <View
-                style={{
-                  borderTopWidth: 1,
-                  borderTopColor: theme.border,
-                  paddingTop: 12,
-                }}>
+              <View style={[styles.overviewHeroChart, styles.pt3]}>
                 <PeriodBarList
                   points={subPeriods}
                   granularity={granularity}

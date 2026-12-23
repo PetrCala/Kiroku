@@ -2,6 +2,7 @@ import {View} from 'react-native';
 import Text from '@components/Text';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useStyleUtils from '@hooks/useStyleUtils';
 
 type BarListItem = {
   label: string;
@@ -21,7 +22,6 @@ type BarListProps = {
 };
 
 const ROW_HEIGHT = 22;
-const TRACK_HEIGHT = 8;
 const DEFAULT_LABEL_WIDTH = 36;
 
 function defaultFormat(value: number): string {
@@ -43,6 +43,7 @@ function BarList({
   isLoading,
 }: BarListProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const fill = barColor ?? theme.appColor;
 
@@ -50,7 +51,9 @@ function BarList({
     return (
       <View
         accessibilityLabel={accessibilityLabel}
-        style={{height: items.length ? items.length * ROW_HEIGHT : ROW_HEIGHT}}
+        style={StyleUtils.getHeight(
+          items.length ? items.length * ROW_HEIGHT : ROW_HEIGHT,
+        )}
       />
     );
   }
@@ -67,35 +70,27 @@ function BarList({
             style={[
               styles.flexRow,
               styles.alignItemsCenter,
-              {height: ROW_HEIGHT},
+              StyleUtils.getHeight(ROW_HEIGHT),
             ]}>
             <Text
-              style={[styles.textMicroSupporting, {width: labelWidth}]}
+              style={[
+                styles.textMicroSupporting,
+                StyleUtils.getWidthStyle(labelWidth),
+              ]}
               numberOfLines={1}>
               {item.label}
             </Text>
-            <View
-              style={[
-                styles.flex1,
-                styles.mh1,
-                {
-                  height: TRACK_HEIGHT,
-                  borderRadius: TRACK_HEIGHT / 2,
-                  backgroundColor: theme.border,
-                  overflow: 'hidden',
-                },
-              ]}>
+            <View style={[styles.flex1, styles.mh1, styles.barListTrack]}>
               <View
-                style={{
-                  width: `${widthPercent}%`,
-                  height: '100%',
-                  borderRadius: TRACK_HEIGHT / 2,
-                  backgroundColor: fill,
-                }}
+                style={[
+                  styles.barListFill,
+                  StyleUtils.getWidthStyle(`${widthPercent}%`),
+                  StyleUtils.getBackgroundColorStyle(fill),
+                ]}
               />
             </View>
             <Text
-              style={[styles.textMicro, styles.textStrong, {width: 34}]}
+              style={[styles.textMicro, styles.textStrong, styles.barListValue]}
               numberOfLines={1}>
               {formatValue(item.value)}
             </Text>

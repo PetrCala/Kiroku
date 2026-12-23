@@ -99,7 +99,7 @@ function TrendsTab() {
           title={translate('statistics.tabs.trends.drinkTypeStack.title')}
           footer={
             trendsLegendEntries.length > 0 || stack.comparisonTotal ? (
-              <View style={{rowGap: 8}}>
+              <View style={themeStyles.rowGap2}>
                 <DrinkTypeLegend
                   variant="trends"
                   entries={trendsLegendEntries}

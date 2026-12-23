@@ -2,6 +2,7 @@ import {View} from 'react-native';
 import {useChartTheme} from '@components/Charts/BaseChart';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
 
 type WeeklyTrendLegendProps = {
@@ -22,8 +23,13 @@ function WeeklyTrendLegend({
   showComparison,
 }: WeeklyTrendLegendProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const {translate} = useLocalize();
   const {barFill, trendStroke, comparisonStroke} = useChartTheme();
+  const dashStyle = [
+    styles.weeklyTrendLegendDash,
+    StyleUtils.getBackgroundColorStyle(comparisonStroke),
+  ];
 
   return (
     <View
@@ -31,16 +37,19 @@ function WeeklyTrendLegend({
         styles.flexRow,
         styles.flexWrap,
         styles.justifyContentCenter,
-        {columnGap: 14, rowGap: 6},
+        styles.chartLegend,
       ]}>
-      <View style={[styles.flexRow, styles.alignItemsCenter, {columnGap: 6}]}>
+      <View
+        style={[
+          styles.flexRow,
+          styles.alignItemsCenter,
+          styles.chartLegendItem,
+        ]}>
         <View
-          style={{
-            width: 12,
-            height: 10,
-            borderRadius: 2,
-            backgroundColor: barFill,
-          }}
+          style={[
+            styles.weeklyTrendLegendBar,
+            StyleUtils.getBackgroundColorStyle(barFill),
+          ]}
         />
         <Text style={[styles.textMicroSupporting]}>
           {translate('statistics.tabs.trends.weeklyTrend.legend.perWeek')}
@@ -48,14 +57,17 @@ function WeeklyTrendLegend({
       </View>
 
       {showTrend ? (
-        <View style={[styles.flexRow, styles.alignItemsCenter, {columnGap: 6}]}>
+        <View
+          style={[
+            styles.flexRow,
+            styles.alignItemsCenter,
+            styles.chartLegendItem,
+          ]}>
           <View
-            style={{
-              width: 16,
-              height: 2.5,
-              borderRadius: 2,
-              backgroundColor: trendStroke,
-            }}
+            style={[
+              styles.weeklyTrendLegendLine,
+              StyleUtils.getBackgroundColorStyle(trendStroke),
+            ]}
           />
           <Text style={[styles.textMicroSupporting]}>
             {translate('statistics.tabs.trends.weeklyTrend.legend.trend')}
@@ -64,18 +76,21 @@ function WeeklyTrendLegend({
       ) : null}
 
       {showComparison ? (
-        <View style={[styles.flexRow, styles.alignItemsCenter, {columnGap: 6}]}>
+        <View
+          style={[
+            styles.flexRow,
+            styles.alignItemsCenter,
+            styles.chartLegendItem,
+          ]}>
           <View
-            style={[styles.flexRow, styles.alignItemsCenter, {columnGap: 2}]}>
-            <View
-              style={{width: 4, height: 2, backgroundColor: comparisonStroke}}
-            />
-            <View
-              style={{width: 4, height: 2, backgroundColor: comparisonStroke}}
-            />
-            <View
-              style={{width: 4, height: 2, backgroundColor: comparisonStroke}}
-            />
+            style={[
+              styles.flexRow,
+              styles.alignItemsCenter,
+              styles.weeklyTrendLegendDashes,
+            ]}>
+            <View style={dashStyle} />
+            <View style={dashStyle} />
+            <View style={dashStyle} />
           </View>
           <Text style={[styles.textMicroSupporting]}>
             {translate('statistics.tabs.trends.comparison.legend')}

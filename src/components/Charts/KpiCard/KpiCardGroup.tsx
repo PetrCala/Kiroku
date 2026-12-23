@@ -1,6 +1,7 @@
 import type {ReactElement} from 'react';
 import {View} from 'react-native';
 import useResponsiveLayout from '@hooks/useResponsiveLayout';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
 import type {KpiCardProps} from './KpiCard';
 import KpiCard from './KpiCard';
@@ -20,21 +21,22 @@ type KpiCardGroupProps = {
  */
 function KpiCardGroup({cards, isLoading}: KpiCardGroupProps): ReactElement {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const {shouldUseNarrowLayout} = useResponsiveLayout();
   const columns = shouldUseNarrowLayout ? 2 : 3;
   const widthPercent = `${100 / columns}%` as const;
 
   return (
-    <View style={[styles.flexRow, styles.flexWrap, {marginHorizontal: -4}]}>
+    <View style={[styles.flexRow, styles.flexWrap, styles.mhn1]}>
       {cards.map((card, idx) => (
         <View
           // eslint-disable-next-line react/no-array-index-key
           key={`kpi-${idx}`}
-          style={{
-            width: widthPercent,
-            paddingHorizontal: 4,
-            paddingVertical: 4,
-          }}>
+          style={[
+            styles.ph1,
+            styles.pv1,
+            StyleUtils.getWidthStyle(widthPercent),
+          ]}>
           <KpiCard
             label={card.label}
             value={card.value}

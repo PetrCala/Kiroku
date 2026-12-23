@@ -1,5 +1,5 @@
 import {useMemo} from 'react';
-import {View} from 'react-native';
+import {StyleSheet, View} from 'react-native';
 import {DashPathEffect} from '@shopify/react-native-skia';
 import {Bar, BaseChart, Line, useChartFont} from '@components/Charts/BaseChart';
 import {
@@ -9,6 +9,8 @@ import {
 import buildDateTicks from '@components/Charts/BaseChart/dateTicks';
 import {PressableWithoutFeedback} from '@components/Pressable';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
+import useThemeStyles from '@hooks/useThemeStyles';
 
 type TrendLineProps = {
   /** ISO-week labels, one per data point. Drives the chart's x-axis order. */
@@ -62,6 +64,8 @@ function TrendLine({
   onWeekPress,
   isLoading,
 }: TrendLineProps) {
+  const StyleUtils = useStyleUtils();
+  const styles = useThemeStyles();
   const axisFont = useChartFont();
   const {preferredLocale} = useLocalize();
   const showEwma = !!ewma && ewma.length === weeks.length;
@@ -163,21 +167,14 @@ function TrendLine({
       {chart}
       <View
         pointerEvents="box-none"
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          flexDirection: 'row',
-        }}>
+        style={[StyleSheet.absoluteFill, styles.flexRow]}>
         {weeks.map(week => (
           <PressableWithoutFeedback
             key={week}
             accessibilityRole="button"
             accessibilityLabel={week}
             onPress={() => onWeekPress?.(week)}
-            style={{flex: 1, minWidth: MIN_TAP_TARGET}}
+            style={[styles.flex1, StyleUtils.getMinimumWidth(MIN_TAP_TARGET)]}
           />
         ))}
       </View>

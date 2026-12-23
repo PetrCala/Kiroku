@@ -1,7 +1,7 @@
 import {View} from 'react-native';
 import Text from '@components/Text';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useStyleUtils from '@hooks/useStyleUtils';
 
 type DistributionSegment = {
   label: string;
@@ -17,8 +17,6 @@ type DistributionBarProps = {
   isLoading?: boolean;
 };
 
-const BAR_HEIGHT = 12;
-
 /**
  * Thin segmented bar showing how a whole (e.g. a period's elapsed days) splits
  * across labeled, colored bands. Segment widths are proportional to value;
@@ -33,13 +31,13 @@ function DistributionBar({
   isLoading,
 }: DistributionBarProps) {
   const styles = useThemeStyles();
-  const theme = useTheme();
+  const StyleUtils = useStyleUtils();
 
   if (isLoading) {
     return (
       <View
         accessibilityLabel={accessibilityLabel}
-        style={{height: BAR_HEIGHT}}
+        style={styles.distributionBar}
       />
     );
   }
@@ -51,23 +49,18 @@ function DistributionBar({
       <View
         style={[
           styles.flexRow,
-          {
-            height: BAR_HEIGHT,
-            borderRadius: BAR_HEIGHT / 2,
-            backgroundColor: theme.border,
-            overflow: 'hidden',
-          },
+          styles.distributionBar,
+          styles.distributionBarTrack,
         ]}>
         {total > 0
           ? segments.map(segment =>
               segment.value > 0 ? (
                 <View
                   key={segment.label}
-                  style={{
-                    flexGrow: segment.value,
-                    flexBasis: 0,
-                    backgroundColor: segment.color,
-                  }}
+                  style={styles.distributionBarSegment(
+                    segment.value,
+                    segment.color,
+                  )}
                 />
               ) : null,
             )
@@ -80,13 +73,10 @@ function DistributionBar({
               key={segment.label}
               style={[styles.flexRow, styles.alignItemsCenter, styles.mr3]}>
               <View
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: 4,
-                  backgroundColor: segment.color,
-                  marginRight: 4,
-                }}
+                style={[
+                  styles.distributionBarLegendDot,
+                  StyleUtils.getBackgroundColorStyle(segment.color),
+                ]}
               />
               <Text style={styles.textMicroSupporting}>
                 {segment.label} {segment.value}

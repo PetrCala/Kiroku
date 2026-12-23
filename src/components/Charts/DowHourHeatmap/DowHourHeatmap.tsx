@@ -5,6 +5,7 @@ import {useChartTheme} from '@components/Charts/BaseChart';
 import {ChartSkeleton} from '@components/Charts/ChartSkeleton';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
 import DateUtils from '@libs/DateUtils';
 import Str from '@libs/common/str';
@@ -77,6 +78,7 @@ function DowHourHeatmap({
   const [width, setWidth] = useState(0);
   const theme = useChartTheme();
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const {preferredLocale} = useLocalize();
 
   const dayLabels = useMemo(() => {
@@ -133,7 +135,7 @@ function DowHourHeatmap({
     <View
       accessible
       accessibilityLabel={accessibilityLabel}
-      style={{width: '100%', height: totalHeight || 8}}
+      style={[styles.w100, StyleUtils.getHeight(totalHeight || 8)]}
       onLayout={e => setWidth(e.nativeEvent.layout.width)}>
       {cellSize > 0 ? (
         <>
@@ -142,25 +144,25 @@ function DowHourHeatmap({
             <View
               key={label}
               pointerEvents="none"
-              style={{
-                position: 'absolute',
-                left: 0,
-                top: dow * cellSize,
-                width: LABEL_GUTTER,
-                height: cellSize,
-                justifyContent: 'center',
-              }}>
+              style={[
+                styles.justifyContentCenter,
+                StyleUtils.getAbsolutePositionStyle(
+                  0,
+                  dow * cellSize,
+                  LABEL_GUTTER,
+                  cellSize,
+                ),
+              ]}>
               <Text style={[styles.textMicroSupporting]}>{label}</Text>
             </View>
           ))}
           <Canvas
-            style={{
-              width: gridWidth,
-              height: gridHeight,
-              position: 'absolute',
-              left: LABEL_GUTTER,
-              top: 0,
-            }}>
+            style={StyleUtils.getAbsolutePositionStyle(
+              LABEL_GUTTER,
+              0,
+              gridWidth,
+              gridHeight,
+            )}>
             {cells.map(cell => (
               <RoundedRect
                 key={`${cell.dow}-${cell.hour}`}
@@ -180,13 +182,12 @@ function DowHourHeatmap({
               accessible
               accessibilityRole="text"
               accessibilityLabel={`${dayLabels[cell.dow]} ${cell.hour}:00, ${Math.round(cell.value * 10) / 10} units`}
-              style={{
-                position: 'absolute',
-                left: LABEL_GUTTER + cell.hour * cellSize,
-                top: cell.dow * cellSize,
-                width: cellSize,
-                height: cellSize,
-              }}
+              style={StyleUtils.getAbsolutePositionStyle(
+                LABEL_GUTTER + cell.hour * cellSize,
+                cell.dow * cellSize,
+                cellSize,
+                cellSize,
+              )}
             />
           ))}
           {/* Hour ticks below the grid — 24h clock, every 3 hours. */}
@@ -194,13 +195,14 @@ function DowHourHeatmap({
             <View
               key={`tick-${hour}`}
               pointerEvents="none"
-              style={{
-                position: 'absolute',
-                left: LABEL_GUTTER + hour * cellSize - 12,
-                top: gridHeight + 2,
-                width: 24,
-                alignItems: 'center',
-              }}>
+              style={[
+                styles.alignItemsCenter,
+                StyleUtils.getAbsolutePositionStyle(
+                  LABEL_GUTTER + hour * cellSize - 12,
+                  gridHeight + 2,
+                  24,
+                ),
+              ]}>
               <Text style={[styles.textMicroSupporting]}>{hour}</Text>
             </View>
           ))}
@@ -210,13 +212,12 @@ function DowHourHeatmap({
               style={[
                 styles.alignItemsCenter,
                 styles.justifyContentCenter,
-                {
-                  position: 'absolute',
-                  left: LABEL_GUTTER,
-                  top: 0,
-                  width: gridWidth,
-                  height: gridHeight,
-                },
+                StyleUtils.getAbsolutePositionStyle(
+                  LABEL_GUTTER,
+                  0,
+                  gridWidth,
+                  gridHeight,
+                ),
               ]}>
               <Text style={[styles.textSupporting, styles.textAlignCenter]}>
                 {emptyLabel}

@@ -1,6 +1,7 @@
 import {View} from 'react-native';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {DRINK_KEY_COLORS, DRINK_KEY_LABEL} from '@libs/Statistics/drinkKeyMeta';
 import type {DrinkKey} from '@src/types/onyx/Drinks';
@@ -32,6 +33,7 @@ type DrinkTypeLegendProps = {
  */
 function DrinkTypeLegend({entries, variant}: DrinkTypeLegendProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const {translate} = useLocalize();
 
   if (entries.length === 0) {
@@ -46,7 +48,7 @@ function DrinkTypeLegend({entries, variant}: DrinkTypeLegendProps) {
         styles.flexRow,
         styles.flexWrap,
         styles.justifyContentCenter,
-        {columnGap: 14, rowGap: 6},
+        styles.chartLegend,
       ]}>
       {entries.map(({key, units, share}) => {
         const label =
@@ -60,14 +62,16 @@ function DrinkTypeLegend({entries, variant}: DrinkTypeLegendProps) {
         return (
           <View
             key={key}
-            style={[styles.flexRow, styles.alignItemsCenter, {columnGap: 6}]}>
+            style={[
+              styles.flexRow,
+              styles.alignItemsCenter,
+              styles.chartLegendItem,
+            ]}>
             <View
-              style={{
-                width: 10,
-                height: 10,
-                borderRadius: 5,
-                backgroundColor: DRINK_KEY_COLORS[key],
-              }}
+              style={[
+                styles.chartLegendDot,
+                StyleUtils.getBackgroundColorStyle(DRINK_KEY_COLORS[key]),
+              ]}
             />
             <Text style={[styles.textMicroSupporting]}>{label}</Text>
           </View>

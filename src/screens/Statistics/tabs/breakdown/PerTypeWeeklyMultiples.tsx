@@ -5,6 +5,7 @@ import {ChartSkeleton} from '@components/Charts/ChartSkeleton';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useResponsiveLayout from '@hooks/useResponsiveLayout';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {COMPOSITE_KEY_SEP} from '@libs/Statistics';
 import type {ChartDatum} from '@libs/Statistics';
@@ -102,6 +103,7 @@ function PerTypeWeeklyMultiples({
   isLoading,
 }: PerTypeWeeklyMultiplesProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const {translate} = useLocalize();
   const {shouldUseNarrowLayout} = useResponsiveLayout();
   const columns = shouldUseNarrowLayout ? 2 : 3;
@@ -134,16 +136,16 @@ function PerTypeWeeklyMultiples({
 
   if (isLoading) {
     return (
-      <View style={[styles.flexRow, styles.flexWrap, {marginHorizontal: -4}]}>
+      <View style={[styles.flexRow, styles.flexWrap, styles.mhn1]}>
         {Array.from({length: columns}, (_v, i) => (
           <View
             // eslint-disable-next-line react/no-array-index-key
             key={`tile-${i}`}
-            style={{
-              width: widthPercent,
-              paddingHorizontal: 4,
-              paddingVertical: 4,
-            }}>
+            style={[
+              styles.ph1,
+              styles.pv1,
+              StyleUtils.getWidthStyle(widthPercent),
+            ]}>
             <ChartSkeleton variant="card" height={120} />
           </View>
         ))}
@@ -175,7 +177,7 @@ function PerTypeWeeklyMultiples({
   }
 
   return (
-    <View style={[styles.flexRow, styles.flexWrap, {marginHorizontal: -4}]}>
+    <View style={[styles.flexRow, styles.flexWrap, styles.mhn1]}>
       {tiles.map(({key, data, total}) => {
         const cmpSeries = comparisonSeriesByKey?.get(key);
         const comparison = cmpSeries
@@ -187,11 +189,11 @@ function PerTypeWeeklyMultiples({
         return (
           <View
             key={key}
-            style={{
-              width: widthPercent,
-              paddingHorizontal: 4,
-              paddingVertical: 4,
-            }}>
+            style={[
+              styles.ph1,
+              styles.pv1,
+              StyleUtils.getWidthStyle(widthPercent),
+            ]}>
             <MiniLineChart
               title={translate(DRINK_KEY_LABEL[key])}
               caption={translate(

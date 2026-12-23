@@ -6,11 +6,11 @@ import {PressableWithFeedback} from '@components/Pressable';
 import Skeleton from '@components/Skeleton';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@navigation/Navigation';
 import type {MonthlyStats} from '@libs/Statistics/overview';
-import variables from '@styles/variables';
 import ROUTES from '@src/ROUTES';
 
 type Polarity = 'lower-is-supportive' | 'higher-is-supportive';
@@ -71,6 +71,7 @@ function MetricColumn({
   comparisonAvailable,
 }: MetricColumnProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const {translate} = useLocalize();
 
   // Blank, height-reserving line when there's nothing to compare (future or
@@ -92,11 +93,8 @@ function MetricColumn({
         <Text
           style={[
             styles.textHeadline,
-            {
-              color: accentColor,
-              fontSize: variables.kpiValueFontSize,
-              lineHeight: variables.kpiValueLineHeight,
-            },
+            styles.kpiValue,
+            StyleUtils.getTextColorStyle(accentColor),
           ]}
           numberOfLines={1}>
           {value}
@@ -111,7 +109,7 @@ function MetricColumn({
             styles.textMicro,
             styles.textStrong,
             styles.mt1,
-            comparisonAvailable ? {color: deltaColor} : undefined,
+            comparisonAvailable && StyleUtils.getTextColorStyle(deltaColor),
           ]}
           numberOfLines={1}>
           {comparisonLine}
@@ -195,7 +193,8 @@ function MonthlyOverviewCard({
     styles.p3,
     styles.flexRow,
     styles.alignItemsCenter,
-    {backgroundColor: theme.cardSoftBG, borderRadius: 12},
+    styles.cardSoftBG,
+    styles.br3,
   ];
 
   const content = (

@@ -1,8 +1,8 @@
 import {View} from 'react-native';
 import Skeleton from '@components/Skeleton';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
+import useStyleUtils from '@hooks/useStyleUtils';
 import variables from '@styles/variables';
 
 type KpiRowSkeletonProps = {
@@ -30,34 +30,31 @@ function KpiRowSkeleton({
   accessibilityLabel,
   count,
 }: KpiRowSkeletonProps) {
-  const theme = useTheme();
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const {windowWidth} = useWindowDimensions();
   const isNarrow = windowWidth < variables.mobileResponsiveWidthBreakpoint;
   const columns = isNarrow ? 2 : 3;
   const itemWidth = `${100 / columns}%` as const;
   const tiles = count ?? columns;
-  const cardFill = theme.highlightBG;
   return (
     <View
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}
-      style={[styles.flexRow, styles.flexWrap, {marginHorizontal: -4}]}>
+      style={[styles.flexRow, styles.flexWrap, styles.mhn1]}>
       {Array.from({length: tiles}, (_v, i) => (
         <View
           // eslint-disable-next-line react/no-array-index-key
           key={`kpi-${i}`}
-          style={[styles.ph1, styles.pv1, {width: itemWidth}]}>
+          style={[styles.ph1, styles.pv1, StyleUtils.getWidthStyle(itemWidth)]}>
           <View
             style={[
               styles.p3,
               styles.justifyContentBetween,
-              {
-                height,
-                backgroundColor: cardFill,
-                borderRadius: 12,
-              },
+              styles.highlightBG,
+              styles.br3,
+              StyleUtils.getHeight(height),
             ]}>
             <Skeleton width="50%" height={10} radius={2} />
             <Skeleton width="40%" height={24} radius={4} />

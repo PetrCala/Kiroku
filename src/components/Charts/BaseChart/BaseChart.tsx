@@ -3,6 +3,7 @@ import {CartesianChart} from 'victory-native';
 import {ChartSkeleton} from '@components/Charts/ChartSkeleton';
 import Text from '@components/Text';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useStyleUtils from '@hooks/useStyleUtils';
 import A11yOverlay from './A11yOverlay';
 import type {BaseChartProps, ChartRenderCtx} from './types';
 import useChartTheme from './useChartTheme';
@@ -47,6 +48,7 @@ function BaseChart<TYKey extends string = 'y'>({
   children,
 }: BaseChartProps<TYKey>) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useChartTheme();
   const isEmpty = data.length === 0;
 
@@ -68,7 +70,7 @@ function BaseChart<TYKey extends string = 'y'>({
         style={[
           styles.alignItemsCenter,
           styles.justifyContentCenter,
-          {height},
+          StyleUtils.getHeight(height),
         ]}>
         <Text style={[styles.textSupporting, styles.textAlignCenter]}>
           {emptyLabel}
@@ -127,7 +129,7 @@ function BaseChart<TYKey extends string = 'y'>({
 
   return (
     <A11yOverlay accessibilityLabel={accessibilityLabel}>
-      <View style={{height}}>
+      <View style={StyleUtils.getHeight(height)}>
         <CartesianChart
           data={castedData}
           xKey="x"

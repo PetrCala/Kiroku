@@ -6,8 +6,8 @@ import {PressableWithFeedback} from '@components/Pressable';
 import {ChartSkeleton} from '@components/Charts/ChartSkeleton';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useStyleUtils from '@hooks/useStyleUtils';
 import type {ChartDatum} from '@libs/Statistics';
-import variables from '@styles/variables';
 
 // Lazy so the hero sparkline's chart stack (Sparkline → BaseChart →
 // victory-native + @shopify/react-native-skia, ~2 s to evaluate on Hermes) is
@@ -97,6 +97,7 @@ function KpiCard({
   surface = 'fill',
 }: KpiCardProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
 
   if (isLoading) {
@@ -136,12 +137,9 @@ function KpiCard({
     <View
       style={[
         styles.p3,
-        {
-          backgroundColor:
-            surface === 'soft' ? theme.cardSoftBG : theme.highlightBG,
-          borderRadius: 12,
-          minHeight: 96,
-        },
+        styles.br3,
+        styles.kpiCard,
+        surface === 'soft' ? styles.cardSoftBG : styles.highlightBG,
       ]}>
       {headerRight ? (
         <View
@@ -166,11 +164,8 @@ function KpiCard({
         <Text
           style={[
             styles.textHeadline,
-            {
-              color: accentColor,
-              fontSize: variables.kpiValueFontSize,
-              lineHeight: variables.kpiValueLineHeight,
-            },
+            styles.kpiValue,
+            StyleUtils.getTextColorStyle(accentColor),
           ]}
           numberOfLines={1}>
           {value}
@@ -182,7 +177,11 @@ function KpiCard({
       {delta ? (
         <View style={[styles.flexRow, styles.alignItemsCenter, styles.mt1]}>
           <Text
-            style={[styles.textMicro, styles.textStrong, {color: deltaColor}]}>
+            style={[
+              styles.textMicro,
+              styles.textStrong,
+              StyleUtils.getTextColorStyle(deltaColor),
+            ]}>
             {ARROW[delta.direction]} {Math.abs(delta.value)}
           </Text>
           <Text style={[styles.textMicroSupporting, styles.ml1]}>

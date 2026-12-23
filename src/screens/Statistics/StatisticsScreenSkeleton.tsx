@@ -6,7 +6,6 @@ import Skeleton from '@components/Skeleton';
 import {StatsFilterToolbarSkeleton} from '@components/Statistics/StatsFilterToolbar';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import type {TranslationPaths} from '@src/languages/types';
 
@@ -39,7 +38,6 @@ const KPI_GROUP_COUNTS = [2, 3, 3] as const;
 function StatisticsScreenSkeleton() {
   const {translate} = useLocalize();
   const styles = useThemeStyles();
-  const theme = useTheme();
 
   return (
     <View style={styles.flex1}>
@@ -51,7 +49,7 @@ function StatisticsScreenSkeleton() {
             <Text
               style={[
                 styles.topTabBarLabel,
-                {color: idx === 0 ? theme.text : theme.textSupporting},
+                idx === 0 ? styles.textPlainColor : styles.textSupporting,
               ]}>
               {translate(labelKey)}
             </Text>

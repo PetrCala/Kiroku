@@ -181,7 +181,7 @@ function PatternsTab() {
     <View style={themeStyles.flex1}>
       <StatsFilterToolbar showSessionTypeToggle />
       <ScrollView
-        style={[themeStyles.flex1, {backgroundColor: undefined}]}
+        style={themeStyles.flex1}
         contentContainerStyle={[themeStyles.ph4, themeStyles.pb8]}>
         <ChartCard title={translate('statistics.charts.hourOfDay.title')}>
           <HourPolar
