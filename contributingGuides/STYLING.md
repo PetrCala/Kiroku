@@ -38,7 +38,7 @@ sessionColorMarker: (sessionColor: CalendarColors) =>
   }) satisfies ViewStyle,
 ```
 
-On web, a specific property of a created style beats a general one whatever their order, so `[styles.pl4, styles.p2]` keeps its left padding of 16, and a property set to `undefined` clears the value from an earlier style. A plain object does neither: the later one wins, and `undefined` is ignored. iOS and Android treat every object the way web treats a created style.
+On web, a specific property of a created style beats a general one whatever their order, so `[styles.pl4, styles.p2]` keeps its left padding of 16. With plain objects the later one wins. iOS and Android treat every object the way web treats a created style. A property set to `undefined` clears an earlier value on iOS and Android and does nothing on web, so don't rely on it.
 
 ## Colours and text sizes
 
