@@ -113,9 +113,6 @@ type ReanimatedModalProps = ViewProps &
     /** Callback when modal has fully appeared */
     onModalShow?: () => void;
 
-    /** Callback when modal is about to appear */
-    onModalWillShow?: () => void;
-
     /** Callback when modal has fully disappeared */
     onModalHide?: () => void;
 
@@ -145,22 +142,8 @@ type ReanimatedModalProps = ViewProps &
     /** Modal type */
     type?: ValueOf<typeof CONST.MODAL.MODAL_TYPE>;
 
-    /** Whether to prevent scroll on focus */
-    shouldPreventScrollOnFocus?: boolean;
-
     /** Whether to use a custom backdrop for the modal? (This prevents focus issues on desktop) */
     initialFocus?: FocusTrapOptions['initialFocus'];
-
-    /**
-     * Whether the modal should enable the new focus manager.
-     * We are attempting to migrate to a new refocus manager, adding this property for gradual migration.
-     * */
-    shouldEnableNewFocusManagement?: boolean;
-
-    /**
-     * Whether the focus of the previous element before showing the modal should be returned when the modal closes.
-     */
-    shouldReturnFocus?: boolean;
 
     /** Whether to ignore the back handler during transition */
     shouldIgnoreBackHandlerDuringTransition?: boolean;

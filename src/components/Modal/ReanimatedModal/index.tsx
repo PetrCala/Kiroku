@@ -37,7 +37,6 @@ function ReanimatedModal({
   backdropOpacity = variables.overlayOpacity,
   customBackdrop = null,
   isVisible = false,
-  onModalWillShow = noop,
   onModalShow = noop,
   onModalWillHide = noop,
   onModalHide = noop,
@@ -50,11 +49,8 @@ function ReanimatedModal({
   onSwipeComplete,
   swipeDirection,
   swipeThreshold,
-  shouldPreventScrollOnFocus,
   initialFocus,
   shouldIgnoreBackHandlerDuringTransition = false,
-  shouldEnableNewFocusManagement,
-  shouldReturnFocus,
   ...props
 }: ReanimatedModalProps) {
   const [isVisibleState, setIsVisibleState] = useState(isVisible);
@@ -130,7 +126,6 @@ function ReanimatedModal({
   useEffect(() => {
     if (isVisible && !isContainerOpen && !isTransitioning) {
       handleRef.current = InteractionManager.createInteractionHandle();
-      onModalWillShow();
 
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsVisibleState(true);
