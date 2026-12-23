@@ -6,7 +6,6 @@ import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useSteadyPress from '@hooks/useSteadyPress';
-import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
@@ -20,6 +19,7 @@ import type {
   PendingSessionInvite,
   SessionInviter,
 } from '@libs/SessionInviteUtils';
+import variables from '@styles/variables';
 import * as Profile from '@userActions/Profile';
 import declineSessionInvite from '@userActions/SessionInvite';
 import CONST from '@src/CONST';
@@ -32,6 +32,7 @@ import Icon from './Icon';
 import * as KirokuIcons from './Icon/KirokuIcons';
 import {PressableWithFeedback} from './Pressable';
 import ProfileImage from './ProfileImage';
+import StackedAvatars from './StackedAvatars';
 import Text from './Text';
 
 const CHEVRON_SIZE = 16;
@@ -163,40 +164,6 @@ function getStackedInviters(inviters: SessionInviter[]): SessionInviter[] {
   });
 }
 
-type StackedInvitersProps = {
-  photoUrls: Array<string | undefined>;
-};
-
-/**
- * The first few inviters' avatars, each tucked under the one before and ringed
- * in the card's colour so the overlap reads. Each sits on a filled disc, so an
- * inviter without a photo still shows as a round avatar in the stack.
- */
-function StackedInviters({photoUrls}: StackedInvitersProps) {
-  const styles = useThemeStyles();
-  const StyleUtils = useStyleUtils();
-  return (
-    <View style={styles.flexRow}>
-      {photoUrls.map((photoUrl, index) => (
-        <View
-          // A fixed, short list that never reorders while shown.
-          // eslint-disable-next-line react/no-array-index-key
-          key={`stacked-inviter-${index}`}
-          style={[
-            styles.sessionInvitesCardStackedAvatar,
-            StyleUtils.getOverlappingItemStyle(
-              index,
-              photoUrls.length,
-              STACKED_AVATAR_OVERLAP,
-            ),
-          ]}>
-          <ProfileImage photoUrl={photoUrl} style={styles.avatarNormal} />
-        </View>
-      ))}
-    </View>
-  );
-}
-
 /**
  * Invites to friends' live sessions that wait for an answer (RFC §7.2), on
  * Home under the live card and above the calendar. One invite is one compact
@@ -297,10 +264,13 @@ function SessionInvitesCard() {
           onPress={() => setIsExpanded(expanded => !expanded)}
           testID="session-invites-card-toggle"
           style={[styles.p3, styles.flexRow, styles.alignItemsCenter]}>
-          <StackedInviters
-            photoUrls={getStackedInviters(inviters)
+          <StackedAvatars
+            avatars={getStackedInviters(inviters)
               .slice(0, MAX_STACKED_AVATARS)
-              .map(inviter => inviter.photoUrl)}
+              .map(({userID, photoUrl}) => ({id: userID ?? '', photoUrl}))}
+            size={variables.avatarSizeNormal}
+            overlap={STACKED_AVATAR_OVERLAP}
+            ringColor={theme.cardSoftBG}
           />
           <View style={[styles.flex1, styles.ml3, styles.mr2]}>
             <Text
