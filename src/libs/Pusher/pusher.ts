@@ -240,10 +240,16 @@ function subscribe<EventName extends PusherEventName>(
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     InteractionManager.runAfterInteractions(() => {
-      // We cannot call subscribe() before init(). Prevent any attempt to do this on dev.
+      // Either subscribe() ran before init(), or a sign-out or a forced update
+      // took the socket down before this ran. Rejected, not thrown: out here
+      // an error reaches no caller and crashes the app.
       if (!socket) {
-        throw new Error(`[Pusher] instance not found. Pusher.subscribe()
-            most likely has been called before Pusher.init()`);
+        reject(
+          new Error(
+            '[Pusher] No socket to subscribe on: disconnected in the meantime, or not initialized yet',
+          ),
+        );
+        return;
       }
 
       Log.info('[Pusher] Attempting to subscribe to channel', false, {
