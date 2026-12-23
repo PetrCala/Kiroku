@@ -160,11 +160,10 @@ function GenericPressable(
     if (!keyboardShortcut) {
       return () => {};
     }
-    const {shortcutKey, descriptionKey, modifiers} = keyboardShortcut;
+    const {shortcutKey, modifiers} = keyboardShortcut;
     return KeyboardShortcut.subscribe(
       shortcutKey,
       onKeyboardShortcutPressHandler,
-      descriptionKey,
       modifiers,
       true,
       false,

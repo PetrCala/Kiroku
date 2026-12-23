@@ -25,7 +25,6 @@ jest.mock('@libs/BootSplash', () => ({
   __esModule: true,
   default: {
     hide: jest.fn(() => Promise.resolve()),
-    getVisibilityStatus: jest.fn(() => Promise.resolve('visible')),
   },
 }));
 

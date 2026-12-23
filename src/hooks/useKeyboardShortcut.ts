@@ -54,7 +54,6 @@ export default function useKeyboardShortcut(
     const unsubscribe = KeyboardShortcut.subscribe(
       shortcut.shortcutKey,
       callback,
-      shortcut.descriptionKey ?? '',
       shortcut.modifiers,
       captureOnInputs,
       shouldBubble,
@@ -74,7 +73,6 @@ export default function useKeyboardShortcut(
     captureOnInputs,
     excludedNodes,
     priority,
-    shortcut.descriptionKey,
     shortcut.modifiers.join(),
     shortcut.shortcutKey,
     shouldBubble,

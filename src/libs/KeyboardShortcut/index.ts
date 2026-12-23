@@ -29,9 +29,6 @@ type Shortcut = {
   modifiers: ShortcutModifiers;
 };
 
-// Documentation information for keyboard shortcuts that are displayed in the keyboard shortcuts informational modal
-const documentedShortcuts: Record<string, Shortcut> = {};
-
 const keyInputEnter =
   KeyCommand?.constants?.keyInputEnter?.toString() ?? 'keyInputEnter';
 const keyInputEscape =
@@ -116,9 +113,6 @@ function unsubscribe(displayName: string, callbackID: string) {
   eventHandlers[displayName] = eventHandlers[displayName].filter(
     callback => callback.id !== callbackID,
   );
-  if (eventHandlers[displayName]?.length === 0) {
-    delete documentedShortcuts[displayName];
-  }
 }
 
 /**
@@ -143,7 +137,6 @@ function getPlatformEquivalentForKeys(keys: ShortcutModifiers): string[] {
  * Subscribes to a keyboard event.
  * @param key The key to watch, i.e. 'K' or 'Escape'
  * @param callback The callback to call
- * @param descriptionKey Translation key for shortcut description
  * @param [modifiers] Can either be shift or control
  * @param [captureOnInputs] Should we capture the event on inputs too?
  * @param [shouldBubble] Should the event bubble?
@@ -155,7 +148,6 @@ function getPlatformEquivalentForKeys(keys: ShortcutModifiers): string[] {
 function subscribe(
   key: string,
   callback: (event?: KeyboardEvent) => void,
-  descriptionKey: string,
   modifiers: ShortcutModifiers = ['CTRL'],
   captureOnInputs = false,
   shouldBubble = false,
@@ -180,15 +172,6 @@ function subscribe(
     excludedNodes,
     shouldStopPropagation,
   });
-
-  if (descriptionKey) {
-    documentedShortcuts[displayName] = {
-      shortcutKey: key,
-      descriptionKey,
-      displayName,
-      modifiers,
-    };
-  }
 
   return () => unsubscribe(displayName, callbackID);
 }
