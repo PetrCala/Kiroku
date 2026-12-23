@@ -2,8 +2,9 @@ import {useCallback, useMemo, useRef, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import {getFriendFeedItems} from '@libs/SessionFeed';
 import type {FriendsSource} from '@libs/SessionFeed';
+import {fetchFeedPage} from '@userActions/SessionFeed';
 import CONST from '@src/CONST';
-import type ONYXKEYS from '@src/ONYXKEYS';
+import ONYXKEYS from '@src/ONYXKEYS';
 import type {FeedPage} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 
@@ -51,6 +52,12 @@ type PageRequest = {
   firstPageOf: string | undefined;
 };
 
+/** All friends' sessions, `GET /v1/feed`. */
+const HOME_FEED: FriendFeed = {
+  key: ONYXKEYS.SESSION_FEED,
+  fetchPage: (before, limit) => fetchFeedPage(before, limit),
+};
+
 /**
  * Friends' side of a feed and its pagination (docs/session-feed.md, 4.2): all
  * friends on Home, the ones in a group on its page. The items live in Onyx, so
@@ -63,11 +70,12 @@ type PageRequest = {
  * leave a hole between the two.
  *
  * @param friendIDs - whose sessions, in an array that stays the same while they do
- * @param source - which feed. Its `fetchPage` has to stay the same too.
+ * @param source - which feed, Home's if it's left out. Its `fetchPage` has to
+ *   stay the same too.
  */
 function useFriendFeedPages(
   friendIDs: UserID[],
-  {key, fetchPage}: FriendFeed,
+  {key, fetchPage}: FriendFeed = HOME_FEED,
 ): FriendFeedPages {
   const [feed] = useOnyx(key);
   // `undefined` until a first page was read.

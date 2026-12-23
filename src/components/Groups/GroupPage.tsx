@@ -16,7 +16,6 @@ import SessionFeedMenu from '@components/SessionFeed/SessionFeedMenu';
 import FriendListSectionHeader from '@components/Social/FriendListSectionHeader';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserDataVisibility from '@hooks/useCurrentUserDataVisibility';
-import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import type {GroupState} from '@hooks/useGroup';
 import useGroupFeed from '@hooks/useGroupFeed';
 import useGroupMonths from '@hooks/useGroupMonths';
@@ -67,7 +66,6 @@ function GroupPage({groupID, state}: GroupPageProps) {
   const {translate} = useLocalize();
   const areSessionsEnabled = useGroupSessionsEnabled();
   const userDataList = useUserData();
-  const ownPreferences = useCurrentUserPreferences();
   const dataVisibility = useCurrentUserDataVisibility();
   const {friends, blocked} = useCurrentUserData();
   const monthsState = useGroupMonths(groupID);
@@ -108,7 +106,7 @@ function GroupPage({groupID, state}: GroupPageProps) {
           <SessionFeedCard
             item={item}
             profile={owner?.profile}
-            preferences={item.isOwn ? ownPreferences : owner?.preferences}
+            preferences={owner?.preferences}
             now={now}
             onOpen={openFeedSession}
             onOpenMenu={openMenu}
@@ -116,7 +114,7 @@ function GroupPage({groupID, state}: GroupPageProps) {
         </View>
       );
     },
-    [userDataList, ownPreferences, now, openMenu, styles.ph4],
+    [userDataList, now, openMenu, styles.ph4],
   );
 
   const monthContent = getGroupMonthContent(
@@ -128,6 +126,9 @@ function GroupPage({groupID, state}: GroupPageProps) {
   const hasCards = !!items && items.length > 0;
   const nonFriendCount = countNonFriendsInGroup(group, userID, friends);
 
+  const sessions = getGroupSessions(group).filter(
+    session => !isBlocked(blocked, session.host_id),
+  );
   const isSessionExpected = areSessionsEnabled && !!listItem?.has_session;
 
   const renderBody = () => {
@@ -151,9 +152,8 @@ function GroupPage({groupID, state}: GroupPageProps) {
           groupID={groupID}
           canInvite={permissions.canInvite}
           isOffline={isOffline}
-          hasSessionOn={getGroupSessions(group).some(
-            session => !isBlocked(blocked, session.host_id),
-          )}
+          hasSessionOn={sessions.length > 0}
+          isInSession={sessions.some(session => !!session.is_member)}
           isAlone={Object.keys(group.members).length < 2}
         />
         <GroupMonthSection

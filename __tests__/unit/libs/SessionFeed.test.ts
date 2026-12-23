@@ -212,57 +212,6 @@ describe('mergeSessionFeed', () => {
     expect(ids(items)).toEqual(['f2', 'o1']);
   });
 
-  describe("on a group's page, where your own only stand between friends'", () => {
-    const merge = (
-      ownItems: SessionFeedItem[],
-      friendItems: SessionFeedItem[],
-      hasMoreFriends = false,
-    ) =>
-      ids(
-        mergeSessionFeed(
-          complete(ownItems),
-          {
-            items: friendItems,
-            hasMore: hasMoreFriends,
-            floor: friendItems.at(-1),
-          },
-          true,
-        ),
-      );
-
-    it("has none that's older than the oldest one of a friend", () => {
-      expect(
-        merge(
-          [own('o3', 5000), own('o2', 2500), own('o1', 1000)],
-          [friends('f2', 3000), friends('f1', 2000)],
-        ),
-      ).toEqual(['o3', 'f2', 'o2', 'f1']);
-    });
-
-    it('has none at all without one of a friend', () => {
-      expect(merge([own('o1', 1000)], [])).toEqual([]);
-    });
-
-    it('only grows at its end when older pages of friends come in', () => {
-      const mine = [own('o3', 5000), own('o2', 2500), own('o1', 1000)];
-      const first = merge(mine, [friends('f2', 3000)], true);
-      const second = merge(
-        mine,
-        [friends('f2', 3000), friends('f1', 500)],
-        false,
-      );
-      expect(first).toEqual(['o3', 'f2']);
-      expect(second).toEqual(['o3', 'f2', 'o2', 'o1', 'f1']);
-      expect(second.slice(0, first.length)).toEqual(first);
-    });
-
-    it('keeps the last shared session, whoever joined it first', () => {
-      expect(merge([own('s', 1000)], [friends('s', 1000)])).toEqual(['s']);
-      expect(merge([own('s', 900)], [friends('s', 1000)])).toEqual(['s']);
-      expect(merge([own('s', 1100)], [friends('s', 1000)])).toEqual(['s']);
-    });
-  });
-
   it('shows nothing of yours before the first page of friends is in', () => {
     expect(
       mergeSessionFeed(complete([own('o1', 2000)]), {

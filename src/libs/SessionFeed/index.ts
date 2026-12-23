@@ -171,46 +171,6 @@ function getFriendFeedItems(
 }
 
 /**
- * Whether one of the user's own sessions may stand in the list yet, or at all.
- *
- * While friends have older sessions to load, only as far down as those reach.
- * On a list of friends (`isBoundByFriends`) the user's own never go on alone:
- * the oldest one there is a friend's. That bound only moves down as pages come
- * in, so nothing that's on screen moves for them.
- */
-function isOwnItemInReach(
-  item: SessionFeedItem,
-  friends: FriendsSource,
-  isBoundByFriends: boolean,
-): boolean {
-  if (!isBoundByFriends) {
-    return (
-      !friends.hasMore ||
-      (friends.floor !== undefined &&
-        compareFeedItems(item, friends.floor) <= 0)
-    );
-  }
-  const oldest = friends.items.at(-1);
-  if (!oldest) {
-    return false;
-  }
-  if (
-    item.session.start_time > oldest.session.start_time ||
-    // The same moment: the two may be one shared session.
-    (item.session.start_time === oldest.session.start_time &&
-      item.sessionId >= oldest.sessionId)
-  ) {
-    return true;
-  }
-  // A shared session that the user joined before the friend did is still the
-  // friend's too, and the user's card is the one that stands for both.
-  return (
-    !friends.hasMore &&
-    friends.items.some(({sessionId}) => sessionId === item.sessionId)
-  );
-}
-
-/**
  * The feed: both sources in one list, newest first (docs/session-feed.md, 4.2).
  *
  * - Pages are sorted in, never appended: a later page may hold newer sessions
@@ -221,17 +181,16 @@ function isOwnItemInReach(
  * - One session id is one shared session and gets one card, the user's own if
  *   they were there.
  * - The user's running session waits: the live card above the feed is it.
- *
- * @param isBoundByFriends - whether the user's own sessions only stand between
- *   their friends', as on a group's page (docs/groups.md, 4.3)
  */
 function mergeSessionFeed(
   own: OwnSource,
   friends: FriendsSource,
-  isBoundByFriends = false,
 ): SessionFeedItem[] {
-  const ownItems = own.items.filter(item =>
-    isOwnItemInReach(item, friends, isBoundByFriends),
+  const {floor: friendsFloor} = friends;
+  const ownItems = own.items.filter(
+    item =>
+      !friends.hasMore ||
+      (friendsFloor !== undefined && compareFeedItems(item, friendsFloor) <= 0),
   );
   const {floor: ownFloor} = own;
   const ownIds = new Set(own.items.map(item => item.sessionId));
@@ -257,14 +216,10 @@ function mergeSessionFeed(
 /**
  * Which source to read next: the one that holds the other back, so a scroll to
  * the end always ends in something new to show. `undefined` at the very end.
- *
- * With `isBoundByFriends` the end is a friend's oldest session. The user's own
- * are read down to that one and no further, and not at all without one.
  */
 function getNextFeedSource(
   own: OwnSource,
   friends: FriendsSource,
-  isBoundByFriends = false,
 ): 'own' | 'friends' | undefined {
   if (own.hasMore && friends.hasMore) {
     if (friends.floor === undefined) {
@@ -277,13 +232,6 @@ function getNextFeedSource(
   }
   if (friends.hasMore) {
     return 'friends';
-  }
-  if (own.hasMore && isBoundByFriends) {
-    const oldest = friends.items.at(-1);
-    return oldest &&
-      (own.floor === undefined || own.floor > oldest.session.start_time)
-      ? 'own'
-      : undefined;
   }
   return own.hasMore ? 'own' : undefined;
 }

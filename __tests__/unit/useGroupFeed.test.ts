@@ -2,15 +2,12 @@
 
 /**
  * The sessions on a group's page: those of the members who are the user's friends
- * right now, and between them the user's own that aren't private (docs/groups.md,
- * 4.3 and 8.2).
- * The paging itself is Home's, and `useSessionFeed.test.ts` covers it.
+ * right now, and none of the user's own (docs/groups.md, 4.3 and 8.2).
  */
 import {act, renderHook} from '@testing-library/react-native';
 import useGroupFeed from '@hooks/useGroupFeed';
 import {fetchGroupFeedPage} from '@userActions/Group';
 import {fetchSessionsPage} from '@userActions/SessionFeed';
-import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import {
   ADAM,
@@ -85,7 +82,7 @@ jest.mock('@userActions/SessionFeed', () => ({
 const mockedFetch = jest.mocked(fetchGroupFeedPage);
 const mockedOwnFetch = jest.mocked(fetchSessionsPage);
 
-type Session = {start_time: number; visibility?: string};
+type Session = {start_time: number; shared_id?: string};
 
 /** The feed as it's stored: `<owner>_<session>`, like Home's. */
 function feedOf(
@@ -116,31 +113,12 @@ function hold({group = buildGroup()} = {}): void {
     [ONYXKEYS.CACHED_DRINKING_SESSIONS]: {
       [ME]: {
         mine: {start_time: 4500},
-        secret: {
-          start_time: 4400,
-          visibility: CONST.SESSION.VISIBILITY.PRIVATE,
-        },
       },
     },
     [ONYXKEYS.USER_DATA_LIST]: {[ME]: {earliest_session_at: 4400}},
     [ONYXKEYS.SESSIONS_LOADED_FROM]: {[ME]: 0},
   };
 }
-
-/** The user's own sessions as far as they're loaded, with older ones to come. */
-function holdOwn(own: Record<string, number>, loadedFrom: number): void {
-  mockStore = {
-    ...mockStore,
-    [ONYXKEYS.CACHED_DRINKING_SESSIONS]: {
-      [ME]: Object.fromEntries(
-        Object.entries(own).map(([id, start]) => [id, {start_time: start}]),
-      ),
-    },
-    [ONYXKEYS.USER_DATA_LIST]: {[ME]: {earliest_session_at: 1}},
-    [ONYXKEYS.SESSIONS_LOADED_FROM]: {[ME]: loadedFrom},
-  };
-}
-const holdMoreOfTheirOwn = () => holdOwn({mine: 4500}, 4500);
 
 async function render() {
   const hook = renderHook(() => useGroupFeed(GROUP_ID));
@@ -168,14 +146,29 @@ beforeEach(() => {
 });
 
 describe('useGroupFeed', () => {
-  it("has the friends' sessions in it, and the user's own that aren't private in between", async () => {
+  it("has the friends' sessions in it, and none of the user's own", async () => {
     const hook = await render();
-    expect(ids(hook)).toEqual(['k1', 'mine', 't1']);
+    expect(ids(hook)).toEqual(['k1', 't1']);
     expect(mockedFetch).toHaveBeenCalledWith(
       GROUP_ID,
       undefined,
       expect.any(Number),
     );
+    expect(mockedOwnFetch).not.toHaveBeenCalled();
+  });
+
+  it("shows a session the user was in as the friend's card, once", async () => {
+    mockStore[ONYXKEYS.CACHED_DRINKING_SESSIONS] = {
+      [ME]: {s1: {start_time: 5000}},
+    };
+    mockStore[GROUP_FEED_KEY] = feedOf([
+      [KUBA, 's1', {start_time: 5000}],
+      [TERKA, 's1', {start_time: 5100}],
+      [TERKA, 't1', {start_time: 3000}],
+    ]);
+    const hook = await render();
+    expect(ids(hook)).toEqual(['s1', 't1']);
+    expect([KUBA, TERKA]).toContain(hook.result.current.items[0]?.ownerID);
   });
 
   it('drops somebody the moment they are not a friend any more', async () => {
@@ -183,7 +176,6 @@ describe('useGroupFeed', () => {
     mockUserData = {friends: {[KUBA]: true}};
     hook.rerender({});
     await act(async () => {});
-    // The user's own has no friend's session under it any more.
     expect(ids(hook)).toEqual(['k1']);
     mockUserData = {friends: {[KUBA]: true}, blocked: {[KUBA]: true}};
     hook.rerender({});
@@ -193,15 +185,14 @@ describe('useGroupFeed', () => {
 
   it('does not repeat a session the page shows as on', async () => {
     hold({group: buildGroup({sessions: {k1: buildGroupSession()}})});
-    expect(ids(await render())).toEqual(['mine', 't1']);
+    expect(ids(await render())).toEqual(['t1']);
     // Without shared sessions the page shows none, so nothing is repeated.
     mockAreSessionsEnabled = false;
-    expect(ids(await render())).toEqual(['k1', 'mine', 't1']);
+    expect(ids(await render())).toEqual(['k1', 't1']);
   });
 
   it('is empty and asks for nothing when nobody in the group is a friend', async () => {
     mockUserData = {friends: {}};
-    holdMoreOfTheirOwn();
     const hook = await render();
     expect(hook.result.current).toMatchObject({
       items: [],
@@ -213,39 +204,69 @@ describe('useGroupFeed', () => {
     expect(mockedOwnFetch).not.toHaveBeenCalled();
   });
 
-  it('is empty until a friend has a session, and does not read through the own ones for it', async () => {
-    holdMoreOfTheirOwn();
+  it('says it is empty once the friends turn out to have none', async () => {
     mockStore[GROUP_FEED_KEY] = undefined;
     const hook = await render();
-    expect(mockedFetch).toHaveBeenCalled();
+    expect(mockedFetch).toHaveBeenCalledTimes(1);
     expect(hook.result.current).toMatchObject({
       items: [],
       hasMore: false,
       isLoadingMore: false,
       hasFailed: false,
     });
-    expect(mockedOwnFetch).not.toHaveBeenCalled();
   });
 
-  it("ends with a friend's oldest session, and reads the own ones no further", async () => {
-    // Loaded down to 4500, and Terka's is from 3000.
-    holdMoreOfTheirOwn();
+  it('reads older pages one at a time, until something new shows up', async () => {
+    mockedFetch.mockResolvedValueOnce({nextCursor: '3000'});
     const hook = await render();
-    expect(ids(hook)).toEqual(['k1', 'mine']);
     expect(hook.result.current.hasMore).toBe(true);
+    expect(mockedFetch).toHaveBeenCalledTimes(1);
+
+    // The first older page is all Adam's, who isn't a friend.
+    mockedFetch.mockResolvedValueOnce({nextCursor: '2000'});
+    mockedFetch.mockImplementationOnce(() => {
+      mockStore[GROUP_FEED_KEY] = feedOf([
+        [KUBA, 'k1', {start_time: 5000}],
+        [TERKA, 't1', {start_time: 3000}],
+        [KUBA, 'k0', {start_time: 1500}],
+      ]);
+      return Promise.resolve({nextCursor: '1500'});
+    });
+    act(() => hook.result.current.loadMore());
+    expect(hook.result.current.isLoadingMore).toBe(true);
+    await act(async () => {});
+    await act(async () => {});
+    expect(mockedFetch.mock.calls.map(([, before]) => before)).toEqual([
+      undefined,
+      '3000',
+      '2000',
+    ]);
+    expect(ids(hook)).toEqual(['k1', 't1', 'k0']);
+    expect(hook.result.current).toMatchObject({
+      hasMore: true,
+      isLoadingMore: false,
+    });
+  });
+
+  it('stops at a page that did not come, and asks again when told to', async () => {
+    mockedFetch.mockResolvedValueOnce({nextCursor: '3000'});
+    const hook = await render();
+    mockedFetch.mockRejectedValueOnce(new Error('boom'));
+    act(() => hook.result.current.loadMore());
+    await act(async () => {});
+    expect(hook.result.current).toMatchObject({
+      hasFailed: true,
+      isLoadingMore: false,
+    });
+    expect(mockedFetch).toHaveBeenCalledTimes(2);
 
     act(() => hook.result.current.loadMore());
     await act(async () => {});
-    expect(mockedOwnFetch).toHaveBeenCalledTimes(1);
-    holdOwn({mine: 4500, between: 3500, older: 2000}, 2000);
-    hook.rerender({});
-    await act(async () => {});
-    expect(ids(hook)).toEqual(['k1', 'mine', 'between', 't1']);
-    expect(hook.result.current.hasMore).toBe(false);
-
-    act(() => hook.result.current.loadMore());
-    await act(async () => {});
-    expect(mockedOwnFetch).toHaveBeenCalledTimes(1);
+    expect(mockedFetch).toHaveBeenCalledTimes(3);
+    expect(hook.result.current).toMatchObject({
+      hasFailed: false,
+      hasMore: false,
+    });
   });
 
   it('reads the newest page at most once a minute', async () => {

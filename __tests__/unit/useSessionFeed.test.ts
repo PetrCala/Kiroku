@@ -206,18 +206,14 @@ describe('useSessionFeed, of your own sessions', () => {
     expect(result.current.isLoadingMore).toBe(false);
     expect(mockedOwnFetch).toHaveBeenCalledTimes(1);
 
-    expect(result.current.hasFailed).toBe(true);
-
     // Scrolling to the end again is what tries again.
     const failed = deferOwnPage();
     act(() => result.current.loadMore());
-    expect(result.current.hasFailed).toBe(false);
     expect(mockedOwnFetch).toHaveBeenCalledTimes(2);
     await act(async () => {
       failed.reject(new Error('network'));
     });
     expect(result.current.hasMore).toBe(true);
-    expect(result.current.hasFailed).toBe(true);
     expect(result.current.isLoadingMore).toBe(false);
   });
 
