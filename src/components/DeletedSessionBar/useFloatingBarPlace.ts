@@ -1,6 +1,7 @@
 import {useSyncExternalStore} from 'react';
 import type {ViewStyle} from 'react-native';
 import useSafeAreaInsets from '@hooks/useSafeAreaInsets';
+import useStyleUtils from '@hooks/useStyleUtils';
 import navigationRef from '@libs/Navigation/navigationRef';
 import variables from '@styles/variables';
 import NAVIGATORS from '@src/NAVIGATORS';
@@ -55,17 +56,17 @@ function subscribe(onChange: () => void): () => void {
  * button of the screen below it. `undefined` where it has to stay away.
  */
 function useFloatingBarPlace(): ViewStyle | undefined {
+  const StyleUtils = useStyleUtils();
   const {bottom} = useSafeAreaInsets();
   const place = useSyncExternalStore(subscribe, getPlace, getPlace);
 
   switch (place) {
     case 'overTabs':
-      return {
-        bottom:
-          variables.bottomTabHeight + START_BUTTON_GAP + LEVEL_WITH_BUTTON,
-      };
+      return StyleUtils.getBottom(
+        variables.bottomTabHeight + START_BUTTON_GAP + LEVEL_WITH_BUTTON,
+      );
     case 'overScreen':
-      return {bottom: bottom + ADD_BUTTON_GAP + LEVEL_WITH_BUTTON};
+      return StyleUtils.getBottom(bottom + ADD_BUTTON_GAP + LEVEL_WITH_BUTTON);
     case 'none':
     default:
       return undefined;

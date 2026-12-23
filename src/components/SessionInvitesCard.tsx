@@ -5,6 +5,7 @@ import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
@@ -18,7 +19,6 @@ import type {
   PendingSessionInvite,
   SessionInviter,
 } from '@libs/SessionInviteUtils';
-import variables from '@styles/variables';
 import * as Profile from '@userActions/Profile';
 import declineSessionInvite from '@userActions/SessionInvite';
 import CONST from '@src/CONST';
@@ -33,14 +33,12 @@ import {PressableWithFeedback} from './Pressable';
 import ProfileImage from './ProfileImage';
 import Text from './Text';
 
-const CARD_RADIUS = 12;
 const CHEVRON_SIZE = 16;
 const DECLINE_ICON_SIZE = 12;
 /** How many inviters the collapsed card shows as overlapping avatars. */
 const MAX_STACKED_AVATARS = 3;
 /** How far each stacked avatar tucks under the one before it. */
 const STACKED_AVATAR_OVERLAP = 14;
-const STACKED_AVATAR_BORDER = 2;
 
 type InviteRowProps = {
   invite: PendingSessionInvite;
@@ -168,8 +166,8 @@ type StackedInvitersProps = {
  * inviter without a photo still shows as a round avatar in the stack.
  */
 function StackedInviters({photoUrls}: StackedInvitersProps) {
-  const theme = useTheme();
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   return (
     <View style={styles.flexRow}>
       {photoUrls.map((photoUrl, index) => (
@@ -178,16 +176,12 @@ function StackedInviters({photoUrls}: StackedInvitersProps) {
           // eslint-disable-next-line react/no-array-index-key
           key={`stacked-inviter-${index}`}
           style={[
-            {
-              marginLeft: index === 0 ? 0 : -STACKED_AVATAR_OVERLAP,
-              zIndex: photoUrls.length - index,
-              borderRadius:
-                (variables.avatarSizeNormal + 2 * STACKED_AVATAR_BORDER) / 2,
-              borderWidth: STACKED_AVATAR_BORDER,
-              borderColor: theme.cardSoftBG,
-              backgroundColor: theme.buttonDefaultBG,
-              overflow: 'hidden',
-            },
+            styles.sessionInviteStackedAvatar,
+            StyleUtils.getOverlappingItemStyle(
+              index,
+              photoUrls.length,
+              STACKED_AVATAR_OVERLAP,
+            ),
           ]}>
           <ProfileImage photoUrl={photoUrl} style={styles.avatarNormal} />
         </View>
@@ -336,10 +330,7 @@ function SessionInvitesCard() {
 
   return (
     <View
-      style={[
-        styles.mt2,
-        {backgroundColor: theme.cardSoftBG, borderRadius: CARD_RADIUS},
-      ]}
+      style={[styles.mt2, styles.cardSoftBG, styles.br3]}
       testID="session-invites-card">
       {invites.length === 1 ? renderRow(invites[0]) : renderStack()}
       {hasFailedDecline ? (

@@ -3,7 +3,6 @@ import {View} from 'react-native';
 import type {StyleProp, ViewStyle} from 'react-native';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import fitCaption from '@libs/SessionFeed/fitCaption';
 import TextLines from './TextLines';
@@ -25,7 +24,6 @@ type SessionFeedCaptionProps = {
  */
 function SessionFeedCaption({caption, style}: SessionFeedCaptionProps) {
   const styles = useThemeStyles();
-  const theme = useTheme();
   const {translate} = useLocalize();
   const [isExpanded, setIsExpanded] = useState(false);
   const [width, setWidth] = useState<number>();
@@ -33,7 +31,11 @@ function SessionFeedCaption({caption, style}: SessionFeedCaptionProps) {
   const [linkLines, setLinkLines] = useState<TextLine[]>();
 
   const link = translate('homeScreen.feed.more');
-  const linkStyle = [styles.textNormal, styles.textStrong, {color: theme.icon}];
+  const linkStyle = [
+    styles.textNormal,
+    styles.textStrong,
+    styles.textIconColor,
+  ];
   const linkWidth = linkLines?.at(0)?.width;
   const shortened =
     lines && width !== undefined && linkWidth !== undefined

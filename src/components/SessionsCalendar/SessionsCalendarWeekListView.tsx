@@ -9,6 +9,7 @@ import {useOnyx} from 'react-native-onyx';
 import SwipeBackGestureDetector from '@components/SwipeBackGestureDetector';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -136,6 +137,7 @@ function SessionsCalendarWeekListView({
   onRecordLastViewedDay,
 }: SessionsCalendarWeekListViewProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const {translate} = useLocalize();
   const {windowHeight} = useWindowDimensions();
   const [preferredLocale] = useOnyx(ONYXKEYS.NVP_PREFERRED_LOCALE);
@@ -288,8 +290,11 @@ function SessionsCalendarWeekListView({
   // Room below the newest week so `scrollToIndex({viewPosition: 0.5})` can pull
   // a near-latest target toward center instead of clamping it to the bottom.
   const contentContainerStyle = useMemo(
-    () => ({paddingBottom: Math.round(windowHeight * BOTTOM_SPACER_RATIO)}),
-    [windowHeight],
+    () =>
+      StyleUtils.getPaddingBottom(
+        Math.round(windowHeight * BOTTOM_SPACER_RATIO),
+      ),
+    [StyleUtils, windowHeight],
   );
 
   // Record the month the user is looking at so the compact calendar can sync to

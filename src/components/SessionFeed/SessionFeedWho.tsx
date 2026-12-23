@@ -7,7 +7,6 @@ import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
-import variables from '@styles/variables';
 
 const LOCK_SIZE = 12;
 
@@ -56,14 +55,7 @@ function SessionFeedWho({
             <View
               style={[styles.flexRow, styles.alignItemsCenter, styles.gap1]}
               testID="session-feed-live">
-              <View
-                style={{
-                  width: variables.liveDotSize,
-                  height: variables.liveDotSize,
-                  borderRadius: variables.liveDotSize / 2,
-                  backgroundColor: theme.danger,
-                }}
-              />
+              <View style={styles.liveDot} />
               <Text style={[styles.textLabel, styles.textStrong]}>
                 {translate('homeScreen.feed.live')}
               </Text>

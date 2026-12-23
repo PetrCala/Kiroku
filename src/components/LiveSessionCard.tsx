@@ -14,7 +14,6 @@ import DrinkData from '@libs/DrinkData';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {getSessionDisplayName} from '@libs/SessionName';
 import {rankQuickAdd} from '@libs/DrinkRanking';
-import variables from '@styles/variables';
 import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -26,16 +25,9 @@ import Icon from './Icon';
 import ElapsedTime from './ElapsedTime';
 import ScrollView from './ScrollView';
 
-const CARD_RADIUS = 12;
-const QUICK_ADD_RADIUS = 8;
 const CHEVRON_SIZE = 16;
 const QUICK_ADD_ICON_SIZE = 22;
 const QUICK_ADD_PLUS_SIZE = 16;
-/**
- * Every chip is at least this wide, so the row overflows the card on a phone
- * and the chip cut off at the edge shows there is more to scroll to.
- */
-const QUICK_ADD_MIN_WIDTH = 80;
 
 /**
  * The top of Home while a session is live: how long it has been running, the
@@ -91,11 +83,7 @@ function LiveSessionCard() {
   );
 
   return (
-    <View
-      style={[
-        styles.mt2,
-        {backgroundColor: theme.cardSoftBG, borderRadius: CARD_RADIUS},
-      ]}>
+    <View style={[styles.mt2, styles.cardSoftBG, styles.br3]}>
       <PressableWithFeedback
         accessibilityLabel={translate('homeScreen.liveSessionCard.a11y', {
           unitCount: totalUnits,
@@ -111,17 +99,7 @@ function LiveSessionCard() {
         ]}>
         <View style={styles.flexShrink1}>
           <View style={[styles.flexRow, styles.alignItemsCenter, styles.mb1]}>
-            <View
-              style={[
-                styles.mr2,
-                {
-                  width: variables.liveDotSize,
-                  height: variables.liveDotSize,
-                  borderRadius: variables.liveDotSize / 2,
-                  backgroundColor: theme.danger,
-                },
-              ]}
-            />
+            <View style={[styles.mr2, styles.liveDot]} />
             <Text
               style={[
                 styles.textLabelSupporting,
@@ -202,16 +180,13 @@ function LiveSessionCard() {
                   addDrinks(drinkKey, 1);
                 }}
                 testID={`live-session-card-add-${drinkKey}`}
-                wrapperStyle={{minWidth: QUICK_ADD_MIN_WIDTH}}
+                wrapperStyle={styles.liveSessionCardQuickAddWrapper}
                 style={[
                   styles.alignItemsCenter,
                   styles.justifyContentCenter,
                   styles.pv2,
                   styles.ph1,
-                  {
-                    backgroundColor: theme.buttonDefaultBG,
-                    borderRadius: QUICK_ADD_RADIUS,
-                  },
+                  styles.liveSessionCardQuickAdd,
                 ]}>
                 {!!icon && (
                   <Icon

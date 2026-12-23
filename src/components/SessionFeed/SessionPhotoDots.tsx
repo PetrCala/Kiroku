@@ -85,7 +85,9 @@ function SessionPhotoDots({count, current, testID}: SessionPhotoDotsProps) {
           key={index}
           style={[
             styles.sessionPhotoDot,
-            {backgroundColor: isCurrent ? theme.white : otherColor},
+            StyleUtils.getBackgroundColorStyle(
+              isCurrent ? theme.white : otherColor,
+            ),
             isSmall && styles.sessionPhotoDotSmall,
           ]}
           testID={isCurrent ? 'session-photo-dot-current' : 'session-photo-dot'}

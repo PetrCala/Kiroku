@@ -105,10 +105,7 @@ function SessionFeedPhotos({
 
   return (
     <View
-      style={{
-        aspectRatio: shape,
-        backgroundColor: theme.skeletonBase,
-      }}
+      style={[styles.skeletonBG, StyleUtils.getAspectRatioStyle(shape)]}
       onLayout={({nativeEvent}) => setWidth(nativeEvent.layout.width)}
       testID={`session-feed-photos-${sessionId}`}>
       <ScrollView
@@ -131,7 +128,7 @@ function SessionFeedPhotos({
             key={photo.id}
             accessible={false}
             onPress={() => setViewerIndex(index)}
-            style={[styles.h100, {width}]}>
+            style={[styles.h100, StyleUtils.getWidthStyle(width)]}>
             {!!photo.signed && width > 0 && index <= furthest + 1 && (
               <SessionFeedPhotoImage
                 path={photo.photo.path}
@@ -164,7 +161,7 @@ function SessionFeedPhotos({
             ),
           ]}>
           <Text
-            style={[styles.textLabel, styles.textStrong, {color: theme.white}]}
+            style={[styles.textLabel, styles.textStrong, styles.textOnPhoto]}
             testID={`session-feed-photo-count-${sessionId}`}>
             {`${current + 1}/${photos.length}`}
           </Text>

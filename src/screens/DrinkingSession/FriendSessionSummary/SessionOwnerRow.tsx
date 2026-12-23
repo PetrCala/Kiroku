@@ -3,12 +3,7 @@ import {View} from 'react-native';
 import ProfileImage from '@components/ProfileImage';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
-import variables from '@styles/variables';
-
-const AVATAR_GAP = 12;
-const BADGE_GAP = 8;
 
 type SessionOwnerRowProps = {
   photoUrl: string | undefined;
@@ -35,17 +30,15 @@ function SessionOwnerRow({
   isLive,
 }: SessionOwnerRowProps) {
   const styles = useThemeStyles();
-  const theme = useTheme();
   const {translate} = useLocalize();
 
   return (
     <View
-      style={[styles.flexRow, styles.alignItemsCenter, {gap: AVATAR_GAP}]}
+      style={[styles.flexRow, styles.alignItemsCenter, styles.gap3]}
       testID="friend-session-owner-row">
       <ProfileImage photoUrl={photoUrl} style={styles.avatarNormal} />
       <View style={styles.flex1}>
-        <View
-          style={[styles.flexRow, styles.alignItemsCenter, {gap: BADGE_GAP}]}>
+        <View style={[styles.flexRow, styles.alignItemsCenter, styles.gap2]}>
           <Text
             style={[styles.textNormal, styles.textStrong, styles.flexShrink1]}
             numberOfLines={1}
@@ -56,14 +49,7 @@ function SessionOwnerRow({
             <View
               style={[styles.flexRow, styles.alignItemsCenter, styles.gap1]}
               testID="friend-session-live">
-              <View
-                style={{
-                  width: variables.liveDotSize,
-                  height: variables.liveDotSize,
-                  borderRadius: variables.liveDotSize / 2,
-                  backgroundColor: theme.danger,
-                }}
-              />
+              <View style={styles.liveDot} />
               <Text style={[styles.textLabel, styles.textStrong]}>
                 {translate('homeScreen.feed.live')}
               </Text>

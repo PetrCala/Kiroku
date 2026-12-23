@@ -27,24 +27,18 @@ const HEIGHT_PER_WIDTH = 400 / 375;
 /** The round back button on the photo, under the status bar. */
 const BACK_SIZE = 44;
 const BACK_ICON_SIZE = 20;
-const BACK_LEFT = 8;
 const BACK_TOP = 6;
 const BACK_OPACITY = 0.6;
 
-/** The count, 16 from the right, level with the back button's middle. */
-const COUNT_RIGHT = 16;
+/** The count, level with the back button's middle. */
 const COUNT_HEIGHT = 24;
-const COUNT_PADDING = 10;
 const COUNT_OPACITY = 0.72;
 
-/** The shade reaches 72 above the number row, from the photo's bottom. */
-const SHADE_ABOVE_ROW = 72;
 const SHADE_STOPS = [
   {location: 0, opacity: 0},
   {location: 0.45, opacity: 0.62},
   {location: 1, opacity: 0.86},
 ];
-const SCALE_GAP = 10;
 const SCROLL_EVENT_THROTTLE = 16;
 
 type FriendSessionPhotosProps = {
@@ -95,7 +89,10 @@ function FriendSessionPhotos({
 
   return (
     <View
-      style={{width, height, backgroundColor: theme.skeletonBase}}
+      style={[
+        styles.skeletonBG,
+        StyleUtils.getWidthAndHeightStyle(width, height),
+      ]}
       testID="friend-session-photos">
       <ScrollView
         horizontal
@@ -121,7 +118,7 @@ function FriendSessionPhotos({
             })}
             accessibilityRole={CONST.ROLE.BUTTON}
             onPress={() => onOpenPhoto(index)}
-            style={{width, height}}
+            style={StyleUtils.getWidthAndHeightStyle(width, height)}
             testID={`friend-session-photo-${index}`}>
             {!!photo.signed && index <= furthest + 1 && (
               <Image
@@ -141,7 +138,7 @@ function FriendSessionPhotos({
         style={[
           styles.pAbsolute,
           styles.pointerEventsNone,
-          {left: 0, right: 0, bottom: 0, paddingTop: SHADE_ABOVE_ROW},
+          styles.friendSessionPhotosShade,
         ]}>
         {/* Behind the number, not around it: on iOS a gradient's own padding
             moves its children down twice, which put the number below the
@@ -166,7 +163,7 @@ function FriendSessionPhotos({
             numbers={numbers}
             isOnPhoto
             rowStyle={styles.ph4}
-            scaleStyle={{marginTop: SCALE_GAP}}
+            scaleStyle={styles.friendSessionScale}
           />
         </View>
       </View>
@@ -178,13 +175,9 @@ function FriendSessionPhotos({
           styles.pAbsolute,
           styles.alignItemsCenter,
           styles.justifyContentCenter,
-          {
-            top: buttonTop,
-            left: BACK_LEFT,
-            width: BACK_SIZE,
-            height: BACK_SIZE,
-            borderRadius: BACK_SIZE / 2,
-          },
+          styles.friendSessionPhotosBack,
+          StyleUtils.getTop(buttonTop),
+          StyleUtils.getCircleStyle(BACK_SIZE),
           StyleUtils.getBackgroundColorWithOpacityStyle(
             theme.photoScrim,
             BACK_OPACITY,
@@ -209,13 +202,9 @@ function FriendSessionPhotos({
           style={[
             styles.pAbsolute,
             styles.justifyContentCenter,
-            {
-              top: buttonTop + (BACK_SIZE - COUNT_HEIGHT) / 2,
-              paddingHorizontal: COUNT_PADDING,
-              right: COUNT_RIGHT,
-              height: COUNT_HEIGHT,
-              borderRadius: COUNT_HEIGHT / 2,
-            },
+            styles.friendSessionPhotosCount,
+            StyleUtils.getTop(buttonTop + (BACK_SIZE - COUNT_HEIGHT) / 2),
+            StyleUtils.getHeight(COUNT_HEIGHT),
             StyleUtils.getBackgroundColorWithOpacityStyle(
               theme.photoScrim,
               COUNT_OPACITY,
@@ -223,7 +212,7 @@ function FriendSessionPhotos({
           ]}
           testID="friend-session-photo-count">
           <Text
-            style={[styles.textLabel, styles.textStrong, {color: theme.white}]}>
+            style={[styles.textLabel, styles.textStrong, styles.textOnPhoto]}>
             {`${current + 1}/${photos.length}`}
           </Text>
         </PressableWithFeedback>
