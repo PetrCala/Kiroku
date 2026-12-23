@@ -1,5 +1,6 @@
 import React from 'react';
 import {View} from 'react-native';
+import sortBy from 'lodash/sortBy';
 import type {DrinkingSession, DrinkKey} from '@src/types/onyx';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useLocalize from '@hooks/useLocalize';
@@ -8,6 +9,8 @@ import * as DS from '@userActions/DrinkingSession';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
 import useAddDrinks from '@hooks/useAddDrinks';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
+import useUsualDrinks from '@hooks/useUsualDrinks';
+import {putPickedFirst} from '@libs/UsualDrinks';
 import CONST from '@src/CONST';
 import useTheme from '@hooks/useTheme';
 import * as KirokuIcons from './Icon/KirokuIcons';
@@ -24,12 +27,22 @@ type DrinkTypesViewProps = {
 /**
  * One stepper per drink type: the drink controls of the legacy session
  * screen. A session with the capture UI logs drinks from `AddDrinkPanel`.
+ *
+ * The user's usual drinks come first, as picked, and the rest keep the fixed
+ * order. Their usual servings don't apply: this screen has no servings to
+ * show.
  */
 function DrinkTypesView({session}: DrinkTypesViewProps) {
   const {translate} = useLocalize();
   const preferences = useCurrentUserPreferences();
   const styles = useThemeStyles();
   const theme = useTheme();
+  const usualDrinks = useUsualDrinks();
+  const drinkKeys = putPickedFirst(
+    usualDrinks?.order ?? [],
+    DrinkData.map(({key}) => key),
+  );
+  const drinks = sortBy(DrinkData, ({key}) => drinkKeys.indexOf(key));
 
   const handleAddDrinks = useAddDrinks(session);
 
@@ -56,7 +69,7 @@ function DrinkTypesView({session}: DrinkTypesViewProps) {
         </Text>
       </View>
       <View>
-        {DrinkData.map(drink => {
+        {drinks.map(drink => {
           const drinkKey = drink.key;
           const iconSource = drink.icon;
           const drinkName = translate(findDrinkNameTranslationKey(drinkKey));

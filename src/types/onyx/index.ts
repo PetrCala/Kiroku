@@ -92,6 +92,8 @@ import type {
   DrinksToUnits,
   Theme,
   SessionColorPalette,
+  UsualDrinks,
+  UsualServing,
 } from './Preferences';
 import type RefusedWrite from './RefusedWrite';
 import type {RefusedWriteList} from './RefusedWrite';
@@ -313,5 +315,7 @@ export type {
   SessionsPage,
   UserStatus,
   UserStatusList,
+  UsualDrinks,
+  UsualServing,
   WaitingProductEvents,
 };
