@@ -10,21 +10,21 @@ Everything here is behind the `FIRST_RUN_SETUP` flag, off in every build. The us
 
 ## 1. Decisions
 
-| #   | Decision                | Choice                                                                                                                                                                                        |
-| --- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| O1  | How many questions      | **One.** "What do you usually drink?", after the username. A question gets in only if the answer changes what the person sees right away.                                                     |
-| O2  | Skipping                | **One tap, always on screen.** The footer button reads "Skip" until a drink is picked, then "Continue". Skipping loses nothing: Home and the wheel fall back to the general order.            |
-| O3  | What's preselected      | **Nothing.** A preselected answer mostly comes back unchanged, and we couldn't tell it from a real one.                                                                                       |
-| O4  | Order                   | **The order of tapping is the order of the drinks.** The first one picked is the first on the wheel. No numbers on the rows: beside a drink, a number reads as a count.                      |
-| O5  | Size and strength       | **A visible default, not a question.** A picked drink shows its usual serving ("500 ml · 5%"). Tapping that opens the same steppers the session screen has. Leaving it alone is fine.         |
-| O6  | Local servings          | **Czech and Slovak devices start from Czech pours:** small beer 300 ml, wine 200 ml. Elsewhere the app's defaults stand.                                                                      |
-| O7  | Units                   | **Not asked.** What a unit is worth stays in Settings.                                                                                                                                        |
-| O8  | Language                | **Taken from the device, not asked.** A new account on a Czech device goes through onboarding in Czech. The first step has a one-tap switch to the other language.                            |
-| O9  | Where it ends           | **On Home, with the drinks ready to tap.** While there are no sessions, Home lists the picked drinks with a plus each. One tap starts a live session with that drink in it.                   |
-| O10 | How long the pick holds | **Three sessions' worth, fading.** A few logged nights outweigh it. Nights logged before the pick count for little, so a change made in Settings shows at once.                               |
-| O11 | Existing users          | **Never shown the question.** The same picker is in Settings > Preferences, as "Your usual drinks".                                                                                           |
-| O12 | Push permission         | **Not asked here.** It stays where it is, after the first friend request, when there's something to be notified about. It matches `docs/notifications.md`.                                    |
-| O13 | What stays out          | **Goals, limits, reasons for drinking, weight, sex, a typical week, comparisons, streaks, a tutorial.** None of them helps log a drink.                                                       |
+| #   | Decision                | Choice                                                                                                                                                                                |
+| --- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| O1  | How many questions      | **One.** "What do you usually drink?", after the username. A question gets in only if the answer changes what the person sees right away.                                             |
+| O2  | Skipping                | **One tap, always on screen.** The footer button reads "Skip" until a drink is picked, then "Continue". Skipping loses nothing: Home and the wheel fall back to the general order.    |
+| O3  | What's preselected      | **Nothing.** A preselected answer mostly comes back unchanged, and we couldn't tell it from a real one.                                                                               |
+| O4  | Order                   | **The order of tapping is the order of the drinks.** The first one picked is the first on the wheel. No numbers on the rows: beside a drink, a number reads as a count.               |
+| O5  | Size and strength       | **A visible default, not a question.** A picked drink shows its usual serving ("500 ml · 5%"). Tapping that opens the same steppers the session screen has. Leaving it alone is fine. |
+| O6  | Local servings          | **Czech and Slovak devices start from Czech pours:** small beer 300 ml, wine 200 ml. Elsewhere the app's defaults stand.                                                              |
+| O7  | Units                   | **Not asked.** What a unit is worth stays in Settings.                                                                                                                                |
+| O8  | Language                | **Taken from the device, not asked.** A new account on a Czech device goes through onboarding in Czech. The first step has a one-tap switch to the other language.                    |
+| O9  | Where it ends           | **On Home, with the drinks ready to tap.** While there are no sessions, Home lists the picked drinks with a plus each. One tap starts a live session with that drink in it.           |
+| O10 | How long the pick holds | **Three sessions' worth, fading.** A few logged nights outweigh it. Nights logged before the pick count for little, so a change made in Settings shows at once.                       |
+| O11 | Existing users          | **Never shown the question.** The same picker is in Settings > Preferences, as "Your usual drinks".                                                                                   |
+| O12 | Push permission         | **Not asked here.** It stays where it is, after the first friend request, when there's something to be notified about. It matches `docs/notifications.md`.                            |
+| O13 | What stays out          | **Goals, limits, reasons for drinking, weight, sex, a typical week, comparisons, streaks, a tutorial.** None of them helps log a drink.                                               |
 
 ---
 
@@ -68,13 +68,13 @@ The counter reads "Step 1 of 3". With the flag off it stays "of 2" and nothing e
 > **What do you usually drink?**
 > Start with the one you have most. They'll be first when you add a drink.
 
-- Seven rows, one per drink type, in the general order (§4.2). Each is the full width and at least 56 pt high: icon, name, and a check on the right when picked. The rows don't move when picked.
+- Seven rows, one per drink type: beer, small beer, wine, strong shot, weak shot, cocktail, other. It's a reading order, so like sits with like and "Other" ends the list. Each row is the full width and at least 56 pt high: icon, name, and a check on the right when picked. The rows don't move when picked.
 - Tapping a row picks it, tapping again unpicks it. Unpicking and picking again moves a drink to the end.
-- Under a picked row, its serving: "500 ml · 5%". Tapping it opens two steppers in place, size and strength, the ones the session screen uses. One row is open at a time.
-- The serving shows only where the session screen has servings (`SESSIONS_V2_SCHEMA` on). On the older session screen it would change nothing, so it isn't there.
+- Under a picked row, its serving: "500 ml · 5%". Tapping it opens two steppers in place, size and strength, the ones the session screen uses. Each row opens and closes on its own, so nothing above the finger moves.
+- The serving shows only where the session screen has servings (`SESSIONS_V2_SCHEMA` on). On the older session screen it would change nothing, so it isn't there, and no serving is saved that wasn't shown.
 - One footer button: "Skip" while nothing is picked, "Continue" once something is. Under it: "You can change this in Settings."
 - Both finish onboarding. Neither waits for the network.
-- Back returns to the username.
+- Back returns to the username, also when the app was reopened on this step. Back never leads out of onboarding.
 
 ### 3.3 Home before the first session
 
@@ -85,7 +85,7 @@ Replaces the welcome text while the account has no sessions, picks or not. It's 
 
 - One row per drink: icon, name, serving (same condition as §3.2), and a plus. The whole row is the target. It's the picked drinks, at most four. With no pick, the first three of the general order.
 - Tapping a row starts a live session, adds that drink with its serving, and opens the session. A second tap while it's starting does nothing.
-- Under the rows, two text buttons: "Something else" starts a live session with nothing in it, and "Add a past night" opens the after-the-fact entry.
+- Under the rows, two quiet buttons: "Something else" starts a live session with nothing in it, and "Add a past night" opens the after-the-fact entry.
 - The plus button stays where it is.
 - When starting fails, or the session list hasn't loaded, it says what the plus button says today.
 
@@ -94,7 +94,9 @@ Replaces the welcome text while the account has no sessions, picks or not. It's 
 Settings > Preferences > Drinks and Units > **Your usual drinks**: the same picker with a "Save" button.
 
 - Someone with a saved pick sees it. Someone without one, but with sessions, sees the drinks they log most already picked, in order, so changing a serving doesn't need a pick from scratch.
+- "The drinks they log most" are the ones that make up 80% of the drinks they've logged, four at most.
 - Saving only a serving leaves the order alone (§4.1).
+- A drink that's already picked when the screen opens shows its saved serving, or the app's default. The local pours (O6) apply only to a drink picked after that, so saving never changes a serving the person didn't see.
 - Unpicking everything and saving clears the pick.
 - Nothing points existing users to it.
 
@@ -119,13 +121,13 @@ type UsualDrinks = {
   order: DrinkKey[];
   /** When the order was last answered, a skip included (ms) */
   order_at: number;
-  /** Usual servings that differ from the type's default. Picked drinks only. */
+  /** Usual servings that differ from the type's default, for the drinks picked on screen. */
   servings: Array<{key: DrinkKey; volume_ml: number; abv: number}>;
 };
 ```
 
 - **`servings` is a list, not a map:** the app merges preferences deeply, and a map would keep a removed drink's serving.
-- **The whole object is written each time.** The database drops empty arrays, so a reader treats a missing `order` or `servings` as empty.
+- **The whole object is written each time.** The database drops empty arrays, so a reader treats a missing `order` or `servings` as empty. Unknown and repeated drinks are ignored, and the rest is used.
 - **`order_at` changes only when the order was asked about.** The step always sets it, a skip included, which is how "skipped" differs from "never asked". Settings keeps the stored value unless the order changed; when only a serving changed and no order was ever saved, it writes an empty `order` and `order_at: 0`.
 - **Friends don't see it.** The API's view of a friend's preferences is an allow list.
 
@@ -133,11 +135,12 @@ type UsualDrinks = {
 
 `buildDrinkProfile` takes the pick and uses it as the person's own prior, in place of the general one.
 
-- **The prior's order**: the picked drinks as picked, then the rest in the general order. Its weights fall by a fixed ratio down the list, so the wheel follows it exactly before anything is logged.
+- **The prior's order**: the picked drinks as picked, then the rest in the general order. Its weights fall by a fixed ratio down the list, so the wheel follows it exactly before anything is logged. The ratio is steeper for a pick than for the general order: the first pick stays first through one night of something else and gives way after two.
 - **The general order**: beer, strong shot, wine, weak shot, other, cocktail, small beer. It's the app's guess for somebody who hasn't said, and it replaces the current one for accounts without a pick while the flag is on.
 - **Weight**: a pick weighs as much as three sessions, less with every session logged after it, and never less than the general prior does today.
+- **It's mixed into each part of the day**, not only the overall order. Otherwise one evening would outweigh it on the wheel.
 - **Sessions logged before the pick count for a tenth.** When a session was logged comes from its id (`getPushIDTime`), not from its date: a night entered afterwards has an old date and is still newer information than the pick.
-- The wheel and the live card rank again when the pick changes, at the same moments they do today. Never under a thumb.
+- The wheel and the live card rank again at the moments they do today: when the screen comes back into view, and when the first data to rank by arrives. A pick changed on another phone waits for one of those. Never under a thumb.
 - **The older session screen** (`DrinkTypesView`) lists the picked drinks first, then the rest in its fixed order. Without a pick it doesn't change.
 
 ### 4.3 Servings
@@ -152,17 +155,18 @@ type UsualDrinks = {
 
 ## 5. Edge cases
 
-| Case                                                | What happens                                                                                                                                             |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App killed on the drinks step                       | It opens there again. The step isn't saved as the last visited path, because an older build couldn't open it.                                             |
-| Flag turned off while somebody is on the step       | On the next launch the old two-step flow finishes as it does today.                                                                                      |
-| Offline                                             | Terms, picks and finishing are queued. The username still needs a connection, as today.                                                                  |
-| An invite link brought them                         | It's handled once onboarding ends, as today. The step costs them one tap, and the drinks are right in the session they join.                              |
-| The API doesn't know the preference yet             | The pick works until the next app open and is then gone. That's why the API goes first.                                                                  |
-| Flag turned off after a pick was saved              | The pick stays stored and nothing reads it.                                                                                                              |
-| A stored pick has an unknown or repeated drink      | It's ignored; the rest of the pick is used.                                                                                                              |
-| Live session already running on another device       | Home shows its live card, not the first-drink list.                                                                                                      |
-| An old account that never logged                    | Sees the first-drink list, without having been asked anything.                                                                                           |
+| Case                                           | What happens                                                                                                                 |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| App killed on the drinks step                  | It opens there again. The step isn't saved as the last visited path, because an older build couldn't open it.                |
+| Flag turned off before the step is finished    | On the next launch the old two-step flow finishes as it does today.                                                          |
+| Offline                                        | Terms, picks and finishing are queued. The username still needs a connection, as today.                                      |
+| An invite link brought them                    | It's handled once onboarding ends, as today. The step costs them one tap, and the drinks are right in the session they join. |
+| The API doesn't know the preference yet        | The pick works until the next app open and is then gone. That's why the API goes first.                                      |
+| Flag turned off after a pick was saved         | The pick stays stored and nothing reads it.                                                                                  |
+| Flag turned off while the step is on screen    | The step still finishes normally. A flag that arrives late can't strand anybody.                                             |
+| Signed in on a second phone                    | It gets a new pick with its next full load, like every other preference.                                                     |
+| Live session already running on another device | Home shows its live card, not the first-drink list.                                                                          |
+| An old account that never logged               | Sees the first-drink list, without having been asked anything.                                                               |
 
 ---
 
@@ -173,7 +177,8 @@ type UsualDrinks = {
 - `order`: at most seven known drink keys, no repeats.
 - `order_at`: a whole number, zero or more.
 - `servings`: at most seven, known keys, no repeats, with the same limits on `volume_ml` and `abv` as a session entry has.
-- Anything else is a 400, as for the other checked preferences. The database rules check the same shape.
+- All three fields are required, and nothing else is allowed. Anything malformed is a 400. In a call that carries another valid preference, a malformed `usual_drinks` is skipped instead, as the other checked preferences are.
+- The database rules check the same shape, except for repeats.
 
 **Order of shipping:** kiroku-api to production, then the flag. The app can be merged at any time.
 
@@ -204,7 +209,13 @@ All of §1 is a proposal. These are the ones most worth a look:
 6. **The pick is worth three sessions** (O10).
 7. **Usual servings are remembered across nights**, for the drinks somebody picks. How size and strength are entered is still open in the capture redesign; this uses today's steppers and will follow whatever replaces them.
 
-## 9. Later
+## 9. Found on the way
+
+- **The Czech names of the two shots are about size, the servings about strength.** "Malý panák" (small shot) is the weak shot, 40 ml at 20%, but a Czech small shot is 20 ml at 40%. The pure alcohol is the same, so statistics aren't off, but this step now shows the serving beside the name. Either the Czech name or the Czech serving should change. Not changed here, because the wheel has the same mismatch.
+- **In a shared session, "the latest drink of that type" can be a friend's.** The wheel already offers the serving of whoever logged last. With this flag on, the live card's quick add does too. The person's own latest would be better, once shared sessions are on.
+- **A start that fails from the plus button leaves the loading overlay up.** Home's list clears its own.
+
+## 10. Later
 
 - Millilitres or ounces, and local pours for more countries, once people there use the app.
 - The watch's default drink from the pick.
