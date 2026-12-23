@@ -57,7 +57,7 @@ Coding standards for the Kiroku app. Each standard is a standalone file in `rule
 
 ### Styling
 
-- [STYLING-1](rules/styling-1-no-raw-hex.md) — No raw colors outside the theme
+- [STYLING-1](rules/styling-1-no-raw-hex.md): No raw colors outside the theme
 - [STYLING-2](rules/styling-2-use-theme-hook.md) — Use the useTheme hook, never import theme files directly
 - [STYLING-3](rules/styling-3-pick-specific-token.md) — Pick the most specific semantic token for the role
 - [STYLING-4](rules/styling-4-brand-color-sync.md) — Brand color edits go through the sync script

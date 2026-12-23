@@ -51,4 +51,4 @@ Flag ONLY when ALL of these are true:
 
 - keys added in `src/styles/index.ts` and `src/styles/utils/`
 - `padding:`, `margin:`, `flex:`, `flexDirection:`, `alignItems:` as the only properties of a new style
-- `backgroundColor:` alone with a theme color (`StyleUtils.getBackgroundColorStyle`, or a named background such as `highlightBG`)
+- `backgroundColor:` alone with a theme color (look for a named background such as `highlightBG`)

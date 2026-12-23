@@ -39,15 +39,15 @@ What it means:
 
 ## 2. How the system is organised now
 
-| Place                                             | Holds                                                                                                                                    |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/styles/variables.ts`                         | Sizes: fonts, line heights, radii, icons, components, columns                                                                            |
-| `src/styles/theme/colors.ts`                      | Every raw colour, the session palettes, and the shadows                                                                                  |
-| `src/styles/theme/themes/*.ts`, `theme/types.ts`  | What each colour means, per theme                                                                                                        |
-| `src/styles/utils/*.ts`                           | Helper classes: `spacing`, `flex`, `sizing`, `borders`, `positioning`, `display` and so on                                               |
-| `src/styles/index.ts`                             | `staticStyles(theme)` in `StyleSheet.create`, `dynamicStyles(theme)` for functions, `plainStyles(theme)` for objects a library needs raw |
-| `src/styles/utils/index.ts`, `utils/generators/*` | `StyleUtils`: functions that compute a style from arguments                                                                              |
-| Components                                        | `useThemeStyles`, `useStyleUtils`, `useTheme`, and arrays of named styles                                                                |
+| Place                                             | Holds                                                                                                                                          |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/styles/variables.ts`                         | Sizes: fonts, line heights, radii, icons, components, columns                                                                                  |
+| `src/styles/theme/colors.ts`                      | Every raw colour, the session palettes, and the shadows                                                                                        |
+| `src/styles/theme/themes/*.ts`, `theme/types.ts`  | What each colour means, per theme                                                                                                              |
+| `src/styles/utils/*.ts`                           | Helper classes: `spacing`, `flex`, `sizing`, `borders`, `positioning`, `display` and so on                                                     |
+| `src/styles/index.ts`                             | `staticStyles(theme)` in `StyleSheet.create`, `dynamicStyles(theme)` for functions, `plainStyles(theme)` for objects that must stay uncompiled |
+| `src/styles/utils/index.ts`, `utils/generators/*` | `StyleUtils`: functions that compute a style from arguments                                                                                    |
+| Components                                        | `useThemeStyles`, `useStyleUtils`, `useTheme`, and arrays of named styles                                                                      |
 
 `index.ts` stays one file. Expensify keeps more than 8,000 lines in one and splits by kind, not by feature. Splitting ours by feature
 would be a new invention, and every sync with upstream would have to undo it.
@@ -61,7 +61,8 @@ would be a new invention, and every sync with upstream would have to undo it.
    twice. Keys that are equal by accident stay, because they'd have to be split again at the next design change.
 4. **Local style sheets move into `index.ts`** under names that carry the component: `countBadge`, `countBadgeText`.
 5. **Order inside `index.ts` stays**, so that open branches rebase cleanly. Functions move to `dynamicStyles`.
-6. **Numbers in `index.ts` stay numbers** unless several places must agree on them. Expensify's sheet does the same.
+6. **Numbers in `index.ts` stay numbers** unless several places must agree on them, or they're font sizes or line heights.
+   Those are entries of `variables.ts`. Expensify's sheet does the same.
 
 ### Sizes that follow the phone's text setting
 
@@ -73,7 +74,9 @@ screenshot and is wrong for people with larger text. The 31 raw font sizes and l
 
 Web is where the new split could show. With compiled styles, react-native-web lets a specific property beat a general one whatever
 their order: `paddingLeft` beats a later `padding`. With plain objects the later one wins. iOS and Android always worked the first
-way. Every place where the order could matter was checked; section 6 has the result.
+way. In a list that mixes the two, web lets the plain object win whatever the order: `[{padding: 8}, styles.pl4]` has a left
+padding of 8 on web and 16 on a phone. Only between two values of the exact same property does the later one win everywhere.
+Every place where the order could matter was checked; section 6 has the result.
 
 `lineHeight: undefined` differs too, but it did before this change as well. iOS and Android clear the earlier line height, web
 ignores the entry, and compiling the style doesn't change either.

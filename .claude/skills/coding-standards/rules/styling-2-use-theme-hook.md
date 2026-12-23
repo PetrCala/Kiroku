@@ -7,7 +7,7 @@ title: Use the useTheme hook, never import theme files directly
 
 ### Reasoning
 
-The app supports light and dark themes via a runtime context. Importing a specific theme file (e.g. `import lightTheme from '@styles/theme/themes/light'`) hard-codes one variant and breaks theme switching. The lint config already blocks direct imports of `@styles/theme`, `@styles/theme/themes`, `@styles/theme/colors`, `@styles/index`, and `@styles/utils` for this reason — components must consume the active theme through `useTheme()`, computed styles through `useThemeStyles()`, and style helpers through `useStyleUtils()`.
+The app supports light and dark themes via a runtime context. Importing a specific theme file (e.g. `import lightTheme from '@styles/theme/themes/light'`) hard-codes one variant and breaks theme switching. The lint config already blocks direct imports of `@styles/theme`, `@styles/theme/themes`, `@styles/theme/colors`, `@styles/index`, and `@styles/utils` for this reason. Components must consume the active theme through `useTheme()`, computed styles through `useThemeStyles()`, and style helpers through `useStyleUtils()`.
 
 ### Incorrect
 
@@ -31,19 +31,18 @@ function Card() {
 ### Correct
 
 ```tsx
-import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
+import useThemeStyles from '@hooks/useThemeStyles';
 
 function Card() {
   const theme = useTheme();
-  const StyleUtils = useStyleUtils();
+  const styles = useThemeStyles();
+  // In a style, a theme color comes from a helper class or a named style.
+  // In a prop, it comes from the theme.
   return (
-    <View
-      style={[
-        StyleUtils.getBackgroundColorStyle(theme.cardBG),
-        StyleUtils.getBorderColorStyle(theme.border),
-      ]}
-    />
+    <View style={[styles.highlightBG, styles.border]}>
+      <Icon src={KirokuIcons.Beer} fill={theme.icon} />
+    </View>
   );
 }
 ```
