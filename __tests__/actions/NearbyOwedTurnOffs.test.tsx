@@ -7,7 +7,8 @@
  * (actions, API, queue, Onyx, sign-out's clear), with a small server behind the
  * stubbed HTTP layer.
  */
-import {act, render} from '@testing-library/react-native';
+import {act, render, renderHook} from '@testing-library/react-native';
+import type {RenderHookResult} from '@testing-library/react-native';
 import React from 'react';
 import Onyx from 'react-native-onyx';
 import NearbyManager from '@components/Nearby/NearbyManager';
@@ -221,13 +222,10 @@ Onyx.connectWithoutView({
   },
 });
 
-let standing: ReturnType<typeof useNearbyFriends> | undefined;
-function App() {
-  standing = useNearbyFriends();
-  return <NearbyManager />;
-}
-
 let app: ReturnType<typeof render> | undefined;
+let hook: RenderHookResult<ReturnType<typeof useNearbyFriends>, void>;
+/** Where the user stands, as the app sees it. */
+const getStanding = () => hook.result.current;
 
 async function setOffline(isOffline: boolean): Promise<void> {
   mockIsOffline = isOffline;
@@ -243,15 +241,16 @@ async function signIn(userID: string): Promise<void> {
       [ONYXKEYS.SESSION]: {authToken: 'tok', userID},
       [ONYXKEYS.CREDENTIALS]: {},
       [ONYXKEYS.DEVICE_ID]: 'phone',
-      [ONYXKEYS.PREFERENCES]: server as never,
+      [ONYXKEYS.PREFERENCES]: server,
       [ONYXKEYS.ONGOING_SESSION_DATA]: {
         id: `session-of-${userID}`,
         ongoing: true,
         start_time: Date.now(),
-      } as never,
+      },
     }),
   );
-  app = render(<App />);
+  app = render(<NearbyManager />);
+  hook = renderHook(() => useNearbyFriends());
   await settle();
 }
 
@@ -260,6 +259,7 @@ async function signOut(): Promise<void> {
   await act(() => Nearby.clearNearbyBeforeSignOut(true));
   mockUserID = undefined;
   app?.unmount();
+  hook.unmount();
   await act(async () => Session.cleanupSession());
   await settle();
 }
@@ -292,6 +292,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   app?.unmount();
+  hook.unmount();
 });
 
 it('stays off after signing out offline, and tells the server first', async () => {
@@ -303,12 +304,12 @@ it('stays off after signing out offline, and tells the server first', async () =
   expect(owed).toEqual({petr: {everything: true}});
 
   await signIn('petr');
-  expect(standing).toMatchObject({isOn: false, takesPart: false});
+  expect(getStanding()).toMatchObject({isOn: false, takesPart: false});
   await setOffline(false);
   expect(arrived).toEqual([UPDATE_NEARBY_SETTINGS]);
   expect(server.nearby_enabled).toBe(false);
   expect(owed?.petr?.everything).toBeUndefined();
-  expect(standing?.isOn).toBe(false);
+  expect(getStanding().isOn).toBe(false);
 });
 
 it('turns a friend off before the first square after signing in', async () => {
@@ -321,7 +322,7 @@ it('turns a friend off before the first square after signing in', async () => {
   await signIn('petr');
   expect(arrived).toEqual([UPDATE_NEARBY_SETTINGS, SEND_NEARBY_PING]);
   expect(pingedWith[0].nearby_friends).toEqual({eva: true});
-  expect(standing?.pickedFriendIDs).toEqual(['eva']);
+  expect(getStanding().pickedFriendIDs).toEqual(['eva']);
   expect(owed?.petr?.friends?.kuba).toBeUndefined();
 });
 
@@ -336,7 +337,7 @@ it('stays off here for as long as the server will not take it', async () => {
   expect(arrived).toEqual([UPDATE_NEARBY_SETTINGS]);
   expect(server.nearby_enabled).toBe(true);
   expect(owed).toEqual({petr: {everything: true}});
-  expect(standing).toMatchObject({isOn: false, takesPart: false});
+  expect(getStanding()).toMatchObject({isOn: false, takesPart: false});
 });
 
 it("leaves another user of the phone alone, and keeps the first one's", async () => {
@@ -346,7 +347,7 @@ it("leaves another user of the phone alone, and keeps the first one's", async ()
 
   await setOffline(false);
   await signIn('eva');
-  expect(standing?.isOn).toBe(true);
+  expect(getStanding().isOn).toBe(true);
   expect(arrived).toEqual([SEND_NEARBY_PING]);
   expect(owed).toEqual({petr: {everything: true}});
 });
@@ -362,7 +363,7 @@ it('does not turn off what was turned on for another device since', async () => 
   expect(arrived).toEqual([]);
   expect(server.nearby_enabled).toBe(true);
   expect(owed?.petr?.everything).toBeUndefined();
-  expect(standing).toMatchObject({isOn: false, isOnElsewhere: true});
+  expect(getStanding()).toMatchObject({isOn: false, isOnElsewhere: true});
 });
 
 it('leaves nothing on the phone once the server has confirmed', async () => {
