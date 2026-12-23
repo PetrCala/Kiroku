@@ -27,11 +27,20 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          # Both parents of the pull request's merge commit, for the step below.
+          fetch-depth: 2
+
+      - name: Check for changes beyond docs
+        id: changes
+        run: echo "HAS_CODE_CHANGES=$(.github/scripts/hasCodeChanges.sh)" >> "$GITHUB_OUTPUT"
 
       - name: Setup Bun
+        if: steps.changes.outputs.HAS_CODE_CHANGES != 'false'
         uses: ./.github/actions/composite/setupBun
 
       # `--parallel` also gives every test file its own module registry, which
       # the suite needs; plain `bun test` lets files leak into each other.
       - name: Unit tests
+        if: steps.changes.outputs.HAS_CODE_CHANGES != 'false'
         run: bun test --parallel --shard=${{ matrix.chunk }}/${{ strategy.job-total }}
