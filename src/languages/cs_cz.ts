@@ -1717,6 +1717,7 @@ export default {
       noSessions: 'Zatím žádné relace',
       noSessionsDetail: 'Uvidíte tu své relace a relace přátel odsud.',
       sessionsFailed: 'Relace se nepodařilo načíst.',
+      sessionsEnd: 'To jsou všechny relace, vaše i přátel odsud.',
     },
     session: {
       host: ({displayName}: InviteDisplayNameParams) =>
