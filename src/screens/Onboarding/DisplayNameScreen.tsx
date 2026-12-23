@@ -10,6 +10,7 @@ import Text from '@components/Text';
 import TextInput from '@components/TextInput';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import {useFirebase} from '@context/global/FirebaseContext';
+import useFeatureFlag from '@hooks/useFeatureFlag';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import * as ErrorUtils from '@libs/ErrorUtils';
@@ -19,7 +20,7 @@ import * as ValidationUtils from '@libs/ValidationUtils';
 import * as Onboarding from '@userActions/Onboarding';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type SCREENS from '@src/SCREENS';
+import SCREENS from '@src/SCREENS';
 import INPUT_IDS from '@src/types/form/PickUsernameForm';
 import type {StackScreenProps} from '@react-navigation/stack';
 
@@ -28,14 +29,14 @@ type DisplayNameScreenProps = StackScreenProps<
   typeof SCREENS.ONBOARDING.DISPLAY_NAME
 >;
 
-// eslint-disable-next-line no-empty-pattern
-function DisplayNameScreen({}: DisplayNameScreenProps) {
+function DisplayNameScreen({navigation}: DisplayNameScreenProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const {auth} = useFirebase();
   const [loadingText] = useOnyx(ONYXKEYS.APP_LOADING_TEXT);
   const userData = useCurrentUserData();
   const currentDisplayName = userData?.profile?.display_name ?? '';
+  const isFirstRunSetupEnabled = useFeatureFlag('FIRST_RUN_SETUP');
   const [isSaving, setIsSaving] = useState(false);
   const [serverErrorMessage, setServerErrorMessage] = useState('');
   // The spinner replaces the form, so what was typed is kept here to come back.
@@ -51,6 +52,19 @@ function DisplayNameScreen({}: DisplayNameScreenProps) {
       setIsSaving(true);
       setSubmittedUsername(values.username);
       try {
+        if (isFirstRunSetupEnabled) {
+          // Back from the usual drinks with the same name there is nothing to
+          // save, and no reason to need a connection a second time.
+          const isSaved =
+            userData?.profile?.username_chosen === true &&
+            values.username.trim() === currentDisplayName;
+          if (!isSaved) {
+            await Onboarding.setDisplayName(auth.currentUser, values.username);
+          }
+          // Within the modal's own stack, for the reason TermsScreen gives.
+          navigation.navigate(SCREENS.ONBOARDING.USUAL_DRINKS);
+          return;
+        }
         await Onboarding.setDisplayName(auth.currentUser, values.username);
         await Onboarding.completeOnboarding();
         Onboarding.navigateAfterOnboarding();
@@ -83,8 +97,7 @@ function DisplayNameScreen({}: DisplayNameScreenProps) {
   return (
     <OnboardingScreenLayout
       testID={DisplayNameScreen.displayName}
-      currentStep={2}
-      totalSteps={2}
+      screen={SCREENS.ONBOARDING.DISPLAY_NAME}
       shouldShowOfflineIndicator={false}>
       {isSaving || !!loadingText ? (
         <FullScreenLoadingIndicator

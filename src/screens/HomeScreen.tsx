@@ -57,6 +57,7 @@ import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import Button from '@components/Button';
 import SessionsCalendarCompactSkeleton from '@components/SessionsCalendar/SessionsCalendarCompactSkeleton';
 import NoSessionsInfo from '@components/NoSessionsInfo';
+import FirstDrinkList from '@components/FirstDrinkList';
 import useNetwork from '@hooks/useNetwork';
 import useBottomTabBarHeight from '@hooks/useBottomTabBarHeight';
 import FriendSuggestionsSection from '@components/FriendSuggestions/FriendSuggestionsSection';
@@ -144,6 +145,7 @@ function HomeScreen({route}: HomeScreenProps) {
   // The bell in the header (docs/notifications.md). It reads its own data.
   const isBellShown = useFeatureFlag('NOTIFICATION_BELL');
   const areSuggestionsEnabled = useFeatureFlag('FRIEND_SUGGESTIONS');
+  const isFirstRunSetupEnabled = useFeatureFlag('FIRST_RUN_SETUP');
   // The feed waits for its one-time screen (docs/session-feed.md, 8.10), which
   // comes up over Home for a user who hasn't been past it yet.
   const {isFeedShown, isFeedIntroDue} = getFeedIntroState(
@@ -264,6 +266,16 @@ function HomeScreen({route}: HomeScreenProps) {
     !isSessionOngoing &&
     !isFeedIntroDue;
 
+  const isLiveCardShown = !!isSessionOngoing && !isLeavingLiveSession;
+  // With a session live there is none to start, and its card is above.
+  const areFirstDrinksShown =
+    isFirstRunSetupEnabled && contentState === 'empty' && !isLiveCardShown;
+  // Their buttons end at the right edge, under the start button on a small
+  // screen, so they get to scroll clear of it.
+  const contentPaddingBottom = areFirstDrinksShown
+    ? startButtonBottom + variables.floatingActionButtonSize
+    : startButtonBottom;
+
   const renderMainContent = () => {
     if (contentState === 'loading') {
       return (
@@ -283,7 +295,10 @@ function HomeScreen({route}: HomeScreenProps) {
       );
     }
     if (contentState === 'empty') {
-      return <NoSessionsInfo />;
+      if (!isFirstRunSetupEnabled) {
+        return <NoSessionsInfo />;
+      }
+      return areFirstDrinksShown ? <FirstDrinkList /> : null;
     }
     // contentState === 'data' — both values are resolved; the guard re-narrows
     // them for the type system (and is a harmless defensive fallback).
@@ -340,7 +355,7 @@ function HomeScreen({route}: HomeScreenProps) {
   // adding a drink further down than that (`SessionInvitesCard`). Friends who
   // might be nearby come after them, in the same shape (`NearbyCard`).
   const renderBanner = () => {
-    if (isSessionOngoing && !isLeavingLiveSession) {
+    if (isLiveCardShown) {
       return (
         <>
           <LiveSessionCard />
@@ -442,7 +457,7 @@ function HomeScreen({route}: HomeScreenProps) {
             isReady={contentState === 'data' || contentState === 'empty'}
             areSuggestionsAllowed={areSuggestionsAllowed}
             contentContainerStyle={StyleUtils.getPaddingBottom(
-              startButtonBottom,
+              contentPaddingBottom,
             )}
             floatingButtonBottom={
               startButtonBottom +
@@ -455,7 +470,7 @@ function HomeScreen({route}: HomeScreenProps) {
             ref={scrollViewRef}
             contentContainerStyle={[
               styles.ph4,
-              StyleUtils.getPaddingBottom(startButtonBottom),
+              StyleUtils.getPaddingBottom(contentPaddingBottom),
             ]}>
             {renderBanner()}
             <SessionInvitesCard />

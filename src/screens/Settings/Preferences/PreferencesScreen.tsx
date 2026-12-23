@@ -10,6 +10,7 @@ import type {TranslationPaths} from '@src/languages/types';
 import type {Route} from '@src/ROUTES';
 import ScreenWrapper from '@components/ScreenWrapper';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
+import useFeatureFlag from '@hooks/useFeatureFlag';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWaitForNavigation from '@hooks/useWaitForNavigation';
@@ -51,6 +52,7 @@ function PreferencesScreen({route}: PreferencesScreenProps) {
   const styles = useThemeStyles();
   const {singleExecution} = useSingleExecution();
   const preferences = useCurrentUserPreferences();
+  const isFirstRunSetupEnabled = useFeatureFlag('FIRST_RUN_SETUP');
   const waitForNavigate = useWaitForNavigation();
 
   // const handleFirstDayOfWeekToggle = (value: boolean) => {
@@ -103,6 +105,14 @@ function PreferencesScreen({route}: PreferencesScreenProps) {
         'preferencesScreen.drinksAndUnitsSection.description',
       ),
       items: [
+        ...(isFirstRunSetupEnabled
+          ? [
+              {
+                title: translate('usualDrinks.title'),
+                pageRoute: ROUTES.SETTINGS_USUAL_DRINKS,
+              },
+            ]
+          : []),
         {
           title: translate(
             'preferencesScreen.drinksAndUnitsSection.drinksToUnits',
@@ -124,7 +134,7 @@ function PreferencesScreen({route}: PreferencesScreenProps) {
         },
       ],
     }),
-    [translate, colorPaletteDescription],
+    [translate, colorPaletteDescription, isFirstRunSetupEnabled],
   );
 
   /**

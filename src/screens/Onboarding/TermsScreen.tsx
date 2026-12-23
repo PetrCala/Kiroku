@@ -1,12 +1,14 @@
 import React, {useCallback} from 'react';
 import OnboardingScreenLayout from '@components/OnboardingScreenLayout';
 import TermsScreenContent from '@components/TermsScreenContent';
+import useFeatureFlag from '@hooks/useFeatureFlag';
 import useLocalize from '@hooks/useLocalize';
 import type {OnboardingModalNavigatorParamList} from '@libs/Navigation/types';
 import * as Onboarding from '@userActions/Onboarding';
 import ROUTES from '@src/ROUTES';
 import SCREENS from '@src/SCREENS';
 import type {StackScreenProps} from '@react-navigation/stack';
+import LanguageSwitch from './LanguageSwitch';
 
 type TermsScreenProps = StackScreenProps<
   OnboardingModalNavigatorParamList,
@@ -15,6 +17,7 @@ type TermsScreenProps = StackScreenProps<
 
 function TermsScreen({navigation}: TermsScreenProps) {
   const {translate} = useLocalize();
+  const isFirstRunSetupEnabled = useFeatureFlag('FIRST_RUN_SETUP');
 
   // Navigate within the OnboardingModalNavigator's inner stack instead of
   // through the global `Navigation` helper. The global helper routes through
@@ -29,9 +32,8 @@ function TermsScreen({navigation}: TermsScreenProps) {
   return (
     <OnboardingScreenLayout
       testID={TermsScreen.displayName}
-      currentStep={1}
-      totalSteps={2}
-      isFirstScreen>
+      screen={SCREENS.ONBOARDING.TERMS}>
+      {!!isFirstRunSetupEnabled && <LanguageSwitch />}
       <TermsScreenContent
         title={translate('onboarding.terms.heading')}
         description={translate('onboarding.terms.description')}
