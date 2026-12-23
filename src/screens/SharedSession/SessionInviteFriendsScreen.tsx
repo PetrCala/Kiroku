@@ -6,6 +6,8 @@ import type {StackScreenProps} from '@react-navigation/stack';
 import Button from '@components/Button';
 import FixedFooter from '@components/FixedFooter';
 import FlatList from '@components/FlatList';
+import getGroupChips from '@components/Groups/getGroupChips';
+import GroupChips from '@components/Groups/GroupChips';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import ScreenWrapper from '@components/ScreenWrapper';
 import FriendPickerRow from '@components/Social/FriendPickerRow';
@@ -17,6 +19,8 @@ import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useFriendsData from '@hooks/useFriendsData';
+import useGroupList from '@hooks/useGroupList';
+import useGroupSessionsEnabled from '@hooks/useGroupSessionsEnabled';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
 import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
@@ -172,6 +176,26 @@ function SessionInviteFriendsPicker({
         getNicknameMapping(profileList, 'display_name'),
       ),
     );
+  };
+
+  // The user's groups, to pick everybody from one at once (docs/groups.md, 4.8).
+  const areGroupsShown = useGroupSessionsEnabled() && !isLoading && mayInvite;
+  const {groups} = useGroupList();
+  const groupChips = areGroupsShown
+    ? getGroupChips({
+        groups,
+        friendIDs: friends,
+        selected: sendable,
+        canSelect: userID =>
+          !!profileList[userID]?.display_name &&
+          getStatus(userID) === 'selectable',
+        limit: remainingSlots,
+      })
+    : [];
+  const onPickGroup = (picked: UserID[]) => {
+    setErrorKind(null);
+    setSentCount(null);
+    setSelected(picked);
   };
 
   const onToggle = (userID: UserID) => {
@@ -340,6 +364,7 @@ function SessionInviteFriendsPicker({
           searchOnTextChange
         />
       ) : null}
+      <GroupChips chips={groupChips} onPick={onPickGroup} />
       <View style={styles.flex1}>{renderList()}</View>
       {friends.length > 0 ? (
         <FixedFooter style={styles.pt3}>
