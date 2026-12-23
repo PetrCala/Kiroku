@@ -511,9 +511,9 @@ describe('reporting', () => {
       description: '',
     });
     await press('confirm-yes');
-    expect(Navigation.goBack).toHaveBeenCalledWith(
-      ROUTES.GROUP_INVITED.getRoute(GROUP_ID),
-    );
+    // The invite is under the modal.
+    expect(Navigation.dismissModal).toHaveBeenCalledTimes(1);
+    expect(Navigation.goBack).not.toHaveBeenCalled();
   });
 
   it('keeps what was written when it failed', async () => {
