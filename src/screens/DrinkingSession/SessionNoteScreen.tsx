@@ -47,7 +47,7 @@ function SesssionNoteScreen({route}: SessionNoteScreenProps) {
       if (!ValidationUtils.isValidSessionNote(values.note)) {
         ErrorUtils.addErrorMessage(
           errors,
-          'sessionNoteScreen',
+          INPUT_IDS.NOTE,
           translate('sessionNoteScreen.error.noteTooLongError'),
         );
       }
