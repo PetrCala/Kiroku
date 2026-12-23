@@ -9,6 +9,7 @@ import React from 'react';
  */
 
 type MockProps = {
+  numberOfLines?: number;
   children?: React.ReactNode;
   footer?: React.ReactNode;
   testID?: string;
@@ -55,8 +56,12 @@ function MockPressable({
   );
 }
 
-function MockText({children, testID}: MockProps) {
-  return <Text testID={testID}>{children}</Text>;
+function MockText({children, testID, numberOfLines}: MockProps) {
+  return (
+    <Text testID={testID} numberOfLines={numberOfLines}>
+      {children}
+    </Text>
+  );
 }
 
 function MockSwitch({isOn, onToggle, disabled, accessibilityLabel}: MockProps) {
