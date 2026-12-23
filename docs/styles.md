@@ -164,10 +164,10 @@ stays changed its value; `modalBackdrop` only spells black as `#000000` now.
 | Values of the merged, moved and named keys | 192 names, the same in 20 cases: web, iOS and Android, both themes, text sizes 1, 1.35 and 3 (3 on phones only) |
 | Values of the inline objects that went     | 298 places, 144,500 comparisons with sample values, no difference                                               |
 | Order of styles on web                     | 440 pairs that set related properties, run through react-native-web's own code, no difference                   |
-| Screens on web                             | SCREENS_RESULT                                                                                                  |
+| Screens on web                             | 262 screens and states in light and dark, 711,108 elements: no pixel and no computed style differs              |
 
 The screens are pictures of one build before and one after, on a made-up account with a stopped clock. The comparison looks at every
-pixel and at the computed style of every element. It covers all 71 screens that have a name in `SCREENS.ts`; the five other names
+pixel and at the computed style of every element. One picture was taken again, because its clock read a minute less. It covers all 71 screens that have a name in `SCREENS.ts`; the five other names
 there belong to navigators.
 
 What this doesn't show:
