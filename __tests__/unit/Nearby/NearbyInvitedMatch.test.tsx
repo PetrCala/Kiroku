@@ -50,7 +50,7 @@ jest.mock('@hooks/useNearbyMatches', () => {
 });
 jest.mock('@hooks/useNearbyFriends', () => ({
   __esModule: true,
-  default: () => ({liveSessionID: 'mine'}),
+  default: () => ({liveSessionID: 'mine', pickedFriendIDs: ['kuba']}),
 }));
 jest.mock('@hooks/useNearbyFriendsEnabled', () => ({
   __esModule: true,

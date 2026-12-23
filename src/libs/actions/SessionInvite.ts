@@ -4,6 +4,7 @@ import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import type {PendingSessionInvite} from '@libs/SessionInviteUtils';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSessionId, SessionInvite} from '@src/types/onyx';
+import {answerInviteFrom} from './Nearby';
 import {
   getSharedSessionErrorKind,
   respondToSessionInvite,
@@ -35,6 +36,8 @@ function sessionInviteUpdate(
  * means there was no pending invite left to decline (it was answered on
  * another device, or the session ended and took it along), which is the same
  * outcome: the invite stays gone and nothing is reported.
+ *
+ * It says no to the inviter's nearby match too (`answerInviteFrom`).
  */
 async function declineSessionInvite(
   invite: PendingSessionInvite,
@@ -44,16 +47,19 @@ async function declineSessionInvite(
     return;
   }
   const {sessionId, ...record} = invite;
-  Onyx.update([sessionInviteUpdate(uid, sessionId, null)]);
-  try {
-    await respondToSessionInvite(sessionId, {accept: false});
-  } catch (error) {
-    if (getSharedSessionErrorKind(error) === 'not_found') {
-      return;
+  await answerInviteFrom(invite.invited_by, async () => {
+    Onyx.update([sessionInviteUpdate(uid, sessionId, null)]);
+    try {
+      await respondToSessionInvite(sessionId, {accept: false});
+    } catch (error) {
+      if (getSharedSessionErrorKind(error) === 'not_found') {
+        return;
+      }
+      // Back before the match is, which it hides.
+      await Onyx.update([sessionInviteUpdate(uid, sessionId, record)]);
+      throw error;
     }
-    Onyx.update([sessionInviteUpdate(uid, sessionId, record)]);
-    throw error;
-  }
+  });
 }
 
 export default declineSessionInvite;

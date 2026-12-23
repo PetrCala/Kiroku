@@ -1,10 +1,7 @@
-import {useEffect, useSyncExternalStore} from 'react';
-import useCurrentUserData from '@hooks/useCurrentUserData';
+import {useEffect} from 'react';
 import useIsAppVisible from '@hooks/useIsAppVisible';
 import useNearbyFriends from '@hooks/useNearbyFriends';
 import useNetwork from '@hooks/useNetwork';
-import {getMatches, subscribe} from '@libs/Nearby/matchesStore';
-import {getPendingSessionInvites} from '@libs/SessionInviteUtils';
 import * as Nearby from '@userActions/Nearby';
 
 /**
@@ -16,10 +13,8 @@ import * as Nearby from '@userActions/Nearby';
  */
 function NearbyManager() {
   const {isOn, isTurnOffOwed, liveSessionID, takesPart} = useNearbyFriends();
-  const matches = useSyncExternalStore(subscribe, getMatches);
   const isVisible = useIsAppVisible();
   const {isOffline} = useNetwork();
-  const userData = useCurrentUserData();
 
   // Something turned off before a sign-out, or before the app was closed, may
   // not have reached the server. It doesn't wait for a session or the flag.
@@ -56,21 +51,6 @@ function NearbyManager() {
     }
     return Nearby.startSendingPings(liveSessionID);
   }, [canSend, liveSessionID]);
-
-  // A session invite from a friend takes the place of their match, for good:
-  // declining the invite doesn't bring the match back. The match may also come
-  // after the invite.
-  const inviterKey = getPendingSessionInvites(userData?.session_invites)
-    .map(invite => invite.invited_by)
-    .join(',');
-  useEffect(() => {
-    inviterKey
-      .split(',')
-      .filter(inviterID => !!matches[inviterID])
-      .forEach(inviterID => {
-        Nearby.replaceMatchWithInvite(inviterID);
-      });
-  }, [inviterKey, matches]);
 
   return null;
 }

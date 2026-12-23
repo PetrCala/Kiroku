@@ -62,7 +62,7 @@ function NearbyMatchContent({friendID, navigation}: NearbyMatchContentProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const {isOffline} = useNetwork();
-  const {liveSessionID} = useNearbyFriends();
+  const {liveSessionID, pickedFriendIDs} = useNearbyFriends();
   const current = useNearbyMatches().find(
     nearby => nearby.friendID === friendID,
   );
@@ -143,7 +143,7 @@ function NearbyMatchContent({friendID, navigation}: NearbyMatchContentProps) {
           return;
         }
         settle('invited');
-        Nearby.replaceMatchWithInvite(friendID);
+        Nearby.finishNearbyMatch(friendID);
       })
       .catch((error: unknown) => {
         const currentSessionId = SharedSession.getCurrentSharedSessionId(error);
@@ -343,7 +343,8 @@ function NearbyMatchContent({friendID, navigation}: NearbyMatchContentProps) {
             style={match.ended ? undefined : styles.mt1}
             testID="nearby-match-not-now"
           />
-          {nearby?.isFriend ? (
+          {/* A friend who left and came back is no longer picked. */}
+          {nearby?.isFriend && pickedFriendIDs.includes(friendID) ? (
             <Button
               link
               large

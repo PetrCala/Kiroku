@@ -1,11 +1,9 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
-import {act, render} from '@testing-library/react-native';
+import {render} from '@testing-library/react-native';
 import React, {StrictMode} from 'react';
 import NearbyManager from '@components/Nearby/NearbyManager';
-import type * as MatchesStoreModule from '@libs/Nearby/matchesStore';
 import * as MatchesStore from '@libs/Nearby/matchesStore';
 import * as Nearby from '@userActions/Nearby';
-import type {NearbyMatches, UserData} from '@src/types/onyx';
 
 type Standing = {
   isOn: boolean;
@@ -17,7 +15,6 @@ type Standing = {
 let mockStanding: Standing;
 let mockIsVisible = true;
 let mockIsOffline = false;
-let mockUserData: Partial<UserData> = {};
 
 jest.mock('@hooks/useNearbyFriends', () => ({
   __esModule: true,
@@ -33,18 +30,18 @@ jest.mock('@hooks/useNetwork', () => ({
 }));
 jest.mock('@hooks/useCurrentUserData', () => ({
   __esModule: true,
-  default: () => mockUserData,
+  default: () => ({
+    session_invites: {
+      theirs: {session_id: 'theirs', invited_by: 'kuba', invited_at: 1},
+    },
+  }),
 }));
 const mockStop = jest.fn();
 jest.mock('@userActions/Nearby', () => ({
+  dismissNearbyMatch: jest.fn(),
+  finishNearbyMatch: jest.fn(),
   forgetNearby: jest.fn(),
   readNearbyMatches: jest.fn(),
-  // Its part on this phone. The request is tested with the actions.
-  replaceMatchWithInvite: jest.fn((friendID: string) => {
-    jest
-      .requireActual<typeof MatchesStoreModule>('@libs/Nearby/matchesStore')
-      .answerMatch(friendID);
-  }),
   sendOwedTurnOffs: jest.fn(),
   startSendingPings: jest.fn(() => mockStop),
 }));
@@ -52,7 +49,6 @@ jest.mock('@userActions/Nearby', () => ({
 const mockStart = jest.mocked(Nearby.startSendingPings);
 const mockRead = jest.mocked(Nearby.readNearbyMatches);
 const mockForget = jest.mocked(Nearby.forgetNearby);
-const mockReplace = jest.mocked(Nearby.replaceMatchWithInvite);
 
 const running = () => mockStart.mock.calls.length - mockStop.mock.calls.length;
 
@@ -61,8 +57,6 @@ beforeEach(() => {
   mockStanding = {isOn: true, liveSessionID: 'session-1', takesPart: true};
   mockIsVisible = true;
   mockIsOffline = false;
-  mockUserData = {};
-  MatchesStore.clearMatches();
 });
 
 it('reads the matches and sends squares while everything holds', () => {
@@ -164,42 +158,14 @@ it('sends what is owed off, without a session and with the feature off', () => {
   expect(Nearby.sendOwedTurnOffs).toHaveBeenCalledTimes(1);
 });
 
-describe('a friend who sends an invite', () => {
+it('finishes no match because of an invite that is only waiting', () => {
   const now = Date.now();
-  const answer: NearbyMatches = {
+  // The friend may still take it back, and leave nothing behind.
+  MatchesStore.setMatches({
     kuba: {at: now, expires_at: now + 60_000, action: 'invite'},
-    eva: {at: now, expires_at: now + 60_000, action: 'invite'},
-  };
-  const inviteFromKuba: Partial<UserData> = {
-    session_invites: {
-      theirs: {session_id: 'theirs', invited_by: 'kuba', invited_at: now},
-    },
-  };
-  const shown = () => Object.keys(MatchesStore.getMatches());
-
-  it('loses their match for good, on the server too', () => {
-    MatchesStore.setMatches(answer);
-    const {rerender} = render(<NearbyManager />);
-    expect(shown()).toEqual(['kuba', 'eva']);
-    mockUserData = inviteFromKuba;
-    rerender(<NearbyManager />);
-    expect(shown()).toEqual(['eva']);
-    expect(mockReplace.mock.calls).toEqual([['kuba']]);
-
-    // Declined, and the next ping's answer still lists the match.
-    mockUserData = {};
-    rerender(<NearbyManager />);
-    act(() => MatchesStore.setMatches(answer));
-    expect(shown()).toEqual(['eva']);
-    expect(mockReplace).toHaveBeenCalledTimes(1);
   });
-
-  it('loses one that is found while the invite waits', () => {
-    mockUserData = inviteFromKuba;
-    render(<NearbyManager />);
-    expect(mockReplace).not.toHaveBeenCalled();
-    act(() => MatchesStore.setMatches(answer));
-    expect(mockReplace.mock.calls).toEqual([['kuba']]);
-    expect(shown()).toEqual(['eva']);
-  });
+  render(<NearbyManager />);
+  expect(Object.keys(MatchesStore.getMatches())).toEqual(['kuba']);
+  expect(Nearby.finishNearbyMatch).not.toHaveBeenCalled();
+  expect(Nearby.dismissNearbyMatch).not.toHaveBeenCalled();
 });

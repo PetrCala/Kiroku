@@ -25,17 +25,24 @@ type NearbyFriendMatch = {
 
 /**
  * The friends who might be nearby, newest first. Empty unless it's on here and a
- * session is running, and without friends who are no longer picked, people the
- * user has blocked and anybody whose session invite is waiting, because the
- * invite takes the card's place. A match leaves the list the moment it expires.
+ * session is running, and without people the user has blocked. A match leaves
+ * the list the moment it expires.
  *
- * Somebody who ends the friendship looks like somebody whose session is over:
- * the card stays for its hour, with nothing left to do about it. Taking it away
- * at that moment would tell the user who did it.
+ * An invite from the friend takes the card's place, but only while it waits. If
+ * they take it back, the card is there again for the rest of its hour, or
+ * inviting and withdrawing would be a way to leave nothing behind.
+ *
+ * Beyond that only the user's own doing takes a card away, and what they do
+ * takes it out of the store (`answerMatch`). So a friend who isn't picked isn't
+ * left out here: ending the friendship takes the pick along, and coming back
+ * with an old invite link doesn't bring it back. Somebody who ends the
+ * friendship looks like somebody whose session is over: the card stays, with
+ * nothing left to do about it. Taking it away at that moment would tell the
+ * user who did it.
  */
 function useNearbyMatches(): NearbyFriendMatch[] {
   const matches = useSyncExternalStore(subscribe, getMatches);
-  const {isOn, liveSessionID, friendIDs, pickedFriendIDs} = useNearbyFriends();
+  const {isOn, liveSessionID, friendIDs} = useNearbyFriends();
   const userData = useCurrentUserData();
   const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);
 
@@ -50,8 +57,7 @@ function useNearbyMatches(): NearbyFriendMatch[] {
     .filter(
       ([friendID]) =>
         !inviterIDs.includes(friendID) &&
-        !isBlocked(userData.blocked, friendID) &&
-        (pickedFriendIDs.includes(friendID) || !friendIDs.includes(friendID)),
+        !isBlocked(userData.blocked, friendID),
     )
     .map(([friendID, match]) => {
       const profile = userDataList?.[friendID]?.profile;

@@ -8,6 +8,7 @@ import * as API from '@libs/API';
 import {getKirokuRoute} from '@libs/API/kirokuRoutes';
 import {SIDE_EFFECT_REQUEST_COMMANDS} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
+import * as MatchesStore from '@libs/Nearby/matchesStore';
 import type {PendingSessionInvite} from '@libs/SessionInviteUtils';
 import declineSessionInvite from '@userActions/SessionInvite';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -33,6 +34,14 @@ jest.mock('@libs/API', () => ({
   makeRequestWithSideEffects: jest.fn(),
   read: jest.fn(),
 }));
+
+// What the nearby actions need besides.
+jest.mock('@libs/Network/SequentialQueue', () => ({}));
+jest.mock('@userActions/Device', () => ({
+  getDeviceID: () => Promise.resolve('phone'),
+}));
+jest.mock('@userActions/DrinkingSession', () => ({}));
+jest.mock('@userActions/PersistedRequests', () => ({}));
 
 const mockedRequest = jest.mocked(API.makeRequestWithSideEffects);
 const mockedOnyxUpdate = jest.mocked(Onyx.update);
@@ -65,6 +74,7 @@ function inviteUpdate(value: unknown) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  MatchesStore.clearMatches();
 });
 
 describe('declineSessionInvite', () => {
@@ -120,5 +130,74 @@ describe('declineSessionInvite', () => {
     await expect(declineSessionInvite(INVITE)).resolves.toBeUndefined();
     expect(mockedOnyxUpdate).toHaveBeenCalledTimes(1);
     expect(mockedOnyxUpdate).toHaveBeenCalledWith(inviteUpdate(null));
+  });
+});
+
+describe('the nearby match with the friend who invited', () => {
+  const {DISMISS_NEARBY_MATCH, RESPOND_SHARED_SESSION_INVITE} =
+    SIDE_EFFECT_REQUEST_COMMANDS;
+  const match = {
+    at: 1,
+    expires_at: Date.now() + 60 * 60 * 1000,
+    action: 'invite' as const,
+  };
+  const shown = () => Object.keys(MatchesStore.getMatches());
+  const sentCommands = () =>
+    mockedRequest.mock.calls.map(([command]) => command);
+  const settle = () =>
+    new Promise<void>(resolve => {
+      setTimeout(resolve, 0);
+    });
+
+  beforeEach(() => {
+    MatchesStore.setMatches({'host-1': match, eva: match});
+  });
+
+  it('is finished with a no, before the invite is gone', async () => {
+    let shownWithoutInvite: string[] | undefined;
+    mockedOnyxUpdate.mockImplementationOnce(() => {
+      shownWithoutInvite = shown();
+      return Promise.resolve();
+    });
+    mockedRequest.mockResolvedValue({jsonCode: 200});
+    await declineSessionInvite(INVITE);
+    await settle();
+    expect(shownWithoutInvite).toEqual(['eva']);
+    expect(shown()).toEqual(['eva']);
+    expect(sentCommands()).toEqual([
+      RESPOND_SHARED_SESSION_INVITE,
+      DISMISS_NEARBY_MATCH,
+    ]);
+    expect(mockedRequest).toHaveBeenLastCalledWith(DISMISS_NEARBY_MATCH, {
+      deviceId: 'phone',
+      friendId: 'host-1',
+    });
+  });
+
+  it('is finished as well when the invite was already gone (404)', async () => {
+    mockedRequest.mockRejectedValueOnce(
+      new HttpsError({message: 'No pending invite', status: '404'}),
+    );
+    await declineSessionInvite(INVITE);
+    await settle();
+    expect(shown()).toEqual(['eva']);
+    expect(sentCommands()).toContain(DISMISS_NEARBY_MATCH);
+  });
+
+  it('waits behind the invite again when the decline fails', async () => {
+    let shownWithInviteBack: string[] | undefined;
+    mockedOnyxUpdate
+      .mockImplementationOnce(() => Promise.resolve())
+      .mockImplementationOnce(() => {
+        shownWithInviteBack = shown();
+        return Promise.resolve();
+      });
+    mockedRequest.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await expect(declineSessionInvite(INVITE)).rejects.toThrow();
+    await settle();
+    // The invite first, or the card would show for a moment.
+    expect(shownWithInviteBack).toEqual(['eva']);
+    expect(shown().sort()).toEqual(['eva', 'host-1']);
+    expect(sentCommands()).toEqual([RESPOND_SHARED_SESSION_INVITE]);
   });
 });

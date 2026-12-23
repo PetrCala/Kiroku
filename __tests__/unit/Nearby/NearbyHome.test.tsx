@@ -368,6 +368,32 @@ describe('the banner', () => {
     expect(banner()).toBeNull();
   });
 
+  it('does not come back with a match that an invite stood in for', () => {
+    const kuba = waiting('kuba', 'Kuba');
+    mockWaiting = [kuba];
+    const {rerender} = render(<NearbyBanner />);
+    expect(banner()).toBeTruthy();
+    // The invite comes while the banner is up, and is taken back.
+    mockWaiting = [];
+    rerender(<NearbyBanner />);
+    mockWaiting = [kuba];
+    rerender(<NearbyBanner />);
+    expect(banner()).toBeNull();
+  });
+
+  it('goes on with the others when one of several is answered', () => {
+    const kuba = waiting('kuba', 'Kuba');
+    const eva = waiting('eva', 'Eva');
+    mockWaiting = [kuba, eva];
+    const {rerender} = render(<NearbyBanner />);
+    mockWaiting = [eva];
+    rerender(<NearbyBanner />);
+    expect(banner()).toHaveTextContent(/title:{"displayName":"Eva"}/);
+    mockWaiting = [kuba, eva];
+    rerender(<NearbyBanner />);
+    expect(banner()).toHaveTextContent(/title:{"displayName":"Eva"}/);
+  });
+
   it('counts several at once, and opens Home', () => {
     mockWaiting = [waiting('kuba', 'Kuba'), waiting('eva')];
     render(<NearbyBanner />);
