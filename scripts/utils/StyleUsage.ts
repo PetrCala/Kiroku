@@ -82,7 +82,7 @@ const SOURCE_FILES = [
   'jest/**/*.{ts,tsx,js,jsx}',
 ];
 const TEST_FILE =
-  /^(__tests__|__mocks__|jest)\/|\.(test|spec|stories)\.[jt]sx?$/;
+  /(^|\/)(__tests__|__mocks__)\/|^jest\/|\.(test|spec|stories)\.[jt]sx?$/;
 const PLATFORM_FILE = /\.(native|ios|android|web|website)(?=\.[jt]sx?$)/;
 
 /** Names that objects of the style system go by. Only used to decide where to ask the checker for a type. */

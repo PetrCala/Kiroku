@@ -378,16 +378,51 @@ describe('findUnusedStyles', () => {
       ).toEqual(['container', 'title', 'header', 'footer']);
     });
 
-    it('lists a key that only a test reads separately', () => {
+    it('lists a key that only a test or a mock reads separately', () => {
       expect(
         findUnused({
-          'src/styles/index.ts': singleFunction('testedStyle: {width: 1},'),
+          'src/styles/index.ts': singleFunction(`
+            testedStyle: {width: 1},
+            mockedStyle: {width: 1},
+          `),
+          'src/hooks/__mocks__/useMocked.ts': `
+            import {defaultStyles} from '@styles/index';
+            export default () => defaultStyles.mockedStyle;
+          `,
           '__tests__/unit/styles.test.ts': `
             import {defaultStyles} from '@styles/index';
             expect(defaultStyles.testedStyle).toBeDefined();
           `,
         }),
-      ).toEqual(['testedStyle:testOnly']);
+      ).toEqual(['testedStyle:testOnly', 'mockedStyle:testOnly']);
+    });
+
+    it('names the places that read a key it cannot tell', () => {
+      const finder = createFinder({
+        'src/styles/index.ts': singleFunction('maybeUsed: {width: 1},'),
+        'src/Component.tsx': `
+          import type {ThemeStyles} from '@styles/index';
+          const read = (styles: ThemeStyles, key: string) => styles[key as keyof ThemeStyles];
+          const readAny = (styles: ThemeStyles & Record<string, unknown>, key: string) => styles[key];
+          export {read, readAny};
+        `,
+      });
+
+      expect(finder.findUnusedStyles().map(({key}) => key)).toEqual([
+        'maybeUsed',
+      ]);
+      expect(finder.findOpaqueUses()).toEqual([
+        expect.objectContaining({
+          file: 'src/Component.tsx',
+          line: 3,
+          text: 'styles[key as keyof ThemeStyles]',
+        }),
+        expect.objectContaining({
+          file: 'src/Component.tsx',
+          line: 4,
+          text: 'styles[key]',
+        }),
+      ]);
     });
   });
 

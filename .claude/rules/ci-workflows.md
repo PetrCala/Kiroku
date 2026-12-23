@@ -19,14 +19,14 @@ Key GitHub Actions workflows:
 - `test.yml`: Unit tests
 - `typecheck.yml`: TypeScript validation
 - `lint.yml`: Code quality checks
-- `unusedStyles.yml`: Fails on keys of `src/styles/index.ts` that the app doesn't read (`scripts/findUnusedStyles.ts`, installed and run with Bun). Runs only on pull requests that touch `src/**` or the script, so it can't be made a required check
+- `unusedStyles.yml`: Fails on keys of `src/styles/index.ts` that the app doesn't read (`scripts/findUnusedStyles.ts`, installed and run with Bun). Runs only on pull requests that touch `src/**`, the script or what it runs on, so it can't be made a required check
 - `mailCanary.yml`: Daily end-to-end check that Firebase Auth mail (password reset, by proxy for all transactional mail) still reaches a real inbox; see [`contributingGuides/MAIL_CANARY.md`](../../contributingGuides/MAIL_CANARY.md)
 - `claude-review.yml`: Automated PR review, **intentionally disabled** (manual `workflow_dispatch` only; do not switch to `pull_request`)
 - `translation-review.yml`: AI review of translation quality, manual `workflow_dispatch` only (the always-on translation gate is the `TranslationContext` unit test)
 
 CI dependency installs are split by workflow:
 
-- JS-only workflows (`lint.yml`, `typecheck.yml`, `test.yml`, `webBuild.yml`, `deployWeb.yml`, `webCanary.yml`, `eslint-suppressions.yml`) install with Bun through `.github/actions/composite/setupBun`. It installs from scratch into a RAM disk, which is faster than any cache of `node_modules`, so don't add one. Pass `node: 'false'` where only Bun runs.
+- JS-only workflows (`lint.yml`, `typecheck.yml`, `test.yml`, `webBuild.yml`, `deployWeb.yml`, `webCanary.yml`, `eslint-suppressions.yml`, `unusedStyles.yml`) install with Bun through `.github/actions/composite/setupBun`. It installs from scratch into a RAM disk, which is faster than any cache of `node_modules`, so don't add one. Pass `node: 'false'` where only Bun runs.
 - Native-build workflows (`testBuild.yml`, `platformDeploy.yml`, `screenshots.yml`) still use npm (`setupNode`, a cache keyed on `package-lock.json`), because dependency postinstall scripts (e.g. `@shopify/react-native-skia`) and the iOS Pods cache key depend on the npm install. Two jobs in `preDeploy.yml` fill their caches from `master`, the only branch whose caches a pull request can read. The Linux one looks first (`lookUpNativeCaches`), and the macOS one starts only if something is missing. A cache key exists in both places: change them together.
 - iOS builds compile C, C++ and Objective-C through ccache (`iosCompileCache`). `seedIosCompileCache.yml` fills it from `master` for test builds. The staging deploy keeps its own, because the production scheme compiles with other paths.
 - Commit what `pod install` writes to `ios/Podfile.lock` and the Xcode project. While `Podfile.lock` and the cached pods differ, every iOS build installs the pods again. A Pods cache hit skips `pod install`, so anything new it reads belongs in `.github/scripts/podsCacheInputs.sh`, which the key is made from.

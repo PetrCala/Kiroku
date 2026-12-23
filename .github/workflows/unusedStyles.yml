@@ -12,6 +12,11 @@ on:
       - src/**
       - scripts/findUnusedStyles.ts
       - scripts/utils/StyleUsage.ts
+      - scripts/utils/CLI.ts
+      - scripts/utils/Logger.ts
+      - bun.lock
+      - package.json
+      - tsconfig.json
       - .github/workflows/unusedStyles.yml
 
 concurrency:
