@@ -35,7 +35,8 @@ flows the web surface can exercise:
   relaunch and clears again. How a flag resolves is left to the unit test.
 - **Experiments and product events** (`experiments.spec.ts`): an experiment
   injected into the app-open response shows the feed in treatment and not in
-  control, and a remote `false` beats it. With counting allowed, the batches for
+  control, and a remote `false` beats it. Both groups are counted as having
+  reached Home, once per launch. With counting allowed, the batches for
   `POST /v1/events` have exactly the shape of `docs/experiments.md`, and an
   endpoint that fails or never answers doesn't hold up a drink. The endpoint is
   answered by the spec, so no server sees the events.

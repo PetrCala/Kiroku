@@ -31,24 +31,27 @@ type EventBatch = {events: Array<Record<string, unknown>>} & Record<
 >;
 
 const EXPERIMENT_ID = 'e2e_feed_1';
+const CHECK_ID = 'e2e_check_1';
 
 // A batch leaves 10 s after its first event, and its request is given up after
 // another 15 s.
 const BATCH_TIMEOUT_MS = 30_000;
 const SESSION_TEST_TIMEOUT_MS = 90_000;
 
-function feedExperiment(treatment: number): Record<string, unknown> {
+function experiment(id: string, treatment: number): Record<string, unknown> {
   return {
-    SESSION_FEED: {
-      id: EXPERIMENT_ID,
-      status: 'running',
-      treatment,
-      min_version: '1.0.0',
-      started_at: 1_800_000_000_000,
-      planned_end_at: 1_802_000_000_000,
-      steps: [{at: 1_800_000_000_000, treatment}],
-    },
+    id,
+    status: 'running',
+    treatment,
+    min_version: '1.0.0',
+    started_at: 1_800_000_000_000,
+    planned_end_at: 1_802_000_000_000,
+    steps: [{at: 1_800_000_000_000, treatment}],
   };
+}
+
+function feedExperiment(treatment: number): Record<string, unknown> {
+  return {SESSION_FEED: experiment(EXPERIMENT_ID, treatment)};
 }
 
 /**
@@ -135,6 +138,14 @@ async function answerEvents(
 
 function namesIn(batches: EventBatch[]): unknown[] {
   return batches.flatMap(({events}) => events.map(({name}) => name));
+}
+
+/** What every event called `name` said, in the order they were posted. */
+function propsIn(batches: EventBatch[], name: string): unknown[] {
+  return batches
+    .flatMap(({events}) => events)
+    .filter(event => event.name === name)
+    .map(({props}) => props);
 }
 
 /**
@@ -255,28 +266,65 @@ test.describe('product events', () => {
       );
     expectClosedShape(batches);
 
-    const events = batches.flatMap(batch => batch.events);
-    const propsOf = (name: string) =>
-      events.filter(event => event.name === name).map(({props}) => props);
-    expect(propsOf('app_opened')).toEqual([{start: 'cold'}]);
-    expect(propsOf('tab_viewed').slice(-2)).toEqual([
+    expect(propsIn(batches, 'app_opened')).toEqual([{start: 'cold'}]);
+    expect(propsIn(batches, 'tab_viewed').slice(-2)).toEqual([
       {tab: 'home'},
       {tab: 'settings'},
     ]);
-    // Once per launch, and the first of the two may have counted it as well.
-    const exposures = propsOf('experiment_exposed');
-    expect(exposures.length).toBeLessThanOrEqual(2);
-    for (const exposure of exposures) {
-      expect(exposure).toEqual({
-        flag: 'SESSION_FEED',
-        experiment: EXPERIMENT_ID,
-        group: 'treatment',
-      });
-    }
     // Nothing is sent twice once the server has taken it.
-    const ids = events.map(({id}) => id);
+    const ids = batches.flatMap(({events}) => events.map(({id}) => id));
     expect(new Set(ids).size).toBe(ids.length);
   });
+
+  // One launch, in which the yes arrives with the answer to the app opening. The
+  // group without the feed has to be counted just like the one with it.
+  for (const {group, checkGroup, treatment} of [
+    {group: 'treatment', checkGroup: 'control', treatment: 100},
+    {group: 'control', checkGroup: 'treatment', treatment: 0},
+  ]) {
+    test(`count an account in ${group} once per launch`, async ({
+      authedPage: page,
+    }) => {
+      test.setTimeout(SESSION_TEST_TIMEOUT_MS);
+      const batches = await answerEvents(page, route =>
+        route.fulfill({status: 200, json: {accepted: 1, dropped: 0}}),
+      );
+      const homePage = await openHome(
+        page,
+        {EXPERIMENTS: true, PRODUCT_EVENTS: true},
+        withExperiments(
+          {
+            ...feedExperiment(treatment),
+            AA_CHECK: experiment(CHECK_ID, 100 - treatment),
+          },
+          {usage_data_enabled: true},
+        ),
+      );
+      await expect
+        .poll(() => namesIn(batches), {timeout: BATCH_TIMEOUT_MS})
+        .toContain('experiment_exposed');
+      await expect(homePage.feed()).toHaveCount(treatment ? 1 : 0);
+
+      // Coming back to Home isn't a second time. The tabs leave in a later
+      // batch, which would carry another exposure too.
+      const tabs = new TabNav(page);
+      await tabs.open('Settings');
+      await expect(tabs.tabScreen('Settings')).toBeVisible();
+      await tabs.open('Home');
+      await expect(homePage.screen()).toBeVisible();
+      await expect
+        .poll(() => propsIn(batches, 'tab_viewed').slice(-2), {
+          timeout: BATCH_TIMEOUT_MS,
+        })
+        .toEqual([{tab: 'settings'}, {tab: 'home'}]);
+
+      expect(propsIn(batches, 'experiment_exposed')).toEqual([
+        {flag: 'SESSION_FEED', experiment: EXPERIMENT_ID, group},
+        {flag: 'AA_CHECK', experiment: CHECK_ID, group: checkGroup},
+      ]);
+      expectClosedShape(batches);
+    });
+  }
 
   test('are not collected without a yes', async ({authedPage: page}) => {
     const batches = await answerEvents(page, route =>
