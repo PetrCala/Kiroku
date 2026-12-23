@@ -189,12 +189,57 @@ describe('refreshGroupList', () => {
     expect(listReads()).toBe(2);
   });
 
-  it('shares a read that is on its way, and lets a forced one through', async () => {
+  it('shares a read that is on its way, and reads again for a forced one', async () => {
     mockedRequest.mockImplementation(() => answerList([ID]));
     await Promise.all([Group.refreshGroupList(), Group.refreshGroupList()]);
     expect(listReads()).toBe(1);
     await Group.refreshGroupList({isForced: true});
     expect(listReads()).toBe(2);
+  });
+
+  it('makes a forced one wait for the read on its way, then reads once more', async () => {
+    let answerFirst = () => {};
+    mockedRequest.mockImplementationOnce(
+      () =>
+        new Promise<Response>(resolve => {
+          answerFirst = () => {
+            answerList([ID]).then(resolve);
+          };
+        }),
+    );
+    mockedRequest.mockImplementation(() => answerList([]));
+    const first = Group.refreshGroupList();
+    const forced = Promise.all([
+      Group.refreshGroupList({isForced: true}),
+      Group.refreshGroupList({isForced: true}),
+    ]);
+    await Promise.resolve();
+    expect(listReads()).toBe(1);
+
+    answerFirst();
+    await expect(first).resolves.toBe(true);
+    await expect(forced).resolves.toEqual([true, true]);
+    expect(listReads()).toBe(2);
+    expect(await getOnyx(ONYXKEYS.GROUP_LIST)).toMatchObject({groups: {}});
+  });
+
+  it('asks nothing for somebody who signed out while waiting', async () => {
+    let answerFirst = () => {};
+    mockedRequest.mockImplementationOnce(
+      () =>
+        new Promise<Response>(resolve => {
+          answerFirst = () => {
+            answerList([ID]).then(resolve);
+          };
+        }),
+    );
+    const first = Group.refreshGroupList();
+    const forced = Group.refreshGroupList({isForced: true});
+    signIn('somebody-else');
+    answerFirst();
+    await expect(first).resolves.toBe(false);
+    await expect(forced).resolves.toBe(false);
+    expect(listReads()).toBe(1);
   });
 
   it('reads again at once for another user', async () => {

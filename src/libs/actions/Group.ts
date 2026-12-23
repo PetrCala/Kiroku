@@ -165,20 +165,25 @@ Onyx.connectWithoutView({
   },
 });
 let storedMonths: Record<string, GroupMonths | undefined> = {};
+/**
+ * Counts the times a month went away, which is how the server takes somebody's
+ * row off every phone. An answer that was asked for before it can still have it.
+ */
+let monthsRemovedCount = 0;
 Onyx.connectWithoutView({
   key: ONYXKEYS.COLLECTION.GROUP_MONTHS,
   waitForCollectionCallback: true,
   callback: value => {
-    storedMonths = value ?? {};
+    const months: typeof storedMonths = value ?? {};
+    if (Object.keys(storedMonths).some(key => !months[key])) {
+      monthsRemovedCount += 1;
+    }
+    storedMonths = months;
   },
 });
 
 /** When the list was last read, and whose it was. */
 let lastListRead: {userID: UserID | undefined; at: number} | undefined;
-
-/** The list read that's on its way. */
-let listRead:
-  {userID: UserID | undefined; promise: Promise<boolean>} | undefined;
 
 /**
  * Counts the groups this device has entered. An answer to a list read that was
@@ -186,12 +191,48 @@ let listRead:
  */
 let enteredCount = 0;
 
+/** A read that's on its way, and the one that starts after it, if any. */
+type SharedRead<T> = {promise: Promise<T>; next?: Promise<T>};
+
+/** The list reads on their way, by user. */
+const listReads = new Map<string, SharedRead<boolean>>();
+
+/** The month reads on their way, by user and group. */
+const monthReads = new Map<string, SharedRead<void>>();
+
 /** When each group's month was last read. Forgotten with the user. */
 let monthsReadAt: {userID: UserID | undefined; byGroup: Map<GroupID, number>} =
   {userID: undefined, byGroup: new Map()};
 
 function getCurrentUserID(): UserID | undefined {
   return getFirebaseAuth().currentUser?.uid;
+}
+
+/**
+ * Read something, or share a read of it that's on its way. When only an answer
+ * from now on will do (`isNewNeeded`), it waits for that one and reads once
+ * more, one time for everybody who asks meanwhile.
+ */
+function shareRead<T>(
+  reads: Map<string, SharedRead<T>>,
+  key: string,
+  read: () => Promise<T>,
+  isNewNeeded = false,
+): Promise<T> {
+  const current = reads.get(key);
+  if (!current) {
+    const promise = read().finally(() => {
+      reads.delete(key);
+    });
+    reads.set(key, {promise});
+    return promise;
+  }
+  if (!isNewNeeded) {
+    return current.promise;
+  }
+  const readAgain = () => shareRead(reads, key, read);
+  current.next ??= current.promise.then(readAgain, readAgain);
+  return current.next;
 }
 
 /** The groups a list read answered with. `undefined` when it brought no list. */
@@ -236,7 +277,11 @@ function removeOtherGroups(groupIDs: ReadonlySet<GroupID>): void {
  * Read the list and take out what it no longer has. Resolves with whether an
  * answer came.
  */
-async function readGroupList(userID: UserID | undefined): Promise<boolean> {
+async function readGroupList(userID: UserID): Promise<boolean> {
+  if (getCurrentUserID() !== userID) {
+    // Signed out while this one waited for another.
+    return false;
+  }
   const enteredBefore = enteredCount;
   // eslint-disable-next-line rulesdir/no-api-side-effects-method
   const response = await API.makeRequestWithSideEffects(
@@ -261,9 +306,12 @@ async function readGroupList(userID: UserID | undefined): Promise<boolean> {
 /**
  * Read the user's groups and invites (`groupList`), and remove from the device
  * every group that isn't in the answer. Called at app open, on a reconnect and
- * when the Friends tab gets focus, and at most once a minute whoever asks, unless
- * `isForced`. Resolves with whether the list is fresh now; a read that failed
- * changes nothing and is tried again the next time. Does nothing with groups off.
+ * when the Friends tab gets focus, and at most once a minute whoever asks. Resolves
+ * with whether the list is fresh now; a read that failed changes nothing and is
+ * tried again the next time. Does nothing with groups off.
+ *
+ * `isForced` is for somebody who knows that the list has changed: it always
+ * reads, and never makes do with an answer that was asked for before.
  */
 function refreshGroupList({
   isForced = false,
@@ -272,20 +320,15 @@ function refreshGroupList({
   if (!isGroupsEnabled() || !userID) {
     return Promise.resolve(false);
   }
-  if (listRead?.userID === userID) {
-    return listRead.promise;
-  }
+  // Signing out takes the list away, and the same user can be back in a moment.
   const isFresh =
+    !!storedList?.groups &&
     lastListRead?.userID === userID &&
     Date.now() - lastListRead.at < CONST.GROUP.LIST_REFRESH_INTERVAL;
   if (isFresh && !isForced) {
     return Promise.resolve(true);
   }
-  const promise = readGroupList(userID).finally(() => {
-    listRead = undefined;
-  });
-  listRead = {userID, promise};
-  return promise;
+  return shareRead(listReads, userID, () => readGroupList(userID), isForced);
 }
 
 /**
@@ -301,6 +344,27 @@ async function withGroupCheck<T>(request: Promise<T>): Promise<T> {
       await refreshGroupList({isForced: true});
     }
     throw error;
+  }
+}
+
+/**
+ * Run a request that takes the user out of a group. A 404 can mean that they're
+ * out of it already: they left on another device, or this is the second try and
+ * only the first answer got lost. So it counts as done once the list no longer
+ * has the group. While it does, it was about something else, such as whoever was
+ * to take over, and the error goes on.
+ */
+async function withGroupExit(
+  groupID: GroupID,
+  request: Promise<unknown>,
+): Promise<void> {
+  try {
+    await withGroupCheck(request);
+  } catch (error) {
+    const isOut = !!storedList?.groups && !storedList.groups[groupID];
+    if (getGroupErrorKind(error) !== 'not_found' || !isOut) {
+      throw error;
+    }
   }
 }
 
@@ -323,8 +387,14 @@ async function openGroup(groupID: GroupID): Promise<void> {
     // eslint-disable-next-line rulesdir/no-api-side-effects-method
     API.makeRequestWithSideEffects(READ_COMMANDS.OPEN_GROUP, {groupID}),
   );
-  if (!storedList?.groups?.[groupID]) {
-    await refreshGroupList({isForced: true});
+  if (storedList?.groups?.[groupID]) {
+    return;
+  }
+  const isListRead = await refreshGroupList({isForced: true});
+  if (!isListRead && !storedList?.groups?.[groupID]) {
+    // The group is there and the list isn't, so nothing can show it yet. That's
+    // a failure to try again, not a group the user isn't in.
+    throw new Error('The list of groups did not come');
   }
 }
 
@@ -343,23 +413,44 @@ function isGroupMonthsFresh(groupID: GroupID): boolean {
   );
 }
 
-/**
- * Read a group's comparison into `groupMonths_<id>`. Only for somebody who takes
- * part in it; for anybody else it's a `not_sharing`.
- */
-async function openGroupMonths(groupID: GroupID): Promise<void> {
-  if (!isGroupsEnabled()) {
-    return;
-  }
+/** Ask for a group's comparison, and note when it came. */
+async function readGroupMonths(
+  groupID: GroupID,
+  userID: UserID | undefined,
+): Promise<void> {
+  const removedBefore = monthsRemovedCount;
   await withGroupCheck(
     // eslint-disable-next-line rulesdir/no-api-side-effects-method
     API.makeRequestWithSideEffects(READ_COMMANDS.OPEN_GROUP_MONTHS, {groupID}),
   );
-  const userID = getCurrentUserID();
+  if (getCurrentUserID() !== userID) {
+    return;
+  }
+  if (monthsRemovedCount !== removedBefore) {
+    // Somebody's row went away meanwhile, and this answer may be from before.
+    await readGroupMonths(groupID, userID);
+    return;
+  }
   if (monthsReadAt.userID !== userID) {
     monthsReadAt = {userID, byGroup: new Map()};
   }
   monthsReadAt.byGroup.set(groupID, Date.now());
+}
+
+/**
+ * Read a group's comparison into `groupMonths_<id>`. Only for somebody who takes
+ * part in it; for anybody else it's a `not_sharing`. The answer is on the device
+ * a moment before this resolves, which makes a screen ask again, so whoever asks
+ * while a read is on its way shares it.
+ */
+function openGroupMonths(groupID: GroupID): Promise<void> {
+  if (!isGroupsEnabled()) {
+    return Promise.resolve();
+  }
+  const userID = getCurrentUserID();
+  return shareRead(monthReads, `${userID}_${groupID}`, () =>
+    readGroupMonths(groupID, userID),
+  );
 }
 
 /**
@@ -410,10 +501,12 @@ async function updateGroup(
  * anybody logged is touched.
  */
 async function deleteGroup(groupID: GroupID): Promise<void> {
-  // eslint-disable-next-line rulesdir/no-api-side-effects-method
-  await API.makeRequestWithSideEffects(
-    SIDE_EFFECT_REQUEST_COMMANDS.DELETE_GROUP,
-    {groupID},
+  await withGroupExit(
+    groupID,
+    // eslint-disable-next-line rulesdir/no-api-side-effects-method
+    API.makeRequestWithSideEffects(SIDE_EFFECT_REQUEST_COMMANDS.DELETE_GROUP, {
+      groupID,
+    }),
   );
 }
 
@@ -454,11 +547,6 @@ async function resetGroupCode(groupID: GroupID): Promise<string> {
 }
 
 /**
- * Start or stop comparing the user's month in this group. Starting is a consent
- * of its own (docs/groups.md, 6.3), so call it only from the button that says
- * what it shares.
- */
-/**
  * Keep the offer to compare folded on a group's page, on this device only
  * (docs/groups.md, 6.3).
  */
@@ -466,6 +554,11 @@ function foldGroupMonthOffer(groupID: GroupID): void {
   Onyx.merge(ONYXKEYS.GROUP_MONTH_OFFERS_FOLDED, {[groupID]: true});
 }
 
+/**
+ * Start or stop comparing the user's month in this group. Starting is a consent
+ * of its own (docs/groups.md, 6.3), so call it only from the button that says
+ * what it shares.
+ */
 async function setGroupCompare(
   groupID: GroupID,
   isSharing: boolean,
@@ -488,10 +581,13 @@ async function reportGroup(
   report: GroupReport,
 ): Promise<void> {
   const description = report.description?.trim();
-  // eslint-disable-next-line rulesdir/no-api-side-effects-method
-  await API.makeRequestWithSideEffects(
-    SIDE_EFFECT_REQUEST_COMMANDS.REPORT_GROUP,
-    {groupID, reason: report.reason, ...(description ? {description} : {})},
+  await withGroupCheck(
+    // eslint-disable-next-line rulesdir/no-api-side-effects-method
+    API.makeRequestWithSideEffects(SIDE_EFFECT_REQUEST_COMMANDS.REPORT_GROUP, {
+      groupID,
+      reason: report.reason,
+      ...(description ? {description} : {}),
+    }),
   );
 }
 
@@ -511,5 +607,6 @@ export {
   setGroupCompare,
   updateGroup,
   withGroupCheck,
+  withGroupExit,
 };
 export type {GroupChanges, GroupErrorKind, GroupReport};

@@ -18,6 +18,9 @@ jest.mock('@userActions/Group', () => ({
   __esModule: true,
   noteGroupEntered: jest.fn(),
   withGroupCheck: jest.fn((request: Promise<unknown>) => request),
+  withGroupExit: jest.fn(
+    (_groupID: string, request: Promise<unknown>) => request,
+  ),
 }));
 
 const mockedRequest = jest.mocked(API.makeRequestWithSideEffects);

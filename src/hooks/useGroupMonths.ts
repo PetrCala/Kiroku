@@ -5,6 +5,7 @@ import * as GroupActions from '@userActions/Group';
 import type {GroupErrorKind} from '@userActions/Group';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {GroupID, GroupMonths} from '@src/types/onyx';
+import useAppFocusEvent from './useAppFocusEvent';
 import useNetwork from './useNetwork';
 import useStoredGroup, {NO_GROUP} from './useStoredGroup';
 
@@ -28,8 +29,9 @@ type GroupMonthsState = {
 /**
  * The comparison of a group (docs/groups.md, 8.4). It's read once the group is
  * there and says that the user takes part, and not again for ten minutes, which
- * is how long the server keeps the counts. When the server clears it, because
- * somebody's row went away, it's read at once.
+ * is how long the server keeps the counts. After that, coming back to the screen
+ * or to the app reads it again: overnight another day is over. When the server
+ * clears it, because somebody's row went away, it's read at once.
  */
 function useGroupMonths(groupID: GroupID | undefined): GroupMonthsState {
   const isFocused = useIsFocused();
@@ -60,9 +62,9 @@ function useGroupMonths(groupID: GroupID | undefined): GroupMonthsState {
     return read();
   };
 
-  // Runs on a visit and when the months go away, and after a failure not again
-  // until one of the two.
-  useEffect(() => {
+  // Runs on a visit, when the app comes back to the front and when the months go
+  // away, and after a failure not again until one of the three.
+  const visit = useCallback(() => {
     if (!isFocused || !groupID) {
       return;
     }
@@ -71,6 +73,8 @@ function useGroupMonths(groupID: GroupID | undefined): GroupMonthsState {
     }
     read();
   }, [isFocused, groupID, hasMonths, read]);
+  useEffect(visit, [visit]);
+  useAppFocusEvent(visit);
 
   const months = isSharing ? storedMonths : undefined;
   return {

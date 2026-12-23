@@ -42,6 +42,13 @@ jest.mock('@hooks/useNetwork', () => ({
   __esModule: true,
   default: () => ({isOffline: mockIsOffline}),
 }));
+let mockComeToFront = () => {};
+jest.mock('@hooks/useAppFocusEvent', () => ({
+  __esModule: true,
+  default: (callback: () => void) => {
+    mockComeToFront = callback;
+  },
+}));
 jest.mock('@userActions/Group', () => ({
   __esModule: true,
   openGroupMonths: jest.fn(),
@@ -103,6 +110,23 @@ describe('useGroupMonths', () => {
     rerender({});
     await act(async () => {});
     expect(mockedOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads it when the app comes to the front, unless it is fresh or not on screen', async () => {
+    const {rerender} = await render();
+    mockedIsFresh.mockReturnValue(true);
+    act(() => mockComeToFront());
+    expect(mockedOpen).toHaveBeenCalledTimes(1);
+
+    mockedIsFresh.mockReturnValue(false);
+    act(() => mockComeToFront());
+    await act(async () => {});
+    expect(mockedOpen).toHaveBeenCalledTimes(2);
+
+    mockIsFocused = false;
+    rerender({});
+    act(() => mockComeToFront());
+    expect(mockedOpen).toHaveBeenCalledTimes(2);
   });
 
   it('reads it at once when the server took it away', async () => {

@@ -161,6 +161,29 @@ describe('the invites that wait', () => {
     expect(result.current[0]?.errors).toBeUndefined();
   });
 
+  it('are each dimmed for as long as their own no is on its way', async () => {
+    mockInvites = [
+      ...mockInvites,
+      {...mockInvites[0], groupID: '-Ngroup00000000000cd', name: 'Práce'},
+    ];
+    const finish: Array<() => void> = [];
+    mockedRespond.mockImplementation(
+      () =>
+        new Promise<void>(resolve => {
+          finish.push(resolve);
+        }),
+    );
+    const result = render();
+    const pending = () => result.current.map(row => row.pendingAction);
+    act(() => result.current[0]?.decline?.onPress());
+    act(() => result.current[1]?.decline?.onPress());
+    expect(pending()).toEqual(['delete', 'delete']);
+    await act(async () => finish[0]?.());
+    expect(pending()).toEqual([undefined, 'delete']);
+    await act(async () => finish[1]?.());
+    expect(pending()).toEqual([undefined, undefined]);
+  });
+
   it('say when the no did not arrive, until that is dismissed', async () => {
     mockedRespond.mockRejectedValue(new Error('boom'));
     const result = render();
