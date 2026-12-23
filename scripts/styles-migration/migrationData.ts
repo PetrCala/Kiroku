@@ -205,9 +205,8 @@ const SPLIT_PATCHES: Patch[] = [
     find: `        style={[
           styles.button,
 `,
-    replace: `        // Flattened, so that on web too the last style wins: \`innerStyles\` may
-        // set \`padding\`, which loses to the button's own \`paddingVertical\` when
-        // both are created styles.
+    replace: `        // Flattened because \`innerStyles\` may set \`padding\`: on web that loses to
+        // the button's own \`paddingVertical\` when both are created styles.
         style={StyleSheet.flatten([
           styles.button,
 `,
@@ -230,7 +229,8 @@ const SPLIT_PATCHES: Patch[] = [
         style,
       ]} // to align outline on focus, border-radius of pressable should be 2px more than Checkbox
 `,
-    replace: `      // Flattened, so that on web too \`style\` wins over the padding set here
+    replace: `      // Flattened because \`style\` may set the padding of one side: on web that
+      // loses to the padding set here when it's a created style
       style={StyleSheet.flatten([
         StyleUtils.getCheckboxPressableStyle(containerBorderRadius + 2),
         style,
@@ -817,6 +817,7 @@ const ${RIM} = 'inset 0 0 0 1px rgba(31, 35, 41, 0.14)';
   })),
   ...KPI_VALUES.map(file => ({
     file,
+    when: 'color: accentColor,',
     find: '{color: accentColor, fontSize: 24, lineHeight: 28},',
     replace: `{
               color: accentColor,
@@ -836,6 +837,7 @@ const ${RIM} = 'inset 0 0 0 1px rgba(31, 35, 41, 0.14)';
       {file, find: `const ${name} = 8;\n`, replace: ''},
       {
         file,
+        when: name,
         find: `${space}width: ${name},\n${space}height: ${name},\n${space}borderRadius: ${name} / 2,\n`,
         replace: `${space}width: variables.liveDotSize,\n${space}height: variables.liveDotSize,\n${space}borderRadius: variables.liveDotSize / 2,\n`,
       },
