@@ -72,8 +72,11 @@ screenshot and is wrong for people with larger text. The 31 raw font sizes and l
 ### `StyleSheet.create` on web
 
 Web is where the new split could show. With compiled styles, react-native-web lets a specific property beat a general one whatever
-their order (`paddingLeft` beats a later `padding`), and `lineHeight: undefined` clears an earlier line height. Plain objects do
-neither. iOS and Android already did both. Every place where the order could matter was checked; section 6 has the result.
+their order: `paddingLeft` beats a later `padding`. With plain objects the later one wins. iOS and Android always worked the first
+way. Every place where the order could matter was checked; section 6 has the result.
+
+`lineHeight: undefined` differs too, but it did before this change as well. iOS and Android clear the earlier line height, web
+ignores the entry, and compiling the style doesn't change either.
 
 ## 4. Decisions for Petr to confirm
 
