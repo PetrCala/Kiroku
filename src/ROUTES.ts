@@ -133,6 +133,7 @@ const ROUTES = {
 
   ONBOARDING_TERMS: 'onboarding/terms',
   ONBOARDING_DISPLAY_NAME: 'onboarding/display-name',
+  ONBOARDING_USUAL_DRINKS: 'onboarding/usual-drinks',
 
   SETTINGS: 'settings',
 
@@ -164,6 +165,7 @@ const ROUTES = {
   SETTINGS_FIRST_DAY_OF_WEEK: 'settings/preferences/first-day-of-week',
   SETTINGS_UNITS_TO_COLORS: 'settings/preferences/units-to-colors',
   SETTINGS_DRINKS_TO_UNITS: 'settings/preferences/drinks-to-units',
+  SETTINGS_USUAL_DRINKS: 'settings/preferences/usual-drinks',
   SETTINGS_COLOR_PALETTE: 'settings/preferences/color-palette',
   SETTINGS_COLOR_PALETTE_CUSTOM: 'settings/preferences/color-palette/custom',
 

@@ -6,14 +6,19 @@ import useAddDrinks from '@hooks/useAddDrinks';
 import useAppFocusEvent from '@hooks/useAppFocusEvent';
 import useDrinkProfile from '@hooks/useDrinkProfile';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
+import useFeatureFlag from '@hooks/useFeatureFlag';
 import useLocalize from '@hooks/useLocalize';
+import useShouldShowCaptureUI from '@hooks/useShouldShowCaptureUI';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useUsualDrinks from '@hooks/useUsualDrinks';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
 import DrinkData from '@libs/DrinkData';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {getSessionDisplayName} from '@libs/SessionName';
 import {rankQuickAdd} from '@libs/DrinkRanking';
+import {getQuickAddServing, getServingOverrides} from '@libs/SessionCapture';
+import {getPickSignature} from '@libs/UsualDrinks';
 import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -37,7 +42,12 @@ const QUICK_ADD_PLUS_SIZE = 16;
  *
  * The row keeps its order while it is on screen, so a chip never moves from
  * under the user's finger; it is re-ranked only when Home comes back into view
- * (focus, the app returning to the foreground) and when a new session starts.
+ * (focus, the app returning to the foreground), when a new session starts and
+ * when the user's pick of usual drinks changes.
+ *
+ * With `FIRST_RUN_SETUP` on, a tap logs the serving the session screen would
+ * offer (`getQuickAddServing`), wherever that screen has servings. Otherwise
+ * it names none, which reads as the type's default.
  *
  * Tapping the card opens the live session. It reads the live buffer itself, so
  * a quick-add re-renders this card, not Home, and the timer ticks inside
@@ -51,6 +61,9 @@ function LiveSessionCard() {
   const preferences = useCurrentUserPreferences();
   const addDrinks = useAddDrinks(session);
   const drinkProfile = useDrinkProfile();
+  const usualDrinks = useUsualDrinks();
+  const isFirstRunSetupEnabled = useFeatureFlag('FIRST_RUN_SETUP');
+  const hasServings = useShouldShowCaptureUI(session);
 
   // The re-rank triggers read the latest inputs through a ref, so they don't
   // re-run on every tap (each tap changes `session`).
@@ -68,13 +81,23 @@ function LiveSessionCard() {
   useFocusEffect(reRank);
   useAppFocusEvent(reRank);
   const sessionID = session?.id;
+  const pickSignature = getPickSignature(usualDrinks);
   useEffect(() => {
     reRank();
-  }, [sessionID, reRank]);
+  }, [sessionID, pickSignature, reRank]);
 
   if (!session?.ongoing) {
     return null;
   }
+
+  const quickAdd = (drinkKey: DrinkKey) => {
+    if (!isFirstRunSetupEnabled || !hasServings) {
+      addDrinks(drinkKey, 1);
+      return;
+    }
+    const serving = getQuickAddServing(session, drinkKey, usualDrinks);
+    addDrinks(drinkKey, 1, getServingOverrides(drinkKey, serving));
+  };
 
   const totalUnits = DSUtils.calculateTotalUnits(
     session,
@@ -176,9 +199,7 @@ function LiveSessionCard() {
                   {drinkName},
                 )}
                 accessibilityRole={CONST.ROLE.BUTTON}
-                onPress={() => {
-                  addDrinks(drinkKey, 1);
-                }}
+                onPress={() => quickAdd(drinkKey)}
                 testID={`live-session-card-add-${drinkKey}`}
                 wrapperStyle={styles.liveSessionCardQuickAddWrapper}
                 style={[

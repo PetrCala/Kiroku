@@ -133,6 +133,13 @@ const CONST = {
     // its number, and the list behind it. Off in every build, internal ones
     // included, until kiroku-api's notification routes are on production.
     NOTIFICATION_BELL: false,
+    // First-run setup (docs/onboarding.md): the question what somebody usually
+    // drinks, the same picker in Settings, the first-drink list on Home, and
+    // the pick's say in the order and the servings drinks are offered in. Off
+    // in every build, internal ones included, because production's API doesn't
+    // accept the `usual_drinks` preference yet and drops it at the next app
+    // open, so it is deliberately not in `INTERNAL_BUILD_FEATURES`.
+    FIRST_RUN_SETUP: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be
   // swapped at any moment belongs here, so never one that decides how data is

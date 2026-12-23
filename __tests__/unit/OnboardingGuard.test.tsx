@@ -103,6 +103,20 @@ describe('OnboardingGuard', () => {
     expect(mockedNavigate).toHaveBeenCalledWith(ROUTES.ONBOARDING_DISPLAY_NAME);
   });
 
+  test('opens the usual drinks step when that is all that is left', async () => {
+    // The flow holds the stored path back here, so the step itself wins.
+    setFlow({
+      shouldFireOnboarding: true,
+      currentOnboardingRoute: ROUTES.ONBOARDING_USUAL_DRINKS,
+      lastVisitedPath: undefined,
+    });
+
+    render(<OnboardingGuard />);
+    await elapseSettleWindow();
+
+    expect(mockedNavigate).toHaveBeenCalledWith(ROUTES.ONBOARDING_USUAL_DRINKS);
+  });
+
   test('falls back to currentOnboardingRoute when lastVisitedPath is non-onboarding', async () => {
     setFlow({
       shouldFireOnboarding: true,

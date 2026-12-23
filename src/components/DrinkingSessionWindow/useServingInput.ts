@@ -1,5 +1,6 @@
 import {useReducer} from 'react';
 import useServingHistory from '@hooks/useServingHistory';
+import useUsualDrinks from '@hooks/useUsualDrinks';
 import {
   getLatestEntry,
   getNextServingStep,
@@ -37,6 +38,7 @@ function useServingInput(
     INITIAL_SERVING_INPUT,
   );
   const history = useServingHistory(session);
+  const usualDrinks = useUsualDrinks();
 
   const drinkKey = state.pad?.drinkKey ?? wheelKey;
   const latestEntryId = drinkKey
@@ -48,7 +50,12 @@ function useServingInput(
   }
 
   const offered = drinkKey
-    ? getQuickAddServing(session, drinkKey, history.latestElsewhere[drinkKey])
+    ? getQuickAddServing(
+        session,
+        drinkKey,
+        history.latestElsewhere[drinkKey],
+        usualDrinks,
+      )
     : undefined;
   if (!drinkKey || !offered) {
     return undefined;

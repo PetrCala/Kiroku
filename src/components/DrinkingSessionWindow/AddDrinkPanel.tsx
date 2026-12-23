@@ -77,7 +77,8 @@ type AddDrinkPanelProps = {
  *   same drink again, is one tap on the button. It stays where the user turns
  *   it, also after an add.
  * - Each drink type starts from the serving last had of it, tonight or on an
- *   earlier night, and keeps the one it is set to here.
+ *   earlier night, and before the first one from the user's usual serving. It
+ *   keeps the one it is set to here.
  * - The steppers go through common servings. Anything else is typed on the
  *   number pad that tapping a value opens over the wheel (`ServingPad`). The
  *   button logs what is on screen, also while the pad is open.
