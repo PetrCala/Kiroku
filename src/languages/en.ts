@@ -1843,7 +1843,7 @@ export default {
       signInHint:
         "Sign in or create an account and we'll bring you right back here.",
       goneTitle: "This link doesn't work any more",
-      gone: "This link doesn't work any more. Ask for a new one.",
+      gone: 'Ask for a new one.',
       inviteGoneTitle: 'This invite is closed',
       inviteGone: 'You may have answered it already, or it was taken back.',
       fullTitle: `This ${GROUP_NOUN.one} is full`,

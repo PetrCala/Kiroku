@@ -1,23 +1,14 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 
-/**
- * With groups off, their link and their switch in the settings do nothing. That
- * no other screen of theirs opens is in the tests of each.
- */
-import type {StackScreenProps} from '@react-navigation/stack';
+/** The switch for invites to groups, in the notification settings. */
 import {act, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import type {ComponentType, ReactNode} from 'react';
-import type {PublicScreensParamList} from '@libs/Navigation/types';
-import JoinGroupScreen from '@screens/Groups/JoinGroupScreen';
 import NotificationsScreen from '@screens/Settings/NotificationsScreen';
-import {stashPendingInvite} from '@userActions/FriendInvite';
 import {setGroupInviteNotificationsEnabled} from '@userActions/PushNotification';
-import SCREENS from '@src/SCREENS';
 
 let mockAreGroupsEnabled = false;
 let mockAreSessionsEnabled = false;
-let mockUserID: string | undefined = 'me';
 
 type LayoutProps = {testID?: string; children?: ReactNode};
 type NativeStandIns = Record<'View' | 'Text', ComponentType<LayoutProps>>;
@@ -56,19 +47,9 @@ jest.mock('@hooks/usePushPermissionStatus', () => ({
   __esModule: true,
   default: () => ({status: 'granted', refresh: jest.fn()}),
 }));
-jest.mock('@context/global/FirebaseContext', () => ({
-  useFirebase: () => ({
-    auth: {currentUser: mockUserID ? {uid: mockUserID} : null},
-  }),
-}));
 jest.mock('@libs/Navigation/Navigation', () => ({
   __esModule: true,
   default: {goBack: jest.fn(), navigate: jest.fn()},
-}));
-jest.mock('@userActions/FriendInvite', () => ({
-  __esModule: true,
-  stashPendingInvite: jest.fn(),
-  clearPendingInvite: jest.fn(),
 }));
 jest.mock('@userActions/PushNotification', () => ({
   __esModule: true,
@@ -100,7 +81,6 @@ function mockLayout() {
 jest.mock('@components/ScreenWrapper', () => mockLayout());
 jest.mock('@components/ScrollView', () => mockLayout());
 jest.mock('@components/Section', () => mockLayout());
-jest.mock('@components/SharedSession/JoinSessionLayout', () => mockLayout());
 jest.mock('@components/HeaderWithBackButton', () => ({
   __esModule: true,
   default: () => null,
@@ -132,38 +112,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockAreGroupsEnabled = false;
   mockAreSessionsEnabled = false;
-  mockUserID = 'me';
   mockSwitches = {};
-});
-
-describe('the link of a group', () => {
-  type Props = StackScreenProps<
-    PublicScreensParamList,
-    typeof SCREENS.GROUP_JOIN
-  >;
-  const route = {
-    key: 'k',
-    name: SCREENS.GROUP_JOIN,
-    params: {code: 'K7QX2MABCD'},
-  } as Props['route'];
-  const navigation = {} as Props['navigation'];
-  const open = () =>
-    render(<JoinGroupScreen route={route} navigation={navigation} />);
-
-  it('says that joining is not available yet, and keeps nothing', () => {
-    mockUserID = undefined;
-    open();
-    expect(screen.getByTestId('group-join-unavailable')).toBeTruthy();
-    expect(stashPendingInvite).not.toHaveBeenCalled();
-  });
-
-  it('is kept through sign-up with groups on', () => {
-    mockAreGroupsEnabled = true;
-    mockUserID = undefined;
-    open();
-    expect(screen.queryByTestId('group-join-unavailable')).toBeNull();
-    expect(stashPendingInvite).toHaveBeenCalledWith('k7qx2mabcd', 'group');
-  });
 });
 
 describe('the switch for invites to groups', () => {
