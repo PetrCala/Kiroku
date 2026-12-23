@@ -12,13 +12,21 @@ import SessionInviteFriendsScreen from '@screens/SharedSession/SessionInviteFrie
 import {shareWithFriends} from '@userActions/SharedSessionJoin';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession} from '@src/types/onyx';
+import type {UserID} from '@src/types/onyx/OnyxCommon';
+import {buildGroupListItem} from '../../utils/groupFixtures';
 
 const SESSION_ID = '-Nsolo';
 const SAM = 'sam';
+const KIM = 'kim';
+const GROUP = 'group-1';
 
 let mockOnyx: Record<string, unknown> = {};
 let mockStored: Record<string, Partial<DrinkingSession>> | undefined;
 let mockCurrent: {sessionId: string; notice: string | undefined} | undefined;
+let mockProfiles: Record<UserID, {display_name: string; photo_url: string}> =
+  {};
+let mockAreGroupsEnabled = false;
+let mockGroups: unknown[] = [];
 
 jest.mock('react-native-onyx', () => {
   const actual =
@@ -35,12 +43,16 @@ jest.mock('@hooks/useCurrentUserDrinkingSessions', () => ({
 }));
 jest.mock('@hooks/useCurrentUserData', () => ({
   __esModule: true,
-  default: () => ({friends: {sam: true}}),
+  default: () => ({
+    friends: Object.fromEntries(
+      Object.keys(mockProfiles).map(userID => [userID, true]),
+    ),
+  }),
 }));
 jest.mock('@hooks/useFriendsData', () => ({
   __esModule: true,
   default: () => ({
-    profileList: {sam: {display_name: 'Sam', photo_url: ''}},
+    profileList: mockProfiles,
     userStatusList: {},
     isLoading: false,
   }),
@@ -52,6 +64,14 @@ jest.mock('@hooks/useNetwork', () => ({
 jest.mock('@hooks/useSharedSessionsEnabled', () => ({
   __esModule: true,
   default: () => true,
+}));
+jest.mock('@hooks/useGroupSessionsEnabled', () => ({
+  __esModule: true,
+  default: () => mockAreGroupsEnabled,
+}));
+jest.mock('@hooks/useGroupList', () => ({
+  __esModule: true,
+  default: () => ({groups: mockGroups, invites: [], isLoaded: true}),
 }));
 jest.mock('@hooks/useSharedSessionToLeave', () => ({
   __esModule: true,
@@ -113,6 +133,7 @@ function mockNothing() {
 jest.mock('@components/ScreenWrapper', () => mockPassThrough());
 jest.mock('@components/FixedFooter', () => mockPassThrough());
 jest.mock('@components/HeaderWithBackButton', () => mockNothing());
+jest.mock('@components/Groups/GroupTile', () => mockNothing());
 jest.mock('@components/Icon', () => mockNothing());
 jest.mock('@components/ProfileImage', () => mockNothing());
 jest.mock('@components/SelectCircle', () => mockNothing());
@@ -120,6 +141,7 @@ jest.mock('@components/Social/NoFriendInfo', () => mockNothing());
 jest.mock('@components/Social/SearchWindow', () => mockNothing());
 jest.mock('@components/Social/UserOverviewSkeleton', () => mockNothing());
 jest.mock('@screens/ErrorScreen/NotFoundScreen', () => mockNothing());
+jest.mock('@components/ScrollView', () => mockPassThrough());
 jest.mock('@components/Icon/KirokuIcons', () => ({}));
 type PressProps = ChildrenProps & {
   onPress?: () => void;
@@ -184,6 +206,9 @@ beforeEach(() => {
   mockOnyx = {[ONYXKEYS.ONGOING_SESSION_DATA]: {id: SESSION_ID}};
   mockStored = undefined;
   mockCurrent = undefined;
+  mockProfiles = {[SAM]: {display_name: 'Sam', photo_url: ''}};
+  mockAreGroupsEnabled = false;
+  mockGroups = [];
   mockShare.mockResolvedValue({[SAM]: 'invited'});
 });
 
@@ -238,5 +263,69 @@ describe('SessionInviteFriendsScreen', () => {
     expect(
       screen.getByTestId('session-invite-friends-message').props.children,
     ).toBe('sharedSessionJoin.error.stillSaving');
+  });
+});
+
+describe('the groups over the friend list', () => {
+  const CHIP = `group-chip-${GROUP}`;
+  const pickGroup = () => fireEvent.press(screen.getByTestId(CHIP));
+  const invite = (friendCount: number) =>
+    screen.getByText(
+      `sharedSessionInvites.picker.send:${JSON.stringify({friendCount})}`,
+    );
+
+  beforeEach(() => {
+    mockAreGroupsEnabled = true;
+    mockProfiles = {
+      [SAM]: {display_name: 'Sam', photo_url: ''},
+      [KIM]: {display_name: 'Kim', photo_url: ''},
+      otto: {display_name: 'Otto', photo_url: ''},
+    };
+    mockGroups = [
+      {
+        ...buildGroupListItem({friend_ids: {[SAM]: true, [KIM]: true}}),
+        groupID: GROUP,
+      },
+    ];
+  });
+
+  it('are not there with groups or shared sessions off', () => {
+    mockAreGroupsEnabled = false;
+    renderScreen();
+    expect(screen.queryByTestId(CHIP)).toBeNull();
+    expect(screen.getByTestId(`session-invite-friend-${SAM}`)).toBeTruthy();
+  });
+
+  it('are not there for somebody without one', () => {
+    mockGroups = [];
+    renderScreen();
+    expect(screen.queryByTestId(CHIP)).toBeNull();
+  });
+
+  it('pick everybody in one, and take them back at a second tap', async () => {
+    renderScreen();
+    fireEvent.press(screen.getByTestId('session-invite-friend-otto'));
+    pickGroup();
+    expect(invite(3)).toBeTruthy();
+    pickGroup();
+    expect(invite(1)).toBeTruthy();
+    pickGroup();
+    await send();
+    expect(mockShare).toHaveBeenCalledWith(
+      SESSION_ID,
+      ['otto', SAM, KIM],
+      undefined,
+    );
+  });
+
+  it('leave out whoever is in the session or invited already', async () => {
+    mockOnyx[`${ONYXKEYS.COLLECTION.SHARED_SESSION}${SESSION_ID}`] = {
+      admin_uid: 'me',
+      members: {me: {status: 'active'}, [KIM]: {status: 'invited'}},
+    };
+    renderScreen();
+    pickGroup();
+    await send();
+    expect(mockShare).toHaveBeenCalledWith(SESSION_ID, [SAM], undefined);
   });
 });
