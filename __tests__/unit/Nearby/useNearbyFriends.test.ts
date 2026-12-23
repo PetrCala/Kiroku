@@ -4,6 +4,7 @@ import useNearbyFriends from '@hooks/useNearbyFriends';
 import useNearbyMatches, {
   useWaitingNearbyMatches,
 } from '@hooks/useNearbyMatches';
+import useWaitingNearbyFriends from '@hooks/useWaitingNotifications/useWaitingNearbyFriends';
 import {loadDeviceHash} from '@libs/Nearby/deviceHash';
 import * as MatchesStore from '@libs/Nearby/matchesStore';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -37,6 +38,17 @@ jest.mock('@libs/Nearby/deviceHash', () => ({
   getDeviceHash: () => mockDeviceHash,
   loadDeviceHash: jest.fn(),
   subscribeToDeviceHash: () => () => {},
+}));
+/** Every way to send something to the server. */
+const mockSend = jest.fn();
+jest.mock('@libs/API', () => ({
+  makeRequestWithSideEffects: () => mockSend() as unknown,
+  read: () => mockSend() as unknown,
+  write: () => mockSend() as unknown,
+}));
+jest.mock('@hooks/useLocalize', () => ({
+  __esModule: true,
+  default: () => ({translate: (key: string) => key}),
 }));
 jest.mock('@context/global/FirebaseContext', () => ({
   useFirebase: () => ({auth: {currentUser: {uid: 'petr'}}}),
@@ -359,4 +371,26 @@ describe('useNearbyMatches', () => {
       renderHook(() => useWaitingNearbyMatches()).result.current,
     ).toHaveLength(0);
   });
+});
+
+// The bell runs this on Home for as long as the app is open.
+it('only reads what is there for the bell: no profile, no square, no matches', () => {
+  // Nobody here has a profile, and one is no longer a friend.
+  mockOnyx[ONYXKEYS.USER_DATA_LIST] = {};
+  MatchesStore.setMatches({
+    kuba: match(),
+    eva: match({at: NOW - 1}),
+    gone: match({at: NOW - 2, ended: true}),
+  });
+  const {result} = renderHook(() => useWaitingNearbyFriends());
+  expect(result.current.map(({actorID}) => actorID)).toEqual([
+    'kuba',
+    'eva',
+    undefined,
+  ]);
+  act(() => {
+    jest.advanceTimersByTime(HOUR / 2);
+  });
+  expect(result.current).toHaveLength(3);
+  expect(mockSend).not.toHaveBeenCalled();
 });

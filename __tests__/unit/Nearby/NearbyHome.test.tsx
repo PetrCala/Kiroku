@@ -162,12 +162,17 @@ describe('the card', () => {
   it('leaves the first line to the name of a friend who asked', () => {
     mockWaiting = [
       waiting('tomas', 'Tomáš Novotný', {asked_by_friend: true}),
-      waiting('eva', undefined, {asked_by_friend: true, ended: true}),
+      waiting('eva', undefined, {asked_by_friend: true}),
+      // Over, so the second line doesn't say what they wanted.
+      waiting('jan', 'Jan', {asked_by_friend: true, ended: true}),
     ];
     render(<NearbyCard />);
     fireEvent.press(screen.getByTestId('nearby-card-toggle'));
     expect(screen.getByText('Tomáš Novotný')).toBeTruthy();
     expect(screen.getByText('nearbyFriends.match.someone')).toBeTruthy();
+    expect(
+      screen.getByText('nearbyFriends.match.askedTitle:{"displayName":"Jan"}'),
+    ).toBeTruthy();
     // A screen reader still gets it as a sentence, once.
     expect(
       screen.getByLabelText(
@@ -399,7 +404,10 @@ describe('the rows behind the bell', () => {
         actorID: 'eva',
         text: 'nearbyFriends.match.listTextAsked',
       },
-      {actorID: 'jan', text: 'nearbyFriends.match.ended'},
+      {
+        actorID: 'jan',
+        text: 'nearbyFriends.match.listText. nearbyFriends.match.ended',
+      },
     ]);
     result.current[1].accept.onPress();
     expect(mockNavigate).toHaveBeenCalledWith('nearby/eva');
