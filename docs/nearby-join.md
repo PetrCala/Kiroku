@@ -95,7 +95,7 @@ Location per drink is a separate setting. Neither one turns on the other.
 
 ### 3.2 While a session runs
 
-- The app sends its square when the session starts, when the app comes to the front, and every 5 minutes while it stays on screen. Never more often than that.
+- The app sends its square when the session starts, when the app comes to the front, and every 5 minutes while it stays on screen. One that didn't get through is tried again after a minute, up to three times. A restart may send at once, because the phone doesn't write down when it last sent; the limits on the server (§5.2) hold either way.
 - Home shows one slim line under the live card: "Nearby friends is on · 4 friends", with **Turn off**. One tap, no question. It's a control and a reminder in one, so nobody has this on without knowing, and an added friend shows in the count. The line is there only when squares are really being sent: permission given, somebody picked, session not private.
 - A session with no drink for 3 hours stops taking part until the next one. A session somebody forgot to end shouldn't match over breakfast.
 - Nothing is added to the drink-logging screen. Logging comes first.
@@ -123,7 +123,8 @@ The card has a round "Not now" and **Join**. Join opens a screen that says what 
 
 Under the main button: **Not now**, and a quieter **Stop matching with Kuba**, which turns that friend off. Once the friend's session is over there's nothing to answer, so the button that puts the card away says **Dismiss**.
 
-- A card goes away after an hour, when you answer it, when your own session ends, or when an invite from that friend arrives (the invite takes its place).
+- A card goes away after an hour, when you answer it, when you switch that friend off, unfriend or block them, or when your own session ends.
+- An invite from that friend takes the card's place while it's waiting. Join or decline it and the card is done too. If they take the invite back, the card returns for the rest of its hour.
 - It doesn't go away because of anything the other person does. If they end their session, the card stays for its hour and its screen says that the session is over. Otherwise somebody could look for you, find you, end their session and leave you none the wiser. Closing an account is the one exception: it deletes that person's data everywhere, their side of a match included.
 - "Not now" isn't sent to anybody. Neither is not answering.
 - One pair is told once. They hear about each other again only when both have ended the sessions they had.
@@ -133,7 +134,7 @@ Under the main button: **Not now**, and a quieter **Stop matching with Kuba**, w
 ### 3.4 Per friend
 
 - The switch in Nearby friends, and the same switch in the menu on a friend's profile.
-- Unfriending or blocking turns it off for both, and it stays off if you become friends again. Your own card goes at once. Theirs runs out its hour and says that the session is over.
+- Unfriending or blocking turns it off for both, and it stays off if you become friends again. Your own card goes at once. Theirs runs out its hour and says that the session is over, even if the two of you become friends again meanwhile.
 - "Hide my data" from a friend, or from everybody, stops matches with them too.
 - A friend who is switched off isn't told. If a card is already on their phone it runs out at its normal time, and asking to join from it looks like it wasn't answered.
 
@@ -173,7 +174,7 @@ type Preferences = {
 
 Every nearby request carries `deviceId`, the id the app already registers its pushes with. So the push can go to the tied device alone. Preferences reach every device on the account, so they carry only its hash: with the id itself, another device could pose as the phone.
 
-`POST /v1/nearby/settings` with `{deviceId, enabled?: boolean, friends?: Record<UserID, boolean>}`. Answers with a `preferences` merge. Ids that aren't friends are skipped. `enabled: false` also deletes the caller's square. Switching a friend off, or everything off, removes the caller's own cards.
+`POST /v1/nearby/settings` with `{deviceId, enabled?: boolean, friends?: Record<UserID, boolean>}`. Answers with a `preferences` merge. Ids that aren't friends are skipped. `enabled: false` also deletes the caller's square, but only from the tied device: from another one it changes nothing and answers with what is stored, so an old phone that comes back online can't switch off the new one. Switching a friend off, or everything off, removes the caller's own cards.
 
 - `enabled: true` ties it to `deviceId`, taking it from any other device and deleting the square that one left.
 - Turning things off works from any device. Turning a friend on works only from the tied one; anywhere else it's 403 `other_device`.
@@ -219,7 +220,7 @@ type NearbyMatches = Record<
 - `GET /v1/nearby/matches?deviceId=` answers with a `set` of the whole key, empty for any other device. The app reads it when it comes to the front during a live session with this turned on.
 - `POST /v1/nearby/dismiss` with `{friendId}`: takes the caller's card away and nothing else.
 - `POST /v1/nearby/ask` with `{friendId}`: for `action: "ask"`. Marks the match and notifies the friend, once. The answer is the same, and takes the same 2 seconds, whether or not the friend can still be asked.
-- `POST /v1/nearby/clear`: deletes the caller's square and their own cards, when it comes from the tied device. Sent on sign-out and when the system permission is gone.
+- `POST /v1/nearby/clear`: deletes the caller's square and their own cards, when it comes from the tied device. Sent on sign-out and when the system permission is gone. A ping that reaches the server within 30 seconds after it is ignored, because it may have left the phone before.
 - None of these go through the app's stored request queue, except turning things off.
 - Inviting uses the existing invite route. Nothing in `nearbyMatches` is needed to send it, and it gives no right to anything.
 
