@@ -189,11 +189,11 @@ texts and text inputs (4), the safe-area helpers (3), and five single places suc
 ## 7. Running it again
 
 The change was made by script where a script could do it, then by hand. The scripts aren't part of the final state, because they've
-nothing left to do in this repo. They're in this pull request's history, in the parent of the commit
+nothing left to do in this repo. They're in the history of pull request 2168, in the parent of the commit
 `chore(styles): remove the migration scripts`:
 
 ```bash
-git fetch origin pull/PR_NUMBER/head
+git fetch origin pull/2168/head
 git log --oneline FETCH_HEAD -- scripts/styles-migration   # the newest line is the removal
 git checkout <that commit>~1 -- scripts/styles-migration scripts/utils/StyleUsage.ts
 ```
