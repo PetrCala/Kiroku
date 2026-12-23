@@ -103,7 +103,11 @@ function GroupMonthBody({groupID, state}: GroupMonthBodyProps) {
   if (content === 'offer') {
     return isStopping ? null : (
       <ScrollView contentContainerStyle={styles.pv3}>
-        <GroupMonthOffer groupID={groupID} isOffline={isOffline} />
+        <GroupMonthOffer
+          groupID={groupID}
+          isOffline={isOffline}
+          onNotNow={() => Navigation.goBack(ROUTES.GROUP.getRoute(groupID))}
+        />
       </ScrollView>
     );
   }

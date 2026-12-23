@@ -429,7 +429,7 @@ describe('a session that is on', () => {
     ).toHaveTextContent('Hosted by Kuba');
     expect(
       screen.getByTestId(`group-session-detail-${SESSION}`),
-    ).toHaveTextContent(/^Kuba, Terka and 1 more · since /);
+    ).toHaveTextContent(/^since .+ · Kuba, Terka and 1 more$/);
     expect(screen.getByText('Join')).toBeTruthy();
     await press(`group-session-open-${SESSION}`);
     expect(mockedJoin).toHaveBeenCalledWith(GROUP_ID, SESSION);
@@ -566,7 +566,7 @@ describe('the feed', () => {
   it('says whose sessions those were at its end', () => {
     open();
     expect(screen.getByTestId('session-feed-end')).toHaveTextContent(
-      /^That's every session from you and your friends here\./,
+      /^That's every session from your friends here\./,
     );
   });
 

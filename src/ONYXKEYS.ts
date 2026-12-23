@@ -213,6 +213,12 @@ const ONYXKEYS = {
   GROUP_LIST: 'groupList',
 
   /**
+   * The groups where the user has put the offer to compare months away, with
+   * "Not now" or by stopping. Never leaves the device.
+   */
+  GROUP_MONTH_OFFERS_FOLDED: 'groupMonthOffersFolded',
+
+  /**
    * The user's notification list as far as it was loaded last, and when the
    * server last heard it was opened (docs/notifications.md, 4). Replaced by app
    * open and by the first page, merged into by the rest.
@@ -476,6 +482,7 @@ type OnyxValuesMapping = {
   [ONYXKEYS.SESSION_FEED]: OnyxTypes.SessionFeedData;
   [ONYXKEYS.SESSION_FEED_SEEN]: OnyxTypes.SessionFeedSeen;
   [ONYXKEYS.GROUP_LIST]: OnyxTypes.GroupList;
+  [ONYXKEYS.GROUP_MONTH_OFFERS_FOLDED]: Record<OnyxTypes.GroupID, true>;
   [ONYXKEYS.NOTIFICATIONS]: OnyxTypes.NotificationsData;
   [ONYXKEYS.NOTIFICATIONS_SEEN_AT]: OnyxTypes.NotificationsSeenAt;
   [ONYXKEYS.APP_LOADING_TEXT]: string;

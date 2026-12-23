@@ -31,18 +31,27 @@ const USUAL_TEXT_PATHS: Record<GroupUsualDrink, TranslationPaths> = {
   shot: 'groups.month.usual.shot',
 };
 
+const USUAL_LABEL_PATHS: Record<GroupUsualDrink, TranslationPaths> = {
+  beer: 'groups.month.usualA11y.beer',
+  wine: 'groups.month.usualA11y.wine',
+  cocktail: 'groups.month.usualA11y.cocktail',
+  shot: 'groups.month.usualA11y.shot',
+};
+
 type GroupMonthPersonProps = {
   /** Who it is, and what the month says about them */
   row: GroupMonthRow;
 };
 
 /**
- * One person in the comparison (docs/groups.md, 6.2 and 9.3): their name, what
- * they usually drink, and their alcohol-free days. It opens their profile.
+ * One person in the comparison (docs/groups.md, 6.2 and 9.3): their name, under
+ * it their alcohol-free days, and on the right what they usually drink. It opens
+ * their profile.
  *
- * The number looks the same in every row, whatever it is: no colour, no bar and
- * no place. Somebody with nothing logged has none, so that not logging doesn't
- * read as the best month here.
+ * The days are small text under each name and never a column, which the eye
+ * would sort people by. They look the same whatever they say. Somebody with
+ * nothing logged has no number, so that not logging doesn't read as the best
+ * month here.
  */
 function GroupMonthPerson({row}: GroupMonthPersonProps) {
   const {
@@ -63,24 +72,29 @@ function GroupMonthPerson({row}: GroupMonthPersonProps) {
   const otherName =
     profileName === '' ? translate('groups.someone') : profileName;
   const displayName = isMe ? translate('groups.you') : otherName;
-  const hasCount = freeDays !== undefined && days > 0;
-  const usualText = usual ? translate(USUAL_TEXT_PATHS[usual]) : undefined;
-  // Under nobody else's row, and worded the same whichever way it went.
-  const ownBefore =
-    hasCount && freeDaysBefore !== undefined
-      ? translate('groups.month.ownBefore', {count: freeDaysBefore})
+  const count =
+    freeDays !== undefined && days > 0
+      ? translate('groups.month.count', {freeDays, days})
       : undefined;
-  const spokenParts = [
-    hasCount
-      ? translate('groups.month.rowA11y', {displayName, freeDays, days})
-      : displayName,
-    hasNothingLogged ? translate('groups.month.nothingLogged') : usualText,
-    ownBefore,
-  ];
+  // Nobody who has logged nothing has a usual, also when the server sends one.
+  const shownUsual = hasNothingLogged ? undefined : usual;
+  // Under nobody else's row, and worded the same whichever way it went.
+  const hasOwnBefore = !!count && freeDaysBefore !== undefined;
+  const spokenDetails = [
+    hasNothingLogged ? translate('groups.month.nothingLogged') : count,
+    shownUsual ? translate(USUAL_LABEL_PATHS[shownUsual]) : undefined,
+    hasOwnBefore
+      ? translate('groups.month.ownBeforeA11y', {count: freeDaysBefore})
+      : undefined,
+  ].filter(Boolean);
+  const spoken =
+    spokenDetails.length > 0
+      ? `${displayName}: ${spokenDetails.join(', ')}`
+      : displayName;
 
   return (
     <PressableWithFeedback
-      accessibilityLabel={spokenParts.filter(Boolean).join(', ')}
+      accessibilityLabel={spoken}
       accessibilityRole={CONST.ROLE.BUTTON}
       onPress={() => Navigation.navigate(ROUTES.PROFILE.getRoute(userID))}
       testID={`group-month-row-${userID}`}>
@@ -101,38 +115,38 @@ function GroupMonthPerson({row}: GroupMonthPersonProps) {
               {translate('groups.month.nothingLogged')}
             </Text>
           ) : null}
-          {!hasNothingLogged && !!usual && (
-            <View style={styles.groupMonthUsual}>
-              <Icon
-                src={USUAL_ICONS[usual]}
-                width={variables.groupUsualIconSize}
-                height={variables.groupUsualIconSize}
-                fill={theme.icon}
-              />
-              <Text
-                style={[styles.mutedTextLabel, styles.flexShrink1]}
-                numberOfLines={1}
-                testID={`group-month-usual-${userID}`}>
-                {usualText}
-              </Text>
-            </View>
-          )}
+          {count ? (
+            // Two lines on a narrow phone, never cut.
+            <Text
+              style={styles.mutedTextLabel}
+              testID={`group-month-count-${userID}`}>
+              {count}
+            </Text>
+          ) : null}
         </View>
-        {hasCount ? (
-          <Text
-            style={[styles.textNormal, styles.flexShrink0]}
-            testID={`group-month-count-${userID}`}>
-            {translate('groups.month.count', {freeDays, days})}
-          </Text>
-        ) : null}
+        {!!shownUsual && (
+          <View style={styles.groupMonthUsual}>
+            <Icon
+              src={USUAL_ICONS[shownUsual]}
+              width={variables.groupUsualIconSize}
+              height={variables.groupUsualIconSize}
+              fill={theme.icon}
+            />
+            <Text
+              style={styles.mutedTextLabel}
+              testID={`group-month-usual-${userID}`}>
+              {translate(USUAL_TEXT_PATHS[shownUsual])}
+            </Text>
+          </View>
+        )}
       </View>
-      {!!ownBefore && (
+      {hasOwnBefore ? (
         <Text
           style={[styles.mutedTextLabel, styles.groupMonthOwnBefore]}
           testID="group-month-own-before">
-          {ownBefore}
+          {translate('groups.month.ownBefore', {count: freeDaysBefore})}
         </Text>
-      )}
+      ) : null}
     </PressableWithFeedback>
   );
 }

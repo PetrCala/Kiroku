@@ -8,6 +8,7 @@ import {READ_COMMANDS, SIDE_EFFECT_REQUEST_COMMANDS} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
+import {KEYS_TO_PRESERVE} from '@userActions/App';
 import * as Group from '@userActions/Group';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -348,6 +349,36 @@ describe('the feed', () => {
     await expect(
       Group.fetchGroupFeedPage(ID, undefined),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe('the offer to compare', () => {
+  const folded = () => getOnyx(ONYXKEYS.GROUP_MONTH_OFFERS_FOLDED);
+  beforeEach(() => Onyx.set(ONYXKEYS.GROUP_MONTH_OFFERS_FOLDED, null));
+
+  it('is put away for one group at a time', async () => {
+    Group.foldGroupMonthOffer(ID);
+    Group.foldGroupMonthOffer(OTHER_ID);
+    expect(await folded()).toEqual({[ID]: true, [OTHER_ID]: true});
+    expect(mockedRequest).not.toHaveBeenCalled();
+  });
+
+  it('is put away by stopping, once the server has heard of it', async () => {
+    mockedRequest.mockResolvedValueOnce({});
+    await Group.setGroupCompare(ID, true);
+    expect(await folded()).toBeUndefined();
+
+    mockedRequest.mockRejectedValueOnce(httpsError(500));
+    await expect(Group.setGroupCompare(ID, false)).rejects.toThrow();
+    expect(await folded()).toBeUndefined();
+
+    mockedRequest.mockResolvedValueOnce({});
+    await Group.setGroupCompare(ID, false);
+    expect(await folded()).toEqual({[ID]: true});
+  });
+
+  it('is forgotten at sign-out', () => {
+    expect(KEYS_TO_PRESERVE).not.toContain(ONYXKEYS.GROUP_MONTH_OFFERS_FOLDED);
   });
 });
 

@@ -15,21 +15,33 @@ type GroupPageLineProps = {
   /** Before the text. A line with one is an aside, a line without it an action */
   icon?: IconAsset;
 
+  /** Whether it opens something right here instead of leading elsewhere */
+  opensInPlace?: boolean;
+
   onPress: () => void;
   testID: string;
 };
 
 /**
- * One line across a group's page that leads somewhere, as quiet as "Have a
- * session code?" under the friend list.
+ * One line across a group's page that leads somewhere or opens something, as
+ * quiet as "Have a session code?" under the friend list.
  */
-function GroupPageLine({text, icon, onPress, testID}: GroupPageLineProps) {
+function GroupPageLine({
+  text,
+  icon,
+  opensInPlace = false,
+  onPress,
+  testID,
+}: GroupPageLineProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
   return (
     <PressableWithFeedback
       accessibilityLabel={text}
       accessibilityRole={CONST.ROLE.BUTTON}
+      // It's gone once it's opened, so it's only ever there closed.
+      accessibilityState={opensInPlace ? {expanded: false} : undefined}
+      aria-expanded={opensInPlace ? false : undefined}
       onPress={onPress}
       style={styles.groupPageLine}
       testID={testID}>
@@ -50,7 +62,7 @@ function GroupPageLine({text, icon, onPress, testID}: GroupPageLineProps) {
         {text}
       </Text>
       <Icon
-        src={KirokuIcons.ArrowRight}
+        src={opensInPlace ? KirokuIcons.ArrowDown : KirokuIcons.ArrowRight}
         width={variables.iconSizeSmall}
         height={variables.iconSizeSmall}
         fill={theme.icon}

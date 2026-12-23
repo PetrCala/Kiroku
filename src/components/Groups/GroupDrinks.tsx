@@ -60,8 +60,8 @@ function GroupDrinks({rows}: GroupDrinksProps) {
             testID={`group-drink-${usual}`}>
             <Icon
               src={USUAL_ICONS[usual]}
-              width={variables.iconSizeSmall}
-              height={variables.iconSizeSmall}
+              width={variables.groupUsualIconSize}
+              height={variables.groupUsualIconSize}
               fill={theme.icon}
             />
             <Text style={styles.textLabel}>

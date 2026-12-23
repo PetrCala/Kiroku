@@ -9,7 +9,6 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import type {GroupMonthRow} from '@libs/GroupUtils';
 import CONST from '@src/CONST';
 import GroupDrinks from './GroupDrinks';
-import GroupMonthHeading from './GroupMonthHeading';
 import GroupMonthPerson from './GroupMonthPerson';
 import GroupMonthSkeleton from './GroupMonthSkeleton';
 import GroupNotice from './GroupNotice';
@@ -56,12 +55,7 @@ function GroupMonthTab({
 
   const renderRows = () => {
     if (!rows) {
-      return (
-        <>
-          <GroupMonthHeading hasCounts />
-          <GroupMonthSkeleton rowCount={expectedRowCount} />
-        </>
-      );
+      return <GroupMonthSkeleton rowCount={expectedRowCount} />;
     }
     if (hasNoDaysYet) {
       return (
@@ -74,9 +68,6 @@ function GroupMonthTab({
     return (
       <>
         <GroupDrinks rows={rows} />
-        <GroupMonthHeading
-          hasCounts={rows.some(row => row.freeDays !== undefined)}
-        />
         {rows.map(row => (
           <GroupMonthPerson key={row.userID} row={row} />
         ))}

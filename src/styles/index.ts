@@ -4084,22 +4084,6 @@ const staticStyles = (theme: ThemeColors) =>
       paddingVertical: 10,
     },
 
-    // The section's name on the left, what the numbers are on the right. Both
-    // sit as low as `FriendListSectionHeader` puts its own text.
-    groupMonthHeading: {
-      minHeight: 36,
-      flexDirection: 'row',
-      alignItems: 'flex-end',
-      justifyContent: 'space-between',
-    },
-
-    groupMonthHeadingLabel: {
-      flexShrink: 0,
-      marginLeft: 'auto',
-      paddingRight: 16,
-      paddingBottom: 6,
-    },
-
     groupMonthRow: {
       minHeight: 56,
       flexDirection: 'row',
@@ -4116,6 +4100,7 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     groupMonthUsual: {
+      flexShrink: 0,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
@@ -4130,10 +4115,11 @@ const staticStyles = (theme: ThemeColors) =>
         16 + variables.groupMonthPhotoSize + variables.groupMonthRowGap,
     },
 
+    // Four fit in one row on a phone 393 wide.
     groupDrinks: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 8,
+      gap: 6,
       paddingHorizontal: 16,
       paddingTop: 2,
       paddingBottom: 8,
@@ -4142,10 +4128,10 @@ const staticStyles = (theme: ThemeColors) =>
     groupDrink: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
-      minHeight: 36,
-      paddingHorizontal: 12,
-      borderRadius: 18,
+      gap: 5,
+      minHeight: 32,
+      paddingHorizontal: 9,
+      borderRadius: 16,
       backgroundColor: theme.cardSoftBG,
     },
 
@@ -4308,6 +4294,30 @@ const staticStyles = (theme: ThemeColors) =>
       lineHeight: variables.groupIconEmojiLineHeight,
     },
 
+    // Joining: the tile, the question and the facts, in the middle of the screen
+    // and at the same height in every state.
+    groupJoinBody: {
+      width: '100%',
+      flexGrow: 1,
+      alignItems: 'center',
+      paddingTop: 20,
+    },
+
+    groupJoinText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE,
+      color: theme.text,
+      fontSize: variables.fontSizeNormal,
+      lineHeight: variables.fontSizeNormalHeight,
+      textAlign: 'center',
+      marginTop: 12,
+    },
+
+    // What goes to the end of the room, right above the actions.
+    groupJoinEnd: {
+      width: '100%',
+      marginTop: 'auto',
+    },
+
     // Inviting: the card with the code, and the link under it.
     groupInviteColumn: {
       width: '100%',
@@ -4324,6 +4334,25 @@ const staticStyles = (theme: ThemeColors) =>
       borderRadius: variables.componentBorderRadiusCard,
       borderColor: theme.border,
       backgroundColor: theme.cardBG,
+    },
+
+    // Two buttons side by side, each half of the bar. Under each other when a
+    // text needs more than its half.
+    groupInviteActions: {
+      height: 'auto',
+      minHeight: variables.bottomTabHeight,
+      flexWrap: 'wrap',
+      gap: 8,
+      paddingVertical: 12,
+    },
+
+    groupInviteAction: {
+      flexGrow: 1,
+      minWidth: '48.5%',
+    },
+
+    groupInviteActionButton: {
+      paddingHorizontal: 12,
     },
 
     groupLinkRow: {
