@@ -1,28 +1,53 @@
+import type {StackScreenProps} from '@react-navigation/stack';
 import React from 'react';
-import HeaderWithBackButton from '@components/HeaderWithBackButton';
-import ScreenWrapper from '@components/ScreenWrapper';
-import useGroupsEnabled from '@hooks/useGroupsEnabled';
+import GroupForm from '@components/Groups/GroupForm';
+import GroupScreenLayout from '@components/Groups/GroupScreenLayout';
 import useLocalize from '@hooks/useLocalize';
+import {normalizeGroupName} from '@libs/GroupUtils';
 import Navigation from '@libs/Navigation/Navigation';
-import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
+import type {GroupNavigatorParamList} from '@libs/Navigation/types';
+import {updateGroup} from '@userActions/Group';
+import type {GroupChanges} from '@userActions/Group';
+import ROUTES from '@src/ROUTES';
+import type SCREENS from '@src/SCREENS';
 
-/**
- * Changing a group's name and picture (docs/groups.md, 4.7).
- * TODO: only the header is here. The body is the next piece of the feature.
- */
-function EditGroupScreen() {
+type EditGroupScreenProps = StackScreenProps<
+  GroupNavigatorParamList,
+  typeof SCREENS.GROUP.EDIT
+>;
+
+/** Changing a group's name and picture, for its admins (docs/groups.md, 4.7). */
+function EditGroupScreen({route}: EditGroupScreenProps) {
+  const {groupID} = route.params;
   const {translate} = useLocalize();
-  const isEnabled = useGroupsEnabled();
-  if (!isEnabled) {
-    return <NotFoundScreen />;
-  }
+
   return (
-    <ScreenWrapper testID={EditGroupScreen.displayName}>
-      <HeaderWithBackButton
-        title={translate('groups.edit.title')}
-        onBackButtonPress={() => Navigation.goBack()}
-      />
-    </ScreenWrapper>
+    <GroupScreenLayout
+      testID={EditGroupScreen.displayName}
+      groupID={groupID}
+      title={translate('groups.edit.title')}
+      isAllowed={permissions => permissions.canEdit}>
+      {({group}) => (
+        <GroupForm
+          initialName={group.name}
+          initialIcon={group.icon}
+          submitText={translate('groups.edit.save')}
+          failureText="groups.edit.couldNotSave"
+          onSubmit={async ({name, pickedIcon}) => {
+            // Only what's different: somebody else can be changing the rest.
+            const changes: GroupChanges = {
+              ...(normalizeGroupName(name) !== group.name && {name}),
+              ...(pickedIcon &&
+                pickedIcon !== group.icon && {icon: pickedIcon}),
+            };
+            if (Object.keys(changes).length > 0) {
+              await updateGroup(groupID, changes);
+            }
+            Navigation.goBack(ROUTES.GROUP_SETTINGS.getRoute(groupID));
+          }}
+        />
+      )}
+    </GroupScreenLayout>
   );
 }
 

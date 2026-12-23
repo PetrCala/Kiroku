@@ -4121,6 +4121,45 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.danger,
     },
 
+    // The form of a group, no wider than a phone on a big screen.
+    groupForm: {
+      width: '100%',
+      maxWidth: variables.groupColumnMaxWidth,
+      gap: 24,
+    },
+
+    // Six in a row: 44 each on a screen of 320, 4 apart.
+    groupIcons: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      margin: -2,
+    },
+
+    groupIconCell: {
+      width: '16.666%',
+      padding: 2,
+    },
+
+    groupIcon: {
+      width: '100%',
+      aspectRatio: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 2,
+      borderRadius: 14,
+      borderColor: theme.transparent,
+    },
+
+    groupIconPicked: {
+      borderColor: theme.success,
+      backgroundColor: theme.cardSoftBG,
+    },
+
+    groupIconEmoji: {
+      fontSize: variables.groupIconEmojiSize,
+      lineHeight: variables.groupIconEmojiLineHeight,
+    },
+
     groupFirstLine: {
       minHeight: 56,
       flexDirection: 'row',
