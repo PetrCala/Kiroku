@@ -7,7 +7,7 @@ import type {
   TextStyle,
   ViewStyle,
 } from 'react-native';
-import {ActivityIndicator, View} from 'react-native';
+import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import PressableWithFeedback from '@components/Pressable/PressableWithFeedback';
@@ -374,7 +374,10 @@ function Button(
           styles.buttonContainer,
           style,
         ]}
-        style={[
+        // Flattened, so that on web too the last style wins: `innerStyles` may
+        // set `padding`, which loses to the button's own `paddingVertical` when
+        // both are created styles.
+        style={StyleSheet.flatten([
           styles.button,
           StyleUtils.getButtonStyleWithIcon(
             styles,
@@ -397,7 +400,7 @@ function Button(
           innerStyles,
           link && styles.bgTransparent,
           style,
-        ]}
+        ])}
         hoverStyle={[
           shouldUseDefaultHover && !isDisabled
             ? styles.buttonDefaultHovered

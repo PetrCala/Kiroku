@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/naming-convention */
 import type {ValueOf} from 'type-fest';
 import lodashClamp from 'lodash/clamp';
-import {Platform} from 'react-native';
+import {Platform, StyleSheet} from 'react-native';
 import type {
   AnimatableNumericValue,
   Animated,
@@ -68,18 +68,16 @@ type OfflineFeedbackStyle = Record<
   ViewStyle | TextStyle
 >;
 
-type Styles = Record<
-  string,
-  | ViewStyle
-  | TextStyle
-  | ImageStyle
-  | OfflineFeedbackStyle
-  | ((
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ...args: any[]
-    ) =>
-      ViewStyle | TextStyle | ImageStyle | AnchorPosition | CustomPickerStyle)
->;
+type StyleObject = ViewStyle | TextStyle | ImageStyle | OfflineFeedbackStyle;
+
+type StyleFunction = (
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ...args: any[]
+) => ViewStyle | TextStyle | ImageStyle | AnchorPosition | CustomPickerStyle;
+
+type StaticStyles = Record<string, StyleObject>;
+type DynamicStyles = Record<string, StyleFunction>;
+type Styles = Record<string, StyleObject | StyleFunction>;
 
 // The hairline rim of the round floating button: the ink on its yellow, at
 // 14%, so it keeps an edge where what's behind it is pale or amber.
@@ -106,8 +104,8 @@ const headlineFont = {
   fontWeight: '700',
 } satisfies TextStyle;
 
-const styles = (theme: ThemeColors) =>
-  ({
+const staticStyles = (theme: ThemeColors) =>
+  StyleSheet.create({
     // Add all of our utility and helper styles
     ...spacing,
     ...borders,
@@ -202,23 +200,6 @@ const styles = (theme: ThemeColors) =>
       backgroundColor: theme.appBG,
       overflow: 'hidden',
     },
-
-    autoGrowHeightInputContainer: (
-      textInputHeight: number,
-      minHeight: number,
-      maxHeight: number,
-    ) =>
-      ({
-        height: lodashClamp(textInputHeight, minHeight, maxHeight),
-        minHeight,
-      }) satisfies ViewStyle,
-
-    autoGrowHeightHiddenInput: (maxWidth: number, maxHeight?: number) =>
-      ({
-        maxWidth,
-        maxHeight: maxHeight && maxHeight + 1,
-        overflow: 'hidden',
-      }) satisfies TextStyle,
 
     badge: {
       backgroundColor: theme.border,
@@ -341,24 +322,6 @@ const styles = (theme: ThemeColors) =>
       justifyContent: 'center',
       alignItems: 'center',
       width: '100%',
-    },
-
-    bottomTabBarLabel: (isSelected: boolean) =>
-      ({
-        ...FontUtils.fontFamily.platform.EXP_NEUE,
-        fontSize: variables.fontSizeSmall,
-        textAlign: 'center',
-        lineHeight: 14,
-        height: 16,
-        ...spacing.mt1Half,
-        color: isSelected ? theme.text : theme.textSupporting,
-        fontWeight: isSelected
-          ? FontUtils.fontWeight.bold
-          : FontUtils.fontWeight.normal,
-      }) satisfies TextStyle,
-
-    boxShadowNone: {
-      boxShadow: 'none',
     },
 
     button: {
@@ -532,17 +495,6 @@ const styles = (theme: ThemeColors) =>
       marginLeft: -2,
     },
 
-    centeredModalStyles: (
-      isSmallScreenWidth: boolean,
-      isFullScreenWhenSmall: boolean,
-    ) =>
-      ({
-        borderWidth: isSmallScreenWidth && !isFullScreenWhenSmall ? 1 : 0,
-        marginHorizontal: isSmallScreenWidth ? 0 : 20,
-      }) satisfies ViewStyle,
-
-    colorSchemeStyle: (colorScheme: ColorScheme) => ({colorScheme}),
-
     checkedContainer: {
       backgroundColor: theme.checkBox,
     },
@@ -564,16 +516,6 @@ const styles = (theme: ThemeColors) =>
       width: variables.sideBarWidth - 40,
       paddingVertical: variables.componentBorderRadiusLarge,
     },
-
-    createMenuPositionSidebar: (windowHeight: number) =>
-      ({
-        horizontal: 18,
-        // Menu should be displayed 12px above the floating action button.
-        // To achieve that sidebar must be moved by: distance from the bottom of the sidebar to the fab (variables.fabBottom) + fab height (variables.componentSizeLarge) + distance above the fab (12px)
-        vertical:
-          windowHeight -
-          (variables.fabBottom + variables.componentSizeLarge + 12),
-      }) satisfies AnchorPosition,
 
     createMenuHeaderText: {
       ...FontUtils.fontFamily.platform.EXP_NEUE,
@@ -711,35 +653,8 @@ const styles = (theme: ThemeColors) =>
       marginRight: variables.avatarChatSpacing - 4,
     },
 
-    editProfileImageContainer: (screenWidth: number) =>
-      ({
-        position: 'absolute',
-        height: variables.avatarSizeXLarge / 3,
-        width: variables.avatarSizeXLarge / 3,
-        top: variables.avatarSizeXLarge / 2 + variables.avatarSizeXLarge / 5,
-        left:
-          screenWidth / 2 +
-          variables.avatarSizeXLarge / 2 -
-          variables.avatarSizeXLarge / 4,
-        borderRadius: variables.avatarSizeXLarge / 3,
-        zIndex: 10,
-      }) satisfies ViewStyle,
-
     flipUpsideDown: {
       transform: [{rotate: '180deg'}],
-    },
-
-    floatingActionButton: {
-      backgroundColor: theme.appColor,
-      height: variables.floatingActionButtonSize,
-      width: variables.floatingActionButtonSize,
-      borderRadius: variables.floatingActionButtonSize / 2,
-      alignItems: 'center',
-      justifyContent: 'center',
-      // The rim, then a tight shadow under a soft one. A `boxShadow` string is
-      // the established pattern here (see boxShadowNone) and renders on iOS,
-      // Android, and web under RN 0.81.
-      boxShadow: `${FLOATING_ACTION_BUTTON_RIM}, 0 1px 3px rgba(0, 0, 0, 0.2), 0 6px 16px rgba(0, 0, 0, 0.24)`,
     },
 
     // Liquid Glass variant of the FAB (iOS 26+). No backgroundColor (the fill
@@ -826,19 +741,6 @@ const styles = (theme: ThemeColors) =>
       position: 'absolute',
       right: variables.spacing2,
       zIndex: 10,
-    },
-
-    devMenuButton: {
-      height: variables.componentSizeNormal,
-      width: variables.componentSizeNormal,
-      borderRadius: variables.componentSizeNormal / 2,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.cardBG,
-      borderWidth: 1,
-      borderColor: theme.border,
-      opacity: 0.9,
-      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)',
     },
 
     highlightBG: {
@@ -1004,19 +906,6 @@ const styles = (theme: ThemeColors) =>
       justifyContent: 'space-between',
     },
 
-    nativeOverlayStyles: (current: OverlayStylesParams) =>
-      ({
-        position: 'absolute',
-        backgroundColor: theme.overlay,
-        width: '100%',
-        height: '100%',
-        opacity: current.progress.interpolate({
-          inputRange: [0, 1],
-          outputRange: [0, variables.overlayOpacity],
-          extrapolate: 'clamp',
-        }),
-      }) satisfies ViewStyle,
-
     noBorderRadius: {
       borderRadius: 0,
     },
@@ -1045,11 +934,6 @@ const styles = (theme: ThemeColors) =>
       borderBottomLeftRadius: 0,
     },
 
-    noSelect: {
-      boxShadow: 'none',
-      outlineWidth: 0,
-    },
-
     shadowStrong: {
       textShadowColor: theme.shadow,
       textShadowOffset: {width: 1, height: 1},
@@ -1057,13 +941,6 @@ const styles = (theme: ThemeColors) =>
       elevation: 5,
       zIndex: 1,
     },
-
-    sessionUnitCountText: (color: CalendarColors) =>
-      ({
-        color,
-        ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
-        fontSize: variables.sessionUnitCountFontSize,
-      }) satisfies TextStyle,
 
     // The session screen's summary row: the units so far, sized to lead the
     // row without taking the screen the way the legacy headline number does.
@@ -1092,12 +969,6 @@ const styles = (theme: ThemeColors) =>
       borderColor: theme.border,
       backgroundColor: theme.cardBG,
     },
-
-    sessionUnitsScaleSegmentFilled: (color: string, edge: string) =>
-      ({
-        borderColor: edge,
-        backgroundColor: color,
-      }) satisfies ViewStyle,
 
     // One drink type's count in the summary row: its icon and a number.
     sessionSummaryTally: {
@@ -1155,52 +1026,9 @@ const styles = (theme: ThemeColors) =>
       height: SESSION_SCALE_HEIGHT,
     },
 
-    // One drink's share of the bar. The gap after it is part of the share, so
-    // a unit is as long on every card, whatever the number of drinks.
-    sessionNumberBlock: (share: number, hasGap: boolean) =>
-      ({
-        width: `${share * 100}%`,
-        paddingRight: hasGap ? SESSION_SCALE_GAP : 0,
-      }) satisfies ViewStyle,
-
-    // A block or a blackout: all of it is the outline, and the fill leaves 1
-    // of it to see. In a card's rounded corners the card cuts it to shape.
-    sessionNumberPiece: (edge: string) =>
-      ({
-        flex: 1,
-        padding: 1,
-        backgroundColor: edge,
-      }) satisfies ViewStyle,
-
     sessionNumberPieceClip: {
       flex: 1,
       overflow: 'hidden',
-    },
-
-    // In a card's corner, at least as high and as wide as the card's radius,
-    // tied to that corner and cut off by the clip on the other sides. A radius
-    // larger than its view is scaled down, and the curve would leave the
-    // card's. Elsewhere, the clip's own size.
-    sessionNumberPieceFill: (
-      color: string,
-      leftRadius: number,
-      rightRadius: number,
-    ) => {
-      const radius = Math.max(leftRadius, rightRadius);
-      const isRightOnly = leftRadius === 0 && rightRadius > 0;
-      const isLeftOnly = rightRadius === 0 && leftRadius > 0;
-      return {
-        position: 'absolute',
-        bottom: 0,
-        left: isRightOnly ? undefined : 0,
-        right: isLeftOnly ? undefined : 0,
-        width: isLeftOnly || isRightOnly ? '100%' : undefined,
-        minWidth: radius,
-        height: Math.max(radius, SESSION_SCALE_HEIGHT),
-        borderBottomLeftRadius: Math.max(0, leftRadius - 1),
-        borderBottomRightRadius: Math.max(0, rightRadius - 1),
-        backgroundColor: color,
-      } satisfies ViewStyle;
     },
 
     // One session in the Home feed (docs/session-feed.md, 8.3). Everything is
@@ -1321,21 +1149,6 @@ const styles = (theme: ThemeColors) =>
       left: 20,
       right: 20 + variables.floatingActionButtonSize + 12,
       flexDirection: 'row',
-    },
-
-    sessionFeedNewButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      flexShrink: 1,
-      gap: 8,
-      height: 44,
-      paddingLeft: 8,
-      paddingRight: 14,
-      borderWidth: 1,
-      borderRadius: 22,
-      borderColor: theme.border,
-      backgroundColor: theme.appBG,
-      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.16)',
     },
 
     // A face in a ring of the background, so the ones behind it read as behind.
@@ -2168,48 +1981,6 @@ const styles = (theme: ThemeColors) =>
       height: variables.inputHeight,
     },
 
-    maintenanceBeaverImage: (smallerScreenSize: number) =>
-      ({
-        width: smallerScreenSize * 0.75,
-        height: smallerScreenSize * 0.75,
-        borderRadius: 12,
-      }) satisfies ViewStyle,
-
-    offlineFeedback: {
-      deleted: {
-        textDecorationLine: 'line-through',
-        textDecorationStyle: 'solid',
-      },
-      pending: {
-        opacity: 0.5,
-      },
-      default: {
-        // fixes a crash on iOS when we attempt to remove already unmounted children
-        // see https://github.com/Expensify/App/issues/48197 for more details
-        // it's a temporary solution while we are working on a permanent fix
-        opacity: Platform.OS === 'ios' ? 0.99 : undefined,
-      },
-      error: {
-        flexDirection: 'row',
-        alignItems: 'center',
-      },
-      container: {
-        ...spacing.pv2,
-      },
-      textContainer: {
-        flexDirection: 'column',
-        flex: 1,
-      },
-      text: {
-        color: theme.textSupporting,
-        verticalAlign: 'middle',
-        fontSize: variables.fontSizeLabel,
-      },
-      errorDot: {
-        marginRight: 12,
-      },
-    },
-
     opacity0: {
       opacity: 0,
     },
@@ -2232,22 +2003,6 @@ const styles = (theme: ThemeColors) =>
       ...spacing.mh2,
     },
 
-    overlayStyles: (current: OverlayStylesParams, isModalOnTheLeft: boolean) =>
-      ({
-        ...positioning.pFixed,
-        // We need to stretch the overlay to cover the sidebar and the translate animation distance.
-        left: isModalOnTheLeft ? 0 : -2 * variables.sideBarWidth,
-        top: 0,
-        bottom: 0,
-        right: isModalOnTheLeft ? -2 * variables.sideBarWidth : 0,
-        backgroundColor: theme.overlay,
-        opacity: current.progress.interpolate({
-          inputRange: [0, 1],
-          outputRange: [0, variables.overlayOpacity],
-          extrapolate: 'clamp',
-        }),
-      }) satisfies ViewStyle,
-
     pageWrapper: {
       width: '100%',
       alignItems: 'center',
@@ -2265,8 +2020,6 @@ const styles = (theme: ThemeColors) =>
     pointerEventsNone,
 
     pointerEventsAuto,
-
-    pointerEventsBoxNone,
 
     popoverMenuItem: {
       flexDirection: 'row',
@@ -2301,35 +2054,11 @@ const styles = (theme: ThemeColors) =>
       color: theme.textSupporting,
     },
 
-    rootNavigatorContainerStyles: (isSmallScreenWidth: boolean) =>
-      ({
-        marginLeft: isSmallScreenWidth ? 0 : variables.sideBarWidth,
-        flex: 1,
-      }) satisfies ViewStyle,
-
-    RHPNavigatorContainer: (shouldUseNarrowLayout: boolean) =>
-      ({
-        position: 'absolute',
-        right: 0,
-        height: '100%',
-        width: shouldUseNarrowLayout ? '100%' : variables.sideBarWidth,
-        overflow: 'hidden',
-      }) satisfies ViewStyle,
-
     onboardingNavigatorOuterView: {
       flex: 1,
       justifyContent: 'center',
       alignItems: 'center',
     },
-
-    OnboardingNavigatorInnerView: (shouldUseNarrowLayout: boolean) =>
-      ({
-        width: shouldUseNarrowLayout ? variables.onboardingModalWidth : '100%',
-        height: shouldUseNarrowLayout ? 732 : '100%',
-        maxHeight: '100%',
-        borderRadius: shouldUseNarrowLayout ? 16 : 0,
-        overflow: 'hidden',
-      }) satisfies ViewStyle,
 
     sectionMenuItemTopDescription: {
       ...spacing.ph8,
@@ -2583,14 +2312,6 @@ const styles = (theme: ThemeColors) =>
       marginLeft: 8,
     },
 
-    sessionColorMarker: (sessionColor: CalendarColors) =>
-      ({
-        height: variables.sessionColorMarkerSize,
-        width: variables.sessionColorMarkerSize,
-        alignSelf: 'center',
-        backgroundColor: sessionColor,
-      }) satisfies ViewStyle,
-
     singleAvatar: {
       height: 24,
       width: 24,
@@ -2818,16 +2539,6 @@ const styles = (theme: ThemeColors) =>
       ...whiteSpace.noWrap,
     },
 
-    sessionDrinksInputContainer: (activeBackground: string | null) =>
-      ({
-        backgroundColor: activeBackground ?? theme.cardBG,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: variables.borderRadiusSmall,
-        width: variables.sessionDrinksInputWindowSize,
-        height: variables.sessionDrinksInputWindowSize,
-      }) satisfies ViewStyle,
-
     shortTermsHorizontalRule: {
       borderBottomWidth: 1,
       borderColor: theme.border,
@@ -2933,11 +2644,6 @@ const styles = (theme: ThemeColors) =>
       backgroundColor: theme.appBG,
     },
 
-    switchThumbTransformation: (translateX: AnimatableNumericValue) =>
-      ({
-        transform: [{translateX}],
-      }) satisfies ViewStyle,
-
     furtherDetailsText: {
       ...FontUtils.fontFamily.platform.EXP_NEUE,
       fontSize: variables.fontSizeSmall,
@@ -3023,8 +2729,6 @@ const styles = (theme: ThemeColors) =>
     textAppColor: {
       color: theme.appColor,
     },
-
-    textInputDesktop: addOutlineWidth(theme, {}, 0),
 
     textInputIconContainer: {
       paddingHorizontal: 11,
@@ -3128,33 +2832,8 @@ const styles = (theme: ThemeColors) =>
       transformOrigin: 'left center',
     },
 
-    textInputLabelTransformation: (
-      translateY: AnimatableNumericValue,
-      translateX: AnimatableNumericValue,
-      scale: AnimatableNumericValue,
-    ) =>
-      ({
-        transform: [{translateY}, {translateX}, {scale}],
-      }) satisfies TextStyle,
-
     textAlignCenter: {
       textAlign: 'center',
-    },
-
-    textInputDisabled: {
-      // Adding disabled color theme to indicate user that the field is not editable.
-      backgroundColor: theme.highlightBG,
-      borderBottomWidth: 2,
-      borderColor: theme.borderLighter,
-      // Adding browser specefic style to bring consistency between Safari and other platforms.
-      // Applying the Webkit styles only to browsers as it is not available in native.
-      ...(Browser.getBrowser()
-        ? {
-            WebkitTextFillColor: theme.textSupporting,
-            WebkitOpacity: 1,
-          }
-        : {}),
-      color: theme.textSupporting,
     },
 
     textAlignRight: {
@@ -3532,6 +3211,347 @@ const styles = (theme: ThemeColors) =>
       paddingHorizontal: 20,
       paddingVertical: 8,
     },
+  }) satisfies StaticStyles;
+
+const dynamicStyles = (theme: ThemeColors) =>
+  ({
+    autoGrowHeightInputContainer: (
+      textInputHeight: number,
+      minHeight: number,
+      maxHeight: number,
+    ) =>
+      ({
+        height: lodashClamp(textInputHeight, minHeight, maxHeight),
+        minHeight,
+      }) satisfies ViewStyle,
+
+    autoGrowHeightHiddenInput: (maxWidth: number, maxHeight?: number) =>
+      ({
+        maxWidth,
+        maxHeight: maxHeight && maxHeight + 1,
+        overflow: 'hidden',
+      }) satisfies TextStyle,
+
+    bottomTabBarLabel: (isSelected: boolean) =>
+      ({
+        ...FontUtils.fontFamily.platform.EXP_NEUE,
+        fontSize: variables.fontSizeSmall,
+        textAlign: 'center',
+        lineHeight: 14,
+        height: 16,
+        ...spacing.mt1Half,
+        color: isSelected ? theme.text : theme.textSupporting,
+        fontWeight: isSelected
+          ? FontUtils.fontWeight.bold
+          : FontUtils.fontWeight.normal,
+      }) satisfies TextStyle,
+
+    centeredModalStyles: (
+      isSmallScreenWidth: boolean,
+      isFullScreenWhenSmall: boolean,
+    ) =>
+      ({
+        borderWidth: isSmallScreenWidth && !isFullScreenWhenSmall ? 1 : 0,
+        marginHorizontal: isSmallScreenWidth ? 0 : 20,
+      }) satisfies ViewStyle,
+
+    colorSchemeStyle: (colorScheme: ColorScheme) => ({colorScheme}),
+
+    createMenuPositionSidebar: (windowHeight: number) =>
+      ({
+        horizontal: 18,
+        // Menu should be displayed 12px above the floating action button.
+        // To achieve that sidebar must be moved by: distance from the bottom of the sidebar to the fab (variables.fabBottom) + fab height (variables.componentSizeLarge) + distance above the fab (12px)
+        vertical:
+          windowHeight -
+          (variables.fabBottom + variables.componentSizeLarge + 12),
+      }) satisfies AnchorPosition,
+
+    editProfileImageContainer: (screenWidth: number) =>
+      ({
+        position: 'absolute',
+        height: variables.avatarSizeXLarge / 3,
+        width: variables.avatarSizeXLarge / 3,
+        top: variables.avatarSizeXLarge / 2 + variables.avatarSizeXLarge / 5,
+        left:
+          screenWidth / 2 +
+          variables.avatarSizeXLarge / 2 -
+          variables.avatarSizeXLarge / 4,
+        borderRadius: variables.avatarSizeXLarge / 3,
+        zIndex: 10,
+      }) satisfies ViewStyle,
+
+    nativeOverlayStyles: (current: OverlayStylesParams) =>
+      ({
+        position: 'absolute',
+        backgroundColor: theme.overlay,
+        width: '100%',
+        height: '100%',
+        opacity: current.progress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0, variables.overlayOpacity],
+          extrapolate: 'clamp',
+        }),
+      }) satisfies ViewStyle,
+
+    sessionUnitCountText: (color: CalendarColors) =>
+      ({
+        color,
+        ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+        fontSize: variables.sessionUnitCountFontSize,
+      }) satisfies TextStyle,
+
+    sessionUnitsScaleSegmentFilled: (color: string, edge: string) =>
+      ({
+        borderColor: edge,
+        backgroundColor: color,
+      }) satisfies ViewStyle,
+
+    // One drink's share of the bar. The gap after it is part of the share, so
+    // a unit is as long on every card, whatever the number of drinks.
+    sessionNumberBlock: (share: number, hasGap: boolean) =>
+      ({
+        width: `${share * 100}%`,
+        paddingRight: hasGap ? SESSION_SCALE_GAP : 0,
+      }) satisfies ViewStyle,
+
+    // A block or a blackout: all of it is the outline, and the fill leaves 1
+    // of it to see. In a card's rounded corners the card cuts it to shape.
+    sessionNumberPiece: (edge: string) =>
+      ({
+        flex: 1,
+        padding: 1,
+        backgroundColor: edge,
+      }) satisfies ViewStyle,
+
+    // In a card's corner, at least as high and as wide as the card's radius,
+    // tied to that corner and cut off by the clip on the other sides. A radius
+    // larger than its view is scaled down, and the curve would leave the
+    // card's. Elsewhere, the clip's own size.
+    sessionNumberPieceFill: (
+      color: string,
+      leftRadius: number,
+      rightRadius: number,
+    ) => {
+      const radius = Math.max(leftRadius, rightRadius);
+      const isRightOnly = leftRadius === 0 && rightRadius > 0;
+      const isLeftOnly = rightRadius === 0 && leftRadius > 0;
+      return {
+        position: 'absolute',
+        bottom: 0,
+        left: isRightOnly ? undefined : 0,
+        right: isLeftOnly ? undefined : 0,
+        width: isLeftOnly || isRightOnly ? '100%' : undefined,
+        minWidth: radius,
+        height: Math.max(radius, SESSION_SCALE_HEIGHT),
+        borderBottomLeftRadius: Math.max(0, leftRadius - 1),
+        borderBottomRightRadius: Math.max(0, rightRadius - 1),
+        backgroundColor: color,
+      } satisfies ViewStyle;
+    },
+
+    maintenanceBeaverImage: (smallerScreenSize: number) =>
+      ({
+        width: smallerScreenSize * 0.75,
+        height: smallerScreenSize * 0.75,
+        borderRadius: 12,
+      }) satisfies ViewStyle,
+
+    overlayStyles: (current: OverlayStylesParams, isModalOnTheLeft: boolean) =>
+      ({
+        ...positioning.pFixed,
+        // We need to stretch the overlay to cover the sidebar and the translate animation distance.
+        left: isModalOnTheLeft ? 0 : -2 * variables.sideBarWidth,
+        top: 0,
+        bottom: 0,
+        right: isModalOnTheLeft ? -2 * variables.sideBarWidth : 0,
+        backgroundColor: theme.overlay,
+        opacity: current.progress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0, variables.overlayOpacity],
+          extrapolate: 'clamp',
+        }),
+      }) satisfies ViewStyle,
+
+    rootNavigatorContainerStyles: (isSmallScreenWidth: boolean) =>
+      ({
+        marginLeft: isSmallScreenWidth ? 0 : variables.sideBarWidth,
+        flex: 1,
+      }) satisfies ViewStyle,
+
+    RHPNavigatorContainer: (shouldUseNarrowLayout: boolean) =>
+      ({
+        position: 'absolute',
+        right: 0,
+        height: '100%',
+        width: shouldUseNarrowLayout ? '100%' : variables.sideBarWidth,
+        overflow: 'hidden',
+      }) satisfies ViewStyle,
+
+    OnboardingNavigatorInnerView: (shouldUseNarrowLayout: boolean) =>
+      ({
+        width: shouldUseNarrowLayout ? variables.onboardingModalWidth : '100%',
+        height: shouldUseNarrowLayout ? 732 : '100%',
+        maxHeight: '100%',
+        borderRadius: shouldUseNarrowLayout ? 16 : 0,
+        overflow: 'hidden',
+      }) satisfies ViewStyle,
+
+    sessionColorMarker: (sessionColor: CalendarColors) =>
+      ({
+        height: variables.sessionColorMarkerSize,
+        width: variables.sessionColorMarkerSize,
+        alignSelf: 'center',
+        backgroundColor: sessionColor,
+      }) satisfies ViewStyle,
+
+    sessionDrinksInputContainer: (activeBackground: string | null) =>
+      ({
+        backgroundColor: activeBackground ?? theme.cardBG,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: variables.borderRadiusSmall,
+        width: variables.sessionDrinksInputWindowSize,
+        height: variables.sessionDrinksInputWindowSize,
+      }) satisfies ViewStyle,
+
+    switchThumbTransformation: (translateX: AnimatableNumericValue) =>
+      ({
+        transform: [{translateX}],
+      }) satisfies ViewStyle,
+
+    textInputLabelTransformation: (
+      translateY: AnimatableNumericValue,
+      translateX: AnimatableNumericValue,
+      scale: AnimatableNumericValue,
+    ) =>
+      ({
+        transform: [{translateY}, {translateX}, {scale}],
+      }) satisfies TextStyle,
+  }) satisfies DynamicStyles;
+
+// Styles that can't go through StyleSheet.create. Each group says why.
+const plainStyles = (theme: ThemeColors) =>
+  ({
+    // These set a shadow or an outline on something that can have the focus. On
+    // web the page has a rule for the focus ring (web/index.html) that beats a
+    // created style, so the ring would replace the shadow, or show where it
+    // doesn't today.
+    boxShadowNone: {
+      boxShadow: 'none',
+    },
+
+    devMenuButton: {
+      height: variables.componentSizeNormal,
+      width: variables.componentSizeNormal,
+      borderRadius: variables.componentSizeNormal / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.cardBG,
+      borderWidth: 1,
+      borderColor: theme.border,
+      opacity: 0.9,
+      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)',
+    },
+
+    floatingActionButton: {
+      backgroundColor: theme.appColor,
+      height: variables.floatingActionButtonSize,
+      width: variables.floatingActionButtonSize,
+      borderRadius: variables.floatingActionButtonSize / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      // The rim, then a tight shadow under a soft one. A `boxShadow` string is
+      // the established pattern here (see boxShadowNone) and renders on iOS,
+      // Android, and web under RN 0.81.
+      boxShadow: `${FLOATING_ACTION_BUTTON_RIM}, 0 1px 3px rgba(0, 0, 0, 0.2), 0 6px 16px rgba(0, 0, 0, 0.24)`,
+    },
+
+    noSelect: {
+      boxShadow: 'none',
+      outlineWidth: 0,
+    },
+
+    sessionFeedNewButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexShrink: 1,
+      gap: 8,
+      height: 44,
+      paddingLeft: 8,
+      paddingRight: 14,
+      borderWidth: 1,
+      borderRadius: 22,
+      borderColor: theme.border,
+      backgroundColor: theme.appBG,
+      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.16)',
+    },
+
+    textInputDesktop: addOutlineWidth(theme, {}, 0),
+
+    // The browser's rules for a filled-in field would beat a created style.
+    textInputDisabled: {
+      // Adding disabled color theme to indicate user that the field is not editable.
+      backgroundColor: theme.highlightBG,
+      borderBottomWidth: 2,
+      borderColor: theme.borderLighter,
+      // Adding browser specefic style to bring consistency between Safari and other platforms.
+      // Applying the Webkit styles only to browsers as it is not available in native.
+      ...(Browser.getBrowser()
+        ? {
+            WebkitTextFillColor: theme.textSupporting,
+            WebkitOpacity: 1,
+          }
+        : {}),
+      color: theme.textSupporting,
+    },
+
+    // On web a plain object can't say box-none, so this does nothing there. As a
+    // created style it would let clicks through.
+    pointerEventsBoxNone,
+
+    // A group of styles, not a style.
+    offlineFeedback: {
+      deleted: {
+        textDecorationLine: 'line-through',
+        textDecorationStyle: 'solid',
+      },
+      pending: {
+        opacity: 0.5,
+      },
+      default: {
+        // fixes a crash on iOS when we attempt to remove already unmounted children
+        // see https://github.com/Expensify/App/issues/48197 for more details
+        // it's a temporary solution while we are working on a permanent fix
+        opacity: Platform.OS === 'ios' ? 0.99 : undefined,
+      },
+      error: {
+        flexDirection: 'row',
+        alignItems: 'center',
+      },
+      container: {
+        ...spacing.pv2,
+      },
+      textContainer: {
+        flexDirection: 'column',
+        flex: 1,
+      },
+      text: {
+        color: theme.textSupporting,
+        verticalAlign: 'middle',
+        fontSize: variables.fontSizeLabel,
+      },
+      errorDot: {
+        marginRight: 12,
+      },
+    },
+  }) satisfies Styles;
+
+const styles = (theme: ThemeColors) =>
+  ({
+    ...staticStyles(theme),
+    ...dynamicStyles(theme),
+    ...plainStyles(theme),
   }) satisfies Styles;
 
 type ThemeStyles = ReturnType<typeof styles>;
