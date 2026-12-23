@@ -1,5 +1,5 @@
 import React, {useState, useEffect, useMemo, useRef} from 'react';
-import {BackHandler, View} from 'react-native';
+import {View} from 'react-native';
 import {useFirebase} from '@context/global/FirebaseContext';
 import * as DS from '@userActions/DrinkingSession';
 import * as SessionDelete from '@userActions/SessionDelete';
@@ -17,8 +17,8 @@ import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
 import FillerView from '@components/FillerView';
 import OfflineIndicator from '@components/OfflineIndicator';
-import getPlatform from '@libs/getPlatform';
 import CONST from '@src/CONST';
+import useAndroidBackButtonHandler from '@hooks/useAndroidBackButtonHandler';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useLocalize from '@hooks/useLocalize';
 import useSessionDescription from '@hooks/useSessionDescription';
@@ -336,28 +336,11 @@ function DrinkingSessionWindow({
     setSessionColor(newSessionColor);
   }, [session, preferences, totalUnits]);
 
-  // Make the system back press toggle the go back handler. BackHandler is a
-  // native-only API; on web it warns and no-ops, so skip it (web uses the
-  // browser back button / Escape instead).
-  useEffect(() => {
-    if (getPlatform() === CONST.PLATFORM.WEB) {
-      return;
-    }
-    const backAction = () => {
-      handleBackPress();
-      return true; // Prevent the event from bubbling up and being handled by the default handler
-    };
-
-    const subscription = BackHandler.addEventListener(
-      'hardwareBackPress',
-      backAction,
-    );
-
-    return () => {
-      subscription.remove();
-    };
-    // eslint-disable-next-line react-compiler/react-compiler, react-hooks/exhaustive-deps
-  }, []);
+  // Android's back button does what the arrow in the header does.
+  useAndroidBackButtonHandler(() => {
+    handleBackPress();
+    return true;
+  });
 
   const confirmModals = (
     <>
