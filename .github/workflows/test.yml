@@ -22,7 +22,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        chunk: [1, 2, 3]
+        # Two, because more wouldn't finish sooner: a single file, OfflineWriteDurability, takes
+        # 9 of its part's 13 seconds. The whole suite in one job takes about 20.
+        chunk: [1, 2]
     name: test (job ${{ fromJSON(matrix.chunk) }})
     steps:
       - name: Checkout
@@ -44,3 +46,17 @@ jobs:
       - name: Unit tests
         if: steps.changes.outputs.HAS_CODE_CHANGES != 'false'
         run: bun test --parallel --shard=${{ matrix.chunk }}/${{ strategy.job-total }}
+
+  # A required check on master from when the suite ran in three parts. GitHub counts a skipped job
+  # as passed, so this only takes a runner to report that one of the two parts failed. Once the
+  # ruleset no longer asks for the name, delete it.
+  test-job-3:
+    name: test (job 3)
+    needs: test
+    if: ${{ failure() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report the failed part
+        run: |
+          echo "::error::A part of the unit tests failed. See test (job 1) and test (job 2)."
+          exit 1
