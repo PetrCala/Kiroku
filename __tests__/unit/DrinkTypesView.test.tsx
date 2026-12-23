@@ -5,14 +5,30 @@
  * first, and the fixed order for everything else.
  */
 import React from 'react';
-import {render, screen} from '@testing-library/react-native';
+import {act, render, screen} from '@testing-library/react-native';
 import DrinkTypesView from '@components/DrinkTypesView';
+import useAppFocusEvent from '@hooks/useAppFocusEvent';
 import type {DrinkingSession, DrinkKey, UsualDrinks} from '@src/types/onyx';
 
 let mockUsualDrinks: UsualDrinks | undefined;
 jest.mock('@hooks/useUsualDrinks', () => ({
   __esModule: true,
   default: () => mockUsualDrinks,
+}));
+
+jest.mock('@react-navigation/native', () => {
+  const {useEffect} = require('react') as {
+    useEffect: (effect: () => void, deps: unknown[]) => void;
+  };
+  return {
+    __esModule: true,
+    useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+  };
+});
+
+jest.mock('@hooks/useAppFocusEvent', () => ({
+  __esModule: true,
+  default: jest.fn(),
 }));
 
 jest.mock('@hooks/useAddDrinks', () => ({
@@ -73,6 +89,17 @@ const FIXED_ORDER: DrinkKey[] = [
 function shownOrder(usualDrinks?: UsualDrinks): string[] {
   mockUsualDrinks = usualDrinks;
   render(<DrinkTypesView session={SESSION} />);
+  return rows();
+}
+
+/** The same list once the stored pick is another one. */
+function orderAfter(usualDrinks: UsualDrinks): string[] {
+  mockUsualDrinks = usualDrinks;
+  screen.rerender(<DrinkTypesView session={{...SESSION}} />);
+  return rows();
+}
+
+function rows(): string[] {
   return screen
     .getAllByTestId(/^add-drink-/)
     .map(button => String(button.props.testID).replace('add-drink-', ''));
@@ -101,5 +128,23 @@ describe('DrinkTypesView', () => {
       'strong_shot',
       'other',
     ]);
+  });
+
+  it('takes up a pick that loads after it', () => {
+    expect(shownOrder()).toEqual(FIXED_ORDER);
+    expect(orderAfter({order: ['wine'], order_at: 5, servings: []}).at(0)).toBe(
+      'wine',
+    );
+  });
+
+  it('takes up a pick changed on another device only when the app comes back', () => {
+    const before = shownOrder({order: ['wine'], order_at: 5, servings: []});
+
+    expect(orderAfter({order: ['other'], order_at: 6, servings: []})).toEqual(
+      before,
+    );
+
+    act(() => jest.mocked(useAppFocusEvent).mock.calls.at(-1)?.[0]());
+    expect(rows().at(0)).toBe('other');
   });
 });
