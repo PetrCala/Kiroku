@@ -30,6 +30,7 @@ const SCREENS = {
     SETTINGS: 'Settings',
     PROFILE: 'Profile',
     SOCIAL: 'Social',
+    NOTIFICATION_CENTER: 'NotificationCenter',
   },
 
   DAY_OVERVIEW: {
@@ -121,6 +122,12 @@ const SCREENS = {
     FRIEND_LIST: 'Social_FriendList',
     FRIEND_REQUESTS: 'Social_FriendRequests',
     ADD_FRIENDS: 'Social_AddFriends',
+  },
+
+  // The list behind the bell on Home. The push switches are
+  // `SETTINGS.NOTIFICATIONS`.
+  NOTIFICATION_CENTER: {
+    ROOT: 'NotificationCenter_Root',
   },
 
   STATISTICS: {

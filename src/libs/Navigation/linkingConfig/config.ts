@@ -236,6 +236,11 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
             [SCREENS.SOCIAL.ADD_FRIENDS]: ROUTES.SOCIAL_ADD_FRIENDS.route,
           },
         },
+        [SCREENS.RIGHT_MODAL.NOTIFICATION_CENTER]: {
+          screens: {
+            [SCREENS.NOTIFICATION_CENTER.ROOT]: ROUTES.NOTIFICATION_CENTER,
+          },
+        },
       },
     },
 

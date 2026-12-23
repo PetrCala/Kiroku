@@ -22,7 +22,7 @@ Kiroku uses [React Navigation](https://reactnavigation.org/). Its navigation lay
 The signed-in root stack contains:
 
 - `BottomTabNavigator`: the Home, Friends, Statistics and Settings tabs, defined once in `Navigators/bottomTabConfig.ts` for native and web
-- `RightModalNavigator`: the right-hand panel, with a stack each for drinking sessions, profiles, settings and social screens
+- `RightModalNavigator`: the right-hand panel, with a stack each for drinking sessions, profiles, settings, social screens and the notification list
 - `SessionsCalendarNavigator` and `DayOverviewNavigator`
 - `OnboardingModalNavigator`, which is always mounted. `OnboardingGuard` opens it.
 - The "not found", add-friend and shared session join screens

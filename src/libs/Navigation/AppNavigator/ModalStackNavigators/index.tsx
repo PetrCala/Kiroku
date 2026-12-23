@@ -11,6 +11,7 @@ import type {
   ProfileNavigatorParamList,
   SessionsCalendarNavigatorParamList,
   SettingsNavigatorParamList,
+  NotificationCenterNavigatorParamList,
   SocialNavigatorParamList,
 } from '@navigation/types';
 import type ReactComponentModule from '@src/types/utils/ReactComponentModule';
@@ -276,9 +277,17 @@ const SocialModalStackNavigator =
       require<ReactComponentModule>('@screens/Social/AddFriendsScreen').default,
   });
 
+const NotificationCenterModalStackNavigator =
+  createModalStackNavigator<NotificationCenterNavigatorParamList>({
+    [SCREENS.NOTIFICATION_CENTER.ROOT]: () =>
+      require<ReactComponentModule>('@screens/NotificationCenterScreen')
+        .default,
+  });
+
 export {
   DayOverviewModalStackNavigator,
   DrinkingSessionModalStackNavigator,
+  NotificationCenterModalStackNavigator,
   ProfileModalStackNavigator,
   SessionsCalendarModalStackNavigator,
   SettingsModalStackNavigator,

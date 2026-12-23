@@ -189,12 +189,18 @@ type SocialNavigatorParamList = {
     {tab?: ValueOf<typeof CONST.ADD_FRIENDS_TAB>} | undefined;
 };
 
+type NotificationCenterNavigatorParamList = {
+  [SCREENS.NOTIFICATION_CENTER.ROOT]: undefined;
+};
+
 type RightModalNavigatorParamList = {
   [SCREENS.RIGHT_MODAL
     .DRINKING_SESSION]: NavigatorScreenParams<DrinkingSessionNavigatorParamList>;
   [SCREENS.RIGHT_MODAL
     .PROFILE]: NavigatorScreenParams<ProfileNavigatorParamList>;
   [SCREENS.RIGHT_MODAL.SOCIAL]: NavigatorScreenParams<SocialNavigatorParamList>;
+  [SCREENS.RIGHT_MODAL
+    .NOTIFICATION_CENTER]: NavigatorScreenParams<NotificationCenterNavigatorParamList>;
   [SCREENS.RIGHT_MODAL
     .SETTINGS]: NavigatorScreenParams<SettingsNavigatorParamList>;
 };
@@ -292,6 +298,7 @@ export type {
   RootStackParamList,
   SessionsCalendarNavigatorParamList,
   SettingsNavigatorParamList,
+  NotificationCenterNavigatorParamList,
   SocialNavigatorParamList,
   StackNavigationAction,
   State,
