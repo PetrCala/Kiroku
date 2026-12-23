@@ -4,8 +4,7 @@ type RegisterPushDeviceParams = {
 
   /**
    * Push platform; kiroku-api accepts `ios` and `android`. Not named `platform`:
-   * that key is stripped from kiroku-api bodies (it carries the legacy platform
-   * injected by enhanceParameters).
+   * `HttpUtils` strips that key from kiroku-api bodies.
    */
   devicePlatform: 'ios' | 'android';
 

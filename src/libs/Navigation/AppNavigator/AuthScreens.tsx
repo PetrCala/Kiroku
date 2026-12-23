@@ -187,8 +187,6 @@ function AuthScreensContent() {
 
     App.setUpPoliciesAndNavigate(user);
 
-    App.redirectThirdPartyDesktopSignIn();
-
     // These screens also come down with the user still signed in (a render
     // crash, a forced update), so only what the effect above set up goes here.
     // Clearing the user's data is for `SignOutCleanup`.

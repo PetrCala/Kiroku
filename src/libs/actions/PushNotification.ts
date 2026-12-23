@@ -83,8 +83,7 @@ async function registerDevice(): Promise<void> {
     }
     API.write(WRITE_COMMANDS.REGISTER_PUSH_DEVICE, {
       token,
-      // Not `platform`: enhanceParameters overwrites that key with the legacy
-      // "iOS"/"Android" value and HttpUtils strips it from kiroku-api bodies.
+      // Not `platform`: HttpUtils strips that key from kiroku-api bodies.
       devicePlatform: platform,
       deviceID,
       locale: BaseLocaleListener.getPreferredLocale(),

@@ -2,8 +2,7 @@
 
 /**
  * `buildKirokuBody` strips transport-internal request fields (including the
- * legacy `platform` that enhanceParameters injects into every request) from
- * kiroku-api JSON bodies. Command params must therefore never be named after
+ * legacy `platform`) from kiroku-api JSON bodies. Command params must therefore never be named after
  * one of those fields; this pins that the push registration's platform
  * survives under `devicePlatform`.
  */
@@ -45,7 +44,6 @@ describe('buildKirokuBody', () => {
       devicePlatform: 'ios',
       deviceID: 'device-1',
       locale: 'en',
-      // Added to every request by enhanceParameters
       platform: 'iOS',
       authToken: 'auth-token',
       appversion: '1.0.0',

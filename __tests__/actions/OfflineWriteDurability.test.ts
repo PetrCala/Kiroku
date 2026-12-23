@@ -38,7 +38,6 @@ import type {
   DrinkingSession,
   DrinksToUnits,
   OngoingSessionSync,
-  Request,
   SessionWriteAckList,
   UnsyncedSessionWriteList,
   UserDrinkingSessionsList,
@@ -818,61 +817,6 @@ describe('Offline write durability (real write pipeline)', () => {
     expect(sentSessionIds).toEqual(['sess-inflight', 'sess-pushed-later']);
     expect(SequentialQueue.isRunning()).toBe(false);
     expect(PersistedRequests.getOngoingRequest()).toBeNull();
-  });
-
-  it('clears the persisted ongoing slot when a persistWhenOngoing request is dropped', async () => {
-    await setNetwork(true);
-    const session = DSUtils.getEmptySession({
-      id: 'sess-ongoing-slot',
-      type: CONST.SESSION.TYPES.LIVE,
-      ongoing: false,
-    });
-    const request: Request = {
-      command: WRITE_COMMANDS.UPDATE_SESSION,
-      data: {
-        sessionId: 'sess-ongoing-slot',
-        session,
-        sessionIsLive: false,
-        apiRequestType: CONST.API_REQUEST_TYPE.WRITE,
-      },
-      persistWhenOngoing: true,
-      failureData: [
-        {
-          onyxMethod: Onyx.METHOD.MERGE,
-          key: ONYXKEYS.EDIT_SESSION_DATA,
-          value: {note: 'ongoing slot rolled back'},
-        },
-      ],
-    };
-    SequentialQueue.push(request);
-    await settle();
-    expect(queuedCommands()).toEqual([WRITE_COMMANDS.UPDATE_SESSION]);
-
-    let rejectInFlight: ((error: unknown) => void) | undefined;
-    mockXhr.mockImplementation(
-      () =>
-        new Promise<never>((_resolve, reject) => {
-          rejectInFlight = reject;
-        }),
-    );
-    await setNetwork(false);
-    await waitFor(() => rejectInFlight !== undefined);
-    await settle();
-    // While in flight the request lives in the ongoing slot, on disk too.
-    expect(
-      await readOnyx<Request>(ONYXKEYS.PERSISTED_ONGOING_REQUESTS),
-    ).toMatchObject({command: WRITE_COMMANDS.UPDATE_SESSION});
-
-    rejectInFlight?.(new HttpsError({message: 'HTTP 403', status: '403'}));
-    await waitFor(
-      async () =>
-        (await readOnyx<Request>(ONYXKEYS.PERSISTED_ONGOING_REQUESTS)) == null,
-    );
-    await SequentialQueue.waitForIdle();
-    expect(PersistedRequests.getAll()).toEqual([]);
-    expect(await readOnyx<unknown[]>(ONYXKEYS.PERSISTED_REQUESTS)).toEqual([]);
-    const edit = await readOnyx<DrinkingSession>(ONYXKEYS.EDIT_SESSION_DATA);
-    expect(edit?.note).toBe('ongoing slot rolled back');
   });
 
   it('re-sends the live buffer on the cooldown once the server heals, with no new edit, and the finalize still delivers every drink', async () => {

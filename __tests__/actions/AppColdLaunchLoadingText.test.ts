@@ -32,11 +32,6 @@ jest.mock('react-native-onyx', () => ({
   useOnyx: jest.fn(),
 }));
 
-// App.ts registers a module-level AppState listener at import; stub react-native.
-jest.mock('react-native', () => ({
-  AppState: {addEventListener: jest.fn(), currentState: 'active'},
-}));
-
 // Heavy siblings App.ts imports that are irrelevant to the cold-launch reset.
 jest.mock('@libs/API', () => ({
   write: jest.fn(),

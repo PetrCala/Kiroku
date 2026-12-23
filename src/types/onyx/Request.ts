@@ -61,9 +61,6 @@ type RequestData = {
   /** Promise reject handler */
   reject?: (value?: unknown) => void;
 
-  /** Whether the app should skip the web proxy to connect to API endpoints */
-  shouldSkipWebProxy?: boolean;
-
   /**
    * Whether the request is initiated offline.
    *
@@ -175,12 +172,6 @@ type RequestConflictResolver = {
   ) => ConflictActionData;
 
   /**
-   * A boolean flag to mark a request as persisting into Onyx, if set to true it means when Onyx loads
-   * the ongoing request, it will be removed from the persisted request queue.
-   */
-  persistWhenOngoing?: boolean;
-
-  /**
    * Set on a request the server may have seen: one that failed and was added back into the queue, and the stored copy of
    * the one being sent. Such a request is never merged into.
    */
@@ -190,38 +181,10 @@ type RequestConflictResolver = {
 /** Model of requests sent to the API */
 type Request = RequestData & OnyxData & RequestConflictResolver;
 
-/**
- * An object used to describe how a request can be paginated.
- */
-type PaginationConfig = {
-  /**
-   * The ID of the resource we're trying to paginate (i.e: the reportID in the case of paginating reportActions).
-   */
-  resourceID: string;
-
-  /**
-   * The ID used as a cursor/offset when making a paginated request.
-   */
-  cursorID?: string | null;
-};
-
-/**
- * A paginated request object.
- */
-type PaginatedRequest = Request &
-  PaginationConfig & {
-    /**
-     * A boolean flag to mark a request as Paginated.
-     */
-    isPaginated: true;
-  };
-
 export default Request;
 export type {
   OnyxData,
   RequestType,
-  PaginationConfig,
-  PaginatedRequest,
   RequestConflictResolver,
   ConflictActionData,
   ConflictData,
