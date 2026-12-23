@@ -37,6 +37,9 @@ N1, N2 and N3 are Petr's (2026-12-22). The rest are proposals that stand unless 
 | `friend_via_invite_link`  | Friends  | no                 | no         | their profile           |
 | `session_invite`          | Sessions | Join, or decline   | yes        | the invite screen       |
 | `session_auto_closed`     | Kiroku   | no                 | no         | that session's summary  |
+| `group_invite`            | Groups   | Join, or decline   | yes        | the group's join screen |
+| `group_member_joined`     | Groups   | no                 | no         | the group               |
+| `group_role_changed`      | Groups   | no                 | no         | the group               |
 | `announcement`            | Kiroku   | no                 | no (N9)    | its link, if it has one |
 
 - The first, second and fourth existed as pushes and keep their type names.

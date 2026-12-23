@@ -8,6 +8,7 @@ import Section from '@components/Section';
 import Switch from '@components/Switch';
 import Text from '@components/Text';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
+import useGroupsEnabled from '@hooks/useGroupsEnabled';
 import useLocalize from '@hooks/useLocalize';
 import usePushPermissionStatus from '@hooks/usePushPermissionStatus';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
@@ -90,13 +91,17 @@ function NotificationsScreen() {
     preferences?.push_friend_requests_enabled !== false;
   const isSessionInvitesOn =
     preferences?.push_session_invites_enabled !== false;
-  // Invites to shared sessions exist only while shared sessions are on.
+  const isGroupInvitesOn = preferences?.push_group_invites_enabled !== false;
+  // Invites to shared sessions exist only while shared sessions are on, and
+  // invites to groups while groups are.
   const isSharedSessionsEnabled = useSharedSessionsEnabled();
+  const isGroupsEnabled = useGroupsEnabled();
   const isOffInSystem =
     permissionStatus === 'blocked' || permissionStatus === 'undetermined';
   const isPushOn = isPushPreferenceOn && !isOffInSystem;
   const isFriendRequestsSwitchOn = isPushOn && isFriendRequestsOn;
   const isSessionInvitesSwitchOn = isPushOn && isSessionInvitesOn;
+  const isGroupInvitesSwitchOn = isPushOn && isGroupInvitesOn;
 
   const onTogglePush = (next: boolean) => {
     if (isEnabling || next === isPushOn) {
@@ -152,6 +157,18 @@ function NotificationsScreen() {
                 }
                 disabled={!isPushOn}
                 testID="notifications-session-invites"
+              />
+            ) : null}
+            {isGroupsEnabled ? (
+              <ToggleRow
+                label="notificationsScreen.groupInvites.label"
+                description="notificationsScreen.groupInvites.description"
+                isOn={isGroupInvitesSwitchOn}
+                onToggle={
+                  PushNotificationActions.setGroupInviteNotificationsEnabled
+                }
+                disabled={!isPushOn}
+                testID="notifications-group-invites"
               />
             ) : null}
             {permissionStatus === 'blocked' && isPushPreferenceOn ? (

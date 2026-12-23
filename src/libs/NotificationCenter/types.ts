@@ -3,6 +3,7 @@ import type {FeatureFlag} from '@libs/FeatureFlags';
 import type {Route} from '@src/ROUTES';
 import type {
   DrinkingSessionId,
+  GroupList,
   NotificationRecord,
   NotificationType,
 } from '@src/types/onyx';
@@ -16,6 +17,11 @@ type NotificationTextContext = {
   preferredLocale: Locale;
   /** The reader's own */
   timezone: SelectedTimezone | undefined;
+  /**
+   * The groups the reader is in (`groupList.groups`). A row about any other
+   * group is hidden. Undefined until the list has loaded, and with groups off.
+   */
+  groups: GroupList['groups'] | undefined;
 };
 
 /** How one type of notification looks in the list and what a tap does. */
