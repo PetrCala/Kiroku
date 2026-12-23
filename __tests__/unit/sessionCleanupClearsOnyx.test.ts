@@ -28,6 +28,7 @@ import * as Session from '@userActions/Session';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as SessionDelete from '@userActions/SessionDelete';
 import * as QueuedOnyxUpdates from '@userActions/QueuedOnyxUpdates';
+import HttpUtils from '@libs/HttpUtils';
 import * as Pusher from '@libs/Pusher/pusher';
 import Timing from '@userActions/Timing';
 
@@ -91,6 +92,11 @@ jest.mock('@libs/setCalendarLocale', () => ({
   default: jest.fn(),
 }));
 
+jest.mock('@libs/HttpUtils', () => ({
+  __esModule: true,
+  default: {cancelPendingRequests: jest.fn()},
+}));
+
 // Session.ts side-effect collaborators — assert on `Pusher.disconnect` and
 // `PersistedRequests.clear`; the rest just need to exist.
 jest.mock('@libs/Pusher/pusher', () => ({disconnect: jest.fn()}));
@@ -148,6 +154,16 @@ describe('Session.cleanupSession – Onyx purge wiring', () => {
 
     // eslint-disable-next-line rulesdir/prefer-actions-set-data -- asserting the action does NOT touch Onyx.set; this is a negative assertion, not a write site
     expect(Onyx.set).not.toHaveBeenCalled();
+  });
+
+  it('cancels what is still in flight before the store is cleared', () => {
+    Session.cleanupSession();
+
+    const cancel = jest.mocked(HttpUtils.cancelPendingRequests);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(cancel.mock.invocationCallOrder[0]).toBeLessThan(
+      jest.mocked(Onyx.clear).mock.invocationCallOrder[0],
+    );
   });
 
   it('still tears down the socket, request queue, and timing data', () => {

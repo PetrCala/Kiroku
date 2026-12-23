@@ -29,8 +29,35 @@ Onyx.connect({
   },
 });
 
-// We use the AbortController API to terminate pending request in `cancelPendingRequests`
+// We use the AbortController API to terminate pending request in `cancelPendingRequests`.
+// All requests of one login share its signal: once aborted, that login has ended.
 let cancellationController = new AbortController();
+
+/** Direct requests that only bring the store up to date. */
+const CATCH_UP_COMMANDS: ReadonlySet<string> = new Set([
+  SIDE_EFFECT_REQUEST_COMMANDS.RECONNECT_APP,
+  SIDE_EFFECT_REQUEST_COMMANDS.GET_MISSING_ONYX_MESSAGES,
+]);
+
+/**
+ * Whether a sign-out cuts the request off: queued writes, reads and catch-ups.
+ *
+ * Any other request has a caller waiting for the outcome, which would take the
+ * abort for a failure: delete the account it was setting up, queue the new
+ * username again, tell the user their photo didn't upload. Those run on, and
+ * only what they bring for the store is dropped (see `kirokuXhr`). Account
+ * deletion, sign-out's own calls and the public routes are among them.
+ */
+function canCancelRequest(
+  command: string,
+  data: Record<string, unknown>,
+): boolean {
+  return (
+    !!data.canCancel ||
+    data.apiRequestType === CONST.API_REQUEST_TYPE.READ ||
+    CATCH_UP_COMMANDS.has(command)
+  );
+}
 
 // A 401 from kiroku-api means the caller's Firebase ID token was
 // revoked/disabled/invalid — NOT merely expired (that is `jsonCode` 407, which
@@ -134,14 +161,14 @@ function processHTTPRequest(
   url: string,
   method: RequestType = 'get',
   body: FormData | string | null = null,
-  canCancel = true,
+  signal?: AbortSignal,
   headers?: Record<string, string>,
   command?: string,
 ): Promise<Response> {
   const startTime = Date.now();
   return fetch(url, {
     // We hook requests to the same Controller signal, so we can cancel them all at once
-    signal: canCancel ? cancellationController.signal : undefined,
+    signal,
     method,
     body,
     headers,
@@ -336,6 +363,11 @@ async function kirokuXhr(
   data: Record<string, unknown>,
   route: KirokuRoute,
 ): Promise<Response> {
+  // Taken before the wait for the token: a request still waiting for it when
+  // the user signs out belongs to the login that ended.
+  const {signal} = cancellationController;
+  const canCancel = canCancelRequest(command, data);
+
   const requiresAuth = route.requiresAuth !== false;
   const token = await getFirebaseIdToken();
   if (!token && requiresAuth) {
@@ -377,14 +409,26 @@ async function kirokuXhr(
     body = JSON.stringify(buildKirokuBody(data));
   }
 
-  return processHTTPRequest(
+  const response = await processHTTPRequest(
     url,
     route.method,
     body,
-    !!data.canCancel,
+    canCancel ? signal : undefined,
     headers,
     command,
   );
+  if (!signal.aborted) {
+    return response;
+  }
+
+  // The user has signed out since, so nothing of theirs may reach the store.
+  if (canCancel) {
+    const error = new Error('Signed out before the answer was read');
+    error.name = CONST.ERROR.REQUEST_CANCELLED;
+    throw error;
+  }
+  const {onyxData, lastUpdateID, previousUpdateID, ...answer} = response;
+  return answer;
 }
 
 function xhr(
@@ -409,6 +453,7 @@ function xhr(
   return kirokuXhr(command, data, kirokuRoute);
 }
 
+/** Ends the login's requests. Only for a sign-out: see `canCancelRequest`. */
 function cancelPendingRequests() {
   cancellationController.abort();
 

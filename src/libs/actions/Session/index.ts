@@ -2,6 +2,7 @@ import type {Auth} from 'firebase/auth';
 import {signOut as fbSignOut} from 'firebase/auth';
 import Onyx from 'react-native-onyx';
 import * as ErrorUtils from '@libs/ErrorUtils';
+import HttpUtils from '@libs/HttpUtils';
 import {KEYS_TO_PRESERVE} from '@userActions/App';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as PushNotification from '@userActions/PushNotification';
@@ -78,6 +79,9 @@ function setHasCheckedAutoLogin(val: boolean) {
  * - Clears all current params of the Home route - the login page URL should not contain any parameter
  */
 function cleanupSession() {
+  // An answer that lands after the store is cleared would put this user's data
+  // into the next account's.
+  HttpUtils.cancelPendingRequests();
   // Tear down the realtime socket so stale `private-user-<uid>` subscriptions
   // don't survive logout. Without this the socket is reused across account
   // switches on the same device, leaving the previous user's channel bound and
