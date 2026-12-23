@@ -577,13 +577,6 @@ const staticStyles = (theme: ThemeColors) =>
       paddingBottom: 20,
     },
 
-    displayNameTooltipEllipsis: {
-      position: 'absolute',
-      opacity: 0,
-      right: 0,
-      bottom: 0,
-    },
-
     dotIndicatorMessage: {
       display: 'flex',
       flexDirection: 'row',
@@ -593,22 +586,6 @@ const staticStyles = (theme: ThemeColors) =>
     draggableTopBar: {
       height: 30,
       width: '100%',
-    },
-
-    avatarInnerText: {
-      color: theme.text,
-      fontSize: variables.fontSizeSmall,
-      lineHeight: undefined,
-      marginLeft: -3,
-      textAlign: 'center',
-    },
-
-    avatarInnerTextSmall: {
-      color: theme.text,
-      fontSize: variables.fontSizeExtraSmall,
-      lineHeight: undefined,
-      marginLeft: -2,
-      textAlign: 'center',
     },
 
     avatarSmall: {
@@ -813,10 +790,6 @@ const staticStyles = (theme: ThemeColors) =>
       width: '100%',
     },
 
-    headerBarDesktopHeight: {
-      height: variables.contentHeaderDesktopHeight,
-    },
-
     headerEnvBadge: {
       position: 'absolute',
       bottom: -8,
@@ -833,26 +806,6 @@ const staticStyles = (theme: ThemeColors) =>
       fontSize: variables.headerEnvBadgeFontSize,
       fontWeight: FontUtils.fontWeight.bold,
       lineHeight: undefined,
-    },
-
-    headerProgressBarContainer: {
-      position: 'absolute',
-      width: '100%',
-      zIndex: -1,
-    },
-
-    headerProgressBar: {
-      width: variables.componentSizeMedium,
-      height: variables.iconSizeXXXSmall,
-      borderRadius: variables.componentBorderRadiusRounded,
-      backgroundColor: theme.border,
-      alignSelf: 'center',
-    },
-
-    headerProgressBarFill: {
-      borderRadius: variables.componentBorderRadiusRounded,
-      height: '100%',
-      backgroundColor: theme.success,
     },
 
     invisiblePopover: {
@@ -918,16 +871,6 @@ const staticStyles = (theme: ThemeColors) =>
       fontSize: variables.fontSizeNormal,
       textAlign: 'center',
       ...spacing.mt3,
-    },
-
-    noRightBorderRadius: {
-      borderTopRightRadius: 0,
-      borderBottomRightRadius: 0,
-    },
-
-    noLeftBorderRadius: {
-      borderTopLeftRadius: 0,
-      borderBottomLeftRadius: 0,
     },
 
     // The session screen's summary row: the units so far, sized to lead the
@@ -1995,14 +1938,6 @@ const staticStyles = (theme: ThemeColors) =>
       padding: 20,
     },
 
-    peopleRow: {
-      width: '100%',
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      ...spacing.ph5,
-    },
-
     pointerEventsNone,
 
     pointerEventsAuto,
@@ -2275,27 +2210,6 @@ const staticStyles = (theme: ThemeColors) =>
       marginLeft: 8,
     },
 
-    singleAvatar: {
-      height: 24,
-      width: 24,
-      backgroundColor: theme.icon,
-      borderRadius: 12,
-    },
-
-    singleAvatarSmall: {
-      height: 16,
-      width: 16,
-      backgroundColor: theme.icon,
-      borderRadius: 8,
-    },
-
-    singleAvatarMedium: {
-      height: 52,
-      width: 52,
-      backgroundColor: theme.icon,
-      borderRadius: 52,
-    },
-
     searchWindowContainer: {
       flexDirection: 'row',
       height: variables.searchWindowHeight,
@@ -2318,51 +2232,6 @@ const staticStyles = (theme: ThemeColors) =>
       ...spacing.ph2,
     },
 
-    secondAvatar: {
-      position: 'absolute',
-      right: -18,
-      bottom: -18,
-      borderWidth: 2,
-      borderRadius: 14,
-      borderColor: 'transparent',
-    },
-
-    secondAvatarSmall: {
-      position: 'absolute',
-      right: -14,
-      bottom: -14,
-      borderWidth: 2,
-      borderRadius: 10,
-      borderColor: 'transparent',
-    },
-
-    secondAvatarMedium: {
-      position: 'absolute',
-      right: -36,
-      bottom: -36,
-      borderWidth: 3,
-      borderRadius: 52,
-      borderColor: 'transparent',
-    },
-
-    secondAvatarSubscript: {
-      position: 'absolute',
-      right: -6,
-      bottom: -6,
-    },
-
-    secondAvatarSubscriptCompact: {
-      position: 'absolute',
-      bottom: -4,
-      right: -4,
-    },
-
-    secondAvatarSubscriptSmallNormal: {
-      position: 'absolute',
-      bottom: 0,
-      right: 0,
-    },
-
     selectCircle: {
       width: variables.componentSizeSmall,
       height: variables.componentSizeSmall,
@@ -2373,10 +2242,6 @@ const staticStyles = (theme: ThemeColors) =>
       alignItems: 'center',
       backgroundColor: theme.componentBG,
       marginLeft: 8,
-    },
-
-    selectionListStickyHeader: {
-      backgroundColor: theme.appBG,
     },
 
     sessionDetailsWindowHeader: {
@@ -2483,11 +2348,6 @@ const staticStyles = (theme: ThemeColors) =>
       lineHeight: variables.lineHeightXLarge,
     },
 
-    optionsListSectionHeader: {
-      marginTop: 8,
-      marginBottom: 4,
-    },
-
     optionRow: {
       minHeight: variables.optionRowHeight,
       paddingTop: 12,
@@ -2499,12 +2359,6 @@ const staticStyles = (theme: ThemeColors) =>
       minHeight: variables.alternateTextHeight,
       lineHeight: variables.lineHeightXLarge,
       ...whiteSpace.noWrap,
-    },
-
-    shortTermsHorizontalRule: {
-      borderBottomWidth: 1,
-      borderColor: theme.border,
-      ...spacing.mh3,
     },
 
     sidebarLinkInner: {
@@ -2553,15 +2407,6 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.buttonDefaultBG,
       borderRadius: variables.componentBorderRadiusNormal,
       minWidth: variables.componentSizeNormal,
-    },
-
-    subscriptIcon: {
-      position: 'absolute',
-      bottom: -4,
-      right: -4,
-      width: 20,
-      height: 20,
-      backgroundColor: theme.buttonDefaultBG,
     },
 
     editProfileIndicator: {
@@ -2619,10 +2464,6 @@ const staticStyles = (theme: ThemeColors) =>
     toggleSwitchLockIcon: {
       width: variables.iconSizeExtraSmall,
       height: variables.iconSizeExtraSmall,
-    },
-
-    lh16: {
-      lineHeight: variables.fixedLineHeight16,
     },
 
     mutedTextLabel: {
@@ -2714,44 +2555,6 @@ const staticStyles = (theme: ThemeColors) =>
     secureInput: {
       borderTopRightRadius: 0,
       borderBottomRightRadius: 0,
-    },
-
-    textInputPrefixWrapper: {
-      position: 'absolute',
-      left: 0,
-      top: 0,
-      height: variables.inputHeight,
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingTop: 23,
-      paddingBottom: 8,
-    },
-
-    textInputSuffixWrapper: {
-      position: 'absolute',
-      right: 0,
-      top: 0,
-      height: variables.inputHeight,
-      display: 'flex',
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingTop: 23,
-      paddingBottom: 8,
-    },
-
-    textInputPrefix: {
-      color: theme.text,
-      ...FontUtils.fontFamily.platform.EXP_NEUE,
-      fontSize: variables.fontSizeNormal,
-      verticalAlign: 'middle',
-    },
-
-    textInputSuffix: {
-      color: theme.text,
-      ...FontUtils.fontFamily.platform.EXP_NEUE,
-      fontSize: variables.fontSizeNormal,
-      verticalAlign: 'middle',
     },
 
     textInputContainer: {
