@@ -168,7 +168,7 @@ function AccountScreen({route}: AccountScreenProps) {
             isCentralPane
             subtitleMuted
             childrenStyles={styles.pt3}
-            titleStyles={styles.generalSectionTitle}>
+            titleStyles={styles.textStrong}>
             {isLoading ? (
               <FullScreenLoadingIndicator
                 style={[

@@ -3330,8 +3330,9 @@ const staticStyles = (theme: ThemeColors) =>
       paddingHorizontal: 20,
     },
 
-    // What `@components/Text` applies on top of a caller's style: the app font
-    // and, for the normal size, its matching line height.
+    // The day cells use React Native's own text. These two hold what
+    // `@components/Text` would add: the app font for both texts and, for the
+    // units, the line height of the normal size.
     sessionsCalendarDayText: {...FontUtils.fontFamily.platform.EXP_NEUE},
 
     sessionsCalendarDayUnitsText: {lineHeight: variables.fontSizeNormalHeight},
