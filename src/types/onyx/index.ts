@@ -116,6 +116,13 @@ import type {
   UserPrivateData,
   UserPublicData,
 } from './UserData';
+import type NotificationsData from './Notifications';
+import type {
+  NotificationId,
+  NotificationRecord,
+  NotificationsSeenAt,
+  NotificationType,
+} from './Notifications';
 import type SessionFeedData from './SessionFeed';
 import type {
   FeedItem,
@@ -245,6 +252,11 @@ export type {
   FeedItemId,
   FeedPage,
   FeedSession,
+  NotificationId,
+  NotificationRecord,
+  NotificationsData,
+  NotificationsSeenAt,
+  NotificationType,
   SessionFeedData,
   SessionFeedSeen,
   SessionsPage,
