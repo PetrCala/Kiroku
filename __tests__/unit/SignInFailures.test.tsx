@@ -129,6 +129,7 @@ jest.mock('@libs/Log', () => ({
 }));
 jest.mock('@libs/Pusher/pusher', () => ({TYPE: {}}));
 jest.mock('@libs/PusherUtils', () => ({__esModule: true, default: {}}));
+jest.mock('@userActions/Nearby', () => ({readNearbyMatches: jest.fn()}));
 jest.mock('@userActions/OnyxUpdates', () => ({}));
 jest.mock('@userActions/Profile', () => ({fetchUserProfiles: jest.fn()}));
 

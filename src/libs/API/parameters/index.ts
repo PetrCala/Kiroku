@@ -77,6 +77,12 @@ export type {default as AddGroupSessionParams} from './AddGroupSessionParams';
 export type {default as GroupSessionCodeParams} from './GroupSessionCodeParams';
 export type {default as ReportGroupParams} from './ReportGroupParams';
 export type {
+  NearbyFriendParams,
+  NearbyParams,
+  SendNearbyPingParams,
+  UpdateNearbySettingsParams,
+} from './NearbyParams';
+export type {
   default as SessionOpParams,
   AddEntryOpPayload,
   AddRoundOpPayload,

@@ -203,6 +203,11 @@ function setSessionInviteNotificationsEnabled(enabled: boolean): void {
   Preferences.updatePreferences({push_session_invites_enabled: enabled});
 }
 
+/** Save the switch for friends who might be nearby (`friend_nearby`). */
+function setFriendNearbyNotificationsEnabled(enabled: boolean): void {
+  Preferences.updatePreferences({push_friend_nearby_enabled: enabled});
+}
+
 /** Save the switch for invites to a group (`group_invite`). */
 function setGroupInviteNotificationsEnabled(enabled: boolean): void {
   Preferences.updatePreferences({push_group_invites_enabled: enabled});
@@ -292,6 +297,7 @@ export {
   setPushNotificationsEnabled,
   setFriendRequestNotificationsEnabled,
   setSessionInviteNotificationsEnabled,
+  setFriendNearbyNotificationsEnabled,
   setGroupInviteNotificationsEnabled,
   enablePushNotifications,
   getNotificationRoute,

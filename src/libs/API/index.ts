@@ -16,6 +16,8 @@ import type OnyxRequest from '@src/types/onyx/Request';
 import type {RequestConflictResolver} from '@src/types/onyx/Request';
 import type Response from '@src/types/onyx/Response';
 import pkg from '../../../package.json';
+import {isPrivateCommand} from './privateCommands';
+import {SIDE_EFFECT_REQUEST_COMMANDS} from './types';
 import type {
   ApiRequest,
   ApiRequestCommandParameters,
@@ -42,6 +44,10 @@ Request.use(Middleware.Reauthentication);
 // ReportSessionFallback - A session report whose session the server can't find (404) is replayed in place as a report against the person, so it is not lost.
 // eslint-disable-next-line react-hooks/rules-of-hooks -- Request.use is not a React hook (name heuristic false positive)
 Request.use(Middleware.ReportSessionFallback);
+
+// NearbyMatches - Takes the nearby matches out of an answer, so that SaveResponseInOnyx never writes them to disk. Has to come before it.
+// eslint-disable-next-line react-hooks/rules-of-hooks -- Request.use is not a React hook (name heuristic false positive)
+Request.use(Middleware.NearbyMatches);
 
 // RepeatOvertakenRead - Reads a shared session again when an update was applied while the read was out, so an old answer can't undo it. Right before the answer is saved.
 // eslint-disable-next-line react-hooks/rules-of-hooks -- Request.use is not a React hook (name heuristic false positive)
@@ -75,6 +81,17 @@ type OnyxData = {
   rebaseData?: OnyxUpdate[];
   refusalError?: ErrorKey;
 };
+
+/**
+ * What the log says about a request: the command, and what it sends unless that
+ * is nobody's business (`isPrivateCommand`).
+ */
+function getLoggedRequest(
+  command: string,
+  parameters: Record<string, unknown>,
+): Record<string, unknown> {
+  return isPrivateCommand(command) ? {command} : {command, ...parameters};
+}
 
 /**
  * A write's idempotency key. A caller may pin one (a session op sends its
@@ -113,7 +130,11 @@ function write<TCommand extends WriteCommand>(
   onyxData: OnyxData = {},
   conflictResolver: RequestConflictResolver = {},
 ): Promise<void> {
-  Log.info('Called API write', false, {command, ...apiCommandParameters});
+  Log.info(
+    'Called API write',
+    false,
+    getLoggedRequest(command, apiCommandParameters),
+  );
 
   const {optimisticData, ...onyxDataWithoutOptimisticData} = onyxData;
 
@@ -202,10 +223,11 @@ function makeRequestWithSideEffects<
   apiRequestType: ApiRequest = CONST.API_REQUEST_TYPE
     .MAKE_REQUEST_WITH_SIDE_EFFECTS,
 ): Promise<void | Response> {
-  Log.info('Called API makeRequestWithSideEffects', false, {
-    command,
-    ...apiCommandParameters,
-  });
+  Log.info(
+    'Called API makeRequestWithSideEffects',
+    false,
+    getLoggedRequest(command, apiCommandParameters),
+  );
   const {optimisticData, ...onyxDataWithoutOptimisticData} = onyxData;
 
   // Optimistically update Onyx
@@ -224,8 +246,12 @@ function makeRequestWithSideEffects<
     // device only in the response. Without it the push could land first, and
     // the response then counted as an update already applied
     // (`OnyxUpdates.apply`). GET routes build their query from their own
-    // fields only, so it never ends up in a URL.
-    pusherSocketID: Pusher.getPusherSocketID(),
+    // fields only, so it never ends up in a URL. A nearby ping makes no push
+    // to its own sender, and says nothing it doesn't have to.
+    pusherSocketID:
+      command === SIDE_EFFECT_REQUEST_COMMANDS.SEND_NEARBY_PING
+        ? undefined
+        : Pusher.getPusherSocketID(),
   };
 
   // Assemble all the request data we'll be storing

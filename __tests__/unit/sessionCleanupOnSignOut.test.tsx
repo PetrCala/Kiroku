@@ -287,6 +287,14 @@ jest.mock('@components/HeldSessionDeleteSync', () => ({
   __esModule: true,
   default: () => null,
 }));
+jest.mock('@components/Nearby/NearbyManager', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@components/Nearby/NearbyBanner', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@components/OwnSessionHistorySync', () => ({
   __esModule: true,
   default: () => null,
@@ -360,6 +368,15 @@ jest.mock('@libs/SharedSessionUtils', () => ({
 // What the sign-out action and its cleanup reach for.
 jest.mock('@userActions/PushNotification', () => ({
   unregisterDevice: () => Promise.resolve(),
+}));
+const mockClearNearby = jest.fn<Promise<void>, [boolean]>(() =>
+  Promise.resolve(),
+);
+const mockForgetNearby = jest.fn<void, []>();
+jest.mock('@userActions/Nearby', () => ({
+  clearNearbyBeforeSignOut: (isSignedIn: boolean) =>
+    mockClearNearby(isSignedIn),
+  forgetNearby: () => mockForgetNearby(),
 }));
 jest.mock('@userActions/SessionDelete', () => ({
   forgetHeldSessionDelete: () => {},
@@ -444,6 +461,8 @@ beforeEach(async () => {
   jest.mocked(removeSharedEntries).mockClear();
   mockAuth.currentUser = null;
   mockAuth.listeners.clear();
+  mockClearNearby.mockClear();
+  mockForgetNearby.mockClear();
   await settle(() => Onyx.clear());
 });
 
@@ -474,6 +493,21 @@ describe('when the login ends', () => {
     await settle(signOut);
 
     await expectCleared();
+  });
+
+  it('signing out clears who is nearby while there is still a user', async () => {
+    await openWithUnsentDrink();
+    let wasSignedIn = false;
+    mockClearNearby.mockImplementationOnce(() => {
+      wasSignedIn = !!mockAuth.currentUser;
+      return Promise.resolve();
+    });
+
+    await settle(signOut);
+
+    expect(mockClearNearby).toHaveBeenCalledWith(true);
+    expect(wasSignedIn).toBe(true);
+    expect(mockForgetNearby).toHaveBeenCalled();
   });
 
   it('a login ended elsewhere (another tab, Firebase) clears them', async () => {

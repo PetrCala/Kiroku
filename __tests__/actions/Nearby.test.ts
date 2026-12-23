@@ -1,0 +1,508 @@
+/* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
+/* eslint-disable rulesdir/no-api-in-views, rulesdir/prefer-actions-set-data -- this test mocks the API and Onyx modules the actions under test call */
+
+/**
+ * When squares go out and what happens to the answers, with the API, the
+ * position and Onyx mocked and the clock in the test's hands.
+ */
+import Onyx from 'react-native-onyx';
+import * as API from '@libs/API';
+import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
+import HttpsError from '@libs/Errors/HttpsError';
+import getNearbyCell from '@libs/Nearby/getNearbyCell';
+import * as MatchesStore from '@libs/Nearby/matchesStore';
+import {getIsLocationRough} from '@libs/Nearby/roughLocation';
+import * as SequentialQueue from '@libs/Network/SequentialQueue';
+import getLocationAccess from '@libs/Permissions/getLocationAccess';
+import * as DrinkingSession from '@userActions/DrinkingSession';
+import * as Nearby from '@userActions/Nearby';
+import * as PersistedRequests from '@userActions/PersistedRequests';
+import ONYXKEYS from '@src/ONYXKEYS';
+import type {NearbyMatch} from '@src/types/onyx';
+import type Request from '@src/types/onyx/Request';
+import type Response from '@src/types/onyx/Response';
+
+jest.mock('react-native-onyx', () => ({
+  __esModule: true,
+  default: {
+    connect: jest.fn(),
+    connectWithoutView: jest.fn(),
+    update: jest.fn(() => Promise.resolve()),
+    METHOD: {MERGE: 'merge', SET: 'set'},
+  },
+  useOnyx: jest.fn(),
+}));
+
+jest.mock('@libs/API', () => ({
+  makeRequestWithSideEffects: jest.fn(),
+  write: jest.fn(),
+}));
+jest.mock('@libs/Nearby/isNearbyFriendsEnabled', () => ({
+  __esModule: true,
+  default: jest.fn(() => true),
+}));
+jest.mock('@libs/Nearby/getNearbyCell', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+jest.mock('@libs/Permissions/getLocationAccess', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+let mockIsVisible = true;
+jest.mock('@libs/Visibility', () => ({
+  __esModule: true,
+  default: {isVisible: () => mockIsVisible},
+}));
+jest.mock('@libs/Network/SequentialQueue', () => ({
+  flush: jest.fn(),
+  waitForIdle: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('@userActions/Device', () => ({
+  getDeviceID: jest.fn(() => Promise.resolve('phone')),
+}));
+jest.mock('@userActions/DrinkingSession', () => ({
+  hasPendingSessionWrite: jest.fn(() => false),
+}));
+jest.mock('@userActions/PersistedRequests', () => ({
+  getAll: jest.fn(() => []),
+  getOngoingRequest: jest.fn(() => null),
+}));
+
+const mockedRequest = jest.mocked(API.makeRequestWithSideEffects);
+const mockedWrite = jest.mocked(API.write);
+const mockedCell = jest.mocked(getNearbyCell);
+const mockedAccess = jest.mocked(getLocationAccess);
+const mockedPendingWrite = jest.mocked(DrinkingSession.hasPendingSessionWrite);
+const mockedQueue = jest.mocked(PersistedRequests.getAll);
+
+const {
+  SEND_NEARBY_PING,
+  GET_NEARBY_MATCHES,
+  CLEAR_NEARBY,
+  DISMISS_NEARBY_MATCH,
+  ASK_NEARBY_FRIEND,
+} = SIDE_EFFECT_REQUEST_COMMANDS;
+
+type OnyxConnection = {key: string; callback: (value: unknown) => void};
+
+const NOW = 1_790_000_000_000;
+const MINUTE = 60 * 1000;
+const CELL = {z: 15, x: 17696, y: 11100};
+const MATCH: NearbyMatch = {
+  at: NOW,
+  expires_at: NOW + 60 * MINUTE,
+  action: 'invite',
+};
+
+/** Let every promise that can settle do so, without moving the clock. */
+async function flush(): Promise<void> {
+  for (let i = 0; i < 40; i++) {
+    // eslint-disable-next-line no-await-in-loop
+    await Promise.resolve();
+  }
+}
+
+async function advance(ms: number): Promise<void> {
+  jest.advanceTimersByTime(ms);
+  await flush();
+}
+
+const sentCommands = () => mockedRequest.mock.calls.map(([command]) => command);
+const countOf = (command: string) =>
+  sentCommands().filter(sent => sent === command).length;
+
+// The module under test connects once, as it loads; clearing the mocks between
+// tests would forget what it connected with.
+const connections = jest
+  .mocked(Onyx.connectWithoutView)
+  .mock.calls.map(([options]) => options as unknown as OnyxConnection);
+/** Tell the module that a key has a new value. */
+const deliver = (key: string, value: unknown) =>
+  connections
+    .filter(connection => connection.key === key)
+    .forEach(connection => connection.callback(value));
+
+const setPreferences = (value: unknown) => deliver(ONYXKEYS.PREFERENCES, value);
+const setSession = (id: string | undefined) =>
+  deliver(
+    ONYXKEYS.ONGOING_SESSION_DATA,
+    id ? {id, ongoing: true, start_time: NOW} : null,
+  );
+
+const refusal = (status: number) =>
+  new HttpsError({message: 'refused', status: String(status)});
+
+let stop: (() => void) | undefined;
+
+beforeEach(() => {
+  jest.useFakeTimers({now: NOW});
+  jest.clearAllMocks();
+  mockIsVisible = true;
+  mockedRequest.mockResolvedValue({jsonCode: 200, nearbyMatches: {}});
+  mockedCell.mockResolvedValue({status: 'ok', cell: CELL});
+  mockedAccess.mockResolvedValue('precise');
+  mockedPendingWrite.mockReturnValue(false);
+  mockedQueue.mockReturnValue([]);
+  setPreferences({nearby_enabled: true, nearby_device: 'phone'});
+  setSession('session-1');
+});
+
+afterEach(() => {
+  stop?.();
+  stop = undefined;
+  Nearby.forgetNearby();
+  jest.useRealTimers();
+});
+
+describe('sending squares', () => {
+  it('sends the session, the device and the square, and nothing else', async () => {
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    expect(mockedRequest).toHaveBeenCalledTimes(1);
+    expect(mockedRequest).toHaveBeenCalledWith(SEND_NEARBY_PING, {
+      deviceId: 'phone',
+      sessionId: 'session-1',
+      cell: CELL,
+    });
+    expect(mockedWrite).not.toHaveBeenCalled();
+  });
+
+  it('sends one every five minutes, each from its own reading', async () => {
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    await advance(5 * MINUTE - 1);
+    expect(countOf(SEND_NEARBY_PING)).toBe(1);
+    await advance(1);
+    expect(countOf(SEND_NEARBY_PING)).toBe(2);
+    expect(mockedCell).toHaveBeenCalledTimes(2);
+    // The next reading may stay on the square sent last.
+    expect(mockedCell.mock.calls[1][0]).toEqual(CELL);
+  });
+
+  it('sends nothing extra when the app is left and opened again', async () => {
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    stop();
+    await advance(2 * MINUTE);
+    stop = Nearby.startSendingPings('session-1');
+    await advance(3 * MINUTE - 1);
+    expect(countOf(SEND_NEARBY_PING)).toBe(1);
+    await advance(1);
+    expect(countOf(SEND_NEARBY_PING)).toBe(2);
+  });
+
+  it('sends one when mounted twice at once', async () => {
+    const first = Nearby.startSendingPings('session-1');
+    first();
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    expect(countOf(SEND_NEARBY_PING)).toBe(1);
+  });
+
+  it('sends at once for another session', async () => {
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    stop();
+    setSession('session-2');
+    stop = Nearby.startSendingPings('session-2');
+    await advance(0);
+    expect(countOf(SEND_NEARBY_PING)).toBe(2);
+    expect(mockedRequest.mock.calls[1][1]).toMatchObject({
+      sessionId: 'session-2',
+    });
+  });
+
+  it.each([
+    ['the session ended', () => setSession(undefined)],
+    ['another session took over', () => setSession('session-2')],
+    [
+      'the app left the screen',
+      () => {
+        mockIsVisible = false;
+      },
+    ],
+    ['it was turned off or the user changed', () => Nearby.forgetNearby()],
+    ['sending was stopped', () => stop?.()],
+  ])('drops a position that arrives after %s', async (_name, happen) => {
+    let resolveCell: (value: {
+      status: 'ok';
+      cell: typeof CELL;
+    }) => void = () => {};
+    mockedCell.mockReturnValue(
+      new Promise(resolve => {
+        resolveCell = resolve;
+      }),
+    );
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    expect(mockedCell).toHaveBeenCalled();
+    happen();
+    resolveCell({status: 'ok', cell: CELL});
+    await flush();
+    expect(mockedRequest).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing without a square, and remembers why', async () => {
+    mockedCell.mockResolvedValue({status: 'rough'});
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    expect(mockedRequest).not.toHaveBeenCalled();
+    expect(getIsLocationRough()).toBe(true);
+  });
+
+  it('sends nothing with only the approximate location', async () => {
+    mockedAccess.mockResolvedValue('approximate');
+    stop = Nearby.startSendingPings('session-1');
+    await advance(10 * MINUTE);
+    expect(mockedCell).not.toHaveBeenCalled();
+    expect(mockedRequest).not.toHaveBeenCalled();
+  });
+
+  it('clears once when the permission is gone, and again if it goes again', async () => {
+    MatchesStore.setMatches({kuba: MATCH});
+    mockedAccess.mockResolvedValue('none');
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    await advance(5 * MINUTE);
+    expect(countOf(CLEAR_NEARBY)).toBe(1);
+    expect(MatchesStore.getMatches()).toEqual({});
+    expect(mockedCell).not.toHaveBeenCalled();
+
+    mockedAccess.mockResolvedValue('precise');
+    await advance(5 * MINUTE);
+    mockedAccess.mockResolvedValue('none');
+    await advance(5 * MINUTE);
+    expect(countOf(CLEAR_NEARBY)).toBe(2);
+  });
+
+  it('waits for the session itself to reach the server', async () => {
+    mockedPendingWrite.mockReturnValueOnce(true).mockReturnValueOnce(false);
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    expect(SequentialQueue.flush).toHaveBeenCalled();
+    expect(countOf(SEND_NEARBY_PING)).toBe(1);
+  });
+
+  it('tries again after a minute, three times, then keeps to five', async () => {
+    mockedRequest.mockRejectedValue(refusal(409));
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    await advance(MINUTE);
+    await advance(MINUTE);
+    await advance(MINUTE);
+    expect(countOf(SEND_NEARBY_PING)).toBe(4);
+    await advance(4 * MINUTE);
+    expect(countOf(SEND_NEARBY_PING)).toBe(4);
+    await advance(MINUTE);
+    expect(countOf(SEND_NEARBY_PING)).toBe(5);
+  });
+
+  it('takes a refusal as nobody nearby, and does not hurry back', async () => {
+    MatchesStore.setMatches({kuba: MATCH});
+    mockedRequest.mockRejectedValue(refusal(403));
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    expect(MatchesStore.getMatches()).toEqual({});
+    await advance(4 * MINUTE);
+    expect(countOf(SEND_NEARBY_PING)).toBe(1);
+  });
+});
+
+describe('answers', () => {
+  it('shows the matches a ping brings', async () => {
+    mockedRequest.mockResolvedValue({
+      jsonCode: 200,
+      nearbyMatches: {kuba: MATCH},
+    });
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    expect(MatchesStore.getMatches()).toEqual({kuba: MATCH});
+  });
+
+  it('drops one that comes after the session is over', async () => {
+    let resolveRequest: (value: Response) => void = () => {};
+    mockedRequest.mockReturnValue(
+      new Promise(resolve => {
+        resolveRequest = resolve;
+      }),
+    );
+    const reading = Nearby.readNearbyMatches();
+    await flush();
+    Nearby.forgetNearby();
+    resolveRequest({jsonCode: 200, nearbyMatches: {kuba: MATCH}});
+    await reading;
+    expect(MatchesStore.getMatches()).toEqual({});
+  });
+
+  it('drops one older than what is shown', async () => {
+    const resolvers: Array<(value: Response) => void> = [];
+    mockedRequest.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          resolvers.push(resolve);
+        }),
+    );
+    const first = Nearby.readNearbyMatches();
+    const second = Nearby.readNearbyMatches();
+    await flush();
+    resolvers[1]({jsonCode: 200, nearbyMatches: {}});
+    await second;
+    resolvers[0]({jsonCode: 200, nearbyMatches: {kuba: MATCH}});
+    await first;
+    expect(MatchesStore.getMatches()).toEqual({});
+  });
+
+  it.each([
+    ['without a live session', () => setSession(undefined)],
+    [
+      'while it is on for another device',
+      () => setPreferences({nearby_enabled: true, nearby_device: 'tablet'}),
+    ],
+    ['while it is off', () => setPreferences({nearby_device: 'phone'})],
+  ])('asks nothing %s', async (_name, arrange) => {
+    arrange();
+    await Nearby.readNearbyMatches();
+    expect(mockedRequest).not.toHaveBeenCalled();
+  });
+
+  it('says nothing when the read fails', async () => {
+    mockedRequest.mockRejectedValue(refusal(500));
+    await expect(Nearby.readNearbyMatches()).resolves.toBeUndefined();
+    expect(sentCommands()).toEqual([GET_NEARBY_MATCHES]);
+  });
+});
+
+describe('turning on and off', () => {
+  it('turns off at once here, and through the queue on the server', async () => {
+    MatchesStore.setMatches({kuba: MATCH});
+    await Nearby.turnOffNearby();
+    const off = {
+      onyxMethod: 'merge',
+      key: ONYXKEYS.PREFERENCES,
+      value: {nearby_enabled: null},
+    };
+    expect(MatchesStore.getMatches()).toEqual({});
+    expect(Onyx.update).toHaveBeenCalledWith([off]);
+    expect(mockedWrite).toHaveBeenCalledWith(
+      WRITE_COMMANDS.UPDATE_NEARBY_SETTINGS,
+      {deviceId: 'phone', enabled: false},
+      // No failure data: off means off, whatever the server says.
+      {optimisticData: [off], rebaseData: [off]},
+    );
+    expect(mockedRequest).not.toHaveBeenCalled();
+  });
+
+  it('turns one friend off the same way, their card with them', async () => {
+    MatchesStore.setMatches({kuba: MATCH, eva: MATCH});
+    await Nearby.turnOffNearbyFriend('kuba');
+    expect(Object.keys(MatchesStore.getMatches())).toEqual(['eva']);
+    expect(mockedWrite.mock.calls[0][1]).toEqual({
+      deviceId: 'phone',
+      friends: {kuba: false},
+    });
+  });
+
+  it('turns on only with the server, never through the queue', async () => {
+    await Nearby.turnOnNearby();
+    await Nearby.turnOnNearbyFriends(['kuba', 'eva']);
+    expect(mockedWrite).not.toHaveBeenCalled();
+    expect(Onyx.update).not.toHaveBeenCalled();
+    expect(mockedRequest.mock.calls).toEqual([
+      [
+        WRITE_COMMANDS.UPDATE_NEARBY_SETTINGS,
+        {deviceId: 'phone', enabled: true},
+      ],
+      [
+        WRITE_COMMANDS.UPDATE_NEARBY_SETTINGS,
+        {deviceId: 'phone', friends: {kuba: true, eva: true}},
+      ],
+    ]);
+  });
+
+  it('lets a waiting turn-off go first, or it would undo this one', async () => {
+    const waiting = {command: WRITE_COMMANDS.UPDATE_NEARBY_SETTINGS} as Request;
+    mockedQueue.mockReturnValueOnce([waiting]).mockReturnValue([]);
+    await Nearby.turnOnNearby();
+    expect(SequentialQueue.waitForIdle).toHaveBeenCalled();
+    expect(mockedRequest).toHaveBeenCalledTimes(1);
+
+    mockedQueue.mockReturnValue([waiting]);
+    await expect(Nearby.turnOnNearby()).rejects.toThrow();
+    expect(mockedRequest).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('answering a match', () => {
+  it('puts it away at once and keeps it away', async () => {
+    MatchesStore.setMatches({kuba: MATCH});
+    const dismissing = Nearby.dismissNearbyMatch('kuba');
+    expect(MatchesStore.getMatches()).toEqual({});
+    await dismissing;
+    expect(mockedRequest).toHaveBeenCalledWith(DISMISS_NEARBY_MATCH, {
+      deviceId: 'phone',
+      friendId: 'kuba',
+    });
+  });
+
+  it('brings it back when the server refuses', async () => {
+    MatchesStore.setMatches({kuba: MATCH});
+    mockedRequest.mockRejectedValue(refusal(500));
+    await expect(Nearby.dismissNearbyMatch('kuba')).rejects.toThrow();
+    expect(MatchesStore.getMatches()).toEqual({kuba: MATCH});
+  });
+
+  it('marks an ask as sent, and leaves the match alone when it fails', async () => {
+    const asked = {...MATCH, action: 'ask' as const};
+    MatchesStore.setMatches({kuba: asked});
+    mockedRequest.mockRejectedValueOnce(refusal(500));
+    await expect(Nearby.askToJoinNearbyFriend('kuba')).rejects.toThrow();
+    expect(MatchesStore.getMatches()).toEqual({kuba: asked});
+
+    mockedRequest.mockResolvedValue({
+      jsonCode: 200,
+      nearbyMatches: {kuba: asked},
+    });
+    await Nearby.askToJoinNearbyFriend('kuba');
+    expect(mockedRequest).toHaveBeenLastCalledWith(ASK_NEARBY_FRIEND, {
+      deviceId: 'phone',
+      friendId: 'kuba',
+    });
+    expect(MatchesStore.getMatches().kuba.asked_by_me).toBe(true);
+  });
+});
+
+describe('signing out', () => {
+  it('clears the server first, and forgets everything here', async () => {
+    MatchesStore.setMatches({kuba: MATCH});
+    await Nearby.clearNearbyBeforeSignOut(true);
+    expect(sentCommands()).toEqual([CLEAR_NEARBY]);
+    expect(MatchesStore.getMatches()).toEqual({});
+  });
+
+  it('does not hold sign-out up for longer than half a second', async () => {
+    mockedRequest.mockReturnValue(new Promise(() => {}));
+    const done = jest.fn();
+    Nearby.clearNearbyBeforeSignOut(true).then(done);
+    await flush();
+    await advance(499);
+    expect(done).not.toHaveBeenCalled();
+    await advance(1);
+    expect(done).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['with nobody signed in', false, () => {}],
+    ['without a live session', true, () => setSession(undefined)],
+    ['while it is off', true, () => setPreferences({})],
+    [
+      'on a device it is not on for',
+      true,
+      () => setPreferences({nearby_enabled: true, nearby_device: 'tablet'}),
+    ],
+  ])('asks nothing %s', async (_name, isSignedIn, arrange) => {
+    arrange();
+    await Nearby.clearNearbyBeforeSignOut(isSignedIn);
+    expect(mockedRequest).not.toHaveBeenCalled();
+  });
+});
