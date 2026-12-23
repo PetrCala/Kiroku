@@ -107,6 +107,15 @@ describe('FriendPickerRow', () => {
     jest.clearAllMocks();
   });
 
+  // What a browser gets of this is checked in e2e/web/tests/groups.spec.ts.
+  it('says whether it is ticked', () => {
+    renderRow();
+    expect(row()).not.toBeChecked();
+    screen.unmount();
+    renderRow({isSelected: true});
+    expect(row()).toBeChecked();
+  });
+
   it('is picked with a tap', () => {
     renderRow();
     expect(row().props.accessibilityLabel).toBe('Invite Kuba');
