@@ -4,7 +4,7 @@ Feature flags gate work that ships dark or needs a kill switch. There are four l
 
 1. **Compile-time default:** `CONST.FEATURES` in `src/CONST.ts`. This is what a build does when nothing else says otherwise.
 2. **Internal test default:** `CONST.INTERNAL_BUILD_FEATURES`. On an internal test install it replaces the compile-time default for the flags it names (see below).
-3. **Experiment:** `config/experiments/<FLAG>`, for the flags in `CONST.EXPERIMENT_READY_FLAGS` and only while `EXPERIMENTS` is on. It turns the flag on for a share of accounts. Internal test installs are never in one, so they stay on layer 2 (see "Trying a flag on some accounts").
+3. **Experiment:** `config/experiments/<FLAG>`, for the flags in `CONST.EXPERIMENT_READY_FLAGS` and only while `EXPERIMENTS` is on. It turns the flag on for a share of accounts. Internal test installs aren't in one and stay on layer 2, except in the first moment after launch: until the app knows what kind of install it is, it counts as a store install, as it does for layer 2 (see "Trying a flag on some accounts").
 4. **Remote override:** `config/feature_flags/<FLAG>` in the Realtime Database, a boolean. When it's present it wins over everything above, so a flag can be switched without a release and a kill switch also ends an experiment.
 
 ## Internal test installs
