@@ -89,6 +89,19 @@ function getNearbyAcceptText(
 }
 
 /**
+ * The button that puts the match away. "Not now" answers an offer, and once the
+ * friend's session is over there is none left to answer.
+ */
+function getNearbyDeclineText(
+  match: Pick<NearbyMatch, 'ended'>,
+  translate: Translate,
+): string {
+  return translate(
+    match.ended ? 'nearbyFriends.match.dismiss' : 'nearbyFriends.match.notNow',
+  );
+}
+
+/**
  * The line under the friend's name in the list behind the bell. The name says
  * nothing about nearby, so this does, also once their session is over.
  */
@@ -108,6 +121,7 @@ function getNearbyListText(
 
 export {
   getNearbyAcceptText,
+  getNearbyDeclineText,
   getNearbyHeading,
   getNearbyLine,
   getNearbyListText,

@@ -3,7 +3,11 @@ import useLocalize from '@hooks/useLocalize';
 import {useWaitingNearbyMatches} from '@hooks/useNearbyMatches';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import {getNearbyNotificationType} from '@libs/Nearby/notifications';
-import {getNearbyAcceptText, getNearbyListText} from '@libs/Nearby/texts';
+import {
+  getNearbyAcceptText,
+  getNearbyDeclineText,
+  getNearbyListText,
+} from '@libs/Nearby/texts';
 import Navigation from '@libs/Navigation/Navigation';
 import type {WaitingNotification} from '@libs/NotificationCenter/types';
 import * as Nearby from '@userActions/Nearby';
@@ -57,7 +61,7 @@ function useWaitingNearbyFriends(): WaitingNotification[] {
         needsNetwork: false,
       },
       decline: {
-        accessibilityLabel: translate('nearbyFriends.match.notNow'),
+        accessibilityLabel: getNearbyDeclineText(match, translate),
         onPress: () => decline(friendID),
       },
       needsNetwork: true,

@@ -1597,6 +1597,10 @@ export default {
       openSettings: 'Open settings',
       allowInBrowser:
         "Kiroku can't use your location. Allow it for this site in your browser, then try again.",
+      // Some browsers forget to say after a reload that it was allowed.
+      allowAgain:
+        'Your browser needs you to allow location again. Until then, nobody can match with you.',
+      allowLocation: 'Allow location',
       friends: 'Friends',
       friendsDescription:
         "Pick who you want to match with. They have to pick you too. We won't tell them.",
@@ -1644,6 +1648,8 @@ export default {
       // In place of Join where there's nothing for the user to join.
       open: 'Open',
       notNow: 'Not now',
+      // In place of Not now once their session is over.
+      dismiss: 'Dismiss',
       showAll: 'Show friends',
       hideAll: 'Hide friends',
       dismissFailed: "Couldn't put this away. Try again.",
