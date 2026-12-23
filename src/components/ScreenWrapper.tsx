@@ -64,7 +64,9 @@ type ScreenWrapperProps = {
   /** Whether to include padding top */
   includePaddingTop?: boolean;
 
-  /** Called when navigated Screen's transition is finished. It does not fire when user exit the page. */
+  /** Called once when the screen has finished sliding in. If the navigator never
+   *  says so, it's called SCREEN_TRANSITION_END_TIMEOUT after the screen got focus.
+   *  It does not fire when user exit the page. */
   onEntryTransitionEnd?: () => void;
 
   /** The behavior to pass to the KeyboardAvoidingView, requires some trial and error depending on the layout/devices used.
@@ -179,6 +181,39 @@ function ScreenWrapper(
   ).current;
 
   useEffect(() => {
+    let didEntryEnd = false;
+    let entryTimeout: ReturnType<typeof setTimeout> | undefined;
+
+    const stopEntryTimeout = () => clearTimeout(entryTimeout);
+
+    const endEntry = () => {
+      stopEntryTimeout();
+      if (didEntryEnd) {
+        return;
+      }
+      didEntryEnd = true;
+      setDidScreenTransitionEnd(true);
+      onEntryTransitionEnd?.();
+    };
+
+    // `transitionEnd` can be missed: iOS doesn't always fire it, and a screen
+    // that renders its wrapper only once its data is in can mount after it. The
+    // timeout runs only while the screen has focus, so it can't end the entry
+    // of a screen the user has already left.
+    const startEntryTimeout = () => {
+      stopEntryTimeout();
+      if (didEntryEnd) {
+        return;
+      }
+      entryTimeout = setTimeout(endEntry, CONST.SCREEN_TRANSITION_END_TIMEOUT);
+    };
+
+    if (navigation.isFocused()) {
+      startEntryTimeout();
+    }
+    const unsubscribeFocus = navigation.addListener('focus', startEntryTimeout);
+    const unsubscribeBlur = navigation.addListener('blur', stopEntryTimeout);
+
     const unsubscribeTransitionEnd = navigation.addListener(
       'transitionEnd',
       event => {
@@ -187,8 +222,7 @@ function ScreenWrapper(
           return;
         }
 
-        setDidScreenTransitionEnd(true);
-        onEntryTransitionEnd?.();
+        endEntry();
       },
     );
 
@@ -205,6 +239,9 @@ function ScreenWrapper(
       : undefined;
 
     return () => {
+      stopEntryTimeout();
+      unsubscribeFocus();
+      unsubscribeBlur();
       unsubscribeTransitionEnd();
 
       if (beforeRemoveSubscription) {
