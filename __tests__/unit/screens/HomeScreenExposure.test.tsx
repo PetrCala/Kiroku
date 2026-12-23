@@ -53,6 +53,7 @@ jest.mock('@components/FeedIntro', () => mockNothing());
 jest.mock('@components/FriendSuggestions/FriendSuggestionsSection', () =>
   mockNothing(),
 );
+jest.mock('@components/FirstDrinkList', () => mockNothing());
 jest.mock('@components/FullscreenLoadingIndicator', () => mockNothing());
 jest.mock('@components/Info/HomeBanner', () => ({
   __esModule: true,
