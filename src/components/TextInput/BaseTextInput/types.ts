@@ -83,9 +83,6 @@ type CustomBaseTextInputProps = {
   /** Set the default value to the input if there is a valid saved value */
   shouldUseDefaultValue?: boolean;
 
-  /** Indicate whether or not the input should prevent swipe actions in tabs */
-  shouldInterceptSwipe?: boolean;
-
   /** Should there be an error displayed */
   hasError?: boolean;
 

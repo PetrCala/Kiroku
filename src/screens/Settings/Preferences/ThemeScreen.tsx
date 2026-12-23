@@ -66,7 +66,6 @@ function ThemeScreen() {
             sections={[{data: localesToThemes}]}
             ListItem={RadioListItem}
             onSelectRow={theme => onSelectRow(theme.value)}
-            shouldSingleExecuteRowSelect
             initiallyFocusedOptionKey={
               localesToThemes.find(theme => theme.isSelected)?.keyForList
             }

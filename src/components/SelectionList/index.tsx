@@ -1,17 +1,11 @@
-import React, {forwardRef, useEffect, useState} from 'react';
-import type {ForwardedRef} from 'react';
+import React, {useEffect, useState} from 'react';
 import {Keyboard} from 'react-native';
 import * as DeviceCapabilities from '@libs/DeviceCapabilities';
 import BaseSelectionList from './BaseSelectionList';
-import type {
-  BaseSelectionListProps,
-  ListItem,
-  SelectionListHandle,
-} from './types';
+import type {BaseSelectionListProps, ListItem} from './types';
 
 function SelectionList<TItem extends ListItem>(
   props: BaseSelectionListProps<TItem>,
-  ref: ForwardedRef<SelectionListHandle>,
 ) {
   const [isScreenTouched, setIsScreenTouched] = useState(false);
 
@@ -38,7 +32,6 @@ function SelectionList<TItem extends ListItem>(
     <BaseSelectionList
       // eslint-disable-next-line react/jsx-props-no-spreading
       {...props}
-      ref={ref}
       onScroll={() => {
         // Only dismiss the keyboard whenever the user scrolls the screen
         if (!isScreenTouched) {
@@ -52,4 +45,4 @@ function SelectionList<TItem extends ListItem>(
 
 SelectionList.displayName = 'SelectionList';
 
-export default forwardRef(SelectionList);
+export default SelectionList;
