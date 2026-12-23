@@ -12,7 +12,7 @@ import type ResponsiveLayoutResult from './types';
 
 /**
  * Hook to determine if we are on mobile devices or in the Modal Navigator. It also provides booleans for our breakpoints
- * Use "shouldUseNarrowLayout" for "on mobile or in RHP/LHP", "isSmallScreenWidth" for "on mobile", "isInNarrowPaneModal" for "in RHP/LHP".
+ * Use "shouldUseNarrowLayout" for "on mobile or in RHP", "isSmallScreenWidth" for "on mobile", "isInNarrowPaneModal" for "in RHP".
  *
  * There are two kinds of modals in this app:
  *     1. Modal stack navigators from react-navigation
@@ -57,9 +57,6 @@ export default function useResponsiveLayout(): ResponsiveLayoutResult {
     () =>
       !!currentNavigator?.getParent?.(
         NAVIGATORS.RIGHT_MODAL_NAVIGATOR as unknown as undefined,
-      ) ||
-      !!currentNavigator?.getParent?.(
-        NAVIGATORS.LEFT_MODAL_NAVIGATOR as unknown as undefined,
       ),
     [currentNavigator],
   );
@@ -68,7 +65,7 @@ export default function useResponsiveLayout(): ResponsiveLayoutResult {
   const isInNarrowPaneModal =
     // it's a child of the right-docked modal
     activeModalType === CONST.MODAL.MODAL_TYPE.RIGHT_DOCKED ||
-    // or there's a "right modal navigator" or "left modal navigator" on the top of the root navigation stack
+    // or there's a "right modal navigator" on the top of the root navigation stack
     // and the component calling this hook is not the child of another modal type, such as a confirm modal
     (isDisplayedInNarrowModalNavigator && !activeModalType);
 

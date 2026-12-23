@@ -3,16 +3,10 @@ import type {State} from './types';
 /**
  * Walks a navigation state down to its innermost active stack and returns the
  * name of the route directly below the focused screen — the screen the user
- * came from within that stack. Unlike `getLastScreenName`, this reads the real
- * screen routes (e.g. the DrinkingSession navigator's Summary/Edit), not the
- * modal-level `params.screen`.
+ * came from within that stack.
  *
- * The descent follows the *last* route at each level rather than `state.index`,
- * mirroring `getLastScreenName`. In the split (central pane + RHP) layout the
- * root's `index` points at the central pane, not the RHP overlaid on top — so
- * following `index` would walk into the wrong branch and never reach the
- * focused modal's stack. The RHP → modal → screen path is all stacks, where the
- * last route is the focused (topmost) one.
+ * The descent follows the last route at each level. The path from the root to a
+ * screen in a modal is all stacks, where the last route is the focused one.
  *
  * @returns The previous screen's route name, or undefined if the focused screen
  * is the first one in its stack.

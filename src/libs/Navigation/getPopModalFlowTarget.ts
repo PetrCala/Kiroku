@@ -6,7 +6,7 @@ import type {State} from './types';
  * landing on whatever is beneath it (e.g. the Day Overview), or `undefined` when
  * the top root route is not a modal navigator (popModalFlow should then no-op).
  *
- * The modal navigator (RIGHT/LEFT_MODAL_NAVIGATOR) is the LAST route of the ROOT
+ * The modal navigator (RIGHT_MODAL_NAVIGATOR) is the LAST route of the ROOT
  * stack; the screen the user expects to return to — the Day Overview — is a
  * SIBLING root navigator sitting beneath it, NOT a flow nested inside the modal.
  * Two cases follow:
@@ -32,8 +32,7 @@ function getPopModalFlowTarget(
   const modalNavigatorRoute = routes?.[routes.length - 1];
   if (
     !modalNavigatorRoute?.state?.key ||
-    (modalNavigatorRoute.name !== NAVIGATORS.RIGHT_MODAL_NAVIGATOR &&
-      modalNavigatorRoute.name !== NAVIGATORS.LEFT_MODAL_NAVIGATOR)
+    modalNavigatorRoute.name !== NAVIGATORS.RIGHT_MODAL_NAVIGATOR
   ) {
     return undefined;
   }

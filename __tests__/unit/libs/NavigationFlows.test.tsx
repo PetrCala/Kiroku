@@ -15,8 +15,7 @@ import {createStackNavigator} from '@react-navigation/stack';
 import {act, render} from '@testing-library/react-native';
 import React from 'react';
 import type {ComponentType} from 'react';
-import {Linking} from 'react-native';
-import createCustomStackNavigator from '@libs/Navigation/AppNavigator/createCustomStackNavigator';
+import {Dimensions, Linking} from 'react-native';
 import linkingConfig from '@libs/Navigation/linkingConfig';
 import config from '@libs/Navigation/linkingConfig/config';
 import Navigation, {navigationRef} from '@libs/Navigation/Navigation';
@@ -116,13 +115,9 @@ const PUBLIC_SCREENS: string[] = [
   SCREENS.FORGOT_PASSWORD,
   SCREENS.FORCE_UPDATE,
 ];
-const UNMOUNTED_NAVIGATORS: string[] = [NAVIGATORS.LEFT_MODAL_NAVIGATOR];
 
 const ROOT_SCREENS = Object.entries((config?.screens ?? {}) as ScreenMap)
-  .filter(
-    ([name]) =>
-      !PUBLIC_SCREENS.includes(name) && !UNMOUNTED_NAVIGATORS.includes(name),
-  )
+  .filter(([name]) => !PUBLIC_SCREENS.includes(name))
   // The tabs come first in AuthScreens, which makes them the initial route.
   .sort(([a], [b]) => Number(b === TABS) - Number(a === TABS))
   .map(([name, entry]) => {
@@ -137,8 +132,7 @@ const ROOT_SCREENS = Object.entries((config?.screens ?? {}) as ScreenMap)
     ] as const;
   });
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-const RootStack = createCustomStackNavigator();
+const RootStack = createStackNavigator();
 
 const mockUnhandledAction = jest.fn();
 let sendUrl: (url: string) => void = () => {};
@@ -377,6 +371,43 @@ describe('navigate to a tab', () => {
   });
 });
 
+// The web app shows the phone layout in any window, so a wide one changes
+// nothing about the navigation.
+describe('in a wide browser window', () => {
+  let getDimensions: jest.SpyInstance;
+
+  beforeEach(() => {
+    const size = {...Dimensions.get('window'), width: 1400, height: 900};
+    getDimensions = jest.spyOn(Dimensions, 'get').mockReturnValue(size);
+  });
+
+  afterEach(() => getDimensions.mockRestore());
+
+  // The browser's back button drops a state with a root screen nobody
+  // registered, and stays where it is.
+  it.each(LINKS)('reads /%s as screens the root stack has', path => {
+    const state = linkingConfig.getStateFromPath?.(path, linkingConfig.config);
+    const rootNames: string[] = ROOT_SCREENS.map(([name]) => name);
+    expect(state?.routes.length).toBeGreaterThan(0);
+    state?.routes.forEach(({name}) => expect(rootNames).toContain(name));
+  });
+
+  it.each([
+    ['/', HOME],
+    [ROUTES.SOCIAL, FRIENDS],
+    [ROUTES.STATISTICS, STATISTICS],
+    [ROUTES.SETTINGS, SETTINGS],
+  ])(
+    'switches to the tab at %s and closes what is over it',
+    async (path, tab) => {
+      await open('s/K7QX2M');
+      await navigate(ROUTES.PROFILE.getRoute(FRIEND));
+      await navigate(path as Route);
+      expect(shown()).toEqual([tab]);
+    },
+  );
+});
+
 describe('navigate within the right modal', () => {
   it('pushes a screen of the same flow', async () => {
     await open('settings');
@@ -487,6 +518,18 @@ describe('goBack', () => {
     ]);
   });
 
+  it('goes Home from the first screen of a modal', async () => {
+    await open('settings/account');
+    await go(() => Navigation.goBack(ROUTES.HOME));
+    expect(shown()).toEqual([HOME]);
+  });
+
+  it('has nowhere to go right after a start', async () => {
+    await open();
+    await go(() => Navigation.goBack(ROUTES.HOME));
+    expect(shown()).toEqual([HOME]);
+  });
+
   it('closes the modal from its first screen without a fallback', async () => {
     await open('settings/timezone-select');
     await go(() => Navigation.goBack());
@@ -560,6 +603,12 @@ describe('closing modals', () => {
     ['the not found screen', 'no/such/page'],
   ])('dismissModal closes %s', async (_, path) => {
     await open(path);
+    await go(() => Navigation.dismissModal());
+    expect(shown()).toEqual([HOME]);
+  });
+
+  it('dismissModal has nothing to close right after a start', async () => {
+    await open();
     await go(() => Navigation.dismissModal());
     expect(shown()).toEqual([HOME]);
   });

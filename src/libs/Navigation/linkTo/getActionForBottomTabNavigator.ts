@@ -1,19 +1,24 @@
 import type {NavigationAction, NavigationState} from '@react-navigation/native';
-import type {Writable} from 'type-fest';
 import type {
   RootStackParamList,
   StackNavigationAction,
 } from '@libs/Navigation/types';
-import getTopmostBottomTabRoute from '@navigation/getTopmostBottomTabRoute';
 import CONST from '@src/CONST';
 import type {ActionPayloadParams} from './types';
 
-// Because we need to change the type to push, we also need to set target for this action to the bottom tab navigator.
+/**
+ * Turns an action aimed at the root stack into one that switches the tab.
+ *
+ * The bottom tab navigator is backed by a TabRouter, so switching tabs is a
+ * NAVIGATE (jump-to), not a stack PUSH, which a TabRouter does not handle.
+ *
+ * @returns Undefined when the tabs have no state: in the signed-out stack,
+ * where the same route holds the initial screen.
+ */
 function getActionForBottomTabNavigator(
   action: StackNavigationAction,
   state: NavigationState<RootStackParamList>,
-  shouldNavigate?: boolean,
-): Writable<NavigationAction> | undefined {
+): NavigationAction | undefined {
   const bottomTabNavigatorRoute = state.routes.at(0);
   if (
     !bottomTabNavigatorRoute ||
@@ -25,27 +30,12 @@ function getActionForBottomTabNavigator(
   }
 
   const params = action.payload.params as ActionPayloadParams;
-  const payloadParams = params.params as Record<string, string | undefined>;
-  const screen = params.screen;
 
-  // Check if the current bottom tab is the same as the one we want to navigate to. If it is, we don't need to do anything.
-  const bottomTabCurrentTab = getTopmostBottomTabRoute(state);
-  // const bottomTabParams = bottomTabCurrentTab?.params as Record<
-  //   string,
-  //   string | undefined
-  // >;
-
-  if (bottomTabCurrentTab?.name === screen && !shouldNavigate) {
-    return;
-  }
-
-  // The bottom tab navigator is backed by a TabRouter, so switching tabs is a
-  // NAVIGATE (jump-to) — not a stack PUSH, which a TabRouter does not handle.
   return {
     type: CONST.NAVIGATION.ACTION_TYPE.NAVIGATE,
     payload: {
-      name: screen,
-      params: payloadParams,
+      name: params.screen,
+      params: params.params as Record<string, string | undefined>,
     },
     target: bottomTabNavigatorRoute.state.key,
   };
