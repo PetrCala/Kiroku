@@ -9,7 +9,6 @@ import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {getDeviceCountryCode} from '@libs/DeviceLocale';
 import Log from '@libs/Log';
-import type {OnboardingModalNavigatorParamList} from '@libs/Navigation/types';
 import {
   getOnboardingPick,
   getUsualDrinksFromOnboarding,
@@ -18,12 +17,6 @@ import type {UsualDrinksPick} from '@libs/UsualDrinks';
 import * as Onboarding from '@userActions/Onboarding';
 import * as Preferences from '@userActions/Preferences';
 import SCREENS from '@src/SCREENS';
-import type {StackScreenProps} from '@react-navigation/stack';
-
-type UsualDrinksScreenProps = StackScreenProps<
-  OnboardingModalNavigatorParamList,
-  typeof SCREENS.ONBOARDING.USUAL_DRINKS
->;
 
 /**
  * Saves the answer, an empty one included, and ends onboarding. Everything here
@@ -39,7 +32,7 @@ async function finishOnboarding(pick: UsualDrinksPick): Promise<void> {
  * The last step of onboarding (docs/onboarding.md): what the user usually
  * drinks, answered in a few taps or skipped.
  */
-function UsualDrinksScreen({navigation}: UsualDrinksScreenProps) {
+function UsualDrinksScreen() {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const [pick, setPick] = useState(() =>
@@ -62,9 +55,7 @@ function UsualDrinksScreen({navigation}: UsualDrinksScreenProps) {
   return (
     <OnboardingScreenLayout
       testID={UsualDrinksScreen.displayName}
-      screen={SCREENS.ONBOARDING.USUAL_DRINKS}
-      // The app can open on this step, with the username screen not below it.
-      onBack={() => navigation.popTo(SCREENS.ONBOARDING.DISPLAY_NAME)}>
+      screen={SCREENS.ONBOARDING.USUAL_DRINKS}>
       <UsualDrinksPicker
         pick={pick}
         onChange={setPick}

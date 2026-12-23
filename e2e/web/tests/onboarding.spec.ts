@@ -185,6 +185,31 @@ test.describe('Onboarding', {tag: '@dev-build'}, () => {
     ]);
   });
 
+  test('reloaded on the last step it still goes back a step at a time', async ({
+    authedPage,
+  }) => {
+    const firstRun = new FirstRunPage(authedPage);
+    const {writesTo} = await serveFirstRun(authedPage, {flags: FLAGS});
+    await openOnboarding(authedPage);
+    await firstRun.acceptTerms();
+    await firstRun.continueFromUsername();
+    await expect(firstRun.usualDrinksScreen()).toBeVisible();
+
+    await authedPage.reload();
+    await reachOnboarding(authedPage, firstRun.usualDrinksScreen());
+
+    await firstRun.goBackFromUsualDrinks();
+    await expect(firstRun.usernameScreen()).toBeVisible();
+    await firstRun.goBackFromUsername();
+    await expect(firstRun.termsScreen()).toBeVisible();
+
+    // Still in onboarding, which goes on from here as it did the first time.
+    await firstRun.acceptTerms();
+    await firstRun.continueFromUsername();
+    await expect(firstRun.usualDrinksScreen()).toBeVisible();
+    expect(writesTo(COMPLETE_PATH)).toEqual([]);
+  });
+
   test('without the flag it is two steps and Home’s welcome', async ({
     authedPage,
   }) => {

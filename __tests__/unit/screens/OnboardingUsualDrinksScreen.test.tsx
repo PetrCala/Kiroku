@@ -11,6 +11,7 @@ import OnboardingUsualDrinksScreen from '@screens/Onboarding/UsualDrinksScreen';
 import * as Onboarding from '@userActions/Onboarding';
 import * as Preferences from '@userActions/Preferences';
 import SCREENS from '@src/SCREENS';
+import type {UsualDrinks} from '@src/types/onyx';
 
 jest.mock('@userActions/Onboarding', () => ({
   completeOnboarding: jest.fn(),
@@ -32,9 +33,18 @@ jest.mock('@hooks/useThemeStyles', () => ({
   default: () => new Proxy({}, {get: () => ({})}),
 }));
 
-const mockLayoutProps: {current: {screen?: string; onBack?: () => void}} = {
-  current: {},
-};
+let mockHasServings = true;
+jest.mock('@hooks/useFeatureFlag', () => ({
+  __esModule: true,
+  default: (flag: string) => flag !== 'SESSIONS_V2_SCHEMA' || mockHasServings,
+}));
+let mockUsualDrinks: UsualDrinks | undefined;
+jest.mock('@hooks/useUsualDrinks', () => ({
+  __esModule: true,
+  default: () => mockUsualDrinks,
+}));
+
+const mockLayoutProps: {current: {screen?: string}} = {current: {}};
 jest.mock('@components/OnboardingScreenLayout', () => ({
   __esModule: true,
   default: ({
@@ -43,7 +53,6 @@ jest.mock('@components/OnboardingScreenLayout', () => ({
   }: {
     children: React.ReactNode;
     screen: string;
-    onBack: () => void;
   }) => {
     mockLayoutProps.current = props;
     return children;
@@ -100,13 +109,9 @@ jest.mock('@components/UsualDrinksPicker', () => ({
 const mockedSave = jest.mocked(Preferences.saveUsualDrinks);
 const mockedComplete = jest.mocked(Onboarding.completeOnboarding);
 const mockedLeave = jest.mocked(Onboarding.navigateAfterOnboarding);
-const popTo = jest.fn();
 
 function show() {
-  const Screen = OnboardingUsualDrinksScreen as unknown as React.ComponentType<{
-    navigation: {popTo: typeof popTo};
-  }>;
-  render(<Screen navigation={{popTo}} />);
+  render(<OnboardingUsualDrinksScreen />);
 }
 
 function answer(change: Partial<UsualDrinksPick>) {
@@ -131,6 +136,8 @@ async function settle() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockHasServings = true;
+  mockUsualDrinks = undefined;
   mockedSave.mockResolvedValue(undefined);
   mockedComplete.mockResolvedValue(undefined);
 });
@@ -229,11 +236,7 @@ describe('the button', () => {
   });
 });
 
-it('goes back to the username, also when the app opened on this step', () => {
+it('is the last step of the flow', () => {
   show();
-
-  mockLayoutProps.current.onBack?.();
-
   expect(mockLayoutProps.current.screen).toBe(SCREENS.ONBOARDING.USUAL_DRINKS);
-  expect(popTo).toHaveBeenCalledWith(SCREENS.ONBOARDING.DISPLAY_NAME);
 });
