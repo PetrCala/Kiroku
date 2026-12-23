@@ -9,6 +9,7 @@ import {READ_COMMANDS, SIDE_EFFECT_REQUEST_COMMANDS} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import {isGroupsEnabled, normalizeGroupName} from '@libs/GroupUtils';
+import HttpUtils from '@libs/HttpUtils';
 import Log from '@libs/Log';
 import {getSharedSessionErrorKind} from '@userActions/SharedSession';
 import CONST from '@src/CONST';
@@ -413,15 +414,23 @@ function isGroupMonthsFresh(groupID: GroupID): boolean {
   );
 }
 
-/** Ask for a group's comparison, and note when it came. */
+/**
+ * Ask for a group's comparison, and note when it came. Given up at a sign-out:
+ * the answer brings nothing after that, and the same user can be back and asking
+ * before it's there.
+ */
 async function readGroupMonths(
   groupID: GroupID,
   userID: UserID | undefined,
 ): Promise<void> {
   const removedBefore = monthsRemovedCount;
   await withGroupCheck(
-    // eslint-disable-next-line rulesdir/no-api-side-effects-method
-    API.makeRequestWithSideEffects(READ_COMMANDS.OPEN_GROUP_MONTHS, {groupID}),
+    HttpUtils.untilSignOut(
+      // eslint-disable-next-line rulesdir/no-api-side-effects-method
+      API.makeRequestWithSideEffects(READ_COMMANDS.OPEN_GROUP_MONTHS, {
+        groupID,
+      }),
+    ),
   );
   if (getCurrentUserID() !== userID) {
     return;
