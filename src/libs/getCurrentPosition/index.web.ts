@@ -1,3 +1,7 @@
+import {
+  noteLocationError,
+  noteLocationRead,
+} from '@libs/Permissions/browserLocationGrant';
 import type {DevicePosition, GetCurrentPosition} from './types';
 
 const LOCATION_TIMEOUT_MS = 5000;
@@ -25,7 +29,8 @@ const getCurrentPosition: GetCurrentPosition = () => {
     // race so a hung lookup can never block the caller.
     setTimeout(() => settle(null), LOCATION_TIMEOUT_MS);
     navigator.geolocation.getCurrentPosition(
-      position =>
+      position => {
+        noteLocationRead();
         settle({
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
@@ -35,8 +40,12 @@ const getCurrentPosition: GetCurrentPosition = () => {
               : undefined,
           timestamp: position.timestamp ?? Date.now(),
           isMocked: false,
-        }),
-      () => settle(null),
+        });
+      },
+      error => {
+        noteLocationError(error);
+        settle(null);
+      },
       {enableHighAccuracy: false, timeout: LOCATION_TIMEOUT_MS, maximumAge: 0},
     );
   });
