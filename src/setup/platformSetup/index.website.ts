@@ -1,5 +1,4 @@
 import {AppRegistry} from 'react-native';
-import DateUtils from '@libs/DateUtils';
 import Config from '@src/CONFIG';
 
 /**
@@ -11,7 +10,4 @@ export default function () {
   AppRegistry.runApplication(Config.APP_NAME, {
     rootTag: document.getElementById('root'),
   });
-
-  // Keep the "current date" in sync so date-dependent UI updates across midnight / resume.
-  DateUtils.startCurrentDateUpdater();
 }

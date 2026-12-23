@@ -1,25 +1,20 @@
 import {
-  addDays,
   eachDayOfInterval,
   eachMonthOfInterval,
   endOfDay,
   endOfMonth,
   endOfWeek,
   format,
-  formatDistanceToNow,
   isBefore,
-  isSameDay,
   setDefaultOptions,
   startOfMonth,
   startOfWeek,
-  subDays,
   subMinutes,
 } from 'date-fns';
 import {formatInTimeZone, toZonedTime, fromZonedTime} from 'date-fns-tz';
 import {enUS} from 'date-fns/locale/en-US';
 import {cs as CS_CZ} from 'date-fns/locale/cs';
 import type {Locale as DateFnsLocale} from 'date-fns';
-import throttle from 'lodash/throttle';
 import Onyx from 'react-native-onyx';
 import type {ValueOf} from 'type-fest';
 import CONST from '@src/CONST';
@@ -27,9 +22,6 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import {timezoneBackwardMap} from '@src/TIMEZONES';
 import type {SelectedTimezone, Timezone} from '@src/types/onyx/UserData';
 import {getFirebaseAuth} from './Firebase/FirebaseApp';
-import * as CurrentDate from './actions/CurrentDate';
-import * as Localize from './Localize';
-import Log from './Log';
 import {
   getDeviceTimezone as resolveDeviceTimezone,
   sanitizeTimezone,
@@ -147,51 +139,6 @@ function getMonthStartAndEndUTC(
 
   return {startOfMonthUTC, endOfMonthUTC};
 }
-/**
- * Gets the user's stored time zone NVP and returns a localized
- * Date object for the given ISO-formatted datetime string
- */
-function getLocalDateFromDatetime(
-  locale: Locale,
-  datetime?: string,
-  selectedTimezone: SelectedTimezone = timezone.selected,
-): Date {
-  const currentSelectedTimezone = sanitizeTimezone(selectedTimezone);
-  setLocale(locale);
-  if (!datetime) {
-    const res = toZonedTime(new Date(), currentSelectedTimezone);
-    if (Number.isNaN(res.getTime())) {
-      Log.warn(
-        'DateUtils.getLocalDateFromDatetime: utcToZonedTime returned an invalid date. Returning current date.',
-        {
-          locale,
-          datetime,
-          currentSelectedTimezone,
-        },
-      );
-      return new Date();
-    }
-    return res;
-  }
-  const parsedDatetime = new Date(`${datetime}Z`);
-  return toZonedTime(parsedDatetime, currentSelectedTimezone);
-}
-
-/**
- * Checks if a given date is today in the specified time zone.
- *
- * @param date - The date to compare.
- * @param timeZone - The time zone to consider.
- * @returns True if the date is today; otherwise, false.
- */
-function isToday(date: Date, timeZone: SelectedTimezone): boolean {
-  const currentDate = new Date();
-  const currentDateInTimeZone = toZonedTime(
-    currentDate,
-    sanitizeTimezone(timeZone),
-  );
-  return isSameDay(date, currentDateInTimeZone);
-}
 
 /**
  * Returns a localized time string based on the provided date, format string, and selected timezone.
@@ -225,132 +172,6 @@ function getLocalizedDay(
   }
   const day = toZonedTime(date, sanitizeTimezone(selectedTimezone));
   return format(day, formatString);
-}
-
-/**
- * Checks if a given date is tomorrow in the specified time zone.
- *
- * @param date - The date to compare.
- * @param timeZone - The time zone to consider.
- * @returns True if the date is tomorrow; otherwise, false.
- */
-function isTomorrow(date: Date, timeZone: SelectedTimezone): boolean {
-  const currentDate = new Date();
-  const tomorrow = addDays(currentDate, 1); // Get the date for tomorrow in the current time zone
-  const tomorrowInTimeZone = toZonedTime(tomorrow, sanitizeTimezone(timeZone));
-  return isSameDay(date, tomorrowInTimeZone);
-}
-
-/**
- * Checks if a given date is yesterday in the specified time zone.
- *
- * @param date - The date to compare.
- * @param timeZone - The time zone to consider.
- * @returns True if the date is yesterday; otherwise, false.
- */
-function isYesterday(date: Date, timeZone: SelectedTimezone): boolean {
-  const currentDate = new Date();
-  const yesterday = subDays(currentDate, 1); // Get the date for yesterday in the current time zone
-  const yesterdayInTimeZone = toZonedTime(
-    yesterday,
-    sanitizeTimezone(timeZone),
-  );
-  return isSameDay(date, yesterdayInTimeZone);
-}
-
-/**
- * Formats an ISO-formatted datetime string to local date and time string
- *
- * e.g.
- *
- * Jan 20 at 5:30 PM          within the past year
- * Jan 20, 2019 at 5:30 PM    anything over 1 year ago
- */
-function datetimeToCalendarTime(
-  locale: Locale,
-  datetime: string,
-  includeTimeZone = false,
-  currentSelectedTimezone: SelectedTimezone = timezone.selected,
-  isLowercase = false,
-): string {
-  const date = getLocalDateFromDatetime(
-    locale,
-    datetime,
-    currentSelectedTimezone,
-  );
-  const tz = includeTimeZone ? ' [UTC]Z' : '';
-  let todayAt = Localize.translate(locale, 'common.todayAt');
-  let tomorrowAt = Localize.translate(locale, 'common.tomorrowAt');
-  let yesterdayAt = Localize.translate(locale, 'common.yesterdayAt');
-  const at = Localize.translate(locale, 'common.conjunctionAt');
-  const weekStartsOn = getWeekStartsOn();
-
-  const startOfCurrentWeek = startOfWeek(new Date(), {weekStartsOn});
-  const endOfCurrentWeek = endOfWeek(new Date(), {weekStartsOn});
-
-  if (isLowercase) {
-    todayAt = todayAt.toLowerCase();
-    tomorrowAt = tomorrowAt.toLowerCase();
-    yesterdayAt = yesterdayAt.toLowerCase();
-  }
-
-  if (isToday(date, currentSelectedTimezone)) {
-    return `${todayAt} ${format(date, CONST.DATE.LOCAL_TIME_FORMAT)}${tz}`;
-  }
-  if (isTomorrow(date, currentSelectedTimezone)) {
-    return `${tomorrowAt} ${format(date, CONST.DATE.LOCAL_TIME_FORMAT)}${tz}`;
-  }
-  if (isYesterday(date, currentSelectedTimezone)) {
-    return `${yesterdayAt} ${format(date, CONST.DATE.LOCAL_TIME_FORMAT)}${tz}`;
-  }
-  if (date >= startOfCurrentWeek && date <= endOfCurrentWeek) {
-    return `${format(date, CONST.DATE.MONTH_DAY_ABBR_FORMAT)} ${at} ${format(
-      date,
-      CONST.DATE.LOCAL_TIME_FORMAT,
-    )}${tz}`;
-  }
-  return `${format(date, CONST.DATE.MONTH_DAY_YEAR_ABBR_FORMAT)} ${at} ${format(
-    date,
-    CONST.DATE.LOCAL_TIME_FORMAT,
-  )}${tz}`;
-}
-
-/**
- * Converts an ISO-formatted datetime string into a localized string representation
- * that's relative to current moment in time.
- *
- * e.g.
- *
- * < 1 minute ago       within the past minute
- * 12 minutes ago       within the past hour
- * 1 hour ago           within the past day
- * 3 days ago           within the past month
- * Jan 20               within the past year
- * Jan 20, 2019         anything over 1 year
- */
-function datetimeToRelative(locale: Locale, datetime: string): string {
-  const date = getLocalDateFromDatetime(locale, datetime);
-  return formatDistanceToNow(date, {addSuffix: true});
-}
-
-const THREE_HOURS = 1000 * 60 * 60 * 3;
-
-/**
- * A throttled version of a function that updates the current date in Onyx store
- */
-const updateCurrentDate = throttle(() => {
-  const currentDate = format(new Date(), CONST.DATE.FNS_FORMAT_STRING);
-  CurrentDate.setCurrentDate(currentDate);
-}, THREE_HOURS);
-
-/**
- * Initialises the event listeners that trigger the current date update
- */
-function startCurrentDateUpdater() {
-  const trackedEvents = ['mousemove', 'touchstart', 'keydown', 'scroll'];
-  trackedEvents.forEach(eventName => {
-    document.addEventListener(eventName, updateCurrentDate);
-  });
 }
 
 function getCurrentTimezone(): Required<Timezone> {
@@ -478,8 +299,6 @@ function formatToSupportedTimezone(timezoneInput: Timezone): Timezone {
 
 const DateUtils = {
   canUpdateTimezone,
-  datetimeToCalendarTime,
-  datetimeToRelative,
   formatToSupportedTimezone,
   getCurrentTimezone,
   getServerTime,
@@ -494,9 +313,7 @@ const DateUtils = {
   getMonthShortNames,
   getWeekEndsOn,
   getWeekStartsOn,
-  setLocale,
   setTimezoneUpdated,
-  startCurrentDateUpdater,
 };
 
 export default DateUtils;

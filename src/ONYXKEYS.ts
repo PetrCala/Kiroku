@@ -47,9 +47,6 @@ const ONYXKEYS = {
   /** Version of the Terms & Conditions the user has most recently accepted */
   NVP_TERMS_ACCEPTED_VERSION: 'nvp_termsAcceptedVersion',
 
-  /** Stores current date */
-  CURRENT_DATE: 'currentDate',
-
   /** The last session create action taken (for the Start Session Button) */
   START_SESSION_GLOBAL_CREATE: 'startSessionGlobalCreate',
 
@@ -408,7 +405,6 @@ type OnyxValuesMapping = {
   [ONYXKEYS.IS_SIDEBAR_LOADED]: boolean;
   [ONYXKEYS.PERSISTED_REQUESTS]: OnyxTypes.Request[];
   [ONYXKEYS.PERSISTED_ONGOING_REQUESTS]: OnyxTypes.Request;
-  [ONYXKEYS.CURRENT_DATE]: string;
   [ONYXKEYS.CREDENTIALS]: OnyxTypes.Credentials;
   [ONYXKEYS.PENDING_OAUTH_CREDENTIAL]: OnyxTypes.PendingOAuthCredential;
   [ONYXKEYS.START_SESSION_GLOBAL_CREATE]: OnyxTypes.StartSession;
