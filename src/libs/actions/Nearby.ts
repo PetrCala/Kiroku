@@ -6,6 +6,7 @@ import HttpsError from '@libs/Errors/HttpsError';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import HttpUtils from '@libs/HttpUtils';
 import type {NearbyCell} from '@libs/Nearby/cell';
+import {loadDeviceHash} from '@libs/Nearby/deviceHash';
 import getNearbyCell from '@libs/Nearby/getNearbyCell';
 import isNearbyFriendsEnabled from '@libs/Nearby/isNearbyFriendsEnabled';
 import * as MatchesStore from '@libs/Nearby/matchesStore';
@@ -207,7 +208,8 @@ async function readNearbyMatches(): Promise<void> {
   const asked = startRequest();
   try {
     const deviceId = await getDeviceID();
-    if (!isTurnedOnHere(getPreferences(), deviceId)) {
+    const deviceHash = await loadDeviceHash();
+    if (!isTurnedOnHere(getPreferences(), deviceHash)) {
       return;
     }
     // eslint-disable-next-line rulesdir/no-api-side-effects-method -- the answer goes to memory, not Onyx, and only if it's still wanted by then
@@ -293,13 +295,14 @@ async function sendPing(sessionID: DrinkingSessionId): Promise<PingOutcome> {
     }
     const reading = await getNearbyCell(lastSent?.cell);
     const deviceId = await getDeviceID();
+    const deviceHash = await loadDeviceHash();
     if (!isStillWanted()) {
       return 'skipped';
     }
     setIsLocationRough(reading.status === 'rough');
     if (
       reading.status !== 'ok' ||
-      !isTurnedOnHere(getPreferences(), deviceId)
+      !isTurnedOnHere(getPreferences(), deviceHash)
     ) {
       return 'skipped';
     }
@@ -510,8 +513,8 @@ async function sendOwedTurnOffs(): Promise<void> {
   }
   turnOffsUnderWay += 1;
   try {
-    const deviceID = await getDeviceID();
-    if (owed.everything && isTurnedOnElsewhere(serverPreferences, deviceID)) {
+    const deviceHash = await loadDeviceHash();
+    if (owed.everything && isTurnedOnElsewhere(serverPreferences, deviceHash)) {
       // The user has turned it on for another device since. That one isn't what
       // they turned off here, and it's off here either way.
       await Onyx.update([getOwedUpdate(userID, {everything: null})]);
@@ -568,6 +571,9 @@ async function sendTurnOn(
     throw new HttpsError({message: CONST.ERROR.FAILED_TO_FETCH});
   }
   const deviceId = await getDeviceID();
+  // The answer names this device by its hash. With that here already, the
+  // switch goes on with the answer.
+  await loadDeviceHash();
   // eslint-disable-next-line rulesdir/no-api-side-effects-method -- must not wait in the stored queue: nobody's location may start being shared by a request from an hour ago
   await API.makeRequestWithSideEffects(WRITE_COMMANDS.UPDATE_NEARBY_SETTINGS, {
     deviceId,
@@ -705,6 +711,7 @@ async function clearNearbyBeforeSignOut(isSignedIn: boolean): Promise<void> {
     isNearbyFriendsEnabled() &&
     !!liveSessionID &&
     (serverPreferences?.nearby_enabled === true || !!getOwed()?.everything);
+  const preferencesThen = serverPreferences;
   const pingOnItsWay = pingRequest;
   const userID = getFirebaseAuth().currentUser?.uid;
   if (userID && owedTurnOffs[userID] && !isTurnOffOwed(getOwed())) {
@@ -716,11 +723,11 @@ async function clearNearbyBeforeSignOut(isSignedIn: boolean): Promise<void> {
   if (!isSignedIn || !mayHaveSquare) {
     return;
   }
-  const deviceID = await Device.getDeviceID();
-  if (isTurnedOnElsewhere(serverPreferences, deviceID)) {
-    return;
-  }
   const clear = async () => {
+    if (isTurnedOnElsewhere(preferencesThen, await loadDeviceHash())) {
+      // The square there is belongs to that device.
+      return;
+    }
     if (pingOnItsWay) {
       // One that lands after the clear would put the square back.
       await waitAtMost(CONST.NEARBY.SIGN_OUT_PING_WAIT_MS, pingOnItsWay);

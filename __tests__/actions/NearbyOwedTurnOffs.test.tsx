@@ -9,6 +9,7 @@
  */
 import {act, render, renderHook} from '@testing-library/react-native';
 import type {RenderHookResult} from '@testing-library/react-native';
+import {createHash} from 'crypto';
 import React from 'react';
 import Onyx from 'react-native-onyx';
 import NearbyManager from '@components/Nearby/NearbyManager';
@@ -138,6 +139,9 @@ jest.mock('@libs/Nearby/getNearbyCell', () => ({
 
 jest.setTimeout(30000);
 
+const hashOf = (deviceID: string) =>
+  createHash('sha256').update(deviceID).digest('hex');
+
 const {UPDATE_NEARBY_SETTINGS} = WRITE_COMMANDS;
 const {SEND_NEARBY_PING} = SIDE_EFFECT_REQUEST_COMMANDS;
 
@@ -157,6 +161,7 @@ let pingedWith: ServerPreferences[];
 let isRefusing: boolean;
 
 type SentData = {
+  deviceId?: string;
   enabled?: boolean;
   friends?: Record<string, boolean>;
 };
@@ -182,6 +187,9 @@ function answerRequest(command: string, data: SentData): Promise<unknown> {
   server = {
     ...server,
     nearby_enabled: data.enabled ?? server.nearby_enabled,
+    nearby_device: data.enabled
+      ? hashOf(data.deviceId ?? '')
+      : server.nearby_device,
     nearby_friends: Object.fromEntries(
       friends.filter(([, isOn]) => isOn).map(([id]) => [id, true as const]),
     ),
@@ -194,6 +202,7 @@ function answerRequest(command: string, data: SentData): Promise<unknown> {
         key: ONYXKEYS.PREFERENCES,
         value: {
           nearby_enabled: server.nearby_enabled,
+          nearby_device: server.nearby_device,
           nearby_friends: Object.fromEntries(
             friends.map(([id, isOn]) => [id, isOn || null]),
           ),
@@ -224,6 +233,8 @@ Onyx.connectWithoutView({
 
 let app: ReturnType<typeof render> | undefined;
 let hook: RenderHookResult<ReturnType<typeof useNearbyFriends>, void>;
+/** Every standing the app went through since sign-in, in order. */
+let seen: Array<ReturnType<typeof useNearbyFriends>> = [];
 /** Where the user stands, as the app sees it. */
 const getStanding = () => hook.result.current;
 
@@ -236,6 +247,7 @@ async function setOffline(isOffline: boolean): Promise<void> {
 /** Sign in, get the user's data from the server, and have a session running. */
 async function signIn(userID: string): Promise<void> {
   mockUserID = userID;
+  seen = [];
   await act(() =>
     Onyx.multiSet({
       [ONYXKEYS.SESSION]: {authToken: 'tok', userID},
@@ -250,7 +262,11 @@ async function signIn(userID: string): Promise<void> {
     }),
   );
   app = render(<NearbyManager />);
-  hook = renderHook(() => useNearbyFriends());
+  hook = renderHook(() => {
+    const standing = useNearbyFriends();
+    seen.push(standing);
+    return standing;
+  });
   await settle();
 }
 
@@ -273,7 +289,7 @@ beforeEach(async () => {
   isRefusing = false;
   server = {
     nearby_enabled: true,
-    nearby_device: 'phone',
+    nearby_device: hashOf('phone'),
     nearby_friends: {kuba: true, eva: true},
   };
   mockXhr.mockImplementation(answerRequest);
@@ -357,7 +373,7 @@ it('does not turn off what was turned on for another device since', async () => 
   await act(() => Nearby.turnOffNearby());
   await signOut();
 
-  server = {...server, nearby_device: 'tablet'};
+  server = {...server, nearby_device: hashOf('tablet')};
   await setOffline(false);
   await signIn('petr');
   expect(arrived).toEqual([]);
@@ -372,4 +388,21 @@ it('leaves nothing on the phone once the server has confirmed', async () => {
   expect(server.nearby_enabled).toBe(false);
   await signOut();
   expect(owed?.petr).toBeUndefined();
+});
+
+it('goes on with the answer, without a moment of not knowing', async () => {
+  await act(() => Nearby.turnOffNearby());
+  await settle();
+  expect(getStanding().isOn).toBe(false);
+  seen = [];
+  await act(() => Nearby.turnOnNearby());
+  await settle();
+  expect(server.nearby_device).toBe(hashOf('phone'));
+  expect(getStanding().isOn).toBe(true);
+  expect(seen.every(({isReady}) => isReady)).toBe(true);
+  // Off, then on, and nothing in between.
+  const changes = seen.filter(
+    ({isOn}, index) => index === 0 || isOn !== seen[index - 1].isOn,
+  );
+  expect(changes.length).toBeLessThanOrEqual(2);
 });

@@ -120,7 +120,8 @@ type Preferences = {
    *  off. It counts only on the device `nearby_device` names. */
   nearby_enabled?: boolean;
 
-  /** The one device nearby friends is turned on for (`ONYXKEYS.DEVICE_ID`).
+  /** The one device nearby friends is turned on for, as the SHA-256 of its id
+   *  (`src/libs/Nearby/deviceHash`), because every device gets to read this.
    *  On any other device it reads as off. */
   nearby_device?: string;
 

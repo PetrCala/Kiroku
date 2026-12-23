@@ -1,7 +1,13 @@
+import {useEffect, useSyncExternalStore} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import {filterBlockedUsers} from '@libs/BlockUtils';
 import {useFirebase} from '@context/global/FirebaseContext';
 import {objKeys} from '@libs/DataHandling';
+import {
+  getDeviceHash,
+  loadDeviceHash,
+  subscribeToDeviceHash,
+} from '@libs/Nearby/deviceHash';
 import {
   getPickedFriendIDs,
   getTakesPartUntil,
@@ -21,6 +27,13 @@ import useNearbyFriendsEnabled from './useNearbyFriendsEnabled';
 type NearbyFriendsState = {
   /** The feature is there at all (its flags). Nothing shows without it. */
   isAvailable: boolean;
+
+  /**
+   * False for a moment after a launch, until it's known whether this is the
+   * device it's on for. Everything reads as off until then, so whatever would
+   * show "off" to the user waits for this.
+   */
+  isReady: boolean;
 
   /** The user turned it on, on this device */
   isOn: boolean;
@@ -64,6 +77,16 @@ function useNearbyFriends(): NearbyFriendsState {
   const userData = useCurrentUserData();
   const [deviceID] = useOnyx(ONYXKEYS.DEVICE_ID);
   const [session] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
+  const deviceHash = useSyncExternalStore(subscribeToDeviceHash, getDeviceHash);
+  // With it off there is nothing to compare. An install gets its id at its
+  // first launch, which may come after this.
+  const needsDeviceHash = isAvailable && preferences?.nearby_enabled === true;
+  useEffect(() => {
+    if (!needsDeviceHash || !deviceID) {
+      return;
+    }
+    loadDeviceHash();
+  }, [needsDeviceHash, deviceID]);
   const isSessionRecent = useIsBefore(getTakesPartUntil(session));
 
   const friendIDs = filterBlockedUsers(
@@ -73,15 +96,15 @@ function useNearbyFriends(): NearbyFriendsState {
   const pickedFriendIDs = getPickedFriendIDs(preferences, friendIDs);
   // Until it's known what is owed, the preferences may say "on" for something
   // the user has turned off.
+  const isOwedKnown = owedMetadata.status !== 'loading';
   const isOn =
-    isAvailable &&
-    owedMetadata.status !== 'loading' &&
-    isTurnedOnHere(preferences, deviceID);
+    isAvailable && isOwedKnown && isTurnedOnHere(preferences, deviceHash);
 
   return {
     isAvailable,
+    isReady: isOwedKnown && (!needsDeviceHash || deviceHash !== undefined),
     isOn,
-    isOnElsewhere: isAvailable && isTurnedOnElsewhere(preferences, deviceID),
+    isOnElsewhere: isAvailable && isTurnedOnElsewhere(preferences, deviceHash),
     friendIDs,
     pickedFriendIDs,
     liveSessionID: session?.ongoing ? session.id : undefined,

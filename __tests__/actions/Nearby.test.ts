@@ -5,6 +5,7 @@
  * When squares go out and what happens to the answers, with the API, the
  * position and Onyx mocked and the clock in the test's hands.
  */
+import {createHash} from 'crypto';
 import Onyx from 'react-native-onyx';
 import * as API from '@libs/API';
 import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
@@ -97,6 +98,9 @@ type OnyxConnection = {key: string; callback: (value: unknown) => void};
 
 const NOW = 1_790_000_000_000;
 const MINUTE = 60 * 1000;
+/** The devices as the preferences name them. Requests carry the ids. */
+const PHONE = createHash('sha256').update('phone').digest('hex');
+const TABLET = createHash('sha256').update('tablet').digest('hex');
 const CELL = {z: 15, x: 17696, y: 11100};
 const MATCH: NearbyMatch = {
   at: NOW,
@@ -155,7 +159,7 @@ beforeEach(() => {
   mockedAccess.mockResolvedValue('precise');
   mockedPendingWrite.mockReturnValue(false);
   mockedQueue.mockReturnValue([]);
-  setPreferences({nearby_enabled: true, nearby_device: 'phone'});
+  setPreferences({nearby_enabled: true, nearby_device: PHONE});
   setOwed(undefined);
   setSession('session-1');
 });
@@ -390,9 +394,9 @@ describe('answers', () => {
     ['without a live session', () => setSession(undefined)],
     [
       'while it is on for another device',
-      () => setPreferences({nearby_enabled: true, nearby_device: 'tablet'}),
+      () => setPreferences({nearby_enabled: true, nearby_device: TABLET}),
     ],
-    ['while it is off', () => setPreferences({nearby_device: 'phone'})],
+    ['while it is off', () => setPreferences({nearby_device: PHONE})],
   ])('asks nothing %s', async (_name, arrange) => {
     arrange();
     await Nearby.readNearbyMatches();
@@ -609,7 +613,7 @@ describe('signing out', () => {
   });
 
   it('clears after a turn-off the server has not heard about', async () => {
-    setPreferences({nearby_device: 'phone'});
+    setPreferences({nearby_device: PHONE});
     setOwed({petr: {everything: true}});
     await Nearby.clearNearbyBeforeSignOut(true);
     expect(sentCommands()).toEqual([CLEAR_NEARBY]);
@@ -622,7 +626,7 @@ describe('signing out', () => {
     [
       'on a device it is not on for',
       true,
-      () => setPreferences({nearby_enabled: true, nearby_device: 'tablet'}),
+      () => setPreferences({nearby_enabled: true, nearby_device: TABLET}),
     ],
   ])('asks nothing %s', async (_name, isSignedIn, arrange) => {
     arrange();
