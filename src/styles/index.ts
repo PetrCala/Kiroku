@@ -4160,6 +4160,35 @@ const staticStyles = (theme: ThemeColors) =>
       lineHeight: variables.groupIconEmojiLineHeight,
     },
 
+    // Inviting: the card with the code, and the link under it.
+    groupInviteColumn: {
+      width: '100%',
+      maxWidth: variables.groupColumnMaxWidth,
+      gap: 20,
+    },
+
+    groupInviteCard: {
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingTop: 20,
+      paddingBottom: 24,
+      borderWidth: 1,
+      borderRadius: variables.componentBorderRadiusCard,
+      borderColor: theme.border,
+      backgroundColor: theme.cardBG,
+    },
+
+    groupLinkRow: {
+      minHeight: variables.minTouchTargetSize,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 16,
+      borderWidth: 1,
+      borderRadius: variables.minTouchTargetSize / 2,
+      borderColor: theme.border,
+    },
+
     groupFirstLine: {
       minHeight: 56,
       flexDirection: 'row',

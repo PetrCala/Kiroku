@@ -3,6 +3,10 @@ import React from 'react';
 import type {ReactNode} from 'react';
 // eslint-disable-next-line no-restricted-imports -- the wrappers are what is mocked here
 import {Pressable, Text, TextInput, View} from 'react-native';
+import type {GroupState} from '@hooks/useGroup';
+import {getGroupPermissions, getGroupRole} from '@libs/GroupUtils';
+import type {Group} from '@src/types/onyx';
+import type {UserID} from '@src/types/onyx/OnyxCommon';
 import translateEn from './translateEn';
 
 /**
@@ -193,6 +197,29 @@ const notFound = {
   default: () => <View testID="not-found" />,
 };
 
+/**
+ * What `useGroup` says when `userID` is looking at a group. Without one it's
+ * still loading.
+ */
+function buildGroupState(
+  group: Group | undefined,
+  userID: UserID,
+  overrides: Partial<GroupState> = {},
+): GroupState {
+  return {
+    status: group ? 'ready' : 'loading',
+    group,
+    listItem: undefined,
+    userID,
+    role: getGroupRole(group, userID),
+    permissions: getGroupPermissions(group, userID),
+    errorKind: undefined,
+    isOffline: false,
+    refresh: () => Promise.resolve(),
+    ...overrides,
+  };
+}
+
 type GroupScreenMocks = {
   button: typeof button;
   confirmModal: typeof confirmModal;
@@ -208,6 +235,7 @@ type GroupScreenMocks = {
 };
 
 export {
+  buildGroupState,
   button,
   confirmModal,
   frame,

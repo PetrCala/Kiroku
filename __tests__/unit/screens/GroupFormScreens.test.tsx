@@ -8,7 +8,6 @@ import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import type {ComponentProps} from 'react';
 import type {GroupState} from '@hooks/useGroup';
-import {getGroupPermissions, getGroupRole} from '@libs/GroupUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import CreateGroupScreen from '@screens/Groups/CreateGroupScreen';
 import EditGroupScreen from '@screens/Groups/EditGroupScreen';
@@ -16,9 +15,8 @@ import {updateGroup} from '@userActions/Group';
 import {createGroup} from '@userActions/GroupMembership';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
-import type {Group} from '@src/types/onyx';
-import type {UserID} from '@src/types/onyx/OnyxCommon';
 import {buildGroup, GROUP_ID, KUBA, ME} from '../../utils/groupFixtures';
+import {buildGroupState} from '../../utils/groupScreenMocks';
 import type {GroupScreenMocks as Mocks} from '../../utils/groupScreenMocks';
 
 let mockAreGroupsEnabled = true;
@@ -71,21 +69,6 @@ const mockedUpdate = jest.mocked(updateGroup);
 const mockedNavigate = jest.mocked(Navigation.navigate);
 const mockedGoBack = jest.mocked(Navigation.goBack);
 
-/** What `useGroup` says when somebody is looking at a group. */
-function stateOf(group: Group | undefined, userID: UserID): GroupState {
-  return {
-    status: group ? 'ready' : 'loading',
-    group,
-    listItem: undefined,
-    userID,
-    role: getGroupRole(group, userID),
-    permissions: getGroupPermissions(group, userID),
-    errorKind: undefined,
-    isOffline: mockIsOffline,
-    refresh: () => Promise.resolve(),
-  };
-}
-
 const EDIT_PROPS = {
   route: {key: 'k', name: 'n', params: {groupID: GROUP_ID}},
   navigation: {},
@@ -115,7 +98,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockAreGroupsEnabled = true;
   mockIsOffline = false;
-  mockState = stateOf(buildGroup(), KUBA);
+  mockState = buildGroupState(buildGroup(), KUBA);
   mockedCreate.mockImplementation(({groupID}) => Promise.resolve(groupID));
   mockedUpdate.mockResolvedValue(undefined);
 });
@@ -266,7 +249,7 @@ describe('changing a group', () => {
   });
 
   it('keeps a picture that this app does not know', async () => {
-    mockState = stateOf(buildGroup({icon: 'narwhal'}), KUBA);
+    mockState = buildGroupState(buildGroup({icon: 'narwhal'}), KUBA);
     openEdit();
     typeName('Jiné');
     await submit();
@@ -274,7 +257,7 @@ describe('changing a group', () => {
   });
 
   it('is for admins', () => {
-    mockState = stateOf(buildGroup(), ME);
+    mockState = buildGroupState(buildGroup(), ME);
     openEdit();
     expect(screen.getByTestId('group-not-allowed')).toHaveTextContent(
       "Your role in the crew doesn't allow that.",
@@ -283,7 +266,7 @@ describe('changing a group', () => {
   });
 
   it('waits for the group, and says when it is gone or did not come', () => {
-    mockState = stateOf(undefined, KUBA);
+    mockState = buildGroupState(undefined, KUBA);
     openEdit();
     expect(screen.getByTestId('group-loading')).toBeTruthy();
 
