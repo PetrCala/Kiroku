@@ -46,7 +46,6 @@ export default function () {
         ...CONST.DEFAULT_CLOSE_ACCOUNT_DATA,
       },
       [ONYXKEYS.NETWORK]: CONST.DEFAULT_NETWORK_DATA,
-      [ONYXKEYS.IS_SIDEBAR_LOADED]: false,
       [ONYXKEYS.HAS_CHECKED_AUTO_LOGIN]: false,
       [ONYXKEYS.MODAL]: {
         isVisible: false,

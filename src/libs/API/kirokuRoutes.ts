@@ -383,10 +383,6 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
     method: 'post',
     path: '/v1/session-locations/capture',
   },
-  [WRITE_COMMANDS.CLEAR_SESSION_LOCATIONS]: {
-    method: 'post',
-    path: '/v1/session-locations/clear',
-  },
   [WRITE_COMMANDS.PURGE_SESSION_LOCATIONS]: {
     method: 'post',
     path: '/v1/session-locations/purge',
