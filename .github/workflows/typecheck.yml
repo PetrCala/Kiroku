@@ -18,12 +18,43 @@ jobs:
   typecheck:
     if: ${{ github.actor != 'KirokuAdmin' || github.event_name == 'workflow_call' }}
     runs-on: ubuntu-latest
+    outputs:
+      REACT_COMPILER: ${{ steps.react-compiler.outcome }}
     steps:
+      # Leave `ref` unset, so that a pull request gets its merge commit (master plus the pull
+      # request). The React Compiler check compares it with the tip of the base branch, which on
+      # any other commit would also show what changed there meanwhile.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          # Both parents of the merge commit, for the step below.
+          fetch-depth: 2
+
+      - name: Check for changes beyond docs
+        id: changes
+        run: echo "HAS_CODE_CHANGES=$(.github/scripts/hasCodeChanges.sh)" >> "$GITHUB_OUTPUT"
 
       - uses: ./.github/actions/composite/setupBun
+        if: steps.changes.outputs.HAS_CODE_CHANGES != 'false'
+        with:
+          node: 'false'
+
+      # Shares this job because each of the two takes about 2 seconds and setting up a runner
+      # takes longer. Its result is reported under its own name by the job below, so it doesn't
+      # fail this one. First, so that a type error can't hide it.
+      - name: Check React Compiler compliance
+        id: react-compiler
+        if: github.event_name == 'pull_request' && steps.changes.outputs.HAS_CODE_CHANGES != 'false'
+        continue-on-error: true
+        # The script fetches the base branch itself. It looks up a file's earlier version on
+        # origin/master whatever the base is, and a shallow checkout doesn't have that one.
+        run: |
+          git fetch --no-tags --depth=1 origin +refs/heads/master:refs/remotes/origin/master
+          bun scripts/react-compiler-compliance-check.ts check-changed
+        env:
+          CI: true
 
       - name: Type check with Bun
+        if: steps.changes.outputs.HAS_CODE_CHANGES != 'false'
         run: bun run typecheck
         env:
           CI: true
@@ -44,3 +75,16 @@ jobs:
       #     fi
       #   env:
       #     GITHUB_TOKEN: ${{ github.token }}
+
+  # A required check on master goes by this name. GitHub counts a skipped job as passed, so this
+  # one needs a runner only to report a failure.
+  react-compiler-compliance:
+    name: React Compiler Compliance
+    needs: typecheck
+    if: ${{ !cancelled() && needs.typecheck.outputs.REACT_COMPILER == 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report the failed check
+        run: |
+          echo "::error::A component or hook doesn't compile with React Compiler. The step 'Check React Compiler compliance' of the typecheck job names it."
+          exit 1
