@@ -41,6 +41,7 @@ jest.mock('@libs/FeatureFlags', () => ({
 const mockLog = jest.fn<void, [string, Record<string, unknown>]>();
 jest.mock('@libs/ProductEvents/EventBuffer', () => ({
   isOff: () => false,
+  getPeriod: () => 0,
   log: (name: string, props: Record<string, unknown>) => mockLog(name, props),
 }));
 

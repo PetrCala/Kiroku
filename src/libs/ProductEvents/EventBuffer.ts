@@ -4,10 +4,12 @@
  * An event costs its caller a push to an array. Everything else happens later
  * and in batches: a request 10 seconds after the first one waiting, at 25 new
  * ones, and when the app goes to the background; a write to storage only when
- * the app goes to the background or a request didn't get through.
+ * the app goes to the background or a request didn't get through, and never on
+ * web (see `canStoreEvents`).
  *
- * Events belong to one account. When the account changes, or the person switches
- * the setting off, the ones waiting are thrown away, on the device too.
+ * Events belong to one account and to one stretch of having its consent. When
+ * the account changes, or the person switches the setting off, the ones waiting
+ * are thrown away, on the device too, and nothing from before is ever sent.
  */
 import type {AppStateStatus} from 'react-native';
 import {AppState} from 'react-native';
@@ -19,6 +21,7 @@ import {storeWaitingEvents} from '@userActions/ProductEvents';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {WaitingProductEvent} from '@src/types/onyx/WaitingProductEvents';
+import canStoreEvents from './canStoreEvents';
 import {toEventProps} from './events';
 import type {EventName, EventProps} from './events';
 import quietly from './quietly';
@@ -39,8 +42,10 @@ const EVENT_ID_PATTERN = /^[A-Za-z0-9-]{8,40}$/;
 
 let isInitialized = false;
 
-// Whether the person lets the app collect this. `undefined` until their
-// preferences are here, from storage or from the server.
+// Whether the person lets the app collect this. `undefined` only until the
+// preferences on the device have been read, at the start of a run. After that,
+// not having a yes is a no: one that comes later, from the switch or from the
+// server, counts from when it came.
 let hasConsent: boolean | undefined;
 
 let accountID: SignedInAccount;
@@ -51,6 +56,19 @@ let waiting: WaitingProductEvent[] = [];
 // Events added since the last attempt to send. Counting only these keeps a full
 // buffer on an offline phone from trying again on every single event.
 let newCount = 0;
+
+/** Goes up whenever the events waiting are thrown away. See `getPeriod`. */
+let period = 0;
+
+/** What has been counted and may be counted only once in a run. */
+const counted = new Set<string>();
+
+// Which of those are in events that no request has carried yet, by event id.
+// When such an event is thrown away it was never counted, and may be again.
+const countedButNotCarried = new Map<string, string>();
+
+/** Who wants to know when events start or stop being collected. */
+const listeners = new Set<() => void>();
 
 let flushTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -70,7 +88,7 @@ let isInBackground = false;
 
 /**
  * Whether events are collected for the account now. `unknown` is the first
- * moment of a run, before Firebase, the config and the preferences have
+ * moment of a run, before Firebase, the config and the stored preferences have
  * answered: events are held in memory until they have, and then kept or thrown
  * away. Without that, no run could ever count its own start.
  */
@@ -89,6 +107,29 @@ function isOff(): boolean {
   return !isInitialized || getStatus() === 'off';
 }
 
+/** Whether events are being collected, known for sure. */
+function isOn(): boolean {
+  return isInitialized && getStatus() === 'on';
+}
+
+/**
+ * The stretch of time events are collected in now: another one starts whenever
+ * the ones waiting are thrown away. Something that takes a while, like logging a
+ * session, may only be counted if it began and ended in the same one. Otherwise
+ * its length would tell about a time the person hadn't agreed to.
+ */
+function getPeriod(): number {
+  return period;
+}
+
+/** Be told whenever `isOn` may have changed. Returns how to stop. */
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 function stopTimer() {
   clearTimeout(flushTimer);
   flushTimer = undefined;
@@ -102,7 +143,12 @@ function setWaiting(events: WaitingProductEvent[]) {
 /** Write what's waiting to the device, if that isn't what it holds already. */
 function store() {
   const account = FeatureFlags.getAccountID();
-  if (!isStoredCopyStale || !account || getStatus() !== 'on') {
+  if (
+    !canStoreEvents ||
+    !isStoredCopyStale ||
+    !account ||
+    getStatus() !== 'on'
+  ) {
     return;
   }
   isStoredCopyStale = false;
@@ -124,6 +170,9 @@ function discard() {
   currentAttempt = undefined;
   waiting = [];
   newCount = 0;
+  period++;
+  countedButNotCarried.forEach(key => counted.delete(key));
+  countedButNotCarried.clear();
   isStoredCopyStale = false;
   if (hasStoredCopy || leftover) {
     leftover = undefined;
@@ -187,11 +236,13 @@ async function flush(): Promise<void> {
   let isThrough = true;
   while (isThrough && waiting.length > 0) {
     const batch = waiting.slice(0, BATCH_SIZE);
+    batch.forEach(({id}) => countedButNotCarried.delete(id));
     // One batch at a time: they share the server's limit and the order.
     // eslint-disable-next-line no-await-in-loop
     isThrough = await sendEvents(batch, account, attempt);
     if (currentAttempt !== attempt) {
-      // Thrown away in the meantime. What's waiting now isn't this account's.
+      // Thrown away in the meantime. What's waiting now came after that, and may
+      // already be on its way in an attempt of its own.
       return;
     }
     if (isThrough) {
@@ -224,14 +275,14 @@ function scheduleFlush() {
 }
 
 /** Go by the account, the config and the preferences as they are now. */
-function update() {
+function followStatus() {
   const account = FeatureFlags.getAccountID();
   if (account !== accountID) {
     // The first account of a run is the one the stored preferences are about.
-    // Past that they may still be the last account's, so the answer is open
-    // until this one's own arrive.
+    // Past that they may still be the last account's, so there's no yes until
+    // this one's own arrive.
     if (accountID !== undefined || account === null) {
-      hasConsent = undefined;
+      hasConsent = false;
       discard();
     }
     accountID = account;
@@ -245,6 +296,11 @@ function update() {
     takeOverLeftover();
     scheduleFlush();
   }
+}
+
+function update() {
+  followStatus();
+  listeners.forEach(listener => listener());
 }
 
 function handleAppStateChange(state: AppStateStatus) {
@@ -261,6 +317,18 @@ function handleAppStateChange(state: AppStateStatus) {
   }
 }
 
+/** Take an event in. Returns its id, or `undefined` when it isn't one to send. */
+function add(name: EventName, props: unknown): string | undefined {
+  const safeProps = toEventProps(name, props);
+  if (!safeProps) {
+    return undefined;
+  }
+  const id = Str.guid();
+  setWaiting([...waiting, {id, name, at: Date.now(), props: safeProps}]);
+  newCount++;
+  return id;
+}
+
 /**
  * Record that something happened. Does nothing unless `PRODUCT_EVENTS` is on,
  * the person has switched the setting on, and somebody is signed in. Never
@@ -268,18 +336,31 @@ function handleAppStateChange(state: AppStateStatus) {
  */
 function log<TName extends EventName>(name: TName, props: EventProps<TName>) {
   quietly(() => {
-    if (isOff()) {
+    if (!isOff() && add(name, props)) {
+      scheduleFlush();
+    }
+  });
+}
+
+/**
+ * `log` for what may be counted only once in a run of the app, `key` saying what
+ * that is. One that's thrown away before it was sent doesn't use that up.
+ */
+function logOnce<TName extends EventName>(
+  key: string,
+  name: TName,
+  props: EventProps<TName>,
+) {
+  quietly(() => {
+    if (isOff() || counted.has(key)) {
       return;
     }
-    const safeProps = toEventProps(name, props);
-    if (!safeProps) {
+    const id = add(name, props);
+    if (!id) {
       return;
     }
-    setWaiting([
-      ...waiting,
-      {id: Str.guid(), name, at: Date.now(), props: safeProps},
-    ]);
-    newCount++;
+    counted.add(key);
+    countedButNotCarried.set(id, key);
     scheduleFlush();
   });
 }
@@ -299,26 +380,26 @@ function init() {
       key: ONYXKEYS.PREFERENCES,
       callback: preferences =>
         quietly(() => {
-          hasConsent = preferences
-            ? preferences.usage_data_enabled === true
-            : undefined;
+          hasConsent = preferences?.usage_data_enabled === true;
           update();
         }),
     });
-    Onyx.connectWithoutView({
-      key: ONYXKEYS.WAITING_PRODUCT_EVENTS,
-      callback: value =>
-        quietly(() => {
-          // Only the first answer comes from an earlier run. The rest are this
-          // run's own writes, or another tab's.
-          if (isLeftoverRead) {
-            return;
-          }
-          isLeftoverRead = true;
-          leftover = value;
-          update();
-        }),
-    });
+    if (canStoreEvents) {
+      Onyx.connectWithoutView({
+        key: ONYXKEYS.WAITING_PRODUCT_EVENTS,
+        callback: value =>
+          quietly(() => {
+            // Only the first answer comes from an earlier run. The rest are this
+            // run's own writes.
+            if (isLeftoverRead) {
+              return;
+            }
+            isLeftoverRead = true;
+            leftover = value;
+            update();
+          }),
+      });
+    }
     AppState.addEventListener('change', state =>
       quietly(() => handleAppStateChange(state)),
     );
@@ -326,4 +407,4 @@ function init() {
   });
 }
 
-export {init, isOff, log};
+export {getPeriod, init, isOff, isOn, log, logOnce, subscribe};

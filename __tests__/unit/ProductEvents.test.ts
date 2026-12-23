@@ -83,6 +83,15 @@ const mockAppState = {
 };
 jest.mock('react-native', () => ({AppState: mockAppState}));
 
+// Off on web, where the tests below say so.
+let mockCanStoreEvents = true;
+jest.mock('@libs/ProductEvents/canStoreEvents', () => ({
+  __esModule: true,
+  get default() {
+    return mockCanStoreEvents;
+  },
+}));
+
 const mockGetIdToken = jest.fn<Promise<string>, []>();
 const mockSignOut = jest.fn();
 let mockCurrentUser: {uid: string; getIdToken: () => Promise<string>} | null =
@@ -242,6 +251,7 @@ beforeEach(() => {
   mockStorage[ONYXKEYS.CONFIG] = {feature_flags: {PRODUCT_EVENTS: true}};
   mockStorage[ONYXKEYS.PREFERENCES] = {usage_data_enabled: true};
   mockAppState.currentState = 'active';
+  mockCanStoreEvents = true;
   mockOnyxSet.mockReset().mockImplementation((key, value) => {
     onyxChanged(key, value);
     return Promise.resolve();
@@ -499,6 +509,110 @@ describe('the first moment of a run', () => {
 
     expect(mockFetch).not.toHaveBeenCalled();
     expect(mockOnyxSet).not.toHaveBeenCalled();
+  });
+});
+
+describe('a yes given during the run', () => {
+  const session: DrinkingSession = {
+    id: 'session',
+    start_time: START,
+    end_time: START,
+    blackout: false,
+    note: '',
+    type: 'live',
+  };
+
+  /** Everything known, for an account whose stored preferences are `stored`. */
+  async function launchWith(preferences: unknown) {
+    launch();
+    signInAs(USER);
+    hydrate(ONYXKEYS.CONFIG);
+    onyxChanged(ONYXKEYS.PREFERENCES, preferences);
+    hydrate(KEY);
+    await jest.advanceTimersByTimeAsync(MINUTE);
+  }
+
+  it.each([
+    ['has no preferences at all', undefined],
+    ['has none yet', null],
+    ['has never answered', {}],
+    ['has said no', {usage_data_enabled: false}],
+  ])('counts from that moment when the account %s', async (_, preferences) => {
+    await launchWith(preferences);
+    logNumbered(1);
+    ProductEvents.handleNavigation(navigation(SCREENS.HOME));
+    moveApp('background');
+    moveApp('active');
+    await jest.advanceTimersByTimeAsync(MINUTE);
+
+    setPreferences(true);
+    await jest.advanceTimersByTimeAsync(MINUTE);
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(mockOnyxSet).not.toHaveBeenCalled();
+
+    logNumbered(2);
+    await jest.advanceTimersByTimeAsync(10 * SECOND);
+    expect(sentEvents().map(({name}) => name)).toEqual(['logging_first_drink']);
+    expect(sentNumbers()).toEqual([2]);
+  });
+
+  // The switch is the first thing to write its preferences, so until then
+  // nothing says that the last account's answer isn't this one's.
+  it('counts from that moment for an account that signs in without any', async () => {
+    await launchAndClear();
+    signInAs(null);
+    signInAs(OTHER_USER);
+    logNumbered(1);
+    setPreferences(true);
+    logNumbered(2);
+    await jest.advanceTimersByTimeAsync(10 * SECOND);
+
+    expect(sentNumbers()).toEqual([2]);
+  });
+
+  // Its length would say how long somebody logged before they agreed.
+  it.each([
+    ['without an answer', undefined],
+    ['after a no', {usage_data_enabled: false}],
+  ])('leaves out a session opened %s', async (_, preferences) => {
+    await launchWith(preferences);
+    LoggingFlow.opened('session', 'live');
+    await jest.advanceTimersByTimeAsync(MINUTE);
+    setPreferences(true);
+    LoggingFlow.drinkAdded(session);
+    LoggingFlow.finished('session', 'saved');
+    await jest.advanceTimersByTimeAsync(MINUTE);
+
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('leaves out a session opened before the app knew there was no yes', async () => {
+    launch();
+    signInAs(USER);
+    hydrate(ONYXKEYS.CONFIG);
+    LoggingFlow.opened('session', 'live');
+    onyxChanged(ONYXKEYS.PREFERENCES, undefined);
+    setPreferences(true);
+    LoggingFlow.drinkAdded(session);
+    LoggingFlow.finished('session', 'saved');
+    await jest.advanceTimersByTimeAsync(MINUTE);
+
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it('leaves out a session opened under a yes that was taken back', async () => {
+    await launchAndClear();
+    LoggingFlow.opened('session', 'live');
+    await jest.advanceTimersByTimeAsync(10 * SECOND);
+    mockFetch.mockClear();
+    setPreferences(false);
+    await jest.advanceTimersByTimeAsync(MINUTE);
+    setPreferences(true);
+    LoggingFlow.drinkAdded(session);
+    LoggingFlow.finished('session', 'saved');
+    await jest.advanceTimersByTimeAsync(MINUTE);
+
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 });
 
@@ -851,6 +965,125 @@ describe('throwing away what waits', () => {
   });
 });
 
+describe('an answer to a request that was given up', () => {
+  /** A server that answers each request when the test says so. */
+  function holdAnswers(): Array<(status: number) => void> {
+    const answers: Array<(status: number) => void> = [];
+    mockFetch.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          answers.push(status =>
+            resolve({ok: status >= 200 && status < 300, status}),
+          );
+        }),
+    );
+    return answers;
+  }
+
+  // The first request is still open when what it carried is thrown away, and a
+  // second one starts for what came after. The first one's answer must not make
+  // the second look finished, or its events would leave twice.
+  it.each([
+    [200, 'the next account', () => signInAs(OTHER_USER)],
+    [500, 'the next account', () => signInAs(OTHER_USER)],
+    [200, 'a new yes', () => setPreferences(false)],
+    [500, 'a new yes', () => setPreferences(false)],
+  ])('(%i) leaves the request of %s alone', async (status, _, interrupt) => {
+    await launchAndClear();
+    const answers = holdAnswers();
+    logNumbered(1);
+    await jest.advanceTimersByTimeAsync(10 * SECOND);
+
+    interrupt();
+    setPreferences(true);
+    logNumbered(2);
+    await jest.advanceTimersByTimeAsync(10 * SECOND);
+    expect(sentNumbers()).toEqual([1, 2]);
+    mockOnyxSet.mockClear();
+
+    answers[0](status);
+    await settle();
+    expect(mockOnyxSet).not.toHaveBeenCalled();
+    for (let i = 0; i < 25; i++) {
+      logNumbered(100 + i);
+    }
+    await settle();
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+
+    answers[1](200);
+    await settle();
+    expect(sentNumbers().filter(number => number === 2)).toHaveLength(1);
+    expect(sentNumbers()).toHaveLength(2 + 25);
+  });
+});
+
+describe('on web', () => {
+  it('is where storing is off, and nowhere else', () => {
+    const load = (file: string) =>
+      jest.requireActual<{default: boolean}>(
+        `@libs/ProductEvents/canStoreEvents/${file}`,
+      ).default;
+    expect(load('index.ts')).toBe(false);
+    expect(load('index.native.ts')).toBe(true);
+  });
+
+  beforeEach(() => {
+    mockCanStoreEvents = false;
+  });
+
+  it('nothing is ever stored, whatever happens to the events', async () => {
+    await launchAndClear();
+    mockFetch.mockRejectedValue(new TypeError('Failed to fetch'));
+    logNumbered(1);
+    await jest.advanceTimersByTimeAsync(10 * SECOND);
+    moveApp('background');
+    await settle();
+    setPreferences(false);
+    setPreferences(true);
+    signInAs(null);
+
+    expect(mockFetch).toHaveBeenCalled();
+    expect(mockOnyxSet).not.toHaveBeenCalled();
+    expect(stored()).toBeUndefined();
+  });
+
+  it('a tab leaves alone what it finds in the storage it shares', async () => {
+    const found = {accountID: USER, events: [storedEvent(1)]};
+    mockStorage[KEY] = found;
+    launchReady();
+    logNumbered(2);
+    await jest.advanceTimersByTimeAsync(10 * SECOND);
+    moveApp('background');
+    await settle();
+
+    expect(mockOnyxListeners[KEY]).toBeUndefined();
+    expect(sentNumbers()).toEqual([undefined, 2]);
+    expect(stored()).toBe(found);
+  });
+
+  it('what waits leaves when the page is hidden, and outlives it', async () => {
+    await launchAndClear();
+    logNumbered(1);
+    moveApp('background');
+    await settle();
+
+    expect(sentNumbers()).toEqual([1]);
+    expect(mockFetch.mock.calls[0][1].keepalive).toBe(true);
+  });
+
+  it('a batch that fails is tried again from memory', async () => {
+    await launchAndClear();
+    mockFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    logNumbered(1);
+    moveApp('background');
+    await settle();
+    moveApp('active');
+    await settle();
+
+    expect(sentNumbers()).toEqual([1, 1]);
+  });
+});
+
 describe('another account', () => {
   it('never sends what the one before it did', async () => {
     await launchAndClear();
@@ -1161,10 +1394,76 @@ describe('experiment_exposed', () => {
     setPreferences(false);
     report();
     setPreferences(true);
+    await jest.advanceTimersByTimeAsync(10 * SECOND);
+    expect(exposures()).toHaveLength(0);
+
+    report();
+    await jest.advanceTimersByTimeAsync(10 * SECOND);
+    expect(exposures()).toHaveLength(1);
+  });
+
+  it('is not used up before the answers are in', async () => {
+    launch();
+    signInAs(USER);
+    report();
+    hydrate(ONYXKEYS.CONFIG);
+    report();
+    onyxChanged(ONYXKEYS.PREFERENCES, undefined);
+    report();
+    setPreferences(true);
     report();
     await jest.advanceTimersByTimeAsync(10 * SECOND);
 
     expect(exposures()).toHaveLength(1);
+  });
+
+  it('is counted again when it was thrown away before it was sent', async () => {
+    await launchAndClear();
+    report();
+    setPreferences(false);
+    setPreferences(true);
+    report();
+    await jest.advanceTimersByTimeAsync(10 * SECOND);
+
+    expect(exposures()).toHaveLength(1);
+  });
+
+  // The server may have it, whatever its answer was or would have been.
+  it.each([
+    ['taken', answer(200)],
+    ['refused', answer(500)],
+    ['never answered', () => never()],
+  ])('is not counted again once it was sent and %s', async (_, respond) => {
+    await launchAndClear();
+    mockFetch.mockImplementation(respond);
+    report();
+    await jest.advanceTimersByTimeAsync(10 * SECOND);
+    setPreferences(false);
+    setPreferences(true);
+    mockFetch.mockImplementation(answer(200));
+    report();
+    await jest.advanceTimersByTimeAsync(MINUTE);
+
+    expect(exposures()).toHaveLength(1);
+  });
+
+  it('tells the screens when events start and stop being collected', () => {
+    launch();
+    const heard: boolean[] = [];
+    const stop = EventBuffer.subscribe(() => heard.push(EventBuffer.isOn()));
+    signInAs(USER);
+    hydrate(ONYXKEYS.CONFIG);
+    onyxChanged(ONYXKEYS.PREFERENCES, undefined);
+    expect(heard).not.toContain(true);
+
+    setPreferences(true);
+    expect(heard.at(-1)).toBe(true);
+    setPreferences(false);
+    expect(heard.at(-1)).toBe(false);
+    stop();
+    heard.length = 0;
+    setPreferences(true);
+    expect(heard).toEqual([]);
   });
 });
 

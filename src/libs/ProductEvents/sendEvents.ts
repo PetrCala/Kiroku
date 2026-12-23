@@ -77,6 +77,8 @@ async function postEvents(
         })),
       }),
       signal,
+      // On web, let it finish when the page it started from is closed.
+      keepalive: true,
     },
   );
   return response.ok || !isWorthAnotherTry(response.status);

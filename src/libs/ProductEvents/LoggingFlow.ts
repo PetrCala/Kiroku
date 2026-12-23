@@ -8,8 +8,6 @@
  * `actions/DrinkingSession`, so none of them throws, waits or answers anything.
  */
 import type {NavigationState, PartialState} from '@react-navigation/native';
-import * as FeatureFlags from '@libs/FeatureFlags';
-import type {SignedInAccount} from '@libs/FeatureFlags';
 import type {DrinkingSession, DrinkingSessionId} from '@src/types/onyx';
 import type SessionEntries from '@src/types/onyx/SessionEntries';
 import * as EventBuffer from './EventBuffer';
@@ -20,8 +18,10 @@ import quietly from './quietly';
 type Flow = {
   sessionId: DrinkingSessionId;
   mode: LoggingMode;
-  accountID: SignedInAccount;
   openedAt: number;
+
+  /** When it was opened, as `EventBuffer.getPeriod` counts */
+  period: number;
 
   /** Whether the first drink is in. One removed and added again isn't a first. */
   hasDrink: boolean;
@@ -33,12 +33,16 @@ type Flow = {
 /** One of each kind at most: there is one live session, and one edit buffer. */
 const flows: Partial<Record<LoggingMode, Flow>> = {};
 
-/** The flow of a session, if one is being followed for the signed-in account. */
+/**
+ * The flow of a session, if one is being followed. Not one from before another
+ * account signed in or the setting was switched off: how long it took would tell
+ * about that time too.
+ */
 function getFlow(sessionId: DrinkingSessionId | undefined): Flow | undefined {
   const flow = [flows.live, flows.past].find(
     candidate => !!sessionId && candidate?.sessionId === sessionId,
   );
-  return flow?.accountID === FeatureFlags.getAccountID() ? flow : undefined;
+  return flow?.period === EventBuffer.getPeriod() ? flow : undefined;
 }
 
 function endFlow(flow: Flow, outcome: LoggingOutcome) {
@@ -72,8 +76,8 @@ function opened(sessionId: DrinkingSessionId, mode: LoggingMode) {
     flows[mode] = {
       sessionId,
       mode,
-      accountID: FeatureFlags.getAccountID(),
       openedAt: Date.now(),
+      period: EventBuffer.getPeriod(),
       hasDrink: false,
       isOnScreen: false,
     };
