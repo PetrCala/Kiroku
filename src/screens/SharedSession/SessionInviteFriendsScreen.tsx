@@ -7,12 +7,8 @@ import Button from '@components/Button';
 import FixedFooter from '@components/FixedFooter';
 import FlatList from '@components/FlatList';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
-import Icon from '@components/Icon';
-import * as KirokuIcons from '@components/Icon/KirokuIcons';
-import {PressableWithFeedback} from '@components/Pressable';
-import ProfileImage from '@components/ProfileImage';
 import ScreenWrapper from '@components/ScreenWrapper';
-import SelectCircle from '@components/SelectCircle';
+import FriendPickerRow from '@components/Social/FriendPickerRow';
 import NoFriendInfo from '@components/Social/NoFriendInfo';
 import SearchWindow from '@components/Social/SearchWindow';
 import UserOverviewSkeleton from '@components/Social/UserOverviewSkeleton';
@@ -26,7 +22,6 @@ import useNetwork from '@hooks/useNetwork';
 import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
 import useSharedSessionToLeave from '@hooks/useSharedSessionToLeave';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {
   calculateAllUsersPriority,
@@ -45,7 +40,6 @@ import {
   summarizeInviteOutcomes,
   toggleInviteSelection,
 } from '@libs/SessionInviteUtils';
-import type {FriendInviteRowStatus} from '@libs/SessionInviteUtils';
 import {isSharedSession, mayInviteToSession} from '@libs/SharedSessionUtils';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
 import * as SharedSession from '@userActions/SharedSession';
@@ -54,14 +48,9 @@ import {
   shareWithFriends,
 } from '@userActions/SharedSessionJoin';
 import type {JoinErrorKind} from '@userActions/SharedSessionJoin';
-import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type SCREENS from '@src/SCREENS';
-import type {
-  DrinkingSessionId,
-  Profile,
-  SessionInviteOutcome,
-} from '@src/types/onyx';
+import type {DrinkingSessionId, SessionInviteOutcome} from '@src/types/onyx';
 import type {UserArray, UserID} from '@src/types/onyx/OnyxCommon';
 
 type SessionInviteFriendsScreenProps = StackScreenProps<
@@ -82,100 +71,6 @@ const STATUS_TRANSLATION_KEYS = {
   already_invited: 'sharedSessionInvites.picker.alreadyInvited',
   unable: 'sharedSessionInvites.picker.unable',
 } as const;
-
-type FriendInviteRowProps = {
-  userID: UserID;
-  profile: Profile;
-  status: FriendInviteRowStatus;
-  isSelected: boolean;
-  /** The session has no room left for this friend (they are not picked). */
-  isAtLimit: boolean;
-  onToggle: (userID: UserID) => void;
-};
-
-/**
- * One friend in the picker: their avatar and name, as on the friend list, and
- * on the right either a circle to pick them or where they stand (in the
- * session, invited, can't be invited).
- */
-function FriendInviteRow({
-  userID,
-  profile,
-  status,
-  isSelected,
-  isAtLimit,
-  onToggle,
-}: FriendInviteRowProps) {
-  const styles = useThemeStyles();
-  const theme = useTheme();
-  const {translate} = useLocalize();
-  const isSelectable = status === 'selectable';
-  const isDisabled = !isSelectable || (isAtLimit && !isSelected);
-
-  const renderTrailing = () => {
-    if (isSelectable) {
-      return (
-        <View
-          style={
-            isAtLimit && !isSelected ? styles.opacitySemiTransparent : undefined
-          }>
-          <SelectCircle isChecked={isSelected} />
-        </View>
-      );
-    }
-    return (
-      <View style={[styles.flexRow, styles.alignItemsCenter, styles.ml2]}>
-        {status === 'invited_now' ? (
-          <Icon
-            src={KirokuIcons.Checkmark}
-            small
-            fill={theme.iconSuccessFill}
-            additionalStyles={styles.mr1}
-          />
-        ) : null}
-        <Text
-          style={styles.textLabelSupporting}
-          numberOfLines={1}
-          testID={`session-invite-friend-status-${userID}`}>
-          {translate(STATUS_TRANSLATION_KEYS[status])}
-        </Text>
-      </View>
-    );
-  };
-
-  return (
-    <PressableWithFeedback
-      // A friend who can't be picked is read with their status, which a
-      // screen reader would not reach on its own inside the row.
-      accessibilityLabel={
-        isSelectable
-          ? translate('sharedSessionInvites.picker.select', {
-              displayName: profile.display_name,
-            })
-          : `${profile.display_name}, ${translate(STATUS_TRANSLATION_KEYS[status])}`
-      }
-      accessibilityRole={CONST.ROLE.CHECKBOX}
-      accessibilityState={{checked: isSelected, disabled: isDisabled}}
-      disabled={isDisabled}
-      onPress={() => onToggle(userID)}
-      testID={`session-invite-friend-${userID}`}
-      // A friend who can't be picked is still listed in full: dimming the
-      // whole row would read as an error, and their status says why.
-      disabledStyle={styles.cursorDefault}
-      style={[styles.userOverviewContainer, styles.alignItemsCenter]}>
-      <View style={styles.userOverviewLeftContent}>
-        <ProfileImage photoUrl={profile.photo_url} style={styles.avatarLarge} />
-        <Text
-          style={[styles.headerText, styles.ml3, styles.flexShrink1]}
-          numberOfLines={1}
-          ellipsizeMode="tail">
-          {profile.display_name}
-        </Text>
-      </View>
-      {renderTrailing()}
-    </PressableWithFeedback>
-  );
-}
 
 type SessionInviteFriendsPickerProps = {
   sessionId: string;
@@ -367,14 +262,24 @@ function SessionInviteFriendsPicker({
     if (!profile) {
       return null;
     }
+    const status = getStatus(userID);
     return (
-      <FriendInviteRow
+      <FriendPickerRow
         userID={userID}
         profile={profile}
-        status={getStatus(userID)}
+        statusText={
+          status === 'selectable'
+            ? undefined
+            : translate(STATUS_TRANSLATION_KEYS[status])
+        }
+        isStatusNew={status === 'invited_now'}
         isSelected={sendable.includes(userID)}
         isAtLimit={isAtLimit}
+        selectLabel={translate('sharedSessionInvites.picker.select', {
+          displayName: profile.display_name,
+        })}
         onToggle={onToggle}
+        testIDPrefix="session-invite-friend"
       />
     );
   };

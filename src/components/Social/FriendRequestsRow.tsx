@@ -5,12 +5,11 @@ import CountBadge from '@components/CountBadge';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
-import ProfileImage from '@components/ProfileImage';
+import StackedAvatars from '@components/StackedAvatars';
 import Text from '@components/Text';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
-import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {objKeys} from '@libs/DataHandling';
@@ -34,7 +33,6 @@ const STACKED_AVATAR_OVERLAP = 8;
  */
 function FriendRequestsRow() {
   const styles = useThemeStyles();
-  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
   const {isOffline} = useNetwork();
@@ -81,25 +79,15 @@ function FriendRequestsRow() {
       onPress={() => Navigation.navigate(ROUTES.SOCIAL_FRIEND_REQUESTS)}
       testID="friends-requests-row"
       style={styles.friendRequestsRow}>
-      <View style={styles.flexRow}>
-        {stackedIDs.map((userID, index) => (
-          <View
-            key={userID}
-            style={[
-              styles.friendRequestsRowAvatar,
-              StyleUtils.getOverlappingItemStyle(
-                index,
-                stackedIDs.length,
-                STACKED_AVATAR_OVERLAP,
-              ),
-            ]}>
-            <ProfileImage
-              photoUrl={userDataList?.[userID]?.profile?.photo_url}
-              style={styles.avatarSmall}
-            />
-          </View>
-        ))}
-      </View>
+      <StackedAvatars
+        avatars={stackedIDs.map(userID => ({
+          id: userID,
+          photoUrl: userDataList?.[userID]?.profile?.photo_url,
+        }))}
+        size={variables.avatarSizeSmall}
+        overlap={STACKED_AVATAR_OVERLAP}
+        ringColor={theme.cardSoftBG}
+      />
       <Text style={[styles.headerText, styles.flexShrink1]} numberOfLines={1}>
         {translate('socialScreen.friendRequests')}
       </Text>
