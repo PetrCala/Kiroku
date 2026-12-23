@@ -131,6 +131,7 @@ function NearbyFriendsSettings() {
   const [hasFailed, setHasFailed] = useState(false);
   // The user tried to turn it on and the system wouldn't give the position.
   const [wasRefused, setWasRefused] = useState(false);
+  const [isAskingAgain, setIsAskingAgain] = useState(false);
 
   const isSwitchOn = isOn || turningOn.isMain;
   // Turning it off works offline, turning it on doesn't.
@@ -214,6 +215,17 @@ function NearbyFriendsSettings() {
     Nearby.turnOffNearbyFriend(friendID);
   };
 
+  // Only for a browser that won't say whether location is allowed.
+  const allowLocation = async (): Promise<void> => {
+    setIsAskingAgain(true);
+    const isGranted = await requestPermission('location', {
+      shouldAlertOnDenial: false,
+    });
+    await refreshAccess();
+    setWasRefused(!isGranted);
+    setIsAskingAgain(false);
+  };
+
   // Match PrivacyScreen: the system back press goes back through the app's
   // navigation stack rather than the OS default.
   useEffect(() => {
@@ -237,7 +249,12 @@ function NearbyFriendsSettings() {
       return null;
     }
     let messageKey: TranslationPaths;
-    if (access === 'none') {
+    if (access === 'unknown') {
+      // Asked, and still no position and no denial either.
+      messageKey = wasRefused
+        ? 'privacyScreen.trackLocationDuringSessions.permissionBlocked'
+        : 'nearbyFriends.settings.allowAgain';
+    } else if (access === 'none') {
       messageKey = isWeb
         ? 'nearbyFriends.settings.allowInBrowser'
         : 'nearbyFriends.settings.permissionOff';
@@ -253,6 +270,17 @@ function NearbyFriendsSettings() {
         <Text style={[styles.textMicroSupporting, styles.flex1, styles.mr3]}>
           {translate(messageKey)}
         </Text>
+        {access === 'unknown' ? (
+          <Button
+            small
+            text={translate('nearbyFriends.settings.allowLocation')}
+            onPress={() => {
+              allowLocation();
+            }}
+            isLoading={isAskingAgain}
+            testID="nearby-settings-allow-location"
+          />
+        ) : null}
         {isWeb ? null : (
           <Button
             small

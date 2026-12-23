@@ -17,6 +17,10 @@ import getNearbyCell from '@libs/Nearby/getNearbyCell';
 import * as MatchesStore from '@libs/Nearby/matchesStore';
 import {getIsLocationRough} from '@libs/Nearby/roughLocation';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
+import {
+  noteLocationError,
+  noteLocationRead,
+} from '@libs/Permissions/browserLocationGrant';
 import getLocationAccess from '@libs/Permissions/getLocationAccess';
 import * as DrinkingSession from '@userActions/DrinkingSession';
 import * as Nearby from '@userActions/Nearby';
@@ -321,6 +325,76 @@ describe('sending squares', () => {
     expect(countOf(CLEAR_NEARBY)).toBe(2);
   });
 
+  it('neither sends nor deletes while the browser will not say', async () => {
+    MatchesStore.setMatches({kuba: MATCH});
+    mockedAccess.mockResolvedValue('unknown');
+    stop = Nearby.startSendingPings('session-1');
+    await advance(10 * MINUTE);
+    expect(mockedRequest).not.toHaveBeenCalled();
+    expect(Object.keys(MatchesStore.getMatches())).toEqual(['kuba']);
+    // Reading it would put up a prompt that nobody asked for.
+    expect(mockedCell).not.toHaveBeenCalled();
+  });
+
+  it('does not take that for a permission that came back', async () => {
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    mockedAccess.mockResolvedValue('none');
+    await advance(5 * MINUTE);
+    expect(countOf(CLEAR_NEARBY)).toBe(1);
+    mockedAccess.mockResolvedValue('unknown');
+    await advance(5 * MINUTE);
+    mockedAccess.mockResolvedValue('none');
+    await advance(5 * MINUTE);
+    expect(countOf(CLEAR_NEARBY)).toBe(1);
+  });
+
+  it('starts as soon as the browser gives the position to anything', async () => {
+    mockedAccess.mockResolvedValue('unknown');
+    // As in a browser, where each square reads the position too.
+    mockedCell.mockImplementation(() => {
+      noteLocationRead();
+      return Promise.resolve({status: 'ok', cell: CELL});
+    });
+    stop = Nearby.startSendingPings('session-1');
+    await advance(MINUTE);
+    expect(countOf(SEND_NEARBY_PING)).toBe(0);
+    mockedAccess.mockResolvedValue('precise');
+    noteLocationRead();
+    await advance(0);
+    expect(countOf(SEND_NEARBY_PING)).toBe(1);
+    // Later answers change nothing about when the next one goes out.
+    noteLocationRead();
+    await advance(5 * MINUTE - 1);
+    expect(countOf(SEND_NEARBY_PING)).toBe(1);
+    await advance(1);
+    expect(countOf(SEND_NEARBY_PING)).toBe(2);
+  });
+
+  it('clears once the browser says no after all', async () => {
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    mockedAccess.mockResolvedValue('unknown');
+    await advance(5 * MINUTE);
+    expect(countOf(CLEAR_NEARBY)).toBe(0);
+    mockedAccess.mockResolvedValue('none');
+    noteLocationError({code: 1});
+    await advance(0);
+    expect(countOf(CLEAR_NEARBY)).toBe(1);
+    expect(mockedCell).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops waiting for the browser when the session ends', async () => {
+    mockedAccess.mockResolvedValue('unknown');
+    const end = Nearby.startSendingPings('session-1');
+    await advance(0);
+    end();
+    mockedAccess.mockResolvedValue('precise');
+    noteLocationRead();
+    await advance(10 * MINUTE);
+    expect(mockedRequest).not.toHaveBeenCalled();
+  });
+
   it('waits for the session itself to reach the server', async () => {
     mockedPendingWrite.mockReturnValueOnce(true).mockReturnValueOnce(false);
     stop = Nearby.startSendingPings('session-1');
@@ -497,7 +571,7 @@ describe('turning on and off', () => {
 });
 
 describe('answering a match', () => {
-  it('keeps the card of a friend who sent an invite away for good', async () => {
+  it('keeps a card away for good once an invite takes its place', async () => {
     MatchesStore.setMatches({kuba: MATCH, eva: MATCH});
     // An answer that was on its way still lists it.
     mockedRequest.mockResolvedValue({

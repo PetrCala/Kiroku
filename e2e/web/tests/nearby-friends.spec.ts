@@ -166,4 +166,35 @@ test.describe('nearby friends', () => {
     await expect(nearby.mainSwitch()).not.toBeChecked();
     expect(server.nearbyRequests).toEqual([]);
   });
+
+  test('waits when the browser forgets the location, and starts again with one tap', async ({
+    authedPage,
+  }) => {
+    const nearby = new NearbyPage(authedPage);
+    const server = await serveNearby(authedPage, {friends: FRIENDS});
+    const context = authedPage.context();
+    await context.grantPermissions(['geolocation']);
+    await context.setGeolocation(PRAGUE);
+    const sent = (path: string) =>
+      server.nearbyRequests.filter(request => request.path === path);
+
+    await nearby.openSettings();
+    await nearby.mainSwitch().click();
+    await nearby.friendSwitch('Kuba').click();
+    await expect.poll(() => sent('/v1/nearby/ping').length).toBe(1);
+
+    // After a reload the browser would ask again, as Safari always says.
+    await context.clearPermissions();
+    await nearby.openSettings();
+    await expect(nearby.allowLocation()).toBeVisible();
+    await expect(nearby.mainSwitch()).toBeChecked();
+    expect(sent('/v1/nearby/ping')).toHaveLength(1);
+    expect(sent('/v1/nearby/clear')).toEqual([]);
+
+    await context.grantPermissions(['geolocation']);
+    await nearby.allowLocation().click();
+    await expect(nearby.allowLocation()).toHaveCount(0);
+    await expect.poll(() => sent('/v1/nearby/ping').length).toBe(2);
+    expect(sent('/v1/nearby/clear')).toEqual([]);
+  });
 });

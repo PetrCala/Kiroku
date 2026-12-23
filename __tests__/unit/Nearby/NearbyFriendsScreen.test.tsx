@@ -220,6 +220,72 @@ describe('the switch', () => {
   });
 });
 
+describe('in a browser that will not say whether location is allowed', () => {
+  const line = () => screen.queryByTestId('nearby-settings-location');
+  const allow = () => screen.getByTestId('nearby-settings-allow-location');
+
+  beforeEach(() => {
+    mockPlatform = 'Web';
+    mockAccess = 'unknown';
+    mockStanding.isOn = true;
+  });
+
+  it('has a button that asks again, and is done after a yes', async () => {
+    mockRequestPermission.mockImplementation(() => {
+      mockAccess = 'precise';
+      return Promise.resolve(true);
+    });
+    render(<NearbyFriendsScreen />);
+    expect(screen.getByText('nearbyFriends.settings.allowAgain')).toBeTruthy();
+    expect(
+      screen.queryByText('nearbyFriends.settings.openSettings'),
+    ).toBeNull();
+    // Nobody is asked before the button is pressed.
+    expect(mockRequestPermission).not.toHaveBeenCalled();
+    await press(allow());
+    expect(mockRequestPermission).toHaveBeenCalledWith('location', {
+      shouldAlertOnDenial: false,
+    });
+    // The real hook hears of the answer and renders again by itself.
+    screen.rerender(<NearbyFriendsScreen />);
+    expect(line()).toBeNull();
+    expect(mainSwitch()).toHaveTextContent('on');
+    expect(mockTurnOn).not.toHaveBeenCalled();
+  });
+
+  it('says where to allow it after a no', async () => {
+    mockRequestPermission.mockImplementation(() => {
+      mockAccess = 'none';
+      return Promise.resolve(false);
+    });
+    render(<NearbyFriendsScreen />);
+    await press(allow());
+    expect(
+      screen.getByText('nearbyFriends.settings.allowInBrowser'),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('nearby-settings-allow-location')).toBeNull();
+  });
+
+  it('says when no position came, and can ask once more', async () => {
+    mockRequestPermission.mockResolvedValue(false);
+    render(<NearbyFriendsScreen />);
+    await press(allow());
+    expect(
+      screen.getByText(
+        'privacyScreen.trackLocationDuringSessions.permissionBlocked',
+      ),
+    ).toBeTruthy();
+    await press(allow());
+    expect(mockRequestPermission).toHaveBeenCalledTimes(2);
+  });
+
+  it('says nothing about it while the switch is off', () => {
+    mockStanding.isOn = false;
+    render(<NearbyFriendsScreen />);
+    expect(line()).toBeNull();
+  });
+});
+
 describe('the friends', () => {
   it('are off and out of reach until it is on here', async () => {
     mockStanding.pickedFriendIDs = ['kuba'];
