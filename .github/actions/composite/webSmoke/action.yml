@@ -48,8 +48,6 @@ runs:
 
     - name: Setup Bun
       uses: ./.github/actions/composite/setupBun
-      with:
-        cache: 'false'
 
     - name: Get Playwright version
       id: playwright-version
