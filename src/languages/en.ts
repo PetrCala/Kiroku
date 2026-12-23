@@ -46,6 +46,27 @@ import type {
   SessionDescriptionParams,
   SessionNameParams,
   StatsDrillDownTitleParams,
+  StatsAlcoholFreeParams,
+  StatsAmountParams,
+  StatsBusiestHoursParams,
+  StatsCountParams,
+  StatsDateParams,
+  StatsDrinkRowParams,
+  StatsDrinkShareParams,
+  StatsHourParams,
+  StatsLimitRangeParams,
+  StatsLiveSessionsParams,
+  StatsMonthParams,
+  StatsNameParams,
+  StatsPlainCountParams,
+  StatsRangeParams,
+  StatsSessionsOnDaysParams,
+  StatsUnitsChangeParams,
+  StatsUnitsSameParams,
+  StatsWeekdayShareParams,
+  StatsWhenParams,
+  StatsYearParams,
+  StatsTextParams,
   StatsThresholdParams,
   SupporterCancelledStatusParams,
   SupporterPriceParams,
@@ -1425,6 +1446,222 @@ export default {
   },
   // What stands beside a session's number on its feed card, its page and in the
   // photo viewer.
+  periodStatistics: {
+    kinds: {
+      label: 'Time range',
+      week: 'Week',
+      month: 'Month',
+      halfYear: '6 months',
+      year: 'Year',
+      all: 'All',
+    },
+    // Patterns for date-fns, in the order this language writes a date.
+    dateFormats: {
+      dayOfMonth: 'd',
+      dayInRange: 'd MMM',
+      lastDayInRange: 'd MMM',
+      weekdayAndDay: 'EEE d MMM',
+      dayAndMonth: 'd MMMM',
+      monthInRange: 'MMM',
+      weekdayInitial: 'EEEEE',
+    },
+    range: ({from, to}: StatsRangeParams) => `${from} to ${to}`,
+    since: ({date}: StatsDateParams) => `Since ${date}`,
+    // What a chart reads as while none of its bars is picked.
+    nothingSelected: 'Nothing selected',
+    comparison: {
+      versus: ({name}: StatsNameParams) => `vs ${name}`,
+      switchTo: ({name}: StatsNameParams) => `Compare with ${name}`,
+    },
+    showAllPeriods: ({name}: StatsNameParams) => `${name}, show all`,
+    // When something was, as a part of a sentence.
+    when: {
+      inMonth: ({month, year}: StatsMonthParams) =>
+        year ? `in ${month} ${year}` : `in ${month}`,
+      inYear: ({year}: StatsYearParams) => `in ${year}`,
+      thisWeek: 'this week',
+      thatWeek: 'that week',
+      theseSixMonths: 'in these 6 months',
+      fromMonthToMonth: ({from, to}: StatsRangeParams) =>
+        `from ${from} to ${to}`,
+      weekBefore: 'the week before',
+      weekYearBefore: 'in the same week a year earlier',
+      sixMonthsBefore: 'in the 6 months before',
+      sixMonthsYearBefore: 'in the same 6 months a year earlier',
+      // The same, for as many days of it as have passed of the running period.
+      atThisPoint: {
+        inMonth: ({month, year}: StatsMonthParams) =>
+          year
+            ? `at this point in ${month} ${year}`
+            : `at this point in ${month}`,
+        inYear: ({year}: StatsYearParams) => `at this point in ${year}`,
+        weekBefore: 'at this point the week before',
+        sixMonthsBefore: 'at this point in the 6 months before',
+        yearBefore: 'at this point a year earlier',
+      },
+    },
+    units: ({count, text}: StatsCountParams) =>
+      `${text} ${count === 1 ? 'unit' : 'units'}`,
+    unitsLabel: ({count}: StatsPlainCountParams) =>
+      count === 1 ? 'unit' : 'units',
+    drinks: ({count, text}: StatsCountParams) =>
+      `${text} ${count === 1 ? 'drink' : 'drinks'}`,
+    days: ({count, text}: StatsCountParams) =>
+      `${text} ${count === 1 ? 'day' : 'days'}`,
+    sessions: ({count, text}: StatsCountParams) =>
+      `${text} ${count === 1 ? 'session' : 'sessions'}`,
+    daysWithDrinks: ({count, text}: StatsCountParams) =>
+      `${text} ${count === 1 ? 'day' : 'days'} with drinks`,
+    change: {
+      more: ({amount}: StatsAmountParams) => `${amount} more`,
+      fewer: ({amount}: StatsAmountParams) => `${amount} fewer`,
+      same: 'about the same',
+      none: 'the same',
+    },
+    unitsCard: {
+      title: 'Total',
+      more: ({amount, when, before}: StatsUnitsChangeParams) =>
+        `${amount} more than ${when} (${before})`,
+      fewer: ({amount, when, before}: StatsUnitsChangeParams) =>
+        `${amount} fewer than ${when} (${before})`,
+      same: ({when, before}: StatsUnitsSameParams) =>
+        `About the same as ${when} (${before})`,
+      sessionsOnDays: ({sessions, days}: StatsSessionsOnDaysParams) =>
+        `${sessions} on ${days}`,
+      startedLogging: ({date}: StatsDateParams) =>
+        `You started logging on ${date}.`,
+      average: {
+        week: ({amount}: StatsAmountParams) => `Average ${amount} a week`,
+        month: ({amount}: StatsAmountParams) => `Average ${amount} a month`,
+        quarter: ({amount}: StatsAmountParams) => `Average ${amount} a quarter`,
+        year: ({amount}: StatsAmountParams) => `Average ${amount} a year`,
+      },
+    },
+    addsUp: {
+      title: 'How it adds up',
+      daysWithDrinks: ({count}: StatsPlainCountParams) =>
+        count === 1 ? 'day with drinks' : 'days with drinks',
+      unitsADay: ({count}: StatsPlainCountParams) =>
+        count === 1 ? 'unit a day' : 'units a day',
+      times: 'times',
+      moreDays: ({when}: StatsWhenParams) =>
+        `More units than ${when}, mostly because you drank on more days.`,
+      fewerDays: ({when}: StatsWhenParams) =>
+        `Fewer units than ${when}, mostly because you drank on fewer days.`,
+      moreEachTime: ({when}: StatsWhenParams) =>
+        `More units than ${when}, mostly because you drank more each time.`,
+      fewerEachTime: ({when}: StatsWhenParams) =>
+        `Fewer units than ${when}, mostly because you drank less each time.`,
+      moreOfBoth: ({when}: StatsWhenParams) =>
+        `More units than ${when}: you drank on more days, and more each time.`,
+      fewerOfBoth: ({when}: StatsWhenParams) =>
+        `Fewer units than ${when}: you drank on fewer days, and less each time.`,
+      moreDaysLessEachTime: 'You drank on more days, but less each time.',
+      fewerDaysMoreEachTime: 'You drank on fewer days, but more each time.',
+      same: ({when}: StatsWhenParams) => `About as many units as ${when}.`,
+    },
+    running: {
+      title: 'Running total',
+      until: ({date}: StatsDateParams) => `By ${date}`,
+      wholePeriod: 'In the whole period',
+    },
+    daysCard: {
+      title: 'Your days',
+      alcoholFree: ({count, text, total, totalText}: StatsAlcoholFreeParams) =>
+        `${text} of ${totalText} ${total === 1 ? 'day' : 'days'} ${count === 1 || total === 1 ? 'was' : 'were'} alcohol-free`,
+      biggest: 'Biggest day',
+      longestRun: 'Longest alcohol-free run',
+      footnote: 'Days with nothing logged count as alcohol-free.',
+    },
+    // What a colour stands for. The limits are the person's own.
+    steps: {
+      alcoholFree: 'Alcohol-free',
+      upTo: ({text, count}: StatsCountParams) =>
+        `Up to ${text} ${count === 1 ? 'unit' : 'units'}`,
+      between: ({from, to}: StatsLimitRangeParams) => `${from} to ${to} units`,
+      over: ({text, count}: StatsCountParams) =>
+        `Over ${text} ${count === 1 ? 'unit' : 'units'}`,
+    },
+    // Units by what kind of day they're from, in columns under one caption that
+    // each name finishes: "Units from days with", "up to 5", "a blackout".
+    split: {
+      caption: 'Units from days with',
+      upTo: ({text}: StatsTextParams) => `up to ${text}`,
+      between: ({from, to}: StatsRangeParams) => `${from} to ${to}`,
+      over: ({text}: StatsTextParams) => `over ${text}`,
+      blackout: 'a blackout',
+    },
+    weekdays: {
+      title: 'Days of the week',
+      one: ({names, share}: StatsWeekdayShareParams) =>
+        `${names.join(' and ')} makes up ${share} of your units.`,
+      two: ({names, share}: StatsWeekdayShareParams) =>
+        `${names.join(' and ')} make up ${share} of your units.`,
+      even: 'No day of the week stands out.',
+      footnote: 'Average units a day, alcohol-free days included.',
+      onAverage: 'on average',
+    },
+    drinksCard: {
+      title: 'What you drink',
+      share: ({name, share}: StatsDrinkShareParams) =>
+        `${name} makes up ${share} of your units.`,
+      open: ({name, drinks, units}: StatsDrinkRowParams) =>
+        `${name}, ${drinks}, ${units}`,
+    },
+    hours: {
+      title: 'Time of day',
+      busiest: ({from, to, share}: StatsBusiestHoursParams) =>
+        `${share} of the units you logged live fall between ${from} and ${to}.`,
+      footnote: ({sessions}: StatsLiveSessionsParams) =>
+        `From ${sessions}, the first twelve hours of each.`,
+      // Over a list of whole sessions, which hold more than the hour does.
+      inThisHour: ({units, sessions}: StatsHourParams) =>
+        `${units} in this hour, from ${sessions}`,
+    },
+    toCome: {
+      weekdays:
+        'Days of the week show up after two weeks with at least three days with drinks.',
+      hours: 'Time of day shows up after five live sessions.',
+    },
+    nothingLogged: ({when}: StatsWhenParams) => `Nothing logged ${when}.`,
+    neverLogged: {
+      message:
+        'Once you log a session, this is where you see how much you drank, when, and how it compares with before.',
+      button: 'Start a session',
+    },
+    history: {
+      offline: {
+        since: ({date}: StatsDateParams) =>
+          `Showing sessions since ${date}. Connect to load older ones.`,
+        missing:
+          "Sessions from this time aren't on this device yet. Connect to load them.",
+        unavailable:
+          "Your sessions aren't on this device yet. Connect to load them.",
+      },
+      // Online, but the read failed. It's made again when the screen opens.
+      failed: {
+        since: ({date}: StatsDateParams) =>
+          `Showing sessions since ${date}. Older ones couldn't be loaded. Reopen Statistics to try again.`,
+        missing:
+          "Couldn't load your sessions from this time. Reopen Statistics to try again.",
+        unavailable:
+          "Couldn't load your sessions. Reopen Statistics to try again.",
+      },
+      loading: 'Loading older sessions',
+    },
+    // On the web, when the download of the screen itself fails.
+    notLoaded: {
+      offline: "This screen isn't on this device yet. Connect to load it.",
+      failed: "Couldn't load this screen.",
+      tryAgain: 'Try again',
+    },
+    periodList: {
+      week: 'All weeks',
+      month: 'All months',
+      halfYear: 'All 6-month periods',
+      year: 'All years',
+    },
+  },
   sessionNumbers: {
     // Units can be fractional ("0.5 units"), so only exactly 1 is singular.
     units: ({unitCount}: UnitCountParams) =>

@@ -255,16 +255,17 @@ function makeRequestWithSideEffects<
  * @param [onyxData.successData] - Onyx instructions that will be passed to Onyx.update() when the response has jsonCode === 200.
  * @param [onyxData.failureData] - Onyx instructions that will be passed to Onyx.update() when the response has jsonCode !== 200.
  * @param [onyxData.finallyData] - Onyx instructions that will be passed to Onyx.update() when the response has jsonCode === 200 or jsonCode !== 200.
+ * @returns settles once the answer is handled, and never rejects. It says when the read is over; the data goes to Onyx.
  */
 function read<TCommand extends ReadCommand>(
   command: TCommand,
   apiCommandParameters: ApiRequestCommandParameters[TCommand],
   onyxData: OnyxData = {},
-) {
+): Promise<void | Response> {
   // Ensure all write requests on the sequential queue have finished responding before running read requests.
   // Responses from read requests can overwrite the optimistic data inserted by
   // write requests that use the same Onyx keys and haven't responded yet.
-  SequentialQueue.waitForIdle()
+  const handled = SequentialQueue.waitForIdle()
     .then(() =>
       makeRequestWithSideEffects(
         command,
@@ -283,6 +284,7 @@ function read<TCommand extends ReadCommand>(
         error: error instanceof Error ? error.message : String(error),
       });
     });
+  return handled;
 }
 
 export {write, makeRequestWithSideEffects, read};

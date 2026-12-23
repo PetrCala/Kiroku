@@ -85,6 +85,15 @@ const DATE_SELECTOR_WEEKS_HEIGHT = 6 * DATE_SELECTOR_DAY_HEIGHT;
 const DATE_SELECTOR_MONTH_HEIGHT = 48;
 const DATE_SELECTOR_YEAR_LABEL_HEIGHT = 34;
 
+/** What a comparison of one line lacks to be as high as a target. */
+const STATS_SWITCH_ROOM = variables.touchTargetSize - variables.lineHeightLarge;
+
+/** Between a comparison that can be switched and the first card. */
+const STATS_SWITCH_GAP = 10;
+
+/** How far the target under a comparison goes on below that. */
+const STATS_SWITCH_REACH = STATS_SWITCH_ROOM - STATS_SWITCH_GAP;
+
 // to prevent vertical text offset in Safari for badges, new lineHeight values have been added
 const lineHeightBadge: Pick<ViewStyle, 'lineHeight'> = Browser.isSafari()
   ? {lineHeight: variables.lineHeightXSmall}
@@ -1427,6 +1436,298 @@ const staticStyles = (theme: ThemeColors) =>
       textAlign: 'center',
     },
 
+    // Statistics (docs/statistics.md). One card for everything below the time
+    // control: the feed card's surface and corners, with a tighter inset.
+    statsCard: {
+      backgroundColor: theme.cardBG,
+      borderRadius: 12,
+      marginHorizontal: 12,
+      marginBottom: 10,
+      padding: 14,
+    },
+
+    statsCardTitle: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      color: theme.text,
+      fontSize: variables.fontSizeNormal,
+      lineHeight: variables.fontSizeNormalHeight,
+    },
+
+    // The period's units, the one large figure on the screen.
+    statsHeroNumber: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      color: theme.text,
+      fontSize: variables.sessionSummaryUnitsFontSize,
+      lineHeight: variables.sessionSummaryUnitsLineHeight,
+    },
+
+    statsHeroUnit: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE,
+      color: theme.textSupporting,
+      fontSize: variables.fontSizeLarge,
+      lineHeight: variables.fontSizeNormalHeight,
+    },
+
+    // A figure inside a card, as in the monthly card on Home.
+    statsFigure: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      color: theme.text,
+      fontSize: variables.statsFigureFontSize,
+      lineHeight: variables.statsFigureLineHeight,
+    },
+
+    // The sign between two of them.
+    statsTimes: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE,
+      color: theme.textSupporting,
+      fontSize: variables.fontSizeLarge,
+      lineHeight: variables.statsFigureLineHeight,
+    },
+
+    statsText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE,
+      color: theme.text,
+      fontSize: variables.fontSizeNormal,
+      lineHeight: variables.fontSizeNormalHeight,
+    },
+
+    statsNote: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE,
+      color: theme.textSupporting,
+      fontSize: variables.fontSizeLabel,
+      lineHeight: variables.lineHeightLarge,
+    },
+
+    statsAxisText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE,
+      color: theme.textSupporting,
+      fontSize: variables.fontSizeSmall,
+      lineHeight: variables.statsAxisLineHeight,
+    },
+
+    statsAxisTextStrong: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      color: theme.text,
+    },
+
+    // What a selected bar says, in the place of the card's headline.
+    statsReading: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+    },
+
+    // Room for two lines however many there are, so what's below never moves.
+    statsTwoLines: {
+      minHeight: 2 * variables.fontSizeNormalHeight,
+    },
+
+    // As high as what a selected bar brings: a link and, beside it, two lines.
+    statsPatternHeadline: {
+      minHeight: Math.max(
+        variables.touchTargetSize,
+        variables.fontSizeNormalHeight + variables.lineHeightLarge,
+      ),
+    },
+
+    statsLegend: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      columnGap: 16,
+    },
+
+    // The days of a period in one bar, a part for each colour.
+    statsDaysBar: {
+      flexDirection: 'row',
+      gap: 2,
+      height: 10,
+      marginVertical: 8,
+    },
+
+    statsDaysBarStart: {
+      borderTopLeftRadius: 4,
+      borderBottomLeftRadius: 4,
+    },
+
+    statsDaysBarEnd: {
+      borderTopRightRadius: 4,
+      borderBottomRightRadius: 4,
+    },
+
+    statsRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: variables.touchTargetSize,
+      gap: 10,
+    },
+
+    // As wide as the largest icon, so the names line up.
+    statsDrinkIcon: {
+      width: 24,
+      alignItems: 'center',
+    },
+
+    // A drink's name and figures. With large text the figures go under the
+    // name, whole.
+    statsDrinkFigures: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'baseline',
+      justifyContent: 'space-between',
+      columnGap: 8,
+    },
+
+    statsSheet: {
+      minHeight: 240,
+      maxHeight: 560,
+    },
+
+    // Its cross stands as far from the edge as the sheet's text.
+    statsSheetClose: {
+      width: variables.touchTargetSize,
+      height: variables.touchTargetSize,
+      marginRight: -4,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    // A line under the last card, in line with the text inside them.
+    statsAfterword: {
+      marginHorizontal: 26,
+      paddingVertical: 4,
+    },
+
+    // The time control. Its rows run edge to edge and scroll under nothing.
+    statsPeriodTabs: {
+      flexDirection: 'row',
+      marginHorizontal: 12,
+      paddingHorizontal: 3,
+      borderRadius: 12,
+      backgroundColor: theme.cardBG,
+    },
+
+    // As high as the control, so the whole of it can be pressed.
+    statsPeriodTab: {
+      minHeight: variables.touchTargetSize,
+      paddingVertical: 3,
+    },
+
+    statsPeriodTabPill: {
+      flexGrow: 1,
+      paddingHorizontal: 4,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 9,
+    },
+
+    statsPeriodTabText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      color: theme.textSupporting,
+      fontSize: variables.fontSizeLabel,
+      lineHeight: variables.lineHeightLarge,
+    },
+
+    statsPeriodBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: 58,
+      paddingHorizontal: 16,
+    },
+
+    // What covers the cards that scroll under the bar.
+    statsPeriodBarFill: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      backgroundColor: theme.appBG,
+    },
+
+    // The period's name, over the comparison when that is only a text.
+    // The padding only shows around a name that takes two lines.
+    statsPeriodName: {
+      justifyContent: 'center',
+      minHeight: variables.touchTargetSize,
+      paddingVertical: 5,
+    },
+
+    // A comparison to switch is a target of its own. The two texts keep to each
+    // other, and the lower target reaches over the empty top of the first card.
+    // The bar is that much higher than it looks, because on Android a touch
+    // outside its parent isn't felt.
+    statsPeriodNameAboveSwitch: {
+      justifyContent: 'flex-end',
+      paddingTop: 10,
+      paddingBottom: 0,
+    },
+    // Room below the text and not a height, as the text can take two lines.
+    statsPeriodSwitch: {
+      paddingBottom: STATS_SWITCH_ROOM,
+    },
+    statsPeriodBarFillWithSwitch: {
+      bottom: STATS_SWITCH_REACH,
+    },
+    statsCardsUnderSwitch: {
+      marginTop: -STATS_SWITCH_REACH,
+    },
+
+    // The place of the two, as high as they look, with blocks for the texts.
+    statsPeriodBarHeldWithSwitch: {
+      alignItems: 'flex-end',
+      minHeight:
+        variables.touchTargetSize +
+        variables.lineHeightLarge +
+        STATS_SWITCH_GAP,
+      paddingBottom: STATS_SWITCH_GAP + 3,
+    },
+
+    // The two arrows, whose circles stand in line with the cards' edge.
+    statsPeriodArrows: {
+      flexDirection: 'row',
+      marginRight: -6,
+    },
+
+    // A period in the list of all of them. Its height is known before it's
+    // drawn, so the list can open in the middle.
+    statsPeriodRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      height: variables.statsPeriodRowHeight,
+      gap: 8,
+      marginHorizontal: 8,
+      paddingHorizontal: 8,
+      paddingVertical: 6,
+      borderRadius: 10,
+    },
+
+    // Around the pill below, which is drawn smaller than a finger needs.
+    statsLinkTarget: {
+      justifyContent: 'center',
+      minWidth: variables.touchTargetSize,
+      minHeight: variables.touchTargetSize,
+    },
+
+    // A small pill that opens the sessions behind a figure.
+    statsLink: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      minHeight: 32,
+      paddingLeft: 12,
+      paddingRight: 8,
+      borderRadius: 16,
+      backgroundColor: theme.buttonDefaultBG,
+    },
+
+    statsLinkText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      color: theme.text,
+      fontSize: variables.fontSizeLabel,
+      lineHeight: variables.lineHeightLarge,
+    },
+
     // The two tabs under the header, drawn as one segmented control.
     sessionTabs: {
       flexShrink: 0,
@@ -2402,6 +2703,14 @@ const staticStyles = (theme: ThemeColors) =>
       borderRadius: variables.periodHeaderNavButtonSize / 2,
       borderWidth: 1,
       borderColor: theme.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    // The place around one that a finger can press, where there is room for it.
+    periodHeaderNavTarget: {
+      width: variables.touchTargetSize,
+      height: variables.touchTargetSize,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -4204,6 +4513,52 @@ const dynamicStyles = (theme: ThemeColors) =>
         borderRadius: variables.borderRadiusSmall,
         width: variables.sessionDrinksInputWindowSize,
         height: variables.sessionDrinksInputWindowSize,
+      }) satisfies ViewStyle,
+
+    // A label's place around a plot, which is only known once it's drawn.
+    statsAxisLabel: (left: number, top: number, width?: number) =>
+      ({
+        position: 'absolute',
+        left,
+        top,
+        width,
+      }) satisfies ViewStyle,
+
+    statsSwatch: (fill: string, edge: string) =>
+      ({
+        width: 10,
+        height: 10,
+        borderRadius: 3,
+        borderWidth: 1,
+        backgroundColor: fill,
+        borderColor: edge,
+      }) satisfies ViewStyle,
+
+    statsDaysBarPart: (count: number, fill: string, edge: string) =>
+      ({
+        flexGrow: count,
+        flexBasis: 0,
+        minWidth: 4,
+        borderWidth: 1,
+        backgroundColor: fill,
+        borderColor: edge,
+      }) satisfies ViewStyle,
+
+    // Its length against the longest one, 0 to 1.
+    statsDrinkBar: (part: number) =>
+      ({
+        width: `${part * 100}%`,
+        minWidth: 6,
+        height: 6,
+        marginTop: 4,
+        borderRadius: 3,
+        backgroundColor: theme.chartInk,
+      }) satisfies ViewStyle,
+
+    // The rows of a sheet, which end above the home indicator but scroll under it.
+    statsSheetList: (safeAreaPadding: number) =>
+      ({
+        paddingBottom: safeAreaPadding + 12,
       }) satisfies ViewStyle,
 
     singleLineTextInput: (height: number | undefined, lineHeight?: number) =>
