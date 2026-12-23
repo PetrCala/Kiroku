@@ -90,10 +90,13 @@ const GROUP_NOUN = {
 };
 
 /**
- * The numbers up to 31 that take "ze", because of how they start when they're
- * read out ("6 ze 7 dnů").
+ * Whether "z" and "s" in front of a number turn into "ze" and "se", because of
+ * how it starts when it's read out ("6 ze 7 dnů", "se 3 lidmi"). Right up to 39,
+ * which is as far as the days of a month and the other people in a group go.
  */
-const DAY_COUNTS_WITH_ZE = new Set([2, 3, 4, 6, 7, 13, 14, 16, 17, 30, 31]);
+function takesVowelBefore(count: number): boolean {
+  return count >= 30 || [2, 3, 4, 6, 7, 13, 14, 16, 17].includes(count);
+}
 
 export default {
   common: {
@@ -1588,9 +1591,10 @@ export default {
         `Zve vás do relace ${sessionName}`,
       sessionAutoClosed: ({sessionName}: SessionNameParams) =>
         `Vaše relace ${sessionName} zůstala otevřená, tak jsme ji ukončili.`,
-      groupInvite: ({groupName}: GroupNameParams) => `Zve vás: ${groupName}`,
+      groupInvite: ({groupName}: GroupNameParams) =>
+        `Zve vás do ${GROUP_NOUN.genitive} ${groupName}`,
       groupMemberJoined: ({groupName}: GroupNameParams) =>
-        `Nový člen: ${groupName}`,
+        `Nově v ${GROUP_NOUN.locative} ${groupName}`,
       groupAdmin: ({groupName}: GroupNameParams) =>
         `${groupName}: jste teď správce.`,
       groupOwner: ({groupName}: GroupNameParams) =>
@@ -1676,7 +1680,7 @@ export default {
     },
     invites: {
       invitedYou: ({displayName}: InviteDisplayNameParams) =>
-        `${displayName} vás zve`,
+        `Zve vás ${displayName}`,
       someoneInvitedYou: 'Někdo vás zve',
       join: 'Připojit se',
       joinA11y: ({groupName}: GroupNameParams) => `Připojit se: ${groupName}`,
@@ -1712,16 +1716,16 @@ export default {
       settingsA11y: `Nastavení ${GROUP_NOUN.genitive}`,
       startSession: 'Začít relaci',
       bringIn: `Přizvat ${GROUP_NOUN.accusative}`,
-      openYours: 'Otevřít vaši relaci',
+      openYours: 'Otevřít svou relaci',
       invite: 'Pozvat',
       inviteA11y: `Pozvat lidi do ${GROUP_NOUN.genitive}`,
       onlyYou: 'Zatím jste tu jen vy. Pozvěte lidi, se kterými chodíte ven.',
       nonFriends: ({count}: EntryCountParams) =>
-        `S ${count} ${pluralizeCzech('člověkem', 'lidmi', 'lidmi', count)} odsud nejste přátelé, takže nevidíte jejich relace ani měsíc`,
+        `${takesVowelBefore(count) ? 'Se' : 'S'} ${count} ${pluralizeCzech('člověkem', 'lidmi', 'lidmi', count)} odsud nejste přátelé, takže nevidíte jejich relace ani měsíc`,
       sessions: 'Relace',
       noSessions: 'Zatím žádné relace',
       noSessionsDetail:
-        'Až někdo z vašich přátel odsud zaznamená relaci, objeví se tu spolu s vašimi.',
+        'Až někdo z vašich přátel odsud zaznamená relaci, objeví se tady.',
       sessionsFailed: 'Relace se nepodařilo načíst.',
       sessionsEnd: 'To jsou všechny relace vašich přátel odsud.',
     },
@@ -1747,7 +1751,7 @@ export default {
       lastMonth: 'Minulý měsíc',
       // The noun and the preposition both go with the second number.
       count: ({freeDays, days}: GroupFreeDaysParams) =>
-        `${freeDays} ${DAY_COUNTS_WITH_ZE.has(days) ? 'ze' : 'z'} ${days} ${pluralizeCzech('dne', 'dnů', 'dnů', days)} bez alkoholu`,
+        `${freeDays} ${takesVowelBefore(days) ? 'ze' : 'z'} ${days} ${pluralizeCzech('dne', 'dnů', 'dnů', days)} bez alkoholu`,
       nothingLogged: 'Nic zaznamenaného',
       usual: {
         beer: 'Pivo',
@@ -1790,7 +1794,7 @@ export default {
       failed: 'Měsíc se nepodařilo načíst.',
       offline: 'Jste offline. Měsíc se tu ukáže, až budete zase online.',
       offer: {
-        title: 'Jaký mají ostatní měsíc?',
+        title: 'Jaký měsíc mají ostatní?',
         text: `Srovnejte si s přáteli v ${GROUP_NOUN.locative} dny bez alkoholu a to, co kdo obvykle pije.`,
         terms:
           'Přátelé, kteří tu srovnávají teď nebo začnou později, uvidí, kolik dnů bez alkoholu máte tento a minulý měsíc a co pijete nejčastěji. Nikdy kolik, ani kde.',
@@ -1817,9 +1821,9 @@ export default {
       block: 'Zablokovat',
       blockAlsoRemoves: `Zároveň tím tohoto člověka odeberete z ${GROUP_NOUN.genitive}.`,
       report: 'Nahlásit',
-      makeAdmin: 'Přidat roli správce',
+      makeAdmin: 'Udělat správcem',
       makeAdminTitle: ({displayName}: InviteDisplayNameParams) =>
-        `Přidat roli správce? Novým správcem bude ${displayName}.`,
+        `Nový správce: ${displayName}?`,
       makeAdminPrompt: `Správce může zvát lidi, odebírat členy, vytvořit nový odkaz a měnit jméno a obrázek ${GROUP_NOUN.genitive}.`,
       unmakeAdmin: 'Odebrat roli správce',
       remove: `Odebrat z ${GROUP_NOUN.genitive}`,
@@ -1828,13 +1832,13 @@ export default {
       removePrompt:
         'Oznámení o tom nikdo nedostane. Přes odkaz už se tento člověk nevrátí, jen na pozvánku od správce.',
       removeConfirm: 'Odebrat',
-      couldNotRemove: 'Odebrání se nepovedlo. Zkuste to znovu.',
+      couldNotRemove: 'Odebrat se nepodařilo. Zkuste to znovu.',
       couldNotChangeRole: 'Roli se nepodařilo změnit. Zkuste to znovu.',
       invited: ({count}: EntryCountParams) => `Pozvaní · ${count}`,
       invitedBy: ({displayName}: InviteDisplayNameParams) =>
         `Zve: ${displayName}`,
       invitedByYou: 'Zvete vy',
-      takeBack: 'Zrušit',
+      takeBack: 'Zrušit pozvánku',
       takeBackA11y: ({displayName}: InviteDisplayNameParams) =>
         `Zrušit pozvánku: ${displayName}`,
       couldNotTakeBack: 'Pozvánku se nepodařilo zrušit. Zkuste to znovu.',
@@ -1868,19 +1872,24 @@ export default {
     },
     join: {
       title: ({groupName}: GroupNameParams) => `Připojit se: ${groupName}?`,
-      friendsInIt: ({names, otherCount}: GroupPeopleParams) =>
-        otherCount > 0
-          ? `Z vašich přátel tu jsou ${names.join(', ')} a ${otherCount} ${pluralizeCzech('další', 'další', 'dalších', otherCount)}.`
-          : `Vaši přátelé tady: ${names.join(', ')}.`,
+      friendsInIt: ({names, otherCount}: GroupPeopleParams) => {
+        if (otherCount > 0) {
+          return `Z vašich přátel tu jsou ${names.join(', ')} a ${otherCount} ${pluralizeCzech('další', 'další', 'dalších', otherCount)}.`;
+        }
+        return names.length > 1
+          ? `Vaši přátelé tady: ${names.join(', ')}.`
+          : `Z vašich přátel je tu ${names.join('')}.`;
+      },
       whatOthersSee: `Všichni v ${GROUP_NOUN.locative} uvidí vaše jméno a profilový obrázek. Vaše relace dál uvidí jen vaši přátelé.`,
       join: 'Připojit se',
       notNow: 'Teď ne',
+      report: 'Nahlásit',
       signInToJoin: 'Přihlásit se a připojit',
       signInHint: 'Přihlaste se nebo si vytvořte účet a hned vás sem vrátíme.',
       goneTitle: 'Tento odkaz už nefunguje',
       gone: 'Požádejte o nový.',
       inviteGoneTitle: 'Pozvánka už neplatí',
-      inviteGone: 'Možná jste na ni už odpověděli, nebo ji někdo zrušil.',
+      inviteGone: 'Možná už je vyřízená, nebo ji někdo zrušil.',
       fullTitle: `V ${GROUP_NOUN.locative} už není místo`,
       full: 'Připojit se půjde, až někdo odejde.',
       couldNotJoin: 'Připojení se nepovedlo. Zkuste to znovu.',
