@@ -24,6 +24,7 @@ import NAVIGATORS from '@src/NAVIGATORS';
 import type {Route} from '@src/ROUTES';
 import ROUTES from '@src/ROUTES';
 import SCREENS from '@src/SCREENS';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
 
 // `@react-navigation/elements` names an export the installed version lacks.
 // Metro and webpack leave it undefined; Bun refuses to link the import.
@@ -55,7 +56,8 @@ const MODAL = NAVIGATORS.RIGHT_MODAL_NAVIGATOR;
 const NO_HEADER = {headerShown: false};
 
 const FRIEND = 'friend-1';
-const DAY = '2024-01-15';
+const DAY = '2024-01-15' as DateString;
+const NEXT_DAY = '2024-01-16' as DateString;
 const SESSION = 'session-1';
 
 /** The screens the linking config lists under a navigator. */
@@ -554,11 +556,11 @@ describe('navigate to the screen in front', () => {
 
   it('opens the same screen for something else', async () => {
     await open(dayOverview);
-    await navigate(ROUTES.DAY_OVERVIEW.getRoute(FRIEND, '2024-01-16'));
+    await navigate(ROUTES.DAY_OVERVIEW.getRoute(FRIEND, NEXT_DAY));
     expect(shown()).toEqual([
       HOME,
       DAY_OVERVIEW,
-      DAY_OVERVIEW.replace(DAY, '2024-01-16'),
+      DAY_OVERVIEW.replace(DAY, NEXT_DAY),
     ]);
   });
 
