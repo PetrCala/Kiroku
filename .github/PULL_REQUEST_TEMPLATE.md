@@ -82,7 +82,7 @@ This is a checklist for PR authors. Please make sure to complete all tasks and c
   - [ ] The file has a description of what it does and/or why is needed at the top of the file if the code is not self explanatory
 - [ ] If a new CSS style is added I verified that:
   - [ ] A similar style doesn't already exist
-  - [ ] The style can't be created with an existing `StyleUtils` function (i.e. `StyleUtils.getBackgroundAndBorderStyle(theme.componentBG)`)
+  - [ ] The style can't be created with an existing `StyleUtils` function (i.e. `StyleUtils.getBackgroundColorStyle(theme.componentBG)`)
 - [ ] If the PR modifies a generic component, I tested and verified that those changes do not break usages of that component in the rest of the App (i.e. if a shared library or component like `ProfileImage` is modified, I verified that `ProfileImage` is working as expected in all cases)
 - [ ] If the PR modifies a component or screen that can be accessed by a direct deeplink, I verified that the code functions as expected when the deeplink is used - from a logged in and logged out account.
 - [ ] If the PR modifies the UI (e.g. new buttons, new UI components, changing the padding/spacing/sizing, moving components, etc) or modifies the form input styles:
