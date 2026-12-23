@@ -46,7 +46,8 @@ function PickerFrame({
       ) : null}
       {description ? <Text color={textSupporting}>{description}</Text> : null}
       {children}
-      <View style={styles.dateSelectorActions}>
+      <View
+        style={[styles.flexRow, styles.justifyContentEnd, styles.columnGap2]}>
         <Button
           text={cancelText}
           onPress={onCancel}

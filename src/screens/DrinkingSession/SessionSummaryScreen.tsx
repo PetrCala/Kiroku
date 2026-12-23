@@ -248,7 +248,7 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
           <View
             style={[
               styles.sessionColorMarker(sessionColor),
-              styles.sessionSummaryColorMarker,
+              styles.br2,
               StyleUtils.getDerivedSwatchBorderStyle(sessionColor),
             ]}
           />

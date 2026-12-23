@@ -49,7 +49,7 @@ function StatsFilterToolbarSkeleton({
         </View>
       </View>
       {showDrinkTypeFilter ? (
-        <View style={styles.statsFilterToolbarSkeletonChips}>
+        <View style={[styles.flexRow, styles.columnGap2]}>
           {Array.from({length: CHIP_COUNT}, (_v, i) => (
             <Skeleton
               // eslint-disable-next-line react/no-array-index-key

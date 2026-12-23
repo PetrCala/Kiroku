@@ -216,7 +216,9 @@ function SessionPhotoViewer({
                   style={[
                     styles.textNormal,
                     styles.textStrong,
-                    styles.sessionPhotoViewerCount,
+                    styles.textOnPhoto,
+                    styles.textAlignCenter,
+                    styles.flex1,
                   ]}
                   numberOfLines={1}
                   testID="session-photo-viewer-count">
