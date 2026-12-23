@@ -125,7 +125,7 @@ Under the main button: **Not now**, and a quieter **Stop matching with Kuba**, w
 - It doesn't go away because of anything the other person does. If they end their session, the card stays for its hour and its screen says that the session is over. Otherwise somebody could look for you, find you, end their session and leave you none the wiser.
 - "Not now" isn't sent to anybody. Neither is not answering.
 - One pair is told once. They hear about each other again only when both have ended the sessions they had.
-- Every match sends its push, and a newer one replaces the older on the phone. Within 30 minutes of the last it comes without a sound, so a party isn't ten alarms.
+- Every match sends its push, and a newer one replaces the older on the phone. Within 30 minutes of the last it comes without a sound on iOS, so a party isn't ten alarms. Android ties the sound to a notification channel, so there it rings each time for now.
 - A push that can't be delivered within the hour isn't delivered at all.
 
 ### 3.4 Per friend
