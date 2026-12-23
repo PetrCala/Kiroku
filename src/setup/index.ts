@@ -106,9 +106,11 @@ export default function () {
 
   // An experiment gives a flag by account, so the flags have to know who is
   // signed in before the first signed-in screen renders. Firebase tells its
-  // listeners in the order they subscribed, and this one is in before React
-  // mounts, so it always runs before the one in `Kiroku` that shows those
-  // screens. Signing out comes the same way, as no user.
+  // listeners in the order they subscribed, and this one has to come before the
+  // one in `Kiroku` that shows those screens. It does as long as it's added
+  // right here and not later: `Kiroku` subscribes in an effect, and no effect
+  // runs before this function returns, not even on web, where `platformSetup`
+  // has mounted the app already. Signing out comes the same way, as no user.
   auth.onAuthStateChanged(user => FeatureFlags.setAccountID(user?.uid ?? null));
 
   // Counts nothing unless `PRODUCT_EVENTS` is on and the person switched it on.
