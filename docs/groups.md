@@ -92,7 +92,7 @@ One screen, scrolled from the top:
 2. **A session that's on**, when there is one: its name, whose it is, who's in it, since when, and **Join**, or **Open** if you're in it.
 3. **Start a session** (yellow) and **Invite** next to it. With a session on, Start becomes the quieter of the two, because joining is the likelier choice.
 4. **This month** (§6): you, up to three more people, and "See everyone".
-5. **Sessions**: the same cards as on Home, only those of the members who are your friends, and your own that aren't private. Newest first. A session shown as on (2) isn't repeated here.
+5. **Sessions**: the same cards as on Home, only those of the members who are your friends, with your own in between. Newest first. Yours that are private aren't here, and none that's older than the oldest one of a friend: this is the crew's list, and Home has your whole history. Until a friend has logged something the list is empty, and says so. A session shown as on (2) isn't repeated here.
 
 When some members aren't your friends, one line says so once: "You're not friends with 2 people here, so you don't see their sessions or their month". It opens the members.
 
@@ -230,14 +230,14 @@ Hiding everything isn't the answer either. Friends in Kiroku already see each ot
 
 **Alcohol-free days.** Each person's count for the month, of the days that are over: "19 of 22". It's the one number in the app where more isn't more drinking.
 
-**Not ranked.** You're first, everyone else is in alphabetical order, whatever the counts. No places, no medals, no bar that sorts people for the eye, no colour for good or bad. There are two reasons:
+**Not ranked.** You're first, everyone else is in alphabetical order, whatever the counts. No places, no medals, no colour for good or bad, and no bar or column of numbers that sorts people for the eye: the days stand in the small text under each name, and the right side of the row has the drink. There are two reasons:
 
 - **An unlogged day looks like an alcohol-free day.** A ranking would be won by not logging, and logging is what the app is for. Leaving a drink out still makes a number look better. Without a ranking there's less to gain.
 - **A ranking has a last place.** The person at the bottom of this one is the person who drinks most often, named in front of their friends. That's shaming, and it doesn't help them.
 
 **Nothing logged.** Somebody with nothing counted this month or last has no number, only "Nothing logged". Otherwise the best row on the page would belong to whoever stopped using the app.
 
-**Everyone's usual.** The kind of drink each person logged most this month: "Mostly beer". It's what friends actually tease each other about, and it says nothing about how much. It shows from three logged days on, so that it's a habit and not one evening. Small and large beer count together, and so do weak and strong shots. "Other" is never anybody's usual.
+**Everyone's usual.** The kind of drink each person logged most this month. It's what friends actually tease each other about, and it says nothing about how much. On the right of the row it's just "Beer". It shows from three logged days on, so that it's a habit and not one evening. Small and large beer count together, and so do weak and strong shots. "Other" is never anybody's usual.
 
 **What the crew drinks.** On the month's own screen, the usuals added up: "Beer 4 · Wine 2 · Cocktails 1". It counts people, not drinks.
 
@@ -254,9 +254,10 @@ Until you say yes, the section has no numbers, only an offer:
 > **How's everyone's month?**
 > Compare alcohol-free days and everyone's usual drink with your friends in the crew.
 > Friends here who compare, now or later, will see how many alcohol-free days you had this month and last, and what you drink most. Never how much, or where.
-> [Compare my month]
+> [Compare my month] [Not now]
 
 - Friends could count these days in your calendar already. Being put in a list next to others is still a choice of its own. It isn't part of joining, and nothing is ticked in advance: a log of drinking is health data in the sense of the GDPR as we read it, and agreeing to share it has to be a separate, clear act.
+- **"Not now" folds it away** into one quiet line, "Compare months with friends", on that device and for that group. So does stopping. An offer that's back on every visit is pressure to share health data.
 - It's per group. Leaving ends it, and coming back starts without it.
 - Switching it off takes your row away from everyone, also from phones that have already loaded it, and the others' numbers from yours.
 - The server keeps when you agreed and when you stopped.
@@ -271,7 +272,7 @@ Until you say yes, the section has no numbers, only an offer:
 | The group's total units              | Reads as a score to beat. No single person is exposed, and the group still pushes. |
 | You against the group's average      | Feedback like this lowers drinking a little when the average is lower than people think (about one drink a week in student trials). Inside a group that drinks a lot, it tells everyone that a lot is normal. And in a group of four an average gives people away. |
 | Which weekdays the crew takes off    | The same average in another form: "nobody here takes Fridays off". With three people it also gives the third one away. |
-| A bar next to the number             | It sorts the list for the eye, and the ranking is back. |
+| A bar, or the numbers in a column     | It sorts the list for the eye, and the ranking is back. |
 | Each month as a strip of days        | Filled days read as a score, whichever kind is filled. |
 | Streaks of alcohol-free days         | A streak that breaks is visible to everyone, and a broken streak is a known moment for giving up. |
 | "More than usual", "less than usual" | "More than usual" next to somebody's name is a comment on their drinking. Leaving it blank says the same thing. |
@@ -507,13 +508,13 @@ A square with rounded corners (30% of its size), `theme.cardSoftBG` behind, the 
 | Header           | `HeaderWithBackButton`, the group's name as the title, three dots on the right |
 | Top              | the 72 tile on the left, to its right the photos (28, overlapping by 8, ring 2) and "7 people" 13/18 under them, a small arrow at the end |
 | Buttons          | side by side, 48 high: **Start a session** takes the room, **Invite** is as wide as its text |
-| Session on       | a card (`theme.cardSoftBG`, radius 12, 12 inside): the red live badge, name 15/20 bold, "Kuba, Terka and 2 more · since 18:47" 13/18, the yellow button on the right |
+| Session on       | a card (`theme.cardSoftBG`, radius 12, 12 inside): the red live badge, name 15/20 bold, "since 18:47 · Kuba, Terka and 2 more" 13/18, the time first so that long names can't push it out, the yellow button on the right |
 | Section heading  | `FriendListSectionHeader` |
-| Row in the month | 56 high, photo 36, 12 to the text, name 15/20 bold, under it the drink's icon 14 and "Mostly beer" 13/18; on the right "19 of 22" 15/20 in regular weight, `theme.text` |
+| Row in the month | 56 high, photo 36, 12 to the text, name 15/20 bold, under it "19 of 22 alcohol-free days" 13/18 in `theme.textSupporting`; on the right the drink's icon 14 and "Beer" 13/18 |
 | The offer        | a card as above: the title 15/20 bold, the text 13/18, the button under it |
 | Feed             | `SessionFeedCard` as on Home |
 
-Above the rows, right-aligned in 13/18 `theme.icon`: "Alcohol-free days". Every number has the same size, weight and colour.
+Every number has the same size, weight and colour.
 
 ### 9.4 The month's own screen
 
