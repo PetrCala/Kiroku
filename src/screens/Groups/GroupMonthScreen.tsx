@@ -12,19 +12,16 @@ import GroupMonthOffer from '@components/Groups/GroupMonthOffer';
 import GroupMonthProblem from '@components/Groups/GroupMonthProblem';
 import GroupMonthSkeleton from '@components/Groups/GroupMonthSkeleton';
 import GroupMonthTab from '@components/Groups/GroupMonthTab';
-import GroupUnavailable from '@components/Groups/GroupUnavailable';
-import HeaderWithBackButton from '@components/HeaderWithBackButton';
-import ScreenWrapper from '@components/ScreenWrapper';
+import GroupScreenLayout from '@components/Groups/GroupScreenLayout';
+import type {LoadedGroupState} from '@components/Groups/GroupScreenLayout';
 import ScrollView from '@components/ScrollView';
 import TopTabBar, {TOP_TAB_COMMON_OPTIONS} from '@components/TopTabBar';
 import type {TopTabRoute} from '@components/TopTabBar';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserDataVisibility from '@hooks/useCurrentUserDataVisibility';
-import useGroup from '@hooks/useGroup';
-import type {GroupState} from '@hooks/useGroup';
 import useGroupMonths from '@hooks/useGroupMonths';
-import useGroupsEnabled from '@hooks/useGroupsEnabled';
 import useLocalize from '@hooks/useLocalize';
+import useStoredGroup from '@hooks/useStoredGroup';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import getGroupErrorTextPath from '@libs/GroupErrorText';
@@ -35,7 +32,6 @@ import {
 } from '@libs/GroupUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import type {GroupNavigatorParamList} from '@libs/Navigation/types';
-import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
 import * as GroupActions from '@userActions/Group';
 import type {GroupErrorKind} from '@userActions/Group';
 import ROUTES from '@src/ROUTES';
@@ -64,10 +60,10 @@ function renderTabBar(
 
 type GroupMonthBodyProps = {
   groupID: GroupID;
-  state: GroupState;
+  state: LoadedGroupState;
 };
 
-/** What's under the header once it's known that there is such a group. */
+/** What's under the header once the group is there. */
 function GroupMonthBody({groupID, state}: GroupMonthBodyProps) {
   const {group, userID, isOffline} = state;
   const styles = useThemeStyles();
@@ -104,13 +100,6 @@ function GroupMonthBody({groupID, state}: GroupMonthBodyProps) {
       });
   };
 
-  if (!group) {
-    return (
-      <View style={styles.pt2}>
-        <GroupMonthSkeleton rowCount={MAX_EXPECTED_ROWS} />
-      </View>
-    );
-  }
   if (content === 'offer') {
     return isStopping ? null : (
       <ScrollView contentContainerStyle={styles.pv3}>
@@ -175,6 +164,7 @@ function GroupMonthBody({groupID, state}: GroupMonthBodyProps) {
       onIndexChange={setPickedIndex}
       renderScene={renderScene}
       renderTabBar={renderTabBar}
+      lazy
       initialLayout={{width: windowWidth}}
       commonOptions={TOP_TAB_COMMON_OPTIONS}
     />
@@ -185,30 +175,19 @@ GroupMonthBody.displayName = 'GroupMonthBody';
 
 /** A group's month, this one and the last (docs/groups.md, 6 and 9.4). */
 function GroupMonthScreen({route}: GroupMonthScreenProps) {
-  const groupID = route?.params?.groupID;
+  const {groupID} = route.params;
   const {translate} = useLocalize();
-  const isEnabled = useGroupsEnabled();
-  const state = useGroup(groupID);
-  const {status, group, listItem} = state;
-  if (!isEnabled) {
-    return <NotFoundScreen />;
-  }
-
-  const isAvailable = status === 'ready' || status === 'loading';
+  const {group, listItem} = useStoredGroup(groupID);
   return (
-    <ScreenWrapper testID={GroupMonthScreen.displayName}>
-      <HeaderWithBackButton
-        title={group?.name ?? listItem?.name ?? translate('groups.screenTitle')}
-        onBackButtonPress={() =>
-          Navigation.goBack(ROUTES.GROUP.getRoute(groupID))
-        }
-      />
-      {isAvailable ? (
+    <GroupScreenLayout
+      testID={GroupMonthScreen.displayName}
+      groupID={groupID}
+      title={group?.name ?? listItem?.name ?? translate('groups.screenTitle')}
+      loading={<GroupMonthSkeleton rowCount={MAX_EXPECTED_ROWS} />}>
+      {state => (
         <GroupMonthBody key={groupID} groupID={groupID} state={state} />
-      ) : (
-        <GroupUnavailable state={state} />
       )}
-    </ScreenWrapper>
+    </GroupScreenLayout>
   );
 }
 

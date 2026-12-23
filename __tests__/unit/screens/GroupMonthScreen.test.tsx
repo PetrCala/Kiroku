@@ -118,6 +118,10 @@ jest.mock('@hooks/useGroup', () => ({
   __esModule: true,
   default: () => mockState,
 }));
+jest.mock('@hooks/useStoredGroup', () => ({
+  __esModule: true,
+  default: () => ({group: mockState.group, listItem: mockState.listItem}),
+}));
 jest.mock('@hooks/useGroupMonths', () => ({
   __esModule: true,
   default: () => mockMonths,
