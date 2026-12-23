@@ -11,7 +11,6 @@ import type {Route} from '@src/ROUTES';
 import ROUTES from '@src/ROUTES';
 import useSingleExecution from '@hooks/useSingleExecution';
 import useWaitForNavigation from '@hooks/useWaitForNavigation';
-import useActiveCentralPaneRoute from '@hooks/useActiveCentralPaneRoute';
 import useFeatureFlag from '@hooks/useFeatureFlag';
 import type {DrinkingSession, DrinkingSessionId} from '@src/types/onyx';
 import DateUtils from '@libs/DateUtils';
@@ -61,7 +60,6 @@ function SessionDetailsWindow({
   const {singleExecution} = useSingleExecution();
   const waitForNavigate = useWaitForNavigation();
   const popoverAnchor = useRef(null);
-  const activeCentralPaneRoute = useActiveCentralPaneRoute();
   const styles = useThemeStyles();
   // The caption is what friends read on the session's card, so it comes with
   // the feed (docs/session-feed.md, 4.3).
@@ -224,16 +222,6 @@ function SessionDetailsWindow({
               ref={popoverAnchor}
               hoverAndPressStyle={!item.disabled && styles.hoveredComponentBG}
               shouldBlockSelection={!!item.link}
-              focused={
-                !!activeCentralPaneRoute &&
-                !!item.routeName &&
-                !!(
-                  activeCentralPaneRoute.name
-                    .toLowerCase()
-                    .replaceAll('_', '') ===
-                  item.routeName.toLowerCase().replaceAll('/', '')
-                )
-              }
               isPaneMenu
               shouldShowRightComponent={item.shouldShowRightComponent}
               rightComponent={item.rightComponent}

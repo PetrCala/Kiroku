@@ -155,10 +155,6 @@ jest.mock('@hooks/useWaitForNavigation', () => ({
   __esModule: true,
   default: () => (action: () => void) => action,
 }));
-jest.mock('@hooks/useActiveCentralPaneRoute', () => ({
-  __esModule: true,
-  default: () => undefined,
-}));
 
 jest.mock('@components/ScreenWrapper', () => ({
   __esModule: true,
