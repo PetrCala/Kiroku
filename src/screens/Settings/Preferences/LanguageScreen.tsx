@@ -30,7 +30,6 @@ function LanguageScreen() {
         sections={[{data: localesToLanguages}]}
         ListItem={RadioListItem}
         onSelectRow={language => App.setLocaleAndNavigate(language.value)}
-        shouldSingleExecuteRowSelect
         initiallyFocusedOptionKey={
           localesToLanguages.find(locale => locale.isSelected)?.keyForList
         }

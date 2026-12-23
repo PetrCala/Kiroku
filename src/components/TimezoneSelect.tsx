@@ -1,11 +1,10 @@
-import React, {forwardRef, useState} from 'react';
+import React, {useState} from 'react';
 import useInitialValue from '@hooks/useInitialValue';
 import useLocalize from '@hooks/useLocalize';
 import TIMEZONES from '@src/TIMEZONES';
 import type {SelectedTimezone, Timezone} from '@src/types/onyx/UserData';
 import RadioListItem from './SelectionList/RadioListItem';
 import SelectionList from './SelectionList';
-import type {SelectionListHandle} from './SelectionList/types';
 
 /**
  * We add the current time to the key to fix a bug where the list options don't update unless the key is updated.
@@ -20,10 +19,10 @@ type TimezoneSelectProps = {
   onSelectedTimezone?: (timezone: SelectedTimezone) => void;
 };
 
-function TimezoneSelect(
-  {initialTimezone, onSelectedTimezone}: TimezoneSelectProps,
-  ref: React.ForwardedRef<SelectionListHandle>,
-) {
+function TimezoneSelect({
+  initialTimezone,
+  onSelectedTimezone,
+}: TimezoneSelectProps) {
   const {translate} = useLocalize();
   const allTimezones = useInitialValue(() =>
     TIMEZONES.filter((tz: string) => !tz.startsWith('Etc/GMT')).map(
@@ -66,7 +65,6 @@ function TimezoneSelect(
 
   return (
     <SelectionList
-      ref={ref}
       headerMessage={
         timezoneInputText.trim() && !timezoneOptions.length
           ? translate('common.noResultsFound')
@@ -76,7 +74,6 @@ function TimezoneSelect(
       textInputValue={timezoneInputText}
       onChangeText={filterShownTimezones}
       onSelectRow={handleSelectRow}
-      shouldSingleExecuteRowSelect
       sections={[
         {data: timezoneOptions, isDisabled: initialTimezone.automatic},
       ]}
@@ -84,11 +81,10 @@ function TimezoneSelect(
         timezoneOptions.find(tz => tz.text === initialTimezone.selected)
           ?.keyForList
       }
-      showScrollIndicator
       shouldShowTooltips={false}
       ListItem={RadioListItem}
     />
   );
 }
 
-export default forwardRef(TimezoneSelect);
+export default TimezoneSelect;

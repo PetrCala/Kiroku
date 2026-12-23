@@ -4,7 +4,6 @@ import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import OfflineWithFeedback from '@components/OfflineWithFeedback';
 import PressableWithFeedback from '@components/Pressable/PressableWithFeedback';
-import useHover from '@hooks/useHover';
 import useSyncFocus from '@hooks/useSyncFocus';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -13,29 +12,16 @@ import type {BaseListItemProps, ListItem} from './types';
 
 function BaseListItem<TItem extends ListItem>({
   item,
-  pressableStyle,
   wrapperStyle,
-  containerStyle,
   isDisabled = false,
-  shouldPreventEnterKeySubmit = false,
-  canSelectMultiple = false,
   onSelectRow,
-  onDismissError = () => {},
-  rightHandSideComponent,
-  keyForList,
-  errors,
-  pendingAction,
-  FooterComponent,
   children,
   isFocused,
   shouldSyncFocus = true,
   onFocus = () => {},
-  hoverStyle,
-  onLongPressRow,
 }: BaseListItemProps<TItem>) {
   const theme = useTheme();
   const styles = useThemeStyles();
-  const {hovered, bind} = useHover();
 
   const pressableRef = useRef<View | null>(null);
 
@@ -45,35 +31,16 @@ function BaseListItem<TItem extends ListItem>({
     e.stopPropagation();
   };
 
-  const rightHandSideComponentRender = () => {
-    if (canSelectMultiple || !rightHandSideComponent) {
-      return null;
-    }
-
-    if (typeof rightHandSideComponent === 'function') {
-      return rightHandSideComponent(item, isFocused);
-    }
-
-    return rightHandSideComponent;
-  };
-
   return (
-    <OfflineWithFeedback
-      onClose={() => onDismissError(item)}
-      pendingAction={pendingAction}
-      errors={errors}
-      errorRowStyles={styles.ph5}
-      contentContainerStyle={containerStyle}>
+    // Rows are never pending. The wrapper stays for its iOS fix, see offlineFeedback.default
+    <OfflineWithFeedback>
       <PressableWithFeedback
-        // eslint-disable-next-line react/jsx-props-no-spreading
-        {...bind}
         ref={pressableRef}
-        onLongPress={() => {
-          onLongPressRow?.(item);
-        }}
+        // A long press does nothing, but without a handler it would select the row
+        onLongPress={() => {}}
         onPress={e => {
+          // The list handles the Enter key itself
           if (
-            shouldPreventEnterKeySubmit &&
             e &&
             'key' in e &&
             e.key === CONST.KEYBOARD_SHORTCUTS.ENTER.shortcutKey
@@ -83,22 +50,19 @@ function BaseListItem<TItem extends ListItem>({
           onSelectRow(item);
         }}
         disabled={isDisabled && !item.isSelected}
-        interactive={item.isInteractive}
         accessibilityLabel={item.text ?? ''}
         role={CONST.ROLE.BUTTON}
         hoverDimmingValue={1}
-        hoverStyle={[!item.isDisabled && styles.hoveredComponentBG, hoverStyle]}
+        hoverStyle={styles.hoveredComponentBG}
         dataSet={{[CONST.SELECTION_SCRAPER_HIDDEN_ELEMENT]: true}}
         onMouseDown={e => e.preventDefault()}
-        id={keyForList ?? ''}
-        style={pressableStyle}
+        id={item.keyForList ?? ''}
         onFocus={onFocus}
-        onMouseLeave={handleMouseLeave}
-        tabIndex={item.tabIndex}>
+        onMouseLeave={handleMouseLeave}>
         <View style={wrapperStyle}>
-          {typeof children === 'function' ? children(hovered) : children}
+          {children}
 
-          {!canSelectMultiple && item.isSelected && !rightHandSideComponent && (
+          {item.isSelected && (
             <View
               style={[styles.flexRow, styles.alignItemsCenter, styles.ml3]}
               accessible={false}>
@@ -107,24 +71,7 @@ function BaseListItem<TItem extends ListItem>({
               </View>
             </View>
           )}
-          {!item.isSelected && !!item.brickRoadIndicator && (
-            <View
-              style={[styles.alignItemsCenter, styles.justifyContentCenter]}>
-              <Icon
-                src={KirokuIcons.DotIndicator}
-                fill={
-                  item.brickRoadIndicator ===
-                  CONST.BRICK_ROAD_INDICATOR_STATUS.INFO
-                    ? theme.iconSuccessFill
-                    : theme.danger
-                }
-              />
-            </View>
-          )}
-
-          {rightHandSideComponentRender()}
         </View>
-        {FooterComponent}
       </PressableWithFeedback>
     </OfflineWithFeedback>
   );
