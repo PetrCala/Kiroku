@@ -18,7 +18,6 @@ import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {getSessionDisplayName} from '@libs/SessionName';
 import {rankQuickAdd} from '@libs/DrinkRanking';
 import {getQuickAddServing, getServingOverrides} from '@libs/SessionCapture';
-import {getPickSignature} from '@libs/UsualDrinks';
 import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -43,7 +42,8 @@ const QUICK_ADD_PLUS_SIZE = 16;
  * The row keeps its order while it is on screen, so a chip never moves from
  * under the user's finger; it is re-ranked only when Home comes back into view
  * (focus, the app returning to the foreground), when a new session starts and
- * when the user's pick of usual drinks changes.
+ * when the user's pick of usual drinks has loaded. A pick changed on another
+ * device waits for one of those.
  *
  * With `FIRST_RUN_SETUP` on, a tap logs the serving the session screen would
  * offer (`getQuickAddServing`), wherever that screen has servings. Otherwise
@@ -81,10 +81,10 @@ function LiveSessionCard() {
   useFocusEffect(reRank);
   useAppFocusEvent(reRank);
   const sessionID = session?.id;
-  const pickSignature = getPickSignature(usualDrinks);
+  const hasPick = usualDrinks !== undefined;
   useEffect(() => {
     reRank();
-  }, [sessionID, pickSignature, reRank]);
+  }, [sessionID, hasPick, reRank]);
 
   if (!session?.ongoing) {
     return null;

@@ -1,5 +1,7 @@
-import React from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {View} from 'react-native';
+import {useFocusEffect} from '@react-navigation/native';
+import isEqual from 'lodash/isEqual';
 import sortBy from 'lodash/sortBy';
 import type {DrinkingSession, DrinkKey} from '@src/types/onyx';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -8,6 +10,7 @@ import DrinkData from '@libs/DrinkData';
 import * as DS from '@userActions/DrinkingSession';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
 import useAddDrinks from '@hooks/useAddDrinks';
+import useAppFocusEvent from '@hooks/useAppFocusEvent';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useUsualDrinks from '@hooks/useUsualDrinks';
 import {putPickedFirst} from '@libs/UsualDrinks';
@@ -29,8 +32,9 @@ type DrinkTypesViewProps = {
  * screen. A session with the capture UI logs drinks from `AddDrinkPanel`.
  *
  * The user's usual drinks come first, as picked, and the rest keep the fixed
- * order. Their usual servings don't apply: this screen has no servings to
- * show.
+ * order. A pick changed on another device moves no row while the list is on
+ * screen; it's taken up when `useRankedDrinkKeys` would take it up. Their usual
+ * servings don't apply: this screen has no servings to show.
  */
 function DrinkTypesView({session}: DrinkTypesViewProps) {
   const {translate} = useLocalize();
@@ -38,8 +42,25 @@ function DrinkTypesView({session}: DrinkTypesViewProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
   const usualDrinks = useUsualDrinks();
+  const latestOrder = useRef(usualDrinks?.order ?? []);
+  useEffect(() => {
+    latestOrder.current = usualDrinks?.order ?? [];
+  });
+  const [pickedKeys, setPickedKeys] = useState(usualDrinks?.order ?? []);
+  const reRank = useCallback(() => {
+    const next = latestOrder.current;
+    setPickedKeys(current => (isEqual(current, next) ? current : next));
+  }, []);
+  useFocusEffect(reRank);
+  useAppFocusEvent(reRank);
+  const sessionID = session?.id;
+  const hasPick = usualDrinks !== undefined;
+  useEffect(() => {
+    reRank();
+  }, [sessionID, hasPick, reRank]);
+
   const drinkKeys = putPickedFirst(
-    usualDrinks?.order ?? [],
+    pickedKeys,
     DrinkData.map(({key}) => key),
   );
   const drinks = sortBy(DrinkData, ({key}) => drinkKeys.indexOf(key));

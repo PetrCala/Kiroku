@@ -3,7 +3,6 @@ import {
   PICKER_DRINK_ORDER,
   getFirstDrinkKeys,
   getOnboardingPick,
-  getPickSignature,
   getSettingsPick,
   getUsualDrinksFromOnboarding,
   getUsualDrinksFromSettings,
@@ -196,26 +195,6 @@ describe('getFirstDrinkKeys', () => {
     const general = [KEYS.BEER, KEYS.STRONG_SHOT, KEYS.WINE];
     expect(getFirstDrinkKeys(undefined)).toEqual(general);
     expect(getFirstDrinkKeys(usual())).toEqual(general);
-  });
-});
-
-describe('getPickSignature', () => {
-  const base = usual({order: [KEYS.WINE, KEYS.BEER]});
-
-  it('changes with the order and with when it was answered', () => {
-    const signature = getPickSignature(base);
-    expect(getPickSignature({...base, order: [KEYS.BEER, KEYS.WINE]})).not.toBe(
-      signature,
-    );
-    expect(getPickSignature({...base, order_at: NOW})).not.toBe(signature);
-    expect(getPickSignature(undefined)).not.toBe(signature);
-    expect(getPickSignature(usual())).not.toBe(getPickSignature(undefined));
-  });
-
-  it('ignores the servings', () => {
-    expect(getPickSignature({...base, servings: [WINE_200]})).toBe(
-      getPickSignature(base),
-    );
   });
 });
 
