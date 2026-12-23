@@ -75,30 +75,6 @@ const avatarSizes: Record<AvatarSizeName, AvatarSizeValue> = {
   [CONST.AVATAR_SIZE.SMALL_NORMAL]: variables.avatarSizeSmallNormal,
 };
 
-const avatarFontSizes: Partial<Record<AvatarSizeName, number>> = {
-  [CONST.AVATAR_SIZE.DEFAULT]: variables.fontSizeNormal,
-  [CONST.AVATAR_SIZE.SMALL_SUBSCRIPT]: variables.fontSizeExtraSmall,
-  [CONST.AVATAR_SIZE.MID_SUBSCRIPT]: variables.fontSizeExtraSmall,
-  [CONST.AVATAR_SIZE.SUBSCRIPT]: variables.fontSizeExtraSmall,
-  [CONST.AVATAR_SIZE.SMALL]: variables.fontSizeSmall,
-  [CONST.AVATAR_SIZE.SMALLER]: variables.fontSizeExtraSmall,
-  [CONST.AVATAR_SIZE.LARGE]: variables.fontSizeXLarge,
-  [CONST.AVATAR_SIZE.MEDIUM]: variables.fontSizeMedium,
-  [CONST.AVATAR_SIZE.LARGE_BORDERED]: variables.fontSizeXLarge,
-};
-
-const avatarBorderWidths: Partial<Record<AvatarSizeName, number>> = {
-  [CONST.AVATAR_SIZE.DEFAULT]: 3,
-  [CONST.AVATAR_SIZE.SMALL_SUBSCRIPT]: 2,
-  [CONST.AVATAR_SIZE.MID_SUBSCRIPT]: 2,
-  [CONST.AVATAR_SIZE.SUBSCRIPT]: 2,
-  [CONST.AVATAR_SIZE.SMALL]: 2,
-  [CONST.AVATAR_SIZE.SMALLER]: 2,
-  [CONST.AVATAR_SIZE.LARGE]: 4,
-  [CONST.AVATAR_SIZE.MEDIUM]: 3,
-  [CONST.AVATAR_SIZE.LARGE_BORDERED]: 4,
-};
-
 /**
  * Converts a color in hexadecimal notation into RGB notation.
  *
@@ -215,24 +191,6 @@ function getAvatarWidthStyle(size: AvatarSizeName): ViewStyle {
   const avatarSize = getAvatarSize(size);
   return {
     width: avatarSize,
-  };
-}
-
-/**
- * Get Font size of '+1' text on avatar overlay
- */
-function getAvatarExtraFontSizeStyle(size: AvatarSizeName): TextStyle {
-  return {
-    fontSize: avatarFontSizes[size],
-  };
-}
-
-/**
- * Get Bordersize of Avatar based on avatar size
- */
-function getAvatarBorderWidth(size: AvatarSizeName): ViewStyle {
-  return {
-    borderWidth: avatarBorderWidths[size],
   };
 }
 
@@ -632,15 +590,6 @@ function getPaddingBottom(paddingBottom: number): ViewStyle {
 }
 
 /**
- * Get variable padding-left as style
- */
-function getPaddingLeft(paddingLeft: number): ViewStyle {
-  return {
-    paddingLeft,
-  };
-}
-
-/**
  * Get variable padding-right as style
  */
 function getPaddingRight(paddingRight: number): ViewStyle {
@@ -957,8 +906,6 @@ const staticStyleUtils = {
   combineStyles,
   getAvatarBorderRadius,
   getAvatarBorderStyle,
-  getAvatarBorderWidth,
-  getAvatarExtraFontSizeStyle,
   getAvatarSize,
   getAvatarWidthStyle,
   getBackgroundAndBorderStyle,
@@ -966,7 +913,6 @@ const staticStyleUtils = {
   getBackgroundColorWithOpacityStyle,
   getColorWithOpacity,
   getPaddingBottom,
-  getPaddingLeft,
   getPaddingRight,
   getPaddingTop,
   getMarginBottom,
@@ -1413,35 +1359,6 @@ const createStyleUtils = (theme: ThemeColors, styles: ThemeStyles) => ({
   },
 
   /**
-   * Returns container styles for showing the icons in MultipleAvatars/SubscriptAvatar
-   */
-  getContainerStyles: (size: string, isInReportAction = false): ViewStyle[] => {
-    let containerStyles: ViewStyle[];
-
-    switch (size) {
-      case CONST.AVATAR_SIZE.SMALL:
-        containerStyles = [styles.avatarSmall, styles.mr2];
-        break;
-      case CONST.AVATAR_SIZE.SMALLER:
-        containerStyles = [styles.avatarSmaller, styles.mr2];
-        break;
-      case CONST.AVATAR_SIZE.MEDIUM:
-        containerStyles = [styles.avatarMedium, styles.mr3];
-        break;
-      case CONST.AVATAR_SIZE.LARGE:
-        containerStyles = [styles.avatarLarge, styles.mb2, styles.mr2];
-        break;
-      default:
-        containerStyles = [
-          styles.avatarNormal,
-          isInReportAction ? styles.mr0 : styles.mr3,
-        ];
-    }
-
-    return containerStyles;
-  },
-
-  /**
    * Card row with a colored 4px left strip and a matching ~12% tinted
    * background. Pass `null` for an inactive/unhighlighted state: strip and
    * background both become transparent so the row keeps its layout but reads
@@ -1476,27 +1393,6 @@ const createStyleUtils = (theme: ThemeColors, styles: ThemeStyles) => ({
     }
     const derived = getDerivedSwatchBorderColor(color, theme.appBG);
     return {borderWidth: 1, borderColor: derived ?? 'transparent'};
-  },
-
-  /**
-   * When adding a new prefix character, adjust this method to add expected character width.
-   * This is because character width isn't known before it's rendered to the screen, and once it's rendered,
-   * it's too late to calculate it's width because the change in padding would cause a visible jump.
-   * Some characters are wider than the others when rendered, e.g. '@' vs '#'. Chosen font-family and font-size
-   * also have an impact on the width of the character, but as long as there's only one font-family and one font-size,
-   * this method will produce reliable results.
-   */
-  getCharacterPadding: (prefix: string): number => {
-    let padding = 0;
-    prefix.split('').forEach(char => {
-      if (char.match(/[a-z]/i) && char === char.toUpperCase()) {
-        padding += 11;
-      } else {
-        padding += 8;
-      }
-    });
-
-    return padding;
   },
 });
 

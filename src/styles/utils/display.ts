@@ -14,12 +14,4 @@ export default {
   dFlex: {
     display: 'flex',
   },
-
-  /**
-   * Web-only style.
-   */
-  dInline: {
-    // NOTE: asserting "display" to a valid type, because it isn't possible to augment "display".
-    display: 'inline' as ViewStyle['display'],
-  },
 } satisfies Record<string, ViewStyle>;

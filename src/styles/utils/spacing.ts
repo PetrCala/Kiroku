@@ -79,10 +79,6 @@ export default {
     marginRight: 12,
   },
 
-  mr5: {
-    marginRight: 20,
-  },
-
   ml0: {
     marginLeft: 0,
   },
@@ -133,10 +129,6 @@ export default {
 
   mt8: {
     marginTop: 32,
-  },
-
-  mtAuto: {
-    marginTop: 'auto',
   },
 
   mb0: {
@@ -258,10 +250,6 @@ export default {
     paddingRight: 0,
   },
 
-  pr1: {
-    paddingRight: 4,
-  },
-
   pr2: {
     paddingRight: 8,
   },
@@ -280,10 +268,6 @@ export default {
 
   pl0: {
     paddingLeft: 0,
-  },
-
-  pl1: {
-    paddingLeft: 4,
   },
 
   pl2: {

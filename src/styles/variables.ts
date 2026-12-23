@@ -19,7 +19,6 @@ function getValueUsingPixelRatio(
 export default {
   bottomTabHeight: 72,
   contentHeaderHeight: getValueUsingPixelRatio(72, 100),
-  contentHeaderDesktopHeight: getValueUsingPixelRatio(80, 100),
   componentSizeSmall: getValueUsingPixelRatio(28, 32),
   sessionsCalendarDaySize: 44,
   sessionsCalendarTileRadius: 10,
@@ -58,7 +57,6 @@ export default {
   fontSizeExtraSmall: 9,
   fontSizeLabel: getValueUsingPixelRatio(13, 19),
   fontSizeNormal: getValueUsingPixelRatio(15, 21),
-  fontSizeMedium: getValueUsingPixelRatio(16, 22),
   fontSizeLarge: getValueUsingPixelRatio(17, 19),
   fontSizeHero: 36,
   fontSizeh2: 19,
@@ -68,7 +66,6 @@ export default {
   fontSizeNormalHeight: getValueUsingPixelRatio(20, 28),
   fontSizeSignInHeroXSmall: 26,
   fontSizeSignInHeroBody: 20,
-  iconSizeXXXSmall: 4,
   iconSizeExtraSmall: 12,
   iconSizeSmall: 16,
   iconSizeMedium: 18,
@@ -78,7 +75,6 @@ export default {
   iconSizeExtraLarge: 40,
   iconSizeSuperLarge: 60,
   iconBottomBar: 24,
-  iconHeader: 48,
   searchWindowHeight: 50,
   extraSmallMobileResponsiveWidthBreakpoint: 320,
   extraSmallMobileResponsiveHeightBreakpoint: 667,
@@ -167,8 +163,6 @@ export default {
   drinkWheelRowNameLineHeight: 26,
   kpiValueLineHeight: 28,
   sessionJoinCodeLineHeight: 44,
-  // For the helper class `lh16`, which is named by its number as well.
-  fixedLineHeight16: 16,
 
   // The white margin around a QR code, which cameras need to find its edge.
   qrCodePanelPadding: 12,

@@ -14,10 +14,6 @@ export default {
     minHeight: '100%',
   },
 
-  mnw2: {
-    minWidth: 8,
-  },
-
   mnw25: {
     minWidth: '25%',
   },
@@ -36,8 +32,5 @@ export default {
 
   mw100: {
     maxWidth: '100%',
-  },
-  wAuto: {
-    width: 'auto',
   },
 } satisfies Record<string, ViewStyle>;

@@ -53,7 +53,6 @@ type ThemeColors = {
   shadow: Color;
   componentBG: Color;
   hoverComponentBG: Color;
-  activeComponentBG: Color;
   sidebar: Color;
   heading: Color;
   textLight: Color;
@@ -74,7 +73,6 @@ type ThemeColors = {
   skeletonHighlight: Color;
   white: Color;
   black: Color;
-  iconMenuBack: Color;
   /** Behind the picture at the top of a confirmation. */
   confirmImageBG: Color;
   /** The weekly trend line, darker than the bars under it. */
