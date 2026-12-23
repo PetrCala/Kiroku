@@ -399,7 +399,12 @@ class StyleMigration {
   private insert(insertions: Insertion[]): void {
     insertions.forEach(({file, before, text}) => {
       const editor = this.getEditor(file);
-      if (editor.text.includes(text.trim())) {
+      // Done when one of its entries is there. Others may have gone again since.
+      const names = [...text.matchAll(/^\s*(?:const )?(\w+)(?::| =)/gm)];
+      const isDone = names.some(([, name]) =>
+        new RegExp(`^\\s*(?:const )?${name}(?::| =)`, 'm').test(editor.text),
+      );
+      if (isDone || editor.text.includes(text.trim())) {
         return;
       }
       const parts = editor.text.split(before);
