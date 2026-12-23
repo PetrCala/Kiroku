@@ -3,17 +3,19 @@ import {test, expect} from '../fixtures/auth';
 import {reachAuthenticatedApp} from '../fixtures/devGates';
 import {readPersistedFeatureFlags} from '../fixtures/featureFlags';
 import {CODE, emptyWorld, FakeGroupsApi, FLAGS, ME} from '../fixtures/groups';
-import type {World} from '../fixtures/groups';
+import type {Call, World} from '../fixtures/groups';
 import {
   ADAM,
   BARA,
   buildGroup,
+  buildGroupSession,
   buildMonths,
   buildOwnGroup,
   FRIENDS,
   GROUP_ID,
   KUBA,
   PEOPLE,
+  SESSION_ID,
   TERKA,
 } from '../fixtures/groupWorlds';
 import {FriendsPage} from '../pages/FriendsPage';
@@ -263,11 +265,10 @@ test.describe('groups', () => {
     expect(api.callsTo('POST', /compare$/)).toEqual([]);
   });
 
-  test("list friends' sessions, and nothing older than the last of them", async ({
+  test("list friends' sessions, and none of the user's own", async ({
     authedPage: page,
   }) => {
     const groups = new GroupsPage(page);
-    // Newer than anything the account has, so none of its own fits in.
     const sessionID = '-Ne2eFeed00000000001';
     const feed = {
       [GROUP_ID]: [feedSession(KUBA, sessionID, Date.now() - 1_000)],
@@ -299,6 +300,96 @@ test.describe('groups', () => {
       'No sessions yet',
     );
     await expect(groups.feedCards()).toHaveCount(0);
+  });
+
+  test("show a session that's on, and lead to joining it", async ({
+    authedPage: page,
+  }) => {
+    const groups = new GroupsPage(page);
+    const session = buildGroupSession();
+    const api = await open(
+      page,
+      world({
+        groups: {[GROUP_ID]: buildGroup({sessions: {[SESSION_ID]: session}})},
+        sessionPreview: {
+          name: session.name,
+          start_time: session.start_time,
+          timezone: session.timezone,
+          member_count: 5,
+          host: {userID: KUBA, profile: {display_name: PEOPLE[KUBA].name}},
+        },
+      }),
+      `/groups/${GROUP_ID}`,
+    );
+
+    const card = groups.id(`group-session-${SESSION_ID}`);
+    await expect(card).toContainText('Pivo u Kuby');
+    await expect(groups.id(`group-session-host-${SESSION_ID}`)).toHaveText(
+      'Hosted by Kuba Dvořák',
+    );
+    // Friends and the host by name, and everybody else in the count.
+    await expect(groups.id(`group-session-detail-${SESSION_ID}`)).toHaveText(
+      /^since .+ · Kuba Dvořák, Terka Nováková and 3 more$/,
+    );
+    await expect(card).not.toContainText('Adam');
+    // The user isn't in it, so they can still start one of their own.
+    await expect(groups.id('group-start-session')).toBeVisible();
+    expect(api.callsTo('GET', /\/code$/)).toEqual([]);
+
+    await groups.id(`group-session-open-${SESSION_ID}`).click();
+    await expect(groups.id('shared-session-join-title')).toContainText(
+      'Pivo u Kuby',
+    );
+    await expect(groups.id('shared-session-join-button')).toBeVisible();
+    // The tap only leads to the screen that asks.
+    expect(api.callsTo('POST', /shared-sessions/)).toEqual([]);
+  });
+
+  test('have one way to open a session the user is in', async ({
+    authedPage: page,
+  }) => {
+    const groups = new GroupsPage(page);
+    const api = await open(
+      page,
+      world({groups: {[GROUP_ID]: buildGroup()}}),
+      `/groups/${GROUP_ID}`,
+    );
+    await groups.id('group-start-session').click();
+    await groups.id('group-start-submit').click();
+    const live = new SessionPage(page).liveScreen();
+    await expect(live).toBeVisible();
+    await expect
+      .poll(() => api.callsTo('POST', /groups\/[^/]+\/sessions$/).length)
+      .toBe(1);
+
+    await page.goBack();
+    const card = groups.id(/^group-session-open-/);
+    await expect(card).toHaveText('Open');
+    await expect(groups.id(/^group-session-host-/)).toHaveText('You host it');
+    await expect(groups.id('group-start-session')).toHaveCount(0);
+    await expect(groups.id('group-invite')).toBeVisible();
+
+    await card.click();
+    await expect(live).toBeVisible();
+  });
+
+  test('close on somebody who was taken out while looking', async ({
+    authedPage: page,
+  }) => {
+    const groups = new GroupsPage(page);
+    const api = await open(
+      page,
+      world({groups: {[GROUP_ID]: buildGroup()}}),
+      `/groups/${GROUP_ID}`,
+    );
+    await expect(groups.id('group-people-count')).toHaveText('5 people');
+
+    // The page hears of it with the next thing the user does.
+    delete api.world.groups[GROUP_ID];
+    await groups.id('group-month-accept').click();
+    await expect(groups.id('group-gone')).toBeVisible();
+    await expect(groups.id('group-page')).toHaveCount(0);
+    await expect(groups.id('group-start-session')).toHaveCount(0);
   });
 
   test('let the owner make an admin and remove somebody', async ({
@@ -360,6 +451,8 @@ test.describe('groups', () => {
 
     await expect(row).toContainText('Parta z práce');
     await expect(row).toContainText('invited you');
+    // Nobody has to answer it to get a group of their own.
+    await expect(groups.firstGroupLine()).toBeVisible();
     await groups.id(`group-invite-join-${INVITE_ID}`).click();
     await expect(groups.id('group-join-title')).toHaveText(
       'Join Parta z práce?',
@@ -373,6 +466,55 @@ test.describe('groups', () => {
     expect(
       api.callsTo('POST', /respond$/).map(call => call.body),
     ).toMatchObject([{accept: false}]);
+  });
+
+  test('can be reported by somebody who is only invited', async ({
+    authedPage: page,
+  }) => {
+    const groups = new GroupsPage(page);
+    const api = await open(
+      page,
+      world({invites: invite()}),
+      `/groups/${INVITE_ID}/invited`,
+    );
+    await groups.id('group-join-report').click();
+    await groups.id('group-report-inappropriate-name').click();
+    await groups.id('group-report-submit').click();
+    await groups.confirm('OK').click();
+
+    await expect(groups.id('group-join-title')).toBeVisible();
+    await expect(groups.id('ReportGroupScreen')).toHaveCount(0);
+    expect(api.callsTo('POST', /report$/)[0].body).toMatchObject({
+      reason: 'inappropriate_name',
+    });
+  });
+
+  test('let somebody stop comparing who hides from all friends', async ({
+    authedPage: page,
+  }) => {
+    const groups = new GroupsPage(page);
+    const api = await open(
+      page,
+      world({
+        groups: {[GROUP_ID]: buildGroup({shares_month: true})},
+        months: {[GROUP_ID]: buildMonths()},
+        hidesFromAll: true,
+      }),
+      `/groups/${GROUP_ID}/settings`,
+    );
+    const compare = page.getByRole('switch', {name: 'Compare my month'});
+
+    await expect(groups.id('group-settings-compare-detail')).toContainText(
+      'You hide your data from all friends',
+    );
+    await expect(compare).toBeChecked();
+    await compare.click();
+    await expect(compare).not.toBeChecked();
+    // Turning it on again waits until they stop hiding.
+    await expect(compare).toBeDisabled();
+    expect(
+      api.callsTo('POST', /compare$/).map(call => call.body),
+    ).toMatchObject([{share: false}]);
   });
 
   test('wait for an answer in the notification list too', async ({
@@ -466,5 +608,51 @@ test.describe('groups', () => {
     await expect(new SessionPage(page).liveScreen()).toBeVisible();
     await expect.poll(() => messages.join(' ')).toContain('invite');
     await expect(new SessionPage(page).liveScreen()).toBeVisible();
+  });
+
+  test('start the session while the group call gets no answer', async ({
+    authedPage: page,
+  }) => {
+    const groups = new GroupsPage(page);
+    const api = await open(
+      page,
+      world({groups: {[GROUP_ID]: buildGroup()}}),
+      `/groups/${GROUP_ID}`,
+    );
+    const isGroupCall = (call: Call) =>
+      call.method === 'POST' && /groups\/[^/]+\/sessions$/.test(call.path);
+    api.override = call => (isGroupCall(call) ? {hang: true} : undefined);
+
+    await groups.id('group-start-session').click();
+    await groups.id('group-start-submit').click();
+    await expect(new SessionPage(page).liveScreen()).toBeVisible();
+    // It went out, so the session wasn't on screen for want of asking.
+    await expect.poll(() => api.calls.filter(isGroupCall).length).toBe(1);
+    await expect(new SessionPage(page).liveScreen()).toBeVisible();
+  });
+
+  test('start the session without a connection', async ({authedPage: page}) => {
+    const groups = new GroupsPage(page);
+    const api = await open(
+      page,
+      world({groups: {[GROUP_ID]: buildGroup()}}),
+      `/groups/${GROUP_ID}`,
+    );
+    const messages: string[] = [];
+    page.on('dialog', dialog => {
+      messages.push(dialog.message());
+      dialog.accept().catch(() => {});
+    });
+    await expect(groups.id('group-people-count')).toBeVisible();
+    await page.context().setOffline(true);
+    await expect(groups.id('group-invite')).toBeDisabled();
+
+    await groups.id('group-start-session').click();
+    await groups.id('group-start-submit').click();
+    await expect(new SessionPage(page).liveScreen()).toBeVisible();
+    await expect.poll(() => messages.join(' ')).toContain('invite');
+    await expect(new SessionPage(page).liveScreen()).toBeVisible();
+    expect(api.callsTo('POST', /groups\/[^/]+\/sessions$/)).toEqual([]);
+    await page.context().setOffline(false);
   });
 });

@@ -58,6 +58,26 @@ export function buildOwnGroup(overrides: Partial<Group> = {}): Group {
   });
 }
 
+/** A session of Kuba's on the group's page, with five people in it. */
+export const SESSION_ID = '-Ne2eSession00000001';
+
+export function buildGroupSession(): NonNullable<Group['sessions']>[string] {
+  return {
+    name: 'Pivo u Kuby',
+    start_time: Date.now() - 45 * 60_000,
+    timezone: 'Europe/Prague',
+    host_id: KUBA,
+    // Adam was a friend until a moment ago, as far as the server knew.
+    member_ids: [KUBA, TERKA, ADAM],
+    other_count: 2,
+    is_member: false,
+  };
+}
+
+/**
+ * Adam isn't a friend, and a server that filters wouldn't send his row. It's
+ * here so that a page that shows him gets caught.
+ */
 export function buildMonths(): {current: GroupMonth; previous: GroupMonth} {
   return {
     current: {
@@ -68,6 +88,7 @@ export function buildMonths(): {current: GroupMonth; previous: GroupMonth} {
         [ME]: {free_days: 19, usual: 'beer'},
         [KUBA]: {free_days: 12, usual: 'beer'},
         [BARA]: {nothing_logged: true},
+        [ADAM]: {free_days: 5, usual: 'shot'},
       },
       own_before: {days: 22, free_days: 17},
     },
@@ -79,6 +100,7 @@ export function buildMonths(): {current: GroupMonth; previous: GroupMonth} {
         [KUBA]: {free_days: 20},
         [TERKA]: {free_days: 28},
         [BARA]: {nothing_logged: true},
+        [ADAM]: {free_days: 9},
       },
     },
   };
