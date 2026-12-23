@@ -79,6 +79,28 @@ jest.mock('@hooks/useLocalize', () => ({
   }),
 }));
 jest.mock('@components/Icon', () => ({__esModule: true, default: () => null}));
+jest.mock('@components/Button', () => {
+  const {Pressable, Text} = require('react-native') as {
+    Pressable: React.ComponentType<Record<string, unknown>>;
+    Text: React.ComponentType<Record<string, unknown>>;
+  };
+  return {
+    __esModule: true,
+    default: ({
+      onPress,
+      testID,
+      text,
+    }: {
+      onPress: () => void;
+      testID: string;
+      text: string;
+    }) => (
+      <Pressable accessibilityRole="button" onPress={onPress} testID={testID}>
+        <Text>{text}</Text>
+      </Pressable>
+    ),
+  };
+});
 jest.mock('@components/Pressable', () => {
   const {Pressable} = require('react-native') as {
     Pressable: React.ComponentType<Record<string, unknown>>;

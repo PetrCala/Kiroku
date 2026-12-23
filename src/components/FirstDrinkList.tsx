@@ -20,6 +20,7 @@ import * as App from '@userActions/App';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
 import type {DrinkKey} from '@src/types/onyx';
+import Button from './Button';
 import DrinkTypeIcon from './DrinkTypeIcon';
 import Icon from './Icon';
 import * as KirokuIcons from './Icon/KirokuIcons';
@@ -79,7 +80,7 @@ function FirstDrinkRow({drinkKey, serving, onPress}: FirstDrinkRowProps) {
   );
 }
 
-type TextButtonProps = {
+type OtherStartButtonProps = {
   text: string;
 
   onPress: () => void;
@@ -87,18 +88,18 @@ type TextButtonProps = {
   testID: string;
 };
 
-function TextButton({text, onPress, testID}: TextButtonProps) {
+function OtherStartButton({text, onPress, testID}: OtherStartButtonProps) {
   const styles = useThemeStyles();
 
   return (
-    <PressableWithFeedback
-      accessibilityLabel={text}
-      role={CONST.ROLE.BUTTON}
-      onPress={onPress}
-      style={styles.firstDrinkTextButton}
-      testID={testID}>
-      <Text style={styles.firstDrinkTextButtonText}>{text}</Text>
-    </PressableWithFeedback>
+    <View style={styles.firstDrinkOtherStart}>
+      <Button
+        text={text}
+        onPress={onPress}
+        innerStyles={styles.firstDrinkOtherStartButton}
+        testID={testID}
+      />
+    </View>
   );
 }
 
@@ -153,8 +154,10 @@ function FirstDrinkList() {
   };
 
   return (
-    <View style={[styles.drinkCardColumn, styles.pt5]} testID="first-drinks">
-      <View style={[styles.ph1, styles.mb4]}>
+    <View
+      style={[styles.drinkCardColumn, styles.ph1, styles.pt5]}
+      testID="first-drinks">
+      <View style={styles.mb4}>
         <Text style={styles.textHeadlineH1}>
           {translate('homeScreen.firstDrink.title')}
         </Text>
@@ -181,13 +184,13 @@ function FirstDrinkList() {
           />
         ))}
       </View>
-      <View style={styles.firstDrinkTextButtons}>
-        <TextButton
+      <View style={styles.firstDrinkOtherStarts}>
+        <OtherStartButton
           text={translate('homeScreen.firstDrink.somethingElse')}
           onPress={() => startOnce(() => startLive())}
           testID="first-drink-something-else"
         />
-        <TextButton
+        <OtherStartButton
           text={translate('homeScreen.firstDrink.addPastNight')}
           onPress={() => startOnce(createEditDrinkingSession)}
           testID="first-drink-past-night"

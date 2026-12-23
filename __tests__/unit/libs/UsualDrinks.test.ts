@@ -1,5 +1,6 @@
 import {
   GENERAL_DRINK_ORDER,
+  PICKER_DRINK_ORDER,
   getFirstDrinkKeys,
   getOnboardingPick,
   getPickSignature,
@@ -30,9 +31,12 @@ function picked(...drinkKeys: DrinkKey[]): UsualDrinksPick {
   return drinkKeys.reduce(togglePickedDrink, getOnboardingPick(undefined));
 }
 
-describe('GENERAL_DRINK_ORDER', () => {
+describe.each([
+  ['GENERAL_DRINK_ORDER', GENERAL_DRINK_ORDER],
+  ['PICKER_DRINK_ORDER', PICKER_DRINK_ORDER],
+])('%s', (_name, order) => {
   it('names every drink type once', () => {
-    expect([...GENERAL_DRINK_ORDER].sort()).toEqual(Object.values(KEYS).sort());
+    expect([...order].sort()).toEqual(Object.values(KEYS).sort());
   });
 });
 
