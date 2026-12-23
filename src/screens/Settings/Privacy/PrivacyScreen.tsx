@@ -73,12 +73,7 @@ function PrivacyScreen() {
     pendingCrashReporting ?? persistedCrashReporting;
 
   // Absent ⇒ off: nothing is collected before somebody says yes.
-  const persistedUsageData = preferences?.usage_data_enabled === true;
-  const [pendingUsageData, setPendingUsageData] = useState<boolean | null>(
-    null,
-  );
-  const [savingUsageData, setSavingUsageData] = useState(false);
-  const displayUsageData = pendingUsageData ?? persistedUsageData;
+  const isUsageDataEnabled = preferences?.usage_data_enabled === true;
 
   // Absent ⇒ off (strict opt-in consent default).
   const persistedEmailMarketing = preferences?.email_marketing_consent === true;
@@ -156,20 +151,10 @@ function PrivacyScreen() {
   };
 
   const onToggleUsageData = (next: boolean) => {
-    if (savingUsageData || next === displayUsageData) {
+    if (next === isUsageDataEnabled) {
       return;
     }
-    setPendingUsageData(next);
-    setSavingUsageData(true);
-    Preferences.updatePreferences({
-      usage_data_enabled: next,
-    })
-      .catch(error => {
-        setPendingUsageData(null);
-        const errorMessage = error instanceof Error ? error.message : '';
-        showAlert(translate('privacyScreen.error.save'), errorMessage);
-      })
-      .finally(() => setSavingUsageData(false));
+    Privacy.setUsageDataEnabled(next, privacyMetadata?.usageData);
   };
 
   const onToggleEmailMarketing = (next: boolean) => {
@@ -362,29 +347,34 @@ function PrivacyScreen() {
               />
             </View>
             {areProductEventsEnabled ? (
-              <View
-                style={[
-                  styles.flexRow,
-                  styles.alignItemsCenter,
-                  styles.justifyContentBetween,
-                  styles.mb4,
-                ]}>
-                <View style={[styles.flexColumn, styles.flex1, styles.mr3]}>
-                  <Text style={[styles.textNormal, styles.textStrong]}>
-                    {translate('privacyScreen.usageData.label')}
-                  </Text>
-                  <Text style={[styles.textMicroSupporting, styles.mt1]}>
-                    {translate('privacyScreen.usageData.description')}
-                  </Text>
+              <OfflineWithFeedback
+                pendingAction={privacyMetadata?.usageData?.pendingAction}
+                errors={privacyMetadata?.usageData?.errors}
+                onClose={Privacy.clearUsageDataError}
+                style={styles.mb4}>
+                <View
+                  style={[
+                    styles.flexRow,
+                    styles.alignItemsCenter,
+                    styles.justifyContentBetween,
+                  ]}>
+                  <View style={[styles.flexColumn, styles.flex1, styles.mr3]}>
+                    <Text style={[styles.textNormal, styles.textStrong]}>
+                      {translate('privacyScreen.usageData.label')}
+                    </Text>
+                    <Text style={[styles.textMicroSupporting, styles.mt1]}>
+                      {translate('privacyScreen.usageData.description')}
+                    </Text>
+                  </View>
+                  <Switch
+                    accessibilityLabel={translate(
+                      'privacyScreen.usageData.label',
+                    )}
+                    isOn={isUsageDataEnabled}
+                    onToggle={onToggleUsageData}
+                  />
                 </View>
-                <Switch
-                  accessibilityLabel={translate(
-                    'privacyScreen.usageData.label',
-                  )}
-                  isOn={displayUsageData}
-                  onToggle={onToggleUsageData}
-                />
-              </View>
+              </OfflineWithFeedback>
             ) : null}
           </View>
         </Section>

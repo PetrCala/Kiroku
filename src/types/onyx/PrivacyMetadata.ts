@@ -11,7 +11,7 @@ type PrivacyActionState = {
   /** The server accepted the write */
   isConfirmed?: boolean | null;
 
-  /** A visibility flag's value from before the writes still pending */
+  /** A setting's value from before the writes still pending */
   valueBeforePending?: boolean | null;
 };
 
@@ -22,6 +22,9 @@ type PrivacyMetadata = {
 
   /** "Hide my data from this friend", keyed by the friend's userID */
   hiddenFrom?: Record<UserID, PrivacyActionState | null> | null;
+
+  /** "Share how you use Kiroku" */
+  usageData?: PrivacyActionState | null;
 
   /** "Clear location history" */
   locationPurge?: PrivacyActionState | null;
