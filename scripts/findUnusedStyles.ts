@@ -5,6 +5,8 @@
  * Ported from Expensify's script of the same name. The names and the reading of `index.ts` are theirs. What differs is how a use is found:
  * theirs looks for the key's name anywhere in the source, this one asks the type checker what each access reads (see `utils/StyleUsage.ts`).
  * So a key can't hide behind a local style, a prop or a variable of the same name.
+ *
+ * It looks at top-level keys only. A group of styles such as `offlineFeedback` counts as used when any style in it is.
  */
 import path from 'path';
 import CLI from './utils/CLI';
@@ -15,7 +17,7 @@ import {
   success as logSuccess,
 } from './utils/Logger';
 import StyleUsage, {createStyleProgram} from './utils/StyleUsage';
-import type {StyleEntity} from './utils/StyleUsage';
+import type {OpaqueUse, StyleEntity} from './utils/StyleUsage';
 
 type StyleDefinition = {
   key: string;
@@ -102,6 +104,11 @@ class ComprehensiveStylesFinder {
       .sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
   }
 
+  /** Places that read the styles in a way no single key can be told from, such as `styles[name]` with any string. A key may be used there. */
+  public findOpaqueUses(): OpaqueUse[] {
+    return this.getUsage().opaqueUses.filter(({object}) => object === 'index');
+  }
+
   private toDefinition(
     entity: StyleEntity,
     usage: StyleUsage,
@@ -156,13 +163,13 @@ function main() {
 
   if (unusedStyles.length === 0) {
     logSuccess(
-      `No unused styles found among ${finder.getDefinitionCount()} keys.`,
+      `No unused styles found among ${finder.getDefinitionCount()} top-level keys.`,
     );
     return;
   }
 
   logError(
-    `Found ${unusedStyles.length} unused styles among ${finder.getDefinitionCount()} keys.`,
+    `Found ${unusedStyles.length} unused styles among ${finder.getDefinitionCount()} top-level keys.`,
   );
   Object.entries(REASON_TITLES).forEach(([reason, title]) => {
     const styles = unusedStyles.filter(style => style.reason === reason);
@@ -175,6 +182,16 @@ function main() {
       logErrorDetail(`${key} ${file}:${line}:${column}${users}`);
     });
   });
+
+  const opaqueUses = finder.findOpaqueUses();
+  if (opaqueUses.length > 0) {
+    console.log(
+      '\nBefore deleting a key, check these places. They read the styles in a way this script cannot follow:',
+    );
+    opaqueUses.forEach(({file, line, text, reason}) =>
+      logErrorDetail(`${file}:${line} ${text} (${reason})`),
+    );
+  }
   process.exit(1);
 }
 
