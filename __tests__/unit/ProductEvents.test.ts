@@ -92,9 +92,15 @@ jest.mock('@libs/ProductEvents/canStoreEvents', () => ({
   },
 }));
 
-const mockGetIdToken = jest.fn<Promise<string>, []>();
+// The write queue is empty here. `ProductEventsConsentWrite` has the real one.
+jest.mock('@userActions/PersistedRequests', () => ({
+  getUnanswered: () => [],
+  subscribe: () => () => {},
+}));
+
+const mockGetIdToken = jest.fn<Promise<string>, [boolean?]>();
 const mockSignOut = jest.fn();
-let mockCurrentUser: {uid: string; getIdToken: () => Promise<string>} | null =
+let mockCurrentUser: {uid: string; getIdToken: typeof mockGetIdToken} | null =
   null;
 jest.mock('@libs/Firebase/FirebaseApp', () => ({
   getFirebaseAuth: () => ({currentUser: mockCurrentUser, signOut: mockSignOut}),
@@ -126,9 +132,24 @@ let LoggingFlow: typeof LoggingFlowModule;
 let FeatureFlags: typeof FeatureFlagsModule;
 let reportExposure: typeof reportExposureFunction;
 
-function answer(status: number) {
-  return () => Promise.resolve({ok: status >= 200 && status < 300, status});
+/** A server that answers with `status`, and with `readBody` when it's read. */
+function answer(
+  status: number,
+  readBody: () => Promise<unknown> = () =>
+    Promise.resolve({accepted: 1, dropped: 0}),
+) {
+  return () =>
+    Promise.resolve({
+      ok: status >= 200 && status < 300,
+      status,
+      json: readBody,
+    });
 }
+
+/** How kiroku-api answers a token that has expired: with a 200. */
+const answerExpiredToken = answer(200, () =>
+  Promise.resolve({jsonCode: 407, onyxData: []}),
+);
 
 function never<TValue>(): Promise<TValue> {
   return new Promise(() => {});
@@ -734,6 +755,67 @@ describe('an answer', () => {
     expect(stored()).toBeUndefined();
   });
 
+  it('of 200 that says the token expired keeps the batch', async () => {
+    await launchAndClear();
+    mockFetch.mockImplementation(answerExpiredToken);
+    logNumbered(1);
+    await jest.advanceTimersByTimeAsync(10 * SECOND);
+    expect(sentNumbers()).toEqual([1]);
+    expect(storedNumbers()).toEqual([1]);
+
+    mockFetch.mockImplementation(answer(200));
+    logNumbered(2);
+    await jest.advanceTimersByTimeAsync(10 * SECOND);
+    expect(sentNumbers()).toEqual([1, 1, 2]);
+    expect(stored()).toBeNull();
+  });
+
+  // On a device whose clock is behind, Firebase takes the same token for good.
+  it('about an expired token gets a fresh one for the next try only', async () => {
+    let current = 'token-old';
+    mockGetIdToken.mockImplementation(isForced => {
+      current = isForced ? 'token-fresh' : current;
+      return Promise.resolve(current);
+    });
+    await launchAndClear();
+    mockGetIdToken.mockClear();
+    mockFetch.mockImplementationOnce(answerExpiredToken);
+    for (let i = 1; i <= 3; i++) {
+      logNumbered(i);
+      // eslint-disable-next-line no-await-in-loop -- one batch after another
+      await jest.advanceTimersByTimeAsync(10 * SECOND);
+    }
+
+    const tokens = mockFetch.mock.calls.map(
+      ([, init]) => (init.headers as Record<string, string>).Authorization,
+    );
+    expect(tokens).toEqual([
+      'Bearer token-old',
+      'Bearer token-fresh',
+      'Bearer token-fresh',
+    ]);
+    expect(mockGetIdToken.mock.calls.filter(([force]) => force)).toHaveLength(
+      1,
+    );
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['is no JSON', () => Promise.reject(new SyntaxError('<html>'))],
+    ['is empty', () => Promise.resolve(null)],
+    ['is a text', () => Promise.resolve('ok')],
+    ['says 200', () => Promise.resolve({jsonCode: 200})],
+  ])('of 200 whose body %s is a yes', async (_, readBody) => {
+    await launchAndClear();
+    mockFetch.mockImplementation(answer(200, readBody));
+    logNumbered(1);
+    await jest.advanceTimersByTimeAsync(10 * SECOND);
+    logNumbered(2);
+    await jest.advanceTimersByTimeAsync(10 * SECOND);
+
+    expect(sentNumbers()).toEqual([1, 2]);
+    expect(stored()).toBeUndefined();
+  });
+
   it('that never comes stops being waited for', async () => {
     await launchAndClear();
     mockFetch.mockImplementation(() => never());
@@ -840,6 +922,26 @@ describe('offline', () => {
     expect(storedNumbers()).toHaveLength(200);
     expect(storedNumbers()?.[0]).toBe(30);
     expect(storedNumbers()?.[199]).toBe(229);
+  });
+
+  // An experiment can't be read without them, and there's one in a run.
+  it('lets go of everything else before an exposure', async () => {
+    logNumbered(0);
+    reportExposure(USER, 'SESSION_FEED', 'feed_1', 'control');
+    for (let i = 1; i < 230; i++) {
+      logNumbered(i);
+    }
+    await jest.advanceTimersByTimeAsync(10 * SECOND);
+    moveApp('background');
+    await settle();
+
+    expect(stored()?.events).toHaveLength(200);
+    expect(stored()?.events[0]).toMatchObject({
+      name: 'experiment_exposed',
+      props: {experiment: 'feed_1'},
+    });
+    expect(storedNumbers()?.slice(1, 3)).toEqual([31, 32]);
+    expect(storedNumbers()?.at(-1)).toBe(229);
   });
 
   it('sends them in the next run of the app', async () => {
@@ -1427,6 +1529,28 @@ describe('experiment_exposed', () => {
 
     expect(exposures()).toHaveLength(1);
   });
+
+  it.each([
+    ['the token', () => mockGetIdToken.mockImplementationOnce(() => never())],
+    [
+      'the environment',
+      () => mockGetEnvironment.mockImplementationOnce(() => never()),
+    ],
+  ])(
+    'is counted again when it was thrown away while waiting for %s',
+    async (_, hang) => {
+      await launchAndClear();
+      hang();
+      report();
+      await jest.advanceTimersByTimeAsync(11 * SECOND);
+      setPreferences(false);
+      setPreferences(true);
+      report();
+      await jest.advanceTimersByTimeAsync(10 * SECOND);
+
+      expect(exposures()).toHaveLength(1);
+    },
+  );
 
   // The server may have it, whatever its answer was or would have been.
   it.each([
