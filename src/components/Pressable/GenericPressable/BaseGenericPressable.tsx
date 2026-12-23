@@ -31,13 +31,11 @@ function GenericPressable(
     hoverStyle = {},
     focusStyle = {},
     pressStyle = {},
-    screenReaderActiveStyle = {},
     shouldUseHapticsOnLongPress = true,
     shouldUseHapticsOnPress = false,
     nextFocusRef,
     keyboardShortcut,
     shouldUseAutoHitSlop = false,
-    enableInScreenReaderStates = CONST.SCREEN_READER_STATES.ALL,
     onPressIn,
     onPressOut,
     accessible = true,
@@ -54,19 +52,8 @@ function GenericPressable(
   const [hitSlop, onLayout] = Accessibility.useAutoHitSlop();
   const [isHovered, setIsHovered] = useState(false);
 
-  const isDisabled = useMemo(() => {
-    let shouldBeDisabledByScreenReader = false;
-    if (enableInScreenReaderStates === CONST.SCREEN_READER_STATES.ACTIVE) {
-      shouldBeDisabledByScreenReader = !isScreenReaderActive;
-    }
-
-    if (enableInScreenReaderStates === CONST.SCREEN_READER_STATES.DISABLED) {
-      shouldBeDisabledByScreenReader = isScreenReaderActive;
-    }
-
-    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-    return disabled || shouldBeDisabledByScreenReader || isExecuting;
-  }, [isScreenReaderActive, enableInScreenReaderStates, disabled, isExecuting]);
+  // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+  const isDisabled = disabled || isExecuting;
 
   const shouldUseDisabledCursor = useMemo(
     () => isDisabled && !isExecuting,
@@ -186,8 +173,6 @@ function GenericPressable(
       style={state => [
         cursorStyle,
         StyleUtils.parseStyleFromFunction(style, state),
-        isScreenReaderActive &&
-          StyleUtils.parseStyleFromFunction(screenReaderActiveStyle, state),
         state.focused && StyleUtils.parseStyleFromFunction(focusStyle, state),
         (state.hovered || isHovered) &&
           StyleUtils.parseStyleFromFunction(hoverStyle, state),

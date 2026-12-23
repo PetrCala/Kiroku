@@ -10,9 +10,7 @@ import type {
   View,
   ViewStyle,
 } from 'react-native';
-import type {ValueOf} from 'type-fest';
 import type {Shortcut} from '@libs/KeyboardShortcut';
-import type CONST from '@src/CONST';
 
 type StylePropWithFunction =
   | StyleProp<ViewStyle>
@@ -105,24 +103,6 @@ type PressableProps = RNPressableProps &
      * @example state => ({backgroundColor: state.pressed ? 'red' : 'blue'})
      */
     pressStyle?: StylePropWithFunction;
-
-    /**
-     * style for when the component is active and the screen reader is on.
-     * Can be a function that receives the component's state (active, disabled, hover, focus, pressed, isScreenReaderActive)
-     * @default {}
-     * @example {backgroundColor: 'red'}
-     * @example state => ({backgroundColor: state.isScreenReaderActive ? 'red' : 'blue'})
-     */
-    screenReaderActiveStyle?: StylePropWithFunction;
-
-    /**
-     * Specifies if the component should be accessible when the screen reader is on
-     * @default 'all'
-     * @example 'all' - the component is accessible regardless of screen reader state
-     * @example 'active' - the component is accessible only when the screen reader is on
-     * @example 'disabled' - the component is not accessible when the screen reader is on
-     */
-    enableInScreenReaderStates?: ValueOf<typeof CONST.SCREEN_READER_STATES>;
 
     /**
      * Specifies which component should be focused after interacting with this component

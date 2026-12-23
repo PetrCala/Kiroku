@@ -8,7 +8,6 @@ function PressableWithoutFeedback(
     pressStyle,
     hoverStyle,
     focusStyle,
-    screenReaderActiveStyle,
     shouldUseHapticsOnPress,
     shouldUseHapticsOnLongPress,
     ...rest
