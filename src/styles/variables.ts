@@ -154,6 +154,17 @@ export default {
   servingPadChipHeight: 40,
   servingPadKeyGap: 6,
   servingPadKeyMinHeight: 40,
+  drinkTypeIconSize: 34,
+  // Small beer shares the beer icon; it is drawn smaller to tell them apart.
+  drinkTypeIconSizeSmall: 27,
+  // Holds the name and the serving under it at every text size.
+  drinkCardRowHeight: Math.max(60, getValueUsingPixelRatio(60, 70)),
+  drinkCardCheckIconSize: 13,
+  drinkCardChevronSize: 10,
+  // Holds the longest text of the two buttons under Home's first drinks.
+  firstDrinkOtherStartMinWidth: getValueUsingPixelRatio(155, 212),
+  // Two narrow buttons with a size like "1000 ml" between them.
+  drinkCardStepperMinWidth: getValueUsingPixelRatio(152, 164),
   sessionDrinksTabHeight: 50,
   sessionDrinksInputWindowSize: 44,
   sessionColorMarkerSize: 20,

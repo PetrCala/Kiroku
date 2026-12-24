@@ -51,6 +51,10 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
           path: ROUTES.ONBOARDING_DISPLAY_NAME,
           exact: true,
         },
+        [SCREENS.ONBOARDING.USUAL_DRINKS]: {
+          path: ROUTES.ONBOARDING_USUAL_DRINKS,
+          exact: true,
+        },
       },
     },
     [NAVIGATORS.RIGHT_MODAL_NAVIGATOR]: {
@@ -129,6 +133,10 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
             },
             [SCREENS.SETTINGS.PREFERENCES.DRINKS_TO_UNITS]: {
               path: ROUTES.SETTINGS_DRINKS_TO_UNITS,
+              exact: true,
+            },
+            [SCREENS.SETTINGS.PREFERENCES.USUAL_DRINKS]: {
+              path: ROUTES.SETTINGS_USUAL_DRINKS,
               exact: true,
             },
             [SCREENS.SETTINGS.PREFERENCES.COLOR_PALETTE]: {

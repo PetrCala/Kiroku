@@ -85,6 +85,8 @@ import type {
   DrinksToUnits,
   Theme,
   SessionColorPalette,
+  UsualDrinks,
+  UsualServing,
 } from './Preferences';
 import type Request from './Request';
 import type ReasonForLeaving from './ReasonForLeaving';
@@ -262,5 +264,7 @@ export type {
   SessionsPage,
   UserStatus,
   UserStatusList,
+  UsualDrinks,
+  UsualServing,
   WaitingProductEvents,
 };

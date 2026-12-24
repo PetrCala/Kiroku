@@ -37,6 +37,37 @@ type SessionColorPalette = {
   black: string;
 };
 
+/** The usual serving of one drink type */
+type UsualServing = {
+  /** The drink type */
+  key: DrinkKey;
+
+  /** Volume in millilitres */
+  volume_ml: number;
+
+  /** Strength as a fraction (0.05 for 5%), like a session entry has it */
+  abv: number;
+};
+
+/**
+ * What the user usually drinks (docs/onboarding.md §4.1). Written whole each
+ * time. The database drops empty lists, so read it through
+ * `normalizeUsualDrinks` and never as it is stored.
+ */
+type UsualDrinks = {
+  /** The drinks in the order picked. Empty when skipped or cleared. */
+  order: DrinkKey[];
+
+  /** When the order was last answered, a skip included (ms since the epoch).
+   *  0 when it never was and only a serving is saved. */
+  order_at: number;
+
+  /** The servings that differ from their type's default. A list and not a map:
+   *  preferences are merged deeply, and a map would keep the serving of a drink
+   *  that is no longer picked. */
+  servings: UsualServing[];
+};
+
 /** User's preferences */
 type Preferences = {
   /** User's preferred first day of week */
@@ -124,6 +155,10 @@ type Preferences = {
    *  feed (ms since the epoch). Stored per account, so the screen shows once
    *  per person and not once per device. Absent means not seen yet. */
   feed_intro_seen_at?: number;
+
+  /** What the user usually drinks, from the onboarding step or Settings.
+   *  Absent when they were never asked. Friends don't see it. */
+  usual_drinks?: UsualDrinks;
 };
 
 /** A collection of preferences of multiple users */
@@ -136,4 +171,6 @@ export type {
   PreferencesList,
   Theme,
   SessionColorPalette,
+  UsualDrinks,
+  UsualServing,
 };

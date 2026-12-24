@@ -6,7 +6,7 @@ import type {OpenFriendPreferencesParams} from '@libs/API/parameters';
 import Navigation from '@libs/Navigation/Navigation';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {Preferences, Theme} from '@src/types/onyx';
+import type {Preferences, Theme, UsualDrinks} from '@src/types/onyx';
 import type Response from '@src/types/onyx/Response';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 
@@ -67,6 +67,25 @@ function updatePreferences(updates: Partial<Preferences>): Promise<void> {
   return Promise.resolve();
 }
 
+/**
+ * Save what the user usually drinks: the onboarding step's answer
+ * (`getUsualDrinksFromOnboarding`) or a change from Settings
+ * (`getUsualDrinksFromSettings`).
+ *
+ * It is always the whole object, empty lists included. Preferences are merged,
+ * and a list is only ever replaced by another list, so one left out would keep
+ * its old value on this device.
+ */
+function saveUsualDrinks({
+  order,
+  order_at: orderAt,
+  servings,
+}: UsualDrinks): Promise<void> {
+  return updatePreferences({
+    usual_drinks: {order, order_at: orderAt, servings},
+  });
+}
+
 /** Update the user's preferred theme, then navigate back. */
 function updateTheme(theme: Theme): Promise<void> {
   const result = updatePreferences({theme});
@@ -95,4 +114,4 @@ function openFriendPreferences(userID: UserID): Promise<void | Response> {
   );
 }
 
-export {updatePreferences, updateTheme, openFriendPreferences};
+export {updatePreferences, updateTheme, saveUsualDrinks, openFriendPreferences};

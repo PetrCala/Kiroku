@@ -21,6 +21,7 @@ import type {
   DrinkingSessionList,
   DrinkKey,
   SharedSession,
+  UsualDrinks,
 } from '@src/types/onyx';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 
@@ -53,6 +54,12 @@ const mockRankedDrinkKeys: DrinkKey[] = [
 jest.mock('@hooks/useRankedDrinkKeys', () => ({
   __esModule: true,
   default: () => mockRankedDrinkKeys,
+}));
+
+let mockUsualDrinks: UsualDrinks | undefined;
+jest.mock('@hooks/useUsualDrinks', () => ({
+  __esModule: true,
+  default: () => mockUsualDrinks,
 }));
 
 // Every session the app holds: where a type's serving on other nights and the
@@ -265,6 +272,7 @@ function type(keys: string) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockSessions = undefined;
+  mockUsualDrinks = undefined;
   mockAddDrinks.mockReturnValue({entryId: 'new-entry', ts: START});
   mockAddRound.mockReturnValue({
     roundId: 'new-round',
@@ -308,6 +316,55 @@ describe('AddDrinkPanel', () => {
       entryId: 'new-entry',
       drinkKey: 'wine',
     });
+  });
+
+  it("starts from the user's usual serving and stamps it on the drink", () => {
+    mockUsualDrinks = {
+      order: ['wine'],
+      order_at: START,
+      servings: [{key: 'wine', volume_ml: 200, abv: 0.12}],
+    };
+    render(<AddDrinkPanel session={session()} />);
+
+    expect(sizeShown(200, 12)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('session-add-drink'));
+    expect(mockAddDrinks).toHaveBeenCalledWith('wine', 1, {
+      volume_ml: 200,
+      abv: 0.12,
+    });
+
+    // A drink without a usual serving stays at its type's default.
+    fireEvent.press(screen.getByTestId('wheel-pick-beer'));
+    expect(sizeShown(500, 5)).toBeTruthy();
+  });
+
+  it('starts from the serving of an earlier night over the usual one', () => {
+    mockUsualDrinks = {
+      order: ['wine'],
+      order_at: START,
+      servings: [{key: 'wine', volume_ml: 200, abv: 0.12}],
+    };
+    mockSessions = {
+      earlier: session({
+        a: drinkEntry({key: 'wine', ts: START - 7 * DAY, volume_ml: 100}),
+      }),
+    };
+    render(<AddDrinkPanel session={session()} />);
+
+    expect(sizeShown(100, 12)).toBeTruthy();
+  });
+
+  it("follows tonight's drink over the usual serving", () => {
+    mockUsualDrinks = {
+      order: ['wine'],
+      order_at: START,
+      servings: [{key: 'wine', volume_ml: 200, abv: 0.12}],
+    };
+    render(<AddDrinkPanel session={session({a: drinkEntry({key: 'wine'})})} />);
+
+    expect(sizeShown(150, 12)).toBeTruthy();
+    fireEvent.press(screen.getByTestId('session-add-drink'));
+    expect(mockAddDrinks).toHaveBeenCalledWith('wine', 1, {});
   });
 
   it('logs the drink the wheel was turned to', () => {

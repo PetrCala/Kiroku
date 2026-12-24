@@ -1,5 +1,7 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {BackHandler, View} from 'react-native';
+import {useNavigation} from '@react-navigation/native';
+import type {StackNavigationProp} from '@react-navigation/stack';
 import Button from '@components/Button';
 import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
 import Icon from '@components/Icon';
@@ -10,22 +12,21 @@ import SignOutConfirmModal from '@components/SignOutConfirmModal';
 import Text from '@components/Text';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useLocalize from '@hooks/useLocalize';
+import useOnboardingStep from '@hooks/useOnboardingStep';
+import type {OnboardingScreenName} from '@hooks/useOnboardingStep';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
-import Navigation from '@libs/Navigation/Navigation';
+import type {OnboardingModalNavigatorParamList} from '@libs/Navigation/types';
 import getPlatform from '@libs/getPlatform';
 import CONST from '@src/CONST';
 import * as Session from '@userActions/Session';
 
 type OnboardingScreenLayoutProps = {
-  /** 1-based position of this screen in the flow */
-  currentStep: number;
-
-  /** Total number of screens currently known in the flow */
-  totalSteps: number;
-
-  /** First screen blocks the back arrow and the hardware back press */
-  isFirstScreen?: boolean;
+  /**
+   * The screen this lays out. Its place in the flow gives the step counter and
+   * where back leads: to the step before, or nowhere from the first one.
+   */
+  screen: OnboardingScreenName;
 
   /** testID forwarded to the ScreenWrapper for test discovery */
   testID: string;
@@ -38,9 +39,7 @@ type OnboardingScreenLayoutProps = {
 };
 
 function OnboardingScreenLayout({
-  currentStep,
-  totalSteps,
-  isFirstScreen = false,
+  screen,
   testID,
   shouldShowOfflineIndicator = true,
   children,
@@ -49,6 +48,12 @@ function OnboardingScreenLayout({
   const theme = useTheme();
   const {translate} = useLocalize();
   const {auth} = useFirebase();
+  const navigation =
+    useNavigation<StackNavigationProp<OnboardingModalNavigatorParamList>>();
+  // Back goes to the step before by name, not to whatever screen lies below.
+  // That one depends on how onboarding was opened, and going back from a stack
+  // of one would close the modal unfinished.
+  const {currentStep, totalSteps, previousScreen} = useOnboardingStep(screen);
   const [isSignOutConfirmVisible, setIsSignOutConfirmVisible] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
 
@@ -58,10 +63,9 @@ function OnboardingScreenLayout({
       return;
     }
     const backAction = () => {
-      if (isFirstScreen) {
-        return true;
+      if (previousScreen) {
+        navigation.popTo(previousScreen);
       }
-      Navigation.goBack();
       return true;
     };
 
@@ -73,7 +77,7 @@ function OnboardingScreenLayout({
     return () => {
       subscription.remove();
     };
-  }, [isFirstScreen]);
+  }, [navigation, previousScreen]);
 
   const onSignOutConfirm = useCallback(() => {
     (async () => {
@@ -105,9 +109,9 @@ function OnboardingScreenLayout({
           styles.pv3,
         ]}>
         <View style={[styles.flexRow, styles.alignItemsCenter, styles.flex1]}>
-          {!isFirstScreen && (
+          {!!previousScreen && (
             <PressableWithoutFeedback
-              onPress={() => Navigation.goBack()}
+              onPress={() => navigation.popTo(previousScreen)}
               accessibilityLabel={translate('common.back')}
               role="button"
               style={[styles.mr2]}>

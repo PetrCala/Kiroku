@@ -1625,12 +1625,12 @@ function resyncSessionAfterPhotoUpload(sessionId: DrinkingSessionId): void {
  * Assume that if a session is ongoing, it is a live session and its data is stored in the local database.
  *
  * @param user User object
- * @returnsPromise newSessionId Id of the newly started session.
+ * @returnsPromise The newly started session.
  *  */
 async function startLiveDrinkingSession(
   user: User | null,
   timezone: SelectedTimezone | undefined,
-): Promise<void> {
+): Promise<DrinkingSession> {
   if (!user) {
     throw new Error('Failed to start a live session: User is null');
   }
@@ -1721,6 +1721,7 @@ async function startLiveDrinkingSession(
   // lands still composes on the new session instead of an empty base.
   DSUtils.setLocalSessionCache(ONYXKEYS.ONGOING_SESSION_DATA, newSessionData);
   await Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, newSessionData);
+  return newSessionData;
 }
 
 /** Save final drinking session data to the database

@@ -5,6 +5,7 @@ import type * as RNOnyx from 'react-native-onyx';
 import {useConfig} from '@context/global/ConfigContext';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserData from '@hooks/useCurrentUserData';
+import useFeatureFlag from '@hooks/useFeatureFlag';
 import useOnboardingFlow from '@hooks/useOnboardingFlow';
 import CONFIG from '@src/CONFIG';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -24,6 +25,11 @@ jest.mock('@hooks/useCurrentUserData', () => ({
   default: jest.fn(),
 }));
 
+jest.mock('@hooks/useFeatureFlag', () => ({
+  __esModule: true,
+  default: jest.fn(() => false),
+}));
+
 jest.mock('react-native-onyx', () => {
   const actual = jest.requireActual<typeof RNOnyx>('react-native-onyx');
   return {
@@ -35,6 +41,7 @@ jest.mock('react-native-onyx', () => {
 const mockedUseFirebase = jest.mocked(useFirebase);
 const mockedUseConfig = jest.mocked(useConfig);
 const mockedUseCurrentUserData = jest.mocked(useCurrentUserData);
+const mockedUseFeatureFlag = jest.mocked(useFeatureFlag);
 const mockedUseOnyx = jest.mocked(useOnyx);
 
 const TEST_UID = 'user-123';
@@ -94,6 +101,7 @@ function makeUserData(overrides: Partial<UserData> = {}): UserData {
 describe('useOnboardingFlow', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockedUseFeatureFlag.mockReturnValue(false);
     (CONFIG as {SKIP_ONBOARDING: boolean}).SKIP_ONBOARDING = false;
     // Baseline: this session's app/open has succeeded and delivered the record.
     setBootstrap({isLoadingApp: false, userDataHydrated: true});
@@ -329,5 +337,107 @@ describe('useOnboardingFlow', () => {
     const {result} = renderHook(() => useOnboardingFlow());
 
     expect(result.current.lastVisitedPath).toBe(ROUTES.ONBOARDING_DISPLAY_NAME);
+  });
+
+  describe('with FIRST_RUN_SETUP on', () => {
+    const TERMS_AT = 1_700_000_000_000;
+
+    function setAccount(
+      usernameChosen: boolean | undefined,
+      overrides: Partial<UserData> = {},
+      config?: Config,
+    ): void {
+      setAuth(TEST_UID);
+      setUserData(
+        makeUserData({
+          agreed_to_terms_at: TERMS_AT,
+          onboarding: {last_visited_path: ROUTES.ONBOARDING_DISPLAY_NAME},
+          profile: {
+            display_name: 'name',
+            photo_url: '',
+            username_chosen: usernameChosen,
+          },
+          ...overrides,
+        }),
+        config,
+      );
+    }
+
+    beforeEach(() => {
+      mockedUseFeatureFlag.mockImplementation(
+        flag => flag === 'FIRST_RUN_SETUP',
+      );
+    });
+
+    test('terms accepted + username chosen, unfinished → resumes on the usual drinks, not on the stored path', () => {
+      setAccount(true);
+
+      const {result} = renderHook(() => useOnboardingFlow());
+
+      expect(result.current.shouldFireOnboarding).toBe(true);
+      expect(result.current.currentOnboardingRoute).toBe(
+        ROUTES.ONBOARDING_USUAL_DRINKS,
+      );
+      expect(result.current.lastVisitedPath).toBeUndefined();
+    });
+
+    test('the same account with the flag off → the stored path, as before', () => {
+      mockedUseFeatureFlag.mockReturnValue(false);
+      setAccount(true);
+
+      const {result} = renderHook(() => useOnboardingFlow());
+
+      expect(result.current.currentOnboardingRoute).toBe(
+        ROUTES.ONBOARDING_TERMS,
+      );
+      expect(result.current.lastVisitedPath).toBe(
+        ROUTES.ONBOARDING_DISPLAY_NAME,
+      );
+    });
+
+    test('username not chosen yet → the username step', () => {
+      setAccount(false);
+
+      const {result} = renderHook(() => useOnboardingFlow());
+
+      expect(result.current.currentOnboardingRoute).toBe(
+        ROUTES.ONBOARDING_DISPLAY_NAME,
+      );
+      expect(result.current.lastVisitedPath).toBe(
+        ROUTES.ONBOARDING_DISPLAY_NAME,
+      );
+    });
+
+    test('terms published after they were accepted → the terms first', () => {
+      setAccount(true, {}, {
+        terms_last_updated: TERMS_AT + 1,
+      } as unknown as Config);
+
+      const {result} = renderHook(() => useOnboardingFlow());
+
+      expect(result.current.currentOnboardingRoute).toBe(
+        ROUTES.ONBOARDING_TERMS,
+      );
+    });
+
+    test('a record that does not say whether the username was chosen → as before', () => {
+      setAccount(undefined);
+
+      const {result} = renderHook(() => useOnboardingFlow());
+
+      expect(result.current.currentOnboardingRoute).toBe(
+        ROUTES.ONBOARDING_TERMS,
+      );
+    });
+
+    test('onboarding finished, or an account older than onboarding → never asked', () => {
+      setAccount(true, {onboarding: {completed_at: TERMS_AT}});
+      const finished = renderHook(() => useOnboardingFlow());
+      expect(finished.result.current.shouldFireOnboarding).toBe(false);
+
+      setAccount(true, {onboarding: undefined});
+      const old = renderHook(() => useOnboardingFlow());
+      expect(old.result.current.shouldFireOnboarding).toBe(false);
+    });
   });
 });

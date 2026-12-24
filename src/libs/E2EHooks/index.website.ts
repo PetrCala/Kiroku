@@ -10,6 +10,7 @@ import * as DS from '@userActions/DrinkingSession';
 import * as Network from '@userActions/Network';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import {sendSessionOp} from '@userActions/SessionOps';
+import CONFIG from '@src/CONFIG';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type OnyxRequest from '@src/types/onyx/Request';
 
@@ -42,6 +43,7 @@ type E2EHooks = {
   getQueuedRequests: () => QueuedRequestSnapshot[];
   getOnyxValue: (key: OnyxKey) => Promise<unknown>;
   deleteSession: (sessionId: string) => Promise<void>;
+  isOnboardingSkipped: () => boolean;
 };
 
 function toSnapshot(request: OnyxRequest): QueuedRequestSnapshot {
@@ -116,6 +118,7 @@ export default function installE2EHooks() {
     getQueuedRequests,
     getOnyxValue,
     deleteSession,
+    isOnboardingSkipped: () => CONFIG.SKIP_ONBOARDING,
   };
   (window as Window & {kirokuE2E?: E2EHooks}).kirokuE2E = hooks;
 }

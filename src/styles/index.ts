@@ -1528,7 +1528,8 @@ const staticStyles = (theme: ThemeColors) =>
       gap: 14,
     },
 
-    drinkWheelRowIcon: {
+    // One width for every drink type's icon, so names beside them line up.
+    drinkTypeIcon: {
       width: 40,
       alignItems: 'center',
     },
@@ -1842,6 +1843,128 @@ const staticStyles = (theme: ThemeColors) =>
       flexShrink: 1,
       fontSize: variables.fontSizeLarge,
       color: theme.textDark,
+    },
+
+    // Drink types as a list of cards: the picker of usual drinks, and Home
+    // before the first session. On a wide screen the list stops growing.
+    drinkCardColumn: {
+      width: '100%',
+      maxWidth: 520,
+      alignSelf: 'center',
+    },
+
+    drinkCard: {
+      borderRadius: 12,
+      backgroundColor: theme.cardSoftBG,
+      overflow: 'hidden',
+      ...userSelect.userSelectNone,
+    },
+
+    drinkCardHovered: {
+      backgroundColor: theme.cardBG,
+    },
+
+    // The name and a serving under it fit in the row's height, so a row is as
+    // tall with a serving as without one.
+    drinkCardRow: {
+      minHeight: variables.drinkCardRowHeight,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingLeft: 10,
+      paddingRight: 16,
+    },
+
+    drinkCardLabel: {
+      flex: 1,
+      minWidth: 0,
+      alignItems: 'flex-start',
+      paddingTop: 8,
+      paddingBottom: 8,
+    },
+
+    drinkCardName: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeLarge,
+      lineHeight: variables.lineHeightSizeh2,
+      color: theme.text,
+    },
+
+    drinkCardServing: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE,
+      flexShrink: 1,
+      fontSize: variables.fontSizeLabel,
+      lineHeight: variables.lineHeightLarge,
+      color: theme.textSupporting,
+      fontVariant: ['tabular-nums'],
+    },
+
+    drinkCardServingText: {
+      marginTop: 2,
+    },
+
+    // The space under the text belongs to the button (its label has `pb0`), so
+    // there is more to tap than the text.
+    drinkCardServingButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingTop: 2,
+      paddingBottom: 8,
+      paddingRight: 16,
+    },
+
+    // Picked or not, as a disc with a check in it or an empty ring.
+    drinkCardCheck: {
+      width: 26,
+      height: 26,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 13,
+      borderWidth: 2,
+      borderColor: theme.borderLighter,
+    },
+
+    drinkCardCheckPicked: {
+      borderColor: theme.success,
+      backgroundColor: theme.success,
+    },
+
+    drinkCardPlus: {
+      width: 36,
+      height: 36,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 18,
+      backgroundColor: theme.success,
+    },
+
+    // On a screen 360 wide the gap leaves each stepper just its smallest width.
+    drinkCardSteppers: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 4,
+      paddingTop: 2,
+      paddingBottom: 6,
+      paddingHorizontal: 6,
+    },
+
+    // When the value of either wouldn't fit, the steppers go one under the other.
+    drinkCardStepper: {
+      minWidth: variables.drinkCardStepperMinWidth,
+    },
+
+    // One of the two other ways to begin, under the first drinks on Home. In a
+    // row that wraps: equally wide side by side, or one under the other where
+    // the texts don't fit.
+    firstDrinkOtherStart: {
+      flexGrow: 1,
+      flexBasis: 0,
+      minWidth: variables.firstDrinkOtherStartMinWidth,
+    },
+
+    firstDrinkOtherStartButton: {
+      minHeight: variables.componentSizeMedium,
     },
 
     // The sheet a logged drink opens: section labels and rows of choices

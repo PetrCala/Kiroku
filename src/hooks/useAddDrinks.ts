@@ -2,9 +2,9 @@ import * as DS from '@userActions/DrinkingSession';
 import type {AddEntryOverrides} from '@libs/DrinkingSessionUtils';
 import {isSchemaV2Session} from '@libs/SessionEntries';
 import CONST from '@src/CONST';
-import type {DrinkingSession, DrinkKey} from '@src/types/onyx';
+import type {DrinkingSession, DrinkKey, Preferences} from '@src/types/onyx';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
-import useCaptureDrinkLocation from './useCaptureDrinkLocation';
+import {captureDrinkLocation} from './useCaptureDrinkLocation';
 import useCurrentUserPreferences from './useCurrentUserPreferences';
 
 /** What one add produced, when it produced anything. */
@@ -25,9 +25,9 @@ type AddDrinks = (
 
 /**
  * Add drinks to a session the way the session screen does, then tag the drink
- * with a location when the user opted in. Shared by the session screen, the
- * capture UI's add sheet and the Home live card, so every one of them logs a
- * drink identically, online or offline.
+ * with a location when the user opted in. Every place that logs a drink goes
+ * through here, most of them through `useAddDrinks`, so they log it
+ * identically, online or offline.
  *
  * A schema 2 session goes through `addSessionEntry`, which returns the new
  * entry's id: that is what lets the caller offer "Undo" on exactly the drink
@@ -35,33 +35,34 @@ type AddDrinks = (
  * (a retro-add). A legacy session has no entry ids, so it keeps going through
  * `updateDrinks` and reports only the timestamp.
  */
-function useAddDrinks(session: DrinkingSession | undefined): AddDrinks {
-  const preferences = useCurrentUserPreferences();
-  const captureLocation = useCaptureDrinkLocation(session);
-
-  return (drinkKey, amount, overrides) => {
-    const added = isSchemaV2Session(session)
-      ? DS.addSessionEntry(session?.id, {
+function addDrinksToSession(
+  session: DrinkingSession | undefined,
+  preferences: Preferences | undefined,
+  drinkKey: DrinkKey,
+  amount: number,
+  overrides?: AddEntryOverrides,
+): AddedDrink | undefined {
+  const added = isSchemaV2Session(session)
+    ? DS.addSessionEntry(session?.id, {
+        drinkKey,
+        amount,
+        drinksToUnits: preferences?.drinks_to_units,
+        ...overrides,
+      })
+    : withoutEntryId(
+        DS.updateDrinks(
+          session?.id,
           drinkKey,
           amount,
-          drinksToUnits: preferences?.drinks_to_units,
-          ...overrides,
-        })
-      : withoutEntryId(
-          DS.updateDrinks(
-            session?.id,
-            drinkKey,
-            amount,
-            CONST.DRINKS.ACTIONS.ADD,
-            preferences?.drinks_to_units,
-          ),
-        );
+          CONST.DRINKS.ACTIONS.ADD,
+          preferences?.drinks_to_units,
+        ),
+      );
 
-    if (added !== undefined) {
-      captureLocation(added.ts);
-    }
-    return added;
-  };
+  if (added !== undefined) {
+    captureDrinkLocation(session, preferences, added.ts);
+  }
+  return added;
 }
 
 /** A legacy add reports only the timestamp it wrote the drink under. */
@@ -69,5 +70,17 @@ function withoutEntryId(ts: number | undefined): AddedDrink | undefined {
   return ts === undefined ? undefined : {ts};
 }
 
+/**
+ * `addDrinksToSession` for the session a component shows: the session screen,
+ * the capture UI's add sheet and the Home live card.
+ */
+function useAddDrinks(session: DrinkingSession | undefined): AddDrinks {
+  const preferences = useCurrentUserPreferences();
+
+  return (drinkKey, amount, overrides) =>
+    addDrinksToSession(session, preferences, drinkKey, amount, overrides);
+}
+
 export default useAddDrinks;
+export {addDrinksToSession};
 export type {AddDrinks, AddedDrink};

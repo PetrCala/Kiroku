@@ -92,6 +92,7 @@ export default {
     signInWithApple: 'Přihlásit se přes Apple',
     signInWith: 'Přihlásit se přes',
     continue: 'Pokračovat',
+    skip: 'Přeskočit',
     createAccount: 'Vytvořit účet',
     firstName: 'Křestní jméno',
     lastName: 'Příjmení',
@@ -1067,7 +1068,7 @@ export default {
     isShownOnProfile: 'Vaše přezdívka se zobrazuje na vašem profilu.',
   },
   onboarding: {
-    title: 'Onboarding',
+    title: 'Začínáme',
     stepCounter: ({currentStep, totalSteps}: OnboardingStepCounterParams) =>
       `Krok ${currentStep} z ${totalSteps}`,
     terms: {
@@ -1075,6 +1076,18 @@ export default {
       description:
         'Před pokračováním si prosím přečtěte podmínky služby a zásady ochrany osobních údajů.',
     },
+    usualDrinks: {
+      heading: 'Co obvykle pijete?',
+      changeLater: 'Změnit to můžete v Nastavení.',
+    },
+  },
+  usualDrinks: {
+    title: 'Co obvykle pijete',
+    description:
+      'Začněte tím, co pijete nejčastěji. Vybrané drinky se vám budou nabízet jako první.',
+    serving: ({ml, abv}: DrinkServingParams) => `${ml} ml · ${abv} %`,
+    changeServing: ({drink, serving}: DrinkWithServingParams) =>
+      `Změnit velikost a sílu: ${drink}, ${serving}`,
   },
   timezoneScreen: {
     timezone: 'Časové pásmo',
@@ -1566,6 +1579,14 @@ export default {
       title: 'Jste offline',
       message:
         'Nepodařilo se nám načíst vaše relace. Připojte se a zobrazí se tady.',
+    },
+    firstDrink: {
+      title: 'Zaznamenejte svůj první drink',
+      description: 'Klepněte na to, co si dáváte, a spustí se relace.',
+      startWith: ({drink}: DrinkNameParams) =>
+        `Spustit relaci a přidat: ${drink}`,
+      somethingElse: 'Něco jiného',
+      addPastNight: 'Přidat večer zpětně',
     },
     liveSessionCard: {
       label: 'Živá relace',

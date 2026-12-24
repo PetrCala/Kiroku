@@ -21,9 +21,9 @@ import {
   getVisibleDrinkCount,
   stepServing,
 } from '@libs/SessionCapture';
-import {getDrinkServings} from '@libs/SessionEntries';
+import {getDrinkServings, getEntryServing} from '@libs/SessionEntries';
 import CONST from '@src/CONST';
-import type {DrinkingSession, DrinkKey} from '@src/types/onyx';
+import type {DrinkingSession, DrinkKey, UsualDrinks} from '@src/types/onyx';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 
 const UID = 'uid-A';
@@ -185,6 +185,77 @@ describe('getQuickAddServing', () => {
   });
 });
 
+describe('getQuickAddServing with usual servings', () => {
+  const usualDrinks: UsualDrinks = {
+    order: ['wine', 'beer'],
+    order_at: START,
+    servings: [
+      {key: 'wine', volume_ml: 200, abv: 0.12},
+      {key: 'small_beer', volume_ml: 300, abv: 0.05},
+    ],
+  };
+
+  it("is the usual serving before the session's first drink of the type", () => {
+    const live = session({a: drinkEntry({key: 'beer', ts: START})});
+
+    expect(getQuickAddServing(live, 'wine', undefined, usualDrinks)).toEqual({
+      ml: 200,
+      abv: 0.12,
+    });
+    // Home asks before there is a session.
+    expect(
+      getQuickAddServing(undefined, 'wine', undefined, usualDrinks),
+    ).toEqual({
+      ml: 200,
+      abv: 0.12,
+    });
+  });
+
+  it('gives way to the serving of an earlier night', () => {
+    const lastWeek = {ml: 100, abv: 0.12};
+    expect(
+      getQuickAddServing(session({}), 'wine', lastWeek, usualDrinks),
+    ).toEqual(lastWeek);
+  });
+
+  it("is the type's default for a drink without one", () => {
+    expect(
+      getQuickAddServing(undefined, 'beer', undefined, usualDrinks),
+    ).toEqual(CONST.DRINK_DEFAULTS.beer);
+  });
+
+  it('gives way to the latest drink of the type, a default one too', () => {
+    const live = session({
+      a: drinkEntry({key: 'wine', ts: START, volume_ml: 100, abv: 0.14}),
+      b: drinkEntry({key: 'small_beer', ts: START}),
+    });
+
+    expect(getQuickAddServing(live, 'wine', undefined, usualDrinks)).toEqual({
+      ml: 100,
+      abv: 0.14,
+    });
+    expect(
+      getQuickAddServing(live, 'small_beer', undefined, usualDrinks),
+    ).toEqual(CONST.DRINK_DEFAULTS.small_beer);
+  });
+
+  it('is stamped on the drink that is logged', () => {
+    expect(
+      getServingOverrides(
+        'small_beer',
+        getQuickAddServing(undefined, 'small_beer', undefined, usualDrinks),
+      ),
+    ).toEqual({volume_ml: 300, abv: 0.05});
+  });
+
+  it('never applies to a drink already logged', () => {
+    // A drink without a serving is one of the type's default, for good.
+    expect(getEntryServing(drinkEntry({key: 'wine'}))).toEqual(
+      CONST.DRINK_DEFAULTS.wine,
+    );
+  });
+});
+
 describe('getStartingDrinkKey', () => {
   const ranked = ['beer', 'strong_shot', 'wine', 'small_beer'] as const;
 
@@ -281,6 +352,14 @@ describe('serving steps', () => {
     expect(stepServing('beer', beer, 'ml', -1)).toEqual({ml: 400, abv: 0.05});
     expect(stepServing('beer', beer, 'abv', 1)).toEqual({ml: 500, abv: 0.055});
     expect(stepServing('beer', beer, 'abv', -1)).toEqual({ml: 500, abv: 0.045});
+  });
+
+  it('stops at the common small pour on the way both up and down', () => {
+    const at = (ml: number) => ({ml, abv: 0.05});
+
+    expect(stepServing('small_beer', at(330), 'ml', -1)).toEqual(at(300));
+    expect(stepServing('small_beer', at(250), 'ml', 1)).toEqual(at(300));
+    expect(stepServing('small_beer', at(300), 'ml', 1)).toEqual(at(330));
   });
 
   it('stops at the ends', () => {

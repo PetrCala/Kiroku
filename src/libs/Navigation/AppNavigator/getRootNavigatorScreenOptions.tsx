@@ -164,6 +164,9 @@ const getRootNavigatorScreenOptions: GetRootNavigatorScreenOptions = (
           props,
         ),
       headerShown: false,
+      // Onboarding ends with its last step. On iOS a swipe from the edge would
+      // otherwise dismiss it, whatever step it's on.
+      gestureEnabled: false,
       cardOverlayEnabled: false,
       presentation: 'transparentModal',
       cardStyle: {
