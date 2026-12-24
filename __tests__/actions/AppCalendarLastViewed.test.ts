@@ -7,7 +7,7 @@
 
 /**
  * Write-level coverage of the per-user "last viewed calendar date" map (Calendar
- * Rule 2). `NVP_LAST_VIEWED_CALENDAR_DATE` is keyed by the viewed user's ID, and
+ * Rule 2). `NVP_LAST_VIEWED_CALENDAR_DATE` is a `Record<UserID, DateString>`, and
  * its independence is structural: each action only ever touches `{[userID]: ...}`.
  * These tests lock that the actions MERGE a single user's slot (never SET the
  * whole map), and that clearing one user uses a nested null (delete one slot).
@@ -66,16 +66,13 @@ describe('per-user last-viewed-date writes use merge, not set', () => {
   // map with a per-user MERGE (preserving other users' slots) and never a whole-
   // map SET (which would wipe them). That a write/clear actually isolates one
   // user's slot end-to-end is proven against real Onyx in OnyxColdLaunchReset.
-  it('sets a slot via merge({uid: position}) and clears it via merge({uid: null})', () => {
+  it('sets a slot via merge({uid: date}) and clears it via merge({uid: null})', () => {
     App.setLastViewedCalendarDate('user-1', DATE_A);
     App.clearLastViewedCalendarDate('user-1');
 
     expect(mockedSet).not.toHaveBeenCalled();
     expect(mockedMerge.mock.calls).toEqual([
-      [
-        ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE,
-        {'user-1': {date: DATE_A, wasCurrentMonth: false}},
-      ],
+      [ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE, {'user-1': DATE_A}],
       [ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE, {'user-1': null}],
     ]);
   });

@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
+/* eslint-disable rulesdir/prefer-actions-set-data -- one test stores what an older version did */
 
 /**
  * Home and a profile that are still open when a new month begins. The month
  * card and the compact calendar were on the current month, so they stay on it.
  */
-import {act, render, screen} from '@testing-library/react-native';
+import {act, cleanup, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import type {DateData} from 'react-native-calendars';
 import Onyx from 'react-native-onyx';
@@ -246,6 +247,9 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  // Not done by itself with more test files in one process, and what's still
+  // open would draw along with the next test.
+  cleanup();
   jest.useRealTimers();
 });
 
@@ -294,7 +298,7 @@ describe.each([
     setFocused(false);
     await scrollTo('2026-12-12');
     setFocused(true);
-    expect(calendar().visibleDate.dateString).toBe('2026-12-12');
+    expect(month()).toBe(DECEMBER);
     mockDrawn.length = 0;
     await passUntil(AFTER_MIDNIGHT);
     expect(month()).toBe(JANUARY);
@@ -352,6 +356,18 @@ describe.each([
     setFocused(true);
     expect(month()).toBe(JANUARY);
     await pageBack();
+    expect(month()).toBe(DECEMBER);
+  });
+
+  it('goes to a day that was stored without saying it was current', async () => {
+    const {setFocused} = await open();
+    await pageBack();
+    setFocused(false);
+    Onyx.merge(ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE, {
+      [ME]: '2026-12-12' as DateString,
+    });
+    await pass(100);
+    setFocused(true);
     expect(month()).toBe(DECEMBER);
   });
 

@@ -111,8 +111,8 @@ function ProfileScreen({route}: ProfileScreenProps) {
   }));
   const thisMonth = startOfMonth(useToday()).getTime();
   const [lastViewedByUser] = useOnyx(ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE);
-  // This user's OWN last-viewed day (narrowed so the memo below only re-runs
-  // when THIS user's entry changes, not on any other user's).
+  // This user's OWN last-viewed day (narrow primitive so the memo below only
+  // re-runs when THIS user's entry changes, not on any other user's).
   const lastViewedForUser = lastViewedByUser?.[userID];
   // The calendar's visible month: the viewed user's last-scrolled day from an
   // enlarged calendar when present, otherwise the locally-navigated month,

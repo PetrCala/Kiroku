@@ -1,14 +1,12 @@
 import {
   differenceInCalendarMonths,
   format,
-  isSameMonth,
   isThisMonth,
   parseISO,
   startOfMonth,
   subMonths,
 } from 'date-fns';
 import CONST from '@src/CONST';
-import type {CalendarPosition} from '@src/types/onyx';
 import type {DateString, Timestamp} from '@src/types/onyx/OnyxCommon';
 
 /**
@@ -103,27 +101,28 @@ function selectCalendarVisibleSource(params: {
   return 'today';
 }
 
-/** The position of a calendar that is being moved to `day` right now. */
-function getCalendarPosition(day: Date): CalendarPosition {
-  return {
-    date: format(day, CONST.DATE.CALENDAR_FORMAT) as DateString,
-    wasCurrentMonth: isThisMonth(day),
-  };
+/**
+ * Where a profile/home calendar is left when it's moved to `day` right now. On
+ * the current month it's `'current'`, so it moves on when a new month begins.
+ * Those calendars show a whole month, so the day itself isn't needed there.
+ */
+function getCalendarPosition(day: Date): DateString | 'current' {
+  return isThisMonth(day)
+    ? 'current'
+    : (format(day, CONST.DATE.CALENDAR_FORMAT) as DateString);
 }
 
 /**
- * The day a profile/home calendar shows. One left on the current month stays on
- * the current month, so it moves on when a new one begins. One left on another
- * month stays there, and so does one moved back to the old month afterwards.
+ * A day of the month that a profile/home calendar shows.
  *
  * @param position Where the calendar was left.
  * @param thisMonth When the current month began.
  */
-function getVisibleDay(position: CalendarPosition, thisMonth: Timestamp): Date {
-  const day = parseISO(position.date);
-  return position.wasCurrentMonth && !isSameMonth(day, thisMonth)
-    ? new Date(thisMonth)
-    : day;
+function getVisibleDay(
+  position: DateString | 'current',
+  thisMonth: Timestamp,
+): Date {
+  return position === 'current' ? new Date(thisMonth) : parseISO(position);
 }
 
 export {

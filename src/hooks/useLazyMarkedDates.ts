@@ -9,6 +9,7 @@ import CONST from '@src/CONST';
 import {differenceInCalendarMonths, startOfMonth, subMonths} from 'date-fns';
 import {sessionsToDayMarking} from '@libs/DataHandling';
 import useResolvedPalette from '@hooks/useResolvedPalette';
+import useToday from '@hooks/useToday';
 import lodashDebounce from 'lodash/debounce';
 import type {MarkedDates} from 'react-native-calendars/src/types';
 import {useOnyx} from 'react-native-onyx';
@@ -78,6 +79,8 @@ function useLazyMarkedDates(
   );
   const defaultTimezone = CONST.DEFAULT_TIME_ZONE.selected;
   const deriveFullRangeToFloor = options?.deriveFullRangeToFloor === true;
+  // The last day that's built. A calendar stays mounted for days.
+  const today = useToday();
 
   // Resume the user's saved scroll depth (or 0 if this is the first visit).
   // Same logic for auth user and friends — state is per-UID now.
@@ -133,8 +136,8 @@ function useLazyMarkedDates(
     if (!earliestTracked) {
       return null;
     }
-    return Math.max(0, differenceInCalendarMonths(new Date(), earliestTracked));
-  }, [earliestTracked]);
+    return Math.max(0, differenceInCalendarMonths(today, earliestTracked));
+  }, [earliestTracked, today]);
 
   const cappedMonths =
     monthsToEarliest === null
@@ -226,7 +229,6 @@ function useLazyMarkedDates(
     sessionEntriesByDay,
     loadedFromDate,
   } = useMemo(() => {
-    const today = new Date();
     // Hoisted const, not inlined in the return literal: inside the object
     // literal TS 5.x loses the date-fns generic inference (the literal is the
     // useMemo type-inference source) and degrades the property to `any`.
@@ -249,7 +251,7 @@ function useLazyMarkedDates(
           toMonthKey(monthStart.getFullYear(), monthStart.getMonth()),
         ),
         effectivePreferences,
-        endClamp: monthsBack === 0 ? today : null,
+        endClamp: monthsBack === 0 ? new Date(today) : null,
       });
       months.push(monthData);
       monthData.dayData.forEach((cell, dayKey) => {
@@ -274,7 +276,7 @@ function useLazyMarkedDates(
       sessionEntriesByDay: newSessionEntriesByDay,
       loadedFromDate: rangeStart,
     };
-  }, [sessionsByMonth, effectiveMonths, effectivePreferences]);
+  }, [sessionsByMonth, effectiveMonths, effectivePreferences, today]);
 
   // Overlay the live (in-progress) session on top of the base outputs. The live
   // buffer's drinks are deliberately kept out of `cachedDrinkingSessions` (the
