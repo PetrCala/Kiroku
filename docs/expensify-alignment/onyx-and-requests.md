@@ -52,15 +52,15 @@ Paths are under `src/`; the upstream path is the same unless given. Verdicts: `t
 
 ## Adopt later
 
-| Item                                                                                                                                                    | What it needs                                                                                         | Effort | Risk           |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------ | -------------- |
-| Pause watchdog ([#97228](https://github.com/Expensify/App/pull/97228)): a queue stuck paused escalates to a reconnect                                   | our catch-up fetch has no timeout                                                                     | M      | medium         |
-| Clear the retry count when the queue pauses during backoff ([#97699](https://github.com/Expensify/App/pull/97699))                                      | small change                                                                                          | S      | low            |
-| Escalate when a catch-up doesn't advance the update ID; let an HTTPS answer win over a push with the same ID                                            | tests on deferred updates                                                                             | M      | medium         |
-| `Onyx.connect` to `connectWithoutView` (48 calls, 9 in DrinkingSession.ts)                                                                              | mechanical; do before a bump                                                                          | S      | low            |
-| Derived values (marked dates, statistics)                                                                                                               | a design like `OnyxDerived`                                                                           | L      | medium         |
-| Onyx 3.0.15 to about 3.0.61                                                                                                                             | own PR; Node 20.19.5; test cold start and offline replay, since it loads the whole database at launch | M      | medium to high |
-| Onyx to 3.0.171                                                                                                                                         | a native dependency round (nitro-sqlite 10) plus the API changes                                      | L      | high           |
+| Item                                                                                                                  | What it needs                                                                           | Effort | Risk           |
+| --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------ | -------------- |
+| Pause watchdog ([#97228](https://github.com/Expensify/App/pull/97228)): a queue stuck paused escalates to a reconnect | our catch-up fetch has no timeout                                                       | M      | medium         |
+| Clear the retry count when the queue pauses during backoff ([#97699](https://github.com/Expensify/App/pull/97699))    | small change                                                                            | S      | low            |
+| Escalate when a catch-up doesn't advance the update ID; let an HTTPS answer win over a push with the same ID          | tests on deferred updates                                                               | M      | medium         |
+| `Onyx.connect` to `connectWithoutView` (48 calls, 9 in DrinkingSession.ts)                                            | mechanical; do before a bump                                                            | S      | low            |
+| Derived values (marked dates, statistics)                                                                             | a design like `OnyxDerived`                                                             | L      | medium         |
+| Onyx 3.0.15 to about 3.0.61                                                                                           | own PR; test cold start and offline replay, since it loads the whole database at launch | M      | medium to high |
+| Onyx to 3.0.171                                                                                                       | a native dependency round (nitro-sqlite 10) plus the API changes                        | L      | high           |
 
 What the bump would change:
 

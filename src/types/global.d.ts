@@ -33,9 +33,12 @@ interface Window {
   markAllPolicyReportsAsRead: (policyID: string) => void;
 }
 
-// Allows to add generic type in require
-// eslint-disable-next-line @typescript-eslint/consistent-type-definitions
-interface NodeRequire {
-  // eslint-disable-next-line @typescript-eslint/prefer-function-type, @typescript-eslint/no-explicit-any
-  <T = any>(id: string): T;
+// Allows to add generic type in require. It has to extend `NodeJS.Require`:
+// that is the declared type of `require`, and `NodeRequire` is only an alias.
+declare namespace NodeJS {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+  interface Require {
+    // eslint-disable-next-line @typescript-eslint/prefer-function-type, @typescript-eslint/no-explicit-any
+    <T = any>(id: string): T;
+  }
 }
