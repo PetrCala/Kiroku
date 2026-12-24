@@ -184,7 +184,7 @@ type UsualDrinks = {
 - `servings`: at most seven, known keys, no repeats, with the same limits on `volume_ml` and `abv` as a session entry has.
 - All three fields are required, and nothing else is allowed. Anything malformed is a 400. In a call that carries another valid preference, a malformed `usual_drinks` is skipped instead, as the other checked preferences are.
 - The database rules check the same shape, except for repeats.
-- A saved preference, this one included, goes to the person's other phones through the update log, like a session does. Only the timezone doesn't. Without that, a second phone keeps its old copy until a full load, and its next save here writes that copy back.
+- A saved preference, this one included, goes to the person's other phones through the update log, like a session does. Without that, a second phone would keep its old copy until a full load, and its next save here would write that copy back. The timezone is the one that isn't sent.
 
 **Order of shipping:** kiroku-api to production, then the flag. The app can be merged at any time.
 
