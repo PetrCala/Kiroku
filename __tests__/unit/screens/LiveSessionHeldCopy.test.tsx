@@ -576,6 +576,43 @@ describe('a live session screen whose session was closed elsewhere', () => {
     expect(mockedNavigation.dismissModal).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['ended', {}, undefined],
+    [
+      'went on without the user',
+      {member_status: 'removed' as const},
+      ROUTES.DRINKING_SESSION_SUMMARY.getRoute(SESSION_ID),
+    ],
+  ])(
+    'leaves the same way when the shared session %s and the one kept separate took its place',
+    async (_how, change, summary) => {
+      await renderLiveScreen();
+      await act(async () => {
+        await Onyx.multiSet({
+          [ONYXKEYS.CACHED_DRINKING_SESSIONS]: {
+            [ME]: {
+              [SESSION_ID]: {
+                ...stored,
+                ongoing: false,
+                shared: true,
+                ...change,
+              },
+            },
+          },
+          [ONYXKEYS.ONGOING_SESSION_DATA]: {...stored, id: OTHER_SESSION_ID},
+        });
+      });
+      await settle();
+
+      expect(mockedNavigation.dismissModal).toHaveBeenCalledTimes(
+        summary ? 0 : 1,
+      );
+      expect(mockedNavigation.navigate.mock.calls.map(([to]) => to)).toEqual(
+        summary ? [summary] : [],
+      );
+    },
+  );
+
   it('waits for a sub-screen on top to close before leaving', async () => {
     await renderLiveScreen();
     mockFocus.isFocused = false;
