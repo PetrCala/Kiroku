@@ -23,6 +23,7 @@ let mockPreferences: Partial<Preferences> = {};
 let mockUserData: Partial<UserData> = {};
 let mockIsEnabled = true;
 let mockOwedStatus = 'loaded';
+let mockLoadingKey: string | undefined;
 let mockDeviceHash: string | null | undefined = 'hash-of-phone';
 
 jest.mock('react-native-onyx', () => {
@@ -31,7 +32,10 @@ jest.mock('react-native-onyx', () => {
   return {
     ...actual,
     __esModule: true,
-    useOnyx: (key: string) => [mockOnyx[key], {status: mockOwedStatus}],
+    useOnyx: (key: string) => [
+      mockOnyx[key],
+      {status: key === mockLoadingKey ? 'loading' : mockOwedStatus},
+    ],
   };
 });
 jest.mock('@libs/Nearby/deviceHash', () => ({
@@ -85,6 +89,7 @@ beforeEach(() => {
   jest.useFakeTimers({now: NOW});
   mockIsEnabled = true;
   mockOwedStatus = 'loaded';
+  mockLoadingKey = undefined;
   mockDeviceHash = 'hash-of-phone';
   jest.mocked(loadDeviceHash).mockClear();
   mockPreferences = {
@@ -233,10 +238,28 @@ describe('useNearbyFriends', () => {
       'in a session forgotten for hours',
       () => setSession({start_time: NOW - 3 * HOUR}),
     ],
+    [
+      'in a session the server refused to start',
+      () => {
+        mockOnyx[ONYXKEYS.REFUSED_LIVE_SESSION] = 'session-1';
+      },
+    ],
+    [
+      'before it is known whether the server refused the session',
+      () => {
+        mockLoadingKey = ONYXKEYS.REFUSED_LIVE_SESSION;
+      },
+    ],
   ])('does not take part %s', (_name, arrange) => {
     arrange();
     const {result} = renderHook(() => useNearbyFriends());
     expect(result.current.takesPart).toBe(false);
+  });
+
+  it('takes part in the session after a refused one', () => {
+    mockOnyx[ONYXKEYS.REFUSED_LIVE_SESSION] = 'session-0';
+    const {result} = renderHook(() => useNearbyFriends());
+    expect(result.current.takesPart).toBe(true);
   });
 
   it('stops by itself three hours after the last drink', () => {
