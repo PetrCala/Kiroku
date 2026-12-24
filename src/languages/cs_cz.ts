@@ -1774,10 +1774,14 @@ export default {
         'Zatím tu nikdo další nesrovnává. Přátelé, kteří se přidají, se ukážou pod vámi.',
       drinks: `Co ${GROUP_NOUN.nominative} pije`,
       drink: {
-        beer: ({count}: EntryCountParams) => `Pivo ${count}`,
-        wine: ({count}: EntryCountParams) => `Víno ${count}`,
-        cocktail: ({count}: EntryCountParams) => `Koktejly ${count}`,
-        shot: ({count}: EntryCountParams) => `Panáky ${count}`,
+        beer: ({count}: EntryCountParams) =>
+          `Pivo: ${count} ${pluralizeCzech('člověk', 'lidé', 'lidí', count)}`,
+        wine: ({count}: EntryCountParams) =>
+          `Víno: ${count} ${pluralizeCzech('člověk', 'lidé', 'lidí', count)}`,
+        cocktail: ({count}: EntryCountParams) =>
+          `Koktejly: ${count} ${pluralizeCzech('člověk', 'lidé', 'lidí', count)}`,
+        shot: ({count}: EntryCountParams) =>
+          `Panáky: ${count} ${pluralizeCzech('člověk', 'lidé', 'lidí', count)}`,
       },
       drinkA11y: {
         beer: ({count}: EntryCountParams) =>
@@ -1930,6 +1934,8 @@ export default {
       title: 'Kdo to převezme?',
       explain: 'Vybraný člověk převezme vaši roli a z vás bude správce.',
       explainLeaving: 'Vybraný člověk převezme vaši roli, jakmile odejdete.',
+      leavePrompt:
+        'Nikdo další se to nedozví. Vrátit se můžete na pozvánku nebo přes odkaz.',
       submit: 'Předat',
       submitAndLeave: 'Předat a odejít',
       nobody: `V ${GROUP_NOUN.locative} zatím nikdo další není.`,

@@ -516,6 +516,13 @@ describe('handing over', () => {
   it('leaves too when that is what it was opened for', async () => {
     mockState = buildGroupState(buildGroup(), KUBA);
     render(handOver({leave: 'true'}));
+    // The new owner gets a notification, unlike anybody when a member leaves.
+    expect(
+      screen.getByText(
+        "Only the new owner is told. You'll need an invite or the link to come back.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Nobody is told/)).toBeNull();
     expect(screen.getByTestId('group-hand-over-submit')).toHaveTextContent(
       'Hand over and leave',
     );

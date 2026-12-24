@@ -608,7 +608,12 @@ describe("the month's own screen", () => {
   it('counts the people behind each drink, not the drinks', () => {
     openScreen();
     expect(screen.getByText('What the crew drinks')).toBeTruthy();
-    expect(screen.getByTestId('group-drink-beer')).toHaveTextContent('Beer 2');
+    expect(screen.getByTestId('group-drink-beer')).toHaveTextContent(
+      'Beer: 2 people',
+    );
+    expect(screen.getByTestId('group-drink-wine')).toHaveTextContent(
+      'Wine: 1 person',
+    );
     expect(
       screen.getByTestId('group-drink-wine').props.accessibilityLabel,
     ).toBe('Mostly wine: 1 person');
