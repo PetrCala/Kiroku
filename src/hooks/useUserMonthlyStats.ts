@@ -1,6 +1,8 @@
 import {useMemo} from 'react';
+import {endOfDay} from 'date-fns';
 import type {DateData} from 'react-native-calendars';
 import {resolveWeekStart} from '@hooks/useStatistics/useDrinkEvents';
+import useToday from '@hooks/useToday';
 import {buildDrinkEvents} from '@libs/Statistics';
 import {buildMonthlyStats, DEFAULT_THRESHOLDS} from '@libs/Statistics/overview';
 import type {MonthlyStats} from '@libs/Statistics/overview';
@@ -49,8 +51,8 @@ function useUserMonthlyStats({
     [preferences?.units_to_colors],
   );
 
-  // Snapshot `now` once per mount so the current/previous clamps agree.
-  const now = useMemo(() => new Date(), []);
+  // Both months are clamped to the end of today (see `useHomeStats`).
+  const today = useToday();
 
   const events = useMemo(() => {
     const userSessions: UserDrinkingSessionsList | undefined =
@@ -69,8 +71,8 @@ function useUserMonthlyStats({
   // to the earliest loaded event to decide whether a baseline exists.
   const {current, previous, subPeriods, isCurrentMonth, comparisonAvailable} =
     useMemo(
-      () => buildMonthlyStats(events, year, month, now, thresholds),
-      [events, year, month, now, thresholds],
+      () => buildMonthlyStats(events, year, month, endOfDay(today), thresholds),
+      [events, year, month, today, thresholds],
     );
 
   return {

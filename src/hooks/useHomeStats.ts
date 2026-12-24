@@ -1,10 +1,12 @@
 import {useMemo} from 'react';
+import {endOfDay} from 'date-fns';
 import {useIsFocused} from '@react-navigation/native';
 import {useOnyx} from 'react-native-onyx';
 import type {DateData} from 'react-native-calendars';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useDrinkEvents from '@hooks/useStatistics/useDrinkEvents';
+import useToday from '@hooks/useToday';
 import {calculateThisMonthUnits} from '@libs/DataHandling';
 import {buildMonthlyStats, DEFAULT_THRESHOLDS} from '@libs/Statistics/overview';
 import type {MonthlyStats} from '@libs/Statistics/overview';
@@ -45,8 +47,9 @@ function useHomeStats(visibleDate: DateData): MonthlyStats {
     [preferences?.units_to_colors],
   );
 
-  // Snapshot `now` once per mount so the current/previous clamps agree.
-  const now = useMemo(() => new Date(), []);
+  // Both months are clamped to the end of today, not to a time of day: Home stays
+  // mounted for days, and a session added since would be later than that time.
+  const today = useToday();
 
   // Prefer the persisted first-activity floor; fall back to the windowed hook's
   // cheap all-history minimum so `comparisonAvailable` stays correct even before
@@ -60,11 +63,11 @@ function useHomeStats(visibleDate: DateData): MonthlyStats {
           events,
           year,
           month,
-          now,
+          endOfDay(today),
           thresholds,
           earliestSessionAt,
         ),
-      [events, year, month, now, thresholds, earliestSessionAt],
+      [events, year, month, today, thresholds, earliestSessionAt],
     );
 
   // Overlay the live session's units (visible month only). Gated on focus
