@@ -39,7 +39,8 @@ import RoundSection, {LoggedByLine} from './RoundSection';
 import useServingDraft from './useServingDraft';
 
 const TITLE_ICON_SIZE = 22;
-/** The sheet never covers more of the screen than this share of its height. */
+/** The sheet covers no more of the screen than this share of its height, but
+ *  for the serving editor. */
 const MAX_HEIGHT_RATIO = 0.88;
 const MINUTES_PER_HOUR = 60;
 /** How many drinks one row may stand for, offered as choices. */
@@ -140,7 +141,6 @@ function DrinkSheet({
   const entry = entries.find(({id}) => id === pickedEntryId) ?? entries.at(0);
   const hasSeveral = entries.length > 1;
   const servingDraft = useServingDraft(entry, isVisible);
-  const usualHeight = windowHeight * MAX_HEIGHT_RATIO;
   const editorMaxHeight = getServingEditorMaxHeight(windowHeight, insets);
 
   const timezone = session.timezone ?? CONST.DEFAULT_TIME_ZONE.selected;
@@ -458,7 +458,9 @@ function DrinkSheet({
           styles.pt3,
           styles.pb5,
           StyleUtils.getMaximumHeight(
-            servingDraft.editor ? editorMaxHeight : usualHeight,
+            servingDraft.editor
+              ? editorMaxHeight
+              : windowHeight * MAX_HEIGHT_RATIO,
           ),
         ]}
         testID="drink-sheet">
@@ -470,7 +472,6 @@ function DrinkSheet({
                 drink={entry}
                 session={session}
                 editor={servingDraft.editor}
-                usualSheetHeight={usualHeight}
                 maxSheetHeight={editorMaxHeight}
                 onSave={serving => changeServing(entry, serving)}
               />

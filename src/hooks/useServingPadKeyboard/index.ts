@@ -43,13 +43,27 @@ function toPadKey(key: string): ServingPadKey | undefined {
  */
 function swallowEscapeRelease() {
   const onKeyUp = (event: KeyboardEvent) => {
-    if (event.key !== ESCAPE_KEY) {
-      return;
+    if (event.key === ESCAPE_KEY) {
+      event.stopPropagation();
+      stop();
     }
-    window.removeEventListener('keyup', onKeyUp, true);
-    event.stopPropagation();
   };
+  // The release never comes when the window loses focus first. An Escape that
+  // is pressed anew says the same; one that repeats is still held.
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === ESCAPE_KEY && !event.repeat) {
+      stop();
+    }
+  };
+  function stop() {
+    window.removeEventListener('keyup', onKeyUp, true);
+    window.removeEventListener('keydown', onKeyDown, true);
+    window.removeEventListener('blur', stop);
+  }
+
   window.addEventListener('keyup', onKeyUp, true);
+  window.addEventListener('keydown', onKeyDown, true);
+  window.addEventListener('blur', stop);
 }
 
 /**
