@@ -22,10 +22,16 @@ import {buildGroup, GROUP_ID, KUBA, ME, TERKA} from '../../utils/groupFixtures';
 import type {GroupScreenMocks as Mocks} from '../../utils/groupScreenMocks';
 
 let mockAreSessionsEnabled = true;
+/** Whether the user is still on the screen, or has gone on to another one. */
+let mockIsInFront = true;
 let mockState: Partial<GroupState> = {};
 let mockStart: Partial<GroupSessionStart> = {};
 
 const MOCKS = '../../utils/groupScreenMocks';
+jest.mock('@react-navigation/native', () => ({
+  __esModule: true,
+  useNavigation: () => ({isFocused: () => mockIsInFront}),
+}));
 jest.mock('@components/Button', () => jest.requireActual<Mocks>(MOCKS).button);
 jest.mock(
   '@components/Pressable',
@@ -146,6 +152,7 @@ const isDisabled = () =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockAreSessionsEnabled = true;
+  mockIsInFront = true;
   submit.mockResolvedValue('started');
   hold();
 });
@@ -329,6 +336,32 @@ describe('bringing the group into a session that is on', () => {
     );
     expect(mockedGoBack).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['brought', 'not_invited'] as const)(
+    'goes nowhere when the user has left before it was %s',
+    async result => {
+      let finish = () => {};
+      submit.mockReturnValue(
+        new Promise(resolve => {
+          finish = () => resolve(result);
+        }),
+      );
+      const {rerender} = render(tree());
+      await tapStart();
+      mockIsInFront = false;
+      await act(async () => finish());
+      expect(mockedGoBack).not.toHaveBeenCalled();
+      // Friends who didn't get their invite are still worth a word.
+      expect(mockedAlert).toHaveBeenCalledTimes(
+        result === 'not_invited' ? 1 : 0,
+      );
+
+      // The sheet has the button that fits by now.
+      hold({kind: 'open', friendIDs: []});
+      rerender(tree());
+      expect(screen.getByText('Open your session')).toBeTruthy();
+    },
+  );
 
   it('needs a connection', async () => {
     hold({kind: 'bring'}, {isOffline: true});

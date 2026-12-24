@@ -4,6 +4,7 @@ import type {GroupFormValues} from '@components/Groups/GroupForm';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import ScreenWrapper from '@components/ScreenWrapper';
 import useGroupsEnabled from '@hooks/useGroupsEnabled';
+import useIsStillInFront from '@hooks/useIsStillInFront';
 import useLocalize from '@hooks/useLocalize';
 import {getRandomGroupIcon} from '@libs/GroupUtils';
 import Navigation from '@libs/Navigation/Navigation';
@@ -20,6 +21,7 @@ import ROUTES from '@src/ROUTES';
 function CreateGroupScreen() {
   const {translate} = useLocalize();
   const isEnabled = useGroupsEnabled();
+  const isStillInFront = useIsStillInFront();
   // One id for as long as the screen is open, so trying again after an answer
   // that got lost can't make a second group.
   const [groupID] = useState(generateGroupID);
@@ -31,6 +33,10 @@ function CreateGroupScreen() {
       icon: pickedIcon ?? initialIcon,
       groupID,
     });
+    // Whoever left meanwhile finds it on the Friends tab.
+    if (!isStillInFront()) {
+      return;
+    }
     Navigation.navigate(
       ROUTES.GROUP.getRoute(createdID),
       CONST.NAVIGATION.TYPE.UP,

@@ -21,6 +21,8 @@ import {
 
 const LIVE = 'live-session';
 
+/** Whether the user is still on the screen, or has gone on to another one. */
+let mockIsInFront = true;
 let mockStore: Record<string, unknown> = {};
 let mockIsLeaving = false;
 let mockSessions: Record<string, unknown> | undefined = {};
@@ -28,6 +30,10 @@ let mockPreferences: Record<string, unknown> = {};
 let mockToLeave: SessionToLeave | undefined;
 const mockAskedToLeave = jest.fn();
 
+jest.mock('@react-navigation/native', () => ({
+  __esModule: true,
+  useNavigation: () => ({isFocused: () => mockIsInFront}),
+}));
 jest.mock('react-native-onyx', () => {
   const actual =
     jest.requireActual<Record<string, unknown>>('react-native-onyx');
@@ -112,6 +118,7 @@ const render = () => renderHook(() => useGroupSessionStart(GROUP_ID)).result;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockIsInFront = true;
   mockIsLeaving = false;
   mockSessions = {};
   mockPreferences = {};
@@ -138,8 +145,15 @@ describe('with no session on', () => {
       {groupID: GROUP_ID, friendIDs: [TERKA], leaveSessionId: undefined},
       {uid: ME},
       'Europe/Prague',
+      expect.any(Function),
     );
     expect(result.current.isSending).toBe(false);
+
+    // Whether to go to the session is asked once it's there, not at the tap.
+    const isStillInFront = mockedStart.mock.calls[0][3];
+    expect(isStillInFront()).toBe(true);
+    mockIsInFront = false;
+    expect(isStillInFront()).toBe(false);
   });
 
   it('waits for the user sessions, as Home does', () => {

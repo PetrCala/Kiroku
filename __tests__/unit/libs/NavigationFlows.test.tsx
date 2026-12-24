@@ -10,12 +10,13 @@
  */
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import type * as ReactNavigation from '@react-navigation/native';
-import {NavigationContainer} from '@react-navigation/native';
+import {NavigationContainer, useRoute} from '@react-navigation/native';
 import {createStackNavigator} from '@react-navigation/stack';
 import {act, render} from '@testing-library/react-native';
-import React from 'react';
+import React, {useEffect} from 'react';
 import type {ComponentType} from 'react';
 import {Dimensions, Linking} from 'react-native';
+import useIsStillInFront from '@hooks/useIsStillInFront';
 import linkingConfig from '@libs/Navigation/linkingConfig';
 import config from '@libs/Navigation/linkingConfig/config';
 import Navigation, {navigationRef} from '@libs/Navigation/Navigation';
@@ -66,7 +67,15 @@ function screensOf(entry: unknown): ScreenMap {
   return (entry as {screens?: ScreenMap}).screens ?? {};
 }
 
+/** What `useIsStillInFront` gave each screen, by its name. */
+let isInFront: Record<string, () => boolean> = {};
+
 function EmptyScreen() {
+  const {name} = useRoute();
+  const isStillInFront = useIsStillInFront();
+  useEffect(() => {
+    isInFront[name] = isStillInFront;
+  }, [name, isStillInFront]);
   return null;
 }
 
@@ -217,6 +226,7 @@ const NOTIFICATIONS = `${SCREENS.RIGHT_MODAL.NOTIFICATION_CENTER}[${SCREENS.NOTI
 const modal = (...flows: string[]) => `${MODAL}[${flows.join(', ')}]`;
 
 beforeEach(() => {
+  isInFront = {};
   mockUnhandledAction.mockClear();
   jest.spyOn(Linking, 'addEventListener').mockImplementation(((
     type: string,
@@ -836,6 +846,34 @@ describe('groups', () => {
     await go(() => Navigation.goBack(ROUTES.GROUP_SETTINGS.getRoute(GROUP)));
     expect(shown()).toEqual([HOME, modal(inGroup(SCREENS.GROUP.SETTINGS))]);
   });
+
+  it.each([
+    ['a link', 'g/abcd234567', SCREENS.GROUP_JOIN],
+    ['an invite', `groups/${GROUP}/invited`, SCREENS.GROUP_INVITED],
+    ['a new group', 'groups/new', SCREENS.GROUP.CREATE],
+    ['the settings', `groups/${GROUP}/settings`, SCREENS.GROUP.SETTINGS],
+  ])(
+    'a late answer to %s finds out that the user is somewhere else',
+    async (_what, path, name) => {
+      const live = ROUTES.DRINKING_SESSION_LIVE.getRoute(SESSION);
+      await open(path);
+      // Kept, as a request on its way keeps it.
+      const isStillInFront = isInFront[name];
+      expect(isStillInFront()).toBe(true);
+
+      // Under the live session, and then back in front.
+      await navigate(live);
+      expect(isStillInFront()).toBe(false);
+      await go(() => Navigation.goBack());
+      expect(isStillInFront()).toBe(true);
+
+      // Closed, on the tabs and with the live session open over them.
+      await go(() => Navigation.popToTabs());
+      expect(isStillInFront()).toBe(false);
+      await navigate(live);
+      expect(isStillInFront()).toBe(false);
+    },
+  );
 
   it('two taps open one screen', async () => {
     await open('social');

@@ -1,3 +1,4 @@
+import {useIsFocused} from '@react-navigation/native';
 import React, {useState} from 'react';
 import {View} from 'react-native';
 import Button from '@components/Button';
@@ -53,6 +54,7 @@ function GroupReportForm({groupID, onDone}: GroupReportFormProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const {isOffline} = useNetwork();
+  const isFocused = useIsFocused();
   const [reason, setReason] = useState<ReportReason>();
   const [description, setDescription] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -143,7 +145,8 @@ function GroupReportForm({groupID, onDone}: GroupReportFormProps) {
         title={translate('reportUserScreen.successTitle')}
         prompt={translate('groups.report.successMessage')}
         confirmText={translate('common.ok')}
-        isVisible={isReceived}
+        // Never over another screen: its button closes this one.
+        isVisible={isFocused ? isReceived : false}
         onConfirm={finish}
         onCancel={finish}
         shouldShowCancelButton={false}

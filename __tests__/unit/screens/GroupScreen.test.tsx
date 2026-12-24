@@ -31,6 +31,8 @@ import {
 import type {GroupScreenMocks as Mocks} from '../../utils/groupScreenMocks';
 
 let mockAreGroupsEnabled = true;
+/** Whether the user is still on the screen, or has gone on to another one. */
+let mockIsInFront = true;
 let mockAreSessionsEnabled = true;
 let mockState: Partial<GroupState> = {};
 let mockMonths: Partial<GroupMonthsState> = {};
@@ -173,6 +175,7 @@ jest.mock('@react-navigation/native', () => {
   return {
     __esModule: true,
     useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
+    useNavigation: () => ({isFocused: () => mockIsInFront}),
   };
 });
 jest.mock(
@@ -302,6 +305,13 @@ const isDisabled = (testID: string) =>
     }
   ).accessibilityState?.disabled;
 
+/** What an action asks before it goes to a session: it's answered as of now. */
+function expectToKnowWhenTheUserLeft(isStillInFront: () => boolean): void {
+  expect(isStillInFront()).toBe(true);
+  mockIsInFront = false;
+  expect(isStillInFront()).toBe(false);
+}
+
 /** The parts of the page that are there, from the top. */
 function partsInOrder(): string[] {
   const PARTS = [
@@ -324,6 +334,7 @@ function partsInOrder(): string[] {
 beforeEach(() => {
   jest.clearAllMocks();
   mockAreGroupsEnabled = true;
+  mockIsInFront = true;
   mockAreSessionsEnabled = true;
   mockKind = 'start';
   mockBlocked = {};
@@ -428,7 +439,12 @@ describe('a session that is on', () => {
     ).toHaveTextContent(/^since .+ · Kuba, Terka and 1 more$/);
     expect(screen.getByText('Join')).toBeTruthy();
     await press(`group-session-open-${SESSION}`);
-    expect(mockedJoin).toHaveBeenCalledWith(GROUP_ID, SESSION);
+    expect(mockedJoin).toHaveBeenCalledWith(
+      GROUP_ID,
+      SESSION,
+      expect.any(Function),
+    );
+    expectToKnowWhenTheUserLeft(mockedJoin.mock.calls[0][2]);
   });
 
   it('is opened by somebody who is in it, also offline', async () => {
@@ -436,7 +452,8 @@ describe('a session that is on', () => {
     open();
     expect(screen.getByText('Open')).toBeTruthy();
     await press(`group-session-open-${SESSION}`);
-    expect(mockedOpen).toHaveBeenCalledWith(SESSION);
+    expect(mockedOpen).toHaveBeenCalledWith(SESSION, expect.any(Function));
+    expectToKnowWhenTheUserLeft(mockedOpen.mock.calls[0][1]);
     expect(mockedJoin).not.toHaveBeenCalled();
   });
 

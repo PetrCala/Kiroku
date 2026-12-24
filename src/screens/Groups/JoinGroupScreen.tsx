@@ -1,3 +1,4 @@
+import {useIsFocused} from '@react-navigation/native';
 import type {StackScreenProps} from '@react-navigation/stack';
 import React, {useEffect, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
@@ -182,7 +183,9 @@ function SignedInJoin({code, invitedToGroupID}: JoinProps) {
   const {preview} = state;
   const friendIDs = getPreviewFriendIDs(preview);
   const {profileList, isLoading: areNamesLoading} = useFriendsData(friendIDs);
+  const isFocused = useIsFocused();
   const [isJoining, setIsJoining] = useState(false);
+  const [joinedID, setJoinedID] = useState<GroupID>();
   const [joinErrorKind, setJoinErrorKind] = useState<GroupErrorKind>();
   const hasOpenedRef = useRef(false);
 
@@ -194,13 +197,18 @@ function SignedInJoin({code, invitedToGroupID}: JoinProps) {
 
   // A join of this screen's own opens the group once it's through, even when the
   // list hears of it first.
+  const groupToOpen = joinedID ?? (isJoining ? undefined : memberOfID);
+
+  // Only while this screen is in front. Opening the group closes everything over
+  // the tabs, and the user may have gone on to something else by now. If they
+  // come back here, it opens then.
   useEffect(() => {
-    if (!memberOfID || isJoining || hasOpenedRef.current) {
+    if (!groupToOpen || !isFocused || hasOpenedRef.current) {
       return;
     }
     hasOpenedRef.current = true;
-    openGroup(memberOfID);
-  }, [memberOfID, isJoining]);
+    openGroup(groupToOpen);
+  }, [groupToOpen, isFocused]);
 
   const join = () => {
     let request: Promise<GroupID> | undefined;
@@ -216,15 +224,10 @@ function SignedInJoin({code, invitedToGroupID}: JoinProps) {
     }
     setIsJoining(true);
     setJoinErrorKind(undefined);
-    request
-      .then(groupID => {
-        hasOpenedRef.current = true;
-        openGroup(groupID);
-      })
-      .catch((error: unknown) => {
-        setJoinErrorKind(getGroupErrorKind(error));
-        setIsJoining(false);
-      });
+    request.then(setJoinedID).catch((error: unknown) => {
+      setJoinErrorKind(getGroupErrorKind(error));
+      setIsJoining(false);
+    });
   };
 
   const isGone = (!code && !invitedToGroupID) || joinErrorKind === 'not_found';

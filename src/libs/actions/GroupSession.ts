@@ -146,17 +146,23 @@ async function bringGroupIntoNewSession(
  * never waits for the rest, and it works without a connection; if the rest
  * fails, a message over the session says that the others can be invited from
  * there. Rejects only when the session itself couldn't start.
+ *
+ * Like the other two below, it goes to the session only while the screen that
+ * asked is still in front (`useIsStillInFront`). Otherwise it's on Home.
  */
 async function startSessionWithGroup(
   request: Omit<GroupSessionRequest, 'sessionId'>,
   user: User | null,
   timezone: SelectedTimezone | undefined,
+  isStillInFront: () => boolean,
 ): Promise<void> {
   const sessionId = await DrinkingSession.startLiveDrinkingSession(
     user,
     timezone,
   );
-  navigateToJoinedSession(sessionId, true);
+  if (isStillInFront()) {
+    navigateToJoinedSession(sessionId, true);
+  }
   bringGroupIntoNewSession({...request, sessionId});
 }
 
@@ -168,6 +174,7 @@ async function startSessionWithGroup(
 async function joinGroupSession(
   groupID: GroupID,
   sessionId: DrinkingSessionId,
+  isStillInFront: () => boolean,
 ): Promise<void> {
   const response = await withGroupCheck(
     // eslint-disable-next-line rulesdir/no-api-side-effects-method
@@ -179,13 +186,20 @@ async function joinGroupSession(
   if (!response?.joinCode) {
     throw new Error('Join code missing from the response');
   }
-  Navigation.navigate(ROUTES.SHARED_SESSION_JOIN.getRoute(response.joinCode));
+  if (isStillInFront()) {
+    Navigation.navigate(ROUTES.SHARED_SESSION_JOIN.getRoute(response.joinCode));
+  }
 }
 
 /** Open a session on a group's page that the user is in already. */
-async function openGroupSession(sessionId: DrinkingSessionId): Promise<void> {
+async function openGroupSession(
+  sessionId: DrinkingSessionId,
+  isStillInFront: () => boolean,
+): Promise<void> {
   const isOpen = await openJoinedSession(sessionId);
-  navigateToJoinedSession(sessionId, isOpen);
+  if (isStillInFront()) {
+    navigateToJoinedSession(sessionId, isOpen);
+  }
 }
 
 export {

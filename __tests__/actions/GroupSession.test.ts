@@ -70,6 +70,8 @@ const GROUP_ID = '-Ngroup00000000000ab';
 const SESSION_ID = 'session-1';
 const USER = {uid: 'me'} as User;
 
+const isStillInFront = jest.fn(() => true);
+
 /** Let everything that was started and not awaited run to its end. */
 const flush = () =>
   new Promise<void>(resolve => {
@@ -79,6 +81,7 @@ const flush = () =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockSteps.length = 0;
+  isStillInFront.mockReturnValue(true);
   jest.mocked(NetworkStore.isOffline).mockReturnValue(false);
   mockedStart.mockImplementation(async () => {
     mockSteps.push('start');
@@ -179,6 +182,7 @@ describe('startSessionWithGroup', () => {
       {groupID: GROUP_ID, friendIDs: ['a']},
       USER,
       'Europe/Prague',
+      isStillInFront,
     );
 
   it('has the session on screen before anything about the group', async () => {
@@ -193,6 +197,17 @@ describe('startSessionWithGroup', () => {
       'invite',
     ]);
     expect(showAlert).not.toHaveBeenCalled();
+  });
+
+  it('starts and brings the group in, but shows nothing to a user who has left', async () => {
+    mockedStart.mockImplementation(async () => {
+      mockSteps.push('start');
+      isStillInFront.mockReturnValue(false);
+      return SESSION_ID;
+    });
+    await start();
+    await flush();
+    expect(mockSteps).toEqual(['start', 'settle', 'put on the page', 'invite']);
   });
 
   it('starts without a connection, and says that the others were not reached', async () => {
@@ -228,7 +243,7 @@ describe('startSessionWithGroup', () => {
 describe('a session on the page of a group', () => {
   it('is joined through the screen every join goes through', async () => {
     mockedRequest.mockResolvedValue({joinCode: 'K7QX2M'});
-    await GroupSession.joinGroupSession(GROUP_ID, SESSION_ID);
+    await GroupSession.joinGroupSession(GROUP_ID, SESSION_ID, isStillInFront);
     expect(mockedRequest).toHaveBeenCalledWith(
       SIDE_EFFECT_REQUEST_COMMANDS.GET_GROUP_SESSION_CODE,
       {groupID: GROUP_ID, sessionID: SESSION_ID},
@@ -238,23 +253,40 @@ describe('a session on the page of a group', () => {
     );
   });
 
+  it('leads nowhere when the user has left before the answer', async () => {
+    mockedRequest.mockImplementation(async () => {
+      isStillInFront.mockReturnValue(false);
+      return {joinCode: 'K7QX2M'};
+    });
+    await GroupSession.joinGroupSession(GROUP_ID, SESSION_ID, isStillInFront);
+    expect(Navigation.navigate).not.toHaveBeenCalled();
+
+    isStillInFront.mockReturnValue(true);
+    jest.mocked(SharedSessionJoin.openJoinedSession).mockImplementation(() => {
+      isStillInFront.mockReturnValue(false);
+      return Promise.resolve(true);
+    });
+    await GroupSession.openGroupSession(SESSION_ID, isStillInFront);
+    expect(SharedSessionJoin.navigateToJoinedSession).not.toHaveBeenCalled();
+  });
+
   it('is not joined without a code', async () => {
     mockedRequest.mockRejectedValue(
       new HttpsError({message: 'Nope', status: '404'}),
     );
     await expect(
-      GroupSession.joinGroupSession(GROUP_ID, SESSION_ID),
+      GroupSession.joinGroupSession(GROUP_ID, SESSION_ID, isStillInFront),
     ).rejects.toThrow();
     mockedRequest.mockResolvedValue({});
     await expect(
-      GroupSession.joinGroupSession(GROUP_ID, SESSION_ID),
+      GroupSession.joinGroupSession(GROUP_ID, SESSION_ID, isStillInFront),
     ).rejects.toThrow();
     expect(Navigation.navigate).not.toHaveBeenCalled();
   });
 
   it('is opened when the user is in it', async () => {
     jest.mocked(SharedSessionJoin.openJoinedSession).mockResolvedValue(true);
-    await GroupSession.openGroupSession(SESSION_ID);
+    await GroupSession.openGroupSession(SESSION_ID, isStillInFront);
     expect(SharedSessionJoin.navigateToJoinedSession).toHaveBeenCalledWith(
       SESSION_ID,
       true,

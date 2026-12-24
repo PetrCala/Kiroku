@@ -32,6 +32,8 @@ const LINK = {code: 'K7QX2MABCD'};
 const INVITE = {groupID: GROUP_ID};
 
 let mockAreGroupsEnabled = true;
+/** Whether the user is still on the screen, or has gone on to another one. */
+let mockIsInFront = true;
 let mockIsOffline = false;
 let mockUserID: string | undefined = 'me';
 let mockOnyx: Record<string, unknown> = {};
@@ -40,6 +42,10 @@ let mockNames: Record<string, string> = {};
 function mockPart(name: keyof Mocks) {
   return jest.requireActual<Mocks>('../../utils/groupScreenMocks')[name];
 }
+jest.mock('@react-navigation/native', () => ({
+  __esModule: true,
+  useIsFocused: () => mockIsInFront,
+}));
 jest.mock('@components/Button', () => mockPart('button'));
 jest.mock('@components/FixedFooter', () => mockPart('frame'));
 jest.mock('@components/Icon', () => mockPart('nothing'));
@@ -133,11 +139,16 @@ async function open(params: {code: string} | {groupID: string} = LINK) {
   render(buildElement(params));
   await act(async () => {});
 }
-const refresh = () => screen.rerender(buildElement(LINK));
+const refresh = (params: {code: string} | {groupID: string} = LINK) =>
+  screen.rerender(buildElement(params));
 const press = (testID: string) =>
   act(async () => {
     fireEvent.press(screen.getByTestId(testID));
   });
+const expectNothingOpened = () => {
+  expect(Navigation.popToTabs).not.toHaveBeenCalled();
+  expect(Navigation.navigate).not.toHaveBeenCalled();
+};
 const expectGroupOpened = (groupID: string) => {
   expect(Navigation.popToTabs).toHaveBeenCalledTimes(1);
   expect(Navigation.navigate).toHaveBeenCalledWith(
@@ -148,6 +159,7 @@ const expectGroupOpened = (groupID: string) => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockAreGroupsEnabled = true;
+  mockIsInFront = true;
   mockIsOffline = false;
   mockUserID = 'me';
   mockOnyx = {};
@@ -248,6 +260,66 @@ describe('signed in', () => {
     };
     await open();
     expect(clearPendingInvite).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('an answer after the user has gone on to something else', () => {
+  it.each([
+    ['a link', LINK, () => mockedJoin],
+    ['an invite', INVITE, () => mockedRespond],
+  ])(
+    'to %s closes and opens nothing until they come back',
+    async (_what, params, getRequest) => {
+      let answer = () => {};
+      getRequest().mockReturnValue(
+        new Promise<never>(resolve => {
+          answer = () => resolve(GROUP_ID as never);
+        }),
+      );
+      await open(params);
+      await press('group-join-button');
+
+      mockIsInFront = false;
+      await act(async () => answer());
+      expectNothingOpened();
+      // The list hears of the group too, which opens it no more than the answer.
+      mockOnyx = {
+        [ONYXKEYS.GROUP_LIST]: {
+          groups: {[GROUP_ID]: {name: 'Pivaři', icon: 'fox'}},
+        },
+      };
+      refresh(params);
+      expectNothingOpened();
+
+      mockIsInFront = true;
+      refresh(params);
+      expectGroupOpened(GROUP_ID);
+    },
+  );
+
+  it('opens nothing once the screen is closed', async () => {
+    let answer = () => {};
+    mockedJoin.mockReturnValue(
+      new Promise(resolve => {
+        answer = () => resolve(GROUP_ID);
+      }),
+    );
+    await open();
+    await press('group-join-button');
+    mockIsInFront = false;
+    screen.unmount();
+    await act(async () => answer());
+    expectNothingOpened();
+  });
+
+  it('that they are in the group already waits for them as well', async () => {
+    mockedCodePreview.mockResolvedValue({...PREVIEW, group_id: GROUP_ID});
+    mockIsInFront = false;
+    await open();
+    expectNothingOpened();
+    mockIsInFront = true;
+    refresh();
+    expectGroupOpened(GROUP_ID);
   });
 });
 

@@ -26,6 +26,7 @@ import useCurrentUserData from './useCurrentUserData';
 import useCurrentUserDrinkingSessions from './useCurrentUserDrinkingSessions';
 import useCurrentUserPreferences from './useCurrentUserPreferences';
 import {useIsLeavingLiveSession} from './useIsLeavingSession';
+import useIsStillInFront from './useIsStillInFront';
 import useSharedSessionToLeave from './useSharedSessionToLeave';
 import useStoredGroup from './useStoredGroup';
 
@@ -107,6 +108,7 @@ function useGroupSessionStart(groupID: GroupID | undefined): GroupSessionStart {
   const [shared] = useOnyx(
     `${ONYXKEYS.COLLECTION.SHARED_SESSION}${liveSessionId ?? 'none'}`,
   );
+  const isStillInFront = useIsStillInFront();
   const [isSending, setIsSending] = useState(false);
   const [errorKind, setErrorKind] = useState<GroupSessionErrorKind>();
   const [namedSessionId, setNamedSessionId] = useState<DrinkingSessionId>();
@@ -161,7 +163,7 @@ function useGroupSessionStart(groupID: GroupID | undefined): GroupSessionStart {
     const sending =
       kind === 'bring' && liveSessionId
         ? bringIn({...request, sessionId: liveSessionId})
-        : start(request, user, userData?.timezone?.selected);
+        : start(request, user, userData?.timezone?.selected, isStillInFront);
     setErrorKind(undefined);
     setIsSending(true);
     const result = await sending.catch(fail);
