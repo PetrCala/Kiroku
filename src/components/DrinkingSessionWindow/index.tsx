@@ -486,9 +486,6 @@ function DrinkingSessionWindow({
               sharedSession={hasSharedDocument ? sharedSession : undefined}
               userID={user?.uid}
             />
-            {/* The legacy bottom bar carried the offline notice; the screen
-              opts out of the wrapper's own, so it has to keep one. */}
-            <OfflineIndicator />
             {/* The rest of the screen is for adding a drink. */}
             <AddDrinkPanel
               session={session}
@@ -505,28 +502,28 @@ function DrinkingSessionWindow({
             />
           </View>
           {shownTab === CONST.SESSION.SCREEN_TABS.DETAILS && (
-            <>
-              <SessionDetailsTab
-                sessionId={sessionId}
-                session={session}
-                shouldAllowDateChange={
-                  type !== CONST.SESSION.TYPES.LIVE && !isShared
-                }
-                shouldAllowTimezoneChange={!session?.ongoing && canSetTimes}
-                shouldAllowTimesChange={canSetTimes}
-                shouldShowPhotos={!isShared}
-                shouldAllowDiscard={!isShared}
-                onLeavePress={shouldShowFinish ? onLeavePress : undefined}
-                notice={getFormerMemberNotice(session, formerStatus, translate)}
-                discardLabel={translate('liveSessionScreen.discardSession', {
-                  discardWord: deleteSessionWording,
-                })}
-                onDiscardPress={handleDiscardSession}
-              />
-              <OfflineIndicator />
-            </>
+            <SessionDetailsTab
+              sessionId={sessionId}
+              session={session}
+              shouldAllowDateChange={
+                type !== CONST.SESSION.TYPES.LIVE && !isShared
+              }
+              shouldAllowTimezoneChange={!session?.ongoing && canSetTimes}
+              shouldAllowTimesChange={canSetTimes}
+              shouldShowPhotos={!isShared}
+              shouldAllowDiscard={!isShared}
+              onLeavePress={shouldShowFinish ? onLeavePress : undefined}
+              notice={getFormerMemberNotice(session, formerStatus, translate)}
+              discardLabel={translate('liveSessionScreen.discardSession', {
+                discardWord: deleteSessionWording,
+              })}
+              onDiscardPress={handleDiscardSession}
+            />
           )}
         </SessionTabSwipeArea>
+        {/* The screen opts out of the wrapper's own offline notice. This one
+            is at the bottom of the screen, in the same place for both tabs. */}
+        <OfflineIndicator />
         <ConfirmModal
           title={translate('liveSessionScreen.endSessionPrompt')}
           prompt={translate('liveSessionScreen.endSessionNote')}
