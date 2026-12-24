@@ -1939,10 +1939,11 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.success,
     },
 
+    // On a screen 360 wide the gap leaves each stepper just its smallest width.
     drinkCardSteppers: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 6,
+      gap: 4,
       paddingTop: 2,
       paddingBottom: 6,
       paddingHorizontal: 6,
