@@ -60,6 +60,7 @@ test.describe('nearby friends', () => {
     // On, but with nobody picked there is nobody to look for.
     await nearby.mainSwitch().click();
     await expect(nearby.mainSwitch()).toBeChecked();
+    await expect(nearby.turnOnForAll()).toBeVisible();
     expect(pings()).toEqual([]);
 
     server.matches = {[KUBA]: makeMatch()};
@@ -180,6 +181,7 @@ test.describe('nearby friends', () => {
 
     await nearby.openSettings();
     await nearby.mainSwitch().click();
+    await expect(nearby.turnOnForAll()).toBeVisible();
     await nearby.friendSwitch('Kuba').click();
     await expect.poll(() => sent('/v1/nearby/ping').length).toBe(1);
 

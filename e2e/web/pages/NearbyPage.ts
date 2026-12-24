@@ -30,6 +30,11 @@ export class NearbyPage {
     });
   }
 
+  /** There once the server has said it's on. Until then the friends are locked. */
+  turnOnForAll(): Locator {
+    return this.page.getByTestId('nearby-settings-all');
+  }
+
   /** By the whole name: the test account has friends of its own in the list. */
   friendSwitch(name: string): Locator {
     return this.settings().getByRole('switch', {
