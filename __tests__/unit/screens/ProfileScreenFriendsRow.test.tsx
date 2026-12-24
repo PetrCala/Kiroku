@@ -134,6 +134,10 @@ jest.mock('@components/Social/FriendPrivacyStatus', () => ({
   __esModule: true,
   default: () => null,
 }));
+jest.mock('@components/Social/FriendRequestAnswer', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@components/FlexibleLoadingIndicator', () => ({
   __esModule: true,
   default: () => null,
