@@ -20,8 +20,10 @@ import type {SessionDrinkListProps} from '@components/DrinkingSessionWindow/Sess
 import * as DS from '@userActions/DrinkingSession';
 import * as DrinkRemoval from '@userActions/DrinkRemoval';
 import * as SharedSessionOps from '@userActions/SharedSessionOps';
+import Navigation from '@libs/Navigation/Navigation';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
+import ROUTES from '@src/ROUTES';
 import type {DrinkingSession, SharedSession} from '@src/types/onyx';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 
@@ -33,7 +35,13 @@ jest.mock('@userActions/DrinkRemoval', () => ({
   holdDrinkRemoval: jest.fn(),
 }));
 jest.mock('@userActions/SharedSessionOps', () => ({
+  claimEntries: jest.fn(),
   declineEntry: jest.fn(),
+  hasRoomToClaim: jest.fn(() => true),
+}));
+jest.mock('@libs/Navigation/Navigation', () => ({
+  __esModule: true,
+  default: {navigate: jest.fn()},
 }));
 
 // The theme/style hooks reach the whole design system; the list only needs
@@ -169,6 +177,7 @@ jest.mock('@components/DrinkingSessionWindow/DrinkSheet', () => {
       onRemove,
       onRemoveRound,
       onHandOn,
+      onClaim,
     }: {
       isVisible: boolean;
       entries: Array<{id: string}>;
@@ -176,6 +185,7 @@ jest.mock('@components/DrinkingSessionWindow/DrinkSheet', () => {
       onRemove: (entry: {id: string}) => void;
       onRemoveRound: (round: {id: string}) => void;
       onHandOn: (entry: {id: string}, kind: string) => void;
+      onClaim: (entry: {id: string}) => void;
     }) =>
       isVisible && (entry ?? round) ? (
         <View testID={`sheet-${entry?.id ?? 'none'}`}>
@@ -195,6 +205,11 @@ jest.mock('@components/DrinkingSessionWindow/DrinkSheet', () => {
             accessibilityRole="button"
             testID="sheet-give"
             onPress={() => entry && onHandOn(entry, 'drinkGiven')}
+          />
+          <TouchableOpacity
+            accessibilityRole="button"
+            testID="sheet-claim"
+            onPress={() => entry && onClaim(entry)}
           />
           <TouchableOpacity
             accessibilityRole="button"
@@ -714,7 +729,10 @@ describe('SessionDrinkList', () => {
   describe('in a shared session', () => {
     const JANA = 'uid-jana';
 
-    function sharedDoc(entries: Record<string, SessionEntry>): SharedSession {
+    function sharedDoc(
+      entries: Record<string, SessionEntry>,
+      hostID = JANA,
+    ): SharedSession {
       return {
         schema_version: CONST.SESSION.SCHEMA_VERSION,
         visibility: CONST.SESSION.VISIBILITY.FRIENDS,
@@ -722,7 +740,7 @@ describe('SessionDrinkList', () => {
         end_time: START,
         ongoing: true,
         timezone: 'Europe/Prague',
-        admin_uid: UID,
+        admin_uid: hostID,
         members: {
           [UID]: {
             role: CONST.SESSION.MEMBER_ROLE.ADMIN,
@@ -778,6 +796,126 @@ describe('SessionDrinkList', () => {
 
       fireEvent.press(screen.getByTestId('timeline-entry-mine'));
       expect(screen.getByTestId('sheet-mine')).toBeTruthy();
+    });
+
+    it("lets the host open anyone's drink, and holds its removal for the undo", () => {
+      const onUndoOffer = jest.fn();
+      render(
+        <List
+          session={session({mine})}
+          sharedSession={sharedDoc({mine, janas}, UID)}
+          userID={UID}
+          onUndoOffer={onUndoOffer}
+        />,
+      );
+      // Not with a swipe: it is someone else's evening.
+      expect(screen.queryByTestId('swipe-timeline-entry-janas')).toBeNull();
+      fireEvent.press(screen.getByTestId('timeline-entry-janas'));
+      fireEvent.press(screen.getByTestId('sheet-remove'));
+
+      expect(DrinkRemoval.holdDrinkRemoval).toHaveBeenCalledWith(
+        '-Nsession1',
+        'janas',
+        ['janas'],
+      );
+      expect(DS.removeSessionEntry).not.toHaveBeenCalled();
+      expect(onUndoOffer).toHaveBeenCalledWith(
+        expect.objectContaining({kind: 'drinkRemoved', isHeld: true}),
+      );
+    });
+
+    it('lets the user take back the last drink left of their round', () => {
+      const last = drinkEntry({target_uid: JANA, round_id: '-Nround9'});
+      render(
+        <List
+          session={session({mine})}
+          sharedSession={sharedDoc({mine, last})}
+          userID={UID}
+        />,
+      );
+      fireEvent.press(screen.getByTestId('swipe-timeline-entry-last'));
+      expect(DrinkRemoval.holdDrinkRemoval).toHaveBeenCalledWith(
+        '-Nsession1',
+        'last',
+        ['last'],
+      );
+    });
+
+    describe('with drinks nobody has claimed', () => {
+      const free = drinkEntry({
+        ts: START + 90_000,
+        author_uid: JANA,
+        target_uid: CONST.SHARED_SESSION.UNCLAIMED_TARGET,
+        count: 2,
+      });
+
+      function renderFree(isLive = true) {
+        const onUndoOffer = jest.fn();
+        render(
+          <List
+            session={{...session({mine}), ongoing: isLive}}
+            sharedSession={{...sharedDoc({mine, free}), ongoing: isLive}}
+            userID={UID}
+            onUndoOffer={onUndoOffer}
+          />,
+        );
+        return onUndoOffer;
+      }
+
+      it('counts them in the header, and leads to them', () => {
+        renderFree();
+        expect(
+          screen.getByText('sharedSessionClaims.toClaim:{"count":2}'),
+        ).toBeTruthy();
+        fireEvent.press(screen.getByTestId('session-claim-door'));
+        expect(Navigation.navigate).toHaveBeenCalledWith(
+          ROUTES.DRINKING_SESSION_CLAIM.getRoute('-Nsession1'),
+        );
+      });
+
+      it('claims one from its own row', () => {
+        const onUndoOffer = renderFree();
+        fireEvent.press(screen.getByTestId('timeline-entry-free'));
+        fireEvent.press(screen.getByTestId('sheet-claim'));
+        expect(SharedSessionOps.claimEntries).toHaveBeenCalledWith(
+          '-Nsession1',
+          ['free'],
+        );
+        expect(onUndoOffer).not.toHaveBeenCalled();
+      });
+
+      it('says so when it would go over the limit', () => {
+        jest.mocked(SharedSessionOps.hasRoomToClaim).mockReturnValueOnce(false);
+        const onUndoOffer = renderFree();
+        fireEvent.press(screen.getByTestId('timeline-entry-free'));
+        fireEvent.press(screen.getByTestId('sheet-claim'));
+        expect(SharedSessionOps.claimEntries).not.toHaveBeenCalled();
+        expect(onUndoOffer).toHaveBeenCalledWith(
+          expect.objectContaining({kind: 'claimRefused'}),
+        );
+      });
+
+      // A claim made under an open edit would be undone by its Save.
+      it('leaves them alone where an ended session is edited', () => {
+        renderFree(false);
+        expect(screen.queryByTestId('session-claim-door')).toBeNull();
+        fireEvent.press(screen.getByTestId('timeline-entry-free'));
+        expect(screen.queryByTestId('sheet-free')).toBeNull();
+      });
+    });
+
+    it('has no way to claim with nothing to claim, or in a solo session', () => {
+      render(
+        <List
+          session={session({mine})}
+          sharedSession={sharedDoc({mine, janas})}
+          userID={UID}
+        />,
+      );
+      expect(screen.queryByTestId('session-claim-door')).toBeNull();
+      screen.unmount();
+      render(<List session={session({mine})} userID={UID} />);
+      expect(screen.queryByTestId('session-claim-door')).toBeNull();
     });
 
     // A round is one tap for many people, so it is one row: Jana's, for her,

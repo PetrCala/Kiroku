@@ -45,6 +45,10 @@ function getMessage(
       return translate('sharedSessionTable.roundOverLimit', {
         count: CONST.MAX_ALLOWED_UNITS,
       });
+    case 'claimRefused':
+      return translate('sharedSessionClaims.overLimit', {
+        count: CONST.MAX_ALLOWED_UNITS,
+      });
     case 'drinkRemoved':
     default:
       return translate('liveSessionScreen.drinkRemoved', {
@@ -56,7 +60,7 @@ function getMessage(
 /**
  * "Beer removed. Undo" for a few seconds after a drink is taken out, and the
  * same after a round is logged or removed, or a drink is handed on. A round
- * that couldn't be logged says so in the same place.
+ * that couldn't be logged, or a claim that didn't fit, says so in the same place.
  *
  * None of these asks anything first: a swipe or one button does it. This is
  * what makes that safe. It floats over the bottom of whatever holds it, so
@@ -71,8 +75,8 @@ function SessionUndoToast({offer, onUndo}: SessionUndoToastProps) {
     return null;
   }
 
-  // Nothing was logged, so there is nothing to undo.
-  if (offer.kind === 'roundRefused') {
+  // Nothing was logged or claimed, so there is nothing to undo.
+  if (offer.kind === 'roundRefused' || offer.kind === 'claimRefused') {
     return (
       <View
         accessibilityLiveRegion="polite"

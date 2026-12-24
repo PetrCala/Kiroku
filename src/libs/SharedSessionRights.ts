@@ -9,6 +9,7 @@ import type {
   SharedSession,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import {sumEntryCounts} from './SessionEntries';
 import type {SessionEntryWithId} from './SessionEntries';
 import {getSharedEntries} from './SharedSessionTimeline';
 import {
@@ -147,6 +148,14 @@ function getClaimableEntries(
 }
 
 /**
+ * How many drinks `uid` could claim. An entry can stand for more than one, and
+ * is claimed as a whole.
+ */
+function getClaimableCount(shared: MaybeShared, uid: MaybeUserID): number {
+  return sumEntryCounts(getClaimableEntries(shared, uid));
+}
+
+/**
  * Who a round goes to: everyone in the session now, the user included, the
  * host first. Someone on their way out gets none.
  */
@@ -225,6 +234,7 @@ export {
   canDeclineSharedEntry,
   canDeleteSharedEntry,
   canEditSharedEntry,
+  getClaimableCount,
   getClaimableEntries,
   getHostSuccessors,
   getRoundTargets,

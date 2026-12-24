@@ -4,11 +4,13 @@
  * The summary's "Everyone" section of a shared session (Sessions v2 W6a): who
  * was in it and how many drinks each had, shown only once someone else was.
  */
-import {render, screen, within} from '@testing-library/react-native';
+import {fireEvent, render, screen, within} from '@testing-library/react-native';
 import React from 'react';
 import SharedSessionPeople from '@components/SharedSession/SharedSessionPeople';
 import useOpenSharedSession from '@hooks/useOpenSharedSession';
+import Navigation from '@libs/Navigation/Navigation';
 import CONST from '@src/CONST';
+import ROUTES from '@src/ROUTES';
 import type {DrinkingSession, SharedSession} from '@src/types/onyx';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 
@@ -54,6 +56,16 @@ jest.mock('@hooks/useTheme', () => ({
 jest.mock('@components/Icon', () => ({
   __esModule: true,
   default: () => null,
+}));
+jest.mock('@components/Pressable', () => {
+  const {TouchableOpacity} = require('react-native') as {
+    TouchableOpacity: React.ComponentType<Record<string, unknown>>;
+  };
+  return {__esModule: true, PressableWithFeedback: TouchableOpacity};
+});
+jest.mock('@libs/Navigation/Navigation', () => ({
+  __esModule: true,
+  default: {navigate: jest.fn()},
 }));
 jest.mock('@components/ProfileImage', () => ({
   __esModule: true,
@@ -189,5 +201,52 @@ describe('SharedSessionPeople', () => {
     mockIsEnabled = false;
     render(<SharedSessionPeople sessionId={SESSION_ID} session={mine} />);
     expect(screen.queryByTestId('session-summary-people')).toBeNull();
+  });
+
+  describe('with drinks nobody has claimed', () => {
+    function withUnclaimed(memberIds: string[]): SharedSession {
+      const shared = sharedWith(memberIds);
+      const target = CONST.SHARED_SESSION.UNCLAIMED_TARGET;
+      return {
+        ...shared,
+        entries: {
+          ...shared.entries,
+          free: entry({target_uid: target, count: 2}),
+          alsoFree: entry({target_uid: target}),
+          gone: entry({target_uid: target, deleted: true}),
+        },
+      };
+    }
+
+    it('leads to them, also in a session that has ended', () => {
+      mockShared = withUnclaimed([ME, JANA]);
+      render(<SharedSessionPeople sessionId={SESSION_ID} session={mine} />);
+      expect(
+        screen.getByText('sharedSessionClaims.toClaim:{"count":3}'),
+      ).toBeTruthy();
+      fireEvent.press(screen.getByTestId('session-claim-door'));
+      expect(Navigation.navigate).toHaveBeenCalledWith(
+        ROUTES.DRINKING_SESSION_CLAIM.getRoute(SESSION_ID),
+      );
+    });
+
+    it('does so for the only one left in it', () => {
+      mockShared = withUnclaimed([ME]);
+      render(<SharedSessionPeople sessionId={SESSION_ID} session={mine} />);
+      expect(screen.getByTestId('session-claim-door')).toBeTruthy();
+    });
+
+    it('has no way there for someone who is out of the session', () => {
+      mockShared = withUnclaimed([JANA, 'uid-kim']);
+      render(<SharedSessionPeople sessionId={SESSION_ID} session={mine} />);
+      expect(screen.queryByTestId('session-claim-door')).toBeNull();
+    });
+
+    it('shows nothing with the flag off', () => {
+      mockIsEnabled = false;
+      mockShared = withUnclaimed([ME, JANA]);
+      render(<SharedSessionPeople sessionId={SESSION_ID} session={mine} />);
+      expect(screen.queryByTestId('session-claim-door')).toBeNull();
+    });
   });
 });

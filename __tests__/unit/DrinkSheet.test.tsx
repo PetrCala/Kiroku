@@ -11,19 +11,23 @@ import DrinkSheet from '@components/DrinkingSessionWindow/DrinkSheet';
 import {getSessionEntries} from '@libs/SessionEntries';
 import {getOwnRoundEntries, getSessionListItems} from '@libs/SessionRounds';
 import * as DS from '@userActions/DrinkingSession';
+import * as SharedSessionOps from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
 import type {DrinkingSession, SharedSession} from '@src/types/onyx';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 
 const UID = 'uid-me';
 const JANA = 'uid-jana';
+const SAM = 'uid-sam';
 const START = Date.UTC(2023, 10, 14, 20, 0, 0);
 const ROUND = 'round-1';
 
 jest.mock('@userActions/DrinkingSession', () => ({
   editSessionEntry: jest.fn(),
 }));
-jest.mock('@userActions/SharedSessionOps', () => ({}));
+jest.mock('@userActions/SharedSessionOps', () => ({
+  editSharedEntry: jest.fn(),
+}));
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
   default: () => new Proxy({}, {get: () => ({})}),
@@ -155,20 +159,30 @@ const meta = {
 function sharedDoc(
   entries: Record<string, SessionEntry>,
   ongoing: boolean,
+  hostID: string,
 ): SharedSession {
   const status = CONST.SESSION.MEMBER_STATUS.ACTIVE;
   return {
     ...meta,
     visibility: CONST.SESSION.VISIBILITY.FRIENDS,
     ongoing,
-    admin_uid: UID,
-    members: {
-      [UID]: {role: CONST.SESSION.MEMBER_ROLE.ADMIN, status},
-      [JANA]: {role: CONST.SESSION.MEMBER_ROLE.MEMBER, status},
-    },
+    admin_uid: hostID,
+    members: Object.fromEntries(
+      [UID, JANA, SAM].map(id => [
+        id,
+        {
+          role:
+            id === hostID
+              ? CONST.SESSION.MEMBER_ROLE.ADMIN
+              : CONST.SESSION.MEMBER_ROLE.MEMBER,
+          status,
+        },
+      ]),
+    ),
     member_profiles: {
       [UID]: {display_name: 'Me', photo_url: ''},
       [JANA]: {display_name: 'Jana', photo_url: ''},
+      [SAM]: {display_name: 'Sam', photo_url: ''},
     },
     entries,
   };
@@ -177,7 +191,7 @@ function sharedDoc(
 /** Opens the sheet for the one row `entries` make. */
 function openSheet(
   entries: Record<string, SessionEntry>,
-  {isLive = true}: {isLive?: boolean} = {},
+  {isLive = true, hostID = UID}: {isLive?: boolean; hostID?: string} = {},
 ) {
   const session = {
     id: 'session-1',
@@ -192,6 +206,7 @@ function openSheet(
     onRemove: jest.fn(),
     onRemoveRound: jest.fn(),
     onHandOn: jest.fn(),
+    onClaim: jest.fn(),
   };
   render(
     <DrinkSheet
@@ -203,12 +218,13 @@ function openSheet(
       }
       round={round}
       session={session}
-      sharedSession={sharedDoc(entries, isLive)}
+      sharedSession={sharedDoc(entries, isLive, hostID)}
       userID={UID}
       onClose={handlers.onClose}
       onRemove={handlers.onRemove}
       onRemoveRound={handlers.onRemoveRound}
       onHandOn={handlers.onHandOn}
+      onClaim={handlers.onClaim}
     />,
   );
   return handlers;
@@ -261,7 +277,9 @@ describe('DrinkSheet in a shared session', () => {
   });
 
   it('lets the user say no to a drink in someone else’s round, and nothing more', () => {
-    const {onHandOn, onRemove} = openSheet(roundBy(JANA, [UID, JANA]));
+    const {onHandOn, onRemove} = openSheet(roundBy(JANA, [UID, JANA]), {
+      hostID: JANA,
+    });
     expect(
       screen.getByText('sharedSessionTable.roundBy:{"displayName":"Jana"}'),
     ).toBeTruthy();
@@ -375,6 +393,131 @@ describe('DrinkSheet in a shared session', () => {
       openSheet({one: drink({author_uid: JANA})});
       expect(screen.queryByTestId('drink-sheet-give')).toBeNull();
       expect(screen.getByTestId('drink-sheet-decline')).toBeTruthy();
+    });
+  });
+
+  describe('for a drink that isn’t the user’s', () => {
+    const editedID = () =>
+      jest.mocked(SharedSessionOps.editSharedEntry).mock.calls.at(-1)?.[1];
+
+    it('lets whoever logged it change it and take it back', () => {
+      const {onRemove} = openSheet(
+        {one: drink({target_uid: JANA})},
+        {hostID: JANA},
+      );
+      expect(
+        screen.getByText('sharedSessionClaims.drinkFor:{"displayName":"Jana"}'),
+      ).toBeTruthy();
+      fireEvent.press(screen.getByTestId('drink-sheet-count-3'));
+      expect(SharedSessionOps.editSharedEntry).toHaveBeenCalledWith(
+        'session-1',
+        'one',
+        {count: 3},
+      );
+      expect(DS.editSessionEntry).not.toHaveBeenCalled();
+      fireEvent.press(screen.getByTestId('drink-sheet-remove'));
+      expect(onRemove).toHaveBeenCalledWith(
+        expect.objectContaining({id: 'one'}),
+      );
+    });
+
+    it('lets the host remove it and nothing more', () => {
+      const {onRemove} = openSheet({
+        one: drink({author_uid: JANA, target_uid: JANA}),
+      });
+      expect(screen.queryByTestId('drink-sheet-serving-0')).toBeNull();
+      expect(screen.queryByTestId('drink-sheet-claim')).toBeNull();
+      expect(screen.queryByTestId('drink-sheet-give')).toBeNull();
+      fireEvent.press(screen.getByTestId('drink-sheet-remove'));
+      expect(onRemove).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets anyone claim one nobody has, and only that', () => {
+      const {onClaim} = openSheet(
+        {one: drink({author_uid: JANA, target_uid: UNCLAIMED_TARGET})},
+        {hostID: JANA},
+      );
+      expect(screen.queryByTestId('drink-sheet-remove')).toBeNull();
+      expect(screen.queryByTestId('drink-sheet-serving-0')).toBeNull();
+      fireEvent.press(screen.getByTestId('drink-sheet-claim'));
+      expect(onClaim).toHaveBeenCalledWith(
+        expect.objectContaining({id: 'one'}),
+      );
+    });
+
+    it('opens one person’s drink in the user’s round', () => {
+      const {onRemove} = openSheet(roundBy(UID, [UID, JANA, SAM]), {
+        hostID: JANA,
+      });
+      expect(
+        screen.getByText(
+          'sharedSessionTable.ownDrinkNote sharedSessionClaims.tapName',
+        ),
+      ).toBeTruthy();
+      fireEvent.press(screen.getByTestId(`round-person-${SAM}`));
+      expect(
+        screen.getByText(
+          'sharedSessionClaims.personDrinkNote:{"displayName":"Sam"}',
+        ),
+      ).toBeTruthy();
+      fireEvent.press(screen.getByTestId('drink-sheet-count-2'));
+      expect(editedID()).toBe(`for-${SAM}`);
+      expect(screen.getByText('liveSessionScreen.removeDrink')).toBeTruthy();
+      fireEvent.press(screen.getByTestId('drink-sheet-remove'));
+      expect(onRemove).toHaveBeenCalledWith(
+        expect.objectContaining({id: `for-${SAM}`}),
+      );
+    });
+
+    it('goes back to the user’s own drink in the round', () => {
+      openSheet(roundBy(UID, [UID, JANA]));
+      fireEvent.press(screen.getByTestId(`round-person-${JANA}`));
+      fireEvent.press(screen.getByTestId(`round-person-${UID}`));
+      fireEvent.press(screen.getByTestId('drink-sheet-count-2'));
+      expect(DS.editSessionEntry).toHaveBeenCalledWith(
+        'session-1',
+        `for-${UID}`,
+        {count: 2},
+      );
+      expect(SharedSessionOps.editSharedEntry).not.toHaveBeenCalled();
+    });
+
+    it('lets the host take out one person’s drink, or a whole round, of anyone', () => {
+      const {onRemove, onRemoveRound} = openSheet(roundBy(JANA, [JANA, SAM]));
+      expect(screen.queryByTestId('drink-sheet-remove')).toBeNull();
+      fireEvent.press(screen.getByTestId(`round-person-${SAM}`));
+      expect(screen.queryByTestId('drink-sheet-serving-0')).toBeNull();
+      fireEvent.press(screen.getByTestId('drink-sheet-remove'));
+      expect(onRemove).toHaveBeenCalledWith(
+        expect.objectContaining({id: `for-${SAM}`}),
+      );
+      fireEvent.press(screen.getByTestId('round-remove'));
+      expect(onRemoveRound).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers a member only the free drink of someone else’s round', () => {
+      const {onClaim} = openSheet(
+        roundBy(JANA, [JANA, SAM, UNCLAIMED_TARGET]),
+        {
+          hostID: JANA,
+        },
+      );
+      fireEvent.press(screen.getByTestId(`round-person-${SAM}`));
+      expect(screen.queryByTestId('drink-sheet-remove')).toBeNull();
+      expect(screen.queryByTestId('drink-sheet-claim')).toBeNull();
+      fireEvent.press(screen.getByTestId('round-unclaimed'));
+      fireEvent.press(screen.getByTestId('drink-sheet-claim'));
+      expect(onClaim).toHaveBeenCalledWith(
+        expect.objectContaining({id: `for-${UNCLAIMED_TARGET}`}),
+      );
+    });
+
+    it('offers none of it once the session has ended', () => {
+      openSheet(roundBy(UID, [UID, JANA]), {isLive: false});
+      fireEvent.press(screen.getByTestId(`round-person-${JANA}`));
+      fireEvent.press(screen.getByTestId('drink-sheet-count-2'));
+      expect(SharedSessionOps.editSharedEntry).not.toHaveBeenCalled();
+      expect(DS.editSessionEntry).toHaveBeenCalledTimes(1);
     });
   });
 });

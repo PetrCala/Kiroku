@@ -47,6 +47,7 @@ import type {DrinkingSession} from '@src/types/onyx';
 import LiveSessionCard from '@components/LiveSessionCard';
 import NotificationBell from '@components/NotificationCenter/NotificationBell';
 import SessionInvitesCard from '@components/SessionInvitesCard';
+import LateDrinksCard from '@components/LateDrinksCard';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import Button from '@components/Button';
 import SessionsCalendarCompactSkeleton from '@components/SessionsCalendar/SessionsCalendarCompactSkeleton';
@@ -409,6 +410,7 @@ function HomeScreen({route}: HomeScreenProps) {
               <>
                 {renderBanner()}
                 <SessionInvitesCard />
+                <LateDrinksCard />
                 {renderMainContent()}
               </>
             }
@@ -432,6 +434,7 @@ function HomeScreen({route}: HomeScreenProps) {
             ]}>
             {renderBanner()}
             <SessionInvitesCard />
+            <LateDrinksCard />
             {renderMainContent()}
           </ScrollView>
         )}

@@ -1,9 +1,10 @@
-import React, {useEffect} from 'react';
+import React, {useEffect, useState} from 'react';
 import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
+import {getLateDrinkRefusals, isLateDrinkRefusal} from '@libs/LateDrinks';
 import getSessionOpRejectionMessage from '@libs/SessionOpRejectionMessage';
 import {dismissSessionOpRejection} from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
@@ -32,6 +33,9 @@ type SessionOpRejectionToastProps = {
  * the top of the tab and takes no touches, so it never costs a tap meant for
  * what is under it. Refusals show one at a time, the oldest first, and several
  * that read the same (a whole round, say) show as one.
+ *
+ * A drink that came too late for the session is still the user's to keep. This
+ * says where, and leaves the record alone: `LateDrinksCard` answers for it.
  */
 function SessionOpRejectionToast({
   sessionId,
@@ -44,16 +48,24 @@ function SessionOpRejectionToast({
     canBeMissing: true,
   });
 
+  // The late drinks told already, which stay on record.
+  const [toldOpIds, setToldOpIds] = useState<string[]>([]);
+  const lateOpIds = new Set(getLateDrinkRefusals(rejections).map(([id]) => id));
+
   const waiting = Object.entries(rejections ?? {})
-    .filter(([, rejection]) => rejection?.sessionId === sessionId)
+    .filter(
+      ([opId, rejection]) =>
+        rejection?.sessionId === sessionId &&
+        !toldOpIds.includes(opId) &&
+        // An edit of a late drink has nothing to add to what the drink says.
+        (!lateOpIds.has(opId) || isLateDrinkRefusal(rejection)),
+    )
     .sort(([, a], [, b]) => a.at - b.at)
     .map(([opId, rejection]) => ({
       opId,
-      message: getSessionOpRejectionMessage(
-        rejection,
-        sharedSession,
-        translate,
-      ),
+      message: lateOpIds.has(opId)
+        ? translate('lateDrinks.notice')
+        : getSessionOpRejectionMessage(rejection, sharedSession, translate),
     }));
   const message = waiting.at(0)?.message;
   // One string, so the clock below starts over only when the refusals do.
@@ -61,17 +73,22 @@ function SessionOpRejectionToast({
     .filter(rejection => rejection.message === message)
     .map(({opId}) => opId)
     .join(',');
+  const areShownLate = message === translate('lateDrinks.notice');
 
   useEffect(() => {
     if (!isVisible || !shownOpIds) {
       return;
     }
-    const timer = setTimeout(
-      () => shownOpIds.split(',').forEach(dismissSessionOpRejection),
-      CONST.SHARED_SESSION.REJECTION_NOTICE_MS,
-    );
+    const timer = setTimeout(() => {
+      const opIds = shownOpIds.split(',');
+      if (areShownLate) {
+        setToldOpIds(told => [...told, ...opIds]);
+      } else {
+        opIds.forEach(dismissSessionOpRejection);
+      }
+    }, CONST.SHARED_SESSION.REJECTION_NOTICE_MS);
     return () => clearTimeout(timer);
-  }, [isVisible, shownOpIds]);
+  }, [isVisible, shownOpIds, areShownLate]);
 
   if (!isVisible || !message) {
     return null;
@@ -83,7 +100,7 @@ function SessionOpRejectionToast({
         accessibilityLiveRegion="polite"
         style={[styles.sessionToast, styles.sessionRejectionToast]}
         testID="session-op-rejection-toast">
-        <Text style={styles.sessionToastText} numberOfLines={2}>
+        <Text style={styles.sessionToastText} numberOfLines={3}>
           {message}
         </Text>
       </View>

@@ -221,6 +221,34 @@ describe('buildRollbackUpdates', () => {
     expect(value).not.toHaveProperty('recent');
   });
 
+  it('keeps a drink the user can still save as their own, however old', () => {
+    const old = {sessionId: 's', at: NOW - 25 * 60 * 60 * 1000};
+    const updates = buildRollbackUpdates(
+      rename,
+      refusal(460),
+      held({
+        rejections: {
+          late: {
+            ...old,
+            type: OP.ADD_ENTRY,
+            code: CODE.OUTSIDE_WINDOW,
+            payload: {entryId: 'e'},
+          } as unknown as SessionOpRejection,
+          unclaimed: {
+            ...old,
+            type: OP.ADD_ENTRY,
+            code: CODE.OUTSIDE_WINDOW,
+            payload: {entryId: 'u', target_uid: 'unclaimed'},
+          } as unknown as SessionOpRejection,
+        },
+      }),
+      NOW,
+    );
+    const {value} = updates.at(-1) as {value: Record<string, unknown>};
+    expect(value).not.toHaveProperty('late');
+    expect(value.unclaimed).toBeNull();
+  });
+
   it('writes nothing for a shared session this device no longer holds', () => {
     const updates = buildRollbackUpdates(
       rename,

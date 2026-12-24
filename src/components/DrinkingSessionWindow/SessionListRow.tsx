@@ -2,6 +2,11 @@ import React from 'react';
 import useLocalize from '@hooks/useLocalize';
 import {isLoggedByOther} from '@libs/SessionRounds';
 import type {SessionListItem} from '@libs/SessionRounds';
+import {
+  canClaimSharedEntry,
+  canDeleteSharedEntry,
+  canEditSharedEntry,
+} from '@libs/SharedSessionRights';
 import {getSessionDrinkOwner} from '@libs/SharedSessionTimeline';
 import type {SharedSession} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
@@ -50,7 +55,9 @@ type SessionListRowProps = {
 /**
  * One row of the session's drinks, wherever they are listed. The user can open
  * and swipe away their own drinks, open any round, and swipe away a round they
- * logged. Anyone else's drink is only shown.
+ * logged. While the session runs, the same goes for a drink they logged for
+ * someone else, and they can open one that is there to claim; its host can open
+ * every drink, to remove it. Any other drink is only shown.
  */
 function SessionListRow({
   item,
@@ -91,12 +98,19 @@ function SessionListRow({
     : undefined;
   const isOwn = !owner || owner.kind === 'self';
   const isDeclinable = isLive && isLoggedByOther(entry, sharedSession, userID);
+  // One the user logged goes the way their round does; what the host takes out
+  // of someone else's evening asks for the sheet and its button.
+  const canRemove = isLive && canEditSharedEntry(sharedSession, entry, userID);
+  const canOpen =
+    isLive &&
+    (canDeleteSharedEntry(sharedSession, entry, userID) ||
+      canClaimSharedEntry(sharedSession, entry, userID));
   return (
     <SessionDrinkRow
       entry={entry}
       timezone={timezone}
-      onPress={isOwn ? () => onItemPress(item) : undefined}
-      onRemove={isOwn ? () => onItemRemove(item) : undefined}
+      onPress={isOwn || canOpen ? () => onItemPress(item) : undefined}
+      onRemove={isOwn || canRemove ? () => onItemRemove(item) : undefined}
       removeLabel={
         isDeclinable ? translate('sharedSessionTable.notMine') : undefined
       }

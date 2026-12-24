@@ -14,8 +14,10 @@ import type {OnyxKey, OnyxUpdate} from 'react-native-onyx';
 import HttpsError from '@libs/Errors/HttpsError';
 import {WRITE_COMMANDS} from '@libs/API/types';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
+import {getLateDrinkOffer} from '@libs/LateDrinks';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import * as DS from '@userActions/DrinkingSession';
+import {discardLateDrinks, saveLateDrinks} from '@userActions/LateDrinks';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as SessionDelete from '@userActions/SessionDelete';
 import {leaveSession} from '@userActions/SessionLeave';
@@ -1756,6 +1758,130 @@ describe('what others do to the drinks of the user', () => {
     await Onyx.merge(SHARED_KEY, {name: 'Renamed'});
     await settle();
     expect((await readLive())?.entries?.mine?.count).toBe(3);
+  });
+});
+
+describe('drinks that came too late for the session', () => {
+  const readAllRejections = () =>
+    readOnyx<SessionOpRejectionList>(ONYXKEYS.SESSION_OP_REJECTIONS);
+
+  /** What the server no longer takes, and it takes everything else. */
+  function refuseLateDrinks(): void {
+    mockXhr.mockImplementation((_command: string, {type, sessionId}: SentOp) =>
+      sessionId === SESSION_ID &&
+      (type === OP.ADD_ENTRY || type === OP.ADD_ROUND)
+        ? Promise.reject(
+            refusal(CONST.HTTP_STATUS.UNPROCESSABLE, CODE.OUTSIDE_WINDOW),
+          )
+        : Promise.resolve({jsonCode: 200, onyxData: []}),
+    );
+  }
+
+  /** One beer an hour and a half before the session, and a round of wine. */
+  async function logLateDrinks(): Promise<{ts: number; roundTs: number}> {
+    const ts = START - 5_400_000;
+    DS.addSessionEntry(SESSION_ID, {
+      drinkKey: 'beer',
+      amount: 2,
+      drinksToUnits: DRINKS_TO_UNITS,
+      ts,
+      volume_ml: 400,
+      abv: 0.05,
+    });
+    const {ts: roundTs} = done(
+      SharedSessionOps.addRound(SESSION_ID, {drinkKey: 'wine'}),
+    );
+    await settle();
+    refuseLateDrinks();
+    await goOnline();
+    mockXhr.mockClear();
+    return {ts, roundTs};
+  }
+
+  it("become a session of the user's own, which leaves the live one alone", async () => {
+    const {ts, roundTs} = await logLateDrinks();
+    const before = await readAllCopies();
+    const offer = done(getLateDrinkOffer(await readAllRejections(), ME));
+    expect(offer.sessionId).toBe(SESSION_ID);
+
+    const newId = done(await saveLateDrinks(offer));
+    await goOnline();
+
+    const ops = sentOps();
+    expect(ops.map(({type}) => type)).toEqual([
+      OP.START,
+      OP.ADD_ENTRY,
+      OP.ADD_ENTRY,
+    ]);
+    expect(new Set(ops.map(({sessionId}) => sessionId))).toEqual(
+      new Set([newId]),
+    );
+    expect(ops[0].payload).toMatchObject({
+      start_time: ts,
+      end_time: roundTs,
+      timezone: 'Europe/Prague',
+      type: CONST.SESSION.TYPES.EDIT,
+    });
+    expect(ops[1].payload).toMatchObject({
+      key: 'beer',
+      count: 2,
+      ts,
+      volume_ml: 400,
+      abv: 0.05,
+    });
+    // Of the round, only the user's own drink.
+    expect(ops[2].payload).toMatchObject({key: 'wine', count: 1, ts: roundTs});
+
+    const saved = (
+      await readOnyx<UserDrinkingSessionsList>(
+        ONYXKEYS.CACHED_DRINKING_SESSIONS,
+      )
+    )?.[ME]?.[newId];
+    expect(saved).toMatchObject({start_time: ts, end_time: roundTs});
+    expect(saved?.ongoing).toBeFalsy();
+    expect(saved?.shared).toBeFalsy();
+    expect(Object.values(saved?.entries ?? {})).toHaveLength(2);
+    expect(await readAllCopies()).toEqual(before);
+    expect(await readRejections()).toEqual([]);
+  });
+
+  it('are saved once, however often the button is tapped', async () => {
+    await logLateDrinks();
+    const offer = done(getLateDrinkOffer(await readAllRejections(), ME));
+    const [first, second] = await Promise.all([
+      saveLateDrinks(offer),
+      saveLateDrinks(offer),
+    ]);
+    expect(first).toBeDefined();
+    expect(second).toBeUndefined();
+    await goOnline();
+    expect(sentOps().filter(({type}) => type === OP.START)).toHaveLength(1);
+  });
+
+  it('are gone once the user lets them go', async () => {
+    await logLateDrinks();
+    discardLateDrinks(done(getLateDrinkOffer(await readAllRejections(), ME)));
+    await goOnline();
+    expect(await readRejections()).toEqual([]);
+    expect(sentOps()).toEqual([]);
+  });
+});
+
+describe('room for a claim', () => {
+  it('is what the user has left before the limit of one session', async () => {
+    expect(SharedSessionOps.hasRoomToClaim(SESSION_ID, ['table'])).toBe(true);
+
+    // The two drinks they have, 96 more, and the one to claim: 99 in all.
+    const fill = (count: number) =>
+      seed({
+        live: ownCopy({
+          entries: {mine: MY_DRINK, round: ROUND_DRINK, more: drink({count})},
+        }),
+      });
+    await fill(96);
+    expect(SharedSessionOps.hasRoomToClaim(SESSION_ID, ['table'])).toBe(true);
+    await fill(97);
+    expect(SharedSessionOps.hasRoomToClaim(SESSION_ID, ['table'])).toBe(false);
   });
 });
 
