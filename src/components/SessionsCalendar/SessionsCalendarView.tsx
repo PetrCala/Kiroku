@@ -15,6 +15,7 @@ import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemePreference from '@hooks/useThemePreference';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useToday from '@hooks/useToday';
 import useStyleUtils from '@hooks/useStyleUtils';
 import ONYXKEYS from '@src/ONYXKEYS';
 import CONST from '@src/CONST';
@@ -153,8 +154,8 @@ function SessionsCalendarView({
   // is the lib's internal cursor updater, irrelevant here since `current` is
   // driven by `visibleDate`, so a no-op is passed.
   const resolvedMinDate = minDate ?? CONST.DATE.MIN_DATE;
-  const resolvedMaxDate =
-    maxDate ?? format(new Date(), CONST.DATE.CALENDAR_FORMAT);
+  const today = useToday();
+  const resolvedMaxDate = maxDate ?? format(today, CONST.DATE.CALENDAR_FORMAT);
   const visibleMonthStart = useMemo(
     () => startOfMonth(new Date(visibleDate.timestamp)),
     [visibleDate.timestamp],
@@ -193,7 +194,6 @@ function SessionsCalendarView({
     // Clamp the target to the current month when the user is viewing a future
     // month — the fullscreen calendar never scrolls past today.
     const visible = new Date(visibleDate.timestamp);
-    const today = new Date();
     const clamped =
       startOfMonth(visible).getTime() > startOfMonth(today).getTime()
         ? today
@@ -202,13 +202,13 @@ function SessionsCalendarView({
     Navigation.navigate(
       ROUTES.SESSIONS_CALENDAR_FULLSCREEN.getRoute(userID, monthYear),
     );
-  }, [userID, visibleDate.timestamp]);
+  }, [userID, visibleDate.timestamp, today]);
 
   const isCurrentMonth = useMemo(
     () =>
       startOfMonth(new Date(visibleDate.timestamp)).getTime() ===
-      startOfMonth(new Date()).getTime(),
-    [visibleDate.timestamp],
+      startOfMonth(today).getTime(),
+    [visibleDate.timestamp, today],
   );
   // The revert control only makes sense once the user has paged off the
   // current month, and only when the host wired up a jump handler.

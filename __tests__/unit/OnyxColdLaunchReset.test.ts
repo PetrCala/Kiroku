@@ -15,23 +15,16 @@
  * scrolled to instead of today.
  *
  * It also locks the per-user map's structural independence (Calendar Rule 2):
- * `NVP_LAST_VIEWED_CALENDAR_DATE` is keyed by the viewed user's ID, so one user's
+ * `NVP_LAST_VIEWED_CALENDAR_DATE` is `Record<UserID, DateString>`, so one user's
  * slot can be written or deleted without disturbing another's.
  */
 import Onyx from 'react-native-onyx';
 import type {OnyxKey} from 'react-native-onyx';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {CalendarPosition} from '@src/types/onyx';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
 
-const DATE_A: CalendarPosition = {
-  date: '2026-06-19' as DateString,
-  wasCurrentMonth: true,
-};
-const DATE_B: CalendarPosition = {
-  date: '2026-01-02' as DateString,
-  wasCurrentMonth: false,
-};
+const DATE_A = '2026-06-19' as DateString;
+const DATE_B = '2026-01-02' as DateString;
 
 // Onyx batches updates through react-dom's unstable_batchedUpdates, which is
 // undefined in this RN test environment; run the callback synchronously.
