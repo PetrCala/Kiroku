@@ -408,11 +408,26 @@ describe('navigateToJoinedSession', () => {
   const opened = () =>
     jest.mocked(Navigation.navigate).mock.calls.map(([route]) => route);
   const LIVE = ROUTES.DRINKING_SESSION_LIVE.getRoute(SHARED);
+  let runFrame: (() => void) | undefined;
+  let frames: jest.SpyInstance;
+  beforeEach(() => {
+    runFrame = undefined;
+    frames = jest
+      .spyOn(global, 'requestAnimationFrame')
+      .mockImplementation(callback => {
+        runFrame = () => callback(0);
+        return 1;
+      });
+  });
+  afterEach(() => frames.mockRestore());
 
   it('asks about the drinks nobody has claimed, over the live screen', () => {
     holdShared(CONST.SHARED_SESSION.UNCLAIMED_TARGET);
     navigateToJoinedSession(SHARED, true);
     expect(Navigation.resetToHome).toHaveBeenCalledTimes(1);
+    // Not at once: the live screen has to be there to be opened over.
+    expect(opened()).toEqual([LIVE]);
+    runFrame?.();
     expect(opened()).toEqual([
       LIVE,
       ROUTES.DRINKING_SESSION_CLAIM.getRoute(SHARED),
@@ -425,6 +440,7 @@ describe('navigateToJoinedSession', () => {
     holdShared(CONST.SHARED_SESSION.UNCLAIMED_TARGET, true);
     navigateToJoinedSession(SHARED, true);
     expect(opened()).toEqual([LIVE, LIVE]);
+    expect(runFrame).toBeUndefined();
   });
 
   it('stays on Home when the session is not live here', () => {
