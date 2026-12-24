@@ -5,6 +5,7 @@ import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
+import useSteadyPress from '@hooks/useSteadyPress';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -46,6 +47,9 @@ type InviteRowProps = {
   timezone: SelectedTimezone | undefined;
   isOffline: boolean;
   onDecline: (invite: PendingSessionInvite) => void;
+
+  /** Gives the answer, unless the rows have only just moved */
+  onAnswer: (giveAnswer: () => void) => void;
 };
 
 /**
@@ -60,6 +64,7 @@ function InviteRow({
   timezone,
   isOffline,
   onDecline,
+  onAnswer,
 }: InviteRowProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
@@ -103,7 +108,7 @@ function InviteRow({
         accessibilityRole={CONST.ROLE.BUTTON}
         // Declining needs the server; offline, the invite stays put.
         disabled={isOffline}
-        onPress={() => onDecline(invite)}
+        onPress={() => onAnswer(() => onDecline(invite))}
         // The round button is smaller than a finger; pad its touch area to 44.
         shouldUseAutoHitSlop
         testID={`session-invite-decline-${sessionId}`}
@@ -129,8 +134,10 @@ function InviteRow({
           {sessionName},
         )}
         onPress={() =>
-          Navigation.navigate(
-            ROUTES.SHARED_SESSION_INVITE_ACCEPT.getRoute(sessionId),
+          onAnswer(() =>
+            Navigation.navigate(
+              ROUTES.SHARED_SESSION_INVITE_ACCEPT.getRoute(sessionId),
+            ),
           )
         }
         style={styles.ml2}
@@ -218,6 +225,9 @@ function SessionInvitesCard() {
     ? getPendingSessionInvites(userData?.session_invites)
     : [];
   const timezone = userData?.timezone?.selected;
+  const answerIfSteady = useSteadyPress(
+    invites.map(invite => invite.sessionId).join(),
+  );
 
   // Inviters are friends, so their profiles are usually here already. Ask for
   // the ones that aren't, once each; until they land the row is generic.
@@ -258,6 +268,7 @@ function SessionInvitesCard() {
       timezone={timezone}
       isOffline={isOffline}
       onDecline={onDecline}
+      onAnswer={answerIfSteady}
     />
   );
 

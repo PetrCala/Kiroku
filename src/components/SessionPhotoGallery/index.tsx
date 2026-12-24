@@ -14,6 +14,7 @@ import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
 import useSessionPhotoUploads from '@hooks/useSessionPhotoUploads';
+import useSteadyPress from '@hooks/useSteadyPress';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -74,6 +75,9 @@ type UploadTileProps = {
 
   /** Whether a failed upload can be tried again now (not while offline). */
   canRetry: boolean;
+
+  /** Drops a failed upload, unless the tiles have only just moved */
+  onDiscard: (discard: () => void) => void;
 };
 
 /**
@@ -81,7 +85,7 @@ type UploadTileProps = {
  * far its upload has got. A failed one says so and is tapped to try again, or
  * dropped with the corner button.
  */
-function UploadTile({upload, canRetry}: UploadTileProps) {
+function UploadTile({upload, canRetry, onDiscard}: UploadTileProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
   const theme = useTheme();
@@ -158,7 +162,9 @@ function UploadTile({upload, canRetry}: UploadTileProps) {
           accessibilityLabel={translate('sessionPhotos.discardUpload')}
           accessibilityRole={CONST.ROLE.BUTTON}
           onPress={() =>
-            SessionPhotoUpload.discardSessionPhotoUpload(upload.id)
+            onDiscard(() =>
+              SessionPhotoUpload.discardSessionPhotoUpload(upload.id),
+            )
           }
           style={[
             styles.pAbsolute,
@@ -244,6 +250,15 @@ function SessionPhotoGallery({
         ([, a], [, b]) => a.added_at - b.added_at,
       ),
     [signedPhotos],
+  );
+
+  // A dropped upload is gone for good, and the next tile takes its place.
+  const discardIfSteady = useSteadyPress(
+    [
+      ...orderedPhotos.map(([photoId]) => photoId),
+      isLoading ? 'placeholder' : '',
+      ...uploads.map(upload => upload.id),
+    ].join(),
   );
 
   const viewerPhotos: SessionPhotoViewerPhoto[] = orderedPhotos.map(
@@ -438,7 +453,12 @@ function SessionPhotoGallery({
             lands, and shows here until its url arrives. */}
         {isLoading ? placeholderTile : null}
         {uploads.map(upload => (
-          <UploadTile key={upload.id} upload={upload} canRetry={!isOffline} />
+          <UploadTile
+            key={upload.id}
+            upload={upload}
+            canRetry={!isOffline}
+            onDiscard={discardIfSteady}
+          />
         ))}
         {canAddPhoto ? (
           <View ref={addTileRef}>

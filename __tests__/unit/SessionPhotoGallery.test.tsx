@@ -540,3 +540,42 @@ describe('a tap on a photo', () => {
     expect(mockViewer).not.toHaveBeenCalled();
   });
 });
+
+describe('a second tap right after a failed upload was dropped', () => {
+  const {FAILED} = CONST.SESSION_PHOTO_UPLOAD.STATUS;
+  let clock = 0;
+  let clockSpy: jest.SpyInstance;
+  beforeEach(() => {
+    clock = 0;
+    clockSpy = jest.spyOn(performance, 'now').mockImplementation(() => clock);
+  });
+  afterEach(() => clockSpy.mockRestore());
+
+  it.each([120, 250])('keeps the next one, %i ms', gap => {
+    const discardFirst = () =>
+      fireEvent.press(screen.getAllByTestId('session-photo-upload-discard')[0]);
+    mockedUseUploads.mockReturnValue([
+      upload('u1', FAILED),
+      upload('u2', FAILED),
+    ]);
+    const gallery = () => (
+      <SessionPhotoGallery sessionId="s1" photos={PHOTOS} />
+    );
+    const view = render(gallery());
+
+    discardFirst();
+    expect(mockedUpload.discardSessionPhotoUpload).toHaveBeenCalledWith('u1');
+    mockedUseUploads.mockReturnValue([upload('u2', FAILED)]);
+    view.rerender(gallery());
+
+    clock = gap;
+    discardFirst();
+    expect(mockedUpload.discardSessionPhotoUpload).toHaveBeenCalledTimes(1);
+
+    clock = 450;
+    discardFirst();
+    expect(mockedUpload.discardSessionPhotoUpload).toHaveBeenLastCalledWith(
+      'u2',
+    );
+  });
+});
