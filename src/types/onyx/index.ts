@@ -86,6 +86,8 @@ import type {
   Theme,
   SessionColorPalette,
 } from './Preferences';
+import type RefusedWrite from './RefusedWrite';
+import type {RefusedWriteList} from './RefusedWrite';
 import type Request from './Request';
 import type ReasonForLeaving from './ReasonForLeaving';
 import type {
@@ -199,6 +201,8 @@ export type {
   ReasonForLeaving,
   ReasonForLeavingId,
   ReasonForLeavingList,
+  RefusedWrite,
+  RefusedWriteList,
   Request,
   Response,
   DrinkLocation,

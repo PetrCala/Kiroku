@@ -50,15 +50,18 @@ function resolveDuplicationConflictAction(
  * merges must be absolute (later values win), never deltas.
  *
  * Onyx data from both requests is kept: success, finally and rebase data run in order,
- * and failure data undoes the newest change first.
+ * and failure data undoes the newest change first. A refusal takes both back, so
+ * the user is told if either of them asked for that.
  */
 function mergeQueuedRequests(
   queued: OnyxRequest,
   incoming: OnyxRequest,
   data: Record<string, unknown>,
 ): OnyxRequest {
+  const refusalError = incoming.refusalError ?? queued.refusalError;
   const merged: OnyxRequest = {
     ...incoming,
+    ...(refusalError && {refusalError}),
     data: {...data, idempotencyKey: incoming.data?.idempotencyKey},
     successData: [
       ...(queued.successData ?? []),

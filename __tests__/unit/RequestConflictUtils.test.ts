@@ -4,6 +4,7 @@ import {
   resolveCoalescingConflictAction,
   resolveDuplicationConflictAction,
 } from '@userActions/RequestConflictUtils';
+import ERRORS from '@src/ERRORS';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type OnyxRequest from '@src/types/onyx/Request';
 
@@ -102,6 +103,26 @@ describe('resolveCoalescingConflictAction', () => {
     // The resolver function never ends up in the persisted queue.
     expect(merged).not.toHaveProperty('checkAndFixConflictingRequest');
   });
+
+  it.each([
+    ['queued', ERRORS.SESSION.CHANGE_FAILED, undefined],
+    ['incoming', undefined, ERRORS.SESSION.CHANGE_FAILED],
+    ['later', ERRORS.SESSION.DELETE_FAILED, ERRORS.SESSION.CHANGE_FAILED],
+  ])(
+    'tells the user what the %s request would have',
+    (_, queuedError, incomingError) => {
+      const {conflictAction} = resolveCoalescingConflictAction(
+        [{...queued, refusalError: queuedError}],
+        {...incoming, refusalError: incomingError},
+        lastIndex,
+        mergeData,
+      );
+      expect(conflictAction).toMatchObject({
+        type: 'replace',
+        request: {refusalError: ERRORS.SESSION.CHANGE_FAILED},
+      });
+    },
+  );
 
   it('pushes when the two requests can not be merged', () => {
     expect(

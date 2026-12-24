@@ -30,6 +30,7 @@ import type {
   SessionMembersLabelParams,
   FriendCountParams,
   LastSessionSummaryParams,
+  MaxUnitsParams,
   OnboardingStepCounterParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,
@@ -1651,6 +1652,11 @@ export default {
       `${name}, ${day}, ${units}. Nepůjde to vrátit.`,
     keepSession: 'Ponechat',
     unsavedChangesWarning: 'Máte neuložené změny. Opravdu chcete jít zpět?',
+    tooManyUnits: {
+      title: 'Příliš mnoho jednotek',
+      message: ({maxUnits}: MaxUnitsParams) =>
+        `Relace může mít nejvýše ${maxUnits} jednotek. Aby šla uložit, odeberte nebo upravte některý drink.`,
+    },
     sessionDetails: 'Podrobnosti o relaci',
     discardSession: ({discardWord}: DiscardSessionParams) =>
       `${discardWord} relaci`,
@@ -2106,6 +2112,8 @@ export default {
     },
     privateRelay:
       'Apple skrývá vaši skutečnou e-mailovou adresu pomocí přeposílací adresy. Pokud Apple odpojíte a později znovu propojíte, přeposílací adresa bude jiná.',
+    useTheApp:
+      'Pokud chcete propojit Apple nebo Google, otevřete Kiroku v telefonu.',
     success: {
       connected: ({provider}: {provider: string}) =>
         `${provider} byl propojen.`,
@@ -2317,6 +2325,16 @@ export default {
       },
     },
     session: {
+      changeFailed: {
+        title: 'Změna nebyla uložena',
+        message:
+          'Vaši změnu relace se nepodařilo uložit, takže byla vrácena. Zkuste to prosím znovu.',
+      },
+      deleteFailed: {
+        title: 'Relace nebyla smazána',
+        message:
+          'Relaci se nepodařilo smazat, takže je zpět ve vaší historii. Zkuste to prosím znovu.',
+      },
       discardFailed: {
         title: 'Chyba při zahazování relace',
         message: 'Nepodařilo se zahodit relaci. Zkuste to prosím znovu.',
@@ -2324,6 +2342,16 @@ export default {
       loadFailed: {
         title: 'Chyba při načítání relace',
         message: 'Nepodařilo se načíst relaci. Zkuste to prosím znovu.',
+      },
+      notSavedYet: {
+        title: 'Relace zatím není uložena',
+        message:
+          'Tuto relaci se nepodařilo uložit do vašeho účtu. Zůstává v tomto zařízení a Kiroku to zkusí znovu, až aplikaci příště otevřete.',
+      },
+      photoRemovalFailed: {
+        title: 'Fotografie nebyla odebrána',
+        message:
+          'Fotografii se nepodařilo odebrat, takže zůstává v relaci. Zkuste to prosím znovu.',
       },
       saveFailed: {
         title: 'Chyba při ukládání relace',
@@ -2385,10 +2413,20 @@ export default {
         message:
           'Při odstraňování žádosti došlo k problému. Zkuste to prosím znovu.',
       },
+      nameUpdateFailed: {
+        title: 'Jméno nebylo uloženo',
+        message:
+          'Vaše jméno se nepodařilo uložit, takže se vrátilo to původní. Zkuste to prosím znovu.',
+      },
       nicknameUpdateFailed: {
         title: 'Nepodařilo se aktualizovat přezdívku',
         message:
           'Při aktualizaci přezdívky došlo k chybě. Zkuste to prosím znovu.',
+      },
+      preferencesUpdateFailed: {
+        title: 'Nastavení nebylo uloženo',
+        message:
+          'Vaši změnu se nepodařilo uložit, takže se nastavení vrátilo do původního stavu. Zkuste to prosím znovu.',
       },
       statusUpdateFailed: {
         title: 'Nepodařilo se aktualizovat stav',
@@ -2409,6 +2447,11 @@ export default {
         message:
           'Při aktualizaci uživatelského jména došlo k chybě. Zkuste to prosím znovu.',
       },
+    },
+    changesNotSaved: {
+      title: 'Některé změny nebyly uloženy',
+      message:
+        'Několik vašich změn se nepodařilo uložit. Zkontrolujte své poslední úpravy a zkuste to prosím znovu.',
     },
     generic: {
       title: 'Chyba',

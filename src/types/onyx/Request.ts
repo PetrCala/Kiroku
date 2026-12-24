@@ -1,4 +1,5 @@
 import type {OnyxUpdate} from 'react-native-onyx';
+import type {ErrorKey} from '@src/ERRORS';
 import type Response from './Response';
 
 /** Model of onyx requests sent to the API */
@@ -24,6 +25,13 @@ type OnyxData = {
    * with the request.
    */
   rebaseData?: OnyxUpdate[];
+
+  /**
+   * What to tell the user if the server refuses this write. A key and not a
+   * text, because it is stored with the request and shown maybe after a
+   * restart, in whatever language is set by then. Only `API.write` uses it.
+   */
+  refusalError?: ErrorKey;
 };
 
 /** HTTP request method names */

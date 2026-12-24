@@ -14,7 +14,7 @@ import type {HeldSessionDelete} from '@src/types/onyx';
 
 type Route = {
   name: string;
-  params?: {screen: string};
+  params?: {screen: string; params?: {screen: string}};
   state?: {routes: Array<{name: string}>};
 };
 
@@ -165,6 +165,17 @@ describe('FloatingDeletedSessionBar', () => {
     });
     expect(bar()).toBeNull();
     goTo(panel(SCREENS.RIGHT_MODAL.SETTINGS));
+    expect(bar()).toBeTruthy();
+    // The summary of a session is in the same panel.
+    goTo({
+      name: NAVIGATORS.RIGHT_MODAL_NAVIGATOR,
+      params: {
+        screen: SCREENS.RIGHT_MODAL.DRINKING_SESSION,
+        params: {screen: SCREENS.DRINKING_SESSION.SUMMARY},
+      },
+    });
+    expect(bar()).toBeNull();
+    goTo(tabs);
     expect(bar()).toBeTruthy();
     goTo({name: NAVIGATORS.ONBOARDING_MODAL_NAVIGATOR});
     expect(bar()).toBeNull();
