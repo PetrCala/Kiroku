@@ -150,7 +150,7 @@ type UsualDrinks = {
 
 ### 4.3 Servings
 
-- The serving offered for a drink: the latest drink of that type in this session, else the person's usual serving, else the type's default. That holds on the wheel, on the live card's quick add and on Home's first-drink list.
+- The serving offered for a drink: the latest drink of that type in this session, else the person's usual serving, else the type's default. That holds on the wheel, on the live card's quick add and on Home's first-drink list. A round in a shared session logs what the wheel shows, so everyone at the table gets that serving.
 - **A usual serving is stamped on the drink when it's logged.** It's never applied when reading, so changing it doesn't change history.
 - Units don't change: a unit still counts drinks, not millilitres.
 - Small beer gets a 300 ml step, the common small pour in Czechia. Without it the stepper can't return to 300.
