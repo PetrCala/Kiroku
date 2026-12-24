@@ -359,6 +359,26 @@ describe('the pending invites', () => {
     );
   });
 
+  it('are taken back one at a time when a double tap lands on the next', async () => {
+    const now = jest.spyOn(performance, 'now').mockReturnValue(1000);
+    openAs(KUBA, buildGroup({invites}));
+
+    now.mockReturnValue(5000);
+    mockState = buildGroupState(
+      buildGroup({invites: {jan: invites.jan}}),
+      KUBA,
+    );
+    screen.rerender(element());
+    now.mockReturnValue(5200);
+    await press('group-invited-take-back-jan');
+    expect(mockedWithdraw).not.toHaveBeenCalled();
+
+    now.mockReturnValue(5500);
+    await press('group-invited-take-back-jan');
+    expect(mockedWithdraw.mock.calls).toEqual([[GROUP_ID, 'jan']]);
+    now.mockRestore();
+  });
+
   it('can all be taken back by an admin, with a connection', () => {
     openAs(KUBA, buildGroup({invites}));
     expect(screen.getByTestId(`group-invited-take-back-${EVA}`)).toBeEnabled();

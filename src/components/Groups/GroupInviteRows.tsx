@@ -4,6 +4,7 @@ import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
+import useSteadyPress from '@hooks/useSteadyPress';
 import useThemeStyles from '@hooks/useThemeStyles';
 import type {GroupInviteEntry} from '@libs/GroupUtils';
 import * as Profile from '@userActions/Profile';
@@ -34,6 +35,9 @@ function GroupInviteRows({invites}: GroupInviteRowsProps) {
     ? invites
     : invites.slice(0, MAX_INVITES_SHOWN);
   const foldedCount = invites.length - MAX_INVITES_SHOWN;
+  const answerIfSteady = useSteadyPress(
+    shownInvites.map(invite => invite.groupID).join(),
+  );
 
   // Whoever invites is a friend, so the profile is usually here. Ask for the
   // ones that aren't, once each; until they land the row says "Someone".
@@ -63,6 +67,7 @@ function GroupInviteRows({invites}: GroupInviteRowsProps) {
           key={invite.groupID}
           invite={invite}
           inviterName={userDataList?.[invite.invited_by]?.profile?.display_name}
+          onAnswer={answerIfSteady}
         />
       ))}
       {foldedCount > 0 && (
