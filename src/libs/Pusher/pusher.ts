@@ -59,6 +59,9 @@ Onyx.connect({
 
 let socket: PusherWithAuthParams | null;
 let pusherSocketID = '';
+// Whether this socket's connection has dropped or was held up while opening.
+// Whatever the server sent in the meantime never reached this client.
+let hasConnectionFaltered = false;
 let customAuthorizer: ChannelAuthorizerGenerator;
 
 const eventsBoundToChannels = new Map<Channel, Set<PusherEventName>>();
@@ -101,7 +104,19 @@ function init(args: Args, params?: unknown): Promise<void> {
       socket.config.auth.params = params;
     }
 
+    hasConnectionFaltered = false;
+    const markFaltered = () => {
+      hasConnectionFaltered = true;
+    };
+    // The connection dropped or an attempt failed, and the next one is a second away.
+    socket?.connection.bind('connecting_in', markFaltered);
+    // Not connected after ten seconds of trying.
+    socket?.connection.bind('unavailable', markFaltered);
     socket?.connection.bind('connected', () => {
+      // Connected before: this one replaces a connection given up without a wait.
+      if (pusherSocketID) {
+        markFaltered();
+      }
       pusherSocketID = socket?.connection.socket_id ?? '';
       resolve();
     });
@@ -213,7 +228,9 @@ function bindEventToChannel(
 
 /**
  * Subscribe to a channel and an event
- * @param [onResubscribe] Callback to be called when reconnection happen
+ * @param [onResubscribe] Called when the subscription goes through after a time
+ * without a connection, so events may have been missed: on every success after
+ * the first, and on the first one too if the connection faltered before it.
  */
 function subscribe(
   channelName: string,
@@ -250,13 +267,15 @@ function subscribe(
             bindEventToChannel(channel, eventName, eventCallback);
             resolve();
             isBound = true;
-            return;
+            if (!hasConnectionFaltered) {
+              return;
+            }
           }
 
           // When subscribing for the first time we register a success callback that can be
           // called multiple times when the subscription succeeds again in the future
           // e.g. as a result of Pusher disconnecting and reconnecting. This callback does
-          // not fire on the first subscription_succeeded event.
+          // not fire on a first subscription_succeeded event that nothing held up.
           onResubscribe();
         });
 

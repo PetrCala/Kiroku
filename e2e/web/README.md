@@ -62,9 +62,9 @@ flows the web surface can exercise:
   fetched exactly once, on the first open of the Statistics tab, with no refetch
   when the tab is revisited.
 - **Reconnect catch-up** (`reconnect.spec.ts`): after missing a change (offline,
-  or with the realtime connection cut), the app sends
-  `GET /v1/app/open?updateIDFrom=<last applied update>`, gets back only the
-  missed updates, and shows the change without a reload. Also covers cold start
+  or with the realtime connection cut, also before its first subscription), the
+  app sends `GET /v1/app/open?updateIDFrom=<last applied update>`, gets back only
+  the missed updates, and shows the change without a reload. Also covers cold start
   (full OpenApp, no catch-up), the up-to-date case (config only), and a burst of
   triggers collapsing into one request. Needs a kiroku-api with incremental
   reconnect (kiroku-api#146) on the backend the build points at; an older API
