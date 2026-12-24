@@ -198,17 +198,27 @@ describe('opening a joined shared session in the live buffer', () => {
     expect(bufferIds()).toEqual([SHARED]);
   });
 
-  it('still clears the buffer once a snapshot past the join says the session ended', async () => {
-    bufferSolo();
+  it.each([
+    ['clears the buffer', {}, null],
+    [
+      'goes back to the solo session kept separate',
+      {[SOLO]: makeOngoing(SOLO)},
+      SOLO,
+    ],
+  ])(
+    '%s once a snapshot past the join says the session ended',
+    async (_what, others, next) => {
+      bufferSolo();
 
-    await DS.adoptLiveSession(makeSlice(), SHARED, 40);
-    await DS.syncLocalLiveSessionData(
-      {[SOLO]: makeOngoing(SOLO), [SHARED]: {...makeSlice(), ongoing: false}},
-      50,
-    );
+      await DS.adoptLiveSession(makeSlice(), SHARED, 40);
+      await DS.syncLocalLiveSessionData(
+        {...others, [SHARED]: {...makeSlice(), ongoing: false}},
+        50,
+      );
 
-    expect(bufferIds()).toEqual([SHARED, null]);
-  });
+      expect(bufferIds()).toEqual([SHARED, next]);
+    },
+  );
 
   it('sends the solo session a save still waiting on its debounce before switching', async () => {
     const solo = makeOngoing(SOLO);

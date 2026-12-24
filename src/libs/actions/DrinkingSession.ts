@@ -41,7 +41,10 @@ import type {
   SessionPatch,
 } from '@libs/SessionOpBuilders';
 import {getDefaultSessionVisibility} from '@libs/SessionVisibility';
-import {isActiveSessionMember} from '@libs/SharedSessionRights';
+import {
+  isActiveSessionMember,
+  isPendingRemoval,
+} from '@libs/SharedSessionRights';
 import {
   isSessionAdmin,
   isSharedSession,
@@ -58,6 +61,7 @@ import type {
 import type SessionEntries from '@src/types/onyx/SessionEntries';
 import DateUtils from '@libs/DateUtils';
 import isEqual from 'lodash/isEqual';
+import omitBy from 'lodash/omitBy';
 import type {User} from 'firebase/auth';
 import CONST from '@src/CONST';
 import ERRORS from '@src/ERRORS';
@@ -100,7 +104,6 @@ Onyx.connect({
     // copy would let it re-emit the session as ongoing after the finalize.
     ongoingSessionData = value ?? undefined;
     maybeResumeLiveSessionPersist();
-    clearLiveBufferOfClosedSharedSession();
     scheduleMatchToSharedSession();
   },
 });
@@ -173,7 +176,6 @@ Onyx.connect({
   callback: value => {
     sessionWriteAcksLoaded = true;
     sessionWriteAcks = value ?? undefined;
-    clearLiveBufferOfClosedSharedSession();
     scheduleMatchToSharedSession();
   },
 });
@@ -184,7 +186,6 @@ Onyx.connect({
 Onyx.connect({
   key: ONYXKEYS.PERSISTED_REQUESTS,
   callback: () => {
-    clearLiveBufferOfClosedSharedSession();
     scheduleMatchToSharedSession();
   },
 });
@@ -276,12 +277,14 @@ Onyx.connect({
 // needs it synchronously at save time, with no React context to hang a
 // `useOnyx` on.
 let cachedSessions: UserDrinkingSessionsList | undefined;
+let cachedSessionsLoaded = false;
 // eslint-disable-next-line rulesdir/no-onyx-connect -- module-scope action-layer wiring; a save needs this synchronously and has no React context to hang a useOnyx on, same as the connections above
 Onyx.connect({
   key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
   callback: value => {
+    cachedSessionsLoaded = true;
     cachedSessions = value ?? undefined;
-    clearLiveBufferOfClosedSharedSession();
+    scheduleMatchToSharedSession();
   },
 });
 
@@ -295,7 +298,6 @@ Onyx.connect({
   waitForCollectionCallback: true,
   callback: value => {
     sharedSessions = value ?? undefined;
-    clearLiveBufferOfClosedSharedSession();
     scheduleMatchToSharedSession();
   },
 });
@@ -334,9 +336,72 @@ function getSettledLiveSession():
 }
 
 /**
- * Empty the live buffer once its shared session is over for the user: closed by
- * the admin or the stale-session sweep, or going on without them, because they
- * left or were removed.
+ * Whether the shared session `sessionId` is over for the user: closed, or going
+ * on without them.
+ */
+function isSharedSessionOver(sessionId: DrinkingSessionId): boolean {
+  const uid = getFirebaseAuth().currentUser?.uid;
+  const shared = getHeldSharedSession(sessionId);
+  const stored = uid ? cachedSessions?.[uid]?.[sessionId] : undefined;
+  const isFormerMember =
+    !!stored?.member_status && !isActiveSessionMember(shared, uid);
+  return shared?.ongoing === false || isFormerMember;
+}
+
+/** The signed-in user's sessions, as the cached snapshot has them. */
+function getOwnCachedSessions(): DrinkingSessionList | undefined {
+  const uid = getFirebaseAuth().currentUser?.uid;
+  return uid ? cachedSessions?.[uid] : undefined;
+}
+
+/**
+ * The session that is live again once the shared session `sessionId` is over
+ * for the user: the newest other one that is running. As a rule it's the one
+ * they kept separate when they joined (RFC decision 22). `undefined` when there
+ * is none, or `sessionId` isn't a shared session.
+ */
+function getSessionToResume(
+  sessionId: DrinkingSessionId,
+  sessions = getOwnCachedSessions(),
+): (DrinkingSession & {id: DrinkingSessionId}) | undefined {
+  if (!isSharedSessionId(sessionId)) {
+    return undefined;
+  }
+  const others = omitBy(
+    sessions,
+    (_session, id) => id === sessionId || isSharedSessionOver(id),
+  );
+  const id = DSUtils.getOngoingSessionId(others);
+  return id ? {...others[id], id} : undefined;
+}
+
+/**
+ * Take a shared session that is over for the user out of the live buffer, and
+ * let the one they kept separate take its place (`clearLiveBufferOf`).
+ *
+ * That one's drinks come from the cached list, where a drink arrives with the
+ * server's answer. So a write to it still on its way leaves the buffer as it
+ * is, like a write to the shared session does (`getSettledLiveSession`).
+ */
+function closeLiveSharedSession(
+  sessionId: DrinkingSessionId,
+  sessions = getOwnCachedSessions(),
+): void {
+  const next = getSessionToResume(sessionId, sessions);
+  if (next && hasPendingSessionWrite(next.id)) {
+    return;
+  }
+  Log.info('[DrinkingSession] The shared live session is over', false, {
+    sessionId,
+    resumedSessionId: next?.id,
+  });
+  clearLiveBufferOf(sessionId, sessions);
+}
+
+/**
+ * Take the live buffer's shared session out once it is over for the user:
+ * closed by the admin or the stale-session sweep, or going on without them,
+ * because they left or were removed.
  *
  * The shared document says the first: the member's own slice follows, but a
  * snapshot older than the member's last op is held back
@@ -350,22 +415,10 @@ function getSettledLiveSession():
  */
 function clearLiveBufferOfClosedSharedSession(): void {
   const live = getSettledLiveSession();
-  if (!live) {
+  if (!live || !cachedSessionsLoaded || !isSharedSessionOver(live.id)) {
     return;
   }
-  const uid = getFirebaseAuth().currentUser?.uid;
-  const shared = getHeldSharedSession(live.id);
-  const stored = uid ? cachedSessions?.[uid]?.[live.id] : undefined;
-  const isFormerMember =
-    !!stored?.member_status && !isActiveSessionMember(shared, uid);
-  if (shared?.ongoing !== false && !isFormerMember) {
-    return;
-  }
-  Log.info('[DrinkingSession] The shared live session is over', false, {
-    sessionId: live.id,
-    isFormerMember,
-  });
-  clearLiveBufferOf(live.id);
+  closeLiveSharedSession(live.id);
 }
 
 /** When a drink was last changed, or logged when it never was. */
@@ -476,14 +529,16 @@ function matchLiveBufferToSharedSession(): void {
 let isMatchScheduled = false;
 
 /**
- * Run `matchLiveBufferToSharedSession` once everything that is changing now has
- * changed. Asked for whenever one of the things it goes by does: the buffer,
- * the shared session, and the writes still on their way.
+ * Bring the live buffer in line with its shared session, or close it, once
+ * everything that is changing now has changed. Asked for whenever one of the
+ * things that go into it does: the buffer, the shared session, the cached list,
+ * and the writes still on their way.
  *
  * One answer, or one rollback, changes several of them, and each callback here
  * hears of its own in turn. In between, the buffer and the shared session are
  * one step apart, and a match then would take a change that was just undone for
- * someone else's.
+ * someone else's. The cached list can be a step behind too, and still have a
+ * session as running that the same answer ended.
  */
 function scheduleMatchToSharedSession(): void {
   if (isMatchScheduled) {
@@ -492,6 +547,7 @@ function scheduleMatchToSharedSession(): void {
   isMatchScheduled = true;
   setTimeout(() => {
     isMatchScheduled = false;
+    clearLiveBufferOfClosedSharedSession();
     matchLiveBufferToSharedSession();
   }, 0);
 }
@@ -1010,7 +1066,8 @@ function pruneSessionWriteAcks(snapshotUpdateID: number | undefined): void {
  *
  * - the buffered session is still ongoing on the server: adopt the server
  *   copy (cross-device drinks; the buffer holds nothing the server lacks),
- * - it is finished or gone on the server: clear the buffer,
+ * - it is finished or gone on the server: clear the buffer, or resume the
+ *   session kept separate from it, if it was a shared one,
  * - there is no buffered session: resume the newest ongoing session the
  *   server lists, unless the snapshot predates this device's own finalize or
  *   discard of it, or that write has not been acknowledged yet.
@@ -1057,6 +1114,10 @@ async function syncLocalLiveSessionData(
     const serverCopy = drinkingSessionData[bufferedId];
     if (!serverCopy || serverCopy.ongoing !== true) {
       // Finished or deleted elsewhere: another device, the auto-close sweep.
+      if (isSharedSessionId(bufferedId)) {
+        closeLiveSharedSession(bufferedId, drinkingSessionData);
+        return;
+      }
       Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, null);
       return;
     }
@@ -1173,7 +1234,8 @@ function sendPendingLiveSessionSave(sessionId: DrinkingSessionId): boolean {
  * Make `session` the live buffer's session, in place of whatever it held.
  * For a shared session the user has just joined (W6a): opening it is their
  * own choice, unlike the sync rule above, which never switches the buffer to
- * another session by itself. Everything here is so the next sync keeps it:
+ * another session by itself. And for the way back, to the session they kept
+ * separate (`clearLiveBufferOf`). Everything here is so the next sync keeps it:
  *
  * - The module copy the sync reads is replaced at once, so a sync that runs
  *   before the Onyx callback lands already sees the new session and neither
@@ -1213,15 +1275,21 @@ async function adoptLiveSession(
   await updateLocalData(ONYXKEYS.ONGOING_SESSION_DATA, buffered, sessionId);
 }
 
+/** The session `clearLiveBufferOf` last put in place of a shared one. */
+let resumedSessionId: DrinkingSessionId | undefined;
+
 /**
  * Put back a live session taken out of the buffer a moment ago, unless the user
- * has started another one meanwhile.
+ * has started another one meanwhile. One that only took its place gives it back.
  */
 function restoreLiveSession(
   session: DrinkingSession,
   sessionId: DrinkingSessionId,
 ): void {
-  if (ongoingSessionData?.ongoing) {
+  if (
+    ongoingSessionData?.ongoing &&
+    ongoingSessionData.id !== resumedSessionId
+  ) {
     return;
   }
   adoptLiveSession(session, sessionId);
@@ -1681,6 +1749,21 @@ async function startLiveDrinkingSession(
     throw new Error('Failed to start a live session: User is null');
   }
 
+  // The live session can only be a shared one they are leaving. If they kept
+  // another separate, that's the one to go on with: starting a new one would
+  // make the server close it.
+  const leavingId = ongoingSessionData?.id;
+  if (
+    leavingId &&
+    isPendingRemoval(getHeldSharedSession(leavingId), user.uid)
+  ) {
+    const next = getSessionToResume(leavingId);
+    if (next && !hasPendingSessionWrite(next.id)) {
+      await clearLiveBufferOf(leavingId);
+      return;
+    }
+  }
+
   const newSessionId = generatePushID();
 
   // The user is not in an active session
@@ -1890,6 +1973,11 @@ async function saveDrinkingSessionData(
 
   if (shouldUseSessionOps(sessionData)) {
     saveSessionThroughOps(userID, sessionData, sessionKey, !!sessionIsLive);
+    if (sessionIsLive && isSharedSessionId(sessionKey)) {
+      // The host has ended it, and may have another one running beside it.
+      await clearLiveBufferOf(sessionKey);
+      return;
+    }
     await Onyx.set(onyxKey, null);
     return;
   }
@@ -1982,15 +2070,32 @@ function detachLiveBuffer(
 }
 
 /**
- * Clear the live buffer if it holds this session. For a finished session that
- * is about to be deleted (`actions/SessionDelete`): a stale copy of it can sit
- * in the buffer (see `sendSessionDelete`), and Home would keep showing a live
- * card for it.
+ * Take this session out of the live buffer if it holds it. For a finished
+ * session that is about to be deleted (`actions/SessionDelete`): a stale copy
+ * of it can sit in the buffer (see `sendSessionDelete`), and Home would keep
+ * showing a live card for it. And for a shared one that is over for the user.
+ *
+ * If they kept another session separate from the shared one, it's live again,
+ * and in the same write: it has been running all along, and with the buffer
+ * empty the next live session would start beside it and have the server close
+ * it. One with a write on its way can't be resumed yet
+ * (`closeLiveSharedSession`), and then the buffer is only emptied.
  */
-function clearLiveBufferOf(sessionId: DrinkingSessionId): void {
-  if (detachLiveBuffer(sessionId)) {
-    Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, null);
+function clearLiveBufferOf(
+  sessionId: DrinkingSessionId,
+  sessions = getOwnCachedSessions(),
+): Promise<void> {
+  const next =
+    ongoingSessionData?.id === sessionId
+      ? getSessionToResume(sessionId, sessions)
+      : undefined;
+  if (next && !hasPendingSessionWrite(next.id)) {
+    resumedSessionId = next.id;
+    return adoptLiveSession(next, next.id);
   }
+  return detachLiveBuffer(sessionId)
+    ? Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, null)
+    : Promise.resolve();
 }
 
 /** Empty the edit buffer, along with whatever in it wasn't saved. */
