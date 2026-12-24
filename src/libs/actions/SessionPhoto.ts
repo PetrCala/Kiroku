@@ -5,11 +5,14 @@ import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import Log from '@libs/Log';
 import CONST from '@src/CONST';
+import ERRORS from '@src/ERRORS';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
   DrinkingSessionId,
+  SessionPhoto,
   SessionPhotoId,
   SignedSessionPhotos,
+  UserDrinkingSessionsList,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 
@@ -27,12 +30,22 @@ import type {UserID} from '@src/types/onyx/OnyxCommon';
  * this module owns removing one and reading them back.
  */
 
-/** Optimistic `merge cachedDrinkingSessions { uid: { sessionId: { photos } } }`. */
+// The sessions as this device holds them, for the record a refused removal puts
+// back.
+let sessionsByUser: UserDrinkingSessionsList | undefined;
+Onyx.connectWithoutView({
+  key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+  callback: value => {
+    sessionsByUser = value ?? undefined;
+  },
+});
+
+/** `merge cachedDrinkingSessions { uid: { sessionId: { photos } } }`. */
 function photoPatch(
   uid: UserID,
   sessionId: DrinkingSessionId,
   photoId: SessionPhotoId,
-  value: null,
+  value: SessionPhoto | null,
 ): OnyxUpdate {
   return {
     onyxMethod: Onyx.METHOD.MERGE,
@@ -47,7 +60,8 @@ function photoPatch(
  * uid), so this never needs to be told whose photo it is.
  *
  * Queued like any other write, with the photo removed optimistically so the
- * gallery reacts at once and rolls back if the request is dropped.
+ * gallery reacts at once. If the server refuses, the record goes back and the
+ * user is told.
  */
 function deleteSessionPhoto(
   sessionId: DrinkingSessionId,
@@ -58,12 +72,29 @@ function deleteSessionPhoto(
     Log.warn('deleteSessionPhoto: no signed-in user');
     return;
   }
+  const session = sessionsByUser?.[userID]?.[sessionId];
+  const photo = session?.photos?.[photoId];
   API.write(
     WRITE_COMMANDS.DELETE_SESSION_PHOTO,
     {sessionId, photoId},
     {
       optimisticData: [photoPatch(userID, sessionId, photoId, null)],
       rebaseData: [photoPatch(userID, sessionId, photoId, null)],
+      ...(photo && {
+        failureData: [
+          photoPatch(userID, sessionId, photoId, photo),
+          // If the session has been deleted since, the photo is all there is
+          // of it until that is answered, and the calendar needs a start.
+          {
+            onyxMethod: Onyx.METHOD.MERGE,
+            key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+            value: {
+              [userID]: {[sessionId]: {start_time: session?.start_time}},
+            },
+          },
+        ],
+        refusalError: ERRORS.SESSION.PHOTO_REMOVAL_FAILED,
+      }),
     },
   );
 }

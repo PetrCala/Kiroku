@@ -1,5 +1,6 @@
 import React, {useState, useEffect, useMemo, useRef} from 'react';
 import {View} from 'react-native';
+import showAlert from '@components/Alert';
 import {useFirebase} from '@context/global/FirebaseContext';
 import * as DS from '@userActions/DrinkingSession';
 import * as DrinkRemoval from '@userActions/DrinkRemoval';
@@ -183,6 +184,12 @@ function DrinkingSessionWindow({
       }
       if (totalUnits > CONST.MAX_ALLOWED_UNITS) {
         Log.warn('DrinkingSessionWindow - saveSession - Max units exceeded');
+        showAlert(
+          translate('liveSessionScreen.tooManyUnits.title'),
+          translate('liveSessionScreen.tooManyUnits.message', {
+            maxUnits: CONST.MAX_ALLOWED_UNITS,
+          }),
+        );
         return null;
       }
       if (isSaveDisabled) {
