@@ -10,9 +10,9 @@ import useNearbyFriends from '@hooks/useNearbyFriends';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {
-  getIsLocationRough,
-  subscribeToLocationRough,
-} from '@libs/Nearby/roughLocation';
+  getLocationProblem,
+  subscribeToLocationProblem,
+} from '@libs/Nearby/locationProblem';
 import * as Nearby from '@userActions/Nearby';
 import CONST from '@src/CONST';
 
@@ -29,12 +29,12 @@ function SendingLine({friendCount}: SendingLineProps) {
   const theme = useTheme();
   const {translate} = useLocalize();
   const {access} = useLocationAccess();
-  const isLocationRough = useSyncExternalStore(
-    subscribeToLocationRough,
-    getIsLocationRough,
+  const locationProblem = useSyncExternalStore(
+    subscribeToLocationProblem,
+    getLocationProblem,
   );
 
-  if (access !== 'precise' || isLocationRough) {
+  if (access !== 'precise' || locationProblem) {
     return null;
   }
 
@@ -76,8 +76,9 @@ function SendingLine({friendCount}: SendingLineProps) {
  * One slim line under the live session on Home while the phone's square is
  * being sent: that it's on, for how many friends, and Turn off
  * (docs/nearby-join.md, 3.2). It's how somebody notices that this was turned on
- * for them, so it shows whenever something is sent and never otherwise. The
- * system permission is looked up only for somebody who takes part.
+ * for them, so it shows whenever a square is sent or the last one can still
+ * match, and never otherwise. The system permission is looked up only for
+ * somebody who takes part.
  */
 function NearbyHomeLine() {
   const {takesPart, pickedFriendIDs} = useNearbyFriends();

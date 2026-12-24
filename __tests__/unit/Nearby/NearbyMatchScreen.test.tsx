@@ -245,6 +245,17 @@ it('offers only the ways out once their session is over', () => {
   expect(screen.getByTestId('nearby-match-stop')).toBeTruthy();
 });
 
+it('no longer says that they would like to join once that is over', () => {
+  mockMatch = match({asked_by_friend: true, ended: true});
+  renderScreen();
+  expect(screen.queryByText(/nearbyFriends\.match\.askedTitle/)).toBeNull();
+  expect(
+    screen.getByText('nearbyFriends.match.title:{"displayName":"Kuba"}'),
+  ).toBeTruthy();
+  expect(body()).toHaveTextContent('nearbyFriends.screen.endedBody');
+  expect(screen.queryByTestId('nearby-match-answer')).toBeNull();
+});
+
 it('offers only Dismiss for somebody who is no longer a friend', async () => {
   mockIsFriend = false;
   mockMatch = match({ended: true});

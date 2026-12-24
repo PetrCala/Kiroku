@@ -8,10 +8,12 @@ import HttpUtils from '@libs/HttpUtils';
 import type {NearbyCell} from '@libs/Nearby/cell';
 import {loadDeviceHash} from '@libs/Nearby/deviceHash';
 import getNearbyCell from '@libs/Nearby/getNearbyCell';
+import type {NearbyCellReading} from '@libs/Nearby/getNearbyCell';
 import isNearbyFriendsEnabled from '@libs/Nearby/isNearbyFriendsEnabled';
+import {setLocationProblem} from '@libs/Nearby/locationProblem';
+import type {LocationProblem} from '@libs/Nearby/locationProblem';
 import * as MatchesStore from '@libs/Nearby/matchesStore';
 import otherTabs from '@libs/Nearby/otherTabs';
-import {setIsLocationRough} from '@libs/Nearby/roughLocation';
 import {
   isTurnedOnElsewhere,
   isTurnedOnHere,
@@ -227,7 +229,7 @@ function forgetNearby(): void {
   sendingFor = undefined;
   lastSent = undefined;
   pingInFlight = undefined;
-  setIsLocationRough(false);
+  setLocationProblem(undefined);
   MatchesStore.clearMatches();
 }
 
@@ -302,6 +304,24 @@ function waitForQueue(): Promise<void> {
   return waitAtMost(QUEUE_TIMEOUT_MS, SequentialQueue.waitForIdle());
 }
 
+/**
+ * What a reading says is wrong, for the user to see. One without a position
+ * says nothing yet while the square before it can still match: friends may be
+ * told about the user until then, and Home has to go on saying so.
+ */
+function getProblemWith(
+  status: NearbyCellReading['status'],
+  sessionID: DrinkingSessionId,
+): LocationProblem | undefined {
+  if (status === 'ok') {
+    return undefined;
+  }
+  const canStillMatch =
+    lastSent?.sessionID === sessionID &&
+    Date.now() - lastSent.sentAt < CONST.NEARBY.MATCH_WINDOW_MS;
+  return status === 'none' && canStillMatch ? undefined : status;
+}
+
 async function sendPing(sessionID: DrinkingSessionId): Promise<PingOutcome> {
   const startedIn = period;
   // Turned off, made private, another session, another user, or the app left
@@ -352,7 +372,7 @@ async function sendPing(sessionID: DrinkingSessionId): Promise<PingOutcome> {
     if (!isStillWanted()) {
       return 'skipped';
     }
-    setIsLocationRough(reading.status === 'rough');
+    setLocationProblem(getProblemWith(reading.status, sessionID));
     if (
       reading.status !== 'ok' ||
       !isTurnedOnHere(getPreferences(), deviceHash)

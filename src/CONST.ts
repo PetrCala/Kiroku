@@ -550,6 +550,8 @@ const CONST = {
     MAX_FIX_ACCURACY_METERS: 500,
     MAX_FIX_AGE_MS: 2 * 60 * 1000,
     SEND_INTERVAL_MS: 5 * 60 * 1000,
+    // The server matches a square with friends for this long after it was sent.
+    MATCH_WINDOW_MS: 30 * 60 * 1000,
     // A session takes part this long after its last drink (or its start), so
     // one that somebody forgot to end doesn't match over breakfast.
     SESSION_ACTIVE_MS: 3 * 60 * 60 * 1000,

@@ -30,6 +30,11 @@ export class NearbyPage {
     });
   }
 
+  /** The line beside the switch: what leaves the phone, and for how long. */
+  whatIsSent(): Locator {
+    return this.page.getByTestId('nearby-settings-what-is-sent');
+  }
+
   /** There once the server has said it's on. Until then the friends are locked. */
   turnOnForAll(): Locator {
     return this.page.getByTestId('nearby-settings-all');

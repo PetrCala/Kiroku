@@ -16,9 +16,9 @@ import useNetwork from '@hooks/useNetwork';
 import useThemeStyles from '@hooks/useThemeStyles';
 import getPlatform from '@libs/getPlatform';
 import {
-  getIsLocationRough,
-  subscribeToLocationRough,
-} from '@libs/Nearby/roughLocation';
+  getLocationProblem,
+  subscribeToLocationProblem,
+} from '@libs/Nearby/locationProblem';
 import Navigation from '@libs/Navigation/Navigation';
 import type {LocationAccess} from '@libs/Permissions/getLocationAccess/types';
 import requestPermission from '@libs/Permissions/requestPermission';
@@ -119,9 +119,9 @@ function NearbyFriendsSettings() {
     useNearbyFriends();
   const {profileList} = useFriendsData(friendIDs);
   const {access, refresh: refreshAccess} = useLocationAccess();
-  const isLocationRough = useSyncExternalStore(
-    subscribeToLocationRough,
-    getIsLocationRough,
+  const locationProblem = useSyncExternalStore(
+    subscribeToLocationProblem,
+    getLocationProblem,
   );
   const isWeb = getPlatform() === CONST.PLATFORM.WEB;
 
@@ -249,6 +249,8 @@ function NearbyFriendsSettings() {
       return null;
     }
     let messageKey: TranslationPaths;
+    // Nothing in the settings helps against a basement.
+    let hasSettingsButton = !isWeb;
     if (access === 'unknown') {
       // Asked, and still no position and no denial either.
       messageKey = wasRefused
@@ -258,8 +260,14 @@ function NearbyFriendsSettings() {
       messageKey = isWeb
         ? 'nearbyFriends.settings.allowInBrowser'
         : 'nearbyFriends.settings.permissionOff';
-    } else if (access === 'approximate' || (isOn && isLocationRough)) {
+    } else if (
+      access === 'approximate' ||
+      (isOn && locationProblem === 'rough')
+    ) {
       messageKey = 'nearbyFriends.settings.preciseOff';
+    } else if (isOn && locationProblem === 'none') {
+      messageKey = 'nearbyFriends.settings.noPosition';
+      hasSettingsButton = false;
     } else {
       return null;
     }
@@ -281,7 +289,7 @@ function NearbyFriendsSettings() {
             testID="nearby-settings-allow-location"
           />
         ) : null}
-        {isWeb ? null : (
+        {hasSettingsButton ? (
           <Button
             small
             text={translate('nearbyFriends.settings.openSettings')}
@@ -289,7 +297,7 @@ function NearbyFriendsSettings() {
               Linking.openSettings();
             }}
           />
-        )}
+        ) : null}
       </View>
     );
   };
@@ -357,13 +365,17 @@ function NearbyFriendsSettings() {
               <Text style={[styles.textNormal, styles.textStrong]}>
                 {translate('nearbyFriends.title')}
               </Text>
-              <Text style={[styles.textMicroSupporting, styles.mt1]}>
-                {translate(
-                  isOnElsewhere
-                    ? 'nearbyFriends.settings.onOtherDevice'
-                    : 'nearbyFriends.settings.switchDescription',
-                )}
+              {/* The switch is where somebody says yes, so what is sent stands right beside it. */}
+              <Text
+                style={[styles.textMicroSupporting, styles.mt1]}
+                testID="nearby-settings-what-is-sent">
+                {translate('nearbyFriends.settings.switchDescription')}
               </Text>
+              {isOnElsewhere ? (
+                <Text style={[styles.textMicroSupporting, styles.mt1]}>
+                  {translate('nearbyFriends.settings.onOtherDevice')}
+                </Text>
+              ) : null}
             </View>
             <Switch
               accessibilityLabel={translate('nearbyFriends.title')}

@@ -158,8 +158,13 @@ test.describe('nearby friends', () => {
     const nearby = new NearbyPage(authedPage);
     const server = await serveNearby(authedPage, {friends: FRIENDS});
     await authedPage.context().clearPermissions();
+    // The smallest phone there is still shows what is sent, next to the switch.
+    await authedPage.setViewportSize({width: 320, height: 568});
 
     await nearby.openSettings();
+    await expect(nearby.whatIsSent()).toContainText('sends Kiroku a square');
+    await expect(nearby.whatIsSent()).toBeInViewport({ratio: 1});
+    await expect(nearby.mainSwitch()).toBeInViewport({ratio: 1});
     await nearby.mainSwitch().click();
     await expect(nearby.settings()).toContainText(
       'Allow it for this site in your browser',

@@ -21,7 +21,7 @@ The flag is `NEARBY_FRIENDS`, off in every build. It needs shared sessions (`doc
 | L7 | Who is told | **Both, at the same moment, once until both sessions are over.** Nobody can learn that you're near without you being told the same about them, and they can't take that notice back. |
 | L8 | What it says | **"Kuba might be nearby"** in the app, and **"A friend might be nearby"** in the push, which names nobody. No distance, direction, place or time. "Might", because a square can be 30 minutes old and 2 km off. |
 | L9  | Accepting             | **An ordinary invite to a shared session.** Both people say yes before anybody sees a drink. No new way into a session.                                                                                   |
-| L10 | Turning it off | **One tap, from Home and from the session, and it stops at once, offline too.** Nobody is told, and nothing they see changes because of it. |
+| L10 | Turning it off | **One tap on Home, and it stops at once, offline too.** Nobody is told, and nothing they see changes because of it. The live session screen has no such line, because logging comes first; its invite screen has a row to the settings. |
 | L11 | No record | **It isn't written to the notification list's history.** "Kuba was near you at 21:40" is location history. It shows under "Waiting for you" for its hour, then it's gone. |
 | L12 | Not a nudge to drink  | **Only somebody whose own session is already running hears anything.** This is where it stays inside N8 of `docs/notifications.md`: there is no "your friend started drinking", and the words don't mention drinking. |
 
@@ -81,13 +81,13 @@ Settings > Privacy > **Nearby friends**, and a row leading there on the live ses
 The screen has, top to bottom:
 
 1. What it does, in two sentences.
-2. The main switch.
+2. The main switch, and beside it what flipping it agrees to: the phone sends Kiroku a square about 800 m wide, never the exact spot; it's deleted when the session ends; it works on one device at a time. This is part of the switch, so it's on the first screen of the smallest phone too.
 3. **Friends**: one switch each, all off at first, with "Turn on for all" above them. That sets the friends you have today; one you add later starts off.
-4. **How it works**: only while a session runs and Kiroku is open; both have to pick each other; your phone sends a square about 800 m wide, never your exact spot; it's deleted when your session ends; friends never see where you are, and aren't told when you turn this off.
+4. **How it works**: only while a session runs and Kiroku is open; both have to pick each other; the square goes to Kiroku's server and can match for 30 minutes; it's deleted when your session ends, or after 3 hours without a new one; friends never see where you are, and aren't told when you turn this off.
 
-On any other device signed in to the same account the switch is off, with a line saying that it's on on another one.
+On any other device signed in to the same account the switch is off, with one more line saying that another device has it on.
 
-Flipping the switch is what asks for the system's location permission, after the text above has been read. No permission, no switch. Precise location turned off, or the permission taken away later, shows as one line under the switch with a button to the system's settings.
+Flipping the switch is what asks for the system's location permission, after the text above has been read. No permission, no switch. Precise location turned off, or the permission taken away later, shows as one line under the switch with a button to the system's settings. So does a phone that finds no position at all, for example in a basement, without the button, because no setting helps there.
 
 Some browsers don't say after a reload whether location is allowed. Then nothing is sent, nothing is deleted, and the same line has an **Allow location** button that asks again.
 
@@ -96,7 +96,7 @@ Location per drink is a separate setting. Neither one turns on the other.
 ### 3.2 While a session runs
 
 - The app sends its square when the session starts, when the app comes to the front, and every 5 minutes while it stays on screen. One that didn't get through is tried again after a minute, up to three times. A restart may send at once, because the phone doesn't write down when it last sent; the limits on the server (§5.2) hold either way.
-- Home shows one slim line under the live card: "Nearby friends is on · 4 friends", with **Turn off**. One tap, no question. It's a control and a reminder in one, so nobody has this on without knowing, and an added friend shows in the count. The line is there only when squares are really being sent: permission given, somebody picked, session not private.
+- Home shows one slim line under the live card: "Nearby friends is on · 4 friends", with **Turn off**. One tap, no question. It's a control and a reminder in one, so nobody has this on without knowing, and an added friend shows in the count. The line is there only when squares are really being sent: permission given, a position found, somebody picked, session not private. If the phone stops finding a position, the line stays for the 30 minutes that the last square can still match, and then goes.
 - A session with no drink for 3 hours stops taking part until the next one. A session somebody forgot to end shouldn't match over breakfast.
 - Nothing is added to the drink-logging screen. Logging comes first.
 - Nothing is queued offline. A square that couldn't be sent is dropped, because a late one would be wrong. Turning off is the exception: the phone stops at once and tells the server when it can, even if that's after signing out and in again.
@@ -125,7 +125,7 @@ Under the main button: **Not now**, and a quieter **Stop matching with Kuba**, w
 
 - A card goes away after an hour, when you answer it, when you switch that friend off, unfriend or block them, or when your own session ends.
 - An invite from that friend takes the card's place while it's waiting. Join or decline it and the card is done too. If they take the invite back, the card returns for the rest of its hour.
-- It doesn't go away because of anything the other person does. If they end their session, the card stays for its hour and its screen says that the session is over. Otherwise somebody could look for you, find you, end their session and leave you none the wiser. Closing an account is the one exception: it deletes that person's data everywhere, their side of a match included.
+- It doesn't go away because of anything the other person does. If they end their session, the card stays for its hour and says that the session is over, and no longer that they'd like to join if they had asked. Otherwise somebody could look for you, find you, end their session and leave you none the wiser. Closing an account is the one exception: it deletes that person's data everywhere, their side of a match included.
 - "Not now" isn't sent to anybody. Neither is not answering.
 - One pair is told once. They hear about each other again only when both have ended the sessions they had.
 - Every match sends its push, and a newer one replaces the older on the phone. Within 30 minutes of the last it comes without a sound on iOS, so a party isn't ten alarms. Android ties the sound to a notification channel, so there it rings each time for now.
@@ -303,6 +303,7 @@ Everything uses what's there: `SessionInvitesCard` for the card, the join screen
 | Push | A friend might be nearby / You both have a session running. Open Kiroku to see who. | Někdo z přátel je možná poblízku / Oběma vám běží relace. Kdo to je, uvidíte v Kiroku. |
 | Asked | Tomas / Would like to join | Tomas / Chce se přidat |
 | Buttons | Join · Open · Invite Kuba · Ask to join · Let Tomas in · Not now · Dismiss · Stop matching with Kuba | Připojit se · Otevřít · Pozvat · Požádat o připojení · Pustit dál · Teď ne · Zavřít · Přestat upozorňovat |
+| Beside the switch | Your phone sends Kiroku a square of the map about 800 m wide, never your exact spot. It's deleted when your session ends. Works on one device at a time. | Telefon odesílá do Kiroku čtverec mapy široký asi 800 m, nikdy přesné místo. Po skončení relace se smaže. Funkce běží vždy jen na jednom zařízení. |
 | Home line | Nearby friends is on · 4 friends · Turn off | Přátelé poblíž: zapnuto · 4 přátelé · Vypnout |
 
 The final wording goes through the glossary and copy rules in `contributingGuides/COPY_VOICE.md`. Czech avoids verbs and cases that need a person's gender or an inflected name where it can.
@@ -347,7 +348,7 @@ No new dependency and no new permission: `expo-location`, both Android location 
 5. **"Might be nearby", without "drinking"** (L8, L12), instead of "is drinking near you".
 6. **Accepting is an invite, so both say yes** (L9).
 7. **It leaves no trace in the notification list** (L11).
-8. **The line on Home during every session** (§3.2).
+8. **The line on Home during every session, and none on the session screen** (§3.2, L10).
 9. **One device per account** (§2.5).
 10. **A notice stays for its hour even if the other person's session ends** (§3.3). It holds a name and no place. The alternative hides a search from the person searched for.
 11. **The push names nobody** (L8). Friendlier would be "Kuba might be nearby" on the lock screen.

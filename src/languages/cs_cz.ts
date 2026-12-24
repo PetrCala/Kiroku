@@ -1633,13 +1633,16 @@ export default {
     settings: {
       intro:
         'Když vám i někomu z přátel běží relace ve stejné části města, Kiroku to řekne vám oběma. Pak může kdokoli z vás spustit společnou relaci.',
-      switchDescription: 'Používá vaši polohu, a to jen na tomto zařízení.',
+      switchDescription:
+        'Telefon odesílá do Kiroku čtverec mapy široký asi 800\u00A0m, nikdy přesné místo. Po skončení relace se smaže. Funkce běží vždy jen na jednom zařízení.',
       onOtherDevice:
         'Zapnuto na jiném zařízení. Když funkci zapnete tady, přesune se sem.',
       permissionOff:
         'Kiroku nemá přístup k vaší poloze, takže vás nemůže s nikým spojit.',
       preciseOff:
         'Kiroku zná jen vaši přibližnou polohu, takže vás nemůže s nikým spojit. Zapněte přesnou polohu v nastavení.',
+      noPosition:
+        'Kiroku teď nemůže zjistit vaši polohu, takže vás nemůže s nikým spojit. Bude to zkoušet, dokud vám běží relace.',
       openSettings: 'Otevřít nastavení',
       allowInBrowser:
         'Kiroku nemá přístup k vaší poloze. Povolte ho tomuto webu v prohlížeči a zkuste to znovu.',
@@ -1648,7 +1651,7 @@ export default {
       allowLocation: 'Povolit polohu',
       friends: 'Přátelé',
       friendsDescription:
-        'Vyberte, s kým vás může Kiroku spojit. Druhá strana si musí vybrat i vás. Neřekneme jim to.',
+        'Vyberte, s kým vás může Kiroku spojit. Druhá strana si musí vybrat i vás. Neřekneme jí to.',
       friendsOff:
         'Zapněte přátele poblíž a vyberte, s kým vás může Kiroku spojit.',
       noFriends: 'Až si přidáte přátele, objeví se tady.',
@@ -1660,8 +1663,9 @@ export default {
         'Funguje to, jen když vám běží relace a máte otevřené Kiroku.',
       howItWorksBoth: 'Musíte se vybrat navzájem.',
       howItWorksSquare:
-        'Telefon odesílá čtverec mapy široký asi 800\u00A0m, nikdy přesné místo.',
-      howItWorksDeleted: 'Čtverec se smaže, jakmile vaše relace skončí.',
+        'Čtverec se odešle na server Kiroku. Se čtverci přátel se porovnává 30 minut.',
+      howItWorksDeleted:
+        'Smaže se, jakmile vaše relace skončí, nebo po 3 hodinách bez nového čtverce.',
       howItWorksSilent:
         'Přátelé nikdy nevidí, kde jste, a o vypnutí se nedozví.',
       saveFailed: 'Změnu se nepodařilo uložit. Zkuste to znovu.',

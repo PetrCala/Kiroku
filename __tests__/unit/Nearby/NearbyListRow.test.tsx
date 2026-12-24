@@ -178,12 +178,7 @@ describe.each<[Locale, string[][]]>([
     screen.unmount();
 
     render(<Rows />);
-    const about = translate(
-      locale,
-      changes.asked_by_friend
-        ? 'nearbyFriends.match.listTextAsked'
-        : 'nearbyFriends.match.listText',
-    );
+    const about = translate(locale, 'nearbyFriends.match.listText');
     expect(screen.getByText(`${about}. ${over}`)).toBeTruthy();
   });
 });
