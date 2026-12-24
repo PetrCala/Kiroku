@@ -393,7 +393,7 @@ function NearbyFriendsSettings() {
       </Section>
       <Section
         title={translate('nearbyFriends.settings.friends')}
-        titleStyles={styles.generalSectionTitle}
+        titleStyles={styles.textStrong}
         isCentralPane
         childrenStyles={styles.pt3}>
         <View style={styles.sectionMenuItemTopDescription}>
@@ -402,7 +402,7 @@ function NearbyFriendsSettings() {
       </Section>
       <Section
         title={translate('nearbyFriends.settings.howItWorks')}
-        titleStyles={styles.generalSectionTitle}
+        titleStyles={styles.textStrong}
         isCentralPane
         childrenStyles={styles.pt3}>
         <View style={styles.sectionMenuItemTopDescription}>
