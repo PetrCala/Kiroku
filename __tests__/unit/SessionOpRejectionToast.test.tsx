@@ -168,4 +168,43 @@ describe('SessionOpRejectionToast', () => {
     act(() => jest.advanceTimersByTime(SHOWN_FOR));
     expect(mockedDismiss).toHaveBeenCalledTimes(1);
   });
+
+  it('says once where a late drink can still be saved, and keeps its record', () => {
+    mockRejections = {
+      late: rejection({
+        type: CONST.SESSION_OP.TYPE.ADD_ENTRY,
+        code: CODE.OUTSIDE_WINDOW,
+        payload: {entryId: 'e'},
+      }),
+      // The server never had the drink, so an edit of it was refused too.
+      edit: rejection({
+        type: CONST.SESSION_OP.TYPE.EDIT_ENTRY,
+        code: CODE.NO_ENTRY,
+        payload: {entryId: 'e'},
+        at: 2000,
+      }),
+      admin: rejection({code: CODE.NOT_ADMIN, at: 3000}),
+    };
+    render(toast());
+    expect(screen.getByText('lateDrinks.notice')).toBeTruthy();
+    act(() => jest.advanceTimersByTime(SHOWN_FOR));
+    expect(mockedDismiss).not.toHaveBeenCalled();
+    expect(screen.getByText(`${KEY}.notAdmin`)).toBeTruthy();
+    act(() => jest.advanceTimersByTime(SHOWN_FOR));
+    expect(mockedDismiss.mock.calls.map(([opId]) => opId)).toEqual(['admin']);
+  });
+
+  it('has the plain line for a late drink that was for nobody', () => {
+    mockRejections = {
+      late: rejection({
+        type: CONST.SESSION_OP.TYPE.ADD_ENTRY,
+        code: CODE.OUTSIDE_WINDOW,
+        payload: {entryId: 'e', target_uid: 'unclaimed'},
+      }),
+    };
+    render(toast());
+    expect(screen.getByText(`${KEY}.outsideWindow`)).toBeTruthy();
+    act(() => jest.advanceTimersByTime(SHOWN_FOR));
+    expect(mockedDismiss).toHaveBeenCalledTimes(1);
+  });
 });

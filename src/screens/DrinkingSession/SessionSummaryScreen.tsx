@@ -21,6 +21,7 @@ import type {
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useDrinkProfile from '@hooks/useDrinkProfile';
+import {useIsFocused} from '@react-navigation/native';
 import type {StackScreenProps} from '@react-navigation/stack';
 import CONST from '@src/CONST';
 import SCREENS from '@src/SCREENS';
@@ -55,6 +56,7 @@ import SessionMenu from '@components/SessionMenu';
 import MenuItem from '@components/MenuItem';
 import Section from '@components/Section';
 import SessionPhotoGallery from '@components/SessionPhotoGallery';
+import SessionOpRejectionToast from '@components/DrinkingSessionWindow/SessionOpRejectionToast';
 import SharedSessionPeople from '@components/SharedSession/SharedSessionPeople';
 import type {TranslationPaths} from '@src/languages/types';
 import MenuItemGroup from '@components/MenuItemGroup';
@@ -120,6 +122,7 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
     DSUtils.extractSessionOrEmpty(sessionId, drinkingSessionData),
   );
   const [isMenuVisible, setIsMenuVisible] = useState(false);
+  const isFocused = useIsFocused();
   const {auth} = useFirebase();
   const isFeedEnabled = useFeatureFlag('SESSION_FEED');
   const palette = useResolvedPalette(preferences);
@@ -157,10 +160,8 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
   const wasLiveSession = session?.type === CONST.SESSION.TYPES.LIVE;
   // A shared session takes no photo changes yet, and its name is the host's to
   // change (RFC §5.2).
-  const {isShared, canRename, formerStatus} = useSharedSessionAccess(
-    sessionId,
-    session,
-  );
+  const {isShared, sharedSession, canRename, formerStatus} =
+    useSharedSessionAccess(sessionId, session);
   const formerMemberNotice = getFormerMemberNotice(
     session,
     formerStatus,
@@ -383,6 +384,14 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
           )
         }
       />
+      {/* The user can be here when the server answers a claim from this page. */}
+      {isShared && !formerStatus ? (
+        <SessionOpRejectionToast
+          sessionId={sessionId}
+          sharedSession={sharedSession}
+          isVisible={isFocused}
+        />
+      ) : null}
       <ScrollView>
         {/* Header: what the session was and when. */}
         <View style={[styles.pb4, styles.alignItemsCenter, styles.ph5]}>

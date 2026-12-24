@@ -2245,6 +2245,47 @@ export default {
     drinkDeclined: ({drink}: DrinkNameParams) => `${drink} handed back`,
     drinkGiven: ({drink}: DrinkNameParams) => `${drink} given to the table`,
   },
+  // Drinks nobody has claimed, and drinks that belong to someone else (W6b).
+  sharedSessionClaims: {
+    // The way to the unclaimed drinks, from the session and its summary.
+    toClaim: ({count}: EntryCountParams) => `${count} to claim`,
+    toClaimLabel: ({count}: EntryCountParams) =>
+      `Drinks nobody has claimed: ${count}`,
+    // The screen where the user picks theirs.
+    prompt: 'Nobody has claimed these yet. Which are yours?',
+    claim: 'Claim',
+    claimCount: ({count}: EntryCountParams) => `Claim ${count}`,
+    nothingLeft: 'There are no drinks left to claim.',
+    offline: "You're offline. The drinks show up here once you're back online.",
+    overLimit: ({count}: EntryCountParams) =>
+      `Not claimed. A session can hold ${count} units.`,
+    // The sheet of a drink that isn't the user's.
+    mine: "It's mine",
+    drinkFor: ({displayName}: InviteDisplayNameParams) => `For ${displayName}`,
+    notClaimed: 'Nobody has claimed this drink yet.',
+    // In a round, once a person in it was tapped.
+    tapName: "Tap a name for that person's drink.",
+    personDrinkNote: ({displayName}: InviteDisplayNameParams) =>
+      `Changes below are only for ${displayName}'s drink.`,
+    personDrinks: ({displayName}: InviteDisplayNameParams) =>
+      `${displayName}'s drinks`,
+  },
+  // Drinks a shared session refused because it ended too long before (W6b).
+  lateDrinks: {
+    title: "Didn't fit the shared session",
+    offer: ({count}: EntryCountParams) =>
+      count === 1
+        ? '1 drink. Save it as your own session?'
+        : `${count} drinks. Save them as your own session?`,
+    save: 'Save',
+    discardLabel: "Don't save these drinks",
+    discardTitle: 'Discard these drinks?',
+    discardPrompt: "They aren't saved anywhere else.",
+    discard: 'Discard',
+    // Said in the session itself, where the drink has just disappeared.
+    notice:
+      "The session doesn't take drinks from that time. You can save it on its own from Home.",
+  },
   // Leaving, members and the host's controls (W6b).
   sharedSessionAdmin: {
     // On the button in the header, where the host has "End session".

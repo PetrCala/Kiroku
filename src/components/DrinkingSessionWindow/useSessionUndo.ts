@@ -37,7 +37,9 @@ type UndoOffer =
   | {kind: 'roundRemoved'; id: string; round: SessionRound}
   /** The user's round went over their own limit, so nothing was logged. There
    *  is nothing to take back: the line only says why. */
-  | {kind: 'roundRefused'; id: string};
+  | {kind: 'roundRefused'; id: string}
+  /** The same for a drink the user wanted to claim */
+  | {kind: 'claimRefused'; id: string};
 
 type SessionUndo = {
   /** The offer that is up, or `null` when there is nothing to undo */
@@ -153,6 +155,7 @@ function useSessionUndo(
         onRestored(taken.entry.id);
         break;
       case 'roundRefused':
+      case 'claimRefused':
       default:
         break;
     }

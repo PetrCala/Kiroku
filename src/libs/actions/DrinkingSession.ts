@@ -26,7 +26,7 @@ import getPlatform from '@libs/getPlatform';
 import * as LiveSessionCache from '@libs/LiveSessionCache';
 import omitHeldSession from '@libs/omitHeldSession';
 import * as LoggingFlow from '@libs/ProductEvents/LoggingFlow';
-import {isSchemaV2Session} from '@libs/SessionEntries';
+import {isSchemaV2Session, sumEntryUnits} from '@libs/SessionEntries';
 import {
   adaptOpsForSharedSession,
   buildEntryPatchOps,
@@ -1253,6 +1253,22 @@ function hasRoomForDrink(
     !!units &&
     amount > 0 &&
     amount * units <= DSUtils.calculateAvailableUnits(session, drinksToUnits)
+  );
+}
+
+/**
+ * Whether drinks that are in the session already can become the user's too,
+ * by the same limit. One of a type the user counts as nothing always can.
+ */
+function hasRoomForEntries(
+  session: DrinkingSession | undefined,
+  entries: SessionEntry[],
+): boolean {
+  const drinksToUnits = preferences?.drinks_to_units;
+  return (
+    !drinksToUnits ||
+    sumEntryUnits(entries, drinksToUnits) <=
+      DSUtils.calculateAvailableUnits(session, drinksToUnits)
   );
 }
 
@@ -3209,6 +3225,7 @@ export {
   getEntrySource,
   getSharedSessionCopies,
   hasRoomForDrink,
+  hasRoomForEntries,
   isSessionStored,
   isSharedSessionId,
   liveBufferApplier,

@@ -2229,6 +2229,39 @@ export default {
     drinkDeclined: ({drink}: DrinkNameParams) => `Vráceno na stůl: ${drink}`,
     drinkGiven: ({drink}: DrinkNameParams) => `Necháno na stole: ${drink}`,
   },
+  sharedSessionClaims: {
+    toClaim: ({count}: EntryCountParams) => `K rozebrání: ${count}`,
+    toClaimLabel: ({count}: EntryCountParams) =>
+      `Drinky, které si zatím nikdo nevzal: ${count}`,
+    prompt: 'Tyto drinky si zatím nikdo nevzal. Které jsou vaše?',
+    claim: 'Vzít si',
+    claimCount: ({count}: EntryCountParams) => `Vzít si (${count})`,
+    nothingLeft: 'Žádné drinky už k rozebrání nejsou.',
+    offline: 'Jste offline. Drinky se tu ukážou, až budete zase online.',
+    overLimit: ({count}: EntryCountParams) =>
+      `Nepřidáno. Do relace se vejde ${count} jednotek.`,
+    mine: 'Je můj',
+    drinkFor: ({displayName}: InviteDisplayNameParams) =>
+      `Komu: ${displayName}`,
+    notClaimed: 'Tento drink si zatím nikdo nevzal.',
+    tapName: 'Klepnutím na jméno zobrazíte drink daného člověka.',
+    personDrinkNote: ({displayName}: InviteDisplayNameParams) =>
+      `Změny níže platí jen pro drink, který má ${displayName}.`,
+    personDrinks: ({displayName}: InviteDisplayNameParams) =>
+      `Drinky: ${displayName}`,
+  },
+  lateDrinks: {
+    title: 'Nevešlo se do sdílené relace',
+    offer: ({count}: EntryCountParams) =>
+      `${count} ${pluralizeCzech('drink', 'drinky', 'drinků', count)}. Uložit jako vlastní relaci?`,
+    save: 'Uložit',
+    discardLabel: 'Neukládat tyto drinky',
+    discardTitle: 'Zahodit tyto drinky?',
+    discardPrompt: 'Nikde jinde uložené nejsou.',
+    discard: 'Zahodit',
+    notice:
+      'Relace drink z této doby nepřijme. Na domovské obrazovce ho můžete uložit zvlášť.',
+  },
   sharedSessionAdmin: {
     leave: 'Opustit',
     leaveSession: 'Opustit relaci',

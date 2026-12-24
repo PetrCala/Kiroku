@@ -23,12 +23,19 @@ import {
 } from '@libs/SessionCapture';
 import {getEntryServing} from '@libs/SessionEntries';
 import type {DrinkServing, SessionEntryWithId} from '@libs/SessionEntries';
-import {isLoggedByOther} from '@libs/SessionRounds';
+import {getMemberName, isLoggedByOther} from '@libs/SessionRounds';
 import type {SessionRound} from '@libs/SessionRounds';
+import {
+  canClaimSharedEntry,
+  canDeleteSharedEntry,
+  canEditSharedEntry,
+} from '@libs/SharedSessionRights';
 import * as DS from '@userActions/DrinkingSession';
+import * as SharedSessionOps from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
 import type {DrinkingSession, SharedSession} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import type {SessionEntryTarget} from '@src/types/onyx/SessionEntries';
 import DrinkServingEditor, {
   getServingEditorMaxHeight,
 } from './DrinkServingEditor';
@@ -85,6 +92,9 @@ type DrinkSheetProps = {
     entry: SessionEntryWithId,
     kind: 'drinkDeclined' | 'drinkGiven',
   ) => void;
+
+  /** Take a drink nobody has claimed yet. The caller closes the sheet. */
+  onClaim?: (entry: SessionEntryWithId) => void;
 };
 
 /**
@@ -112,6 +122,11 @@ type DrinkSheetProps = {
  * another), a row of chips picks the one the rest is about. A drink someone else logged for them
  * has "Not mine" where "Remove drink" is: it leaves their drinks and stays in
  * the session for whoever had it.
+ *
+ * While a shared session runs, the sheet is also for drinks that aren't the
+ * user's, as far as they have a say (RFC §5.2): one they logged for someone else
+ * they can change and remove, the host can remove any, and one nobody has
+ * claimed anyone can take. In a round, tapping a person picks theirs.
  */
 function DrinkSheet({
   isVisible,
@@ -124,6 +139,7 @@ function DrinkSheet({
   onRemove,
   onRemoveRound,
   onHandOn,
+  onClaim,
 }: DrinkSheetProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
@@ -138,19 +154,56 @@ function DrinkSheet({
   } | null>(null);
   // Which of the user's drinks in a round the sheet is about.
   const [pickedEntryId, setPickedEntryId] = useState<string | null>(null);
-  const entry = entries.find(({id}) => id === pickedEntryId) ?? entries.at(0);
-  const hasSeveral = entries.length > 1;
-  const servingDraft = useServingDraft(entry, isVisible);
-  const editorMaxHeight = getServingEditorMaxHeight(windowHeight, insets);
+  // Whose drink in the round it is about, once the user has tapped someone.
+  const [pickedPerson, setPickedPerson] = useState<{
+    roundId: string;
+    target: SessionEntryTarget;
+  } | null>(null);
 
   const timezone = session.timezone ?? CONST.DEFAULT_TIME_ZONE.selected;
   const isLive = !!session.ongoing;
+  const pickedTarget =
+    isLive && !!round && pickedPerson?.roundId === round.id
+      ? pickedPerson.target
+      : undefined;
+  // Once the picked person has no drink there any more, the sheet is about
+  // none, and not about another one under the same buttons.
+  const drinks =
+    round && pickedTarget !== undefined
+      ? round.entries.filter(({target_uid: target}) => target === pickedTarget)
+      : entries;
+  const entry = drinks.find(({id}) => id === pickedEntryId) ?? drinks.at(0);
+  const hasSeveral = drinks.length > 1;
+  const isOwn = !sharedSession || !entry || entry.target_uid === userID;
+  const canEdit =
+    isOwn || (isLive && canEditSharedEntry(sharedSession, entry, userID));
+  const canRemove =
+    isOwn || (isLive && canDeleteSharedEntry(sharedSession, entry, userID));
+  const canClaim = isLive && canClaimSharedEntry(sharedSession, entry, userID);
+  // A drink the user may no longer change takes the draft with it.
+  const servingDraft = useServingDraft(canEdit ? entry : undefined, isVisible);
+  const editorMaxHeight = getServingEditorMaxHeight(windowHeight, insets);
   const draftTs =
     entry && typedTime?.entryId === entry.id ? typedTime.ts : undefined;
 
+  const editDrink = (
+    drink: SessionEntryWithId,
+    fields: Pick<
+      SharedSessionOps.SharedEntryFields,
+      'ts' | 'volume_ml' | 'abv' | 'count'
+    >,
+  ) => {
+    // The user's own drinks have a copy that is a tap ahead of the shared one.
+    if (isOwn) {
+      DS.editSessionEntry(session.id, drink.id, fields);
+    } else if (session.id) {
+      SharedSessionOps.editSharedEntry(session.id, drink.id, fields);
+    }
+  };
+
   const saveTypedTime = () => {
     if (entry && draftTs !== undefined && draftTs !== entry.ts) {
-      DS.editSessionEntry(session.id, entry.id, {ts: draftTs});
+      editDrink(entry, {ts: draftTs});
     }
     setTypedTime(null);
   };
@@ -168,10 +221,7 @@ function DrinkSheet({
   };
 
   const changeServing = (drink: SessionEntryWithId, serving: DrinkServing) =>
-    DS.editSessionEntry(session.id, drink.id, {
-      volume_ml: serving.ml,
-      abv: serving.abv,
-    });
+    editDrink(drink, {volume_ml: serving.ml, abv: serving.abv});
 
   // What the title names: the user's own drink, or the round without them.
   const titleDrink = entry ?? round?.drink;
@@ -213,13 +263,24 @@ function DrinkSheet({
     );
   };
 
+  const getPickerLabel = () => {
+    if (isOwn || !entry) {
+      return translate('sharedSessionTable.yourDrinks');
+    }
+    return entry.target_uid === CONST.SHARED_SESSION.UNCLAIMED_TARGET
+      ? translate('sharedSessionOps.claimTitle')
+      : translate('sharedSessionClaims.personDrinks', {
+          displayName:
+            getMemberName(sharedSession, entry.target_uid) ??
+            translate('sharedSessionLive.drinkOwner.someone'),
+        });
+  };
+
   const renderDrinkPicker = () => (
     <>
-      <Text style={styles.captureSheetLabel}>
-        {translate('sharedSessionTable.yourDrinks')}
-      </Text>
+      <Text style={styles.captureSheetLabel}>{getPickerLabel()}</Text>
       <View style={styles.captureChipRow} testID="drink-sheet-picker">
-        {entries.map((drink, index) => {
+        {drinks.map((drink, index) => {
           const isSelected = drink.id === entry?.id;
           const serving = getEntryServing(drink);
           const name = translate('sharedSessionTable.drinkNumber', {
@@ -321,7 +382,7 @@ function DrinkSheet({
                     if (isSelected) {
                       return;
                     }
-                    DS.editSessionEntry(session.id, drink.id, {
+                    editDrink(drink, {
                       ts: getTimeBeforeLogged(drink, minutes),
                     });
                   }}
@@ -367,7 +428,7 @@ function DrinkSheet({
                   if (isSelected) {
                     return;
                   }
-                  DS.editSessionEntry(session.id, drink.id, {count});
+                  editDrink(drink, {count});
                 }}
                 wrapperStyle={styles.captureChipWrapper}
                 style={[
@@ -391,11 +452,11 @@ function DrinkSheet({
   };
 
   const renderActions = () => {
-    if (!entry) {
+    if (!entry || !canRemove) {
       return (
         <Button
           large
-          success
+          success={!canClaim}
           style={styles.mt4}
           text={translate('common.done')}
           onPress={close}
@@ -421,7 +482,7 @@ function DrinkSheet({
             large
             style={styles.flex1}
             text={translate(
-              round && !hasSeveral
+              round && isOwn && !hasSeveral
                 ? 'sharedSessionTable.removeMyDrink'
                 : 'liveSessionScreen.removeDrink',
             )}
@@ -435,7 +496,7 @@ function DrinkSheet({
         )}
         <Button
           large
-          success
+          success={!canClaim}
           style={styles.flex1}
           text={translate('common.done')}
           onPress={close}
@@ -451,7 +512,10 @@ function DrinkSheet({
       onClose={stepOut}
       onBackdropPress={close}
       // Not before: the sheet would go over to another drink on its way out.
-      onModalHide={() => setPickedEntryId(null)}
+      onModalHide={() => {
+        setPickedEntryId(null);
+        setPickedPerson(null);
+      }}
       type={CONST.MODAL.MODAL_TYPE.BOTTOM_DOCKED}
       shouldUseGlassBackground>
       <View
@@ -484,13 +548,38 @@ function DrinkSheet({
               sharedSession={sharedSession}
               userID={userID}
               onRemove={isLive ? onRemoveRound : undefined}
+              selectedTarget={
+                pickedTarget ?? (entries.length > 0 ? userID : undefined)
+              }
+              onPick={
+                isLive
+                  ? target => {
+                      setPickedEntryId(null);
+                      setPickedPerson({roundId: round.id, target});
+                    }
+                  : undefined
+              }
             />
           )}
-          {!round && !!isDeclinable && (
-            <LoggedByLine entry={entry} sharedSession={sharedSession} />
+          {!round && !!entry && !!(isDeclinable || !isOwn) && (
+            <LoggedByLine
+              entry={entry}
+              sharedSession={sharedSession}
+              userID={userID}
+            />
           )}
           {!!hasSeveral && renderDrinkPicker()}
-          {!!entry && renderDrinkDetails(entry)}
+          {!!entry && !!canEdit && renderDrinkDetails(entry)}
+          {!!entry && !!canClaim && (
+            <Button
+              large
+              success
+              style={styles.mt4}
+              text={translate('sharedSessionClaims.mine')}
+              onPress={() => onClaim?.(entry)}
+              testID="drink-sheet-claim"
+            />
+          )}
           {!!entry && !!isLive && (
             <GiveToTableButton
               entry={entry}

@@ -8,10 +8,12 @@ import useLocalize from '@hooks/useLocalize';
 import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useThemeStyles from '@hooks/useThemeStyles';
+import {getClaimableCount} from '@libs/SharedSessionRights';
 import {getMemberDrinkTallies} from '@libs/SharedSessionTimeline';
 import {getActiveMembers, isSessionAdmin} from '@libs/SharedSessionUtils';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession, DrinkingSessionId} from '@src/types/onyx';
+import ClaimDrinksDoor from './ClaimDrinksDoor';
 import SessionMemberAvatar from './SessionMemberAvatar';
 
 type SharedSessionPeopleProps = {
@@ -25,8 +27,9 @@ type SharedSessionPeopleProps = {
 /**
  * Everyone in a shared session (the host with a crown) and how many drinks each
  * had, on the session's summary. The user's own numbers above stay theirs alone
- * (RFC §4.5); this is where the rest of the table shows. Reads the whole session
- * when the page comes into focus, and shows nothing until this device holds it.
+ * (RFC §4.5); this is where the rest of the table shows, with the way to the
+ * drinks nobody has claimed. Reads the whole session when the page comes into
+ * focus, and shows nothing until this device holds it.
  */
 function SharedSessionPeople({sessionId, session}: SharedSessionPeopleProps) {
   const styles = useThemeStyles();
@@ -39,11 +42,15 @@ function SharedSessionPeople({sessionId, session}: SharedSessionPeopleProps) {
   useOpenSharedSession(sessionId, true);
 
   const members = getActiveMembers(sharedSession);
-  // Alone in it, the numbers above already say everything.
-  if (!isEnabled || members.length < 2) {
+  const userID = auth.currentUser?.uid;
+  // Alone in it, the numbers above already say everything, unless there are
+  // drinks left to claim.
+  if (
+    !isEnabled ||
+    (members.length < 2 && getClaimableCount(sharedSession, userID) === 0)
+  ) {
     return null;
   }
-  const userID = auth.currentUser?.uid;
   const tallies = getMemberDrinkTallies(
     session,
     sharedSession,
@@ -92,6 +99,12 @@ function SharedSessionPeople({sessionId, session}: SharedSessionPeopleProps) {
             </View>
           );
         })}
+        <ClaimDrinksDoor
+          sessionId={sessionId}
+          sharedSession={sharedSession}
+          userID={userID}
+          style={[styles.alignSelfStart, styles.mt3, styles.pl0]}
+        />
       </View>
     </Section>
   );

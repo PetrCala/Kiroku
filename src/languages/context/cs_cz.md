@@ -115,6 +115,8 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | leave (a shared session)         | **opustit** (relaci)                                                                | odejít z, ukončit          |
 | remove (a person)                | **odebrat** (z relace)                                                              | vyloučit, vyhodit          |
 | invite (to a session)            | **pozvánka do relace** ("Petr vás zve do relace")                                   | pozvání, výzva             |
+| claim (a drink)                  | **vzít si** ("Vzít si (2)", "Tenhle drink už má Sam")                               | nárokovat, převzít         |
+| unclaimed (drink)                | **nerozebraný** ("Nerozebrané drinky", "K rozebrání: 2"; in a round "volné: 2")     | nevyzvednutý               |
 | QR code                          | **QR kód**                                                                          |                            |
 | reset (an invite link)           | **vytvořit nový odkaz**                                                             | resetovat, obnovit         |
 | crew (a group of friends)        | **parta** (sg only, see below; the forms are in `GROUP_NOUN` in `cs_cz.ts`)         | party (pl), skupina, tým   |

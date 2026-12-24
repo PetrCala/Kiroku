@@ -2012,6 +2012,11 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.transparent,
     },
 
+    // The one whose drink the sheet is about, as the chips below mark theirs.
+    roundPersonSelected: {
+      backgroundColor: theme.success,
+    },
+
     roundPersonName: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       flexShrink: 1,

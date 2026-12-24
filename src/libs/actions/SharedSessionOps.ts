@@ -435,6 +435,27 @@ function declineEntry(
   });
 }
 
+/**
+ * Whether the user has room for these drinks as their own. A session over the
+ * limit can't be ended, so a claim must not take the user past it.
+ */
+function hasRoomToClaim(
+  sessionId: DrinkingSessionId,
+  entryIds: SessionEntryId[],
+): boolean {
+  const copies = getHeldCopies(sessionId, 'hasRoomToClaim');
+  if (!copies) {
+    return false;
+  }
+  const {shared, live, stored} = copies;
+  return DS.hasRoomForEntries(
+    live ?? stored,
+    entryIds
+      .map(entryId => shared.entries?.[entryId])
+      .filter((entry): entry is SessionEntry => !!entry),
+  );
+}
+
 /** Take drinks nobody has claimed yet. Each stands or falls on its own. */
 function claimEntries(
   sessionId: DrinkingSessionId,
@@ -819,6 +840,7 @@ export {
   deleteSharedSessionCopy,
   dismissSessionOpRejection,
   editSharedEntry,
+  hasRoomToClaim,
   leaveSharedSession,
   removeSessionMember,
   removeSharedEntries,

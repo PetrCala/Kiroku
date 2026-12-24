@@ -20,6 +20,7 @@ import type {
 import type {SessionOpParams} from './API/parameters';
 import {WRITE_COMMANDS} from './API/types';
 import DateUtils from './DateUtils';
+import {getLateDrinkRefusals} from './LateDrinks';
 import * as LiveSessionCache from './LiveSessionCache';
 import type {RequestError} from './Network/SequentialQueue';
 
@@ -49,7 +50,10 @@ type HeldData = {
   rejections: SessionOpRejectionList | undefined;
 };
 
-/** A record nobody has looked at for this long goes when a new one comes. */
+/**
+ * A record nobody has looked at for this long goes when a new one comes, unless
+ * it is of a drink still on offer (`LateDrinks`).
+ */
 const REJECTION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 const RECORDED_STATUSES: ReadonlySet<number> = new Set<
@@ -382,8 +386,12 @@ function getRejectionUpdate(
   rejections: SessionOpRejectionList | undefined,
 ): OnyxUpdate {
   const value: Record<string, SessionOpRejection | null> = {};
+  // The only copy of a drink the user hasn't decided about never expires.
+  const lateDrinks = new Set(
+    getLateDrinkRefusals({...rejections, [opId]: rejection}).map(([id]) => id),
+  );
   Object.entries(rejections ?? {}).forEach(([id, {at}]) => {
-    if (rejection.at - at > REJECTION_MAX_AGE_MS) {
+    if (rejection.at - at > REJECTION_MAX_AGE_MS && !lateDrinks.has(id)) {
       value[id] = null;
     }
   });

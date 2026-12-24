@@ -3,6 +3,7 @@ import {View} from 'react-native';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
+import ClaimDrinksDoor from '@components/SharedSession/ClaimDrinksDoor';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useStyleUtils from '@hooks/useStyleUtils';
@@ -116,9 +117,8 @@ function SessionDrinkList({
   // sheets do not share the screen.
   const [pendingItemId, setPendingItemId] = useState<string | null>(null);
 
-  // A shared session lists everyone's drinks; only the user's own can be
-  // opened or swiped away (RFC §5.1: the server takes edits from a drink's
-  // author or target).
+  // A shared session lists everyone's drinks. What the user can do with one
+  // that isn't theirs is `SessionListRow`'s and `DrinkSheet`'s to say.
   const entries = sharedSession
     ? getSharedTimelineEntries(session, sharedSession, userID)
     : getSessionEntries(session);
@@ -149,8 +149,12 @@ function SessionDrinkList({
     setSheet(current => ({...current, isVisible: false}));
 
   const removeDrink = (entry: SessionEntryWithId) => {
-    // Logging it again would put it outside its round, so its removal waits.
-    const isHeld = !!entry.round_id && isLive && !!sharedSession;
+    // Logging it again would put it outside its round, or make it the user's,
+    // so its removal waits.
+    const isHeld =
+      isLive &&
+      !!sharedSession &&
+      (!!entry.round_id || entry.target_uid !== userID);
     if (isHeld && session.id) {
       DrinkRemoval.holdDrinkRemoval(session.id, entry.id, [entry.id]);
     } else {
@@ -170,6 +174,17 @@ function SessionDrinkList({
     }
     SharedSessionOps.declineEntry(session.id, entry.id);
     onUndoOffer({kind, id: entry.id, entry});
+  };
+
+  const claimDrink = (entry: SessionEntryWithId) => {
+    if (!session.id) {
+      return;
+    }
+    if (!SharedSessionOps.hasRoomToClaim(session.id, [entry.id])) {
+      onUndoOffer({kind: 'claimRefused', id: String(Date.now())});
+      return;
+    }
+    SharedSessionOps.claimEntries(session.id, [entry.id]);
   };
 
   const removeRound = (round: SessionRound) => {
@@ -207,9 +222,17 @@ function SessionDrinkList({
   return (
     <View style={styles.sessionDrinkStrip} testID="session-drink-strip">
       <View style={styles.sessionDrinkStripHeader}>
-        <Text style={styles.microCapsLabel}>
+        <Text style={[styles.microCapsLabel, styles.flex1]} numberOfLines={1}>
           {translate('liveSessionScreen.lastDrinks')}
         </Text>
+        {/* In the header's own room, so claiming takes none from logging. */}
+        {!!isLive && (
+          <ClaimDrinksDoor
+            sessionId={session.id}
+            sharedSession={sharedSession}
+            userID={userID}
+          />
+        )}
         {!!hasMore && (
           <PressableWithFeedback
             accessibilityLabel={translate(
@@ -304,6 +327,10 @@ function SessionDrinkList({
         onHandOn={(entry, kind) => {
           closeSheet();
           handOnDrink(entry, kind);
+        }}
+        onClaim={entry => {
+          closeSheet();
+          claimDrink(entry);
         }}
       />
     </View>
