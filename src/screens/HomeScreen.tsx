@@ -1,8 +1,10 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {startOfMonth} from 'date-fns';
 import {View} from 'react-native';
 import SessionsCalendar from '@components/SessionsCalendar';
 import type {DateData} from 'react-native-calendars';
-import {dateToDateData, dateStringToDate} from '@libs/DataHandling';
+import {dateToDateData} from '@libs/DataHandling';
+import {getCalendarPosition, getVisibleDay} from '@libs/SessionsCalendarUtils';
 import OfflineIndicator from '@components/OfflineIndicator';
 import {syncUserStatus} from '@userActions/User';
 import {useFirebase} from '@context/global/FirebaseContext';
@@ -58,6 +60,7 @@ import useExperimentExposure from '@hooks/useExperimentExposure';
 import useFeatureFlag from '@hooks/useFeatureFlag';
 import {useIsLeavingLiveSession} from '@hooks/useIsLeavingSession';
 import useStyleUtils from '@hooks/useStyleUtils';
+import useToday from '@hooks/useToday';
 import HomeHeaderSkeleton from './HomeScreenSkeleton';
 import getHomeContentState from './getHomeContentState';
 
@@ -112,9 +115,10 @@ function HomeScreen({route}: HomeScreenProps) {
   // (e.g. a friend's profile) or another tab — see the calendar's visibility
   // gate in `renderMainContent`.
   const isFocused = useIsFocused();
-  const [localVisibleDate, setLocalVisibleDate] = useState<DateData>(
-    dateToDateData(new Date()),
+  const [localPosition, setLocalPosition] = useState(() =>
+    getCalendarPosition(new Date()),
   );
+  const thisMonth = startOfMonth(useToday()).getTime();
   const hasMarkedReadyRef = useRef(false);
   // Most recent completed session, for the "last session" banner (null when
   // there's no history — a brand-new user shows no banner).
@@ -140,13 +144,14 @@ function HomeScreen({route}: HomeScreenProps) {
   // Deriving it (rather than syncing via an effect) means it's already correct
   // on the first render after the modal dismisses — home updates while still
   // hidden underneath, so the user never sees the month flip from today. The
-  // per-user map is reset on app launch, so a cold start shows today.
+  // per-user map is reset on app launch, so a cold start shows today. Home stays
+  // mounted for days: left on the current month, it moves on when that ends.
   const visibleDate = useMemo<DateData>(
     () =>
-      lastViewedForUser
-        ? dateToDateData(dateStringToDate(lastViewedForUser))
-        : localVisibleDate,
-    [lastViewedForUser, localVisibleDate],
+      dateToDateData(
+        getVisibleDay(lastViewedForUser ?? localPosition, thisMonth),
+      ),
+    [lastViewedForUser, localPosition, thisMonth],
   );
 
   // While Home sits blurred under the enlarged calendar or the day-overview
@@ -168,7 +173,7 @@ function HomeScreen({route}: HomeScreenProps) {
   // per-user slot.
   const onDateChange = useCallback(
     (nextDate: DateData) => {
-      setLocalVisibleDate(nextDate);
+      setLocalPosition(getCalendarPosition(new Date(nextDate.timestamp)));
       if (uid) {
         App.clearLastViewedCalendarDate(uid);
       }
