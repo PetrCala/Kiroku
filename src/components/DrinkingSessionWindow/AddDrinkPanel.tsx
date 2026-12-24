@@ -11,6 +11,7 @@ import useLocalize from '@hooks/useLocalize';
 import useRankedDrinkKeys from '@hooks/useRankedDrinkKeys';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useWindowDimensions from '@hooks/useWindowDimensions';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
 import {
   getServingLabelParams,
@@ -20,6 +21,7 @@ import {
 import type {ServingDimension} from '@libs/SessionCapture';
 import {getServingValueFormat, isTypedTextOutOfRange} from '@libs/ServingInput';
 import {getRoundTargets} from '@libs/SharedSessionRights';
+import variables from '@styles/variables';
 import {hasRoomForDrink} from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
 import type {DrinkingSession, DrinkKey, SharedSession} from '@src/types/onyx';
@@ -96,6 +98,7 @@ function AddDrinkPanel({
   const styles = useThemeStyles();
   const theme = useTheme();
   const {translate} = useLocalize();
+  const {windowWidth} = useWindowDimensions();
   const addDrinks = useAddDrinks(session);
   const addRound = useAddRound(session);
   const drinkKeys = useRankedDrinkKeys(session);
@@ -145,6 +148,7 @@ function AddDrinkPanel({
     onDecrease: servingInput?.getStepHandler(dimension, -1),
     onIncrease: servingInput?.getStepHandler(dimension, 1),
     onValuePress: () => servingInput?.togglePad(dimension),
+    isNarrow: windowWidth < variables.servingStepperFullWidthBreakpoint,
   });
 
   const addDrink = () => {

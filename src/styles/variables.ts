@@ -133,6 +133,10 @@ export default {
   addDrinkPanelGap,
   addDrinkButtonHeight,
   servingStepperHeight,
+  // A screen narrower than this leaves a stepper's value less than 52 between
+  // two full buttons, so they get narrower there.
+  servingStepperFullWidthBreakpoint: 358,
+  servingStepperButtonNarrowWidth: 36,
   // The number pad stands on all of that. How much of it fits a small screen
   // is worked out from its parts (`getServingPadLayout`).
   servingPadBottom:
