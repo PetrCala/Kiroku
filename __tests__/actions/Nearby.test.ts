@@ -330,29 +330,65 @@ describe('sending squares', () => {
     expect(getLocationProblem()).toBeUndefined();
   });
 
-  it('says nothing about a lost position while the last square can still match', async () => {
+  it.each([
+    ['lost', 'none'],
+    ['vague', 'rough'],
+  ] as const)(
+    'says nothing about a %s position while the last square can still match',
+    async (_name, status) => {
+      stop = Nearby.startSendingPings('session-1');
+      await advance(0);
+      mockedCell.mockResolvedValue({status});
+      // Friends may still be told about the user, and Home has to say so.
+      for (let minutes = 5; minutes < 30; minutes += 5) {
+        // eslint-disable-next-line no-await-in-loop
+        await advance(5 * MINUTE);
+        expect(getLocationProblem()).toBeUndefined();
+      }
+      await advance(5 * MINUTE);
+      expect(countOf(SEND_NEARBY_PING)).toBe(1);
+      expect(getLocationProblem()).toBe(status);
+    },
+  );
+
+  it('counts a square whose answer was lost', async () => {
+    mockedRequest.mockRejectedValueOnce(new Error('timeout'));
     stop = Nearby.startSendingPings('session-1');
     await advance(0);
     mockedCell.mockResolvedValue({status: 'none'});
-    // Friends may still be told about the user, and Home has to say so.
-    for (let minutes = 5; minutes < 30; minutes += 5) {
-      // eslint-disable-next-line no-await-in-loop
-      await advance(5 * MINUTE);
-      expect(getLocationProblem()).toBeUndefined();
-    }
     await advance(5 * MINUTE);
-    expect(countOf(SEND_NEARBY_PING)).toBe(1);
-    expect(getLocationProblem()).toBe('none');
+    expect(mockedCell.mock.calls.length).toBeGreaterThan(1);
+    expect(getLocationProblem()).toBeUndefined();
   });
 
-  it('does not count a square of the session before', async () => {
+  it.each<[string, () => void, string | undefined]>([
+    ['goes with a joined session', () => {}, undefined],
+    [
+      'goes with one after a moment without any',
+      () => setSession(undefined),
+      undefined,
+    ],
+    ['is gone after turning off', () => Nearby.forgetNearby(), 'none'],
+  ])('a square %s', async (_name, happen, problem) => {
     stop = Nearby.startSendingPings('session-1');
     await advance(0);
     stop();
+    happen();
+    Nearby.forgetNearbySession();
     mockedCell.mockResolvedValue({status: 'none'});
     setSession('session-2');
     stop = Nearby.startSendingPings('session-2');
     await advance(0);
+    expect(mockedCell).toHaveBeenCalledTimes(2);
+    expect(getLocationProblem()).toBe(problem);
+  });
+
+  it('is not misled by a clock that was moved back', async () => {
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    jest.setSystemTime(NOW - 6 * 60 * MINUTE);
+    mockedCell.mockResolvedValue({status: 'none'});
+    await advance(10 * MINUTE);
     expect(getLocationProblem()).toBe('none');
   });
 

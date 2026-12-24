@@ -118,6 +118,15 @@ let newestAppliedNumber = 0;
 let lastSent:
   {sessionID: DrinkingSessionId; sentAt: number; cell: NearbyCell} | undefined;
 
+/**
+ * When the last square sent stops matching, as far as this run of the app
+ * knows. Apart from `lastSent`, because a square whose answer was lost counts
+ * too, and because joining somebody's session takes the square along. Ending a
+ * session deletes it, but the phone can't tell the two apart in time, and then
+ * it's better to say for a while too long that this is on.
+ */
+let matchesUntil = 0;
+
 /** The session `startSendingPings` is running for. */
 let sendingFor: DrinkingSessionId | undefined;
 
@@ -136,6 +145,7 @@ otherTabs.onPingInOtherTab(ping => {
     return;
   }
   lastSent = ping;
+  matchesUntil = ping.sentAt + CONST.NEARBY.MATCH_WINDOW_MS;
 });
 
 /**
@@ -220,10 +230,10 @@ function startRequest(): {period: number; number: number} {
 }
 
 /**
- * Forget the matches, the last square and everything still on its way. For the
- * end of a session, turning this off, and sign-out.
+ * Forget the matches, the last square and everything still on its way. For a
+ * session that ended or became another one.
  */
-function forgetNearby(): void {
+function forgetNearbySession(): void {
   period += 1;
   // A timer that is due any moment must find nothing to send for.
   sendingFor = undefined;
@@ -231,6 +241,12 @@ function forgetNearby(): void {
   pingInFlight = undefined;
   setLocationProblem(undefined);
   MatchesStore.clearMatches();
+}
+
+/** The same for good: turning this off, and sign-out. */
+function forgetNearby(): void {
+  forgetNearbySession();
+  matchesUntil = 0;
 }
 
 /**
@@ -275,6 +291,7 @@ async function readNearbyMatches(): Promise<void> {
 
 /** Delete the user's square and cards on the server. Never rejects. */
 async function clearOnServer(): Promise<void> {
+  const matchedUntil = matchesUntil;
   try {
     const deviceId = await getDeviceID();
     // eslint-disable-next-line rulesdir/no-api-side-effects-method -- must not wait in the stored queue: it's for right now, and sign-out empties the queue
@@ -282,6 +299,10 @@ async function clearOnServer(): Promise<void> {
       SIDE_EFFECT_REQUEST_COMMANDS.CLEAR_NEARBY,
       {deviceId},
     );
+    if (matchesUntil === matchedUntil) {
+      // Not when another square went out meanwhile.
+      matchesUntil = 0;
+    }
   } catch {
     // A square matches nobody after half an hour, and goes by itself later.
   }
@@ -305,21 +326,18 @@ function waitForQueue(): Promise<void> {
 }
 
 /**
- * What a reading says is wrong, for the user to see. One without a position
- * says nothing yet while the square before it can still match: friends may be
- * told about the user until then, and Home has to go on saying so.
+ * What a reading says is wrong, for the user to see. Nothing yet while the
+ * square before it can still match: friends may be told about the user until
+ * then, and Home has to go on saying so.
  */
 function getProblemWith(
   status: NearbyCellReading['status'],
-  sessionID: DrinkingSessionId,
 ): LocationProblem | undefined {
-  if (status === 'ok') {
-    return undefined;
-  }
+  const matchesFor = matchesUntil - Date.now();
+  // More than the whole window is left only if the clock was moved back.
   const canStillMatch =
-    lastSent?.sessionID === sessionID &&
-    Date.now() - lastSent.sentAt < CONST.NEARBY.MATCH_WINDOW_MS;
-  return status === 'none' && canStillMatch ? undefined : status;
+    matchesFor > 0 && matchesFor <= CONST.NEARBY.MATCH_WINDOW_MS;
+  return status === 'ok' || canStillMatch ? undefined : status;
 }
 
 async function sendPing(sessionID: DrinkingSessionId): Promise<PingOutcome> {
@@ -372,7 +390,7 @@ async function sendPing(sessionID: DrinkingSessionId): Promise<PingOutcome> {
     if (!isStillWanted()) {
       return 'skipped';
     }
-    setLocationProblem(getProblemWith(reading.status, sessionID));
+    setLocationProblem(getProblemWith(reading.status));
     if (
       reading.status !== 'ok' ||
       !isTurnedOnHere(getPreferences(), deviceHash)
@@ -382,6 +400,8 @@ async function sendPing(sessionID: DrinkingSessionId): Promise<PingOutcome> {
 
     const asked = startRequest();
     const {cell} = reading;
+    // From here on it may get there, whatever comes back.
+    matchesUntil = Date.now() + CONST.NEARBY.MATCH_WINDOW_MS;
     // eslint-disable-next-line rulesdir/no-api-side-effects-method -- must not wait in the stored queue: a square sent late is wrong
     const request = API.makeRequestWithSideEffects(
       SIDE_EFFECT_REQUEST_COMMANDS.SEND_NEARBY_PING,
@@ -404,6 +424,7 @@ async function sendPing(sessionID: DrinkingSessionId): Promise<PingOutcome> {
       // Trying again soon won't help.
       if (startedIn === period) {
         MatchesStore.setMatches({});
+        matchesUntil = 0;
       }
       return 'skipped';
     }
@@ -880,6 +901,7 @@ export {
   dismissNearbyMatch,
   finishNearbyMatch,
   forgetNearby,
+  forgetNearbySession,
   forgetOwedTurnOffs,
   readNearbyMatches,
   sendOwedTurnOffs,
