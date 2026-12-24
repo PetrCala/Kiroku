@@ -4305,6 +4305,7 @@ const staticStyles = (theme: ThemeColors) =>
 
     groupJoinText: {
       ...FontUtils.fontFamily.platform.EXP_NEUE,
+      ...wordBreak.breakWord,
       color: theme.text,
       fontSize: variables.fontSizeNormal,
       lineHeight: variables.fontSizeNormalHeight,
