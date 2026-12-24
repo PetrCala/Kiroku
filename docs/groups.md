@@ -21,7 +21,7 @@ Petr asked for groups like Strava clubs: see how friends in the group are doing,
 | G5  | Joining doesn't make friends  | Unlike joining a session. Members you aren't friends with have an "Add friend" button.                                                                                                                                         |
 | G6  | Getting in                    | **An invite you accept, or a link you open.** Nobody is ever added without saying yes.                                                                                                                                         |
 | G7  | Roles                         | **Owner, admin, member.** One owner. An owner who leaves picks who takes over, with the longest-standing member preselected, as Petr decided for shared sessions on 2026-12-22.                                                |
-| G8  | Leaving, removing             | **Quiet.** Nobody is told. Somebody who was removed can't come back through the link, only by an admin's invite.                                                                                                               |
+| G8  | Leaving, removing             | **Quiet.** Nobody is told, except the person an owner hands over to. Somebody who was removed can't come back through the link, only by an admin's invite.                                                                     |
 | G9  | Starting a session            | **One button on the group's page.** The friends in the group are ticked already. The session also shows on the group's page, where any member can join it. Only the session's host can put it there.                           |
 | G10 | Where it lives                | **A strip at the top of the Friends tab.** Not a new tab, and nothing on Home. With no groups there's only one quiet line under the friend list.                                                                               |
 | G11 | Notifications                 | **An invite is a push and a row in the list. The rest is a row only.** Nothing tells you that somebody is drinking, and nothing reminds you that it's been a while.                                                            |
@@ -83,7 +83,7 @@ From the top: friend requests (as today), group invites waiting for an answer, t
 
 ### 4.2 Making one
 
-One screen: a name (1 to 30 characters), a tile, and **Create**. The next screen is the invite screen (§4.4), because a group of one isn't one yet. Leaving it leads to the group's page. Whoever leaves before the server has answered stays where they went, and finds the group in the strip on the Friends tab.
+One screen: a name (1 to 30 characters), a tile, and **Create**. The next screen is the invite screen (§4.4), because a group of one isn't one yet. Leaving it leads to the group's page, with the browser's Back button too: the form is gone once the group is made. Whoever leaves before the server has answered stays where they went, and finds the group in the strip on the Friends tab.
 
 ### 4.3 The group's page
 
@@ -139,7 +139,7 @@ A list like the friend list: the photo, the name, and "Owner", "Admin" or nothin
 - For everyone: "Compare my month" (§6.3), report the group, leave.
 - For the owner: hand over, delete the group.
 
-**Leaving** asks once: "Leave Pivaři? Nobody is told. You'll need an invite or the link to come back." The owner first picks who takes over, on a screen that says the same and has "Hand over and leave". The last person to leave ends the group, and the question says that.
+**Leaving** asks once: "Leave Pivaři? Nobody is told. You'll need an invite or the link to come back." The owner first picks who takes over, on a screen that says "Only the new owner is told" and has "Hand over and leave". The last person to leave ends the group, and the question says that.
 
 **Deleting** ends it for everyone and removes the link and the pending invites. Sessions belong to people, not to the group, so nothing anybody logged is touched.
 
@@ -242,7 +242,7 @@ Hiding everything isn't the answer either. Friends in Kiroku already see each ot
 
 **Everyone's usual.** The kind of drink each person logged most this month. It's what friends actually tease each other about, and it says nothing about how much. On the right of the row it's just "Beer". It shows from three logged days on, so that it's a habit and not one evening. Small and large beer count together, and so do weak and strong shots. "Other" is never anybody's usual.
 
-**What the crew drinks.** On the month's own screen, the usuals added up: "Beer 4 · Wine 2 · Cocktails 1". It counts people, not drinks.
+**What the crew drinks.** On the month's own screen, the usuals added up: "Beer: 4 people · Wine: 2 people · Cocktails: 1 person". It counts people, not drinks, and the text says so, because a bare number reads as drinks.
 
 **Your own month, to you only.** Under your own row: "By this day last month: 17". Only you see it. It's worded the same whether it went up or down.
 
@@ -313,7 +313,7 @@ Built on the notification system ([`notifications.md`](./notifications.md)). Its
 - After a decline, a new invite to the same group within 30 days sends no push.
 - Rows about a group you're no longer in aren't shown.
 - An invite into a session started from a group is the existing `session_invite`.
-- **Silent**: leaving, being removed, no longer being an admin, a declined invite, a changed name, somebody joining or leaving the comparison, a session starting on the group's page.
+- **Silent**: leaving (only the new owner hears of it, when an owner leaves), being removed, no longer being an admin, a declined invite, a changed name, somebody joining or leaving the comparison, a session starting on the group's page.
 
 ---
 
