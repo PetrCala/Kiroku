@@ -35,7 +35,7 @@ function FirstGroupEntry() {
       accessibilityRole={CONST.ROLE.BUTTON}
       onPress={() => Navigation.navigate(ROUTES.GROUP_CREATE)}
       style={[
-        styles.groupFirstLine,
+        styles.friendListEndLine,
         styles.borderTop,
         // The line above has this gap over it, and is one block with this one.
         !isCodeLineShown && styles.mt2,
@@ -47,7 +47,12 @@ function FirstGroupEntry() {
         height={variables.iconSizeMedium}
         fill={theme.icon}
       />
-      <Text style={[styles.groupFirstLineText, styles.flex1]}>
+      <Text
+        style={[
+          styles.textLabelSupporting,
+          styles.flex1,
+          styles.textIconColor,
+        ]}>
         {`${translate('groups.strip.question')} `}
         <Text style={[styles.textLabel, styles.textStrong]}>
           {translate('groups.strip.start')}

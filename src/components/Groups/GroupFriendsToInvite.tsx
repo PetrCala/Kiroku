@@ -249,7 +249,7 @@ function GroupFriendsToInvite({groupID, group}: GroupFriendsToInviteProps) {
             <Text
               accessibilityRole={errorKind ? 'alert' : undefined}
               style={[
-                styles.groupRowDetail,
+                styles.mutedTextLabel,
                 styles.textAlignCenter,
                 styles.mb3,
                 !!errorKind && styles.textDanger,

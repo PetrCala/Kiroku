@@ -30,7 +30,7 @@ function GroupMemberFriendButton({userID, name}: GroupMemberFriendButtonProps) {
   if (requestStatus === CONST.FRIEND_REQUEST_STATUS.SENT) {
     return (
       <Text
-        style={styles.groupRowDetail}
+        style={styles.mutedTextLabel}
         numberOfLines={1}
         testID={`group-member-requested-${userID}`}>
         {translate('groups.members.requestSent')}

@@ -111,7 +111,7 @@ function GroupHandOverView({
             )}
           </Text>
           {isLeaving ? (
-            <Text style={styles.groupRowDetail}>
+            <Text style={styles.mutedTextLabel}>
               {translate('groups.settings.leavePrompt')}
             </Text>
           ) : null}
@@ -148,7 +148,7 @@ function GroupHandOverView({
           <Text
             accessibilityRole="alert"
             style={[
-              styles.groupRowDetail,
+              styles.mutedTextLabel,
               styles.textAlignCenter,
               styles.textDanger,
               styles.mb3,

@@ -329,7 +329,7 @@ function SignedInJoin({code, invitedToGroupID}: JoinProps) {
             <Text
               accessibilityRole={joinErrorKind ? 'alert' : undefined}
               style={[
-                styles.groupRowDetail,
+                styles.mutedTextLabel,
                 styles.textAlignCenter,
                 styles.mb3,
                 !!joinErrorKind && styles.textDanger,
@@ -415,7 +415,7 @@ function SignedOutJoin({code}: Pick<JoinProps, 'code'>) {
             testID="group-join-sign-in"
           />
           <Text
-            style={[styles.groupRowDetail, styles.textAlignCenter, styles.mt3]}>
+            style={[styles.mutedTextLabel, styles.textAlignCenter, styles.mt3]}>
             {translate('groups.join.signInHint')}
           </Text>
         </View>

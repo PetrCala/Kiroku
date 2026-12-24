@@ -45,11 +45,11 @@ function GroupChoiceRow({
       testID={testID}>
       {children}
       <View style={styles.flex1}>
-        <Text style={styles.groupRowTitle} numberOfLines={2}>
+        <Text style={styles.headerText} numberOfLines={2}>
           {title}
         </Text>
         {!!detail && (
-          <Text style={styles.groupRowDetail} numberOfLines={1}>
+          <Text style={styles.mutedTextLabel} numberOfLines={1}>
             {detail}
           </Text>
         )}

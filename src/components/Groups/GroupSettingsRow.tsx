@@ -78,11 +78,11 @@ function RowText({
         fill={isDanger ? theme.danger : theme.icon}
       />
       <View style={[styles.flex1, styles.gap1]}>
-        <Text style={[styles.groupRowTitle, isDanger && styles.textDanger]}>
+        <Text style={[styles.headerText, isDanger && styles.textDanger]}>
           {title}
         </Text>
         {!!detail && (
-          <Text style={styles.groupRowDetail} testID={`${testID}-detail`}>
+          <Text style={styles.mutedTextLabel} testID={`${testID}-detail`}>
             {detail}
           </Text>
         )}

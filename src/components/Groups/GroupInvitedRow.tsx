@@ -52,10 +52,10 @@ function GroupInvitedRow({
             place="list"
           />
           <View style={styles.flex1}>
-            <Text style={styles.groupRowTitle} numberOfLines={1}>
+            <Text style={styles.headerText} numberOfLines={1}>
               {name}
             </Text>
-            <Text style={styles.groupRowDetail} numberOfLines={1}>
+            <Text style={styles.mutedTextLabel} numberOfLines={1}>
               {isInvitedByMe
                 ? translate('groups.members.invitedByYou')
                 : translate('groups.members.invitedBy', {

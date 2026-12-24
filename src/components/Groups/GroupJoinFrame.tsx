@@ -91,7 +91,9 @@ function GroupJoinFrame({
       isBodyAtTop
       shouldShowOfflineIndicator={!footerSaysOffline}>
       {title ? (
-        <View style={styles.groupJoinBody} testID={testID}>
+        <View
+          style={[styles.w100, styles.flexGrow1, styles.alignItemsCenter]}
+          testID={testID}>
           {renderTile()}
           <Text
             accessibilityRole="header"
@@ -112,7 +114,7 @@ function GroupJoinFrame({
           accessible
           accessibilityRole="progressbar"
           accessibilityLabel={translate('groups.loading')}
-          style={styles.groupJoinBody}
+          style={[styles.w100, styles.flexGrow1, styles.alignItemsCenter]}
           testID={testID}>
           <Skeleton
             width={TILE_SIZE}

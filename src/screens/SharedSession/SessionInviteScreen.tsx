@@ -371,7 +371,7 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
         ]}>
         <View
           style={[styles.w100, styles.alignItemsCenter, styles.narrowColumn]}>
-          <View style={styles.sessionInviteCard}>
+          <View style={styles.qrCodeCard}>
             {!!session && (
               <Text
                 style={[styles.textHeadlineH2, styles.textAlignCenter]}
