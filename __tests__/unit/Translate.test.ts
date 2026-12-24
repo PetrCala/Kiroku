@@ -107,7 +107,6 @@ const UNTRANSLATED_ALLOWLIST = new Set<string>([
   'connectedAccounts.providers.apple',
   'supporter.badgeAccessibilityLabel',
   'premiumFeatures.plusBadge',
-  'onboarding.title',
   // Format / placeholder strings
   'colorPaletteScreen.hex.placeholder',
   // Universal abbreviations (time, version, range)
