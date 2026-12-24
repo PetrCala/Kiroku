@@ -53,7 +53,7 @@ type NearbyFriendsState = {
   /**
    * Everything but the system permission says that a square may be sent: it's on
    * here, somebody is picked, and the live session is neither private nor
-   * forgotten.
+   * forgotten, nor one the server refused to start.
    */
   takesPart: boolean;
 
@@ -77,6 +77,9 @@ function useNearbyFriends(): NearbyFriendsState {
   const userData = useCurrentUserData();
   const [deviceID] = useOnyx(ONYXKEYS.DEVICE_ID);
   const [session] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
+  const [refusedSessionID, refusedMetadata] = useOnyx(
+    ONYXKEYS.REFUSED_LIVE_SESSION,
+  );
   const deviceHash = useSyncExternalStore(subscribeToDeviceHash, getDeviceHash);
   // With it off there is nothing to compare. An install gets its id at its
   // first launch, which may come after this.
@@ -88,6 +91,9 @@ function useNearbyFriends(): NearbyFriendsState {
     loadDeviceHash();
   }, [needsDeviceHash, deviceID]);
   const isSessionRecent = useIsBefore(getTakesPartUntil(session));
+  // Until it's known which one that is, it may be this one.
+  const isMaybeRefused =
+    refusedMetadata.status === 'loading' || refusedSessionID === session?.id;
 
   const friendIDs = filterBlockedUsers(
     objKeys(userData?.friends),
@@ -108,7 +114,8 @@ function useNearbyFriends(): NearbyFriendsState {
     friendIDs,
     pickedFriendIDs,
     liveSessionID: session?.ongoing ? session.id : undefined,
-    takesPart: isOn && isSessionRecent && pickedFriendIDs.length > 0,
+    takesPart:
+      isOn && isSessionRecent && !isMaybeRefused && pickedFriendIDs.length > 0,
     isTurnOffOwed: serverPreferences !== undefined && isTurnOffOwed(owed),
   };
 }

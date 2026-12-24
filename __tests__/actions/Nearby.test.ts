@@ -159,8 +159,15 @@ const setSession = (id: string | undefined) =>
     id ? {id, ongoing: true, start_time: NOW} : null,
   );
 
-const refusal = (status: number) =>
-  new HttpsError({message: 'refused', status: String(status)});
+const setRefusedSession = (id: string | undefined) =>
+  deliver(ONYXKEYS.REFUSED_LIVE_SESSION, id);
+
+const refusal = (status: number, code?: string) =>
+  new HttpsError({
+    message: 'refused',
+    status: String(status),
+    data: code ? {code} : undefined,
+  });
 
 let stop: (() => void) | undefined;
 
@@ -177,6 +184,7 @@ beforeEach(() => {
   setPreferences({nearby_enabled: true, nearby_device: PHONE});
   setOwed(undefined);
   setSession('session-1');
+  setRefusedSession(undefined);
 });
 
 afterEach(() => {
@@ -307,6 +315,34 @@ describe('sending squares', () => {
     await advance(0);
     expect(mockedCell).toHaveBeenCalledTimes(1);
     expect(mockedRequest).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing for a session the server refused to start', async () => {
+    setRefusedSession('session-1');
+    stop = Nearby.startSendingPings('session-1');
+    await advance(10 * MINUTE);
+    expect(mockedCell).not.toHaveBeenCalled();
+    expect(mockedRequest).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when the start it waited for is refused', async () => {
+    mockedPendingWrite.mockReturnValueOnce(true);
+    jest.mocked(SequentialQueue.waitForIdle).mockImplementationOnce(() => {
+      setRefusedSession('session-1');
+      return Promise.resolve();
+    });
+    stop = Nearby.startSendingPings('session-1');
+    await advance(10 * MINUTE);
+    expect(SequentialQueue.waitForIdle).toHaveBeenCalledTimes(1);
+    expect(mockedCell).not.toHaveBeenCalled();
+    expect(mockedRequest).not.toHaveBeenCalled();
+  });
+
+  it('sends for the session after one that was refused', async () => {
+    setRefusedSession('session-0');
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    expect(countOf(SEND_NEARBY_PING)).toBe(1);
   });
 
   it('sends nothing without a square, and remembers why', async () => {
@@ -496,7 +532,7 @@ describe('sending squares', () => {
   });
 
   it('tries again after a minute, three times, then keeps to five', async () => {
-    mockedRequest.mockRejectedValue(refusal(409));
+    mockedRequest.mockRejectedValue(refusal(500));
     stop = Nearby.startSendingPings('session-1');
     await advance(0);
     await advance(MINUTE);
@@ -509,15 +545,21 @@ describe('sending squares', () => {
     expect(countOf(SEND_NEARBY_PING)).toBe(5);
   });
 
-  it('takes a refusal as nobody nearby, and does not hurry back', async () => {
-    MatchesStore.setMatches({kuba: MATCH});
-    mockedRequest.mockRejectedValue(refusal(403));
-    stop = Nearby.startSendingPings('session-1');
-    await advance(0);
-    expect(MatchesStore.getMatches()).toEqual({});
-    await advance(4 * MINUTE);
-    expect(countOf(SEND_NEARBY_PING)).toBe(1);
-  });
+  it.each([
+    ['this device', refusal(403, 'nearby_off')],
+    ['the session', refusal(409, 'session_not_live')],
+  ])(
+    'takes a refusal of %s as nobody nearby, and does not hurry back',
+    async (_name, error) => {
+      MatchesStore.setMatches({kuba: MATCH});
+      mockedRequest.mockRejectedValue(error);
+      stop = Nearby.startSendingPings('session-1');
+      await advance(0);
+      expect(MatchesStore.getMatches()).toEqual({});
+      await advance(4 * MINUTE);
+      expect(countOf(SEND_NEARBY_PING)).toBe(1);
+    },
+  );
 });
 
 describe('answers', () => {

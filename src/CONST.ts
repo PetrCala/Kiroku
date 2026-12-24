@@ -558,6 +558,9 @@ const CONST = {
     // The key the server's answers carry the matches under. It is not an Onyx
     // key: matches stay in memory (`src/libs/Nearby/matchesStore`).
     MATCHES_KEY: 'nearbyMatches',
+    // Why the server won't take a square from a session: it has no such
+    // session, or it has ended, or it's private.
+    SESSION_NOT_LIVE_CODE: 'session_not_live',
     MATCH_ACTION: {
       INVITE: 'invite',
       ASK: 'ask',

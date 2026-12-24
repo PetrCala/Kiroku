@@ -160,6 +160,13 @@ const ONYXKEYS = {
    */
   SESSION_OP_REJECTIONS: 'sessionOpRejections',
 
+  /**
+   * The live session the server refused to start. It goes on here, with its
+   * drinks, but the server has no session of that id and refuses whatever
+   * follows for it. Nothing clears this, because an id is never used twice.
+   */
+  REFUSED_LIVE_SESSION: 'refusedLiveSession',
+
   /** Edit session data */
   EDIT_SESSION_DATA: 'editSessionData',
 
@@ -506,6 +513,7 @@ type OnyxValuesMapping = {
   [ONYXKEYS.HELD_SESSION_DELETE]: OnyxTypes.HeldSessionDelete;
   [ONYXKEYS.HELD_DRINK_REMOVAL]: OnyxTypes.HeldDrinkRemoval;
   [ONYXKEYS.SESSION_OP_REJECTIONS]: OnyxTypes.SessionOpRejectionList;
+  [ONYXKEYS.REFUSED_LIVE_SESSION]: OnyxTypes.DrinkingSessionId;
   [ONYXKEYS.EDIT_SESSION_DATA]: OnyxTypes.DrinkingSession;
   [ONYXKEYS.IS_CREATING_NEW_SESSION]: boolean;
   [ONYXKEYS.SESSIONS_CALENDAR_MONTHS_LOADED]: number;

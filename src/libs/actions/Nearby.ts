@@ -100,6 +100,15 @@ Onyx.connectWithoutView({
   },
 });
 
+/** The session the server refused to start. No square goes out for it. */
+let refusedSessionID: DrinkingSessionId | undefined;
+Onyx.connectWithoutView({
+  key: ONYXKEYS.REFUSED_LIVE_SESSION,
+  callback: value => {
+    refusedSessionID = value ?? undefined;
+  },
+});
+
 /**
  * Goes up whenever what was asked for stops being wanted: the session ended or
  * became another one, the user turned this off or signed out. An answer to a
@@ -261,6 +270,17 @@ function isRefusal(error: unknown): boolean {
 }
 
 /**
+ * Whether the server won't take a square from this session: it isn't there, has
+ * ended or is private. This device hears about that another way.
+ */
+function isSessionRefusal(error: unknown): boolean {
+  return (
+    error instanceof HttpsError &&
+    error.data?.code === CONST.NEARBY.SESSION_NOT_LIVE_CODE
+  );
+}
+
+/**
  * Read who might be nearby. Called when the app comes to the front during a
  * live session, and when the server says that something changed.
  */
@@ -342,12 +362,14 @@ function getProblemWith(
 
 async function sendPing(sessionID: DrinkingSessionId): Promise<PingOutcome> {
   const startedIn = period;
-  // Turned off, made private, another session, another user, or the app left
-  // the screen: a square read for what was true a moment ago must not go out.
+  // Turned off, made private, another session, another user, the app left the
+  // screen, or the server refused the session's start, which this may have been
+  // waiting for: a square read for what was true a moment ago must not go out.
   const isStillWanted = () =>
     startedIn === period &&
     sendingFor === sessionID &&
     liveSessionID === sessionID &&
+    refusedSessionID !== sessionID &&
     Visibility.isVisible();
 
   const access = await getLocationAccess();
@@ -420,7 +442,7 @@ async function sendPing(sessionID: DrinkingSessionId): Promise<PingOutcome> {
     applyAnswer(response, asked);
     return 'sent';
   } catch (error) {
-    if (isRefusal(error)) {
+    if (isRefusal(error) || isSessionRefusal(error)) {
       // Trying again soon won't help.
       if (startedIn === period) {
         MatchesStore.setMatches({});

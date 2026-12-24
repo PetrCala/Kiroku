@@ -998,6 +998,8 @@ describe('starting a live session', () => {
     expect(await toldErrors()).toEqual([ERRORS.SESSION.START_FAILED]);
     expect(await liveBuffer()).toMatchObject({id, ongoing: true});
     expect(await storedSession(id)).toMatchObject({ongoing: true});
+    // For what must not count on the server knowing it (nearby friends).
+    expect(await readOnyx(ONYXKEYS.REFUSED_LIVE_SESSION)).toBe(id);
 
     // A drink is undone without a word, as ever.
     DS.updateDrinks(id, 'beer', 1, CONST.DRINKS.ACTIONS.ADD, DRINKS_TO_UNITS);
@@ -1016,6 +1018,20 @@ describe('starting a live session', () => {
     await waitForAnswers();
     expect(await toldErrors()).toContain(ERRORS.SESSION.SAVE_FAILED);
     expect(await storedSession(id)).toMatchObject({ongoing: true});
+  });
+
+  it('has nothing to note when the server takes it (ops)', async () => {
+    mockFlags = OPS;
+    isRefused = (_command, params) => params.type === OP.ADD_ENTRY;
+
+    await DS.startLiveDrinkingSession({uid: UID} as never, 'Europe/Prague');
+    await waitForAnswers();
+    const id = (await liveBuffer())?.id ?? '';
+    DS.updateDrinks(id, 'beer', 1, CONST.DRINKS.ACTIONS.ADD, DRINKS_TO_UNITS);
+    await waitForAnswers();
+
+    expect(sentOps(OP.ADD_ENTRY)).toHaveLength(1);
+    expect(await readOnyx(ONYXKEYS.REFUSED_LIVE_SESSION)).toBeUndefined();
   });
 
   it('sends the session again without a word (whole session)', async () => {

@@ -96,6 +96,7 @@ Location per drink is a separate setting. Neither one turns on the other.
 ### 3.2 While a session runs
 
 - The app sends its square when the session starts, when the app comes to the front, and every 5 minutes while it stays on screen. One that didn't get through is tried again after a minute, up to three times. A restart may send at once, because the phone doesn't write down when it last sent; the limits on the server (§5.2) hold either way.
+- A session the server refused to start sends no square and shows no line. It goes on running on the phone with its drinks, and the app has said that it couldn't be started, but the server doesn't have it, so nobody could match. The phone keeps a note of which session that is, so this holds after a restart too.
 - Home shows one slim line under the live card: "Nearby friends is on · 4 friends", with **Turn off**. One tap, no question. It's a control and a reminder in one, so nobody has this on without knowing, and an added friend shows in the count. The line is there only when squares are really being sent: permission given, a position found, somebody picked, session not private. If the phone stops finding a good enough position, the line stays for the 30 minutes that the last square can still match, and then goes. A restart forgets when that was, so after one the line goes at the first reading without a position.
 - A session with no drink for 3 hours stops taking part until the next one. A session somebody forgot to end shouldn't match over breakfast.
 - Nothing is added to the drink-logging screen. Logging comes first.
@@ -183,7 +184,7 @@ Every nearby request carries `deviceId`, the id the app already registers its pu
 
 `POST /v1/nearby/ping` with `{deviceId, sessionId, cell: {z: 15, x, y}}`. The answer always sets the caller's whole `nearbyMatches` (§4.4), so every ping also repairs a client that missed something.
 
-Refused with 403 `nearby_off` when the caller hasn't turned it on or sends from another device, 409 `session_not_live` when the session isn't theirs, isn't running or is private, and 403 `nearby_unavailable` when the server's kill switch is set (`config/feature_flags/NEARBY_FRIENDS` is `false`). A refused ping also deletes the square stored before it, unless it came from another device. Everything else that stops a match answers exactly like "nobody is near".
+Refused with 403 `nearby_off` when the caller hasn't turned it on or sends from another device, 409 `session_not_live` when the session isn't theirs, isn't running or is private, and 403 `nearby_unavailable` when the server's kill switch is set (`config/feature_flags/NEARBY_FRIENDS` is `false`). A refused ping also deletes the square stored before it, unless it came from another device. After any of these the app drops the cards it has and doesn't hurry back: the next square goes out after the usual 5 minutes, if there is still a reason to send one. Everything else that stops a match answers exactly like "nobody is near".
 
 The server then:
 
@@ -352,6 +353,7 @@ No new dependency and no new permission: `expo-location`, both Android location 
 9. **One device per account** (§2.5).
 10. **A notice stays for its hour even if the other person's session ends** (§3.3). It holds a name and no place. The alternative hides a search from the person searched for.
 11. **The push names nobody** (L8). Friendlier would be "Kuba might be nearby" on the lock screen.
+12. **No square for a session the server refused to start** (§3.2). Nearby friends stays off for the rest of that session, even if everything else works again.
 
 ## 10. Later
 

@@ -1563,7 +1563,7 @@ type OpRefusal = {
   /** What goes back with every undo (`getStoredUndoBase`) */
   undoBase?: SessionPatch;
 
-  /** What undoes the `start` of a new session, which says nothing of it */
+  /** What a refused `start` of a new session does, which says nothing of it */
   startUndo?: OnyxUpdate;
 };
 
@@ -1862,8 +1862,16 @@ async function startLiveDrinkingSession(
       buildSessionDiffOps(undefined, newSessionData),
       newSessionId,
       cachedSessionApplier(user.uid, newSessionId),
-      // Nothing is taken back: the session stays, with the drinks in it.
-      {error: ERRORS.SESSION.START_FAILED},
+      // Nothing is taken back: the session stays, with the drinks in it. It is
+      // only noted that the server doesn't know it.
+      {
+        error: ERRORS.SESSION.START_FAILED,
+        startUndo: {
+          onyxMethod: Onyx.METHOD.SET,
+          key: ONYXKEYS.REFUSED_LIVE_SESSION,
+          value: newSessionId,
+        },
+      },
     );
     // The `start` op carries no patch of its own (the server writes the
     // session), so the cached snapshot gets its optimistic copy here, the same
