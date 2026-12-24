@@ -12,6 +12,7 @@ import ClaimDrinksScreen from '@screens/SharedSession/ClaimDrinksScreen';
 import * as SharedSessionOps from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
+import ROUTES from '@src/ROUTES';
 import type {DrinkingSession, SharedSession} from '@src/types/onyx';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 
@@ -233,6 +234,9 @@ describe('ClaimDrinksScreen', () => {
       'two',
     ]);
     expect(Navigation.goBack).toHaveBeenCalledTimes(1);
+    expect(Navigation.goBack).toHaveBeenCalledWith(
+      ROUTES.DRINKING_SESSION_LIVE.getRoute(SESSION_ID),
+    );
   });
 
   it('works the same in a session that has ended', () => {
@@ -243,6 +247,9 @@ describe('ClaimDrinksScreen', () => {
     expect(SharedSessionOps.claimEntries).toHaveBeenCalledWith(SESSION_ID, [
       'one',
     ]);
+    expect(Navigation.goBack).toHaveBeenCalledWith(
+      ROUTES.DRINKING_SESSION_SUMMARY.getRoute(SESSION_ID),
+    );
   });
 
   it('says who has a ticked drink someone else has claimed meanwhile, and leaves it out', () => {

@@ -30,6 +30,7 @@ import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
 import * as SharedSessionOps from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
+import ROUTES from '@src/ROUTES';
 import type SCREENS from '@src/SCREENS';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
 
@@ -97,6 +98,15 @@ function ClaimDrinksScreen({route}: ClaimDrinksScreenProps) {
     );
   };
 
+  // To the session, also when the screen was opened by its address and has
+  // nothing below it but Home.
+  const goBack = () => {
+    const sessionRoute = sharedSession?.ongoing
+      ? ROUTES.DRINKING_SESSION_LIVE.getRoute(sessionId)
+      : ROUTES.DRINKING_SESSION_SUMMARY.getRoute(sessionId);
+    Navigation.goBack(sharedSession && sessionRoute);
+  };
+
   const claim = () => {
     const entryIds = chosen.map(entry => entry.id);
     if (!SharedSessionOps.hasRoomToClaim(sessionId, entryIds)) {
@@ -104,7 +114,7 @@ function ClaimDrinksScreen({route}: ClaimDrinksScreenProps) {
       return;
     }
     SharedSessionOps.claimEntries(sessionId, entryIds);
-    Navigation.goBack();
+    goBack();
   };
 
   const renderMessage = (message: string, testID: string) => (
@@ -171,7 +181,7 @@ function ClaimDrinksScreen({route}: ClaimDrinksScreenProps) {
       shouldShowOfflineIndicator={false}>
       <HeaderWithBackButton
         title={translate('sharedSessionOps.claimTitle')}
-        onBackButtonPress={() => Navigation.goBack()}
+        onBackButtonPress={goBack}
       />
       <SessionOpRejectionToast
         sessionId={sessionId}

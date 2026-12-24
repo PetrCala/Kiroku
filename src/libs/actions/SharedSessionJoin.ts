@@ -349,7 +349,11 @@ function navigateToJoinedSession(
     getFirebaseAuth().currentUser?.uid,
   );
   if (claimable.length > 0) {
-    Navigation.navigate(ROUTES.DRINKING_SESSION_CLAIM.getRoute(sessionId));
+    // A frame later, once the live screen is up: of two screens asked for at
+    // once only the later one opens, and Back would skip the session.
+    requestAnimationFrame(() =>
+      Navigation.navigate(ROUTES.DRINKING_SESSION_CLAIM.getRoute(sessionId)),
+    );
   }
 }
 

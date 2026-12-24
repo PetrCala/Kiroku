@@ -572,6 +572,23 @@ describe('navigate to the screen in front', () => {
     ]);
   });
 
+  it('opens one modal screen over another a frame later, as joining does', async () => {
+    await open();
+    const live = `${SCREENS.DRINKING_SESSION.LIVE}:${SESSION}`;
+    await go(() => {
+      Navigation.navigate(ROUTES.DRINKING_SESSION_LIVE.getRoute(SESSION));
+    });
+    await go(() => {
+      Navigation.navigate(ROUTES.DRINKING_SESSION_CLAIM.getRoute(SESSION));
+    });
+    expect(shown()).toEqual([
+      HOME,
+      modal(inSession(live, `${SCREENS.DRINKING_SESSION.CLAIM}:${SESSION}`)),
+    ]);
+    await go(() => Navigation.goBack());
+    expect(shown()).toEqual([HOME, modal(inSession(live))]);
+  });
+
   it('opens the same screen for something else', async () => {
     await open(dayOverview);
     await navigate(ROUTES.DAY_OVERVIEW.getRoute(FRIEND, NEXT_DAY));
