@@ -8,12 +8,16 @@
  * tapped. In the editor nothing does until Save, which writes once.
  */
 import React from 'react';
+import {StyleSheet} from 'react-native';
+import type {StyleProp, ViewStyle} from 'react-native';
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import {
   getServingEditorMaxHeight,
   getServingEditorPadLayout,
 } from '@components/DrinkingSessionWindow/DrinkServingEditor';
 import DrinkSheet from '@components/DrinkingSessionWindow/DrinkSheet';
+import ServingPad from '@components/DrinkingSessionWindow/ServingPad';
+import type {ServingPadProps} from '@components/DrinkingSessionWindow/ServingPad';
 import {getSessionEntries} from '@libs/SessionEntries';
 import {getOwnRoundEntries, getSessionListItems} from '@libs/SessionRounds';
 import variables from '@styles/variables';
@@ -54,9 +58,17 @@ jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
   default: () => new Proxy({}, {get: () => ({})}),
 }));
+// The heights are kept: they are what the pad's own height is made of.
 jest.mock('@hooks/useStyleUtils', () => ({
   __esModule: true,
-  default: () => new Proxy({}, {get: () => () => ({})}),
+  default: () =>
+    new Proxy(
+      {},
+      {
+        get: (_target, name) => (height: number) =>
+          name === 'getHeight' ? {height} : {},
+      },
+    ),
 }));
 jest.mock('@hooks/useTheme', () => ({
   __esModule: true,
@@ -102,6 +114,7 @@ type TouchableProps = {
   accessibilityRole?: string;
   accessibilityState?: {selected?: boolean};
   disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
   children?: React.ReactNode;
 };
 
@@ -117,6 +130,7 @@ jest.mock('@components/Pressable', () => {
       accessibilityLabel,
       accessibilityState,
       disabled,
+      style,
       children,
     }: Omit<TouchableProps, 'accessibilityRole'>) => (
       <TouchableOpacity
@@ -125,7 +139,8 @@ jest.mock('@components/Pressable', () => {
         testID={testID}
         accessibilityLabel={accessibilityLabel}
         accessibilityState={accessibilityState}
-        disabled={disabled}>
+        disabled={disabled}
+        style={style}>
         {children}
       </TouchableOpacity>
     ),
@@ -322,6 +337,18 @@ const isSelected = (testID: string) => !!getState(testID)?.selected;
 const isDisabled = (testID: string) => !!getState(testID)?.disabled;
 const isEditorOpen = () => !!screen.queryByTestId('drink-serving-editor');
 const isPadOpen = () => !!screen.queryByTestId('serving-pad');
+const getHeight = (testID: string) => {
+  const element = screen.queryByTestId(testID);
+  return element
+    ? StyleSheet.flatten(element.props.style as StyleProp<ViewStyle>).height
+    : undefined;
+};
+/** What differs in height from pad to pad; no `row` where it has none. */
+const getPadHeights = () => ({
+  row: getHeight('serving-pad-typed-before'),
+  key: getHeight('serving-pad-key-5'),
+});
+const TYPED_BEFORE = 'liveSessionScreen.typedBefore';
 const getSlots = () =>
   screen
     .getAllByTestId(/^drink-sheet-serving-/)
@@ -623,6 +650,52 @@ describe('the serving editor of a drink sheet', () => {
       expect(getChips()).toEqual(chips);
     });
 
+    it('stay as they were when the drink and the history change', () => {
+      lastWeek({abv: 0.052});
+      openSheet();
+      press(CUSTOM);
+      const chips = ['serving-pad-typed-0.052'];
+      expect(getChips()).toEqual(chips);
+
+      // Read now, the list would be 6.3 and 4.4, and the size would have one.
+      lastWeek({abv: 0.044});
+      changeDrink('one', {volume_ml: 450, abv: 0.063});
+      expect(getChips()).toEqual(chips);
+      press('drink-sheet-size-value');
+      expect(getChips()).toEqual([]);
+      press('drink-sheet-strength-value');
+      expect(getChips()).toEqual(chips);
+    });
+
+    it.each([
+      {has: 'strength', last: {abv: 0.044}, chip: 'serving-pad-typed-0.044'},
+      {has: 'size', last: {volume_ml: 450}, chip: 'serving-pad-typed-450'},
+    ])(
+      'keep their place on both fields when only the $has has any',
+      ({has, last, chip}) => {
+        lastWeek(last);
+        openSheet();
+        press(CUSTOM);
+        const other = has === 'size' ? 'strength' : 'size';
+        // Once around, so that each field is come to from the other.
+        for (const field of ['size', 'strength', 'size']) {
+          press(`drink-sheet-${field}-value`);
+          expect(getPadHeights()).toEqual({row: 40, key: 44});
+          expect(getChips()).toEqual(field === other ? [] : [chip]);
+          expect(!!screen.queryByText(TYPED_BEFORE)).toBe(field !== other);
+        }
+      },
+    );
+
+    it('have no place when neither field has any', () => {
+      lastWeek({});
+      openSheet();
+      press(CUSTOM);
+      expect(getPadHeights()).toEqual({row: undefined, key: 44});
+      press('drink-sheet-size-value');
+      expect(getPadHeights()).toEqual({row: undefined, key: 44});
+    });
+
     it('are read again the next time', () => {
       openSheet({abv: 0.044});
       press(CUSTOM);
@@ -732,6 +805,38 @@ describe('the serving editor of a drink sheet', () => {
       expect(isEditorOpen()).toBe(false);
       expect(screen.getByTestId(CUSTOM)).toBeTruthy();
     });
+  });
+});
+
+describe('the place of the values typed before', () => {
+  const renderPad = (props: Partial<ServingPadProps>) =>
+    render(
+      <ServingPad
+        drinkKey="beer"
+        dimension="ml"
+        isOutOfRange={false}
+        decimalMark="."
+        typedBefore={[]}
+        onKey={() => {}}
+        onPickValue={() => {}}
+        onDone={() => {}}
+        // eslint-disable-next-line react/jsx-props-no-spreading -- what a test is about
+        {...props}
+      />,
+    );
+
+  // Nothing moves there: the pad floats and grows upward.
+  it('is not kept on the Add tab', () => {
+    renderPad({tabHeight: 700});
+    expect(getPadHeights()).toEqual({row: undefined, key: 44});
+    renderPad({tabHeight: 700, typedBefore: [450]});
+    expect(getPadHeights()).toEqual({row: 40, key: 44});
+  });
+
+  it('is not kept where the row doesn’t fit', () => {
+    const inFlowLayout = {hasRoomForTypedBefore: false, keyHeight: 42};
+    renderPad({inFlowLayout, shouldReserveTypedBefore: true});
+    expect(getPadHeights()).toEqual({row: undefined, key: 42});
   });
 });
 

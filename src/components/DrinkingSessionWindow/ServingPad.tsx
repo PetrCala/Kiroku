@@ -109,6 +109,10 @@ type ServingPadProps = {
   /** Values to offer as "Typed before", newest first */
   typedBefore: number[];
 
+  /** Whether the row of those values keeps its place, blank, while there are
+   *  none. Otherwise the pad is lower without them. */
+  shouldReserveTypedBefore?: boolean;
+
   /** Called with every key pressed */
   onKey: (key: ServingPadKey) => void;
 
@@ -197,11 +201,13 @@ function ServingPad({
   isOutOfRange,
   decimalMark,
   typedBefore,
+  shouldReserveTypedBefore = false,
   onKey,
   onPickValue,
   onDone,
 }: ServingPadProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
 
@@ -225,7 +231,9 @@ function ServingPad({
 
   const {hasRoomForTypedBefore, keyHeight} =
     inFlowLayout ?? getServingPadLayout(tabHeight);
-  const shouldShowTypedBefore = hasRoomForTypedBefore && typedBefore.length > 0;
+  const hasTypedBefore = typedBefore.length > 0;
+  const shouldShowTypedBefore =
+    hasRoomForTypedBefore && (hasTypedBefore || shouldReserveTypedBefore);
   const icon = DrinkData.find(drink => drink.key === drinkKey)?.icon;
   const isSize = dimension === 'ml';
   const {min, max} = CONST.DRINK_SERVING_LIMITS[dimension];
@@ -295,11 +303,18 @@ function ServingPad({
       </View>
       {!!shouldShowTypedBefore && (
         <View
-          style={styles.servingPadTypedBefore}
+          style={[
+            styles.servingPadTypedBefore,
+            StyleUtils.getHeight(variables.servingPadChipHeight),
+          ]}
           testID="serving-pad-typed-before">
-          <Text style={[styles.microCapsLabel, styles.flex1]} numberOfLines={1}>
-            {translate('liveSessionScreen.typedBefore')}
-          </Text>
+          {!!hasTypedBefore && (
+            <Text
+              style={[styles.microCapsLabel, styles.flex1]}
+              numberOfLines={1}>
+              {translate('liveSessionScreen.typedBefore')}
+            </Text>
+          )}
           {typedBefore.map(value => (
             <PressableWithFeedback
               key={value}

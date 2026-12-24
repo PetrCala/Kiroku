@@ -140,12 +140,13 @@ An entry that names no serving reads as the default. So a quick add from Home or
 
 **The editor** (`DrinkServingEditor`) takes the place of everything in the sheet but the title row: the two steppers, the pad under them, "Cancel" and "Save". It opens with the pad on the strength, selected, because strength is what the presets miss most often. The steps, limits, typing rules and hold to repeat are the ones above: `useServingDraft` runs the same reducer. The differences come from the drink being logged already:
 
-- Nothing changes until "Save", which writes once, with both the size and the strength. A draft that ends on the serving the editor opened on writes nothing, also when the drink was changed elsewhere in the meantime.
+- Nothing changes until "Save", which writes once, with both the size and the strength. A draft that ends on the serving the editor opened on writes nothing, also when the drink was changed elsewhere in the meantime. A draft equal to the serving the drink has by then writes nothing either.
 - "Save" is disabled while the field is empty or out of range.
 - "Cancel" writes nothing. The close button and a tap outside close the sheet and drop the draft. A sheet that is opened again starts on its chips.
 - Android back and Escape go back one level at a time: the pad, the editor, the sheet.
 - A change to the drink from another device doesn't touch the draft, and saving a changed draft goes over it. When the drink is removed, the editor goes with it. It never passes to another drink of the same round.
 - "Typed before" is worked out once, when the editor opens, for the size and for the strength, without the values the drink has then. The sheet stands on the bottom of the screen, so a row that came or went while stepping or typing would move the steppers by 48 under the finger.
+- Where only one of the two has such values, the other field keeps the row's place, blank: no label and no chip. So going from "Size" to "Strength" moves nothing either, and only opening and closing the pad changes the sheet's height. With no values for either, no place is kept. The owner chose this on 2026-12-24. On the Add tab the pad floats and grows upward, so nothing is kept there.
 
 | Task                                  | Taps in the sheet                     | Count |
 | ------------------------------------- | ------------------------------------- | ----- |
@@ -153,7 +154,7 @@ An entry that names no serving reads as the default. So a quick add from Home or
 | A logged 40% shot becomes 35%         | Custom, minus on Strength, Save       | 3     |
 | A logged beer becomes 450 ml          | Custom, the Size field, 4, 5, 0, Save | 6     |
 
-**The pad is in the flow of the sheet here**, 10 under the steppers, so it is inside its parent's bounds and Android gives it touches. The sheet is 516 high with the pad, and 564 with "Typed before". Where that doesn't fit, things give way in this order:
+**The pad is in the flow of the sheet here**, 10 under the steppers, so it is inside its parent's bounds and Android gives it touches. The sheet is 516 high with the pad, and 564 with "Typed before" or its blank place. Where that doesn't fit, things give way in this order:
 
 1. The sheet gets taller than its usual 88% of the window, up to the status bar (`getServingEditorMaxHeight`).
 2. "Typed before" is left out (`getServingEditorPadLayout`).
