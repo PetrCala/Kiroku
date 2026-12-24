@@ -98,6 +98,7 @@ function DisplayNameScreen({}: DisplayNameScreenProps) {
           validate={validate}
           onSubmit={onSubmit}
           submitButtonText={translate('common.continue')}
+          enabledWhenOffline
           shouldValidateOnBlur={false}
           shouldValidateOnChange>
           <Text style={[styles.textHeadlineH1, styles.mt5, styles.mb2]}>

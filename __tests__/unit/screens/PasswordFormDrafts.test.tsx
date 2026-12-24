@@ -13,6 +13,7 @@ import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import Onyx from 'react-native-onyx';
 import type {OnyxKey} from 'react-native-onyx';
+import StorageMock from 'react-native-onyx/dist/storage/__mocks__';
 import FormProvider from '@components/Form/FormProvider';
 import InputWrapper from '@components/Form/InputWrapper';
 import TextInput from '@components/TextInput';
@@ -235,16 +236,20 @@ describe('a password typed into a form', () => {
   });
 });
 
-it('a draft an older version stored is cleared on the first launch', async () => {
-  await Onyx.multiSet({
-    [ONYXKEYS.ONYX_SCHEMA_VERSION]: 2,
-    [DRAFT]: {currentPassword: 'Old-secret-1'},
-  });
+// 3 is where the first clean-up left an install: stamped, with the draft kept.
+it.each([2, 3])(
+  'a draft an older version stored is cleared at launch, from version %d',
+  async version => {
+    await Onyx.set(ONYXKEYS.ONYX_SCHEMA_VERSION, version);
+    // Straight to storage: at launch nothing has read the draft into memory.
+    await StorageMock.setItem(DRAFT, {currentPassword: 'Old-secret-1'});
 
-  await expect(migrateOnyx()).resolves.toBe('completed');
+    await expect(migrateOnyx()).resolves.toBe('completed');
+    await settle();
 
-  expect(await stored(DRAFT)).toBeUndefined();
-  expect(await stored(ONYXKEYS.ONYX_SCHEMA_VERSION)).toBe(
-    LATEST_SCHEMA_VERSION,
-  );
-});
+    expect(await StorageMock.getAllKeys()).not.toContain(DRAFT);
+    expect(await StorageMock.getItem(ONYXKEYS.ONYX_SCHEMA_VERSION)).toBe(
+      LATEST_SCHEMA_VERSION,
+    );
+  },
+);
