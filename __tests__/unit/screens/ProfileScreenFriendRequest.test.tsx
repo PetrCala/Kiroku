@@ -5,6 +5,7 @@
  * The profile of somebody who isn't a friend, on real Onyx and with the real
  * friend actions. Only the server is made up: like the real one, it gives the
  * preferences and the sessions of a person to their friends and to nobody else.
+ * Of the list of friends it gives somebody who isn't one only what they share.
  */
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
@@ -23,6 +24,8 @@ const ANN = 'ann';
 const DECLINE = 'Decline the friend request';
 const ACCEPT = 'Accept the friend request';
 const PRIVATE = 'Private profile';
+const NOT_LOADED = "Couldn't load this profile";
+const HIDDEN_NOTE = "This friend can't see your drinking sessions.";
 
 type MockProps = {
   children?: ReactNode;
@@ -36,6 +39,12 @@ type MockProps = {
 type MockElements = {Pressable: React.ElementType; Text: React.ElementType};
 
 let mockIsOffline = false;
+
+/** What the screen does when the connection is back. */
+const mockOnReconnect = new Set<() => void>();
+
+/** Every text the screen has asked for, a passing one too. */
+const mockTranslated: unknown[] = [];
 
 jest.mock('@react-navigation/native', () => ({
   __esModule: true,
@@ -58,20 +67,38 @@ jest.mock('@components/OnyxProvider', () => ({
       }>('react-native-onyx')
       .useOnyx('userDataList')[0],
 }));
-jest.mock('@hooks/useNetwork', () => ({
-  __esModule: true,
-  default: () => ({isOffline: mockIsOffline}),
-}));
+jest.mock('@hooks/useNetwork', () => {
+  const {useEffect} = jest.requireActual<typeof React>('react');
+  return {
+    __esModule: true,
+    default: function useNetwork({
+      onReconnect,
+    }: {onReconnect?: () => void} = {}) {
+      useEffect(() => {
+        if (!onReconnect) {
+          return undefined;
+        }
+        mockOnReconnect.add(onReconnect);
+        return () => {
+          mockOnReconnect.delete(onReconnect);
+        };
+      });
+      return {isOffline: mockIsOffline};
+    },
+  };
+});
 jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
   default: () => ({
     preferredLocale: 'en',
-    translate: (...args: unknown[]) =>
-      jest
+    translate: (...args: unknown[]) => {
+      mockTranslated.push(args[0]);
+      return jest
         .requireActual<{
           translate: (...all: unknown[]) => string;
         }>('@libs/Localize')
-        .translate('en', ...args),
+        .translate('en', ...args);
+    },
   }),
 }));
 jest.mock('@hooks/useReadyAfterScreenTransition', () => ({
@@ -158,10 +185,6 @@ jest.mock('@components/Social/ProfileOverview', () => ({
   __esModule: true,
   default: () => null,
 }));
-jest.mock('@components/Social/FriendPrivacyStatus', () => ({
-  __esModule: true,
-  default: () => null,
-}));
 jest.mock('@components/Items/MonthlyOverviewCard', () => {
   const {Text} = jest.requireActual<MockElements>('react-native');
   return {
@@ -189,7 +212,13 @@ jest.mock('@components/SessionsCalendar', () => {
 });
 jest.mock(
   '@components/SessionsCalendar/SessionsCalendarCompactSkeleton',
-  () => ({__esModule: true, default: () => null}),
+  () => {
+    const {Text} = jest.requireActual<MockElements>('react-native');
+    return {
+      __esModule: true,
+      default: () => <Text testID="skeleton">...</Text>,
+    };
+  },
 );
 jest.mock('@components/FlexibleLoadingIndicator', () => {
   const {Text} = jest.requireActual<MockElements>('react-native');
@@ -214,6 +243,15 @@ const mockedRead = jest.mocked(API.makeRequestWithSideEffects);
 
 /** Whether the server has the two of them as friends. */
 let areFriends = false;
+
+/** What a read gets when the server gives no answer, if it gives none. */
+let noAnswer: {value: unknown} | undefined;
+
+/** Whether she shares her drinking with her friends. */
+let isSharing = true;
+
+/** What the server waits for before it gives the preferences. */
+let preferencesAreReady: Promise<void> = Promise.resolve();
 
 /** What the server waits for before it gives the sessions. */
 let sessionsAreReady: Promise<void> = Promise.resolve();
@@ -284,7 +322,11 @@ beforeAll(() => {
 beforeEach(async () => {
   jest.clearAllMocks();
   mockIsOffline = false;
+  mockTranslated.length = 0;
   areFriends = false;
+  isSharing = true;
+  noAnswer = undefined;
+  preferencesAreReady = Promise.resolve();
   sessionsAreReady = Promise.resolve();
   await Onyx.clear();
   mockedWrite.mockImplementation(((
@@ -296,23 +338,35 @@ beforeEach(async () => {
     command: string,
     {userID}: {userID: string},
   ) => {
-    if (userID !== ANN) {
-      return;
+    // Offline a read is dropped.
+    if (mockIsOffline) {
+      return undefined;
     }
+    if (userID !== ANN) {
+      return {jsonCode: 200};
+    }
+    const canSee = areFriends && isSharing;
     if (command === READ_COMMANDS.OPEN_FRIEND_PREFERENCES) {
+      await preferencesAreReady;
+      if (noAnswer) {
+        return noAnswer.value;
+      }
       await mergeUsers({
-        [ANN]: {preferences: areFriends ? {first_day_of_week: 'Monday'} : null},
+        [ANN]: {preferences: canSee ? {first_day_of_week: 'Monday'} : null},
       });
     }
     if (command === READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS) {
       await sessionsAreReady;
       await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
-        [ANN]: areFriends ? {s1: {id: 's1', start_time: Date.now()}} : null,
+        [ANN]: canSee ? {s1: {id: 's1', start_time: Date.now()}} : null,
       });
     }
-    if (command === READ_COMMANDS.OPEN_FRIEND_LIST && areFriends) {
-      await mergeUsers({[ANN]: {friends: {[ME]: true, bob: true}}});
+    if (command === READ_COMMANDS.OPEN_FRIEND_LIST) {
+      await mergeUsers({
+        [ANN]: {friends: areFriends ? {[ME]: true, bob: true} : null},
+      });
     }
+    return {jsonCode: 200};
   }) as Read);
 });
 
@@ -347,6 +401,89 @@ describe('a request that waits for an answer', () => {
     expect(screen.getByTestId('calendar').props.children).toBe('s1');
     expect(menu()).toContain('Unfriend');
     expect(Navigation.goBack).not.toHaveBeenCalled();
+  });
+
+  /** Accepts, and the server agrees. */
+  async function becomeFriends() {
+    press(ACCEPT);
+    await settle();
+    mockTranslated.length = 0;
+    areFriends = true;
+    await answerWrite('successData');
+  }
+
+  it('is loading, and never private, until the new friend is read', async () => {
+    await open(asked);
+    let givePreferences = () => {};
+    preferencesAreReady = new Promise(resolve => {
+      givePreferences = resolve;
+    });
+    await becomeFriends();
+    expect(title()).toBe('Friend Overview');
+    expect(screen.getByTestId('skeleton')).toBeTruthy();
+    expect(screen.queryByText(NOT_LOADED)).toBeNull();
+
+    givePreferences();
+    await settle();
+    expect(screen.queryByTestId('skeleton')).toBeNull();
+    expect(screen.getByTestId('calendar').props.children).toBe('s1');
+    expect(mockTranslated).not.toContain('profileScreen.privateTitle');
+  });
+
+  it.each([
+    {name: 'fails', value: undefined},
+    {name: 'comes back empty', value: {}},
+  ])(
+    "couldn't be loaded when the read of the new friend $name",
+    async ({value}) => {
+      await open(asked);
+      noAnswer = {value};
+      await becomeFriends();
+      expect(screen.getByText(NOT_LOADED)).toBeTruthy();
+      expect(screen.queryByTestId('skeleton')).toBeNull();
+
+      noAnswer = undefined;
+      act(() => mockOnReconnect.forEach(onReconnect => onReconnect()));
+      await settle();
+      expect(screen.queryByText(NOT_LOADED)).toBeNull();
+      expect(screen.getByTestId('calendar').props.children).toBe('s1');
+      expect(mockTranslated).not.toContain('profileScreen.privateTitle');
+    },
+  );
+
+  it('is private when the new friend shares nothing', async () => {
+    isSharing = false;
+    await open(asked);
+    await becomeFriends();
+    expect(title()).toBe('Friend Overview');
+    expect(screen.getByText(PRIVATE)).toBeTruthy();
+  });
+
+  it("reads the new friend's friends again", async () => {
+    await open(asked);
+    expect(screen.queryByText('Friends:')).toBeNull();
+    await becomeFriends();
+    expect(screen.getByText('Friends:')).toBeTruthy();
+    expect(screen.getByText('2')).toBeTruthy();
+  });
+
+  it('says nothing about friends that were never read', async () => {
+    mockIsOffline = true;
+    await open(asked);
+    expect(screen.getByText('Wants to be friends')).toBeTruthy();
+    expect(screen.queryByText('Friends:')).toBeNull();
+    expect(screen.queryByText('0')).toBeNull();
+  });
+
+  it('tells that your data is hidden only where it can be shown', async () => {
+    await Onyx.set(ONYXKEYS.DATA_VISIBILITY, {hidden_from: {[ANN]: true}});
+    await open(asked);
+    expect(screen.queryByText(HIDDEN_NOTE)).toBeNull();
+    expect(menu()).not.toContain('Show my data to this friend');
+
+    await becomeFriends();
+    expect(screen.getByText(HIDDEN_NOTE)).toBeTruthy();
+    expect(menu()).toContain('Show my data to this friend');
   });
 
   it("counts nothing until the new friend's sessions are here", async () => {
@@ -399,7 +536,7 @@ describe('a request that waits for an answer', () => {
   it('can be answered offline', async () => {
     mockIsOffline = true;
     await open(asked);
-    expect(screen.queryByText("Couldn't load this profile")).toBeNull();
+    expect(screen.queryByText(NOT_LOADED)).toBeNull();
     press(DECLINE);
     await settle();
     expect(mockedWrite).toHaveBeenCalledTimes(1);

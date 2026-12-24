@@ -65,7 +65,11 @@ function ProfileScreen({route}: ProfileScreenProps) {
   const StyleUtils = useStyleUtils();
   const {isOffline} = useNetwork();
   const {userData, isLoading: isProfileFetchLoading} = useFriendProfile(userID);
-  const {preferences, isLoading: isPrefsLoading} = useFriendPreferences(userID);
+  const {
+    preferences,
+    isLoading: isPrefsLoading,
+    readStatus: prefsReadStatus,
+  } = useFriendPreferences(userID);
   // Own sessions come off the app/open snapshot in Onyx, which is windowed
   // (see `SessionWindow`); the same month-window fetch that serves a friend's
   // profile widens them on demand, skipping windows the snapshot covered.
@@ -206,27 +210,42 @@ function ProfileScreen({route}: ProfileScreenProps) {
   // through to the "couldn't load / reconnect" state below. Somebody whose
   // request waits isn't a friend yet, so nothing is missing offline either, and
   // the request can be answered there.
-  const isPrivateProfile =
+  const hasNoPreferences =
     !isSelf &&
     !isViewingBlockedUser &&
     (!isOffline || isRequestWaiting) &&
     !!profileData &&
     !!userData &&
     !preferences;
+  // A friend is only private when the server says so. Somebody whose request has
+  // just been accepted is read again as a friend: until that lands their
+  // sessions are loading, and if it fails the profile couldn't be loaded.
+  const isPrivateProfile =
+    hasNoPreferences && (!isFriend || prefsReadStatus === 'answered');
+  const isReadingAsFriend =
+    hasNoPreferences && isFriend && prefsReadStatus === 'reading';
+
+  // A list with nobody on it and one that was never read look the same here. So
+  // for anybody but the signed-in user there's no count until it's above zero.
+  const hasFriendCount = isSelf || friendCount > 0;
 
   const friendCountLabel = useMemo((): string => {
-    return `${translate('profileScreen.commonFriendsLabel', {
-      hasCommonFriends: user?.uid !== userID && commonFriendCount > 0,
-    })}`;
-  }, [translate, user?.uid, userID, commonFriendCount]);
+    return hasFriendCount
+      ? translate('profileScreen.commonFriendsLabel', {
+          hasCommonFriends: user?.uid !== userID && commonFriendCount > 0,
+        })
+      : '';
+  }, [translate, user?.uid, userID, commonFriendCount, hasFriendCount]);
 
   const friendCountText = useMemo((): string => {
-    return `${
-      user?.uid !== userID && commonFriendCount > 0
-        ? commonFriendCount
-        : friendCount
-    }`;
-  }, [user?.uid, userID, commonFriendCount, friendCount]);
+    return hasFriendCount
+      ? `${
+          user?.uid !== userID && commonFriendCount > 0
+            ? commonFriendCount
+            : friendCount
+        }`
+      : '';
+  }, [user?.uid, userID, commonFriendCount, friendCount, hasFriendCount]);
 
   const onSeeAllFriendsButtonPress = () => {
     const screenRoute =
@@ -281,12 +300,14 @@ function ProfileScreen({route}: ProfileScreenProps) {
     );
   }
   // Full-screen "couldn't load" only when the profile is genuinely unreachable:
-  // no profile (deleted, or they blocked us), we blocked them, or we're offline
-  // without cached preferences to render. A friend who merely hid their data
-  // (`isPrivateProfile`) is reachable and online, so it's excluded here and
-  // renders below with a private notice instead of a surfaced error.
+  // no profile (deleted, or they blocked us), we blocked them, we're offline
+  // without cached preferences to render, or a friend's preferences couldn't be
+  // read. A friend who merely hid their data (`isPrivateProfile`) is reachable
+  // and online, so it's excluded here and renders below with a private notice
+  // instead of a surfaced error.
   if (
     !isPrivateProfile &&
+    !isReadingAsFriend &&
     (!profileData || !preferences || !userData || isViewingBlockedUser)
   ) {
     return (
@@ -316,7 +337,7 @@ function ProfileScreen({route}: ProfileScreenProps) {
           {/* A report sent together with a block can be refused after it. */}
           {isViewingBlockedUser ? (
             <View style={styles.alignSelfStretch}>
-              <FriendPrivacyStatus friendId={userID} />
+              <FriendPrivacyStatus friendId={userID} isFriend={isFriend} />
             </View>
           ) : null}
         </View>
@@ -369,7 +390,13 @@ function ProfileScreen({route}: ProfileScreenProps) {
           {!!isRequestWaiting && (
             <FriendRequestAnswer userID={userID} onAnswer={answerIfSteady} />
           )}
-          {preferences ? (
+          {!!isReadingAsFriend && (
+            <>
+              <MonthlyOverviewCardSkeleton />
+              <SessionsCalendarCompactSkeleton />
+            </>
+          )}
+          {!!preferences && (
             <>
               {didScreenTransitionEnd ? (
                 <MonthlyOverviewCard
@@ -395,7 +422,8 @@ function ProfileScreen({route}: ProfileScreenProps) {
                 <SessionsCalendarCompactSkeleton />
               )}
             </>
-          ) : (
+          )}
+          {!!isPrivateProfile && (
             <View
               style={[
                 styles.alignItemsCenter,
@@ -428,7 +456,9 @@ function ProfileScreen({route}: ProfileScreenProps) {
             </View>
           )}
         </View>
-        {!isSelf && <FriendPrivacyStatus friendId={userID} />}
+        {!isSelf && (
+          <FriendPrivacyStatus friendId={userID} isFriend={isFriend} />
+        )}
         <View style={[styles.flexRow, styles.justifyContentEnd]}>
           {user?.uid !== userID && (
             <Button

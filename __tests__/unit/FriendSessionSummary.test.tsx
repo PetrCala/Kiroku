@@ -348,6 +348,7 @@ beforeEach(async () => {
   mockedPreferences.mockReturnValue({
     preferences: OWNER_PREFERENCES,
     isLoading: false,
+    readStatus: 'answered',
   });
   mockedProfile.mockReturnValue({
     userData: {profile: {display_name: 'Marek', photo_url: ''}},
@@ -616,6 +617,7 @@ describe('when neither source has it', () => {
     mockedPreferences.mockReturnValue({
       preferences: undefined,
       isLoading: false,
+      readStatus: 'answered',
     });
 
     await renderPage();

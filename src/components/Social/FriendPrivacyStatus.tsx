@@ -18,16 +18,22 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {PrivacyMetadata} from '@src/types/onyx';
 
 type FriendPrivacyStatusProps = {
-  /** The friend whose profile this is shown on */
+  /** The person whose profile this is shown on */
   friendId: string;
+
+  /**
+   * Whether they are a friend now. Only then does it say that the data is
+   * hidden from them, as only then the Manage menu can show it to them again.
+   */
+  isFriend: boolean;
 };
 
 /**
- * What the signed-in user has done about this friend that the profile would not
+ * What the signed-in user has done about this person that the profile would not
  * otherwise show: their drinking data is hidden from them (or about to be, or
  * about to be shown again), or a change or a report the server refused.
  */
-function FriendPrivacyStatus({friendId}: FriendPrivacyStatusProps) {
+function FriendPrivacyStatus({friendId, isFriend}: FriendPrivacyStatusProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
   const {translate} = useLocalize();
@@ -69,7 +75,7 @@ function FriendPrivacyStatus({friendId}: FriendPrivacyStatusProps) {
         pendingAction={hideState?.pendingAction}
         errors={hideState?.errors}
         onClose={() => Privacy.clearFriendHiddenError(friendId)}>
-        {message ? (
+        {isFriend && message ? (
           <View style={[styles.flexRow, styles.alignItemsCenter, styles.mt2]}>
             <Icon
               src={KirokuIcons.EyeDisabled}

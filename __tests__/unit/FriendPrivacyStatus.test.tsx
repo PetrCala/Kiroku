@@ -67,12 +67,16 @@ jest.mock('@hooks/useStyleUtils', () => ({
   default: () => ({getIconFillColor: () => ''}),
 }));
 
-function renderStatus(hidden: boolean, pendingAction?: string) {
+function renderStatus(
+  hidden: boolean,
+  pendingAction?: string,
+  isFriend = true,
+) {
   mockHidden.current = hidden;
   mockMetadata.current = pendingAction
     ? {hiddenFrom: {[FRIEND]: {pendingAction}}}
     : undefined;
-  return render(<FriendPrivacyStatus friendId={FRIEND} />);
+  return render(<FriendPrivacyStatus friendId={FRIEND} isFriend={isFriend} />);
 }
 
 const HIDDEN = 'profileScreen.hiddenFromFriend';
@@ -89,6 +93,11 @@ it('says nothing while the server has not answered', () => {
 it('says the friend cannot see it once accepted', () => {
   renderStatus(true);
   expect(screen.getByText(HIDDEN)).toBeTruthy();
+});
+
+it('says nothing about somebody who is no longer a friend', () => {
+  renderStatus(true, undefined, false);
+  expect(screen.queryByText(HIDDEN)).toBeNull();
 });
 
 it('says the change waits for a connection while offline', () => {

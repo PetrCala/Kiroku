@@ -27,7 +27,7 @@ type UseFriendProfileReturn = {
  * no-op.
  *
  * Reads again, without a loader, when the person becomes a friend or stops being
- * one: only a friend gets the whole friends list.
+ * one: a friend may see more than somebody who isn't one.
  */
 function useFriendProfile(userID: UserID): UseFriendProfileReturn {
   const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);

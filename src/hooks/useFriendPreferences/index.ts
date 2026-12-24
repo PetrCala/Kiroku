@@ -7,6 +7,13 @@ import {useOnyx} from 'react-native-onyx';
 import useIsFriend from '@hooks/useIsFriend';
 import useNetwork from '@hooks/useNetwork';
 
+/**
+ * How the latest read went, for the person as they are now: somebody who has
+ * just become a friend is `reading` again. `failed` is a read without an answer:
+ * it was refused, broke off, or was discarded offline.
+ */
+type FriendPreferencesReadStatus = 'reading' | 'answered' | 'failed';
+
 type UseFriendPreferencesReturn = {
   /** The friend's rendering preferences, or `undefined` until loaded / when the
    *  server denies access (a denied/hidden read evicts the key — Kiroku #786). */
@@ -14,6 +21,9 @@ type UseFriendPreferencesReturn = {
   /** True until this user's read settles. `false` for an empty `userID` (the
    *  self branch of screens that show both). */
   isLoading: boolean;
+  /** Tells preferences the server keeps back (`answered`, and there are none)
+   *  from those that aren't here yet or couldn't be read. */
+  readStatus: FriendPreferencesReadStatus;
 };
 
 /**
@@ -25,8 +35,8 @@ type UseFriendPreferencesReturn = {
  * denied/hidden read evicts that key so `preferences` becomes `undefined` the
  * moment access is lost. An empty `userID` is a no-op.
  *
- * Reads again, without a loader, when the person becomes a friend or stops being
- * one.
+ * Reads again when the person becomes a friend or stops being one. `isLoading`
+ * stays `false` for that, `readStatus` tells.
  */
 function useFriendPreferences(userID: UserID): UseFriendPreferencesReturn {
   const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);
@@ -34,43 +44,50 @@ function useFriendPreferences(userID: UserID): UseFriendPreferencesReturn {
 
   const isFriend = useIsFriend(userID);
 
-  // Track the last userID whose read has settled; `isLoading` is DERIVED from it
-  // rather than set synchronously in the effect (which cascades renders). The
-  // only setState happens in the async `.finally` callback below.
-  const [loadedUserID, setLoadedUserID] = useState<UserID | null>(null);
+  // Track the last read that has settled; `isLoading` and `readStatus` are
+  // DERIVED from it rather than set synchronously in the effect (which cascades
+  // renders). It is only set in the async callback below.
+  const [settledRead, setSettledRead] = useState<{
+    userID: UserID;
+    isFriend: boolean;
+    isAnswered: boolean;
+  } | null>(null);
+  const [reconnects, setReconnects] = useState(0);
 
   useEffect(() => {
     if (!userID) {
       return;
     }
     let isActive = true;
-    Preferences.openFriendPreferences(userID).finally(() => {
+    const settle = (isAnswered: boolean) => {
       if (isActive) {
-        setLoadedUserID(userID);
+        setSettledRead({userID, isFriend, isAnswered});
       }
-    });
+    };
+    // A read that fails resolves too, only without the server's answer.
+    Preferences.openFriendPreferences(userID).then(
+      response => settle(response?.jsonCode === 200),
+      () => settle(false),
+    );
     return () => {
       isActive = false;
     };
-  }, [userID, isFriend]);
+  }, [userID, isFriend, reconnects]);
 
   // Re-issue the read when connectivity resumes. `openFriendPreferences` goes
   // through `makeRequestWithSideEffects`, which DISCARDS a read while offline
-  // instead of queueing it (unlike `API.write`), and the effect above is keyed
-  // on `userID` so it never re-runs on reconnect — without this the profile
+  // instead of queueing it (unlike `API.write`), so without this the profile
   // calendar's units/colors stay missing after going back online.
-  useNetwork({
-    onReconnect: () => {
-      if (!userID) {
-        return;
-      }
-      Preferences.openFriendPreferences(userID);
-    },
-  });
+  useNetwork({onReconnect: () => setReconnects(count => count + 1)});
 
-  const isLoading = !!userID && loadedUserID !== userID;
+  const isLoading = !!userID && settledRead?.userID !== userID;
 
-  return {preferences, isLoading};
+  let readStatus: FriendPreferencesReadStatus = 'reading';
+  if (settledRead?.userID === userID && settledRead.isFriend === isFriend) {
+    readStatus = settledRead.isAnswered ? 'answered' : 'failed';
+  }
+
+  return {preferences, isLoading, readStatus};
 }
 
 export default useFriendPreferences;
