@@ -112,7 +112,7 @@ function GroupHandOverView({
           </Text>
           {isLeaving ? (
             <Text style={styles.mutedTextLabel}>
-              {translate('groups.settings.leavePrompt')}
+              {translate('groups.handOver.leavePrompt')}
             </Text>
           ) : null}
         </View>

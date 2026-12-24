@@ -1732,11 +1732,16 @@ export default {
       onlyYou:
         'Nobody else here compares yet. Friends who do will show up below you.',
       drinks: `What the ${GROUP_NOUN.one} drinks`,
+      // How many people drink mostly that. A bare number would read as drinks.
       drink: {
-        beer: ({count}: EntryCountParams) => `Beer ${count}`,
-        wine: ({count}: EntryCountParams) => `Wine ${count}`,
-        cocktail: ({count}: EntryCountParams) => `Cocktails ${count}`,
-        shot: ({count}: EntryCountParams) => `Shots ${count}`,
+        beer: ({count}: EntryCountParams) =>
+          `Beer: ${count} ${Str.pluralize('person', 'people', count)}`,
+        wine: ({count}: EntryCountParams) =>
+          `Wine: ${count} ${Str.pluralize('person', 'people', count)}`,
+        cocktail: ({count}: EntryCountParams) =>
+          `Cocktails: ${count} ${Str.pluralize('person', 'people', count)}`,
+        shot: ({count}: EntryCountParams) =>
+          `Shots: ${count} ${Str.pluralize('person', 'people', count)}`,
       },
       drinkA11y: {
         beer: ({count}: EntryCountParams) =>
@@ -1900,6 +1905,9 @@ export default {
       title: 'Who takes over?',
       explain: "They become the owner, and you'll be an admin.",
       explainLeaving: 'They become the owner once you leave.',
+      // They get a notification, so "Nobody is told" would be wrong here.
+      leavePrompt:
+        "Only the new owner is told. You'll need an invite or the link to come back.",
       submit: 'Hand over',
       submitAndLeave: 'Hand over and leave',
       nobody: `There's nobody else in the ${GROUP_NOUN.one} yet.`,

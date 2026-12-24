@@ -23,6 +23,16 @@ describe('people who are not friends', () => {
   );
 });
 
+describe('what the group drinks', () => {
+  it.each([
+    [1, 'Pivo: 1 člověk'],
+    [2, 'Pivo: 2 lidé'],
+    [5, 'Pivo: 5 lidí'],
+  ])('says that %i counts people', (count, text) => {
+    expect(groups.month.drink.beer({count})).toBe(text);
+  });
+});
+
 describe('friends in a group to join', () => {
   it.each([
     [['Kuba Dvořák'], 0, 'Z vašich přátel je tu Kuba Dvořák.'],

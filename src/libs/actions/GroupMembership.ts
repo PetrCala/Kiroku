@@ -166,8 +166,9 @@ async function withdrawGroupInvite(
 }
 
 /**
- * Leave the group. Nobody is told. An owner names who takes over; without a
- * name the server picks. The last one out ends the group.
+ * Leave the group. Nobody is told, except whoever takes over from an owner. An
+ * owner names who that is; without a name the server picks. The last one out
+ * ends the group.
  */
 async function leaveGroup(
   groupID: GroupID,
