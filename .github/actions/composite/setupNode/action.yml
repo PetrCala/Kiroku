@@ -29,7 +29,7 @@ runs:
       with:
         path: node_modules
         # Also in ../lookUpNativeCaches. `v2`: without the unused Skia libraries (below).
-        key: ${{ runner.os }}-node-modules-v2-${{ hashFiles('normalized-package-lock.json', 'patches/**') }}
+        key: ${{ runner.os }}-node-modules-v2-${{ hashFiles('normalized-package-lock.json', 'patches/**', '.nvmrc') }}
 
     - name: Install root project node packages
       if: steps.node-modules-cache.outputs.cache-hit != 'true'

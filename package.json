@@ -186,7 +186,7 @@
     "@testing-library/react-native": "13.2.0",
     "@types/jest": "^29.5.14",
     "@types/lodash": "^4.14.199",
-    "@types/node": "20.17.12",
+    "@types/node": "22.20.8",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@types/react-test-renderer": "^19.1.0",
@@ -278,7 +278,7 @@
     ]
   },
   "engines": {
-    "node": "20.19.4",
-    "npm": "10.8.2"
+    "node": "22.24.0",
+    "npm": "10.9.9"
   }
 }

@@ -14,7 +14,7 @@ type ExecOptions = Omit<ExecWithCallbackOptions, 'encoding'> & {
 };
 function exec(command: string, options?: ExecOptions) {
   const optionsWithEncoding = {
-    encoding: 'utf8',
+    encoding: 'utf8' as const,
     cwd: process.cwd(),
     ...options,
   };
@@ -399,7 +399,7 @@ class Git {
     //
     // `--depth=1` is a CI-only optimization: CI runs on a throwaway shallow
     // clone and the `if (IS_CI)` block below reads the remote ref directly
-    // (no merge-base). Locally we must NOT shallow-fetch — `--depth=1`
+    // (no merge-base). Locally we must NOT shallow-fetch: `--depth=1`
     // re-truncates the developer's full clone, which both breaks the
     // merge-base computation further down AND leaves `origin/<base>` grafted,
     // surfacing later as a phantom "diverged" `git status`.
