@@ -249,6 +249,24 @@ it('does not log a turn-off on its way through the queue', async () => {
   expectNoSecrets(getLogged());
 });
 
+it('does not log a turn-off that stays queued after the server refused the login', async () => {
+  mockXhr.mockRejectedValue(
+    new HttpsError({
+      message: 'refused',
+      status: String(CONST.JSON_CODE.NOT_AUTHENTICATED),
+    }),
+  );
+  API.write(WRITE_COMMANDS.UPDATE_NEARBY_SETTINGS, {
+    deviceId: 'phone',
+    friends: {[FRIEND]: false},
+  });
+  await settle();
+  // The queue says that it stalled, and on which command, but not for whom.
+  expect(getLogged()).toContain('Request keeps failing');
+  expect(getLogged()).toContain(WRITE_COMMANDS.UPDATE_NEARBY_SETTINGS);
+  expectNoSecrets(getLogged());
+});
+
 it('keeps other commands in the log', () => {
   expect(isPrivateCommand('AuthenticatePusher')).toBe(true);
   expect(isPrivateCommand(WRITE_COMMANDS.OPEN_APP)).toBe(false);
