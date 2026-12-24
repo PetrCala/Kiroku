@@ -33,9 +33,31 @@ it('speaks Czech without guessing who it speaks to', () => {
   );
 });
 
+it.each([
+  [
+    'en',
+    en.nearbyFriends.settings.switchDescription,
+    [/sends Kiroku a square/, /800/, /never your exact/, /deleted when/],
+    /on this device only/i,
+  ],
+  [
+    'cs',
+    cs.nearbyFriends.settings.switchDescription,
+    [/odesílá do Kiroku čtverec/, /800/, /nikdy přesné/, /se smaže/],
+    /jen na tomto zařízení/i,
+  ],
+])(
+  'says beside the switch what leaves the phone and for how long, in %s',
+  (_locale, text, parts, staysHere) => {
+    parts.forEach(part => expect(text).toMatch(part));
+    // Reads as if the location never left the phone.
+    expect(text).not.toMatch(staysHere);
+  },
+);
+
 it('says who keeps quiet about a pick', () => {
   expect(cs.nearbyFriends.settings.friendsDescription).toMatch(
-    /Neřekneme jim to\.$/,
+    /Neřekneme jí to\.$/,
   );
 });
 

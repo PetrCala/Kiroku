@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
+import {setLocationProblem} from '@libs/Nearby/locationProblem';
 import requestPermission from '@libs/Permissions/requestPermission';
 import NearbyFriendsScreen from '@screens/Settings/Privacy/NearbyFriendsScreen';
 import * as Nearby from '@userActions/Nearby';
@@ -99,6 +100,7 @@ const press = (element: ReturnType<typeof mainSwitch>) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  act(() => setLocationProblem(undefined));
   mockStanding = {
     isAvailable: true,
     isReady: true,
@@ -206,9 +208,30 @@ describe('the switch', () => {
     expect(
       screen.getByText('nearbyFriends.settings.onOtherDevice'),
     ).toBeTruthy();
+    // Turning it on here says yes to the same thing.
+    expect(
+      screen.getByText('nearbyFriends.settings.switchDescription'),
+    ).toBeTruthy();
     await press(mainSwitch());
     expect(mockTurnOn).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['there is no position', 'none', 'noPosition', false],
+    ['the position is too vague', 'rough', 'preciseOff', true],
+  ] as const)(
+    'says so while it is on and %s',
+    (_name, problem, line, hasButton) => {
+      mockStanding.isOn = true;
+      render(<NearbyFriendsScreen />);
+      expect(screen.queryByTestId('nearby-settings-location')).toBeNull();
+      act(() => setLocationProblem(problem));
+      expect(screen.getByText(`nearbyFriends.settings.${line}`)).toBeTruthy();
+      expect(!!screen.queryByText('nearbyFriends.settings.openSettings')).toBe(
+        hasButton,
+      );
+    },
+  );
 
   it('says so while it is on and the permission is gone', () => {
     mockStanding.isOn = true;

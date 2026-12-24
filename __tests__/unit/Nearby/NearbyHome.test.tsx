@@ -16,7 +16,7 @@ import useLocationAccess from '@hooks/useLocationAccess';
 import useMissingProfiles from '@hooks/useMissingProfiles';
 import useWaitingNearbyFriends from '@hooks/useWaitingNotifications/useWaitingNearbyFriends';
 import {hideNotices} from '@libs/Nearby/notifications';
-import {setIsLocationRough} from '@libs/Nearby/roughLocation';
+import {setLocationProblem} from '@libs/Nearby/locationProblem';
 import Navigation from '@libs/Navigation/Navigation';
 import * as Nearby from '@userActions/Nearby';
 import type {NearbyMatch} from '@src/types/onyx';
@@ -118,7 +118,7 @@ beforeEach(() => {
   mockRoute = '/profile/kuba';
   act(() => {
     hideNotices();
-    setIsLocationRough(false);
+    setLocationProblem(undefined);
   });
 });
 
@@ -176,7 +176,7 @@ describe('the card', () => {
     mockWaiting = [
       waiting('tomas', 'Tomáš Novotný', {asked_by_friend: true}),
       waiting('eva', undefined, {asked_by_friend: true}),
-      // Over, so the second line doesn't say what they wanted.
+      // Over, so nobody wants to join any more.
       waiting('jan', 'Jan', {asked_by_friend: true, ended: true}),
     ];
     render(<NearbyCard />);
@@ -184,8 +184,13 @@ describe('the card', () => {
     expect(screen.getByText('Tomáš Novotný')).toBeTruthy();
     expect(screen.getByText('nearbyFriends.match.someone')).toBeTruthy();
     expect(
-      screen.getByText('nearbyFriends.match.askedTitle:{"displayName":"Jan"}'),
+      screen.getByText('nearbyFriends.match.title:{"displayName":"Jan"}'),
     ).toBeTruthy();
+    expect(
+      screen.queryByText(
+        'nearbyFriends.match.askedTitle:{"displayName":"Jan"}',
+      ),
+    ).toBeNull();
     // A screen reader still gets it as a sentence, once.
     expect(
       screen.getByLabelText(
@@ -298,7 +303,8 @@ describe('the line', () => {
         mockAccess = undefined;
       },
     ],
-    ['the position is too vague', () => setIsLocationRough(true)],
+    ['the position is too vague', () => setLocationProblem('rough')],
+    ['there is no position', () => setLocationProblem('none')],
   ])('is not there while %s, because nothing is sent', (_name, arrange) => {
     act(arrange);
     render(<NearbyHomeLine />);
@@ -427,6 +433,7 @@ describe('the rows behind the bell', () => {
       waiting('kuba', 'Kuba'),
       waiting('eva', 'Eva', {asked_by_friend: true}),
       waiting('jan', undefined, {ended: true}),
+      waiting('tom', undefined, {ended: true, asked_by_friend: true}),
     ];
     const {result} = renderHook(() => useWaitingNearbyFriends());
     expect(result.current).toMatchObject([
@@ -445,6 +452,10 @@ describe('the rows behind the bell', () => {
       },
       {
         actorID: 'jan',
+        text: 'nearbyFriends.match.listText. nearbyFriends.match.ended',
+      },
+      {
+        actorID: 'tom',
         text: 'nearbyFriends.match.listText. nearbyFriends.match.ended',
       },
     ]);

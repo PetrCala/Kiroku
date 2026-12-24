@@ -1587,13 +1587,18 @@ export default {
     settings: {
       intro:
         'When you and a friend both have a session running in the same part of town, Kiroku tells you both. Then either of you can start a shared session.',
-      switchDescription: 'Uses your location, on this device only.',
+      // Read before the switch is flipped, so it says what is sent, to whom and
+      // for how long.
+      switchDescription:
+        "Your phone sends Kiroku a square of the map about 800\u00A0m wide, never your exact spot. It's deleted when your session ends. Works on one device at a time.",
       onOtherDevice:
-        "It's on on another device. Turning it on here moves it to this one.",
+        'Another device has it on. Turning it on here moves it to this one.',
       permissionOff:
         "Kiroku can't use your location, so nobody can match with you.",
       preciseOff:
         'Kiroku only gets your approximate location, so nobody can match with you. Turn on precise location in the settings.',
+      noPosition:
+        "Kiroku can't find your location right now, so nobody can match with you. It keeps trying while your session runs.",
       openSettings: 'Open settings',
       allowInBrowser:
         "Kiroku can't use your location. Allow it for this site in your browser, then try again.",
@@ -1614,8 +1619,9 @@ export default {
         'It works only while your session is running and Kiroku is open.',
       howItWorksBoth: 'You and your friend both have to pick each other.',
       howItWorksSquare:
-        'Your phone sends a square of the map about 800\u00A0m wide, never your exact spot.',
-      howItWorksDeleted: 'The square is deleted when your session ends.',
+        "The square goes to Kiroku's server. It can match with your friends' squares for 30 minutes.",
+      howItWorksDeleted:
+        "It's deleted when your session ends, or after 3 hours without a new one.",
       howItWorksSilent:
         "Friends never see where you are, and they aren't told when you turn this off.",
       saveFailed: "Couldn't save the change. Try again.",

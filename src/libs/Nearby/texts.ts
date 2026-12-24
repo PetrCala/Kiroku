@@ -4,13 +4,17 @@ import type {NearbyMatch} from '@src/types/onyx';
 
 type Translate = LocaleContextProps['translate'];
 
-/** "Kuba might be nearby", or "Tomas would like to join" after they asked. */
+/**
+ * "Kuba might be nearby", or "Tomas would like to join" after they asked. Once
+ * their session is over there is nobody left to let in, so it no longer says
+ * that they'd like to.
+ */
 function getNearbyTitle(
-  match: Pick<NearbyMatch, 'asked_by_friend'>,
+  match: Pick<NearbyMatch, 'asked_by_friend' | 'ended'>,
   displayName: string | undefined,
   translate: Translate,
 ): string {
-  if (match.asked_by_friend) {
+  if (match.asked_by_friend && !match.ended) {
     return displayName
       ? translate('nearbyFriends.match.askedTitle', {displayName})
       : translate('nearbyFriends.match.askedTitleGeneric');
@@ -109,14 +113,14 @@ function getNearbyListText(
   match: Pick<NearbyMatch, 'asked_by_friend' | 'ended'>,
   translate: Translate,
 ): string {
-  const text = translate(
+  if (match.ended) {
+    return `${translate('nearbyFriends.match.listText')}. ${translate('nearbyFriends.match.ended')}`;
+  }
+  return translate(
     match.asked_by_friend
       ? 'nearbyFriends.match.listTextAsked'
       : 'nearbyFriends.match.listText',
   );
-  return match.ended
-    ? `${text}. ${translate('nearbyFriends.match.ended')}`
-    : text;
 }
 
 export {

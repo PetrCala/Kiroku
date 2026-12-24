@@ -16,7 +16,7 @@ import type * as DeviceHash from '@libs/Nearby/deviceHash';
 import getNearbyCell from '@libs/Nearby/getNearbyCell';
 import isNearbyFriendsEnabled from '@libs/Nearby/isNearbyFriendsEnabled';
 import * as MatchesStore from '@libs/Nearby/matchesStore';
-import {getIsLocationRough} from '@libs/Nearby/roughLocation';
+import {getLocationProblem} from '@libs/Nearby/locationProblem';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import {
   noteLocationError,
@@ -314,7 +314,46 @@ describe('sending squares', () => {
     stop = Nearby.startSendingPings('session-1');
     await advance(0);
     expect(mockedRequest).not.toHaveBeenCalled();
-    expect(getIsLocationRough()).toBe(true);
+    expect(getLocationProblem()).toBe('rough');
+  });
+
+  it('remembers that there is no position, until there is one again', async () => {
+    mockedCell.mockResolvedValue({status: 'none'});
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    expect(mockedRequest).not.toHaveBeenCalled();
+    expect(getLocationProblem()).toBe('none');
+
+    mockedCell.mockResolvedValue({status: 'ok', cell: CELL});
+    await advance(5 * MINUTE);
+    expect(countOf(SEND_NEARBY_PING)).toBe(1);
+    expect(getLocationProblem()).toBeUndefined();
+  });
+
+  it('says nothing about a lost position while the last square can still match', async () => {
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    mockedCell.mockResolvedValue({status: 'none'});
+    // Friends may still be told about the user, and Home has to say so.
+    for (let minutes = 5; minutes < 30; minutes += 5) {
+      // eslint-disable-next-line no-await-in-loop
+      await advance(5 * MINUTE);
+      expect(getLocationProblem()).toBeUndefined();
+    }
+    await advance(5 * MINUTE);
+    expect(countOf(SEND_NEARBY_PING)).toBe(1);
+    expect(getLocationProblem()).toBe('none');
+  });
+
+  it('does not count a square of the session before', async () => {
+    stop = Nearby.startSendingPings('session-1');
+    await advance(0);
+    stop();
+    mockedCell.mockResolvedValue({status: 'none'});
+    setSession('session-2');
+    stop = Nearby.startSendingPings('session-2');
+    await advance(0);
+    expect(getLocationProblem()).toBe('none');
   });
 
   it('sends nothing with only the approximate location', async () => {
