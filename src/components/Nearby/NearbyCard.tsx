@@ -6,6 +6,7 @@ import useLocalize from '@hooks/useLocalize';
 import useMissingProfiles from '@hooks/useMissingProfiles';
 import {useWaitingNearbyMatches} from '@hooks/useNearbyMatches';
 import useNetwork from '@hooks/useNetwork';
+import usePendingSessionInvites from '@hooks/usePendingSessionInvites';
 import {
   getNearbyAcceptText,
   getNearbyDeclineText,
@@ -30,6 +31,7 @@ function NearbyCard() {
   const {translate} = useLocalize();
   const {isOffline} = useNetwork();
   const waiting = useWaitingNearbyMatches();
+  const invites = usePendingSessionInvites();
   const [session] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
   const [failedFriendID, setFailedFriendID] = useState<UserID>();
 
@@ -81,6 +83,7 @@ function NearbyCard() {
   return (
     <HomeRequestCard
       requests={requests}
+      orderAbove={invites.map(({sessionId}) => sessionId).join()}
       countText={translate('nearbyFriends.match.count', {
         count: requests.length,
       })}

@@ -4,11 +4,10 @@ import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLocalize from '@hooks/useLocalize';
 import useMissingProfiles from '@hooks/useMissingProfiles';
 import useNetwork from '@hooks/useNetwork';
-import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
+import usePendingSessionInvites from '@hooks/usePendingSessionInvites';
 import Navigation from '@libs/Navigation/Navigation';
 import {
   getMissingInviterIDs,
-  getPendingSessionInvites,
   getSessionInviteName,
   getSessionInviter,
 } from '@libs/SessionInviteUtils';
@@ -31,16 +30,13 @@ import type {HomeRequest} from './HomeRequestCard';
  */
 function SessionInvitesCard() {
   const {translate} = useLocalize();
-  const isSharedSessionsEnabled = useSharedSessionsEnabled();
   const userData = useCurrentUserData();
   const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);
   const {isOffline} = useNetwork();
   const [failedDeclineID, setFailedDeclineID] =
     useState<DrinkingSessionId | null>(null);
 
-  const invites = isSharedSessionsEnabled
-    ? getPendingSessionInvites(userData?.session_invites)
-    : [];
+  const invites = usePendingSessionInvites();
   // Until an inviter's profile lands, their row is generic.
   useMissingProfiles(getMissingInviterIDs(invites, userDataList));
 
