@@ -747,7 +747,7 @@ describe('ending or saving a session', () => {
         entries: {
           '-Ne1': {ts: START, key: 'beer', count: 3},
           '-Ne2': {ts: START + 1000, key: 'wine', count: 1},
-        } as DrinkingSession['entries'],
+        } as unknown as DrinkingSession['entries'],
       }),
       SESSION_ID,
       ONYXKEYS.EDIT_SESSION_DATA,
@@ -800,7 +800,7 @@ describe('ending or saving a session', () => {
         entries: {
           '-Ne1': {ts: START, key: 'beer', count: 1},
           '-Ne2': {ts: START + 1000, key: 'wine', count: 1},
-        } as DrinkingSession['entries'],
+        } as unknown as DrinkingSession['entries'],
       }),
       SESSION_ID,
       ONYXKEYS.EDIT_SESSION_DATA,
