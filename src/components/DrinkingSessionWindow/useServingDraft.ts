@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {getNextServingStep} from '@libs/SessionCapture';
 import type {ServingDimension, StepDirection} from '@libs/SessionCapture';
-import {getEntryServing} from '@libs/SessionEntries';
+import {getEntryServing, isSameServing} from '@libs/SessionEntries';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
 import {
   getServingOnScreen,
@@ -55,6 +55,12 @@ function useServingDraft(
   const getEditor = ({context, input}: ServingDraft) => ({
     /** What Save takes: always a serving a drink can have */
     serving: getServingOnScreen(input, context),
+
+    /** Whether that is another serving than the drink had at the start */
+    isChanged: !isSameServing(
+      getServingOnScreen(input, context),
+      context.offered,
+    ),
 
     pad: input.pad,
 

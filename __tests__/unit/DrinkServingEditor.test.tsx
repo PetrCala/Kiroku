@@ -15,13 +15,19 @@ import {
 } from '@components/DrinkingSessionWindow/DrinkServingEditor';
 import DrinkSheet from '@components/DrinkingSessionWindow/DrinkSheet';
 import {getSessionEntries} from '@libs/SessionEntries';
+import {getOwnRoundEntries, getSessionListItems} from '@libs/SessionRounds';
 import variables from '@styles/variables';
 import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
-import type {DrinkingSession, DrinkingSessionList} from '@src/types/onyx';
+import type {
+  DrinkingSession,
+  DrinkingSessionList,
+  SharedSession,
+} from '@src/types/onyx';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 
 const UID = 'uid-A';
+const JANA = 'uid-jana';
 const START = Date.UTC(2023, 10, 14, 20, 0, 0);
 const MINUTE = 60_000;
 const DAY = 86_400_000;
@@ -204,24 +210,53 @@ function session(entries: Record<string, SessionEntry>): DrinkingSession {
   };
 }
 
+function sharedSession(entries: Record<string, SessionEntry>): SharedSession {
+  const status = CONST.SESSION.MEMBER_STATUS.ACTIVE;
+  return {
+    schema_version: CONST.SESSION.SCHEMA_VERSION,
+    start_time: START,
+    end_time: START,
+    timezone: 'Europe/Prague',
+    visibility: CONST.SESSION.VISIBILITY.FRIENDS,
+    ongoing: true,
+    admin_uid: UID,
+    members: {
+      [UID]: {role: CONST.SESSION.MEMBER_ROLE.ADMIN, status},
+      [JANA]: {role: CONST.SESSION.MEMBER_ROLE.MEMBER, status},
+    },
+    member_profiles: {
+      [UID]: {display_name: 'Me', photo_url: ''},
+      [JANA]: {display_name: 'Jana', photo_url: ''},
+    },
+    entries,
+  };
+}
+
 type SheetState = {
-  /** The user's own drinks in the sheet; more than one is a round's */
+  /** The drinks in the sheet: the user's own, or a round's */
   drinks: Record<string, SessionEntry>;
 
   isVisible: boolean;
+  isShared: boolean;
 };
 
 const onClose = jest.fn();
-let sheet: SheetState = {drinks: {}, isVisible: false};
+let sheet: SheetState = {drinks: {}, isVisible: false, isShared: false};
 
 function getSheet() {
   const current = session(sheet.drinks);
+  const entries = getSessionEntries(current);
+  const item = getSessionListItems(entries).at(0);
+  const round = item?.kind === 'round' ? item.round : undefined;
   return (
     <DrinkSheet
       isVisible={sheet.isVisible}
-      entries={getSessionEntries(current)}
+      entries={round ? getOwnRoundEntries(round, UID) : entries}
+      round={round}
       session={current}
+      sharedSession={sheet.isShared ? sharedSession(sheet.drinks) : undefined}
       userID={UID}
+      onHandOn={() => {}}
       onClose={() => {
         onClose();
         // eslint-disable-next-line @typescript-eslint/no-use-before-define -- the two draw each other
@@ -252,8 +287,13 @@ function removeDrink(id: string) {
 function openSheet(
   overrides: Partial<SessionEntry> = {},
   others: Record<string, SessionEntry> = {},
+  isShared = false,
 ) {
-  sheet = {drinks: {one: drinkEntry(overrides), ...others}, isVisible: true};
+  sheet = {
+    drinks: {one: drinkEntry(overrides), ...others},
+    isVisible: true,
+    isShared,
+  };
   render(getSheet());
 }
 
@@ -375,6 +415,43 @@ describe('the serving editor of a drink sheet', () => {
     }
   });
 
+  describe('in a shared session', () => {
+    const roundOfJana = {author_uid: JANA, round_id: 'round-1'};
+
+    it.each([
+      {
+        what: 'a round, with the choice between two own drinks in it',
+        drink: roundOfJana,
+        others: {
+          two: drinkEntry(roundOfJana),
+          forJana: drinkEntry({...roundOfJana, target_uid: JANA}),
+        },
+        testIDs: ['round-section', 'drink-sheet-picker', 'drink-sheet-decline'],
+      },
+      {
+        what: 'who logged the drink, and the way to say no to it',
+        drink: {author_uid: JANA},
+        others: {},
+        testIDs: ['drink-logged-by', 'drink-sheet-decline'],
+      },
+      {
+        what: 'the way to give the drink to the table',
+        drink: {},
+        others: {},
+        testIDs: ['drink-sheet-give'],
+      },
+    ])('hides $what', ({drink, others, testIDs}) => {
+      openSheet(drink, others, true);
+      const shown = () => testIDs.filter(id => !!screen.queryByTestId(id));
+      expect(shown()).toEqual(testIDs);
+      press(CUSTOM);
+      expect(isEditorOpen()).toBe(true);
+      expect(shown()).toEqual([]);
+      press(CANCEL);
+      expect(shown()).toEqual(testIDs);
+    });
+  });
+
   it('opens on the strength of the drink, selected', () => {
     openSheet({volume_ml: 450, abv: 0.044});
     press(CUSTOM);
@@ -477,25 +554,78 @@ describe('the serving editor of a drink sheet', () => {
     expect(isDisabled(SAVE)).toBe(false);
   });
 
-  it('offers what was typed for the drink type before, but not what is on screen', () => {
-    mockSessions = {
-      lastWeek: {
-        ...session({
-          a: drinkEntry({ts: START - 7 * DAY, abv: 0.044}),
-          b: drinkEntry({ts: START - 7 * DAY + MINUTE, abv: 0.052}),
-        }),
-        id: 'lastWeek',
-      },
+  describe('the values typed before', () => {
+    const getChips = () =>
+      screen
+        .queryAllByTestId(/^serving-pad-typed-\d/)
+        .map(chip => chip.props.testID as string);
+    const lastWeek = (...servings: Array<Partial<SessionEntry>>) => {
+      const entries = servings.map((serving, index) => [
+        `last-${index}`,
+        drinkEntry({ts: START - 7 * DAY + index * MINUTE, ...serving}),
+      ]);
+      mockSessions = {
+        lastWeek: {
+          ...session(
+            Object.fromEntries(entries) as Record<string, SessionEntry>,
+          ),
+          id: 'lastWeek',
+        },
+      };
     };
-    openSheet({abv: 0.044});
-    press(CUSTOM);
-    expect(screen.queryByTestId('serving-pad-typed-0.044')).toBeNull();
-    press('serving-pad-typed-0.052');
-    expect(isPadOpen()).toBe(true);
-    press(SAVE);
-    expect(DS.editSessionEntry).toHaveBeenCalledWith('session-1', 'one', {
-      volume_ml: 500,
-      abv: 0.052,
+
+    it('leave out what the drink has', () => {
+      lastWeek({abv: 0.044}, {abv: 0.052});
+      openSheet({abv: 0.044});
+      press(CUSTOM);
+      expect(getChips()).toEqual(['serving-pad-typed-0.052']);
+      press('serving-pad-typed-0.052');
+      expect(isPadOpen()).toBe(true);
+      press(SAVE);
+      expect(DS.editSessionEntry).toHaveBeenCalledWith('session-1', 'one', {
+        volume_ml: 500,
+        abv: 0.052,
+      });
+    });
+
+    // The row would push the steppers from under the finger.
+    it('don’t show up once the drink’s own value is stepped or typed away', () => {
+      openSheet({abv: 0.044});
+      press(CUSTOM);
+      expect(getChips()).toEqual([]);
+      press('drink-sheet-strength-more');
+      expect(screen.getByTestId(SELECTED_STRENGTH)).toHaveTextContent('4.5');
+      expect(getChips()).toEqual([]);
+      type('6');
+      expect(getChips()).toEqual([]);
+    });
+
+    it('don’t go once one of them is on screen', () => {
+      lastWeek({abv: 0.052}, {volume_ml: 450, abv: 0.05});
+      openSheet();
+      press(CUSTOM);
+      const chips = ['serving-pad-typed-0.052'];
+      expect(getChips()).toEqual(chips);
+      press(chips[0]);
+      expect(getChips()).toEqual(chips);
+      type('5.2');
+      expect(getChips()).toEqual(chips);
+
+      // The size has a list of its own, and the strength keeps its own.
+      press('drink-sheet-size-value');
+      expect(getChips()).toEqual(['serving-pad-typed-450']);
+      press('drink-sheet-strength-value');
+      expect(getChips()).toEqual(chips);
+    });
+
+    it('are read again the next time', () => {
+      openSheet({abv: 0.044});
+      press(CUSTOM);
+      type('6');
+      press(SAVE);
+      changeDrink('two', drinkEntry({ts: START - MINUTE, abv: 0.044}));
+      press(CUSTOM);
+      expect(getChips()).toEqual(['serving-pad-typed-0.044']);
     });
   });
 
@@ -543,11 +673,34 @@ describe('the serving editor of a drink sheet', () => {
       changeDrink('one', {volume_ml: 400, abv: 0.07});
       expect(screen.getByTestId(SELECTED_STRENGTH)).toHaveTextContent('5');
 
+      type('4.4');
       press(SAVE);
+      expect(DS.editSessionEntry).toHaveBeenCalledTimes(1);
       expect(DS.editSessionEntry).toHaveBeenCalledWith('session-1', 'one', {
         volume_ml: 500,
-        abv: 0.05,
+        abv: 0.044,
       });
+    });
+
+    it('leaves the change alone when nothing was set here', () => {
+      openSheet();
+      press(CUSTOM);
+      changeDrink('one', {volume_ml: 400, abv: 0.07});
+      press('drink-sheet-strength-more');
+      press('drink-sheet-strength-less');
+      press(SAVE);
+      expect(isEditorOpen()).toBe(false);
+      expect(DS.editSessionEntry).not.toHaveBeenCalled();
+    });
+
+    it('writes nothing when both came to the same serving', () => {
+      openSheet();
+      press(CUSTOM);
+      changeDrink('one', {volume_ml: 500, abv: 0.044});
+      type('4.4');
+      press(SAVE);
+      expect(isEditorOpen()).toBe(false);
+      expect(DS.editSessionEntry).not.toHaveBeenCalled();
     });
 
     it('goes with a drink that is removed', () => {
@@ -581,32 +734,29 @@ describe('how much of the pad fits in the sheet', () => {
   const NO_INSETS = {top: 0, bottom: 0};
   const getLayout = (windowHeight: number) =>
     getServingEditorPadLayout(
-      windowHeight * 0.88,
       getServingEditorMaxHeight(windowHeight, NO_INSETS),
     );
+  const ALL = {hasRoomForTypedBefore: true, keyHeight: 44};
+  const WITHOUT_TYPED_BEFORE = {hasRoomForTypedBefore: false, keyHeight: 44};
 
-  it('has all of it on a usual phone', () => {
-    expect(getLayout(812)).toEqual({
-      hasRoomForTypedBefore: true,
-      keyHeight: 44,
-    });
-  });
-
-  it('drops the values typed before first, then grows, then lowers the keys', () => {
+  it('grows first, then drops the values typed before, then lowers the keys', () => {
     // How high the editor is without the values typed before: 516, unless the
     // phone's text is so large that the drink's name is higher than the close
     // button. With them it is 48 more.
     const height = 480 + Math.max(36, variables.lineHeightXXXLarge);
-    const without = {hasRoomForTypedBefore: false, keyHeight: 44};
-    expect(getServingEditorPadLayout(height + 48, 700)).toEqual({
-      ...without,
-      hasRoomForTypedBefore: true,
-    });
-    expect(getServingEditorPadLayout(height + 47, 700)).toEqual(without);
-    expect(getServingEditorPadLayout(400, height)).toEqual(without);
-    expect(getServingEditorPadLayout(400, height - 1).keyHeight).toBe(43);
-    expect(getServingEditorPadLayout(400, height - 96).keyHeight).toBe(40);
-    expect(getLayout(568)).toEqual(without);
+    expect(getServingEditorPadLayout(height + 48)).toEqual(ALL);
+    expect(getServingEditorPadLayout(height + 47)).toEqual(
+      WITHOUT_TYPED_BEFORE,
+    );
+    expect(getServingEditorPadLayout(height)).toEqual(WITHOUT_TYPED_BEFORE);
+    expect(getServingEditorPadLayout(height - 1).keyHeight).toBe(43);
+    expect(getServingEditorPadLayout(height - 96).keyHeight).toBe(40);
+  });
+
+  it('has all of it at 360 by 640, and the full keys at 320 by 568', () => {
+    expect(getLayout(812)).toEqual(ALL);
+    expect(getLayout(640)).toEqual(ALL);
+    expect(getLayout(568)).toEqual(WITHOUT_TYPED_BEFORE);
   });
 
   it('never grows under the status bar', () => {

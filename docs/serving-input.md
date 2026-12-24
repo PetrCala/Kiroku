@@ -138,13 +138,14 @@ An entry that names no serving reads as the default. So a quick add from Home or
 
 **The row** (`DrinkServingRow`) always has five slots: the type's four presets, which apply as they are tapped, and a last one for anything else. That one says "Custom" over "ml · %". When the drink is on none of the presets it shows the drink's own serving, selected. A tap on it opens the editor either way. A drink type without a serving has no last slot.
 
-**The editor** (`DrinkServingEditor`) takes the place of everything in the sheet but the title row: the two steppers, the pad under them, "Cancel" and "Save". It opens with the pad on the strength, selected, because strength is what the presets miss most often. The steps, limits, typing rules, hold to repeat and "Typed before" are the ones above: `useServingDraft` runs the same reducer. The differences come from the drink being logged already:
+**The editor** (`DrinkServingEditor`) takes the place of everything in the sheet but the title row: the two steppers, the pad under them, "Cancel" and "Save". It opens with the pad on the strength, selected, because strength is what the presets miss most often. The steps, limits, typing rules and hold to repeat are the ones above: `useServingDraft` runs the same reducer. The differences come from the drink being logged already:
 
-- Nothing changes until "Save", which writes once, with both the size and the strength. A serving that didn't change isn't written.
+- Nothing changes until "Save", which writes once, with both the size and the strength. A draft that ends on the serving the editor opened on writes nothing, also when the drink was changed elsewhere in the meantime.
 - "Save" is disabled while the field is empty or out of range.
 - "Cancel" writes nothing. The close button and a tap outside close the sheet and drop the draft. A sheet that is opened again starts on its chips.
 - Android back and Escape go back one level at a time: the pad, the editor, the sheet.
-- A change to the drink from another device doesn't touch the draft, and "Save" goes over it. When the drink is removed, the editor goes with it. It never passes to another drink of the same round.
+- A change to the drink from another device doesn't touch the draft, and saving a changed draft goes over it. When the drink is removed, the editor goes with it. It never passes to another drink of the same round.
+- "Typed before" is worked out once, when the editor opens, for the size and for the strength, without the values the drink has then. The sheet stands on the bottom of the screen, so a row that came or went while stepping or typing would move the steppers by 48 under the finger.
 
 | Task                                  | Taps in the sheet                     | Count |
 | ------------------------------------- | ------------------------------------- | ----- |
@@ -152,10 +153,15 @@ An entry that names no serving reads as the default. So a quick add from Home or
 | A logged 40% shot becomes 35%         | Custom, minus on Strength, Save       | 3     |
 | A logged beer becomes 450 ml          | Custom, the Size field, 4, 5, 0, Save | 6     |
 
-**The pad is in the flow of the sheet here**, 10 under the steppers, so it is inside its parent's bounds and Android gives it touches. The sheet is 516 high with the pad, and 564 with "Typed before". Where that doesn't fit, things give way in this order (`getServingEditorPadLayout`):
+**The pad is in the flow of the sheet here**, 10 under the steppers, so it is inside its parent's bounds and Android gives it touches. The sheet is 516 high with the pad, and 564 with "Typed before". Where that doesn't fit, things give way in this order:
 
-1. "Typed before" is left out when the sheet would pass its usual 88% of the window. A 640 high screen is just short of the room for it.
-2. The sheet gets taller than 88%, up to the status bar.
+1. The sheet gets taller than its usual 88% of the window, up to the status bar (`getServingEditorMaxHeight`).
+2. "Typed before" is left out (`getServingEditorPadLayout`).
 3. The keys get lower than their 44, down to 40.
 
-At 320 by 568 the sheet is 516 of the 536 it may have, with keys of 44, and nothing scrolls. On a screen lower than about 530 the editor scrolls.
+| Screen     | The sheet may have | It takes                          | Keys |
+| ---------- | ------------------ | --------------------------------- | ---- |
+| 360 by 640 | 608                | 564 with "Typed before"           | 44   |
+| 320 by 568 | 536                | 516, with "Typed before" left out | 44   |
+
+That is without a status bar, as in a browser. On a screen lower than about 530 the editor scrolls.

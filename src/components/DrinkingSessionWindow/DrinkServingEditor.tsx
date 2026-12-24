@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {View} from 'react-native';
 import type {EdgeInsets} from 'react-native-safe-area-context';
 import Button from '@components/Button';
@@ -13,7 +13,11 @@ import type {ServingDimension} from '@libs/SessionCapture';
 import {getEntryServing, isSameServing} from '@libs/SessionEntries';
 import type {DrinkServing, SessionEntryWithId} from '@libs/SessionEntries';
 import {getTypedBefore} from '@libs/ServingHistory';
-import {getServingValueFormat, isTypedTextOutOfRange} from '@libs/ServingInput';
+import {
+  getServingValueFormat,
+  isTypedTextOutOfRange,
+  roundServingValue,
+} from '@libs/ServingInput';
 import variables from '@styles/variables';
 import type {DrinkingSession} from '@src/types/onyx';
 import ServingPad, {fitServingPad} from './ServingPad';
@@ -58,20 +62,9 @@ function getServingEditorMaxHeight(
   return windowHeight - insets.top - paddingTop - paddingBottom;
 }
 
-/**
- * What of the pad fits into the sheet. "Typed before" shows only where the
- * sheet has room for it at its usual height. The keys get lower only once the
- * sheet can't get any taller.
- */
-function getServingEditorPadLayout(
-  usualSheetHeight: number,
-  maxSheetHeight: number,
-): ServingPadLayout {
-  const {hasRoomForTypedBefore} = fitServingPad(
-    Math.min(usualSheetHeight, maxSheetHeight) - AROUND_PAD_HEIGHT,
-  );
-  const {keyHeight} = fitServingPad(maxSheetHeight - AROUND_PAD_HEIGHT);
-  return {hasRoomForTypedBefore, keyHeight};
+/** What of the pad fits into the sheet at its tallest. */
+function getServingEditorPadLayout(maxSheetHeight: number): ServingPadLayout {
+  return fitServingPad(maxSheetHeight - AROUND_PAD_HEIGHT);
 }
 
 type DrinkServingEditorProps = {
@@ -84,13 +77,10 @@ type DrinkServingEditorProps = {
   /** The serving being set, and what changes it */
   editor: ServingDraftEditor;
 
-  /** The tallest the sheet gets when it shows everything about the drink */
-  usualSheetHeight: number;
-
-  /** The tallest it may get for the editor */
+  /** The tallest the sheet may get */
   maxSheetHeight: number;
 
-  /** Called with a serving to give the drink, when it isn't the one it has */
+  /** Called with a serving to give the drink, when the user changed it */
   onSave: (serving: DrinkServing) => void;
 };
 
@@ -100,12 +90,15 @@ type DrinkServingEditorProps = {
  * of the add panel, down to the number pad. The difference is Save: a drink
  * that is already logged changes once, when the user says so, and not with
  * every key.
+ *
+ * It is mounted only while it is open, and nothing in it moves under a finger:
+ * the sheet stands on the bottom of the screen, so whatever comes or goes
+ * under the steppers would shift them.
  */
 function DrinkServingEditor({
   drink,
   session,
   editor,
-  usualSheetHeight,
   maxSheetHeight,
   onSave,
 }: DrinkServingEditorProps) {
@@ -116,18 +109,25 @@ function DrinkServingEditor({
 
   const {serving, pad, isUnfinished} = editor;
   const servingParams = getServingLabelParams(serving);
-  const typedBefore = pad
-    ? getTypedBefore(
+
+  // What the pad offers as "Typed before" stays as it was when the editor
+  // opened. The history holds this very drink, so a list that left out the
+  // value on screen would get its first chip with the first step away from it.
+  const [typedBefore] = useState(() => {
+    const getValues = (dimension: ServingDimension) =>
+      getTypedBefore(
         [history.current, history.recent],
         drink.key,
-        pad.dimension,
-        isUnfinished ? undefined : serving[pad.dimension],
-      )
-    : [];
+        dimension,
+        roundServingValue(dimension, serving[dimension]),
+      );
+    return {ml: getValues('ml'), abv: getValues('abv')};
+  });
 
   const save = () => {
     const current = getEntryServing(drink);
-    if (!current || !isSameServing(serving, current)) {
+    // A change from elsewhere stands unless the user made one here.
+    if (editor.isChanged && !(current && isSameServing(serving, current))) {
       onSave(serving);
     }
     editor.drop();
@@ -197,15 +197,12 @@ function DrinkServingEditor({
       </View>
       {!!pad && (
         <ServingPad
-          inFlowLayout={getServingEditorPadLayout(
-            usualSheetHeight,
-            maxSheetHeight,
-          )}
+          inFlowLayout={getServingEditorPadLayout(maxSheetHeight)}
           drinkKey={drink.key}
           dimension={pad.dimension}
           isOutOfRange={isTypedTextOutOfRange(pad)}
           decimalMark={getServingValueFormat('abv', translate).decimalMark}
-          typedBefore={typedBefore}
+          typedBefore={typedBefore[pad.dimension]}
           onKey={editor.pressKey}
           onPickValue={editor.setValue}
           onDone={editor.closePad}
