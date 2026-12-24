@@ -51,7 +51,7 @@ fi
 # DO NOT hard-code `--concurrency=auto` or `--max_old_space_size=8192` back in
 # unconditionally -- that's exactly what makes an 8 GB box thrash. Override for
 # a single run instead, e.g.:
-#   LINT_CONCURRENCY=auto NODE_OPTIONS='--max_old_space_size=8192 --experimental-require-module' npm run lint-eslint
+#   LINT_CONCURRENCY=auto NODE_OPTIONS='--max_old_space_size=8192' npm run lint-eslint
 # ---------------------------------------------------------------------------
 
 # Total physical RAM in MB (0 if we can't tell).
@@ -100,9 +100,5 @@ ESLINT_ARGS+=(
 )
 
 # Run ESLint with the RAM-adaptive heap ceiling (see RESOURCE POLICY).
-# `--experimental-require-module` lets CJS plugins (notably
-# `eslint-plugin-rulesdir`) require() ESM rule files shipped by
-# `eslint-config-expensify`. Enabled by default in Node 22.12+; we set it
-# explicitly so Node 20.x continues to work.
-NODE_OPTIONS="${NODE_OPTIONS:---max_old_space_size=${DEFAULT_HEAP_MB} --experimental-require-module}" \
+NODE_OPTIONS="${NODE_OPTIONS:---max_old_space_size=${DEFAULT_HEAP_MB}}" \
     exec npx eslint "${ESLINT_ARGS[@]}"
