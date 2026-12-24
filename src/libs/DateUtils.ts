@@ -114,16 +114,16 @@ function getMonthStartAndEndUTC(
   tzInput: string,
   untilToday: boolean,
 ) {
+  // `date` names the month on this device's calendar, like the day above. Don't
+  // move it to the session's timezone: midnight on the 1st can be the month before.
   const tz = sanitizeTimezone(tzInput);
-  // Get the date in the session's timezone
-  const zonedDate = toZonedTime(date, tz);
 
   // Start of the month in the session's timezone
-  const startOfMonthDate = startOfMonth(zonedDate);
+  const startOfMonthDate = startOfMonth(date);
   const startOfMonthUTC = fromZonedTime(startOfMonthDate, tz).getTime();
 
   // End of the month in the session's timezone
-  let endOfMonthDate = endOfMonth(zonedDate);
+  let endOfMonthDate = endOfMonth(date);
 
   if (untilToday) {
     const todayInTz = toZonedTime(new Date(), tz);

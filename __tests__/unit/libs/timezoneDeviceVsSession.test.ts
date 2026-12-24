@@ -25,7 +25,7 @@
  * CI runs it under the default `TZ=utc`.
  */
 
-import {formatInTimeZone} from 'date-fns-tz';
+import {formatInTimeZone, fromZonedTime} from 'date-fns-tz';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {resolveLocalParts} from '@libs/Statistics/localParts';
 import type {
@@ -95,6 +95,28 @@ describe(`device tz = ${DEVICE_TZ} — session tz is the only input that matters
     expect(
       DSUtils.getSingleMonthDrinkingSessions(viewDay(2024, 1, 15), sessions),
     ).toHaveLength(0);
+  });
+
+  it('getSingleMonthDrinkingSessions has the same month for each day of it', () => {
+    // A session on New Year's Eve and one on 31 January, at noon where they were
+    // logged. Midnight on 1 January is still December west of the device.
+    const zones = ['Pacific/Honolulu', LA, UTC, TOKYO, 'Pacific/Kiritimati'];
+    const at = (day: string) =>
+      zones.map(timezone => ({
+        start_time: fromZonedTime(`${day}T12:00:00`, timezone).getTime(),
+        timezone: timezone as SelectedTimezone,
+      }));
+    const january = at('2024-01-31');
+    const sessions: DrinkingSessionArray = [...at('2023-12-31'), ...january];
+    [
+      new Date(2024, 0, 1),
+      new Date(2024, 0, 15),
+      new Date(2024, 0, 31, 23, 59),
+    ].forEach(day => {
+      expect(DSUtils.getSingleMonthDrinkingSessions(day, sessions)).toEqual(
+        january,
+      );
+    });
   });
 
   it('isDifferentDay falls back to the device tz when the session has none', () => {
