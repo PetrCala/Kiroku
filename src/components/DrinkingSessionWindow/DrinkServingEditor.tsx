@@ -123,6 +123,10 @@ function DrinkServingEditor({
       );
     return {ml: getValues('ml'), abv: getValues('abv')};
   });
+  // Where only one of the two has values, the other keeps the row's place
+  // blank: going from field to field moves nothing either.
+  const hasTypedBefore =
+    typedBefore.ml.length > 0 || typedBefore.abv.length > 0;
 
   const save = () => {
     const current = getEntryServing(drink);
@@ -203,6 +207,7 @@ function DrinkServingEditor({
           isOutOfRange={isTypedTextOutOfRange(pad)}
           decimalMark={getServingValueFormat('abv', translate).decimalMark}
           typedBefore={typedBefore[pad.dimension]}
+          shouldReserveTypedBefore={hasTypedBefore}
           onKey={editor.pressKey}
           onPickValue={editor.setValue}
           onDone={editor.closePad}
