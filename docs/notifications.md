@@ -76,7 +76,7 @@ Three sections, top to bottom. A section with nothing in it isn't drawn, and nei
 - A request or invite appears under "Waiting for you" and nowhere else. Once it's answered, withdrawn or over, it's gone from the list.
 - A request that was pending before this feature existed has no record (§4.1). It still shows, because the row comes from the pending data. That's why waiting rows show no time.
 - Friend requests are ordered newest first.
-- Accept and decline ignore presses for 400 ms after the waiting rows change. A row that leaves puts the next one's buttons under the finger, and a double tap would answer both.
+- Accept and decline ignore presses for 400 ms after the waiting rows change, or an error line under one of them comes or goes. A row that leaves puts the next one's buttons under the finger, and a double tap would answer both.
 - A row about a session opens it only while the app holds that session. Otherwise it opens nothing.
 - A row whose person has since been blocked isn't shown. The server doesn't take rows back after a block. When somebody closes their account, it takes their rows out of the lists of their friends and of anyone with a request pending. A former friend can keep one, and it says "Someone".
 - **A missing profile never hides a row.** While it's being fetched the row is a placeholder. If it can't be had, the row says "Someone", and an ordinary row that would have opened that profile opens nothing.

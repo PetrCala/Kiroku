@@ -756,7 +756,13 @@ describe('the buttons', () => {
     );
     await settle();
     expect(screen.getByText('Failed')).toBeTruthy();
+    // The error line has only just come, so the rows have moved.
+    const afterThePause = performance.now() + 400;
+    const clockSpy = jest
+      .spyOn(performance, 'now')
+      .mockReturnValue(afterThePause);
     fireEvent.press(screen.getByLabelText(label));
+    clockSpy.mockRestore();
     expect(Friends.acceptFriendRequest).toHaveBeenCalledTimes(1);
   });
 
@@ -888,6 +894,31 @@ describe('a press right after the rows have moved', () => {
     await settle();
     press('accept', request('ann'));
     expect(accept).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits when an error line above comes or goes', async () => {
+    await open({
+      me: {friend_requests: {ann: 'received', bob: 'received'}},
+      data: list([]),
+    });
+    const changeAnn = async (metadata: Record<string, unknown> | null) => {
+      await act(() =>
+        Onyx.merge(ONYXKEYS.FRIENDS_METADATA, {ann: metadata} as never),
+      );
+      await settle();
+    };
+    clock = 1000;
+    await changeAnn({pendingAction: 'update', errors: {e1: 'No'}});
+    clock = 1250;
+    press('decline', request('bob'));
+    clock = 3000;
+    await changeAnn(null);
+    clock = 3250;
+    press('decline', request('bob'));
+    expect(decline).not.toHaveBeenCalled();
+    clock = 3400;
+    press('decline', request('bob'));
+    expect(decline).toHaveBeenCalledWith('bob');
   });
 
   it('is taken when the rows are where they were', async () => {

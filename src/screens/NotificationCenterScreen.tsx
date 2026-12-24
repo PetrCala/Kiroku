@@ -25,6 +25,7 @@ import useSeenCatchUp from '@hooks/useSeenCatchUp';
 import useSteadyPress from '@hooks/useSteadyPress';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import getDrawnRowOrder from '@libs/getDrawnRowOrder';
 import Navigation from '@libs/Navigation/Navigation';
 import formatShortTime from '@libs/NotificationCenter/formatShortTime';
 import getRecordRoute from '@libs/NotificationCenter/getRecordRoute';
@@ -71,7 +72,10 @@ function NotificationList() {
   const {userID, data, isLoaded, list, seenAt} = useNotificationList(now);
   const {waiting, told} = list;
   const answerIfSteady = useSteadyPress(
-    waiting.map(({notification}) => notification.key).join(),
+    getDrawnRowOrder(
+      waiting.map(({notification}) => notification),
+      isOffline,
+    ),
   );
 
   const {
