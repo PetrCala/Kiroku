@@ -4,6 +4,7 @@ import type UserData from '@src/types/onyx/UserData';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import {useEffect, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
+import useIsFriend from '@hooks/useIsFriend';
 import useNetwork from '@hooks/useNetwork';
 
 type UseFriendProfileReturn = {
@@ -24,11 +25,15 @@ type UseFriendProfileReturn = {
  * back via Onyx. `isLoading` is DERIVED from which userID has settled, so the
  * only setState happens in the async `.finally` below. An empty `userID` is a
  * no-op.
+ *
+ * Reads again, without a loader, when the person becomes a friend or stops being
+ * one: only a friend gets the whole friends list.
  */
 function useFriendProfile(userID: UserID): UseFriendProfileReturn {
   const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);
   const userData = userID ? userDataList?.[userID] : undefined;
 
+  const isFriend = useIsFriend(userID);
   const [loadedUserID, setLoadedUserID] = useState<UserID | null>(null);
 
   useEffect(() => {
@@ -47,7 +52,7 @@ function useFriendProfile(userID: UserID): UseFriendProfileReturn {
     return () => {
       isActive = false;
     };
-  }, [userID]);
+  }, [userID, isFriend]);
 
   // Re-issue the reads when connectivity resumes. `openPublicProfile` /
   // `openFriendList` go through `makeRequestWithSideEffects`, which DISCARDS a

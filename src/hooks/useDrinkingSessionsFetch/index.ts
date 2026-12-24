@@ -7,6 +7,7 @@ import {startOfMonth, subMonths} from 'date-fns';
 import {useEffect, useRef, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import useCachedDrinkingSessions from '@hooks/useCachedDrinkingSessions';
+import useIsFriend from '@hooks/useIsFriend';
 import useNetwork from '@hooks/useNetwork';
 import {useFirebase} from '@context/global/FirebaseContext';
 import * as SessionWindow from '@libs/SessionWindow';
@@ -61,7 +62,8 @@ type UseDrinkingSessionsFetchReturn = {
    *  loading state on widens. */
   isLoading: boolean;
   /** True while a wider-window re-fetch is in flight (user scrolled the
-   *  calendar past the loaded edge). Cleared when the read resolves. */
+   *  calendar past the loaded edge), or the first read since the person became a
+   *  friend. Cleared when the read resolves. */
   isFetchingOlderMonths: boolean;
 };
 
@@ -87,6 +89,9 @@ type UseDrinkingSessionsFetchReturn = {
  * token guards the loading flags so a stale in-flight widen does not clear them
  * early. An empty `userID` (the self branch of screens that show both) is a
  * no-op.
+ *
+ * The read is also issued again when the person becomes a friend or stops being
+ * one, because the server's answer changes with that.
  */
 function useDrinkingSessionsFetch(
   userID: UserID,
@@ -117,6 +122,8 @@ function useDrinkingSessionsFetch(
   const isDepthReady =
     monthsLoadedMeta.status === 'loaded' && loadedFromMeta.status === 'loaded';
   const prevSessionsMonthsBackRef = useRef<number | null>(null);
+  const isFriend = useIsFriend(userID);
+  const wasFriendRef = useRef(isFriend);
 
   // Latest-wins request token. Bumped before each fetch; on resolve we ignore
   // the result unless its token still matches `currentTokenRef.current`, so a
@@ -142,6 +149,8 @@ function useDrinkingSessionsFetch(
     const prev = prevSessionsMonthsBackRef.current;
     const isWiden = prev !== null && sessionsMonthsBack > prev;
     prevSessionsMonthsBackRef.current = sessionsMonthsBack;
+    const isNewFriend = isFriend && !wasFriendRef.current;
+    wasFriendRef.current = isFriend;
     // Snap to the start of the earliest visible month so every month inside the
     // fetched window is loaded in full — without this, a sliding window that
     // stops mid-month would leave the early days unfetched and misrender them as
@@ -168,11 +177,11 @@ function useDrinkingSessionsFetch(
     }
 
     // For self this is always a read of older months, even on the first mount.
-    if (isSelf || isWiden) {
+    if (isSelf || isWiden || isNewFriend) {
       setIsFetchingOlderMonths(true);
     }
     readSessionsWindow(userID, from, isSelf, loadedFrom).finally(finalize);
-  }, [userID, isSelf, sessionsMonthsBack, loadedFrom, isDepthReady]);
+  }, [userID, isSelf, isFriend, sessionsMonthsBack, loadedFrom, isDepthReady]);
 
   // Re-issue the windowed read when connectivity resumes.
   // The window reads go through `makeRequestWithSideEffects`,

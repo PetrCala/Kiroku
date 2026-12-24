@@ -4,6 +4,7 @@ import type {Preferences as PreferencesType} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import {useEffect, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
+import useIsFriend from '@hooks/useIsFriend';
 import useNetwork from '@hooks/useNetwork';
 
 type UseFriendPreferencesReturn = {
@@ -23,10 +24,15 @@ type UseFriendPreferencesReturn = {
  * `userDataList[userID].preferences`, which this hook reads back via Onyx; a
  * denied/hidden read evicts that key so `preferences` becomes `undefined` the
  * moment access is lost. An empty `userID` is a no-op.
+ *
+ * Reads again, without a loader, when the person becomes a friend or stops being
+ * one.
  */
 function useFriendPreferences(userID: UserID): UseFriendPreferencesReturn {
   const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);
   const preferences = userID ? userDataList?.[userID]?.preferences : undefined;
+
+  const isFriend = useIsFriend(userID);
 
   // Track the last userID whose read has settled; `isLoading` is DERIVED from it
   // rather than set synchronously in the effect (which cascades renders). The
@@ -46,7 +52,7 @@ function useFriendPreferences(userID: UserID): UseFriendPreferencesReturn {
     return () => {
       isActive = false;
     };
-  }, [userID]);
+  }, [userID, isFriend]);
 
   // Re-issue the read when connectivity resumes. `openFriendPreferences` goes
   // through `makeRequestWithSideEffects`, which DISCARDS a read while offline

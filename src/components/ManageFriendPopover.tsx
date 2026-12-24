@@ -28,14 +28,18 @@ type ManageFriendPopoverProps = {
   /** A callback function to close the modal */
   onClose: () => void;
 
-  /** The friend's user ID */
+  /** The user ID of the person whose profile this is */
   friendId: string;
+
+  /** Whether they're a friend. Without it there's nothing to end or to hide. */
+  isFriend: boolean;
 };
 
 function ManageFriendPopover({
   isVisible,
   onClose,
   friendId,
+  isFriend,
 }: ManageFriendPopoverProps) {
   const {auth} = useFirebase();
   const user = auth.currentUser;
@@ -63,7 +67,7 @@ function ManageFriendPopover({
     Privacy.setFriendDataHidden(friendId, !isHidden, hideState);
   };
 
-  const menuItems: PopoverMenuItem[] = [
+  const friendItems: PopoverMenuItem[] = [
     {
       text: isHidden
         ? translate('profileScreen.showDataToFriend')
@@ -78,6 +82,10 @@ function ManageFriendPopover({
         setUnfriendModalVisible(true);
       },
     },
+  ];
+
+  const menuItems: PopoverMenuItem[] = [
+    ...(isFriend ? friendItems : []),
     {
       text: translate('profileScreen.blockUser'),
       icon: KirokuIcons.Lock,
@@ -86,9 +94,8 @@ function ManageFriendPopover({
       },
     },
     // Report sits beside Block so the two moderation actions share one surface.
-    // Every reachable profile is currently a friend's (see #765; public
-    // profiles tracked in #1217), so the friend-management popover covers all
-    // reportable users today.
+    // Both are for everybody: a friend request opens the profile of somebody who
+    // isn't a friend.
     {
       text: translate('profileScreen.report'),
       icon: KirokuIcons.Info,
@@ -133,7 +140,9 @@ function ManageFriendPopover({
   return (
     <View style={styles.flexGrow1}>
       <PopoverMenu
-        headerText={translate('profileScreen.manageFriend')}
+        headerText={translate(
+          isFriend ? 'profileScreen.manageFriend' : 'common.manage',
+        )}
         onClose={onClose}
         isVisible={isVisible}
         anchorPosition={styles.createMenuPositionSidebar(windowHeight)}

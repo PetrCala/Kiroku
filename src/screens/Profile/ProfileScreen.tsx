@@ -37,11 +37,14 @@ import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Button from '@components/Button';
 import ManageFriendPopover from '@components/ManageFriendPopover';
+import FriendRequestAnswer from '@components/Social/FriendRequestAnswer';
 import FriendPrivacyStatus from '@components/Social/FriendPrivacyStatus';
 import ScrollView from '@components/ScrollView';
 import Text from '@components/Text';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useNetwork from '@hooks/useNetwork';
+import useSteadyPress from '@hooks/useSteadyPress';
+import CONST from '@src/CONST';
 
 type ProfileScreenProps = StackScreenProps<
   ProfileNavigatorParamList,
@@ -154,12 +157,23 @@ function ProfileScreen({route}: ProfileScreenProps) {
     drinkingSessionData,
     preferences,
     timezone: userData?.timezone?.selected,
-    isLoading: isSessionsLoading || isPrefsLoading,
+    // A new friend's sessions may land after their preferences. Until then
+    // there's nothing to count, and a zero would be wrong.
+    isLoading:
+      isSessionsLoading ||
+      isPrefsLoading ||
+      (isFetchingOlderMonths && !drinkingSessionData),
   });
   const [manageFriendModalVisible, setManageFriendModalVisible] =
     useState(false);
   const profileData = userData?.profile;
   const friends = userData?.friends;
+  // They want to be friends, and the signed-in user hasn't answered.
+  const isRequestWaiting =
+    !!user &&
+    userDataList?.[user.uid]?.friend_requests?.[userID] ===
+      CONST.FRIEND_REQUEST_STATUS.RECEIVED;
+  const answerIfSteady = useSteadyPress(isRequestWaiting ? userID : '');
   // The common-friends count compares the viewed user's friends against the
   // viewer's OWN. On your own profile they're the same list; otherwise read the
   // viewer's own friends back from Onyx (hydrated below via `openFriendList`).
@@ -189,11 +203,13 @@ function ProfileScreen({route}: ProfileScreenProps) {
   // sessions, and status (#786). That is NOT an unreachable profile: render it
   // with a "private" notice in place of the sessions overview + calendar.
   // Online-gated so an offline read that simply hasn't landed still falls
-  // through to the "couldn't load / reconnect" state below.
+  // through to the "couldn't load / reconnect" state below. Somebody whose
+  // request waits isn't a friend yet, so nothing is missing offline either, and
+  // the request can be answered there.
   const isPrivateProfile =
     !isSelf &&
     !isViewingBlockedUser &&
-    !isOffline &&
+    (!isOffline || isRequestWaiting) &&
     !!profileData &&
     !!userData &&
     !preferences;
@@ -231,11 +247,9 @@ function ProfileScreen({route}: ProfileScreenProps) {
 
   const header = (
     <HeaderWithBackButton
-      title={
-        user?.uid === userID
-          ? translate('profileScreen.title')
-          : translate('profileScreen.titleNotSelf')
-      }
+      title={translate(
+        isFriend ? 'profileScreen.titleNotSelf' : 'profileScreen.title',
+      )}
       onBackButtonPress={Navigation.goBack}
     />
   );
@@ -350,6 +364,11 @@ function ProfileScreen({route}: ProfileScreenProps) {
           </View>
         )}
         <View style={styles.ph2}>
+          {/* What moves up under the finger once it's answered is the private
+              notice, and that can't be pressed. */}
+          {!!isRequestWaiting && (
+            <FriendRequestAnswer userID={userID} onAnswer={answerIfSteady} />
+          )}
           {preferences ? (
             <>
               {didScreenTransitionEnd ? (
@@ -424,6 +443,7 @@ function ProfileScreen({route}: ProfileScreenProps) {
         isVisible={manageFriendModalVisible}
         onClose={() => setManageFriendModalVisible(false)}
         friendId={userID}
+        isFriend={isFriend}
       />
     </ScreenWrapper>
   );
