@@ -1,0 +1,61 @@
+diff --git a/node_modules/react-native/ReactAndroid/src/main/jni/react/fabric/FabricMountingManager.cpp b/node_modules/react-native/ReactAndroid/src/main/jni/react/fabric/FabricMountingManager.cpp
+index 16ab55a..2751be5 100644
+--- a/node_modules/react-native/ReactAndroid/src/main/jni/react/fabric/FabricMountingManager.cpp
++++ b/node_modules/react-native/ReactAndroid/src/main/jni/react/fabric/FabricMountingManager.cpp
+@@ -459,8 +459,11 @@ void FabricMountingManager::executeMount(
+   auto surfaceId = transaction.getSurfaceId();
+   auto& mutations = transaction.getMutations();
+ 
++  // Writing deletes last is only correct for a single commit (see the FIXME
++  // below). Keep the original order when several commits were merged.
+   bool maintainMutationOrder =
+-      ReactNativeFeatureFlags::disableMountItemReorderingAndroid();
++      ReactNativeFeatureFlags::disableMountItemReorderingAndroid() ||
++      transaction.wasMerged();
+ 
+   auto revisionNumber = telemetry.getRevisionNumber();
+ 
+diff --git a/node_modules/react-native/ReactCommon/react/renderer/mounting/MountingTransaction.cpp b/node_modules/react-native/ReactCommon/react/renderer/mounting/MountingTransaction.cpp
+index d7dd1bc..e24c746 100644
+--- a/node_modules/react-native/ReactCommon/react/renderer/mounting/MountingTransaction.cpp
++++ b/node_modules/react-native/ReactCommon/react/renderer/mounting/MountingTransaction.cpp
+@@ -44,6 +44,7 @@ Number MountingTransaction::getNumber() const {
+ void MountingTransaction::mergeWith(MountingTransaction&& transaction) {
+   react_native_assert(transaction.getSurfaceId() == surfaceId_);
+   number_ = transaction.getNumber();
++  merged_ = true;
+   mutations_.insert(
+       mutations_.end(),
+       std::make_move_iterator(transaction.mutations_.begin()),
+@@ -54,4 +55,8 @@ void MountingTransaction::mergeWith(MountingTransaction&& transaction) {
+   telemetry_ = std::move(transaction.telemetry_);
+ }
+ 
++bool MountingTransaction::wasMerged() const {
++  return merged_;
++}
++
+ } // namespace facebook::react
+diff --git a/node_modules/react-native/ReactCommon/react/renderer/mounting/MountingTransaction.h b/node_modules/react-native/ReactCommon/react/renderer/mounting/MountingTransaction.h
+index 277e9f4..8ca0dfd 100644
+--- a/node_modules/react-native/ReactCommon/react/renderer/mounting/MountingTransaction.h
++++ b/node_modules/react-native/ReactCommon/react/renderer/mounting/MountingTransaction.h
+@@ -85,11 +85,18 @@ class MountingTransaction final {
+    */
+   void mergeWith(MountingTransaction&& transaction);
+ 
++  /*
++   * Returns true when `mergeWith` has added another transaction to this one.
++   * Android may only reorder mount items within a single commit.
++   */
++  bool wasMerged() const;
++
+  private:
+   SurfaceId surfaceId_;
+   Number number_;
+   ShadowViewMutationList mutations_;
+   mutable TransactionTelemetry telemetry_;
++  bool merged_{false};
+ };
+ 
+ } // namespace facebook::react

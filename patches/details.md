@@ -56,7 +56,7 @@ Patches are named `<package>+<version>+<NNN>+<short-description>.patch` so `patc
 ### `react-native+0.81.4+004+soft-log-missing-view-state.patch`
 
 - **Reason**: Stops the fatal Android crash `RetryableMountingLayerException: Unable to find viewState for tag N`. `SurfaceMountingManager` throws when an update arrives for a view that is no longer registered, and only view commands are retried, so the exception kills the app. The patch makes `updateProps`, `updateState`, `updatePadding`, `updateLayout` and `updateOverflowInset` log a soft exception and skip that one update. All five are needed: a batch runs them in that order, so a view missing in one is missing in the next. The soft exception goes to logcat only, not to Crashlytics. `addViewAt` still throws the same message, on purpose: skipping an insert leaves the parent a child short, and the next sibling's insert then crashes.
-- **What it doesn't fix**: why the view is missing. One cause is fixed by the next patch, `005`. Another is not: when React Native merges two commits into one batch it moves deletes to the end, so a delete followed by a create of the same tag removes the new view (see the `FIXME` in `FabricMountingManager.cpp`).
+- **What it doesn't fix**: why the view is missing. The next two patches, `005` and `006`, each fix one cause.
 - **Upstream PR/issue**: [facebook/react-native#49077](https://github.com/facebook/react-native/issues/49077). React Native 0.86 guards `updateProps` and `updateLayout`; `main` guards all five.
 - **Cherry-picked from**: [Expensify/App#84303](https://github.com/Expensify/App/pull/84303) (`updateProps`) and their later 0.86 patch (`updateOverflowInset`), extended to the other three.
 - **Removable when**: the installed React Native release uses `getNullableViewState` in all five methods.
@@ -67,6 +67,13 @@ Patches are named `<package>+<version>+<NNN>+<short-description>.patch` so `patc
 - **Upstream PR/issue**: 🛑 (no tracking issue; React Native `main` has the same code). The queue itself comes from [facebook/react-native#44610](https://github.com/facebook/react-native/issues/44610).
 - **Cherry-picked from**: [Expensify/App#106278](https://github.com/Expensify/App/pull/106278), ported from Kotlin to the Java file in 0.81.4.
 - **Removable when**: the installed React Native release clears the queued delete when the tag is created again.
+
+### `react-native+0.81.4+006+keep-order-of-merged-commits.patch`
+
+- **Reason**: Fixes another cause of the crash that `004` guards against. When commits arrive faster than Android mounts them, React Native merges them into one batch, and `FabricMountingManager::executeMount` writes that batch with all deletes last. If one commit deletes a view and the next creates the same tag again (a view does this when it is flattened and then unflattened), the create finds the old view and does nothing, and the delete then removes the live view. Later updates to it are skipped by `004`, but adding a child to it or moving it still crashes in `addViewAt`. The patch marks a transaction as merged in `MountingTransaction::mergeWith` and keeps the original order for merged ones. A batch with a single commit is written as before. This is C++, and `MountingTransaction` is shared with iOS, which never merges transactions.
+- **Upstream PR/issue**: 🛑 (no tracking issue; `main` has the same code, with a `FIXME` about it in `executeMount`). The React Native flag `disableMountItemReorderingAndroid` also avoids it, but it is experimental and changes the order of every batch.
+- **Cherry-picked from**: [Expensify/App#101057](https://github.com/Expensify/App/pull/101057), ported to 0.81.4.
+- **Removable when**: the installed React Native release keeps the order of merged transactions, or turns `disableMountItemReorderingAndroid` on by default.
 
 ## `react-native-calendars`
 
