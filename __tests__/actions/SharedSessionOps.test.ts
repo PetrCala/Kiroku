@@ -32,6 +32,7 @@ import type {
   SharedSession,
   UserDrinkingSessionsList,
 } from '@src/types/onyx';
+import type {DrinkKey} from '@src/types/onyx/Drinks';
 
 // Onyx batches updates through react-dom's unstable_batchedUpdates, which is
 // undefined in this RN test environment; run the callback synchronously.
@@ -1801,7 +1802,7 @@ describe('drinks that came too late for the session', () => {
   it("become a session of the user's own, which leaves the live one alone", async () => {
     const {ts, roundTs} = await logLateDrinks();
     const before = await readAllCopies();
-    const offer = done(getLateDrinkOffer(await readAllRejections(), ME));
+    const offer = done(getLateDrinkOffer(await readAllRejections()));
     expect(offer.sessionId).toBe(SESSION_ID);
 
     const newId = done(await saveLateDrinks(offer));
@@ -1845,9 +1846,55 @@ describe('drinks that came too late for the session', () => {
     expect(await readRejections()).toEqual([]);
   });
 
+  it('are offered as the user left them, not as they first logged them', async () => {
+    const logRound = (drinkKey: DrinkKey) =>
+      done(SharedSessionOps.addRound(SESSION_ID, {drinkKey})).entryIds;
+    const [removed, given, changed] = [
+      logRound('wine'),
+      logRound('beer'),
+      logRound('cocktail'),
+    ];
+    const {entryId: claimed} = done(
+      SharedSessionOps.addUnclaimedDrink(SESSION_ID, {drinkKey: 'other'}),
+    );
+    await settle();
+    const entries = (await readAllCopies()).shared?.entries;
+    const mineIn = (ids: string[]) =>
+      done(ids.find(id => entries?.[id]?.target_uid === ME));
+    DS.removeSessionEntry(SESSION_ID, mineIn(removed));
+    SharedSessionOps.declineEntry(SESSION_ID, mineIn(given));
+    DS.editSessionEntry(SESSION_ID, mineIn(changed), {count: 3});
+    SharedSessionOps.claimEntries(SESSION_ID, [claimed]);
+    await settle();
+
+    // The server never had the drinks, so what was done to them fails too.
+    mockXhr.mockImplementation((_command: string, {type}: SentOp) =>
+      Promise.reject(
+        type === OP.ADD_ENTRY || type === OP.ADD_ROUND
+          ? refusal(CONST.HTTP_STATUS.UNPROCESSABLE, CODE.OUTSIDE_WINDOW)
+          : refusal(CONST.HTTP_STATUS.PERMISSION_DENIED, CODE.NO_ENTRY),
+      ),
+    );
+    await goOnline();
+
+    const rejections = await readAllRejections();
+    const {drinks} = done(getLateDrinkOffer(rejections));
+    expect(drinks.map(({key, count}) => [key, count])).toEqual([
+      ['cocktail', 3],
+      ['other', 1],
+    ]);
+    // Nothing on record but the four refused drinks and rounds themselves.
+    expect(Object.values(rejections ?? {}).map(({type}) => type)).toEqual([
+      OP.ADD_ROUND,
+      OP.ADD_ROUND,
+      OP.ADD_ROUND,
+      OP.ADD_ENTRY,
+    ]);
+  });
+
   it('are saved once, however often the button is tapped', async () => {
     await logLateDrinks();
-    const offer = done(getLateDrinkOffer(await readAllRejections(), ME));
+    const offer = done(getLateDrinkOffer(await readAllRejections()));
     const [first, second] = await Promise.all([
       saveLateDrinks(offer),
       saveLateDrinks(offer),
@@ -1860,7 +1907,7 @@ describe('drinks that came too late for the session', () => {
 
   it('are gone once the user lets them go', async () => {
     await logLateDrinks();
-    discardLateDrinks(done(getLateDrinkOffer(await readAllRejections(), ME)));
+    discardLateDrinks(done(getLateDrinkOffer(await readAllRejections())));
     await goOnline();
     expect(await readRejections()).toEqual([]);
     expect(sentOps()).toEqual([]);

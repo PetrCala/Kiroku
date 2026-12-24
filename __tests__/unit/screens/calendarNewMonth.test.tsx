@@ -229,6 +229,7 @@ jest.mock('@components/Info/HomeBanner', () => ({
   default: () => null,
   HomeBannerSkeleton: () => null,
 }));
+jest.mock('@components/LateDrinksCard', () => mockNothing());
 jest.mock('@components/LiveSessionCard', () => mockNothing());
 jest.mock('@components/ManageFriendPopover', () => mockNothing());
 jest.mock('@components/NoSessionsInfo', () => mockNothing());

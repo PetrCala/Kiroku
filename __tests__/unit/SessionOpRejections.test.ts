@@ -42,6 +42,7 @@ const shared = {
 
 function held(overrides: Partial<HeldData> = {}): HeldData {
   return {
+    userID: 'me',
     sharedSessions: {[SHARED_KEY]: shared},
     liveSession: undefined,
     storedSessions: undefined,
@@ -232,7 +233,7 @@ describe('buildRollbackUpdates', () => {
             ...old,
             type: OP.ADD_ENTRY,
             code: CODE.OUTSIDE_WINDOW,
-            payload: {entryId: 'e'},
+            late_drinks: {e: {ts: 1, key: 'beer', count: 1, source: 'phone'}},
           } as unknown as SessionOpRejection,
           unclaimed: {
             ...old,

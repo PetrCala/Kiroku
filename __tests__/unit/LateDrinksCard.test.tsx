@@ -21,9 +21,6 @@ jest.mock('react-native-onyx', () => {
     jest.requireActual<Record<string, unknown>>('react-native-onyx');
   return {...actual, __esModule: true, useOnyx: () => [mockRejections]};
 });
-jest.mock('@context/global/FirebaseContext', () => ({
-  useFirebase: () => ({auth: {currentUser: {uid: 'me'}}}),
-}));
 jest.mock('@hooks/useSharedSessionsEnabled', () => ({
   __esModule: true,
   default: () => mockIsEnabled,
@@ -99,7 +96,14 @@ const lateDrink = (entryId: string, count: number, at: number) => ({
   status: 422 as const,
   code: CONST.SHARED_SESSION.OP_ERROR_CODE.OUTSIDE_WINDOW,
   message: 'No',
-  payload: {entryId, ts: at, key: 'beer', count, source: 'phone'},
+  late_drinks: {
+    [entryId]: {
+      ts: at,
+      key: 'beer' as const,
+      count,
+      source: CONST.SESSION.ENTRY_SOURCE.PHONE,
+    },
+  },
   at,
 });
 
