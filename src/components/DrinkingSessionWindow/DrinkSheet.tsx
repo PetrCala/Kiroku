@@ -157,7 +157,6 @@ function DrinkSheet({
 
   const close = () => {
     saveTypedTime();
-    setPickedEntryId(null);
     onClose();
   };
 
@@ -451,6 +450,8 @@ function DrinkSheet({
       isVisible={isVisible}
       onClose={stepOut}
       onBackdropPress={close}
+      // Not before: the sheet would go over to another drink on its way out.
+      onModalHide={() => setPickedEntryId(null)}
       type={CONST.MODAL.MODAL_TYPE.BOTTOM_DOCKED}
       shouldUseGlassBackground>
       <View
