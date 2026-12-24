@@ -133,6 +133,7 @@ jest.mock('@components/ProfileImage', () => mockPart());
 jest.mock('@components/SupporterBadge', () => ({
   SupporterBadgeForUser: () => null,
 }));
+jest.mock('@components/NotificationCenter/NotificationBell', () => mockPart());
 jest.mock('@components/OfflineIndicator', () => mockPart());
 jest.mock('@components/Items/MonthlyOverviewCard', () => ({
   ...mockPart(),
