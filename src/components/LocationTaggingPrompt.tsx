@@ -63,10 +63,14 @@ function LocationTaggingPrompt() {
     // the OS grant, and the prompt is marked answered either way.
     requestPermission('location', {shouldAlertOnDenial: false})
       .then(isGranted =>
-        Preferences.updatePreferences({
-          location_prompt_seen: true,
-          ...(isGranted ? {track_location_during_sessions: true} : {}),
-        }),
+        Preferences.updatePreferences(
+          {
+            location_prompt_seen: true,
+            ...(isGranted ? {track_location_during_sessions: true} : {}),
+          },
+          // After "Don't Allow" there is only the mark that they were asked.
+          {isUserChange: isGranted},
+        ),
       )
       .catch(error => {
         // The modal has no other way out, so close it anyway. The OS has

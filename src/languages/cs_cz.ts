@@ -578,9 +578,6 @@ export default {
     },
     saving: 'Ukládání vašich předvoleb…',
     unsavedChanges: 'Máte neuložené změny. Opravdu se chcete vrátit zpět?',
-    error: {
-      save: 'Nepodařilo se uložit vaše předvolby. Zkuste to prosím znovu.',
-    },
   },
   locationPrompt: {
     title: 'Označování drinků polohou',
@@ -2431,11 +2428,6 @@ export default {
       statusUpdateFailed: {
         title: 'Nepodařilo se aktualizovat stav',
         message: 'Při aktualizaci stavu došlo k chybě. Zkuste to prosím znovu.',
-      },
-      themeUpdateFailed: {
-        title: 'Nepodařilo se aktualizovat motiv',
-        message:
-          'Při aktualizaci motivu došlo k chybě. Zkuste to prosím znovu.',
       },
       timezoneUpdateFailed: {
         title: 'Nepodařilo se aktualizovat časové pásmo',

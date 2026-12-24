@@ -52,6 +52,7 @@ import {PALETTES} from '@libs/SessionColorPalettes';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import Log from '@libs/Log';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
+import {getFieldsToRestore} from '@libs/WriteRollback';
 import ERRORS from '@src/ERRORS';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import * as Session from './Session';
@@ -373,10 +374,34 @@ async function sendVerifyEmailLink(
   await Onyx.set(ONYXKEYS.VERIFY_EMAIL_SEND_FAILED, null);
 }
 
+/** What puts the changed fields of the user's own profile back. */
+function getProfileFailureData(
+  userID: UserID,
+  changes: Partial<Profile>,
+): OnyxUpdate[] {
+  return [
+    {
+      onyxMethod: Onyx.METHOD.MERGE,
+      key: ONYXKEYS.USER_DATA_LIST,
+      value: {
+        [userID]: {
+          profile: getFieldsToRestore(
+            ONYXKEYS.USER_DATA_LIST,
+            [userID, 'profile'],
+            changes,
+          ),
+        },
+      },
+    },
+  ];
+}
+
 /**
  * Change a user's display name via kiroku-api, keeping the Firebase Auth
  * profile in sync. The server owns the nickname-index rebuild; the optimistic
- * Onyx update mirrors the server's `onyxData`.
+ * Onyx update mirrors the server's `onyxData`. The server can refuse the name
+ * for its wording: the old one goes back and the user is told. The Firebase Auth
+ * profile keeps the refused name, which is never shown.
  *
  * @param user User to change the display name for
  * @param newDisplayName The new display name
@@ -395,7 +420,14 @@ function changeDisplayName(user: User | null, newDisplayName: string): void {
   API.write(
     WRITE_COMMANDS.UPDATE_DISPLAY_NAME,
     {displayName: newDisplayName},
-    {optimisticData},
+    {
+      optimisticData,
+      successData: optimisticData,
+      failureData: getProfileFailureData(user.uid, {
+        display_name: newDisplayName,
+      }),
+      refusalError: ERRORS.USER.NICKNAME_UPDATE_FAILED,
+    },
   );
   updateProfile(user, {displayName: newDisplayName}).catch(() => {
     // Auth profile sync is best-effort; the server write is authoritative.
@@ -404,7 +436,8 @@ function changeDisplayName(user: User | null, newDisplayName: string): void {
 
 /**
  * Change a user's first/last name via kiroku-api. The optimistic Onyx update
- * mirrors the server's `onyxData`.
+ * mirrors the server's `onyxData`. If the server refuses the change, the old
+ * name goes back and the user is told.
  *
  * @param user User to change the name for
  * @param firstName The new first name
@@ -430,7 +463,15 @@ function changeUserName(
   API.write(
     WRITE_COMMANDS.UPDATE_LEGAL_NAME,
     {firstName, lastName},
-    {optimisticData},
+    {
+      optimisticData,
+      successData: optimisticData,
+      failureData: getProfileFailureData(user.uid, {
+        first_name: firstName,
+        last_name: lastName,
+      }),
+      refusalError: ERRORS.USER.NAME_UPDATE_FAILED,
+    },
   );
 }
 
@@ -481,7 +522,10 @@ async function setAppUpdateDismissed(timestamp: Timestamp): Promise<void> {
  * The request is awaited, because the queue never says that the server turned
  * a write down and the username screen has to. Any other failure (offline, a
  * server error, no answer in time) leaves the write in the queue, so it
- * doesn't hold up onboarding.
+ * doesn't hold up onboarding. If the server refuses the name from there, the
+ * old one goes back and the user is told. `username_chosen` stays, although the
+ * account has none: taking it back would open the username screen on the spot,
+ * over a live session too. It comes when the app next opens.
  *
  * The queue sends as whoever is signed in, and so does everything onboarding
  * does next. With `user` no longer signed in once the wait is over, this
@@ -547,7 +591,14 @@ async function setUsername(
     API.write(
       WRITE_COMMANDS.SET_USERNAME,
       {username: trimmed},
-      {optimisticData: usernameData},
+      {
+        optimisticData: usernameData,
+        successData: usernameData,
+        failureData: getProfileFailureData(user.uid, {
+          display_name: trimmed,
+        }),
+        refusalError: ERRORS.USER.USERNAME_UPDATE_FAILED,
+      },
     );
   } finally {
     clearTimeout(timer);

@@ -11,12 +11,15 @@ import Text from '@components/Text';
 import TextInput from '@components/TextInput';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
+import isWrongPasswordError from '@libs/isWrongPasswordError';
 import Navigation from '@libs/Navigation/Navigation';
+import {getOAuthCredential} from '@libs/OAuthCredential';
 import type {SettingsNavigatorParamList} from '@navigation/types';
 import variables from '@styles/variables';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import * as ValidationUtils from '@libs/ValidationUtils';
 import * as CloseAccount from '@userActions/CloseAccount';
+import * as FormActions from '@userActions/FormActions';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type SCREENS from '@src/SCREENS';
@@ -40,6 +43,8 @@ function DeleteAccountScreen({route}: DeleteAccountScreenProps) {
   const providerId =
     currentUser?.providerData[0]?.providerId ?? CONST.AUTH_PROVIDER.PASSWORD;
   const isOAuthUser = providerId !== CONST.AUTH_PROVIDER.PASSWORD;
+  // Deleting takes a fresh sign-in, which the web can't ask Apple or Google for.
+  const canConfirmIdentity = !isOAuthUser || !!getOAuthCredential[providerId];
 
   const [isLoading, setIsLoading] = useState(false);
   const [loadingText, setLoadingText] = useState('');
@@ -47,8 +52,15 @@ function DeleteAccountScreen({route}: DeleteAccountScreenProps) {
   const [reasonForLeaving, setReasonForLeaving] = useState('');
   const [password, setPassword] = useState('');
 
-  // Clear the form error when the screen unmounts
-  useEffect(() => () => CloseAccount.clearError(), []);
+  // Clear the form errors when the screen unmounts. The one under the password
+  // also when it opens, for a visit that ended with the app being closed.
+  useEffect(() => {
+    FormActions.clearErrorFields(ONYXKEYS.FORMS.CLOSE_ACCOUNT_FORM);
+    return () => {
+      FormActions.clearErrorFields(ONYXKEYS.FORMS.CLOSE_ACCOUNT_FORM);
+      CloseAccount.clearError();
+    };
+  }, []);
 
   const hideConfirmModal = () => {
     setConfirmModalVisibility(false);
@@ -70,6 +82,15 @@ function DeleteAccountScreen({route}: DeleteAccountScreenProps) {
         setIsLoading(false);
       } catch (error) {
         setIsLoading(false);
+        if (!isOAuthUser && isWrongPasswordError(error)) {
+          hideConfirmModal();
+          FormActions.setFieldError(
+            ONYXKEYS.FORMS.CLOSE_ACCOUNT_FORM,
+            INPUT_IDS.PASSWORD,
+            translate('errors.auth.wrongPassword.message'),
+          );
+          return;
+        }
         // The navigation back to the public screens happens automatically upon Auth state change, so there is no need to call it here
         ErrorUtils.raiseAppError(ERRORS.AUTH.ACCOUNT_DELETION_FAILED, error);
       }
@@ -95,6 +116,20 @@ function DeleteAccountScreen({route}: DeleteAccountScreenProps) {
 
   if (isLoading) {
     return <FullScreenLoadingIndicator loadingText={loadingText} />;
+  }
+
+  if (!canConfirmIdentity) {
+    return (
+      <ScreenWrapper testID={DeleteAccountScreen.displayName}>
+        <HeaderWithBackButton
+          title={translate('deleteAccountScreen.deleteAccount')}
+          onBackButtonPress={() => Navigation.goBack()}
+        />
+        <Text style={[styles.mh5]}>
+          {translate('deleteAccountScreen.error.unsupportedProvider')}
+        </Text>
+      </ScreenWrapper>
+    );
   }
 
   let providerName: string;
@@ -132,6 +167,8 @@ function DeleteAccountScreen({route}: DeleteAccountScreenProps) {
             label={translate('deleteAccountScreen.enterMessageHere')}
             aria-label={translate('deleteAccountScreen.enterMessageHere')}
             role={CONST.ROLE.PRESENTATION}
+            // The spinner replaces the form, so what was typed comes back here.
+            defaultValue={reasonForLeaving}
             containerStyles={[styles.mt5]}
           />
           {!isOAuthUser ? (
@@ -146,6 +183,7 @@ function DeleteAccountScreen({route}: DeleteAccountScreenProps) {
                 label={translate('deleteAccountScreen.enterPassword')}
                 aria-label={translate('deleteAccountScreen.enterPassword')}
                 role={CONST.ROLE.PRESENTATION}
+                defaultValue={password}
                 containerStyles={[styles.mt5]}
                 autoCorrect={false}
                 inputMode={CONST.INPUT_MODE.TEXT}

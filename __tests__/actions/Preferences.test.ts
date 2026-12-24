@@ -67,7 +67,7 @@ describe('updatePreferences', () => {
     expect(mockedWrite).toHaveBeenCalledWith(
       WRITE_COMMANDS.UPDATE_PREFERENCES,
       updates,
-      {
+      expect.objectContaining({
         optimisticData: [
           {
             onyxMethod: 'merge',
@@ -75,7 +75,7 @@ describe('updatePreferences', () => {
             value: updates,
           },
         ],
-      },
+      }),
     );
   });
 

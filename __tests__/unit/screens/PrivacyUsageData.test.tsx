@@ -266,6 +266,41 @@ it('goes back and says so when the server refuses, until it is dismissed', async
   expect(screen.queryByText(ERROR)).toBeNull();
 });
 
+// These have no line of their own for a refusal: the user is told in an alert
+// (`RefusedWriteAlert`), and the switch has to agree with it.
+it.each([
+  ['crashReporting', 'crash_reporting_enabled', true, false],
+  ['emailMarketing', 'email_marketing_consent', false, true],
+  [
+    'trackLocationDuringSessions',
+    'track_location_during_sessions',
+    false,
+    true,
+  ],
+])(
+  'the %s switch goes back when the server refuses',
+  async (name, field, valueBefore, valueAsked) => {
+    let refuse: () => void = () => {};
+    mockXhr.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          refuse = () =>
+            reject(new HttpsError({message: 'Bad Request', status: '400'}));
+        }),
+    );
+    await renderScreen({[field]: valueBefore});
+    const getThisSwitch = () =>
+      screen.getByLabelText(`privacyScreen.${name}.label`);
+    fireEvent(getThisSwitch(), 'valueChange', valueAsked);
+    await settle();
+    expect(getThisSwitch().props.value).toBe(valueAsked);
+
+    refuse();
+    await settle();
+    expect(getThisSwitch().props.value).toBe(valueBefore);
+  },
+);
+
 it('follows a change made on another device after one made here', async () => {
   await renderScreen({});
   fireEvent(getSwitch(), 'valueChange', true);

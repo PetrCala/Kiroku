@@ -146,6 +146,13 @@ function ConnectedAccountsScreen({route}: ConnectedAccountsScreenProps) {
     },
   ];
 
+  // The web has no way to get a credential from Apple or Google.
+  const isConnectMissing = rows.some(
+    r =>
+      r.providerId !== CONST.AUTH_PROVIDER.PASSWORD &&
+      !r.isLinked &&
+      !getOAuthCredential[r.providerId],
+  );
   const linkedCount = rows.filter(r => r.isLinked).length;
   const isLastProvider = linkedCount <= 1;
   const appleRow = rows.find(r => r.providerId === CONST.AUTH_PROVIDER.APPLE);
@@ -264,6 +271,11 @@ function ConnectedAccountsScreen({route}: ConnectedAccountsScreenProps) {
             }}
           />
         ))}
+        {isConnectMissing ? (
+          <Text style={[styles.textSupporting, styles.mt3, styles.mb5]}>
+            {translate('connectedAccounts.useTheApp')}
+          </Text>
+        ) : null}
         {appleUsesPrivateRelay && linkedSet.has(CONST.AUTH_PROVIDER.APPLE) ? (
           <Text style={[styles.textSupporting, styles.mt3, styles.mb5]}>
             {translate('connectedAccounts.privateRelay')}
@@ -419,7 +431,7 @@ function ProviderRowView({
           onPress={onUnlink}
         />
       );
-    } else {
+    } else if (getOAuthCredential[row.providerId]) {
       actionButton = (
         <Button
           small

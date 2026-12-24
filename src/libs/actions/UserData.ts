@@ -9,6 +9,8 @@ import type {
 } from '@libs/API/parameters';
 import DateUtils from '@libs/DateUtils';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
+import {getFieldsToRestore} from '@libs/WriteRollback';
+import ERRORS from '@src/ERRORS';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {SelectedTimezone, Timezone} from '@src/types/onyx/UserData';
 
@@ -32,13 +34,39 @@ function timezoneOptimisticData(
   ];
 }
 
+/** What puts the timezone back that was there before. */
+function timezoneFailureData(
+  currentUserID: string,
+  timezone: Timezone,
+): OnyxUpdate[] {
+  return [
+    {
+      onyxMethod: Onyx.METHOD.MERGE,
+      key: ONYXKEYS.USER_DATA_LIST,
+      value: {
+        [currentUserID]: getFieldsToRestore(
+          ONYXKEYS.USER_DATA_LIST,
+          [currentUserID],
+          {timezone},
+        ),
+      },
+    },
+  ];
+}
+
 /**
  * Persist the user's timezone via the kiroku-api preferences endpoint,
  * normalizing deprecated IANA names first. The server replaces
  * `users/$uid/timezone` with the object sent, so callers MUST pass the complete
  * `{selected, automatic}` — a partial write would drop the other field.
+ *
+ * @param options.isUserChange Whether the user flipped the switch, and is told
+ *   if the server refuses it. The app also does this on its own, silently.
  */
-function updateAutomaticTimezone(timezone: Timezone) {
+function updateAutomaticTimezone(
+  timezone: Timezone,
+  {isUserChange = false}: {isUserChange?: boolean} = {},
+) {
   const auth = getFirebaseAuth();
   const currentUserID = auth.currentUser?.uid;
 
@@ -51,8 +79,15 @@ function updateAutomaticTimezone(timezone: Timezone) {
     timezone: formattedTimezone,
   };
 
+  const optimisticData = timezoneOptimisticData(
+    currentUserID,
+    formattedTimezone,
+  );
   API.write(WRITE_COMMANDS.UPDATE_AUTOMATIC_TIMEZONE, parameters, {
-    optimisticData: timezoneOptimisticData(currentUserID, formattedTimezone),
+    optimisticData,
+    successData: optimisticData,
+    failureData: timezoneFailureData(currentUserID, formattedTimezone),
+    ...(isUserChange ? {refusalError: ERRORS.USER.TIMEZONE_UPDATE_FAILED} : {}),
   });
 }
 
@@ -77,8 +112,15 @@ function saveSelectedTimezone(selectedTimezone: SelectedTimezone) {
     timezone: formattedTimezone,
   };
 
+  const optimisticData = timezoneOptimisticData(
+    currentUserID,
+    formattedTimezone,
+  );
   API.write(WRITE_COMMANDS.UPDATE_SELECTED_TIMEZONE, parameters, {
-    optimisticData: timezoneOptimisticData(currentUserID, formattedTimezone),
+    optimisticData,
+    successData: optimisticData,
+    failureData: timezoneFailureData(currentUserID, formattedTimezone),
+    refusalError: ERRORS.USER.TIMEZONE_UPDATE_FAILED,
   });
 }
 

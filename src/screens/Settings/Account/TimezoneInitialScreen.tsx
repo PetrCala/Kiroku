@@ -43,13 +43,16 @@ function TimezoneInitialScreen({route}: TimezoneInitialScreenProps) {
   const updateAutomaticTimezone = (isAutomatic: boolean) => {
     const defaultTimezone =
       timezone.selected ?? CONST.DEFAULT_TIME_ZONE.selected;
-    UserData.updateAutomaticTimezone({
-      automatic: isAutomatic,
-      selected:
-        isAutomatic && !isEmptyObject(currentTimezone)
-          ? currentTimezone
-          : defaultTimezone,
-    });
+    UserData.updateAutomaticTimezone(
+      {
+        automatic: isAutomatic,
+        selected:
+          isAutomatic && !isEmptyObject(currentTimezone)
+            ? currentTimezone
+            : defaultTimezone,
+      },
+      {isUserChange: true},
+    );
   };
 
   return (

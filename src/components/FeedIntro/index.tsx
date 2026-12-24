@@ -71,10 +71,14 @@ function FeedIntro({isVisible, userID, profile, preferences}: FeedIntroProps) {
     scrollHeight === 0 || scrollHeight - bodyHeight >= PREVIEW_HEIGHT;
 
   const onContinue = () => {
-    PreferencesActions.updatePreferences({
-      default_session_visibility: visibility,
-      feed_intro_seen_at: Date.now(),
-    });
+    PreferencesActions.updatePreferences(
+      {
+        default_session_visibility: visibility,
+        feed_intro_seen_at: Date.now(),
+      },
+      // Going on with what was already chosen changes nothing for them.
+      {isUserChange: visibility !== getDefaultSessionVisibility(preferences)},
+    );
   };
 
   const question = translate('sessionVisibilityChoice.question');

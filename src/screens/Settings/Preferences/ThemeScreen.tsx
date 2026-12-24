@@ -9,12 +9,10 @@ import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
-import * as ErrorUtils from '@libs/ErrorUtils';
 import * as Preferences from '@userActions/Preferences';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {Theme} from '@src/types/onyx';
-import ERRORS from '@src/ERRORS';
 import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
 
 function ThemeScreen() {
@@ -32,14 +30,9 @@ function ThemeScreen() {
 
   const onSelectRow = (theme: Theme) => {
     (async () => {
-      try {
-        setIsLoading(true);
-        await Preferences.updateTheme(theme);
-      } catch (error) {
-        ErrorUtils.raiseAppError(ERRORS.USER.THEME_UPDATE_FAILED, error);
-      } finally {
-        setIsLoading(false);
-      }
+      setIsLoading(true);
+      await Preferences.updateTheme(theme);
+      setIsLoading(false);
     })();
   };
 

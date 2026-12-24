@@ -1,6 +1,5 @@
-import React, {useState} from 'react';
+import React from 'react';
 import {View} from 'react-native';
-import showAlert from '@components/Alert';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import Navigation from '@libs/Navigation/Navigation';
 import ScreenWrapper from '@components/ScreenWrapper';
@@ -45,14 +44,6 @@ function ColorPaletteScreen() {
   const {translate} = useLocalize();
   const preferences = useCurrentUserPreferences();
   const customAccess = useFeatureAccess('CUSTOM_COLOR_PALETTE');
-  const [pendingSelection, setPendingSelection] = useState<
-    PaletteId | 'custom' | null
-  >(null);
-  const [saving, setSaving] = useState(false);
-  const [pendingUseOwnForOthers, setPendingUseOwnForOthers] = useState<
-    boolean | null
-  >(null);
-  const [savingUseOwnForOthers, setSavingUseOwnForOthers] = useState(false);
 
   // Selection accent uses the app brand color (yellowStrong) so the picker stays
   // visually integrated with the rest of the app.
@@ -66,72 +57,26 @@ function ColorPaletteScreen() {
   const activePresetId = matchedPresetId ?? DEFAULT_PALETTE_ID;
   const customPalette = preferences?.custom_session_color_palette;
 
-  // Whether the custom slot reads as selected: a pending tap wins, otherwise
-  // fall back to whichever palette is actually active.
-  const isCustomSelected = pendingSelection
-    ? pendingSelection === 'custom'
-    : isCustomActive;
+  // Which preset row reads as selected: none when the custom slot is active.
+  const selectedPresetId = isCustomActive ? null : activePresetId;
 
-  // Which preset row reads as selected: a pending preset tap wins; none when the
-  // custom slot is the selection.
-  let selectedPresetId: PaletteId | null;
-  if (pendingSelection === 'custom') {
-    selectedPresetId = null;
-  } else if (pendingSelection) {
-    selectedPresetId = pendingSelection;
-  } else if (isCustomActive) {
-    selectedPresetId = null;
-  } else {
-    selectedPresetId = activePresetId;
-  }
-
-  // Optimistic preview: a just-tapped selection wins; otherwise show the active
-  // custom palette when it's active, falling back to the active preset.
-  let displayPalette: SessionColorPalette;
-  if (pendingSelection === 'custom') {
-    displayPalette = customPalette ?? PALETTES[activePresetId];
-  } else if (pendingSelection) {
-    displayPalette = PALETTES[pendingSelection];
-  } else if (isCustomActive && activePalette) {
-    displayPalette = activePalette;
-  } else {
-    displayPalette = PALETTES[activePresetId];
-  }
+  const displayPalette =
+    isCustomActive && activePalette ? activePalette : PALETTES[activePresetId];
 
   const onSelectPalette = (id: PaletteId) => {
-    if (saving || id === selectedPresetId) {
+    if (id === selectedPresetId) {
       return;
     }
-    setPendingSelection(id);
-    setSaving(true);
-    Preferences.updatePreferences({
-      session_color_palette: PALETTES[id],
-    })
-      .catch(error => {
-        setPendingSelection(null);
-        const errorMessage = error instanceof Error ? error.message : '';
-        showAlert(translate('preferencesScreen.error.save'), errorMessage);
-      })
-      .finally(() => setSaving(false));
+    Preferences.updatePreferences({session_color_palette: PALETTES[id]});
   };
 
   // Select the saved custom palette as the active one (parallels onSelectPalette
   // but sources the colors from the custom slot).
   const onSelectCustom = () => {
-    if (saving || !customPalette || isCustomSelected) {
+    if (!customPalette || isCustomActive) {
       return;
     }
-    setPendingSelection('custom');
-    setSaving(true);
-    Preferences.updatePreferences({
-      session_color_palette: customPalette,
-    })
-      .catch(error => {
-        setPendingSelection(null);
-        const errorMessage = error instanceof Error ? error.message : '';
-        showAlert(translate('preferencesScreen.error.save'), errorMessage);
-      })
-      .finally(() => setSaving(false));
+    Preferences.updatePreferences({session_color_palette: customPalette});
   };
 
   // Locked (Plus-gated, non-supporter) users are routed to the paywall; everyone
@@ -144,26 +89,14 @@ function ColorPaletteScreen() {
     );
   };
 
-  const persistedUseOwnForOthers =
+  const isUseOwnForOthersEnabled =
     preferences?.use_own_palette_for_others === true;
-  const displayUseOwnForOthers =
-    pendingUseOwnForOthers ?? persistedUseOwnForOthers;
 
   const onToggleUseOwnForOthers = (next: boolean) => {
-    if (savingUseOwnForOthers || next === displayUseOwnForOthers) {
+    if (next === isUseOwnForOthersEnabled) {
       return;
     }
-    setPendingUseOwnForOthers(next);
-    setSavingUseOwnForOthers(true);
-    Preferences.updatePreferences({
-      use_own_palette_for_others: next,
-    })
-      .catch(error => {
-        setPendingUseOwnForOthers(null);
-        const errorMessage = error instanceof Error ? error.message : '';
-        showAlert(translate('preferencesScreen.error.save'), errorMessage);
-      })
-      .finally(() => setSavingUseOwnForOthers(false));
+    Preferences.updatePreferences({use_own_palette_for_others: next});
   };
 
   // The "Custom" entry. Three shapes: a locked upsell row (Plus-gated,
@@ -207,11 +140,11 @@ function ColorPaletteScreen() {
             styles.flexRow,
             styles.mb2,
             styles.overflowHidden,
-            StyleUtils.getColorAccentRowStyle(isCustomSelected ? accent : null),
+            StyleUtils.getColorAccentRowStyle(isCustomActive ? accent : null),
           ]}>
           <PressableWithFeedback
             accessibilityLabel={translate('colorPaletteScreen.custom.select')}
-            accessibilityState={{selected: isCustomSelected}}
+            accessibilityState={{selected: isCustomActive}}
             onPress={onSelectCustom}
             wrapperStyle={styles.flex1}
             style={[
@@ -246,7 +179,7 @@ function ColorPaletteScreen() {
                 ))}
               </View>
             </View>
-            {isCustomSelected ? (
+            {isCustomActive ? (
               <Icon
                 src={KirokuIcons.Checkmark}
                 fill={accent}
@@ -358,7 +291,7 @@ function ColorPaletteScreen() {
               accessibilityLabel={translate(
                 'colorPaletteScreen.useOwnPaletteForOthers.label',
               )}
-              isOn={displayUseOwnForOthers}
+              isOn={isUseOwnForOthersEnabled}
               onToggle={onToggleUseOwnForOthers}
             />
           </View>
