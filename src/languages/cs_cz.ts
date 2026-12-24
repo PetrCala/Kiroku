@@ -377,6 +377,7 @@ export default {
     noFriendsFound: 'Nebyli nalezeni žádní přátelé.',
     trySearching: 'Zkuste vyhledat jiné uživatele.',
     hasNoFriends: 'Tento uživatel ještě nepřidal žádné přátele.',
+    noCommonFriends: 'Nemáte žádné společné přátele.',
   },
   friendSearchScreen: {
     noUsersFound: 'Neexistují žádní uživatelé s touto přezdívkou.',
@@ -1204,6 +1205,7 @@ export default {
     title: 'Profil',
     titleNotSelf: 'Profil uživatele',
     seeAllFriends: 'Zobrazit všechny přátele',
+    seeCommonFriends: 'Zobrazit společné přátele',
     manageFriend: 'Spravovat přítele',
     report: 'Nahlásit',
     unfriendPrompt: 'Opravdu chcete tohoto uživatele odebrat z přátel?',

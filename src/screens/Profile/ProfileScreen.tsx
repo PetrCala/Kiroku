@@ -84,8 +84,6 @@ function ProfileScreen({route}: ProfileScreenProps) {
   const {isReady: didScreenTransitionEnd, onEntryTransitionEnd} =
     useReadyAfterScreenTransition();
   const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);
-  const [friendCount, setFriendCount] = useState(0);
-  const [commonFriendCount, setCommonFriendCount] = useState(0);
   // The locally-navigated month, tagged with the user it was navigated for. The
   // tag lets the derivation below fall back to today when the viewed user
   // changes (the reused-instance edge) without an effect — `setState` in an
@@ -167,12 +165,25 @@ function ProfileScreen({route}: ProfileScreenProps) {
   // viewer's own friends back from Onyx (hydrated below via `openFriendList`).
   const selfFriends =
     user && user.uid !== userID ? userDataList?.[user.uid]?.friends : friends;
+  const isFriend = !isSelf && !!selfFriends?.[userID];
   // The signed-in user's own outbound block list. Used to (a) exclude blocked
   // users from the common-friends count and (b) hard-gate the profile of a user
   // we've blocked into the empty state even if a stale cache still holds their
   // data (the server denies block-gated reads, but a cached entry may linger).
   const myBlocked = user ? userDataList?.[user.uid]?.blocked : undefined;
   const isViewingBlockedUser = !isSelf && isBlocked(myBlocked, userID);
+  // Counted in render, so the row and the friendship always change together.
+  const friendCount = objKeys(friends).length;
+  const commonFriendCount = getCommonFriendsCount(
+    objKeys(selfFriends),
+    objKeys(friends),
+    myBlocked,
+  );
+  // The row shows on your own profile, on a friend's, and for anybody else when
+  // the two of you have common friends. A friend's list has at least the viewer
+  // in it, so while it is empty it hasn't loaded and there is no row yet.
+  const shouldShowFriendsRow =
+    isSelf || commonFriendCount > 0 || (isFriend && friendCount > 0);
   // A friend who hid their drinking data (`hide_from_all` / `hidden_from`)
   // returns a readable profile, but the server evicts their preferences,
   // sessions, and status (#786). That is NOT an unreachable profile: render it
@@ -217,18 +228,6 @@ function ProfileScreen({route}: ProfileScreenProps) {
     }
     Profile.openFriendList(user.uid);
   }, [user, userID]);
-
-  // Monitor friends count
-  useEffect(() => {
-    const newFriendCount = friends ? objKeys(friends).length : 0;
-    const newCommonFriendCount = getCommonFriendsCount(
-      objKeys(selfFriends),
-      objKeys(friends),
-      myBlocked,
-    );
-    setFriendCount(newFriendCount);
-    setCommonFriendCount(newCommonFriendCount);
-  }, [friends, selfFriends, myBlocked]);
 
   const header = (
     <HeaderWithBackButton
@@ -331,18 +330,25 @@ function ProfileScreen({route}: ProfileScreenProps) {
           userID={userID}
           profileData={profileData} // For live propagation of current user
         />
-        <View style={[styles.profileFriendsInfoContainer, styles.borderBottom]}>
-          <View style={[styles.flexGrow1, styles.flexRow]}>
-            <Text>{friendCountLabel}</Text>
-            <Text style={styles.ml2}>{friendCountText}</Text>
+        {!!shouldShowFriendsRow && (
+          <View
+            style={[styles.profileFriendsInfoContainer, styles.borderBottom]}>
+            <View style={[styles.flexGrow1, styles.flexRow]}>
+              <Text>{friendCountLabel}</Text>
+              <Text style={styles.ml2}>{friendCountText}</Text>
+            </View>
+            <Button
+              text={translate(
+                isSelf || isFriend
+                  ? 'profileScreen.seeAllFriends'
+                  : 'profileScreen.seeCommonFriends',
+              )}
+              style={[styles.bgTransparent, styles.p0]}
+              textStyles={styles.link}
+              onPress={onSeeAllFriendsButtonPress}
+            />
           </View>
-          <Button
-            text={translate('profileScreen.seeAllFriends')}
-            style={[styles.bgTransparent, styles.p0]}
-            textStyles={styles.link}
-            onPress={onSeeAllFriendsButtonPress}
-          />
-        </View>
+        )}
         <View style={styles.ph2}>
           {preferences ? (
             <>

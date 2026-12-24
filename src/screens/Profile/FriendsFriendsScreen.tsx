@@ -7,7 +7,7 @@ import type {
 import {useCallback, useEffect, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import {useFirebase} from '@context/global/FirebaseContext';
-import {isEmptyArray} from '@src/types/utils/EmptyObject';
+import {isEmptyArray, isEmptyObject} from '@src/types/utils/EmptyObject';
 import {searchArrayByText, getNicknameMapping} from '@libs/Search';
 import * as Profile from '@userActions/Profile';
 import SearchResult from '@components/Search/SearchResult';
@@ -53,9 +53,14 @@ function FriendsFriendsScreen({route}: FriendsFriendsScreenProps) {
   const user = auth.currentUser;
   const {translate} = useLocalize();
   const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);
+  const [isLoadingApp] = useOnyx(ONYXKEYS.IS_LOADING_APP);
   // The target user's friends, read via the kiroku-api into
   // `userDataList[userID].friends` (replacing the direct Firebase read).
   const friends = userDataList?.[userID]?.friends;
+  const ownFriends = userData?.friends;
+  // Your own list and a friend's show everybody on them. Anybody else's shows
+  // the friends the two of you have in common.
+  const isWholeList = user?.uid === userID || !!ownFriends?.[userID];
   // Consumption filter (#760): exclude anyone the signed-in user has blocked
   // from the viewed user's friend list, so a user I blocked never appears in
   // their "common"/"other" friends (counts or rows). `blocked` is my own
@@ -65,7 +70,10 @@ function FriendsFriendsScreen({route}: FriendsFriendsScreenProps) {
   // referentially stable; this render-scoped copy serves the synchronous render
   // paths (search handlers + the empty-state check).
   const blocked = userData?.blocked;
-  const visibleFriendIds = filterBlockedUsers(objKeys(friends), blocked);
+  const friendIdsNotBlocked = filterBlockedUsers(objKeys(friends), blocked);
+  const visibleFriendIds = isWholeList
+    ? friendIdsNotBlocked
+    : getCommonFriends(objKeys(ownFriends), friendIdsNotBlocked);
   const [searching, setSearching] = useState<boolean>(false);
   const [displayedFriends, setDisplayedFriends] = useState<UserSearchResults>(
     [],
@@ -75,9 +83,23 @@ function FriendsFriendsScreen({route}: FriendsFriendsScreenProps) {
   const [requestStatuses, setRequestStatuses] = useState<
     Record<string, FriendRequestStatus | undefined>
   >({});
-  const [noUsersFound, setNoUsersFound] = useState<boolean>(false);
   const [displayData, setDisplayData] = useState<ProfileList>({});
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  // Whose list has been read, and whether as a friend's. When the person becomes
+  // a friend the list is read again, and shows as loading until that lands.
+  const [loadedList, setLoadedList] = useState<{
+    userID: string;
+    isWholeList: boolean;
+  } | null>(null);
+  if (loadedList?.isWholeList && !isWholeList) {
+    setLoadedList({...loadedList, isWholeList: false});
+  }
+  const isLoading =
+    loadedList?.userID !== userID || (isWholeList && !loadedList.isWholeList);
+  // A search narrows `displayedFriends`; the list on screen follows the
+  // friendship as well.
+  const listedFriends = displayedFriends.filter(id =>
+    visibleFriendIds.includes(id),
+  );
 
   const onLocalSearch = (searchText: string) => {
     try {
@@ -102,7 +124,7 @@ function FriendsFriendsScreen({route}: FriendsFriendsScreenProps) {
       return [];
     }
 
-    return displayedFriends
+    return listedFriends
       .filter(id => commonFriends.includes(id) === renderCommonFriends)
       .map(id => (
         <SearchResult
@@ -150,54 +172,53 @@ function FriendsFriendsScreen({route}: FriendsFriendsScreenProps) {
     updateRequestStatuses(userData?.friend_requests);
   }, [userData?.friend_requests]);
 
-  const updateHooksBasedOnSearchResults = useCallback(
-    async (searchResults: UserSearchResults): Promise<void> => {
-      await updateDisplayData(searchResults);
-      const newNoUsersFound = isEmptyArray(searchResults);
-      setNoUsersFound(newNoUsersFound);
-    },
-    [updateDisplayData],
-  );
-
-  const fetchData = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      // Read the target user's friends via the kiroku-api (merged into
-      // `userDataList[userID].friends`), replacing the direct Firebase read.
-      await Profile.openFriendList(userID);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [userID]);
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-
   // Re-issue the friends read when connectivity resumes. `openFriendList` goes
   // through `makeRequestWithSideEffects`, which DISCARDS a read while offline
-  // instead of queueing it (unlike `API.write`), and the mount effect above is
-  // keyed on `fetchData`/`userID` so it never re-runs on reconnect — without
-  // this an offline mount leaves the screen stuck on its empty state. Call the
-  // read directly (not `fetchData`, which toggles `isLoading`): it carries no
-  // optimistic data and refreshes `userDataList[userID].friends` in place, which
-  // cascades through the `initialSearch` effect to repaint the list.
-  useNetwork({
+  // instead of queueing it (unlike `API.write`), and the effect below doesn't
+  // re-run on reconnect. Without this an offline mount leaves the screen stuck
+  // on its empty state. The read carries no optimistic data and refreshes
+  // `userDataList[userID].friends` in place, which cascades through the
+  // `initialSearch` effect to repaint the list.
+  const {isOffline} = useNetwork({
     onReconnect: () => {
       Profile.openFriendList(userID);
     },
   });
 
+  // Until the viewer's own friends load, the screen can't tell whether this is a
+  // friend. The app never finishes loading offline, so don't wait for it there.
+  const isFriendshipUnknown =
+    !ownFriends &&
+    !isOffline &&
+    (isLoadingApp !== false || isEmptyObject(userData));
+
+  // Read the target user's friends via the kiroku-api (merged into
+  // `userDataList[userID].friends`), once it's known whether they're a friend.
+  useEffect(() => {
+    if (!isLoading || isFriendshipUnknown) {
+      return;
+    }
+    let isActive = true;
+    Profile.openFriendList(userID).finally(() => {
+      if (isActive) {
+        setLoadedList({userID, isWholeList});
+      }
+    });
+    return () => {
+      isActive = false;
+    };
+  }, [userID, isWholeList, isLoading, isFriendshipUnknown]);
+
   useEffect(() => {
     const initialSearch = async (): Promise<void> => {
       setSearching(true);
       const friendIds = filterBlockedUsers(objKeys(friends), blocked);
-      await updateHooksBasedOnSearchResults(friendIds);
+      await updateDisplayData(friendIds);
       setDisplayedFriends(friendIds);
       setSearching(false);
     };
     initialSearch();
-  }, [friends, blocked, updateHooksBasedOnSearchResults]);
+  }, [friends, blocked, updateDisplayData]);
 
   // Monitor friend groups
   useEffect(() => {
@@ -218,20 +239,17 @@ function FriendsFriendsScreen({route}: FriendsFriendsScreenProps) {
     setOtherFriends(newOtherFriends);
   }, [userData?.friends, friends, blocked]);
 
-  useEffect(() => {
-    let newNoUsersFound = true;
-    if (!isEmptyArray(displayedFriends)) {
-      newNoUsersFound = false;
-    }
-    setNoUsersFound(newNoUsersFound);
-  }, [displayedFriends]);
-
   const resetSearch = (): void => {
     // Reset all values displayed on screen
     setDisplayedFriends(visibleFriendIds);
     setSearching(false);
-    setNoUsersFound(false);
   };
+
+  const emptyListText = translate(
+    isWholeList
+      ? 'friendsFriendsScreen.hasNoFriends'
+      : 'friendsFriendsScreen.noCommonFriends',
+  );
 
   return (
     <ScreenWrapper testID={FriendsFriendsScreen.displayName}>
@@ -247,37 +265,39 @@ function FriendsFriendsScreen({route}: FriendsFriendsScreenProps) {
       />
       <ScrollView style={styles.flex1}>
         <View style={[styles.mt2, styles.flexColumn]}>
-          {searching || isLoading ? (
+          {searching || isLoading || isFriendshipUnknown ? (
             <FlexibleLoadingIndicator />
           ) : (
             <View>
-              {!isEmptyArray(displayedFriends) ? (
+              {!isEmptyArray(listedFriends) ? (
                 <View style={styles.appBG}>
                   <GrayHeader
                     headerText={`${translate('friendsFriendsScreen.commonFriends')} (${getCommonFriendsCount(
                       commonFriends,
-                      displayedFriends,
+                      listedFriends,
                     )})`}
                   />
                   {renderSearchResults(true)}
-                  <GrayHeader
-                    headerText={`${translate('friendsFriendsScreen.otherFriends')} (${getCommonFriendsCount(
-                      otherFriends,
-                      displayedFriends,
-                    )})`}
-                  />
-                  {renderSearchResults(false)}
+                  {!!isWholeList && (
+                    <>
+                      <GrayHeader
+                        headerText={`${translate('friendsFriendsScreen.otherFriends')} (${getCommonFriendsCount(
+                          otherFriends,
+                          listedFriends,
+                        )})`}
+                      />
+                      {renderSearchResults(false)}
+                    </>
+                  )}
                 </View>
               ) : (
-                noUsersFound && (
-                  <Text style={styles.noResultsText}>
-                    {visibleFriendIds.length > 0
-                      ? `${translate('friendsFriendsScreen.noFriendsFound')}\n\n${translate(
-                          'friendsFriendsScreen.trySearching',
-                        )}`
-                      : translate('friendsFriendsScreen.hasNoFriends')}
-                  </Text>
-                )
+                <Text style={styles.noResultsText}>
+                  {visibleFriendIds.length > 0
+                    ? `${translate('friendsFriendsScreen.noFriendsFound')}\n\n${translate(
+                        'friendsFriendsScreen.trySearching',
+                      )}`
+                    : emptyListText}
+                </Text>
               )}
             </View>
           )}

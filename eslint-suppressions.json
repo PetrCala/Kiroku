@@ -710,7 +710,7 @@
   },
   "src/screens/Profile/FriendsFriendsScreen.tsx": {
     "react-hooks/set-state-in-effect": {
-      "count": 2
+      "count": 1
     },
     "react/jsx-no-leaked-render": {
       "count": 1
@@ -719,9 +719,6 @@
   "src/screens/Profile/ProfileScreen.tsx": {
     "arrow-body-style": {
       "count": 2
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
     }
   },
   "src/screens/SessionsCalendar/SessionsCalendarScreen.tsx": {
