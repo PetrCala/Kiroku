@@ -1196,7 +1196,7 @@ export default {
       `Pro potvrzení smazání budete vyzváni k přihlášení pomocí ${provider}.`,
     error: {
       unsupportedProvider:
-        'Váš způsob přihlášení není pro smazání účtu podporován. Kontaktujte prosím podporu.',
+        'Pokud chcete smazat účet s přihlášením přes Apple nebo Google, otevřete Kiroku v telefonu.',
     },
   },
   profileScreen: {

@@ -1160,7 +1160,7 @@ export default {
       `To confirm deletion, you'll be asked to sign in with ${provider}.`,
     error: {
       unsupportedProvider:
-        'Your sign-in method is not supported for account deletion. Please contact support.',
+        'To delete an account that signs in with Apple or Google, open Kiroku on your phone.',
     },
   },
   profileScreen: {
