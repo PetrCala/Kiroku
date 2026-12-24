@@ -163,7 +163,7 @@ const ONYXKEYS = {
   /**
    * The live session the server refused to start. It goes on here, with its
    * drinks, but the server has no session of that id and refuses whatever
-   * follows for it. Nothing clears this, because an id is never used twice.
+   * follows for it. Only a sign-out clears this: an id is never used twice.
    */
   REFUSED_LIVE_SESSION: 'refusedLiveSession',
 
