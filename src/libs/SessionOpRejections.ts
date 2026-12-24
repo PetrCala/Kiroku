@@ -55,6 +55,12 @@ type HeldData = {
   liveSession: DrinkingSession | undefined;
   storedSessions: UserDrinkingSessionsList | undefined;
   rejections: SessionOpRejectionList | undefined;
+
+  /**
+   * The drinks the server refused to add. It doesn't know them, so it refuses
+   * whatever else was done to them as well, and there is no more to say of that.
+   */
+  refusedEntryIds: ReadonlySet<string>;
 };
 
 /**
@@ -75,7 +81,11 @@ const ERROR_CODES: ReadonlySet<unknown> = new Set(
   Object.values(CONST.SHARED_SESSION.OP_ERROR_CODE),
 );
 
+/** Since the app started: after a restart, one notice too many at worst. */
+const refusedEntryIds = new Set<string>();
+
 const held: Omit<HeldData, 'userID'> = {
+  refusedEntryIds,
   sharedSessions: undefined,
   liveSession: undefined,
   storedSessions: undefined,
@@ -410,14 +420,19 @@ function getRejectionUpdate(
   };
 }
 
-/** The op's session as this device has it: the shared one, then the live one. */
+/**
+ * The op's session as this device has it: the shared one, the user's stored
+ * copy, and the live one. What the user does to their own drinks goes to the
+ * live copy, and once they have ended the session, to the stored one.
+ */
 function getHeldEntries(
   {sessionId}: SessionOpParams,
-  {sharedSessions, liveSession}: HeldData,
+  {userID, sharedSessions, storedSessions, liveSession}: HeldData,
 ): Array<SessionEntries | undefined> {
   return [
     sharedSessions?.[`${ONYXKEYS.COLLECTION.SHARED_SESSION}${sessionId}`]
       ?.entries,
+    userID ? storedSessions?.[userID]?.[sessionId]?.entries : undefined,
     liveSession?.id === sessionId ? liveSession.entries : undefined,
   ];
 }
@@ -439,16 +454,33 @@ function isAlreadyUndone(op: SessionOpParams, data: HeldData): boolean {
 }
 
 /**
- * Whether the server doesn't know an op's drink only because it had just
- * refused it as too late. That refusal's record has all there is to say.
+ * Take a drink the user removed or handed on out of the late drinks on record.
+ * Usually it never got there (`getOwnLateDrinks`), but the copy that said so
+ * can be gone by then, and the op itself is the last to know.
  */
-function isAboutLateDrink(op: SessionOpParams, data: HeldData): boolean {
-  return Object.values(data.rejections ?? {}).some(
-    rejection =>
-      rejection.sessionId === op.sessionId &&
-      rejection.code === CONST.SHARED_SESSION.OP_ERROR_CODE.OUTSIDE_WINDOW &&
-      String(op.payload.entryId) in getAddedTargets(rejection),
-  );
+function getLateDrinkRemoval(
+  {type, sessionId, payload}: SessionOpParams,
+  rejections: SessionOpRejectionList | undefined,
+): OnyxUpdate[] {
+  const {DELETE_ENTRY, DECLINE_ENTRY} = CONST.SESSION_OP.TYPE;
+  const entryId = String(payload.entryId);
+  const [opId, record] =
+    Object.entries(rejections ?? {}).find(
+      ([, rejection]) =>
+        rejection.sessionId === sessionId &&
+        entryId in (rejection.late_drinks ?? {}),
+    ) ?? [];
+  if (!opId || !record || (type !== DELETE_ENTRY && type !== DECLINE_ENTRY)) {
+    return [];
+  }
+  const isLast = Object.keys(record.late_drinks ?? {}).length === 1;
+  return [
+    {
+      onyxMethod: Onyx.METHOD.MERGE,
+      key: ONYXKEYS.SESSION_OP_REJECTIONS,
+      value: {[opId]: isLast ? null : {late_drinks: {[entryId]: null}}},
+    },
+  ];
 }
 
 /** What a refusal does on this device, given what it holds and the time. */
@@ -482,13 +514,15 @@ function buildRollbackUpdates(
     : failureData.flatMap(update =>
         getUndoUpdates(update, request, op, rejection ?? {}, data),
       );
-  if (
-    !rejection ||
-    isDeletionMoot ||
-    isAlreadyUndone(op, data) ||
-    (rejection.code === NO_ENTRY && isAboutLateDrink(op, data))
-  ) {
+  if (!rejection || isAlreadyUndone(op, data)) {
     return undo;
+  }
+  if (
+    isDeletionMoot ||
+    (rejection.code === NO_ENTRY &&
+      data.refusedEntryIds.has(String(op.payload.entryId)))
+  ) {
+    return [...undo, ...getLateDrinkRemoval(op, data.rejections)];
   }
   if (rejection.code === OUTSIDE_WINDOW) {
     const drinks = getOwnLateDrinks(op, data.userID, getHeldEntries(op, data));
@@ -546,7 +580,11 @@ function prepareRollback(
   const now = DateUtils.getServerTime();
   const data = {...held, userID: getFirebaseAuth().currentUser?.uid};
   rollBackLiveCache(request, error, data, now);
-  return buildRollbackUpdates(request, error, data, now);
+  const updates = buildRollbackUpdates(request, error, data, now);
+  Object.keys(getAddedTargets(request.data ?? {})).forEach(entryId =>
+    refusedEntryIds.add(entryId),
+  );
+  return updates;
 }
 
 export {buildRollbackUpdates, getRemainingUndo, prepareRollback};
