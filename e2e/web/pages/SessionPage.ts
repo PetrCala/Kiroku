@@ -37,6 +37,12 @@ export class SessionPage {
     return this.page.getByTestId('Live Session Screen');
   }
 
+  // The one way on from the location sheet a live session opens with for
+  // somebody who hasn't been asked yet (`LocationTaggingPrompt`).
+  locationSheetButton(): Locator {
+    return this.page.getByRole('button', {name: 'Continue', exact: true});
+  }
+
   // The edit drinking-session screen (`EditSessionScreen.displayName`), reached
   // from a saved session's summary via the header edit button.
   editScreen(): Locator {

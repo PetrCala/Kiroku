@@ -110,7 +110,7 @@ function LiveSessionScreen({route}: LiveSessionScreenProps) {
         onyxKey={ONYXKEYS.ONGOING_SESSION_DATA}
         type={CONST.SESSION.TYPES.LIVE}
       />
-      <LocationTaggingPrompt />
+      <LocationTaggingPrompt session={bufferedSession} />
     </ScreenWrapper>
   );
 }

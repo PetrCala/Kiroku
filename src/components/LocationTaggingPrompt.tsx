@@ -3,9 +3,16 @@ import showAlert from '@components/Alert';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useLocalize from '@hooks/useLocalize';
 import * as Preferences from '@userActions/Preferences';
+import * as SessionLocations from '@userActions/SessionLocations';
 import canRequestPermission from '@libs/Permissions/canRequestPermission';
 import requestPermission from '@libs/Permissions/requestPermission';
+import type {DrinkingSession} from '@src/types/onyx';
 import ConfirmModal from './ConfirmModal';
+
+type LocationTaggingPromptProps = {
+  /** The live session on screen, whose drinks a yes is about */
+  session: DrinkingSession | undefined;
+};
 
 /**
  * One-time explainer shown at live-session start, right before the OS location
@@ -17,10 +24,13 @@ import ConfirmModal from './ConfirmModal';
  * to the system dialog. So it has a single neutral "Continue" button, can't be
  * dismissed any other way, and only shows while the OS can still ask.
  *
+ * A drink logged from Home is in the session before this shows. When the user
+ * says yes, that drink gets a location too.
+ *
  * Mounting this component IS the "live session" gate; it should only be
  * rendered from the live-session screen.
  */
-function LocationTaggingPrompt() {
+function LocationTaggingPrompt({session}: LocationTaggingPromptProps) {
   const {translate} = useLocalize();
   const preferences = useCurrentUserPreferences();
 
@@ -66,6 +76,10 @@ function LocationTaggingPrompt() {
         Preferences.updatePreferences({
           location_prompt_seen: true,
           ...(isGranted ? {track_location_during_sessions: true} : {}),
+        }).then(() => {
+          if (isGranted) {
+            SessionLocations.captureForJustLogged(session);
+          }
         }),
       )
       .catch(error => {

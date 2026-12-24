@@ -9,7 +9,8 @@ flows the web surface can exercise:
 - **First run** (`onboarding.spec.ts`): with the `FIRST_RUN_SETUP` override on,
   onboarding from the terms to the usual drinks, answered and skipped, in a
   Czech browser too; Home's first drinks, which start a session with exactly the
-  tapped drink, offline as well; and the same drinks in Settings. With the flag
+  tapped drink, offline as well, and tag it once location is allowed; and the
+  same drinks in Settings. With the flag
   off, the two steps from before. The test account plays a new one
   (`fixtures/firstRun.ts`): what the app boots with is rewritten and every write
   is answered in the browser, so nothing is written to it.

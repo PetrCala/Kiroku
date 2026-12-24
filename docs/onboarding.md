@@ -88,6 +88,7 @@ Replaces the welcome text while the account has no sessions, picks or not. It's 
 
 - One row per drink: icon, name, serving (same condition as §3.2), and a plus. The whole row is the target. It's the picked drinks, at most four. With no pick, the first three of the general order.
 - Tapping a row starts a live session, adds that drink with its serving, and opens the session. A second tap while it's starting does nothing.
+- The session asks about location once, as any live session does, but here the drink is already in it. Allowing it tags what was logged in the last five minutes too, along with the drinks that follow.
 - Under the rows, two quiet buttons: "Something else" starts a live session with nothing in it, and "Add a past night" opens the after-the-fact entry.
 - The plus button stays where it is.
 - When starting fails, or the session list hasn't loaded, it says what the plus button says today.
@@ -99,7 +100,7 @@ Settings > Preferences > Drinks and Units > **Your usual drinks**: the same pick
 - Someone with a saved pick sees it. Someone without one, but with sessions, sees the drinks they log most already picked, in order, so changing a serving doesn't need a pick from scratch.
 - "The drinks they log most" are the ones that make up 80% of the drinks they've logged, four at most.
 - Saving only a serving leaves the order alone (§4.1).
-- Saving writes what was changed on this screen and keeps the rest as stored by then. So a changed serving doesn't undo a pick made meanwhile on another phone. Changed drinks do replace that pick: the last save wins.
+- Saving writes what was changed on this screen and keeps the rest as this phone knows it by then. A save reaches the person's other phones at once, or when they're next opened (§6), so a changed serving doesn't undo a pick made meanwhile on another phone. Changed drinks do replace that pick: the last save wins. So does a save from a phone that was offline and hadn't heard of the other one.
 - A drink that's already picked when the screen opens shows its saved serving, or the app's default. The local pours (O6) apply only to a drink picked after that, so saving never changes a serving the person didn't see.
 - Unpicking everything and saving clears the pick.
 - Nothing points existing users to it.
@@ -168,7 +169,7 @@ type UsualDrinks = {
 | The API doesn't know the preference yet        | The pick works until the next app open and is then gone. That's why the API goes first.                                      |
 | Flag turned off after a pick was saved         | The pick stays stored and nothing reads it.                                                                                  |
 | Flag turned off while the step is on screen    | The step still finishes normally. A flag that arrives late can't strand anybody.                                             |
-| Signed in on a second phone                    | It gets a new pick with its next full load, like every other preference.                                                     |
+| Signed in on a second phone                    | It gets a new pick at once, or when it's next opened.                                                                        |
 | Live session already running on another device | Home shows its live card, not the first-drink list.                                                                          |
 | An old account that never logged               | Sees the first-drink list, without having been asked anything.                                                               |
 
@@ -183,6 +184,7 @@ type UsualDrinks = {
 - `servings`: at most seven, known keys, no repeats, with the same limits on `volume_ml` and `abv` as a session entry has.
 - All three fields are required, and nothing else is allowed. Anything malformed is a 400. In a call that carries another valid preference, a malformed `usual_drinks` is skipped instead, as the other checked preferences are.
 - The database rules check the same shape, except for repeats.
+- A saved preference, this one included, goes to the person's other phones through the update log, like a session does. Only the timezone doesn't. Without that, a second phone keeps its old copy until a full load, and its next save here writes that copy back.
 
 **Order of shipping:** kiroku-api to production, then the flag. The app can be merged at any time.
 
@@ -208,7 +210,7 @@ All of §1 is a proposal. These are the ones most worth a look:
 1. **One question, and no units question** (O1, O7).
 2. **Nothing preselected** (O3). [#1896](https://github.com/PetrCala/Kiroku/issues/1896) suggested preselecting the general top four.
 3. **Home starts a session on one tap** (O9). It's the biggest change to what a new user sees. The drink can be undone in the session like any other.
-4. **Czech pours for Czech and Slovak devices** (O6).
+4. **Czech pours for Czech and Slovak devices** (O6). Only in the picker: somebody who skips gets the app's defaults on Home, wine at 150 ml. Home alone could show 200 ml, but the wheel would still offer 150 ml for the same drink.
 5. **The device's language for new accounts** (O8). Doing the same on the sign-in screen would be a separate, unflagged change.
 6. **The pick is worth three sessions** (O10).
 7. **The last serving had wins over the usual one** (§4.3), the order `docs/serving-input.md` §7 proposes. It keeps the wheel on what somebody really drinks. The price is in Settings: a serving changed there shows only for a drink type not logged yet, so for most existing users that part of the screen changes nothing. If the usual serving should win, `getQuickAddServing` is the one place to swap. If this order stays, Settings could leave the servings out.
