@@ -84,7 +84,6 @@ const ERRORS = {
     NICKNAME_UPDATE_FAILED: 'user/nickname-update-failed',
     PREFERENCES_UPDATE_FAILED: 'user/preferences-update-failed',
     STATUS_UPDATE_FAILED: 'user/status-update-failed',
-    THEME_UPDATE_FAILED: 'user/theme-update-failed',
     TIMEZONE_UPDATE_FAILED: 'user/timezone-update-failed',
     USERNAME_UPDATE_FAILED: 'user/username-update-failed',
   },

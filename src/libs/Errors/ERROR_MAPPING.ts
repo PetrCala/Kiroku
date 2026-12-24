@@ -73,7 +73,6 @@ const ERROR_MAPPING: ErrorMapping = {
   [ERRORS.USER.PREFERENCES_UPDATE_FAILED]:
     'errors.user.preferencesUpdateFailed',
   [ERRORS.USER.STATUS_UPDATE_FAILED]: 'errors.user.statusUpdateFailed',
-  [ERRORS.USER.THEME_UPDATE_FAILED]: 'errors.user.themeUpdateFailed',
   [ERRORS.USER.TIMEZONE_UPDATE_FAILED]: 'errors.user.timezoneUpdateFailed',
   [ERRORS.USER.USERNAME_UPDATE_FAILED]: 'errors.user.usernameUpdateFailed',
   [ERRORS.CHANGES_NOT_SAVED]: 'errors.changesNotSaved',

@@ -1,4 +1,4 @@
-import React, {useCallback} from 'react';
+import React, {useCallback, useEffect} from 'react';
 import {View} from 'react-native';
 import showAlert from '@components/Alert';
 import FullscreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
@@ -6,8 +6,10 @@ import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import ScreenWrapper from '@components/ScreenWrapper';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
+import isWrongPasswordError from '@libs/isWrongPasswordError';
 import Navigation from '@libs/Navigation/Navigation';
 import * as ValidationUtils from '@libs/ValidationUtils';
+import * as FormActions from '@userActions/FormActions';
 import * as User from '@userActions/User';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import * as Browser from '@libs/Browser';
@@ -46,6 +48,13 @@ function PasswordScreen({route}: PasswordScreenProps) {
   const [submittedValues, setSubmittedValues] =
     React.useState<FormOnyxValues<typeof ONYXKEYS.FORMS.PASSWORD_FORM>>();
 
+  // The error under the current password is stored with the form, and would be
+  // there on the next visit.
+  useEffect(() => {
+    FormActions.clearErrorFields(ONYXKEYS.FORMS.PASSWORD_FORM);
+    return () => FormActions.clearErrorFields(ONYXKEYS.FORMS.PASSWORD_FORM);
+  }, []);
+
   const onSubmit = (
     values: FormOnyxValues<typeof ONYXKEYS.FORMS.PASSWORD_FORM>,
   ) => {
@@ -62,6 +71,14 @@ function PasswordScreen({route}: PasswordScreenProps) {
         Navigation.goBack();
         showAlert(translate('passwordScreen.success'));
       } catch (error) {
+        if (isWrongPasswordError(error)) {
+          FormActions.setFieldError(
+            ONYXKEYS.FORMS.PASSWORD_FORM,
+            INPUT_IDS.CURRENT_PASSWORD,
+            translate('errors.auth.wrongPassword.message'),
+          );
+          return;
+        }
         ErrorUtils.raiseAppError(undefined, error);
       } finally {
         setIsLoading(false);

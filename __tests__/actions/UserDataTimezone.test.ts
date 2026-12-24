@@ -62,7 +62,9 @@ describe('UserData timezone actions', () => {
       expect(mockedWrite).toHaveBeenCalledWith(
         WRITE_COMMANDS.UPDATE_AUTOMATIC_TIMEZONE,
         {timezone},
-        {optimisticData: expectedOptimisticData(timezone)},
+        expect.objectContaining({
+          optimisticData: expectedOptimisticData(timezone),
+        }),
       );
     });
 
@@ -76,7 +78,9 @@ describe('UserData timezone actions', () => {
       expect(mockedWrite).toHaveBeenCalledWith(
         WRITE_COMMANDS.UPDATE_AUTOMATIC_TIMEZONE,
         {timezone},
-        {optimisticData: expectedOptimisticData(timezone)},
+        expect.objectContaining({
+          optimisticData: expectedOptimisticData(timezone),
+        }),
       );
     });
 
@@ -101,7 +105,9 @@ describe('UserData timezone actions', () => {
       expect(mockedWrite).toHaveBeenCalledWith(
         WRITE_COMMANDS.UPDATE_SELECTED_TIMEZONE,
         {timezone},
-        {optimisticData: expectedOptimisticData(timezone)},
+        expect.objectContaining({
+          optimisticData: expectedOptimisticData(timezone),
+        }),
       );
     });
 
@@ -115,7 +121,9 @@ describe('UserData timezone actions', () => {
       expect(mockedWrite).toHaveBeenCalledWith(
         WRITE_COMMANDS.UPDATE_SELECTED_TIMEZONE,
         {timezone},
-        {optimisticData: expectedOptimisticData(timezone)},
+        expect.objectContaining({
+          optimisticData: expectedOptimisticData(timezone),
+        }),
       );
     });
   });

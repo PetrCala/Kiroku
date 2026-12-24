@@ -6,6 +6,7 @@ import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import getSubmissionContext from '@libs/getSubmissionContext';
 import Log from '@libs/Log';
 import * as Trail from '@libs/Trail';
+import ERRORS from '@src/ERRORS';
 import type {Bug, BugList, Feedback, FeedbackList} from '@src/types/onyx';
 import ONYXKEYS from '@src/ONYXKEYS';
 
@@ -16,7 +17,9 @@ import ONYXKEYS from '@src/ONYXKEYS';
  * callers pass only the free-text body. The two submit actions attach a snapshot
  * of the app and device (`getSubmissionContext`). The feedback/bug collections are
  * admin-only and fetched on demand, so the write routes' `onyxData` is empty —
- * there is nothing to optimistically write.
+ * there is nothing to optimistically write. What they do change is the form's
+ * draft: sending clears it, and a refusal puts the text back in it, so the form
+ * opens with what the user wrote.
  *
  * The admin removes (`removeFeedback` / `removeBug`) optimistically drop the
  * item from `FEEDBACK_LIST` / `BUG_LIST` so the row disappears immediately, and
@@ -48,17 +51,55 @@ import ONYXKEYS from '@src/ONYXKEYS';
  */
 
 function submitFeedback(text: string) {
-  API.write(WRITE_COMMANDS.SUBMIT_FEEDBACK, {
-    text,
-    context: getSubmissionContext(),
-  });
+  const optimisticData: OnyxUpdate[] = [
+    {
+      onyxMethod: Onyx.METHOD.MERGE,
+      key: ONYXKEYS.FORMS.FEEDBACK_FORM_DRAFT,
+      value: null,
+    },
+  ];
+  const failureData: OnyxUpdate[] = [
+    {
+      onyxMethod: Onyx.METHOD.MERGE,
+      key: ONYXKEYS.FORMS.FEEDBACK_FORM_DRAFT,
+      value: {text},
+    },
+  ];
+  API.write(
+    WRITE_COMMANDS.SUBMIT_FEEDBACK,
+    {text, context: getSubmissionContext()},
+    {
+      optimisticData,
+      failureData,
+      refusalError: ERRORS.USER.FEEDBACK_SUBMISSION_FAILED,
+    },
+  );
 }
 
 function reportABug(text: string) {
-  API.write(WRITE_COMMANDS.REPORT_BUG, {
-    text,
-    context: getSubmissionContext(),
-  });
+  const optimisticData: OnyxUpdate[] = [
+    {
+      onyxMethod: Onyx.METHOD.MERGE,
+      key: ONYXKEYS.FORMS.REPORT_BUG_FORM_DRAFT,
+      value: null,
+    },
+  ];
+  const failureData: OnyxUpdate[] = [
+    {
+      onyxMethod: Onyx.METHOD.MERGE,
+      key: ONYXKEYS.FORMS.REPORT_BUG_FORM_DRAFT,
+      value: {text},
+    },
+  ];
+  API.write(
+    WRITE_COMMANDS.REPORT_BUG,
+    {text, context: getSubmissionContext()},
+    {
+      optimisticData,
+      failureData,
+      refusalError: ERRORS.USER.BUG_SUBMISSION_FAILED,
+    },
+  );
   Trail.bugReported();
 }
 

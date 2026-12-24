@@ -63,32 +63,27 @@ function PrivacyScreen() {
     pendingDefaultVisibility ?? persistedDefaultVisibility;
 
   // Absent ⇒ enabled (legitimate-interest opt-out default).
-  const persistedCrashReporting =
+  const isCrashReportingEnabled =
     preferences?.crash_reporting_enabled !== false;
-  const [pendingCrashReporting, setPendingCrashReporting] = useState<
-    boolean | null
-  >(null);
-  const [savingCrashReporting, setSavingCrashReporting] = useState(false);
-  const displayCrashReporting =
-    pendingCrashReporting ?? persistedCrashReporting;
 
   // Absent ⇒ off: nothing is collected before somebody says yes.
   const isUsageDataEnabled = preferences?.usage_data_enabled === true;
 
   // Absent ⇒ off (strict opt-in consent default).
-  const persistedEmailMarketing = preferences?.email_marketing_consent === true;
-  const [pendingEmailMarketing, setPendingEmailMarketing] = useState<
-    boolean | null
-  >(null);
-  const [savingEmailMarketing, setSavingEmailMarketing] = useState(false);
-  const displayEmailMarketing =
-    pendingEmailMarketing ?? persistedEmailMarketing;
+  const isEmailMarketingEnabled = preferences?.email_marketing_consent === true;
 
   const persistedTrackLocation =
     preferences?.track_location_during_sessions === true;
   const [pendingTrackLocation, setPendingTrackLocation] = useState<
     boolean | null
   >(null);
+  // As above: from there on the stored value shows, also if it goes back.
+  if (
+    pendingTrackLocation !== null &&
+    pendingTrackLocation === persistedTrackLocation
+  ) {
+    setPendingTrackLocation(null);
+  }
   const [savingTrackLocation, setSavingTrackLocation] = useState(false);
   const displayTrackLocation = pendingTrackLocation ?? persistedTrackLocation;
   // Set when the browser would not give the location. Native says so itself,
@@ -124,30 +119,14 @@ function PrivacyScreen() {
     // Queued and replayed offline, with the new value merged into the
     // preferences at once, so the pending value only bridges the render.
     setPendingDefaultVisibility(next);
-    Preferences.updatePreferences({default_session_visibility: next}).catch(
-      (error: unknown) => {
-        setPendingDefaultVisibility(null);
-        const errorMessage = error instanceof Error ? error.message : '';
-        showAlert(translate('privacyScreen.error.save'), errorMessage);
-      },
-    );
+    Preferences.updatePreferences({default_session_visibility: next});
   };
 
   const onToggleCrashReporting = (next: boolean) => {
-    if (savingCrashReporting || next === displayCrashReporting) {
+    if (next === isCrashReportingEnabled) {
       return;
     }
-    setPendingCrashReporting(next);
-    setSavingCrashReporting(true);
-    Preferences.updatePreferences({
-      crash_reporting_enabled: next,
-    })
-      .catch(error => {
-        setPendingCrashReporting(null);
-        const errorMessage = error instanceof Error ? error.message : '';
-        showAlert(translate('privacyScreen.error.save'), errorMessage);
-      })
-      .finally(() => setSavingCrashReporting(false));
+    Preferences.updatePreferences({crash_reporting_enabled: next});
   };
 
   const onToggleUsageData = (next: boolean) => {
@@ -158,20 +137,10 @@ function PrivacyScreen() {
   };
 
   const onToggleEmailMarketing = (next: boolean) => {
-    if (savingEmailMarketing || next === displayEmailMarketing) {
+    if (next === isEmailMarketingEnabled) {
       return;
     }
-    setPendingEmailMarketing(next);
-    setSavingEmailMarketing(true);
-    Preferences.updatePreferences({
-      email_marketing_consent: next,
-    })
-      .catch(error => {
-        setPendingEmailMarketing(null);
-        const errorMessage = error instanceof Error ? error.message : '';
-        showAlert(translate('privacyScreen.error.save'), errorMessage);
-      })
-      .finally(() => setSavingEmailMarketing(false));
+    Preferences.updatePreferences({email_marketing_consent: next});
   };
 
   const onToggleTrackLocation = (next: boolean) => {
@@ -200,6 +169,7 @@ function PrivacyScreen() {
         });
       })
       .catch(error => {
+        // The phone couldn't ask for the permission.
         setPendingTrackLocation(null);
         const errorMessage = error instanceof Error ? error.message : '';
         showAlert(translate('privacyScreen.error.save'), errorMessage);
@@ -342,7 +312,7 @@ function PrivacyScreen() {
                 accessibilityLabel={translate(
                   'privacyScreen.crashReporting.label',
                 )}
-                isOn={displayCrashReporting}
+                isOn={isCrashReportingEnabled}
                 onToggle={onToggleCrashReporting}
               />
             </View>
@@ -481,7 +451,7 @@ function PrivacyScreen() {
                 accessibilityLabel={translate(
                   'privacyScreen.emailMarketing.label',
                 )}
-                isOn={displayEmailMarketing}
+                isOn={isEmailMarketingEnabled}
                 onToggle={onToggleEmailMarketing}
               />
             </View>

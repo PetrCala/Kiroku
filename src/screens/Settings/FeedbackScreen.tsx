@@ -1,5 +1,6 @@
 import {useCallback} from 'react';
 import {View} from 'react-native';
+import {useOnyx} from 'react-native-onyx';
 import showAlert from '@components/Alert';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import ScreenWrapper from '@components/ScreenWrapper';
@@ -31,6 +32,9 @@ type FeedbackScreenProps = StackScreenProps<
 function FeedbackScreen({route}: FeedbackScreenProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
+  // The form takes its draft only when it mounts, and after a restart the draft
+  // isn't read yet by then, so the form is mounted again once it is.
+  const [, draftMetadata] = useOnyx(ONYXKEYS.FORMS.FEEDBACK_FORM_DRAFT);
 
   const onSubmit = (
     values: FormOnyxValues<typeof ONYXKEYS.FORMS.FEEDBACK_FORM>,
@@ -59,6 +63,7 @@ function FeedbackScreen({route}: FeedbackScreenProps) {
         onBackButtonPress={Navigation.goBack}
       />
       <FormProvider
+        key={draftMetadata.status}
         formID={ONYXKEYS.FORMS.FEEDBACK_FORM}
         validate={validate}
         onSubmit={onSubmit}
@@ -69,6 +74,7 @@ function FeedbackScreen({route}: FeedbackScreenProps) {
           <InputWrapper
             InputComponent={TextInput}
             inputID={INPUT_IDS.TEXT}
+            shouldSaveDraft
             autoGrowHeight
             maxAutoGrowHeight={variables.textInputAutoGrowMaxHeight}
             label={translate('feedbackScreen.enterFeedback')}

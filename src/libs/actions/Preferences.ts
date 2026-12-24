@@ -4,7 +4,9 @@ import * as API from '@libs/API';
 import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import type {OpenFriendPreferencesParams} from '@libs/API/parameters';
 import Navigation from '@libs/Navigation/Navigation';
+import {getFieldsToRestore, getValueToRestore} from '@libs/WriteRollback';
 import CONST from '@src/CONST';
+import ERRORS from '@src/ERRORS';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {Preferences, Theme} from '@src/types/onyx';
 import type Response from '@src/types/onyx/Response';
@@ -59,10 +61,65 @@ function preferencesOptimisticData(
   return optimisticData;
 }
 
-/** Persist a partial preferences update via kiroku-api. */
-function updatePreferences(updates: Partial<Preferences>): Promise<void> {
+/**
+ * What puts the changed preferences back if the server refuses them.
+ *
+ * All but the marks that a one-time question was answered. Without its mark the
+ * question comes up again at once, over Home or the live session, and it has no
+ * way out but the same write.
+ */
+function preferencesFailureData(updates: Partial<Preferences>): OnyxUpdate[] {
+  const {feed_intro_seen_at, location_prompt_seen, ...changes} = updates;
+  const failureData: OnyxUpdate[] = [
+    {
+      onyxMethod: Onyx.METHOD.MERGE,
+      key: ONYXKEYS.PREFERENCES,
+      value: getFieldsToRestore(ONYXKEYS.PREFERENCES, [], changes),
+    },
+  ];
+  // Merged, because a merge also removes a value that wasn't there before.
+  if (updates.theme !== undefined) {
+    failureData.push({
+      onyxMethod: Onyx.METHOD.MERGE,
+      key: ONYXKEYS.PREFERRED_THEME,
+      value: getValueToRestore(ONYXKEYS.PREFERRED_THEME, [], updates.theme),
+    });
+  }
+  if (updates.locale !== undefined) {
+    failureData.push({
+      onyxMethod: Onyx.METHOD.MERGE,
+      key: ONYXKEYS.NVP_PREFERRED_LOCALE,
+      value: getValueToRestore(
+        ONYXKEYS.NVP_PREFERRED_LOCALE,
+        [],
+        updates.locale,
+      ),
+    });
+  }
+  return failureData;
+}
+
+/**
+ * Persist a partial preferences update via kiroku-api. If the server refuses it,
+ * the changed preferences go back and the user is told.
+ *
+ * @param options.isUserChange Whether the user changed a setting. Pass false for
+ *   what the app records on its own: it goes back without a word.
+ */
+function updatePreferences(
+  updates: Partial<Preferences>,
+  {isUserChange = true}: {isUserChange?: boolean} = {},
+): Promise<void> {
+  const optimisticData = preferencesOptimisticData(updates);
   API.write(WRITE_COMMANDS.UPDATE_PREFERENCES, updates, {
-    optimisticData: preferencesOptimisticData(updates),
+    optimisticData,
+    // Again once the server has it: the rollback of another queued change to
+    // the same preference may have been applied in between.
+    successData: optimisticData,
+    failureData: preferencesFailureData(updates),
+    ...(isUserChange
+      ? {refusalError: ERRORS.USER.PREFERENCES_UPDATE_FAILED}
+      : {}),
   });
   return Promise.resolve();
 }

@@ -93,6 +93,7 @@ const mockOf = (path: string) =>
   jest.requireMock<{default: jest.Mock}>(path).default;
 
 const {FRIENDS, PRIVATE} = CONST.SESSION.VISIBILITY;
+const PRIVATE_ALREADY = {default_session_visibility: PRIVATE};
 
 const choice = (value: string) =>
   screen.getByTestId(`session-visibility-choice-${value}`);
@@ -178,6 +179,26 @@ describe('FeedIntro', () => {
         .default_session_visibility,
     ).toBe(PRIVATE);
   });
+
+  // A refused write is only worth an alert when it undoes something they chose.
+  it.each([
+    ['the default', {}, null, false],
+    ['an answer they had given', PRIVATE_ALREADY, null, false],
+    ['a new answer', {}, PRIVATE, true],
+  ])(
+    'says whether going on with %s changes anything',
+    (_, preferences, tapped, isUserChange) => {
+      renderIntro(preferences);
+      if (tapped) {
+        fireEvent.press(choice(tapped));
+      }
+      fireEvent.press(screen.getByTestId('feed-intro-continue'));
+
+      expect(
+        jest.mocked(PreferencesActions.updatePreferences).mock.calls[0][1],
+      ).toEqual({isUserChange});
+    },
+  );
 
   it('opens on an answer the user already gave', () => {
     renderIntro({default_session_visibility: PRIVATE});

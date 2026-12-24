@@ -1,5 +1,6 @@
 import {useCallback} from 'react';
 import {View} from 'react-native';
+import {useOnyx} from 'react-native-onyx';
 import showAlert from '@components/Alert';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import ScreenWrapper from '@components/ScreenWrapper';
@@ -31,6 +32,9 @@ type ReportBugScreenProps = StackScreenProps<
 function ReportBugScreen({route}: ReportBugScreenProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
+  // The form takes its draft only when it mounts, and after a restart the draft
+  // isn't read yet by then, so the form is mounted again once it is.
+  const [, draftMetadata] = useOnyx(ONYXKEYS.FORMS.REPORT_BUG_FORM_DRAFT);
 
   const onSubmit = (
     values: FormOnyxValues<typeof ONYXKEYS.FORMS.REPORT_BUG_FORM>,
@@ -59,6 +63,7 @@ function ReportBugScreen({route}: ReportBugScreenProps) {
         onBackButtonPress={Navigation.goBack}
       />
       <FormProvider
+        key={draftMetadata.status}
         formID={ONYXKEYS.FORMS.REPORT_BUG_FORM}
         validate={validate}
         onSubmit={onSubmit}
@@ -69,6 +74,7 @@ function ReportBugScreen({route}: ReportBugScreenProps) {
           <InputWrapper
             InputComponent={TextInput}
             inputID={INPUT_IDS.TEXT}
+            shouldSaveDraft
             autoGrowHeight
             maxAutoGrowHeight={variables.textInputAutoGrowMaxHeight}
             label={translate('reportBugScreen.describeBug')}

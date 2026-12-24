@@ -1,5 +1,4 @@
 import React, {useCallback, useMemo, useRef, useState} from 'react';
-import showAlert from '@components/Alert';
 import {getDefaultPreferences} from '@userActions/User';
 import type {UnitsToColors} from '@src/types/onyx';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
@@ -63,19 +62,13 @@ function UnitsToColorsScreen() {
 
   const handleSaveValues = () => {
     (async () => {
-      try {
-        setSaving(true);
-        await Preferences.updatePreferences({
-          units_to_colors: currentValues,
-        });
-        initialValues.current = currentValues;
-        Navigation.goBack();
-      } catch (error) {
-        const errorMessage = error instanceof Error ? error.message : '';
-        showAlert(translate('preferencesScreen.error.save'), errorMessage);
-      } finally {
-        setSaving(false);
-      }
+      setSaving(true);
+      await Preferences.updatePreferences({
+        units_to_colors: currentValues,
+      });
+      initialValues.current = currentValues;
+      Navigation.goBack();
+      setSaving(false);
     })();
   };
 

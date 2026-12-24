@@ -566,9 +566,6 @@ export default {
     saving: 'Saving your preferences...',
     unsavedChanges:
       'You have unsaved changes. Are you sure you want to go back?',
-    error: {
-      save: "We couldn't save your preferences. Please try again.",
-    },
   },
   locationPrompt: {
     title: 'Tag your drinks with a location',
@@ -2451,10 +2448,6 @@ export default {
       statusUpdateFailed: {
         title: 'Status Update Failed',
         message: 'There was an error updating your status. Please try again.',
-      },
-      themeUpdateFailed: {
-        title: 'Theme Update Failed',
-        message: 'There was an error updating your theme. Please try again.',
       },
       timezoneUpdateFailed: {
         title: 'Timezone Update Failed',

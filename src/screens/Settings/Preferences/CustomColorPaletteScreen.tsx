@@ -1,6 +1,5 @@
 import React, {useCallback, useState} from 'react';
 import {View} from 'react-native';
-import showAlert from '@components/Alert';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import Navigation from '@libs/Navigation/Navigation';
 import ScreenWrapper from '@components/ScreenWrapper';
@@ -72,12 +71,8 @@ function CustomColorPaletteScreen() {
       .then(() => {
         Navigation.goBack();
       })
-      .catch(error => {
-        const errorMessage = error instanceof Error ? error.message : '';
-        showAlert(translate('preferencesScreen.error.save'), errorMessage);
-      })
       .finally(() => setSaving(false));
-  }, [draft, translate]);
+  }, [draft]);
 
   // While supporter status hydrates, show a spinner rather than the editor so a
   // locked user never glimpses the picker before the guard redirects.
