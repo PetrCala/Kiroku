@@ -95,7 +95,13 @@ function GroupJoinFrame({
           {renderTile()}
           <Text
             accessibilityRole="header"
-            style={[styles.textHeadlineH1, styles.textAlignCenter, styles.mt5]}
+            style={[
+              styles.textHeadlineH1,
+              styles.textAlignCenter,
+              // The name in it can be one long word.
+              styles.breakWord,
+              styles.mt5,
+            ]}
             testID="group-join-title">
             {title}
           </Text>
