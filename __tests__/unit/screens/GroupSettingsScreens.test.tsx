@@ -38,6 +38,8 @@ import type {GroupScreenMocks as Mocks} from '../../utils/groupScreenMocks';
 const {OWNER, ADMIN, MEMBER} = CONST.GROUP.ROLE;
 
 let mockAreGroupsEnabled = true;
+/** Whether the user is still on the screen, or has gone on to another one. */
+let mockIsInFront = true;
 let mockState: GroupState;
 let mockInvites: Array<{groupID: string}> = [];
 let mockVisibility: Partial<DataVisibility> | undefined;
@@ -45,6 +47,11 @@ let mockVisibility: Partial<DataVisibility> | undefined;
 function mockPart(name: keyof Mocks) {
   return jest.requireActual<Mocks>('../../utils/groupScreenMocks')[name];
 }
+jest.mock('@react-navigation/native', () => ({
+  __esModule: true,
+  useNavigation: () => ({isFocused: () => mockIsInFront}),
+  useIsFocused: () => mockIsInFront,
+}));
 jest.mock('@components/Button', () => mockPart('button'));
 jest.mock('@components/ConfirmModal', () => mockPart('confirmModal'));
 jest.mock('@components/FixedFooter', () => mockPart('frame'));
@@ -154,6 +161,7 @@ const getRows = () =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockAreGroupsEnabled = true;
+  mockIsInFront = true;
   mockVisibility = undefined;
   mockInvites = [];
   mockState = buildGroupState(buildGroup(), ME);
@@ -389,6 +397,93 @@ describe('deleting', () => {
     await press('confirm-yes');
     expect(mocked.deleteGroup).toHaveBeenCalledWith(GROUP_ID);
     expect(Navigation.dismissModal).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('an answer after the user has gone on to something else', () => {
+  /** A request that's answered when `answer` is called. */
+  function hold(): {request: Promise<void>; answer: () => void} {
+    let answer = () => {};
+    const request = new Promise<void>(resolve => {
+      answer = resolve;
+    });
+    return {request, answer: () => answer()};
+  }
+  const expectNothingClosed = () => {
+    expect(Navigation.dismissModal).not.toHaveBeenCalled();
+    expect(Navigation.goBack).not.toHaveBeenCalled();
+  };
+
+  it.each([
+    ['leaving', ME, 'group-settings-leave', () => mocked.leave],
+    ['deleting', KUBA, 'group-settings-delete', () => mocked.deleteGroup],
+  ])(
+    'to %s closes nothing, and the settings say that it is gone',
+    async (_what, userID, row, getRequest) => {
+      const {request, answer} = hold();
+      getRequest().mockReturnValue(request);
+      const {rerender} = openSettingsAs(userID);
+      await press(row);
+      await press('confirm-yes');
+
+      mockIsInFront = false;
+      mockState = buildGroupState(undefined, userID, {status: 'gone'});
+      rerender(settings());
+      await act(async () => answer());
+      expectNothingClosed();
+      expect(screen.getByTestId('group-gone')).toBeTruthy();
+    },
+  );
+
+  it.each([
+    ['handing over', undefined, () => mocked.handOver, 'group-not-allowed'],
+    ['leaving with it', {leave: 'true'}, () => mocked.leave, 'group-gone'],
+  ])(
+    'to %s closes nothing, and the screen says how it is now',
+    async (_what, params, getRequest, now) => {
+      const {request, answer} = hold();
+      getRequest().mockReturnValue(request);
+      mockState = buildGroupState(buildGroup(), KUBA);
+      const {rerender} = render(handOver(params));
+      await press('group-hand-over-submit');
+
+      mockIsInFront = false;
+      mockState =
+        now === 'group-gone'
+          ? buildGroupState(undefined, KUBA, {status: 'gone'})
+          : buildGroupState(
+              buildGroup({
+                members: {
+                  [KUBA]: {role: ADMIN, joined_at: 1},
+                  [TERKA]: {role: OWNER, joined_at: 2},
+                },
+              }),
+              KUBA,
+            );
+      rerender(handOver(params));
+      await act(async () => answer());
+      expectNothingClosed();
+      expect(screen.getByTestId(now)).toBeTruthy();
+    },
+  );
+
+  it('to a report is said when they come back, not over the other screen', async () => {
+    const {request, answer} = hold();
+    mocked.report.mockReturnValue(request);
+    const {rerender} = render(report());
+    await press('group-report-harassment');
+    await press('group-report-submit');
+
+    mockIsInFront = false;
+    await act(async () => answer());
+    expect(screen.queryByTestId('confirm')).toBeNull();
+    expectNothingClosed();
+
+    mockIsInFront = true;
+    rerender(report());
+    expect(screen.getByTestId('confirm-title')).toHaveTextContent(
+      'Report received',
+    );
   });
 });
 

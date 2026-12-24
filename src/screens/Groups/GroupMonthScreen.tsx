@@ -21,6 +21,7 @@ import type {TopTabRoute} from '@components/TopTabBar';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserDataVisibility from '@hooks/useCurrentUserDataVisibility';
 import useGroupMonths from '@hooks/useGroupMonths';
+import useIsStillInFront from '@hooks/useIsStillInFront';
 import useLocalize from '@hooks/useLocalize';
 import useStoredGroup from '@hooks/useStoredGroup';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -76,6 +77,7 @@ function GroupMonthBody({groupID, state}: GroupMonthBodyProps) {
   const {months, refresh} = monthsState;
   // Until the user picks one it's the month that has something to show.
   const [pickedIndex, setPickedIndex] = useState<number>();
+  const isStillInFront = useIsStillInFront();
   const [isStopping, setIsStopping] = useState(false);
   const [stopErrorKind, setStopErrorKind] = useState<GroupErrorKind>();
 
@@ -94,7 +96,13 @@ function GroupMonthBody({groupID, state}: GroupMonthBodyProps) {
     setStopErrorKind(undefined);
     setIsStopping(true);
     GroupActions.setGroupCompare(groupID, false)
-      .then(() => Navigation.goBack(ROUTES.GROUP.getRoute(groupID)))
+      .then(() => {
+        if (isStillInFront()) {
+          Navigation.goBack(ROUTES.GROUP.getRoute(groupID));
+          return;
+        }
+        setIsStopping(false);
+      })
       .catch((error: unknown) => {
         setStopErrorKind(GroupActions.getGroupErrorKind(error));
         setIsStopping(false);

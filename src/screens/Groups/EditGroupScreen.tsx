@@ -2,6 +2,7 @@ import type {StackScreenProps} from '@react-navigation/stack';
 import React from 'react';
 import GroupForm from '@components/Groups/GroupForm';
 import GroupScreenLayout from '@components/Groups/GroupScreenLayout';
+import useIsStillInFront from '@hooks/useIsStillInFront';
 import useLocalize from '@hooks/useLocalize';
 import {normalizeGroupName} from '@libs/GroupUtils';
 import Navigation from '@libs/Navigation/Navigation';
@@ -20,6 +21,7 @@ type EditGroupScreenProps = StackScreenProps<
 function EditGroupScreen({route}: EditGroupScreenProps) {
   const {groupID} = route.params;
   const {translate} = useLocalize();
+  const isStillInFront = useIsStillInFront();
 
   return (
     <GroupScreenLayout
@@ -43,7 +45,9 @@ function EditGroupScreen({route}: EditGroupScreenProps) {
             if (Object.keys(changes).length > 0) {
               await updateGroup(groupID, changes);
             }
-            Navigation.goBack(ROUTES.GROUP_SETTINGS.getRoute(groupID));
+            if (isStillInFront()) {
+              Navigation.goBack(ROUTES.GROUP_SETTINGS.getRoute(groupID));
+            }
           }}
         />
       )}

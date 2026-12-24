@@ -5,6 +5,7 @@ import FixedFooter from '@components/FixedFooter';
 import ScrollView from '@components/ScrollView';
 import SessionMemberAvatar from '@components/SharedSession/SessionMemberAvatar';
 import Text from '@components/Text';
+import useIsStillInFront from '@hooks/useIsStillInFront';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import getGroupErrorTextPath from '@libs/GroupErrorText';
@@ -45,6 +46,7 @@ function GroupHandOverView({
   const {group, userID: myID, isOffline} = state;
   const styles = useThemeStyles();
   const {translate} = useLocalize();
+  const isStillInFront = useIsStillInFront();
   const [pickedID, setPickedID] = useState<UserID>();
   const [isSending, setIsSending] = useState(false);
   const [errorKind, setErrorKind] = useState<GroupErrorKind>();
@@ -80,6 +82,10 @@ function GroupHandOverView({
       : handOverGroup(groupID, newOwner.userID);
     request
       .then(() => {
+        if (!isStillInFront()) {
+          onEndingChange(false);
+          return;
+        }
         if (isLeaving) {
           Navigation.dismissModal();
           return;

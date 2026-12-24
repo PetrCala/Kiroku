@@ -20,12 +20,18 @@ import {buildGroupState} from '../../utils/groupScreenMocks';
 import type {GroupScreenMocks as Mocks} from '../../utils/groupScreenMocks';
 
 let mockAreGroupsEnabled = true;
+/** Whether the user is still on the screen, or has gone on to another one. */
+let mockIsInFront = true;
 let mockIsOffline = false;
 let mockState: GroupState;
 
 function mockPart(name: keyof Mocks) {
   return jest.requireActual<Mocks>('../../utils/groupScreenMocks')[name];
 }
+jest.mock('@react-navigation/native', () => ({
+  __esModule: true,
+  useNavigation: () => ({isFocused: () => mockIsInFront}),
+}));
 jest.mock('@components/Button', () => mockPart('button'));
 jest.mock('@components/FixedFooter', () => mockPart('frame'));
 jest.mock('@components/FlexibleLoadingIndicator', () => mockPart('nothing'));
@@ -97,6 +103,7 @@ const isPicked = (icon: string) =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockAreGroupsEnabled = true;
+  mockIsInFront = true;
   mockIsOffline = false;
   mockState = buildGroupState(buildGroup(), KUBA);
   mockedCreate.mockImplementation(({groupID}) => Promise.resolve(groupID));
@@ -127,6 +134,25 @@ describe('a new group', () => {
       [ROUTES.GROUP.getRoute(groupID), CONST.NAVIGATION.TYPE.UP],
       [ROUTES.GROUP_INVITE.getRoute(groupID)],
     ]);
+  });
+
+  it('leads nowhere when the user has left before it was made', async () => {
+    let answer = () => {};
+    mockedCreate.mockImplementation(
+      ({groupID}) =>
+        new Promise(resolve => {
+          answer = () => resolve(groupID);
+        }),
+    );
+    render(<CreateGroupScreen />);
+    typeName('Pivaři');
+    await submit();
+    expect(mockedCreate).toHaveBeenCalledTimes(1);
+
+    mockIsInFront = false;
+    await act(async () => answer());
+    expect(mockedNavigate).not.toHaveBeenCalled();
+    expect(mockedGoBack).not.toHaveBeenCalled();
   });
 
   it('needs a name, and says so only when asked to make it', async () => {
@@ -219,6 +245,21 @@ describe('changing a group', () => {
     expect(mockedGoBack).toHaveBeenCalledWith(
       ROUTES.GROUP_SETTINGS.getRoute(GROUP_ID),
     );
+  });
+
+  it('leads nowhere when the user has left before it was saved', async () => {
+    let answer = () => {};
+    mockedUpdate.mockReturnValue(
+      new Promise(resolve => {
+        answer = resolve;
+      }),
+    );
+    openEdit();
+    typeName('Čtvrteční pivo');
+    await submit();
+    mockIsInFront = false;
+    await act(async () => answer());
+    expect(mockedGoBack).not.toHaveBeenCalled();
   });
 
   it('sends a picture by itself', async () => {

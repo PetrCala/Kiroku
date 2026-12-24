@@ -35,6 +35,8 @@ const EVA = 'eva';
 const ZOE = 'zoe';
 
 let mockAreGroupsEnabled = true;
+/** Whether the user is still on the screen, or has gone on to another one. */
+let mockIsInFront = true;
 let mockIsHidden = false;
 let mockFriends: Record<string, true> = {};
 let mockState: Partial<GroupState> = {};
@@ -44,6 +46,10 @@ let mockFolded: Record<string, true> | undefined;
 let mockIsStorageRead = true;
 
 const MOCKS = '../../utils/groupScreenMocks';
+jest.mock('@react-navigation/native', () => ({
+  __esModule: true,
+  useNavigation: () => ({isFocused: () => mockIsInFront}),
+}));
 jest.mock('@components/Button', () => jest.requireActual<Mocks>(MOCKS).button);
 jest.mock(
   '@components/Pressable',
@@ -267,6 +273,7 @@ const press = (testID: string) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockIsInFront = true;
   mockAreGroupsEnabled = true;
   mockFolded = undefined;
   mockIsStorageRead = true;
@@ -627,6 +634,23 @@ describe("the month's own screen", () => {
     expect(mockedCompare).toHaveBeenCalledWith(GROUP_ID, false);
     expect(mockedGoBack).toHaveBeenCalledWith(ROUTES.GROUP.getRoute(GROUP_ID));
     expect(screen.queryByTestId('group-month-offer')).toBeNull();
+  });
+
+  it('stops, and goes nowhere, when the user has left meanwhile', async () => {
+    let answer = () => {};
+    mockedCompare.mockReturnValue(
+      new Promise(resolve => {
+        answer = resolve;
+      }),
+    );
+    openScreen();
+    await press('group-month-stop');
+    mockIsInFront = false;
+    hold(null, {isSharing: false});
+    await act(async () => answer());
+    expect(mockedGoBack).not.toHaveBeenCalled();
+    // What's true now is there when they come back.
+    expect(screen.getByTestId('group-month-offer')).toBeTruthy();
   });
 
   it('stays, and says so, when stopping did not work', async () => {

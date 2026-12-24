@@ -3,6 +3,7 @@ import {View} from 'react-native';
 import Button from '@components/Button';
 import Text from '@components/Text';
 import useCurrentUserData from '@hooks/useCurrentUserData';
+import useIsStillInFront from '@hooks/useIsStillInFront';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {isBlocked} from '@libs/BlockUtils';
@@ -140,6 +141,7 @@ function GroupSessions({
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const {blocked} = useCurrentUserData();
+  const isStillInFront = useIsStillInFront();
   const [openingID, setOpeningID] = useState<DrinkingSessionId>();
   const [errorKind, setErrorKind] = useState<GroupSessionErrorKind>();
 
@@ -157,8 +159,8 @@ function GroupSessions({
     setErrorKind(undefined);
     setOpeningID(sessionId);
     const opening = isMember
-      ? GroupSession.openGroupSession(sessionId)
-      : GroupSession.joinGroupSession(groupID, sessionId);
+      ? GroupSession.openGroupSession(sessionId, isStillInFront)
+      : GroupSession.joinGroupSession(groupID, sessionId, isStillInFront);
     opening
       .catch((error: unknown) => {
         setErrorKind(GroupSession.getGroupSessionErrorKind(error));

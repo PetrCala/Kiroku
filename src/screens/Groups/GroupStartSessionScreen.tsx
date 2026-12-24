@@ -18,6 +18,7 @@ import type {GroupState} from '@hooks/useGroup';
 import useGroupSessionsEnabled from '@hooks/useGroupSessionsEnabled';
 import useGroupSessionStart from '@hooks/useGroupSessionStart';
 import type {GroupSessionStart} from '@hooks/useGroupSessionStart';
+import useIsStillInFront from '@hooks/useIsStillInFront';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import getGroupErrorTextPath from '@libs/GroupErrorText';
@@ -68,6 +69,7 @@ function GroupStartSessionSheet({groupID, state}: GroupStartSessionSheetProps) {
   const styles = useThemeStyles();
   const {translate, preferredLocale} = useLocalize();
   const start = useGroupSessionStart(groupID);
+  const isStillInFront = useIsStillInFront();
   const {isReady, errorKind, submit} = start;
   // Everybody is ticked until they're unticked, so a friend who shows up while
   // the sheet is open is as well.
@@ -113,7 +115,7 @@ function GroupStartSessionSheet({groupID, state}: GroupStartSessionSheetProps) {
         return;
       }
       if (result === 'started' || result === 'opened') {
-        // The live session is on screen by now.
+        // The live session is on screen by now, or on Home if the user left.
         return;
       }
       if (result === 'not_invited') {
@@ -121,6 +123,10 @@ function GroupStartSessionSheet({groupID, state}: GroupStartSessionSheetProps) {
           translate('groups.start.notReachedTitle'),
           translate('groups.start.someNotInvited'),
         );
+      }
+      if (!isStillInFront()) {
+        setSent(undefined);
+        return;
       }
       Navigation.goBack(ROUTES.GROUP.getRoute(groupID));
     });

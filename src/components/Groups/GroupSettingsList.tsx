@@ -5,6 +5,7 @@ import ConfirmModal from '@components/ConfirmModal';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import ScrollView from '@components/ScrollView';
 import useCurrentUserDataVisibility from '@hooks/useCurrentUserDataVisibility';
+import useIsStillInFront from '@hooks/useIsStillInFront';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import getGroupErrorTextPath from '@libs/GroupErrorText';
@@ -64,6 +65,7 @@ function GroupSettingsList({
   const {translate} = useLocalize();
   const isHiddenFromAll =
     useCurrentUserDataVisibility()?.hide_from_all === true;
+  const isStillInFront = useIsStillInFront();
   const [change, setChange] = useState<Change>();
   const [failure, setFailure] = useState<{change: Change; text: string}>();
   const [question, setQuestion] = useState<Question>();
@@ -101,10 +103,11 @@ function GroupSettingsList({
   const end = (kind: 'leave' | 'delete', request: Promise<void>) => {
     onEndingChange(true);
     run(kind, request).then(isDone => {
-      if (isDone) {
+      if (isDone && isStillInFront()) {
         Navigation.dismissModal();
         return;
       }
+      // Whoever comes back to it later reads that the group is gone.
       onEndingChange(false);
     });
   };
