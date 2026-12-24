@@ -129,6 +129,7 @@ jest.mock('@components/Pressable', () => {
 });
 
 const START = Date.UTC(2026, 5, 1, 19);
+const WEEK = 7 * 24 * 60 * 60_000;
 const ADD_PREFIX = 'live-session-card-add-';
 
 const USUAL: UsualDrinks = {
@@ -248,6 +249,36 @@ describe('what a quick add logs', () => {
     await show(V2_SESSION, ON);
     tap('beer');
     expect(mockAddDrinks).toHaveBeenLastCalledWith('beer', 1, {});
+  });
+
+  it('repeats the serving of an earlier night over the usual one', async () => {
+    await act(async () => {
+      await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+        'uid-A': {
+          earlier: {
+            id: 'earlier',
+            schema_version: CONST.SESSION.SCHEMA_VERSION,
+            start_time: START - WEEK,
+            end_time: START - WEEK,
+            entries: {
+              a: entry('wine', {ts: START - WEEK, volume_ml: 100, abv: 0.12}),
+              b: entry('beer', {ts: START - WEEK, volume_ml: 400, abv: 0.05}),
+            },
+          },
+        },
+      });
+    });
+    await show(V2_SESSION, ON);
+    tap('wine');
+    expect(mockAddDrinks).toHaveBeenLastCalledWith('wine', 1, {
+      volume_ml: 100,
+      abv: 0.12,
+    });
+    tap('beer');
+    expect(mockAddDrinks).toHaveBeenLastCalledWith('beer', 1, {
+      volume_ml: 400,
+      abv: 0.05,
+    });
   });
 
   it('repeats the latest serving of the type over the usual one', async () => {
