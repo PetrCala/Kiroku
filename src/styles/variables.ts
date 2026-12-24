@@ -123,6 +123,12 @@ export default {
   sessionDrinkRowHeight: 52,
   // One row of the session screen's drink wheel.
   drinkWheelRowHeight: 58,
+  // What the session screen's add panel is stacked from, bottom up. The number
+  // pad stands on top of it, so it has to know the heights.
+  addDrinkPanelBottomPadding: 16,
+  addDrinkPanelGap: 10,
+  addDrinkButtonHeight: 66,
+  servingStepperHeight: 74,
   sessionDrinksTabHeight: 50,
   sessionDrinksInputWindowSize: 44,
   sessionColorMarkerSize: 20,
@@ -151,6 +157,7 @@ export default {
   dateSelectorTitleFontSize: 17,
   signInProviderButtonFontSize: 17,
   drinkWheelRowNameFontSize: 21,
+  servingPadKeyFontSize: 21,
   joinSessionCodeInputFontSize: 24,
   kpiValueFontSize: 24,
   sessionsCalendarDayLabelLineHeight: 10,
@@ -162,6 +169,7 @@ export default {
   sessionDrinkRowDetailLineHeight: 17,
   sharedDrinkNoteLineHeight: 18,
   drinkWheelRowNameLineHeight: 26,
+  servingPadKeyLineHeight: 26,
   kpiValueLineHeight: 28,
   sessionJoinCodeLineHeight: 44,
 

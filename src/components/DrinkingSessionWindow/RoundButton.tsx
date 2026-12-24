@@ -18,6 +18,9 @@ type RoundButtonProps = {
   /** The drink it logs, as the add button names it to a screen reader */
   drinkLabel: string;
 
+  /** Whether there is nothing to log yet: the serving is still being typed */
+  isDisabled?: boolean;
+
   /** Log the round */
   onPress: () => void;
 };
@@ -27,7 +30,12 @@ type RoundButtonProps = {
  * narrower than Add, so a drink for the user alone stays what the panel is
  * about, and it says how many people it is for before it is tapped.
  */
-function RoundButton({count, drinkLabel, onPress}: RoundButtonProps) {
+function RoundButton({
+  count,
+  drinkLabel,
+  isDisabled = false,
+  onPress,
+}: RoundButtonProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
   const {translate} = useLocalize();
@@ -39,8 +47,9 @@ function RoundButton({count, drinkLabel, onPress}: RoundButtonProps) {
         count,
       })}
       accessibilityRole={CONST.ROLE.BUTTON}
+      disabled={isDisabled}
       onPress={onPress}
-      style={styles.roundButton}
+      style={[styles.roundButton, isDisabled && styles.addDrinkButtonDisabled]}
       testID="session-add-round">
       <Text style={styles.roundButtonText} numberOfLines={1}>
         {translate('sharedSessionTable.round')}

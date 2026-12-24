@@ -2,18 +2,25 @@
 
 /**
  * The session screen's add panel: a wheel that picks the drink, a stepper each
- * for its size and strength, and one button that logs it.
+ * for its size and strength, a number pad for a value between two steps, and
+ * one button that logs it.
  *
  * What this pins down is what the button logs, since it asks nothing: the
- * drink in the middle of the wheel, at the serving the steppers show, once
- * per tap. The wheel itself is a gesture on animated views and is stood in
- * for by plain buttons.
+ * drink in the middle of the wheel, at the serving on screen, once per tap.
+ * The wheel itself is a gesture on animated views and is stood in for by plain
+ * buttons.
  */
 import React from 'react';
-import {render, screen, fireEvent} from '@testing-library/react-native';
+import {act, render, screen, fireEvent} from '@testing-library/react-native';
 import AddDrinkPanel from '@components/DrinkingSessionWindow/AddDrinkPanel';
+import {HOLD_DELAY_MS, REPEAT_INTERVAL_MS} from '@hooks/useHoldToRepeat';
 import CONST from '@src/CONST';
-import type {DrinkingSession, DrinkKey, SharedSession} from '@src/types/onyx';
+import type {
+  DrinkingSession,
+  DrinkingSessionList,
+  DrinkKey,
+  SharedSession,
+} from '@src/types/onyx';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 
 const mockAddDrinks = jest.fn();
@@ -36,10 +43,44 @@ jest.mock('@userActions/DrinkingSession', () => ({
 }));
 
 // The order comes from the user's history; the panel only has to follow it.
-const mockRankedDrinkKeys: DrinkKey[] = ['wine', 'beer', 'cocktail'];
+const mockRankedDrinkKeys: DrinkKey[] = [
+  'wine',
+  'beer',
+  'cocktail',
+  'strong_shot',
+];
 jest.mock('@hooks/useRankedDrinkKeys', () => ({
   __esModule: true,
   default: () => mockRankedDrinkKeys,
+}));
+
+// Every session the app holds: where a type's serving on other nights and the
+// values typed before are read from.
+let mockSessions: DrinkingSessionList | undefined;
+jest.mock('@hooks/useCurrentUserDrinkingSessions', () => ({
+  __esModule: true,
+  default: () => mockSessions,
+}));
+
+jest.mock('@context/global/FirebaseContext', () => ({
+  useFirebase: () => ({auth: {currentUser: {uid: 'uid-A'}}}),
+}));
+
+// Android back, as the pad hears it: the handler of the pad that is open.
+const mockBackHandler = jest.fn();
+jest.mock('@hooks/useAndroidBackButtonHandler', () => ({
+  __esModule: true,
+  default: (handler: () => boolean) => {
+    mockBackHandler.mockImplementation(handler);
+  },
+}));
+
+jest.mock('@hooks/useStyleUtils', () => ({
+  __esModule: true,
+  default: () => ({
+    getBackgroundColorWithOpacityStyle: () => ({}),
+    getFontSizeStyle: () => ({}),
+  }),
 }));
 
 jest.mock('@hooks/useThemeStyles', () => ({
@@ -69,6 +110,22 @@ jest.mock('@hooks/useLocalize', () => ({
   }),
 }));
 
+// The pad's rise and the caret's blink are looks only: animated views stand
+// still here.
+jest.mock('react-native-reanimated', () => {
+  const {View} = require('react-native') as {View: React.ComponentType};
+  return {
+    __esModule: true,
+    default: {View},
+    Easing: {out: () => undefined, quad: undefined},
+    cancelAnimation: () => {},
+    useAnimatedStyle: () => ({}),
+    useReducedMotion: () => true,
+    useSharedValue: () => ({get: () => 0, set: () => {}}),
+    withTiming: () => 0,
+  };
+});
+
 jest.mock('@components/Icon', () => {
   const {View} = require('react-native') as {
     View: React.ComponentType<{testID?: string}>;
@@ -78,6 +135,8 @@ jest.mock('@components/Icon', () => {
 
 type TouchableProps = {
   onPress?: () => void;
+  onPressIn?: () => void;
+  onPressOut?: () => void;
   testID?: string;
   accessibilityLabel?: string;
   accessibilityRole?: string;
@@ -93,20 +152,18 @@ jest.mock('@components/Pressable', () => {
     __esModule: true,
     PressableWithFeedback: ({
       onPress,
+      onPressIn,
+      onPressOut,
       testID,
       accessibilityLabel,
       disabled,
       children,
-    }: {
-      onPress?: () => void;
-      testID?: string;
-      accessibilityLabel?: string;
-      disabled?: boolean;
-      children?: React.ReactNode;
-    }) => (
+    }: Omit<TouchableProps, 'accessibilityRole'>) => (
       <TouchableOpacity
         accessibilityRole="button"
         onPress={onPress}
+        onPressIn={onPressIn}
+        onPressOut={onPressOut}
         testID={testID}
         accessibilityLabel={accessibilityLabel}
         disabled={disabled}>
@@ -155,6 +212,7 @@ jest.mock('@components/DrinkingSessionWindow/DrinkWheel', () => {
 const UID = 'uid-A';
 const START = Date.UTC(2023, 10, 14, 20, 0, 0);
 const MINUTE = 60_000;
+const DAY = 86_400_000;
 
 function drinkEntry(overrides: Partial<SessionEntry> = {}): SessionEntry {
   return {
@@ -190,8 +248,21 @@ function sizeShown(ml: number, abv: number) {
   );
 }
 
+function press(testID: string) {
+  fireEvent.press(screen.getByTestId(testID));
+}
+
+/** Tap the keys of "4.4<" one by one: `.` is the decimal key, `<` deletes. */
+function type(keys: string) {
+  const names: Record<string, string> = {'.': 'decimal', '<': 'delete'};
+  for (const key of keys) {
+    press(`serving-pad-key-${names[key] ?? key}`);
+  }
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
+  mockSessions = undefined;
   mockAddDrinks.mockReturnValue({entryId: 'new-entry', ts: START});
   mockAddRound.mockReturnValue({
     roundId: 'new-round',
@@ -253,12 +324,12 @@ describe('AddDrinkPanel', () => {
     fireEvent.press(screen.getByTestId('wheel-pick-beer'));
     fireEvent.press(screen.getByTestId('serving-size-less'));
     fireEvent.press(screen.getByTestId('serving-strength-more'));
-    expect(sizeShown(400, 7)).toBeTruthy();
+    expect(sizeShown(400, 5.5)).toBeTruthy();
     fireEvent.press(screen.getByTestId('session-add-drink'));
 
     expect(mockAddDrinks).toHaveBeenCalledWith('beer', 1, {
       volume_ml: 400,
-      abv: 0.07,
+      abv: 0.055,
     });
   });
 
@@ -293,14 +364,14 @@ describe('AddDrinkPanel', () => {
   it('has no step past either end', () => {
     render(
       <AddDrinkPanel
-        session={session({a: drinkEntry({volume_ml: 500, abv: 0.04})})}
+        session={session({a: drinkEntry({volume_ml: 1000, abv: 0})})}
       />,
     );
 
-    // 500 ml is the largest beer and 4% the weakest.
+    // 1000 ml is the largest beer and 0% the weakest.
     fireEvent.press(screen.getByTestId('serving-size-more'));
     fireEvent.press(screen.getByTestId('serving-strength-less'));
-    expect(sizeShown(500, 4)).toBeTruthy();
+    expect(sizeShown(1000, 0)).toBeTruthy();
   });
 
   it('stays on the drink it added when a later drink comes in from elsewhere', () => {
@@ -317,6 +388,199 @@ describe('AddDrinkPanel', () => {
     );
 
     expect(screen.getByTestId('wheel-on-wine')).toBeTruthy();
+  });
+
+  describe('other nights', () => {
+    it('starts a type from the serving it was last had in', () => {
+      mockSessions = {
+        lastWeek: session({
+          a: drinkEntry({key: 'strong_shot', ts: START - 7 * DAY, abv: 0.35}),
+        }),
+      };
+      render(<AddDrinkPanel session={session()} />);
+
+      press('wheel-pick-strong_shot');
+      expect(sizeShown(40, 35)).toBeTruthy();
+      press('session-add-drink');
+
+      expect(mockAddDrinks).toHaveBeenCalledWith('strong_shot', 1, {
+        volume_ml: 40,
+        abv: 0.35,
+      });
+    });
+  });
+
+  describe('holding plus or minus', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    const wait = (ms: number) => act(() => jest.advanceTimersByTime(ms));
+    const hold = (testID: string) =>
+      fireEvent(screen.getByTestId(testID), 'pressIn');
+    /** What a button gets when the finger comes off it. */
+    const release = (testID: string) => {
+      fireEvent(screen.getByTestId(testID), 'pressOut');
+      press(testID);
+    };
+
+    beforeEach(() => {
+      render(<AddDrinkPanel session={session({a: drinkEntry()})} />);
+    });
+
+    it('keeps stepping, and the release adds no step', () => {
+      hold('serving-strength-more');
+      wait(HOLD_DELAY_MS - 1);
+      expect(sizeShown(500, 5)).toBeTruthy();
+      wait(1);
+      expect(sizeShown(500, 5.5)).toBeTruthy();
+      wait(REPEAT_INTERVAL_MS);
+      expect(sizeShown(500, 6)).toBeTruthy();
+      wait(REPEAT_INTERVAL_MS);
+      expect(sizeShown(500, 6.5)).toBeTruthy();
+
+      release('serving-strength-more');
+      wait(1000);
+      expect(sizeShown(500, 6.5)).toBeTruthy();
+
+      // The next tap is a tap again.
+      hold('serving-strength-more');
+      release('serving-strength-more');
+      expect(sizeShown(500, 7)).toBeTruthy();
+    });
+
+    it('stops at the end of the steps', () => {
+      hold('serving-size-more');
+      wait(HOLD_DELAY_MS + 5 * REPEAT_INTERVAL_MS);
+      expect(sizeShown(1000, 5)).toBeTruthy();
+      release('serving-size-more');
+      expect(
+        screen.getByTestId('serving-size-more').props.accessibilityState,
+      ).toMatchObject({disabled: true});
+    });
+
+    it('stops when the drink type changes', () => {
+      hold('serving-strength-more');
+      wait(HOLD_DELAY_MS);
+      press('wheel-pick-wine');
+      wait(5 * REPEAT_INTERVAL_MS);
+      expect(sizeShown(150, 12)).toBeTruthy();
+      press('wheel-pick-beer');
+      expect(sizeShown(500, 5.5)).toBeTruthy();
+    });
+  });
+
+  describe('the number pad', () => {
+    const isAddDisabled = () =>
+      !!(
+        screen.getByTestId('session-add-drink').props.accessibilityState as
+          {disabled?: boolean} | undefined
+      )?.disabled;
+    const isPadOpen = () => !!screen.queryByTestId('serving-pad');
+    const beer = () => session({a: drinkEntry()});
+
+    it('logs a typed strength, and closes', () => {
+      render(<AddDrinkPanel session={beer()} />);
+
+      press('serving-strength-value');
+      expect(
+        screen.getByTestId('serving-strength-value-selected'),
+      ).toBeTruthy();
+      type('4.4');
+      press('session-add-drink');
+
+      expect(mockAddDrinks).toHaveBeenCalledTimes(1);
+      expect(mockAddDrinks).toHaveBeenCalledWith('beer', 1, {
+        volume_ml: 500,
+        abv: 0.044,
+      });
+      expect(isPadOpen()).toBe(false);
+    });
+
+    it('logs nothing past the limit, and Done takes the old value back', () => {
+      render(<AddDrinkPanel session={beer()} />);
+
+      press('serving-strength-value');
+      type('99');
+      expect(isAddDisabled()).toBe(true);
+      expect(
+        screen.getByText(
+          `liveSessionScreen.strengthRange:${JSON.stringify({min: 0, max: 96})}`,
+        ),
+      ).toBeTruthy();
+
+      press('serving-pad-done');
+      expect(isPadOpen()).toBe(false);
+      expect(isAddDisabled()).toBe(false);
+      expect(sizeShown(500, 5)).toBeTruthy();
+    });
+
+    it('asks for no range while the field is empty', () => {
+      render(<AddDrinkPanel session={beer()} />);
+
+      press('serving-size-value');
+      type('<');
+      expect(isAddDisabled()).toBe(true);
+      expect(screen.queryByText(/sizeRange/)).toBeNull();
+    });
+
+    it('takes no decimal for a size', () => {
+      render(<AddDrinkPanel session={beer()} />);
+
+      press('serving-size-value');
+      expect(
+        screen.getByTestId('serving-pad-key-decimal').props.accessibilityState,
+      ).toMatchObject({disabled: true});
+      type('440');
+      press('serving-pad-done');
+      expect(sizeShown(440, 5)).toBeTruthy();
+    });
+
+    it('offers the values typed before', () => {
+      mockSessions = {
+        lastWeek: session({a: drinkEntry({ts: START - 7 * DAY, abv: 0.044})}),
+      };
+      render(<AddDrinkPanel session={beer()} />);
+
+      press('serving-strength-value');
+      press('serving-pad-typed-0.044');
+      expect(isPadOpen()).toBe(true);
+      // It is on screen now, so there is nothing left to offer.
+      expect(screen.queryByTestId('serving-pad-typed-before')).toBeNull();
+      press('session-add-drink');
+
+      expect(mockAddDrinks).toHaveBeenCalledWith('beer', 1, {
+        volume_ml: 500,
+        abv: 0.044,
+      });
+    });
+
+    it('closes on its own field, on back, with the wheel and with the tab', () => {
+      const {rerender} = render(<AddDrinkPanel session={beer()} />);
+
+      press('serving-strength-value');
+      press('serving-strength-value');
+      expect(isPadOpen()).toBe(false);
+
+      press('serving-strength-value');
+      act(() => {
+        expect(mockBackHandler()).toBe(true);
+      });
+      expect(isPadOpen()).toBe(false);
+
+      press('serving-strength-value');
+      press('wheel-pick-wine');
+      expect(isPadOpen()).toBe(false);
+      press('wheel-pick-beer');
+      expect(isPadOpen()).toBe(false);
+
+      press('serving-strength-value');
+      type('99');
+      rerender(<AddDrinkPanel session={beer()} isActive={false} />);
+      expect(isPadOpen()).toBe(false);
+      rerender(<AddDrinkPanel session={beer()} />);
+      expect(isPadOpen()).toBe(false);
+      expect(sizeShown(500, 5)).toBeTruthy();
+    });
   });
 
   describe('rounds', () => {
@@ -359,9 +623,6 @@ describe('AddDrinkPanel', () => {
         onRoundRefused={onRoundRefused}
       />
     );
-    const press = (testID: string) =>
-      fireEvent.press(screen.getByTestId(testID));
-
     it('changes nothing alone in a shared session, or once it has ended', () => {
       const {rerender} = render(panel([UID]));
       expect(screen.queryByTestId('session-add-round')).toBeNull();
@@ -400,6 +661,22 @@ describe('AddDrinkPanel', () => {
         drinkKey: 'beer',
         count: 3,
       });
+    });
+
+    it('waits for the serving being typed, as Add does', () => {
+      render(panel([UID, JANA]));
+      press('serving-strength-value');
+      type('<');
+      press('session-add-round');
+      expect(mockAddRound).not.toHaveBeenCalled();
+
+      type('9');
+      press('session-add-round');
+      expect(mockAddRound).toHaveBeenCalledWith('wine', {
+        volume_ml: 150,
+        abv: 0.09,
+      });
+      expect(screen.queryByTestId('serving-pad')).toBeNull();
     });
 
     it('says when a round goes over the user’s own limit, and nothing is logged', () => {

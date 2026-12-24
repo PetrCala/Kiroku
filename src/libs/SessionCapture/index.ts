@@ -43,6 +43,7 @@ function getLatestEntry(
   return latest;
 }
 
+/** Whether `a` was had after `b`; see `getLatestEntry` for how ties are settled. */
 function isLaterEntry(a: SessionEntryWithId, b: SessionEntryWithId): boolean {
   if (a.ts !== b.ts) {
     return a.ts > b.ts;
@@ -56,16 +57,20 @@ function isLaterEntry(a: SessionEntryWithId, b: SessionEntryWithId): boolean {
 /**
  * The serving the session screen offers for `drinkKey` before the user
  * changes it: the serving of the latest drink of that type in this session,
- * and the type's default before the first one. Someone on 0.5 l of 7% tonight
- * gets that again when the wheel is back on beer, without the app having to
- * remember it past the session.
+ * before the first one the serving they had it in on another night
+ * (`earlierServing`, from `ServingHistory`), and without one the type's
+ * default. Someone on 0.5 l of 7% tonight gets that again when the wheel is
+ * back on beer, and next week too.
  */
 function getQuickAddServing(
   session: DrinkingSession | null | undefined,
   drinkKey: DrinkKey,
+  earlierServing?: DrinkServing,
 ): DrinkServing | undefined {
   const latest = getLatestEntry(session, drinkKey);
-  return latest ? getEntryServing(latest) : getDefaultServing(drinkKey);
+  return latest
+    ? getEntryServing(latest)
+    : (earlierServing ?? getDefaultServing(drinkKey));
 }
 
 /**
@@ -207,6 +212,7 @@ export {
   getServingLabelParams,
   getServingOverrides,
   getVisibleDrinkCount,
+  isLaterEntry,
   stepServing,
 };
 export type {ServingDimension, StepDirection};

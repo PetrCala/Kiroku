@@ -8,6 +8,7 @@ import ArrowUpLong from '@assets/images/arrow-up-long.svg';
 import ArrowUp from '@assets/images/arrow-up.svg';
 import ArrowUpDown from '@assets/images/arrows-updown.svg';
 import BackArrow from '@assets/images/back-left.svg';
+import Backspace from '@assets/images/backspace.svg';
 import Beer from '@assets/images/beer.svg';
 import Bell from '@assets/images/bell.svg';
 import Bug from '@assets/images/bug.svg';
@@ -83,6 +84,7 @@ export {
   ArrowUp,
   ArrowUpDown,
   BackArrow,
+  Backspace,
   Beer,
   Bell,
   Bug,

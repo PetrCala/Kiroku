@@ -12,16 +12,12 @@ import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
 import {
-  getLatestEntry,
-  getNextServingStep,
-  getQuickAddServing,
   getServingLabelParams,
   getServingOverrides,
   getStartingDrinkKey,
-  stepServing,
 } from '@libs/SessionCapture';
-import type {ServingDimension, StepDirection} from '@libs/SessionCapture';
-import type {DrinkServing} from '@libs/SessionEntries';
+import type {ServingDimension} from '@libs/SessionCapture';
+import {getServingValueFormat, isTypedTextOutOfRange} from '@libs/ServingInput';
 import {getRoundTargets} from '@libs/SharedSessionRights';
 import {hasRoomForDrink} from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
@@ -29,26 +25,24 @@ import type {DrinkingSession, DrinkKey, SharedSession} from '@src/types/onyx';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
 import DrinkWheel from './DrinkWheel';
 import RoundButton from './RoundButton';
+import ServingPad from './ServingPad';
 import ServingStepper from './ServingStepper';
 import {countDrinksByType} from './SessionSummaryRow';
+import useServingInput from './useServingInput';
 
 const ADD_ICON_SIZE = 20;
 /** A round needs someone besides the user: alone, it would only be Add again. */
 const MIN_ROUND_PEOPLE = 2;
 
-/**
- * A serving the steppers were moved to, and the latest drink of its type at
- * the time. Once another drink of the type is logged, or that one is removed,
- * the serving on screen goes back to following the session.
- */
-type PickedServing = {
-  serving: DrinkServing;
-  latestEntryId: SessionEntryId | undefined;
-};
-
 type AddDrinkPanelProps = {
   /** The session drinks are logged into */
   session: DrinkingSession;
+
+  /**
+   * Whether the panel is in front of the user: its tab shows and nothing has
+   * been opened over the screen. The number pad closes when it no longer is.
+   */
+  isActive?: boolean;
 
   /** Called with the drink a tap just logged */
   onDrinkAdded?: (added: {entryId: SessionEntryId; drinkKey: DrinkKey}) => void;
@@ -79,8 +73,11 @@ type AddDrinkPanelProps = {
  * - The wheel starts on the session's latest drink, so the commonest add, the
  *   same drink again, is one tap on the button. It stays where the user turns
  *   it, also after an add.
- * - Each drink type remembers its serving for the session: the one last had of
- *   it, or the one the steppers were last moved to.
+ * - Each drink type starts from the serving last had of it, tonight or on an
+ *   earlier night, and keeps the one it is set to here.
+ * - The steppers go through common servings. Anything else is typed on the
+ *   number pad that tapping a value opens over the wheel (`ServingPad`). The
+ *   button logs what is on screen, also while the pad is open.
  * - The button always logs one drink, now. A drink from earlier is moved to
  *   its time from its own sheet, after the tap, never before it.
  * - In a live shared session with someone else in it, a round logs the same
@@ -89,6 +86,7 @@ type AddDrinkPanelProps = {
  */
 function AddDrinkPanel({
   session,
+  isActive = true,
   onDrinkAdded,
   sharedSession,
   onRoundAdded,
@@ -103,47 +101,43 @@ function AddDrinkPanel({
   // The drink the user turned the wheel to. Until they do, the wheel follows
   // the session's latest drink, which a watch or the lock screen can add.
   const [pickedKey, setPickedKey] = useState<DrinkKey | null>(null);
-  const [pickedServings, setPickedServings] = useState<
-    Partial<Record<DrinkKey, PickedServing>>
-  >({});
 
   const targetIDs = session.ongoing ? getRoundTargets(sharedSession) : [];
   const canLogRounds = targetIDs.length >= MIN_ROUND_PEOPLE;
 
   const selectedKey = pickedKey ?? getStartingDrinkKey(session, drinkKeys);
+  const servingInput = useServingInput(session, selectedKey, isActive);
   if (!selectedKey) {
     return null;
   }
 
-  const latestEntryId = getLatestEntry(session, selectedKey)?.id;
-  const picked = pickedServings[selectedKey];
-  const serving =
-    picked && picked.latestEntryId === latestEntryId
-      ? picked.serving
-      : getQuickAddServing(session, selectedKey);
+  const serving = servingInput?.serving;
+  const pad = servingInput?.pad;
+  // While what is typed is no value, there is nothing to log it at.
+  const isAddDisabled = !!servingInput?.isUnfinished;
   const drinkName = translate(findDrinkNameTranslationKey(selectedKey));
   const servingParams = serving ? getServingLabelParams(serving) : undefined;
 
-  const stepHandler = (
-    dimension: ServingDimension,
-    direction: StepDirection,
-  ) => {
-    if (
-      !serving ||
-      getNextServingStep(selectedKey, serving, dimension, direction) ===
-        undefined
-    ) {
-      return undefined;
-    }
-    return () =>
-      setPickedServings(current => ({
-        ...current,
-        [selectedKey]: {
-          serving: stepServing(selectedKey, serving, dimension, direction),
-          latestEntryId,
-        },
-      }));
+  const openPad = (dimension: ServingDimension) => {
+    // The wheel stays on this drink while a serving is typed for it, whatever
+    // is logged elsewhere in the meantime.
+    setPickedKey(selectedKey);
+    servingInput?.togglePad(dimension);
   };
+
+  const getStepperProps = (dimension: ServingDimension) => ({
+    typing:
+      servingInput && pad?.dimension === dimension
+        ? {
+            text: pad.text,
+            isUnfinished: servingInput.isUnfinished,
+            format: getServingValueFormat(dimension, translate),
+          }
+        : undefined,
+    onDecrease: servingInput?.getStepHandler(dimension, -1),
+    onIncrease: servingInput?.getStepHandler(dimension, 1),
+    onValuePress: () => openPad(dimension),
+  });
 
   const addDrink = () => {
     const added = addDrinks(
@@ -154,6 +148,7 @@ function AddDrinkPanel({
     // The wheel stays put after an add, whatever the session's latest drink
     // turns out to be (one stamped later can come in from another device).
     setPickedKey(selectedKey);
+    servingInput?.closePad();
     if (added?.entryId) {
       onDrinkAdded?.({entryId: added.entryId, drinkKey: selectedKey});
     }
@@ -165,6 +160,7 @@ function AddDrinkPanel({
       getServingOverrides(selectedKey, serving),
     );
     setPickedKey(selectedKey);
+    servingInput?.closePad();
     if (added) {
       onRoundAdded?.({
         id: added.roundId,
@@ -181,80 +177,118 @@ function AddDrinkPanel({
     ? translate('liveSessionScreen.serving', servingParams)
     : '';
 
+  const sizeLabel = translate('liveSessionScreen.sizeLabel');
+  const strengthLabel = translate('liveSessionScreen.strengthLabel');
+  const sizeValue = servingParams
+    ? translate('liveSessionScreen.servingVolume', servingParams)
+    : '';
+  const strengthValue = servingParams
+    ? translate('liveSessionScreen.servingStrength', servingParams)
+    : '';
+
   return (
-    <View style={styles.addDrinkPanel} testID="session-add-drink-panel">
-      <DrinkWheel
-        drinkKeys={drinkKeys}
-        selectedKey={selectedKey}
-        onSelect={setPickedKey}
-        counts={countDrinksByType(session)}
-      />
-      {!!servingParams && (
-        <View style={styles.servingSteppers}>
-          <ServingStepper
-            label={translate('liveSessionScreen.sizeLabel')}
-            value={translate('liveSessionScreen.servingVolume', servingParams)}
-            decreaseLabel={translate('liveSessionScreen.smallerSize')}
-            increaseLabel={translate('liveSessionScreen.largerSize')}
-            onDecrease={stepHandler('ml', -1)}
-            onIncrease={stepHandler('ml', 1)}
-            testID="serving-size"
-          />
-          <ServingStepper
-            label={translate('liveSessionScreen.strengthLabel')}
-            value={translate(
-              'liveSessionScreen.servingStrength',
-              servingParams,
-            )}
-            decreaseLabel={translate('liveSessionScreen.weakerStrength')}
-            increaseLabel={translate('liveSessionScreen.strongerStrength')}
-            onDecrease={stepHandler('abv', -1)}
-            onIncrease={stepHandler('abv', 1)}
-            testID="serving-strength"
-          />
-        </View>
-      )}
-      <View style={styles.addDrinkRow}>
-        <PressableWithFeedback
-          accessibilityLabel={translate(
-            'liveSessionScreen.addDrinkWithServing',
-            {
-              drink: drinkName,
-              serving: servingLabel,
-            },
-          )}
-          accessibilityRole={CONST.ROLE.BUTTON}
-          onPress={addDrink}
-          wrapperStyle={styles.flex1}
-          style={[
-            styles.addDrinkButton,
-            canLogRounds && styles.addDrinkButtonBesideRound,
-          ]}
-          testID="session-add-drink">
-          <Icon
-            src={KirokuIcons.Plus}
-            width={ADD_ICON_SIZE}
-            height={ADD_ICON_SIZE}
-            fill={theme.textDark}
-          />
-          <Text
-            style={styles.addDrinkButtonText}
-            numberOfLines={canLogRounds ? 2 : 1}
-            testID="session-add-drink-text">
-            {translate('liveSessionScreen.addDrinkNamed', {
-              drink: drinkName.toLowerCase(),
-            })}
-          </Text>
-        </PressableWithFeedback>
-        {!!canLogRounds && (
-          <RoundButton
-            count={targetIDs.length}
-            drinkLabel={`${drinkName}, ${servingLabel}`}
-            onPress={addRoundOfDrinks}
-          />
+    <>
+      <View style={styles.addDrinkPanel} testID="session-add-drink-panel">
+        <DrinkWheel
+          drinkKeys={drinkKeys}
+          selectedKey={selectedKey}
+          onSelect={setPickedKey}
+          counts={countDrinksByType(session)}
+        />
+        {!!servingParams && (
+          <View style={styles.servingSteppers}>
+            <ServingStepper
+              key={`size-${selectedKey}`}
+              label={sizeLabel}
+              value={sizeValue}
+              number={servingParams.ml}
+              valueLabel={translate('liveSessionScreen.servingFieldLabel', {
+                label: sizeLabel,
+                value: sizeValue,
+              })}
+              decreaseLabel={translate('liveSessionScreen.smallerSize')}
+              increaseLabel={translate('liveSessionScreen.largerSize')}
+              // eslint-disable-next-line react/jsx-props-no-spreading -- the same for both steppers
+              {...getStepperProps('ml')}
+              testID="serving-size"
+            />
+            <ServingStepper
+              key={`strength-${selectedKey}`}
+              label={strengthLabel}
+              value={strengthValue}
+              number={servingParams.abv}
+              valueLabel={translate('liveSessionScreen.servingFieldLabel', {
+                label: strengthLabel,
+                value: strengthValue,
+              })}
+              decreaseLabel={translate('liveSessionScreen.weakerStrength')}
+              increaseLabel={translate('liveSessionScreen.strongerStrength')}
+              // eslint-disable-next-line react/jsx-props-no-spreading -- the same for both steppers
+              {...getStepperProps('abv')}
+              testID="serving-strength"
+            />
+          </View>
         )}
+        <View style={styles.addDrinkRow}>
+          <PressableWithFeedback
+            accessibilityLabel={translate(
+              'liveSessionScreen.addDrinkWithServing',
+              {
+                drink: drinkName,
+                serving: servingLabel,
+              },
+            )}
+            accessibilityRole={CONST.ROLE.BUTTON}
+            disabled={isAddDisabled}
+            onPress={addDrink}
+            wrapperStyle={styles.flex1}
+            style={[
+              styles.addDrinkButton,
+              canLogRounds && styles.addDrinkButtonBesideRound,
+              isAddDisabled && styles.addDrinkButtonDisabled,
+            ]}
+            testID="session-add-drink">
+            <Icon
+              src={KirokuIcons.Plus}
+              width={ADD_ICON_SIZE}
+              height={ADD_ICON_SIZE}
+              fill={theme.textDark}
+            />
+            <Text
+              style={styles.addDrinkButtonText}
+              numberOfLines={canLogRounds ? 2 : 1}
+              testID="session-add-drink-text">
+              {translate('liveSessionScreen.addDrinkNamed', {
+                drink: drinkName.toLowerCase(),
+              })}
+            </Text>
+          </PressableWithFeedback>
+          {!!canLogRounds && (
+            <RoundButton
+              count={targetIDs.length}
+              drinkLabel={`${drinkName}, ${servingLabel}`}
+              isDisabled={isAddDisabled}
+              onPress={addRoundOfDrinks}
+            />
+          )}
+        </View>
       </View>
-    </View>
+      {/* Beside the panel and not in it, so that all of it is inside the tab
+          that holds both: it reaches over the drinks above the panel, and
+          Android gives no touches to what is outside of its parent. */}
+      {!!servingInput && !!pad && (
+        <ServingPad
+          drinkKey={selectedKey}
+          dimension={pad.dimension}
+          isOutOfRange={isTypedTextOutOfRange(pad)}
+          decimalMark={getServingValueFormat('abv', translate).decimalMark}
+          typedBefore={servingInput.typedBefore}
+          onKey={servingInput.pressKey}
+          onPickValue={servingInput.setValue}
+          onDone={servingInput.closePad}
+        />
+      )}
+    </>
   );
 }
 

@@ -4,8 +4,8 @@
  * Three promises are pinned down here, because they are what makes the Add
  * button predictable: the wheel starts on the latest drink by its own time
  * rather than by when it was typed in, a type comes back with the serving
- * last had of it tonight, and a stepper moves one step at a time without
- * leaving the values the type offers.
+ * last had of it, and a stepper moves one step at a time without leaving the
+ * values the type offers.
  */
 import {
   getLatestEntry,
@@ -171,6 +171,18 @@ describe('getQuickAddServing', () => {
 
     expect(getQuickAddServing(live, 'beer')).toEqual(CONST.DRINK_DEFAULTS.beer);
   });
+
+  it('starts from an earlier night until the type is had tonight', () => {
+    const lastWeek = {ml: 40, abv: 0.35};
+    expect(getQuickAddServing(session({}), 'strong_shot', lastWeek)).toEqual(
+      lastWeek,
+    );
+
+    const live = session({a: drinkEntry({key: 'strong_shot'})});
+    expect(getQuickAddServing(live, 'strong_shot', lastWeek)).toEqual(
+      CONST.DRINK_DEFAULTS.strong_shot,
+    );
+  });
 });
 
 describe('getStartingDrinkKey', () => {
@@ -229,17 +241,51 @@ describe('serving steps', () => {
     }
   });
 
+  it('holds every strength as tenths of a percent over 1000', () => {
+    // Servings are compared with ===, and 4.5 / 100 is another double.
+    for (const drinkKey of drinkKeys) {
+      for (const strength of getServingSteps(drinkKey, 'abv')) {
+        expect(strength).toBe(Math.round(strength * 1000) / 1000);
+      }
+    }
+  });
+
+  it('stays within what a typed value may be', () => {
+    for (const drinkKey of drinkKeys) {
+      for (const dimension of ['ml', 'abv'] as const) {
+        const {min, max} = CONST.DRINK_SERVING_LIMITS[dimension];
+        for (const step of getServingSteps(drinkKey, dimension)) {
+          expect(step).toBeGreaterThanOrEqual(min);
+          expect(step).toBeLessThanOrEqual(max);
+        }
+      }
+    }
+  });
+
+  it('goes by half a percent for beer and by five for shots', () => {
+    expect(getServingSteps('beer', 'abv').slice(8, 12)).toEqual([
+      0.04, 0.045, 0.05, 0.055,
+    ]);
+    expect(getServingSteps('weak_shot', 'abv').slice(2, 6)).toEqual([
+      0.2, 0.25, 0.3, 0.35,
+    ]);
+    // Wine goes on in whole percents where fortified wine starts.
+    expect(getServingSteps('wine', 'abv').slice(19, 23)).toEqual([
+      0.145, 0.15, 0.16, 0.17,
+    ]);
+  });
+
   it('moves one step and leaves the other dimension alone', () => {
     const beer = {ml: 500, abv: 0.05};
 
     expect(stepServing('beer', beer, 'ml', -1)).toEqual({ml: 400, abv: 0.05});
-    expect(stepServing('beer', beer, 'abv', 1)).toEqual({ml: 500, abv: 0.07});
-    expect(stepServing('beer', beer, 'abv', -1)).toEqual({ml: 500, abv: 0.04});
+    expect(stepServing('beer', beer, 'abv', 1)).toEqual({ml: 500, abv: 0.055});
+    expect(stepServing('beer', beer, 'abv', -1)).toEqual({ml: 500, abv: 0.045});
   });
 
   it('stops at the ends', () => {
-    const largest = {ml: 500, abv: 0.07};
-    const smallest = {ml: 300, abv: 0.04};
+    const largest = {ml: 1000, abv: 0.15};
+    const smallest = {ml: 300, abv: 0};
 
     expect(getNextServingStep('beer', largest, 'ml', 1)).toBeUndefined();
     expect(getNextServingStep('beer', largest, 'abv', 1)).toBeUndefined();
@@ -249,19 +295,19 @@ describe('serving steps', () => {
   });
 
   it('takes a value between two steps to the nearest one that way', () => {
-    // 450 ml of 4.5% is no step of beer: logged on another device, say.
-    const odd = {ml: 450, abv: 0.045};
+    // 450 ml of 4.4% is no step of beer: typed on the number pad, say.
+    const odd = {ml: 450, abv: 0.044};
 
     expect(stepServing('beer', odd, 'ml', 1).ml).toBe(500);
     expect(stepServing('beer', odd, 'ml', -1).ml).toBe(400);
-    expect(stepServing('beer', odd, 'abv', 1).abv).toBe(0.05);
+    expect(stepServing('beer', odd, 'abv', 1).abv).toBe(0.045);
     expect(stepServing('beer', odd, 'abv', -1).abv).toBe(0.04);
   });
 
   it('brings a value outside the steps back to them', () => {
-    expect(stepServing('beer', {ml: 1000, abv: 0.05}, 'ml', -1).ml).toBe(500);
+    expect(stepServing('beer', {ml: 1500, abv: 0.05}, 'ml', -1).ml).toBe(1000);
     expect(
-      getNextServingStep('beer', {ml: 1000, abv: 0.05}, 'ml', 1),
+      getNextServingStep('beer', {ml: 1500, abv: 0.05}, 'ml', 1),
     ).toBeUndefined();
   });
 });
