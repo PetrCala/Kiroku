@@ -29,6 +29,7 @@ import * as SharedSessionOps from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
+import EditSessionScreen from '@screens/DrinkingSession/EditSessionScreen';
 import type {
   DrinkingSession,
   DrinkingSessionId,
@@ -117,6 +118,19 @@ jest.mock('@components/FloatingActionButton', () => ({
     mockShown.isLive = isLive;
     return null;
   },
+}));
+// The edit screen is here for what it holds back while it's open.
+jest.mock('@components/DrinkingSessionWindow', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@components/ScreenWrapper', () => ({
+  __esModule: true,
+  default: ({children}: {children: React.ReactNode}) => children,
+}));
+jest.mock('@components/FullscreenLoadingIndicator', () => ({
+  __esModule: true,
+  default: () => null,
 }));
 jest.mock('@react-navigation/native', () => ({useIsFocused: () => true}));
 jest.mock('@hooks/useCurrentUserData', () => ({
@@ -563,6 +577,98 @@ describe('a drink of it still on its way when the shared one ends', () => {
     );
     await goOnline();
     expect(await readLive()).toEqual(own);
+  });
+});
+
+describe('the session kept separate, while it is open in the edit screen', () => {
+  const Screen = EditSessionScreen as unknown as React.ComponentType<{
+    route: {params: {sessionId: DrinkingSessionId}};
+  }>;
+  const readEdited = () =>
+    readOnyx<DrinkingSession>(ONYXKEYS.EDIT_SESSION_DATA);
+
+  /** Open it the way its row does while another session is live. */
+  async function openEditor(): Promise<() => Promise<void>> {
+    await DS.navigateToEditSessionScreen(OWN, {...own, ongoing: false});
+    const {unmount} = render(<Screen route={{params: {sessionId: OWN}}} />);
+    await settle();
+    return async () => {
+      unmount();
+      await settle();
+    };
+  }
+
+  it('takes its drinks in the edit screen, and is over once saved there', async () => {
+    const live = await watchLive();
+    const closeEditor = await openEditor();
+    await receive(ENDED);
+    expect(live.ids).not.toContain(OWN);
+
+    DS.addSessionEntry(OWN, {drinkKey: 'wine', drinksToUnits: DRINKS_TO_UNITS});
+    await settle();
+    expect(drinkKeys(await readEdited())).toEqual(['beer', 'wine']);
+    expect(sentOps()).toEqual([]);
+
+    const edited = await readEdited();
+    if (!edited) {
+      throw new Error('The edit buffer is empty');
+    }
+    await DS.saveDrinkingSessionData(
+      ME,
+      edited,
+      OWN,
+      ONYXKEYS.EDIT_SESSION_DATA,
+      false,
+    );
+    await closeEditor();
+    await goOnline();
+
+    expect(sentOps().filter(([type]) => type === OP.ADD_ENTRY)).toHaveLength(1);
+    expect(sentOps().map(([type]) => type)).not.toContain(OP.DELETE_ENTRY);
+    const stored = (await readStored())[OWN];
+    expect(stored?.ongoing).toBe(false);
+    expect(drinkKeys(stored)).toEqual(['beer', 'wine']);
+    expect(live.ids).toEqual([SHARED, null]);
+    live.stop();
+  });
+
+  it('is live again when the edit screen is left without saving', async () => {
+    const live = await watchLive();
+    const closeEditor = await openEditor();
+    await receive(ENDED);
+    await closeEditor();
+    expect(live.ids).toEqual([SHARED, OWN]);
+    expect(await readLive()).toEqual(own);
+    live.stop();
+  });
+
+  it('is live again too when the edit screen was left before', async () => {
+    const closeEditor = await openEditor();
+    await closeEditor();
+    // Its copy stays behind in the edit buffer.
+    expect((await readEdited())?.id).toBe(OWN);
+    await receive(ENDED);
+    expect(await readLive()).toEqual(own);
+  });
+
+  it('stays gone when it was deleted there', async () => {
+    const live = await watchLive();
+    const closeEditor = await openEditor();
+    await receive(ENDED);
+    SessionDelete.holdSessionDelete(OWN, own);
+    await closeEditor();
+    expect(live.ids).toEqual([SHARED, null]);
+    live.stop();
+  });
+
+  it("isn't taken by the sync with the cached list either", async () => {
+    const closeEditor = await openEditor();
+    await Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, null);
+    await settle();
+    await DS.syncLocalLiveSessionData({[OWN]: own}, 50);
+    await settle();
+    expect(await readLive()).toBeUndefined();
+    await closeEditor();
   });
 });
 

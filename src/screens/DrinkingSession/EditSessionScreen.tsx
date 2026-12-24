@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import CONST from '@src/CONST';
 import type {StackScreenProps} from '@react-navigation/stack';
 import type {DrinkingSessionNavigatorParamList} from '@libs/Navigation/types';
@@ -9,6 +9,7 @@ import DrinkingSessionWindow from '@components/DrinkingSessionWindow';
 import ScreenWrapper from '@components/ScreenWrapper';
 import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
 import * as App from '@userActions/App';
+import * as DS from '@userActions/DrinkingSession';
 import useLocalize from '@hooks/useLocalize';
 import type DeepValueOf from '@src/types/utils/DeepValueOf';
 import Navigation from '@libs/Navigation/Navigation';
@@ -24,6 +25,10 @@ function EditSessionScreen({route}: EditSessionScreenProps) {
   const {sessionId, backTo} = route.params;
   const {translate} = useLocalize();
   const [session] = useOnyx(ONYXKEYS.EDIT_SESSION_DATA);
+
+  // A running session kept separate from a shared one opens here too. It must not
+  // go live under this screen when the shared one ends.
+  useEffect(() => DS.holdForEditing(sessionId), [sessionId]);
 
   // Saving or deleting clears EDIT_SESSION_DATA *before* the modal finishes
   // popping. Hold the last loaded session so the outgoing screen keeps rendering
