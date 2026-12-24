@@ -317,6 +317,38 @@ test.describe('reconnect catch-up', () => {
     await expect(dayWithSessions(page, dateString)).toBeVisible();
   });
 
+  test('catches up when realtime drops before its first subscription', async ({
+    harness,
+  }) => {
+    const {page, link, calls, reasons} = harness;
+    const dateString = await pickEmptyDay(page);
+
+    // Launch again, and never answer the channel's authorization: the socket
+    // connects, but its first subscription can't go through before the cut.
+    const channelAuth = /\/v1\/pusher\/auth/;
+    await page.route(channelAuth, () => {});
+    const authRequested = page.waitForRequest(channelAuth);
+    await page.reload();
+    await authRequested;
+    await expect
+      .poll(() => calls.filter(call => call.updateIDFrom === null).length)
+      .toBe(2);
+    await expect
+      .poll(() => appliedUpdateID(page))
+      .toBeGreaterThanOrEqual(calls.at(-1)?.lastUpdateID ?? Infinity);
+
+    await link.drop();
+    await page.unroute(channelAuth);
+    const fromUpdateID = await appliedUpdateID(page);
+    const sessionId = await harness.saveSessionElsewhere(dateString);
+    link.restore();
+
+    const catchUp = await waitForCatchUp(calls);
+    expect(reasons).toContain('realtime or auth reconnected');
+    expectIncrementalCatchUp(catchUp, fromUpdateID, sessionId);
+    await expect(dayWithSessions(page, dateString)).toBeVisible();
+  });
+
   test('a reconnect with nothing missed only refreshes config', async ({
     harness,
   }) => {
