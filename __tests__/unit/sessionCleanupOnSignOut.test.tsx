@@ -291,6 +291,10 @@ jest.mock('@components/PushNotifications/PushNotificationManager', () => ({
   __esModule: true,
   default: () => null,
 }));
+jest.mock('@components/RefusedWriteAlert', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@libs/Navigation/guards/OnboardingGuard', () => ({
   __esModule: true,
   default: () => null,

@@ -18,6 +18,7 @@ import HeldDrinkRemovalSync from '@components/HeldDrinkRemovalSync';
 import HeldSessionDeleteSync from '@components/HeldSessionDeleteSync';
 import OwnSessionHistorySync from '@components/OwnSessionHistorySync';
 import PushNotificationManager from '@components/PushNotifications/PushNotificationManager';
+import RefusedWriteAlert from '@components/RefusedWriteAlert';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import {useBootGateContext} from '@context/global/BootGateContext';
 import {AUTH_DATA_INPUTS} from '@libs/BootGate';
@@ -278,6 +279,7 @@ function AuthScreensContent() {
         />
       </RootStack.Navigator>
       <FloatingDeletedSessionBar />
+      <RefusedWriteAlert />
       <OnboardingGuard />
       <PendingFriendInviteGuard />
       <TermsReConsentGuard />

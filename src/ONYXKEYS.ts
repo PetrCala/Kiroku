@@ -27,6 +27,14 @@ const ONYXKEYS = {
   PERSISTED_REQUESTS: 'networkRequestQueue',
   PERSISTED_ONGOING_REQUESTS: 'networkOngoingRequestQueue',
 
+  /**
+   * Writes the server refused that the user hasn't been told about yet, by
+   * request id. The change is already rolled back; `RefusedWriteAlert` says so,
+   * once, and clears the entry. Only writes made with a `refusalError` get one.
+   * See `libs/RefusedWrites`.
+   */
+  REFUSED_WRITES: 'refusedWrites',
+
   /** Credentials to authenticate the user */
   CREDENTIALS: 'credentials',
 
@@ -415,6 +423,7 @@ type OnyxValuesMapping = {
   [ONYXKEYS.ONYX_SCHEMA_VERSION]: number;
   [ONYXKEYS.PERSISTED_REQUESTS]: OnyxTypes.Request[];
   [ONYXKEYS.PERSISTED_ONGOING_REQUESTS]: OnyxTypes.Request;
+  [ONYXKEYS.REFUSED_WRITES]: OnyxTypes.RefusedWriteList;
   [ONYXKEYS.CREDENTIALS]: OnyxTypes.Credentials;
   [ONYXKEYS.PENDING_OAUTH_CREDENTIAL]: OnyxTypes.PendingOAuthCredential;
   [ONYXKEYS.START_SESSION_GLOBAL_CREATE]: OnyxTypes.StartSession;

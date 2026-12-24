@@ -6,10 +6,12 @@ import * as Middleware from '@libs/Middleware';
 import * as NetworkStore from '@libs/Network/NetworkStore';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import * as Pusher from '@libs/Pusher/pusher';
+import {getRefusalUpdates} from '@libs/RefusedWrites';
 import * as Request from '@libs/Request';
 import * as SessionOpRejections from '@libs/SessionOpRejections';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import CONST from '@src/CONST';
+import type {ErrorKey} from '@src/ERRORS';
 import type OnyxRequest from '@src/types/onyx/Request';
 import type {RequestConflictResolver} from '@src/types/onyx/Request';
 import type Response from '@src/types/onyx/Response';
@@ -46,7 +48,11 @@ Request.use(Middleware.ReportSessionFallback);
 Request.use(Middleware.SaveResponseInOnyx);
 
 // A session op the server refuses is rolled back against what the device holds by then, and leaves a record of why. Set here so it is in place before the queue left by an earlier run is sent.
-SequentialQueue.setRollbackData(SessionOpRejections.prepareRollback);
+// Any write made with a `refusalError` leaves a record for the user to be told as well.
+SequentialQueue.setRollbackData((request, error) => [
+  ...SessionOpRejections.prepareRollback(request, error),
+  ...getRefusalUpdates(request, error),
+]);
 
 // Use timestamp-based IDs to avoid collisions between browser tabs.
 // Each tab has its own JS context with its own counter, so a simple
@@ -59,6 +65,7 @@ type OnyxData = {
   failureData?: OnyxUpdate[];
   finallyData?: OnyxUpdate[];
   rebaseData?: OnyxUpdate[];
+  refusalError?: ErrorKey;
 };
 
 /**
@@ -74,6 +81,9 @@ function getIdempotencyKey(parameters: Record<string, unknown>): string {
  * All calls to API.write() will be persisted to disk as JSON with the params, successData, and failureData (or finallyData, if included in place of the former two values).
  * This is so that if the network is unavailable or the app is closed, we can send the WRITE request later.
  *
+ * The promise resolves once the write is queued, and never rejects because of what the server says. A `.catch` or a `try` around this call
+ * hears nothing of a refusal: pass `refusalError` to have the user told, and `failureData` to undo what the screen shows.
+ *
  * @param command - Name of API command to call.
  * @param apiCommandParameters - Parameters to send to the API.
  * @param onyxData  - Object containing errors, loading states, and optimistic UI data that will be merged
@@ -85,6 +95,8 @@ function getIdempotencyKey(parameters: Record<string, unknown>): string {
  * @param [onyxData.finallyData] - Onyx instructions that will be passed to Onyx.update() when the response has jsonCode === 200 or jsonCode !== 200.
  * @param [onyxData.rebaseData] - Onyx instructions re-applied on top of any read response that lands while this write is still pending, so the read
  *                                    cannot undo the optimistic data (see `OnyxUpdates.applyHTTPSOnyxUpdates`).
+ * @param [onyxData.refusalError] - What to tell the user if the server refuses the write (a 4xx the queue drops), in an alert away from where drinks are
+ *                                    logged (see `RefusedWriteAlert`). Only for something the user did themselves, and only with a right `failureData`.
  * @param [conflictResolver] - callbacks used in special cases to detect and handle conflicting requests in the sequential queue
  */
 function write<TCommand extends WriteCommand>(

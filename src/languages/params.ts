@@ -269,6 +269,10 @@ type TipJarPromptDevStatusParams = {
   tipsGiven: number;
 };
 
+type MaxUnitsParams = {
+  maxUnits: number;
+};
+
 type SupporterPurchaseErrorParams = {
   message: string;
 };
@@ -310,6 +314,7 @@ export type {
   SessionMembersLabelParams,
   FriendCountParams,
   LastSessionSummaryParams,
+  MaxUnitsParams,
   OnboardingStepCounterParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,

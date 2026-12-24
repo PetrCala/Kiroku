@@ -29,6 +29,7 @@ import type {
   SessionMembersLabelParams,
   FriendCountParams,
   LastSessionSummaryParams,
+  MaxUnitsParams,
   OnboardingStepCounterParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,
@@ -1634,6 +1635,11 @@ export default {
     keepSession: 'Keep it',
     unsavedChangesWarning:
       'You have unsaved changes. Are you sure you want to go back?',
+    tooManyUnits: {
+      title: 'Too Many Units',
+      message: ({maxUnits}: MaxUnitsParams) =>
+        `A session can hold up to ${maxUnits} units. Remove or change a drink to save it.`,
+    },
     sessionDetails: 'Session details',
     discardSession: ({discardWord}: DiscardSessionParams) =>
       `${discardWord} Session`,
@@ -2124,6 +2130,7 @@ export default {
     },
     privateRelay:
       'Apple is hiding your real email with a relay address. If you disconnect and reconnect Apple later, the relay address will be different.',
+    useTheApp: 'To connect Apple or Google, open Kiroku on your phone.',
     success: {
       connected: ({provider}: {provider: string}) =>
         `${provider} is now connected.`,
@@ -2342,6 +2349,16 @@ export default {
       },
     },
     session: {
+      changeFailed: {
+        title: 'Change Not Saved',
+        message:
+          "Your change to the session couldn't be saved, so it was undone. Please try again.",
+      },
+      deleteFailed: {
+        title: 'Session Not Deleted',
+        message:
+          "The session couldn't be deleted, so it's back in your history. Please try again.",
+      },
       discardFailed: {
         title: 'Session Discard Error',
         message: 'Failed to discard the session. Please try again.',
@@ -2349,6 +2366,16 @@ export default {
       loadFailed: {
         title: 'Session Load Error',
         message: 'Failed to load the session. Please try again.',
+      },
+      notSavedYet: {
+        title: 'Session Not Saved Yet',
+        message:
+          "We couldn't save this session to your account. It's still on this device, and Kiroku will try again the next time you open the app.",
+      },
+      photoRemovalFailed: {
+        title: 'Photo Not Removed',
+        message:
+          "The photo couldn't be removed, so it's still in the session. Please try again.",
       },
       saveFailed: {
         title: 'Session Save Error',
@@ -2407,9 +2434,19 @@ export default {
         message:
           'There was an issue removing the friend request. Please try again.',
       },
+      nameUpdateFailed: {
+        title: 'Name Not Saved',
+        message:
+          "Your name couldn't be saved, so it's back to what it was. Please try again.",
+      },
       nicknameUpdateFailed: {
         title: 'Nickname Update Failed',
         message: 'There was an error updating your nickname. Please try again.',
+      },
+      preferencesUpdateFailed: {
+        title: 'Setting Not Saved',
+        message:
+          "Your change couldn't be saved, so the setting is back to what it was. Please try again.",
       },
       statusUpdateFailed: {
         title: 'Status Update Failed',
@@ -2427,6 +2464,11 @@ export default {
         title: 'Username Update Failed',
         message: 'There was an error updating your username. Please try again.',
       },
+    },
+    changesNotSaved: {
+      title: 'Some Changes Not Saved',
+      message:
+        "A few of your changes couldn't be saved. Check what you changed last and try again.",
     },
     generic: {
       title: 'Error',
