@@ -3,19 +3,28 @@ import {DECIMAL_KEY, DELETE_KEY, DIGITS} from '@libs/ServingInput';
 import type {ServingPadKey} from '@libs/ServingInput';
 import type UseServingPadKeyboard from './types';
 
-/** Where typing belongs to something else: a text field, or a dialog on top. */
-const OTHER_TYPING_TARGETS = 'input, textarea, select, [aria-modal="true"]';
+const TEXT_FIELDS = 'input, textarea, select';
+const DIALOG = '[aria-modal="true"]';
 
-function isTypingElsewhere(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || !!target.closest(OTHER_TYPING_TARGETS))
-  );
+/**
+ * Whether typing belongs to something else: a text field, or a dialog on top.
+ * The dialog the pad itself is in, a drink's sheet, is not on top of it.
+ */
+function isTypingElsewhere(target: EventTarget | null, pad: unknown): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  if (target.isContentEditable || target.closest(TEXT_FIELDS)) {
+    return true;
+  }
+  const dialog = target.closest(DIALOG);
+  return !!dialog && !(pad instanceof HTMLElement && dialog.contains(pad));
 }
 
 /** Both decimal marks work, whichever the language or the keyboard uses. */
 const DECIMAL_MARKS = ['.', ','];
-const DONE_KEYS = ['Enter', 'Escape'];
+const ESCAPE_KEY = 'Escape';
+const DONE_KEYS = ['Enter', ESCAPE_KEY];
 
 function toPadKey(key: string): ServingPadKey | undefined {
   if (key === 'Backspace') {
@@ -28,13 +37,33 @@ function toPadKey(key: string): ServingPadKey | undefined {
 }
 
 /**
+ * Keeps the release of an Escape that closed the pad from the page. A modal
+ * closes on the release, so the same press would close the sheet the pad is in
+ * too, and by then the pad is gone and hears nothing.
+ */
+function swallowEscapeRelease() {
+  const onKeyUp = (event: KeyboardEvent) => {
+    if (event.key !== ESCAPE_KEY) {
+      return;
+    }
+    window.removeEventListener('keyup', onKeyUp, true);
+    event.stopPropagation();
+  };
+  window.addEventListener('keyup', onKeyUp, true);
+}
+
+/**
  * Lets the keyboard type on the number pad while it is open: digits, a decimal
  * mark and Backspace, with Enter and Escape to close it.
  *
  * It listens ahead of everything else on the page. Enter would otherwise press
  * whatever was clicked last, and Escape would leave the screen.
  */
-const useServingPadKeyboard: UseServingPadKeyboard = ({onKey, onDone}) => {
+const useServingPadKeyboard: UseServingPadKeyboard = ({
+  padRef,
+  onKey,
+  onDone,
+}) => {
   const handlers = useRef({onKey, onDone});
 
   useEffect(() => {
@@ -44,7 +73,7 @@ const useServingPadKeyboard: UseServingPadKeyboard = ({onKey, onDone}) => {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (
-        isTypingElsewhere(event.target) ||
+        isTypingElsewhere(event.target, padRef.current) ||
         event.ctrlKey ||
         event.metaKey ||
         event.altKey
@@ -61,13 +90,16 @@ const useServingPadKeyboard: UseServingPadKeyboard = ({onKey, onDone}) => {
       if (padKey) {
         handlers.current.onKey(padKey);
       } else if (!event.repeat) {
+        if (event.key === ESCAPE_KEY) {
+          swallowEscapeRelease();
+        }
         handlers.current.onDone();
       }
     };
 
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, []);
+  }, [padRef]);
 };
 
 export default useServingPadKeyboard;

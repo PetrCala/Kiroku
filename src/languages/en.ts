@@ -1672,6 +1672,13 @@ export default {
     hoursEarlier: ({hours}: HoursAgoParams) => `${hours} h earlier`,
     servingLabel: 'Serving',
     serving: ({ml, abv}: DrinkServingParams) => `${ml} ml, ${abv}%`,
+    // The last choice of the row, for a serving that isn't one of the presets.
+    // "Custom" and not "Other", which is the name of a drink type.
+    customServing: 'Custom',
+    customServingUnits: 'ml · %',
+    customServingLabel: 'Custom serving',
+    customServingValueLabel: ({ml, abv}: DrinkServingParams) =>
+      `Custom serving, ${ml} ml, ${abv}%`,
     whenLabel: 'When',
     countLabel: 'How many',
     undo: 'Undo',

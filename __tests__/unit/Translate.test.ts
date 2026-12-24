@@ -120,6 +120,8 @@ const UNTRANSLATED_ALLOWLIST = new Set<string>([
   'statistics.filters.range.M',
   'statistics.filters.range.sixM',
   'testTools.override.auto',
+  // Unit symbols: "ml · %"
+  'liveSessionScreen.customServingUnits',
   // Correct Czech happens to be identical to the English word
   'common.ok',
   'statistics.tabs.trends.weeklyTrend.legend.trend',

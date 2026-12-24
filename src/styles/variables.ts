@@ -147,6 +147,7 @@ export default {
     addDrinkPanelGap +
     servingStepperHeight +
     addDrinkPanelGap,
+  servingPadInFlowGap: 10,
   servingPadBorder: 1,
   servingPadPadding: 10,
   servingPadGap: 8,

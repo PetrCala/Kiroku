@@ -81,6 +81,12 @@ jest.mock('@components/TimeOfDayInput', () => ({
   __esModule: true,
   default: () => null,
 }));
+// Has its own test.
+jest.mock('@components/DrinkingSessionWindow/DrinkServingEditor', () => ({
+  __esModule: true,
+  default: () => null,
+  getServingEditorMaxHeight: () => 0,
+}));
 jest.mock('@components/ProfileImage', () => ({
   __esModule: true,
   default: () => null,

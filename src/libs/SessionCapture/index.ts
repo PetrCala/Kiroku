@@ -164,21 +164,31 @@ function getServingLabelParams(serving: DrinkServing): {
   return {ml: serving.ml, abv: Math.round(serving.abv * 1000) / 10};
 }
 
-/**
- * The servings a logged drink can be switched to: its type's presets, and its
- * own serving in front when no preset matches it (typed on another device, or
- * a preset that has since changed), so opening the drink never shows it as
- * something it is not.
- */
+/** What a logged drink's sheet offers as its serving. */
+type ServingChoices = {
+  /** The presets of the drink's type */
+  presets: DrinkServing[];
+
+  /** The serving the drink has now */
+  current: DrinkServing | undefined;
+
+  /** Whether it is none of the presets: typed, or a preset that has since
+   *  changed. The sheet then shows it apart from them, so opening the drink
+   *  never shows it as something it is not. */
+  isCustom: boolean;
+};
+
 function getServingChoices(
   entry: Pick<SessionEntryWithId, 'key' | 'volume_ml' | 'abv'>,
-): DrinkServing[] {
-  const choices = getDrinkServings(entry.key);
+): ServingChoices {
+  const presets = getDrinkServings(entry.key);
   const current = getEntryServing(entry);
-  if (current && !choices.some(choice => isSameServing(choice, current))) {
-    choices.unshift(current);
-  }
-  return choices;
+  return {
+    presets,
+    current,
+    isCustom:
+      !!current && !presets.some(preset => isSameServing(preset, current)),
+  };
 }
 
 /**

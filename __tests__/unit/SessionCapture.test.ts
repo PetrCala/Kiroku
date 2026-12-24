@@ -356,23 +356,36 @@ describe('getServingLabelParams', () => {
 });
 
 describe('getServingChoices', () => {
+  const presets = [...CONST.DRINK_PRESETS.beer];
+
   it('offers the presets of the drink type, the default first', () => {
-    expect(getServingChoices(drinkEntry())).toEqual([
-      ...CONST.DRINK_PRESETS.beer,
-    ]);
+    expect(getServingChoices(drinkEntry())).toEqual({
+      presets,
+      current: presets.at(0),
+      isCustom: false,
+    });
   });
 
-  it('puts a serving no preset matches in front, so the drink stays itself', () => {
-    const choices = getServingChoices(drinkEntry({volume_ml: 440, abv: 0.062}));
-    expect(choices.at(0)).toEqual({ml: 440, abv: 0.062});
-    expect(choices).toHaveLength(CONST.DRINK_PRESETS.beer.length + 1);
+  it('keeps a serving no preset matches apart from them', () => {
+    expect(getServingChoices(drinkEntry({volume_ml: 440, abv: 0.062}))).toEqual(
+      {presets, current: {ml: 440, abv: 0.062}, isCustom: true},
+    );
   });
 
-  it('does not repeat a preset the drink already is', () => {
-    const preset = CONST.DRINK_PRESETS.beer[2];
+  it('takes a drink for a preset only when both its values match', () => {
+    const {ml, abv} = CONST.DRINK_PRESETS.beer[2];
+    expect(getServingChoices(drinkEntry({volume_ml: ml, abv})).isCustom).toBe(
+      false,
+    );
     expect(
-      getServingChoices(drinkEntry({volume_ml: preset.ml, abv: preset.abv})),
-    ).toHaveLength(CONST.DRINK_PRESETS.beer.length);
+      getServingChoices(drinkEntry({volume_ml: ml, abv: 0.044})).isCustom,
+    ).toBe(true);
+  });
+
+  it('has four presets for every drink type, as many as the row has room for', () => {
+    for (const drinkPresets of Object.values(CONST.DRINK_PRESETS)) {
+      expect(drinkPresets).toHaveLength(4);
+    }
   });
 });
 

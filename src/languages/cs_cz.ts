@@ -1678,6 +1678,11 @@ export default {
     hoursEarlier: ({hours}: HoursAgoParams) => `o ${hours} h dřív`,
     servingLabel: 'Porce',
     serving: ({ml, abv}: DrinkServingParams) => `${ml} ml, ${abv} %`,
+    customServing: 'Vlastní',
+    customServingUnits: 'ml · %',
+    customServingLabel: 'Vlastní porce',
+    customServingValueLabel: ({ml, abv}: DrinkServingParams) =>
+      `Vlastní porce, ${ml} ml, ${abv} %`,
     whenLabel: 'Kdy',
     countLabel: 'Kolik',
     undo: 'Vrátit',
