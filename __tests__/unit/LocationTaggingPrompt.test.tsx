@@ -57,7 +57,7 @@ jest.mock('@userActions/Preferences', () => ({
 }));
 
 async function goOn() {
-  render(<LocationTaggingPrompt />);
+  render(<LocationTaggingPrompt session={undefined} />);
   await act(async () => {});
   fireEvent.press(screen.getByText('continue'));
   await act(async () => {});

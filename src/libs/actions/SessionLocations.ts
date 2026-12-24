@@ -4,9 +4,11 @@ import * as API from '@libs/API';
 import {WRITE_COMMANDS} from '@libs/API/types';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import * as ErrorUtils from '@libs/ErrorUtils';
+import {getSessionEntries} from '@libs/SessionEntries';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
+  DrinkingSession,
   DrinkingSessionId,
   DrinksTimestamp,
   PrivacyActionState,
@@ -31,6 +33,9 @@ import getCurrentLocation from '@libs/getCurrentLocation';
  * purge path must also invalidate every matching Onyx key so the UI doesn't
  * render purged pins.
  */
+
+/** A drink logged this recently was had where the user is now. */
+const JUST_LOGGED_MS = 5 * 60_000;
 
 const onyxKeyForSession = (sessionId: DrinkingSessionId) =>
   `${ONYXKEYS.COLLECTION.SESSION_LOCATIONS}${sessionId}` as const;
@@ -83,6 +88,33 @@ async function captureForTimestamp(
   } catch {
     // Silent — location capture is best-effort.
   }
+}
+
+/**
+ * Tag the drinks the user logged in a live session just before they allowed
+ * it. A drink added from Home opens the session, so it is there before the
+ * session screen can ask, and nothing would go back for it.
+ *
+ * Only the last few minutes count: the location is the one of now, and an
+ * older drink may have been had somewhere else. The caller gates on the user
+ * having just turned tagging on.
+ */
+function captureForJustLogged(session: DrinkingSession | undefined): void {
+  const userID = getCurrentUserID();
+  const sessionId = session?.id;
+  if (!userID || !sessionId || session.ongoing !== true) {
+    return;
+  }
+  const since = Date.now() - JUST_LOGGED_MS;
+  // A round is several drinks at one time, and a location belongs to a time.
+  const timestamps = new Set(
+    getSessionEntries(session, userID)
+      .filter(entry => entry.author_uid === userID && entry.ts >= since)
+      .map(entry => entry.ts),
+  );
+  timestamps.forEach(timestamp => {
+    captureForTimestamp(sessionId, timestamp).catch(() => {});
+  });
 }
 
 /** `merge privacyMetadata { locationPurge: state }` */
@@ -142,6 +174,7 @@ function clearPurgeError() {
 
 export {
   captureForTimestamp,
+  captureForJustLogged,
   purgeAll,
   forgetPurgeConfirmation,
   clearPurgeError,

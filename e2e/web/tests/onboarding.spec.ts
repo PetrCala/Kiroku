@@ -30,6 +30,7 @@ const PREFERENCES_PATH = '/v1/preferences';
 const USERNAME_PATH = '/v1/profile/username';
 const COMPLETE_PATH = '/v1/onboarding/complete';
 const SESSION_OPS_PATH = '/v1/sessions/ops';
+const CAPTURE_LOCATION_PATH = '/v1/session-locations/capture';
 
 const PICKED = {
   order: ['wine', 'beer'],
@@ -285,6 +286,54 @@ test.describe('Home before the first session', () => {
     await authedPage.goBack();
     await expect(home.liveSessionCard()).toBeVisible();
     await expect(firstRun.firstDrinks()).toBeHidden();
+  });
+
+  test('the first drink gets a location when that is allowed over it', async ({
+    authedPage,
+  }) => {
+    const firstRun = new FirstRunPage(authedPage);
+    const session = new SessionPage(authedPage);
+    const {writesTo} = await serveFirstRun(authedPage, {
+      flags: FLAGS,
+      isOnboarded: true,
+      preferences: {
+        usual_drinks: PICKED,
+        location_prompt_seen: false,
+        track_location_during_sessions: false,
+      },
+    });
+    await authedPage
+      .context()
+      .setGeolocation({latitude: 10, longitude: 20, accuracy: 5});
+    await new HomePage(authedPage).goto();
+
+    await firstRun.firstDrink('wine').click();
+    // The session asks only now, with the drink already in it.
+    await expect(session.locationSheetButton()).toBeVisible();
+    await expect(session.drinkRows()).toHaveCount(1);
+    expect(writesTo(CAPTURE_LOCATION_PATH)).toEqual([]);
+
+    // Stands in for the browser's own question, which a test can't answer.
+    await authedPage.context().grantPermissions(['geolocation']);
+    await session.locationSheetButton().click();
+
+    await expect
+      .poll(() => writesTo(CAPTURE_LOCATION_PATH).length)
+      .toBeGreaterThan(0);
+    const [added] = writesTo(SESSION_OPS_PATH).filter(
+      ({type}) => type === 'add_entry',
+    );
+    const {ts} = added.payload as {ts: number};
+    expect(writesTo(CAPTURE_LOCATION_PATH)).toEqual([
+      expect.objectContaining({
+        sessionId: added.sessionId,
+        timestamp: ts,
+        location: expect.objectContaining({
+          latitude: 10,
+          longitude: 20,
+        }) as unknown,
+      }),
+    ]);
   });
 
   test('the two other ways to begin are buttons of one size', async ({
