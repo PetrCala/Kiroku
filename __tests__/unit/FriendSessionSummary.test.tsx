@@ -349,6 +349,7 @@ beforeEach(async () => {
     preferences: OWNER_PREFERENCES,
     isLoading: false,
     readStatus: 'answered',
+    retry: jest.fn(),
   });
   mockedProfile.mockReturnValue({
     userData: {profile: {display_name: 'Marek', photo_url: ''}},
@@ -618,6 +619,7 @@ describe('when neither source has it', () => {
       preferences: undefined,
       isLoading: false,
       readStatus: 'answered',
+      retry: jest.fn(),
     });
 
     await renderPage();
