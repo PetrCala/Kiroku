@@ -16,11 +16,14 @@ import {WRITE_COMMANDS} from '@libs/API/types';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {getLateDrinkOffer} from '@libs/LateDrinks';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
+import * as SessionHistory from '@libs/SessionHistory';
+import {getClaimableCount} from '@libs/SharedSessionRights';
 import * as DS from '@userActions/DrinkingSession';
 import {discardLateDrinks, saveLateDrinks} from '@userActions/LateDrinks';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as SessionDelete from '@userActions/SessionDelete';
 import {leaveSession} from '@userActions/SessionLeave';
+import {openSharedSession} from '@userActions/SharedSession';
 import * as SharedSessionOps from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -48,6 +51,7 @@ jest.mock('@libs/HttpUtils', () => ({
     xhr: (command: string, data: Record<string, unknown>): Promise<unknown> =>
       mockXhr(command, data) as Promise<unknown>,
     cancelPendingRequests: jest.fn(),
+    untilSignOut: (promise: Promise<unknown>) => promise,
   },
 }));
 
@@ -1762,6 +1766,197 @@ describe('what others do to the drinks of the user', () => {
   });
 });
 
+describe('claims that a slow read of the session overlaps', () => {
+  const IDS = ['one', 'two', 'three', 'four'];
+  const TAKEN = IDS.slice(0, 3);
+  let serverDoc: SharedSession;
+  let answerOp: Array<() => void>;
+  let answerRead: Array<(doc: SharedSession) => void>;
+  let failRead: Array<() => void>;
+
+  const toClaim = async () => getClaimableCount(await readShared(), ME);
+
+  async function waitFor(isDone: () => boolean): Promise<void> {
+    for (let i = 0; i < 40 && !isDone(); i++) {
+      // eslint-disable-next-line no-await-in-loop
+      await settle();
+    }
+    expect(isDone()).toBe(true);
+  }
+
+  /** The server takes the next claim, and its answer lands. */
+  async function answerClaim(index: number): Promise<void> {
+    await waitFor(() => answerOp.length > index);
+    answerOp[index]();
+    await settle();
+  }
+
+  beforeEach(async () => {
+    serverDoc = sharedSession({
+      entries: Object.fromEntries(IDS.map(id => [id, TABLE_DRINK])),
+    });
+    await seed({shared: serverDoc});
+    answerOp = [];
+    answerRead = [];
+    failRead = [];
+    mockXhr.mockImplementation(
+      (command: string, {type, payload}: SentOp) =>
+        new Promise((resolve, reject) => {
+          if (command !== WRITE_COMMANDS.SESSION_OP) {
+            failRead.push(() => reject(refusal(CONST.HTTP_STATUS.NOT_FOUND)));
+            answerRead.push(doc =>
+              resolve({
+                jsonCode: 200,
+                onyxData: [
+                  {
+                    onyxMethod: Onyx.METHOD.MERGE,
+                    key: SHARED_KEY,
+                    value: doc,
+                  },
+                ],
+              }),
+            );
+            return;
+          }
+          if (type === OP.SET_MEMBERS_CAN_INVITE) {
+            // One the server could not publish, so it has no number.
+            answerOp.push(() =>
+              resolve({
+                jsonCode: 200,
+                onyxData: [
+                  {
+                    onyxMethod: Onyx.METHOD.MERGE,
+                    key: SHARED_KEY,
+                    value: {members_can_invite: false},
+                  },
+                ],
+              }),
+            );
+            return;
+          }
+          answerOp.push(() => {
+            const entryId = String(payload.entryId);
+            const entry = {...TABLE_DRINK, target_uid: ME};
+            serverDoc = {
+              ...serverDoc,
+              entries: {...serverDoc.entries, [entryId]: entry},
+            };
+            resolve({
+              jsonCode: 200,
+              lastUpdateID: 100 + answerOp.length,
+              onyxData: [
+                {
+                  onyxMethod: Onyx.METHOD.MERGE,
+                  key: SHARED_KEY,
+                  value: {entries: {[entryId]: {target_uid: ME}}},
+                },
+                {
+                  onyxMethod: Onyx.METHOD.MERGE,
+                  key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+                  value: {[ME]: {[SESSION_ID]: {entries: {[entryId]: entry}}}},
+                },
+              ],
+            });
+          });
+        }),
+    );
+    await setOffline(false);
+    openSharedSession(SESSION_ID);
+    await waitFor(() => answerRead.length === 1);
+  });
+
+  it.each([0, 1, 2, 3])(
+    'stay claimed when it lands after the server took %d of 3',
+    async taken => {
+      const old = serverDoc;
+      SharedSessionOps.claimEntries(SESSION_ID, TAKEN);
+      await settle();
+      expect(await toClaim()).toBe(1);
+      for (let i = 0; i < taken; i++) {
+        // eslint-disable-next-line no-await-in-loop
+        await answerClaim(i);
+      }
+      answerRead[0](old);
+      await settle();
+      expect(await toClaim()).toBe(1);
+
+      for (let i = taken; i < TAKEN.length; i++) {
+        // eslint-disable-next-line no-await-in-loop
+        await answerClaim(i);
+      }
+      await SequentialQueue.waitForIdle();
+      await settle();
+      expect(await toClaim()).toBe(1);
+
+      // An answer that nothing overtook is good. Any other is asked for again,
+      // once the claims are through, and what is new in it shows.
+      expect(answerRead).toHaveLength(taken === 0 ? 1 : 2);
+      if (taken > 0) {
+        answerRead[1]({...serverDoc, name: 'Renamed'});
+        await settle();
+        expect(await toClaim()).toBe(1);
+        expect((await readShared())?.name).toBe('Renamed');
+        expect(answerRead).toHaveLength(2);
+      }
+    },
+  );
+
+  it('stay claimed when it lands after the connection went', async () => {
+    const old = serverDoc;
+    await setOffline(true);
+    SharedSessionOps.claimEntries(SESSION_ID, TAKEN);
+    await settle();
+    answerRead[0](old);
+    await settle();
+    expect(await toClaim()).toBe(1);
+    expect(queuedOpTypes()).toHaveLength(3);
+  });
+
+  it('stay claimed when the new read fails', async () => {
+    const old = serverDoc;
+    SharedSessionOps.claimEntries(SESSION_ID, ['one']);
+    await answerClaim(0);
+    answerRead[0](old);
+    await waitFor(() => failRead.length === 2);
+    failRead[1]();
+    await settle();
+    expect(await toClaim()).toBe(3);
+    expect(answerRead).toHaveLength(2);
+  });
+
+  it('are not all it could undo: a setting the host changed stays too', async () => {
+    const old = {...serverDoc, members_can_invite: true};
+    SharedSessionOps.setMembersCanInvite(SESSION_ID, false);
+    await answerClaim(0);
+    answerRead[0](old);
+    await settle();
+    expect((await readShared())?.members_can_invite).toBe(false);
+  });
+
+  it('do not matter to a device that has yet to get the session', async () => {
+    await Onyx.set(SHARED_KEY, null);
+    await Onyx.merge(SHARED_KEY, {name: 'Pushed'});
+    SessionHistory.noteAppliedUpdate();
+    answerRead[0](serverDoc);
+    await settle();
+    expect(await toClaim()).toBe(4);
+    expect(answerRead).toHaveLength(1);
+  });
+
+  it('do not keep it from ever landing', async () => {
+    for (let i = 0; i < TAKEN.length; i++) {
+      SharedSessionOps.claimEntries(SESSION_ID, [TAKEN[i]]);
+      // eslint-disable-next-line no-await-in-loop
+      await answerClaim(i);
+      answerRead[i]({...serverDoc, name: `Read ${i + 1}`});
+      // eslint-disable-next-line no-await-in-loop
+      await settle();
+    }
+    expect((await readShared())?.name).toBe('Read 3');
+    expect(answerRead).toHaveLength(3);
+  });
+});
+
 describe('drinks that came too late for the session', () => {
   const readAllRejections = () =>
     readOnyx<SessionOpRejectionList>(ONYXKEYS.SESSION_OP_REJECTIONS);
@@ -1895,7 +2090,12 @@ describe('drinks that came too late for the session', () => {
   describe('and that the user changed in the meantime', () => {
     /** The server never had the drinks, so whatever else is done to them fails. */
     function refuseDrinksItNeverHad(): void {
-      const entryOps = [OP.EDIT_ENTRY, OP.DELETE_ENTRY, OP.DECLINE_ENTRY];
+      const entryOps = [
+        OP.EDIT_ENTRY,
+        OP.DELETE_ENTRY,
+        OP.DECLINE_ENTRY,
+        OP.CLAIM_ENTRY,
+      ];
       mockXhr.mockImplementation((_command: string, {type}: SentOp) => {
         if (type === OP.ADD_ENTRY || type === OP.ADD_ROUND) {
           return Promise.reject(
@@ -1958,6 +2158,30 @@ describe('drinks that came too late for the session', () => {
       refuseDrinksItNeverHad();
       await goOnline();
       expect(getLateDrinkOffer(await readAllRejections())).toBeUndefined();
+    });
+
+    it('are offered when the user took them back after handing them on', async () => {
+      const {beer, wine} = await logTwoDrinks();
+      SharedSessionOps.declineEntry(SESSION_ID, beer);
+      SharedSessionOps.declineEntry(SESSION_ID, wine);
+      await settle();
+      SharedSessionOps.claimEntries(SESSION_ID, [beer]);
+      await settle();
+      expect(queuedOpTypes().slice(-3)).toEqual([
+        OP.DECLINE_ENTRY,
+        OP.DECLINE_ENTRY,
+        OP.CLAIM_ENTRY,
+      ]);
+
+      refuseDrinksItNeverHad();
+      await goOnline();
+      const offer = getLateDrinkOffer(await readAllRejections());
+      expect(offer?.drinks).toMatchObject([{key: 'beer', count: 1}]);
+      // Nothing on record but the refusals of the drinks themselves.
+      expect((await readRejections()).map(({type}) => type)).toEqual([
+        OP.ADD_ENTRY,
+        OP.ADD_ENTRY,
+      ]);
     });
 
     it('leave no word of a drink they took out again', async () => {

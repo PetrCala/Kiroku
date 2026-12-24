@@ -43,6 +43,10 @@ Request.use(Middleware.Reauthentication);
 // eslint-disable-next-line react-hooks/rules-of-hooks -- Request.use is not a React hook (name heuristic false positive)
 Request.use(Middleware.ReportSessionFallback);
 
+// RepeatOvertakenRead - Reads a shared session again when an update was applied while the read was out, so an old answer can't undo it. Right before the answer is saved.
+// eslint-disable-next-line react-hooks/rules-of-hooks -- Request.use is not a React hook (name heuristic false positive)
+Request.use(Middleware.RepeatOvertakenRead);
+
 // SaveResponseInOnyx - Merges either the successData or failureData (or finallyData, if included in place of the former two values) into Onyx depending on if the call was successful or not. This needs to be the LAST middleware we use, don't add any
 // middlewares after this, because the SequentialQueue depends on the result of this middleware to pause the queue (if needed) to bring the app to an up-to-date state.
 Request.use(Middleware.SaveResponseInOnyx);
