@@ -31,7 +31,7 @@ function NearbyManager() {
     if (!isOn || !liveSessionID) {
       return;
     }
-    return () => Nearby.forgetNearby();
+    return () => Nearby.forgetNearbySession();
   }, [isOn, liveSessionID]);
 
   // Coming to the front, coming back online and starting a session: read what

@@ -13,6 +13,7 @@ type Standing = {
   isOnElsewhere: boolean;
   friendIDs: string[];
   pickedFriendIDs: string[];
+  takesPart: boolean;
 };
 
 let mockStanding: Standing;
@@ -108,6 +109,7 @@ beforeEach(() => {
     isOnElsewhere: false,
     friendIDs: ['kuba', 'eva'],
     pickedFriendIDs: [],
+    takesPart: false,
   };
   mockAccess = 'precise';
   mockIsOffline = false;
@@ -223,6 +225,7 @@ describe('the switch', () => {
     'says so while it is on and %s',
     (_name, problem, line, hasButton) => {
       mockStanding.isOn = true;
+      mockStanding.takesPart = true;
       render(<NearbyFriendsScreen />);
       expect(screen.queryByTestId('nearby-settings-location')).toBeNull();
       act(() => setLocationProblem(problem));
@@ -232,6 +235,13 @@ describe('the switch', () => {
       );
     },
   );
+
+  it('says nothing about a position it has stopped looking for', () => {
+    mockStanding.isOn = true;
+    act(() => setLocationProblem('none'));
+    render(<NearbyFriendsScreen />);
+    expect(screen.queryByTestId('nearby-settings-location')).toBeNull();
+  });
 
   it('says so while it is on and the permission is gone', () => {
     mockStanding.isOn = true;

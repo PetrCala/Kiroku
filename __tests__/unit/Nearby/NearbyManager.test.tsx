@@ -40,7 +40,7 @@ const mockStop = jest.fn();
 jest.mock('@userActions/Nearby', () => ({
   dismissNearbyMatch: jest.fn(),
   finishNearbyMatch: jest.fn(),
-  forgetNearby: jest.fn(),
+  forgetNearbySession: jest.fn(),
   readNearbyMatches: jest.fn(),
   sendOwedTurnOffs: jest.fn(),
   startSendingPings: jest.fn(() => mockStop),
@@ -48,7 +48,7 @@ jest.mock('@userActions/Nearby', () => ({
 
 const mockStart = jest.mocked(Nearby.startSendingPings);
 const mockRead = jest.mocked(Nearby.readNearbyMatches);
-const mockForget = jest.mocked(Nearby.forgetNearby);
+const mockForget = jest.mocked(Nearby.forgetNearbySession);
 
 const running = () => mockStart.mock.calls.length - mockStop.mock.calls.length;
 

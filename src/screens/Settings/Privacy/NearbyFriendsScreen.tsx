@@ -115,14 +115,16 @@ function NearbyFriendsSettings() {
   const {translate} = useLocalize();
   const styles = useThemeStyles();
   const {isOffline} = useNetwork();
-  const {isReady, isOn, isOnElsewhere, friendIDs, pickedFriendIDs} =
+  const {isReady, isOn, isOnElsewhere, friendIDs, pickedFriendIDs, takesPart} =
     useNearbyFriends();
   const {profileList} = useFriendsData(friendIDs);
   const {access, refresh: refreshAccess} = useLocationAccess();
-  const locationProblem = useSyncExternalStore(
+  const lastLocationProblem = useSyncExternalStore(
     subscribeToLocationProblem,
     getLocationProblem,
   );
+  // Nothing is read while nothing is sent, so the last one says nothing then.
+  const locationProblem = takesPart ? lastLocationProblem : undefined;
   const isWeb = getPlatform() === CONST.PLATFORM.WEB;
 
   // Turning on waits for the server, so the switches move ahead of it. Turning
@@ -260,12 +262,9 @@ function NearbyFriendsSettings() {
       messageKey = isWeb
         ? 'nearbyFriends.settings.allowInBrowser'
         : 'nearbyFriends.settings.permissionOff';
-    } else if (
-      access === 'approximate' ||
-      (isOn && locationProblem === 'rough')
-    ) {
+    } else if (access === 'approximate' || locationProblem === 'rough') {
       messageKey = 'nearbyFriends.settings.preciseOff';
-    } else if (isOn && locationProblem === 'none') {
+    } else if (locationProblem === 'none') {
       messageKey = 'nearbyFriends.settings.noPosition';
       hasSettingsButton = false;
     } else {
