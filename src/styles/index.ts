@@ -1601,16 +1601,11 @@ const staticStyles = (theme: ThemeColors) =>
       position: 'absolute',
       left: 8,
       right: 8,
-      bottom:
-        variables.addDrinkPanelBottomPadding +
-        variables.addDrinkButtonHeight +
-        variables.addDrinkPanelGap +
-        variables.servingStepperHeight +
-        variables.addDrinkPanelGap,
-      gap: 8,
-      padding: 10,
+      bottom: variables.servingPadBottom,
+      gap: variables.servingPadGap,
+      padding: variables.servingPadPadding,
       borderRadius: 20,
-      borderWidth: 1,
+      borderWidth: variables.servingPadBorder,
       borderColor: theme.border,
       backgroundColor: theme.cardSoftBG,
       boxShadow: shadows.servingPad,
@@ -1618,7 +1613,7 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     servingPadHeader: {
-      minHeight: 40,
+      height: variables.servingPadHeaderHeight,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
@@ -1667,7 +1662,7 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     servingPadChip: {
-      height: 40,
+      height: variables.servingPadChipHeight,
       justifyContent: 'center',
       paddingHorizontal: 12,
       borderRadius: 12,
@@ -1682,16 +1677,16 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     servingPadKeys: {
-      gap: 6,
+      gap: variables.servingPadKeyGap,
     },
 
     servingPadKeyRow: {
       flexDirection: 'row',
-      gap: 6,
+      gap: variables.servingPadKeyGap,
     },
 
+    // Its height is set where it is used: a small screen has less for it.
     servingPadKey: {
-      height: variables.touchTargetSize,
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: 12,
@@ -1699,7 +1694,7 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     servingPadPressed: {
-      backgroundColor: theme.buttonHoveredBG,
+      backgroundColor: theme.buttonDefaultBG,
     },
 
     servingPadKeyDisabled: {

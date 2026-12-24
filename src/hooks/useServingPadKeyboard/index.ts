@@ -4,8 +4,14 @@ import type {ServingPadKey} from '@libs/ServingInput';
 import type UseServingPadKeyboard from './types';
 
 /** Where typing belongs to something else: a text field, or a dialog on top. */
-const OTHER_TYPING_TARGETS =
-  'input, textarea, [contenteditable="true"], [aria-modal="true"]';
+const OTHER_TYPING_TARGETS = 'input, textarea, select, [aria-modal="true"]';
+
+function isTypingElsewhere(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || !!target.closest(OTHER_TYPING_TARGETS))
+  );
+}
 
 /** Both decimal marks work, whichever the language or the keyboard uses. */
 const DECIMAL_MARKS = ['.', ','];
@@ -37,10 +43,12 @@ const useServingPadKeyboard: UseServingPadKeyboard = ({onKey, onDone}) => {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const isOtherTyping =
-        event.target instanceof Element &&
-        !!event.target.closest(OTHER_TYPING_TARGETS);
-      if (isOtherTyping || event.ctrlKey || event.metaKey || event.altKey) {
+      if (
+        isTypingElsewhere(event.target) ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey
+      ) {
         return;
       }
       const padKey = toPadKey(event.key);

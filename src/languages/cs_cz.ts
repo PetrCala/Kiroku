@@ -1670,7 +1670,7 @@ export default {
     sizeRange: ({min, max}: ServingRangeParams) => `${min} až ${max} ml`,
     strengthRange: ({min, max}: ServingRangeParams) => `${min} až ${max} %`,
     typedBefore: 'Dříve zadané',
-    decimalPoint: 'Desetinná čárka',
+    decimalPoint: 'Desetinná tečka',
     addDrinkNamed: ({drink}: DrinkNameParams) => `Přidat ${drink}`,
     addDrinkWithServing: ({drink, serving}: DrinkWithServingParams) =>
       `Přidat ${drink}, ${serving}`,

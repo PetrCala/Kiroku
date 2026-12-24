@@ -138,7 +138,7 @@ describe('servingInputReducer', () => {
     context: beer,
   });
   const press = (keys: string): Action[] =>
-    toKeys(keys).map(key => ({type: 'press', key, context: beer}));
+    toKeys(keys).map(key => ({type: 'press', key}));
   const step = (dimension: ServingDimension, direction: -1 | 1): Action => ({
     type: 'step',
     dimension,
@@ -223,10 +223,39 @@ describe('servingInputReducer', () => {
     const state = run([
       toggle('abv'),
       ...press('99'),
-      {type: 'set', value: 0.044, context: beer},
+      {type: 'set', value: 0.044},
     ]);
     expect(state.pad?.text).toBeNull();
     expect(getServingOnScreen(state, beer)).toEqual({ml: 500, abv: 0.044});
+  });
+
+  it('leaves nothing behind when it closes on the serving it opened on', () => {
+    // An edit of the latest drink keeps its id: only the offer changes.
+    const edited = {...beer, offered: {ml: 330, abv: 0.07}};
+    const untouched: Action[][] = [
+      [toggle('abv'), close],
+      [toggle('abv'), toggle('abv')],
+      [toggle('abv'), toggle('ml'), close],
+      [toggle('abv'), ...press('99'), close],
+      [toggle('abv'), ...press('4.4<<<5'), close],
+      [toggle('abv'), step('abv', 1), step('abv', -1), close],
+    ];
+    for (const actions of untouched) {
+      const closed = run(actions);
+      expect(closed).toEqual(INITIAL_SERVING_INPUT);
+      expect(getServingOnScreen(closed, edited)).toEqual(edited.offered);
+    }
+  });
+
+  it('keeps an earlier change when a later pad changes nothing', () => {
+    const set = run([toggle('abv'), ...press('4.4'), close]);
+    const again = run([toggle('ml'), close], set);
+    expect(getServingOnScreen(again, beer)).toEqual({ml: 500, abv: 0.044});
+  });
+
+  it('counts a change made before the pad moved to the other field', () => {
+    const closed = run([toggle('abv'), ...press('4.4'), toggle('ml'), close]);
+    expect(getServingOnScreen(closed, beer)).toEqual({ml: 500, abv: 0.044});
   });
 
   it('follows the session again once another drink of the type is in it', () => {
@@ -265,6 +294,15 @@ describe('getServingValueFormat', () => {
     expect(read(en, 'ml')).toMatchObject({before: '', after: '\u00a0ml'});
     expect(read(en, 'abv')).toEqual({before: '', after: '%', decimalMark: '.'});
     expect(read(csCz, 'abv')).toMatchObject({after: '\u00a0%'});
+  });
+
+  it('names the decimal key after the mark it shows', () => {
+    // Czech has a word for either: "čárka" is a comma and "tečka" a dot.
+    expect(csCz.liveSessionScreen.decimalPoint).toBe(
+      read(csCz, 'abv').decimalMark === ','
+        ? 'Desetinná čárka'
+        : 'Desetinná tečka',
+    );
   });
 
   it('types the mark the finished value is shown with', () => {

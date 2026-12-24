@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
 import {View} from 'react-native';
+import type {LayoutChangeEvent} from 'react-native';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
@@ -102,11 +103,18 @@ function AddDrinkPanel({
   // the session's latest drink, which a watch or the lock screen can add.
   const [pickedKey, setPickedKey] = useState<DrinkKey | null>(null);
 
+  // The panel is the last thing in its tab, so where it ends is how high the
+  // tab is. The number pad needs that to stay inside.
+  const [tabHeight, setTabHeight] = useState<number>();
+
   const targetIDs = session.ongoing ? getRoundTargets(sharedSession) : [];
   const canLogRounds = targetIDs.length >= MIN_ROUND_PEOPLE;
 
-  const selectedKey = pickedKey ?? getStartingDrinkKey(session, drinkKeys);
-  const servingInput = useServingInput(session, selectedKey, isActive);
+  const wheelKey = pickedKey ?? getStartingDrinkKey(session, drinkKeys);
+  const servingInput = useServingInput(session, wheelKey, isActive);
+  // The wheel stays on the drink a serving is being typed for, and goes back
+  // to following the session with the pad, unless that logged a drink.
+  const selectedKey = servingInput?.pad?.drinkKey ?? wheelKey;
   if (!selectedKey) {
     return null;
   }
@@ -118,11 +126,11 @@ function AddDrinkPanel({
   const drinkName = translate(findDrinkNameTranslationKey(selectedKey));
   const servingParams = serving ? getServingLabelParams(serving) : undefined;
 
-  const openPad = (dimension: ServingDimension) => {
-    // The wheel stays on this drink while a serving is typed for it, whatever
-    // is logged elsewhere in the meantime.
-    setPickedKey(selectedKey);
-    servingInput?.togglePad(dimension);
+  const turnWheel = (drinkKey: DrinkKey) => {
+    if (drinkKey !== selectedKey) {
+      servingInput?.closePad();
+    }
+    setPickedKey(drinkKey);
   };
 
   const getStepperProps = (dimension: ServingDimension) => ({
@@ -136,7 +144,7 @@ function AddDrinkPanel({
         : undefined,
     onDecrease: servingInput?.getStepHandler(dimension, -1),
     onIncrease: servingInput?.getStepHandler(dimension, 1),
-    onValuePress: () => openPad(dimension),
+    onValuePress: () => servingInput?.togglePad(dimension),
   });
 
   const addDrink = () => {
@@ -188,11 +196,16 @@ function AddDrinkPanel({
 
   return (
     <>
-      <View style={styles.addDrinkPanel} testID="session-add-drink-panel">
+      <View
+        style={styles.addDrinkPanel}
+        onLayout={({nativeEvent: {layout}}: LayoutChangeEvent) =>
+          setTabHeight(layout.y + layout.height)
+        }
+        testID="session-add-drink-panel">
         <DrinkWheel
           drinkKeys={drinkKeys}
           selectedKey={selectedKey}
-          onSelect={setPickedKey}
+          onSelect={turnWheel}
           counts={countDrinksByType(session)}
         />
         {!!servingParams && (
@@ -278,6 +291,7 @@ function AddDrinkPanel({
           Android gives no touches to what is outside of its parent. */}
       {!!servingInput && !!pad && (
         <ServingPad
+          tabHeight={tabHeight}
           drinkKey={selectedKey}
           dimension={pad.dimension}
           isOutOfRange={isTypedTextOutOfRange(pad)}

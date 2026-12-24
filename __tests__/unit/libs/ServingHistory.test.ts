@@ -5,9 +5,9 @@
  */
 import {SESSION_WINDOW} from '@libs/DrinkRanking';
 import {
-  buildServingHistory,
   collectOwnDrinks,
-  getLatestServing,
+  getLatestServings,
+  getRecentDrinks,
   getTypedBefore,
 } from '@libs/ServingHistory';
 import CONST from '@src/CONST';
@@ -58,12 +58,14 @@ function night(
   };
 }
 
-const history = (sessions: DrinkingSessionList, currentId?: string) =>
-  buildServingHistory(sessions, UID, currentId);
+const latest = (sessions: DrinkingSessionList, currentId?: string) =>
+  getLatestServings(sessions, UID, currentId);
+const recent = (sessions: DrinkingSessionList) =>
+  getRecentDrinks(sessions, UID, undefined);
 
-describe('getLatestServing', () => {
+describe('getLatestServings', () => {
   it('is the latest drink of the type on any other night, by drink time', () => {
-    const earlier = history({
+    const earlier = latest({
       older: night(7, [{key: 'strong_shot', abv: 0.3}]),
       newer: night(2, [
         {key: 'strong_shot', abv: 0.45},
@@ -72,24 +74,22 @@ describe('getLatestServing', () => {
       ]),
     });
 
-    expect(getLatestServing(earlier, 'strong_shot')).toEqual({
+    expect(earlier.strong_shot).toEqual({
       ml: 40,
       abv: 0.35,
     });
-    expect(getLatestServing(earlier, 'wine')).toEqual({ml: 200, abv: 0.12});
-    expect(getLatestServing(earlier, 'cocktail')).toBeUndefined();
+    expect(earlier.wine).toEqual({ml: 200, abv: 0.12});
+    expect(earlier.cocktail).toBeUndefined();
   });
 
   it('reads a drink that names no serving as the default', () => {
-    const earlier = history({
+    const earlier = latest({
       a: night(7, [{key: 'strong_shot', abv: 0.35}]),
       // Logged from Home or the watch, say.
       b: night(2, [{key: 'strong_shot'}]),
     });
 
-    expect(getLatestServing(earlier, 'strong_shot')).toEqual(
-      CONST.DRINK_DEFAULTS.strong_shot,
-    );
+    expect(earlier.strong_shot).toEqual(CONST.DRINK_DEFAULTS.strong_shot);
   });
 
   it('leaves out the session on screen, removed drinks and other people’s', () => {
@@ -103,9 +103,7 @@ describe('getLatestServing', () => {
       ]),
     };
 
-    expect(getLatestServing(history(sessions, 'tonight'), 'beer')?.abv).toBe(
-      0.06,
-    );
+    expect(latest(sessions, 'tonight').beer?.abv).toBe(0.06);
   });
 
   it('counts the drinks of a legacy session, which name nobody', () => {
@@ -115,32 +113,31 @@ describe('getLatestServing', () => {
       drinks: {[START - 3 * DAY]: {beer: 1}},
     });
 
-    expect(getLatestServing(history({legacy}), 'beer')).toEqual(
-      CONST.DRINK_DEFAULTS.beer,
-    );
+    expect(latest({legacy}).beer).toEqual(CONST.DRINK_DEFAULTS.beer);
   });
 
-  it('reads as far back as the drink profile does', () => {
+  it('goes back as far as the app holds sessions', () => {
     const sessions = Object.fromEntries(
-      Array.from({length: SESSION_WINDOW}, (_, index) => [
+      Array.from({length: 40}, (_, index) => [
         `s${index}`,
         night(index + 1, [{key: 'wine'}]),
       ]),
     );
-    const old = night(SESSION_WINDOW + 1, [{abv: 0.07}]);
+    const old = night(41, [{key: 'strong_shot', abv: 0.35}]);
 
-    expect(getLatestServing(history({...sessions, old}), 'beer')).toBe(
-      undefined,
-    );
+    expect(latest({...sessions, old}).strong_shot).toEqual({
+      ml: 40,
+      abv: 0.35,
+    });
   });
 
   it('has nothing before the sessions have loaded', () => {
-    expect(buildServingHistory(undefined, UID, 'tonight')).toEqual({});
+    expect(getLatestServings(undefined, UID, 'tonight')).toEqual({});
   });
 });
 
 describe('getTypedBefore', () => {
-  const earlier = history({
+  const earlier = recent({
     a: night(9, [{abv: 0.041}, {abv: 0.042}]),
     b: night(5, [{abv: 0.044}, {abv: 0.05}, {abv: 0.042}]),
     c: night(2, [{abv: 0.061}, {abv: 0.055, volume_ml: 440}]),
@@ -171,8 +168,21 @@ describe('getTypedBefore', () => {
     ]);
   });
 
+  it('reads as far back as the drink profile does', () => {
+    const sessions = Object.fromEntries(
+      Array.from({length: SESSION_WINDOW}, (_, index) => [
+        `s${index}`,
+        night(index + 1, [{abv: 0.05}]),
+      ]),
+    );
+    const old = night(SESSION_WINDOW + 1, [{abv: 0.044}]);
+    const drinks = recent({...sessions, old});
+
+    expect(getTypedBefore([drinks], 'beer', 'abv', 0.05)).toEqual([]);
+  });
+
   it('offers nothing the pad would not take, and no label twice', () => {
-    const odd = history({
+    const odd = recent({
       a: night(1, [{volume_ml: 5000}, {abv: 0.0441}, {abv: 0.044}]),
     });
 

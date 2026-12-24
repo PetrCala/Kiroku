@@ -6,7 +6,7 @@ import {
   getQuickAddServing,
 } from '@libs/SessionCapture';
 import type {ServingDimension, StepDirection} from '@libs/SessionCapture';
-import {getLatestServing, getTypedBefore} from '@libs/ServingHistory';
+import {getTypedBefore} from '@libs/ServingHistory';
 import {
   getServingOnScreen,
   getServingToStep,
@@ -22,12 +22,14 @@ import type {DrinkingSession, DrinkKey} from '@src/types/onyx';
  * the steppers, the number pad and the values typed before. The rules are in
  * `ServingInput`; this ties them to the session and the drink on the wheel.
  *
+ * @param wheelKey The drink type the wheel would be on without the pad. An open
+ *   pad keeps its own, whatever is logged elsewhere in the meantime.
  * @param isActive Whether the controls are in front of the user. The pad
  *   closes when they no longer are.
  */
 function useServingInput(
   session: DrinkingSession,
-  drinkKey: DrinkKey | undefined,
+  wheelKey: DrinkKey | undefined,
   isActive: boolean,
 ) {
   const [state, dispatch] = useReducer(
@@ -36,26 +38,22 @@ function useServingInput(
   );
   const history = useServingHistory(session);
 
-  // The pad belongs to the drink it was opened for.
-  if (state.pad && (!isActive || state.pad.drinkKey !== drinkKey)) {
-    dispatch({
-      type: 'close',
-      latestEntryId: getLatestEntry(session, state.pad.drinkKey)?.id,
-    });
+  const drinkKey = state.pad?.drinkKey ?? wheelKey;
+  const latestEntryId = drinkKey
+    ? getLatestEntry(session, drinkKey)?.id
+    : undefined;
+
+  if (state.pad && !isActive) {
+    dispatch({type: 'close', latestEntryId});
   }
 
   const offered = drinkKey
-    ? getQuickAddServing(
-        session,
-        drinkKey,
-        getLatestServing(history.earlier, drinkKey),
-      )
+    ? getQuickAddServing(session, drinkKey, history.latestElsewhere[drinkKey])
     : undefined;
   if (!drinkKey || !offered) {
     return undefined;
   }
 
-  const latestEntryId = getLatestEntry(session, drinkKey)?.id;
   const context = {drinkKey, latestEntryId, offered};
   const serving = getServingOnScreen(state, context);
   const {pad} = state;
@@ -72,7 +70,7 @@ function useServingInput(
 
     typedBefore: pad
       ? getTypedBefore(
-          [history.current, history.earlier],
+          [history.current, history.recent],
           drinkKey,
           pad.dimension,
           isUnfinished ? undefined : serving[pad.dimension],
@@ -92,8 +90,8 @@ function useServingInput(
 
     togglePad: (dimension: ServingDimension) =>
       dispatch({type: 'toggle', dimension, context}),
-    pressKey: (key: ServingPadKey) => dispatch({type: 'press', key, context}),
-    setValue: (value: number) => dispatch({type: 'set', value, context}),
+    pressKey: (key: ServingPadKey) => dispatch({type: 'press', key}),
+    setValue: (value: number) => dispatch({type: 'set', value}),
     closePad: () => dispatch({type: 'close', latestEntryId}),
   };
 }
