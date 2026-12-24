@@ -56,6 +56,8 @@ const lightTheme = {
   textError: colors.red,
   offline: colors.productLight700,
   cardBG: colors.productLight200,
+  chartInk: colors.productLight750,
+  chartComparison: colors.productLight650,
   spinner: colors.productLight800,
   placeholderText: colors.productLight700,
   checkBox: colors.orange300,

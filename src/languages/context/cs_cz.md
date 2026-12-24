@@ -91,9 +91,11 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | badge / badges                 | **odznaky**                                                                         |                            |
 | last session (friend row)      | **poslední relace**                                                                 | bez pití, střízlivý        |
 | alcohol-free day(s)            | **dny bez alkoholu**                                                                |                            |
+| day(s) with drinks             | **dny s alkoholem**                                                                 | dny pití                   |
 | quiet day(s)                   | **klidné dny**                                                                      |                            |
 | blackout                       | **Blackout** (loanword)                                                             | výpadek paměti             |
 | streak (alcohol-free)          | **série** (dnů bez alkoholu)                                                        |                            |
+| running total                  | **průběžný součet**                                                                 | kumulativní součet         |
 | session intensity: light       | **mírná** (relace)                                                                  | lehká                      |
 | session intensity: moderate    | **střední** (relace)                                                                |                            |
 | session intensity: heavy       | **náročná** (relace)                                                                | silná, těžká               |
