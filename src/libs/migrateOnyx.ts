@@ -16,6 +16,8 @@ const MIGRATIONS = [
   DropLegacySessionsCalendarMonthsLoaded,
   HydrateLegacyDrinkEntries,
   ClearPasswordDrafts,
+  // Again, because it cleared nothing when it first shipped as version 3.
+  ClearPasswordDrafts,
 ];
 
 const LATEST_SCHEMA_VERSION = MIGRATIONS.length;

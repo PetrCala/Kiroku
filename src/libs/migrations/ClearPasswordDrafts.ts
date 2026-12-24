@@ -9,6 +9,8 @@ import Log from '@libs/Log';
  */
 export default function ClearPasswordDrafts(): Promise<void> {
   Log.info('[Migrate Onyx] ClearPasswordDrafts: clearing the stored draft');
+  // `Onyx.set(key, null)` does nothing for a key that isn't in memory, and at
+  // launch this one isn't. `Onyx.merge` removes it from storage either way.
   // eslint-disable-next-line rulesdir/prefer-actions-set-data
-  return Onyx.set(ONYXKEYS.FORMS.PASSWORD_FORM_DRAFT, null);
+  return Onyx.merge(ONYXKEYS.FORMS.PASSWORD_FORM_DRAFT, null);
 }
