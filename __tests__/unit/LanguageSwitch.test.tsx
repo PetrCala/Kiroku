@@ -22,7 +22,10 @@ jest.mock('react-native-onyx/dist/batch', () => ({
   default: (callback: () => void) => callback(),
 }));
 
-jest.mock('@userActions/App', () => ({setLocale: jest.fn()}));
+jest.mock('@userActions/App', () => ({
+  setLocale: jest.fn(),
+  setLocaleByDefault: jest.fn(),
+}));
 
 let mockDeviceLocale: Locale | undefined;
 jest.mock('@libs/DeviceLocale', () => ({
@@ -58,6 +61,7 @@ jest.mock('@components/Button', () => {
 
 const {EN, CS_CZ} = CONST.LOCALES;
 const mockedSetLocale = jest.mocked(App.setLocale);
+const mockedSetLocaleByDefault = jest.mocked(App.setLocaleByDefault);
 
 type Stored = {
   /** Whether the server's answer has arrived */
@@ -108,15 +112,15 @@ describe('the device language', () => {
   it('is taken, once, when nobody chose one', async () => {
     await store();
     await show();
-    expect(mockedSetLocale).toHaveBeenCalledTimes(1);
-    expect(mockedSetLocale).toHaveBeenCalledWith(CS_CZ);
+    expect(mockedSetLocaleByDefault).toHaveBeenCalledTimes(1);
+    expect(mockedSetLocaleByDefault).toHaveBeenCalledWith(CS_CZ);
 
     // Something else in the preferences changes, and the step renders again.
     await act(async () => {
       await Onyx.merge(ONYXKEYS.PREFERENCES, {theme: 'light'});
     });
     screen.rerender(<LanguageSwitch />);
-    expect(mockedSetLocale).toHaveBeenCalledTimes(1);
+    expect(mockedSetLocaleByDefault).toHaveBeenCalledTimes(1);
   });
 
   it.each([EN, CS_CZ])(
@@ -124,23 +128,23 @@ describe('the device language', () => {
     async accountLocale => {
       await store({accountLocale});
       await show();
-      expect(mockedSetLocale).not.toHaveBeenCalled();
+      expect(mockedSetLocaleByDefault).not.toHaveBeenCalled();
     },
   );
 
   it('leaves a language chosen on this device alone', async () => {
     await store({deviceChoice: EN});
     await show();
-    expect(mockedSetLocale).not.toHaveBeenCalled();
+    expect(mockedSetLocaleByDefault).not.toHaveBeenCalled();
   });
 
   it('waits for the account, which may have a language of its own', async () => {
     await store({isHydrated: false});
     await show();
-    expect(mockedSetLocale).not.toHaveBeenCalled();
+    expect(mockedSetLocaleByDefault).not.toHaveBeenCalled();
 
     await store({accountLocale: EN});
-    expect(mockedSetLocale).not.toHaveBeenCalled();
+    expect(mockedSetLocaleByDefault).not.toHaveBeenCalled();
   });
 
   it('is taken when the account arrives without one', async () => {
@@ -148,7 +152,23 @@ describe('the device language', () => {
     await show();
 
     await store();
-    expect(mockedSetLocale).toHaveBeenCalledWith(CS_CZ);
+    expect(mockedSetLocaleByDefault).toHaveBeenCalledWith(CS_CZ);
+  });
+
+  it('is taken when the language stored before was removed in this run', async () => {
+    // The app's root reads the language all along. What connects later shares
+    // that connection, and Onyx then never calls the empty key loaded.
+    // eslint-disable-next-line rulesdir/no-onyx-connect, rulesdir/prefer-onyx-connect-in-libs -- stands in for the app's root, which stays connected
+    const connection = Onyx.connect({
+      key: ONYXKEYS.NVP_PREFERRED_LOCALE,
+      callback: () => {},
+    });
+    await store({deviceChoice: EN});
+    await store();
+    await show();
+    expect(mockedSetLocaleByDefault).toHaveBeenCalledTimes(1);
+    expect(mockedSetLocaleByDefault).toHaveBeenCalledWith(CS_CZ);
+    Onyx.disconnect(connection);
   });
 
   it.each([
@@ -158,7 +178,7 @@ describe('the device language', () => {
     mockDeviceLocale = deviceLocale;
     await store();
     await show();
-    expect(mockedSetLocale).not.toHaveBeenCalled();
+    expect(mockedSetLocaleByDefault).not.toHaveBeenCalled();
   });
 });
 

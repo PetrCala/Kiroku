@@ -40,18 +40,22 @@ Onyx.connect({
 });
 
 let preferredLocale: string | undefined;
-Onyx.connect({
-  key: ONYXKEYS.NVP_PREFERRED_LOCALE,
-  callback: val => {
-    preferredLocale = val;
-    if (!val) {
-      return;
-    }
-    // react-native-calendars reads its day names from a global while rendering,
-    // so it has to be set before a calendar mounts. An effect in the calendar
-    // is too late: after a cold start the weekday row stayed in English.
-    setCalendarLocale(val);
-  },
+/** Settles once the stored language has been read, also when there is none. */
+const preferredLocaleRead = new Promise<void>(resolve => {
+  Onyx.connect({
+    key: ONYXKEYS.NVP_PREFERRED_LOCALE,
+    callback: val => {
+      preferredLocale = val;
+      resolve();
+      if (!val) {
+        return;
+      }
+      // react-native-calendars reads its day names from a global while rendering,
+      // so it has to be set before a calendar mounts. An effect in the calendar
+      // is too late: after a cold start the weekday row stayed in English.
+      setCalendarLocale(val);
+    },
+  });
 });
 
 /**
@@ -121,6 +125,19 @@ function setLocale(locale: Locale) {
   // Persist through kiroku-api's preferences endpoint. Its optimistic data
   // also sets NVP_PREFERRED_LOCALE, so the UI switches language immediately.
   updatePreferences({locale});
+}
+
+/**
+ * Set a language that nobody chose, such as the device's. It gives way to one
+ * that is stored on this device, so it waits until that has been read.
+ */
+function setLocaleByDefault(locale: Locale): Promise<void> {
+  return preferredLocaleRead.then(() => {
+    if (preferredLocale) {
+      return;
+    }
+    setLocale(locale);
+  });
 }
 
 function setLocaleAndNavigate(locale: Locale) {
@@ -453,6 +470,7 @@ export {
   setLastViewedCalendarDate,
   clearLastViewedCalendarDate,
   setLocale,
+  setLocaleByDefault,
   setLocaleAndNavigate,
   setUpPoliciesAndNavigate,
   openApp,
