@@ -6,7 +6,7 @@ import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
-import QRCodePanel, {QR_PANEL_PADDING} from '@components/QRCodePanel';
+import QRCodePanel from '@components/QRCodePanel';
 import ScrollView from '@components/ScrollView';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
@@ -218,7 +218,7 @@ function GroupInviteView({groupID, group}: GroupInviteViewProps) {
                   styles.alignItemsCenter,
                   styles.justifyContentCenter,
                   StyleUtils.getWidthAndHeightStyle(
-                    qrSize + 2 * QR_PANEL_PADDING,
+                    qrSize + 2 * variables.qrCodePanelPadding,
                   ),
                 ]}>
                 {renderPlaceholder()}
