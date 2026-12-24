@@ -3,6 +3,7 @@ import type {OnyxUpdate} from 'react-native-onyx';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type OnyxRequest from '@src/types/onyx/Request';
+import {WRITE_COMMANDS} from './API/types';
 import type {RequestError} from './Network/SequentialQueue';
 
 /**
@@ -32,5 +33,16 @@ function getRefusalUpdates(
   ];
 }
 
-// eslint-disable-next-line import/prefer-default-export -- named like the other helpers the queue is given
-export {getRefusalUpdates};
+/**
+ * Whether the server refused only because it was done before: the photo is gone,
+ * removed on another device or with its session. There is nothing to undo then,
+ * and nothing to tell.
+ */
+function isAlreadyDone(request: OnyxRequest, error: RequestError): boolean {
+  return (
+    request.command === WRITE_COMMANDS.DELETE_SESSION_PHOTO &&
+    Number(error.status) === CONST.HTTP_STATUS.NOT_FOUND
+  );
+}
+
+export {getRefusalUpdates, isAlreadyDone};

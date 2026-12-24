@@ -6,7 +6,7 @@ import * as Middleware from '@libs/Middleware';
 import * as NetworkStore from '@libs/Network/NetworkStore';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import * as Pusher from '@libs/Pusher/pusher';
-import {getRefusalUpdates} from '@libs/RefusedWrites';
+import {getRefusalUpdates, isAlreadyDone} from '@libs/RefusedWrites';
 import * as Request from '@libs/Request';
 import * as SessionOpRejections from '@libs/SessionOpRejections';
 import * as PersistedRequests from '@userActions/PersistedRequests';
@@ -49,10 +49,14 @@ Request.use(Middleware.SaveResponseInOnyx);
 
 // A session op the server refuses is rolled back against what the device holds by then, and leaves a record of why. Set here so it is in place before the queue left by an earlier run is sent.
 // Any write made with a `refusalError` leaves a record for the user to be told as well.
-SequentialQueue.setRollbackData((request, error) => [
-  ...SessionOpRejections.prepareRollback(request, error),
-  ...getRefusalUpdates(request, error),
-]);
+SequentialQueue.setRollbackData((request, error) =>
+  isAlreadyDone(request, error)
+    ? []
+    : [
+        ...SessionOpRejections.prepareRollback(request, error),
+        ...getRefusalUpdates(request, error),
+      ],
+);
 
 // Use timestamp-based IDs to avoid collisions between browser tabs.
 // Each tab has its own JS context with its own counter, so a simple

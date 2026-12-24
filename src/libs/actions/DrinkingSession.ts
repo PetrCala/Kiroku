@@ -58,7 +58,6 @@ import type {
 import type SessionEntries from '@src/types/onyx/SessionEntries';
 import DateUtils from '@libs/DateUtils';
 import isEqual from 'lodash/isEqual';
-import isPlainObject from 'lodash/isPlainObject';
 import type {User} from 'firebase/auth';
 import CONST from '@src/CONST';
 import ERRORS from '@src/ERRORS';
@@ -1439,54 +1438,6 @@ function getStoredUndoBase(session: DrinkingSession): SessionPatch {
   return {start_time: session.start_time};
 }
 
-/** `undo`, with every value that `earlier` puts back as well taken from there. */
-function withEarlierUndo(undo: unknown, earlier: unknown): unknown {
-  if (earlier === undefined) {
-    return undo;
-  }
-  if (!isPlainObject(undo) || !isPlainObject(earlier)) {
-    return earlier;
-  }
-  const earlierFields = earlier as Record<string, unknown>;
-  return Object.fromEntries(
-    Object.entries(undo as Record<string, unknown>).map(([field, value]) => [
-      field,
-      withEarlierUndo(value, earlierFields[field]),
-    ]),
-  );
-}
-
-/**
- * The undo of a write to a session, when earlier writes to it are still
- * unanswered. What it would put back may be the work of one of those, and the
- * server may refuse that one too, so it goes back to before the first of them.
- * The answers to the ones that go through are applied once the queue is empty,
- * on top of this.
- */
-function undoPastPendingWrites(
-  sessionId: DrinkingSessionId,
-  undo: OnyxUpdate,
-): OnyxUpdate {
-  const value = queuedOrInFlightRequests()
-    .filter(
-      request =>
-        (request.data as {sessionId?: string} | undefined)?.sessionId ===
-        sessionId,
-    )
-    // The oldest write has the last word.
-    .reverse()
-    .flatMap(request => request.failureData ?? [])
-    .filter(
-      update =>
-        update.key === undo.key && update.onyxMethod === Onyx.METHOD.MERGE,
-    )
-    .reduce<unknown>(
-      (undone, update) => withEarlierUndo(undone, update.value),
-      undo.value,
-    );
-  return {...undo, value} as OnyxUpdate;
-}
-
 /**
  * Send a list of ops, each with its own optimistic and failure data (RFC
  * §5.3). `API.write` puts every op in the persisted queue synchronously, so an
@@ -1556,9 +1507,6 @@ function sendSessionOps(
     }
     if (refusal && !isShared) {
       onyxData.refusalError = refusal.error;
-      onyxData.failureData = onyxData.failureData?.map(update =>
-        undoPastPendingWrites(sessionId, update),
-      );
       if (refusal.startUndo && op.type === CONST.SESSION_OP.TYPE.START) {
         onyxData.failureData = [refusal.startUndo];
       }
@@ -2117,19 +2065,22 @@ async function sendSessionDelete(
       // A read that lands before this delete is acknowledged must not put the
       // session back (Kiroku#1917, #1918).
       rebaseData: [cachedSessionPatch(userID, sessionKey, null)],
-      // A later snapshot that still lists the session is older than this
-      // delete and must not resurrect it as live.
-      successData: [sessionWriteAckData(sessionKey)],
+      successData: [
+        // A later snapshot that still lists the session is older than this
+        // delete and must not resurrect it as live.
+        sessionWriteAckData(sessionKey),
+        // Nor may a save of it that was refused, sent again at the next launch.
+        {
+          onyxMethod: Onyx.METHOD.MERGE,
+          key: ONYXKEYS.UNSYNCED_SESSION_WRITES,
+          value: {[sessionKey]: null},
+        },
+      ],
       ...(deleted && {
         refusalError: sessionIsLive
           ? ERRORS.SESSION.DISCARD_FAILED
           : ERRORS.SESSION.DELETE_FAILED,
-        failureData: [
-          undoPastPendingWrites(
-            sessionKey,
-            cachedSessionPatch(userID, sessionKey, deleted),
-          ),
-        ],
+        failureData: [cachedSessionPatch(userID, sessionKey, deleted)],
       }),
     },
   );
@@ -2611,13 +2562,10 @@ function getStoredChangeRefusal(
 ): Pick<OnyxData, 'failureData' | 'refusalError'> {
   return {
     failureData: [
-      undoPastPendingWrites(
+      cachedSessionApplier(
+        userID,
         sessionId,
-        cachedSessionApplier(
-          userID,
-          sessionId,
-        )({...getStoredUndoBase(session), ...undo}),
-      ),
+      )({...getStoredUndoBase(session), ...undo}),
     ],
     ...(!isSharedSessionId(sessionId) && {
       refusalError: ERRORS.SESSION.CHANGE_FAILED,
