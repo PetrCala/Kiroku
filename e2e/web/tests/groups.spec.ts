@@ -126,6 +126,29 @@ test.describe('groups', () => {
     await expect(groups.id('group-only-you')).toBeVisible();
   });
 
+  test("have no form behind the browser's Back button once made", async ({
+    authedPage: page,
+  }) => {
+    const groups = new GroupsPage(page);
+    const api = await open(page, world());
+
+    await groups.firstGroupLine().click();
+    await groups.id('group-name').fill('Pivaři');
+    await groups.id('group-form-submit').click();
+    await expect(groups.id('GroupInviteScreen')).toBeVisible();
+
+    await page.goBack();
+    await expect(groups.groupScreen()).toBeVisible();
+    await expect(groups.groupScreen()).toContainText('Pivaři');
+    await expect(groups.id('group-name')).toHaveCount(0);
+
+    await page.goBack();
+    await expect(groups.strip()).toBeVisible();
+    await expect(groups.groupScreen()).toHaveCount(0);
+    await expect(groups.id('group-name')).toHaveCount(0);
+    expect(api.callsTo('POST', /^\/v1\/groups$/)).toHaveLength(1);
+  });
+
   test('are joined through a link', async ({authedPage: page}) => {
     const groups = new GroupsPage(page);
     const group = buildGroup();
