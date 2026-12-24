@@ -61,6 +61,7 @@ jest.mock('@components/Items/MonthlyOverviewCard', () => ({
   default: () => null,
   MonthlyOverviewCardSkeleton: () => null,
 }));
+jest.mock('@components/LateDrinksCard', () => mockNothing());
 jest.mock('@components/LiveSessionCard', () => mockNothing());
 jest.mock('@components/NoSessionsInfo', () => mockNothing());
 jest.mock('@components/NotificationCenter/NotificationBell', () =>

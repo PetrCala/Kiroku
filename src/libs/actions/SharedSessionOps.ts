@@ -832,6 +832,11 @@ function dismissSessionOpRejection(opId: SessionOpId): void {
   Onyx.merge(ONYXKEYS.SESSION_OP_REJECTIONS, {[opId]: null});
 }
 
+/** The user has read of a late drink. Its record stays: it has the drink. */
+function markSessionOpRejectionTold(opId: SessionOpId): void {
+  Onyx.merge(ONYXKEYS.SESSION_OP_REJECTIONS, {[opId]: {is_told: true}});
+}
+
 export {
   addRound,
   addUnclaimedDrink,
@@ -842,6 +847,7 @@ export {
   editSharedEntry,
   hasRoomToClaim,
   leaveSharedSession,
+  markSessionOpRejectionTold,
   removeSessionMember,
   removeSharedEntries,
   setMembersCanInvite,

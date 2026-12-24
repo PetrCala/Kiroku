@@ -1,12 +1,15 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect} from 'react';
 import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
-import {getLateDrinkRefusals, isLateDrinkRefusal} from '@libs/LateDrinks';
+import {isLateDrinkRefusal} from '@libs/LateDrinks';
 import getSessionOpRejectionMessage from '@libs/SessionOpRejectionMessage';
-import {dismissSessionOpRejection} from '@userActions/SharedSessionOps';
+import {
+  dismissSessionOpRejection,
+  markSessionOpRejectionTold,
+} from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSessionId, SharedSession} from '@src/types/onyx';
@@ -35,7 +38,7 @@ type SessionOpRejectionToastProps = {
  * that read the same (a whole round, say) show as one.
  *
  * A drink that came too late for the session is still the user's to keep. This
- * says where, and leaves the record alone: `LateDrinksCard` answers for it.
+ * says where, once, and the record stays: `LateDrinksCard` answers for it.
  */
 function SessionOpRejectionToast({
   sessionId,
@@ -48,22 +51,15 @@ function SessionOpRejectionToast({
     canBeMissing: true,
   });
 
-  // The late drinks told already, which stay on record.
-  const [toldOpIds, setToldOpIds] = useState<string[]>([]);
-  const lateOpIds = new Set(getLateDrinkRefusals(rejections).map(([id]) => id));
-
   const waiting = Object.entries(rejections ?? {})
     .filter(
-      ([opId, rejection]) =>
-        rejection?.sessionId === sessionId &&
-        !toldOpIds.includes(opId) &&
-        // An edit of a late drink has nothing to add to what the drink says.
-        (!lateOpIds.has(opId) || isLateDrinkRefusal(rejection)),
+      ([, rejection]) =>
+        rejection?.sessionId === sessionId && !rejection.is_told,
     )
     .sort(([, a], [, b]) => a.at - b.at)
     .map(([opId, rejection]) => ({
       opId,
-      message: lateOpIds.has(opId)
+      message: isLateDrinkRefusal(rejection)
         ? translate('lateDrinks.notice')
         : getSessionOpRejectionMessage(rejection, sharedSession, translate),
     }));
@@ -80,12 +76,10 @@ function SessionOpRejectionToast({
       return;
     }
     const timer = setTimeout(() => {
-      const opIds = shownOpIds.split(',');
-      if (areShownLate) {
-        setToldOpIds(told => [...told, ...opIds]);
-      } else {
-        opIds.forEach(dismissSessionOpRejection);
-      }
+      const answer = areShownLate
+        ? markSessionOpRejectionTold
+        : dismissSessionOpRejection;
+      shownOpIds.split(',').forEach(opId => answer(opId));
     }, CONST.SHARED_SESSION.REJECTION_NOTICE_MS);
     return () => clearTimeout(timer);
   }, [isVisible, shownOpIds, areShownLate]);

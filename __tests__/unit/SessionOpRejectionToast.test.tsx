@@ -5,7 +5,10 @@ import React from 'react';
 import {act, render, screen} from '@testing-library/react-native';
 import SessionOpRejectionToast from '@components/DrinkingSessionWindow/SessionOpRejectionToast';
 import getSessionOpRejectionMessage from '@libs/SessionOpRejectionMessage';
-import {dismissSessionOpRejection} from '@userActions/SharedSessionOps';
+import {
+  dismissSessionOpRejection,
+  markSessionOpRejectionTold,
+} from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
 import type {
   SessionOpRejection,
@@ -21,6 +24,7 @@ jest.mock('react-native-onyx', () => ({
 }));
 jest.mock('@userActions/SharedSessionOps', () => ({
   dismissSessionOpRejection: jest.fn(),
+  markSessionOpRejectionTold: jest.fn(),
 }));
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
@@ -170,36 +174,38 @@ describe('SessionOpRejectionToast', () => {
   });
 
   it('says once where a late drink can still be saved, and keeps its record', () => {
-    mockRejections = {
-      late: rejection({
-        type: CONST.SESSION_OP.TYPE.ADD_ENTRY,
-        code: CODE.OUTSIDE_WINDOW,
-        payload: {entryId: 'e'},
-      }),
-      // The server never had the drink, so an edit of it was refused too.
-      edit: rejection({
-        type: CONST.SESSION_OP.TYPE.EDIT_ENTRY,
-        code: CODE.NO_ENTRY,
-        payload: {entryId: 'e'},
-        at: 2000,
-      }),
-      admin: rejection({code: CODE.NOT_ADMIN, at: 3000}),
-    };
-    render(toast());
+    const late = rejection({
+      type: CONST.SESSION_OP.TYPE.ADD_ENTRY,
+      code: CODE.OUTSIDE_WINDOW,
+      late_drinks: {
+        e: {
+          ts: 1,
+          key: 'beer',
+          count: 1,
+          source: CONST.SESSION.ENTRY_SOURCE.PHONE,
+        },
+      },
+    });
+    mockRejections = {late, admin: rejection({code: CODE.NOT_ADMIN, at: 3000})};
+    const {unmount} = render(toast());
     expect(screen.getByText('lateDrinks.notice')).toBeTruthy();
     act(() => jest.advanceTimersByTime(SHOWN_FOR));
+    expect(markSessionOpRejectionTold).toHaveBeenCalledTimes(1);
+    expect(markSessionOpRejectionTold).toHaveBeenCalledWith('late');
     expect(mockedDismiss).not.toHaveBeenCalled();
-    expect(screen.getByText(`${KEY}.notAdmin`)).toBeTruthy();
-    act(() => jest.advanceTimersByTime(SHOWN_FOR));
-    expect(mockedDismiss.mock.calls.map(([opId]) => opId)).toEqual(['admin']);
+
+    // On another screen, or the next time on this one.
+    unmount();
+    mockRejections = {late: {...late, is_told: true}};
+    render(toast());
+    expect(screen.queryByText('lateDrinks.notice')).toBeNull();
   });
 
-  it('has the plain line for a late drink that was for nobody', () => {
+  it('has the plain line for a late drink that was not the user’s', () => {
     mockRejections = {
       late: rejection({
         type: CONST.SESSION_OP.TYPE.ADD_ENTRY,
         code: CODE.OUTSIDE_WINDOW,
-        payload: {entryId: 'e', target_uid: 'unclaimed'},
       }),
     };
     render(toast());

@@ -2,6 +2,7 @@ import type {ValueOf} from 'type-fest';
 import type CONST from '@src/CONST';
 import type {DrinkingSessionId} from './DrinkingSession';
 import type {Timestamp, UserID} from './OnyxCommon';
+import type {SessionEntry} from './SessionEntries';
 
 /** A session op's id, which is also its idempotency key */
 type SessionOpId = string;
@@ -17,6 +18,12 @@ type SessionLateWindow = {
   /** 12 hours after the session was closed */
   end: Timestamp;
 };
+
+/** What is known of a drink the session no longer took */
+type LateDrink = Pick<
+  SessionEntry,
+  'ts' | 'key' | 'count' | 'source' | 'volume_ml' | 'abv'
+>;
 
 /**
  * A session op the server refused. The change is already rolled back on this
@@ -44,11 +51,18 @@ type SessionOpRejection = {
   /** The times the session still takes, with `outside_window` */
   window?: SessionLateWindow;
 
-  /**
-   * What the op carried. It is all that is left of a drink the session didn't
-   * take, which can still be offered as a session of its own (RFC §6).
-   */
+  /** What the op carried */
   payload?: Record<string, unknown>;
+
+  /**
+   * The user's own drinks in an add refused with `outside_window`, by entry id,
+   * as this device had them then. This is the only copy left, so the record
+   * stays until the user has decided about them (RFC §6).
+   */
+  late_drinks?: Record<string, LateDrink>;
+
+  /** Whether the user was told of the late drinks, which stay on record */
+  is_told?: boolean;
 
   /** When the refusal arrived (ms, on the server's clock) */
   at: Timestamp;
@@ -59,6 +73,7 @@ type SessionOpRejectionList = Record<SessionOpId, SessionOpRejection>;
 
 export default SessionOpRejection;
 export type {
+  LateDrink,
   SessionLateWindow,
   SessionOpErrorCode,
   SessionOpId,

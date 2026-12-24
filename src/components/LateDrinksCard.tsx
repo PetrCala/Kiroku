@@ -1,7 +1,6 @@
 import React, {useState} from 'react';
 import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
-import {useFirebase} from '@context/global/FirebaseContext';
 import useLocalize from '@hooks/useLocalize';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useTheme from '@hooks/useTheme';
@@ -35,15 +34,12 @@ function LateDrinksCard() {
   const styles = useThemeStyles();
   const theme = useTheme();
   const {translate} = useLocalize();
-  const {auth} = useFirebase();
   const isEnabled = useSharedSessionsEnabled();
   const [rejections] = useOnyx(ONYXKEYS.SESSION_OP_REJECTIONS);
   // The offer being let go, as it was when asked about: a drink that comes
   // while the question is up isn't part of the answer.
   const [discarding, setDiscarding] = useState<LateDrinkOffer | null>(null);
-  const offer = isEnabled
-    ? getLateDrinkOffer(rejections, auth.currentUser?.uid)
-    : undefined;
+  const offer = isEnabled ? getLateDrinkOffer(rejections) : undefined;
 
   if (!isEnabled) {
     return null;

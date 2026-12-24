@@ -18,6 +18,10 @@ import type CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 import SCREENS from '@src/SCREENS';
 
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual<Record<string, unknown>>('@react-navigation/native'),
+  useIsFocused: () => true,
+}));
 jest.mock('@hooks/useFeatureFlag', () => ({
   __esModule: true,
   default: jest.fn(() => false),

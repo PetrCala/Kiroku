@@ -11,6 +11,7 @@ import type {
   SharedSession,
   UserDrinkingSessionsList,
 } from '@src/types/onyx';
+import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type OnyxRequest from '@src/types/onyx/Request';
 import type SessionEntries from '@src/types/onyx/SessionEntries';
 import type {
@@ -20,7 +21,12 @@ import type {
 import type {SessionOpParams} from './API/parameters';
 import {WRITE_COMMANDS} from './API/types';
 import DateUtils from './DateUtils';
-import {getLateDrinkRefusals} from './LateDrinks';
+import {getFirebaseAuth} from './Firebase/FirebaseApp';
+import {
+  getAddedTargets,
+  getOwnLateDrinks,
+  isLateDrinkRefusal,
+} from './LateDrinks';
 import * as LiveSessionCache from './LiveSessionCache';
 import type {RequestError} from './Network/SequentialQueue';
 
@@ -42,8 +48,9 @@ import type {RequestError} from './Network/SequentialQueue';
 
 type PlainObject = Record<string, unknown>;
 
-/** What this device holds under the keys a session op writes. */
+/** What this device holds under the keys a session op writes, and for whom. */
 type HeldData = {
+  userID: UserID | undefined;
   sharedSessions: OnyxCollection<SharedSession> | undefined;
   liveSession: DrinkingSession | undefined;
   storedSessions: UserDrinkingSessionsList | undefined;
@@ -68,7 +75,7 @@ const ERROR_CODES: ReadonlySet<unknown> = new Set(
   Object.values(CONST.SHARED_SESSION.OP_ERROR_CODE),
 );
 
-const held: HeldData = {
+const held: Omit<HeldData, 'userID'> = {
   sharedSessions: undefined,
   liveSession: undefined,
   storedSessions: undefined,
@@ -386,12 +393,12 @@ function getRejectionUpdate(
   rejections: SessionOpRejectionList | undefined,
 ): OnyxUpdate {
   const value: Record<string, SessionOpRejection | null> = {};
-  // The only copy of a drink the user hasn't decided about never expires.
-  const lateDrinks = new Set(
-    getLateDrinkRefusals({...rejections, [opId]: rejection}).map(([id]) => id),
-  );
-  Object.entries(rejections ?? {}).forEach(([id, {at}]) => {
-    if (rejection.at - at > REJECTION_MAX_AGE_MS && !lateDrinks.has(id)) {
+  Object.entries(rejections ?? {}).forEach(([id, old]) => {
+    // The only copy of a drink the user hasn't decided about never expires.
+    if (
+      rejection.at - old.at > REJECTION_MAX_AGE_MS &&
+      !isLateDrinkRefusal(old)
+    ) {
       value[id] = null;
     }
   });
@@ -403,6 +410,18 @@ function getRejectionUpdate(
   };
 }
 
+/** The op's session as this device has it: the shared one, then the live one. */
+function getHeldEntries(
+  {sessionId}: SessionOpParams,
+  {sharedSessions, liveSession}: HeldData,
+): Array<SessionEntries | undefined> {
+  return [
+    sharedSessions?.[`${ONYXKEYS.COLLECTION.SHARED_SESSION}${sessionId}`]
+      ?.entries,
+    liveSession?.id === sessionId ? liveSession.entries : undefined,
+  ];
+}
+
 /**
  * Whether the drinks a refused op was to add have all been taken out again
  * here since. The user undid them while the op waited, so its refusal is
@@ -410,27 +429,25 @@ function getRejectionUpdate(
  * never had the drinks.
  */
 function isAlreadyUndone(op: SessionOpParams, data: HeldData): boolean {
-  const {ADD_ENTRY, ADD_ROUND} = CONST.SESSION_OP.TYPE;
-  let entryIds: unknown[] = [];
-  if (op.type === ADD_ENTRY) {
-    entryIds = [op.payload.entryId];
-  } else if (op.type === ADD_ROUND && isObject(op.payload.entries)) {
-    entryIds = Object.keys(op.payload.entries);
-  }
-  const shared =
-    data.sharedSessions?.[
-      `${ONYXKEYS.COLLECTION.SHARED_SESSION}${op.sessionId}`
-    ];
-  const live =
-    data.liveSession?.id === op.sessionId ? data.liveSession : undefined;
+  const entryIds = Object.keys(getAddedTargets(op));
   return (
     entryIds.length > 0 &&
-    entryIds.every(
-      entryId =>
-        typeof entryId === 'string' &&
-        (shared?.entries?.[entryId]?.deleted === true ||
-          live?.entries?.[entryId]?.deleted === true),
+    entryIds.every(entryId =>
+      getHeldEntries(op, data).some(entries => entries?.[entryId]?.deleted),
     )
+  );
+}
+
+/**
+ * Whether the server doesn't know an op's drink only because it had just
+ * refused it as too late. That refusal's record has all there is to say.
+ */
+function isAboutLateDrink(op: SessionOpParams, data: HeldData): boolean {
+  return Object.values(data.rejections ?? {}).some(
+    rejection =>
+      rejection.sessionId === op.sessionId &&
+      rejection.code === CONST.SHARED_SESSION.OP_ERROR_CODE.OUTSIDE_WINDOW &&
+      String(op.payload.entryId) in getAddedTargets(rejection),
   );
 }
 
@@ -447,7 +464,8 @@ function buildRollbackUpdates(
     return failureData;
   }
   const rejection = buildRejection(op, error, now);
-  const {NOT_TARGET, NO_ENTRY} = CONST.SHARED_SESSION.OP_ERROR_CODE;
+  const {NOT_TARGET, NO_ENTRY, OUTSIDE_WINDOW} =
+    CONST.SHARED_SESSION.OP_ERROR_CODE;
   // The server doesn't have the drink the user took out, usually because it
   // refused the drink itself just before. It is gone, as they wanted.
   const isDeletionMoot =
@@ -464,9 +482,21 @@ function buildRollbackUpdates(
     : failureData.flatMap(update =>
         getUndoUpdates(update, request, op, rejection ?? {}, data),
       );
-  return rejection && !isDeletionMoot && !isAlreadyUndone(op, data)
-    ? [...undo, getRejectionUpdate(op.opId, rejection, data.rejections)]
-    : undo;
+  if (
+    !rejection ||
+    isDeletionMoot ||
+    isAlreadyUndone(op, data) ||
+    (rejection.code === NO_ENTRY && isAboutLateDrink(op, data))
+  ) {
+    return undo;
+  }
+  if (rejection.code === OUTSIDE_WINDOW) {
+    const drinks = getOwnLateDrinks(op, data.userID, getHeldEntries(op, data));
+    if (Object.keys(drinks).length > 0) {
+      rejection.late_drinks = drinks;
+    }
+  }
+  return [...undo, getRejectionUpdate(op.opId, rejection, data.rejections)];
 }
 
 /**
@@ -479,6 +509,7 @@ function buildRollbackUpdates(
 function rollBackLiveCache(
   request: OnyxRequest,
   error: RequestError,
+  data: HeldData,
   now: number,
 ): void {
   const liveSession = LiveSessionCache.get();
@@ -486,7 +517,7 @@ function rollBackLiveCache(
     return;
   }
   const {id} = liveSession;
-  buildRollbackUpdates(request, error, {...held, liveSession}, now).forEach(
+  buildRollbackUpdates(request, error, {...data, liveSession}, now).forEach(
     ({key, onyxMethod, value}) => {
       if (
         key === ONYXKEYS.ONGOING_SESSION_DATA &&
@@ -513,8 +544,9 @@ function prepareRollback(
     return request.failureData ?? [];
   }
   const now = DateUtils.getServerTime();
-  rollBackLiveCache(request, error, now);
-  return buildRollbackUpdates(request, error, held, now);
+  const data = {...held, userID: getFirebaseAuth().currentUser?.uid};
+  rollBackLiveCache(request, error, data, now);
+  return buildRollbackUpdates(request, error, data, now);
 }
 
 export {buildRollbackUpdates, getRemainingUndo, prepareRollback};

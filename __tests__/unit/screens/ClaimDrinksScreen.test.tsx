@@ -78,6 +78,7 @@ jest.mock('@hooks/useCurrentUserDrinkingSessions', () => ({
 jest.mock('@userActions/SharedSessionOps', () => ({
   claimEntries: jest.fn(),
   dismissSessionOpRejection: jest.fn(),
+  markSessionOpRejectionTold: jest.fn(),
   hasRoomToClaim: jest.fn(() => true),
 }));
 jest.mock('@components/Icon', () => ({__esModule: true, default: () => null}));
