@@ -353,6 +353,31 @@ describe('the friend requests', () => {
     expect(accepted()).toEqual(['ann', 'bob']);
   });
 
+  it('waits when an error above is closed', async () => {
+    await openWithMe(<FriendRequestScreen />, {
+      friend_requests: {ann: 'received', bob: 'received'},
+    });
+    await tapFirst('Accept', 0);
+    // The error is a line under Ann's row, so Bob's moves down.
+    clock = 1000;
+    await answer(0, 'failureData');
+    const removeBob = () => fireEvent.press(screen.getAllByText('Remove')[1]);
+    clock = 1250;
+    removeBob();
+    expect(removed()).toEqual([]);
+
+    // And up again once it's closed.
+    clock = 3000;
+    await act(() => Onyx.merge(ONYXKEYS.FRIENDS_METADATA, {ann: null}));
+    await settle();
+    clock = 3250;
+    removeBob();
+    expect(removed()).toEqual([]);
+    clock = 3000 + LATER;
+    removeBob();
+    expect(removed()).toEqual(['bob']);
+  });
+
   it('does not take both answers for one person', async () => {
     await openWithMe(<FriendRequestScreen />, {
       friend_requests: {ann: 'received'},

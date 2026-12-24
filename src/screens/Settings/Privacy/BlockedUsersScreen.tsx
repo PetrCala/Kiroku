@@ -15,8 +15,8 @@ import useNetwork from '@hooks/useNetwork';
 import useSteadyPress from '@hooks/useSteadyPress';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
+import getDrawnRowOrder from '@libs/getDrawnRowOrder';
 import getPlatform from '@libs/getPlatform';
-import isHiddenByPendingDelete from '@libs/isHiddenByPendingDelete';
 import CONST from '@src/CONST';
 import {unblockUser} from '@userActions/Block';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -49,11 +49,10 @@ function BlockedUsersScreen() {
   const [friendsMetadata] = useOnyx(ONYXKEYS.FRIENDS_METADATA);
   const {isOffline} = useNetwork();
   const unblockIfSteady = useSteadyPress(
-    blockedUserIDs
-      .filter(
-        uid => !isHiddenByPendingDelete(friendsMetadata?.[uid], isOffline),
-      )
-      .join(),
+    getDrawnRowOrder(
+      blockedUserIDs.map(uid => ({key: uid, ...friendsMetadata?.[uid]})),
+      isOffline,
+    ),
   );
 
   // Match PrivacyScreen: route the Android hardware back press through the

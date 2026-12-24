@@ -13,7 +13,7 @@ import FriendOfflineFeedback from '@components/Social/FriendOfflineFeedback';
 import * as Profile from '@userActions/Profile';
 import GrayHeader from '@components/Header/GrayHeader';
 import {objKeys} from '@libs/DataHandling';
-import isHiddenByPendingDelete from '@libs/isHiddenByPendingDelete';
+import getDrawnRowOrder from '@libs/getDrawnRowOrder';
 import CONST from '@src/CONST';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useNetwork from '@hooks/useNetwork';
@@ -291,13 +291,12 @@ function FriendRequestScreen() {
   // Both sections, because a row that leaves the first moves the second too. A
   // request without a profile isn't drawn.
   const answerIfSteady = useSteadyPress(
-    [...requestsReceived, ...requestsSent]
-      .filter(
-        id =>
-          !!displayData[id] &&
-          !isHiddenByPendingDelete(friendsMetadata?.[id], isOffline),
-      )
-      .join(),
+    getDrawnRowOrder(
+      [...requestsReceived, ...requestsSent]
+        .filter(id => !!displayData[id])
+        .map(id => ({key: id, ...friendsMetadata?.[id]})),
+      isOffline,
+    ),
   );
 
   const renderRequest = (requestId: UserID) => {
