@@ -115,7 +115,7 @@ Both come from the sessions the app already holds (`useCurrentUserDrinkingSessio
 3. with `FIRST_RUN_SETUP` on, their usual serving (`docs/onboarding.md` §4.3),
 4. the type's default.
 
-An entry that names no serving reads as the default. So a quick add from Home or the watch, which logs the default, also resets what the type starts from. Inside one session it always worked that way.
+An entry that names no serving reads as the default. So a quick add that logs the default also resets what the type starts from: the watch's, and Home's unless `FIRST_RUN_SETUP` is on. Inside one session it always worked that way.
 
 **Typed before**: for a drink type and a dimension, the distinct values among the user's own drinks of that type that aren't on its step list, newest first, at most three, without the value on screen. Tonight's drinks count too.
 
