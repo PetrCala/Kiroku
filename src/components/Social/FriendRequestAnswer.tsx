@@ -4,28 +4,34 @@ import Button from '@components/Button';
 import OfflineWithFeedback from '@components/OfflineWithFeedback';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
+import useNetwork from '@hooks/useNetwork';
+import useSteadyPress from '@hooks/useSteadyPress';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWaitingFriendRequests from '@hooks/useWaitingNotifications/useWaitingFriendRequests';
+import getDrawnRowOrder from '@libs/getDrawnRowOrder';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 
 type FriendRequestAnswerProps = {
   /** Who is asking */
   userID: UserID;
-
-  /** Gives the answer, unless the buttons have only just come */
-  onAnswer: (giveAnswer: () => void) => void;
 };
 
 /**
  * Accept and Decline on the profile of somebody who wants to be friends. It's
  * the request from the list behind the bell, with that row's actions and state.
+ * Nothing for anybody else. It has to be there before a request comes, to tell
+ * that the buttons have only just appeared.
  */
-function FriendRequestAnswer({userID, onAnswer}: FriendRequestAnswerProps) {
+function FriendRequestAnswer({userID}: FriendRequestAnswerProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
+  const {isOffline} = useNetwork();
   const request = useWaitingFriendRequests().find(
     ({actorID}) => actorID === userID,
+  );
+  const answerIfSteady = useSteadyPress(
+    getDrawnRowOrder(request ? [request] : [], isOffline),
   );
   if (!request) {
     return null;
@@ -50,7 +56,7 @@ function FriendRequestAnswer({userID, onAnswer}: FriendRequestAnswerProps) {
             text={translate('sharedSessionJoin.invite.decline')}
             accessibilityLabel={decline.accessibilityLabel}
             isDisabled={isAnswering}
-            onPress={() => onAnswer(decline.onPress)}
+            onPress={() => answerIfSteady(decline.onPress)}
             testID="profile-decline-friend-request"
           />
         </View>
@@ -60,7 +66,7 @@ function FriendRequestAnswer({userID, onAnswer}: FriendRequestAnswerProps) {
             text={accept.text}
             accessibilityLabel={accept.accessibilityLabel}
             isDisabled={isAnswering}
-            onPress={() => onAnswer(accept.onPress)}
+            onPress={() => answerIfSteady(accept.onPress)}
             testID="profile-accept-friend-request"
           />
         </View>

@@ -268,6 +268,9 @@ let noAnswer: {value: unknown} | undefined;
 /** The same for the read of the sessions alone. */
 let noSessionsAnswer: {value: unknown} | undefined;
 
+/** The friends they share, which the server names to anybody. */
+let commonFriends: Record<string, true> | null = null;
+
 /** Whether she has logged anything. */
 let hasSessions = true;
 
@@ -377,6 +380,7 @@ beforeEach(async () => {
   mockIsOffline = false;
   mockTranslated.length = 0;
   areFriends = false;
+  commonFriends = null;
   isSharing = true;
   noAnswer = undefined;
   noSessionsAnswer = undefined;
@@ -423,7 +427,7 @@ beforeEach(async () => {
     }
     if (command === READ_COMMANDS.OPEN_FRIEND_LIST) {
       await mergeUsers({
-        [ANN]: {friends: areFriends ? {[ME]: true, bob: true} : null},
+        [ANN]: {friends: areFriends ? {[ME]: true, bob: true} : commonFriends},
       });
     }
     return {jsonCode: 200};
@@ -529,6 +533,19 @@ describe('a request that waits for an answer', () => {
     expect(screen.getByText('2')).toBeTruthy();
   });
 
+  it('counts the friends you share, before and after accepting', async () => {
+    commonFriends = {bob: true};
+    await open({...asked, friends: {bob: true}});
+    expect(screen.getByText('Common friends:')).toBeTruthy();
+    expect(screen.getByText('1')).toBeTruthy();
+    expect(screen.getByText('See common friends')).toBeTruthy();
+
+    await becomeFriends();
+    expect(screen.getByText('Common friends:')).toBeTruthy();
+    expect(screen.getByText('See all friends')).toBeTruthy();
+    expect(screen.queryByText('Friends:')).toBeNull();
+  });
+
   it('says nothing about friends that were never read', async () => {
     mockIsOffline = true;
     await open(asked);
@@ -614,13 +631,26 @@ describe('a request that waits for an answer', () => {
     {label: ACCEPT, message: /Could not accept the friend request/},
     {label: DECLINE, message: /Could not remove the friend request/},
   ])('can be answered again after "$label" fails', async ({label, message}) => {
-    await open(asked);
-    press(label);
-    await settle();
-    await answerWrite('failureData');
-    expect(screen.getByText(message)).toBeTruthy();
-    press(label);
-    expect(mockedWrite).toHaveBeenCalledTimes(2);
+    const clock = jest.spyOn(performance, 'now').mockReturnValue(1000);
+    try {
+      await open(asked);
+      press(label);
+      await settle();
+      await answerWrite('failureData');
+      expect(screen.getByText(message)).toBeTruthy();
+      expect(screen.getByLabelText(ACCEPT)).toBeTruthy();
+      expect(screen.getByLabelText(DECLINE)).toBeTruthy();
+
+      // Like in the lists, not at once: the buttons may only just be back.
+      clock.mockReturnValue(1300);
+      press(label);
+      expect(mockedWrite).toHaveBeenCalledTimes(1);
+      clock.mockReturnValue(1400);
+      press(label);
+      expect(mockedWrite).toHaveBeenCalledTimes(2);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it('can be answered offline', async () => {

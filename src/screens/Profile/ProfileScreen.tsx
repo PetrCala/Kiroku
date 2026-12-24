@@ -48,7 +48,6 @@ import ScrollView from '@components/ScrollView';
 import Text from '@components/Text';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useNetwork from '@hooks/useNetwork';
-import useSteadyPress from '@hooks/useSteadyPress';
 import useToday from '@hooks/useToday';
 import CONST from '@src/CONST';
 
@@ -192,7 +191,6 @@ function ProfileScreen({route}: ProfileScreenProps) {
     !!user &&
     userDataList?.[user.uid]?.friend_requests?.[userID] ===
       CONST.FRIEND_REQUEST_STATUS.RECEIVED;
-  const answerIfSteady = useSteadyPress(isRequestWaiting ? userID : '');
   // The common-friends count compares the viewed user's friends against the
   // viewer's OWN. On your own profile they're the same list; otherwise read the
   // viewer's own friends back from Onyx (hydrated below via `openFriendList`).
@@ -267,27 +265,19 @@ function ProfileScreen({route}: ProfileScreenProps) {
     </View>
   );
 
-  // A list with nobody on it and one that was never read look the same here. So
-  // for anybody but the signed-in user there's no count until it's above zero.
-  const hasFriendCount = isSelf || friendCount > 0;
-
   const friendCountLabel = useMemo((): string => {
-    return hasFriendCount
-      ? translate('profileScreen.commonFriendsLabel', {
-          hasCommonFriends: user?.uid !== userID && commonFriendCount > 0,
-        })
-      : '';
-  }, [translate, user?.uid, userID, commonFriendCount, hasFriendCount]);
+    return `${translate('profileScreen.commonFriendsLabel', {
+      hasCommonFriends: user?.uid !== userID && commonFriendCount > 0,
+    })}`;
+  }, [translate, user?.uid, userID, commonFriendCount]);
 
   const friendCountText = useMemo((): string => {
-    return hasFriendCount
-      ? `${
-          user?.uid !== userID && commonFriendCount > 0
-            ? commonFriendCount
-            : friendCount
-        }`
-      : '';
-  }, [user?.uid, userID, commonFriendCount, friendCount, hasFriendCount]);
+    return `${
+      user?.uid !== userID && commonFriendCount > 0
+        ? commonFriendCount
+        : friendCount
+    }`;
+  }, [user?.uid, userID, commonFriendCount, friendCount]);
 
   const onSeeAllFriendsButtonPress = () => {
     const screenRoute =
@@ -432,9 +422,7 @@ function ProfileScreen({route}: ProfileScreenProps) {
         <View style={styles.ph2}>
           {/* What moves up under the finger once it's answered is the private
               notice, and that can't be pressed. */}
-          {!!isRequestWaiting && (
-            <FriendRequestAnswer userID={userID} onAnswer={answerIfSteady} />
-          )}
+          {!isSelf && <FriendRequestAnswer userID={userID} />}
           {!!(isReadingPreferences || isReadingSessions) && (
             <>
               <MonthlyOverviewCardSkeleton />

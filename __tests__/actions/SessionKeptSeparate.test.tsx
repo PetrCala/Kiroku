@@ -672,6 +672,111 @@ describe('the session kept separate, while it is open in the edit screen', () =>
   });
 });
 
+describe('a change the server refuses, with the session kept separate live again', () => {
+  /** The server's no to this op or command, and its yes to the rest. */
+  function refuse(refused: string): void {
+    const accept = mockXhr.getMockImplementation();
+    mockXhr.mockImplementation((command: string, data: SentOp) =>
+      [command, data.type].includes(refused)
+        ? Promise.reject(new HttpsError({message: 'No', status: '422'}))
+        : (accept?.(command, data) as Promise<unknown>),
+    );
+  }
+
+  it.each([
+    [
+      'end',
+      OP.CLOSE,
+      () =>
+        DS.saveDrinkingSessionData(
+          ME,
+          {...slice, ongoing: false, end_time: START + 9000},
+          SHARED,
+          ONYXKEYS.ONGOING_SESSION_DATA,
+          true,
+        ),
+    ],
+    [
+      'delete',
+      OP.DELETE_COPY,
+      () => {
+        SessionDelete.holdSessionDelete(SHARED, slice);
+        SessionDelete.sendHeldSessionDelete();
+      },
+    ],
+  ])(
+    'has the shared one running again after its %s, and both with their drinks',
+    async (_name, op, goOut) => {
+      await seed({shared: sharedSession(ME)});
+      refuse(op);
+      await goOut();
+      await goOnline();
+      DS.addSessionEntry(OWN, {
+        drinkKey: 'cocktail',
+        drinksToUnits: DRINKS_TO_UNITS,
+      });
+      await goOnline();
+
+      const stored = await readStored();
+      expect(stored[SHARED]).toMatchObject({
+        ongoing: true,
+        entries: slice.entries,
+      });
+      // Its drinks go on to the one that is live, and to no other.
+      expect((await readLive())?.id).toBe(OWN);
+      expect(drinkKeys(await readLive())).toEqual(['beer', 'cocktail']);
+      expect(drinkKeys(stored[OWN])).toEqual(['beer', 'cocktail']);
+    },
+  );
+
+  it('has the name it had before', async () => {
+    const named = {...own, name: 'Before'};
+    await seed({stored: {[OWN]: named, [SHARED]: slice}});
+    refuse(OP.RENAME);
+    await setOffline(true);
+    DS.updateSessionName(OWN, named, 'After');
+    await receive(ENDED);
+    // Not yet: what the server will say to the name isn't known.
+    expect((await readLive())?.id).toBe(SHARED);
+
+    await goOnline();
+    expect(await readLive()).toEqual(named);
+    expect((await readStored())[OWN]).toEqual(named);
+  });
+
+  it.each([
+    [
+      'end',
+      OP.END,
+      () =>
+        DS.saveDrinkingSessionData(
+          ME,
+          {...own, ongoing: false},
+          OWN,
+          ONYXKEYS.EDIT_SESSION_DATA,
+          false,
+        ),
+    ],
+    [
+      'delete',
+      WRITE_COMMANDS.DELETE_SESSION,
+      () => DS.sendSessionDelete(ME, OWN),
+    ],
+  ])(
+    'is as it was after its own %s, and live only when the shared one is over',
+    async (_name, refused, change) => {
+      refuse(refused);
+      await change();
+      await goOnline();
+      expect((await readLive())?.id).toBe(SHARED);
+      expect((await readStored())[OWN]).toEqual(own);
+
+      await receive(ENDED);
+      expect(await readLive()).toEqual(own);
+    },
+  );
+});
+
 describe('the start button', () => {
   const pressLive = async () => {
     const [live] = mockShown.items.filter(
