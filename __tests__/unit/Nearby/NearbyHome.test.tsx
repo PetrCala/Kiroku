@@ -93,6 +93,9 @@ jest.mock('@components/PushNotifications/ForegroundBanner', () =>
 const mockDismiss = jest.mocked(Nearby.dismissNearbyMatch);
 const mockNavigate = jest.mocked(Navigation.navigate);
 
+/** What `useSteadyPress` counts from. */
+let clock = 0;
+let clockSpy: jest.SpyInstance;
 let nextAt = 1000;
 /** A match nobody has seen yet. */
 const waiting = (
@@ -111,6 +114,8 @@ const waiting = (
 
 beforeEach(() => {
   jest.clearAllMocks();
+  clock = 0;
+  clockSpy = jest.spyOn(performance, 'now').mockImplementation(() => clock);
   mockWaiting = [];
   mockIsOffline = false;
   mockAccess = 'precise';
@@ -121,6 +126,8 @@ beforeEach(() => {
     setLocationProblem(undefined);
   });
 });
+
+afterEach(() => clockSpy.mockRestore());
 
 describe('the card', () => {
   it('is not there without a match', () => {
@@ -224,6 +231,8 @@ describe('the card', () => {
     screen.rerender(<NearbyCard />);
     expect(screen.getByText('nearbyFriends.match.titleGeneric')).toBeTruthy();
     expect(screen.getByText('nearbyFriends.match.ended')).toBeTruthy();
+    // The rows have just moved.
+    clock = 400;
     fireEvent.press(screen.getByTestId('nearby-match-decline-kuba'));
     expect(mockDismiss).toHaveBeenCalledWith('kuba');
   });
@@ -239,6 +248,24 @@ describe('the card', () => {
     fireEvent.press(screen.getByTestId('nearby-card-toggle'));
     expect(screen.getByTestId('nearby-match-eva')).toBeTruthy();
     expect(screen.getByTestId('nearby-match-kuba')).toBeTruthy();
+  });
+
+  it('answers one friend when a double tap moves the next under the finger', () => {
+    mockWaiting = [waiting('kuba', 'Kuba'), waiting('eva', 'Eva')];
+    render(<NearbyCard />);
+    fireEvent.press(screen.getByTestId('nearby-card-toggle'));
+    clock = 1000;
+    fireEvent.press(screen.getByTestId('nearby-match-decline-kuba'));
+    mockWaiting = [mockWaiting[1]];
+    screen.rerender(<NearbyCard />);
+    clock = 1200;
+    fireEvent.press(screen.getByTestId('nearby-match-decline-eva'));
+    fireEvent.press(screen.getByTestId('nearby-match-accept-eva'));
+    expect(mockDismiss.mock.calls).toEqual([['kuba']]);
+    expect(mockNavigate).not.toHaveBeenCalled();
+    clock = 1400;
+    fireEvent.press(screen.getByTestId('nearby-match-decline-eva'));
+    expect(mockDismiss).toHaveBeenLastCalledWith('eva');
   });
 
   it('says so when "Not now" did not get through', async () => {
