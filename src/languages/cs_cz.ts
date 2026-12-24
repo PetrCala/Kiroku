@@ -1548,6 +1548,7 @@ export default {
       thatWeek: 'v tom týdnu',
       theseSixMonths: 'v těchto 6 měsících',
       fromMonthToMonth: ({from, to}: StatsRangeParams) => `od ${from} do ${to}`,
+      since: ({date}: StatsDateParams) => `od ${date}`,
       weekBefore: 'týden předtím',
       weekYearBefore: 've stejném týdnu o rok dříve',
       sixMonthsBefore: 'v předchozích 6 měsících',

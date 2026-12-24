@@ -1484,6 +1484,7 @@ export default {
       theseSixMonths: 'in these 6 months',
       fromMonthToMonth: ({from, to}: StatsRangeParams) =>
         `from ${from} to ${to}`,
+      since: ({date}: StatsDateParams) => `since ${date}`,
       weekBefore: 'the week before',
       weekYearBefore: 'in the same week a year earlier',
       sixMonthsBefore: 'in the 6 months before',

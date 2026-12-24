@@ -72,7 +72,7 @@ Sources are in §7.
 
 **4. Your days.** A thin bar split by colour, and under it one row per colour with its meaning and count: Alcohol-free 14, Up to 5 units 5, 5 to 10 units 3, Over 10 units 1, Blackout 0 (left out when there is none). Two facts close it: the biggest day (opens its sessions) and the longest alcohol-free run. The footnote says that days with nothing logged count as alcohol-free.
 
-**5. Days of the week.** Seven bars: the average units of a Monday, a Tuesday and so on, dry ones included. A sentence names the days that hold most: "Friday and Saturday make up 61% of your units.", or says that no day of the week stands out. Not shown for Week.
+**5. Days of the week.** Seven bars: the average units of a Monday, a Tuesday and so on, dry ones included. A sentence names the days with the tallest bars and the share of all units logged on them: "Friday and Saturday make up 61% of your units.", or says that no day of the week stands out. It ranks by the averages, as the bars do: in a month with four Tuesdays and three Saturdays, the totals can point to other days. Not shown for Week.
 
 **6. What you drink.** One row per drink type, largest first: icon, name, a bar, drinks and units. A sentence names the largest one's share. Tapping a row opens that drink on its own: the same bars over the same period, and its sessions.
 
@@ -85,8 +85,8 @@ Switching to another kind of period stays at the same place in time: from June, 
 ### 2.3 Little or no history
 
 - Nothing logged ever: one line on what will be here and a button that starts a session.
-- A card appears when it can say something true: cards 2 and 4 from the first session, 3 when a comparison exists, 5 from two weeks and three days with drinks, 7 from five live sessions. While the whole history is too short for card 5 or 7, a last line on the current period names it and says what it needs. When only the chosen period is too short, the card is left out without a word.
-- A period with no sessions: "Nothing logged in November." and the days card.
+- A card appears when it can say something true: cards 2 and 4 from the first session, 3 when a comparison exists, 5 from two weeks and three days with drinks, 6 from the first drink, 7 from five live sessions. While the whole history is too short for card 5 or 7, a last line on the current period names it and says what it needs. When only the chosen period is too short, the card is left out without a word.
+- A period with no sessions: "Nothing logged in November." and the days card. For All, which can only be empty when older sessions couldn't be loaded: "Nothing logged since September 2026."
 - The comparison is offered when the history covers at least half of the days it compares with. When it covers only part, the sentence says since when: "You started logging on 14 February 2025."
 
 ### 2.4 While it loads, and offline

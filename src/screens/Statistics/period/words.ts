@@ -38,7 +38,7 @@ type WordsOptions = {
 
 /**
  * One weekday is named by itself from this part of the units, unless the second
- * one is nearly as large...
+ * one's average is nearly as large...
  */
 const ONE_WEEKDAY_SHARE = 0.4;
 const NEARLY_AS_LARGE = 2 / 3;
@@ -226,7 +226,7 @@ function createStatisticsWords({
   };
 
   /** The period on screen inside a sentence: "in November", "this week". */
-  const whenPeriod = ({kind, window, isCurrent}: Period) => {
+  const whenPeriod = ({kind, window, isCurrent, firstDay}: Period) => {
     switch (kind) {
       case 'week':
         return translate(
@@ -240,8 +240,12 @@ function createStatisticsWords({
           : fromMonthToMonth(window);
       case 'year':
         return inYear(window.start);
-      case 'month':
       case 'all':
+        // From the same month as the name on the time control.
+        return translate('periodStatistics.when.since', {
+          date: formatDay(firstDay ?? window.start, 'MMMM yyyy', dateLocale),
+        });
+      case 'month':
       default:
         return inMonth(window.start);
     }
@@ -502,10 +506,16 @@ function createStatisticsWords({
   const weekdayName = (weekday: Weekday) =>
     Str.UCFirst(formatDay(SUNDAY + weekday, 'cccc', dateLocale));
 
-  /** Which weekdays hold most of the units, and how much of them. */
+  /**
+   * Which weekdays have the tallest bars, and how much of all units they hold.
+   * The bars are averages, and in a period where one weekday came more often
+   * than another, the largest totals can belong to other days.
+   */
   const weekdaySentence = (weekdays: readonly WeekdayTotal[]) => {
     const total = weekdays.reduce((sum, item) => sum + item.units, 0);
-    const [first, second] = [...weekdays].sort((a, b) => b.units - a.units);
+    const [first, second] = [...weekdays].sort(
+      (a, b) => b.average - a.average || b.units - a.units,
+    );
     const describe = (named: WeekdayTotal[]) => ({
       names: named.map(({weekday}) => weekdayName(weekday)),
       weekdays: named.map(({weekday}) => weekday),
@@ -514,7 +524,7 @@ function createStatisticsWords({
     if (
       total > 0 &&
       first.units / total >= ONE_WEEKDAY_SHARE &&
-      second.units < first.units * NEARLY_AS_LARGE
+      second.average < first.average * NEARLY_AS_LARGE
     ) {
       return translate('periodStatistics.weekdays.one', describe([first]));
     }
@@ -522,7 +532,7 @@ function createStatisticsWords({
       total > 0 &&
       (first.units + second.units) / total >= TWO_WEEKDAYS_SHARE
     ) {
-      // In the order of the week and not of the units.
+      // In the order of the week and not of their size.
       const named = weekdays.filter(item => item === first || item === second);
       return translate('periodStatistics.weekdays.two', describe(named));
     }

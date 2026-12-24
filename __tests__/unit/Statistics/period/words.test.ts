@@ -375,6 +375,15 @@ describe('the period with nothing in it', () => {
       'V tom týdnu nemáte nic zaznamenáno.',
     );
   });
+
+  it('names the whole history from its first month on, not by that month', () => {
+    expect(nameEmpty(0, undefined, 'all')).toBe(
+      'Nothing logged since January 2020.',
+    );
+    expect(nameEmpty(0, CONST.LOCALES.CS_CZ, 'all')).toBe(
+      'Od ledna 2020 nemáte nic zaznamenáno.',
+    );
+  });
 });
 
 describe('the alcohol-free days', () => {
@@ -617,6 +626,40 @@ describe('patterns', () => {
     );
     expect(words.weekdaySentence(even.unitsByWeekday)).toBe(
       'No day of the week stands out.',
+    );
+  });
+
+  it('goes by the averages the bars show, however often a weekday came', () => {
+    const words = getWords();
+    // 1 to 23 December has four Tuesdays and Wednesdays, and three Saturdays.
+    const summarizeDecember = (beersByWeekday: Record<number, number[]>) =>
+      summarizeWindow(
+        getLedger(
+          Object.fromEntries(
+            Object.entries(beersByWeekday).flatMap(([beers, days]) =>
+              days.map(day => [
+                `2026-12-${String(day).padStart(2, '0')}`,
+                Number(beers),
+              ]),
+            ),
+          ),
+        ),
+        {start: toDayNumber('2026-12-01'), end: TODAY},
+        {limits: LIMITS, weekStart: MONDAY, today: TODAY},
+      ).unitsByWeekday;
+
+    // Saturday has the tallest bar (5) and the fewest units (15 of 47).
+    const two = summarizeDecember({
+      4: [1, 8, 15, 22, 2, 9, 16, 23],
+      5: [5, 12, 19],
+    });
+    expect(words.weekdaySentence(two)).toBe(
+      'Tuesday and Saturday make up 66% of your units.',
+    );
+    // By units, Tuesday (15) comes too close to Saturday (18) to leave it out.
+    const one = summarizeDecember({3: [1, 8, 15], 6: [5, 12, 19, 22]});
+    expect(words.weekdaySentence(one)).toBe(
+      'Saturday makes up 55% of your units.',
     );
   });
 
