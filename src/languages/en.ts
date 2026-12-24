@@ -1210,6 +1210,7 @@ export default {
     offlineUnavailableTitle: "Couldn't load this profile",
     offlineUnavailableMessage:
       "We couldn't load this profile while offline. Reconnect to view it.",
+    sessionsUnavailableTitle: "Couldn't load the sessions",
     privateTitle: 'Private profile',
     privateMessage: 'This person keeps their drinking sessions private.',
   },

@@ -1,4 +1,9 @@
 import * as Preferences from '@libs/actions/Preferences';
+import getFriendReadStatus from '@libs/getFriendReadStatus';
+import type {
+  FriendReadStatus,
+  SettledFriendRead,
+} from '@libs/getFriendReadStatus';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {Preferences as PreferencesType} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
@@ -6,13 +11,6 @@ import {useEffect, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import useIsFriend from '@hooks/useIsFriend';
 import useNetwork from '@hooks/useNetwork';
-
-/**
- * How the latest read went, for the person as they are now: somebody who has
- * just become a friend is `reading` again. `failed` is a read without an answer:
- * it was refused, broke off, or was discarded offline.
- */
-type FriendPreferencesReadStatus = 'reading' | 'answered' | 'failed';
 
 type UseFriendPreferencesReturn = {
   /** The friend's rendering preferences, or `undefined` until loaded / when the
@@ -23,7 +21,9 @@ type UseFriendPreferencesReturn = {
   isLoading: boolean;
   /** Tells preferences the server keeps back (`answered`, and there are none)
    *  from those that aren't here yet or couldn't be read. */
-  readStatus: FriendPreferencesReadStatus;
+  readStatus: FriendReadStatus;
+  /** Reads them again. */
+  retry: () => void;
 };
 
 /**
@@ -47,12 +47,10 @@ function useFriendPreferences(userID: UserID): UseFriendPreferencesReturn {
   // Track the last read that has settled; `isLoading` and `readStatus` are
   // DERIVED from it rather than set synchronously in the effect (which cascades
   // renders). It is only set in the async callback below.
-  const [settledRead, setSettledRead] = useState<{
-    userID: UserID;
-    isFriend: boolean;
-    isAnswered: boolean;
-  } | null>(null);
-  const [reconnects, setReconnects] = useState(0);
+  const [settledRead, setSettledRead] = useState<SettledFriendRead | null>(
+    null,
+  );
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!userID) {
@@ -61,7 +59,7 @@ function useFriendPreferences(userID: UserID): UseFriendPreferencesReturn {
     let isActive = true;
     const settle = (isAnswered: boolean) => {
       if (isActive) {
-        setSettledRead({userID, isFriend, isAnswered});
+        setSettledRead({userID, isFriend, attempt, isAnswered});
       }
     };
     // A read that fails resolves too, only without the server's answer.
@@ -72,22 +70,23 @@ function useFriendPreferences(userID: UserID): UseFriendPreferencesReturn {
     return () => {
       isActive = false;
     };
-  }, [userID, isFriend, reconnects]);
+  }, [userID, isFriend, attempt]);
 
   // Re-issue the read when connectivity resumes. `openFriendPreferences` goes
   // through `makeRequestWithSideEffects`, which DISCARDS a read while offline
   // instead of queueing it (unlike `API.write`), so without this the profile
   // calendar's units/colors stay missing after going back online.
-  useNetwork({onReconnect: () => setReconnects(count => count + 1)});
+  const retry = () => setAttempt(count => count + 1);
+  useNetwork({onReconnect: retry});
 
   const isLoading = !!userID && settledRead?.userID !== userID;
+  const readStatus = getFriendReadStatus(settledRead, {
+    userID,
+    isFriend,
+    attempt,
+  });
 
-  let readStatus: FriendPreferencesReadStatus = 'reading';
-  if (settledRead?.userID === userID && settledRead.isFriend === isFriend) {
-    readStatus = settledRead.isAnswered ? 'answered' : 'failed';
-  }
-
-  return {preferences, isLoading, readStatus};
+  return {preferences, isLoading, readStatus, retry};
 }
 
 export default useFriendPreferences;

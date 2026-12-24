@@ -25,6 +25,8 @@ const DECLINE = 'Decline the friend request';
 const ACCEPT = 'Accept the friend request';
 const PRIVATE = 'Private profile';
 const NOT_LOADED = "Couldn't load this profile";
+const NO_SESSIONS = "Couldn't load the sessions";
+const TRY_AGAIN = 'Try again';
 const HIDDEN_NOTE = "This friend can't see your drinking sessions.";
 
 type MockProps = {
@@ -39,6 +41,19 @@ type MockProps = {
 type MockElements = {Pressable: React.ElementType; Text: React.ElementType};
 
 let mockIsOffline = false;
+
+const PREFERENCES = {
+  first_day_of_week: 'Monday',
+  units_to_colors: {yellow: 5, orange: 10},
+  drinks_to_units: {beer: 1},
+};
+
+const LOGGED_AT = Date.now();
+const SESSION = {
+  id: 's1',
+  start_time: LOGGED_AT,
+  drinks: {[LOGGED_AT]: {beer: 3}},
+};
 
 /** What the screen does when the connection is back. */
 const mockOnReconnect = new Set<() => void>();
@@ -185,16 +200,19 @@ jest.mock('@components/Social/ProfileOverview', () => ({
   __esModule: true,
   default: () => null,
 }));
-jest.mock('@components/Items/MonthlyOverviewCard', () => {
-  const {Text} = jest.requireActual<MockElements>('react-native');
-  return {
-    __esModule: true,
-    default: ({stats}: {stats: {isLoading: boolean}}) => (
-      <Text testID="month">{stats.isLoading ? 'counting' : 'counted'}</Text>
-    ),
-    MonthlyOverviewCardSkeleton: () => null,
-  };
-});
+// The month card is the real one, without what a profile doesn't show of it.
+jest.mock('@components/Charts/PeriodBarList', () => ({
+  __esModule: true,
+  PeriodBarList: () => null,
+}));
+jest.mock('@components/Pressable', () => ({
+  __esModule: true,
+  PressableWithFeedback: () => null,
+}));
+jest.mock('@components/Skeleton', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@components/SessionsCalendar', () => {
   const {Text} = jest.requireActual<MockElements>('react-native');
   return {
@@ -247,6 +265,12 @@ let areFriends = false;
 /** What a read gets when the server gives no answer, if it gives none. */
 let noAnswer: {value: unknown} | undefined;
 
+/** The same for the read of the sessions alone. */
+let noSessionsAnswer: {value: unknown} | undefined;
+
+/** Whether she has logged anything. */
+let hasSessions = true;
+
 /** Whether she shares her drinking with her friends. */
 let isSharing = true;
 
@@ -277,11 +301,14 @@ async function answerWrite(outcome: 'successData' | 'failureData') {
   await settle();
 }
 
-async function open(me: Record<string, unknown>) {
+async function open(
+  me: Record<string, unknown>,
+  ann?: Record<string, unknown>,
+) {
   await Onyx.multiSet({
     [ONYXKEYS.USER_DATA_LIST]: {
       [ME]: {profile: {display_name: 'Me', photo_url: ''}, ...me},
-      [ANN]: {profile: {display_name: 'Ann', photo_url: ''}},
+      [ANN]: {profile: {display_name: 'Ann', photo_url: ''}, ...ann},
     },
   });
   const props = {
@@ -315,6 +342,32 @@ function expectNoAnswer() {
   expect(screen.queryByLabelText(DECLINE)).toBeNull();
 }
 
+/** The number the month card has under a label. */
+function month(label: 'Units' | 'Sessions' | 'Alcohol-free') {
+  const texts = screen
+    .getAllByText(/./)
+    .map(({props}) => [props.children as unknown].flat().join(''));
+  return texts[texts.indexOf(label) + 1];
+}
+
+/** Neither a number nor a day that would read as one without a drink. */
+function expectNothingSaid() {
+  ['Units', 'Sessions', 'Alcohol-free', 'No change', '0'].forEach(text =>
+    expect(screen.queryByText(text)).toBeNull(),
+  );
+  expect(screen.queryByTestId('calendar')).toBeNull();
+}
+
+function expectMonth() {
+  expect([month('Units'), month('Sessions')]).toEqual(['3', '1']);
+  expect(screen.getByTestId('calendar').props.children).toBe('s1');
+  expect(screen.queryByTestId('skeleton')).toBeNull();
+  expect(screen.queryByText(NO_SESSIONS)).toBeNull();
+}
+
+const reconnect = () =>
+  act(() => mockOnReconnect.forEach(onReconnect => onReconnect()));
+
 beforeAll(() => {
   Onyx.init({keys: ONYXKEYS});
 });
@@ -326,6 +379,8 @@ beforeEach(async () => {
   areFriends = false;
   isSharing = true;
   noAnswer = undefined;
+  noSessionsAnswer = undefined;
+  hasSessions = true;
   preferencesAreReady = Promise.resolve();
   sessionsAreReady = Promise.resolve();
   await Onyx.clear();
@@ -352,13 +407,18 @@ beforeEach(async () => {
         return noAnswer.value;
       }
       await mergeUsers({
-        [ANN]: {preferences: canSee ? {first_day_of_week: 'Monday'} : null},
+        [ANN]: {preferences: canSee ? PREFERENCES : null},
       });
     }
     if (command === READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS) {
       await sessionsAreReady;
+      if (noSessionsAnswer) {
+        return noSessionsAnswer.value;
+      }
+      // With nothing logged it still sends a list, an empty one.
+      const sessions = hasSessions ? {s1: SESSION} : {};
       await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
-        [ANN]: canSee ? {s1: {id: 's1', start_time: Date.now()}} : null,
+        [ANN]: canSee ? sessions : null,
       });
     }
     if (command === READ_COMMANDS.OPEN_FRIEND_LIST) {
@@ -440,13 +500,15 @@ describe('a request that waits for an answer', () => {
       noAnswer = {value};
       await becomeFriends();
       expect(screen.getByText(NOT_LOADED)).toBeTruthy();
+      expect(screen.queryByText(/offline/)).toBeNull();
       expect(screen.queryByTestId('skeleton')).toBeNull();
 
       noAnswer = undefined;
-      act(() => mockOnReconnect.forEach(onReconnect => onReconnect()));
+      fireEvent.press(screen.getByText(TRY_AGAIN));
+      expect(screen.getByTestId('skeleton')).toBeTruthy();
       await settle();
       expect(screen.queryByText(NOT_LOADED)).toBeNull();
-      expect(screen.getByTestId('calendar').props.children).toBe('s1');
+      expectMonth();
       expect(mockTranslated).not.toContain('profileScreen.privateTitle');
     },
   );
@@ -486,23 +548,51 @@ describe('a request that waits for an answer', () => {
     expect(menu()).toContain('Show my data to this friend');
   });
 
-  it("counts nothing until the new friend's sessions are here", async () => {
+  it("says nothing until the new friend's sessions are here", async () => {
     await open(asked);
-    press(ACCEPT);
-    await settle();
     let giveSessions = () => {};
     sessionsAreReady = new Promise(resolve => {
       giveSessions = resolve;
     });
-    areFriends = true;
-    await answerWrite('successData');
-    expect(screen.getByTestId('month').props.children).toBe('counting');
+    await becomeFriends();
+    expectNothingSaid();
+    expect(screen.getByTestId('skeleton')).toBeTruthy();
 
     giveSessions();
     await settle();
-    expect(screen.getByTestId('month').props.children).toBe('counted');
-    expect(screen.getByTestId('calendar').props.children).toBe('s1');
+    expectMonth();
+    expect(mockTranslated).not.toContain('homeScreen.stats.noChange');
+    expect(mockTranslated).not.toContain('profileScreen.privateTitle');
   });
+
+  it.each([
+    {
+      name: 'pressed',
+      readAgain: () => fireEvent.press(screen.getByText(TRY_AGAIN)),
+    },
+    {name: 'online again', readAgain: reconnect},
+  ])(
+    "reads a new friend's sessions again after a failure, once $name",
+    async ({readAgain}) => {
+      await open(asked);
+      noSessionsAnswer = {value: undefined};
+      await becomeFriends();
+      expect(screen.getByText(NO_SESSIONS)).toBeTruthy();
+      expect(screen.queryByTestId('skeleton')).toBeNull();
+      expectNothingSaid();
+
+      readAgain();
+      expect(screen.getByTestId('skeleton')).toBeTruthy();
+      expect(screen.queryByText(NO_SESSIONS)).toBeNull();
+      await settle();
+      expect(screen.getByText(NO_SESSIONS)).toBeTruthy();
+
+      noSessionsAnswer = undefined;
+      readAgain();
+      await settle();
+      expectMonth();
+    },
+  );
 
   it('leaves the profile without the buttons once declined', async () => {
     await open(asked);
@@ -569,6 +659,67 @@ describe('a request that waits for an answer', () => {
     await act(() => mergeUsers({[ME]: {friend_requests: {[ANN]: null}}}));
     await settle();
     expectNoAnswer();
+  });
+});
+
+describe("a friend's month", () => {
+  const friends = {friends: {[ANN]: true}};
+
+  beforeEach(() => {
+    areFriends = true;
+  });
+
+  it('shows what they logged', async () => {
+    await open(friends);
+    expectMonth();
+  });
+
+  it('shows zeros for a friend who has logged nothing', async () => {
+    hasSessions = false;
+    await open(friends);
+    expect([month('Units'), month('Sessions')]).toEqual(['0', '0']);
+    expect(screen.getByTestId('calendar')).toBeTruthy();
+  });
+
+  it("isn't made up when the sessions can't be read", async () => {
+    noSessionsAnswer = {value: undefined};
+    await open(friends);
+    expect(screen.getByText(NO_SESSIONS)).toBeTruthy();
+    expectNothingSaid();
+    expect(menu()).toContain('Unfriend');
+  });
+
+  it("isn't made up offline, where there's nothing to press", async () => {
+    mockIsOffline = true;
+    await open(friends, {preferences: PREFERENCES});
+    expect(screen.getByText(NO_SESSIONS)).toBeTruthy();
+    expect(screen.queryByText(TRY_AGAIN)).toBeNull();
+    expectNothingSaid();
+  });
+
+  it('stays up while it is read again', async () => {
+    await open(friends);
+    noSessionsAnswer = {value: undefined};
+    reconnect();
+    expectMonth();
+    await settle();
+    expectMonth();
+  });
+
+  it('is private when the server keeps the sessions back', async () => {
+    isSharing = false;
+    noAnswer = {value: undefined};
+    await open(friends, {preferences: PREFERENCES});
+    expect(screen.getByText(PRIVATE)).toBeTruthy();
+    expectNothingSaid();
+  });
+
+  it('says the profile is missing because of the connection only offline', async () => {
+    mockIsOffline = true;
+    await open(friends);
+    expect(screen.getByText(NOT_LOADED)).toBeTruthy();
+    expect(screen.getByText(/while offline/)).toBeTruthy();
+    expect(screen.queryByText(TRY_AGAIN)).toBeNull();
   });
 });
 

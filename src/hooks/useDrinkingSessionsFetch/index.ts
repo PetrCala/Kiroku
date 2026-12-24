@@ -2,6 +2,7 @@ import * as DrinkingSession from '@libs/actions/DrinkingSession';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSessionList} from '@src/types/onyx';
+import type Response from '@src/types/onyx/Response';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import {startOfMonth, subMonths} from 'date-fns';
 import {useEffect, useRef, useState} from 'react';
@@ -11,9 +12,14 @@ import useIsFriend from '@hooks/useIsFriend';
 import useNetwork from '@hooks/useNetwork';
 import {useFirebase} from '@context/global/FirebaseContext';
 import * as SessionWindow from '@libs/SessionWindow';
+import getFriendReadStatus from '@libs/getFriendReadStatus';
+import type {
+  FriendReadStatus,
+  SettledFriendRead,
+} from '@libs/getFriendReadStatus';
 
 /** Own-window reads in flight, shared by every screen asking for the same one. */
-const pendingOwnReads = new Map<string, Promise<unknown>>();
+const pendingOwnReads = new Map<string, Promise<void | Response>>();
 
 /**
  * Read a user's sessions from `from` on. Never rejects.
@@ -28,7 +34,7 @@ function readSessionsWindow(
   from: number,
   isSelf: boolean,
   loadedFrom: number | undefined,
-): Promise<unknown> {
+): Promise<void | Response> {
   const key = `${userID}:${from}:${loadedFrom}`;
   const pending = isSelf ? pendingOwnReads.get(key) : undefined;
   if (pending) {
@@ -62,9 +68,16 @@ type UseDrinkingSessionsFetchReturn = {
    *  loading state on widens. */
   isLoading: boolean;
   /** True while a wider-window re-fetch is in flight (user scrolled the
-   *  calendar past the loaded edge), or the first read since the person became a
-   *  friend. Cleared when the read resolves. */
+   *  calendar past the loaded edge). Cleared when the read resolves. */
   isFetchingOlderMonths: boolean;
+  /** For somebody else's sessions, how the latest read went. The server sends a
+   *  friend's sessions even when there are none, as an empty list. So without
+   *  `data` they aren't here yet (`reading`), couldn't be read (`failed`), or
+   *  are kept back (`answered`), and it's never known that there are none.
+   *  `undefined` for the signed-in user, whose sessions come with app open. */
+  readStatus: FriendReadStatus | undefined;
+  /** Reads somebody else's sessions again. */
+  retry: () => void;
 };
 
 /**
@@ -123,7 +136,10 @@ function useDrinkingSessionsFetch(
     monthsLoadedMeta.status === 'loaded' && loadedFromMeta.status === 'loaded';
   const prevSessionsMonthsBackRef = useRef<number | null>(null);
   const isFriend = useIsFriend(userID);
-  const wasFriendRef = useRef(isFriend);
+  const [settledRead, setSettledRead] = useState<SettledFriendRead | null>(
+    null,
+  );
+  const [attempt, setAttempt] = useState(0);
 
   // Latest-wins request token. Bumped before each fetch; on resolve we ignore
   // the result unless its token still matches `currentTokenRef.current`, so a
@@ -149,8 +165,6 @@ function useDrinkingSessionsFetch(
     const prev = prevSessionsMonthsBackRef.current;
     const isWiden = prev !== null && sessionsMonthsBack > prev;
     prevSessionsMonthsBackRef.current = sessionsMonthsBack;
-    const isNewFriend = isFriend && !wasFriendRef.current;
-    wasFriendRef.current = isFriend;
     // Snap to the start of the earliest visible month so every month inside the
     // fetched window is loaded in full — without this, a sliding window that
     // stops mid-month would leave the early days unfetched and misrender them as
@@ -159,9 +173,14 @@ function useDrinkingSessionsFetch(
       subMonths(new Date(), sessionsMonthsBack),
     ).getTime();
 
-    const finalize = () => {
+    const finalize = (response?: void | Response) => {
       if (token !== currentTokenRef.current) {
         return;
+      }
+      if (!isSelf) {
+        // A read that fails resolves too, only without the server's answer.
+        const isAnswered = response?.jsonCode === 200;
+        setSettledRead({userID, isFriend, attempt, isAnswered});
       }
       if (!hasResolvedInitialRef.current) {
         hasResolvedInitialRef.current = true;
@@ -177,37 +196,55 @@ function useDrinkingSessionsFetch(
     }
 
     // For self this is always a read of older months, even on the first mount.
-    if (isSelf || isWiden || isNewFriend) {
+    if (isSelf || isWiden) {
       setIsFetchingOlderMonths(true);
     }
-    readSessionsWindow(userID, from, isSelf, loadedFrom).finally(finalize);
-  }, [userID, isSelf, isFriend, sessionsMonthsBack, loadedFrom, isDepthReady]);
+    readSessionsWindow(userID, from, isSelf, loadedFrom).then(finalize);
+  }, [
+    userID,
+    isSelf,
+    isFriend,
+    attempt,
+    sessionsMonthsBack,
+    loadedFrom,
+    isDepthReady,
+  ]);
 
   // Re-issue the windowed read when connectivity resumes.
   // The window reads go through `makeRequestWithSideEffects`,
   // which DISCARDS a read while offline instead of queueing it (unlike
   // `API.write`), and the effect above only re-runs when `userID` /
   // `sessionsMonthsBack` change — so an offline mount leaves the calendar empty
-  // even after going back online. Re-fetch the SAME window (no token/loading
-  // bookkeeping needed: the carry-no-optimistic-data read just refreshes
-  // `cachedDrinkingSessions[userID]` in place when it lands).
+  // even after going back online. Re-fetch the SAME window. Somebody else's goes
+  // through the effect, for `readStatus`. An own one needs no bookkeeping: the
+  // read carries no optimistic data and just refreshes
+  // `cachedDrinkingSessions[userID]` in place when it lands.
+  const retry = () => setAttempt(count => count + 1);
   useNetwork({
     onReconnect: () => {
       if (!userID || !isDepthReady) {
+        return;
+      }
+      if (!isSelf) {
+        retry();
         return;
       }
       const from = startOfMonth(
         subMonths(new Date(), sessionsMonthsBack),
       ).getTime();
       // Own months that did arrive are kept by the reconnect itself.
-      if (isSelf && !SessionWindow.needsOwnSessionsRead(from, loadedFrom)) {
+      if (!SessionWindow.needsOwnSessionsRead(from, loadedFrom)) {
         return;
       }
       readSessionsWindow(userID, from, isSelf, loadedFrom);
     },
   });
 
-  return {data, isLoading, isFetchingOlderMonths};
+  const readStatus = isSelf
+    ? undefined
+    : getFriendReadStatus(settledRead, {userID, isFriend, attempt});
+
+  return {data, isLoading, isFetchingOlderMonths, readStatus, retry};
 }
 
 export default useDrinkingSessionsFetch;

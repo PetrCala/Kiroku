@@ -69,6 +69,7 @@ function ProfileScreen({route}: ProfileScreenProps) {
     preferences,
     isLoading: isPrefsLoading,
     readStatus: prefsReadStatus,
+    retry: retryPreferences,
   } = useFriendPreferences(userID);
   // Own sessions come off the app/open snapshot in Onyx, which is windowed
   // (see `SessionWindow`); the same month-window fetch that serves a friend's
@@ -78,6 +79,8 @@ function ProfileScreen({route}: ProfileScreenProps) {
     data: friendSessionData,
     isLoading: isFriendSessionsLoading,
     isFetchingOlderMonths,
+    readStatus: sessionsReadStatus,
+    retry: retrySessions,
   } = useDrinkingSessionsFetch(userID);
   const drinkingSessionData = isSelf ? currentUserSessions : friendSessionData;
   const isSessionsLoading = isSelf
@@ -161,12 +164,7 @@ function ProfileScreen({route}: ProfileScreenProps) {
     drinkingSessionData,
     preferences,
     timezone: userData?.timezone?.selected,
-    // A new friend's sessions may land after their preferences. Until then
-    // there's nothing to count, and a zero would be wrong.
-    isLoading:
-      isSessionsLoading ||
-      isPrefsLoading ||
-      (isFetchingOlderMonths && !drinkingSessionData),
+    isLoading: isSessionsLoading || isPrefsLoading,
   });
   const [manageFriendModalVisible, setManageFriendModalVisible] =
     useState(false);
@@ -217,13 +215,40 @@ function ProfileScreen({route}: ProfileScreenProps) {
     !!profileData &&
     !!userData &&
     !preferences;
+  // A friend's sessions can come after their preferences, or not at all. Until
+  // they're here nothing is said about them: zeros and an empty calendar would
+  // read as a month without a drink.
+  const hasNoSessions =
+    !isSelf &&
+    !isViewingBlockedUser &&
+    !!profileData &&
+    !!preferences &&
+    !drinkingSessionData;
   // A friend is only private when the server says so. Somebody whose request has
   // just been accepted is read again as a friend: until that lands their
   // sessions are loading, and if it fails the profile couldn't be loaded.
   const isPrivateProfile =
-    hasNoPreferences && (!isFriend || prefsReadStatus === 'answered');
-  const isReadingAsFriend =
+    (hasNoPreferences && (!isFriend || prefsReadStatus === 'answered')) ||
+    (hasNoSessions && sessionsReadStatus === 'answered');
+  const isReadingPreferences =
     hasNoPreferences && isFriend && prefsReadStatus === 'reading';
+  const havePreferencesFailed =
+    hasNoPreferences && isFriend && prefsReadStatus === 'failed';
+  const isReadingSessions = hasNoSessions && sessionsReadStatus === 'reading';
+  const haveSessionsFailed = hasNoSessions && sessionsReadStatus === 'failed';
+  // Offline there's nothing to press: it's read again on reconnecting.
+  const tryAgainButton = isOffline ? null : (
+    <View style={styles.mt4}>
+      <Button
+        text={translate('inviteCode.tryAgain')}
+        onPress={() => {
+          retryPreferences();
+          retrySessions();
+        }}
+        testID="profile-try-again"
+      />
+    </View>
+  );
 
   // A list with nobody on it and one that was never read look the same here. So
   // for anybody but the signed-in user there's no count until it's above zero.
@@ -307,7 +332,7 @@ function ProfileScreen({route}: ProfileScreenProps) {
   // instead of a surfaced error.
   if (
     !isPrivateProfile &&
-    !isReadingAsFriend &&
+    !isReadingPreferences &&
     (!profileData || !preferences || !userData || isViewingBlockedUser)
   ) {
     return (
@@ -325,15 +350,18 @@ function ProfileScreen({route}: ProfileScreenProps) {
           <Text style={[styles.textHeadlineH1, styles.textAlignCenter]}>
             {translate('profileScreen.offlineUnavailableTitle')}
           </Text>
-          <Text
-            style={[
-              styles.textNormal,
-              styles.textSupporting,
-              styles.textAlignCenter,
-              styles.mt2,
-            ]}>
-            {translate('profileScreen.offlineUnavailableMessage')}
-          </Text>
+          {!!isOffline && (
+            <Text
+              style={[
+                styles.textNormal,
+                styles.textSupporting,
+                styles.textAlignCenter,
+                styles.mt2,
+              ]}>
+              {translate('profileScreen.offlineUnavailableMessage')}
+            </Text>
+          )}
+          {!!havePreferencesFailed && tryAgainButton}
           {/* A report sent together with a block can be refused after it. */}
           {isViewingBlockedUser ? (
             <View style={styles.alignSelfStretch}>
@@ -390,13 +418,21 @@ function ProfileScreen({route}: ProfileScreenProps) {
           {!!isRequestWaiting && (
             <FriendRequestAnswer userID={userID} onAnswer={answerIfSteady} />
           )}
-          {!!isReadingAsFriend && (
+          {!!(isReadingPreferences || isReadingSessions) && (
             <>
               <MonthlyOverviewCardSkeleton />
               <SessionsCalendarCompactSkeleton />
             </>
           )}
-          {!!preferences && (
+          {!!haveSessionsFailed && (
+            <View style={[styles.alignItemsCenter, styles.ph5, styles.mt5]}>
+              <Text style={[styles.textHeadlineH1, styles.textAlignCenter]}>
+                {translate('profileScreen.sessionsUnavailableTitle')}
+              </Text>
+              {tryAgainButton}
+            </View>
+          )}
+          {!!preferences && !hasNoSessions && (
             <>
               {didScreenTransitionEnd ? (
                 <MonthlyOverviewCard
