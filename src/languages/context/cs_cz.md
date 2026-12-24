@@ -59,91 +59,91 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 
 ## Glossary (canonical terms)
 
-| English                        | Czech (canonical)                                                                   | Do NOT use                 |
-| ------------------------------ | ----------------------------------------------------------------------------------- | -------------------------- |
-| session                        | **relace**                                                                          | sezení                     |
-| drinking session               | **alkoholová relace**                                                               | relace pití                |
-| live (session)                 | **živá** (relace)                                                                   |                            |
-| edit / past (session)          | **zpětná** (relace)                                                                 |                            |
-| end (a live session)           | **ukončit** (relaci)                                                                | dokončit, zastavit, uložit |
-| unit / units                   | **jednotka / jednotky / jednotek**                                                  |                            |
-| drink / drinks (beverage)      | **drink / drinky** (gen sg drinku, gen pl drinků)                                   | nápoj / nápoje             |
-| beer                           | **pivo**                                                                            |                            |
-| small beer                     | **malé pivo**                                                                       |                            |
-| wine                           | **víno**                                                                            |                            |
-| weak shot                      | **malý panák**                                                                      |                            |
-| strong shot                    | **velký panák**                                                                     |                            |
-| cocktail                       | **koktejl**                                                                         |                            |
-| other (drink type)             | **ostatní**                                                                         |                            |
-| statistics / stats             | **statistiky**                                                                      |                            |
-| calendar                       | **kalendář**                                                                        |                            |
-| profile                        | **profil**                                                                          |                            |
-| profile picture / photo        | **profilový obrázek** (acc. "vybrat profilový obrázek")                             | profilová fotografie       |
-| session photo                  | **fotografie** (acc. sg "fotografii", gen pl "fotografií")                          | fotka, snímek              |
-| take photo (action)            | **vyfotit**                                                                         | pořídit snímek             |
-| photo library                  | **galerie** ("vybrat z galerie")                                                    | knihovna                   |
-| upload (a photo)               | **nahrát / nahrávat**                                                               | uploadovat                 |
-| friend / friends               | **přítel / přátelé**                                                                |                            |
-| friend request                 | **žádost o přátelství** (short: "žádost")                                           |                            |
-| notification / notifications   | **oznámení** (neuter, same in sg and pl)                                            | notifikace, upozornění     |
-| push notifications             | **push oznámení**                                                                   | push notifikace            |
-| supporter (role)               | **podporovatel**                                                                    |                            |
-| badge / badges                 | **odznaky**                                                                         |                            |
-| last session (friend row)      | **poslední relace**                                                                 | bez pití, střízlivý        |
-| alcohol-free day(s)            | **dny bez alkoholu**                                                                |                            |
-| quiet day(s)                   | **klidné dny**                                                                      |                            |
-| blackout                       | **Blackout** (loanword)                                                             | výpadek paměti             |
-| streak (alcohol-free)          | **série** (dnů bez alkoholu)                                                        |                            |
-| session intensity: light       | **mírná** (relace)                                                                  | lehká                      |
-| session intensity: moderate    | **střední** (relace)                                                                |                            |
-| session intensity: heavy       | **náročná** (relace)                                                                | silná, těžká               |
-| private (status / profile)     | **Soukromé / Soukromý** (agree w/ noun gender)                                      | Skryté                     |
-| report (verb)                  | **nahlásit**                                                                        |                            |
-| report (noun)                  | **hlášení**                                                                         |                            |
-| inappropriate                  | **nevhodné / nevhodný / nevhodná**                                                  |                            |
-| harassment                     | **obtěžování**                                                                      |                            |
-| bullying                       | **šikana**                                                                          |                            |
-| moderation team                | **moderátorský tým**                                                                |                            |
-| tip jar                        | **dýško koutek** (pun on disko; only koutek declines)                               | kasička, sklenice na dýška |
-| tip (money, noun)              | **příspěvek**                                                                       | dýško, spropitné           |
-| log (a session or a drink)     | **zaznamenat** ("zaznamenaných relací")                                             | zapsat, uložit do deníku   |
-| alcohol adventures (tagline)   | **alkoholová dobrodružství** ("Mějte přehled o svých alkoholových dobrodružstvích") | alkoholové zážitky         |
-| share your drinks with friends | **sdílet s přáteli** ("Zapisujte své drinky a sdílejte je s přáteli")               |                            |
-| invite link (friend)           | **odkaz pro přidání do přátel** (short: "odkaz")                                    | pozvánkový odkaz           |
-| join (a shared session)        | **připojit se** (k relaci)                                                          | přidat se, vstoupit        |
-| host (of a shared session)     | **hostinský**, an adjective pun on hostitel ("Hostinský: Petr", "s hostinským")     | hostitel, pořadatel, admin |
-| leave (a shared session)       | **opustit** (relaci)                                                                | odejít z, ukončit          |
-| remove (a person)              | **odebrat** (z relace)                                                              | vyloučit, vyhodit          |
-| invite (to a session)          | **pozvánka do relace** ("Petr vás zve do relace")                                   | pozvání, výzva             |
-| QR code                        | **QR kód**                                                                          |                            |
-| reset (an invite link)         | **vytvořit nový odkaz**                                                             | resetovat, obnovit         |
-| crew (a group of friends)      | **parta** (sg only, see below; the forms are in `GROUP_NOUN` in `cs_cz.ts`)         | party (pl), skupina, tým   |
-| leave (a crew)                 | **opustit** (partu)                                                                 | odejít z, vystoupit        |
-| owner (of a crew)              | **vlastník**                                                                        | majitel, zakladatel        |
-| admin (of a crew)              | **správce**                                                                         | admin, administrátor       |
+| English                          | Czech (canonical)                                                                   | Do NOT use                 |
+| -------------------------------- | ----------------------------------------------------------------------------------- | -------------------------- |
+| session                          | **relace**                                                                          | sezení                     |
+| drinking session                 | **alkoholová relace**                                                               | relace pití                |
+| live (session)                   | **živá** (relace)                                                                   |                            |
+| edit / past (session)            | **zpětná** (relace)                                                                 |                            |
+| end (a live session)             | **ukončit** (relaci)                                                                | dokončit, zastavit, uložit |
+| unit / units                     | **jednotka / jednotky / jednotek**                                                  |                            |
+| drink / drinks (beverage)        | **drink / drinky** (gen sg drinku, gen pl drinků)                                   | nápoj / nápoje             |
+| beer                             | **pivo**                                                                            |                            |
+| small beer                       | **malé pivo**                                                                       |                            |
+| wine                             | **víno**                                                                            |                            |
+| weak shot                        | **malý panák**                                                                      |                            |
+| strong shot                      | **velký panák**                                                                     |                            |
+| cocktail                         | **koktejl**                                                                         |                            |
+| other (drink type)               | **ostatní**                                                                         |                            |
+| statistics / stats               | **statistiky**                                                                      |                            |
+| calendar                         | **kalendář**                                                                        |                            |
+| profile                          | **profil**                                                                          |                            |
+| profile picture / photo          | **profilový obrázek** (acc. "vybrat profilový obrázek")                             | profilová fotografie       |
+| session photo                    | **fotografie** (acc. sg "fotografii", gen pl "fotografií")                          | fotka, snímek              |
+| take photo (action)              | **vyfotit**                                                                         | pořídit snímek             |
+| photo library                    | **galerie** ("vybrat z galerie")                                                    | knihovna                   |
+| upload (a photo)                 | **nahrát / nahrávat**                                                               | uploadovat                 |
+| friend / friends                 | **přítel / přátelé**                                                                |                            |
+| friend request                   | **žádost o přátelství** (short: "žádost")                                           |                            |
+| notification / notifications     | **oznámení** (neuter, same in sg and pl)                                            | notifikace, upozornění     |
+| push notifications               | **push oznámení**                                                                   | push notifikace            |
+| supporter (role)                 | **podporovatel**                                                                    |                            |
+| badge / badges                   | **odznaky**                                                                         |                            |
+| last session (friend row)        | **poslední relace**                                                                 | bez pití, střízlivý        |
+| alcohol-free day(s)              | **dny bez alkoholu**                                                                |                            |
+| quiet day(s)                     | **klidné dny**                                                                      |                            |
+| blackout                         | **Blackout** (loanword)                                                             | výpadek paměti             |
+| streak (alcohol-free)            | **série** (dnů bez alkoholu)                                                        |                            |
+| session intensity: light         | **mírná** (relace)                                                                  | lehká                      |
+| session intensity: moderate      | **střední** (relace)                                                                |                            |
+| session intensity: heavy         | **náročná** (relace)                                                                | silná, těžká               |
+| private (status / profile)       | **Soukromé / Soukromý** (agree w/ noun gender)                                      | Skryté                     |
+| report (verb)                    | **nahlásit**                                                                        |                            |
+| report (noun)                    | **hlášení**                                                                         |                            |
+| inappropriate                    | **nevhodné / nevhodný / nevhodná**                                                  |                            |
+| harassment                       | **obtěžování**                                                                      |                            |
+| bullying                         | **šikana**                                                                          |                            |
+| moderation team                  | **moderátorský tým**                                                                |                            |
+| tip jar                          | **dýško koutek** (pun on disko; only koutek declines)                               | kasička, sklenice na dýška |
+| tip (money, noun)                | **příspěvek**                                                                       | dýško, spropitné           |
+| log (a session or a drink)       | **zaznamenat** ("zaznamenaných relací")                                             | zapsat, uložit do deníku   |
+| alcohol adventures (tagline)     | **alkoholová dobrodružství** ("Mějte přehled o svých alkoholových dobrodružstvích") | alkoholové zážitky         |
+| share your drinks with friends   | **sdílet s přáteli** ("Zapisujte své drinky a sdílejte je s přáteli")               |                            |
+| invite link (friend)             | **odkaz pro přidání do přátel** (short: "odkaz")                                    | pozvánkový odkaz           |
+| join (a shared session)          | **připojit se** (k relaci)                                                          | přidat se, vstoupit        |
+| host (of a shared session)       | **hostinský**, an adjective pun on hostitel ("Hostinský: Petr", "s hostinským")     | hostitel, pořadatel, admin |
+| leave (a shared session)         | **opustit** (relaci)                                                                | odejít z, ukončit          |
+| remove (a person)                | **odebrat** (z relace)                                                              | vyloučit, vyhodit          |
+| invite (to a session)            | **pozvánka do relace** ("Petr vás zve do relace")                                   | pozvání, výzva             |
+| QR code                          | **QR kód**                                                                          |                            |
+| reset (an invite link)           | **vytvořit nový odkaz**                                                             | resetovat, obnovit         |
+| crew (a group of friends)        | **parta** (sg only, see below; the forms are in `GROUP_NOUN` in `cs_cz.ts`)         | party (pl), skupina, tým   |
+| leave (a crew)                   | **opustit** (partu)                                                                 | odejít z, vystoupit        |
+| owner (of a crew)                | **vlastník**                                                                        | majitel, zakladatel        |
+| admin (of a crew)                | **správce**                                                                         | admin, administrátor       |
 | bring the crew in (to a session) | **přizvat** (partu)                                                                 | přivést                    |
-| compare (my month)             | **srovnávat / srovnat** ("Srovnat můj měsíc")                                       | porovnat, soutěžit         |
-| take back (an invite)          | **zrušit** (pozvánku)                                                               | vzít zpět, stáhnout        |
-| timeline (of a session)        | **časová osa**                                                                      | historie, průběh           |
-| entry (one logged drink)       | **drink** (the row itself: "Odebrat drink")                                         | záznam, položka            |
-| serving (volume + ABV)         | **porce**                                                                           | dávka, množství            |
-| typed before (a serving)       | **dříve zadané**                                                                    |                            |
-| custom (serving)               | **vlastní** ("Vlastní porce")                                                       | jiná, ostatní              |
-| undo (a just-added drink)      | **vrátit**                                                                          | zrušit, vzít zpět          |
-| same as your last (drink)      | **totéž co minule** (no gender to agree with the drink's)                           | stejný jako poslední       |
-| your usual (drink)             | **jako obvykle**                                                                    | váš obvyklý                |
-| remove (a logged drink)        | **odebrat** ("Odebrat drink", "Odebráno: pivo")                                     | smazat, odstranit          |
-| source: watch                  | **hodinky**                                                                         |                            |
-| source: Live Activity          | **uzamčená obrazovka**                                                              | živá aktivita              |
-| source: web                    | **Web** (identical to English; see do-not-translate)                                |                            |
-| morning (part of day)          | **ráno**                                                                            |                            |
-| lunchtime (part of day)        | **poledne**                                                                         | oběd                       |
-| afternoon (part of day)        | **odpoledne**                                                                       |                            |
-| evening (part of day)          | **večer**                                                                           |                            |
-| night (part of day)            | **noc**                                                                             |                            |
-| iOS Settings app               | **Nastavení** (Apple's own name)                                                    |                            |
-| iOS: Face ID & Passcode        | **Face ID a kód** (Apple's own name)                                                | Face ID a heslo            |
-| iOS: Live Activities (setting) | **Živé aktivity** (Apple's own name, only when pointing at the Settings entry)      |                            |
+| compare (my month)               | **srovnávat / srovnat** ("Srovnat můj měsíc")                                       | porovnat, soutěžit         |
+| take back (an invite)            | **zrušit** (pozvánku)                                                               | vzít zpět, stáhnout        |
+| timeline (of a session)          | **časová osa**                                                                      | historie, průběh           |
+| entry (one logged drink)         | **drink** (the row itself: "Odebrat drink")                                         | záznam, položka            |
+| serving (volume + ABV)           | **porce**                                                                           | dávka, množství            |
+| typed before (a serving)         | **dříve zadané**                                                                    |                            |
+| custom (serving)                 | **vlastní** ("Vlastní porce")                                                       | jiná, ostatní              |
+| undo (a just-added drink)        | **vrátit**                                                                          | zrušit, vzít zpět          |
+| same as your last (drink)        | **totéž co minule** (no gender to agree with the drink's)                           | stejný jako poslední       |
+| your usual (drink)               | **jako obvykle**                                                                    | váš obvyklý                |
+| remove (a logged drink)          | **odebrat** ("Odebrat drink", "Odebráno: pivo")                                     | smazat, odstranit          |
+| source: watch                    | **hodinky**                                                                         |                            |
+| source: Live Activity            | **uzamčená obrazovka**                                                              | živá aktivita              |
+| source: web                      | **Web** (identical to English; see do-not-translate)                                |                            |
+| morning (part of day)            | **ráno**                                                                            |                            |
+| lunchtime (part of day)          | **poledne**                                                                         | oběd                       |
+| afternoon (part of day)          | **odpoledne**                                                                       |                            |
+| evening (part of day)            | **večer**                                                                           |                            |
+| night (part of day)              | **noc**                                                                             |                            |
+| iOS Settings app                 | **Nastavení** (Apple's own name)                                                    |                            |
+| iOS: Face ID & Passcode          | **Face ID a kód** (Apple's own name)                                                | Face ID a heslo            |
+| iOS: Live Activities (setting)   | **Živé aktivity** (Apple's own name, only when pointing at the Settings entry)      |                            |
 
 The parts of the day exist for the default session name
 (`drinkingSession.defaultName`), which pairs them with a weekday adjective:
