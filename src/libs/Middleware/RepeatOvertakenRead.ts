@@ -43,7 +43,8 @@ function isSessionHeld(request: OnyxRequest): boolean {
  * claimed drinks as unclaimed again, until the next read. A write that is still
  * waiting needs none of this: it goes back on top of any read's answer
  * (`Request.rebaseData`). Nor does a device that has yet to get the session,
- * which has nothing to undo.
+ * which has nothing to undo. And one that no longer has it, because the user
+ * left or was removed while the read was out, must not get it back.
  *
  * The new read waits for the queue like the first one did (`API.read`), so it
  * comes after everything the user has done by then. One that fails changes
@@ -60,12 +61,17 @@ const RepeatOvertakenRead: Middleware = (
   const reads = (readsMade.get(request) ?? 0) + 1;
   readsMade.set(request, reads);
   const updatesAtSend = SessionHistory.getAppliedUpdateCount();
+  const wasHeld = isSessionHeld(request);
 
   return response.then(answer => {
+    const isHeld = isSessionHeld(request);
+    if (wasHeld && !isHeld) {
+      return undefined;
+    }
     if (
       reads >= MAX_READS ||
       SessionHistory.getAppliedUpdateCount() === updatesAtSend ||
-      !isSessionHeld(request)
+      !isHeld
     ) {
       return answer;
     }

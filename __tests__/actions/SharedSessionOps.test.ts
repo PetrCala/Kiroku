@@ -1936,10 +1936,21 @@ describe('claims that a slow read of the session overlaps', () => {
   it('do not matter to a device that has yet to get the session', async () => {
     await Onyx.set(SHARED_KEY, null);
     await Onyx.merge(SHARED_KEY, {name: 'Pushed'});
+    openSharedSession(SESSION_ID);
+    await waitFor(() => answerRead.length === 2);
+    SessionHistory.noteAppliedUpdate();
+    answerRead[1](serverDoc);
+    await settle();
+    expect(await toClaim()).toBe(4);
+    expect(answerRead).toHaveLength(2);
+  });
+
+  it('do not bring back a session the user is out of by then', async () => {
+    await Onyx.set(SHARED_KEY, null);
     SessionHistory.noteAppliedUpdate();
     answerRead[0](serverDoc);
     await settle();
-    expect(await toClaim()).toBe(4);
+    expect(await readShared()).toBeUndefined();
     expect(answerRead).toHaveLength(1);
   });
 
