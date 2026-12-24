@@ -1,4 +1,4 @@
-import React, {useEffect} from 'react';
+import React, {useEffect, useRef} from 'react';
 import {View} from 'react-native';
 import Animated, {
   Easing,
@@ -49,23 +49,17 @@ const FRAME_HEIGHT =
 const TYPED_BEFORE_HEIGHT =
   variables.servingPadChipHeight + variables.servingPadGap;
 
-/**
- * What of the pad fits under the top of the tab it is in. That is as far as it
- * may reach: the session's tabs are above it, and Android gives no touches to
- * a part that is outside. "Typed before" is the first to go, and then the keys
- * get lower, as far as a finger can take.
- *
- * @param tabHeight The height of the tab; `undefined` until it is measured
- */
-function getServingPadLayout(tabHeight: number | undefined): {
+type ServingPadLayout = {
   hasRoomForTypedBefore: boolean;
   keyHeight: number;
-} {
-  if (tabHeight === undefined) {
-    return {hasRoomForTypedBefore: true, keyHeight: variables.touchTargetSize};
-  }
-  const keysRoom =
-    tabHeight - variables.servingPadBottom - FRAME_HEIGHT - KEY_GAPS_HEIGHT;
+};
+
+/**
+ * What of the pad fits into a height. "Typed before" is the first to go, and
+ * then the keys get lower, as far as a finger can take.
+ */
+function fitServingPad(room: number): ServingPadLayout {
+  const keysRoom = room - FRAME_HEIGHT - KEY_GAPS_HEIGHT;
   const fullKeysHeight = KEY_ROWS.length * variables.touchTargetSize;
   return {
     hasRoomForTypedBefore: keysRoom >= fullKeysHeight + TYPED_BEFORE_HEIGHT,
@@ -79,9 +73,26 @@ function getServingPadLayout(tabHeight: number | undefined): {
   };
 }
 
+/**
+ * What of the pad fits under the top of the tab it floats in. That is as far
+ * as it may reach: the session's tabs are above it, and Android gives no
+ * touches to a part that is outside.
+ *
+ * @param tabHeight The height of the tab; `undefined` until it is measured
+ */
+function getServingPadLayout(tabHeight: number | undefined): ServingPadLayout {
+  return tabHeight === undefined
+    ? {hasRoomForTypedBefore: true, keyHeight: variables.touchTargetSize}
+    : fitServingPad(tabHeight - variables.servingPadBottom);
+}
+
 type ServingPadProps = {
-  /** The height of the tab the pad is in, once it is known */
-  tabHeight: number | undefined;
+  /** The height of the tab the pad floats in, once it is known */
+  tabHeight?: number;
+
+  /** What of the pad to show where it has a place of its own under the
+   *  steppers and doesn't float: in a drink's sheet */
+  inFlowLayout?: ServingPadLayout;
 
   /** The drink type the value is for */
   drinkKey: DrinkKey;
@@ -169,14 +180,18 @@ function ServingPadKeyButton({
 /**
  * The number pad a stepper's value opens (docs/serving-input.md). It covers
  * the wheel and leaves the steppers and the add button in reach: every key
- * applies at once, so the drink can be logged straight from here.
+ * applies at once, so the drink can be logged straight from here. In a logged
+ * drink's sheet there is nothing to cover, and it takes its place between the
+ * steppers and the sheet's buttons.
  *
  * It is mounted only while it is open. That is what puts its back handler
  * ahead of the screen's own, which was there first: on Android back closes the
- * pad, and the next one leaves the screen.
+ * pad, and the next one leaves the screen. In a sheet back goes to the modal,
+ * and the sheet closes the pad itself.
  */
 function ServingPad({
   tabHeight,
+  inFlowLayout,
   drinkKey,
   dimension,
   isOutOfRange,
@@ -194,7 +209,8 @@ function ServingPad({
     onDone();
     return true;
   });
-  useServingPadKeyboard({onKey, onDone});
+  const padRef = useRef<View>(null);
+  useServingPadKeyboard({padRef, onKey, onDone});
 
   const risen = useSharedValue(0);
   useEffect(() => {
@@ -207,7 +223,8 @@ function ServingPad({
     transform: [{translateY: (1 - risen.get()) * RISE_DISTANCE}],
   }));
 
-  const {hasRoomForTypedBefore, keyHeight} = getServingPadLayout(tabHeight);
+  const {hasRoomForTypedBefore, keyHeight} =
+    inFlowLayout ?? getServingPadLayout(tabHeight);
   const shouldShowTypedBefore = hasRoomForTypedBefore && typedBefore.length > 0;
   const icon = DrinkData.find(drink => drink.key === drinkKey)?.icon;
   const isSize = dimension === 'ml';
@@ -230,7 +247,14 @@ function ServingPad({
         );
 
   return (
-    <Animated.View style={[styles.servingPad, riseStyle]} testID="serving-pad">
+    <Animated.View
+      ref={padRef}
+      style={[
+        styles.servingPad,
+        inFlowLayout ? styles.servingPadInFlow : styles.servingPadFloating,
+        riseStyle,
+      ]}
+      testID="serving-pad">
       <View style={styles.servingPadHeader}>
         {!!icon && (
           <Icon
@@ -316,5 +340,5 @@ ServingPadKeyButton.displayName = 'ServingPadKeyButton';
 ServingPad.displayName = 'ServingPad';
 
 export default ServingPad;
-export {getServingPadLayout};
-export type {ServingPadProps};
+export {fitServingPad, getServingPadLayout};
+export type {ServingPadLayout, ServingPadProps};

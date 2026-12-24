@@ -1660,23 +1660,33 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.success,
     },
 
-    // The number pad. It covers the wheel and stands on the steppers, which
-    // stay in use with it. Its parent is the whole tab and not the add panel:
-    // Android gives no touches to what is drawn outside of its parent, and the
-    // pad is taller than the wheel on most phones.
+    // The number pad, as a card.
     servingPad: {
-      position: 'absolute',
-      left: 8,
-      right: 8,
-      bottom: variables.servingPadBottom,
       gap: variables.servingPadGap,
       padding: variables.servingPadPadding,
       borderRadius: 20,
       borderWidth: variables.servingPadBorder,
       borderColor: theme.border,
       backgroundColor: theme.cardSoftBG,
-      boxShadow: shadows.servingPad,
       ...userSelect.userSelectNone,
+    },
+
+    // On the session screen it covers the wheel and stands on the steppers,
+    // which stay in use with it. Its parent is the whole tab and not the add
+    // panel: Android gives no touches to what is drawn outside of its parent,
+    // and the pad is taller than the wheel on most phones.
+    servingPadFloating: {
+      position: 'absolute',
+      left: 8,
+      right: 8,
+      bottom: variables.servingPadBottom,
+      boxShadow: shadows.servingPad,
+    },
+
+    // In a drink's sheet it has a place of its own under the steppers. Its
+    // shadow falls upward and would lie on them.
+    servingPadInFlow: {
+      marginTop: variables.servingPadInFlowGap,
     },
 
     servingPadHeader: {
@@ -1876,6 +1886,12 @@ const staticStyles = (theme: ThemeColors) =>
       paddingHorizontal: 4,
       borderRadius: 12,
       backgroundColor: theme.hoverComponentBG,
+    },
+
+    // "Custom" and "2000 ml" need nearly the whole width of a chip on the
+    // narrowest phones.
+    captureServingChip: {
+      paddingHorizontal: 1,
     },
 
     captureChipSelected: {

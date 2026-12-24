@@ -5,10 +5,10 @@ import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import Modal from '@components/Modal';
 import {PressableWithFeedback} from '@components/Pressable';
-import ScrollView from '@components/ScrollView';
 import Text from '@components/Text';
 import TimeOfDayInput from '@components/TimeOfDayInput';
 import useLocalize from '@hooks/useLocalize';
+import useSafeAreaInsets from '@hooks/useSafeAreaInsets';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -18,20 +18,25 @@ import DateUtils from '@libs/DateUtils';
 import DrinkData from '@libs/DrinkData';
 import {
   getMinutesBeforeLogged,
-  getServingChoices,
   getServingLabelParams,
   getTimeBeforeLogged,
 } from '@libs/SessionCapture';
-import {getEntryServing, isSameServing} from '@libs/SessionEntries';
-import type {SessionEntryWithId} from '@libs/SessionEntries';
+import {getEntryServing} from '@libs/SessionEntries';
+import type {DrinkServing, SessionEntryWithId} from '@libs/SessionEntries';
 import {isLoggedByOther} from '@libs/SessionRounds';
 import type {SessionRound} from '@libs/SessionRounds';
 import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
 import type {DrinkingSession, SharedSession} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import DrinkServingEditor, {
+  getServingEditorMaxHeight,
+} from './DrinkServingEditor';
+import DrinkServingRow from './DrinkServingRow';
+import DrinkSheetBody from './DrinkSheetBody';
 import GiveToTableButton from './GiveToTableButton';
 import RoundSection, {LoggedByLine} from './RoundSection';
+import useServingDraft from './useServingDraft';
 
 const TITLE_ICON_SIZE = 22;
 /** The sheet never covers more of the screen than this share of its height. */
@@ -89,6 +94,12 @@ type DrinkSheetProps = {
  * as it is tapped (each one is an absolute `edit_entry`, safe to replay and to
  * coalesce, RFC §5.1), so there is nothing to save and "Done" only closes.
  *
+ * A serving that is none of the presets is the exception. It takes more than
+ * one tap, so it has an editor in place of the rest of the sheet, with Cancel
+ * and Save (`DrinkServingEditor`). Back and Escape leave that a level at a
+ * time; the close button and a tap outside close the sheet, and the change
+ * that wasn't saved is gone.
+ *
  * "When" depends on the session. While it runs, a drink is moved back from the
  * moment it was logged, in the same steps a retro-add offers. In a session
  * entered after the fact that moment is days later and says nothing, so the
@@ -118,6 +129,7 @@ function DrinkSheet({
   const theme = useTheme();
   const {translate} = useLocalize();
   const {windowHeight} = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   // The time typed for one drink, until the sheet closes.
   const [typedTime, setTypedTime] = useState<{
     entryId: string;
@@ -127,6 +139,9 @@ function DrinkSheet({
   const [pickedEntryId, setPickedEntryId] = useState<string | null>(null);
   const entry = entries.find(({id}) => id === pickedEntryId) ?? entries.at(0);
   const hasSeveral = entries.length > 1;
+  const servingDraft = useServingDraft(entry, isVisible);
+  const usualHeight = windowHeight * MAX_HEIGHT_RATIO;
+  const editorMaxHeight = getServingEditorMaxHeight(windowHeight, insets);
 
   const timezone = session.timezone ?? CONST.DEFAULT_TIME_ZONE.selected;
   const isLive = !!session.ongoing;
@@ -145,6 +160,19 @@ function DrinkSheet({
     setPickedEntryId(null);
     onClose();
   };
+
+  // Back on Android and Escape on web. A tap outside always closes.
+  const stepOut = () => {
+    if (!servingDraft.stepOut()) {
+      close();
+    }
+  };
+
+  const changeServing = (drink: SessionEntryWithId, serving: DrinkServing) =>
+    DS.editSessionEntry(session.id, drink.id, {
+      volume_ml: serving.ml,
+      abv: serving.abv,
+    });
 
   // What the title names: the user's own drink, or the round without them.
   const titleDrink = entry ?? round?.drink;
@@ -251,7 +279,6 @@ function DrinkSheet({
   );
 
   const renderDrinkDetails = (drink: SessionEntryWithId) => {
-    const currentServing = getEntryServing(drink);
     const minutesBeforeLogged = getMinutesBeforeLogged(drink);
     const countChoices = COUNT_CHOICES.includes(drink.count)
       ? COUNT_CHOICES
@@ -270,58 +297,14 @@ function DrinkSheet({
 
     return (
       <>
-        <Text style={styles.captureSheetLabel}>
-          {translate('liveSessionScreen.servingLabel')}
-        </Text>
-        <View style={styles.captureChipRow}>
-          {getServingChoices(drink).map((serving, index) => {
-            const isSelected =
-              !!currentServing && isSameServing(serving, currentServing);
-            const params = getServingLabelParams(serving);
-            return (
-              <PressableWithFeedback
-                key={`${serving.ml}-${serving.abv}`}
-                accessibilityLabel={translate(
-                  'liveSessionScreen.serving',
-                  params,
-                )}
-                accessibilityRole={CONST.ROLE.BUTTON}
-                accessibilityState={{selected: isSelected}}
-                onPress={() => {
-                  if (isSelected) {
-                    return;
-                  }
-                  DS.editSessionEntry(session.id, drink.id, {
-                    volume_ml: serving.ml,
-                    abv: serving.abv,
-                  });
-                }}
-                wrapperStyle={styles.captureChipWrapper}
-                style={[
-                  styles.captureChip,
-                  isSelected && styles.captureChipSelected,
-                ]}
-                testID={`drink-sheet-serving-${index}`}>
-                <Text
-                  style={[
-                    styles.captureChipText,
-                    isSelected && styles.captureChipTextSelected,
-                  ]}
-                  numberOfLines={1}>
-                  {translate('liveSessionScreen.servingVolume', params)}
-                </Text>
-                <Text
-                  style={[
-                    styles.captureChipDetail,
-                    isSelected && styles.captureChipTextSelected,
-                  ]}
-                  numberOfLines={1}>
-                  {translate('liveSessionScreen.servingStrength', params)}
-                </Text>
-              </PressableWithFeedback>
-            );
-          })}
-        </View>
+        <DrinkServingRow
+          drink={drink}
+          onPick={serving => changeServing(drink, serving)}
+          onCustomPress={() => {
+            setPickedEntryId(drink.id);
+            servingDraft.open(drink);
+          }}
+        />
         <Text style={styles.captureSheetLabel}>
           {translate('liveSessionScreen.whenLabel')}
         </Text>
@@ -466,18 +449,33 @@ function DrinkSheet({
   return (
     <Modal
       isVisible={isVisible}
-      onClose={close}
+      onClose={stepOut}
+      onBackdropPress={close}
       type={CONST.MODAL.MODAL_TYPE.BOTTOM_DOCKED}
       shouldUseGlassBackground>
       <View
         style={[
           styles.pt3,
           styles.pb5,
-          StyleUtils.getMaximumHeight(windowHeight * MAX_HEIGHT_RATIO),
+          StyleUtils.getMaximumHeight(
+            servingDraft.editor ? editorMaxHeight : usualHeight,
+          ),
         ]}
         testID="drink-sheet">
         {!!titleDrink && renderTitle(titleDrink)}
-        <ScrollView contentContainerStyle={styles.ph4}>
+        <DrinkSheetBody
+          editor={
+            entry && servingDraft.editor ? (
+              <DrinkServingEditor
+                drink={entry}
+                session={session}
+                editor={servingDraft.editor}
+                usualSheetHeight={usualHeight}
+                maxSheetHeight={editorMaxHeight}
+                onSave={serving => changeServing(entry, serving)}
+              />
+            ) : null
+          }>
           {!!round && (
             <RoundSection
               round={round}
@@ -503,7 +501,7 @@ function DrinkSheet({
             />
           )}
           {renderActions()}
-        </ScrollView>
+        </DrinkSheetBody>
       </View>
     </Modal>
   );

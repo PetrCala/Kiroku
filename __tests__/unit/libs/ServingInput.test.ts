@@ -10,6 +10,7 @@ import {
   INITIAL_SERVING_INPUT,
   isTypedTextOutOfRange,
   isTypedTextUnfinished,
+  openServingDraft,
   parseServingText,
   servingInputReducer,
   typeServingKey,
@@ -274,6 +275,33 @@ describe('servingInputReducer', () => {
     expect(getServingOnScreen(typed, later)).toEqual({ml: 500, abv: 0.044});
     const closed = run([{type: 'close', latestEntryId: 'b'}], typed);
     expect(getServingOnScreen(closed, later)).toEqual({ml: 500, abv: 0.044});
+  });
+});
+
+describe('openServingDraft', () => {
+  const own = {ml: 450, abv: 0.044};
+  const {context, input} = openServingDraft({id: 'a', key: 'beer'}, own);
+  const close = {type: 'close', latestEntryId: context.latestEntryId} as const;
+
+  it('starts from the serving of the drink, with its strength selected', () => {
+    expect(getServingOnScreen(input, context)).toEqual(own);
+    expect(input.pad).toMatchObject({dimension: 'abv', text: null});
+    expect(isTypedTextUnfinished(input.pad)).toBe(false);
+  });
+
+  it('is on that serving again once the pad closes with nothing typed', () => {
+    const closed = servingInputReducer(input, close);
+    expect(closed.pad).toBeNull();
+    expect(getServingOnScreen(closed, context)).toEqual(own);
+  });
+
+  it('keeps what was typed once the pad closes', () => {
+    const typed = toKeys('5.2').reduce(
+      (state, key) => servingInputReducer(state, {type: 'press', key}),
+      input,
+    );
+    const closed = servingInputReducer(typed, close);
+    expect(getServingOnScreen(closed, context)).toEqual({ml: 450, abv: 0.052});
   });
 });
 

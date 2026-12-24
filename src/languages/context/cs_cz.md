@@ -121,6 +121,7 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | entry (one logged drink)       | **drink** (the row itself: "Odebrat drink")                                         | záznam, položka            |
 | serving (volume + ABV)         | **porce**                                                                           | dávka, množství            |
 | typed before (a serving)       | **dříve zadané**                                                                    |                            |
+| custom (serving)               | **vlastní** ("Vlastní porce")                                                       | jiná, ostatní              |
 | undo (a just-added drink)      | **vrátit**                                                                          | zrušit, vzít zpět          |
 | same as your last (drink)      | **totéž co minule** (no gender to agree with the drink's)                           | stejný jako poslední       |
 | your usual (drink)             | **jako obvykle**                                                                    | váš obvyklý                |

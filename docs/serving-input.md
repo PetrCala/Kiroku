@@ -1,6 +1,6 @@
 # Size and strength: step or type
 
-How a drink's size and strength are set on the live session screen (`src/components/DrinkingSessionWindow`). The approach was picked on 2026-12-24 from a comparison of clickable prototypes. This describes it as built; the last two sections list what is still open and what comes next.
+How a drink's size and strength are set on the live session screen (`src/components/DrinkingSessionWindow`). The approach was picked on 2026-12-24 from a comparison of clickable prototypes. This describes it as built. §7 lists what is still open, and §8 is the same input in a logged drink's sheet.
 
 ## 1. What the person logging gets
 
@@ -24,7 +24,8 @@ What it doesn't touch:
 - **Units.** An entry still counts `count × drinks_to_units[type]`. Size and strength reach SDU only.
 - **What an entry stores.** `getServingOverrides` still leaves the type's default off the entry.
 - **The other ways to log.** Home's quick add, the watch and the Live Activity log what they did before.
-- **The logged drink's sheet** (`DrinkSheet.tsx`), see §8.
+
+The sheet of a logged drink (`DrinkSheet.tsx`) sets a serving with the same steppers and pad, see §8.
 
 There is no feature flag of its own. The screen is behind `SESSIONS_V2_SCHEMA`.
 
@@ -97,7 +98,7 @@ At 375 wide the field is about 60 wide, and the text has to fit on one line. It 
 - Plus and minus work while the pad is open. They step from the current value, or from the one the pad opened on when what is typed is no value. The result is selected again.
 - A "Typed before" chip sets its value and leaves the pad open.
 - The pad closes when the Add tab is left, when the screen loses focus, when a drink's sheet or the sheet of every drink opens, when the wheel is turned to another drink, and on Android back.
-- On web the keyboard types too: digits, the point or comma, Backspace, Enter for Done, Escape to close. Keys typed into a text field are left alone.
+- On web the keyboard types too: digits, the point or comma, Backspace, Enter for Done, Escape to close. Keys typed into a text field, or into a dialog the pad isn't in, are left alone.
 - A drink that arrives from the watch or another device while the pad is open changes neither the value nor the drink on the wheel.
 - Opening and closing the pad without changing the serving leaves no trace. The type goes on following the session: an edit of its latest drink, or an earlier session that arrives late, still reaches the Add button.
 - Closing it also lets go of the wheel, which goes back to following the session's latest drink unless the user had turned it. Adding a drink pins the wheel to that drink, with or without the pad.
@@ -131,6 +132,30 @@ An entry that names no serving reads as the default. So a quick add from Home or
 - What Home's quick add and the watch should log once a type keeps a serving.
 - Which wins when both exist: the latest drink's serving, or the "usual serving" of the onboarding work ([PetrCala/Kiroku#2175](https://github.com/PetrCala/Kiroku/pull/2175))? The proposed order is this session, earlier sessions, usual, default.
 
-## 8. Next: the logged drink's sheet
+## 8. The logged drink's sheet
 
-Not built. `DrinkSheet.tsx` keeps its preset chips for now. The plan is one more chip, "Other", at the end of the serving row. It swaps the chips for the same two steppers and the pad, drawn in the sheet's flow, with "Cancel" and "Set serving" under them. "Set serving" writes once. This look hasn't been shown to the owner, so it ships with screenshots and may be turned down.
+`DrinkSheet.tsx`. The owner hasn't confirmed this look.
+
+**The row** (`DrinkServingRow`) always has five slots: the type's four presets, which apply as they are tapped, and a last one for anything else. That one says "Custom" over "ml · %". When the drink is on none of the presets it shows the drink's own serving, selected. A tap on it opens the editor either way. A drink type without a serving has no last slot.
+
+**The editor** (`DrinkServingEditor`) takes the place of everything in the sheet but the title row: the two steppers, the pad under them, "Cancel" and "Save". It opens with the pad on the strength, selected, because strength is what the presets miss most often. The steps, limits, typing rules, hold to repeat and "Typed before" are the ones above: `useServingDraft` runs the same reducer. The differences come from the drink being logged already:
+
+- Nothing changes until "Save", which writes once, with both the size and the strength. A serving that didn't change isn't written.
+- "Save" is disabled while the field is empty or out of range.
+- "Cancel" writes nothing. The close button and a tap outside close the sheet and drop the draft. A sheet that is opened again starts on its chips.
+- Android back and Escape go back one level at a time: the pad, the editor, the sheet.
+- A change to the drink from another device doesn't touch the draft, and "Save" goes over it. When the drink is removed, the editor goes with it. It never passes to another drink of the same round.
+
+| Task                                  | Taps in the sheet                     | Count |
+| ------------------------------------- | ------------------------------------- | ----- |
+| A logged 500 ml, 5% beer becomes 4.4% | Custom, 4, decimal, 4, Save           | 5     |
+| A logged 40% shot becomes 35%         | Custom, minus on Strength, Save       | 3     |
+| A logged beer becomes 450 ml          | Custom, the Size field, 4, 5, 0, Save | 6     |
+
+**The pad is in the flow of the sheet here**, 10 under the steppers, so it is inside its parent's bounds and Android gives it touches. The sheet is 516 high with the pad, and 564 with "Typed before". Where that doesn't fit, things give way in this order (`getServingEditorPadLayout`):
+
+1. "Typed before" is left out when the sheet would pass its usual 88% of the window. A 640 high screen is just short of the room for it.
+2. The sheet gets taller than 88%, up to the status bar.
+3. The keys get lower than their 44, down to 40.
+
+At 320 by 568 the sheet is 516 of the 536 it may have, with keys of 44, and nothing scrolls. On a screen lower than about 530 the editor scrolls.

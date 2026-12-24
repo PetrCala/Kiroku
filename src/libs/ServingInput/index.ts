@@ -3,7 +3,7 @@ import type {LocaleContextProps} from '@components/LocaleContextProvider';
 import {getNextServingStep} from '@libs/SessionCapture';
 import type {ServingDimension, StepDirection} from '@libs/SessionCapture';
 import {isSameServing} from '@libs/SessionEntries';
-import type {DrinkServing} from '@libs/SessionEntries';
+import type {DrinkServing, SessionEntryWithId} from '@libs/SessionEntries';
 import CONST from '@src/CONST';
 import type {DrinkKey} from '@src/types/onyx';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
@@ -12,8 +12,9 @@ import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
  * How a serving is set on the session screen (docs/serving-input.md): what a
  * key of the number pad does to the text being typed, which value a text
  * stands for, and how the pad, the steppers and the "Typed before" chips
- * change the serving together. All of it pure, so it is tested without a
- * screen.
+ * change the serving together. A logged drink's serving is set by the same
+ * rules in its sheet (`ServingDraft`). All of it pure, so it is tested without
+ * a screen.
  */
 
 /** Strength is typed in percent and stored as a fraction. */
@@ -305,6 +306,38 @@ function servingInputReducer(
   }
 }
 
+/**
+ * A logged drink's serving while it is being changed in the drink's sheet. The
+ * drink keeps its own until the draft is saved, and a change of the drink that
+ * comes in from elsewhere does not reach the draft.
+ */
+type ServingDraft = {
+  /** The drink as it was when the draft was opened, which is all the draft
+   *  ever follows */
+  context: ServingContext & {latestEntryId: SessionEntryId};
+
+  input: ServingInputState;
+};
+
+/**
+ * A draft that starts from the serving a drink has, with the pad open on its
+ * strength: the value the presets cover worst.
+ */
+function openServingDraft(
+  {id, key}: Pick<SessionEntryWithId, 'id' | 'key'>,
+  serving: DrinkServing,
+): ServingDraft {
+  const context = {drinkKey: key, latestEntryId: id, offered: serving};
+  return {
+    context,
+    input: servingInputReducer(INITIAL_SERVING_INPUT, {
+      type: 'toggle',
+      dimension: 'abv',
+      context,
+    }),
+  };
+}
+
 /** The parts a language writes a serving's value in, around the number. */
 type ServingValueFormat = {
   /** What comes before the number; nothing, in the languages so far */
@@ -354,6 +387,7 @@ export {
   isServingValueInRange,
   isTypedTextOutOfRange,
   isTypedTextUnfinished,
+  openServingDraft,
   parseServingText,
   roundServingValue,
   servingInputReducer,
@@ -361,6 +395,8 @@ export {
 };
 export type {
   ServingContext,
+  ServingDraft,
+  ServingInputAction,
   ServingInputState,
   ServingPadKey,
   ServingPadState,
