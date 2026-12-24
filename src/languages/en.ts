@@ -371,6 +371,7 @@ export default {
     noFriendsFound: 'No friends found.',
     trySearching: 'Try searching for other users.',
     hasNoFriends: 'This user has not added any friends yet.',
+    noCommonFriends: 'You have no friends in common.',
   },
   friendSearchScreen: {
     noUsersFound: 'There are no users with this nickname.',
@@ -1168,6 +1169,7 @@ export default {
     title: 'Profile',
     titleNotSelf: 'Friend Overview',
     seeAllFriends: 'See all friends',
+    seeCommonFriends: 'See common friends',
     manageFriend: 'Manage Friend',
     report: 'Report',
     unfriendPrompt: 'Do you really want to unfriend this user?',
