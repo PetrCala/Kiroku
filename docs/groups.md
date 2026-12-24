@@ -83,7 +83,7 @@ From the top: friend requests (as today), group invites waiting for an answer, t
 
 ### 4.2 Making one
 
-One screen: a name (1 to 30 characters), a tile, and **Create**. The next screen is the invite screen (§4.4), because a group of one isn't one yet. Leaving it leads to the group's page.
+One screen: a name (1 to 30 characters), a tile, and **Create**. The next screen is the invite screen (§4.4), because a group of one isn't one yet. Leaving it leads to the group's page. Whoever leaves before the server has answered stays where they went, and finds the group in the strip on the Friends tab.
 
 ### 4.3 The group's page
 
@@ -119,7 +119,7 @@ Opening the link, or tapping an invite, leads to one screen. **Join** on an invi
 > [Join] [Not now]
 
 - Signed out, the screen shows the name and the picture only, and keeps the link through sign-up, as session links do.
-- After joining, the group's page opens.
+- After joining, the group's page opens, but only while this screen is still in front. Somebody who has gone on to something else stays there: the join finishes quietly, and the group is in the strip on the Friends tab. It's the same for every screen of a group that waits for the server. A late answer never closes or covers what the user is doing now, least of all a live session.
 - A link that was reset, a group that's gone, a person who was removed, and a block between the joiner and any member all get the same answer: "This link doesn't work any more. Ask for a new one." Nobody is told which. Somebody who opens the link signed out can work out that it's about them. That's accepted, as it is for session links.
 - A full group says it's full.
 - An invite that was answered or taken back says it's closed, and doesn't say which.
@@ -495,6 +495,7 @@ type GroupMonth = {
 ### 8.6 Flags
 
 - `GROUPS` gates every surface, every read and the join link. Off: the link says "Not available yet", as session links do.
+- **`GROUPS` has to be on by default in the build before links are shared with people who don't have the app.** Somebody who's signed out gets no remote flags, only the build's defaults. As long as groups are turned on by a remote override or an experiment, `/g/<code>` tells them that crews aren't available, and the code isn't kept through sign-up. So the order is: the build with the default on, on the web and in the stores, and only then links to people outside the app. Until then, links are for people who are signed in and have the flag.
 - The start button, the live sessions and the chips also need `SHARED_SESSIONS`.
 - The feed on the group's page also needs `SESSION_FEED`.
 - The API has no flag. It goes to production before a build that needs it.
