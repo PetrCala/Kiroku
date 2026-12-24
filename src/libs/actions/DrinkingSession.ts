@@ -5,6 +5,7 @@ import type {
   DrinkKey,
   DrinksToUnits,
   DrinksTimestamp,
+  HeldSessionDelete,
   OngoingSessionSync,
   Preferences,
   SessionEntrySource,
@@ -23,6 +24,7 @@ import * as FeatureFlags from '@libs/FeatureFlags';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import getPlatform from '@libs/getPlatform';
 import * as LiveSessionCache from '@libs/LiveSessionCache';
+import omitHeldSession from '@libs/omitHeldSession';
 import * as LoggingFlow from '@libs/ProductEvents/LoggingFlow';
 import {isSchemaV2Session} from '@libs/SessionEntries';
 import {
@@ -288,6 +290,17 @@ Onyx.connect({
   },
 });
 
+// The session just deleted, while that can still be undone. Until the delete is
+// sent, the cached list has it as it was (`actions/SessionDelete`).
+let heldSessionDelete: HeldSessionDelete | undefined;
+// eslint-disable-next-line rulesdir/no-onyx-connect -- module-scope action-layer wiring with no React context to hang a useOnyx on, same as the connections above
+Onyx.connect({
+  key: ONYXKEYS.HELD_SESSION_DELETE,
+  callback: value => {
+    heldSessionDelete = value ?? undefined;
+  },
+});
+
 // The shared sessions this device holds whole (`sharedSessions_<id>`). Sending
 // an op reads who a shared session's admin is from here (`sendSessionOps`),
 // outside React like the snapshot above.
@@ -348,10 +361,45 @@ function isSharedSessionOver(sessionId: DrinkingSessionId): boolean {
   return shared?.ongoing === false || isFormerMember;
 }
 
-/** The signed-in user's sessions, as the cached snapshot has them. */
+/** The signed-in user's sessions, as every screen shows them. */
 function getOwnCachedSessions(): DrinkingSessionList | undefined {
   const uid = getFirebaseAuth().currentUser?.uid;
-  return uid ? cachedSessions?.[uid] : undefined;
+  return uid
+    ? omitHeldSession(cachedSessions, heldSessionDelete)?.[uid]
+    : undefined;
+}
+
+/** The session open in the edit screen. Two while one screen replaces another. */
+const editedSessionIds: DrinkingSessionId[] = [];
+
+/**
+ * Keep a session out of the live buffer while the edit screen has it open
+ * (`canBecomeLive`). The edit buffer can't tell: it keeps the session after the
+ * screen is left without saving.
+ *
+ * @returns Call it when the screen closes
+ */
+function holdForEditing(sessionId: DrinkingSessionId): () => void {
+  editedSessionIds.push(sessionId);
+  return () => {
+    editedSessionIds.splice(editedSessionIds.indexOf(sessionId), 1);
+    scheduleMatchToSharedSession();
+  };
+}
+
+/**
+ * Whether a session the cached list has as running may go into the live buffer
+ * now.
+ *
+ * Not with a write to it on its way: a drink arrives in the cached list with
+ * the server's answer. And not while it's open in the edit screen: taps there
+ * would go to the live buffer and out at once, unseen, and saving would end the
+ * session everywhere but in the live buffer.
+ */
+function canBecomeLive(sessionId: DrinkingSessionId): boolean {
+  return (
+    !hasPendingSessionWrite(sessionId) && !editedSessionIds.includes(sessionId)
+  );
 }
 
 /**
@@ -377,18 +425,16 @@ function getSessionToResume(
 
 /**
  * Take a shared session that is over for the user out of the live buffer, and
- * let the one they kept separate take its place (`clearLiveBufferOf`).
- *
- * That one's drinks come from the cached list, where a drink arrives with the
- * server's answer. So a write to it still on its way leaves the buffer as it
- * is, like a write to the shared session does (`getSettledLiveSession`).
+ * let the one they kept separate take its place (`clearLiveBufferOf`). As long
+ * as that one has to wait (`canBecomeLive`), the buffer stays as it is, like
+ * with a write to the shared session on its way (`getSettledLiveSession`).
  */
 function closeLiveSharedSession(
   sessionId: DrinkingSessionId,
   sessions = getOwnCachedSessions(),
 ): void {
   const next = getSessionToResume(sessionId, sessions);
-  if (next && hasPendingSessionWrite(next.id)) {
+  if (next && !canBecomeLive(next.id)) {
     return;
   }
   Log.info('[DrinkingSession] The shared live session is over', false, {
@@ -1139,7 +1185,7 @@ async function syncLocalLiveSessionData(
   // drains), so a snapshot that still calls the session ongoing may simply
   // predate it (Kiroku#1917, #1918). Wait for the write to settle: its answer
   // stamps the ack, and the check above then decides.
-  if (hasPendingSessionWrite(candidateId)) {
+  if (!canBecomeLive(candidateId)) {
     return;
   }
   const candidate = drinkingSessionData[candidateId];
@@ -1758,7 +1804,7 @@ async function startLiveDrinkingSession(
     isPendingRemoval(getHeldSharedSession(leavingId), user.uid)
   ) {
     const next = getSessionToResume(leavingId);
-    if (next && !hasPendingSessionWrite(next.id)) {
+    if (next && canBecomeLive(next.id)) {
       await clearLiveBufferOf(leavingId);
       return;
     }
@@ -2077,8 +2123,7 @@ function detachLiveBuffer(
  * If they kept another session separate from the shared one, it's live again,
  * and in the same write: it has been running all along, and with the buffer
  * empty the next live session would start beside it and have the server close
- * it. One with a write on its way can't be resumed yet
- * (`closeLiveSharedSession`), and then the buffer is only emptied.
+ * it. When it has to wait (`canBecomeLive`), the buffer is only emptied.
  */
 function clearLiveBufferOf(
   sessionId: DrinkingSessionId,
@@ -2088,7 +2133,7 @@ function clearLiveBufferOf(
     ongoingSessionData?.id === sessionId
       ? getSessionToResume(sessionId, sessions)
       : undefined;
-  if (next && !hasPendingSessionWrite(next.id)) {
+  if (next && canBecomeLive(next.id)) {
     resumedSessionId = next.id;
     return adoptLiveSession(next, next.id);
   }
@@ -3196,5 +3241,6 @@ export {
   updateTimezone,
   getNewSessionToEdit,
   hasPendingSessionWrite,
+  holdForEditing,
 };
 export type {PatchApplier, SharedSessionCopies};
