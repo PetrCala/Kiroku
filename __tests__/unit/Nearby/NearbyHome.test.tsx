@@ -29,6 +29,7 @@ type Waiting = {
 };
 
 let mockWaiting: Waiting[] = [];
+let mockInvites: Array<{sessionId: string}> = [];
 let mockIsOffline = false;
 let mockAccess: string | undefined = 'precise';
 let mockTakesPart = true;
@@ -43,6 +44,10 @@ jest.mock('@hooks/useNearbyMatches', () => ({
   __esModule: true,
   default: () => mockWaiting,
   useWaitingNearbyMatches: () => mockWaiting,
+}));
+jest.mock('@hooks/usePendingSessionInvites', () => ({
+  __esModule: true,
+  default: () => mockInvites,
 }));
 jest.mock('@hooks/useNearbyFriends', () => ({
   __esModule: true,
@@ -117,6 +122,7 @@ beforeEach(() => {
   clock = 0;
   clockSpy = jest.spyOn(performance, 'now').mockImplementation(() => clock);
   mockWaiting = [];
+  mockInvites = [];
   mockIsOffline = false;
   mockAccess = 'precise';
   mockTakesPart = true;
@@ -266,6 +272,21 @@ describe('the card', () => {
     clock = 1400;
     fireEvent.press(screen.getByTestId('nearby-match-decline-eva'));
     expect(mockDismiss).toHaveBeenLastCalledWith('eva');
+  });
+
+  it('waits when an invite above it goes and it comes up under the finger', () => {
+    mockWaiting = [waiting('kuba', 'Kuba')];
+    mockInvites = [{sessionId: 'session-of-eva'}];
+    render(<NearbyCard />);
+    clock = 1000;
+    mockInvites = [];
+    screen.rerender(<NearbyCard />);
+    clock = 1200;
+    fireEvent.press(screen.getByTestId('nearby-match-decline-kuba'));
+    expect(mockDismiss).not.toHaveBeenCalled();
+    clock = 1400;
+    fireEvent.press(screen.getByTestId('nearby-match-decline-kuba'));
+    expect(mockDismiss).toHaveBeenCalledWith('kuba');
   });
 
   it('says so when "Not now" did not get through', async () => {

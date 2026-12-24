@@ -53,6 +53,12 @@ type HomeRequest = {
 type HomeRequestCardProps = {
   requests: HomeRequest[];
 
+  /**
+   * The rows of the card above this one, if there is one, as one string. When
+   * one of those goes, this card comes up under the finger that answered it.
+   */
+  orderAbove?: string;
+
   /** "2 session invites", over the names when there is more than one */
   countText: string;
 
@@ -172,6 +178,7 @@ function getStackedPeople(requests: HomeRequest[]): HomeRequest[] {
  */
 function HomeRequestCard({
   requests,
+  orderAbove = '',
   countText,
   showLabel,
   hideLabel,
@@ -183,7 +190,9 @@ function HomeRequestCard({
   const styles = useThemeStyles();
   const theme = useTheme();
   const [isExpanded, setIsExpanded] = useState(false);
-  const answerIfSteady = useSteadyPress(requests.map(({id}) => id).join());
+  const answerIfSteady = useSteadyPress(
+    [orderAbove, ...requests.map(({id}) => id)].join(),
+  );
 
   if (requests.length === 0) {
     return null;
