@@ -176,24 +176,35 @@ jest.mock('@components/Button', () => {
 });
 
 // What the modal hears besides the sheet's own buttons: back or Escape, and a
-// tap outside.
-const mockModal = {goBack: () => {}, pressOutside: () => {}};
+// tap outside. Closed, it is gone at once, unless a test lets it slide away.
+const mockModal = {
+  goBack: () => {},
+  pressOutside: () => {},
+  isSlidingAway: false,
+  finishHiding: () => {},
+};
 jest.mock('@components/Modal', () => ({
   __esModule: true,
   default: ({
     isVisible,
     onClose,
     onBackdropPress,
+    onModalHide,
     children,
   }: {
     isVisible: boolean;
     onClose: () => void;
     onBackdropPress?: () => void;
+    onModalHide?: () => void;
     children: React.ReactNode;
   }) => {
     mockModal.goBack = onClose;
     mockModal.pressOutside = onBackdropPress ?? onClose;
-    return isVisible ? children : null;
+    mockModal.finishHiding = () => {
+      mockModal.isSlidingAway = false;
+      onModalHide?.();
+    };
+    return isVisible || mockModal.isSlidingAway ? children : null;
   },
 }));
 
@@ -361,6 +372,7 @@ const strengthShown = (abv: number) =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockSessions = undefined;
+  mockModal.isSlidingAway = false;
   // A write reaches the sheet at once, as it does in the app.
   jest
     .mocked(DS.editSessionEntry)
@@ -742,6 +754,24 @@ describe('the serving editor of a drink sheet', () => {
       expect(isSelected('drink-sheet-serving-0')).toBe(true);
       expect(DS.editSessionEntry).not.toHaveBeenCalled();
     });
+  });
+
+  it('stays on the second drink of a round while the sheet slides away', () => {
+    const round = {round_id: 'round-1'};
+    openSheet(round, {
+      two: drinkEntry({...round, ts: START + MINUTE, abv: 0.044}),
+    });
+    press('drink-sheet-pick-1');
+    press(CUSTOM);
+    mockModal.isSlidingAway = true;
+    act(() => mockModal.pressOutside());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId(SELECTED_STRENGTH)).toHaveTextContent('4.4');
+
+    act(() => mockModal.finishHiding());
+    updateSheet({isVisible: true});
+    expect(isEditorOpen()).toBe(false);
+    expect(isSelected('drink-sheet-pick-0')).toBe(true);
   });
 
   describe('when the drink changes elsewhere', () => {
