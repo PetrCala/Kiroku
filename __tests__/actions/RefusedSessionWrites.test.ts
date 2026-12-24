@@ -126,6 +126,14 @@ const BOTH_PATHS = [
 
 /** Which writes the server refuses. */
 let isRefused: (command: string, data: Params) => boolean = () => false;
+let refusedStatus = '422';
+
+/**
+ * Whether an answer brings its change along. The app skips that part when the
+ * push of the change was there first, as after a reconnect, and then nothing
+ * puts an accepted change back on top of a later undo.
+ */
+let hasEcho = true;
 
 /** The change an op makes, as the server echoes it. */
 function getOpEcho(data: Params): Params {
@@ -300,11 +308,18 @@ beforeEach(async () => {
   mockFlags = WHOLE;
   mockPushIdCounter = 0;
   isRefused = () => false;
+  refusedStatus = '422';
+  hasEcho = true;
   mockXhr.mockReset();
   mockXhr.mockImplementation((command: string, data: Params) =>
     isRefused(command, data)
-      ? Promise.reject(new HttpsError({message: 'Refused', status: '422'}))
-      : Promise.resolve({jsonCode: 200, onyxData: getEcho(command, data)}),
+      ? Promise.reject(
+          new HttpsError({message: 'Refused', status: refusedStatus}),
+        )
+      : Promise.resolve({
+          jsonCode: 200,
+          onyxData: hasEcho ? getEcho(command, data) : [],
+        }),
   );
   SequentialQueue.resetQueue();
   DSUtils.clearOngoingSessionCache();
@@ -370,6 +385,18 @@ describe('removing a photo', () => {
     expect(await storedSession()).toBeUndefined();
   });
 
+  it('takes a photo that is gone already for removed', async () => {
+    await seedStored(makeSession({photos: {[PHOTO_ID]: photo}}));
+    isRefused = () => true;
+    refusedStatus = '404';
+
+    deleteSessionPhoto(SESSION_ID, PHOTO_ID);
+    await waitForAnswers();
+
+    expect((await storedSession())?.photos ?? {}).toEqual({});
+    expect(await toldErrors()).toEqual([]);
+  });
+
   it('says nothing when it goes through', async () => {
     await seedStored(makeSession({photos: {[PHOTO_ID]: photo}}));
 
@@ -422,14 +449,15 @@ describe.each(BOTH_PATHS)('changing a saved session ($path)', ({flags}) => {
   });
 
   it.each([
-    {refused: ['First'], shown: 'Second'},
-    {refused: ['Second'], shown: 'First'},
-    {refused: ['First', 'Second'], shown: 'Before'},
+    {refused: 'First', shown: 'Second', isEchoed: true},
+    {refused: 'Second', shown: 'First', isEchoed: true},
+    {refused: 'Second', shown: 'First', isEchoed: false},
   ])(
-    'ends on what the server holds when $refused of two names are refused',
-    async ({refused, shown}) => {
+    'ends on the accepted one when $refused of two names is refused (echo: $isEchoed)',
+    async ({refused, shown, isEchoed}) => {
       await seedStored();
-      refuseNames(...refused);
+      refuseNames(refused);
+      hasEcho = isEchoed;
 
       await setNetwork(true);
       await rename('First');
@@ -441,9 +469,7 @@ describe.each(BOTH_PATHS)('changing a saved session ($path)', ({flags}) => {
       await waitForAnswers();
 
       expect((await storedSession())?.name).toBe(shown);
-      expect(await toldErrors()).toEqual(
-        refused.map(() => ERRORS.SESSION.CHANGE_FAILED),
-      );
+      expect(await toldErrors()).toEqual([ERRORS.SESSION.CHANGE_FAILED]);
     },
   );
 
@@ -516,9 +542,11 @@ describe('changing the live session (ops)', () => {
     expect(await toldErrors()).toEqual([ERRORS.SESSION.CHANGE_FAILED]);
   });
 
-  it('goes back to the name from before both when two are refused', async () => {
+  it('keeps the accepted name when a second one is refused', async () => {
     await seedLive();
-    isRefused = () => true;
+    hasEcho = false;
+    isRefused = (_command, data) =>
+      (data.payload as {name?: string}).name === 'Second';
 
     await setNetwork(true);
     rename('First');
@@ -529,8 +557,8 @@ describe('changing the live session (ops)', () => {
     await setNetwork(false);
     await waitForAnswers();
 
-    expect((await liveBuffer())?.name).toBe('Before');
-    expect((await storedSession())?.name).toBe('Before');
+    expect((await liveBuffer())?.name).toBe('First');
+    expect(shownLive()?.name).toBe('First');
   });
 
   // What the live screen reads has to go back as well, or the same name looks
@@ -844,18 +872,29 @@ describe.each(BOTH_PATHS)('deleting a session ($path)', ({flags}) => {
     });
   });
 
-  it('puts back what the server holds when a new name was refused too', async () => {
-    const session = await seedStored();
-    isRefused = () => true;
+  it('leaves a session ended when only its delete is refused', async () => {
+    const session = await seedLive();
+    hasEcho = false;
+    isRefused = command => command === WRITE_COMMANDS.DELETE_SESSION;
 
     await setNetwork(true);
-    DS.updateSessionName(SESSION_ID, session, 'After');
+    await DS.saveDrinkingSessionData(
+      UID,
+      {...session, ongoing: false, end_time: END},
+      SESSION_ID,
+      ONYXKEYS.ONGOING_SESSION_DATA,
+      true,
+    );
     await settle();
     await DS.sendSessionDelete(UID, SESSION_ID);
     await setNetwork(false);
     await waitForAnswers();
 
-    expect(await storedSession()).toEqual(session);
+    expect(await storedSession()).toMatchObject({
+      ongoing: false,
+      end_time: END,
+    });
+    expect(await toldErrors()).toEqual([ERRORS.SESSION.DELETE_FAILED]);
   });
 
   it('has a refused discard running again, with its drinks', async () => {
@@ -897,6 +936,28 @@ describe.each(BOTH_PATHS)('deleting a session ($path)', ({flags}) => {
     expect(next).not.toBe(SESSION_ID);
     expect((await liveBuffer())?.id).toBe(next);
     expect(await storedSession()).toBeDefined();
+  });
+
+  it('does not come back at the next launch when its save was refused before', async () => {
+    const session = await seedStored();
+    await Onyx.set(ONYXKEYS.UNSYNCED_SESSION_WRITES, {
+      [SESSION_ID]: {
+        sessionId: SESSION_ID,
+        session,
+        userID: UID,
+        sessionIsLive: false,
+        enqueuedAt: START,
+      },
+    });
+
+    await DS.sendSessionDelete(UID, SESSION_ID);
+    await waitForAnswers();
+    DS.resendUnsyncedSessionWrites();
+    await waitForAnswers();
+
+    expect(sentCount(WRITE_COMMANDS.DELETE_SESSION)).toBe(1);
+    expect(sentCount(WRITE_COMMANDS.UPDATE_SESSION)).toBe(0);
+    expect(await storedSession()).toBeUndefined();
   });
 
   it('says nothing about a draft that was never saved', async () => {
