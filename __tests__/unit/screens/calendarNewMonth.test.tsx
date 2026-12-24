@@ -2,14 +2,21 @@
 /* eslint-disable rulesdir/prefer-actions-set-data -- one test stores what an older version did */
 
 /**
- * Home and a profile that are still open when a new month begins. The month
- * card and the compact calendar were on the current month, so they stay on it.
+ * The month that Home and a profile are on: the one of the card, of the compact
+ * calendar and of its name. When a new month begins while they're open on the
+ * current one, they stay on the current one.
  */
-import {act, cleanup, render, screen} from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react-native';
+import {format} from 'date-fns';
 import React from 'react';
 import type {DateData} from 'react-native-calendars';
 import Onyx from 'react-native-onyx';
-import {getPreviousMonth} from '@libs/DataHandling';
 import HomeScreen from '@screens/HomeScreen';
 import ProfileScreen from '@screens/Profile/ProfileScreen';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -47,14 +54,74 @@ function mockValue(value: unknown) {
 
 jest.mock('@components/SessionsCalendar', () => {
   const {memo} = jest.requireActual<typeof React>('react');
+  const {default: SessionsCalendar} = jest.requireActual<{
+    default: React.ComponentType<CalendarProps>;
+  }>('@components/SessionsCalendar');
   return {
     __esModule: true,
     default: memo((props: CalendarProps) => {
       mockDrawn.push(props);
-      return null;
+      // eslint-disable-next-line react/jsx-props-no-spreading
+      return <SessionsCalendar {...props} />;
     }),
   };
 });
+jest.mock('@components/PeriodHeader', () => {
+  const {Pressable, Text} = jest.requireActual<{
+    Pressable: React.ElementType;
+    Text: React.ElementType;
+  }>('react-native');
+  type HeaderProps = {
+    label: string;
+    onPrevious: () => void;
+    onNext: () => void;
+  };
+  return {
+    __esModule: true,
+    default: ({label, onPrevious, onNext}: HeaderProps) => (
+      <>
+        <Text testID="name">{label}</Text>
+        <Pressable
+          accessibilityRole="button"
+          testID="previous"
+          onPress={onPrevious}
+        />
+        <Pressable accessibilityRole="button" testID="next" onPress={onNext} />
+      </>
+    ),
+  };
+});
+jest.mock('react-native-gesture-handler', () => {
+  const pan = {
+    activeOffsetX: () => pan,
+    failOffsetY: () => pan,
+    onEnd: () => pan,
+  };
+  return {
+    Gesture: {Pan: () => pan},
+    GestureDetector: ({children}: {children: React.ReactNode}) => children,
+  };
+});
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  runOnJS: (callback: unknown) => callback,
+}));
+jest.mock('@components/Pressable', () => ({
+  __esModule: true,
+  PressableWithFeedback: () => null,
+}));
+jest.mock('@components/SessionsCalendar/DayDrillDownSheet', () =>
+  mockNothing(),
+);
+jest.mock('@components/SessionsCalendar/DayOverviewListView', () =>
+  mockNothing(),
+);
+jest.mock('@components/SessionsCalendar/SessionsCalendarWeekListView', () =>
+  mockNothing(),
+);
+jest.mock('@hooks/useResolvedPalette', () => mockValue({green: '#00ff00'}));
+jest.mock('@hooks/useStartEditSessionForDate', () => mockNothing());
+jest.mock('@hooks/useThemePreference', () => mockValue('dark'));
 // The card says which month its numbers are of.
 jest.mock('@hooks/useHomeStats', () => ({
   __esModule: true,
@@ -107,8 +174,8 @@ jest.mock('@userActions/Timing', () => ({
 jest.mock('@userActions/User', () => ({syncUserStatus: () => undefined}));
 
 const mockUser = {profile: {display_name: 'Me'}, earliest_session_at: 1};
-const mockPreferences = {};
-const mockSessions = {s1: {}};
+const mockPreferences = {units_to_colors: {yellow: 5, orange: 10}};
+const mockSessions = {s1: {start_time: 1}};
 jest.mock('@hooks/useBottomTabBarHeight', () => mockValue(0));
 jest.mock('@hooks/useCurrentUserData', () => ({
   __esModule: true,
@@ -213,10 +280,14 @@ const passUntil = (time: Date) => pass(time.getTime() - Date.now());
 
 const calendar = () => mockDrawn[mockDrawn.length - 1];
 
-/** The month that the card and the calendar are both on. */
+/** The month that the card and the calendar are both on, and that is named. */
 function month(): string {
-  const shown = calendar().visibleDate.dateString.slice(0, 7);
+  const {dateString, year, month: number} = calendar().visibleDate;
+  const shown = dateString.slice(0, 7);
   expect(screen.getByTestId('card').props.children).toBe(shown);
+  expect(screen.getByTestId('name').props.children).toBe(
+    format(new Date(year, number - 1), 'MMM yyyy'),
+  );
   return shown;
 }
 
@@ -226,8 +297,8 @@ async function scrollTo(day: string) {
   await pass(100);
 }
 
-async function pageBack() {
-  act(() => calendar().onDateChange(getPreviousMonth(calendar().visibleDate)));
+async function page(to: 'previous' | 'next') {
+  fireEvent.press(screen.getByTestId(to));
   await pass(100);
 }
 
@@ -307,7 +378,7 @@ describe.each([
 
   it('moves on when that day was scrolled to behind it, before midnight', async () => {
     const {setFocused} = await open();
-    await pageBack();
+    await page('previous');
     setFocused(false);
     await scrollTo('2026-12-12');
     await passUntil(AFTER_MIDNIGHT);
@@ -320,7 +391,7 @@ describe.each([
 
   it('stays on an older month that was paged to', async () => {
     await open();
-    await pageBack();
+    await page('previous');
     expect(month()).toBe('2026-11');
     await passUntil(AFTER_MIDNIGHT);
     expect(month()).toBe('2026-11');
@@ -355,13 +426,13 @@ describe.each([
     await scrollTo('2027-01-01');
     setFocused(true);
     expect(month()).toBe(JANUARY);
-    await pageBack();
+    await page('previous');
     expect(month()).toBe(DECEMBER);
   });
 
   it('goes to a day that was stored without saying it was current', async () => {
     const {setFocused} = await open();
-    await pageBack();
+    await page('previous');
     setFocused(false);
     Onyx.merge(ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE, {
       [ME]: '2026-12-12' as DateString,
@@ -377,4 +448,52 @@ describe.each([
     await passUntil(new Date(2026, 11, 31, 0, 0, 1));
     expect(mockDrawn).toHaveLength(0);
   });
+});
+
+describe.each([
+  {place: 'Home', Place: Home},
+  {place: 'a profile', Place: OwnProfile},
+])('the name of the month on $place', ({Place}) => {
+  const originalZone = process.env.TZ;
+  afterEach(() => {
+    process.env.TZ = originalZone;
+  });
+
+  const name = () => screen.getByTestId('name').props.children as string;
+
+  describe.each(['America/Los_Angeles', 'Europe/Prague', 'Pacific/Kiritimati'])(
+    'in %s',
+    zone => {
+      it.each([1, 15, 31])('is right on day %d', async day => {
+        process.env.TZ = zone;
+        jest.setSystemTime(new Date(2026, 11, day, 20));
+        render(<Place />);
+        await pass(100);
+        expect(name()).toBe('Dec 2026');
+        await page('previous');
+        expect(name()).toBe('Nov 2026');
+        await page('previous');
+        expect(name()).toBe('Oct 2026');
+        await page('next');
+        expect(name()).toBe('Nov 2026');
+        await page('next');
+        expect(name()).toBe('Dec 2026');
+      });
+
+      it.each(['2026-11-01', '2026-11-15', '2026-11-30'])(
+        'is right after %s was looked at',
+        async day => {
+          process.env.TZ = zone;
+          jest.setSystemTime(new Date(2026, 11, 15, 20));
+          render(<Place />);
+          await scrollTo(day);
+          expect(name()).toBe('Nov 2026');
+          await page('next');
+          expect(name()).toBe('Dec 2026');
+          await page('previous');
+          expect(name()).toBe('Nov 2026');
+        },
+      );
+    },
+  );
 });

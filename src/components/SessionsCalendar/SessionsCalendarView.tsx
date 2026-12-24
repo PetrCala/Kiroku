@@ -183,8 +183,9 @@ function SessionsCalendarView({
   // control / older-months spinner and the two nav buttons trailing). Keeping
   // the header always-customized (not just when fetching) avoids a layout jump
   // between native-header and custom-header rendering.
-  // The lib passes an `XDate` (no published d.ts; treated as `any` here). All we
-  // need is its epoch — extract via `getTime()` and rebuild a native `Date`.
+  // The lib passes an `XDate` (no published d.ts; treated as `any` here), set to
+  // midnight in UTC. Its own year and month are the grid's; its epoch isn't: in
+  // the Americas that is still the day before, on the 1st the month before.
   const isHeaderTappable = !!userID;
 
   const onHeaderPress = useCallback(() => {
@@ -230,16 +231,18 @@ function SessionsCalendarView({
   }, [showRevert, revertOpacity]);
 
   const renderHeader = useCallback(
-    (date?: {getTime(): number}) => {
+    (date?: {getFullYear(): number; getMonth(): number}) => {
       if (hideMonthHeader || !date) {
         return null;
       }
       // Capitalize the first letter so Czech's lowercase abbreviated months
       // ("čvn") match the English convention ("Jun"). No-op for English.
       const formatted = Str.UCFirst(
-        format(new Date(date.getTime()), CONST.DATE.MONTH_YEAR_ABBR_FORMAT, {
-          locale: dateFnsLocale,
-        }),
+        format(
+          new Date(date.getFullYear(), date.getMonth()),
+          CONST.DATE.MONTH_YEAR_ABBR_FORMAT,
+          {locale: dateFnsLocale},
+        ),
       );
       // Side slot holds at most one of: the older-months spinner (priority) or
       // the revert control. Computed up front to avoid a nested ternary in JSX.
