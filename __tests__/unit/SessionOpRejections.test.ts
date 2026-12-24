@@ -47,6 +47,7 @@ function held(overrides: Partial<HeldData> = {}): HeldData {
     liveSession: undefined,
     storedSessions: undefined,
     rejections: undefined,
+    refusedEntryIds: new Set(),
     ...overrides,
   };
 }

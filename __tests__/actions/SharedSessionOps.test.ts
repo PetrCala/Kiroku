@@ -1892,6 +1892,89 @@ describe('drinks that came too late for the session', () => {
     ]);
   });
 
+  describe('and that the user changed in the meantime', () => {
+    /** The server never had the drinks, so whatever else is done to them fails. */
+    function refuseDrinksItNeverHad(): void {
+      const entryOps = [OP.EDIT_ENTRY, OP.DELETE_ENTRY, OP.DECLINE_ENTRY];
+      mockXhr.mockImplementation((_command: string, {type}: SentOp) => {
+        if (type === OP.ADD_ENTRY || type === OP.ADD_ROUND) {
+          return Promise.reject(
+            refusal(CONST.HTTP_STATUS.UNPROCESSABLE, CODE.OUTSIDE_WINDOW),
+          );
+        }
+        return entryOps.some(entryOp => entryOp === type)
+          ? Promise.reject(
+              refusal(CONST.HTTP_STATUS.PERMISSION_DENIED, CODE.NO_ENTRY),
+            )
+          : Promise.resolve({jsonCode: 200, onyxData: []});
+      });
+    }
+
+    const logDrink = (drinkKey: DrinkKey) =>
+      done(
+        DS.addSessionEntry(SESSION_ID, {
+          drinkKey,
+          amount: 1,
+          drinksToUnits: DRINKS_TO_UNITS,
+        }),
+      ).entryId;
+
+    /** Two drinks, and an op after them, so no edit is folded into its add. */
+    async function logTwoDrinks() {
+      const drinks = {beer: logDrink('beer'), wine: logDrink('wine')};
+      SharedSessionOps.setMembersCanInvite(SESSION_ID, false);
+      await settle();
+      return drinks;
+    }
+
+    it('are as the user left them after ending the session too', async () => {
+      const {beer, wine} = await logTwoDrinks();
+      DS.removeSessionEntry(SESSION_ID, wine);
+      DS.editSessionEntry(SESSION_ID, beer, {count: 3});
+      await settle();
+      await DS.saveDrinkingSessionData(
+        ME,
+        {...done(await readLive()), ongoing: false, end_time: START + 1000},
+        SESSION_ID,
+        ONYXKEYS.ONGOING_SESSION_DATA,
+        true,
+      );
+      await settle();
+      expect(await readLive()).toBeUndefined();
+
+      refuseDrinksItNeverHad();
+      await goOnline();
+      const offer = getLateDrinkOffer(await readAllRejections());
+      expect(offer?.drinks).toMatchObject([{key: 'beer', count: 3}]);
+    });
+
+    it('are not offered when only the removal itself still knows', async () => {
+      const {beer, wine} = await logTwoDrinks();
+      DS.removeSessionEntry(SESSION_ID, beer);
+      SharedSessionOps.declineEntry(SESSION_ID, wine);
+      await settle();
+      await seed();
+
+      refuseDrinksItNeverHad();
+      await goOnline();
+      expect(getLateDrinkOffer(await readAllRejections())).toBeUndefined();
+    });
+
+    it('leave no word of a drink they took out again', async () => {
+      const {beer, wine} = await logTwoDrinks();
+      [beer, wine].forEach(id =>
+        DS.editSessionEntry(SESSION_ID, id, {count: 2}),
+      );
+      SharedSessionOps.setMembersCanInvite(SESSION_ID, true);
+      [beer, wine].forEach(id => DS.removeSessionEntry(SESSION_ID, id));
+      await settle();
+
+      refuseDrinksItNeverHad();
+      await goOnline();
+      expect(await readRejections()).toEqual([]);
+    });
+  });
+
   it('are saved once, however often the button is tapped', async () => {
     await logLateDrinks();
     const offer = done(getLateDrinkOffer(await readAllRejections()));
