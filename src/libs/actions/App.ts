@@ -16,6 +16,7 @@ import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import getCurrentUrl from '@libs/Navigation/currentUrl';
 import * as SessionHistory from '@libs/SessionHistory';
+import {getCalendarPosition} from '@libs/SessionsCalendarUtils';
 import * as SessionWindow from '@libs/SessionWindow';
 import Navigation from '@libs/Navigation/Navigation';
 import setCalendarLocale from '@libs/setCalendarLocale';
@@ -25,6 +26,7 @@ import type {Route} from '@src/ROUTES';
 import type * as OnyxTypes from '@src/types/onyx';
 import type {OnyxData} from '@src/types/onyx/Request';
 import type {DateString, UserID} from '@src/types/onyx/OnyxCommon';
+import {parseISO} from 'date-fns';
 import type {User} from 'firebase/auth';
 import {updatePreferences} from './Preferences';
 import {resolveDuplicationConflictAction} from './RequestConflictUtils';
@@ -436,7 +438,9 @@ async function setLoadingText(
  *  user's calendar is never repointed (Rule 2). Merge (not set) so other users'
  *  entries are preserved. */
 function setLastViewedCalendarDate(userID: UserID, date: DateString) {
-  Onyx.merge(ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE, {[userID]: date});
+  Onyx.merge(ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE, {
+    [userID]: getCalendarPosition(parseISO(date)),
+  });
 }
 
 /** Clear `userID`'s consumed last-viewed date so subsequent focuses don't

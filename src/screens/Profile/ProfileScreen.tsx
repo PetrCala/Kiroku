@@ -1,3 +1,4 @@
+import {startOfMonth} from 'date-fns';
 import {View} from 'react-native';
 import type {DateData} from 'react-native-calendars';
 import {useFirebase} from '@context/global/FirebaseContext';
@@ -11,8 +12,12 @@ import {useOnyx} from 'react-native-onyx';
 import ONYXKEYS from '@src/ONYXKEYS';
 import * as App from '@userActions/App';
 import * as Profile from '@userActions/Profile';
-import {dateToDateData, dateStringToDate, objKeys} from '@libs/DataHandling';
-import {selectCalendarVisibleSource} from '@libs/SessionsCalendarUtils';
+import {dateToDateData, objKeys} from '@libs/DataHandling';
+import {
+  getCalendarPosition,
+  getVisibleDay,
+  selectCalendarVisibleSource,
+} from '@libs/SessionsCalendarUtils';
 import SessionsCalendar from '@components/SessionsCalendar';
 import SessionsCalendarCompactSkeleton from '@components/SessionsCalendar/SessionsCalendarCompactSkeleton';
 import {getCommonFriendsCount} from '@libs/FriendUtils';
@@ -44,6 +49,7 @@ import Text from '@components/Text';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useNetwork from '@hooks/useNetwork';
 import useSteadyPress from '@hooks/useSteadyPress';
+import useToday from '@hooks/useToday';
 import CONST from '@src/CONST';
 
 type ProfileScreenProps = StackScreenProps<
@@ -101,11 +107,12 @@ function ProfileScreen({route}: ProfileScreenProps) {
   // would read a ref during render (rejected by the React Compiler).
   const [localVisible, setLocalVisible] = useState(() => ({
     userID,
-    date: dateToDateData(new Date()),
+    position: getCalendarPosition(new Date()),
   }));
+  const thisMonth = startOfMonth(useToday()).getTime();
   const [lastViewedByUser] = useOnyx(ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE);
-  // This user's OWN last-viewed day (narrow primitive so the memo below only
-  // re-runs when THIS user's entry changes, not on any other user's).
+  // This user's OWN last-viewed day (narrowed so the memo below only re-runs
+  // when THIS user's entry changes, not on any other user's).
   const lastViewedForUser = lastViewedByUser?.[userID];
   // The calendar's visible month: the viewed user's last-scrolled day from an
   // enlarged calendar when present, otherwise the locally-navigated month,
@@ -120,19 +127,26 @@ function ProfileScreen({route}: ProfileScreenProps) {
   // so a user viewed for the first time this session opens on today. The local
   // month only applies while it still belongs to the user on screen; on a user
   // change it's stale, so we fall back to today (reused instance, friend A → B).
+  // Left on the current month, the calendar moves on when that month ends.
   const visibleDateData = useMemo(() => {
     const source = selectCalendarVisibleSource({
       hasLastViewed: !!lastViewedForUser,
       localBelongsToViewedUser: localVisible.userID === userID,
     });
     if (source === 'lastViewed' && lastViewedForUser) {
-      return dateToDateData(dateStringToDate(lastViewedForUser));
+      return dateToDateData(getVisibleDay(lastViewedForUser, thisMonth));
     }
     if (source === 'local') {
-      return localVisible.date;
+      return dateToDateData(getVisibleDay(localVisible.position, thisMonth));
     }
-    return dateToDateData(new Date());
-  }, [lastViewedForUser, localVisible.date, localVisible.userID, userID]);
+    return dateToDateData(new Date(thisMonth));
+  }, [
+    lastViewedForUser,
+    localVisible.position,
+    localVisible.userID,
+    thisMonth,
+    userID,
+  ]);
   // While this profile sits blurred under the viewed user's enlarged calendar,
   // that screen rewrites the user's last-viewed slot each time its scroll comes
   // to rest. On native the screen underneath a root-stack modal is not frozen,
@@ -153,7 +167,10 @@ function ProfileScreen({route}: ProfileScreenProps) {
   // ONLY this user's own per-user slot (never another user's; Rule 2).
   const onDateChange = useCallback(
     (date: DateData) => {
-      setLocalVisible({userID, date});
+      setLocalVisible({
+        userID,
+        position: getCalendarPosition(new Date(date.timestamp)),
+      });
       App.clearLastViewedCalendarDate(userID);
     },
     [userID],

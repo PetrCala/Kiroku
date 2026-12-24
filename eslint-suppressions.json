@@ -703,11 +703,6 @@
       "count": 2
     }
   },
-  "src/screens/HomeScreen.tsx": {
-    "rulesdir/no-use-state-initializer-functions": {
-      "count": 2
-    }
-  },
   "src/screens/Profile/FriendsFriendsScreen.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1

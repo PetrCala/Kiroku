@@ -5,7 +5,7 @@ import type * as FormTypes from './types/form';
 import type * as OnyxTypes from './types/onyx';
 import type AssertTypesEqual from './types/utils/AssertTypesEqual';
 import type DeepValueOf from './types/utils/DeepValueOf';
-import type {DateString, Timestamp, UserID} from './types/onyx/OnyxCommon';
+import type {Timestamp, UserID} from './types/onyx/OnyxCommon';
 
 /**
  * This is a file containing constants for all the top level keys in the onyx store
@@ -86,7 +86,7 @@ const ONYXKEYS = {
    *  at — for the signed-in user AND for friends, each independently (one user's
    *  entry never affects another's; Rule 2). Reset (whole map) on app launch so
    *  every user's calendar opens on today the first time it's viewed per session. */
-  NVP_LAST_VIEWED_CALENDAR_DATE: 'nvp_lastViewedCalendarDate',
+  NVP_LAST_VIEWED_CALENDAR_DATE: 'nvp_lastViewedCalendarPosition',
 
   /** One-time soft ask for push notification permission (see actions/PushNotification) */
   PUSH_NOTIFICATION_PROMPT: 'pushNotificationPrompt',
@@ -463,7 +463,10 @@ type OnyxValuesMapping = {
   [ONYXKEYS.SESSION]: OnyxTypes.Session;
   [ONYXKEYS.PUSH_NOTIFICATION_PROMPT]: OnyxTypes.PushNotificationPrompt;
   [ONYXKEYS.NVP_PREFERRED_LOCALE]: OnyxTypes.Locale;
-  [ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE]: Record<string, DateString>;
+  [ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE]: Record<
+    UserID,
+    OnyxTypes.CalendarPosition
+  >;
   [ONYXKEYS.ONGOING_SESSION_DATA]: OnyxTypes.DrinkingSession;
   [ONYXKEYS.ONGOING_SESSION_SYNC]: OnyxTypes.OngoingSessionSync;
   [ONYXKEYS.UNSYNCED_SESSION_WRITES]: OnyxTypes.UnsyncedSessionWriteList;

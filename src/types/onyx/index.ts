@@ -1,5 +1,6 @@
 import type Bug from './Bug';
 import type {BugList, BugId} from './Bug';
+import type CalendarPosition from './CalendarPosition';
 import type Config from './Config';
 import type {AppSettings, Maintenance} from './Config';
 import type Credentials from './Credentials';
@@ -161,6 +162,7 @@ export type {
   Bug,
   BugId,
   BugList,
+  CalendarPosition,
   Config,
   Credentials,
   DatabaseProps,
