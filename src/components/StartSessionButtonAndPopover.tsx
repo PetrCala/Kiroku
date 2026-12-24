@@ -115,6 +115,8 @@ function StartSessionButtonAndPopover(
       DS.navigateToOngoingSessionScreen();
     } catch (error) {
       ErrorUtils.raiseAppError(ERRORS.SESSION.START_FAILED, error);
+      // The live screen clears it otherwise, and there is none.
+      await App.setLoadingText(null);
     }
   };
 

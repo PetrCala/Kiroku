@@ -22,7 +22,6 @@ import {WRITE_COMMANDS} from './API/types';
 import DateUtils from './DateUtils';
 import * as LiveSessionCache from './LiveSessionCache';
 import type {RequestError} from './Network/SequentialQueue';
-import {isSharedSessionsEnabled} from './SharedSessionUtils';
 
 /**
  * What a session op the server refuses leaves behind on this device (Sessions
@@ -496,17 +495,13 @@ function rollBackLiveCache(
  * Get a refused write ready to be taken back: the updates that do it and, for a
  * session op, record why, with the cached live session already brought in line.
  * For the queue to call once, right before it applies the updates. Every other
- * write is rolled back through its failure data as it stands, and so is a
- * session op while shared sessions are off.
+ * write is rolled back through its failure data as it stands.
  */
 function prepareRollback(
   request: OnyxRequest,
   error: RequestError,
 ): OnyxUpdate[] {
-  if (
-    request.command !== WRITE_COMMANDS.SESSION_OP ||
-    !isSharedSessionsEnabled()
-  ) {
+  if (request.command !== WRITE_COMMANDS.SESSION_OP) {
     return request.failureData ?? [];
   }
   const now = DateUtils.getServerTime();

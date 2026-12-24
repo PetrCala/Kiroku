@@ -23,10 +23,6 @@ import type {
 } from '@src/types/onyx';
 import type OnyxRequest from '@src/types/onyx/Request';
 
-let mockAreSharedSessionsOn = true;
-jest.mock('@libs/FeatureFlags', () => ({
-  isEnabled: () => mockAreSharedSessionsOn,
-}));
 jest.mock('@libs/Firebase/FirebaseApp', () => ({
   getFirebaseAuth: () => ({currentUser: {uid: 'me'}}),
 }));
@@ -81,10 +77,6 @@ function recordOf(updates: OnyxUpdate[]): SessionOpRejection | undefined {
   );
   return (update?.value as Record<string, SessionOpRejection> | undefined)?.op1;
 }
-
-beforeEach(() => {
-  mockAreSharedSessionsOn = true;
-});
 
 describe('getRemainingUndo', () => {
   it('takes back what is still as the op left it', () => {
@@ -280,13 +272,6 @@ describe('buildRollbackUpdates', () => {
 
 describe('prepareRollback', () => {
   const failure = [merge(SHARED_KEY, {name: 'Old'})];
-
-  it("is a solo user's failure data as it stands while shared sessions are off", () => {
-    mockAreSharedSessionsOn = false;
-    expect(prepareRollback(request(OP.RENAME, {failure}), refusal(460))).toBe(
-      failure,
-    );
-  });
 
   it('leaves every other write to its own failure data', () => {
     const other = {

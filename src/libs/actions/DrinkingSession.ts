@@ -58,8 +58,11 @@ import type {
 import type SessionEntries from '@src/types/onyx/SessionEntries';
 import DateUtils from '@libs/DateUtils';
 import isEqual from 'lodash/isEqual';
+import isPlainObject from 'lodash/isPlainObject';
 import type {User} from 'firebase/auth';
 import CONST from '@src/CONST';
+import ERRORS from '@src/ERRORS';
+import type {ErrorKey} from '@src/ERRORS';
 import generatePushID from '@libs/generatePushID';
 import Onyx from 'react-native-onyx';
 import type {
@@ -208,7 +211,8 @@ function sessionWriteAckData(sessionId: DrinkingSessionId): OnyxUpdate {
  * permanently dropped in an earlier run; see `saveDrinkingSessionData`). The
  * optimistic data resurfaces the session in the cached snapshot, and only a
  * successful delivery clears the parked entry, so the payload survives any
- * number of further failed runs.
+ * number of further failed runs. The user was told when the save was refused,
+ * and isn't told again.
  */
 function resendUnsyncedSessionWrites(): void {
   const entries = Object.values(unsyncedSessionWrites ?? {});
@@ -1413,6 +1417,76 @@ function getSharedMetaChange(
   return {patch: op.patch, undo};
 }
 
+/** What a refused op of a solo session does besides undoing its own change. */
+type OpRefusal = {
+  /** What to tell the user */
+  error: ErrorKey;
+
+  /** What goes back with every undo (`getStoredUndoBase`) */
+  undoBase?: SessionPatch;
+
+  /** What undoes the `start` of a new session, which says nothing of it */
+  startUndo?: OnyxUpdate;
+};
+
+/**
+ * What the undo of a change to a stored session puts back besides the change.
+ * The user may have deleted the session since, and then the undo is all there
+ * is of it until the delete is answered. Without a start, the calendar can't
+ * place it and throws.
+ */
+function getStoredUndoBase(session: DrinkingSession): SessionPatch {
+  return {start_time: session.start_time};
+}
+
+/** `undo`, with every value that `earlier` puts back as well taken from there. */
+function withEarlierUndo(undo: unknown, earlier: unknown): unknown {
+  if (earlier === undefined) {
+    return undo;
+  }
+  if (!isPlainObject(undo) || !isPlainObject(earlier)) {
+    return earlier;
+  }
+  const earlierFields = earlier as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(undo as Record<string, unknown>).map(([field, value]) => [
+      field,
+      withEarlierUndo(value, earlierFields[field]),
+    ]),
+  );
+}
+
+/**
+ * The undo of a write to a session, when earlier writes to it are still
+ * unanswered. What it would put back may be the work of one of those, and the
+ * server may refuse that one too, so it goes back to before the first of them.
+ * The answers to the ones that go through are applied once the queue is empty,
+ * on top of this.
+ */
+function undoPastPendingWrites(
+  sessionId: DrinkingSessionId,
+  undo: OnyxUpdate,
+): OnyxUpdate {
+  const value = queuedOrInFlightRequests()
+    .filter(
+      request =>
+        (request.data as {sessionId?: string} | undefined)?.sessionId ===
+        sessionId,
+    )
+    // The oldest write has the last word.
+    .reverse()
+    .flatMap(request => request.failureData ?? [])
+    .filter(
+      update =>
+        update.key === undo.key && update.onyxMethod === Onyx.METHOD.MERGE,
+    )
+    .reduce<unknown>(
+      (undone, update) => withEarlierUndo(undone, update.value),
+      undo.value,
+    );
+  return {...undo, value} as OnyxUpdate;
+}
+
 /**
  * Send a list of ops, each with its own optimistic and failure data (RFC
  * §5.3). `API.write` puts every op in the persisted queue synchronously, so an
@@ -1426,11 +1500,16 @@ function getSharedMetaChange(
  * One op's rejection rolls back only that op's change: the ops of a save are
  * independent, so a refused `add_entry` must not undo the note that saved
  * alongside it.
+ *
+ * With `refusal` the user is told when the server refuses one. Never for a
+ * drink logged, changed or removed in a live session. A shared session has a
+ * notice of its own (`SessionOpRejections`).
  */
 function sendSessionOps(
   ops: PendingSessionOp[],
   sessionId: DrinkingSessionId,
   apply: PatchApplier,
+  refusal?: OpRefusal,
 ): void {
   // A shared session takes fewer ops than a solo one, and refuses the rest
   // (`adaptOpsForSharedSession`). Adapting here covers every way in: a save,
@@ -1466,11 +1545,22 @@ function sendSessionOps(
       onyxData.rebaseData = patches;
     }
     if (Object.keys(op.undo).length > 0) {
-      onyxData.failureData = [apply(op.undo)];
+      // Not the start of a shared session: its host may have moved it since.
+      const undoBase = isShared ? undefined : refusal?.undoBase;
+      onyxData.failureData = [apply({...undoBase, ...op.undo})];
       if (sharedChange) {
         onyxData.failureData.push(
           sharedSessionApplier(sessionId)(sharedChange.undo),
         );
+      }
+    }
+    if (refusal && !isShared) {
+      onyxData.refusalError = refusal.error;
+      onyxData.failureData = onyxData.failureData?.map(update =>
+        undoPastPendingWrites(sessionId, update),
+      );
+      if (refusal.startUndo && op.type === CONST.SESSION_OP.TYPE.START) {
+        onyxData.failureData = [refusal.startUndo];
       }
     }
     sendSessionOp({sessionId, type: op.type, payload: op.payload}, onyxData);
@@ -1489,7 +1579,9 @@ function sendLiveMetaOp(
   if (!session?.id || !shouldUseSessionOps(session)) {
     return false;
   }
-  sendSessionOps([op], session.id, liveBufferApplier());
+  sendSessionOps([op], session.id, liveBufferApplier(), {
+    error: ERRORS.SESSION.CHANGE_FAILED,
+  });
   return true;
 }
 
@@ -1505,10 +1597,16 @@ function sendLiveSessionDiff(
   if (!stored.id || !shouldUseSessionOps(stored)) {
     return false;
   }
-  sendSessionOps(
-    buildSessionDiffOps(stored, edited, options),
-    stored.id,
-    liveBufferApplier(),
+  const {id} = stored;
+  // One by one, in order: a drink that moves along with the date is still a
+  // drink of a live session, and its refusal stays quiet.
+  buildSessionDiffOps(stored, edited, options).forEach(op =>
+    sendSessionOps(
+      [op],
+      id,
+      liveBufferApplier(),
+      op.patch.entries ? undefined : {error: ERRORS.SESSION.CHANGE_FAILED},
+    ),
   );
   return true;
 }
@@ -1660,6 +1758,8 @@ async function startLiveDrinkingSession(
       buildSessionDiffOps(undefined, newSessionData),
       newSessionId,
       cachedSessionApplier(user.uid, newSessionId),
+      // Nothing is taken back: the session stays, with the drinks in it.
+      {error: ERRORS.SESSION.START_FAILED},
     );
     // The `start` op carries no patch of its own (the server writes the
     // session), so the cached snapshot gets its optimistic copy here, the same
@@ -1788,10 +1888,19 @@ function saveSessionThroughOps(
       type: CONST.SESSION_OP.TYPE.END,
       payload: {end_time: newSessionData.end_time},
       patch: {ongoing: false, end_time: newSessionData.end_time},
-      undo: {},
+      // Not stored, it is still the session the user was in.
+      undo: stored
+        ? {ongoing: stored.ongoing ?? null, end_time: stored.end_time}
+        : {ongoing: true},
     });
   }
-  sendSessionOps(ops, sessionKey, cachedSessionApplier(userID, sessionKey));
+  sendSessionOps(ops, sessionKey, cachedSessionApplier(userID, sessionKey), {
+    error: ERRORS.SESSION.SAVE_FAILED,
+    undoBase: getStoredUndoBase(stored ?? newSessionData),
+    startUndo: sessionIsLive
+      ? undefined
+      : cachedSessionPatch(userID, sessionKey, null),
+  });
   // The ops' own patches cover what each of them changed; this puts the whole
   // saved session in the cached snapshot at once, so the summary screen the
   // user lands on reads the session rather than waiting for the round trips.
@@ -1869,6 +1978,10 @@ async function saveDrinkingSessionData(
       // never dropped). Nothing later re-sends a finalize, so park the full
       // payload; the next app run re-enqueues it once
       // (`resendUnsyncedSessionWrites`) and a successful delivery clears it.
+      // The session stays as saved on this device, and the user is told so.
+      ...(!isSharedSessionId(sessionKey) && {
+        refusalError: ERRORS.SESSION.NOT_SAVED_YET,
+      }),
       failureData: [
         {
           onyxMethod: Onyx.METHOD.MERGE,
@@ -1966,6 +2079,18 @@ async function sendSessionDelete(
   // (Kiroku#1917). Whatever put it there, deleting the session drops every
   // local copy of it, or Home keeps a live card for a session that is gone
   // and the next drink would re-create it on the server.
+  //
+  // What a refusal puts back is read first. For a live session that is the
+  // buffer's copy: the stored one can lack its drinks until it ends. Only the
+  // stored copy goes back, never the buffer, which may hold the user's next
+  // session by then. Home takes a running one from there at the next app open.
+  // A session that was never saved has nothing to come back to.
+  const live = sessionIsLive
+    ? DSUtils.getDrinkingSessionData(sessionKey)
+    : undefined;
+  const deleted = live
+    ? withCachedPhotos(userID, sessionKey, live)
+    : cachedSessions?.[userID]?.[sessionKey];
   const isBuffered = detachLiveBuffer(sessionKey, sessionIsLive);
   const optimisticData: OnyxUpdate[] = [
     cachedSessionPatch(userID, sessionKey, null),
@@ -1995,6 +2120,17 @@ async function sendSessionDelete(
       // A later snapshot that still lists the session is older than this
       // delete and must not resurrect it as live.
       successData: [sessionWriteAckData(sessionKey)],
+      ...(deleted && {
+        refusalError: sessionIsLive
+          ? ERRORS.SESSION.DISCARD_FAILED
+          : ERRORS.SESSION.DELETE_FAILED,
+        failureData: [
+          undoPastPendingWrites(
+            sessionKey,
+            cachedSessionPatch(userID, sessionKey, deleted),
+          ),
+        ],
+      }),
     },
   );
 
@@ -2456,8 +2592,37 @@ function sendStoredMetaOp(
   if (!userID || !shouldUseSessionOps(session)) {
     return false;
   }
-  sendSessionOps([op], sessionId, cachedSessionApplier(userID, sessionId));
+  sendSessionOps([op], sessionId, cachedSessionApplier(userID, sessionId), {
+    error: ERRORS.SESSION.CHANGE_FAILED,
+    undoBase: getStoredUndoBase(session),
+  });
   return true;
+}
+
+/**
+ * What a whole-session write that changes one field of a stored session does
+ * when the server refuses it: the field goes back, and the user is told.
+ */
+function getStoredChangeRefusal(
+  userID: UserID,
+  sessionId: DrinkingSessionId,
+  session: DrinkingSession,
+  undo: SessionPatch,
+): Pick<OnyxData, 'failureData' | 'refusalError'> {
+  return {
+    failureData: [
+      undoPastPendingWrites(
+        sessionId,
+        cachedSessionApplier(
+          userID,
+          sessionId,
+        )({...getStoredUndoBase(session), ...undo}),
+      ),
+    ],
+    ...(!isSharedSessionId(sessionId) && {
+      refusalError: ERRORS.SESSION.CHANGE_FAILED,
+    }),
+  };
 }
 
 /**
@@ -2534,6 +2699,9 @@ function updateSessionName(
     {
       optimisticData: sessionUpsertOptimisticData(userID, sessionId, renamed),
       rebaseData: cachedSessionReplace(userID, sessionId, renamed),
+      ...getStoredChangeRefusal(userID, sessionId, session, {
+        name: session.name ?? null,
+      }),
     },
   );
 }
@@ -2606,6 +2774,9 @@ function updateSessionVisibility(
     {
       optimisticData: sessionUpsertOptimisticData(userID, sessionId, updated),
       rebaseData: cachedSessionReplace(userID, sessionId, updated),
+      ...getStoredChangeRefusal(userID, sessionId, session, {
+        visibility: session.visibility ?? null,
+      }),
     },
   );
 }

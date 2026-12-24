@@ -8,10 +8,12 @@
  * times are the host's to change, and someone who is no longer in the session
  * keeps only what is theirs alone.
  *
- * And what the host's end does with a round they have only just removed.
+ * And what the host's end does with a round they have only just removed, and
+ * what End and Save say when there is more in the session than one can hold.
  */
 import React from 'react';
 import {act, render, screen} from '@testing-library/react-native';
+import showAlert from '@components/Alert';
 import DrinkingSessionWindow from '@components/DrinkingSessionWindow';
 import type {SharedSessionAccess} from '@hooks/useSharedSessionAccess';
 import * as DrinkRemoval from '@userActions/DrinkRemoval';
@@ -119,6 +121,7 @@ jest.mock('@components/SessionDetailsWindow', () => ({
   __esModule: true,
   default: () => null,
 }));
+jest.mock('@components/Alert', () => ({__esModule: true, default: jest.fn()}));
 jest.mock('@components/OfflineIndicator', () => ({
   __esModule: true,
   default: () => null,
@@ -510,5 +513,59 @@ describe('ending a session right after removing a round from it', () => {
     const [, saved] = jest.mocked(DS.saveDrinkingSessionData).mock.calls[0];
     expect(saved.entries?.inRound?.deleted).toBe(true);
     expect(saved.entries?.kept?.deleted).toBeUndefined();
+  });
+});
+
+describe('a session over the most units one can hold', () => {
+  const withTooMany = (session: DrinkingSession) =>
+    ({
+      ...session,
+      shared: undefined,
+      entries: {
+        many: {
+          ts: START,
+          key: 'beer',
+          count: CONST.MAX_ALLOWED_UNITS + 1,
+          source: CONST.SESSION.ENTRY_SOURCE.PHONE,
+        },
+      },
+    }) as unknown as DrinkingSession;
+
+  beforeEach(() => {
+    jest.mocked(showAlert).mockClear();
+    jest.mocked(DS.saveDrinkingSessionData).mockClear();
+    mockAccess = access({
+      isShared: false,
+      sharedSession: undefined,
+      canEnd: true,
+    });
+  });
+
+  const expectToldWhy = () => {
+    expect(showAlert).toHaveBeenCalledTimes(1);
+    expect(showAlert).toHaveBeenCalledWith(
+      'liveSessionScreen.tooManyUnits.title',
+      `liveSessionScreen.tooManyUnits.message:{"maxUnits":${CONST.MAX_ALLOWED_UNITS}}`,
+    );
+    expect(DS.saveDrinkingSessionData).not.toHaveBeenCalled();
+  };
+
+  it('says why it can’t be ended', async () => {
+    renderWindow(withTooMany(live));
+    act(() => mockHeaderProps?.onFinishPress?.());
+    await act(async () => {
+      mockConfirm?.onConfirm();
+      await Promise.resolve();
+    });
+    expectToldWhy();
+  });
+
+  it('says why its changes can’t be saved', async () => {
+    renderWindow(withTooMany(past));
+    await act(async () => {
+      mockHeaderProps?.onFinishPress?.();
+      await Promise.resolve();
+    });
+    expectToldWhy();
   });
 });

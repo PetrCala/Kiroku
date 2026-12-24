@@ -23,7 +23,7 @@ async function startEditSessionForDate(
     const newSession = await DS.getNewSessionToEdit(user, date, timezone);
     await DS.navigateToEditSessionScreen(newSession?.id);
   } catch (error) {
-    ErrorUtils.raiseAppError(ERRORS.DATABASE.USER_CREATION_FAILED, error);
+    ErrorUtils.raiseAppError(ERRORS.SESSION.START_FAILED, error);
   } finally {
     await App.setLoadingText(null);
   }
