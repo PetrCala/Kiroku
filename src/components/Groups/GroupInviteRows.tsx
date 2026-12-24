@@ -75,7 +75,7 @@ function GroupInviteRows({invites}: GroupInviteRowsProps) {
           onPress={() => setIsExpanded(!isExpanded)}
           style={styles.groupInvitesMore}
           testID="group-invites-more">
-          <Text style={[styles.groupRowDetail, styles.textStrong]}>
+          <Text style={[styles.mutedTextLabel, styles.textStrong]}>
             {isExpanded
               ? translate('groups.invites.less')
               : translate('groups.invites.more', {count: foldedCount})}

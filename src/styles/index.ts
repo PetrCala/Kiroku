@@ -3455,7 +3455,8 @@ const staticStyles = (theme: ThemeColors) =>
       alignItems: 'center',
     },
 
-    sessionPhotoViewerButton: {
+    // An icon to tap, with all the room a finger needs.
+    iconTouchTarget: {
       width: variables.touchTargetSize,
       height: variables.touchTargetSize,
       alignItems: 'center',
@@ -3499,13 +3500,13 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.skeletonBase,
     },
 
-    joinSessionEntry: {
+    // A quiet line at the end of the friend list, under its border.
+    friendListEndLine: {
       minHeight: 56,
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: 20,
       paddingVertical: 12,
-      marginTop: 8,
       gap: 12,
     },
 
@@ -3529,14 +3530,6 @@ const staticStyles = (theme: ThemeColors) =>
       paddingVertical: 8,
       gap: 10,
       backgroundColor: theme.cardSoftBG,
-    },
-
-    friendRequestsRowAvatar: {
-      borderRadius: variables.avatarSizeSmall / 2 + 2,
-      borderWidth: 2,
-      overflow: 'hidden',
-      borderColor: theme.cardSoftBG,
-      backgroundColor: theme.buttonDefaultBG,
     },
 
     inviteAppDivider: {
@@ -3690,7 +3683,8 @@ const staticStyles = (theme: ThemeColors) =>
       textAlign: 'center',
     },
 
-    sessionInviteCard: {
+    // The card with a QR code to scan, for a session or a group.
+    qrCodeCard: {
       width: '100%',
       alignItems: 'center',
       paddingHorizontal: 16,
@@ -3700,14 +3694,6 @@ const staticStyles = (theme: ThemeColors) =>
       borderRadius: variables.componentBorderRadiusCard,
       backgroundColor: theme.cardBG,
       borderColor: theme.border,
-    },
-
-    sessionInvitesCardStackedAvatar: {
-      borderRadius: variables.avatarSizeNormal / 2 + 2,
-      borderWidth: 2,
-      borderColor: theme.cardSoftBG,
-      backgroundColor: theme.buttonDefaultBG,
-      overflow: 'hidden',
     },
 
     sessionInviteResetRow: {
@@ -3994,46 +3980,20 @@ const staticStyles = (theme: ThemeColors) =>
       overflow: 'hidden',
     },
 
-    stackedAvatarPlace: (
-      size: number,
-      overlap: number,
-      ringColor: string,
-      {index, count}: {index: number; count: number},
-    ) =>
-      ({
-        marginLeft: index === 0 ? 0 : -overlap,
-        zIndex: count - index,
-        borderRadius: size / 2 + variables.stackedAvatarBorderWidth,
-        borderColor: ringColor,
-      }) satisfies ViewStyle,
-
-    stackedAvatarPhoto: (size: number) =>
-      ({
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-      }) satisfies ImageStyle,
-
     // Groups (docs/groups.md): everything that only their screens and
     // components use, each key starting with `group`.
+
+    // What's picked, of the groups or of the pictures.
+    groupOptionPicked: {
+      borderColor: theme.success,
+      backgroundColor: theme.cardSoftBG,
+    },
+
     groupTile: {
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: theme.cardSoftBG,
     },
-
-    groupTileSize: (size: number) =>
-      ({
-        width: size,
-        height: size,
-        borderRadius: size * variables.groupTileRadiusRatio,
-      }) satisfies ViewStyle,
-
-    groupTileText: (size: number) =>
-      ({
-        fontSize: size * variables.groupTileFontRatio,
-        lineHeight: size * variables.groupTileLineHeightRatio,
-      }) satisfies TextStyle,
 
     // The group's page, its month, and starting a session with it
     // (docs/groups.md, 9.3 and 9.4).
@@ -4044,18 +4004,6 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.cardSoftBG,
     },
 
-    // Text as quiet as the section headings it stands beside.
-    groupQuietText: {
-      color: theme.icon,
-    },
-
-    groupHeaderButton: {
-      width: variables.minTouchTargetSize,
-      height: variables.minTouchTargetSize,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-
     // Two of these stand side by side, also in Czech and 320 wide.
     groupPageButton: {
       minHeight: variables.componentSizeMedium,
@@ -4064,14 +4012,7 @@ const staticStyles = (theme: ThemeColors) =>
 
     // A button in a card or at the end of a list, still as tall as a finger.
     groupCardButton: {
-      minHeight: variables.minTouchTargetSize,
-    },
-
-    groupLiveDot: {
-      width: 8,
-      height: 8,
-      borderRadius: 4,
-      backgroundColor: theme.danger,
+      minHeight: variables.touchTargetSize,
     },
 
     // One line that leads somewhere, across the page.
@@ -4135,64 +4076,30 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.cardSoftBG,
     },
 
-    // The way out of the comparison: there for whoever looks for it.
     // An action nobody is pushed to: a line of text, as tall as a finger.
     groupQuietLink: {
       alignSelf: 'center',
       justifyContent: 'center',
-      minHeight: variables.minTouchTargetSize,
+      minHeight: variables.touchTargetSize,
       paddingHorizontal: 16,
     },
 
-    // The groups over the friend list, when inviting to a shared session.
-    groupChips: {
-      alignItems: 'center',
-      gap: 8,
-      paddingHorizontal: 16,
-      paddingVertical: 8,
-    },
-
+    // One of the groups over the friend list, when inviting to a shared session.
     groupChip: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
       maxWidth: 220,
-      minHeight: variables.minTouchTargetSize,
+      minHeight: variables.touchTargetSize,
       paddingLeft: 8,
       paddingRight: 14,
       borderWidth: 1,
-      borderRadius: variables.minTouchTargetSize / 2,
+      borderRadius: variables.touchTargetSize / 2,
       borderColor: theme.border,
-    },
-
-    groupChipPicked: {
-      borderColor: theme.success,
-      backgroundColor: theme.cardSoftBG,
     },
 
     // Groups on the Friends tab, and the screens for joining a group, inviting
     // to it, its people, its settings and its form (docs/groups.md, 4.1 to 4.7).
-    groupRowTitle: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
-      color: theme.heading,
-      fontSize: variables.fontSizeNormal,
-      lineHeight: variables.fontSizeNormalHeight,
-    },
-
-    groupRowDetail: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE,
-      color: theme.textSupporting,
-      fontSize: variables.fontSizeLabel,
-      lineHeight: variables.lineHeightLarge,
-    },
-
-    groupInviteRow: {
-      minHeight: 72,
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingRight: 16,
-    },
-
     groupInviteRowContent: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -4203,18 +4110,9 @@ const staticStyles = (theme: ThemeColors) =>
       paddingVertical: 10,
     },
 
-    groupDeclineButton: {
-      width: variables.componentSizeSmall,
-      height: variables.componentSizeSmall,
-      borderRadius: variables.componentSizeSmall / 2,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.buttonDefaultBG,
-    },
-
     // Starts where the invites' names do.
     groupInvitesMore: {
-      minHeight: variables.minTouchTargetSize,
+      minHeight: variables.touchTargetSize,
       justifyContent: 'center',
       paddingLeft: 16 + variables.avatarSizeMedium + variables.groupRowGap,
       paddingRight: 16,
@@ -4235,9 +4133,7 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     groupStripName: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE,
       width: '100%',
-      color: theme.text,
       fontSize: variables.groupStripNameFontSize,
       lineHeight: variables.lineHeightNormal,
       textAlign: 'center',
@@ -4256,10 +4152,7 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.danger,
     },
 
-    // The form of a group, no wider than a phone on a big screen.
     groupForm: {
-      width: '100%',
-      maxWidth: variables.groupColumnMaxWidth,
       gap: 24,
     },
 
@@ -4285,30 +4178,13 @@ const staticStyles = (theme: ThemeColors) =>
       borderColor: theme.transparent,
     },
 
-    groupIconPicked: {
-      borderColor: theme.success,
-      backgroundColor: theme.cardSoftBG,
-    },
-
     groupIconEmoji: {
       fontSize: variables.groupIconEmojiSize,
       lineHeight: variables.groupIconEmojiLineHeight,
     },
 
-    // Joining: the tile, the question and the facts, in the middle of the screen
-    // and at the same height in every state.
-    groupJoinBody: {
-      width: '100%',
-      flexGrow: 1,
-      alignItems: 'center',
-    },
-
     groupJoinText: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE,
       ...wordBreak.breakWord,
-      color: theme.text,
-      fontSize: variables.fontSizeNormal,
-      lineHeight: variables.fontSizeNormalHeight,
       textAlign: 'center',
       marginTop: 12,
     },
@@ -4321,20 +4197,7 @@ const staticStyles = (theme: ThemeColors) =>
 
     // Inviting: the card with the code, and the link under it.
     groupInviteColumn: {
-      width: '100%',
-      maxWidth: variables.groupColumnMaxWidth,
       gap: 20,
-    },
-
-    groupInviteCard: {
-      alignItems: 'center',
-      paddingHorizontal: 16,
-      paddingTop: 20,
-      paddingBottom: 24,
-      borderWidth: 1,
-      borderRadius: variables.componentBorderRadiusCard,
-      borderColor: theme.border,
-      backgroundColor: theme.cardBG,
     },
 
     // Two buttons side by side, each half of the bar. Under each other when a
@@ -4352,18 +4215,14 @@ const staticStyles = (theme: ThemeColors) =>
       minWidth: '48.5%',
     },
 
-    groupInviteActionButton: {
-      paddingHorizontal: 12,
-    },
-
     groupLinkRow: {
-      minHeight: variables.minTouchTargetSize,
+      minHeight: variables.touchTargetSize,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
       paddingHorizontal: 16,
       borderWidth: 1,
-      borderRadius: variables.minTouchTargetSize / 2,
+      borderRadius: variables.touchTargetSize / 2,
       borderColor: theme.border,
     },
 
@@ -4398,13 +4257,9 @@ const staticStyles = (theme: ThemeColors) =>
       flexBasis: 104,
     },
 
-    // The dots line up with the edge of the card, and the finger gets all of 44.
+    // The dots line up with the edge of the card.
     groupMemberMenuButton: {
-      width: variables.minTouchTargetSize,
-      height: variables.minTouchTargetSize,
       marginRight: -12,
-      alignItems: 'center',
-      justifyContent: 'center',
     },
 
     // The settings, and picking one of several: rows on cards.
@@ -4424,21 +4279,6 @@ const staticStyles = (theme: ThemeColors) =>
       paddingHorizontal: 20,
       paddingVertical: 12,
       gap: variables.groupRowGap,
-    },
-
-    groupFirstLine: {
-      minHeight: 56,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      paddingHorizontal: 20,
-      paddingVertical: 12,
-    },
-
-    groupFirstLineText: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE,
-      color: theme.icon,
-      fontSize: variables.fontSizeLabel,
     },
   }) satisfies StaticStyles;
 
@@ -4694,6 +4534,26 @@ const dynamicStyles = (theme: ThemeColors) =>
     ) =>
       ({
         transform: [{translateY}, {translateX}, {scale}],
+      }) satisfies TextStyle,
+
+    // The ring around one of a few overlapping photos, in the colour behind them.
+    stackedAvatarRing: (size: number, ringColor: string) =>
+      ({
+        borderRadius: size / 2 + variables.stackedAvatarBorderWidth,
+        borderColor: ringColor,
+      }) satisfies ViewStyle,
+
+    groupTileSize: (size: number) =>
+      ({
+        width: size,
+        height: size,
+        borderRadius: size * variables.groupTileRadiusRatio,
+      }) satisfies ViewStyle,
+
+    groupTileText: (size: number) =>
+      ({
+        fontSize: size * variables.groupTileFontRatio,
+        lineHeight: size * variables.groupTileLineHeightRatio,
       }) satisfies TextStyle,
   }) satisfies DynamicStyles;
 

@@ -75,12 +75,12 @@ function GroupMemberRow({
   );
   const text = (
     <View style={styles.groupMemberText}>
-      <Text style={styles.groupRowTitle} numberOfLines={1}>
+      <Text style={styles.headerText} numberOfLines={1}>
         {name}
       </Text>
       {line !== '' && (
         <Text
-          style={styles.groupRowDetail}
+          style={styles.mutedTextLabel}
           numberOfLines={1}
           testID={`group-member-role-${userID}`}>
           {line}
@@ -130,7 +130,7 @@ function GroupMemberRow({
               accessibilityRole={CONST.ROLE.BUTTON}
               disabled={isBusy}
               onPress={() => onOpenMenu(userID, name)}
-              style={styles.groupMemberMenuButton}
+              style={[styles.iconTouchTarget, styles.groupMemberMenuButton]}
               testID={`group-member-menu-${userID}`}>
               <Icon
                 src={KirokuIcons.ThreeDots}

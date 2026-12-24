@@ -114,7 +114,7 @@ function GroupForm({
           styles.pt2,
           styles.pb5,
         ]}>
-        <View style={styles.groupForm}>
+        <View style={[styles.w100, styles.narrowColumn, styles.groupForm]}>
           <View style={styles.alignItemsCenter}>
             <GroupTile icon={icon} name={name} size={72} />
           </View>
@@ -131,7 +131,7 @@ function GroupForm({
           <View style={styles.gap2}>
             <Text
               accessibilityRole="header"
-              style={[styles.groupRowDetail, styles.textStrong]}>
+              style={[styles.mutedTextLabel, styles.textStrong]}>
               {translate('groups.create.pictureLabel')}
             </Text>
             <GroupIconPicker

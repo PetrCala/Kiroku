@@ -33,7 +33,7 @@ function JoinSessionEntry() {
       accessibilityRole={CONST.ROLE.BUTTON}
       onPress={() => Navigation.navigate(ROUTES.SHARED_SESSION_JOIN_CODE)}
       testID="friends-join-session"
-      style={[styles.joinSessionEntry, styles.borderTop]}>
+      style={[styles.friendListEndLine, styles.borderTop, styles.mt2]}>
       <Icon
         src={KirokuIcons.Users}
         width={variables.iconSizeMedium}

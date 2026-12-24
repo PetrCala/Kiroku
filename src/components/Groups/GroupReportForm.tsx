@@ -121,7 +121,7 @@ function GroupReportForm({groupID, onDone}: GroupReportFormProps) {
           <Text
             accessibilityRole="alert"
             style={[
-              styles.groupRowDetail,
+              styles.mutedTextLabel,
               styles.textAlignCenter,
               styles.textDanger,
               styles.mb3,

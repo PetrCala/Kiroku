@@ -56,7 +56,7 @@ function GroupScreen({route}: GroupScreenProps) {
               onPress={() =>
                 Navigation.navigate(ROUTES.GROUP_SETTINGS.getRoute(groupID))
               }
-              style={styles.groupHeaderButton}
+              style={styles.iconTouchTarget}
               testID="group-settings">
               <Icon src={KirokuIcons.ThreeDots} fill={theme.heading} />
             </PressableWithoutFeedback>

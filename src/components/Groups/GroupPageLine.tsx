@@ -57,7 +57,7 @@ function GroupPageLine({
         style={[
           styles.textLabel,
           styles.flex1,
-          icon ? styles.groupQuietText : styles.textStrong,
+          icon ? styles.textIconColor : styles.textStrong,
         ]}>
         {text}
       </Text>

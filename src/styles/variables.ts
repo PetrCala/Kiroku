@@ -33,8 +33,6 @@ export default {
   componentSizeNormal: 40,
   componentSizeMedium: 48,
   componentSizeLarge: 52,
-  // As small as something to tap gets.
-  minTouchTargetSize: 44,
   spacing2: 8,
   componentBorderRadius: 8,
   componentBorderRadiusSmall: 4,
@@ -176,7 +174,6 @@ export default {
   groupTileLineHeightRatio: 0.625,
   // From a photo or a group's tile to the text, in a row of a list.
   groupRowGap: 14,
-  groupColumnMaxWidth: 420,
   groupIconEmojiSize: 26,
   groupIconEmojiLineHeight: 34,
   groupStripNameFontSize: getValueUsingPixelRatio(12, 18),

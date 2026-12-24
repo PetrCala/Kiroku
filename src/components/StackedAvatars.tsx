@@ -1,5 +1,6 @@
 import React from 'react';
 import {View} from 'react-native';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
 import ProfileImage from './ProfileImage';
 
@@ -37,6 +38,7 @@ function StackedAvatars({
   ringColor,
 }: StackedAvatarsProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   return (
     <View style={styles.flexRow}>
       {avatars.map(({id, photoUrl}, index) => (
@@ -44,14 +46,12 @@ function StackedAvatars({
           key={id}
           style={[
             styles.stackedAvatar,
-            styles.stackedAvatarPlace(size, overlap, ringColor, {
-              index,
-              count: avatars.length,
-            }),
+            styles.stackedAvatarRing(size, ringColor),
+            StyleUtils.getOverlappingItemStyle(index, avatars.length, overlap),
           ]}>
           <ProfileImage
             photoUrl={photoUrl}
-            style={styles.stackedAvatarPhoto(size)}
+            style={StyleUtils.getCircleStyle(size)}
           />
         </View>
       ))}

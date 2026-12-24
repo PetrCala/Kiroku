@@ -182,8 +182,9 @@ function GroupInviteView({groupID, group}: GroupInviteViewProps) {
           styles.alignItemsCenter,
           styles.p5,
         ]}>
-        <View style={styles.groupInviteColumn}>
-          <View style={styles.groupInviteCard}>
+        <View
+          style={[styles.w100, styles.narrowColumn, styles.groupInviteColumn]}>
+          <View style={styles.qrCodeCard}>
             <GroupTile icon={group.icon} name={group.name} size={52} />
             <Text
               style={[
@@ -197,7 +198,7 @@ function GroupInviteView({groupID, group}: GroupInviteViewProps) {
             </Text>
             <Text
               style={[
-                styles.groupRowDetail,
+                styles.mutedTextLabel,
                 styles.textAlignCenter,
                 styles.mt1,
                 styles.mb4,
@@ -246,7 +247,7 @@ function GroupInviteView({groupID, group}: GroupInviteViewProps) {
               fill={theme.icon}
             />
             <Text
-              style={[styles.groupRowDetail, styles.flex1]}
+              style={[styles.mutedTextLabel, styles.flex1]}
               numberOfLines={1}
               testID="group-invite-link">
               {copiedFrom || !link
@@ -274,7 +275,7 @@ function GroupInviteView({groupID, group}: GroupInviteViewProps) {
           <Button
             large
             success
-            innerStyles={styles.groupInviteActionButton}
+            innerStyles={styles.ph3}
             text={translate(
               copiedFrom === 'share'
                 ? 'groups.invite.linkCopied'
@@ -288,7 +289,7 @@ function GroupInviteView({groupID, group}: GroupInviteViewProps) {
         <View style={styles.groupInviteAction}>
           <Button
             large
-            innerStyles={styles.groupInviteActionButton}
+            innerStyles={styles.ph3}
             text={translate('groups.invite.pickFriends')}
             onPress={() =>
               Navigation.navigate(ROUTES.GROUP_INVITE_FRIENDS.getRoute(groupID))

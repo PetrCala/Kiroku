@@ -60,7 +60,7 @@ function GroupInviteRow({invite, inviterName}: GroupInviteRowProps) {
 
   return (
     <View testID={`group-invite-row-${groupID}`}>
-      <View style={styles.groupInviteRow}>
+      <View style={[styles.flexRow, styles.alignItemsCenter, styles.pr4]}>
         <PressableWithFeedback
           accessibilityLabel={`${name}, ${invitedYou}`}
           accessibilityRole={CONST.ROLE.BUTTON}
@@ -71,10 +71,10 @@ function GroupInviteRow({invite, inviterName}: GroupInviteRowProps) {
           <GroupTile icon={icon} name={name} size={52} />
           <View style={[styles.flex1, styles.gap1]}>
             {/* On a narrow phone the two buttons leave little for either. */}
-            <Text style={styles.groupRowTitle} numberOfLines={2}>
+            <Text style={styles.headerText} numberOfLines={2}>
               {name}
             </Text>
-            <Text style={styles.groupRowDetail} numberOfLines={2}>
+            <Text style={styles.mutedTextLabel} numberOfLines={2}>
               {invitedYou}
             </Text>
           </View>
@@ -89,7 +89,9 @@ function GroupInviteRow({invite, inviterName}: GroupInviteRowProps) {
           // The round button is smaller than a finger; pad its touch area to 44.
           shouldUseAutoHitSlop
           style={[
-            styles.groupDeclineButton,
+            styles.roundDeclineButton,
+            styles.alignItemsCenter,
+            styles.justifyContentCenter,
             isDeclineDisabled && styles.opacitySemiTransparent,
           ]}
           testID={`group-invite-decline-${groupID}`}>

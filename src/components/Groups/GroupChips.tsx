@@ -37,7 +37,12 @@ function GroupChips({chips, onPick}: GroupChipsProps) {
       keyboardShouldPersistTaps="always"
       showsHorizontalScrollIndicator={false}
       style={[styles.flexGrow0, styles.flexShrink0]}
-      contentContainerStyle={styles.groupChips}
+      contentContainerStyle={[
+        styles.alignItemsCenter,
+        styles.gap2,
+        styles.ph4,
+        styles.pv2,
+      ]}
       testID="group-chips">
       {chips.map(
         ({groupID, name, icon, isPicked, isDisabled, nextSelected}) => (
@@ -51,7 +56,7 @@ function GroupChips({chips, onPick}: GroupChipsProps) {
             disabled={isDisabled}
             disabledStyle={styles.opacitySemiTransparent}
             onPress={() => onPick(nextSelected)}
-            style={[styles.groupChip, isPicked && styles.groupChipPicked]}
+            style={[styles.groupChip, isPicked && styles.groupOptionPicked]}
             testID={`group-chip-${groupID}`}>
             <GroupTile icon={icon} name={name} size={28} />
             <Text

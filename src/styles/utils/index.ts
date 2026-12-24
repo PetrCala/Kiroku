@@ -652,7 +652,9 @@ function getAbsolutePositionStyle(
 /**
  * Returns a style that makes a circle of an element
  */
-function getCircleStyle(size: number): ViewStyle {
+function getCircleStyle(
+  size: number,
+): Pick<ImageStyle, 'width' | 'height' | 'borderRadius'> {
   return {
     width: size,
     height: size,

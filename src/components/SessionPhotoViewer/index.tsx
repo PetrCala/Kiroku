@@ -201,7 +201,7 @@ function SessionPhotoViewer({
                 accessibilityLabel={translate('common.close')}
                 accessibilityRole={CONST.ROLE.BUTTON}
                 onPress={onClose}
-                style={styles.sessionPhotoViewerButton}
+                style={styles.iconTouchTarget}
                 testID="session-photo-viewer-close">
                 <Icon
                   src={KirokuIcons.Close}
@@ -236,7 +236,7 @@ function SessionPhotoViewer({
                     accessibilityLabel={translate('common.more')}
                     accessibilityRole={CONST.ROLE.BUTTON}
                     onPress={onMorePress}
-                    style={styles.sessionPhotoViewerButton}
+                    style={styles.iconTouchTarget}
                     testID="session-photo-viewer-more">
                     <Icon
                       src={KirokuIcons.ThreeDots}
@@ -246,7 +246,7 @@ function SessionPhotoViewer({
                     />
                   </PressableWithFeedback>
                 ) : (
-                  <View style={styles.sessionPhotoViewerButton} />
+                  <View style={styles.iconTouchTarget} />
                 )}
               </View>
             </View>

@@ -42,7 +42,7 @@ function GroupIconPicker({value, onChange, label}: GroupIconPickerProps) {
             aria-checked={isPicked}
             onPress={() => onChange(icon)}
             wrapperStyle={styles.groupIconCell}
-            style={[styles.groupIcon, isPicked && styles.groupIconPicked]}
+            style={[styles.groupIcon, isPicked && styles.groupOptionPicked]}
             testID={`group-icon-${icon}`}>
             <Text style={styles.groupIconEmoji}>{getGroupEmoji(icon)}</Text>
           </PressableWithFeedback>

@@ -58,7 +58,7 @@ function GroupSessionCard({
   return (
     <View style={styles.groupCard} testID={`group-session-${sessionId}`}>
       <View style={[styles.flexRow, styles.alignItemsCenter, styles.mb1]}>
-        <View style={[styles.groupLiveDot, styles.mr2]} />
+        <View style={[styles.liveDot, styles.mr2]} />
         <Text
           style={[
             styles.textLabelSupporting,
