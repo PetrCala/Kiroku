@@ -19,16 +19,13 @@ import ONYXKEYS from '@src/ONYXKEYS';
 function useDeviceLocaleByDefault(): void {
   const [isUserDataHydrated] = useOnyx(ONYXKEYS.USER_DATA_HYDRATED);
   const preferences = useCurrentUserPreferences();
-  const [storedLocale, storedLocaleMetadata] = useOnyx(
-    ONYXKEYS.NVP_PREFERRED_LOCALE,
-  );
-  // An account's own language comes with the server's answer. Before that, or
-  // before the device's storage is read, a missing one says nothing.
+  const [storedLocale] = useOnyx(ONYXKEYS.NVP_PREFERRED_LOCALE);
+  // An account's own language comes with the server's answer. Before that a
+  // missing one says nothing.
   const isLocaleOpen =
     isUserDataHydrated === true &&
     preferences !== undefined &&
     !preferences.locale &&
-    storedLocaleMetadata.status === 'loaded' &&
     !storedLocale;
 
   useEffect(() => {
@@ -36,7 +33,9 @@ function useDeviceLocaleByDefault(): void {
     if (!deviceLocale || deviceLocale === CONST.LOCALES.DEFAULT) {
       return;
     }
-    App.setLocale(deviceLocale);
+    // Waits for the device's storage. The status `useOnyx` gives can't tell: it
+    // stays `loading` for a key that was emptied since the app started.
+    App.setLocaleByDefault(deviceLocale);
   }, [isLocaleOpen]);
 }
 
