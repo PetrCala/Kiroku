@@ -7,6 +7,7 @@ import Section from '@components/Section';
 import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
+import useSteadyPress from '@hooks/useSteadyPress';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
 import type {Feedback, NicknameToId} from '@src/types/onyx';
@@ -80,6 +81,11 @@ function SeeFeedbackScreen() {
     fetchNicknames();
   }, [feedbackList]);
 
+  const feedbackEntries = Object.entries(feedbackList ?? {});
+  const deleteIfSteady = useSteadyPress(
+    feedbackEntries.map(([id]) => id).join(),
+  );
+
   const deleteFeedback = (feedbackKey: string, feedback: Feedback) => {
     removeFeedback(feedbackKey, feedback);
   };
@@ -90,7 +96,7 @@ function SeeFeedbackScreen() {
         icon={KirokuIcons.ThinX}
         iconFill={theme.textError}
         style={styles.bgTransparent}
-        onPress={() => deleteFeedback(id, feedback)}
+        onPress={() => deleteIfSteady(() => deleteFeedback(id, feedback))}
       />
     );
   };
@@ -106,8 +112,6 @@ function SeeFeedbackScreen() {
     );
     return `${localizedTime} - ${nicknames[userId]}`;
   };
-
-  const feedbackEntries = Object.entries(feedbackList ?? {});
 
   return (
     <ScreenWrapper testID={SeeFeedbackScreen.displayName}>

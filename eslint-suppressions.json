@@ -783,9 +783,6 @@
   "src/screens/Social/FriendRequestScreen.tsx": {
     "@typescript-eslint/switch-exhaustiveness-check": {
       "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 2
     }
   },
   "src/styles/utils/generators/ModalStyleUtils.ts": {

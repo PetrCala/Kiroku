@@ -1,6 +1,7 @@
 import semver from 'semver';
 import {isBlocked} from '@libs/BlockUtils';
 import type {FeatureFlag} from '@libs/FeatureFlags';
+import isHiddenByPendingDelete from '@libs/isHiddenByPendingDelete';
 import CONST from '@src/CONST';
 import type {
   NotificationId,
@@ -8,7 +9,6 @@ import type {
   NotificationsData,
 } from '@src/types/onyx';
 import type {Timestamp, UserList} from '@src/types/onyx/OnyxCommon';
-import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import getNotificationDefinition from './definitions';
 import type {
   NotificationDefinition,
@@ -75,22 +75,6 @@ function isAnnouncementOff(
   return !!required && !!current && semver.lt(current, required);
 }
 
-/**
- * Declined, and the server is being told: `OfflineWithFeedback` has already
- * taken the row off the screen, so it isn't counted either. It's back if the
- * server refuses.
- */
-function isLeaving(
-  {pendingAction, errors}: WaitingNotification,
-  isOffline: boolean,
-): boolean {
-  return (
-    pendingAction === CONST.RED_BRICK_ROAD_PENDING_ACTION.DELETE &&
-    !isOffline &&
-    isEmptyObject(errors)
-  );
-}
-
 /** Newest first. Two of the same moment keep a steady order by their ids. */
 function compareNewestFirst(a: ToldNotification, b: ToldNotification): number {
   if (a.record.created_at !== b.record.created_at) {
@@ -147,7 +131,8 @@ function getNotificationList(
       notification =>
         !isTypeOff(notification.type) &&
         !isActorBlocked(notification.actorID) &&
-        !isLeaving(notification, isOffline),
+        // Declined, and off the screen already, so it isn't counted either.
+        !isHiddenByPendingDelete(notification, isOffline),
     )
     .map(notification => ({notification}));
   const waitingByKey = new Map(

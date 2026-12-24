@@ -10,7 +10,9 @@ const PAUSE = 400;
  * from the last press, because a row may also leave when the server answers, or
  * come just as somebody taps.
  *
- * @param order The keys of the rows on screen, top to bottom, as one string
+ * @param order The keys of the rows on screen, top to bottom, as one string. Leave
+ * out a row that's in the data but hidden (`isHiddenByPendingDelete`): it left the
+ * screen when it was tapped, not when the server answers.
  * @returns Runs what it's given, unless the rows have only just moved
  */
 function useSteadyPress(order: string): (onPress: () => void) => void {

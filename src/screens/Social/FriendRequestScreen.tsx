@@ -13,9 +13,11 @@ import FriendOfflineFeedback from '@components/Social/FriendOfflineFeedback';
 import * as Profile from '@userActions/Profile';
 import GrayHeader from '@components/Header/GrayHeader';
 import {objKeys} from '@libs/DataHandling';
+import isHiddenByPendingDelete from '@libs/isHiddenByPendingDelete';
 import CONST from '@src/CONST';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useNetwork from '@hooks/useNetwork';
+import useSteadyPress from '@hooks/useSteadyPress';
 import NoFriendInfo from '@components/Social/NoFriendInfo';
 import {isEmptyArray, isEmptyObject} from '@src/types/utils/EmptyObject';
 import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
@@ -33,26 +35,33 @@ import ERRORS from '@src/ERRORS';
 
 type FriendRequestButtonsProps = {
   requestId: UserID;
+
+  /** Answered already, and the server hasn't said yet. */
+  isAnswering: boolean;
+
+  /** Gives the answer, unless the rows have only just moved */
+  onAnswer: (giveAnswer: () => void) => void;
 };
 
-type FriendRequestComponentProps = {
+type FriendRequestComponentProps = FriendRequestButtonsProps & {
   requestStatus: FriendRequestStatus | undefined;
-  requestId: string;
 };
 
-type FriendRequestItemProps = {
-  requestId: string;
+type FriendRequestItemProps = FriendRequestButtonsProps & {
   friendRequests: FriendRequestList | undefined;
   displayData: ProfileList;
 };
 
 // Component to be shown for a received friend request
-function FriendRequestButtons({requestId}: FriendRequestButtonsProps) {
+function FriendRequestButtons({
+  requestId,
+  isAnswering,
+  onAnswer,
+}: FriendRequestButtonsProps) {
   const {auth} = useFirebase();
   const user = auth.currentUser;
   const styles = useThemeStyles();
   const {translate} = useLocalize();
-  const [isLoading, setIsLoading] = useState<boolean>(false);
   if (!user) {
     return;
   }
@@ -60,9 +69,7 @@ function FriendRequestButtons({requestId}: FriendRequestButtonsProps) {
   const handleAcceptPress = () => {
     (async () => {
       try {
-        setIsLoading(true);
         Friends.acceptFriendRequest(requestId);
-        setIsLoading(false);
       } catch (error) {
         ErrorUtils.raiseAppError(
           ERRORS.USER.FRIEND_REQUEST_ACCEPT_FAILED,
@@ -75,9 +82,7 @@ function FriendRequestButtons({requestId}: FriendRequestButtonsProps) {
   const handleRejectPress = () => {
     (async () => {
       try {
-        setIsLoading(true);
         Friends.deleteFriendRequest(requestId);
-        setIsLoading(false);
       } catch (error) {
         ErrorUtils.raiseAppError(ERRORS.USER.FEEDBACK_REMOVAL_FAILED, error);
       }
@@ -90,27 +95,30 @@ function FriendRequestButtons({requestId}: FriendRequestButtonsProps) {
         success
         key={`${requestId}-accept-request-button`}
         text={translate('friendRequestScreen.accept')}
-        onPress={handleAcceptPress}
-        isLoading={isLoading}
+        onPress={() => onAnswer(handleAcceptPress)}
+        isDisabled={isAnswering}
       />
       <Button
         danger
         key={`${requestId}-reject-request-button`}
         text={translate('friendRequestScreen.remove')}
-        onPress={handleRejectPress}
+        onPress={() => onAnswer(handleRejectPress)}
         style={styles.ml1}
-        isLoading={isLoading}
+        isDisabled={isAnswering}
       />
     </View>
   );
 }
 
 // Component to be shown when the friend request is pending
-function FriendRequestPending({requestId}: FriendRequestButtonsProps) {
+function FriendRequestPending({
+  requestId,
+  isAnswering,
+  onAnswer,
+}: FriendRequestButtonsProps) {
   const {auth} = useFirebase();
   const {translate} = useLocalize();
   const styles = useThemeStyles();
-  const [isLoading, setIsLoading] = useState<boolean>(false);
   const user = auth.currentUser;
 
   if (!user) {
@@ -120,9 +128,7 @@ function FriendRequestPending({requestId}: FriendRequestButtonsProps) {
   const handleRejectPress = () => {
     (async () => {
       try {
-        setIsLoading(true);
         Friends.deleteFriendRequest(requestId);
-        setIsLoading(false);
       } catch (error) {
         ErrorUtils.raiseAppError(ERRORS.USER.FEEDBACK_REMOVAL_FAILED, error);
       }
@@ -133,9 +139,9 @@ function FriendRequestPending({requestId}: FriendRequestButtonsProps) {
     <View style={[styles.flexRow, styles.alignItemsCenter]}>
       <Button
         danger
-        onPress={handleRejectPress}
+        onPress={() => onAnswer(handleRejectPress)}
         text={translate('common.cancel')}
-        isLoading={isLoading}
+        isDisabled={isAnswering}
       />
     </View>
   );
@@ -145,6 +151,8 @@ function FriendRequestPending({requestId}: FriendRequestButtonsProps) {
 function FriendRequestComponent({
   requestStatus,
   requestId,
+  isAnswering,
+  onAnswer,
 }: FriendRequestComponentProps) {
   switch (requestStatus) {
     case CONST.FRIEND_REQUEST_STATUS.RECEIVED:
@@ -152,6 +160,8 @@ function FriendRequestComponent({
         <FriendRequestButtons
           key={`${requestId}-friend-request-buttons`}
           requestId={requestId}
+          isAnswering={isAnswering}
+          onAnswer={onAnswer}
         />
       );
     case CONST.FRIEND_REQUEST_STATUS.SENT:
@@ -159,6 +169,8 @@ function FriendRequestComponent({
         <FriendRequestPending
           key={`${requestId}-friend-request-pending`}
           requestId={requestId}
+          isAnswering={isAnswering}
+          onAnswer={onAnswer}
         />
       );
     default:
@@ -170,6 +182,8 @@ function FriendRequestItem({
   requestId,
   friendRequests,
   displayData,
+  isAnswering,
+  onAnswer,
 }: FriendRequestItemProps) {
   if (!friendRequests || !displayData) {
     return null;
@@ -187,6 +201,8 @@ function FriendRequestItem({
         RightSideComponent={FriendRequestComponent({
           requestId,
           requestStatus,
+          isAnswering,
+          onAnswer,
         })}
       />
     </FriendOfflineFeedback>
@@ -205,23 +221,11 @@ function FriendRequestScreen() {
   const [loadingText] = useOnyx(ONYXKEYS.APP_LOADING_TEXT);
   const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);
   const [hasResolvedInitial, setHasResolvedInitial] = useState<boolean>(false);
-  const [friendRequests, setFriendRequests] = useState<
-    FriendRequestList | undefined
-  >();
-  const [requestsSent, setRequestsSent] = useState<string[]>([]);
   // Request ids whose profile fetch is in flight, so a re-run (e.g. when an
   // unrelated USER_DATA_LIST merge lands) doesn't re-request the same ids.
   const inFlightRef = useRef<Set<string>>(new Set());
-  const [requestsReceived, setRequestsReceived] = useState<string[]>([]);
-  const [requestsSentCount, setRequestsSentCount] = useState<number>(0);
-  const [requestsReceivedCount, setRequestsReceivedCount] = useState<number>(0);
-
-  useEffect(() => {
-    if (!userData) {
-      return;
-    }
-    setFriendRequests(userData?.friend_requests);
-  }, [userData]);
+  const [friendsMetadata] = useOnyx(ONYXKEYS.FRIENDS_METADATA);
+  const {friend_requests: friendRequests} = userData;
 
   // Render request profiles straight from the shared USER_DATA_LIST cache, so a
   // revisit (or a profile already pulled by the friend list) paints instantly.
@@ -266,7 +270,7 @@ function FriendRequestScreen() {
   // it never re-runs on reconnect — without this an offline mount leaves the
   // request profiles missing after going back online. The shared dedupe (Onyx +
   // in-flight set) means the reconnect call only fetches what's still missing.
-  useNetwork({
+  const {isOffline} = useNetwork({
     onReconnect: () => fetchMissingProfiles(),
   });
 
@@ -275,31 +279,45 @@ function FriendRequestScreen() {
   const isLoading =
     requestIDs.length > 0 && isEmptyObject(displayData) && !hasResolvedInitial;
 
-  useEffect(() => {
-    const newRequestsSent: string[] = [];
-    const newRequestsReceived: string[] = [];
-    if (!isEmptyObject(friendRequests)) {
-      Object.keys(friendRequests).forEach(requestId => {
-        if (!friendRequests) {
-          return;
-        }
-        if (friendRequests[requestId] === CONST.FRIEND_REQUEST_STATUS.SENT) {
-          newRequestsSent.push(requestId);
-        } else if (
-          friendRequests[requestId] === CONST.FRIEND_REQUEST_STATUS.RECEIVED
-        ) {
-          newRequestsReceived.push(requestId);
-        }
-      });
-    }
-    const newRequestsSentCount = newRequestsSent.length;
-    const newRequestsReceivedCount = newRequestsReceived.length;
+  // Read straight from the data, never copied into state: a copy is a render
+  // behind, and a removed row would come back for that long.
+  const requestsReceived = requestIDs.filter(
+    id => friendRequests?.[id] === CONST.FRIEND_REQUEST_STATUS.RECEIVED,
+  );
+  const requestsSent = requestIDs.filter(
+    id => friendRequests?.[id] === CONST.FRIEND_REQUEST_STATUS.SENT,
+  );
 
-    setRequestsSent(newRequestsSent);
-    setRequestsReceived(newRequestsReceived);
-    setRequestsSentCount(newRequestsSentCount);
-    setRequestsReceivedCount(newRequestsReceivedCount);
-  }, [friendRequests]);
+  // Both sections, because a row that leaves the first moves the second too. A
+  // request without a profile isn't drawn.
+  const answerIfSteady = useSteadyPress(
+    [...requestsReceived, ...requestsSent]
+      .filter(
+        id =>
+          !!displayData[id] &&
+          !isHiddenByPendingDelete(friendsMetadata?.[id], isOffline),
+      )
+      .join(),
+  );
+
+  const renderRequest = (requestId: UserID) => {
+    const {pendingAction, errors} = friendsMetadata?.[requestId] ?? {};
+    return (
+      <FriendRequestItem
+        key={`${requestId}-friend-request-item`}
+        requestId={requestId}
+        friendRequests={friendRequests}
+        displayData={displayData}
+        // A request that is still being sent can be cancelled.
+        isAnswering={
+          !!pendingAction &&
+          pendingAction !== CONST.RED_BRICK_ROAD_PENDING_ACTION.ADD &&
+          isEmptyObject(errors)
+        }
+        onAnswer={answerIfSteady}
+      />
+    );
+  };
 
   return (
     <ScreenWrapper testID={FriendRequestScreen.displayName}>
@@ -322,34 +340,16 @@ function FriendRequestScreen() {
                 <GrayHeader
                   headerText={translate(
                     'friendRequestScreen.requestsReceived',
-                    {requestsCount: requestsReceivedCount},
+                    {requestsCount: requestsReceived.length},
                   )}
                 />
-                <View>
-                  {requestsReceived.map(requestId => (
-                    <FriendRequestItem
-                      key={`${requestId}-friend-request-item`}
-                      requestId={requestId}
-                      friendRequests={friendRequests}
-                      displayData={displayData}
-                    />
-                  ))}
-                </View>
+                <View>{requestsReceived.map(renderRequest)}</View>
                 <GrayHeader
                   headerText={translate('friendRequestScreen.requestsSent', {
-                    requestsCount: requestsSentCount,
+                    requestsCount: requestsSent.length,
                   })}
                 />
-                <View>
-                  {requestsSent.map(requestId => (
-                    <FriendRequestItem
-                      key={`${requestId}-friend-request-item`}
-                      requestId={requestId}
-                      friendRequests={friendRequests}
-                      displayData={displayData}
-                    />
-                  ))}
-                </View>
+                <View>{requestsSent.map(renderRequest)}</View>
               </View>
             ) : (
               <NoFriendInfo

@@ -4,6 +4,7 @@ import {View} from 'react-native';
 import useNetwork from '@hooks/useNetwork';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
+import isHiddenByPendingDelete from '@libs/isHiddenByPendingDelete';
 import mapChildrenFlat from '@libs/mapChildrenFlat';
 import shouldRenderOffscreen from '@libs/shouldRenderOffscreen';
 import type {AllStyles} from '@styles/utils/types';
@@ -106,9 +107,7 @@ function OfflineWithFeedback({
     pendingAction === CONST.RED_BRICK_ROAD_PENDING_ACTION.DELETE;
   const hideChildren =
     shouldHideOnDelete &&
-    !isOffline &&
-    pendingAction === CONST.RED_BRICK_ROAD_PENDING_ACTION.DELETE &&
-    !hasErrors;
+    isHiddenByPendingDelete({pendingAction, errors}, isOffline);
   let children = rest.children;
 
   /**

@@ -7,6 +7,7 @@ import Section from '@components/Section';
 import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
+import useSteadyPress from '@hooks/useSteadyPress';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
 import type {Bug, NicknameToId} from '@src/types/onyx';
@@ -78,6 +79,9 @@ function SeeBugsScreen() {
     fetchNicknames();
   }, [bugList]);
 
+  const bugEntries = Object.entries(bugList ?? {});
+  const deleteIfSteady = useSteadyPress(bugEntries.map(([id]) => id).join());
+
   const deleteBug = (bugKey: string, bug: Bug) => {
     removeBug(bugKey, bug);
   };
@@ -88,7 +92,7 @@ function SeeBugsScreen() {
         icon={KirokuIcons.ThinX}
         iconFill={theme.textError}
         style={styles.bgTransparent}
-        onPress={() => deleteBug(id, bug)}
+        onPress={() => deleteIfSteady(() => deleteBug(id, bug))}
       />
     );
   };
@@ -104,8 +108,6 @@ function SeeBugsScreen() {
     );
     return `${localizedTime} - ${nicknames[userId]}`;
   };
-
-  const bugEntries = Object.entries(bugList ?? {});
 
   return (
     <ScreenWrapper testID={SeeBugsScreen.displayName}>
