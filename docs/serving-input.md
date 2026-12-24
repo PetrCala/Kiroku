@@ -1,0 +1,131 @@
+# Size and strength: step or type
+
+How a drink's size and strength are set on the live session screen (`src/components/DrinkingSessionWindow`). The approach was picked on 2026-12-24 from a comparison of clickable prototypes. This describes it as built; the last two sections list what is still open and what comes next.
+
+## 1. What the person logging gets
+
+1. Plus and minus move in even steps: 0.5% for beer and wine, 5% for shots.
+2. Holding plus or minus keeps stepping.
+3. The number between them is a field. Tapping it opens a number pad where the wheel was. The steppers and the Add button stay where they are.
+4. A drink type starts from the serving of the user's latest drink of that type, also when that drink was in an earlier session.
+5. Values typed before that aren't on the step list show on the pad as chips.
+
+The design was judged on four tasks. A change here should keep these counts:
+
+| Task                                | Steps                                     | Taps |
+| ----------------------------------- | ----------------------------------------- | ---- |
+| The usual beer                      | Add                                       | 1    |
+| A 25% shot                          | wheel to Weak shot, plus on Strength, Add | 3    |
+| A 4.4% beer                         | Strength field, 4, decimal, 4, Add        | 5    |
+| Last week's 35% shot on a new night | wheel to Strong shot (it shows 35%), Add  | 2    |
+
+What it doesn't touch:
+
+- **Units.** An entry still counts `count × drinks_to_units[type]`. Size and strength reach SDU only.
+- **What an entry stores.** `getServingOverrides` still leaves the type's default off the entry.
+- **The other ways to log.** Home's quick add, the watch and the Live Activity log what they did before.
+- **The logged drink's sheet** (`DrinkSheet.tsx`), see §8.
+
+There is no feature flag of its own. The screen is behind `SESSIONS_V2_SCHEMA`.
+
+## 2. Step lists
+
+`CONST.DRINK_SERVING_STEPS`. Strength is written here in percent; the constant keeps fractions.
+
+| Type          | Sizes (ml)                        | Strengths (%)                                                    |
+| ------------- | --------------------------------- | ---------------------------------------------------------------- |
+| `beer`        | 300, 330, 400, 500, 1000          | 0 to 15 in steps of 0.5                                          |
+| `small_beer`  | 200, 250, 300, 330, 400           | 0 to 15 in steps of 0.5                                          |
+| `wine`        | 100, 150, 200, 250, 500, 750      | 5 to 15 in steps of 0.5, then 16 to 22 in steps of 1             |
+| `strong_shot` | 20, 30, 40, 50, 100               | 10 to 95 in steps of 5                                           |
+| `weak_shot`   | 20, 30, 40, 50, 100               | 10 to 95 in steps of 5                                           |
+| `cocktail`    | 100, 150, 200, 250, 300, 400, 500 | 0, 5, 8, 10, 12, 15, 20, 25, 30, 40                              |
+| `other`       | 20, 40, 100, 200, 330, 500, 750   | 0, 2, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70 |
+
+- Every strength equals `tenths / 1000`, where `tenths` is the percent times ten as an integer (4.5% is `45 / 1000`, which is `0.045`). `isSameServing` compares with `===`, and `4.5 / 100` is another double. A typed value follows the same rule.
+- Every value in `CONST.DRINK_PRESETS` and `CONST.DRINK_DEFAULTS` is on these lists. A test holds that.
+- A press leads to the next step past the current value (`getNextServingStep`), so a typed 4.4% goes to 4.5% on plus and 4% on minus.
+
+A typed value may be 5 to 2000 ml and 0 to 96% (`CONST.DRINK_SERVING_LIMITS`). The API takes any size above 0 and any strength from 0 to 1.
+
+The 0.5 step for beer and the size lists are proposals nobody has confirmed. They sit in one constant so they are cheap to change.
+
+## 3. Hold to repeat
+
+`useHoldToRepeat`, used by both buttons of a `ServingStepper`.
+
+- A press moves one step, on release.
+- A press held for 420 ms moves one step, then one more every 110 ms.
+- It stops on release, when the finger leaves the button, when the list ends, when the drink type changes, and on unmount. The release after a hold adds no step.
+- Every repeat calls the handler of the latest render, so it steps from the value on screen.
+- A button that runs out of steps under a finger is disabled once the finger is off it. Disabled earlier, it wouldn't hear the release.
+- A browser never reports the finger leaving, so `isPressOutside` works that out on web, with the 20 px of tolerance the phones have.
+
+## 4. The value as a field
+
+`ServingField`. Minus and plus are 44 by 44 with a gap of 4 to the field, which fills the rest and is 44 high.
+
+| State                    | Look                                                                             |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| At rest                  | border 1.5 `theme.border`, no fill                                               |
+| Its pad is open          | border 2 `theme.success`, fill `theme.success` at 8%                             |
+| Value not yet typed over | a highlight behind the number (`theme.success` at 32%): the next key replaces it |
+| Value being typed        | the typed text, a blinking caret, the unit                                       |
+| Empty or out of range    | border and text `theme.danger`                                                   |
+
+At 375 wide the field is about 60 wide, and the text has to fit on one line. It takes the largest size up to `variables.fontSizeLarge` that fits, worked out from the widths of the characters so it never shows at one size and jumps to another. The caret takes the place of the space before the unit, so typing doesn't make the text wider.
+
+## 5. The number pad
+
+`ServingPad`. A card over the wheel, 10 above the steppers and 8 in from the screen's edges, as tall as its content. The wheel is often shorter, so the card also covers the lower part of the last drinks strip. Nothing else on the screen moves, and the strip rows it doesn't cover can still be tapped.
+
+**Where it is rendered matters.** Android gives no touches to what is drawn outside of its parent's bounds, so the pad is not a child of the add panel. It is a sibling, placed in the Add tab, whose bounds include the strip.
+
+### Rules
+
+- Tapping a field opens the pad for it, tapping it again closes it, and tapping the other field moves the pad there.
+- On opening, the value is selected: the first digit replaces it, and delete empties the field.
+- Size takes whole numbers of at most four digits, and the decimal key is disabled.
+- Strength takes at most two digits before the decimal mark and one after it. The mark on an empty field gives "0.". A lone leading 0 is replaced by the next digit.
+- The decimal mark is the one the language uses in `liveSessionScreen.servingStrength`. Czech prints "4.5 %" with a dot today, so its key shows a dot. Should that string change to a comma, the key follows.
+- Every key applies at once: what Add would log is always what is on screen.
+- While the field is empty or out of range, Add and Round are disabled. Out of range, the header shows the range in place of the word "Size" or "Strength". An empty field keeps the word.
+- "Done" closes the pad. An empty or out-of-range value goes back to what it was when the pad opened.
+- Add and Round log the drink and close the pad.
+- Plus and minus work while the pad is open. They step from the current value, or from the one the pad opened on when what is typed is no value. The result is selected again.
+- A "Typed before" chip sets its value and leaves the pad open.
+- The pad closes when the Add tab is left, when the screen loses focus, when the drink type changes, and on Android back.
+- On web the keyboard types too: digits, the point or comma, Backspace, Enter for Done, Escape to close.
+- A drink that arrives from the watch or another device while the pad is open doesn't change what is being typed.
+
+The rules are pure functions and a reducer in `@libs/ServingInput`, tested without rendering.
+
+## 6. Across nights, and "Typed before"
+
+Both come from the sessions the app already holds (`useCurrentUserDrinkingSessions`), through `@libs/ServingHistory`. There is no new storage.
+
+**Starting serving**, in this order:
+
+1. the latest drink of that type in this session,
+2. the user's latest own drink of that type in any other session, by drink time,
+3. the type's default.
+
+An entry that names no serving reads as the default. So a quick add from Home or the watch, which logs the default, also resets what the type starts from. Inside one session it always worked that way.
+
+**Typed before**: for a drink type and a dimension, the distinct values among the user's own drinks of that type that aren't on its step list, newest first, at most three, without the value on screen. Tonight's drinks count too.
+
+- Both read the 30 most recent sessions besides the one on screen, as many as the wheel's order does (`SESSION_WINDOW`).
+- The sessions are walked once per change of the session list.
+- In a shared session, drinks logged for other people are left out.
+
+## 7. Open, for the owner
+
+- Should units follow the serving?
+- Beer in steps of 0.5 (built) or 0.1?
+- The size lists.
+- What Home's quick add and the watch should log once a type keeps a serving.
+- Which wins when both exist: the latest drink's serving, or the "usual serving" of the onboarding work ([PetrCala/Kiroku#2175](https://github.com/PetrCala/Kiroku/pull/2175))? The proposed order is this session, earlier sessions, usual, default.
+
+## 8. Next: the logged drink's sheet
+
+Not built. `DrinkSheet.tsx` keeps its preset chips for now. The plan is one more chip, "Other", at the end of the serving row. It swaps the chips for the same two steppers and the pad, drawn in the sheet's flow, with "Cancel" and "Set serving" under them. "Set serving" writes once. This look hasn't been shown to the owner, so it ships with screenshots and may be turned down.

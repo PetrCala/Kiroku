@@ -19,6 +19,8 @@ import type {
   EntryCountParams,
   HoursAgoParams,
   MinutesAgoParams,
+  ServingFieldParams,
+  ServingRangeParams,
   SessionStartedAtParams,
   ForgotPasswordSuccessParams,
   FriendRequestsCountParams,
@@ -1663,6 +1665,12 @@ export default {
     strongerStrength: 'Silnější',
     servingVolume: ({ml}: DrinkServingParams) => `${ml} ml`,
     servingStrength: ({abv}: DrinkServingParams) => `${abv} %`,
+    servingFieldLabel: ({label, value}: ServingFieldParams) =>
+      `${label} ${value}, zadat hodnotu`,
+    sizeRange: ({min, max}: ServingRangeParams) => `${min} až ${max} ml`,
+    strengthRange: ({min, max}: ServingRangeParams) => `${min} až ${max} %`,
+    typedBefore: 'Dříve zadané',
+    decimalPoint: 'Desetinná čárka',
     addDrinkNamed: ({drink}: DrinkNameParams) => `Přidat ${drink}`,
     addDrinkWithServing: ({drink, serving}: DrinkWithServingParams) =>
       `Přidat ${drink}, ${serving}`,

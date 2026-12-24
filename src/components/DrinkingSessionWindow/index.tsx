@@ -155,6 +155,7 @@ function DrinkingSessionWindow({
 
   const isFocused = useIsFocused();
   const canShowRejection = isFocused && !undoOffer;
+  const isAddTabInUse = isFocused && shownTab === CONST.SESSION.SCREEN_TABS.ADD;
   // Set once this window is on its way out: by its own save or discard, which
   // empty the buffer and then navigate themselves, or by the leave below.
   const isLeavingRef = useRef(false);
@@ -484,6 +485,7 @@ function DrinkingSessionWindow({
             {/* The rest of the screen is for adding a drink. */}
             <AddDrinkPanel
               session={session}
+              isActive={isAddTabInUse}
               onDrinkAdded={added => setHighlightedEntryId(added.entryId)}
               sharedSession={hasSharedDocument ? sharedSession : undefined}
               onRoundAdded={round => {

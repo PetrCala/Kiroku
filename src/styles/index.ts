@@ -1409,9 +1409,9 @@ const staticStyles = (theme: ThemeColors) =>
       flex: 1,
       minHeight: 0,
       justifyContent: 'flex-end',
-      gap: 10,
+      gap: variables.addDrinkPanelGap,
       paddingTop: 4,
-      paddingBottom: 16,
+      paddingBottom: variables.addDrinkPanelBottomPadding,
       paddingHorizontal: 14,
     },
 
@@ -1505,6 +1505,7 @@ const staticStyles = (theme: ThemeColors) =>
     servingStepper: {
       flex: 1,
       minWidth: 0,
+      height: variables.servingStepperHeight,
       alignItems: 'center',
       gap: 2,
       paddingTop: 8,
@@ -1512,6 +1513,8 @@ const staticStyles = (theme: ThemeColors) =>
       paddingHorizontal: 6,
       borderRadius: 16,
       backgroundColor: theme.cardBG,
+      // A finger held on a button must not select the text beside it.
+      ...userSelect.userSelectNone,
     },
 
     microCapsLabel: {
@@ -1527,19 +1530,11 @@ const staticStyles = (theme: ThemeColors) =>
       width: '100%',
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-
-    servingStepperValue: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
-      flexShrink: 1,
-      fontSize: variables.fontSizeLarge,
-      color: theme.text,
-      fontVariant: ['tabular-nums'],
+      gap: 4,
     },
 
     servingStepperButton: {
-      width: 46,
+      width: variables.touchTargetSize,
       height: variables.touchTargetSize,
       alignItems: 'center',
       justifyContent: 'center',
@@ -1552,8 +1547,174 @@ const staticStyles = (theme: ThemeColors) =>
       opacity: 0.35,
     },
 
+    // A stepper's value, which opens the number pad.
+    servingField: {
+      height: variables.touchTargetSize,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 12,
+      borderWidth: 1.5,
+      borderColor: theme.border,
+    },
+
+    servingFieldOpen: {
+      borderWidth: 2,
+      borderColor: theme.success,
+    },
+
+    servingFieldUnfinished: {
+      borderColor: theme.danger,
+    },
+
+    servingFieldText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      color: theme.text,
+      fontVariant: ['tabular-nums'],
+    },
+
+    servingFieldTextUnfinished: {
+      color: theme.danger,
+    },
+
+    // Behind a value nothing has been typed over yet: the next key replaces it.
+    // It reaches past the number without moving the unit.
+    servingFieldSelection: {
+      paddingHorizontal: 2,
+      marginHorizontal: -2,
+      borderRadius: 4,
+    },
+
+    servingFieldCaret: {
+      width: 2,
+      height: 20,
+      marginHorizontal: 1,
+      borderRadius: 1,
+      backgroundColor: theme.success,
+    },
+
+    // The number pad. It covers the wheel and stands on the steppers, which
+    // stay in use with it. Its parent is the whole tab and not the add panel:
+    // Android gives no touches to what is drawn outside of its parent, and the
+    // pad is taller than the wheel on most phones.
+    servingPad: {
+      position: 'absolute',
+      left: 8,
+      right: 8,
+      bottom:
+        variables.addDrinkPanelBottomPadding +
+        variables.addDrinkButtonHeight +
+        variables.addDrinkPanelGap +
+        variables.servingStepperHeight +
+        variables.addDrinkPanelGap,
+      gap: 8,
+      padding: 10,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: theme.border,
+      backgroundColor: theme.cardSoftBG,
+      boxShadow: shadows.servingPad,
+      ...userSelect.userSelectNone,
+    },
+
+    servingPadHeader: {
+      minHeight: 40,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingLeft: 6,
+    },
+
+    servingPadDrinkName: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      flexShrink: 1,
+      fontSize: variables.fontSizeNormal,
+      color: theme.text,
+    },
+
+    // "Size" or "Strength", and the range once a value is outside of it. The
+    // drink's name gives way before this does.
+    servingPadDimension: {
+      flexGrow: 1,
+      flexShrink: 0,
+      fontSize: variables.fontSizeNormal,
+      color: theme.textSupporting,
+    },
+
+    servingPadRange: {
+      color: theme.danger,
+    },
+
+    servingPadDone: {
+      height: 36,
+      justifyContent: 'center',
+      paddingHorizontal: 16,
+      borderRadius: 18,
+      backgroundColor: theme.buttonDefaultBG,
+    },
+
+    servingPadDoneText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeLabel,
+      color: theme.text,
+    },
+
+    servingPadTypedBefore: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingLeft: 6,
+    },
+
+    servingPadChip: {
+      height: 40,
+      justifyContent: 'center',
+      paddingHorizontal: 12,
+      borderRadius: 12,
+      backgroundColor: theme.searchBarBG,
+    },
+
+    servingPadChipText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeNormal,
+      color: theme.text,
+      fontVariant: ['tabular-nums'],
+    },
+
+    servingPadKeys: {
+      gap: 6,
+    },
+
+    servingPadKeyRow: {
+      flexDirection: 'row',
+      gap: 6,
+    },
+
+    servingPadKey: {
+      height: variables.touchTargetSize,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 12,
+      backgroundColor: theme.searchBarBG,
+    },
+
+    servingPadPressed: {
+      backgroundColor: theme.buttonHoveredBG,
+    },
+
+    servingPadKeyDisabled: {
+      opacity: 0.3,
+    },
+
+    servingPadKeyText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.servingPadKeyFontSize,
+      lineHeight: variables.servingPadKeyLineHeight,
+      color: theme.text,
+    },
+
     addDrinkButton: {
-      height: 66,
+      height: variables.addDrinkButtonHeight,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
@@ -1570,6 +1731,11 @@ const staticStyles = (theme: ThemeColors) =>
       paddingHorizontal: 10,
     },
 
+    // Add and Round while the value on the number pad isn't finished.
+    addDrinkButtonDisabled: {
+      opacity: 0.4,
+    },
+
     // The add button, and in a shared session Round beside it.
     // The gap is wide enough that a thumb on one doesn't reach the other.
     addDrinkRow: {
@@ -1580,7 +1746,7 @@ const staticStyles = (theme: ThemeColors) =>
 
     // On the quiet fill, so Add stays the panel's one bright button.
     roundButton: {
-      height: 66,
+      height: variables.addDrinkButtonHeight,
       minWidth: 78,
       alignItems: 'center',
       justifyContent: 'center',

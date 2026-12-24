@@ -39,6 +39,18 @@ type DrinkWithServingParams = {
   serving: string;
 };
 
+/** The least and the most a typed size or strength may be. */
+type ServingRangeParams = {
+  min: number;
+  max: number;
+};
+
+/** A stepper's value as a field: what it sets, and what it is on now. */
+type ServingFieldParams = {
+  label: string;
+  value: string;
+};
+
 /** A drink and the time of day it was logged at, for an accessible label. */
 type DrinkAtTimeParams = {
   drink: string;
@@ -287,6 +299,8 @@ export type {
   EntryCountParams,
   HoursAgoParams,
   MinutesAgoParams,
+  ServingFieldParams,
+  ServingRangeParams,
   SessionStartedAtParams,
   ForgotPasswordSuccessParams,
   FriendRequestsCountParams,

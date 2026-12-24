@@ -18,6 +18,8 @@ import type {
   EntryCountParams,
   HoursAgoParams,
   MinutesAgoParams,
+  ServingFieldParams,
+  ServingRangeParams,
   SessionStartedAtParams,
   ForgotPasswordSuccessParams,
   FriendRequestsCountParams,
@@ -1661,6 +1663,14 @@ export default {
     strongerStrength: 'Stronger',
     servingVolume: ({ml}: DrinkServingParams) => `${ml} ml`,
     servingStrength: ({abv}: DrinkServingParams) => `${abv}%`,
+    // The number pad a stepper's value opens. The ranges take the dimension's
+    // place in its header while what is typed is past a limit.
+    servingFieldLabel: ({label, value}: ServingFieldParams) =>
+      `${label} ${value}, type a value`,
+    sizeRange: ({min, max}: ServingRangeParams) => `${min} to ${max} ml`,
+    strengthRange: ({min, max}: ServingRangeParams) => `${min} to ${max}%`,
+    typedBefore: 'Typed before',
+    decimalPoint: 'Decimal point',
     addDrinkNamed: ({drink}: DrinkNameParams) => `Add ${drink}`,
     addDrinkWithServing: ({drink, serving}: DrinkWithServingParams) =>
       `Add ${drink}, ${serving}`,

@@ -4,18 +4,40 @@ import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
+import useHoldToRepeat from '@hooks/useHoldToRepeat';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import variables from '@styles/variables';
 import CONST from '@src/CONST';
+import type IconAsset from '@src/types/utils/IconAsset';
+import ServingField from './ServingField';
+import type {ServingFieldProps} from './ServingField';
 
 const STEP_ICON_SIZE = 18;
+const STEP_BUTTON_SIZE = {
+  width: variables.touchTargetSize,
+  height: variables.touchTargetSize,
+};
 
-type ServingStepperProps = {
+type StepButtonProps = {
+  icon: IconAsset;
+  accessibilityLabel: string;
+
+  /** Move one step. Left out when there is none further this way. */
+  onStep?: () => void;
+
+  testID: string;
+};
+
+type ServingStepperProps = Pick<
+  ServingFieldProps,
+  'value' | 'number' | 'typing'
+> & {
   /** What the stepper changes, e.g. "Size" */
   label: string;
 
-  /** The value it is on, ready to show */
-  value: string;
+  /** What the value does when pressed, for a screen reader */
+  valueLabel: string;
 
   /** What the minus button does, for a screen reader */
   decreaseLabel: string;
@@ -29,25 +51,72 @@ type ServingStepperProps = {
   /** Step up. Left out when the value is already the largest. */
   onIncrease?: () => void;
 
+  /** Open the number pad for the value, or close it */
+  onValuePress: () => void;
+
   /** Prefix of the test ids of the value and the two buttons */
   testID: string;
 };
 
+/** Minus or plus: one step on a press, and more while it is held. */
+function StepButton({
+  icon,
+  accessibilityLabel,
+  onStep,
+  testID,
+}: StepButtonProps) {
+  const styles = useThemeStyles();
+  const theme = useTheme();
+  const {isDisabled, pressableProps} = useHoldToRepeat(
+    onStep,
+    STEP_BUTTON_SIZE,
+  );
+
+  return (
+    <PressableWithFeedback
+      // eslint-disable-next-line react/jsx-props-no-spreading -- the hook's handlers belong together
+      {...pressableProps}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole={CONST.ROLE.BUTTON}
+      disabled={isDisabled}
+      style={[
+        styles.servingStepperButton,
+        !onStep && styles.servingStepperButtonDisabled,
+      ]}
+      testID={testID}>
+      <Icon
+        src={icon}
+        width={STEP_ICON_SIZE}
+        height={STEP_ICON_SIZE}
+        fill={theme.text}
+      />
+    </PressableWithFeedback>
+  );
+}
+
 /**
  * One of a serving's two dimensions as a value between a minus and a plus.
  * Each press moves one step and applies at once; nothing has to be confirmed.
+ * Holding a button keeps stepping, and the value itself is a field that opens
+ * the number pad for anything between two steps.
+ *
+ * Give it the drink type as its `key`, so a button still held when the type
+ * changes stops there.
  */
 function ServingStepper({
   label,
   value,
+  number,
+  typing,
+  valueLabel,
   decreaseLabel,
   increaseLabel,
   onDecrease,
   onIncrease,
+  onValuePress,
   testID,
 }: ServingStepperProps) {
   const styles = useThemeStyles();
-  const theme = useTheme();
 
   return (
     <View style={styles.servingStepper}>
@@ -55,51 +124,32 @@ function ServingStepper({
         {label}
       </Text>
       <View style={styles.servingStepperRow}>
-        <PressableWithFeedback
+        <StepButton
+          icon={KirokuIcons.Minus}
           accessibilityLabel={decreaseLabel}
-          accessibilityRole={CONST.ROLE.BUTTON}
-          disabled={!onDecrease}
-          onPress={onDecrease}
-          style={[
-            styles.servingStepperButton,
-            !onDecrease && styles.servingStepperButtonDisabled,
-          ]}
-          testID={`${testID}-less`}>
-          <Icon
-            src={KirokuIcons.Minus}
-            width={STEP_ICON_SIZE}
-            height={STEP_ICON_SIZE}
-            fill={theme.text}
-          />
-        </PressableWithFeedback>
-        <Text
-          style={styles.servingStepperValue}
-          numberOfLines={1}
-          testID={`${testID}-value`}>
-          {value}
-        </Text>
-        <PressableWithFeedback
+          onStep={onDecrease}
+          testID={`${testID}-less`}
+        />
+        <ServingField
+          value={value}
+          number={number}
+          typing={typing}
+          accessibilityLabel={valueLabel}
+          onPress={onValuePress}
+          testID={`${testID}-value`}
+        />
+        <StepButton
+          icon={KirokuIcons.Plus}
           accessibilityLabel={increaseLabel}
-          accessibilityRole={CONST.ROLE.BUTTON}
-          disabled={!onIncrease}
-          onPress={onIncrease}
-          style={[
-            styles.servingStepperButton,
-            !onIncrease && styles.servingStepperButtonDisabled,
-          ]}
-          testID={`${testID}-more`}>
-          <Icon
-            src={KirokuIcons.Plus}
-            width={STEP_ICON_SIZE}
-            height={STEP_ICON_SIZE}
-            fill={theme.text}
-          />
-        </PressableWithFeedback>
+          onStep={onIncrease}
+          testID={`${testID}-more`}
+        />
       </View>
     </View>
   );
 }
 
+StepButton.displayName = 'StepButton';
 ServingStepper.displayName = 'ServingStepper';
 
 export default ServingStepper;

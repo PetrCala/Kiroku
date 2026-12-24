@@ -1317,16 +1317,74 @@ const CONST = {
    * The sizes and strengths the session screen's two steppers walk through
    * for each drink type, smallest first. A stepper moves one of the two and
    * leaves the other alone, so the lists hold every value the type's presets
-   * use plus the common ones around them, not the presets as pairs.
+   * use. Beer and wine go by 0.5%, shots by 5%. Any value in between is typed
+   * on the number pad (docs/serving-input.md).
+   *
+   * The sizes and the half-percent steps are proposals nobody has confirmed,
+   * so this is the one place that holds them.
+   *
+   * Every strength is a whole number of tenths of a percent over 1000, which
+   * is how a typed one is stored too, so equal strengths are equal numbers.
    */
   DRINK_SERVING_STEPS: {
-    small_beer: {ml: [250, 330], abv: [0.04, 0.05, 0.07]},
-    beer: {ml: [300, 400, 500], abv: [0.04, 0.05, 0.07]},
-    wine: {ml: [100, 150, 200], abv: [0.11, 0.12, 0.14]},
-    cocktail: {ml: [150, 200, 250, 300], abv: [0.08, 0.1, 0.12, 0.15]},
-    strong_shot: {ml: [20, 40, 50], abv: [0.35, 0.4, 0.5]},
-    weak_shot: {ml: [20, 40, 50], abv: [0.15, 0.2, 0.3]},
-    other: {ml: [40, 100, 200, 330], abv: [0.05, 0.1, 0.4]},
+    small_beer: {
+      ml: [200, 250, 300, 330, 400],
+      abv: [
+        0, 0.005, 0.01, 0.015, 0.02, 0.025, 0.03, 0.035, 0.04, 0.045, 0.05,
+        0.055, 0.06, 0.065, 0.07, 0.075, 0.08, 0.085, 0.09, 0.095, 0.1, 0.105,
+        0.11, 0.115, 0.12, 0.125, 0.13, 0.135, 0.14, 0.145, 0.15,
+      ],
+    },
+    beer: {
+      ml: [300, 330, 400, 500, 1000],
+      abv: [
+        0, 0.005, 0.01, 0.015, 0.02, 0.025, 0.03, 0.035, 0.04, 0.045, 0.05,
+        0.055, 0.06, 0.065, 0.07, 0.075, 0.08, 0.085, 0.09, 0.095, 0.1, 0.105,
+        0.11, 0.115, 0.12, 0.125, 0.13, 0.135, 0.14, 0.145, 0.15,
+      ],
+    },
+    wine: {
+      ml: [100, 150, 200, 250, 500, 750],
+      abv: [
+        0.05, 0.055, 0.06, 0.065, 0.07, 0.075, 0.08, 0.085, 0.09, 0.095, 0.1,
+        0.105, 0.11, 0.115, 0.12, 0.125, 0.13, 0.135, 0.14, 0.145, 0.15, 0.16,
+        0.17, 0.18, 0.19, 0.2, 0.21, 0.22,
+      ],
+    },
+    cocktail: {
+      ml: [100, 150, 200, 250, 300, 400, 500],
+      abv: [0, 0.05, 0.08, 0.1, 0.12, 0.15, 0.2, 0.25, 0.3, 0.4],
+    },
+    strong_shot: {
+      ml: [20, 30, 40, 50, 100],
+      abv: [
+        0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7,
+        0.75, 0.8, 0.85, 0.9, 0.95,
+      ],
+    },
+    weak_shot: {
+      ml: [20, 30, 40, 50, 100],
+      abv: [
+        0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7,
+        0.75, 0.8, 0.85, 0.9, 0.95,
+      ],
+    },
+    other: {
+      ml: [20, 40, 100, 200, 330, 500, 750],
+      abv: [
+        0, 0.02, 0.04, 0.05, 0.06, 0.08, 0.1, 0.12, 0.15, 0.2, 0.25, 0.3, 0.35,
+        0.4, 0.45, 0.5, 0.6, 0.7,
+      ],
+    },
+  },
+
+  /**
+   * What a typed serving may be. The server takes any size above 0 and any
+   * strength from 0 to 1; these keep out what is most likely a slip.
+   */
+  DRINK_SERVING_LIMITS: {
+    ml: {min: 5, max: 2000},
+    abv: {min: 0, max: 0.96},
   },
 
   UNICODE: {
