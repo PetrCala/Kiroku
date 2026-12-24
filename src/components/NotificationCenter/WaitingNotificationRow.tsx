@@ -108,7 +108,9 @@ function WaitingNotificationRow({
           shouldUseAutoHitSlop
           testID={`notification-decline-${key}`}
           style={[
-            styles.waitingNotificationRowDecline,
+            styles.roundDeclineButton,
+            styles.alignItemsCenter,
+            styles.justifyContentCenter,
             styles.ml2,
             isDeclineOff && styles.opacitySemiTransparent,
           ]}>

@@ -4,7 +4,6 @@ import Button from '@components/Button';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import Text from '@components/Text';
-import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 
@@ -22,7 +21,6 @@ type NotificationsEmptyProps = {
 function NotificationsEmpty({title, message, action}: NotificationsEmptyProps) {
   const theme = useTheme();
   const styles = useThemeStyles();
-  const StyleUtils = useStyleUtils();
   return (
     <View style={styles.notificationsEmpty} testID="notifications-empty">
       <Icon
@@ -45,7 +43,7 @@ function NotificationsEmpty({title, message, action}: NotificationsEmptyProps) {
         <Text
           style={[
             styles.textAlignCenter,
-            StyleUtils.getColorStyle(theme.icon),
+            styles.textIconColor,
             styles.mt1Half,
           ]}>
           {message}

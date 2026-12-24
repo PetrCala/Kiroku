@@ -2,10 +2,7 @@ import React from 'react';
 import {View} from 'react-native';
 import ProfileImage from '@components/ProfileImage';
 import Text from '@components/Text';
-import useStyleUtils from '@hooks/useStyleUtils';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
-import variables from '@styles/variables';
 import KirokuPhoto from './KirokuPhoto';
 
 type NotificationRowContentProps = {
@@ -36,12 +33,7 @@ function NotificationRowContent({
   text,
   isEarlier = false,
 }: NotificationRowContentProps) {
-  const theme = useTheme();
   const styles = useThemeStyles();
-  const StyleUtils = useStyleUtils();
-  const lineHeightStyle = StyleUtils.getLineHeightStyle(
-    variables.lineHeightLarge,
-  );
   return (
     <View style={styles.notificationRowContent}>
       {isFromKiroku ? (
@@ -49,29 +41,21 @@ function NotificationRowContent({
       ) : (
         <ProfileImage photoUrl={photoUrl} style={styles.avatarMedium} />
       )}
-      <View style={styles.notificationRowContentText}>
+      <View style={styles.photoRowText}>
         <View style={[styles.flexRow, styles.alignItemsBaseline, styles.gap2]}>
           <Text style={[styles.headerText, styles.flex1]} numberOfLines={1}>
             {name}
           </Text>
           {!!time && (
             <Text
-              style={[
-                styles.textLabelSupporting,
-                StyleUtils.getColorStyle(theme.icon),
-                lineHeightStyle,
-              ]}
+              style={[styles.mutedTextLabel, styles.textIconColor]}
               numberOfLines={1}>
               {time}
             </Text>
           )}
         </View>
         <Text
-          style={[
-            styles.textLabelSupporting,
-            lineHeightStyle,
-            isEarlier && StyleUtils.getColorStyle(theme.icon),
-          ]}
+          style={[styles.mutedTextLabel, isEarlier && styles.textIconColor]}
           numberOfLines={2}>
           {text}
         </Text>
