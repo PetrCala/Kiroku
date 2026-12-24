@@ -1068,7 +1068,7 @@ export default {
     isShownOnProfile: 'Vaše přezdívka se zobrazuje na vašem profilu.',
   },
   onboarding: {
-    title: 'Onboarding',
+    title: 'Začínáme',
     stepCounter: ({currentStep, totalSteps}: OnboardingStepCounterParams) =>
       `Krok ${currentStep} z ${totalSteps}`,
     terms: {

@@ -123,6 +123,7 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | typed before (a serving)       | **dříve zadané**                                                                    |                            |
 | undo (a just-added drink)      | **vrátit**                                                                          | zrušit, vzít zpět          |
 | same as your last (drink)      | **totéž co minule** (no gender to agree with the drink's)                           | stejný jako poslední       |
+| getting started (onboarding)   | **začínáme** (the header of the first-run steps)                                    | onboarding                 |
 | your usual (drink)             | **jako obvykle**                                                                    | váš obvyklý                |
 | your usual drinks (the pick)   | **co obvykle pijete** (question or title)                                           | vaše obvyklé drinky        |
 | add a past night               | **přidat večer zpětně**                                                             | přidat minulý večer        |
