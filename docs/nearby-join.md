@@ -184,7 +184,7 @@ Every nearby request carries `deviceId`, the id the app already registers its pu
 
 `POST /v1/nearby/ping` with `{deviceId, sessionId, cell: {z: 15, x, y}}`. The answer always sets the caller's whole `nearbyMatches` (§4.4), so every ping also repairs a client that missed something.
 
-Refused with 403 `nearby_off` when the caller hasn't turned it on or sends from another device, 409 `session_not_live` when the session isn't theirs, isn't running or is private, and 403 `nearby_unavailable` when the server's kill switch is set (`config/feature_flags/NEARBY_FRIENDS` is `false`). A refused ping also deletes the square stored before it, unless it came from another device. After any of these the app drops the cards it has and doesn't hurry back: the next square goes out after the usual 5 minutes, if there is still a reason to send one. Everything else that stops a match answers exactly like "nobody is near".
+Refused with 403 `nearby_off` when the caller hasn't turned it on or sends from another device, 409 `session_not_live` when the session isn't theirs, isn't running or is private, and 403 `nearby_unavailable` when the server's kill switch is set (`config/feature_flags/NEARBY_FRIENDS` is `false`). A refused ping also deletes the square stored before it, unless it came from another device. After any of these the app drops the cards it has and doesn't try again after a minute. If there's still a reason to send one, the next square goes out after the usual 5 minutes, or when the app next comes to the front. Everything else that stops a match answers exactly like "nobody is near".
 
 The server then:
 
