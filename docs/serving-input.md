@@ -63,7 +63,7 @@ The 0.5 step for beer and the size lists are proposals nobody has confirmed. The
 
 ## 4. The value as a field
 
-`ServingField`. Minus and plus are 44 by 44 with a gap of 4 to the field, which fills the rest and is 44 high.
+`ServingField`. Minus and plus are 44 by 44 with a gap of 4 to the field, which fills the rest and is 44 high. On a screen narrower than 358 that would leave the field less than 52, so the buttons are 36 wide there, with a gap of 2.
 
 | State                    | Look                                                                             |
 | ------------------------ | -------------------------------------------------------------------------------- |
@@ -81,7 +81,7 @@ At 375 wide the field is about 60 wide, and the text has to fit on one line. It 
 
 **Where it is rendered matters.** Android gives no touches to what is drawn outside of its parent's bounds, so the pad is not a child of the add panel. It is a sibling, placed in the Add tab, whose bounds include the strip.
 
-**It never reaches above the top of that tab.** The session's tabs are above it, and so is the end of what Android gives touches to. Where the whole pad doesn't fit, the "Typed before" row is left out first. If that isn't enough, the keys get lower than their 44, down to 40 (`getServingPadLayout`). At 360 by 640 all of it fits, over the units row. At 320 by 568 the row is left out.
+**It stays under the top of that tab, down to a tab about 424 high.** The session's tabs are above it, and so is the end of what Android gives touches to. Where the whole pad doesn't fit, the "Typed before" row is left out first. If that isn't enough, the keys get lower than their 44, down to 40 (`getServingPadLayout`). At 360 by 640 all of it fits, over the units row. At 320 by 568 the row is left out. A tab lower than 424 (a very short web window, Android's split screen) is less than the smallest pad needs, and there it can reach over the top. That is accepted.
 
 ### Rules
 

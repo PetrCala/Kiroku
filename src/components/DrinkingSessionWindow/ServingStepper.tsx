@@ -18,6 +18,10 @@ const STEP_BUTTON_SIZE = {
   width: variables.touchTargetSize,
   height: variables.touchTargetSize,
 };
+const NARROW_STEP_BUTTON_SIZE = {
+  ...STEP_BUTTON_SIZE,
+  width: variables.servingStepperButtonNarrowWidth,
+};
 
 type StepButtonProps = {
   icon: IconAsset;
@@ -25,6 +29,8 @@ type StepButtonProps = {
 
   /** Move one step. Left out when there is none further this way. */
   onStep?: () => void;
+
+  isNarrow: boolean;
 
   testID: string;
 };
@@ -54,6 +60,9 @@ type ServingStepperProps = Pick<
   /** Open the number pad for the value, or close it */
   onValuePress: () => void;
 
+  /** Whether the buttons are a little narrower, to leave the value its room */
+  isNarrow?: boolean;
+
   /** Prefix of the test ids of the value and the two buttons */
   testID: string;
 };
@@ -63,13 +72,14 @@ function StepButton({
   icon,
   accessibilityLabel,
   onStep,
+  isNarrow,
   testID,
 }: StepButtonProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
   const {isDisabled, pressableProps} = useHoldToRepeat(
     onStep,
-    STEP_BUTTON_SIZE,
+    isNarrow ? NARROW_STEP_BUTTON_SIZE : STEP_BUTTON_SIZE,
   );
 
   return (
@@ -81,6 +91,7 @@ function StepButton({
       disabled={isDisabled}
       style={[
         styles.servingStepperButton,
+        isNarrow && styles.servingStepperButtonNarrow,
         !onStep && styles.servingStepperButtonDisabled,
       ]}
       testID={testID}>
@@ -114,6 +125,7 @@ function ServingStepper({
   onDecrease,
   onIncrease,
   onValuePress,
+  isNarrow = false,
   testID,
 }: ServingStepperProps) {
   const styles = useThemeStyles();
@@ -123,11 +135,16 @@ function ServingStepper({
       <Text style={styles.microCapsLabel} numberOfLines={1}>
         {label}
       </Text>
-      <View style={styles.servingStepperRow}>
+      <View
+        style={[
+          styles.servingStepperRow,
+          isNarrow && styles.servingStepperRowNarrow,
+        ]}>
         <StepButton
           icon={KirokuIcons.Minus}
           accessibilityLabel={decreaseLabel}
           onStep={onDecrease}
+          isNarrow={isNarrow}
           testID={`${testID}-less`}
         />
         <ServingField
@@ -142,6 +159,7 @@ function ServingStepper({
           icon={KirokuIcons.Plus}
           accessibilityLabel={increaseLabel}
           onStep={onIncrease}
+          isNarrow={isNarrow}
           testID={`${testID}-more`}
         />
       </View>

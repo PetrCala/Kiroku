@@ -1542,6 +1542,14 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.buttonDefaultBG,
     },
 
+    servingStepperRowNarrow: {
+      gap: 2,
+    },
+
+    servingStepperButtonNarrow: {
+      width: variables.servingStepperButtonNarrowWidth,
+    },
+
     // The end of the steps: the button stays where it is and goes quiet.
     servingStepperButtonDisabled: {
       opacity: 0.35,
