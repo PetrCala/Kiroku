@@ -803,13 +803,12 @@ describe('groups', () => {
   it('a new one takes the place of the form, with the invite over it', async () => {
     await open('social');
     await navigate(ROUTES.GROUP_CREATE);
-    await go(() => {
-      Navigation.navigate(
+    await go(() =>
+      Navigation.replaceAndOpen(
         ROUTES.GROUP.getRoute(GROUP),
-        CONST.NAVIGATION.TYPE.UP,
-      );
-      Navigation.navigate(ROUTES.GROUP_INVITE.getRoute(GROUP));
-    });
+        ROUTES.GROUP_INVITE.getRoute(GROUP),
+      ),
+    );
     expect(shown()).toEqual([
       FRIENDS,
       modal(inGroup(SCREENS.GROUP.ROOT, SCREENS.GROUP.INVITE)),

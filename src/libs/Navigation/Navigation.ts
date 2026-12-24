@@ -18,6 +18,7 @@ import type {NavigationStateRoute, StateOrRoute} from './types';
 import getPreviousScreenNameFromState from './getPreviousScreenName';
 import getPopModalFlowTarget from './getPopModalFlowTarget';
 import getModalFlowBeneathFromState from './getModalFlowBeneath';
+import runAfterHistoryUpdate from './runAfterHistoryUpdate';
 
 let resolveNavigationIsReadyPromise: () => void;
 const navigationIsReadyPromise = new Promise<void>(resolve => {
@@ -110,6 +111,16 @@ function navigate(route: Route = ROUTES.HOME, type?: string) {
     return;
   }
   linkTo(navigationRef.current, route, type);
+}
+
+/**
+ * Puts `route` in place of the right modal screen in front, and opens `next`
+ * over it. Going back from `next` leads to `route`, with the browser's Back
+ * button too, and never to the screen that was replaced.
+ */
+function replaceAndOpen(route: Route, next: Route) {
+  navigate(route, CONST.NAVIGATION.TYPE.UP);
+  runAfterHistoryUpdate(() => navigate(next));
 }
 
 /**
@@ -271,6 +282,7 @@ export default {
   navigate,
   popModalFlow,
   popToTabs,
+  replaceAndOpen,
   resetToHome,
   setIsNavigationReady,
   setParams,

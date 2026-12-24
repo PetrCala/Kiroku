@@ -55,7 +55,7 @@ jest.mock('@hooks/useGroup', () => ({
 }));
 jest.mock('@libs/Navigation/Navigation', () => ({
   __esModule: true,
-  default: {navigate: jest.fn(), goBack: jest.fn()},
+  default: {navigate: jest.fn(), goBack: jest.fn(), replaceAndOpen: jest.fn()},
 }));
 jest.mock('@userActions/Group', () => ({
   getGroupErrorKind: (error: {kind: string}) => error.kind,
@@ -72,8 +72,8 @@ jest.mock('@userActions/GroupMembership', () => ({
 
 const mockedCreate = jest.mocked(createGroup);
 const mockedUpdate = jest.mocked(updateGroup);
-const mockedNavigate = jest.mocked(Navigation.navigate);
 const mockedGoBack = jest.mocked(Navigation.goBack);
+const mockedReplaceAndOpen = jest.mocked(Navigation.replaceAndOpen);
 
 const EDIT_PROPS = {
   route: {key: 'k', name: 'n', params: {groupID: GROUP_ID}},
@@ -130,9 +130,8 @@ describe('a new group', () => {
     expect(mockedCreate).toHaveBeenCalledTimes(1);
     const {groupID, ...sent} = mockedCreate.mock.calls[0][0];
     expect(sent).toEqual({name: 'Pivaři', icon: 'owl'});
-    expect(mockedNavigate.mock.calls).toEqual([
-      [ROUTES.GROUP.getRoute(groupID), CONST.NAVIGATION.TYPE.UP],
-      [ROUTES.GROUP_INVITE.getRoute(groupID)],
+    expect(mockedReplaceAndOpen.mock.calls).toEqual([
+      [ROUTES.GROUP.getRoute(groupID), ROUTES.GROUP_INVITE.getRoute(groupID)],
     ]);
   });
 
@@ -151,7 +150,7 @@ describe('a new group', () => {
 
     mockIsInFront = false;
     await act(async () => answer());
-    expect(mockedNavigate).not.toHaveBeenCalled();
+    expect(mockedReplaceAndOpen).not.toHaveBeenCalled();
     expect(mockedGoBack).not.toHaveBeenCalled();
   });
 
@@ -187,7 +186,7 @@ describe('a new group', () => {
     expect(screen.getByTestId('group-form-error')).toHaveTextContent(
       "Couldn't create the crew. Try again.",
     );
-    expect(mockedNavigate).not.toHaveBeenCalled();
+    expect(mockedReplaceAndOpen).not.toHaveBeenCalled();
 
     await submit();
     expect(mockedCreate).toHaveBeenCalledTimes(2);

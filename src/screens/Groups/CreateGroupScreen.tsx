@@ -10,7 +10,6 @@ import {getRandomGroupIcon} from '@libs/GroupUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
 import {createGroup, generateGroupID} from '@userActions/GroupMembership';
-import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 
 /**
@@ -37,11 +36,10 @@ function CreateGroupScreen() {
     if (!isStillInFront()) {
       return;
     }
-    Navigation.navigate(
+    Navigation.replaceAndOpen(
       ROUTES.GROUP.getRoute(createdID),
-      CONST.NAVIGATION.TYPE.UP,
+      ROUTES.GROUP_INVITE.getRoute(createdID),
     );
-    Navigation.navigate(ROUTES.GROUP_INVITE.getRoute(createdID));
   };
 
   if (!isEnabled) {
