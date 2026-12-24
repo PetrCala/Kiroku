@@ -418,7 +418,12 @@ describe('the serving editor of a drink sheet', () => {
   describe('in a shared session', () => {
     const roundOfJana = {author_uid: JANA, round_id: 'round-1'};
 
-    it.each([
+    it.each<{
+      what: string;
+      drink: Partial<SessionEntry>;
+      others: Record<string, SessionEntry>;
+      testIDs: string[];
+    }>([
       {
         what: 'a round, with the choice between two own drinks in it',
         drink: roundOfJana,
