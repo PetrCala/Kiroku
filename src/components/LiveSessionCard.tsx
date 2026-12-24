@@ -2,9 +2,11 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import {useFocusEffect} from '@react-navigation/native';
+import {useFirebase} from '@context/global/FirebaseContext';
 import useAddDrinks from '@hooks/useAddDrinks';
 import useAppFocusEvent from '@hooks/useAppFocusEvent';
 import useDrinkProfile from '@hooks/useDrinkProfile';
+import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useFeatureFlag from '@hooks/useFeatureFlag';
 import useLocalize from '@hooks/useLocalize';
@@ -17,6 +19,7 @@ import DrinkData from '@libs/DrinkData';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {getSessionDisplayName} from '@libs/SessionName';
 import {rankQuickAdd} from '@libs/DrinkRanking';
+import {getLatestServings} from '@libs/ServingHistory';
 import {getQuickAddServing, getServingOverrides} from '@libs/SessionCapture';
 import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
@@ -62,6 +65,8 @@ function LiveSessionCard() {
   const addDrinks = useAddDrinks(session);
   const drinkProfile = useDrinkProfile();
   const usualDrinks = useUsualDrinks();
+  const drinkingSessions = useCurrentUserDrinkingSessions();
+  const {auth} = useFirebase();
   const isFirstRunSetupEnabled = useFeatureFlag('FIRST_RUN_SETUP');
   const hasServings = useShouldShowCaptureUI(session);
 
@@ -95,7 +100,18 @@ function LiveSessionCard() {
       addDrinks(drinkKey, 1);
       return;
     }
-    const serving = getQuickAddServing(session, drinkKey, usualDrinks);
+    // Read on the tap and not on every render: it walks the whole list.
+    const latestElsewhere = getLatestServings(
+      drinkingSessions,
+      auth?.currentUser?.uid,
+      session.id,
+    );
+    const serving = getQuickAddServing(
+      session,
+      drinkKey,
+      latestElsewhere[drinkKey],
+      usualDrinks,
+    );
     addDrinks(drinkKey, 1, getServingOverrides(drinkKey, serving));
   };
 

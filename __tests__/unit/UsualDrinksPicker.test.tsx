@@ -31,6 +31,14 @@ jest.mock('@hooks/useThemeStyles', () => ({
 }));
 jest.mock('@hooks/useTheme', () => ({__esModule: true, default: () => ({})}));
 
+// The session screen's number field, on animated views. The picker has none.
+jest.mock('@components/DrinkingSessionWindow/ServingField', () => ({
+  __esModule: true,
+  default: () => {
+    throw new Error('The picker has no number pad to open');
+  },
+}));
+
 // Stubbed to the key plus its params, so an assertion can name the string shown
 // without depending on the English copy.
 jest.mock('@hooks/useLocalize', () => ({

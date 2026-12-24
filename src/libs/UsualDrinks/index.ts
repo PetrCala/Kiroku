@@ -228,10 +228,9 @@ function getOnboardingPick(countryCode: string | undefined): UsualDrinksPick {
  * - **Order:** the saved pick. Without one, the drinks the user logs most, and
  *   after them any drink that has a saved serving, which would otherwise be in
  *   use with no way to see or change it.
- * - **Servings:** a drink that starts out picked shows the serving the app
- *   offers for it now, the saved one or the type's default, so saving
- *   something else never changes it unseen. The local pours are for drinks
- *   picked from here on.
+ * - **Servings:** a drink that starts out picked shows its usual serving as it
+ *   is now, the saved one or the type's default, so saving something else never
+ *   changes it unseen. The local pours are for drinks picked from here on.
  */
 function getSettingsPick({
   usualDrinks,

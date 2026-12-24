@@ -23,7 +23,7 @@ What it doesn't touch:
 
 - **Units.** An entry still counts `count × drinks_to_units[type]`. Size and strength reach SDU only.
 - **What an entry stores.** `getServingOverrides` still leaves the type's default off the entry.
-- **The other ways to log.** Home's quick add, the watch and the Live Activity log what they did before.
+- **The other ways to log.** Home's quick add, the watch and the Live Activity log what they did before. With `FIRST_RUN_SETUP` on, Home's quick add logs the starting serving of §6.
 - **The logged drink's sheet** (`DrinkSheet.tsx`), see §8.
 
 There is no feature flag of its own. The screen is behind `SESSIONS_V2_SCHEMA`.
@@ -112,7 +112,8 @@ Both come from the sessions the app already holds (`useCurrentUserDrinkingSessio
 
 1. the latest drink of that type in this session,
 2. the user's latest own drink of that type in any other session, by drink time,
-3. the type's default.
+3. with `FIRST_RUN_SETUP` on, their usual serving (`docs/onboarding.md` §4.3),
+4. the type's default.
 
 An entry that names no serving reads as the default. So a quick add from Home or the watch, which logs the default, also resets what the type starts from. Inside one session it always worked that way.
 
@@ -128,8 +129,8 @@ An entry that names no serving reads as the default. So a quick add from Home or
 - Should units follow the serving?
 - Beer in steps of 0.5 (built) or 0.1?
 - The size lists.
-- What Home's quick add and the watch should log once a type keeps a serving.
-- Which wins when both exist: the latest drink's serving, or the "usual serving" of the onboarding work ([PetrCala/Kiroku#2175](https://github.com/PetrCala/Kiroku/pull/2175))? The proposed order is this session, earlier sessions, usual, default.
+- What Home's quick add and the watch should log once a type keeps a serving. Home's follows §6 behind `FIRST_RUN_SETUP`; the watch still logs the default.
+- Which wins when both exist: the latest drink's serving, or the "usual serving" from onboarding? Built as this session, earlier sessions, usual, default (`docs/onboarding.md` §8).
 
 ## 8. Next: the logged drink's sheet
 
