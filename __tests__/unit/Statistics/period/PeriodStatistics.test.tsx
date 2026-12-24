@@ -281,6 +281,31 @@ it('begins the whole history where it is cut', () => {
   );
 });
 
+it('names the whole span when a cut history holds nothing', () => {
+  mockKind = 'all';
+  const firstDay = toDayNumber('2026-09-01');
+  show({
+    ledger: buildLedger(
+      {},
+      {
+        personId: 'me',
+        drinksToUnits: DRINKS_TO_UNITS,
+        timezone: 'UTC',
+        firstSessionMs: Date.parse('2024-02-01T12:00Z'),
+      },
+    ),
+    isHistoryStalled: true,
+    loadedFromDay: firstDay,
+    isWindowLoaded: ({start}) => start >= firstDay,
+  });
+  expect(screen.getByTestId('statistics-period-name')).toHaveTextContent(
+    'Since September 2026',
+  );
+  expect(screen.getByTestId('statistics-nothing-logged')).toHaveTextContent(
+    'Nothing logged since September 2026.',
+  );
+});
+
 it('keeps the note when the cut falls on the first day of a bar', () => {
   mockKind = 'all';
   const firstDay = toDayNumber('2026-12-01');
@@ -410,6 +435,27 @@ describe('the cards below the first', () => {
       source: {period: {offset: 0}},
     });
   });
+});
+
+it('leaves out what you drink when no session holds a drink', () => {
+  const showDecember = (withoutDrinks: DrinkingSession) =>
+    show({
+      ledger: buildLedger(
+        {a: withoutDrinks},
+        {personId: 'me', drinksToUnits: DRINKS_TO_UNITS, timezone: 'UTC'},
+      ),
+      isHistoryComplete: true,
+      loadedFromDay: undefined,
+      isWindowLoaded: () => true,
+    });
+  showDecember({...getSession('2026-12-20', 0), drinks: {}});
+  expect(screen.getByTestId('statistics-units-card')).toBeTruthy();
+  expect(screen.getByTestId('statistics-days-card')).toBeTruthy();
+  expect(screen.queryByTestId('statistics-drinks-card')).toBeNull();
+  screen.unmount();
+
+  showDecember(getSession('2026-12-20', 1));
+  expect(screen.getByTestId('statistics-drinks-card')).toBeTruthy();
 });
 
 describe('what is still to come', () => {

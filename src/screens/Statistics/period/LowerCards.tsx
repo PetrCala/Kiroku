@@ -103,11 +103,13 @@ function LowerCards({
           onOpenSessions={onOpenSessions}
         />
       )}
-      <DrinksSection
-        summary={summary}
-        words={words}
-        onOpenDrink={onOpenDrink}
-      />
+      {summary.byDrink.length > 0 && (
+        <DrinksSection
+          summary={summary}
+          words={words}
+          onOpenDrink={onOpenDrink}
+        />
+      )}
       {!!canShowHours && (
         <HoursSection
           ledger={ledger}
