@@ -132,7 +132,7 @@ it('says that a live session couldn’t be started, and takes the loader away', 
 });
 
 it('leaves the loader to the live screen when the session starts', async () => {
-  jest.mocked(DS.startLiveDrinkingSession).mockResolvedValue();
+  jest.mocked(DS.startLiveDrinkingSession).mockResolvedValue('session');
   render(<StartSessionButtonAndPopover />);
 
   await act(async () => {
