@@ -266,11 +266,14 @@ function noteAppliedUpdate(): void {
  * Whether `onyxData` writes to anyone's sessions. An answer that does counts
  * as an update for the reads in flight (`noteAppliedUpdate`) even when it
  * brought no update id: the server sends a write's data without one when it
- * could not publish the update.
+ * could not publish the update. A shared session counts too: what its host
+ * changes in it (`RepeatOvertakenRead`) may be in no one's own sessions.
  */
 function touchesSessions(onyxData: OnyxUpdate[] | undefined): boolean {
   return !!onyxData?.some(
-    update => update.key === ONYXKEYS.CACHED_DRINKING_SESSIONS,
+    ({key}) =>
+      key === ONYXKEYS.CACHED_DRINKING_SESSIONS ||
+      key.startsWith(ONYXKEYS.COLLECTION.SHARED_SESSION),
   );
 }
 

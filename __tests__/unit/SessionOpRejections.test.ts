@@ -48,6 +48,7 @@ function held(overrides: Partial<HeldData> = {}): HeldData {
     storedSessions: undefined,
     rejections: undefined,
     refusedEntryIds: new Set(),
+    waitingClaims: new Set(),
     ...overrides,
   };
 }
@@ -250,6 +251,45 @@ describe('buildRollbackUpdates', () => {
     expect(value).not.toHaveProperty('late');
     expect(value.unclaimed).toBeNull();
   });
+
+  it.each([
+    [OP.EDIT_ENTRY, []],
+    [OP.CLAIM_ENTRY, []],
+    [
+      OP.DECLINE_ENTRY,
+      [
+        merge(ONYXKEYS.SESSION_OP_REJECTIONS, {
+          add1: {late_drinks: {beer: null}},
+        }),
+      ],
+    ],
+  ])(
+    'knows a late drink from its record after a restart: %s',
+    (type, expected) => {
+      const late = {ts: 1, key: 'beer', count: 1, source: 'phone'} as const;
+      const op = request(type, {failure: []});
+      expect(
+        buildRollbackUpdates(
+          {...op, data: {...op.data, payload: {entryId: 'beer'}}},
+          refusal(CONST.HTTP_STATUS.PERMISSION_DENIED, {code: 'no_entry'}),
+          held({
+            rejections: {
+              add1: {
+                sessionId: SESSION_ID,
+                type: OP.ADD_ENTRY,
+                status: 422,
+                code: 'outside_window',
+                message: 'Too late',
+                at: NOW,
+                late_drinks: {beer: late, wine: {...late, key: 'wine'}},
+              },
+            },
+          }),
+          NOW,
+        ),
+      ).toEqual(expected);
+    },
+  );
 
   it('writes nothing for a shared session this device no longer holds', () => {
     const updates = buildRollbackUpdates(

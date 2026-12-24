@@ -2,6 +2,7 @@ import isEqual from 'lodash/isEqual';
 import isPlainObject from 'lodash/isPlainObject';
 import Onyx from 'react-native-onyx';
 import type {OnyxCollection, OnyxUpdate} from 'react-native-onyx';
+import * as PersistedRequests from '@userActions/PersistedRequests';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -17,6 +18,7 @@ import type SessionEntries from '@src/types/onyx/SessionEntries';
 import type {
   SessionLateWindow,
   SessionOpErrorCode,
+  SessionOpId,
 } from '@src/types/onyx/SessionOpRejection';
 import type {SessionOpParams} from './API/parameters';
 import {WRITE_COMMANDS} from './API/types';
@@ -59,8 +61,12 @@ type HeldData = {
   /**
    * The drinks the server refused to add. It doesn't know them, so it refuses
    * whatever else was done to them as well, and there is no more to say of that.
+   * After a restart only the ones on record are known (`getLateDrinkRecord`).
    */
   refusedEntryIds: ReadonlySet<string>;
+
+  /** The drinks the user has claimed in ops that are yet to be sent */
+  waitingClaims: ReadonlySet<string>;
 };
 
 /**
@@ -81,10 +87,9 @@ const ERROR_CODES: ReadonlySet<unknown> = new Set(
   Object.values(CONST.SHARED_SESSION.OP_ERROR_CODE),
 );
 
-/** Since the app started: after a restart, one notice too many at worst. */
 const refusedEntryIds = new Set<string>();
 
-const held: Omit<HeldData, 'userID'> = {
+const held: Omit<HeldData, 'userID' | 'waitingClaims'> = {
   refusedEntryIds,
   sharedSessions: undefined,
   liveSession: undefined,
@@ -453,24 +458,35 @@ function isAlreadyUndone(op: SessionOpParams, data: HeldData): boolean {
   );
 }
 
+/** The refusal on record that holds the op's drink as a late one, if any. */
+function getLateDrinkRecord(
+  {sessionId, payload}: SessionOpParams,
+  rejections: SessionOpRejectionList | undefined,
+): [SessionOpId, SessionOpRejection] | undefined {
+  return Object.entries(rejections ?? {}).find(
+    ([, rejection]) =>
+      rejection.sessionId === sessionId &&
+      String(payload.entryId) in (rejection.late_drinks ?? {}),
+  );
+}
+
 /**
  * Take a drink the user removed or handed on out of the late drinks on record.
  * Usually it never got there (`getOwnLateDrinks`), but the copy that said so
- * can be gone by then, and the op itself is the last to know.
+ * can be gone by then, and the op itself is the last to know. One they took
+ * back after handing it on stays: the claim that did it is still to be sent.
  */
 function getLateDrinkRemoval(
-  {type, sessionId, payload}: SessionOpParams,
-  rejections: SessionOpRejectionList | undefined,
+  op: SessionOpParams,
+  {rejections, waitingClaims}: HeldData,
 ): OnyxUpdate[] {
   const {DELETE_ENTRY, DECLINE_ENTRY} = CONST.SESSION_OP.TYPE;
-  const entryId = String(payload.entryId);
-  const [opId, record] =
-    Object.entries(rejections ?? {}).find(
-      ([, rejection]) =>
-        rejection.sessionId === sessionId &&
-        entryId in (rejection.late_drinks ?? {}),
-    ) ?? [];
-  if (!opId || !record || (type !== DELETE_ENTRY && type !== DECLINE_ENTRY)) {
+  const entryId = String(op.payload.entryId);
+  const [opId, record] = getLateDrinkRecord(op, rejections) ?? [];
+  const isGivenUp =
+    op.type === DELETE_ENTRY ||
+    (op.type === DECLINE_ENTRY && !waitingClaims.has(entryId));
+  if (!opId || !record || !isGivenUp) {
     return [];
   }
   const isLast = Object.keys(record.late_drinks ?? {}).length === 1;
@@ -481,6 +497,19 @@ function getLateDrinkRemoval(
       value: {[opId]: isLast ? null : {late_drinks: {[entryId]: null}}},
     },
   ];
+}
+
+/** The drinks claimed by the ops behind the one that is being answered. */
+function getWaitingClaims(): ReadonlySet<string> {
+  return new Set(
+    PersistedRequests.getAll().flatMap(({command, data}) => {
+      const op = data as SessionOpParams | undefined;
+      return command === WRITE_COMMANDS.SESSION_OP &&
+        op?.type === CONST.SESSION_OP.TYPE.CLAIM_ENTRY
+        ? [String(op.payload.entryId)]
+        : [];
+    }),
+  );
 }
 
 /** What a refusal does on this device, given what it holds and the time. */
@@ -520,9 +549,10 @@ function buildRollbackUpdates(
   if (
     isDeletionMoot ||
     (rejection.code === NO_ENTRY &&
-      data.refusedEntryIds.has(String(op.payload.entryId)))
+      (data.refusedEntryIds.has(String(op.payload.entryId)) ||
+        !!getLateDrinkRecord(op, data.rejections)))
   ) {
-    return [...undo, ...getLateDrinkRemoval(op, data.rejections)];
+    return [...undo, ...getLateDrinkRemoval(op, data)];
   }
   if (rejection.code === OUTSIDE_WINDOW) {
     const drinks = getOwnLateDrinks(op, data.userID, getHeldEntries(op, data));
@@ -578,7 +608,11 @@ function prepareRollback(
     return request.failureData ?? [];
   }
   const now = DateUtils.getServerTime();
-  const data = {...held, userID: getFirebaseAuth().currentUser?.uid};
+  const data: HeldData = {
+    ...held,
+    userID: getFirebaseAuth().currentUser?.uid,
+    waitingClaims: getWaitingClaims(),
+  };
   rollBackLiveCache(request, error, data, now);
   const updates = buildRollbackUpdates(request, error, data, now);
   Object.keys(getAddedTargets(request.data ?? {})).forEach(entryId =>

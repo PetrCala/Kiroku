@@ -1,0 +1,86 @@
+import type {OnyxCollection} from 'react-native-onyx';
+import Onyx from 'react-native-onyx';
+import {READ_COMMANDS} from '@libs/API/types';
+import HttpUtils from '@libs/HttpUtils';
+import Log from '@libs/Log';
+import * as SequentialQueue from '@libs/Network/SequentialQueue';
+import * as Request from '@libs/Request';
+import * as SessionHistory from '@libs/SessionHistory';
+import ONYXKEYS from '@src/ONYXKEYS';
+import type {SharedSession} from '@src/types/onyx';
+import type OnyxRequest from '@src/types/onyx/Request';
+import type Middleware from './types';
+
+/** After this many the answer is taken as it is: at a busy table updates may
+ *  never stop coming, and a device that missed some needs what it holds. */
+const MAX_READS = 3;
+
+const readsMade = new WeakMap<OnyxRequest, number>();
+
+let sharedSessions: OnyxCollection<SharedSession>;
+Onyx.connectWithoutView({
+  key: ONYXKEYS.COLLECTION.SHARED_SESSION,
+  waitForCollectionCallback: true,
+  callback: value => {
+    sharedSessions = value;
+  },
+});
+
+/** Whether the device has the session, and not only a change pushed for it. */
+function isSessionHeld(request: OnyxRequest): boolean {
+  const key =
+    `${ONYXKEYS.COLLECTION.SHARED_SESSION}${String(request.data?.sessionId)}` as const;
+  return !!sharedSessions?.[key]?.members;
+}
+
+/**
+ * Reads a shared session again when an update overtook the first read.
+ *
+ * The answer is the whole session as the server had it when it read it, and it
+ * is merged over what the device holds. On a slow connection the session can
+ * move on meanwhile: the user claims drinks and the server says yes, or someone
+ * else's change is pushed. Merged after that, the old answer would show the
+ * claimed drinks as unclaimed again, until the next read. A write that is still
+ * waiting needs none of this: it goes back on top of any read's answer
+ * (`Request.rebaseData`). Nor does a device that has yet to get the session,
+ * which has nothing to undo.
+ *
+ * The new read waits for the queue like the first one did (`API.read`), so it
+ * comes after everything the user has done by then. One that fails changes
+ * nothing, like any other read.
+ */
+const RepeatOvertakenRead: Middleware = (
+  response,
+  request,
+  isFromSequentialQueue,
+) => {
+  if (request.command !== READ_COMMANDS.OPEN_SHARED_SESSION) {
+    return response;
+  }
+  const reads = (readsMade.get(request) ?? 0) + 1;
+  readsMade.set(request, reads);
+  const updatesAtSend = SessionHistory.getAppliedUpdateCount();
+
+  return response.then(answer => {
+    if (
+      reads >= MAX_READS ||
+      SessionHistory.getAppliedUpdateCount() === updatesAtSend ||
+      !isSessionHeld(request)
+    ) {
+      return answer;
+    }
+    Log.info('[RepeatOvertakenRead] An update overtook the read', false, {
+      reads,
+    });
+    return (
+      HttpUtils.untilSignOut(SequentialQueue.waitForIdle())
+        .then(() =>
+          Request.processWithMiddleware(request, isFromSequentialQueue),
+        )
+        // Saved by the chain it has just been through.
+        .then(() => undefined)
+    );
+  });
+};
+
+export default RepeatOvertakenRead;
