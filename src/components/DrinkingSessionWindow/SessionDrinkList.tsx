@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {View} from 'react-native';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
@@ -54,6 +54,9 @@ type SessionDrinkListProps = {
   /** Open or close the sheet of every drink */
   onAllDrinksVisibilityChange: (isVisible: boolean) => void;
 
+  /** Called when the sheet of one drink opens and when it is gone again */
+  onDrinkSheetVisibilityChange?: (isVisible: boolean) => void;
+
   /** The offer to undo that is up, for the sheet of every drink to show */
   undoOffer: UndoOffer | null;
 
@@ -93,6 +96,7 @@ function SessionDrinkList({
   visibleCount = CONST.SESSION.LAST_DRINKS_SHOWN,
   isAllDrinksVisible,
   onAllDrinksVisibilityChange,
+  onDrinkSheetVisibilityChange,
   undoOffer,
   onUndo,
   sharedSession,
@@ -134,6 +138,12 @@ function SessionDrinkList({
         ? getOwnRoundEntries(sheetItem.round, userID)
         : [sheetItem.entry];
   }
+
+  // Its drink can also go while the sheet is up, removed on another device.
+  const isSheetVisible = sheet.isVisible ? !!sheetItem : false;
+  useEffect(() => {
+    onDrinkSheetVisibilityChange?.(isSheetVisible);
+  }, [isSheetVisible, onDrinkSheetVisibilityChange]);
 
   const closeSheet = () =>
     setSheet(current => ({...current, isVisible: false}));
@@ -276,7 +286,7 @@ function SessionDrinkList({
         isLive={isLive}
       />
       <DrinkSheet
-        isVisible={sheet.isVisible ? !!sheetItem : false}
+        isVisible={isSheetVisible}
         entries={sheetEntries}
         round={sheetItem?.kind === 'round' ? sheetItem.round : undefined}
         session={session}

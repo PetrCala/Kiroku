@@ -2,6 +2,7 @@ import type {TupleToUnion} from 'type-fest';
 import type {LocaleContextProps} from '@components/LocaleContextProvider';
 import {getNextServingStep} from '@libs/SessionCapture';
 import type {ServingDimension, StepDirection} from '@libs/SessionCapture';
+import {isSameServing} from '@libs/SessionEntries';
 import type {DrinkServing} from '@libs/SessionEntries';
 import CONST from '@src/CONST';
 import type {DrinkKey} from '@src/types/onyx';
@@ -114,12 +115,18 @@ type ServingPadState = {
 
   text: TypedText;
 
-  /** The value it opened on: what an unfinished one goes back to */
+  /** The serving on screen. Only the user changes it while the pad is open */
+  serving: DrinkServing;
+
+  /** The value being typed over: what an unfinished one goes back to */
   openedOn: number;
+
+  /** The serving when the pad opened: one that ends up the same was not set */
+  initialServing: DrinkServing;
 };
 
 type ServingInputState = {
-  /** The servings the user set, by drink type */
+  /** The servings the user set, by drink type, apart from what the pad holds */
   picked: Partial<Record<DrinkKey, PickedServing>>;
 
   pad: ServingPadState | null;
@@ -138,8 +145,8 @@ type ServingContext = {
 
 type ServingInputAction =
   | {type: 'toggle'; dimension: ServingDimension; context: ServingContext}
-  | {type: 'press'; key: ServingPadKey; context: ServingContext}
-  | {type: 'set'; value: number; context: ServingContext}
+  | {type: 'press'; key: ServingPadKey}
+  | {type: 'set'; value: number}
   | {
       type: 'step';
       dimension: ServingDimension;
@@ -157,13 +164,14 @@ const INITIAL_SERVING_INPUT: ServingInputState = {picked: {}, pad: null};
  * comes in from elsewhere changes a value while it is being typed.
  */
 function getServingOnScreen(
-  state: ServingInputState,
+  {pad, picked}: ServingInputState,
   {drinkKey, latestEntryId, offered}: ServingContext,
 ): DrinkServing {
-  const picked = state.picked[drinkKey];
-  const isHeld =
-    state.pad?.drinkKey === drinkKey || picked?.latestEntryId === latestEntryId;
-  return picked && isHeld ? picked.serving : offered;
+  if (pad?.drinkKey === drinkKey) {
+    return pad.serving;
+  }
+  const own = picked[drinkKey];
+  return own && own.latestEntryId === latestEntryId ? own.serving : offered;
 }
 
 /** Whether what is typed is no value: the field is empty or out of range. */
@@ -180,6 +188,13 @@ function isTypedTextOutOfRange(pad: ServingPadState | null): boolean {
   return !!pad?.text && isTypedTextUnfinished(pad);
 }
 
+/** The pad's serving, with a value that isn't finished back at what it was. */
+function getSettledServing(pad: ServingPadState): DrinkServing {
+  return isTypedTextUnfinished(pad)
+    ? {...pad.serving, [pad.dimension]: pad.openedOn}
+    : pad.serving;
+}
+
 /**
  * The serving a press of plus or minus starts from: the one on screen, with
  * the value the pad opened on in place of one that isn't finished.
@@ -189,29 +204,30 @@ function getServingToStep(
   dimension: ServingDimension,
   context: ServingContext,
 ): DrinkServing {
-  const serving = getServingOnScreen(state, context);
   const {pad} = state;
-  return pad?.dimension === dimension && isTypedTextUnfinished(pad)
-    ? {...serving, [dimension]: pad.openedOn}
-    : serving;
+  return pad?.drinkKey === context.drinkKey && pad.dimension === dimension
+    ? getSettledServing(pad)
+    : getServingOnScreen(state, context);
 }
 
-/** Take the pad away; a value that isn't finished goes back to what it was. */
+/**
+ * Take the pad away. A pad that changed nothing leaves nothing behind: the
+ * type goes on following the session, as if it had not been opened.
+ */
 function closePad(
   state: ServingInputState,
   latestEntryId: SessionEntryId | undefined,
 ): ServingInputState {
   const {pad, picked} = state;
-  const held = pad ? picked[pad.drinkKey] : undefined;
-  if (!pad || !held) {
-    return {...state, pad: null};
+  if (!pad) {
+    return state;
   }
-  const serving = isTypedTextUnfinished(pad)
-    ? {...held.serving, [pad.dimension]: pad.openedOn}
-    : held.serving;
+  const serving = getSettledServing(pad);
   return {
     pad: null,
-    picked: {...picked, [pad.drinkKey]: {serving, latestEntryId}},
+    picked: isSameServing(serving, pad.initialServing)
+      ? picked
+      : {...picked, [pad.drinkKey]: {serving, latestEntryId}},
   };
 }
 
@@ -219,36 +235,30 @@ function servingInputReducer(
   state: ServingInputState,
   action: ServingInputAction,
 ): ServingInputState {
-  if (action.type === 'close') {
-    return state.pad ? closePad(state, action.latestEntryId) : state;
-  }
-
-  const {context} = action;
-  const {drinkKey, latestEntryId} = context;
-  const withServing = (serving: DrinkServing) => ({
-    ...state.picked,
-    [drinkKey]: {serving, latestEntryId},
-  });
+  const {pad, picked} = state;
 
   switch (action.type) {
     case 'toggle': {
-      const closed = closePad(state, latestEntryId);
-      if (state.pad?.dimension === action.dimension) {
-        return closed;
+      const {dimension, context} = action;
+      if (pad?.dimension === dimension) {
+        return closePad(state, context.latestEntryId);
       }
-      const serving = getServingOnScreen(closed, context);
+      const serving = pad
+        ? getSettledServing(pad)
+        : getServingOnScreen(state, context);
       return {
-        picked: {...closed.picked, [drinkKey]: {serving, latestEntryId}},
+        picked,
         pad: {
-          drinkKey,
-          dimension: action.dimension,
+          drinkKey: context.drinkKey,
+          dimension,
           text: null,
-          openedOn: serving[action.dimension],
+          serving,
+          openedOn: serving[dimension],
+          initialServing: pad?.initialServing ?? serving,
         },
       };
     }
     case 'press': {
-      const {pad} = state;
       if (!pad) {
         return state;
       }
@@ -257,43 +267,39 @@ function servingInputReducer(
         return state;
       }
       const value = parseServingText(pad.dimension, text ?? '');
-      return {
-        pad: {...pad, text},
-        picked:
-          value === undefined
-            ? state.picked
-            : withServing({
-                ...getServingOnScreen(state, context),
-                [pad.dimension]: value,
-              }),
-      };
+      const serving =
+        value === undefined
+          ? pad.serving
+          : {...pad.serving, [pad.dimension]: value};
+      return {picked, pad: {...pad, text, serving}};
     }
     case 'set': {
-      const {pad} = state;
       if (!pad) {
         return state;
       }
-      return {
-        pad: {...pad, text: null},
-        picked: withServing({
-          ...getServingOnScreen(state, context),
-          [pad.dimension]: action.value,
-        }),
-      };
+      const serving = {...pad.serving, [pad.dimension]: action.value};
+      return {picked, pad: {...pad, text: null, serving}};
     }
     case 'step': {
-      const {dimension, direction} = action;
-      const {pad} = state;
+      const {dimension, direction, context} = action;
+      const {drinkKey, latestEntryId} = context;
       const from = getServingToStep(state, dimension, context);
       const next = getNextServingStep(drinkKey, from, dimension, direction);
       if (next === undefined) {
         return state;
       }
-      return {
-        pad: pad?.dimension === dimension ? {...pad, text: null} : pad,
-        picked: withServing({...from, [dimension]: next}),
-      };
+      const serving = {...from, [dimension]: next};
+      if (!pad) {
+        return {
+          pad,
+          picked: {...picked, [drinkKey]: {serving, latestEntryId}},
+        };
+      }
+      const text = pad.dimension === dimension ? null : pad.text;
+      return {picked, pad: {...pad, text, serving}};
     }
+    case 'close':
+      return closePad(state, action.latestEntryId);
     default:
       return state;
   }

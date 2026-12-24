@@ -13,6 +13,7 @@
 import React from 'react';
 import {act, render, screen, fireEvent} from '@testing-library/react-native';
 import AddDrinkPanel from '@components/DrinkingSessionWindow/AddDrinkPanel';
+import {getServingPadLayout} from '@components/DrinkingSessionWindow/ServingPad';
 import {HOLD_DELAY_MS, REPEAT_INTERVAL_MS} from '@hooks/useHoldToRepeat';
 import CONST from '@src/CONST';
 import type {
@@ -80,6 +81,7 @@ jest.mock('@hooks/useStyleUtils', () => ({
   default: () => ({
     getBackgroundColorWithOpacityStyle: () => ({}),
     getFontSizeStyle: () => ({}),
+    getHeight: () => ({}),
   }),
 }));
 
@@ -535,6 +537,94 @@ describe('AddDrinkPanel', () => {
       expect(sizeShown(440, 5)).toBeTruthy();
     });
 
+    it('leaves no trace when nothing was changed', () => {
+      const {rerender} = render(<AddDrinkPanel session={beer()} />);
+
+      press('serving-strength-value');
+      press('serving-pad-done');
+      // The drink is changed in its own sheet: the same entry, another serving.
+      rerender(
+        <AddDrinkPanel
+          session={session({a: drinkEntry({volume_ml: 330, abv: 0.07})})}
+        />,
+      );
+      expect(sizeShown(330, 7)).toBeTruthy();
+      press('session-add-drink');
+
+      expect(mockAddDrinks).toHaveBeenCalledWith('beer', 1, {
+        volume_ml: 330,
+        abv: 0.07,
+      });
+    });
+
+    it('starts from an earlier night that arrives after a look at the pad', () => {
+      const {rerender} = render(<AddDrinkPanel session={session()} />);
+      press('serving-strength-value');
+      press('serving-pad-done');
+
+      mockSessions = {
+        lastWeek: session({
+          a: drinkEntry({key: 'wine', ts: START - 7 * DAY, abv: 0.135}),
+        }),
+      };
+      rerender(<AddDrinkPanel session={session()} />);
+      expect(sizeShown(150, 13.5)).toBeTruthy();
+    });
+
+    it('holds the wheel only while it is open', () => {
+      const withWine = () =>
+        session({
+          a: drinkEntry(),
+          // Logged on the watch in the meantime.
+          b: drinkEntry({key: 'wine', ts: START + MINUTE}),
+        });
+      const {rerender} = render(<AddDrinkPanel session={beer()} />);
+
+      press('serving-strength-value');
+      rerender(<AddDrinkPanel session={withWine()} />);
+      expect(screen.getByTestId('wheel-on-beer')).toBeTruthy();
+      type('4.4');
+      press('serving-pad-done');
+      expect(screen.getByTestId('wheel-on-wine')).toBeTruthy();
+      // What was typed is still beer's.
+      press('wheel-pick-beer');
+      expect(sizeShown(500, 4.4)).toBeTruthy();
+    });
+
+    it('leaves the wheel on the drink it added', () => {
+      const {rerender} = render(<AddDrinkPanel session={beer()} />);
+
+      press('serving-strength-value');
+      press('session-add-drink');
+      rerender(
+        <AddDrinkPanel
+          session={session({
+            a: drinkEntry(),
+            b: drinkEntry({key: 'wine', ts: START + MINUTE}),
+          })}
+        />,
+      );
+      expect(screen.getByTestId('wheel-on-beer')).toBeTruthy();
+    });
+
+    it('goes without the values typed before where they do not fit', () => {
+      mockSessions = {
+        lastWeek: session({a: drinkEntry({ts: START - 7 * DAY, abv: 0.044})}),
+      };
+      render(<AddDrinkPanel session={beer()} />);
+      const layOut = (y: number, height: number) =>
+        fireEvent(screen.getByTestId('session-add-drink-panel'), 'layout', {
+          nativeEvent: {layout: {x: 0, y, width: 320, height}},
+        });
+
+      press('serving-strength-value');
+      layOut(200, 314);
+      expect(screen.getByTestId('serving-pad-typed-before')).toBeTruthy();
+      layOut(200, 242);
+      expect(screen.queryByTestId('serving-pad-typed-before')).toBeNull();
+      expect(screen.getByTestId('serving-pad-key-1')).toBeTruthy();
+    });
+
     it('offers the values typed before', () => {
       mockSessions = {
         lastWeek: session({a: drinkEntry({ts: START - 7 * DAY, abv: 0.044})}),
@@ -580,6 +670,29 @@ describe('AddDrinkPanel', () => {
       rerender(<AddDrinkPanel session={beer()} />);
       expect(isPadOpen()).toBe(false);
       expect(sizeShown(500, 5)).toBeTruthy();
+    });
+  });
+
+  describe('how much of the pad fits', () => {
+    // With 44 high keys the pad is 264 high, 48 more with the values typed
+    // before, and it stands 176 above the bottom of the tab.
+    const below = 176;
+
+    it('drops the values typed before first, then lowers the keys', () => {
+      const full = {hasRoomForTypedBefore: true, keyHeight: 44};
+      const without = {...full, hasRoomForTypedBefore: false};
+      expect(getServingPadLayout(undefined)).toEqual(full);
+      expect(getServingPadLayout(below + 312)).toEqual(full);
+      expect(getServingPadLayout(below + 311)).toEqual(without);
+      expect(getServingPadLayout(below + 264)).toEqual(without);
+      expect(getServingPadLayout(below + 263)).toEqual({
+        ...without,
+        keyHeight: 43,
+      });
+    });
+
+    it('leaves the keys big enough to hit', () => {
+      expect(getServingPadLayout(below + 100).keyHeight).toBe(40);
     });
   });
 

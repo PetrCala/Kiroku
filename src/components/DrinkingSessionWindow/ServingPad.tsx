@@ -13,6 +13,7 @@ import Text from '@components/Text';
 import useAndroidBackButtonHandler from '@hooks/useAndroidBackButtonHandler';
 import useLocalize from '@hooks/useLocalize';
 import useServingPadKeyboard from '@hooks/useServingPadKeyboard';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
@@ -21,6 +22,7 @@ import {getServingLabelParams} from '@libs/SessionCapture';
 import type {ServingDimension} from '@libs/SessionCapture';
 import {DECIMAL_KEY, DELETE_KEY} from '@libs/ServingInput';
 import type {ServingPadKey} from '@libs/ServingInput';
+import variables from '@styles/variables';
 import CONST from '@src/CONST';
 import type {DrinkKey} from '@src/types/onyx';
 
@@ -38,7 +40,49 @@ const KEY_ROWS: ServingPadKey[][] = [
   [DECIMAL_KEY, '0', DELETE_KEY],
 ];
 
+const KEY_GAPS_HEIGHT = (KEY_ROWS.length - 1) * variables.servingPadKeyGap;
+/** The pad without its keys and without the row of values typed before. */
+const FRAME_HEIGHT =
+  2 * (variables.servingPadBorder + variables.servingPadPadding) +
+  variables.servingPadHeaderHeight +
+  variables.servingPadGap;
+const TYPED_BEFORE_HEIGHT =
+  variables.servingPadChipHeight + variables.servingPadGap;
+
+/**
+ * What of the pad fits under the top of the tab it is in. That is as far as it
+ * may reach: the session's tabs are above it, and Android gives no touches to
+ * a part that is outside. "Typed before" is the first to go, and then the keys
+ * get lower, as far as a finger can take.
+ *
+ * @param tabHeight The height of the tab; `undefined` until it is measured
+ */
+function getServingPadLayout(tabHeight: number | undefined): {
+  hasRoomForTypedBefore: boolean;
+  keyHeight: number;
+} {
+  if (tabHeight === undefined) {
+    return {hasRoomForTypedBefore: true, keyHeight: variables.touchTargetSize};
+  }
+  const keysRoom =
+    tabHeight - variables.servingPadBottom - FRAME_HEIGHT - KEY_GAPS_HEIGHT;
+  const fullKeysHeight = KEY_ROWS.length * variables.touchTargetSize;
+  return {
+    hasRoomForTypedBefore: keysRoom >= fullKeysHeight + TYPED_BEFORE_HEIGHT,
+    keyHeight: Math.max(
+      variables.servingPadKeyMinHeight,
+      Math.min(
+        variables.touchTargetSize,
+        Math.floor(keysRoom / KEY_ROWS.length),
+      ),
+    ),
+  };
+}
+
 type ServingPadProps = {
+  /** The height of the tab the pad is in, once it is known */
+  tabHeight: number | undefined;
+
   /** The drink type the value is for */
   drinkKey: DrinkKey;
 
@@ -67,6 +111,7 @@ type ServingPadProps = {
 type ServingPadKeyButtonProps = {
   padKey: ServingPadKey;
   decimalMark: string;
+  height: number;
   isDisabled: boolean;
   onPress: () => void;
 };
@@ -74,10 +119,12 @@ type ServingPadKeyButtonProps = {
 function ServingPadKeyButton({
   padKey,
   decimalMark,
+  height,
   isDisabled,
   onPress,
 }: ServingPadKeyButtonProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
 
@@ -96,7 +143,11 @@ function ServingPadKeyButton({
       onPress={onPress}
       hitSlop={KEY_HIT_SLOP}
       wrapperStyle={styles.flex1}
-      style={[styles.servingPadKey, isDisabled && styles.servingPadKeyDisabled]}
+      style={[
+        styles.servingPadKey,
+        StyleUtils.getHeight(height),
+        isDisabled && styles.servingPadKeyDisabled,
+      ]}
       pressStyle={styles.servingPadPressed}
       testID={`serving-pad-key-${padKey}`}>
       {padKey === DELETE_KEY ? (
@@ -125,6 +176,7 @@ function ServingPadKeyButton({
  * pad, and the next one leaves the screen.
  */
 function ServingPad({
+  tabHeight,
   drinkKey,
   dimension,
   isOutOfRange,
@@ -155,6 +207,8 @@ function ServingPad({
     transform: [{translateY: (1 - risen.get()) * RISE_DISTANCE}],
   }));
 
+  const {hasRoomForTypedBefore, keyHeight} = getServingPadLayout(tabHeight);
+  const shouldShowTypedBefore = hasRoomForTypedBefore && typedBefore.length > 0;
   const icon = DrinkData.find(drink => drink.key === drinkKey)?.icon;
   const isSize = dimension === 'ml';
   const {min, max} = CONST.DRINK_SERVING_LIMITS[dimension];
@@ -215,7 +269,7 @@ function ServingPad({
           </Text>
         </PressableWithFeedback>
       </View>
-      {typedBefore.length > 0 && (
+      {!!shouldShowTypedBefore && (
         <View
           style={styles.servingPadTypedBefore}
           testID="serving-pad-typed-before">
@@ -246,6 +300,7 @@ function ServingPad({
                 key={padKey}
                 padKey={padKey}
                 decimalMark={decimalMark}
+                height={keyHeight}
                 isDisabled={padKey === DECIMAL_KEY && isSize}
                 onPress={() => onKey(padKey)}
               />
@@ -261,4 +316,5 @@ ServingPadKeyButton.displayName = 'ServingPadKeyButton';
 ServingPad.displayName = 'ServingPad';
 
 export default ServingPad;
+export {getServingPadLayout};
 export type {ServingPadProps};

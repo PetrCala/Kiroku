@@ -81,22 +81,26 @@ At 375 wide the field is about 60 wide, and the text has to fit on one line. It 
 
 **Where it is rendered matters.** Android gives no touches to what is drawn outside of its parent's bounds, so the pad is not a child of the add panel. It is a sibling, placed in the Add tab, whose bounds include the strip.
 
+**It never reaches above the top of that tab.** The session's tabs are above it, and so is the end of what Android gives touches to. Where the whole pad doesn't fit, the "Typed before" row is left out first. If that isn't enough, the keys get lower than their 44, down to 40 (`getServingPadLayout`). At 360 by 640 all of it fits, over the units row. At 320 by 568 the row is left out.
+
 ### Rules
 
 - Tapping a field opens the pad for it, tapping it again closes it, and tapping the other field moves the pad there.
 - On opening, the value is selected: the first digit replaces it, and delete empties the field.
 - Size takes whole numbers of at most four digits, and the decimal key is disabled.
 - Strength takes at most two digits before the decimal mark and one after it. The mark on an empty field gives "0.". A lone leading 0 is replaced by the next digit.
-- The decimal mark is the one the language uses in `liveSessionScreen.servingStrength`. Czech prints "4.5 %" with a dot today, so its key shows a dot. Should that string change to a comma, the key follows.
+- The decimal mark is the one the language uses in `liveSessionScreen.servingStrength`. Czech prints "4.5 %" with a dot today, so its key shows a dot and is called "Desetinná tečka". Should that string change to a comma, the key follows, and a test asks for the label to change with it.
 - Every key applies at once: what Add would log is always what is on screen.
 - While the field is empty or out of range, Add and Round are disabled. Out of range, the header shows the range in place of the word "Size" or "Strength". An empty field keeps the word.
 - "Done" closes the pad. An empty or out-of-range value goes back to what it was when the pad opened.
 - Add and Round log the drink and close the pad.
 - Plus and minus work while the pad is open. They step from the current value, or from the one the pad opened on when what is typed is no value. The result is selected again.
 - A "Typed before" chip sets its value and leaves the pad open.
-- The pad closes when the Add tab is left, when the screen loses focus, when the drink type changes, and on Android back.
-- On web the keyboard types too: digits, the point or comma, Backspace, Enter for Done, Escape to close.
-- A drink that arrives from the watch or another device while the pad is open doesn't change what is being typed.
+- The pad closes when the Add tab is left, when the screen loses focus, when a drink's sheet or the sheet of every drink opens, when the wheel is turned to another drink, and on Android back.
+- On web the keyboard types too: digits, the point or comma, Backspace, Enter for Done, Escape to close. Keys typed into a text field are left alone.
+- A drink that arrives from the watch or another device while the pad is open changes neither the value nor the drink on the wheel.
+- Opening and closing the pad without changing the serving leaves no trace. The type goes on following the session: an edit of its latest drink, or an earlier session that arrives late, still reaches the Add button.
+- Closing it also lets go of the wheel, which goes back to following the session's latest drink unless the user had turned it. Adding a drink pins the wheel to that drink, with or without the pad.
 
 The rules are pure functions and a reducer in `@libs/ServingInput`, tested without rendering.
 
@@ -114,7 +118,8 @@ An entry that names no serving reads as the default. So a quick add from Home or
 
 **Typed before**: for a drink type and a dimension, the distinct values among the user's own drinks of that type that aren't on its step list, newest first, at most three, without the value on screen. Tonight's drinks count too.
 
-- Both read the 30 most recent sessions besides the one on screen, as many as the wheel's order does (`SESSION_WINDOW`).
+- The starting serving reads every session the app holds, however old. A drink had every few months is the one whose serving is worth keeping.
+- "Typed before" reads the 30 most recent sessions besides the one on screen, as many as the wheel's order does (`SESSION_WINDOW`).
 - The sessions are walked once per change of the session list.
 - In a shared session, drinks logged for other people are left out.
 

@@ -122,6 +122,7 @@ function DrinkingSessionWindow({
   // While the sheet of every drink is up, the offer to undo shows in there and
   // not on the screen under it: one removal, one offer.
   const [isAllDrinksVisible, setIsAllDrinksVisible] = useState(false);
+  const [isDrinkSheetVisible, setIsDrinkSheetVisible] = useState(false);
   const [activeTab, setActiveTab] = useState<SessionTab>(
     CONST.SESSION.SCREEN_TABS.ADD,
   );
@@ -155,7 +156,12 @@ function DrinkingSessionWindow({
 
   const isFocused = useIsFocused();
   const canShowRejection = isFocused && !undoOffer;
-  const isAddTabInUse = isFocused && shownTab === CONST.SESSION.SCREEN_TABS.ADD;
+  // A drink's sheet and the sheet of every drink cover the add panel too.
+  const isAddTabInUse =
+    isFocused &&
+    shownTab === CONST.SESSION.SCREEN_TABS.ADD &&
+    !isAllDrinksVisible &&
+    !isDrinkSheetVisible;
   // Set once this window is on its way out: by its own save or discard, which
   // empty the buffer and then navigate themselves, or by the leave below.
   const isLeavingRef = useRef(false);
@@ -474,6 +480,7 @@ function DrinkingSessionWindow({
               visibleCount={getVisibleDrinkCount(windowHeight)}
               isAllDrinksVisible={isAllDrinksVisible}
               onAllDrinksVisibilityChange={setIsAllDrinksVisible}
+              onDrinkSheetVisibilityChange={setIsDrinkSheetVisible}
               undoOffer={undoOffer}
               onUndo={undo}
               sharedSession={hasSharedDocument ? sharedSession : undefined}

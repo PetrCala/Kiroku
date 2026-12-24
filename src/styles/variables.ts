@@ -16,6 +16,12 @@ function getValueUsingPixelRatio(
     : defaultValue * PixelRatio.getFontScale();
 }
 
+// What the session screen's add panel is stacked from, bottom up.
+const addDrinkPanelBottomPadding = 16;
+const addDrinkPanelGap = 10;
+const addDrinkButtonHeight = 66;
+const servingStepperHeight = 74;
+
 export default {
   bottomTabHeight: 72,
   contentHeaderHeight: getValueUsingPixelRatio(72, 100),
@@ -123,12 +129,25 @@ export default {
   sessionDrinkRowHeight: 52,
   // One row of the session screen's drink wheel.
   drinkWheelRowHeight: 58,
-  // What the session screen's add panel is stacked from, bottom up. The number
-  // pad stands on top of it, so it has to know the heights.
-  addDrinkPanelBottomPadding: 16,
-  addDrinkPanelGap: 10,
-  addDrinkButtonHeight: 66,
-  servingStepperHeight: 74,
+  addDrinkPanelBottomPadding,
+  addDrinkPanelGap,
+  addDrinkButtonHeight,
+  servingStepperHeight,
+  // The number pad stands on all of that. How much of it fits a small screen
+  // is worked out from its parts (`getServingPadLayout`).
+  servingPadBottom:
+    addDrinkPanelBottomPadding +
+    addDrinkButtonHeight +
+    addDrinkPanelGap +
+    servingStepperHeight +
+    addDrinkPanelGap,
+  servingPadBorder: 1,
+  servingPadPadding: 10,
+  servingPadGap: 8,
+  servingPadHeaderHeight: 40,
+  servingPadChipHeight: 40,
+  servingPadKeyGap: 6,
+  servingPadKeyMinHeight: 40,
   sessionDrinksTabHeight: 50,
   sessionDrinksInputWindowSize: 44,
   sessionColorMarkerSize: 20,

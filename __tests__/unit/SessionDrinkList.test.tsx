@@ -416,6 +416,29 @@ describe('SessionDrinkList', () => {
     ).toBeTruthy();
   });
 
+  it("says when a drink's sheet opens and when it is gone", () => {
+    const onDrinkSheetVisibilityChange = jest.fn();
+    const {rerender} = render(
+      <List
+        session={session({a: drinkEntry(), b: drinkEntry()})}
+        onDrinkSheetVisibilityChange={onDrinkSheetVisibilityChange}
+      />,
+    );
+
+    fireEvent.press(screen.getByTestId('timeline-entry-a'));
+    expect(onDrinkSheetVisibilityChange).toHaveBeenLastCalledWith(true);
+
+    // Its drink was removed on another device: nothing closed the sheet, but
+    // it isn't there any more.
+    rerender(
+      <List
+        session={session({b: drinkEntry()})}
+        onDrinkSheetVisibilityChange={onDrinkSheetVisibilityChange}
+      />,
+    );
+    expect(onDrinkSheetVisibilityChange).toHaveBeenLastCalledWith(false);
+  });
+
   it('shows as many rows as it is given room for', () => {
     render(
       <List
