@@ -47,6 +47,7 @@ N1, N2 and N3 are Petr's (2026-12-22). The rest are proposals that stand unless 
 - `session_auto_closed` is new: a session that was left running and got closed for you. In a shared session every active member is told. Deleting the session takes the row away.
 - `announcement` is new: something Petr writes, such as what a new version brings. Maintenance, a forced update and new terms keep their own blocking screens. They're not list material.
 - Session invites exist only where shared sessions do (`SHARED_SESSIONS`).
+- The profile that a waiting friend request opens has Accept and Decline too, the same as the row's. Accepting turns it into a friend's profile on the spot, and declining leaves you on it without the buttons.
 
 The drawings also show a thank-you for a tip and a welcome line. They're examples of what a Kiroku row can say, not part of the first build.
 
