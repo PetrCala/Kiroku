@@ -3,6 +3,7 @@ import ScrollView from '@components/ScrollView';
 import Section from '@components/Section';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLocalize from '@hooks/useLocalize';
+import useSteadyPress from '@hooks/useSteadyPress';
 import useThemeStyles from '@hooks/useThemeStyles';
 import getGroupErrorTextPath from '@libs/GroupErrorText';
 import {getInvitedToGroup, getSortedGroupMembers} from '@libs/GroupUtils';
@@ -43,6 +44,13 @@ function GroupMemberList({groupID, group, myID}: GroupMemberListProps) {
 
   const members = getSortedGroupMembers(group, myID);
   const invited = getInvitedToGroup(group, myID);
+  // An error is a line under its row, so it moves the rows below it too.
+  const takeBackIfSteady = useSteadyPress(
+    [...members, ...invited]
+      .map(({userID}) => userID)
+      .concat(problem ? `${problem.userID}+error` : [])
+      .join(),
+  );
 
   const change = (
     userID: UserID,
@@ -109,10 +117,12 @@ function GroupMemberList({groupID, group, myID}: GroupMemberListProps) {
                 isBusy={busyIDs.includes(entry.userID)}
                 errorText={getErrorText(entry.userID)}
                 onTakeBack={userID =>
-                  change(
-                    userID,
-                    withdrawGroupInvite(groupID, userID),
-                    'groups.members.couldNotTakeBack',
+                  takeBackIfSteady(() =>
+                    change(
+                      userID,
+                      withdrawGroupInvite(groupID, userID),
+                      'groups.members.couldNotTakeBack',
+                    ),
                   )
                 }
               />

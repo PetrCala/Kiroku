@@ -213,6 +213,27 @@ describe('invites', () => {
     );
   });
 
+  it('answers one invite when a double tap lands on the next', () => {
+    const now = jest.spyOn(performance, 'now').mockReturnValue(1000);
+    hold({groups: {}, invites: THREE});
+    render(buildTree());
+
+    // The first one is answered, and the next moves up under the finger.
+    now.mockReturnValue(5000);
+    hold({groups: {}, invites: {b: THREE.b, c: THREE.c}});
+    screen.rerender(buildTree());
+    now.mockReturnValue(5200);
+    fireEvent.press(screen.getByTestId('group-invite-decline-b'));
+    fireEvent.press(screen.getByTestId('group-invite-join-b'));
+    expect(mockedRespond).not.toHaveBeenCalled();
+    expect(mockedNavigate).not.toHaveBeenCalled();
+
+    now.mockReturnValue(5500);
+    fireEvent.press(screen.getByTestId('group-invite-decline-b'));
+    expect(mockedRespond.mock.calls).toEqual([['b', false]]);
+    now.mockRestore();
+  });
+
   it('declines nothing without a connection', () => {
     mockIsOffline = true;
     hold({groups: {}, invites: {a: THREE.a}});

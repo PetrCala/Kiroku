@@ -25,6 +25,9 @@ type GroupInviteRowProps = {
 
   /** The name of whoever sent it, once it's known */
   inviterName: string | undefined;
+
+  /** Runs the press on a button, unless the rows have only just moved */
+  onAnswer: (press: () => void) => void;
 };
 
 /**
@@ -33,7 +36,7 @@ type GroupInviteRowProps = {
  * itself open the join screen, which says what joining means, so nobody is in a
  * group after a single tap (docs/groups.md, 4.5).
  */
-function GroupInviteRow({invite, inviterName}: GroupInviteRowProps) {
+function GroupInviteRow({invite, inviterName, onAnswer}: GroupInviteRowProps) {
   const {groupID, name, icon} = invite;
   const styles = useThemeStyles();
   const theme = useTheme();
@@ -85,7 +88,7 @@ function GroupInviteRow({invite, inviterName}: GroupInviteRowProps) {
           })}
           accessibilityRole={CONST.ROLE.BUTTON}
           disabled={isDeclineDisabled}
-          onPress={decline}
+          onPress={() => onAnswer(decline)}
           // The round button is smaller than a finger; pad its touch area to 44.
           shouldUseAutoHitSlop
           style={[
@@ -111,7 +114,7 @@ function GroupInviteRow({invite, inviterName}: GroupInviteRowProps) {
             accessibilityLabel={translate('groups.invites.joinA11y', {
               groupName: name,
             })}
-            onPress={openInvite}
+            onPress={() => onAnswer(openInvite)}
             isDisabled={isDeclining}
             shouldUseAutoHitSlop
             testID={`group-invite-join-${groupID}`}
