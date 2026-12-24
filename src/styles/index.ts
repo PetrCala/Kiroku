@@ -1244,8 +1244,8 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     notificationBell: {
-      width: 44,
-      height: 44,
+      width: variables.touchTargetSize,
+      height: variables.touchTargetSize,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -1276,12 +1276,6 @@ const staticStyles = (theme: ThemeColors) =>
       gap: 14,
     },
 
-    notificationRowContentText: {
-      flex: 1,
-      minWidth: 0,
-      gap: 3,
-    },
-
     // The bottom padding lifts it above the middle of the screen.
     notificationsEmpty: {
       flex: 1,
@@ -1293,15 +1287,6 @@ const staticStyles = (theme: ThemeColors) =>
 
     notificationsEmptyTitle: {
       lineHeight: variables.notificationsEmptyTitleLineHeight,
-    },
-
-    waitingNotificationRowDecline: {
-      width: variables.componentSizeSmall,
-      height: variables.componentSizeSmall,
-      borderRadius: variables.componentSizeSmall / 2,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.buttonDefaultBG,
     },
 
     kirokuPhoto: {
@@ -3438,7 +3423,8 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.white,
     },
 
-    sessionInvitesCardDeclineButton: {
+    // The quiet round button next to a yellow "Join" or "Accept".
+    roundDeclineButton: {
       width: variables.componentSizeSmall,
       height: variables.componentSizeSmall,
       borderRadius: variables.componentSizeSmall / 2,
@@ -3569,7 +3555,8 @@ const staticStyles = (theme: ThemeColors) =>
       gap: 14,
     },
 
-    userOverviewText: {
+    // The lines of text next to the photo, in a friend's row and a notification's.
+    photoRowText: {
       flex: 1,
       minWidth: 0,
       gap: 3,

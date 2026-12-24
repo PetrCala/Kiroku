@@ -138,7 +138,7 @@ function UserOverview({
         style={styles.avatarMedium}
         onSettled={onAvatarSettled ? () => onAvatarSettled(userID) : undefined}
       />
-      <View style={styles.userOverviewText}>
+      <View style={styles.photoRowText}>
         <View style={[styles.flexRow, styles.alignItemsCenter, styles.gap1]}>
           <Text
             key={`${userID}-nickname`}

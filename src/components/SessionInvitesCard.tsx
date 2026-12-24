@@ -108,7 +108,7 @@ function InviteRow({
         shouldUseAutoHitSlop
         testID={`session-invite-decline-${sessionId}`}
         style={[
-          styles.sessionInvitesCardDeclineButton,
+          styles.roundDeclineButton,
           styles.alignItemsCenter,
           styles.justifyContentCenter,
           isOffline && styles.opacitySemiTransparent,

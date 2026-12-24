@@ -14,7 +14,7 @@ function FriendRowSkeleton() {
   return (
     <View style={styles.userOverviewRow}>
       <Skeleton height={variables.avatarSizeMedium} circle />
-      <View style={styles.userOverviewText}>
+      <View style={styles.photoRowText}>
         <Skeleton width={140} height={15} />
         <Skeleton width={96} height={12} />
       </View>
