@@ -11,6 +11,7 @@ import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import {isGroupsEnabled, normalizeGroupName} from '@libs/GroupUtils';
 import HttpUtils from '@libs/HttpUtils';
 import Log from '@libs/Log';
+import getPlusLimitRefusal from '@libs/Plus/refusal';
 import {getSharedSessionErrorKind} from '@userActions/SharedSession';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -55,6 +56,11 @@ type GroupErrorKind =
   | 'full'
   /** 409 `too_many_groups`: the user is in as many as they can be. */
   | 'too_many_groups'
+  /**
+   * 409 `plus_limit`: they've started as many as they can without Kiroku Plus.
+   * `getPlusLimitRefusal` says how many that is.
+   */
+  | 'plus_limit'
   /** 409 `not_sharing`: they don't compare their month in this group. */
   | 'not_sharing'
   /** 409 `session_not_live`: the session ended. */
@@ -122,6 +128,9 @@ function getGroupErrorKind(error: unknown): GroupErrorKind {
     return 'unknown';
   }
   if (kind === 'conflict') {
+    if (getPlusLimitRefusal(error)) {
+      return 'plus_limit';
+    }
     const reason = error.data?.reason;
     return isConflictReason(reason) ? reason : 'conflict';
   }

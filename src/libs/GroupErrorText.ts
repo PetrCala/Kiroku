@@ -11,6 +11,8 @@ const GROUP_ERROR_TEXT_PATHS: Record<GroupSessionErrorKind, TranslationPaths> =
     not_allowed: 'groups.error.notAllowed',
     full: 'groups.error.full',
     too_many_groups: 'groups.error.tooManyGroups',
+    // A screen that can offer more shows the limit's sheet instead.
+    plus_limit: 'groups.error.tooManyGroups',
     not_sharing: 'groups.error.notSharing',
     session_not_live: 'groups.error.sessionNotLive',
     leave_current_required: 'sharedSessionOps.leaveCurrentRequired',

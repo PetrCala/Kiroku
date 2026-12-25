@@ -4,6 +4,7 @@ import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {RequestType} from '@src/types/onyx/Request';
 import type Response from '@src/types/onyx/Response';
+import pkg from '../../package.json';
 import Log from './Log';
 import * as NetworkActions from './actions/Network';
 import * as Session from './actions/Session';
@@ -416,7 +417,9 @@ async function kirokuXhr(
 
   // Public routes (`requiresAuth: false`) still get a Bearer header when a user
   // happens to be signed in, but do not require one.
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = {
+    [CONST.NETWORK.APP_VERSION_HEADER]: pkg.version,
+  };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
