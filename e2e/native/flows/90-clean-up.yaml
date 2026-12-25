@@ -1,0 +1,29 @@
+# Runs last. Removes the sessions a failed flow left on today, so they do not pile up on the account.
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow: shared/start.yaml
+- evalScript: ${output.today = new Date().toISOString().slice(0, 10)}
+- tapOn:
+    id: ${'calendar-day-' + output.today}
+- extendedWaitUntil:
+    visible:
+      id: 'Day Overview Screen'
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 01-today-before
+- repeat:
+    times: 8
+    while:
+      visible:
+        id: 'session-row-.*-menu'
+    commands:
+      - tapOn:
+          id: 'session-row-.*-menu'
+          index: 0
+      - tapOn: 'Delete session'
+      - extendedWaitUntil:
+          notVisible:
+            id: 'deleted-session-bar'
+          timeout: 45000
+- takeScreenshot: 02-today-after

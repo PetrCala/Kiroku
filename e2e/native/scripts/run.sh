@@ -41,18 +41,28 @@ function is_private {
     grep -q '^# private' "$FLOWS_DIR/$1.yaml"
 }
 
-# The texts and ids on the screen, one per line. GitHub masks the account's secrets in the log.
+# The texts and ids on the screen, one per line. Only the ids for a private flow: GitHub masks the
+# email address in the log, but only when the app shows it exactly as the secret has it.
 function print_screen {
+    local keys='text|accessibilityText|resource-id|hintText'
+    if is_private "$1"; then
+        keys='resource-id'
+    fi
     maestro hierarchy 2> /dev/null |
-        grep -E '"(text|accessibilityText|resource-id|hintText)" : "[^"]+"' | grep -v 'com.android.systemui' |
+        grep -E "\"($keys)\" : \"[^\"]+\"" | grep -v 'com.android.systemui' |
         sed 's/^ *//; s/,$//' | awk '!seen[$0]++' | head -120
+}
+
+# For lines of the app's own log, which can hold a request with its token. Takes out quoted text,
+# anything after a brace, email addresses, and long words with a digit in them (tokens and ids).
+function redact {
+    perl -pe 's/\{.*$/{.../; s/"[^"\n]*("|$)/"..."/g; s/\S+@\S+/.../g; s/[\w-]{20,}/$& =~ m{\d} ? "..." : $&/ge'
 }
 
 # screenrecord stops after three minutes on most versions, so a flow is recorded in parts.
 function record {
     local name="$1" part=1
-    trap 'exit 0' TERM
-    while true; do
+    while [[ ! -e "$PRIVATE_DIR/stop-recording" ]]; do
         adb shell screenrecord --time-limit 170 --bit-rate 2000000 "/sdcard/rec-$name-$part.mp4" > /dev/null 2>&1
         part=$((part + 1))
         sleep 0.5
@@ -61,6 +71,7 @@ function record {
 
 RECORDER=''
 function start_recording {
+    rm -f "$PRIVATE_DIR/stop-recording"
     record "$1" &
     RECORDER=$!
 }
@@ -68,12 +79,12 @@ function start_recording {
 function stop_recording {
     local name="$1"
     [[ -z "$RECORDER" ]] && return
-    kill "$RECORDER" 2> /dev/null
-    wait "$RECORDER" 2> /dev/null
-    RECORDER=''
+    touch "$PRIVATE_DIR/stop-recording"
     # An interrupt makes screenrecord finish the file. Killed outright, it leaves one that won't play.
     adb shell 'kill -2 $(pidof screenrecord)' > /dev/null 2>&1
-    sleep 2
+    wait "$RECORDER" 2> /dev/null
+    RECORDER=''
+    sleep 1
     mkdir -p "$OUT_DIR/$name"
     for file in $(adb shell "ls /sdcard/rec-$name-*.mp4" 2> /dev/null | tr -d '\r'); do
         adb pull "$file" "$OUT_DIR/$name/" > /dev/null 2>&1
@@ -82,8 +93,7 @@ function stop_recording {
 }
 
 # Prints what went wrong in the app since line $1 of the log: crashes, ANRs and JavaScript errors.
-# Exit code 1 means a crash or an ANR. Log lines can carry a request with its token after the
-# message, so only the part before the first brace is printed.
+# Exit code 1 means a crash or an ANR.
 function check_log {
     local from="$1" new="$PRIVATE_DIR/new.txt" bad=0
     tail -n "+$from" "$LOGCAT" > "$new"
@@ -91,20 +101,39 @@ function check_log {
     if grep -E "am_crash.*$MAESTRO_APP_ID|am_anr.*$MAESTRO_APP_ID|>>> $MAESTRO_APP_ID" "$new" > /dev/null; then
         bad=1
         echo "--- Crash or ANR ---"
-        grep -E "am_crash.*$MAESTRO_APP_ID|am_anr.*$MAESTRO_APP_ID|>>> $MAESTRO_APP_ID" "$new" | cut -c1-600
-        grep -E ' (E|F) (AndroidRuntime|DEBUG|libc) *:' "$new" | cut -c32- | head -80
-        grep -A 12 "ANR in $MAESTRO_APP_ID" "$new" | cut -c32-300 | head -40
+        {
+            grep -E "am_crash.*$MAESTRO_APP_ID|am_anr.*$MAESTRO_APP_ID|>>> $MAESTRO_APP_ID" "$new" | cut -c1-600
+            grep -E ' (E|F) (AndroidRuntime|DEBUG|libc) *:' "$new" | cut -c32- | head -80
+            grep -A 12 "ANR in $MAESTRO_APP_ID" "$new" | cut -c32-300 | head -40
+        } | redact
     fi
 
     local errors
-    errors="$(grep -E ' (E|W) ReactNativeJS' "$new" | sed -E 's/^.*ReactNativeJS *: *//; s/[{].*$//' | cut -c1-200 | sort | uniq -c | sort -rn | head -15)"
+    errors="$(grep -E ' (E|W) ReactNativeJS' "$new" | sed -E 's/^.*ReactNativeJS *: *//' | redact | cut -c1-200 | sort | uniq -c | sort -rn | head -15)"
     if [[ -n "$errors" ]]; then
         echo "--- JavaScript errors and warnings ---"
         echo "$errors"
     fi
     # The React Native patches of Kiroku#2170 skip an update for a missing view and log it here.
-    grep -E 'MissingViewState|ReactNoCrashSoftException' "$new" | cut -c32-260 | sort | uniq -c | head -10
+    grep -E 'MissingViewState|ReactNoCrashSoftException' "$new" | cut -c32-260 | redact | sort | uniq -c | head -10
     return "$bad"
+}
+
+# A flow that stopped halfway can leave the device offline or on its side.
+function reset_device {
+    if ((API_LEVEL >= 28)); then
+        adb shell cmd connectivity airplane-mode disable
+    elif [[ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == '1' ]]; then
+        adb shell settings put global airplane_mode_on 0
+        adb shell su root am broadcast -a android.intent.action.AIRPLANE_MODE --ez state false > /dev/null
+    fi
+    adb shell settings put system accelerometer_rotation 0
+    adb shell settings put system user_rotation 0
+}
+
+function start_logcat {
+    adb logcat -b main,system,crash,events -v threadtime >> "$LOGCAT" 2>&1 &
+    LOGCAT_PID=$!
 }
 
 function run_flow {
@@ -113,6 +142,7 @@ function run_flow {
     started="$(date +%s)"
     echo "::group::$name"
 
+    reset_device
     if ! is_private "$name"; then
         start_recording "$name"
     fi
@@ -124,7 +154,7 @@ function run_flow {
             adb exec-out screencap -p > "$OUT_DIR/$name/failed.png"
         fi
         echo "--- On the screen when it failed ---"
-        print_screen
+        print_screen "$name"
     fi
 
     if ! is_private "$name"; then
@@ -136,12 +166,24 @@ function run_flow {
     if ! check_log "$from"; then
         crash='yes'
     fi
+    if ! kill -0 "$LOGCAT_PID" 2> /dev/null; then
+        echo "::error::The device's log stopped during $name, so a crash could have been missed."
+        status='failed'
+        start_logcat
+    fi
     echo "::endgroup::"
 
     seconds=$(($(date +%s) - started))
     printf '%s\t%s\t%s\t%s\n' "$name" "$status" "$crash" "$seconds" >> "$RESULTS"
     echo "$name: $status, crash or ANR: $crash, ${seconds}s"
 }
+
+for name in "${ONLY_FLOWS[@]}"; do
+    if [[ ! -e "$FLOWS_DIR/$name.yaml" ]]; then
+        echo "::error::There is no flow $name."
+        exit 1
+    fi
+done
 
 # --- The device ---------------------------------------------------------------
 
@@ -154,10 +196,10 @@ adb shell settings put secure show_ime_with_hard_keyboard 1
 # The emulator is slow enough for the launcher to stop responding, and its dialog covers the app.
 # The app's own crashes and ANRs are read from the log.
 adb shell settings put global hide_error_dialogs 1
+: > "$LOGCAT"
 adb logcat -G 16M
 adb logcat -c
-adb logcat -b main,system,crash,events -v threadtime > "$LOGCAT" 2>&1 &
-LOGCAT_PID=$!
+start_logcat
 trap 'kill "$LOGCAT_PID" 2> /dev/null' EXIT
 
 : > "$RESULTS"

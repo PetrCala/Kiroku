@@ -36,13 +36,16 @@ at the pictures.
 ## The flows
 
 `scripts/run.sh` signs in with a clean app, runs the numbered flows in order, and signs out. Every
-flow starts the app again (`flows/shared/start.yaml`) and removes what it created, so a failed one
-doesn't take the next ones with it.
+flow starts the app again (`flows/shared/start.yaml`), which also drops a live session that a failed
+flow left open. The device is put back online and upright before each one. A flow removes what it
+created, and `90-clean-up` deletes the sessions of today that a failed flow left behind. A crew left
+behind has to be deleted by hand.
 
 - Elements are found by `id:` (a React Native `testID`) or by their exact text or accessibility label.
   Both are regular expressions, so escape `(`, `)`, `?` and `+`.
 - Many of the ids are the ones the web suite uses, so changing one breaks both.
-- When a step fails, the job log lists the texts and ids that were on the screen.
+- When a step fails, the job log lists the texts and ids that were on the screen (only the ids for a
+  private flow, see below).
 
 ## Accounts and secrets
 
