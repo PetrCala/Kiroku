@@ -6,7 +6,7 @@
 
 - On a pull request that touches a watch folder under `ios/`, `ios/kiroku/WatchBridge.*`, the project file, the watch scheme or the workflow.
 - On a push to a branch named `ci/watch-<something>-<number>`, to try a change before it has a pull request.
-- By hand: `gh workflow run watchChecks.yml --ref <branch>`, or with `-f ref=<commit>`.
+- By hand: `gh workflow run watchChecks.yml --ref <branch>`, or with `-f ref=<full 40-character commit>`. Never a fork's commit: a run by hand isn't treated as untrusted. Use the fork's own pull request run.
 
 ## What it runs
 
@@ -15,6 +15,10 @@
 | KirokuWatchCore tests | `swift test` in `ios/KirokuWatchCore` |
 | Watch app unit tests | `Kiroku Watch AppTests` on a simulator |
 | Watch app UI tests and screenshots | `Kiroku Watch AppUITests` on a 46 mm and a 40 mm simulator |
+
+Nothing here compiles `ios/kiroku/WatchBridge.*`, the phone's side of the connection, although a change to it starts the run. Put the `Ready To Build - iOS` label on the pull request for that.
+
+A run takes about 10 minutes, most of it the first boot of each simulator. A run in which no test ran fails.
 
 The last two build the shared `Kiroku Watch App` scheme from `kiroku.xcodeproj`. The watch targets have no pods, so there's no `npm install` or `pod install`, and nothing is cached. Signing is "to run locally", so no certificate or secret is involved.
 
@@ -35,11 +39,18 @@ shot.lifetime = .keepAlways
 add(shot)
 ```
 
-The simulator isn't paired with a phone, so the app starts signed out. A test that needs a signed-in screen launches the app with an argument that seeds the state (see `ScreenshotMode` in `KirokuApp.swift`):
+The simulator isn't paired with a phone, so the app starts signed out. To see a signed-in screen, a test launches the app with an argument that seeds the state (see `ScreenshotMode` in `KirokuApp.swift`):
 
 ```swift
 app.launchArguments = ["-KirokuScreenshotMode"]
 ```
+
+That seed is good for looking at a screen, not for using it:
+
+- Its token is a placeholder for the production API. A tap that sends something gets refused, and the app then shows its reconnect banner.
+- The seeded sign-in is kept in the Keychain, so a later test on the same simulator starts signed in even without the argument.
+
+A test that taps through a flow needs its own stubbed state.
 
 ## When it fails
 

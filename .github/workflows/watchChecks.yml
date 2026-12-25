@@ -2,6 +2,8 @@ name: Apple Watch checks
 
 # The only PR check that compiles the watch app's Swift and runs its tests.
 # How to read and use it: contributingGuides/WATCH_CHECKS.md.
+# ios/kiroku/WatchBridge.* starts it but isn't compiled here: it belongs to the phone app, so only a
+# phone build (the `Ready To Build - iOS` label) shows that it compiles.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -47,6 +49,7 @@ jobs:
           ref: ${{ inputs.ref }}
 
       - name: swift test
+        timeout-minutes: 10
         run: swift test --package-path ios/KirokuWatchCore
 
   # Builds the watch scheme alone, from the project and not the workspace: the watch targets have
@@ -54,7 +57,9 @@ jobs:
   app:
     name: ${{ matrix.name }}
     runs-on: xcode-27
-    timeout-minutes: 40
+    # Above the steps' limits together: a job that reaches its own is cancelled and uploads nothing,
+    # where a step that reaches one fails and the logs are still uploaded.
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -115,6 +120,7 @@ jobs:
       # "-" signs to run locally. The Keychain tests need a signed app, and a simulator needs no
       # certificate or profile.
       - name: Build the watch app and its tests
+        timeout-minutes: 15
         run: |
           set -euo pipefail
           xcodebuild build-for-testing \
@@ -131,6 +137,7 @@ jobs:
             2>&1 | tee "$OUT/logs/build.log" | xcbeautify --renderer github-actions
 
       - name: Run ${{ matrix.target }}
+        timeout-minutes: 30
         run: |
           set -uo pipefail
           status=0
@@ -151,6 +158,13 @@ jobs:
               -default-test-execution-time-allowance 120 \
               -maximum-test-execution-time-allowance 300 \
               2>&1 | tee "$OUT/logs/test-$slug.log" | xcbeautify --renderer github-actions || status=1
+            # xcodebuild also succeeds when it finds no test to run.
+            count=$(xcrun xcresulttool get test-results summary --path "$OUT/results/$slug.xcresult" |
+              python3 -c 'import json, sys; print(json.load(sys.stdin)["totalTestCount"])') || count=0
+            if [ "$count" = 0 ]; then
+              echo "::error::No test of $TEST_TARGET ran on $slug."
+              status=1
+            fi
             xcrun simctl shutdown "$udid" || true
             echo "::endgroup::"
           done 3< "$OUT/simulators.tsv"
