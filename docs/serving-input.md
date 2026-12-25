@@ -93,7 +93,7 @@ At 375 wide the field is about 60 wide, and the text has to fit on one line. It 
 
 ## 5. The number pad
 
-`ServingPad`. A card over the wheel, 10 above the steppers and 8 in from the screen's edges, as tall as its content. It covers the top 10 of the open bar and leaves its arrow in reach. The wheel is often shorter, so the card also covers the lower part of the last drinks strip. Nothing else on the screen moves, and the strip rows it doesn't cover can still be tapped.
+`ServingPad`. A card over the wheel, 10 above the steppers and 8 in from the screen's edges, as tall as its content. It covers the top 10 of the open bar and leaves its arrow in reach. On a short screen the wheel is lower than that, so the card also covers the last drink above it. Nothing else on the screen moves, and what the card doesn't cover can still be tapped.
 
 **Where it is rendered matters.** Android gives no touches to what is drawn outside of its parent's bounds, so the pad is not a child of the add panel. It is a sibling, placed in the Add tab, whose bounds include the strip.
 

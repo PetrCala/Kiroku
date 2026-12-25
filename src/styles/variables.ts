@@ -130,7 +130,7 @@ export default {
   // The session screen's tab bar: the space around its tabs and between them.
   sessionTabsPadding: 4,
   sessionTabsGap: 4,
-  // One drink in the session screen's list of the newest ones.
+  // One drink in a list of a session's drinks, and the strip that shows the last.
   sessionDrinkRowHeight: 52,
   // One row of the session screen's drink wheel.
   drinkWheelRowHeight: 58,

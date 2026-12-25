@@ -390,8 +390,8 @@ const FOUR_DRINKS: Record<string, SessionEntry> = {
   fourth: drinkEntry({ts: START + 180_000}),
 };
 
-function Screen({drinks = FOUR_DRINKS}: {drinks?: typeof FOUR_DRINKS}) {
-  const [entries, setEntries] = useState(drinks);
+function Screen() {
+  const [entries, setEntries] = useState(FOUR_DRINKS);
 
   useEffect(() => {
     mockWrites.remove = entryId =>
@@ -528,13 +528,8 @@ describe('removing a drink from the sheet of every drink', () => {
   });
 
   it('moves an offer already up from the strip into the sheet', () => {
-    // Five, so the way into the sheet is still there with one gone.
-    render(
-      <Screen
-        drinks={{...FOUR_DRINKS, fifth: drinkEntry({ts: START + 240_000})}}
-      />,
-    );
-    press('swipe-timeline-entry-fifth');
+    render(<Screen />);
+    press('swipe-timeline-entry-fourth');
     expect(isOfferInSheet()).toBe(false);
     wait(2000);
 

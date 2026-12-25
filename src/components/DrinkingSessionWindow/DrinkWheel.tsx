@@ -44,6 +44,8 @@ const PRESS_AFTER_TURN_GUARD_MS = 250;
 /** How a row fades with its distance from the centre, in rows. */
 const FADE_DISTANCES = [0, 1, 2, 3];
 const FADE_OPACITIES = [1, 0.55, 0.28, 0.1];
+/** Over how many rows before the point halfway round a row fades out for good. */
+const EDGE_FADE_ROWS = 0.5;
 
 type DrinkWheelProps = {
   /** Every drink type on the wheel, in the order it shows them */
@@ -112,17 +114,26 @@ function DrinkWheelRow({
   const {translate} = useLocalize();
 
   // Every row is drawn at the centre and moved from there by how far the
-  // wheel has to turn to reach it. Rows a long way round are outside the
-  // wheel's frame, which is where they change sides.
+  // wheel has to turn to reach it. Halfway round is where a row changes sides,
+  // which a tall wheel has in sight, so it is gone by then.
   const rowStyle = useAnimatedStyle(() => {
     const offset = wrapOffset(index - position.get(), rowCount);
+    const distance = Math.abs(offset);
+    const half = rowCount / 2;
     return {
-      opacity: interpolate(
-        Math.abs(offset),
-        FADE_DISTANCES,
-        FADE_OPACITIES,
-        Extrapolation.CLAMP,
-      ),
+      opacity:
+        interpolate(
+          distance,
+          FADE_DISTANCES,
+          FADE_OPACITIES,
+          Extrapolation.CLAMP,
+        ) *
+        interpolate(
+          distance,
+          [half - EDGE_FADE_ROWS, half],
+          [1, 0],
+          Extrapolation.CLAMP,
+        ),
       transform: [{translateY: offset * ROW_HEIGHT}],
     };
   });

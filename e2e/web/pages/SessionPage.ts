@@ -254,13 +254,13 @@ export class SessionPage {
 
   // --- Drink list (`SessionDrinkList`) and the sheet a drink opens ---------
 
-  // One row per drink in sight: the newest three, the oldest of them first.
-  drinkRows(): Locator {
+  // The one row in sight: the session's last drink.
+  lastDrinkRow(): Locator {
     return this.page.getByTestId(/^timeline-entry-/);
   }
 
   // The way from the strip into the whole session ("All 5"). It only shows
-  // once the session has more drinks than the strip does.
+  // once the session has more than the one drink in sight.
   drinksDoor(): Locator {
     return this.page.getByTestId('session-drinks-door');
   }
@@ -376,7 +376,7 @@ export class SessionPage {
     return this.page.getByTestId('session-tab-details');
   }
 
-  // What the first tab holds: the totals, the newest drinks and the add panel.
+  // What the first tab holds: the totals, the last drink and the add panel.
   addPanel(): Locator {
     return this.page.getByTestId('session-add-tab');
   }

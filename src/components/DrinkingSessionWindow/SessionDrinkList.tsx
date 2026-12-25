@@ -6,7 +6,6 @@ import {PressableWithFeedback} from '@components/Pressable';
 import ClaimDrinksDoor from '@components/SharedSession/ClaimDrinksDoor';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
-import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {getSessionTimezone} from '@libs/DrinkingSessionUtils';
@@ -19,7 +18,6 @@ import {
 } from '@libs/SessionRounds';
 import type {SessionListItem, SessionRound} from '@libs/SessionRounds';
 import {getSharedTimelineEntries} from '@libs/SharedSessionTimeline';
-import variables from '@styles/variables';
 import * as DrinkRemoval from '@userActions/DrinkRemoval';
 import * as DS from '@userActions/DrinkingSession';
 import * as SharedSessionOps from '@userActions/SharedSessionOps';
@@ -45,9 +43,6 @@ type SessionDrinkListProps = {
    *  way to take that back. A round's removal waits until that offer is gone
    *  (`actions/DrinkRemoval`), so it has to be put up. */
   onUndoOffer: (offer: UndoOffer) => void;
-
-  /** How many of the newest drinks stay in sight */
-  visibleCount?: number;
 
   /** Whether the sheet of every drink is open. The screen holds this: its own
    *  offer to undo makes way for the one in the sheet. */
@@ -76,12 +71,10 @@ type SessionDrinkListProps = {
 };
 
 /**
- * The session's newest drinks, oldest of them first, as a short strip of one
- * height: the screen's room belongs to adding drinks, and the controls that
- * add one stay where they are however many there have been. The rest of the
- * session is behind "All", which opens every drink in a sheet, with rows that
- * behave like these. The rows fill the strip from the bottom, so the newest
- * drink is always on the bottom row, from the first drink on.
+ * The session's last drink, in a strip of one height: the screen's room
+ * belongs to adding drinks, and the controls that add one stay where they are
+ * however many there have been. The rest of the session is behind "All", which
+ * opens every drink in a sheet, with rows that behave like this one.
  *
  * A row says what the drink was and when. Tapping it opens the one sheet with
  * everything else about that drink (`DrinkSheet`); swiping it left removes it
@@ -95,7 +88,6 @@ function SessionDrinkList({
   session,
   highlightedEntryId,
   onUndoOffer,
-  visibleCount = CONST.SESSION.LAST_DRINKS_SHOWN,
   isAllDrinksVisible,
   onAllDrinksVisibilityChange,
   onDrinkSheetVisibilityChange,
@@ -105,7 +97,6 @@ function SessionDrinkList({
   userID,
 }: SessionDrinkListProps) {
   const styles = useThemeStyles();
-  const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate} = useLocalize();
   // The sheet keeps the drink (or round) it was opened for while it slides
@@ -124,8 +115,8 @@ function SessionDrinkList({
     ? getSharedTimelineEntries(session, sharedSession, userID)
     : getSessionEntries(session);
   const items = getSessionListItems(entries);
-  const shownItems = items.slice(-visibleCount);
-  const hasMore = items.length > shownItems.length;
+  const lastItem = items.at(-1);
+  const hasMore = items.length > 1;
   // What "All" counts is drinks, as the totals above it do: a row can stand
   // for more than one.
   const drinkCount = entries.reduce((sum, entry) => sum + entry.count, 0);
@@ -224,7 +215,7 @@ function SessionDrinkList({
     <View style={styles.sessionDrinkStrip} testID="session-drink-strip">
       <View style={styles.sessionDrinkStripHeader}>
         <Text style={[styles.microCapsLabel, styles.flex1]} numberOfLines={1}>
-          {translate('liveSessionScreen.lastDrinks')}
+          {translate('liveSessionScreen.lastDrink')}
         </Text>
         {/* In the header's own room, so claiming takes none from logging. */}
         {!!isLive && (
@@ -258,38 +249,32 @@ function SessionDrinkList({
           </PressableWithFeedback>
         )}
       </View>
-      {/* Room for every row the strip can show, taken from the start. The
-          rows sit at its bottom, so a new drink always lands in the same
-          place: the bottom row, pushing the older ones up. */}
+      {/* One row high with a drink or without, so the first one moves nothing
+          below it. */}
       <View
-        style={[
-          StyleUtils.getMinimumHeight(
-            visibleCount * variables.sessionDrinkRowHeight,
-          ),
-          entries.length > 0 && styles.justifyContentEnd,
-        ]}
-        testID="session-drink-strip-rows">
-        {entries.length === 0 ? (
+        style={styles.sessionDrinkStripRow}
+        testID="session-drink-strip-row">
+        {lastItem ? (
+          <SessionListRow
+            // Another drink is another row: a swipe or a highlight does not
+            // carry over to the drink that takes its place.
+            key={lastItem.id}
+            item={lastItem}
+            timezone={timezone}
+            onItemPress={() => setSheet({itemId: lastItem.id, isVisible: true})}
+            onItemRemove={removeItem}
+            highlightedEntryId={highlightedEntryId}
+            sharedSession={sharedSession}
+            userID={userID}
+            isLive={isLive}
+            testIDPrefix="timeline-entry"
+          />
+        ) : (
           <Text
             testID="session-timeline-empty"
             style={styles.sessionDrinkStripHint}>
             {translate('liveSessionScreen.drinksShowUpHere')}
           </Text>
-        ) : (
-          shownItems.map(item => (
-            <SessionListRow
-              key={item.id}
-              item={item}
-              timezone={timezone}
-              onItemPress={() => setSheet({itemId: item.id, isVisible: true})}
-              onItemRemove={removeItem}
-              highlightedEntryId={highlightedEntryId}
-              sharedSession={sharedSession}
-              userID={userID}
-              isLive={isLive}
-              testIDPrefix="timeline-entry"
-            />
-          ))
         )}
       </View>
       <SessionDrinksSheet
