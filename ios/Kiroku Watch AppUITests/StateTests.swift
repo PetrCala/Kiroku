@@ -233,3 +233,24 @@ final class VariantTests: WatchUITestCase {
         shoot("41-ocean-ended")
     }
 }
+
+/// The way `screenshots.yml` opens the app for the App Store picture.
+@MainActor
+final class StoreCaptureTests: WatchUITestCase {
+    func testTheOldScreens() {
+        app.launchArguments = ["-KirokuScreenshotMode"]
+        app.launch()
+        XCTAssertTrue(app.buttons["+"].waitForExistence(timeout: 15), "no counter")
+        XCTAssertTrue(app.staticTexts["3"].exists, "the seeded drinks are missing")
+        XCTAssertFalse(element("wheel").exists)
+        shoot("60-store-capture-old")
+    }
+
+    func testTheRebuiltScreens() {
+        app.launchArguments = ["-KirokuScreenshotMode", "-KirokuRebuild"]
+        app.launch()
+        expect("wheel")
+        expect("last-drink")
+        shoot("61-store-capture-rebuilt")
+    }
+}
