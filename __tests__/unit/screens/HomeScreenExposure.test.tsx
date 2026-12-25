@@ -12,8 +12,8 @@ import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import Onyx from 'react-native-onyx';
 import * as FeatureFlags from '@libs/FeatureFlags';
+import * as HomeLook from '@libs/Plus/homeLook';
 import HomeScreen from '@screens/HomeScreen';
-import * as PlusActions from '@userActions/Plus';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type Experiment from '@src/types/onyx/Experiment';
 
@@ -92,8 +92,13 @@ jest.mock('@context/global/FirebaseContext', () => ({
   }),
 }));
 let mockIsInFront = true;
+const mockNavigation = {
+  isFocused: () => mockIsInFront,
+  addListener: () => () => undefined,
+};
 jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => mockIsInFront,
+  useNavigation: () => mockNavigation,
   useFocusEffect: () => undefined,
 }));
 jest.mock('@navigation/Navigation', () => mockNothing());
@@ -266,7 +271,7 @@ it.each([
 
 // So that no page of ours opens over somebody who has begun to do something.
 it('hears of every touch on Home, and takes none', async () => {
-  const touchHome = jest.spyOn(PlusActions, 'touchHome');
+  const touchHome = jest.spyOn(HomeLook, 'touchHome');
   await renderHome(100, 100);
   expect(fireEvent(screen.root, 'startShouldSetResponderCapture')).toBe(false);
   expect(touchHome).toHaveBeenCalledTimes(1);

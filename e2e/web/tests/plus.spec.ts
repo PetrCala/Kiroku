@@ -953,6 +953,21 @@ test.describe('logging with every ad due', () => {
     await seePageOverHome(page);
   });
 
+  test('the page over Home goes away for a tap on the start button @dev-build', async ({
+    authedPage: page,
+  }) => {
+    test.slow();
+    const session = new SessionPage(page);
+    const server = new FakePlusServer(page, pageDue());
+
+    await returnAndTapStart(page, server, 'as the page comes');
+    await expect(new PlusPage(page).fullScreen()).toHaveCount(0, {
+      timeout: 1_000,
+    });
+    await goLive(page);
+    await expect(session.liveScreen()).toBeVisible();
+  });
+
   test("the page over Home doesn't take a tap meant for the start button @dev-build", async ({
     authedPage: page,
   }) => {

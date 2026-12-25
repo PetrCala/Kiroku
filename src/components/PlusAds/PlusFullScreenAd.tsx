@@ -1,8 +1,8 @@
-import {useIsFocused} from '@react-navigation/native';
 import React, {useCallback, useEffect, useState} from 'react';
 // The page covers everything on Home and draws its own close button, so it
 // takes React Native's modal directly.
 import {Modal} from 'react-native';
+import {useIsHomeInFront} from '@hooks/useHomeLook';
 import useNudge from '@hooks/useNudge';
 import getPlatform from '@libs/getPlatform';
 import Navigation from '@libs/Navigation/Navigation';
@@ -30,11 +30,16 @@ const ANDROID_SLIDE_MS = 200;
  * It can be closed from its first moment: by the X, by a drag down and by
  * Android's back button. "Not now" and the other button wait for a moment, so
  * that a tap meant for Home doesn't land on them.
+ *
+ * Until it's all the way up it's only on its way. If `useNudge` takes it back by
+ * then, because they touched Home or opened its menu, it's gone at once and
+ * doesn't slide away over what they're doing.
  */
 function PlusFullScreenAd() {
-  const isFocused = useIsFocused();
   const nudge = useNudge('FULL_SCREEN');
-  const isVisible = !!nudge && isFocused;
+  // Without an ad it has no use for where Home is, and doesn't listen.
+  const isHomeInFront = useIsHomeInFront(!!nudge);
+  const isVisible = !!nudge && isHomeInFront;
   const dueId = nudge?.ad.id;
   // The ad stays drawn while the page slides away, when there's none any more.
   const [id, setId] = useState<PlusAdId>();
@@ -46,6 +51,7 @@ function PlusFullScreenAd() {
   // Android would build a new dialog for the change, so it keeps its slide.
   const [isDraggedAway, setIsDraggedAway] = useState(false);
   const [isFullyUp, setIsFullyUp] = useState(false);
+  const [isTakenBack, setIsTakenBack] = useState(false);
   const [areButtonsOn, setAreButtonsOn] = useState(false);
   const [wasVisible, setWasVisible] = useState(isVisible);
   if (isVisible !== wasVisible) {
@@ -55,27 +61,30 @@ function PlusFullScreenAd() {
       setIsFullyUp(false);
       setAreButtonsOn(false);
     }
+    setIsTakenBack(!isVisible && !isFullyUp);
   }
+  const isUp = isVisible && isFullyUp;
+  const slideMs =
+    getPlatform() === CONST.PLATFORM.ANDROID ? ANDROID_SLIDE_MS : 0;
   useEffect(() => {
-    if (!isVisible || !isFullyUp) {
+    if (!isUp) {
       return;
     }
-    const slideMs =
-      getPlatform() === CONST.PLATFORM.ANDROID ? ANDROID_SLIDE_MS : 0;
     const timer = setTimeout(
       () => setAreButtonsOn(true),
       slideMs + BUTTONS_REST_MS,
     );
     return () => clearTimeout(timer);
-  }, [isVisible, isFullyUp]);
+  }, [isUp, slideMs]);
 
   const onShown = nudge?.onShown;
   useEffect(() => {
-    if (!isVisible) {
+    if (!isUp) {
       return;
     }
-    onShown?.();
-  }, [isVisible, onShown]);
+    const timer = setTimeout(() => onShown?.(), slideMs);
+    return () => clearTimeout(timer);
+  }, [isUp, slideMs, onShown]);
 
   const onDismiss = nudge?.onDismiss;
   const close = useCallback(() => {
@@ -90,33 +99,37 @@ function PlusFullScreenAd() {
     Navigation.navigate(ROUTES.SETTINGS_PLUS.getRoute('full_screen'));
   };
 
-  if (!id) {
+  const isIOS = getPlatform() === CONST.PLATFORM.IOS;
+  if (!id || (isTakenBack && !isIOS)) {
     return null;
   }
   return (
     <Modal
-      visible={isVisible}
+      // iOS can't take away what is still on its way up: it would stay there for
+      // good. So that goes as soon as it's up, with nothing on it until then.
+      visible={isVisible || (isTakenBack && !isFullyUp)}
       transparent
-      animationType={
-        isDraggedAway && getPlatform() === CONST.PLATFORM.IOS ? 'none' : 'slide'
-      }
+      animationType={isIOS && (isDraggedAway || isTakenBack) ? 'none' : 'slide'}
       statusBarTranslucent
       navigationBarTranslucent
       supportedOrientations={['portrait', 'portrait-upside-down']}
       onShow={() => setIsFullyUp(true)}
       onRequestClose={close}
       testID="plus-full-screen">
-      <PlusFullScreenPage
-        id={id}
-        areButtonsOn={areButtonsOn}
-        onOpen={open}
-        onClose={close}
-        onDragCloseStart={startDragClose}
-      />
+      {!isTakenBack && (
+        <PlusFullScreenPage
+          id={id}
+          areButtonsOn={areButtonsOn}
+          onOpen={open}
+          onClose={close}
+          onDragCloseStart={startDragClose}
+        />
+      )}
     </Modal>
   );
 }
 
 PlusFullScreenAd.displayName = 'PlusFullScreenAd';
 
-export default PlusFullScreenAd;
+// Home renders several times as a session starts. This doesn't go along.
+export default React.memo(PlusFullScreenAd);

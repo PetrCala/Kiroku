@@ -1,3 +1,4 @@
+import {isPlanOnWith} from '@libs/Plus/lab';
 import useFeatureFlag from './useFeatureFlag';
 import usePlusLab from './usePlusLab';
 
@@ -7,8 +8,8 @@ import usePlusLab from './usePlusLab';
  */
 function useIsPlusPlanOn(): boolean {
   const isFlagOn = useFeatureFlag('KIROKU_PLUS');
-  const plan = usePlusLab()?.plan;
-  return plan ? plan === 'on' : isFlagOn;
+  const lab = usePlusLab();
+  return isPlanOnWith(lab, isFlagOn);
 }
 
 export default useIsPlusPlanOn;

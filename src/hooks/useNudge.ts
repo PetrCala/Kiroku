@@ -1,4 +1,4 @@
-import {useFocusEffect, useIsFocused} from '@react-navigation/native';
+import {useNavigation} from '@react-navigation/native';
 import {
   useCallback,
   useEffect,
@@ -7,9 +7,9 @@ import {
   useSyncExternalStore,
 } from 'react';
 import {useOnyx} from 'react-native-onyx';
-import type {OnyxEntry} from 'react-native-onyx';
 import {useFirebase} from '@context/global/FirebaseContext';
 import getSessionFacts from '@libs/Plus/getSessionFacts';
+import * as HomeLook from '@libs/Plus/homeLook';
 import {
   getAds,
   getElapsed,
@@ -28,11 +28,9 @@ import getPlusNow from '@libs/Plus/time';
 import Visibility from '@libs/Visibility';
 import * as PlusActions from '@userActions/Plus';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {DrinkingSession} from '@src/types/onyx';
 import type {Timestamp} from '@src/types/onyx/OnyxCommon';
-import useCurrentUserDrinkingSessions from './useCurrentUserDrinkingSessions';
 import useGroupsEnabled from './useGroupsEnabled';
-import {useIsLeavingLiveSession} from './useIsLeavingSession';
+import useHomeLook, {useIsHomeHeld} from './useHomeLook';
 import useKnownPlus from './useKnownPlus';
 import useNetwork from './useNetwork';
 import useNudgeCover from './useNudgeCover';
@@ -53,7 +51,8 @@ type Nudge = {
   /**
    * It's on screen. Call it from an effect with `onShown` as its dependency:
    * it's a new function when it's time to count again, and calling it twice for
-   * the same ad counts once. The feed says which ad
+   * the same ad counts once. The feed says which ad. The page over Home is only
+   * on screen once it's all the way up: until then it goes for any touch
    */
   onShown: (id?: PlusAdId) => void;
 
@@ -83,6 +82,9 @@ type Visit = {
    */
   isWaiting?: boolean;
 
+  /** The page is all the way up. Before that it isn't there yet for anybody */
+  isInPlace?: boolean;
+
   ads: PlusAd[];
 };
 
@@ -105,9 +107,6 @@ const PAGE_WITHIN_MS = PAGE_DELAY_MS + PAGE_WAIT_MS;
  * this it would move the month under somebody who is looking at it.
  */
 const RETURN_WAIT_MS = 300;
-
-const isLiveSelector = (session: OnyxEntry<DrinkingSession>) =>
-  !!session?.ongoing;
 
 function startVisit(now: Timestamp): Visit {
   return {now, isUp: false, isClosed: false, ads: []};
@@ -134,7 +133,9 @@ function closeIfMissing(current: Visit | null): Visit | null {
  * `FULL_SCREEN` waits for a finished session (`armMoment`), and then for
  * somebody to come back to Home from another screen at a time when every rule
  * allows it. It opens right after that, or not on this return: never later, and
- * never once they've touched anything on Home.
+ * never once they've touched anything on Home. A touch while it's still coming up
+ * takes it away, and so does a menu that opens. Then it hasn't been there: the
+ * session waits for the next return.
  *
  * `HOME_CARD` is there when Home comes to the front, as the app opens too, or
  * comes with the next time. It has the month below it, which mustn't move while
@@ -142,11 +143,14 @@ function closeIfMissing(current: Visit | null): Visit | null {
  * the first moment, unless they've touched anything on Home by then.
  *
  * `FEED_CARD` is decided then as well, and again when the app comes back. Where
- * it may go without moving anything is up to the feed (`useFeedAds`).
+ * it may go without moving anything is up to the feed (`SessionFeedAds`).
  *
- * Only for Home and what is on it: it goes by that screen's focus. With the
- * plan off, where Plus can't be bought, for somebody with Plus and during a
- * session it doesn't listen to the sessions at all.
+ * Only for Home and what is on it. It never listens to the sessions, the menus
+ * or Home's focus itself: it goes by `@libs/Plus/homeLook`, which stands still
+ * while nobody looks at Home. So a session starts, and drinks go into it,
+ * without a single render here. An ad that was up stays where it is behind the
+ * session's screen, for as long as Home keeps its content, and is gone as Home
+ * comes back.
  */
 function useNudge(surface: PlusSurface): Nudge | null {
   const {auth} = useFirebase();
@@ -156,34 +160,30 @@ function useNudge(surface: PlusSurface): Nudge | null {
   const canBuyHere = isSoldHere(lab);
   const {isOffline} = useNetwork();
   const areGroupsOn = useGroupsEnabled();
-  const {
-    isModalOpen,
-    isMenuOpen,
-    isHomeAsking,
-    isRead: isCoverRead,
-  } = useNudgeCover();
+  const {isHomeAsking, isRead: isCoverRead} = useNudgeCover();
   const isFullScreenUp = useSyncExternalStore(
     PlusActions.subscribeToFullScreen,
     PlusActions.getIsFullScreenUp,
   );
-  const [isLive = false, liveMetadata] = useOnyx(
-    ONYXKEYS.ONGOING_SESSION_DATA,
-    {
-      selector: isLiveSelector,
-      canBeMissing: true,
-    },
-  );
-  const isLeaving = useIsLeavingLiveSession();
-  const isSessionLive = isLive && !isLeaving;
+  const visitNo = useHomeLook(isPlanOn, look => look.visitNo);
+  const isSessionLive = useHomeLook(isPlanOn, look => look.isSessionLive);
+  const isLookRead = useHomeLook(isPlanOn, look => look.isRead);
+  const isHeld = useIsHomeHeld();
   const [history, historyMetadata] = useOnyx(ONYXKEYS.PLUS_NUDGES, {
     canBeMissing: true,
   });
   const isHistoryLoaded = historyMetadata.status !== 'loading';
   // One that isn't read yet seems not to be there.
-  const isRead =
-    isHistoryLoaded && isCoverRead && liveMetadata.status !== 'loading';
+  const isRead = isHistoryLoaded && isCoverRead && isLookRead;
   const hasPlus = useKnownPlus(surface, {isPlanOn, state, history});
-  const [visit, setVisit] = useState<Visit | null>(null);
+  // The first one on Home begins with the first frame, before anything has heard
+  // that Home is in front.
+  const navigation = useNavigation();
+  const [visit, setVisit] = useState<Visit | null>(() =>
+    surface === 'HOME_CARD' && isPlanOn && navigation.isFocused()
+      ? startVisit(getPlusNow(dayOffset))
+      : null,
+  );
 
   // What rules every ad out without looking at a single session.
   const isPossible =
@@ -193,7 +193,9 @@ function useNudge(surface: PlusSurface): Nudge | null {
     !isSessionLive &&
     plan.nudges.level !== 'off' &&
     plan.nudges.surfaces[surface].is_on;
-  const sessions = useCurrentUserDrinkingSessions(isPossible);
+  const sessions = useHomeLook(isPossible, look =>
+    isPossible ? look.sessions : undefined,
+  );
   const visitedAt = visit?.now;
   const hasMoment =
     visitedAt !== undefined && isMomentWaiting(history, visitedAt);
@@ -207,76 +209,91 @@ function useNudge(surface: PlusSurface): Nudge | null {
     [isPossible, isAsked, sessions, visitedAt],
   );
 
-  const isFocused = useIsFocused();
-  useEffect(() => {
-    if (isFocused) {
-      return;
-    }
-    PlusActions.leaveHome();
-  }, [isFocused]);
-
-  // While rendering, so that the card is there before anything is painted.
-  const [wasFocused, setWasFocused] = useState(false);
-  if (surface === 'HOME_CARD' && isFocused !== wasFocused) {
-    setWasFocused(isFocused);
-    if (isFocused) {
+  // Home came to the front. While rendering, so that the card is there before
+  // anything is painted.
+  const [begunVisitNo, setBegunVisitNo] = useState(
+    surface === 'HOME_CARD' ? visitNo : 0,
+  );
+  const [wasPlanOn, setWasPlanOn] = useState(isPlanOn);
+  if (isPlanOn !== wasPlanOn) {
+    setWasPlanOn(isPlanOn);
+  }
+  const canBegin =
+    (surface === 'HOME_CARD' && isPlanOn) ||
+    (surface === 'FEED_CARD' && isPossible);
+  if (canBegin && visitNo !== begunVisitNo) {
+    setBegunVisitNo(visitNo);
+    // With the plan off nobody listened, so by now they've been looking at Home
+    // for a while. The card has missed that.
+    if (surface !== 'HOME_CARD' || wasPlanOn) {
       setVisit(getNextVisit(visit, getPlusNow(dayOffset)));
     }
   }
 
-  useFocusEffect(
-    useCallback(() => {
-      PlusActions.enterHome();
-      if (!isPossible || surface === 'HOME_CARD') {
+  // The page comes a moment later.
+  useEffect(() => {
+    if (surface !== 'FULL_SCREEN' || !isPossible || visitNo === 0) {
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const giveUp = () => {
+      clearTimeout(timer);
+      setVisit(current => (current?.isInPlace ? current : null));
+    };
+    const leave = () => {
+      if (!HomeLook.isHomeInFront()) {
+        giveUp();
+      }
+    };
+    timer = setTimeout(() => {
+      if (!HomeLook.isBackOnHome(PAGE_WITHIN_MS)) {
         return;
       }
-      const visitNow = () => {
-        const now = getPlusNow(dayOffset);
-        setVisit(current => getNextVisit(current, now));
-      };
-      if (surface === 'FEED_CARD') {
-        visitNow();
-        return Visibility.onVisibilityChange(() => {
-          if (Visibility.isVisible()) {
-            visitNow();
-          }
-        });
-      }
-
-      const timers: Array<ReturnType<typeof setTimeout>> = [];
-      const giveUp = () => {
-        timers.forEach(clearTimeout);
-        setVisit(current => (current?.isUp ? current : null));
-      };
-      timers.push(
-        setTimeout(() => {
-          if (!PlusActions.isBackOnHome(PAGE_WITHIN_MS)) {
-            return;
-          }
-          visitNow();
-          timers.push(setTimeout(giveUp, PAGE_WAIT_MS));
-        }, PAGE_DELAY_MS),
+      const now = getPlusNow(dayOffset);
+      setVisit(current => getNextVisit(current, now));
+      timer = setTimeout(
+        () => setVisit(current => (current?.isUp ? current : null)),
+        PAGE_WAIT_MS,
       );
-      const stopListening = PlusActions.subscribeToHomeTouch(giveUp);
-      return () => {
-        stopListening();
-        giveUp();
-      };
-    }, [isPossible, dayOffset, surface]),
-  );
+    }, PAGE_DELAY_MS);
+    const stopListening = HomeLook.subscribeToHomeTouch(giveUp);
+    const stopFollowing = HomeLook.subscribeToPlace(leave);
+    return () => {
+      stopListening();
+      stopFollowing();
+      giveUp();
+    };
+  }, [surface, isPossible, visitNo, dayOffset]);
 
-  // The app comes back with Home on screen already.
+  // The app comes back with Home on screen already. First the feed, then the
+  // card on Home.
   useEffect(() => {
-    if (surface !== 'HOME_CARD' || !isPlanOn || !isFocused) {
+    if (surface !== 'FEED_CARD' || !isPossible) {
+      return;
+    }
+    return Visibility.onVisibilityChange(() => {
+      if (!Visibility.isVisible() || HomeLook.isHeld()) {
+        return;
+      }
+      const now = getPlusNow(dayOffset);
+      setVisit(current => getNextVisit(current, now));
+    });
+  }, [surface, isPossible, dayOffset]);
+  useEffect(() => {
+    if (surface !== 'HOME_CARD' || !isPlanOn) {
       return;
     }
     let timer: ReturnType<typeof setTimeout> | undefined;
     let leftAt = Visibility.isVisible() ? undefined : getPlusNow(dayOffset);
     const giveUp = () => {
+      if (timer === undefined) {
+        return;
+      }
       clearTimeout(timer);
+      timer = undefined;
       setVisit(closeIfMissing);
     };
-    const stopListening = PlusActions.subscribeToHomeTouch(giveUp);
+    const stopListening = HomeLook.subscribeToHomeTouch(giveUp);
     const stopWatching = Visibility.onVisibilityChange(() => {
       const now = getPlusNow(dayOffset);
       if (!Visibility.isVisible()) {
@@ -286,10 +303,10 @@ function useNudge(surface: PlusSurface): Nudge | null {
       const isNewVisit =
         leftAt !== undefined && getElapsed(now, leftAt) >= SAME_VISIT_MS;
       leftAt = undefined;
-      if (!isNewVisit) {
+      if (!isNewVisit || HomeLook.isHeld()) {
         return;
       }
-      PlusActions.reopenHome();
+      HomeLook.reopenHome();
       setVisit({...startVisit(now), isWaiting: true});
       timer = setTimeout(giveUp, RETURN_WAIT_MS);
     });
@@ -298,15 +315,7 @@ function useNudge(surface: PlusSurface): Nudge | null {
       stopWatching();
       giveUp();
     };
-  }, [surface, isPlanOn, isFocused, dayOffset]);
-
-  // A menu can open without a touch: from the keyboard, or by a screen reader.
-  useEffect(() => {
-    if (!isMenuOpen) {
-      return;
-    }
-    PlusActions.touchHome();
-  }, [isMenuOpen]);
+  }, [surface, isPlanOn, dayOffset]);
 
   const isPageOverCard = surface === 'HOME_CARD' && isFullScreenUp;
   const last = history?.surfaces?.[surface];
@@ -317,11 +326,16 @@ function useNudge(surface: PlusSurface): Nudge | null {
     setVisit({...visit, isUp: false, ads: []});
   }
 
-  // The card in the feed lies under whatever is open, not over it. The one on
-  // Home is decided while the screen in front of it still slides away.
-  const isUnderModal =
-    (surface === 'FULL_SCREEN' && isModalOpen) ||
-    (surface === 'HOME_CARD' && isMenuOpen);
+  // Only one that may still come up minds what's open. The card in the feed lies
+  // under it, not over it. The one on Home is decided while the screen in front
+  // of it still slides away.
+  const isUndecided = !!visit && !visit.isUp && !visit.isClosed;
+  const isUnderModal = useHomeLook(
+    isPlanOn && isUndecided,
+    look =>
+      (surface === 'FULL_SCREEN' && look.isModalOpen) ||
+      (surface === 'HOME_CARD' && look.isMenuOpen),
+  );
 
   const decision =
     visit && !visit.isClosed && facts && isRead
@@ -338,7 +352,9 @@ function useNudge(surface: PlusSurface): Nudge | null {
           firstUsedAt:
             getAccountCreatedAt(auth?.currentUser?.metadata?.creationTime) ??
             history?.firstUsedAt,
-          isCovered: isHomeAsking || isPageOverCard || isUnderModal,
+          // What's known of the sessions is as old as the last look at Home. So
+          // nothing new comes up until there's another one.
+          isCovered: isHomeAsking || isPageOverCard || isUnderModal || isHeld,
           history,
           isUp: visit.isUp,
         })
@@ -406,7 +422,9 @@ function useNudge(surface: PlusSurface): Nudge | null {
     surface === 'FULL_SCREEN' &&
     history?.momentAt !== undefined &&
     !!visit &&
-    (isShown || !hasMoment || (!!decision && isMomentOver(decision.reason)));
+    ((isShown && !!visit.isInPlace) ||
+      !hasMoment ||
+      (!!decision && isMomentOver(decision.reason)));
   useEffect(() => {
     if (!isMomentSpent) {
       return;
@@ -427,6 +445,11 @@ function useNudge(surface: PlusSurface): Nudge | null {
         now: Math.max(visitedAt, getPlusNow(dayOffset)),
         plan,
       });
+      setVisit(current =>
+        current && surface === 'FULL_SCREEN' && !current.isInPlace
+          ? {...current, isInPlace: true}
+          : current,
+      );
     },
     [forced, dueID, visitedAt, surface, history, dayOffset, plan],
   );

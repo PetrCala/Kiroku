@@ -6,6 +6,7 @@ import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import PlusCoin from '@components/Plus/PlusCoin';
 import {PressableWithoutFeedback} from '@components/Pressable';
 import Text from '@components/Text';
+import {useIsHomeSeen} from '@hooks/useHomeLook';
 import useLocalize from '@hooks/useLocalize';
 import useNudge from '@hooks/useNudge';
 import usePlus from '@hooks/usePlus';
@@ -25,7 +26,7 @@ const CLOSE_ICON_SIZE = 17;
  * (docs/premium.md, 4). Usually nothing: when it comes up is up to `useNudge`.
  * It scrolls with Home, so it can't lie over the button that starts a session.
  */
-function PlusHomeCard() {
+function PlusHomeCardOfVisit() {
   const styles = useThemeStyles();
   const theme = useTheme();
   const {translate} = useLocalize();
@@ -99,6 +100,17 @@ function PlusHomeCard() {
   );
 }
 
+PlusHomeCardOfVisit.displayName = 'PlusHomeCardOfVisit';
+
+/**
+ * As a session starts Home renders several times, and takes its content away and
+ * puts it back. The card doesn't go along with either.
+ */
+function PlusHomeCard() {
+  const isHomeSeen = useIsHomeSeen();
+  return isHomeSeen ? <PlusHomeCardOfVisit /> : null;
+}
+
 PlusHomeCard.displayName = 'PlusHomeCard';
 
-export default PlusHomeCard;
+export default React.memo(PlusHomeCard);

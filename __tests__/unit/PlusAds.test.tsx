@@ -19,6 +19,7 @@ import type {PlusSheetFeature} from '@components/PlusLimitSheet/getPlusLimitText
 import type {Nudge} from '@hooks/useNudge';
 import getPlatform from '@libs/getPlatform';
 import Navigation from '@libs/Navigation/Navigation';
+import * as HomeLook from '@libs/Plus/homeLook';
 import {PLUS_ADS} from '@libs/Plus/plan';
 import type {PlusAdId} from '@libs/Plus/plan';
 import type {ThemeStyles} from '@styles/index';
@@ -30,7 +31,7 @@ import {buildPlus} from '../utils/plusFixtures';
 import translateEn from '../utils/translateEn';
 
 let mockNudge: Nudge | null = null;
-let mockIsFocused = true;
+const mockNudgeListeners = new Set<() => void>();
 const mockUseNudge = jest.fn();
 const mockPlus = buildPlus();
 
@@ -45,19 +46,22 @@ jest.mock('@libs/getPlatform', () => ({
   __esModule: true,
   default: jest.fn(() => 'ios'),
 }));
-jest.mock('@hooks/useNudge', () => ({
-  __esModule: true,
-  default: (surface: string) => {
+// It tells whoever goes by it, like the real one.
+jest.mock('@hooks/useNudge', () => {
+  const {useSyncExternalStore} = jest.requireActual<typeof React>('react');
+  const subscribe = (listener: () => void) => {
+    mockNudgeListeners.add(listener);
+    return () => mockNudgeListeners.delete(listener);
+  };
+  function useMockedNudge(surface: string) {
     mockUseNudge(surface);
-    return mockNudge;
-  },
-}));
+    return useSyncExternalStore(subscribe, () => mockNudge);
+  }
+  return {__esModule: true, default: useMockedNudge};
+});
 jest.mock('@hooks/usePlus', () => ({
   __esModule: true,
   default: () => mockPlus,
-}));
-jest.mock('@react-navigation/native', () => ({
-  useIsFocused: () => mockIsFocused,
 }));
 jest.mock('@libs/Navigation/Navigation', () => ({
   __esModule: true,
@@ -120,15 +124,17 @@ const onOpen = jest.fn();
 const mockedNavigate = jest.mocked(Navigation.navigate);
 const AD_IDS = Object.keys(PLUS_ADS) as PlusAdId[];
 
-const setAd = (id: PlusAdId) => {
-  const ad = {id, feature: PLUS_ADS[id].feature};
-  mockNudge = {ad, ads: [ad], onShown, onDismiss, onOpen};
-};
+const setAd = (id: PlusAdId | null) =>
+  act(() => {
+    const ad = id && {id, feature: PLUS_ADS[id].feature};
+    mockNudge = ad && {ad, ads: [ad], onShown, onDismiss, onOpen};
+    mockNudgeListeners.forEach(listener => listener());
+  });
 
 beforeEach(() => {
   jest.clearAllMocks();
   mockNudge = null;
-  mockIsFocused = true;
+  HomeLook.enterHome();
   jest
     .requireMock<{default: jest.Mock}>('@hooks/useTheme')
     .default.mockReturnValue(theme);
@@ -156,14 +162,13 @@ describe('the card on Home', () => {
 
   it('opens the plan, or the palettes it is about', () => {
     setAd('crews');
-    const {rerender} = render(<PlusHomeCard />);
+    render(<PlusHomeCard />);
     fireEvent.press(screen.getByTestId('plus-home-card-open'));
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(mockedNavigate).toHaveBeenLastCalledWith(
       ROUTES.SETTINGS_PLUS.getRoute('home_card'),
     );
     setAd('spritz');
-    rerender(<PlusHomeCard />);
     fireEvent.press(screen.getByTestId('plus-home-card-open'));
     expect(mockedNavigate).toHaveBeenLastCalledWith(
       ROUTES.SETTINGS_COLOR_PALETTE,
@@ -196,7 +201,6 @@ describe('the page over Home', () => {
   it('can be closed in every way, by the X from its first moment', () => {
     setAd('ad_free');
     render(<PlusFullScreenAd />);
-    expect(onShown).toHaveBeenCalled();
     fireEvent.press(screen.getByTestId('plus-full-screen-close'));
     fireEvent.press(screen.getByTestId('plus-full-screen-not-now'));
     // Android's back button.
@@ -250,25 +254,90 @@ describe('the page over Home', () => {
       expect(areOn()).toBe(true);
     });
 
+    // Until then a touch on Home takes it back, and then nobody has seen it.
+    it.each([
+      [CONST.PLATFORM.IOS, 0],
+      [CONST.PLATFORM.WEB, 0],
+      [CONST.PLATFORM.ANDROID, 200],
+    ])('come with a page that counts once it is up on %s', (platform, ms) => {
+      jest.mocked(getPlatform).mockReturnValue(platform);
+      render(<PlusFullScreenAd />);
+      wait(5000);
+      expect(onShown).not.toHaveBeenCalled();
+
+      fireEvent(screen.getByTestId('plus-full-screen'), 'show');
+      wait(Math.max(0, ms - 1));
+      expect(onShown).toHaveBeenCalledTimes(ms ? 0 : 1);
+      wait(1);
+      expect(onShown).toHaveBeenCalledTimes(1);
+    });
+
     it('rest again the next time it comes up', () => {
-      const {rerender} = render(<PlusFullScreenAd />);
+      render(<PlusFullScreenAd />);
       fireEvent(screen.getByTestId('plus-full-screen'), 'show');
       wait(400);
-      mockNudge = null;
-      rerender(<PlusFullScreenAd />);
+      setAd(null);
       setAd('palette');
-      rerender(<PlusFullScreenAd />);
       wait(5000);
       expect(areOn()).toBe(false);
     });
   });
 
   it('is down, and counts for nothing, while another screen is in front', () => {
-    mockIsFocused = false;
+    HomeLook.leaveHome();
     setAd('ad_free');
     render(<PlusFullScreenAd />);
     expect(screen.queryByTestId('plus-full-screen-close')).toBeNull();
     expect(onShown).not.toHaveBeenCalled();
+
+    act(() => HomeLook.enterHome());
+    expect(screen.getByTestId('plus-full-screen-close')).toBeTruthy();
+    act(() => HomeLook.leaveHome());
+    expect(screen.queryByTestId('plus-full-screen-close')).toBeNull();
+  });
+
+  describe('when it is taken back on its way up', () => {
+    const findModal = () => screen.queryByTestId('plus-full-screen');
+    const comeAndGo = () => {
+      setAd('ad_free');
+      render(<PlusFullScreenAd />);
+      setAd(null);
+    };
+
+    afterEach(() => {
+      jest.mocked(getPlatform).mockReturnValue(CONST.PLATFORM.IOS);
+    });
+
+    it.each([CONST.PLATFORM.WEB, CONST.PLATFORM.ANDROID])(
+      'is gone at once on %s, without a slide',
+      platform => {
+        jest.mocked(getPlatform).mockReturnValue(platform);
+        comeAndGo();
+        expect(screen.toJSON()).toBeNull();
+        expect(onDismiss).not.toHaveBeenCalled();
+
+        setAd('palette');
+        expect(findModal()).toHaveProp('animationType', 'slide');
+        expect(screen.getByTestId('plus-full-screen-close')).toBeTruthy();
+      },
+    );
+
+    // A modal that iOS is still putting up can't be taken down.
+    it('is empty from then on, on iOS, and gone as soon as it is up', () => {
+      comeAndGo();
+      expect(screen.queryByTestId('plus-full-screen-page')).toBeNull();
+      expect(findModal()).toHaveProp('visible', true);
+
+      fireEvent(screen.getByTestId('plus-full-screen'), 'show');
+      expect(screen.queryByTestId('plus-full-screen-page')).toBeNull();
+      expect(findModal()?.props.visible ?? false).toBe(false);
+      expect(onShown).not.toHaveBeenCalled();
+      expect(onDismiss).not.toHaveBeenCalled();
+
+      setAd('palette');
+      expect(findModal()).toHaveProp('animationType', 'slide');
+      expect(screen.getByTestId('plus-full-screen-close')).toBeTruthy();
+    });
   });
 });
 

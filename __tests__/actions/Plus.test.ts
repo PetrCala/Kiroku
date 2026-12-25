@@ -127,53 +127,6 @@ describe('the last word on who has Plus', () => {
   });
 });
 
-describe('coming back to Home', () => {
-  const at = (ms: number) => jest.mocked(Date.now).mockReturnValue(NOW + ms);
-
-  it('takes having been there before, in this run of the app', () => {
-    // A link opened another screen first.
-    Plus.leaveHome();
-    Plus.enterHome();
-    expect(Plus.isBackOnHome(1000)).toBe(false);
-
-    at(5000);
-    Plus.leaveHome();
-    expect(Plus.isBackOnHome(1000)).toBe(false);
-    at(9000);
-    Plus.enterHome();
-    expect(Plus.isBackOnHome(1000)).toBe(true);
-
-    // The other places on Home say it too, and later.
-    at(9900);
-    Plus.enterHome();
-    expect(Plus.isBackOnHome(1000)).toBe(true);
-    at(10_000);
-    Plus.enterHome();
-    expect(Plus.isBackOnHome(1000)).toBe(false);
-  });
-
-  it('is over once they touch anything, until the next time', () => {
-    const listener = jest.fn();
-    const stop = Plus.subscribeToHomeTouch(listener);
-    Plus.leaveHome();
-    // On another screen, so none of Home's business.
-    Plus.touchHome();
-    Plus.enterHome();
-    expect(Plus.isBackOnHome(1000)).toBe(true);
-    Plus.touchHome();
-    Plus.touchHome();
-    expect(Plus.isBackOnHome(1000)).toBe(false);
-    expect(listener).toHaveBeenCalledTimes(1);
-
-    stop();
-    Plus.leaveHome();
-    Plus.enterHome();
-    expect(Plus.isBackOnHome(1000)).toBe(true);
-    Plus.touchHome();
-    expect(listener).toHaveBeenCalledTimes(1);
-  });
-});
-
 describe('the page over Home', () => {
   it('tells whoever listens when it comes and goes', () => {
     const listener = jest.fn();

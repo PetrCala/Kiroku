@@ -17,6 +17,7 @@ import {
 } from '@testing-library/react-native';
 import SessionFeed from '@components/SessionFeed';
 import type {SessionFeedState} from '@hooks/useSessionFeed';
+import * as HomeLook from '@libs/Plus/homeLook';
 import type {PlusAdId} from '@libs/Plus/plan';
 import {feedAdPositions} from '@libs/Plus/nudges';
 import resolvePlan from '@libs/Plus/resolvePlan';
@@ -54,12 +55,46 @@ jest.mock('@hooks/useAppFocusEvent', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
-jest.mock('@hooks/useNudge', () => ({__esModule: true, default: jest.fn()}));
-jest.mock('@hooks/usePlus', () => ({__esModule: true, default: jest.fn()}));
+/** What the ads go by. Whoever does hears of a change, as from the real hooks. */
+const mockAds = {
+  nudge: null as unknown,
+  isLive: false,
+  visitNo: 1,
+  plus: {} as Record<string, unknown>,
+  listeners: new Set<() => void>(),
+  useAds<TPart>(getPart: () => TPart): TPart {
+    const {useSyncExternalStore} = jest.requireActual<typeof React>('react');
+    return useSyncExternalStore(listener => {
+      mockAds.listeners.add(listener);
+      return () => mockAds.listeners.delete(listener);
+    }, getPart);
+  },
+};
+jest.mock('@hooks/useNudge', () => ({
+  __esModule: true,
+  default: () => mockAds.useAds(() => mockAds.nudge),
+}));
+jest.mock('@hooks/usePlus', () => ({
+  __esModule: true,
+  default: () => mockAds.useAds(() => mockAds.plus),
+}));
+jest.mock('@hooks/useIsPlusPlanOn', () => ({
+  __esModule: true,
+  default: () => mockAds.useAds(() => mockAds.plus.isPlanOn),
+}));
+jest.mock('@hooks/useHomeLook', () => ({
+  __esModule: true,
+  default: (
+    _isNeeded: boolean,
+    select: (look: {isSessionLive: boolean; visitNo: number}) => unknown,
+  ) =>
+    mockAds.useAds(() =>
+      select({isSessionLive: mockAds.isLive, visitNo: mockAds.visitNo}),
+    ),
+}));
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
   default: {connect: jest.fn(), connectWithoutView: jest.fn()},
-  useOnyx: jest.fn(),
 }));
 jest.mock('@components/PlusAds/openAdTarget', () => ({
   __esModule: true,
@@ -260,19 +295,25 @@ function setFeed(feed: Partial<SessionFeedState> = {}, newCount = 0) {
 
 const PLAN = resolvePlan(undefined, false, undefined);
 
-/** The ads there are for the feed now, and whether somebody is logging. */
-function setAds(ids: PlusAdId[] | null, isLive = false) {
-  const nudge = ids && {
-    ad: {id: ids[0]},
-    ads: ids.map(id => ({id})),
-    onShown,
-    onDismiss,
-    onOpen,
-  };
-  mockOf('@hooks/useNudge').mockReturnValue(nudge);
-  jest
-    .requireMock<{useOnyx: jest.Mock}>('react-native-onyx')
-    .useOnyx.mockReturnValue([isLive, {status: 'loaded'}]);
+const FREE = {isPlanOn: true, hasPlus: false, plan: PLAN};
+
+/**
+ * The ads there are for the feed now, whether somebody is logging, and what
+ * they have.
+ */
+function setAds(ids: PlusAdId[] | null, isLive = false, plus = FREE) {
+  act(() => {
+    mockAds.nudge = ids && {
+      ad: {id: ids[0]},
+      ads: ids.map(id => ({id})),
+      onShown,
+      onDismiss,
+      onOpen,
+    };
+    mockAds.isLive = isLive;
+    mockAds.plus = plus;
+    mockAds.listeners.forEach(listener => listener());
+  });
 }
 
 const feed = (isReady = true) => (
@@ -312,11 +353,6 @@ beforeEach(() => {
   jest.spyOn(Date, 'now').mockImplementation(() => clock);
   mockOf('@hooks/useTheme').mockReturnValue(theme);
   mockOf('@hooks/useThemeStyles').mockReturnValue(createStyles(theme));
-  mockOf('@hooks/usePlus').mockReturnValue({
-    isPlanOn: true,
-    hasPlus: false,
-    plan: PLAN,
-  });
   mockLastVisibleRow = -1;
   setFeed();
   setAds(null);
@@ -610,6 +646,75 @@ describe('our own ads', () => {
     expect(onShown).not.toHaveBeenCalledWith('palette');
   });
 
+  const startVisit = () => {
+    HomeLook.leaveHome();
+    HomeLook.enterHome();
+    act(() => {
+      mockAds.visitNo += 1;
+      mockAds.listeners.forEach(listener => listener());
+    });
+  };
+
+  describe('count as seen', () => {
+    beforeEach(() => {
+      HomeLook.enterHome();
+      setAds(['ad_free', 'palette']);
+    });
+
+    it('when they come into view, and with each visit that finds them there', () => {
+      renderFeed();
+      look(firstPlace);
+      look(firstPlace + 1);
+      expect(onShown).toHaveBeenCalledTimes(1);
+      startVisit();
+      expect(onShown).toHaveBeenCalledTimes(2);
+    });
+
+    it('not behind another screen', () => {
+      renderFeed();
+      HomeLook.leaveHome();
+      look(firstPlace);
+      expect(onShown).not.toHaveBeenCalled();
+      startVisit();
+      expect(onShown).toHaveBeenCalledTimes(1);
+    });
+
+    it('not once they were closed', () => {
+      renderFeed();
+      look(firstPlace);
+      fireEvent.press(screen.getByTestId('close-ad-ad_free'));
+      onShown.mockClear();
+      startVisit();
+      expect(onShown).not.toHaveBeenCalled();
+    });
+
+    it('not once the sessions were gone, and they with them', () => {
+      const view = renderFeed();
+      look(firstPlace);
+      view.rerender(feed(false));
+      view.rerender(feed());
+      expect(readRows()).toEqual(items.map(({sessionId}) => sessionId));
+      onShown.mockClear();
+      startVisit();
+      expect(onShown).not.toHaveBeenCalled();
+    });
+  });
+
+  // Home puts up its sessions anew as one starts, and a drink may change them.
+  it('do not come back while nobody looks at Home', () => {
+    HomeLook.enterHome();
+    setAds(['ad_free', 'palette']);
+    const view = renderFeed();
+    HomeLook.leaveHome();
+    view.rerender(feed(false));
+    setFeed({items: items.slice(1), friendItems: items});
+    view.rerender(feed());
+    expect(readRows()).toEqual(items.slice(1).map(({sessionId}) => sessionId));
+
+    startVisit();
+    expect(readRows()).toContain('ad-ad_free');
+  });
+
   it('come in only below what somebody sees', () => {
     const view = renderFeed();
     mockLastVisibleRow = firstPlace + 1;
@@ -693,27 +798,10 @@ describe('our own ads', () => {
 
   it.each<[string, () => void]>([
     ['a session is live', () => setAds(null, true)],
-    [
-      'they have Plus',
-      () => {
-        setAds(null);
-        mockOf('@hooks/usePlus').mockReturnValue({
-          isPlanOn: true,
-          hasPlus: true,
-          plan: PLAN,
-        });
-      },
-    ],
+    ['they have Plus', () => setAds(null, false, {...FREE, hasPlus: true})],
     [
       'the plan goes off',
-      () => {
-        setAds(null);
-        mockOf('@hooks/usePlus').mockReturnValue({
-          isPlanOn: false,
-          hasPlus: false,
-          plan: PLAN,
-        });
-      },
+      () => setAds(null, false, {...FREE, isPlanOn: false}),
     ],
   ])('are all gone at once when %s', (_name, change) => {
     setAds(['ad_free', 'palette']);

@@ -481,9 +481,10 @@ function HomeScreen({route}: HomeScreenProps) {
           preferences={preferences}
         />
       ) : null}
-      {/* Some hours after a finished session, on a return to Home. Not while
-          Home is busy: a page over it would hide what it's waiting for. */}
-      {isUserDataReady && !loadingText ? <PlusFullScreenAd /> : null}
+      {/* Some hours after a finished session, on a return to Home. It knows by
+          itself when Home is busy, and stays mounted then: that's while a
+          session is being opened, which must not wait for it. */}
+      {isUserDataReady ? <PlusFullScreenAd /> : null}
     </>
   );
 }

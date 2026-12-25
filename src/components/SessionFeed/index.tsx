@@ -6,7 +6,14 @@ import type {
   ViewToken,
 } from '@shopify/flash-list';
 import type {ReactElement} from 'react';
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type {
   LayoutRectangle,
   NativeScrollEvent,
@@ -16,9 +23,9 @@ import type {
 } from 'react-native';
 import {View} from 'react-native';
 import {useUserData} from '@components/OnyxProvider';
-import PlusFeedCard from '@components/PlusAds/PlusFeedCard';
 import useAppFocusEvent from '@hooks/useAppFocusEvent';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
+import useIsPlusPlanOn from '@hooks/useIsPlusPlanOn';
 import useNetwork from '@hooks/useNetwork';
 import useNewFeedItems from '@hooks/useNewFeedItems';
 import useSessionFeed from '@hooks/useSessionFeed';
@@ -26,14 +33,16 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import CONST from '@src/CONST';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
-import {getFeedRowKey, getFeedRowType, isFeedAd} from './feedAds';
+import {getFeedRowKey, getFeedRowType, isFeedAd, placeFeedAds} from './feedAds';
 import type {FeedRow} from './feedAds';
 import NewSessionsButton from './NewSessionsButton';
 import openFeedSession from './openFeedSession';
+import SessionFeedAdRow from './SessionFeedAdRow';
+import SessionFeedAds, {NO_SLOTS} from './SessionFeedAds';
+import type {SessionFeedAdsHandle} from './SessionFeedAds';
 import SessionFeedCard from './SessionFeedCard';
 import SessionFeedFooter from './SessionFeedFooter';
 import SessionFeedMenu from './SessionFeedMenu';
-import useFeedAds from './useFeedAds';
 
 /**
  * Fetch the next page once the user is within this fraction of the visible
@@ -225,24 +234,24 @@ function SessionFeed({
   }, []);
 
   // Everything above counts sessions. From here on there can be an ad of our
-  // own between two of them.
-  const {rows, onViewableRows, openAd, closeAd} = useFeedAds(
-    items,
-    listRef,
-    hasCards && gap !== undefined && visibleHeight !== undefined,
-  );
+  // own between two of them. Which ones is up to `SessionFeedAds`.
+  const isPlanOn = useIsPlusPlanOn();
+  const isMeasured =
+    hasCards && gap !== undefined && visibleHeight !== undefined;
+  const adsRef = useRef<SessionFeedAdsHandle>(null);
+  const [adSlots, setAdSlots] = useState(NO_SLOTS);
+  const rows = useMemo(() => placeFeedAds(items, adSlots), [items, adSlots]);
+  useLayoutEffect(() => {
+    if (isReady) {
+      return;
+    }
+    adsRef.current?.clear();
+  }, [isReady]);
 
   const renderItem = useCallback(
     ({item}: ListRenderItemInfo<FeedRow>) => {
       if (isFeedAd(item)) {
-        const {adSlot} = item;
-        return (
-          <PlusFeedCard
-            id={adSlot.id}
-            onOpen={() => openAd(adSlot)}
-            onClose={() => closeAd(adSlot)}
-          />
-        );
+        return <SessionFeedAdRow slot={item.adSlot} adsRef={adsRef} />;
       }
       const owner = userDataList?.[item.ownerID];
       return (
@@ -256,7 +265,7 @@ function SessionFeed({
         />
       );
     },
-    [userDataList, ownPreferences, now, openMenu, openAd, closeAd],
+    [userDataList, ownPreferences, now, openMenu],
   );
 
   const onViewableItemsChanged = useCallback(
@@ -264,9 +273,9 @@ function SessionFeed({
       markSeen(
         viewableItems.flatMap(({item}) => (isFeedAd(item) ? [] : [item])),
       );
-      onViewableRows(viewableItems);
+      adsRef.current?.noticeRows(viewableItems);
     },
-    [markSeen, onViewableRows],
+    [markSeen],
   );
 
   return (
@@ -316,6 +325,15 @@ function SessionFeed({
         showsVerticalScrollIndicator={false}
         testID="session-feed"
       />
+      {!!isPlanOn && (
+        <SessionFeedAds
+          ref={adsRef}
+          items={items}
+          listRef={listRef}
+          isMeasured={isMeasured}
+          setSlots={setAdSlots}
+        />
+      )}
       {!!isFirstCardBelowScreen && newItems.count > 0 && (
         <NewSessionsButton
           newItems={newItems}

@@ -50,6 +50,15 @@ function getFeedRowType(row: FeedRow): string {
   return isFeedAd(row) ? 'ad' : getFeedCardType(row);
 }
 
+/** Whether two lists have the same sessions at the same places. */
+function isSameFeed(items: SessionFeedItem[], others: SessionFeedItem[]) {
+  return (
+    items === others ||
+    (items.length === others.length &&
+      items.every((item, index) => compareFeedItems(item, others[index]) === 0))
+  );
+}
+
 /** How many sessions are above the ad now. The one it follows may be gone. */
 function getSessionsAbove(
   items: SessionFeedItem[],
@@ -144,6 +153,7 @@ export {
   getFeedRowType,
   getPassedFeedAds,
   isFeedAd,
+  isSameFeed,
   placeFeedAds,
 };
 export type {FeedAdOffer, FeedAdRow, FeedAdSlot, FeedRow};

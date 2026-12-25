@@ -18,6 +18,11 @@ function getActiveLab(lab: OnyxEntry<PlusLab>): PlusLab | undefined {
   return isLabAvailable() ? (lab ?? undefined) : undefined;
 }
 
+/** Whether the plan is on: what the tester set, or the `KIROKU_PLUS` flag. */
+function isPlanOnWith(lab: PlusLab | undefined, isFlagOn: boolean): boolean {
+  return lab?.plan ? lab.plan === 'on' : isFlagOn;
+}
+
 /** The lab's level and treatments as the top layer for `resolvePlan`. */
 function getLabOverride(lab: PlusLab | undefined): unknown {
   return {
@@ -31,4 +36,4 @@ function getLabOverride(lab: PlusLab | undefined): unknown {
   };
 }
 
-export {getActiveLab, getLabOverride, isLabAvailable};
+export {getActiveLab, getLabOverride, isLabAvailable, isPlanOnWith};

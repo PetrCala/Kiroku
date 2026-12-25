@@ -47,7 +47,7 @@ const LOGGING_PATHS = [
 
 /** A file or a folder named after it. */
 const PLUS_IMPORT =
-  /from\s+'[^']*\/(Plus|usePlus|useIsPlus|useNudge)\w*(\/[^']*)?'/;
+  /from\s+'[^']*\/(Plus|usePlus|useIsPlus|useNudge|useHome(?:Look|Place))\w*(\/[^']*)?'/;
 
 function listFiles(target: string): string[] {
   if (!fs.existsSync(target)) {
@@ -65,6 +65,7 @@ describe('logging a drink', () => {
       "import {canUse} from '@libs/Plus/access';",
       "import * as Plus from './Plus';",
       "import useNudge from './useNudge';",
+      "import useHomeLook from '@hooks/useHomeLook';",
       "import PlusLimitGate from '@components/PlusLimitSheet/PlusLimitGate';",
     ].forEach(line => expect(line).toMatch(PLUS_IMPORT));
     expect("import Plus from '@assets/images/plus.svg';").not.toMatch(

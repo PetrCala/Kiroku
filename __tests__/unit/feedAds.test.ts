@@ -8,6 +8,7 @@ import {
   getFeedRowKey,
   getPassedFeedAds,
   isFeedAd,
+  isSameFeed,
   placeFeedAds,
 } from '@components/SessionFeed/feedAds';
 import type {FeedAdSlot, FeedRow} from '@components/SessionFeed/feedAds';
@@ -169,4 +170,13 @@ describe('what is on the screen', () => {
     expect(getPassedFeedAds(items, slots, 2)).toEqual([slots.at(0)]);
     expect(getPassedFeedAds(items, slots, 1)).toEqual([]);
   });
+});
+
+it('knows the same sessions in a new list', () => {
+  const items = makeFeed(3);
+  expect(isSameFeed(items, items)).toBe(true);
+  expect(isSameFeed(items, makeFeed(3))).toBe(true);
+  expect(isSameFeed(items, makeFeed(4))).toBe(false);
+  expect(isSameFeed(items, makeItems(3, 2, 0))).toBe(false);
+  expect(isSameFeed([], [])).toBe(true);
 });

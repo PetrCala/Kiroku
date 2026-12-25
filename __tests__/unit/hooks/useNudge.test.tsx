@@ -9,10 +9,11 @@
  */
 import {act, cleanup, renderHook} from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
+import useHomePlace from '@hooks/useHomePlace';
 import useNudge from '@hooks/useNudge';
-import * as useCachedDrinkingSessions from '@hooks/useCachedDrinkingSessions';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import getPlatform from '@libs/getPlatform';
+import * as HomeLook from '@libs/Plus/homeLook';
 import type {PlusSurface} from '@libs/Plus/plan';
 import * as PlusActions from '@userActions/Plus';
 import * as Subscriptions from '@userActions/Subscriptions';
@@ -53,29 +54,14 @@ const mockFocus = {
   listeners: new Set<() => void>(),
 };
 jest.mock('@react-navigation/native', () => {
-  const {useEffect, useSyncExternalStore} = jest.requireActual<{
-    useEffect: (effect: () => unknown, deps: unknown[]) => void;
-    useSyncExternalStore: <T>(
-      subscribe: (listener: () => void) => () => void,
-      getSnapshot: () => T,
-    ) => T;
-  }>('react');
-  const useIsFocused = () =>
-    useSyncExternalStore(
-      listener => {
-        mockFocus.listeners.add(listener);
-        return () => mockFocus.listeners.delete(listener);
-      },
-      () => mockFocus.isFocused,
-    );
-  return {
-    __esModule: true,
-    useIsFocused,
-    useFocusEffect: (effect: () => unknown) => {
-      const isFocused = useIsFocused();
-      useEffect(() => (isFocused ? effect() : undefined), [effect, isFocused]);
+  const navigation = {
+    isFocused: () => mockFocus.isFocused,
+    addListener: (_event: string, listener: () => void) => {
+      mockFocus.listeners.add(listener);
+      return () => mockFocus.listeners.delete(listener);
     },
   };
+  return {__esModule: true, useNavigation: () => navigation};
 });
 // The app going to the background and back.
 const mockVisibilityListeners = new Set<() => void>();
@@ -179,8 +165,15 @@ const setFlags = (flags: Record<string, boolean>, plus_plan?: unknown) =>
 
 let history: PlusNudges | undefined;
 
+/** On Home, which says when it's in front. */
+const renderOnHome = <TResult,>(useAds: () => TResult) =>
+  renderHook(() => {
+    useHomePlace();
+    return useAds();
+  });
+
 const renderNudge = async (surface: PlusSurface) => {
-  const view = renderHook(() => useNudge(surface));
+  const view = renderOnHome(() => useNudge(surface));
   await pass(0);
   return view;
 };
@@ -195,6 +188,7 @@ async function comeBack(): Promise<void> {
 
 beforeAll(() => {
   Onyx.init({keys: ONYXKEYS});
+  HomeLook.start();
   Onyx.connectWithoutView({
     key: ONYXKEYS.PLUS_NUDGES,
     callback: value => {
@@ -229,7 +223,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   cleanup();
-  PlusActions.leaveHome();
+  HomeLook.leaveHome();
   // Whatever Onyx still waits for would hold up the next test.
   await jest.advanceTimersByTimeAsync(1500);
   jest.restoreAllMocks();
@@ -290,18 +284,27 @@ describe('while there is nothing to decide', () => {
     ],
   ])('hears nothing about sessions when %s', async (_name, arrange) => {
     await arrange();
-    const read = jest.spyOn(useCachedDrinkingSessions, 'default');
-    const {result} = await renderNudge('HOME_CARD');
+    const renders = jest.fn();
+    const {result} = renderOnHome(() => {
+      renders();
+      return useNudge('HOME_CARD');
+    });
+    await pass(1000);
+    renders.mockClear();
+    await change(() =>
+      Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+        [ME]: {added: finished('added', DAY)},
+      }),
+    );
     expect(result.current).toBeNull();
-    expect(read).toHaveBeenCalled();
-    read.mock.calls.forEach(([isNeeded]) => expect(isNeeded).toBe(false));
+    expect(renders).not.toHaveBeenCalled();
   });
 });
 
 it('starts nothing when the app comes back with the plan off', async () => {
   await setFlags({});
   const renders = jest.fn();
-  renderHook(() => {
+  renderOnHome(() => {
     renders();
     return useNudge('HOME_CARD');
   });
@@ -309,7 +312,7 @@ it('starts nothing when the app comes back with the plan off', async () => {
   renders.mockClear();
   await leaveAppFor(61 * MINUTE);
   await pass(5000);
-  act(() => PlusActions.touchHome());
+  act(() => HomeLook.touchHome());
   // Once, for the hour that `usePlus` goes by.
   expect(renders).toHaveBeenCalledTimes(1);
 });
@@ -564,7 +567,7 @@ describe('the card on Home', () => {
         Onyx.merge(ONYXKEYS.PLUS_NUDGES, {withoutPlus: {accountID: ME, at}}),
       );
     /** What's there in the first frame, before any timer has run. */
-    const openApp = () => renderHook(() => useNudge('HOME_CARD'));
+    const openApp = () => renderOnHome(() => useNudge('HOME_CARD'));
     const answer = (plus: UserPrivateData['plus'] | null = null) =>
       change(async () => {
         await Onyx.merge(ONYXKEYS.USER_PRIVATE_DATA, {plus});
@@ -607,6 +610,8 @@ describe('the card on Home', () => {
       await arrange();
       const {result} = openApp();
       expect(result.current).toBeNull();
+      // No answer is faster than the first frame.
+      await pass(0);
       await answer();
       await pass(5000);
       expect(result.current).toBeNull();
@@ -643,7 +648,14 @@ describe('the card on Home', () => {
       ],
       [
         'the live session',
-        () => Onyx.merge(ONYXKEYS.ONGOING_SESSION_DATA, {ongoing: false}),
+        () => {
+          // It's read once the plan is on, so that goes off and on again. The
+          // other call is what tells whoever goes by the flags.
+          FeatureFlags.setDevOverride('KIROKU_PLUS', false);
+          FeatureFlags.setIsInternalBuild(true);
+          FeatureFlags.setDevOverride('KIROKU_PLUS', undefined);
+          FeatureFlags.setIsInternalBuild(false);
+        },
       ],
       [
         'what may be over Home',
@@ -758,10 +770,10 @@ describe('the card on Home', () => {
     it('stays away once they have touched Home', async () => {
       const {result, rerender} = await openOffline();
       // This one was before they left, so it isn't the one that counts.
-      act(() => PlusActions.touchHome());
+      act(() => HomeLook.touchHome());
       await leaveAppFor(61 * MINUTE);
       await pass(100);
-      act(() => PlusActions.touchHome());
+      act(() => HomeLook.touchHome());
       goOnline(rerender);
       await pass(5000);
       expect(result.current).toBeNull();
@@ -914,12 +926,12 @@ describe('the page over Home', () => {
     [
       'they touch Home before it',
       100,
-      () => change(() => PlusActions.touchHome()),
+      () => change(() => HomeLook.touchHome()),
     ],
     [
       'they touch Home while it waits',
       450,
-      () => change(() => PlusActions.touchHome()),
+      () => change(() => HomeLook.touchHome()),
     ],
     [
       'the plus menu was open for a moment',
@@ -948,6 +960,62 @@ describe('the page over Home', () => {
 
     await comeBack();
     expect(result.current).not.toBeNull();
+  });
+
+  const goAwayBy: Array<[string, () => unknown]> = [
+    ['they touch Home', () => HomeLook.touchHome()],
+    ['the plus menu opens', () => openMenu(true)],
+    ['another screen opens', () => HomeLook.leaveHome()],
+  ];
+
+  it.each(goAwayBy)(
+    'is taken back when %s before it is all the way up',
+    async (_name, begin) => {
+      await storeMoment(NOW - DAY);
+      const {result} = await renderNudge('FULL_SCREEN');
+      await comeBack();
+      expect(result.current).not.toBeNull();
+      await change(begin);
+      expect(result.current).toBeNull();
+      expect(PlusActions.getIsFullScreenUp()).toBe(false);
+
+      // Nor does it come after all, and nobody has seen or closed one.
+      await change(() => openMenu(false));
+      await pass(5000);
+      expect(result.current).toBeNull();
+      expect(history?.surfaces?.FULL_SCREEN).toBeUndefined();
+      expect(history?.momentAt).toBe(NOW - DAY);
+
+      await comeBack();
+      expect(result.current).not.toBeNull();
+    },
+  );
+
+  it.each(goAwayBy)('stays when %s once it is up', async (_name, begin) => {
+    await storeMoment(NOW - DAY);
+    const {result} = await renderNudge('FULL_SCREEN');
+    await comeBack();
+    await change(() => result.current?.onShown());
+    await change(begin);
+    expect(result.current).not.toBeNull();
+  });
+
+  // The menu is known a moment later than it opens.
+  it('makes way for a menu that opens in the same moment', async () => {
+    await storeMoment(NOW - DAY);
+    const {result} = await renderNudge('FULL_SCREEN');
+    setFocus(false);
+    await pass(1000);
+    setFocus(true);
+    await pass(399);
+    await change(() => {
+      openMenu(true);
+      jest.advanceTimersByTime(1);
+    });
+    expect(result.current).toBeNull();
+    await pass(5000);
+    expect(result.current).toBeNull();
+    expect(history?.momentAt).toBe(NOW - DAY);
   });
 
   const answeredCard = {
@@ -1043,7 +1111,7 @@ describe('the page over Home', () => {
   it('goes before the card on Home, which then keeps its distance', async () => {
     await storeMoment(NOW - DAY);
     mockFocus.isFocused = false;
-    const {result} = renderHook(() => ({
+    const {result} = renderOnHome(() => ({
       card: useNudge('HOME_CARD'),
       page: useNudge('FULL_SCREEN'),
     }));
@@ -1065,7 +1133,7 @@ describe('the page over Home', () => {
 it('lets the card on Home go first on the third day, and the page waits', async () => {
   await storeMoment(NOW - 2 * DAY);
   mockFocus.isFocused = false;
-  const {result} = renderHook(() => ({
+  const {result} = renderOnHome(() => ({
     card: useNudge('HOME_CARD'),
     page: useNudge('FULL_SCREEN'),
   }));
@@ -1077,6 +1145,57 @@ it('lets the card on Home go first on the third day, and the page waits', async 
   expect(result.current.card).not.toBeNull();
   expect(result.current.page).toBeNull();
 });
+
+// They go by the last look at Home, which is older than the session.
+describe.each(['FEED_CARD', 'HOME_CARD'] as const)(
+  'no %s comes up new while a session is live',
+  surface => {
+    const startSession = () =>
+      change(() =>
+        Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, {
+          ...finished('live', 0),
+          ongoing: true,
+        }),
+      );
+    const goOnline = async (rerender: (props: unknown) => void) => {
+      mockNetwork.isOffline = false;
+      rerender({});
+      await pass(1000);
+    };
+
+    it.each<[string, () => Promise<void>]>([
+      [
+        'that is just being opened',
+        async () => {
+          await change(() => Onyx.merge(ONYXKEYS.APP_LOADING_TEXT, 'Starting'));
+          await startSession();
+        },
+      ],
+      [
+        "whose screen is in front, also when they're back in the app",
+        async () => {
+          await change(() => Onyx.merge(ONYXKEYS.APP_LOADING_TEXT, 'Starting'));
+          await startSession();
+          setFocus(false);
+          await change(() => Onyx.merge(ONYXKEYS.APP_LOADING_TEXT, null));
+          await leaveAppFor(2 * HOUR);
+        },
+      ],
+      ['that began on another phone', startSession],
+    ])('%s', async (_name, start) => {
+      mockNetwork.isOffline = true;
+      const {result, rerender} = await renderNudge(surface);
+      expect(result.current).toBeNull();
+      await start();
+      await goOnline(rerender);
+      expect(result.current).toBeNull();
+      setFocus(false);
+      setFocus(true);
+      await pass(1000);
+      expect(result.current).toBeNull();
+    });
+  },
+);
 
 describe('the card in the feed', () => {
   it('has the ads in the order they are due, and keeps it', async () => {

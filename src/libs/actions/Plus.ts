@@ -24,8 +24,8 @@ import type {PlusLabIdentity, PlusLabStore} from '@src/types/onyx/PlusLab';
 /**
  * Kiroku Plus: what is written on this device (docs/premium.md). The rules are
  * in `@libs/Plus`, buying is in `@userActions/Subscriptions`. This file owns
- * the writes to `PLUS_NUDGES` and `PLUS_LAB`, and what the ads on Home have to
- * know about each other for as long as the app runs.
+ * the writes to `PLUS_NUDGES` and `PLUS_LAB`, and whether the page over Home is
+ * up. What the ads know of Home itself is in `@libs/Plus/homeLook`.
  */
 
 /** What a tester pretends the date is, for the moment below. */
@@ -101,73 +101,6 @@ function rememberAnswer(
 /** They signed out. The history of the ads stays, what's about them goes. */
 function forgetPerson(): void {
   Onyx.merge(ONYXKEYS.PLUS_NUDGES, {momentAt: null, withoutPlus: null});
-}
-
-/**
- * Where Home is in this run of the app. In memory: the page over it opens only
- * for somebody who comes back to Home from another screen, never as the app
- * opens. Coming back to the app isn't that either, as Home was in front all along.
- */
-let isHomeInFront = false;
-let homeVisits = 0;
-let homeEnteredAt = 0;
-
-/** Whether they've touched anything on Home since. Then no page opens over it. */
-let isHomeTouched = false;
-const homeTouchListeners = new Set<() => void>();
-
-/** Home is in front. Saying it again changes nothing. */
-function enterHome(): void {
-  if (isHomeInFront) {
-    return;
-  }
-  isHomeInFront = true;
-  isHomeTouched = false;
-  homeVisits += 1;
-  homeEnteredAt = Date.now();
-}
-
-/**
- * The app came back after a while, with Home in front all along: its touches
- * start over. It isn't a return to Home, so no page opens over it.
- */
-function reopenHome(): void {
-  isHomeTouched = false;
-}
-
-/** Another screen is in front of Home, or beside it. */
-function leaveHome(): void {
-  isHomeInFront = false;
-}
-
-/** A finger went down on Home, wherever on it that was. */
-function touchHome(): void {
-  if (!isHomeInFront || isHomeTouched) {
-    return;
-  }
-  isHomeTouched = true;
-  homeTouchListeners.forEach(listener => listener());
-}
-
-/** Hear of the first touch after each return to Home. */
-function subscribeToHomeTouch(listener: () => void): () => void {
-  homeTouchListeners.add(listener);
-  return () => {
-    homeTouchListeners.delete(listener);
-  };
-}
-
-/**
- * Whether they came back to Home from another screen in the last `withinMs`, and
- * haven't touched anything there yet.
- */
-function isBackOnHome(withinMs: number): boolean {
-  return (
-    isHomeInFront &&
-    !isHomeTouched &&
-    homeVisits > 1 &&
-    Date.now() - homeEnteredAt < withinMs
-  );
 }
 
 /** Whether the page over Home is up. The card on Home waits for it. */
@@ -321,20 +254,14 @@ const PlusLab = {
 export {
   armMoment,
   dropMoment,
-  enterHome,
   forgetPerson,
   getIsFullScreenUp,
-  isBackOnHome,
-  leaveHome,
   PlusLab,
   recordDismissed,
   recordFirstUse,
   recordOpened,
   recordShown,
   rememberAnswer,
-  reopenHome,
   setFullScreenUp,
   subscribeToFullScreen,
-  subscribeToHomeTouch,
-  touchHome,
 };
