@@ -1,13 +1,17 @@
 import React from 'react';
+import type {StyleProp, TextStyle} from 'react-native';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import type {PlusNotice} from './usePlusPurchase';
 
-type PlusNoticeTextProps = {notice: PlusNotice | undefined};
+type PlusNoticeTextProps = {
+  notice: PlusNotice | undefined;
+  style?: StyleProp<TextStyle>;
+};
 
 /** How buying or restoring went. A screen reader says it as it comes up. */
-function PlusNoticeText({notice}: PlusNoticeTextProps) {
+function PlusNoticeText({notice, style}: PlusNoticeTextProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
 
@@ -20,6 +24,7 @@ function PlusNoticeText({notice}: PlusNoticeTextProps) {
       style={[
         styles.plusNotice,
         notice.isError ? styles.textDanger : styles.textPlainColor,
+        style,
       ]}
       testID="plus-notice">
       {translate(notice.text)}

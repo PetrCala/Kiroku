@@ -190,9 +190,12 @@ function PlusMember({purchase}: PlusMemberProps) {
           {standing}
         </Text>
       )}
-      <PlusNoticeText notice={purchase.notice} />
+      <PlusNoticeText
+        notice={purchase.notice}
+        style={styles.plusNoticeInPage}
+      />
       {!!isOnItsWay && (
-        <Text style={styles.plusNotice}>
+        <Text style={[styles.plusNotice, styles.plusNoticeInPage]}>
           {translate('plus.page.stillReaching')}
         </Text>
       )}

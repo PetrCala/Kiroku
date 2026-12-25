@@ -3370,7 +3370,12 @@ const staticStyles = (theme: ThemeColors) =>
       fontSize: variables.fontSizeNormal,
       lineHeight: variables.fontSizeNormalHeight,
       textAlign: 'center',
-      marginBottom: 6,
+      marginBottom: 10,
+    },
+
+    // Between the line under the title and the list, as far from both.
+    plusNoticeInPage: {
+      marginBottom: 20,
     },
 
     // The payment that failed, over the rest of a member's page.
@@ -3397,6 +3402,7 @@ const staticStyles = (theme: ThemeColors) =>
       alignItems: 'baseline',
       justifyContent: 'center',
       columnGap: 6,
+      marginBottom: 10,
     },
 
     plusPrice: {

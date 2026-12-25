@@ -52,7 +52,7 @@ function OfferFooter({purchase}: PlusOfferProps) {
           accessibilityLiveRegion="polite"
           style={[
             styles.textSupporting,
-            styles.textAlignCenter,
+            styles.plusFooterText,
             styles.plusFooterWait,
           ]}>
           {translate('plus.page.loading')}
