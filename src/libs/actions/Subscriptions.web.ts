@@ -4,6 +4,14 @@ import type {
   PurchasesPackage,
   PurchasesStoreProduct,
 } from 'react-native-purchases';
+import asyncOpenURL from '@libs/asyncOpenURL';
+import {getManageURL} from '@libs/Plus/store';
+import type {
+  PlusOffering,
+  PlusPurchaseResult,
+  PlusRestoreResult,
+} from '@libs/Plus/store';
+import * as PlusFakeStore from './PlusFakeStore';
 
 /**
  * Web sibling of the Subscriptions action module. RevenueCat
@@ -13,6 +21,8 @@ import type {
  *  - fetchCurrentOffering resolves to null, so the paywall renders its
  *    "unavailable" state and never shows a (non-functional) purchase button.
  *  - purchase/restore resolve to an error outcome.
+ *  - Plus can't be bought or restored here, but the pretend store of the Plus
+ *    lab works, and whoever bought it in an app can get to where it's ended.
  *
  * The `import type` above is erased at build time, so this file pulls no
  * react-native-purchases runtime code into the web bundle.
@@ -82,14 +92,44 @@ function purchaseTip(
   return Promise.resolve({status: 'error', message: WEB_UNAVAILABLE_MESSAGE});
 }
 
+function fetchPlusOffering(): Promise<PlusOffering | null> {
+  return PlusFakeStore.isOn()
+    ? PlusFakeStore.fetchOffering()
+    : Promise.resolve(null);
+}
+
+function purchasePlus(): Promise<PlusPurchaseResult> {
+  return PlusFakeStore.isOn()
+    ? PlusFakeStore.purchase()
+    : Promise.resolve('unavailable');
+}
+
+function restorePlus(): Promise<PlusRestoreResult> {
+  return PlusFakeStore.isOn()
+    ? PlusFakeStore.restore()
+    : Promise.resolve('unavailable');
+}
+
+function openManagePlus(store: string | undefined): Promise<boolean> {
+  const url = getManageURL(store);
+  if (url) {
+    asyncOpenURL(Promise.resolve(), url);
+  }
+  return Promise.resolve(!!url);
+}
+
 export {
   fetchCurrentOffering,
+  fetchPlusOffering,
   fetchTipProducts,
   forget,
   identify,
   initialize,
+  openManagePlus,
+  purchasePlus,
   purchaseSupporterPackage,
   purchaseTip,
+  restorePlus,
   restoreSupporterPurchases,
   syncSupporterStatusFromCustomerInfo,
   SUPPORTER_ENTITLEMENT_ID,
