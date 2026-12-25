@@ -15,6 +15,7 @@ struct KirokuApp: App {
         // last phone-delivered credential/session is restored) before any view
         // model action needs it.
         _ = SessionConnectivity.shared
+        GlancePublisher.start()
 
         // No-op unless launched with -KirokuScreenshotMode, which only the
         // App Store capture job passes.

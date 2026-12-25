@@ -16,6 +16,8 @@
 	<string>1.0.5</string>
 	<key>CFBundleVersion</key>
 	<string>1.0.5.87</string>
+	<key>KirokuGlanceKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER).glance</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>MinimumOSVersion</key>

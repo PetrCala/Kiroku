@@ -1,0 +1,150 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Add %@" : {
+      "comment" : "What VoiceOver says for the button, and the control's hint. The argument is a drink: Beer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add %@"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat %@"
+          }
+        }
+      }
+    },
+    "Add a drink" : {
+      "comment" : "The button when the app hasn't said which drink it has ready. Opens the app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a drink"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat drink"
+          }
+        }
+      }
+    },
+    "Beer" : {
+      "comment" : "The drink on the button in the widget gallery's example.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beer"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pivo"
+          }
+        }
+      }
+    },
+    "Log a drink" : {
+      "comment" : "The control's name in the gallery.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log a drink"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat drink"
+          }
+        }
+      }
+    },
+    "Log a drink and see your units." : {
+      "comment" : "The widget's description in the gallery.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log a drink and see your units."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidejte drink a mějte přehled o jednotkách."
+          }
+        }
+      }
+    },
+    "Logs the drink Kiroku has ready for you." : {
+      "comment" : "The control's description in the gallery.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logs the drink Kiroku has ready for you."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidá drink, který má Kiroku připravený."
+          }
+        }
+      }
+    },
+    "Open" : {
+      "comment" : "The button that only opens the app: signed out, or switched off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevřít"
+          }
+        }
+      }
+    },
+    "units" : {
+      "comment" : "The word next to the units figure in the widget gallery's example.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "units"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jednotky"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
