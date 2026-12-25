@@ -6,8 +6,10 @@
  * button leads to the plan, a screen reader hears whose ad it is, and no number
  * on them looks like somebody's units.
  */
-import {fireEvent, render, screen} from '@testing-library/react-native';
+import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
+import type {StyleProp, ViewStyle} from 'react-native';
+import {StyleSheet} from 'react-native';
 import type {LocaleContextProps} from '@components/LocaleContextProvider';
 import PlusFeedCard from '@components/PlusAds/PlusFeedCard';
 import PlusFullScreenAd from '@components/PlusAds/PlusFullScreenAd';
@@ -15,11 +17,13 @@ import PlusHomeCard from '@components/PlusAds/PlusHomeCard';
 import getPlusLimitTexts from '@components/PlusLimitSheet/getPlusLimitTexts';
 import type {PlusSheetFeature} from '@components/PlusLimitSheet/getPlusLimitTexts';
 import type {Nudge} from '@hooks/useNudge';
+import getPlatform from '@libs/getPlatform';
 import Navigation from '@libs/Navigation/Navigation';
 import {PLUS_ADS} from '@libs/Plus/plan';
 import type {PlusAdId} from '@libs/Plus/plan';
 import type {ThemeStyles} from '@styles/index';
 import type {ThemeColors} from '@styles/theme/types';
+import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 import type {GroupScreenMocks} from '../utils/groupScreenMocks';
 import {buildPlus} from '../utils/plusFixtures';
@@ -36,6 +40,11 @@ jest.mock('react-native-worklets', () =>
     'react-native-worklets/lib/module/mock',
   ),
 );
+// Asked for while the app's modules load, so it needs an answer from the start.
+jest.mock('@libs/getPlatform', () => ({
+  __esModule: true,
+  default: jest.fn(() => 'ios'),
+}));
 jest.mock('@hooks/useNudge', () => ({
   __esModule: true,
   default: (surface: string) => {
@@ -184,7 +193,7 @@ describe('the page over Home', () => {
     expect(onShown).not.toHaveBeenCalled();
   });
 
-  it('can be closed from its first moment, in every way', () => {
+  it('can be closed in every way, by the X from its first moment', () => {
     setAd('ad_free');
     render(<PlusFullScreenAd />);
     expect(onShown).toHaveBeenCalled();
@@ -204,6 +213,54 @@ describe('the page over Home', () => {
     expect(mockedNavigate).toHaveBeenCalledWith(
       ROUTES.SETTINGS_PLUS.getRoute('full_screen'),
     );
+  });
+
+  describe('and its two buttons', () => {
+    const areOn = () =>
+      StyleSheet.flatten(
+        screen.getByTestId('plus-full-screen-buttons').props
+          .style as StyleProp<ViewStyle>,
+      ).pointerEvents !== 'none';
+    const wait = (time: number) => act(() => jest.advanceTimersByTime(time));
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      setAd('ad_free');
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+      jest.mocked(getPlatform).mockReturnValue(CONST.PLATFORM.IOS);
+    });
+
+    // Android says so when the slide begins, which takes another 200 ms.
+    it.each([
+      [CONST.PLATFORM.IOS, 400],
+      [CONST.PLATFORM.WEB, 400],
+      [CONST.PLATFORM.ANDROID, 600],
+    ])('take no tap at first on %s, for %i ms', (platform, restMs) => {
+      jest.mocked(getPlatform).mockReturnValue(platform);
+      render(<PlusFullScreenAd />);
+      wait(5000);
+      expect(areOn()).toBe(false);
+
+      fireEvent(screen.getByTestId('plus-full-screen'), 'show');
+      wait(restMs - 1);
+      expect(areOn()).toBe(false);
+      wait(1);
+      expect(areOn()).toBe(true);
+    });
+
+    it('rest again the next time it comes up', () => {
+      const {rerender} = render(<PlusFullScreenAd />);
+      fireEvent(screen.getByTestId('plus-full-screen'), 'show');
+      wait(400);
+      mockNudge = null;
+      rerender(<PlusFullScreenAd />);
+      setAd('palette');
+      rerender(<PlusFullScreenAd />);
+      wait(5000);
+      expect(areOn()).toBe(false);
+    });
   });
 
   it('is down, and counts for nothing, while another screen is in front', () => {

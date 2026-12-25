@@ -12,14 +12,24 @@ import ROUTES from '@src/ROUTES';
 import PlusFullScreenPage from './PlusFullScreenPage';
 
 /**
+ * From the moment the page is all the way up, how long its buttons take no tap.
+ * They come up where the plus button was, and somebody may be reaching for that.
+ */
+const BUTTONS_REST_MS = 400;
+
+/** Android says that the page is up when its slide begins. This is the slide. */
+const ANDROID_SLIDE_MS = 200;
+
+/**
  * Our own ad as a page over Home (docs/premium.md, 4), the loudest of the
  * three. It comes up on a return to Home, some hours after a finished session,
  * if `useNudge` says so, and never while Home isn't the screen in front:
  * whatever opens over Home, the session somebody is logging for one, takes it
  * down.
  *
- * It can be closed from its first moment: by the X, by "Not now", by a drag
- * down and by Android's back button.
+ * It can be closed from its first moment: by the X, by a drag down and by
+ * Android's back button. "Not now" and the other button wait for a moment, so
+ * that a tap meant for Home doesn't land on them.
  */
 function PlusFullScreenAd() {
   const isFocused = useIsFocused();
@@ -35,13 +45,29 @@ function PlusFullScreenAd() {
   // own, and on iOS the modal would hold every touch until that had ended.
   // Android would build a new dialog for the change, so it keeps its slide.
   const [isDraggedAway, setIsDraggedAway] = useState(false);
+  const [isFullyUp, setIsFullyUp] = useState(false);
+  const [areButtonsOn, setAreButtonsOn] = useState(false);
   const [wasVisible, setWasVisible] = useState(isVisible);
   if (isVisible !== wasVisible) {
     setWasVisible(isVisible);
     if (isVisible) {
       setIsDraggedAway(false);
+      setIsFullyUp(false);
+      setAreButtonsOn(false);
     }
   }
+  useEffect(() => {
+    if (!isVisible || !isFullyUp) {
+      return;
+    }
+    const slideMs =
+      getPlatform() === CONST.PLATFORM.ANDROID ? ANDROID_SLIDE_MS : 0;
+    const timer = setTimeout(
+      () => setAreButtonsOn(true),
+      slideMs + BUTTONS_REST_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [isVisible, isFullyUp]);
 
   const onShown = nudge?.onShown;
   useEffect(() => {
@@ -77,10 +103,12 @@ function PlusFullScreenAd() {
       statusBarTranslucent
       navigationBarTranslucent
       supportedOrientations={['portrait', 'portrait-upside-down']}
+      onShow={() => setIsFullyUp(true)}
       onRequestClose={close}
       testID="plus-full-screen">
       <PlusFullScreenPage
         id={id}
+        areButtonsOn={areButtonsOn}
         onOpen={open}
         onClose={close}
         onDragCloseStart={startDragClose}

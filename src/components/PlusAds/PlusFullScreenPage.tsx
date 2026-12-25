@@ -66,6 +66,9 @@ const SETTLE_MS = 220;
 type PlusFullScreenPageProps = {
   id: PlusAdId;
 
+  /** Whether the two buttons at the bottom take a tap. The X always does */
+  areButtonsOn: boolean;
+
   /** They want to see the plan */
   onOpen: () => void;
 
@@ -84,6 +87,7 @@ type PlusFullScreenPageProps = {
  */
 function PlusFullScreenPage({
   id,
+  areButtonsOn,
   onOpen,
   onClose,
   onDragCloseStart,
@@ -262,10 +266,12 @@ function PlusFullScreenPage({
           <View
             style={[
               styles.plusPageButtons,
+              !areButtonsOn && styles.pointerEventsNone,
               StyleUtils.getPaddingBottom(
                 Math.max(MIN_BOTTOM_SPACE, insets.bottom + HOME_BAR_GAP),
               ),
-            ]}>
+            ]}
+            testID="plus-full-screen-buttons">
             <Button
               large
               text={translate('plus.ads.seePlus')}
