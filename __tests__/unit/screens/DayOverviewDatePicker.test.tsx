@@ -81,6 +81,14 @@ jest.mock('@components/SessionsCalendar', () => ({
   __esModule: true,
   default: () => null,
 }));
+jest.mock('@components/OwnSessionList', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@components/OwnSessionList/OwnSessionListSkeleton', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@components/Icon', () => ({__esModule: true, default: () => null}));
 jest.mock('@components/Pressable', () => ({
   __esModule: true,

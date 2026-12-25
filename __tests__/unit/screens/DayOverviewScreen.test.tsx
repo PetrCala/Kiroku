@@ -35,10 +35,6 @@ jest.mock('react-native-onyx', () => ({
   default: {connect: jest.fn()},
   useOnyx: () => [undefined],
 }));
-jest.mock('@hooks/useCurrentUserData', () => ({
-  __esModule: true,
-  default: () => ({}),
-}));
 jest.mock('@hooks/useCurrentUserPreferences', () => ({
   __esModule: true,
   default: () => ({}),
