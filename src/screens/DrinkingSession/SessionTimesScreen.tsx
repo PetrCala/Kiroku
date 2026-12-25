@@ -50,9 +50,8 @@ function SessionTimesScreen({route}: SessionTimesScreenProps) {
   const [endTime, setEndTime] = useState(session?.end_time ?? startTime);
   // A session entered for a day comes in without hours. Its end goes along with
   // the start until the user gives it one.
-  const [hasOwnEnd, setHasOwnEnd] = useState(
-    session?.type === CONST.SESSION.TYPES.LIVE || endTime !== startTime,
-  );
+  const isLive = session?.type === CONST.SESSION.TYPES.LIVE;
+  const [hasOwnEnd, setHasOwnEnd] = useState(isLive || endTime !== startTime);
 
   const isInvalid = !isOngoing && endTime < startTime;
 
@@ -76,8 +75,8 @@ function SessionTimesScreen({route}: SessionTimesScreenProps) {
     );
   };
 
-  const changeEndTime = (newEndTime: number) => {
-    setHasOwnEnd(true);
+  const changeEndTime = (newEndTime: number, isTakenBack?: boolean) => {
+    setHasOwnEnd(!isTakenBack || isLive || newEndTime !== startTime);
     setEndTime(newEndTime);
   };
 

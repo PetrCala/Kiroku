@@ -245,6 +245,26 @@ describe('SessionTimesScreen', () => {
     );
   });
 
+  it.each([
+    ['at once', ['']],
+    ['after a key', ['3', '']],
+  ])("doesn't take an end field emptied %s for an end", async (_name, keys) => {
+    show(SessionTimesScreen, {
+      type: CONST.SESSION.TYPES.EDIT,
+      start_time: at('2026-12-13 00:00'),
+      end_time: at('2026-12-13 00:00'),
+    });
+    type('end-time-hours', ...keys);
+    fireEvent(field('end-time-hours'), 'blur');
+    type('start-time-hours', '2', '20');
+    await save();
+    expect(DS.setSessionTimes).toHaveBeenLastCalledWith(
+      's1',
+      at('2026-12-13 20:00'),
+      at('2026-12-13 20:00'),
+    );
+  });
+
   it('takes an emptied field for no answer, not for midnight', async () => {
     show(SessionTimesScreen, {
       start_time: at('2026-12-13 20:15'),

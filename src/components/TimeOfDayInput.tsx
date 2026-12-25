@@ -24,8 +24,12 @@ type TimeOfDayInputProps = {
    */
   placeTime: (time: TimeOfDay) => number;
 
-  /** Called with the new timestamp whenever the hour or minute changes */
-  onChange: (value: number) => void;
+  /**
+   * Called with the new timestamp whenever the hour or minute changes. When a
+   * field is emptied, `isTakenBack` is true and the value is the one from before
+   * the typing.
+   */
+  onChange: (value: number, isTakenBack?: boolean) => void;
 
   /** Label above the pair of fields. Leave it out where the caller labels
    *  the fields itself. */
@@ -73,7 +77,7 @@ function TimeOfDayInput({
     // that were left on the way to empty.
     if (!/\d/.test(text)) {
       setTyped({field, text: '', valueBefore});
-      onChange(valueBefore);
+      onChange(valueBefore, true);
       return;
     }
     const number = clampTimeField(text, MAX[field]);
