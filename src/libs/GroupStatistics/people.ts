@@ -65,7 +65,9 @@ function getCompleteFrom(
  * Everybody to compare: the user first and the others by name, never by what
  * they had (docs/group-statistics.md, 3). The server already chose who's in it.
  * Somebody who left or was unfriended since is taken out here, as in the month
- * comparison (`getGroupMonthRows`).
+ * comparison (`getGroupMonthRows`), and so is a friend the user hides their data
+ * from: the two don't see each other here (6), and the server only says so with
+ * the next read.
  *
  * `undefined` as long as there's no answer, which says nothing about who's in it.
  */
@@ -74,12 +76,16 @@ function getComparedPeople({
   group,
   userID,
   friends,
+  hiddenFrom,
   locale,
 }: {
   statistics: GroupStatistics | null | undefined;
   group: Group | null | undefined;
   userID: UserID | undefined;
   friends: UserList | undefined;
+
+  /** Friends who don't see the user's data (`DATA_VISIBILITY`) */
+  hiddenFrom?: UserList;
   locale?: Locale;
 }): ComparedPerson[] | undefined {
   if (!statistics) {
@@ -90,7 +96,8 @@ function getComparedPeople({
     .filter(
       ([personID]) =>
         !!group?.members?.[personID] &&
-        (personID === userID || !!friends?.[personID]),
+        (personID === userID ||
+          (!!friends?.[personID] && !hiddenFrom?.[personID])),
     )
     .map(([personID, person]) => {
       const level = getLevel(person, group);

@@ -28,6 +28,7 @@ import type {
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import useCurrentUserData from './useCurrentUserData';
+import useCurrentUserDataVisibility from './useCurrentUserDataVisibility';
 import useCurrentUserPreferences from './useCurrentUserPreferences';
 import useGroupStatistics from './useGroupStatistics';
 import type {GroupStatisticsState} from './useGroupStatistics';
@@ -75,6 +76,7 @@ function useGroupComparison(
 ): GroupComparison {
   const {preferredLocale} = useLocalize();
   const {friends} = useCurrentUserData();
+  const hiddenFrom = useCurrentUserDataVisibility()?.hidden_from;
   const preferences = useCurrentUserPreferences();
   const weekStart = resolveWeekStart(preferences?.first_day_of_week);
   const [view, viewMeta] = useOnyx(ONYXKEYS.GROUP_STATISTICS_VIEW);
@@ -108,6 +110,7 @@ function useGroupComparison(
     group,
     userID,
     friends,
+    hiddenFrom,
     locale: preferredLocale,
   });
   const options = getPeriodOptions({today, weekStart, people});

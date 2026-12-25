@@ -69,6 +69,16 @@ describe('who is compared', () => {
     ]);
   });
 
+  it('leaves out a friend the user hides from, and never the user', () => {
+    const hiddenFrom = {[KUBA]: true, [ME]: true} as const;
+    expect(
+      peopleOf(everybody, {hiddenFrom})?.map(({userID}) => userID),
+    ).toEqual([ME, TERKA]);
+    expect(
+      peopleOf(everybody, {hiddenFrom: {}})?.map(({userID}) => userID),
+    ).toEqual([ME, KUBA, TERKA]);
+  });
+
   it('leaves out who is a friend and has left the group', () => {
     const {[KUBA]: _left, ...members} = group.members;
     expect(FRIENDS).toHaveProperty(KUBA);
