@@ -1,7 +1,7 @@
 import Foundation
 
 /// The pure (Foundation-only) sequencer behind the watch's debounced live-session
-/// update posts (Apple Watch MVP, Phase 5; docs/apple-watch-mvp.md).
+/// update posts. Only the watch's old screens use it.
 ///
 /// Rapid `+`/`−` taps must not each fire their own `/v1/sessions/update` PUT.
 /// That would spam the API and, worse, let two whole-session writes race and

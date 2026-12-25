@@ -10,14 +10,14 @@ A live night out, with the phone in a pocket. The watch does three things: it lo
 
 The rule behind every choice below: logging a drink is never made slower or less obvious for anything else on the screen.
 
-| Task                                                  | Steps with the app in front       | Count |
-| ----------------------------------------------------- | --------------------------------- | ----- |
-| The drink you had last                                | tap it, or double tap the fingers | 1     |
-| The first drink of the night, no session running      | the same                          | 1     |
-| Another drink                                         | turn the crown, tap               | 2     |
-| Take back the last drink, also an hour later          | Undo                              | 1     |
-| Put a drink back that was removed by mistake          | Undo, within 5 seconds            | 1     |
-| End the session                                       | swipe, End session, End session   | 3     |
+| Task                                             | Steps with the app in front       | Count |
+| ------------------------------------------------ | --------------------------------- | ----- |
+| The drink you had last                           | tap it, or double tap the fingers | 1     |
+| The first drink of the night, no session running | the same                          | 1     |
+| Another drink                                    | turn the crown, tap               | 2     |
+| Take back the last drink, also an hour later     | Undo                              | 1     |
+| Put a drink back that was removed by mistake     | Undo, within 5 seconds            | 1     |
+| End the session                                  | swipe, End session, End session   | 3     |
 
 A change to the app should keep these counts.
 
@@ -34,12 +34,12 @@ The phone's drink wheel, with its middle row grown into the Add button.
 
 Four controls were compared in clickable prototypes at real watch sizes:
 
-| Control                                 | Same again | Another drink | Target at 40 mm | Why not                                                                                              |
-| --------------------------------------- | ---------- | ------------- | --------------- | ---------------------------------------------------------------------------------------------------- |
-| **The drink is the button** (built)     | 1          | 2             | 152 by 58 pt    |                                                                                                      |
-| Wheel with a separate Add, as the phone | 1          | 2             | 146 by 33 pt    | The two share a very small screen, so the serving and the last drink don't fit                       |
+| Control                                 | Same again | Another drink | Target at 40 mm | Why not                                                                                                   |
+| --------------------------------------- | ---------- | ------------- | --------------- | --------------------------------------------------------------------------------------------------------- |
+| **The drink is the button** (built)     | 1          | 2             | 152 by 58 pt    |                                                                                                           |
+| Wheel with a separate Add, as the phone | 1          | 2             | 146 by 33 pt    | The two share a very small screen, so the serving and the last drink don't fit                            |
 | A list where a tap logs                 | 1          | 1 or 2        | 152 by 38 pt    | The finger that scrolls is the finger that logs, and Apple advises against double tap on a scrolling view |
-| Four drinks at once                     | 1          | 1 or 2        | 73 by 63 pt     | Neighbouring targets, three types on a second page, no serving                                       |
+| Four drinks at once                     | 1          | 1 or 2        | 73 by 63 pt     | Neighbouring targets, three types on a second page, no serving                                            |
 
 Target size matters more here than elsewhere. In [a study of smartwatch use](https://www.uni-ulm.de/fileadmin/website_uni_ulm/iui.inst.100/institut/mitarbeiterbereiche/dobbelstein/The_Effects_of_Encumbrance_Mobility_and_Hand_On_Smartwatch_Interaction.pdf), walking raised missed taps from 2.9% to 9.7%. In [another](https://pmc.ncbi.nlm.nih.gov/articles/PMC3701672/), people at about 0.08% blood alcohol failed to stop a movement in 38% of trials against 18% sober. So: one big target, and Undo in place of "are you sure".
 
@@ -65,22 +65,22 @@ A session holds at most 99 units. At the limit the watch says so; nothing is log
 
 Two pages, the same two as on the phone: **Add**, and **Details** one swipe to the left.
 
-| State                      | What it shows                                                                                                                                                          |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No session                 | "Start with a drink", the wheel, "Start without one". The first drink starts the session                                                                                |
-| Live, Add                  | Units, the four-step scale, the wheel, the last drink with Undo                                                                                                          |
-| Live, Details              | Name, start and running time, "End session", every drink, newest first                                                                                                   |
-| Live with nothing in it    | As live. Details offers "Discard session" in place of End, as an empty session can't be ended                                                                            |
-| Ending                     | One question: "End this session?"                                                                                                                                        |
-| Ended                      | Name, units, the drink by drink bar, number of drinks, length, "Done"                                                                                                    |
-| Ended or discarded elsewhere | The same summary, headed "Ended on your phone". The watch never logs into a finished night                                                                              |
-| Started on the phone       | The live screen, as if it had been started here                                                                                                                          |
-| Shared                     | The live screen with a "Shared" mark. The user's own units and drinks only. Ending and leaving are on the phone, and Details says so                                     |
-| Drinks waiting to be sent  | "2 to send" beside the units. Nothing is blocked                                                                                                                          |
-| A drink the server refused | A notice, once                                                                                                                                                            |
-| Not signed in              | "Open Kiroku on your iPhone". Only the phone can fix it                                                                                                                   |
-| The first moment           | The wheel's outline, without words. Usually not seen, as the watch keeps what it last knew                                                                                |
-| Wrist down (Always On)     | Units, scale, last drink. The button keeps its outline only                                                                                                               |
+| State                        | What it shows                                                                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| No session                   | "Start with a drink", the wheel, "Start without one". The first drink starts the session                                             |
+| Live, Add                    | Units, the four-step scale, the wheel, the last drink with Undo                                                                      |
+| Live, Details                | Name, start and running time, "End session", every drink, newest first                                                               |
+| Live with nothing in it      | As live. Details offers "Discard session" in place of End, as an empty session can't be ended                                        |
+| Ending                       | One question: "End this session?"                                                                                                    |
+| Ended                        | Name, units, the drink by drink bar, number of drinks, length, "Done"                                                                |
+| Ended or discarded elsewhere | The same summary, headed "Ended on your phone". The watch never logs into a finished night                                           |
+| Started on the phone         | The live screen, as if it had been started here                                                                                      |
+| Shared                       | The live screen with a "Shared" mark. The user's own units and drinks only. Ending and leaving are on the phone, and Details says so |
+| Drinks waiting to be sent    | "2 to send" beside the units. Nothing is blocked                                                                                     |
+| A drink the server refused   | A notice, once                                                                                                                       |
+| Not signed in                | "Open Kiroku on your iPhone". Only the phone can fix it                                                                              |
+| The first moment             | The wheel's outline, without words. Usually not seen, as the watch keeps what it last knew                                           |
+| Wrist down (Always On)       | Units, scale, last drink. The button keeps its outline only                                                                          |
 
 "Start" has no waiting state. The session is live on the watch from the tap, and its writes follow.
 
@@ -100,15 +100,15 @@ Two pages, the same two as on the phone: **Add**, and **Details** one swipe to t
 
 ### Haptics
 
-| Moment                      | Haptic       |
-| --------------------------- | ------------ |
+| Moment                      | Haptic                 |
+| --------------------------- | ---------------------- |
 | Each drink the wheel passes | the crown's own detent |
-| A drink is logged           | `success`    |
-| A session starts            | `start`      |
-| A drink is taken back       | `directionDown` |
-| A drink is put back         | `directionUp` |
-| The session ends            | `stop`       |
-| Refused (the 99 limit)      | `failure`    |
+| A drink is logged           | `success`              |
+| A session starts            | `start`                |
+| A drink is taken back       | `directionDown`        |
+| A drink is put back         | `directionUp`          |
+| The session ends            | `stop`                 |
+| Refused (the 99 limit)      | `failure`              |
 
 ## 5. Language
 
@@ -120,34 +120,34 @@ A session without a name shows the phone's default name ("Friday evening", "Pát
 
 `src/libs/WatchBridge` puts the application context together and `ios/kiroku/WatchBridge.swift` sends it. The version stays 1 and keys are only added. A reader treats a missing key as "use the default", because a context from an older phone build can reach a newer watch.
 
-| Key              | Value                                                                       |
-| ---------------- | --------------------------------------------------------------------------- |
-| `watchRebuild`   | Whether to show the rebuilt screens (§8)                                    |
-| `profile`        | JSON: what the screens need to know about the user, below                   |
+| Key              | Value                                                                                                                                                                                         |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `watchRebuild`   | Whether to show the rebuilt screens (§8)                                                                                                                                                      |
+| `profile`        | JSON: what the screens need to know about the user, below. Sent only while `watchRebuild` is true                                                                                             |
 | `ongoingSession` | JSON of the live session. New in it: `shared`, true in a shared session. With the rebuilt screens on it holds the user's own entries only, which are all they show and keep the message small |
 
 `profile`:
 
-| Field           | Value                                                                                                                                              |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `units`         | Units per drink type (`drinks_to_units`)                                                                                                           |
-| `orders`        | The wheel's order for each part of the day: `day`, `evening`, `night`, `late`. The watch picks by the hour the session started, as the phone does   |
-| `servings`      | The serving each type was last had in, in another session: `{volume_ml, abv}`. Types never had are left out                                        |
-| `palette`       | The five colours of the session palette, as hex                                                                                                    |
-| `unitsToColors` | The two thresholds, `yellow` and `orange`                                                                                                          |
-| `locale`        | `en` or `cs_cz`                                                                                                                                    |
-| `visibility`    | The default visibility for a new session. Left out when the user never chose one                                                                   |
+| Field           | Value                                                                                                                                             |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `units`         | Units per drink type (`drinks_to_units`)                                                                                                          |
+| `orders`        | The wheel's order for each part of the day: `day`, `evening`, `night`, `late`. The watch picks by the hour the session started, as the phone does |
+| `servings`      | The serving each type was last had in, in another session: `{volume_ml, abv}`. Types never had are left out                                       |
+| `palette`       | The five colours of the session palette, as hex                                                                                                   |
+| `unitsToColors` | The two thresholds, `yellow` and `orange`                                                                                                         |
+| `locale`        | `en` or `cs_cz`                                                                                                                                   |
+| `visibility`    | The default visibility for a new session. Left out when the user never chose one                                                                  |
 
 The watch keeps the last profile, so it is right from the first moment of a cold start. Signing out on the phone removes it.
 
-The phone sends nothing before it has read its stored session once. Otherwise a cold start of the phone would look like "the session has ended".
+After a start, the phone sends nothing until it has read everything above from its storage and knows whether somebody is signed in. Otherwise its cold start would look like "the session has ended" or "signed out".
 
 ## 7. One session on two devices
 
 - Every change is an op that names only what it changes, so two devices logging at the same moment can't lose each other's drinks.
 - When the phone's copy of the live session arrives, the watch keeps what it knows better: drinks it logged stay, drinks it removed stay removed. For everything else the phone's copy wins (`LiveSessionController.absorb`).
 - A session the phone had and no longer has was ended or discarded there.
-- A session the phone never showed is over 24 hours after its last drink, when the server closes it too.
+- A session is over 24 hours after its last drink, when the server closes it too, whatever an old copy from the phone says.
 - With two sessions at once, the one started on the watch stands until the server has taken its `start`, which closes the other. After that, only a session started later replaces it.
 - The live session is kept on the watch, so a restarted app opens on it. What was ended, discarded or removed on the watch stays so, whatever an old copy from the phone says.
 
@@ -160,10 +160,10 @@ The phone sends nothing before it has read its stored session once. Otherwise a 
 
 ## 9. Links
 
-| Link                     | What it does                                                                                    |
-| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| Link                     | What it does                                                                                        |
+| ------------------------ | --------------------------------------------------------------------------------------------------- |
 | `kiroku-watch://add`     | Opens Add. With no session it opens the same control, whose first drink starts one. It logs nothing |
-| `kiroku-watch://session` | Opens the live session. With none, the same as `add`                                            |
+| `kiroku-watch://session` | Opens the live session. With none, the same as `add`                                                |
 
 ## 10. Checking it
 

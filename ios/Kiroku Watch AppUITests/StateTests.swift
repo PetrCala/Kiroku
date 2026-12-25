@@ -1,0 +1,231 @@
+import XCTest
+
+/// A picture of every state in docs/apple-watch.md §4.
+@MainActor
+final class StateTests: WatchUITestCase {
+    func testFirstDrink() {
+        launch("first-drink")
+        expect("first-drink")
+        expect("wheel")
+        expect("start-empty")
+        shoot("01-first-drink")
+        shoot("metrics \(expect("metrics").label)")
+    }
+
+    func testLive() {
+        launch("live")
+        expect("units")
+        expect("wheel")
+        expect("last-drink")
+        expect("undo")
+        shoot("02-live")
+    }
+
+    func testDetails() {
+        launch("live")
+        openDetails()
+        expect("end-session")
+        shoot("03-details")
+        app.swipeUp()
+        shoot("03-details-scrolled")
+    }
+
+    func testDrink() {
+        launch("live")
+        openDetails()
+        tap("drink-row-1")
+        expect("remove-drink")
+        expect("keep-drink")
+        shoot("04-drink")
+        tap("keep-drink")
+        expect("session")
+    }
+
+    func testLiveWithNothingInIt() {
+        launch("live-empty")
+        expect("units")
+        expect("wheel")
+        shoot("05-live-empty")
+        openDetails()
+        expect("discard-session")
+        shoot("05-live-empty-details")
+    }
+
+    func testRemoved() {
+        launch("live")
+        tap("undo")
+        expect("put-back")
+        shoot("06-removed")
+    }
+
+    func testEnding() {
+        launch("live")
+        openDetails()
+        tap("end-session")
+        expect("confirm-end")
+        expect("keep-going")
+        shoot("07-ending")
+    }
+
+    func testEnded() {
+        launch("live")
+        openDetails()
+        tap("end-session")
+        tap("confirm-end")
+        expect("summary")
+        expect("done")
+        shoot("08-ended")
+    }
+
+    func testEndedOnThePhone() {
+        launch("ended-on-phone")
+        expect("summary")
+        shoot("09-ended-on-phone")
+    }
+
+    func testShared() {
+        launch("shared")
+        expect("units")
+        shoot("10-shared")
+        openDetails()
+        expect("shared-note")
+        XCTAssertFalse(element("end-session").exists)
+        shoot("10-shared-details")
+    }
+
+    func testWaitingToBeSent() {
+        launch("waiting")
+        expect("units")
+        expect("wheel")
+        shoot("11-waiting")
+    }
+
+    func testRefused() {
+        launch("refused")
+        expect("refused")
+        shoot("12-refused")
+        tap("notice-ok")
+        expect("wheel")
+    }
+
+    func testFull() {
+        launch("full")
+        let before = units
+        tap("wheel")
+        expect("full")
+        shoot("13-full")
+        tap("notice-ok")
+        XCTAssertEqual(units, before)
+    }
+
+    func testSignedOut() {
+        launch("signed-out")
+        expect("signed-out")
+        XCTAssertFalse(element("wheel").exists)
+        shoot("14-signed-out")
+    }
+
+    func testLoading() {
+        launch("loading")
+        expect("loading")
+        shoot("15-loading")
+    }
+
+    func testAlwaysOn() {
+        launch("live", .alwaysOn)
+        expect("units")
+        expect("last-drink")
+        XCTAssertFalse(element("undo").exists)
+        shoot("16-always-on")
+    }
+}
+
+/// The same screens where they are hardest to fit.
+@MainActor
+final class VariantTests: WatchUITestCase {
+    func testCzechLogging() {
+        launch("first-drink", .czech)
+        expect("first-drink")
+        shoot("20-czech-first-drink")
+        launch("waiting", .czech)
+        expect("units")
+        shoot("21-czech-waiting")
+        tap("undo")
+        expect("put-back")
+        shoot("22-czech-removed")
+    }
+
+    func testCzechEnding() {
+        launch("live", .czech)
+        openDetails()
+        shoot("23-czech-details")
+        tap("end-session")
+        expect("confirm-end")
+        shoot("24-czech-ending")
+        tap("confirm-end")
+        expect("summary")
+        shoot("25-czech-ended")
+    }
+
+    func testCzechMessages() {
+        launch("signed-out", .czech)
+        expect("signed-out")
+        shoot("26-czech-signed-out")
+        launch("refused", .czech)
+        expect("refused")
+        shoot("27-czech-refused")
+    }
+
+    func testLargestTextLogging() {
+        launch("first-drink", .largestText)
+        expect("first-drink")
+        shoot("30-largest-first-drink")
+        launch("waiting", .largestText)
+        expect("units")
+        shoot("31-largest-waiting")
+        tap("undo")
+        expect("put-back")
+        shoot("32-largest-removed")
+    }
+
+    func testLargestTextEnding() {
+        launch("live", .largestText)
+        openDetails()
+        shoot("33-largest-details")
+        tap("end-session")
+        expect("confirm-end")
+        shoot("34-largest-ending")
+        tap("confirm-end")
+        expect("summary")
+        shoot("35-largest-ended")
+    }
+
+    func testLargestTextMessages() {
+        launch("signed-out", .largestText)
+        expect("signed-out")
+        shoot("36-largest-signed-out")
+        launch("full", .largestText)
+        tap("wheel")
+        expect("full")
+        shoot("37-largest-full")
+    }
+
+    func testLargestTextInCzech() {
+        launch("live", .largestText, .czech)
+        expect("units")
+        shoot("38-largest-czech-live")
+        openDetails()
+        shoot("39-largest-czech-details")
+    }
+
+    func testAnotherPalette() {
+        launch("live", .oceanPalette)
+        expect("units")
+        shoot("40-ocean-live")
+        openDetails()
+        tap("end-session")
+        tap("confirm-end")
+        expect("summary")
+        shoot("41-ocean-ended")
+    }
+}

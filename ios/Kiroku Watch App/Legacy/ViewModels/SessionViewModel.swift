@@ -513,7 +513,7 @@ final class SessionViewModel: ObservableObject {
 
 /// The subset of `KirokuAPI` the view model drives, as a protocol so tests can
 /// substitute a spy. `KirokuAPI` satisfies it as-is.
-protocol SessionWriting {
+protocol SessionWriting: Sendable {
     @discardableResult func start(_ session: DrinkingSession) async throws -> KirokuAPIResponse
     @discardableResult func update(_ session: DrinkingSession) async throws -> KirokuAPIResponse
     @discardableResult func save(_ session: DrinkingSession) async throws -> KirokuAPIResponse
