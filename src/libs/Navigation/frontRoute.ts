@@ -1,0 +1,51 @@
+import type {Route} from '@react-navigation/native';
+
+/** A route as React Navigation has it, as far as it's needed here. */
+type FrontRoute = Pick<Route<string>, 'key' | 'name' | 'params'>;
+
+type ScreenParams = {screen?: string; params?: ScreenParams};
+
+let frontRoute: FrontRoute | undefined;
+const listeners = new Set<() => void>();
+
+/** `NavigationRoot` says which route is in front, whenever that changes. */
+function setFrontRoute(route: FrontRoute | undefined): void {
+  if (route === frontRoute) {
+    return;
+  }
+  frontRoute = route;
+  listeners.forEach(listener => listener());
+}
+
+/** The route in front. It tells two of the same screen apart. */
+function getFrontRouteKey(): string | undefined {
+  return frontRoute?.key;
+}
+
+/** The screen in front. `undefined` until the navigation is up. */
+function getFrontScreen(): string | undefined {
+  // Until a navigator has mounted, the screen it's about to show is in its
+  // params.
+  let name = frontRoute?.name;
+  let params = frontRoute?.params as ScreenParams | undefined;
+  while (params?.screen) {
+    name = params.screen;
+    params = params.params;
+  }
+  return name;
+}
+
+/** Hear of every change of the route in front. */
+function subscribeToFrontRoute(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * Where the user is, for something that waits for them to come back. It runs
+ * nothing of React Navigation, so whoever asks doesn't bring all of that in.
+ */
+export {getFrontRouteKey, getFrontScreen, setFrontRoute, subscribeToFrontRoute};
+export type {FrontRoute};

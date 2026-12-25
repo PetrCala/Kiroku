@@ -82,6 +82,12 @@ forgets the state. All three are no-ops in production. The tip, supporter,
 and live-session gates always apply, so a device that tipped in the sandbox
 shows nothing until `TIPS_GIVEN` is cleared.
 
+**With Kiroku Plus on** (`KIROKU_PLUS`, [`docs/premium.md`](../docs/premium.md))
+this card never shows: Plus has its own card in the same place, and Home asks
+for money about one thing at a time. The tip jar stays in Settings and still
+unlocks nothing. Its line about "no ads" is replaced by another, since by then
+the app has ads of its own.
+
 Not built, on purpose: a thank-you variant a year after a tip (`TIPS_GIVEN`
 is a count, not a date), a yearly December ask (KDE's model; decide after a
 year of data), and any prompt on web.

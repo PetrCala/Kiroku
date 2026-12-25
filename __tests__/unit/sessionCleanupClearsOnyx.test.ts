@@ -150,6 +150,16 @@ describe('Session.cleanupSession – Onyx purge wiring', () => {
     );
   });
 
+  it('forgets their last session and that they lack Plus, in a key that is kept', () => {
+    Session.cleanupSession();
+
+    // eslint-disable-next-line rulesdir/prefer-actions-set-data -- asserting on the mocked Onyx, not a write site
+    expect(Onyx.merge).toHaveBeenCalledWith(ONYXKEYS.PLUS_NUDGES, {
+      momentAt: null,
+      withoutPlus: null,
+    });
+  });
+
   it('still tears down the socket, request queue, and timing data', () => {
     Session.cleanupSession();
 
@@ -172,6 +182,8 @@ describe('KEYS_TO_PRESERVE allowlist', () => {
         ONYXKEYS.IS_BETA,
         ONYXKEYS.TIPS_GIVEN,
         ONYXKEYS.TIP_JAR_PROMPT,
+        ONYXKEYS.PLUS_NUDGES,
+        ONYXKEYS.PLUS_LAB,
         ONYXKEYS.IS_SERVING_DETAILS_EXPANDED,
       ]),
     );
@@ -183,6 +195,7 @@ describe('KEYS_TO_PRESERVE allowlist', () => {
     // surface) and the bootstrap flag that must reset between accounts.
     const mustBeCleared = [
       ONYXKEYS.USER_PRIVATE_DATA,
+      ONYXKEYS.PLUS_STORE_STATE,
       ONYXKEYS.DATA_VISIBILITY,
       ONYXKEYS.PREFERENCES,
       ONYXKEYS.USER_DATA_LIST,

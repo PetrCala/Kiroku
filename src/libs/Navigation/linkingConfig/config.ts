@@ -1,4 +1,5 @@
 import type {LinkingOptions} from '@react-navigation/native';
+import {isLabAvailable} from '@libs/Plus/lab';
 import type {RootStackParamList} from '@navigation/types';
 import NAVIGATORS from '@src/NAVIGATORS';
 import ROUTES from '@src/ROUTES';
@@ -196,6 +197,18 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
             },
             [SCREENS.SETTINGS.APP_SHARE]: ROUTES.SETTINGS_APP_SHARE,
             [SCREENS.SETTINGS.SUPPORT]: ROUTES.SETTINGS_SUPPORT,
+            [SCREENS.SETTINGS.PLUS]: {
+              path: ROUTES.SETTINGS_PLUS.route,
+              exact: true,
+            },
+            ...(isLabAvailable()
+              ? {
+                  [SCREENS.SETTINGS.PLUS_LAB]: {
+                    path: ROUTES.SETTINGS_PLUS_LAB,
+                    exact: true,
+                  },
+                }
+              : {}),
             [SCREENS.SETTINGS.HELP]: ROUTES.SETTINGS_HELP,
             [SCREENS.SETTINGS.MANAGE_SUBSCRIPTION]: {
               path: ROUTES.SETTINGS_MANAGE_SUBSCRIPTION,

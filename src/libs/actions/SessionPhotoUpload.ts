@@ -1,4 +1,6 @@
 import Log from '@libs/Log';
+import getPlusLimitRefusal from '@libs/Plus/refusal';
+import type {PlusLimitRefusal} from '@libs/Plus/refusal';
 import * as SessionPhotoPicker from '@libs/SessionPhotoPicker';
 import type {PickedPhoto, PreparedPhoto} from '@libs/SessionPhotoPicker/types';
 import CONST from '@src/CONST';
@@ -42,6 +44,9 @@ type PendingSessionPhoto = {
 
   /** How much of the photo has reached the server, from 0 to 1. */
   progress: number;
+
+  /** Why it failed, when it's the limit of photos without Kiroku Plus. */
+  limitRefusal?: PlusLimitRefusal;
 };
 
 type UploadTask = PendingSessionPhoto & {
@@ -126,6 +131,7 @@ async function uploadTask(id: string): Promise<void> {
   updateTask(id, {
     status: CONST.SESSION_PHOTO_UPLOAD.STATUS.UPLOADING,
     progress: 0,
+    limitRefusal: undefined,
   });
   const task = findTask(id);
   if (!task) {
@@ -161,7 +167,10 @@ async function uploadTask(id: string): Promise<void> {
     Log.warn('[SessionPhotoUpload] A session photo did not upload', {
       error: error instanceof Error ? error.message : String(error),
     });
-    updateTask(id, {status: CONST.SESSION_PHOTO_UPLOAD.STATUS.FAILED});
+    updateTask(id, {
+      status: CONST.SESSION_PHOTO_UPLOAD.STATUS.FAILED,
+      limitRefusal: getPlusLimitRefusal(error),
+    });
   }
   if (isStored) {
     removeTask(id);
@@ -228,12 +237,13 @@ function getPendingSessionPhotos(
   }
   const pending = tasks
     .filter(task => task.sessionId === sessionId)
-    .map(({id, previewUri, status, progress}) => ({
+    .map(({id, previewUri, status, progress, limitRefusal}) => ({
       id,
       sessionId,
       previewUri,
       status,
       progress,
+      ...(limitRefusal && {limitRefusal}),
     }));
   const snapshot = pending.length > 0 ? pending : NO_UPLOADS;
   snapshots.set(sessionId, snapshot);

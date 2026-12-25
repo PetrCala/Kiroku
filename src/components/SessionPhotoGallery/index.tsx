@@ -5,6 +5,8 @@ import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import Image from '@components/Image';
 import RESIZE_MODES from '@components/Image/resizeModes';
+import PlusLimitGate from '@components/PlusLimitSheet/PlusLimitGate';
+import usePlusLimitSheet from '@components/PlusLimitSheet/usePlusLimitSheet';
 import PopoverMenu from '@components/PopoverMenu';
 import type {PopoverMenuItem} from '@components/PopoverMenu';
 import {PressableWithFeedback} from '@components/Pressable';
@@ -76,6 +78,9 @@ type UploadTileProps = {
   /** Whether a failed upload can be tried again now (not while offline). */
   canRetry: boolean;
 
+  /** They want to try a failed upload again */
+  onRetry: () => void;
+
   /** Drops a failed upload, unless the tiles have only just moved */
   onDiscard: (discard: () => void) => void;
 };
@@ -85,7 +90,7 @@ type UploadTileProps = {
  * far its upload has got. A failed one says so and is tapped to try again, or
  * dropped with the corner button.
  */
-function UploadTile({upload, canRetry, onDiscard}: UploadTileProps) {
+function UploadTile({upload, canRetry, onRetry, onDiscard}: UploadTileProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
   const theme = useTheme();
@@ -113,7 +118,7 @@ function UploadTile({upload, canRetry, onDiscard}: UploadTileProps) {
         accessibilityLabel={accessibilityLabel}
         accessibilityRole={CONST.ROLE.BUTTON}
         disabled={!isFailed || !canRetry}
-        onPress={() => SessionPhotoUpload.retrySessionPhotoUpload(upload.id)}
+        onPress={onRetry}
         style={[styles.flex1]}>
         <Image
           source={{uri: upload.previewUri}}
@@ -201,6 +206,10 @@ function UploadTile({upload, canRetry, onDiscard}: UploadTileProps) {
  * to the bucket, so they need a connection; offline, the gallery says so
  * rather than offering an add that can only fail.
  *
+ * How many photos fit is up to Kiroku Plus while that plan is on
+ * (docs/premium.md, 3.1). Then the add action stays at the limit and says so.
+ * What's there already always shows and can always be removed.
+ *
  * The viewer's own photos can be removed; someone else's can be reported.
  * Blocking already hides a whole user, so reporting is the narrower tool.
  */
@@ -280,13 +289,21 @@ function SessionPhotoGallery({
     refresh();
   };
 
+  const {
+    limit = CONST.SESSION_PHOTO_LIMIT,
+    isBlocked,
+    ask,
+    show,
+    sheet,
+  } = usePlusLimitSheet<'add' | 'retry'>('SESSION_PHOTOS');
+
   const photoCount = Object.keys(photos ?? {}).length;
   // A photo still uploading takes its place under the limit already.
-  const roomLeft = CONST.SESSION_PHOTO_LIMIT - photoCount - uploads.length;
+  const takenCount = photoCount + uploads.length;
+  // There can be more than fit: they had Plus, or the limit was higher once.
+  const roomLeft = Math.max(0, limit - takenCount);
   const canAddPhoto =
-    isOwnSession &&
-    canChangePhotos &&
-    SessionPhotoActions.canAddPhoto(photoCount + uploads.length);
+    isOwnSession && canChangePhotos && (roomLeft > 0 || isBlocked(takenCount));
   const failedCount = uploads.filter(
     upload => upload.status === CONST.SESSION_PHOTO_UPLOAD.STATUS.FAILED,
   ).length;
@@ -317,7 +334,7 @@ function SessionPhotoGallery({
   const chooseFromLibrary = () =>
     addPhotos(() => SessionPhotoPicker.pickFromLibrary(roomLeft));
 
-  const onAddPress = () => {
+  const openAdding = () => {
     setSkippedCount(0);
     // Without a camera to offer there is nothing to choose between.
     if (!SessionPhotoPicker.canTakePhoto()) {
@@ -330,6 +347,25 @@ function SessionPhotoGallery({
     addTileRef.current?.measureInWindow((x, y, width, height) =>
       setAddMenuAnchor({horizontal: x, vertical: y + height}),
     );
+  };
+
+  /** What they were about to do. It goes on by itself once there's room. */
+  const goOn = (what: 'add' | 'retry') => {
+    if (what === 'add') {
+      openAdding();
+      return;
+    }
+    uploads
+      .filter(({limitRefusal}) => !!limitRefusal)
+      .forEach(({id}) => SessionPhotoUpload.retrySessionPhotoUpload(id));
+  };
+
+  // The server can count differently, and says so when the photo is there.
+  const retryUpload = ({id, limitRefusal}: PendingSessionPhoto) => {
+    if (limitRefusal && show('retry', limitRefusal.limit)) {
+      return;
+    }
+    SessionPhotoUpload.retrySessionPhotoUpload(id);
   };
 
   const addActions = [
@@ -381,16 +417,12 @@ function SessionPhotoGallery({
     };
   } else if (isOwnSession && skippedCount > 0) {
     statusLine = {
-      text: translate('sessionPhotos.skipped', {
-        limit: CONST.SESSION_PHOTO_LIMIT,
-      }),
+      text: translate('sessionPhotos.skipped', {limit}),
       isError: false,
     };
-  } else if (isOwnSession && photoCount >= CONST.SESSION_PHOTO_LIMIT) {
+  } else if (isOwnSession && photoCount >= limit && !isBlocked(photoCount)) {
     statusLine = {
-      text: translate('sessionPhotos.limitReached', {
-        limit: CONST.SESSION_PHOTO_LIMIT,
-      }),
+      text: translate('sessionPhotos.limitReached', {limit}),
       isError: false,
     };
   }
@@ -457,6 +489,7 @@ function SessionPhotoGallery({
             key={upload.id}
             upload={upload}
             canRetry={!isOffline}
+            onRetry={() => retryUpload(upload)}
             onDiscard={discardIfSteady}
           />
         ))}
@@ -466,7 +499,7 @@ function SessionPhotoGallery({
               accessibilityLabel={translate('sessionPhotos.addPhoto')}
               accessibilityRole={CONST.ROLE.BUTTON}
               disabled={isOffline}
-              onPress={onAddPress}
+              onPress={() => ask('add', takenCount, goOn)}
               style={[
                 styles.alignItemsCenter,
                 styles.justifyContentCenter,
@@ -515,6 +548,7 @@ function SessionPhotoGallery({
         onCancel={() => setPhotoPendingRemoval(null)}
         danger
       />
+      <PlusLimitGate sheet={sheet} onGoOn={goOn} />
       {viewerNumbers && viewerIndex !== null ? (
         <SessionPhotoViewer
           photos={viewerPhotos}

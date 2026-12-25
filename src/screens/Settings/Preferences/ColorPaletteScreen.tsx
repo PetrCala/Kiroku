@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {View} from 'react-native';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import Navigation from '@libs/Navigation/Navigation';
@@ -16,18 +16,24 @@ import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import PlusBadge from '@components/PlusBadge';
 import useFeatureAccess from '@hooks/useFeatureAccess';
+import usePlus from '@hooks/usePlus';
 import * as Preferences from '@userActions/Preferences';
 import type {SessionColorPalette} from '@src/types/onyx';
-import type {PaletteId} from '@libs/SessionColorPalettes';
+import type {PaletteId, PlusPaletteId} from '@libs/SessionColorPalettes';
 import {
   PALETTE_IDS,
   PALETTES,
   DEFAULT_PALETTE_ID,
   getPaletteIdFromColors,
+  getPlusPaletteIdFromColors,
+  PLUS_PALETTE_NAMES,
+  PLUS_PALETTES,
 } from '@libs/SessionColorPalettes';
 import useTheme from '@hooks/useTheme';
 import ROUTES from '@src/ROUTES';
+import KeepPaletteBar from './KeepPaletteBar';
 import PaletteWeekPreview from './PaletteWeekPreview';
+import PlusPaletteSection from './PlusPaletteSection';
 
 const PREVIEW_KEYS: ReadonlyArray<keyof SessionColorPalette> = [
   'green',
@@ -44,6 +50,13 @@ function ColorPaletteScreen() {
   const {translate} = useLocalize();
   const preferences = useCurrentUserPreferences();
   const customAccess = useFeatureAccess('CUSTOM_COLOR_PALETTE');
+  const {isPlanOn, canUse} = usePlus();
+  const canWearPlus = canUse('EXTRA_PALETTES');
+  // A palette of Kiroku Plus that's only tried on: the preview wears it, and
+  // nothing is saved.
+  const [lastTriedId, setTriedId] = useState<PlusPaletteId | null>(null);
+  // They went to the plan's page to keep it. Saved once, when they have Plus.
+  const isWanted = useRef(false);
 
   // Selection accent uses the app brand color (yellowStrong) so the picker stays
   // visually integrated with the rest of the app.
@@ -51,20 +64,61 @@ function ColorPaletteScreen() {
 
   const activePalette = preferences?.session_color_palette;
   const matchedPresetId = getPaletteIdFromColors(activePalette);
+  // One of the palettes that come with Kiroku Plus. It stays on when Plus ends,
+  // and when the plan is off, though then it has no row of its own.
+  const wornPlusId = getPlusPaletteIdFromColors(activePalette);
+  // Once it's saved it's theirs, and no longer tried on.
+  const triedId = lastTriedId === wornPlusId ? null : lastTriedId;
   // A defined palette that matches no preset means the user's custom slot is the
   // active one (getPaletteIdFromColors returns null in that case).
-  const isCustomActive = !!activePalette && matchedPresetId === null;
+  const isPresetActive = !activePalette || matchedPresetId !== null;
+  const isCustomActive = !isPresetActive && wornPlusId === null;
   const activePresetId = matchedPresetId ?? DEFAULT_PALETTE_ID;
   const customPalette = preferences?.custom_session_color_palette;
 
   // Which preset row reads as selected: none when the custom slot is active.
-  const selectedPresetId = isCustomActive ? null : activePresetId;
+  const selectedPresetId =
+    isPresetActive && triedId === null ? activePresetId : null;
 
-  const displayPalette =
-    isCustomActive && activePalette ? activePalette : PALETTES[activePresetId];
+  const activeColors =
+    !isPresetActive && activePalette ? activePalette : PALETTES[activePresetId];
+  const displayPalette = triedId ? PLUS_PALETTES[triedId] : activeColors;
+
+  useEffect(() => {
+    if (!isWanted.current || !canWearPlus || !triedId) {
+      return;
+    }
+    isWanted.current = false;
+    Preferences.updatePreferences({
+      session_color_palette: PLUS_PALETTES[triedId],
+    });
+  }, [canWearPlus, triedId]);
+
+  const onSelectPlusPalette = (id: PlusPaletteId) => {
+    isWanted.current = false;
+    setTriedId(canWearPlus ? null : id);
+    if (canWearPlus && id !== wornPlusId) {
+      Preferences.updatePreferences({session_color_palette: PLUS_PALETTES[id]});
+    }
+  };
+
+  const onKeepTried = () => {
+    if (!triedId) {
+      return;
+    }
+    if (canWearPlus) {
+      Preferences.updatePreferences({
+        session_color_palette: PLUS_PALETTES[triedId],
+      });
+      return;
+    }
+    isWanted.current = true;
+    Navigation.navigate(ROUTES.SETTINGS_PLUS.getRoute('palettes'));
+  };
 
   const onSelectPalette = (id: PaletteId) => {
-    if (id === selectedPresetId) {
+    setTriedId(null);
+    if (isPresetActive && id === activePresetId) {
       return;
     }
     Preferences.updatePreferences({session_color_palette: PALETTES[id]});
@@ -73,6 +127,7 @@ function ColorPaletteScreen() {
   // Select the saved custom palette as the active one (parallels onSelectPalette
   // but sources the colors from the custom slot).
   const onSelectCustom = () => {
+    setTriedId(null);
     if (!customPalette || isCustomActive) {
       return;
     }
@@ -81,11 +136,12 @@ function ColorPaletteScreen() {
 
   // Locked (Plus-gated, non-supporter) users are routed to the paywall; everyone
   // else opens the editor. Used by every entry point into the custom feature.
+  const paywall = isPlanOn
+    ? ROUTES.SETTINGS_PLUS.getRoute('custom_palette')
+    : ROUTES.SETTINGS_SUPPORT;
   const onOpenCustom = () => {
     Navigation.navigate(
-      customAccess.isLocked
-        ? ROUTES.SETTINGS_SUPPORT
-        : ROUTES.SETTINGS_COLOR_PALETTE_CUSTOM,
+      customAccess.isLocked ? paywall : ROUTES.SETTINGS_COLOR_PALETTE_CUSTOM,
     );
   };
 
@@ -341,7 +397,7 @@ function ColorPaletteScreen() {
                       ))}
                     </View>
                   </View>
-                  {isActive && (
+                  {!!isActive && (
                     <Icon
                       src={KirokuIcons.Checkmark}
                       fill={accent}
@@ -352,10 +408,26 @@ function ColorPaletteScreen() {
                 </PressableWithFeedback>
               );
             })}
-            {customAccess.isAvailable ? renderCustomRow() : null}
+            {!!isPlanOn && (
+              <PlusPaletteSection
+                selected={triedId ?? wornPlusId}
+                onSelect={onSelectPlusPalette}
+                ownPalette={customPalette}
+                isOwnSelected={triedId ? false : isCustomActive}
+                onSelectOwn={onSelectCustom}
+                onOpenEditor={onOpenCustom}
+              />
+            )}
+            {!isPlanOn && customAccess.isAvailable ? renderCustomRow() : null}
           </View>
         </View>
       </ScrollView>
+      {triedId !== null && (
+        <KeepPaletteBar
+          name={PLUS_PALETTE_NAMES[triedId]}
+          onKeep={onKeepTried}
+        />
+      )}
     </ScreenWrapper>
   );
 }

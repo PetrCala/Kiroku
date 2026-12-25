@@ -16,6 +16,7 @@ import variables from '@styles/variables';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 import GroupTile from './GroupTile';
+import useCrewLimitSheet from './useCrewLimitSheet';
 
 const TILE_SIZE = 60;
 
@@ -34,6 +35,7 @@ function GroupStrip({groups}: GroupStripProps) {
   const theme = useTheme();
   const {translate} = useLocalize();
   const areSessionsEnabled = useGroupSessionsEnabled();
+  const {startGroup, gate} = useCrewLimitSheet();
 
   return (
     <View testID="groups-strip">
@@ -81,7 +83,7 @@ function GroupStrip({groups}: GroupStripProps) {
         <PressableWithFeedback
           accessibilityLabel={translate('groups.strip.newA11y')}
           accessibilityRole={CONST.ROLE.BUTTON}
-          onPress={() => Navigation.navigate(ROUTES.GROUP_CREATE)}
+          onPress={startGroup}
           style={styles.groupStripItem}
           testID="group-strip-new">
           <View style={[styles.groupTile, styles.groupTileSize(TILE_SIZE)]}>
@@ -99,6 +101,7 @@ function GroupStrip({groups}: GroupStripProps) {
           </Text>
         </PressableWithFeedback>
       </ScrollView>
+      {gate}
     </View>
   );
 }

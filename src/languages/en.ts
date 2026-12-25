@@ -58,6 +58,14 @@ import type {
   SupporterPriceParams,
   SupporterPurchaseErrorParams,
   SupporterRenewalDateParams,
+  PlusCountParams,
+  PlusDateParams,
+  PlusFreeParams,
+  PlusPaletteNameParams,
+  PlusRenewalParams,
+  PlusStoreParams,
+  PlusTermsTrialParams,
+  PlusTrialParams,
   SupporterTipCountParams,
   TipJarPromptTitleParams,
   TipJarPromptDevStatusParams,
@@ -985,6 +993,187 @@ export default {
         "Your payment couldn't be processed. Update your payment method to keep your supporter status.",
       expiredCopy:
         'Your supporter subscription has expired. Subscribe again from the Support Kiroku screen.',
+    },
+  },
+  // Kiroku Plus, the paid plan (docs/premium.md). Prices, dates and the names of
+  // the stores always come in as parameters.
+  plus: {
+    name: 'Kiroku Plus',
+    coinAccessibilityLabel: 'Has Kiroku Plus',
+    appStore: 'the App Store',
+    googlePlay: 'Google Play',
+    page: {
+      title: 'Put Kiroku on your tab',
+      subtitle: 'A few extras for you and your crew, paid by the month.',
+      perks: {
+        adFree: {title: 'No ads', text: 'Not even ours.'},
+        extraPalettes: {
+          title: ({count}: PlusCountParams) =>
+            `${count} more ${Str.pluralize('palette', 'palettes', count)}`,
+          text: 'Named for drinks. Friends see your nights in them too.',
+        },
+        customPalette: {
+          title: 'Your own palette',
+          text: 'Mix five colors nobody else has.',
+        },
+        coin: {
+          title: 'A coin next to your name',
+          text: 'On the feed, in lists and on your profile.',
+        },
+        crews: {
+          title: ({count}: PlusCountParams) =>
+            `Up to ${count} ${count === 1 ? GROUP_NOUN.one : GROUP_NOUN.many}`,
+          text: 'Start one for work and one for everybody else.',
+        },
+        people: {
+          title: ({count}: PlusCountParams) => `${count} people in a session`,
+          text: ({count}: PlusCountParams) => `Without Plus it's ${count}.`,
+        },
+        photos: {
+          title: ({count}: PlusCountParams) => `${count} photos on a session`,
+          text: ({count}: PlusCountParams) => `Without Plus it's ${count}.`,
+        },
+      },
+      freeTitle: 'Always free',
+      freeText: ({hasSharedSessions, hasCrews}: PlusFreeParams) =>
+        `${[
+          'Logging',
+          'your whole history',
+          'friends',
+          ...(hasSharedSessions ? ['sessions together'] : []),
+          ...(hasCrews ? [`joining a ${GROUP_NOUN.one}`] : []),
+        ].join(', ')} and statistics.`,
+      perMonth: 'a month',
+      getPlus: 'Get Kiroku Plus',
+      startTrial: ({length}: PlusTrialParams) => `Try ${length} free`,
+      trialDays: ({count}: PlusCountParams) =>
+        `${count} ${Str.pluralize('day', 'days', count)}`,
+      trialMonths: ({count}: PlusCountParams) =>
+        `${count} ${Str.pluralize('month', 'months', count)}`,
+      renewal: ({store}: PlusStoreParams) =>
+        `Renews every month until you cancel. Cancel any time in ${store}.`,
+      renewalAfterTrial: ({length, price, date, store}: PlusTermsTrialParams) =>
+        `${length} free, then ${price} a month from ${date} until you cancel. Cancel any time in ${store}.`,
+      restore: 'Restore purchases',
+      loading: 'Reaching the bar...',
+      unavailable:
+        "Plus can't be reached right now. Check your connection and try again.",
+      web: 'Plus is sold in the mobile app. If you have it, it works here too.',
+      pending:
+        'Your purchase is waiting for approval. Plus starts when it goes through.',
+      alreadyOwned:
+        'This store account already has Kiroku Plus. Restore it to use it here.',
+      stillReaching:
+        "You're on the tab. Some of it can take a minute to arrive.",
+      purchaseError: "The purchase didn't go through. Try again.",
+      restoreEmpty:
+        'We found no Kiroku Plus on this store account. If you bought it with another one, sign in to that one first.',
+      restored: 'Welcome back. Plus is on again.',
+      otherAccount:
+        'This subscription belongs to another Kiroku account. Sign in to that one to use it.',
+    },
+    member: {
+      title: 'Kiroku has you on the tab',
+      renews: ({date, store, price}: PlusRenewalParams) =>
+        price
+          ? `Renews on ${date} for ${price}, in ${store}.`
+          : `Renews on ${date}, in ${store}.`,
+      ends: ({date}: PlusDateParams) => `Yours until ${date}. It won't renew.`,
+      neverEnds: "It's on us, for good.",
+      giftUntil: ({date}: PlusDateParams) => `It's on us until ${date}.`,
+      paymentFailed: ({store}: PlusStoreParams) =>
+        `The last payment didn't go through. Check your payment details in ${store} to keep Plus.`,
+      paused: ({store}: PlusStoreParams) => `Paused in ${store}.`,
+      ended: ({date}: PlusDateParams) =>
+        `Plus ended on ${date}. Everything you logged is still here.`,
+      otherStore: ({store}: PlusStoreParams) =>
+        `You bought it in ${store}, so that's where you manage it.`,
+      manage: 'Manage or cancel',
+      wearPalette: 'Wear another palette',
+      mixPalette: 'Mix your own',
+      startCrew: `Start another ${GROUP_NOUN.one}`,
+      deleteNote: ({store}: PlusStoreParams) =>
+        `Deleting Kiroku or your account doesn't end the subscription. Only ${store} can.`,
+    },
+    settings: {
+      text: 'No ads, more palettes and a coin by your name',
+      renews: ({date}: PlusDateParams) => `Renews on ${date}`,
+      ends: ({date}: PlusDateParams) => `Yours until ${date}`,
+      paymentFailed: "The last payment didn't go through",
+      tipJar:
+        'Plus is one way to support Kiroku. A beer is another, and it unlocks nothing.',
+    },
+    ads: {
+      label: 'Our own ad',
+      seePlus: 'See what Plus adds',
+      notNow: 'Not now',
+      adFree: {
+        title: 'We put this ad here ourselves.',
+        text: 'Kiroku Plus takes it away, along with all the others.',
+        button: 'Get rid of me',
+      },
+      palette: {
+        title: 'Your calendar comes in any color you mix.',
+        text: 'Friends see your nights in it too.',
+        button: 'Mix one',
+      },
+      spritz: {
+        title: 'Your calendar would look good in a Spritz.',
+        text: 'Try on six palettes named for drinks, and keep any of them with Plus.',
+        button: 'Try one on',
+      },
+      coin: {
+        title: 'Get a coin next to your name.',
+        text: "It won't buy you a beer, but your friends will see it.",
+        button: 'Show me',
+      },
+      crews: {
+        title: `Your work ${GROUP_NOUN.one} doesn't have to meet the other one.`,
+        text: ({count}: PlusCountParams) => `Start up to ${count} with Plus.`,
+        button: 'Show me',
+      },
+      photos: {
+        title: ({count}: PlusCountParams) => `${count} photos not enough?`,
+        text: ({count}: PlusCountParams) =>
+          `Plus makes room for ${count} on one session.`,
+        button: 'Make room',
+      },
+    },
+    limits: {
+      seePlus: 'See Kiroku Plus',
+      notNow: 'Not now',
+      crews: {
+        title: ({count}: PlusCountParams) =>
+          count === 1
+            ? `One ${GROUP_NOUN.one} is free. This would be one more.`
+            : `${count} ${GROUP_NOUN.many} are free. This would be one more.`,
+        lockedTitle: `Starting a ${GROUP_NOUN.one} is part of Kiroku Plus.`,
+        text: ({count}: PlusCountParams) =>
+          `With Kiroku Plus you can start up to ${count}. Joining somebody else's ${GROUP_NOUN.one} never costs anything.`,
+      },
+      photos: {
+        title: ({count}: PlusCountParams) =>
+          `That's ${count} ${Str.pluralize('photo', 'photos', count)}, all that fit without Plus.`,
+        text: ({count}: PlusCountParams) =>
+          `Plus makes room for ${count}. The ones you have stay either way.`,
+      },
+      customPalette: {
+        title: 'Mixing your own palette is part of Kiroku Plus.',
+        text: 'Five colors, and your friends see your nights in them.',
+        keepsOwn: 'The palette you have stays yours.',
+      },
+      people: {
+        title: ({count}: PlusCountParams) =>
+          `${count} people fit at your table without Plus.`,
+        text: ({count}: PlusCountParams) =>
+          `Plus makes room for ${count}, and it's enough if one of you has it.`,
+      },
+    },
+    palettes: {
+      section: 'With Plus',
+      suitsYou: ({name}: PlusPaletteNameParams) => `${name} suits you.`,
+      wearIt: 'Wear it with Kiroku Plus',
+      keepIt: 'Keep it',
     },
   },
   premiumFeatures: {

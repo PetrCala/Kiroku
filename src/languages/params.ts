@@ -291,6 +291,49 @@ type SupporterTipCountParams = {
   count: number;
 };
 
+/** How many of something Kiroku Plus gives. */
+type PlusCountParams = {
+  count: number;
+};
+
+/** What the app has of the things that never cost anything. */
+type PlusFreeParams = {
+  hasSharedSessions: boolean;
+  hasCrews: boolean;
+};
+
+/** A length of time, already written out ("14 days"). */
+type PlusTrialParams = {
+  length: string;
+};
+
+/** The store's name as it stands after "in" ("the App Store"). */
+type PlusStoreParams = {
+  store: string;
+};
+
+type PlusTermsTrialParams = {
+  length: string;
+  price: string;
+  date: string;
+  store: string;
+};
+
+type PlusDateParams = {
+  date: string;
+};
+
+type PlusRenewalParams = {
+  date: string;
+  store: string;
+  /** Only when it was bought in this phone's store, which knows it. */
+  price?: string;
+};
+
+type PlusPaletteNameParams = {
+  name: string;
+};
+
 type TipJarPromptTitleParams = {
   sessionCount: number;
 };
@@ -376,6 +419,14 @@ export type {
   SupporterPriceParams,
   SupporterPurchaseErrorParams,
   SupporterRenewalDateParams,
+  PlusCountParams,
+  PlusDateParams,
+  PlusFreeParams,
+  PlusPaletteNameParams,
+  PlusRenewalParams,
+  PlusStoreParams,
+  PlusTermsTrialParams,
+  PlusTrialParams,
   SupporterTipCountParams,
   TipJarPromptTitleParams,
   TipJarPromptDevStatusParams,

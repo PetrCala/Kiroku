@@ -67,6 +67,8 @@ const lightTheme = {
   white: colors.white,
   black: colors.black,
   confirmImageBG: colors.pink800,
+  separator: colors.productLight350,
+  brandInk: colors.productLight900,
   chartTrendLine: colors.yellow600,
   nearlyTransparent: colors.nearlyTransparent,
   googleButtonBorder: colors.googleButtonBorder,

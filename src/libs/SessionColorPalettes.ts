@@ -1,5 +1,5 @@
 import type {SessionColorPalette} from '@src/types/onyx';
-import {sessionPaletteColors} from '@styles/theme/colors';
+import {plusPaletteColors, sessionPaletteColors} from '@styles/theme/colors';
 import type {Rgb} from './Color';
 import {getContrastRatio, parseHex} from './Color';
 
@@ -10,6 +10,24 @@ const PALETTES: Record<PaletteId, SessionColorPalette> = sessionPaletteColors;
 const PALETTE_IDS = Object.keys(PALETTES) as PaletteId[];
 
 const DEFAULT_PALETTE_ID: PaletteId = 'classic';
+
+/** A palette that comes with Kiroku Plus. */
+type PlusPaletteId = keyof typeof plusPaletteColors;
+
+const PLUS_PALETTES: Record<PlusPaletteId, SessionColorPalette> =
+  plusPaletteColors;
+
+const PLUS_PALETTE_IDS = Object.keys(PLUS_PALETTES) as PlusPaletteId[];
+
+/** Proper names, the same in every language. */
+const PLUS_PALETTE_NAMES: Record<PlusPaletteId, string> = {
+  spritz: 'Spritz',
+  absinthe: 'Absinthe',
+  merlot: 'Merlot',
+  aviation: 'Aviation',
+  espressoMartini: 'Espresso Martini',
+  happyHour: 'Happy Hour',
+};
 
 // The Classic set before it was recolored. Preferences store hex values, not a
 // palette id, and every account made until then holds this set, so it is read
@@ -33,6 +51,19 @@ function isLegacyClassic(palette: SessionColorPalette): boolean {
   );
 }
 
+function isSamePalette(
+  a: SessionColorPalette,
+  b: SessionColorPalette,
+): boolean {
+  return (
+    a.green === b.green &&
+    a.yellow === b.yellow &&
+    a.orange === b.orange &&
+    a.red === b.red &&
+    a.black === b.black
+  );
+}
+
 function getPaletteIdFromColors(
   palette: SessionColorPalette | undefined,
 ): PaletteId | null {
@@ -42,19 +73,20 @@ function getPaletteIdFromColors(
   if (isLegacyClassic(palette)) {
     return DEFAULT_PALETTE_ID;
   }
-  for (const id of PALETTE_IDS) {
-    const preset = PALETTES[id];
-    if (
-      preset.green === palette.green &&
-      preset.yellow === palette.yellow &&
-      preset.orange === palette.orange &&
-      preset.red === palette.red &&
-      preset.black === palette.black
-    ) {
-      return id;
-    }
+  return PALETTE_IDS.find(id => isSamePalette(PALETTES[id], palette)) ?? null;
+}
+
+/** Which of the Plus palettes these colors are, if they are one. */
+function getPlusPaletteIdFromColors(
+  palette: SessionColorPalette | undefined,
+): PlusPaletteId | null {
+  if (!palette) {
+    return null;
   }
-  return null;
+  return (
+    PLUS_PALETTE_IDS.find(id => isSamePalette(PLUS_PALETTES[id], palette)) ??
+    null
+  );
 }
 
 function resolvePalette(
@@ -158,12 +190,16 @@ function getVisibleSwatchEdge(
   return edge;
 }
 
-export type {PaletteId};
+export type {PaletteId, PlusPaletteId};
 export {
   PALETTE_IDS,
   PALETTES,
+  PLUS_PALETTE_IDS,
+  PLUS_PALETTE_NAMES,
+  PLUS_PALETTES,
   DEFAULT_PALETTE_ID,
   getPaletteIdFromColors,
+  getPlusPaletteIdFromColors,
   resolvePalette,
   isLightHex,
   mixHex,

@@ -25,10 +25,13 @@ import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import {useFirebase} from '@context/global/FirebaseContext';
 import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
 import useCurrentUserData from '@hooks/useCurrentUserData';
+import useIsPlusPlanOn from '@hooks/useIsPlusPlanOn';
 import useStyleUtils from '@hooks/useStyleUtils';
 import {useOnyx} from 'react-native-onyx';
 import * as UserUtils from '@libs/UserUtils';
 import ONYXKEYS from '@src/ONYXKEYS';
+import PlusBanner from './Plus/PlusBanner';
+import PlusLabRow from './Plus/PlusLabRow';
 
 type MenuData = {
   translationKey: TranslationPaths;
@@ -71,7 +74,10 @@ function SettingsScreen() {
   // Surface "Manage Subscription" only once the user has interacted with the
   // supporter tier. Never-subscribed users should keep seeing just the
   // "Support Kiroku" entry point.
+  // While Kiroku Plus is on, its row at the top takes the place of both.
+  const isPlusPlanOn = useIsPlusPlanOn();
   const shouldShowManageSubscription =
+    !isPlusPlanOn &&
     shouldShowSupporterMenu &&
     (!!supporter.is_supporter || !!supporter.supporter_status);
 
@@ -153,7 +159,9 @@ function SettingsScreen() {
       sectionTranslationKey: 'settingsScreen.general',
       items: [
         {
-          translationKey: 'supporter.menuEntry',
+          translationKey: isPlusPlanOn
+            ? 'supporter.tipJar.title'
+            : 'supporter.menuEntry',
           icon: KirokuIcons.Beer,
           routeName: ROUTES.SETTINGS_SUPPORT,
         },
@@ -184,7 +192,7 @@ function SettingsScreen() {
         },
       ],
     };
-  }, [styles.generalSettingsSectionContainer]);
+  }, [styles.generalSettingsSectionContainer, isPlusPlanOn]);
 
   /**
    * Retuns a list of menu items data for authentication section
@@ -309,9 +317,11 @@ function SettingsScreen() {
           styles.w100,
           StyleUtils.getPaddingBottom(bottomTabBarHeight),
         ]}>
+        <PlusBanner />
         {accountMenuItems}
         {generalMenuItems}
         {authenticationMenuItems}
+        <PlusLabRow />
         <SignOutConfirmModal
           isVisible={shouldShowSignoutConfirmModal}
           onConfirm={onSignOut}

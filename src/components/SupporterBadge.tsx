@@ -1,6 +1,7 @@
 import React from 'react';
 import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
+import useIsPlusPlanOn from '@hooks/useIsPlusPlanOn';
 import useLocalize from '@hooks/useLocalize';
 import SupporterUtils from '@libs/SupporterUtils';
 import * as UserUtils from '@libs/UserUtils';
@@ -10,6 +11,7 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import Icon from './Icon';
 import * as KirokuIcons from './Icon/KirokuIcons';
+import {PlusCoinForUser} from './Plus/PlusCoin';
 
 type SupporterBadgeSize = 'small' | 'medium';
 
@@ -73,6 +75,9 @@ type SupporterBadgeForUserProps = {
 
   /** Visual scale — `small` for friend lists, `medium` for profile views. */
   size?: SupporterBadgeSize;
+
+  /** Whether a tap on the coin opens Kiroku Plus. The badge has no taps. */
+  isPressable?: boolean;
 };
 
 /**
@@ -80,11 +85,28 @@ type SupporterBadgeForUserProps = {
  * (current user or a friend) and renders the base badge. Keeps the base
  * component free of state coupling so it remains snapshot-friendly.
  *
- * Short-circuits to `null` when the supporter tier is hidden for this build,
- * before touching Onyx — saves the listener subscription on production
- * builds where the badge can never render.
+ * While Kiroku Plus is on, its coin takes the badge's place, in every build.
+ * With the plan off and the supporter tier hidden for this build it's `null`,
+ * without a subscription to anybody's data. Every badge listens to whether the
+ * plan is on.
  */
-function SupporterBadgeForUser({userID, size}: SupporterBadgeForUserProps) {
+function SupporterBadgeForUser({
+  userID,
+  size = 'medium',
+  isPressable = false,
+}: SupporterBadgeForUserProps) {
+  const isPlanOn = useIsPlusPlanOn();
+
+  if (isPlanOn) {
+    return (
+      <PlusCoinForUser
+        userID={userID}
+        size={SIZE_TO_ICON_SIZE[size]}
+        isPressable={isPressable}
+      />
+    );
+  }
+
   if (!SupporterUtils.isSupporterTierVisible()) {
     return null;
   }
@@ -95,7 +117,7 @@ function SupporterBadgeForUser({userID, size}: SupporterBadgeForUserProps) {
 function SupporterBadgeForUserInner({
   userID,
   size,
-}: SupporterBadgeForUserProps) {
+}: Omit<SupporterBadgeForUserProps, 'isPressable'>) {
   const {auth} = useFirebase();
   const currentUserID = auth?.currentUser?.uid;
   const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);

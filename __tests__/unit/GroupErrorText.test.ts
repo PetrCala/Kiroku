@@ -8,6 +8,7 @@ const KINDS: GroupSessionErrorKind[] = [
   'not_allowed',
   'full',
   'too_many_groups',
+  'plus_limit',
   'not_sharing',
   'session_not_live',
   'leave_current_required',

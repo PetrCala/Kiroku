@@ -45,4 +45,18 @@ function dayAndShortMonth(date: Date, locale: DateFnsLocale): string {
   return /d+\./.test(pattern) ? `${day}. ${month}` : `${day} ${month}`;
 }
 
-export {dayAndShortMonth, shortMonth, shortWeekday};
+/**
+ * A date in a sentence, with the month written out: "8 January", "8. ledna". In
+ * the case Czech uses after a preposition too, so no text has to bend it.
+ */
+function dayAndMonth(
+  date: Date,
+  locale: DateFnsLocale,
+  hasYear = false,
+): string {
+  const pattern = locale.formatLong?.date({width: 'short'}) ?? '';
+  const day = /d+\./.test(pattern) ? 'd. MMMM' : 'd MMMM';
+  return format(date, hasYear ? `${day} yyyy` : day, {locale});
+}
+
+export {dayAndMonth, dayAndShortMonth, shortMonth, shortWeekday};

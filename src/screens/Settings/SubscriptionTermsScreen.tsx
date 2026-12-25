@@ -11,6 +11,7 @@ import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
 import {useUserConnection} from '@context/global/UserConnectionContext';
 import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
 import useLocalize from '@hooks/useLocalize';
+import usePlus from '@hooks/usePlus';
 import type WebViewRequest from '@libs/WebView/types';
 
 function SubscriptionTermsScreen() {
@@ -21,17 +22,23 @@ function SubscriptionTermsScreen() {
     'settingsScreen.subscriptionTermsScreen.loading',
   );
   const [isLoading, setIsLoading] = useState(false);
-  const isSupporterTierVisible = SupporterUtils.isSupporterTierVisible();
+  // Whoever has Kiroku Plus, or had it, gets here from its page also while the
+  // plan is off. The terms are what they agreed to.
+  const {isPlanOn, state} = usePlus();
+  const areTermsVisible =
+    isPlanOn ||
+    state.status !== 'none' ||
+    SupporterUtils.isSupporterTierVisible();
 
   // The Supporter tier is hidden in production, so this page has no in-app entry
   // point there. Bounce back if it is somehow reached (e.g. via deep link) to
   // keep parity with the gated About menu item.
   useEffect(() => {
-    if (isSupporterTierVisible) {
+    if (areTermsVisible) {
       return;
     }
     Navigation.goBack();
-  }, [isSupporterTierVisible]);
+  }, [areTermsVisible]);
 
   const handleStartLoadWithRequest = (request: WebViewRequest) => {
     if (request.url.startsWith('mailto:')) {
@@ -41,7 +48,7 @@ function SubscriptionTermsScreen() {
     return true;
   };
 
-  if (!isSupporterTierVisible) {
+  if (!areTermsVisible) {
     return null;
   }
 

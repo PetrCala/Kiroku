@@ -747,11 +747,6 @@
       "count": 1
     }
   },
-  "src/screens/Settings/Preferences/ColorPaletteScreen.tsx": {
-    "react/jsx-no-leaked-render": {
-      "count": 1
-    }
-  },
   "src/screens/Settings/SettingsScreen.tsx": {
     "arrow-body-style": {
       "count": 3

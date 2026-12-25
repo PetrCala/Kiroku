@@ -68,6 +68,8 @@ const darkTheme = {
   white: colors.white,
   black: colors.black,
   confirmImageBG: colors.pink800,
+  separator: colors.productDark350,
+  brandInk: colors.yellowStrong,
   chartTrendLine: colors.yellow600,
   nearlyTransparent: colors.nearlyTransparent,
   googleButtonBorder: colors.googleButtonBorder,

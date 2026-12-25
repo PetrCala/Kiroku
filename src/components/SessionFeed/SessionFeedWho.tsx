@@ -2,15 +2,20 @@ import React from 'react';
 import {View} from 'react-native';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
+import {PlusCoinForUser} from '@components/Plus/PlusCoin';
 import ProfileImage from '@components/ProfileImage';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import type {UserID} from '@src/types/onyx/OnyxCommon';
 
 const LOCK_SIZE = 12;
+const COIN_SIZE = 15;
 
 type SessionFeedWhoProps = {
+  ownerID: UserID;
+
   photoUrl: string | undefined;
 
   /** The owner's name, or "You" */
@@ -28,6 +33,7 @@ type SessionFeedWhoProps = {
  * it's running or kept private. A long name gives way to that last part.
  */
 function SessionFeedWho({
+  ownerID,
   photoUrl,
   name,
   description,
@@ -45,12 +51,15 @@ function SessionFeedWho({
         <View
           // The name with "Live" or "Only you" beside it. Only the name gives way.
           style={[styles.flexRow, styles.alignItemsCenter, styles.gap2]}>
-          <Text
-            style={[styles.textNormal, styles.textStrong, styles.flexShrink1]}
-            numberOfLines={1}
-            testID="session-feed-owner">
-            {name}
-          </Text>
+          <View style={styles.sessionFeedName}>
+            <Text
+              style={[styles.textNormal, styles.textStrong, styles.flexShrink1]}
+              numberOfLines={1}
+              testID="session-feed-owner">
+              {name}
+            </Text>
+            <PlusCoinForUser userID={ownerID} size={COIN_SIZE} />
+          </View>
           {!!isLive && (
             <View
               style={[styles.flexRow, styles.alignItemsCenter, styles.gap1]}

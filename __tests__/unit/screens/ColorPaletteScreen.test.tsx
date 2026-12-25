@@ -85,6 +85,11 @@ jest.mock('@components/Text', () => mockNothing());
 jest.mock('@screens/Settings/Preferences/PaletteWeekPreview', () =>
   mockNothing(),
 );
+// What there is with Kiroku Plus on has a test of its own (PlusPalettes).
+jest.mock('@screens/Settings/Preferences/PlusPaletteSection', () =>
+  mockNothing(),
+);
+jest.mock('@screens/Settings/Preferences/KeepPaletteBar', () => mockNothing());
 jest.mock('@components/Pressable', () => ({
   PressableWithFeedback: jest.requireActual<{Pressable: unknown}>(
     'react-native',

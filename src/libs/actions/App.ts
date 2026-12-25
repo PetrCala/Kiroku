@@ -99,6 +99,13 @@ const KEYS_TO_PRESERVE: OnyxKey[] = [
   // Same footing (device-level, cosmetic, no user data); clearing it on
   // sign-out would restart the 14-day clock and re-arm a dismissed card.
   ONYXKEYS.TIP_JAR_PROMPT,
+  // When our own ads came up. Same footing again: clearing it would start the
+  // quiet first week over, and bring back an ad that was just closed. What's in
+  // it about a person goes in `cleanupSession`.
+  ONYXKEYS.PLUS_NUDGES,
+  // A test build's settings for Kiroku Plus: about the device in the tester's
+  // hand, not the account. Production builds never read it.
+  ONYXKEYS.PLUS_LAB,
   // How the size and strength bar on the session screen was left. A layout
   // choice with no user data, there again when the same person signs back in.
   ONYXKEYS.IS_SERVING_DETAILS_EXPANDED,

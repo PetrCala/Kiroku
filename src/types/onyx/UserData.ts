@@ -3,6 +3,7 @@ import type TIMEZONES from '@src/TIMEZONES';
 import type {Timestamp, UserID, UserList} from './OnyxCommon';
 import type {DrinkingSessionId} from './DrinkingSession';
 import type FriendRequestList from './FriendRequestList';
+import type PlusRecord from './PlusRecord';
 import type Preferences from './Preferences';
 import type SessionInvite from './SessionInvite';
 import type UserStatus from './UserStatus';
@@ -70,6 +71,9 @@ type UserPrivateData = {
 
   /** Detailed lifecycle status of the supporter subscription. */
   supporter_status?: SupporterStatus | null;
+
+  /** Who has Kiroku Plus, as the server keeps it. Read it through `usePlus`. */
+  plus?: PlusRecord;
 };
 
 /** A model of user's public data */

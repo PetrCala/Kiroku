@@ -39,6 +39,7 @@ import {
   visibilityFromIsPrivate,
 } from '@libs/SessionVisibility';
 import * as DS from '@userActions/DrinkingSession';
+import * as PlusActions from '@userActions/Plus';
 import * as TipJarPromptActions from '@userActions/TipJarPrompt';
 import DateUtils from '@libs/DateUtils';
 import Navigation from '@libs/Navigation/Navigation';
@@ -63,6 +64,7 @@ import MenuItemGroup from '@components/MenuItemGroup';
 import Switch from '@components/Switch';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useFeatureFlag from '@hooks/useFeatureFlag';
+import useIsPlusPlanOn from '@hooks/useIsPlusPlanOn';
 import useResolvedPalette from '@hooks/useResolvedPalette';
 import {getSessionNumbers} from '@libs/SessionNumbers';
 import FriendSessionSummary from './FriendSessionSummary';
@@ -180,6 +182,18 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
   // the back handler covers every way out of this screen: the Confirm button,
   // the header arrow, Android back, the iOS swipe and browser back.
   useEffect(() => () => TipJarPromptActions.armMoment(), []);
+
+  // The same for the page about Kiroku Plus (`useNudge`), which waits for a
+  // finished session and comes up a day or so later. Only for one that has just
+  // ended: an older one is somebody reading, or adding it now.
+  const isPlusMoment = useIsPlusPlanOn() && !session.ongoing;
+  const endedAt = session.end_time;
+  useEffect(() => {
+    if (!isPlusMoment || !endedAt) {
+      return;
+    }
+    return () => PlusActions.armMoment(endedAt);
+  }, [isPlusMoment, endedAt]);
 
   const closeModal = () => {
     // The summary is the flow's leaf: every route into it opens the

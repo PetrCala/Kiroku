@@ -35,6 +35,10 @@ type CalendarProps = {
 };
 
 let mockIsFocused = true;
+const mockNavigation = {
+  isFocused: () => mockIsFocused,
+  addListener: () => () => undefined,
+};
 
 /** What the calendar was drawn with, first to last. */
 const mockDrawn: CalendarProps[] = [];
@@ -143,6 +147,7 @@ jest.mock('@components/Items/MonthlyOverviewCard', () => {
 jest.mock('@react-navigation/native', () => ({
   __esModule: true,
   useIsFocused: () => mockIsFocused,
+  useNavigation: () => mockNavigation,
   useFocusEffect: () => undefined,
 }));
 jest.mock('@context/global/FirebaseContext', () => {

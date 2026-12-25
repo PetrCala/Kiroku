@@ -17,6 +17,8 @@ import SessionSummaryScreen from '@screens/DrinkingSession/SessionSummaryScreen'
 import type CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 import SCREENS from '@src/SCREENS';
+import * as PlusActions from '@userActions/Plus';
+import * as TipJarPromptActions from '@userActions/TipJarPrompt';
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual<Record<string, unknown>>('@react-navigation/native'),
@@ -87,6 +89,7 @@ jest.mock('@hooks/useDrinkProfile', () => ({
 jest.mock('@libs/DrinkRanking', () => ({rankDrinkKeys: () => []}));
 jest.mock('@userActions/DrinkingSession', () => ({}));
 jest.mock('@userActions/TipJarPrompt', () => ({armMoment: jest.fn()}));
+jest.mock('@userActions/Plus', () => ({armMoment: jest.fn()}));
 jest.mock('@libs/Navigation/Navigation', () => ({
   __esModule: true,
   default: {
@@ -312,6 +315,50 @@ describe('leaving the own page', () => {
     renderRoute({sessionId: 's1'});
     startDelete();
     expect(Navigation.dismissModal).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('closing the own page', () => {
+  const plusMoment = jest.mocked(PlusActions.armMoment);
+  const tipJarMoment = jest.mocked(TipJarPromptActions.armMoment);
+
+  beforeEach(() => {
+    plusMoment.mockClear();
+    tipJarMoment.mockClear();
+  });
+
+  it('is the moment for the tip jar, and for Kiroku Plus while it is on', () => {
+    mockedFlag.mockReturnValue(true);
+    renderRoute({sessionId: 's1'});
+    expect(tipJarMoment).not.toHaveBeenCalled();
+    expect(plusMoment).not.toHaveBeenCalled();
+    screen.unmount();
+    expect(tipJarMoment).toHaveBeenCalledTimes(1);
+    // With the end of the session, which says whether it's too long ago.
+    expect(plusMoment.mock.calls).toEqual([[SOLO_SESSION.end_time]]);
+  });
+
+  it('is nothing to Kiroku Plus while the plan is off', () => {
+    renderRoute({sessionId: 's1'});
+    screen.unmount();
+    expect(tipJarMoment).toHaveBeenCalledTimes(1);
+    expect(plusMoment).not.toHaveBeenCalled();
+  });
+
+  it('is nothing to Kiroku Plus while the session is on', () => {
+    mockedFlag.mockReturnValue(true);
+    mockSession = {...SOLO_SESSION, ongoing: true};
+    renderRoute({sessionId: 's1'});
+    screen.unmount();
+    expect(plusMoment).not.toHaveBeenCalled();
+  });
+
+  it("isn't one on a friend's page", () => {
+    mockedFlag.mockReturnValue(true);
+    renderRoute({sessionId: 's1', ownerID: 'friend-1'});
+    screen.unmount();
+    expect(tipJarMoment).not.toHaveBeenCalled();
+    expect(plusMoment).not.toHaveBeenCalled();
   });
 });
 

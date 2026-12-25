@@ -3,14 +3,16 @@
 
 /**
  * Home is where the session feed's two groups first differ, and where the
- * experiment that changes nothing is counted (docs/experiments.md §2.4). Both
+ * experiment that changes nothing is counted (docs/experiments.md §2.4). So does
+ * Kiroku Plus once it's tried out: its ads, or the tip jar's card. All of them
  * have to be counted in both groups: one that's missing, or only counted where
- * the feed is drawn, spoils the result and shows nowhere else.
+ * the new thing is drawn, spoils the result and shows nowhere else.
  */
-import {act, render} from '@testing-library/react-native';
+import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import Onyx from 'react-native-onyx';
 import * as FeatureFlags from '@libs/FeatureFlags';
+import * as HomeLook from '@libs/Plus/homeLook';
 import HomeScreen from '@screens/HomeScreen';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type Experiment from '@src/types/onyx/Experiment';
@@ -68,6 +70,7 @@ jest.mock('@components/NotificationCenter/NotificationBell', () =>
   mockNothing(),
 );
 jest.mock('@components/OfflineIndicator', () => mockNothing());
+jest.mock('@components/PlusAds/PlusHomeCard', () => mockNothing());
 jest.mock('@components/ProfileImage', () => mockNothing());
 jest.mock('@components/SessionInvitesCard', () => mockNothing());
 jest.mock('@components/SessionsCalendar', () => mockNothing());
@@ -88,8 +91,13 @@ jest.mock('@context/global/FirebaseContext', () => ({
   }),
 }));
 let mockIsInFront = true;
+const mockNavigation = {
+  isFocused: () => mockIsInFront,
+  addListener: () => () => undefined,
+};
 jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => mockIsInFront,
+  useNavigation: () => mockNavigation,
   useFocusEffect: () => undefined,
 }));
 jest.mock('@navigation/Navigation', () => mockNothing());
@@ -169,8 +177,15 @@ afterEach(() => {
   act(() => FeatureFlags.setAccountID(null));
 });
 
-/** Home for an account, with the feed and the check at these shares. */
-async function renderHome(feed: number, check: number) {
+/**
+ * Home for an account, with the feed and the check at these shares. Kiroku Plus
+ * is only tried out when it's given one.
+ */
+async function renderHome(
+  feed: number,
+  check: number,
+  plus?: Record<string, Experiment>,
+) {
   FeatureFlags.setAccountID(ACCOUNT);
   await Onyx.set(ONYXKEYS.CONFIG, {
     app_settings: {},
@@ -179,6 +194,7 @@ async function renderHome(feed: number, check: number) {
     experiments: {
       SESSION_FEED: experiment('feed_1', feed),
       AA_CHECK: experiment('check_1', check),
+      ...plus,
     },
   });
   const getHome = () => {
@@ -237,3 +253,25 @@ it.each([
     ]);
   },
 );
+
+it.each([
+  {flag: 'KIROKU_PLUS', plus: 100, group: 'treatment'},
+  {flag: 'KIROKU_PLUS', plus: 0, group: 'control'},
+  {flag: 'KIROKU_PLUS_B', plus: 100, group: 'treatment'},
+  {flag: 'KIROKU_PLUS_B', plus: 0, group: 'control'},
+])('Home counts $flag in the $group group', async ({flag, plus, group}) => {
+  await renderHome(0, 0, {[flag]: experiment('plus_1', plus)});
+  expect(mockLogOnce).toHaveBeenCalledWith(
+    expect.anything(),
+    'experiment_exposed',
+    {flag, experiment: 'plus_1', group},
+  );
+});
+
+// So that no page of ours opens over somebody who has begun to do something.
+it('hears of every touch on Home, and takes none', async () => {
+  const touchHome = jest.spyOn(HomeLook, 'touchHome');
+  await renderHome(100, 100);
+  expect(fireEvent(screen.root, 'startShouldSetResponderCapture')).toBe(false);
+  expect(touchHome).toHaveBeenCalledTimes(1);
+});
