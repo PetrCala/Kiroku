@@ -25,10 +25,16 @@ import type {
   SessionStartedAtParams,
   ForgotPasswordSuccessParams,
   FriendRequestsCountParams,
+  GroupFigureBeforeParams,
+  GroupFigureParams,
   GroupFreeDaysParams,
   GroupInviteLinkParams,
   GroupNameParams,
+  GroupOutOfParams,
   GroupPeopleParams,
+  GroupRowTextParams,
+  GroupShareParams,
+  GroupSinceParams,
   InviteDisplayNameParams,
   InviteLinkParams,
   SessionInviteFromParams,
@@ -113,11 +119,17 @@ const GROUP_NOUN = {
 
 /**
  * Whether "z" and "s" in front of a number turn into "ze" and "se", because of
- * how it starts when it's read out ("6 ze 7 dnů", "se 3 lidmi"). Right up to 39,
- * which is as far as the days of a month and the other people in a group go.
+ * how it starts when it's read out ("6 ze 7 dnů", "se 3 lidmi", "z 50", "ze
+ * 182"). Right up to 499, further than the days of a year go.
  */
 function takesVowelBefore(count: number): boolean {
-  return count >= 30 || [2, 3, 4, 6, 7, 13, 14, 16, 17].includes(count);
+  if (count >= 100) {
+    return true;
+  }
+  // From 20 up the tens are read first, and of those these four start so.
+  return count >= 20
+    ? [3, 4, 6, 7].includes(Math.floor(count / 10))
+    : [2, 3, 4, 6, 7, 13, 14, 16, 17].includes(count);
 }
 
 /** After "v", for "in November". */
@@ -2083,6 +2095,101 @@ export default {
       hiddenFromAll:
         'Svá data skrýváte před všemi přáteli, proto ve srovnání nejste.',
       openPrivacy: 'Otevřít nastavení soukromí',
+    },
+    statistics: {
+      title: 'Statistiky',
+      open: 'Srovnat statistiky',
+      figures: {
+        label: 'Co srovnat',
+        freeDays: 'Bez alkoholu',
+        units: 'Jednotky',
+        sessions: 'Relace',
+        drinks: 'Drinky',
+      },
+      cards: {
+        freeDays: 'Dny bez alkoholu',
+        units: 'Jednotky',
+        unitsPerDay: 'Jednotky na den s alkoholem',
+        sessions: 'Relace',
+        drinks: 'Co kdo pije',
+        drinksOfTwo: 'Co kdo pije',
+      },
+      change: {
+        more: ({amount, when}: StatsAmountParams & StatsWhenParams) =>
+          `O ${amount} více než ${when}.`,
+        fewer: ({amount, when}: StatsAmountParams & StatsWhenParams) =>
+          `O ${amount} méně než ${when}.`,
+        same: ({when}: StatsWhenParams) => `Zhruba stejně jako ${when}.`,
+        none: ({when}: StatsWhenParams) => `Stejně jako ${when}.`,
+      },
+      until: ({date}: StatsDateParams) => `do ${date}`,
+      before: ({text}: StatsTextParams) => `dříve ${text}`,
+      outOf: ({text, total}: GroupOutOfParams) =>
+        `${text} ${takesVowelBefore(total) ? 'ze' : 'z'} ${total}`,
+      since: ({date}: StatsDateParams) => `od ${date}`,
+      unitsPerDay: ({text}: StatsTextParams) => `${text} na den s alkoholem`,
+      kinds: {
+        beer: ({share}: GroupShareParams) => `${share} pivo`,
+        wine: ({share}: GroupShareParams) => `${share} víno`,
+        cocktail: ({share}: GroupShareParams) => `${share} koktejly`,
+        shot: ({share}: GroupShareParams) => `${share} panáky`,
+        other: ({share}: GroupShareParams) => `${share} jiné`,
+      },
+      monthOnly: 'Srovnává jen tento a minulý měsíc',
+      daysOnly: 'Srovnává jen dny',
+      nothingLogged: 'Bez záznamů',
+      noDrinks: 'Žádné drinky',
+      rowA11y: {
+        figure: ({name, figure, when}: GroupFigureParams) =>
+          `${name}: ${figure} ${when}.`,
+        before: ({figure, when}: GroupFigureBeforeParams) =>
+          `${Str.UCFirst(when)} to bylo ${figure}.`,
+        text: ({name, text}: GroupRowTextParams) => `${name}: ${text}.`,
+        since: ({name, date}: GroupSinceParams) => `${name}, od ${date}`,
+        opensPair: 'Zobrazí vás vedle sebe',
+        opensMonth: 'Zobrazí tento a minulý měsíc',
+      },
+      pair: {
+        title: ({displayName}: InviteDisplayNameParams) =>
+          `Vy a ${displayName}`,
+        daysOnly: ({displayName}: InviteDisplayNameParams) =>
+          `${displayName} srovnává jen dny.`,
+        openProfile: 'Otevřít profil',
+      },
+      note: 'Soukromé relace se nepočítají.',
+      noteUnits: 'Drinky všech se počítají ve vašich jednotkách.',
+      onlyYou: 'Zatím tu nesrovnává nikdo z vašich přátel.',
+      compareMore: 'Srovnávat i jednotky, relace a drinky',
+      changeSharing: 'Změnit, co sdílíte',
+      loading: 'Načítání statistik',
+      offline: 'Toto období se zobrazí, až budete online.',
+      failed: 'Toto období se nepodařilo načíst.',
+      failedToRefresh: 'Nejnovější údaje se nepodařilo načíst.',
+      offer: {
+        title: 'Jak jste na tom mezi sebou?',
+        text: `Srovnejte si s přáteli v ${GROUP_NOUN.locative} dny bez alkoholu, jednotky, relace a drinky za kterýkoli týden, měsíc nebo rok.`,
+        terms:
+          'Přátelé, kteří tu srovnávají teď nebo začnou později, uvidí totéž o vás: kolik máte dnů bez alkoholu, kolik jednotek a relací a jaké druhy drinků, a to za kterékoli období. Soukromé relace se nepočítají. Místa a časy se nikdy neukazují.',
+        accept: 'Srovnávat',
+        notNow: 'Teď ne',
+        onlyFreeDays: 'Srovnávat jen dny bez alkoholu',
+        folded: 'Srovnat si statistiky s přáteli',
+      },
+    },
+    sharing: {
+      title: 'Co sdílíte',
+      text: 'Přátelé, kteří tu srovnávají teď nebo začnou později, uvidí to, co vyberete, a vy uvidíte totéž o nich. Soukromé relace se nepočítají. Místa a časy se nikdy neukazují.',
+      amounts: 'Všechno',
+      amountsDetail:
+        'Dny bez alkoholu, jednotky, relace a druhy drinků, za kterékoli období',
+      days: 'Jen dny bez alkoholu',
+      daysDetail: 'Kolik jich máte, za kterékoli období. Bez množství a drinků',
+      nothing: 'Nic',
+      nothingDetail:
+        'Vaše čísla odsud nikdo neuvidí a vy neuvidíte čísla ostatních',
+      month: 'Jen tento a minulý měsíc',
+      monthDetail: 'Dny bez alkoholu a to, co obvykle pijete',
+      couldNotChange: 'Změnu se nepodařilo uložit. Zkuste to znovu.',
     },
     members: {
       title: 'Lidé',

@@ -24,10 +24,16 @@ import type {
   SessionStartedAtParams,
   ForgotPasswordSuccessParams,
   FriendRequestsCountParams,
+  GroupFigureBeforeParams,
+  GroupFigureParams,
   GroupFreeDaysParams,
   GroupInviteLinkParams,
   GroupNameParams,
+  GroupOutOfParams,
   GroupPeopleParams,
+  GroupRowTextParams,
+  GroupShareParams,
+  GroupSinceParams,
   InviteDisplayNameParams,
   InviteLinkParams,
   SessionInviteFromParams,
@@ -2014,6 +2020,113 @@ export default {
       hiddenFromAll:
         "You hide your data from all friends, so you're not in the comparison.",
       openPrivacy: 'Open privacy settings',
+    },
+    // Comparing statistics (docs/group-statistics.md). Nothing in here compares
+    // the user with somebody else or says anything about somebody else's change.
+    statistics: {
+      title: 'Statistics',
+      // On the group's page.
+      open: 'Compare statistics',
+      // What there is to compare: short on the tabs, whole on the card.
+      figures: {
+        label: 'What to compare',
+        freeDays: 'Alcohol-free',
+        units: 'Units',
+        sessions: 'Sessions',
+        drinks: 'Drinks',
+      },
+      cards: {
+        freeDays: 'Alcohol-free days',
+        units: 'Units',
+        unitsPerDay: 'Units on a day with drinks',
+        sessions: 'Sessions',
+        drinks: 'What everyone drinks',
+        drinksOfTwo: 'What each of you drinks',
+      },
+      // The user's own change. `when` is one of `periodStatistics.when`.
+      change: {
+        more: ({amount, when}: StatsAmountParams & StatsWhenParams) =>
+          `${amount} more than ${when}.`,
+        fewer: ({amount, when}: StatsAmountParams & StatsWhenParams) =>
+          `${amount} fewer than ${when}.`,
+        same: ({when}: StatsWhenParams) => `About the same as ${when}.`,
+        none: ({when}: StatsWhenParams) => `As many as ${when}.`,
+      },
+      // Up to where the days count, in a period that isn't over.
+      until: ({date}: StatsDateParams) => `by ${date}`,
+      before: ({text}: StatsTextParams) => `was ${text}`,
+      outOf: ({text, total}: GroupOutOfParams) => `${text} of ${total}`,
+      since: ({date}: StatsDateParams) => `since ${date}`,
+      unitsPerDay: ({text}: StatsTextParams) => `${text} on a day with drinks`,
+      // What somebody drinks, as a part of all their drinks.
+      kinds: {
+        beer: ({share}: GroupShareParams) => `${share} beer`,
+        wine: ({share}: GroupShareParams) => `${share} wine`,
+        cocktail: ({share}: GroupShareParams) => `${share} cocktails`,
+        shot: ({share}: GroupShareParams) => `${share} shots`,
+        other: ({share}: GroupShareParams) => `${share} other`,
+      },
+      // In place of a figure, and never a 0.
+      monthOnly: 'Compares only this month and last',
+      daysOnly: 'Compares days only',
+      nothingLogged: 'Nothing logged',
+      noDrinks: 'No drinks',
+      // A row, for screen readers: whole sentences, as the bars aren't read.
+      rowA11y: {
+        figure: ({name, figure, when}: GroupFigureParams) =>
+          `${name}: ${figure} ${when}.`,
+        before: ({figure, when}: GroupFigureBeforeParams) =>
+          `${Str.UCFirst(when)} it was ${figure}.`,
+        text: ({name, text}: GroupRowTextParams) => `${name}: ${text}.`,
+        since: ({name, date}: GroupSinceParams) => `${name}, since ${date}`,
+        opensPair: 'Shows the two of you side by side',
+        opensMonth: 'Shows this month and last',
+      },
+      pair: {
+        title: ({displayName}: InviteDisplayNameParams) =>
+          `You and ${displayName}`,
+        daysOnly: ({displayName}: InviteDisplayNameParams) =>
+          `${displayName} compares days only.`,
+        openProfile: 'Open profile',
+      },
+      note: "Private sessions aren't counted.",
+      noteUnits: "Everyone's drinks are counted in your units.",
+      onlyYou: 'None of your friends here compare yet.',
+      compareMore: 'Compare units, sessions and drinks too',
+      changeSharing: 'Change what you share',
+      loading: 'Loading the statistics',
+      offline: 'Connect to see this period.',
+      failed: "Couldn't load this period.",
+      // What's on screen is whole, only not the newest there is.
+      failedToRefresh: "Couldn't load the latest figures.",
+      // Asking first. There are no figures before a yes.
+      offer: {
+        title: 'How does everyone compare?',
+        text: `Compare alcohol-free days, units, sessions and drinks with your friends in the ${GROUP_NOUN.one}, for any week, month or year.`,
+        terms:
+          'Friends here who compare, now or later, see the same of you: how many alcohol-free days you had, how many units and sessions, and what kinds of drink, for any period. Private sessions are left out. Places and times are never shown.',
+        accept: 'Compare',
+        notNow: 'Not now',
+        onlyFreeDays: 'Compare only alcohol-free days',
+        // The offer once it's been put away.
+        folded: 'Compare statistics with friends',
+      },
+    },
+    // What of the user's own the others in a group see, and so what the user
+    // sees of theirs. Each choice says what it shows, as nothing asks again.
+    sharing: {
+      title: 'What you share',
+      text: 'Friends here who compare, now or later, see what you choose, and you see the same of them. Private sessions are left out. Places and times are never shown.',
+      amounts: 'Everything',
+      amountsDetail:
+        'Alcohol-free days, units, sessions and the kinds of drink you have, for any period',
+      days: 'Only alcohol-free days',
+      daysDetail: 'How many you had, for any period. No amounts and no drinks',
+      nothing: 'Nothing',
+      nothingDetail: "Nobody here sees your figures, and you don't see theirs",
+      month: 'Only this month and last',
+      monthDetail: 'Alcohol-free days and your usual drink',
+      couldNotChange: "Couldn't change what you share. Try again.",
     },
     members: {
       title: 'People',

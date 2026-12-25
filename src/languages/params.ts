@@ -137,6 +137,36 @@ type GroupFreeDaysParams = {
   days: number;
 };
 
+/** So many of so many days, the first as it's written out. */
+type GroupOutOfParams = {
+  text: string;
+  total: number;
+};
+
+/** One of `groups.statistics.kinds`, with its part as it's written out. */
+type GroupShareParams = {share: string};
+
+/** Somebody's figure with its noun, and when it was: "61 units", "by 24 December". */
+type GroupFigureParams = {
+  name: string;
+  figure: string;
+  when: string;
+};
+
+/** The same figure of the period before. The noun has been said by then. */
+type GroupFigureBeforeParams = Omit<GroupFigureParams, 'name'>;
+
+/** What a row says in place of a figure. */
+type GroupRowTextParams = {
+  name: string;
+  text: string;
+};
+
+type GroupSinceParams = {
+  name: string;
+  date: string;
+};
+
 type LastSessionSummaryParams = {
   when: string;
   units: string;
@@ -392,10 +422,16 @@ export type {
   SessionStartedAtParams,
   ForgotPasswordSuccessParams,
   FriendRequestsCountParams,
+  GroupFigureBeforeParams,
+  GroupFigureParams,
   GroupFreeDaysParams,
   GroupInviteLinkParams,
   GroupNameParams,
+  GroupOutOfParams,
   GroupPeopleParams,
+  GroupRowTextParams,
+  GroupShareParams,
+  GroupSinceParams,
   InviteDisplayNameParams,
   InviteLinkParams,
   SessionInviteFromParams,

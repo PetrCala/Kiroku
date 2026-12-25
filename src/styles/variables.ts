@@ -191,6 +191,11 @@ export default {
   groupMonthPhotoSize: 36,
   groupMonthRowGap: 12,
   groupUsualIconSize: 14,
+  // Comparing statistics: a photo in the list, and one of the two side by side.
+  groupFigurePhotoSize: 32,
+  groupPairPhotoSize: 40,
+  groupPairFigureFontSize: getValueUsingPixelRatio(19, 25),
+  groupPairFigureLineHeight: getValueUsingPixelRatio(24, 32),
   // As tall as what comes in their place on a group's page.
   groupSessionSkeletonHeight: 92,
   groupFeedSkeletonHeight: 144,

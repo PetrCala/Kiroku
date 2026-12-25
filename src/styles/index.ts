@@ -4408,6 +4408,185 @@ const staticStyles = (theme: ThemeColors) =>
       paddingHorizontal: 16,
     },
 
+    // Comparing statistics (docs/group-statistics.md). What isn't here is from
+    // Statistics itself: the time control, the cards and their texts.
+
+    // What to compare, on two lines where it doesn't fit on one.
+    groupFigureTabs: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      columnGap: 8,
+      marginHorizontal: 12,
+    },
+
+    // The room of the target is all under the pill, where it's also the gap to
+    // the card. Over it there's the target of the comparison (`PeriodBar`), and
+    // the two mustn't share any.
+    groupFigureTab: {
+      minHeight: variables.touchTargetSize,
+      paddingBottom: 10,
+    },
+
+    groupFigureTabPill: {
+      flexGrow: 1,
+      justifyContent: 'center',
+      minHeight: 34,
+      paddingHorizontal: 12,
+      borderRadius: 17,
+      backgroundColor: theme.cardBG,
+    },
+
+    // Under a comparison that can't be switched the bar is lower. This keeps the
+    // pills where they are when the period changes to one like that.
+    groupFigureTabsUnderText: {
+      marginTop: STATS_SWITCH_REACH,
+    },
+
+    // What the two bars stand for, a sample of each before its text.
+    groupFigureLegend: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      columnGap: 14,
+    },
+
+    groupFigureLegendItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+
+    groupFigureLegendBar: {
+      width: 14,
+    },
+
+    groupFigureRows: {
+      marginTop: 4,
+      marginBottom: -4,
+    },
+
+    // Somebody's row on a card: 48 high, and higher with a line under the name.
+    groupFigureRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      minHeight: variables.componentSizeMedium,
+      paddingVertical: 6,
+    },
+
+    groupFigurePhoto: {
+      width: variables.groupFigurePhotoSize,
+      height: variables.groupFigurePhotoSize,
+      borderRadius: variables.groupFigurePhotoSize / 2,
+    },
+
+    // At the end of a row that opens something. Kept free on one that doesn't,
+    // so that every bar of a card is measured on the same length.
+    groupFigureRowEnd: {
+      width: variables.iconSizeExtraSmall,
+    },
+
+    // The name on the left and the figure on the right. With large text the
+    // figure goes under the name, whole.
+    groupFigureTexts: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'baseline',
+      justifyContent: 'space-between',
+      columnGap: 8,
+    },
+
+    // The place of such a line of text while there's none yet.
+    groupFigureTextsHeld: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      height: variables.fontSizeNormalHeight,
+    },
+
+    groupPairTextsHeld: {
+      height: variables.groupPairFigureLineHeight,
+    },
+
+    groupFigureLegendHeld: {
+      justifyContent: 'center',
+      height: variables.lineHeightLarge,
+    },
+
+    groupFigureBars: {
+      gap: 2,
+      marginTop: 4,
+    },
+
+    // The place of a bar, kept when there's nothing to draw.
+    groupFigureBarPlace: {
+      height: 6,
+    },
+
+    groupFigureBarNow: {
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: theme.chartInk,
+    },
+
+    groupFigureBarMine: {
+      backgroundColor: theme.text,
+    },
+
+    groupFigureBarBefore: {
+      height: 3,
+      borderRadius: 1.5,
+      backgroundColor: theme.chartComparison,
+    },
+
+    // A text that's only pointed to from elsewhere, for a screen reader.
+    groupFigureHint: {
+      display: 'none',
+    },
+
+    // The two side by side: their names over the cards, and rows without photos.
+    groupPairHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      marginHorizontal: 26,
+      paddingBottom: 12,
+    },
+
+    groupPairPerson: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+
+    groupPairPersonEnd: {
+      justifyContent: 'flex-end',
+    },
+
+    groupPairLegend: {
+      marginHorizontal: 26,
+      marginBottom: 8,
+    },
+
+    groupPairPhoto: {
+      width: variables.groupPairPhotoSize,
+      height: variables.groupPairPhotoSize,
+      borderRadius: variables.groupPairPhotoSize / 2,
+    },
+
+    groupPairRow: {
+      justifyContent: 'center',
+      minHeight: variables.touchTargetSize,
+      paddingVertical: 2,
+    },
+
+    groupPairFigure: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      color: theme.text,
+      fontSize: variables.groupPairFigureFontSize,
+      lineHeight: variables.groupPairFigureLineHeight,
+    },
+
     // One of the groups over the friend list, when inviting to a shared session.
     groupChip: {
       flexDirection: 'row',
@@ -4911,6 +5090,14 @@ const dynamicStyles = (theme: ThemeColors) =>
       ({
         borderRadius: size / 2 + variables.stackedAvatarBorderWidth,
         borderColor: ringColor,
+      }) satisfies ViewStyle,
+
+    // How much of its place a bar of a group's statistics takes, 0 to 1. Never
+    // less than a dot, because no bar at all is what a 0 has.
+    groupFigureBarLength: (part: number) =>
+      ({
+        width: `${part * 100}%`,
+        minWidth: 6,
       }) satisfies ViewStyle,
 
     groupTileSize: (size: number) =>
