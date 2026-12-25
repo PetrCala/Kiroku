@@ -156,6 +156,13 @@ jest.mock('@hooks/useWaitForNavigation', () => ({
   default: () => (action: () => void) => action,
 }));
 
+// The tabs' position is a shared value, and worklets' native part can't start
+// in a test.
+jest.mock('react-native-worklets', () =>
+  jest.requireActual<Record<string, unknown>>(
+    'react-native-worklets/lib/module/mock',
+  ),
+);
 jest.mock('@components/ScreenWrapper', () => ({
   __esModule: true,
   default: ({children}: {children: React.ReactNode}) => children,

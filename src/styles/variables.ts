@@ -127,6 +127,9 @@ export default {
   sessionSummaryUnitsLineHeight: 48,
   // The title is 17 and grows with the phone's text size, so its line does too.
   notificationsEmptyTitleLineHeight: getValueUsingPixelRatio(22, 25),
+  // The session screen's tab bar: the space around its tabs and between them.
+  sessionTabsPadding: 4,
+  sessionTabsGap: 4,
   // One drink in the session screen's list of the newest ones.
   sessionDrinkRowHeight: 52,
   // One row of the session screen's drink wheel.

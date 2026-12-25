@@ -386,6 +386,25 @@ export class SessionPage {
     return this.page.getByTestId('session-details-tab');
   }
 
+  /**
+   * Drag sideways from `start` by `distance` px, negative to the left, and keep
+   * holding. The tabs follow; `page.mouse.up()` lets go.
+   */
+  async dragTabs(start: Locator, distance: number): Promise<void> {
+    const box = await start.boundingBox();
+    if (!box) {
+      throw new Error('The place to drag from is not on screen');
+    }
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const steps = 12;
+    await this.page.mouse.move(x, y);
+    await this.page.mouse.down();
+    for (let step = 1; step <= steps; step++) {
+      await this.page.mouse.move(x + (distance * step) / steps, y);
+    }
+  }
+
   // A row of the Details tab, by its label ("Note", "Private", ...).
   detailsRow(name: string | RegExp): Locator {
     return this.detailsPanel().getByRole('menuitem', {name});

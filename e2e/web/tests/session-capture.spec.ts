@@ -1,3 +1,4 @@
+import type {Locator} from '@playwright/test';
 import {test, expect} from '../fixtures/auth';
 import {HomePage} from '../pages/HomePage';
 import {SessionPage} from '../pages/SessionPage';
@@ -101,6 +102,79 @@ test.describe('session capture screen', {tag: '@dev-build'}, () => {
     await deleted;
     await expect(homePage.screen()).toBeVisible();
     await expect(session.liveScreen()).toBeHidden();
+
+    expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
+      [],
+    );
+  });
+
+  test('moves between the tabs under the finger', async ({authedPage}) => {
+    const errors = trackErrors(authedPage);
+    const homePage = new HomePage(authedPage);
+    const session = new SessionPage(authedPage);
+
+    await homePage.goto();
+    await expect(homePage.screen()).toBeVisible();
+    test.skip(
+      !(await hasE2EHooks(authedPage)),
+      'Needs a dev build (npm run web or a preview channel): the page hooks are __DEV__ only.',
+    );
+    await authedPage.evaluate(() => {
+      window.kirokuE2E?.setFeatureFlag('SESSIONS_V2_SCHEMA', true);
+    });
+
+    await session.startLiveSession();
+    await expect(session.addTab()).toHaveAttribute('aria-selected', 'true');
+    // Built, but out of sight and out of reach until it is needed.
+    await expect(session.detailsPanel()).toBeAttached();
+    await expect(session.detailsPanel()).toBeHidden();
+    const width = authedPage.viewportSize()?.width ?? 0;
+    const panelLeft = async (panel: Locator) =>
+      (await panel.boundingBox())?.x ?? Number.NaN;
+
+    // Both tabs are on screen while the finger is down, side by side.
+    await session.dragTabs(session.addDrinkButton(), -180);
+    await expect(session.detailsPanel()).toBeVisible();
+    const addLeft = await panelLeft(session.addPanel());
+    expect(addLeft).toBeLessThan(-100);
+    expect(addLeft).toBeGreaterThan(-181);
+    expect(await panelLeft(session.detailsPanel())).toBeCloseTo(
+      addLeft + width,
+      0,
+    );
+    await expect(session.addTab()).toHaveAttribute('aria-selected', 'true');
+
+    // Letting go there takes the swipe the rest of the way, and doesn't press
+    // the button it started on.
+    await authedPage.mouse.up();
+    await expect(session.detailsTab()).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => panelLeft(session.detailsPanel())).toBe(0);
+    await expect(session.addPanel()).toBeHidden();
+
+    // A short drag that stops before it is let go slides back, and doesn't open
+    // the row it started on either.
+    await session.dragTabs(session.detailsRow('Note'), 90);
+    await expect(session.addPanel()).toBeVisible();
+    await authedPage.waitForTimeout(300);
+    await authedPage.mouse.up();
+    await expect.poll(() => panelLeft(session.detailsPanel())).toBe(0);
+    await expect(session.detailsTab()).toHaveAttribute('aria-selected', 'true');
+    await expect(session.addPanel()).toBeHidden();
+    await expect(session.liveScreen()).toBeVisible();
+
+    // A longer one goes back to the first tab, whose wheel still turns.
+    await session.dragTabs(session.detailsRow('Note'), 220);
+    await authedPage.mouse.up();
+    await expect(session.addTab()).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(() => panelLeft(session.addPanel())).toBe(0);
+    await expect(session.detailsPanel()).toBeHidden();
+    await expect(session.drinkRows()).toHaveCount(0);
+    const drinkKey = await session.selectedDrinkKey();
+    await session.turnWheel(1);
+    await expect.poll(() => session.selectedDrinkKey()).not.toBe(drinkKey);
+
+    await session.discardAndConfirm();
+    await expect(homePage.screen()).toBeVisible();
 
     expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
       [],
