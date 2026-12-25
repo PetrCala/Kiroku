@@ -34,6 +34,7 @@ const CALM: NudgeInput = {
   now: NOW,
   isPlanOn: true,
   plan,
+  isSoldHere: true,
   hasPlus: false,
   isOffline: false,
   isSessionLive: false,
@@ -67,6 +68,7 @@ describe.each(SURFACES)('%s', surface => {
 
   it.each<[string, Partial<NudgeInput>, string]>([
     ['the plan is off', {isPlanOn: false}, 'plan_off'],
+    ["Plus can't be bought here", {isSoldHere: false}, 'not_sold_here'],
     ["the app doesn't know yet", {hasPlus: undefined}, 'plus_unknown'],
     ['they have Plus', {hasPlus: true}, 'has_plus'],
     [

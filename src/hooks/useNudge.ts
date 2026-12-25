@@ -22,6 +22,7 @@ import {
   shouldShow,
 } from '@libs/Plus/nudges';
 import type {PlusAd} from '@libs/Plus/nudges';
+import {isSoldHere} from '@libs/Plus/ownStore';
 import {PLUS_ADS} from '@libs/Plus/plan';
 import type {PlusAdId, PlusSurface} from '@libs/Plus/plan';
 import getPlusNow from '@libs/Plus/time';
@@ -98,14 +99,15 @@ const isLiveSelector = (session: OnyxEntry<DrinkingSession>) =>
  * stay as they are until it does so again.
  *
  * Only for Home and what is on it: it goes by that screen's focus. With the
- * plan off, for somebody with Plus and during a session it doesn't listen to
- * the sessions at all.
+ * plan off, where Plus can't be bought, for somebody with Plus and during a
+ * session it doesn't listen to the sessions at all.
  */
 function useNudge(surface: PlusSurface): Nudge | null {
   const {auth} = useFirebase();
   const {isPlanOn, state, plan} = usePlus();
   const lab = usePlusLab();
   const dayOffset = lab?.dayOffset;
+  const canBuyHere = isSoldHere(lab);
   const {isOffline} = useNetwork();
   const areGroupsOn = useGroupsEnabled();
   const {isModalOpen, isHomeAsking} = useNudgeCover();
@@ -128,6 +130,7 @@ function useNudge(surface: PlusSurface): Nudge | null {
   // What rules every ad out without looking at a single session.
   const isPossible =
     isPlanOn &&
+    canBuyHere &&
     state.isKnown &&
     !state.hasPlus &&
     !isSessionLive &&
@@ -236,6 +239,7 @@ function useNudge(surface: PlusSurface): Nudge | null {
           now: visit.now,
           isPlanOn,
           plan,
+          isSoldHere: canBuyHere,
           hasPlus: state.isKnown ? state.hasPlus : undefined,
           isOffline,
           isSessionLive,

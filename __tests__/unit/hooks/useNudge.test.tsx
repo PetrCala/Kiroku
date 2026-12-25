@@ -12,6 +12,7 @@ import Onyx from 'react-native-onyx';
 import useNudge from '@hooks/useNudge';
 import * as useCachedDrinkingSessions from '@hooks/useCachedDrinkingSessions';
 import * as FeatureFlags from '@libs/FeatureFlags';
+import getPlatform from '@libs/getPlatform';
 import type {PlusSurface} from '@libs/Plus/plan';
 import * as PlusActions from '@userActions/Plus';
 import CONST from '@src/CONST';
@@ -22,6 +23,12 @@ const ME = 'account-a';
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const NOW = new Date(2026, 5, 15, 12).getTime();
+
+// Asked for while the app's modules load, so it needs an answer from the start.
+jest.mock('@libs/getPlatform', () => ({
+  __esModule: true,
+  default: jest.fn(() => 'ios'),
+}));
 
 const mockAuth = {
   currentUser: {
@@ -165,6 +172,7 @@ beforeAll(() => {
 beforeEach(async () => {
   mockFocus.isFocused = true;
   mockNetwork.isOffline = false;
+  jest.mocked(getPlatform).mockReturnValue(CONST.PLATFORM.IOS);
   mockAuth.currentUser.metadata.creationTime = new Date(
     NOW - 100 * DAY,
   ).toUTCString();
@@ -217,6 +225,13 @@ describe('while there is nothing to decide', () => {
   it.each<[string, () => Promise<void>]>([
     ['the plan is off', () => setFlags({})],
     [
+      "Plus can't be bought here",
+      () => {
+        jest.mocked(getPlatform).mockReturnValue(CONST.PLATFORM.WEB);
+        return Promise.resolve();
+      },
+    ],
+    [
       'they have Plus',
       () =>
         change(() =>
@@ -247,6 +262,24 @@ describe('while there is nothing to decide', () => {
     expect(read).toHaveBeenCalled();
     read.mock.calls.forEach(([isNeeded]) => expect(isNeeded).toBe(false));
   });
+});
+
+describe('on the web, where nothing is sold', () => {
+  beforeEach(() => {
+    jest.mocked(getPlatform).mockReturnValue(CONST.PLATFORM.WEB);
+  });
+
+  it.each(['HOME_CARD', 'FEED_CARD'] as const)(
+    'shows no %s, until a tester pretends that there is a store',
+    async surface => {
+      const {result} = await renderNudge(surface);
+      expect(result.current).toBeNull();
+      await change(() =>
+        Onyx.set(ONYXKEYS.PLUS_LAB, {plan: 'on', store: {isOn: true}}),
+      );
+      expect(result.current?.ad.id).toBe('ad_free');
+    },
+  );
 });
 
 describe('the card on Home', () => {

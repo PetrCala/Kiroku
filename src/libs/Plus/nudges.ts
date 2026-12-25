@@ -21,6 +21,9 @@ const SAME_VISIT_MS = HOUR;
 /** How long a finished session waits for its page over Home. */
 const MOMENT_MS = 3 * DAY;
 
+/** One that ended longer ago than this doesn't get one. */
+const MOMENT_SESSION_MS = DAY;
+
 /** For how much of that a new card on Home lets the page go first. */
 const PAGE_FIRST_MS = 2 * DAY;
 
@@ -38,6 +41,8 @@ type NudgeReason =
   | 'still_up'
   // Not for this person, or not at all
   | 'plan_off'
+  /** Plus can't be bought in this app, so nothing sells it by itself. */
+  | 'not_sold_here'
   | 'plus_unknown'
   | 'has_plus'
   /** `AD_FREE` is free right now, so nobody gets ads. */
@@ -65,6 +70,9 @@ type NudgeInput = {
   isPlanOn: boolean;
   plan: ResolvedPlan;
 
+  /** Whether Plus can be bought in this app. Not on the web */
+  isSoldHere: boolean;
+
   /** Whether they have Plus. `undefined` until the app knows */
   hasPlus: boolean | undefined;
 
@@ -85,6 +93,12 @@ type NudgeInput = {
   isCovered: boolean;
 
   history: PlusNudges | undefined;
+
+  /**
+   * They've just come back to Home from another screen, which is when the page
+   * may open
+   */
+  isReturn?: boolean;
 
   /**
    * The ad is on screen already. Then neither its pace matters, nor what has
@@ -159,6 +173,9 @@ function getHardNo(
   const {level, quiet, surfaces} = plan.nudges;
   if (!input.isPlanOn) {
     return 'plan_off';
+  }
+  if (!input.isSoldHere) {
+    return 'not_sold_here';
   }
   if (hasPlus === undefined) {
     return 'plus_unknown';
@@ -245,6 +262,26 @@ function getPaceNo(
 }
 
 /**
+ * What to merge once the page of a finished session was closed. `undefined` for
+ * a session that is a day old or more, which somebody reads or adds later, and
+ * for one that was looked at before: the wait doesn't start over.
+ */
+function getMomentUpdate(
+  history: PlusNudges | undefined,
+  endedAt: Timestamp,
+  now: Timestamp,
+): PlusNudges | undefined {
+  const sinceEnd = getElapsed(now, endedAt);
+  if (
+    sinceEnd >= MOMENT_SESSION_MS ||
+    getElapsed(now, history?.momentAt) <= sinceEnd
+  ) {
+    return undefined;
+  }
+  return {momentAt: now};
+}
+
+/**
  * Whether a finished session still waits for its page over Home. Right after it
  * the quiet hours keep the page away, so it's kept until a better time comes,
  * for three days at most.
@@ -269,12 +306,14 @@ function isMomentOver(reason: NudgeReason): boolean {
  * Whether the page over Home may still come for a session that finished in the
  * last two days. A new card on Home would keep it away for hours, so it waits.
  * No longer than that: somebody who only ever opens Home never gets the page.
+ * On a return it can open in a moment, so then the card waits all three days.
  */
 function isPageExpected(input: NudgeInput): boolean {
   const {now, plan, history} = input;
   if (
     !plan.nudges.surfaces.FULL_SCREEN.is_on ||
-    getElapsed(now, history?.momentAt) >= PAGE_FIRST_MS
+    getElapsed(now, history?.momentAt) >=
+      (input.isReturn ? MOMENT_MS : PAGE_FIRST_MS)
   ) {
     return false;
   }
@@ -301,6 +340,15 @@ function shouldShow(surface: PlusSurface, input: NudgeInput): NudgeDecision {
   // come up over whatever is.
   if (input.isCovered) {
     return {isShown: false, reason: 'covered'};
+  }
+  // Whoever added an older session has just logged something as well, however
+  // long ago its last drink was.
+  if (
+    surface === 'FULL_SCREEN' &&
+    getElapsed(input.now, input.history?.momentAt) <
+      input.plan.nudges.quiet.after_drink_hours * HOUR
+  ) {
+    return {isShown: false, reason: 'after_drink'};
   }
   const own = input.history?.surfaces?.[surface] ?? {};
   if (isCardStillUp(surface, own, input.now, input.plan)) {
@@ -440,6 +488,7 @@ export {
   getAds,
   getDismissedUpdate,
   getElapsed,
+  getMomentUpdate,
   getOpenedUpdate,
   getShownUpdate,
   isCardStillUp,
