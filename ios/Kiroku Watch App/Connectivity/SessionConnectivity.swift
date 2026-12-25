@@ -2,7 +2,7 @@
 //  SessionConnectivity.swift
 //  Kiroku Watch App
 //
-//  Watch-side half of the Phase 3 credential bridge (docs/apple-watch-mvp.md).
+//  Watch-side half of the bridge from the phone (docs/apple-watch.md §6).
 //  The phone's `WatchBridge` native module pushes an application context with
 //  the Firebase credential and the current ongoing-session snapshot; this class
 //  receives it, caches the credential in the Keychain (CredentialStore), and
@@ -14,6 +14,7 @@
 //    idToken: String, uid: String, expiresAt: Double (epoch ms), apiEnv: String
 //    ongoingSession: String (JSON of DrinkingSession fields; absent when none)
 //    sessionsV2Schema: Bool (the phone's SESSIONS_V2_SCHEMA flag; absent = false)
+//    watchRebuild: Bool, profile: String (JSON; both read by WatchProfileStore)
 //
 
 import Combine
@@ -25,7 +26,10 @@ import WatchConnectivity
 /// the background, and WCSession persists the last received context across
 /// launches, so between the Keychain and `receivedApplicationContext` a
 /// cold-started watch app has the newest credential the phone ever sent.
-final class SessionConnectivity: NSObject, ObservableObject {
+///
+/// `@unchecked Sendable`: the callbacks arrive on WatchConnectivity's queue, and
+/// everything published changes on the main one.
+final class SessionConnectivity: NSObject, ObservableObject, @unchecked Sendable {
     static let shared = SessionConnectivity()
 
     /// The last credential received from the phone (or restored from the
@@ -103,6 +107,8 @@ final class SessionConnectivity: NSObject, ObservableObject {
             self.ongoingSession = newSession
             self.sessionsV2Schema = newSessionsV2Schema
         }
+        // After the block above, so that its readers find all of the context.
+        WatchProfileStore.receive(context)
     }
 
     /// The cached token turned out unusable (stale by time at action time, or

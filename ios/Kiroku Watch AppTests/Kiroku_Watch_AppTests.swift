@@ -287,7 +287,7 @@ private struct NoopHaptics: WatchHaptics {
     func play(_ type: WatchHapticType) {}
 }
 
-/// Phase 4 (docs/apple-watch-mvp.md): the view model reflects the phone's
+/// The old screens' view model reflects the phone's
 /// ongoing session, keeps a DrinkingSession-backed count, degrades when the
 /// token is missing, and drives the start -> +units -> save happy path.
 @MainActor
