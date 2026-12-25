@@ -2,7 +2,7 @@
 
 Code-signing and CI/store wiring for the embedded `Kiroku Watch App` target
 (added in Phase 1). This unblocks signed dev/adhoc/prod builds that embed the
-watch. See [`docs/apple-watch-mvp.md`](apple-watch-mvp.md) for the overall MVP
+watch. See [`docs/apple-watch.md`](apple-watch.md) for the app itself
 and [`.claude/skills/ios-signing`](../.claude/skills/ios-signing/SKILL.md) for
 the signing tool reference.
 

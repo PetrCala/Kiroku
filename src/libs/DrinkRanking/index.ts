@@ -257,6 +257,15 @@ function getLatestDrinkKey(
   return latest?.key;
 }
 
+/** Every drink type, most likely first. Ties keep the app's drink order. */
+function rankDistribution(distribution: DrinkDistribution): DrinkKey[] {
+  return [...DRINK_KEY_ORDER].sort(
+    (a, b) =>
+      distribution[b] - distribution[a] ||
+      DRINK_KEY_ORDER.indexOf(a) - DRINK_KEY_ORDER.indexOf(b),
+  );
+}
+
 /**
  * Every drink type in the user's own order for a session: most likely first,
  * from the profile's distribution for the part of the day the session started
@@ -272,14 +281,10 @@ function rankDrinkKeys(
   const startHour = session
     ? getLocalHour(session, session.start_time)
     : undefined;
-  const distribution =
+  return rankDistribution(
     startHour === undefined
       ? profile.overall
-      : profile.by_bucket[getTimeBucket(startHour)];
-  return [...DRINK_KEY_ORDER].sort(
-    (a, b) =>
-      distribution[b] - distribution[a] ||
-      DRINK_KEY_ORDER.indexOf(a) - DRINK_KEY_ORDER.indexOf(b),
+      : profile.by_bucket[getTimeBucket(startHour)],
   );
 }
 
@@ -311,6 +316,7 @@ export {
   buildDrinkProfile,
   getLatestDrinkKey,
   getTimeBucket,
+  rankDistribution,
   rankDrinkKeys,
   rankQuickAdd,
   toRankEntries,
