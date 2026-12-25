@@ -11,6 +11,10 @@ import SwiftUI
 @main
 struct KirokuApp: App {
     init() {
+        #if DEBUG
+        OldScreensFixture.current?.start()
+        #endif
+
         // Touch the singleton at launch so WCSession starts activating (and the
         // last phone-delivered credential/session is restored) before any view
         // model action needs it.

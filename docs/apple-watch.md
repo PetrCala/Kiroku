@@ -165,7 +165,7 @@ After a start, the phone sends nothing until it has read everything above from i
 - `WATCH_REBUILD` in `CONST.FEATURES`, off in every build. A remote override of the same name in `config/feature_flags` turns it on, and removing the override turns it off again. It reaches the watch with the next thing the phone sends. It counts only while `SESSIONS_V2_SCHEMA` is on, and a legacy session always opens in the old screens, which are the ones that can write it.
 - `Legacy/` goes when the flag does.
 - **watchOS 10.2**, as before. A higher minimum can't be hidden behind a flag: the next release would take the app off Series 4, Series 5 and the first SE. Newer things sit behind availability checks: the double tap gesture needs watchOS 11.
-- **Swift 6 language mode**, with isolation written out: view models are `@MainActor`, the core isn't. An `async` function without an actor of its own runs on its caller's (`SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT`).
+- **Swift 6 language mode**, with isolation written out: view models are `@MainActor`, the core isn't. An `async` function without an actor of its own runs on its caller's (`SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT`). The store capture (`screenshots.yml`, `fastlane/Snapfile`) forces Swift 5 on every target, so the app has to compile in both modes.
 
 ## 9. Links
 
@@ -179,6 +179,7 @@ After a start, the phone sends nothing until it has read everything above from i
 - `swift test --package-path ios/KirokuWatchCore` for the units, servings, names, colours and the merging of two copies.
 - `ios/Kiroku Watch AppTests` for the view model.
 - `ios/Kiroku Watch AppUITests` walks every state in §4 and attaches a picture of each. A test starts the app with `-KirokuFixture <name>`, which only debug builds know.
+- `OldScreensTests` there uses the old screens from start to end (`-KirokuOldScreens <name>`), with a phone and a server that answer off the main thread. Swift 6 stops an app whose main actor code is run there, and those screens are what users have while the flag is off.
 
 ## 11. Open, for the owner
 
