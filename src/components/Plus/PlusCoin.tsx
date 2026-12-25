@@ -26,7 +26,7 @@ type PlusCoinProps = {
  * it takes no tint. Next to a name use `PlusCoinForUser`.
  */
 function PlusCoin({size}: PlusCoinProps) {
-  return <Icon src={KirokuIcons.SupporterCoin} width={size} height={size} />;
+  return <Icon src={KirokuIcons.PlusCoin} width={size} height={size} />;
 }
 
 PlusCoin.displayName = 'PlusCoin';

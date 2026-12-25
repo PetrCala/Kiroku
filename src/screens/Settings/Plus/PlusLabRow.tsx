@@ -23,7 +23,7 @@ function PlusLabRow() {
       <MenuItem
         wrapperStyle={styles.sectionMenuItem}
         title="Plus lab"
-        icon={KirokuIcons.SupporterCoin}
+        icon={KirokuIcons.PlusCoin}
         iconType={CONST.ICON_TYPE_ICON}
         displayInDefaultIconColor
         hoverAndPressStyle={styles.hoveredComponentBG}

@@ -50,6 +50,7 @@ import NewWindow from '@assets/images/new-window.svg';
 import NoAds from '@assets/images/no-ads.svg';
 import OfflineCloud from '@assets/images/offline-cloud.svg';
 import Plus from '@assets/images/plus.svg';
+import PlusCoin from '@assets/images/plus-coin.svg';
 import AppleLogo from '@assets/images/apple-logo.svg';
 import Gear from '@assets/images/gear.svg';
 import GoogleG from '@assets/images/google-g.svg';
@@ -134,6 +135,7 @@ export {
   Edit as Pencil,
   Person,
   Plus,
+  PlusCoin,
   Profile,
   QrCode,
   RemoveUser,
