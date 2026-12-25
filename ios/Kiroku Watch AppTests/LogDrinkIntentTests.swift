@@ -57,24 +57,24 @@ final class LogDrinkIntentTests: XCTestCase {
     // MARK: - Logging
 
     func testWithoutATypeTheModelDecidesWhatIsLogged() async {
-        let logger = FakeLogger(.logged(key: .wine, drinkCount: 3, startedSession: false))
+        let logger = FakeLogger(.logged(key: .wine, drinkCount: 3, units: 2.5, startedSession: false))
 
         let reply = await LogDrinkIntent.log(nil, with: logger)
 
         XCTAssertEqual(logger.calls.first, .log(nil))
-        XCTAssertEqual(reply, LogDrinkReply.text(for: .logged(key: .wine, drinkCount: 3, startedSession: false)))
+        XCTAssertEqual(reply, LogDrinkReply.text(for: .logged(key: .wine, drinkCount: 3, units: 2.5, startedSession: false)))
     }
 
     func testANamedTypeReachesTheModel() async {
         for key in DrinkKey.allCases {
-            let logger = FakeLogger(.logged(key: key, drinkCount: 1, startedSession: true))
+            let logger = FakeLogger(.logged(key: key, drinkCount: 1, units: 2.5, startedSession: true))
             _ = await LogDrinkIntent.log(DrinkChoice(key), with: logger)
             XCTAssertEqual(logger.calls.first, .log(key))
         }
     }
 
     func testTheAnswerWaitsForTheQueue() async {
-        let logger = FakeLogger(.logged(key: .beer, drinkCount: 2, startedSession: false))
+        let logger = FakeLogger(.logged(key: .beer, drinkCount: 2, units: 2.5, startedSession: false))
 
         _ = await LogDrinkIntent.log(.beer, with: logger)
 
@@ -101,7 +101,7 @@ final class LogDrinkIntentTests: XCTestCase {
     // MARK: - The whole intent
 
     func testPerformLogsOnceThroughTheRegisteredModel() async throws {
-        let logger = FakeLogger(.logged(key: .cocktail, drinkCount: 4, startedSession: false))
+        let logger = FakeLogger(.logged(key: .cocktail, drinkCount: 4, units: 2.5, startedSession: false))
 
         try await withLogger(logger) {
             _ = try await LogDrinkIntent(drink: .cocktail).perform()
@@ -137,45 +137,63 @@ final class LogDrinkIntentTests: XCTestCase {
 
     // MARK: - Words
 
-    func testTheAnswerSaysWhatWasLoggedAndHowManyThereAre() {
-        let first = DrinkLogOutcome.logged(key: .beer, drinkCount: 1, startedSession: false)
-        let third = DrinkLogOutcome.logged(key: .smallBeer, drinkCount: 3, startedSession: false)
+    private func answer(_ key: DrinkKey, units: Double, started: Bool = false, in locale: Locale) -> String? {
+        // A drink count unlike any figure here, so that it can't pass for the units.
+        let outcome = DrinkLogOutcome.logged(key: key, drinkCount: 77, units: units, startedSession: started)
+        return LogDrinkReply.text(for: outcome, locale: locale)
+    }
 
-        XCTAssertEqual(LogDrinkReply.text(for: first, locale: english), "Logged a beer. That's 1 drink this session.")
-        XCTAssertEqual(
-            LogDrinkReply.text(for: third, locale: english),
-            "Logged a small beer. That's 3 drinks this session."
-        )
+    func testTheAnswerSaysWhatWasLoggedAndTheUnits() {
+        XCTAssertEqual(answer(.beer, units: 4.5, in: english), "Logged a beer. That's 4.5 units this session.")
+        XCTAssertEqual(answer(.smallBeer, units: 1, in: english), "Logged a small beer. That's 1 unit this session.")
+        XCTAssertEqual(answer(.wine, units: 4, in: english), "Logged a wine. That's 4 units this session.")
+        XCTAssertEqual(answer(.other, units: 0, in: english), "Logged a drink. That's 0 units this session.")
     }
 
     func testTheAnswerSaysThatASessionStarted() {
-        let started = DrinkLogOutcome.logged(key: .wine, drinkCount: 1, startedSession: true)
-
         XCTAssertEqual(
-            LogDrinkReply.text(for: started, locale: english),
-            "Logged a wine. A new session has started, 1 drink so far."
+            answer(.wine, units: 1, started: true, in: english),
+            "Logged a wine. A new session has started, 1 unit so far."
         )
         XCTAssertEqual(
-            LogDrinkReply.text(for: started, locale: czech),
-            "Víno je zapsané. Začala nová relace, zatím 1 drink."
+            answer(.wine, units: 1.5, started: true, in: english),
+            "Logged a wine. A new session has started, 1.5 units so far."
+        )
+        XCTAssertEqual(
+            answer(.wine, units: 1, started: true, in: czech),
+            "Víno je zapsané. Začala nová relace, zatím 1 jednotka."
+        )
+        XCTAssertEqual(
+            answer(.wine, units: 1.5, started: true, in: czech),
+            "Víno je zapsané. Začala nová relace, zatím 1.5 jednotky."
         )
     }
 
+    /// The forms of `pluralizeCzech` on the phone, in the case the sentence needs.
     func testCzechCountsInItsOwnForms() {
-        let expected = [1: "1 drink", 2: "2 drinky", 4: "4 drinky", 5: "5 drinků", 22: "22 drinků"]
-        for (count, words) in expected {
-            let outcome = DrinkLogOutcome.logged(key: .strongShot, drinkCount: count, startedSession: false)
+        let expected: [(Double, String)] = [
+            (0, "0 jednotek"), (1, "1 jednotku"), (2, "2 jednotky"), (4, "4 jednotky"),
+            (5, "5 jednotek"), (22, "22 jednotek"), (0.5, "0.5 jednotky"), (14.5, "14.5 jednotky"),
+        ]
+        for (units, words) in expected {
             XCTAssertEqual(
-                LogDrinkReply.text(for: outcome, locale: czech),
+                answer(.strongShot, units: units, in: czech),
                 "Velký panák je zapsaný. V relaci máte \(words)."
             )
         }
     }
 
+    func testTheFigureIsPrintedLikeOnThePhone() {
+        XCTAssertEqual(answer(.beer, units: 2.25, in: english), "Logged a beer. That's 2.25 units this session.")
+        // A sum of tenths is not exact, and must not be read out digit by digit.
+        XCTAssertEqual(answer(.beer, units: 0.1 + 0.2, in: english), "Logged a beer. That's 0.3 units this session.")
+        XCTAssertEqual(answer(.beer, units: 2.999_999_9, in: english), "Logged a beer. That's 3 units this session.")
+    }
+
     func testEveryTypeIsNamedInBothLanguages() {
         for locale in [english, czech] {
             let answers = DrinkKey.allCases.compactMap {
-                LogDrinkReply.text(for: .logged(key: $0, drinkCount: 2, startedSession: false), locale: locale)
+                LogDrinkReply.text(for: .logged(key: $0, drinkCount: 2, units: 2.5, startedSession: false), locale: locale)
             }
             XCTAssertEqual(Set(answers).count, DrinkKey.allCases.count)
         }

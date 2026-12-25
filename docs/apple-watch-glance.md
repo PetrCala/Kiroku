@@ -30,7 +30,7 @@ The first and the fifth ship without a new target. The other three share one wid
 
 - **"Log a drink"** logs what Add would log now: the drink type and the serving on offer. With no session running it starts one, because a drink that waits for a session isn't logged.
 - An optional drink type: "Log a beer in Kiroku".
-- It answers in words, for Siri and for the Shortcuts banner: what was logged, and how many drinks the session holds.
+- It answers in words, for Siri and for the Shortcuts banner: what was logged, and how many units the session has.
 - It runs in the app's process, in the background. The screens show the drink at once because their own model logged it (§3).
 - Signed out, or with the feature switched off, it opens the app and logs nothing.
 

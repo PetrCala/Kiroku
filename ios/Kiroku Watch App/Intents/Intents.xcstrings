@@ -1,8 +1,25 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "A new session has started, %lld drinks so far." : {
-      "comment" : "Second sentence of the spoken answer, when the drink started the session.",
+    "A new session has started, %@ units so far." : {
+      "comment" : "Second sentence of the spoken answer. %@ is a number with decimals, such as 4.5.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Začala nová relace, zatím %@ jednotky."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A new session has started, %@ units so far."
+          }
+        }
+      }
+    },
+    "A new session has started, %lld units so far." : {
+      "comment" : "Second sentence of the spoken answer. %lld is a whole number of units.",
       "localizations" : {
         "cs" : {
           "variations" : {
@@ -10,25 +27,25 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Začala nová relace, zatím %lld drink."
+                  "value" : "Začala nová relace, zatím %lld jednotka."
                 }
               },
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Začala nová relace, zatím %lld drinky."
+                  "value" : "Začala nová relace, zatím %lld jednotky."
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Začala nová relace, zatím %lld drinku."
+                  "value" : "Začala nová relace, zatím %lld jednotky."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Začala nová relace, zatím %lld drinků."
+                  "value" : "Začala nová relace, zatím %lld jednotek."
                 }
               }
             }
@@ -40,13 +57,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "A new session has started, %lld drink so far."
+                  "value" : "A new session has started, %lld unit so far."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "A new session has started, %lld drinks so far."
+                  "value" : "A new session has started, %lld units so far."
                 }
               }
             }
@@ -156,7 +173,7 @@
       }
     },
     "Logged a beer." : {
-      "comment" : "First sentence of the spoken answer. A second one with the number of drinks follows.",
+      "comment" : "First sentence of the spoken answer. A second one with the units follows.",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
@@ -173,7 +190,7 @@
       }
     },
     "Logged a cocktail." : {
-      "comment" : "First sentence of the spoken answer. A second one with the number of drinks follows.",
+      "comment" : "First sentence of the spoken answer. A second one with the units follows.",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
@@ -190,7 +207,7 @@
       }
     },
     "Logged a drink." : {
-      "comment" : "First sentence of the spoken answer. A second one with the number of drinks follows.",
+      "comment" : "First sentence of the spoken answer. A second one with the units follows.",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
@@ -207,7 +224,7 @@
       }
     },
     "Logged a small beer." : {
-      "comment" : "First sentence of the spoken answer. A second one with the number of drinks follows.",
+      "comment" : "First sentence of the spoken answer. A second one with the units follows.",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
@@ -224,7 +241,7 @@
       }
     },
     "Logged a strong shot." : {
-      "comment" : "First sentence of the spoken answer. A second one with the number of drinks follows.",
+      "comment" : "First sentence of the spoken answer. A second one with the units follows.",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
@@ -241,7 +258,7 @@
       }
     },
     "Logged a weak shot." : {
-      "comment" : "First sentence of the spoken answer. A second one with the number of drinks follows.",
+      "comment" : "First sentence of the spoken answer. A second one with the units follows.",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
@@ -258,7 +275,7 @@
       }
     },
     "Logged a wine." : {
-      "comment" : "First sentence of the spoken answer. A second one with the number of drinks follows.",
+      "comment" : "First sentence of the spoken answer. A second one with the units follows.",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
@@ -374,8 +391,25 @@
         }
       }
     },
-    "That's %lld drinks this session." : {
-      "comment" : "Second sentence of the spoken answer.",
+    "That's %@ units this session." : {
+      "comment" : "Second sentence of the spoken answer. %@ is a number with decimals, such as 4.5.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V relaci máte %@ jednotky."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That's %@ units this session."
+          }
+        }
+      }
+    },
+    "That's %lld units this session." : {
+      "comment" : "Second sentence of the spoken answer. %lld is a whole number of units.",
       "localizations" : {
         "cs" : {
           "variations" : {
@@ -383,25 +417,25 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "V relaci máte %lld drink."
+                  "value" : "V relaci máte %lld jednotku."
                 }
               },
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "V relaci máte %lld drinky."
+                  "value" : "V relaci máte %lld jednotky."
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "V relaci máte %lld drinku."
+                  "value" : "V relaci máte %lld jednotky."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "V relaci máte %lld drinků."
+                  "value" : "V relaci máte %lld jednotek."
                 }
               }
             }
@@ -413,13 +447,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "That's %lld drink this session."
+                  "value" : "That's %lld unit this session."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "That's %lld drinks this session."
+                  "value" : "That's %lld units this session."
                 }
               }
             }

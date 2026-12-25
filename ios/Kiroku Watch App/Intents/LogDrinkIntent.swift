@@ -86,24 +86,38 @@ extension LogDrinkIntent: ForegroundContinuableIntent {}
 
 /// What the intent says, out loud and in the Shortcuts banner.
 enum LogDrinkReply {
-    /// - Returns: what was logged and how many drinks the session holds, or
-    ///   `nil` when nothing was logged.
+    /// - Returns: what was logged and how many units the session has, or `nil`
+    ///   when nothing was logged. Units, because that is the figure Kiroku leads
+    ///   with everywhere else.
     static func text(for outcome: DrinkLogOutcome, locale: Locale = .current) -> String? {
-        guard case let .logged(key, drinkCount, startedSession) = outcome else {
+        guard case let .logged(key, _, units, startedSession) = outcome else {
             return nil
         }
-        let sentences: [LocalizedStringResource] = [
-            logged(key),
-            startedSession
-                ? LocalizedStringResource("A new session has started, \(drinkCount) drinks so far.", table: "Intents")
-                : LocalizedStringResource("That's \(drinkCount) drinks this session.", table: "Intents"),
-        ]
-        return sentences.map { sentence in
+        return [logged(key), total(units, startedSession: startedSession)].map { sentence in
             var sentence = sentence
             sentence.locale = locale
             return String(localized: sentence)
         }
         .joined(separator: " ")
+    }
+
+    /// The figure as the app prints it: up to two decimals, no trailing zeros, a
+    /// decimal point in Czech too.
+    ///
+    /// Whole and broken numbers have a sentence each. Czech gives a fraction a
+    /// form of its own ("4.5 jednotky", but "5 jednotek"), and plural rules pick
+    /// by a number, which would then be printed with zeros or a comma.
+    private static func total(_ units: Double, startedSession: Bool) -> LocalizedStringResource {
+        let rounded = (units * 100).rounded() / 100
+        if let whole = Int(exactly: rounded) {
+            return startedSession
+                ? LocalizedStringResource("A new session has started, \(whole) units so far.", table: "Intents")
+                : LocalizedStringResource("That's \(whole) units this session.", table: "Intents")
+        }
+        let figure = String(rounded)
+        return startedSession
+            ? LocalizedStringResource("A new session has started, \(figure) units so far.", table: "Intents")
+            : LocalizedStringResource("That's \(figure) units this session.", table: "Intents")
     }
 
     /// A sentence per type instead of one with a gap for the name: Czech
