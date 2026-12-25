@@ -1,0 +1,5 @@
+appId: ${MAESTRO_APP_ID}
+---
+- back
+- openLink: 'kiroku://groups/new'
+- waitForAnimationToEnd

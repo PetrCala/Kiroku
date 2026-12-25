@@ -7,10 +7,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   probe:
     name: Probe API ${{ matrix.api }} (${{ matrix.profile }})
@@ -20,8 +16,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {api: '24', target: google_apis, profile: small_phone}
-          - {api: '36', target: google_apis, profile: pixel_9_pro_xl}
+          - {api: '24', target: google_apis, profile: small_phone, slot: 0}
+          - {api: '37.2', target: google_apis, profile: medium_phone, slot: 1}
+          - {api: '36', target: google_apis, profile: medium_tablet, slot: 2}
+    concurrency:
+      group: web-smoke-preview-${{ matrix.slot }}
+      cancel-in-progress: false
+      queue: max
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
@@ -52,6 +53,9 @@ jobs:
           java-version: '17'
 
       - name: Boot and probe
+        env:
+          MAESTRO_E2E_EMAIL: ${{ secrets[format('E2E_PREVIEW_{0}_EMAIL', matrix.slot)] }}
+          MAESTRO_E2E_PASSWORD: ${{ secrets[format('E2E_PREVIEW_{0}_PASSWORD', matrix.slot)] }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}

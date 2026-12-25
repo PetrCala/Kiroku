@@ -1,0 +1,4 @@
+appId: ${MAESTRO_APP_ID}
+---
+- tapOn: {text: 'Friends', index: 0}
+- waitForAnimationToEnd
