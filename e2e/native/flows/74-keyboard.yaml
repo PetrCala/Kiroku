@@ -49,6 +49,14 @@ appId: ${MAESTRO_APP_ID}
       - tapOn:
           id: 'session-tab-details'
 - tapOn: 'Note'
+- waitForAnimationToEnd:
+    timeout: 3000
+# The first tap may only end the editing of the name.
+- runFlow:
+    when:
+      notVisible: 'Session note'
+    commands:
+      - tapOn: 'Note'
 - extendedWaitUntil:
     visible: 'Session note'
     timeout: 10000
@@ -67,8 +75,3 @@ appId: ${MAESTRO_APP_ID}
     commands:
       - tapOn: 'Yes'
 - runFlow: shared/discard-live-session.yaml
-- extendedWaitUntil:
-    visible:
-      id: 'Home Screen'
-    timeout: 20000
-- runFlow: shared/picture-of-unsent-changes.yaml

@@ -3,6 +3,9 @@ appId: ${MAESTRO_APP_ID}
 # Online, everything the flows before this one did has to reach the server, so signing out may not
 # warn about changes that would be lost.
 - runFlow: shared/start.yaml
+# Once more: the first start may have discarded a live session, and a delete hides what an earlier one
+# left in storage until the next launch.
+- runFlow: shared/start.yaml
 - runFlow: shared/open-sign-out-question.yaml
 - takeScreenshot: 01-question
 - extendedWaitUntil:
