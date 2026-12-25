@@ -28,6 +28,7 @@ import Document from '@assets/images/document.svg';
 import DotIndicator from '@assets/images/dot-indicator.svg';
 import DownArrow from '@assets/images/down.svg';
 import Download from '@assets/images/download.svg';
+import Drop from '@assets/images/drop.svg';
 import Edit from '@assets/images/edit.svg';
 import Exit from '@assets/images/exit.svg';
 import Eye from '@assets/images/eye.svg';
@@ -46,6 +47,7 @@ import Mail from '@assets/images/mail.svg';
 import Menu from '@assets/images/menu.svg';
 import Minus from '@assets/images/minus.svg';
 import NewWindow from '@assets/images/new-window.svg';
+import NoAds from '@assets/images/no-ads.svg';
 import OfflineCloud from '@assets/images/offline-cloud.svg';
 import Plus from '@assets/images/plus.svg';
 import AppleLogo from '@assets/images/apple-logo.svg';
@@ -105,6 +107,7 @@ export {
   DotIndicator,
   DownArrow,
   Download,
+  Drop,
   Edit,
   Exit,
   Eye,
@@ -126,6 +129,7 @@ export {
   Menu,
   Minus,
   NewWindow,
+  NoAds,
   OfflineCloud,
   Edit as Pencil,
   Person,

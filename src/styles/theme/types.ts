@@ -74,6 +74,13 @@ type ThemeColors = {
   black: Color;
   /** Behind the picture at the top of a confirmation. */
   confirmImageBG: Color;
+  /** A thin line inside a card, or over a footer that stays put. */
+  separator: Color;
+  /**
+   * A small shape in the brand's yellow. On a light ground the yellow can't be
+   * made out, so there it's the text colour.
+   */
+  brandInk: Color;
   /** The weekly trend line, darker than the bars under it. */
   chartTrendLine: Color;
   /** Can't be seen, but a view with it catches touches. */

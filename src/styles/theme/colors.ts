@@ -166,6 +166,56 @@ const sessionPaletteColors = {
   },
 };
 
+/**
+ * The palettes that come with Kiroku Plus, named for drinks (docs/premium.md,
+ * 3.3). Apart from the ones above, because a palette in that set shows to
+ * everybody. In the order they're offered.
+ */
+const plusPaletteColors = {
+  spritz: {
+    green: '#FFD9A0',
+    yellow: '#FFB14A',
+    orange: '#FF7A2F',
+    red: '#D8402B',
+    black: '#3A0F0A',
+  },
+  absinthe: {
+    green: '#D6F5B0',
+    yellow: '#9BE05A',
+    orange: '#3FB86B',
+    red: '#147A5A',
+    black: '#06231C',
+  },
+  merlot: {
+    green: '#F3C6D0',
+    yellow: '#D9738E',
+    orange: '#A9305A',
+    red: '#7E1744',
+    black: '#1E0410',
+  },
+  aviation: {
+    green: '#D9CCF7',
+    yellow: '#A88BE8',
+    orange: '#6F5BC9',
+    red: '#4A40A8',
+    black: '#100E2B',
+  },
+  espressoMartini: {
+    green: '#EAD9C3',
+    yellow: '#C49A6C',
+    orange: '#8C5E3A',
+    red: '#5E3C27',
+    black: '#140B07',
+  },
+  happyHour: {
+    green: '#FFE066',
+    yellow: '#FF8FA3',
+    orange: '#F0509A',
+    red: '#8A3FD1',
+    black: '#1B0B3A',
+  },
+};
+
 // The hairline rim of the round floating button: the ink on its yellow, at
 // 14%, so it keeps an edge where what's behind it is pale or amber.
 const FLOATING_ACTION_BUTTON_RIM = 'inset 0 0 0 1px rgba(31, 35, 41, 0.14)';
@@ -177,6 +227,8 @@ const shadows = {
   floatingActionButtonRim: FLOATING_ACTION_BUTTON_RIM,
   devMenuButton: '0 2px 8px rgba(0, 0, 0, 0.2)',
   feedIntroPreview: '0 8px 32px rgba(0, 0, 0, 0.12)',
+  // Under the coin on the plan's page.
+  plusCoin: '0 6px 16px rgba(0, 0, 0, 0.4)',
   modal: '0px 0px 5px 5px rgba(0, 0, 0, 0.1)',
   popoverMenu: '0px 4px 12px 0px rgba(0, 0, 0, 0.06)',
   // Upward, onto what the number pad covers.
@@ -185,5 +237,5 @@ const shadows = {
   toast: '0 8px 24px rgba(0, 0, 0, 0.45)',
 } satisfies Record<string, string>;
 
-export {sessionPaletteColors, shadows};
+export {plusPaletteColors, sessionPaletteColors, shadows};
 export default colors;
