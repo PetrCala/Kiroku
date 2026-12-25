@@ -62,7 +62,8 @@ function redact {
 # screenrecord stops after three minutes on most versions, so a flow is recorded in parts.
 function record {
     local name="$1" part=1
-    while [[ ! -e "$PRIVATE_DIR/stop-recording" ]]; do
+    # The recorder ends at once when it can't record, such as with the screen off.
+    while [[ ! -e "$PRIVATE_DIR/stop-recording" ]] && ((part <= 8)); do
         adb shell screenrecord --time-limit 170 --bit-rate 2000000 "/sdcard/rec-$name-$part.mp4" > /dev/null 2>&1
         part=$((part + 1))
         sleep 0.5
@@ -119,8 +120,9 @@ function check_log {
     return "$bad"
 }
 
-# A flow that stopped halfway can leave the device offline or on its side.
+# A flow that stopped halfway can leave the device offline, asleep or on its side.
 function reset_device {
+    adb shell input keyevent KEYCODE_WAKEUP
     if ((API_LEVEL >= 28)); then
         adb shell cmd connectivity airplane-mode disable
     elif [[ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == '1' ]]; then
@@ -193,6 +195,9 @@ echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r') (API $A
 adb shell settings put system show_password 0
 # Show the on-screen keyboard even if the emulator counts as having a real one.
 adb shell settings put secure show_ime_with_hard_keyboard 1
+# No lock screen, and no going to sleep: a test that wakes the device then lands in the app again.
+adb shell locksettings set-disabled true > /dev/null 2>&1
+adb shell svc power stayon true
 # The emulator is slow enough for the launcher to stop responding, and its dialog covers the app.
 # The app's own crashes and ANRs are read from the log.
 adb shell settings put global hide_error_dialogs 1

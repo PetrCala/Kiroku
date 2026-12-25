@@ -19,6 +19,7 @@ It's started by hand and gates nothing. iOS isn't covered.
    `DEVICES` picks one emulator (`small-phone`, `phone`, `tablet`), and `FLOWS` single flows by their
    file name, for example `-f DEVICES=phone -f FLOWS="10-live-session 70-back-button"`. `APK_URL`
    takes the link to an older test build.
+
 3. The run's summary has a table per device. Its artifacts hold a screenshot per step and a video per
    flow. They're deleted after 14 days.
 
