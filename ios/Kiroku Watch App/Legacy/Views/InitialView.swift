@@ -10,7 +10,10 @@ import SwiftUI
 /// Connectivity changes are pushed in via `.onReceive` (delivered on the main
 /// thread), keeping the view model free of its own Combine subscriptions.
 struct InitialView: View {
-    @StateObject private var viewModel = SessionViewModel()
+    @StateObject private var viewModel = SessionViewModel(
+        controller: LegacyFinishedSessions().makeController(),
+        opStore: LegacyOpStore(host: .shared)
+    )
     private let connectivity = SessionConnectivity.shared
 
     var body: some View {
@@ -40,6 +43,50 @@ struct InitialView: View {
             LoadingView()
         } else {
             StartSessionContent(viewModel: viewModel)
+        }
+    }
+}
+
+/// The old screens' queue on disk, for as long as they are the ones showing.
+///
+/// A drink can be on its way when the rebuilt screens take over. The answer then
+/// comes back to the old view model, which must not write its queue over theirs.
+@MainActor
+struct LegacyOpStore: @MainActor SessionOpStoring {
+    private let host: WatchAppHost
+    private let disk: SessionOpStoring
+    private let turn: Int
+
+    init(host: WatchAppHost, disk: SessionOpStoring = SessionOpStore()) {
+        self.host = host
+        self.disk = disk
+        turn = host.turn
+    }
+
+    func load() -> [SessionOp] { disk.load() }
+
+    func save(_ ops: [SessionOp]) {
+        guard host.turn == turn else {
+            return
+        }
+        disk.save(ops)
+    }
+}
+
+/// The sessions ended or thrown away on the old screens, kept over a restart.
+/// Until the phone app is opened again its last word still calls them live.
+struct LegacyFinishedSessions {
+    static let key = "kiroku.finishedSessions.v1"
+    /// How many are worth keeping.
+    private static let limit = 20
+
+    var defaults: UserDefaults = .standard
+
+    var ids: [String] { defaults.stringArray(forKey: Self.key) ?? [] }
+
+    func makeController() -> LiveSessionController {
+        LiveSessionController(finishedIds: ids) { id in
+            defaults.set(Array((ids.filter { $0 != id } + [id]).suffix(Self.limit)), forKey: Self.key)
         }
     }
 }

@@ -8,6 +8,8 @@ private final class SpyServer: SessionWriting, @unchecked Sendable {
     var error: KirokuAPIError?
     /// Whether answers are slow to come.
     var isHeld = false
+    /// How many times a request was made, answered or not.
+    private(set) var attempts = 0
 
     func start(_: DrinkingSession) async throws -> KirokuAPIResponse { try answer() }
     func update(_: DrinkingSession) async throws -> KirokuAPIResponse { try answer() }
@@ -20,6 +22,7 @@ private final class SpyServer: SessionWriting, @unchecked Sendable {
     }
 
     func apply(_ op: SessionOp) async throws -> KirokuAPIResponse {
+        attempts += 1
         while isHeld {
             try await Task.sleep(for: .milliseconds(5))
         }
@@ -99,13 +102,13 @@ final class PhoneSessionServiceTests: XCTestCase {
         phone.apply(PhoneContext(context))
     }
 
-    private func makeService(opStore: SessionOpStoring? = nil) -> PhoneSessionService {
+    private func makeService(opStore: SessionOpStoring? = nil, retryMillis: Int = 10) -> PhoneSessionService {
         let server = server
         let clock = clock
         return PhoneSessionService(
             phone: phone,
             defaults: defaults,
-            outbox: SessionOpOutbox(baseRetryMillis: 10, maxRetryMillis: 20),
+            outbox: SessionOpOutbox(baseRetryMillis: retryMillis, maxRetryMillis: 2 * retryMillis),
             opStore: opStore ?? SessionOpStore(defaults: defaults),
             loadCredential: { [weak self] in
                 MainActor.assumeIsolated {
@@ -171,6 +174,66 @@ final class PhoneSessionServiceTests: XCTestCase {
         await waitUntil("all sent") { service.link == .ready }
         XCTAssertEqual(server.applied.count, 3)
         XCTAssertEqual(model.phase, .live, "the phone not having it yet doesn't end it")
+    }
+
+    /// A token lasts an hour and the phone may not be opened for the rest of the
+    /// night. Every tap still counts, also after sending one was tried.
+    func testTapsGoOnCountingAfterTheTokenExpired() async {
+        let service = makeService()
+        let model = makeModel(service)
+        model.log()
+        await waitUntil("the first is sent") { service.link == .ready }
+
+        hasCredential = false
+        for count in 1...3 {
+            model.log()
+            service.refresh()
+            XCTAssertEqual(service.link, .waiting(count: count))
+        }
+        XCTAssertEqual(model.drinks.count, 4)
+
+        hasCredential = true
+        server.error = .tokenExpired
+        service.refresh()
+        model.log()
+        await waitUntil("the server turned the token down") { self.server.attempts > 2 }
+        model.log()
+        XCTAssertEqual(service.link, .waiting(count: 5))
+        XCTAssertEqual(model.phase, .live)
+
+        server.error = nil
+        service.refresh()
+        await waitUntil("all sent") { service.link == .ready }
+        XCTAssertEqual(server.applied.filter { $0.type == "add_entry" }.count, 6)
+        XCTAssertEqual(model.drinks.count, 6)
+    }
+
+    /// What was delivered is off the disk at once, or it would go out again at
+    /// every launch.
+    func testWhatWasDeliveredIsNotKept() async {
+        let service = makeService()
+        let model = makeModel(service)
+        model.log()
+        await waitUntil("all sent") { service.link == .ready }
+        XCTAssertEqual(SessionOpStore(defaults: defaults).load(), [])
+    }
+
+    /// The timer can be a minute away. A raised wrist doesn't wait for it.
+    func testARaisedWristSendsWhatIsWaiting() async {
+        let service = makeService(retryMillis: 60000)
+        let model = makeModel(service)
+        server.error = .network(message: "offline")
+        model.log()
+        await waitUntil("tried") { self.server.attempts == 1 }
+        XCTAssertEqual(service.link, .waiting(count: 1))
+
+        server.error = nil
+        await waitUntil("all sent") {
+            model.wristDown()
+            model.wristUp()
+            return service.link == .ready
+        }
+        XCTAssertEqual(server.applied.map(\.type), ["start", "add_entry"])
     }
 
     func testQueuedDrinksSurviveARestart() async {
@@ -358,6 +421,44 @@ final class PhoneSessionServiceTests: XCTestCase {
         await waitUntil("nothing left to send") { service.link == .ready }
         XCTAssertTrue(server.applied.isEmpty, "a late start would bring the session back")
         XCTAssertEqual(server.discarded.count, 1)
+    }
+
+    /// A `start` that lands after the delete would bring the session back.
+    func testDiscardingWaitsForWhatIsOnItsWay() async {
+        let service = makeService()
+        let model = makeModel(service)
+        server.isHeld = true
+        model.startEmpty()
+        await waitUntil("on its way") { self.server.attempts == 1 }
+        model.discard()
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(server.discarded.isEmpty)
+
+        server.isHeld = false
+        await waitUntil("nothing left to send") { service.link == .ready }
+        XCTAssertEqual(server.applied.map(\.type), ["start"])
+        XCTAssertEqual(server.discarded.count, 1)
+    }
+
+    /// Discarding one session must not hold up the end of the one before.
+    func testDiscardingLeavesTheEndOfTheSessionBefore() async {
+        let service = makeService()
+        let model = makeModel(service)
+        server.error = .network(message: "offline")
+        model.log()
+        let first = service.session?.id
+        model.end()
+        model.dismissSummary()
+        model.startEmpty()
+        let second = service.session?.id
+        XCTAssertNotEqual(first, second)
+        model.discard()
+
+        server.error = nil
+        await waitUntil("nothing left to send") { service.link == .ready }
+        XCTAssertEqual(server.applied.map(\.type), ["start", "add_entry", "end"])
+        XCTAssertEqual(Set(server.applied.map(\.sessionId)), [first])
+        XCTAssertEqual(server.discarded, [second])
     }
 
     func testARemovedDrinkStaysRemovedOverARestart() {

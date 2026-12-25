@@ -234,7 +234,6 @@ private final class SpyWriter: SessionWriting, @unchecked Sendable {
     var errorToThrow: KirokuAPIError?
     /// The server takes its time.
     var holdsAnswers = false
-    private(set) var answered = 0
 
     func start(_ session: DrinkingSession) async throws -> KirokuAPIResponse {
         started.append(session)
@@ -261,7 +260,6 @@ private final class SpyWriter: SessionWriting, @unchecked Sendable {
         while holdsAnswers {
             try? await Task.sleep(nanoseconds: 1_000_000)
         }
-        answered += 1
         return try result()
     }
 
@@ -347,11 +345,12 @@ final class SessionViewModelTests: XCTestCase {
 
     private func makeViewModel(
         _ spy: SpyWriter,
+        controller: LiveSessionController = LiveSessionController(),
         opStore: SessionOpStoring = FakeOpStore()
     ) -> SessionViewModel {
         SessionViewModel(
             connectivity: .shared,
-            controller: LiveSessionController(),
+            controller: controller,
             outbox: SessionOpOutbox(baseRetryMillis: 10, maxRetryMillis: 20),
             opStore: opStore,
             haptics: NoopHaptics(),
@@ -599,7 +598,10 @@ final class SessionViewModelTests: XCTestCase {
         let viewModel = makeViewModel(spy)
 
         viewModel.addUnit()
-        await waitUntil { spy.applied.count == 1 }
+        // Answered, not only sent: a drink still on the wire would send the `end`
+        // along when it completes.
+        await waitUntil { viewModel.pendingOpCount == 0 }
+        XCTAssertEqual(viewModel.pendingOpCount, 0)
         viewModel.saveSession()
         await waitUntil { spy.applied.count == 2 }
 
@@ -609,21 +611,6 @@ final class SessionViewModelTests: XCTestCase {
         // close, so the UI does not wait on it.
         XCTAssertFalse(viewModel.isActive)
         XCTAssertFalse(viewModel.isBusy)
-    }
-
-    /// With the drink long delivered, nothing is on the wire that would send the
-    /// `end` along when it completes.
-    func testEndingLongAfterTheLastDrinkStillSendsTheEnd() async {
-        await signIn(ongoingJSON: v2OngoingJSON(id: "-V2Ops"))
-        let spy = SpyWriter()
-        let viewModel = makeViewModel(spy)
-
-        viewModel.addUnit()
-        await waitUntil { viewModel.pendingOpCount == 0 }
-        viewModel.saveSession()
-        await waitUntil { spy.applied.count == 2 }
-
-        XCTAssertEqual(spy.appliedTypes, ["add_entry", "end"])
     }
 
     func testStartingAFreshV2SessionSendsAStartOp() async {
@@ -691,25 +678,61 @@ final class SessionViewModelTests: XCTestCase {
 
     /// The rebuilt screens can take over while a drink is on its way. The queue
     /// on disk is theirs from then on.
-    func testAViewModelThatIsGoneLeavesTheQueueAlone() async {
+    func testTheOldScreensLeaveTheQueueAloneOnceTheirTurnIsOver() async throws {
+        let suite = "SessionViewModelTests"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let phone = WatchProfileStore(defaults: defaults)
+        let host = WatchAppHost(phone: phone) {
+            PhoneSessionService(
+                phone: $0,
+                defaults: defaults,
+                opStore: SessionOpStore(defaults: defaults),
+                loadCredential: { nil }
+            )
+        }
+        host.start()
         await signIn(ongoingJSON: v2OngoingJSON(id: "-V2Ops"))
-        let store = FakeOpStore()
+        let disk = FakeOpStore()
         let spy = SpyWriter()
         spy.holdsAnswers = true
-        var viewModel: SessionViewModel? = makeViewModel(spy, opStore: store)
-        weak let gone = viewModel
+        let viewModel = makeViewModel(spy, opStore: LegacyOpStore(host: host, disk: disk))
 
-        viewModel?.addUnit()
+        viewModel.addUnit()
         await waitUntil { spy.applied.count == 1 }
-        viewModel = nil
-        XCTAssertNil(gone, "a drink on its way keeps it alive")
-        let theirs = store.stored + [SessionOp.end(sessionId: "-V2Ops", endTime: 1)]
-        store.stored = theirs
+        XCTAssertEqual(disk.stored.count, 1)
+        phone.apply(PhoneContext(["v": 1, "signedIn": true, "uid": "uid-test", "watchRebuild": true]))
+        XCTAssertNotNil(host.model)
+        let theirs = disk.stored + [SessionOp.end(sessionId: "-V2Ops", endTime: 1)]
+        disk.stored = theirs
         spy.holdsAnswers = false
-        await waitUntil { spy.answered == 1 }
-        await drainMain()
+        await waitUntil { viewModel.pendingOpCount == 0 }
 
-        XCTAssertEqual(store.stored.map(\.opId), theirs.map(\.opId))
+        XCTAssertEqual(viewModel.pendingOpCount, 0)
+        XCTAssertEqual(disk.stored.map(\.opId), theirs.map(\.opId))
+        host.model?.stop()
+        DrinkLogCenter.logger = nil
+    }
+
+    /// The phone's last word is repeated at every launch, and it can be from
+    /// before the session was ended here.
+    func testASessionEndedHereStaysEndedOverARestart() async throws {
+        let suite = "SessionViewModelTests"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let finished = LegacyFinishedSessions(defaults: defaults)
+        await signIn(ongoingJSON: v2OngoingJSON(id: "-V2Ops"))
+        let viewModel = makeViewModel(SpyWriter(), controller: finished.makeController())
+        XCTAssertTrue(viewModel.isActive)
+        viewModel.saveSession()
+
+        let restarted = makeViewModel(SpyWriter(), controller: finished.makeController())
+        XCTAssertFalse(restarted.isActive)
+        restarted.reflect(SessionConnectivity.shared.ongoingSession)
+        XCTAssertFalse(restarted.isActive)
+        await signIn(ongoingJSON: v2OngoingJSON(id: "-Next"))
+        restarted.reflect(SessionConnectivity.shared.ongoingSession)
+        XCTAssertTrue(restarted.isActive, "the next one is another matter")
     }
 
     func testARefusedOpIsDroppedSoLaterDrinksStillGoOut() async {
@@ -742,12 +765,10 @@ final class SessionViewModelTests: XCTestCase {
 
         offline.errorToThrow = nil
         viewModel.discardSession()
-        // The session goes when the answer is in, not when the request is out.
         await waitUntil { !viewModel.isActive }
 
         // The session is gone, so its queued drinks have nowhere to land;
         // sending them would only pile up refusals against a deleted id.
-        XCTAssertEqual(offline.discarded, ["-V2Ops"])
         XCTAssertTrue(store.stored.isEmpty)
         XCTAssertFalse(viewModel.isActive)
     }

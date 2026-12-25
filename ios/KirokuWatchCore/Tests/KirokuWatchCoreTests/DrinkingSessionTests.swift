@@ -131,7 +131,13 @@ final class DrinkingSessionTests: XCTestCase {
     }
 
     func testSchema2RoundTripKeepsEntriesAndOmitsDrinks() throws {
-        var session = DrinkingSession.newLive(id: "-RT", now: 1_700_000_000_000, timezone: "Europe/Prague", schemaV2: true)
+        var session = DrinkingSession.newLive(
+            id: "-RT",
+            now: 1_700_000_000_000,
+            timezone: "Europe/Prague",
+            schemaV2: true,
+            visibility: "friends"
+        )
         session.addEntry(v2Entry(ts: 1_700_000_001_000, key: .beer, count: 1), id: "e1")
         let data = try JSONEncoder().encode(session)
         let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -249,6 +255,6 @@ final class DrinkingSessionTests: XCTestCase {
         XCTAssertEqual(visibility("private"), "private")
         XCTAssertNil(visibility(nil))
         XCTAssertNil(visibility("private", schemaV2: false), "a legacy session has none")
-        XCTAssertEqual(DrinkingSession.newLive(id: "-S", schemaV2: true).visibility, "friends")
+        XCTAssertNil(DrinkingSession.newLive(id: "-S", schemaV2: true).visibility)
     }
 }

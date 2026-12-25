@@ -562,6 +562,17 @@ final class WatchModelTests: XCTestCase {
         XCTAssertEqual(GlanceCenter.state, .launcher)
     }
 
+    /// Each change of the face uses up some of the updates a day allows.
+    func testTheWatchFaceKeepsItsStateWhileTheAppStarts() {
+        let before = GlanceState(canLog: true, live: nil, next: GlanceState.Drink(key: .wine, name: "Wine"))
+        GlanceCenter.publish(before)
+        service.link = .connecting
+        service.accountUid = nil
+        let model = makeModel()
+        XCTAssertEqual(model.phase, .loading)
+        XCTAssertEqual(GlanceCenter.state, before)
+    }
+
     func testTheWatchFaceSpeaksCzech() {
         let model = makeModel(Sample.session(drinks: [("a", .beer, 20), ("b", .beer, 10)]))
         profiles.profile.locale = "cs_cz"
