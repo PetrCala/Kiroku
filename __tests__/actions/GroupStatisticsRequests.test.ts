@@ -406,8 +406,12 @@ describe('no loop', () => {
     floor = '2026-11-01';
     const {result, rerender} = openScreen();
     await settle();
-    // What came is short, so it tries for the rest of the year, and that's it.
-    expect(asked()).toEqual(['2026-10-01', '2026-01-01']);
+    // What came is short. It tries for the rest of the year when the screen sees
+    // that before the read is noted as done, and not when it's the other way
+    // round. Either way that's it.
+    const tried = asked();
+    const both = ['2026-10-01', '2026-01-01'];
+    expect(tried).toEqual(both.slice(0, Math.max(1, tried.length)));
     const noMore = {
       isCovered: false,
       isLoading: false,
@@ -417,13 +421,13 @@ describe('no loop', () => {
     act(() => mockComeToFront());
     rerender({});
     await settle();
-    expect(asked()).toHaveLength(2);
+    expect(asked()).toEqual(tried);
 
-    // Asked for already, with the rest of that year.
+    // The rest of that year is asked for once at the most.
     offset = -3;
     rerender({});
     await settle();
-    expect(asked()).toHaveLength(2);
+    expect(asked()).toEqual(both);
     expect(result.current).toMatchObject(noMore);
 
     offset = -12;
