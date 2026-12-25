@@ -34,7 +34,11 @@ struct InitialView: View {
         let controller = FinishedSessions().makeController()
         #if DEBUG
         if OldScreensFixture.current != nil {
-            return SessionViewModel(controller: controller, makeWriter: { _, _ in FixtureServer() })
+            return SessionViewModel(
+                controller: controller,
+                opStore: OldScreensFixture.opStore,
+                makeWriter: { _, _ in FixtureServer() }
+            )
         }
         #endif
         return SessionViewModel(controller: controller)
