@@ -20,10 +20,12 @@ struct InitialView: View {
         .onReceive(connectivity.$ongoingSession) { session in
             viewModel.reflect(session)
         }
-        .onReceive(connectivity.$credential) { _ in
+        // One turn later, because a publisher speaks before the value is in place
+        // and `refreshConnectivity` reads it there.
+        .onReceive(connectivity.$credential.receive(on: DispatchQueue.main)) { _ in
             viewModel.refreshConnectivity()
         }
-        .onReceive(connectivity.$isActivated) { _ in
+        .onReceive(connectivity.$isActivated.receive(on: DispatchQueue.main)) { _ in
             viewModel.refreshConnectivity()
         }
     }

@@ -243,6 +243,9 @@ final class StoreCaptureTests: WatchUITestCase {
         XCTAssertTrue(app.buttons["+"].waitForExistence(timeout: 15), "no counter")
         XCTAssertTrue(app.staticTexts["3"].exists, "the seeded drinks are missing")
         XCTAssertFalse(element("wheel").exists)
+        // Laid over the counter while there is no credential.
+        let note = app.staticTexts["Open Kiroku on your phone to reconnect."]
+        waitUntil("the picture has the reconnect note on it") { !note.exists }
         shoot("60-store-capture-old")
     }
 
