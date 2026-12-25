@@ -286,9 +286,6 @@ public struct DrinkingSession: Codable, Equatable, Sendable {
     /// The `schema_version` of a Sessions v2 session.
     public static let schemaVersionV2 = 2
 
-    /// The `visibility` a new session starts with (RFC §4.2).
-    public static let defaultVisibility = "friends"
-
     /// Whether this is a Sessions v2 session (drinks in `entries`).
     public var isSchemaV2: Bool {
         schemaVersion == DrinkingSession.schemaVersionV2
@@ -304,8 +301,8 @@ public extension DrinkingSession {
     ///   - id: the session id (typically `PushID.generate()`).
     ///   - now: epoch-millisecond timestamp for start/end (defaults to now).
     ///   - timezone: IANA identifier (defaults to the device's current zone).
-    ///   - schemaV2: mint a Sessions v2 session (`schema_version: 2`,
-    ///     `visibility: friends`, drinks as entries) instead of a legacy one.
+    ///   - schemaV2: mint a Sessions v2 session (`schema_version: 2`, drinks as
+    ///     entries) instead of a legacy one.
     ///     The phone tells the watch which shape to use (`sessionsV2Schema` in
     ///     the credential push, from the `SESSIONS_V2_SCHEMA` flag). The name
     ///     is left for the phone to fill in; the API accepts a session without
@@ -317,7 +314,7 @@ public extension DrinkingSession {
         now: Int = DrinkingSession.nowMillis(),
         timezone: String = TimeZone.current.identifier,
         schemaV2: Bool = false,
-        visibility: String? = DrinkingSession.defaultVisibility
+        visibility: String? = nil
     ) -> DrinkingSession {
         DrinkingSession(
             id: id,

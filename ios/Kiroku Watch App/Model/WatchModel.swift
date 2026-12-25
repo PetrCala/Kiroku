@@ -624,7 +624,12 @@ final class WatchModel {
 
     /// Tell the watch face and the widgets. An unchanged state is dropped there.
     private func publishGlance() {
-        guard phase != .loading, phase != .signedOut else {
+        // Not known yet. Until it is, the face goes on showing the last launch's
+        // state: each change of it uses up some of the updates a day allows.
+        guard phase != .loading else {
+            return
+        }
+        guard phase != .signedOut else {
             GlanceCenter.publish(.launcher)
             return
         }
@@ -708,7 +713,7 @@ extension WatchModel: DrinkLogging {
 
     func drainQueue(upTo seconds: Double) async {
         let deadline = Date().addingTimeInterval(seconds)
-        while case .waiting = service.link, Date() < deadline {
+        while case .waiting = service.link, Date() < deadline, !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(100))
         }
     }

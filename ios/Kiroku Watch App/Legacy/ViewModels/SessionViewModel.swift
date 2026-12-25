@@ -4,8 +4,8 @@
 //
 //  Created by PetrCala on 07.07.2024.
 //
-//  The SwiftUI views are backed by a real DrinkingSession, not the old
-//  in-memory counter. This view model is a thin
+//  Phase 4 (docs/apple-watch-mvp.md): the SwiftUI views are backed by a real
+//  DrinkingSession, not the old in-memory counter. This view model is a thin
 //  @MainActor wrapper around the pure `LiveSessionController` (state) plus the
 //  phone-bridged credential (`SessionConnectivity` / `CredentialStore`) and the
 //  `KirokuAPI` client (network). It:
@@ -145,9 +145,7 @@ final class SessionViewModel: ObservableObject {
         let session = controller.begin(
             adopting: connectivity.ongoingSession,
             newId: PushID.generate(),
-            schemaV2: connectivity.sessionsV2Schema,
-            // Left to the server, which knows whether the user chose private.
-            visibility: nil
+            schemaV2: connectivity.sessionsV2Schema
         )
         syncPublished()
         haptics.play(.start)
@@ -193,16 +191,14 @@ final class SessionViewModel: ObservableObject {
         // server the close. Nothing here can fail in a way the user must fix,
         // which is why there is no spinner and no inline error.
         if let endOp = controller.makeEndOp() {
-            // The command says whether to send it now. Dropped, the `end` would wait
-            // for the next launch, because the outbox takes it as on its way.
-            let command = outbox.enqueue(endOp)
+            _ = outbox.enqueue(endOp)
             _ = controller.takePendingOps()
             controller.markFinished()
             syncPublished()
             haptics.play(.success)
             lastError = nil
             persistOutbox()
-            driveOutbox(command)
+            driveOutbox(outbox.resume())
             return
         }
 
@@ -302,21 +298,15 @@ final class SessionViewModel: ObservableObject {
             return
         }
         opSendTask = Task { [weak self] in
+            guard let self else { return }
             var outcome = SessionOpOutbox.Outcome.success
-            var failure: KirokuAPIError?
             do {
                 try await writer.apply(op)
             } catch let error as KirokuAPIError {
-                failure = error
+                self.handleBackgroundSyncError(error)
                 outcome = error.isDeterministicRefusal ? .refused : .transient
             } catch {
                 outcome = .transient
-            }
-            // Gone when the rebuilt screens took over meanwhile. The queue on
-            // disk is theirs then, and writing this one over it would lose drinks.
-            guard let self else { return }
-            if let failure {
-                self.handleBackgroundSyncError(failure)
             }
             self.opSendTask = nil
             self.persistOutbox()
@@ -523,7 +513,7 @@ final class SessionViewModel: ObservableObject {
 
 /// The subset of `KirokuAPI` the view model drives, as a protocol so tests can
 /// substitute a spy. `KirokuAPI` satisfies it as-is.
-protocol SessionWriting: Sendable {
+protocol SessionWriting {
     @discardableResult func start(_ session: DrinkingSession) async throws -> KirokuAPIResponse
     @discardableResult func update(_ session: DrinkingSession) async throws -> KirokuAPIResponse
     @discardableResult func save(_ session: DrinkingSession) async throws -> KirokuAPIResponse
