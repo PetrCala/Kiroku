@@ -742,10 +742,12 @@ final class SessionViewModelTests: XCTestCase {
 
         offline.errorToThrow = nil
         viewModel.discardSession()
-        await waitUntil { !offline.discarded.isEmpty }
+        // The session goes when the answer is in, not when the request is out.
+        await waitUntil { !viewModel.isActive }
 
         // The session is gone, so its queued drinks have nowhere to land;
         // sending them would only pile up refusals against a deleted id.
+        XCTAssertEqual(offline.discarded, ["-V2Ops"])
         XCTAssertTrue(store.stored.isEmpty)
         XCTAssertFalse(viewModel.isActive)
     }
