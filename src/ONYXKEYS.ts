@@ -201,8 +201,9 @@ const ONYXKEYS = {
   SESSION_FEED: 'sessionFeed',
 
   /**
-   * Per signed-in user, the feed items that have been on screen and when, which
-   * is what the "3 new from friends" button counts against. Never leaves the device.
+   * Per signed-in user, the feed items that are no longer new and since when,
+   * which is what the "3 new from friends" button counts against. Never leaves
+   * the device.
    */
   SESSION_FEED_SEEN: 'sessionFeedSeen',
 
