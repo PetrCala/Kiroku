@@ -48,6 +48,10 @@ flow left open. The device is put back online and upright before each one. A flo
 created, and `90-clean-up` deletes the sessions of today that a failed flow left behind. A crew left
 behind has to be deleted by hand. `80-unsent-changes` checks that everything reached the server.
 
+A step that passes only proves what it asserts, and the pictures show the rest. `72-background` has
+`# starts: 2` in its first line: it fails if the log shows fewer starts of the app, because then the
+system didn't kill it.
+
 - Elements are found by `id:` (a React Native `testID`) or by their exact text or accessibility label.
   Both are regular expressions, so escape `(`, `)`, `?` and `+`.
 - Many of the ids are the ones the web suite uses, so changing one breaks both.

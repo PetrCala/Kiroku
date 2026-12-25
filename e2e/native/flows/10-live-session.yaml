@@ -88,6 +88,8 @@ appId: ${MAESTRO_APP_ID}
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 09-removal-undone
+# The removed entry was the one with two drinks.
+- assertVisible: '.* x2.*'
 
 # A note, typed with the system keyboard.
 - tapOn:

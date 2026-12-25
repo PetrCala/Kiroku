@@ -1,3 +1,4 @@
+# starts: 2
 appId: ${MAESTRO_APP_ID}
 ---
 # Leaving the app and coming back, with a live session on. The system may also kill the app while
@@ -30,6 +31,11 @@ appId: ${MAESTRO_APP_ID}
     timeout: 3000
 - takeScreenshot: 03-after-the-lock-screen
 - pressKey: Home
+# The system spares an app that has only just left the screen, so give it a few seconds.
+- extendedWaitUntil:
+    visible: 'Nothing has this name'
+    timeout: 10000
+    optional: true
 - killApp
 - launchApp:
     stopApp: false
