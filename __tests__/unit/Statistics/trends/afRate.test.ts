@@ -11,7 +11,6 @@ function event(localDay: string): DrinkEvent {
     userId: 'u1',
     sessionId: 's1',
     ts,
-    anchorTs: ts,
     localDay,
     localIsoWeek: '2026-W01',
     localMonth: localDay.slice(0, 7),
@@ -28,15 +27,15 @@ function event(localDay: string): DrinkEvent {
 describe('buildAfRateSeries', () => {
   test('returns empty array when end is before start', () => {
     expect(
-      buildAfRateSeries([], new Date('2026-05-02'), new Date('2026-05-01')),
+      buildAfRateSeries([], new Date(2026, 4, 2), new Date(2026, 4, 1)),
     ).toEqual([]);
   });
 
   test('100% on an all-alcohol-free window', () => {
     const out = buildAfRateSeries(
       [],
-      new Date('2026-05-01T00:00:00.000Z'),
-      new Date('2026-05-04T00:00:00.000Z'),
+      new Date(2026, 4, 1),
+      new Date(2026, 4, 4),
       30,
     );
     expect(out.map(p => p.rate)).toEqual([100, 100, 100, 100]);
@@ -48,8 +47,8 @@ describe('buildAfRateSeries', () => {
     // one-day 0/100 spike.
     const out = buildAfRateSeries(
       [],
-      new Date('2026-05-01T00:00:00.000Z'),
-      new Date('2026-05-03T00:00:00.000Z'),
+      new Date(2026, 4, 1),
+      new Date(2026, 4, 3),
       3,
     );
     expect(out.map(p => p.date)).toEqual([
@@ -65,8 +64,8 @@ describe('buildAfRateSeries', () => {
     // First point window = [05-08, 05-09(drink), 05-10] -> 2/3 = 67, not 100.
     const out = buildAfRateSeries(
       [event('2026-05-09')],
-      new Date('2026-05-10T00:00:00.000Z'),
-      new Date('2026-05-12T00:00:00.000Z'),
+      new Date(2026, 4, 10),
+      new Date(2026, 4, 12),
       3,
     );
     expect(out.map(p => p.date)).toEqual([
@@ -83,8 +82,8 @@ describe('buildAfRateSeries', () => {
     // first window with alcohol-free days before 05-01.
     const out = buildAfRateSeries(
       [event('2026-05-02'), event('2026-05-03'), event('2026-05-04')],
-      new Date('2026-05-01T00:00:00.000Z'),
-      new Date('2026-05-08T00:00:00.000Z'),
+      new Date(2026, 4, 1),
+      new Date(2026, 4, 8),
       3,
     );
     // 05-01:[04-29,04-30,05-01]3/3=100, 05-02:[04-30,05-01,05-02]2/3=67,

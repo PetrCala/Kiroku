@@ -5,34 +5,8 @@ import type DrinkingSession from '@src/types/onyx/DrinkingSession';
 import type {UserDrinkingSessionsList} from '@src/types/onyx/DrinkingSession';
 import type {DrinksToUnits} from '@src/types/onyx/Preferences';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
-import type {LocalParts} from './localParts';
 import {resolveLocalParts} from './localParts';
-import {isStoredLocalParts} from './sessionTimeParts';
 import type {DrinkEvent, WeekStart} from './types';
-
-/**
- * Resolve a timestamp's local fields, preferring values stored on the session
- * at write time (zero `Intl`). `stored` is one entry of `session.drinksTimeParts.byTs`,
- * already gated on a matching timezone by the caller; on a missing or corrupt
- * entry we recompute from the raw stamp so a partial map is never wrong. The
- * month is derived from the day string (a free slice — not stored separately).
- */
-function localPartsFor(
-  ts: number,
-  sessionTz: string,
-  stored: unknown,
-): LocalParts | null {
-  if (isStoredLocalParts(stored)) {
-    return {
-      localDay: stored.d,
-      localMonth: stored.d.slice(0, 7),
-      localHour: stored.h,
-      localIsoWeek: stored.w,
-      calendarDow: stored.dow,
-    };
-  }
-  return resolveLocalParts(ts, sessionTz);
-}
 
 /** Calendar identity shared by every drink in a session (its `start_time`). */
 type AnchorParts = {
@@ -50,10 +24,7 @@ type AnchorParts = {
  * matching the calendar and the user's "one night out" mental model. The
  * per-drink `localHour` is kept on the real drink time by the caller.
  *
- * `stored` is `session.drinksTimeParts.byTs[startMs]` when the start coincides
- * with a logged drink (zero `Intl`); otherwise the start is resolved fresh via
- * the cached UTC-offset path (one probe per timezone/month). Returns `null`
- * only when the timestamp cannot be resolved at all.
+ * Returns `null` only when the timestamp cannot be resolved at all.
  *
  * NOTE: this single function is the seam a future "day boundary at 6/7am"
  * rule would replace — shift `startMs` before resolving and nothing else needs
@@ -63,9 +34,8 @@ function anchorPartsForSession(
   startMs: number,
   sessionTz: string,
   weekStart: WeekStart,
-  stored: unknown,
 ): AnchorParts | null {
-  const parts = localPartsFor(startMs, sessionTz, stored);
+  const parts = resolveLocalParts(startMs, sessionTz);
   if (!parts) {
     return null;
   }
@@ -176,37 +146,15 @@ function buildDrinkEvents(
       if (entries.length === 0) {
         continue;
       }
-      // Stored fields are trusted only when they were computed under the
-      // session's current timezone; on a mismatch every timestamp falls back to
-      // recomputing, so a stale tag can never serve a wrong value.
-      const storedByTs =
-        session.drinksTimeParts?.tz === sessionTz
-          ? session.drinksTimeParts.byTs
-          : undefined;
       // The whole session is anchored to its start day; every drink below
       // inherits these calendar fields (only `localHour` stays per-drink).
-      let anchor: AnchorParts | null;
-      try {
-        anchor = anchorPartsForSession(
-          startMs,
-          sessionTz,
-          weekStart,
-          storedByTs?.[startMs],
-        );
-      } catch {
-        continue;
-      }
+      const anchor = anchorPartsForSession(startMs, sessionTz, weekStart);
       if (!anchor) {
         continue;
       }
       for (const entry of entries) {
         const ts = entry.ts;
-        let parts: LocalParts | null;
-        try {
-          parts = localPartsFor(ts, sessionTz, storedByTs?.[ts]);
-        } catch {
-          continue;
-        }
+        const parts = resolveLocalParts(ts, sessionTz);
         if (!parts) {
           continue;
         }
@@ -217,7 +165,6 @@ function buildDrinkEvents(
           userId,
           sessionId,
           ts,
-          anchorTs: startMs,
           localDay: anchor.localDay,
           localIsoWeek: anchor.localIsoWeek,
           localMonth: anchor.localMonth,

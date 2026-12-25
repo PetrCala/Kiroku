@@ -1,11 +1,14 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock keys */
-import {act, render} from '@testing-library/react-native';
+import {act, cleanup, render} from '@testing-library/react-native';
+import {endOfDay, format} from 'date-fns';
 import React from 'react';
 import StatsContextProvider from '@components/StatsContextProvider';
 import useStatsContext from '@hooks/useStatsContext';
 import type {StatsContextValue} from '@components/StatsContextProvider';
 
 let mockOnyxValue: unknown;
+let mockSessions: unknown;
+let mockUserData: unknown;
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
   default: {
@@ -23,7 +26,23 @@ const merge = require('react-native-onyx').default.merge as jest.Mock;
 
 jest.mock('@hooks/useCurrentUserData', () => ({
   __esModule: true,
-  default: () => ({userID: 'u1', earliest_session_at: 1_700_000_000_000}),
+  default: () => mockUserData,
+}));
+jest.mock('@hooks/useCachedDrinkingSessions', () => ({
+  __esModule: true,
+  default: () => [mockSessions, {status: 'loaded'}],
+}));
+
+/** Called when the app comes to the front or leaves it. */
+const mockOnVisibilityChange = new Set<() => void>();
+jest.mock('@libs/Visibility', () => ({
+  __esModule: true,
+  default: {
+    onVisibilityChange: (callback: () => void) => {
+      mockOnVisibilityChange.add(callback);
+      return () => mockOnVisibilityChange.delete(callback);
+    },
+  },
 }));
 
 jest.mock('@context/global/FirebaseContext', () => ({
@@ -37,7 +56,7 @@ jest.mock('@hooks/useDrinkingSessionsFetch', () => ({
   default: jest.fn(),
 }));
 
-const NOW = new Date('2026-05-15T12:00:00Z');
+const NOW = new Date(2026, 4, 15, 12);
 
 const capturedRef: {current: StatsContextValue | null} = {current: null};
 
@@ -66,6 +85,8 @@ function getCtx(): StatsContextValue {
 beforeEach(() => {
   merge.mockClear();
   mockOnyxValue = undefined;
+  mockSessions = undefined;
+  mockUserData = {userID: 'u1', earliest_session_at: 1_700_000_000_000};
   capturedRef.current = null;
 });
 
@@ -98,8 +119,8 @@ describe('StatsContextProvider', () => {
 
   it('setRange Custom stores both dates and persists them as ISO strings', () => {
     renderProvider();
-    const start = new Date('2026-01-10T00:00:00Z');
-    const end = new Date('2026-02-20T23:59:59Z');
+    const start = new Date(2026, 0, 10);
+    const end = new Date(2026, 1, 20, 23, 59, 59, 999);
 
     act(() => {
       getCtx().setRange({preset: 'Custom', start, end});
@@ -154,8 +175,8 @@ describe('StatsContextProvider', () => {
 
   it('switching from Custom back to a preset lands on the period holding the custom range start', () => {
     renderProvider();
-    const customStart = new Date('2026-01-10T00:00:00Z');
-    const customEnd = new Date('2026-01-20T23:59:59Z');
+    const customStart = new Date(2026, 0, 10);
+    const customEnd = new Date(2026, 0, 20, 23, 59, 59, 999);
 
     act(() => {
       getCtx().setRange({preset: 'Custom', start: customStart, end: customEnd});
@@ -180,8 +201,8 @@ describe('StatsContextProvider', () => {
     });
 
     merge.mockClear();
-    const customStart = new Date('2025-12-10T00:00:00Z');
-    const customEnd = new Date('2025-12-20T23:59:59Z');
+    const customStart = new Date(2025, 11, 10);
+    const customEnd = new Date(2025, 11, 20, 23, 59, 59, 999);
     act(() => {
       getCtx().setRange({preset: 'Custom', start: customStart, end: customEnd});
     });
@@ -273,5 +294,83 @@ describe('StatsContextProvider', () => {
       ...calendarWidens.map(([, value]) => value as number),
     );
     expect(deepestRequested).toBe(30);
+  });
+});
+
+describe('StatsContextProvider goes by days', () => {
+  const day = (date: Date | undefined) => date && format(date, 'yyyy-MM-dd');
+  const days = () => {
+    const {start, end} = getCtx().range;
+    return [day(start), day(end)];
+  };
+
+  // `now` stands in for the calendar's last day, which is what these are about.
+  function renderToday() {
+    render(
+      <StatsContextProvider>
+        <Probe />
+      </StatsContextProvider>,
+    );
+  }
+
+  beforeEach(() => {
+    // 15 June from Los Angeles to Auckland, 16 June on Kiritimati.
+    jest.useFakeTimers({now: Date.parse('2026-06-15T10:30:00Z')});
+  });
+  afterEach(() => {
+    cleanup();
+    jest.useRealTimers();
+  });
+
+  it('moves on with the day without a restart, and only then', () => {
+    renderToday();
+    expect(days()).toEqual(['2026-06-01', '2026-06-15']);
+    const {range} = getCtx();
+
+    act(() => mockOnVisibilityChange.forEach(onChange => onChange()));
+    expect(getCtx().range).toBe(range);
+
+    jest.setSystemTime(new Date(2026, 6, 1, 9));
+    act(() => mockOnVisibilityChange.forEach(onChange => onChange()));
+    expect(days()).toEqual(['2026-07-01', '2026-07-01']);
+  });
+
+  it('reaches to the same last day as the calendar', () => {
+    mockSessions = {
+      u1: {
+        s1: {
+          start_time: Date.parse('2026-06-15T10:15:00Z'),
+          timezone: 'Pacific/Kiritimati',
+        },
+      },
+    };
+    renderToday();
+    expect(days()).toEqual(['2026-06-01', '2026-06-16']);
+  });
+
+  it("starts 'All' on the first session's own day", () => {
+    const first = Date.parse('2026-03-01T10:15:00Z');
+    mockUserData = {userID: 'u1', earliest_session_at: first};
+    mockSessions = {
+      u1: {
+        echo: {timezone: 'UTC'},
+        s1: {start_time: first, timezone: 'Pacific/Pago_Pago'},
+      },
+    };
+    mockOnyxValue = {preset: 'All', drinkTypeFilter: []};
+    renderToday();
+    expect(days()).toEqual(['2026-02-28', '2026-06-15']);
+  });
+
+  it('has the last day of a stored custom range whole', () => {
+    mockOnyxValue = {
+      preset: 'Custom',
+      customStart: '2026-01-10',
+      customEnd: '2026-02-20',
+      drinkTypeFilter: [],
+    };
+    renderToday();
+    expect(getCtx().range.start).toEqual(new Date(2026, 0, 10));
+    expect(getCtx().range.end).toEqual(endOfDay(new Date(2026, 1, 20)));
   });
 });

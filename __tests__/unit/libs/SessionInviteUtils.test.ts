@@ -1,4 +1,3 @@
-import {fromZonedTime} from 'date-fns-tz';
 import {
   getFriendInviteRowStatus,
   getFriendInviteState,
@@ -136,7 +135,7 @@ describe('getMissingInviterIDs', () => {
 
 describe('getSessionInviteName', () => {
   // A Friday, 21:30 in Prague.
-  const fridayEvening = fromZonedTime('2026-09-18 21:30', PRAGUE).getTime();
+  const fridayEvening = Date.parse('2026-09-18T21:30:00+02:00');
 
   it('uses the name the host typed', () => {
     expect(
@@ -162,7 +161,7 @@ describe('getSessionInviteName', () => {
   });
 
   it('counts the hours after midnight as the night before', () => {
-    const saturdayEarly = fromZonedTime('2026-09-19 01:15', PRAGUE).getTime();
+    const saturdayEarly = Date.parse('2026-09-19T01:15:00+02:00');
     expect(
       getSessionInviteName({invited_at: saturdayEarly}, PRAGUE, 'en'),
     ).toBe('Friday night');

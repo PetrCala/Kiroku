@@ -10,7 +10,6 @@ import {useIsFocused} from '@react-navigation/native';
 import type {DateData} from 'react-native-calendars';
 import {format, parseISO, startOfMonth, subMonths} from 'date-fns';
 import {
-  dateStringToDate,
   dateToDateData,
   getPreviousMonth,
   getNextMonth,
@@ -25,12 +24,10 @@ import {
 import CONST from '@src/CONST';
 import Navigation from '@libs/Navigation/Navigation';
 import ROUTES from '@src/ROUTES';
-import type {DateString, Timestamp} from '@src/types/onyx/OnyxCommon';
-import type {DrinkingSessionList} from '@src/types/onyx';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useLazyMarkedDates from '@hooks/useLazyMarkedDates';
 import useStartEditSessionForDate from '@hooks/useStartEditSessionForDate';
-import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
 import {useOnyx} from 'react-native-onyx';
 import ONYXKEYS from '@src/ONYXKEYS';
 import SessionsCalendarView from './SessionsCalendarView';
@@ -108,7 +105,8 @@ function SessionsCalendar({
     loadUpTo,
     hasPersistedFloor,
     isWindowExhausted,
-    isLoading,
+    trackingStartDay,
+    lastDay,
   } = useLazyMarkedDates(
     userID,
     drinkingSessionData ?? {},
@@ -122,34 +120,16 @@ function SessionsCalendar({
     },
   );
   const startEditSessionForDate = useStartEditSessionForDate();
-  const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);
-  // Persisted floor for the viewed user — the canonical "started tracking on"
-  // boundary. Falls back to the in-memory derivation when undefined, which
-  // covers the brief window before the one-time backfill writes the field.
-  const persistedEarliest: Timestamp | undefined =
-    userDataList?.[userID]?.earliest_session_at;
-
-  const minDate = useMemo(() => {
-    const trackingStart =
-      persistedEarliest !== undefined
-        ? new Date(persistedEarliest)
-        : DSUtils.getUserTrackingStartDate(drinkingSessionData);
-    if (!trackingStart) {
-      return CONST.DATE.MIN_DATE;
-    }
-    return format(trackingStart, CONST.DATE.CALENDAR_FORMAT);
-  }, [drinkingSessionData, persistedEarliest]);
+  const minDate = trackingStartDay ?? CONST.DATE.MIN_DATE;
 
   const handleLeftArrowPress = (subtractMonth: () => void) => {
     const previousMonth = getPreviousMonth(visibleDate);
     // Proactively widen the loaded window so the month about to become visible
     // (plus a small look-ahead buffer that pre-warms the windowed friend fetch)
-    // is always inside the derived/fetched range. Replaces the old reactive
-    // `monthsAway <= 1 ? loadMoreMonths(1)` step, which locked the floor
-    // one-to-one with the visible month and left a friend's just-paged month
-    // blank until a debounced refetch landed (Rule 1: data is always rendered,
-    // with no in-calendar navigation needed for it to appear). `loadUpTo` is
-    // monotonic, so re-requesting the same depth on a later press is a no-op.
+    // is always inside the derived/fetched range (Rule 1: data is always
+    // rendered, with no in-calendar navigation needed for it to appear).
+    // `loadUpTo` is monotonic, so re-requesting the same depth on a later press
+    // is a no-op.
     loadUpTo(
       getCompactCalendarLoadTarget(
         new Date(previousMonth.timestamp),
@@ -193,11 +173,12 @@ function SessionsCalendar({
   // means the list never grows, so an unguarded `loadUpTo` would loop until
   // React's update-depth limit. Clamp to this and short-circuit once reached.
   //
-  // Only authoritative when `hasPersistedFloor` (self): then `minDate` is the
-  // canonical `earliest_session_at`. For a friend `minDate` is derived from the
-  // windowed session slice, so it collapses onto the current loaded edge — using
-  // it as a hard floor froze scroll-back at the 12-month prefetch window
-  // (Kiroku #1197). The friend path uses `isWindowExhausted` instead (below).
+  // Only authoritative when `hasPersistedFloor` (self): then `minDate` comes
+  // from the canonical `earliest_session_at`. For a friend `minDate` is derived
+  // from the windowed session slice, so it collapses onto the current loaded
+  // edge. Using it as a hard floor froze scroll-back at the 12-month prefetch
+  // window (Kiroku #1197). The friend path uses `isWindowExhausted` instead
+  // (below).
   const minDateFloor = useMemo(
     () => startOfMonth(parseISO(minDate)),
     [minDate],
@@ -437,17 +418,16 @@ function SessionsCalendar({
   // friend's calendar.
   const onDayLongPress = useCallback(
     (dateData: DateData) => {
-      const dateString = dateData.dateString as DateString;
-      const date = dateStringToDate(dateString);
-      const daySessions = DSUtils.getSingleDayDrinkingSessions(
-        date,
-        drinkingSessionData ?? undefined,
-        false,
-      ) as DrinkingSessionList;
-      const entries = Object.entries(daySessions);
+      const day = dateData.dateString as DateString;
+      const entries = Object.entries(
+        DSUtils.getSingleDayDrinkingSessions(
+          day,
+          drinkingSessionData ?? undefined,
+        ),
+      );
 
       if (entries.length === 0) {
-        startEditSessionForDate(date);
+        startEditSessionForDate(day);
         return;
       }
       if (entries.length === 1) {
@@ -455,7 +435,7 @@ function SessionsCalendar({
         DS.navigateToEditSessionScreen(sessionId, session).catch(() => {});
         return;
       }
-      setLongPressDrillDownDate(dateString);
+      setLongPressDrillDownDate(day);
     },
     [drinkingSessionData, startEditSessionForDate],
   );
@@ -479,10 +459,6 @@ function SessionsCalendar({
       canEdit
     />
   ) : null;
-
-  if (isLoading) {
-    return <FlexibleLoadingIndicator />;
-  }
 
   if (mode === 'dayList') {
     return (
@@ -532,6 +508,7 @@ function SessionsCalendar({
         unitsMap={unitsMap}
         visibleDate={visibleDate}
         minDate={format(absoluteFloor, CONST.DATE.CALENDAR_FORMAT)}
+        maxDate={lastDay}
         trackingStartDate={minDate}
         onDayPress={onDayPress}
         onDayLongPress={dayLongPressHandler}

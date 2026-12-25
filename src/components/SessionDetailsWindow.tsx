@@ -43,7 +43,6 @@ type SessionSliderProps = {
   session: DrinkingSession;
   onBlackoutChange: (value: boolean) => void;
   shouldAllowDateChange?: boolean;
-  shouldAllowTimeChange?: boolean;
   shouldAllowTimezoneChange?: boolean;
 };
 
@@ -52,7 +51,6 @@ function SessionDetailsWindow({
   session,
   onBlackoutChange,
   shouldAllowDateChange,
-  shouldAllowTimeChange,
   shouldAllowTimezoneChange,
 }: SessionSliderProps) {
   const {translate} = useLocalize();
@@ -159,26 +157,11 @@ function SessionDetailsWindow({
     });
   }
 
-  if (shouldAllowTimeChange) {
-    sliderData.push({
-      translationKey: 'liveSessionScreen.sessionTimes',
-      shouldShowRightIcon: true,
-      description: `${DateUtils.getLocalizedTime(
-        session.start_time,
-        session.timezone,
-      )} - ${DateUtils.getLocalizedTime(session.end_time, session.timezone)}`,
-      routeName: ROUTES.DRINKING_SESSION_SESSION_TIMES_SCREEN.getRoute(
-        sessionId,
-        getRouteBackToThisScreen(),
-      ),
-    });
-  }
-
   if (shouldAllowTimezoneChange) {
     sliderData.push({
       translationKey: 'common.timezone',
       shouldShowRightIcon: true,
-      description: session.timezone ?? '',
+      description: DSUtils.getSessionTimezone(session),
       routeName:
         ROUTES.DRINKING_SESSION_SESSION_TIMEZONE_SCREEN.getRoute(sessionId),
     });

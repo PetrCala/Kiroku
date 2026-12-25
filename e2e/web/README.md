@@ -18,6 +18,10 @@ flows the web surface can exercise:
 - **Calendar navigation** (`calendar.spec.ts`): tapping a day on the Home
   calendar opens that day's overview (a known nav-freeze transition) and backs
   out to Home.
+- **Timezones** (`timezone.spec.ts`): a timezone picked by hand stays on the
+  account and starts a session on its clock, a finished session moves to another
+  timezone and day, and an automatic one follows the browser. Puts the account
+  back on automatic afterwards.
 - **Friends tab** (`friends.spec.ts`): the friend list settles into a
   determinate, console-clean state, and a friend-request notification link
   (`social?tab=friendRequests`) opens the friend requests screen.

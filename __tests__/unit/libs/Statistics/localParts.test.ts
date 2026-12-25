@@ -2,10 +2,9 @@ import {isoWeekLabel, resolveLocalParts} from '@libs/Statistics/localParts';
 import type {LocalParts} from '@libs/Statistics/localParts';
 
 /**
- * Independent reference: the straightforward "one `Intl.formatToParts` per
- * timestamp" resolution that `resolveLocalParts` replaced with a cached-offset
- * derivation. These must stay byte-identical — especially at DST transition
- * instants, where an off-by-one in the offset cache would surface.
+ * Independent reference: one `Intl.formatToParts` per timestamp, with no offset
+ * kept from one to the next. The two must agree to the byte, above all where the
+ * clocks change.
  */
 function referenceLocalParts(ts: number, timeZone: string): LocalParts {
   const formatter = new Intl.DateTimeFormat('en-US', {
@@ -75,8 +74,6 @@ describe('resolveLocalParts — exact DST transition instants', () => {
       label: 'NY fall-back',
     },
     {
-      // The exact instant date-fns-tz is documented to mishandle: 02:00 EST
-      // jumps to 03:00 EDT at 07:00 UTC. The cached-offset path must match Intl.
       zone: 'America/New_York',
       instant: Date.UTC(2025, 2, 9, 7),
       label: 'NY spring-forward (2025)',
@@ -177,12 +174,8 @@ describe('resolveLocalParts — exact named DST instants (America/New_York)', ()
   });
 });
 
-describe('resolveLocalParts — the date-fns-tz failure instant', () => {
-  // The header for localParts.ts cites date-fns-tz being off-by-one at the exact
-  // spring-forward instant as the reason it uses Intl instead. London flips
-  // 00:00→01:00 (GMT→BST) at 01:00 UTC, so the first BST instant is 02:00 local.
-  // Pin that the Intl-backed path lands on 02:00 (date-fns-tz's miscount here is
-  // host-tz-dependent, so we assert our own correctness rather than its bug).
+describe('resolveLocalParts at the London spring-forward', () => {
+  // The clock goes from 01:00 GMT to 02:00 BST at 01:00 UTC.
   const londonSpringForward = Date.UTC(2025, 2, 30, 1, 0, 0);
 
   it('resolves the London spring-forward instant to 02:00 local', () => {
@@ -199,11 +192,8 @@ describe('resolveLocalParts — the date-fns-tz failure instant', () => {
 });
 
 describe('resolveLocalParts with an invalid timezone', () => {
-  // Sessions carry the zone they were recorded in, and a name written by an
-  // older build or another device can be one this engine refuses. It used to
-  // throw out of the formatter constructor, which took the calendar and the
-  // stats engine down with it; now the zone is sanitized to UTC+0 on read so
-  // the session still resolves. See `@libs/TimezoneUtils`.
+  // A session keeps the name it was stored with, and another device's name can
+  // be one this engine refuses. The session still has to show up.
   it('resolves at UTC+0 instead of throwing', () => {
     expect(() =>
       resolveLocalParts(Date.UTC(2024, 0, 1), 'Not/AZone'),
@@ -211,5 +201,11 @@ describe('resolveLocalParts with an invalid timezone', () => {
     expect(
       resolveLocalParts(Date.UTC(2024, 0, 1, 10), 'Not/AZone'),
     ).toMatchObject({localDay: '2024-01-01', localHour: 10});
+  });
+});
+
+describe('resolveLocalParts without an instant', () => {
+  it.each([NaN, Infinity, -Infinity])('is null for %p', ts => {
+    expect(resolveLocalParts(ts, 'Europe/Prague')).toBeNull();
   });
 });

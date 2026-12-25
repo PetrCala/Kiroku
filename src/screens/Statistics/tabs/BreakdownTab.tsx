@@ -25,9 +25,9 @@ import TypeConcentrationSentence from './breakdown/TypeConcentrationSentence';
 
 const drinkKeyByIsoWeek = composeBuckets(byDrinkKey, byIsoWeek);
 const COMPARISON_DONUT_SIZE = 150;
-// Matches no events — keeps the comparison aggregate hooks unconditional while
-// yielding empty maps when Compare is off.
-const EMPTY_FILTER = dateRange(0, -1);
+// Keeps the comparison aggregate hooks unconditional while yielding empty maps
+// when Compare is off.
+const EMPTY_FILTER = () => false;
 
 function BreakdownTab() {
   const styles = useThemeStyles();

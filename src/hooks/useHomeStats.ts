@@ -1,13 +1,14 @@
 import {useMemo} from 'react';
-import {endOfDay} from 'date-fns';
 import {useIsFocused} from '@react-navigation/native';
 import {useOnyx} from 'react-native-onyx';
 import type {DateData} from 'react-native-calendars';
 import useCurrentUserData from '@hooks/useCurrentUserData';
+import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
+import useLastCalendarDay from '@hooks/useLastCalendarDay';
 import useDrinkEvents from '@hooks/useStatistics/useDrinkEvents';
-import useToday from '@hooks/useToday';
-import {calculateThisMonthUnits} from '@libs/DataHandling';
+import {getTrackingStartDay} from '@libs/CalendarBounds';
+import {calculateThisMonthUnits, dateStringToDate} from '@libs/DataHandling';
 import {buildMonthlyStats, DEFAULT_THRESHOLDS} from '@libs/Statistics/overview';
 import type {MonthlyStats} from '@libs/Statistics/overview';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -34,9 +35,8 @@ function useHomeStats(visibleDate: DateData): MonthlyStats {
     return {startMs: prevStart.getTime(), endMs: monthEnd.getTime()};
   }, [year, month]);
 
-  const {events, isLoading, earliestStartMs} = useDrinkEvents(undefined, {
-    window: eventWindow,
-  });
+  const {events, isLoading} = useDrinkEvents(undefined, {window: eventWindow});
+  const sessions = useCurrentUserDrinkingSessions();
   const preferences = useCurrentUserPreferences();
   const currentUserData = useCurrentUserData();
   const [ongoingSessionData] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
@@ -47,15 +47,19 @@ function useHomeStats(visibleDate: DateData): MonthlyStats {
     [preferences?.units_to_colors],
   );
 
-  // Both months are clamped to the end of today, not to a time of day: Home stays
-  // mounted for days, and a session added since would be later than that time.
-  const today = useToday();
+  // Both months are clamped to the calendar's last day, not to a time of day:
+  // Home stays mounted for days, and a session added since would be later than
+  // that time.
+  const lastDay = useLastCalendarDay(
+    sessions,
+    ongoingSessionData?.ongoing ? ongoingSessionData : undefined,
+  );
 
-  // Prefer the persisted first-activity floor; fall back to the windowed hook's
-  // cheap all-history minimum so `comparisonAvailable` stays correct even before
-  // `earliest_session_at` has hydrated.
-  const earliestSessionAt =
-    currentUserData?.earliest_session_at ?? earliestStartMs;
+  const earliestSessionAt = currentUserData?.earliest_session_at;
+  const trackingStartDay = useMemo(
+    () => getTrackingStartDay(earliestSessionAt, sessions),
+    [earliestSessionAt, sessions],
+  );
   const {current, previous, subPeriods, isCurrentMonth, comparisonAvailable} =
     useMemo(
       () =>
@@ -63,11 +67,11 @@ function useHomeStats(visibleDate: DateData): MonthlyStats {
           events,
           year,
           month,
-          endOfDay(today),
+          dateStringToDate(lastDay),
           thresholds,
-          earliestSessionAt,
+          trackingStartDay,
         ),
-      [events, year, month, today, thresholds, earliestSessionAt],
+      [events, year, month, lastDay, thresholds, trackingStartDay],
     );
 
   // Overlay the live session's units (visible month only). Gated on focus

@@ -2,9 +2,10 @@ import {useMemo} from 'react';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useLocalize from '@hooks/useLocalize';
+import useToday from '@hooks/useToday';
 import {timestampToDateString} from '@libs/DataHandling';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
-import {formatRelativeDay} from '@libs/formatRelativeDay';
+import formatRelativeDay from '@libs/formatRelativeDay';
 import type {DrinkingSessionId} from '@src/types/onyx/DrinkingSession';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
 
@@ -15,7 +16,7 @@ type LastSessionView = {
   when: string;
   /** Formatted total units, e.g. "4.5". */
   units: string;
-  /** `yyyy-MM-dd` of the session, for day-overview navigation. */
+  /** The day the session belongs to */
   dateString: DateString;
 };
 
@@ -37,6 +38,7 @@ function useLastSession(): LastSessionView | null {
   const drinkingSessionData = useCurrentUserDrinkingSessions();
   const preferences = useCurrentUserPreferences();
   const {translate} = useLocalize();
+  const today = useToday();
   const drinksToUnits = preferences?.drinks_to_units;
 
   return useMemo(() => {
@@ -45,16 +47,15 @@ function useLastSession(): LastSessionView | null {
       return null;
     }
     const {sessionId, session} = lastSession;
-
-    const when = formatRelativeDay(session.start_time, new Date(), translate);
+    const day = DSUtils.getSessionDay(session);
 
     return {
       sessionId,
-      when,
+      when: formatRelativeDay(day, timestampToDateString(today), translate),
       units: formatUnits(DSUtils.calculateTotalUnits(session, drinksToUnits)),
-      dateString: timestampToDateString(session.start_time),
+      dateString: day,
     };
-  }, [drinkingSessionData, drinksToUnits, translate]);
+  }, [drinkingSessionData, drinksToUnits, today, translate]);
 }
 
 export default useLastSession;

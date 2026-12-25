@@ -2347,10 +2347,13 @@ export default {
   },
   sessionTimesScreen: {
     title: 'Session times',
-    prompt:
-      'Set when this session started and ended. The date stays as it is; change it on the date screen.',
+    prompt: 'Set when this session started and ended.',
+    promptOngoing: 'Set when this session started.',
     start: 'Start',
     end: 'End',
+    // The day next to a time that isn't on the session's own day, as in "End ·
+    // Sat, Dec 26". A date-fns pattern.
+    dayFormat: 'EEE, MMM d',
     hours: 'Hours',
     minutes: 'Minutes',
     error: {

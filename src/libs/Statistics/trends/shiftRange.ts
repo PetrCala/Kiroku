@@ -1,4 +1,10 @@
-import {subYears} from 'date-fns';
+import {
+  differenceInCalendarDays,
+  endOfDay,
+  startOfDay,
+  subDays,
+  subYears,
+} from 'date-fns';
 import type {Comparison, Range} from '@components/StatsContextProvider/types';
 
 type ShiftedRange = {start: Date; end: Date};
@@ -7,10 +13,9 @@ type ShiftedRange = {start: Date; end: Date};
  * Derive the comparison window for a given `range` and `comparison` mode.
  *
  *   - `'none'`              → null (no comparison series rendered)
- *   - `'previous-period'`   → window of equal length placed immediately
- *                              before `range.start`. The comparison's `end`
- *                              is `range.start - 1ms` so the two windows
- *                              are disjoint.
+ *   - `'previous-period'`   → the same number of whole days, ending the day
+ *                              before `range.start`. Days and not milliseconds:
+ *                              a day with a clock change is 23 or 25 hours long.
  *   - `'previous-year'`     → both endpoints shifted back by one calendar
  *                              year via date-fns `subYears`. Leap day handling
  *                              follows date-fns: Feb 29 shifts to Feb 28.
@@ -29,10 +34,10 @@ function shiftRange(range: Range, comparison: Comparison): ShiftedRange | null {
       end: subYears(range.end, 1),
     };
   }
-  const length = range.end.getTime() - range.start.getTime();
+  const days = differenceInCalendarDays(range.end, range.start) + 1;
   return {
-    start: new Date(range.start.getTime() - length - 1),
-    end: new Date(range.start.getTime() - 1),
+    start: startOfDay(subDays(range.start, days)),
+    end: endOfDay(subDays(range.start, 1)),
   };
 }
 

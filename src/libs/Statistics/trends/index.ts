@@ -1,5 +1,3 @@
-export {default as buildAfCumulativeSeries} from './afCumulative';
-export type {AfCumulativePoint} from './afCumulative';
 export {default as buildWeeklyUnits} from './weeklyUnits';
 export type {WeeklyUnitsPoint} from './weeklyUnits';
 export {default as buildAfRateSeries, AF_RATE_WINDOW_DAYS} from './afRate';
@@ -10,4 +8,3 @@ export {default as percentileBand} from './percentileBand';
 export type {Band} from './percentileBand';
 export {default as shiftRange} from './shiftRange';
 export type {ShiftedRange} from './shiftRange';
-export {formatIsoWeek, weekKeysInRange} from './weeks';

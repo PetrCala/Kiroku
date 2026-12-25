@@ -27,7 +27,6 @@ function event(
     userId: 'u1',
     sessionId: `s-${localDay}`,
     ts,
-    anchorTs: ts,
     localDay,
     localIsoWeek: '2026-W01',
     localMonth: localDay.slice(0, 7),

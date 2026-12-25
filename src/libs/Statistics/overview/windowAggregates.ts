@@ -1,9 +1,10 @@
 import type {Bucketer} from '@libs/Statistics/aggregate';
+import {dateRange} from '@libs/Statistics/filters';
 import type {DrinkEvent} from '@libs/Statistics/types';
 
 /**
- * Running-sum aggregates for one inclusive `[startMs, endMs]` window, collected
- * in a single pass over `events`. Replaces the separate
+ * Running-sum aggregates for one window of days (see `dateRange`), collected in
+ * a single pass over `events`. Replaces the separate
  * `aggregate(events, bucketer, sumUnits, dateRange(...))` calls the Overview tab
  * used to make per metric: those each re-walked the events AND allocated a
  * `DrinkEvent[]` per bucket only to fold it to a scalar. Here the sums are
@@ -27,11 +28,9 @@ function collectWindowAggregates(
   const unitsByDay = new Map<string, number>();
   const unitsBySubPeriod = new Map<string, number>();
   const sessionIds = new Set<string>();
+  const isInWindow = dateRange(startMs, endMs);
   for (const event of events) {
-    // Window by the session's anchor (start_time), not the per-drink `ts`, so a
-    // session that crosses midnight/month-end is counted whole on the day it
-    // started — never split across, nor double-counted into, two windows.
-    if (event.anchorTs < startMs || event.anchorTs > endMs) {
+    if (!isInWindow(event)) {
       continue;
     }
     sessionIds.add(event.sessionId);

@@ -1,11 +1,10 @@
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useState} from 'react';
 import {InteractionManager} from 'react-native';
 import {buildDrinkEvents} from '@libs/Statistics';
 import type {DrinkEvent, WeekStart} from '@libs/Statistics';
-import Statistics from '@libs/actions/Statistics';
 import {useFirebase} from '@context/global/FirebaseContext';
+import useAccountTimezone from '@hooks/useAccountTimezone';
 import useCachedDrinkingSessions from '@hooks/useCachedDrinkingSessions';
-import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import CONST from '@src/CONST';
 import type {
@@ -16,11 +15,13 @@ import type {UserID} from '@src/types/onyx/OnyxCommon';
 
 type UseDrinkEventsOptions = {
   /**
-   * Restrict the materialised stream to sessions whose `start_time` (ms) is in
-   * `[startMs, endMs]`. The home scorecard passes its visible + previous month
-   * so the launch-path walk stays ~2 months wide instead of the whole history
-   * (it only ever reads those two months — see `buildMonthlyStats`). Full-stream
-   * consumers (Statistics tabs, drill-down) omit it.
+   * Restrict the materialised stream to sessions around `[startMs, endMs]`. It
+   * trims the work, not the answer: sessions up to two days outside stay in, and
+   * the caller goes by their day (`dateRange`). The home scorecard passes its
+   * visible + previous month so the launch-path walk stays ~2 months wide instead
+   * of the whole history (it only ever reads those two months, see
+   * `buildMonthlyStats`). Full-stream consumers (Statistics tabs, drill-down)
+   * omit it.
    *
    * IMPORTANT — why the bounds are primitives and the filtering happens inside
    * the rebuild effect (not via a `useMemo` object fed into the effect deps):
@@ -37,13 +38,6 @@ type UseDrinkEventsOptions = {
 type UseDrinkEventsResult = {
   events: DrinkEvent[];
   isLoading: boolean;
-  /**
-   * The viewed user's first-ever session `start_time` (ms), from a cheap numeric
-   * scan (no `Intl`). Populated only when a `window` is supplied — it lets a
-   * windowed caller keep a correct comparison baseline even though the event
-   * stream is scoped. `undefined` with no window / no sessions.
-   */
-  earliestStartMs?: number;
 };
 
 const WEEK_START_BY_LABEL: Record<string, WeekStart> = {
@@ -68,6 +62,9 @@ const EMPTY_EVENTS: DrinkEvent[] = [];
 // and the heavy walk never lands mid-transition.
 const REBUILD_BACKSTOP_MS = 1000;
 
+/** A day begins up to 26 hours apart around the world. */
+const WINDOW_MARGIN_MS = 2 * 24 * 60 * 60 * 1000;
+
 function resolveWeekStart(label: string | undefined): WeekStart {
   if (!label) {
     return DEFAULT_WEEK_START;
@@ -76,11 +73,10 @@ function resolveWeekStart(label: string | undefined): WeekStart {
 }
 
 /**
- * Keep only sessions whose `start_time` falls in `[startMs, endMs]`. Pure, and
- * deliberately called *inside* the rebuild (never in render) so its fresh-object
- * output never reaches the effect's dependency array — see `UseDrinkEventsOptions`.
- * `buildDrinkEvents` / `buildMonthlyStats` window by `start_time`, so filtering
- * by the same numeric bound is lossless for the monthly summary.
+ * Keep every session that can belong to a day in `[startMs, endMs]` in its own
+ * timezone, and few others. Pure, and deliberately called *inside* the rebuild
+ * (never in render) so its fresh-object output never reaches the effect's
+ * dependency array, see `UseDrinkEventsOptions`.
  */
 function filterSessionsToWindow(
   sessions: UserDrinkingSessionsList,
@@ -103,8 +99,8 @@ function filterSessionsToWindow(
       const startTime = Number(session.start_time);
       if (
         Number.isFinite(startTime) &&
-        startTime >= startMs &&
-        startTime <= endMs
+        startTime >= startMs - WINDOW_MARGIN_MS &&
+        startTime <= endMs + WINDOW_MARGIN_MS
       ) {
         kept[sessionId] = session;
         keptAny = true;
@@ -121,8 +117,9 @@ function filterSessionsToWindow(
  * Subscribe to the inputs of the Statistics v2 event stream and return the
  * materialised `DrinkEvent[]` for the requested users.
  *
- * Sessions live on Onyx (`useCachedDrinkingSessions`); preferences and the
- * user's timezone come from `useCurrentUserPreferences` / `useCurrentUserData`.
+ * Sessions live on Onyx (`useCachedDrinkingSessions`); preferences come from
+ * `useCurrentUserPreferences`, and the timezone for sessions without one from
+ * `useAccountTimezone`.
  * `buildDrinkEvents` walks every session × drink timestamp and is the
  * dominant Statistics-tab cost, so we defer the first pass past the
  * navigation transition with `InteractionManager.runAfterInteractions` —
@@ -148,12 +145,10 @@ function useDrinkEvents(
 ): UseDrinkEventsResult {
   const {auth} = useFirebase();
   const preferences = useCurrentUserPreferences();
-  const userData = useCurrentUserData();
   const [allSessions, allSessionsMeta] = useCachedDrinkingSessions();
 
   const currentUserID = auth?.currentUser?.uid;
-  const timezone =
-    userData?.timezone?.selected ?? CONST.DEFAULT_TIME_ZONE.selected;
+  const timezone = useAccountTimezone();
   const weekStart = resolveWeekStart(preferences?.first_day_of_week);
   const drinksToUnits = preferences?.drinks_to_units;
   const isHydrated = allSessionsMeta.status === 'loaded';
@@ -162,28 +157,6 @@ function useDrinkEvents(
   // effect below; see `UseDrinkEventsOptions` for why.
   const windowStartMs = options?.window?.startMs;
   const windowEndMs = options?.window?.endMs;
-
-  // Current user's all-time earliest `start_time` (numeric, no `Intl`) — the
-  // windowed scorecard's comparison-baseline fallback. Its own memo: returns a
-  // number, is never in the effect deps, so it can't drive a rebuild loop even
-  // if it recomputes.
-  const earliestStartMs = useMemo<number | undefined>(() => {
-    if (windowStartMs === undefined || !allSessions || !currentUserID) {
-      return undefined;
-    }
-    const userSessions = allSessions[currentUserID];
-    if (!userSessions) {
-      return undefined;
-    }
-    let earliest = Infinity;
-    for (const sessionId of Object.keys(userSessions)) {
-      const startTime = Number(userSessions[sessionId]?.start_time);
-      if (Number.isFinite(startTime) && startTime < earliest) {
-        earliest = startTime;
-      }
-    }
-    return earliest === Infinity ? undefined : earliest;
-  }, [allSessions, windowStartMs, currentUserID]);
 
   const [allEvents, setAllEvents] = useState<DrinkEvent[]>(EMPTY_EVENTS);
   const [isCompiled, setIsCompiled] = useState(false);
@@ -212,38 +185,22 @@ function useDrinkEvents(
       }
 
       // Apply the window HERE, not via a memo feeding the effect deps (see
-      // `UseDrinkEventsOptions`). With no window we pass `allSessions` untouched,
-      // so the full-stream consumers and the `backfillSessionTimeParts` contract
-      // stay byte-identical.
+      // `UseDrinkEventsOptions`).
       const scopedSessions =
         windowStartMs !== undefined && windowEndMs !== undefined && allSessions
           ? filterSessionsToWindow(allSessions, windowStartMs, windowEndMs)
           : allSessions;
 
-      const next = buildDrinkEvents(
-        scopedSessions,
-        drinksToUnits,
-        CONST.DRINK_DEFAULTS,
-        timezone,
-        weekStart,
+      setAllEvents(
+        buildDrinkEvents(
+          scopedSessions,
+          drinksToUnits,
+          CONST.DRINK_DEFAULTS,
+          timezone,
+          weekStart,
+        ),
       );
-      setAllEvents(next);
       setIsCompiled(true);
-
-      // Persist the local fields any session was just forced to recompute, so
-      // the next cold open reads them with zero `Intl`. Reconstructed from the
-      // events above (no extra `Intl`); the merge re-fires this effect, which
-      // then reads the stored fields and produces an empty patch — so it
-      // converges in one step and never loops. Scoped to the same windowed set,
-      // so a windowed caller keeps whole-history `Intl` off the launch path (the
-      // rest is backfilled when a full-stream consumer such as the Statistics
-      // tab runs).
-      Statistics.backfillSessionTimeParts(
-        next,
-        scopedSessions,
-        timezone,
-        weekStart,
-      );
     };
 
     handle = InteractionManager.runAfterInteractions(rebuild);
@@ -281,7 +238,7 @@ function useDrinkEvents(
 
   const isLoading = !isHydrated || !isCompiled;
 
-  return {events, isLoading, earliestStartMs};
+  return {events, isLoading};
 }
 
 export default useDrinkEvents;

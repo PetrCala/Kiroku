@@ -11,6 +11,7 @@ import type {
   DrinksList,
   DrinksToUnits,
 } from '@src/types/onyx';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -282,19 +283,9 @@ describe('setLocalSessionCache / compose-on-latest', () => {
   });
 });
 
-const UTC = 'UTC' as SelectedTimezone;
 const TOKYO = 'Asia/Tokyo' as SelectedTimezone; // UTC+9
 const LA = 'America/Los_Angeles' as SelectedTimezone; // UTC-8 (Jan)
 const NY = 'America/New_York' as SelectedTimezone;
-
-/**
- * Local-noon `Date` whose `yyyy-MM-dd` label is stable under any process tz:
- * the bucketers read the viewed day via `format(date)`, so a noon anchor keeps
- * that label from drifting while the window is computed in the session tz.
- */
-function viewDay(year: number, monthZeroBased: number, day: number): Date {
-  return new Date(year, monthZeroBased, day, 12);
-}
 
 describe('getSingleDayDrinkingSessions buckets by each session timezone', () => {
   // 06:00 UTC on 2024-01-15 is 15:00 (Jan 15) in Tokyo but 22:00 (Jan 14) in LA.
@@ -305,48 +296,42 @@ describe('getSingleDayDrinkingSessions buckets by each session timezone', () => 
   };
 
   it('includes only the session whose own tz places the instant on that day', () => {
-    const onJan15 = DSUtils.getSingleDayDrinkingSessions(
-      viewDay(2024, 0, 15),
-      sessions,
-    ) as DrinkingSessionArray;
-    expect(onJan15).toHaveLength(1);
-    expect(onJan15[0].timezone).toBe(TOKYO);
+    expect(
+      DSUtils.getSingleDayDrinkingSessions(
+        '2024-01-15' as DateString,
+        sessions,
+      ),
+    ).toEqual({tk: sessions.tk});
   });
 
   it('buckets the same instant onto the previous day for a behind-UTC tz', () => {
-    const onJan14 = DSUtils.getSingleDayDrinkingSessions(
-      viewDay(2024, 0, 14),
-      sessions,
-    ) as DrinkingSessionArray;
-    expect(onJan14).toHaveLength(1);
-    expect(onJan14[0].timezone).toBe(LA);
+    expect(
+      DSUtils.getSingleDayDrinkingSessions(
+        '2024-01-14' as DateString,
+        sessions,
+      ),
+    ).toEqual({la: sessions.la});
   });
 
-  it('returns the keyed subset (not an array) when returnArray is false', () => {
-    const subset = DSUtils.getSingleDayDrinkingSessions(
-      viewDay(2024, 0, 15),
-      sessions,
-      false,
-    ) as DrinkingSessionList;
-    expect(Object.keys(subset)).toEqual(['tk']);
+  it('skips half a session, which has no start and so no day', () => {
+    const half = {timezone: TOKYO, note: 'Half'} as DrinkingSession;
+    expect(
+      DSUtils.getSingleDayDrinkingSessions('2024-01-15' as DateString, {
+        ...sessions,
+        half,
+      }),
+    ).toEqual({tk: sessions.tk});
+    expect(DSUtils.getSessionDay(half)).toBe('');
+    expect(DSUtils.isDifferentDay(half, LA)).toBe(false);
   });
 
-  it('falls back to the base timezone when a session has no timezone', () => {
-    // Under the TZ=utc test process the base resolves to UTC, so 06:00 UTC on
-    // 2024-01-15 belongs to Jan 15 and not Jan 14.
-    const noTz: DrinkingSessionList = {x: {start_time: crossInstant}};
+  it('is empty for undefined sessions', () => {
     expect(
-      DSUtils.getSingleDayDrinkingSessions(viewDay(2024, 0, 15), noTz),
-    ).toHaveLength(1);
-    expect(
-      DSUtils.getSingleDayDrinkingSessions(viewDay(2024, 0, 14), noTz),
-    ).toHaveLength(0);
-  });
-
-  it('returns an empty array for undefined sessions', () => {
-    expect(
-      DSUtils.getSingleDayDrinkingSessions(viewDay(2024, 0, 15), undefined),
-    ).toEqual([]);
+      DSUtils.getSingleDayDrinkingSessions(
+        '2024-01-15' as DateString,
+        undefined,
+      ),
+    ).toEqual({});
   });
 });
 
@@ -359,41 +344,20 @@ describe('getSingleMonthDrinkingSessions buckets by each session timezone', () =
   ];
 
   it('keeps the behind-UTC session in January and the ahead-of-UTC session in February', () => {
-    const january = DSUtils.getSingleMonthDrinkingSessions(
-      viewDay(2024, 0, 15),
-      arr,
-    );
+    const january = DSUtils.getSingleMonthDrinkingSessions('2024-01', arr);
     expect(january).toHaveLength(1);
     expect(january[0].timezone).toBe(LA);
 
-    const february = DSUtils.getSingleMonthDrinkingSessions(
-      viewDay(2024, 1, 15),
-      arr,
-    );
+    const february = DSUtils.getSingleMonthDrinkingSessions('2024-02', arr);
     expect(february).toHaveLength(1);
     expect(february[0].timezone).toBe(TOKYO);
   });
 
-  it('untilToday=true drops sessions later than the current instant', () => {
-    // Pin "now" so the until-today clamp is deterministic. The suite baseline
-    // is real timers (jest/setupAfterEnv.ts), so install fake ones just for
-    // this test and restore in the finally.
-    jest.useFakeTimers({now: new Date('2024-01-15T12:00:00Z')});
-    try {
-      const sameMonth: DrinkingSessionArray = [
-        {start_time: Date.UTC(2024, 0, 10, 12), timezone: UTC},
-        {start_time: Date.UTC(2024, 0, 20, 12), timezone: UTC},
-      ];
-      const upToToday = DSUtils.getSingleMonthDrinkingSessions(
-        viewDay(2024, 0, 15),
-        sameMonth,
-        true,
-      );
-      expect(upToToday).toHaveLength(1);
-      expect(upToToday[0].start_time).toBe(Date.UTC(2024, 0, 10, 12));
-    } finally {
-      jest.useRealTimers();
-    }
+  it('skips half a session, which has no start and so no month', () => {
+    const half = {timezone: LA, note: 'Half'} as DrinkingSession;
+    expect(
+      DSUtils.getSingleMonthDrinkingSessions('2024-01', [half, ...arr]),
+    ).toEqual([arr[1]]);
   });
 });
 
@@ -423,16 +387,6 @@ describe('isDifferentDay', () => {
       timezone: NY,
     };
     expect(DSUtils.isDifferentDay(session, NY)).toBe(false);
-  });
-
-  it('falls back to the device-formatted day when the session has no timezone', () => {
-    // No session.timezone → the current day comes from the process tz (UTC here):
-    // 23:30 UTC on 2024-01-15 is still Jan 15 locally, but Jan 16 in Tokyo.
-    const session: DrinkingSession = {
-      start_time: Date.UTC(2024, 0, 15, 23, 30),
-    };
-    expect(DSUtils.isDifferentDay(session, TOKYO)).toBe(true);
-    expect(DSUtils.isDifferentDay(session, UTC)).toBe(false);
   });
 });
 

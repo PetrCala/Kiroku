@@ -527,7 +527,6 @@ describe('buildDrinkEvents — session-start anchoring', () => {
     expect(events).toHaveLength(2);
     // Calendar identity is the session start for both drinks.
     expect(events.map(e => e.localDay)).toEqual(['2024-01-15', '2024-01-15']);
-    expect(events.every(e => e.anchorTs === start)).toBe(true);
     // But the hour and the raw ts stay on each real drink time.
     expect(events.map(e => e.localHour)).toEqual([23, 1]);
     expect(events.map(e => e.ts)).toEqual([start, afterMidnight]);

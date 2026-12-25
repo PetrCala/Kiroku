@@ -15,13 +15,12 @@ import type {
   SessionEntrySource,
 } from '@src/types/onyx';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
-import type {UserID} from '@src/types/onyx/OnyxCommon';
-import type {SelectedTimezone, Timezone} from '@src/types/onyx/UserData';
+import type {DateString, UserID} from '@src/types/onyx/OnyxCommon';
+import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import type {OnyxKey} from 'react-native-onyx';
 import Onyx from 'react-native-onyx';
 import ONYXKEYS from '@src/ONYXKEYS';
-import {format, subMilliseconds} from 'date-fns';
-import {formatInTimeZone} from 'date-fns-tz';
+import {subMilliseconds} from 'date-fns';
 import type {
   AddDrinksOptions,
   RemoveDrinksOptions,
@@ -48,27 +47,9 @@ import {
 } from './SessionEntries';
 import * as LiveSessionCache from './LiveSessionCache';
 import {roundToTwoDecimalPlaces} from './NumberUtils';
-import {getFirebaseAuth} from './Firebase/FirebaseApp';
 import {numberToVerboseString} from './TimeUtils';
-
-let timezone: Required<Timezone> = CONST.DEFAULT_TIME_ZONE;
-Onyx.connect({
-  key: ONYXKEYS.USER_DATA_LIST,
-  callback: value => {
-    // Safe to call getFirebaseAuth() here - Onyx callbacks run after app initialization
-    const auth = getFirebaseAuth();
-    if (!auth?.currentUser) {
-      return;
-    }
-    const currentUserID = auth?.currentUser?.uid;
-    const userDataTimezone = value?.[currentUserID]?.timezone;
-    timezone = {
-      selected: userDataTimezone?.selected ?? CONST.DEFAULT_TIME_ZONE.selected,
-      automatic:
-        userDataTimezone?.automatic ?? CONST.DEFAULT_TIME_ZONE.automatic,
-    };
-  },
-});
+import {getDeviceTimezone} from './TimezoneUtils';
+import {getDay, getStartOfDay} from './ZonedTime';
 
 let editSessionData: DrinkingSession | undefined;
 Onyx.connect({
@@ -125,7 +106,7 @@ function getEmptySession(session: Partial<DrinkingSession>): DrinkingSession {
     end_time: session?.end_time ?? Date.now(),
     blackout: session?.blackout ?? false,
     note: session?.note ?? '',
-    timezone: session?.timezone ?? CONST.DEFAULT_TIME_ZONE.selected,
+    timezone: session?.timezone ?? DateUtils.getCurrentTimezone(),
     type: session?.type ?? CONST.SESSION.TYPES.EDIT,
     ongoing: session?.ongoing,
   };
@@ -219,7 +200,8 @@ function getLastSession(
   let latest:
     {sessionId: DrinkingSessionId; session: DrinkingSession} | undefined;
   Object.entries(drinkingSessions).forEach(([sessionId, session]) => {
-    if (!session || session.ongoing) {
+    // Half a session, with no start yet, can't be the last one.
+    if (!session?.start_time || session.ongoing) {
       return;
     }
     if (!latest || session.start_time > latest.session.start_time) {
@@ -811,118 +793,73 @@ function determineSessionMostCommonDrink(
   return mostCommonDrink;
 }
 
-/** Subset an array of drinking sessions to a single day.
- *
- * @param dateObject Date type object for whose day to subset the sessions to
- * @param sessions An array of sessions to subset
- * @param returnArray If true, return an array of sessions without IDs. If false,
- *  simply subset the drinking session list to the relevant sessions.
- * @returns The subsetted array of sessions
- */
-function getSingleDayDrinkingSessions(
-  date: Date,
-  sessions: DrinkingSessionList | undefined,
-  returnArray = true,
-): DrinkingSessionArray | DrinkingSessionList {
-  if (!sessions) {
-    return returnArray ? [] : {};
-  }
-
-  const baseTimezone = timezone.selected;
-  const timezoneCache: Record<
-    string,
-    {startOfDayUTC: number; endOfDayUTC: number}
-  > = {};
-
-  const sessionBelongsToDate = (session: DrinkingSession) => {
-    const tz = session.timezone ?? baseTimezone;
-
-    // Cache the start and end of day UTC timestamps per timezone
-    if (!timezoneCache[tz]) {
-      timezoneCache[tz] = DateUtils.getDayStartAndEndUTC(date, tz);
-    }
-
-    const {startOfDayUTC, endOfDayUTC} = timezoneCache[tz];
-    const sessionStartTime = session.start_time; // UTC timestamp in milliseconds
-
-    // Directly compare UTC timestamps
-    return sessionStartTime >= startOfDayUTC && sessionStartTime <= endOfDayUTC;
-  };
-
-  const filteredSessions = returnArray
-    ? Object.values(sessions).filter(sessionBelongsToDate)
-    : Object.fromEntries(
-        Object.entries(sessions).filter(([, session]) =>
-          sessionBelongsToDate(session),
-        ),
-      );
-
-  return filteredSessions;
-}
-
-/** Subset an array of drinking sessions to the current month only.
- *
- * @param date Date type object for whose month to subset the sessions to
- * @param sessions An array of sessions to subset
- * @param untilToday If true, include no sessions that occured after today
- * @returns The subsetted array of sessions
- */
-function getSingleMonthDrinkingSessions(
-  date: Date,
-  sessions: DrinkingSessionArray,
-  untilToday = false,
-): DrinkingSessionArray {
-  const baseTimezone = timezone.selected;
-  const timezoneCache: Record<
-    string,
-    {startOfMonthUTC: number; endOfMonthUTC: number}
-  > = {};
-
-  const sessionBelongsToMonth = (session: DrinkingSession) => {
-    const tz = session.timezone ?? baseTimezone;
-
-    // Cache the start and end of month UTC timestamps per timezone
-    if (!timezoneCache[tz]) {
-      timezoneCache[tz] = DateUtils.getMonthStartAndEndUTC(
-        date,
-        tz,
-        untilToday,
-      );
-    }
-
-    const {startOfMonthUTC, endOfMonthUTC} = timezoneCache[tz];
-    const sessionStartTime = session.start_time; // Assuming it's a UTC timestamp in milliseconds
-
-    // Directly compare UTC timestamps
-    return (
-      sessionStartTime >= startOfMonthUTC && sessionStartTime <= endOfMonthUTC
-    );
-  };
-
-  const filteredSessions = sessions.filter(sessionBelongsToMonth);
-  return filteredSessions;
-}
 /**
- * Determine whether the given session is on a different day when converted to the given timezone.
- *
- * @param session The session to check
- * @param timezone The timezone to convert the session to
- * @returns Whether the session is on a different day
+ * The timezone a session is read in: its own, or the account's when it has none.
+ * The only place that decides this.
  */
+function getSessionTimezone(
+  session: Pick<DrinkingSession, 'timezone'> | undefined,
+): SelectedTimezone {
+  return session?.timezone ?? DateUtils.getAccountTimezone();
+}
+
+/** The day a session belongs to: the one it started on, in its own timezone. */
+function getSessionDay(
+  session: Pick<DrinkingSession, 'start_time' | 'timezone'>,
+): DateString {
+  // A start that's stored as a string still has to land on its day.
+  return getDay(Number(session.start_time), getSessionTimezone(session));
+}
+
+/**
+ * Where a session entered afterwards for a day starts: at the day's first
+ * instant, since it has a day and no hours. That's in the timezone of any new
+ * session, unless the day hasn't begun there yet. It has where the device is,
+ * so the entry takes the device's timezone then: the picked day always holds,
+ * and nothing starts in the future.
+ */
+function getDayEntryStart(day: DateString): {
+  startTime: number;
+  timezone: SelectedTimezone;
+} {
+  const timezone = DateUtils.getCurrentTimezone();
+  const startTime = getStartOfDay(day, timezone);
+  if (startTime <= Date.now()) {
+    return {startTime, timezone};
+  }
+  const deviceTimezone = getDeviceTimezone();
+  return {
+    startTime: getStartOfDay(day, deviceTimezone),
+    timezone: deviceTimezone,
+  };
+}
+
+/** The sessions that belong to `day`, by id. */
+function getSingleDayDrinkingSessions(
+  day: DateString,
+  sessions: DrinkingSessionList | undefined,
+): DrinkingSessionList {
+  return Object.fromEntries(
+    Object.entries(sessions ?? {}).filter(
+      ([, session]) => getSessionDay(session) === day,
+    ),
+  );
+}
+
+/** The sessions that belong to a month, given as `yyyy-MM`. */
+function getSingleMonthDrinkingSessions(
+  month: string,
+  sessions: DrinkingSessionArray,
+): DrinkingSessionArray {
+  return sessions.filter(session => getSessionDay(session).startsWith(month));
+}
+
+/** Whether the session would belong to another day if it was read in `timezone`. */
 function isDifferentDay(
   session: DrinkingSession,
-  tz: SelectedTimezone,
+  timezone: SelectedTimezone,
 ): boolean {
-  const stringFormat = 'yyyy-MM-dd';
-  const start_time = session.start_time;
-  let currentDay: string;
-  if (session.timezone) {
-    currentDay = formatInTimeZone(start_time, session.timezone, stringFormat);
-  } else {
-    currentDay = format(start_time, stringFormat);
-  }
-  const newDay = formatInTimeZone(session.start_time, tz, stringFormat);
-  return currentDay !== newDay;
+  return getDay(session.start_time, timezone) !== getSessionDay(session);
 }
 
 /**
@@ -1067,6 +1004,7 @@ export {
   countCompletedSessions,
   determineSessionMostCommonDrink,
   extractSessionOrEmpty,
+  getDayEntryStart,
   getDrinkingSessionData,
   getDrinkingSessionOnyxKey,
   getEarliestSessionStartTime,
@@ -1075,6 +1013,8 @@ export {
   getLastSession,
   getOngoingSessionId,
   getSessionAddDrinksOptions,
+  getSessionDay,
+  getSessionTimezone,
   getSessionTypeDescription,
   getSessionTypeTitle,
   getSingleDayDrinkingSessions,

@@ -3,11 +3,15 @@ import {dayAndShortMonth, shortMonth, shortWeekday} from '@libs/dateLabels';
 import DateUtils from '@libs/DateUtils';
 import type {Bucketer} from '@libs/Statistics/aggregate';
 import {byDay, byIsoWeek, byMonth, byYear} from '@libs/Statistics/bucketers';
-import {weekKeysInRange} from '@libs/Statistics/trends';
 import type {DrinkEvent} from '@libs/Statistics/types';
 import type {Range} from '@components/StatsContextProvider/types';
 import type Locale from '@src/types/onyx/Locale';
-import {dayKeysInRange, monthKeysInRange, yearKeysInRange} from './keys';
+import {
+  dayKeysInRange,
+  monthKeysInRange,
+  weekKeysInRange,
+  yearKeysInRange,
+} from './keys';
 import collectWindowAggregates from './windowAggregates';
 
 type Granularity = 'day' | 'week' | 'month' | 'year';

@@ -1,7 +1,11 @@
 /* eslint-disable @typescript-eslint/naming-convention */
-// All timezones were taken from: https://raw.githubusercontent.com/leon-do/Timezones/main/timezone.json
 import type {TupleToUnion} from 'type-fest';
 
+/**
+ * The timezones the picker offers: every place in IANA's `zone.tab`, and UTC.
+ * Ours because Hermes has no `Intl.supportedValuesOf`. `TIMEZONES.test.ts` names
+ * what's missing after an update of Bun brings newer timezone data.
+ */
 const TIMEZONES = [
   'Africa/Abidjan',
   'Africa/Accra',
@@ -94,6 +98,7 @@ const TIMEZONES = [
   'America/Chihuahua',
   'America/Ciudad_Juarez',
   'America/Costa_Rica',
+  'America/Coyhaique',
   'America/Creston',
   'America/Cuiaba',
   'America/Curacao',
@@ -227,7 +232,6 @@ const TIMEZONES = [
   'Asia/Bishkek',
   'Asia/Brunei',
   'Asia/Chita',
-  'Asia/Choibalsan',
   'Asia/Colombo',
   'Asia/Damascus',
   'Asia/Dhaka',
@@ -314,6 +318,7 @@ const TIMEZONES = [
   'Australia/Melbourne',
   'Australia/Perth',
   'Australia/Sydney',
+  'Etc/UTC',
   'Europe/Amsterdam',
   'Europe/Andorra',
   'Europe/Astrakhan',
@@ -424,17 +429,21 @@ const TIMEZONES = [
 ] as const;
 
 /**
- * The timezones supported in browser and on native devices differ, so we must map each timezone to its supported equivalent.
- * Data sourced from https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
+ * Names that aren't in the list, to the listed one with the same clock. Engines
+ * and older versions of the app still use them: Chrome says `Asia/Calcutta`.
+ *
+ * IANA's own `backward` file often leads to another country (`Iceland` to
+ * `Africa/Abidjan`). Where the list has the place itself, it's used instead.
+ * https://data.iana.org/time-zones/tzdb/backward
  */
 const timezoneBackwardMap: Record<string, TupleToUnion<typeof TIMEZONES>> = {
-  'Africa/Asmera': 'Africa/Nairobi',
-  'Africa/Timbuktu': 'Africa/Abidjan',
+  'Africa/Asmera': 'Africa/Asmara',
+  'Africa/Timbuktu': 'Africa/Bamako',
   'America/Argentina/ComodRivadavia': 'America/Argentina/Catamarca',
   'America/Atka': 'America/Adak',
   'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
   'America/Catamarca': 'America/Argentina/Catamarca',
-  'America/Coral_Harbour': 'America/Panama',
+  'America/Coral_Harbour': 'America/Atikokan',
   'America/Cordoba': 'America/Argentina/Cordoba',
   'America/Ensenada': 'America/Tijuana',
   'America/Fort_Wayne': 'America/Indiana/Indianapolis',
@@ -453,11 +462,12 @@ const timezoneBackwardMap: Record<string, TupleToUnion<typeof TIMEZONES>> = {
   'America/Santa_Isabel': 'America/Tijuana',
   'America/Shiprock': 'America/Denver',
   'America/Thunder_Bay': 'America/Toronto',
-  'America/Virgin': 'America/Puerto_Rico',
+  'America/Virgin': 'America/St_Thomas',
   'America/Yellowknife': 'America/Edmonton',
-  'Antarctica/South_Pole': 'Pacific/Auckland',
+  'Antarctica/South_Pole': 'Antarctica/McMurdo',
   'Asia/Ashkhabad': 'Asia/Ashgabat',
   'Asia/Calcutta': 'Asia/Kolkata',
+  'Asia/Choibalsan': 'Asia/Ulaanbaatar',
   'Asia/Chongqing': 'Asia/Shanghai',
   'Asia/Chungking': 'Asia/Shanghai',
   'Asia/Dacca': 'Asia/Dhaka',
@@ -473,7 +483,7 @@ const timezoneBackwardMap: Record<string, TupleToUnion<typeof TIMEZONES>> = {
   'Asia/Ujung_Pandang': 'Asia/Makassar',
   'Asia/Ulan_Bator': 'Asia/Ulaanbaatar',
   'Atlantic/Faeroe': 'Atlantic/Faroe',
-  'Atlantic/Jan_Mayen': 'Europe/Berlin',
+  'Atlantic/Jan_Mayen': 'Arctic/Longyearbyen',
   'Australia/ACT': 'Australia/Sydney',
   'Australia/Canberra': 'Australia/Sydney',
   'Australia/Currie': 'Australia/Hobart',
@@ -503,6 +513,14 @@ const timezoneBackwardMap: Record<string, TupleToUnion<typeof TIMEZONES>> = {
   Cuba: 'America/Havana',
   Egypt: 'Africa/Cairo',
   Eire: 'Europe/Dublin',
+  'Etc/GMT': 'Etc/UTC',
+  'Etc/GMT+0': 'Etc/UTC',
+  'Etc/GMT-0': 'Etc/UTC',
+  'Etc/GMT0': 'Etc/UTC',
+  'Etc/Greenwich': 'Etc/UTC',
+  'Etc/UCT': 'Etc/UTC',
+  'Etc/Universal': 'Etc/UTC',
+  'Etc/Zulu': 'Etc/UTC',
   'Europe/Belfast': 'Europe/London',
   'Europe/Kiev': 'Europe/Kyiv',
   'Europe/Nicosia': 'Asia/Nicosia',
@@ -511,8 +529,13 @@ const timezoneBackwardMap: Record<string, TupleToUnion<typeof TIMEZONES>> = {
   'Europe/Zaporozhye': 'Europe/Kyiv',
   GB: 'Europe/London',
   'GB-Eire': 'Europe/London',
+  GMT: 'Etc/UTC',
+  'GMT+0': 'Etc/UTC',
+  'GMT-0': 'Etc/UTC',
+  GMT0: 'Etc/UTC',
+  Greenwich: 'Etc/UTC',
   Hongkong: 'Asia/Hong_Kong',
-  Iceland: 'Africa/Abidjan',
+  Iceland: 'Atlantic/Reykjavik',
   Iran: 'Asia/Tehran',
   Israel: 'Asia/Jerusalem',
   Jamaica: 'America/Jamaica',
@@ -528,16 +551,17 @@ const timezoneBackwardMap: Record<string, TupleToUnion<typeof TIMEZONES>> = {
   PRC: 'Asia/Shanghai',
   'Pacific/Enderbury': 'Pacific/Kanton',
   'Pacific/Johnston': 'Pacific/Honolulu',
-  'Pacific/Ponape': 'Pacific/Guadalcanal',
+  'Pacific/Ponape': 'Pacific/Pohnpei',
   'Pacific/Samoa': 'Pacific/Pago_Pago',
-  'Pacific/Truk': 'Pacific/Port_Moresby',
-  'Pacific/Yap': 'Pacific/Port_Moresby',
+  'Pacific/Truk': 'Pacific/Chuuk',
+  'Pacific/Yap': 'Pacific/Chuuk',
   Poland: 'Europe/Warsaw',
   Portugal: 'Europe/Lisbon',
   ROC: 'Asia/Taipei',
   ROK: 'Asia/Seoul',
   Singapore: 'Asia/Singapore',
   Turkey: 'Europe/Istanbul',
+  UCT: 'Etc/UTC',
   'US/Alaska': 'America/Anchorage',
   'US/Aleutian': 'America/Adak',
   'US/Arizona': 'America/Phoenix',
@@ -550,18 +574,21 @@ const timezoneBackwardMap: Record<string, TupleToUnion<typeof TIMEZONES>> = {
   'US/Mountain': 'America/Denver',
   'US/Pacific': 'America/Los_Angeles',
   'US/Samoa': 'Pacific/Pago_Pago',
+  UTC: 'Etc/UTC',
+  Universal: 'Etc/UTC',
   'W-SU': 'Europe/Moscow',
-  CET: 'Europe/Paris',
+  CET: 'Europe/Brussels',
   CST6CDT: 'America/Chicago',
-  EET: 'Europe/Sofia',
-  EST: 'America/Cancun',
+  EET: 'Europe/Athens',
+  EST: 'America/Panama',
   EST5EDT: 'America/New_York',
   HST: 'Pacific/Honolulu',
-  MET: 'Europe/Paris',
+  MET: 'Europe/Brussels',
   MST: 'America/Phoenix',
   MST7MDT: 'America/Denver',
   PST8PDT: 'America/Los_Angeles',
   WET: 'Europe/Lisbon',
+  Zulu: 'Etc/UTC',
 };
 
 export {timezoneBackwardMap};

@@ -12,6 +12,7 @@ import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useLocalize from '@hooks/useLocalize';
 import useStatsContext from '@hooks/useStatsContext';
 import {useAggregate, useDrinkEvents} from '@hooks/useStatistics';
+import {resolveWeekStart} from '@hooks/useStatistics/useDrinkEvents';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {
   byHour,
@@ -27,27 +28,7 @@ import {
   sessionDurationMin,
   sumUnits,
 } from '@libs/Statistics';
-import type {WeekStart} from '@libs/Statistics';
 import {useStatsDrillDown} from '@src/screens/Statistics/drilldown/DrillDownContext';
-
-const WEEK_START_BY_LABEL: Record<string, WeekStart> = {
-  Sunday: 0,
-  Monday: 1,
-  Tuesday: 2,
-  Wednesday: 3,
-  Thursday: 4,
-  Friday: 5,
-  Saturday: 6,
-};
-
-const DEFAULT_WEEK_START: WeekStart = 1;
-
-function resolveWeekStart(label: string | undefined): WeekStart {
-  if (!label) {
-    return DEFAULT_WEEK_START;
-  }
-  return WEEK_START_BY_LABEL[label] ?? DEFAULT_WEEK_START;
-}
 
 const DRINK_BIN_LABELS = ['1', '2', '3', '4', '5+'] as const;
 

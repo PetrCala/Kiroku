@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 
 /**
- * A session that couldn't be started on this device, from the start button and
- * from a day in the calendar: the user is told so, and the loader that covers
- * the screen meanwhile goes away.
+ * Starting a session from the start button and from a day in the calendar: when
+ * and where it starts, and what happens when it can't be. The user is told so
+ * then, and the loader that covers the screen meanwhile goes away.
  */
 import React from 'react';
 import {act, render, renderHook} from '@testing-library/react-native';
@@ -14,6 +14,8 @@ import * as App from '@userActions/App';
 import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
 import ERRORS from '@src/ERRORS';
+import type {DrinkingSession} from '@src/types/onyx';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
 
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
@@ -68,10 +70,6 @@ jest.mock('@hooks/useResponsiveLayout', () => ({
   __esModule: true,
   default: () => ({shouldUseNarrowLayout: true}),
 }));
-jest.mock('@hooks/useCurrentUserData', () => ({
-  __esModule: true,
-  default: () => ({timezone: {selected: 'Europe/Prague'}}),
-}));
 jest.mock('@hooks/useCurrentUserDrinkingSessions', () => ({
   __esModule: true,
   default: () => ({}),
@@ -99,6 +97,11 @@ jest.mock('@libs/DrinkingSessionUtils', () => ({
   __esModule: true,
   // The kind of session an item starts, to find the item by.
   getIconForSession: (type: string) => type,
+  // Midnight in Tokyo, wherever this runs.
+  getDayEntryStart: (day: string) => ({
+    startTime: Date.parse(`${day}T00:00:00+09:00`),
+    timezone: 'Asia/Tokyo',
+  }),
   getSessionTypeDescription: () => 'description',
   getSessionTypeTitle: () => 'title',
 }));
@@ -150,7 +153,7 @@ it('says that a session for a past day couldn’t be started', async () => {
   const {result} = renderHook(() => useStartEditSessionForDate());
 
   await act(async () => {
-    result.current(new Date());
+    result.current('2026-12-10' as DateString);
     await Promise.resolve();
   });
 
@@ -159,4 +162,46 @@ it('says that a session for a past day couldn’t be started', async () => {
     error,
   );
   expect(loadingText()).toBeNull();
+});
+
+it('starts a session for a day at the start of that day', async () => {
+  jest.mocked(DS.getNewSessionToEdit).mockResolvedValue({
+    id: 's1',
+  } as DrinkingSession);
+  const {result} = renderHook(() => useStartEditSessionForDate());
+
+  await act(async () => {
+    result.current('2026-12-10' as DateString);
+    await Promise.resolve();
+  });
+
+  expect(DS.getNewSessionToEdit).toHaveBeenCalledWith(
+    {uid: 'me'},
+    new Date('2026-12-10T00:00:00+09:00'),
+    'Asia/Tokyo',
+  );
+});
+
+it('starts a past session from the button at the start of today', async () => {
+  jest.useFakeTimers({now: new Date(2026, 11, 15, 23, 30)});
+  try {
+    jest.mocked(DS.getNewSessionToEdit).mockResolvedValue({
+      id: 's1',
+    } as DrinkingSession);
+    render(<StartSessionButtonAndPopover />);
+
+    await act(async () => {
+      await mockMenuProps?.menuItems
+        .find(({icon}) => icon === CONST.SESSION.TYPES.EDIT)
+        ?.onSelected();
+    });
+
+    expect(DS.getNewSessionToEdit).toHaveBeenCalledWith(
+      {uid: 'me'},
+      new Date('2026-12-15T00:00:00+09:00'),
+      'Asia/Tokyo',
+    );
+  } finally {
+    jest.useRealTimers();
+  }
 });

@@ -1,5 +1,8 @@
+import {format} from 'date-fns';
 import type {Range} from '@components/StatsContextProvider/types';
 import type {DrinkEvent} from '@libs/Statistics';
+import CONST from '@src/CONST';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
 import buildPeriodSummary from './periodSummary';
 import type {PeriodSummary, Thresholds} from './periodSummary';
 import buildSubPeriodSeries from './subPeriod';
@@ -52,11 +55,11 @@ function buildMonthlyStats(
   now: Date,
   thresholds: Thresholds,
   /**
-   * The viewed user's first-activity floor in ms (`UserData.earliest_session_at`).
-   * Used to decide whether a prior-month baseline exists. Falls back to the
-   * earliest event when undefined (legacy accounts before the backfill).
+   * The first day the viewed user tracked (`getTrackingStartDay`). Used to decide
+   * whether a prior-month baseline exists. Falls back to the earliest event when
+   * undefined.
    */
-  earliestSessionAt?: number,
+  trackingStartDay?: DateString,
 ): MonthlyStatsCore {
   // `month` is 1-based; `new Date(year, monthIndex, 0)` resolves to the last
   // day of the prior month, and JS normalises negative month indices (so
@@ -106,13 +109,11 @@ function buildMonthlyStats(
   // (not a future month) AND the previous window overlaps the user's tracking
   // history (a real baseline). A genuinely alcohol-free *tracked* month still
   // has a baseline, so its comparison is kept.
-  const earliestMs =
-    earliestSessionAt ??
-    (events.length > 0
-      ? events.reduce((min, e) => Math.min(min, e.anchorTs), Infinity)
-      : Number.NEGATIVE_INFINITY);
-  const comparisonAvailable =
-    current.elapsedDays > 0 && prevEnd.getTime() >= earliestMs;
+  const prevEndDay = format(prevEnd, CONST.DATE.FNS_FORMAT_STRING);
+  const hasBaseline = trackingStartDay
+    ? trackingStartDay <= prevEndDay
+    : events.length === 0 || events.some(e => e.localDay <= prevEndDay);
+  const comparisonAvailable = current.elapsedDays > 0 && hasBaseline;
 
   // A month preset buckets the series by ISO week — one bar per week.
   const monthRange: Range = {

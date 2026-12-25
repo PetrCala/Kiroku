@@ -105,12 +105,12 @@ function SeeFeedbackScreen() {
     userId: string,
     timeSubmitted: Timestamp,
   ): string => {
-    const localizedTime = DateUtils.getLocalizedTime(
+    const localizedDay = DateUtils.getLocalizedDay(
       timeSubmitted,
       undefined,
       CONST.DATE.FNS_FORMAT_STRING,
     );
-    return `${localizedTime} - ${nicknames[userId]}`;
+    return `${localizedDay} - ${nicknames[userId]}`;
   };
 
   return (

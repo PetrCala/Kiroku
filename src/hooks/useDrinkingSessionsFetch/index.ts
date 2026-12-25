@@ -4,7 +4,7 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSessionList} from '@src/types/onyx';
 import type Response from '@src/types/onyx/Response';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
-import {startOfMonth, subMonths} from 'date-fns';
+import {startOfMonth, subDays, subMonths} from 'date-fns';
 import {useEffect, useRef, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import useCachedDrinkingSessions from '@hooks/useCachedDrinkingSessions';
@@ -17,6 +17,21 @@ import type {
   FriendReadStatus,
   SettledFriendRead,
 } from '@libs/getFriendReadStatus';
+
+/**
+ * Where a read of the last `monthsBack` months starts. It snaps to the start of
+ * a month, so that every month in the window is loaded in full: a window that
+ * stops mid-month would leave the early days unfetched and misrender them as
+ * "before tracking started". Matches the server's `start_time >= from`.
+ *
+ * Somebody else's starts two days earlier. The server goes by the instant and
+ * the calendar by the day where the session took place, and the first day of a
+ * month begins up to 26 hours apart around the world.
+ */
+function getWindowStart(monthsBack: number, isSelf: boolean): number {
+  const monthStart = startOfMonth(subMonths(new Date(), monthsBack));
+  return (isSelf ? monthStart : subDays(monthStart, 2)).getTime();
+}
 
 /** Own-window reads in flight, shared by every screen asking for the same one. */
 const pendingOwnReads = new Map<string, Promise<void | Response>>();
@@ -97,7 +112,7 @@ type UseDrinkingSessionsFetchReturn = {
  * `data` becomes `undefined` the instant a viewer loses access — the UI can no
  * longer show sessions it cached while previously allowed.
  *
- * When the calendar widens (via [[useLazyMarkedDates.loadMoreMonths]]) the Onyx
+ * When the calendar widens (via `loadUpTo` of `useLazyMarkedDates`) the Onyx
  * depth bumps and this hook re-issues the read with an earlier `from`. A request
  * token guards the loading flags so a stale in-flight widen does not clear them
  * early. An empty `userID` (the self branch of screens that show both) is a
@@ -165,13 +180,7 @@ function useDrinkingSessionsFetch(
     const prev = prevSessionsMonthsBackRef.current;
     const isWiden = prev !== null && sessionsMonthsBack > prev;
     prevSessionsMonthsBackRef.current = sessionsMonthsBack;
-    // Snap to the start of the earliest visible month so every month inside the
-    // fetched window is loaded in full — without this, a sliding window that
-    // stops mid-month would leave the early days unfetched and misrender them as
-    // "before tracking started". Matches the server's `start_time >= from`.
-    const from = startOfMonth(
-      subMonths(new Date(), sessionsMonthsBack),
-    ).getTime();
+    const from = getWindowStart(sessionsMonthsBack, isSelf);
 
     const finalize = (response?: void | Response) => {
       if (token !== currentTokenRef.current) {
@@ -229,9 +238,7 @@ function useDrinkingSessionsFetch(
         retry();
         return;
       }
-      const from = startOfMonth(
-        subMonths(new Date(), sessionsMonthsBack),
-      ).getTime();
+      const from = getWindowStart(sessionsMonthsBack, isSelf);
       // Own months that did arrive are kept by the reconnect itself.
       if (!SessionWindow.needsOwnSessionsRead(from, loadedFrom)) {
         return;

@@ -23,6 +23,7 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type {DrinkingSessionList, Preferences} from '@src/types/onyx';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
+import {navigateToEditSessionScreen} from '@userActions/DrinkingSession';
 
 const ME = 'me';
 const FRIEND = 'friend';
@@ -48,15 +49,22 @@ jest.mock('@context/global/FirebaseContext', () => {
   const auth = {currentUser: {uid: 'me'}};
   return {__esModule: true, useFirebase: () => ({auth})};
 });
+jest.mock('@components/OnyxProvider', () => ({
+  __esModule: true,
+  useUserData: () => undefined,
+}));
 jest.mock('@libs/Navigation/Navigation', () => ({
   __esModule: true,
   default: {navigate: jest.fn(), goBack: jest.fn()},
 }));
 jest.mock('@userActions/App', () => ({}));
-jest.mock('@userActions/DrinkingSession', () => ({}));
+jest.mock('@userActions/DrinkingSession', () => ({
+  navigateToEditSessionScreen: jest.fn(async () => undefined),
+}));
+const mockStartEditSessionForDate = jest.fn();
 jest.mock('@hooks/useStartEditSessionForDate', () => ({
   __esModule: true,
-  default: () => () => undefined,
+  default: () => mockStartEditSessionForDate,
 }));
 jest.mock('@hooks/useResolvedPalette', () => {
   const palette = {
@@ -99,10 +107,6 @@ jest.mock('@components/Pressable', () => ({
 }));
 jest.mock('@components/Icon', () => ({__esModule: true, default: () => null}));
 jest.mock('@components/Icon/KirokuIcons', () => ({__esModule: true}));
-jest.mock('@components/FlexibleLoadingIndicator', () => ({
-  __esModule: true,
-  default: () => null,
-}));
 // The header only says which way it lets the person go.
 jest.mock('@components/PeriodHeader', () => {
   const {Text} = jest.requireActual<{Text: React.ElementType}>('react-native');
@@ -298,5 +302,22 @@ describe.each([
     await passUntil(new Date(2026, 11, 24, 23, 59, 59));
     act(() => mockOnVisibilityChange.forEach(onChange => onChange()));
     expect(onRender).not.toHaveBeenCalled();
+  });
+});
+
+describe('a long press on your own calendar', () => {
+  beforeEach(() => mockStartEditSessionForDate.mockClear());
+
+  it('adds a session on the very day that was pressed', async () => {
+    await open(ME, new Date(2026, 11, 24, 15));
+    fireEvent(cell('2026-12-23'), 'longPress');
+    expect(mockStartEditSessionForDate.mock.calls).toEqual([['2026-12-23']]);
+  });
+
+  it('opens the one session of a day that has it', async () => {
+    await open(ME, new Date(2026, 11, 24, 15));
+    fireEvent(cell('2026-12-05'), 'longPress');
+    expect(navigateToEditSessionScreen).toHaveBeenCalledWith('s1', SESSIONS.s1);
+    expect(mockStartEditSessionForDate).not.toHaveBeenCalled();
   });
 });

@@ -242,6 +242,37 @@ describe('Offline write durability (real write pipeline)', () => {
     );
   });
 
+  it('leaves out what an older version kept next to the drinks', async () => {
+    const saved = {
+      ...DSUtils.getEmptySession({
+        id: 'sess-old',
+        type: CONST.SESSION.TYPES.EDIT,
+        ongoing: false,
+      }),
+      drinksTimeParts: {tz: 'Europe/Prague', byTs: {}},
+    };
+    await DS.saveDrinkingSessionData(
+      ME,
+      saved,
+      'sess-old',
+      ONYXKEYS.EDIT_SESSION_DATA,
+    );
+    await waitFor(() => mockXhr.mock.calls.length > 0);
+
+    const [command, data] = mockXhr.mock.calls[0] as [
+      string,
+      {session: DrinkingSession},
+    ];
+    expect(command).toBe(WRITE_COMMANDS.UPDATE_SESSION);
+    expect(data.session.start_time).toBe(saved.start_time);
+    expect(data.session).not.toHaveProperty('drinksTimeParts');
+    const cached = await readOnyx<UserDrinkingSessionsList>(
+      ONYXKEYS.CACHED_DRINKING_SESSIONS,
+    );
+    expect(cached?.[ME]?.['sess-old']).toBeDefined();
+    expect(cached?.[ME]?.['sess-old']).not.toHaveProperty('drinksTimeParts');
+  });
+
   it('keeps a queued write through retry exhaustion on network-layer failures, then delivers it', async () => {
     await setNetwork(true);
     const session = DSUtils.getEmptySession({

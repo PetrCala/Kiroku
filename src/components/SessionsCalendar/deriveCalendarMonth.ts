@@ -1,5 +1,5 @@
 import {endOfMonth} from 'date-fns';
-import {sessionsToDayMarking} from '@libs/DataHandling';
+import {formatDate, sessionsToDayMarking} from '@libs/DataHandling';
 import {resolveLocalParts} from '@libs/Statistics/localParts';
 import {resolvePalette} from '@libs/SessionColorPalettes';
 import type {DrinkingSessionList, Preferences} from '@src/types/onyx';
@@ -8,22 +8,6 @@ import type DrinkingSessionKeyValue from '@src/types/utils/databaseUtils';
 import type {SessionsCalendarMarking} from './DayComponent/types';
 import buildMonthSections from './buildMonthSections';
 import type {MonthWeek} from './buildMonthSections';
-
-// Hand-rolled 'yyyy-MM-dd' (matches CONST.DATE.FNS_FORMAT_STRING). date-fns
-// `format` is ~100× slower and this runs once per day across the whole loaded
-// range — which can be years deep — so it dominated the day-overview mount
-// (e.g. 77 months ≈ 2.3k `format` calls ≈ ~460ms on Hermes). The Date's local
-// fields already carry the right wall-clock day (`toZonedTime` shifted them to
-// the session's zone for the per-session key; the day list is built in local
-// time), so reading them directly is both correct and cheap.
-function toDateKey(date: Date): DateString {
-  const year = date.getFullYear();
-  const month = date.getMonth() + 1;
-  const day = date.getDate();
-  return `${year}-${month < 10 ? '0' : ''}${month}-${
-    day < 10 ? '0' : ''
-  }${day}` as DateString;
-}
 
 /** 'YYYY-MM' bucket key for a (year, 0-based month) pair. */
 function toMonthKey(year: number, month: number): string {
@@ -53,7 +37,7 @@ type CalendarMonthData = {
   year: number;
   /** Calendar month (0-11). */
   month: number;
-  /** Whole-month grid rows (the current month is clamped at today). */
+  /** Whole-month grid rows (the last month ends on the calendar's last day). */
   weeks: MonthWeek[];
   /** Cell payload for every in-range day of the month. */
   dayData: ReadonlyMap<DateString, DayCellData>;
@@ -66,12 +50,11 @@ type CalendarMonthData = {
 type MonthEntriesByDay = ReadonlyMap<DateString, DrinkingSessionKeyValue[]>;
 
 /**
- * Group a session list by the month of each session's *zoned* day key
- * ('YYYY-MM' → day → entries). Grouping on the timezone-shifted day (rather
- * than a raw `start_time` window) is what guarantees a session that lands on
- * the far side of a month boundary in its own timezone is derived with the
- * month it actually renders in — this replaces the legacy "window start − 1
- * day" boundary slop.
+ * Group a session list by the month of the day each session belongs to, the one
+ * it started on in its own timezone ('YYYY-MM' → day → entries). So a session
+ * near the end of a month is derived with the month it renders in.
+ *
+ * @param defaultTimezone For sessions without one: the account's.
  */
 function groupSessionsByMonth(
   sessions: DrinkingSessionList,
@@ -79,19 +62,9 @@ function groupSessionsByMonth(
 ): Map<string, Map<DateString, DrinkingSessionKeyValue[]>> {
   const byMonth = new Map<string, Map<DateString, DrinkingSessionKeyValue[]>>();
   Object.entries(sessions).forEach(([sessionId, session]) => {
-    // Resolve the session's zoned calendar day via the shared cached-offset
-    // resolver (one `Intl` probe per timezone-month, then pure `Date.UTC`
-    // arithmetic) instead of `toZonedTime`, which calls `Intl.formatToParts`
-    // once *per session*. On Hermes each such call is ~1-3 ms; across a
-    // multi-year history this O(N) pass re-runs on every `CACHED_DRINKING_SESSIONS`
-    // identity change at launch (disk hydrate → time-parts backfill → app/open
-    // merge), so the per-session `Intl` blocked the JS thread for seconds right
-    // after the home screen painted — the calendar scrolled (UI thread) but taps
-    // were dead (JS thread). `resolveLocalParts` is the same resolver
-    // `buildDrinkEvents` and the session write-path use, so the calendar's day
-    // bucketing now matches the stats engine exactly. A session carrying a
-    // timezone this engine will not accept resolves at UTC+0 rather than
-    // throwing, so the calendar renders it instead of dying on it.
+    // This runs over years of sessions each time the list changes, several times
+    // at launch. The resolver asks `Intl` once per timezone and month, not once
+    // per session.
     const parts = resolveLocalParts(
       Number(session.start_time),
       session.timezone ?? defaultTimezone,
@@ -127,8 +100,8 @@ type DeriveCalendarMonthArgs = {
   /** Preferences with the resolved palette already substituted in (the hook's
    *  `effectivePreferences`). */
   effectivePreferences: Preferences;
-  /** Last day to include — today for the current month, null (= whole month)
-   *  for past months. */
+  /** Last day to include: the calendar's last day in the month it's in, null
+   *  (= whole month) in the ones before. */
   endClamp: Date | null;
 };
 
@@ -156,9 +129,8 @@ function deriveCalendarMonth({
   ).green;
 
   const dayData = new Map<DateString, DayCellData>();
-  // Only in-range days enter `entriesByDay` — a session dated later today
-  // (or on a future day of the current month) must not surface a day the
-  // grid doesn't render, mirroring the legacy interval filter.
+  // Only in-range days enter `entriesByDay`: a session on a day after the last
+  // one must not surface a day the grid doesn't render.
   const entriesByDay = new Map<DateString, DrinkingSessionKeyValue[]>();
   let totalUnits = 0;
 
@@ -225,9 +197,9 @@ function getDerivedCalendarMonth(
     monthCache.set(args.effectivePreferences, byMonth);
   }
   // Past months derive the same payload regardless of when they're derived;
-  // the current month is clamped at today, so its entry is keyed by that day
-  // and naturally misses (recomputes) after a date rollover.
-  const endClampKey = args.endClamp ? toDateKey(args.endClamp) : '';
+  // the last month is clamped at the calendar's last day, so its entry is keyed
+  // by that day and naturally misses (recomputes) after a date rollover.
+  const endClampKey = args.endClamp ? formatDate(args.endClamp) : '';
   const cacheKey = `${toMonthKey(args.year, args.month)}|${endClampKey}`;
   const cached = byMonth.get(cacheKey);
   if (cached && cached.group === args.monthEntriesByDay) {
@@ -242,7 +214,6 @@ export {
   deriveCalendarMonth,
   getDerivedCalendarMonth,
   groupSessionsByMonth,
-  toDateKey,
   toMonthKey,
 };
 export type {CalendarMonthData, DayCellData, DeriveCalendarMonthArgs};

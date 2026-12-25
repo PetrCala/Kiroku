@@ -9,6 +9,7 @@ import useLocalize from '@hooks/useLocalize';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import {getSessionTimezone} from '@libs/DrinkingSessionUtils';
 import {getSessionEntries} from '@libs/SessionEntries';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
 import {
@@ -128,7 +129,7 @@ function SessionDrinkList({
   // What "All" counts is drinks, as the totals above it do: a row can stand
   // for more than one.
   const drinkCount = entries.reduce((sum, entry) => sum + entry.count, 0);
-  const timezone = session.timezone ?? CONST.DEFAULT_TIME_ZONE.selected;
+  const timezone = getSessionTimezone(session);
   const isLive = !!session.ongoing;
   const sheetItem = items.find(item => item.id === sheet.itemId);
   let sheetEntries: SessionEntryWithId[] = [];

@@ -292,7 +292,6 @@ function SessionFeed({
           item={menuItem}
           profile={userDataList?.[menuItem.ownerID]?.profile}
           isVisible={isMenuVisible}
-          now={now}
           onClose={() => setIsMenuVisible(false)}
         />
       )}

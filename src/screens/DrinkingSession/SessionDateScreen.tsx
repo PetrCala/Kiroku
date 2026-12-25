@@ -1,6 +1,4 @@
-import {endOfDay} from 'date-fns';
-import {toZonedTime} from 'date-fns-tz';
-import React, {useMemo, useState} from 'react';
+import React, {useState} from 'react';
 import {View} from 'react-native';
 import showAlert from '@components/Alert';
 import BottomActionBar from '@components/BottomActionBar';
@@ -10,8 +8,11 @@ import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import ScreenWrapper from '@components/ScreenWrapper';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
+import useNow from '@hooks/useNow';
 import useThemeStyles from '@hooks/useThemeStyles';
+import {dateStringToDate, dateToDateData} from '@libs/DataHandling';
 import Navigation from '@libs/Navigation/Navigation';
+import {getDay} from '@libs/ZonedTime';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {StackScreenProps} from '@react-navigation/stack';
 import type {DrinkingSessionNavigatorParamList} from '@libs/Navigation/types';
@@ -19,8 +20,6 @@ import type SCREENS from '@src/SCREENS';
 import {useFirebase} from '@context/global/FirebaseContext';
 import * as DS from '@userActions/DrinkingSession';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
-import useCurrentUserData from '@hooks/useCurrentUserData';
-import CONST from '@src/CONST';
 import type {TranslationPaths} from '@src/languages/types';
 import {useOnyx} from 'react-native-onyx';
 import type {Route} from '@src/ROUTES';
@@ -39,23 +38,16 @@ function SesssionDateScreen({route}: SessionDateScreenProps) {
   const {translate} = useLocalize();
   const styles = useThemeStyles();
   const session = DSUtils.getDrinkingSessionData(sessionId);
-  const userData = useCurrentUserData();
-  // Resolve the day in the session's own timezone (falling back to the user's
-  // selected tz) so the picker shows (and saves) the correct calendar day
-  // even when the device tz differs from the session/selected tz.
-  const sessionTimezone =
-    session?.timezone ??
-    userData?.timezone?.selected ??
-    CONST.DEFAULT_TIME_ZONE.selected;
-  const [selectedDate, setSelectedDate] = useState<Date>(() =>
-    toZonedTime(session?.start_time ?? new Date(), sessionTimezone),
-  );
-  // `toZonedTime` is an Intl-backed (Hermes-slow) call; cache the picker cap so
-  // it is computed once per tz change rather than on every render.
-  const maxDate = useMemo(
-    () => endOfDay(toZonedTime(new Date(), sessionTimezone)),
-    [sessionTimezone],
-  );
+  const now = useNow(true);
+  const today = getDay(now, DSUtils.getSessionTimezone(session));
+  // Half a session, with no start yet, has no day.
+  const sessionDay = session?.start_time
+    ? DSUtils.getSessionDay(session)
+    : today;
+  const [selectedDay, setSelectedDay] = useState(sessionDay);
+  // A session keeps its own day even when that's after today, as it can be once
+  // its timezone was changed to one further west.
+  const maxDay = sessionDay > today ? sessionDay : today;
 
   const confirmTextKey: TranslationPaths = isBeingCreated
     ? 'common.confirm'
@@ -83,11 +75,11 @@ function SesssionDateScreen({route}: SessionDateScreenProps) {
 
   const onConfirm = () => {
     (async () => {
-      if (!user || !session) {
+      if (!user || !session?.start_time) {
         showAlert(translate('sessionDateScreen.error.load'));
         return;
       }
-      await DS.updateSessionDate(sessionId, session, selectedDate);
+      await DS.updateSessionDate(sessionId, session, selectedDay);
       if (isBeingCreated) {
         await DS.setIsCreatingNewSession(false);
         DS.navigateToEditSessionScreen(sessionId, undefined, ROUTES.HOME);
@@ -111,9 +103,11 @@ function SesssionDateScreen({route}: SessionDateScreenProps) {
         </Text>
         <Calendar
           mode="single"
-          initialDate={selectedDate}
-          maxDate={maxDate}
-          onChangeSingle={setSelectedDate}
+          initialDate={dateStringToDate(selectedDay)}
+          maxDate={dateStringToDate(maxDay)}
+          onChangeSingle={date =>
+            setSelectedDay(dateToDateData(date).dateString)
+          }
         />
       </View>
       <BottomActionBar>

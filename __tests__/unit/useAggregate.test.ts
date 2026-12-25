@@ -7,7 +7,6 @@ import {
   byDrinkKey,
   countEvents,
   sumUnits,
-  weekendsOnly,
 } from '@libs/Statistics';
 import type {DrinkEvent} from '@libs/Statistics';
 
@@ -17,7 +16,6 @@ function makeEvent(overrides: Partial<DrinkEvent>): DrinkEvent {
     userId: 'u1',
     sessionId: 's1',
     ts,
-    anchorTs: ts,
     localDay: '2025-06-12',
     localIsoWeek: '2025-W24',
     localMonth: '2025-06',
@@ -58,6 +56,9 @@ const EVENTS: DrinkEvent[] = [
   }),
 ];
 
+/** Has to be the same function each render, or the hook starts over. */
+const isOnWeekend = (event: DrinkEvent) => event.isWeekend;
+
 describe('useAggregate', () => {
   let runAfterSpy: jest.SpyInstance;
 
@@ -87,9 +88,9 @@ describe('useAggregate', () => {
     );
   });
 
-  test('filter passthrough — weekendsOnly restricts to weekend buckets', () => {
+  test('filter passthrough: only the events it keeps get a bucket', () => {
     const {result} = renderHook(() =>
-      useAggregate(EVENTS, byDay, sumUnits, weekendsOnly),
+      useAggregate(EVENTS, byDay, sumUnits, isOnWeekend),
     );
 
     expect(Array.from(result.current.keys())).toEqual(['2025-06-14']);

@@ -179,7 +179,6 @@ function ProfileScreen({route}: ProfileScreenProps) {
     visibleDate: calendarVisibleDate,
     drinkingSessionData,
     preferences,
-    timezone: userData?.timezone?.selected,
     isLoading: isSessionsLoading || isPrefsLoading,
   });
   const [manageFriendModalVisible, setManageFriendModalVisible] =

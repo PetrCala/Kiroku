@@ -19,6 +19,7 @@ import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useThemeStyles from '@hooks/useThemeStyles';
+import {getSessionTimezone} from '@libs/DrinkingSessionUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import type {DrinkingSessionNavigatorParamList} from '@libs/Navigation/types';
 import {sumEntryCounts} from '@libs/SessionEntries';
@@ -84,7 +85,7 @@ function ClaimDrinksScreen({route}: ClaimDrinksScreenProps) {
   const chosen = rows.filter(
     entry => selectedIds.includes(entry.id) && isClaimable(entry),
   );
-  const timezone = sharedSession?.timezone ?? CONST.DEFAULT_TIME_ZONE.selected;
+  const timezone = getSessionTimezone(sharedSession);
   const nameOf = (memberID: string) =>
     getMemberName(sharedSession, memberID) ??
     translate('sharedSessionLive.drinkOwner.someone');

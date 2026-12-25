@@ -331,6 +331,47 @@ describe('SessionFeedCard', () => {
     expect(screen.getByText('0')).toBeTruthy();
   });
 
+  it('says "Yesterday" once midnight passes, on a card that stays open', () => {
+    jest.useFakeTimers({now: new Date(2026, 11, 15, 23, 59, 30)});
+    try {
+      renderCard(makeItem({start_time: Date.UTC(2026, 11, 15, 11)}));
+      expect(
+        screen.getByText(
+          'Advent market · homeScreen.banners.lastSession.today',
+        ),
+      ).toBeTruthy();
+      act(() => {
+        jest.advanceTimersByTime(MINUTE);
+      });
+      expect(
+        screen.getByText(
+          'Advent market · homeScreen.banners.lastSession.yesterday',
+        ),
+      ).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('draws half a session, with no start yet, next to a whole one', () => {
+    const half = makeItem({start_time: undefined, name: 'Half'});
+    render(
+      [{...half, sessionId: 's2'}, makeItem()].map(item => (
+        <SessionFeedCard
+          key={item.sessionId}
+          item={item}
+          profile={profile}
+          preferences={preferences}
+          now={NOW}
+          onOpen={onOpen}
+          onOpenMenu={onOpenMenu}
+        />
+      )),
+    );
+    expect(screen.getByText('Half ·')).toBeTruthy();
+    expect(screen.getByText(/^Advent market · ./)).toBeTruthy();
+  });
+
   /** A friend's card, where the owner draws in Sunset by other numbers. */
   function renderFriendCard() {
     render(
@@ -744,7 +785,6 @@ describe('SessionFeedMenu', () => {
         item={item}
         profile={profile}
         isVisible
-        now={NOW}
         onClose={jest.fn()}
       />,
     );

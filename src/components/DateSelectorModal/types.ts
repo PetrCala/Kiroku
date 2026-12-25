@@ -1,6 +1,3 @@
-/** Selection mode of the unified date picker. */
-type DateSelectorMode = 'single' | 'range';
-
 /** View currently rendered by the calendar grid. */
 type CalendarView = 'month' | 'overview';
 
@@ -67,9 +64,4 @@ type DateSelectorModalProps = DateSelectorModalCommonProps &
       }
   );
 
-export type {
-  DateSelectorMode,
-  CalendarView,
-  CalendarProps,
-  DateSelectorModalProps,
-};
+export type {CalendarView, CalendarProps, DateSelectorModalProps};

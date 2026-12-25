@@ -55,7 +55,7 @@ import {
 import * as SessionHistory from '@libs/SessionHistory';
 import {withPhotosOf} from '@libs/SessionRebase';
 import * as SessionWindow from '@libs/SessionWindow';
-import type {UserID} from '@src/types/onyx/OnyxCommon';
+import type {DateString, UserID} from '@src/types/onyx/OnyxCommon';
 import type {
   SessionEntry,
   SessionEntryId,
@@ -76,7 +76,6 @@ import type {
   OnyxUpdate,
 } from 'react-native-onyx';
 import * as API from '@libs/API';
-import {buildSessionTimeParts} from '@libs/Statistics/sessionTimeParts';
 import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import type Response from '@src/types/onyx/Response';
 import type {OnyxData} from '@src/types/onyx/Request';
@@ -86,8 +85,7 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import Navigation from '@libs/Navigation/Navigation';
 import type {Route} from '@src/ROUTES';
 import ROUTES from '@src/ROUTES';
-import {differenceInCalendarDays} from 'date-fns';
-import {toZonedTime} from 'date-fns-tz';
+import {setDay} from '@libs/ZonedTime';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import type {ValueOf} from 'type-fest';
 import {InteractionManager} from 'react-native';
@@ -619,6 +617,9 @@ Onyx.connect({
  * would wipe every photo added since the buffer was filled, or bring back one
  * that was removed. Every such write takes `photos` from the snapshot. A
  * session the snapshot doesn't hold keeps its own.
+ *
+ * It also leaves out `drinksTimeParts`, which the app used to keep on a session.
+ * Nothing reads it anymore, and old copies on the device may still have it.
  */
 function withCachedPhotos(
   userID: UserID | undefined,
@@ -627,7 +628,10 @@ function withCachedPhotos(
 ): DrinkingSession {
   return withPhotosOf(
     userID ? cachedSessions?.[userID]?.[sessionId] : undefined,
-    session,
+    omitBy(
+      session,
+      (_value, key) => key === 'drinksTimeParts',
+    ) as DrinkingSession,
   );
 }
 
@@ -1784,15 +1788,16 @@ function resyncSessionAfterPhotoUpload(sessionId: DrinkingSessionId): void {
   if (!userID || !stored || stored.ongoing) {
     return;
   }
+  const session = withCachedPhotos(userID, sessionId, stored);
   API.write(
     WRITE_COMMANDS.UPDATE_SESSION,
     {
       sessionId,
-      session: stored,
+      session,
       sessionIsLive: false,
     },
     // The write it follows may be answered first and take its rebase data along.
-    {rebaseData: cachedSessionReplace(userID, sessionId, stored)},
+    {rebaseData: cachedSessionReplace(userID, sessionId, session)},
   );
 }
 
@@ -1927,20 +1932,6 @@ async function startLiveDrinkingSession(
  * @returnsPromise void.
  *  */
 /**
- * Attach precomputed per-drink local calendar fields (`drinksTimeParts`) to a
- * finalised session so the Statistics cold path reads them with zero `Intl`
- * work. Computed here — at the single save chokepoint, while the user is
- * already interacting — over the session's final timezone and drink timestamps,
- * which is why it transparently picks up timezone changes and date shifts.
- * Returns the session unchanged when there is nothing to store.
- */
-function withSessionTimeParts(session: DrinkingSession): DrinkingSession {
-  const sessionTz = session.timezone ?? CONST.DEFAULT_TIME_ZONE.selected;
-  const drinksTimeParts = buildSessionTimeParts(session, sessionTz);
-  return drinksTimeParts ? {...session, drinksTimeParts} : session;
-}
-
-/**
  * Save a session by sending the ops for what actually changed, instead of one
  * whole-session upsert (RFC §5.6).
  *
@@ -1959,11 +1950,6 @@ function withSessionTimeParts(session: DrinkingSession): DrinkingSession {
  *   becomes one `start` carrying all of its meta plus an `add_entry` per
  *   drink. `start` stamps `ongoing` from the session's own type, so an edit
  *   session arrives closed and needs no `end`.
- *
- * `drinksTimeParts` is deliberately not sent. It is a client-computed `Intl`
- * cache; the Statistics read path recomputes any timestamp missing from it and
- * its backfill regenerates the map, so an op-written session is correct and
- * pays the cold-path cost once.
  */
 function saveSessionThroughOps(
   userID: UserID,
@@ -2045,7 +2031,6 @@ async function saveDrinkingSessionData(
     return;
   }
 
-  const sessionToPersist = withSessionTimeParts(sessionData);
   // The server upserts the session, owns the `earliest_session_at` floor
   // (recomputing it when an edit moves the previously-earliest session later),
   // and — when `sessionIsLive` — updates the user's live status. The optimistic
@@ -2056,20 +2041,20 @@ async function saveDrinkingSessionData(
     WRITE_COMMANDS.UPDATE_SESSION,
     {
       sessionId: sessionKey,
-      session: sessionToPersist,
+      session: sessionData,
       sessionIsLive: !!sessionIsLive,
     },
     {
       optimisticData: sessionFinalizeOptimisticData(
         userID,
         sessionKey,
-        sessionToPersist,
+        sessionData,
       ),
       // A read that lands before this write is acknowledged may carry the
       // server's copy from before it (still ongoing, say); the saved session
       // goes back on top of it (Kiroku#1918), with the photos as they are by
       // then (`SessionRebase`).
-      rebaseData: cachedSessionReplace(userID, sessionKey, sessionToPersist),
+      rebaseData: cachedSessionReplace(userID, sessionKey, sessionData),
       // The ack lets a later snapshot that still shows this session as
       // ongoing be recognised as older than the finalize.
       successData: [sessionWriteAckData(sessionKey)],
@@ -2089,7 +2074,7 @@ async function saveDrinkingSessionData(
           value: {
             [sessionKey]: {
               sessionId: sessionKey,
-              session: sessionToPersist,
+              session: sessionData,
               userID,
               sessionIsLive: !!sessionIsLive,
               enqueuedAt: Date.now(),
@@ -2554,11 +2539,15 @@ function editSessionEntry(
  *
  * Both times are absolute, so the write is replay-safe and the server owns the
  * `earliest_session_at` floor it may move.
+ *
+ * @param newEndTime Left out for a running session. Its `end_time` is only the
+ *   stamp it started with, and moves along when the start passes it: the server
+ *   refuses an end before the start.
  */
 function setSessionTimes(
   sessionId: DrinkingSessionId | undefined,
   startTime: number,
-  endTime: number,
+  newEndTime?: number,
 ): void {
   const session = DSUtils.getDrinkingSessionData(sessionId);
   const onyxKey = DSUtils.getDrinkingSessionOnyxKey(sessionId);
@@ -2568,6 +2557,8 @@ function setSessionTimes(
   if (isRefusedOnSharedSession(sessionId, 'times')) {
     return;
   }
+  const endTime =
+    newEndTime ?? Math.max(session.end_time ?? startTime, startTime);
   if (session.start_time === startTime && session.end_time === endTime) {
     return;
   }
@@ -2965,37 +2956,33 @@ function updateTimezone(
 }
 
 /**
- * Change all timestamps in a session so that its start time corresponds to a new date.
- *
- * Shift the timestamps by whole days, keeping the hour:minute times as they are.
+ * Move a session to another day. Its start keeps its clock time there, also
+ * across a clock change, and everything else moves by as much, so durations and
+ * the order of the drinks hold.
  *
  * @param sessionId The ID of the session to modify
  * @param session The session to modify
- * @param newDate The new date to modify the session's timestamps to
+ * @param day The day to move it to, in the session's own timezone
  * @param shouldUpdateLiveSessionData Whether to update the live session data or not. If not specified, the function updates the edit session data.
  * @returns The modified session
  */
 async function updateSessionDate(
   sessionId: DrinkingSessionId,
   session: DrinkingSession,
-  newDate: Date,
+  day: DateString,
   shouldUpdateLiveSessionData?: boolean,
 ): Promise<void> {
   if (isRefusedOnSharedSession(sessionId, 'date')) {
     return;
   }
-  // Resolve the day shift in the session's own timezone, not the device's.
-  // `newDate` carries the picked calendar day in its local fields; `currentDay`
-  // re-expresses the session start in the same frame so the difference is the
-  // number of calendar days the user actually moved, even when the device tz
-  // differs from the session tz.
-  const sessionTimezone = session.timezone ?? CONST.DEFAULT_TIME_ZONE.selected;
-  const currentDay = toZonedTime(session.start_time, sessionTimezone);
-  const daysDelta = differenceInCalendarDays(currentDay, newDate);
-  const millisecondsToSub = daysDelta * 24 * 60 * 60 * 1000;
+  const newStartTime = setDay(
+    session.start_time,
+    DSUtils.getSessionTimezone(session),
+    day,
+  );
   const modifiedSession = DSUtils.shiftSessionTimestamps(
     session,
-    millisecondsToSub,
+    session.start_time - newStartTime,
   );
   const onyxKey = shouldUpdateLiveSessionData
     ? ONYXKEYS.ONGOING_SESSION_DATA
@@ -3005,9 +2992,9 @@ async function updateSessionDate(
     // An edit session persists on save, which diffs it into ops then.
     return;
   }
-  // A whole-day shift moves the session's times AND every drink in it, so on
-  // the op path it is `set_times` plus one `edit_entry` per entry, each naming
-  // the timestamp it must end up with. A single "shift by a day" op would be
+  // Another day moves the session's times AND every drink in it, so on the op
+  // path it is `set_times` plus one `edit_entry` per entry, each naming the
+  // timestamp it must end up with. A single "shift by a day" op would be
   // shorter, but a shift is relative: a client that re-minted it after losing
   // the answer would shift the session twice.
   if (

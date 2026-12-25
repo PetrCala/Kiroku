@@ -23,7 +23,6 @@ jest.mock('react-native', () => ({
 jest.mock('react-native-onyx', () => ({connect: jest.fn()}));
 
 jest.mock('@src/CONST', () => ({
-  DEFAULT_TIME_ZONE: {automatic: true, selected: 'UTC'},
   DRINKS: {
     KEYS: {
       SMALL_BEER: 'small_beer',
@@ -40,6 +39,10 @@ jest.mock('@src/CONST', () => ({
     SCHEMA_VERSION: 2,
     ENTRY_SOURCE: {PHONE: 'phone'},
   },
+}));
+
+jest.mock('@libs/DrinkingSessionUtils', () => ({
+  getSessionTimezone: (session?: DrinkingSession) => session?.timezone ?? 'UTC',
 }));
 
 jest.mock('@libs/ApiUtils', () => ({

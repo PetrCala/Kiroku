@@ -291,7 +291,7 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
       },
       {
         titleKey: 'common.timezone',
-        description: session.timezone ?? '',
+        description: DSUtils.getSessionTimezone(session),
       },
       {
         titleKey: 'sessionSummaryScreen.generalSection.type',

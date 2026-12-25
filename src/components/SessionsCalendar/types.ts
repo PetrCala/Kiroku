@@ -69,7 +69,6 @@ type SessionsCalendarDayMarking = {
   marking: SessionsCalendarMarking;
   units: number;
 };
-type SessionsCalendarMarkedDates = Record<string, SessionsCalendarDayMarking>;
 
 export default SessionsCalendarProps;
 export type {
@@ -77,5 +76,4 @@ export type {
   CalendarColors,
   SessionsCalendarMarking,
   SessionsCalendarDayMarking,
-  SessionsCalendarMarkedDates,
 };

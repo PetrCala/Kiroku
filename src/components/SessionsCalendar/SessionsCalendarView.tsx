@@ -192,18 +192,14 @@ function SessionsCalendarView({
     if (!userID) {
       return;
     }
-    // Clamp the target to the current month when the user is viewing a future
-    // month — the fullscreen calendar never scrolls past today.
+    // The fullscreen calendar never scrolls past the last day's month.
     const visible = new Date(visibleDate.timestamp);
-    const clamped =
-      startOfMonth(visible).getTime() > startOfMonth(today).getTime()
-        ? today
-        : visible;
-    const monthYear = format(clamped, 'yyyy-MM');
+    const lastDay = parseISO(resolvedMaxDate);
+    const monthYear = format(visible > lastDay ? lastDay : visible, 'yyyy-MM');
     Navigation.navigate(
       ROUTES.SESSIONS_CALENDAR_FULLSCREEN.getRoute(userID, monthYear),
     );
-  }, [userID, visibleDate.timestamp, today]);
+  }, [userID, visibleDate.timestamp, resolvedMaxDate]);
 
   const isCurrentMonth = useMemo(
     () =>

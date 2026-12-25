@@ -130,6 +130,19 @@ describe('groupSessionsByMonth', () => {
     const groups = groupSessionsByMonth(sessions, 'Pacific/Auckland');
     expect(groups.has('2026-03')).toBe(true);
   });
+
+  test('passes over a session without a start', () => {
+    const sessions = {
+      echo: {timezone: 'UTC', drinks: {}},
+      s1: {start_time: Date.UTC(2026, 1, 28, 12), timezone: 'UTC', drinks: {}},
+    } as unknown as DrinkingSessionList;
+
+    const groups = groupSessionsByMonth(sessions, 'UTC');
+    expect([...groups.keys()]).toEqual(['2026-02']);
+    expect(groups.get('2026-02')?.get('2026-02-28' as DateString)).toHaveLength(
+      1,
+    );
+  });
 });
 
 describe('getDerivedCalendarMonth cache', () => {

@@ -37,11 +37,6 @@ function formatDate(date: Date): DateString {
   )}-${String(date.getDate()).padStart(2, '0')}` as DateString;
 }
 
-/** Convert a timestamp to a Date object */
-function timestampToDate(timestamp: number): Date {
-  return new Date(timestamp);
-}
-
 /** Convert a Date type object to a JSON-type DateData.
  * Month is indexed from 1 in this object
  *
@@ -66,11 +61,16 @@ function dateToDateData(date: Date): DateData {
  * @returns Date string
  */
 function timestampToDateString(timestamp: number): DateString {
-  return formatDate(timestampToDate(timestamp));
+  return formatDate(new Date(timestamp));
 }
 
+/**
+ * A day as a `Date`, for a calendar grid or `date-fns`: noon on this device's
+ * clock, because midnight doesn't exist on every day everywhere.
+ */
 function dateStringToDate(dateString: DateString): Date {
-  return new Date(dateString);
+  const [year, month, day] = dateString.split('-').map(Number);
+  return new Date(year, month - 1, day, 12);
 }
 
 /** Input a DateData and change it to the following month.
@@ -251,60 +251,20 @@ function getLastDrinkAddedTime(session: DrinkingSession): number | null {
   return entries[entries.length - 1].ts;
 }
 
-/** Enter a dateData and an array of drinking sessions and calculate
- * drinks consumed in the current month.
- *
- * @param dateData DateData
- * @param sessions Array of drinking sessions
- * @returns Number of drinks consumed during the current month
- */
-const calculateThisMonthDrinks = (
-  dateData: DateData,
-  sessions: DrinkingSessionArray,
-): number => {
-  // Subset to this month's sessions only
-  const currentDate = timestampToDate(dateData.timestamp);
-  const sessionsThisMonth = DSUtils.getSingleMonthDrinkingSessions(
-    currentDate,
-    sessions,
-    false,
-  );
-  // Sum up the drinks
-  return sessionsThisMonth.reduce(
-    (sum, session) => sum + sumSessionDrinks(session),
-    0,
-  );
-};
-
-/** Enter a dateData and an array of drinking sessions and calculate
- * units for drinks consumed in the current month.
- *
- * @param dateData DateData
- * @param sessions Array of drinking sessions
- * @param drinksToUnits Drinks to units conversion object
- * @returns Number of units consumed during the current month
- */
-const calculateThisMonthUnits = (
+/** The units of the sessions that belong to the month `dateData` is in. */
+function calculateThisMonthUnits(
   dateData: DateData,
   sessions: DrinkingSessionArray,
   drinksToUnits: DrinksToUnits,
-): number => {
-  if (!sessions) {
-    return 0;
-  }
-  // Subset to this month's sessions only
-  const currentDate = timestampToDate(dateData.timestamp);
-  const sessionsThisMonth = DSUtils.getSingleMonthDrinkingSessions(
-    currentDate,
+): number {
+  return DSUtils.getSingleMonthDrinkingSessions(
+    dateData.dateString.slice(0, 7),
     sessions,
-    false,
-  );
-  // Sum up the drinks
-  return sessionsThisMonth.reduce(
+  ).reduce(
     (sum, session) => sum + DSUtils.calculateTotalUnits(session, drinksToUnits),
     0,
   );
-};
+}
 
 function getLastStartedSession(
   sessions: DrinkingSessionList | undefined,
@@ -439,7 +399,6 @@ function objKeys(obj: Record<string, unknown> | null | undefined): string[] {
 
 export {
   formatDate,
-  timestampToDate,
   timestampToDateString,
   dateToDateData,
   dateStringToDate,
@@ -453,7 +412,6 @@ export {
   sumSessionDrinksOfType,
   getUniqueDrinkTypesInSession,
   getLastDrinkAddedTime,
-  calculateThisMonthDrinks,
   calculateThisMonthUnits,
   getLastStartedSession,
   getLastStartedSessionId,

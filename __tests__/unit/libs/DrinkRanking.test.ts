@@ -8,6 +8,7 @@ import {
   SESSION_WINDOW,
 } from '@libs/DrinkRanking';
 import type {DrinkProfile} from '@libs/DrinkRanking/types';
+import DateUtils from '@libs/DateUtils';
 import CONST from '@src/CONST';
 import type {DrinkingSession, DrinkingSessionList} from '@src/types/onyx';
 import type {DrinkKey, DrinksList} from '@src/types/onyx/Drinks';
@@ -222,28 +223,16 @@ describe('buildDrinkProfile', () => {
     ).toBe(KEYS.STRONG_SHOT);
   });
 
-  test('trusts stored time parts only when computed under the session timezone', () => {
-    const parts = {d: '2026-01-05', h: 2, w: '2026-W02', dow: 1};
-    const late = build(
-      session(
-        at(19),
-        {[KEYS.WINE]: 1},
-        {drinksTimeParts: {tz: UTC, byTs: {[at(19)]: parts}}},
-      ),
+  test("reads a session without a timezone in the account's", () => {
+    const accountTimezone = jest
+      .spyOn(DateUtils, 'getAccountTimezone')
+      .mockReturnValue('Asia/Kathmandu');
+    // 19:00 UTC is 00:45 in Kathmandu.
+    const {by_bucket: byBucket} = build(
+      session(at(19), {[KEYS.WINE]: 1}, {timezone: undefined}),
     );
-    const evening = build(
-      session(
-        at(19),
-        {[KEYS.WINE]: 1},
-        {drinksTimeParts: {tz: PRAGUE, byTs: {[at(19)]: parts}}},
-      ),
-    );
-    expect(late.by_bucket.late.wine).toBeGreaterThan(
-      late.by_bucket.evening.wine,
-    );
-    expect(evening.by_bucket.evening.wine).toBeGreaterThan(
-      evening.by_bucket.late.wine,
-    );
+    expect(byBucket.night.wine).toBeGreaterThan(byBucket.evening.wine);
+    accountTimezone.mockRestore();
   });
 });
 

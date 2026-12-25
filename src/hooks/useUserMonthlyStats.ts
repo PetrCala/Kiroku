@@ -1,8 +1,9 @@
 import {useMemo} from 'react';
-import {endOfDay} from 'date-fns';
 import type {DateData} from 'react-native-calendars';
+import useAccountTimezone from '@hooks/useAccountTimezone';
+import useLastCalendarDay from '@hooks/useLastCalendarDay';
 import {resolveWeekStart} from '@hooks/useStatistics/useDrinkEvents';
-import useToday from '@hooks/useToday';
+import {dateStringToDate} from '@libs/DataHandling';
 import {buildDrinkEvents} from '@libs/Statistics';
 import {buildMonthlyStats, DEFAULT_THRESHOLDS} from '@libs/Statistics/overview';
 import type {MonthlyStats} from '@libs/Statistics/overview';
@@ -13,7 +14,6 @@ import type {
   UserDrinkingSessionsList,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
-import type {SelectedTimezone} from '@src/types/onyx/UserData';
 
 type UseUserMonthlyStatsParams = {
   userID: UserID;
@@ -22,16 +22,14 @@ type UseUserMonthlyStatsParams = {
   drinkingSessionData: DrinkingSessionList | undefined;
   /** That user's preferences (drinks→units, thresholds, week start). */
   preferences: Preferences | undefined;
-  /** That user's selected timezone. */
-  timezone: SelectedTimezone | undefined;
   isLoading: boolean;
 };
 
 /**
  * Monthly stats for an arbitrary user (self or friend), so
  * `MonthlyOverviewCard` can be reused on the profile screen. Builds the event
- * stream from the caller-supplied sessions + that user's preferences/timezone
- * (the caller owns the fetching), then reuses `buildMonthlyStats`. No live
+ * stream from the caller-supplied sessions + that user's preferences (the caller
+ * owns the fetching), then reuses `buildMonthlyStats`. No live
  * overlay — a profile is a historical view (`liveExtraUnits` is always 0).
  */
 function useUserMonthlyStats({
@@ -39,20 +37,21 @@ function useUserMonthlyStats({
   visibleDate,
   drinkingSessionData,
   preferences,
-  timezone,
   isLoading,
 }: UseUserMonthlyStatsParams): MonthlyStats {
   const drinksToUnits = preferences?.drinks_to_units;
   const weekStart = resolveWeekStart(preferences?.first_day_of_week);
-  const resolvedTimezone = timezone ?? CONST.DEFAULT_TIME_ZONE.selected;
+  // Also for a friend's sessions without a timezone, as in the calendar: the
+  // server doesn't send the friend's own.
+  const accountTimezone = useAccountTimezone();
 
   const thresholds = useMemo(
     () => preferences?.units_to_colors ?? DEFAULT_THRESHOLDS,
     [preferences?.units_to_colors],
   );
 
-  // Both months are clamped to the end of today (see `useHomeStats`).
-  const today = useToday();
+  // Both months are clamped to the calendar's last day (see `useHomeStats`).
+  const lastDay = useLastCalendarDay(drinkingSessionData);
 
   const events = useMemo(() => {
     const userSessions: UserDrinkingSessionsList | undefined =
@@ -61,18 +60,25 @@ function useUserMonthlyStats({
       userSessions,
       drinksToUnits,
       CONST.DRINK_DEFAULTS,
-      resolvedTimezone,
+      accountTimezone,
       weekStart,
     );
-  }, [drinkingSessionData, userID, drinksToUnits, resolvedTimezone, weekStart]);
+  }, [drinkingSessionData, userID, drinksToUnits, accountTimezone, weekStart]);
 
   const {year, month} = visibleDate;
   // No persisted floor is threaded for a friend; `buildMonthlyStats` falls back
   // to the earliest loaded event to decide whether a baseline exists.
   const {current, previous, subPeriods, isCurrentMonth, comparisonAvailable} =
     useMemo(
-      () => buildMonthlyStats(events, year, month, endOfDay(today), thresholds),
-      [events, year, month, today, thresholds],
+      () =>
+        buildMonthlyStats(
+          events,
+          year,
+          month,
+          dateStringToDate(lastDay),
+          thresholds,
+        ),
+      [events, year, month, lastDay, thresholds],
     );
 
   return {

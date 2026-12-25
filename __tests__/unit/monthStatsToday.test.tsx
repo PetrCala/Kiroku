@@ -82,10 +82,6 @@ jest.mock('@components/Charts/PeriodBarList', () => ({
   __esModule: true,
   PeriodBarList: () => null,
 }));
-jest.mock('@libs/actions/Statistics', () => ({
-  __esModule: true,
-  default: {backfillSessionTimeParts: jest.fn()},
-}));
 
 function HomeCard() {
   const stats = useHomeStats(DECEMBER);
@@ -99,7 +95,6 @@ function ProfileCard() {
     visibleDate: DECEMBER,
     drinkingSessionData: sessionsByUser?.[ME],
     preferences: PREFERENCES,
-    timezone: undefined,
     isLoading: false,
   });
   return <MonthlyOverviewCard stats={stats} showWeeklyUnits={false} />;
@@ -190,13 +185,17 @@ describe.each([
 ])('the month card on $place', ({Month}) => {
   const onRender = jest.fn();
 
-  async function open() {
+  async function openCard() {
     render(
       <Profiler id="month" onRender={onRender}>
         <Month />
       </Profiler>,
     );
     await pass(1500);
+  }
+
+  async function open() {
+    await openCard();
     expectCard({units: '3', sessions: '1', dry: '23/24'});
   }
 
@@ -213,6 +212,40 @@ describe.each([
     const now = Date.now();
     await add('night', beers(4, new Date(now), {end_time: now}));
     expectCard({units: '7', sessions: '2', dry: '22/24'});
+  });
+
+  it("counts a session on tomorrow's date at once", async () => {
+    // 25 December on Kiritimati already, and the 24th from Los Angeles to
+    // Auckland.
+    jest.setSystemTime(new Date('2026-12-24T10:30:00Z'));
+    await openCard();
+    expectCard({units: '3', sessions: '1', dry: '23/24'});
+    await add(
+      'later',
+      beers(2, new Date('2026-12-24T10:15:00Z'), {
+        timezone: 'Pacific/Kiritimati' as DrinkingSession['timezone'],
+      }),
+    );
+    expectCard({units: '5', sessions: '2', dry: '23/25'});
+  });
+
+  it("puts a session in the month of its own day, not of this device's", async () => {
+    await open();
+    // Still 30 November in Pago Pago, on 1 December from Los Angeles to
+    // Auckland.
+    await add(
+      'before',
+      beers(50, new Date('2026-12-01T10:30:00Z'), {
+        timezone: 'Pacific/Pago_Pago' as DrinkingSession['timezone'],
+      }),
+    );
+    expectCard({units: '3', sessions: '1', dry: '23/24'});
+  });
+
+  it('passes over a session without a start', async () => {
+    await open();
+    await add('echo', {drinks: {1: {beer: 9}}, ongoing: false});
+    expectCard({units: '3', sessions: '1', dry: '23/24'});
   });
 
   it('moves on to the new day at midnight, every midnight', async () => {

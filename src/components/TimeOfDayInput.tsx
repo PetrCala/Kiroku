@@ -1,15 +1,15 @@
-import React, {useMemo} from 'react';
+import React, {useState} from 'react';
 import {View} from 'react-native';
 import Text from '@components/Text';
 import TextInput from '@components/TextInput';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
-import {
-  clampTimeField,
-  getTimeOfDay,
-  withTimeOfDay,
-} from '@libs/TimeOfDayUtils';
+import {clampTimeField} from '@libs/TimeOfDayUtils';
+import {getTimeOfDay} from '@libs/ZonedTime';
+import type {TimeOfDay} from '@libs/ZonedTime';
 import CONST from '@src/CONST';
+
+const MAX: TimeOfDay = {hours: 23, minutes: 59};
 
 type TimeOfDayInputProps = {
   /** The timestamp being edited (ms) */
@@ -17,6 +17,12 @@ type TimeOfDayInputProps = {
 
   /** The timezone the time is read and written in */
   timezone: string;
+
+  /**
+   * The timestamp a typed time stands for. It picks the day, and has to go by
+   * the value from before the edit (see `TimeOfDayUtils`).
+   */
+  placeTime: (time: TimeOfDay) => number;
 
   /** Called with the new timestamp whenever the hour or minute changes */
   onChange: (value: number) => void;
@@ -30,12 +36,12 @@ type TimeOfDayInputProps = {
 };
 
 /**
- * Edit the time of day of a timestamp, keeping its calendar day.
+ * Edit the time of day of a timestamp.
  *
- * Two small numeric fields rather than a platform picker: the day is chosen
- * elsewhere (`SessionDateScreen`), the value being changed here is only ever
- * an hour and a minute, and a wheel picker on one platform and a dialog on
- * another would need two implementations to say the same thing.
+ * Two small numeric fields rather than a platform picker: the value being
+ * changed here is only ever an hour and a minute, and a wheel picker on one
+ * platform and a dialog on another would need two implementations to say the
+ * same thing.
  *
  * The hour and minute are read and written **in `timezone`**, not the
  * device's, so editing a session logged in Tokyo from Prague moves the time
@@ -44,23 +50,50 @@ type TimeOfDayInputProps = {
 function TimeOfDayInput({
   value,
   timezone,
+  placeTime,
   onChange,
   label,
   testIDPrefix,
 }: TimeOfDayInputProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
+  // What's in the field being typed in, until it's left. Two digits at once
+  // would fill the field after the first key and leave no room for the second.
+  const [typed, setTyped] = useState<{
+    field: keyof TimeOfDay;
+    text: string;
+  } | null>(null);
+  const time = getTimeOfDay(value, timezone);
 
-  // `toZonedTime` is an Intl-backed (Hermes-slow) call, so the fields read the
-  // wall clock once per value change rather than on every render.
-  const {hours, minutes} = useMemo(
-    () => getTimeOfDay(value, timezone),
-    [value, timezone],
-  );
-
-  const commit = (nextHours: number, nextMinutes: number) => {
-    onChange(withTimeOfDay(value, timezone, nextHours, nextMinutes));
+  const changeField = (field: keyof TimeOfDay, text: string) => {
+    // An empty field isn't midnight. The value stays, and is back once it's left.
+    if (!/\d/.test(text)) {
+      setTyped({field, text: ''});
+      return;
+    }
+    const number = clampTimeField(text, MAX[field]);
+    setTyped({field, text: Number(text) === number ? text : String(number)});
+    onChange(placeTime({...time, [field]: number}));
   };
+
+  const renderField = (field: keyof TimeOfDay) => (
+    <View style={styles.flex1}>
+      <TextInput
+        value={
+          typed?.field === field
+            ? typed.text
+            : String(time[field]).padStart(2, '0')
+        }
+        onChangeText={text => changeField(field, text)}
+        onBlur={() => setTyped(null)}
+        keyboardType={CONST.KEYBOARD_TYPE.NUMBER_PAD}
+        maxLength={2}
+        selectTextOnFocus
+        accessibilityLabel={translate(`sessionTimesScreen.${field}`)}
+        testID={`${testIDPrefix}-${field}`}
+      />
+    </View>
+  );
 
   return (
     <View style={styles.mt2}>
@@ -68,29 +101,9 @@ function TimeOfDayInput({
         <Text style={[styles.textLabelSupporting, styles.mb1]}>{label}</Text>
       )}
       <View style={[styles.flexRow, styles.alignItemsCenter, styles.gap1]}>
-        <View style={styles.flex1}>
-          <TextInput
-            value={String(hours).padStart(2, '0')}
-            onChangeText={text => commit(clampTimeField(text, 23), minutes)}
-            keyboardType={CONST.KEYBOARD_TYPE.NUMBER_PAD}
-            maxLength={2}
-            selectTextOnFocus
-            accessibilityLabel={translate('sessionTimesScreen.hours')}
-            testID={`${testIDPrefix}-hours`}
-          />
-        </View>
+        {renderField('hours')}
         <Text style={styles.textHeadlineH2}>:</Text>
-        <View style={styles.flex1}>
-          <TextInput
-            value={String(minutes).padStart(2, '0')}
-            onChangeText={text => commit(hours, clampTimeField(text, 59))}
-            keyboardType={CONST.KEYBOARD_TYPE.NUMBER_PAD}
-            maxLength={2}
-            selectTextOnFocus
-            accessibilityLabel={translate('sessionTimesScreen.minutes')}
-            testID={`${testIDPrefix}-minutes`}
-          />
-        </View>
+        {renderField('minutes')}
       </View>
     </View>
   );

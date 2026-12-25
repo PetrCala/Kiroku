@@ -1,5 +1,7 @@
-import {addDays, format, startOfDay, subDays} from 'date-fns';
+import {format, subDays} from 'date-fns';
+import {dayKeysInRange} from '@libs/Statistics/overview/keys';
 import type {DrinkEvent} from '@libs/Statistics/types';
+import CONST from '@src/CONST';
 
 type AfRatePoint = {
   date: string;
@@ -36,12 +38,6 @@ function buildAfRateSeries(
   end: Date,
   windowDays: number = AF_RATE_WINDOW_DAYS,
 ): AfRatePoint[] {
-  const startDay = startOfDay(start);
-  const endDay = startOfDay(end);
-  if (endDay.getTime() < startDay.getTime()) {
-    return [];
-  }
-
   const eventDays = new Set<string>();
   for (const event of events) {
     eventDays.add(event.localDay);
@@ -49,32 +45,25 @@ function buildAfRateSeries(
 
   // Begin the scan before the visible range so the first emitted point already
   // has a full trailing window (the rate carried into the period).
-  const scanStart = subDays(startDay, windowDays - 1);
+  const scannedDays = dayKeysInRange(subDays(start, windowDays - 1), end);
+  const firstDay = format(start, CONST.DATE.FNS_FORMAT_STRING);
 
   const out: AfRatePoint[] = [];
-  const flags: number[] = [];
   let windowSum = 0;
-  let cursor = scanStart;
-  let i = 0;
-  while (cursor.getTime() <= endDay.getTime()) {
-    const key = format(cursor, 'yyyy-MM-dd');
-    const af = eventDays.has(key) ? 0 : 1;
-    flags.push(af);
-    windowSum += af;
-    if (i >= windowDays) {
-      windowSum -= flags[i - windowDays];
+  scannedDays.forEach((day, i) => {
+    windowSum += eventDays.has(day) ? 0 : 1;
+    if (i >= windowDays && !eventDays.has(scannedDays[i - windowDays])) {
+      windowSum -= 1;
     }
-    const windowCount = Math.min(i + 1, windowDays);
     // Only emit once inside the visible range; earlier days are pre-roll.
-    if (cursor.getTime() >= startDay.getTime()) {
+    if (day >= firstDay) {
+      const windowCount = Math.min(i + 1, windowDays);
       out.push({
-        date: key,
+        date: day,
         rate: Math.round((windowSum / windowCount) * 100),
       });
     }
-    cursor = addDays(cursor, 1);
-    i += 1;
-  }
+  });
   return out;
 }
 

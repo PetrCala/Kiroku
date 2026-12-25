@@ -15,6 +15,7 @@ import * as FeatureFlags from '@libs/FeatureFlags';
 import ONYXKEYS from '@src/ONYXKEYS';
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
 import * as DS from '@userActions/DrinkingSession';
 import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as QueuedOnyxUpdates from '@userActions/QueuedOnyxUpdates';
@@ -931,22 +932,14 @@ describe('session writes carry rebase data for reads that land meanwhile', () =>
 
 describe('updateSessionDate shifts in the session timezone', () => {
   const DAY_MS = 24 * 60 * 60 * 1000;
-  // Pin the "device" timezone to one that differs from every session timezone
-  // used below, so these assertions exercise the device-tz ≠ session-tz path
-  // (the bug). The computed delta must depend only on the session timezone, so
-  // it stays correct regardless of this value.
-  const originalTZ = process.env.TZ;
-  beforeAll(() => {
-    process.env.TZ = 'Pacific/Honolulu';
-  });
-  afterAll(() => {
-    process.env.TZ = originalTZ;
-  });
   beforeEach(() => {
     // Pass the session through unchanged so the (real) updateLocalData runs and
     // we can assert on the millisecond shift this helper receives.
     mockedDSUtils.shiftSessionTimestamps.mockImplementation(
       (s: DrinkingSession) => s,
+    );
+    mockedDSUtils.getSessionTimezone.mockImplementation(
+      s => s?.timezone ?? 'Europe/Prague',
     );
   });
 
@@ -968,14 +961,13 @@ describe('updateSessionDate shifts in the session timezone', () => {
 
   it('does not shift when the picked day already matches the session-tz day', async () => {
     // 2026-06-05 06:30 UTC is still 2026-06-04 23:30 in Los Angeles, so picking
-    // June 4 is a no-op. Device-local (UTC/Honolulu) math would see June 5 and
-    // wrongly shift by a day.
+    // June 4 is a no-op.
     const session = makeEditSession(
       Date.UTC(2026, 5, 5, 6, 30),
       'America/Los_Angeles',
     );
 
-    await DS.updateSessionDate('s1', session, new Date(2026, 5, 4));
+    await DS.updateSessionDate('s1', session, '2026-06-04' as DateString);
 
     expect(mockedDSUtils.shiftSessionTimestamps).toHaveBeenCalledWith(
       session,
@@ -985,13 +977,13 @@ describe('updateSessionDate shifts in the session timezone', () => {
 
   it('shifts by the calendar-day delta measured in the session tz', async () => {
     // Same instant (June 4 in LA); moving it to June 6 is a +2 calendar-day
-    // move. The buggy device-local path would compute only +1.
+    // move.
     const session = makeEditSession(
       Date.UTC(2026, 5, 5, 6, 30),
       'America/Los_Angeles',
     );
 
-    await DS.updateSessionDate('s1', session, new Date(2026, 5, 6));
+    await DS.updateSessionDate('s1', session, '2026-06-06' as DateString);
 
     expect(mockedDSUtils.shiftSessionTimestamps).toHaveBeenCalledWith(
       session,
@@ -1006,11 +998,39 @@ describe('updateSessionDate shifts in the session timezone', () => {
       'Europe/Prague',
     );
 
-    await DS.updateSessionDate('s1', session, new Date(2026, 5, 8));
+    await DS.updateSessionDate('s1', session, '2026-06-08' as DateString);
 
     expect(mockedDSUtils.shiftSessionTimestamps).toHaveBeenCalledWith(
       session,
       -3 * DAY_MS,
+    );
+  });
+
+  it('keeps the clock time of the start across a clock change', async () => {
+    // 20:00 in Prague on the Saturday before the clocks go back. The Sunday has
+    // 25 hours, so 20:00 is that much later on it.
+    const saturday = Date.parse('2026-10-24T20:00:00+02:00');
+    const sunday = Date.parse('2026-10-25T20:00:00+01:00');
+    const session = makeEditSession(saturday, 'Europe/Prague');
+
+    await DS.updateSessionDate('s1', session, '2026-10-25' as DateString);
+
+    expect(mockedDSUtils.shiftSessionTimestamps).toHaveBeenCalledWith(
+      session,
+      saturday - sunday,
+    );
+    expect(sunday - saturday).toBe(25 * 60 * 60 * 1000);
+  });
+
+  it('reads a session without a timezone like the rest of the app does', async () => {
+    // 00:30 on June 5 in Prague
+    const session = makeEditSession(Date.UTC(2026, 5, 4, 22, 30), undefined);
+
+    await DS.updateSessionDate('s1', session, '2026-06-05' as DateString);
+
+    expect(mockedDSUtils.shiftSessionTimestamps).toHaveBeenCalledWith(
+      session,
+      0,
     );
   });
 });

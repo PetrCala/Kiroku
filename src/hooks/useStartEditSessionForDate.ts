@@ -3,24 +3,28 @@ import type {User} from 'firebase/auth';
 import {useFirebase} from '@context/global/FirebaseContext';
 import * as App from '@userActions/App';
 import * as DS from '@userActions/DrinkingSession';
+import {getDayEntryStart} from '@libs/DrinkingSessionUtils';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import ERRORS from '@src/ERRORS';
-import type {SelectedTimezone} from '@src/types/onyx/UserData';
-import useCurrentUserData from './useCurrentUserData';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
 import useLocalize from './useLocalize';
 
-// Module-level so React Compiler skips it — the `try/finally` it needs bails
-// the compiler, and that would regress the compilation of any component that
-// inlines it.
+// Module-level so React Compiler skips it: the `try/finally` it needs bails the
+// compiler, and that would regress the compilation of any component that inlines
+// it.
 async function startEditSessionForDate(
   user: User | null,
-  date: Date,
-  timezone: SelectedTimezone | undefined,
+  day: DateString,
   loadingText: string,
 ) {
   try {
     await App.setLoadingText(loadingText);
-    const newSession = await DS.getNewSessionToEdit(user, date, timezone);
+    const {startTime, timezone} = getDayEntryStart(day);
+    const newSession = await DS.getNewSessionToEdit(
+      user,
+      new Date(startTime),
+      timezone,
+    );
     await DS.navigateToEditSessionScreen(newSession?.id);
   } catch (error) {
     ErrorUtils.raiseAppError(ERRORS.SESSION.START_FAILED, error);
@@ -31,28 +35,25 @@ async function startEditSessionForDate(
 
 /**
  * Returns a callback that creates a new editable (draft) drinking session for
- * the given date and navigates to the edit-session screen. Always operates on
+ * the given day and navigates to the edit-session screen. Always operates on
  * the current user. Used by the day-overview add-session picker and the
  * calendar day long-press shortcut.
  */
-function useStartEditSessionForDate(): (date: Date) => void {
+function useStartEditSessionForDate(): (day: DateString) => void {
   const {auth} = useFirebase();
-  const userData = useCurrentUserData();
   const {translate} = useLocalize();
-  const selectedTimezone = userData?.timezone?.selected;
 
   return useCallback(
-    (date: Date) => {
+    (day: DateString) => {
       // startEditSessionForDate handles its own errors; the .catch is a no-op
       // to satisfy no-floating-promises.
       startEditSessionForDate(
         auth.currentUser,
-        date,
-        selectedTimezone,
+        day,
         translate('liveSessionScreen.loading'),
       ).catch(() => {});
     },
-    [auth, selectedTimezone, translate],
+    [auth, translate],
   );
 }
 

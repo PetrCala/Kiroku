@@ -13,7 +13,6 @@ import Text from '@components/Text';
 import TimezoneSelect from '@components/TimezoneSelect';
 import type {SelectedTimezone, Timezone} from '@src/types/onyx/UserData';
 import ConfirmModal from '@components/ConfirmModal';
-import CONST from '@src/CONST';
 
 type SessionTimezoneScreenProps = StackScreenProps<
   DrinkingSessionNavigatorParamList,
@@ -26,7 +25,7 @@ function SesssionTimezoneScreen({route}: SessionTimezoneScreenProps) {
   const styles = useThemeStyles();
   const session = DSUtils.getDrinkingSessionData(sessionId);
   const initialTimezone: Timezone = {
-    selected: session?.timezone ?? CONST.DEFAULT_TIME_ZONE.selected,
+    selected: DSUtils.getSessionTimezone(session),
     automatic: false,
   };
   const [selectedTimezone, setSelectedTimezone] =

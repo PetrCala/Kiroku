@@ -9,6 +9,7 @@ import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useToday from '@hooks/useToday';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import Navigation from '@libs/Navigation/Navigation';
 import type {SessionFeedItem} from '@libs/SessionFeed';
@@ -25,9 +26,6 @@ type SessionFeedMenuProps = {
 
   isVisible: boolean;
 
-  /** The feed's "now", so the day reads as it does on the card */
-  now: number;
-
   onClose: () => void;
 };
 
@@ -40,19 +38,19 @@ function SessionFeedMenu({
   item,
   profile,
   isVisible,
-  now,
   onClose,
 }: SessionFeedMenuProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
   const {translate} = useLocalize();
+  const today = useToday();
   const {windowHeight} = useWindowDimensions();
   const anchorRef = useRef<View>(null);
   const {ownerID, sessionId, session, isOwn} = item;
   const {ownerName, sessionName, day} = describeFeedItem(
     item,
     profile,
-    now,
+    today,
     translate,
   );
 
