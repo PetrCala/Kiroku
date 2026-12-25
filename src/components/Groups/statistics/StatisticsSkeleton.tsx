@@ -126,7 +126,7 @@ function PairSkeleton() {
       accessibilityLabel={translate('groups.statistics.loading')}
       testID="group-statistics-loading">
       <Shapes>
-        <View style={[styles.groupPairHeader, styles.justifyContentBetween]}>
+        <View style={styles.groupPairHeader}>
           <Skeleton height={variables.groupPairPhotoSize} circle />
           <Skeleton height={variables.groupPairPhotoSize} circle />
         </View>

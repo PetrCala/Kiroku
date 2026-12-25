@@ -4564,24 +4564,26 @@ const staticStyles = (theme: ThemeColors) =>
     groupPairHeader: {
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'space-between',
       gap: 10,
       marginHorizontal: 26,
       paddingBottom: 12,
     },
 
     groupPairPerson: {
-      flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
     },
 
+    // The user is always "You", so everything that leaves is for the other name.
     groupPairPersonEnd: {
-      justifyContent: 'flex-end',
+      flexShrink: 1,
+      minWidth: 0,
     },
 
-    // Next to a photo, in the half that belongs to one of them. A text is as wide
-    // as its longest word on the web unless it's told that it may be narrower.
+    // A text is as wide as its longest word on the web unless it's told that it
+    // may be narrower.
     groupPairName: {
       flexShrink: 1,
       minWidth: 0,
