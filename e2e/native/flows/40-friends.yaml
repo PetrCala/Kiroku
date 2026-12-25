@@ -1,7 +1,10 @@
 appId: ${MAESTRO_APP_ID}
 ---
 - runFlow: shared/start.yaml
-- tapOn: 'Friends.*'
+- runFlow:
+    file: shared/open-tab.yaml
+    env:
+      TAB: 'Friends'
 - extendedWaitUntil:
     visible:
       id: 'SocialScreen'

@@ -4,7 +4,10 @@ appId: ${MAESTRO_APP_ID}
 - runFlow: shared/start.yaml
 
 # From another tab it goes to Home.
-- tapOn: 'Statistics'
+- runFlow:
+    file: shared/open-tab.yaml
+    env:
+      TAB: 'Statistics'
 - extendedWaitUntil:
     visible:
       id: 'Statistics Screen'

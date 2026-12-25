@@ -9,11 +9,17 @@ appId: ${MAESTRO_APP_ID}
 - takeScreenshot: 01-home-turned
 - assertVisible:
     id: 'Home Screen'
-- tapOn: 'Statistics'
+- runFlow:
+    file: shared/open-tab.yaml
+    env:
+      TAB: 'Statistics'
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 02-statistics-turned
-- tapOn: 'Home'
+- runFlow:
+    file: shared/open-tab.yaml
+    env:
+      TAB: 'Home'
 - runFlow: shared/start-live-session.yaml
 - tapOn:
     id: 'session-add-drink'

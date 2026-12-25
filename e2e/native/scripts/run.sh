@@ -191,23 +191,30 @@ done
 
 echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r') (API $API_LEVEL), $(adb shell wm size | tr -d '\r'), $(adb shell wm density | tr -d '\r')"
 
+# These have to answer quickly. On the oldest emulator one of them can hang for good.
+function setup {
+    timeout 40 adb "$@" > /dev/null 2>&1 || echo "Didn't work: adb $*"
+}
 # Don't show the last typed character of a password.
-adb shell settings put system show_password 0
+setup shell settings put system show_password 0
 # Show the on-screen keyboard even if the emulator counts as having a real one.
-adb shell settings put secure show_ime_with_hard_keyboard 1
+setup shell settings put secure show_ime_with_hard_keyboard 1
 # No lock screen, and no going to sleep: a test that wakes the device then lands in the app again.
-adb shell locksettings set-disabled true > /dev/null 2>&1
-adb shell svc power stayon true
+if ((API_LEVEL >= 26)); then
+    setup shell locksettings set-disabled true
+fi
+setup shell svc power stayon true
 # The emulator is slow enough for the launcher to stop responding, and its dialog covers the app.
 # The app's own crashes and ANRs are read from the log.
-adb shell settings put global hide_error_dialogs 1
+setup shell settings put global hide_error_dialogs 1
 : > "$LOGCAT"
-adb logcat -G 16M
-adb logcat -c
+setup logcat -G 16M
+setup logcat -c
 start_logcat
 trap 'kill "$LOGCAT_PID" 2> /dev/null' EXIT
 
 : > "$RESULTS"
+echo "Installing the app at $(date +%T)."
 # An install fails with a broken pipe if the system restarts in the middle.
 for attempt in 1 2 3 4; do
     if ((attempt % 2)); then
