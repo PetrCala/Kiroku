@@ -59,7 +59,7 @@ function ForegroundBanner({
       exiting={FadeOutUp}
       pointerEvents="box-none"
       style={[
-        styles.pushNotificationBannerContainer,
+        styles.foregroundBannerContainer,
         StyleUtils.getTop(insets.top + BANNER_TOP_OFFSET),
       ]}>
       <PressableWithFeedback
@@ -67,7 +67,7 @@ function ForegroundBanner({
         role={CONST.ROLE.BUTTON}
         accessibilityLabel={[title, body].filter(Boolean).join('. ')}
         testID={testID}
-        style={styles.pushNotificationBanner}>
+        style={styles.foregroundBanner}>
         <View>
           {!!title && (
             <Text style={[styles.textNormal, styles.textStrong]}>{title}</Text>

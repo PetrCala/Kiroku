@@ -3556,7 +3556,7 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.appColor,
     },
 
-    pushNotificationBannerContainer: {
+    foregroundBannerContainer: {
       position: 'absolute',
       left: 12,
       right: 12,
@@ -4757,7 +4757,8 @@ const plainStyles = (theme: ThemeColors) =>
       outlineWidth: 0,
     },
 
-    pushNotificationBanner: {
+    // The whole banner is a button, so its shadow has to beat the focus ring.
+    foregroundBanner: {
       borderRadius: 12,
       borderWidth: StyleSheet.hairlineWidth,
       paddingHorizontal: 16,
