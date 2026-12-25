@@ -14,7 +14,6 @@ import {
 } from '@libs/SessionEntries';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {
-  calculateThisMonthDrinks,
   calculateThisMonthUnits,
   dateToDateData,
   getLastDrinkAddedTime,
@@ -25,7 +24,6 @@ import {
 } from '@libs/DataHandling';
 import {buildDrinkEvents} from '@libs/Statistics';
 import {sduFrom} from '@libs/Statistics/sdu';
-import {buildSessionTimeParts} from '@libs/Statistics/sessionTimeParts';
 import CONST from '@src/CONST';
 import type {
   DrinkingSession,
@@ -171,15 +169,6 @@ describe('a legacy session and its v2 twin agree', () => {
     const day = dateToDateData(new Date(legacy.start_time));
     expect(calculateThisMonthUnits(day, [twin], UNITS)).toBe(
       calculateThisMonthUnits(day, [legacy], UNITS),
-    );
-    expect(calculateThisMonthDrinks(day, [twin])).toBe(
-      calculateThisMonthDrinks(day, [legacy]),
-    );
-  });
-
-  it('on the precomputed time parts', () => {
-    expect(buildSessionTimeParts(twin, 'Europe/Prague')).toEqual(
-      buildSessionTimeParts(legacy, 'Europe/Prague'),
     );
   });
 

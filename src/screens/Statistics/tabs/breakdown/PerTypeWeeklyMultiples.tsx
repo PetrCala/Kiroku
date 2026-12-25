@@ -1,6 +1,5 @@
 import {useMemo} from 'react';
 import {View} from 'react-native';
-import {addWeeks, format, startOfISOWeek} from 'date-fns';
 import {ChartSkeleton} from '@components/Charts/ChartSkeleton';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
@@ -14,6 +13,7 @@ import {
   DRINK_KEY_LABEL,
   DRINK_KEY_ORDER,
 } from '@libs/Statistics/drinkKeyMeta';
+import {weekKeysInRange} from '@libs/Statistics/overview';
 import type {DrinkKey} from '@src/types/onyx/Drinks';
 import MiniLineChart from './MiniLineChart';
 
@@ -47,24 +47,6 @@ function alignToLength(values: number[], targetLen: number): number[] {
     return values.slice(values.length - targetLen);
   }
   return [...new Array<number>(targetLen - values.length).fill(0), ...values];
-}
-
-function isoWeekKey(d: Date): string {
-  // Matches the `localIsoWeek` format produced by buildDrinkEvents (`yyyy-Www`).
-  return format(d, "RRRR-'W'II");
-}
-
-function listWeekKeys(start: Date, end: Date): string[] {
-  if (end < start) {
-    return [];
-  }
-  const keys: string[] = [];
-  let cursor = startOfISOWeek(start);
-  while (cursor <= end) {
-    keys.push(isoWeekKey(cursor));
-    cursor = addWeeks(cursor, 1);
-  }
-  return keys;
 }
 
 function buildSeriesByDrinkKey(
@@ -110,7 +92,7 @@ function PerTypeWeeklyMultiples({
   const widthPercent = `${100 / columns}%` as const;
 
   const weekKeys = useMemo(
-    () => listWeekKeys(rangeStart, rangeEnd),
+    () => weekKeysInRange(rangeStart, rangeEnd),
     [rangeStart, rangeEnd],
   );
 
@@ -125,7 +107,7 @@ function PerTypeWeeklyMultiples({
     if (!showComparison) {
       return null;
     }
-    const cmpWeekKeys = listWeekKeys(comparisonStart, comparisonEnd);
+    const cmpWeekKeys = weekKeysInRange(comparisonStart, comparisonEnd);
     return buildSeriesByDrinkKey(comparisonByDrinkKeyAndWeek, cmpWeekKeys);
   }, [
     showComparison,

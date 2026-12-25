@@ -50,14 +50,6 @@ const countSessions: Reducer<number> = events => {
   return ids.size;
 };
 
-const countDays: Reducer<number> = events => {
-  const days = new Set<string>();
-  for (const event of events) {
-    days.add(event.localDay);
-  }
-  return days.size;
-};
-
 const meanUnits: Reducer<number> = events => {
   if (events.length === 0) {
     return 0;
@@ -143,7 +135,6 @@ const lastEvent: Reducer<DrinkEvent | undefined> = events => {
 };
 
 export {
-  countDays,
   countEvents,
   countSessions,
   firstEvent,

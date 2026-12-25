@@ -10,7 +10,6 @@ function event(overrides: Partial<DrinkEvent>): DrinkEvent {
     userId: 'u1',
     sessionId: 's-default',
     ts,
-    anchorTs: ts,
     localDay: '2026-05-25',
     localIsoWeek: '2026-W22',
     localMonth: '2026-05',

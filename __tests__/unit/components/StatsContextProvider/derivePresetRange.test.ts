@@ -2,9 +2,9 @@ import {endOfDay, startOfMonth, startOfWeek, startOfYear} from 'date-fns';
 import derivePresetRange from '@components/StatsContextProvider/derivePresetRange';
 import DateUtils from '@libs/DateUtils';
 
-// 2026-05-15 (Friday) 12:00:00Z. Picked so the W preset is non-trivial and
+// Noon on Friday, 2026-05-15, on this device. Picked so the W preset is non-trivial and
 // 6M lands exactly on 2025-11-15.
-const NOW = new Date('2026-05-15T12:00:00Z');
+const NOW = new Date(2026, 4, 15, 12);
 
 describe('derivePresetRange', () => {
   it('W → startOfWeek(now, {weekStartsOn}) … endOfDay(now)', () => {
@@ -43,7 +43,7 @@ describe('derivePresetRange', () => {
   });
 
   it('All with earliestSessionAt uses it as the floor', () => {
-    const earliest = new Date('2024-03-01T00:00:00Z');
+    const earliest = new Date(2024, 2, 1);
     const {start, end} = derivePresetRange({
       preset: 'All',
       now: NOW,
@@ -64,8 +64,8 @@ describe('derivePresetRange', () => {
   });
 
   it('Custom returns the stored range verbatim', () => {
-    const customStart = new Date('2026-01-10T00:00:00Z');
-    const customEnd = new Date('2026-02-20T23:59:59Z');
+    const customStart = new Date(2026, 0, 10);
+    const customEnd = new Date(2026, 1, 20, 23, 59, 59, 999);
     const {start, end} = derivePresetRange({
       preset: 'Custom',
       now: NOW,

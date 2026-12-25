@@ -9,7 +9,7 @@
  * every screen that needs more must actually get it and keep it.
  */
 import {act, render, renderHook} from '@testing-library/react-native';
-import {subMonths} from 'date-fns';
+import {startOfMonth, subDays, subMonths} from 'date-fns';
 import React from 'react';
 import {View} from 'react-native';
 import Onyx from 'react-native-onyx';
@@ -22,6 +22,7 @@ import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import * as SessionWindow from '@libs/SessionWindow';
 import * as App from '@userActions/App';
 import * as Calendar from '@userActions/Calendar';
+import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 
 // Onyx batches updates through react-dom's unstable_batchedUpdates, which is
@@ -260,6 +261,43 @@ describe('the own-session window', () => {
 
     expect(windowReads()).toHaveLength(1);
     expect(windowReads()[0]).not.toHaveProperty('before');
+    hook.unmount();
+  });
+
+  // The first of a month begins earlier further east than on this device.
+  it('reads a friend from two days before the month', async () => {
+    const hook = renderHook(() => useDrinkingSessionsFetch('friend-1'));
+    await settle();
+
+    const from = new Date(Number(windowReads()[0].from));
+    const monthStart = startOfMonth(
+      subMonths(new Date(), CONST.SESSIONS_INITIAL_FETCH_MONTHS),
+    );
+    expect(from).toEqual(subDays(monthStart, 2));
+    hook.unmount();
+  });
+
+  it('reads a friend from there again when the connection is back', async () => {
+    const setOffline = async (isOffline: boolean) => {
+      const {ONLINE, OFFLINE} = CONST.NETWORK.NETWORK_STATUS;
+      const networkStatus = isOffline ? OFFLINE : ONLINE;
+      await act(async () => {
+        await Onyx.merge(ONYXKEYS.NETWORK, {isOffline, networkStatus});
+      });
+      await settle();
+    };
+    const hook = renderHook(() => useDrinkingSessionsFetch('friend-1'), {
+      wrapper: OnyxProvider,
+    });
+    await settle();
+    await setOffline(true);
+    await setOffline(false);
+
+    const monthStart = startOfMonth(
+      subMonths(new Date(), CONST.SESSIONS_INITIAL_FETCH_MONTHS),
+    );
+    const from = subDays(monthStart, 2).getTime();
+    expect(windowReads().map(read => read.from)).toEqual([from, from]);
     hook.unmount();
   });
 

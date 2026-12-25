@@ -4,6 +4,7 @@
 import {act, renderHook} from '@testing-library/react-native';
 import useGroupSessionStart from '@hooks/useGroupSessionStart';
 import type {SessionToLeave} from '@hooks/useSharedSessionToLeave';
+import DateUtils from '@libs/DateUtils';
 import * as DrinkingSession from '@userActions/DrinkingSession';
 import * as GroupSession from '@userActions/GroupSession';
 import {getCurrentSharedSessionId} from '@userActions/SharedSession';
@@ -126,6 +127,8 @@ beforeEach(() => {
   mockedStart.mockResolvedValue(undefined);
   mockedBring.mockResolvedValue({outcomes: {}});
   jest.mocked(getCurrentSharedSessionId).mockReturnValue(undefined);
+  // Not the account's: an automatic one can be behind the device.
+  jest.spyOn(DateUtils, 'getCurrentTimezone').mockReturnValue('Asia/Tokyo');
   hold();
 });
 
@@ -144,7 +147,7 @@ describe('with no session on', () => {
     expect(mockedStart).toHaveBeenCalledWith(
       {groupID: GROUP_ID, friendIDs: [TERKA], leaveSessionId: undefined},
       {uid: ME},
-      'Europe/Prague',
+      'Asia/Tokyo',
       expect.any(Function),
     );
     expect(result.current.isSending).toBe(false);

@@ -12,6 +12,7 @@ import useSingleExecution from '@hooks/useSingleExecution';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWaitForNavigation from '@hooks/useWaitForNavigation';
 import DateUtils from '@libs/DateUtils';
+import {getSessionTimezone} from '@libs/DrinkingSessionUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import {
   isSessionPrivate,
@@ -156,7 +157,7 @@ function SessionDetailsTab({
   if (shouldAllowTimezoneChange) {
     linkRows.push({
       translationKey: 'common.timezone',
-      value: session.timezone ?? '',
+      value: getSessionTimezone(session),
       route:
         ROUTES.DRINKING_SESSION_SESSION_TIMEZONE_SCREEN.getRoute(sessionId),
     });

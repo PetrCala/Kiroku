@@ -11,13 +11,12 @@ import Navigation from '@libs/Navigation/Navigation';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 import type {Timezone} from '@src/types/onyx/UserData';
-import {getDeviceTimezone} from '@libs/TimezoneUtils';
+import {getCanonicalTimezone, getDeviceTimezone} from '@libs/TimezoneUtils';
 import type {StackScreenProps} from '@react-navigation/stack';
 import type {SettingsNavigatorParamList} from '@libs/Navigation/types';
 import type SCREENS from '@src/SCREENS';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import * as UserData from '@userActions/UserData';
-import {isEmptyObject} from '@src/types/utils/EmptyObject';
 
 type TimezoneInitialScreenProps = StackScreenProps<
   SettingsNavigatorParamList,
@@ -29,27 +28,21 @@ function TimezoneInitialScreen({route}: TimezoneInitialScreenProps) {
   const styles = useThemeStyles();
   const userData = useCurrentUserData();
   const timezone: Timezone = userData?.timezone ?? CONST.DEFAULT_TIME_ZONE;
+  const selectedTimezone = getCanonicalTimezone(
+    timezone.selected ?? CONST.DEFAULT_TIME_ZONE.selected,
+  );
 
   const {translate} = useLocalize();
 
-  // Validated device zone: switching back to automatic must not store a name
-  // this engine refuses as a `timeZone` option. See `@libs/TimezoneUtils`.
-  const currentTimezone = getDeviceTimezone();
-
   /**
-   * Updates setting for automatic timezone selection.
-   * Note: If we are updating automatically, we'll immediately calculate the user's timezone.
+   * Switching to automatic moves the account to the device's timezone at once.
+   * Switching it off keeps the timezone there was.
    */
   const updateAutomaticTimezone = (isAutomatic: boolean) => {
-    const defaultTimezone =
-      timezone.selected ?? CONST.DEFAULT_TIME_ZONE.selected;
     UserData.updateAutomaticTimezone(
       {
         automatic: isAutomatic,
-        selected:
-          isAutomatic && !isEmptyObject(currentTimezone)
-            ? currentTimezone
-            : defaultTimezone,
+        selected: isAutomatic ? getDeviceTimezone() : selectedTimezone,
       },
       {isUserChange: true},
     );
@@ -87,7 +80,7 @@ function TimezoneInitialScreen({route}: TimezoneInitialScreenProps) {
           </View>
         </View>
         <MenuItemWithTopDescription
-          title={timezone.selected}
+          title={selectedTimezone}
           description={translate('timezoneScreen.timezone')}
           shouldShowRightIcon
           disabled={timezone.automatic}

@@ -313,11 +313,8 @@ const CONST = {
   },
   DATE: {
     FNS_FORMAT_STRING: 'yyyy-MM-dd',
-    LOCAL_TIME_FORMAT: 'h:mm a',
-    SHORT_TIME_FORMAT: 'HH:mm',
     MONTH_FORMAT: 'MMMM',
     SHORT_MONTH_FORMAT: 'LLL',
-    MONTH_DAY_ABBR_FORMAT: 'MMM d',
     SHORT_DATE_FORMAT: 'MM-dd',
     MONTH_DAY_YEAR_ABBR_FORMAT: 'MMM d, yyyy',
     MONTH_YEAR_ABBR_FORMAT: 'MMM yyyy',
@@ -993,10 +990,9 @@ const CONST = {
     },
   },
   DEFAULT_TIME_ZONE: {
-    // Resolved through `TimezoneUtils` rather than straight off `Intl`: this
-    // runs at import time, and a device zone the engine will not accept back
-    // (e.g. "GMT" on Hermes/Apple) used to kill the runtime before the first
-    // render. See the module header in `src/libs/TimezoneUtils.ts`.
+    // The device's timezone at launch. It's stale after a trip with the app
+    // open: for the current one call `getDeviceTimezone()`, for the account's
+    // `DateUtils.getAccountTimezone()`.
     automatic: true,
     selected: getDeviceTimezone(),
   },

@@ -2,7 +2,6 @@ import {useEffect, useMemo} from 'react';
 import {useIsFocused} from '@react-navigation/native';
 import {FlatList, View} from 'react-native';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
-import {format} from 'date-fns';
 import Button from '@components/Button';
 import DeletedSessionBar from '@components/DeletedSessionBar';
 import DrinkingSessionOverview from '@components/DrinkingSessionOverview';
@@ -17,9 +16,9 @@ import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useDrinkProfile from '@hooks/useDrinkProfile';
 import useThemeStyles from '@hooks/useThemeStyles';
-import {dateStringToDate} from '@libs/DataHandling';
 import DateUtils from '@libs/DateUtils';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
+import {formatDay} from '@libs/ZonedTime';
 import CONST from '@src/CONST';
 import type {DrinkingSessionList, Preferences} from '@src/types/onyx';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
@@ -64,15 +63,12 @@ function DayDrillDownSheet({
     if (!date) {
       return [];
     }
-    const relevantData = DSUtils.getSingleDayDrinkingSessions(
-      dateStringToDate(date),
-      drinkingSessionData ?? undefined,
-      false,
-    ) as DrinkingSessionList;
-    return Object.entries(relevantData).map(([sessionId, session]) => ({
-      sessionId,
-      session,
-    }));
+    return Object.entries(
+      DSUtils.getSingleDayDrinkingSessions(
+        date,
+        drinkingSessionData ?? undefined,
+      ),
+    ).map(([sessionId, session]) => ({sessionId, session}));
   }, [date, drinkingSessionData]);
 
   const isFocused = useIsFocused();
@@ -116,9 +112,11 @@ function DayDrillDownSheet({
           ]}>
           <Text style={[styles.textHeadline, styles.flex1, styles.mr2]}>
             {date
-              ? format(dateStringToDate(date), CONST.DATE.SHORT_DATE_FORMAT, {
-                  locale: DateUtils.getDateFnsLocale(preferredLocale),
-                })
+              ? formatDay(
+                  date,
+                  CONST.DATE.SHORT_DATE_FORMAT,
+                  DateUtils.getDateFnsLocale(preferredLocale),
+                )
               : ''}
           </Text>
           <PressableWithFeedback

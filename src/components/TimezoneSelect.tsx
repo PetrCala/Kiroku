@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import useInitialValue from '@hooks/useInitialValue';
 import useLocalize from '@hooks/useLocalize';
+import {getCanonicalTimezone} from '@libs/TimezoneUtils';
 import TIMEZONES from '@src/TIMEZONES';
 import type {SelectedTimezone, Timezone} from '@src/types/onyx/UserData';
 import RadioListItem from './SelectionList/RadioListItem';
@@ -24,15 +25,18 @@ function TimezoneSelect({
   onSelectedTimezone,
 }: TimezoneSelectProps) {
   const {translate} = useLocalize();
-  const allTimezones = useInitialValue(() =>
-    TIMEZONES.filter((tz: string) => !tz.startsWith('Etc/GMT')).map(
-      (text: string) => ({
-        text,
-        keyForList: getKey(text),
-        isSelected: text === initialTimezone.selected,
-      }),
-    ),
-  );
+  const allTimezones = useInitialValue(() => {
+    const current =
+      initialTimezone.selected &&
+      getCanonicalTimezone(initialTimezone.selected);
+    // A device can be in a timezone the list doesn't have, `Etc/GMT+5` say.
+    const isUnlisted = !!current && !TIMEZONES.includes(current);
+    return [...(isUnlisted ? [current] : []), ...TIMEZONES].map(text => ({
+      text,
+      keyForList: getKey(text),
+      isSelected: text === current,
+    }));
+  });
 
   const [timezoneInputText, setTimezoneInputText] = useState('');
   const [timezoneOptions, setTimezoneOptions] = useState(allTimezones);
@@ -78,8 +82,7 @@ function TimezoneSelect({
         {data: timezoneOptions, isDisabled: initialTimezone.automatic},
       ]}
       initiallyFocusedOptionKey={
-        timezoneOptions.find(tz => tz.text === initialTimezone.selected)
-          ?.keyForList
+        timezoneOptions.find(tz => tz.isSelected)?.keyForList
       }
       shouldShowTooltips={false}
       ListItem={RadioListItem}

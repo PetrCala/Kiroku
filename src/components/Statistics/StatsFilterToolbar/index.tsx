@@ -3,6 +3,7 @@ import {View} from 'react-native';
 import useLocalize from '@hooks/useLocalize';
 import useStatsContext from '@hooks/useStatsContext';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useToday from '@hooks/useToday';
 import DateSelectorModal from '@components/DateSelectorModal';
 import type {RangePreset} from '@components/StatsContextProvider/types';
 import ComparisonToggle from './ComparisonToggle';
@@ -47,6 +48,7 @@ function StatsFilterToolbar({
   } = useStatsContext();
 
   const [pickerOpen, setPickerOpen] = useState(false);
+  const today = useToday();
 
   const handleRangeChange = useCallback(
     (next: RangePreset) => {
@@ -93,7 +95,7 @@ function StatsFilterToolbar({
         title={translate('statistics.filters.customRange.title')}
         applyText={translate('statistics.filters.customRange.apply')}
         cancelText={translate('statistics.filters.customRange.cancel')}
-        maxDate={new Date()}
+        maxDate={new Date(today)}
         initialStart={range.start}
         initialEnd={range.end}
         onCancel={() => setPickerOpen(false)}

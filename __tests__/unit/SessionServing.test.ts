@@ -1,6 +1,6 @@
 /**
  * The serving helpers behind the capture UI's preset picker
- * (`@libs/SessionEntries/serving`) and the time-of-day field's input clamp.
+ * (`@libs/SessionEntries/serving`).
  *
  * The rule these encode: an entry stores a serving only when the user chose
  * one, and a reader falls back to `CONST.DRINK_DEFAULTS` otherwise (RFC §4.3).
@@ -14,11 +14,6 @@ import {
   hasCustomServing,
   isSameServing,
 } from '@libs/SessionEntries';
-import {
-  clampTimeField,
-  getTimeOfDay,
-  withTimeOfDay,
-} from '@libs/TimeOfDayUtils';
 import CONST from '@src/CONST';
 
 describe('getDrinkServings', () => {
@@ -118,78 +113,6 @@ describe('isSameServing', () => {
     );
     expect(isSameServing({ml: 500, abv: 0.05}, {ml: 400, abv: 0.05})).toBe(
       false,
-    );
-  });
-});
-
-describe('clampTimeField', () => {
-  it('keeps a value inside the field range', () => {
-    expect(clampTimeField('9', 23)).toBe(9);
-    expect(clampTimeField('23', 23)).toBe(23);
-    expect(clampTimeField('99', 23)).toBe(23);
-    expect(clampTimeField('59', 59)).toBe(59);
-    expect(clampTimeField('60', 59)).toBe(59);
-  });
-
-  it('reads an empty or non-numeric field as zero rather than NaN', () => {
-    // A NaN would reach `setHours` and make the whole timestamp invalid,
-    // which the user would see as a session that jumped to 1970.
-    expect(clampTimeField('', 23)).toBe(0);
-    expect(clampTimeField('ab', 23)).toBe(0);
-    expect(clampTimeField('-', 59)).toBe(0);
-  });
-
-  it('strips separators a keyboard may insert and keeps two digits', () => {
-    expect(clampTimeField('1:5', 23)).toBe(15);
-    expect(clampTimeField('0745', 23)).toBe(7);
-  });
-});
-
-describe('the time-of-day round trip', () => {
-  // 2023-11-14 22:00 UTC, which is 2023-11-14 23:00 in Prague and
-  // 2023-11-15 07:00 in Tokyo: the same instant on two different local days.
-  const INSTANT = Date.UTC(2023, 10, 14, 22, 0, 0);
-
-  it('reads the wall clock of the given timezone, not the device', () => {
-    expect(getTimeOfDay(INSTANT, 'Europe/Prague')).toEqual({
-      hours: 23,
-      minutes: 0,
-    });
-    expect(getTimeOfDay(INSTANT, 'Asia/Tokyo')).toEqual({
-      hours: 7,
-      minutes: 0,
-    });
-  });
-
-  it('sets the wall clock in that timezone and inverts cleanly', () => {
-    const moved = withTimeOfDay(INSTANT, 'Europe/Prague', 21, 30);
-    expect(getTimeOfDay(moved, 'Europe/Prague')).toEqual({
-      hours: 21,
-      minutes: 30,
-    });
-  });
-
-  it('keeps the calendar day the value already falls on in that timezone', () => {
-    // In Tokyo the instant is the 15th at 07:00. Moving it to 09:00 must stay
-    // on the 15th in Tokyo, not jump to the 14th because UTC says so.
-    const moved = withTimeOfDay(INSTANT, 'Asia/Tokyo', 9, 0);
-    expect(
-      new Date(moved).toLocaleDateString('en-CA', {timeZone: 'Asia/Tokyo'}),
-    ).toBe('2023-11-15');
-  });
-
-  it('clears seconds so the stored time is exactly what was typed', () => {
-    const withSeconds = INSTANT + 37_000 + 400;
-    const moved = withTimeOfDay(withSeconds, 'Europe/Prague', 20, 15);
-    const asDate = new Date(moved);
-    expect(asDate.getSeconds()).toBe(0);
-    expect(asDate.getMilliseconds()).toBe(0);
-  });
-
-  it('is a no-op when the same wall clock is set again', () => {
-    const {hours, minutes} = getTimeOfDay(INSTANT, 'Europe/Prague');
-    expect(withTimeOfDay(INSTANT, 'Europe/Prague', hours, minutes)).toBe(
-      INSTANT,
     );
   });
 });

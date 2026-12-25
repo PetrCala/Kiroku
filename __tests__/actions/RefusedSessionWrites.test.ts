@@ -29,6 +29,7 @@ import type {
   UnsyncedSessionWriteList,
   UserDrinkingSessionsList,
 } from '@src/types/onyx';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
 
 jest.mock('react-native-onyx/dist/batch', () => ({
   __esModule: true,
@@ -102,6 +103,7 @@ const PHOTO_ID = '-Nphoto1';
 // The updates two app opens and a live write in between them answer with.
 const APP_OPEN_ID = 3;
 const NEXT_APP_OPEN_ID = 5;
+/** 23:13 on 14 November 2023 in Prague. */
 const START = 1_700_000_000_000;
 const END = START + 3_600_000;
 const {VISIBILITY} = CONST.SESSION;
@@ -609,7 +611,7 @@ describe('changing the live session (ops)', () => {
     await DS.updateSessionDate(
       SESSION_ID,
       session,
-      new Date(START - 86_400_000),
+      '2023-11-13' as DateString,
       true,
     );
     await waitForAnswers();

@@ -5,8 +5,6 @@ import {
   excludeBlackouts,
   forUsers,
   liveSessionsOnly,
-  weekdaysOnly,
-  weekendsOnly,
 } from '@libs/Statistics/filters';
 import type {DrinkEvent} from '@libs/Statistics/types';
 import CONST from '@src/CONST';
@@ -17,7 +15,6 @@ function event(overrides: Partial<DrinkEvent>): DrinkEvent {
     userId: 'u1',
     sessionId: 's1',
     ts,
-    anchorTs: ts,
     localDay: '2024-01-15',
     localIsoWeek: '2024-W03',
     localMonth: '2024-01',
@@ -33,22 +30,45 @@ function event(overrides: Partial<DrinkEvent>): DrinkEvent {
 }
 
 describe('dateRange', () => {
-  const start = Date.UTC(2024, 0, 10);
-  const end = Date.UTC(2024, 0, 20);
-  const filter = dateRange(start, end);
+  const start = new Date(2024, 0, 10).getTime();
+  const end = new Date(2024, 0, 20, 23, 59, 59, 999).getTime();
+  const daysIn = (startMs: number, endMs: number) =>
+    [
+      '2024-01-09',
+      '2024-01-10',
+      '2024-01-15',
+      '2024-01-20',
+      '2024-01-21',
+    ].filter(localDay => dateRange(startMs, endMs)(event({localDay})));
 
-  it('includes events at both inclusive endpoints', () => {
-    expect(filter(event({ts: start}))).toBe(true);
-    expect(filter(event({ts: end}))).toBe(true);
+  it('keeps the days from the first to the last, both included', () => {
+    expect(daysIn(start, end)).toEqual([
+      '2024-01-10',
+      '2024-01-15',
+      '2024-01-20',
+    ]);
   });
 
-  it('includes events inside the range', () => {
-    expect(filter(event({ts: Date.UTC(2024, 0, 15)}))).toBe(true);
+  it('goes by the days of its bounds, whatever their time', () => {
+    const noon = (day: number) => new Date(2024, 0, day, 12).getTime();
+    expect(daysIn(noon(10), noon(20))).toEqual(daysIn(start, end));
   });
 
-  it('rejects events outside the range', () => {
-    expect(filter(event({ts: start - 1}))).toBe(false);
-    expect(filter(event({ts: end + 1}))).toBe(false);
+  it('keeps nothing when it ends before it starts', () => {
+    expect(daysIn(end, start)).toEqual([]);
+  });
+
+  it("goes by the session's own day, not by the instant", () => {
+    const filter = dateRange(start, end);
+    // The first day of the range, somewhere further east: on this device it was
+    // still the day before.
+    expect(
+      filter(event({localDay: '2024-01-10', ts: start - 3 * 60 * 60 * 1000})),
+    ).toBe(true);
+    // The day before the range, somewhere further west.
+    expect(
+      filter(event({localDay: '2024-01-09', ts: start + 3 * 60 * 60 * 1000})),
+    ).toBe(false);
   });
 });
 
@@ -64,18 +84,6 @@ describe('drinkTypeSubset', () => {
     const filter = drinkTypeSubset(new Set(['cocktail']));
     expect(filter(event({drinkKey: 'cocktail'}))).toBe(true);
     expect(filter(event({drinkKey: 'beer'}))).toBe(false);
-  });
-});
-
-describe('weekendsOnly / weekdaysOnly', () => {
-  it('weekendsOnly matches events flagged as weekend', () => {
-    expect(weekendsOnly(event({isWeekend: true}))).toBe(true);
-    expect(weekendsOnly(event({isWeekend: false}))).toBe(false);
-  });
-
-  it('weekdaysOnly is the inverse of weekendsOnly', () => {
-    expect(weekdaysOnly(event({isWeekend: false}))).toBe(true);
-    expect(weekdaysOnly(event({isWeekend: true}))).toBe(false);
   });
 });
 
@@ -141,15 +149,17 @@ describe('composeFilters', () => {
   });
 
   it('returns the lone filter when only one is provided', () => {
-    const only = weekendsOnly;
+    const only = excludeBlackouts;
     expect(composeFilters(undefined, only)).toBe(only);
   });
 
   it('ANDs multiple filters', () => {
-    const filter = composeFilters(weekendsOnly, drinkTypeSubset(['beer']));
-    expect(filter?.(event({isWeekend: true, drinkKey: 'beer'}))).toBe(true);
-    expect(filter?.(event({isWeekend: false, drinkKey: 'beer'}))).toBe(false);
-    expect(filter?.(event({isWeekend: true, drinkKey: 'wine'}))).toBe(false);
+    const filter = composeFilters(excludeBlackouts, drinkTypeSubset(['beer']));
+    expect(filter?.(event({drinkKey: 'beer'}))).toBe(true);
+    expect(filter?.(event({blackoutSession: true, drinkKey: 'beer'}))).toBe(
+      false,
+    );
+    expect(filter?.(event({drinkKey: 'wine'}))).toBe(false);
   });
 
   it('short-circuits on the first failing predicate', () => {

@@ -1,15 +1,19 @@
+import {format} from 'date-fns';
 import CONST from '@src/CONST';
 import type {DrinkKey} from '@src/types/onyx/Drinks';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {EventFilter} from './aggregate';
 
 /**
- * Inclusive on both ends. `startMs` and `endMs` are JavaScript milliseconds.
- * Windows by the session anchor (`start_time`), not the per-drink `ts`, so a
- * midnight-crossing session falls entirely in the window of the day it started.
+ * The events from the day `startMs` is on to the day `endMs` is on, both
+ * included, whatever their time of day. The bounds are days of this device and
+ * are compared with the day each session belongs to in its own timezone, as in
+ * the calendar. A session across midnight is whole on the day it started.
  */
 function dateRange(startMs: number, endMs: number): EventFilter {
-  return event => event.anchorTs >= startMs && event.anchorTs <= endMs;
+  const firstDay = format(startMs, CONST.DATE.FNS_FORMAT_STRING);
+  const lastDay = format(endMs, CONST.DATE.FNS_FORMAT_STRING);
+  return event => event.localDay >= firstDay && event.localDay <= lastDay;
 }
 
 function drinkTypeSubset(
@@ -18,10 +22,6 @@ function drinkTypeSubset(
   const set = keys instanceof Set ? keys : new Set<DrinkKey>(keys);
   return event => set.has(event.drinkKey);
 }
-
-const weekendsOnly: EventFilter = event => event.isWeekend;
-
-const weekdaysOnly: EventFilter = event => !event.isWeekend;
 
 const excludeBlackouts: EventFilter = event => !event.blackoutSession;
 
@@ -75,6 +75,4 @@ export {
   excludeBlackouts,
   forUsers,
   liveSessionsOnly,
-  weekdaysOnly,
-  weekendsOnly,
 };

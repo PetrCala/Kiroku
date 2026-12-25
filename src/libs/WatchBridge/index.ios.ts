@@ -15,6 +15,7 @@ import Onyx from 'react-native-onyx';
 import {getKirokuApiEnv} from '@libs/ApiUtils';
 import AppStateMonitor from '@libs/AppStateMonitor';
 import {getDrinkCount} from '@libs/DrinkEntryUtils';
+import {getSessionTimezone} from '@libs/DrinkingSessionUtils';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import {isSchemaV2Session} from '@libs/SessionEntries';
@@ -55,7 +56,7 @@ function serializeOngoingSession(
     end_time: session.end_time ?? session.start_time,
     blackout: !!session.blackout,
     note: session.note ?? '',
-    timezone: session.timezone ?? CONST.DEFAULT_TIME_ZONE.selected,
+    timezone: getSessionTimezone(session),
     type: session.type ?? CONST.SESSION.TYPES.LIVE,
     ongoing: true,
   };

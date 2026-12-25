@@ -1,57 +1,33 @@
 import {
   eachDayOfInterval,
   eachMonthOfInterval,
-  endOfDay,
-  endOfMonth,
   endOfWeek,
   format,
-  isBefore,
   setDefaultOptions,
-  startOfMonth,
   startOfWeek,
-  subMinutes,
 } from 'date-fns';
-import {formatInTimeZone, toZonedTime, fromZonedTime} from 'date-fns-tz';
 import {enUS} from 'date-fns/locale/en-US';
 import {cs as CS_CZ} from 'date-fns/locale/cs';
 import type {Locale as DateFnsLocale} from 'date-fns';
 import Onyx from 'react-native-onyx';
+import type {OnyxEntry} from 'react-native-onyx';
 import type {ValueOf} from 'type-fest';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
-import {timezoneBackwardMap} from '@src/TIMEZONES';
+import type {UserDataList} from '@src/types/onyx';
+import type {DateString, Timestamp} from '@src/types/onyx/OnyxCommon';
 import type {SelectedTimezone, Timezone} from '@src/types/onyx/UserData';
 import {getFirebaseAuth} from './Firebase/FirebaseApp';
-import {
-  getDeviceTimezone as resolveDeviceTimezone,
-  sanitizeTimezone,
-} from './TimezoneUtils';
+import {getCanonicalTimezone, getDeviceTimezone} from './TimezoneUtils';
+import {formatDay, formatTime, getDay} from './ZonedTime';
 
 type Locale = ValueOf<typeof CONST.LOCALES>;
 type WeekDay = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
-let timezone: Required<Timezone> = CONST.DEFAULT_TIME_ZONE;
+let userDataList: OnyxEntry<UserDataList>;
 Onyx.connect({
   key: ONYXKEYS.USER_DATA_LIST,
-  callback: value => {
-    // Safe to call getFirebaseAuth() here - Onyx callbacks run after app initialization
-    const auth = getFirebaseAuth();
-    if (!auth?.currentUser) {
-      return;
-    }
-    const currentUserID = auth?.currentUser?.uid;
-    const userDataTimezone = value?.[currentUserID]?.timezone;
-    timezone = {
-      // Validate on read, not only on resolve: a zone persisted by an older
-      // build or synced from another device can be a name this engine refuses
-      // as a `timeZone` option, and every formatter below would throw on it.
-      selected: sanitizeTimezone(
-        userDataTimezone?.selected ?? CONST.DEFAULT_TIME_ZONE.selected,
-      ),
-      automatic:
-        userDataTimezone?.automatic ?? CONST.DEFAULT_TIME_ZONE.automatic,
-    };
-  },
+  callback: value => (userDataList = value),
 });
 
 let networkTimeSkew = 0;
@@ -101,85 +77,54 @@ function getDateFnsLocale(localeString: Locale): DateFnsLocale {
   return localeString === CONST.LOCALES.CS_CZ ? CS_CZ : enUS;
 }
 
-function getDayStartAndEndUTC(date: Date, tzInput: SelectedTimezone) {
-  const tz = sanitizeTimezone(tzInput);
-  const dateString = format(date, 'yyyy-MM-dd');
-  const startOfDayUTC = fromZonedTime(`${dateString} 00:00:00`, tz).getTime();
-  const endOfDayUTC = fromZonedTime(`${dateString} 23:59:59.999`, tz).getTime();
-  return {startOfDayUTC, endOfDayUTC};
+/**
+ * The signed-in user's timezone setting. Who that is gets decided on each call,
+ * because stored user data can arrive before the sign-in is restored.
+ */
+function getTimezoneSetting(): Timezone | undefined {
+  const userID = getFirebaseAuth()?.currentUser?.uid;
+  return userID ? userDataList?.[userID]?.timezone : undefined;
 }
 
-function getMonthStartAndEndUTC(
-  date: Date,
-  tzInput: string,
-  untilToday: boolean,
-) {
-  // `date` names the month on this device's calendar, like the day above. Don't
-  // move it to the session's timezone: midnight on the 1st can be the month before.
-  const tz = sanitizeTimezone(tzInput);
-
-  // Start of the month in the session's timezone
-  const startOfMonthDate = startOfMonth(date);
-  const startOfMonthUTC = fromZonedTime(startOfMonthDate, tz).getTime();
-
-  // End of the month in the session's timezone
-  let endOfMonthDate = endOfMonth(date);
-
-  if (untilToday) {
-    const todayInTz = toZonedTime(new Date(), tz);
-    const todayEndInTz = endOfDay(todayInTz);
-
-    // If today is before the end of the month, use today as the end date
-    if (todayEndInTz.getTime() < endOfMonthDate.getTime()) {
-      endOfMonthDate = todayEndInTz;
-    }
-  }
-
-  const endOfMonthUTC = fromZonedTime(endOfMonthDate, tz).getTime();
-
-  return {startOfMonthUTC, endOfMonthUTC};
+/** The timezone of the signed-in user's account, or the device's without one. */
+function getAccountTimezone(): SelectedTimezone {
+  const selected = getTimezoneSetting()?.selected;
+  return selected ? getCanonicalTimezone(selected) : getDeviceTimezone();
 }
 
 /**
- * Returns a localized time string based on the provided date, format string, and selected timezone.
- *
- * @param date - The date to be formatted. Can be a Date object, a string, or a timestamp.
- * @param - The format string to use for formatting the time. Defaults to a predefined short time format.
- * @returns The formatted time string localized to the selected timezone.
+ * Today where the device is. In a component use `useToday`, which moves on by
+ * itself. `new Date()` can be on another day (`docs/timezones.md`, section 6).
  */
+function getToday(): DateString {
+  return getDay(Date.now(), getDeviceTimezone());
+}
+
+/**
+ * The timezone a new session starts in: the account's. While that's automatic
+ * it's the device's, which the account may not have caught up with yet.
+ */
+function getCurrentTimezone(): SelectedTimezone {
+  return getTimezoneSetting()?.automatic
+    ? getDeviceTimezone()
+    : getAccountTimezone();
+}
+
+/** The clock time at `ts`, `HH:mm`, in the account's timezone unless given one. */
 function getLocalizedTime(
-  date: Date | string | number | undefined | null,
-  selectedTimezone: SelectedTimezone = timezone.selected,
-  formatString: string = CONST.DATE.SHORT_TIME_FORMAT,
+  ts: Timestamp | undefined | null,
+  timezone: SelectedTimezone = getAccountTimezone(),
 ): string {
-  if (!date) {
-    return 'unknown';
-  }
-  return formatInTimeZone(
-    date,
-    sanitizeTimezone(selectedTimezone),
-    formatString,
-  );
+  return ts ? formatTime(ts, timezone) : 'unknown';
 }
 
+/** The day at `ts` in words, in the account's timezone unless given one. */
 function getLocalizedDay(
-  date: Date | string | number | undefined | null,
-  selectedTimezone: SelectedTimezone = timezone.selected,
-  formatString: string = CONST.DATE.SHORT_DATE_FORMAT,
+  ts: Timestamp | undefined | null,
+  timezone: SelectedTimezone = getAccountTimezone(),
+  pattern: string = CONST.DATE.SHORT_DATE_FORMAT,
 ): string {
-  if (!date) {
-    return 'unknown';
-  }
-  const day = toZonedTime(date, sanitizeTimezone(selectedTimezone));
-  return format(day, formatString);
-}
-
-function getCurrentTimezone(): Required<Timezone> {
-  const currentTimezone = resolveDeviceTimezone();
-  if (timezone.automatic && timezone.selected !== currentTimezone) {
-    return {...timezone, selected: currentTimezone};
-  }
-  return timezone;
+  return ts ? formatDay(getDay(ts, timezone), pattern) : 'unknown';
 }
 
 /**
@@ -240,28 +185,6 @@ function getDayShortNames(preferredLocale: Locale): string[] {
   return daysOfWeek.map(date => format(date, 'eee'));
 }
 
-// Used to throttle automatic timezone updates (e.g. on app foreground).
-const TIMEZONE_UPDATE_THROTTLE_MINUTES = 5;
-// Seed in the past so the first update after launch/login is allowed through.
-let lastUpdatedTimezoneTime = subMinutes(
-  new Date(),
-  TIMEZONE_UPDATE_THROTTLE_MINUTES + 1,
-);
-
-function canUpdateTimezone(): boolean {
-  const currentTime = new Date();
-  const throttleCutoff = subMinutes(
-    currentTime,
-    TIMEZONE_UPDATE_THROTTLE_MINUTES,
-  );
-  // Compare the last updated time with the throttle window.
-  return isBefore(lastUpdatedTimezoneTime, throttleCutoff);
-}
-
-function setTimezoneUpdated() {
-  lastUpdatedTimezoneTime = new Date();
-}
-
 /**
  * Get the UNIX timestamp in microseconds, with millisecond precision.
  */
@@ -280,40 +203,20 @@ function getServerTime(): number {
   return Date.now() + networkTimeSkew;
 }
 
-/**
- *
- * @param timezone
- * function format unsupported timezone to supported timezone
- * @returns Timezone
- */
-function formatToSupportedTimezone(timezoneInput: Timezone): Timezone {
-  if (!timezoneInput?.selected) {
-    return timezoneInput;
-  }
-  return {
-    selected:
-      timezoneBackwardMap[timezoneInput.selected] ?? timezoneInput.selected,
-    automatic: timezoneInput.automatic,
-  };
-}
-
 const DateUtils = {
-  canUpdateTimezone,
-  formatToSupportedTimezone,
+  getAccountTimezone,
   getCurrentTimezone,
   getServerTime,
   getDateFnsLocale,
   getDayShortNames,
-  getDayStartAndEndUTC,
-  getMonthStartAndEndUTC,
   getLocalizedTime,
   getLocalizedDay,
   getMicroseconds,
   getMonthNames,
+  getToday,
   getMonthShortNames,
   getWeekEndsOn,
   getWeekStartsOn,
-  setTimezoneUpdated,
 };
 
 export default DateUtils;

@@ -17,7 +17,6 @@ import * as DSUtils from '@libs/DrinkingSessionUtils';
 import * as DS from '@userActions/DrinkingSession';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import * as App from '@userActions/App';
-import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import {useIsLeavingLiveSession} from '@hooks/useIsLeavingSession';
 import useLocalize from '@hooks/useLocalize';
@@ -68,7 +67,6 @@ function StartSessionButtonAndPopover(
   const {auth} = useFirebase();
   const {translate} = useLocalize();
   const user = auth.currentUser;
-  const userData = useCurrentUserData();
   const drinkingSessionData = useCurrentUserDrinkingSessions();
   const [liveSessionData] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
   // A shared session the user is leaving is over for them, so they start a new
@@ -110,7 +108,7 @@ function StartSessionButtonAndPopover(
       }
       await App.setLoadingText(translate('liveSessionScreen.loading'));
       if (isStartingNewSession) {
-        await DS.startLiveDrinkingSession(user, userData?.timezone?.selected);
+        await DS.startLiveDrinkingSession(user, DateUtils.getCurrentTimezone());
       }
       DS.navigateToOngoingSessionScreen();
     } catch (error) {
@@ -128,10 +126,13 @@ function StartSessionButtonAndPopover(
     try {
       await App.setLoadingText(translate('common.loading'));
       await DS.setIsCreatingNewSession(true);
+      const {startTime, timezone} = DSUtils.getDayEntryStart(
+        DateUtils.getToday(),
+      );
       const newSession = await DS.getNewSessionToEdit(
         auth.currentUser,
-        new Date(),
-        userData?.timezone?.selected,
+        new Date(startTime),
+        timezone,
       );
       if (!newSession?.id) {
         throw new Error('Failed to create a new session: no session ID');
@@ -282,7 +283,7 @@ function StartSessionButtonAndPopover(
     if (session?.ongoing && session.type) {
       const sessionStartTime = DateUtils.getLocalizedTime(
         session.start_time,
-        userData?.timezone?.selected,
+        DSUtils.getSessionTimezone(session),
       );
 
       ongoingItems = [
@@ -316,7 +317,6 @@ function StartSessionButtonAndPopover(
     return [ongoingItems, staticItems];
   }, [
     ongoingSessionData,
-    userData?.timezone?.selected,
     hideCreateMenu,
     navigateToSessionType,
     renderSessionTypeTooltip,

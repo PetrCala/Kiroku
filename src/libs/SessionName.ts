@@ -1,8 +1,9 @@
 import type {Day, Locale as DateFnsLocale} from 'date-fns';
-import {formatInTimeZone} from 'date-fns-tz';
 import DateUtils from '@libs/DateUtils';
+import {getSessionTimezone} from '@libs/DrinkingSessionUtils';
 import * as Localize from '@libs/Localize';
 import BaseLocaleListener from '@libs/Localize/LocaleListener/BaseLocaleListener';
+import {resolveLocalParts} from '@libs/Statistics/localParts';
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
 import type Locale from '@src/types/onyx/Locale';
@@ -82,24 +83,27 @@ function getDefaultSessionName(
   session: NameableSession,
   locale: Locale = BaseLocaleListener.getPreferredLocale(),
 ): string {
-  const tz = session.timezone ?? CONST.DEFAULT_TIME_ZONE.selected;
+  const start = resolveLocalParts(
+    session.start_time,
+    getSessionTimezone(session),
+  );
+  // Half a session, with no start yet, has nothing to be named after.
+  if (!start) {
+    return '';
+  }
+  const {localHour: hour, calendarDow} = start;
   const dateFnsLocale = DateUtils.getDateFnsLocale(locale);
-  // ISO day of week runs Monday 1 to Sunday 7; date-fns and the translations
-  // index Sunday first.
-  const calendarWeekdayIndex =
-    Number(formatInTimeZone(session.start_time, tz, 'i')) % DAYS_IN_WEEK;
 
   if (!hasTimeOfDay(session)) {
-    return capitalize(getWeekdayName(calendarWeekdayIndex, dateFnsLocale));
+    return capitalize(getWeekdayName(calendarDow, dateFnsLocale));
   }
 
-  const hour = Number(formatInTimeZone(session.start_time, tz, 'H'));
-  // The weekday is stepped back by index rather than by formatting an earlier
+  // The weekday is stepped back by index rather than by reading an earlier
   // instant, which would name the wrong day around a daylight saving change.
   const weekdayIndex =
     hour < CONST.SESSION.PART_OF_DAY_START.MORNING
-      ? (calendarWeekdayIndex + DAYS_IN_WEEK - 1) % DAYS_IN_WEEK
-      : calendarWeekdayIndex;
+      ? (calendarDow + DAYS_IN_WEEK - 1) % DAYS_IN_WEEK
+      : calendarDow;
   const partOfDay = Localize.translate(
     locale,
     `drinkingSession.partOfDay.${getPartOfDay(hour)}`,
@@ -178,11 +182,5 @@ function resolveSessionRename(
   };
 }
 
-export {
-  getDefaultSessionName,
-  getSessionDisplayName,
-  getPartOfDay,
-  hasTimeOfDay,
-  resolveSessionRename,
-};
-export type {NameableSession, PartOfDay, SessionRename};
+export {getDefaultSessionName, getSessionDisplayName, resolveSessionRename};
+export type {NameableSession};

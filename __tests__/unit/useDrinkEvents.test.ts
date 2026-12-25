@@ -6,9 +6,8 @@ import {useOnyx} from 'react-native-onyx';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
-import Statistics from '@libs/actions/Statistics';
 import useDrinkEvents from '@hooks/useStatistics/useDrinkEvents';
-import type {Preferences, UserData} from '@src/types/onyx';
+import type {DrinkingSession, Preferences, UserData} from '@src/types/onyx';
 import type {UserDrinkingSessionsList} from '@src/types/onyx/DrinkingSession';
 
 jest.mock('react-native-onyx', () => ({
@@ -29,12 +28,6 @@ jest.mock('@hooks/useCurrentUserData', () => ({
 jest.mock('@hooks/useCurrentUserPreferences', () => ({
   __esModule: true,
   default: jest.fn(),
-}));
-
-// The hook delegates persistence of precomputed time fields to this action.
-jest.mock('@libs/actions/Statistics', () => ({
-  __esModule: true,
-  default: {setFilters: jest.fn(), backfillSessionTimeParts: jest.fn()},
 }));
 
 const mockedUseOnyx = jest.mocked(useOnyx);
@@ -254,14 +247,22 @@ describe('useDrinkEvents', () => {
     expect(result.current.events).toEqual(firstEvents);
   });
 
-  test('missing timezone falls back to default without crashing', () => {
+  test("a session without a timezone is read in the account's, else in the device's", () => {
+    const ts = Date.UTC(2025, 5, 12, 10, 30);
+    setOnyx({u1: {s1: {start_time: ts, drinks: {[ts]: {beer: 1}}}}}, 'loaded');
+    setContexts(makePreferences(), {
+      timezone: {selected: 'Pacific/Kiritimati', automatic: false},
+    } as unknown as UserData);
+
+    const {result, unmount} = renderHook(() => useDrinkEvents(['u1']));
+    expect(result.current.events[0].localDay).toBe('2025-06-13');
+    unmount();
+
     setContexts(makePreferences(), {
       timezone: undefined,
     } as unknown as UserData);
-
-    const {result} = renderHook(() => useDrinkEvents(['u1']));
-
-    expect(result.current.events.length).toBeGreaterThan(0);
+    const {result: onDevice} = renderHook(() => useDrinkEvents(['u1']));
+    expect(onDevice.current.events[0].localHour).toBe(new Date(ts).getHours());
   });
 
   test('missing preferences still produces events (units default to 0)', () => {
@@ -308,65 +309,67 @@ describe('useDrinkEvents', () => {
     expect(cancel).toHaveBeenCalled();
   });
 
-  test('delegates a time-parts backfill for the computed events', () => {
-    const sessions = makeSessions();
-    setOnyx(sessions, 'loaded');
-
-    renderHook(() => useDrinkEvents(['u1']));
-
-    const backfill = jest.mocked(Statistics.backfillSessionTimeParts);
-    expect(backfill).toHaveBeenCalledTimes(1);
-    const [events, passedSessions, tz, weekStart] = backfill.mock.calls[0];
-    expect(events.length).toBeGreaterThan(0);
-    expect(passedSessions).toBe(sessions);
-    expect(tz).toBe('Africa/Abidjan');
-    expect(weekStart).toBe(1);
-  });
-
-  test('window option materialises only sessions whose start_time is in range', () => {
+  test('window option materialises only the sessions around it', () => {
     setOnyx(makeWindowSessions(), 'loaded');
 
     const {result} = renderHook(() =>
       useDrinkEvents(['u1'], {window: WINDOW_MAY_JUNE}),
     );
 
-    const anchors = new Set(result.current.events.map(e => e.anchorTs));
-    expect(anchors.has(TS_IN_WINDOW)).toBe(true);
-    expect(anchors.has(TS_PRE_WINDOW)).toBe(false);
-    expect(result.current.events.every(e => e.anchorTs === TS_IN_WINDOW)).toBe(
-      true,
-    );
+    expect(result.current.events.map(e => e.sessionId)).toEqual(['jun']);
   });
 
-  test('window option reports earliestStartMs from the full history, not the window', () => {
-    setOnyx(makeWindowSessions(), 'loaded');
+  test("window option keeps the sessions its days have where they're ahead or behind", () => {
+    const mayStarts = new Date(2025, 4, 1).getTime();
+    const juneEnds = new Date(2025, 5, 30, 23, 59, 59, 999).getTime();
+    const HOUR = 60 * 60_000;
+    // Seen from Los Angeles, 1 May on Kiritimati began 21 hours before its own,
+    // and seen from Auckland 30 June in Pago Pago ends 23 hours after.
+    const early = mayStarts - 21 * HOUR;
+    const late = juneEnds + 23 * HOUR;
+    setOnyx(
+      {
+        u1: {
+          early: {start_time: early, drinks: {[early]: {beer: 1}}},
+          late: {start_time: late, drinks: {[late]: {beer: 1}}},
+        },
+      },
+      'loaded',
+    );
 
     const {result} = renderHook(() =>
-      useDrinkEvents(['u1'], {window: WINDOW_MAY_JUNE}),
+      useDrinkEvents(['u1'], {window: {startMs: mayStarts, endMs: juneEnds}}),
     );
 
-    // The January session is outside the window but is still the user's
-    // earliest — the comparison-baseline fallback must still see it.
-    expect(result.current.earliestStartMs).toBe(TS_PRE_WINDOW);
+    expect(result.current.events.map(e => e.sessionId)).toEqual([
+      'early',
+      'late',
+    ]);
   });
 
-  test('window option scopes the time-parts backfill to the windowed sessions', () => {
-    setOnyx(makeWindowSessions(), 'loaded');
+  test('passes over a session without a start', () => {
+    const sessions = makeWindowSessions();
+    setOnyx(
+      {
+        u1: {
+          ...sessions.u1,
+          echo: {
+            drinks: {[TS_IN_WINDOW]: {beer: 1}},
+          } as unknown as DrinkingSession,
+        },
+      },
+      'loaded',
+    );
 
-    renderHook(() => useDrinkEvents(['u1'], {window: WINDOW_MAY_JUNE}));
-
-    const backfill = jest.mocked(Statistics.backfillSessionTimeParts);
-    expect(backfill).toHaveBeenCalledTimes(1);
-    // Only the in-window session is backfilled — whole-history Intl stays off
-    // the launch path.
-    const passedSessions = backfill.mock.calls[0][1];
-    expect(Object.keys(passedSessions?.u1 ?? {})).toEqual(['jun']);
-  });
-
-  test('omitting the window leaves earliestStartMs undefined (full-stream path)', () => {
     const {result} = renderHook(() => useDrinkEvents(['u1']));
+    const windowed = renderHook(() =>
+      useDrinkEvents(['u1'], {window: WINDOW_MAY_JUNE}),
+    );
 
-    expect(result.current.earliestStartMs).toBeUndefined();
+    expect(result.current.events.map(e => e.sessionId)).toEqual(['jun', 'jan']);
+    expect(windowed.result.current.events.map(e => e.sessionId)).toEqual([
+      'jun',
+    ]);
   });
 
   test('a fresh-but-equal window object does NOT re-fire the rebuild (loop guard)', () => {
@@ -376,8 +379,8 @@ describe('useDrinkEvents', () => {
     // exactly what `useHomeStats` does (`{window: eventWindow}` is fresh each
     // render). The rebuild must depend on the numeric bounds, not the object
     // identity; if it re-fires on every render the app loops itself into JS-thread
-    // starvation (the #1414 regression, Kiroku #1417). Asserting the backfill
-    // count stays flat across re-renders pins that invariant.
+    // starvation (the #1414 regression, Kiroku #1417). Asserting the number of
+    // rebuilds stays flat across re-renders pins that invariant.
     const {rerender} = renderHook(
       ({win}) => useDrinkEvents(['u1'], {window: win}),
       {
@@ -390,8 +393,7 @@ describe('useDrinkEvents', () => {
       },
     );
 
-    const backfill = jest.mocked(Statistics.backfillSessionTimeParts);
-    const callsAfterMount = backfill.mock.calls.length;
+    const callsAfterMount = runAfterSpy.mock.calls.length;
     expect(callsAfterMount).toBeGreaterThan(0);
 
     rerender({
@@ -401,6 +403,6 @@ describe('useDrinkEvents', () => {
       win: {startMs: WINDOW_MAY_JUNE.startMs, endMs: WINDOW_MAY_JUNE.endMs},
     });
 
-    expect(backfill.mock.calls.length).toBe(callsAfterMount);
+    expect(runAfterSpy.mock.calls.length).toBe(callsAfterMount);
   });
 });

@@ -16,7 +16,6 @@ import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {getSessionDisplayName} from '@libs/SessionName';
 import {isSharedSession} from '@libs/SharedSessionUtils';
 import CONST from '@src/CONST';
-import {nonMidnightString} from '@libs/StringUtilsKiroku';
 import Button from '@components/Button';
 import DeleteSessionCopyModal from '@components/SharedSession/DeleteSessionCopyModal';
 import useIsLeavingSession from '@hooks/useIsLeavingSession';
@@ -56,9 +55,9 @@ function DrinkingSessionOverview({
   // otherwise hold a closed question for every shared session in it.
   const [isDeleteConfirmVisible, setIsDeleteConfirmVisible] =
     useState<boolean>();
-  // Convert the timestamp to a Date object
-  const timeString = nonMidnightString(
-    DateUtils.getLocalizedTime(session.start_time, session.timezone),
+  const timeString = DateUtils.getLocalizedTime(
+    session.start_time,
+    session.timezone,
   );
   const shouldDisplayTime = session.type === CONST.SESSION.TYPES.LIVE;
 

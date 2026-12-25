@@ -19,10 +19,17 @@ import SessionsCalendar from '@components/SessionsCalendar';
 import type {CalendarMonthData} from '@components/SessionsCalendar/deriveCalendarMonth';
 import {dateToDateData} from '@libs/DataHandling';
 import Navigation from '@libs/Navigation/Navigation';
+import * as TimezoneUtils from '@libs/TimezoneUtils';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
-import type {DrinkingSessionList, Preferences} from '@src/types/onyx';
+import type {
+  DrinkingSession,
+  DrinkingSessionList,
+  Preferences,
+} from '@src/types/onyx';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
+import type {SelectedTimezone} from '@src/types/onyx/UserData';
+import {navigateToEditSessionScreen} from '@userActions/DrinkingSession';
 
 const ME = 'me';
 const FRIEND = 'friend';
@@ -48,15 +55,22 @@ jest.mock('@context/global/FirebaseContext', () => {
   const auth = {currentUser: {uid: 'me'}};
   return {__esModule: true, useFirebase: () => ({auth})};
 });
+jest.mock('@components/OnyxProvider', () => ({
+  __esModule: true,
+  useUserData: () => undefined,
+}));
 jest.mock('@libs/Navigation/Navigation', () => ({
   __esModule: true,
   default: {navigate: jest.fn(), goBack: jest.fn()},
 }));
 jest.mock('@userActions/App', () => ({}));
-jest.mock('@userActions/DrinkingSession', () => ({}));
+jest.mock('@userActions/DrinkingSession', () => ({
+  navigateToEditSessionScreen: jest.fn(async () => undefined),
+}));
+const mockStartEditSessionForDate = jest.fn();
 jest.mock('@hooks/useStartEditSessionForDate', () => ({
   __esModule: true,
-  default: () => () => undefined,
+  default: () => mockStartEditSessionForDate,
 }));
 jest.mock('@hooks/useResolvedPalette', () => {
   const palette = {
@@ -99,10 +113,6 @@ jest.mock('@components/Pressable', () => ({
 }));
 jest.mock('@components/Icon', () => ({__esModule: true, default: () => null}));
 jest.mock('@components/Icon/KirokuIcons', () => ({__esModule: true}));
-jest.mock('@components/FlexibleLoadingIndicator', () => ({
-  __esModule: true,
-  default: () => null,
-}));
 // The header only says which way it lets the person go.
 jest.mock('@components/PeriodHeader', () => {
   const {Text} = jest.requireActual<{Text: React.ElementType}>('react-native');
@@ -169,6 +179,7 @@ async function open(
   userID: string,
   now: Date,
   mode: 'compact' | 'fullscreen' = 'compact',
+  sessions: DrinkingSessionList = SESSIONS,
 ) {
   jest.useFakeTimers({
     now,
@@ -182,7 +193,7 @@ async function open(
         mode={mode}
         visibleDate={dateToDateData(now)}
         onDateChange={() => undefined}
-        drinkingSessionData={SESSIONS}
+        drinkingSessionData={sessions}
         preferences={PREFERENCES}
       />
     </Profiler>,
@@ -226,6 +237,7 @@ afterEach(() => {
   // open would draw along with the next test.
   cleanup();
   jest.useRealTimers();
+  jest.restoreAllMocks();
 });
 
 describe.each([
@@ -266,6 +278,38 @@ describe.each([
     });
   });
 
+  // `Date` has 25 December on every machine these tests run on, as it can on a
+  // phone that has flown since the app was started.
+  it.each<[SelectedTimezone, string]>([
+    ['Pacific/Pago_Pago', '2026-12-24'],
+    ['Pacific/Kiritimati', '2026-12-26'],
+  ])('goes by the day in %s when the phone is there', async (zone, today) => {
+    jest.spyOn(TimezoneUtils, 'getDeviceTimezone').mockReturnValue(zone);
+    await open(userID, new Date('2026-12-25T10:30:00Z'));
+    const days = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27'];
+    expect(days.filter(hasRing)).toEqual([today]);
+    expect(days.filter(day => isTapped(userID, day))).toEqual(
+      days.filter(day => day <= today),
+    );
+  });
+
+  it('opens tomorrow once a session is on it where it takes place', async () => {
+    // 24 December from Los Angeles to Auckland, the 25th on Kiritimati.
+    const startTime = Date.parse('2026-12-24T10:15:00Z');
+    await open(userID, new Date('2026-12-24T10:30:00Z'), 'compact', {
+      ...SESSIONS,
+      s2: {
+        id: 's2',
+        start_time: startTime,
+        timezone: 'Pacific/Kiritimati',
+        drinks: {[startTime]: {beer: 1}},
+      } as unknown as DrinkingSession,
+    });
+    expect(hasRing('2026-12-24')).toBe(true);
+    expect(isTapped(userID, '2026-12-25')).toBe(true);
+    expect(isTapped(userID, '2026-12-26')).toBe(false);
+  });
+
   it('lets go of the old month when it ends', async () => {
     await open(userID, new Date(2026, 11, 31, 15));
     expect(screen.getByTestId('header').props.children).toBe('Dec 2026');
@@ -298,5 +342,22 @@ describe.each([
     await passUntil(new Date(2026, 11, 24, 23, 59, 59));
     act(() => mockOnVisibilityChange.forEach(onChange => onChange()));
     expect(onRender).not.toHaveBeenCalled();
+  });
+});
+
+describe('a long press on your own calendar', () => {
+  beforeEach(() => mockStartEditSessionForDate.mockClear());
+
+  it('adds a session on the very day that was pressed', async () => {
+    await open(ME, new Date(2026, 11, 24, 15));
+    fireEvent(cell('2026-12-23'), 'longPress');
+    expect(mockStartEditSessionForDate.mock.calls).toEqual([['2026-12-23']]);
+  });
+
+  it('opens the one session of a day that has it', async () => {
+    await open(ME, new Date(2026, 11, 24, 15));
+    fireEvent(cell('2026-12-05'), 'longPress');
+    expect(navigateToEditSessionScreen).toHaveBeenCalledWith('s1', SESSIONS.s1);
+    expect(mockStartEditSessionForDate).not.toHaveBeenCalled();
   });
 });

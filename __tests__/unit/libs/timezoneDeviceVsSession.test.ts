@@ -6,17 +6,14 @@
  * The rest of the suite runs under `TZ=utc`, which hides a whole class of bugs:
  * code that accidentally reads the *device* timezone instead of the session's
  * own timezone looks correct as long as the device is UTC. These tests assert
- * that resolution and bucketing depend only on the *session* timezone, and that
- * the no-timezone fallback in `isDifferentDay` tracks whatever the device tz is.
+ * that resolution and bucketing depend only on the *session* timezone.
  *
  * The Jest process timezone is fixed at launch and cannot be changed reliably
  * mid-process (Node honours `TZ` only at startup, so `Intl` with an explicit
  * zone updates but date-fns `format`/the default zone do not). So instead of
  * mutating `process.env.TZ`, these expectations are written to hold under ANY
- * launch timezone: the session-tz assertions use fixed values (a device leak
- * would change them and fail), and the device-fallback assertion is checked
- * against the *actual* effective device tz. The file is verified by launching it
- * under several zones, e.g.:
+ * launch timezone: they are fixed values, so a device leak would change them and
+ * fail. The file is verified by launching it under several zones, e.g.:
  *
  *   TZ=America/Los_Angeles jest timezoneDeviceVsSession
  *   TZ=Pacific/Kiritimati   jest timezoneDeviceVsSession   // UTC+14
@@ -25,14 +22,10 @@
  * CI runs it under the default `TZ=utc`.
  */
 
-import {formatInTimeZone, fromZonedTime} from 'date-fns-tz';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {resolveLocalParts} from '@libs/Statistics/localParts';
-import type {
-  DrinkingSession,
-  DrinkingSessionArray,
-  DrinkingSessionList,
-} from '@src/types/onyx';
+import type {DrinkingSessionArray, DrinkingSessionList} from '@src/types/onyx';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 
 const UTC = 'UTC' as SelectedTimezone;
@@ -41,11 +34,6 @@ const LA = 'America/Los_Angeles' as SelectedTimezone; // UTC-8 (Jan)
 
 /** The timezone the Jest process actually launched with. */
 const DEVICE_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-/** Local-noon anchor: its `yyyy-MM-dd` label is the same under any device tz. */
-function viewDay(year: number, monthZeroBased: number, day: number): Date {
-  return new Date(year, monthZeroBased, day, 12);
-}
 
 // 10:00 UTC on 2024-01-15 (a Monday).
 const INSTANT = Date.UTC(2024, 0, 15, 10, 0);
@@ -70,6 +58,19 @@ describe(`device tz = ${DEVICE_TZ} — session tz is the only input that matters
     });
   });
 
+  it('getSessionDay reads the session tz, not the device', () => {
+    const lateEvening = Date.UTC(2024, 0, 15, 23, 30);
+    expect(
+      DSUtils.getSessionDay({start_time: lateEvening, timezone: UTC}),
+    ).toBe('2024-01-15');
+    expect(
+      DSUtils.getSessionDay({start_time: lateEvening, timezone: TOKYO}),
+    ).toBe('2024-01-16');
+    expect(DSUtils.getSessionDay({start_time: lateEvening, timezone: LA})).toBe(
+      '2024-01-15',
+    );
+  });
+
   it('getSingleDayDrinkingSessions buckets by the session tz, not the device', () => {
     // A UTC-tagged session at 10:00 UTC belongs to Jan 15 in its own tz. Under a
     // +14 device a device-based window would push it off Jan 15, so stable
@@ -78,11 +79,17 @@ describe(`device tz = ${DEVICE_TZ} — session tz is the only input that matters
       u: {start_time: INSTANT, timezone: UTC},
     };
     expect(
-      DSUtils.getSingleDayDrinkingSessions(viewDay(2024, 0, 15), sessions),
-    ).toHaveLength(1);
+      DSUtils.getSingleDayDrinkingSessions(
+        '2024-01-15' as DateString,
+        sessions,
+      ),
+    ).toEqual(sessions);
     expect(
-      DSUtils.getSingleDayDrinkingSessions(viewDay(2024, 0, 16), sessions),
-    ).toHaveLength(0);
+      DSUtils.getSingleDayDrinkingSessions(
+        '2024-01-16' as DateString,
+        sessions,
+      ),
+    ).toEqual({});
   });
 
   it('getSingleMonthDrinkingSessions buckets by the session tz, not the device', () => {
@@ -90,43 +97,40 @@ describe(`device tz = ${DEVICE_TZ} — session tz is the only input that matters
       {start_time: INSTANT, timezone: UTC},
     ];
     expect(
-      DSUtils.getSingleMonthDrinkingSessions(viewDay(2024, 0, 15), sessions),
+      DSUtils.getSingleMonthDrinkingSessions('2024-01', sessions),
     ).toHaveLength(1);
     expect(
-      DSUtils.getSingleMonthDrinkingSessions(viewDay(2024, 1, 15), sessions),
+      DSUtils.getSingleMonthDrinkingSessions('2024-02', sessions),
     ).toHaveLength(0);
   });
 
-  it('getSingleMonthDrinkingSessions has the same month for each day of it', () => {
-    // A session on New Year's Eve and one on 31 January, at noon where they were
-    // logged. Midnight on 1 January is still December west of the device.
-    const zones = ['Pacific/Honolulu', LA, UTC, TOKYO, 'Pacific/Kiritimati'];
-    const at = (day: string) =>
-      zones.map(timezone => ({
-        start_time: fromZonedTime(`${day}T12:00:00`, timezone).getTime(),
-        timezone: timezone as SelectedTimezone,
-      }));
-    const january = at('2024-01-31');
-    const sessions: DrinkingSessionArray = [...at('2023-12-31'), ...january];
+  it('getSingleMonthDrinkingSessions cuts the month where each session was logged', () => {
+    // The first and the last instant of January there, and one on either side.
+    const january: DrinkingSessionArray = [];
+    const others: DrinkingSessionArray = [];
     [
-      new Date(2024, 0, 1),
-      new Date(2024, 0, 15),
-      new Date(2024, 0, 31, 23, 59),
-    ].forEach(day => {
-      expect(DSUtils.getSingleMonthDrinkingSessions(day, sessions)).toEqual(
-        january,
+      {timezone: 'Pacific/Honolulu' as SelectedTimezone, offset: '-10:00'},
+      {timezone: LA, offset: '-08:00'},
+      {timezone: UTC, offset: 'Z'},
+      {timezone: TOKYO, offset: '+09:00'},
+      {timezone: 'Pacific/Kiritimati' as SelectedTimezone, offset: '+14:00'},
+    ].forEach(({timezone, offset}) => {
+      const first = Date.parse(`2024-01-01T00:00:00${offset}`);
+      const next = Date.parse(`2024-02-01T00:00:00${offset}`);
+      january.push(
+        {start_time: first, timezone},
+        {start_time: next - 1, timezone},
+      );
+      others.push(
+        {start_time: first - 1, timezone},
+        {start_time: next, timezone},
       );
     });
-  });
-
-  it('isDifferentDay falls back to the device tz when the session has none', () => {
-    // 12:00 UTC can land on different calendar days depending on the device tz;
-    // the no-timezone branch must use that device day, so it agrees with an
-    // oracle built from the actual effective device tz.
-    const session: DrinkingSession = {start_time: Date.UTC(2024, 0, 15, 12, 0)};
-    const fmt = 'yyyy-MM-dd';
-    const deviceDay = formatInTimeZone(session.start_time, DEVICE_TZ, fmt);
-    const tokyoDay = formatInTimeZone(session.start_time, TOKYO, fmt);
-    expect(DSUtils.isDifferentDay(session, TOKYO)).toBe(deviceDay !== tokyoDay);
+    expect(
+      DSUtils.getSingleMonthDrinkingSessions('2024-01', [
+        ...others,
+        ...january,
+      ]),
+    ).toEqual(january);
   });
 });

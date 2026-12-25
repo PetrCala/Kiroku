@@ -8,12 +8,13 @@ import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import ScreenWrapper from '@components/ScreenWrapper';
 import Text from '@components/Text';
 import TimeOfDayInput from '@components/TimeOfDayInput';
-import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import type {DrinkingSessionNavigatorParamList} from '@libs/Navigation/types';
 import Navigation from '@libs/Navigation/Navigation';
+import {getTimeLabel, placeEndTime, placeStartTime} from '@libs/TimeOfDayUtils';
+import {getDay, getTimeOfDay} from '@libs/ZonedTime';
 import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
 import type SCREENS from '@src/SCREENS';
@@ -32,28 +33,52 @@ type SessionTimesScreenProps = StackScreenProps<
  * Both times here are absolute, which is what makes the `set_times` op they
  * produce safe to replay.
  *
- * The date is deliberately not editable here: it has its own screen, and the
- * hour and minute are read and written in the SESSION's timezone, so the
- * numbers shown are the ones on the session rather than converted ones.
+ * The day follows from the time (`TimeOfDayUtils`), and is shown where it isn't
+ * the session's own. A running session has no end yet, so only its start is
+ * here. The hour and minute are read and written in the SESSION's timezone, so
+ * the numbers shown are the ones on the session rather than converted ones.
  */
 function SessionTimesScreen({route}: SessionTimesScreenProps) {
   const {sessionId, backTo} = route.params;
-  const {translate} = useLocalize();
+  const {translate, preferredLocale} = useLocalize();
   const styles = useThemeStyles();
-  const userData = useCurrentUserData();
   const session = DSUtils.getDrinkingSessionData(sessionId);
+  const isOngoing = !!session?.ongoing;
+  const timezone = DSUtils.getSessionTimezone(session);
 
-  const timezone =
-    session?.timezone ??
-    userData?.timezone?.selected ??
-    CONST.DEFAULT_TIME_ZONE.selected;
+  const [startTime, setStartTime] = useState(session?.start_time ?? 0);
+  const [endTime, setEndTime] = useState(session?.end_time ?? startTime);
+  // A session entered for a day comes in without hours. Its end goes along with
+  // the start until the user gives it one.
+  const isLive = session?.type === CONST.SESSION.TYPES.LIVE;
+  const [hasOwnEnd, setHasOwnEnd] = useState(isLive || endTime !== startTime);
 
-  const [startTime, setStartTime] = useState(
-    () => session?.start_time ?? Date.now(),
-  );
-  const [endTime, setEndTime] = useState(() => session?.end_time ?? Date.now());
+  const isInvalid = !isOngoing && endTime < startTime;
 
-  const isInvalid = endTime < startTime;
+  const changeStartTime = (newStartTime: number) => {
+    setStartTime(newStartTime);
+    if (!session) {
+      return;
+    }
+    if (!hasOwnEnd) {
+      setEndTime(newStartTime);
+      return;
+    }
+    // The end keeps its clock time, on the day that comes after the new start.
+    setEndTime(
+      placeEndTime(
+        getTimeOfDay(endTime, timezone),
+        newStartTime,
+        session,
+        timezone,
+      ),
+    );
+  };
+
+  const changeEndTime = (newEndTime: number, isTakenBack?: boolean) => {
+    setHasOwnEnd(!isTakenBack || isLive || newEndTime !== startTime);
+    setEndTime(newEndTime);
+  };
 
   const onGoBack = () => {
     if (backTo) {
@@ -67,7 +92,7 @@ function SessionTimesScreen({route}: SessionTimesScreenProps) {
     if (isInvalid) {
       return;
     }
-    DS.setSessionTimes(sessionId, startTime, endTime);
+    DS.setSessionTimes(sessionId, startTime, isOngoing ? undefined : endTime);
     onGoBack();
   };
 
@@ -87,22 +112,44 @@ function SessionTimesScreen({route}: SessionTimesScreenProps) {
         ) : (
           <>
             <Text style={styles.mb3}>
-              {translate('sessionTimesScreen.prompt')}
+              {translate(
+                isOngoing
+                  ? 'sessionTimesScreen.promptOngoing'
+                  : 'sessionTimesScreen.prompt',
+              )}
             </Text>
             <TimeOfDayInput
               value={startTime}
               timezone={timezone}
-              onChange={setStartTime}
-              label={translate('sessionTimesScreen.start')}
+              placeTime={time => placeStartTime(time, session, timezone)}
+              onChange={changeStartTime}
+              label={getTimeLabel(
+                translate('sessionTimesScreen.start'),
+                startTime,
+                timezone,
+                DSUtils.getSessionDay(session),
+                {translate, preferredLocale},
+              )}
               testIDPrefix="session-start-time"
             />
-            <TimeOfDayInput
-              value={endTime}
-              timezone={timezone}
-              onChange={setEndTime}
-              label={translate('sessionTimesScreen.end')}
-              testIDPrefix="session-end-time"
-            />
+            {!isOngoing && (
+              <TimeOfDayInput
+                value={endTime}
+                timezone={timezone}
+                placeTime={time =>
+                  placeEndTime(time, startTime, session, timezone)
+                }
+                onChange={changeEndTime}
+                label={getTimeLabel(
+                  translate('sessionTimesScreen.end'),
+                  endTime,
+                  timezone,
+                  getDay(startTime, timezone),
+                  {translate, preferredLocale},
+                )}
+                testIDPrefix="session-end-time"
+              />
+            )}
             {!!isInvalid && (
               <FormHelpMessage
                 message={translate('sessionTimesScreen.error.endBeforeStart')}

@@ -7,6 +7,7 @@
  */
 import {act, render, screen} from '@testing-library/react-native';
 import React, {Profiler} from 'react';
+import type {DateData} from 'react-native-calendars';
 import Onyx from 'react-native-onyx';
 import MonthlyOverviewCard from '@components/Items/MonthlyOverviewCard';
 import useCachedDrinkingSessions from '@hooks/useCachedDrinkingSessions';
@@ -82,24 +83,21 @@ jest.mock('@components/Charts/PeriodBarList', () => ({
   __esModule: true,
   PeriodBarList: () => null,
 }));
-jest.mock('@libs/actions/Statistics', () => ({
-  __esModule: true,
-  default: {backfillSessionTimeParts: jest.fn()},
-}));
 
-function HomeCard() {
-  const stats = useHomeStats(DECEMBER);
+type CardProps = {month?: DateData};
+
+function HomeCard({month = DECEMBER}: CardProps) {
+  const stats = useHomeStats(month);
   return <MonthlyOverviewCard stats={stats} showWeeklyUnits={false} />;
 }
 
-function ProfileCard() {
+function ProfileCard({month = DECEMBER}: CardProps) {
   const [sessionsByUser] = useCachedDrinkingSessions();
   const stats = useUserMonthlyStats({
     userID: ME,
-    visibleDate: DECEMBER,
+    visibleDate: month,
     drinkingSessionData: sessionsByUser?.[ME],
     preferences: PREFERENCES,
-    timezone: undefined,
     isLoading: false,
   });
   return <MonthlyOverviewCard stats={stats} showWeeklyUnits={false} />;
@@ -157,6 +155,9 @@ function expectCard({
   }).toEqual({units, sessions, dry});
 }
 
+/** Whether the card says its month is still going on. */
+const isToDate = () => screen.queryAllByText(/to date/).length > 0;
+
 beforeAll(() => {
   Onyx.init({keys: ONYXKEYS});
 });
@@ -190,13 +191,17 @@ describe.each([
 ])('the month card on $place', ({Month}) => {
   const onRender = jest.fn();
 
-  async function open() {
+  async function openCard(month?: DateData) {
     render(
       <Profiler id="month" onRender={onRender}>
-        <Month />
+        <Month month={month} />
       </Profiler>,
     );
     await pass(1500);
+  }
+
+  async function open() {
+    await openCard();
     expectCard({units: '3', sessions: '1', dry: '23/24'});
   }
 
@@ -213,6 +218,71 @@ describe.each([
     const now = Date.now();
     await add('night', beers(4, new Date(now), {end_time: now}));
     expectCard({units: '7', sessions: '2', dry: '22/24'});
+  });
+
+  it("counts a session on tomorrow's date at once", async () => {
+    // 25 December on Kiritimati already, and the 24th from Los Angeles to
+    // Auckland.
+    jest.setSystemTime(new Date('2026-12-24T10:30:00Z'));
+    await openCard();
+    expectCard({units: '3', sessions: '1', dry: '23/24'});
+    await add(
+      'later',
+      beers(2, new Date('2026-12-24T10:15:00Z'), {
+        timezone: 'Pacific/Kiritimati' as DrinkingSession['timezone'],
+      }),
+    );
+    expectCard({units: '5', sessions: '2', dry: '23/25'});
+  });
+
+  describe('on 31 December, with a session on 1 January already', () => {
+    beforeEach(() => {
+      // From Los Angeles to Auckland, and past midnight on Kiritimati.
+      jest.setSystemTime(new Date('2026-12-31T10:30:00Z'));
+    });
+    const addJanuary = () =>
+      add(
+        'january',
+        beers(2, new Date('2026-12-31T10:15:00Z'), {
+          timezone: 'Pacific/Kiritimati' as DrinkingSession['timezone'],
+        }),
+      );
+
+    it('still has December as the current month', async () => {
+      await openCard();
+      expectCard({units: '3', sessions: '1', dry: '30/31'});
+      expect(isToDate()).toBe(true);
+      await addJanuary();
+      expectCard({units: '3', sessions: '1', dry: '30/31'});
+      expect(isToDate()).toBe(true);
+    });
+
+    it('has that session in January', async () => {
+      await openCard(dateToDateData(new Date(2027, 0, 1)));
+      expectCard({units: '0', sessions: '0', dry: '0/0'});
+      await addJanuary();
+      expectCard({units: '2', sessions: '1', dry: '0/1'});
+      expect(isToDate()).toBe(true);
+    });
+  });
+
+  it("puts a session in the month of its own day, not of this device's", async () => {
+    await open();
+    // Still 30 November in Pago Pago, on 1 December from Los Angeles to
+    // Auckland.
+    await add(
+      'before',
+      beers(50, new Date('2026-12-01T10:30:00Z'), {
+        timezone: 'Pacific/Pago_Pago' as DrinkingSession['timezone'],
+      }),
+    );
+    expectCard({units: '3', sessions: '1', dry: '23/24'});
+  });
+
+  it('passes over a session without a start', async () => {
+    await open();
+    await add('echo', {drinks: {1: {beer: 9}}, ongoing: false});
+    expectCard({units: '3', sessions: '1', dry: '23/24'});
   });
 
   it('moves on to the new day at midnight, every midnight', async () => {
@@ -252,5 +322,24 @@ describe.each([
     expect(onRender).not.toHaveBeenCalled();
     await pass(2000);
     expect(onRender).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the month card on Home, with a session running', () => {
+  it("reaches to the day it's on where it takes place", async () => {
+    jest.setSystemTime(new Date('2026-12-24T10:30:00Z'));
+    render(<HomeCard />);
+    await pass(1500);
+    expectCard({units: '3', sessions: '1', dry: '23/24'});
+    // Only here so far: the server's copy comes later.
+    Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, {
+      ...beers(2, new Date('2026-12-24T10:15:00Z'), {
+        id: 'live',
+        ongoing: true,
+        timezone: 'Pacific/Kiritimati' as DrinkingSession['timezone'],
+      }),
+    });
+    await pass(1500);
+    expectCard({units: '5', sessions: '1', dry: '24/25'});
   });
 });

@@ -1,6 +1,6 @@
+import {getSessionTimezone} from '@libs/DrinkingSessionUtils';
 import {getSessionEntries} from '@libs/SessionEntries';
 import {resolveLocalParts} from '@libs/Statistics/localParts';
-import {isStoredLocalParts} from '@libs/Statistics/sessionTimeParts';
 import CONST from '@src/CONST';
 import type {
   DrinkingSession,
@@ -76,44 +76,24 @@ function getTimeBucket(hour: number): TimeBucket {
   return 'late';
 }
 
-/**
- * The local hour of `ts` in the session's timezone: from the parts stored on
- * the session when they were computed under that timezone (no `Intl` work),
- * otherwise resolved from the raw stamp.
- */
+/** The hour the clock showed at `ts` where the session took place. */
 function getLocalHour(
   session: DrinkingSession,
   ts: number,
-  defaultTimezone: string,
 ): number | undefined {
-  const timezone = session.timezone ?? defaultTimezone;
-  const stored =
-    session.drinksTimeParts?.tz === timezone
-      ? session.drinksTimeParts.byTs[ts]
-      : undefined;
-  if (isStoredLocalParts(stored)) {
-    return stored.h;
-  }
-  try {
-    return resolveLocalParts(ts, timezone)?.localHour;
-  } catch {
-    return undefined;
-  }
+  return resolveLocalParts(ts, getSessionTimezone(session))?.localHour;
 }
 
 /**
  * The drinks of a session as ranker entries, read through the Sessions v2
  * adapter so legacy buckets and v2 entries rank the same way.
  */
-function toRankEntries(
-  session: DrinkingSession,
-  defaultTimezone: string = CONST.DEFAULT_TIME_ZONE.selected,
-): RankEntry[] {
+function toRankEntries(session: DrinkingSession): RankEntry[] {
   const hourByTs = new Map<number, number | undefined>();
   return getSessionEntries(session).map(entry => {
     let hour = hourByTs.get(entry.ts);
     if (!hourByTs.has(entry.ts)) {
-      hour = getLocalHour(session, entry.ts, defaultTimezone);
+      hour = getLocalHour(session, entry.ts);
       hourByTs.set(entry.ts, hour);
     }
     return {key: entry.key, count: entry.count, ts: entry.ts, hour};
@@ -159,9 +139,6 @@ function smooth(
 type BuildDrinkProfileOptions = {
   /** The profile's `computed_at`; defaults to now. */
   now?: number;
-
-  /** The timezone for sessions that don't carry one; defaults to the device's. */
-  defaultTimezone?: string;
 };
 
 /**
@@ -176,8 +153,7 @@ function buildDrinkProfile(
   sessions: DrinkingSessionList | undefined,
   options: BuildDrinkProfileOptions = {},
 ): DrinkProfile {
-  const {now = Date.now(), defaultTimezone = CONST.DEFAULT_TIME_ZONE.selected} =
-    options;
+  const {now = Date.now()} = options;
   const recentSessions = Object.values(sessions ?? {})
     .filter(
       (session): session is DrinkingSession =>
@@ -205,7 +181,7 @@ function buildDrinkProfile(
   let sessionCount = 0;
   let weight = 1;
   for (const session of recentSessions) {
-    const entries = toRankEntries(session, defaultTimezone);
+    const entries = toRankEntries(session);
     const drinkTotal = entries.reduce((sum, entry) => sum + entry.count, 0);
     if (drinkTotal <= 0) {
       // A session without drinks casts no vote and doesn't age the others.
@@ -292,10 +268,9 @@ function getLatestDrinkKey(
 function rankDrinkKeys(
   profile: DrinkProfile,
   session?: DrinkingSession,
-  defaultTimezone: string = CONST.DEFAULT_TIME_ZONE.selected,
 ): DrinkKey[] {
   const startHour = session
-    ? getLocalHour(session, session.start_time, defaultTimezone)
+    ? getLocalHour(session, session.start_time)
     : undefined;
   const distribution =
     startHour === undefined
@@ -318,9 +293,8 @@ function rankDrinkKeys(
 function rankQuickAdd(
   profile: DrinkProfile,
   session?: DrinkingSession,
-  defaultTimezone: string = CONST.DEFAULT_TIME_ZONE.selected,
 ): DrinkKey[] {
-  const ranked = rankDrinkKeys(profile, session, defaultTimezone);
+  const ranked = rankDrinkKeys(profile, session);
   const latest = getLatestDrinkKey(session);
   if (!latest) {
     return ranked;

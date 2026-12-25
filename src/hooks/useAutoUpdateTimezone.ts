@@ -1,69 +1,59 @@
 import {useEffect} from 'react';
+import {useOnyx} from 'react-native-onyx';
 import useCurrentUserData from '@hooks/useCurrentUserData';
-import DateUtils from '@libs/DateUtils';
-import {getDeviceTimezone} from '@libs/TimezoneUtils';
+import {getCanonicalTimezone, getDeviceTimezone} from '@libs/TimezoneUtils';
+import ONYXKEYS from '@src/ONYXKEYS';
 import * as UserData from '@userActions/UserData';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import useAppFocusEvent from './useAppFocusEvent';
 
 /**
- * Keeps the stored timezone in sync with the device when the user's timezone is
- * set to update automatically. Runs once user data is loaded (login) and each
- * time the app returns to the foreground, so crossing a timezone boundary with
- * the app already warm is reflected without a restart. Foreground auto-updates
- * are throttled via DateUtils.canUpdateTimezone.
+ * Moves the account to the device's timezone while the account's is automatic, or
+ * when it has none yet: once app open has answered, and each time the app comes
+ * to the front after that.
  *
- * The device timezone is normalized before comparison so a deprecated IANA name
- * (which the action rewrites to its modern equivalent on write) does not trigger
- * an endless update loop.
+ * What's stored on the device before the answer isn't enough to go by. It can be
+ * half a record, or say "automatic" when the user has since picked a timezone on
+ * another device, and the write would undo that. That can still happen when the
+ * app comes to the front, if the pick hasn't reached this device yet.
+ *
+ * It must never run because the stored timezone changed. The server can refuse
+ * the write, which puts the old value back, and a second device in another
+ * timezone writes its own. Answering either one with a new write would go on for
+ * ever. This way each is tried again the next time the app comes to the front.
  */
 function useAutoUpdateTimezone() {
   const currentUserData = useCurrentUserData();
-  const timezone = currentUserData?.timezone;
-  const isUserDataLoaded = !isEmptyObject(currentUserData);
+  const [hasAppOpenAnswered] = useOnyx(ONYXKEYS.USER_DATA_HYDRATED);
+  const isReady =
+    hasAppOpenAnswered === true && !isEmptyObject(currentUserData);
 
   const updateTimezone = () => {
-    // Validated before it is persisted: a name this engine will not accept back
-    // as a `timeZone` option would be written to the user's profile and then
-    // throw out of every formatter that reads it. See `@libs/TimezoneUtils`.
-    const deviceTimezone = getDeviceTimezone();
-
-    const proposedTimezone = DateUtils.formatToSupportedTimezone({
-      automatic: true,
-      selected: deviceTimezone,
-    });
-
-    // First-set: no timezone stored yet → default to automatic on this device.
-    if (!timezone?.selected) {
-      UserData.updateAutomaticTimezone(proposedTimezone);
-      DateUtils.setTimezoneUpdated();
+    if (!isReady) {
       return;
     }
 
-    // Auto-update: only when automatic, the device actually moved, and we are
-    // outside the throttle window.
-    if (
-      timezone.automatic &&
-      timezone.selected !== proposedTimezone.selected &&
-      DateUtils.canUpdateTimezone()
-    ) {
-      UserData.updateAutomaticTimezone(proposedTimezone);
-      DateUtils.setTimezoneUpdated();
+    const {selected, automatic} = currentUserData.timezone ?? {};
+    const deviceTimezone = getDeviceTimezone();
+    const isUpToDate =
+      !!selected &&
+      (!automatic || getCanonicalTimezone(selected) === deviceTimezone);
+    if (isUpToDate) {
+      return;
     }
+    UserData.updateAutomaticTimezone({
+      automatic: true,
+      selected: deviceTimezone,
+    });
   };
 
   useAppFocusEvent(updateTimezone);
 
   useEffect(() => {
-    if (!isUserDataLoaded) {
-      // Wait until user data has hydrated before attempting any sync.
-      return;
-    }
     updateTimezone();
-    // `updateTimezone` reads fresh values on each render; only re-run the
-    // login-time sync when user data first becomes available.
+    // `updateTimezone` is left out on purpose, see above.
     // eslint-disable-next-line react-compiler/react-compiler, react-hooks/exhaustive-deps
-  }, [isUserDataLoaded]);
+  }, [isReady]);
 }
 
 export default useAutoUpdateTimezone;

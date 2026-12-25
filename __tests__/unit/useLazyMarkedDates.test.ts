@@ -32,6 +32,14 @@ jest.mock('@hooks/useResolvedPalette', () => {
   };
 });
 
+jest.mock('@context/global/FirebaseContext', () => ({
+  useFirebase: () => ({auth: {currentUser: {uid: 'me'}}}),
+}));
+let mockAccountTimezone: string | undefined;
+jest.mock('@components/OnyxProvider', () => ({
+  useUserData: () => ({me: {timezone: {selected: mockAccountTimezone}}}),
+}));
+
 jest.mock('@userActions/Calendar', () => ({
   __esModule: true,
   setSessionsCalendarMonthsLoadedForUser: jest.fn(),
@@ -63,11 +71,32 @@ jest.mock('react-native-onyx', () => {
 
 const TEST_UID = 'user-123';
 
+/**
+ * 15 June from Los Angeles to Auckland, 16 June on Kiritimati, 14 June in Pago
+ * Pago.
+ */
+const NOW = Date.parse('2026-06-15T10:30:00Z');
+
 beforeEach(() => {
+  jest.useFakeTimers({now: NOW});
   // Default: friend profile (no canonical floor). Self-path tests opt in.
   mockUserDataList = undefined;
+  mockAccountTimezone = undefined;
   jest.clearAllMocks();
 });
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+function getMonthTotal(
+  result: {current: ReturnType<typeof useLazyMarkedDates>},
+  monthKey: string,
+): number | undefined {
+  return result.current.calendarMonths.find(
+    month => month.monthKey === monthKey,
+  )?.totalUnits;
+}
 
 function makePreferences(): Preferences {
   return {
@@ -419,7 +448,7 @@ describe('useLazyMarkedDates ongoing overlay', () => {
 
     // 1 (finished) + 2 (live) = 3 units on the day and in the month total.
     expect(result.current.unitsMap.get(dayKey)).toBe(3);
-    expect(result.current.monthlyTotalsMap.get(monthKey)).toBe(3);
+    expect(getMonthTotal(result, monthKey)).toBe(3);
     expect(result.current.markedDates[dayKey]).toBeDefined();
 
     const entries = result.current.sessionEntriesByDay.get(dayKey) ?? [];
@@ -552,40 +581,35 @@ describe('useLazyMarkedDates incremental derivation', () => {
   });
 
   test('deriveFullRangeToFloor derives to the canonical floor without writing the depth lever', () => {
-    jest.useFakeTimers();
-    try {
-      const earliest = subMonths(new Date(), 10);
-      mockUserDataList = {
-        [TEST_UID]: {earliest_session_at: earliest.getTime()},
-      };
-      const prefs = makePreferences();
-      const sessions = {
-        s1: {start_time: earliest.getTime(), timezone: 'UTC', drinks: {}},
-      } as unknown as DrinkingSessionList;
+    const earliest = subMonths(new Date(), 10);
+    mockUserDataList = {
+      [TEST_UID]: {earliest_session_at: earliest.getTime()},
+    };
+    const prefs = makePreferences();
+    const sessions = {
+      s1: {start_time: earliest.getTime(), timezone: 'UTC', drinks: {}},
+    } as unknown as DrinkingSessionList;
 
-      const {result} = renderHook(() =>
-        useLazyMarkedDates(TEST_UID, sessions, prefs, undefined, {
-          deriveFullRangeToFloor: true,
-        }),
-      );
+    const {result} = renderHook(() =>
+      useLazyMarkedDates(TEST_UID, sessions, prefs, undefined, {
+        deriveFullRangeToFloor: true,
+      }),
+    );
 
-      // The whole tracked range is derived up front (no loadUpTo needed):
-      // months from the earliest tracked month through the current one.
-      expect(result.current.calendarMonths.length).toBe(11);
-      expect(getLoadedFrom(result).getTime()).toBe(
-        startOfMonth(earliest).getTime(),
-      );
+    // The whole tracked range is derived up front (no loadUpTo needed):
+    // months from the earliest tracked month through the current one.
+    expect(result.current.calendarMonths.length).toBe(11);
+    expect(getLoadedFrom(result).getTime()).toBe(
+      startOfMonth(earliest).getTime(),
+    );
 
-      // …and the persisted depth lever was never touched (the full-range
-      // derivation must not pollute the compact calendar's / Statistics'
-      // shared depth).
-      jest.advanceTimersByTime(1000);
-      expect(
-        Calendar.setSessionsCalendarMonthsLoadedForUser,
-      ).not.toHaveBeenCalled();
-    } finally {
-      jest.useRealTimers();
-    }
+    // …and the persisted depth lever was never touched (the full-range
+    // derivation must not pollute the compact calendar's / Statistics'
+    // shared depth).
+    jest.advanceTimersByTime(1000);
+    expect(
+      Calendar.setSessionsCalendarMonthsLoadedForUser,
+    ).not.toHaveBeenCalled();
   });
 
   test('deriveFullRangeToFloor is a no-op without a canonical floor (friend)', () => {
@@ -599,7 +623,7 @@ describe('useLazyMarkedDates incremental derivation', () => {
     expect(result.current.calendarMonths.length).toBe(1);
   });
 
-  test('merged outputs keep their contracts (green sober days, units, sparse month totals)', () => {
+  test('merged outputs keep their contracts (green sober days, units, month totals)', () => {
     const prefs = makePreferences();
     const today = new Date();
     const sessions = {
@@ -629,18 +653,121 @@ describe('useLazyMarkedDates incremental derivation', () => {
     const soberKey =
       `${previousMonth.getFullYear()}-${pad(previousMonth.getMonth() + 1)}-01` as DateString;
 
-    // Session day: marked, in unitsMap, in the (sparse) month totals.
+    // Session day: marked, in unitsMap, in its month's total.
     expect(result.current.markedDates[todayKey]).toBeDefined();
     expect(result.current.unitsMap.get(todayKey)).toBe(1);
-    expect(result.current.monthlyTotalsMap.get(monthKey)).toBe(1);
-    // Sober in-range day: green marking, no units entry, no month-total entry.
+    expect(getMonthTotal(result, monthKey)).toBe(1);
+    // Sober in-range day: green marking, no units entry.
     expect(result.current.markedDates[soberKey]).toEqual({
       color: '#00ff00',
       isAlcoholFree: true,
     });
     expect(result.current.unitsMap.has(soberKey)).toBe(false);
-    expect(result.current.monthlyTotalsMap.has(soberKey.slice(0, 7))).toBe(
-      false,
+    expect(getMonthTotal(result, soberKey.slice(0, 7))).toBe(0);
+  });
+});
+
+describe("useLazyMarkedDates goes by each session's own day", () => {
+  const at = (iso: string) => Date.parse(iso);
+  const beer = (
+    id: string,
+    start: string,
+    timezone?: string,
+    more?: Partial<DrinkingSession>,
+  ) =>
+    ({
+      id,
+      start_time: at(start),
+      timezone,
+      drinks: {[at(start)]: {beer: 1}},
+      ...more,
+    }) as DrinkingSession;
+  const open = (sessions: DrinkingSessionList, live?: DrinkingSession) => {
+    const prefs = makePreferences();
+    return renderHook(() => useLazyMarkedDates(TEST_UID, sessions, prefs, live))
+      .result;
+  };
+  const daysWithUnits = (result: ReturnType<typeof open>) =>
+    [...result.current.unitsMap.keys()].sort();
+
+  test("a session on tomorrow's date is there at once", () => {
+    const result = open({
+      s1: beer('s1', '2026-06-15T10:15:00Z', 'Pacific/Kiritimati'),
+      s2: beer('s2', '2026-06-15T10:15:00Z', 'Pacific/Pago_Pago'),
+    });
+
+    expect(result.current.lastDay).toBe('2026-06-16');
+    expect(daysWithUnits(result)).toEqual(['2026-06-14', '2026-06-16']);
+    expect(getMonthTotal(result, '2026-06')).toBe(2);
+    // The day between has no session and is a day all the same.
+    expect(
+      result.current.markedDates['2026-06-15' as DateString],
+    ).toBeDefined();
+    expect(
+      result.current.markedDates['2026-06-17' as DateString],
+    ).toBeUndefined();
+  });
+
+  test('so is one in the next month', () => {
+    jest.setSystemTime(at('2026-06-30T10:30:00Z'));
+    const result = open({
+      s1: beer('s1', '2026-06-30T10:15:00Z', 'Pacific/Kiritimati'),
+    });
+
+    expect(result.current.calendarMonths.map(month => month.monthKey)).toEqual([
+      '2026-06',
+      '2026-07',
+    ]);
+    expect(result.current.calendarMonths.at(-1)?.dayData.size).toBe(1);
+    expect(getMonthTotal(result, '2026-07')).toBe(1);
+    // June is whole now.
+    expect(result.current.calendarMonths.at(0)?.dayData.size).toBe(30);
+  });
+
+  test('a running session is on its own day too', () => {
+    const result = open(
+      {},
+      beer('live', '2026-06-15T10:15:00Z', 'Pacific/Kiritimati', {
+        ongoing: true,
+      }),
     );
+
+    expect(daysWithUnits(result)).toEqual(['2026-06-16']);
+    expect(getMonthTotal(result, '2026-06')).toBe(1);
+  });
+
+  test("a session without a timezone is on the account's day", () => {
+    mockAccountTimezone = 'Pacific/Pago_Pago';
+    expect(
+      daysWithUnits(open({s1: beer('s1', '2026-06-15T10:15:00Z')})),
+    ).toEqual(['2026-06-14']);
+  });
+
+  test("tracking started on the first session's own day", () => {
+    // 1 March on this device, and the last of February where it was.
+    const first = beer('s1', '2026-03-01T10:15:00Z', 'Pacific/Pago_Pago');
+    mockUserDataList = {[TEST_UID]: {earliest_session_at: first.start_time}};
+    const result = open({s1: first});
+    act(() => {
+      result.current.loadUpTo(subMonths(new Date(), 60));
+    });
+
+    expect(result.current.trackingStartDay).toBe('2026-02-28');
+    expect(daysWithUnits(result)).toEqual(['2026-02-28']);
+  });
+
+  test('a session without a start is passed over', () => {
+    const echo = {id: 'echo', timezone: 'UTC'} as unknown as DrinkingSession;
+    const result = open(
+      {echo, s1: beer('s1', '2026-06-10T10:15:00Z', 'UTC')},
+      {...echo, ongoing: true},
+    );
+
+    expect(result.current.lastDay).toBe('2026-06-15');
+    expect(result.current.trackingStartDay).toBe('2026-06-10');
+    expect(daysWithUnits(result)).toEqual(['2026-06-10']);
+    expect([...result.current.sessionEntriesByDay.keys()]).toEqual([
+      '2026-06-10',
+    ]);
   });
 });

@@ -1,20 +1,18 @@
 import React, {useCallback, useMemo, useState} from 'react';
 import {StyleSheet, View} from 'react-native';
-import {endOfDay} from 'date-fns';
-import {toZonedTime} from 'date-fns-tz';
+import {endOfDay, min} from 'date-fns';
 import type {StackScreenProps} from '@react-navigation/stack';
 import type {DayOverviewNavigatorParamList} from '@libs/Navigation/types';
 import type SCREENS from '@src/SCREENS';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
 import Navigation from '@libs/Navigation/Navigation';
 import useStartEditSessionForDate from '@hooks/useStartEditSessionForDate';
-import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useFriendPreferences from '@hooks/useFriendPreferences';
 import useDrinkingSessionsFetch from '@hooks/useDrinkingSessionsFetch';
-import {dateStringToDate, dateToDateData} from '@libs/DataHandling';
+import {dateStringToDate, dateToDateData, formatDate} from '@libs/DataHandling';
 import CONST from '@src/CONST';
 import ScreenWrapper from '@components/ScreenWrapper';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
@@ -28,6 +26,7 @@ import useLocalize from '@hooks/useLocalize';
 import useReadyAfterScreenTransition from '@hooks/useReadyAfterScreenTransition';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useToday from '@hooks/useToday';
 import variables from '@styles/variables';
 import {useOnyx} from 'react-native-onyx';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -50,20 +49,7 @@ function DayOverviewScreen({route}: DayOverviewScreenProps) {
   const isSelf = user?.uid === userID;
   const startEditSessionForDate = useStartEditSessionForDate();
   const [loadingText] = useOnyx(ONYXKEYS.APP_LOADING_TEXT);
-  const userData = useCurrentUserData();
-  // The add-session date picker spans the user's calendar days in their selected
-  // timezone, so the "today" cap matches the day they actually live in rather
-  // than the device's local day.
-  const timezone =
-    userData?.timezone?.selected ?? CONST.DEFAULT_TIME_ZONE.selected;
-  // `toZonedTime` goes through Intl (slow on Hermes) and this screen re-renders
-  // on calendar scroll, so snapshot "today" in the user's tz once per tz change
-  // rather than recomputing it every frame.
-  const todayInTz = useMemo(
-    () => toZonedTime(new Date(), timezone),
-    [timezone],
-  );
-  const maxDate = useMemo(() => endOfDay(todayInTz), [todayInTz]);
+  const today = useToday();
 
   // Self reads the current user's sessions from the dedicated hook, widened
   // on demand by the same month-window fetch a friend's data comes through
@@ -111,7 +97,7 @@ function DayOverviewScreen({route}: DayOverviewScreenProps) {
   const onPickDate = useCallback(
     (selectedDate: Date) => {
       setIsDatePickerVisible(false);
-      startEditSessionForDate(selectedDate);
+      startEditSessionForDate(formatDate(selectedDate));
     },
     [startEditSessionForDate],
   );
@@ -205,8 +191,12 @@ function DayOverviewScreen({route}: DayOverviewScreenProps) {
           mode="single"
           isVisible={isDatePickerVisible}
           title={translate('dayOverviewScreen.selectSessionDate')}
-          initialDate={visibleDay ? dateStringToDate(visibleDay) : todayInTz}
-          maxDate={maxDate}
+          // The day in view can be tomorrow, where a session already is.
+          initialDate={min([
+            visibleDay ? dateStringToDate(visibleDay) : today,
+            endOfDay(today),
+          ])}
+          maxDate={endOfDay(today)}
           applyText={translate('common.confirm')}
           cancelText={translate('common.cancel')}
           onApply={onPickDate}
