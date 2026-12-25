@@ -15,6 +15,7 @@ import * as FeatureFlags from '@libs/FeatureFlags';
 import getPlatform from '@libs/getPlatform';
 import type {PlusOffering} from '@libs/Plus/store';
 import PlusScreen from '@screens/Settings/Plus/PlusScreen';
+// eslint-disable-next-line no-restricted-imports -- what lies over what is in the real styles
 import {defaultStyles} from '@styles/index';
 import CONST from '@src/CONST';
 import en from '@src/languages/en';
