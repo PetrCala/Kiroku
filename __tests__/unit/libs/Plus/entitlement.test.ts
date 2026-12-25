@@ -1,7 +1,12 @@
 /* eslint-disable @typescript-eslint/naming-convention -- the record has the server's names */
 
 /** Who has Plus (docs/premium.md, 6): the server or this phone's store says so. */
-import {getPlusState, hasPlus} from '@libs/Plus/entitlement';
+import {
+  getPlusState,
+  hasPlus,
+  hasSubscription,
+  isSettled,
+} from '@libs/Plus/entitlement';
 import type {PlusStateInput} from '@libs/Plus/entitlement';
 import type {PlusRecord, PlusStoreState} from '@src/types/onyx';
 
@@ -116,6 +121,7 @@ describe('getPlusState', () => {
       neverEnds: false,
       willRenew: true,
       store: 'APP_STORE',
+      paidIn: 'APP_STORE',
     });
   });
 
@@ -187,7 +193,7 @@ describe('getPlusState', () => {
   it('tells somebody whose Plus ended when that was', () => {
     const expires_at = NOW - 10 * DAY;
     // The news of the end can get lost, so an old "active" is over as well.
-    (['expired', 'active', 'cancelled'] as const).forEach(status =>
+    (['expired', 'active'] as const).forEach(status =>
       expect(
         getState({serverRecord: {...record, status, expires_at}}),
       ).toMatchObject({
@@ -197,9 +203,18 @@ describe('getPlusState', () => {
         willRenew: false,
       }),
     );
-    expect(
-      getState({serverRecord: {...record, status: 'paused', expires_at}}),
-    ).toMatchObject({hasPlus: false, status: 'paused'});
+  });
+
+  it('keeps showing a subscription that the store may bring back', () => {
+    const expires_at = NOW - 10 * DAY;
+    (['cancelled', 'grace_period', 'paused'] as const).forEach(status => {
+      const state = getState({serverRecord: {...record, status, expires_at}});
+      expect(state).toMatchObject({hasPlus: false, status, willRenew: false});
+      expect(hasSubscription(state)).toBe(true);
+      // There's nothing to end about a gift.
+      const gift = {...record, status, expires_at, store: 'KIROKU'};
+      expect(getState({serverRecord: gift}).status).toBe('expired');
+    });
   });
 
   it.each<[unknown]>([
@@ -234,4 +249,61 @@ describe('getPlusState', () => {
     });
     expect(play('expired')).toMatchObject({hasPlus: false, status: 'expired'});
   });
+});
+
+describe('hasSubscription', () => {
+  it('is for whoever has Plus or may get it back, and for no one else', () => {
+    const over = {expires_at: NOW - 10 * DAY};
+    const has = (change: Partial<PlusRecord>) =>
+      hasSubscription(getState({serverRecord: {...record, ...change}}));
+    expect(has({})).toBe(true);
+    expect(has({store: 'KIROKU', never_ends: true})).toBe(true);
+    expect(has({...over, status: 'grace_period'})).toBe(true);
+    expect(has({...over, status: 'active'})).toBe(false);
+    expect(has({status: 'expired'})).toBe(false);
+    expect(hasSubscription(getState({}))).toBe(false);
+  });
+});
+
+describe('the store that may still charge', () => {
+  const paidIn = (
+    change: Partial<PlusRecord>,
+    input: Partial<PlusStateInput> = {},
+  ) => getState({serverRecord: {...record, ...change}, ...input}).paidIn;
+
+  it('is known until the subscription is called over', () => {
+    const over = {expires_at: NOW - 10 * DAY};
+    expect(paidIn({store: 'PLAY_STORE'})).toBe('PLAY_STORE');
+    // No news of its end isn't its end.
+    expect(paidIn({...over, status: 'active'})).toBe('APP_STORE');
+    expect(paidIn({...over, status: 'grace_period'})).toBe('APP_STORE');
+    expect(paidIn({...over, status: 'expired'})).toBeUndefined();
+    expect(paidIn({store: undefined})).toBe('UNKNOWN_STORE');
+  });
+
+  it('is nobody for a gift, unless they pay besides', () => {
+    const gift = {never_ends: true} as const;
+    expect(paidIn({...gift, store: 'KIROKU'})).toBeUndefined();
+    expect(paidIn({...gift, store: 'PROMOTIONAL'})).toBeUndefined();
+    expect(paidIn({...gift, store: 'KIROKU'}, {storeState})).toBe('APP_STORE');
+  });
+
+  it("goes by this phone's store before the server has heard", () => {
+    expect(getState({storeState}).paidIn).toBe('APP_STORE');
+    expect(getState({storeState, accountID: 'account-b'}).paidIn).toBe(
+      undefined,
+    );
+    expect(getState({}).paidIn).toBeUndefined();
+  });
+});
+
+it('lets a screen take silence for a no only without a connection', () => {
+  const unknown = getState({isLoaded: false});
+  expect(isSettled(unknown, false)).toBe(false);
+  expect(isSettled(unknown, true)).toBe(true);
+  expect(isSettled(getState({}), false)).toBe(true);
+  // A yes that was stored holds without one.
+  const stored = getState({isLoaded: false, serverRecord: record});
+  expect(isSettled(stored, true)).toBe(true);
+  expect(stored.hasPlus).toBe(true);
 });

@@ -61,10 +61,20 @@ type PlusState = {
    * `PROMOTIONAL`), or `KIROKU` for our own gift. For `openManagePlus`.
    */
   store?: string;
+
+  /**
+   * The store that may still charge for it, in the same words. There for as
+   * long as the subscription isn't called over, whether or not it gives Plus
+   * now. Absent when nobody pays: for a gift, and after the end.
+   */
+  paidIn?: string;
 };
 
 /** What the two sides have in common, once checked. */
-type Entitlement = Omit<PlusState, 'isKnown' | 'hasPlus' | 'hasServerPlus'>;
+type Entitlement = Omit<
+  PlusState,
+  'isKnown' | 'hasPlus' | 'hasServerPlus' | 'paidIn'
+>;
 
 type PlusStateInput = {
   /** `USER_PRIVATE_DATA.plus` */
@@ -100,6 +110,19 @@ const STORE_STATUSES: readonly PlusStoreStatus[] = [
   'grace_period',
 ];
 
+/**
+ * A subscription that stands like this can come back by itself, also once it
+ * gives nothing any more: the store tries the card again, or the pause ends.
+ */
+const HELD_STATUSES: readonly PlusStatus[] = [
+  'cancelled',
+  'grace_period',
+  'paused',
+];
+
+/** For a subscription that doesn't say where it was bought. */
+const UNKNOWN_STORE = 'UNKNOWN_STORE';
+
 const NO_ENTITLEMENT: Entitlement = {
   status: 'none',
   neverEnds: false,
@@ -114,6 +137,11 @@ function readTime(value: unknown): Timestamp | undefined {
 
 function readText(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined;
+}
+
+/** Whether nobody pays for it: our own gift, or one made in RevenueCat. */
+function isGift({store}: Pick<PlusState, 'store'>): boolean {
+  return store === 'KIROKU' || store === 'PROMOTIONAL';
 }
 
 /** Whether something that isn't over yet still counts at `now`. */
@@ -199,6 +227,7 @@ function getLabState(
         neverEnds: false,
         willRenew: true,
         store: 'APP_STORE',
+        paidIn: 'APP_STORE',
       };
     case 'grace_period':
       return {
@@ -209,6 +238,7 @@ function getLabState(
         neverEnds: false,
         willRenew: true,
         store: 'APP_STORE',
+        paidIn: 'APP_STORE',
       };
     case 'expired':
       return {
@@ -246,11 +276,16 @@ function getPlusState({
   const store = readStoreState(storeState, accountID);
   const hasServerPlus = hasPlus(serverRecord, now);
   const hasStorePlus = !!store && isRunning(store, now);
+  // Also under a gift, which is what the page then shows.
+  const paid = [record, hasStorePlus ? store : undefined].find(
+    one => one && one.status !== 'expired' && !isGift(one),
+  );
   const known = {
     // A yes needs no waiting for.
     isKnown: isLoaded || hasServerPlus || hasStorePlus,
     hasPlus: hasServerPlus || hasStorePlus,
     hasServerPlus,
+    ...(paid && {paidIn: paid.store ?? UNKNOWN_STORE}),
   };
 
   if (record && hasServerPlus) {
@@ -263,16 +298,42 @@ function getPlusState({
     return {...known, ...store};
   }
   if (record) {
+    const isHeld = HELD_STATUSES.includes(record.status) && !isGift(record);
     return {
       ...known,
       ...record,
       // It can still say "active" when the news of its end got lost.
-      status: record.status === 'paused' ? 'paused' : 'expired',
+      status: isHeld ? record.status : 'expired',
       willRenew: false,
     };
   }
   return {...known, ...NO_ENTITLEMENT};
 }
 
-export {getPlusState, hasPlus, LATE_RENEWAL_MS};
+/**
+ * Whether there's a subscription to see and to end. Without Plus as well, for
+ * as long as the store may bring it back. It says nothing about what they can
+ * use: that's `hasPlus`.
+ */
+function hasSubscription(state: PlusState): boolean {
+  return state.hasPlus || HELD_STATUSES.includes(state.status);
+}
+
+/**
+ * Whether a screen can go by `hasPlus` now. Without a connection no answer is
+ * coming, so a screen that isn't told of a yes takes it for a no, and doesn't
+ * wait for ever. The ads do wait: they go by `isKnown`.
+ */
+function isSettled({isKnown}: PlusState, isOffline: boolean): boolean {
+  return isKnown || isOffline;
+}
+
+export {
+  getPlusState,
+  hasPlus,
+  hasSubscription,
+  isGift,
+  isSettled,
+  LATE_RENEWAL_MS,
+};
 export type {PlusState, PlusStateInput, PlusStatus};
