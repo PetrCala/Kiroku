@@ -80,17 +80,18 @@ jobs:
           echo "APK_URL=$APK_URL" >> "$GITHUB_OUTPUT"
           echo "Build under test: $APK_URL" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # The oldest Android the app supports on a small screen, the newest one on an ordinary phone,
-      # and a tablet on the version from which large screens ignore the app's portrait lock.
+      # The oldest Android the app supports on a small screen, and the newest one whose emulator
+      # works on a machine without a GPU, once as a phone with the three navigation buttons and once
+      # as a tablet with the gesture bar. The README says what is wrong with the images after 36.
       - name: Pick the devices
         id: devices
         env:
           PICKED: ${{ inputs.DEVICES }}
         run: |
           devices="$(jq -cn --arg picked "$PICKED" '[
-            {name: "small-phone", api: "24", profile: "small_phone", account: 0},
-            {name: "phone", api: "37.2", profile: "medium_phone", account: 1},
-            {name: "tablet", api: "36", profile: "medium_tablet", account: 2}
+            {name: "small-phone", api: "24", profile: "small_phone", navigation: "default", account: 0},
+            {name: "phone", api: "36", profile: "medium_phone", navigation: "buttons", account: 1},
+            {name: "tablet", api: "36", profile: "medium_tablet", navigation: "default", account: 2}
           ] | map(select($picked == "all" or .name == $picked))')"
           echo "DEVICES=$devices" >> "$GITHUB_OUTPUT"
 
@@ -140,7 +141,8 @@ jobs:
         env:
           API_LEVEL: ${{ matrix.device.api }}
           PROFILE: ${{ matrix.device.profile }}
-        run: e2e/native/scripts/bootEmulator.sh "$API_LEVEL" "$PROFILE"
+          NAVIGATION: ${{ matrix.device.navigation }}
+        run: e2e/native/scripts/bootEmulator.sh "$API_LEVEL" "$PROFILE" "$NAVIGATION"
 
       - name: Run the flows
         env:
