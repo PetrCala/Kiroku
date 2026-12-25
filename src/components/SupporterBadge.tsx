@@ -85,11 +85,10 @@ type SupporterBadgeForUserProps = {
  * (current user or a friend) and renders the base badge. Keeps the base
  * component free of state coupling so it remains snapshot-friendly.
  *
- * Short-circuits to `null` when the supporter tier is hidden for this build,
- * before touching Onyx — saves the listener subscription on production
- * builds where the badge can never render.
- *
  * While Kiroku Plus is on, its coin takes the badge's place, in every build.
+ * With the plan off and the supporter tier hidden for this build it's `null`,
+ * without a subscription to anybody's data. Every badge listens to whether the
+ * plan is on.
  */
 function SupporterBadgeForUser({
   userID,
