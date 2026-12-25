@@ -14,6 +14,7 @@ import Log from '@libs/Log';
 import Navigation from '@libs/Navigation/Navigation';
 import navigationRef from '@libs/Navigation/navigationRef';
 import * as Pusher from '@libs/Pusher/pusher';
+import WatchBridge from '@libs/WatchBridge';
 import Timing from '@userActions/Timing';
 import ONYXKEYS from '@src/ONYXKEYS';
 import SCREENS from '@src/SCREENS';
@@ -147,8 +148,12 @@ async function signOut(auth: Auth) {
     // token, and it can't be queued (cleanupSession drops the queue). Bounded
     // and never throws, so sign-out can't hang on it. With no current user
     // (account just deleted, the server already dropped its devices) only the
-    // local FCM token is deleted.
-    await PushNotification.unregisterDevice(!!auth.currentUser);
+    // local FCM token is deleted. The Apple Watch's own sign-in ends the same
+    // way, at the same time, so that sign-out waits once.
+    await Promise.all([
+      PushNotification.unregisterDevice(!!auth.currentUser),
+      WatchBridge.unlink(),
+    ]);
     await fbSignOut(auth);
     Subscriptions.forget();
   } catch (error) {
