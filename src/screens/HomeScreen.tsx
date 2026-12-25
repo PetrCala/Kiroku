@@ -23,6 +23,8 @@ import MonthlyOverviewCard, {
 import ScreenWrapper from '@components/ScreenWrapper';
 import HomeBanner, {HomeBannerSkeleton} from '@components/Info/HomeBanner';
 import TipJarPromptCard from '@components/TipJarPromptCard';
+import PlusFullScreenAd from '@components/PlusAds/PlusFullScreenAd';
+import PlusHomeCard from '@components/PlusAds/PlusHomeCard';
 import useThemeStyles from '@hooks/useThemeStyles';
 import variables from '@styles/variables';
 import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
@@ -131,6 +133,8 @@ function HomeScreen({route}: HomeScreenProps) {
   // up, so the experiment that changes nothing is counted here too.
   useExperimentExposure('SESSION_FEED');
   useExperimentExposure('AA_CHECK');
+  // Kiroku Plus's own ads, or the tip jar's card: the first thing that differs.
+  useExperimentExposure('KIROKU_PLUS');
   // The bell in the header (docs/notifications.md). It reads its own data.
   const isBellShown = useFeatureFlag('NOTIFICATION_BELL');
   // The feed waits for its one-time screen (docs/session-feed.md, 8.10), which
@@ -278,6 +282,9 @@ function HomeScreen({route}: HomeScreenProps) {
             session summary closes, see TipJarPromptCard) it sits between the
             session banner and the overview. */}
         <TipJarPromptCard />
+        {/* Kiroku Plus has the same place while the plan is on: at most one of
+            the two ever shows. */}
+        <PlusHomeCard />
         {/* The overview sits above the calendar so its position stays fixed as
          *  the user pages months — the calendar's row count (5 vs 6 weeks)
          *  varies, and keeping it last confines that height change to the
@@ -472,6 +479,9 @@ function HomeScreen({route}: HomeScreenProps) {
           preferences={preferences}
         />
       ) : null}
+      {/* Some hours after a finished session, on a return to Home. Not while
+          Home is busy: a page over it would hide what it's waiting for. */}
+      {isUserDataReady && !loadingText ? <PlusFullScreenAd /> : null}
     </>
   );
 }

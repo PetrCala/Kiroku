@@ -3,9 +3,10 @@
 
 /**
  * Home is where the session feed's two groups first differ, and where the
- * experiment that changes nothing is counted (docs/experiments.md §2.4). Both
+ * experiment that changes nothing is counted (docs/experiments.md §2.4). So does
+ * Kiroku Plus once it's tried out: its ads, or the tip jar's card. All of them
  * have to be counted in both groups: one that's missing, or only counted where
- * the feed is drawn, spoils the result and shows nowhere else.
+ * the new thing is drawn, spoils the result and shows nowhere else.
  */
 import {act, render} from '@testing-library/react-native';
 import React from 'react';
@@ -68,6 +69,8 @@ jest.mock('@components/NotificationCenter/NotificationBell', () =>
   mockNothing(),
 );
 jest.mock('@components/OfflineIndicator', () => mockNothing());
+jest.mock('@components/PlusAds/PlusFullScreenAd', () => mockNothing());
+jest.mock('@components/PlusAds/PlusHomeCard', () => mockNothing());
 jest.mock('@components/ProfileImage', () => mockNothing());
 jest.mock('@components/SessionInvitesCard', () => mockNothing());
 jest.mock('@components/SessionsCalendar', () => mockNothing());
@@ -169,8 +172,11 @@ afterEach(() => {
   act(() => FeatureFlags.setAccountID(null));
 });
 
-/** Home for an account, with the feed and the check at these shares. */
-async function renderHome(feed: number, check: number) {
+/**
+ * Home for an account, with the feed and the check at these shares. Kiroku Plus
+ * is only tried out when it's given one.
+ */
+async function renderHome(feed: number, check: number, plus?: number) {
   FeatureFlags.setAccountID(ACCOUNT);
   await Onyx.set(ONYXKEYS.CONFIG, {
     app_settings: {},
@@ -179,6 +185,7 @@ async function renderHome(feed: number, check: number) {
     experiments: {
       SESSION_FEED: experiment('feed_1', feed),
       AA_CHECK: experiment('check_1', check),
+      ...(plus !== undefined && {KIROKU_PLUS: experiment('plus_1', plus)}),
     },
   });
   const getHome = () => {
@@ -237,3 +244,15 @@ it.each([
     ]);
   },
 );
+
+it.each([
+  {plus: 100, group: 'treatment'},
+  {plus: 0, group: 'control'},
+])('Home counts Kiroku Plus in the $group group', async ({plus, group}) => {
+  await renderHome(0, 0, plus);
+  expect(mockLogOnce).toHaveBeenCalledWith(
+    expect.anything(),
+    'experiment_exposed',
+    {flag: 'KIROKU_PLUS', experiment: 'plus_1', group},
+  );
+});
