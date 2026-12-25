@@ -149,6 +149,8 @@ echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r') (API $A
 
 # Don't show the last typed character of a password.
 adb shell settings put system show_password 0
+# Show the on-screen keyboard even if the emulator counts as having a real one.
+adb shell settings put secure show_ime_with_hard_keyboard 1
 # The emulator is slow enough for the launcher to stop responding, and its dialog covers the app.
 # The app's own crashes and ANRs are read from the log.
 adb shell settings put global hide_error_dialogs 1
