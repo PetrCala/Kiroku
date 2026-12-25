@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The top-level state router (Phase 4, docs/apple-watch-mvp.md). It owns the
+/// The top-level state router. It owns the
 /// `SessionViewModel` and picks one of the four UI states:
 ///   - active session  -> the session tabs
 ///   - disconnected    -> "Open Kiroku on your phone"

@@ -4,8 +4,8 @@
 //
 //  Created by PetrCala on 07.07.2024.
 //
-//  Phase 4 (docs/apple-watch-mvp.md): the SwiftUI views are backed by a real
-//  DrinkingSession, not the old in-memory counter. This view model is a thin
+//  The SwiftUI views are backed by a real DrinkingSession, not the old
+//  in-memory counter. This view model is a thin
 //  @MainActor wrapper around the pure `LiveSessionController` (state) plus the
 //  phone-bridged credential (`SessionConnectivity` / `CredentialStore`) and the
 //  `KirokuAPI` client (network). It:
@@ -145,7 +145,9 @@ final class SessionViewModel: ObservableObject {
         let session = controller.begin(
             adopting: connectivity.ongoingSession,
             newId: PushID.generate(),
-            schemaV2: connectivity.sessionsV2Schema
+            schemaV2: connectivity.sessionsV2Schema,
+            // Left to the server, which knows whether the user chose private.
+            visibility: nil
         )
         syncPublished()
         haptics.play(.start)
