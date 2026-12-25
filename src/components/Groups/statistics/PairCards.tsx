@@ -98,7 +98,7 @@ function PairCards({cards, isOtherDaysOnly, onOpenMonth}: PairCardsProps) {
         <View style={styles.groupPairPerson}>
           <ProfileImage photoUrl={me.photoUrl} style={styles.groupPairPhoto} />
           <Text
-            style={[styles.statsCardTitle, styles.flexShrink1]}
+            style={[styles.statsCardTitle, styles.groupPairName]}
             numberOfLines={2}>
             {me.name}
           </Text>
@@ -108,7 +108,7 @@ function PairCards({cards, isOtherDaysOnly, onOpenMonth}: PairCardsProps) {
           <Text
             style={[
               styles.statsCardTitle,
-              styles.flexShrink1,
+              styles.groupPairName,
               styles.textAlignRight,
             ]}
             numberOfLines={2}>

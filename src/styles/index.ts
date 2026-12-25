@@ -4555,6 +4555,11 @@ const staticStyles = (theme: ThemeColors) =>
       display: 'none',
     },
 
+    // Something to say under the card, in line with the note there.
+    groupStatisticsNotice: {
+      paddingHorizontal: 26,
+    },
+
     // The two side by side: their names over the cards, and rows without photos.
     groupPairHeader: {
       flexDirection: 'row',
@@ -4573,6 +4578,13 @@ const staticStyles = (theme: ThemeColors) =>
 
     groupPairPersonEnd: {
       justifyContent: 'flex-end',
+    },
+
+    // Next to a photo, in the half that belongs to one of them. A text is as wide
+    // as its longest word on the web unless it's told that it may be narrower.
+    groupPairName: {
+      flexShrink: 1,
+      minWidth: 0,
     },
 
     groupPairLegend: {
