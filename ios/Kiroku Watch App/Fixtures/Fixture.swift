@@ -243,15 +243,24 @@ struct FixtureSettings: ViewModifier {
 /// The old screens with a phone and a server that answer, for the UI tests. No
 /// request leaves the watch.
 ///
-/// Both answer on a thread of their own, the way WatchConnectivity and
-/// URLSession do: Swift 6 stops an app whose main actor code is run there.
+/// The phone speaks on a thread of its own, the way WatchConnectivity does:
+/// Swift 6 stops an app whose main actor code is run there.
 ///
 /// `-KirokuOldScreens <name>` picks which kind of session a new one is.
 enum OldScreensFixture: String {
-    /// Written as ops. Once one was discarded, the phone starts its own.
+    /// Written as ops. Once the server has had one of each and a discard, the
+    /// phone starts a session of its own.
     case schema2 = "schema-2"
-    /// Written whole. Once one was discarded, the phone signs out.
+    /// Written whole. Once the server has had every kind of request, the phone
+    /// signs out.
     case legacy
+
+    private var requests: Set<String> {
+        switch self {
+        case .schema2: return ["start", "add_entry", "delete_entry", "discard"]
+        case .legacy: return ["start", "update", "save", "discard"]
+        }
+    }
 
     static let current: OldScreensFixture? = {
         let arguments = ProcessInfo.processInfo.arguments
@@ -262,10 +271,17 @@ enum OldScreensFixture: String {
     }()
 
     private static let phone = DispatchQueue(label: "fixture.phone")
+    private static let suite = "fixture.old-screens"
+
+    /// The queue has a place of its own, so that no other launch sends it.
+    static var opStore: SessionOpStore {
+        SessionOpStore(defaults: UserDefaults(suiteName: suite) ?? .standard)
+    }
 
     /// Before anything reads the disk: nothing is left there from other tests.
     func start() {
         CredentialStore.clear()
+        UserDefaults.standard.removePersistentDomain(forName: OldScreensFixture.suite)
         if let app = Bundle.main.bundleIdentifier {
             UserDefaults.standard.removePersistentDomain(forName: app)
         }
@@ -286,8 +302,8 @@ enum OldScreensFixture: String {
     }
 
     private func context() -> [String: Any] {
-        let hasDiscarded = FixtureServer.hasDiscarded.withLock { $0 }
-        if self == .legacy, hasDiscarded {
+        let isDone = FixtureServer.answered.withLock { requests.isSubset(of: $0) }
+        if self == .legacy, isDone {
             return ["v": 1, "signedIn": false]
         }
         let now = Int(Date().timeIntervalSince1970 * 1000)
@@ -300,7 +316,7 @@ enum OldScreensFixture: String {
             "apiEnv": "dev",
             "sessionsV2Schema": self == .schema2,
         ]
-        if hasDiscarded {
+        if isDone {
             context["ongoingSession"] = """
             {"start_time":\(now - 600_000),"end_time":\(now),"id":"fixture-phone-session","type":"live",\
             "ongoing":true,"blackout":false,"note":"","timezone":"Europe/Prague","schema_version":2,"entries":{"a":{"ts":\(now - 300_000),\
@@ -316,24 +332,20 @@ enum OldScreensFixture: String {
 /// `KirokuAPI`: watchOS doesn't ask a registered `URLProtocol`, and the
 /// requests would go out.
 struct FixtureServer: SessionWriting {
-    static let hasDiscarded = OSAllocatedUnfairLock(initialState: false)
+    /// The kinds of requests that were answered, an op by its type.
+    static let answered = OSAllocatedUnfairLock(initialState: Set<String>())
     private static let queue = DispatchQueue(label: "fixture.server")
 
-    func start(_: DrinkingSession) async throws -> KirokuAPIResponse { await answer() }
-    func update(_: DrinkingSession) async throws -> KirokuAPIResponse { await answer() }
-    func save(_: DrinkingSession) async throws -> KirokuAPIResponse { await answer() }
-    func apply(_: SessionOp) async throws -> KirokuAPIResponse { await answer() }
+    func start(_: DrinkingSession) async throws -> KirokuAPIResponse { await answer("start") }
+    func update(_: DrinkingSession) async throws -> KirokuAPIResponse { await answer("update") }
+    func save(_: DrinkingSession) async throws -> KirokuAPIResponse { await answer("save") }
+    func discard(sessionId _: String) async throws -> KirokuAPIResponse { await answer("discard") }
+    func apply(_ op: SessionOp) async throws -> KirokuAPIResponse { await answer(op.type) }
 
-    func discard(sessionId _: String) async throws -> KirokuAPIResponse {
-        let response = await answer()
-        FixtureServer.hasDiscarded.withLock { $0 = true }
-        return response
-    }
-
-    private func answer() async -> KirokuAPIResponse {
+    private func answer(_ request: String) async -> KirokuAPIResponse {
         await withCheckedContinuation { continuation in
             FixtureServer.queue.asyncAfter(deadline: .now() + 0.2) {
-                dispatchPrecondition(condition: .notOnQueue(.main))
+                _ = FixtureServer.answered.withLock { $0.insert(request) }
                 continuation.resume(returning: KirokuAPIResponse(statusCode: 200, jsonCode: 200, body: Data()))
             }
         }

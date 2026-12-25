@@ -98,15 +98,19 @@ final class Kiroku_Watch_AppTests: XCTestCase {
             StoredCredential(idToken: "token-\(number)", uid: "uid-1", expiresAt: 4_102_444_800_000, apiEnv: "dev")
         }
         CredentialStore.save(credential(0))
-        let saved = expectation(description: "all saved")
-        DispatchQueue.global().async {
+        let saving = DispatchGroup()
+        DispatchQueue.global().async(group: saving) {
             for number in 1...200 {
                 CredentialStore.save(credential(number))
             }
-            saved.fulfill()
         }
-        let missing = (1...200).filter { _ in CredentialStore.load() == nil }.count
-        wait(for: [saved], timeout: 60)
+        var reads = 0
+        var missing = 0
+        while saving.wait(timeout: .now()) == .timedOut {
+            reads += 1
+            missing += CredentialStore.load() == nil ? 1 : 0
+        }
+        XCTAssertGreaterThan(reads, 10, "hardly anything was read in between")
         XCTAssertEqual(missing, 0)
         XCTAssertEqual(CredentialStore.load(), credential(200))
     }

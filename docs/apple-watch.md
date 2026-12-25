@@ -179,7 +179,7 @@ After a start, the phone sends nothing until it has read everything above from i
 - `swift test --package-path ios/KirokuWatchCore` for the units, servings, names, colours and the merging of two copies.
 - `ios/Kiroku Watch AppTests` for the view model.
 - `ios/Kiroku Watch AppUITests` walks every state in §4 and attaches a picture of each. A test starts the app with `-KirokuFixture <name>`, which only debug builds know.
-- `OldScreensTests` there uses the old screens from start to end (`-KirokuOldScreens <name>`), with a phone and a server that answer off the main thread. Swift 6 stops an app whose main actor code is run there, and those screens are what users have while the flag is off.
+- `OldScreensTests` there uses the old screens from start to end (`-KirokuOldScreens <name>`), with a phone that speaks off the main thread and a stand-in for the server. Swift 6 stops an app whose main actor code is run there, and those screens are what users have while the flag is off.
 
 ## 11. Open, for the owner
 
