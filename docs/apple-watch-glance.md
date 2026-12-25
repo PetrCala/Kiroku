@@ -36,6 +36,8 @@ The first and the fifth ship without a new target. The other three share one wid
 - It runs in the app's process, in the background. The screens show the drink at once because their own model logged it (§3).
 - Signed out, or with the feature switched off, it opens the app and logs nothing.
 
+![The rebuilt session screen before and after the action logged a beer](images/apple-watch-log-a-drink.webp)
+
 Apple's own Shortcuts app has a complication with a "Run Shortcut" option, which could put logging one tap from the face without any extension of ours. Don't count on it: Apple's guide only describes shortcuts made on the iPhone, and the action lives in the watch app, so the iPhone may have nothing to offer. The same goes for the Action button's "Shortcut" choice on an Ultra. Try both on a watch before promising them to anyone.
 
 ### The widget and the complications
@@ -63,6 +65,8 @@ The same button for Control Center, the Smart Stack and the Action button of an 
 ### The Live Activity
 
 The phone's Live Activity already reaches the watch: by default a glass and a timer. It gets its own small layout (`supplementalActivityFamilies([.small])`): name, elapsed time, units, drinks. The rule from the phone holds: what iOS redacts stays redacted.
+
+![The small layout at 46 mm and 40 mm: running, dimmed, redacted, in English and Czech](images/apple-watch-live-activity.webp)
 
 `WKSupportsLiveActivityLaunchAttributeTypes` in the watch app's Info.plist makes a tap open Kiroku on the watch, on the running session, in place of a screen that says "Open on iPhone". This key can't sit behind the feature flag: with the flag off the tap opens the watch app as it was before, which picks up the phone's session its usual way. The layout has no button: the small layout is also what CarPlay shows.
 
