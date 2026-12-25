@@ -55,7 +55,7 @@ function ProfileOverview({userID, profileData}: ProfileOverviewProps) {
           {profileData.display_name}
         </Text>
         <View style={styles.ml1}>
-          <SupporterBadgeForUser userID={userID} size="medium" />
+          <SupporterBadgeForUser userID={userID} size="medium" isPressable />
         </View>
       </View>
     </View>

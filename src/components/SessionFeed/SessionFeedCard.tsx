@@ -115,6 +115,7 @@ function SessionFeedCard({
         onLongPress={onLongPress ? () => onLongPress(item) : undefined}
         testID={`session-feed-card-${sessionId}`}>
         <SessionFeedWho
+          ownerID={ownerID}
           photoUrl={profile?.photo_url}
           name={ownerName}
           description={`${sessionName} · ${day}`}
