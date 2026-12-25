@@ -23,8 +23,13 @@ appId: ${MAESTRO_APP_ID}
 - takeScreenshot: 03-after-undo
 
 # Another size and strength, once with the steps and once typed.
-- tapOn:
-    id: 'serving-details-bar'
+- runFlow:
+    when:
+      visible:
+        id: 'serving-details-bar'
+    commands:
+      - tapOn:
+          id: 'serving-details-bar'
 - tapOn:
     id: 'serving-size-more'
 - tapOn:
