@@ -22,7 +22,7 @@ struct SmallSessionView: View {
 
     var body: some View {
         content
-            .padding(.horizontal, 11)
+            .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             // One size of card for every text size, so past this the text would
@@ -51,10 +51,12 @@ private struct SmallSessionDetails: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                // Small enough that "Friday evening" is whole at 40 mm. Longer
+                // names are cut: the figure below is what the card is for.
                 Text(state.name)
                     .fontWeight(.semibold)
-                    .minimumScaleFactor(0.85)
+                    .minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 elapsed
             }
