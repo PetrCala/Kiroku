@@ -26,7 +26,7 @@ final class GlancePublisher {
 
     private let read: () -> GlanceStore.Reading
     private let save: (GlanceRecord) -> Bool
-    private let redraw: () -> Void
+    private let redraw: @MainActor () -> Void
     private let now: () -> Date
     private let settle: Duration
 
@@ -40,7 +40,7 @@ final class GlancePublisher {
     init(
         read: @escaping () -> GlanceStore.Reading,
         save: @escaping (GlanceRecord) -> Bool,
-        redraw: @escaping () -> Void,
+        redraw: @escaping @MainActor () -> Void,
         now: @escaping () -> Date = Date.init,
         settle: Duration = .seconds(1)
     ) {

@@ -74,37 +74,6 @@
 		FB000000000000000000000C /* SessionOpStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000C /* SessionOpStore.swift */; };
 		FB00000000000000000000C1 /* DrinkLogging.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00000000000000000000C1 /* DrinkLogging.swift */; };
 		FB00000000000000000000C2 /* GlanceState.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00000000000000000000C2 /* GlanceState.swift */; };
-		E0E0E0E0E0E0E0E0E0E00022 /* GlanceKind.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00019 /* GlanceKind.swift */; };
-		E0E0E0E0E0E0E0E0E0E00023 /* GlanceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0001A /* GlanceStore.swift */; };
-		E0E0E0E0E0E0E0E0E0E00024 /* LogDrinkButtonIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0001B /* LogDrinkButtonIntents.swift */; };
-		E0E0E0E0E0E0E0E0E0E00025 /* GlancePublisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0001C /* GlancePublisher.swift */; };
-		E0E0E0E0E0E0E0E0E0E00026 /* GlanceTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00021 /* GlanceTimeline.swift */; };
-		E0E0E0E0E0E0E0E0E0E00027 /* DrinkButton.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0001D /* DrinkButton.xcstrings */; };
-		E0E0E0E0E0E0E0E0E0E00028 /* GlanceStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0001F /* GlanceStoreTests.swift */; };
-		E0E0E0E0E0E0E0E0E0E00029 /* LogDrinkButtonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00020 /* LogDrinkButtonTests.swift */; };
-		E0E0E0E0E0E0E0E0E0E0002A /* ElapsedTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0000C /* ElapsedTime.swift */; };
-		E0E0E0E0E0E0E0E0E0E0002B /* GlanceCircularView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0000D /* GlanceCircularView.swift */; };
-		E0E0E0E0E0E0E0E0E0E0002C /* GlanceCornerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0000E /* GlanceCornerView.swift */; };
-		E0E0E0E0E0E0E0E0E0E0002D /* GlanceLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0000F /* GlanceLook.swift */; };
-		E0E0E0E0E0E0E0E0E0E0002E /* GlanceRectangularView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00010 /* GlanceRectangularView.swift */; };
-		E0E0E0E0E0E0E0E0E0E0002F /* GlanceWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00011 /* GlanceWidget.swift */; };
-		E0E0E0E0E0E0E0E0E0E00030 /* KirokuWatchWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00012 /* KirokuWatchWidgetsBundle.swift */; };
-		E0E0E0E0E0E0E0E0E0E00031 /* LogDrinkControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00013 /* LogDrinkControl.swift */; };
-		E0E0E0E0E0E0E0E0E0E00032 /* UnitsScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00014 /* UnitsScale.swift */; };
-		E0E0E0E0E0E0E0E0E0E00033 /* GlanceKind.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00019 /* GlanceKind.swift */; };
-		E0E0E0E0E0E0E0E0E0E00034 /* GlanceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0001A /* GlanceStore.swift */; };
-		E0E0E0E0E0E0E0E0E0E00035 /* LogDrinkButtonIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0001B /* LogDrinkButtonIntents.swift */; };
-		E0E0E0E0E0E0E0E0E0E00036 /* GlanceTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00021 /* GlanceTimeline.swift */; };
-		E0E0E0E0E0E0E0E0E0E00037 /* DrinkLogging.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00000000000000000000C1 /* DrinkLogging.swift */; };
-		E0E0E0E0E0E0E0E0E0E00038 /* DrinkingSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000004 /* DrinkingSession.swift */; };
-		E0E0E0E0E0E0E0E0E0E00039 /* GlanceState.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00000000000000000000C2 /* GlanceState.swift */; };
-		E0E0E0E0E0E0E0E0E0E0003A /* PushID.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000005 /* PushID.swift */; };
-		E0E0E0E0E0E0E0E0E0E0003B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00015 /* Assets.xcassets */; };
-		E0E0E0E0E0E0E0E0E0E0003C /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00016 /* Localizable.xcstrings */; };
-		E0E0E0E0E0E0E0E0E0E0003D /* DrinkButton.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0001D /* DrinkButton.xcstrings */; };
-		E0E0E0E0E0E0E0E0E0E0003E /* ExpensifyNeue-Bold.otf in Resources */ = {isa = PBXBuildFile; fileRef = 1777A343F31D8EAE6EB90ABA5CC06332 /* ExpensifyNeue-Bold.otf */; };
-		E0E0E0E0E0E0E0E0E0E0003F /* ExpensifyNeue-Regular.otf in Resources */ = {isa = PBXBuildFile; fileRef = FCBF9C1AD1D6D46631D118FD0EFF49A8 /* ExpensifyNeue-Regular.otf */; };
-		E0E0E0E0E0E0E0E0E0E00040 /* KirokuWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00002 /* KirokuWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		FB00000000000000000000D0 /* DrinkChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00000000000000000000D0 /* DrinkChoice.swift */; };
 		FB00000000000000000000D1 /* LogDrinkIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00000000000000000000D1 /* LogDrinkIntent.swift */; };
 		FB00000000000000000000D2 /* KirokuAppShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00000000000000000000D2 /* KirokuAppShortcuts.swift */; };
@@ -113,7 +82,38 @@
 		FB00000000000000000000D5 /* LogDrinkIntentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00000000000000000000D5 /* LogDrinkIntentTests.swift */; };
 		FB00000000000000000000D6 /* SmallSessionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00000000000000000000D6 /* SmallSessionView.swift */; };
 		FB00000000000000000000D7 /* ElapsedTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00000000000000000000D7 /* ElapsedTime.swift */; };
-		E0E0E0E0E0E0E0E0E0E00051 /* GlancePublisherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00050 /* GlancePublisherTests.swift */; };
+		E0E0E0E0E0E0E0E0E0E00024 /* GlanceKind.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00019 /* GlanceKind.swift */; };
+		E0E0E0E0E0E0E0E0E0E00025 /* GlanceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0001A /* GlanceStore.swift */; };
+		E0E0E0E0E0E0E0E0E0E00026 /* LogDrinkButtonIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0001B /* LogDrinkButtonIntents.swift */; };
+		E0E0E0E0E0E0E0E0E0E00027 /* GlancePublisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0001C /* GlancePublisher.swift */; };
+		E0E0E0E0E0E0E0E0E0E00028 /* DrinkKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00022 /* DrinkKey.swift */; };
+		E0E0E0E0E0E0E0E0E0E00029 /* GlanceTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00023 /* GlanceTimeline.swift */; };
+		E0E0E0E0E0E0E0E0E0E0002A /* DrinkButton.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0001D /* DrinkButton.xcstrings */; };
+		E0E0E0E0E0E0E0E0E0E0002B /* GlancePublisherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0001F /* GlancePublisherTests.swift */; };
+		E0E0E0E0E0E0E0E0E0E0002C /* GlanceStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00020 /* GlanceStoreTests.swift */; };
+		E0E0E0E0E0E0E0E0E0E0002D /* LogDrinkButtonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00021 /* LogDrinkButtonTests.swift */; };
+		E0E0E0E0E0E0E0E0E0E0002E /* ElapsedTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0000C /* ElapsedTime.swift */; };
+		E0E0E0E0E0E0E0E0E0E0002F /* GlanceCircularView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0000D /* GlanceCircularView.swift */; };
+		E0E0E0E0E0E0E0E0E0E00030 /* GlanceCornerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0000E /* GlanceCornerView.swift */; };
+		E0E0E0E0E0E0E0E0E0E00031 /* GlanceLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0000F /* GlanceLook.swift */; };
+		E0E0E0E0E0E0E0E0E0E00032 /* GlanceRectangularView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00010 /* GlanceRectangularView.swift */; };
+		E0E0E0E0E0E0E0E0E0E00033 /* GlanceWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00011 /* GlanceWidget.swift */; };
+		E0E0E0E0E0E0E0E0E0E00034 /* KirokuWatchWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00012 /* KirokuWatchWidgetsBundle.swift */; };
+		E0E0E0E0E0E0E0E0E0E00035 /* LogDrinkControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00013 /* LogDrinkControl.swift */; };
+		E0E0E0E0E0E0E0E0E0E00036 /* UnitsScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00014 /* UnitsScale.swift */; };
+		E0E0E0E0E0E0E0E0E0E00037 /* GlanceKind.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00019 /* GlanceKind.swift */; };
+		E0E0E0E0E0E0E0E0E0E00038 /* GlanceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0001A /* GlanceStore.swift */; };
+		E0E0E0E0E0E0E0E0E0E00039 /* LogDrinkButtonIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0001B /* LogDrinkButtonIntents.swift */; };
+		E0E0E0E0E0E0E0E0E0E0003A /* DrinkKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00022 /* DrinkKey.swift */; };
+		E0E0E0E0E0E0E0E0E0E0003B /* GlanceTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00023 /* GlanceTimeline.swift */; };
+		E0E0E0E0E0E0E0E0E0E0003C /* DrinkLogging.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00000000000000000000C1 /* DrinkLogging.swift */; };
+		E0E0E0E0E0E0E0E0E0E0003D /* GlanceState.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00000000000000000000C2 /* GlanceState.swift */; };
+		E0E0E0E0E0E0E0E0E0E0003E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00015 /* Assets.xcassets */; };
+		E0E0E0E0E0E0E0E0E0E0003F /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00016 /* Localizable.xcstrings */; };
+		E0E0E0E0E0E0E0E0E0E00040 /* DrinkButton.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E0001D /* DrinkButton.xcstrings */; };
+		E0E0E0E0E0E0E0E0E0E00041 /* ExpensifyNeue-Bold.otf in Resources */ = {isa = PBXBuildFile; fileRef = 1777A343F31D8EAE6EB90ABA5CC06332 /* ExpensifyNeue-Bold.otf */; };
+		E0E0E0E0E0E0E0E0E0E00042 /* ExpensifyNeue-Regular.otf in Resources */ = {isa = PBXBuildFile; fileRef = FCBF9C1AD1D6D46631D118FD0EFF49A8 /* ExpensifyNeue-Regular.otf */; };
+		E0E0E0E0E0E0E0E0E0E00043 /* KirokuWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E0E0E0E0E0E0E0E0E0E00002 /* KirokuWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -190,7 +190,7 @@
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				E0E0E0E0E0E0E0E0E0E00040 /* KirokuWatchWidgets.appex in Embed Foundation Extensions */,
+				E0E0E0E0E0E0E0E0E0E00043 /* KirokuWatchWidgets.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -320,11 +320,12 @@
 		E0E0E0E0E0E0E0E0E0E0001C /* GlancePublisher.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GlancePublisher.swift; sourceTree = "<group>"; };
 		E0E0E0E0E0E0E0E0E0E0001D /* DrinkButton.xcstrings */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json.xcstrings; path = DrinkButton.xcstrings; sourceTree = "<group>"; };
 		E0E0E0E0E0E0E0E0E0E0001E /* Kiroku-Watch-App.entitlements */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.entitlements; path = "Kiroku-Watch-App.entitlements"; sourceTree = "<group>"; };
-		E0E0E0E0E0E0E0E0E0E0001F /* GlanceStoreTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GlanceStoreTests.swift; sourceTree = "<group>"; };
-		E0E0E0E0E0E0E0E0E0E00020 /* LogDrinkButtonTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LogDrinkButtonTests.swift; sourceTree = "<group>"; };
-		E0E0E0E0E0E0E0E0E0E00021 /* GlanceTimeline.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = GlanceTimeline.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/GlanceTimeline.swift; sourceTree = SOURCE_ROOT; };
+		E0E0E0E0E0E0E0E0E0E0001F /* GlancePublisherTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GlancePublisherTests.swift; sourceTree = "<group>"; };
+		E0E0E0E0E0E0E0E0E0E00020 /* GlanceStoreTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GlanceStoreTests.swift; sourceTree = "<group>"; };
+		E0E0E0E0E0E0E0E0E0E00021 /* LogDrinkButtonTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LogDrinkButtonTests.swift; sourceTree = "<group>"; };
+		E0E0E0E0E0E0E0E0E0E00022 /* DrinkKey.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = DrinkKey.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/DrinkKey.swift; sourceTree = SOURCE_ROOT; };
+		E0E0E0E0E0E0E0E0E0E00023 /* GlanceTimeline.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = GlanceTimeline.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/GlanceTimeline.swift; sourceTree = SOURCE_ROOT; };
 		E0E0E0E0E0E0E0E0E0E00002 /* KirokuWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KirokuWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		E0E0E0E0E0E0E0E0E0E00050 /* GlancePublisherTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GlancePublisherTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -441,10 +442,10 @@
 			isa = PBXGroup;
 			children = (
 				5AFE612BFBD88D03D71A637ED725B1C6 /* Kiroku_Watch_AppTests.swift */,
-				E0E0E0E0E0E0E0E0E0E0001F /* GlanceStoreTests.swift */,
-				E0E0E0E0E0E0E0E0E0E00020 /* LogDrinkButtonTests.swift */,
 				FA00000000000000000000D5 /* LogDrinkIntentTests.swift */,
-				E0E0E0E0E0E0E0E0E0E00050 /* GlancePublisherTests.swift */,
+				E0E0E0E0E0E0E0E0E0E0001F /* GlancePublisherTests.swift */,
+				E0E0E0E0E0E0E0E0E0E00020 /* GlanceStoreTests.swift */,
+				E0E0E0E0E0E0E0E0E0E00021 /* LogDrinkButtonTests.swift */,
 			);
 			path = "Kiroku Watch AppTests";
 			sourceTree = "<group>";
@@ -664,7 +665,8 @@
 				FA000000000000000000000B /* SessionOpOutbox.swift */,
 				FA00000000000000000000C1 /* DrinkLogging.swift */,
 				FA00000000000000000000C2 /* GlanceState.swift */,
-				E0E0E0E0E0E0E0E0E0E00021 /* GlanceTimeline.swift */,
+				E0E0E0E0E0E0E0E0E0E00022 /* DrinkKey.swift */,
+				E0E0E0E0E0E0E0E0E0E00023 /* GlanceTimeline.swift */,
 			);
 			name = KirokuWatchCore;
 			sourceTree = "<group>";
@@ -963,9 +965,9 @@
 			files = (
 				035C31412C1E2603431E7F1593EA2AF3 /* Assets.xcassets in Resources */,
 				D4EB4C4B472CFB5C1C447FC0D70B6A6E /* PrivacyInfo.xcprivacy in Resources */,
-				E0E0E0E0E0E0E0E0E0E00027 /* DrinkButton.xcstrings in Resources */,
 				FB00000000000000000000D3 /* Intents.xcstrings in Resources */,
 				FB00000000000000000000D4 /* AppShortcuts.xcstrings in Resources */,
+				E0E0E0E0E0E0E0E0E0E0002A /* DrinkButton.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -973,11 +975,11 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E0E0E0E0E0E0E0E0E0E0003B /* Assets.xcassets in Resources */,
-				E0E0E0E0E0E0E0E0E0E0003C /* Localizable.xcstrings in Resources */,
-				E0E0E0E0E0E0E0E0E0E0003D /* DrinkButton.xcstrings in Resources */,
-				E0E0E0E0E0E0E0E0E0E0003E /* ExpensifyNeue-Bold.otf in Resources */,
-				E0E0E0E0E0E0E0E0E0E0003F /* ExpensifyNeue-Regular.otf in Resources */,
+				E0E0E0E0E0E0E0E0E0E0003E /* Assets.xcassets in Resources */,
+				E0E0E0E0E0E0E0E0E0E0003F /* Localizable.xcstrings in Resources */,
+				E0E0E0E0E0E0E0E0E0E00040 /* DrinkButton.xcstrings in Resources */,
+				E0E0E0E0E0E0E0E0E0E00041 /* ExpensifyNeue-Bold.otf in Resources */,
+				E0E0E0E0E0E0E0E0E0E00042 /* ExpensifyNeue-Regular.otf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1262,11 +1264,12 @@
 				6E05CC7FD00177EE114BE7541BE9EF1A /* UnitModel.swift in Sources */,
 				35346397021C5BB6272FEF86A02996A7 /* UnitSelectionView.swift in Sources */,
 				3BD88658F60D39CD04148ADB /* SessionHeaderView.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E00022 /* GlanceKind.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E00023 /* GlanceStore.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E00024 /* LogDrinkButtonIntents.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E00025 /* GlancePublisher.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E00026 /* GlanceTimeline.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E00024 /* GlanceKind.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E00025 /* GlanceStore.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E00026 /* LogDrinkButtonIntents.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E00027 /* GlancePublisher.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E00028 /* DrinkKey.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E00029 /* GlanceTimeline.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1305,10 +1308,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				8308E9663D6A74638FA6E5CDAEB9E063 /* Kiroku_Watch_AppTests.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E00028 /* GlanceStoreTests.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E00029 /* LogDrinkButtonTests.swift in Sources */,
 				FB00000000000000000000D5 /* LogDrinkIntentTests.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E00051 /* GlancePublisherTests.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E0002B /* GlancePublisherTests.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E0002C /* GlanceStoreTests.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E0002D /* LogDrinkButtonTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1316,23 +1319,22 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E0E0E0E0E0E0E0E0E0E0002A /* ElapsedTime.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E0002B /* GlanceCircularView.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E0002C /* GlanceCornerView.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E0002D /* GlanceLook.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E0002E /* GlanceRectangularView.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E0002F /* GlanceWidget.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E00030 /* KirokuWatchWidgetsBundle.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E00031 /* LogDrinkControl.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E00032 /* UnitsScale.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E00033 /* GlanceKind.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E00034 /* GlanceStore.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E00035 /* LogDrinkButtonIntents.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E00036 /* GlanceTimeline.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E00037 /* DrinkLogging.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E00038 /* DrinkingSession.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E00039 /* GlanceState.swift in Sources */,
-				E0E0E0E0E0E0E0E0E0E0003A /* PushID.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E0002E /* ElapsedTime.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E0002F /* GlanceCircularView.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E00030 /* GlanceCornerView.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E00031 /* GlanceLook.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E00032 /* GlanceRectangularView.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E00033 /* GlanceWidget.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E00034 /* KirokuWatchWidgetsBundle.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E00035 /* LogDrinkControl.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E00036 /* UnitsScale.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E00037 /* GlanceKind.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E00038 /* GlanceStore.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E00039 /* LogDrinkButtonIntents.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E0003A /* DrinkKey.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E0003B /* GlanceTimeline.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E0003C /* DrinkLogging.swift in Sources */,
+				E0E0E0E0E0E0E0E0E0E0003D /* GlanceState.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -4003,7 +4005,7 @@
 			};
 			name = ReleaseAdHoc;
 		};
-		E0E0E0E0E0E0E0E0E0E00041 /* Release */ = {
+		E0E0E0E0E0E0E0E0E0E00044 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_ANALYZER_NONNULL = YES;
@@ -4043,7 +4045,7 @@
 			};
 			name = Release;
 		};
-		E0E0E0E0E0E0E0E0E0E00042 /* Debug */ = {
+		E0E0E0E0E0E0E0E0E0E00045 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_ANALYZER_NONNULL = YES;
@@ -4082,7 +4084,7 @@
 			};
 			name = Debug;
 		};
-		E0E0E0E0E0E0E0E0E0E00043 /* DebugAdHoc */ = {
+		E0E0E0E0E0E0E0E0E0E00046 /* DebugAdHoc */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_ANALYZER_NONNULL = YES;
@@ -4121,7 +4123,7 @@
 			};
 			name = DebugAdHoc;
 		};
-		E0E0E0E0E0E0E0E0E0E00044 /* DebugProduction */ = {
+		E0E0E0E0E0E0E0E0E0E00047 /* DebugProduction */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_ANALYZER_NONNULL = YES;
@@ -4160,7 +4162,7 @@
 			};
 			name = DebugProduction;
 		};
-		E0E0E0E0E0E0E0E0E0E00045 /* DebugDevelopment */ = {
+		E0E0E0E0E0E0E0E0E0E00048 /* DebugDevelopment */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_ANALYZER_NONNULL = YES;
@@ -4199,7 +4201,7 @@
 			};
 			name = DebugDevelopment;
 		};
-		E0E0E0E0E0E0E0E0E0E00046 /* ReleaseAdHoc */ = {
+		E0E0E0E0E0E0E0E0E0E00049 /* ReleaseAdHoc */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_ANALYZER_NONNULL = YES;
@@ -4239,7 +4241,7 @@
 			};
 			name = ReleaseAdHoc;
 		};
-		E0E0E0E0E0E0E0E0E0E00047 /* ReleaseDevelopment */ = {
+		E0E0E0E0E0E0E0E0E0E0004A /* ReleaseDevelopment */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_ANALYZER_NONNULL = YES;
@@ -4279,7 +4281,7 @@
 			};
 			name = ReleaseDevelopment;
 		};
-		E0E0E0E0E0E0E0E0E0E00048 /* ReleaseProduction */ = {
+		E0E0E0E0E0E0E0E0E0E0004B /* ReleaseProduction */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_ANALYZER_NONNULL = YES;
@@ -4430,14 +4432,14 @@
 		E0E0E0E0E0E0E0E0E0E00009 /* Build configuration list for PBXNativeTarget "KirokuWatchWidgets" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				E0E0E0E0E0E0E0E0E0E00041 /* Release */,
-				E0E0E0E0E0E0E0E0E0E00042 /* Debug */,
-				E0E0E0E0E0E0E0E0E0E00043 /* DebugAdHoc */,
-				E0E0E0E0E0E0E0E0E0E00044 /* DebugProduction */,
-				E0E0E0E0E0E0E0E0E0E00045 /* DebugDevelopment */,
-				E0E0E0E0E0E0E0E0E0E00046 /* ReleaseAdHoc */,
-				E0E0E0E0E0E0E0E0E0E00047 /* ReleaseDevelopment */,
-				E0E0E0E0E0E0E0E0E0E00048 /* ReleaseProduction */,
+				E0E0E0E0E0E0E0E0E0E00044 /* Release */,
+				E0E0E0E0E0E0E0E0E0E00045 /* Debug */,
+				E0E0E0E0E0E0E0E0E0E00046 /* DebugAdHoc */,
+				E0E0E0E0E0E0E0E0E0E00047 /* DebugProduction */,
+				E0E0E0E0E0E0E0E0E0E00048 /* DebugDevelopment */,
+				E0E0E0E0E0E0E0E0E0E00049 /* ReleaseAdHoc */,
+				E0E0E0E0E0E0E0E0E0E0004A /* ReleaseDevelopment */,
+				E0E0E0E0E0E0E0E0E0E0004B /* ReleaseProduction */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
