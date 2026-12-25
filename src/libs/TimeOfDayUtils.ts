@@ -82,10 +82,11 @@ function placeStartTime(
 }
 
 /**
- * A new end for `session`, now that it starts at `start`: after the start and
- * as close to the old end as can be, so a night runs over midnight. Not on a
- * later day that's still in the future, though. The end is then on the start's
- * day and before it, which is for the screen to refuse.
+ * A new end for `session`, now that it starts at `start`: the next such time
+ * after the start, so a night runs over midnight. Never by the old end, which is
+ * hours off when somebody forgot to end the session. Not on a later day that's
+ * still in the future, though. The end is then on the start's day and before it,
+ * which is for the screen to refuse.
  */
 function placeEndTime(
   time: TimeOfDay,
@@ -94,18 +95,21 @@ function placeEndTime(
   timezone: string,
   now = Date.now(),
 ): number {
-  const oldEnd = session.end_time ?? session.start_time;
-  const startDay = getDay(start, timezone);
-  const candidates = [
-    ...getOccurrences(time, oldEnd, timezone),
-    ...getOccurrences(time, start, timezone),
-  ].filter(
-    ts => ts >= start && (ts <= now || getDay(ts, timezone) === startDay),
+  const {end_time: oldEnd = session.start_time} = session;
+  const old = getTimeOfDay(oldEnd, timezone);
+  if (
+    oldEnd >= start &&
+    old.hours === time.hours &&
+    old.minutes === time.minutes
+  ) {
+    return oldEnd;
+  }
+  const next = Math.min(
+    ...getOccurrences(time, start, timezone).filter(ts => ts >= start),
   );
-  return (
-    getClosest(candidates, oldEnd) ??
-    setTimeOfDay(start, timezone, time.hours, time.minutes)
-  );
+  return next <= now || getDay(next, timezone) === getDay(start, timezone)
+    ? next
+    : setTimeOfDay(start, timezone, time.hours, time.minutes);
 }
 
 /**

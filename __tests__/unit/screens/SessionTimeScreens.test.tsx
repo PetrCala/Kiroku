@@ -262,6 +262,23 @@ describe('SessionTimesScreen', () => {
     expect(field('start-time-hours').props.value).toBe('20');
   });
 
+  it('takes the typing back when the field is emptied key by key', async () => {
+    show(SessionTimesScreen, {
+      start_time: at('2026-12-13 23:00'),
+      end_time: at('2026-12-14 03:00'),
+    });
+    // 02 is nearer on the next day, which is only a stop on the way.
+    type('start-time-hours', '2', '');
+    fireEvent(field('start-time-hours'), 'blur');
+    expect(field('start-time-hours').props.value).toBe('23');
+    await save();
+    expect(DS.setSessionTimes).toHaveBeenLastCalledWith(
+      's1',
+      at('2026-12-13 23:00'),
+      at('2026-12-14 03:00'),
+    );
+  });
+
   it('refuses an end that could only be in the future', async () => {
     show(SessionTimesScreen, {
       start_time: at('2026-12-15 10:00'),

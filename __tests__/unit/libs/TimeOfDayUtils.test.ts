@@ -167,10 +167,19 @@ describe('placeEndTime', () => {
     expect(place(time(2, 15), start, live(start, end))).toBe(end);
   });
 
-  it('keeps a session of more than a day as long as it was', () => {
+  it('ends a session somebody forgot to end on the night it began', () => {
+    const start = at('2026-07-03 20:00');
+    const session = live(start, at('2026-07-04 15:00'));
+    expect(place(time(2), start, session)).toBe(at('2026-07-04 02:00'));
+    expect(place(time(23), start, session)).toBe(at('2026-07-03 23:00'));
+  });
+
+  it('keeps a session of more than a day until its end is typed over', () => {
     const start = at('2026-07-03 20:00');
     const session = live(start, at('2026-07-05 02:00'));
-    expect(place(time(3), start, session)).toBe(at('2026-07-05 03:00'));
+    const earlierStart = at('2026-07-03 19:00');
+    expect(place(time(2), earlierStart, session)).toBe(at('2026-07-05 02:00'));
+    expect(place(time(3), start, session)).toBe(at('2026-07-04 03:00'));
   });
 
   it('gives a day entry its first real end', () => {

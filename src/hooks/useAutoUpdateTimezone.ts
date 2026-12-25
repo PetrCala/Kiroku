@@ -14,7 +14,8 @@ import useAppFocusEvent from './useAppFocusEvent';
  *
  * What's stored on the device before the answer isn't enough to go by. It can be
  * half a record, or say "automatic" when the user has since picked a timezone on
- * another device, and the write would undo that.
+ * another device, and the write would undo that. That can still happen when the
+ * app comes to the front, if the pick hasn't reached this device yet.
  *
  * It must never run because the stored timezone changed. The server can refuse
  * the write, which puts the old value back, and a second device in another

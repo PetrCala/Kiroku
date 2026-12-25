@@ -57,22 +57,31 @@ function TimeOfDayInput({
 }: TimeOfDayInputProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
-  // What's in the field being typed in, until it's left. Two digits at once
-  // would fill the field after the first key and leave no room for the second.
+  // What's in the field being typed in, until it's left, and the value from
+  // before. Two digits at once would fill the field after the first key and
+  // leave no room for the second.
   const [typed, setTyped] = useState<{
     field: keyof TimeOfDay;
     text: string;
+    valueBefore: number;
   } | null>(null);
   const time = getTimeOfDay(value, timezone);
 
   const changeField = (field: keyof TimeOfDay, text: string) => {
-    // An empty field isn't midnight. The value stays, and is back once it's left.
+    const valueBefore = typed?.field === field ? typed.valueBefore : value;
+    // An empty field isn't midnight. It takes the typing back, also the digits
+    // that were left on the way to empty.
     if (!/\d/.test(text)) {
-      setTyped({field, text: ''});
+      setTyped({field, text: '', valueBefore});
+      onChange(valueBefore);
       return;
     }
     const number = clampTimeField(text, MAX[field]);
-    setTyped({field, text: Number(text) === number ? text : String(number)});
+    setTyped({
+      field,
+      text: Number(text) === number ? text : String(number),
+      valueBefore,
+    });
     onChange(placeTime({...time, [field]: number}));
   };
 

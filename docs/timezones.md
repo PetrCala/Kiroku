@@ -22,7 +22,7 @@ How the app stores a time, turns it into something a person reads, and decides w
 | **Account** | `user_data.timezone`: a name and an `automatic` switch                                                  | Automatic: the app, when the device has moved, once app open has answered and then each time it comes to the front. Manual: the user | The timezone a new session starts in, and the one for a session that has none                  |
 | **Session** | `session.timezone`                                                                                      | Set once, at the start. After the session ends the user can change it on the session's timezone screen                               | Every hour and day of that session                                                             |
 
-**A session without a timezone** (some old ones) is read in the account's, and if there's no account data yet, in the device's. `getSessionTimezone(session)` is the only place that decides this.
+**A session without a timezone** (some old ones) is read in the account's, and if there's no account data yet, in the device's. `getSessionTimezone(session)` decides this. The calendar, the statistics and the notifications are handed the account's timezone and use it the same way.
 
 **A new session** takes the account's timezone. While that is automatic, it takes the device's current one, so a session started in the first second after landing is right even before the account has caught up (`DateUtils.getCurrentTimezone()`).
 
@@ -59,7 +59,7 @@ How the app stores a time, turns it into something a person reads, and decides w
 | **The account's timezone changes while a session is live**                          | The account changes, the running session doesn't. The next session gets the new one.                                                                                                                                                                                                                                                                                                            |
 | **The user changes a finished session's timezone**                                  | The instants stay, the clock times move (20:00 Prague becomes 14:00 New York). The screen asks first if that moves the session to another day.                                                                                                                                                                                                                                                  |
 | **The user moves a session to another date**                                        | The start keeps its clock time on the new day, also across a clock change. The end and the drinks move by the same amount, so durations and order hold.                                                                                                                                                                                                                                         |
-| **The user corrects a time across midnight**                                        | The end is the next such time after the start: 20:00 to 02:00 ends the next day. The start of a session that was logged live goes to the nearest such time: 00:10 corrected to 23:40 is the evening before. A session entered afterwards keeps its day. A drink's time goes inside the session if it can, else as near as it gets. A day is shown next to a time that isn't on the start's day. |
+| **The user corrects a time across midnight**                                        | The end is the next such time after the start: 20:00 to 02:00 ends the next day, unless that's still in the future, which the screen refuses. The old end doesn't matter, so a session somebody forgot to end is put right in one go. The start of a session that was logged live goes to the nearest such time: 00:10 corrected to 23:40 is the evening before. A session entered afterwards keeps its day. A drink's time goes inside the session if it can, else as near as it gets. A day is shown next to a time that isn't on the start's day. |
 | **A name the engine doesn't know** (a newer name on an old phone, or garbage)       | Its other spellings are tried (`Europe/Kyiv`, `Europe/Kiev`), then UTC. A bad name shifts a clock time at worst. It never throws and never hides a session.                                                                                                                                                                                                                                     |
 | **The device reports `GMT`, `UTC` or an old name**                                  | Stored under its current IANA name, `Etc/UTC` for the first two.                                                                                                                                                                                                                                                                                                                                |
 | **The device's timezone changes while the app is open**                             | Picked up when the app comes to the front.                                                                                                                                                                                                                                                                                                                                                      |
@@ -68,7 +68,7 @@ How the app stores a time, turns it into something a person reads, and decides w
 
 ## 5. The functions
 
-**[`src/libs/ZonedTime.ts`](../src/libs/ZonedTime.ts): instants, clock times and days.** Pure. Every function takes the timezone and none reads the device's.
+**[`src/libs/ZonedTime.ts`](../src/libs/ZonedTime.ts): instants, clock times and days.** Pure. Every function that turns an instant into a time or a day, or back, takes the timezone. `formatDay` only words a day and needs none.
 
 | Function                               | Answers                                                        |
 | -------------------------------------- | -------------------------------------------------------------- |
@@ -109,7 +109,7 @@ An offset costs one `formatToParts` call and is kept per timezone and month: 12 
 
 ## 7. The server
 
-kiroku-api keeps the instants and the names it's sent. It cuts days in one place, a group's month, by the same rule: the session's timezone, then the member's account's, then UTC. It uses Node's `Intl`.
+kiroku-api keeps the instants and the names it's sent. It cuts days in one place, a group's month, by the session's timezone, then the member's account's, then UTC. The app differs in one case: it reads a friend's session without a timezone in the reader's account's timezone. It uses Node's `Intl`.
 
 A friend's sessions are fetched by instant, so the app asks for two days more than the month it draws: the first day of a month begins up to 26 hours apart around the world.
 
