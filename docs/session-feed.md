@@ -431,7 +431,7 @@ The Czech string of the live card (`homeScreen.liveSessionCard.units`) takes the
 
 ## 9. The list of your own sessions
 
-A tap on a day in your own calendar opens all of your sessions, at that day (Petr, 2026-12-25). It's a personal version of Home's feed: the same card (`SessionFeedCard`), so a change to the card shows in both. It comes with the `SESSION_FEED` flag. With the flag off, and in a friend's calendar always, the tap opens the older list of days. The code is in `src/components/OwnSessionList`, inside `DayOverviewScreen`.
+A tap on a day in your own calendar opens all of your sessions, at that day (Petr, 2026-12-25). It's a personal version of Home's feed: the same card (`SessionFeedCard`), so a change to the card shows in both. It comes with the `SESSION_FEED` flag, so it's on for everyone. With the flag switched off remotely, and in a friend's calendar always, the tap opens the older list of days. The code is in `src/components/OwnSessionList`, inside `DayOverviewScreen`.
 
 The sheet that a day opens in the enlarged calendar, and a long press on a day with several sessions in any of your calendars, shows that day's sessions as the same cards (`OwnDaySessions`). What a card does there is the same too: both lists get their cards from `useOwnSessionCards`. A friend's sheet keeps the older rows.
 

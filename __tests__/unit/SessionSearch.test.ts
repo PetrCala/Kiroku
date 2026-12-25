@@ -1,4 +1,5 @@
 /** What the search in the list of your own sessions finds (docs/session-feed.md, 9). */
+import DateUtils from '@libs/DateUtils';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import {isSearchQuery, searchSessions} from '@libs/SessionSearch';
 import CONST from '@src/CONST';
@@ -108,6 +109,19 @@ describe('searchSessions', () => {
     });
     expect(searchSessions([late], 'november', EN)).toEqual([late]);
     expect(searchSessions([late], 'october', EN)).toEqual([]);
+  });
+
+  it("follows the account's timezone for a session without its own", () => {
+    const account = jest.spyOn(DateUtils, 'getAccountTimezone');
+    const late = makeItem('late', '2026-10-31T23:30:00Z', {
+      timezone: undefined,
+    });
+    account.mockReturnValue('Europe/Prague');
+    expect(searchSessions([late], 'november', EN)).toEqual([late]);
+    account.mockReturnValue('America/New_York');
+    expect(searchSessions([late], 'november', EN)).toEqual([]);
+    expect(searchSessions([late], 'october', EN)).toEqual([late]);
+    account.mockRestore();
   });
 
   it('sees an edited session as it is now', () => {
