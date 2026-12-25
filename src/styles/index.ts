@@ -2431,7 +2431,9 @@ const staticStyles = (theme: ThemeColors) =>
     // Fixed-size slot for the revert / jump control or a spinner, so the nav
     // buttons after it never shift when either toggles in or out.
     periodHeaderSideSlot: {
-      width: 24,
+      flexDirection: 'row',
+      gap: 8,
+      minWidth: 24,
       height: 24,
       alignItems: 'center',
       justifyContent: 'center',

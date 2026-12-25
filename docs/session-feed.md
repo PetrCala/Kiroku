@@ -433,6 +433,8 @@ The Czech string of the live card (`homeScreen.liveSessionCard.units`) takes the
 
 A tap on a day in your own calendar opens all of your sessions, at that day (Petr, 2026-12-25). It's a personal version of Home's feed: the same card (`SessionFeedCard`), so a change to the card shows in both. It comes with the `SESSION_FEED` flag. With the flag off, and in a friend's calendar always, the tap opens the older list of days. The code is in `src/components/OwnSessionList`, inside `DayOverviewScreen`.
 
+The sheet that a day opens in the enlarged calendar, and a long press on a day with several sessions in any of your calendars, shows that day's sessions as the same cards (`OwnDaySessions`). What a card does there is the same too: both lists get their cards from `useOwnSessionCards`. A friend's sheet keeps the older rows.
+
 What differs from Home:
 
 - **Only yours, and the running one too.** There's no live card above this list, so the running session is in it, with the drinks from the live copy. Until it's over it has no menu and a tap opens its live screen.
@@ -440,6 +442,7 @@ What differs from Home:
 - **A long press edits**, as on the older rows. There's no swipe for Edit and Delete, because a sideways drag on a card turns its photos. Both are in the "..." menu.
 - **Where it opens.** Newest first, with the latest session of the day at the top. A day without any opens at the last session before it. Going back leaves the calendar at the month the user scrolled to.
 - **The search** stays above the list. It looks in the name, the caption, the note, the drinks and the date, in the language of the app, without case and diacritics. Every word has to match: "dec wine" is every December session with wine. It runs on the device, which holds the whole history soon after launch. Until then it reads the rest first, and says so when that fails. Clearing it goes back to the day the user was at.
+- **A swipe to the right goes back**, from anywhere on the list. On photos that swipe sideways it turns them back instead. On iOS a card's first photo lets it through, since there's nothing before it.
 - **No totals or counts**, not even over the results (F8).
 
 | Where                  | English                                                                                        | Czech                                                                                  |

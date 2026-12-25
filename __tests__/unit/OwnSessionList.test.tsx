@@ -7,7 +7,13 @@
  * what a search finds is in `SessionSearch.test`.
  */
 import React from 'react';
-import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
 import OwnSessionList from '@components/OwnSessionList';
 import * as App from '@userActions/App';
@@ -68,6 +74,28 @@ jest.mock('@components/SessionMenu/useSessionMenu', () => ({
   __esModule: true,
   default: () => ({openMenu: mockOpenMenu, menu: null}),
 }));
+const mockGoBack = jest.fn();
+jest.mock('@libs/Navigation/Navigation', () => ({
+  __esModule: true,
+  default: {goBack: () => mockGoBack()},
+}));
+jest.mock('@components/SwipeBackGestureDetector', () => {
+  const {View} = jest.requireActual<{View: React.ElementType}>('react-native');
+  return {
+    __esModule: true,
+    default: ({
+      onSwipeBack,
+      children,
+    }: {
+      onSwipeBack: () => void;
+      children: React.ReactNode;
+    }) => (
+      <View testID="swipe-back" onSwipeBack={onSwipeBack}>
+        {children}
+      </View>
+    ),
+  };
+});
 jest.mock('@components/SessionFeed/SessionFeedFooter', () => {
   const {Text} = jest.requireActual<{
     Text: React.ComponentType<Record<string, unknown>>;
@@ -372,6 +400,20 @@ describe('OwnSessionList', () => {
     expect(shown()).toContain('nov2');
     expect(landedAt()).toHaveLength(1);
     expect(mockInitialIndex).toBeUndefined();
+  });
+
+  it('goes back on a swipe, from the list and from what a search found', async () => {
+    await hold();
+    await renderList();
+    for (const list of ['own-sessions', 'own-sessions-found']) {
+      const swipeArea = screen.getByTestId('swipe-back', HIDDEN);
+      expect(within(swipeArea).getByTestId(list, HIDDEN)).toBeTruthy();
+      mockGoBack.mockClear();
+      fireEvent(swipeArea, 'swipeBack');
+      expect(mockGoBack).toHaveBeenCalledTimes(1);
+      // eslint-disable-next-line no-await-in-loop -- the second list comes with the search
+      await search('bar');
+    }
   });
 
   describe('the day at the top', () => {

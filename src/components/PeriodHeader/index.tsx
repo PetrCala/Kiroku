@@ -23,9 +23,9 @@ type PeriodHeaderProps = {
    *  when that is a string. */
   labelAccessibilityLabel?: string;
 
-  /** Content of the fixed 24x24 slot before the nav buttons: typically a
-   *  revert / jump control or a spinner. The slot keeps its size when empty so
-   *  the buttons never shift. */
+  /** Content of the slot before the nav buttons: typically a revert / jump
+   *  control, a spinner, or both side by side. The slot keeps room for one when
+   *  empty and grows away from the buttons, so they never shift. */
   sideSlot?: React.ReactNode;
 
   /** Previous-period handler */
@@ -54,7 +54,7 @@ type PeriodHeaderProps = {
 };
 
 /**
- * Period-navigation header: the label leads, then a flex spacer, a fixed side
+ * Period-navigation header: the label leads, then a flex spacer, a side
  * slot and two round nav buttons trail. Shared by the compact sessions
  * calendar and the Statistics range navigator so both read the same.
  */

@@ -1,20 +1,12 @@
-import type {ListRenderItemInfo} from '@shopify/flash-list';
-import {useIsFocused} from '@react-navigation/native';
 import React, {useCallback, useState} from 'react';
-import {useUserData} from '@components/OnyxProvider';
-import SessionFeedCard from '@components/SessionFeed/SessionFeedCard';
-import useSessionMenu from '@components/SessionMenu/useSessionMenu';
 import SearchWindow from '@components/Social/SearchWindow';
+import SwipeBackGestureDetector from '@components/SwipeBackGestureDetector';
 import useLocalize from '@hooks/useLocalize';
-import useNow from '@hooks/useNow';
+import useOwnSessionCards from '@hooks/useOwnSessionCards';
 import useThemeStyles from '@hooks/useThemeStyles';
-import * as ErrorUtils from '@libs/ErrorUtils';
-import openOwnSession from '@libs/openOwnSession';
-import type {SessionFeedItem} from '@libs/SessionFeed';
+import Navigation from '@libs/Navigation/Navigation';
 import {isSearchQuery} from '@libs/SessionSearch';
 import * as App from '@userActions/App';
-import * as DS from '@userActions/DrinkingSession';
-import ERRORS from '@src/ERRORS';
 import type {Preferences} from '@src/types/onyx';
 import type {DateString, UserID} from '@src/types/onyx/OnyxCommon';
 import OwnSessionHistory from './OwnSessionHistory';
@@ -37,12 +29,6 @@ type OwnSessionListProps = {
   onDayChange: (day: DateString) => void;
 };
 
-function editSession({sessionId, session}: SessionFeedItem): void {
-  DS.navigateToEditSessionScreen(sessionId, session).catch((error: unknown) =>
-    ErrorUtils.raiseAppError(ERRORS.SESSION.LOAD_FAILED, error),
-  );
-}
-
 /**
  * All of the signed-in user's sessions, as the cards of the Home feed, with a
  * search above them (docs/session-feed.md, 9). A day in their calendar opens it
@@ -57,39 +43,14 @@ function OwnSessionList({
 }: OwnSessionListProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
-  const profile = useUserData()?.[userID]?.profile;
-  const now = useNow(useIsFocused());
-  const {openMenu, menu} = useSessionMenu();
-  const sessions = useOwnSessions(userID);
-  const {leavingSessionID, liveSessionID} = sessions;
+  const {items: savedItems, ...pages} = useOwnSessions(userID);
+  const {items, renderItem, menu} = useOwnSessionCards(
+    savedItems,
+    userID,
+    preferences,
+  );
+  const sessions = {items, ...pages};
   const [query, setQuery] = useState('');
-
-  const open = useCallback(
-    ({sessionId, session}: SessionFeedItem) =>
-      openOwnSession(sessionId, session, liveSessionID),
-    [liveSessionID],
-  );
-  const renderItem = useCallback(
-    ({item}: ListRenderItemInfo<SessionFeedItem>) => {
-      // A session that isn't over is ended on its own screen, which a tap
-      // opens. Any other can be edited or deleted from here.
-      const isOpen =
-        !!item.session.ongoing || item.sessionId === leavingSessionID;
-      return (
-        <SessionFeedCard
-          item={item}
-          profile={profile}
-          preferences={preferences}
-          now={now}
-          isDated
-          onOpen={open}
-          onOpenMenu={isOpen ? undefined : openMenu}
-          onLongPress={isOpen ? undefined : editSession}
-        />
-      );
-    },
-    [profile, preferences, now, leavingSessionID, open, openMenu],
-  );
 
   const onVisibleDayChange = useCallback(
     (visibleDay: DateString) => {
@@ -109,21 +70,23 @@ function OwnSessionList({
         searchOnTextChange
         style={[styles.ph4, styles.mt0]}
       />
-      {isSearchQuery(query) ? (
-        <OwnSessionSearch
-          sessions={sessions}
-          query={query}
-          renderItem={renderItem}
-        />
-      ) : (
-        <OwnSessionHistory
-          sessions={sessions}
-          renderItem={renderItem}
-          initialDay={day}
-          onReady={onReady}
-          onVisibleDayChange={onVisibleDayChange}
-        />
-      )}
+      <SwipeBackGestureDetector onSwipeBack={Navigation.goBack}>
+        {isSearchQuery(query) ? (
+          <OwnSessionSearch
+            sessions={sessions}
+            query={query}
+            renderItem={renderItem}
+          />
+        ) : (
+          <OwnSessionHistory
+            sessions={sessions}
+            renderItem={renderItem}
+            initialDay={day}
+            onReady={onReady}
+            onVisibleDayChange={onVisibleDayChange}
+          />
+        )}
+      </SwipeBackGestureDetector>
       {menu}
     </>
   );

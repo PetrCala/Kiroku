@@ -1,9 +1,14 @@
 import React, {useMemo} from 'react';
 import type {StyleProp, ViewStyle} from 'react-native';
 import {View} from 'react-native';
-import {Gesture, GestureDetector} from 'react-native-gesture-handler';
+import {
+  Gesture,
+  GestureDetector,
+  PointerType,
+} from 'react-native-gesture-handler';
 import {runOnJS} from 'react-native-reanimated';
 import useThemeStyles from '@hooks/useThemeStyles';
+import SwipeBackGestureContext from './SwipeBackGestureContext';
 
 // A rightward swipe past this distance (px) — or faster than the velocity
 // threshold — dismisses. Tuned alongside `activeOffsetX`/`failOffsetY` so the
@@ -27,8 +32,10 @@ type SwipeBackGestureDetectorProps = {
  *
  * The Pan only activates on a clear horizontal drift and fails the moment a
  * vertical drift takes the lead, so a `FlashList`/`ScrollView` underneath keeps
- * every vertical pan. Shared by the fullscreen calendar and the day-overview
- * scroll so both transparent-modal screens dismiss the same way.
+ * every vertical pan. Shared by the fullscreen calendar, the day-overview
+ * scroll and the list of your own sessions, so these transparent-modal screens
+ * dismiss the same way. A sideways pager inside keeps the drags that start on
+ * it, except where `SwipeBackThroughPager` lets this one through.
  */
 function SwipeBackGestureDetector({
   onSwipeBack,
@@ -47,7 +54,9 @@ function SwipeBackGestureDetector({
         .onEnd(e => {
           'worklet';
 
-          if (!onSwipeBack) {
+          // A browser clicks what a mouse drag started on, so a drag on a row
+          // would go back and open the row.
+          if (!onSwipeBack || e.pointerType === PointerType.MOUSE) {
             return;
           }
           if (
@@ -62,7 +71,11 @@ function SwipeBackGestureDetector({
 
   return (
     <GestureDetector gesture={swipeBackGesture}>
-      <View style={style ?? styles.flex1}>{children}</View>
+      <View style={style ?? styles.flex1}>
+        <SwipeBackGestureContext.Provider value={swipeBackGesture}>
+          {children}
+        </SwipeBackGestureContext.Provider>
+      </View>
     </GestureDetector>
   );
 }
