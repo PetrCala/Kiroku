@@ -8,11 +8,12 @@
  * have to be counted in both groups: one that's missing, or only counted where
  * the new thing is drawn, spoils the result and shows nowhere else.
  */
-import {act, render} from '@testing-library/react-native';
+import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import Onyx from 'react-native-onyx';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import HomeScreen from '@screens/HomeScreen';
+import * as PlusActions from '@userActions/Plus';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type Experiment from '@src/types/onyx/Experiment';
 
@@ -176,7 +177,11 @@ afterEach(() => {
  * Home for an account, with the feed and the check at these shares. Kiroku Plus
  * is only tried out when it's given one.
  */
-async function renderHome(feed: number, check: number, plus?: number) {
+async function renderHome(
+  feed: number,
+  check: number,
+  plus?: Record<string, Experiment>,
+) {
   FeatureFlags.setAccountID(ACCOUNT);
   await Onyx.set(ONYXKEYS.CONFIG, {
     app_settings: {},
@@ -185,7 +190,7 @@ async function renderHome(feed: number, check: number, plus?: number) {
     experiments: {
       SESSION_FEED: experiment('feed_1', feed),
       AA_CHECK: experiment('check_1', check),
-      ...(plus !== undefined && {KIROKU_PLUS: experiment('plus_1', plus)}),
+      ...plus,
     },
   });
   const getHome = () => {
@@ -246,13 +251,23 @@ it.each([
 );
 
 it.each([
-  {plus: 100, group: 'treatment'},
-  {plus: 0, group: 'control'},
-])('Home counts Kiroku Plus in the $group group', async ({plus, group}) => {
-  await renderHome(0, 0, plus);
+  {flag: 'KIROKU_PLUS', plus: 100, group: 'treatment'},
+  {flag: 'KIROKU_PLUS', plus: 0, group: 'control'},
+  {flag: 'KIROKU_PLUS_B', plus: 100, group: 'treatment'},
+  {flag: 'KIROKU_PLUS_B', plus: 0, group: 'control'},
+])('Home counts $flag in the $group group', async ({flag, plus, group}) => {
+  await renderHome(0, 0, {[flag]: experiment('plus_1', plus)});
   expect(mockLogOnce).toHaveBeenCalledWith(
     expect.anything(),
     'experiment_exposed',
-    {flag: 'KIROKU_PLUS', experiment: 'plus_1', group},
+    {flag, experiment: 'plus_1', group},
   );
+});
+
+// So that no page of ours opens over somebody who has begun to do something.
+it('hears of every touch on Home, and takes none', async () => {
+  const touchHome = jest.spyOn(PlusActions, 'touchHome');
+  await renderHome(100, 100);
+  expect(fireEvent(screen.root, 'startShouldSetResponderCapture')).toBe(false);
+  expect(touchHome).toHaveBeenCalledTimes(1);
 });

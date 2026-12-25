@@ -31,6 +31,7 @@ import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
 import * as DS from '@userActions/DrinkingSession';
 import * as App from '@userActions/App';
 import * as Session from '@userActions/Session';
+import * as PlusActions from '@userActions/Plus';
 import Timing from '@userActions/Timing';
 import ScrollView from '@components/ScrollView';
 import useLocalize from '@hooks/useLocalize';
@@ -69,6 +70,13 @@ import getHomeContentState from './getHomeContentState';
 
 const isSessionOngoingSelector = (session: OnyxEntry<DrinkingSession>) =>
   !!session?.ongoing;
+
+/** They've begun to do something, so no page of ours opens over it any more. */
+const noticeTouch = () => {
+  PlusActions.touchHome();
+  // Only noticed. Whatever was touched still gets it.
+  return false;
+};
 
 type HomeScreenProps = StackScreenProps<
   BottomTabNavigatorParamList,
@@ -135,6 +143,7 @@ function HomeScreen({route}: HomeScreenProps) {
   useExperimentExposure('AA_CHECK');
   // Kiroku Plus's own ads, or the tip jar's card: the first thing that differs.
   useExperimentExposure('KIROKU_PLUS');
+  useExperimentExposure('KIROKU_PLUS_B');
   // The bell in the header (docs/notifications.md). It reads its own data.
   const isBellShown = useFeatureFlag('NOTIFICATION_BELL');
   // The feed waits for its one-time screen (docs/session-feed.md, 8.10), which
@@ -357,109 +366,112 @@ function HomeScreen({route}: HomeScreenProps) {
 
   return (
     <>
-      <ScreenWrapper
-        testID={HomeScreen.displayName}
-        shouldShowOfflineIndicator={false}
-        includeSafeAreaPaddingBottom={false}>
-        {/* // TODO rewrite this into the HeaderWithBackButton component */}
-        {isUserDataReady ? (
-          <View style={[styles.headerBar, styles.borderBottom, styles.ph2]}>
-            <View
-              style={[
-                styles.flexRow,
-                styles.alignItemsCenter,
-                styles.justifyContentBetween,
-                styles.w100,
-              ]}>
-              <Button
-                testID="home-profile-button"
+      {/* Every touch on Home passes here first, whatever then answers it. */}
+      <View style={styles.flex1} onStartShouldSetResponderCapture={noticeTouch}>
+        <ScreenWrapper
+          testID={HomeScreen.displayName}
+          shouldShowOfflineIndicator={false}
+          includeSafeAreaPaddingBottom={false}>
+          {/* // TODO rewrite this into the HeaderWithBackButton component */}
+          {isUserDataReady ? (
+            <View style={[styles.headerBar, styles.borderBottom, styles.ph2]}>
+              <View
                 style={[
                   styles.flexRow,
-                  styles.bgTransparent,
-                  // A long name ends in dots before the bell.
-                  isBellShown && styles.flexShrink1,
-                ]}
-                onPress={() =>
-                  Navigation.navigate(ROUTES.PROFILE.getRoute(user.uid))
-                }>
-                <ProfileImage
-                  photoUrl={userData?.profile?.photo_url}
-                  style={styles.avatarMedium}
-                />
-                <Text
+                  styles.alignItemsCenter,
+                  styles.justifyContentBetween,
+                  styles.w100,
+                ]}>
+                <Button
+                  testID="home-profile-button"
                   style={[
-                    styles.headerText,
-                    styles.textLarge,
-                    styles.ml3,
+                    styles.flexRow,
+                    styles.bgTransparent,
+                    // A long name ends in dots before the bell.
                     isBellShown && styles.flexShrink1,
                   ]}
-                  numberOfLines={isBellShown ? 1 : undefined}>
-                  {userData?.profile?.display_name ?? ''}
-                </Text>
-                <View style={styles.ml1}>
-                  <SupporterBadgeForUser userID={user.uid} size="medium" />
-                </View>
-              </Button>
-              {!!isBellShown && <NotificationBell />}
+                  onPress={() =>
+                    Navigation.navigate(ROUTES.PROFILE.getRoute(user.uid))
+                  }>
+                  <ProfileImage
+                    photoUrl={userData?.profile?.photo_url}
+                    style={styles.avatarMedium}
+                  />
+                  <Text
+                    style={[
+                      styles.headerText,
+                      styles.textLarge,
+                      styles.ml3,
+                      isBellShown && styles.flexShrink1,
+                    ]}
+                    numberOfLines={isBellShown ? 1 : undefined}>
+                    {userData?.profile?.display_name ?? ''}
+                  </Text>
+                  <View style={styles.ml1}>
+                    <SupporterBadgeForUser userID={user.uid} size="medium" />
+                  </View>
+                </Button>
+                {!!isBellShown && <NotificationBell />}
+              </View>
             </View>
-          </View>
-        ) : (
-          <HomeHeaderSkeleton />
-        )}
-        {isFeedShown ? (
-          // Decision 15: the live card, then the calendar, then the feed. The
-          // feed is the scroll container and everything above it is its
-          // header, so a long history virtualises instead of stacking views.
-          <SessionFeed
-            key={user.uid}
-            userID={user.uid}
-            header={
-              <>
-                {renderBanner()}
-                <SessionInvitesCard />
-                <LateDrinksCard />
-                {renderMainContent()}
-              </>
-            }
-            isReady={contentState === 'data' || contentState === 'empty'}
-            contentContainerStyle={[
-              styles.ph4,
-              StyleUtils.getPaddingBottom(startButtonBottom),
-            ]}
-            newButtonBottom={
-              startButtonBottom +
-              (variables.floatingActionButtonSize -
-                styles.sessionFeedNewButton.height) /
-                2
-            }
+          ) : (
+            <HomeHeaderSkeleton />
+          )}
+          {isFeedShown ? (
+            // Decision 15: the live card, then the calendar, then the feed. The
+            // feed is the scroll container and everything above it is its
+            // header, so a long history virtualises instead of stacking views.
+            <SessionFeed
+              key={user.uid}
+              userID={user.uid}
+              header={
+                <>
+                  {renderBanner()}
+                  <SessionInvitesCard />
+                  <LateDrinksCard />
+                  {renderMainContent()}
+                </>
+              }
+              isReady={contentState === 'data' || contentState === 'empty'}
+              contentContainerStyle={[
+                styles.ph4,
+                StyleUtils.getPaddingBottom(startButtonBottom),
+              ]}
+              newButtonBottom={
+                startButtonBottom +
+                (variables.floatingActionButtonSize -
+                  styles.sessionFeedNewButton.height) /
+                  2
+              }
+            />
+          ) : (
+            <ScrollView
+              contentContainerStyle={[
+                styles.ph4,
+                StyleUtils.getPaddingBottom(startButtonBottom),
+              ]}>
+              {renderBanner()}
+              <SessionInvitesCard />
+              <LateDrinksCard />
+              {renderMainContent()}
+            </ScrollView>
+          )}
+          <OfflineIndicator
+            style={StyleUtils.getMarginBottom(bottomTabBarHeight)}
           />
-        ) : (
-          <ScrollView
-            contentContainerStyle={[
-              styles.ph4,
-              StyleUtils.getPaddingBottom(startButtonBottom),
+          {/* Start-session FAB, floating bottom-right above the bottom tab bar.
+              Home-only so the session modal's back-nav assumption (Home sits
+              underneath the modal) stays intact. The bottom offset clears the
+              native tab bar so the FAB doesn't merge with the rightmost tab. */}
+          <View
+            style={[
+              styles.floatingActionButtonContainer,
+              StyleUtils.getBottom(startButtonBottom),
             ]}>
-            {renderBanner()}
-            <SessionInvitesCard />
-            <LateDrinksCard />
-            {renderMainContent()}
-          </ScrollView>
-        )}
-        <OfflineIndicator
-          style={StyleUtils.getMarginBottom(bottomTabBarHeight)}
-        />
-        {/* Start-session FAB, floating bottom-right above the bottom tab bar.
-            Home-only so the session modal's back-nav assumption (Home sits
-            underneath the modal) stays intact. The bottom offset clears the
-            native tab bar so the FAB doesn't merge with the rightmost tab. */}
-        <View
-          style={[
-            styles.floatingActionButtonContainer,
-            StyleUtils.getBottom(startButtonBottom),
-          ]}>
-          <StartSessionButtonAndPopover />
-        </View>
-      </ScreenWrapper>
+            <StartSessionButtonAndPopover />
+          </View>
+        </ScreenWrapper>
+      </View>
       {/* Active operations (e.g. saving a session) take a full-screen overlay so
           they don't compete with the home UI for attention. Rendered as an
           overlay layer (not an early-return) so the heavy compact calendar stays
