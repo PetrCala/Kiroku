@@ -22,6 +22,7 @@ import {getSessionEntries} from '@libs/SessionEntries';
 import {getOwnRoundEntries, getSessionListItems} from '@libs/SessionRounds';
 import variables from '@styles/variables';
 import * as DS from '@userActions/DrinkingSession';
+import * as SharedSessionOps from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
 import type {
   DrinkingSession,
@@ -39,7 +40,9 @@ const DAY = 86_400_000;
 jest.mock('@userActions/DrinkingSession', () => ({
   editSessionEntry: jest.fn(),
 }));
-jest.mock('@userActions/SharedSessionOps', () => ({}));
+jest.mock('@userActions/SharedSessionOps', () => ({
+  editSharedEntry: jest.fn(),
+}));
 
 // Every session the app holds: where "Typed before" is read from.
 let mockSessions: DrinkingSessionList | undefined;
@@ -221,7 +224,10 @@ function drinkEntry(overrides: Partial<SessionEntry> = {}): SessionEntry {
   };
 }
 
-function session(entries: Record<string, SessionEntry>): DrinkingSession {
+function session(
+  entries: Record<string, SessionEntry>,
+  ongoing = true,
+): DrinkingSession {
   return {
     id: 'session-1',
     schema_version: CONST.SESSION.SCHEMA_VERSION,
@@ -231,7 +237,7 @@ function session(entries: Record<string, SessionEntry>): DrinkingSession {
     note: '',
     timezone: 'Europe/Prague',
     type: CONST.SESSION.TYPES.LIVE,
-    ongoing: true,
+    ongoing,
     entries,
   };
 }
@@ -264,13 +270,21 @@ type SheetState = {
 
   isVisible: boolean;
   isShared: boolean;
+
+  /** Whether the session still runs */
+  isLive: boolean;
 };
 
 const onClose = jest.fn();
-let sheet: SheetState = {drinks: {}, isVisible: false, isShared: false};
+let sheet: SheetState = {
+  drinks: {},
+  isVisible: false,
+  isShared: false,
+  isLive: true,
+};
 
 function getSheet() {
-  const current = session(sheet.drinks);
+  const current = session(sheet.drinks, sheet.isLive);
   const entries = getSessionEntries(current);
   const item = getSessionListItems(entries).at(0);
   const round = item?.kind === 'round' ? item.round : undefined;
@@ -319,6 +333,7 @@ function openSheet(
     drinks: {one: drinkEntry(overrides), ...others},
     isVisible: true,
     isShared,
+    isLive: true,
   };
   render(getSheet());
 }
@@ -772,6 +787,65 @@ describe('the serving editor of a drink sheet', () => {
     updateSheet({isVisible: true});
     expect(isEditorOpen()).toBe(false);
     expect(isSelected('drink-sheet-pick-0')).toBe(true);
+  });
+
+  describe('for a drink the user logged for someone else', () => {
+    const forJana = {target_uid: JANA};
+
+    it('saves it as the shared session’s, from the row and from the editor', () => {
+      openSheet(forJana, {}, true);
+      press('drink-sheet-serving-1');
+      expect(SharedSessionOps.editSharedEntry).toHaveBeenLastCalledWith(
+        'session-1',
+        'one',
+        {volume_ml: 400, abv: 0.05},
+      );
+
+      press(CUSTOM);
+      type('4.4');
+      press(SAVE);
+      expect(isEditorOpen()).toBe(false);
+      expect(SharedSessionOps.editSharedEntry).toHaveBeenCalledTimes(2);
+      expect(SharedSessionOps.editSharedEntry).toHaveBeenLastCalledWith(
+        'session-1',
+        'one',
+        {volume_ml: 500, abv: 0.044},
+      );
+      expect(DS.editSessionEntry).not.toHaveBeenCalled();
+    });
+
+    it('closes once the session has ended and the drink can’t be changed', () => {
+      openSheet(forJana, {}, true);
+      press(CUSTOM);
+      updateSheet({isLive: false});
+      expect(isEditorOpen()).toBe(false);
+      expect(screen.queryByTestId(CUSTOM)).toBeNull();
+      expect(screen.getByTestId('drink-sheet-done')).toBeTruthy();
+
+      // Nothing of the editor is left for back to leave first.
+      act(() => mockModal.goBack());
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays on the person picked in a round while the sheet slides away', () => {
+      const round = {round_id: 'round-1'};
+      openSheet(
+        round,
+        {two: drinkEntry({...round, ...forJana, abv: 0.044})},
+        true,
+      );
+      press(`round-person-${JANA}`);
+      press(CUSTOM);
+      mockModal.isSlidingAway = true;
+      act(() => mockModal.pressOutside());
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId(SELECTED_STRENGTH)).toHaveTextContent('4.4');
+
+      act(() => mockModal.finishHiding());
+      updateSheet({isVisible: true});
+      press(CUSTOM);
+      expect(screen.getByTestId(SELECTED_STRENGTH)).toHaveTextContent('5');
+    });
   });
 
   describe('when the drink changes elsewhere', () => {
