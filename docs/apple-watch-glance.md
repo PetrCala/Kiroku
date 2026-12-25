@@ -13,12 +13,12 @@ The app itself is in `docs/apple-watch.md`. Signing is in [`apple-watch-signing.
 | #   | Surface                                               | From a raised wrist                       | Logs by itself?         | Needs                                   |
 | --- | ----------------------------------------------------- | ----------------------------------------- | ----------------------- | --------------------------------------- |
 | 1   | **The "Log a drink" action** (App Intent)             | press the Action button, or say it        | yes                     | watchOS 10, nothing new to sign         |
-| 2   | **Smart Stack widget** with a button                  | turn the Crown, tap (or double tap)       | yes                     | watchOS 11, the widget extension        |
+| 2   | **Smart Stack widget** with a button                  | turn the Crown, tap; on some faces, tap   | yes                     | watchOS 11, the widget extension        |
 | 3   | **Control**                                           | side button, tap; or the Action button    | yes                     | watchOS 26, the widget extension        |
 | 4   | **Complication** on the face                          | tap, then Add in the app                  | no, it opens Add        | watchOS 10, the widget extension        |
 | 5   | **The phone's Live Activity** in the Smart Stack      | turn the Crown, tap, then Add             | no, it opens the app    | iOS 18 and watchOS 11.1, nothing to sign |
 
-Why a complication is fourth: watchOS documents that a tap on the face opens the app. A button drawn in a complication isn't documented to run anything there, and a developer reports that it doesn't. So the face gets you to Add, and everything that logs on its own lives one gesture away from it.
+Why a complication is fourth: watchOS documents that a tap on the face opens the app, and the small ones have no room for a button. The exception is a face that shows the Smart Stack's top card, such as Siri Modular: during a session it puts the widget on the face by itself, and one tap on its button logs (seen in the watchOS 27.2 simulator).
 
 Siri doesn't speak Czech, so saying it only helps people whose Siri is set to English. For everyone else the first row is the Action button and the Shortcuts app. The Czech phrases are there for the day it does.
 
@@ -46,7 +46,7 @@ One widget, four families. Every family opens `kiroku-watch://add` when tapped o
 
 | Family                    | Session running                                                       | No session                       | Launcher (switched off or signed out) |
 | ------------------------- | --------------------------------------------------------------------- | -------------------------------- | -------------------------------------- |
-| `accessoryRectangular`    | units and elapsed time, a button "+ Beer", the units scale under it    | Kiroku, the same button          | Kiroku, "Open"                         |
+| `accessoryRectangular`    | units and elapsed time, the units scale, a button "Beer +"             | Kiroku, the same button          | Kiroku, "Open"                         |
 | `accessoryCircular`       | the units figure inside the four-step scale, bent into a ring          | the Kiroku mark with a plus      | the Kiroku mark                        |
 | `accessoryCorner`         | the units figure, with the word and the elapsed time along the edge    | the mark, "Kiroku" on the edge   | the same                               |
 | `accessoryInline`         | "4.5 units"                                                           | "Kiroku"                         | "Kiroku"                               |
@@ -61,7 +61,7 @@ One widget, four families. Every family opens `kiroku-watch://add` when tapped o
 - **The units look as they do on the phone:** the figure in the normal text colour, the four-step scale next to it in the user's own palette, filled up to the current step in one colour. On a tinted face the scale takes the face's colour.
 - **The ring isn't a goal.** It is the same scale as the phone's line. Nothing on these surfaces rewards a higher number.
 - **A tap logs at once and is never asked about.** watchOS can ask when it suspects an accident (`.lowConfidenceSource`), but it asked about an ordinary tap in the simulator too, and Apple doesn't say when it does.
-- **Double tap** (Series 9 and later) presses the button when the widget is in front.
+- **Double tap** (Series 9 and later) should press the button when the widget is in front. To check on a watch: the simulator's gesture did nothing.
 - **Private when it should be.** The figure and the time are marked privacy sensitive, so a watch set to hide them in Always On does.
 
 ### The control
@@ -128,3 +128,4 @@ A widget can't be hidden by a feature flag: once the extension ships, Kiroku app
 3. The face shows the units figure, the same as the phone, and hides it where the watch is set to hide private things.
 4. The widget rises in the Smart Stack only while a session runs.
 5. Numbers leave the face six hours after the last update.
+6. A tap logs without asking first, also when watchOS suspects an accident.
