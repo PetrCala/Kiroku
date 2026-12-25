@@ -667,6 +667,15 @@ describe('the sheet with the two of you', () => {
     },
   );
 
+  it('gives way to the screen when only the two are left', async () => {
+    await openKuba();
+    hold({[ME]: MY_DAYS, [KUBA]: KUBA_DAYS});
+    screen.rerender(element());
+    expect(screen.queryByTestId('group-statistics-sheet')).toBeNull();
+    // Once, and not in the sheet and under it.
+    expect(screen.getAllByTestId('group-statistics-pair')).toHaveLength(1);
+  });
+
   it('goes away when the user stops comparing on another device', async () => {
     await openKuba();
     mockState = buildGroupState(buildGroup(), ME);
@@ -946,6 +955,10 @@ describe('the end of the screen', () => {
     );
     expect(mockedGoBack).not.toHaveBeenCalled();
     expect(rowIDs()).toHaveLength(3);
+    // And can be asked again.
+    await press('group-month-stop');
+    expect(mockedCompare).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('group-month-stop-error')).toBeNull();
   });
 
   it.each([
