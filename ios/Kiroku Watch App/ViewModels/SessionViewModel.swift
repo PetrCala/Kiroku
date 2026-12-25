@@ -298,19 +298,25 @@ final class SessionViewModel: ObservableObject {
             return
         }
         opSendTask = Task { [weak self] in
-            guard let self else { return }
             var outcome = SessionOpOutbox.Outcome.success
+            var failure: KirokuAPIError?
             do {
                 try await writer.apply(op)
-            } catch let error as KirokuAPIError {
-                self.handleBackgroundSyncError(error)
-                outcome = error.isDeterministicRefusal ? .refused : .transient
             } catch {
-                outcome = .transient
+                failure = error as? KirokuAPIError
+                outcome = failure?.isDeterministicRefusal == true ? .refused : .transient
+            }
+            // Not held during the request: when these screens are gone, so is the
+            // queue this op was in, and it must not be saved over the one there is
+            // now.
+            guard let self else { return }
+            if let failure {
+                self.handleBackgroundSyncError(failure)
             }
             self.opSendTask = nil
+            let command = self.outbox.sendCompleted(outcome)
             self.persistOutbox()
-            self.driveOutbox(self.outbox.sendCompleted(outcome))
+            self.driveOutbox(command)
         }
     }
 
