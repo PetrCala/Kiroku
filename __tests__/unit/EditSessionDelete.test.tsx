@@ -164,9 +164,29 @@ jest.mock('@components/DrinkingSessionWindow/SessionSummaryRow', () => ({
   default: () => null,
 }));
 // The tab swipe reads the navigator, which this screen has none of here.
-jest.mock('@components/DrinkingSessionWindow/SessionTabSwipeArea', () => ({
+// The tabs' position is a shared value, and worklets' native part can't start
+// in a test.
+jest.mock('react-native-worklets', () =>
+  jest.requireActual<Record<string, unknown>>(
+    'react-native-worklets/lib/module/mock',
+  ),
+);
+jest.mock('@components/DrinkingSessionWindow/SessionTabPager', () => ({
   __esModule: true,
-  default: ({children}: {children: React.ReactNode}) => children,
+  default: ({
+    activeTab,
+    addPanel,
+    detailsPanel,
+  }: {
+    activeTab: string;
+    addPanel: React.ReactNode;
+    detailsPanel: React.ReactNode;
+  }) => (
+    <>
+      {addPanel}
+      {activeTab === 'details' && detailsPanel}
+    </>
+  ),
 }));
 jest.mock('@components/DrinkingSessionWindow/SessionTabs', () => {
   const {Text} = jest.requireActual<{
