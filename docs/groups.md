@@ -6,6 +6,8 @@ The working name on screen is **Crew** in English and **Parta** in Czech (§2). 
 
 Everything here is behind the `GROUPS` flag, off for store installs.
 
+With `GROUP_STATISTICS` on as well, the people of a group can compare units, drinks and sessions too, for any period. That's in [`group-statistics.md`](./group-statistics.md), which has the last word wherever the two differ.
+
 ---
 
 ## 1. Decisions for Petr to confirm
@@ -15,7 +17,7 @@ Petr asked for groups like Strava clubs: see how friends in the group are doing,
 | #   | Decision                      | Choice                                                                                                                                                                                                                         |
 | --- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | G1  | The name                      | **Crew / Parta** (§2).                                                                                                                                                                                                         |
-| G2  | What's compared               | **Alcohol-free days and everyone's usual drink.** Units, drinks and sessions are never lined up, and nothing is ranked (§6). It still shows who drinks on more days. It's the least harmful measure found, not a harmless one. |
+| G2  | What's compared               | **Alcohol-free days and everyone's usual drink.** Nothing is ranked (§6). Amounts need a second yes (`group-statistics.md`). It still shows who drinks on more days. It's the least harmful measure found, not a harmless one. |
 | G3  | Who's in the comparison       | **Friends in the group who both said yes.** Each person switches it on for each group, and off again at any time.                                                                                                              |
 | G4  | What being in a group reveals | **Your name, your photo and that you're in it.** Everything about your drinking stays with your friends. A group never widens who sees it (§5).                                                                                |
 | G5  | Joining doesn't make friends  | Unlike joining a session. Members you aren't friends with have an "Add friend" button.                                                                                                                                         |
@@ -92,7 +94,7 @@ One screen, scrolled from the top:
 1. **The tile, the name, and the people**: up to five photos in a stack and "7 people". Tapping them opens the members.
 2. **A session that's on**, when there is one: its name, whose it is, who's in it, since when, and **Join**, or **Open** if you're in it.
 3. **Start a session** (yellow) and **Invite** next to it. With a session on, Start becomes the quieter of the two, because joining is the likelier choice. If you're in the session that's shown, its card already has **Open**, so only Invite is left here. Alone in a new group, Invite is the yellow one. If the page can't be loaded, Start is still there (§4.8).
-4. **This month** (§6): you, up to three more people, and "See everyone".
+4. **This month** (§6): you, up to three more people, and "See everyone". With `GROUP_STATISTICS`, "Compare statistics" takes its place or stands next to it ([`group-statistics.md`](./group-statistics.md) §4.1).
 5. **Sessions**: the same cards as on Home, only those of the members who are your friends, newest first. Your own aren't here: the page answers how the others are doing, and Home has your history. A session you shared with a friend shows once, as that friend's card. Until a friend has logged something the list is empty, and says so. A session shown as on (2) isn't repeated here.
 
 When some members aren't your friends, one line says so once: "You're not friends with 2 people here, so you don't see their sessions or their month". It opens the members.
@@ -184,6 +186,8 @@ The page, the members and the comparison show what was loaded last. Everything t
 | Alcohol-free days, usual drink         | if both compare                          | **no**                                         | no                                      |
 | Units, drinks, times, places           | in the calendar, as today                | **no**                                         | as today                                |
 
+Units, drinks and sessions are also next to each other's in the comparison of [`group-statistics.md`](./group-statistics.md), for friends who both said yes to that.
+
 Why friendship stays the gate: a session's setting says "friends" or "private". If a group showed "friends" sessions to somebody who isn't a friend, the setting would stop meaning what it says, and it would do so for sessions logged years before the group existed. The comparison follows the same gate because a count that's looked at every day gives away the days: "1 of 1" on Tuesday and "1 of 2" on Wednesday name the evening. Friends see those days in the calendar already. Others mustn't.
 
 The settings that exist keep working, and always win:
@@ -213,7 +217,7 @@ An admin can't remove another admin, so two admins can't fight over a group.
 
 ### 5.3 Pressure to join
 
-A group can be used to watch somebody: a parent, a partner, a coach. Three things keep that from working. Joining shows nothing about anybody's drinking. The comparison goes both ways. Leaving, and switching the comparison off, takes one tap and is silent.
+A group can be used to watch somebody: a parent, a partner, a coach. Three things keep that from working. Joining shows nothing about anybody's drinking. The comparison goes both ways, except that somebody who only compares the month is named to those who compare more ([`group-statistics.md`](./group-statistics.md) §4.5). Leaving, and switching the comparison off, takes one tap and is silent.
 
 ---
 
@@ -228,6 +232,8 @@ No study of a drinking leaderboard among friends turned up, for or against. What
 Hiding everything isn't the answer either. Friends in Kiroku already see each other's units in the calendar and on the feed's cards. The harm isn't in the number. It's in the lining up.
 
 **So: the group never lines up amounts.** Not units, not drinks, not sessions, not hours. They stay on each person's own page and cards, one person at a time, where friends see them today.
+
+That holds for the month. The comparison of [`group-statistics.md`](./group-statistics.md) does line them up, for whoever agreed to that apart from this (C1 there), and keeps the rest of what's below: no ranking, no totals and no verdicts.
 
 ### 6.2 What it shows
 
@@ -246,7 +252,7 @@ Hiding everything isn't the answer either. Friends in Kiroku already see each ot
 
 **Your own month, to you only.** Under your own row: "By this day last month: 17". Only you see it. It's worded the same whether it went up or down.
 
-**This month and last month**, nothing further back. On the 1st this month has no days yet, so last month is open.
+**This month and last month**, nothing further back here. Earlier periods are in [`group-statistics.md`](./group-statistics.md). On the 1st this month has no days yet, so last month is open.
 
 Amounts are one tap away: a row opens that friend's profile, with their month as friends see it today.
 
@@ -278,7 +284,7 @@ Until you say yes, the section has no numbers, only an offer:
 | The group's total units              | Reads as a score to beat. No single person is exposed, and the group still pushes.                                                                                                                                                                                 |
 | You against the group's average      | Feedback like this lowers drinking a little when the average is lower than people think (about one drink a week in student trials). Inside a group that drinks a lot, it tells everyone that a lot is normal. And in a group of four an average gives people away. |
 | Which weekdays the crew takes off    | The same average in another form: "nobody here takes Fridays off". With three people it also gives the third one away.                                                                                                                                             |
-| A bar, or the numbers in a column    | It sorts the list for the eye, and the ranking is back.                                                                                                                                                                                                            |
+| A bar, or the numbers in a column    | It sorts the list for the eye, and the ranking is back. [`group-statistics.md`](./group-statistics.md) has both, in the order of names, for whoever agreed to it (C1).                                                                                             |
 | Each month as a strip of days        | Filled days read as a score, whichever kind is filled.                                                                                                                                                                                                             |
 | Streaks of alcohol-free days         | A streak that breaks is visible to everyone, and a broken streak is a known moment for giving up.                                                                                                                                                                  |
 | "More than usual", "less than usual" | "More than usual" next to somebody's name is a comment on their drinking. Leaving it blank says the same thing.                                                                                                                                                    |
@@ -348,7 +354,7 @@ type GroupDoc = {
 // user_groups/{uid}/invites/{groupId}: {name, icon, invited_by, invited_at}
 // user_groups/{uid}/removed_from/{groupId}: when (closes the link to them)
 // user_groups/{uid}/declined/{groupId}: when (no push for 30 days)
-// user_groups/{uid}/consents/{groupId}: {agreed_at, stopped_at?, version: 1}
+// user_groups/{uid}/consents/{groupId}: {agreed_at, stopped_at?, version: 1}. Version 2 is in group-statistics.md §7.1
 // user_groups/{uid}/seen_at: last GET /v1/groups
 ```
 
@@ -394,6 +400,7 @@ type Group = {
   member_profiles: Record<UserID, {display_name: string; photo_url?: string}>;
   invites?: Record<UserID, {invited_by: UserID; invited_at: number}>; // all for admins, their own for a member
   shares_month: boolean; // the reader's own choice, as stored
+  shares_statistics?: 'days' | 'amounts'; // the same for group-statistics.md
   sessions?: Record<
     DrinkingSessionId,
     {
@@ -410,11 +417,11 @@ type Group = {
 ```
 
 - **A group is shown only if `groupList` has it.** A `groups_{id}` without a `name` counts as not loaded: a change can land before the first read, or after the group was left.
-- The app reads `GET /v1/groups` at app open, on reconnect, and when the Friends tab gets focus, at most once a minute. Then it removes every `groups_`, `groupFeed_` and `groupMonths_` whose id isn't in the answer. On a 404 for one group it reads the list again.
+- The app reads `GET /v1/groups` at app open, on reconnect, and when the Friends tab gets focus, at most once a minute. Then it removes every `groups_`, `groupFeed_`, `groupMonths_` and `groupStatistics_` whose id isn't in the answer. On a 404 for one group it reads the list again.
 - The page reads its group on focus, and every 60 seconds while a session is on. Somebody joining that session isn't announced to the group.
 - **One filter for reads and changes alike.** Every user id sent to a reader goes through it: `members`, `member_profiles`, `invites` (both the invited and `invited_by`), `sessions`, `people`. Banned people, and people blocked in either direction with the reader, never go out. A change naming somebody isn't sent to a member who has a block with them.
 - A profile of somebody who's only invited goes to readers who see that invite, and to nobody else.
-- A change reaches the other members as a small `merge`. Somebody who's no longer in it gets `null` for `groups_{id}`, `groupFeed_{id}`, `groupMonths_{id}` and their `groupList` entry. Somebody who may no longer see all invites gets the others as `null`.
+- A change reaches the other members as a small `merge`. Somebody who's no longer in it gets `null` for `groups_{id}`, `groupFeed_{id}`, `groupMonths_{id}`, `groupStatistics_{id}` and their `groupList` entry. Somebody who may no longer see all invites gets the others as `null`.
 
 ### 8.3 Routes
 
@@ -437,7 +444,7 @@ type Group = {
 | `POST /{id}/leave`                     | `{successor_id?}`                     | member                       | Without a successor the server picks (§5.2). The last one out ends the group.                                                                                                                                                                                                                                                                         |
 | `POST /{id}/members/remove`            | `{user_id}`                           | by §5.2                      |                                                                                                                                                                                                                                                                                                                                                       |
 | `POST /{id}/members/role`              | `{user_id, role}`                     | owner                        | `owner` hands over, and the old owner becomes an admin.                                                                                                                                                                                                                                                                                               |
-| `POST /{id}/compare`                   | `{share}`                             | member                       | §6.3.                                                                                                                                                                                                                                                                                                                                                 |
+| `POST /{id}/compare`                   | `{share, statistics?}`                | member                       | §6.3. With `statistics` next to it, [`group-statistics.md`](./group-statistics.md) §7.2.                                                                                                                                                                                                                                                              |
 | `GET /{id}/month`                      |                                       | member who compares          | §8.4.                                                                                                                                                                                                                                                                                                                                                 |
 | `GET /{id}/feed?limit=&before=`        |                                       | member                       | As `GET /v1/feed`, over the members who are the caller's friends. Onyx key `groupFeed_{id}`, sidecar `feedPage`.                                                                                                                                                                                                                                      |
 | `POST /{id}/sessions`                  | `{session_id, leave_session_id?}`     | the session's host, a member | Makes the caller's own live session shared if it isn't, gives it a join code, and shows it on the page. Passes on the refusals of sharing.                                                                                                                                                                                                            |
@@ -451,7 +458,7 @@ type Group = {
 - **400**: a bad name, icon or id, with `reason` `name_language` or `name_invalid` for a name. A name that shows nothing is refused.
 - **429** with `Retry-After: 1`: too many changes to one group at the same moment.
 - Doing the same thing twice succeeds and changes nothing.
-- **Limits per person and minute**: create 5, invite 10, join and respond 10, code lookups 20 (and per address), month 20, feed 60, one group 60, the rest 30.
+- **Limits per person and minute**: create 5, invite 10, join and respond 10, code lookups 20 (and per address), month 20, statistics 20, feed 60, one group 60, the rest 30.
 
 ### 8.4 The month
 
@@ -481,6 +488,8 @@ type GroupMonth = {
 - `own_before` is left out when it would lie before the person's first session. "By this day" stops at the last day of a shorter month.
 
 ### 8.5 What other routes do
+
+Wherever `groupMonths_{id}` goes `null` below, `groupStatistics_{id}` does too ([`group-statistics.md`](./group-statistics.md) §7.3).
 
 | Event                                | Does                                                                                                                                                                                                                                                                                   |
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
