@@ -10,13 +10,26 @@
 
 import Foundation
 
-/// Where the watch keeps its queued ops between launches.
+/// Where the watch keeps its queued ops between launches. A queue belongs to
+/// one account.
 protocol SessionOpStoring {
     /// The ops persisted by the last ``save(_:)``, oldest first.
     func load() -> [SessionOp]
 
+    /// The account the persisted queue was saved for, if it was saved with one.
+    func owner() -> String?
+
     /// Replace the persisted queue. An empty array clears it.
     func save(_ ops: [SessionOp])
+
+    /// Replace the persisted queue with one of `owner`'s.
+    func save(_ ops: [SessionOp], owner: String?)
+}
+
+/// For a store that doesn't note the account.
+extension SessionOpStoring {
+    func owner() -> String? { nil }
+    func save(_ ops: [SessionOp], owner: String?) { save(ops) }
 }
 
 /// `UserDefaults`-backed store.
@@ -28,6 +41,8 @@ protocol SessionOpStoring {
 struct SessionOpStore: SessionOpStoring {
     /// The defaults key holding the encoded queue.
     static let key = "kiroku.sessionOpOutbox.v1"
+    /// The defaults key holding the account the queue is kept for.
+    static let ownerKey = "kiroku.sessionOpOutbox.owner"
 
     private let defaults: UserDefaults
 
@@ -45,13 +60,28 @@ struct SessionOpStore: SessionOpStoring {
         return (try? JSONDecoder().decode([SessionOp].self, from: data)) ?? []
     }
 
+    func owner() -> String? {
+        defaults.string(forKey: Self.ownerKey)
+    }
+
     func save(_ ops: [SessionOp]) {
+        save(ops, owner: nil)
+    }
+
+    func save(_ ops: [SessionOp], owner: String?) {
         guard !ops.isEmpty else {
             defaults.removeObject(forKey: Self.key)
+            defaults.removeObject(forKey: Self.ownerKey)
             return
         }
         guard let data = try? JSONEncoder().encode(ops) else {
             return
+        }
+        if owner != self.owner() {
+            // Two writes, so the old queue goes first: the app may end between
+            // them, and then it must not be found under the new account.
+            defaults.removeObject(forKey: Self.key)
+            defaults.set(owner, forKey: Self.ownerKey)
         }
         defaults.set(data, forKey: Self.key)
     }

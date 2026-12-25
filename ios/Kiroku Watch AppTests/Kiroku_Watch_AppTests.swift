@@ -297,7 +297,7 @@ final class SessionViewModelTests: XCTestCase {
     override func setUp() async throws {
         CredentialStore.clear()
         // Reset the shared connectivity to signed-out, no ongoing session.
-        SessionConnectivity.shared.apply(["v": 1, "signedIn": false])
+        SessionConnectivity.shared.apply(["v": 1, "signedIn": false, "signedOut": true])
         await drainMain()
     }
 
