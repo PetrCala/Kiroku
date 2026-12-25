@@ -9,6 +9,7 @@ import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as PushNotification from '@userActions/PushNotification';
 import * as QueuedOnyxUpdates from '@userActions/QueuedOnyxUpdates';
 import * as SessionDelete from '@userActions/SessionDelete';
+import * as PlusActions from '@userActions/Plus';
 import * as Subscriptions from '@userActions/Subscriptions';
 import Log from '@libs/Log';
 import Navigation from '@libs/Navigation/Navigation';
@@ -99,6 +100,8 @@ function cleanupSession() {
   SessionDelete.forgetHeldSessionDelete();
   // So does a round whose removal is still waiting out its undo.
   DrinkRemoval.forgetHeldDrinkRemoval();
+  // When they last finished a session, in a key that outlives the sign-out.
+  PlusActions.dropMoment();
   resetHomeRouteParams();
   // Wipe the entire Onyx store except the device-/build-level allowlist
   // (`KEYS_TO_PRESERVE`). This is the security-critical step of sign-out and of

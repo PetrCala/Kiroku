@@ -46,20 +46,36 @@ jest.mock('@react-navigation/native', () => {
       getSnapshot: () => T,
     ) => T;
   }>('react');
+  const useIsFocused = () =>
+    useSyncExternalStore(
+      listener => {
+        mockFocus.listeners.add(listener);
+        return () => mockFocus.listeners.delete(listener);
+      },
+      () => mockFocus.isFocused,
+    );
   return {
     __esModule: true,
+    useIsFocused,
     useFocusEffect: (effect: () => unknown) => {
-      const isFocused = useSyncExternalStore(
-        listener => {
-          mockFocus.listeners.add(listener);
-          return () => mockFocus.listeners.delete(listener);
-        },
-        () => mockFocus.isFocused,
-      );
+      const isFocused = useIsFocused();
       useEffect(() => (isFocused ? effect() : undefined), [effect, isFocused]);
     },
   };
 });
+// The app going to the background and back.
+const mockVisibilityListeners = new Set<() => void>();
+jest.mock('@libs/Visibility', () => ({
+  __esModule: true,
+  default: {
+    isVisible: () => true,
+    hasFocus: () => true,
+    onVisibilityChange: (listener: () => void) => {
+      mockVisibilityListeners.add(listener);
+      return () => mockVisibilityListeners.delete(listener);
+    },
+  },
+}));
 const mockNetwork = {isOffline: false};
 jest.mock('@hooks/useNetwork', () => ({
   __esModule: true,
@@ -76,6 +92,11 @@ function setFocus(isFocused: boolean): void {
     mockFocus.listeners.forEach(listener => listener());
   });
 }
+
+const reopenApp = () =>
+  act(() => {
+    mockVisibilityListeners.forEach(listener => listener());
+  });
 
 /** Moves the clock and lets every timer due by then run. */
 const pass = (ms: number) =>
@@ -123,6 +144,14 @@ const renderNudge = async (surface: PlusSurface) => {
   return view;
 };
 
+/** To another screen for a second and back, for long enough for a page. */
+async function comeBack(): Promise<void> {
+  setFocus(false);
+  await pass(1000);
+  setFocus(true);
+  await pass(500);
+}
+
 beforeAll(() => {
   Onyx.init({keys: ONYXKEYS});
   Onyx.connectWithoutView({
@@ -139,7 +168,6 @@ beforeEach(async () => {
   mockAuth.currentUser.metadata.creationTime = new Date(
     NOW - 100 * DAY,
   ).toUTCString();
-  PlusActions.consumeMoment();
   PlusActions.setFullScreenUp(false);
   FeatureFlags.setAccountID(ME);
   await Onyx.clear();
@@ -158,10 +186,31 @@ beforeEach(async () => {
 
 afterEach(async () => {
   cleanup();
+  PlusActions.leaveHome();
   // Whatever Onyx still waits for would hold up the next test.
   await jest.advanceTimersByTimeAsync(1500);
   jest.restoreAllMocks();
   jest.useRealTimers();
+});
+
+const storeMoment = (momentAt: number) =>
+  change(() => Onyx.merge(ONYXKEYS.PLUS_NUDGES, {momentAt}));
+
+// Has to be the first one here: whether Home was left before is remembered for as
+// long as the app runs, and that's this file.
+it('opens the page neither with the app nor on coming back to the app', async () => {
+  await storeMoment(NOW - DAY);
+  const {result} = await renderNudge('FULL_SCREEN');
+  await pass(5000);
+  expect(result.current).toBeNull();
+  await pass(10 * HOUR);
+  reopenApp();
+  await pass(5000);
+  expect(result.current).toBeNull();
+  expect(history?.momentAt).toBe(NOW - DAY);
+
+  await comeBack();
+  expect(result.current?.ad.id).toBe('ad_free');
 });
 
 describe('while there is nothing to decide', () => {
@@ -269,21 +318,81 @@ describe('the card on Home', () => {
     expect(history?.surfaces?.HOME_CARD?.dismissals).toBe(0);
   });
 
-  it('waits for the update notice, and then stays under the next one', async () => {
-    await change(() => Onyx.set(ONYXKEYS.MODAL, {isVisible: true}));
+  it('stays under a notice that comes up later', async () => {
     const {result} = await renderNudge('HOME_CARD');
-    expect(result.current).toBeNull();
-    await change(() => Onyx.merge(ONYXKEYS.MODAL, {isVisible: false}));
     expect(result.current).not.toBeNull();
     await change(() => Onyx.merge(ONYXKEYS.MODAL, {isVisible: true}));
     expect(result.current).not.toBeNull();
   });
 
-  it('waits for the one-time screen of the feed', async () => {
-    await change(() => Onyx.set(ONYXKEYS.PREFERENCES, {}));
-    await setFlags({KIROKU_PLUS: true, SESSION_FEED: true});
-    const {result} = await renderNudge('HOME_CARD');
-    expect(result.current).toBeNull();
+  describe.each<[string, () => Promise<void>, () => Promise<void>]>([
+    [
+      'the update notice',
+      () => change(() => Onyx.set(ONYXKEYS.MODAL, {isVisible: true})),
+      () => change(() => Onyx.set(ONYXKEYS.MODAL, {isVisible: false})),
+    ],
+    [
+      'the one-time screen of the feed',
+      async () => {
+        await change(() => Onyx.set(ONYXKEYS.PREFERENCES, {}));
+        await setFlags({KIROKU_PLUS: true, SESSION_FEED: true});
+      },
+      () =>
+        change(() => Onyx.set(ONYXKEYS.PREFERENCES, {feed_intro_seen_at: NOW})),
+    ],
+    [
+      'an invite to a session',
+      async () => {
+        await setFlags({
+          KIROKU_PLUS: true,
+          SHARED_SESSIONS: true,
+          SESSION_OPS: true,
+          SESSIONS_V2_SCHEMA: true,
+        });
+        await change(() =>
+          Onyx.merge(ONYXKEYS.USER_DATA_LIST, {
+            [ME]: {
+              session_invites: {
+                party: {
+                  session_id: 'party',
+                  invited_by: 'account-b',
+                  invited_at: NOW,
+                },
+              },
+            },
+          }),
+        );
+      },
+      () =>
+        change(() =>
+          Onyx.merge(ONYXKEYS.USER_DATA_LIST, {
+            [ME]: {session_invites: {party: null}},
+          }),
+        ),
+    ],
+  ])('and %s', (_name, cover, uncover) => {
+    it('waits for it, a new card', async () => {
+      await cover();
+      const {result} = await renderNudge('HOME_CARD');
+      expect(result.current).toBeNull();
+      await uncover();
+      expect(result.current).not.toBeNull();
+    });
+
+    it("waits for it, a card that wasn't answered an hour ago", async () => {
+      await change(() =>
+        Onyx.merge(ONYXKEYS.PLUS_NUDGES, {
+          surfaces: {
+            HOME_CARD: {lastShownAt: NOW - HOUR, lastAd: 'photos'},
+          },
+        }),
+      );
+      await cover();
+      const {result} = await renderNudge('HOME_CARD');
+      expect(result.current).toBeNull();
+      await uncover();
+      expect(result.current?.ad.id).toBe('photos');
+    });
   });
 
   it('keeps quiet offline and after a drink', async () => {
@@ -302,6 +411,23 @@ describe('the card on Home', () => {
     expect(result.current).toBeNull();
   });
 
+  it.each<[string, number, number, boolean]>([
+    ['quiet for a new account on a phone that knows the app', 3, 100, false],
+    ['up for an old account on a new phone', 100, 0, true],
+  ])(
+    'goes by the age of the account: %s',
+    async (_name, accountDays, phoneDays, isUp) => {
+      mockAuth.currentUser.metadata.creationTime = new Date(
+        NOW - accountDays * DAY,
+      ).toUTCString();
+      await change(() =>
+        Onyx.merge(ONYXKEYS.PLUS_NUDGES, {firstUsedAt: NOW - phoneDays * DAY}),
+      );
+      const {result} = await renderNudge('HOME_CARD');
+      expect(result.current !== null).toBe(isUp);
+    },
+  );
+
   it('counts the first week from here when the account does not say', async () => {
     mockAuth.currentUser.metadata.creationTime = undefined;
     const {result} = await renderNudge('HOME_CARD');
@@ -315,52 +441,155 @@ describe('the card on Home', () => {
 });
 
 describe('the page over Home', () => {
-  it('needs a finished session to have been closed', async () => {
+  it('needs a finished session', async () => {
     const {result} = await renderNudge('FULL_SCREEN');
-    await pass(10 * HOUR);
+    await comeBack();
     expect(result.current).toBeNull();
+  });
 
-    setFocus(false);
-    PlusActions.armMoment();
-    setFocus(true);
-    expect(result.current).toBeNull();
-    await pass(500);
+  it('comes up once for it, and stays until it is answered', async () => {
+    await storeMoment(NOW - DAY);
+    const {result} = await renderNudge('FULL_SCREEN');
+    await comeBack();
     expect(result.current?.ad.id).toBe('ad_free');
     expect(PlusActions.getIsFullScreenUp()).toBe(true);
+    await change(() => result.current?.onShown());
+    expect(history?.momentAt).toBeUndefined();
+    expect(history?.surfaces?.FULL_SCREEN?.shownAt).toHaveLength(1);
 
     // It's still up when Home comes back from behind it.
-    await change(() => result.current?.onShown());
-    setFocus(false);
-    await pass(10_000);
-    setFocus(true);
-    await pass(500);
+    await comeBack();
     expect(result.current?.ad.id).toBe('ad_free');
 
     await change(() => result.current?.onDismiss());
     expect(result.current).toBeNull();
     expect(PlusActions.getIsFullScreenUp()).toBe(false);
+    await comeBack();
+    expect(result.current).toBeNull();
   });
 
-  it('spends the moment on a no', async () => {
-    mockNetwork.isOffline = true;
-    PlusActions.armMoment();
-    const {result, rerender} = await renderNudge('FULL_SCREEN');
+  it('comes up the day after, not on the way out of the session', async () => {
+    await change(() =>
+      Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+        [ME]: {tonight: finished('tonight', 0)},
+      }),
+    );
+    const {result} = await renderNudge('FULL_SCREEN');
+    setFocus(false);
+    await change(() => PlusActions.armMoment());
+    setFocus(true);
     await pass(500);
     expect(result.current).toBeNull();
+    expect(history?.momentAt).toBe(NOW);
+
+    await pass(7 * HOUR);
+    await comeBack();
+    expect(result.current).toBeNull();
+    await pass(HOUR);
+    expect(result.current).toBeNull();
+    await comeBack();
+    expect(result.current).not.toBeNull();
+  });
+
+  const answeredCard = {
+    surfaces: {
+      HOME_CARD: {lastShownAt: NOW - 2 * HOUR, lastAnsweredAt: NOW - HOUR},
+    },
+  };
+  it.each<[string, () => unknown, () => unknown]>([
+    [
+      'a session is live',
+      () =>
+        Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, {
+          ...finished('live', 0),
+          ongoing: true,
+        }),
+      () => Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, null),
+    ],
+    [
+      'something is open over Home',
+      () => Onyx.set(ONYXKEYS.MODAL, {isVisible: true}),
+      () => Onyx.set(ONYXKEYS.MODAL, {isVisible: false}),
+    ],
+    [
+      'the phone is offline',
+      () => {
+        mockNetwork.isOffline = true;
+      },
+      () => {
+        mockNetwork.isOffline = false;
+      },
+    ],
+    [
+      'the card on Home was up a while ago',
+      () => Onyx.merge(ONYXKEYS.PLUS_NUDGES, answeredCard),
+      () => jest.advanceTimersByTime(20 * HOUR),
+    ],
+  ])('waits for the next return while %s', async (_name, stop, allow) => {
+    await storeMoment(NOW - DAY);
+    await change(stop);
+    const {result} = await renderNudge('FULL_SCREEN');
+    await comeBack();
     await pass(5000);
+    expect(result.current).toBeNull();
+    expect(history?.momentAt).toBe(NOW - DAY);
+
+    // Not while they are looking at Home, however calm it got.
+    await change(allow);
+    await pass(5000);
+    expect(result.current).toBeNull();
+    await comeBack();
+    expect(result.current).not.toBeNull();
+  });
+
+  it('gives up when they leave again at once', async () => {
+    await storeMoment(NOW - DAY);
+    mockNetwork.isOffline = true;
+    const {result, rerender} = await renderNudge('FULL_SCREEN');
+    await comeBack();
+    setFocus(false);
     mockNetwork.isOffline = false;
     rerender({});
     await pass(5000);
     expect(result.current).toBeNull();
-    expect(PlusActions.isMomentWaiting()).toBe(false);
+    expect(history?.momentAt).toBe(NOW - DAY);
+  });
+
+  it.each<[string, PlusNudges]>([
+    [
+      'one was up last week',
+      {surfaces: {FULL_SCREEN: {lastShownAt: NOW - 7 * DAY}}},
+    ],
+    [
+      'there were two this month',
+      {surfaces: {FULL_SCREEN: {shownAt: [NOW - 29 * DAY, NOW - 12 * DAY]}}},
+    ],
+  ])('lets the session go when %s', async (_name, before) => {
+    await change(() => Onyx.merge(ONYXKEYS.PLUS_NUDGES, before));
+    await storeMoment(NOW - DAY);
+    const {result} = await renderNudge('FULL_SCREEN');
+    await comeBack();
+    expect(result.current).toBeNull();
+    expect(history?.momentAt).toBeUndefined();
+  });
+
+  it('lets a session go that is three days old', async () => {
+    await storeMoment(NOW - 3 * DAY);
+    const {result} = await renderNudge('FULL_SCREEN');
+    await comeBack();
+    expect(result.current).toBeNull();
+    expect(history?.momentAt).toBeUndefined();
   });
 
   it('goes before the card on Home, which then keeps its distance', async () => {
-    PlusActions.armMoment();
+    await storeMoment(NOW - DAY);
+    mockFocus.isFocused = false;
     const {result} = renderHook(() => ({
       card: useNudge('HOME_CARD'),
       page: useNudge('FULL_SCREEN'),
     }));
+    await pass(0);
+    setFocus(true);
     await pass(0);
     expect(result.current).toEqual({card: null, page: null});
     await pass(1000);

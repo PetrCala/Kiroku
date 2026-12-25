@@ -64,6 +64,7 @@ import MenuItemGroup from '@components/MenuItemGroup';
 import Switch from '@components/Switch';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useFeatureFlag from '@hooks/useFeatureFlag';
+import useIsPlusPlanOn from '@hooks/useIsPlusPlanOn';
 import useResolvedPalette from '@hooks/useResolvedPalette';
 import {getSessionNumbers} from '@libs/SessionNumbers';
 import FriendSessionSummary from './FriendSessionSummary';
@@ -176,18 +177,21 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
     ? DateUtils.getLocalizedTime(lastDrinkEditTimestamp, session?.timezone)
     : 'Unknown';
 
-  // Closing a summary is the calm moment Home may use for its one tip-jar ask,
-  // or for the page about Kiroku Plus (`useNudge`); whether either actually
-  // shows is decided there. Arming on unmount rather than in the back handler
-  // covers every way out of this screen: the Confirm button, the header arrow,
-  // Android back, the iOS swipe and browser back.
-  useEffect(
-    () => () => {
-      TipJarPromptActions.armMoment();
-      PlusActions.armMoment();
-    },
-    [],
-  );
+  // Closing a summary is the calm moment Home may use for its one tip-jar ask;
+  // whether it actually shows is decided there. Arming on unmount rather than in
+  // the back handler covers every way out of this screen: the Confirm button,
+  // the header arrow, Android back, the iOS swipe and browser back.
+  useEffect(() => () => TipJarPromptActions.armMoment(), []);
+
+  // The same for the page about Kiroku Plus (`useNudge`), which waits for a
+  // finished session and comes up a day or so later.
+  const isPlusMoment = useIsPlusPlanOn() && !session.ongoing;
+  useEffect(() => {
+    if (!isPlusMoment) {
+      return;
+    }
+    return () => PlusActions.armMoment();
+  }, [isPlusMoment]);
 
   const closeModal = () => {
     // The summary is the flow's leaf: every route into it opens the

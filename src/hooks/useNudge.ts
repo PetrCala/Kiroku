@@ -1,8 +1,9 @@
-import {useFocusEffect} from '@react-navigation/native';
+import {useFocusEffect, useIsFocused} from '@react-navigation/native';
 import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -14,6 +15,8 @@ import {
   getAds,
   getElapsed,
   isCardStillUp,
+  isMomentOver,
+  isMomentWaiting,
   rankAds,
   SAME_VISIT_MS,
   shouldShow,
@@ -89,9 +92,10 @@ const isLiveSelector = (session: OnyxEntry<DrinkingSession>) =>
  * An ad of our own for a place on Home, or `null` for nothing, which is nearly
  * always. The rules are in `@libs/Plus/nudges` and docs/premium.md, 4.
  *
- * `FULL_SCREEN` waits for a finished session's summary to close
- * (`armMoment`), like the tip jar's card. The other two are decided when Home
- * comes to the front, and then stay as they are until it does so again.
+ * `FULL_SCREEN` waits for a finished session (`armMoment`), and then for
+ * somebody to come back to Home from another screen at a time when every rule
+ * allows it. The other two are decided when Home comes to the front, and then
+ * stay as they are until it does so again.
  *
  * Only for Home and what is on it: it goes by that screen's focus. With the
  * plan off, for somebody with Plus and during a session it doesn't listen to
@@ -131,21 +135,37 @@ function useNudge(surface: PlusSurface): Nudge | null {
     plan.nudges.surfaces[surface].is_on;
   const sessions = useCurrentUserDrinkingSessions(isPossible);
   const visitedAt = visit?.now;
+  const hasMoment =
+    visitedAt !== undefined && isMomentWaiting(history, visitedAt);
+  // Without a finished session there's nothing to decide about the page.
+  const isAsked = surface !== 'FULL_SCREEN' || hasMoment || !!visit?.isUp;
   const facts = useMemo(
     () =>
-      isPossible && sessions && visitedAt !== undefined
+      isPossible && isAsked && sessions && visitedAt !== undefined
         ? getSessionFacts(sessions, visitedAt)
         : undefined,
-    [isPossible, sessions, visitedAt],
+    [isPossible, isAsked, sessions, visitedAt],
   );
+
+  const isFocused = useIsFocused();
+  useEffect(() => {
+    if (isFocused) {
+      return;
+    }
+    PlusActions.leaveHome();
+  }, [isFocused]);
+
+  // For the focus effect, which mustn't run again when the moment goes.
+  const isMomentStored = history?.momentAt !== undefined;
+  const isMomentStoredRef = useRef(isMomentStored);
+  useEffect(() => {
+    isMomentStoredRef.current = isMomentStored;
+  }, [isMomentStored]);
 
   useFocusEffect(
     useCallback(() => {
+      PlusActions.enterHome();
       if (!isPossible) {
-        // A moment nobody could use is over all the same.
-        if (surface === 'FULL_SCREEN') {
-          PlusActions.consumeMoment();
-        }
         return;
       }
       const timers: Array<ReturnType<typeof setTimeout>> = [];
@@ -161,7 +181,7 @@ function useNudge(surface: PlusSurface): Nudge | null {
       if (surface === 'FULL_SCREEN') {
         timers.push(
           setTimeout(() => {
-            if (!PlusActions.consumeMoment()) {
+            if (!PlusActions.isBackOnHome(PAGE_DELAY_MS + PAGE_WAIT_MS)) {
               return;
             }
             startVisit();
@@ -173,10 +193,17 @@ function useNudge(surface: PlusSurface): Nudge | null {
             );
           }, PAGE_DELAY_MS),
         );
-        return () => timers.forEach(clearTimeout);
+        return () => {
+          timers.forEach(clearTimeout);
+          setVisit(current => (current?.isUp ? current : null));
+        };
       }
 
-      if (surface === 'HOME_CARD' && PlusActions.isMomentWaiting()) {
+      if (
+        surface === 'HOME_CARD' &&
+        isMomentStoredRef.current &&
+        PlusActions.isBackOnHome(PAGE_WAIT_MS)
+      ) {
         // The page goes first. With it up, the card on Home waits.
         timers.push(setTimeout(startVisit, 2 * PAGE_DELAY_MS));
       } else {
@@ -203,35 +230,34 @@ function useNudge(surface: PlusSurface): Nudge | null {
     setVisit({...visit, isUp: false, ads: []});
   }
 
-  const isDue =
-    !!visit &&
-    !visit.isClosed &&
-    !!facts &&
-    isHistoryLoaded &&
-    shouldShow(surface, {
-      now: visit.now,
-      isPlanOn,
-      plan,
-      hasPlus: state.isKnown ? state.hasPlus : undefined,
-      isOffline,
-      isSessionLive,
-      lastDrinkAt: facts.lastDrinkAt,
-      finishedSessionCount: facts.finishedSessionCount,
-      firstUsedAt:
-        getAccountCreatedAt(auth?.currentUser?.metadata?.creationTime) ??
-        history?.firstUsedAt,
-      // The card in the feed lies under whatever is open, not over it.
-      isCovered:
-        isHomeAsking ||
-        (surface !== 'FEED_CARD' && isModalOpen) ||
-        isPageOverCard,
-      history: history ?? undefined,
-      isUp: visit.isUp,
-    }).isShown;
+  const decision =
+    visit && !visit.isClosed && facts && isHistoryLoaded
+      ? shouldShow(surface, {
+          now: visit.now,
+          isPlanOn,
+          plan,
+          hasPlus: state.isKnown ? state.hasPlus : undefined,
+          isOffline,
+          isSessionLive,
+          lastDrinkAt: facts.lastDrinkAt,
+          finishedSessionCount: facts.finishedSessionCount,
+          firstUsedAt:
+            getAccountCreatedAt(auth?.currentUser?.metadata?.creationTime) ??
+            history?.firstUsedAt,
+          // The card in the feed lies under whatever is open, not over it.
+          isCovered:
+            isHomeAsking ||
+            (surface !== 'FEED_CARD' && isModalOpen) ||
+            isPageOverCard,
+          history,
+          isUp: visit.isUp,
+        })
+      : undefined;
+  const isDue = !!decision?.isShown;
 
   // Choose the ads once, while rendering, so that seeing one doesn't put the
   // next in its place.
-  if (isDue && !visit.isUp) {
+  if (visit && isDue && !visit.isUp) {
     const ads = rankAds(
       getAds(flag => flag === 'GROUPS' && areGroupsOn),
       history?.adsSeen,
@@ -248,7 +274,7 @@ function useNudge(surface: PlusSurface): Nudge | null {
   }
 
   const forced = lab?.nudge?.surface === surface ? lab.nudge : undefined;
-  const isShown = isDue && visit.isUp && visit.ads.length > 0;
+  const isShown = isDue && !!visit?.isUp && visit.ads.length > 0;
 
   // The quiet first week of an account that doesn't say when it was made.
   const isFirstUse = isPlanOn && isHistoryLoaded && !history?.firstUsedAt;
@@ -266,6 +292,20 @@ function useNudge(surface: PlusSurface): Nudge | null {
     PlusActions.setFullScreenUp(true);
     return () => PlusActions.setFullScreenUp(false);
   }, [surface, isShown]);
+
+  // Used, three days old, or not in this week of ads. Otherwise it waits for the
+  // next return.
+  const isMomentSpent =
+    surface === 'FULL_SCREEN' &&
+    isMomentStored &&
+    !!visit &&
+    (isShown || !hasMoment || (!!decision && isMomentOver(decision.reason)));
+  useEffect(() => {
+    if (!isMomentSpent) {
+      return;
+    }
+    PlusActions.dropMoment();
+  }, [isMomentSpent]);
 
   const dueAd = visit?.ads.at(0);
   const dueID = dueAd?.id;

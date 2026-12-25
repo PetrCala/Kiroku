@@ -22,8 +22,7 @@ type PlusSurfaceHistory = {
 /**
  * Our own ads on this device: when they came up and what was done with them.
  * Device level, like `TipJarPrompt`: it survives sign-out, so that signing out
- * and in again doesn't bring back an ad that was just closed. It says nothing
- * about who was signed in.
+ * and in again doesn't bring back an ad that was just closed.
  */
 type PlusNudges = {
   /**
@@ -31,6 +30,13 @@ type PlusNudges = {
    * when the account doesn't say when it was made
    */
   firstUsedAt?: Timestamp;
+
+  /**
+   * When a finished session was last closed. The page over Home waits for it,
+   * see `isMomentWaiting` in `@libs/Plus/nudges`. The one thing here that's about
+   * a person, so signing out takes it away
+   */
+  momentAt?: Timestamp;
 
   /** When each ad was last seen, wherever it was */
   adsSeen?: Partial<Record<PlusAdId, Timestamp>>;

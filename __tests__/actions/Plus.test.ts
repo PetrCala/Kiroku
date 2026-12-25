@@ -8,6 +8,7 @@ import resolvePlan from '@libs/Plus/resolvePlan';
 import * as Plus from '@userActions/Plus';
 import CONFIG from '@src/CONFIG';
 import ONYXKEYS from '@src/ONYXKEYS';
+import type {PlusLab} from '@src/types/onyx';
 
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
@@ -28,23 +29,72 @@ jest.mock('@src/CONFIG', () => ({
 
 const config = CONFIG as {IS_IN_PRODUCTION: boolean};
 
+// Taken here, before `beforeEach` forgets the calls made on import.
+const lab = jest
+  .mocked(Onyx.connectWithoutView)
+  .mock.calls.map(([connection]) => connection)
+  .find(({key}) => key === ONYXKEYS.PLUS_LAB);
+const setLab = (value: PlusLab | undefined) =>
+  (lab?.callback as (value: PlusLab | undefined) => void)(value);
+
 const NOW = new Date(2026, 5, 15, 12).getTime();
 const plan = resolvePlan(undefined, false);
 
 beforeEach(() => {
   jest.clearAllMocks();
   config.IS_IN_PRODUCTION = false;
-  Plus.consumeMoment();
+  jest.spyOn(Date, 'now').mockReturnValue(NOW);
+});
+
+afterEach(() => {
+  setLab(undefined);
+  jest.restoreAllMocks();
 });
 
 describe('the moment after a finished session', () => {
-  it('is there once', () => {
-    expect(Plus.consumeMoment()).toBe(false);
+  it('is written down with its time, in place of the last one', () => {
     Plus.armMoment();
-    expect(Plus.isMomentWaiting()).toBe(true);
-    expect(Plus.consumeMoment()).toBe(true);
-    expect(Plus.isMomentWaiting()).toBe(false);
-    expect(Plus.consumeMoment()).toBe(false);
+    expect(Onyx.merge).toHaveBeenLastCalledWith(ONYXKEYS.PLUS_NUDGES, {
+      momentAt: NOW,
+    });
+    Plus.dropMoment();
+    expect(Onyx.merge).toHaveBeenLastCalledWith(ONYXKEYS.PLUS_NUDGES, {
+      momentAt: null,
+    });
+  });
+
+  it('has the date a tester pretends it is', () => {
+    setLab({dayOffset: 10});
+    Plus.armMoment();
+    expect(Onyx.merge).toHaveBeenLastCalledWith(ONYXKEYS.PLUS_NUDGES, {
+      momentAt: NOW + 10 * 24 * 60 * 60 * 1000,
+    });
+  });
+});
+
+describe('coming back to Home', () => {
+  const at = (ms: number) => jest.mocked(Date.now).mockReturnValue(NOW + ms);
+
+  it('takes having been there before, in this run of the app', () => {
+    // A link opened another screen first.
+    Plus.leaveHome();
+    Plus.enterHome();
+    expect(Plus.isBackOnHome(1000)).toBe(false);
+
+    at(5000);
+    Plus.leaveHome();
+    expect(Plus.isBackOnHome(1000)).toBe(false);
+    at(9000);
+    Plus.enterHome();
+    expect(Plus.isBackOnHome(1000)).toBe(true);
+
+    // The other places on Home say it too, and later.
+    at(9900);
+    Plus.enterHome();
+    expect(Plus.isBackOnHome(1000)).toBe(true);
+    at(10_000);
+    Plus.enterHome();
+    expect(Plus.isBackOnHome(1000)).toBe(false);
   });
 });
 

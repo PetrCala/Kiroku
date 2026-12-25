@@ -1,5 +1,5 @@
 import Onyx from 'react-native-onyx';
-import {isLabAvailable} from '@libs/Plus/lab';
+import {getActiveLab, isLabAvailable} from '@libs/Plus/lab';
 import {
   getDismissedUpdate,
   getOpenedUpdate,
@@ -13,6 +13,7 @@ import type {
   PlusTreatment,
 } from '@libs/Plus/plan';
 import type {ResolvedPlan} from '@libs/Plus/resolvePlan';
+import getPlusNow from '@libs/Plus/time';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {PlusLab as PlusLabState, PlusNudges} from '@src/types/onyx';
 import type {Timestamp} from '@src/types/onyx/OnyxCommon';
@@ -25,31 +26,58 @@ import type {PlusLabIdentity, PlusLabStore} from '@src/types/onyx/PlusLab';
  * know about each other for as long as the app runs.
  */
 
-/**
- * Whether the summary of a finished session closed since Home last had focus.
- * In memory, for the reason `TipJarPrompt` gives: it's a pause in this app run,
- * not a fact to remember.
- */
-let isMomentArmed = false;
+/** What a tester pretends the date is, for the moment below. */
+let labDayOffset: number | undefined;
+Onyx.connectWithoutView({
+  key: ONYXKEYS.PLUS_LAB,
+  callback: value => {
+    labDayOffset = getActiveLab(value)?.dayOffset;
+  },
+});
 
-/** A finished session's summary is closing: Home's next focus may open a page. */
+/**
+ * A finished session's summary closed: the page over Home may come up for it,
+ * on some later return (`useNudge`). Written down, because the quiet hours after
+ * a drink outlast most runs of the app. A new one takes the last one's place.
+ */
 function armMoment(): void {
-  isMomentArmed = true;
+  Onyx.merge(ONYXKEYS.PLUS_NUDGES, {momentAt: getPlusNow(labDayOffset)});
 }
 
-/** Whether one is waiting. The card on Home lets the page go first. */
-function isMomentWaiting(): boolean {
-  return isMomentArmed;
+/** The moment was used, or it's too late for it, or they signed out. */
+function dropMoment(): void {
+  Onyx.merge(ONYXKEYS.PLUS_NUDGES, {momentAt: null});
 }
 
 /**
- * Home has focus again. Says whether a moment was waiting, and spends it either
- * way, so a "no" now can't become a page on some later, unrelated return.
+ * Where Home is in this run of the app. In memory: the page over it opens only
+ * for somebody who comes back to Home from another screen, never as the app
+ * opens. Coming back to the app isn't that either, as Home was in front all along.
  */
-function consumeMoment(): boolean {
-  const wasArmed = isMomentArmed;
-  isMomentArmed = false;
-  return wasArmed;
+let isHomeInFront = false;
+let homeVisits = 0;
+let homeEnteredAt = 0;
+
+/** Home is in front. Saying it again changes nothing. */
+function enterHome(): void {
+  if (isHomeInFront) {
+    return;
+  }
+  isHomeInFront = true;
+  homeVisits += 1;
+  homeEnteredAt = Date.now();
+}
+
+/** Another screen is in front of Home, or beside it. */
+function leaveHome(): void {
+  isHomeInFront = false;
+}
+
+/** Whether they came back to Home from another screen in the last `withinMs`. */
+function isBackOnHome(withinMs: number): boolean {
+  return (
+    isHomeInFront && homeVisits > 1 && Date.now() - homeEnteredAt < withinMs
+  );
 }
 
 /** Whether the page over Home is up. The card on Home waits for it. */
@@ -202,9 +230,11 @@ const PlusLab = {
 
 export {
   armMoment,
-  consumeMoment,
+  dropMoment,
+  enterHome,
   getIsFullScreenUp,
-  isMomentWaiting,
+  isBackOnHome,
+  leaveHome,
   PlusLab,
   recordDismissed,
   recordFirstUse,

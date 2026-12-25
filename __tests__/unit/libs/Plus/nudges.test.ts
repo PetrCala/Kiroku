@@ -10,6 +10,8 @@ import {
   getDismissedUpdate,
   getOpenedUpdate,
   getShownUpdate,
+  isMomentOver,
+  isMomentWaiting,
   pickAd,
   rankAds,
   shouldShow,
@@ -292,6 +294,40 @@ describe('the distance between two that open', () => {
   });
 });
 
+describe('the moment the page waits for', () => {
+  it('lasts for three days after a finished session', () => {
+    const at = (momentAt: number | undefined) =>
+      isMomentWaiting({momentAt}, NOW);
+    expect(at(NOW)).toBe(true);
+    expect(at(NOW - 3 * DAY + 1)).toBe(true);
+    expect(at(NOW - 3 * DAY)).toBe(false);
+    expect(at(undefined)).toBe(false);
+    expect(isMomentWaiting(undefined, NOW)).toBe(false);
+  });
+
+  it("isn't kept for years by a clock that was wrong", () => {
+    expect(isMomentWaiting({momentAt: NOW + 900 * DAY}, NOW)).toBe(false);
+  });
+
+  it.each([
+    'after_drink',
+    'session_live',
+    'covered',
+    'offline',
+    'between',
+    'plus_unknown',
+  ] as const)('outlasts a no that passes: %s', reason => {
+    expect(isMomentOver(reason)).toBe(false);
+  });
+
+  it.each(['cooldown', 'max_per_30_days'] as const)(
+    "ends with the page's own pace: %s",
+    reason => {
+      expect(isMomentOver(reason)).toBe(true);
+    },
+  );
+});
+
 describe('the card on Home that nobody answered', () => {
   const at = (ago: number, change: Partial<NudgeInput> = {}) =>
     getReason('HOME_CARD', {
@@ -304,7 +340,6 @@ describe('the card on Home that nobody answered', () => {
 
   it('is the same card for 20 hours, and a new one after that', () => {
     expect(at(HOUR)).toBe('still_up');
-    expect(at(HOUR, {isCovered: true})).toBe('still_up');
     expect(at(20 * HOUR - 1)).toBe('still_up');
     expect(at(20 * HOUR)).toBe('ok');
   });
@@ -312,6 +347,11 @@ describe('the card on Home that nobody answered', () => {
   it('still keeps quiet after a drink and offline', () => {
     expect(at(HOUR, {lastDrinkAt: NOW - HOUR})).toBe('after_drink');
     expect(at(HOUR, {isOffline: true})).toBe('offline');
+  });
+
+  it("doesn't come back over something else, but stays under it", () => {
+    expect(at(HOUR, {isCovered: true})).toBe('covered');
+    expect(at(HOUR, {isCovered: true, isUp: true})).toBe('still_up');
   });
 });
 

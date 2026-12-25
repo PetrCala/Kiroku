@@ -275,7 +275,8 @@ const ONYXKEYS = {
   PLUS_STORE_STATE: 'plusStoreState',
 
   /** When our own ads came up and what was done with them. Device-level like
-   *  TIP_JAR_PROMPT, survives sign-out, carries no user data. */
+   *  TIP_JAR_PROMPT and survives sign-out, except for the time a session was last
+   *  closed, which is the user's. */
   PLUS_NUDGES: 'plusNudges',
 
   /** What a tester set in the Plus lab. Read and written only in test builds,

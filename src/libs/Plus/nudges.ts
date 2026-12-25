@@ -18,6 +18,9 @@ const CAP_WINDOW = 30 * DAY;
 /** Coming back this soon is the same visit, and the same ad is seen once in it. */
 const SAME_VISIT_MS = HOUR;
 
+/** How long a finished session waits for its page over Home. */
+const MOMENT_MS = 3 * DAY;
+
 /** The ones that open, and so keep their distance from each other. */
 const OPENING_SURFACES: readonly PlusSurface[] = ['HOME_CARD', 'FULL_SCREEN'];
 
@@ -237,9 +240,8 @@ function getPaceNo(
 }
 
 /**
- * Whether an ad may show in a place right now, and why, or why not. The moment
- * `FULL_SCREEN` waits for (a finished session was closed) is the caller's
- * business.
+ * Whether an ad may show in a place right now, and why, or why not.
+ * `FULL_SCREEN` needs a moment besides: see `isMomentWaiting`.
  */
 function shouldShow(surface: PlusSurface, input: NudgeInput): NudgeDecision {
   const hardNo = getHardNo(surface, input);
@@ -252,12 +254,38 @@ function shouldShow(surface: PlusSurface, input: NudgeInput): NudgeDecision {
   if (input.isOffline) {
     return {isShown: false, reason: 'offline'};
   }
+  // Before the card that was there already: it isn't on screen now, so it would
+  // come up over whatever is.
+  if (input.isCovered) {
+    return {isShown: false, reason: 'covered'};
+  }
   const own = input.history?.surfaces?.[surface] ?? {};
   if (isCardStillUp(surface, own, input.now, input.plan)) {
     return {isShown: true, reason: 'still_up'};
   }
-  const no = input.isCovered ? 'covered' : getPaceNo(surface, input);
+  const no = getPaceNo(surface, input);
   return no ? {isShown: false, reason: no} : {isShown: true, reason: 'ok'};
+}
+
+/**
+ * Whether a finished session still waits for its page over Home. Right after it
+ * the quiet hours keep the page away, so it's kept until a better time comes,
+ * for three days at most.
+ */
+function isMomentWaiting(
+  history: PlusNudges | undefined,
+  now: Timestamp,
+): boolean {
+  return getElapsed(now, history?.momentAt) < MOMENT_MS;
+}
+
+/**
+ * Whether a "no" to the page ends the wait. One that passes in hours doesn't.
+ * The page's own pace does: it's days until the next one, and by then this
+ * session is old.
+ */
+function isMomentOver(reason: NudgeReason): boolean {
+  return reason === 'cooldown' || reason === 'max_per_30_days';
 }
 
 /** The ads there are. `isFlagOn` answers for the ones that hang on a flag. */
@@ -389,6 +417,8 @@ export {
   getOpenedUpdate,
   getShownUpdate,
   isCardStillUp,
+  isMomentOver,
+  isMomentWaiting,
   pickAd,
   rankAds,
   shouldShow,
