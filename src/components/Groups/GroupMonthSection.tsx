@@ -9,7 +9,6 @@ import type {GroupMonthsState} from '@hooks/useGroupMonths';
 import useGroupStatisticsEnabled from '@hooks/useGroupStatisticsEnabled';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
-import {getGroupSharing} from '@libs/GroupStatistics/levels';
 import {
   getFriendsInGroup,
   getGroupMonthRows,
@@ -112,8 +111,7 @@ function GroupMonthSection({
 
   // Whoever compares statistics finds everybody there, for this month too. With
   // the month alone they'd only find the offer, so they keep both ways.
-  const hasMonthLink =
-    !isStatisticsEnabled || getGroupSharing(group) === 'month';
+  const comparesStatistics = isStatisticsEnabled && !!group.shares_statistics;
 
   const statisticsLink = isStatisticsEnabled ? (
     <GroupPageLine
@@ -158,7 +156,7 @@ function GroupMonthSection({
           testID="group-month-note">
           {translate('groups.month.note')}
         </Text>
-        {!!hasMonthLink && (
+        {!comparesStatistics && (
           <>
             <GroupPageLine
               text={translate('groups.month.seeEveryone')}
@@ -186,7 +184,7 @@ function GroupMonthSection({
       {renderContent()}
       {/* The statistics are read and kept apart from the month, so they can be
           there when it isn't. */}
-      {hasMonthLink ? null : statisticsLink}
+      {comparesStatistics ? statisticsLink : null}
     </View>
   );
 }

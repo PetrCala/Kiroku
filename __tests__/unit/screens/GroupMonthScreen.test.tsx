@@ -497,6 +497,13 @@ describe('the offer to compare', () => {
     expect(mockedCompare).toHaveBeenCalledWith(GROUP_ID, true);
   });
 
+  it('has nothing of the statistics, which are off', () => {
+    openSection();
+    expect(screen.getByTestId('group-month-offer')).toBeTruthy();
+    expect(screen.queryByText('Compare only alcohol-free days')).toBeNull();
+    expect(screen.queryAllByTestId(/^group-statistics-/)).toEqual([]);
+  });
+
   it('waits until there is a friend here to compare with', () => {
     mockFriends = {};
     openSection();
@@ -621,6 +628,13 @@ describe("the way to statistics on the group's page", () => {
       screen.unmount();
       // With the month alone it leads to an offer, which can wait for the rows.
       expect(waysFor({})).toEqual([]);
+    });
+
+    it('is not under the notice for somebody who hides and compares nothing', () => {
+      mockIsHidden = true;
+      hold(null, {isSharing: false});
+      expect(waysFor({shares_month: false})).toEqual([]);
+      expect(screen.getByTestId('group-month-open-privacy')).toBeTruthy();
     });
 
     it('comes next to "See everyone" for the month alone', () => {
@@ -762,6 +776,10 @@ describe("the month's own screen", () => {
     );
     expect(mockedGoBack).not.toHaveBeenCalled();
     expect(rowIDs()).toHaveLength(5);
+    // And can be asked again.
+    await press('group-month-stop');
+    expect(mockedCompare).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId('group-month-stop-error')).toBeNull();
   });
 
   it.each([
