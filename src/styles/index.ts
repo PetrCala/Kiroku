@@ -669,33 +669,6 @@ const staticStyles = (theme: ThemeColors) =>
       boxShadow: shadows.floatingActionButtonRim,
     },
 
-    // The red dot that says a session is live, on the rim at the top right. It
-    // sits in a ring of the page's colour, which parts it from the yellow.
-    floatingActionButtonLiveDotRing: {
-      position: 'absolute',
-      top: 1 - variables.floatingActionButtonLiveDotRing,
-      right: 1 - variables.floatingActionButtonLiveDotRing,
-      width:
-        variables.floatingActionButtonLiveDotSize +
-        2 * variables.floatingActionButtonLiveDotRing,
-      height:
-        variables.floatingActionButtonLiveDotSize +
-        2 * variables.floatingActionButtonLiveDotRing,
-      borderRadius:
-        variables.floatingActionButtonLiveDotSize / 2 +
-        variables.floatingActionButtonLiveDotRing,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.appBG,
-    },
-
-    floatingActionButtonLiveDot: {
-      width: variables.floatingActionButtonLiveDotSize,
-      height: variables.floatingActionButtonLiveDotSize,
-      borderRadius: variables.floatingActionButtonLiveDotSize / 2,
-      backgroundColor: theme.danger,
-    },
-
     // Anchors the start-session FAB to the bottom-right of a screen. The
     // `bottom` offset is applied by the caller (= bottom tab bar height + a
     // margin) so the FAB floats clearly above the native tab bar.

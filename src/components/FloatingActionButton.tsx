@@ -36,9 +36,6 @@ type FloatingActionButtonProps = {
   /* Current state (active or not active) of the component */
   isActive: boolean;
 
-  /* Whether a session is live. The button then carries a red dot. */
-  isLive?: boolean;
-
   /* An accessibility label for the button */
   accessibilityLabel: string;
 
@@ -58,13 +55,7 @@ function PlusGlyph({fill}: {fill: string}) {
 }
 
 function FloatingActionButton(
-  {
-    onPress,
-    isActive,
-    isLive = false,
-    accessibilityLabel,
-    role,
-  }: FloatingActionButtonProps,
+  {onPress, isActive, accessibilityLabel, role}: FloatingActionButtonProps,
   ref: ForwardedRef<HTMLDivElement | View | Text>,
 ) {
   const theme = useTheme();
@@ -202,16 +193,6 @@ function FloatingActionButton(
             {icon}
           </Animated.View>
         )}
-        {isLive ? (
-          <View
-            testID="floating-action-button-live-dot"
-            style={[
-              styles.pointerEventsNone,
-              styles.floatingActionButtonLiveDotRing,
-            ]}>
-            <View style={styles.floatingActionButtonLiveDot} />
-          </View>
-        ) : null}
       </Animated.View>
     </PressableWithoutFeedback>
   );

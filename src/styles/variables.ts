@@ -164,8 +164,6 @@ export default {
   successAnimationIconSize: 100,
   // The round button that floats over Home and the day screen.
   floatingActionButtonSize: 56,
-  floatingActionButtonLiveDotSize: 14,
-  floatingActionButtonLiveDotRing: 2.5,
   // A group's picture, whatever its size: people are round and groups are square,
   // so the two can't be mixed up. Emoji are drawn taller than their font size,
   // and Android clips them.

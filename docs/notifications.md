@@ -236,7 +236,7 @@ Home's header keeps its 72 height, its line underneath, and the photo and name o
 - The glyph is narrower than its box, so it ends 20 from the screen's edge, the same as the photo on the left.
 - A wider number grows to the left, over the bell, and stays on screen.
 - **`CountBadge` changes.** It drew its digits in `theme.textLight`, which is hard to read on yellow. The picked look uses `theme.textOnBrand`, the Join button's dark text. The Friends tab's count changes with it. (**Proposal**: it's in every drawing, but he wasn't asked.)
-- **Yellow, not red.** Red already means "live" on the start button and the live card.
+- **Yellow, not red.** Red already means "live" on the live card.
 - "99+" covers most of the bell. Counts that high are unlikely: the app starts from 20 at most (§3.1). A lower cap such as "9+" would avoid it. (**Proposal**: keep `CountBadge`'s 99.)
 
 ### 6.2 The list screen
