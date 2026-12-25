@@ -63,7 +63,7 @@ The group's page keeps its "This month" (`groups.md` §4.3). What's under its ro
 | Only the month (`groups.md`) | "See everyone" as before, and **Compare statistics**, which has the offer |
 | Nothing                      | The offer in place of the rows (§6.1)                                     |
 
-That's one tap from the group to everybody's figures, and it opens on what you last looked at.
+That's one tap from the group to everybody's figures, and it opens on what you last looked at. Whoever compares statistics has the line also while the month is loading or didn't come: the statistics are kept apart from it and can be there.
 
 The route is `groups/:groupID/statistics`. The title is "Statistics" with the group's name under it.
 
@@ -117,17 +117,17 @@ Two figures need drinks to say anything: what everyone drinks, and units on a da
 
 ### 4.6 Loading, offline, trouble
 
-- The period and the figures work from the start. Rows hold their places until everything is there.
+- The period and the figures work from the start, and so do the two links at the end. Rows hold their places until everything is there.
 - What was loaded last shows without a connection. A period that reaches further back than that says "Connect to see this period."
 - Moving to a neighbouring period shows it at once: the app reads two periods further back than it needs.
-- If a read fails, a line says so and offers to try again.
+- If a read fails with a connection, a line says so and offers to try again.
 - If somebody stops comparing while you look, their row goes away. A phone without a connection learns it when it's back.
 
 ### 4.7 For everybody's eyes and ears
 
-- **A row is one element for a screen reader, with whole sentences**: "Adam: 61 units by 24 December. By 24 November it was 47." The bars themselves aren't read. The row says that it opens the two of you side by side.
+- **A row is one element for a screen reader, with whole sentences**: "Adam: 61 units by 24 December. By 24 November it was 47." The bars themselves aren't read. What somebody drinks comes with the period too: "Kuba: 64% beer, 20% wine by 24 December." The row says that it opens the two of you side by side.
 - Figures and periods are tabs, and say which one is chosen. The card's name is a heading.
-- **Colour carries nothing alone.** The bars differ by thickness, every bar has its number, and your row says "You" in bold. The palettes for days aren't used here: they belong to each person, and one person's red is another's pink.
+- **Colour carries nothing alone.** The bars differ by thickness, every bar has its number, the chosen figure has an outline, and your row says "You" in bold. The palettes for days aren't used here: they belong to each person, and one person's red is another's pink.
 - Bars and texts have the contrast of the statistics screen: at least 3:1 for bars, 4.5:1 for text.
 - Everything to tap is at least 44 pt high, also where it looks smaller.
 - The numbers move under the name when they don't fit next to it. Nothing is cut except a very long name, and the screen reader has it whole. Checked at 320 pt in Czech and with the largest text.
