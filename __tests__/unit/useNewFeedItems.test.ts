@@ -114,6 +114,47 @@ describe('useNewFeedItems', () => {
     await view.update({items, visit: 2, hasLoaded: true});
     expect(view.result.current.count).toBe(1);
   });
+
+  it('counts nothing on the next visit once all are marked, but what came since', async () => {
+    await act(async () => {
+      markFeedItemsSeen(UID, []);
+      await settle();
+    });
+    const items = [friends('s1'), friends('s2'), friends('s3')];
+    const view = await render({items, visit: 1, hasLoaded: true});
+    await act(async () => {
+      view.result.current.markAllSeen();
+      await settle();
+    });
+
+    await view.update({items, visit: 2, hasLoaded: true});
+    expect(view.result.current.count).toBe(0);
+    await view.update({
+      items: [friends('s4'), ...items],
+      visit: 3,
+      hasLoaded: true,
+    });
+    expect(view.result.current.count).toBe(1);
+  });
+
+  it('marks no more than the page that counts', async () => {
+    await act(async () => {
+      markFeedItemsSeen(UID, []);
+      await settle();
+    });
+    const pageSize = CONST.SESSION_FEED_PAGE_SIZE;
+    const items = Array.from({length: pageSize + 5}, (_, index) =>
+      friends(`s${index}`),
+    );
+    const view = await render({items, visit: 1, hasLoaded: true});
+    await act(async () => {
+      view.result.current.markAllSeen();
+      await settle();
+    });
+    expect(Object.keys((await readRecord())?.[UID] ?? {})).toHaveLength(
+      pageSize,
+    );
+  });
 });
 
 describe('markFeedItemsSeen', () => {

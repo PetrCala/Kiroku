@@ -3,6 +3,7 @@ import {useOnyx} from 'react-native-onyx';
 import {getFeedItemId, getNewFeedItems} from '@libs/SessionFeed';
 import type {NewFeedItems, SessionFeedItem} from '@libs/SessionFeed';
 import {markFeedItemsSeen} from '@userActions/SessionFeed';
+import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {FeedItemId} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
@@ -10,6 +11,9 @@ import type {UserID} from '@src/types/onyx/OnyxCommon';
 type UseNewFeedItems = NewFeedItems & {
   /** Remember that these cards have been on screen */
   markSeen: (items: SessionFeedItem[]) => void;
+
+  /** Remember everything that can count as new, on screen or not */
+  markAllSeen: () => void;
 };
 
 /**
@@ -66,8 +70,16 @@ function useNewFeedItems(
     },
     [userID],
   );
+  const markAllSeen = useCallback(
+    () => markSeen(friendItems.slice(0, CONST.SESSION_FEED_PAGE_SIZE)),
+    [friendItems, markSeen],
+  );
 
-  return {...getNewFeedItems(friendItems, arrival?.seen), markSeen};
+  return {
+    ...getNewFeedItems(friendItems, arrival?.seen),
+    markSeen,
+    markAllSeen,
+  };
 }
 
 export default useNewFeedItems;
