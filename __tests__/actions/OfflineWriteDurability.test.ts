@@ -486,7 +486,7 @@ describe('Offline write durability (real write pipeline)', () => {
       userID: ME,
       sessionIsLive: false,
     });
-    expect(parked?.['sess-final'].session.drinks).toMatchObject({
+    expect(parked?.['sess-final']?.session.drinks).toMatchObject({
       1000: {beer: 2},
     });
 
