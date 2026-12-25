@@ -24,6 +24,8 @@ readonly FLOWS_DIR
 readonly PRIVATE_DIR="${PRIVATE_DIR:-${RUNNER_TEMP:-/tmp}/android-private}"
 readonly LOGCAT="$PRIVATE_DIR/logcat.txt"
 readonly RESULTS="$OUT_DIR/results.tsv"
+# The slowest flow takes about four minutes.
+readonly FLOW_TIME_LIMIT=480
 
 export MAESTRO_APP_ID="${MAESTRO_APP_ID:-com.alcohol_tracker.adhoc}"
 export MAESTRO_CLI_NO_ANALYTICS=1
@@ -180,6 +182,31 @@ function close_app {
     sleep 3
 }
 
+# Runs one flow with a time limit. On Android 7 Maestro sometimes hangs while it connects to the
+# device, before it prints "Running on" and starts the app. Only then is the flow started again: a
+# hang after that can be the app's fault and counts as a failure.
+function run_maestro {
+    local name="$1" output="$PRIVATE_DIR/$1.maestro.txt" attempt code
+    for attempt in 1 2 3; do
+        timeout --kill-after=20 "$FLOW_TIME_LIMIT" maestro test --test-output-dir "$PRIVATE_DIR/$name" "$FLOWS_DIR/$name.yaml" 2>&1 | tee "$output"
+        code="${PIPESTATUS[0]}"
+        # 124 when the time ran out, 137 when it also had to be killed.
+        if [[ "$code" != 124 && "$code" != 137 ]]; then
+            return "$code"
+        fi
+        if grep -q '^Running on' "$output"; then
+            echo "::error::$name didn't finish in $FLOW_TIME_LIMIT seconds."
+            return 1
+        fi
+        echo "::warning::Maestro hung before it reached the device ($name, attempt $attempt of 3)."
+        timeout 40 adb uninstall dev.mobile.maestro.test
+        timeout 40 adb uninstall dev.mobile.maestro
+        timeout 40 adb forward --remove-all
+    done
+    echo "::error::Maestro never reached the device, so $name didn't run."
+    return 1
+}
+
 function run_flow {
     local name="$1" from started status='passed' crash='no' seconds
     from="$(($(wc -l < "$LOGCAT") + 1))"
@@ -192,7 +219,7 @@ function run_flow {
         start_recording "$name"
     fi
 
-    if ! maestro test --test-output-dir "$PRIVATE_DIR/$name" "$FLOWS_DIR/$name.yaml"; then
+    if ! run_maestro "$name"; then
         status='failed'
         if ! is_private "$name"; then
             mkdir -p "$OUT_DIR/$name"
