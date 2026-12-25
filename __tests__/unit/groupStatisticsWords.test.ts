@@ -165,7 +165,7 @@ describe('a row without a figure says why, and never a 0', () => {
     expect(kuba(person, figure)).toMatchObject({
       figure: undefined,
       text: english,
-      spoken: `Kuba: ${english}.`,
+      spoken: expect.stringMatching(`^Kuba: ${english}`) as string,
     });
     expect(kuba(person, figure, 'cs_cz').text).toBe(czech);
   });
@@ -194,12 +194,22 @@ describe('what somebody drinks', () => {
     const person = mixed({small_beer: 3, beer: 4, wine: 2, cocktail: 1});
     expect(kuba(person, 'drinks')).toMatchObject({
       text: '70% beer · 20% wine',
-      spoken: 'Kuba: 70% beer, 20% wine.',
+      spoken: 'Kuba: 70% beer, 20% wine by 24 December.',
     });
     // A space that doesn't break, as Czech has before the sign.
     expect(kuba(person, 'drinks', 'cs_cz').text).toMatch(
       /^70\s%\spivo · 20\s%\svíno$/,
     );
+  });
+
+  it('is read out with the period, as every figure is', () => {
+    const person = drinker({'2026-11-20': 2});
+    const spoken = (locale: Locale, offset = 0) =>
+      kuba(person, 'drinks', locale, {offset}).spoken.replace(/\u00a0/g, ' ');
+    expect(spoken('en', -1)).toBe('Kuba: 100% beer in November.');
+    expect(spoken('cs_cz', -1)).toBe('Kuba: 100 % pivo v listopadu.');
+    expect(spoken('en')).toBe('Kuba: No drinks by 24 December.');
+    expect(spoken('cs_cz')).toBe('Kuba: Žádné drinky do 24. prosince.');
   });
 
   it('leaves out one that would be 0%', () => {

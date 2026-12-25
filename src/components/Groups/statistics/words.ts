@@ -168,12 +168,19 @@ function createGroupStatisticsWords({
     {figure, scale}: StatisticsCard,
     name: string,
   ): Pick<RowText, 'figure' | 'text' | 'spoken'> => {
-    const say = (text: string, spokenText = text, speaker = name) => ({
+    const say = (text: string) => ({
       figure: undefined,
       text,
-      spoken: translate('groups.statistics.rowA11y.text', {
+      spoken: translate('groups.statistics.rowA11y.text', {name, text}),
+    });
+    // What somebody drinks is as much about the period as a number is.
+    const sayForPeriod = (text: string, spokenText = text, speaker = name) => ({
+      figure: undefined,
+      text,
+      spoken: translate('groups.statistics.rowA11y.figure', {
         name: speaker,
-        text: spokenText,
+        figure: spokenText,
+        when: whenNow,
       }),
     });
     const speaker = (since: DayNumber | undefined) =>
@@ -192,7 +199,7 @@ function createGroupStatisticsWords({
       case 'nothingLogged':
         return say(translate('groups.statistics.nothingLogged'));
       case 'noDrinks':
-        return say(translate('groups.statistics.noDrinks'));
+        return sayForPeriod(translate('groups.statistics.noDrinks'));
       case 'kinds': {
         const kinds = row.kinds
           .slice(0, SHOWN_KINDS)
@@ -202,7 +209,11 @@ function createGroupStatisticsWords({
               share: words.percent(share),
             }),
           );
-        return say(kinds.join(' · '), kinds.join(', '), speaker(row.since));
+        return sayForPeriod(
+          kinds.join(' · '),
+          kinds.join(', '),
+          speaker(row.since),
+        );
       }
       case 'figure': {
         const {value, outOf, before} = row;
