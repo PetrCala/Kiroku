@@ -382,16 +382,16 @@ The lab is there whatever the flag says, since it's where the plan is switched o
 
 For a 393 pt wide phone. Colours are theme tokens, so every screen follows light and dark; the full-screen ad is yellow in both.
 
-| Screen          | What                                                                                                                                                                                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The plan        | Tiles 50, gap 6, four rows starting 14 above the top edge, fading into `appBG`. Coin 84 on their lower edge. Headline 28 bold. Perks in one card, radius 16, icon 20, title 15 bold over a line of 13, hairlines between them. |
-|                 | Footer: hairline, price 28 bold with "a month" beside it, button 52 high, renewal line 13. The close button is a disc of 32 in `cardBG` inside a 44 target.                                                                    |
-| Hero            | One palette for 3.5 s, then 600 ms into the next: Spritz, Absinthe, Merlot, Aviation, Espresso Martini, Happy Hour. Stops when the screen isn't in front.                                                                      |
-| Settings banner | Coin 44, title 17 bold, line 13, and the drink-by-drink strip as its lower edge.                                                                                                                                               |
-| Home card       | Radius 16. Headline 17 bold, line 13, button 40 high. On the right nine tiles of 34, turned by 8 degrees and cut by the edge.                                                                                                  |
-| Feed card       | The feed's own card: coin 40 where the photo would be, "Kiroku Plus" over "Our own ad", text 15, grey button 44 high, the strip.                                                                                               |
-| Full screen     | `appColor`, ink `textOnBrand`. A dark card of tiles turned by 7 degrees, the coin at 96 turned by 10. Headline 36 bold, line 17, a dark button of 52 and "Not now" as big.                                                     |
-| Limit sheet     | Radius 24. A picture of what ran out, headline 22 bold, line 15, yellow button 52, "Not now".                                                                                                                                  |
+| Screen          | What                                                                                                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The plan        | Tiles 50, gap 6, three rows starting 14 above the top edge, fading into `appBG`. Coin 84 on their lower edge. Headline 28 bold. Perks in one card, radius 16, icon 20, title 15 bold over a line of 13, hairlines between them. |
+|                 | Footer: hairline, price 28 bold with "a month" beside it, button 52 high, renewal line 13. The close button is a disc of 32 in `cardBG` inside a 44 target.                                                                     |
+| Hero            | One palette for 3.5 s, then 600 ms into the next: Spritz, Absinthe, Merlot, Aviation, Espresso Martini, Happy Hour. Stops when the screen isn't in front.                                                                       |
+| Settings banner | Coin 44, title 17 bold, line 13, and the drink-by-drink strip as its lower edge.                                                                                                                                                |
+| Home card       | Radius 16. Headline 17 bold, line 13, button 40 high. On the right nine tiles of 34, turned by 8 degrees and cut by the edge.                                                                                                   |
+| Feed card       | The feed's own card: coin 40 where the photo would be, "Kiroku Plus" over "Our own ad", text 15, grey button 44 high, the strip.                                                                                                |
+| Full screen     | `appColor`, ink `textOnBrand`. A dark card of tiles turned by 7 degrees, the coin at 96 turned by 10. Headline 36 bold, line 17, a dark button of 52 and "Not now" as big.                                                      |
+| Limit sheet     | Radius 24. A picture of what ran out, headline 22 bold, line 15, yellow button 52, "Not now".                                                                                                                                   |
 
 **No picture shows how much somebody drank.** Tiles have a day and a colour, never a number of units: an ad that shows off a heavy week is an ad for drinking.
 
