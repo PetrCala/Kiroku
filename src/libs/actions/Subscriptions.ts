@@ -3,6 +3,7 @@ import Onyx from 'react-native-onyx';
 import Purchases from 'react-native-purchases';
 import type {
   CustomerInfo,
+  PurchasesEntitlementInfo,
   PurchasesOffering,
   PurchasesPackage,
   PurchasesStoreProduct,
@@ -16,6 +17,7 @@ import {
   getManageURL,
   getPlusOffering,
   getPlusStoreState,
+  PLUS_ENTITLEMENT_IDS,
   PLUS_OFFERING_ID,
 } from '@libs/Plus/store';
 import type {
@@ -64,6 +66,20 @@ function deriveStatus(
 }
 
 /**
+ * What makes somebody a supporter, coin included: the old supporter tier, or
+ * Kiroku Plus, which counts as the same thing. The old one's details go first
+ * for whoever has both.
+ */
+function getSupporterEntitlement({
+  entitlements: {active},
+}: CustomerInfo): PurchasesEntitlementInfo | undefined {
+  const id = [SUPPORTER_ENTITLEMENT_ID, ...PLUS_ENTITLEMENT_IDS].find(
+    known => !!active[known],
+  );
+  return id === undefined ? undefined : active[id];
+}
+
+/**
  * Maps the RevenueCat `CustomerInfo` payload to the private supporter fields
  * stored on `USER_PRIVATE_DATA`. The public mirror on `USER_DATA` is written
  * server-side by the webhook handler (issue #368) and is intentionally not
@@ -72,7 +88,7 @@ function deriveStatus(
 function buildPrivateDataFromCustomerInfo(
   info: CustomerInfo,
 ): Partial<UserPrivateData> {
-  const entitlement = info.entitlements.active[SUPPORTER_ENTITLEMENT_ID];
+  const entitlement = getSupporterEntitlement(info);
   if (!entitlement) {
     return {
       is_supporter: false,
@@ -203,7 +219,7 @@ type RestoreOutcome =
   | {status: 'error'; message: string};
 
 function hasSupporterEntitlement(info: CustomerInfo): boolean {
-  return !!info.entitlements.active[SUPPORTER_ENTITLEMENT_ID];
+  return !!getSupporterEntitlement(info);
 }
 
 /**

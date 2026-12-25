@@ -167,6 +167,59 @@ async function signIn(userID = ME) {
   await flush();
 }
 
+describe('the coin', () => {
+  const supporterUpdates = () =>
+    mockMerge.mock.calls
+      .filter(([key]) => key === ONYXKEYS.USER_PRIVATE_DATA)
+      .map(([, value]) => value as Record<string, unknown>);
+  const signInWith = async (active: Record<string, unknown>) => {
+    mockPurchases.logIn.mockResolvedValue({
+      customerInfo: {entitlements: {active}, managementURL: null},
+    });
+    await signIn();
+    return supporterUpdates().at(-1);
+  };
+
+  it('stays with whoever bought Plus', async () => {
+    expect(await signInWith({plus: entitlement})).toEqual({
+      is_supporter: true,
+      supporter_since: '2026-06-05T00:00:00Z',
+      supporter_tier: 'kiroku.plus.monthly',
+      supporter_expires_at: '2026-07-05T00:00:00Z',
+      supporter_status: 'active',
+    });
+  });
+
+  it("goes by the old tier's details for whoever has that", async () => {
+    const supporter = {...entitlement, productIdentifier: 'old_tier'};
+    const old = {is_supporter: true, supporter_tier: 'old_tier'};
+    expect(await signInWith({supporter})).toMatchObject(old);
+    expect(await signInWith({plus: entitlement, supporter})).toMatchObject(old);
+  });
+
+  it('goes with neither', async () => {
+    expect(await signInWith({other: entitlement})).toEqual({
+      is_supporter: false,
+      supporter_since: null,
+      supporter_tier: null,
+      supporter_expires_at: null,
+      supporter_status: null,
+    });
+  });
+
+  it('is what restoring on the old screen brings back, too', async () => {
+    await signIn();
+    mockPurchases.restorePurchases.mockResolvedValue(WITH_PLUS);
+    expect(await Subscriptions.restoreSupporterPurchases()).toMatchObject({
+      granted: true,
+    });
+    mockPurchases.restorePurchases.mockResolvedValue(NOTHING);
+    expect(await Subscriptions.restoreSupporterPurchases()).toMatchObject({
+      granted: false,
+    });
+  });
+});
+
 describe('what the store says about Plus', () => {
   it('is kept with the account it is about', async () => {
     mockPurchases.logIn.mockResolvedValue({customerInfo: WITH_PLUS});
