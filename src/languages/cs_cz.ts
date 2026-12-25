@@ -53,6 +53,27 @@ import type {
   SessionDescriptionParams,
   SessionNameParams,
   StatsDrillDownTitleParams,
+  StatsAlcoholFreeParams,
+  StatsAmountParams,
+  StatsBusiestHoursParams,
+  StatsCountParams,
+  StatsDateParams,
+  StatsDrinkRowParams,
+  StatsDrinkShareParams,
+  StatsHourParams,
+  StatsLimitRangeParams,
+  StatsLiveSessionsParams,
+  StatsMonthParams,
+  StatsNameParams,
+  StatsPlainCountParams,
+  StatsRangeParams,
+  StatsSessionsOnDaysParams,
+  StatsUnitsChangeParams,
+  StatsUnitsSameParams,
+  StatsWeekdayShareParams,
+  StatsWhenParams,
+  StatsYearParams,
+  StatsTextParams,
   StatsThresholdParams,
   SupporterCancelledStatusParams,
   SupporterPriceParams,
@@ -98,6 +119,33 @@ const GROUP_NOUN = {
 function takesVowelBefore(count: number): boolean {
   return count >= 30 || [2, 3, 4, 6, 7, 13, 14, 16, 17].includes(count);
 }
+
+/** After "v", for "in November". */
+const MONTHS_LOCATIVE = [
+  'lednu',
+  'únoru',
+  'březnu',
+  'dubnu',
+  'květnu',
+  'červnu',
+  'červenci',
+  'srpnu',
+  'září',
+  'říjnu',
+  'listopadu',
+  'prosinci',
+];
+
+/** After "na", from Sunday. */
+const WEEKDAYS_ACCUSATIVE = [
+  'neděli',
+  'pondělí',
+  'úterý',
+  'středu',
+  'čtvrtek',
+  'pátek',
+  'sobotu',
+];
 
 export default {
   common: {
@@ -1501,6 +1549,227 @@ export default {
     addSessionExplained: 'Přidat relaci (plovoucí tlačítko)',
     selectSessionDate: 'Vyberte datum nové relace',
     ongoing: 'Probíhá',
+  },
+  periodStatistics: {
+    kinds: {
+      label: 'Časové období',
+      week: 'Týden',
+      month: 'Měsíc',
+      halfYear: '6 měsíců',
+      year: 'Rok',
+      all: 'Vše',
+    },
+    // Patterns for date-fns, in the order this language writes a date.
+    dateFormats: {
+      dayOfMonth: 'd.',
+      dayInRange: 'd. M.',
+      lastDayInRange: 'd. MMMM',
+      weekdayAndDay: 'EEEEEE d. M.',
+      dayAndMonth: 'd. MMMM',
+      monthInRange: 'LLLL',
+      weekdayInitial: 'EEEEEE',
+    },
+    range: ({from, to}: StatsRangeParams) => `${from} až ${to}`,
+    since: ({date}: StatsDateParams) => `Od ${date}`,
+    // What a chart reads as while none of its bars is picked.
+    nothingSelected: 'Nic není vybráno',
+    comparison: {
+      versus: ({name}: StatsNameParams) => `vs. ${name}`,
+      switchTo: ({name}: StatsNameParams) => `Porovnat s obdobím ${name}`,
+    },
+    showAllPeriods: ({name}: StatsNameParams) =>
+      `${name}, zobrazit všechna období`,
+    // When something was, as a part of a sentence.
+    when: {
+      inMonth: ({monthIndex, year}: StatsMonthParams) =>
+        year
+          ? `v ${MONTHS_LOCATIVE[monthIndex]} ${year}`
+          : `v ${MONTHS_LOCATIVE[monthIndex]}`,
+      inYear: ({year}: StatsYearParams) => `v roce ${year}`,
+      thisWeek: 'tento týden',
+      thatWeek: 'v tom týdnu',
+      theseSixMonths: 'v těchto 6 měsících',
+      fromMonthToMonth: ({from, to}: StatsRangeParams) => `od ${from} do ${to}`,
+      since: ({date}: StatsDateParams) => `od ${date}`,
+      weekBefore: 'týden předtím',
+      weekYearBefore: 've stejném týdnu o rok dříve',
+      sixMonthsBefore: 'v předchozích 6 měsících',
+      sixMonthsYearBefore: 've stejných 6 měsících o rok dříve',
+      // The same, for as many days of it as have passed of the running period.
+      atThisPoint: {
+        inMonth: ({monthIndex, year}: StatsMonthParams) =>
+          year
+            ? `touto dobou v ${MONTHS_LOCATIVE[monthIndex]} ${year}`
+            : `touto dobou v ${MONTHS_LOCATIVE[monthIndex]}`,
+        inYear: ({year}: StatsYearParams) => `touto dobou v roce ${year}`,
+        weekBefore: 'touto dobou o týden dříve',
+        sixMonthsBefore: 'touto dobou v předchozích 6 měsících',
+        yearBefore: 'touto dobou o rok dříve',
+      },
+    },
+    units: ({count, text}: StatsCountParams) =>
+      `${text} ${pluralizeCzech('jednotka', 'jednotky', 'jednotek', count)}`,
+    unitsLabel: ({count}: StatsPlainCountParams) =>
+      pluralizeCzech('jednotka', 'jednotky', 'jednotek', count),
+    drinks: ({count, text}: StatsCountParams) =>
+      `${text} ${pluralizeCzech('drink', 'drinky', 'drinků', count)}`,
+    days: ({count, text}: StatsCountParams) =>
+      `${text} ${pluralizeCzech('den', 'dny', 'dní', count)}`,
+    sessions: ({count, text}: StatsCountParams) =>
+      `${text} ${pluralizeCzech('relace', 'relace', 'relací', count)}`,
+    daysWithDrinks: ({count, text}: StatsCountParams) =>
+      `${text} ${pluralizeCzech('den', 'dny', 'dní', count)} s alkoholem`,
+    change: {
+      more: ({amount}: StatsAmountParams) => `o ${amount} více`,
+      fewer: ({amount}: StatsAmountParams) => `o ${amount} méně`,
+      same: 'zhruba stejně',
+      none: 'stejně',
+    },
+    unitsCard: {
+      title: 'Celkem',
+      more: ({amount, when, before}: StatsUnitsChangeParams) =>
+        `O ${amount} více než ${when} (${before})`,
+      fewer: ({amount, when, before}: StatsUnitsChangeParams) =>
+        `O ${amount} méně než ${when} (${before})`,
+      same: ({when, before}: StatsUnitsSameParams) =>
+        `Zhruba stejně jako ${when} (${before})`,
+      sessionsOnDays: ({sessions, days}: StatsSessionsOnDaysParams) =>
+        `${sessions}, ${days}`,
+      startedLogging: ({date}: StatsDateParams) => `Záznamy máte od ${date}.`,
+      average: {
+        week: ({amount}: StatsAmountParams) => `Průměr ${amount} týdně`,
+        month: ({amount}: StatsAmountParams) => `Průměr ${amount} měsíčně`,
+        quarter: ({amount}: StatsAmountParams) =>
+          `Průměr ${amount} za čtvrtletí`,
+        year: ({amount}: StatsAmountParams) => `Průměr ${amount} ročně`,
+      },
+    },
+    addsUp: {
+      title: 'Jak to vychází',
+      daysWithDrinks: ({count}: StatsPlainCountParams) =>
+        `${pluralizeCzech('den', 'dny', 'dní', count)} s alkoholem`,
+      unitsADay: ({count}: StatsPlainCountParams) =>
+        `${pluralizeCzech('jednotka', 'jednotky', 'jednotek', count)} na den`,
+      times: 'krát',
+      moreDays: ({when}: StatsWhenParams) =>
+        `Více jednotek než ${when}, hlavně proto, že dní s alkoholem bylo více.`,
+      fewerDays: ({when}: StatsWhenParams) =>
+        `Méně jednotek než ${when}, hlavně proto, že dní s alkoholem bylo méně.`,
+      moreEachTime: ({when}: StatsWhenParams) =>
+        `Více jednotek než ${when}, hlavně proto, že jich na každý den s alkoholem připadlo více.`,
+      fewerEachTime: ({when}: StatsWhenParams) =>
+        `Méně jednotek než ${when}, hlavně proto, že jich na každý den s alkoholem připadlo méně.`,
+      moreOfBoth: ({when}: StatsWhenParams) =>
+        `Více jednotek než ${when}: více dní s alkoholem a více jednotek na každý z nich.`,
+      fewerOfBoth: ({when}: StatsWhenParams) =>
+        `Méně jednotek než ${when}: méně dní s alkoholem a méně jednotek na každý z nich.`,
+      moreDaysLessEachTime:
+        'Dní s alkoholem bylo více, ale jednotek na každý z nich méně.',
+      fewerDaysMoreEachTime:
+        'Dní s alkoholem bylo méně, ale jednotek na každý z nich více.',
+      same: ({when}: StatsWhenParams) => `Zhruba stejně jednotek jako ${when}.`,
+    },
+    running: {
+      title: 'Průběžný součet',
+      until: ({date}: StatsDateParams) => `Do ${date}`,
+      wholePeriod: 'Za celé období',
+    },
+    daysCard: {
+      title: 'Vaše dny',
+      alcoholFree: ({text, total, totalText}: StatsAlcoholFreeParams) =>
+        `${text} z ${totalText} ${total === 1 ? 'dne' : 'dní'} bez alkoholu`,
+      biggest: 'Nejvíc za jeden den',
+      longestRun: 'Nejdelší série bez alkoholu',
+      footnote: 'Dny bez záznamu se počítají jako dny bez alkoholu.',
+    },
+    // What a colour stands for. The limits are the person's own.
+    steps: {
+      alcoholFree: 'Bez alkoholu',
+      upTo: ({text, count}: StatsCountParams) =>
+        `Do ${text} ${count === 1 || !Number.isInteger(count) ? 'jednotky' : 'jednotek'}`,
+      between: ({from, to, count}: StatsLimitRangeParams) =>
+        `${from} až ${to} ${pluralizeCzech('jednotka', 'jednotky', 'jednotek', count)}`,
+      over: ({text, count}: StatsCountParams) =>
+        `Nad ${text} ${pluralizeCzech('jednotku', 'jednotky', 'jednotek', count)}`,
+    },
+    // Units by what kind of day they're from, in columns under one caption.
+    split: {
+      caption: 'Jednotky podle denního součtu',
+      upTo: ({text}: StatsTextParams) => `do ${text}`,
+      between: ({from, to}: StatsRangeParams) => `${from} až ${to}`,
+      over: ({text}: StatsTextParams) => `nad ${text}`,
+      blackout: 'blackout',
+    },
+    weekdays: {
+      title: 'Dny v týdnu',
+      one: ({weekdays, share}: StatsWeekdayShareParams) =>
+        `Na ${weekdays.map(day => WEEKDAYS_ACCUSATIVE[day]).join(' a ')} připadá ${share} vašich jednotek.`,
+      two: ({weekdays, share}: StatsWeekdayShareParams) =>
+        `Na ${weekdays.map(day => WEEKDAYS_ACCUSATIVE[day]).join(' a ')} připadá ${share} vašich jednotek.`,
+      even: 'Žádný den v týdnu nevyčnívá.',
+      footnote: 'Průměr jednotek na den včetně dní bez alkoholu.',
+      onAverage: 'v průměru',
+    },
+    drinksCard: {
+      title: 'Co pijete',
+      share: ({name, share}: StatsDrinkShareParams) =>
+        `${name} tvoří ${share} vašich jednotek.`,
+      open: ({name, drinks, units}: StatsDrinkRowParams) =>
+        `${name}, ${drinks}, ${units}`,
+    },
+    hours: {
+      title: 'Denní doba',
+      busiest: ({from, to, share}: StatsBusiestHoursParams) =>
+        `Na dobu od ${from} do ${to} připadá ${share} jednotek z vašich živých relací.`,
+      footnote: ({count}: StatsLiveSessionsParams) =>
+        `Živé relace: ${count}, z každé prvních dvanáct hodin.`,
+      // Over a list of whole sessions, which hold more than the hour does.
+      inThisHour: ({units, sessions}: StatsHourParams) =>
+        `${units} v této hodině, ${sessions}`,
+    },
+    toCome: {
+      weekdays:
+        'Dny v týdnu se ukážou po dvou týdnech a aspoň třech dnech s alkoholem.',
+      hours: 'Denní doba se ukáže po pěti živých relacích.',
+    },
+    nothingLogged: ({when}: StatsWhenParams) =>
+      `${Str.UCFirst(when)} nemáte nic zaznamenáno.`,
+    neverLogged: {
+      message:
+        'Jakmile zaznamenáte relaci, uvidíte tu, kolik a kdy jste pili a jak to vychází proti dřívějšku.',
+      button: 'Začít relaci',
+    },
+    history: {
+      offline: {
+        since: ({date}: StatsDateParams) =>
+          `Zobrazují se relace od ${date}. Starší se načtou po připojení k internetu.`,
+        missing:
+          'Relace z této doby zatím nejsou v zařízení. Načtou se po připojení k internetu.',
+        unavailable:
+          'Vaše relace zatím nejsou v zařízení. Načtou se po připojení k internetu.',
+      },
+      failed: {
+        since: ({date}: StatsDateParams) =>
+          `Zobrazují se relace od ${date}. Starší se nepodařilo načíst. Zkuste Statistiky otevřít znovu.`,
+        missing:
+          'Relace z této doby se nepodařilo načíst. Zkuste Statistiky otevřít znovu.',
+        unavailable:
+          'Vaše relace se nepodařilo načíst. Zkuste Statistiky otevřít znovu.',
+      },
+      loading: 'Načítání starších relací',
+    },
+    notLoaded: {
+      offline:
+        'Tato obrazovka zatím není v zařízení. Načte se po připojení k internetu.',
+      failed: 'Tuto obrazovku se nepodařilo načíst.',
+      tryAgain: 'Zkusit znovu',
+    },
+    periodList: {
+      week: 'Všechny týdny',
+      month: 'Všechny měsíce',
+      halfYear: 'Všechna šestiměsíční období',
+      year: 'Všechny roky',
+    },
   },
   sessionNumbers: {
     units: ({unitCount}: UnitCountParams) =>

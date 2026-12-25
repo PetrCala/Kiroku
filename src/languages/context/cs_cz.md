@@ -146,6 +146,8 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | iOS Settings app                 | **Nastavení** (Apple's own name)                                                    |                            |
 | iOS: Face ID & Passcode          | **Face ID a kód** (Apple's own name)                                                | Face ID a heslo            |
 | iOS: Live Activities (setting)   | **Živé aktivity** (Apple's own name, only when pointing at the Settings entry)      |                            |
+| day(s) with drinks             | **dny s alkoholem**                                                                 | dny pití                   |
+| running total                  | **průběžný součet**                                                                 | kumulativní součet         |
 
 The parts of the day exist for the default session name
 (`drinkingSession.defaultName`), which pairs them with a weekday adjective:

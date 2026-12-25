@@ -37,7 +37,9 @@ const colors = {
   productDark400: '#3D444D', // border
   productDark500: '#1E2329', // button hovered
   productDark600: '#23282D', // button pressed
+  productDark650: '#6B727B', // chart comparison (3.6:1 on the card)
   productDark700: '#9198A1', // icon
+  productDark750: '#B9C0C7', // chart ink (9.4:1 on the card)
   productDark800: '#E1E7ED', // text supporting
   productDark900: '#F0F6FC', // text
 
@@ -50,7 +52,9 @@ const colors = {
   productLight400: '#D0D9E0', // border
   productLight500: '#F2F3F4', // button hovered
   productLight600: '#EDEEEF', // button pressed
+  productLight650: '#838C96', // chart comparison (3.2:1 on the card)
   productLight700: '#59636E', // icon
+  productLight750: '#444B54', // chart ink (8.3:1 on the card)
   productLight800: '#2F3339', // text supporting
   productLight900: '#1F2329', // text
 

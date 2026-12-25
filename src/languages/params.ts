@@ -313,6 +313,61 @@ type SupporterRenewalDateParams = {
   date: string;
 };
 
+/** A count with its number written out in the person's language. */
+type StatsCountParams = {count: number; text: string};
+
+type StatsPlainCountParams = {count: number};
+
+type StatsTextParams = {text: string};
+
+type StatsRangeParams = {from: string; to: string};
+
+type StatsDateParams = {date: string};
+
+type StatsNameParams = {name: string};
+
+type StatsYearParams = {year: string};
+
+/** The month by its name and by its number from 0, for languages that decline it. */
+type StatsMonthParams = {month: string; monthIndex: number; year?: string};
+
+type StatsAmountParams = {amount: string};
+
+/** `when` is one of the phrases in `periodStatistics.when`. */
+type StatsWhenParams = {when: string};
+
+type StatsUnitsSameParams = {when: string; before: string};
+
+type StatsUnitsChangeParams = StatsUnitsSameParams & {amount: string};
+
+type StatsSessionsOnDaysParams = {sessions: string; days: string};
+
+/** How many of how many days, each as a number and as it's written. */
+type StatsAlcoholFreeParams = StatsCountParams & {
+  total: number;
+  totalText: string;
+};
+
+/** `count` is the upper limit as a number. */
+type StatsLimitRangeParams = {from: string; to: string; count: number};
+
+/** Weekdays by name and by number from Sunday, for languages that decline them. */
+type StatsWeekdayShareParams = {
+  names: string[];
+  weekdays: number[];
+  share: string;
+};
+
+type StatsDrinkShareParams = {name: string; share: string};
+
+type StatsDrinkRowParams = {name: string; drinks: string; units: string};
+
+type StatsBusiestHoursParams = {from: string; to: string; share: string};
+
+type StatsLiveSessionsParams = {sessions: string; count: number};
+
+type StatsHourParams = {units: string; sessions: string};
+
 export type {
   BreakdownCenterUnitsParams,
   BreakdownDrinkLabelParams,
@@ -364,6 +419,27 @@ export type {
   SessionDescriptionParams,
   SessionNameParams,
   StatsDrillDownTitleParams,
+  StatsAlcoholFreeParams,
+  StatsAmountParams,
+  StatsBusiestHoursParams,
+  StatsCountParams,
+  StatsDateParams,
+  StatsDrinkRowParams,
+  StatsDrinkShareParams,
+  StatsHourParams,
+  StatsLimitRangeParams,
+  StatsLiveSessionsParams,
+  StatsMonthParams,
+  StatsNameParams,
+  StatsPlainCountParams,
+  StatsRangeParams,
+  StatsSessionsOnDaysParams,
+  StatsUnitsChangeParams,
+  StatsUnitsSameParams,
+  StatsWeekdayShareParams,
+  StatsWhenParams,
+  StatsYearParams,
+  StatsTextParams,
   StatsThresholdParams,
   WeekOfParams,
   SupporterCancelledStatusParams,

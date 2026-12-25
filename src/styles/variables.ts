@@ -127,6 +127,13 @@ export default {
   sessionSummaryUnitsLineHeight: 48,
   // The title is 17 and grows with the phone's text size, so its line does too.
   notificationsEmptyTitleLineHeight: getValueUsingPixelRatio(22, 25),
+  // A figure inside a card of the Statistics screen.
+  statsFigureFontSize: 24,
+  statsFigureLineHeight: 28,
+  // The labels around a chart, in `fontSizeSmall`.
+  statsAxisLineHeight: getValueUsingPixelRatio(15, 23),
+  // Two lines of text, which grow with the system's text size.
+  statsPeriodRowHeight: getValueUsingPixelRatio(52, 64),
   // One drink in the session screen's list of the newest ones.
   sessionDrinkRowHeight: 52,
   // One row of the session screen's drink wheel.

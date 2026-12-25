@@ -3199,18 +3199,58 @@ function openOwnDrinkingSessions(
   );
 }
 
+/** The read of the whole history that is still waited for. */
+let historyReadUnderWay:
+  | {userID: UserID; before: number | undefined; isOver: Promise<void>}
+  | undefined;
+
 /**
  * The rest of the signed-in user's history, read behind app open
  * (`OwnSessionHistorySync`): everything older than what app open delivered.
  * `API.read` waits for writes already queued, and the upper bound keeps a
  * write made while the read is in flight from being undone too (see
  * `ownSessionsReadParams`).
+ *
+ * @returns settles once the read is over, whether or not it came through. One
+ *   without an answer for too long counts as failed, because `fetch` has no time
+ *   limit on Android and may never settle. An answer that still comes is kept.
  */
-function readFullSessionHistory(userID: UserID): void {
-  API.read(
-    READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS,
-    ownSessionsReadParams(userID, 0),
-  );
+function readFullSessionHistory(userID: UserID): Promise<void> {
+  const params = ownSessionsReadParams(userID, 0);
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>(resolve => {
+    timeoutId = setTimeout(resolve, CONST.SESSION_HISTORY_READ_TIMEOUT_MS);
+  });
+  const read = {
+    userID,
+    before: params.before,
+    isOver: Promise.race([
+      API.read(READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS, params),
+      timeout,
+    ]).then(() => {
+      clearTimeout(timeoutId);
+      if (historyReadUnderWay === read) {
+        historyReadUnderWay = undefined;
+      }
+    }),
+  };
+  historyReadUnderWay = read;
+  return read.isOver;
+}
+
+/**
+ * The same for a screen that needs the history now: joins the read that is
+ * under way behind app open, and only makes one of its own when there is none,
+ * or none that is still waited for.
+ * One that stops at another point than the map does now is no use, because the
+ * map was replaced since.
+ */
+function ensureFullSessionHistoryRead(userID: UserID): Promise<void> {
+  const underWay = historyReadUnderWay;
+  return underWay?.userID === userID &&
+    underWay.before === SessionWindow.getOwnSessionsReadBefore(userID)
+    ? underWay.isOver
+    : readFullSessionHistory(userID);
 }
 
 export {
@@ -3221,6 +3261,7 @@ export {
   clearLiveBufferOf,
   detachLiveBuffer,
   editSessionEntry,
+  ensureFullSessionHistoryRead,
   generateDrinkingSessionId,
   getEntrySource,
   getSharedSessionCopies,

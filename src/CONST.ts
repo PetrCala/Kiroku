@@ -140,6 +140,11 @@ const CONST = {
     // `isGroupsEnabled`. Whatever starts or joins a session from a group also
     // needs shared sessions (`useGroupSessionsEnabled`).
     GROUPS: false,
+    // The Statistics tab as one screen about one period (docs/statistics.md),
+    // in place of the four tabs with their Skia charts. Off in store builds
+    // until testers have used it for a while; the old tabs go once it's on for
+    // everyone.
+    NEW_STATISTICS: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be
   // swapped at any moment belongs here, so never one that decides how data is
@@ -159,6 +164,9 @@ const CONST = {
     SESSION_OPS: true,
     SESSIONS_V2_SCHEMA: true,
     SESSION_FEED: true,
+    // The new screen is best judged with a long history, which the accounts
+    // made for testing don't have.
+    NEW_STATISTICS: true,
   },
   // The notification center (docs/notifications.md).
   NOTIFICATIONS: {
@@ -599,6 +607,9 @@ const CONST = {
   /** How many seen feed items to remember per user, the latest ones. */
   SESSION_FEED_SEEN_LIMIT: 500,
 
+  /** How long a read of the whole history may take before it counts as failed (ms). */
+  SESSION_HISTORY_READ_TIMEOUT_MS: 60 * 1000,
+
   // Debounce window (ms) for persisting the calendar's scroll depth. Coalesces
   // rapid left-arrow scrolls into a single Firebase listener resubscribe /
   // friend-profile refetch at the end of the run. Long enough to absorb a
@@ -963,6 +974,7 @@ const CONST = {
 
   SESSION_STORAGE_KEYS: {
     RETRY_LAZY_REFRESHED: 'RETRY_LAZY_REFRESHED',
+    RETRY_STATISTICS_REFRESHED: 'RETRY_STATISTICS_REFRESHED',
   },
 
   NETWORK: {
