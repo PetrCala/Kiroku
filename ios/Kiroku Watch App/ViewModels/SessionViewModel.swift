@@ -216,7 +216,7 @@ final class SessionViewModel: ObservableObject {
             return
         }
         guard let writer = currentWriter() else { return }
-        perform { try await writer.start(session) }
+        perform(with: writer) { try await $0.start(session) }
     }
 
     func addUnit() {
@@ -267,7 +267,8 @@ final class SessionViewModel: ObservableObject {
             return
         }
         runBlocking(
-            work: { try await writer.save(finalized) },
+            with: writer,
+            work: { try await $0.save(finalized) },
             onSuccess: { self.controller.markFinished() }
         )
     }
@@ -285,9 +286,10 @@ final class SessionViewModel: ObservableObject {
         // deleted it goes on, and so do they.
         outbox.hold()
         runBlocking(
+            with: writer,
             work: {
                 await self.opSendTask?.value
-                try await writer.discard(sessionId: session.id)
+                try await $0.discard(sessionId: session.id)
             },
             onSuccess: {
                 self.outbox.dropOps(forSessionId: session.id)
@@ -368,7 +370,7 @@ final class SessionViewModel: ObservableObject {
             var outcome = SessionOpOutbox.Outcome.success
             var failure: KirokuAPIError?
             do {
-                try await writer.apply(op)
+                try await writer.api.apply(op)
             } catch {
                 failure = error as? KirokuAPIError
                 outcome = failure?.isDeterministicRefusal == true ? .refused : .transient
@@ -378,7 +380,7 @@ final class SessionViewModel: ObservableObject {
             // the one there is now.
             guard let self, epoch == self.accountEpoch else { return }
             if let failure {
-                self.handleBackgroundSyncError(failure)
+                self.handleBackgroundSyncError(failure, token: writer.token)
             }
             self.opSendTask = nil
             let command = self.outbox.sendCompleted(outcome)
@@ -468,10 +470,10 @@ final class SessionViewModel: ObservableObject {
             guard let self else { return }
             var success = false
             do {
-                try await writer.update(session)
+                try await writer.api.update(session)
                 success = true
             } catch let error as KirokuAPIError {
-                self.handleBackgroundSyncError(error)
+                self.handleBackgroundSyncError(error, token: writer.token)
             } catch {
                 // Quiet: a background sync blip must not disturb the session UI.
             }
@@ -483,20 +485,20 @@ final class SessionViewModel: ObservableObject {
     /// Route a live-update (background sync) error: auth failures recover via the
     /// phone (same as Phase 4), everything else stays silent. No haptics or inline
     /// error, since the user did not initiate this write.
-    private func handleBackgroundSyncError(_ error: KirokuAPIError) {
+    private func handleBackgroundSyncError(_ error: KirokuAPIError, token: String) {
         switch error {
         case .missingToken, .tokenExpired, .tokenRevoked:
-            credentialFailed(error)
+            credentialFailed(error, token: token)
         case .server, .network, .invalidResponse:
             break
         }
     }
 
-    /// A request went out and its token was refused, or there was none to send
-    /// it with. Only the server's word drops a credential.
-    private func credentialFailed(_ error: KirokuAPIError) {
+    /// A request signed with `token` was refused for it, or not sent for want of
+    /// one. Only the server's word drops a credential.
+    private func credentialFailed(_ error: KirokuAPIError, token: String) {
         if error != .missingToken {
-            connectivity.markCredentialRejected()
+            connectivity.markCredentialRejected(token: token)
         }
         noteCredential()
     }
@@ -519,32 +521,43 @@ final class SessionViewModel: ObservableObject {
         }
     }
 
+    /// The API, signing with one token, and that token: a refusal is about this
+    /// one, whatever the phone has sent since.
+    private struct SignedWriter {
+        let api: SessionWriting
+        let token: String
+    }
+
     /// A writer for the current credential, or nil when the token is stale,
     /// absent or not this account's. The reconnect state then appears
     /// immediately; the phone's next push ends it.
-    private func currentWriter() -> SessionWriting? {
+    private func currentWriter() -> SignedWriter? {
         guard let accountUid, let credential = CredentialStore.load(),
               credential.uid == accountUid, !credential.isStale else {
             noteCredential()
             return nil
         }
-        return makeWriter(credential.environment) { CredentialStore.validToken() }
+        let token = credential.idToken
+        return SignedWriter(api: makeWriter(credential.environment) { token }, token: token)
     }
 
     /// Run a non-blocking write (start): map errors, no spinner. Tracked in
     /// `flushTask` so a quick save/discard right after start awaits it and stays
     /// ordered last (the start POST and a finalizing PUT share the session id).
-    private func perform(_ operation: @escaping () async throws -> Void) {
+    private func perform(
+        with writer: SignedWriter,
+        _ operation: @escaping (SessionWriting) async throws -> Void
+    ) {
         let epoch = accountEpoch
         flushTask = Task { [weak self] in
             guard let self else { return }
             do {
-                try await operation()
+                try await operation(writer.api)
                 self.lastError = nil
             } catch where epoch != self.accountEpoch {
                 // Another account's session, which is off the screen.
             } catch let error as KirokuAPIError {
-                self.handle(error)
+                self.handle(error, token: writer.token)
             } catch {
                 self.reportGenericFailure()
             }
@@ -558,7 +571,8 @@ final class SessionViewModel: ObservableObject {
     /// write is the last one the server sees (last-writer-wins). `finally` runs
     /// after either. None of it happens once the account has changed.
     private func runBlocking(
-        work: @escaping () async throws -> Void,
+        with writer: SignedWriter,
+        work: @escaping (SessionWriting) async throws -> Void,
         onSuccess: @escaping () -> Void,
         finally: @escaping () -> Void = {}
     ) {
@@ -569,7 +583,7 @@ final class SessionViewModel: ObservableObject {
             await self.flushTask?.value
             let result: Result<Void, Error>
             do {
-                result = .success(try await work())
+                result = .success(try await work(writer.api))
             } catch {
                 result = .failure(error)
             }
@@ -580,7 +594,7 @@ final class SessionViewModel: ObservableObject {
                 self.syncPublished()
                 self.haptics.play(.success)
             case let .failure(error as KirokuAPIError):
-                self.handle(error)
+                self.handle(error, token: writer.token)
             case .failure:
                 self.reportGenericFailure()
             }
@@ -591,12 +605,12 @@ final class SessionViewModel: ObservableObject {
 
     /// Route a typed API error: auth failures go to the reconnect state, anything
     /// else is an inline, retryable error.
-    private func handle(_ error: KirokuAPIError) {
+    private func handle(_ error: KirokuAPIError, token: String) {
         switch error {
         case .missingToken, .tokenExpired, .tokenRevoked:
             // The server disagreed with our local expiry check, or the token was
             // revoked. Either way it's unusable; recover via the phone.
-            credentialFailed(error)
+            credentialFailed(error, token: token)
             haptics.play(.failure)
         case .server, .network, .invalidResponse:
             reportGenericFailure()
