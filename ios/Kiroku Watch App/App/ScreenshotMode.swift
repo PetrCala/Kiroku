@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Seeds the watch with a signed-in live session for App Store screenshots.
 ///
@@ -28,6 +29,10 @@ enum ScreenshotMode {
 
     /// Added to ``flag`` for the rebuilt screens.
     static let rebuildFlag = "-KirokuRebuild"
+
+    /// The capture job looks for the line below in the watch's log. Not `NSLog`,
+    /// whose text a simulator's `log show` can fail to put together.
+    private static let log = Logger(subsystem: "com.kiroku.app.watchkitapp", category: "ScreenshotMode")
 
     static var isEnabled: Bool {
         ProcessInfo.processInfo.arguments.contains(flag)
@@ -62,7 +67,7 @@ enum ScreenshotMode {
 
         guard let sessionData = try? JSONEncoder().encode(session),
               let sessionJSON = String(data: sessionData, encoding: .utf8) else {
-            NSLog("[ScreenshotMode] could not encode the seeded session")
+            log.error("[ScreenshotMode] could not encode the seeded session")
             return
         }
 
@@ -81,7 +86,7 @@ enum ScreenshotMode {
             context["profile"] = profileJSON()
         }
         connectivity.apply(context)
-        NSLog("[ScreenshotMode] seeded a live session with %d drinks", seededDrinks)
+        log.notice("[ScreenshotMode] seeded a live session with \(seededDrinks) drinks")
     }
 
     /// Two beers and a small one, spread over the evening.

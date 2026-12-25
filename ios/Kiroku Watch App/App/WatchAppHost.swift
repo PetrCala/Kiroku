@@ -16,12 +16,12 @@ final class WatchAppHost {
     private(set) var model: WatchModel?
 
     @ObservationIgnored private let phone: WatchProfileStore
-    @ObservationIgnored private let makeService: (WatchProfileStore) -> PhoneSessionService
+    @ObservationIgnored private let makeService: @MainActor (WatchProfileStore) -> PhoneSessionService
     @ObservationIgnored private var service: PhoneSessionService?
 
     init(
         phone: WatchProfileStore = .shared,
-        makeService: @escaping (WatchProfileStore) -> PhoneSessionService = { PhoneSessionService(phone: $0) }
+        makeService: @escaping @MainActor (WatchProfileStore) -> PhoneSessionService = { PhoneSessionService(phone: $0) }
     ) {
         self.phone = phone
         self.makeService = makeService

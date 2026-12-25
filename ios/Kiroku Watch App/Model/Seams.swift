@@ -64,6 +64,8 @@ protocol HapticPlaying {
 }
 
 struct WristHaptics: HapticPlaying {
+    nonisolated init() {}
+
     func play(_ haptic: Haptic) {
         let type: WKHapticType
         switch haptic {
