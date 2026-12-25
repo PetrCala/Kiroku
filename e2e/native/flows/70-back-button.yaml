@@ -1,0 +1,112 @@
+appId: ${MAESTRO_APP_ID}
+---
+# Android's own back button, on each kind of screen.
+- runFlow: shared/start.yaml
+
+# From another tab it goes to Home.
+- tapOn: 'Statistics'
+- extendedWaitUntil:
+    visible:
+      id: 'Statistics Screen'
+    timeout: 15000
+- back
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 01-back-from-a-tab
+- assertVisible:
+    id: 'Home Screen'
+
+# It closes a menu without leaving the screen.
+- tapOn: 'Start a session \(Floating action\)'
+- extendedWaitUntil:
+    visible: 'Live'
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    notVisible: 'Log past sessions'
+    timeout: 10000
+- assertVisible:
+    id: 'Home Screen'
+
+# In a live session it closes the pad, then the sheet, and then leaves the session running.
+- runFlow: shared/start-live-session.yaml
+- tapOn:
+    id: 'session-add-drink'
+- tapOn:
+    id: 'serving-details-bar'
+- tapOn:
+    id: 'serving-size-value'
+- extendedWaitUntil:
+    visible:
+      id: 'serving-pad'
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'serving-pad'
+    timeout: 10000
+- assertVisible:
+    id: 'Live Session Screen'
+- tapOn:
+    id: 'timeline-entry-.*'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'drink-sheet'
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    notVisible:
+      id: 'drink-sheet'
+    timeout: 10000
+- assertVisible:
+    id: 'Live Session Screen'
+- takeScreenshot: 02-session-after-closing-the-sheet
+- tapOn:
+    id: 'session-finish-button'
+- extendedWaitUntil:
+    visible: 'End this session\?'
+    timeout: 10000
+- back
+- extendedWaitUntil:
+    notVisible: 'End this session\?'
+    timeout: 10000
+- assertVisible:
+    id: 'Live Session Screen'
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen'
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 03-home-with-the-live-session
+- assertVisible:
+    id: 'live-session-card.*'
+- tapOn: 'Open your live session.*'
+- extendedWaitUntil:
+    visible:
+      id: 'Live Session Screen'
+    timeout: 15000
+- runFlow: shared/discard-live-session.yaml
+
+# From Home it leaves the app, and the app comes back where it was.
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen'
+    timeout: 15000
+- back
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 04-after-back-on-home
+- assertNotVisible:
+    id: 'Home Screen'
+- launchApp:
+    stopApp: false
+    permissions:
+      all: unset
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen'
+    timeout: 60000
+- takeScreenshot: 05-opened-again

@@ -1,0 +1,19 @@
+appId: ${MAESTRO_APP_ID}
+---
+- tapOn:
+    id: 'session-tab-details'
+- scrollUntilVisible:
+    element: 'Discard Session'
+    direction: DOWN
+    timeout: 20000
+- tapOn: 'Discard Session'
+- extendedWaitUntil:
+    visible: 'Discard this session\?'
+    timeout: 10000
+- tapOn:
+    text: 'Discard session'
+    below: 'Discard this session\?'
+- extendedWaitUntil:
+    notVisible:
+      id: 'Live Session Screen'
+    timeout: 30000

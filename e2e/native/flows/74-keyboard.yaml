@@ -1,0 +1,56 @@
+appId: ${MAESTRO_APP_ID}
+---
+# The keyboard may not cover the field being typed in. An assertion can't tell, because a covered
+# field still counts as visible, so look at the pictures.
+- runFlow: shared/start.yaml
+- tapOn: 'Settings'
+- tapOn: 'Report a bug'
+- extendedWaitUntil:
+    visible:
+      id: 'ReportBugScreen'
+    timeout: 15000
+- tapOn: 'Describe the bug here'
+- inputText: 'Nothing is sent, this only looks at the keyboard.'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 01-report-a-bug
+- hideKeyboard
+- back
+- runFlow:
+    when:
+      visible: 'Yes'
+    commands:
+      - tapOn: 'Yes'
+- tapOn: 'Home'
+- runFlow: shared/start-live-session.yaml
+- tapOn:
+    id: 'session-add-drink'
+- tapOn:
+    id: 'session-name-button'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 02-session-name
+- hideKeyboard
+- runFlow:
+    when:
+      visible:
+        id: 'Live Session Screen'
+    commands:
+      - tapOn:
+          id: 'session-tab-details'
+- tapOn: 'Note'
+- extendedWaitUntil:
+    visible: 'Session note'
+    timeout: 10000
+- inputText: 'One line of the note. Another line of the note. And one more line of the note, to fill the field.'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 03-note
+- hideKeyboard
+- back
+- runFlow:
+    when:
+      visible: 'Yes'
+    commands:
+      - tapOn: 'Yes'
+- runFlow: shared/discard-live-session.yaml
