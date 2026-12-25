@@ -8,6 +8,7 @@ import useIsPlusPlanOn from '@hooks/useIsPlusPlanOn';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useWindowDimensions from '@hooks/useWindowDimensions';
 import type {SessionColorPalette} from '@src/types/onyx';
 
 type WeekCell = {
@@ -57,7 +58,18 @@ const TWO_WEEKS: readonly PreviewDay[][] = [
     {day: 20, tone: 'green'},
   ],
 ];
-const TWO_WEEKS_TILE = 42;
+const MAX_TILE = 42;
+const DAYS_IN_WEEK = 7;
+/** What a narrow phone needs beside the tiles: the margins, the card's and the gaps. */
+const AROUND_TILES = 2 * 16 + 2 * 14 + (DAYS_IN_WEEK - 1) * 6;
+
+/** How big a day is so that a week fits into the card. */
+function getTileSize(windowWidth: number): number {
+  return Math.min(
+    MAX_TILE,
+    Math.floor((windowWidth - AROUND_TILES) / DAYS_IN_WEEK),
+  );
+}
 
 /** One night of the strip under them: its drinks, from the lightest color up. */
 const NIGHT: ReadonlyArray<{tone: PaletteTone; units: number}> = [
@@ -73,6 +85,8 @@ const NIGHT_UNITS = 10;
 function TwoWeekPreview({palette}: PaletteWeekPreviewProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
+  const {windowWidth} = useWindowDimensions();
+  const size = getTileSize(windowWidth);
 
   return (
     <View style={[styles.ph4, styles.pv2, styles.appBG]}>
@@ -86,7 +100,7 @@ function TwoWeekPreview({palette}: PaletteWeekPreviewProps) {
                 tone={tone}
                 day={day}
                 units={units}
-                size={TWO_WEEKS_TILE}
+                size={size}
               />
             ))}
           </View>
