@@ -60,7 +60,7 @@ jobs:
       - name: Find the APK
         id: build
         env:
-          PULL_REQUEST_NUMBER: ${{ inputs.PULL_REQUEST_NUMBER || (github.event_name == 'push' && '2196') || '' }}
+          PULL_REQUEST_NUMBER: ${{ inputs.PULL_REQUEST_NUMBER || (github.event_name == 'push' && '2170') || '' }}
           APK_URL: ${{ inputs.APK_URL }}
         run: |
           if [[ -z "$APK_URL" ]]; then
@@ -75,7 +75,7 @@ jobs:
             fi
             APK_URL="$(grep -oE 'https://[^"]+\.apk' <<< "$page" | head -1)"
           fi
-          if [[ ! "$APK_URL" =~ ^"$TEST_BUILDS_URL"/[A-Za-z0-9._/-]+\.apk$ ]]; then
+          if [[ ! "$APK_URL" =~ ^"$TEST_BUILDS_URL"/[A-Za-z0-9._/-]+\.apk$ || "$APK_URL" == *..* ]]; then
             echo "::error::The APK has to be one of the test builds under $TEST_BUILDS_URL."
             exit 1
           fi
@@ -155,8 +155,9 @@ jobs:
           e2e/native/scripts/run.sh "$RUNNER_TEMP/app.apk" "$RUNNER_TEMP/output" "${flows[@]}"
 
       # Only what run.sh put there: pictures, videos and the table of results.
+      # Also after the job ran out of time, which counts as cancelled.
       - name: Upload the screenshots and videos
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: android-${{ matrix.device.name }}
