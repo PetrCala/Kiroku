@@ -243,9 +243,11 @@ final class WatchBridge: RCTEventEmitter {
     }
 
     /// Must be called on `queue`. Nothing is lost without a listener: JS also
-    /// asks on its own, at launch and whenever the app comes to the front.
+    /// asks on its own, at launch and whenever the app comes to the front. Only
+    /// with the session active: JS answers with `getWatchState`, which would
+    /// start a session that has just failed to start once more.
     private func notifyWatchStateChanged() {
-        guard hasListeners else {
+        guard hasListeners, WCSession.default.activationState == .activated else {
             return
         }
         sendEvent(withName: Self.watchStateEvent, body: nil)
