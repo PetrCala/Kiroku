@@ -81,9 +81,9 @@ flows the web surface can exercise:
   (#1663): the server-time offset from `X-Server-Time` (including a shifted
   browser clock), the `/v1/sessions/ops` round trip keyed by the op id, replay
   of a lost answer, a rejected op leaving the queue, op coalescing, and a whole
-  session written through ops. Ops ship switched off, so the spec drives them
+  session written through ops. The spec drives them
   through dev-only page hooks (`window.kirokuE2E`, installed by `src/libs/E2EHooks` when
-  `__DEV__`) and turns `SESSION_OPS` on for the page load only. It skips on
+  `__DEV__`) and sets the session flags itself, for the page load only. It skips on
   builds without the hooks and on a kiroku-api without the ops endpoint.
 
 > **`@dev-build` tag.** Tests that need the dev-only `window.kirokuE2E` hooks

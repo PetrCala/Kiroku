@@ -24,9 +24,9 @@ jest.mock('react-native-onyx/dist/batch', () => ({
   default: (callback: () => void) => callback(),
 }));
 
-// The flag under test, and a second one used only to check isolation between
-// flags. Both default off; a remote override is what turns either on.
-const FLAG = 'SESSION_OPS';
+// The flag under test: off for store installs, on for internal ones. The second
+// one is on everywhere, and checks that flags don't affect each other.
+const FLAG = 'LIVE_SESSION_LOCK_SCREEN';
 const OTHER_FLAG = 'SESSION_FEED';
 
 function configWith(featureFlags?: FeatureFlagOverrides): Config {
@@ -59,6 +59,30 @@ afterEach(() => {
   });
 });
 
+describe('the Sessions v2 defaults', () => {
+  it.each(['SESSION_OPS', 'SESSIONS_V2_SCHEMA', 'SESSION_FEED'] as const)(
+    '%s is on for store and internal installs',
+    flag => {
+      expect(FeatureFlags.isEnabled(flag)).toBe(true);
+      FeatureFlags.setIsInternalBuild(true);
+      expect(FeatureFlags.isEnabled(flag)).toBe(true);
+    },
+  );
+
+  it('still lets a remote false switch each of them off', async () => {
+    await setConfig(
+      configWith({
+        SESSION_OPS: false,
+        SESSIONS_V2_SCHEMA: false,
+        SESSION_FEED: false,
+      }),
+    );
+    expect(FeatureFlags.isEnabled('SESSION_OPS')).toBe(false);
+    expect(FeatureFlags.isEnabled('SESSIONS_V2_SCHEMA')).toBe(false);
+    expect(FeatureFlags.isEnabled('SESSION_FEED')).toBe(false);
+  });
+});
+
 describe('FeatureFlags.isEnabled', () => {
   it('uses the compile-time default without a config', () => {
     expect(CONST.FEATURES[FLAG]).toBe(false);
@@ -83,11 +107,11 @@ describe('FeatureFlags.isEnabled', () => {
     // What a hand-edited RTDB value could look like.
     (config as {feature_flags: unknown}).feature_flags = {
       [FLAG]: 'true',
-      [OTHER_FLAG]: 1,
+      [OTHER_FLAG]: 0,
     };
     await setConfig(config);
     expect(FeatureFlags.isEnabled(FLAG)).toBe(false);
-    expect(FeatureFlags.isEnabled(OTHER_FLAG)).toBe(false);
+    expect(FeatureFlags.isEnabled(OTHER_FLAG)).toBe(true);
   });
 
   it('falls back to the default once the override is removed', async () => {
@@ -113,12 +137,10 @@ describe('internal test installs', () => {
     ).toEqual([]);
   });
 
-  it('turns the Sessions v2 flags on by default', () => {
+  it('turns the lock screen on there, and only there', () => {
+    expect(FeatureFlags.isEnabled('LIVE_SESSION_LOCK_SCREEN')).toBe(false);
     FeatureFlags.setIsInternalBuild(true);
     expect(FeatureFlags.isEnabled('LIVE_SESSION_LOCK_SCREEN')).toBe(true);
-    expect(FeatureFlags.isEnabled('SESSION_OPS')).toBe(true);
-    expect(FeatureFlags.isEnabled('SESSIONS_V2_SCHEMA')).toBe(true);
-    expect(FeatureFlags.isEnabled('SESSION_FEED')).toBe(true);
   });
 
   it('keeps the store defaults until the environment check answers', () => {

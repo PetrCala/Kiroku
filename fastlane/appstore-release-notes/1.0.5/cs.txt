@@ -1,10 +1,10 @@
-Otevřete večer záložku Přátelé a nahoře uvidíte, kdo právě pije.
+Na domovské obrazovce teď uvidíte, jak se kdo bavil. Relace vašich přátel i ty vaše najdete hned pod kalendářem, i s fotkami a popiskem.
 
-- Seznam přátel se ukáže hned, jakmile záložku otevřete
-- Na žádost o přátelství odpovíte přímo na profilu toho, kdo vám ji poslal
-- Drinky, které se ještě neodeslaly, v aplikaci zůstanou i po pádu nebo restartu
-- Když se odhlašujete a máte neodeslané drinky, aplikace vás předem upozorní
+- Napoprvé si vyberete, jestli vaše nové relace uvidí přátelé. Poznámky zůstanou vždy jen vám
+- Drinky přidáte na nové obrazovce: natočte kolečko na svůj drink a klepněte na Přidat
+- Nastavte si velikost a sílu toho, co opravdu pijete
+- Klepnutím drink upravíte, přejetím ho odeberete a omyl hned vrátíte
+- Relaci můžete dát název a popisek
+- V záložce Přátelé je nahoře ten, kdo právě pije
+- Neodeslané drinky v aplikaci zůstanou i po pádu nebo restartu
 - Když se změnu nepodaří uložit, aplikace vám to řekne
-- Po půlnoci se kalendář sám posune na nový den
-- Přehled měsíce počítá dnešní relaci hned od začátku
-- Když omylem klepnete dvakrát, nevyřídíte tím i další žádost o přátelství

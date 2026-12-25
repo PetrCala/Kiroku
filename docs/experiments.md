@@ -304,7 +304,7 @@ Only what was known at the end counts: a session logged after the end is left ou
 ## 7. What to run first
 
 1. **`AA_CHECK`**: a flag that changes nothing. Half on, half off, for two weeks. It shows that the split, the counting and the readout agree before anything depends on them. A sound setup still gives a false "better" or "worse" about once in 13 tries (5% from the main outcome, 2.5% from the safety checks), so one alarm there means running it again, not taking the thing apart. It's the only flag added here besides the two switches.
-2. **The Home feed** (`SESSION_FEED`) as a staged rollout with a holdout, instead of everybody at once: 10%, 50%, 90%, then all. It's ready for it (the code for both sides ships today) and the exposure hook is in place. It's social, so read it as a check for harm.
+2. **The Home feed** (`SESSION_FEED`) was meant to go out as a staged rollout with a holdout. It's on for everyone since 1.0.5 instead. An experiment can still take it away from a control group, and the exposure hook is in place. It's social, so read it as a check for harm.
 
 How data is written (`SESSION_OPS`, `SESSIONS_V2_SCHEMA`) isn't on the ready list and shouldn't be: taking it away again leaves half the sessions in the other form.
 

@@ -165,7 +165,7 @@ test.describe('home session feed', () => {
   test('is absent while the flag is off', async ({authedPage}) => {
     const errors = trackErrors(authedPage);
     const homePage = new HomePage(authedPage);
-    await overrideRemoteFeatureFlags(authedPage, {});
+    await overrideRemoteFeatureFlags(authedPage, {SESSION_FEED: false});
 
     await homePage.goto();
     await expect(homePage.screen()).toBeVisible();

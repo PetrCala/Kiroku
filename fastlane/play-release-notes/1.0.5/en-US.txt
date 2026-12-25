@@ -1,8 +1,8 @@
-Open the Friends tab on a night out, and whoever is drinking now is at the top.
+Home now shows the night: your friends' sessions and yours, right under the calendar, with photos and captions.
 
-- Your friend list shows up as soon as you open the tab
-- Answer a friend request right on that person's profile
-- Drinks that haven't been sent yet are still there after a crash or a restart
-- When a change can't be saved, the app tells you
-- Stay out past midnight, and the calendar moves on to the new day
-- Going back from a note no longer closes the whole session
+- You pick whether friends see your new sessions
+- Logging has a new screen: turn the wheel to your drink and tap Add
+- Set the size and strength of what you're drinking
+- Tap a drink to change it, swipe to remove it
+- On the Friends tab, whoever is drinking now is at the top
+- Unsent drinks are still there after a crash or a restart

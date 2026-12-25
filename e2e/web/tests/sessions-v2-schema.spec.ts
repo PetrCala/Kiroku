@@ -6,15 +6,15 @@ import {hasE2EHooks} from '../fixtures/e2eHooks';
 import {openHomeWithRemoteFlags} from '../fixtures/featureFlags';
 
 /**
- * Sessions v2 W1 (#1664): with the `SESSIONS_V2_SCHEMA` flag on, a new
+ * Sessions v2 W1 (#1664): with `SESSIONS_V2_SCHEMA` on, the default, a new
  * session is written as schema 2 (a schema marker, friends visibility) and
  * its drinks as entries, and it still round-trips through save, the summary
  * and edit exactly like a legacy session. It carries no stored name: the
  * default ("Friday evening") is worked out where the session is shown, and
- * `name` holds only what the user typed (#1943). The flag ships
- * off, so the spec turns it on for this page load only through the dev hooks
- * and skips on builds without them. The dev backend's flag overrides are
- * cleared for the page, so the other flags keep the build's defaults.
+ * `name` holds only what the user typed (#1943). The dev backend's flag
+ * overrides are cleared for the page, so this runs on the build's defaults,
+ * the way a store install does. It reads the stored session through the dev
+ * hooks and skips on builds without them.
  */
 type OngoingSessionLike = {
   schema_version?: number;
@@ -37,9 +37,6 @@ test.describe('Sessions v2 schema flag', {tag: '@dev-build'}, () => {
       !(await hasE2EHooks(authedPage)),
       'Needs a dev build (npm run web or a preview channel): the page hooks are __DEV__ only.',
     );
-    await authedPage.evaluate(() => {
-      window.kirokuE2E?.setFeatureFlag('SESSIONS_V2_SCHEMA', true);
-    });
 
     await session.startLiveSession();
     const sessionId = session.currentSessionId();
