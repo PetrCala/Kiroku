@@ -2,7 +2,7 @@ Home now shows the night: your friends' sessions and yours, right under the cale
 
 - You pick whether friends see your new sessions
 - Logging has a new screen: turn the wheel to your drink and tap Add
-- Set the size and strength of what you're drinking
-- Tap a drink to change it, swipe to remove it
+- Tap a drink to set its size and strength, swipe to remove it
+- Tap a day in the calendar to find any of your sessions
 - On the Friends tab, whoever is drinking now is at the top
 - Unsent drinks are still there after a crash or a restart

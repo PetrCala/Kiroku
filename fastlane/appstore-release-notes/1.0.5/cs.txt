@@ -4,7 +4,7 @@ Na domovské obrazovce teď uvidíte, jak se kdo bavil. Relace vašich přátel 
 - Drinky přidáte na nové obrazovce: natočte kolečko na svůj drink a klepněte na Přidat
 - Nastavte si velikost a sílu toho, co opravdu pijete
 - Klepnutím drink upravíte, přejetím ho odeberete a omyl hned vrátíte
-- Relaci můžete dát název a popisek
+- Relaci můžete dát název a popisek a později ji zase najít: klepněte na den v kalendáři a hledejte
 - V záložce Přátelé je nahoře ten, kdo právě pije
 - Neodeslané drinky v aplikaci zůstanou i po pádu nebo restartu
 - Když se změnu nepodaří uložit, aplikace vám to řekne

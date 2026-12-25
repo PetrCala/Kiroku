@@ -2,7 +2,7 @@ Relace vašich přátel i ty vaše teď najdete na domovské obrazovce hned pod 
 
 - Sami si vyberete, jestli vaše nové relace uvidí přátelé
 - Nová obrazovka pro přidávání: natočte kolečko na svůj drink a klepněte na Přidat
-- Nastavte velikost a sílu toho, co pijete
-- Klepnutím drink upravíte, přejetím odeberete
+- Klepnutím na drink změníte velikost a sílu, přejetím ho odeberete
+- Klepněte na den v kalendáři a najděte kteroukoli relaci
 - V záložce Přátelé je nahoře ten, kdo právě pije
 - Neodeslané drinky zůstanou i po pádu nebo restartu
