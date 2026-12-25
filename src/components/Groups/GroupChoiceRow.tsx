@@ -13,6 +13,9 @@ type GroupChoiceRowProps = {
   /** Under the title, if there's more to say */
   detail?: string;
 
+  /** Whether the detail is what the choice is about, and so never cut */
+  isDetailWhole?: boolean;
+
   /** In front of the texts, such as a photo */
   children?: ReactNode;
 
@@ -26,6 +29,7 @@ type GroupChoiceRowProps = {
 function GroupChoiceRow({
   title,
   detail,
+  isDetailWhole = false,
   children,
   isPicked,
   isDisabled = false,
@@ -38,6 +42,8 @@ function GroupChoiceRow({
       accessibilityLabel={detail ? `${title}, ${detail}` : title}
       accessibilityRole={CONST.ROLE.RADIO}
       accessibilityState={{checked: isPicked, disabled: isDisabled}}
+      // The web doesn't read the state.
+      aria-checked={isPicked}
       disabled={isDisabled}
       onPress={onPick}
       hoverStyle={styles.hoveredComponentBG}
@@ -49,7 +55,9 @@ function GroupChoiceRow({
           {title}
         </Text>
         {!!detail && (
-          <Text style={styles.mutedTextLabel} numberOfLines={1}>
+          <Text
+            style={styles.mutedTextLabel}
+            numberOfLines={isDetailWhole ? undefined : 1}>
             {detail}
           </Text>
         )}

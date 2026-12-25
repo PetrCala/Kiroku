@@ -30,6 +30,9 @@ type GroupScreenLayoutProps = {
 
   title: string;
 
+  /** Under the title: which group it is, when the title is the screen's own */
+  subtitle?: string;
+
   /** Shows while the group is on its way, instead of a spinner */
   loading?: ReactNode;
 
@@ -62,6 +65,7 @@ function GroupScreenLayout({
   testID,
   groupID,
   title,
+  subtitle,
   loading,
   isAllowed,
   deniedText = 'groups.error.notAllowed',
@@ -122,6 +126,9 @@ function GroupScreenLayout({
       shouldShowOfflineIndicator={!hasOwnOfflineLine}>
       <HeaderWithBackButton
         title={title}
+        subtitle={subtitle}
+        // Two lines read as one title next to the arrow, as on the group's page.
+        shouldAlignTitleStart={!!subtitle}
         onBackButtonPress={() =>
           Navigation.goBack(
             groupID ? ROUTES.GROUP.getRoute(groupID) : undefined,

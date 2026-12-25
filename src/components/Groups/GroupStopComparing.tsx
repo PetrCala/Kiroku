@@ -1,4 +1,5 @@
 import React from 'react';
+import type {ReactNode} from 'react';
 import {View} from 'react-native';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
@@ -14,17 +15,21 @@ type GroupStopComparingProps = {
 
   /** Why stopping didn't work, if it didn't */
   stopError: string | undefined;
+
+  /** Another quiet line over it, close to it */
+  children?: ReactNode;
 };
 
 /**
  * The way out of the comparison, a quiet line at the end of the month's screen
- * (docs/groups.md, 6.3).
+ * (docs/groups.md, 6.3) and of the statistics.
  */
 function GroupStopComparing({
   isOffline,
   onStop,
   isStopping,
   stopError,
+  children,
 }: GroupStopComparingProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
@@ -43,6 +48,7 @@ function GroupStopComparing({
           {stopError}
         </Text>
       )}
+      {children}
       <GroupQuietLink
         text={translate('groups.month.stop')}
         onPress={onStop}

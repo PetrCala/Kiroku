@@ -294,6 +294,12 @@ const GroupModalStackNavigator =
       require<ReactComponentModule>('@screens/Groups/GroupScreen').default,
     [SCREENS.GROUP.MONTH]: () =>
       require<ReactComponentModule>('@screens/Groups/GroupMonthScreen').default,
+    [SCREENS.GROUP.STATISTICS]: () =>
+      require<ReactComponentModule>('@screens/Groups/GroupStatisticsScreen')
+        .default,
+    [SCREENS.GROUP.SHARING]: () =>
+      require<ReactComponentModule>('@screens/Groups/GroupSharingScreen')
+        .default,
     [SCREENS.GROUP.MEMBERS]: () =>
       require<ReactComponentModule>('@screens/Groups/GroupMembersScreen')
         .default,

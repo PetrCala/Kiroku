@@ -139,6 +139,8 @@ const SCREENS = {
     CREATE: 'Group_Create',
     ROOT: 'Group_Root',
     MONTH: 'Group_Month',
+    STATISTICS: 'Group_Statistics',
+    SHARING: 'Group_Sharing',
     MEMBERS: 'Group_Members',
     INVITE: 'Group_Invite',
     INVITE_FRIENDS: 'Group_InviteFriends',

@@ -290,6 +290,16 @@ const ROUTES = {
     route: 'groups/:groupID/month',
     getRoute: (groupID: GroupID) => `groups/${groupID}/month` as const,
   },
+  // Comparing statistics, and what of the user's own the others see there
+  // (docs/group-statistics.md), behind GROUP_STATISTICS.
+  GROUP_STATISTICS: {
+    route: 'groups/:groupID/statistics',
+    getRoute: (groupID: GroupID) => `groups/${groupID}/statistics` as const,
+  },
+  GROUP_SHARING: {
+    route: 'groups/:groupID/sharing',
+    getRoute: (groupID: GroupID) => `groups/${groupID}/sharing` as const,
+  },
   GROUP_MEMBERS: {
     route: 'groups/:groupID/members',
     getRoute: (groupID: GroupID) => `groups/${groupID}/members` as const,

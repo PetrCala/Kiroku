@@ -199,6 +199,8 @@ type GroupNavigatorParamList = {
   [SCREENS.GROUP.CREATE]: undefined;
   [SCREENS.GROUP.ROOT]: {groupID: GroupID};
   [SCREENS.GROUP.MONTH]: {groupID: GroupID};
+  [SCREENS.GROUP.STATISTICS]: {groupID: GroupID};
+  [SCREENS.GROUP.SHARING]: {groupID: GroupID};
   [SCREENS.GROUP.MEMBERS]: {groupID: GroupID};
   [SCREENS.GROUP.INVITE]: {groupID: GroupID};
   [SCREENS.GROUP.INVITE_FRIENDS]: {groupID: GroupID};
