@@ -17,6 +17,9 @@ import {
 } from '@testing-library/react-native';
 import SessionFeed from '@components/SessionFeed';
 import type {SessionFeedState} from '@hooks/useSessionFeed';
+import type {PlusAdId} from '@libs/Plus/plan';
+import {feedAdPositions} from '@libs/Plus/nudges';
+import resolvePlan from '@libs/Plus/resolvePlan';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import type {ThemeStyles} from '@styles/index';
 import type {ThemeColors} from '@styles/theme/types';
@@ -51,6 +54,39 @@ jest.mock('@hooks/useAppFocusEvent', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
+jest.mock('@hooks/useNudge', () => ({__esModule: true, default: jest.fn()}));
+jest.mock('@hooks/usePlus', () => ({__esModule: true, default: jest.fn()}));
+jest.mock('react-native-onyx', () => ({
+  __esModule: true,
+  default: {connect: jest.fn(), connectWithoutView: jest.fn()},
+  useOnyx: jest.fn(),
+}));
+jest.mock('@components/PlusAds/openAdTarget', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+jest.mock('@components/PlusAds/PlusFeedCard', () => {
+  const {Text: ActualText} = jest.requireActual<{
+    Text: React.ComponentType<Record<string, unknown>>;
+  }>('react-native');
+  return {
+    __esModule: true,
+    default: ({
+      id,
+      onOpen,
+      onClose,
+    }: {
+      id: string;
+      onOpen: () => void;
+      onClose: () => void;
+    }) => (
+      <>
+        <ActualText testID={`card-ad-${id}`} onPress={onOpen} />
+        <ActualText testID={`close-ad-${id}`} onPress={onClose} />
+      </>
+    ),
+  };
+});
 jest.mock('@components/OnyxProvider', () => ({
   __esModule: true,
   useUserData: () => ({}),
@@ -67,6 +103,8 @@ jest.mock('@react-navigation/native', () => {
 });
 
 const mockScrollToOffset = jest.fn();
+/** The last row on the screen, as the list tells it. */
+let mockLastVisibleRow = -1;
 // The list's contract without its windowing: header, rows, footer.
 jest.mock('@shopify/flash-list', () => {
   const ReactActual = jest.requireActual<{
@@ -104,6 +142,10 @@ jest.mock('@shopify/flash-list', () => {
     }) => {
       ReactActual.useImperativeHandle(ref, () => ({
         scrollToOffset: mockScrollToOffset,
+        computeVisibleIndices: () => ({
+          startIndex: 0,
+          endIndex: mockLastVisibleRow,
+        }),
       }));
       return (
         <ScrollView
@@ -184,6 +226,9 @@ const refresh = jest.fn(() => Promise.resolve());
 const loadMore = jest.fn();
 const markSeen = jest.fn();
 const markAllSeen = jest.fn();
+const onShown = jest.fn();
+const onDismiss = jest.fn();
+const onOpen = jest.fn();
 
 const makeItem = (sessionId: string): SessionFeedItem => ({
   ownerID: 'ann',
@@ -211,6 +256,23 @@ function setFeed(feed: Partial<SessionFeedState> = {}, newCount = 0) {
     markSeen,
     markAllSeen,
   });
+}
+
+const PLAN = resolvePlan(undefined, false, undefined);
+
+/** The ads there are for the feed now, and whether somebody is logging. */
+function setAds(ids: PlusAdId[] | null, isLive = false) {
+  const nudge = ids && {
+    ad: {id: ids[0]},
+    ads: ids.map(id => ({id})),
+    onShown,
+    onDismiss,
+    onOpen,
+  };
+  mockOf('@hooks/useNudge').mockReturnValue(nudge);
+  jest
+    .requireMock<{useOnyx: jest.Mock}>('react-native-onyx')
+    .useOnyx.mockReturnValue([isLive, {status: 'loaded'}]);
 }
 
 const feed = (isReady = true) => (
@@ -250,7 +312,14 @@ beforeEach(() => {
   jest.spyOn(Date, 'now').mockImplementation(() => clock);
   mockOf('@hooks/useTheme').mockReturnValue(theme);
   mockOf('@hooks/useThemeStyles').mockReturnValue(createStyles(theme));
+  mockOf('@hooks/usePlus').mockReturnValue({
+    isPlanOn: true,
+    hasPlus: false,
+    plan: PLAN,
+  });
+  mockLastVisibleRow = -1;
   setFeed();
+  setAds(null);
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -482,5 +551,134 @@ describe('reading friends again', () => {
     setFeed({friendIDs: ['ann', 'bob']});
     rerender(feed());
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('our own ads', () => {
+  const items = Array.from({length: 20}, (_item, index) => ({
+    ...makeItem(`s${index + 1}`),
+    session: {start_time: 1000 - index},
+  }));
+  const [firstPlace, secondPlace] = feedAdPositions(items.length, PLAN);
+
+  /** The sessions and the ads as they stand in the list. */
+  const readRows = () =>
+    screen
+      .queryAllByTestId(/^card-/)
+      .map(card => String(card.props.testID).replace('card-', ''));
+  const withAds = (firstAd: string, secondAd: string) => {
+    const rows = items.map(({sessionId}) => sessionId);
+    rows.splice(secondPlace, 0, secondAd);
+    rows.splice(firstPlace, 0, firstAd);
+    return rows;
+  };
+  const renderFeed = () => {
+    const view = render(feed());
+    layOut(700, 520);
+    return view;
+  };
+  /** Say what's on screen now, up to the row with this number. */
+  const look = (lastRow: number) => {
+    mockLastVisibleRow = lastRow;
+    const data = readRows().map(name =>
+      name.startsWith('ad-')
+        ? {item: {adSlot: {index: 0, id: name.replace('ad-', '')}}}
+        : {item: makeItem(name)},
+    );
+    fireEvent(screen.getByTestId('list'), 'viewableItemsChanged', {
+      viewableItems: data.slice(0, lastRow + 1),
+    });
+  };
+
+  beforeEach(() => setFeed({items, friendItems: items}));
+
+  it('are not there when none is due', () => {
+    renderFeed();
+    expect(readRows()).toEqual(items.map(({sessionId}) => sessionId));
+  });
+
+  it('stand between the sessions, and the feed does not count them', () => {
+    setAds(['ad_free', 'palette']);
+    renderFeed();
+    expect(readRows()).toEqual(withAds('ad-ad_free', 'ad-palette'));
+
+    look(firstPlace);
+    expect(markSeen).toHaveBeenLastCalledWith(
+      items.slice(0, firstPlace).map(({sessionId}) => makeItem(sessionId)),
+    );
+    expect(onShown).toHaveBeenCalledWith('ad_free');
+    expect(onShown).not.toHaveBeenCalledWith('palette');
+  });
+
+  it('come in only below what somebody sees', () => {
+    const view = renderFeed();
+    mockLastVisibleRow = firstPlace + 1;
+    setAds(['ad_free', 'palette']);
+    view.rerender(feed());
+    expect(readRows()).not.toContain('ad-ad_free');
+    expect(readRows().indexOf('ad-palette')).toBeGreaterThan(
+      mockLastVisibleRow,
+    );
+  });
+
+  it('go when they are closed, and only below the screen', () => {
+    setAds(['ad_free', 'palette']);
+    const view = renderFeed();
+    look(secondPlace + 1);
+    fireEvent.press(screen.getByTestId('close-ad-palette'));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    setAds(null);
+    view.rerender(feed());
+    // The one above stays, or the sessions on the screen would jump.
+    expect(readRows()).toContain('ad-ad_free');
+    expect(readRows()).not.toContain('ad-palette');
+
+    look(0);
+    expect(readRows()).toEqual(items.map(({sessionId}) => sessionId));
+  });
+
+  it('open the plan from their button', () => {
+    setAds(['ad_free']);
+    renderFeed();
+    fireEvent.press(screen.getAllByTestId('card-ad-ad_free')[0]);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(mockOf('@components/PlusAds/openAdTarget')).toHaveBeenCalledWith(
+      'ad_free',
+      'feed_card',
+    );
+  });
+
+  it.each<[string, () => void]>([
+    ['a session is live', () => setAds(null, true)],
+    [
+      'they have Plus',
+      () => {
+        setAds(null);
+        mockOf('@hooks/usePlus').mockReturnValue({
+          isPlanOn: true,
+          hasPlus: true,
+          plan: PLAN,
+        });
+      },
+    ],
+    [
+      'the plan goes off',
+      () => {
+        setAds(null);
+        mockOf('@hooks/usePlus').mockReturnValue({
+          isPlanOn: false,
+          hasPlus: false,
+          plan: PLAN,
+        });
+      },
+    ],
+  ])('are all gone at once when %s', (_name, change) => {
+    setAds(['ad_free', 'palette']);
+    const view = renderFeed();
+    look(secondPlace + 1);
+    fireEvent.press(screen.getByTestId('close-ad-palette'));
+    change();
+    view.rerender(feed());
+    expect(readRows()).toEqual(items.map(({sessionId}) => sessionId));
   });
 });

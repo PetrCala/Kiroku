@@ -265,6 +265,7 @@ function getNewFeedItems(
 }
 
 export {
+  compareFeedItems,
   getFeedItemId,
   getFriendFeedItems,
   getNewFeedItems,
