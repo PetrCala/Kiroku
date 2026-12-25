@@ -94,6 +94,44 @@ describe('getUnsentChanges', () => {
     ).toBe('sessions');
   });
 
+  // What a phone can have stored after a delete (`getParkedSessionWrites`).
+  describe('with a cleared save in the list', () => {
+    const cleared = {...nothing, parkedSessionWrites: {session1: null}};
+
+    it('finds nothing', () => {
+      expect(getUnsentChanges(cleared)).toBeUndefined();
+    });
+
+    it('still counts what is waiting', () => {
+      const parkedSessionWrites = {
+        session1: null,
+        session2: {},
+      } as unknown as UnsyncedSessionWriteList;
+
+      expect(getUnsentChanges({...cleared, parkedSessionWrites})).toBe(
+        'sessions',
+      );
+      expect(getUnsentChanges({...cleared, hasUnsentLiveEdits: true})).toBe(
+        'sessions',
+      );
+      expect(getUnsentChanges({...cleared, isSessionDeleteStuck: true})).toBe(
+        'sessions',
+      );
+      expect(
+        getUnsentChanges({
+          ...cleared,
+          requests: [queued(WRITE_COMMANDS.UPDATE_SESSION)],
+        }),
+      ).toBe('sessions');
+      expect(
+        getUnsentChanges({
+          ...cleared,
+          requests: [queued(WRITE_COMMANDS.UPDATE_PREFERENCES)],
+        }),
+      ).toBe('other');
+    });
+  });
+
   it('counts live drinks that no save has delivered', () => {
     expect(getUnsentChanges({...nothing, hasUnsentLiveEdits: true})).toBe(
       'sessions',

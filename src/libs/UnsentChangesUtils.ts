@@ -5,8 +5,8 @@
 import type {OnyxEntry} from 'react-native-onyx';
 import type {Request, UnsyncedSessionWriteList} from '@src/types/onyx';
 import type {Timezone} from '@src/types/onyx/UserData';
-import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import {WRITE_COMMANDS} from './API/types';
+import getParkedSessionWrites from './getParkedSessionWrites';
 
 /** `sessions` covers drinks: they're sent as part of their session. */
 type UnsentChanges = 'sessions' | 'other';
@@ -71,7 +71,7 @@ function getUnsentChanges({
   if (
     hasUnsentLiveEdits ||
     isSessionDeleteStuck ||
-    !isEmptyObject(parkedSessionWrites) ||
+    getParkedSessionWrites(parkedSessionWrites).length > 0 ||
     userWrites.some(({command}) => SESSION_COMMANDS.has(command))
   ) {
     return 'sessions';
