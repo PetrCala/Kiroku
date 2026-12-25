@@ -221,15 +221,22 @@ final class SessionViewModel: ObservableObject {
             return
         }
         cancelLivePersist()
-        // The session is about to be deleted, so its queued ops have nowhere to
-        // land. Drop them before the delete rather than after: a `delete`
-        // landing first would leave the ops piling up refusals against a
-        // session id that no longer exists.
-        outbox.dropOps(forSessionId: session.id)
-        persistOutbox()
+        // Nothing goes out until the server has answered: a `start` that lands
+        // after the delete would make the session anew. The session's own ops
+        // stay in the queue, in their place, until it's gone. If it can't be
+        // deleted it goes on, and so do they.
+        outbox.hold()
         runBlocking(
-            work: { try await writer.discard(sessionId: session.id) },
-            onSuccess: { self.controller.markFinished() }
+            work: {
+                await self.opSendTask?.value
+                try await writer.discard(sessionId: session.id)
+            },
+            onSuccess: {
+                self.outbox.dropOps(forSessionId: session.id)
+                self.persistOutbox()
+                self.controller.markFinished()
+            },
+            finally: { self.driveOutbox(self.outbox.release()) }
         )
     }
 
@@ -471,26 +478,35 @@ final class SessionViewModel: ObservableObject {
     /// Run a blocking write (save/discard): show the spinner, finish on success,
     /// keep the session and surface an error on failure so it can be retried. Any
     /// live-update PUT already on the wire is awaited first so this finalizing
-    /// write is the last one the server sees (last-writer-wins).
+    /// write is the last one the server sees (last-writer-wins). `finally` runs
+    /// after either.
     private func runBlocking(
         work: @escaping () async throws -> Void,
-        onSuccess: @escaping () -> Void
+        onSuccess: @escaping () -> Void,
+        finally: @escaping () -> Void = {}
     ) {
         lastError = nil
         isBusy = true
         Task {
-            defer { self.isBusy = false }
             await self.flushTask?.value
+            let result: Result<Void, Error>
             do {
-                try await work()
+                result = .success(try await work())
+            } catch {
+                result = .failure(error)
+            }
+            switch result {
+            case .success:
                 onSuccess()
                 self.syncPublished()
                 self.haptics.play(.success)
-            } catch let error as KirokuAPIError {
+            case let .failure(error as KirokuAPIError):
                 self.handle(error)
-            } catch {
+            case .failure:
                 self.reportGenericFailure()
             }
+            self.isBusy = false
+            finally()
         }
     }
 
