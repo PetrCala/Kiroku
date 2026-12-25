@@ -56,6 +56,13 @@ flows the web surface can exercise:
   it, accepting a request there, the way back from a session it opened, and both
   on a server without the routes. Each case sets the `NOTIFICATION_BELL` flag and
   makes up its data in the browser.
+- **Kiroku Plus** (`plus.spec.ts`): the plan's page and its purchase in the lab's
+  pretend store, a palette tried on and kept, our own ads (when each comes, how it
+  closes, when it stays away), the limit on crews, and a member's view. The last
+  group matters most: it logs a session with every ad due and compares it with the
+  same steps without the plan, so an ad, a sheet or a wait on the way to a drink
+  fails it. The server, the plan and the clock are faked (`fixtures/plus.ts`), so
+  nothing is written to the shared account.
 - **Windowed app open** (`session-window.spec.ts`): the bootstrap
   `GET /v1/app/open` carries a `sessionsFrom` floor at the start of the month
   three months back, so app open no longer ships the whole session history. A
