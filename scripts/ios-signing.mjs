@@ -25,6 +25,7 @@
  *   node scripts/ios-signing.mjs adhoc-setup [--yes]
  *   node scripts/ios-signing.mjs watch-setup [--yes]
  *   node scripts/ios-signing.mjs liveactivity-setup [--yes]
+ *   node scripts/ios-signing.mjs watch-widgets-setup [--yes]
  *
  * Commands:
  *   check    Report expiry + state for the Distribution cert and the Kiroku /
@@ -76,6 +77,14 @@
  *            local Debug builds of the extension auto-provision. Does NOT mint a
  *            cert, touch the P12 / phone / watch profiles, or git-commit. After
  *            this, `renew` covers both profiles automatically. Idempotent.
+ *   watch-widgets-setup DRY RUN unless --yes. ONE-TIME setup for the watch's own
+ *            WidgetKit extension (docs/apple-watch-glance.md): registers its two
+ *            App IDs (.watchkitapp.widgets + .adhoc.watchkitapp.widgets, no
+ *            capabilities), mints KirokuWatchWidgets (App Store) +
+ *            KirokuWatchWidgets_AdHoc (ad-hoc) against the existing valid
+ *            Distribution cert, and re-encrypts the
+ *            ios/KirokuWatchWidgets*.mobileprovision.gpg. Otherwise the same as
+ *            liveactivity-setup. Idempotent.
  *
  * Flags:
  *   --yes               actually execute (renew/finalize are dry-run otherwise)
@@ -95,6 +104,8 @@
  *   --watch-adhoc-bundle-id <id> watch ad-hoc App ID for KirokuWatch_AdHoc (default: <adhoc-bundle-id>.watchkitapp)
  *   --live-activity-bundle-id <id> widget App ID for KirokuLiveActivity (default: <bundle-id>.LiveActivity)
  *   --live-activity-adhoc-bundle-id <id> widget ad-hoc App ID for KirokuLiveActivity_AdHoc (default: <adhoc-bundle-id>.LiveActivity)
+ *   --watch-widgets-bundle-id <id> App ID for KirokuWatchWidgets (default: <watch-bundle-id>.widgets)
+ *   --watch-widgets-adhoc-bundle-id <id> ad-hoc App ID for KirokuWatchWidgets_AdHoc (default: <watch-adhoc-bundle-id>.widgets)
  *   --repo <owner/repo> GitHub repo for the PR + secret (default: PetrCala/Kiroku)
  *   --help, -h          show this help
  */
@@ -123,6 +134,10 @@ const DEFAULT_WATCH_ADHOC_BUNDLE_ID = `${DEFAULT_ADHOC_BUNDLE_ID}.watchkitapp`;
 // the ad-hoc phone id. The KirokuLiveActivity* profiles bind to these.
 const DEFAULT_LIVE_ACTIVITY_BUNDLE_ID = `${DEFAULT_BUNDLE_ID}.LiveActivity`;
 const DEFAULT_LIVE_ACTIVITY_ADHOC_BUNDLE_ID = `${DEFAULT_ADHOC_BUNDLE_ID}.LiveActivity`;
+// The watch's own WidgetKit extension. Its container is the watch app, so both
+// ids hang off the watch ids. The KirokuWatchWidgets* profiles bind to these.
+const DEFAULT_WATCH_WIDGETS_BUNDLE_ID = `${DEFAULT_WATCH_BUNDLE_ID}.widgets`;
+const DEFAULT_WATCH_WIDGETS_ADHOC_BUNDLE_ID = `${DEFAULT_WATCH_ADHOC_BUNDLE_ID}.widgets`;
 const STATE_FILE = path.join(IOS_DIR, '.signing-renew-state.json');
 const KEY_PLAIN = path.join(IOS_DIR, 'ios-fastlane-json-key.json');
 const KEY_GPG = path.join(IOS_DIR, 'ios-fastlane-json-key.json.gpg');
@@ -164,6 +179,15 @@ const OPTS = {
     process.env.ASC_LIVE_ACTIVITY_ADHOC_BUNDLE_ID ||
       DEFAULT_LIVE_ACTIVITY_ADHOC_BUNDLE_ID,
   ),
+  watchWidgetsBundleId: flag(
+    'watch-widgets-bundle-id',
+    process.env.ASC_WATCH_WIDGETS_BUNDLE_ID || DEFAULT_WATCH_WIDGETS_BUNDLE_ID,
+  ),
+  watchWidgetsAdhocBundleId: flag(
+    'watch-widgets-adhoc-bundle-id',
+    process.env.ASC_WATCH_WIDGETS_ADHOC_BUNDLE_ID ||
+      DEFAULT_WATCH_WIDGETS_ADHOC_BUNDLE_ID,
+  ),
   keyPath: flag('key', process.env.ASC_KEY_JSON),
   passphrase: flag('passphrase', process.env.LARGE_SECRET_PASSPHRASE),
   days: Number(flag('days', 21)),
@@ -197,6 +221,10 @@ const OPTS = {
 // `optional` treatment, registered by the one-time `liveactivity-setup`. There
 // is no development counterpart: the extension's Debug configurations sign
 // automatically, so only CI needs a committed profile.
+//
+// The two KirokuWatchWidgets* profiles sign the watch's own WidgetKit extension,
+// embedded in the watch app. Exactly the same treatment, registered by the
+// one-time `watch-widgets-setup`.
 //
 // `bundle` returns the App ID each profile binds to. Kiroku → the App Store
 // bundle id; *_AdHoc → the distinct ".adhoc" id (side-by-side install); the
@@ -252,6 +280,24 @@ const PROFILES = [
     bundle: () => OPTS.liveActivityAdhocBundleId,
     optional: true,
     setupCmd: 'liveactivity-setup',
+  },
+  {
+    name: 'KirokuWatchWidgets',
+    file: 'KirokuWatchWidgets.mobileprovision',
+    type: 'IOS_APP_STORE',
+    devices: false,
+    bundle: () => OPTS.watchWidgetsBundleId,
+    optional: true,
+    setupCmd: 'watch-widgets-setup',
+  },
+  {
+    name: 'KirokuWatchWidgets_AdHoc',
+    file: 'KirokuWatchWidgets_AdHoc.mobileprovision',
+    type: 'IOS_APP_ADHOC',
+    devices: true,
+    bundle: () => OPTS.watchWidgetsAdhocBundleId,
+    optional: true,
+    setupCmd: 'watch-widgets-setup',
   },
 ];
 // The watch development profile is minted by `watch-setup` (best-effort, needs
@@ -681,7 +727,7 @@ async function cmdCheck() {
   for (const want of PROFILES) {
     const name = want.name + OPTS.profileSuffix;
     const p = profiles.find(x => x.attributes.name === name);
-    // An optional profile (watch, Live Activity) only counts once its .gpg is
+    // An optional profile (watch, widgets) only counts once its .gpg is
     // committed (i.e. adopted into CI). Until then it's purely informational:
     // `check` must not cry wolf before its one-time setup runs, even if a stale
     // portal profile lingers.
@@ -1622,15 +1668,37 @@ async function cmdWatchSetup() {
   );
 }
 
+/** One-time setup for the Live Activity widget extension (Sessions v2 W4). */
+function cmdLiveActivitySetup() {
+  return setUpExtension({
+    command: 'liveactivity-setup',
+    profile: 'KirokuLiveActivity',
+    title: 'Live Activity',
+    capabilities:
+      'none (a WidgetKit extension needs no entitlements; the app keeps the APNs one)',
+  });
+}
+
+/** One-time setup for the watch's own WidgetKit extension. */
+function cmdWatchWidgetsSetup() {
+  return setUpExtension({
+    command: 'watch-widgets-setup',
+    profile: 'KirokuWatchWidgets',
+    title: 'Watch Widgets',
+    capabilities:
+      'none (every profile already allows the keychain groups of its own team)',
+  });
+}
+
 /**
- * One-time setup for the Live Activity widget extension (Sessions v2 W4).
- * Mirrors `watch-setup`: register the two App IDs, mint the two distribution
- * profiles CI consumes, re-encrypt them, leave git alone. No development
- * profile, because the extension's Debug configurations sign automatically.
+ * Sets up an embedded WidgetKit extension. Mirrors `watch-setup`: register the
+ * two App IDs, mint the two distribution profiles CI consumes (`profile` and
+ * `profile` + "_AdHoc"), re-encrypt them, leave git alone. No development
+ * profile, because an extension's Debug configurations sign automatically.
  */
-async function cmdLiveActivitySetup() {
-  const store = PROFILES.find(p => p.name === 'KirokuLiveActivity');
-  const adhoc = PROFILES.find(p => p.name === 'KirokuLiveActivity_AdHoc');
+async function setUpExtension({command, profile, title, capabilities}) {
+  const store = PROFILES.find(p => p.name === profile);
+  const adhoc = PROFILES.find(p => p.name === `${profile}_AdHoc`);
   const storeBundle = store.bundle();
   const adhocBundle = adhoc.bundle();
   const newest = list =>
@@ -1644,7 +1712,7 @@ async function cmdLiveActivitySetup() {
 
   L(
     OPTS.yes
-      ? 'EXECUTING liveactivity-setup (--yes).\n'
+      ? `EXECUTING ${command} (--yes).\n`
       : 'DRY RUN: no changes will be made (pass --yes to execute).\n',
   );
 
@@ -1663,43 +1731,38 @@ async function cmdLiveActivitySetup() {
   L(
     `  widget ad-hoc App ID: ${adhocBundle} ${existingAdhocBundle ? `(exists ${existingAdhocBundle.id})` : '→ CREATE'}`,
   );
-  L(
-    '  capabilities:         none (a WidgetKit extension needs no entitlements; the app keeps the APNs one)',
-  );
+  L(`  capabilities:         ${capabilities}`);
   L(`  enabled devices:      ${deviceIds.length}`);
   L(
     `  distribution cert:    ${validCert ? `${validCert.id} (${validCert.attributes.certificateType}, ${daysUntil(validCert.attributes.expirationDate)}d left)` : '✗ NONE valid'}`,
   );
   L(
-    `  KirokuLiveActivity:   ${prof('KirokuLiveActivity') ? `replace ${prof('KirokuLiveActivity').id}` : 'create'} → ios/${store.file}`,
+    `${`  ${store.name}:`.padEnd(24)}${prof(store.name) ? `replace ${prof(store.name).id}` : 'create'} → ios/${store.file}`,
   );
   L(
-    `  ..._AdHoc:            ${prof('KirokuLiveActivity_AdHoc') ? `replace ${prof('KirokuLiveActivity_AdHoc').id}` : 'create'} → ios/${adhoc.file}`,
+    `  ..._AdHoc:            ${prof(adhoc.name) ? `replace ${prof(adhoc.name).id}` : 'create'} → ios/${adhoc.file}`,
   );
   L(
-    '  re-encrypt:           the minted ios/KirokuLiveActivity*.mobileprovision.gpg (review + commit yourself; no git here)',
+    `  re-encrypt:           the minted ios/${profile}*.mobileprovision.gpg (review + commit yourself; no git here)`,
   );
 
   if (!validCert)
     throw new Error(
-      'No valid Apple Distribution certificate on the account. Run `renew --yes` first, then re-run liveactivity-setup.',
+      `No valid Apple Distribution certificate on the account. Run \`renew --yes\` first, then re-run ${command}.`,
     );
 
   if (!OPTS.yes) {
     L(
-      '\nNext (with --yes): create the 2 widget App IDs → mint KirokuLiveActivity + KirokuLiveActivity_AdHoc → re-encrypt the two .gpg files.',
+      `\nNext (with --yes): create the 2 widget App IDs → mint ${store.name} + ${adhoc.name} → re-encrypt the two .gpg files.`,
     );
     L(
-      'Then commit the new ios/KirokuLiveActivity*.mobileprovision.gpg. Future `renew` runs keep both fresh automatically.',
+      `Then commit the new ios/${profile}*.mobileprovision.gpg. Future \`renew\` runs keep both fresh automatically.`,
     );
     return;
   }
 
-  const storeResId = await ensureBundleId(storeBundle, 'Kiroku Live Activity');
-  const adhocResId = await ensureBundleId(
-    adhocBundle,
-    'Kiroku Live Activity AdHoc',
-  );
+  const storeResId = await ensureBundleId(storeBundle, `Kiroku ${title}`);
+  const adhocResId = await ensureBundleId(adhocBundle, `Kiroku ${title} AdHoc`);
   bundleResCache.set(storeBundle, storeResId);
   bundleResCache.set(adhocBundle, adhocResId);
 
@@ -1707,7 +1770,7 @@ async function cmdLiveActivitySetup() {
   await ensureProfiles({
     certId: validCert.id,
     deviceIds,
-    only: new Set(['KirokuLiveActivity', 'KirokuLiveActivity_AdHoc']),
+    only: new Set([store.name, adhoc.name]),
   });
   clearState();
 
@@ -1723,7 +1786,7 @@ async function cmdLiveActivitySetup() {
     L(`Re-encrypted ios/${file}.gpg ✓`);
   }
   L(
-    '\nReview `git diff --stat` and commit the new ios/KirokuLiveActivity*.mobileprovision.gpg.\nFuture `renew` runs now cover both Live Activity profiles automatically.',
+    `\nReview \`git diff --stat\` and commit the new ios/${profile}*.mobileprovision.gpg.\nFuture \`renew\` runs now cover both ${title} profiles automatically.`,
   );
 }
 
@@ -1739,6 +1802,7 @@ async function cmdLiveActivitySetup() {
   if (cmd === 'adhoc-setup') return cmdAdhocSetup();
   if (cmd === 'watch-setup') return cmdWatchSetup();
   if (cmd === 'liveactivity-setup') return cmdLiveActivitySetup();
+  if (cmd === 'watch-widgets-setup') return cmdWatchWidgetsSetup();
   usage();
   process.exitCode = 1;
 })()

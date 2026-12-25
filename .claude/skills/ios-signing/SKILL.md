@@ -139,6 +139,22 @@ re-mint it with `watch-setup` when it expires.
 committed as informational (not a failure) — even if a stale portal profile
 lingers from the old orphaned watch app.
 
+## Widget extension profiles
+
+Two embedded WidgetKit extensions have a pair of distribution profiles each, with
+the same `optional` treatment and a one-time setup of their own (dry run without
+`--yes`, no git commit):
+
+| Profiles                                         | App ID (ad-hoc adds `.adhoc` after `com.kiroku.app`) | Setup                 |
+| ------------------------------------------------ | ---------------------------------------------------- | --------------------- |
+| `KirokuLiveActivity`, `KirokuLiveActivity_AdHoc` | `com.kiroku.app.LiveActivity`                        | `liveactivity-setup`  |
+| `KirokuWatchWidgets`, `KirokuWatchWidgets_AdHoc` | `com.kiroku.app.watchkitapp.widgets`                 | `watch-widgets-setup` |
+
+`renew` covers them once their App IDs exist. Neither has a development profile,
+because their Debug configurations sign automatically. The watch widgets also
+share a keychain group with the watch app; how to check it in a signed build is in
+[`docs/apple-watch-signing.md`](../../../docs/apple-watch-signing.md).
+
 ## Out of scope
 
 - `Kiroku_Development` — the phone's development profile is not consumed by any CI

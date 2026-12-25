@@ -58,6 +58,56 @@ Future yearly renewals are automatic: `renew` regenerates `KirokuWatch` and
 `KirokuWatch_AdHoc` alongside the phone profiles off the same new cert. Re-mint
 `KirokuWatch_Development` with `watch-setup` when it expires.
 
+## The watch widgets (`KirokuWatchWidgets`)
+
+The watch app embeds a WidgetKit extension of its own
+([`docs/apple-watch-glance.md`](apple-watch-glance.md)). It needs two more App
+IDs, without capabilities, and two more profiles:
+
+| Profile                    | App ID                                     | Used by                                |
+| -------------------------- | ------------------------------------------ | -------------------------------------- |
+| `KirokuWatchWidgets`       | `com.kiroku.app.watchkitapp.widgets`       | `platformDeploy.yml`, Fastfile `beta`  |
+| `KirokuWatchWidgets_AdHoc` | `com.kiroku.app.adhoc.watchkitapp.widgets` | `testBuild.yml`, `build_internal` lane |
+
+The project, the lanes and the workflows already expect both. **Until the two
+`.gpg` files are committed, every signed iOS build fails at the decrypt step**,
+so run this once and commit the files on the same branch, before it merges:
+
+```bash
+# in a checkout of the branch that adds the extension: the files land in its ios/
+export LARGE_SECRET_PASSPHRASE=...        # decrypts the API key too, so no --key is needed
+node scripts/ios-signing.mjs watch-widgets-setup            # dry run, prints the plan
+node scripts/ios-signing.mjs watch-widgets-setup --yes      # execute
+git add ios/KirokuWatchWidgets*.mobileprovision.gpg
+git commit -m "build(ios): add the watch widgets' provisioning profiles"
+```
+
+The API key needs the **Admin** role, as for `watch-setup`. There is no
+development profile: the extension's Debug configurations sign
+automatically. `renew` keeps both profiles fresh from then on.
+
+### The shared keychain group
+
+The app and the extension share one keychain group,
+`<team prefix>com.kiroku.app.watchkitapp.glance` (`.adhoc` in the ad-hoc build).
+Profiles allow any group of their own team, so this needs no portal setting.
+Two things have to hold in every signed build, and no simulator shows them:
+
+- the app's own group comes **first** in the app's entitlements, and the
+  extension has the shared group **only**. The credential is saved without naming
+  a group, so it goes to the first one, out of the extension's reach.
+- `KirokuGlanceKeychainGroup` in both Info.plists spells the same group as the
+  entitlements, team prefix included. If it doesn't, the widgets stay launchers.
+
+```bash
+unzip -q kiroku.ipa -d /tmp/kiroku-ipa
+APP="$(echo /tmp/kiroku-ipa/Payload/*.app/Watch/*.app)"
+for BUNDLE in "$APP" "$APP/PlugIns/KirokuWatchWidgets.appex"; do
+  codesign -d --entitlements - --xml "$BUNDLE" 2>/dev/null | plutil -extract keychain-access-groups json -o - -
+  plutil -extract KirokuGlanceKeychainGroup raw -o - "$BUNDLE/Info.plist"
+done
+```
+
 ## Verify the embedded watch app signs (6.2 acceptance)
 
 After `watch-setup` + commit, the green check is a successful ad-hoc test build

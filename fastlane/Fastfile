@@ -461,6 +461,13 @@ platform :ios do
           path: "./ios/KirokuLiveActivity_AdHoc.mobileprovision"
       )
 
+      # The watch's own WidgetKit extension, embedded in the watch app
+      # (.adhoc.watchkitapp.widgets App ID); minted by
+      # scripts/ios-signing.mjs watch-widgets-setup.
+      install_provisioning_profile(
+          path: "./ios/KirokuWatchWidgets_AdHoc.mobileprovision"
+      )
+
       build_app(
           workspace: "./ios/kiroku.xcworkspace",
           skip_profile_detection: true,
@@ -478,6 +485,8 @@ platform :ios do
                 "com.kiroku.app.adhoc.watchkitapp" => "KirokuWatch_AdHoc",
                 # Live Activity widget extension (ad-hoc).
                 "com.kiroku.app.adhoc.LiveActivity" => "KirokuLiveActivity_AdHoc",
+                # Watch widgets (ad-hoc).
+                "com.kiroku.app.adhoc.watchkitapp.widgets" => "KirokuWatchWidgets_AdHoc",
               },
               manageAppVersionAndBuildNumber: false
           }
@@ -560,6 +569,13 @@ platform :ios do
         path: "./ios/KirokuLiveActivity.mobileprovision"
     )
 
+    # The watch's own WidgetKit extension, embedded in the watch app
+    # (.watchkitapp.widgets App ID); minted by
+    # scripts/ios-signing.mjs watch-widgets-setup.
+    install_provisioning_profile(
+        path: "./ios/KirokuWatchWidgets.mobileprovision"
+    )
+
     # Nothing from an earlier attempt may reach the upload lane: gym adds to a dSYM zip it
     # finds in place, and the dSYMs have to belong to the binary that is uploaded.
     [KIROKU_BETA_IPA, KIROKU_BETA_DSYM].each do |path|
@@ -578,6 +594,8 @@ platform :ios do
               "com.kiroku.app.watchkitapp" => "KirokuWatch",
               # Live Activity widget extension (App Store).
               "com.kiroku.app.LiveActivity" => "KirokuLiveActivity",
+              # Watch widgets (App Store).
+              "com.kiroku.app.watchkitapp.widgets" => "KirokuWatchWidgets",
             },
             manageAppVersionAndBuildNumber: false
         }
