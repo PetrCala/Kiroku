@@ -115,7 +115,7 @@ function check_log {
     fi
 
     local errors
-    errors="$(grep -aE ' (E|W) ReactNativeJS' "$new" | sed -E 's/^.*ReactNativeJS *: *//' | redact | cut -c1-200 | sort | uniq -c | sort -rn | head -15)"
+    errors="$(grep -aE ' (E|W) ReactNativeJS' "$new" | sed -E 's/^.*ReactNativeJS *: *//' | grep -vE "'Timing:|Billing is not available" | redact | cut -c1-200 | sort | uniq -c | sort -rn | head -30)"
     if [[ -n "$errors" ]]; then
         echo "--- JavaScript errors and warnings ---"
         echo "$errors"
@@ -138,6 +138,21 @@ function reset_device {
     fi
     adb shell settings put system accelerometer_rotation 0
     adb shell settings put system user_rotation 0
+}
+
+# On Android 7 Maestro's airplane mode turns the switch, but the emulator stays connected. Cut the
+# connection by hand for as long as the switch is on.
+function follow_airplane_mode {
+    local before='0' now
+    while true; do
+        now="$(adb shell settings get global airplane_mode_on < /dev/null | tr -d '\r')"
+        if [[ "$now" =~ ^[01]$ && "$now" != "$before" ]]; then
+            adb shell svc wifi "$([[ "$now" == '1' ]] && echo disable || echo enable)" < /dev/null
+            adb shell svc data "$([[ "$now" == '1' ]] && echo disable || echo enable)" < /dev/null
+            before="$now"
+        fi
+        sleep 1
+    done
 }
 
 # Copies the device's log to $LOGCAT for as long as the script runs. The reader stops by itself when it
@@ -182,6 +197,15 @@ function run_flow {
         find "$PRIVATE_DIR/$name" -path '*takeScreenshot*' -name '*.png' -exec cp {} "$OUT_DIR/$name/" \;
     fi
 
+    # A flow in which the system has to kill the app says so with "# starts: 2" in its first line.
+    local expected starts
+    expected="$(head -1 "$FLOWS_DIR/$name.yaml" | sed -nE 's/^# starts: ([0-9]+)$/\1/p')"
+    starts="$(tail -n "+$from" "$LOGCAT" | grep -acE "am_proc_start.*[,:]$MAESTRO_APP_ID,")"
+    if [[ -n "$expected" ]] && ((starts < expected)); then
+        status='failed'
+        echo "::error::The app was started $starts times and not $expected, so the system never killed it."
+    fi
+
     check_log "$from" || crash="$([[ $? == 2 ]] && echo unknown || echo yes)"
     echo "::endgroup::"
 
@@ -221,8 +245,12 @@ setup shell settings put global hide_error_dialogs 1
 setup logcat -G 16M
 setup logcat -c
 follow_log &
-LOG_PID=$!
-trap 'kill "$LOG_PID" 2> /dev/null; pkill -f "adb logcat" 2> /dev/null' EXIT
+FOLLOWERS=("$!")
+if ((API_LEVEL < 28)); then
+    follow_airplane_mode &
+    FOLLOWERS+=("$!")
+fi
+trap 'kill "${FOLLOWERS[@]}" 2> /dev/null; pkill -f "adb logcat" 2> /dev/null' EXIT
 
 : > "$RESULTS"
 echo "Installing the app at $(date +%T)."

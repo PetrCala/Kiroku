@@ -10,7 +10,6 @@ appId: ${MAESTRO_APP_ID}
 - extendedWaitUntil:
     visible: '.*offline.*'
     timeout: 60000
-    optional: true
 - takeScreenshot: 01-offline
 - tapOn:
     id: 'session-add-drink'
