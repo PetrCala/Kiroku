@@ -199,6 +199,9 @@ final class PhoneSessionService: SessionService {
             return
         }
         dropIfForgotten()
+        // Again, because the old screens may have written theirs over it: a drink
+        // on its way when these took over is answered to them.
+        saveQueue()
         drive(outbox.resume())
         deliverDiscards()
     }
