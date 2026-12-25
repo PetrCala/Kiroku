@@ -392,6 +392,17 @@ test.describe('the card on Home', () => {
     expect((await readSightings(page)).ads).toEqual([]);
   });
 
+  test('is there as the app opens again, without a return to Home @dev-build', async ({
+    authedPage: page,
+  }) => {
+    // That they don't have Plus is known from the time before.
+    const server = await openWorld(page);
+    await waitForAds(page);
+    await server.reopen(10 * HOUR);
+    await waitForAds(page);
+    await expect(new PlusPage(page).homeCard()).toBeVisible();
+  });
+
   test('leads to the plan @dev-build', async ({authedPage: page}) => {
     const plus = new PlusPage(page);
     // The one that was seen the longest time ago is next: the coin.
