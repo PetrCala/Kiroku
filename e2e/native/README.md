@@ -36,6 +36,7 @@ a newer image works, change the phone's `api` in the workflow.
 
 A flow fails when a step isn't on the screen in time. A crash or an ANR of the app fails the run too,
 even when every step passed: `scripts/run.sh` reads them from the device's log and prints the stack.
+The table says `unknown` when the log had nothing to read, and that fails the run as well.
 **A green run says nothing about looks.** A keyboard over a field or a cut-off button passes, so look
 at the pictures.
 
@@ -45,7 +46,7 @@ at the pictures.
 flow starts the app again (`flows/shared/start.yaml`), which also drops a live session that a failed
 flow left open. The device is put back online and upright before each one. A flow removes what it
 created, and `90-clean-up` deletes the sessions of today that a failed flow left behind. A crew left
-behind has to be deleted by hand.
+behind has to be deleted by hand. `80-unsent-changes` checks that everything reached the server.
 
 - Elements are found by `id:` (a React Native `testID`) or by their exact text or accessibility label.
   Both are regular expressions, so escape `(`, `)`, `?` and `+`.
