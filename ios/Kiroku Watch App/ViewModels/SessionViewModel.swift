@@ -75,6 +75,7 @@ final class SessionViewModel: ObservableObject {
     private let opStore: SessionOpStoring
     private let haptics: WatchHaptics
     private let makeWriter: (KirokuEnvironment, @escaping @Sendable () -> String?) -> SessionWriting
+    private let missingSessionGrace: TimeInterval
 
     /// The account the queue and the session on screen belong to. Use
     /// ``knownAccount()`` to log for it.
@@ -93,6 +94,8 @@ final class SessionViewModel: ObservableObject {
     private var opRetryTask: Task<Void, Never>?
     /// The op currently on the wire, if any.
     private var opSendTask: Task<Void, Never>?
+    /// The session the server said it doesn't have, and since when.
+    private var missingSession: (id: String, since: Date)?
 
     init(
         connectivity: SessionConnectivity = .shared,
@@ -101,6 +104,7 @@ final class SessionViewModel: ObservableObject {
         outbox: SessionOpOutbox = SessionOpOutbox(),
         opStore: SessionOpStoring = SessionOpStore(),
         haptics: WatchHaptics = SystemWatchHaptics(),
+        missingSessionGrace: TimeInterval = 60,
         makeWriter: @escaping (KirokuEnvironment, @escaping @Sendable () -> String?) -> SessionWriting = {
             KirokuAPI(environment: $0, tokenProvider: $1)
         }
@@ -111,6 +115,7 @@ final class SessionViewModel: ObservableObject {
         self.outbox = outbox
         self.opStore = opStore
         self.haptics = haptics
+        self.missingSessionGrace = missingSessionGrace
         self.makeWriter = makeWriter
 
         // Seed from whatever the phone has already delivered so a cold start with
@@ -395,11 +400,30 @@ final class SessionViewModel: ObservableObject {
             if let failure {
                 self.handleBackgroundSyncError(failure, token: writer.token)
             }
+            if self.isWaitingForSession(of: op, after: failure) {
+                outcome = .transient
+            }
             self.opSendTask = nil
             let command = self.outbox.sendCompleted(outcome)
             self.persistOutbox()
             self.driveOutbox(command)
         }
+    }
+
+    /// Whether `op` was refused only because the server doesn't have its session
+    /// yet. The phone's `start` may still be on its way, so the op gets the
+    /// usual retries for a while before the refusal counts.
+    private func isWaitingForSession(of op: SessionOp, after failure: KirokuAPIError?) -> Bool {
+        guard let failure else {
+            missingSession = nil
+            return false
+        }
+        guard failure.isMissingSession else {
+            return false
+        }
+        let since = missingSession.flatMap { $0.id == op.sessionId ? $0.since : nil } ?? Date()
+        missingSession = (op.sessionId, since)
+        return Date().timeIntervalSince(since) < missingSessionGrace
     }
 
     /// Arm the retry timer the outbox asked for. A stale fire is a no-op inside
