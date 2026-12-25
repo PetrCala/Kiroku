@@ -1,6 +1,6 @@
 # Faster CI
 
-What slowed the pipelines down in December 2026, what changed, and why it was done this way. How to work with the workflows day to day is in [`.claude/rules/ci-workflows.md`](../.claude/rules/ci-workflows.md).
+What slowed the pipelines down in December 2026, what changed, and why it was done this way. For day-to-day work with the workflows, see [`.claude/rules/ci-workflows.md`](../.claude/rules/ci-workflows.md).
 
 **Status: built, waiting for Petr's review.** The calls that are his are in section 7.
 
