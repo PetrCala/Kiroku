@@ -13,8 +13,8 @@ type OnyxUpdate = {onyxMethod: string; key: string; value: unknown};
  * Home lists the user's and their friends' sessions below the calendar, newest
  * first. The user's own page in from `GET /v1/users/:uid/sessions?limit=`,
  * friends' from `GET /v1/feed`, and the user's running session joins when it
- * ends. The flag ships off, so the spec turns it on through a remote override
- * injected into the app-open response (never written to the shared dev RTDB).
+ * ends. The spec sets the flag itself, through a remote override injected into
+ * the app-open response (never written to the shared dev RTDB).
  * Self-cleaning: the session it saves is deleted at the end.
  */
 
@@ -52,11 +52,7 @@ function withoutSnapshotSessions(updates: OnyxUpdate[]): OnyxUpdate[] {
 /**
  * Boot with no friends, whoever the account has befriended on dev. The feed
  * fills itself until it holds one card, and a friend's card is enough: the
- * user's own side is then never asked for a page. The snapshot is emptied
- * above but the floor the boot window reports is not, so the feed counts the
- * own side as read, and a session saved in this spec never shows up after a
- * reload. Real users don't hit this, because their snapshot holds their
- * recent sessions.
+ * user's own side is then never asked for a page.
  */
 function withoutFriends(updates: OnyxUpdate[]): OnyxUpdate[] {
   return updates.map(update => {
@@ -184,12 +180,15 @@ test.describe('home session feed', () => {
     const homePage = new HomePage(authedPage);
     const session = new SessionPage(authedPage);
     const pageRequests = recordSessionsPageRequests(authedPage);
+    let isSnapshotEmptied = true;
     await overrideRemoteFeatureFlags(
       authedPage,
       {SESSION_FEED: true},
       {
         transformOnyxData: updates =>
-          withoutFriends(withoutSnapshotSessions(updates)),
+          withoutFriends(
+            isSnapshotEmptied ? withoutSnapshotSessions(updates) : updates,
+          ),
       },
     );
 
@@ -207,6 +206,12 @@ test.describe('home session feed', () => {
       body: await authedPage.screenshot(),
       contentType: 'image/png',
     });
+
+    // From here on the snapshot is what the server sends, which always holds a
+    // running session. One without it says the session was ended or deleted
+    // elsewhere, and the app then closes its screen
+    // (`DrinkingSession.syncLocalLiveSessionData`).
+    isSnapshotEmptied = false;
 
     // While you're in a session, the card at the top of Home is it. The feed
     // doesn't say it twice.
