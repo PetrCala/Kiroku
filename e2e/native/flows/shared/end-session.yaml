@@ -1,0 +1,18 @@
+appId: ${MAESTRO_APP_ID}
+---
+# From a live session's screen to its summary.
+- tapOn:
+    id: 'session-finish-button'
+- extendedWaitUntil:
+    visible: 'End this session\?'
+    timeout: 10000
+- takeScreenshot: end-question
+- tapOn:
+    text: 'End session'
+    below: 'End this session\?'
+- extendedWaitUntil:
+    visible:
+      id: 'Session Summary Screen'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000

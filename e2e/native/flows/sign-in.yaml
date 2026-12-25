@@ -1,3 +1,4 @@
+# private: the email address is typed here, so no pictures and no video.
 appId: ${MAESTRO_APP_ID}
 ---
 - launchApp:

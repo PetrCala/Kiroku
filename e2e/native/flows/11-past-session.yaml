@@ -1,0 +1,57 @@
+appId: ${MAESTRO_APP_ID}
+---
+# Logs a session for a past day, finds it in the calendar, and removes it.
+- runFlow: shared/start.yaml
+- tapOn: 'Start a session \(Floating action\)'
+- tapOn: 'Edit'
+- extendedWaitUntil:
+    visible: 'Session date'
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 01-pick-a-day
+- tapOn: 'Confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'Edit Session Screen'
+    timeout: 20000
+- tapOn:
+    id: 'session-add-drink'
+- tapOn:
+    id: 'session-add-drink'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 02-past-session
+- tapOn:
+    id: 'session-finish-button'
+- extendedWaitUntil:
+    visible:
+      id: 'Session Summary Screen'
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 03-summary
+- tapOn: 'Confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen'
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 04-home-with-the-session
+
+# The feed's card opens it again.
+- scrollUntilVisible:
+    element:
+      id: 'session-feed-card-.*'
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: 05-feed
+- tapOn:
+    id: 'session-feed-card-.*'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'Session Summary Screen'
+    timeout: 20000
+- runFlow: shared/delete-session.yaml

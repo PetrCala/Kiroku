@@ -1,0 +1,21 @@
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow: shared/start.yaml
+- tapOn: 'Settings'
+- scrollUntilVisible:
+    element: 'Sign out'
+    direction: DOWN
+    timeout: 15000
+- tapOn: 'Sign out'
+- extendedWaitUntil:
+    visible: '.*want to sign out.*|.*sent yet.*'
+    timeout: 10000
+- takeScreenshot: 01-question
+- tapOn:
+    text: 'Sign out'
+    below: '.*want to sign out.*|.*sent yet.*'
+- extendedWaitUntil:
+    visible:
+      id: 'Initial Screen'
+    timeout: 60000
+- takeScreenshot: 02-signed-out
