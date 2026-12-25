@@ -3826,6 +3826,14 @@ const staticStyles = (theme: ThemeColors) =>
       paddingHorizontal: 20,
     },
 
+    // As wide as its text on one line. When that leaves no room for the button,
+    // the button goes under it and takes the whole line.
+    plusPaletteBarText: {
+      flexGrow: 100,
+      flexShrink: 1,
+      flexBasis: 'auto',
+    },
+
     // Tip jar (SupportKirokuScreen): the "coasters" card. Brand accents use
     // theme.success, the same token the supporter paywall uses for its yellow.
     tipJarCard: {

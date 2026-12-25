@@ -31,7 +31,7 @@ function KeepPaletteBar({name, onKeep}: KeepPaletteBarProps) {
         StyleUtils.getPaddingBottom(Math.max(BOTTOM_SPACE - bottom, 0)),
       ]}
       testID="keep-palette">
-      <View accessibilityLiveRegion="polite" style={styles.flex1}>
+      <View accessibilityLiveRegion="polite" style={styles.plusPaletteBarText}>
         <Text style={styles.textStrong}>
           {translate('plus.palettes.suitsYou', {name})}
         </Text>
@@ -44,6 +44,7 @@ function KeepPaletteBar({name, onKeep}: KeepPaletteBarProps) {
         large
         text={translate('plus.palettes.keepIt')}
         onPress={onKeep}
+        style={styles.flexGrow1}
         testID="keep-palette-button"
       />
     </View>
