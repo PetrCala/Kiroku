@@ -61,12 +61,6 @@
 		FB0000000000000000000006 /* SessionConnectivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000006 /* SessionConnectivity.swift */; };
 		FB0000000000000000000007 /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000007 /* CredentialStore.swift */; };
 		FB0000000000000000000008 /* LiveSessionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000008 /* LiveSessionController.swift */; };
-		FB0000000000000000000009 /* LiveUpdateCoalescer.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000009 /* LiveUpdateCoalescer.swift */; };
-		FB000000000000000000000A /* SessionOp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000A /* SessionOp.swift */; };
-		FB000000000000000000000B /* SessionOpOutbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000B /* SessionOpOutbox.swift */; };
-		FB000000000000000000000C /* SessionOpStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000C /* SessionOpStore.swift */; };
-		FB00000000000000000000C1 /* DrinkLogging.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00000000000000000000C1 /* DrinkLogging.swift */; };
-		FB00000000000000000000C2 /* GlanceState.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00000000000000000000C2 /* GlanceState.swift */; };
 		FB0000000000000000000101 /* DrinkCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000101 /* DrinkCatalog.swift */; };
 		FB0000000000000000000102 /* SessionName.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000102 /* SessionName.swift */; };
 		FB0000000000000000000103 /* SessionServing.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000103 /* SessionServing.swift */; };
@@ -109,6 +103,12 @@
 		FB0000000000000000000128 /* FlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000128 /* FlowTests.swift */; };
 		FB0000000000000000000129 /* StateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000129 /* StateTests.swift */; };
 		FB000000000000000000012A /* WatchUITestCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000012A /* WatchUITestCase.swift */; };
+		FB0000000000000000000009 /* LiveUpdateCoalescer.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000009 /* LiveUpdateCoalescer.swift */; };
+		FB000000000000000000000A /* SessionOp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000A /* SessionOp.swift */; };
+		FB000000000000000000000B /* SessionOpOutbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000B /* SessionOpOutbox.swift */; };
+		FB000000000000000000000C /* SessionOpStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000C /* SessionOpStore.swift */; };
+		FB00000000000000000000C1 /* DrinkLogging.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00000000000000000000C1 /* DrinkLogging.swift */; };
+		FB00000000000000000000C2 /* GlanceState.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00000000000000000000C2 /* GlanceState.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -610,15 +610,15 @@
 				FA0000000000000000000004 /* DrinkingSession.swift */,
 				FA0000000000000000000003 /* KirokuAPI.swift */,
 				FA0000000000000000000005 /* PushID.swift */,
-				FA0000000000000000000008 /* LiveSessionController.swift */,
-				FA0000000000000000000009 /* LiveUpdateCoalescer.swift */,
-				FA000000000000000000000A /* SessionOp.swift */,
-				FA000000000000000000000B /* SessionOpOutbox.swift */,
 				FA0000000000000000000101 /* DrinkCatalog.swift */,
 				FA0000000000000000000102 /* SessionName.swift */,
 				FA0000000000000000000103 /* SessionServing.swift */,
 				FA0000000000000000000104 /* SessionUnits.swift */,
 				FA0000000000000000000105 /* WatchProfile.swift */,
+				FA0000000000000000000008 /* LiveSessionController.swift */,
+				FA0000000000000000000009 /* LiveUpdateCoalescer.swift */,
+				FA000000000000000000000A /* SessionOp.swift */,
+				FA000000000000000000000B /* SessionOpOutbox.swift */,
 				FA00000000000000000000C1 /* DrinkLogging.swift */,
 				FA00000000000000000000C2 /* GlanceState.swift */,
 			);
