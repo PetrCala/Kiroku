@@ -1082,7 +1082,7 @@ export default {
       neverEnds: "It's on us, for good.",
       giftUntil: ({date}: PlusDateParams) => `It's on us until ${date}.`,
       paymentFailed: ({store}: PlusStoreParams) =>
-        `The last payment didn't go through. Update it in ${store} to keep Plus.`,
+        `The last payment didn't go through. Check your payment details in ${store} to keep Plus.`,
       paused: ({store}: PlusStoreParams) => `Paused in ${store}.`,
       ended: ({date}: PlusDateParams) =>
         `Plus ended on ${date}. Everything you logged is still here.`,

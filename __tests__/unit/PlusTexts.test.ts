@@ -66,3 +66,13 @@ it('says in Czech when and where the subscription renews', () => {
     '8. ledna se předplatné v App Store obnoví.',
   );
 });
+
+it('says after a failed payment where to look, as nobody can update a payment', () => {
+  const store = 'the App Store';
+  expect(en.plus.member.paymentFailed({store})).toBe(
+    "The last payment didn't go through. Check your payment details in the App Store to keep Plus.",
+  );
+  expect(cs.plus.member.paymentFailed({store: 'App Store'})).toBe(
+    'Poslední platba neprošla. Zkontrolujte platební údaje v App Store, ať o Plus nepřijdete.',
+  );
+});
