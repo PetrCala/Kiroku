@@ -17,7 +17,7 @@ Run the agent. It will return structured JSON with any violations found.
 ## Output
 
 Return the subagent's violations JSON as your structured output unchanged.
-Do NOT post comments or reactions yourself - the workflow handles that.
+Do NOT post comments or reactions yourself.
 
 <important>
 Keep feedback concise.

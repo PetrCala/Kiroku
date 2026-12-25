@@ -5,8 +5,7 @@ name: Translation Review with Claude Code
 # glossary/style guide (src/languages/context/<locale>.md), and posts
 # violations as inline PR comments.
 #
-# MANUAL ONLY (workflow_dispatch) — mirrors claude-review.yml. Running an
-# LLM on every PR costs API credits, so this is not wired to `pull_request`.
+# MANUAL ONLY (workflow_dispatch). Running an LLM on every PR costs API credits, so this is not wired to `pull_request`.
 # The always-on, free translation gate is the deterministic unit test
 # `__tests__/unit/TranslationContext.test.ts` (runs in test.yml).
 #

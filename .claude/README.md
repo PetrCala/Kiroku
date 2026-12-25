@@ -2,8 +2,8 @@
 
 A setup for running agents (eg: code review, triage etc.) on **issues and pull requests** using [Anthropic’s Claude Code GitHub Action](https://github.com/anthropics/claude-code-action).
 
-> **⚠️ Automated CI workflows are currently disabled.**
-> `claude-review.yml` (the only workflow in this repo using this framework) is set to `workflow_dispatch` only and must not be changed to fire automatically on PRs. Each run costs ~$1–2 in Anthropic API credits. The agents and commands remain available for **manual use** via `/review-code-pr` in Claude Code.
+> **⚠️ No agent runs automatically in CI.**
+> `translation-review.yml` is the only workflow in this repo using this framework. It is set to `workflow_dispatch` only and must not be changed to fire automatically on PRs, because each run costs Anthropic API credits. To review code, run `/review-code-pr` in Claude Code.
 
 ## Architecture
 
@@ -12,12 +12,12 @@ A setup for running agents (eg: code review, triage etc.) on **issues and pull r
   agents/      # One prompt per agent
   commands/    # Orchestration prompts that can call multiple agents and tools
 .github/workflows/
-  claude-*.yml # CI workflows that run a command
+  translation-review.yml # CI workflow that runs a command
 ```
 
 ## How it works
 
-1. Workflow events (manual dispatch, new comment, PR opened, label changes, etc.) kick things off.
+1. A manual dispatch kicks things off.
 2. The workflow calls `anthropics/claude-code-action` with:
    - `prompt`: `/command-name REPO:… [ISSUE_NUMBER:… | PR_NUMBER:…]`
 3. The command loads the agent(s).

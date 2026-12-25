@@ -1,9 +1,4 @@
 {
-  ".github/actions/javascript/authorChecklist/authorChecklist.ts": {
-    "no-console": {
-      "count": 9
-    }
-  },
   ".github/actions/javascript/awaitStagingDeploys/awaitStagingDeploys.ts": {
     "@typescript-eslint/prefer-nullish-coalescing": {
       "count": 1
