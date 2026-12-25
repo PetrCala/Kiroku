@@ -81,32 +81,31 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
-      # Booting a watch simulator takes minutes, so the first one boots while the app compiles.
-      - name: Pick the simulators and boot the first
+      # The simulators are made here, not taken from the image: those are paired with an iPhone,
+      # which removes the watch app in the middle of a test, because the phone app isn't on it.
+      # Booting one takes minutes, so the first boots while the app compiles.
+      - name: Make the simulators and boot the first
         run: |
           set -euo pipefail
           OUT="$RUNNER_TEMP/watch"
           mkdir -p "$OUT/results" "$OUT/logs"
           echo "OUT=$OUT" >> "$GITHUB_ENV"
-          xcrun simctl list -j devices available > "$OUT/logs/simulators.json"
-          python3 - "$OUT/logs/simulators.json" > "$OUT/simulators.tsv" <<'PY'
-          import json, os, re, sys
+          xcrun simctl list -j runtimes available > "$OUT/logs/runtimes.json"
+          python3 - "$OUT/logs/runtimes.json" > "$OUT/simulators.tsv" <<'PY'
+          import json, os, re, subprocess, sys
 
-          devices = json.load(open(sys.argv[1]))["devices"]
-          runtimes = []
-          for runtime, entries in devices.items():
-              version = re.search(r"watchOS-([\d-]+)$", runtime)
-              if version:
-                  runtimes.append((tuple(map(int, version[1].split("-"))), entries))
+          runtimes = [r for r in json.load(open(sys.argv[1]))["runtimes"] if r["platform"] == "watchOS"]
           if not runtimes:
-              sys.exit("::error::This image has no watchOS simulator.")
-          newest = max(runtimes, key=lambda r: r[0])[1]
-          by_name = {d["name"]: d["udid"] for d in newest}
+              sys.exit("::error::This image has no watchOS simulator runtime.")
+          newest = max(runtimes, key=lambda r: tuple(map(int, r["version"].split("."))))
+          types = {d["name"]: d["identifier"] for d in newest["supportedDeviceTypes"]}
           for name in filter(None, map(str.strip, os.environ["DEVICES"].splitlines())):
-              if name not in by_name:
-                  sys.exit(f"::error::No simulator named {name!r}. There are: {', '.join(sorted(by_name))}")
+              if name not in types:
+                  sys.exit(f"::error::watchOS {newest['version']} has no {name!r}. There are: {', '.join(sorted(types))}")
               slug = re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-")
-              print(f"{by_name[name]}\t{slug}")
+              udid = subprocess.run(["xcrun", "simctl", "create", slug, types[name], newest["identifier"]],
+                                    check=True, capture_output=True, text=True).stdout.strip()
+              print(f"{udid}\t{slug}")
           PY
           cat "$OUT/simulators.tsv"
           FIRST=$(head -1 "$OUT/simulators.tsv" | cut -f1)
@@ -162,7 +161,7 @@ jobs:
         if: ${{ !cancelled() && matrix.suite == 'ui' }}
         run: |
           set -euo pipefail
-          while IFS=$'\t' read -r udid slug <&3; do
+          while IFS=$'\t' read -r _ slug <&3; do
             bundle="$OUT/results/$slug.xcresult"
             [ -d "$bundle" ] || continue
             xcrun xcresulttool export attachments --path "$bundle" --output-path "$OUT/attachments/$slug"
