@@ -86,6 +86,22 @@ function OfferFooter({purchase}: PlusOfferProps) {
     );
   }
 
+  if (isOwned) {
+    // Nothing is sold here, so no price and no terms either.
+    return (
+      <>
+        <PlusNoticeText notice={notice} />
+        <Button
+          success
+          large
+          isLoading={activity === 'restoring'}
+          text={translate('plus.page.restore')}
+          onPress={purchase.restore}
+        />
+      </>
+    );
+  }
+
   const {price, freeTrial} = offering;
   const store = getStoreName(getOwnStore() ?? 'APP_STORE', translate);
   const now = getPlusNow(lab?.dayOffset);
@@ -102,29 +118,19 @@ function OfferFooter({purchase}: PlusOfferProps) {
         </Text>
       </View>
       <PlusNoticeText notice={notice} />
-      {isOwned ? (
-        <Button
-          success
-          large
-          isLoading={activity === 'restoring'}
-          text={translate('plus.page.restore')}
-          onPress={purchase.restore}
-        />
-      ) : (
-        <Button
-          success
-          large
-          isLoading={activity === 'buying'}
-          isDisabled={activity === 'restoring'}
-          text={
-            length
-              ? translate('plus.page.startTrial', {length})
-              : translate('plus.page.getPlus')
-          }
-          onPress={purchase.buy}
-          testID="plus-buy"
-        />
-      )}
+      <Button
+        success
+        large
+        isLoading={activity === 'buying'}
+        isDisabled={activity === 'restoring'}
+        text={
+          length
+            ? translate('plus.page.startTrial', {length})
+            : translate('plus.page.getPlus')
+        }
+        onPress={purchase.buy}
+        testID="plus-buy"
+      />
       <Text style={[styles.mutedTextLabel, styles.plusFooterTerms]}>
         {freeTrial && length
           ? translate('plus.page.renewalAfterTrial', {

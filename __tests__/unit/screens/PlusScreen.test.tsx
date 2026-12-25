@@ -514,16 +514,26 @@ describe('buying and restoring', () => {
     expect(screen.getAllByText(page.stillReaching)).toHaveLength(1);
   });
 
+  /** No price, no terms and nothing to buy. */
+  const expectNothingSold = () => {
+    expect(screen.queryByLabelText(page.getPlus)).toBeNull();
+    expect(screen.queryByTestId('plus-price')).toBeNull();
+    expect(screen.queryByText(/Cancel any time/)).toBeNull();
+  };
+
   it('sends them to the account it belongs to, and sells nothing', async () => {
     mockStore.purchasePlus.mockResolvedValue('already_owned');
     mockStore.restorePlus.mockResolvedValue('other_account');
     await open();
+    expect(screen.getByTestId('plus-price')).toBeTruthy();
+    expect(screen.getByText(/Cancel any time/)).toBeTruthy();
     fireEvent.press(screen.getByLabelText(page.getPlus));
     await settle();
+    expectNothingSold();
     fireEvent.press(screen.getByLabelText(page.restore));
     await settle();
     expect(screen.getByText(page.otherAccount)).toBeTruthy();
-    expect(screen.queryByLabelText(page.getPlus)).toBeNull();
+    expectNothingSold();
     expect(screen.getByLabelText(page.restore)).toBeTruthy();
   });
 
@@ -533,7 +543,7 @@ describe('buying and restoring', () => {
     fireEvent.press(screen.getByLabelText(page.restore));
     await settle();
     expect(screen.getByText(page.otherAccount)).toBeTruthy();
-    expect(screen.queryByLabelText(page.getPlus)).toBeNull();
+    expectNothingSold();
   });
 
   it('becomes the page of a member when the store says yes', async () => {
