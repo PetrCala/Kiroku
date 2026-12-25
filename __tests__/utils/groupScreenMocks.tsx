@@ -63,15 +63,20 @@ const frame = {
   ),
 };
 
-type HeaderProps = {title: string; onBackButtonPress?: () => void};
+type HeaderProps = {
+  title: string;
+  subtitle?: string;
+  onBackButtonPress?: () => void;
+};
 const header = {
   __esModule: true,
-  default: ({title, onBackButtonPress}: HeaderProps) => (
+  default: ({title, subtitle, onBackButtonPress}: HeaderProps) => (
     <Pressable
       accessibilityRole="button"
       testID="header-back"
       onPress={onBackButtonPress}>
       <Text testID="header-title">{title}</Text>
+      {!!subtitle && <Text testID="header-subtitle">{subtitle}</Text>}
     </Pressable>
   ),
 };

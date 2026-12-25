@@ -38,6 +38,7 @@ import type {GroupScreenMocks as Mocks} from '../../utils/groupScreenMocks';
 const {OWNER, ADMIN, MEMBER} = CONST.GROUP.ROLE;
 
 let mockAreGroupsEnabled = true;
+let mockIsStatisticsEnabled = false;
 /** Whether the user is still on the screen, or has gone on to another one. */
 let mockIsInFront = true;
 let mockState: GroupState;
@@ -70,6 +71,10 @@ jest.mock('@screens/ErrorScreen/NotFoundScreen', () => mockPart('notFound'));
 jest.mock('@hooks/useGroupsEnabled', () => ({
   __esModule: true,
   default: () => mockAreGroupsEnabled,
+}));
+jest.mock('@hooks/useGroupStatisticsEnabled', () => ({
+  __esModule: true,
+  default: () => mockIsStatisticsEnabled,
 }));
 jest.mock('@hooks/useNetwork', () => ({
   __esModule: true,
@@ -154,13 +159,14 @@ const flip = (name: string) =>
 const getRows = () =>
   screen
     .getAllByTestId(
-      /^group-settings-(edit|members-can-invite|reset-link|compare|report|hand-over|leave|delete)$/,
+      /^group-settings-(edit|members-can-invite|reset-link|compare|sharing|report|hand-over|leave|delete)$/,
     )
     .map(row => String(row.props.testID).replace('group-settings-', ''));
 
 beforeEach(() => {
   jest.clearAllMocks();
   mockAreGroupsEnabled = true;
+  mockIsStatisticsEnabled = false;
   mockIsInFront = true;
   mockVisibility = undefined;
   mockInvites = [];
@@ -316,6 +322,47 @@ describe('comparing', () => {
     ).toHaveTextContent(/You hide your data from all friends/);
     await press('group-settings-open-privacy');
     expect(Navigation.navigate).toHaveBeenCalledWith(ROUTES.SETTINGS_PRIVACY);
+  });
+});
+
+describe('what is shared, with statistics on', () => {
+  beforeEach(() => {
+    mockIsStatisticsEnabled = true;
+  });
+
+  it('is a row with the choice in force, in place of the switch', async () => {
+    openSettingsAs(ME, buildGroup());
+    expect(getRows()).toEqual(['sharing', 'report', 'leave']);
+    expect(screen.queryByRole('switch')).toBeNull();
+    await press('group-settings-sharing');
+    expect(Navigation.navigate).toHaveBeenCalledWith(
+      ROUTES.GROUP_SHARING.getRoute(GROUP_ID),
+    );
+    expect(mocked.compare).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Everything', {shares_month: true, shares_statistics: 'amounts'}],
+    ['Only alcohol-free days', {shares_month: true, shares_statistics: 'days'}],
+    ['Only this month and last', {shares_month: true}],
+    ['Nothing', {shares_month: false}],
+  ] satisfies Array<[string, Partial<Group>]>)(
+    'says "%s", and reads it out with the name of the row',
+    (choice, shares) => {
+      openSettingsAs(ME, buildGroup(shares));
+      expect(
+        screen.getByTestId('group-settings-sharing-detail'),
+      ).toHaveTextContent(choice);
+      expect(
+        screen.getByRole('button', {name: `What you share, ${choice}`}),
+      ).toBeTruthy();
+    },
+  );
+
+  it('can be opened without a connection and by somebody hidden', () => {
+    mockVisibility = {hide_from_all: true};
+    openSettingsAs(ME, buildGroup(), {isOffline: true});
+    expect(screen.getByTestId('group-settings-sharing')).toBeEnabled();
   });
 });
 

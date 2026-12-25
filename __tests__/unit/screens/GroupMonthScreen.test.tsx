@@ -20,7 +20,7 @@ import {foldGroupMonthOffer, setGroupCompare} from '@userActions/Group';
 import csCz from '@src/languages/cs_cz';
 import en from '@src/languages/en';
 import ROUTES from '@src/ROUTES';
-import type {GroupMonth, GroupMonths} from '@src/types/onyx';
+import type {Group, GroupMonth, GroupMonths} from '@src/types/onyx';
 import {
   ADAM,
   buildGroup,
@@ -35,6 +35,7 @@ const EVA = 'eva';
 const ZOE = 'zoe';
 
 let mockAreGroupsEnabled = true;
+let mockIsStatisticsEnabled = false;
 /** Whether the user is still on the screen, or has gone on to another one. */
 let mockIsInFront = true;
 let mockIsHidden = false;
@@ -124,6 +125,10 @@ jest.mock('@hooks/useWindowDimensions', () => ({
 jest.mock('@hooks/useGroupsEnabled', () => ({
   __esModule: true,
   default: () => mockAreGroupsEnabled,
+}));
+jest.mock('@hooks/useGroupStatisticsEnabled', () => ({
+  __esModule: true,
+  default: () => mockIsStatisticsEnabled,
 }));
 jest.mock('@hooks/useGroup', () => ({
   __esModule: true,
@@ -243,10 +248,10 @@ const openScreen = () =>
     <GroupMonthScreen route={PROPS.route} navigation={PROPS.navigation} />,
   );
 /** The month as it is on the group's page. */
-const section = () => (
+const section = (group = buildBigGroup()) => (
   <GroupMonthSection
     groupID={GROUP_ID}
-    group={buildBigGroup()}
+    group={group}
     userID={ME}
     isOffline={!!mockState.isOffline}
     monthsState={mockMonths as GroupMonthsState}
@@ -275,6 +280,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockIsInFront = true;
   mockAreGroupsEnabled = true;
+  mockIsStatisticsEnabled = false;
   mockFolded = undefined;
   mockIsStorageRead = true;
   mockIsHidden = false;
@@ -567,6 +573,80 @@ describe('the offer to compare', () => {
     await press('group-month-not-now');
     expect(mockedFold).toHaveBeenCalledWith(GROUP_ID);
     expect(mockedGoBack).toHaveBeenCalledWith(ROUTES.GROUP.getRoute(GROUP_ID));
+  });
+});
+
+describe("the way to statistics on the group's page", () => {
+  const WAYS = /^(group-month-see-everyone|group-statistics-open)$/;
+  const waysFor = (shares: Partial<Group>) => {
+    render(section({...buildBigGroup(), ...shares}));
+    return screen.queryAllByTestId(WAYS).map(line => String(line.props.testID));
+  };
+
+  it('is not there with the flag off, whatever is shared', () => {
+    expect(waysFor({shares_statistics: 'amounts'})).toEqual([
+      'group-month-see-everyone',
+    ]);
+  });
+
+  describe('with it on', () => {
+    beforeEach(() => {
+      mockIsStatisticsEnabled = true;
+    });
+
+    it.each(['amounts', 'days'] as const)(
+      'takes the place of "See everyone" for %s',
+      async level => {
+        expect(waysFor({shares_statistics: level})).toEqual([
+          'group-statistics-open',
+        ]);
+        expect(rowIDs()).toEqual([ME, EVA, KUBA, TERKA]);
+        await press('group-statistics-open');
+        expect(mockedNavigate).toHaveBeenCalledWith(
+          ROUTES.GROUP_STATISTICS.getRoute(GROUP_ID),
+        );
+      },
+    );
+
+    it('comes next to "See everyone" for the month alone', () => {
+      expect(waysFor({})).toEqual([
+        'group-month-see-everyone',
+        'group-statistics-open',
+      ]);
+    });
+
+    it('is the offer of statistics for somebody who shares nothing', async () => {
+      hold(null, {isSharing: false});
+      openSection();
+      expect(screen.queryByTestId(WAYS)).toBeNull();
+      expect(screen.queryByTestId('group-month-offer')).toBeNull();
+      expect(screen.getByTestId('group-statistics-offer')).toBeTruthy();
+      await press('group-statistics-accept');
+      expect(mockedCompare).toHaveBeenCalledWith(GROUP_ID, 'amounts');
+    });
+
+    it('is one line once that was put away, for this visit only', async () => {
+      mockFolded = {[GROUP_ID]: true};
+      hold(null, {isSharing: false});
+      openSection();
+      const folded = screen.getByTestId('group-month-offer-folded');
+      expect(folded).toHaveTextContent('Compare statistics with friends');
+      await press('group-month-offer-folded');
+      expect(screen.getByTestId('group-statistics-offer')).toBeTruthy();
+      await press('group-statistics-not-now');
+      expect(mockedFold).toHaveBeenCalledWith(GROUP_ID);
+      expect(screen.getByTestId('group-month-offer-folded')).toBeTruthy();
+    });
+
+    it("is that offer on the month's own screen too", async () => {
+      hold(null, {isSharing: false});
+      openScreen();
+      expect(screen.queryByTestId('group-month-offer')).toBeNull();
+      await press('group-statistics-not-now');
+      expect(mockedGoBack).toHaveBeenCalledWith(
+        ROUTES.GROUP.getRoute(GROUP_ID),
+      );
+    });
   });
 });
 

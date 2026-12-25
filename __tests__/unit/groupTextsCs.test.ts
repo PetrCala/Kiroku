@@ -33,6 +33,29 @@ describe('what the group drinks', () => {
   });
 });
 
+describe('so many of so many days', () => {
+  it.each([
+    [2, '1 ze 2'],
+    [7, '1 ze 7'],
+    [8, '1 z 8'],
+    [24, '1 z 24'],
+    [28, '1 z 28'],
+    [31, '1 ze 31'],
+    [44, '1 ze 44'],
+    [50, '1 z 50'],
+    [66, '1 ze 66'],
+    [75, '1 ze 75'],
+    [88, '1 z 88'],
+    [92, '1 z 92'],
+    [100, '1 ze 100'],
+    [120, '1 ze 120'],
+    [182, '1 ze 182'],
+    [365, '1 ze 365'],
+  ])('has the right preposition for %i', (total, text) => {
+    expect(groups.statistics.outOf({text: '1', total})).toBe(text);
+  });
+});
+
 describe('friends in a group to join', () => {
   it.each([
     [['Kuba Dvořák'], 0, 'Z vašich přátel je tu Kuba Dvořák.'],
