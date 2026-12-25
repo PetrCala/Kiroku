@@ -37,6 +37,12 @@ jest.mock('@libs/Navigation/Navigation', () => ({
   },
 }));
 
+const mockNetwork = {isOffline: false};
+jest.mock('@hooks/useNetwork', () => ({
+  __esModule: true,
+  default: () => mockNetwork,
+}));
+
 const mockAnyStyle = () => new Proxy({}, {get: () => () => ({})});
 jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
@@ -116,11 +122,15 @@ async function setLab(lab: PlusLab) {
   });
 }
 
-async function open(lab: PlusLab, preferences: Partial<Preferences> = {}) {
+async function open(
+  lab: PlusLab,
+  preferences: Partial<Preferences> = {},
+  isLoaded = true,
+) {
   await act(async () => {
     await Onyx.multiSet({
       [ONYXKEYS.PLUS_LAB]: lab,
-      [ONYXKEYS.USER_DATA_HYDRATED]: true,
+      [ONYXKEYS.USER_DATA_HYDRATED]: isLoaded,
       [ONYXKEYS.PREFERENCES]: {
         first_day_of_week: 'Monday',
         units_to_colors: {yellow: 5, orange: 10},
@@ -143,6 +153,7 @@ beforeEach(async () => {
   mockUpdate.mockReset();
   mockNavigate.mockReset();
   mockPreview.mockReset();
+  mockNetwork.isOffline = false;
   await act(async () => {
     await Onyx.clear();
     FeatureFlags.setAccountID('account-a');
@@ -246,6 +257,33 @@ describe('with Plus', () => {
 
   it('opens the editor', async () => {
     await open({plan: 'on', identity: 'plus'});
+    fireEvent.press(screen.getByTestId('plus-palette-mix'));
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ROUTES.SETTINGS_COLOR_PALETTE_CUSTOM,
+    );
+  });
+});
+
+describe('without a connection', () => {
+  beforeEach(() => {
+    mockNetwork.isOffline = true;
+  });
+
+  it('opens the plan instead of an editor that would wait for ever', async () => {
+    await open({plan: 'on'}, {}, false);
+    fireEvent.press(screen.getByTestId('plus-palette-mix'));
+    expect(mockNavigate).toHaveBeenCalledWith(
+      ROUTES.SETTINGS_PLUS.getRoute('custom_palette'),
+    );
+  });
+
+  it('opens the editor for whoever is known to have Plus', async () => {
+    await act(async () => {
+      await Onyx.merge(ONYXKEYS.USER_PRIVATE_DATA, {
+        plus: {status: 'active', never_ends: true},
+      });
+    });
+    await open({plan: 'on'}, {}, false);
     fireEvent.press(screen.getByTestId('plus-palette-mix'));
     expect(mockNavigate).toHaveBeenCalledWith(
       ROUTES.SETTINGS_COLOR_PALETTE_CUSTOM,

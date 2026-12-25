@@ -1,10 +1,12 @@
 import {useOnyx} from 'react-native-onyx';
 import {getFeatureAccess} from '@libs/Entitlements';
 import type {FeatureAccess, PremiumFeatureKey} from '@libs/Entitlements';
+import {isSettled} from '@libs/Plus/entitlement';
 import SupporterUtils from '@libs/SupporterUtils';
 import {getCurrentUserSupporterStatus} from '@libs/UserUtils';
 import CONFIG from '@src/CONFIG';
 import ONYXKEYS from '@src/ONYXKEYS';
+import useNetwork from './useNetwork';
 import usePlus from './usePlus';
 
 /**
@@ -22,6 +24,7 @@ import usePlus from './usePlus';
  */
 function useFeatureAccess(feature: PremiumFeatureKey): FeatureAccess {
   const {isPlanOn, canUse, plan, state} = usePlus();
+  const {isOffline} = useNetwork();
   const [privateData, privateDataMetadata] = useOnyx(
     ONYXKEYS.USER_PRIVATE_DATA,
     {canBeMissing: true},
@@ -43,13 +46,14 @@ function useFeatureAccess(feature: PremiumFeatureKey): FeatureAccess {
   if (isPlanOn) {
     const isOpen = canUse('CUSTOM_PALETTE');
     const isFree = plan.features.CUSTOM_PALETTE.treatment === 'free';
+    const isDecided = isSettled(state, isOffline);
     return {
       isAvailable: true,
-      // Nobody is turned away before it's known who they are.
-      isLocked: !isOpen && state.isKnown,
+      // Nobody is turned away while the answer to who they are may still come.
+      isLocked: !isOpen && isDecided,
       requiresPlus: !isFree,
       tier: isFree ? 'free' : 'plus',
-      isResolving: !isOpen && !state.isKnown,
+      isResolving: !isOpen && !isDecided,
     };
   }
 
