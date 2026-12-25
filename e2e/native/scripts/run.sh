@@ -191,7 +191,7 @@ done
 
 echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r') (API $API_LEVEL), $(adb shell wm size | tr -d '\r'), $(adb shell wm density | tr -d '\r')"
 
-# These have to answer quickly. On the oldest emulator one of them can hang for good.
+# An emulator in a bad state can leave a command hanging for good.
 function setup {
     timeout 40 adb "$@" > /dev/null 2>&1 || echo "Didn't work: adb $*"
 }

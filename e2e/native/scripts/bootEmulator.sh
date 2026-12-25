@@ -6,9 +6,7 @@
 #
 # `buttons` switches from the gesture bar to the three navigation buttons, whose bar is twice as high.
 #
-# Not reactivecircus/android-emulator-runner: it presses a key the moment the system says it has
-# booted, and on API 24 that call never came back. Here every wait has an end, and a boot that hangs
-# is tried once more.
+# Every wait has an end, and a boot that hangs is tried once more.
 
 set -euo pipefail
 
@@ -21,6 +19,12 @@ readonly EMULATOR_LOG="${RUNNER_TEMP:-/tmp}/emulator.log"
 readonly BOOT_SECONDS=240
 # The runner image doesn't have adb on its PATH.
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
+# With 4 GB, Android 7 hangs somewhere between the boot and the first commands.
+if [[ "$API_LEVEL" == '24' ]]; then
+    readonly MEMORY=2048M
+else
+    readonly MEMORY=4096M
+fi
 # Said out loud, because the tools don't agree on a default on the runners.
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 
@@ -85,7 +89,7 @@ mkdir -p "$ANDROID_AVD_HOME"
 echo no | "$TOOLS/avdmanager" --silent create avd --force --name test --package "$IMAGE" --device "$PROFILE"
 cat >> "$ANDROID_AVD_HOME/test.avd/config.ini" << CONFIG
 hw.cpu.ncore=4
-hw.ramSize=4096M
+hw.ramSize=$MEMORY
 hw.keyboard=no
 disk.dataPartition.size=6000M
 CONFIG
