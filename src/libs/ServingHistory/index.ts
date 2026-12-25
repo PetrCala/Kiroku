@@ -26,7 +26,7 @@ type LatestServings = Partial<Record<DrinkKey, DrinkServing>>;
  * A legacy drink names nobody: its session had one person in it.
  */
 function isOwnDrink(
-  entry: SessionEntryWithId,
+  entry: Pick<SessionEntryWithId, 'target_uid'>,
   userID: UserID | undefined,
 ): boolean {
   return !entry.target_uid || entry.target_uid === userID;
@@ -148,5 +148,11 @@ function getTypedBefore(
   return [...values];
 }
 
-export {collectOwnDrinks, getLatestServings, getRecentDrinks, getTypedBefore};
+export {
+  collectOwnDrinks,
+  getLatestServings,
+  getRecentDrinks,
+  getTypedBefore,
+  isOwnDrink,
+};
 export type {LatestServings, ServingHistory};
