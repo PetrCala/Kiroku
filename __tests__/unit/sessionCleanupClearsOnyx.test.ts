@@ -172,6 +172,8 @@ describe('KEYS_TO_PRESERVE allowlist', () => {
         ONYXKEYS.IS_BETA,
         ONYXKEYS.TIPS_GIVEN,
         ONYXKEYS.TIP_JAR_PROMPT,
+        ONYXKEYS.PLUS_NUDGES,
+        ONYXKEYS.PLUS_LAB,
         ONYXKEYS.IS_SERVING_DETAILS_EXPANDED,
       ]),
     );
@@ -183,6 +185,7 @@ describe('KEYS_TO_PRESERVE allowlist', () => {
     // surface) and the bootstrap flag that must reset between accounts.
     const mustBeCleared = [
       ONYXKEYS.USER_PRIVATE_DATA,
+      ONYXKEYS.PLUS_STORE_STATE,
       ONYXKEYS.DATA_VISIBILITY,
       ONYXKEYS.PREFERENCES,
       ONYXKEYS.USER_DATA_LIST,

@@ -1,0 +1,61 @@
+import {useCallback} from 'react';
+import {useOnyx} from 'react-native-onyx';
+import type {OnyxEntry} from 'react-native-onyx';
+import getFeedIntroState from '@components/FeedIntro/getFeedIntroState';
+import {useFirebase} from '@context/global/FirebaseContext';
+import {getPendingSessionInvites} from '@libs/SessionInviteUtils';
+import ONYXKEYS from '@src/ONYXKEYS';
+import type {Modal, Preferences, UserDataList} from '@src/types/onyx';
+import useFeatureFlag from './useFeatureFlag';
+import useSharedSessionsEnabled from './useSharedSessionsEnabled';
+
+// The update notice and every menu are modals, and so is an open screen on the
+// right.
+const isModalOpenSelector = (modal: OnyxEntry<Modal>) =>
+  !!modal?.isVisible || !!modal?.willAlertModalBecomeVisible;
+
+const isFeedIntroDueSelector = (preferences: OnyxEntry<Preferences>) =>
+  getFeedIntroState(true, preferences).isFeedIntroDue;
+
+type NudgeCover = {
+  /** Something is open over Home: a notice, a menu, a sheet */
+  isModalOpen: boolean;
+
+  /** Home itself waits for an answer: the feed's one-time screen, an invite */
+  isHomeAsking: boolean;
+};
+
+/** What an ad on Home would come on top of (docs/premium.md, 4.2). */
+function useNudgeCover(): NudgeCover {
+  const {auth} = useFirebase();
+  const uid = auth?.currentUser?.uid;
+  const isFeedEnabled = useFeatureFlag('SESSION_FEED');
+  const areSharedSessionsOn = useSharedSessionsEnabled();
+  const hasInviteSelector = useCallback(
+    (users: OnyxEntry<UserDataList>) =>
+      !!uid &&
+      getPendingSessionInvites(users?.[uid]?.session_invites).length > 0,
+    [uid],
+  );
+  const [isModalOpen = false] = useOnyx(ONYXKEYS.MODAL, {
+    selector: isModalOpenSelector,
+    canBeMissing: true,
+  });
+  const [isFeedIntroDue = false] = useOnyx(ONYXKEYS.PREFERENCES, {
+    selector: isFeedIntroDueSelector,
+    canBeMissing: true,
+  });
+  const [hasInvite = false] = useOnyx(
+    ONYXKEYS.USER_DATA_LIST,
+    {selector: hasInviteSelector, canBeMissing: true},
+    [uid],
+  );
+  return {
+    isModalOpen,
+    isHomeAsking:
+      (isFeedEnabled && isFeedIntroDue) || (areSharedSessionsOn && hasInvite),
+  };
+}
+
+export default useNudgeCover;
+export type {NudgeCover};

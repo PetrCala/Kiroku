@@ -24,11 +24,15 @@ const EMPTY_SESSIONS: DrinkingSessionList = {};
  * never run to seed it). That distinction needs the network state and so is made
  * by the consumer (see `HomeScreen`'s `getHomeContentState`), not here — the hook
  * reports only the raw cache truth.
+ *
+ * @param isNeeded - see `useCachedDrinkingSessions`. `undefined` while it's off
  */
-function useCurrentUserDrinkingSessions(): DrinkingSessionList | undefined {
+function useCurrentUserDrinkingSessions(
+  isNeeded = true,
+): DrinkingSessionList | undefined {
   const {auth} = useFirebase();
   const userID = auth?.currentUser?.uid;
-  const [cachedByUser] = useCachedDrinkingSessions();
+  const [cachedByUser] = useCachedDrinkingSessions(isNeeded);
   if (!userID) {
     return undefined;
   }

@@ -6,6 +6,7 @@ import Button from '@components/Button';
 import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
+import useIsPlusPlanOn from '@hooks/useIsPlusPlanOn';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
@@ -30,7 +31,7 @@ import ONYXKEYS from '@src/ONYXKEYS';
  * Renders nothing on web (tips are sold in the mobile app only) and whenever
  * the card is not open.
  */
-function TipJarPromptCard() {
+function TipJarPromptContent() {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const [prompt, promptMetadata] = useOnyx(ONYXKEYS.TIP_JAR_PROMPT, {
@@ -137,6 +138,17 @@ function TipJarPromptCard() {
       </PressableWithFeedback>
     </View>
   );
+}
+
+TipJarPromptContent.displayName = 'TipJarPromptContent';
+
+/**
+ * While Kiroku Plus is on, its own card has this place and nobody is asked for a
+ * tip on Home (docs/premium.md, 2.3). The tip jar itself stays in Settings.
+ */
+function TipJarPromptCard() {
+  const isPlanOn = useIsPlusPlanOn();
+  return isPlanOn ? null : <TipJarPromptContent />;
 }
 
 TipJarPromptCard.displayName = 'TipJarPromptCard';

@@ -39,6 +39,7 @@ import {
   visibilityFromIsPrivate,
 } from '@libs/SessionVisibility';
 import * as DS from '@userActions/DrinkingSession';
+import * as PlusActions from '@userActions/Plus';
 import * as TipJarPromptActions from '@userActions/TipJarPrompt';
 import DateUtils from '@libs/DateUtils';
 import Navigation from '@libs/Navigation/Navigation';
@@ -175,11 +176,18 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
     ? DateUtils.getLocalizedTime(lastDrinkEditTimestamp, session?.timezone)
     : 'Unknown';
 
-  // Closing a summary is the calm moment Home may use for its one tip-jar ask;
-  // whether it actually shows is decided there. Arming on unmount rather than in
-  // the back handler covers every way out of this screen: the Confirm button,
-  // the header arrow, Android back, the iOS swipe and browser back.
-  useEffect(() => () => TipJarPromptActions.armMoment(), []);
+  // Closing a summary is the calm moment Home may use for its one tip-jar ask,
+  // or for the page about Kiroku Plus (`useNudge`); whether either actually
+  // shows is decided there. Arming on unmount rather than in the back handler
+  // covers every way out of this screen: the Confirm button, the header arrow,
+  // Android back, the iOS swipe and browser back.
+  useEffect(
+    () => () => {
+      TipJarPromptActions.armMoment();
+      PlusActions.armMoment();
+    },
+    [],
+  );
 
   const closeModal = () => {
     // The summary is the flow's leaf: every route into it opens the
