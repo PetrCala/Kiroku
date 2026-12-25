@@ -131,11 +131,22 @@ final class SessionViewModel: ObservableObject {
         driveOutbox(outbox.resume())
     }
 
-    /// Follow what doesn't come in through the views.
+    /// Follow what doesn't come in through the views: the account, and the
+    /// moments when the queue is worth another try.
     private func follow(_ connectivity: SessionConnectivity) {
-        // Published on the main queue.
+        // All of these are published on the main queue.
         connectivity.$accountUid.dropFirst().sink { [weak self] uid in
             MainActor.assumeIsolated { self?.accountChanged(to: uid) }
+        }
+        .store(in: &subscriptions)
+        // Only a new one: the watch's own credential is published again after
+        // each refusal it survives, and that has to wait for the retry timer.
+        connectivity.$credential.removeDuplicates().dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.resumeOutbox() }
+        }
+        .store(in: &subscriptions)
+        NotificationCenter.default.publisher(for: WKApplication.didBecomeActiveNotification).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.resumeOutbox() }
         }
         .store(in: &subscriptions)
     }
@@ -287,9 +298,10 @@ final class SessionViewModel: ObservableObject {
         )
     }
 
-    /// Resume delivering queued ops. Called when the watch app becomes active,
-    /// because an op left over from a previous run (or from an offline stretch)
-    /// is a drink the server does not have yet.
+    /// Resume delivering queued ops. Called when the watch app becomes active
+    /// and when a new credential arrives, because an op left over from a
+    /// previous run (or from an offline stretch) is a drink the server does not
+    /// have yet.
     func resumeOutbox() {
         driveOutbox(outbox.resume())
     }
@@ -343,12 +355,12 @@ final class SessionViewModel: ObservableObject {
 
     /// Send one op and report its outcome back to the outbox.
     ///
-    /// A missing or stale credential is treated as TRANSIENT, not as a refusal:
-    /// the drink is real and the phone's next credential push makes the send
-    /// possible, so dropping it would lose a drink over a recoverable problem.
+    /// Without a usable credential the op stays queued and waits for the next
+    /// one, which ``resumeOutbox()`` hears about: the drink is real, and trying
+    /// again before then can't work.
     private func sendOp(_ op: SessionOp) {
         guard let writer = currentWriter() else {
-            driveOutbox(outbox.sendCompleted(.transient))
+            outbox.sendPostponed()
             return
         }
         let epoch = accountEpoch
