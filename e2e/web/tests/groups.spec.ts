@@ -90,7 +90,12 @@ test.describe('groups', () => {
         groups: {[GROUP_ID]: buildGroup()},
         invites: invite(),
       }),
+      '/',
     );
+    // The stored sign-in can still have the flag on, from the server it was made
+    // on. Until this one's flags came the app may have asked for the groups.
+    const earlyCalls = api.groupCalls().length;
+    await page.goto('/social');
 
     // The list is on screen, so what's missing from it is really missing.
     await expect(new FriendsPage(page).friendList()).toBeVisible();
@@ -101,7 +106,7 @@ test.describe('groups', () => {
 
     await page.goto(`/g/${CODE}`);
     await expect(groups.id('group-join-unavailable')).toBeVisible();
-    expect(api.groupCalls()).toEqual([]);
+    expect(api.groupCalls().slice(earlyCalls)).toEqual([]);
   });
 
   test('can be made, then invited to', async ({authedPage: page}) => {
