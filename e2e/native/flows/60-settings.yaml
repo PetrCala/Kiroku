@@ -96,8 +96,11 @@ appId: ${MAESTRO_APP_ID}
 - takeScreenshot: 12-report-a-bug
 - back
 - tapOn: 'Help & support'
-- waitForAnimationToEnd:
-    timeout: 5000
+# A web page, and a white one counts as finished. So this always waits the ten seconds.
+- extendedWaitUntil:
+    notVisible: 'Help & support'
+    timeout: 10000
+    optional: true
 - takeScreenshot: 13-help
 - back
 - scrollUntilVisible:

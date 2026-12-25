@@ -27,7 +27,6 @@ appId: ${MAESTRO_APP_ID}
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 04-search-results
-- hideKeyboard
 - back
 - extendedWaitUntil:
     visible:
