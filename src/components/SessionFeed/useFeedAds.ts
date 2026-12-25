@@ -47,7 +47,8 @@ function getLastVisibleRow(list: FlashListRef<FeedRow> | null): number {
  * The rows only ever change below the screen. The one exception is the ad that
  * somebody just closed or opened, which goes at once. Another one they had
  * already scrolled past stays where it is, or the sessions in front of them
- * would jump, until it's below the screen as well.
+ * would jump, until it's below the screen as well. That holds when a new visit
+ * begins too, whether it has ads of its own or none.
  *
  * With Plus, with the plan off and while a session is live they all go, wherever
  * they are.
@@ -80,10 +81,30 @@ function useFeedAds(
       setIsAnswered(false);
     }
   }
-  const canStay = hasNudge || (isAnswered && isPlanOn && !hasPlus && !isLive);
+  const canStay = hasNudge || (isPlanOn && !hasPlus && !isLive);
   if (!canStay && slots.length > 0) {
     setSlots(NO_SLOTS);
   }
+
+  // None are due any more, or not on this visit. What's left goes as soon as
+  // that moves nothing.
+  const isOver = !hasNudge || isAnswered;
+  useEffect(() => {
+    if (!isOver) {
+      return;
+    }
+    const lastVisibleRow = getLastVisibleRow(listRef.current);
+    setSlots(current => getPassedFeedAds(items, current, lastVisibleRow));
+  }, [isOver, items, listRef]);
+
+  // Such an ad can still be closed, and that counts like any other.
+  const lastNudgeRef = useRef(nudge);
+  useEffect(() => {
+    if (!nudge) {
+      return;
+    }
+    lastNudgeRef.current = nudge;
+  }, [nudge]);
 
   const ads = nudge?.ads;
   const offerRef = useRef('');
@@ -119,13 +140,13 @@ function useFeedAds(
     (viewableRows: Array<ViewToken<FeedRow>>) => {
       const row = viewableRows.map(({item}) => item).find(isFeedAd);
       setVisibleAd(row?.adSlot.id);
-      if (!isAnswered) {
+      if (!isOver) {
         return;
       }
       const lastVisibleRow = getLastVisibleRow(listRef.current);
       setSlots(current => getPassedFeedAds(items, current, lastVisibleRow));
     },
-    [isAnswered, items, listRef],
+    [isOver, items, listRef],
   );
 
   const takeAway = (slot: FeedAdSlot) => {
@@ -133,11 +154,11 @@ function useFeedAds(
     setSlots(current => current.filter(({index}) => index !== slot.index));
   };
   const closeAd = (slot: FeedAdSlot) => {
-    nudge?.onDismiss();
+    lastNudgeRef.current?.onDismiss();
     takeAway(slot);
   };
   const openAd = (slot: FeedAdSlot) => {
-    nudge?.onOpen();
+    lastNudgeRef.current?.onOpen();
     takeAway(slot);
     openAdTarget(slot.id, 'feed_card');
   };

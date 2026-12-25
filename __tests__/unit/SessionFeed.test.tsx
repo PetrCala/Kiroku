@@ -637,6 +637,49 @@ describe('our own ads', () => {
     expect(readRows()).toEqual(items.map(({sessionId}) => sessionId));
   });
 
+  // Back from the background, back to Home, offline: the ads are decided anew.
+  describe('when a new visit begins while somebody is past one', () => {
+    const scrollPastFirst = () => {
+      setAds(['ad_free', 'palette']);
+      const view = renderFeed();
+      look(firstPlace + 3);
+      return view;
+    };
+
+    it('stay above the screen with none due, until that moves nothing', () => {
+      const view = scrollPastFirst();
+      const before = readRows().slice(0, firstPlace + 4);
+      setAds(null);
+      view.rerender(feed());
+      expect(readRows().slice(0, firstPlace + 4)).toEqual(before);
+      expect(before).toContain('ad-ad_free');
+      expect(readRows()).not.toContain('ad-palette');
+
+      look(0);
+      expect(readRows()).toEqual(items.map(({sessionId}) => sessionId));
+    });
+
+    it('stay above the screen when others are due now', () => {
+      const view = scrollPastFirst();
+      const before = readRows().slice(0, firstPlace + 4);
+      setAds(null);
+      view.rerender(feed());
+      setAds(['spritz', 'coin']);
+      view.rerender(feed());
+      expect(readRows().slice(0, firstPlace + 4)).toEqual(before);
+      expect(readRows()).toEqual(withAds('ad-ad_free', 'ad-coin'));
+    });
+
+    it('can still be closed, and that counts', () => {
+      const view = scrollPastFirst();
+      setAds(null);
+      view.rerender(feed());
+      fireEvent.press(screen.getByTestId('close-ad-ad_free'));
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+      expect(readRows()).toEqual(items.map(({sessionId}) => sessionId));
+    });
+  });
+
   it('open the plan from their button', () => {
     setAds(['ad_free']);
     renderFeed();
