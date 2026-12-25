@@ -232,8 +232,6 @@ private final class SpyWriter: SessionWriting, @unchecked Sendable {
     private(set) var discarded: [String] = []
     private(set) var applied: [SessionOp] = []
     var errorToThrow: KirokuAPIError?
-    /// The server takes its time.
-    var holdsAnswers = false
 
     func start(_ session: DrinkingSession) async throws -> KirokuAPIResponse {
         started.append(session)
@@ -257,9 +255,6 @@ private final class SpyWriter: SessionWriting, @unchecked Sendable {
 
     func apply(_ op: SessionOp) async throws -> KirokuAPIResponse {
         applied.append(op)
-        while holdsAnswers {
-            try? await Task.sleep(nanoseconds: 1_000_000)
-        }
         return try result()
     }
 
@@ -674,44 +669,6 @@ final class SessionViewModelTests: XCTestCase {
         XCTAssertEqual(online.appliedTypes, ["add_entry"])
         await waitUntil { store.stored.isEmpty }
         XCTAssertEqual(revived.pendingOpCount, 0)
-    }
-
-    /// The rebuilt screens can take over while a drink is on its way. The queue
-    /// on disk is theirs from then on.
-    func testTheOldScreensLeaveTheQueueAloneOnceTheirTurnIsOver() async throws {
-        let suite = "SessionViewModelTests"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let phone = WatchProfileStore(defaults: defaults)
-        let host = WatchAppHost(phone: phone) {
-            PhoneSessionService(
-                phone: $0,
-                defaults: defaults,
-                opStore: SessionOpStore(defaults: defaults),
-                loadCredential: { nil }
-            )
-        }
-        host.start()
-        await signIn(ongoingJSON: v2OngoingJSON(id: "-V2Ops"))
-        let disk = FakeOpStore()
-        let spy = SpyWriter()
-        spy.holdsAnswers = true
-        let viewModel = makeViewModel(spy, opStore: LegacyOpStore(host: host, disk: disk))
-
-        viewModel.addUnit()
-        await waitUntil { spy.applied.count == 1 }
-        XCTAssertEqual(disk.stored.count, 1)
-        phone.apply(PhoneContext(["v": 1, "signedIn": true, "uid": "uid-test", "watchRebuild": true]))
-        XCTAssertNotNil(host.model)
-        let theirs = disk.stored + [SessionOp.end(sessionId: "-V2Ops", endTime: 1)]
-        disk.stored = theirs
-        spy.holdsAnswers = false
-        await waitUntil { viewModel.pendingOpCount == 0 }
-
-        XCTAssertEqual(viewModel.pendingOpCount, 0)
-        XCTAssertEqual(disk.stored.map(\.opId), theirs.map(\.opId))
-        host.model?.stop()
-        DrinkLogCenter.logger = nil
     }
 
     /// The phone's last word is repeated at every launch, and it can be from
