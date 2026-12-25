@@ -1,5 +1,0 @@
-appId: ${MAESTRO_APP_ID}
----
-- tapOn: 'Live'
-- extendedWaitUntil: {visible: {id: 'Live Session Screen'}, timeout: 30000}
-- waitForAnimationToEnd

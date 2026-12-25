@@ -1,6 +1,0 @@
-appId: ${MAESTRO_APP_ID}
----
-- tapOn: {id: 'session-add-drink'}
-- tapOn: {id: 'session-add-drink'}
-- tapOn: {id: 'serving-details-bar'}
-- waitForAnimationToEnd

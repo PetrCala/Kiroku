@@ -1,5 +1,0 @@
-appId: ${MAESTRO_APP_ID}
----
-- tapOn: {text: 'End session', index: 1}
-- extendedWaitUntil: {visible: {id: 'Session Summary Screen'}, timeout: 30000}
-- waitForAnimationToEnd
