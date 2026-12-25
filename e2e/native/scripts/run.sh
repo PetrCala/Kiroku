@@ -169,6 +169,17 @@ function follow_log {
     done
 }
 
+# Closes the app and waits until it is off the screen. The screen a private flow ended on would open
+# the next flow's video otherwise: Android 16 takes about a second to fade out an app that was closed.
+function close_app {
+    adb shell am force-stop "$MAESTRO_APP_ID"
+    for _ in {1..10}; do
+        adb shell dumpsys window windows | grep -q "$MAESTRO_APP_ID" || break
+        sleep 0.5
+    done
+    sleep 3
+}
+
 function run_flow {
     local name="$1" from started status='passed' crash='no' seconds
     from="$(($(wc -l < "$LOGCAT") + 1))"
@@ -176,8 +187,7 @@ function run_flow {
     echo "::group::$name"
 
     reset_device
-    # Close the app first. The screen a private flow ended on would open the next flow's video.
-    adb shell am force-stop "$MAESTRO_APP_ID"
+    close_app
     if ! is_private "$name"; then
         start_recording "$name"
     fi
