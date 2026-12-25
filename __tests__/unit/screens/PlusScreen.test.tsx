@@ -15,6 +15,7 @@ import * as FeatureFlags from '@libs/FeatureFlags';
 import getPlatform from '@libs/getPlatform';
 import type {PlusOffering} from '@libs/Plus/store';
 import PlusScreen from '@screens/Settings/Plus/PlusScreen';
+import {defaultStyles} from '@styles/index';
 import CONST from '@src/CONST';
 import en from '@src/languages/en';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -715,6 +716,8 @@ describe('with the plan off', () => {
     expect(screen.queryByText(page.title)).toBeNull();
     // And can be left meanwhile.
     expect(screen.getByTestId('spinner')).toBeTruthy();
+    const {plusCorner, fullScreenLoading} = defaultStyles;
+    expect(plusCorner.zIndex).toBeGreaterThan(fullScreenLoading.zIndex);
     fireEvent.press(screen.getByLabelText('Close'));
     expect(mockGoBack).toHaveBeenCalledWith(ROUTES.SETTINGS);
   });

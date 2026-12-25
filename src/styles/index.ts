@@ -3686,6 +3686,8 @@ const staticStyles = (theme: ThemeColors) =>
 
     plusCorner: {
       position: 'absolute',
+      // Over the spinner of a page that's loading, which lies on 10.
+      zIndex: 11,
     },
 
     plusCornerRight: {
