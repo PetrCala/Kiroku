@@ -140,14 +140,14 @@ The ones marked "built" are in this change. The rest have a row in the table wit
 
 ### 4.1 Surfaces
 
-| Surface       | What it is                                                                                  | When                                                                                                      | Standard pace                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `HOME_CARD`   | A card on Home, between the session banner and the month. The tip jar's old place.          | Home comes to the front                                                                                   | 4 quiet days after it's closed, half as long again each time, 14 at most. 6 in 30 days |
-| `FEED_CARD`   | A card between friends' sessions, with the coin for a face and "Our own ad" under the name. | After the 4th session in the feed, then every 12                                                          | 2 in the feed at a time. Closing it gives 3 quiet days                                 |
-| `FULL_SCREEN` | A yellow page over Home. The close button is there from the first moment.                   | Back on Home after a finished session's summary was closed. Because of §4.2 it's in practice the next day | 10 days apart, 2 in 30 days                                                            |
-| `LIMIT_SHEET` | A sheet that says which limit was reached and what Plus does about it.                      | Only as the answer to a tap on something that's Plus                                                      | No cap: it answers a tap                                                               |
-| `SETTINGS`    | A banner at the top of Settings.                                                            | Always                                                                                                    | No cap: it's a door, not an interruption                                               |
-| `COIN`        | The coin on a friend's profile opens the plan.                                              | On a tap                                                                                                  | No cap                                                                                 |
+| Surface       | What it is                                                                                  | When                                                                                                                                                                                                                      | Standard pace                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `HOME_CARD`   | A card on Home, between the session banner and the month. The tip jar's old place.          | Home comes to the front                                                                                                                                                                                                   | 4 quiet days after it's closed, half as long again each time, 14 at most. 6 in 30 days |
+| `FEED_CARD`   | A card between friends' sessions, with the coin for a face and "Our own ad" under the name. | After the 4th session in the feed, then every 12                                                                                                                                                                          | 2 in the feed at a time. Closing it gives 3 quiet days                                 |
+| `FULL_SCREEN` | A yellow page over Home. The close button is there from the first moment.                   | The day after: a finished session waits for its quiet hours to pass, and the next time somebody comes back to Home from another screen, the page is there. Never as the app opens, and not once the session is 3 days old | 10 days apart, 2 in 30 days                                                            |
+| `LIMIT_SHEET` | A sheet that says which limit was reached and what Plus does about it.                      | Only as the answer to a tap on something that's Plus                                                                                                                                                                      | No cap: it answers a tap                                                               |
+| `SETTINGS`    | A banner at the top of Settings.                                                            | Always                                                                                                                                                                                                                    | No cap: it's a door, not an interruption                                               |
+| `COIN`        | The coin on a friend's profile opens the plan.                                              | On a tap                                                                                                                                                                                                                  | No cap                                                                                 |
 
 The first three come by themselves; everything in §4.2 is about them. The sheet can come up during a session, when somebody adds a photo past the limit. It never comes up for a drink.
 
@@ -157,7 +157,7 @@ None of the three shows:
 
 1. to anybody with Plus, or before the app knows whether they have it,
 2. while a session is live, and for 8 hours after the last drink or the end of one,
-3. in the first 7 days on a phone or before the third finished session,
+3. in the first 7 days of an account or before the third finished session,
 4. within 20 hours of another one of them, for the two that open (`HOME_CARD` and `FULL_SCREEN`). The feed card is part of the list and doesn't count,
 5. on top of anything: an update notice, the one-time feed screen, an invite to a session, a menu,
 6. offline.
@@ -233,7 +233,7 @@ A louder setting always sells more in the first weeks. The cost comes later and 
 }
 ```
 
-A value of the wrong kind or out of its range counts as absent, in the app and on the server, so a typo can't lock anybody out. The eight quiet hours after a drink can be changed, but never to fewer than 6. Each feature also lists the treatments it can take: photos can't be locked and logging isn't in the table at all.
+A value of the wrong kind or out of its range counts as absent, in the app and on the server, so a typo can't lock anybody out. The eight quiet hours after a drink can be changed, but never to fewer than 6. Each feature also lists the treatments it can take and how far its numbers go: photos can't be locked or go under the 20 everybody had before, and logging isn't in the table at all.
 
 An admin sets it through kiroku-api, which checks it and sends it to every running app:
 
