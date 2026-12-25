@@ -14,7 +14,7 @@ import {TimezonePage} from '../pages/TimezonePage';
  * session can be moved to another one, and an automatic timezone follows the
  * browser.
  *
- * It changes the account's timezone, so it ends by putting the automatic one
+ * It changes the account's timezone, so it ends by putting the one it found
  * back through the API, and deletes its session with `fixtures/sessionCleanup`.
  */
 
@@ -90,21 +90,33 @@ function isTimezoneWrite(
   );
 }
 
+type AccountTimezone = {selected: string; automatic: boolean};
+
 type TimezoneRestore = {
-  /** Put the account back on automatic, in `zone`, once the test is over. */
-  to: (zone: string) => void;
+  /** Remember the account's timezone, to put it back once the test is over. */
+  remember: () => Promise<void>;
 };
 
 const test = sessionTest.extend<{timezoneRestore: TimezoneRestore}>({
   timezoneRestore: async ({authedPage: page}, use) => {
     const apiAccess = trackApiAccess(page);
-    let zone: string | undefined;
+    let before: AccountTimezone | undefined;
     await use({
-      to: value => {
-        zone = value;
-      },
+      remember: () =>
+        expect
+          .poll(
+            async () => {
+              const users = await readOnyx<
+                Record<string, {timezone?: AccountTimezone}>
+              >(page, 'userDataList');
+              before = users?.[apiAccess()?.uid ?? '']?.timezone;
+              return before?.selected;
+            },
+            {message: "the account's timezone"},
+          )
+          .toBeTruthy(),
     });
-    if (!zone) {
+    if (!before) {
       return;
     }
     // Stop the app first, so a queued write can't undo the restore.
@@ -114,14 +126,14 @@ const test = sessionTest.extend<{timezoneRestore: TimezoneRestore}>({
       ? await page.request
           .post(`${api.root}/v1/preferences`, {
             headers: {authorization: api.authorization},
-            data: {timezone: {automatic: true, selected: zone}},
+            data: {timezone: before},
           })
           // The original error would quote the token into the log.
           .catch(() => undefined)
       : undefined;
     if (!response?.ok()) {
       throw new Error(
-        'Could not put the test account back on an automatic timezone. Turn it on in Settings, Profile, Timezone.',
+        `Could not put the test account's timezone back: ${before.selected}, ${before.automatic ? 'automatic' : 'set by hand'}. Do it in Settings, Profile, Timezone.`,
       );
     }
   },
@@ -159,7 +171,7 @@ test.describe('timezones', () => {
     await timezones.open();
     const homeZone = await deviceZone(page);
     expect(homeZone).not.toBe(MANUAL_ZONE);
-    timezoneRestore.to(homeZone);
+    await timezoneRestore.remember();
 
     const automatic = timezones.automaticSwitch();
     if ((await automatic.getAttribute('aria-checked')) === 'true') {
