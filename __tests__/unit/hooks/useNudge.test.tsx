@@ -298,6 +298,22 @@ describe('while there is nothing to decide', () => {
   });
 });
 
+it('starts nothing when the app comes back with the plan off', async () => {
+  await setFlags({});
+  const renders = jest.fn();
+  renderHook(() => {
+    renders();
+    return useNudge('HOME_CARD');
+  });
+  await pass(0);
+  renders.mockClear();
+  await leaveAppFor(61 * MINUTE);
+  await pass(5000);
+  act(() => PlusActions.touchHome());
+  // Once, for the hour that `usePlus` goes by.
+  expect(renders).toHaveBeenCalledTimes(1);
+});
+
 describe('on the web, where nothing is sold', () => {
   beforeEach(() => {
     jest.mocked(getPlatform).mockReturnValue(CONST.PLATFORM.WEB);

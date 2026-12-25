@@ -275,7 +275,11 @@ function getPlusState({
   const hasStorePlus = !!store && isRunning(store, now);
   // Also under a gift, which is what the page then shows.
   const paid = [record, hasStorePlus ? store : undefined].find(
-    one => one && one.status !== 'expired' && !isGift(one),
+    one =>
+      one &&
+      !isGift(one) &&
+      one.status !== 'expired' &&
+      (one.status !== 'cancelled' || isRunning(one, now)),
   );
   const known = {
     // A yes needs no waiting for.

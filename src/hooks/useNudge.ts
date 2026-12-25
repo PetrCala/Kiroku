@@ -122,7 +122,9 @@ function getNextVisit(current: Visit | null, now: Timestamp): Visit {
 
 /** No ad has come up, so none does on this visit. */
 function closeIfMissing(current: Visit | null): Visit | null {
-  return current && !current.isUp ? {...current, isClosed: true} : current;
+  return current && !current.isUp && !current.isClosed
+    ? {...current, isClosed: true}
+    : current;
 }
 
 /**
@@ -265,7 +267,7 @@ function useNudge(surface: PlusSurface): Nudge | null {
 
   // The app comes back with Home on screen already.
   useEffect(() => {
-    if (surface !== 'HOME_CARD' || !isFocused) {
+    if (surface !== 'HOME_CARD' || !isPlanOn || !isFocused) {
       return;
     }
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -296,7 +298,7 @@ function useNudge(surface: PlusSurface): Nudge | null {
       stopWatching();
       giveUp();
     };
-  }, [surface, isFocused, dayOffset]);
+  }, [surface, isPlanOn, isFocused, dayOffset]);
 
   // A menu can open without a touch: from the keyboard, or by a screen reader.
   useEffect(() => {

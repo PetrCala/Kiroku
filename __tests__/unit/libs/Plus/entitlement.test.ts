@@ -280,6 +280,9 @@ describe('the store that may still charge', () => {
     expect(paidIn({...over, status: 'active'})).toBe('APP_STORE');
     expect(paidIn({...over, status: 'grace_period'})).toBe('APP_STORE');
     expect(paidIn({...over, status: 'expired'})).toBeUndefined();
+    // Nobody charges again for one that was cancelled.
+    expect(paidIn({status: 'cancelled'})).toBe('APP_STORE');
+    expect(paidIn({...over, status: 'cancelled'})).toBeUndefined();
     expect(paidIn({store: undefined})).toBe('UNKNOWN_STORE');
   });
 
