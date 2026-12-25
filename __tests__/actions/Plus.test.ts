@@ -8,7 +8,7 @@ import resolvePlan from '@libs/Plus/resolvePlan';
 import * as Plus from '@userActions/Plus';
 import CONFIG from '@src/CONFIG';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {PlusLab} from '@src/types/onyx';
+import type {PlusLab, PlusNudges} from '@src/types/onyx';
 
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
@@ -30,12 +30,18 @@ jest.mock('@src/CONFIG', () => ({
 const config = CONFIG as {IS_IN_PRODUCTION: boolean};
 
 // Taken here, before `beforeEach` forgets the calls made on import.
-const lab = jest
+const connections = jest
   .mocked(Onyx.connectWithoutView)
-  .mock.calls.map(([connection]) => connection)
-  .find(({key}) => key === ONYXKEYS.PLUS_LAB);
+  .mock.calls.map(([connection]) => connection);
+/** Hands the actions a stored value, the way Onyx does. */
+const deliver = (key: string, value: unknown) =>
+  connections
+    .filter(connection => connection.key === key)
+    .forEach(({callback}) => (callback as (stored: unknown) => void)(value));
 const setLab = (value: PlusLab | undefined) =>
-  (lab?.callback as (value: PlusLab | undefined) => void)(value);
+  deliver(ONYXKEYS.PLUS_LAB, value);
+const setNudges = (value: PlusNudges | undefined) =>
+  deliver(ONYXKEYS.PLUS_NUDGES, value);
 
 const NOW = new Date(2026, 5, 15, 12).getTime();
 const plan = resolvePlan(undefined, false);
@@ -48,12 +54,17 @@ beforeEach(() => {
 
 afterEach(() => {
   setLab(undefined);
+  setNudges(undefined);
   jest.restoreAllMocks();
 });
 
 describe('the moment after a finished session', () => {
+  const HOUR = 60 * 60 * 1000;
+  const DAY = 24 * HOUR;
+
   it('is written down with its time, in place of the last one', () => {
-    Plus.armMoment();
+    setNudges({momentAt: NOW - DAY});
+    Plus.armMoment(NOW - HOUR);
     expect(Onyx.merge).toHaveBeenLastCalledWith(ONYXKEYS.PLUS_NUDGES, {
       momentAt: NOW,
     });
@@ -65,10 +76,17 @@ describe('the moment after a finished session', () => {
 
   it('has the date a tester pretends it is', () => {
     setLab({dayOffset: 10});
-    Plus.armMoment();
+    Plus.armMoment(NOW - HOUR);
     expect(Onyx.merge).toHaveBeenLastCalledWith(ONYXKEYS.PLUS_NUDGES, {
-      momentAt: NOW + 10 * 24 * 60 * 60 * 1000,
+      momentAt: NOW + 10 * DAY,
     });
+  });
+
+  it("isn't one for an old session, or for one they look at again", () => {
+    Plus.armMoment(NOW - DAY);
+    setNudges({momentAt: NOW - HOUR});
+    Plus.armMoment(NOW - 2 * HOUR);
+    expect(Onyx.merge).not.toHaveBeenCalled();
   });
 });
 
@@ -95,6 +113,27 @@ describe('coming back to Home', () => {
     at(10_000);
     Plus.enterHome();
     expect(Plus.isBackOnHome(1000)).toBe(false);
+  });
+
+  it('is over once they touch anything, until the next time', () => {
+    const listener = jest.fn();
+    const stop = Plus.subscribeToHomeTouch(listener);
+    Plus.leaveHome();
+    // On another screen, so none of Home's business.
+    Plus.touchHome();
+    Plus.enterHome();
+    expect(Plus.isBackOnHome(1000)).toBe(true);
+    Plus.touchHome();
+    Plus.touchHome();
+    expect(Plus.isBackOnHome(1000)).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    stop();
+    Plus.leaveHome();
+    Plus.enterHome();
+    expect(Plus.isBackOnHome(1000)).toBe(true);
+    Plus.touchHome();
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });
 

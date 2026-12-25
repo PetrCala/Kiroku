@@ -8,6 +8,7 @@ import {
   feedAdPositions,
   getAds,
   getDismissedUpdate,
+  getMomentUpdate,
   getOpenedUpdate,
   getShownUpdate,
   isMomentOver,
@@ -309,6 +310,32 @@ describe('the moment the page waits for', () => {
 
   it("isn't kept for years by a clock that was wrong", () => {
     expect(isMomentWaiting({momentAt: NOW + 900 * DAY}, NOW)).toBe(false);
+  });
+
+  it('comes only from a session that ended in the last 24 hours', () => {
+    const after = (ago: number) => getMomentUpdate(undefined, NOW - ago, NOW);
+    expect(after(0)).toEqual({momentAt: NOW});
+    expect(after(DAY - 1)).toEqual({momentAt: NOW});
+    expect(after(DAY)).toBeUndefined();
+    expect(after(30 * DAY)).toBeUndefined();
+  });
+
+  it("doesn't start over when the same session is looked at again", () => {
+    const ended = NOW - 10 * HOUR;
+    const again = (momentAt: number) => getMomentUpdate({momentAt}, ended, NOW);
+    expect(again(ended + HOUR)).toBeUndefined();
+    expect(again(ended)).toBeUndefined();
+    // That one was for the session before.
+    expect(again(ended - 1)).toEqual({momentAt: NOW});
+  });
+
+  it('keeps the page away for the quiet hours as well, and only the page', () => {
+    const at = (surface: PlusSurface, ago: number) =>
+      getReason(surface, {history: {momentAt: NOW - ago}});
+    expect(at('FULL_SCREEN', 0)).toBe('after_drink');
+    expect(at('FULL_SCREEN', 8 * HOUR - 1)).toBe('after_drink');
+    expect(at('FULL_SCREEN', 8 * HOUR)).toBe('ok');
+    expect(at('FEED_CARD', 0)).toBe('ok');
   });
 
   it.each([

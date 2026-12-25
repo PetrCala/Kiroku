@@ -334,7 +334,8 @@ describe('closing the own page', () => {
     expect(plusMoment).not.toHaveBeenCalled();
     screen.unmount();
     expect(tipJarMoment).toHaveBeenCalledTimes(1);
-    expect(plusMoment).toHaveBeenCalledTimes(1);
+    // With the end of the session, which says whether it's too long ago.
+    expect(plusMoment.mock.calls).toEqual([[SOLO_SESSION.end_time]]);
   });
 
   it('is nothing to Kiroku Plus while the plan is off', () => {

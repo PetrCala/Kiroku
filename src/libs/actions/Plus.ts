@@ -1,7 +1,9 @@
 import Onyx from 'react-native-onyx';
+import type {OnyxEntry} from 'react-native-onyx';
 import {getActiveLab, isLabAvailable} from '@libs/Plus/lab';
 import {
   getDismissedUpdate,
+  getMomentUpdate,
   getOpenedUpdate,
   getShownUpdate,
 } from '@libs/Plus/nudges';
@@ -35,13 +37,31 @@ Onyx.connectWithoutView({
   },
 });
 
+/** For the moment as well: whether this session had one already. */
+let nudges: OnyxEntry<PlusNudges>;
+Onyx.connectWithoutView({
+  key: ONYXKEYS.PLUS_NUDGES,
+  callback: value => {
+    nudges = value;
+  },
+});
+
 /**
  * A finished session's summary closed: the page over Home may come up for it,
  * on some later return (`useNudge`). Written down, because the quiet hours after
  * a drink outlast most runs of the app. A new one takes the last one's place.
+ * Nothing is written for an old session, nor for one looked at again.
  */
-function armMoment(): void {
-  Onyx.merge(ONYXKEYS.PLUS_NUDGES, {momentAt: getPlusNow(labDayOffset)});
+function armMoment(endedAt: Timestamp): void {
+  const update = getMomentUpdate(
+    nudges,
+    // On a day a tester pretends it is, the session is as old as it really is.
+    getPlusNow(labDayOffset, endedAt),
+    getPlusNow(labDayOffset),
+  );
+  if (update) {
+    Onyx.merge(ONYXKEYS.PLUS_NUDGES, update);
+  }
 }
 
 /** The moment was used, or it's too late for it, or they signed out. */
@@ -58,12 +78,17 @@ let isHomeInFront = false;
 let homeVisits = 0;
 let homeEnteredAt = 0;
 
+/** Whether they've touched anything on Home since. Then no page opens over it. */
+let isHomeTouched = false;
+const homeTouchListeners = new Set<() => void>();
+
 /** Home is in front. Saying it again changes nothing. */
 function enterHome(): void {
   if (isHomeInFront) {
     return;
   }
   isHomeInFront = true;
+  isHomeTouched = false;
   homeVisits += 1;
   homeEnteredAt = Date.now();
 }
@@ -73,10 +98,33 @@ function leaveHome(): void {
   isHomeInFront = false;
 }
 
-/** Whether they came back to Home from another screen in the last `withinMs`. */
+/** A finger went down on Home, wherever on it that was. */
+function touchHome(): void {
+  if (!isHomeInFront || isHomeTouched) {
+    return;
+  }
+  isHomeTouched = true;
+  homeTouchListeners.forEach(listener => listener());
+}
+
+/** Hear of the first touch after each return to Home. */
+function subscribeToHomeTouch(listener: () => void): () => void {
+  homeTouchListeners.add(listener);
+  return () => {
+    homeTouchListeners.delete(listener);
+  };
+}
+
+/**
+ * Whether they came back to Home from another screen in the last `withinMs`, and
+ * haven't touched anything there yet.
+ */
 function isBackOnHome(withinMs: number): boolean {
   return (
-    isHomeInFront && homeVisits > 1 && Date.now() - homeEnteredAt < withinMs
+    isHomeInFront &&
+    !isHomeTouched &&
+    homeVisits > 1 &&
+    Date.now() - homeEnteredAt < withinMs
   );
 }
 
@@ -242,4 +290,6 @@ export {
   recordShown,
   setFullScreenUp,
   subscribeToFullScreen,
+  subscribeToHomeTouch,
+  touchHome,
 };

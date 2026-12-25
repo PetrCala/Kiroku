@@ -3,9 +3,15 @@ import {useOnyx} from 'react-native-onyx';
 import type {OnyxEntry} from 'react-native-onyx';
 import getFeedIntroState from '@components/FeedIntro/getFeedIntroState';
 import {useFirebase} from '@context/global/FirebaseContext';
+import {getLateDrinkOffer} from '@libs/LateDrinks';
 import {getPendingSessionInvites} from '@libs/SessionInviteUtils';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {Modal, Preferences, UserDataList} from '@src/types/onyx';
+import type {
+  Modal,
+  Preferences,
+  SessionOpRejectionList,
+  UserDataList,
+} from '@src/types/onyx';
 import useFeatureFlag from './useFeatureFlag';
 import useSharedSessionsEnabled from './useSharedSessionsEnabled';
 
@@ -14,14 +20,28 @@ import useSharedSessionsEnabled from './useSharedSessionsEnabled';
 const isModalOpenSelector = (modal: OnyxEntry<Modal>) =>
   !!modal?.isVisible || !!modal?.willAlertModalBecomeVisible;
 
+// Without the screens on the right. One that closes still counts as visible at
+// the moment Home comes to the front.
+const isMenuOpenSelector = (modal: OnyxEntry<Modal>) =>
+  !!modal?.willAlertModalBecomeVisible;
+
+const hasLateDrinksSelector = (rejections: OnyxEntry<SessionOpRejectionList>) =>
+  !!getLateDrinkOffer(rejections);
+
 const isFeedIntroDueSelector = (preferences: OnyxEntry<Preferences>) =>
   getFeedIntroState(true, preferences).isFeedIntroDue;
 
 type NudgeCover = {
-  /** Something is open over Home: a notice, a menu, a sheet */
+  /** Something is open over Home: a notice, a menu, a sheet, another screen */
   isModalOpen: boolean;
 
-  /** Home itself waits for an answer: the feed's one-time screen, an invite */
+  /** The same without the other screens: one may still be sliding away */
+  isMenuOpen: boolean;
+
+  /**
+   * Home itself waits for an answer: the feed's one-time screen, an invite, the
+   * drinks that came too late for a shared session
+   */
   isHomeAsking: boolean;
 };
 
@@ -41,6 +61,14 @@ function useNudgeCover(): NudgeCover {
     selector: isModalOpenSelector,
     canBeMissing: true,
   });
+  const [isMenuOpen = false] = useOnyx(ONYXKEYS.MODAL, {
+    selector: isMenuOpenSelector,
+    canBeMissing: true,
+  });
+  const [hasLateDrinks = false] = useOnyx(ONYXKEYS.SESSION_OP_REJECTIONS, {
+    selector: hasLateDrinksSelector,
+    canBeMissing: true,
+  });
   const [isFeedIntroDue = false] = useOnyx(ONYXKEYS.PREFERENCES, {
     selector: isFeedIntroDueSelector,
     canBeMissing: true,
@@ -52,8 +80,10 @@ function useNudgeCover(): NudgeCover {
   );
   return {
     isModalOpen,
+    isMenuOpen,
     isHomeAsking:
-      (isFeedEnabled && isFeedIntroDue) || (areSharedSessionsOn && hasInvite),
+      (isFeedEnabled && isFeedIntroDue) ||
+      (areSharedSessionsOn && (hasInvite || hasLateDrinks)),
   };
 }
 

@@ -184,14 +184,16 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
   useEffect(() => () => TipJarPromptActions.armMoment(), []);
 
   // The same for the page about Kiroku Plus (`useNudge`), which waits for a
-  // finished session and comes up a day or so later.
+  // finished session and comes up a day or so later. Only for one that has just
+  // ended: an older one is somebody reading, or adding it now.
   const isPlusMoment = useIsPlusPlanOn() && !session.ongoing;
+  const endedAt = session.end_time;
   useEffect(() => {
-    if (!isPlusMoment) {
+    if (!isPlusMoment || !endedAt) {
       return;
     }
-    return () => PlusActions.armMoment();
-  }, [isPlusMoment]);
+    return () => PlusActions.armMoment(endedAt);
+  }, [isPlusMoment, endedAt]);
 
   const closeModal = () => {
     // The summary is the flow's leaf: every route into it opens the

@@ -18,6 +18,7 @@ import * as PlusActions from '@userActions/Plus';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession, PlusNudges} from '@src/types/onyx';
+import type SessionOpRejection from '@src/types/onyx/SessionOpRejection';
 
 const ME = 'account-a';
 const HOUR = 60 * 60 * 1000;
@@ -132,6 +133,23 @@ const finished = (id: string, ago: number): DrinkingSession => ({
 const SESSIONS = Object.fromEntries(
   [3, 9, 15, 22].map(days => [`s${days}`, finished(`s${days}`, days * DAY)]),
 );
+
+/** The friends' session was over when this drink got there. */
+const LATE_DRINK_REFUSAL: SessionOpRejection = {
+  sessionId: 'party',
+  type: CONST.SESSION_OP.TYPE.ADD_ENTRY,
+  status: 422,
+  message: 'outside the window',
+  late_drinks: {
+    entry: {
+      ts: NOW - 3 * DAY,
+      key: CONST.DRINKS.KEYS.BEER,
+      count: 1,
+      source: CONST.SESSION.ENTRY_SOURCE.PHONE,
+    },
+  },
+  at: NOW,
+};
 
 const getConfig = (flags: Record<string, boolean>, plus_plan?: unknown) => ({
   app_settings: {},
@@ -274,9 +292,11 @@ describe('on the web, where nothing is sold', () => {
     async surface => {
       const {result} = await renderNudge(surface);
       expect(result.current).toBeNull();
+      setFocus(false);
       await change(() =>
         Onyx.set(ONYXKEYS.PLUS_LAB, {plan: 'on', store: {isOn: true}}),
       );
+      setFocus(true);
       expect(result.current?.ad.id).toBe('ad_free');
     },
   );
@@ -361,7 +381,13 @@ describe('the card on Home', () => {
   describe.each<[string, () => Promise<void>, () => Promise<void>]>([
     [
       'the update notice',
-      () => change(() => Onyx.set(ONYXKEYS.MODAL, {isVisible: true})),
+      () =>
+        change(() =>
+          Onyx.set(ONYXKEYS.MODAL, {
+            isVisible: true,
+            willAlertModalBecomeVisible: true,
+          }),
+        ),
       () => change(() => Onyx.set(ONYXKEYS.MODAL, {isVisible: false})),
     ],
     [
@@ -403,12 +429,32 @@ describe('the card on Home', () => {
           }),
         ),
     ],
+    [
+      'the question about drinks that came too late',
+      async () => {
+        await setFlags({
+          KIROKU_PLUS: true,
+          SHARED_SESSIONS: true,
+          SESSION_OPS: true,
+          SESSIONS_V2_SCHEMA: true,
+        });
+        await change(() =>
+          Onyx.merge(ONYXKEYS.SESSION_OP_REJECTIONS, {op: LATE_DRINK_REFUSAL}),
+        );
+      },
+      () => change(() => Onyx.set(ONYXKEYS.SESSION_OP_REJECTIONS, null)),
+    ],
   ])('and %s', (_name, cover, uncover) => {
-    it('waits for it, a new card', async () => {
+    // It has the month under it, so it doesn't come in while they look at that.
+    it('waits for the next look after it, a new card', async () => {
       await cover();
       const {result} = await renderNudge('HOME_CARD');
       expect(result.current).toBeNull();
       await uncover();
+      await pass(5000);
+      expect(result.current).toBeNull();
+      setFocus(false);
+      setFocus(true);
       expect(result.current).not.toBeNull();
     });
 
@@ -424,7 +470,58 @@ describe('the card on Home', () => {
       const {result} = await renderNudge('HOME_CARD');
       expect(result.current).toBeNull();
       await uncover();
+      setFocus(false);
+      setFocus(true);
       expect(result.current?.ad.id).toBe('photos');
+    });
+  });
+
+  describe('is there at the first look or not at all', () => {
+    it('and does not mind the screen that is still sliding away', async () => {
+      mockFocus.isFocused = false;
+      const {result} = await renderNudge('HOME_CARD');
+      await change(() => Onyx.set(ONYXKEYS.MODAL, {isVisible: true}));
+      setFocus(true);
+      expect(result.current?.ad.id).toBe('ad_free');
+    });
+
+    it.each<[string, () => unknown, () => Promise<void>]>([
+      [
+        'the plan comes on',
+        () => Onyx.set(ONYXKEYS.CONFIG, getConfig({})),
+        () => setFlags({KIROKU_PLUS: true}),
+      ],
+      [
+        'the sessions arrive',
+        () => Onyx.set(ONYXKEYS.CACHED_DRINKING_SESSIONS, null),
+        () =>
+          change(() =>
+            Onyx.set(ONYXKEYS.CACHED_DRINKING_SESSIONS, {[ME]: SESSIONS}),
+          ),
+      ],
+      [
+        'the phone is online again',
+        () => {
+          mockNetwork.isOffline = true;
+        },
+        () => {
+          mockNetwork.isOffline = false;
+          return change(() => Onyx.merge(ONYXKEYS.PLUS_NUDGES, {adsSeen: {}}));
+        },
+      ],
+    ])('when %s later', async (_name, arrange, arrive) => {
+      await change(arrange);
+      const {result} = await renderNudge('HOME_CARD');
+      expect(result.current).toBeNull();
+      await arrive();
+      await pass(5000);
+      expect(result.current).toBeNull();
+      reopenApp();
+      expect(result.current).toBeNull();
+
+      setFocus(false);
+      setFocus(true);
+      expect(result.current).not.toBeNull();
     });
   });
 
@@ -509,7 +606,7 @@ describe('the page over Home', () => {
     );
     const {result} = await renderNudge('FULL_SCREEN');
     setFocus(false);
-    await change(() => PlusActions.armMoment());
+    await change(() => PlusActions.armMoment(NOW));
     setFocus(true);
     await pass(500);
     expect(result.current).toBeNull();
@@ -520,6 +617,81 @@ describe('the page over Home', () => {
     expect(result.current).toBeNull();
     await pass(HOUR);
     expect(result.current).toBeNull();
+    await comeBack();
+    expect(result.current).not.toBeNull();
+  });
+
+  // Yesterday's session, added just now.
+  it('waits for hours after a session was added, however old it is', async () => {
+    await storeMoment(NOW);
+    const {result} = await renderNudge('FULL_SCREEN');
+    await comeBack();
+    expect(result.current).toBeNull();
+    await pass(7 * HOUR);
+    await comeBack();
+    expect(result.current).toBeNull();
+    await pass(HOUR);
+    await comeBack();
+    expect(result.current).not.toBeNull();
+  });
+
+  it.each([
+    [600, true],
+    [800, false],
+  ])(
+    'waits for what is loading for 700 ms, so with %i ms it is %s',
+    async (ms, isUp) => {
+      await storeMoment(NOW - DAY);
+      await change(() => Onyx.set(ONYXKEYS.MODAL, {isVisible: true}));
+      const {result} = await renderNudge('FULL_SCREEN');
+      setFocus(false);
+      await pass(1000);
+      setFocus(true);
+      await pass(ms);
+      await change(() => Onyx.set(ONYXKEYS.MODAL, {isVisible: false}));
+      await pass(5000);
+      expect(result.current !== null).toBe(isUp);
+    },
+  );
+
+  const openMenu = (willAlertModalBecomeVisible: boolean) =>
+    Onyx.merge(ONYXKEYS.MODAL, {willAlertModalBecomeVisible});
+  it.each<[string, number, () => Promise<void>]>([
+    [
+      'they touch Home before it',
+      100,
+      () => change(() => PlusActions.touchHome()),
+    ],
+    [
+      'they touch Home while it waits',
+      450,
+      () => change(() => PlusActions.touchHome()),
+    ],
+    [
+      'the plus menu was open for a moment',
+      100,
+      async () => {
+        await change(() => openMenu(true));
+        await change(() => openMenu(false));
+      },
+    ],
+  ])('leaves this return alone when %s', async (_name, after, begin) => {
+    await storeMoment(NOW - DAY);
+    const {result} = await renderNudge('FULL_SCREEN');
+    setFocus(false);
+    await pass(1000);
+    await change(() => Onyx.set(ONYXKEYS.MODAL, {isVisible: after > 400}));
+    setFocus(true);
+    await pass(after);
+    await begin();
+    await change(() => Onyx.merge(ONYXKEYS.MODAL, {isVisible: false}));
+    // In two steps, or the page would come and go before it's drawn.
+    await pass(500);
+    expect(result.current).toBeNull();
+    await pass(5000);
+    expect(result.current).toBeNull();
+    expect(history?.momentAt).toBe(NOW - DAY);
+
     await comeBack();
     expect(result.current).not.toBeNull();
   });
@@ -625,7 +797,7 @@ describe('the page over Home', () => {
     setFocus(true);
     await pass(0);
     expect(result.current).toEqual({card: null, page: null});
-    await pass(1000);
+    await pass(500);
     expect(result.current.page).not.toBeNull();
     expect(result.current.card).toBeNull();
 
@@ -634,6 +806,22 @@ describe('the page over Home', () => {
     await pass(1000);
     expect(result.current).toEqual({card: null, page: null});
   });
+});
+
+it('lets the card on Home go first on the third day, and the page waits', async () => {
+  await storeMoment(NOW - 2 * DAY);
+  mockFocus.isFocused = false;
+  const {result} = renderHook(() => ({
+    card: useNudge('HOME_CARD'),
+    page: useNudge('FULL_SCREEN'),
+  }));
+  await pass(0);
+  setFocus(true);
+  expect(result.current.card).not.toBeNull();
+  await change(() => result.current.card?.onShown());
+  await pass(5000);
+  expect(result.current.card).not.toBeNull();
+  expect(result.current.page).toBeNull();
 });
 
 describe('the card in the feed', () => {

@@ -95,12 +95,6 @@ type NudgeInput = {
   history: PlusNudges | undefined;
 
   /**
-   * They've just come back to Home from another screen, which is when the page
-   * may open
-   */
-  isReturn?: boolean;
-
-  /**
    * The ad is on screen already. Then neither its pace matters, nor what has
    * come up over it since, nor a connection that went away under it.
    */
@@ -306,14 +300,12 @@ function isMomentOver(reason: NudgeReason): boolean {
  * Whether the page over Home may still come for a session that finished in the
  * last two days. A new card on Home would keep it away for hours, so it waits.
  * No longer than that: somebody who only ever opens Home never gets the page.
- * On a return it can open in a moment, so then the card waits all three days.
  */
 function isPageExpected(input: NudgeInput): boolean {
   const {now, plan, history} = input;
   if (
     !plan.nudges.surfaces.FULL_SCREEN.is_on ||
-    getElapsed(now, history?.momentAt) >=
-      (input.isReturn ? MOMENT_MS : PAGE_FIRST_MS)
+    getElapsed(now, history?.momentAt) >= PAGE_FIRST_MS
   ) {
     return false;
   }

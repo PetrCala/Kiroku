@@ -3,7 +3,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -71,7 +70,10 @@ type Visit = {
   /** An ad is up. The same one stays for as long as the visit lasts */
   isUp: boolean;
 
-  /** It was closed or opened, so there won't be another */
+  /**
+   * It was closed or opened, or there was none to begin with, so there won't be
+   * another
+   */
   isClosed: boolean;
 
   ads: PlusAd[];
@@ -83,11 +85,23 @@ type Visit = {
  */
 const PAGE_DELAY_MS = 400;
 
-/** After that, how long the page may wait for what's still loading. */
-const PAGE_WAIT_MS = 3000;
+/**
+ * After that, how long the page may wait for what's still loading. Later than
+ * this it would come over somebody who has started to do something.
+ */
+const PAGE_WAIT_MS = 300;
+
+const PAGE_WITHIN_MS = PAGE_DELAY_MS + PAGE_WAIT_MS;
 
 const isLiveSelector = (session: OnyxEntry<DrinkingSession>) =>
   !!session?.ongoing;
+
+/** The visit that starts now. An ad that has just been up goes on with its own. */
+function getNextVisit(current: Visit | null, now: Timestamp): Visit {
+  return current?.isUp && getElapsed(now, current.now) < SAME_VISIT_MS
+    ? current
+    : {now, isUp: false, isClosed: false, ads: []};
+}
 
 /**
  * An ad of our own for a place on Home, or `null` for nothing, which is nearly
@@ -95,8 +109,14 @@ const isLiveSelector = (session: OnyxEntry<DrinkingSession>) =>
  *
  * `FULL_SCREEN` waits for a finished session (`armMoment`), and then for
  * somebody to come back to Home from another screen at a time when every rule
- * allows it. The other two are decided when Home comes to the front, and then
- * stay as they are until it does so again.
+ * allows it. It opens right after that, or not on this return: never later, and
+ * never once they've touched anything on Home.
+ *
+ * `HOME_CARD` is there when Home comes to the front, or comes with the next
+ * time. It has the month below it, which mustn't move while they look at it.
+ *
+ * `FEED_CARD` is decided then as well, and again when the app comes back. Where
+ * it may go without moving anything is up to the feed (`useFeedAds`).
  *
  * Only for Home and what is on it: it goes by that screen's focus. With the
  * plan off, where Plus can't be bought, for somebody with Plus and during a
@@ -110,7 +130,7 @@ function useNudge(surface: PlusSurface): Nudge | null {
   const canBuyHere = isSoldHere(lab);
   const {isOffline} = useNetwork();
   const areGroupsOn = useGroupsEnabled();
-  const {isModalOpen, isHomeAsking} = useNudgeCover();
+  const {isModalOpen, isMenuOpen, isHomeAsking} = useNudgeCover();
   const isFullScreenUp = useSyncExternalStore(
     PlusActions.subscribeToFullScreen,
     PlusActions.getIsFullScreenUp,
@@ -158,12 +178,14 @@ function useNudge(surface: PlusSurface): Nudge | null {
     PlusActions.leaveHome();
   }, [isFocused]);
 
-  // For the focus effect, which mustn't run again when the moment goes.
-  const isMomentStored = history?.momentAt !== undefined;
-  const isMomentStoredRef = useRef(isMomentStored);
-  useEffect(() => {
-    isMomentStoredRef.current = isMomentStored;
-  }, [isMomentStored]);
+  // While rendering, so that the card is there before anything is painted.
+  const [wasFocused, setWasFocused] = useState(false);
+  if (surface === 'HOME_CARD' && isFocused !== wasFocused) {
+    setWasFocused(isFocused);
+    if (isFocused) {
+      setVisit(getNextVisit(visit, getPlusNow(dayOffset)));
+    }
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -171,58 +193,61 @@ function useNudge(surface: PlusSurface): Nudge | null {
       if (!isPossible) {
         return;
       }
-      const timers: Array<ReturnType<typeof setTimeout>> = [];
       const startVisit = () => {
         const now = getPlusNow(dayOffset);
-        setVisit(current =>
-          current?.isUp && getElapsed(now, current.now) < SAME_VISIT_MS
-            ? current
-            : {now, isUp: false, isClosed: false, ads: []},
-        );
+        setVisit(current => getNextVisit(current, now));
       };
-
-      if (surface === 'FULL_SCREEN') {
-        timers.push(
-          setTimeout(() => {
-            if (!PlusActions.isBackOnHome(PAGE_DELAY_MS + PAGE_WAIT_MS)) {
-              return;
-            }
-            startVisit();
-            timers.push(
-              setTimeout(
-                () => setVisit(current => (current?.isUp ? current : null)),
-                PAGE_WAIT_MS,
-              ),
-            );
-          }, PAGE_DELAY_MS),
-        );
-        return () => {
-          timers.forEach(clearTimeout);
-          setVisit(current => (current?.isUp ? current : null));
-        };
-      }
-
-      if (
-        surface === 'HOME_CARD' &&
-        isMomentStoredRef.current &&
-        PlusActions.isBackOnHome(PAGE_WAIT_MS)
-      ) {
-        // The page goes first. With it up, the card on Home waits.
-        timers.push(setTimeout(startVisit, 2 * PAGE_DELAY_MS));
-      } else {
+      if (surface === 'FEED_CARD') {
         startVisit();
+        return Visibility.onVisibilityChange(() => {
+          if (Visibility.isVisible()) {
+            startVisit();
+          }
+        });
       }
-      const stopWatchingApp = Visibility.onVisibilityChange(() => {
-        if (Visibility.isVisible()) {
-          startVisit();
-        }
-      });
-      return () => {
+      if (surface === 'HOME_CARD') {
+        // Home is on screen already when the app comes back. The card that's up
+        // may be an old one by then, but none comes where there wasn't any.
+        return Visibility.onVisibilityChange(() => {
+          if (!Visibility.isVisible()) {
+            return;
+          }
+          const now = getPlusNow(dayOffset);
+          setVisit(current =>
+            current?.isUp ? getNextVisit(current, now) : current,
+          );
+        });
+      }
+
+      const timers: Array<ReturnType<typeof setTimeout>> = [];
+      const giveUp = () => {
         timers.forEach(clearTimeout);
-        stopWatchingApp();
+        setVisit(current => (current?.isUp ? current : null));
+      };
+      timers.push(
+        setTimeout(() => {
+          if (!PlusActions.isBackOnHome(PAGE_WITHIN_MS)) {
+            return;
+          }
+          startVisit();
+          timers.push(setTimeout(giveUp, PAGE_WAIT_MS));
+        }, PAGE_DELAY_MS),
+      );
+      const stopListening = PlusActions.subscribeToHomeTouch(giveUp);
+      return () => {
+        stopListening();
+        giveUp();
       };
     }, [isPossible, dayOffset, surface]),
   );
+
+  // A menu can open without a touch: from the keyboard, or by a screen reader.
+  useEffect(() => {
+    if (!isMenuOpen) {
+      return;
+    }
+    PlusActions.touchHome();
+  }, [isMenuOpen]);
 
   const isPageOverCard = surface === 'HOME_CARD' && isFullScreenUp;
   const last = history?.surfaces?.[surface];
@@ -232,6 +257,12 @@ function useNudge(surface: PlusSurface): Nudge | null {
   if (isPageOverCard && visit?.isUp && !isSameCard) {
     setVisit({...visit, isUp: false, ads: []});
   }
+
+  // The card in the feed lies under whatever is open, not over it. The one on
+  // Home is decided while the screen in front of it still slides away.
+  const isUnderModal =
+    (surface === 'FULL_SCREEN' && isModalOpen) ||
+    (surface === 'HOME_CARD' && isMenuOpen);
 
   const decision =
     visit && !visit.isClosed && facts && isHistoryLoaded
@@ -248,11 +279,7 @@ function useNudge(surface: PlusSurface): Nudge | null {
           firstUsedAt:
             getAccountCreatedAt(auth?.currentUser?.metadata?.creationTime) ??
             history?.firstUsedAt,
-          // The card in the feed lies under whatever is open, not over it.
-          isCovered:
-            isHomeAsking ||
-            (surface !== 'FEED_CARD' && isModalOpen) ||
-            isPageOverCard,
+          isCovered: isHomeAsking || isPageOverCard || isUnderModal,
           history,
           isUp: visit.isUp,
         })
@@ -276,6 +303,24 @@ function useNudge(surface: PlusSurface): Nudge | null {
       ads: lastAd ? [lastAd, ...ads.filter(ad => ad !== lastAd)] : ads,
     });
   }
+
+  // Not there from the start, so not on this visit. What Onyx has in memory gets
+  // here in between, before anything is painted.
+  const isMissing =
+    surface === 'HOME_CARD' && !!visit && !visit.isUp && !visit.isClosed;
+  useEffect(() => {
+    if (!isMissing) {
+      return;
+    }
+    const timer = setTimeout(
+      () =>
+        setVisit(current =>
+          current && !current.isUp ? {...current, isClosed: true} : current,
+        ),
+      0,
+    );
+    return () => clearTimeout(timer);
+  }, [isMissing]);
 
   const forced = lab?.nudge?.surface === surface ? lab.nudge : undefined;
   const isShown = isDue && !!visit?.isUp && visit.ads.length > 0;
@@ -301,7 +346,7 @@ function useNudge(surface: PlusSurface): Nudge | null {
   // next return.
   const isMomentSpent =
     surface === 'FULL_SCREEN' &&
-    isMomentStored &&
+    history?.momentAt !== undefined &&
     !!visit &&
     (isShown || !hasMoment || (!!decision && isMomentOver(decision.reason)));
   useEffect(() => {
