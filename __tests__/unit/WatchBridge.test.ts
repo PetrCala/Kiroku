@@ -8,13 +8,19 @@ import type {DrinkingSession} from '@src/types/onyx';
 
 const mockUpdateCredential = jest.fn();
 const mockClearCredential = jest.fn();
+const mockGetWatchState = jest.fn();
+const mockListenToWatch = jest.fn();
 
 jest.mock('react-native', () => ({
   NativeModules: {
     WatchBridge: {
       updateCredential: mockUpdateCredential,
       clearCredential: mockClearCredential,
+      getWatchState: mockGetWatchState,
     },
+  },
+  NativeEventEmitter: class {
+    addListener = mockListenToWatch;
   },
 }));
 
@@ -39,6 +45,7 @@ jest.mock('@src/CONST', () => ({
     SCHEMA_VERSION: 2,
     ENTRY_SOURCE: {PHONE: 'phone'},
   },
+  JSON_CODE: {NOT_AUTHENTICATED: 407},
 }));
 
 jest.mock('@libs/DrinkingSessionUtils', () => ({
@@ -47,9 +54,21 @@ jest.mock('@libs/DrinkingSessionUtils', () => ({
 
 jest.mock('@libs/ApiUtils', () => ({
   getKirokuApiEnv: jest.fn(() => 'dev'),
+  getKirokuApiRoot: () => 'https://api.test',
 }));
 
-jest.mock('@libs/FeatureFlags', () => ({isEnabled: jest.fn(() => false)}));
+jest.mock('@libs/Environment/Environment', () => ({
+  getEnvironment: () => Promise.resolve('development'),
+}));
+
+const mockFlags = {standalone: false, hasConfig: true};
+const mockSubscribeToFlags = jest.fn();
+jest.mock('@libs/FeatureFlags', () => ({
+  isEnabled: (flag: string) =>
+    flag === 'WATCH_STANDALONE' && mockFlags.standalone,
+  hasConfig: () => mockFlags.hasConfig,
+  subscribe: mockSubscribeToFlags,
+}));
 
 jest.mock('@libs/AppStateMonitor', () => ({
   addBecameActiveListener: jest.fn(),
@@ -59,29 +78,82 @@ jest.mock('@libs/Firebase/FirebaseApp', () => ({
   getFirebaseAuth: jest.fn(),
 }));
 
-jest.mock('@libs/Log', () => ({hmmm: jest.fn()}));
+const mockLog = jest.fn();
+jest.mock('@libs/Log', () => ({hmmm: mockLog, warn: mockLog}));
+
+jest.mock('@userActions/Device', () => ({
+  getDeviceID: () => Promise.resolve('phone-1'),
+}));
 
 const {getFirebaseAuth} = jest.requireMock<{getFirebaseAuth: jest.Mock}>(
   '@libs/Firebase/FirebaseApp',
+);
+const {addBecameActiveListener} = jest.requireMock<{
+  addBecameActiveListener: jest.Mock;
+}>('@libs/AppStateMonitor');
+const {connect: connectToOnyx} = jest.requireMock<{connect: jest.Mock}>(
+  'react-native-onyx',
 );
 
 const EXPIRATION_TIME = '2026-07-08T12:00:00.000Z';
 const EXPIRATION_MS = 1783512000000;
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+type MockUser = {
+  uid: string;
+  getIdToken: () => Promise<string>;
+  getIdTokenResult: jest.Mock;
+};
+
+/** Firebase Auth as the bridge sees it. */
+type MockAuth = {
+  currentUser: MockUser | null;
+  authStateReady: () => Promise<void>;
+  onIdTokenChanged: jest.Mock;
+};
+
 type WatchBridgeJsModule = {
+  default: {
+    init: () => void;
+    unlink: () => Promise<void>;
+  };
   pushCredentialToWatch: () => Promise<void>;
   serializeOngoingSession: (
     session: DrinkingSession | undefined,
   ) => string | undefined;
 };
 
+function makeUser(uid = 'uid-42'): MockUser {
+  return {
+    uid,
+    getIdToken: () => Promise.resolve('id-token'),
+    getIdTokenResult: jest.fn().mockResolvedValue({
+      token: 'id-token',
+      expirationTime: EXPIRATION_TIME,
+    }),
+  };
+}
+
+/** Firebase with its stored user loaded, unless `authStateReady` says else. */
+function mockAuth(
+  currentUser: MockUser | null,
+  authStateReady = () => Promise.resolve(),
+): MockAuth {
+  const auth = {currentUser, authStateReady, onIdTokenChanged: jest.fn()};
+  getFirebaseAuth.mockReturnValue(auth);
+  return auth;
+}
+
 /** A promise that settles when the test says so. */
 function defer<T>() {
   let resolve: (value: T) => void = () => {};
-  const promise = new Promise<T>(onResolve => {
+  let reject: (error: Error) => void = () => {};
+  const promise = new Promise<T>((onResolve, onReject) => {
     resolve = onResolve;
+    reject = onReject;
   });
-  return {promise, resolve};
+  return {promise, resolve, reject};
 }
 
 /** Let chained promise callbacks run. */
@@ -90,19 +162,93 @@ const flushPromises = () =>
     setImmediate(resolve);
   });
 
+/** Calls what the bridge handed to `subscribe` as argument `position`. */
+function trigger(
+  subscribe: jest.Mock,
+  position: number,
+  argument?: unknown,
+): void {
+  const [handedOver] = subscribe.mock.calls as unknown[][];
+  const callback = handedOver[position] as (value?: unknown) => void;
+  callback(argument);
+}
+
+/** Everything handed to the native module, oldest first. */
+function sentPayloads(): Array<Record<string, unknown>> {
+  return mockUpdateCredential.mock.calls.map(
+    ([payload]) => payload as Record<string, unknown>,
+  );
+}
+
+/** What the server says: a body, and a status when it isn't 200. */
+type ServerAnswer = {
+  status?: number;
+  jsonCode?: number;
+  linkCode?: string;
+  expiresAt?: number;
+};
+
+const requestLinkCode = jest.fn<Promise<ServerAnswer>, [RequestInit]>();
+const requestUnlink = jest.fn<Promise<ServerAnswer>, [RequestInit]>();
+
+/** `fetch`, with a mock of its own for each of the two routes. */
+async function fakeFetch(url: string, init: RequestInit) {
+  const route = new Map([
+    ['https://api.test/v1/watch/link-code', requestLinkCode],
+    ['https://api.test/v1/watch/unlink', requestUnlink],
+  ]).get(url);
+  if (!route) {
+    throw new Error(`Unexpected request to ${url}`);
+  }
+  const {status = 200, ...body} = await route(init);
+  return {ok: status === 200, status, json: () => Promise.resolve(body)};
+}
+
+function linkCodeAnswer(code: string, validForMs = 30 * DAY_MS) {
+  return {
+    jsonCode: 200,
+    onyxData: [],
+    linkCode: code,
+    expiresAt: Date.now() + validForMs,
+  };
+}
+
+/** The request both routes get. */
+const SENT_BY_PHONE = {
+  method: 'post',
+  headers: {
+    Authorization: 'Bearer id-token',
+    // eslint-disable-next-line @typescript-eslint/naming-convention
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({deviceID: 'phone-1'}),
+};
+
 describe('WatchBridge', () => {
+  let WatchBridge: WatchBridgeJsModule['default'];
   let pushCredentialToWatch: WatchBridgeJsModule['pushCredentialToWatch'];
   let serializeOngoingSession: WatchBridgeJsModule['serializeOngoingSession'];
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-    // Fresh module instance per test so the dedupe state resets.
+  /** Fresh module instance, as after a launch, so the dedupe state resets. */
+  function loadModule() {
     jest.isolateModules(() => {
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       const watchBridge = require<WatchBridgeJsModule>('@libs/WatchBridge');
+      WatchBridge = watchBridge.default;
       pushCredentialToWatch = watchBridge.pushCredentialToWatch;
       serializeOngoingSession = watchBridge.serializeOngoingSession;
     });
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockFlags.standalone = false;
+    mockFlags.hasConfig = true;
+    mockGetWatchState.mockResolvedValue({isWatchAppInstalled: true});
+    requestLinkCode.mockReset().mockResolvedValue(linkCodeAnswer('code-1'));
+    requestUnlink.mockReset().mockResolvedValue({jsonCode: 200});
+    global.fetch = fakeFetch as unknown as typeof fetch;
+    loadModule();
   });
 
   const DRINK_TS = 1700000001000;
@@ -235,23 +381,8 @@ describe('WatchBridge', () => {
   });
 
   describe('pushCredentialToWatch', () => {
-    const TOKEN = {token: 'id-token', expirationTime: EXPIRATION_TIME};
-    const makeUser = () => ({
-      uid: 'uid-42',
-      getIdTokenResult: jest.fn().mockResolvedValue(TOKEN),
-    });
-    const mockAuth = (
-      currentUser: ReturnType<typeof makeUser> | null,
-      authStateReady = () => Promise.resolve(),
-    ) => {
-      const auth = {currentUser, authStateReady};
-      getFirebaseAuth.mockReturnValue(auth);
-      return auth;
-    };
-    const mockSignedInUser = () => mockAuth(makeUser());
-
     it('pushes the credential with expiresAt converted to epoch ms', async () => {
-      mockSignedInUser();
+      mockAuth(makeUser());
       await pushCredentialToWatch();
       expect(mockUpdateCredential).toHaveBeenCalledTimes(1);
       expect(mockUpdateCredential).toHaveBeenCalledWith({
@@ -260,12 +391,13 @@ describe('WatchBridge', () => {
         expiresAt: EXPIRATION_MS,
         apiEnv: 'dev',
         sessionsV2Schema: false,
+        standalone: false,
       });
       expect(new Date(EXPIRATION_TIME).getTime()).toBe(EXPIRATION_MS);
     });
 
     it('dedupes identical payloads', async () => {
-      mockSignedInUser();
+      mockAuth(makeUser());
       await pushCredentialToWatch();
       await pushCredentialToWatch();
       expect(mockUpdateCredential).toHaveBeenCalledTimes(1);
@@ -294,7 +426,7 @@ describe('WatchBridge', () => {
     });
 
     it('drops a token that arrives after the user signed out', async () => {
-      const token = defer<typeof TOKEN>();
+      const token = defer<{token: string; expirationTime: string}>();
       const user = makeUser();
       user.getIdTokenResult.mockReturnValue(token.promise);
       const auth = mockAuth(user);
@@ -302,9 +434,604 @@ describe('WatchBridge', () => {
       await flushPromises();
 
       auth.currentUser = null;
-      token.resolve(TOKEN);
+      token.resolve({token: 'id-token', expirationTime: EXPIRATION_TIME});
       await pushed;
       expect(mockUpdateCredential).not.toHaveBeenCalled();
     });
+
+    it('sends the flag, and the change when it is turned off', async () => {
+      mockAuth(makeUser());
+      mockFlags.standalone = true;
+      await pushCredentialToWatch();
+      mockFlags.standalone = false;
+      await pushCredentialToWatch();
+      expect(sentPayloads().map(({standalone}) => standalone)).toEqual([
+        true,
+        false,
+      ]);
+    });
+
+    it('leaves the flag out while there is no config to read it from', async () => {
+      mockAuth(makeUser());
+      mockFlags.hasConfig = false;
+      await pushCredentialToWatch();
+      expect(sentPayloads()).toHaveLength(1);
+      expect(sentPayloads()[0]).not.toHaveProperty('standalone');
+    });
+  });
+
+  describe('the link code', () => {
+    /** Start the bridge the way `setup` does, with the flag on. */
+    function start(user: MockUser | null = makeUser()): MockAuth {
+      mockFlags.standalone = true;
+      const auth = mockAuth(user);
+      WatchBridge.init();
+      return auth;
+    }
+
+    /** Firebase tells its listeners who is signed in now. */
+    const signInOrRefreshToken = (auth: MockAuth) =>
+      trigger(auth.onIdTokenChanged, 0, auth.currentUser);
+    const comeToForeground = () => trigger(addBecameActiveListener, 0);
+    const reportWatchChange = () => trigger(mockListenToWatch, 1);
+    const changeFlags = () => trigger(mockSubscribeToFlags, 0);
+
+    /** Long enough for a throttled push to go out. */
+    const waitForPush = () => jest.advanceTimersByTimeAsync(2500);
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('is asked for with the device ID and sent to the watch', async () => {
+      const auth = start();
+      signInOrRefreshToken(auth);
+      await waitForPush();
+      expect(requestLinkCode).toHaveBeenCalledTimes(1);
+      expect(requestLinkCode).toHaveBeenCalledWith(
+        expect.objectContaining(SENT_BY_PHONE),
+      );
+      expect(sentPayloads().at(-1)).toMatchObject({
+        uid: 'uid-42',
+        standalone: true,
+        linkCode: 'code-1',
+      });
+    });
+
+    it.each<[string, () => void]>([
+      ['the app comes to the front', comeToForeground],
+      ['the watch reports a change', reportWatchChange],
+    ])('is asked for when %s', async (_when, happen) => {
+      start();
+      happen();
+      await waitForPush();
+      expect(requestLinkCode).toHaveBeenCalledTimes(1);
+      expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-1'});
+    });
+
+    it('is asked for when the config turns the flag on', async () => {
+      start();
+      mockFlags.standalone = false;
+      mockFlags.hasConfig = false;
+      changeFlags();
+      await waitForPush();
+      expect(requestLinkCode).not.toHaveBeenCalled();
+
+      mockFlags.standalone = true;
+      mockFlags.hasConfig = true;
+      changeFlags();
+      await waitForPush();
+      expect(requestLinkCode).toHaveBeenCalledTimes(1);
+
+      // The config comes with every app open, mostly without a change.
+      requestLinkCode.mockClear();
+      mockGetWatchState.mockClear();
+      changeFlags();
+      await waitForPush();
+      expect(mockGetWatchState).not.toHaveBeenCalled();
+    });
+
+    it('is asked for when the watch is linked to another account', async () => {
+      mockGetWatchState.mockResolvedValue({
+        isWatchAppInstalled: true,
+        linkedUid: 'uid-7',
+      });
+      signInOrRefreshToken(start());
+      await waitForPush();
+      expect(requestLinkCode).toHaveBeenCalledTimes(1);
+    });
+
+    it.each<[string, () => MockAuth]>([
+      [
+        'the flag is off',
+        () => {
+          const auth = start();
+          mockFlags.standalone = false;
+          return auth;
+        },
+      ],
+      [
+        'the flag is not known yet',
+        () => {
+          const auth = start();
+          mockFlags.hasConfig = false;
+          return auth;
+        },
+      ],
+      ['nobody is signed in', () => start(null)],
+      [
+        'no watch has the app',
+        () => {
+          mockGetWatchState.mockResolvedValue({isWatchAppInstalled: false});
+          return start();
+        },
+      ],
+      [
+        'the watch is linked to this account',
+        () => {
+          mockGetWatchState.mockResolvedValue({
+            isWatchAppInstalled: true,
+            linkedUid: 'uid-42',
+          });
+          return start();
+        },
+      ],
+    ])('is not asked for when %s', async (_when, prepare) => {
+      const auth = prepare();
+      signInOrRefreshToken(auth);
+      comeToForeground();
+      reportWatchChange();
+      await waitForPush();
+      expect(requestLinkCode).not.toHaveBeenCalled();
+      sentPayloads().forEach(payload =>
+        expect(payload).not.toHaveProperty('linkCode'),
+      );
+    });
+
+    it('is asked for once, however many things happen meanwhile', async () => {
+      const answer = defer<ServerAnswer>();
+      requestLinkCode.mockReturnValue(answer.promise);
+      const auth = start();
+      signInOrRefreshToken(auth);
+      comeToForeground();
+      reportWatchChange();
+      await waitForPush();
+      comeToForeground();
+      await waitForPush();
+      expect(requestLinkCode).toHaveBeenCalledTimes(1);
+
+      answer.resolve(linkCodeAnswer('code-1'));
+      await waitForPush();
+      expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-1'});
+    });
+
+    it.each<[string, () => Promise<ServerAnswer>]>([
+      ['a request that got no answer', () => Promise.reject(new Error('gone'))],
+      [
+        'a sign-in that is too old',
+        () => Promise.resolve({status: 403, code: 'sign_in_too_old'}),
+      ],
+      ['a refused token', () => Promise.resolve({status: 401})],
+      ['an expired token', () => Promise.resolve({jsonCode: 407})],
+      ['an answer without a code', () => Promise.resolve({jsonCode: 200})],
+      ['a request that hangs', () => new Promise(() => {})],
+    ])(
+      'is asked for again after %s, but not on its own',
+      async (_kind, fail) => {
+        requestLinkCode.mockImplementationOnce(fail);
+        start();
+        comeToForeground();
+        await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
+        expect(requestLinkCode).toHaveBeenCalledTimes(1);
+
+        comeToForeground();
+        await waitForPush();
+        expect(requestLinkCode).toHaveBeenCalledTimes(2);
+        expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-1'});
+      },
+    );
+
+    it('is kept until it is about to expire', async () => {
+      start();
+      comeToForeground();
+      await waitForPush();
+      comeToForeground();
+      await waitForPush();
+      expect(requestLinkCode).toHaveBeenCalledTimes(1);
+
+      requestLinkCode.mockResolvedValue(linkCodeAnswer('code-2', 60 * DAY_MS));
+      jest.setSystemTime(Date.now() + 28 * DAY_MS);
+      comeToForeground();
+      await waitForPush();
+      expect(requestLinkCode).toHaveBeenCalledTimes(2);
+      expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-2'});
+    });
+
+    it('is forgotten once the watch is linked, and asked for again when it no longer is', async () => {
+      start();
+      comeToForeground();
+      await waitForPush();
+
+      mockGetWatchState.mockResolvedValue({
+        isWatchAppInstalled: true,
+        linkedUid: 'uid-42',
+      });
+      reportWatchChange();
+      await waitForPush();
+      await pushCredentialToWatch();
+      expect(sentPayloads().at(-1)).not.toHaveProperty('linkCode');
+      expect(requestLinkCode).toHaveBeenCalledTimes(1);
+
+      requestLinkCode.mockResolvedValue(linkCodeAnswer('code-2'));
+      mockGetWatchState.mockResolvedValue({isWatchAppInstalled: true});
+      reportWatchChange();
+      await waitForPush();
+      expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-2'});
+    });
+
+    it('is not sent any more once the flag is off', async () => {
+      start();
+      comeToForeground();
+      await waitForPush();
+
+      mockFlags.standalone = false;
+      changeFlags();
+      await waitForPush();
+      expect(sentPayloads().at(-1)).toMatchObject({standalone: false});
+      expect(sentPayloads().at(-1)).not.toHaveProperty('linkCode');
+    });
+
+    it('never reaches the next account', async () => {
+      const answer = defer<ServerAnswer>();
+      requestLinkCode.mockReturnValueOnce(answer.promise);
+      const auth = start();
+      signInOrRefreshToken(auth);
+      await waitForPush();
+
+      auth.currentUser = makeUser('uid-7');
+      requestLinkCode.mockResolvedValue(linkCodeAnswer('code-2'));
+      signInOrRefreshToken(auth);
+      answer.resolve(linkCodeAnswer('code-1'));
+      await waitForPush();
+      expect(sentPayloads().at(-1)).toMatchObject({
+        uid: 'uid-7',
+        linkCode: 'code-2',
+      });
+      expect(JSON.stringify(sentPayloads())).not.toContain('code-1');
+    });
+
+    describe('after a sign-in', () => {
+      /**
+       * What the native module remembers across launches: the last code that
+       * went out in this login. The watch is linked when it reports that one,
+       * and it goes on reporting the code it used until it uses another.
+       */
+      let sentCode: string | undefined;
+      let usedCode: string;
+
+      beforeEach(() => {
+        sentCode = 'code-0';
+        usedCode = 'code-0';
+        mockClearCredential.mockImplementation(() => {
+          sentCode = undefined;
+        });
+        mockUpdateCredential.mockImplementation(
+          ({linkCode}: {linkCode?: string}) => {
+            sentCode = linkCode ?? sentCode;
+          },
+        );
+        mockGetWatchState.mockImplementation(() =>
+          Promise.resolve({
+            isWatchAppInstalled: true,
+            ...(sentCode === usedCode ? {linkedUid: 'uid-42'} : {}),
+            ...(sentCode ? {linkCodeSentFor: 'uid-42'} : {}),
+          }),
+        );
+      });
+
+      afterEach(() => {
+        mockClearCredential.mockReset();
+        mockUpdateCredential.mockReset();
+        mockGetWatchState.mockReset();
+      });
+
+      /** The app is closed and opened again. The native memory stays. */
+      function relaunch(user: MockUser | null): MockAuth {
+        [
+          mockListenToWatch,
+          mockSubscribeToFlags,
+          addBecameActiveListener,
+          connectToOnyx,
+        ].forEach(mock => mock.mockClear());
+        loadModule();
+        return start(user);
+      }
+
+      it('is not asked for by a launch with a stored user', async () => {
+        signInOrRefreshToken(start());
+        await waitForPush();
+        expect(mockClearCredential).not.toHaveBeenCalled();
+        expect(sentPayloads()).toHaveLength(1);
+        expect(requestLinkCode).not.toHaveBeenCalled();
+      });
+
+      it('is asked for once, although the watch reports the old link', async () => {
+        const auth = start();
+        signInOrRefreshToken(auth);
+        await waitForPush();
+        auth.currentUser = null;
+        signInOrRefreshToken(auth);
+        await waitForPush();
+        auth.currentUser = makeUser();
+        signInOrRefreshToken(auth);
+        await waitForPush();
+        expect(requestLinkCode).toHaveBeenCalledTimes(1);
+        expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-1'});
+
+        comeToForeground();
+        await waitForPush();
+        expect(requestLinkCode).toHaveBeenCalledTimes(1);
+      });
+
+      it('is asked for on a fresh install', async () => {
+        const auth = start(null);
+        signInOrRefreshToken(auth);
+        await waitForPush();
+        auth.currentUser = makeUser();
+        signInOrRefreshToken(auth);
+        await waitForPush();
+        expect(requestLinkCode).toHaveBeenCalledTimes(1);
+      });
+
+      it('is asked for however quickly the sign-in follows', async () => {
+        const auth = start();
+        signInOrRefreshToken(auth);
+        auth.currentUser = null;
+        signInOrRefreshToken(auth);
+        auth.currentUser = makeUser();
+        signInOrRefreshToken(auth);
+        await waitForPush();
+        expect(mockClearCredential).toHaveBeenCalledTimes(1);
+        expect(requestLinkCode).toHaveBeenCalledTimes(1);
+        expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-1'});
+      });
+
+      it('is still owed when the app was closed before it came', async () => {
+        const auth = start(null);
+        signInOrRefreshToken(auth);
+        await waitForPush();
+        requestLinkCode.mockReturnValueOnce(new Promise(() => {}));
+        auth.currentUser = makeUser();
+        signInOrRefreshToken(auth);
+        await waitForPush();
+        expect(requestLinkCode).toHaveBeenCalledTimes(1);
+
+        signInOrRefreshToken(relaunch(makeUser()));
+        await waitForPush();
+        expect(requestLinkCode).toHaveBeenCalledTimes(2);
+        expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-1'});
+
+        // The watch uses it, and the launches after that need none.
+        usedCode = 'code-1';
+        signInOrRefreshToken(relaunch(makeUser()));
+        await waitForPush();
+        expect(requestLinkCode).toHaveBeenCalledTimes(2);
+      });
+
+      it('is replaced near its end while the watch still reports the old link', async () => {
+        const auth = start(null);
+        signInOrRefreshToken(auth);
+        auth.currentUser = makeUser();
+        signInOrRefreshToken(auth);
+        await waitForPush();
+        expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-1'});
+
+        requestLinkCode.mockResolvedValue(
+          linkCodeAnswer('code-2', 60 * DAY_MS),
+        );
+        jest.setSystemTime(Date.now() + 20 * DAY_MS);
+        comeToForeground();
+        await waitForPush();
+        expect(requestLinkCode).toHaveBeenCalledTimes(1);
+
+        jest.setSystemTime(Date.now() + 8 * DAY_MS);
+        comeToForeground();
+        await waitForPush();
+        expect(requestLinkCode).toHaveBeenCalledTimes(2);
+        expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-2'});
+      });
+    });
+
+    it('waits for a launch that has not loaded the user yet', async () => {
+      // The first thing Onyx reports is the live session, before Firebase is
+      // done. That must not read as a sign-out.
+      const ready = defer<void>();
+      mockFlags.standalone = true;
+      const auth = mockAuth(null, () => ready.promise);
+      WatchBridge.init();
+      const [{callback}] = connectToOnyx.mock.calls[0] as [
+        {callback: (value: DrinkingSession | null) => void},
+      ];
+      callback(null);
+      comeToForeground();
+      await waitForPush();
+      expect(mockClearCredential).not.toHaveBeenCalled();
+
+      auth.currentUser = makeUser();
+      ready.resolve();
+      signInOrRefreshToken(auth);
+      await waitForPush();
+      expect(mockClearCredential).not.toHaveBeenCalled();
+      expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-1'});
+    });
+  });
+
+  describe('unlink', () => {
+    beforeEach(() => {
+      mockFlags.standalone = true;
+      mockAuth(makeUser());
+    });
+
+    it('signs out the watch on the server', async () => {
+      await WatchBridge.unlink();
+      expect(requestUnlink).toHaveBeenCalledTimes(1);
+      expect(requestUnlink).toHaveBeenCalledWith(
+        expect.objectContaining(SENT_BY_PHONE),
+      );
+    });
+
+    it('makes no call when the login is gone already', async () => {
+      mockAuth(null);
+      await WatchBridge.unlink();
+      expect(requestUnlink).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, () => void]>([
+      [
+        'the flag is off',
+        () => {
+          mockFlags.standalone = false;
+        },
+      ],
+      [
+        'there is no config',
+        () => {
+          mockFlags.standalone = false;
+          mockFlags.hasConfig = false;
+        },
+      ],
+    ])('depends on whether a code went out when %s', async (_when, prepare) => {
+      prepare();
+      await WatchBridge.unlink();
+      expect(requestUnlink).not.toHaveBeenCalled();
+
+      mockGetWatchState.mockResolvedValue({
+        isWatchAppInstalled: true,
+        linkCodeSentFor: 'uid-7',
+      });
+      await WatchBridge.unlink();
+      expect(requestUnlink).not.toHaveBeenCalled();
+
+      mockGetWatchState.mockResolvedValue({
+        isWatchAppInstalled: true,
+        linkCodeSentFor: 'uid-42',
+      });
+      await Promise.all([WatchBridge.unlink(), WatchBridge.unlink()]);
+      expect(requestUnlink).toHaveBeenCalledTimes(1);
+      expect(requestUnlink).toHaveBeenCalledWith(
+        expect.objectContaining(SENT_BY_PHONE),
+      );
+    });
+
+    it('makes no call when the native module does not answer', async () => {
+      mockFlags.standalone = false;
+      mockGetWatchState.mockRejectedValue(new Error('gone'));
+      await expect(WatchBridge.unlink()).resolves.toBeUndefined();
+      expect(requestUnlink).not.toHaveBeenCalled();
+    });
+
+    it('leaves the next login alone when the native module answers late', async () => {
+      jest.useFakeTimers();
+      try {
+        mockFlags.standalone = false;
+        const auth = mockAuth(makeUser());
+        const state = defer<Record<string, unknown>>();
+        mockGetWatchState.mockReturnValue(state.promise);
+        const settled = jest.fn();
+        WatchBridge.unlink().then(settled);
+        await jest.advanceTimersByTimeAsync(3000);
+        expect(settled).toHaveBeenCalledTimes(1);
+
+        auth.currentUser = makeUser();
+        state.resolve({isWatchAppInstalled: true, linkCodeSentFor: 'uid-42'});
+        await jest.advanceTimersByTimeAsync(100);
+        expect(requestUnlink).not.toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it.each<[string, () => Promise<ServerAnswer>]>([
+      ['there is no network', () => Promise.reject(new Error('offline'))],
+      ['the token is refused', () => Promise.resolve({status: 401})],
+    ])('never rejects when %s', async (_when, fail) => {
+      requestUnlink.mockImplementation(fail);
+      await expect(WatchBridge.unlink()).resolves.toBeUndefined();
+    });
+
+    it('is one call for two sign-outs at once', async () => {
+      await Promise.all([WatchBridge.unlink(), WatchBridge.unlink()]);
+      expect(requestUnlink).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives up waiting after three seconds', async () => {
+      jest.useFakeTimers();
+      try {
+        requestUnlink.mockReturnValue(new Promise(() => {}));
+        const settled = jest.fn();
+        WatchBridge.unlink().then(settled);
+        await jest.advanceTimersByTimeAsync(2900);
+        expect(settled).not.toHaveBeenCalled();
+        await jest.advanceTimersByTimeAsync(100);
+        expect(settled).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('stops the link code for the login that ends, not for the next one', async () => {
+      jest.useFakeTimers();
+      try {
+        const answer = defer<ServerAnswer>();
+        requestLinkCode.mockReturnValueOnce(answer.promise);
+        const auth = mockAuth(makeUser());
+        WatchBridge.init();
+        trigger(addBecameActiveListener, 0);
+        await jest.advanceTimersByTimeAsync(2500);
+        expect(requestLinkCode).toHaveBeenCalledTimes(1);
+
+        // The code comes while the user is on the way out, and the watch,
+        // which the server has just signed out, reports that.
+        await WatchBridge.unlink();
+        answer.resolve(linkCodeAnswer('code-1'));
+        trigger(mockListenToWatch, 1);
+        await jest.advanceTimersByTimeAsync(2500);
+        expect(requestLinkCode).toHaveBeenCalledTimes(1);
+        expect(JSON.stringify(sentPayloads())).not.toContain('code-1');
+
+        // The same account signs in again.
+        auth.currentUser = makeUser();
+        requestLinkCode.mockResolvedValue(linkCodeAnswer('code-2'));
+        trigger(auth.onIdTokenChanged, 0, auth.currentUser);
+        await jest.advanceTimersByTimeAsync(2500);
+        expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-2'});
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+  });
+
+  it('logs no token and no code', async () => {
+    mockFlags.standalone = true;
+    const user = makeUser();
+    mockAuth(user);
+    WatchBridge.init();
+    requestLinkCode.mockResolvedValue({
+      ...linkCodeAnswer('code-1'),
+      expiresAt: undefined,
+    });
+    trigger(addBecameActiveListener, 0);
+    await flushPromises();
+    requestUnlink.mockRejectedValue(new Error('offline'));
+    await WatchBridge.unlink();
+
+    expect(mockLog).toHaveBeenCalledTimes(2);
+    const logged = JSON.stringify(mockLog.mock.calls);
+    expect(logged).not.toContain('code-1');
+    expect(logged).not.toContain('id-token');
   });
 });

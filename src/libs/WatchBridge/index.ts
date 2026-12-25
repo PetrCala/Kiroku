@@ -5,4 +5,9 @@
  */
 function init(): void {}
 
-export default {init};
+/** Signs out the watch before the phone signs out. No watch, nothing to do. */
+function unlink(): Promise<void> {
+  return Promise.resolve();
+}
+
+export default {init, unlink};

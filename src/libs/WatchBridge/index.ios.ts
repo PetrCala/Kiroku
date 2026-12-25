@@ -9,7 +9,7 @@
  * watch caches the last token until its expiry and then asks the user to open
  * the app on the phone.
  */
-import {NativeModules} from 'react-native';
+import {NativeEventEmitter, NativeModules} from 'react-native';
 import throttle from 'lodash/throttle';
 import Onyx from 'react-native-onyx';
 import {getKirokuApiEnv} from '@libs/ApiUtils';
@@ -24,12 +24,16 @@ import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession} from '@src/types/onyx';
 import type {WatchBridgeModule, WatchCredentialPayload} from './types';
+import * as WatchLink from './WatchLink';
 
 // Under jest the react-native mock has no NativeModules at all, hence the
 // optional chain; on a device the module is compiled into the app target.
 const WatchBridge: WatchBridgeModule | undefined = NativeModules?.WatchBridge;
 
 const SIGNED_OUT_SENTINEL = 'signed-out';
+
+/** The native module's event for a change on the watch's side. */
+const WATCH_STATE_EVENT = 'watchStateChanged';
 
 let ongoingSessionJson: string | undefined;
 let lastPayloadKey: string | undefined;
@@ -92,6 +96,15 @@ function serializeOngoingSession(
   });
 }
 
+/** Nobody is signed in. Deduped like the credential. */
+function clearCredential(): void {
+  if (lastPayloadKey === SIGNED_OUT_SENTINEL) {
+    return;
+  }
+  lastPayloadKey = SIGNED_OUT_SENTINEL;
+  WatchBridge?.clearCredential();
+}
+
 /**
  * Gather the current credential (+ ongoing-session snapshot) and hand it to
  * the native module. Deduped here on the composed payload; the native side
@@ -107,10 +120,7 @@ async function pushCredentialToWatch(): Promise<void> {
   await auth.authStateReady();
   const user = auth.currentUser;
   if (!user) {
-    if (lastPayloadKey !== SIGNED_OUT_SENTINEL) {
-      lastPayloadKey = SIGNED_OUT_SENTINEL;
-      WatchBridge.clearCredential();
-    }
+    clearCredential();
     return;
   }
   try {
@@ -121,6 +131,8 @@ async function pushCredentialToWatch(): Promise<void> {
       // Signed out while the token was on its way. That has its own push.
       return;
     }
+    const standalone = WatchLink.isStandalone();
+    const linkCode = WatchLink.getLinkCode(user.uid);
     const payload: WatchCredentialPayload = {
       idToken: result.token,
       uid: user.uid,
@@ -128,6 +140,8 @@ async function pushCredentialToWatch(): Promise<void> {
       apiEnv: getKirokuApiEnv(),
       sessionsV2Schema: FeatureFlags.isEnabled('SESSIONS_V2_SCHEMA'),
       ...(ongoingSessionJson ? {ongoingSession: ongoingSessionJson} : {}),
+      ...(standalone !== undefined ? {standalone} : {}),
+      ...(linkCode ? {linkCode} : {}),
     };
     const payloadKey = [
       payload.uid,
@@ -136,6 +150,8 @@ async function pushCredentialToWatch(): Promise<void> {
       payload.apiEnv,
       payload.sessionsV2Schema,
       ongoingSessionJson ?? '',
+      standalone ?? '',
+      linkCode ?? '',
     ].join('|');
     if (payloadKey === lastPayloadKey) {
       return;
@@ -154,6 +170,13 @@ async function pushCredentialToWatch(): Promise<void> {
 // lands. 2s keeps the watch close behind while capping WCSession traffic.
 const throttledPush = throttle(pushCredentialToWatch, 2000);
 
+/** Get the watch a link code if it needs one, and send it. */
+async function updateWatchLink(): Promise<void> {
+  if (await WatchLink.refreshLinkCode()) {
+    throttledPush();
+  }
+}
+
 function init(): void {
   if (isInitialized || !WatchBridge) {
     return;
@@ -163,14 +186,40 @@ function init(): void {
   // Fires on login, sign-out, and every token refresh, including the forced
   // `getIdToken(true)` the 407 path runs in Middleware/Reauthentication.ts,
   // so one listener covers "after login" and "after the 407 refresh".
-  getFirebaseAuth().onIdTokenChanged(() => {
-    throttledPush();
+  getFirebaseAuth().onIdTokenChanged(user => {
+    if (user) {
+      throttledPush();
+    } else {
+      // At once, so that the native module hears of every sign-out, however
+      // soon somebody signs in again: the watch needs a new link code then.
+      clearCredential();
+    }
+    updateWatchLink();
   });
 
   // App foreground: the recovery path after long background gaps, during
   // which no refresh could run (see the limitation note above).
   AppStateMonitor.addBecameActiveListener(() => {
     throttledPush();
+    updateWatchLink();
+  });
+
+  // The watch linked or unlinked itself, its app was installed, or another
+  // watch took over.
+  new NativeEventEmitter(WatchBridge).addListener(WATCH_STATE_EVENT, () => {
+    updateWatchLink();
+  });
+
+  // The flag was switched, or the config that says so was only just read.
+  let wasStandalone = WatchLink.isStandalone();
+  FeatureFlags.subscribe(() => {
+    const standalone = WatchLink.isStandalone();
+    if (standalone === wasStandalone) {
+      return;
+    }
+    wasStandalone = standalone;
+    throttledPush();
+    updateWatchLink();
   });
 
   // Ongoing-session changes; sign-out's Onyx.clear and the finalize/discard
@@ -187,5 +236,5 @@ function init(): void {
   });
 }
 
-export default {init};
+export default {init, unlink: WatchLink.unlink};
 export {pushCredentialToWatch, serializeOngoingSession};

@@ -697,6 +697,16 @@ const KIROKU_DIRECT_PATHS = {
    * token itself. See `ProductEvents/sendEvents`.
    */
   EVENTS: '/v1/events',
+
+  /**
+   * The Apple Watch's own sign-in: a single-use code for this phone's watch,
+   * and the end of every watch linked through this phone. A refusal of either
+   * only means "not now", but the pipeline signs the user out on a 401, and
+   * `WATCH_UNLINK` runs inside sign-out. It would also print the code in debug
+   * builds. See `WatchBridge/WatchLink`.
+   */
+  WATCH_LINK_CODE: '/v1/watch/link-code',
+  WATCH_UNLINK: '/v1/watch/unlink',
 } as const;
 
 /** Returns the kiroku-api route for a command, or undefined for an unknown one. */
