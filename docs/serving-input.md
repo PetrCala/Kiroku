@@ -1,6 +1,6 @@
 # Size and strength: step or type
 
-How a drink's size and strength are set on the live session screen (`src/components/DrinkingSessionWindow`). The approach was picked on 2026-12-24 from a comparison of clickable prototypes. This describes it as built. §7 lists what is still open, and §8 is the same input in a logged drink's sheet.
+How a drink's size and strength are set on the live session screen (`src/components/DrinkingSessionWindow`). The steppers are behind a bar there, see "The bar" in §1. The approach was picked on 2026-12-24 from a comparison of clickable prototypes. This describes it as built. §7 lists what is still open, and §8 is the same input in a logged drink's sheet.
 
 ## 1. What the person logging gets
 
@@ -10,7 +10,7 @@ How a drink's size and strength are set on the live session screen (`src/compone
 4. A drink type starts from the serving of the user's latest drink of that type, also when that drink was in an earlier session.
 5. Values typed before that aren't on the step list show on the pad as chips.
 
-The design was judged on four tasks. A change here should keep these counts:
+The design was judged on four tasks. A change here should keep these counts, which are with the bar open:
 
 | Task                                | Steps                                     | Taps |
 | ----------------------------------- | ----------------------------------------- | ---- |
@@ -18,6 +18,21 @@ The design was judged on four tasks. A change here should keep these counts:
 | A 25% shot                          | wheel to Weak shot, plus on Strength, Add | 3    |
 | A 4.4% beer                         | Strength field, 4, decimal, 4, Add        | 5    |
 | Last week's 35% shot on a new night | wheel to Strong shot (it shows 35%), Add  | 2    |
+
+With the bar closed, the first and the last are the same, and the other two take one tap more to open it. It then stays open.
+
+### The bar
+
+The steppers are behind a bar right above the Add button (`ServingDetailsBar`), because most drinks are logged at the serving on offer.
+
+- Closed, it says the serving Add logs ("500 ml, 5%") with an arrow up. What gets logged is always on screen, also when the serving comes from an earlier night.
+- A tap opens it upward into a card with the two steppers. The arrow then points down, and the bar leaves the serving to the steppers.
+- It is closed until the user first opens it. After that it stays the way it was last left, in every session, on this device (`ONYXKEYS.IS_SERVING_DETAILS_EXPANDED`). It isn't sent to the server, it isn't in the settings, and it survives a sign-out.
+- Closing it keeps the serving that was set. An open number pad closes with it, as with Done.
+- Closed it is 44 high, which gives the wheel 30 more than when the steppers were always out. Open, the card is 94 high, 20 more than they are.
+- The bar stays 44 high for a finger while it is open. The steppers' labels slide under its lower edge, beside the arrow, and it ends above their buttons.
+- At 320 by 568 an open card leaves the wheel its middle row only. It still turns, and closing the bar brings the rows beside it back.
+- A drink type without a serving has no bar.
 
 What it doesn't touch:
 
@@ -78,7 +93,7 @@ At 375 wide the field is about 60 wide, and the text has to fit on one line. It 
 
 ## 5. The number pad
 
-`ServingPad`. A card over the wheel, 10 above the steppers and 8 in from the screen's edges, as tall as its content. The wheel is often shorter, so the card also covers the lower part of the last drinks strip. Nothing else on the screen moves, and the strip rows it doesn't cover can still be tapped.
+`ServingPad`. A card over the wheel, 10 above the steppers and 8 in from the screen's edges, as tall as its content. It covers the top 10 of the open bar and leaves its arrow in reach. The wheel is often shorter, so the card also covers the lower part of the last drinks strip. Nothing else on the screen moves, and the strip rows it doesn't cover can still be tapped.
 
 **Where it is rendered matters.** Android gives no touches to what is drawn outside of its parent's bounds, so the pad is not a child of the add panel. It is a sibling, placed in the Add tab, whose bounds include the strip.
 
@@ -97,7 +112,7 @@ At 375 wide the field is about 60 wide, and the text has to fit on one line. It 
 - Add and Round log the drink and close the pad.
 - Plus and minus work while the pad is open. They step from the current value, or from the one the pad opened on when what is typed is no value. The result is selected again.
 - A "Typed before" chip sets its value and leaves the pad open.
-- The pad closes when the Add tab is left, when the screen loses focus, when a drink's sheet or the sheet of every drink opens, when the wheel is turned to another drink, and on Android back.
+- The pad closes when the Add tab is left, when the screen loses focus, when the bar is closed, when a drink's sheet or the sheet of every drink opens, when the wheel is turned to another drink, and on Android back.
 - On web the keyboard types too: digits, the point or comma, Backspace, Enter for Done, Escape to close. Keys typed into a text field, or into a dialog the pad isn't in, are left alone.
 - A drink that arrives from the watch or another device while the pad is open changes neither the value nor the drink on the wheel.
 - Opening and closing the pad without changing the serving leaves no trace. The type goes on following the session: an edit of its latest drink, or an earlier session that arrives late, still reaches the Add button.

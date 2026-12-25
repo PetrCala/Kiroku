@@ -16,6 +16,7 @@ import type {
   DrinkServingParams,
   DrinkWithCountParams,
   DrinkWithServingParams,
+  ServingDetailsParams,
   EntryCountParams,
   HoursAgoParams,
   MinutesAgoParams,
@@ -2104,6 +2105,8 @@ export default {
     drinkWheelLabel: 'Výběr drinku',
     drinkWithCount: ({drink, count}: DrinkWithCountParams) =>
       `${drink}, ${count} v této relaci`,
+    servingDetails: ({serving}: ServingDetailsParams) =>
+      `Velikost a síla, ${serving}`,
     sizeLabel: 'Velikost',
     strengthLabel: 'Síla',
     smallerSize: 'Menší velikost',

@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import {View} from 'react-native';
 import type {LayoutChangeEvent} from 'react-native';
+import {useOnyx} from 'react-native-onyx';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
@@ -23,11 +24,14 @@ import {getServingValueFormat, isTypedTextOutOfRange} from '@libs/ServingInput';
 import {getRoundTargets} from '@libs/SharedSessionRights';
 import variables from '@styles/variables';
 import {hasRoomForDrink} from '@userActions/DrinkingSession';
+import {setServingDetailsExpanded} from '@userActions/ServingDetails';
 import CONST from '@src/CONST';
+import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession, DrinkKey, SharedSession} from '@src/types/onyx';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
 import DrinkWheel from './DrinkWheel';
 import RoundButton from './RoundButton';
+import ServingDetailsBar from './ServingDetailsBar';
 import ServingPad from './ServingPad';
 import ServingStepper from './ServingStepper';
 import {countDrinksByType} from './SessionSummaryRow';
@@ -71,13 +75,16 @@ type AddDrinkPanelProps = {
 
 /**
  * Where drinks are logged on the session screen: a wheel that picks the drink,
- * two steppers for its size and strength, and one button that logs it.
+ * a bar with its size and strength, and one button that logs it.
  *
  * - The wheel starts on the session's latest drink, so the commonest add, the
  *   same drink again, is one tap on the button. It stays where the user turns
  *   it, also after an add.
  * - Each drink type starts from the serving last had of it, tonight or on an
  *   earlier night, and keeps the one it is set to here.
+ * - The bar says the serving that gets logged. It opens to a stepper each for
+ *   the size and the strength, and the next session starts with it the way it
+ *   was left (`ServingDetailsBar`).
  * - The steppers go through common servings. Anything else is typed on the
  *   number pad that tapping a value opens over the wheel (`ServingPad`). The
  *   button logs what is on screen, also while the pad is open.
@@ -106,6 +113,11 @@ function AddDrinkPanel({
   // the session's latest drink, which a watch or the lock screen can add.
   const [pickedKey, setPickedKey] = useState<DrinkKey | null>(null);
 
+  // Closed until the user opens it, and then the way they last left it.
+  const [isServingExpanded = false] = useOnyx(
+    ONYXKEYS.IS_SERVING_DETAILS_EXPANDED,
+  );
+
   // The panel is the last thing in its tab, so where it ends is how high the
   // tab is. The number pad needs that to stay inside.
   const [tabHeight, setTabHeight] = useState<number>();
@@ -114,7 +126,11 @@ function AddDrinkPanel({
   const canLogRounds = targetIDs.length >= MIN_ROUND_PEOPLE;
 
   const wheelKey = pickedKey ?? getStartingDrinkKey(session, drinkKeys);
-  const servingInput = useServingInput(session, wheelKey, isActive);
+  const servingInput = useServingInput(
+    session,
+    wheelKey,
+    isActive && isServingExpanded,
+  );
   // The wheel stays on the drink a serving is being typed for, and goes back
   // to following the session with the pad, unless that logged a drink.
   const selectedKey = servingInput?.pad?.drinkKey ?? wheelKey;
@@ -213,7 +229,10 @@ function AddDrinkPanel({
           counts={countDrinksByType(session)}
         />
         {!!servingParams && (
-          <View style={styles.servingSteppers}>
+          <ServingDetailsBar
+            serving={servingLabel}
+            isExpanded={isServingExpanded}
+            onToggle={() => setServingDetailsExpanded(!isServingExpanded)}>
             <ServingStepper
               key={`size-${selectedKey}`}
               label={sizeLabel}
@@ -244,7 +263,7 @@ function AddDrinkPanel({
               {...getStepperProps('abv')}
               testID="serving-strength"
             />
-          </View>
+          </ServingDetailsBar>
         )}
         <View style={styles.addDrinkRow}>
           <PressableWithFeedback

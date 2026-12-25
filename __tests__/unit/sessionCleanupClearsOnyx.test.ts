@@ -172,6 +172,7 @@ describe('KEYS_TO_PRESERVE allowlist', () => {
         ONYXKEYS.IS_BETA,
         ONYXKEYS.TIPS_GIVEN,
         ONYXKEYS.TIP_JAR_PROMPT,
+        ONYXKEYS.IS_SERVING_DETAILS_EXPANDED,
       ]),
     );
   });

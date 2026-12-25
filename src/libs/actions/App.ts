@@ -99,6 +99,9 @@ const KEYS_TO_PRESERVE: OnyxKey[] = [
   // Same footing (device-level, cosmetic, no user data); clearing it on
   // sign-out would restart the 14-day clock and re-arm a dismissed card.
   ONYXKEYS.TIP_JAR_PROMPT,
+  // How the size and strength bar on the session screen was left. A layout
+  // choice with no user data, there again when the same person signs back in.
+  ONYXKEYS.IS_SERVING_DETAILS_EXPANDED,
 ];
 
 function setLocale(locale: Locale) {

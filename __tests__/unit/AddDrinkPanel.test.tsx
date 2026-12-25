@@ -11,11 +11,14 @@
  * buttons.
  */
 import React from 'react';
+import Onyx from 'react-native-onyx';
 import {act, render, screen, fireEvent} from '@testing-library/react-native';
 import AddDrinkPanel from '@components/DrinkingSessionWindow/AddDrinkPanel';
 import {getServingPadLayout} from '@components/DrinkingSessionWindow/ServingPad';
 import {HOLD_DELAY_MS, REPEAT_INTERVAL_MS} from '@hooks/useHoldToRepeat';
+import {setServingDetailsExpanded} from '@userActions/ServingDetails';
 import CONST from '@src/CONST';
+import ONYXKEYS from '@src/ONYXKEYS';
 import type {
   DrinkingSession,
   DrinkingSessionList,
@@ -23,6 +26,7 @@ import type {
   SharedSession,
 } from '@src/types/onyx';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
+import waitForBatchedUpdates from '../utils/waitForBatchedUpdates';
 
 const mockAddDrinks = jest.fn();
 jest.mock('@hooks/useAddDrinks', () => ({
@@ -262,8 +266,15 @@ function type(keys: string) {
   }
 }
 
-beforeEach(() => {
+beforeAll(() => {
+  Onyx.init({keys: ONYXKEYS});
+});
+
+beforeEach(async () => {
   jest.clearAllMocks();
+  // The steppers are out, as someone who uses them leaves them.
+  setServingDetailsExpanded(true);
+  await waitForBatchedUpdates();
   mockSessions = undefined;
   mockAddDrinks.mockReturnValue({entryId: 'new-entry', ts: START});
   mockAddRound.mockReturnValue({
@@ -390,6 +401,81 @@ describe('AddDrinkPanel', () => {
     );
 
     expect(screen.getByTestId('wheel-on-wine')).toBeTruthy();
+  });
+
+  describe('the bar over the steppers', () => {
+    const beer = () => session({a: drinkEntry()});
+
+    /** Press the bar, and let what it stored reach the panel. */
+    async function pressBar() {
+      await act(async () => {
+        press('serving-details-bar');
+        await waitForBatchedUpdates();
+      });
+    }
+
+    function isExpanded(): boolean {
+      return screen.queryByTestId('serving-size-value') !== null;
+    }
+
+    function servingOnBar(ml: number, abv: number) {
+      return screen.getByText(
+        `liveSessionScreen.serving:${JSON.stringify({ml, abv})}`,
+      );
+    }
+
+    it('is closed until it is first opened, says the serving, and leaves Add one tap away', async () => {
+      await Onyx.clear();
+      render(<AddDrinkPanel session={beer()} />);
+
+      expect(isExpanded()).toBe(false);
+      expect(servingOnBar(500, 5)).toBeTruthy();
+      press('session-add-drink');
+      expect(mockAddDrinks).toHaveBeenCalledWith('beer', 1, {});
+    });
+
+    it('is left open or closed for the next session', async () => {
+      await Onyx.clear();
+      const first = render(<AddDrinkPanel session={beer()} />);
+      await pressBar();
+      expect(isExpanded()).toBe(true);
+      first.unmount();
+
+      const second = render(<AddDrinkPanel session={session()} />);
+      expect(isExpanded()).toBe(true);
+      await pressBar();
+      expect(isExpanded()).toBe(false);
+      second.unmount();
+
+      render(<AddDrinkPanel session={session()} />);
+      expect(isExpanded()).toBe(false);
+    });
+
+    it('keeps the serving set under it, and says it once closed', async () => {
+      render(<AddDrinkPanel session={beer()} />);
+      press('serving-size-less');
+      await pressBar();
+
+      expect(isExpanded()).toBe(false);
+      expect(servingOnBar(400, 5)).toBeTruthy();
+      press('session-add-drink');
+      expect(mockAddDrinks).toHaveBeenCalledWith('beer', 1, {
+        volume_ml: 400,
+        abv: 0.05,
+      });
+    });
+
+    it('takes the number pad with it, and a value that was not finished', async () => {
+      render(<AddDrinkPanel session={beer()} />);
+      press('serving-strength-value');
+      type('<');
+      await pressBar();
+
+      expect(screen.queryByTestId('serving-pad')).toBeNull();
+      expect(servingOnBar(500, 5)).toBeTruthy();
+      press('session-add-drink');
+      expect(mockAddDrinks).toHaveBeenCalledWith('beer', 1, {});
+    });
   });
 
   describe('other nights', () => {

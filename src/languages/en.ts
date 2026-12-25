@@ -15,6 +15,7 @@ import type {
   DrinkServingParams,
   DrinkWithCountParams,
   DrinkWithServingParams,
+  ServingDetailsParams,
   EntryCountParams,
   HoursAgoParams,
   MinutesAgoParams,
@@ -2106,6 +2107,10 @@ export default {
     drinkWheelLabel: 'Drink',
     drinkWithCount: ({drink, count}: DrinkWithCountParams) =>
       `${drink}, ${count} in this session`,
+    // The bar the two steppers are behind, as a screen reader says it. On
+    // screen it shows the serving alone.
+    servingDetails: ({serving}: ServingDetailsParams) =>
+      `Size and strength, ${serving}`,
     sizeLabel: 'Size',
     strengthLabel: 'Strength',
     smallerSize: 'Smaller size',

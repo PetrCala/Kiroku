@@ -326,6 +326,13 @@ const ONYXKEYS = {
   /** Indicates whether an forced upgrade is required */
   UPDATE_REQUIRED: 'updateRequired',
 
+  /**
+   * Whether the size and strength steppers on the session screen are open. The
+   * user never sets it as a preference: it is how they last left the bar above
+   * the add button. Device-level, survives sign-out.
+   */
+  IS_SERVING_DETAILS_EXPANDED: 'isServingDetailsExpanded',
+
   /** Persisted filters for the Statistics tab navigator (range preset, custom range, drink-type subset). */
   STATISTICS_FILTERS: 'statisticsFilters',
 
@@ -511,6 +518,7 @@ type OnyxValuesMapping = {
   [ONYXKEYS.LAST_ROUTE]: string;
   [ONYXKEYS.PENDING_FRIEND_INVITE]: OnyxTypes.PendingFriendInvite;
   [ONYXKEYS.UPDATE_REQUIRED]: boolean;
+  [ONYXKEYS.IS_SERVING_DETAILS_EXPANDED]: boolean;
   [ONYXKEYS.STATISTICS_FILTERS]: OnyxTypes.StatisticsFilters;
   [ONYXKEYS.FEEDBACK_LIST]: OnyxTypes.FeedbackList;
   [ONYXKEYS.BUG_LIST]: OnyxTypes.BugList;
