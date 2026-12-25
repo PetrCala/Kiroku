@@ -135,7 +135,11 @@ final class SessionViewModel: ObservableObject {
     // MARK: - Actions
 
     func startSession() {
-        guard let writer = currentWriter() else {
+        // Ops are queued, so a Sessions v2 session needs an account and no more.
+        // A legacy one is written there and then, which takes a credential.
+        let ongoing = connectivity.ongoingSession.flatMap { $0.ongoing ? $0 : nil }
+        let usesOps = ongoing?.isSchemaV2 ?? connectivity.sessionsV2Schema
+        guard usesOps ? connectivity.accountUid != nil : currentWriter() != nil else {
             haptics.play(.failure)
             return
         }
@@ -155,16 +159,18 @@ final class SessionViewModel: ObservableObject {
         // failure is not the user's to fix. A legacy session keeps the
         // optimistic whole-session POST: it is live locally now, a hard failure
         // surfaces inline but keeps the session, and the save re-posts it.
-        if drainControllerOps() {
+        // One adopted from the phone is on the server already.
+        if drainControllerOps() || session.isSchemaV2 {
             return
         }
+        guard let writer = currentWriter() else { return }
         perform { try await writer.start(session) }
     }
 
     func addUnit() {
-        // A Sessions v2 entry is attributed to the signed-in user; the phone's
-        // credential push carries the uid.
-        guard controller.addUnit(authorUid: CredentialStore.load()?.uid) else { return }
+        // A Sessions v2 entry is attributed to the signed-in user, whether or
+        // not there is a credential to send it with right now.
+        guard controller.addUnit(authorUid: connectivity.accountUid) else { return }
         haptics.play(.click)
         syncPublished()
         persistChange()
@@ -178,8 +184,8 @@ final class SessionViewModel: ObservableObject {
     }
 
     func saveSession() {
-        guard controller.currentSession() != nil else { return }
-        guard currentWriter() != nil else {
+        guard let session = controller.currentSession() else { return }
+        guard session.isSchemaV2 || currentWriter() != nil else {
             haptics.play(.failure)
             return
         }
@@ -426,11 +432,25 @@ final class SessionViewModel: ObservableObject {
     private func handleBackgroundSyncError(_ error: KirokuAPIError) {
         switch error {
         case .missingToken, .tokenExpired, .tokenRevoked:
-            connectivity.markCredentialRejected()
-            needsReconnect = true
+            credentialFailed(error)
         case .server, .network, .invalidResponse:
             break
         }
+    }
+
+    /// A request went out and its token was refused, or there was none to send
+    /// it with. Only the server's word drops a credential.
+    private func credentialFailed(_ error: KirokuAPIError) {
+        if error != .missingToken {
+            connectivity.markCredentialRejected()
+        }
+        noteCredential()
+    }
+
+    /// Whether the phone is needed, by what is in the Keychain right now. The
+    /// token that failed may have been replaced since.
+    private func noteCredential() {
+        needsReconnect = CredentialStore.load()?.isStale ?? true
     }
 
     // MARK: - Internals
@@ -446,12 +466,11 @@ final class SessionViewModel: ObservableObject {
     }
 
     /// A writer for the current credential, or nil when the token is stale or
-    /// absent. In that case it drops the dead credential so the reconnect state
-    /// appears immediately; the phone's next push restores it.
+    /// absent. The reconnect state then appears immediately; the phone's next
+    /// push ends it.
     private func currentWriter() -> SessionWriting? {
         guard let credential = CredentialStore.load(), !credential.isStale else {
-            connectivity.markCredentialRejected()
-            needsReconnect = true
+            noteCredential()
             return nil
         }
         return makeWriter(credential.environment) { CredentialStore.validToken() }
@@ -517,8 +536,7 @@ final class SessionViewModel: ObservableObject {
         case .missingToken, .tokenExpired, .tokenRevoked:
             // The server disagreed with our local expiry check, or the token was
             // revoked. Either way it's unusable; recover via the phone.
-            connectivity.markCredentialRejected()
-            needsReconnect = true
+            credentialFailed(error)
             haptics.play(.failure)
         case .server, .network, .invalidResponse:
             reportGenericFailure()
