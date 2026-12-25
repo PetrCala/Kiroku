@@ -9,7 +9,7 @@
  * every screen that needs more must actually get it and keep it.
  */
 import {act, render, renderHook} from '@testing-library/react-native';
-import {startOfMonth, subDays, subMonths} from 'date-fns';
+import {subMonths} from 'date-fns';
 import React from 'react';
 import {View} from 'react-native';
 import Onyx from 'react-native-onyx';
@@ -20,10 +20,12 @@ import StatsContextProvider from '@components/StatsContextProvider';
 import useDrinkingSessionsFetch from '@hooks/useDrinkingSessionsFetch';
 import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import * as SessionWindow from '@libs/SessionWindow';
+import {getStartOfDay} from '@libs/ZonedTime';
 import * as App from '@userActions/App';
 import * as Calendar from '@userActions/Calendar';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
 
 // Onyx batches updates through react-dom's unstable_batchedUpdates, which is
 // undefined in this RN test environment; run the callback synchronously.
@@ -127,6 +129,29 @@ function windowReads(): Data[] {
       ([command]) => command === READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS,
     )
     .map(([, data]) => data as Data);
+}
+
+/** Puts the clock at `now`, `new Date()` included. Timers stay real. */
+function setClock(now: Date): void {
+  jest.useFakeTimers({
+    now,
+    doNotFake: [
+      'hrtime',
+      'nextTick',
+      'performance',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+      'setImmediate',
+      'clearImmediate',
+      'setInterval',
+      'clearInterval',
+      'setTimeout',
+      'clearTimeout',
+    ],
+  });
 }
 
 async function settle(): Promise<void> {
@@ -244,6 +269,25 @@ describe('the own-session window', () => {
     second.unmount();
   });
 
+  // On Kiritimati the 1st begins while it's still the day before nearly
+  // everywhere else.
+  it('reads the whole first month of a deeper window, however far east it was', async () => {
+    setClock(new Date('2026-06-15T10:30:00Z'));
+    const timezone = 'Pacific/Kiritimati';
+    const day = '2025-06-01' as DateString;
+    const first = {start_time: getStartOfDay(day, timezone), timezone};
+    mockXhr.mockImplementation((_command: string, data: Data) =>
+      Promise.resolve(windowResponse(data, {first})),
+    );
+    await Onyx.set(LEVER, 12);
+
+    const hook = renderHook(() => useDrinkingSessionsFetch(ME));
+    await settle();
+
+    expect(await cachedSessionIDs()).toContain('first');
+    hook.unmount();
+  });
+
   // Kiroku#1917, through a screen widening the window instead.
   it('does not undo a session ended while a deeper window is in flight', async () => {
     await Onyx.set(LEVER, 12);
@@ -266,18 +310,18 @@ describe('the own-session window', () => {
 
   // The first of a month begins earlier further east than on this device.
   it('reads a friend from two days before the month', async () => {
+    setClock(new Date('2026-06-15T10:30:00Z'));
     const hook = renderHook(() => useDrinkingSessionsFetch('friend-1'));
     await settle();
 
-    const from = new Date(Number(windowReads()[0].from));
-    const monthStart = startOfMonth(
-      subMonths(new Date(), CONST.SESSIONS_INITIAL_FETCH_MONTHS),
-    );
-    expect(from).toEqual(subDays(monthStart, 2));
+    expect(windowReads().map(read => read.from)).toEqual([
+      Date.parse('2026-02-27T00:00:00Z'),
+    ]);
     hook.unmount();
   });
 
   it('reads a friend from there again when the connection is back', async () => {
+    setClock(new Date('2026-06-15T10:30:00Z'));
     const setOffline = async (isOffline: boolean) => {
       const {ONLINE, OFFLINE} = CONST.NETWORK.NETWORK_STATUS;
       const networkStatus = isOffline ? OFFLINE : ONLINE;
@@ -293,10 +337,7 @@ describe('the own-session window', () => {
     await setOffline(true);
     await setOffline(false);
 
-    const monthStart = startOfMonth(
-      subMonths(new Date(), CONST.SESSIONS_INITIAL_FETCH_MONTHS),
-    );
-    const from = subDays(monthStart, 2).getTime();
+    const from = Date.parse('2026-02-27T00:00:00Z');
     expect(windowReads().map(read => read.from)).toEqual([from, from]);
     hook.unmount();
   });

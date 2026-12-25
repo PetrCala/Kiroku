@@ -44,6 +44,12 @@ type UseLazyMarkedDatesOptions = {
    *  stay exactly as driven by their own usage. No-op for users without the
    *  canonical floor (friends). */
   deriveFullRangeToFloor?: boolean;
+
+  /** Derive down to the oldest session in the list when it's older than the
+   *  loaded months. For a friend's enlarged calendar: what came before a long
+   *  break is loaded without the months of the break (`useOlderFriendSessions`).
+   *  No-op for users with the canonical floor. */
+  deriveDownToOldestSession?: boolean;
 };
 
 /**
@@ -81,6 +87,7 @@ function useLazyMarkedDates(
   );
   const accountTimezone = useAccountTimezone();
   const deriveFullRangeToFloor = options?.deriveFullRangeToFloor === true;
+  const deriveDownToOldestSession = options?.deriveDownToOldestSession === true;
   // A calendar stays mounted for days.
   const today = useToday();
   // The last day that's built.
@@ -131,17 +138,21 @@ function useLazyMarkedDates(
     () => getTrackingStartDay(persistedEarliest, sessions),
     [persistedEarliest, sessions],
   );
-  const monthsToEarliest =
-    hasPersistedFloor && trackingStartDay
-      ? Math.max(
-          0,
-          differenceInCalendarMonths(today, dateStringToDate(trackingStartDay)),
-        )
-      : null;
+  const monthsToTrackingStart = trackingStartDay
+    ? Math.max(
+        0,
+        differenceInCalendarMonths(today, dateStringToDate(trackingStartDay)),
+      )
+    : null;
+  const monthsToEarliest = hasPersistedFloor ? monthsToTrackingStart : null;
+  const monthsToOldestSession =
+    !hasPersistedFloor && deriveDownToOldestSession
+      ? (monthsToTrackingStart ?? 0)
+      : 0;
 
   const cappedMonths =
     monthsToEarliest === null
-      ? loadedMonths
+      ? Math.max(loadedMonths, monthsToOldestSession)
       : Math.min(loadedMonths, monthsToEarliest);
 
   // Depth the derivation actually builds. `deriveFullRangeToFloor` (fullscreen
@@ -159,42 +170,34 @@ function useLazyMarkedDates(
     [sessions, accountTimezone],
   );
 
-  // Whether scrolling back can still reveal older data. Only meaningful when the
-  // viewed user has NO canonical floor (a friend): `sessions` is the windowed
-  // slice, so we can't derive the true first session from it. Instead we ask
-  // "did the current window actually reach the bottom of the friend's history?"
+  // Whether the loaded sessions stop short of the window's far end. Only
+  // meaningful when the viewed user has NO canonical floor (a friend): `sessions`
+  // is the windowed slice, so we can't derive the true first session from it.
   //
-  //  - No sessions at all (empty / privacy-denied / evicted #786 read): there is
-  //    nothing to widen into. Exhausted — so the orchestrator stops, no infinite
-  //    widen loop and a clean empty calendar.
-  //  - Earliest loaded session's month is STRICTLY LATER than the fetch floor
-  //    month: the server returned every session with `start_time >= fetch floor`
-  //    and the earliest one still sits above that floor, so there is provably
-  //    nothing older. Exhausted — the earliest loaded session IS the real first.
-  //  - Earliest loaded session sits IN the fetch floor month: the window may be
-  //    clipping older sessions at the edge, so keep widening (not exhausted).
+  //  - Earliest loaded session sits IN the window's oldest month, or below it:
+  //    the window may be clipping older sessions at the edge, so keep widening.
+  //  - It's later than that, or there is none: the months at the far end are
+  //    empty. That's either the start of the history or only a break in it. The
+  //    sessions can't tell, so for the enlarged calendars
+  //    `useOlderFriendSessions` asks the server.
   //
-  // The comparison is against the FETCH floor (`useDrinkingSessionsFetch` reads
-  // the month `max(SESSIONS_INITIAL_FETCH_MONTHS, monthsLoaded)` months ago in
-  // full), NOT the render floor: the fetch window is what bounds what the server
-  // could have returned.
-  // For self this is unused — the persisted floor drives the guards directly.
+  // The comparison is against the FETCH window (`useDrinkingSessionsFetch` reads
+  // the month `fetchedMonths` ago in full), NOT the render floor: the fetch
+  // window is what bounds what the server could have returned.
+  // For self this is unused: the persisted floor drives the guards directly.
   // Plain derivation: React Compiler memoizes it from the captured reads
   // (`hasPersistedFloor`, `sessions`, `loadedMonths`), so no manual `useMemo`.
-  let isWindowExhausted = false;
-  if (!hasPersistedFloor) {
-    // Self: the canonical floor governs; this signal isn't consulted, so it
-    // stays false above.
-    const fetchFloorMonths = Math.max(
-      CONST.SESSIONS_INITIAL_FETCH_MONTHS,
-      loadedMonths,
-    );
-    const fetchFloorMonth = formatDate(
-      subMonths(today, fetchFloorMonths),
-    ).slice(0, 7);
-    isWindowExhausted =
-      !trackingStartDay || trackingStartDay.slice(0, 7) > fetchFloorMonth;
-  }
+  const fetchedMonths = Math.max(
+    CONST.SESSIONS_INITIAL_FETCH_MONTHS,
+    loadedMonths,
+  );
+  const oldestFetchedMonth = formatDate(subMonths(today, fetchedMonths)).slice(
+    0,
+    7,
+  );
+  const isWindowExhausted =
+    !hasPersistedFloor &&
+    (!trackingStartDay || trackingStartDay.slice(0, 7) > oldestFetchedMonth);
 
   // Resolve which palette to render with. When the viewer has enabled
   // `use_own_palette_for_others`, this swaps the viewed user's palette for the
@@ -424,10 +427,12 @@ function useLazyMarkedDates(
     // (self). The orchestrator uses this to pick which load-older guard applies:
     // a hard month floor for self, or the window-exhaustion signal for friends.
     hasPersistedFloor,
-    // For friends (no canonical floor): `true` once scrolling back can reveal
-    // nothing older — an empty/denied read, or the earliest loaded session
-    // already sits above the loaded window edge. Always `false` for self.
+    // For friends (no canonical floor): `true` when nothing that's loaded sits at
+    // the window's far end, so scrolling back would only add empty months. It
+    // doesn't say that the history ends there. Always `false` for self.
     isWindowExhausted,
+    // How many months back the sessions are asked for.
+    fetchedMonths,
   };
 }
 

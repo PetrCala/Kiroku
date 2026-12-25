@@ -9,12 +9,17 @@ import {
   getLoadedFromUpdates,
   getOwnSessionsReadBefore,
   getSnapshotSessionsFrom,
+  getWindowFrom,
   needsOwnSessionsRead,
 } from '@libs/SessionWindow';
+import * as TimezoneUtils from '@libs/TimezoneUtils';
+import {getStartOfDay} from '@libs/ZonedTime';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
 import type Request from '@src/types/onyx/Request';
 import type Response from '@src/types/onyx/Response';
+import type {SelectedTimezone} from '@src/types/onyx/UserData';
 
 // Onyx batches updates through react-dom's unstable_batchedUpdates, which is
 // undefined in this RN test environment; run the callback synchronously.
@@ -50,8 +55,10 @@ function response(sessions: unknown, nextCursor?: number | null): Response {
 }
 
 /** The floor the updates would record, or `undefined` for none. */
-function recorded(updates: OnyxUpdate[]): number | undefined {
-  return (updates.at(0)?.value as Record<string, number> | undefined)?.[UID];
+function recorded(updates: OnyxUpdate[]): number | null | undefined {
+  return (updates.at(0)?.value as Record<string, number | null> | undefined)?.[
+    UID
+  ];
 }
 
 beforeAll(() => {
@@ -63,10 +70,51 @@ beforeEach(async () => {
   await Onyx.clear();
 });
 
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 describe('SessionWindow floors', () => {
-  it('boots from the start of the month SESSIONS_INITIAL_FETCH_MONTHS back', () => {
+  it('boots from two days before the month SESSIONS_INITIAL_FETCH_MONTHS back', () => {
     expect(CONST.SESSIONS_INITIAL_FETCH_MONTHS).toBe(3);
-    expect(getBootSessionsFrom(NOW)).toBe(new Date(2026, 5, 1).getTime());
+    expect(new Date(getBootSessionsFrom(NOW)).toISOString()).toBe(
+      '2026-05-30T00:00:00.000Z',
+    );
+  });
+
+  // `SessionHistory` keeps the older sessions only under the same window.
+  it.each<SelectedTimezone>([
+    'Pacific/Pago_Pago',
+    'Europe/Prague',
+    'Pacific/Kiritimati',
+  ])('has the same window when the phone is in %s', timezone => {
+    jest.spyOn(TimezoneUtils, 'getDeviceTimezone').mockReturnValue(timezone);
+    const now = new Date('2026-09-23T10:30:00Z');
+    expect(new Date(getWindowFrom(12, now)).toISOString()).toBe(
+      '2025-08-30T00:00:00.000Z',
+    );
+  });
+
+  // `Date` has the 1st on every machine these tests run on, west of Auckland.
+  it('goes by the month it is where the phone is', () => {
+    jest
+      .spyOn(TimezoneUtils, 'getDeviceTimezone')
+      .mockReturnValue('Pacific/Pago_Pago');
+    const now = new Date('2026-10-01T10:30:00Z');
+    expect(new Date(getWindowFrom(3, now)).toISOString()).toBe(
+      '2026-05-30T00:00:00.000Z',
+    );
+  });
+
+  // The 1st begins there while it's still the day before nearly everywhere else.
+  it('boots with the whole first day of that month, however far east it was', () => {
+    const now = new Date('2026-09-23T10:30:00Z');
+    const start = getStartOfDay(
+      '2026-06-01' as DateString,
+      'Pacific/Kiritimati',
+    );
+    expect(new Date(start).toISOString()).toBe('2026-05-31T10:00:00.000Z');
+    expect(getBootSessionsFrom(now)).toBeLessThanOrEqual(start);
   });
 
   it('asks a re-baseline for the deeper of the boot floor and what is loaded', async () => {
@@ -124,6 +172,13 @@ describe('getLoadedFromUpdates', () => {
     expect(getLoadedFromUpdates(windowRead(1000), response(null), [])).toEqual(
       [],
     );
+  });
+
+  it('drops the floor along with the sessions of a friend who may not be read', async () => {
+    await setFloor(3000);
+    expect(
+      recorded(getLoadedFromUpdates(windowRead(1000), response(null), [])),
+    ).toBeNull();
   });
 
   it('follows a page to its cursor, and to 0 at the end of the history', async () => {
