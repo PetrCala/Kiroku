@@ -81,8 +81,10 @@ appId: ${MAESTRO_APP_ID}
       id: 'drink-sheet-remove'
     direction: DOWN
     timeout: 15000
+# The offer to undo is up for five seconds, and a tap's usual wait for a still screen can use them up.
 - tapOn:
     id: 'drink-sheet-remove'
+    waitToSettleTimeoutMs: 300
 - tapOn:
     id: 'session-undo'
 - waitForAnimationToEnd:
