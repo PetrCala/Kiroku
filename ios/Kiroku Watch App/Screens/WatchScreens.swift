@@ -28,6 +28,7 @@ struct WatchScreens: View {
             .frame(width: layout.screen.width, height: layout.screen.height)
             .environment(\.watchLayout, layout)
             .environment(\.watchStrings, model.strings)
+            .environment(\.locale, model.strings.locale)
             .ignoresSafeArea()
         }
         .background(Theme.background.color)
@@ -80,7 +81,7 @@ struct WatchScreens: View {
     @ViewBuilder
     private var cover: some View {
         if let notice = model.notice {
-            NoticeScreen(notice: notice) { model.dismissNotice() }
+            NoticeScreen(notice: notice, isShared: model.isShared) { model.dismissNotice() }
                 .transition(.opacity)
         } else if let question = model.question {
             QuestionScreen(model: model, question: question)
@@ -95,16 +96,19 @@ private struct SessionPages: View {
     let isCovered: Bool
 
     @Environment(\.watchLayout) private var layout
+    @Environment(\.watchStrings) private var strings
 
     var body: some View {
         TabView(selection: $model.page) {
             AddPage(model: model, isFront: !isCovered && model.page == .add)
                 .fullScreen(layout)
+                .named(strings.addPage)
                 .accessibilityHidden(model.page != .add)
                 .tag(WatchModel.Page.add)
             if model.phase == .live {
                 DetailsPage(model: model)
                     .fullScreen(layout)
+                    .named(strings.detailsPage)
                     .accessibilityHidden(model.page != .details)
                     .tag(WatchModel.Page.details)
             }
@@ -125,5 +129,11 @@ private extension View {
     func fullScreen(_ layout: WatchLayout) -> some View {
         frame(width: layout.screen.width, height: layout.screen.height)
             .ignoresSafeArea()
+    }
+
+    /// VoiceOver says the name on entering the page.
+    func named(_ name: String) -> some View {
+        accessibilityElement(children: .contain)
+            .accessibilityLabel(name)
     }
 }

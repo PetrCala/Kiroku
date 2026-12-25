@@ -150,9 +150,12 @@ public struct WatchProfile: Codable, Equatable, Sendable {
     /// The visibility the user chose for new sessions, `nil` when they never
     /// did. The server then applies its own default.
     public var visibility: String?
+    /// How many hours after its last drink the server closes a session by
+    /// itself, `nil` when it doesn't.
+    public var autoCloseHours: Double?
 
     private enum CodingKeys: String, CodingKey {
-        case units, orders, servings, palette, unitsToColors, locale, visibility
+        case units, orders, servings, palette, unitsToColors, locale, visibility, autoCloseHours
     }
 
     public init(
@@ -162,7 +165,8 @@ public struct WatchProfile: Codable, Equatable, Sendable {
         palette: WatchPalette = .classic,
         unitsToColors: UnitsToColors = .default,
         locale: String? = nil,
-        visibility: String? = nil
+        visibility: String? = nil,
+        autoCloseHours: Double? = nil
     ) {
         self.units = units
         self.orders = orders
@@ -171,6 +175,7 @@ public struct WatchProfile: Codable, Equatable, Sendable {
         self.unitsToColors = unitsToColors
         self.locale = locale
         self.visibility = visibility
+        self.autoCloseHours = autoCloseHours
     }
 
     public init(from decoder: Decoder) throws {
@@ -182,6 +187,7 @@ public struct WatchProfile: Codable, Equatable, Sendable {
         let orders: LossyMap<[String]>? = field(.orders)
         let servings: LossyMap<DrinkServing>? = field(.servings)
         let visibility: String? = field(.visibility)
+        let autoCloseHours: Double? = field(.autoCloseHours)
         self.init(
             // An empty map is a phone that hasn't loaded the preferences, not
             // a user for whom nothing counts.
@@ -193,7 +199,9 @@ public struct WatchProfile: Codable, Equatable, Sendable {
             locale: field(.locale),
             // The server refuses a `start` with any other word in it, and with
             // the start the whole night.
-            visibility: visibility.flatMap { ["friends", "private"].contains($0) ? $0 : nil }
+            visibility: visibility.flatMap { ["friends", "private"].contains($0) ? $0 : nil },
+            // With none at all, a session would be over as soon as it began.
+            autoCloseHours: autoCloseHours.flatMap { $0 > 0 ? $0 : nil }
         )
     }
 

@@ -24,6 +24,10 @@ final class FlowTests: WatchUITestCase {
         XCTAssertFalse(element("last-drink").exists)
         openDetails()
         tap("discard-session")
+        tap("keep-going")
+        expect("session")
+        tap("discard-session")
+        tap("confirm-discard")
         expect("first-drink")
     }
 

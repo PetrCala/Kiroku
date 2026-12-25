@@ -4,6 +4,8 @@ import SwiftUI
 /// the line is too short for them.
 struct Facts: View {
     let items: [String]
+    /// What VoiceOver says, where that isn't what is written.
+    let spoken: [String]
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -16,6 +18,6 @@ struct Facts: View {
         .neue(13)
         .foregroundStyle(Theme.supporting.color)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(items.joined(separator: ", "))
+        .accessibilityLabel(spoken.joined(separator: ", "))
     }
 }

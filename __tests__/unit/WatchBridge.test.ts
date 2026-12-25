@@ -669,6 +669,21 @@ describe('WatchBridge', () => {
         expect(lastProfile().units).toEqual({beer: 2});
       });
 
+      it('follows the hours after which sessions close by themselves', async () => {
+        expect(lastProfile()).not.toHaveProperty('autoCloseHours');
+
+        answer(ONYXKEYS.CONFIG, {auto_close_default_hours: 24});
+        await settle();
+        expect(lastProfile().autoCloseHours).toBe(24);
+
+        answer(ONYXKEYS.PREFERENCES, {
+          drinks_to_units: {beer: 1.25},
+          auto_close_sessions_after_hours: 'never',
+        });
+        await settle();
+        expect(lastProfile()).not.toHaveProperty('autoCloseHours');
+      });
+
       it('reads the servings from the user own list, without the live session', async () => {
         const beer = (volume: number, ts: number) => ({
           ...V2_SESSION,
