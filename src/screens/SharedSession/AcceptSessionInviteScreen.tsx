@@ -2,8 +2,8 @@ import type {StackScreenProps} from '@react-navigation/stack';
 import React, {useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import {View} from 'react-native';
-import {useOnyx} from 'react-native-onyx';
 import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
+import {useUserData} from '@components/OnyxProvider';
 import JoinSessionActions from '@components/SharedSession/JoinSessionActions';
 import JoinSessionHeader from '@components/SharedSession/JoinSessionHeader';
 import JoinSessionLayout from '@components/SharedSession/JoinSessionLayout';
@@ -13,6 +13,7 @@ import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useLocalize from '@hooks/useLocalize';
+import useMissingProfiles from '@hooks/useMissingProfiles';
 import useOpenSessionWhenMember from '@hooks/useOpenSessionWhenMember';
 import useSharedSessionJoin from '@hooks/useSharedSessionJoin';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
@@ -28,7 +29,6 @@ import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
 import * as SharedSession from '@userActions/SharedSession';
 import type {SharedSessionErrorKind} from '@userActions/SharedSession';
 import {openJoinedSession} from '@userActions/SharedSessionJoin';
-import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type SCREENS from '@src/SCREENS';
 import type {DrinkingSessionId, SessionInvite} from '@src/types/onyx';
@@ -52,17 +52,20 @@ type InviteContentProps = {
  * the same friendship confirmation and choice for the user's own live
  * session as joining by code; declining drops the invite.
  *
- * The invite doesn't name the host yet (`host_uid`, a server follow-up on
- * kiroku-api#213). Without it, the screen can't tell whether joining makes
- * the user friends with someone new: it accepts, and when the server answers
- * 428 it shows the confirmation in general words ("you and the host"). With
- * it, it names the host from the start, like joining by code.
+ * The invite names the host by `host_uid`. The screen loads their profile when
+ * the device doesn't hold it, and names them from the start, like joining by
+ * code. While that first load runs, a friendship can't be agreed to yet.
+ *
+ * Without `host_uid` (an older invite, or a host the server may not show), the
+ * screen can't tell whether joining makes the user friends with someone new:
+ * it accepts, and when the server answers 428 it shows the confirmation in
+ * general words ("you and the host").
  */
 function InviteContent({sessionId, currentUserID}: InviteContentProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const userData = useCurrentUserData();
-  const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);
+  const userDataList = useUserData();
   const storedSessions = useCurrentUserDrinkingSessions();
   const invite = userData?.session_invites?.[sessionId];
 
@@ -84,6 +87,8 @@ function InviteContent({sessionId, currentUserID}: InviteContentProps) {
   const isFriendsWithHost = hostID
     ? hostID === currentUserID || !!userData?.friends?.[hostID]
     : undefined;
+  const {pendingIDs} = useMissingProfiles(hostID ? [hostID] : []);
+  const isHostNamePending = !!hostID && pendingIDs.has(hostID);
   const flow = useSharedSessionJoin({
     target: invite ? {inviteSessionId: sessionId} : undefined,
     isFriendsWithHost,
@@ -205,13 +210,18 @@ function InviteContent({sessionId, currentUserID}: InviteContentProps) {
             lines={lines}
             startTime={getPushIDTime(sessionId)}
           />
-          <JoinSessionPanel flow={flow} hostName={hostName} />
+          <JoinSessionPanel
+            flow={flow}
+            hostName={hostName}
+            isHostNamePending={isHostNamePending}
+          />
         </>
       ),
       footer: (
         <JoinSessionActions
           flow={flow}
           hostName={hostName}
+          isHostNamePending={isHostNamePending}
           secondaryText={translate('sharedSessionJoin.invite.decline')}
           onSecondaryPress={decline}
           isSecondaryLoading={isDeclining}
