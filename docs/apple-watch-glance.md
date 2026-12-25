@@ -80,7 +80,7 @@ There is one live session and one queue of unsent changes per process, and the a
 ## 4. How the face learns the units
 
 1. The app's model calls `GlanceCenter.publish(_:)` whenever what its screens show changes (`GlanceState.swift` in core).
-2. The app writes that small record to a keychain group it shares with the widget, and reloads the widget.
+2. The app writes that small record to a keychain group it shares with the widget, and reloads the widget when it would look different. The system ignores a reload while no widget of ours is on the watch, so the app asks again each time it comes to the front, and a widget looks again by itself every hour.
 3. The widget draws it. Elapsed time ticks by itself.
 
 - **What crosses over** is only what is drawn: start time, the units figure and its word, the scale step and colour, the next drink. Not the credential, the session's name, its note or its id.

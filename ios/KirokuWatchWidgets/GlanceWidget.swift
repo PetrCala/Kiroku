@@ -31,6 +31,10 @@ struct GlanceProvider: TimelineProvider {
     /// launcher that was only drawn for that reason.
     private static let retryAfter: TimeInterval = 15 * 60
 
+    /// When to look again otherwise. A widget added later starts from the last
+    /// timeline, and a redraw the app asked for before that never reached it.
+    private static let refreshAfter: TimeInterval = 60 * 60
+
     func placeholder(in _: Context) -> GlanceEntry {
         .sample
     }
@@ -45,15 +49,12 @@ struct GlanceProvider: TimelineProvider {
 
     func getTimeline(in _: Context, completion: @escaping @Sendable (Timeline<GlanceEntry>) -> Void) {
         let now = Date()
-        switch GlanceStore.shared.read() {
-        case let .found(record):
-            completion(Timeline(entries: entries(record, now: now), policy: .never))
-        case .empty:
-            completion(Timeline(entries: entries(nil, now: now), policy: .never))
-        case .unreadable:
-            let retry = now.addingTimeInterval(Self.retryAfter)
-            completion(Timeline(entries: entries(nil, now: now), policy: .after(retry)))
+        let (record, wait): (GlanceRecord?, TimeInterval) = switch GlanceStore.shared.read() {
+        case let .found(record): (record, Self.refreshAfter)
+        case .empty: (nil, Self.refreshAfter)
+        case .unreadable: (nil, Self.retryAfter)
         }
+        completion(Timeline(entries: entries(record, now: now), policy: .after(now.addingTimeInterval(wait))))
     }
 
     @available(watchOS 11.0, *)

@@ -124,6 +124,12 @@ final class GlancePublisherTests: XCTestCase {
         pass(11)
         try await post(WKApplication.didBecomeActiveNotification)
         XCTAssertEqual(widgets.saves.count, saves + 1)
+
+        // Nothing new to write, but a widget added in the meantime has to be drawn.
+        let redraws = widgets.redraws
+        try await post(WKApplication.didBecomeActiveNotification)
+        XCTAssertEqual(widgets.saves.count, saves + 1)
+        XCTAssertEqual(widgets.redraws, redraws + 1)
     }
 
     private func post(_ name: Notification.Name) async throws {

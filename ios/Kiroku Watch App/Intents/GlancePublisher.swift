@@ -4,7 +4,8 @@
 //
 //  Carries what the app's model publishes to the widgets: writes it where they
 //  can read it, then has the system draw them again if they would look
-//  different. The system counts redraws against a daily allowance.
+//  different. The system counts redraws against a daily allowance, except those
+//  an app asks for while it is on screen.
 //
 
 import Foundation
@@ -61,7 +62,12 @@ final class GlancePublisher {
 
     func start() {
         GlanceCenter.onChange = { [weak self] in self?.receive($0) }
-        observe(WKApplication.didBecomeActiveNotification) { $0.refresh() }
+        // The system ignores a redraw while the widget isn't on the watch, so one
+        // added since then may show an old state. Here another one is free.
+        observe(WKApplication.didBecomeActiveNotification) {
+            $0.refresh()
+            $0.redraw()
+        }
         observe(WKApplication.willResignActiveNotification) { $0.settleNow() }
         // The model may have published before anyone listened, and it won't say
         // the same thing twice.
