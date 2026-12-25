@@ -147,6 +147,26 @@ final class SessionOpOutboxTests: XCTestCase {
         XCTAssertEqual(outbox.snapshot().map(\.opId), ["op-e3"])
     }
 
+    func testASessionStartedWhileADiscardedOnesOpIsOnTheWireIsSentInFull() {
+        for outcome in [SessionOpOutbox.Outcome.success, .refused, .transient] {
+            let outbox = SessionOpOutbox()
+            _ = outbox.enqueue(op("old", sessionId: "-Gone"))
+            outbox.dropOps(forSessionId: "-Gone")
+            XCTAssertEqual(outbox.enqueue(op("start", sessionId: "-New")), .none, "one at a time")
+            XCTAssertEqual(outbox.enqueue(op("drink", sessionId: "-New")), .none)
+
+            var next = outbox.sendCompleted(outcome)
+            if case let .scheduleRetry(generation, _) = next {
+                next = outbox.retryTimerFired(generation: generation)
+            }
+            XCTAssertEqual(sentOp(next)?.opId, "op-start", "after \(outcome)")
+            XCTAssertEqual(sentOp(outbox.sendCompleted(.success))?.opId, "op-drink", "after \(outcome)")
+            XCTAssertEqual(outbox.sendCompleted(.success), .none)
+            XCTAssertFalse(outbox.hasPendingWork)
+            XCTAssertTrue(outbox.refused.isEmpty, "the discarded session's drink isn't a lost one")
+        }
+    }
+
     func testRestoreResumesAQueuePersistedAcrossALaunch() {
         let outbox = SessionOpOutbox()
         _ = outbox.enqueue(op("e1"))
