@@ -10,7 +10,7 @@ import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useNow from '@hooks/useNow';
 import useThemeStyles from '@hooks/useThemeStyles';
-import {dateStringToDate, dateToDateData} from '@libs/DataHandling';
+import {dateStringToDate, formatDate} from '@libs/DataHandling';
 import Navigation from '@libs/Navigation/Navigation';
 import {getDay} from '@libs/ZonedTime';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -105,9 +105,7 @@ function SesssionDateScreen({route}: SessionDateScreenProps) {
           mode="single"
           initialDate={dateStringToDate(selectedDay)}
           maxDate={dateStringToDate(maxDay)}
-          onChangeSingle={date =>
-            setSelectedDay(dateToDateData(date).dateString)
-          }
+          onChangeSingle={date => setSelectedDay(formatDate(date))}
         />
       </View>
       <BottomActionBar>

@@ -13,16 +13,13 @@
 import {timezoneBackwardMap} from '@src/TIMEZONES';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 
+const UTC: SelectedTimezone = 'Etc/UTC';
+
 /**
  * UTC under each name an engine may know it by, best first. `Africa/Abidjan` is
  * a place on UTC all year, for an engine that knows places only.
  */
-const FALLBACK_TIMEZONE_CANDIDATES = [
-  'Etc/UTC',
-  'UTC',
-  'GMT',
-  'Africa/Abidjan',
-] as const;
+const UTC_NAMES: readonly string[] = [UTC, 'UTC', 'GMT', 'Africa/Abidjan'];
 
 /** Whether the engine takes a name. Trying one out builds a formatter, which is slow. */
 const validityCache = new Map<string, boolean>();
@@ -60,19 +57,16 @@ function getCanonicalTimezone(name: string): SelectedTimezone {
   // Stored data can hold anything: a value of another type, or a name such as
   // `constructor`, which every object has.
   if (typeof name !== 'string') {
-    return FALLBACK_TIMEZONE_CANDIDATES[0];
+    return UTC;
   }
   return Object.prototype.hasOwnProperty.call(timezoneBackwardMap, name)
     ? timezoneBackwardMap[name]
     : (name as SelectedTimezone);
 }
 
-/** The first name for UTC this engine takes, or the first one if it takes none. */
+/** UTC under a name this engine takes, if it takes any. */
 function getFallbackTimezone(): SelectedTimezone {
-  return (
-    FALLBACK_TIMEZONE_CANDIDATES.find(isValidTimezone) ??
-    FALLBACK_TIMEZONE_CANDIDATES[0]
-  );
+  return UTC_NAMES.find(isValidTimezone) ?? UTC;
 }
 
 /** Another spelling of the same timezone that this engine takes, or UTC. */

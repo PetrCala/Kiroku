@@ -356,17 +356,19 @@ describe('SessionFeedCard', () => {
   it('draws half a session, with no start yet, next to a whole one', () => {
     const half = makeItem({start_time: undefined, name: 'Half'});
     render(
-      [{...half, sessionId: 's2'}, makeItem()].map(item => (
-        <SessionFeedCard
-          key={item.sessionId}
-          item={item}
-          profile={profile}
-          preferences={preferences}
-          now={NOW}
-          onOpen={onOpen}
-          onOpenMenu={onOpenMenu}
-        />
-      )),
+      <>
+        {[{...half, sessionId: 's2'}, makeItem()].map(item => (
+          <SessionFeedCard
+            key={item.sessionId}
+            item={item}
+            profile={profile}
+            preferences={preferences}
+            now={NOW}
+            onOpen={onOpen}
+            onOpenMenu={onOpenMenu}
+          />
+        ))}
+      </>,
     );
     expect(screen.getByText('Half ·')).toBeTruthy();
     expect(screen.getByText(/^Advent market · ./)).toBeTruthy();

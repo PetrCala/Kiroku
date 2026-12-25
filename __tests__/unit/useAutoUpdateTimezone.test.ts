@@ -58,7 +58,7 @@ function setStored(timezone: Timezone | undefined) {
   mockedUseCurrentUserData.mockReturnValue({
     userID: 'uid-A',
     ...(timezone && {timezone}),
-  } as ReturnType<typeof useCurrentUserData>);
+  } as unknown as ReturnType<typeof useCurrentUserData>);
 }
 
 function setAppOpenAnswered(hasAnswered: boolean | undefined) {

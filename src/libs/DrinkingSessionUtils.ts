@@ -27,7 +27,6 @@ import type {
 } from '@src/types/onyx/DrinkingSession';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import cloneDeep from 'lodash/cloneDeep';
-import min from 'lodash/min';
 import type {ValueOf} from 'type-fest';
 import type {ImageSourcePropType} from 'react-native';
 import type {TranslationPaths} from '@src/languages/types';
@@ -859,36 +858,9 @@ function isDifferentDay(
   session: DrinkingSession,
   timezone: SelectedTimezone,
 ): boolean {
-  return getDay(session.start_time, timezone) !== getSessionDay(session);
-}
-
-/**
- * Earliest `start_time` across a session collection, or undefined if empty.
- */
-function getEarliestSessionStartTime(
-  data:
-    DrinkingSessionList | Record<string, DrinkingSession> | undefined | null,
-): number | undefined {
-  if (isEmptyObject(data)) {
-    return undefined;
-  }
-  return min(Object.values(data).map(session => session.start_time));
-}
-
-/**
- * Get the date on which a user started tracking their alcohol consumption / drinking sessions
- *
- * @param drinkingSessionsData The user's drinking session data
- * @returns [Date | null]
- */
-function getUserTrackingStartDate(
-  data: DrinkingSessionList | undefined | null,
-): Date | null {
-  const earliestTimestamp = getEarliestSessionStartTime(data);
-  if (!earliestTimestamp) {
-    return null;
-  }
-  return new Date(earliestTimestamp);
+  return (
+    getDay(Number(session.start_time), timezone) !== getSessionDay(session)
+  );
 }
 
 /**
@@ -1007,7 +979,6 @@ export {
   getDayEntryStart,
   getDrinkingSessionData,
   getDrinkingSessionOnyxKey,
-  getEarliestSessionStartTime,
   getEmptySession,
   getIconForSession,
   getLastSession,
@@ -1019,7 +990,6 @@ export {
   getSessionTypeTitle,
   getSingleDayDrinkingSessions,
   getSingleMonthDrinkingSessions,
-  getUserTrackingStartDate,
   isDifferentDay,
   modifySessionDrinks,
   modifySessionEntries,

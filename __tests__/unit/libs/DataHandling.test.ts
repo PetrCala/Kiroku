@@ -60,8 +60,8 @@ describe('dateStringToDate', () => {
     // No midnight on these: Cairo, Santiago.
     '2026-04-24',
     '2026-09-06',
-  ] as DateString[])('is noon of that day on this device: %s', day => {
-    const date = dateStringToDate(day);
+  ])('is noon of that day on this device: %s', day => {
+    const date = dateStringToDate(day as DateString);
     expect(formatDate(date)).toBe(day);
     expect(date.getHours()).toBe(12);
   });

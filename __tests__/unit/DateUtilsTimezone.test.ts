@@ -158,7 +158,10 @@ describe('getSessionTimezone and getSessionDay', () => {
   });
 
   it("are the account's for a session without a timezone, not the device's", () => {
-    const session = {start_time: Date.UTC(2026, 11, 24, 23, 30)};
+    const session = {
+      start_time: Date.UTC(2026, 11, 24, 23, 30),
+      timezone: undefined,
+    };
     expect(getSessionTimezone(session)).toBe('Europe/Prague');
     expect(getSessionTimezone(undefined)).toBe('Europe/Prague');
     expect(getSessionDay(session)).toBe('2026-12-25');
@@ -174,7 +177,10 @@ describe('getSessionTimezone and getSessionDay', () => {
 
   it("are the device's while there is no account data", async () => {
     await store({});
-    const session = {start_time: Date.UTC(2026, 11, 25, 2, 0)};
+    const session = {
+      start_time: Date.UTC(2026, 11, 25, 2, 0),
+      timezone: undefined,
+    };
     expect(getSessionTimezone(session)).toBe('America/New_York');
     expect(getSessionDay(session)).toBe('2026-12-24');
   });
