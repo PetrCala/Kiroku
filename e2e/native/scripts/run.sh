@@ -56,7 +56,8 @@ function print_screen {
 # For lines of the app's own log, which can hold a request with its token. Takes out quoted text,
 # anything after a brace, email addresses, and long words with a digit in them (tokens and ids).
 function redact {
-    perl -pe 's/\{.*$/{.../; s/"[^"\n]*("|$)/"..."/g; s/\S+@\S+/.../g; s/[\w-]{20,}/$& =~ m{\d} ? "..." : $&/ge'
+    # A native stack trace holds only function names, which look like tokens to the last rule.
+    perl -pe 'next if /#\d\d pc [0-9a-f]+/; s/\{.*$/{.../; s/"[^"\n]*("|$)/"..."/g; s/\S+@\S+/.../g; s/[\w-]{20,}/$& =~ m{\d} ? "..." : $&/ge'
 }
 
 # screenrecord stops after three minutes on most versions, so a flow is recorded in parts.
@@ -198,10 +199,11 @@ function run_flow {
     fi
 
     # A flow in which the system has to kill the app says so with "# starts: 2" in its first line.
+    # Android 7 keeps the app running there, so it isn't checked.
     local expected starts
     expected="$(head -1 "$FLOWS_DIR/$name.yaml" | sed -nE 's/^# starts: ([0-9]+)$/\1/p')"
     starts="$(tail -n "+$from" "$LOGCAT" | grep -acE "am_proc_start.*[,:]$MAESTRO_APP_ID,")"
-    if [[ -n "$expected" ]] && ((starts < expected)); then
+    if [[ -n "$expected" ]] && ((API_LEVEL >= 28 && starts < expected)); then
         status='failed'
         echo "::error::The app was started $starts times and not $expected, so the system never killed it."
     fi
