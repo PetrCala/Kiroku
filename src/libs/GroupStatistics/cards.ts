@@ -22,8 +22,9 @@ const PAIR_FIGURES = [
 
 /**
  * The largest figure of either period. Alcohol-free days are measured against
- * the days there are instead, so that every bar says which part of them it is:
- * all of February as well when it's compared with a longer January.
+ * the days of the longer of the two periods instead, so that a bar says which
+ * part of them it is. Next to January, a February without a drink is 28 days of
+ * 31, and its bar isn't full.
  */
 function getScale(
   figure: CardFigure,

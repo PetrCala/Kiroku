@@ -103,7 +103,7 @@ function look(
     comparison = 'previous',
     weekStart = 1,
     drinksToUnits = UNITS,
-    group = buildGroup(),
+    group = buildGroup({shares_month: true, shares_statistics: 'amounts'}),
     friends = FRIENDS,
   }: LookOptions = {},
 ): {people: ComparedPerson[]; context: StatisticsContext} {

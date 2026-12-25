@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/naming-convention -- the made-up histories are keyed by their days */
-import {getBarPart, getPairCards} from '@libs/GroupStatistics';
+import {getBarPart, getCard, getPairCards} from '@libs/GroupStatistics';
 import type {CardFigure} from '@libs/GroupStatistics';
 import {
   compareWindows,
@@ -14,7 +14,7 @@ import {
   makeLedger,
   windowOf,
 } from '../../../utils/ledgerSessions';
-import {KUBA, ME, TERKA} from '../../../utils/groupFixtures';
+import {buildGroup, KUBA, ME, TERKA} from '../../../utils/groupFixtures';
 import {
   beers,
   buildGroupStatistics,
@@ -430,6 +430,19 @@ describe('two people side by side', () => {
     ].forEach(people => {
       expect(pairOf(people).map(({figure}) => figure)).toEqual(['freeDays']);
     });
+  });
+
+  it('shows no units from before the user chose to share less', () => {
+    const {people, context} = look(
+      buildGroupStatistics({people: {[ME]: mine, [KUBA]: theirs}}),
+      {group: buildGroup({shares_month: true, shares_statistics: 'days'})},
+    );
+    const cards = getPairCards(people, KUBA, context);
+    expect(cards.map(({figure}) => figure)).toEqual(['freeDays']);
+    expect(getCard('units', people, context).rows).toMatchObject([
+      {userID: ME, state: 'daysOnly'},
+      {userID: KUBA, state: 'daysOnly'},
+    ]);
   });
 
   it('is empty once the other one is gone', () => {

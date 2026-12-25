@@ -44,7 +44,7 @@ function optionsOf(
       people &&
       getComparedPeople({
         statistics: buildGroupStatistics({until, people}),
-        group: buildGroup(),
+        group: buildGroup({shares_statistics: 'amounts'}),
         userID: ME,
         friends: FRIENDS,
       }),
@@ -232,9 +232,18 @@ describe('which days to ask for', () => {
   it.each(KINDS)('has the next %s back there before it is on screen', kind => {
     (['previous', 'yearBefore'] as const).forEach(comparison => {
       for (let offset = 0; offset > -60; offset -= 1) {
-        const [, wanted] = range('2026-12-24', kind, offset, comparison);
+        const [neededNow, wanted] = range(
+          '2026-12-24',
+          kind,
+          offset,
+          comparison,
+        );
         const [neededNext] = range('2026-12-24', kind, offset - 1, comparison);
-        expect(wanted <= neededNext).toBe(true);
+        expect(wanted).toBe(neededNext);
+        expect(wanted < neededNow).toBe(true);
+        // The spec (7.4) asks for the start of the period two before.
+        const {window} = getPeriod(kind, offset - 2, optionsOf(undefined));
+        expect(wanted <= toDayKey(window.start)).toBe(true);
       }
     });
   });

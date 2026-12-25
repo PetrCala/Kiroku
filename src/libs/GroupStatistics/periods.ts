@@ -100,24 +100,20 @@ function getNeededFrom(
 }
 
 /**
- * Which days a period needs, and from which day on to ask: from the start of the
- * period two before it (docs/group-statistics.md, 7.4), and from what the one
- * before it needs if that's earlier, so that a step back never has to wait.
+ * Which days a period needs, and from which day on to ask: from the first one
+ * that the period before it needs, so that a step back never has to wait. That's
+ * never later than what this one needs, nor than the start of the period two
+ * before it (docs/group-statistics.md, 7.4).
  */
 function getStatisticsRange(
   period: Period,
   comparison: ReferenceKind,
   options: PeriodOptions,
 ): StatisticsRange {
-  const {kind, offset} = period;
-  const needed = getNeededFrom(period, comparison, options);
+  const before = getPeriod(period.kind, period.offset - 1, options);
   return {
-    needed,
-    wanted: Math.min(
-      needed,
-      getPeriod(kind, offset - 2, options).window.start,
-      getNeededFrom(getPeriod(kind, offset - 1, options), comparison, options),
-    ),
+    needed: getNeededFrom(period, comparison, options),
+    wanted: getNeededFrom(before, comparison, options),
   };
 }
 

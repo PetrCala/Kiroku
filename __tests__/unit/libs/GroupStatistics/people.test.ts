@@ -14,7 +14,7 @@ import {
   FRIENDS,
 } from '../../../utils/groupStatisticsFixtures';
 
-const group = buildGroup();
+const group = buildGroup({shares_month: true, shares_statistics: 'amounts'});
 
 function peopleOf(
   people: Record<string, GroupStatisticsPerson>,
@@ -43,6 +43,7 @@ describe('who is compared', () => {
       TERKA,
     ]);
     const renamed = buildGroup({
+      shares_statistics: 'amounts',
       member_profiles: {
         [KUBA]: {display_name: 'Žaneta'},
         [TERKA]: {display_name: 'Čeněk', photo_url: 'https://photo'},
@@ -58,13 +59,24 @@ describe('who is compared', () => {
     expect(people?.map(({isMe}) => isMe)).toEqual([true, false, false]);
   });
 
-  it('leaves out who is not a friend any more, and who left the group', () => {
-    const people = peopleOf({
-      ...everybody,
-      [ADAM]: drinker({'2026-12-01': 1}),
-      gone: drinker({'2026-12-01': 1}),
-    });
-    expect(people?.map(({userID}) => userID)).toEqual([ME, KUBA, TERKA]);
+  it('leaves out who is in the group and not a friend any more', () => {
+    const answer = {...everybody, [ADAM]: drinker({'2026-12-01': 1})};
+    expect(group.members).toHaveProperty(ADAM);
+    expect(peopleOf(answer)?.map(({userID}) => userID)).toEqual([
+      ME,
+      KUBA,
+      TERKA,
+    ]);
+  });
+
+  it('leaves out who is a friend and has left the group', () => {
+    const {[KUBA]: _left, ...members} = group.members;
+    expect(FRIENDS).toHaveProperty(KUBA);
+    expect(
+      peopleOf(everybody, {group: {...group, members}})?.map(
+        ({userID}) => userID,
+      ),
+    ).toEqual([ME, TERKA]);
   });
 
   it('is not known before there is an answer', () => {
@@ -104,6 +116,44 @@ describe('who is compared', () => {
         },
       }) ?? [];
     expect(me.level).toBe('days');
+  });
+
+  it.each(['days', undefined] as const)(
+    'has no amounts, the own ones neither, for a user who shares %s',
+    level => {
+      const people = peopleOf(
+        {...everybody, [TERKA]: {shares: 'month'}},
+        {group: {...group, shares_statistics: level}},
+      );
+      expect(people?.map(person => person.level)).toEqual([
+        'days',
+        'days',
+        'month',
+      ]);
+      expect(people?.map(({days}) => days)).toEqual([
+        [{day: toDayNumber('2026-12-01')}],
+        [{day: toDayNumber('2026-12-01')}],
+        [],
+      ]);
+    },
+  );
+
+  it('has no days of somebody who only compares months, whatever came', () => {
+    const [, kuba] =
+      peopleOf({
+        ...everybody,
+        [KUBA]: {shares: 'month', days: {'2026-12-01': beers(1)}},
+      }) ?? [];
+    expect(kuba).toMatchObject({userID: KUBA, level: 'month', days: []});
+  });
+
+  it('has no amounts of somebody at days, whatever came', () => {
+    const [, kuba] =
+      peopleOf({
+        ...everybody,
+        [KUBA]: {shares: 'days', days: {'2026-12-01': beers(1)}},
+      }) ?? [];
+    expect(kuba.days).toEqual([{day: toDayNumber('2026-12-01')}]);
   });
 
   it('knows from when on somebody is all here', () => {

@@ -119,6 +119,7 @@ function makeWorld(
     },
     group: {
       ...base,
+      shares_statistics: 'amounts',
       members: Object.fromEntries(
         userIDs.map(userID => [userID, base.members[ME]]),
       ),

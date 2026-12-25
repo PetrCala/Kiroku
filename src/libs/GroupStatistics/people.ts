@@ -9,15 +9,39 @@ import type Locale from '@src/types/onyx/Locale';
 import type {UserID, UserList} from '@src/types/onyx/OnyxCommon';
 import type {ComparedPerson, PersonDay} from './types';
 
-function getDays({days, shares}: GroupStatisticsPerson): PersonDay[] {
-  if (shares === 'month') {
+/**
+ * What there is to see of somebody. The server sends no amounts to a user who
+ * doesn't show their own. What's stored can be from before they chose to show
+ * less, so it's held to that here too, for their own row as well.
+ */
+function getLevel(
+  {days, shares}: GroupStatisticsPerson,
+  group: Group | null | undefined,
+): ComparedPerson['level'] {
+  if (shares !== 'amounts') {
+    return shares;
+  }
+  // A day that came without its amounts would count as none.
+  const hasAmounts = Object.values(days ?? {}).every(
+    content => typeof content === 'object',
+  );
+  return hasAmounts && group?.shares_statistics === 'amounts'
+    ? 'amounts'
+    : 'days';
+}
+
+function getDays(
+  {days}: GroupStatisticsPerson,
+  level: ComparedPerson['level'],
+): PersonDay[] {
+  if (level === 'month') {
     return [];
   }
   return Object.entries(days ?? {})
     .map(([key, content]) => ({
       day: toDayNumber(key),
       amounts:
-        shares === 'amounts' && typeof content === 'object'
+        level === 'amounts' && typeof content === 'object'
           ? content
           : undefined,
     }))
@@ -69,16 +93,13 @@ function getComparedPeople({
         (personID === userID || !!friends?.[personID]),
     )
     .map(([personID, person]) => {
-      const days = getDays(person);
-      // A day without its amounts would count as none.
-      const hasAmounts = days.every(({amounts}) => !!amounts);
+      const level = getLevel(person, group);
       return {
         userID: personID,
         profile: group?.member_profiles?.[personID],
         isMe: personID === userID,
-        level:
-          person.shares === 'amounts' && !hasAmounts ? 'days' : person.shares,
-        days,
+        level,
+        days: getDays(person, level),
         firstDay:
           person.from === undefined ? undefined : toDayNumber(person.from),
         completeFrom: getCompleteFrom(person, statistics.since),
