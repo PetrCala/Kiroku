@@ -23,7 +23,8 @@ appId: ${MAESTRO_APP_ID}
       id: 'Live Session Screen'
     timeout: 30000
 - takeScreenshot: 02-back-in-the-app
-- pressKey: Lock
+# Off and on again.
+- pressKey: Power
 - pressKey: Power
 - waitForAnimationToEnd:
     timeout: 3000

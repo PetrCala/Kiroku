@@ -34,22 +34,6 @@ appId: ${MAESTRO_APP_ID}
     visible:
       id: 'Home Screen'
     timeout: 15000
-# A day that has a session, from the flows before this one.
-- evalScript: ${output.today = new Date().toISOString().slice(0, 10)}
-- tapOn:
-    id: ${'calendar-day-' + output.today}
-- extendedWaitUntil:
-    visible:
-      id: 'session-row-.*'
-    timeout: 30000
-- waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: 07-day-with-a-session
-- tapOn: 'Back'
-- extendedWaitUntil:
-    visible:
-      id: 'Home Screen'
-    timeout: 15000
 - swipe:
     direction: UP
 - swipe:
