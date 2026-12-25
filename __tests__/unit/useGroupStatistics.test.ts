@@ -116,8 +116,10 @@ const getRange = jest.fn<StatisticsRange, [today: DayNumber]>(() => ({
   wanted: toDayNumber(wanted),
 }));
 
+let groupID = GROUP_ID;
+
 async function render() {
-  const hook = renderHook(() => useGroupStatistics(GROUP_ID, getRange));
+  const hook = renderHook(() => useGroupStatistics(groupID, getRange));
   await act(async () => {});
   return {
     ...hook,
@@ -138,6 +140,7 @@ beforeEach(() => {
   mockStatus = 'loaded';
   needed = '2026-10-31';
   wanted = '2026-10-01';
+  groupID = GROUP_ID;
   mockedOpen.mockResolvedValue(undefined);
   mockedIsFresh.mockReturnValue(false);
   hold();
@@ -239,13 +242,14 @@ describe('useGroupStatistics', () => {
     wanted = '2026-08-31';
     mockedOpen.mockReturnValue(new Promise(() => {}));
     await look();
-    expect(mockedOpen.mock.calls).toEqual([[GROUP_ID, '2026-08-31']]);
+    // With the rest of that year, for whoever goes on.
+    expect(mockedOpen.mock.calls).toEqual([[GROUP_ID, '2026-01-01']]);
     expect(result.current).toMatchObject({isCovered: true, isLoading: false});
 
     needed = '2026-08-31';
     wanted = '2026-08-01';
     await look();
-    expect(mockedOpen).toHaveBeenLastCalledWith(GROUP_ID, '2026-08-01');
+    expect(mockedOpen).toHaveBeenLastCalledWith(GROUP_ID, '2026-01-01');
     expect(result.current).toMatchObject({isCovered: false, isLoading: true});
   });
 
@@ -267,6 +271,98 @@ describe('useGroupStatistics', () => {
     expect(result.current).toMatchObject({
       errorKind: undefined,
       isLoading: true,
+    });
+  });
+
+  it('forgets an old failure when it reads the same days again', async () => {
+    mockedIsFresh.mockImplementation((_, since) => since === undefined);
+    needed = '2026-08-31';
+    wanted = '2026-08-01';
+    mockedOpen.mockRejectedValue({kind: 'unknown'});
+    const {result, look} = await render();
+    expect(result.current.errorKind).toBe('unknown');
+
+    // The days of another period are all here.
+    needed = '2026-10-31';
+    wanted = '2026-10-01';
+    await look();
+    expect(result.current.errorKind).toBeUndefined();
+
+    mockedOpen.mockReturnValue(new Promise(() => {}));
+    needed = '2026-08-31';
+    wanted = '2026-08-01';
+    await look();
+    expect(mockedOpen).toHaveBeenCalledTimes(2);
+    expect(result.current).toMatchObject({
+      errorKind: undefined,
+      isLoading: true,
+    });
+  });
+
+  describe('of one group and then another', () => {
+    const OTHER_ID = '-Nother0000000000000';
+    const settlers: Record<string, {pass: () => void; fail: () => void}> = {};
+
+    beforeEach(() => {
+      holdNothing();
+      mockStore = {
+        ...mockStore,
+        [`${ONYXKEYS.COLLECTION.GROUP}${OTHER_ID}`]: mockStore[GROUP_KEY],
+        [ONYXKEYS.GROUP_LIST]: {
+          groups: {
+            [GROUP_ID]: buildGroupListItem(),
+            [OTHER_ID]: buildGroupListItem(),
+          },
+          invites: {},
+        },
+      };
+      mockedOpen.mockImplementation(
+        id =>
+          new Promise((resolve, reject) => {
+            settlers[id] = {
+              pass: resolve,
+              fail: () =>
+                reject(Object.assign(new Error('No'), {kind: 'rate_limited'})),
+            };
+          }),
+      );
+    });
+
+    it('does not say of one what went wrong with the other', async () => {
+      const {result, look} = await render();
+      await act(async () => settlers[GROUP_ID].fail());
+      expect(result.current.errorKind).toBe('rate_limited');
+      groupID = OTHER_ID;
+      await look();
+      expect(result.current).toMatchObject({
+        errorKind: undefined,
+        isLoading: true,
+      });
+    });
+
+    it('keeps what went wrong with one when the other comes late', async () => {
+      const {result, look} = await render();
+      groupID = OTHER_ID;
+      await look();
+      await act(async () => settlers[OTHER_ID].fail());
+      await act(async () => settlers[GROUP_ID].pass());
+      expect(result.current).toMatchObject({
+        errorKind: 'rate_limited',
+        isLoading: false,
+      });
+    });
+  });
+
+  it('says that days are missing when they were asked for a moment ago', async () => {
+    needed = '2026-08-31';
+    wanted = '2026-08-01';
+    mockedIsFresh.mockReturnValue(true);
+    const {result} = await render();
+    expect(mockedOpen).not.toHaveBeenCalled();
+    expect(result.current).toMatchObject({
+      isCovered: false,
+      isLoading: false,
+      errorKind: 'unknown',
     });
   });
 

@@ -20,6 +20,7 @@ import type * as HttpUtilsModule from '@libs/HttpUtils';
 import {getPeriod} from '@libs/Statistics/ledger';
 import type {DayNumber} from '@libs/Statistics/ledger';
 import {KEYS_TO_PRESERVE} from '@userActions/App';
+import {getGroupErrorKind} from '@userActions/Group';
 import {
   isGroupStatisticsFresh,
   openGroupStatistics,
@@ -27,12 +28,13 @@ import {
 } from '@userActions/GroupStatistics';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {GroupStatistics} from '@src/types/onyx';
+import type {GroupStatistics, GroupStatisticsPeriodKind} from '@src/types/onyx';
 import {
   buildGroup,
   buildGroupListItem,
   GROUP_ID,
   GROUP_KEY,
+  KUBA,
   ME,
 } from '../utils/groupFixtures';
 import {
@@ -147,8 +149,21 @@ let floor = '';
 let respond: (since: string) => unknown = () => undefined;
 const respondWithDays = (since: string) =>
   answer(GROUP_STATISTICS_KEY, answerFrom(since, floor));
-const refuse = (status: number) => () =>
-  Promise.reject(new HttpsError({message: 'Nope', status: String(status)}));
+const refuse =
+  (status: number, data: Record<string, unknown> = {}) =>
+  () =>
+    Promise.reject(
+      new HttpsError({message: 'Nope', status: String(status), data}),
+    );
+const refuseSharing = refuse(409, {reason: 'not_sharing'});
+
+/** An answer from before Kuba stopped. */
+const withKuba = buildGroupStatistics({
+  people: {
+    [ME]: drinker({'2026-12-05': 1}),
+    [KUBA]: drinker({'2026-12-06': 9}),
+  },
+});
 
 /** The first day of every read so far. */
 const asked = (): unknown[] =>
@@ -207,12 +222,13 @@ async function signIn(): Promise<void> {
   await settle();
 }
 
-/** The month that many back, compared with the one before. */
+/** The period that many back, compared with the one before. */
+let kind: GroupStatisticsPeriodKind = 'month';
 let offset = 0;
 const getRange = (today: DayNumber) => {
   const options = getPeriodOptions({today, weekStart: 1, people: undefined});
   return getStatisticsRange(
-    getPeriod('month', offset, options),
+    getPeriod(kind, offset, options),
     'previous',
     options,
   );
@@ -231,6 +247,7 @@ beforeEach(async () => {
   userCount += 1;
   mockUserID = `me-${userCount}`;
   mockIsEnabled = true;
+  kind = 'month';
   offset = 0;
   floor = '';
   respond = respondWithDays;
@@ -292,24 +309,17 @@ describe('a visit', () => {
 });
 
 describe('going back in time', () => {
-  it('has the next month there before it is on screen', async () => {
+  it('has the next month there before it is on screen, at two more reads a year', async () => {
     const {result, rerender} = openScreen();
     await settle();
-    for (let step = 0; step < 6; step++) {
+    for (let step = 0; step < 12; step++) {
       offset -= 1;
       rerender({});
       expect(result.current.isCovered).toBe(true);
       // eslint-disable-next-line no-await-in-loop -- a person taps one at a time
       await settle();
     }
-    // Two steps had their days already: an answer begins on the 1st of a month.
-    expect(asked()).toEqual([
-      '2026-10-01',
-      '2026-08-31',
-      '2026-07-01',
-      '2026-05-31',
-      '2026-03-31',
-    ]);
+    expect(asked()).toEqual(['2026-10-01', '2026-01-01', '2025-01-01']);
   });
 
   it('asks for nothing more once everybody has begun', async () => {
@@ -325,19 +335,31 @@ describe('going back in time', () => {
     expect(result.current).toMatchObject({isCovered: true, isLoading: false});
   });
 
-  it('never leaves less on the device than it had', async () => {
-    offset = -6;
-    const {rerender} = openScreen();
+  it('asks for no more than the period on screen once that is a later one', async () => {
+    kind = 'year';
+    const {result, rerender} = openScreen();
     await settle();
-    const deepest = await storedSince();
-    offset = 0;
+    kind = 'month';
     rerender({});
-    const later = Date.now() + CONST.GROUP.STATISTICS_REFRESH_INTERVAL;
-    jest.spyOn(Date, 'now').mockReturnValue(later);
+    await settle();
+    expect(asked()).toEqual(['2024-01-01']);
+
+    const start = Date.now();
+    const now = jest.spyOn(Date, 'now');
+    now.mockReturnValue(start + CONST.GROUP.STATISTICS_REFRESH_INTERVAL);
     act(() => mockComeToFront());
     await settle();
-    expect(asked()).toHaveLength(2);
-    expect(await storedSince()).toBe(deepest);
+    expect(asked()).toEqual(['2024-01-01', '2026-10-01']);
+    expect(await storedSince()).toBe('2026-10-01');
+    expect(result.current).toMatchObject({isCovered: true, isLoading: false});
+
+    // The year is read again for somebody who goes back to it, and only then.
+    kind = 'year';
+    rerender({});
+    expect(result.current).toMatchObject({isCovered: false, isLoading: true});
+    await settle();
+    expect(asked()).toEqual(['2024-01-01', '2026-10-01', '2024-01-01']);
+    expect(result.current).toMatchObject({isCovered: true, isLoading: false});
   });
 
   it('is one read more for whoever wants older days than the one on its way', async () => {
@@ -384,22 +406,57 @@ describe('no loop', () => {
     floor = '2026-11-01';
     const {result, rerender} = openScreen();
     await settle();
-    expect(asked()).toEqual(['2026-10-01']);
+    // What came is short, so it tries for the rest of the year, and that's it.
+    expect(asked()).toEqual(['2026-10-01', '2026-01-01']);
+    const noMore = {
+      isCovered: false,
+      isLoading: false,
+      errorKind: 'unknown',
+    };
+    expect(result.current).toMatchObject(noMore);
+    act(() => mockComeToFront());
+    rerender({});
+    await settle();
+    expect(asked()).toHaveLength(2);
+
+    // Asked for already, with the rest of that year.
+    offset = -3;
+    rerender({});
+    await settle();
+    expect(asked()).toHaveLength(2);
+    expect(result.current).toMatchObject(noMore);
+
+    offset = -12;
+    rerender({});
+    await settle();
+    expect(asked()).toEqual(['2026-10-01', '2026-01-01', '2025-01-01']);
+    expect(result.current).toMatchObject(noMore);
+  });
+
+  it('comes of opening the screen again on days the server does not have', async () => {
+    floor = '2026-11-01';
+    const first = openScreen();
+    await settle();
+    first.unmount();
+    const before = asked().length;
+    const {result} = openScreen();
+    await settle();
+    expect(asked()).toHaveLength(before);
+    // Nothing is on its way, so there's nothing to wait for.
     expect(result.current).toMatchObject({
       isCovered: false,
       isLoading: false,
       errorKind: 'unknown',
     });
-    act(() => mockComeToFront());
-    rerender({});
-    await settle();
-    expect(asked()).toHaveLength(1);
 
-    offset = -1;
-    rerender({});
+    floor = '';
+    await act(() => result.current.refresh());
     await settle();
-    expect(asked()).toHaveLength(2);
-    expect(result.current.isLoading).toBe(false);
+    expect(asked()).toHaveLength(before + 1);
+    expect(result.current).toMatchObject({
+      isCovered: true,
+      errorKind: undefined,
+    });
   });
 
   it.each([
@@ -464,6 +521,119 @@ describe('a row that goes away', () => {
     await settle();
     expect(asked()).toHaveLength(2);
     expect(result.current).toMatchObject({isCovered: true, isLoading: false});
+  });
+
+  /** Kuba's days are on the device, and on their way once more. */
+  async function readWhileKubaIsThere() {
+    await openGroupStatistics(GROUP_ID, '2026-10-01');
+    await Onyx.set(GROUP_STATISTICS_KEY, withKuba);
+    let land = () => {};
+    respond = () =>
+      new Promise(resolve => {
+        land = () => resolve(answer(GROUP_STATISTICS_KEY, withKuba));
+      });
+    const read = openGroupStatistics(GROUP_ID, '2026-08-01');
+    const outcome = read.then(
+      () => undefined,
+      (error: unknown) => getGroupErrorKind(error),
+    );
+    await settle();
+    return {land: () => land(), outcome};
+  }
+
+  it('is not on the device again once the user has stopped', async () => {
+    const {land, outcome} = await readWhileKubaIsThere();
+    await Onyx.multiSet({
+      [GROUP_STATISTICS_KEY]: null,
+      [GROUP_KEY]: buildGroup({shares_month: false}),
+    });
+    respond = refuseSharing;
+    land();
+    expect(await outcome).toBe('not_sharing');
+    await settle();
+    expect(await stored(GROUP_STATISTICS_KEY)).toBeUndefined();
+  });
+
+  it('is not on the device again when the second read fails', async () => {
+    const {land, outcome} = await readWhileKubaIsThere();
+    await Onyx.set(GROUP_STATISTICS_KEY, null);
+    respond = refuse(500);
+    land();
+    expect(await outcome).toBe('unknown');
+    await settle();
+    expect(await stored(GROUP_STATISTICS_KEY)).toBeUndefined();
+    expect(isGroupStatisticsFresh(GROUP_ID)).toBe(false);
+
+    respond = respondWithDays;
+    const before = asked().length;
+    const {result} = openScreen();
+    await settle();
+    expect(asked()).toHaveLength(before + 1);
+    expect(result.current.isCovered).toBe(true);
+  });
+
+  it('is gone before the second read is answered', async () => {
+    const {land, outcome} = await readWhileKubaIsThere();
+    await Onyx.set(GROUP_STATISTICS_KEY, null);
+    const waiting = holdAnswers();
+    land();
+    await settle();
+    expect(asked()).toHaveLength(3);
+    expect(await stored(GROUP_STATISTICS_KEY)).toBeUndefined();
+
+    // Taking it away here isn't taken for one more removal.
+    waiting[0]();
+    expect(await outcome).toBeUndefined();
+    await settle();
+    expect(asked()).toHaveLength(3);
+    expect(await storedSince()).toBe('2026-08-01');
+  });
+
+  it('takes nothing away from another group', async () => {
+    const other =
+      `${ONYXKEYS.COLLECTION.GROUP_STATISTICS}-Nother0000000000000` as const;
+    await Onyx.set(other, withKuba);
+    const {land, outcome} = await readWhileKubaIsThere();
+    await Onyx.set(other, null);
+    land();
+    expect(await outcome).toBeUndefined();
+    expect(asked()).toHaveLength(2);
+    expect(await stored(GROUP_STATISTICS_KEY)).toEqual(withKuba);
+  });
+});
+
+describe('a server that says the user does not compare', () => {
+  it('leaves nobody on screen or on the device', async () => {
+    const {result} = openScreen();
+    await settle();
+    expect(result.current.isCovered).toBe(true);
+
+    respond = refuseSharing;
+    await act(() => result.current.refresh());
+    await settle();
+    expect(result.current).toMatchObject({
+      statistics: undefined,
+      isCovered: false,
+      isLoading: false,
+      errorKind: 'not_sharing',
+    });
+    expect(await stored(GROUP_STATISTICS_KEY)).toBeUndefined();
+    expect(isGroupStatisticsFresh(GROUP_ID)).toBe(false);
+    // The visit, the refresh, and once more because the days are gone.
+    expect(asked()).toHaveLength(3);
+  });
+
+  it('is the only one that does: another failure takes nothing away', async () => {
+    const {result} = openScreen();
+    await settle();
+    respond = refuse(409);
+    await act(() => result.current.refresh());
+    await settle();
+    expect(result.current).toMatchObject({
+      isCovered: true,
+      errorKind: 'conflict',
+    });
+    expect(await storedSince()).toBe('2026-10-01');
   });
 });
 

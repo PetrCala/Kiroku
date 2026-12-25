@@ -12,7 +12,7 @@ import type {
   GroupStatisticsView,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
-import {shareRead, withGroupCheck} from './Group';
+import {getGroupErrorKind, shareRead, withGroupCheck} from './Group';
 import type {SharedRead} from './Group';
 
 /**
@@ -25,19 +25,26 @@ import type {SharedRead} from './Group';
 
 let storedStatistics: Record<string, GroupStatistics | undefined> = {};
 /**
- * Counts the times somebody's statistics went away, which is how the server
- * takes a row off every phone. An answer that was asked for before it can still
- * have it.
+ * Counts by key the times the statistics of a group went away, which is how the
+ * server takes a row off every phone. An answer that was asked for before it can
+ * still have it.
+ *
+ * Onyx doesn't report a removal of what isn't there, so one that comes during
+ * the first read of a group isn't counted. The server looks at who shares what
+ * again after it has read everybody's days, so that leaves only the time an
+ * answer is on its way back, and the next read puts it right.
  */
-let removedCount = 0;
+const removedCounts: Record<string, number> = {};
 Onyx.connectWithoutView({
   key: ONYXKEYS.COLLECTION.GROUP_STATISTICS,
   waitForCollectionCallback: true,
   callback: value => {
     const statistics: typeof storedStatistics = value ?? {};
-    if (Object.keys(storedStatistics).some(key => !statistics[key])) {
-      removedCount += 1;
-    }
+    Object.keys(storedStatistics)
+      .filter(key => storedStatistics[key] && !statistics[key])
+      .forEach(key => {
+        removedCounts[key] = (removedCounts[key] ?? 0) + 1;
+      });
     storedStatistics = statistics;
   },
 });
@@ -68,11 +75,14 @@ function getReadKey(groupID: GroupID, userID: UserID | undefined): string {
   return `${userID}_${groupID}`;
 }
 
-function getEarliest(...days: Array<string | undefined>): string | undefined {
-  return days
-    .filter(day => day !== undefined)
-    .sort()
-    .at(0);
+function getStoredKey(
+  groupID: GroupID,
+): `${typeof ONYXKEYS.COLLECTION.GROUP_STATISTICS}${GroupID}` {
+  return `${ONYXKEYS.COLLECTION.GROUP_STATISTICS}${groupID}`;
+}
+
+function getEarliest(day: string, other: string | undefined): string {
+  return other !== undefined && other < day ? other : day;
 }
 
 /**
@@ -93,9 +103,26 @@ function isGroupStatisticsFresh(groupID: GroupID, since?: string): boolean {
 }
 
 /**
+ * Take a group's statistics off this device, and forget that they were read:
+ * they have somebody in them who isn't to be seen any more.
+ */
+function forgetGroupStatistics(groupID: GroupID): void {
+  const storedKey = getStoredKey(groupID);
+  lastReads.byGroup.delete(groupID);
+  // Onyx reports this a moment later. By then it's known here, so it doesn't
+  // count as one more removal by the server.
+  storedStatistics = {...storedStatistics, [storedKey]: undefined};
+  Onyx.set(storedKey, null);
+}
+
+/**
  * Ask for a group's statistics, and note when they came. Like the month
  * (`openGroupMonths`), it's given up at a sign-out, and asked for once more when
  * somebody's row went away meanwhile.
+ *
+ * An answer is on the device before anything here sees it. So one that can have
+ * a row too many is taken away at once, and not when there's a better one, which
+ * may never come.
  */
 async function readGroupStatistics(
   groupID: GroupID,
@@ -103,24 +130,19 @@ async function readGroupStatistics(
   firstDay: string,
 ): Promise<void> {
   const readKey = getReadKey(groupID, userID);
-  const storedKey =
-    `${ONYXKEYS.COLLECTION.GROUP_STATISTICS}${groupID}` as const;
+  const storedKey = getStoredKey(groupID);
   if (getCurrentUserID() !== userID) {
     // Signed out while this one waited for another.
     wantedSince.delete(readKey);
     return;
   }
-  // As far back as whoever waits for this read wants, and never less far than
-  // what it replaces: somebody can be looking at the oldest day of that.
-  const since =
-    getEarliest(
-      firstDay,
-      wantedSince.get(readKey),
-      storedStatistics[storedKey]?.since,
-    ) ?? firstDay;
+  // As far back as whoever waits for this read wants. It can be less far than
+  // what it replaces: every day costs the server a read, so older ones are asked
+  // for again once somebody goes back to them.
+  const since = getEarliest(firstDay, wantedSince.get(readKey));
   wantedSince.delete(readKey);
   askedSince.set(readKey, since);
-  const removedBefore = removedCount;
+  const removedBefore = removedCounts[storedKey];
   const response = await withGroupCheck(
     HttpUtils.untilSignOut(
       // eslint-disable-next-line rulesdir/no-api-side-effects-method
@@ -129,11 +151,18 @@ async function readGroupStatistics(
         since,
       }),
     ),
-  );
+  ).catch((error: unknown) => {
+    if (getGroupErrorKind(error) === 'not_sharing') {
+      // They stopped somewhere else, and this device hasn't heard of it.
+      forgetGroupStatistics(groupID);
+    }
+    throw error;
+  });
   if (getCurrentUserID() !== userID) {
     return;
   }
-  if (removedCount !== removedBefore) {
+  if (removedCounts[storedKey] !== removedBefore) {
+    forgetGroupStatistics(groupID);
     await readGroupStatistics(groupID, userID, since);
     return;
   }
@@ -165,10 +194,7 @@ function openGroupStatistics(groupID: GroupID, since: string): Promise<void> {
   const isOnItsWay = reads.has(readKey);
   const isDeeper = since < (askedSince.get(readKey) ?? '');
   if (isOnItsWay && isDeeper) {
-    wantedSince.set(
-      readKey,
-      getEarliest(since, wantedSince.get(readKey)) ?? since,
-    );
+    wantedSince.set(readKey, getEarliest(since, wantedSince.get(readKey)));
   }
   return shareRead(
     reads,

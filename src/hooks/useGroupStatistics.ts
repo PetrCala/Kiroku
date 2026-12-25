@@ -3,7 +3,7 @@ import {useCallback, useEffect, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import {reachesBackTo} from '@libs/GroupStatistics';
 import type {StatisticsRange} from '@libs/GroupStatistics';
-import {toDayKey, toDayNumber} from '@libs/Statistics/ledger';
+import {startOfYear, toDayKey, toDayNumber} from '@libs/Statistics/ledger';
 import type {DayNumber} from '@libs/Statistics/ledger';
 import {resolveLocalParts} from '@libs/Statistics/localParts';
 import {getGroupErrorKind} from '@userActions/Group';
@@ -38,7 +38,7 @@ type GroupStatisticsState = {
    */
   isCovered: boolean;
 
-  /** Whether days that are needed are on their way */
+  /** Whether days that are needed are on their way, or about to be asked for */
   isLoading: boolean;
 
   /**
@@ -51,8 +51,14 @@ type GroupStatisticsState = {
   refresh: () => Promise<void>;
 };
 
-/** What came of the last read, and from which day on it had asked. */
-type ReadOutcome = {since: string; errorKind?: GroupErrorKind};
+/** The days on screen, of which group, and what came of asking for them. */
+type Asked = {
+  /** Which group, and the first day that's wanted */
+  question: string;
+
+  /** Not there while they're being asked for, or are about to be */
+  outcome?: {errorKind?: GroupErrorKind};
+};
 
 /**
  * The last day that's over in the user's time zone, until the server says it. On
@@ -91,32 +97,51 @@ function useGroupStatistics(
     `${ONYXKEYS.COLLECTION.GROUP_STATISTICS}${groupID ?? NO_GROUP}`,
   );
   const lastFinishedDay = useLastFinishedDay();
-  const [outcome, setOutcome] = useState<ReadOutcome>();
-
   const isSharing = isEnabled && !!group?.shares_statistics;
   const statistics = isSharing ? stored : undefined;
   const today = statistics ? toDayNumber(statistics.until) : lastFinishedDay;
   const range = getRange(today);
-  const since = toDayKey(range.wanted);
+  const wanted = toDayKey(range.wanted);
   const hasStatistics = !!statistics;
   const hasWanted = reachesBackTo(statistics, range.wanted);
   const isCovered = reachesBackTo(statistics, range.needed);
+  // Somebody who goes back in time takes more than one step, so older days come
+  // a year at a time. Everything else asks only for what's wanted now.
+  const since =
+    hasStatistics && !hasWanted ? toDayKey(startOfYear(range.wanted)) : wanted;
+
+  // Only what's on screen now counts: what came of another group or period says
+  // nothing about this one, and neither does an old failure of this one.
+  const question = `${groupID}_${wanted}`;
+  const [asked, setAsked] = useState<Asked>({question});
+  if (asked.question !== question) {
+    setAsked({question});
+  }
 
   const canRead =
     isSharing && !!groupID && !isOffline && storedMeta.status === 'loaded';
-  const read = useCallback((): Promise<void> => {
-    if (!canRead || !groupID) {
-      return Promise.resolve();
-    }
-    return GroupStatisticsActions.openGroupStatistics(groupID, since)
-      .then(() => setOutcome({since}))
-      .catch((error: unknown) =>
-        setOutcome({since, errorKind: getGroupErrorKind(error)}),
-      );
-  }, [canRead, groupID, since]);
+  const settle = useCallback(
+    (answer: Promise<void>): Promise<void> => {
+      const note = (outcome: Asked['outcome']) =>
+        setAsked(current =>
+          current.question === question ? {question, outcome} : current,
+        );
+      return answer
+        .then(() => note({}))
+        .catch((error: unknown) => note({errorKind: getGroupErrorKind(error)}));
+    },
+    [question],
+  );
+  const read = useCallback(
+    (): Promise<void> =>
+      canRead && groupID
+        ? settle(GroupStatisticsActions.openGroupStatistics(groupID, since))
+        : Promise.resolve(),
+    [canRead, groupID, since, settle],
+  );
 
   const refresh = (): Promise<void> => {
-    setOutcome(undefined);
+    setAsked({question});
     return read();
   };
 
@@ -126,29 +151,33 @@ function useGroupStatistics(
     if (!isFocused || !groupID) {
       return;
     }
-    // Days that are wanted and aren't here are fresh too if they were asked for
-    // a moment ago: the server has no more to give.
-    const askedFor = hasWanted ? undefined : since;
     if (
-      hasStatistics &&
-      GroupStatisticsActions.isGroupStatisticsFresh(groupID, askedFor)
+      !hasStatistics ||
+      !GroupStatisticsActions.isGroupStatisticsFresh(
+        groupID,
+        hasWanted ? undefined : wanted,
+      )
     ) {
-      return;
+      read();
+    } else if (!hasWanted) {
+      // Asked for a moment ago, from that day or an earlier one on, and this is
+      // all that came. The server has no more to give.
+      settle(Promise.resolve());
     }
-    read();
-  }, [isFocused, groupID, hasStatistics, hasWanted, since, read]);
+  }, [isFocused, groupID, hasStatistics, hasWanted, wanted, read, settle]);
   useEffect(visit, [visit]);
   useAppFocusEvent(visit);
 
+  const {outcome} = asked;
   let errorKind: GroupErrorKind | undefined;
   if (isSharing && !isCovered && isOffline) {
     errorKind = 'offline';
-  } else if (isSharing && outcome?.errorKind) {
-    errorKind = outcome.since === since ? outcome.errorKind : undefined;
-  } else if (hasStatistics && !isCovered && outcome && outcome.since <= since) {
-    // It came and doesn't go back as far as it was asked to. The contract has no
-    // such answer, so it's a failure like any other and not a wait for ever.
-    errorKind = 'unknown';
+  } else if (isSharing && outcome) {
+    // One that came and doesn't go back as far as the period needs is a failure
+    // like any other: nothing more is on its way.
+    errorKind =
+      outcome.errorKind ??
+      (hasStatistics && !isCovered ? 'unknown' : undefined);
   }
 
   return {
@@ -156,7 +185,7 @@ function useGroupStatistics(
     today,
     isSharing,
     isCovered,
-    isLoading: isSharing && !isCovered && !isOffline && !errorKind,
+    isLoading: isSharing && !isCovered && !errorKind,
     errorKind,
     refresh,
   };
