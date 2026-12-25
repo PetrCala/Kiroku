@@ -1,0 +1,38 @@
+appId: ${MAESTRO_APP_ID}
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: unset
+- extendedWaitUntil:
+    visible:
+      id: 'Initial Screen'
+    timeout: 120000
+- tapOn: 'Log in'
+- extendedWaitUntil:
+    visible:
+      id: 'Auth Screen'
+    timeout: 20000
+- tapOn: 'Email'
+- inputText:
+    text: ${MAESTRO_E2E_EMAIL}
+    label: 'Type the email address'
+- hideKeyboard
+- tapOn: 'Password'
+- inputText:
+    text: ${MAESTRO_E2E_PASSWORD}
+    label: 'Type the password'
+- hideKeyboard
+- tapOn:
+    text: 'Log in'
+    index: 0
+- extendedWaitUntil:
+    notVisible:
+      id: 'Auth Screen'
+    timeout: 60000
+- waitForAnimationToEnd
+- runFlow: shared/clear-gates.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen'
+    timeout: 60000

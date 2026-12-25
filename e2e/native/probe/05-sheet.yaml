@@ -1,0 +1,4 @@
+appId: ${MAESTRO_APP_ID}
+---
+- tapOn: {id: 'timeline-entry-.*', index: 0}
+- waitForAnimationToEnd
