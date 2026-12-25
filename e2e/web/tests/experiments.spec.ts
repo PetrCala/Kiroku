@@ -156,7 +156,7 @@ const MODE = /^(live|past)$/;
 const SECONDS = /^\d{1,5}$/;
 const EVENT_PROPS: Record<string, Record<string, RegExp>> = {
   experiment_exposed: {
-    flag: /^(SESSION_FEED|AA_CHECK)$/,
+    flag: /^(SESSION_FEED|AA_CHECK|KIROKU_PLUS|KIROKU_PLUS_B)$/,
     experiment: /^[a-z][a-z0-9_]{0,39}$/,
     group: /^(control|treatment)$/,
   },

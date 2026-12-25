@@ -219,6 +219,7 @@ function getLabState(
         endsAt: now - 5 * DAY,
         store: 'APP_STORE',
       };
+    case 'free':
     default:
       return {...NO_ENTITLEMENT, hasPlus: false, hasServerPlus: false};
   }

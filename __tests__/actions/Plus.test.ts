@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 /* eslint-disable @typescript-eslint/unbound-method -- references to mocked methods are read-only assertions, not actual call sites */
+/* eslint-disable rulesdir/prefer-actions-set-data -- this test asserts on the mocked Onyx, it isn't app code */
 
 /** What the app writes down about Kiroku Plus on this device. */
 import Onyx from 'react-native-onyx';

@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
+
 /** The Plus lab is only there in builds that never reach a store. */
 import type * as Lab from '@libs/Plus/lab';
 

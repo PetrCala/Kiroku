@@ -93,14 +93,13 @@ async function change(update: () => unknown): Promise<void> {
   await pass(0);
 }
 
-const finished = (id: string, ago: number): DrinkingSession =>
-  ({
-    id,
-    type: CONST.SESSION.TYPES.LIVE,
-    start_time: NOW - ago - 4 * HOUR,
-    end_time: NOW - ago,
-    ongoing: false,
-  }) as DrinkingSession;
+const finished = (id: string, ago: number): DrinkingSession => ({
+  id,
+  type: CONST.SESSION.TYPES.LIVE,
+  start_time: NOW - ago - 4 * HOUR,
+  end_time: NOW - ago,
+  ongoing: false,
+});
 
 const SESSIONS = Object.fromEntries(
   [3, 9, 15, 22].map(days => [`s${days}`, finished(`s${days}`, days * DAY)]),

@@ -92,17 +92,19 @@ function usePlus(): Plus {
     () => resolvePlan(override, isB, getLabOverride(lab)),
     [override, isB, lab],
   );
+  const identity = lab?.identity;
+  const dayOffset = lab?.dayOffset;
   const state = useMemo(
     () =>
       getPlusState({
         serverRecord,
         storeState,
-        override: lab?.identity,
-        now: getPlusNow(lab?.dayOffset, hour),
+        override: identity,
+        now: getPlusNow(dayOffset, hour),
         accountID,
         isLoaded: isLoaded === true,
       }),
-    [serverRecord, storeState, lab, hour, accountID, isLoaded],
+    [serverRecord, storeState, identity, dayOffset, hour, accountID, isLoaded],
   );
   const {hasPlus, hasServerPlus} = state;
   const context = useMemo<AccessContext>(

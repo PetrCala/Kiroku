@@ -268,9 +268,10 @@ function useNudge(surface: PlusSurface): Nudge | null {
   }, [surface, isShown]);
 
   const dueAd = visit?.ads.at(0);
+  const dueID = dueAd?.id;
   const onShown = useCallback(
     (id?: PlusAdId) => {
-      const shownAd = id ?? dueAd?.id;
+      const shownAd = id ?? dueID;
       if (forced || !shownAd || visitedAt === undefined) {
         return;
       }
@@ -280,7 +281,7 @@ function useNudge(surface: PlusSurface): Nudge | null {
         plan,
       });
     },
-    [forced, dueAd, visitedAt, surface, history, dayOffset, plan],
+    [forced, dueID, visitedAt, surface, history, dayOffset, plan],
   );
   const close = useCallback(() => {
     setVisit(current => current && {...current, isClosed: true});
