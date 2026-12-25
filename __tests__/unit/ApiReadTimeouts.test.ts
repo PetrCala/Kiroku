@@ -8,7 +8,12 @@
 import {readFileSync} from 'fs';
 import {join} from 'path';
 import {API_PROBE_TIMEOUT_MS} from '@context/global/UserConnectionContext';
-import {KIROKU_DIRECT_PATHS} from '@libs/API/kirokuRoutes';
+import {getKirokuRoute, KIROKU_DIRECT_PATHS} from '@libs/API/kirokuRoutes';
+import {
+  READ_COMMANDS,
+  SIDE_EFFECT_REQUEST_COMMANDS,
+  WRITE_COMMANDS,
+} from '@libs/API/types';
 
 jest.mock('@react-native-community/netinfo', () =>
   // eslint-disable-next-line @typescript-eslint/no-unsafe-return
@@ -48,9 +53,16 @@ describe('ApiReadTimeouts.kt', () => {
 
     const prefix = readString('API_PATH_PREFIX');
     expect(prefix).toBeTruthy();
-    Object.values(KIROKU_DIRECT_PATHS).forEach(path => {
-      expect(path.startsWith(prefix ?? '')).toBe(true);
-    });
+    const commands = [
+      ...Object.values(READ_COMMANDS),
+      ...Object.values(SIDE_EFFECT_REQUEST_COMMANDS),
+      ...Object.values(WRITE_COMMANDS),
+    ];
+    const paths = [
+      ...Object.values(KIROKU_DIRECT_PATHS),
+      ...commands.map(command => getKirokuRoute(command)?.path),
+    ];
+    expect(paths.filter(path => !path?.startsWith(prefix ?? ''))).toEqual([]);
   });
 
   it('times out before JavaScript aborts the probe', () => {
