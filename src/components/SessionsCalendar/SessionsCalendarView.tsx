@@ -23,6 +23,7 @@ import ROUTES from '@src/ROUTES';
 import Navigation from '@libs/Navigation/Navigation';
 import DateUtils from '@libs/DateUtils';
 import Str from '@libs/common/str';
+import {timestampToDateString} from '@libs/DataHandling';
 import setCalendarLocale from '@libs/setCalendarLocale';
 import type {DateString, UserID} from '@src/types/onyx/OnyxCommon';
 import DayComponent from './DayComponent';
@@ -86,6 +87,22 @@ type SessionsCalendarViewProps = {
 };
 
 /**
+ * The library finds today by `Date`, which on a phone can stay on the timezone
+ * from launch. This puts it on the day `useToday` gives.
+ */
+function getDayState(
+  state: DayComponentProps['state'],
+  day: string | undefined,
+  today: DateString,
+  lastDay: string,
+): DayComponentProps['state'] {
+  if (state === 'today' && day && day !== today) {
+    return day > lastDay ? 'disabled' : '';
+  }
+  return !state && day === today ? 'today' : state;
+}
+
+/**
  * Presentational calendar — pure props in, pixels out.
  *
  * No data fetching, no Firebase, no Onyx writes. The only side effect is
@@ -131,11 +148,21 @@ function SessionsCalendarView({
     setCalendarLocale(locale);
   }, [locale]);
 
+  const resolvedMinDate = minDate ?? CONST.DATE.MIN_DATE;
+  const today = useToday();
+  const todayString = timestampToDateString(today);
+  const resolvedMaxDate = maxDate ?? todayString;
+
   const dayComponent = useCallback(
     ({date, state, marking, theme: dayTheme}: DayComponentProps) => (
       <DayComponent
         date={date}
-        state={state}
+        state={getDayState(
+          state,
+          date?.dateString,
+          todayString,
+          resolvedMaxDate,
+        )}
         units={date ? unitsMap.get(date.dateString as DateString) : 0}
         marking={marking}
         theme={dayTheme}
@@ -144,7 +171,14 @@ function SessionsCalendarView({
         onLongPress={onDayLongPress}
       />
     ),
-    [unitsMap, trackingStartDate, onDayPress, onDayLongPress],
+    [
+      unitsMap,
+      trackingStartDate,
+      onDayPress,
+      onDayLongPress,
+      todayString,
+      resolvedMaxDate,
+    ],
   );
 
   // Month navigation. The library's own arrows are hidden (`hideArrows`) and
@@ -153,9 +187,6 @@ function SessionsCalendarView({
   // lazy-load path. The `subtractMonth/addMonth` callback the handlers take
   // is the lib's internal cursor updater, irrelevant here since `current` is
   // driven by `visibleDate`, so a no-op is passed.
-  const resolvedMinDate = minDate ?? CONST.DATE.MIN_DATE;
-  const today = useToday();
-  const resolvedMaxDate = maxDate ?? format(today, CONST.DATE.CALENDAR_FORMAT);
   const visibleMonthStart = useMemo(
     () => startOfMonth(new Date(visibleDate.timestamp)),
     [visibleDate.timestamp],

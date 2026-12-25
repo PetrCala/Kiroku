@@ -26,6 +26,18 @@ const validityCache = new Map<string, boolean>();
 
 const sanitizedNames = new Map<string, SelectedTimezone>();
 
+/**
+ * iOS takes any abbreviation without an error, and reads `CEST` on the device's
+ * clock and `AST` on Alaska's. So one only counts if it's an IANA name.
+ */
+function isLooseAbbreviation(name: string): boolean {
+  return (
+    /^[a-z]+$/i.test(name) &&
+    !UTC_NAMES.includes(name) &&
+    !Object.prototype.hasOwnProperty.call(timezoneBackwardMap, name)
+  );
+}
+
 function canFormatInTimezone(name: string): boolean {
   try {
     new Intl.DateTimeFormat('en-US', {timeZone: name}).formatToParts(0);
@@ -44,7 +56,7 @@ function isValidTimezone(name: unknown): name is SelectedTimezone {
   if (cached !== undefined) {
     return cached;
   }
-  const isValid = canFormatInTimezone(name);
+  const isValid = !isLooseAbbreviation(name) && canFormatInTimezone(name);
   validityCache.set(name, isValid);
   return isValid;
 }

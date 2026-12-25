@@ -131,6 +131,16 @@ describe('getDeviceTimezone', () => {
 });
 
 describe('sanitizeTimezone', () => {
+  it("doesn't take an abbreviation that iOS only reads as something else", () => {
+    // No error there: `CEST` goes by the device's clock and `AST` by Alaska's.
+    installEngine('America/New_York', ['CEST', 'AST', 'EST', 'Etc/UTC']);
+    const {isValidTimezone: isValid, sanitizeTimezone: sanitize} = loadModule();
+    expect(sanitize('CEST')).toBe('Etc/UTC');
+    expect(isValid('AST')).toBe(false);
+    // This one is an IANA name.
+    expect(isValid('EST')).toBe(true);
+  });
+
   it('leaves a name alone that the engine takes, old or new', () => {
     expect(sanitizeTimezone('Asia/Tokyo')).toBe('Asia/Tokyo');
     expect(sanitizeTimezone('Asia/Calcutta')).toBe('Asia/Calcutta');

@@ -395,10 +395,7 @@ function useLazyMarkedDates(
   // scroll-driven fullscreen calendar where the user can flick across many
   // months in one gesture, so it takes a target rather than a step.
   const loadUpTo = (target: Date) => {
-    const monthsNeeded = Math.max(
-      0,
-      differenceInCalendarMonths(new Date(), target),
-    );
+    const monthsNeeded = Math.max(0, differenceInCalendarMonths(today, target));
     setLoadedMonths(prev => {
       if (monthsNeeded <= prev) {
         return prev;

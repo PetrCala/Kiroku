@@ -24,7 +24,7 @@ function getStartedSessions(
  * this device, or a later day that a session has already begun on where it took
  * place. Further east it can be tomorrow already.
  *
- * @param today When today began on this device (`useToday`).
+ * @param today Today on this device (`useToday`).
  * @param liveSession The running session, which the list may not have yet.
  */
 function getLastCalendarDay(
@@ -40,9 +40,9 @@ function getLastCalendarDay(
   let lastDay = formatDate(new Date(today));
   candidates.forEach(session => {
     // Clocks are at most 26 hours apart, so a session on a later day than today
-    // began two hours before today at the earliest. That spares the history.
+    // began in the last 26 hours. Two days spare the history.
     const isRecent =
-      session.start_time >= today - MS_PER_DAY && session.start_time <= now;
+      session.start_time >= now - 2 * MS_PER_DAY && session.start_time <= now;
     if (!isRecent) {
       return;
     }

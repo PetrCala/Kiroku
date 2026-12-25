@@ -19,6 +19,7 @@ import SessionsCalendar from '@components/SessionsCalendar';
 import type {CalendarMonthData} from '@components/SessionsCalendar/deriveCalendarMonth';
 import {dateToDateData} from '@libs/DataHandling';
 import Navigation from '@libs/Navigation/Navigation';
+import * as TimezoneUtils from '@libs/TimezoneUtils';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type {
@@ -27,6 +28,7 @@ import type {
   Preferences,
 } from '@src/types/onyx';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
+import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import {navigateToEditSessionScreen} from '@userActions/DrinkingSession';
 
 const ME = 'me';
@@ -235,6 +237,7 @@ afterEach(() => {
   // open would draw along with the next test.
   cleanup();
   jest.useRealTimers();
+  jest.restoreAllMocks();
 });
 
 describe.each([
@@ -273,6 +276,21 @@ describe.each([
       expect(isTapped(userID, day)).toBe(true);
       expect(paint(day)).toBe(paint('2026-12-25'));
     });
+  });
+
+  // `Date` has 25 December on every machine these tests run on, as it can on a
+  // phone that has flown since the app was started.
+  it.each<[SelectedTimezone, string]>([
+    ['Pacific/Pago_Pago', '2026-12-24'],
+    ['Pacific/Kiritimati', '2026-12-26'],
+  ])('goes by the day in %s when the phone is there', async (zone, today) => {
+    jest.spyOn(TimezoneUtils, 'getDeviceTimezone').mockReturnValue(zone);
+    await open(userID, new Date('2026-12-25T10:30:00Z'));
+    const days = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27'];
+    expect(days.filter(hasRing)).toEqual([today]);
+    expect(days.filter(day => isTapped(userID, day))).toEqual(
+      days.filter(day => day <= today),
+    );
   });
 
   it('opens tomorrow once a session is on it where it takes place', async () => {

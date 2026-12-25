@@ -28,6 +28,7 @@ import type {DateString} from '@src/types/onyx/OnyxCommon';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useLazyMarkedDates from '@hooks/useLazyMarkedDates';
 import useStartEditSessionForDate from '@hooks/useStartEditSessionForDate';
+import useToday from '@hooks/useToday';
 import {useOnyx} from 'react-native-onyx';
 import ONYXKEYS from '@src/ONYXKEYS';
 import SessionsCalendarView from './SessionsCalendarView';
@@ -77,6 +78,7 @@ function SessionsCalendar({
   onInitialScrollReady,
 }: SessionsCalendarProps) {
   const {auth} = useFirebase();
+  const today = useToday();
   const [ongoingSession] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
   // `useIsFocused` is false whenever this calendar's screen sits behind the live
   // session screen (it is presented over the central pane via the RHP, which
@@ -150,7 +152,7 @@ function SessionsCalendar({
   // Snap the compact calendar back to the current month. Always moves toward
   // today (forward through already-loaded months), so no widening is needed.
   const handleJumpToCurrent = () => {
-    onDateChange(dateToDateData(new Date()));
+    onDateChange(dateToDateData(new Date(today)));
   };
 
   // Record the day the viewer is looking at in this user's enlarged calendar /
