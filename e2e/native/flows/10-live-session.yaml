@@ -17,8 +17,8 @@ appId: ${MAESTRO_APP_ID}
 # Another size and strength, once with the steps and once typed.
 - runFlow:
     when:
-      visible:
-        id: 'serving-details-bar'
+      notVisible:
+        id: 'serving-size-value'
     commands:
       - tapOn:
           id: 'serving-details-bar'

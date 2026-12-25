@@ -37,8 +37,8 @@ appId: ${MAESTRO_APP_ID}
     id: 'session-add-drink'
 - runFlow:
     when:
-      visible:
-        id: 'serving-details-bar'
+      notVisible:
+        id: 'serving-size-value'
     commands:
       - tapOn:
           id: 'serving-details-bar'
