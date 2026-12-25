@@ -76,7 +76,7 @@ The route is `groups/:groupID/statistics`. The title is "Statistics" with the gr
 5. **What isn't counted**: "Private sessions aren't counted. Everyone's drinks are counted in your units." The second sentence only where units are shown.
 6. **Change what you share** and **Stop comparing**, quiet, at the end.
 
-A row is the photo, the name, on the right "was 50" and **42**, and under them two bars on one scale for the whole card: a thick one for this period and a thin, paler one for the one before. For alcohol-free days the figure is "19 of 24", and the bars are measured against the days of the period.
+A row is the photo, the name, on the right "was 50" and **42**, and under them two bars on one scale for the whole card: a thick one for this period and a thin, paler one for the one before. For alcohol-free days the figure is "19 of 24", and the bars are measured against the days of the longer of the two periods.
 
 **Drinks** has no bars: each row says the two kinds somebody logged most, as parts of their drinks: "64% beer · 20% wine". Small and large beer count together, and so do weak and strong shots.
 
@@ -107,7 +107,7 @@ Each is its own text and never a zero, because a zero would be a claim about som
 | 1   | They only agreed to the month comparison                                                              | "Compares only this month and last". Tapping the row opens the month screen, where they are |
 | 2   | They compare only alcohol-free days, and another figure is chosen                                     | "Compares days only"                                                                        |
 | 3   | No day with drinks in the period or for a while before it (§5), or none at all until after the period | "Nothing logged"                                                                            |
-| 4   | Their first day with drinks is inside the period                                                      | The figure, with "since 12 Dec" under the name. Alcohol-free days are then "10 of 13"       |
+| 4   | Their first day with drinks is inside the period, after the period's own first day                    | The figure, with "since 12 Dec" under the name. Alcohol-free days are then "10 of 13"       |
 | 5   | Their history covers less than half of the days compared with                                         | The figure, without "was" and without the thin bar                                          |
 | 6   | Otherwise                                                                                             | The figure, "was", and both bars                                                            |
 
@@ -147,7 +147,7 @@ Two figures need drinks to say anything: what everyone drinks, and units on a da
 - **Units** are the drinks times the reader's own setting for each kind.
 - **Nothing logged** needs no day with drinks in the period, nor in the longer of the period before it and the 31 days before it. Otherwise the best row would belong to whoever stopped using the app.
 - **About the same** in the sentence about units means less than one unit, or less than 10%. Days and sessions are named exactly.
-- **The bars** of a card share one scale: the largest figure in it, of either period. For alcohol-free days it's the number of days.
+- **The bars** of a card share one scale: the largest figure in it, of either period. For alcohol-free days it's the number of days of the longer of the two periods.
 - One decimal, left out when it's zero, rounded once and at the end.
 
 ---
@@ -273,6 +273,7 @@ type GroupStatistics = {
 
 - `groupStatistics_{groupId}` is a collection like `groupMonths_`, and is cleared with it.
 - What's on screen needs the days from the start of the period, of the one it's compared with, or of the stretch "Nothing logged" looks at (§5), whichever is earliest. The app asks for the start of the period two before the one on screen, or for that if it's earlier.
+- A refresh asks only for what's on screen now, so older days aren't read again until somebody goes back to them. Going back further than what's stored asks from 1 January of that year, so that a year of steps costs a read or two.
 - What it adds up is in `src/libs/GroupStatistics/`: pure functions from an answer, a period and the reader's units to rows. Periods come from `src/libs/Statistics/ledger/`.
 
 ---
