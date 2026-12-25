@@ -86,6 +86,14 @@ Patches are named `<package>+<version>+<NNN>+<short-description>.patch` so `patc
 - **Cherry-picked from**: [Expensify/App `patches/react-native-reanimated/`](https://github.com/Expensify/App/tree/main/patches/react-native-reanimated), introduced in their [RN 0.76 upgrade PR](https://github.com/Expensify/App/pull/51475).
 - **Removable when**: Reanimated upstream broadens or removes the `stoi` call in a future release.
 
+## `react-native-safe-area-context`
+
+### `react-native-safe-area-context+5.4.0+001+compile-with-react-native-flags.patch`
+
+- **Reason**: Stops an Android crash while the app starts. React Native 0.81 compiles its C++ with `RN_SERIALIZABLE_STATE` on Android, which adds a field (`rawProps`) to every component's `Props`. The app is compiled with it, and version 5.4.0 of this library isn't. So the two disagree on where the fields of `RNCSafeAreaViewProps` are. When React Native registers its components at start, the library makes such an object, the app destroys it, and the app frees memory at an address that was never set. Whether that crashes depends on what happens to lie there. In Crashlytics it's a SIGABRT in `libc.so`. The patch makes the library use `target_compile_reactnative_options`, as `react-native-screens`, `react-native-svg` and the slider already do.
+- **Upstream PR/issue**: [AppAndFlow/react-native-safe-area-context#653](https://github.com/AppAndFlow/react-native-safe-area-context/pull/653), in 5.6.0. This is the part of it that React Native 0.80 and newer need.
+- **Removable when**: the library is on 5.6.0 or newer.
+
 ## `react-native-worklets`
 
 ### `react-native-worklets+0.7.2+001+fix-app-crash-SerializableRemoteFunction.patch`
