@@ -13,6 +13,7 @@
  * Runs on the real pipeline with only the HTTP layer stubbed.
  */
 import {act, render} from '@testing-library/react-native';
+import type {User} from 'firebase/auth';
 import React from 'react';
 import Onyx from 'react-native-onyx';
 import type {OnyxKey, OnyxUpdate} from 'react-native-onyx';
@@ -157,6 +158,7 @@ jest.mock('@hooks/useThemeStyles', () => ({
 jest.setTimeout(30000);
 
 const ME = 'me';
+const USER = {uid: ME} as User;
 const SAM = 'sam';
 const OWN = '-Nown';
 const SHARED = '-Nshared';
@@ -775,6 +777,29 @@ describe('a change the server refuses, with the session kept separate live again
       expect(await readLive()).toEqual(own);
     },
   );
+});
+
+describe('starting a session while the leave is still on its way', () => {
+  beforeEach(async () => {
+    await setOffline(true);
+    SharedSessionOps.leaveSharedSession(SHARED);
+    await settle();
+  });
+
+  it('gives back the id of the session kept separate when it goes on with that', async () => {
+    const id = await DS.startLiveDrinkingSession(USER, 'Europe/Prague');
+    await settle();
+    expect(id).toBe(OWN);
+    expect((await readLive())?.id).toBe(OWN);
+  });
+
+  it('gives back the id of the new one when there is none to go on with', async () => {
+    await receive([mergeSessions({[OWN]: null})]);
+    const id = await DS.startLiveDrinkingSession(USER, 'Europe/Prague');
+    await settle();
+    expect([OWN, SHARED]).not.toContain(id);
+    expect((await readLive())?.id).toBe(id);
+  });
 });
 
 describe('the start button', () => {
