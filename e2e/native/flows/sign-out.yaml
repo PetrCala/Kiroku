@@ -1,18 +1,7 @@
 appId: ${MAESTRO_APP_ID}
 ---
 - runFlow: shared/start.yaml
-- runFlow:
-    file: shared/open-tab.yaml
-    env:
-      TAB: 'Settings'
-- scrollUntilVisible:
-    element: 'Sign out'
-    direction: DOWN
-    timeout: 15000
-- tapOn: 'Sign out'
-- extendedWaitUntil:
-    visible: '.*want to sign out.*|.*sent yet.*'
-    timeout: 10000
+- runFlow: shared/open-sign-out-question.yaml
 - takeScreenshot: 01-question
 - tapOn:
     text: 'Sign out'
@@ -36,6 +25,8 @@ appId: ${MAESTRO_APP_ID}
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 04-email-with-keyboard
+# On a tablet held sideways the keyboard covers this field.
+- hideKeyboard
 - tapOn: 'Password'
 - waitForAnimationToEnd:
     timeout: 3000
