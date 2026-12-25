@@ -15,17 +15,23 @@ readonly PROFILE="$2"
 readonly IMAGE="system-images;android-$API_LEVEL;google_apis;x86_64"
 readonly TOOLS="$ANDROID_HOME/cmdline-tools/latest/bin"
 readonly EMULATOR_LOG="${RUNNER_TEMP:-/tmp}/emulator.log"
-readonly BOOT_SECONDS=300
+readonly BOOT_SECONDS=240
+# The runner image doesn't have adb on its PATH.
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
 # Said out loud, because the tools don't agree on a default on the runners.
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 
 function boot {
     "$ANDROID_HOME/emulator/emulator" -avd test -port 5554 \
         -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim \
-        -camera-back none -camera-front none > "$EMULATOR_LOG" 2>&1 &
+        -camera-back none > "$EMULATOR_LOG" 2>&1 &
 
-    local end=$((SECONDS + BOOT_SECONDS))
+    local emulator=$! end=$((SECONDS + BOOT_SECONDS))
     while ((SECONDS < end)); do
+        if ! kill -0 "$emulator" 2> /dev/null; then
+            echo "The emulator stopped."
+            return 1
+        fi
         if [[ "$(timeout 10 adb -s emulator-5554 shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" == '1' ]] &&
             timeout 10 adb -s emulator-5554 shell pm path android > /dev/null 2>&1 &&
             timeout 10 adb -s emulator-5554 shell input keyevent 82 > /dev/null 2>&1; then
@@ -51,7 +57,8 @@ CONFIG
 echo "::endgroup::"
 
 if ! boot; then
-    echo "::warning::The emulator didn't boot in $BOOT_SECONDS seconds, trying once more."
+    echo "::warning::The emulator didn't boot, trying once more."
+    adb devices
     tail -20 "$EMULATOR_LOG"
     pkill -9 -f qemu-system || true
     adb kill-server || true
@@ -63,3 +70,6 @@ if ! boot; then
     fi
 fi
 echo "Booted in ${SECONDS}s."
+if [[ -n "${GITHUB_PATH:-}" ]]; then
+    echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+fi
