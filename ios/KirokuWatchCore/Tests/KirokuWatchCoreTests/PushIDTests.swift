@@ -81,7 +81,9 @@ final class PushIDTests: XCTestCase {
         let gen = PushID()
         let count = 2_000
         let lock = NSLock()
-        var ids = Set<String>()
+        // `nonisolated(unsafe)`: every write is behind the lock, which the compiler
+        // can't see.
+        nonisolated(unsafe) var ids = Set<String>()
         DispatchQueue.concurrentPerform(iterations: count) { _ in
             let id = gen.generate()
             lock.lock()
