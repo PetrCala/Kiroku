@@ -96,7 +96,8 @@ final class LogDrinkButtonTests: XCTestCase {
         let intent = LogDrinkInBackgroundIntent(wine)
         intent.name = nil
         // It asks the system to open the app, which only works for an intent the
-        // system started. Either way nothing may be logged.
+        // system started: `DrinkButtonUITests` has it start one. Here nothing may
+        // be logged.
         _ = try? await intent.perform()
         _ = try? await LogDrinkInBackgroundIntent(nil).perform()
 
