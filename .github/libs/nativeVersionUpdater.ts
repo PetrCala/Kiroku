@@ -24,6 +24,8 @@ const PLIST_PATH_WATCH = './ios/Kiroku Watch App/Kiroku-Watch-App-Info.plist';
 // embedded extension whose version does not match the containing app is
 // rejected on upload.
 const PLIST_PATH_LIVE_ACTIVITY = './ios/KirokuLiveActivity/Info.plist';
+// And for the watch's own WidgetKit extension, embedded in the watch app.
+const PLIST_PATH_WATCH_WIDGETS = './ios/KirokuWatchWidgets/Info.plist';
 
 /**
  * Pad a number to be two digits (with leading zeros if necessary).
@@ -113,6 +115,12 @@ function updateiOSVersion(version: string): string {
   execSync(
     `/usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${cfVersion}" ${PLIST_PATH_LIVE_ACTIVITY}`,
   );
+  execSync(
+    `/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${shortVersion}" ${PLIST_PATH_WATCH_WIDGETS}`,
+  );
+  execSync(
+    `/usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${cfVersion}" ${PLIST_PATH_WATCH_WIDGETS}`,
+  );
 
   // Return the cfVersion so we can set the NEW_IOS_VERSION in ios.yml
   return cfVersion;
@@ -127,4 +135,5 @@ export {
   PLIST_PATH_TEST,
   PLIST_PATH_WATCH,
   PLIST_PATH_LIVE_ACTIVITY,
+  PLIST_PATH_WATCH_WIDGETS,
 };
