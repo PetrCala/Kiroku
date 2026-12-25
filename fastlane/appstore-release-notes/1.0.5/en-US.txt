@@ -1,0 +1,10 @@
+Open the Friends tab on a night out, and whoever is drinking now is at the top.
+
+- Your friend list shows up as soon as you open the tab
+- Answer a friend request right on that person's profile
+- Drinks that haven't been sent yet are still there after a crash or a restart
+- Sign out with unsent drinks, and the app warns you first
+- When a change can't be saved, the app tells you
+- Stay out past midnight, and the calendar moves on to the new day
+- This month on Home counts tonight's session from the start
+- Tapping twice by accident no longer answers the next friend request too

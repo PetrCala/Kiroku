@@ -1,0 +1,8 @@
+Open the Friends tab on a night out, and whoever is drinking now is at the top.
+
+- Your friend list shows up as soon as you open the tab
+- Answer a friend request right on that person's profile
+- Drinks that haven't been sent yet are still there after a crash or a restart
+- When a change can't be saved, the app tells you
+- Stay out past midnight, and the calendar moves on to the new day
+- Going back from a note no longer closes the whole session

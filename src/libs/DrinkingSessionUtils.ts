@@ -199,8 +199,9 @@ function getLastSession(
   let latest:
     {sessionId: DrinkingSessionId; session: DrinkingSession} | undefined;
   Object.entries(drinkingSessions).forEach(([sessionId, session]) => {
-    // Half a session, with no start yet, can't be the last one.
-    if (!session?.start_time || session.ongoing) {
+    // A partial server update can leave a cached session without a start time.
+    // Left in, it beats every later one, as no number is above undefined.
+    if (!session || session.ongoing || !Number.isFinite(session.start_time)) {
       return;
     }
     if (!latest || session.start_time > latest.session.start_time) {

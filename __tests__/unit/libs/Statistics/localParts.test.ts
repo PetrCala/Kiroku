@@ -204,8 +204,11 @@ describe('resolveLocalParts with an invalid timezone', () => {
   });
 });
 
-describe('resolveLocalParts without an instant', () => {
-  it.each([NaN, Infinity, -Infinity])('is null for %p', ts => {
-    expect(resolveLocalParts(ts, 'Europe/Prague')).toBeNull();
-  });
+describe('resolveLocalParts with an invalid timestamp', () => {
+  it.each([NaN, Infinity, -Infinity, 8.64e15 + 1])(
+    'returns null for %p instead of throwing',
+    ts => {
+      expect(resolveLocalParts(ts, 'Europe/Prague')).toBeNull();
+    },
+  );
 });

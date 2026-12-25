@@ -1,0 +1,84 @@
+diff --git a/node_modules/react-native/ReactAndroid/src/main/java/com/facebook/react/fabric/mounting/SurfaceMountingManager.java b/node_modules/react-native/ReactAndroid/src/main/java/com/facebook/react/fabric/mounting/SurfaceMountingManager.java
+index dee20e3..b8d5c3c 100644
+--- a/node_modules/react-native/ReactAndroid/src/main/java/com/facebook/react/fabric/mounting/SurfaceMountingManager.java
++++ b/node_modules/react-native/ReactAndroid/src/main/java/com/facebook/react/fabric/mounting/SurfaceMountingManager.java
+@@ -684,7 +684,14 @@ public class SurfaceMountingManager {
+       return;
+     }
+ 
+-    ViewState viewState = getViewState(reactTag);
++    ViewState viewState = getNullableViewState(reactTag);
++    if (viewState == null) {
++      ReactSoftExceptionLogger.logSoftException(
++          ReactSoftExceptionLogger.Categories.SURFACE_MOUNTING_MANAGER_MISSING_VIEWSTATE,
++          new ReactNoCrashSoftException(
++              "Unable to find viewState for tag: " + reactTag + " for updateProps"));
++      return;
++    }
+     viewState.mCurrentProps = new ReactStylesDiffMap(props);
+     View view = viewState.mView;
+ 
+@@ -788,7 +795,14 @@ public class SurfaceMountingManager {
+       return;
+     }
+ 
+-    ViewState viewState = getViewState(reactTag);
++    ViewState viewState = getNullableViewState(reactTag);
++    if (viewState == null) {
++      ReactSoftExceptionLogger.logSoftException(
++          ReactSoftExceptionLogger.Categories.SURFACE_MOUNTING_MANAGER_MISSING_VIEWSTATE,
++          new ReactNoCrashSoftException(
++              "Unable to find viewState for tag: " + reactTag + " for updateLayout"));
++      return;
++    }
+     // Do not layout Root Views
+     if (viewState.mIsRoot) {
+       return;
+@@ -861,7 +875,14 @@ public class SurfaceMountingManager {
+       return;
+     }
+ 
+-    ViewState viewState = getViewState(reactTag);
++    ViewState viewState = getNullableViewState(reactTag);
++    if (viewState == null) {
++      ReactSoftExceptionLogger.logSoftException(
++          ReactSoftExceptionLogger.Categories.SURFACE_MOUNTING_MANAGER_MISSING_VIEWSTATE,
++          new ReactNoCrashSoftException(
++              "Unable to find viewState for tag: " + reactTag + " for updatePadding"));
++      return;
++    }
+     // Do not layout Root Views
+     if (viewState.mIsRoot) {
+       return;
+@@ -892,7 +913,14 @@ public class SurfaceMountingManager {
+       return;
+     }
+ 
+-    ViewState viewState = getViewState(reactTag);
++    ViewState viewState = getNullableViewState(reactTag);
++    if (viewState == null) {
++      ReactSoftExceptionLogger.logSoftException(
++          ReactSoftExceptionLogger.Categories.SURFACE_MOUNTING_MANAGER_MISSING_VIEWSTATE,
++          new ReactNoCrashSoftException(
++              "Unable to find viewState for tag: " + reactTag + " for updateOverflowInset"));
++      return;
++    }
+     // Do not layout Root Views
+     if (viewState.mIsRoot) {
+       return;
+@@ -917,7 +945,14 @@ public class SurfaceMountingManager {
+       return;
+     }
+ 
+-    ViewState viewState = getViewState(reactTag);
++    ViewState viewState = getNullableViewState(reactTag);
++    if (viewState == null) {
++      ReactSoftExceptionLogger.logSoftException(
++          ReactSoftExceptionLogger.Categories.SURFACE_MOUNTING_MANAGER_MISSING_VIEWSTATE,
++          new ReactNoCrashSoftException(
++              "Unable to find viewState for tag: " + reactTag + " for updateState"));
++      return;
++    }
+ 
+     StateWrapper prevStateWrapper = viewState.mStateWrapper;
+     viewState.mStateWrapper = stateWrapper;
