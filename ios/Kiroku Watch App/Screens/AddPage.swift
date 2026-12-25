@@ -21,6 +21,8 @@ struct AddPage: View {
             FootRow(model: model)
                 .frame(maxHeight: .infinity, alignment: .bottom)
         }
+        // With nothing in the last row the rest would sink to the middle.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private var title: some View {
