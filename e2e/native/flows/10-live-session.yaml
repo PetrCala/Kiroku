@@ -141,4 +141,3 @@ appId: ${MAESTRO_APP_ID}
     visible:
       id: 'Home Screen'
     timeout: 20000
-- runFlow: shared/picture-of-unsent-changes.yaml
