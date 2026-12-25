@@ -3,8 +3,8 @@
 
 /**
  * Which sessions get the capture UI. The backfill turned old sessions into
- * schema 2, so a release that ships with `SESSIONS_V2_SCHEMA` off must not
- * show the UI on them. Runs against real Onyx.
+ * schema 2, so a remote `false` for `SESSIONS_V2_SCHEMA` has to take the UI
+ * away from them too. Runs against real Onyx.
  */
 import {act, renderHook, waitFor} from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
@@ -47,10 +47,10 @@ beforeEach(async () => {
 });
 
 describe('useShouldShowCaptureUI', () => {
-  it('stays off for a backfilled session while the flag ships off', () => {
+  it('shows on a schema 2 session by default', () => {
     const {result} = renderHook(() => useShouldShowCaptureUI(SCHEMA_2_SESSION));
 
-    expect(result.current).toBe(false);
+    expect(result.current).toBe(true);
   });
 
   it('follows the flag on a schema 2 session', async () => {

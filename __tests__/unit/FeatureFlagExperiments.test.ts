@@ -23,7 +23,8 @@ jest.mock('react-native-onyx/dist/batch', () => ({
   default: (callback: () => void) => callback(),
 }));
 
-const FLAG = 'SESSION_FEED';
+// Off on every install, so an answer of `true` can only come from an experiment.
+const FLAG = 'AA_CHECK';
 
 // Buckets 479 and 5851 in `aa_check_1`: on either side of a share of 50.
 const IN_TREATMENT = 'AbCdEfGhIjKlMnOpQrStUvWxYz01';
@@ -143,12 +144,23 @@ describe('a running experiment', () => {
     await setConfig({
       feature_flags: ON,
       experiments: {
-        [FLAG]: experiment({treatment: 0}),
-        AA_CHECK: experiment({treatment: 100}),
+        [FLAG]: experiment({treatment: 100}),
+        SESSION_FEED: experiment({treatment: 0}),
       },
     });
-    expect(readFlag()).toBe(true);
-    expect(readFlag('AA_CHECK')).toBe(false);
+    expect(readFlag()).toBe(false);
+    expect(readFlag('SESSION_FEED')).toBe(true);
+  });
+
+  it('takes a flag that is on by default away from control', async () => {
+    await setConfig({
+      feature_flags: ON,
+      experiments: {SESSION_FEED: experiment()},
+    });
+    expect(readFlag('SESSION_FEED')).toBe(true);
+
+    setAccount(IN_CONTROL);
+    expect(readFlag('SESSION_FEED')).toBe(false);
   });
 
   it('decides nothing while nobody is signed in', async () => {
@@ -166,11 +178,12 @@ describe('a running experiment', () => {
     'SESSION_OPS',
     'SESSIONS_V2_SCHEMA',
   ] as const)('cannot split %s', async flag => {
+    const byDefault = CONST.FEATURES[flag];
     await setConfig({
       feature_flags: flag === 'EXPERIMENTS' ? {} : ON,
-      experiments: {[flag]: experiment({treatment: 100})},
+      experiments: {[flag]: experiment({treatment: byDefault ? 0 : 100})},
     });
-    expect(readFlag(flag)).toBe(false);
+    expect(readFlag(flag)).toBe(byDefault);
   });
 
   it('waits for the version it names', async () => {
@@ -193,7 +206,7 @@ describe('a running experiment', () => {
     expect(readFlag()).toBe(false);
   });
 
-  it.each([null, 'all', ['SESSION_FEED'], 7])(
+  it.each([null, 'all', [FLAG], 7])(
     'survives %p in place of the entries',
     async experiments => {
       await setConfig({
@@ -253,15 +266,10 @@ describe('a component on screen', () => {
     setAccount(IN_CONTROL);
     expect(result.current).toBe(true);
 
-    // The environment check says it's TestFlight after all. Off stays off
-    // there for a flag without an internal default, so ask for one that has it.
-    await setConfig({
-      ...running,
-      experiments: {[FLAG]: experiment({treatment: 0})},
-    });
-    await waitFor(() => expect(result.current).toBe(false));
+    // The environment check says it's TestFlight after all, which takes no
+    // part in experiments.
     act(() => FeatureFlags.setIsInternalBuild(true));
-    expect(result.current).toBe(true);
+    expect(result.current).toBe(false);
   });
 
   it('does not re-render when the config changes but the answer does not', async () => {

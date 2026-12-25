@@ -215,7 +215,7 @@ test.describe('an experiment on the session feed', () => {
     );
   });
 
-  // The three ways to be without the feed while the experiment is in the config.
+  // The two ways to be without the feed while the experiment is in the config.
   for (const {name, flags, treatment} of [
     {
       name: 'an account in control',
@@ -225,11 +225,6 @@ test.describe('an experiment on the session feed', () => {
     {
       name: 'anybody once a remote false is set',
       flags: {EXPERIMENTS: true, SESSION_FEED: false},
-      treatment: 100,
-    },
-    {
-      name: 'anybody while EXPERIMENTS is off',
-      flags: {EXPERIMENTS: false},
       treatment: 100,
     },
   ]) {
@@ -242,6 +237,17 @@ test.describe('an experiment on the session feed', () => {
       await expect(homePage.feed()).toHaveCount(0);
     });
   }
+
+  test('takes it from nobody while EXPERIMENTS is off', async ({
+    authedPage: page,
+  }) => {
+    const homePage = await openHome(
+      page,
+      {EXPERIMENTS: false},
+      withExperiments(feedExperiment(0)),
+    );
+    await expect(homePage.feed()).toBeVisible();
+  });
 });
 
 test.describe('product events', () => {

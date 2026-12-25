@@ -1,7 +1,10 @@
 import type {Page} from '@playwright/test';
 import {test, expect} from '../fixtures/auth';
 import {trackErrors} from '../fixtures/consoleErrors';
-import {overrideRemoteFeatureFlags} from '../fixtures/featureFlags';
+import {
+  overrideRemoteFeatureFlags,
+  readPersistedOnyxValue,
+} from '../fixtures/featureFlags';
 import {HomePage} from '../pages/HomePage';
 import {NotificationsPage} from '../pages/NotificationsPage';
 import {SessionPage} from '../pages/SessionPage';
@@ -337,6 +340,12 @@ test.describe('notifications', () => {
     const {writes, reads} = await serveApi(authedPage);
 
     await homePage.goto();
+    // The request comes with the app-open answer. The list has to open after
+    // it: a row that turns up in an open list doesn't take a press at once
+    // (`useSteadyPress`).
+    await expect
+      .poll(() => readPersistedOnyxValue(authedPage, 'userDataList'))
+      .toMatchObject({[LUCIE]: {}});
     await expect(notifications.bell()).toHaveAccessibleName('Notifications');
     await expect(notifications.bellCount()).toHaveCount(0);
 

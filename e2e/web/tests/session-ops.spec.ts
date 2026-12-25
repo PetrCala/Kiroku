@@ -23,6 +23,7 @@ import {
 import {
   overrideRemoteFeatureFlags,
   readPersistedFeatureFlags,
+  LEGACY_SESSION_FLAGS,
 } from '../fixtures/featureFlags';
 import {HomePage} from '../pages/HomePage';
 import {SessionPage} from '../pages/SessionPage';
@@ -32,11 +33,12 @@ import {SessionPage} from '../pages/SessionPage';
  * the server-time offset, the `POST /v1/sessions/ops` round trip with its
  * idempotency key, and the client's op coalescing.
  *
- * `SESSION_OPS` ships off, so the specs switch it on for the page load only,
- * through the dev-only page hooks, which also expose `sendSessionOp`. Specs
- * that depend on the flags clear the dev backend's overrides for their page
- * (`bootOnBuildFlags`). They need a dev build (`npm run web` or a preview
- * channel) and a kiroku-api that has the ops endpoint, and skip otherwise.
+ * The specs drive `sendSessionOp` through the dev-only page hooks. Those that
+ * depend on the flags start with both session flags off (`bootOnLegacyFlags`)
+ * and switch on what they need for the page load only, so neither the build's
+ * defaults nor the dev backend's overrides matter. They need a dev build
+ * (`npm run web` or a preview channel) and a kiroku-api that has the ops
+ * endpoint, and skip otherwise.
  *
  * Self-cleaning: the one test that creates a real session deletes it, ops sent
  * to the server are no-ops (`ping`) or rejected, and anything still queued
@@ -75,15 +77,18 @@ async function bootWithSessionOps(page: Page): Promise<Response> {
 }
 
 /**
- * `bootWithSessionOps` with the dev backend's flag overrides cleared, so every
- * flag but `SESSION_OPS` has the build's default whatever the shared database
- * says. The server-time specs don't use this: serving the app open through a
- * route would spoil the request timing they measure.
+ * `bootWithSessionOps` with both session flags off in the served config, so a
+ * session is a legacy one until a spec asks for more, whatever the build's
+ * defaults and the shared database say. The server-time specs don't use this:
+ * serving the app open through a route would spoil the request timing they
+ * measure.
  */
-async function bootOnBuildFlags(page: Page): Promise<void> {
-  await overrideRemoteFeatureFlags(page, {});
+async function bootOnLegacyFlags(page: Page): Promise<void> {
+  await overrideRemoteFeatureFlags(page, LEGACY_SESSION_FLAGS);
   await bootWithSessionOps(page);
-  await expect.poll(() => readPersistedFeatureFlags(page)).toEqual({});
+  await expect
+    .poll(() => readPersistedFeatureFlags(page))
+    .toEqual(LEGACY_SESSION_FLAGS);
 }
 
 /**
@@ -179,8 +184,10 @@ test.describe('session ops: server time', {tag: '@dev-build'}, () => {
 });
 
 test.describe('session ops: the ops endpoint', {tag: '@dev-build'}, () => {
-  test('stays off unless SESSION_OPS is on', async ({authedPage: page}) => {
-    await bootOnBuildFlags(page);
+  test('sends nothing once SESSION_OPS is switched off', async ({
+    authedPage: page,
+  }) => {
+    await bootOnLegacyFlags(page);
     await setSessionOpsEnabled(page, undefined);
     const sent = recordSessionOpRequests(page);
 
@@ -199,7 +206,7 @@ test.describe('session ops: the ops endpoint', {tag: '@dev-build'}, () => {
   test('sends a ping keyed by its op id, and answers a replay after a lost response from the record', async ({
     authedPage: page,
   }) => {
-    await bootOnBuildFlags(page);
+    await bootOnLegacyFlags(page);
     const sent = recordSessionOpRequests(page);
 
     // The first attempt reaches the server, which applies and records it, but
@@ -261,7 +268,7 @@ test.describe('session ops: the ops endpoint', {tag: '@dev-build'}, () => {
   test('keeps a queued op across a reload and sends it under the same id', async ({
     authedPage: page,
   }) => {
-    await bootOnBuildFlags(page);
+    await bootOnLegacyFlags(page);
     await setForceOffline(page, true);
     const opId = await sendSessionOp(page, {
       sessionId: syntheticSessionId('reload'),
@@ -292,7 +299,7 @@ test.describe('session ops: the ops endpoint', {tag: '@dev-build'}, () => {
   }) => {
     test.setTimeout(SESSION_TEST_TIMEOUT_MS);
     const session = new SessionPage(page);
-    await bootOnBuildFlags(page);
+    await bootOnLegacyFlags(page);
 
     await session.startLiveSession();
     const sessionId = session.currentSessionId();
@@ -378,7 +385,7 @@ test.describe('session ops: the ops endpoint', {tag: '@dev-build'}, () => {
     // kiroku-api answers an op it can't apply with a 4xx precisely so the
     // queue drops it and rolls it back after one attempt (routes/sessions
     // `POST /ops`; SequentialQueue drops a deterministic 4xx at once).
-    await bootOnBuildFlags(page);
+    await bootOnLegacyFlags(page);
     const sent = recordSessionOpRequests(page);
 
     await sendSessionOp(
@@ -405,7 +412,7 @@ test.describe('session ops: coalescing', {tag: '@dev-build'}, () => {
     authedPage: page,
   }) => {
     test.setTimeout(SESSION_TEST_TIMEOUT_MS);
-    await bootOnBuildFlags(page);
+    await bootOnLegacyFlags(page);
     const sent = recordSessionOpRequests(page);
     const sessionId = syntheticSessionId('coalesce');
 
@@ -466,7 +473,7 @@ test.describe('session ops: coalescing', {tag: '@dev-build'}, () => {
   test('never folds into an op in flight or one that failed and was put back', async ({
     authedPage: page,
   }) => {
-    await bootOnBuildFlags(page);
+    await bootOnLegacyFlags(page);
     const sessionId = syntheticSessionId('rollback');
     const edit = (payload: Record<string, unknown>) =>
       sendSessionOp(page, {
@@ -545,7 +552,7 @@ test.describe('session ops: coalescing', {tag: '@dev-build'}, () => {
 test.describe('session ops: the solo write path', {tag: '@dev-build'}, () => {
   /** Boot with both W2 flags on. */
   async function bootWithSoloOps(page: Page): Promise<void> {
-    await bootOnBuildFlags(page);
+    await bootOnLegacyFlags(page);
     await page.evaluate(() => {
       window.kirokuE2E?.setFeatureFlag('SESSIONS_V2_SCHEMA', true);
     });

@@ -2,7 +2,7 @@
 
 How Home's feed goes from a list of your own sessions to the place you open Kiroku for: your evenings and your friends', newest first, with the photos in front.
 
-This builds on the Sessions v2 plan ([`sessions-v2.md`](./sessions-v2.md), §10). What exists today, behind the `SESSION_FEED` flag (off): your own sessions as compact rows, a 56 pt thumbnail, and a row of friends who are drinking now.
+This builds on the Sessions v2 plan ([`sessions-v2.md`](./sessions-v2.md), §10). It's on for everyone since 1.0.5 (`SESSION_FEED`). What was there before this spec: your own sessions as compact rows, a 56 pt thumbnail, and a row of friends who are drinking now.
 
 ---
 
@@ -162,7 +162,7 @@ Both keys are the owner's business. Friends get only the preferences needed to d
 
 E, F and G touch different files and can run side by side once E has landed the number block on its own (§8.5), because the card, the page and the viewer all draw it. G needs E's card only for the preview on the one-time screen, so that part comes last. E owns `src/components/SessionFeed`, its hook, its Onyx key, the number block and the local mark of what you've seen (§8.2). F owns the summary screen, `SessionPhotoGallery` and the new `SessionPhotoViewer`, which takes `{photos, initialIndex, sessionId, ownerID, onClose}`. G owns the details tab, the note and caption screens, and Settings > Privacy.
 
-Everything the user would notice stays behind `SESSION_FEED` until H. The API goes to production before any app build that needs it.
+Everything the user would notice stayed behind `SESSION_FEED` until H. The flag is on by default since 1.0.5, and a remote `false` still switches it off. The API goes to production before any app build that needs it.
 
 ---
 

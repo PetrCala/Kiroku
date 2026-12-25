@@ -87,28 +87,27 @@ const CONST = {
   FEATURES: {
     // The live session on the lock screen (Sessions v2, RFC §8): the iOS Live
     // Activity and the Android ongoing notification. One flag for both,
-    // because decision 16 ships them together. Off until both have been seen
-    // working on a real device.
+    // because decision 16 ships them together. Off for store installs until
+    // both have been seen working on a real device; test installs have it on
+    // (`INTERNAL_BUILD_FEATURES`).
     LIVE_SESSION_LOCK_SCREEN: false,
-    // Session writes as small idempotent ops (Sessions v2, RFC §5). The server
-    // applies them, but the flag stays off in shipped builds until the whole
-    // sessions revamp (capture UI, live sessions) goes out together; dev turns
-    // it on through `config/feature_flags`. Turning it off puts every write on
-    // the whole-session path, which is why that path is still in place.
-    SESSION_OPS: false,
+    // Session writes as small idempotent ops (Sessions v2, RFC §5). On for
+    // everyone since 1.0.5. Turning it off puts every write on the
+    // whole-session path, which is why that path is still in place.
+    SESSION_OPS: true,
     // New sessions are written as Sessions v2 (RFC §4): `schema_version: 2`, a
     // default name, `visibility`, and drinks as `entries` instead of buckets.
     // The capture UI (servings, timeline, undo, retro-add) needs this flag and
     // a schema 2 session (`useShouldShowCaptureUI`), since the backfill made
-    // old sessions schema 2 too. Off in shipped builds for the same reason as
-    // `SESSION_OPS`, and the two belong on together: ops can only name a drink
-    // that has an id. Legacy sessions read through the adapter either way.
-    SESSIONS_V2_SCHEMA: false,
+    // old sessions schema 2 too. On for everyone since 1.0.5, together with
+    // `SESSION_OPS`: ops can only name a drink that has an id. Legacy sessions
+    // read through the adapter either way.
+    SESSIONS_V2_SCHEMA: true,
     // The session feed below the calendar on Home (Sessions v2 RFC §10): the
     // cards, the friends drinking now, and the paged loading of older
-    // sessions. Off until the feed has been seen on a device; the paged read
-    // and the windowed app open it rides on ship regardless.
-    SESSION_FEED: false,
+    // sessions. On for everyone since 1.0.5. The paged read and the windowed
+    // app open it rides on don't depend on it.
+    SESSION_FEED: true,
     // Shared sessions (Sessions v2 W6a, RFC §7): joining one live session by
     // QR code, link, code or friend invite, and logging drinks into it
     // together. Off in every build, internal ones included, because the join
@@ -153,12 +152,9 @@ const CONST = {
   // switch for testers too. Keys must be `FEATURES` keys. See
   // contributingGuides/FEATURE_FLAGS.md.
   INTERNAL_BUILD_FEATURES: {
-    // The whole Sessions v2 revamp, so testers use it on production data
-    // before it reaches the stores.
+    // What's left of the Sessions v2 revamp, so testers use it on production
+    // data before it reaches the stores.
     LIVE_SESSION_LOCK_SCREEN: true,
-    SESSION_OPS: true,
-    SESSIONS_V2_SCHEMA: true,
-    SESSION_FEED: true,
   },
   // The notification center (docs/notifications.md).
   NOTIFICATIONS: {

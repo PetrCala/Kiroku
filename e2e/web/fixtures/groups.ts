@@ -181,6 +181,11 @@ export class FakeGroupsApi {
 
   constructor(readonly world: World) {}
 
+  /** Start counting calls anew */
+  forgetCalls(): void {
+    this.calls.length = 0;
+  }
+
   groupCalls(): Call[] {
     return this.calls.filter(call => call.path.startsWith('/v1/groups'));
   }

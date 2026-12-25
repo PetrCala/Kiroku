@@ -30,6 +30,11 @@ export class GroupsPage {
     return this.id('group-page').getByTestId(/^session-feed-card-/);
   }
 
+  /** The end of those sessions. Home's own feed, under the page, has one too. */
+  feedEnd(): Locator {
+    return this.id('group-page').getByTestId('session-feed-end');
+  }
+
   /** The month's rows on a group's page, in the order they're shown */
   async monthRowIDs(): Promise<string[]> {
     const rows = this.id('group-month').getByTestId(/^group-month-row-/);
