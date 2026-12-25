@@ -57,6 +57,14 @@ private final class SpyStore: SessionOpStoring, @unchecked Sendable {
     }
 }
 
+private extension LiveSessionController {
+    /// Show a session and end it, as the old screens do.
+    func finish(_ session: DrinkingSession) {
+        reflectOngoing(session)
+        markFinished()
+    }
+}
+
 /// What the watch keeps, sends and takes from the phone, also over a restart.
 @MainActor
 final class PhoneSessionServiceTests: XCTestCase {
@@ -220,11 +228,13 @@ final class PhoneSessionServiceTests: XCTestCase {
 
     /// The old view model answers for a drink it still had on its way, and writes
     /// its own queue then.
-    func testTheQueueIsPutBackWhenTheOldScreensWroteOverIt() {
-        hasCredential = false
+    func testTheQueueIsPutBackWhenTheOldScreensWroteOverIt() async {
+        // With a request on its way nothing else writes it.
+        server.isHeld = true
         let service = makeService()
         let model = makeModel(service)
         model.log()
+        await waitUntil("on its way") { self.server.attempts == 1 }
         let store = SessionOpStore(defaults: defaults)
         let mine = store.load()
         XCTAssertEqual(mine.count, 2)
@@ -232,6 +242,9 @@ final class PhoneSessionServiceTests: XCTestCase {
         store.save([])
         model.wristUp()
         XCTAssertEqual(store.load(), mine)
+
+        server.isHeld = false
+        await waitUntil("all sent") { service.link == .ready }
     }
 
     /// The timer can be a minute away. A raised wrist doesn't wait for it.
@@ -389,6 +402,22 @@ final class PhoneSessionServiceTests: XCTestCase {
         XCTAssertNil(service.session)
         hear(stale)
         XCTAssertEqual(model.phase, .firstDrink)
+    }
+
+    /// The two apps tell each other, because the phone may not know yet when the
+    /// flag changes.
+    func testASessionStaysEndedWhicheverScreensEndedIt() {
+        let stale = Sample.session(drinks: [("a", .beer, 20)])
+        FinishedSessions(defaults: defaults).makeController().finish(stale)
+        hear(stale)
+        let model = makeModel(makeService())
+        XCTAssertEqual(model.phase, .firstDrink)
+
+        let next = Sample.session(id: "next", drinks: [("b", .beer, 5)])
+        hear(next)
+        XCTAssertEqual(model.phase, .live)
+        model.end()
+        XCTAssertFalse(FinishedSessions(defaults: defaults).makeController().reflectOngoing(next))
     }
 
     func testASessionEndedHereStaysEndedAfterSigningOutAndIn() {

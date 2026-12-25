@@ -677,7 +677,7 @@ final class SessionViewModelTests: XCTestCase {
         let suite = "SessionViewModelTests"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let finished = LegacyFinishedSessions(defaults: defaults)
+        let finished = FinishedSessions(defaults: defaults)
         await signIn(ongoingJSON: v2OngoingJSON(id: "-V2Ops"))
         let viewModel = makeViewModel(SpyWriter(), controller: finished.makeController())
         XCTAssertTrue(viewModel.isActive)
