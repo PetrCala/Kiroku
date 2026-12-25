@@ -10,6 +10,7 @@ import useStartEditSessionForDate from '@hooks/useStartEditSessionForDate';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import {useFirebase} from '@context/global/FirebaseContext';
+import useFeatureFlag from '@hooks/useFeatureFlag';
 import useFriendPreferences from '@hooks/useFriendPreferences';
 import useDrinkingSessionsFetch from '@hooks/useDrinkingSessionsFetch';
 import {dateStringToDate, dateToDateData, formatDate} from '@libs/DataHandling';
@@ -17,6 +18,8 @@ import CONST from '@src/CONST';
 import ScreenWrapper from '@components/ScreenWrapper';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
+import OwnSessionList from '@components/OwnSessionList';
+import OwnSessionListSkeleton from '@components/OwnSessionList/OwnSessionListSkeleton';
 import SessionsCalendar from '@components/SessionsCalendar';
 import DateSelectorModal from '@components/DateSelectorModal';
 import Icon from '@components/Icon';
@@ -47,6 +50,11 @@ function DayOverviewScreen({route}: DayOverviewScreenProps) {
   const {auth} = useFirebase();
   const user = auth.currentUser;
   const isSelf = user?.uid === userID;
+  // The signed-in user's own days open in the list of all their sessions
+  // (docs/session-feed.md, 9), which looks like the feed and comes with it.
+  // Everybody else's, and everything while the feed is off, stays the list of
+  // days.
+  const isOwnSessionList = useFeatureFlag('SESSION_FEED') && isSelf;
   const startEditSessionForDate = useStartEditSessionForDate();
   const [loadingText] = useOnyx(ONYXKEYS.APP_LOADING_TEXT);
   const today = useToday();
@@ -129,7 +137,9 @@ function DayOverviewScreen({route}: DayOverviewScreenProps) {
       testID={DayOverviewScreen.displayName}
       onEntryTransitionEnd={onEntryTransitionEnd}>
       <HeaderWithBackButton
-        title={translate('calendar.fullscreenTitle')}
+        title={translate(
+          isOwnSessionList ? 'ownSessions.title' : 'calendar.fullscreenTitle',
+        )}
         onBackButtonPress={Navigation.goBack}
         shouldAlignTitleStart
       />
@@ -139,34 +149,48 @@ function DayOverviewScreen({route}: DayOverviewScreenProps) {
             // Mounted-but-invisible until the list applies its initial scroll, so the
             // user never sees a jump to the focused day.
             style={[styles.flex1, !isScrollReady && styles.opacity0]}>
-            <SessionsCalendar
-              userID={userID}
-              visibleDate={placeholderVisibleDate}
-              onDateChange={noop}
-              drinkingSessionData={drinkingSessionData}
-              preferences={preferences}
-              isFetchingOlderMonths={isFetchingOlderMonths}
-              mode="dayList"
-              // Restore to where the user last was, not the route's `date`.
-              // Saving a session sets a global "Saving…" loading text, which
-              // momentarily swaps this screen's tree for the full-screen loader
-              // (see the `loadingText` guard above) and so remounts the list.
-              // The remounted list re-applies its initial centering — on `date`
-              // (often a recent day, i.e. the bottom of the oldest→newest list)
-              // that reads as "jumped to the bottom". `visibleDay` tracks the
-              // user's scroll position and survives the remount, so centering on
-              // it lands them back where they left off. On first mount it equals
-              // `date`, preserving the open-on-the-tapped-day behavior.
-              initialDay={visibleDay ?? date}
-              onInitialScrollReady={onInitialScrollReady}
-              onVisibleDayChange={setVisibleDay}
-              isReadOnly={!isSelf}
-            />
+            {isOwnSessionList ? (
+              <OwnSessionList
+                userID={userID}
+                preferences={preferences}
+                day={visibleDay ?? date}
+                onReady={onInitialScrollReady}
+                onDayChange={setVisibleDay}
+              />
+            ) : (
+              <SessionsCalendar
+                userID={userID}
+                visibleDate={placeholderVisibleDate}
+                onDateChange={noop}
+                drinkingSessionData={drinkingSessionData}
+                preferences={preferences}
+                isFetchingOlderMonths={isFetchingOlderMonths}
+                mode="dayList"
+                // Restore to where the user last was, not the route's `date`.
+                // Saving a session sets a global "Saving…" loading text, which
+                // momentarily swaps this screen's tree for the full-screen loader
+                // (see the `loadingText` guard above) and so remounts the list.
+                // The remounted list re-applies its initial centering. On `date`
+                // (often a recent day, i.e. the bottom of the oldest→newest list)
+                // that reads as "jumped to the bottom". `visibleDay` tracks the
+                // user's scroll position and survives the remount, so centering on
+                // it lands them back where they left off. On first mount it equals
+                // `date`, preserving the open-on-the-tapped-day behavior.
+                initialDay={visibleDay ?? date}
+                onInitialScrollReady={onInitialScrollReady}
+                onVisibleDayChange={setVisibleDay}
+                isReadOnly={!isSelf}
+              />
+            )}
           </View>
         )}
         {showSkeleton && (
           <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <DayOverviewSkeleton />
+            {isOwnSessionList ? (
+              <OwnSessionListSkeleton />
+            ) : (
+              <DayOverviewSkeleton />
+            )}
           </View>
         )}
         {!showSkeleton && isSelf && (

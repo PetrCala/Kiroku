@@ -12,6 +12,7 @@ import useResolvedPalette from '@hooks/useResolvedPalette';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useToday from '@hooks/useToday';
+import formatSessionDay from '@libs/formatSessionDay';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import {getSessionNumbers} from '@libs/SessionNumbers';
 import {isSessionPrivate} from '@libs/SessionVisibility';
@@ -44,15 +45,24 @@ type SessionFeedCardProps = {
   /** Open the session's page */
   onOpen: (item: SessionFeedItem) => void;
 
-  /** Open what's behind "..." */
-  onOpenMenu: (item: SessionFeedItem) => void;
+  /** Open what's behind "...", which the card has only with this */
+  onOpenMenu?: (item: SessionFeedItem) => void;
+
+  /** What a long press does, if anything. Not on the card's photos */
+  onLongPress?: (item: SessionFeedItem) => void;
+
+  /**
+   * Whether the card says which day it was ("Dec 11") instead of how long ago.
+   * In a list that goes back years most cards would say "2 years ago".
+   */
+  isDated?: boolean;
 };
 
 /**
- * One session in the Home feed, the user's own or a friend's
- * (docs/session-feed.md, 8.3): who and when, the caption, the number with the
- * drinks beside it, and the night drink by drink as the card's bottom edge.
- * Photos go in behind the number.
+ * One session as a card, the user's own or a friend's, on Home and wherever else
+ * sessions are listed (docs/session-feed.md, 8.3): who and when, the caption,
+ * the number with the drinks beside it, and the night drink by drink as the
+ * card's bottom edge. Photos go in behind the number.
  *
  * To a screen reader the card is one button that says everything on it, and
  * "..." is another, which is why it lies over the card and not inside.
@@ -64,10 +74,12 @@ function SessionFeedCard({
   now,
   onOpen,
   onOpenMenu,
+  onLongPress,
+  isDated = false,
 }: SessionFeedCardProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
-  const {translate} = useLocalize();
+  const {translate, preferredLocale} = useLocalize();
   const palette = useResolvedPalette(preferences);
   const today = useToday();
 
@@ -81,12 +93,14 @@ function SessionFeedCard({
     ownerID,
     now,
   });
-  const {ownerName, sessionName, day} = describeFeedItem(
-    item,
-    profile,
-    today,
-    translate,
-  );
+  const {
+    ownerName,
+    sessionName,
+    day: relativeDay,
+  } = describeFeedItem(item, profile, today, translate);
+  const day = isDated
+    ? formatSessionDay(session, today, translate, preferredLocale)
+    : relativeDay;
   const open = () => onOpen(item);
 
   return (
@@ -98,6 +112,7 @@ function SessionFeedCard({
         )}
         accessibilityRole={CONST.ROLE.BUTTON}
         onPress={open}
+        onLongPress={onLongPress ? () => onLongPress(item) : undefined}
         testID={`session-feed-card-${sessionId}`}>
         <SessionFeedWho
           photoUrl={profile?.photo_url}
@@ -141,19 +156,21 @@ function SessionFeedCard({
           </View>
         )}
       </PressableWithFeedback>
-      <PressableWithoutFeedback
-        accessibilityLabel={translate('sessionMenu.open')}
-        accessibilityRole={CONST.ROLE.BUTTON}
-        onPress={() => onOpenMenu(item)}
-        style={styles.sessionFeedMenuButton}
-        testID={`session-feed-menu-${sessionId}`}>
-        <Icon
-          src={KirokuIcons.ThreeDots}
-          width={MENU_ICON_SIZE}
-          height={MENU_ICON_SIZE}
-          fill={theme.icon}
-        />
-      </PressableWithoutFeedback>
+      {!!onOpenMenu && (
+        <PressableWithoutFeedback
+          accessibilityLabel={translate('sessionMenu.open')}
+          accessibilityRole={CONST.ROLE.BUTTON}
+          onPress={() => onOpenMenu(item)}
+          style={styles.sessionFeedMenuButton}
+          testID={`session-feed-menu-${sessionId}`}>
+          <Icon
+            src={KirokuIcons.ThreeDots}
+            width={MENU_ICON_SIZE}
+            height={MENU_ICON_SIZE}
+            fill={theme.icon}
+          />
+        </PressableWithoutFeedback>
+      )}
     </View>
   );
 }
@@ -170,6 +187,8 @@ export default React.memo(
     previous.preferences === next.preferences &&
     previous.now === next.now &&
     previous.onOpen === next.onOpen &&
-    previous.onOpenMenu === next.onOpenMenu,
+    previous.onOpenMenu === next.onOpenMenu &&
+    previous.onLongPress === next.onLongPress &&
+    previous.isDated === next.isDated,
 );
 export type {SessionFeedCardProps};

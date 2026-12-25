@@ -38,6 +38,7 @@ import type {
   OnboardingStepCounterParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,
+  SearchQueryParams,
   NewFeedItemsParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
@@ -1445,6 +1446,17 @@ export default {
     addSessionExplained: 'Add a session (Floating action)',
     selectSessionDate: 'Select a date for the new session',
     ongoing: 'Ongoing',
+  },
+  // All of your own sessions in one list. A day in your calendar opens it.
+  ownSessions: {
+    title: 'Your sessions',
+    search: 'Search by name, drink or date',
+    noMatches: ({query}: SearchQueryParams) => `No sessions match “${query}”.`,
+    noMatchesDetail: 'Try a name, a drink or a month.',
+    // Under the results, when the device doesn't have all sessions yet.
+    incomplete:
+      "Your older sessions didn't load, so they're missing here. Check your connection and try again.",
+    end: "That's every session you've logged.",
   },
   // What stands beside a session's number on its feed card, its page and in the
   // photo viewer.

@@ -15,6 +15,9 @@ flows the web surface can exercise:
   from under the swipe on the day overview, from the session's own page and from
   its edit screen. Covers the undo, that no request leaves before the time to
   undo is up, and that a long swipe deletes nothing by itself.
+- **Your own sessions** (`own-sessions.spec.ts`): with `SESSION_FEED` on, a day
+  on the Home calendar opens all of the user's sessions as feed cards. Covers
+  landing on the day, the search, and deleting from a card with the undo.
 - **Calendar navigation** (`calendar.spec.ts`): tapping a day on the Home
   calendar opens that day's overview (a known nav-freeze transition) and backs
   out to Home.

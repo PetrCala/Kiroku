@@ -80,6 +80,11 @@ type DrinkCountParams = {
   drinkCount: number;
 };
 
+/** What somebody typed into a search field. */
+type SearchQueryParams = {
+  query: string;
+};
+
 type DiscardSessionParams = {
   discardWord: string;
 };
@@ -351,6 +356,7 @@ export type {
   OnboardingStepCounterParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,
+  SearchQueryParams,
   NewFeedItemsParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,

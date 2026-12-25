@@ -32,13 +32,16 @@ appId: ${MAESTRO_APP_ID}
     timeout: 3000
 - takeScreenshot: 03-home-with-the-session
 
-# The calendar's day lists it. Today is the day the app suggests, so the session is on it.
+# The calendar's day opens the list of all sessions, with that day's at the top. Today is the day the
+# app suggests, so the session is there. Home's feed has the same cards, so look inside the list.
 - evalScript: ${output.today = new Date().toISOString().slice(0, 10)}
 - tapOn:
     id: ${'calendar-day-' + output.today}
 - extendedWaitUntil:
     visible:
-      id: 'session-row-.*'
+      id: 'session-feed-card-.*'
+      childOf:
+        id: 'own-sessions'
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000

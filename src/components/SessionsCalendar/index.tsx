@@ -453,6 +453,7 @@ function SessionsCalendar({
   // mounted across the edit round-trip so it reopens on back with live data.
   const longPressDrillDown = isSelf ? (
     <DayDrillDownSheet
+      userID={userID}
       isVisible={!!longPressDrillDownDate}
       onClose={handleDrillDownClose}
       date={longPressDrillDownDate}

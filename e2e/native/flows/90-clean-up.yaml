@@ -3,6 +3,8 @@ appId: ${MAESTRO_APP_ID}
 ---
 - runFlow: shared/start.yaml
 - evalScript: ${output.today = new Date().toISOString().slice(0, 10)}
+# As a card says it: "Dec 25".
+- evalScript: ${output.todayOnCard = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[Number(output.today.slice(5, 7)) - 1] + ' ' + Number(output.today.slice(8))}
 - tapOn:
     id: ${'calendar-day-' + output.today}
 - extendedWaitUntil:
@@ -12,18 +14,30 @@ appId: ${MAESTRO_APP_ID}
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 01-today-before
+# The list holds every session of the account, so only a card with today's date may go. On this day in
+# another year the card says the year too.
 - repeat:
     times: 8
     while:
       visible:
-        id: 'session-row-.*-menu'
+        id: 'session-feed-card-.*'
+        text: '.*, ${output.todayOnCard}, (?!20[0-9][0-9],).*'
+        childOf:
+          id: 'own-sessions'
     commands:
       - tapOn:
-          id: 'session-row-.*-menu'
+          id: 'session-feed-card-.*'
+          text: '.*, ${output.todayOnCard}, (?!20[0-9][0-9],).*'
+          childOf:
+            id: 'own-sessions'
           index: 0
-      - tapOn: 'Delete session'
       - extendedWaitUntil:
-          notVisible:
-            id: 'deleted-session-bar'
-          timeout: 45000
+          visible:
+            id: 'Session Summary Screen'
+          timeout: 20000
+      - runFlow: shared/delete-session.yaml
+      - extendedWaitUntil:
+          visible:
+            id: 'Day Overview Screen'
+          timeout: 20000
 - takeScreenshot: 02-today-after

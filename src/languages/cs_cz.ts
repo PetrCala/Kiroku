@@ -39,6 +39,7 @@ import type {
   OnboardingStepCounterParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,
+  SearchQueryParams,
   NewFeedItemsParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
@@ -1501,6 +1502,16 @@ export default {
     addSessionExplained: 'Přidat relaci (plovoucí tlačítko)',
     selectSessionDate: 'Vyberte datum nové relace',
     ongoing: 'Probíhá',
+  },
+  ownSessions: {
+    title: 'Vaše relace',
+    search: 'Hledejte podle názvu, drinku nebo data',
+    noMatches: ({query}: SearchQueryParams) =>
+      `Hledání „${query}“ neodpovídá žádná relace.`,
+    noMatchesDetail: 'Zkuste název, drink nebo měsíc.',
+    incomplete:
+      'Starší relace se nenačetly, proto zde chybí. Zkontrolujte připojení a zkuste to znovu.',
+    end: 'To jsou všechny vaše zaznamenané relace.',
   },
   sessionNumbers: {
     units: ({unitCount}: UnitCountParams) =>
