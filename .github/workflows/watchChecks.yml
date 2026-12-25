@@ -70,10 +70,6 @@ jobs:
             # One simulator per line.
             devices: |
               Apple Watch Series 12 (46mm)
-            # Catches a real bug and fails most of the time it meets it: SessionViewModel.saveSession
-            # drops the command `outbox.enqueue(endOp)` returns, so unless an earlier send is still in
-            # flight, the end of the session isn't sent until the app restarts. Delete with the fix.
-            skip: Kiroku Watch AppTests/SessionViewModelTests/testEndingAV2SessionSendsAnEndOpAndGoesIdleAtOnce
           - name: Watch app UI tests and screenshots
             suite: ui
             target: Kiroku Watch AppUITests
@@ -84,7 +80,6 @@ jobs:
     env:
       DEVICES: ${{ matrix.devices }}
       TEST_TARGET: ${{ matrix.target }}
-      SKIPPED_TEST: ${{ matrix.skip }}
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -146,11 +141,6 @@ jobs:
         run: |
           set -uo pipefail
           status=0
-          skip=()
-          if [ -n "$SKIPPED_TEST" ]; then
-            echo "::warning::Skipped, see the workflow for why: $SKIPPED_TEST"
-            skip=(-skip-testing:"$SKIPPED_TEST")
-          fi
           while IFS=$'\t' read -r udid slug <&3; do
             echo "::group::$slug"
             # Fails if something has booted it already, which is fine.
@@ -163,7 +153,6 @@ jobs:
               -derivedDataPath "$OUT/derived" \
               -resultBundlePath "$OUT/results/$slug.xcresult" \
               -only-testing:"$TEST_TARGET" \
-              ${skip[@]+"${skip[@]}"} \
               -parallel-testing-enabled NO \
               -test-timeouts-enabled YES \
               -default-test-execution-time-allowance 120 \
