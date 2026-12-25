@@ -2,6 +2,7 @@ import type {ParamListBase} from '@react-navigation/routers';
 import type {StackNavigationOptions} from '@react-navigation/stack';
 import {createStackNavigator} from '@react-navigation/stack';
 import React from 'react';
+import {isLabAvailable} from '@libs/Plus/lab';
 import type {ThemeStyles} from '@styles/index';
 import type {Screen} from '@src/SCREENS';
 import SCREENS from '@src/SCREENS';
@@ -210,6 +211,17 @@ const SettingsModalStackNavigator =
     [SCREENS.SETTINGS.SUPPORT]: () =>
       require<ReactComponentModule>('@screens/Settings/SupportKirokuScreen')
         .default,
+    [SCREENS.SETTINGS.PLUS]: () =>
+      require<ReactComponentModule>('@screens/Settings/Plus/PlusScreen')
+        .default,
+    // Not there at all in production.
+    ...(isLabAvailable()
+      ? {
+          [SCREENS.SETTINGS.PLUS_LAB]: () =>
+            require<ReactComponentModule>('@screens/Settings/Plus/PlusLabScreen')
+              .default,
+        }
+      : {}),
     [SCREENS.SETTINGS.HELP]: () =>
       require<ReactComponentModule>('@screens/Settings/HelpScreen').default,
     [SCREENS.SETTINGS.MANAGE_SUBSCRIPTION]: () =>

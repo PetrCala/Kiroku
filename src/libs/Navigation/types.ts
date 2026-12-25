@@ -9,6 +9,7 @@ import type {
   Route,
 } from '@react-navigation/native';
 import type {ValueOf} from 'type-fest';
+import type PlusPageSource from '@libs/PlusPageSource';
 import type CONST from '@src/CONST';
 import type NAVIGATORS from '@src/NAVIGATORS';
 import type SCREENS from '@src/SCREENS';
@@ -140,6 +141,8 @@ type SettingsNavigatorParamList = {
   [SCREENS.SETTINGS.ADMIN.BUGS]: undefined;
   [SCREENS.SETTINGS.APP_SHARE]: undefined;
   [SCREENS.SETTINGS.SUPPORT]: undefined;
+  [SCREENS.SETTINGS.PLUS]: {source?: PlusPageSource} | undefined;
+  [SCREENS.SETTINGS.PLUS_LAB]: undefined;
   [SCREENS.SETTINGS.HELP]: undefined;
   [SCREENS.SETTINGS.MANAGE_SUBSCRIPTION]: undefined;
   [SCREENS.SETTINGS.TERMS_OF_SERVICE]: undefined;

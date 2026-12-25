@@ -1,5 +1,6 @@
 import type {ValueOf} from 'type-fest';
 import type {SocialTab} from '@libs/Navigation/types';
+import type PlusPageSource from '@libs/PlusPageSource';
 import type CONST from './CONST';
 import type {DrinkingSessionId, GroupID} from './types/onyx';
 import type {UserID, DateString} from './types/onyx/OnyxCommon';
@@ -168,6 +169,16 @@ const ROUTES = {
   SETTINGS_COLOR_PALETTE_CUSTOM: 'settings/preferences/color-palette/custom',
 
   SETTINGS_SUPPORT: 'settings/support',
+  // Kiroku Plus. `source` is what opened it.
+  SETTINGS_PLUS: {
+    route: 'settings/plus',
+    getRoute: (source?: PlusPageSource) =>
+      source
+        ? (`settings/plus?source=${source}` as const)
+        : ('settings/plus' as const),
+  },
+  // Only in builds that have the lab (`isLabAvailable`).
+  SETTINGS_PLUS_LAB: 'settings/plus-lab',
   SETTINGS_HELP: 'settings/help',
   SETTINGS_MANAGE_SUBSCRIPTION: 'settings/manage-subscription',
   SETTINGS_TERMS_OF_SERVICE: 'settings/terms-of-service',
