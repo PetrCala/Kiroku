@@ -15,6 +15,12 @@ type JoinSessionPanelProps = {
 
   /** The host's name, or `undefined` when the host isn't known */
   hostName: string | undefined;
+
+  /**
+   * Whether the host's name is still loading. The friendship line waits for it
+   * rather than changing its words under the reader.
+   */
+  isHostNamePending?: boolean;
 };
 
 /**
@@ -28,7 +34,11 @@ type JoinSessionPanelProps = {
  *   (the first answer) or keep it separate. One that can only stay separate
  *   gets one line saying why.
  */
-function JoinSessionPanel({flow, hostName}: JoinSessionPanelProps) {
+function JoinSessionPanel({
+  flow,
+  hostName,
+  isHostNamePending = false,
+}: JoinSessionPanelProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const {
@@ -73,7 +83,7 @@ function JoinSessionPanel({flow, hostName}: JoinSessionPanelProps) {
 
   return (
     <View style={[styles.w100, styles.alignItemsCenter]}>
-      {shouldConfirmFriendship ? (
+      {shouldConfirmFriendship && !isHostNamePending ? (
         <Text
           style={[styles.textNormal, styles.textAlignCenter, styles.mb3]}
           testID="shared-session-join-friendship">

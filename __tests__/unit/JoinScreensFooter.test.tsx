@@ -20,6 +20,14 @@ jest.mock('react-native-onyx', () => ({
   useOnyx: (key: string) => [mockOnyx[key], {status: 'loaded'}],
   default: {connect: jest.fn(), connectWithoutView: jest.fn()},
 }));
+jest.mock('@components/OnyxProvider', () => ({
+  __esModule: true,
+  useUserData: () => mockOnyx.userDataList,
+}));
+jest.mock('@hooks/useMissingProfiles', () => ({
+  __esModule: true,
+  default: () => ({pendingIDs: new Set(), retry: jest.fn()}),
+}));
 jest.mock('@context/global/FirebaseContext', () => ({
   useFirebase: () => ({auth: {currentUser: {uid: 'me'}}}),
 }));

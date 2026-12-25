@@ -32,10 +32,10 @@ type SessionInvite = {
   name?: string;
 
   /**
-   * The session's host, when the server says so. Not sent yet: neither this
-   * record nor the 428 answer names the host (a gap in kiroku-api#213), so the
-   * accept screen names the host when this is present and uses generic copy
-   * ("you'll become friends with the host") when it is not.
+   * Who hosts the session now; a handover while the invite is open changes it.
+   * Absent on older invites, and when the server may not show the host to this
+   * user (a block either way, or a banned host). The accept screen then uses
+   * generic copy ("you'll become friends with the host").
    */
   host_uid?: UserID;
 };

@@ -31,6 +31,12 @@ type JoinSessionActionsProps = {
   /** The host's name, or `undefined` when the host isn't known */
   hostName: string | undefined;
 
+  /**
+   * Whether the host's name is still loading. A friendship can't be agreed to
+   * before it's there, so Join waits.
+   */
+  isHostNamePending?: boolean;
+
   /** The button under Join: Cancel, or Decline on an invite */
   secondaryText: string;
 
@@ -60,6 +66,7 @@ type JoinSessionActionsProps = {
 function JoinSessionActions({
   flow,
   hostName,
+  isHostNamePending = false,
   secondaryText,
   onSecondaryPress,
   isSecondaryLoading = false,
@@ -140,7 +147,7 @@ function JoinSessionActions({
         large
         text={joinText}
         onPress={join}
-        isLoading={isJoining}
+        isLoading={isJoining || (shouldConfirmFriendship && isHostNamePending)}
         isDisabled={isOffline}
         testID="shared-session-join-button"
       />
