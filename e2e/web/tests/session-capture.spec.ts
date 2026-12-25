@@ -168,7 +168,7 @@ test.describe('session capture screen', {tag: '@dev-build'}, () => {
     await expect(session.addTab()).toHaveAttribute('aria-selected', 'true');
     await expect.poll(() => panelLeft(session.addPanel())).toBe(0);
     await expect(session.detailsPanel()).toBeHidden();
-    await expect(session.drinkRows()).toHaveCount(0);
+    await expect(session.lastDrinkRow()).toHaveCount(0);
     const drinkKey = await session.selectedDrinkKey();
     await session.turnWheel(1);
     await expect.poll(() => session.selectedDrinkKey()).not.toBe(drinkKey);
