@@ -28,6 +28,7 @@ final class GlancePublisher {
     private let save: (GlanceRecord) -> Bool
     private let redraw: @MainActor () -> Void
     private let now: () -> Date
+    private let isActive: @MainActor () -> Bool
     private let settle: Duration
 
     /// What the widgets can read right now. Only this process writes it, so one
@@ -42,12 +43,14 @@ final class GlancePublisher {
         save: @escaping (GlanceRecord) -> Bool,
         redraw: @escaping @MainActor () -> Void,
         now: @escaping () -> Date = Date.init,
+        isActive: @escaping @MainActor () -> Bool = { WKApplication.shared().applicationState == .active },
         settle: Duration = .seconds(1)
     ) {
         self.read = read
         self.save = save
         self.redraw = redraw
         self.now = now
+        self.isActive = isActive
         self.settle = settle
     }
 
@@ -73,12 +76,13 @@ final class GlancePublisher {
         latest = state
         waiting?.cancel()
         waiting = nil
-        guard turnedTheWheel else {
+        guard turnedTheWheel, isActive() else {
             write(state)
             return
         }
         // The wheel publishes on every notch. The button only needs the drink
-        // it stops at.
+        // it stops at. In the background nobody turns it: there the drink comes
+        // from the phone, and the app may be suspended before a second is over.
         waiting = Task { [weak self, settle] in
             try? await Task.sleep(for: settle)
             guard !Task.isCancelled else {

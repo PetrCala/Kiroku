@@ -5,6 +5,7 @@
 //  When a published state reaches the widgets, and when it costs a redraw.
 //
 
+import WatchKit
 import XCTest
 @testable import Kiroku_Watch_App
 
@@ -13,6 +14,7 @@ import XCTest
 private final class FakeWidgets {
     var stored: GlanceStore.Reading = .empty
     var refusesToSave = false
+    var appIsActive = true
     var now = Date(timeIntervalSince1970: 1_800_000_000)
     private(set) var saves: [GlanceState] = []
     private(set) var redraws = 0
@@ -30,6 +32,7 @@ private final class FakeWidgets {
             },
             redraw: { self.redraws += 1 },
             now: { self.now },
+            isActive: { self.appIsActive },
             settle: settle
         )
     }
@@ -103,6 +106,29 @@ final class GlancePublisherTests: XCTestCase {
 
         XCTAssertEqual(widgets.saves, [.launcher])
         XCTAssertEqual(widgets.redraws, 1)
+    }
+
+    /// Everything below calls the publisher directly. This is what makes the
+    /// system's side call it.
+    func testStartListensForTheAppComingBackAndLeaving() async throws {
+        let publisher = widgets.publisher(settle: .seconds(60))
+        publisher.start()
+        publisher.receive(running("4.5", next: beer))
+
+        publisher.receive(running("4.5", next: wine))
+        XCTAssertEqual(widgets.saves.last, running("4.5", next: beer))
+        try await post(WKApplication.willResignActiveNotification)
+        XCTAssertEqual(widgets.saves.last, running("4.5", next: wine))
+
+        let saves = widgets.saves.count
+        pass(11)
+        try await post(WKApplication.didBecomeActiveNotification)
+        XCTAssertEqual(widgets.saves.count, saves + 1)
+    }
+
+    private func post(_ name: Notification.Name) async throws {
+        NotificationCenter.default.post(name: name, object: nil)
+        try await Task.sleep(for: .milliseconds(100))
     }
 
     // MARK: - The same state again
@@ -194,6 +220,16 @@ final class GlancePublisherTests: XCTestCase {
         publisher.receive(.launcher)
 
         XCTAssertEqual(widgets.saves.last, .launcher)
+    }
+
+    /// The phone can send another language or drink order while the app sleeps.
+    func testAnotherDrinkInTheBackgroundIsWrittenAtOnce() {
+        let publisher = widgets.publisher(settle: .seconds(60))
+        publisher.receive(running("4.5", next: beer))
+        widgets.appIsActive = false
+        publisher.receive(running("4.5", next: wine))
+
+        XCTAssertEqual(widgets.saves, [running("4.5", next: beer), running("4.5", next: wine)])
     }
 
     func testWristDownWritesWhatTheWheelStoppedAt() {
