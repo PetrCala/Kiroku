@@ -32,8 +32,13 @@ appId: ${MAESTRO_APP_ID}
 - runFlow: shared/start-live-session.yaml
 - tapOn:
     id: 'session-add-drink'
-- tapOn:
-    id: 'serving-details-bar'
+- runFlow:
+    when:
+      visible:
+        id: 'serving-details-bar'
+    commands:
+      - tapOn:
+          id: 'serving-details-bar'
 - tapOn:
     id: 'serving-size-value'
 - extendedWaitUntil:

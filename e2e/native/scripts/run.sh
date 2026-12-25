@@ -44,7 +44,7 @@ function is_private {
 # The texts and ids on the screen, one per line. GitHub masks the account's secrets in the log.
 function print_screen {
     maestro hierarchy 2> /dev/null |
-        grep -E '"(text|accessibilityText|resource-id|hintText)" : "[^"]+"' |
+        grep -E '"(text|accessibilityText|resource-id|hintText)" : "[^"]+"' | grep -v 'com.android.systemui' |
         sed 's/^ *//; s/,$//' | awk '!seen[$0]++' | head -120
 }
 
@@ -161,10 +161,18 @@ LOGCAT_PID=$!
 trap 'kill "$LOGCAT_PID" 2> /dev/null' EXIT
 
 : > "$RESULTS"
-if ! adb install -r "$APK"; then
-    echo "::error::The APK doesn't install on API $API_LEVEL."
-    exit 1
-fi
+# On API 37 the system's package service starts over shortly after the boot, and an install that
+# runs into that fails with a broken pipe.
+for attempt in 1 2 3 4; do
+    if timeout 180 adb install -r "$APK"; then
+        break
+    fi
+    if [[ "$attempt" == 4 ]]; then
+        echo "::error::The APK doesn't install on API $API_LEVEL."
+        exit 1
+    fi
+    sleep 15
+done
 
 # --- The flows ----------------------------------------------------------------
 
