@@ -144,7 +144,9 @@ const CONST = {
     // that can only log drinks. While it's off the watch gets the phone's
     // one-hour token, and one that was linked goes back to that. Off in every
     // build, internal ones included, until kiroku-api's watch routes are on
-    // production and a real phone and watch have been seen linking.
+    // production and a real phone and watch have been seen linking. Turn it on
+    // only with a remote override, not through `INTERNAL_BUILD_FEATURES`: the
+    // app reads `false` until it knows its build type, and that unlinks a watch.
     WATCH_STANDALONE: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be

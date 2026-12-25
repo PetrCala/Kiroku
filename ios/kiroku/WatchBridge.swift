@@ -13,6 +13,7 @@
 //    v: Int (schema version, 1)
 //    signedIn: Bool (false means: watch clears its cached credential)
 //    idToken: String, uid: String, expiresAt: Double (epoch ms), apiEnv: String
+//    sessionsV2Schema: Bool (whether a session the watch starts is schema 2)
 //    ongoingSession: String (JSON of DrinkingSession fields; absent when none)
 //    standalone: Bool (whether the watch may have its own sign-in; false means:
 //      a linked watch unlinks itself; absent means: leave things as they are)
