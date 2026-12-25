@@ -10,6 +10,12 @@ import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import type {StyleProp, ViewStyle} from 'react-native';
 import {BackHandler, StyleSheet} from 'react-native';
+import {State} from 'react-native-gesture-handler';
+import type {PanGesture} from 'react-native-gesture-handler';
+import {
+  fireGestureHandler,
+  getByGestureTestId,
+} from 'react-native-gesture-handler/jest-utils';
 import type {LocaleContextProps} from '@components/LocaleContextProvider';
 import PlusFeedCard from '@components/PlusAds/PlusFeedCard';
 import PlusFullScreenHost from '@components/PlusAds/PlusFullScreenHost';
@@ -314,6 +320,7 @@ describe('the page over Home', () => {
     expect(takesTouches('plus-full-screen-buttons')).toBe(false);
   });
 
+  const goBack = () => act(() => mockEscape.current?.());
   const pressButton = (testID: string) => () =>
     fireEvent.press(screen.getByTestId(testID));
   it.each<[string, () => void]>([
@@ -325,7 +332,7 @@ describe('the page over Home', () => {
         pressButton('plus-full-screen-not-now')();
       },
     ],
-    ['Escape', () => act(() => mockEscape.current?.())],
+    ['Escape', goBack],
   ])('closes with %s, and slides away', (_name, close) => {
     comeUp();
     close();
@@ -356,6 +363,53 @@ describe('the page over Home', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(remove).toHaveBeenCalledTimes(listen.mock.calls.length);
     listen.mockRestore();
+  });
+
+  /** The finger drags it down and lets go. It flies on until its slide ends. */
+  const letGoOfDrag = () =>
+    act(() => {
+      fireGestureHandler<PanGesture>(
+        getByGestureTestId('plus-full-screen-drag'),
+        [
+          {state: State.BEGAN, translationX: 0, translationY: 0},
+          {state: State.ACTIVE, translationX: 0, translationY: 40},
+          {translationX: 0, translationY: 300, velocityY: 1500},
+          {
+            state: State.END,
+            translationX: 0,
+            translationY: 300,
+            velocityY: 1500,
+          },
+        ],
+      );
+    });
+  it.each<[string, Array<() => void>]>([
+    ['a drag', [letGoOfDrag]],
+    ['a drag, and back before it is off the screen', [letGoOfDrag, goBack]],
+    ['back while the finger still drags it', [goBack, letGoOfDrag]],
+  ])('is closed once by %s', (_name, steps) => {
+    comeUp();
+    steps.forEach(step => step());
+    act(() => mockSlides.splice(0).forEach(end => end()));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(findPage()).toBeNull();
+
+    // The next one can be closed again.
+    setAd(null);
+    setAd('palette');
+    finishSlide();
+    goBack();
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+  });
+
+  it('is only opened when a drag was about to take it away', () => {
+    comeUp();
+    wait(400);
+    letGoOfDrag();
+    fireEvent.press(screen.getByTestId('plus-full-screen-open'));
+    act(() => mockSlides.splice(0).forEach(end => end()));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onDismiss).not.toHaveBeenCalled();
   });
 
   it('opens the plan, and slides away over it', () => {

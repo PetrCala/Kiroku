@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {BackHandler} from 'react-native';
 import {useIsHomeInFront} from '@hooks/useHomeLook';
 import useKeyboardShortcut from '@hooks/useKeyboardShortcut';
@@ -104,20 +104,37 @@ function PlusFullScreenAd({onCover}: PlusFullScreenAdProps) {
     return HomeLook.subscribeToHomeTouch(() => setStage(undefined));
   }, [isClosing]);
 
+  // One answer for each time it's up. A drag takes a moment to get it off the
+  // screen, and the back button or the X can be quicker than that.
+  const isAnswered = useRef(false);
+  useEffect(() => {
+    if (!isUp) {
+      return;
+    }
+    isAnswered.current = false;
+  }, [isUp]);
   const onDismiss = nudge?.onDismiss;
-  const close = useCallback(() => {
-    setStage('closing');
+  const dismiss = useCallback(() => {
+    if (isAnswered.current) {
+      return;
+    }
+    isAnswered.current = true;
     onDismiss?.();
   }, [onDismiss]);
+  const close = useCallback(() => {
+    setStage('closing');
+    dismiss();
+  }, [dismiss]);
   const closeByDrag = useCallback(() => {
     // The finger has taken it off the screen already.
     setStage(undefined);
-    onDismiss?.();
-  }, [onDismiss]);
+    dismiss();
+  }, [dismiss]);
   const open = () => {
-    if (!nudge) {
+    if (!nudge || isAnswered.current) {
       return;
     }
+    isAnswered.current = true;
     setStage('opening');
     nudge.onOpen();
     Navigation.navigate(ROUTES.SETTINGS_PLUS.getRoute('full_screen'));

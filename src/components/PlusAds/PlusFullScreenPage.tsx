@@ -173,6 +173,7 @@ function PlusFullScreenPage({
   const drag = useMemo(
     () =>
       Gesture.Pan()
+        .withTestId('plus-full-screen-drag')
         .enabled(!isTooTall)
         .activeOffsetY([-Number.MAX_SAFE_INTEGER, DRAG_START_DISTANCE])
         .failOffsetX([-DRAG_SIDEWAYS_LIMIT, DRAG_SIDEWAYS_LIMIT])
