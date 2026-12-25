@@ -65,7 +65,9 @@ struct WheelView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(strings.addDrink(strings.nameInSentence(of: selected), strings.serving(serving(of: selected))))
+        .accessibilityLabel(strings.addDrink)
+        // A swipe up or down speaks the value and not the label.
+        .accessibilityValue("\(strings.name(of: selected)), \(strings.serving(serving(of: selected)))")
         .accessibilityAddTraits(.isButton)
         .accessibilityAdjustableAction { direction in
             switch direction {

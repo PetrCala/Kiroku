@@ -143,6 +143,8 @@ private final class FixtureProfile: ProfileSource {
     }
 
     func observe(_: AnyObject, _: @escaping @MainActor () -> Void) {}
+
+    func stopObserving(_: AnyObject) {}
 }
 
 /// Takes everything and sends nothing.

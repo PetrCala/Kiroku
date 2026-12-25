@@ -42,6 +42,7 @@ protocol SessionService: AnyObject {
 protocol ProfileSource: AnyObject {
     var profile: WatchProfile { get }
     func observe(_ owner: AnyObject, _ handler: @escaping @MainActor () -> Void)
+    func stopObserving(_ owner: AnyObject)
 }
 
 /// What the wrist feels (docs/apple-watch.md §4).

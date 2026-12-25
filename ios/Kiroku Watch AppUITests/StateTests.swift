@@ -49,6 +49,10 @@ final class StateTests: WatchUITestCase {
         openDetails()
         expect("discard-session")
         shoot("05-live-empty-details")
+        tap("discard-session")
+        expect("confirm-discard")
+        expect("keep-going")
+        shoot("05-live-empty-discarding")
     }
 
     func testRemoved() {

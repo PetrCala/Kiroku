@@ -64,6 +64,8 @@ final class PhoneSessionServiceTests: XCTestCase {
     private var clock = TestClock()
     private var hasCredential = true
     private var credentialUid = Sample.uid
+    /// After how long the server closes this user's sessions.
+    private var autoCloseHours: Double? = 24
 
     override func setUp() async throws {
         defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -73,17 +75,24 @@ final class PhoneSessionServiceTests: XCTestCase {
         clock = TestClock()
         hasCredential = true
         credentialUid = Sample.uid
+        autoCloseHours = 24
         hear(nil)
     }
 
     override func tearDown() async throws {
+        DrinkLogCenter.logger = nil
         defaults.removePersistentDomain(forName: suite)
     }
 
     /// A context from the phone with this live session.
-    private func hear(_ session: DrinkingSession?, uid: String? = Sample.uid) {
-        var context: [String: Any] = ["v": 1, "signedIn": uid != nil, "sessionsV2Schema": true, "watchRebuild": true]
+    private func hear(_ session: DrinkingSession?, uid: String? = Sample.uid, isRebuildOn: Bool = true) {
+        var context: [String: Any] = [
+            "v": 1, "signedIn": uid != nil, "sessionsV2Schema": true, "watchRebuild": isRebuildOn,
+        ]
         context["uid"] = uid
+        if uid != nil, isRebuildOn {
+            context["profile"] = Sample.json(WatchProfile(autoCloseHours: autoCloseHours))
+        }
         if let session {
             context["ongoingSession"] = Sample.json(session)
         }
@@ -197,6 +206,48 @@ final class PhoneSessionServiceTests: XCTestCase {
         model.log()
         await waitUntil("sent") { self.server.applied.count == 1 }
         XCTAssertEqual(service.refusedCount, 1)
+    }
+
+    func testARefusedDrinkIsTakenOutForGood() async {
+        let stale = Sample.session(drinks: [("a", .beer, 20)])
+        hear(stale)
+        var service = makeService()
+        var model = makeModel(service)
+        server.error = .server(statusCode: 400, jsonCode: 400, message: nil)
+        model.log()
+        XCTAssertEqual(model.units, 2)
+        await waitUntil("refused") { service.refusedCount == 1 }
+        XCTAssertEqual(model.drinks.map(\.id), ["a"])
+        XCTAssertEqual(model.units, 1)
+
+        server.error = nil
+        model.dismissNotice()
+        model.log()
+        await waitUntil("sent") { service.link == .ready }
+        XCTAssertEqual(model.drinks.count, 2, "the one after it counts")
+        let drinks = model.drinks.map(\.id)
+
+        hear(stale)
+        XCTAssertEqual(model.drinks.map(\.id), drinks)
+        service = restart(service)
+        model = makeModel(service)
+        XCTAssertEqual(model.drinks.map(\.id), drinks)
+        hear(stale)
+        XCTAssertEqual(model.drinks.map(\.id), drinks)
+    }
+
+    /// The queue is written after the book, and the session last.
+    func testDyingWhileADrinkIsRefusedDoesNotKeepIt() async {
+        hear(Sample.session(drinks: [("a", .beer, 20)]))
+        var service = makeService()
+        server.error = .server(statusCode: 400, jsonCode: 400, message: nil)
+        makeModel(service).log()
+        let before = defaults.data(forKey: PhoneSessionService.sessionKey)
+        await waitUntil("refused") { service.refusedCount == 1 }
+
+        defaults.set(before, forKey: PhoneSessionService.sessionKey)
+        service = restart(service)
+        XCTAssertEqual(makeModel(service).drinks.map(\.id), ["a"])
     }
 
     // MARK: - Following the phone
@@ -405,6 +456,29 @@ final class PhoneSessionServiceTests: XCTestCase {
         XCTAssertEqual(model.phase, .firstDrink)
     }
 
+    func testTheHoursAreTheUsersOwn() {
+        let session = Sample.session(drinks: [("a", .beer, 20)])
+        autoCloseHours = 3
+        hear(session)
+        let service = makeService()
+        let model = makeModel(service)
+        clock.advance(2 * 3600)
+        model.wristUp()
+        XCTAssertEqual(model.phase, .live)
+        clock.advance(3600)
+        model.wristUp()
+        XCTAssertEqual(model.phase, .firstDrink)
+    }
+
+    func testNothingIsOverByItselfForAUserWhoChoseNever() {
+        autoCloseHours = nil
+        hear(Sample.session(drinks: [("a", .beer, 20)]))
+        let model = makeModel(makeService())
+        clock.advance(72 * 3600)
+        model.wristUp()
+        XCTAssertEqual(model.phase, .live)
+    }
+
     func testASessionWithDrinksToSendIsNotDropped() {
         hasCredential = false
         let service = makeService()
@@ -534,6 +608,75 @@ final class PhoneSessionServiceTests: XCTestCase {
         model.log()
         service.stop()
         XCTAssertEqual(SessionOpStore(defaults: defaults).load().map(\.type), ["start", "add_entry"])
+    }
+
+    // MARK: - The flag
+
+    private func makeHost() -> WatchAppHost {
+        WatchAppHost(phone: phone) { [weak self] _ in
+            guard let self else {
+                fatalError("the test is over")
+            }
+            return self.makeService()
+        }
+    }
+
+    func testSwitchingTheFlagOffAndOnDuringASession() async throws {
+        let session = Sample.session(drinks: [("a", .beer, 20)])
+        hasCredential = false
+        hear(session)
+        let host = makeHost()
+        host.start()
+        // Held on to, as a view can until it is drawn again.
+        let first = try XCTUnwrap(host.model)
+        first.log()
+        let drinks = first.drinks.map(\.id)
+        XCTAssertEqual(drinks.count, 2)
+        XCTAssertTrue(DrinkLogCenter.logger === first)
+        XCTAssertNotNil(GlanceCenter.state?.live)
+
+        hear(session, isRebuildOn: false)
+        XCTAssertNil(host.model)
+        XCTAssertNil(DrinkLogCenter.logger)
+        XCTAssertEqual(GlanceCenter.state, .launcher, "the model that is gone must not have the last word")
+        XCTAssertEqual(
+            SessionOpStore(defaults: defaults).load().map(\.type),
+            ["add_entry"],
+            "the old screens send what is still to be sent"
+        )
+
+        // Which they do, and the credential is back.
+        hasCredential = true
+        first.wristUp()
+        SessionOpStore(defaults: defaults).save([])
+        hear(session, isRebuildOn: false)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(server.applied.isEmpty, "two senders of one queue")
+
+        hear(session)
+        let second = try XCTUnwrap(host.model)
+        XCTAssertFalse(second === first)
+        XCTAssertTrue(DrinkLogCenter.logger === second)
+        XCTAssertEqual(second.phase, .live)
+        XCTAssertEqual(second.drinks.map(\.id), drinks)
+        XCTAssertNotNil(GlanceCenter.state?.live)
+
+        clock.advance(1)
+        second.log()
+        await waitUntil("sent") { self.server.applied.count == 1 }
+        XCTAssertEqual(server.applied.first?.sessionId, session.id)
+        XCTAssertEqual(first.drinks.count, 2)
+    }
+
+    func testASessionThatEndedWhileTheFlagWasOffIsNotShownAgain() throws {
+        let session = Sample.session(drinks: [("a", .beer, 20)])
+        hear(session)
+        let host = makeHost()
+        host.start()
+        hear(session, isRebuildOn: false)
+        hear(nil, isRebuildOn: false)
+        hear(nil)
+        XCTAssertEqual(try XCTUnwrap(host.model).phase, .firstDrink)
     }
 
     // MARK: - Accounts

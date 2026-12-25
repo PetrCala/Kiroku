@@ -77,7 +77,7 @@ class WatchUITestCase: XCTestCase {
     var units: String { expect("units").label }
 
     /// The drink in the middle and its serving.
-    var drink: String { expect("wheel").label }
+    var drink: String { expect("wheel").value as? String ?? "" }
 
     func openDetails() {
         expect("wheel").swipeLeft()

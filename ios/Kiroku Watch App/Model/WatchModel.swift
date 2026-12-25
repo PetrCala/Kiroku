@@ -25,6 +25,7 @@ final class WatchModel {
     /// Something to answer before going on.
     enum Question: Equatable {
         case ending
+        case discarding
         case drink(OwnDrink)
     }
 
@@ -113,6 +114,15 @@ final class WatchModel {
         service.start()
         readProfile()
         follow()
+    }
+
+    /// The old screens take over. A view can hold on to this for a moment
+    /// longer, and it must not tell the watch face anything any more.
+    func stop() {
+        profiles.stopObserving(self)
+        for timer in [undoTimer, wristTimer, waitingTimer] {
+            timer?.cancel()
+        }
     }
 
     // MARK: - What the screens read
@@ -312,11 +322,30 @@ final class WatchModel {
     var canFinish: Bool { phase == .live && !isShared }
 
     func ask(_ question: Question) {
-        guard phase == .live, question != .ending || (canFinish && !drinks.isEmpty) else {
+        guard canAsk(question) else {
             return
         }
         lastScreenTap = now()
         self.question = question
+    }
+
+    private func canAsk(_ question: Question) -> Bool {
+        switch question {
+        case .ending: return canFinish && !drinks.isEmpty
+        case .discarding: return canFinish && drinks.isEmpty
+        case let .drink(drink): return phase == .live && drinks.contains { $0.id == drink.id }
+        }
+    }
+
+    /// The phone can settle what is asked here: empty the session, share it,
+    /// remove the drink.
+    private func dropSettledQuestion() {
+        guard let question, !canAsk(question) else {
+            return
+        }
+        // A finger on its way to the answer must not land on Add.
+        lastScreenTap = now()
+        self.question = nil
     }
 
     func dismissQuestion() {
@@ -343,7 +372,8 @@ final class WatchModel {
 
     /// Throw away a session with nothing in it, which can't be ended.
     func discard() {
-        guard canFinish, drinks.isEmpty, let id = controller.currentSession()?.id else {
+        guard canFinish, drinks.isEmpty, !isTooSoon(after: lastScreenTap),
+              let id = controller.currentSession()?.id else {
             return
         }
         lastScreenTap = now()
@@ -561,10 +591,17 @@ final class WatchModel {
         session = controller.currentSession()
         drinks = session?.ownDrinks(uid: uid) ?? []
         units = session?.units(uid: uid, profile: profile) ?? 0
-        wheel.replaceKeys(profile.wheelKeys(sessionStart: startedAt ?? now(), timeZone: timeZone))
-        if !isWheelTurned || !wheel.keys.contains(wheel.selected) {
+        let keys = profile.wheelKeys(sessionStart: startedAt ?? now(), timeZone: timeZone)
+        if !keys.contains(wheel.selected) {
+            // The drink turned to counts nothing any more. Its neighbour isn't
+            // what the user meant.
+            isWheelTurned = false
+        }
+        wheel.replaceKeys(keys)
+        if !isWheelTurned {
             wheel.select(ServingRules.startingKey(session: session, uid: uid, wheel: wheel.keys))
         }
+        dropSettledQuestion()
         publishGlance()
     }
 

@@ -51,18 +51,21 @@ struct FootRow: View {
                 // The name goes first when there is no room for both: the
                 // picture says it as well.
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: layout.footGap) {
-                        Text(strings.name(of: drink.key))
-                            .neue(13, .bold)
-                            .fixedSize()
+                    time(of: drink, after: strings.name(of: drink))
+                    // On the smallest watch the digits decide whether Beer fits.
+                    time(of: drink, after: strings.name(of: drink), gap: layout.footGap / 2)
+                    if let count = strings.count(of: drink) {
+                        time(of: drink, after: count)
+                        time(of: drink, after: count, gap: layout.footGap / 2)
+                            .dynamicTypeSize(...DynamicTypeSize.large)
+                    } else {
                         time(of: drink)
-                            .fixedSize()
                     }
-                    time(of: drink)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.leading, layout.footPadding)
+            .padding(.trailing, layout.rowGap)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(strings.lastDrink)
             .accessibilityValue(spoken(drink))
@@ -87,15 +90,17 @@ struct FootRow: View {
     private func removed(_ drink: OwnDrink) -> some View {
         HStack(spacing: 0) {
             ViewThatFits(in: .horizontal) {
-                Text(strings.drinkRemoved(strings.name(of: drink.key)))
+                Text(strings.drinkRemoved(strings.name(of: drink)))
                     .fixedSize()
                 HStack(spacing: layout.footGap) {
                     DrinkPicture(drink: drink.key, size: layout.footIcon)
-                    Text(strings.removed)
+                    Text([strings.removed, strings.count(of: drink)].compactMap { $0 }.joined(separator: " "))
                         .fits(downTo: 0.5)
                 }
             }
             .neue(13, .bold)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(strings.drinkRemoved(strings.name(of: drink)))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, layout.footPadding)
             undo { model.putBack() } label: {
@@ -125,6 +130,14 @@ struct FootRow: View {
         .layoutPriority(1)
     }
 
+    private func time(of drink: OwnDrink, after name: String, gap: CGFloat? = nil) -> some View {
+        HStack(spacing: gap ?? layout.footGap) {
+            Text(name).neue(13, .bold)
+            time(of: drink)
+        }
+        .fixedSize()
+    }
+
     private func time(of drink: OwnDrink) -> some View {
         Text(ClockText.time(drink.date, in: model.timeZone))
             .neue(13)
@@ -133,7 +146,7 @@ struct FootRow: View {
     }
 
     private func spoken(_ drink: OwnDrink) -> String {
-        strings.drinkAt(strings.name(of: drink.key), ClockText.time(drink.date, in: model.timeZone))
+        strings.drinkAt(strings.name(of: drink), ClockText.time(drink.date, in: model.timeZone))
     }
 }
 

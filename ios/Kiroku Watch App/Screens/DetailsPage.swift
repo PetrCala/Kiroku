@@ -43,20 +43,22 @@ struct DetailsPage: View {
             // The minute it shows can be a little late. It must not cost a
             // redraw every second.
             TimelineView(.everyMinute) { _ in
-                Facts(items: times)
+                Facts(items: times(ClockText.elapsed), spoken: times(strings.spokenDuration))
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("session")
     }
 
-    private var times: [String] {
+    /// When it began and how long it has been. Spoken, 2:13 would be a time of
+    /// day too.
+    private func times(_ elapsed: (TimeInterval) -> String) -> [String] {
         guard let startedAt = model.startedAt else {
             return []
         }
         return [
             strings.from(ClockText.time(startedAt, in: model.timeZone)),
-            ClockText.elapsed(model.now().timeIntervalSince(startedAt)),
+            elapsed(model.now().timeIntervalSince(startedAt)),
         ]
     }
 
@@ -66,7 +68,7 @@ struct DetailsPage: View {
             note(strings.sharedNote)
                 .accessibilityIdentifier("shared-note")
         } else if model.drinks.isEmpty {
-            Pill(strings.discardSession, .danger) { model.discard() }
+            Pill(strings.discardSession, .danger) { model.ask(.discarding) }
                 .accessibilityIdentifier("discard-session")
         } else {
             Pill(strings.endSession, .outline) { model.ask(.ending) }
@@ -116,7 +118,7 @@ private struct DrinkRow: View {
 
     private var texts: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(drink.count > 1 ? "\(name) ×\(drink.count)" : name)
+            Text(strings.name(of: drink))
                 .neue(14, .bold)
             if !drink.isDefaultServing {
                 Text(strings.serving(drink.serving))
@@ -125,8 +127,6 @@ private struct DrinkRow: View {
             }
         }
     }
-
-    private var name: String { strings.name(of: drink.key) }
 
     private var time: some View {
         Text(ClockText.time(drink.date, in: timeZone))

@@ -36,7 +36,7 @@ struct HeadView: View {
             Figure(units: model.units)
                 .fixedSize()
             if hasWord {
-                Text(strings.unitsLabel)
+                Text(strings.units(model.units))
                     .neue(13)
                     .foregroundStyle(Theme.supporting.color)
                     .fixedSize()

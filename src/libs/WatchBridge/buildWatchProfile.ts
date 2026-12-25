@@ -1,9 +1,11 @@
+import {resolveAutoCloseHours} from '@libs/AutoClose';
 import {buildDrinkProfile, rankDistribution} from '@libs/DrinkRanking';
 import {getLatestServings} from '@libs/ServingHistory';
 import {resolvePalette} from '@libs/SessionColorPalettes';
 import {getDefaultSessionVisibility} from '@libs/SessionVisibility';
 import CONST from '@src/CONST';
 import type {
+  Config,
   DrinkingSessionId,
   DrinkingSessionList,
   Preferences,
@@ -25,6 +27,9 @@ type WatchProfileSources = {
   ongoingSessionId: DrinkingSessionId | undefined;
 
   locale: Locale | undefined;
+
+  /** What holds for a user who has no hours of their own */
+  autoCloseDefaultHours: Config['auto_close_default_hours'];
 };
 
 /**
@@ -39,6 +44,7 @@ function buildWatchProfile({
   sessions,
   ongoingSessionId,
   locale,
+  autoCloseDefaultHours,
 }: WatchProfileSources): WatchProfile {
   const {by_bucket: byBucket} = buildDrinkProfile(sessions);
   const latestServings = getLatestServings(sessions, userID, ongoingSessionId);
@@ -49,6 +55,14 @@ function buildWatchProfile({
       servings[drinkKey] = {volume_ml: serving.ml, abv: serving.abv};
     }
   });
+
+  // Without the preferences nobody knows whether the default holds.
+  const autoCloseHours =
+    preferences &&
+    resolveAutoCloseHours(
+      preferences.auto_close_sessions_after_hours,
+      autoCloseDefaultHours,
+    );
 
   return {
     ...(preferences?.drinks_to_units && {units: preferences.drinks_to_units}),
@@ -67,6 +81,7 @@ function buildWatchProfile({
     ...(preferences?.default_session_visibility && {
       visibility: getDefaultSessionVisibility(preferences),
     }),
+    ...(autoCloseHours !== undefined && {autoCloseHours}),
   };
 }
 

@@ -6,10 +6,11 @@ import Foundation
 /// What the phone says too is the phone's wording, letter for letter
 /// (`src/languages/en.ts`, `cs_cz.ts`). Its key is named where it isn't obvious.
 struct WatchStrings: Sendable {
+    /// Also tells VoiceOver whose words these are: the watch itself can be in
+    /// another language.
+    let locale: Locale
     /// Named as the phone names them (`drinks`).
     let drinkNames: [DrinkKey: String]
-    /// Beside the big figure, whatever the number (`common.units`).
-    let unitsLabel: String
     /// Agrees with the number (`sessionNumbers.units`).
     let units: @Sendable (Double) -> String
     let drinks: @Sendable (Int) -> String
@@ -25,7 +26,7 @@ struct WatchStrings: Sendable {
     let lastDrink: String
     /// Beer at 22:41 (`entryLabel`)
     let drinkAt: @Sendable (_ drink: String, _ time: String) -> String
-    let addDrink: @Sendable (_ drink: String, _ serving: String) -> String
+    let addDrink: String
     let shared: String
     let toSend: @Sendable (Int) -> String
     /// The figure, the scale and the marks beside them, read as one.
@@ -37,7 +38,10 @@ struct WatchStrings: Sendable {
     let nothingYet: String
     let sharedNote: String
     let endSession: String
+    /// `discardSessionConfirm`
     let discardSession: String
+    /// `discardSessionPrompt`
+    let discardQuestion: String
     let endQuestion: String
     let endNote: String
     let keepGoing: String
@@ -55,6 +59,8 @@ struct WatchStrings: Sendable {
 
     let limitTitle: @Sendable (Int) -> String
     let limitNote: String
+    /// Without a way out that is the phone's.
+    let sharedLimitNote: String
     let refusedTitle: @Sendable (Int) -> String
     let refusedNote: String
     let ok: String
@@ -70,9 +76,14 @@ struct WatchStrings: Sendable {
         drinkNames[drink] ?? drink.rawValue
     }
 
-    /// A drink's name inside a sentence.
-    func nameInSentence(of drink: DrinkKey) -> String {
-        name(of: drink).lowercased()
+    /// Beer, or Beer ×2 for two in one entry, as the phone can log them.
+    func name(of drink: OwnDrink) -> String {
+        [name(of: drink.key), count(of: drink)].compactMap { $0 }.joined(separator: " ")
+    }
+
+    /// `nil` for one, which goes without saying.
+    func count(of drink: OwnDrink) -> String? {
+        drink.count > 1 ? "×\(drink.count)" : nil
     }
 
     /// Whole millilitres and at most one decimal of strength
@@ -89,10 +100,18 @@ struct WatchStrings: Sendable {
         let minutes = max(0, Int(seconds / 60))
         return minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h \(minutes % 60)m"
     }
+
+    /// The same in whole words, for VoiceOver.
+    func spokenDuration(_ seconds: TimeInterval) -> String {
+        let minutes = max(0, Int(seconds / 60))
+        return Duration.seconds(minutes * 60)
+            .formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(locale))
+    }
 }
 
 extension WatchStrings {
     static let en = WatchStrings(
+        locale: Locale(identifier: "en"),
         drinkNames: [
             .smallBeer: "Small Beer",
             .beer: "Beer",
@@ -102,7 +121,6 @@ extension WatchStrings {
             .cocktail: "Cocktail",
             .other: "Other",
         ],
-        unitsLabel: "units",
         units: { $0 == 1 ? "unit" : "units" },
         drinks: { "\($0) \($0 == 1 ? "drink" : "drinks")" },
         volumeAndStrength: { "\($0) ml, \($1)%" },
@@ -113,7 +131,7 @@ extension WatchStrings {
         drinkRemoved: { "\($0) removed" },
         lastDrink: "Last drink",
         drinkAt: { "\($0) at \($1)" },
-        addDrink: { "Add \($0), \($1)" },
+        addDrink: "Add drink",
         shared: "Shared",
         toSend: { "\($0) to send" },
         scaleStep: { "step \($0) of \($1)" },
@@ -124,6 +142,7 @@ extension WatchStrings {
         sharedNote: "You can end or leave this session on your phone.",
         endSession: "End session",
         discardSession: "Discard session",
+        discardQuestion: "Discard this session?",
         endQuestion: "End this session?",
         endNote: "You can still edit it afterwards.",
         keepGoing: "Keep going",
@@ -137,12 +156,14 @@ extension WatchStrings {
         loading: "Loading",
         limitTitle: { "\($0) units is the limit" },
         limitNote: "Take a drink back, or end this session.",
+        sharedLimitNote: "Take a drink back.",
         refusedTitle: { $0 == 1 ? "A drink wasn't saved" : "\($0) drinks weren't saved" },
         refusedNote: "The session may be over already. Check it on your phone.",
         ok: "OK"
     )
 
     static let cs = WatchStrings(
+        locale: Locale(identifier: "cs"),
         drinkNames: [
             .smallBeer: "Malé pivo",
             .beer: "Pivo",
@@ -152,7 +173,6 @@ extension WatchStrings {
             .cocktail: "Koktejl",
             .other: "Ostatní",
         ],
-        unitsLabel: "jednotky",
         units: { czech($0, "jednotka", "jednotky", "jednotek") },
         drinks: { "\($0) \(czech(Double($0), "drink", "drinky", "drinků"))" },
         volumeAndStrength: { "\($0) ml, \($1) %" },
@@ -163,7 +183,7 @@ extension WatchStrings {
         drinkRemoved: { "Odebráno: \($0)" },
         lastDrink: "Poslední drink",
         drinkAt: { "\($0) v \($1)" },
-        addDrink: { "Přidat \($0), \($1)" },
+        addDrink: "Přidat drink",
         shared: "Sdílená",
         toSend: { "\($0) k odeslání" },
         scaleStep: { "stupeň \($0) ze \($1)" },
@@ -174,6 +194,7 @@ extension WatchStrings {
         sharedNote: "Ukončit nebo opustit tuto relaci můžete na telefonu.",
         endSession: "Ukončit relaci",
         discardSession: "Zahodit relaci",
+        discardQuestion: "Zahodit tuto relaci?",
         endQuestion: "Ukončit tuto relaci?",
         endNote: "Upravit ji můžete i potom.",
         keepGoing: "Pokračovat",
@@ -186,7 +207,8 @@ extension WatchStrings {
         openPhoneNote: "Stačí se tam jednou přihlásit. Hodinky se připojí samy.",
         loading: "Načítání",
         limitTitle: { "\($0) jednotek je maximum" },
-        limitNote: "Vraťte některý drink, nebo relaci ukončete.",
+        limitNote: "Odeberte některý drink, nebo relaci ukončete.",
+        sharedLimitNote: "Odeberte některý drink.",
         refusedTitle: {
             $0 == 1
                 ? "Drink se neuložil"

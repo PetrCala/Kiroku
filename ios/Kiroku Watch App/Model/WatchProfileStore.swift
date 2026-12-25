@@ -118,7 +118,8 @@ final class WatchProfileStore: ProfileSource {
                 defaults.set(data, forKey: WatchProfileStore.key)
             }
         }
-        for observer in observers where observer.owner != nil {
+        // One of them can make another one leave, and that one is no longer told.
+        for observer in observers where observers.contains(where: { $0.owner != nil && $0.owner === observer.owner }) {
             observer.handler()
         }
     }

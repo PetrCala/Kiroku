@@ -191,14 +191,16 @@ final class SessionViewModel: ObservableObject {
         // server the close. Nothing here can fail in a way the user must fix,
         // which is why there is no spinner and no inline error.
         if let endOp = controller.makeEndOp() {
-            _ = outbox.enqueue(endOp)
+            // The command says whether to send it now. Dropped, the `end` would wait
+            // for the next launch, because the outbox takes it as on its way.
+            let command = outbox.enqueue(endOp)
             _ = controller.takePendingOps()
             controller.markFinished()
             syncPublished()
             haptics.play(.success)
             lastError = nil
             persistOutbox()
-            driveOutbox(outbox.resume())
+            driveOutbox(command)
             return
         }
 

@@ -95,6 +95,7 @@ const build = (sources: Partial<WatchProfileSources> = {}) =>
     sessions: {},
     ongoingSessionId: undefined,
     locale: CONST.LOCALES.EN,
+    autoCloseDefaultHours: undefined,
     ...sources,
   });
 
@@ -120,8 +121,10 @@ describe('buildWatchProfile', () => {
       preferences: undefined,
       sessions: undefined,
       locale: undefined,
+      autoCloseDefaultHours: 24,
     });
 
+    expect(profile).not.toHaveProperty('autoCloseHours');
     expect(profile).not.toHaveProperty('units');
     expect(profile).not.toHaveProperty('unitsToColors');
     expect(profile).not.toHaveProperty('visibility');
@@ -252,6 +255,25 @@ describe('buildWatchProfile', () => {
     },
   );
 
+  it.each([
+    {own: undefined, byDefault: 24, expected: 24},
+    {own: 6, byDefault: 24, expected: 6},
+    {own: 6, byDefault: undefined, expected: 6},
+    {own: CONST.SESSION.AUTO_CLOSE_NEVER, byDefault: 24, expected: undefined},
+    {own: undefined, byDefault: undefined, expected: undefined},
+  ])(
+    'closes a session after $expected hours with $own chosen and $byDefault by default',
+    ({own, byDefault, expected}) => {
+      const profile = build({
+        preferences: {...PREFERENCES, auto_close_sessions_after_hours: own},
+        autoCloseDefaultHours: byDefault,
+      });
+
+      expect(profile.autoCloseHours).toBe(expected);
+      expect('autoCloseHours' in profile).toBe(expected !== undefined);
+    },
+  );
+
   // PhonePayloadTests.swift checks that the watch reads the same file right.
   it('sends what the watch is tested against', () => {
     const {profile} = JSON.parse(
@@ -284,6 +306,7 @@ describe('buildWatchProfile', () => {
           black: '#0A1530',
         },
         default_session_visibility: 'private',
+        auto_close_sessions_after_hours: 12,
       },
       sessions: {
         lunch: night(at(1, 12), [{key: 'wine'}]),

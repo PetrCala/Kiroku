@@ -158,6 +158,18 @@ final class WatchModelTests: XCTestCase {
         XCTAssertEqual(model.page, .add)
     }
 
+    func testATurnToADrinkThatCountsNothingAnyMoreIsForgotten() {
+        let model = makeModel(Sample.session(drinks: [("a", .beer, 10)]))
+        model.turn(by: 1)
+        let chosen = model.wheel.selected
+        profiles.profile.units[chosen.rawValue] = 0
+        XCTAssertEqual(model.wheel.selected, .beer, "back at the start, not on a neighbour")
+
+        // And it follows the last drink again.
+        service.change { $0.session = Sample.session(drinks: [("a", .beer, 10), ("b", .cocktail, 5)]) }
+        XCTAssertEqual(model.wheel.selected, .cocktail)
+    }
+
     // MARK: - Taking back
 
     func testUndoTakesBackTheLastDrinkWhicheverDeviceLoggedIt() {
@@ -292,6 +304,60 @@ final class WatchModelTests: XCTestCase {
         XCTAssertEqual(model.phase, .firstDrink)
         XCTAssertEqual(service.discarded, ["phone-session"])
         XCTAssertTrue(service.ops.isEmpty)
+    }
+
+    func testDiscardingAsksOnce() {
+        let model = makeModel(Sample.session())
+        model.ask(.discarding)
+        XCTAssertEqual(model.question, .discarding)
+        model.discard()
+        XCTAssertEqual(model.question, .discarding, "the second of an accidental two")
+
+        model.dismissQuestion()
+        XCTAssertNil(model.question)
+        XCTAssertEqual(model.phase, .live)
+
+        clock.advance(1)
+        model.ask(.discarding)
+        clock.advance(1)
+        model.discard()
+        XCTAssertNil(model.question)
+        XCTAssertEqual(model.phase, .firstDrink)
+        XCTAssertEqual(service.discarded, ["phone-session"])
+    }
+
+    func testAQuestionSettledOnThePhoneIsNotAskedAnyMore() {
+        let drinks: [(id: String, key: DrinkKey, minutesAgo: Int)] = [("a", .beer, 60), ("b", .wine, 50)]
+        let full = Sample.session(drinks: drinks)
+        let empty = Sample.session()
+        func asked(_ question: WatchModel.Question, in session: DrinkingSession, then next: DrinkingSession?) -> WatchModel {
+            service = FakeService()
+            let model = makeModel(session)
+            model.ask(question)
+            XCTAssertEqual(model.question, question)
+            service.change { $0.session = next }
+            return model
+        }
+        let first = makeModel(full).drinks[0]
+
+        XCTAssertNil(asked(.ending, in: full, then: empty).question)
+        XCTAssertNil(asked(.ending, in: full, then: Sample.session(drinks: drinks, shared: true)).question)
+        XCTAssertNil(asked(.ending, in: full, then: nil).question)
+        XCTAssertNil(asked(.discarding, in: empty, then: full).question)
+        XCTAssertNil(asked(.discarding, in: empty, then: nil).question)
+        XCTAssertNil(asked(.drink(first), in: full, then: Sample.session(drinks: [drinks[1]])).question)
+
+        // One that still stands does.
+        let model = asked(.ending, in: full, then: Sample.session(drinks: [drinks[1]]))
+        XCTAssertEqual(model.question, .ending)
+
+        // The finger on its way to the answer logs nothing.
+        service.change { $0.session = empty }
+        model.log()
+        XCTAssertTrue(service.ops.isEmpty)
+        clock.advance(1)
+        model.log()
+        XCTAssertEqual(service.opTypes, ["add_entry"])
     }
 
     func testASharedSessionIsNotEndedHere() {

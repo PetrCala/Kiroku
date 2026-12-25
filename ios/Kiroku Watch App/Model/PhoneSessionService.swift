@@ -37,7 +37,8 @@ final class PhoneSessionService: SessionService {
         /// Ended or discarded here. The phone can go on calling such a session
         /// live for long: the `end` may still be queued, or have passed it by.
         var finished: [String] = []
-        /// Drinks removed here, for the same reason.
+        /// Drinks removed here, for the same reason, and those the server turned
+        /// down.
         var removed: [String] = []
         /// Discarded here. Their drinks still in the queue go nowhere.
         var discarded: [String] = []
@@ -52,9 +53,6 @@ final class PhoneSessionService: SessionService {
     private static let rememberedDrinks = 200
     /// How long to wait for WatchConnectivity before saying there is no account.
     private static let connectingLimit: TimeInterval = 5
-    /// The server closes a session this long after its last drink, unless the
-    /// user chose otherwise.
-    private static let autoClose: TimeInterval = 24 * 3600
 
     var session: DrinkingSession? { current?.session }
     private(set) var refusedCount = 0
@@ -197,6 +195,9 @@ final class PhoneSessionService: SessionService {
     }
 
     func refresh() {
+        guard isStarted else {
+            return
+        }
         dropIfForgotten()
         drive(outbox.resume())
         deliverDiscards()
@@ -344,11 +345,12 @@ final class PhoneSessionService: SessionService {
     /// what it last said can be days old. Tonight's first drink must not go into
     /// yesterday's session. With something still to be sent it isn't over.
     private func isForgotten(_ session: DrinkingSession, uid: String) -> Bool {
-        guard !queue.contains(where: { $0.sessionId == session.id }) else {
+        guard let hours = phone.profile.autoCloseHours,
+              !queue.contains(where: { $0.sessionId == session.id }) else {
             return false
         }
         let lastDrink = session.ownDrinks(uid: uid).last?.date ?? .distantPast
-        return now().timeIntervalSince(max(lastDrink, session.startDate)) > PhoneSessionService.autoClose
+        return now().timeIntervalSince(max(lastDrink, session.startDate)) > hours * 3600
     }
 
     private func dropIfForgotten() {
@@ -416,11 +418,22 @@ final class PhoneSessionService: SessionService {
         guard outbox.pending.first?.opId == op.opId else {
             return
         }
-        if outcome == .refused, op.type == SessionOp.OpType.addEntry.rawValue {
+        let refusedDrink = outcome == .refused && op.type == SessionOp.OpType.addEntry.rawValue
+            ? op.payload.entryId
+            : nil
+        if let refusedDrink {
             refusedCount += 1
+            // Before the queue lets go of it, or an app that dies in between
+            // would show it for good.
+            remember(removed: refusedDrink)
+            saveBook()
         }
         let next = outbox.sendCompleted(outcome)
         saveQueue()
+        if refusedDrink != nil, let session, session.id == op.sessionId {
+            current?.session = withQueue(session)
+            saveSession()
+        }
         if outcome != .transient, op.type == SessionOp.OpType.start.rawValue, op.sessionId == current?.session.id {
             // A refused `start` closed nothing, so whatever the phone has goes.
             current?.startedOnServer = outcome == .success ? now().millis : 0
@@ -530,10 +543,15 @@ final class PhoneSessionService: SessionService {
         for op in ops {
             if op.type == SessionOp.OpType.end.rawValue {
                 remember(finished: op.sessionId)
-            } else if op.type == SessionOp.OpType.deleteEntry.rawValue, let id = op.payload.entryId,
-                      !book.removed.contains(id) {
-                book.removed = Array((book.removed + [id]).suffix(PhoneSessionService.rememberedDrinks))
+            } else if op.type == SessionOp.OpType.deleteEntry.rawValue, let id = op.payload.entryId {
+                remember(removed: id)
             }
+        }
+    }
+
+    private func remember(removed id: String) {
+        if !book.removed.contains(id) {
+            book.removed = Array((book.removed + [id]).suffix(PhoneSessionService.rememberedDrinks))
         }
     }
 

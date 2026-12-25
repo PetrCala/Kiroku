@@ -35,6 +35,7 @@ final class PhonePayloadTests: XCTestCase {
         ))
         XCTAssertEqual(profile.unitsToColors, UnitsToColors(yellow: 4, orange: 8))
         XCTAssertEqual(profile.visibility, "private")
+        XCTAssertEqual(profile.autoCloseHours, 12)
         XCTAssertEqual(WatchLanguage(phoneLocale: profile.locale), .cs)
     }
 

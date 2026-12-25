@@ -42,6 +42,12 @@ type WatchProfile = {
 
   /** Who sees a new session. Left out when the user never chose */
   visibility?: SessionVisibility;
+
+  /**
+   * After how many hours without a drink the server closes a session by itself.
+   * Left out when it doesn't
+   */
+  autoCloseHours?: number;
 };
 
 /**

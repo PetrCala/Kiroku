@@ -41,6 +41,28 @@ final class WatchStringsTests: XCTestCase {
         XCTAssertEqual(ClockText.elapsed(2 * 3600 + 3 * 60), "2:03")
     }
 
+    func testATimeThatPassedIsSpokenInWords() {
+        let time: TimeInterval = 2 * 3600 + 13 * 60
+        let en = WatchStrings.en.spokenDuration(time)
+        XCTAssertTrue(en.contains("2 hours") && en.contains("13 minutes"), en)
+        let cs = WatchStrings.cs.spokenDuration(time)
+        XCTAssertTrue(cs.contains("2 hodiny") && cs.contains("13 minut"), cs)
+        XCTAssertEqual(WatchStrings.en.spokenDuration(60), "1 minute")
+        XCTAssertEqual(WatchStrings.en.spokenDuration(5), "0 minutes")
+    }
+
+    func testMoreThanOneInAnEntryIsSaid() {
+        func drink(_ count: Int) -> OwnDrink {
+            OwnDrink(
+                id: "a", key: .beer, count: count, date: Date(timeIntervalSince1970: 0),
+                serving: DrinkServing(volumeMl: 500, abv: 0.05), isDefaultServing: true, source: "phone"
+            )
+        }
+        XCTAssertEqual(WatchStrings.en.name(of: drink(1)), "Beer")
+        XCTAssertEqual(WatchStrings.en.name(of: drink(2)), "Beer ×2")
+        XCTAssertEqual(WatchStrings.cs.drinkRemoved(WatchStrings.cs.name(of: drink(3))), "Odebráno: Pivo ×3")
+    }
+
     func testTimesAreInTheTimezoneOfTheSession() throws {
         let date = Date(timeIntervalSince1970: 1_798_235_640)
         XCTAssertEqual(ClockText.time(date, in: try XCTUnwrap(TimeZone(identifier: "Europe/Prague"))), "22:54")
