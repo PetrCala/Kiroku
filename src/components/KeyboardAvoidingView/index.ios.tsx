@@ -1,5 +1,5 @@
 /*
- * The KeyboardAvoidingView is only used on ios
+ * React Native's own KeyboardAvoidingView is only used on ios
  */
 import React from 'react';
 import {KeyboardAvoidingView as KeyboardAvoidingViewComponent} from 'react-native';
