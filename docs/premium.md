@@ -163,7 +163,13 @@ None of the three shows:
 6. offline,
 7. where Plus can't be bought, which is the web. Settings, the plan's page and the limits are the same there. The lab's pretend store counts as a store.
 
-And none of them gets in the way of the plus button that starts a session. The full-screen page comes in the first moment after the return to Home or not at all, stays away once somebody has touched anything there, and its buttons take no tap until it has been up for a moment. After somebody adds or reads an older session it doesn't come either.
+**None of them gets in the way of logging**, and none makes it slower:
+
+- The full-screen page comes in the first moment after the return to Home or not at all, and not once somebody has touched anything there.
+- While it slides in, Home still takes every touch. A tap then does what it always does, the page is gone, and it doesn't count as seen. It isn't a native modal, because iOS holds all touches while one of those opens.
+- Once it's up, its two buttons take no tap for a moment. The X, a drag down and Android's back button work from the start.
+- From the tap that starts a session until Home is in front again, nothing of the ads renders or changes. They're gone when Home comes back (`src/libs/Plus/homeLook.ts` holds what they know of it).
+- After somebody adds or reads an older session the page doesn't come either.
 
 As the app opens, the server's answer on who has Plus isn't there yet. For the Home card a "no" from the last 7 days is enough until it is, and a "yes" takes the card away at once.
 
