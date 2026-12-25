@@ -160,6 +160,8 @@ function run_flow {
     echo "::group::$name"
 
     reset_device
+    # Close the app first. The screen a private flow ended on would open the next flow's video.
+    adb shell am force-stop "$MAESTRO_APP_ID"
     if ! is_private "$name"; then
         start_recording "$name"
     fi
