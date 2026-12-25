@@ -1,27 +1,219 @@
 {
   "description": "Shared by the Kiroku app and kiroku-api. Every case: resolve the feature from the built-in table, the override and, when isVariantB, variant_b; then the limit for a person without and with Plus while the plan applies. Keep the two copies identical.",
   "cases": [
-    {"name": "table: crews", "override": null, "isVariantB": false, "feature": "OWN_CREWS", "treatment": "friction", "limitFree": 1, "limitPlus": 20},
-    {"name": "table: photos", "override": null, "isVariantB": false, "feature": "SESSION_PHOTOS", "treatment": "friction", "limitFree": 20, "limitPlus": 40},
-    {"name": "table: people in a shared session are free, so everybody gets the whole", "override": null, "isVariantB": false, "feature": "SHARED_SESSION_PEOPLE", "treatment": "free", "limitFree": 40, "limitPlus": 40},
-    {"name": "the switch for shared sessions is the treatment alone", "override": {"features": {"SHARED_SESSION_PEOPLE": {"treatment": "friction"}}}, "isVariantB": false, "feature": "SHARED_SESSION_PEOPLE", "treatment": "friction", "limitFree": 5, "limitPlus": 40},
-    {"name": "an override changes only what it names", "override": {"features": {"OWN_CREWS": {"free": 3}}}, "isVariantB": false, "feature": "OWN_CREWS", "treatment": "friction", "limitFree": 3, "limitPlus": 20},
-    {"name": "locked leaves nothing without Plus", "override": {"features": {"OWN_CREWS": {"treatment": "locked"}}}, "isVariantB": false, "feature": "OWN_CREWS", "treatment": "locked", "limitFree": 0, "limitPlus": 20},
-    {"name": "free gives everybody the Plus number", "override": {"features": {"SESSION_PHOTOS": {"treatment": "free"}}}, "isVariantB": false, "feature": "SESSION_PHOTOS", "treatment": "free", "limitFree": 40, "limitPlus": 40},
-    {"name": "a treatment the feature can't take is ignored", "override": {"features": {"SESSION_PHOTOS": {"treatment": "locked", "free": 30}}}, "isVariantB": false, "feature": "SESSION_PHOTOS", "treatment": "friction", "limitFree": 30, "limitPlus": 40},
-    {"name": "an unknown treatment is ignored", "override": {"features": {"OWN_CREWS": {"treatment": "paid"}}}, "isVariantB": false, "feature": "OWN_CREWS", "treatment": "friction", "limitFree": 1, "limitPlus": 20},
-    {"name": "a number as text is ignored", "override": {"features": {"OWN_CREWS": {"free": "3"}}}, "isVariantB": false, "feature": "OWN_CREWS", "treatment": "friction", "limitFree": 1, "limitPlus": 20},
-    {"name": "a fraction is ignored", "override": {"features": {"OWN_CREWS": {"free": 2.5}}}, "isVariantB": false, "feature": "OWN_CREWS", "treatment": "friction", "limitFree": 1, "limitPlus": 20},
-    {"name": "zero is out of range", "override": {"features": {"OWN_CREWS": {"free": 0}}}, "isVariantB": false, "feature": "OWN_CREWS", "treatment": "friction", "limitFree": 1, "limitPlus": 20},
-    {"name": "too high is out of range", "override": {"features": {"SESSION_PHOTOS": {"plus": 500}}}, "isVariantB": false, "feature": "SESSION_PHOTOS", "treatment": "friction", "limitFree": 20, "limitPlus": 40},
-    {"name": "photos never go under what everybody had before the plan", "override": {"features": {"SESSION_PHOTOS": {"free": 10, "plus": 15}}}, "isVariantB": false, "feature": "SESSION_PHOTOS", "treatment": "friction", "limitFree": 20, "limitPlus": 40},
-    {"name": "Plus is never less than free", "override": {"features": {"SESSION_PHOTOS": {"free": 50}}}, "isVariantB": false, "feature": "SESSION_PHOTOS", "treatment": "friction", "limitFree": 50, "limitPlus": 50},
-    {"name": "a feature that isn't an object is ignored", "override": {"features": {"OWN_CREWS": true}}, "isVariantB": false, "feature": "OWN_CREWS", "treatment": "friction", "limitFree": 1, "limitPlus": 20},
-    {"name": "features that isn't an object is ignored", "override": {"features": [1, 2]}, "isVariantB": false, "feature": "OWN_CREWS", "treatment": "friction", "limitFree": 1, "limitPlus": 20},
-    {"name": "an override that isn't an object is ignored", "override": "off", "isVariantB": false, "feature": "OWN_CREWS", "treatment": "friction", "limitFree": 1, "limitPlus": 20},
-    {"name": "variant B is ignored by everybody else", "override": {"features": {"OWN_CREWS": {"free": 2}}, "variant_b": {"features": {"OWN_CREWS": {"free": 4}}}}, "isVariantB": false, "feature": "OWN_CREWS", "treatment": "friction", "limitFree": 2, "limitPlus": 20},
-    {"name": "variant B goes on top of the override", "override": {"features": {"OWN_CREWS": {"free": 2, "plus": 10}}, "variant_b": {"features": {"OWN_CREWS": {"free": 4}}}}, "isVariantB": true, "feature": "OWN_CREWS", "treatment": "friction", "limitFree": 4, "limitPlus": 10},
-    {"name": "variant B without this feature changes nothing", "override": {"features": {"OWN_CREWS": {"free": 2}}, "variant_b": {"nudges": {"level": "off"}}}, "isVariantB": true, "feature": "OWN_CREWS", "treatment": "friction", "limitFree": 2, "limitPlus": 20},
-    {"name": "a wrong value in variant B falls back to the override", "override": {"features": {"OWN_CREWS": {"free": 2}}, "variant_b": {"features": {"OWN_CREWS": {"free": -1}}}}, "isVariantB": true, "feature": "OWN_CREWS", "treatment": "friction", "limitFree": 2, "limitPlus": 20}
+    {
+      "name": "table: crews",
+      "override": null,
+      "isVariantB": false,
+      "feature": "OWN_CREWS",
+      "treatment": "friction",
+      "limitFree": 1,
+      "limitPlus": 20
+    },
+    {
+      "name": "table: photos",
+      "override": null,
+      "isVariantB": false,
+      "feature": "SESSION_PHOTOS",
+      "treatment": "friction",
+      "limitFree": 20,
+      "limitPlus": 40
+    },
+    {
+      "name": "table: people in a shared session are free, so everybody gets the whole",
+      "override": null,
+      "isVariantB": false,
+      "feature": "SHARED_SESSION_PEOPLE",
+      "treatment": "free",
+      "limitFree": 40,
+      "limitPlus": 40
+    },
+    {
+      "name": "the switch for shared sessions is the treatment alone",
+      "override": {
+        "features": {"SHARED_SESSION_PEOPLE": {"treatment": "friction"}}
+      },
+      "isVariantB": false,
+      "feature": "SHARED_SESSION_PEOPLE",
+      "treatment": "friction",
+      "limitFree": 5,
+      "limitPlus": 40
+    },
+    {
+      "name": "an override changes only what it names",
+      "override": {"features": {"OWN_CREWS": {"free": 3}}},
+      "isVariantB": false,
+      "feature": "OWN_CREWS",
+      "treatment": "friction",
+      "limitFree": 3,
+      "limitPlus": 20
+    },
+    {
+      "name": "locked leaves nothing without Plus",
+      "override": {"features": {"OWN_CREWS": {"treatment": "locked"}}},
+      "isVariantB": false,
+      "feature": "OWN_CREWS",
+      "treatment": "locked",
+      "limitFree": 0,
+      "limitPlus": 20
+    },
+    {
+      "name": "free gives everybody the Plus number",
+      "override": {"features": {"SESSION_PHOTOS": {"treatment": "free"}}},
+      "isVariantB": false,
+      "feature": "SESSION_PHOTOS",
+      "treatment": "free",
+      "limitFree": 40,
+      "limitPlus": 40
+    },
+    {
+      "name": "a treatment the feature can't take is ignored",
+      "override": {
+        "features": {"SESSION_PHOTOS": {"treatment": "locked", "free": 30}}
+      },
+      "isVariantB": false,
+      "feature": "SESSION_PHOTOS",
+      "treatment": "friction",
+      "limitFree": 30,
+      "limitPlus": 40
+    },
+    {
+      "name": "an unknown treatment is ignored",
+      "override": {"features": {"OWN_CREWS": {"treatment": "paid"}}},
+      "isVariantB": false,
+      "feature": "OWN_CREWS",
+      "treatment": "friction",
+      "limitFree": 1,
+      "limitPlus": 20
+    },
+    {
+      "name": "a number as text is ignored",
+      "override": {"features": {"OWN_CREWS": {"free": "3"}}},
+      "isVariantB": false,
+      "feature": "OWN_CREWS",
+      "treatment": "friction",
+      "limitFree": 1,
+      "limitPlus": 20
+    },
+    {
+      "name": "a fraction is ignored",
+      "override": {"features": {"OWN_CREWS": {"free": 2.5}}},
+      "isVariantB": false,
+      "feature": "OWN_CREWS",
+      "treatment": "friction",
+      "limitFree": 1,
+      "limitPlus": 20
+    },
+    {
+      "name": "zero is out of range",
+      "override": {"features": {"OWN_CREWS": {"free": 0}}},
+      "isVariantB": false,
+      "feature": "OWN_CREWS",
+      "treatment": "friction",
+      "limitFree": 1,
+      "limitPlus": 20
+    },
+    {
+      "name": "too high is out of range",
+      "override": {"features": {"SESSION_PHOTOS": {"plus": 500}}},
+      "isVariantB": false,
+      "feature": "SESSION_PHOTOS",
+      "treatment": "friction",
+      "limitFree": 20,
+      "limitPlus": 40
+    },
+    {
+      "name": "photos never go under what everybody had before the plan",
+      "override": {"features": {"SESSION_PHOTOS": {"free": 10, "plus": 15}}},
+      "isVariantB": false,
+      "feature": "SESSION_PHOTOS",
+      "treatment": "friction",
+      "limitFree": 20,
+      "limitPlus": 40
+    },
+    {
+      "name": "Plus is never less than free",
+      "override": {"features": {"SESSION_PHOTOS": {"free": 50}}},
+      "isVariantB": false,
+      "feature": "SESSION_PHOTOS",
+      "treatment": "friction",
+      "limitFree": 50,
+      "limitPlus": 50
+    },
+    {
+      "name": "a feature that isn't an object is ignored",
+      "override": {"features": {"OWN_CREWS": true}},
+      "isVariantB": false,
+      "feature": "OWN_CREWS",
+      "treatment": "friction",
+      "limitFree": 1,
+      "limitPlus": 20
+    },
+    {
+      "name": "features that isn't an object is ignored",
+      "override": {"features": [1, 2]},
+      "isVariantB": false,
+      "feature": "OWN_CREWS",
+      "treatment": "friction",
+      "limitFree": 1,
+      "limitPlus": 20
+    },
+    {
+      "name": "an override that isn't an object is ignored",
+      "override": "off",
+      "isVariantB": false,
+      "feature": "OWN_CREWS",
+      "treatment": "friction",
+      "limitFree": 1,
+      "limitPlus": 20
+    },
+    {
+      "name": "variant B is ignored by everybody else",
+      "override": {
+        "features": {"OWN_CREWS": {"free": 2}},
+        "variant_b": {"features": {"OWN_CREWS": {"free": 4}}}
+      },
+      "isVariantB": false,
+      "feature": "OWN_CREWS",
+      "treatment": "friction",
+      "limitFree": 2,
+      "limitPlus": 20
+    },
+    {
+      "name": "variant B goes on top of the override",
+      "override": {
+        "features": {"OWN_CREWS": {"free": 2, "plus": 10}},
+        "variant_b": {"features": {"OWN_CREWS": {"free": 4}}}
+      },
+      "isVariantB": true,
+      "feature": "OWN_CREWS",
+      "treatment": "friction",
+      "limitFree": 4,
+      "limitPlus": 10
+    },
+    {
+      "name": "variant B without this feature changes nothing",
+      "override": {
+        "features": {"OWN_CREWS": {"free": 2}},
+        "variant_b": {"nudges": {"level": "off"}}
+      },
+      "isVariantB": true,
+      "feature": "OWN_CREWS",
+      "treatment": "friction",
+      "limitFree": 2,
+      "limitPlus": 20
+    },
+    {
+      "name": "a wrong value in variant B falls back to the override",
+      "override": {
+        "features": {"OWN_CREWS": {"free": 2}},
+        "variant_b": {"features": {"OWN_CREWS": {"free": -1}}}
+      },
+      "isVariantB": true,
+      "feature": "OWN_CREWS",
+      "treatment": "friction",
+      "limitFree": 2,
+      "limitPlus": 20
+    }
   ]
 }

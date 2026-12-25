@@ -299,7 +299,7 @@ What costs the server (photos past the limit, crews) goes by the server's record
 
 `SESSION_PHOTOS`, `OWN_CREWS` and `SHARED_SESSION_PEOPLE`, each where the thing is stored. A refusal is a 409 with `reason: "plus_limit"`, the feature and the limit, and the app answers it with the same sheet it would have shown itself.
 
-The app sends its version with every request (`X-Kiroku-App-Version`). An older app doesn't know the plan and couldn't explain a refusal, so it keeps the limits it was built with. With the flag off nobody has any others.
+The app sends its version with every request (`X-Kiroku-App-Version`). An app from before the plan couldn't explain a refusal, so the plan's limits come with the version that knows them.
 
 ### 6.4 Entitlement and products
 
@@ -384,7 +384,7 @@ One row at the top of Settings, in place of any "manage subscription" row: the c
 
 ### 9.3 Test builds
 
-Settings has "Plus lab" at the bottom in every build that isn't production, for trying things on a phone without the store:
+Settings has "Plus lab" at the bottom in development and in the test builds of a pull request, for trying things on a phone without the store:
 
 - the plan: as the flag says, on, off,
 - who I am: really, free, Plus, payment failed, ended,
@@ -393,7 +393,7 @@ Settings has "Plus lab" at the bottom in every build that isn't production, for 
 - show each ad now, forget what was shown, pretend it's a later day,
 - the treatment of each feature.
 
-The lab is there whatever the flag says, since it's where the plan is switched on for a look. None of it exists in a production build: the screen isn't there, and what it stored is ignored.
+The lab is there whatever the flag says, since it's where the plan is switched on for a look. None of it exists in a build that goes to a store, TestFlight included: the screen isn't there, and what it stored is ignored.
 
 ### 9.4 Measurements
 
