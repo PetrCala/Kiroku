@@ -401,7 +401,11 @@ final class WatchModel {
     private func finish(_ phase: Phase) {
         self.phase = phase
         page = .add
-        question = nil
+        if question != nil {
+            // A finger on its way to the answer must not land on Add.
+            lastScreenTap = now()
+            question = nil
+        }
         isSummarySeen = false
         isWheelTurned = false
         withdrawOffer()
@@ -573,6 +577,12 @@ final class WatchModel {
         }
         notice = .refused(count: count - refusalsTold)
         haptics.play(.refused)
+        if case .ended = phase {
+            // Its figures counted the drink. The notice sends the user to the
+            // phone, which has the right ones.
+            finish(.firstDrink)
+            follow()
+        }
     }
 
     // MARK: - Keeping in step

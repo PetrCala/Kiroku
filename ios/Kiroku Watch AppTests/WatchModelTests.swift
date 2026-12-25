@@ -347,6 +347,15 @@ final class WatchModelTests: XCTestCase {
         XCTAssertNil(asked(.discarding, in: empty, then: nil).question)
         XCTAssertNil(asked(.drink(first), in: full, then: Sample.session(drinks: [drinks[1]])).question)
 
+        // Over for too long to be summed up, so Add comes at once. The finger
+        // on its way to the answer starts no new night.
+        let old = Sample.session(drinks: [("a", .beer, 300)])
+        for gone in [asked(.ending, in: old, then: nil), asked(.discarding, in: empty, then: nil)] {
+            XCTAssertEqual(gone.phase, .firstDrink)
+            gone.log()
+            XCTAssertTrue(service.ops.isEmpty)
+        }
+
         // One that still stands does.
         let model = asked(.ending, in: full, then: Sample.session(drinks: [drinks[1]]))
         XCTAssertEqual(model.question, .ending)
@@ -466,6 +475,17 @@ final class WatchModelTests: XCTestCase {
         XCTAssertNil(model.notice)
         service.change { $0.refusedCount = 3 }
         XCTAssertEqual(model.notice, .refused(count: 2))
+    }
+
+    func testASummaryGoesWithADrinkTheServerRefused() {
+        let model = makeModel(Sample.session(drinks: [("a", .beer, 20)]))
+        model.end()
+        guard case .ended = model.phase else {
+            return XCTFail("no summary")
+        }
+        service.change { $0.refusedCount = 1 }
+        XCTAssertEqual(model.notice, .refused(count: 1))
+        XCTAssertEqual(model.phase, .firstDrink)
     }
 
     func testLinksOpenAddAndLogNothing() throws {
