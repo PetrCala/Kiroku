@@ -11,6 +11,7 @@ import WidgetKit
 struct GlanceCircularView: View {
     let content: GlanceContent
     let ink: GlanceInk
+    @Environment(\.redactionReasons) private var redactionReasons
 
     var body: some View {
         GeometryReader { proxy in
@@ -46,7 +47,12 @@ struct GlanceCircularView: View {
             plus(size: size)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "\(live.unitsFigure) \(live.unitsWord)"))
+        .accessibilityLabel(Text(verbatim: spoken(live)))
+    }
+
+    /// What VoiceOver says must not give away what the face hides.
+    private func spoken(_ live: GlanceState.Live) -> String {
+        redactionReasons.contains(.privacy) ? "Kiroku" : "\(live.unitsFigure) \(live.unitsWord)"
     }
 
     private func mark(size: CGFloat, showsPlus: Bool) -> some View {

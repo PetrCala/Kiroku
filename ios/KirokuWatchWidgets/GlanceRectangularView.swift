@@ -14,6 +14,7 @@ struct GlanceRectangularView: View {
     let ink: GlanceInk
     /// Whether the widget has a card of its own to keep away from the edges of.
     let isOnCard: Bool
+    @Environment(\.redactionReasons) private var redactionReasons
 
     /// All sizes below are for the 46 mm watch and scale with the height.
     private static let designHeight: CGFloat = 80.5
@@ -62,7 +63,9 @@ struct GlanceRectangularView: View {
                 UnitsScaleLine(live: live, ink: ink, height: 4 * unit)
             }
             .padding(.horizontal, 6 * unit)
-            .accessibilityElement(children: .combine)
+            // Combined, VoiceOver reads the figure, the word and the time in one
+            // go. Hidden from the eye, they must stay hidden from it too.
+            .accessibilityElement(children: redactionReasons.contains(.privacy) ? .ignore : .combine)
         } else {
             HStack(spacing: 5 * unit) {
                 GlanceIcon(name: "kiroku.mark", size: 19 * unit)
