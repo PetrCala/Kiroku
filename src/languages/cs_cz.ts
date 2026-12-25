@@ -59,6 +59,13 @@ import type {
   SupporterPriceParams,
   SupporterPurchaseErrorParams,
   SupporterRenewalDateParams,
+  PlusCountParams,
+  PlusDateParams,
+  PlusPaletteNameParams,
+  PlusRenewalParams,
+  PlusStoreParams,
+  PlusTermsTrialParams,
+  PlusTrialParams,
   SupporterTipCountParams,
   TipJarPromptTitleParams,
   TipJarPromptDevStatusParams,
@@ -1030,6 +1037,180 @@ export default {
         'Vaši platbu se nepodařilo zpracovat. Aktualizujte způsob platby, abyste si zachovali status podporovatele.',
       expiredCopy:
         'Vaše předplatné podporovatele vypršelo. Předplatné si můžete obnovit na obrazovce Podpořit Kiroku.',
+    },
+  },
+  // Kiroku Plus (docs/premium.md). Tykání in the headlines only, the rest is
+  // vykání. The name takes no ending and is neuter.
+  plus: {
+    name: 'Kiroku Plus',
+    coinAccessibilityLabel: 'Má Kiroku Plus',
+    appStore: 'App Store',
+    googlePlay: 'Google Play',
+    page: {
+      title: 'Připiš si Kiroku na lístek',
+      subtitle: `Pár věcí navíc pro vás a vaši ${GROUP_NOUN.accusative}. Platí se měsíčně.`,
+      perks: {
+        adFree: {title: 'Žádné reklamy', text: 'Ani ty naše.'},
+        extraPalettes: {
+          title: ({count}: PlusCountParams) => `Další palety: ${count}`,
+          text: 'Pojmenované po drincích. Vaše večery v nich uvidí i přátelé.',
+        },
+        customPalette: {
+          title: 'Vlastní paleta',
+          text: 'Namíchejte si pět barev, které nemá nikdo jiný.',
+        },
+        coin: {
+          title: 'Mince vedle vašeho jména',
+          text: 'V přehledu, v seznamech i na profilu.',
+        },
+        crews: {
+          title: ({count}: PlusCountParams) =>
+            `Vlastní ${GROUP_NOUN.nominative}? Klidně ${count}.`,
+          text: 'Založte jednu do práce a druhou pro všechny ostatní.',
+        },
+        people: {
+          title: ({count}: PlusCountParams) =>
+            `${count} ${pluralizeCzech('člověk', 'lidé', 'lidí', count)} v jedné relaci`,
+          text: ({count}: PlusCountParams) => `Bez Plus jich je ${count}.`,
+        },
+        photos: {
+          title: ({count}: PlusCountParams) =>
+            `${count} ${pluralizeCzech('fotografie', 'fotografie', 'fotografií', count)} v relaci`,
+          text: ({count}: PlusCountParams) => `Bez Plus jich je ${count}.`,
+        },
+      },
+      freeTitle: 'Vždycky zdarma',
+      freeText:
+        'Zaznamenávání, celá historie, přátelé, společné relace a statistiky.',
+      perMonth: 'měsíčně',
+      getPlus: 'Pořídit Kiroku Plus',
+      startTrial: ({length}: PlusTrialParams) => `Vyzkoušet ${length} zdarma`,
+      trialDays: ({count}: PlusCountParams) =>
+        `${count} ${pluralizeCzech('den', 'dny', 'dní', count)}`,
+      trialMonths: ({count}: PlusCountParams) =>
+        `${count} ${pluralizeCzech('měsíc', 'měsíce', 'měsíců', count)}`,
+      renewal: ({store}: PlusStoreParams) =>
+        `Obnovuje se každý měsíc, dokud ho nezrušíte. Zrušit ho můžete kdykoli v ${store}.`,
+      renewalAfterTrial: ({length, price, date, store}: PlusTermsTrialParams) =>
+        `${length} zdarma, potom ${price} měsíčně od ${date}. Zrušit ho můžete kdykoli v ${store}.`,
+      restore: 'Obnovit nákupy',
+      loading: 'Volám na bar…',
+      unavailable:
+        'Plus se teď nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.',
+      web: 'Plus si pořídíte v mobilní aplikaci. Pokud ho máte, platí i tady.',
+      pending: 'Nákup čeká na schválení. Plus začne platit, jakmile projde.',
+      alreadyOwned:
+        'Na tomto účtu v obchodě už Kiroku Plus je. Obnovte nákupy, ať platí i tady.',
+      stillReaching:
+        'Máte to na lístku. Něco z toho může dorazit až za chvíli.',
+      purchaseError: 'Nákup neprošel. Zkuste to znovu.',
+      restoreEmpty:
+        'Na tomto účtu v obchodě jsme Kiroku Plus nenašli. Pokud jste ho koupili přes jiný účet, nejdřív se přihlaste k němu.',
+      restored: 'Vítejte zpátky. Plus zase platí.',
+    },
+    member: {
+      title: 'Kiroku už máš na lístku',
+      renews: ({date, store, price}: PlusRenewalParams) =>
+        price
+          ? `Obnoví se ${date} za ${price} v ${store}.`
+          : `Obnoví se ${date} v ${store}.`,
+      ends: ({date}: PlusDateParams) => `Platí do ${date}. Už se neobnoví.`,
+      neverEnds: 'Je to na nás, napořád.',
+      giftUntil: ({date}: PlusDateParams) => `Je to na nás do ${date}.`,
+      paymentFailed: ({store}: PlusStoreParams) =>
+        `Poslední platba neprošla. Upravte ji v ${store}, ať o Plus nepřijdete.`,
+      paused: ({store}: PlusStoreParams) => `Pozastaveno v ${store}.`,
+      ended: ({date}: PlusDateParams) =>
+        `Plus skončilo ${date}. Všechno, co jste zaznamenali, tu zůstává.`,
+      otherStore: ({store}: PlusStoreParams) =>
+        `Pořídili jste ho v ${store}, spravuje se tedy tam.`,
+      manage: 'Spravovat nebo zrušit',
+      wearPalette: 'Vzít si jinou paletu',
+      mixPalette: 'Namíchat vlastní',
+      startCrew: `Založit další ${GROUP_NOUN.accusative}`,
+      deleteNote: ({store}: PlusStoreParams) =>
+        `Smazáním Kiroku ani účtu předplatné neskončí. Ukončíte ho jen v ${store}.`,
+    },
+    settings: {
+      text: 'Bez reklam, víc palet a mince u jména',
+      renews: ({date}: PlusDateParams) => `Obnoví se ${date}`,
+      ends: ({date}: PlusDateParams) => `Platí do ${date}`,
+      paymentFailed: 'Poslední platba neprošla',
+      tipJar:
+        'Kiroku můžete podpořit přes Plus, nebo nás pozvat na pivko. To druhé nic neodemyká.',
+    },
+    ads: {
+      label: 'Naše vlastní reklama',
+      seePlus: 'Co Plus přidává',
+      notNow: 'Teď ne',
+      adFree: {
+        title: 'Tuhle reklamu jsme si sem dali sami.',
+        text: 'S Kiroku Plus zmizí, a všechny ostatní taky.',
+        button: 'Pryč se mnou',
+      },
+      palette: {
+        title: 'Kalendář umí každou barvu, kterou namícháš.',
+        text: 'Vaše večery v ní uvidí i přátelé.',
+        button: 'Namíchat',
+      },
+      spritz: {
+        title: 'Tvému kalendáři by slušel Spritz.',
+        text: 'Vyzkoušejte si šest palet pojmenovaných po drincích. S Plus vám jedna zůstane.',
+        button: 'Vyzkoušet',
+      },
+      coin: {
+        title: 'Pořiď si minci ke jménu.',
+        text: 'Pivo za ni nedostanete, ale přátelé ji uvidí.',
+        button: 'Ukázat',
+      },
+      crews: {
+        title: `${GROUP_NOUN.Nominative} z práce o té druhé vědět nemusí.`,
+        text: ({count}: PlusCountParams) => `S Plus jich založíte až ${count}.`,
+        button: 'Ukázat',
+      },
+      photos: {
+        title: ({count}: PlusCountParams) =>
+          `${count} ${pluralizeCzech('fotografie', 'fotografie', 'fotografií', count)}, a ještě není ani půlnoc?`,
+        text: ({count}: PlusCountParams) =>
+          `S Plus se jich do jedné relace vejde ${count}.`,
+        button: 'Udělat místo',
+      },
+    },
+    limits: {
+      seePlus: 'Co je Kiroku Plus',
+      notNow: 'Teď ne',
+      crews: {
+        title: ({count}: PlusCountParams) =>
+          count === 1
+            ? `Jednu ${GROUP_NOUN.accusative} máte zdarma. Tahle by byla navíc.`
+            : `Zdarma můžete založit nejvýš ${count}. Tahle by byla navíc.`,
+        lockedTitle: `Založení ${GROUP_NOUN.genitive} je součástí Kiroku Plus.`,
+        text: ({count}: PlusCountParams) =>
+          `S Kiroku Plus jich můžete založit až ${count}. Připojit se k cizí ${GROUP_NOUN.dative} nikdy nic nestojí.`,
+      },
+      photos: {
+        title: ({count}: PlusCountParams) =>
+          `${pluralizeCzech('To je', 'To jsou', 'To je', count)} ${count} ${pluralizeCzech('fotografie', 'fotografie', 'fotografií', count)}, víc se jich bez Plus nevejde.`,
+        text: ({count}: PlusCountParams) =>
+          `S Plus se jich vejde ${count}. Ty, které tu máte, zůstanou tak jako tak.`,
+      },
+      customPalette: {
+        title: 'Vlastní paleta je součástí Kiroku Plus.',
+        text: 'Pět barev, ve kterých vaše večery uvidí i přátelé.',
+        keepsOwn: 'Paletu, kterou máte, si necháte.',
+      },
+      people: {
+        title: ({count}: PlusCountParams) =>
+          `Bez Plus se k vašemu stolu ${pluralizeCzech(`vejde ${count} člověk`, `vejdou ${count} lidé`, `vejde ${count} lidí`, count)}.`,
+        text: ({count}: PlusCountParams) =>
+          `S Plus je tu místo pro ${count} a stačí, když ho má jeden z vás.`,
+      },
+    },
+    palettes: {
+      section: 'S Plus',
+      suitsYou: ({name}: PlusPaletteNameParams) => `${name} ti sluší.`,
+      wearIt: 'S Kiroku Plus vám zůstane',
+      keepIt: 'Nechat si',
     },
   },
   premiumFeatures: {

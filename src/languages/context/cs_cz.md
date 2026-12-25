@@ -138,6 +138,11 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | source: watch                    | **hodinky**                                                                         |                            |
 | source: Live Activity            | **uzamčená obrazovka**                                                              | živá aktivita              |
 | source: web                      | **Web** (identical to English; see do-not-translate)                                |                            |
+| ad                               | **reklama**                                                                         | inzerát                    |
+| our own ad                       | **naše vlastní reklama**                                                            |                            |
+| coin (Kiroku Plus)               | **mince** ("mince u jména")                                                         | odznak, token              |
+| palette (calendar colors)        | **paleta**                                                                          | barevné schéma             |
+| tab (at a bar)                   | **lístek** ("na lístek", "na lístku")                                               | účet, účtenka              |
 | morning (part of day)            | **ráno**                                                                            |                            |
 | lunchtime (part of day)          | **poledne**                                                                         | oběd                       |
 | afternoon (part of day)          | **odpoledne**                                                                       |                            |
@@ -146,6 +151,11 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | iOS Settings app                 | **Nastavení** (Apple's own name)                                                    |                            |
 | iOS: Face ID & Passcode          | **Face ID a kód** (Apple's own name)                                                | Face ID a heslo            |
 | iOS: Live Activities (setting)   | **Živé aktivity** (Apple's own name, only when pointing at the Settings entry)      |                            |
+
+`Kiroku Plus` and `Plus` take no ending in Czech ("s Kiroku Plus", "bez Plus"),
+and what agrees with them is neuter ("Plus skončilo"). The names of the
+palettes stay as they are too, so a sentence is built to have them in the
+nominative ("Merlot ti sluší.").
 
 The parts of the day exist for the default session name
 (`drinkingSession.defaultName`), which pairs them with a weekday adjective:
@@ -171,7 +181,9 @@ Everything addressed to the user stays vykání.
 
 ## Do-not-translate (keep verbatim)
 
-`Kiroku`, `Kiroku Supporter` (tier name), `OK`, `N/A`, `Google`, `Apple`,
+`Kiroku`, `Kiroku Supporter` (tier name), `Kiroku Plus`, `Plus`, the palette
+names (`Spritz`, `Absinthe`, `Merlot`, `Aviation`, `Espresso Martini`, `Happy
+Hour`), `OK`, `N/A`, `Google`, `Apple`,
 `App Store`, `Google Play`, `TestFlight`, `Discord`, `QR`, `Menu`, `Web` (as
 the entry-source label), version prefix `v`, and any dev-only / test-tools
 strings that reference English menu paths or feature-flag names.
