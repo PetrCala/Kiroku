@@ -120,7 +120,7 @@ Two figures need drinks to say anything: what everyone drinks, and units on a da
 - The period and the figures work from the start, and so do the two links at the end. Rows hold their places until everything is there.
 - What was loaded last shows without a connection. A period that reaches further back than that says "Connect to see this period."
 - Moving to a neighbouring period shows it at once: the app reads two periods further back than it needs.
-- If a read fails with a connection, a line says so and offers to try again.
+- If a read fails with a connection, a line says so and offers to try again. Not when only the read ahead failed and what's on screen is new: the step back asks again.
 - If somebody stops comparing while you look, their row goes away. A phone without a connection learns it when it's back.
 
 ### 4.7 For everybody's eyes and ears

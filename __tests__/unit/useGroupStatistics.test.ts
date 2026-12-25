@@ -377,6 +377,31 @@ describe('useGroupStatistics', () => {
     expect(result.current.statistics).toBeDefined();
   });
 
+  it('says nothing of a failed read ahead while what is on screen is new', async () => {
+    // Read a moment ago, but not as far back as the next step needs.
+    mockedIsFresh.mockImplementation((_, since) => since === undefined);
+    needed = '2026-10-01';
+    wanted = '2026-08-31';
+    mockedOpen.mockRejectedValue({kind: 'unknown'});
+    const {result, look} = await render();
+    expect(mockedOpen).toHaveBeenCalledTimes(1);
+    expect(result.current).toMatchObject({
+      isCovered: true,
+      isLoading: false,
+      errorKind: undefined,
+    });
+
+    // The step there asks again, and says so if it's in vain.
+    needed = '2026-08-31';
+    wanted = '2026-08-01';
+    await look();
+    expect(mockedOpen).toHaveBeenCalledTimes(2);
+    expect(result.current).toMatchObject({
+      isCovered: false,
+      errorKind: 'unknown',
+    });
+  });
+
   it('starts over on a refresh', async () => {
     holdNothing();
     mockedOpen.mockRejectedValueOnce({kind: 'unknown'});

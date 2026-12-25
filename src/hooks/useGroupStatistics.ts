@@ -43,7 +43,8 @@ type GroupStatisticsState = {
 
   /**
    * Why the days of this range couldn't be read. With `isCovered`, what's here
-   * is only older than it could be, or a step back will have to wait.
+   * is only older than it could be. A read ahead that failed says nothing as long
+   * as what's here is new: the step it was for asks again.
    */
   errorKind: GroupErrorKind | undefined;
 
@@ -57,7 +58,12 @@ type Asked = {
   question: string;
 
   /** Not there while they're being asked for, or are about to be */
-  outcome?: {errorKind?: GroupErrorKind};
+  outcome?: {
+    errorKind?: GroupErrorKind;
+
+    /** Whether what was here before that is new enough not to be read again */
+    isFresh?: boolean;
+  };
 };
 
 /**
@@ -128,9 +134,16 @@ function useGroupStatistics(
         );
       return answer
         .then(() => note({}))
-        .catch((error: unknown) => note({errorKind: getGroupErrorKind(error)}));
+        .catch((error: unknown) =>
+          note({
+            errorKind: getGroupErrorKind(error),
+            isFresh:
+              !!groupID &&
+              GroupStatisticsActions.isGroupStatisticsFresh(groupID),
+          }),
+        );
     },
-    [question],
+    [question, groupID],
   );
   const read = useCallback(
     (): Promise<void> =>
@@ -172,7 +185,7 @@ function useGroupStatistics(
   let errorKind: GroupErrorKind | undefined;
   if (isSharing && !isCovered && isOffline) {
     errorKind = 'offline';
-  } else if (isSharing && outcome) {
+  } else if (isSharing && outcome && !(isCovered && outcome.isFresh)) {
     // One that came and doesn't go back as far as the period needs is a failure
     // like any other: nothing more is on its way.
     errorKind =
