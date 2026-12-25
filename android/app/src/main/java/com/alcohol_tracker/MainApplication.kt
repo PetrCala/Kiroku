@@ -62,7 +62,7 @@ class MainApplication : MultiDexApplication(), ReactApplication {
 
         super.onCreate()
 
-        HealthProbeTimeout.install()
+        ApiReadTimeouts.install()
 
         loadReactNative(this)
         if (BuildConfig.DEBUG) {

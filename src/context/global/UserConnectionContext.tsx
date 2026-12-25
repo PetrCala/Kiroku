@@ -112,7 +112,7 @@ const API_PROBE_RETRY_DELAY_MS = 10 * 1000;
 // A first failure is confirmed by a second attempt (see runProbe), so a black
 // hole takes up to twice this to show.
 // On Android the native side ends the probe a second earlier, so that OkHttp
-// notices a dead connection (HealthProbeTimeout.kt). Keep this one longer.
+// notices a dead connection (ApiReadTimeouts.kt). Keep this one longer.
 const API_PROBE_TIMEOUT_MS = 6 * 1000;
 
 // Non-fatal for the one case worth reading off a device: the app calls itself
