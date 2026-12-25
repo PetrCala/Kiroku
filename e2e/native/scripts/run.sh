@@ -94,10 +94,15 @@ function stop_recording {
 }
 
 # Prints what went wrong in the app since line $1 of the log: crashes, ANRs and JavaScript errors.
-# Exit code 1 means a crash or an ANR.
+# Exit code 1 means a crash or an ANR, and 2 that there is no log to tell from.
 function check_log {
     local from="$1" new="$PRIVATE_DIR/new.txt" bad=0
     tail -n "+$from" "$LOGCAT" > "$new"
+
+    if ! grep -aqE '^[0-9]{2}-[0-9]{2} [0-9:]{8}' "$new"; then
+        echo "::error::The device's log has nothing from this flow, so a crash could have been missed."
+        return 2
+    fi
 
     if grep -aE "am_crash.*$MAESTRO_APP_ID|am_anr.*$MAESTRO_APP_ID|>>> $MAESTRO_APP_ID" "$new" > /dev/null; then
         bad=1
@@ -123,6 +128,8 @@ function check_log {
 # A flow that stopped halfway can leave the device offline, asleep or on its side.
 function reset_device {
     adb shell input keyevent KEYCODE_WAKEUP
+    # On Android 7 the dialog after a crash stays up and covers the next flow too.
+    adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
     if ((API_LEVEL >= 28)); then
         adb shell cmd connectivity airplane-mode disable
     elif [[ "$(adb shell settings get global airplane_mode_on | tr -d '\r')" == '1' ]]; then
@@ -137,8 +144,9 @@ function reset_device {
 # falls behind, which happens on Android 7, and then goes on from the last line it got.
 function follow_log {
     local from=() last
+    # One -b for each buffer: Android 7 doesn't take a list.
     while true; do
-        adb logcat -b main,system,crash,events -v threadtime "${from[@]}" >> "$LOGCAT" 2>&1
+        adb logcat -b main -b system -b crash -b events -v threadtime "${from[@]}" >> "$LOGCAT" 2>&1
         last="$(tail -n 200 "$LOGCAT" | grep -aoE '^[0-9]{2}-[0-9]{2} [0-9:]{8}\.[0-9]{3}' | tail -1)"
         from=(-T "${last:-1}")
         sleep 0.5
@@ -172,9 +180,7 @@ function run_flow {
         find "$PRIVATE_DIR/$name" -path '*takeScreenshot*' -name '*.png' -exec cp {} "$OUT_DIR/$name/" \;
     fi
 
-    if ! check_log "$from"; then
-        crash='yes'
-    fi
+    check_log "$from" || crash="$([[ $? == 2 ]] && echo unknown || echo yes)"
     echo "::endgroup::"
 
     seconds=$(($(date +%s) - started))
@@ -265,6 +271,6 @@ if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
     } >> "$GITHUB_STEP_SUMMARY"
 fi
 
-if grep -qE $'\t(failed|yes)\t' "$RESULTS"; then
+if grep -qE $'\t(failed|yes|unknown)\t' "$RESULTS"; then
     exit 1
 fi
