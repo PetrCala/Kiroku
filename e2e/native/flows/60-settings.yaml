@@ -88,16 +88,28 @@ appId: ${MAESTRO_APP_ID}
     timeout: 5000
 - takeScreenshot: 10-notifications
 - back
+- scrollUntilVisible:
+    element: 'Share the app'
+    direction: DOWN
+    timeout: 15000
 - tapOn: 'Share the app'
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 11-share
 - back
+- scrollUntilVisible:
+    element: 'Report a bug'
+    direction: DOWN
+    timeout: 15000
 - tapOn: 'Report a bug'
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 12-report-a-bug
 - back
+- scrollUntilVisible:
+    element: 'Help & support'
+    direction: DOWN
+    timeout: 15000
 - tapOn: 'Help & support'
 # A web page, and a white one counts as finished. So this always waits the ten seconds.
 - extendedWaitUntil:

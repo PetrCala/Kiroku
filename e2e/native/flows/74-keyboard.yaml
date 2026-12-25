@@ -7,6 +7,10 @@ appId: ${MAESTRO_APP_ID}
     file: shared/open-tab.yaml
     env:
       TAB: 'Settings'
+- scrollUntilVisible:
+    element: 'Report a bug'
+    direction: DOWN
+    timeout: 15000
 - tapOn: 'Report a bug'
 - extendedWaitUntil:
     visible:
