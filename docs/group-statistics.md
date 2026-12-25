@@ -111,6 +111,8 @@ Each is its own text and never a zero, because a zero would be a claim about som
 | 5   | Their history covers less than half of the days compared with                                         | The figure, without "was" and without the thin bar                                          |
 | 6   | Otherwise                                                                                             | The figure, "was", and both bars                                                            |
 
+Two figures need drinks to say anything: what everyone drinks, and units on a day with drinks. For somebody who had none in the period they say "No drinks", while units and sessions say 0.
+
 "Nothing logged" is one text for three reasons on purpose. It doesn't tell a new member from somebody who logs only private sessions or who has stopped using the app.
 
 ### 4.6 Loading, offline, trouble
