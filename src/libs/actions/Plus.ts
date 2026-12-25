@@ -18,7 +18,7 @@ import type {ResolvedPlan} from '@libs/Plus/resolvePlan';
 import getPlusNow from '@libs/Plus/time';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {PlusLab as PlusLabState, PlusNudges} from '@src/types/onyx';
-import type {Timestamp} from '@src/types/onyx/OnyxCommon';
+import type {Timestamp, UserID} from '@src/types/onyx/OnyxCommon';
 import type {PlusLabIdentity, PlusLabStore} from '@src/types/onyx/PlusLab';
 
 /**
@@ -47,6 +47,16 @@ Onyx.connectWithoutView({
 });
 
 /**
+ * The server's record of who has Plus, read as the app starts and not when the
+ * first component asks for it. The card on Home is there in the first frame or
+ * not at all, and it needs to know that no "yes" is stored (`useKnownPlus`).
+ */
+Onyx.connectWithoutView({
+  key: ONYXKEYS.USER_PRIVATE_DATA,
+  callback: () => {},
+});
+
+/**
  * A finished session's summary closed: the page over Home may come up for it,
  * on some later return (`useNudge`). Written down, because the quiet hours after
  * a drink outlast most runs of the app. A new one takes the last one's place.
@@ -64,9 +74,33 @@ function armMoment(endedAt: Timestamp): void {
   }
 }
 
-/** The moment was used, or it's too late for it, or they signed out. */
+/** The moment was used, or it's too late for it. */
 function dropMoment(): void {
   Onyx.merge(ONYXKEYS.PLUS_NUDGES, {momentAt: null});
+}
+
+/**
+ * The server and the store have both said whether this account has Plus. A "no"
+ * is written down for the next time the app opens (`useKnownPlus`), and a "yes"
+ * takes the last one away.
+ */
+function rememberAnswer(
+  hasPlus: boolean,
+  accountID: UserID,
+  now: Timestamp,
+): void {
+  if (!hasPlus) {
+    Onyx.merge(ONYXKEYS.PLUS_NUDGES, {withoutPlus: {accountID, at: now}});
+    return;
+  }
+  if (nudges?.withoutPlus) {
+    Onyx.merge(ONYXKEYS.PLUS_NUDGES, {withoutPlus: null});
+  }
+}
+
+/** They signed out. The history of the ads stays, what's about them goes. */
+function forgetPerson(): void {
+  Onyx.merge(ONYXKEYS.PLUS_NUDGES, {momentAt: null, withoutPlus: null});
 }
 
 /**
@@ -91,6 +125,14 @@ function enterHome(): void {
   isHomeTouched = false;
   homeVisits += 1;
   homeEnteredAt = Date.now();
+}
+
+/**
+ * The app came back after a while, with Home in front all along: its touches
+ * start over. It isn't a return to Home, so no page opens over it.
+ */
+function reopenHome(): void {
+  isHomeTouched = false;
 }
 
 /** Another screen is in front of Home, or beside it. */
@@ -280,6 +322,7 @@ export {
   armMoment,
   dropMoment,
   enterHome,
+  forgetPerson,
   getIsFullScreenUp,
   isBackOnHome,
   leaveHome,
@@ -288,6 +331,8 @@ export {
   recordFirstUse,
   recordOpened,
   recordShown,
+  rememberAnswer,
+  reopenHome,
   setFullScreenUp,
   subscribeToFullScreen,
   subscribeToHomeTouch,

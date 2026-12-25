@@ -1,5 +1,5 @@
 import type {PlusNudges} from '@src/types/onyx';
-import type {Timestamp} from '@src/types/onyx/OnyxCommon';
+import type {Timestamp, UserID} from '@src/types/onyx/OnyxCommon';
 import type {PlusSurfaceHistory} from '@src/types/onyx/PlusNudges';
 import {isForSale} from './access';
 import {PLUS_ADS, PLUS_DISMISSAL} from './plan';
@@ -26,6 +26,9 @@ const MOMENT_SESSION_MS = DAY;
 
 /** For how much of that a new card on Home lets the page go first. */
 const PAGE_FIRST_MS = 2 * DAY;
+
+/** For how long the card on Home takes the last "no" for an answer. */
+const WITHOUT_PLUS_MS = 7 * DAY;
 
 /** The ones that open, and so keep their distance from each other. */
 const OPENING_SURFACES: readonly PlusSurface[] = ['HOME_CARD', 'FULL_SCREEN'];
@@ -111,6 +114,23 @@ function getElapsed(now: Timestamp, at: Timestamp | undefined): number {
     return Number.POSITIVE_INFINITY;
   }
   return Math.max(0, now - at);
+}
+
+/**
+ * Whether the server and the store said in the last week that this account
+ * doesn't have Plus. As the app opens, that's all there is to go by.
+ */
+function wasWithoutPlus(
+  history: PlusNudges | undefined,
+  accountID: UserID | undefined,
+  now: Timestamp,
+): boolean {
+  const last = history?.withoutPlus;
+  return (
+    !!accountID &&
+    last?.accountID === accountID &&
+    getElapsed(now, last.at) < WITHOUT_PLUS_MS
+  );
 }
 
 /** Whether the last ad there was closed or opened since it came up. */
@@ -380,15 +400,6 @@ function rankAds(
     .sort((a, b) => lastSeen(a) - lastSeen(b));
 }
 
-/** The ad that's due. `undefined` when there's nothing to advertise. */
-function pickAd(
-  ads: PlusAd[],
-  seen: PlusNudges['adsSeen'],
-  plan: ResolvedPlan,
-): PlusAd | undefined {
-  return rankAds(ads, seen, plan).at(0);
-}
-
 /**
  * Where the feed has room for an ad: each number is how many sessions are above
  * one. There's always a session below it as well.
@@ -486,8 +497,8 @@ export {
   isCardStillUp,
   isMomentOver,
   isMomentWaiting,
-  pickAd,
   rankAds,
   shouldShow,
+  wasWithoutPlus,
 };
 export type {NudgeDecision, NudgeInput, NudgeReason, PlusAd};

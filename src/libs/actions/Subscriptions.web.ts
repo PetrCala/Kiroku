@@ -110,6 +110,11 @@ function restorePlus(): Promise<PlusRestoreResult> {
     : Promise.resolve('unavailable');
 }
 
+function isStoreAsked(): boolean {
+  // Nobody but the server says who has Plus here.
+  return false;
+}
+
 function openManagePlus(store: string | undefined): Promise<boolean> {
   const url = getManageURL(store);
   if (url) {
@@ -125,6 +130,7 @@ export {
   forget,
   identify,
   initialize,
+  isStoreAsked,
   openManagePlus,
   purchasePlus,
   purchaseSupporterPackage,

@@ -43,6 +43,9 @@ type NudgeCover = {
    * drinks that came too late for a shared session
    */
   isHomeAsking: boolean;
+
+  /** Whether all of that has been read. Until then nothing seems to be there */
+  isRead: boolean;
 };
 
 /** What an ad on Home would come on top of (docs/premium.md, 4.2). */
@@ -57,7 +60,7 @@ function useNudgeCover(): NudgeCover {
       getPendingSessionInvites(users?.[uid]?.session_invites).length > 0,
     [uid],
   );
-  const [isModalOpen = false] = useOnyx(ONYXKEYS.MODAL, {
+  const [isModalOpen = false, modalMetadata] = useOnyx(ONYXKEYS.MODAL, {
     selector: isModalOpenSelector,
     canBeMissing: true,
   });
@@ -65,15 +68,21 @@ function useNudgeCover(): NudgeCover {
     selector: isMenuOpenSelector,
     canBeMissing: true,
   });
-  const [hasLateDrinks = false] = useOnyx(ONYXKEYS.SESSION_OP_REJECTIONS, {
-    selector: hasLateDrinksSelector,
-    canBeMissing: true,
-  });
-  const [isFeedIntroDue = false] = useOnyx(ONYXKEYS.PREFERENCES, {
-    selector: isFeedIntroDueSelector,
-    canBeMissing: true,
-  });
-  const [hasInvite = false] = useOnyx(
+  const [hasLateDrinks = false, lateDrinksMetadata] = useOnyx(
+    ONYXKEYS.SESSION_OP_REJECTIONS,
+    {
+      selector: hasLateDrinksSelector,
+      canBeMissing: true,
+    },
+  );
+  const [isFeedIntroDue = false, preferencesMetadata] = useOnyx(
+    ONYXKEYS.PREFERENCES,
+    {
+      selector: isFeedIntroDueSelector,
+      canBeMissing: true,
+    },
+  );
+  const [hasInvite = false, usersMetadata] = useOnyx(
     ONYXKEYS.USER_DATA_LIST,
     {selector: hasInviteSelector, canBeMissing: true},
     [uid],
@@ -84,6 +93,12 @@ function useNudgeCover(): NudgeCover {
     isHomeAsking:
       (isFeedEnabled && isFeedIntroDue) ||
       (areSharedSessionsOn && (hasInvite || hasLateDrinks)),
+    isRead: [
+      modalMetadata,
+      lateDrinksMetadata,
+      preferencesMetadata,
+      usersMetadata,
+    ].every(({status}) => status === 'loaded'),
   };
 }
 

@@ -13,9 +13,9 @@ import {
   getShownUpdate,
   isMomentOver,
   isMomentWaiting,
-  pickAd,
   rankAds,
   shouldShow,
+  wasWithoutPlus,
 } from '@libs/Plus/nudges';
 import type {NudgeInput} from '@libs/Plus/nudges';
 import type {PlusSurface} from '@libs/Plus/plan';
@@ -433,6 +433,28 @@ describe('the card on Home that nobody answered', () => {
   });
 });
 
+describe('the last word on who has Plus', () => {
+  const said = (at: number, accountID = 'me') => ({
+    withoutPlus: {accountID, at},
+  });
+
+  it.each<[string, PlusNudges | undefined, boolean]>([
+    ['counts when it is new', said(NOW), true],
+    ['counts for just under seven days', said(NOW - 7 * DAY + 1), true],
+    ['is too old after seven days', said(NOW - 7 * DAY), false],
+    ['says nothing of another account', said(NOW, 'somebody'), false],
+    ["doesn't count from a wrong date", said(NOW + 2 * DAY), false],
+    ['has to be there', {momentAt: NOW}, false],
+    ['needs a history', undefined, false],
+  ])('%s', (_name, history, isWithout) => {
+    expect(wasWithoutPlus(history, 'me', NOW)).toBe(isWithout);
+  });
+
+  it("is nobody's before the account is known", () => {
+    expect(wasWithoutPlus(said(NOW), undefined, NOW)).toBe(false);
+  });
+});
+
 describe('the ads', () => {
   const ads = getAds(() => true);
   const ids = (list: Array<{id: string}>) => list.map(({id}) => id);
@@ -457,8 +479,17 @@ describe('the ads', () => {
       crews: NOW - 3 * DAY,
       photos: NOW - 4 * DAY,
     };
-    expect(pickAd(ads, seen, plan)?.id).toBe('coin');
-    expect(pickAd(ads, {...seen, crews: undefined}, plan)?.id).toBe('crews');
+    expect(ids(rankAds(ads, seen, plan))).toEqual([
+      'coin',
+      'palette',
+      'photos',
+      'crews',
+      'spritz',
+      'ad_free',
+    ]);
+    expect(
+      ids(rankAds(ads, {...seen, crews: undefined}, plan)).slice(0, 2),
+    ).toEqual(['crews', 'coin']);
   });
 
   it('leave out the crews where there are none', () => {
@@ -481,7 +512,7 @@ describe('the ads', () => {
       'coin',
       'crews',
     ]);
-    expect(pickAd([], undefined, plan)).toBeUndefined();
+    expect(rankAds([], undefined, plan)).toEqual([]);
   });
 });
 

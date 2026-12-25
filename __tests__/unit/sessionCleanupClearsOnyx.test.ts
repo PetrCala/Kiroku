@@ -150,12 +150,13 @@ describe('Session.cleanupSession – Onyx purge wiring', () => {
     );
   });
 
-  it('forgets when they last finished a session, in a key that is kept', () => {
+  it('forgets their last session and that they lack Plus, in a key that is kept', () => {
     Session.cleanupSession();
 
     // eslint-disable-next-line rulesdir/prefer-actions-set-data -- asserting on the mocked Onyx, not a write site
     expect(Onyx.merge).toHaveBeenCalledWith(ONYXKEYS.PLUS_NUDGES, {
       momentAt: null,
+      withoutPlus: null,
     });
   });
 

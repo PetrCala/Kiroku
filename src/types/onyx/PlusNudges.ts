@@ -1,5 +1,5 @@
 import type {PlusAdId, PlusSurface} from '@libs/Plus/plan';
-import type {Timestamp} from './OnyxCommon';
+import type {Timestamp, UserID} from './OnyxCommon';
 
 /** What happened to the ads in one place */
 type PlusSurfaceHistory = {
@@ -19,6 +19,15 @@ type PlusSurfaceHistory = {
   shownAt?: Timestamp[];
 };
 
+/** The answer that somebody doesn't have Plus */
+type PlusLastNo = {
+  /** The account it's about. Ignored for any other */
+  accountID: UserID;
+
+  /** When it came */
+  at: Timestamp;
+};
+
 /**
  * Our own ads on this device: when they came up and what was done with them.
  * Device level, like `TipJarPrompt`: it survives sign-out, so that signing out
@@ -33,10 +42,18 @@ type PlusNudges = {
 
   /**
    * When a finished session was last closed. The page over Home waits for it,
-   * see `isMomentWaiting` in `@libs/Plus/nudges`. The one thing here that's about
-   * a person, so signing out takes it away
+   * see `isMomentWaiting` in `@libs/Plus/nudges`. It's about a person, so signing
+   * out takes it away
    */
   momentAt?: Timestamp;
+
+  /**
+   * When the server and the store last said that this account doesn't have Plus,
+   * if they haven't said anything else since. The card on Home goes by it as the
+   * app opens, see `wasWithoutPlus` in `@libs/Plus/nudges`. Signing out takes it
+   * away as well
+   */
+  withoutPlus?: PlusLastNo;
 
   /** When each ad was last seen, wherever it was */
   adsSeen?: Partial<Record<PlusAdId, Timestamp>>;

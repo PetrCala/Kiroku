@@ -100,8 +100,9 @@ function cleanupSession() {
   SessionDelete.forgetHeldSessionDelete();
   // So does a round whose removal is still waiting out its undo.
   DrinkRemoval.forgetHeldDrinkRemoval();
-  // When they last finished a session, in a key that outlives the sign-out.
-  PlusActions.dropMoment();
+  // When they last finished a session and that they don't have Plus, in a key
+  // that outlives the sign-out.
+  PlusActions.forgetPerson();
   resetHomeRouteParams();
   // Wipe the entire Onyx store except the device-/build-level allowlist
   // (`KEYS_TO_PRESERVE`). This is the security-critical step of sign-out and of

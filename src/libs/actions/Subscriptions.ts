@@ -498,6 +498,14 @@ async function getManagementURL(): Promise<string | undefined> {
 }
 
 /**
+ * Whether the store on this phone says who has Plus. Not on the web, without
+ * the keys, or while a tester pretends that there's a store.
+ */
+function isStoreAsked(): boolean {
+  return isConfigured && !PlusFakeStore.isOn();
+}
+
+/**
  * Open the place where the subscription is changed or ended, which is always
  * the store it was bought in.
  *
@@ -529,6 +537,7 @@ export {
   forget,
   identify,
   initialize,
+  isStoreAsked,
   openManagePlus,
   purchasePlus,
   purchaseSupporterPackage,

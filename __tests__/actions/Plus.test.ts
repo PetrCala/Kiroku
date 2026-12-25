@@ -90,6 +90,43 @@ describe('the moment after a finished session', () => {
   });
 });
 
+describe('the last word on who has Plus', () => {
+  const ME = 'account-a';
+
+  it('is written down when it is a no, with its time and the account', () => {
+    Plus.rememberAnswer(false, ME, NOW);
+    expect(Onyx.merge).toHaveBeenLastCalledWith(ONYXKEYS.PLUS_NUDGES, {
+      withoutPlus: {accountID: ME, at: NOW},
+    });
+  });
+
+  it('goes with the first yes, which writes nothing else', () => {
+    Plus.rememberAnswer(true, ME, NOW);
+    expect(Onyx.merge).not.toHaveBeenCalled();
+    setNudges({withoutPlus: {accountID: ME, at: NOW - 1000}});
+    Plus.rememberAnswer(true, ME, NOW);
+    expect(Onyx.merge).toHaveBeenCalledTimes(1);
+    expect(Onyx.merge).toHaveBeenLastCalledWith(ONYXKEYS.PLUS_NUDGES, {
+      withoutPlus: null,
+    });
+  });
+
+  // Read by the first component that asks, it would miss the first frame.
+  it("has the server's record beside it from the start of the app", () => {
+    expect(connections.map(({key}) => key)).toContain(
+      ONYXKEYS.USER_PRIVATE_DATA,
+    );
+  });
+
+  it('goes on sign-out, with the finished session', () => {
+    Plus.forgetPerson();
+    expect(Onyx.merge).toHaveBeenLastCalledWith(ONYXKEYS.PLUS_NUDGES, {
+      momentAt: null,
+      withoutPlus: null,
+    });
+  });
+});
+
 describe('coming back to Home', () => {
   const at = (ms: number) => jest.mocked(Date.now).mockReturnValue(NOW + ms);
 

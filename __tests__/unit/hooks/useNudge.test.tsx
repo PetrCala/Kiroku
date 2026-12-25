@@ -15,13 +15,19 @@ import * as FeatureFlags from '@libs/FeatureFlags';
 import getPlatform from '@libs/getPlatform';
 import type {PlusSurface} from '@libs/Plus/plan';
 import * as PlusActions from '@userActions/Plus';
+import * as Subscriptions from '@userActions/Subscriptions';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {DrinkingSession, PlusNudges} from '@src/types/onyx';
+import type {
+  DrinkingSession,
+  PlusNudges,
+  UserPrivateData,
+} from '@src/types/onyx';
 import type SessionOpRejection from '@src/types/onyx/SessionOpRejection';
 
 const ME = 'account-a';
-const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const NOW = new Date(2026, 5, 15, 12).getTime();
 
@@ -73,10 +79,11 @@ jest.mock('@react-navigation/native', () => {
 });
 // The app going to the background and back.
 const mockVisibilityListeners = new Set<() => void>();
+const mockApp = {isVisible: true};
 jest.mock('@libs/Visibility', () => ({
   __esModule: true,
   default: {
-    isVisible: () => true,
+    isVisible: () => mockApp.isVisible,
     hasFocus: () => true,
     onVisibilityChange: (listener: () => void) => {
       mockVisibilityListeners.add(listener);
@@ -101,10 +108,12 @@ function setFocus(isFocused: boolean): void {
   });
 }
 
-const reopenApp = () =>
+function setAppVisible(isVisible: boolean): void {
   act(() => {
+    mockApp.isVisible = isVisible;
     mockVisibilityListeners.forEach(listener => listener());
   });
+}
 
 /** Moves the clock and lets every timer due by then run. */
 const pass = (ms: number) =>
@@ -120,6 +129,13 @@ async function change(update: () => unknown): Promise<void> {
   });
   await pass(0);
   await pass(0);
+}
+
+/** To the background and back again, with Home on screen all along. */
+async function leaveAppFor(ms: number): Promise<void> {
+  setAppVisible(false);
+  await pass(ms);
+  setAppVisible(true);
 }
 
 const finished = (id: string, ago: number): DrinkingSession => ({
@@ -189,6 +205,7 @@ beforeAll(() => {
 
 beforeEach(async () => {
   mockFocus.isFocused = true;
+  mockApp.isVisible = true;
   mockNetwork.isOffline = false;
   jest.mocked(getPlatform).mockReturnValue(CONST.PLATFORM.IOS);
   mockAuth.currentUser.metadata.creationTime = new Date(
@@ -229,8 +246,7 @@ it('opens the page neither with the app nor on coming back to the app', async ()
   const {result} = await renderNudge('FULL_SCREEN');
   await pass(5000);
   expect(result.current).toBeNull();
-  await pass(10 * HOUR);
-  reopenApp();
+  await leaveAppFor(10 * HOUR);
   await pass(5000);
   expect(result.current).toBeNull();
   expect(history?.momentAt).toBe(NOW - DAY);
@@ -516,12 +532,234 @@ describe('the card on Home', () => {
       await arrive();
       await pass(5000);
       expect(result.current).toBeNull();
-      reopenApp();
+      await leaveAppFor(5 * MINUTE);
+      await pass(5000);
       expect(result.current).toBeNull();
 
       setFocus(false);
       setFocus(true);
       expect(result.current).not.toBeNull();
+    });
+  });
+
+  describe('as the app opens, before the server has answered', () => {
+    const remember = (at: number) =>
+      change(() =>
+        Onyx.merge(ONYXKEYS.PLUS_NUDGES, {withoutPlus: {accountID: ME, at}}),
+      );
+    /** What's there in the first frame, before any timer has run. */
+    const openApp = () => renderHook(() => useNudge('HOME_CARD'));
+    const answer = (plus: UserPrivateData['plus'] | null = null) =>
+      change(async () => {
+        await Onyx.merge(ONYXKEYS.USER_PRIVATE_DATA, {plus});
+        await Onyx.merge(ONYXKEYS.USER_DATA_HYDRATED, true);
+      });
+
+    beforeEach(async () => {
+      await change(() => Onyx.set(ONYXKEYS.USER_DATA_HYDRATED, false));
+      // The app has read all of it before its first screen. Here it was cleared
+      // since, and has to be read again.
+      const {unmount} = await renderNudge('FEED_CARD');
+      unmount();
+    });
+
+    it('is in the first frame when the last answer was a no', async () => {
+      await remember(NOW - 6 * DAY);
+      const {result} = openApp();
+      expect(result.current?.ad.id).toBe('ad_free');
+
+      // The same no again changes nothing, and counts from now.
+      await answer();
+      await pass(5000);
+      expect(result.current?.ad.id).toBe('ad_free');
+      expect(history?.withoutPlus).toEqual({accountID: ME, at: NOW});
+    });
+
+    it.each<[string, () => Promise<void>]>([
+      ['there is no last answer', () => Promise.resolve()],
+      ['it is eight days old', () => remember(NOW - 8 * DAY)],
+      [
+        'it was about somebody else',
+        () =>
+          change(() =>
+            Onyx.merge(ONYXKEYS.PLUS_NUDGES, {
+              withoutPlus: {accountID: 'account-b', at: NOW},
+            }),
+          ),
+      ],
+    ])('waits for the next look when %s', async (_name, arrange) => {
+      await arrange();
+      const {result} = openApp();
+      expect(result.current).toBeNull();
+      await answer();
+      await pass(5000);
+      expect(result.current).toBeNull();
+
+      setFocus(false);
+      setFocus(true);
+      expect(result.current).not.toBeNull();
+    });
+
+    it('goes at once when the answer is a yes, which is then the last', async () => {
+      await remember(NOW - DAY);
+      const {result} = openApp();
+      expect(result.current).not.toBeNull();
+      await answer({
+        status: 'active',
+        since: NOW,
+        never_ends: true,
+        will_renew: false,
+        updated_at: NOW,
+      });
+      expect(result.current).toBeNull();
+      expect(history?.withoutPlus).toBeUndefined();
+    });
+
+    // A write on its way makes a key count as one that's still being read.
+    it.each<[string, () => unknown]>([
+      [
+        "the server's record",
+        () => Onyx.merge(ONYXKEYS.USER_PRIVATE_DATA, {plus: null}),
+      ],
+      [
+        "the store's answer",
+        () => Onyx.merge(ONYXKEYS.PLUS_STORE_STATE, {accountID: ME}),
+      ],
+      [
+        'the live session',
+        () => Onyx.merge(ONYXKEYS.ONGOING_SESSION_DATA, {ongoing: false}),
+      ],
+      [
+        'what may be over Home',
+        () => Onyx.merge(ONYXKEYS.PREFERENCES, {feed_intro_seen_at: NOW}),
+      ],
+      [
+        'the history of the ads',
+        () => Onyx.merge(ONYXKEYS.PLUS_NUDGES, {firstUsedAt: NOW - 50 * DAY}),
+      ],
+    ])('waits for the next look while %s is read', async (_name, read) => {
+      await remember(NOW - DAY);
+      act(() => {
+        read();
+      });
+      const {result} = openApp();
+      expect(result.current).toBeNull();
+    });
+
+    it('keeps to every other rule', async () => {
+      await remember(NOW - DAY);
+      await change(() =>
+        Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+          [ME]: {tonight: finished('tonight', 2 * HOUR)},
+        }),
+      );
+      expect(openApp().result.current).toBeNull();
+    });
+
+    it('is the only one that comes by the last answer', async () => {
+      await remember(NOW - DAY);
+      await storeMoment(NOW - DAY);
+      const feed = await renderNudge('FEED_CARD');
+      const page = await renderNudge('FULL_SCREEN');
+      await comeBack();
+      expect(feed.result.current).toBeNull();
+      expect(page.result.current).toBeNull();
+    });
+  });
+
+  describe('remembers a no for the next time', () => {
+    it("once the store has said it as well, where there's one to ask", async () => {
+      jest.spyOn(Subscriptions, 'isStoreAsked').mockReturnValue(true);
+      await renderNudge('HOME_CARD');
+      expect(history?.withoutPlus).toBeUndefined();
+      await change(() =>
+        Onyx.set(ONYXKEYS.PLUS_STORE_STATE, {
+          accountID: ME,
+          isActive: false,
+          updatedAt: NOW,
+        }),
+      );
+      expect(history?.withoutPlus).toEqual({accountID: ME, at: NOW});
+    });
+
+    it('but not while the plan is off, or from a tester', async () => {
+      await setFlags({});
+      const off = await renderNudge('HOME_CARD');
+      expect(history?.withoutPlus).toBeUndefined();
+      off.unmount();
+
+      await change(() => Onyx.set(ONYXKEYS.PLUS_LAB, {identity: 'free'}));
+      await setFlags({KIROKU_PLUS: true});
+      await renderNudge('HOME_CARD');
+      expect(history?.withoutPlus).toBeUndefined();
+    });
+  });
+
+  describe('when the app comes back with Home on screen', () => {
+    /** Home without a card, for want of a connection. */
+    const openOffline = async () => {
+      mockNetwork.isOffline = true;
+      const view = await renderNudge('HOME_CARD');
+      expect(view.result.current).toBeNull();
+      return view;
+    };
+    const goOnline = (rerender: (props: unknown) => void) => {
+      mockNetwork.isOffline = false;
+      rerender({});
+    };
+
+    it('is there at once after 61 minutes', async () => {
+      const {result} = await openOffline();
+      mockNetwork.isOffline = false;
+      await leaveAppFor(61 * MINUTE);
+      expect(result.current?.ad.id).toBe('ad_free');
+    });
+
+    it('stays away after five', async () => {
+      const {result} = await openOffline();
+      mockNetwork.isOffline = false;
+      await leaveAppFor(5 * MINUTE);
+      expect(result.current).toBeNull();
+      await pass(5000);
+      expect(result.current).toBeNull();
+    });
+
+    it.each([
+      [250, true],
+      [350, false],
+    ])(
+      'waits 300 ms for a connection, so after %i ms it is %s',
+      async (ms, isUp) => {
+        const {result, rerender} = await openOffline();
+        await leaveAppFor(61 * MINUTE);
+        await pass(ms);
+        goOnline(rerender);
+        await pass(5000);
+        expect(result.current !== null).toBe(isUp);
+      },
+    );
+
+    it('stays away once they have touched Home', async () => {
+      const {result, rerender} = await openOffline();
+      // This one was before they left, so it isn't the one that counts.
+      act(() => PlusActions.touchHome());
+      await leaveAppFor(61 * MINUTE);
+      await pass(100);
+      act(() => PlusActions.touchHome());
+      goOnline(rerender);
+      await pass(5000);
+      expect(result.current).toBeNull();
+    });
+
+    it('is still the same card when it was up before', async () => {
+      const {result} = await renderNudge('HOME_CARD');
+      await change(() => result.current?.onShown());
+      await leaveAppFor(5 * MINUTE);
+      expect(result.current?.ad.id).toBe('ad_free');
+      await leaveAppFor(61 * MINUTE);
+      expect(result.current?.ad.id).toBe('ad_free');
+      await change(() => result.current?.onShown());
+      expect(history?.surfaces?.HOME_CARD?.shownAt).toHaveLength(1);
     });
   });
 

@@ -427,6 +427,13 @@ describe('openManagePlus', () => {
   });
 });
 
+it('has everything on the web as well', () => {
+  const web = require<
+    Record<string, unknown>
+  >('@userActions/Subscriptions.web');
+  expect(Object.keys(web).sort()).toEqual(Object.keys(Subscriptions).sort());
+});
+
 describe('the pretend store', () => {
   const setLab = (store: unknown) =>
     mockCallbacks[ONYXKEYS.PLUS_LAB]?.({store});
@@ -438,6 +445,14 @@ describe('the pretend store', () => {
     jest.runAllTimers();
     return asked;
   }
+
+  it('is not asked who has Plus, unlike the real one', () => {
+    expect(Subscriptions.isStoreAsked()).toBe(false);
+    Subscriptions.initialize();
+    expect(Subscriptions.isStoreAsked()).toBe(true);
+    setLab({isOn: true});
+    expect(Subscriptions.isStoreAsked()).toBe(false);
+  });
 
   it('sells for its own price and leaves the real one alone', async () => {
     setLab({isOn: true, price: '5 Kč', trialDays: 7});
