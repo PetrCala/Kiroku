@@ -80,7 +80,15 @@ jest.mock('@components/ProfileImage', () => ({
 }));
 jest.mock('@components/ScreenWrapper', () => mockPart('frame'));
 jest.mock('@components/ScrollView', () => mockPart('frame'));
-jest.mock('@components/Skeleton', () => mockPart('nothing'));
+/** On the web each of them is an image with this name. */
+jest.mock('@components/Skeleton', () => {
+  const {View} =
+    jest.requireActual<Record<'View', React.ElementType>>('react-native');
+  return {
+    __esModule: true,
+    default: () => <View accessible role="img" aria-label="Loading..." />,
+  };
+});
 jest.mock('@screens/ErrorScreen/NotFoundScreen', () => mockPart('notFound'));
 jest.mock('@hooks/useLocalize', () => mockPart('localize'));
 jest.mock('@components/PeriodHeader', () => {
@@ -712,6 +720,27 @@ describe('two people', () => {
     expect(screen.getByTestId('group-month-stop')).toBeTruthy();
   });
 
+  it('have half of the line each for a name, and all of it read out', () => {
+    const long = 'Nejneobhospodařovávatelnějšímu_z_moravy_88';
+    const group = compared();
+    mockState = buildGroupState(
+      {
+        ...group,
+        member_profiles: {
+          ...group.member_profiles,
+          [KUBA]: {display_name: long},
+        },
+      },
+      ME,
+    );
+    open();
+    expect(screen.getByRole('heading', {name: `You and ${long}`})).toBeTruthy();
+    const [name] = screen.getAllByText(long, HIDDEN);
+    expect(name.props.numberOfLines).toBe(2);
+    // On the web a word is never narrower than it is without the second one.
+    expect(name).toHaveStyle({flexShrink: 1, minWidth: 0});
+  });
+
   it('keep the period on top', async () => {
     open();
     await press('go-left');
@@ -770,6 +799,21 @@ describe('without figures', () => {
     expect(screen.getByText('November 2026')).toBeTruthy();
     await pressTab('Units');
     expect(screen.getByRole('heading', {name: 'Units'})).toBeTruthy();
+  });
+
+  it.each<[string, () => void]>([
+    ['the list', () => {}],
+    ['the two', () => (mockFriends = {[KUBA]: true})],
+    ['the whole screen', () => (mockIsViewLoaded = false)],
+  ])('is one progress bar and not many pictures for %s', (_what, set) => {
+    set();
+    hold(null, {isLoading: true});
+    open();
+    expect(screen.getAllByRole('progressbar')).toHaveLength(1);
+    expect(
+      screen.getAllByLabelText('Loading...', HIDDEN).length,
+    ).toBeGreaterThan(5);
+    expect(screen.queryAllByLabelText('Loading...')).toEqual([]);
   });
 
   it('says to connect without a connection, with nothing to press', () => {

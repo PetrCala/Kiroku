@@ -262,6 +262,7 @@ function Comparison({groupID, state, footer}: ComparisonProps) {
         {!!errorKind && !isOffline && (
           <GroupNotice
             text={translate('groups.statistics.failedToRefresh')}
+            style={styles.groupStatisticsNotice}
             action={{
               text: translate('groups.tryAgain'),
               onPress: tryAgain,

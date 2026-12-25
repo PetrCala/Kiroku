@@ -1,4 +1,5 @@
 import React from 'react';
+import type {ReactNode} from 'react';
 import {View} from 'react-native';
 import Skeleton from '@components/Skeleton';
 import StatCard from '@components/Statistics/period/StatCard';
@@ -12,6 +13,18 @@ const PAIR_CARDS = 3;
 
 /** As high as a figure's two bars with the gap between them. */
 const BARS_HEIGHT = 11;
+
+/**
+ * The shapes of what's coming. The one text around them says that it's loading;
+ * on the web each shape would say so as well.
+ */
+function Shapes({children}: {children: ReactNode}) {
+  return (
+    <View aria-hidden importantForAccessibility="no-hide-descendants">
+      {children}
+    </View>
+  );
+}
 
 type RowSkeletonProps = {
   hasPhoto?: boolean;
@@ -74,26 +87,28 @@ function StatisticsSkeleton({figure, rowCount}: StatisticsSkeletonProps) {
         accessible
         accessibilityRole="progressbar"
         accessibilityLabel={translate('groups.statistics.loading')}>
-        {!figure && (
-          <View style={[styles.groupFigureTextsHeld, styles.mb1]}>
-            <Skeleton width={132} height={variables.fontSizeNormal} />
+        <Shapes>
+          {!figure && (
+            <View style={[styles.groupFigureTextsHeld, styles.mb1]}>
+              <Skeleton width={132} height={variables.fontSizeNormal} />
+            </View>
+          )}
+          {!!hasBars && (
+            <>
+              <View style={styles.groupFigureTextsHeld}>
+                <Skeleton width={216} height={variables.fontSizeLabel} />
+              </View>
+              <View style={styles.groupFigureLegendHeld}>
+                <Skeleton width={176} height={variables.fontSizeSmall} />
+              </View>
+            </>
+          )}
+          <View style={styles.groupFigureRows}>
+            {Array.from({length: rowCount}, (_, index) => (
+              <RowSkeleton key={index} hasPhoto hasBars={hasBars} />
+            ))}
           </View>
-        )}
-        {!!hasBars && (
-          <>
-            <View style={styles.groupFigureTextsHeld}>
-              <Skeleton width={216} height={variables.fontSizeLabel} />
-            </View>
-            <View style={styles.groupFigureLegendHeld}>
-              <Skeleton width={176} height={variables.fontSizeSmall} />
-            </View>
-          </>
-        )}
-        <View style={styles.groupFigureRows}>
-          {Array.from({length: rowCount}, (_, index) => (
-            <RowSkeleton key={index} hasPhoto hasBars={hasBars} />
-          ))}
-        </View>
+        </Shapes>
       </View>
     </StatCard>
   );
@@ -110,22 +125,24 @@ function PairSkeleton() {
       accessibilityRole="progressbar"
       accessibilityLabel={translate('groups.statistics.loading')}
       testID="group-statistics-loading">
-      <View style={[styles.groupPairHeader, styles.justifyContentBetween]}>
-        <Skeleton height={variables.groupPairPhotoSize} circle />
-        <Skeleton height={variables.groupPairPhotoSize} circle />
-      </View>
-      <View style={[styles.groupPairLegend, styles.groupFigureLegendHeld]}>
-        <Skeleton width={176} height={variables.fontSizeSmall} />
-      </View>
-      {Array.from({length: PAIR_CARDS}, (_, index) => (
-        <View key={index} style={styles.statsCard}>
-          <View style={[styles.groupFigureTextsHeld, styles.mb1]}>
-            <Skeleton width={132} height={variables.fontSizeNormal} />
-          </View>
-          <RowSkeleton />
-          <RowSkeleton />
+      <Shapes>
+        <View style={[styles.groupPairHeader, styles.justifyContentBetween]}>
+          <Skeleton height={variables.groupPairPhotoSize} circle />
+          <Skeleton height={variables.groupPairPhotoSize} circle />
         </View>
-      ))}
+        <View style={[styles.groupPairLegend, styles.groupFigureLegendHeld]}>
+          <Skeleton width={176} height={variables.fontSizeSmall} />
+        </View>
+        {Array.from({length: PAIR_CARDS}, (_, index) => (
+          <View key={index} style={styles.statsCard}>
+            <View style={[styles.groupFigureTextsHeld, styles.mb1]}>
+              <Skeleton width={132} height={variables.fontSizeNormal} />
+            </View>
+            <RowSkeleton />
+            <RowSkeleton />
+          </View>
+        ))}
+      </Shapes>
     </View>
   );
 }
@@ -136,23 +153,26 @@ function StatisticsScreenSkeleton({rowCount}: {rowCount: number}) {
 
   return (
     <View>
-      <Skeleton
-        height={variables.touchTargetSize}
-        radius={12}
-        style={styles.mh3}
-      />
-      <View
-        style={[styles.statsPeriodBar, styles.statsPeriodBarHeldWithSwitch]}>
-        <View style={styles.gap2}>
-          <Skeleton width={140} height={14} />
-          <Skeleton width={84} height={11} />
+      <Shapes>
+        <Skeleton
+          height={variables.touchTargetSize}
+          radius={12}
+          style={styles.mh3}
+        />
+        <View
+          style={[styles.statsPeriodBar, styles.statsPeriodBarHeldWithSwitch]}>
+          <View style={styles.gap2}>
+            <Skeleton width={140} height={14} />
+            <Skeleton width={84} height={11} />
+          </View>
         </View>
-      </View>
+      </Shapes>
       <StatisticsSkeleton rowCount={rowCount} />
     </View>
   );
 }
 
+Shapes.displayName = 'Shapes';
 RowSkeleton.displayName = 'RowSkeleton';
 StatisticsSkeleton.displayName = 'StatisticsSkeleton';
 PairSkeleton.displayName = 'PairSkeleton';
