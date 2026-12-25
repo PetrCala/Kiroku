@@ -110,17 +110,31 @@ final class LogDrinkIntentTests: XCTestCase {
         XCTAssertEqual(logger.calls, [.log(.cocktail), .drain(LogDrinkIntent.drainSeconds)])
     }
 
-    /// Outside the system there is no app to bring forward, so what `perform`
-    /// does instead of answering is left open here. What matters is that it
-    /// asks the model once and logs nothing by another way.
-    func testPerformWithAModelThatCannotLogAsksOnceAndStops() async {
-        let logger = FakeLogger(.openApp)
+    func testOnlyALoggedDrinkEndsWithAnAnswer() {
+        XCTAssertEqual(LogDrinkIntent.ending(after: "Logged a beer.", canOpenApp: true), .say("Logged a beer."))
+        XCTAssertEqual(LogDrinkIntent.ending(after: nil, canOpenApp: true), .openApp)
+        XCTAssertEqual(LogDrinkIntent.ending(after: nil, canOpenApp: false), .sayNothingWasLogged)
+    }
 
-        await withLogger(logger) {
-            _ = try? await LogDrinkIntent(drink: .beer).perform()
+    /// Signed out, switched off, or nobody registered yet. Whether the system
+    /// can open the app from a test is its own business, so both ways out are
+    /// allowed: the error that opens it, or the sentence that nothing was
+    /// logged. Neither may sound like a logged drink.
+    func testPerformNeverReportsADrinkThatWasNotLogged() async {
+        let refusing = FakeLogger(.openApp)
+        for logger in [refusing, nil] {
+            await withLogger(logger) {
+                do {
+                    let result = String(reflecting: try await LogDrinkIntent(drink: .beer).perform())
+                    XCTAssertTrue(result.contains("Nothing was logged"), result)
+                    XCTAssertFalse(result.contains("Logged a"), result)
+                } catch {
+                    XCTAssertTrue(error is AppIntentError, "\(error)")
+                }
+            }
         }
-
-        XCTAssertEqual(logger.calls, [.log(.beer)])
+        // Asked once, and not made to wait for a queue nothing was put in.
+        XCTAssertEqual(refusing.calls, [.log(.beer)])
     }
 
     // MARK: - Drink types
