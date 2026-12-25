@@ -1785,7 +1785,8 @@ function resyncSessionAfterPhotoUpload(sessionId: DrinkingSessionId): void {
  * Assume that if a session is ongoing, it is a live session and its data is stored in the local database.
  *
  * @param user User object
- * @returnsPromise newSessionId Id of the newly started session.
+ * @returns Id of the session that is live now: the new one, or the one kept
+ * separate when that goes on instead.
  *  */
 async function startLiveDrinkingSession(
   user: User | null,
@@ -1806,7 +1807,7 @@ async function startLiveDrinkingSession(
     const next = getSessionToResume(leavingId);
     if (next && canBecomeLive(next.id)) {
       await clearLiveBufferOf(leavingId);
-      return;
+      return next.id;
     }
   }
 
