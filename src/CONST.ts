@@ -583,6 +583,14 @@ const CONST = {
    */
   SESSION_FEED_PAGE_SIZE: 20,
 
+  /**
+   * How many of a friend's sessions from below the loaded months are read at
+   * once, when the calendar looks for the next older one. The most the server
+   * allows: private ones count and don't come along, and a long run of them
+   * should take few requests.
+   */
+  OLDER_FRIEND_SESSIONS_PAGE_SIZE: 100,
+
   /** The most sessions `GET /v1/feed` answers with at once. */
   SESSION_FEED_MAX_PAGE_SIZE: 50,
 

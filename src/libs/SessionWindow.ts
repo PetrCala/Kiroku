@@ -1,4 +1,3 @@
-import {startOfMonth, subMonths} from 'date-fns';
 import Onyx from 'react-native-onyx';
 import type {OnyxUpdate} from 'react-native-onyx';
 import CONST from '@src/CONST';
@@ -7,6 +6,8 @@ import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type Request from '@src/types/onyx/Request';
 import type Response from '@src/types/onyx/Response';
 import {READ_COMMANDS} from './API/types';
+import {getDeviceTimezone} from './TimezoneUtils';
+import {getDay} from './ZonedTime';
 
 /**
  * How far back `cachedDrinkingSessions[uid]` reaches on this device.
@@ -28,6 +29,9 @@ import {READ_COMMANDS} from './API/types';
  * floor back up, which tells the screen showing those months to read them
  * again.
  *
+ * A friend's sessions have a floor of the same kind. At 0 it says that nothing
+ * older is left to look for (`useOlderFriendSessions`).
+ *
  * The map and its floor are kept from one launch to the next. Whether the
  * sessions older than app open's window may stay, and when a floor left by the
  * last launch still counts, is `SessionHistory`'s to say.
@@ -40,19 +44,38 @@ Onyx.connectWithoutView({
   },
 });
 
+const WINDOW_MARGIN_MS = 2 * 24 * 60 * 60 * 1000;
+
 /**
- * The app-open floor: the start of the month `SESSIONS_INITIAL_FETCH_MONTHS`
- * back, the same window the calendar's first friend fetch uses, so Home's
- * compact calendar, its month overview and their look-ahead buffer are all
- * covered by the snapshot.
+ * Where a window over the last `monthsBack` months starts, on the user's own
+ * sessions and on a friend's: two days before the first of its oldest month.
+ *
+ * The server goes by the instant and the calendar by the day where the session
+ * took place, and the first of a month begins up to 26 hours apart around the
+ * world. Without the margin a session on it further east would be left out,
+ * and the calendar would show its day as one without a drink.
+ *
+ * Which month it is now is the device's to say, like "today". The floor itself
+ * is counted from midnight in UTC, so it stays put while the device travels:
+ * the history is only kept under a window that hasn't moved (`SessionHistory`).
+ */
+function getWindowFrom(monthsBack: number, now: Date = new Date()): number {
+  const [year, month] = getDay(now.getTime(), getDeviceTimezone())
+    .split('-')
+    .map(Number);
+  return Date.UTC(year, month - 1 - monthsBack, 1) - WINDOW_MARGIN_MS;
+}
+
+/**
+ * The app-open floor: `SESSIONS_INITIAL_FETCH_MONTHS` back, the same window the
+ * calendar's first friend fetch uses, so Home's compact calendar, its month
+ * overview and their look-ahead buffer are all covered by the snapshot.
  *
  * App open asks for this whatever the device already holds. What stays below
  * it is decided when the answer arrives (`SessionHistory`).
  */
 function getBootSessionsFrom(now: Date = new Date()): number {
-  return startOfMonth(
-    subMonths(now, CONST.SESSIONS_INITIAL_FETCH_MONTHS),
-  ).getTime();
+  return getWindowFrom(CONST.SESSIONS_INITIAL_FETCH_MONTHS, now);
 }
 
 /** How far back the user's map reaches, `undefined` when that is not known. */
@@ -116,7 +139,19 @@ function carriesSessions(response: Response, userID: UserID): boolean {
   );
 }
 
-function loadedFromUpdate(userID: UserID, loadedFrom: number): OnyxUpdate {
+/** Whether a response drops the user's map: they may no longer be read. */
+function evictsSessions(response: Response, userID: UserID): boolean {
+  return !!response.onyxData?.some(
+    update =>
+      update.key === ONYXKEYS.CACHED_DRINKING_SESSIONS &&
+      (update.value as Record<UserID, unknown> | null)?.[userID] === null,
+  );
+}
+
+function loadedFromUpdate(
+  userID: UserID,
+  loadedFrom: number | null,
+): OnyxUpdate {
   return {
     onyxMethod: Onyx.METHOD.MERGE,
     key: ONYXKEYS.SESSIONS_LOADED_FROM,
@@ -170,6 +205,8 @@ function getReadReach(
  *   Either counts only when it reaches up to where the map already ends
  *   (`before` at or above the floor); otherwise there may be a gap above it,
  *   for example when app open replaced the map while the read was in flight.
+ * - A refused read drops a friend's map, and its floor goes with it. If they
+ *   can be read again later, their history starts over.
  */
 function getLoadedFromUpdates(
   request: Request,
@@ -184,7 +221,12 @@ function getLoadedFromUpdates(
 
   const reach = getReadReach(request, response);
   if (!reach) {
-    return [];
+    const userID = request.data?.userID as UserID | undefined;
+    return userID &&
+      loadedFromByUser[userID] !== undefined &&
+      evictsSessions(response, userID)
+      ? [loadedFromUpdate(userID, null)]
+      : [];
   }
   const current = loadedFromByUser[reach.userID];
   const leavesGap =
@@ -201,6 +243,7 @@ function getLoadedFromUpdates(
 }
 
 export {
+  getWindowFrom,
   getBootSessionsFrom,
   getLoadedFrom,
   getSnapshotSessionsFrom,

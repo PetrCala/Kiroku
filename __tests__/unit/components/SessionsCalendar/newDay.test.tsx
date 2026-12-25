@@ -86,6 +86,10 @@ jest.mock('@hooks/useLocalize', () => {
   const translate = (key: string) => key;
   return {__esModule: true, default: () => ({translate})};
 });
+jest.mock('@hooks/useNetwork', () => ({
+  __esModule: true,
+  default: () => ({isOffline: false}),
+}));
 jest.mock('@hooks/useThemePreference', () => ({
   __esModule: true,
   default: () => 'dark',

@@ -6,8 +6,8 @@ import {readOnyx} from '../fixtures/reconnect';
 
 /**
  * App open no longer loads the whole session history (Sessions v2 W5, RFC
- * §10): the bootstrap `GET /v1/app/open` carries a `sessionsFrom` floor at the
- * start of the month three months back, so the boot waits for the recent months
+ * §10): the bootstrap `GET /v1/app/open` carries a `sessionsFrom` floor two days
+ * before the month three months back, so the boot waits for the recent months
  * only. The rest of the history is read right behind it, so it is on the device
  * to use offline. Unflagged.
  *
@@ -101,11 +101,7 @@ test.describe('windowed app open', () => {
       }
     });
     const now = new Date();
-    const expectedFloor = new Date(
-      now.getFullYear(),
-      now.getMonth() - 3,
-      1,
-    ).getTime();
+    const expectedFloor = Date.UTC(now.getFullYear(), now.getMonth() - 3, -1);
     const floorOf = (open: Request | undefined) =>
       Number(new URL(open?.url() ?? '').searchParams.get('sessionsFrom'));
 

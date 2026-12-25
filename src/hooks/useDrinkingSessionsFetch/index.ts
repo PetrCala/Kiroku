@@ -4,7 +4,6 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSessionList} from '@src/types/onyx';
 import type Response from '@src/types/onyx/Response';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
-import {startOfMonth, subDays, subMonths} from 'date-fns';
 import {useEffect, useRef, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import useCachedDrinkingSessions from '@hooks/useCachedDrinkingSessions';
@@ -17,21 +16,6 @@ import type {
   FriendReadStatus,
   SettledFriendRead,
 } from '@libs/getFriendReadStatus';
-
-/**
- * Where a read of the last `monthsBack` months starts. It snaps to the start of
- * a month, so that every month in the window is loaded in full: a window that
- * stops mid-month would leave the early days unfetched and misrender them as
- * "before tracking started". Matches the server's `start_time >= from`.
- *
- * Somebody else's starts two days earlier. The server goes by the instant and
- * the calendar by the day where the session took place, and the first day of a
- * month begins up to 26 hours apart around the world.
- */
-function getWindowStart(monthsBack: number, isSelf: boolean): number {
-  const monthStart = startOfMonth(subMonths(new Date(), monthsBack));
-  return (isSelf ? monthStart : subDays(monthStart, 2)).getTime();
-}
 
 /** Own-window reads in flight, shared by every screen asking for the same one. */
 const pendingOwnReads = new Map<string, Promise<void | Response>>();
@@ -103,7 +87,8 @@ type UseDrinkingSessionsFetchReturn = {
  * The server windows by `start_time` to the most recent
  * `CONST.SESSIONS_INITIAL_FETCH_MONTHS` months (or wider if the calendar has
  * scrolled back, persisted per-UID in
- * `${COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID}${userID}`) AND enforces the
+ * `${COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID}${userID}`), each of them in
+ * full (`SessionWindow.getWindowFrom`), AND enforces the
  * friends + visibility check that used to live only in the RTDB security rules
  * (which the admin SDK bypasses). The windowed map is delivered as onyxData into
  * `cachedDrinkingSessions[userID]`, which this hook reads back via Onyx.
@@ -180,7 +165,7 @@ function useDrinkingSessionsFetch(
     const prev = prevSessionsMonthsBackRef.current;
     const isWiden = prev !== null && sessionsMonthsBack > prev;
     prevSessionsMonthsBackRef.current = sessionsMonthsBack;
-    const from = getWindowStart(sessionsMonthsBack, isSelf);
+    const from = SessionWindow.getWindowFrom(sessionsMonthsBack);
 
     const finalize = (response?: void | Response) => {
       if (token !== currentTokenRef.current) {
@@ -238,7 +223,7 @@ function useDrinkingSessionsFetch(
         retry();
         return;
       }
-      const from = getWindowStart(sessionsMonthsBack, isSelf);
+      const from = SessionWindow.getWindowFrom(sessionsMonthsBack);
       // Own months that did arrive are kept by the reconnect itself.
       if (!SessionWindow.needsOwnSessionsRead(from, loadedFrom)) {
         return;

@@ -9,6 +9,7 @@ import type {
   OngoingSessionSync,
   Preferences,
   SessionEntrySource,
+  SessionsPage,
   SessionVisibility,
   SessionWriteAckList,
   SharedSession,
@@ -80,7 +81,10 @@ import * as API from '@libs/API';
 import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import type Response from '@src/types/onyx/Response';
 import type {OnyxData} from '@src/types/onyx/Request';
-import type {OpenFriendDrinkingSessionsParams} from '@libs/API/parameters';
+import type {
+  OpenFriendDrinkingSessionsParams,
+  OpenSessionsPageParams,
+} from '@libs/API/parameters';
 import type {OnyxKey} from '@src/ONYXKEYS';
 import ONYXKEYS from '@src/ONYXKEYS';
 import Navigation from '@libs/Navigation/Navigation';
@@ -3136,6 +3140,34 @@ function openFriendDrinkingSessions(
 }
 
 /**
+ * Read the newest of a friend's sessions started before `before`, however long
+ * before (`useOlderFriendSessions`). They're merged like the window that
+ * `openFriendDrinkingSessions` reads. Resolves with the page's cursor, or with
+ * `undefined` when there was no answer or the friend can't be read any more.
+ *
+ * Not stamped with `updatesAppliedAtRead`: that marks a read of the user's own
+ * sessions (see `ownSessionsReadParams`).
+ */
+async function openOlderFriendSessions(
+  userID: UserID,
+  before: number,
+): Promise<SessionsPage | undefined> {
+  const parameters: OpenSessionsPageParams = {
+    userID,
+    before,
+    limit: CONST.OLDER_FRIEND_SESSIONS_PAGE_SIZE,
+  };
+  // eslint-disable-next-line rulesdir/no-api-side-effects-method
+  const response = await API.makeRequestWithSideEffects(
+    READ_COMMANDS.OPEN_SESSIONS_PAGE,
+    parameters,
+    {},
+    CONST.API_REQUEST_TYPE.READ,
+  );
+  return response?.sessionsPage;
+}
+
+/**
  * The parameters of every read of the signed-in user's own sessions: from
  * `from` up to where the map already reaches, never above it.
  *
@@ -3223,6 +3255,7 @@ export {
   setSessionTimes,
   sharedSessionApplier,
   openFriendDrinkingSessions,
+  openOlderFriendSessions,
   openOwnDrinkingSessions,
   readFullSessionHistory,
   navigateToEditSessionScreen,

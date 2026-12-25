@@ -113,7 +113,7 @@ An offset costs one `formatToParts` call and is kept per timezone and month: 12 
 
 kiroku-api keeps the instants and the names it's sent. It cuts days in one place, a group's month, by the session's timezone, then the member's account's, then UTC. The app differs in one case: it reads a friend's session without a timezone in the reader's account's timezone. It uses Node's `Intl`.
 
-A friend's sessions are fetched by instant, so the app asks for two days more than the month it draws: the first day of a month begins up to 26 hours apart around the world.
+Sessions are fetched by instant, so the app asks for two days more than the months it draws: the first day of a month begins up to 26 hours apart around the world. `SessionWindow.getWindowFrom` says where such a window starts, for the user's own sessions and for a friend's.
 
 ---
 

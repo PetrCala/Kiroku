@@ -27,6 +27,7 @@ import ROUTES from '@src/ROUTES';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useLazyMarkedDates from '@hooks/useLazyMarkedDates';
+import useOlderFriendSessions from '@hooks/useOlderFriendSessions';
 import useStartEditSessionForDate from '@hooks/useStartEditSessionForDate';
 import useToday from '@hooks/useToday';
 import {useOnyx} from 'react-native-onyx';
@@ -97,6 +98,8 @@ function SessionsCalendar({
     isSelf && isFocused && ongoingSession?.ongoing && ongoingSession.id
       ? ongoingSession
       : undefined;
+  // The compact calendar pages on through empty months by itself.
+  const isFriendEnlarged = !isSelf && mode !== 'compact';
   const {
     markedDates,
     unitsMap,
@@ -107,6 +110,7 @@ function SessionsCalendar({
     loadUpTo,
     hasPersistedFloor,
     isWindowExhausted,
+    fetchedMonths,
     trackingStartDay,
     lastDay,
   } = useLazyMarkedDates(
@@ -119,8 +123,19 @@ function SessionsCalendar({
       // front so scrolling back never waits on a widen — the data is all
       // on-device. Does not touch the persisted depth lever. No-op for friends.
       deriveFullRangeToFloor: mode === 'fullscreen',
+      deriveDownToOldestSession: isFriendEnlarged,
     },
   );
+  // Without a list the friend's sessions couldn't be read, or may not be.
+  const {isSearching: isSearchingOlder, hasReachedStart} =
+    useOlderFriendSessions(userID, {
+      isNeeded: isFriendEnlarged && !!drinkingSessionData && isWindowExhausted,
+      // The prefetch below is about to ask for at least this many.
+      monthsBack: Math.max(fetchedMonths, INITIAL_PREFETCH_MONTHS),
+    });
+  // For a friend: a wider window has nothing to add, as far as anyone can tell.
+  const isWideningDone =
+    isWindowExhausted || (isFriendEnlarged && hasReachedStart);
   const startEditSessionForDate = useStartEditSessionForDate();
   const minDate = trackingStartDay ?? CONST.DATE.MIN_DATE;
 
@@ -179,7 +194,7 @@ function SessionsCalendar({
   // from the canonical `earliest_session_at`. For a friend `minDate` is derived
   // from the windowed session slice, so it collapses onto the current loaded
   // edge. Using it as a hard floor froze scroll-back at the 12-month prefetch
-  // window (Kiroku #1197). The friend path uses `isWindowExhausted` instead
+  // window (Kiroku #1197). The friend path uses `isWideningDone` instead
   // (below).
   const minDateFloor = useMemo(
     () => startOfMonth(parseISO(minDate)),
@@ -241,12 +256,13 @@ function SessionsCalendar({
   //    tracked month (with the fullscreen full-range derivation this is true
   //    from the first render). Compared at month granularity for robustness —
   //    `loadedFromDate` is already a `startOfMonth`.
-  //  - Friend (no canonical floor): keep loading until the window is exhausted —
-  //    the server returns nothing earlier than what we already have.
+  //  - Friend (no canonical floor): keep loading while the window still turns
+  //    something up, and past an empty stretch until the server says that there's
+  //    nothing older (`useOlderFriendSessions`).
   const canLoadOlder = hasPersistedFloor
     ? loadedFromDate !== null &&
       startOfMonth(loadedFromDate).getTime() > minDateFloor.getTime()
-    : !isWindowExhausted;
+    : !isWideningDone || isSearchingOlder;
 
   // Regular function — `loadedFrom` is a ref whose `.current` mutates
   // without re-rendering. A `useCallback` keyed on it would either be stale
@@ -280,10 +296,10 @@ function SessionsCalendar({
         }
         return;
       }
-    } else if (isWindowExhausted) {
+    } else if (isWideningDone) {
       // Friend (no canonical floor): `minDateFloor` is only the windowed edge,
-      // so never clamp to it; the history is done only once the window is
-      // exhausted (empty/denied reads included) — Kiroku #1197.
+      // so never clamp to it (Kiroku #1197). Widening stops here, for empty and
+      // denied reads too. What's older than an empty stretch comes by itself.
       return;
     }
     let target = computeLoadTarget(
@@ -298,7 +314,7 @@ function SessionsCalendar({
     // Clamp to the canonical floor only when we actually know it (self). For a
     // friend the floor is the windowed edge, so clamping there would re-freeze
     // scroll-back at the current window; let the target ride down past it and
-    // rely on `isWindowExhausted` to stop once the history runs out.
+    // rely on `isWideningDone` to stop once the history runs out.
     if (hasPersistedFloor && target.getTime() < minDateFloor.getTime()) {
       target = minDateFloor;
     }
@@ -470,7 +486,7 @@ function SessionsCalendar({
         unitsMap={unitsMap}
         preferences={preferences}
         canLoadOlder={canLoadOlder}
-        isFetchingOlderMonths={isFetchingOlderMonths}
+        isFetchingOlderMonths={isSearchingOlder || isFetchingOlderMonths}
         onRequestOlder={handleRequestOlder}
         initialDay={initialDay}
         onInitialScrollReady={onInitialScrollReady}
