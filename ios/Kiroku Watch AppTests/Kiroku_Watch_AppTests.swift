@@ -92,6 +92,25 @@ final class Kiroku_Watch_AppTests: XCTestCase {
         XCTAssertNil(CredentialStore.validToken(), "but never usable as a token")
     }
 
+    /// The phone sends a new token while the user taps.
+    func testACredentialIsThereWhileANewOneIsSaved() {
+        @Sendable func credential(_ number: Int) -> StoredCredential {
+            StoredCredential(idToken: "token-\(number)", uid: "uid-1", expiresAt: 4_102_444_800_000, apiEnv: "dev")
+        }
+        CredentialStore.save(credential(0))
+        let saved = expectation(description: "all saved")
+        DispatchQueue.global().async {
+            for number in 1...200 {
+                CredentialStore.save(credential(number))
+            }
+            saved.fulfill()
+        }
+        let missing = (1...200).filter { _ in CredentialStore.load() == nil }.count
+        wait(for: [saved], timeout: 60)
+        XCTAssertEqual(missing, 0)
+        XCTAssertEqual(CredentialStore.load(), credential(200))
+    }
+
     // MARK: - SessionConnectivity.apply
 
     func testApplyFullPayloadStoresCredentialAndDecodesSession() {
