@@ -54,7 +54,10 @@ jest.mock('@react-navigation/native', () => ({
 }));
 jest.mock(
   '@libs/Navigation/AppNavigator/getRootNavigatorScreenOptions',
-  () => ({hasPoppableInnerStack: () => false}),
+  () => ({
+    hasPoppableInnerStack: () => false,
+    RIGHT_MODAL_SWIPE_BACK_WIDTH: 10000,
+  }),
 );
 jest.mock('@components/ScreenWrapper', () => ({
   ScreenWrapperStatusContext: jest
@@ -82,9 +85,19 @@ function Pager({activeTab = ADD, isSwipeEnabled}: PagerProps) {
   );
 }
 
-const isCardSwipeOn = () =>
-  (mockSetOptions.mock.lastCall as [{gestureEnabled: boolean}] | undefined)?.[0]
-    .gestureEnabled;
+type CardSwipeOptions = {
+  gestureEnabled: boolean;
+  gestureResponseDistance: number;
+};
+
+const getCardSwipe = () =>
+  (mockSetOptions.mock.lastCall as [CardSwipeOptions] | undefined)?.[0];
+
+const CARD_SWIPE_ON = {gestureEnabled: true, gestureResponseDistance: 10000};
+// Both are needed. Gesture-handler 2.28 turns a pan that was switched off under
+// the finger back on, and the swipe back to Add then showed the home screen
+// (software-mansion/react-native-gesture-handler#4140).
+const CARD_SWIPE_OFF = {gestureEnabled: false, gestureResponseDistance: 0};
 
 /** The styles of every view a panel's content sits in. */
 function getStylesAround(testID: string): ViewStyle[] {
@@ -163,23 +176,23 @@ describe('SessionTabPager', () => {
   it('leaves the way back home to the card on Add, and takes it on Details', () => {
     expect(Platform.OS).toBe('ios');
     const {rerender} = render(<Pager />);
-    expect(isCardSwipeOn()).toBe(true);
+    expect(getCardSwipe()).toEqual(CARD_SWIPE_ON);
 
     rerender(<Pager activeTab={DETAILS} />);
-    expect(isCardSwipeOn()).toBe(false);
+    expect(getCardSwipe()).toEqual(CARD_SWIPE_OFF);
 
     rerender(<Pager />);
-    expect(isCardSwipeOn()).toBe(true);
+    expect(getCardSwipe()).toEqual(CARD_SWIPE_ON);
   });
 
   it('holds the card still during a swipe to Details', () => {
     render(<Pager />);
     const pan = getByGestureTestId('session-tab-swipe') as PanGesture;
     act(() => pan.handlers.onStart?.({} as never));
-    expect(isCardSwipeOn()).toBe(false);
+    expect(getCardSwipe()).toEqual(CARD_SWIPE_OFF);
 
     act(() => pan.handlers.onEnd?.({velocityX: 0} as never, true));
-    expect(isCardSwipeOn()).toBe(true);
+    expect(getCardSwipe()).toEqual(CARD_SWIPE_ON);
   });
 
   it('takes no swipe where there is one tab only', () => {
