@@ -14,6 +14,7 @@ import type {OnyxUpdate} from 'react-native-onyx';
 import Onyx from 'react-native-onyx';
 import * as QueuedOnyxUpdates from '@userActions/QueuedOnyxUpdates';
 import ONYXKEYS from '@src/ONYXKEYS';
+import followNativeStorage from '../utils/nativeStorage';
 
 // Onyx batches updates through react-dom's unstable_batchedUpdates, which is
 // undefined in this RN test environment; run the callback synchronously.
@@ -173,6 +174,32 @@ describe('QueuedOnyxUpdates', () => {
 
       expect(batches).toEqual([[FIRST], [SECOND]]);
       expect(QueuedOnyxUpdates.hasUnappliedUpdates()).toBe(false);
+    });
+
+    it('stores what a later flush changes in an object the held-back one replaces', async () => {
+      // Let go together, the two must not end up in one merge.
+      const key = ONYXKEYS.USER_DATA_LIST;
+      const friends = (value: Record<string, boolean | null> | null) =>
+        ({
+          onyxMethod: Onyx.METHOD.MERGE,
+          key,
+          value: {me: {friends: value}},
+        }) as unknown as OnyxUpdate;
+      await Onyx.update([friends({friendA: true})]);
+      const getStored = followNativeStorage(key);
+      const first = pendingWrite();
+      QueuedOnyxUpdates.queueOnyxUpdates(
+        [friends(null), friends({friendA: true, friendB: true})],
+        {storedFirst: first.promise},
+      );
+      const firstFlush = QueuedOnyxUpdates.flushQueue();
+      QueuedOnyxUpdates.queueOnyxUpdates([friends({friendA: null})]);
+      const secondFlush = QueuedOnyxUpdates.flushQueue();
+
+      first.settle();
+      await Promise.all([firstFlush, secondFlush]);
+
+      expect(getStored()).toEqual({me: {friends: {friendB: true}}});
     });
 
     // The first batch is handed to Onyx a few rounds of promise callbacks

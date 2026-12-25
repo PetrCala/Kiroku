@@ -14,9 +14,6 @@
  * Runs on the real pipeline (action -> API -> SequentialQueue -> middleware ->
  * OnyxUpdates -> Onyx) with only the HTTP layer stubbed.
  */
-import cloneDeep from 'lodash/cloneDeep';
-import has from 'lodash/has';
-import set from 'lodash/set';
 import Onyx from 'react-native-onyx';
 import type {OnyxKey, OnyxUpdate} from 'react-native-onyx';
 import StorageMock from 'react-native-onyx/dist/storage/__mocks__';
@@ -34,6 +31,7 @@ import type {
   SessionPhoto,
   UserDrinkingSessionsList,
 } from '@src/types/onyx';
+import followNativeStorage from '../utils/nativeStorage';
 
 jest.mock('react-native-onyx/dist/batch', () => ({
   __esModule: true,
@@ -216,56 +214,6 @@ function sessionsMerge(
 /** What a full snapshot answers: the user's whole map, replaced. */
 function fullSnapshot(sessions: Record<string, DrinkingSession>): OnyxUpdate[] {
   return [sessionsMerge(null), sessionsMerge(sessions)];
-}
-
-/** What SQLite's `JSON_PATCH` makes of `target`: a `null` removes. */
-function jsonPatch(target: unknown, patch: unknown): unknown {
-  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
-    return patch;
-  }
-  const result: Record<string, unknown> =
-    target && typeof target === 'object' && !Array.isArray(target)
-      ? {...target}
-      : {};
-  Object.entries(patch).forEach(([key, value]) => {
-    if (value === null) {
-      delete result[key];
-    } else {
-      result[key] = jsonPatch(result[key], value);
-    }
-  });
-  return result;
-}
-
-/**
- * What iOS and Android have in storage after the merges Onyx has sent there
- * since the last `mockClear`, on top of `before`. The storage mock merges the
- * way the cache does, so it can't show where the two part.
- *
- * Mirrors `SQLiteProvider.multiMerge`: the whole change goes in as one
- * `JSON_PATCH`, then each object that followed a `null` as a `JSON_REPLACE`,
- * which does nothing for a path that isn't there.
- */
-function storedOnNative(key: OnyxKey, before: unknown): unknown {
-  return jest
-    .mocked(StorageMock.mergeItem)
-    .mock.calls.filter(([mergedKey]) => mergedKey === key)
-    .reduce<unknown>((stored, [, change, replaceNullPatches]) => {
-      const patched = jsonPatch(
-        stored,
-        JSON.parse(
-          JSON.stringify(change, (field: string, value: unknown) =>
-            field.startsWith('ONYX_INTERNALS__') ? undefined : value,
-          ),
-        ),
-      ) as Record<string, unknown>;
-      replaceNullPatches?.forEach(([path, value]) => {
-        if (has(patched, path)) {
-          set(patched, path, JSON.parse(JSON.stringify(value)));
-        }
-      });
-      return patched;
-    }, before);
 }
 
 /**
@@ -640,13 +588,12 @@ describe('a session write that is pending when a full snapshot lands', () => {
     await waitFor(() => held.length === 2);
     await settle();
 
-    const before = cloneDeep(StorageMock.getMockStore()[key]);
-    jest.mocked(StorageMock.mergeItem).mockClear();
+    const getStored = followNativeStorage(key);
     held.at(0)?.(ok(onyxData));
     await read;
     await settle();
     const cached = await readOnce<UserDrinkingSessionsList>(key);
-    const stored = storedOnNative(key, before) as UserDrinkingSessionsList;
+    const stored = getStored() as UserDrinkingSessionsList;
     return {cached: cached?.[ME], stored: stored[ME], held};
   }
 

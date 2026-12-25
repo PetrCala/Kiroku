@@ -1,6 +1,7 @@
 import type {OnyxMultiSetInput, OnyxUpdate} from 'react-native-onyx';
 import Onyx from 'react-native-onyx';
 import Log from '@libs/Log';
+import {withChangesInReplacedObjects} from '@libs/ReplacedObjects';
 import ONYXKEYS from '@src/ONYXKEYS';
 
 // In this file we manage a queue of Onyx updates while the SequentialQueue is processing. There are functions to get the updates and clear the queue after saving the updates in Onyx.
@@ -15,6 +16,11 @@ import ONYXKEYS from '@src/ONYXKEYS';
 // a batch is stored only after what it has to follow. `storedAfter` is a
 // function, so it is lost with the run that queued it. It records what the data
 // proves (`SessionHistory`), and with less on record the history is read again.
+//
+// A flush applies every answer in one `Onyx.update`, so nobody sees the state
+// between two of them: app open's answer, say, without the friend removed while
+// it was on its way. The later answer then changes what the earlier one replaced,
+// which takes `withChangesInReplacedObjects` to end up in storage too.
 
 // What describes the launch under way, which every launch starts over
 // (`App.resetBootstrapStateForColdLaunch`). Restored batches must not set it:
@@ -198,7 +204,7 @@ function applyQueue(): Promise<void> {
   // could not be applied now would fail again at every launch.
   const apply = async () => {
     try {
-      await Onyx.update(updates);
+      await Onyx.update(withChangesInReplacedObjects(updates));
     } finally {
       dropCopies(copies);
     }
