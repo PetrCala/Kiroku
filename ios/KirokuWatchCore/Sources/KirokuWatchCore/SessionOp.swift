@@ -144,6 +144,9 @@ public struct SessionOp: Codable, Equatable, Sendable {
 public extension SessionOp {
     /// `start`: create the session the watch just began. Carries the meta the
     /// server needs; the server stamps `ongoing` from the session's type.
+    /// `visibility` goes only when the session has one: the server applies the
+    /// user's own default to a session that doesn't say, and any value sent
+    /// here would overrule it.
     static func start(
         _ session: DrinkingSession,
         opId: String = PushID.generate(),
@@ -157,7 +160,7 @@ public extension SessionOp {
                 startTime: session.startTime,
                 timezone: session.timezone,
                 type: session.type.rawValue,
-                visibility: session.visibility ?? DrinkingSession.defaultVisibility,
+                visibility: session.visibility,
                 endTime: session.endTime
             ),
             clientTs: now
@@ -225,9 +228,8 @@ public extension SessionOp {
         )
     }
 
-    /// `delete_entry`: tombstone one of the watch's own entries. The server
-    /// keeps the key (RFC §4.3), so this can never remove a drink the phone
-    /// logged, even by accident.
+    /// `delete_entry`: tombstone an entry. The server keeps the key (RFC §4.3)
+    /// and never revives it, so taking this back is a new entry.
     static func deleteEntry(
         sessionId: String,
         entryId: String,

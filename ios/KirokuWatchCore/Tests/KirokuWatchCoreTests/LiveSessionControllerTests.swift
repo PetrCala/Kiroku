@@ -1,7 +1,7 @@
 import XCTest
 @testable import KirokuWatchCore
 
-/// Phase 4 (docs/apple-watch-mvp.md) state-machine coverage: reflecting the
+/// State-machine coverage (docs/apple-watch.md): reflecting the
 /// phone's ongoing session, watch-owned +/- units that never touch phone drinks,
 /// finalize/finish, and the no-re-adopt-after-finish rule.
 final class LiveSessionControllerTests: XCTestCase {

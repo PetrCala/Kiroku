@@ -39,6 +39,24 @@ final class WatchSessionOpsTests: XCTestCase {
         XCTAssertEqual(ops.first?.payload.timezone, "Europe/Prague")
     }
 
+    func testTheStartOpSaysTheVisibilityOnlyWhenTheSessionHasOne() throws {
+        func startOp(_ visibility: String?) throws -> SessionOp {
+            let controller = LiveSessionController()
+            controller.begin(adopting: nil, newId: "-S1", now: now, schemaV2: true, visibility: visibility)
+            return try XCTUnwrap(controller.takePendingOps().first)
+        }
+        XCTAssertEqual(try startOp("private").payload.visibility, "private")
+
+        // Unsaid, the server applies the user's own default. Any word sent here
+        // would overrule it, so the key has to be missing, not null.
+        let unsaid = try startOp(nil)
+        let object = try XCTUnwrap(
+            try JSONSerialization.jsonObject(with: JSONEncoder().encode(unsaid)) as? [String: Any]
+        )
+        let payload = try XCTUnwrap(object["payload"] as? [String: Any])
+        XCTAssertFalse(payload.keys.contains("visibility"))
+    }
+
     func testAdoptingThePhonesSessionRecordsNoStartOp() {
         let controller = LiveSessionController()
         let phoneSession = v2Session(id: "-Phone1")
