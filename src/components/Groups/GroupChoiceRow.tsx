@@ -20,7 +20,12 @@ type GroupChoiceRowProps = {
   children?: ReactNode;
 
   isPicked: boolean;
+
+  /** For the moment only, while another choice is on its way */
   isDisabled?: boolean;
+
+  /** Whether it can't be picked as things are, which can be seen as well */
+  isUnavailable?: boolean;
   onPick: () => void;
   testID: string;
 };
@@ -33,21 +38,26 @@ function GroupChoiceRow({
   children,
   isPicked,
   isDisabled = false,
+  isUnavailable = false,
   onPick,
   testID,
 }: GroupChoiceRowProps) {
   const styles = useThemeStyles();
+  const isOff = isDisabled || isUnavailable;
   return (
     <PressableWithFeedback
       accessibilityLabel={detail ? `${title}, ${detail}` : title}
       accessibilityRole={CONST.ROLE.RADIO}
-      accessibilityState={{checked: isPicked, disabled: isDisabled}}
+      accessibilityState={{checked: isPicked, disabled: isOff}}
       // The web doesn't read the state.
       aria-checked={isPicked}
-      disabled={isDisabled}
+      disabled={isOff}
       onPress={onPick}
       hoverStyle={styles.hoveredComponentBG}
-      style={styles.groupSettingsRow}
+      style={[
+        styles.groupSettingsRow,
+        isUnavailable && styles.opacitySemiTransparent,
+      ]}
       testID={testID}>
       {children}
       <View style={styles.flex1}>

@@ -47,7 +47,12 @@ function GroupQuietLink({
         <ActivityIndicator size="small" color={theme.spinner} />
       ) : (
         <Text
-          style={[styles.textLabel, styles.textStrong, styles.textIconColor]}>
+          style={[
+            styles.textLabel,
+            styles.textStrong,
+            styles.textIconColor,
+            styles.textAlignCenter,
+          ]}>
           {text}
         </Text>
       )}

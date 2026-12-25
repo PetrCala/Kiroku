@@ -208,8 +208,14 @@ it('changes nothing without a connection', async () => {
 it('has only Nothing for somebody who hides from everybody, and says why', async () => {
   mockIsHidden = true;
   openWith(EVERYTHING);
-  expect(screen.getByTestId('group-sharing-days')).toBeDisabled();
-  expect(screen.getByTestId('group-sharing-amounts')).toBeDisabled();
+  ['group-sharing-days', 'group-sharing-amounts'].forEach(choice => {
+    expect(screen.getByTestId(choice)).toBeDisabled();
+    // To be seen as well.
+    expect(screen.getByTestId(choice)).toHaveStyle({opacity: 0.5});
+  });
+  expect(screen.getByTestId('group-sharing-nothing')).not.toHaveStyle({
+    opacity: 0.5,
+  });
   await press('group-month-open-privacy');
   expect(Navigation.navigate).toHaveBeenCalledWith(ROUTES.SETTINGS_PRIVACY);
   await press('group-sharing-nothing');

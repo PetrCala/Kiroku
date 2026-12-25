@@ -249,7 +249,7 @@ function Comparison({groupID, state, footer}: ComparisonProps) {
             medium
             text={translate('groups.tryAgain')}
             onPress={tryAgain}
-            style={[styles.alignSelfStart, styles.mt3]}
+            style={[styles.alignSelfStart, styles.mt2]}
             innerStyles={styles.groupCardButton}
             testID="group-statistics-retry"
           />

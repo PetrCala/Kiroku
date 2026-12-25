@@ -4400,12 +4400,14 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.cardSoftBG,
     },
 
-    // An action nobody is pushed to: a line of text, as tall as a finger.
+    // An action nobody is pushed to: a line of text, as tall as a finger. The
+    // room over and under it is for large text, which can take two lines.
     groupQuietLink: {
       alignSelf: 'center',
       justifyContent: 'center',
       minHeight: variables.touchTargetSize,
       paddingHorizontal: 16,
+      paddingVertical: 8,
     },
 
     // Comparing statistics (docs/group-statistics.md). What isn't here is from

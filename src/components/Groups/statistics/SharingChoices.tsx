@@ -83,9 +83,10 @@ function SharingChoices({groupID, state}: SharingChoicesProps) {
             detail={translate(SHARING_TEXTS[choice].detail)}
             isDetailWhole
             isPicked={marked === choice}
+            isDisabled={!!chosen}
             // While the user hides from everybody there's nothing to share.
-            isDisabled={
-              isOffline || !!chosen || (isHiddenFromAll && choice !== 'nothing')
+            isUnavailable={
+              isOffline || (isHiddenFromAll && choice !== 'nothing')
             }
             onPick={() => choose(choice)}
             testID={`group-sharing-${choice}`}
