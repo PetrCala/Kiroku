@@ -49,6 +49,10 @@ public struct GlanceTimeline: Equatable, Sendable {
     /// After that its numbers leave the wrist: a wrong figure is worse than none.
     public static let trustedFor: TimeInterval = 6 * 60 * 60
 
+    /// The watch corrects its clock by a little now and then. That doesn't make
+    /// a record one from the future.
+    private static let clockSlack: TimeInterval = 60
+
     /// What to show from now on, oldest first. Never empty.
     public let steps: [Step]
 
@@ -63,10 +67,11 @@ public struct GlanceTimeline: Equatable, Sendable {
             return
         }
         let idle = GlanceContent.idle(next: record.state.next)
-        // A clock set back leaves a record from the future. It counts as written
-        // now, or its numbers would stay for as long as the clock was ahead.
-        let trustedUntil = min(record.writtenAt, now).addingTimeInterval(Self.trustedFor)
-        guard let live = record.state.live, now < trustedUntil else {
+        let trustedUntil = record.writtenAt.addingTimeInterval(Self.trustedFor)
+        // A clock set back leaves a record from the future. Nobody can say how
+        // old its numbers are, so they go until the app writes again.
+        let isFromTheFuture = record.writtenAt.timeIntervalSince(now) > Self.clockSlack
+        guard let live = record.state.live, now < trustedUntil, !isFromTheFuture else {
             steps = [Step(date: now, content: idle)]
             relevantInterval = nil
             return

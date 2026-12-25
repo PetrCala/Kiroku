@@ -64,14 +64,16 @@ final class GlanceTimelineTests: XCTestCase {
     }
 
     /// The clock was set back a day after the record was written.
-    func testRecordFromTheFutureShowsNoLongerThanSixHoursFromNow() {
+    func testNumbersFromTheFutureAreNotShown() {
         let timeline = timeline(GlanceState(canLog: true, live: live(), next: beer), writtenAgo: -24 * hour)
-        let end = now.addingTimeInterval(6 * hour)
 
-        XCTAssertEqual(timeline.steps, [
-            .init(date: now, content: .running(live(), next: beer)),
-            .init(date: end, content: .idle(next: beer)),
-        ])
-        XCTAssertEqual(timeline.relevantInterval, DateInterval(start: now, end: end))
+        XCTAssertEqual(timeline.steps, [.init(date: now, content: .idle(next: beer))])
+        XCTAssertNil(timeline.relevantInterval)
+    }
+
+    func testAClockCorrectedByASecondChangesNothing() {
+        let timeline = timeline(GlanceState(canLog: true, live: live(), next: beer), writtenAgo: -1)
+
+        XCTAssertEqual(timeline.steps.first?.content, .running(live(), next: beer))
     }
 }
