@@ -6,8 +6,9 @@
  * "Give to the table" on the user's own.
  */
 import React from 'react';
-import {fireEvent, render, screen} from '@testing-library/react-native';
+import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import DrinkSheet from '@components/DrinkingSessionWindow/DrinkSheet';
+import type {TimeOfDayInputProps} from '@components/TimeOfDayInput';
 import {getSessionEntries} from '@libs/SessionEntries';
 import {getOwnRoundEntries, getSessionListItems} from '@libs/SessionRounds';
 import * as DS from '@userActions/DrinkingSession';
@@ -44,7 +45,10 @@ jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
   default: () => ({
     translate: (key: string, params?: Record<string, unknown>) =>
-      params ? `${key}:${JSON.stringify(params)}` : key,
+      // The one that's a date pattern
+      (key === 'sessionTimesScreen.dayFormat' && 'EEE, MMM d') ||
+      (params ? `${key}:${JSON.stringify(params)}` : key),
+    preferredLocale: 'en',
   }),
 }));
 jest.mock('@components/Pressable', () => {
@@ -81,9 +85,11 @@ jest.mock('@components/Pressable', () => {
   };
 });
 jest.mock('@components/Icon', () => ({__esModule: true, default: () => null}));
+// Has its own fields; here it's what the sheet does with a time typed in it.
+const mockTimeOfDayInput = jest.fn<null, [TimeOfDayInputProps]>(() => null);
 jest.mock('@components/TimeOfDayInput', () => ({
   __esModule: true,
-  default: () => null,
+  default: (props: TimeOfDayInputProps) => mockTimeOfDayInput(props),
 }));
 // Has its own test.
 jest.mock('@components/DrinkingSessionWindow/DrinkServingEditor', () => ({
@@ -191,11 +197,16 @@ function sharedDoc(
 /** Opens the sheet for the one row `entries` make. */
 function openSheet(
   entries: Record<string, SessionEntry>,
-  {isLive = true, hostID = UID}: {isLive?: boolean; hostID?: string} = {},
+  {
+    isLive = true,
+    hostID = UID,
+    endTime = START,
+  }: {isLive?: boolean; hostID?: string; endTime?: number} = {},
 ) {
   const session = {
     id: 'session-1',
     ...meta,
+    end_time: endTime,
     ongoing: isLive,
     entries,
   } as unknown as DrinkingSession;
@@ -372,6 +383,24 @@ describe('DrinkSheet in a shared session', () => {
 
     openSheet({one: drink({author_uid: JANA})}, {isLive: false});
     expect(screen.queryByTestId('drink-sheet-decline')).toBeNull();
+  });
+
+  it('puts a typed time on its side of midnight, and says which day that is', () => {
+    // 21:00 to 02:00 in Prague, and a drink at the start
+    openSheet(
+      {one: drink()},
+      {isLive: false, endTime: Date.parse('2023-11-15T02:00:00+01:00')},
+    );
+    expect(screen.getByText('liveSessionScreen.whenLabel')).toBeTruthy();
+
+    const [input] = mockTimeOfDayInput.mock.lastCall ?? [];
+    const placed = input?.placeTime({hours: 1, minutes: 0});
+    expect(placed).toBe(Date.parse('2023-11-15T01:00:00+01:00'));
+    act(() => input?.onChange(Number(placed)));
+    expect(
+      screen.getByText('liveSessionScreen.whenLabel · Wed, Nov 15'),
+    ).toBeTruthy();
+    expect(mockTimeOfDayInput.mock.lastCall?.[0].value).toBe(placed);
   });
 
   describe('giving a drink to someone who isn’t here yet', () => {

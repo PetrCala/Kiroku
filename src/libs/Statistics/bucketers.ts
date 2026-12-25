@@ -16,17 +16,6 @@ const byIsoWeek: Bucketer<string> = event => event.localIsoWeek;
 
 const byMonth: Bucketer<string> = event => event.localMonth;
 
-/**
- * Returns `yyyy-Qn` where n is 1..4. Derived from `localMonth` so the value
- * stays in the session timezone without re-deriving from `ts`.
- */
-const byQuarter: Bucketer<string> = event => {
-  const year = event.localMonth.slice(0, 4);
-  const month = Number(event.localMonth.slice(5, 7));
-  const quarter = Math.ceil(month / 3);
-  return `${year}-Q${quarter}`;
-};
-
 const byYear: Bucketer<string> = event => event.localMonth.slice(0, 4);
 
 const byDrinkKey: Bucketer<DrinkKey> = event => event.drinkKey;
@@ -59,7 +48,6 @@ export {
   byHour,
   byIsoWeek,
   byMonth,
-  byQuarter,
   bySessionId,
   byUserId,
   byYear,

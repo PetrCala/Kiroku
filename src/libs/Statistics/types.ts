@@ -11,21 +11,18 @@ type WeekStart = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 /**
  * Per-drink event row, materialised once from sessions and reduced over by
- * every chart. All `local*` fields are precomputed in the session's
- * timezone so downstream code never reaches for `date-fns-tz` again.
+ * every chart. All `local*` fields are precomputed in the session's timezone,
+ * so downstream code never converts a time.
+ *
+ * The day, week, month and weekday are those of the session's `start_time`, so a
+ * session that crosses midnight counts on the day it started, as in the
+ * calendar. `localHour` is the exception: it's the drink's own.
  */
 type DrinkEvent = {
   userId: UserID;
   sessionId: string;
   /** ms, per-drink timestamp (the `DrinksList` key), not the session start. */
   ts: number;
-  /**
-   * ms, the owning session's `start_time` — the calendar anchor for every
-   * `local*` day/week/month/dow field below and the timestamp all windowing
-   * keys off, so a session that crosses midnight counts on the day it started
-   * (matching the calendar). `localHour` is the exception: it stays on `ts`.
-   */
-  anchorTs: number;
   /** `yyyy-MM-dd` of the session's `start_time`, in the session's timezone. */
   localDay: string;
   /** ISO-8601 week label `yyyy-Www` of the session's `start_time`. */
@@ -55,14 +52,6 @@ type DrinkEvent = {
    * real moment of consumption).
    */
   sessionType?: DrinkingSessionType;
-};
-
-type DayRollup = {
-  userId: UserID;
-  dateKey: string;
-  totalSdu: number;
-  drinksCount: number;
-  byType: Partial<Record<DrinkKey, number>>;
 };
 
 type WeekRollup = {
@@ -99,7 +88,6 @@ type KpiValue = {
 };
 
 export type {
-  DayRollup,
   WeekRollup,
   ChartDatum,
   ChartRange,

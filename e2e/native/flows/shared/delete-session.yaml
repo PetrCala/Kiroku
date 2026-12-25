@@ -1,0 +1,15 @@
+appId: ${MAESTRO_APP_ID}
+---
+# From a session's summary. The request leaves when the time to undo is up, so wait it out.
+- tapOn:
+    id: 'summary-session-menu'
+- tapOn: 'Delete session'
+- extendedWaitUntil:
+    visible:
+      id: 'deleted-session-bar'
+    timeout: 10000
+- takeScreenshot: deleted
+- extendedWaitUntil:
+    notVisible:
+      id: 'deleted-session-bar'
+    timeout: 45000

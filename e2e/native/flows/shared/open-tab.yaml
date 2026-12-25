@@ -1,0 +1,9 @@
+appId: ${MAESTRO_APP_ID}
+---
+# Opens the tab named TAB. Taps its icon, because with three navigation buttons Android's own bar lies
+# over the label from version 15 on, and a tap there goes to the system.
+# Not for Home: Android's own button has the same name. Back leads there from every other tab.
+- tapOn:
+    containsChild:
+      text: ${TAB}
+    point: '50%,25%'

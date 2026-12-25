@@ -1,9 +1,9 @@
 import {buildMonthlyStats} from '@libs/Statistics/overview';
 import type {DrinkEvent} from '@libs/Statistics/types';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
 
 const THRESHOLDS = {yellow: 5, orange: 10};
 
-/** Local-time event so day keys and `dateRange(ts)` agree regardless of TZ. */
 function event(
   localDay: string,
   units: number,
@@ -14,7 +14,6 @@ function event(
     userId: 'u1',
     sessionId: `s-${localDay}`,
     ts,
-    anchorTs: ts,
     localDay,
     localIsoWeek: '2026-W01',
     localMonth: localDay.slice(0, 7),
@@ -28,8 +27,6 @@ function event(
     ...overrides,
   };
 }
-
-const ms = (localDay: string) => new Date(`${localDay}T00:00:00`).getTime();
 
 describe('buildMonthlyStats — same-chunk previous window', () => {
   it('clamps the previous month to the current month-to-date chunk', () => {
@@ -45,6 +42,7 @@ describe('buildMonthlyStats — same-chunk previous window', () => {
       events,
       2026,
       6,
+      now,
       now,
       THRESHOLDS,
     );
@@ -70,6 +68,7 @@ describe('buildMonthlyStats — same-chunk previous window', () => {
       2026,
       3,
       now,
+      now,
       THRESHOLDS,
     );
 
@@ -89,6 +88,7 @@ describe('buildMonthlyStats — same-chunk previous window', () => {
       2026,
       3,
       now,
+      now,
       THRESHOLDS,
     );
 
@@ -100,7 +100,7 @@ describe('buildMonthlyStats — same-chunk previous window', () => {
 });
 
 describe('buildMonthlyStats — comparisonAvailable', () => {
-  const earliest = ms('2026-01-01');
+  const trackingStartDay = '2026-01-01' as DateString;
 
   it('is false for a future month (no elapsed days)', () => {
     const now = new Date(2026, 5, 16, 12, 0, 0);
@@ -109,8 +109,9 @@ describe('buildMonthlyStats — comparisonAvailable', () => {
       2026,
       7, // July — future
       now,
+      now,
       THRESHOLDS,
-      earliest,
+      trackingStartDay,
     );
     expect(current.elapsedDays).toBe(0);
     expect(comparisonAvailable).toBe(false);
@@ -124,8 +125,9 @@ describe('buildMonthlyStats — comparisonAvailable', () => {
       2026,
       4,
       now,
+      now,
       THRESHOLDS,
-      ms('2026-04-05'),
+      '2026-04-05' as DateString,
     );
     expect(comparisonAvailable).toBe(false);
   });
@@ -137,8 +139,9 @@ describe('buildMonthlyStats — comparisonAvailable', () => {
       2026,
       5,
       now,
+      now,
       THRESHOLDS,
-      earliest,
+      trackingStartDay,
     );
     expect(comparisonAvailable).toBe(true);
   });
@@ -152,8 +155,9 @@ describe('buildMonthlyStats — comparisonAvailable', () => {
       2026,
       5,
       now,
+      now,
       THRESHOLDS,
-      earliest,
+      trackingStartDay,
     );
     expect(current.totalUnits).toBe(0);
     expect(previous.totalUnits).toBe(0);
@@ -169,6 +173,7 @@ describe('buildMonthlyStats — comparisonAvailable', () => {
       2026,
       4,
       now,
+      now,
       THRESHOLDS,
     );
     expect(firstMonth.comparisonAvailable).toBe(false);
@@ -178,6 +183,7 @@ describe('buildMonthlyStats — comparisonAvailable', () => {
       [event('2026-04-10', 5), event('2026-05-10', 3)],
       2026,
       5,
+      now,
       now,
       THRESHOLDS,
     );
@@ -194,7 +200,7 @@ describe('buildMonthlyStats — windowed input is lossless', () => {
   // against drift from `buildMonthlyStats`' own internal windows.
   it('matches the full-history result for the visible + previous month', () => {
     const now = new Date(2026, 5, 16, 12, 0, 0);
-    const earliest = ms('2026-01-01');
+    const trackingStartDay = '2026-01-01' as DateString;
     const full = [
       event('2026-01-05', 8), // far history — outside the window
       event('2026-03-20', 4), // outside the window
@@ -206,13 +212,7 @@ describe('buildMonthlyStats — windowed input is lossless', () => {
 
     const year = 2026;
     const month = 6; // 1-based, matching buildMonthlyStats / useHomeStats
-    // Same bounds useHomeStats derives: previous month start → end of the
-    // visible month.
-    const prevStart = new Date(year, month - 2, 1).getTime();
-    const monthEnd = new Date(year, month, 0, 23, 59, 59, 999).getTime();
-    const windowed = full.filter(
-      e => e.anchorTs >= prevStart && e.anchorTs <= monthEnd,
-    );
+    const windowed = full.filter(e => e.localDay >= '2026-05-01');
 
     // Sanity: the window actually dropped the Jan/Mar far-history events.
     expect(windowed).toHaveLength(4);
@@ -222,20 +222,106 @@ describe('buildMonthlyStats — windowed input is lossless', () => {
       year,
       month,
       now,
+      now,
       THRESHOLDS,
-      earliest,
+      trackingStartDay,
     );
     const fromWindow = buildMonthlyStats(
       windowed,
       year,
       month,
       now,
+      now,
       THRESHOLDS,
-      earliest,
+      trackingStartDay,
     );
 
     // Deep-equals across current, previous, subPeriods, isCurrentMonth and
     // comparisonAvailable.
     expect(fromWindow).toEqual(fromFull);
+  });
+});
+
+describe('buildMonthlyStats: days are those of the sessions', () => {
+  const HOUR = 60 * 60 * 1000;
+  // The device is in June since then.
+  const juneStarts = new Date(2026, 5, 1).getTime();
+  const lastDay = new Date(2026, 5, 16, 12);
+
+  it('puts a session at the edge of a month where its own day is', () => {
+    const {current, previous} = buildMonthlyStats(
+      [
+        // Further east it was June already.
+        event('2026-06-01', 5, {ts: juneStarts - 3 * HOUR}),
+        // Further west it was still May, and May 31 is past the same chunk.
+        event('2026-05-31', 100, {ts: juneStarts + 3 * HOUR}),
+        event('2026-05-01', 3, {ts: new Date(2026, 4, 1).getTime() - 3 * HOUR}),
+      ],
+      2026,
+      6,
+      lastDay,
+      lastDay,
+      THRESHOLDS,
+    );
+    expect(current.totalUnits).toBe(5);
+    expect(previous.totalUnits).toBe(3);
+  });
+
+  it('counts the last day whole and nothing after it', () => {
+    const {current} = buildMonthlyStats(
+      [
+        event('2026-06-16', 2, {ts: new Date(2026, 5, 16, 23).getTime()}),
+        event('2026-06-17', 7, {ts: new Date(2026, 5, 16, 20).getTime()}),
+      ],
+      2026,
+      6,
+      lastDay,
+      lastDay,
+      THRESHOLDS,
+    );
+    expect(current.totalUnits).toBe(2);
+    expect(current.elapsedDays).toBe(16);
+  });
+});
+
+describe("buildMonthlyStats: the last day is in the next month and today isn't", () => {
+  const today = new Date(2026, 11, 31);
+  const lastDay = new Date(2027, 0, 1, 12);
+  const events = [
+    event('2026-11-30', 4),
+    event('2026-12-01', 6),
+    event('2026-12-31', 3),
+    event('2027-01-01', 2),
+  ];
+  const build = (year: number, month: number) =>
+    buildMonthlyStats(events, year, month, today, lastDay, THRESHOLDS);
+
+  it('keeps the month of today the current one, up to its own end', () => {
+    const {current, previous, subPeriods, isCurrentMonth} = build(2026, 12);
+    expect(isCurrentMonth).toBe(true);
+    expect(current.elapsedDays).toBe(31);
+    expect(current.totalUnits).toBe(9);
+    expect(previous.elapsedDays).toBe(30);
+    expect(previous.totalUnits).toBe(4);
+    // The week of 28 December, which 1 January is in too.
+    expect(subPeriods.at(-1)?.key).toBe('2026-W53');
+  });
+
+  it('has the next month begun', () => {
+    const {current, previous, isCurrentMonth, comparisonAvailable} = build(
+      2027,
+      1,
+    );
+    expect(isCurrentMonth).toBe(true);
+    expect(current.elapsedDays).toBe(1);
+    expect(current.totalUnits).toBe(2);
+    // The same chunk of December.
+    expect(previous.elapsedDays).toBe(1);
+    expect(previous.totalUnits).toBe(6);
+    expect(comparisonAvailable).toBe(true);
+  });
+
+  it('has the month before over', () => {
+    expect(build(2026, 11).isCurrentMonth).toBe(false);
   });
 });

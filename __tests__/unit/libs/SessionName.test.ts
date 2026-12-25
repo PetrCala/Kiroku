@@ -1,12 +1,10 @@
-import {fromZonedTime} from 'date-fns-tz';
 import {
   getDefaultSessionName,
   getSessionDisplayName,
-  getPartOfDay,
-  hasTimeOfDay,
   resolveSessionRename,
 } from '@libs/SessionName';
 import type {NameableSession} from '@libs/SessionName';
+import {getDeviceTimezone} from '@libs/TimezoneUtils';
 import type {DrinkingSession} from '@src/types/onyx';
 import CONST from '@src/CONST';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
@@ -18,17 +16,22 @@ const UTC = 'UTC' as SelectedTimezone;
 
 const HOUR_MS = 3_600_000;
 
-/** The instant a wall clock in `timezone` reads `local` ("2026-09-18 20:00"). */
-function at(local: string, timezone: SelectedTimezone = PRAGUE): number {
-  return fromZonedTime(local, timezone).getTime();
+const PRAGUE_SUMMER = '+02:00';
+const PRAGUE_WINTER = '+01:00';
+const TOKYO_OFFSET = '+09:00';
+
+/** The instant a clock that far from UTC reads `local` ("2026-09-18 20:00"). */
+function at(local: string, offset = PRAGUE_SUMMER): number {
+  return Date.parse(`${local.replace(' ', 'T')}:00${offset}`);
 }
 
 /** A live session started at `local`, still running. */
 function live(
   local: string,
   timezone: SelectedTimezone = PRAGUE,
+  offset = PRAGUE_SUMMER,
 ): NameableSession {
-  const start = at(local, timezone);
+  const start = at(local, offset);
   return {
     start_time: start,
     end_time: start,
@@ -45,8 +48,9 @@ function live(
 function afterTheFact(
   local: string,
   timezone: SelectedTimezone = PRAGUE,
+  offset = PRAGUE_SUMMER,
 ): NameableSession {
-  const stamp = at(local, timezone);
+  const stamp = at(local, offset);
   return {
     start_time: stamp,
     end_time: stamp,
@@ -61,66 +65,6 @@ function names(session: NameableSession): [string, string] {
     getDefaultSessionName(session, 'cs_cz'),
   ];
 }
-
-describe('getPartOfDay', () => {
-  it('splits the day at the configured hours', () => {
-    const start = CONST.SESSION.PART_OF_DAY_START;
-    expect(getPartOfDay(start.MORNING)).toBe('morning');
-    expect(getPartOfDay(start.LUNCHTIME - 1)).toBe('morning');
-    expect(getPartOfDay(start.LUNCHTIME)).toBe('lunchtime');
-    expect(getPartOfDay(start.AFTERNOON - 1)).toBe('lunchtime');
-    expect(getPartOfDay(start.AFTERNOON)).toBe('afternoon');
-    expect(getPartOfDay(start.EVENING - 1)).toBe('afternoon');
-    expect(getPartOfDay(start.EVENING)).toBe('evening');
-    expect(getPartOfDay(start.NIGHT - 1)).toBe('evening');
-    expect(getPartOfDay(start.NIGHT)).toBe('night');
-    expect(getPartOfDay(23)).toBe('night');
-    expect(getPartOfDay(0)).toBe('night');
-    expect(getPartOfDay(start.MORNING - 1)).toBe('night');
-  });
-});
-
-describe('hasTimeOfDay', () => {
-  const start = at('2026-09-18 20:00');
-
-  it('is true for a running session, whose end still equals its start', () => {
-    expect(
-      hasTimeOfDay({start_time: start, end_time: start, ongoing: true}),
-    ).toBe(true);
-  });
-
-  it('is true for a finished live session, however short', () => {
-    expect(
-      hasTimeOfDay({
-        start_time: start,
-        end_time: start,
-        type: CONST.SESSION.TYPES.LIVE,
-      }),
-    ).toBe(true);
-  });
-
-  it('is false for a session entered after the fact, with one stamp', () => {
-    expect(hasTimeOfDay(afterTheFact('2026-09-19 01:00'))).toBe(false);
-  });
-
-  it('is true for an after-the-fact session once its start and end differ', () => {
-    expect(
-      hasTimeOfDay({
-        start_time: start,
-        end_time: start + 3 * HOUR_MS,
-        type: CONST.SESSION.TYPES.EDIT,
-      }),
-    ).toBe(true);
-  });
-
-  it('is false when nothing says the start is a real time', () => {
-    // No type and no end, or an end before the start.
-    expect(hasTimeOfDay({start_time: start})).toBe(false);
-    expect(hasTimeOfDay({start_time: start, end_time: start - HOUR_MS})).toBe(
-      false,
-    );
-  });
-});
 
 describe('getDefaultSessionName', () => {
   // 2026-09-18 is a Friday.
@@ -181,6 +125,18 @@ describe('getDefaultSessionName', () => {
       expect(names(ended)).toEqual(['Friday night', 'Páteční noc']);
     });
 
+    it('is the same for a live session that ended right away', () => {
+      const start = at('2026-09-18 20:00');
+      expect(
+        names({
+          start_time: start,
+          end_time: start,
+          timezone: PRAGUE,
+          type: CONST.SESSION.TYPES.LIVE,
+        }),
+      ).toEqual(['Friday evening', 'Páteční večer']);
+    });
+
     it('goes by the start alone, wherever the session ends', () => {
       const start = at('2026-09-18 16:30');
       const longAfternoon: NameableSession = {
@@ -238,6 +194,22 @@ describe('getDefaultSessionName', () => {
         names({start_time: at('2026-09-19 01:00'), timezone: PRAGUE}),
       ).toEqual(['Saturday', 'Sobota']);
     });
+
+    it('covers a session that ends before it starts', () => {
+      const start = at('2026-09-19 20:00');
+      expect(
+        names({
+          start_time: start,
+          end_time: start - HOUR_MS,
+          timezone: PRAGUE,
+        }),
+      ).toEqual(['Saturday', 'Sobota']);
+    });
+  });
+
+  it('is empty for half a session, with no start yet', () => {
+    const half = {timezone: PRAGUE} as NameableSession;
+    expect(names(half)).toEqual(['', '']);
   });
 
   describe('timezones', () => {
@@ -264,7 +236,7 @@ describe('getDefaultSessionName', () => {
 
     it('steps back to the night before in the session timezone', () => {
       // Saturday 01:00 in Tokyo is still Friday afternoon in UTC.
-      expect(names(live('2026-09-19 01:00', TOKYO))).toEqual([
+      expect(names(live('2026-09-19 01:00', TOKYO, TOKYO_OFFSET))).toEqual([
         'Friday night',
         'Páteční noc',
       ]);
@@ -272,10 +244,9 @@ describe('getDefaultSessionName', () => {
 
     it('keeps the picked day of a day-only session in its timezone', () => {
       // Saturday 00:30 in Tokyo is Friday in UTC and in Prague.
-      expect(names(afterTheFact('2026-09-19 00:30', TOKYO))).toEqual([
-        'Saturday',
-        'Sobota',
-      ]);
+      expect(
+        names(afterTheFact('2026-09-19 00:30', TOKYO, TOKYO_OFFSET)),
+      ).toEqual(['Saturday', 'Sobota']);
     });
 
     it('names the right night across a daylight saving change', () => {
@@ -289,26 +260,21 @@ describe('getDefaultSessionName', () => {
         'Sunday night',
         'Nedělní noc',
       ]);
-      expect(names(live('2026-10-25 05:30'))).toEqual([
+      expect(names(live('2026-10-25 05:30', PRAGUE, PRAGUE_WINTER))).toEqual([
         'Saturday night',
         'Sobotní noc',
       ]);
-      expect(names(live('2026-10-26 00:30'))).toEqual([
+      expect(names(live('2026-10-26 00:30', PRAGUE, PRAGUE_WINTER))).toEqual([
         'Sunday night',
         'Nedělní noc',
       ]);
     });
 
-    it('falls back to the default timezone without one', () => {
-      const start = Date.UTC(2026, 8, 18, 12, 0);
-      const name = getDefaultSessionName(
-        {start_time: start, end_time: start, ongoing: true},
-        'en',
-      );
-      // Noon UTC on a Friday is Friday everywhere but the far Pacific, where
-      // it is already Saturday.
-      expect(name).toMatch(
-        /^(Thursday|Friday|Saturday) (morning|lunchtime|afternoon|evening|night)$/,
+    it('reads a session without one like the rest of the app does', () => {
+      // Nobody is signed in here, so that's the device's.
+      const session = live('2026-09-18 20:00');
+      expect(names({...session, timezone: undefined})).toEqual(
+        names({...session, timezone: getDeviceTimezone()}),
       );
     });
   });

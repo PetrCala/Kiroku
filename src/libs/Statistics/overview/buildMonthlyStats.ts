@@ -1,5 +1,8 @@
+import {format, isSameMonth} from 'date-fns';
 import type {Range} from '@components/StatsContextProvider/types';
 import type {DrinkEvent} from '@libs/Statistics';
+import CONST from '@src/CONST';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
 import buildPeriodSummary from './periodSummary';
 import type {PeriodSummary, Thresholds} from './periodSummary';
 import buildSubPeriodSeries from './subPeriod';
@@ -14,9 +17,10 @@ type MonthlyStatsCore = {
   previous: PeriodSummary;
   subPeriods: SubPeriodPoint[];
   /**
-   * True when the viewed month is the in-progress current calendar month, so
-   * the previous window is clamped to the same chunk and the comparison is
-   * captioned "month to date" (vs the full-month "vs last month").
+   * True when the viewed month is in progress: today is in it, or the calendar's
+   * last day is already. Then the previous window is clamped to the same chunk
+   * and the comparison is captioned "month to date" (vs the full-month "vs last
+   * month").
    */
   isCurrentMonth: boolean;
   /**
@@ -49,14 +53,16 @@ function buildMonthlyStats(
   events: readonly DrinkEvent[],
   year: number,
   month: number,
-  now: Date,
+  today: Date,
+  /** Where the calendar ends, which can be tomorrow (`getLastCalendarDay`). */
+  lastDay: Date,
   thresholds: Thresholds,
   /**
-   * The viewed user's first-activity floor in ms (`UserData.earliest_session_at`).
-   * Used to decide whether a prior-month baseline exists. Falls back to the
-   * earliest event when undefined (legacy accounts before the backfill).
+   * The first day the viewed user tracked (`getTrackingStartDay`). Used to decide
+   * whether a prior-month baseline exists. Falls back to the earliest event when
+   * undefined.
    */
-  earliestSessionAt?: number,
+  trackingStartDay?: DateString,
 ): MonthlyStatsCore {
   // `month` is 1-based; `new Date(year, monthIndex, 0)` resolves to the last
   // day of the prior month, and JS normalises negative month indices (so
@@ -69,7 +75,7 @@ function buildMonthlyStats(
     events,
     monthStart,
     monthEnd,
-    now,
+    lastDay,
     thresholds,
   );
 
@@ -80,7 +86,7 @@ function buildMonthlyStats(
   // stops a long month after a short one (Mar 30 vs Feb) overflowing into the
   // wrong month, falling back to the whole short month.
   const isCurrentMonth =
-    year === now.getFullYear() && month === now.getMonth() + 1;
+    isSameMonth(monthStart, today) || isSameMonth(monthStart, lastDay);
   const daysInPrevMonth = new Date(year, month - 1, 0).getDate();
   const prevEnd = isCurrentMonth
     ? new Date(
@@ -98,7 +104,7 @@ function buildMonthlyStats(
     events,
     prevStart,
     prevEnd,
-    now,
+    lastDay,
     thresholds,
   );
 
@@ -106,13 +112,11 @@ function buildMonthlyStats(
   // (not a future month) AND the previous window overlaps the user's tracking
   // history (a real baseline). A genuinely alcohol-free *tracked* month still
   // has a baseline, so its comparison is kept.
-  const earliestMs =
-    earliestSessionAt ??
-    (events.length > 0
-      ? events.reduce((min, e) => Math.min(min, e.anchorTs), Infinity)
-      : Number.NEGATIVE_INFINITY);
-  const comparisonAvailable =
-    current.elapsedDays > 0 && prevEnd.getTime() >= earliestMs;
+  const prevEndDay = format(prevEnd, CONST.DATE.FNS_FORMAT_STRING);
+  const hasBaseline = trackingStartDay
+    ? trackingStartDay <= prevEndDay
+    : events.length === 0 || events.some(e => e.localDay <= prevEndDay);
+  const comparisonAvailable = current.elapsedDays > 0 && hasBaseline;
 
   // A month preset buckets the series by ISO week — one bar per week.
   const monthRange: Range = {
@@ -125,7 +129,7 @@ function buildMonthlyStats(
     canGoNext: false,
     isLatest: false,
   };
-  const subPeriods = buildSubPeriodSeries(events, monthRange, now);
+  const subPeriods = buildSubPeriodSeries(events, monthRange, lastDay);
 
   return {current, previous, subPeriods, isCurrentMonth, comparisonAvailable};
 }

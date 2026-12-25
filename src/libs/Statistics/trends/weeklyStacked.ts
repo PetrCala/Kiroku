@@ -7,9 +7,9 @@ import {
 } from '@libs/Statistics/bucketers';
 import {sumUnits} from '@libs/Statistics/reducers';
 import {dateRange, drinkTypeSubset} from '@libs/Statistics/filters';
+import {weekKeysInRange} from '@libs/Statistics/overview/keys';
 import type {DrinkEvent} from '@libs/Statistics/types';
 import type {DrinkKey} from '@src/types/onyx/Drinks';
-import {weekKeysInRange} from './weeks';
 
 type StackedWeek = {
   isoWeek: string;

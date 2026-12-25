@@ -1,9 +1,8 @@
-import {differenceInCalendarDays, format} from 'date-fns';
-import {toZonedTime} from 'date-fns-tz';
 import type {LocaleContextProps} from '@components/LocaleContextProvider';
 import DateUtils from '@libs/DateUtils';
 import Str from '@libs/common/str';
-import {getDeviceTimezone, sanitizeTimezone} from '@libs/TimezoneUtils';
+import {getDeviceTimezone} from '@libs/TimezoneUtils';
+import {formatDay, getDay} from '@libs/ZonedTime';
 import CONST from '@src/CONST';
 import type Locale from '@src/types/onyx/Locale';
 import type {Timestamp} from '@src/types/onyx/OnyxCommon';
@@ -12,6 +11,7 @@ import type {SelectedTimezone} from '@src/types/onyx/UserData';
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const HOURS_IN_DAY = 24;
+const DAY = HOURS_IN_DAY * HOUR;
 const DAYS_IN_WEEK = 7;
 
 /** `date-fns` patterns for the forms that carry a name or an order of parts. */
@@ -60,10 +60,10 @@ function formatShortTime(
   if (elapsed < HOUR) {
     return `${Math.floor(elapsed / MINUTE)} min`;
   }
-  const zone = timezone ? sanitizeTimezone(timezone) : getDeviceTimezone();
-  const then = toZonedTime(timestamp, zone);
-  const today = toZonedTime(now, zone);
-  const days = differenceInCalendarDays(today, then);
+  const zone = timezone ?? getDeviceTimezone();
+  const then = getDay(timestamp, zone);
+  const today = getDay(now, zone);
+  const days = (Date.parse(today) - Date.parse(then)) / DAY;
   const hours = Math.floor(elapsed / HOUR);
   // The second half is for the day of 25 hours, when clocks go back.
   if (hours < HOURS_IN_DAY || days === 0) {
@@ -75,14 +75,13 @@ function formatShortTime(
   const formats = FORMATS[preferredLocale];
   const locale = DateUtils.getDateFnsLocale(preferredLocale);
   if (days < DAYS_IN_WEEK) {
-    return Str.UCFirst(format(then, formats.weekday, {locale}));
+    return Str.UCFirst(formatDay(then, formats.weekday, locale));
   }
-  return format(
+  const isThisYear = then.slice(0, 4) === today.slice(0, 4);
+  return formatDay(
     then,
-    then.getFullYear() === today.getFullYear()
-      ? formats.date
-      : formats.dateWithYear,
-    {locale},
+    isThisYear ? formats.date : formats.dateWithYear,
+    locale,
   );
 }
 

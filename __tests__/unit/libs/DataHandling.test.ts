@@ -4,6 +4,8 @@
 
 import type {DateData} from 'react-native-calendars';
 import {
+  calculateThisMonthUnits,
+  dateStringToDate,
   dateToDateData,
   formatDate,
   getLastDrinkAddedTime,
@@ -14,7 +16,6 @@ import {
   sumAllDrinks,
   sumDrinkTypes,
   sumDrinksOfSingleType,
-  timestampToDate,
   convertUnitsToColors,
   getUnitsScaleStep,
   UNITS_SCALE_COLORS,
@@ -23,8 +24,10 @@ import type {
   DrinkingSession,
   DrinksList,
   Drinks,
+  DrinksToUnits,
   UnitsToColors,
 } from '@src/types/onyx';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
 import CONST from '@src/CONST';
 import {getDrinkCount} from '@libs/DrinkEntryUtils';
 import {PALETTES} from '@libs/SessionColorPalettes';
@@ -49,16 +52,18 @@ describe('formatDate function', () => {
     checkFormattedDate(new Date(2024, 11, 31), '2024-12-31');
   });
 });
-describe('timestampToDate function', () => {
-  function checkTimestampToDateConversion(timestamp: number) {
-    const convertedDate = timestampToDate(timestamp);
-    expect(convertedDate.getTime()).toEqual(timestamp);
-    expect(convertedDate).toBeInstanceOf(Date);
-  }
-
-  it('converts a timestamp to a Date object', () => {
-    const currentTimestamp = new Date().getTime();
-    checkTimestampToDateConversion(currentTimestamp);
+describe('dateStringToDate', () => {
+  it.each([
+    '2026-01-01',
+    '2024-02-29',
+    '2026-12-31',
+    // No midnight on these: Cairo, Santiago.
+    '2026-04-24',
+    '2026-09-06',
+  ])('is noon of that day on this device: %s', day => {
+    const date = dateStringToDate(day as DateString);
+    expect(formatDate(date)).toBe(day);
+    expect(date.getHours()).toBe(12);
   });
 });
 
@@ -343,94 +348,47 @@ describe('getLastDrinkAddedTime', () => {
   });
 });
 
+describe('calculateThisMonthUnits', () => {
+  // On this device the month changes at one instant, and the sessions are from
+  // places where it had already changed or hadn't yet.
+  const DECEMBER = dateToDateData(new Date(2026, 11, 1));
+  const DRANK_AT = 1;
+  const units = (session: Partial<DrinkingSession>, month = DECEMBER) =>
+    calculateThisMonthUnits(
+      month,
+      [{drinks: {[DRANK_AT]: {beer: 2}}, ...session} as DrinkingSession],
+      {beer: 1} as DrinksToUnits,
+    );
+
+  it("counts a session by its own day, not by the device's", () => {
+    const atEdge = Date.parse('2026-12-01T10:30:00Z');
+    expect(units({start_time: atEdge, timezone: 'Pacific/Auckland'})).toBe(2);
+    expect(units({start_time: atEdge, timezone: 'Pacific/Pago_Pago'})).toBe(0);
+    const before = Date.parse('2026-11-30T11:30:00Z');
+    expect(units({start_time: before, timezone: 'Pacific/Auckland'})).toBe(2);
+    expect(units({start_time: before, timezone: 'Europe/Prague'})).toBe(0);
+  });
+
+  // The calendar's own dates have UTC's midnight there, which is the day before
+  // in America.
+  it("goes by the month's date and not by its timestamp", () => {
+    const month = {
+      ...DECEMBER,
+      timestamp: new Date(2026, 10, 30, 19).getTime(),
+    };
+    const timezone = 'Europe/Prague';
+    const inDecember = Date.parse('2026-12-10T19:00:00Z');
+    const inNovember = Date.parse('2026-11-10T19:00:00Z');
+    expect(units({start_time: inDecember, timezone}, month)).toBe(2);
+    expect(units({start_time: inNovember, timezone}, month)).toBe(0);
+  });
+
+  it('leaves out a session without a start', () => {
+    expect(units({timezone: 'Europe/Prague'})).toBe(0);
+  });
+});
+
 // TODO enable this
-// describe('calculateThisMonthDrinks', () => {
-//   const currentDate = new Date();
-//   const mockDateData: DateData = dateToDateData(currentDate);
-//   const twoBeers: Drinks = createMockDrinksList({beer: 2});
-//   const threeWines: Drinks = createMockDrinksList({wine: 3});
-//   const fourOther: Drinks = createMockDrinksList({other: 4});
-
-//   it('should return 0 when there are no drinking sessions this month', () => {
-//     const result = calculateThisMonthDrinks(mockDateData, []);
-//     expect(result).toBe(0);
-//   });
-
-//   it('should sum drinks for sessions that only fall within the current month', () => {
-//     const testSessions: DrinkingSessionArray = [
-//       createMockSession(new Date(), -31, twoBeers),
-//       createMockSession(new Date(), 31, twoBeers),
-//       createMockSession(new Date(), 0, threeWines),
-//       createMockSession(new Date(), 0, twoBeers),
-//     ];
-
-//     const result = calculateThisMonthDrinks(mockDateData, testSessions);
-//     expect(result).toBe(5); // 3 + 2
-//   });
-
-//   it('should sum drinks for all sessions if all fall within the current month', () => {
-//     // Mock sumAllDrinks function and getSingleMonthDrinkingSessions to return an array of sessions
-//     const testSessions: DrinkingSessionArray = [
-//       createMockSession(new Date(), 0, threeWines),
-//       createMockSession(new Date(), 0, twoBeers),
-//       createMockSession(new Date(), 0, fourOther),
-//     ];
-
-//     const result = calculateThisMonthDrinks(mockDateData, testSessions);
-//     expect(result).toBe(9); // 4 + 3 + 2
-//   });
-// });
-
-// describe('calculateThisMonthUnits', () => {
-//   const mockPreferences: Preferences = createMockPreferences();
-//   const mockDrinksToUnits = mockPreferences.drinks_to_units;
-//   mockDrinksToUnits.beer = 1;
-//   mockDrinksToUnits.weak_shot = 0.5;
-//   mockDrinksToUnits.other = 1;
-//   const currentDate = new Date();
-//   const mockDateData: DateData = dateToDateData(currentDate);
-//   const twoBeers: DrinksList = createMockDrinksList({beer: 2});
-//   const threeWeakShots: DrinksList = createMockDrinksList({weak_shot: 3});
-//   const fourOther: DrinksList = createMockDrinksList({other: 4});
-
-//   it('should return 0 when there are no drinking sessions this month', () => {
-//     const result = calculateThisMonthUnits(mockDateData, [], mockDrinksToUnits);
-//     expect(result).toBe(0);
-//   });
-
-//   it('should sum drinks for sessions that only fall within the current month', () => {
-//     const testSessions: DrinkingSessionArray = [
-//       createMockSession(new Date(), -31, twoBeers),
-//       createMockSession(new Date(), 31, twoBeers),
-//       createMockSession(new Date(), 0, threeWeakShots),
-//       createMockSession(new Date(), 0, twoBeers),
-//     ];
-
-//     const result = calculateThisMonthUnits(
-//       mockDateData,
-//       testSessions,
-//       mockDrinksToUnits,
-//     );
-//     expect(result).toBe(3.5); // 3 * 0.5 + 2 * 1
-//   });
-
-//   it('should sum drinks for all sessions if all fall within the current month', () => {
-//     // Mock sumAllDrinks function and getSingleMonthDrinkingSessions to return an array of sessions
-//     const testSessions: DrinkingSessionArray = [
-//       createMockSession(new Date(), 0, threeWeakShots),
-//       createMockSession(new Date(), 0, twoBeers),
-//       createMockSession(new Date(), 0, fourOther),
-//     ];
-
-//     const result = calculateThisMonthUnits(
-//       mockDateData,
-//       testSessions,
-//       mockDrinksToUnits,
-//     );
-//     expect(result).toBe(7.5); // 3 * 0.5 + 2 * 1 + 4 * 1
-//   });
-// });
-
 // describe('addDrinks function', () => {
 //   let existingDrinks: DrinksList;
 

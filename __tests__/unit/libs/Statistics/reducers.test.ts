@@ -1,5 +1,4 @@
 import {
-  countDays,
   countEvents,
   countSessions,
   firstEvent,
@@ -22,7 +21,6 @@ function event(overrides: Partial<DrinkEvent>): DrinkEvent {
     userId: 'u1',
     sessionId: 's1',
     ts,
-    anchorTs: ts,
     localDay: '2024-01-15',
     localIsoWeek: '2024-W03',
     localMonth: '2024-01',
@@ -62,23 +60,13 @@ describe('sumUnits / sumSdu / countEvents', () => {
   });
 });
 
-describe('countSessions / countDays', () => {
+describe('countSessions', () => {
   it('countSessions counts unique session ids', () => {
     expect(
       countSessions([
         event({sessionId: 'a'}),
         event({sessionId: 'a'}),
         event({sessionId: 'b'}),
-      ]),
-    ).toBe(2);
-  });
-
-  it('countDays counts unique localDay values', () => {
-    expect(
-      countDays([
-        event({localDay: '2024-01-15'}),
-        event({localDay: '2024-01-15'}),
-        event({localDay: '2024-01-16'}),
       ]),
     ).toBe(2);
   });

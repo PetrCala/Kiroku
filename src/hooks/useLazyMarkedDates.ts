@@ -1,5 +1,4 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {toZonedTime} from 'date-fns-tz';
 import type {
   DrinkingSession,
   DrinkingSessionList,
@@ -7,7 +6,14 @@ import type {
 } from '@src/types/onyx';
 import CONST from '@src/CONST';
 import {differenceInCalendarMonths, startOfMonth, subMonths} from 'date-fns';
-import {sessionsToDayMarking} from '@libs/DataHandling';
+import {getTrackingStartDay} from '@libs/CalendarBounds';
+import {
+  dateStringToDate,
+  formatDate,
+  sessionsToDayMarking,
+} from '@libs/DataHandling';
+import useAccountTimezone from '@hooks/useAccountTimezone';
+import useLastCalendarDay from '@hooks/useLastCalendarDay';
 import useResolvedPalette from '@hooks/useResolvedPalette';
 import useToday from '@hooks/useToday';
 import lodashDebounce from 'lodash/debounce';
@@ -19,7 +25,6 @@ import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {
   getDerivedCalendarMonth,
   groupSessionsByMonth,
-  toDateKey,
   toMonthKey,
 } from '@components/SessionsCalendar/deriveCalendarMonth';
 import type {
@@ -49,12 +54,9 @@ type UseLazyMarkedDatesOptions = {
  * loaded window only derives the newly exposed months, and previously derived
  * months keep referential identity — the fullscreen week-list's row memoization
  * depends on this. The merged outputs (`markedDates`, `unitsMap`,
- * `monthlyTotalsMap`, `sessionEntriesByDay`) are reassembled from the cached
- * months via cheap reference copies, preserving the original contracts for the
- * compact calendar (react-native-calendars) and the day-overview list.
- *
- * `loadMoreMonths(N)` extends the visible range by N months by bumping
- * `loadedMonths` state, which triggers the assembly memo to recompute.
+ * `sessionEntriesByDay`) are reassembled from the cached months via cheap
+ * reference copies, for the compact calendar (react-native-calendars) and the
+ * day-overview list.
  *
  * @param userID  ID of the user whose sessions/preferences these are
  * @param sessions Session list to render
@@ -77,10 +79,12 @@ function useLazyMarkedDates(
   const [monthsLoaded, monthsLoadedMeta] = useOnyx(
     `${ONYXKEYS.COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID}${userID}`,
   );
-  const defaultTimezone = CONST.DEFAULT_TIME_ZONE.selected;
+  const accountTimezone = useAccountTimezone();
   const deriveFullRangeToFloor = options?.deriveFullRangeToFloor === true;
-  // The last day that's built. A calendar stays mounted for days.
+  // A calendar stays mounted for days.
   const today = useToday();
+  // The last day that's built.
+  const lastDay = useLastCalendarDay(sessions, ongoingOverlay);
 
   // Resume the user's saved scroll depth (or 0 if this is the first visit).
   // Same logic for auth user and friends — state is per-UID now.
@@ -123,21 +127,17 @@ function useLazyMarkedDates(
   // far as the user actually scrolls, and the fetch hook stops returning earlier
   // sessions once the friend's history is exhausted, so the build can't run away
   // into empty pre-tracking months.
-  const earliestTracked = useMemo<Date | null>(() => {
-    if (hasPersistedFloor) {
-      return new Date(persistedEarliest);
-    }
-    return null;
-  }, [hasPersistedFloor, persistedEarliest]);
-
-  // Months between today and the canonical floor — null when there is no
-  // canonical floor (friends).
-  const monthsToEarliest = useMemo<number | null>(() => {
-    if (!earliestTracked) {
-      return null;
-    }
-    return Math.max(0, differenceInCalendarMonths(today, earliestTracked));
-  }, [earliestTracked, today]);
+  const trackingStartDay = useMemo(
+    () => getTrackingStartDay(persistedEarliest, sessions),
+    [persistedEarliest, sessions],
+  );
+  const monthsToEarliest =
+    hasPersistedFloor && trackingStartDay
+      ? Math.max(
+          0,
+          differenceInCalendarMonths(today, dateStringToDate(trackingStartDay)),
+        )
+      : null;
 
   const cappedMonths =
     monthsToEarliest === null
@@ -152,11 +152,11 @@ function useLazyMarkedDates(
       ? monthsToEarliest
       : cappedMonths;
 
-  // First pass — regroup the sessions by zoned month/day only when the source
+  // First pass: regroup the sessions by month and day only when the source
   // list changes. Widening the loaded window doesn't touch this O(N) pass.
   const sessionsByMonth = useMemo(
-    () => groupSessionsByMonth(sessions, defaultTimezone),
-    [sessions, defaultTimezone],
+    () => groupSessionsByMonth(sessions, accountTimezone),
+    [sessions, accountTimezone],
   );
 
   // Whether scrolling back can still reveal older data. Only meaningful when the
@@ -175,9 +175,9 @@ function useLazyMarkedDates(
   //    clipping older sessions at the edge, so keep widening (not exhausted).
   //
   // The comparison is against the FETCH floor (`useDrinkingSessionsFetch` reads
-  // `start_time >= startOfMonth(subMonths(now, max(SESSIONS_INITIAL_FETCH_MONTHS,
-  // monthsLoaded)))`), NOT the render floor — the fetch window is what bounds
-  // what the server could have returned.
+  // the month `max(SESSIONS_INITIAL_FETCH_MONTHS, monthsLoaded)` months ago in
+  // full), NOT the render floor: the fetch window is what bounds what the server
+  // could have returned.
   // For self this is unused — the persisted floor drives the guards directly.
   // Plain derivation: React Compiler memoizes it from the captured reads
   // (`hasPersistedFloor`, `sessions`, `loadedMonths`), so no manual `useMemo`.
@@ -185,20 +185,15 @@ function useLazyMarkedDates(
   if (!hasPersistedFloor) {
     // Self: the canonical floor governs; this signal isn't consulted, so it
     // stays false above.
-    const earliestLoaded = DSUtils.getUserTrackingStartDate(sessions);
-    if (!earliestLoaded) {
-      isWindowExhausted = true;
-    } else {
-      const fetchFloorMonths = Math.max(
-        CONST.SESSIONS_INITIAL_FETCH_MONTHS,
-        loadedMonths,
-      );
-      const fetchFloorMonth = startOfMonth(
-        subMonths(new Date(), fetchFloorMonths),
-      );
-      isWindowExhausted =
-        startOfMonth(earliestLoaded).getTime() > fetchFloorMonth.getTime();
-    }
+    const fetchFloorMonths = Math.max(
+      CONST.SESSIONS_INITIAL_FETCH_MONTHS,
+      loadedMonths,
+    );
+    const fetchFloorMonth = formatDate(
+      subMonths(today, fetchFloorMonths),
+    ).slice(0, 7);
+    isWindowExhausted =
+      !trackingStartDay || trackingStartDay.slice(0, 7) > fetchFloorMonth;
   }
 
   // Resolve which palette to render with. When the viewer has enabled
@@ -225,7 +220,6 @@ function useLazyMarkedDates(
     calendarMonths,
     markedDates,
     unitsMap,
-    monthlyTotalsMap,
     sessionEntriesByDay,
     loadedFromDate,
   } = useMemo(() => {
@@ -236,13 +230,18 @@ function useLazyMarkedDates(
     const months: CalendarMonthData[] = [];
     const newMarkedDates: MarkedDates = {};
     const newUnitsMap = new Map<DateString, number>();
-    const newMonthlyTotalsMap = new Map<string, number>();
     const newSessionEntriesByDay = new Map<
       DateString,
       DrinkingSessionKeyValue[]
     >();
 
-    for (let monthsBack = effectiveMonths; monthsBack >= 0; monthsBack--) {
+    const lastDate = dateStringToDate(lastDay);
+    const lastMonthsBack = differenceInCalendarMonths(today, lastDate);
+    for (
+      let monthsBack = effectiveMonths;
+      monthsBack >= lastMonthsBack;
+      monthsBack--
+    ) {
       const monthStart = startOfMonth(subMonths(today, monthsBack));
       const monthData = getDerivedCalendarMonth({
         year: monthStart.getFullYear(),
@@ -251,7 +250,7 @@ function useLazyMarkedDates(
           toMonthKey(monthStart.getFullYear(), monthStart.getMonth()),
         ),
         effectivePreferences,
-        endClamp: monthsBack === 0 ? new Date(today) : null,
+        endClamp: monthsBack === lastMonthsBack ? lastDate : null,
       });
       months.push(monthData);
       monthData.dayData.forEach((cell, dayKey) => {
@@ -263,20 +262,16 @@ function useLazyMarkedDates(
       monthData.entriesByDay.forEach((entries, dayKey) => {
         newSessionEntriesByDay.set(dayKey, entries);
       });
-      if (monthData.entriesByDay.size > 0) {
-        newMonthlyTotalsMap.set(monthData.monthKey, monthData.totalUnits);
-      }
     }
 
     return {
       calendarMonths: months,
       markedDates: newMarkedDates,
       unitsMap: newUnitsMap,
-      monthlyTotalsMap: newMonthlyTotalsMap,
       sessionEntriesByDay: newSessionEntriesByDay,
       loadedFromDate: rangeStart,
     };
-  }, [sessionsByMonth, effectiveMonths, effectivePreferences, today]);
+  }, [sessionsByMonth, effectiveMonths, effectivePreferences, today, lastDay]);
 
   // Overlay the live (in-progress) session on top of the base outputs. The live
   // buffer's drinks are deliberately kept out of `cachedDrinkingSessions` (the
@@ -292,25 +287,20 @@ function useLazyMarkedDates(
     calendarMonths: overlaidCalendarMonths,
     markedDates: overlaidMarkedDates,
     unitsMap: overlaidUnitsMap,
-    monthlyTotalsMap: overlaidMonthlyTotalsMap,
     sessionEntriesByDay: overlaidSessionEntriesByDay,
   } = useMemo(() => {
-    if (!ongoingOverlay?.ongoing || !ongoingOverlay.id) {
+    // Without a start it has no day to go on.
+    const dayKey = ongoingOverlay && DSUtils.getSessionDay(ongoingOverlay);
+    if (!ongoingOverlay?.ongoing || !ongoingOverlay.id || !dayKey) {
       return {
         calendarMonths,
         markedDates,
         unitsMap,
-        monthlyTotalsMap,
         sessionEntriesByDay,
       };
     }
 
     const overlayId = ongoingOverlay.id;
-    const overlayDate = toZonedTime(
-      ongoingOverlay.start_time,
-      ongoingOverlay.timezone ?? defaultTimezone,
-    );
-    const dayKey = toDateKey(overlayDate);
     const monthKey = dayKey.slice(0, 7);
 
     // Replace the stale cached entry for this session (same id) with the live
@@ -339,12 +329,6 @@ function useLazyMarkedDates(
     const nextUnitsMap = new Map(unitsMap);
     nextUnitsMap.set(dayKey, newUnits);
 
-    const nextMonthlyTotalsMap = new Map(monthlyTotalsMap);
-    nextMonthlyTotalsMap.set(
-      monthKey,
-      (monthlyTotalsMap.get(monthKey) ?? 0) - oldUnits + newUnits,
-    );
-
     const nextSessionEntriesByDay = new Map(sessionEntriesByDay);
     nextSessionEntriesByDay.set(dayKey, patchedEntries);
 
@@ -371,7 +355,6 @@ function useLazyMarkedDates(
         [dayKey]: patchedCell.marking,
       },
       unitsMap: nextUnitsMap,
-      monthlyTotalsMap: nextMonthlyTotalsMap,
       sessionEntriesByDay: nextSessionEntriesByDay,
     };
   }, [
@@ -379,11 +362,9 @@ function useLazyMarkedDates(
     calendarMonths,
     markedDates,
     unitsMap,
-    monthlyTotalsMap,
     sessionEntriesByDay,
     effectivePreferences,
     paletteGreen,
-    defaultTimezone,
   ]);
 
   // Mirror `loadedFromDate` into a ref for the orchestrator's arrow handler,
@@ -410,24 +391,11 @@ function useLazyMarkedDates(
   // timer (or write a depth that belongs to a previously-viewed user).
   useEffect(() => () => persistMonthsLoaded.cancel(), [persistMonthsLoaded]);
 
-  const loadMoreMonths = (newMonthsToLoad = 1) => {
-    setLoadedMonths(prev => {
-      const next = prev + newMonthsToLoad;
-      persistMonthsLoaded(userID, next);
-      return next;
-    });
-  };
-
   // Widen the loaded window to (at least) include `target`. Used by the
   // scroll-driven fullscreen calendar where the user can flick across many
-  // months in one gesture — a single `loadUpTo(target)` is cheaper than
-  // calling `loadMoreMonths(1)` in a loop and keeps the Onyx-persist debounce
-  // working as intended.
+  // months in one gesture, so it takes a target rather than a step.
   const loadUpTo = (target: Date) => {
-    const monthsNeeded = Math.max(
-      0,
-      differenceInCalendarMonths(new Date(), target),
-    );
+    const monthsNeeded = Math.max(0, differenceInCalendarMonths(today, target));
     setLoadedMonths(prev => {
       if (monthsNeeded <= prev) {
         return prev;
@@ -440,7 +408,6 @@ function useLazyMarkedDates(
   return {
     markedDates: overlaidMarkedDates,
     unitsMap: overlaidUnitsMap,
-    monthlyTotalsMap: overlaidMonthlyTotalsMap,
     sessionEntriesByDay: overlaidSessionEntriesByDay,
     // Per-month render payloads for the fullscreen week-list, ascending. Month
     // objects keep referential identity across widens (and across live-drink
@@ -448,8 +415,11 @@ function useLazyMarkedDates(
     calendarMonths: overlaidCalendarMonths,
     loadedFrom,
     loadedFromDate,
-    loadMoreMonths,
     loadUpTo,
+    // The first day the viewed user tracked, as far as the device knows, and the
+    // last day that's built.
+    trackingStartDay,
+    lastDay,
     // `true` only for the viewed user with a canonical `earliest_session_at`
     // (self). The orchestrator uses this to pick which load-older guard applies:
     // a hard month floor for self, or the window-exhaustion signal for friends.
@@ -458,7 +428,6 @@ function useLazyMarkedDates(
     // nothing older — an empty/denied read, or the earliest loaded session
     // already sits above the loaded window edge. Always `false` for self.
     isWindowExhausted,
-    isLoading: false,
   };
 }
 

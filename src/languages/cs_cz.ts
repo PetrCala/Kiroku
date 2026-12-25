@@ -2315,10 +2315,11 @@ export default {
   },
   sessionTimesScreen: {
     title: 'Časy relace',
-    prompt:
-      'Nastavte, kdy tato relace začala a skončila. Datum zůstane stejné, to změníte na obrazovce s datem.',
+    prompt: 'Nastavte, kdy tato relace začala a skončila.',
+    promptOngoing: 'Nastavte, kdy tato relace začala.',
     start: 'Začátek',
     end: 'Konec',
+    dayFormat: 'EEEEEE d. MMMM',
     hours: 'Hodiny',
     minutes: 'Minuty',
     error: {

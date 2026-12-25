@@ -3,6 +3,7 @@ import {
   endOfMonth,
   endOfWeek,
   endOfYear,
+  format,
   startOfDay,
   startOfMonth,
   startOfWeek,
@@ -13,6 +14,7 @@ import {
   subYears,
 } from 'date-fns';
 import derivePresetRange from '@components/StatsContextProvider/derivePresetRange';
+import type {RangePreset} from '@src/types/onyx/StatisticsFilters';
 
 // Thursday, 28 May 2026, 14:00 local.
 const NOW = new Date(2026, 4, 28, 14, 0, 0);
@@ -146,5 +148,56 @@ describe('derivePresetRange', () => {
       expect(paged.start).toEqual(customStart);
       expect(paged.end).toEqual(customEnd);
     });
+  });
+
+  describe('on 31 December, with a session on 1 January already', () => {
+    // Thursday, in the week of 28 December to 3 January.
+    const today = new Date(2026, 11, 31);
+    const lastDay = new Date(2027, 0, 1, 12);
+    const EARLIEST = new Date(2024, 2, 1);
+    const derive = (
+      preset: RangePreset,
+      more?: Partial<Parameters<typeof derivePresetRange>[0]>,
+    ) => {
+      const {start, end} = derivePresetRange({
+        preset,
+        now: today,
+        lastDay,
+        earliestSessionAt: EARLIEST,
+        ...more,
+      });
+      expect(end).toEqual(endOfDay(end));
+      return [start, end].map(date => format(date, 'yyyy-MM-dd'));
+    };
+
+    it.each([
+      // The same week goes on.
+      {preset: 'W', days: ['2026-12-28', '2027-01-01']},
+      {preset: 'M', days: ['2026-12-01', '2026-12-31']},
+      {preset: '6M', days: ['2026-06-30', '2027-01-01']},
+      {preset: 'Y', days: ['2026-01-01', '2026-12-31']},
+      {preset: 'All', days: ['2024-03-01', '2027-01-01']},
+      {preset: 'Custom', days: ['2026-12-01', '2026-12-31']},
+    ] as const)('$preset is the one today is in', ({preset, days}) => {
+      expect(derive(preset)).toEqual(days);
+    });
+
+    it('a week ends with its own last day', () => {
+      expect(
+        derive('W', {
+          now: new Date(2027, 0, 3),
+          lastDay: new Date(2027, 0, 4, 12),
+        }),
+      ).toEqual(['2026-12-28', '2027-01-03']);
+    });
+
+    it.each(['W', 'M', '6M', 'Y'] as const)(
+      '%s pages back from today, whatever the last day is',
+      preset => {
+        expect(derive(preset, {offset: -1})).toEqual(
+          derive(preset, {offset: -1, lastDay: undefined}),
+        );
+      },
+    );
   });
 });

@@ -1,0 +1,31 @@
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow: shared/start.yaml
+- runFlow:
+    file: shared/open-tab.yaml
+    env:
+      TAB: 'Statistics'
+- extendedWaitUntil:
+    visible:
+      id: 'Statistics Screen'
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 01-overview
+- tapOn: 'Trends'
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 02-trends
+- tapOn: 'Patterns'
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 03-patterns
+- swipe:
+    direction: UP
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 04-patterns-scrolled
+- tapOn: 'Breakdown'
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 05-breakdown

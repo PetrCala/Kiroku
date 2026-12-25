@@ -54,11 +54,6 @@ function shouldUsePlural(input: number): boolean {
   return input !== 1;
 }
 
-/** If a string is equal to 00:00, return a dash. Otherwise return the string. */
-function nonMidnightString(string: string): string {
-  return string === '00:00' ? '-' : string;
-}
-
 /**
  * Copy a text to a clipboard
  *
@@ -87,10 +82,4 @@ function UCFirst(str: string) {
   return str.substr(0, 1).toUpperCase() + str.substr(1);
 }
 
-export {
-  UCFirst,
-  cleanStringForFirebaseKey,
-  copyToClipboard,
-  nonMidnightString,
-  shouldUsePlural,
-};
+export {UCFirst, cleanStringForFirebaseKey, copyToClipboard, shouldUsePlural};

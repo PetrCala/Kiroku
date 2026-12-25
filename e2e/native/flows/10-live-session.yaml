@@ -1,0 +1,147 @@
+appId: ${MAESTRO_APP_ID}
+---
+# The core of the app: a live session from the first drink to the summary, with every way to change
+# a drink, then an edit after the end, then its removal.
+- runFlow: shared/start.yaml
+- runFlow: shared/start-live-session.yaml
+- takeScreenshot: 01-empty-session
+
+- tapOn:
+    id: 'session-add-drink'
+- tapOn:
+    id: 'session-add-drink'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 02-two-drinks
+
+# Another size and strength, once with the steps and once typed.
+- runFlow:
+    when:
+      notVisible:
+        id: 'serving-size-value'
+    commands:
+      - tapOn:
+          id: 'serving-details-bar'
+- tapOn:
+    id: 'serving-size-more'
+- tapOn:
+    id: 'serving-strength-more'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 04-size-and-strength
+- tapOn:
+    id: 'serving-size-value'
+- extendedWaitUntil:
+    visible:
+      id: 'serving-pad'
+    timeout: 10000
+- tapOn:
+    id: 'serving-pad-key-4'
+- tapOn:
+    id: 'serving-pad-key-0'
+- tapOn:
+    id: 'serving-pad-key-0'
+- takeScreenshot: 05-typing-a-size
+- tapOn:
+    id: 'serving-pad-done'
+- tapOn:
+    id: 'session-add-drink'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 06-typed-size-added
+
+# Change a logged drink in its sheet, then remove one and take that back. The undo is there for a few
+# seconds only, so nothing waits in between.
+- tapOn:
+    id: 'timeline-entry-.*'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'drink-sheet'
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 07-drink-sheet
+- tapOn:
+    id: 'drink-sheet-count-2'
+- tapOn:
+    id: 'drink-sheet-done'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 08-drink-changed
+- tapOn:
+    id: 'timeline-entry-.*'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'drink-sheet'
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: 'drink-sheet-remove'
+    direction: DOWN
+    timeout: 15000
+# The offer to undo is up for five seconds, and a tap's usual wait for a still screen can use them up.
+- tapOn:
+    id: 'drink-sheet-remove'
+    waitToSettleTimeoutMs: 300
+- tapOn:
+    id: 'session-undo'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 09-removal-undone
+# The removed entry was the one with two drinks.
+- assertVisible: '.* x2.*'
+
+# A note, typed with the system keyboard.
+- tapOn:
+    id: 'session-tab-details'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 10-details
+- tapOn: 'Note'
+- extendedWaitUntil:
+    visible: 'Session note'
+    timeout: 10000
+- tapOn:
+    text: 'Note'
+    below: 'This note is private.*'
+- inputText: 'Emulator test note'
+- takeScreenshot: 11-note-with-keyboard
+- hideKeyboard
+- tapOn: 'Save'
+- extendedWaitUntil:
+    visible: 'Emulator test note'
+    timeout: 15000
+
+- runFlow: shared/end-session.yaml
+- takeScreenshot: 12-summary
+- assertVisible:
+    id: 'session-stat-units'
+
+# Edit it after the end.
+- tapOn:
+    id: 'summary-edit-session'
+- extendedWaitUntil:
+    visible:
+      id: 'Edit Session Screen'
+    timeout: 15000
+- tapOn:
+    id: 'session-add-drink'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 13-editing-a-saved-session
+- tapOn:
+    id: 'session-finish-button'
+- extendedWaitUntil:
+    visible:
+      id: 'Session Summary Screen'
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 14-summary-after-the-edit
+- runFlow: shared/delete-session.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen'
+    timeout: 20000

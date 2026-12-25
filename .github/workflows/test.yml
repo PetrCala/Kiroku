@@ -47,6 +47,38 @@ jobs:
         if: steps.changes.outputs.HAS_CODE_CHANGES != 'false'
         run: bun test --parallel --shard=${{ matrix.chunk }}/${{ strategy.job-total }}
 
+  # The same suite as if on machines in other parts of the world, side by side: each takes a minute.
+  # The list and the reasons for it are in scripts/testTimezones.sh.
+  timezones:
+    if: ${{ github.actor != 'KirokuAdmin' && github.actor != 'imgbot[bot]' || github.event_name == 'workflow_call' }}
+    runs-on: ubuntu-latest
+    env:
+      CI: true
+    strategy:
+      fail-fast: false
+      matrix:
+        timezone: [Europe/Prague, America/Santiago, Asia/Kathmandu, Pacific/Auckland]
+    name: test (${{ matrix.timezone }})
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 2
+
+      - name: Check for changes beyond docs
+        id: changes
+        run: echo "HAS_CODE_CHANGES=$(.github/scripts/hasCodeChanges.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Bun
+        if: steps.changes.outputs.HAS_CODE_CHANGES != 'false'
+        uses: ./.github/actions/composite/setupBun
+
+      - name: Unit tests
+        if: steps.changes.outputs.HAS_CODE_CHANGES != 'false'
+        env:
+          TZ: ${{ matrix.timezone }}
+        run: bun test --parallel
+
   # A required check on master from when the suite ran in three parts. GitHub counts a skipped job
   # as passed, so this only takes a runner to report that one of the two parts failed or was
   # cancelled (`always()`, so that it also reports in a run that was cancelled as a whole). Once the

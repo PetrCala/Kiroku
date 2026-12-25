@@ -2,13 +2,15 @@
  * @jest-environment node
  */
 
+import {endOfDay, format, parseISO, startOfDay} from 'date-fns';
 import shiftRange from '@libs/Statistics/trends/shiftRange';
 import type {Range} from '@components/StatsContextProvider/types';
 
+/** Whole days on this device's clock, as the pickers and presets give them. */
 function makeRange(start: string, end: string): Range {
   return {
-    start: new Date(start),
-    end: new Date(end),
+    start: startOfDay(parseISO(start)),
+    end: endOfDay(parseISO(end)),
     preset: 'Custom',
     offset: 0,
     isPageable: false,
@@ -18,6 +20,20 @@ function makeRange(start: string, end: string): Range {
   };
 }
 
+const shiftedDays = (
+  start: string,
+  end: string,
+  comparison: 'previous-period' | 'previous-year',
+) => {
+  const shifted = shiftRange(makeRange(start, end), comparison);
+  return (
+    shifted && [
+      format(shifted.start, 'yyyy-MM-dd'),
+      format(shifted.end, 'yyyy-MM-dd'),
+    ]
+  );
+};
+
 describe('shiftRange', () => {
   test('returns null for comparison=none', () => {
     expect(
@@ -25,39 +41,44 @@ describe('shiftRange', () => {
     ).toBeNull();
   });
 
-  test('previous-period returns same-length window placed before start', () => {
-    const range = makeRange(
-      '2026-04-01T00:00:00.000Z',
-      '2026-04-30T23:59:59.999Z',
-    );
+  test.each([
+    ['a month', '2026-04-01', '2026-04-30', '2026-03-02', '2026-03-31'],
+    ['one day', '2026-05-15', '2026-05-15', '2026-05-14', '2026-05-14'],
+    // The clocks change in between in New York (8 March), in Europe (29 March)
+    // and in Santiago (5 April), also at midnight.
+    ['a spring', '2026-03-20', '2026-04-20', '2026-02-16', '2026-03-19'],
+    ['a week after', '2026-03-30', '2026-04-05', '2026-03-23', '2026-03-29'],
+    // And in Santiago again (6 September), where that day starts at 01:00.
+    ['September', '2026-09-06', '2026-09-12', '2026-08-30', '2026-09-05'],
+    ['its days', '2026-09-07', '2026-09-07', '2026-09-06', '2026-09-06'],
+  ])(
+    'previous-period is as many whole days right before: %s',
+    (_name, start, end, previousStart, previousEnd) => {
+      expect(shiftedDays(start, end, 'previous-period')).toEqual([
+        previousStart,
+        previousEnd,
+      ]);
+    },
+  );
+
+  test('previous-period covers its days whole, up to the range', () => {
+    const range = makeRange('2026-04-01', '2026-04-30');
     const shifted = shiftRange(range, 'previous-period');
-    expect(shifted).not.toBeNull();
-    if (!shifted) {
-      return;
-    }
-    const length = range.end.getTime() - range.start.getTime();
-    expect(shifted.end.getTime()).toBe(range.start.getTime() - 1);
-    expect(shifted.start.getTime()).toBe(range.start.getTime() - length - 1);
+    expect(shifted?.end.getTime()).toBe(range.start.getTime() - 1);
+    expect(shifted?.start).toEqual(new Date(2026, 2, 2));
   });
 
   test('previous-year subtracts exactly one calendar year', () => {
-    const range = makeRange(
-      '2026-05-15T00:00:00.000Z',
-      '2026-06-15T00:00:00.000Z',
-    );
-    const shifted = shiftRange(range, 'previous-year');
-    expect(shifted?.start.toISOString()).toBe('2025-05-15T00:00:00.000Z');
-    expect(shifted?.end.toISOString()).toBe('2025-06-15T00:00:00.000Z');
+    expect(shiftedDays('2026-05-15', '2026-06-15', 'previous-year')).toEqual([
+      '2025-05-15',
+      '2025-06-15',
+    ]);
   });
 
   test('previous-year on Feb 29 rolls back to Feb 28', () => {
-    const range = makeRange(
-      '2024-02-29T00:00:00.000Z',
-      '2024-02-29T23:59:59.999Z',
-    );
-    const shifted = shiftRange(range, 'previous-year');
-    expect(shifted?.start.getUTCFullYear()).toBe(2023);
-    expect(shifted?.start.getUTCMonth()).toBe(1); // February
-    expect(shifted?.start.getUTCDate()).toBe(28);
+    expect(shiftedDays('2024-02-29', '2024-02-29', 'previous-year')).toEqual([
+      '2023-02-28',
+      '2023-02-28',
+    ]);
   });
 });

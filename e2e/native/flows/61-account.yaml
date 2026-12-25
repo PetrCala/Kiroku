@@ -1,0 +1,29 @@
+# private: the account page shows the email address, so no pictures and no video.
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow: shared/start.yaml
+- runFlow:
+    file: shared/open-tab.yaml
+    env:
+      TAB: 'Settings'
+- tapOn: 'Profile'
+- extendedWaitUntil:
+    visible:
+      id: 'Account Screen'
+    timeout: 15000
+- tapOn: 'Name.*'
+- waitForAnimationToEnd:
+    timeout: 5000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'Account Screen'
+    timeout: 15000
+- tapOn: 'Timezone.*'
+- waitForAnimationToEnd:
+    timeout: 5000
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'Account Screen'
+    timeout: 15000

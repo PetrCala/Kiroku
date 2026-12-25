@@ -1,0 +1,33 @@
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow: shared/start.yaml
+- runFlow: shared/open-sign-out-question.yaml
+- takeScreenshot: 01-question
+- tapOn:
+    text: 'Sign out'
+    below: '.*want to sign out.*|.*sent yet.*'
+- extendedWaitUntil:
+    visible:
+      id: 'Initial Screen'
+    timeout: 60000
+- takeScreenshot: 02-signed-out
+
+# The log-in form with the keyboard up. The fields stay empty, so nothing private is in the picture.
+- tapOn: 'Log in'
+- extendedWaitUntil:
+    visible:
+      id: 'Auth Screen'
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 03-log-in
+- tapOn: 'Email'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 04-email-with-keyboard
+# On a tablet held sideways the keyboard covers this field.
+- hideKeyboard
+- tapOn: 'Password'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 05-password-with-keyboard

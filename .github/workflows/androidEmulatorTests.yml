@@ -1,0 +1,168 @@
+name: Android emulator tests
+
+# Installs a finished Android test build on emulators and drives it through the flows in
+# e2e/native/flows, with a screenshot per step, a video per flow, and a watch for crashes and ANRs.
+# Started by hand only, and it gates nothing.
+#
+# It builds no app. Put the label "Ready To Build - Android" on a pull request, wait for its test
+# build (testBuild.yml), and start this with the pull request's number. The same build can be tested
+# as often as needed.
+#
+#   gh workflow run androidEmulatorTests.yml -f PULL_REQUEST_NUMBER=1234
+#
+# The test accounts are those of the web preview smoke (e2e/web/README.md), on the dev backend. Each
+# device takes one and waits in that account's queue, so the two never share an account at once.
+#
+# This repository is public, and so is everything a run logs or uploads. run.sh keeps Maestro's
+# logs and logcat out of the output, because they hold the typed password and tokens.
+on:
+  workflow_dispatch:
+    inputs:
+      PULL_REQUEST_NUMBER:
+        description: Pull request whose newest Android test build to install
+        required: false
+      APK_URL:
+        description: Or the link to one APK in the test build bucket
+        required: false
+      DEVICES:
+        description: Which emulators to run
+        type: choice
+        default: all
+        options:
+          - all
+          - small-phone
+          - phone
+          - tablet
+      FLOWS:
+        description: Names of single flows to run, separated by spaces (all when empty)
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  # The bucket testBuild.yml uploads to. An APK from anywhere else is refused, because the test
+  # account's password is typed into it.
+  TEST_BUILDS_URL: https://kiroku-dev-artifacts.s3.eu-central-1.amazonaws.com/android
+  MAESTRO_VERSION: 2.14.0
+  MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
+
+jobs:
+  findBuild:
+    name: Find the test build
+    runs-on: ubuntu-latest
+    outputs:
+      apk-url: ${{ steps.build.outputs.APK_URL }}
+      devices: ${{ steps.devices.outputs.DEVICES }}
+    steps:
+      - name: Find the APK
+        id: build
+        env:
+          PULL_REQUEST_NUMBER: ${{ inputs.PULL_REQUEST_NUMBER }}
+          APK_URL: ${{ inputs.APK_URL }}
+        run: |
+          if [[ -z "$APK_URL" ]]; then
+            if [[ ! "$PULL_REQUEST_NUMBER" =~ ^[0-9]+$ ]]; then
+              echo "::error::Give the number of a pull request, or the link to an APK."
+              exit 1
+            fi
+            # The page always links the newest build of the pull request.
+            if ! page="$(curl -fsSL --retry 3 "$TEST_BUILDS_URL/$PULL_REQUEST_NUMBER/index.html")"; then
+              echo "::error::Pull request $PULL_REQUEST_NUMBER has no Android test build. Add the label \"Ready To Build - Android\" to it and wait for the build."
+              exit 1
+            fi
+            APK_URL="$(grep -oE 'https://[^"]+\.apk' <<< "$page" | head -1)"
+          fi
+          if [[ ! "$APK_URL" =~ ^"$TEST_BUILDS_URL"/[A-Za-z0-9._/-]+\.apk$ || "$APK_URL" == *..* ]]; then
+            echo "::error::The APK has to be one of the test builds under $TEST_BUILDS_URL."
+            exit 1
+          fi
+          echo "APK_URL=$APK_URL" >> "$GITHUB_OUTPUT"
+          echo "Build under test: $APK_URL" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The oldest Android the app supports on a small screen, and the newest one whose emulator
+      # works on a machine without a GPU, once as a phone with the three navigation buttons and once
+      # as a tablet with the gesture bar. The README says what is wrong with the images after 36.
+      - name: Pick the devices
+        id: devices
+        env:
+          PICKED: ${{ inputs.DEVICES }}
+        run: |
+          devices="$(jq -cn --arg picked "$PICKED" '[
+            {name: "small-phone", api: "24", profile: "small_phone", navigation: "default", account: 0},
+            {name: "phone", api: "36", profile: "medium_phone", navigation: "buttons", account: 1},
+            {name: "tablet", api: "36", profile: "medium_tablet", navigation: "default", account: 2}
+          ] | map(select($picked == "all" or .name == $picked))')"
+          echo "DEVICES=$devices" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: ${{ matrix.device.name }} (API ${{ matrix.device.api }})
+    needs: findBuild
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ${{ fromJSON(needs.findBuild.outputs.devices) }}
+    # The account's queue, shared with the `playwright` job of deployWeb.yml.
+    concurrency:
+      group: web-smoke-preview-${{ matrix.device.account }}
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      # Without hardware acceleration an emulator takes many minutes to boot.
+      - name: Allow KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Setup Java
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Download the APK and Maestro
+        env:
+          APK_URL: ${{ needs.findBuild.outputs.apk-url }}
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/app.apk" "$APK_URL"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Boot the emulator
+        timeout-minutes: 15
+        env:
+          API_LEVEL: ${{ matrix.device.api }}
+          PROFILE: ${{ matrix.device.profile }}
+          NAVIGATION: ${{ matrix.device.navigation }}
+        run: e2e/native/scripts/bootEmulator.sh "$API_LEVEL" "$PROFILE" "$NAVIGATION"
+
+      - name: Run the flows
+        env:
+          DEVICE_NAME: ${{ matrix.device.name }}
+          FLOWS: ${{ inputs.FLOWS }}
+          MAESTRO_E2E_EMAIL: ${{ secrets[format('E2E_PREVIEW_{0}_EMAIL', matrix.device.account)] }}
+          MAESTRO_E2E_PASSWORD: ${{ secrets[format('E2E_PREVIEW_{0}_PASSWORD', matrix.device.account)] }}
+        run: |
+          read -ra flows <<< "$FLOWS"
+          e2e/native/scripts/run.sh "$RUNNER_TEMP/app.apk" "$RUNNER_TEMP/output" "${flows[@]}"
+
+      # Only what run.sh put there: pictures, videos and the table of results.
+      # Also after the job ran out of time, which counts as cancelled.
+      - name: Upload the screenshots and videos
+        if: ${{ always() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: android-${{ matrix.device.name }}
+          path: |
+            ${{ runner.temp }}/output/**/*.png
+            ${{ runner.temp }}/output/**/*.mp4
+            ${{ runner.temp }}/output/results.tsv
+          retention-days: 14

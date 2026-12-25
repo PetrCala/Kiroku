@@ -15,4 +15,9 @@ export {default as buildOverviewModel} from './buildOverviewModel';
 export type {OverviewModel} from './buildOverviewModel';
 export {default as collectWindowAggregates} from './windowAggregates';
 export type {WindowAggregates} from './windowAggregates';
-export {dayKeysInRange, monthKeysInRange, yearKeysInRange} from './keys';
+export {
+  dayKeysInRange,
+  monthKeysInRange,
+  weekKeysInRange,
+  yearKeysInRange,
+} from './keys';

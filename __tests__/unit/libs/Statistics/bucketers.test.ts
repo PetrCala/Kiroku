@@ -6,7 +6,6 @@ import {
   byHour,
   byIsoWeek,
   byMonth,
-  byQuarter,
   bySessionId,
   byUserId,
   byYear,
@@ -21,7 +20,6 @@ function event(overrides: Partial<DrinkEvent>): DrinkEvent {
     userId: 'u1',
     sessionId: 's1',
     ts,
-    anchorTs: ts,
     localDay: '2024-05-15',
     localIsoWeek: '2024-W20',
     localMonth: '2024-05',
@@ -55,14 +53,6 @@ describe('bucketers', () => {
 
   it('byMonth returns localMonth', () => {
     expect(byMonth(event({localMonth: '2024-07'}))).toBe('2024-07');
-  });
-
-  it('byQuarter derives yyyy-Qn from localMonth', () => {
-    expect(byQuarter(event({localMonth: '2024-01'}))).toBe('2024-Q1');
-    expect(byQuarter(event({localMonth: '2024-03'}))).toBe('2024-Q1');
-    expect(byQuarter(event({localMonth: '2024-04'}))).toBe('2024-Q2');
-    expect(byQuarter(event({localMonth: '2024-09'}))).toBe('2024-Q3');
-    expect(byQuarter(event({localMonth: '2024-12'}))).toBe('2024-Q4');
   });
 
   it('byYear takes the first 4 chars of localMonth', () => {

@@ -8,7 +8,6 @@ export {
   byHour,
   byIsoWeek,
   byMonth,
-  byQuarter,
   bySessionId,
   byUserId,
   byYear,
@@ -24,11 +23,8 @@ export {
   excludeBlackouts,
   forUsers,
   liveSessionsOnly,
-  weekdaysOnly,
-  weekendsOnly,
 } from './filters';
 export {
-  countDays,
   countEvents,
   countSessions,
   firstEvent,
@@ -44,14 +40,12 @@ export {
   sumSdu,
   sumUnits,
 } from './reducers';
-export {default as buildSessionCountsByDay} from './sessionCounts';
 export {gramsOfAlcohol, sduFrom} from './sdu';
 export {compareConcentration, computeHhi} from './herfindahl';
 export type {ConcentrationVerdict} from './herfindahl';
 export type {
   ChartDatum,
   ChartRange,
-  DayRollup,
   DrinkEvent,
   KpiDelta,
   KpiKey,

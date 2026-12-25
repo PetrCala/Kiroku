@@ -2,8 +2,8 @@ import aggregate from '@libs/Statistics/aggregate';
 import {byIsoWeek} from '@libs/Statistics/bucketers';
 import {sumUnits} from '@libs/Statistics/reducers';
 import {dateRange} from '@libs/Statistics/filters';
+import {weekKeysInRange} from '@libs/Statistics/overview/keys';
 import type {DrinkEvent} from '@libs/Statistics/types';
-import {weekKeysInRange} from './weeks';
 
 type WeeklyUnitsPoint = {
   isoWeek: string;

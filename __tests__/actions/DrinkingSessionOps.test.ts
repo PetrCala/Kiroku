@@ -31,6 +31,7 @@ import DateUtils from '@libs/DateUtils';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession} from '@src/types/onyx';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 import type OnyxRequest from '@src/types/onyx/Request';
 import type {User} from 'firebase/auth';
@@ -105,6 +106,7 @@ jest.mock('react-native/Libraries/Interaction/InteractionManager', () => ({
 jest.setTimeout(30000);
 
 const SESSION_ID = '-Nsession1';
+/** 23:13 on 14 November 2023 in Prague. */
 const START = 1_700_000_000_000;
 const DRINKS_TO_UNITS = {
   small_beer: 0.5,
@@ -567,6 +569,29 @@ describe('the capture UI actions', () => {
     });
   });
 
+  it('leaves the end of a running session as it was', async () => {
+    await seedLiveSession();
+    DS.setSessionTimes(SESSION_ID, START - 1_800_000);
+    await waitFor(() => sentOps().length === 1);
+
+    expect(sentOps().at(0)?.payload).toMatchObject({
+      start_time: START - 1_800_000,
+      end_time: START,
+    });
+  });
+
+  it('takes the end of a running session along when the start passes it', async () => {
+    // The server refuses an end before the start.
+    await seedLiveSession();
+    DS.setSessionTimes(SESSION_ID, START + 600_000);
+    await waitFor(() => sentOps().length === 1);
+
+    expect(sentOps().at(0)?.payload).toMatchObject({
+      start_time: START + 600_000,
+      end_time: START + 600_000,
+    });
+  });
+
   it('sends nothing when the times did not move', async () => {
     await seedLiveSession();
     DS.setSessionTimes(SESSION_ID, START, START);
@@ -743,7 +768,7 @@ describe('session meta while live', () => {
     await DS.updateSessionDate(
       SESSION_ID,
       session,
-      new Date(START - 86_400_000),
+      '2023-11-13' as DateString,
       true,
     );
     await waitFor(() => sentOps().length === 2);
@@ -1499,7 +1524,7 @@ describe('a shared session', () => {
     await DS.updateSessionDate(
       SESSION_ID,
       liveSession({entries: {e1: drink}}),
-      new Date(START + 86_400_000),
+      '2023-11-15' as DateString,
       true,
     );
     await settle();

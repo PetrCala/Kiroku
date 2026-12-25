@@ -113,7 +113,7 @@ src/libs/Statistics/
 **Invariants**:
 
 - All selectors are **pure functions**. Timezone is passed as an argument, never read from a module-mutable global (this was a `feat/graphs` defect).
-- All time bucketing uses `date-fns` (`getISOWeek`, `startOfWeek` with `Preferences.first_day_of_week`, `formatInTimeZone`). No hand-rolled week-number math.
+- All time bucketing goes by the local parts of `resolveLocalParts` and by days as `yyyy-MM-dd` strings. See [`docs/timezones.md`](../docs/timezones.md).
 - Rollups iterate over **session structure**, not a flattened drink list. The prior branch's `transformDrinkingSessionsToDrinksList` collapses per-drink timestamps to `session.start_time` and is **not** used.
 - Selectors are memoized on `(sessionsByDay hash, drinks_to_units hash, timezone, range)`.
 
@@ -141,15 +141,15 @@ The session listener subscribes from `startOfMonth(subMonths(now, sessionsMonths
 
 ### 5.4 Data-integrity rules (defensive defaults)
 
-| Condition                                                | v1 rule                                                         |
-| -------------------------------------------------------- | --------------------------------------------------------------- |
-| `session.end_time` missing                               | Excluded from average-duration KPI; included in count/units     |
-| `session.ongoing === true`                               | Excluded from all historical stats                              |
-| `session.drinks` empty/missing                           | Counted as a session, contributes 0 units                       |
-| `session.blackout === undefined`                         | Treated as `false` for filters; show "—" not "0" if asked       |
-| `session.timezone` missing                               | Fall back to viewer's timezone (current `DateUtils` convention) |
-| `Preferences.drinks_to_units` undefined (during hydrate) | Stats screen shows skeletons until preferences load             |
-| Zero sessions in window                                  | Show reassuring empty state per §3                              |
+| Condition                                                | v1 rule                                                     |
+| -------------------------------------------------------- | ----------------------------------------------------------- |
+| `session.end_time` missing                               | Excluded from average-duration KPI; included in count/units |
+| `session.ongoing === true`                               | Excluded from all historical stats                          |
+| `session.drinks` empty/missing                           | Counted as a session, contributes 0 units                   |
+| `session.blackout === undefined`                         | Treated as `false` for filters; show "—" not "0" if asked   |
+| `session.timezone` missing                               | Fall back to the account's timezone (`docs/timezones.md`)   |
+| `Preferences.drinks_to_units` undefined (during hydrate) | Stats screen shows skeletons until preferences load         |
+| Zero sessions in window                                  | Show reassuring empty state per §3                          |
 
 ---
 

@@ -1,17 +1,23 @@
 import type {LocaleContextProps} from '@components/LocaleContextProvider';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
 import getRelativeDayTier from './getRelativeDayTier';
-import type {RelativeDayTier} from './getRelativeDayTier';
-
-type Translate = LocaleContextProps['translate'];
 
 /**
- * Day-granularity relative copy for a past date: "Today", "Yesterday",
- * "3 days ago", "2 months ago", "1 year ago". Rounded to whole days and never
- * hours, escalating to months and years only once a full one has elapsed (see
- * `getRelativeDayTier`). Shared by the last-session banner and the feed cards
- * so the two never disagree about the same session.
+ * How long ago a day was, in words: "Today", "Yesterday", "3 days ago",
+ * "2 months ago", "1 year ago". Never hours, and months and years only once a
+ * full one has gone by (see `getRelativeDayTier`). Shared by the last-session
+ * banner and the feed cards so the two never disagree about the same session.
+ * Empty for a session with no start, which has no day (`getSessionDay`).
  */
-function formatRelativeDayTier(tier: RelativeDayTier, translate: Translate) {
+function formatRelativeDay(
+  day: DateString,
+  today: DateString,
+  translate: LocaleContextProps['translate'],
+): string {
+  if (!day) {
+    return '';
+  }
+  const tier = getRelativeDayTier(day, today);
   switch (tier.unit) {
     case 'years':
       return translate('homeScreen.banners.lastSession.yearsAgo', {
@@ -33,16 +39,4 @@ function formatRelativeDayTier(tier: RelativeDayTier, translate: Translate) {
   }
 }
 
-/** `formatRelativeDayTier` for a timestamp, measured against `now`. */
-function formatRelativeDay(
-  timestamp: number,
-  now: Date,
-  translate: Translate,
-): string {
-  return formatRelativeDayTier(
-    getRelativeDayTier(new Date(timestamp), now),
-    translate,
-  );
-}
-
-export {formatRelativeDay, formatRelativeDayTier};
+export default formatRelativeDay;

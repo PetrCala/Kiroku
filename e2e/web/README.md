@@ -18,6 +18,10 @@ flows the web surface can exercise:
 - **Calendar navigation** (`calendar.spec.ts`): tapping a day on the Home
   calendar opens that day's overview (a known nav-freeze transition) and backs
   out to Home.
+- **Timezones** (`timezone.spec.ts`): a timezone picked by hand stays on the
+  account and starts a session on its clock, a finished session moves to another
+  timezone and day, and an automatic one follows the browser. Puts the account
+  back on automatic afterwards.
 - **Friends tab** (`friends.spec.ts`): the friend list settles into a
   determinate, console-clean state, and a friend-request notification link
   (`social?tab=friendRequests`) opens the friend requests screen.
@@ -106,7 +110,7 @@ flows the web surface can exercise:
 Several flows rely on `testID`s added to app components (the drink steppers, the
 session unit headline, the summary edit button, and calendar day cells), which
 surface as `data-testid` on web and double as Maestro `id:` matchers for the
-proposed native suite (see [`../native/README.md`](../native/README.md)).
+Android emulator tests (see [`../native/README.md`](../native/README.md)).
 
 > **Simulated offline.** `context.setOffline(true)` does reach the app's
 > `NETWORK` state on the web dev build: `isOffline` flips within about 6s (the
@@ -151,6 +155,9 @@ runs don't queue behind each other or trip over each other's sessions:
 | Canary               | `webCanary.yml`: after each staging deploy, nightly, on demand  | `E2E_CANARY_EMAIL`, `E2E_CANARY_PASSWORD`                           | `web-smoke-canary`         |
 | Preview slots 0 to 2 | the `playwright` job of `deployWeb.yml`; slot = PR number mod 3 | `E2E_PREVIEW_<slot>_EMAIL`, `E2E_PREVIEW_<slot>_PASSWORD`           | `web-smoke-preview-<slot>` |
 | Local                | your machine, through `e2e/web/.env.e2e`                        | `E2E_TEST_EMAIL`, `E2E_TEST_PASSWORD` (the original shared account) | none                       |
+
+The Android emulator tests ([`../native`](../native/README.md)) sign into the three
+preview accounts too, one per device, and wait in the same queues.
 
 Inside a lane, runs still go one at a time (`queue: max`, nothing cancelled),
 and a run uses one worker, because every worker would sign into the same

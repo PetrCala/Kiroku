@@ -20,6 +20,7 @@ Key GitHub Actions workflows:
 - `typecheck.yml`: TypeScript validation
 - `lint.yml`: Code quality checks
 - `unusedStyles.yml`: Fails on keys of `src/styles/index.ts` that the app doesn't read (`scripts/findUnusedStyles.ts`, installed and run with Bun). Runs only on pull requests that touch `src/**`, the script or what it runs on, so it can't be made a required check
+- `androidEmulatorTests.yml`: Drives a finished Android test build on emulators, started by hand; see [`e2e/native/README.md`](../../e2e/native/README.md)
 - `mailCanary.yml`: Daily end-to-end check that Firebase Auth mail (password reset, by proxy for all transactional mail) still reaches a real inbox; see [`contributingGuides/MAIL_CANARY.md`](../../contributingGuides/MAIL_CANARY.md)
 - `claude-review.yml`: Automated PR review, **intentionally disabled** (manual `workflow_dispatch` only; do not switch to `pull_request`)
 - `translation-review.yml`: AI review of translation quality, manual `workflow_dispatch` only (the always-on translation gate is the `TranslationContext` unit test)

@@ -1,0 +1,21 @@
+appId: ${MAESTRO_APP_ID}
+---
+# What can sit between sign-in (or a cold start) and Home. The web suite's
+# fixtures/devGates.ts does the same. Nothing here is an error when missing.
+- runFlow:
+    when:
+      visible: 'Skip verification \(dev only\)'
+    commands:
+      - tapOn: 'Skip verification \(dev only\)'
+- runFlow:
+    when:
+      visible:
+        id: 'feed-intro-continue'
+    commands:
+      - tapOn:
+          id: 'feed-intro-continue'
+- runFlow:
+    when:
+      visible: 'Update app'
+    commands:
+      - tapOn: 'Cancel'

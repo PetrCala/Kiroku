@@ -238,7 +238,6 @@ function GroupPage({groupID, state}: GroupPageProps) {
           item={menuItem}
           profile={userDataList?.[menuItem.ownerID]?.profile}
           isVisible={isMenuVisible}
-          now={now}
           onClose={() => setIsMenuVisible(false)}
         />
       )}

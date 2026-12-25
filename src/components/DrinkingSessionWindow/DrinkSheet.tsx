@@ -16,6 +16,7 @@ import useWindowDimensions from '@hooks/useWindowDimensions';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
 import DateUtils from '@libs/DateUtils';
 import DrinkData from '@libs/DrinkData';
+import {getSessionDay, getSessionTimezone} from '@libs/DrinkingSessionUtils';
 import {
   getMinutesBeforeLogged,
   getServingLabelParams,
@@ -30,6 +31,7 @@ import {
   canDeleteSharedEntry,
   canEditSharedEntry,
 } from '@libs/SharedSessionRights';
+import {getTimeLabel, placeDrinkTime} from '@libs/TimeOfDayUtils';
 import * as DS from '@userActions/DrinkingSession';
 import * as SharedSessionOps from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
@@ -144,7 +146,7 @@ function DrinkSheet({
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
   const theme = useTheme();
-  const {translate} = useLocalize();
+  const {translate, preferredLocale} = useLocalize();
   const {windowHeight} = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // The time typed for one drink, until the sheet closes.
@@ -160,7 +162,7 @@ function DrinkSheet({
     target: SessionEntryTarget;
   } | null>(null);
 
-  const timezone = session.timezone ?? CONST.DEFAULT_TIME_ZONE.selected;
+  const timezone = getSessionTimezone(session);
   const isLive = !!session.ongoing;
   const pickedTarget =
     isLive && !!round && pickedPerson?.roundId === round.id
@@ -366,7 +368,13 @@ function DrinkSheet({
           }}
         />
         <Text style={styles.captureSheetLabel}>
-          {translate('liveSessionScreen.whenLabel')}
+          {getTimeLabel(
+            translate('liveSessionScreen.whenLabel'),
+            draftTs ?? drink.ts,
+            timezone,
+            getSessionDay(session),
+            {translate, preferredLocale},
+          )}
         </Text>
         {isLive ? (
           <View style={styles.captureChipRow}>
@@ -408,6 +416,9 @@ function DrinkSheet({
           <TimeOfDayInput
             value={draftTs ?? drink.ts}
             timezone={timezone}
+            placeTime={time =>
+              placeDrinkTime(time, drink.ts, session, timezone)
+            }
             onChange={ts => setTypedTime({entryId: drink.id, ts})}
             testIDPrefix="drink-sheet-time"
           />

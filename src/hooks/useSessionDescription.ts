@@ -1,12 +1,12 @@
-import {format, isSameYear} from 'date-fns';
-import {toZonedTime} from 'date-fns-tz';
+import {timestampToDateString} from '@libs/DataHandling';
 import DateUtils from '@libs/DateUtils';
-import {calculateTotalUnits} from '@libs/DrinkingSessionUtils';
+import {calculateTotalUnits, getSessionDay} from '@libs/DrinkingSessionUtils';
 import {getSessionDisplayName} from '@libs/SessionName';
-import CONST from '@src/CONST';
+import {formatDay} from '@libs/ZonedTime';
 import type {DrinkingSession} from '@src/types/onyx';
 import useCurrentUserPreferences from './useCurrentUserPreferences';
 import useLocalize from './useLocalize';
+import useToday from './useToday';
 
 type SessionDescription = {
   /** The session's own name, or the one it goes by until it has one */
@@ -31,21 +31,18 @@ function useSessionDescription(session: DrinkingSession): SessionDescription {
     preferences?.drinks_to_units,
     true,
   );
-  const start = toZonedTime(
-    session.start_time,
-    session.timezone ?? CONST.DEFAULT_TIME_ZONE.selected,
-  );
+  const day = getSessionDay(session);
+  const today = timestampToDateString(useToday());
+  const isThisYear = day.slice(0, 4) === today.slice(0, 4);
 
   return {
     name: getSessionDisplayName(session),
-    day: format(
-      start,
+    day: formatDay(
+      day,
       translate(
-        isSameYear(start, new Date())
-          ? 'sessionMenu.dayFormat'
-          : 'sessionMenu.dayWithYearFormat',
+        isThisYear ? 'sessionMenu.dayFormat' : 'sessionMenu.dayWithYearFormat',
       ),
-      {locale: DateUtils.getDateFnsLocale(preferredLocale)},
+      DateUtils.getDateFnsLocale(preferredLocale),
     ),
     units: `${unitCount} ${translate('sessionNumbers.units', {unitCount})}`,
   };

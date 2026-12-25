@@ -27,10 +27,8 @@ import type {
   SignedSessionPhoto,
   SignedSessionPhotoCard,
   SignedSessionPhotos,
-  SessionTimeParts,
   SessionVisibility,
   SharedSession,
-  StoredLocalParts,
   UserDrinkingSessionsList,
 } from './DrinkingSession';
 import type SessionInvite from './SessionInvite';
@@ -250,11 +248,9 @@ export type {
   SignedSessionPhotos,
   SessionPlaceholder,
   SessionPlaceholderList,
-  SessionTimeParts,
   SessionVisibility,
   SharedSession,
   SharedSessionPreview,
-  StoredLocalParts,
   RangePreset,
   StartSession,
   StatisticsFilters,

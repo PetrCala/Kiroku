@@ -1,0 +1,17 @@
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow: shared/start.yaml
+- tapOn:
+    id: 'notification-bell'
+- extendedWaitUntil:
+    visible:
+      id: 'NotificationCenterScreen'
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 01-notifications
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen'
+    timeout: 15000

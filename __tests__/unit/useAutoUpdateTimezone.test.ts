@@ -1,11 +1,15 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 
 import {act, renderHook} from '@testing-library/react-native';
-import useCurrentUserData from '@hooks/useCurrentUserData';
-import DateUtils from '@libs/DateUtils';
-import * as UserData from '@userActions/UserData';
+import {useOnyx} from 'react-native-onyx';
+import type * as RNOnyx from 'react-native-onyx';
 import useAutoUpdateTimezone from '@hooks/useAutoUpdateTimezone';
-import type {Timezone} from '@src/types/onyx/UserData';
+import useCurrentUserData from '@hooks/useCurrentUserData';
+import {getDeviceTimezone} from '@libs/TimezoneUtils';
+import type * as TimezoneUtilsModule from '@libs/TimezoneUtils';
+import ONYXKEYS from '@src/ONYXKEYS';
+import type {SelectedTimezone, Timezone} from '@src/types/onyx/UserData';
+import * as UserData from '@userActions/UserData';
 
 // The latest foreground callback registered by the hook, captured so a test can
 // simulate the app returning to the foreground.
@@ -19,6 +23,11 @@ jest.mock('@hooks/useAppFocusEvent', () => ({
   },
 }));
 
+jest.mock('react-native-onyx', () => ({
+  ...jest.requireActual<typeof RNOnyx>('react-native-onyx'),
+  useOnyx: jest.fn(),
+}));
+
 jest.mock('@hooks/useCurrentUserData', () => ({
   __esModule: true,
   default: jest.fn(),
@@ -26,158 +35,205 @@ jest.mock('@hooks/useCurrentUserData', () => ({
 
 jest.mock('@userActions/UserData', () => ({
   updateAutomaticTimezone: jest.fn(),
-  saveSelectedTimezone: jest.fn(),
 }));
 
-jest.mock('@libs/DateUtils', () => ({
-  __esModule: true,
-  default: {
-    // Identity normalization keeps the comparison logic under test; the real
-    // deprecated-name mapping is covered by the UserData action test.
-    formatToSupportedTimezone: jest.fn((timezone: Timezone) => timezone),
-    canUpdateTimezone: jest.fn(() => true),
-    setTimezoneUpdated: jest.fn(),
-  },
+jest.mock('@libs/TimezoneUtils', () => ({
+  ...jest.requireActual<typeof TimezoneUtilsModule>('@libs/TimezoneUtils'),
+  getDeviceTimezone: jest.fn(),
 }));
 
 const mockedUseCurrentUserData = jest.mocked(useCurrentUserData);
+const mockedUseOnyx = jest.mocked(useOnyx);
 const mockedUpdate = jest.mocked(UserData.updateAutomaticTimezone);
-const mockedCanUpdate = jest.mocked(DateUtils.canUpdateTimezone);
+const mockedGetDeviceTimezone = jest.mocked(getDeviceTimezone);
 
-const originalDateTimeFormat = Intl.DateTimeFormat;
+const PRAGUE: Timezone = {automatic: true, selected: 'Europe/Prague'};
+const NEW_YORK: Timezone = {automatic: true, selected: 'America/New_York'};
 
-/**
- * Stand in for the device's engine. `resolvedOptions()` reports `timeZone`, and
- * a formatter can be built for a name only when the engine knows it: the hook
- * resolves through `@libs/TimezoneUtils`, which validates a resolved name by
- * constructing a formatter from it, so the stub has to answer both questions
- * the way a real engine does. `UTC` is always known because that is where the
- * resolver falls back to when the resolved name is rejected.
- */
-function setDeviceTimezone(timeZone: string, isAcceptedByEngine = true): void {
-  const knownNames = isAcceptedByEngine ? [timeZone, 'UTC'] : ['UTC'];
-  Intl.DateTimeFormat = jest.fn(
-    (_locales?: string | string[], options?: Intl.DateTimeFormatOptions) => {
-      const requested = options?.timeZone;
-      if (requested !== undefined && !knownNames.includes(requested)) {
-        throw new RangeError('Invalid timeZoneName');
-      }
-      return {
-        resolvedOptions: () => ({timeZone: requested ?? timeZone}),
-        formatToParts: () => [],
-      };
-    },
-  ) as unknown as typeof Intl.DateTimeFormat;
+function setDevice(timezone: SelectedTimezone) {
+  mockedGetDeviceTimezone.mockReturnValue(timezone);
 }
 
-function setStoredTimezone(timezone?: Timezone, isLoaded = true): void {
-  const currentUserData = isLoaded
-    ? {userID: 'uid-A', ...(timezone ? {timezone} : {})}
-    : {};
-  mockedUseCurrentUserData.mockReturnValue(currentUserData);
+function setStored(timezone: Timezone | undefined) {
+  mockedUseCurrentUserData.mockReturnValue({
+    userID: 'uid-A',
+    ...(timezone && {timezone}),
+  } as unknown as ReturnType<typeof useCurrentUserData>);
+}
+
+function setAppOpenAnswered(hasAnswered: boolean | undefined) {
+  mockedUseOnyx.mockImplementation(((key: string) => [
+    key === ONYXKEYS.USER_DATA_HYDRATED ? hasAnswered : undefined,
+    {status: 'loaded'},
+  ]) as unknown as typeof useOnyx);
+}
+
+/** The app on one device. `receive` is a new stored value reaching it. */
+function openApp() {
+  const {rerender} = renderHook(() => useAutoUpdateTimezone());
+  return {
+    answerAppOpen: () => {
+      setAppOpenAnswered(true);
+      rerender({});
+    },
+    receive: (timezone: Timezone | undefined) => {
+      setStored(timezone);
+      rerender({});
+    },
+    bringToFront: () => act(() => mockFocusCallback?.()),
+  };
 }
 
 describe('useAutoUpdateTimezone', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockFocusCallback = undefined;
-    mockedCanUpdate.mockReturnValue(true);
+    setAppOpenAnswered(true);
   });
 
-  afterEach(() => {
-    Intl.DateTimeFormat = originalDateTimeFormat;
-  });
+  describe('when the app opens', () => {
+    it('stores the device timezone as automatic when there is none', () => {
+      setDevice('Europe/Prague');
+      setStored(undefined);
+      openApp();
+      expect(mockedUpdate.mock.calls).toEqual([[PRAGUE]]);
+    });
 
-  it('first-set: persists the device timezone as automatic when none is stored', () => {
-    setDeviceTimezone('Europe/Prague');
-    setStoredTimezone(undefined);
+    it('moves an automatic account to where the device is', () => {
+      setDevice('America/New_York');
+      setStored(PRAGUE);
+      openApp();
+      expect(mockedUpdate.mock.calls).toEqual([[NEW_YORK]]);
+    });
 
-    renderHook(() => useAutoUpdateTimezone());
+    it('writes nothing when the device has not moved', () => {
+      setDevice('Europe/Prague');
+      setStored(PRAGUE);
+      openApp();
+      expect(mockedUpdate).not.toHaveBeenCalled();
+    });
 
-    expect(mockedUpdate).toHaveBeenCalledWith({
-      automatic: true,
-      selected: 'Europe/Prague',
+    it('writes nothing when only the spelling differs', () => {
+      setDevice('Asia/Kolkata');
+      setStored({
+        automatic: true,
+        selected: 'Asia/Calcutta' as SelectedTimezone,
+      });
+      openApp();
+      expect(mockedUpdate).not.toHaveBeenCalled();
+    });
+
+    it('leaves a timezone set by hand alone', () => {
+      setDevice('America/New_York');
+      setStored({automatic: false, selected: 'Europe/Prague'});
+      openApp().bringToFront();
+      expect(mockedUpdate).not.toHaveBeenCalled();
+    });
+
+    it('waits for the user data, also when it comes to the front', () => {
+      setDevice('America/New_York');
+      mockedUseCurrentUserData.mockReturnValue({});
+      const app = openApp();
+      app.bringToFront();
+      expect(mockedUpdate).not.toHaveBeenCalled();
+
+      app.receive(PRAGUE);
+      expect(mockedUpdate.mock.calls).toEqual([[NEW_YORK]]);
     });
   });
 
-  it('auto-updates at login when automatic and the device moved', () => {
-    setDeviceTimezone('America/New_York');
-    setStoredTimezone({automatic: true, selected: 'Europe/Prague'});
+  describe('before app open has answered', () => {
+    it.each([undefined, false])('writes nothing while the flag is %p', flag => {
+      setAppOpenAnswered(flag);
+      setDevice('America/New_York');
+      setStored(PRAGUE);
+      openApp().bringToFront();
+      expect(mockedUpdate).not.toHaveBeenCalled();
+    });
 
-    renderHook(() => useAutoUpdateTimezone());
+    it('does not take half a record for one without a timezone', () => {
+      setAppOpenAnswered(false);
+      setDevice('America/New_York');
+      setStored(undefined);
+      const app = openApp();
+      app.bringToFront();
 
-    expect(mockedUpdate).toHaveBeenCalledWith({
-      automatic: true,
-      selected: 'America/New_York',
+      app.receive({automatic: false, selected: 'Europe/Prague'});
+      app.answerAppOpen();
+      app.bringToFront();
+      expect(mockedUpdate).not.toHaveBeenCalled();
+    });
+
+    it('does not trust a stored "automatic" that the answer takes back', () => {
+      setAppOpenAnswered(false);
+      setDevice('America/New_York');
+      setStored(PRAGUE);
+      const app = openApp();
+
+      app.receive({automatic: false, selected: 'Europe/Prague'});
+      app.answerAppOpen();
+      expect(mockedUpdate).not.toHaveBeenCalled();
+    });
+
+    it('catches up as soon as the answer is there', () => {
+      setAppOpenAnswered(false);
+      setDevice('America/New_York');
+      setStored(PRAGUE);
+      const app = openApp();
+
+      app.answerAppOpen();
+      expect(mockedUpdate.mock.calls).toEqual([[NEW_YORK]]);
     });
   });
 
-  it('no-ops when the device timezone is unchanged', () => {
-    setDeviceTimezone('Europe/Prague');
-    setStoredTimezone({automatic: true, selected: 'Europe/Prague'});
+  describe('when the app comes to the front', () => {
+    it('picks up each move, also two within five minutes', () => {
+      setDevice('Europe/Prague');
+      setStored(PRAGUE);
+      const app = openApp();
 
-    renderHook(() => useAutoUpdateTimezone());
+      setDevice('Europe/London');
+      app.bringToFront();
+      app.receive({automatic: true, selected: 'Europe/London'});
 
-    expect(mockedUpdate).not.toHaveBeenCalled();
-  });
+      setDevice('America/New_York');
+      app.bringToFront();
+      app.receive(NEW_YORK);
+      app.bringToFront();
 
-  it('no-ops when automatic is off, even if the device moved', () => {
-    setDeviceTimezone('America/New_York');
-    setStoredTimezone({automatic: false, selected: 'Europe/Prague'});
-
-    renderHook(() => useAutoUpdateTimezone());
-
-    expect(mockedUpdate).not.toHaveBeenCalled();
-  });
-
-  it('respects the throttle window when an automatic update is due', () => {
-    setDeviceTimezone('America/New_York');
-    setStoredTimezone({automatic: true, selected: 'Europe/Prague'});
-    mockedCanUpdate.mockReturnValue(false);
-
-    renderHook(() => useAutoUpdateTimezone());
-
-    expect(mockedUpdate).not.toHaveBeenCalled();
-  });
-
-  it('never persists a device timezone the engine will not accept back', () => {
-    // Hermes/Apple can resolve a name (e.g. "GMT") that it then rejects as a
-    // `timeZone` option. Storing it would hand every later formatter a value
-    // that throws, so the validated fallback is what gets written.
-    setDeviceTimezone('GMT', false);
-    setStoredTimezone(undefined);
-
-    renderHook(() => useAutoUpdateTimezone());
-
-    expect(mockedUpdate).toHaveBeenCalledWith({
-      automatic: true,
-      selected: 'UTC',
+      expect(mockedUpdate.mock.calls).toEqual([
+        [{automatic: true, selected: 'Europe/London'}],
+        [NEW_YORK],
+      ]);
     });
-  });
 
-  it('does nothing until user data has loaded', () => {
-    setDeviceTimezone('America/New_York');
-    setStoredTimezone(undefined, false);
+    it('tries a refused write once each time, and never on its own', () => {
+      // The action shows the new timezone at once. A refusal puts the old back.
+      setDevice('America/New_York');
+      setStored(PRAGUE);
+      const app = openApp();
+      app.receive(NEW_YORK);
+      app.receive(PRAGUE);
+      expect(mockedUpdate).toHaveBeenCalledTimes(1);
 
-    renderHook(() => useAutoUpdateTimezone());
+      app.bringToFront();
+      app.receive(NEW_YORK);
+      app.receive(PRAGUE);
+      expect(mockedUpdate).toHaveBeenCalledTimes(2);
+    });
 
-    expect(mockedUpdate).not.toHaveBeenCalled();
-  });
+    it('does not answer the write of a device in another timezone', () => {
+      setDevice('Europe/Prague');
+      setStored(PRAGUE);
+      const app = openApp();
 
-  it('re-checks the timezone when the app returns to the foreground', () => {
-    setDeviceTimezone('Europe/Prague');
-    setStoredTimezone({automatic: true, selected: 'Europe/Prague'});
+      app.receive(NEW_YORK);
+      expect(mockedUpdate).not.toHaveBeenCalled();
 
-    renderHook(() => useAutoUpdateTimezone());
-    expect(mockedUpdate).not.toHaveBeenCalled();
-
-    // Device crosses a timezone while the app is warm, then is foregrounded.
-    setDeviceTimezone('America/New_York');
-    act(() => mockFocusCallback?.());
-
-    expect(mockedUpdate).toHaveBeenCalledWith({
-      automatic: true,
-      selected: 'America/New_York',
+      app.bringToFront();
+      app.receive(PRAGUE);
+      app.receive(NEW_YORK);
+      expect(mockedUpdate.mock.calls).toEqual([[PRAGUE]]);
     });
   });
 });

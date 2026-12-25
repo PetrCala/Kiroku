@@ -1,0 +1,23 @@
+appId: ${MAESTRO_APP_ID}
+---
+# A cold start with the account still signed in, up to Home. Drops a live session that an earlier
+# flow left behind, because the app opens on it.
+- launchApp:
+    permissions:
+      all: unset
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen|Live Session Screen'
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow: clear-gates.yaml
+- runFlow:
+    when:
+      visible:
+        id: 'Live Session Screen'
+    file: discard-live-session.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen'
+    timeout: 30000

@@ -1,0 +1,63 @@
+appId: ${MAESTRO_APP_ID}
+---
+# Airplane mode in the middle of a session. Drinks have to go on being added, and everything has to
+# reach the server once the connection is back.
+- runFlow: shared/start.yaml
+- runFlow: shared/start-live-session.yaml
+- tapOn:
+    id: 'session-add-drink'
+- setAirplaneMode: enabled
+- extendedWaitUntil:
+    visible: '.*offline.*'
+    timeout: 60000
+- takeScreenshot: 01-offline
+- tapOn:
+    id: 'session-add-drink'
+- tapOn:
+    id: 'session-add-drink'
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 02-drinks-added-offline
+- runFlow: shared/end-session.yaml
+- takeScreenshot: 03-ended-offline
+- tapOn: 'Confirm'
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen'
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 04-home-offline
+- runFlow:
+    file: shared/open-tab.yaml
+    env:
+      TAB: 'Friends'
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 05-friends-offline
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen'
+    timeout: 15000
+- setAirplaneMode: disabled
+- extendedWaitUntil:
+    notVisible: 'You appear to be offline.*'
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 05-online-again
+- scrollUntilVisible:
+    element:
+      id: 'session-feed-card-.*'
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: 'session-feed-card-.*'
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: 'Session Summary Screen'
+    timeout: 20000
+- takeScreenshot: 06-the-session
+- runFlow: shared/delete-session.yaml

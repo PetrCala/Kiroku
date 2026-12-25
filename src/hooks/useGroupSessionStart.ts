@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import {useFirebase} from '@context/global/FirebaseContext';
+import DateUtils from '@libs/DateUtils';
 import {getFriendsInGroup, getGroupStartKind} from '@libs/GroupUtils';
 import type {GroupStartKind} from '@libs/GroupUtils';
 import {
@@ -163,7 +164,7 @@ function useGroupSessionStart(groupID: GroupID | undefined): GroupSessionStart {
     const sending =
       kind === 'bring' && liveSessionId
         ? bringIn({...request, sessionId: liveSessionId})
-        : start(request, user, userData?.timezone?.selected, isStillInFront);
+        : start(request, user, DateUtils.getCurrentTimezone(), isStillInFront);
     setErrorKind(undefined);
     setIsSending(true);
     const result = await sending.catch(fail);

@@ -180,14 +180,10 @@ jobs:
           fi
           xcrun simctl list devices available | grep -E "iPhone 17 Pro Max|iPad Pro 13-inch \(M5\)"
 
-      # GitHub runners sit at UTC, which the simulator reports back to JS as
-      # "GMT". Hermes validates a timeZone option against
-      # NSTimeZone.knownTimeZoneNames, which has no "GMT" entry, so the first
-      # date formatting call throws "RangeError: Invalid timeZoneName" and the
-      # app dies on the splash screen before rendering anything. The simulator
-      # inherits the host zone, so fixing it here fixes it there. Must run
-      # before any simulator boots.
-      - name: Give the runner a real IANA timezone
+      # The simulator inherits the runner's timezone, which is UTC. A fixed one
+      # that people live in gives the pictures the same days and hours on every
+      # run. Must run before any simulator boots.
+      - name: Put the runner on Prague time
         run: |
           set -euo pipefail
           sudo systemsetup -settimezone Europe/Prague
@@ -392,10 +388,8 @@ jobs:
           retry_wait_seconds: 30
           command: xcodebuild -downloadPlatform watchOS
 
-      # See the matching step in the iOS job: a UTC runner makes the simulator
-      # report "GMT", which Hermes rejects as a timeZone, killing the app on
-      # the splash screen. Must run before the pair boots.
-      - name: Give the runner a real IANA timezone
+      # See the matching step in the iOS job. Must run before the pair boots.
+      - name: Put the runner on Prague time
         run: |
           set -euo pipefail
           sudo systemsetup -settimezone Europe/Prague

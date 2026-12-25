@@ -1,0 +1,15 @@
+appId: ${MAESTRO_APP_ID}
+---
+# From any tab. The question warns when something hasn't reached the server yet.
+- runFlow:
+    file: open-tab.yaml
+    env:
+      TAB: 'Settings'
+- scrollUntilVisible:
+    element: 'Sign out'
+    direction: DOWN
+    timeout: 15000
+- tapOn: 'Sign out'
+- extendedWaitUntil:
+    visible: '.*want to sign out.*|.*sent yet.*'
+    timeout: 10000

@@ -1,0 +1,71 @@
+appId: ${MAESTRO_APP_ID}
+---
+# Starts a crew, looks at its pages, and deletes it.
+- runFlow: shared/start.yaml
+- runFlow:
+    file: shared/open-tab.yaml
+    env:
+      TAB: 'Friends'
+- extendedWaitUntil:
+    visible:
+      id: 'groups-start-first|group-strip-new'
+    timeout: 20000
+- tapOn:
+    id: 'groups-start-first|group-strip-new'
+- extendedWaitUntil:
+    visible:
+      id: 'CreateGroupScreen'
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 01-new-crew
+- tapOn:
+    id: 'group-name'
+- inputText: 'Emulator crew'
+- takeScreenshot: 02-name-with-keyboard
+- hideKeyboard
+- tapOn:
+    id: 'group-form-submit'
+- extendedWaitUntil:
+    visible:
+      id: 'GroupInviteScreen'
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 03-invite
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'GroupScreen'
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 04-crew
+- tapOn: 'Settings of the crew'
+- extendedWaitUntil:
+    visible:
+      id: 'GroupSettingsScreen'
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 05-crew-settings
+- scrollUntilVisible:
+    element:
+      id: 'group-settings-delete'
+    direction: DOWN
+    timeout: 15000
+- tapOn:
+    id: 'group-settings-delete'
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 06-delete-question
+- tapOn:
+    text: 'Delete'
+    below: 'Delete Emulator crew\?'
+- extendedWaitUntil:
+    visible:
+      id: 'SocialScreen'
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 07-friends-after

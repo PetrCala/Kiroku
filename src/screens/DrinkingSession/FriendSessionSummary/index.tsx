@@ -21,6 +21,7 @@ import useLocalize from '@hooks/useLocalize';
 import useResolvedPalette from '@hooks/useResolvedPalette';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useToday from '@hooks/useToday';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
 import DrinkData from '@libs/DrinkData';
@@ -65,6 +66,7 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
   );
   const palette = useResolvedPalette(preferences);
   const [now] = useState(() => Date.now());
+  const today = useToday();
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const {photos, onLoadError} = useFeedPhotos(
     sessionId,
@@ -128,7 +130,7 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
   const {ownerName, sessionName, day} = describeFeedItem(
     {ownerID, sessionId, session, isOwn: false},
     profile,
-    now,
+    today,
     translate,
   );
   // The scale is hidden from screen readers, so this says the blackout.

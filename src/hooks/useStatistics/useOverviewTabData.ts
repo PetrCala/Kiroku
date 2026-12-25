@@ -1,6 +1,9 @@
 import {useMemo} from 'react';
+import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
+import useLastCalendarDay from '@hooks/useLastCalendarDay';
 import useStatsContext from '@hooks/useStatsContext';
+import {dateStringToDate} from '@libs/DataHandling';
 import {buildOverviewModel, pickGranularity} from '@libs/Statistics/overview';
 import type {
   Granularity,
@@ -41,7 +44,7 @@ type OverviewTabData = {
 /**
  * Single composed data hook backing the Overview tab. Reads the event stream
  * once and derives the total-alcohol scorecard for the selected range plus its
- * previous-period twin, all clamped to `now`. Thresholds come from the user's
+ * previous-period twin, all clamped to the last day. Thresholds come from the user's
  * `units_to_colors` preference so "days over X" means the same here as on the
  * home and stats calendars.
  */
@@ -54,14 +57,20 @@ function useOverviewTabData(): OverviewTabData {
     [preferences?.units_to_colors],
   );
 
-  // Snapshot `now` once per mount so current/previous/sub-period clamps agree.
-  const now = useMemo(() => new Date(), []);
+  const lastDay = useLastCalendarDay(useCurrentUserDrinkingSessions());
 
   // One fused pass for the current window (per-day + sub-period sums + session
   // count), plus one more only when a comparison is active.
   const {current, previous, subPeriods} = useMemo(
-    () => buildOverviewModel(events, range, comparisonRange, now, thresholds),
-    [events, range, comparisonRange, now, thresholds],
+    () =>
+      buildOverviewModel(
+        events,
+        range,
+        comparisonRange,
+        dateStringToDate(lastDay),
+        thresholds,
+      ),
+    [events, range, comparisonRange, lastDay, thresholds],
   );
   const granularity = useMemo(() => pickGranularity(range), [range]);
 

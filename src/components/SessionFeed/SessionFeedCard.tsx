@@ -11,6 +11,7 @@ import useLocalize from '@hooks/useLocalize';
 import useResolvedPalette from '@hooks/useResolvedPalette';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useToday from '@hooks/useToday';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import {getSessionNumbers} from '@libs/SessionNumbers';
 import {isSessionPrivate} from '@libs/SessionVisibility';
@@ -68,6 +69,7 @@ function SessionFeedCard({
   const theme = useTheme();
   const {translate} = useLocalize();
   const palette = useResolvedPalette(preferences);
+  const today = useToday();
 
   const {ownerID, sessionId, session, isOwn} = item;
   const {photos, caption} = session;
@@ -82,7 +84,7 @@ function SessionFeedCard({
   const {ownerName, sessionName, day} = describeFeedItem(
     item,
     profile,
-    now,
+    today,
     translate,
   );
   const open = () => onOpen(item);

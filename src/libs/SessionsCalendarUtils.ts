@@ -1,13 +1,13 @@
 import {
   differenceInCalendarMonths,
   format,
-  isThisMonth,
   parseISO,
   startOfMonth,
   subMonths,
 } from 'date-fns';
 import CONST from '@src/CONST';
 import type {DateString, Timestamp} from '@src/types/onyx/OnyxCommon';
+import DateUtils from './DateUtils';
 
 /**
  * Decide whether a fullscreen-calendar scroll should trigger another
@@ -107,9 +107,10 @@ function selectCalendarVisibleSource(params: {
  * Those calendars show a whole month, so the day itself isn't needed there.
  */
 function getCalendarPosition(day: Date): DateString | 'current' {
-  return isThisMonth(day)
-    ? 'current'
-    : (format(day, CONST.DATE.CALENDAR_FORMAT) as DateString);
+  const dayString = format(day, CONST.DATE.CALENDAR_FORMAT) as DateString;
+  const isThisMonth =
+    dayString.slice(0, 7) === DateUtils.getToday().slice(0, 7);
+  return isThisMonth ? 'current' : dayString;
 }
 
 /**

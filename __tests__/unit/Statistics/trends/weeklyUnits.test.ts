@@ -11,7 +11,6 @@ function event(overrides: Partial<DrinkEvent>): DrinkEvent {
     userId: 'u1',
     sessionId: 's1',
     ts,
-    anchorTs: ts,
     localDay: '2026-04-08',
     localIsoWeek: '2026-W15',
     localMonth: '2026-04',
@@ -31,8 +30,8 @@ describe('buildWeeklyUnits', () => {
     // 2026-04-06 is Monday of ISO week 15; range covers 3 ISO weeks.
     const out = buildWeeklyUnits(
       [],
-      new Date('2026-04-06T00:00:00.000Z'),
-      new Date('2026-04-26T00:00:00.000Z'),
+      new Date(2026, 3, 6),
+      new Date(2026, 3, 26),
     );
     expect(out.map(p => p.units)).toEqual([0, 0, 0]);
     expect(out[0].isoWeek).toBe('2026-W15');
@@ -47,19 +46,21 @@ describe('buildWeeklyUnits', () => {
       }),
       event({
         ts: new Date('2026-04-09T12:00:00.000Z').getTime(),
+        localDay: '2026-04-09',
         localIsoWeek: '2026-W15',
         units: 3,
       }),
       event({
         ts: new Date('2026-04-15T12:00:00.000Z').getTime(),
+        localDay: '2026-04-15',
         localIsoWeek: '2026-W16',
         units: 1,
       }),
     ];
     const out = buildWeeklyUnits(
       events,
-      new Date('2026-04-06T00:00:00.000Z'),
-      new Date('2026-04-26T00:00:00.000Z'),
+      new Date(2026, 3, 6),
+      new Date(2026, 3, 26),
     );
     expect(out.map(p => p.units)).toEqual([5, 1, 0]);
   });
@@ -68,14 +69,15 @@ describe('buildWeeklyUnits', () => {
     const events = [
       event({
         ts: new Date('2026-04-04T12:00:00.000Z').getTime(),
+        localDay: '2026-04-04',
         localIsoWeek: '2026-W14',
         units: 10,
       }),
     ];
     const out = buildWeeklyUnits(
       events,
-      new Date('2026-04-06T00:00:00.000Z'),
-      new Date('2026-04-19T00:00:00.000Z'),
+      new Date(2026, 3, 6),
+      new Date(2026, 3, 19),
     );
     expect(out.every(p => p.units === 0)).toBe(true);
   });
