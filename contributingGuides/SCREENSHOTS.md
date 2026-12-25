@@ -121,7 +121,7 @@ The UI test never asserts. A step that cannot reach its screen records a
   because the helpers tapped optimistically and `snapshot()` captured whatever
   was still on screen. Now a step that cannot reach its screen takes no
   screenshot at all.
-- One broken selector must not hide the other five, given the round trip.
+- A CI round trip is slow, so one broken selector must not hide the other five.
 
 `scripts/verify-captured-screenshots.mjs` is the gate instead. It runs as a
 workflow step, compares the PNGs on disk against the shot manifest in
