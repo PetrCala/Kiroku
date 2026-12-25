@@ -160,7 +160,8 @@ None of the three shows:
 3. in the first 7 days of an account or before the third finished session,
 4. within 20 hours of another one of them, for the two that open (`HOME_CARD` and `FULL_SCREEN`). The feed card is part of the list and doesn't count,
 5. on top of anything: an update notice, the one-time feed screen, an invite to a session, a menu,
-6. offline.
+6. offline,
+7. where Plus can't be bought, which is the web. Settings, the plan's page and the limits are the same there.
 
 And none of them ever covers or moves the plus button that starts a session.
 
@@ -168,14 +169,14 @@ And none of them ever covers or moves the plus button that starts a session.
 
 Each is about one thing, and one that's about a feature nobody has to pay for right now drops out by itself. The next one is the one seen the longest time ago.
 
-| Id        | Headline                                           | Text                                                          |
-| --------- | -------------------------------------------------- | ------------------------------------------------------------- |
-| `ad_free` | We put this ad here ourselves.                     | Kiroku Plus takes it away, along with all the others.         |
-| `palette` | Your calendar comes in any color you mix.          | Friends see your nights in it too.                            |
-| `spritz`  | Your calendar would look good in a Spritz.         | Try on six palettes named for drinks, and keep one with Plus. |
-| `coin`    | Get a coin next to your name.                      | It won't buy you a beer, but your friends will see it.        |
-| `crews`   | Your work crew doesn't have to meet the other one. | Start up to 20 with Plus.                                     |
-| `photos`  | 20 photos and it's not even midnight?              | Plus makes room for 40 on one session.                        |
+| Id        | Headline                                           | Text                                                                  |
+| --------- | -------------------------------------------------- | --------------------------------------------------------------------- |
+| `ad_free` | We put this ad here ourselves.                     | Kiroku Plus takes it away, along with all the others.                 |
+| `palette` | Your calendar comes in any color you mix.          | Friends see your nights in it too.                                    |
+| `spritz`  | Your calendar would look good in a Spritz.         | Try on six palettes named for drinks, and keep any of them with Plus. |
+| `coin`    | Get a coin next to your name.                      | It won't buy you a beer, but your friends will see it.                |
+| `crews`   | Your work crew doesn't have to meet the other one. | Start up to 20 with Plus.                                             |
+| `photos`  | 20 photos not enough?                              | Plus makes room for 40 on one session.                                |
 
 The `crews` ad shows only while crews are on. Numbers in the texts come from the plan, so they stay true when it changes.
 
@@ -361,6 +362,10 @@ States: loading, no connection or no product ("Plus can't be reached right now")
 
 **A member sees the same page as a place, not an offer:** the coin, "Kiroku has you on the tab", when it renews or ends and where it was bought, the perks as links to use them, "Manage or cancel" (into the store it was bought in), Restore, and the note that deleting the app or the account doesn't end the subscription. No ads and no upsell. A failed payment gets a line at the top with the way to fix it.
 
+**When somebody deletes their account** and pays for Plus, that screen says that deleting it doesn't end the subscription, and which store does.
+
+**Offline**, whoever is known to have Plus has all of it. To everybody else the page says that Plus can't be reached and offers to try again.
+
 ### 9.2 The Settings banner
 
 One row at the top of Settings, in place of any "manage subscription" row: the coin, "Kiroku Plus", and a line that depends on who's looking (what it is, when it renews, that a payment failed).
@@ -388,7 +393,7 @@ For a 393 pt wide phone. Colours are theme tokens, so every screen follows light
 |                 | Footer: hairline, price 28 bold with "a month" beside it, button 52 high, renewal line 13. The close button is a disc of 32 in `cardBG` inside a 44 target.                                                                     |
 | Hero            | One palette for 3.5 s, then 600 ms into the next: Spritz, Absinthe, Merlot, Aviation, Espresso Martini, Happy Hour. Stops when the screen isn't in front.                                                                       |
 | Settings banner | Coin 44, title 17 bold, line 13, and the drink-by-drink strip as its lower edge.                                                                                                                                                |
-| Home card       | Radius 16. Headline 17 bold, line 13, button 40 high. On the right nine tiles of 34, turned by 8 degrees and cut by the edge.                                                                                                   |
+| Home card       | Radius 16. "Our own ad" 12 over the headline. Headline 17 bold, line 13, button 40 high. On the right nine tiles of 34, turned by 8 degrees and cut by the edge.                                                                |
 | Feed card       | The feed's own card: coin 40 where the photo would be, "Kiroku Plus" over "Our own ad", text 15, grey button 44 high, the strip.                                                                                                |
 | Full screen     | `appColor`, ink `textOnBrand`. A dark card of tiles turned by 7 degrees, the coin at 96 turned by 10. Headline 36 bold, line 17, a dark button of 52 and "Not now" as big.                                                      |
 | Limit sheet     | Radius 24. A picture of what ran out, headline 22 bold, line 15, yellow button 52, "Not now".                                                                                                                                   |
