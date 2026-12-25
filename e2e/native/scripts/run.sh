@@ -203,8 +203,7 @@ start_logcat
 trap 'kill "$LOGCAT_PID" 2> /dev/null' EXIT
 
 : > "$RESULTS"
-# An install fails with a broken pipe if the system restarts in the middle, as it can do shortly after
-# the boot (see use_navigation_buttons in bootEmulator.sh).
+# An install fails with a broken pipe if the system restarts in the middle.
 for attempt in 1 2 3 4; do
     if ((attempt % 2)); then
         timeout 180 adb install -r "$APK" && break

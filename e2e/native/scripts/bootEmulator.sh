@@ -2,7 +2,9 @@
 #
 # Creates and boots an Android emulator on a GitHub runner, and leaves it running.
 #
-#   bootEmulator.sh <API level> <device profile>
+#   bootEmulator.sh <API level> <device profile> [buttons]
+#
+# `buttons` switches from the gesture bar to the three navigation buttons, whose bar is twice as high.
 #
 # Not reactivecircus/android-emulator-runner: it presses a key the moment the system says it has
 # booted, and on API 24 that call never came back. Here every wait has an end, and a boot that hangs
@@ -12,6 +14,7 @@ set -euo pipefail
 
 readonly API_LEVEL="$1"
 readonly PROFILE="$2"
+readonly NAVIGATION="${3:-default}"
 readonly IMAGE="system-images;android-$API_LEVEL;google_apis;x86_64"
 readonly TOOLS="$ANDROID_HOME/cmdline-tools/latest/bin"
 readonly EMULATOR_LOG="${RUNNER_TEMP:-/tmp}/emulator.log"
@@ -42,20 +45,17 @@ function boot {
     return 1
 }
 
-# The gesture bar takes its colour from what is behind it, and reading that crashes the graphics of the
-# newer images on a machine without a GPU, every half minute, with the whole system. The bar with three
-# buttons doesn't do that. The first crash can come before this runs, so it waits for the system again.
 function use_navigation_buttons {
-    local overlay=com.android.internal.systemui.navbar.threebutton end=$((SECONDS + 90))
+    local overlay=com.android.internal.systemui.navbar.threebutton end=$((SECONDS + 60))
     while ((SECONDS < end)); do
         timeout 10 adb -s emulator-5554 shell cmd overlay enable-exclusive --category "$overlay" > /dev/null 2>&1 || true
-        sleep 15
-        if timeout 10 adb -s emulator-5554 shell cmd overlay list 2> /dev/null | grep -qF "[x] $overlay" &&
-            timeout 10 adb -s emulator-5554 shell pm path android > /dev/null 2>&1; then
+        sleep 5
+        if timeout 10 adb -s emulator-5554 shell cmd overlay list 2> /dev/null | grep -qF "[x] $overlay"; then
             return 0
         fi
     done
-    echo "::warning::Could not switch to navigation buttons, so the system may restart during the run."
+    echo "::error::Could not switch to the navigation buttons."
+    return 1
 }
 
 echo "::group::Install $IMAGE"
@@ -85,9 +85,9 @@ if ! boot; then
         exit 1
     fi
 fi
-case "$API_LEVEL" in
-    36.* | 37*) use_navigation_buttons ;;
-esac
+if [[ "$NAVIGATION" == 'buttons' ]]; then
+    use_navigation_buttons
+fi
 echo "Booted in ${SECONDS}s."
 if [[ -n "${GITHUB_PATH:-}" ]]; then
     echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"

@@ -22,14 +22,16 @@ It's started by hand and gates nothing. iOS isn't covered.
 3. The run's summary has a table per device. Its artifacts hold a screenshot per step and a video per
    flow. They're deleted after 14 days.
 
-| Device        | Android          | Why                                                                                             |
-| ------------- | ---------------- | ----------------------------------------------------------------------------------------------- |
-| `small-phone` | 7.0 (API 24)     | The oldest version the app supports, on a small screen                                          |
-| `phone`       | 17 (API 37.2)    | The newest version                                                                              |
-| `tablet`      | 16 (API 36)      | From this version on, large screens ignore the app's portrait lock (`MainActivity.kt`)          |
+| Device        | Android      | Navigation    | Why                                                                                    |
+| ------------- | ------------ | ------------- | -------------------------------------------------------------------------------------- |
+| `small-phone` | 7.0 (API 24) | Buttons       | The oldest version the app supports, on a small screen                                 |
+| `phone`       | 16 (API 36)  | Three buttons | The app draws under the system's bars from Android 15 on, and this bar is the highest  |
+| `tablet`      | 16 (API 36)  | Gesture bar   | From this version on, large screens ignore the app's portrait lock (`MainActivity.kt`) |
 
-The phone runs with the three navigation buttons, because the gesture bar crashes the graphics of that
-emulator image (`scripts/bootEmulator.sh`). The tablet has the gesture bar.
+Android 17 is left out. Its emulator images (and 16's update, API 36.1) crash their own graphics on a
+machine without a GPU whenever something reads the screen, screenshots included, and the system
+restarts with it. Tried in December 2026 with API 36.1, 37.0 and 37.2 and every graphics option. When
+a newer image works, change the phone's `api` in the workflow.
 
 A flow fails when a step isn't on the screen in time. A crash or an ANR of the app fails the run too,
 even when every step passed: `scripts/run.sh` reads them from the device's log and prints the stack.
