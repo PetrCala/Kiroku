@@ -96,7 +96,8 @@ struct LoadingScreen: View {
     }
 }
 
-/// Something to answer: ending the session, or one of its drinks.
+/// Something to answer: ending the session, throwing it away, or one of its
+/// drinks.
 struct QuestionScreen: View {
     let model: WatchModel
     let question: WatchModel.Question
@@ -117,11 +118,23 @@ struct QuestionScreen: View {
                 Pill(strings.keepGoing, .plain) { model.dismissQuestion() }
                     .accessibilityIdentifier("keep-going")
             }
+        case .discarding:
+            MessageScreen(
+                picture: nil,
+                title: strings.discardQuestion,
+                note: nil,
+                identifier: "discarding"
+            ) {
+                Pill(strings.discardSession, .danger) { model.discard() }
+                    .accessibilityIdentifier("confirm-discard")
+                Pill(strings.keepGoing, .plain) { model.dismissQuestion() }
+                    .accessibilityIdentifier("keep-going")
+            }
         case let .drink(drink):
             MessageScreen(
                 picture: Picture(drink.key),
                 title: strings.drinkAt(
-                    strings.name(of: drink.key),
+                    strings.name(of: drink),
                     ClockText.time(drink.date, in: model.timeZone)
                 ),
                 note: note(on: drink),
@@ -145,6 +158,7 @@ struct QuestionScreen: View {
 
 struct NoticeScreen: View {
     let notice: WatchModel.Notice
+    let isShared: Bool
     let dismiss: () -> Void
 
     @Environment(\.watchStrings) private var strings
@@ -152,7 +166,11 @@ struct NoticeScreen: View {
     var body: some View {
         switch notice {
         case .full:
-            screen(strings.limitTitle(Int(DrinkCatalog.maxUnits)), strings.limitNote, "full")
+            screen(
+                strings.limitTitle(Int(DrinkCatalog.maxUnits)),
+                isShared ? strings.sharedLimitNote : strings.limitNote,
+                "full"
+            )
         case let .refused(count):
             screen(strings.refusedTitle(count), strings.refusedNote, "refused")
         }

@@ -604,6 +604,21 @@ final class SessionViewModelTests: XCTestCase {
         XCTAssertFalse(viewModel.isBusy)
     }
 
+    /// With the drink long delivered, nothing is on the wire that would send the
+    /// `end` along when it completes.
+    func testEndingLongAfterTheLastDrinkStillSendsTheEnd() async {
+        await signIn(ongoingJSON: v2OngoingJSON(id: "-V2Ops"))
+        let spy = SpyWriter()
+        let viewModel = makeViewModel(spy)
+
+        viewModel.addUnit()
+        await waitUntil { viewModel.pendingOpCount == 0 }
+        viewModel.saveSession()
+        await waitUntil { spy.applied.count == 2 }
+
+        XCTAssertEqual(spy.appliedTypes, ["add_entry", "end"])
+    }
+
     func testStartingAFreshV2SessionSendsAStartOp() async {
         await signIn()
         SessionConnectivity.shared.apply([

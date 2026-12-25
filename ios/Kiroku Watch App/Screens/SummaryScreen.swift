@@ -26,7 +26,7 @@ struct SummaryScreen: View {
                     }
                 }
                 NightBarView(bar: summary.bar, palette: palette)
-                Facts(items: facts)
+                Facts(items: facts(strings.duration), spoken: facts(strings.spokenDuration))
                     .padding(.bottom, layout.messageGap / 2)
                     .accessibilityIdentifier("summary")
                 Pill(strings.done, .plain, action: dismiss)
@@ -36,7 +36,7 @@ struct SummaryScreen: View {
         }
     }
 
-    private var facts: [String] {
-        [strings.drinks(summary.drinkCount), summary.duration.map(strings.duration)].compactMap { $0 }
+    private func facts(_ duration: (TimeInterval) -> String) -> [String] {
+        [strings.drinks(summary.drinkCount), summary.duration.map(duration)].compactMap { $0 }
     }
 }

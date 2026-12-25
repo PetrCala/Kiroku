@@ -16,10 +16,15 @@ final class WatchAppHost {
     private(set) var model: WatchModel?
 
     @ObservationIgnored private let phone: WatchProfileStore
+    @ObservationIgnored private let makeService: (WatchProfileStore) -> PhoneSessionService
     @ObservationIgnored private var service: PhoneSessionService?
 
-    init(phone: WatchProfileStore = .shared) {
+    init(
+        phone: WatchProfileStore = .shared,
+        makeService: @escaping (WatchProfileStore) -> PhoneSessionService = { PhoneSessionService(phone: $0) }
+    ) {
         self.phone = phone
+        self.makeService = makeService
     }
 
     func start() {
@@ -37,6 +42,7 @@ final class WatchAppHost {
         guard WatchAppHost.showsRebuild(isOn: phone.isRebuildOn, live: phone.live) else {
             service?.stop()
             service = nil
+            model?.stop()
             model = nil
             DrinkLogCenter.logger = nil
             // The old screens log nothing from outside the app.
@@ -46,7 +52,7 @@ final class WatchAppHost {
         guard model == nil else {
             return
         }
-        let service = PhoneSessionService(phone: phone)
+        let service = makeService(phone)
         let model = WatchModel(service: service, profiles: phone)
         self.service = service
         self.model = model

@@ -70,6 +70,10 @@ final class FakeProfile: ProfileSource {
     func observe(_: AnyObject, _ handler: @escaping @MainActor () -> Void) {
         self.handler = handler
     }
+
+    func stopObserving(_: AnyObject) {
+        handler = nil
+    }
 }
 
 @MainActor

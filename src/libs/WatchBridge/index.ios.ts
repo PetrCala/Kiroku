@@ -28,6 +28,7 @@ import omitHeldSession from '@libs/omitHeldSession';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
+  Config,
   DrinkingSession,
   HeldSessionDelete,
   Preferences,
@@ -77,6 +78,7 @@ let sessionsByUser: UserDrinkingSessionsList | undefined;
 let heldSessionDelete: HeldSessionDelete | undefined;
 let preferences: Preferences | undefined;
 let preferredLocale: Locale | undefined;
+let config: Config | undefined;
 let lastPayloadKey: string | undefined;
 let isInitialized = false;
 
@@ -204,6 +206,7 @@ async function pushCredentialToWatch(): Promise<void> {
             sessions,
             ongoingSessionId,
             locale: preferredLocale,
+            autoCloseDefaultHours: config?.auto_close_default_hours,
           }),
         )
       : undefined;
@@ -333,11 +336,14 @@ function init(): void {
     },
   });
 
-  // Only to know that the flags have their overrides. `FeatureFlags` reads
-  // them from the same key.
+  // Also says that the flags have their overrides: `FeatureFlags` reads them
+  // from the same key.
   Onyx.connectWithoutView({
     key: ONYXKEYS.CONFIG,
-    callback: () => onSourceChange(ONYXKEYS.CONFIG),
+    callback: value => {
+      config = value ?? undefined;
+      onSourceChange(ONYXKEYS.CONFIG);
+    },
   });
 }
 
