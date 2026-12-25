@@ -44,21 +44,52 @@ struct LogDrinkIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        if let reply = await Self.log(drink, with: DrinkLogCenter.logger) {
-            return .result(dialog: IntentDialog("\(reply)"))
-        }
+        let reply = await Self.log(drink, with: DrinkLogCenter.logger)
 
-        let question = IntentDialog(LocalizedStringResource("Open Kiroku to log your drink?", table: "Intents"))
-        guard #available(watchOS 26.0, *) else {
-            // This one always asks first. There is no quiet way before 26.
-            throw needsToContinueInForegroundError(question, continuation: nil)
-        }
-        guard systemContext.currentMode.canContinueInForeground else {
+        switch Self.ending(after: reply, canOpenApp: canOpenApp) {
+        case let .say(reply):
+            return .result(dialog: IntentDialog("\(reply)"))
+        case .openApp:
+            let question = IntentDialog(LocalizedStringResource("Open Kiroku to log your drink?", table: "Intents"))
+            guard #available(watchOS 26.0, *) else {
+                // This one always asks first. There is no quiet way before 26.
+                throw needsToContinueInForegroundError(question, continuation: nil)
+            }
+            throw needsToContinueInForegroundError(question, alwaysConfirm: false)
+        case .sayNothingWasLogged:
             return .result(dialog: IntentDialog(
                 LocalizedStringResource("Nothing was logged. Open Kiroku on your watch.", table: "Intents")
             ))
         }
-        throw needsToContinueInForegroundError(question, alwaysConfirm: false)
+    }
+
+    /// Whether the system would bring the app forward now. Throwing the error
+    /// when it wouldn't ends in a message of the system's own, which doesn't
+    /// say that the drink wasn't logged.
+    private var canOpenApp: Bool {
+        guard #available(watchOS 26.0, *) else {
+            return true
+        }
+        return systemContext.currentMode.canContinueInForeground
+    }
+
+    /// How the intent ends.
+    enum Ending: Equatable {
+        /// With the answer to a logged drink.
+        case say(String)
+        /// Nothing was logged, and the app opens.
+        case openApp
+        /// Nothing was logged, and the app can't be opened from here.
+        case sayNothingWasLogged
+    }
+
+    /// - Parameter reply: what ``log(_:with:)`` gave, `nil` when nothing was
+    ///   logged.
+    static func ending(after reply: String?, canOpenApp: @autoclosure () -> Bool) -> Ending {
+        if let reply {
+            return .say(reply)
+        }
+        return canOpenApp() ? .openApp : .sayNothingWasLogged
     }
 
     /// How long an answer may wait for the drink to reach the server. The
