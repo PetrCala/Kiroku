@@ -3,12 +3,16 @@ import {View} from 'react-native';
 import Button from '@components/Button';
 import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
+import useGroupsEnabled from '@hooks/useGroupsEnabled';
 import useLocalize from '@hooks/useLocalize';
+import useNetwork from '@hooks/useNetwork';
 import usePlus from '@hooks/usePlus';
 import usePlusLab from '@hooks/usePlusLab';
+import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useThemeStyles from '@hooks/useThemeStyles';
 import DateUtils from '@libs/DateUtils';
 import Navigation from '@libs/Navigation/Navigation';
+import {getOwnStore} from '@libs/Plus/ownStore';
 import getPlusNow from '@libs/Plus/time';
 import ROUTES from '@src/ROUTES';
 import PlusNoticeText from './PlusNoticeText';
@@ -17,7 +21,6 @@ import PlusPerks from './PlusPerks';
 import {
   formatPlusDate,
   formatTrial,
-  getOwnStore,
   getStoreName,
   getTrialEnd,
 } from './plusTexts';
@@ -30,6 +33,7 @@ function OfferFooter({purchase}: PlusOfferProps) {
   const styles = useThemeStyles();
   const {translate, preferredLocale} = useLocalize();
   const {state} = usePlus();
+  const {isOffline} = useNetwork();
   const lab = usePlusLab();
   const {isSoldHere, offering, activity, notice, isPending, isOwned} = purchase;
 
@@ -43,8 +47,10 @@ function OfferFooter({purchase}: PlusOfferProps) {
   if (isPending) {
     return <PlusNoticeText notice={notice} />;
   }
+  // Without a connection nobody says who they are, and nothing can be bought.
+  const isOutOfReach = offering === null || (!state.isKnown && isOffline);
   // Until it's known who they are, nothing is sold: they may have it already.
-  if (offering === undefined || !state.isKnown) {
+  if (!isOutOfReach && (offering === undefined || !state.isKnown)) {
     return (
       <>
         <PlusNoticeText notice={notice} />
@@ -61,7 +67,7 @@ function OfferFooter({purchase}: PlusOfferProps) {
       </>
     );
   }
-  if (offering === null) {
+  if (isOutOfReach || !offering) {
     return (
       <>
         <PlusNoticeText
@@ -72,6 +78,7 @@ function OfferFooter({purchase}: PlusOfferProps) {
         </Text>
         <Button
           large
+          isLoading={offering === undefined}
           text={translate('supporter.paywallScreen.retry')}
           onPress={purchase.reload}
         />
@@ -148,6 +155,8 @@ function PlusOffer({purchase}: PlusOfferProps) {
   const {translate, preferredLocale} = useLocalize();
   const {isPlanOn, state} = usePlus();
   const lab = usePlusLab();
+  const hasSharedSessions = useSharedSessionsEnabled();
+  const hasCrews = useGroupsEnabled();
 
   const ended =
     state.status === 'expired' && state.endsAt !== undefined
@@ -195,7 +204,7 @@ function PlusOffer({purchase}: PlusOfferProps) {
               {translate('plus.page.freeTitle')}
             </Text>
             <Text style={styles.mutedTextLabel}>
-              {translate('plus.page.freeText')}
+              {translate('plus.page.freeText', {hasSharedSessions, hasCrews})}
             </Text>
           </View>
         </>

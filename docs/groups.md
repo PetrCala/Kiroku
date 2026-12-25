@@ -43,7 +43,7 @@ Petr asked for groups like Strava clubs: see how friends in the group are doing,
 
 "Rounds" is out: it means something else in shared sessions already, and other drinking trackers use it as a name. "Club" and "team" sound organised or competitive.
 
-**The plural in Czech.** "Party" is the right plural of "parta", but on a screen it reads as parties. The section on the Friends tab therefore uses the singular as a collective, "Parta", and other texts are written so that they don't need the plural.
+**The plural in Czech.** "Party" is the right plural of "parta", but on a screen it reads as parties. The section on the Friends tab therefore uses the singular as a collective, "Parta", and other texts are written so that they don't need the plural. After a number it can't be misread, so there it's used ("Až 20 vlastních part").
 
 No trademark register was searched. That's worth doing before the name goes into a store listing.
 

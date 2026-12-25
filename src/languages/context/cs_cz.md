@@ -119,7 +119,7 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | unclaimed (drink)                | **nerozebraný** ("Nerozebrané drinky", "K rozebrání: 2"; in a round "volné: 2")     | nevyzvednutý               |
 | QR code                          | **QR kód**                                                                          |                            |
 | reset (an invite link)           | **vytvořit nový odkaz**                                                             | resetovat, obnovit         |
-| crew (a group of friends)        | **parta** (sg only, see below; the forms are in `GROUP_NOUN` in `cs_cz.ts`)         | party (pl), skupina, tým   |
+| crew (a group of friends)        | **parta** (plural only after a number; the forms are in `GROUP_NOUN` in `cs_cz.ts`) | party (pl), skupina, tým   |
 | leave (a crew)                   | **opustit** (partu)                                                                 | odejít z, vystoupit        |
 | owner (of a crew)                | **vlastník**                                                                        | majitel, zakladatel        |
 | admin (of a crew)                | **správce**                                                                         | admin, administrátor       |
@@ -142,6 +142,8 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | our own ad                       | **naše vlastní reklama**                                                            |                            |
 | coin (Kiroku Plus)               | **mince** ("mince u jména")                                                         | odznak, token              |
 | palette (calendar colors)        | **paleta**                                                                          | barevné schéma             |
+| subscription (Kiroku Plus)       | **předplatné** (named, not left out: "Předplatné se obnovuje…")                     | odběr, členství            |
+| change (the palette worn)        | **změnit** (paletu)                                                                 | vzít si, obléknout         |
 | tab (at a bar)                   | **lístek** ("na lístek", "na lístku")                                               | účet, účtenka              |
 | morning (part of day)            | **ráno**                                                                            |                            |
 | lunchtime (part of day)          | **poledne**                                                                         | oběd                       |
@@ -164,10 +166,11 @@ The parts of the day exist for the default session name
 whether anyone ate. A session with no time of day is named after the weekday
 noun alone ("Pátek").
 
-A crew is **parta**, and its plural never appears on screen. "Party" is correct
-Czech for more than one of them, but on a phone it reads as the English word. The
-section on the Friends tab uses the singular as a collective ("Parta · 2"), and
-other texts are worded so that they need no plural. The genitive singular looks
+A crew is **parta**, and its plural appears on screen only after a number, where
+it can't be misread ("Až 20 vlastních part"). "Party" is correct Czech for more
+than one of them, but on a phone it reads as the English word. The section on the
+Friends tab uses the singular as a collective ("Parta · 2"), and other texts are
+worded so that they need no plural. The genitive singular looks
 the same ("Nastavení party", "Pozvat lidi do party") and is fine, because the
 preposition or the noun before it says which one it is. No string spells the noun
 out: every form comes from `GROUP_NOUN` at the top of `cs_cz.ts`. A crew's own

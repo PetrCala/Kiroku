@@ -60,6 +60,7 @@ import type {
   SupporterRenewalDateParams,
   PlusCountParams,
   PlusDateParams,
+  PlusFreeParams,
   PlusPaletteNameParams,
   PlusRenewalParams,
   PlusStoreParams,
@@ -1034,8 +1035,14 @@ export default {
         },
       },
       freeTitle: 'Always free',
-      freeText:
-        'Logging, your whole history, friends, sessions together and statistics.',
+      freeText: ({hasSharedSessions, hasCrews}: PlusFreeParams) =>
+        `${[
+          'Logging',
+          'your whole history',
+          'friends',
+          ...(hasSharedSessions ? ['sessions together'] : []),
+          ...(hasCrews ? [`joining a ${GROUP_NOUN.one}`] : []),
+        ].join(', ')} and statistics.`,
       perMonth: 'a month',
       getPlus: 'Get Kiroku Plus',
       startTrial: ({length}: PlusTrialParams) => `Try ${length} free`,
@@ -1046,7 +1053,7 @@ export default {
       renewal: ({store}: PlusStoreParams) =>
         `Renews every month until you cancel. Cancel any time in ${store}.`,
       renewalAfterTrial: ({length, price, date, store}: PlusTermsTrialParams) =>
-        `${length} free, then ${price} a month from ${date}. Cancel any time in ${store}.`,
+        `${length} free, then ${price} a month from ${date} until you cancel. Cancel any time in ${store}.`,
       restore: 'Restore purchases',
       loading: 'Reaching the bar...',
       unavailable:
@@ -1062,6 +1069,8 @@ export default {
       restoreEmpty:
         'We found no Kiroku Plus on this store account. If you bought it with another one, sign in to that one first.',
       restored: 'Welcome back. Plus is on again.',
+      otherAccount:
+        'This subscription belongs to another Kiroku account. Sign in to that one to use it.',
     },
     member: {
       title: 'Kiroku has you on the tab',
@@ -1110,7 +1119,7 @@ export default {
       },
       spritz: {
         title: 'Your calendar would look good in a Spritz.',
-        text: 'Try on six palettes named for drinks, and keep one with Plus.',
+        text: 'Try on six palettes named for drinks, and keep any of them with Plus.',
         button: 'Try one on',
       },
       coin: {
@@ -1124,8 +1133,7 @@ export default {
         button: 'Show me',
       },
       photos: {
-        title: ({count}: PlusCountParams) =>
-          `${count} photos and it's not even midnight?`,
+        title: ({count}: PlusCountParams) => `${count} photos not enough?`,
         text: ({count}: PlusCountParams) =>
           `Plus makes room for ${count} on one session.`,
         button: 'Make room',

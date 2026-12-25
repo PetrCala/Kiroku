@@ -61,6 +61,7 @@ import type {
   SupporterRenewalDateParams,
   PlusCountParams,
   PlusDateParams,
+  PlusFreeParams,
   PlusPaletteNameParams,
   PlusRenewalParams,
   PlusStoreParams,
@@ -78,7 +79,7 @@ import type {
 /**
  * What a group is called on screen, and nowhere else: a different name is a
  * change of these forms (docs/groups.md, section 2). The plural "party" reads
- * like the English word, so there's no plural here and no text needs one. The
+ * like the English word, so a text only takes the plural after a number. The
  * words that agree with the noun's gender are here too.
  */
 const GROUP_NOUN = {
@@ -87,6 +88,9 @@ const GROUP_NOUN = {
   dative: 'partě',
   accusative: 'partu',
   locative: 'partě',
+  /** After a number: from 2 to 4, and from 5 up */
+  few: 'party',
+  many: 'part',
   thisAccusative: 'tuto partu',
   oneOfYoursAccusative: 'některou ze svých',
   /** On a label, or first in a sentence */
@@ -1052,7 +1056,8 @@ export default {
       perks: {
         adFree: {title: 'Žádné reklamy', text: 'Ani ty naše.'},
         extraPalettes: {
-          title: ({count}: PlusCountParams) => `Další palety: ${count}`,
+          title: ({count}: PlusCountParams) =>
+            `${count} ${pluralizeCzech('další paleta', 'další palety', 'dalších palet', count)}`,
           text: 'Pojmenované po drincích. Vaše večery v nich uvidí i přátelé.',
         },
         customPalette: {
@@ -1065,13 +1070,14 @@ export default {
         },
         crews: {
           title: ({count}: PlusCountParams) =>
-            `Vlastní ${GROUP_NOUN.nominative}? Klidně ${count}.`,
+            `Až ${count} ${pluralizeCzech(`vlastní ${GROUP_NOUN.nominative}`, `vlastní ${GROUP_NOUN.few}`, `vlastních ${GROUP_NOUN.many}`, count)}`,
           text: 'Založte jednu do práce a druhou pro všechny ostatní.',
         },
         people: {
           title: ({count}: PlusCountParams) =>
             `${count} ${pluralizeCzech('člověk', 'lidé', 'lidí', count)} v jedné relaci`,
-          text: ({count}: PlusCountParams) => `Bez Plus jich je ${count}.`,
+          text: ({count}: PlusCountParams) =>
+            `Bez Plus jich ${pluralizeCzech('je', 'jsou', 'je', count)} ${count}.`,
         },
         photos: {
           title: ({count}: PlusCountParams) =>
@@ -1080,8 +1086,14 @@ export default {
         },
       },
       freeTitle: 'Vždycky zdarma',
-      freeText:
-        'Zaznamenávání, celá historie, přátelé, společné relace a statistiky.',
+      freeText: ({hasSharedSessions, hasCrews}: PlusFreeParams) =>
+        `${[
+          'Zaznamenávání',
+          'celá historie',
+          'přátelé',
+          ...(hasSharedSessions ? ['společné relace'] : []),
+          ...(hasCrews ? [`připojení k ${GROUP_NOUN.dative}`] : []),
+        ].join(', ')} a statistiky.`,
       perMonth: 'měsíčně',
       getPlus: 'Pořídit Kiroku Plus',
       startTrial: ({length}: PlusTrialParams) => `Vyzkoušet ${length} zdarma`,
@@ -1090,9 +1102,9 @@ export default {
       trialMonths: ({count}: PlusCountParams) =>
         `${count} ${pluralizeCzech('měsíc', 'měsíce', 'měsíců', count)}`,
       renewal: ({store}: PlusStoreParams) =>
-        `Obnovuje se každý měsíc, dokud ho nezrušíte. Zrušit ho můžete kdykoli v ${store}.`,
+        `Předplatné se obnovuje každý měsíc, dokud ho nezrušíte. Zrušit ho můžete kdykoli v ${store}.`,
       renewalAfterTrial: ({length, price, date, store}: PlusTermsTrialParams) =>
-        `${length} zdarma, potom ${price} měsíčně od ${date}. Zrušit ho můžete kdykoli v ${store}.`,
+        `${length} zdarma, potom ${price} měsíčně od ${date}, dokud předplatné nezrušíte. Zrušit ho můžete kdykoli v ${store}.`,
       restore: 'Obnovit nákupy',
       loading: 'Volám na bar…',
       unavailable:
@@ -1107,29 +1119,31 @@ export default {
       restoreEmpty:
         'Na tomto účtu v obchodě jsme Kiroku Plus nenašli. Pokud jste ho koupili přes jiný účet, nejdřív se přihlaste k němu.',
       restored: 'Vítejte zpátky. Plus zase platí.',
+      otherAccount:
+        'Toto předplatné patří k jinému účtu v Kiroku. Přihlaste se k němu, ať ho můžete používat.',
     },
     member: {
       title: 'Kiroku už máš na lístku',
       renews: ({date, store, price}: PlusRenewalParams) =>
         price
-          ? `Obnoví se ${date} za ${price} v ${store}.`
-          : `Obnoví se ${date} v ${store}.`,
+          ? `${date} se předplatné v ${store} obnoví za ${price}.`
+          : `${date} se předplatné v ${store} obnoví.`,
       ends: ({date}: PlusDateParams) => `Platí do ${date}. Už se neobnoví.`,
       neverEnds: 'Je to na nás, napořád.',
       giftUntil: ({date}: PlusDateParams) => `Je to na nás do ${date}.`,
       paymentFailed: ({store}: PlusStoreParams) =>
-        `Poslední platba neprošla. Upravte ji v ${store}, ať o Plus nepřijdete.`,
+        `Poslední platba neprošla. Zkontrolujte platební údaje v ${store}, ať o Plus nepřijdete.`,
       paused: ({store}: PlusStoreParams) => `Pozastaveno v ${store}.`,
       ended: ({date}: PlusDateParams) =>
         `Plus skončilo ${date}. Všechno, co jste zaznamenali, tu zůstává.`,
       otherStore: ({store}: PlusStoreParams) =>
         `Pořídili jste ho v ${store}, spravuje se tedy tam.`,
       manage: 'Spravovat nebo zrušit',
-      wearPalette: 'Vzít si jinou paletu',
+      wearPalette: 'Změnit paletu',
       mixPalette: 'Namíchat vlastní',
       startCrew: `Založit další ${GROUP_NOUN.accusative}`,
       deleteNote: ({store}: PlusStoreParams) =>
-        `Smazáním Kiroku ani účtu předplatné neskončí. Ukončíte ho jen v ${store}.`,
+        `Smazáním aplikace ani účtu v Kiroku předplatné neskončí. Ukončíte ho jen v ${store}.`,
     },
     settings: {
       text: 'Bez reklam, víc palet a mince u jména',
@@ -1155,7 +1169,7 @@ export default {
       },
       spritz: {
         title: 'Tvému kalendáři by slušel Spritz.',
-        text: 'Vyzkoušejte si šest palet pojmenovaných po drincích. S Plus vám jedna zůstane.',
+        text: 'Vyzkoušejte si šest palet pojmenovaných po drincích. S Plus si necháte kteroukoli.',
         button: 'Vyzkoušet',
       },
       coin: {
@@ -1170,7 +1184,7 @@ export default {
       },
       photos: {
         title: ({count}: PlusCountParams) =>
-          `${count} ${pluralizeCzech('fotografie', 'fotografie', 'fotografií', count)}, a ještě není ani půlnoc?`,
+          `${count} ${pluralizeCzech('fotografie', 'fotografie', 'fotografií', count)} nestačí?`,
         text: ({count}: PlusCountParams) =>
           `S Plus se jich do jedné relace vejde ${count}.`,
         button: 'Udělat místo',
@@ -1186,7 +1200,7 @@ export default {
             : `Zdarma můžete založit nejvýš ${count}. Tahle by byla navíc.`,
         lockedTitle: `Založení ${GROUP_NOUN.genitive} je součástí Kiroku Plus.`,
         text: ({count}: PlusCountParams) =>
-          `S Kiroku Plus jich můžete založit až ${count}. Připojit se k cizí ${GROUP_NOUN.dative} nikdy nic nestojí.`,
+          `S Kiroku Plus jich můžete založit až ${count}. Připojit se k ${GROUP_NOUN.dative} někoho jiného nikdy nic nestojí.`,
       },
       photos: {
         title: ({count}: PlusCountParams) =>

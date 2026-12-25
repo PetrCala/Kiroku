@@ -296,6 +296,12 @@ type PlusCountParams = {
   count: number;
 };
 
+/** What the app has of the things that never cost anything. */
+type PlusFreeParams = {
+  hasSharedSessions: boolean;
+  hasCrews: boolean;
+};
+
 /** A length of time, already written out ("14 days"). */
 type PlusTrialParams = {
   length: string;
@@ -415,6 +421,7 @@ export type {
   SupporterRenewalDateParams,
   PlusCountParams,
   PlusDateParams,
+  PlusFreeParams,
   PlusPaletteNameParams,
   PlusRenewalParams,
   PlusStoreParams,
