@@ -22,6 +22,7 @@ import * as DSUtils from '@libs/DrinkingSessionUtils';
 import type {AddEntryOverrides} from '@libs/DrinkingSessionUtils';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
+import getParkedSessionWrites from '@libs/getParkedSessionWrites';
 import getPlatform from '@libs/getPlatform';
 import * as LiveSessionCache from '@libs/LiveSessionCache';
 import omitHeldSession from '@libs/omitHeldSession';
@@ -217,7 +218,7 @@ function sessionWriteAckData(sessionId: DrinkingSessionId): OnyxUpdate {
  * and isn't told again.
  */
 function resendUnsyncedSessionWrites(): void {
-  const entries = Object.values(unsyncedSessionWrites ?? {});
+  const entries = getParkedSessionWrites(unsyncedSessionWrites);
   if (entries.length === 0) {
     return;
   }

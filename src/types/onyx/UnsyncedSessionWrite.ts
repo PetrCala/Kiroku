@@ -30,8 +30,14 @@ type UnsyncedSessionWrite = {
   enqueuedAt: Timestamp;
 };
 
-/** All parked session writes, keyed by session id. */
-type UnsyncedSessionWriteList = Record<DrinkingSessionId, UnsyncedSessionWrite>;
+/**
+ * All parked session writes, keyed by session id. A `null` is a cleared one that
+ * phones can keep in storage (`getParkedSessionWrites`).
+ */
+type UnsyncedSessionWriteList = Record<
+  DrinkingSessionId,
+  UnsyncedSessionWrite | null
+>;
 
 export default UnsyncedSessionWrite;
 export type {UnsyncedSessionWriteList};
