@@ -1,0 +1,8 @@
+Otevřete večer záložku Přátelé a nahoře uvidíte, kdo právě pije.
+
+- Seznam přátel se ukáže hned, jakmile záložku otevřete
+- Na žádost o přátelství odpovíte přímo na profilu
+- Neodeslané drinky v aplikaci zůstanou i po pádu nebo restartu
+- Když se změnu nepodaří uložit, aplikace vám to řekne
+- Po půlnoci se kalendář sám posune na nový den
+- Tlačítko Zpět u poznámky už nezavře celou relaci
