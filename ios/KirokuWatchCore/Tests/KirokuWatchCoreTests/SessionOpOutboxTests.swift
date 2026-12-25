@@ -167,6 +167,55 @@ final class SessionOpOutboxTests: XCTestCase {
         }
     }
 
+    func testDiscardingASessionKeepsTheRetryOfAnEarlierOne() {
+        let outbox = SessionOpOutbox()
+        _ = outbox.enqueue(op("end", sessionId: "-Earlier"))
+        _ = outbox.enqueue(op("drink", sessionId: "-Gone"))
+        guard case let .scheduleRetry(generation, _) = outbox.sendCompleted(.transient) else {
+            return XCTFail("a failed send is tried again")
+        }
+        outbox.dropOps(forSessionId: "-Gone")
+        XCTAssertEqual(sentOp(outbox.retryTimerFired(generation: generation))?.opId, "op-end")
+    }
+
+    func testNothingGoesOutWhileHeld() {
+        let outbox = SessionOpOutbox()
+        _ = outbox.enqueue(op("e1"))
+        _ = outbox.enqueue(op("e2"))
+        outbox.hold()
+        XCTAssertEqual(outbox.sendCompleted(.success), .none, "one on the wire still gets its answer")
+        XCTAssertEqual(outbox.enqueue(op("e3")), .none)
+        XCTAssertEqual(outbox.resume(), .none)
+        XCTAssertEqual(outbox.snapshot().map(\.opId), ["op-e2", "op-e3"])
+        XCTAssertEqual(sentOp(outbox.release())?.opId, "op-e2", "and it goes on where it was")
+    }
+
+    func testARetryThatComesDueWhileHeldGoesOutAfterwards() {
+        let outbox = SessionOpOutbox()
+        _ = outbox.enqueue(op("e1"))
+        guard case let .scheduleRetry(generation, _) = outbox.sendCompleted(.transient) else {
+            return XCTFail("a failed send is tried again")
+        }
+        outbox.hold()
+        XCTAssertEqual(outbox.retryTimerFired(generation: generation), .none)
+        XCTAssertEqual(sentOp(outbox.release())?.opId, "op-e1")
+    }
+
+    func testAnOpThatCannotBeSentNowWaitsWithoutATimer() {
+        let outbox = SessionOpOutbox(baseRetryMillis: 100, maxRetryMillis: 1_000)
+        _ = outbox.enqueue(op("e1"))
+        for _ in 0..<5 {
+            outbox.sendPostponed()
+            XCTAssertEqual(outbox.pendingCount, 1)
+            XCTAssertEqual(sentOp(outbox.resume())?.opId, "op-e1")
+        }
+        XCTAssertEqual(
+            outbox.sendCompleted(.transient),
+            .scheduleRetry(generation: 2, delayMillis: 100),
+            "waiting wasn't a failure"
+        )
+    }
+
     func testRestoreResumesAQueuePersistedAcrossALaunch() {
         let outbox = SessionOpOutbox()
         _ = outbox.enqueue(op("e1"))

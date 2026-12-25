@@ -65,6 +65,8 @@ public final class SessionOpOutbox {
     private var transientFailures = 0
     /// Bumped whenever the schedule changes, so a stale retry fire is ignored.
     private var retryGeneration = 0
+    /// Nothing is handed out while this is set.
+    private var isHeld = false
 
     /// - Parameters:
     ///   - baseRetryMillis: the first backoff after a transient failure.
@@ -142,6 +144,24 @@ public final class SessionOpOutbox {
         }
     }
 
+    /// The op the outbox last handed out can't be sent now, for want of a
+    /// credential. That's no failure: it stays at the head without a timer, and
+    /// goes out with the next ``resume()`` or ``enqueue(_:)``.
+    public func sendPostponed() {
+        sendingId = nil
+    }
+
+    /// Hand nothing out until ``release()``. An op already on the wire goes on.
+    public func hold() {
+        isHeld = true
+    }
+
+    /// End a ``hold()`` and send the head op if there is one.
+    public func release() -> Command {
+        isHeld = false
+        return sendNextIfIdle()
+    }
+
     /// A retry timer fired. Ignored when a newer enqueue or failure superseded
     /// it; otherwise the head op goes out again.
     public func retryTimerFired(generation: Int) -> Command {
@@ -161,12 +181,11 @@ public final class SessionOpOutbox {
     /// taken back: the next op still waits for its answer, but it isn't sent
     /// again whatever that answer is.
     ///
-    /// Used when a session is discarded: the session is about to be deleted, so
-    /// its queued drinks have nowhere to land, and sending them would either
-    /// resurrect the session or pile up refusals.
+    /// Used when a session is discarded: its queued drinks have nowhere to land,
+    /// and sending them would either resurrect the session or pile up refusals.
+    /// An armed retry stays armed, because it may be for another session's op.
     public func dropOps(forSessionId sessionId: String) {
         pending.removeAll { $0.sessionId == sessionId }
-        retryGeneration += 1
     }
 
     /// Forget the refused ops the caller has now reported.
@@ -186,6 +205,7 @@ public final class SessionOpOutbox {
     public func restore(_ ops: [SessionOp]) {
         pending = ops
         sendingId = nil
+        isHeld = false
         transientFailures = 0
         retryGeneration += 1
     }
@@ -193,7 +213,7 @@ public final class SessionOpOutbox {
     // MARK: - Internals
 
     private func sendNextIfIdle() -> Command {
-        guard !isSending, let next = pending.first else {
+        guard !isSending, !isHeld, let next = pending.first else {
             return .none
         }
         sendingId = next.opId
