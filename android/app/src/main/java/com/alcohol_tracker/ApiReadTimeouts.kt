@@ -10,12 +10,13 @@ import okhttp3.Interceptor
 /**
  * Lets the app give up a connection to the server that died with the network it was opened on.
  *
- * All requests to a host share one HTTP/2 connection. When a network goes away and the system
- * doesn't close its connections (seen on Android 7.0), OkHttp goes on using the dead one. Only a
- * read timeout makes it check: it pings the server, and a connection that doesn't answer within a
- * second gets no new requests. React Native sets no timeouts, and a request aborted from
- * JavaScript doesn't count as one. So the app's health probe hung on the dead connection every
- * time, and the app stayed offline until it was restarted.
+ * All requests to a host share one HTTP/2 connection. Android closes it when the network's address
+ * goes away, but a network can also die and keep its address (the Android 7 emulator does that with
+ * mobile data off). OkHttp then goes on using the dead connection. Only a read timeout makes it
+ * check: it pings the server, and a connection that doesn't answer within a second gets no new
+ * requests. React Native sets no timeouts, and a request aborted from JavaScript doesn't count as
+ * one. So the app's health probe hung on the dead connection every time, and the app stayed offline
+ * until it was restarted.
  *
  * A ping interval for all connections would also find a dead one, but it would cut off photo
  * uploads on a slow network, where the ping waits behind the data.
