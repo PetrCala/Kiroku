@@ -28,6 +28,9 @@ It's started by hand and gates nothing. iOS isn't covered.
 | `phone`       | 17 (API 37.2)    | The newest version                                                                              |
 | `tablet`      | 16 (API 36)      | From this version on, large screens ignore the app's portrait lock (`MainActivity.kt`)          |
 
+The phone runs with the three navigation buttons, because the gesture bar crashes the graphics of that
+emulator image (`scripts/bootEmulator.sh`). The tablet has the gesture bar.
+
 A flow fails when a step isn't on the screen in time. A crash or an ANR of the app fails the run too,
 even when every step passed: `scripts/run.sh` reads them from the device's log and prints the stack.
 **A green run says nothing about looks.** A keyboard over a field or a cut-off button passes, so look
