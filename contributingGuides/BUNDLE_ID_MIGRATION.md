@@ -1015,14 +1015,6 @@ Mechanical, harmless to the build, and wrong if read literally:
 - [`.claude/skills/ios-signing/SKILL.md:111-113`](../.claude/skills/ios-signing/SKILL.md)
   still lists the watch App IDs as `…alcohol-tracker.watchkitapp` /
   `…alcohol-tracker.adhoc.watchkitapp`.
-- [`docs/apple-watch-mvp.md:33-35`](../docs/apple-watch-mvp.md) says all three
-  schemes build only `kiroku` + `kirokuTests` and that no scheme builds the
-  watch app. All three do build it, which is what makes the watch screenshot
-  mandatory above.
-- [`docs/apple-watch-mvp.md:38`](../docs/apple-watch-mvp.md) gives the watch
-  bundle id as `com.kiroku.app.watch`. The real one is
-  `com.kiroku.app.watchkitapp`, as the same file says at `:125-126`; the
-  find-and-replace preserved a pre-existing error.
 - [`contributingGuides/IOS_ADHOC_COEXIST.md:7-10`](./IOS_ADHOC_COEXIST.md) now
   reads "until this change every device configuration resolved to the same
   bundle id (`com.kiroku.app`)", which rewrites history: that sentence is about

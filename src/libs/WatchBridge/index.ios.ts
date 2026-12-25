@@ -1,8 +1,9 @@
 /**
- * Phone-side JS wiring of the Apple Watch credential bridge (Phase 3 of
- * docs/apple-watch-mvp.md). Whenever a fresh Firebase ID token exists, it is
- * handed (with the current ongoing-session snapshot) to the native
- * `WatchBridge` module, which pushes it to the watch over WatchConnectivity.
+ * Phone-side JS wiring of the Apple Watch bridge (docs/apple-watch.md §6).
+ * Whenever a fresh Firebase ID token exists, it is handed (with the current
+ * ongoing-session snapshot, and what the watch's screens need to know about
+ * the user) to the native `WatchBridge` module, which pushes it to the watch
+ * over WatchConnectivity.
  *
  * Known limitation: iOS does not reliably run the RN JS bridge in the
  * background, so pushes only happen while the app is alive/foreground. The
@@ -10,6 +11,7 @@
  * the app on the phone.
  */
 import {NativeModules} from 'react-native';
+import pickBy from 'lodash/pickBy';
 import throttle from 'lodash/throttle';
 import Onyx from 'react-native-onyx';
 import {getKirokuApiEnv} from '@libs/ApiUtils';
@@ -19,10 +21,21 @@ import {getSessionTimezone} from '@libs/DrinkingSessionUtils';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import {isSchemaV2Session} from '@libs/SessionEntries';
+import {isOwnDrink} from '@libs/ServingHistory';
+import {isSharedSession} from '@libs/SharedSessionUtils';
 import Log from '@libs/Log';
+import omitHeldSession from '@libs/omitHeldSession';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {DrinkingSession} from '@src/types/onyx';
+import type {
+  DrinkingSession,
+  HeldSessionDelete,
+  Preferences,
+  UserDrinkingSessionsList,
+} from '@src/types/onyx';
+import type Locale from '@src/types/onyx/Locale';
+import type {UserID} from '@src/types/onyx/OnyxCommon';
+import buildWatchProfile from './buildWatchProfile';
 import type {WatchBridgeModule, WatchCredentialPayload} from './types';
 
 // Under jest the react-native mock has no NativeModules at all, hence the
@@ -31,9 +44,56 @@ const WatchBridge: WatchBridgeModule | undefined = NativeModules?.WatchBridge;
 
 const SIGNED_OUT_SENTINEL = 'signed-out';
 
-let ongoingSessionJson: string | undefined;
+/** What a push is put together from, besides the account. */
+type Source =
+  | 'auth'
+  | typeof ONYXKEYS.ONGOING_SESSION_DATA
+  | typeof ONYXKEYS.CACHED_DRINKING_SESSIONS
+  | typeof ONYXKEYS.HELD_SESSION_DELETE
+  | typeof ONYXKEYS.PREFERENCES
+  | typeof ONYXKEYS.NVP_PREFERRED_LOCALE
+  | typeof ONYXKEYS.CONFIG;
+
+/**
+ * The sources that haven't been heard from since launch. The watch takes what
+ * a push leaves out as gone, so none goes out before all of them have: a live
+ * session that isn't read yet would look like an ended one, a flag like one
+ * that is off, and an account Firebase hasn't restored like a sign-out. On a
+ * device they can arrive in any order.
+ */
+const unheardSources = new Set<Source>([
+  'auth',
+  ONYXKEYS.ONGOING_SESSION_DATA,
+  ONYXKEYS.CACHED_DRINKING_SESSIONS,
+  ONYXKEYS.HELD_SESSION_DELETE,
+  ONYXKEYS.PREFERENCES,
+  ONYXKEYS.NVP_PREFERRED_LOCALE,
+  ONYXKEYS.CONFIG,
+]);
+let isReadyToPush = false;
+
+let ongoingSession: DrinkingSession | undefined;
+let sessionsByUser: UserDrinkingSessionsList | undefined;
+let heldSessionDelete: HeldSessionDelete | undefined;
+let preferences: Preferences | undefined;
+let preferredLocale: Locale | undefined;
 let lastPayloadKey: string | undefined;
 let isInitialized = false;
+
+type SerializeOptions = {
+  /**
+   * The same session in the cached list. One that was shared after it started
+   * is marked as such there first.
+   */
+  storedCopy?: DrinkingSession;
+
+  /**
+   * Send only this user's drinks, removed ones included. A shared session can
+   * hold everyone's, and a context that is too large is refused whole, the
+   * token with it. Not for the old screens: they write the whole session back.
+   */
+  onlyDrinksOf?: UserID;
+};
 
 /**
  * Serialize the ongoing session into the exact shape the watch's Codable model
@@ -46,6 +106,7 @@ let isInitialized = false;
  */
 function serializeOngoingSession(
   session: DrinkingSession | undefined,
+  {storedCopy, onlyDrinksOf}: SerializeOptions = {},
 ): string | undefined {
   if (!session?.ongoing || !session.id) {
     return undefined;
@@ -61,7 +122,10 @@ function serializeOngoingSession(
     ongoing: true,
   };
   if (isSchemaV2Session(session)) {
-    const hasEntries = Object.keys(session.entries ?? {}).length > 0;
+    const entries = onlyDrinksOf
+      ? pickBy(session.entries, entry => isOwnDrink(entry, onlyDrinksOf))
+      : session.entries;
+    const hasEntries = Object.keys(entries ?? {}).length > 0;
     return JSON.stringify({
       ...base,
       schema_version: session.schema_version,
@@ -69,7 +133,10 @@ function serializeOngoingSession(
       ...(session.visibility !== undefined
         ? {visibility: session.visibility}
         : {}),
-      ...(hasEntries ? {entries: session.entries} : {}),
+      ...(isSharedSession(session) || isSharedSession(storedCopy)
+        ? {shared: true}
+        : {}),
+      ...(hasEntries ? {entries} : {}),
     });
   }
   const drinks: Record<string, Record<string, number>> = {};
@@ -93,9 +160,9 @@ function serializeOngoingSession(
 }
 
 /**
- * Gather the current credential (+ ongoing-session snapshot) and hand it to
- * the native module. Deduped here on the composed payload; the native side
- * dedupes again as a backstop before touching WCSession.
+ * Gather the current credential (+ ongoing-session snapshot and profile) and
+ * hand it to the native module. Deduped here on the composed payload; the
+ * native side dedupes again as a backstop before touching WCSession.
  */
 async function pushCredentialToWatch(): Promise<void> {
   if (!WatchBridge) {
@@ -113,13 +180,42 @@ async function pushCredentialToWatch(): Promise<void> {
     // Returns the cached token unless it is about to expire; only then does it
     // hit the network, so this is cheap to call on every trigger.
     const result = await user.getIdTokenResult();
+    // The refresh can take a while. Whoever signed out during it must not come
+    // back on the watch.
+    if (getFirebaseAuth().currentUser?.uid !== user.uid) {
+      return;
+    }
+    const sessionsV2Schema = FeatureFlags.isEnabled('SESSIONS_V2_SCHEMA');
+    const watchRebuild =
+      sessionsV2Schema && FeatureFlags.isEnabled('WATCH_REBUILD');
+    const sessions = omitHeldSession(sessionsByUser, heldSessionDelete)?.[
+      user.uid
+    ];
+    const ongoingSessionId = ongoingSession?.id;
+    const ongoingSessionJson = serializeOngoingSession(ongoingSession, {
+      storedCopy: ongoingSessionId ? sessions?.[ongoingSessionId] : undefined,
+      onlyDrinksOf: watchRebuild ? user.uid : undefined,
+    });
+    const profileJson = watchRebuild
+      ? JSON.stringify(
+          buildWatchProfile({
+            userID: user.uid,
+            preferences,
+            sessions,
+            ongoingSessionId,
+            locale: preferredLocale,
+          }),
+        )
+      : undefined;
     const payload: WatchCredentialPayload = {
       idToken: result.token,
       uid: user.uid,
       expiresAt: new Date(result.expirationTime).getTime(),
       apiEnv: getKirokuApiEnv(),
-      sessionsV2Schema: FeatureFlags.isEnabled('SESSIONS_V2_SCHEMA'),
+      sessionsV2Schema,
+      watchRebuild,
       ...(ongoingSessionJson ? {ongoingSession: ongoingSessionJson} : {}),
+      ...(profileJson ? {profile: profileJson} : {}),
     };
     const payloadKey = [
       payload.uid,
@@ -127,7 +223,9 @@ async function pushCredentialToWatch(): Promise<void> {
       payload.expiresAt,
       payload.apiEnv,
       payload.sessionsV2Schema,
+      payload.watchRebuild,
       ongoingSessionJson ?? '',
+      profileJson ?? '',
     ].join('|');
     if (payloadKey === lastPayloadKey) {
       return;
@@ -146,6 +244,25 @@ async function pushCredentialToWatch(): Promise<void> {
 // lands. 2s keeps the watch close behind while capping WCSession traffic.
 const throttledPush = throttle(pushCredentialToWatch, 2000);
 
+function requestPush(): void {
+  if (isReadyToPush) {
+    throttledPush();
+  }
+}
+
+/** A source has said something, for the first time or again. */
+function onSourceChange(source: Source): void {
+  requestPush();
+  if (!unheardSources.delete(source) || unheardSources.size > 0) {
+    return;
+  }
+  // Onyx can report a key as empty first and its value a tick later.
+  setTimeout(() => {
+    isReadyToPush = true;
+    requestPush();
+  }, 0);
+}
+
 function init(): void {
   if (isInitialized || !WatchBridge) {
     return;
@@ -155,15 +272,20 @@ function init(): void {
   // Fires on login, sign-out, and every token refresh, including the forced
   // `getIdToken(true)` the 407 path runs in Middleware/Reauthentication.ts,
   // so one listener covers "after login" and "after the 407 refresh".
-  getFirebaseAuth().onIdTokenChanged(() => {
-    throttledPush();
+  getFirebaseAuth().onIdTokenChanged(user => {
+    if (!user) {
+      // A sign-out needs nothing from the store, and waits for nothing.
+      pushCredentialToWatch();
+    }
+    onSourceChange('auth');
   });
 
   // App foreground: the recovery path after long background gaps, during
   // which no refresh could run (see the limitation note above).
-  AppStateMonitor.addBecameActiveListener(() => {
-    throttledPush();
-  });
+  AppStateMonitor.addBecameActiveListener(requestPush);
+
+  // A flag switched remotely reaches the watch without a restart.
+  FeatureFlags.subscribe(requestPush);
 
   // Ongoing-session changes; sign-out's Onyx.clear and the finalize/discard
   // `Onyx.set(null)` land here too and clear the mirrored snapshot.
@@ -173,9 +295,49 @@ function init(): void {
   Onyx.connect({
     key: ONYXKEYS.ONGOING_SESSION_DATA,
     callback: value => {
-      ongoingSessionJson = serializeOngoingSession(value ?? undefined);
-      throttledPush();
+      ongoingSession = value ?? undefined;
+      onSourceChange(ONYXKEYS.ONGOING_SESSION_DATA);
     },
+  });
+
+  Onyx.connectWithoutView({
+    key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+    callback: value => {
+      sessionsByUser = value ?? undefined;
+      onSourceChange(ONYXKEYS.CACHED_DRINKING_SESSIONS);
+    },
+  });
+
+  // A session the user just deleted stays in the list while that can be undone.
+  Onyx.connectWithoutView({
+    key: ONYXKEYS.HELD_SESSION_DELETE,
+    callback: value => {
+      heldSessionDelete = value ?? undefined;
+      onSourceChange(ONYXKEYS.HELD_SESSION_DELETE);
+    },
+  });
+
+  Onyx.connectWithoutView({
+    key: ONYXKEYS.PREFERENCES,
+    callback: value => {
+      preferences = value ?? undefined;
+      onSourceChange(ONYXKEYS.PREFERENCES);
+    },
+  });
+
+  Onyx.connectWithoutView({
+    key: ONYXKEYS.NVP_PREFERRED_LOCALE,
+    callback: value => {
+      preferredLocale = value ?? undefined;
+      onSourceChange(ONYXKEYS.NVP_PREFERRED_LOCALE);
+    },
+  });
+
+  // Only to know that the flags have their overrides. `FeatureFlags` reads
+  // them from the same key.
+  Onyx.connectWithoutView({
+    key: ONYXKEYS.CONFIG,
+    callback: () => onSourceChange(ONYXKEYS.CONFIG),
   });
 }
 

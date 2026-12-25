@@ -2,18 +2,22 @@
 //  WatchBridge.swift
 //  Kiroku
 //
-//  Phone-side half of the Phase 3 credential bridge (docs/apple-watch-mvp.md).
-//  JS calls `updateCredential` whenever a fresh Firebase ID token exists (login,
-//  token refresh, app foreground, ongoing-session change); this module holds
-//  the latest payload and pushes it to the watch via
-//  `WCSession.updateApplicationContext`, which is last-value-wins and delivered
-//  even when the watch app is not running.
+//  Phone-side half of the bridge to the watch app (docs/apple-watch.md §6).
+//  JS calls `updateCredential` whenever something the watch needs has changed
+//  (a fresh Firebase ID token, the ongoing session, the user's preferences, a
+//  feature flag); this module holds the latest payload and pushes it to the
+//  watch via `WCSession.updateApplicationContext`, which is last-value-wins and
+//  delivered even when the watch app is not running.
 //
 //  Wire contract (applicationContext; all values plist-safe, no NSNull):
 //    v: Int (schema version, 1)
 //    signedIn: Bool (false means: watch clears its cached credential)
 //    idToken: String, uid: String, expiresAt: Double (epoch ms), apiEnv: String
 //    ongoingSession: String (JSON of DrinkingSession fields; absent when none)
+//    sessionsV2Schema: Bool (the SESSIONS_V2_SCHEMA flag)
+//    watchRebuild: Bool (whether to show the rebuilt screens)
+//    profile: String (JSON of WatchProfile fields; absent while watchRebuild
+//      is false)
 //
 //  Deliberately no per-push timestamp key: WCSession suppresses byte-identical
 //  contexts and this module dedupes on the payload, both of which a
@@ -68,6 +72,12 @@ final class WatchBridge: NSObject {
             }
             if let sessionsV2Schema = credential["sessionsV2Schema"] as? Bool {
                 context["sessionsV2Schema"] = sessionsV2Schema
+            }
+            if let watchRebuild = credential["watchRebuild"] as? Bool {
+                context["watchRebuild"] = watchRebuild
+            }
+            if let profile = credential["profile"] as? String, !profile.isEmpty {
+                context["profile"] = profile
             }
             self.latest = context
             self.activateAndPush()
