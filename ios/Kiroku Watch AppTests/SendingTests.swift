@@ -358,6 +358,15 @@ final class SendingTests: XCTestCase {
         XCTAssertEqual(wire.acceptedNames, ["add_entry", "add_entry", "add_entry"])
     }
 
+    func testTheReconnectScreenFollowsThePhoneAtOnce() async {
+        let run = launch()
+        XCTAssertTrue(run.viewModel.needsReconnect)
+        await phonePushes(context())
+        XCTAssertFalse(run.viewModel.needsReconnect)
+        await phoneSignsOut()
+        XCTAssertTrue(run.viewModel.needsReconnect)
+    }
+
     func testTheAccountIsKnownAfterARelaunchWithoutAToken() async {
         await phonePushes(context(session: session("s")))
         connectivity.markCredentialRejected()

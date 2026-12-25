@@ -126,11 +126,11 @@ final class SessionConnectivity: NSObject, ObservableObject, @unchecked Sendable
     /// True when the watch has no usable token, which drives the
     /// "Open Kiroku on your phone to reconnect." UI. Time passing can flip
     /// this without a publish; action paths re-check via `CredentialStore`.
+    ///
+    /// Read from the store: the screens ask on ``credential``'s announcement,
+    /// which comes before the property has its new value.
     var needsPhoneReconnect: Bool {
-        guard let credential else {
-            return true
-        }
-        return credential.isStale
+        CredentialStore.load()?.isStale ?? true
     }
 
     override private convenience init() {

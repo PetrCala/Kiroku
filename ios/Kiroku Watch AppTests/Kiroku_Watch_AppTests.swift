@@ -696,7 +696,7 @@ final class SessionViewModelTests: XCTestCase {
 
         offline.errorToThrow = nil
         viewModel.discardSession()
-        await waitUntil { !offline.discarded.isEmpty }
+        await waitUntil { !viewModel.isActive }
 
         // The session is gone, so its queued drinks have nowhere to land;
         // sending them would only pile up refusals against a deleted id.
