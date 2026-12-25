@@ -6,7 +6,6 @@ appId: ${MAESTRO_APP_ID}
 - runFlow: shared/start-live-session.yaml
 - takeScreenshot: 01-empty-session
 
-# Three drinks, and one taken back with the undo.
 - tapOn:
     id: 'session-add-drink'
 - tapOn:
@@ -14,13 +13,6 @@ appId: ${MAESTRO_APP_ID}
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 02-two-drinks
-- tapOn:
-    id: 'session-add-drink'
-- tapOn:
-    id: 'session-undo'
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: 03-after-undo
 
 # Another size and strength, once with the steps and once typed.
 - runFlow:
@@ -58,7 +50,8 @@ appId: ${MAESTRO_APP_ID}
     timeout: 3000
 - takeScreenshot: 06-typed-size-added
 
-# Change a logged drink in its sheet, then remove one.
+# Change a logged drink in its sheet, then remove one and take that back. The undo is there for a few
+# seconds only, so nothing waits in between.
 - tapOn:
     id: 'timeline-entry-.*'
     index: 0
@@ -90,9 +83,11 @@ appId: ${MAESTRO_APP_ID}
     timeout: 15000
 - tapOn:
     id: 'drink-sheet-remove'
+- tapOn:
+    id: 'session-undo'
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: 09-drink-removed
+- takeScreenshot: 09-removal-undone
 
 # A note, typed with the system keyboard.
 - tapOn:
