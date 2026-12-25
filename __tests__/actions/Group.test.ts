@@ -258,6 +258,8 @@ describe('refreshGroupList', () => {
       [`${ONYXKEYS.COLLECTION.GROUP_FEED}${OTHER_ID}`]: {items: {}},
       [`${ONYXKEYS.COLLECTION.GROUP_MONTHS}${ID}`]: {current: {}},
       [`${ONYXKEYS.COLLECTION.GROUP_MONTHS}${OTHER_ID}`]: {current: {}},
+      [`${ONYXKEYS.COLLECTION.GROUP_STATISTICS}${ID}`]: {people: {}},
+      [`${ONYXKEYS.COLLECTION.GROUP_STATISTICS}${OTHER_ID}`]: {people: {}},
     } as unknown as Parameters<typeof Onyx.multiSet>[0]);
     mockedRequest.mockImplementation(() => answerList([ID]));
 
@@ -268,6 +270,7 @@ describe('refreshGroupList', () => {
         ONYXKEYS.COLLECTION.GROUP,
         ONYXKEYS.COLLECTION.GROUP_FEED,
         ONYXKEYS.COLLECTION.GROUP_MONTHS,
+        ONYXKEYS.COLLECTION.GROUP_STATISTICS,
       ].map(async prefix => {
         expect(await getOnyx(`${prefix}${ID}` as OnyxKey)).toBeTruthy();
         expect(await getOnyx(`${prefix}${OTHER_ID}` as OnyxKey)).toBeFalsy();
@@ -422,6 +425,12 @@ describe('the offer to compare', () => {
     expect(await folded()).toEqual({[ID]: true});
   });
 
+  it('stays when the user chooses to share less, and not nothing', async () => {
+    mockedRequest.mockResolvedValue({});
+    await Group.setGroupCompare(ID, 'days');
+    expect(await folded()).toBeUndefined();
+  });
+
   it('is forgotten at sign-out', () => {
     expect(KEYS_TO_PRESERVE).not.toContain(ONYXKEYS.GROUP_MONTH_OFFERS_FOLDED);
   });
@@ -455,6 +464,19 @@ describe('changing a group', () => {
     await expect(Group.resetGroupCode(ID)).resolves.toBe('newcode234');
     mockedRequest.mockResolvedValueOnce({});
     await expect(Group.fetchGroupCode(ID)).rejects.toThrow();
+  });
+
+  it.each([
+    [true, {share: true}],
+    ['days', {share: true, statistics: 'days'}],
+    ['amounts', {share: true, statistics: 'amounts'}],
+    [false, {share: false}],
+  ] as const)('sends %s as what the user shares', async (sharing, body) => {
+    mockedRequest.mockResolvedValue({});
+    await Group.setGroupCompare(ID, sharing);
+    expect(mockedRequest.mock.calls).toEqual([
+      [SIDE_EFFECT_REQUEST_COMMANDS.SET_GROUP_COMPARE, {groupID: ID, ...body}],
+    ]);
   });
 
   it('sends what the user agreed to, and an empty description not at all', async () => {

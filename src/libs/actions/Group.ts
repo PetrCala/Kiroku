@@ -20,6 +20,8 @@ import type {
   GroupID,
   GroupList,
   GroupMonths,
+  GroupStatistics,
+  GroupStatisticsLevel,
   Response,
   SessionFeedData,
 } from '@src/types/onyx';
@@ -183,6 +185,15 @@ Onyx.connectWithoutView({
   },
 });
 
+let storedStatistics: Record<string, GroupStatistics | undefined> = {};
+Onyx.connectWithoutView({
+  key: ONYXKEYS.COLLECTION.GROUP_STATISTICS,
+  waitForCollectionCallback: true,
+  callback: value => {
+    storedStatistics = value ?? {};
+  },
+});
+
 /** When the list was last read, and whose it was. */
 let lastListRead: {userID: UserID | undefined; at: number} | undefined;
 
@@ -261,6 +272,7 @@ function removeOtherGroups(groupIDs: ReadonlySet<GroupID>): void {
     [ONYXKEYS.COLLECTION.GROUP, Object.keys(storedGroups)],
     [ONYXKEYS.COLLECTION.GROUP_FEED, Object.keys(storedFeeds)],
     [ONYXKEYS.COLLECTION.GROUP_MONTHS, Object.keys(storedMonths)],
+    [ONYXKEYS.COLLECTION.GROUP_STATISTICS, Object.keys(storedStatistics)],
   ];
   held.forEach(([prefix, keys]) =>
     keys
@@ -564,19 +576,26 @@ function foldGroupMonthOffer(groupID: GroupID): void {
 }
 
 /**
- * Start or stop comparing the user's month in this group. Starting is a consent
- * of its own (docs/groups.md, 6.3), so call it only from the button that says
- * what it shares.
+ * Choose what the user compares in this group: `true` is their month (it leaves
+ * a level that's there as it is), a level is their statistics up to that and the
+ * month with them (docs/group-statistics.md, 6.2), and `false` ends it all.
+ * Starting or showing more is a consent of its own (docs/groups.md, 6.3), so
+ * call it only from the button that says what it shares.
  */
 async function setGroupCompare(
   groupID: GroupID,
-  isSharing: boolean,
+  sharing: boolean | GroupStatisticsLevel,
 ): Promise<void> {
+  const isSharing = sharing !== false;
   await withGroupCheck(
     // eslint-disable-next-line rulesdir/no-api-side-effects-method
     API.makeRequestWithSideEffects(
       SIDE_EFFECT_REQUEST_COMMANDS.SET_GROUP_COMPARE,
-      {groupID, share: isSharing},
+      {
+        groupID,
+        share: isSharing,
+        ...(typeof sharing === 'string' ? {statistics: sharing} : {}),
+      },
     ),
   );
   if (!isSharing) {
@@ -614,8 +633,9 @@ export {
   reportGroup,
   resetGroupCode,
   setGroupCompare,
+  shareRead,
   updateGroup,
   withGroupCheck,
   withGroupExit,
 };
-export type {GroupChanges, GroupErrorKind, GroupReport};
+export type {GroupChanges, GroupErrorKind, GroupReport, SharedRead};
