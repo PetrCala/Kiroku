@@ -139,6 +139,13 @@ const CONST = {
     // `isGroupsEnabled`. Whatever starts or joins a session from a group also
     // needs shared sessions (`useGroupSessionsEnabled`).
     GROUPS: false,
+    // The Apple Watch stays signed in without the phone: the phone gives it a
+    // single-use link code, and the watch trades that for a sign-in of its own
+    // that can only log drinks. While it's off the watch gets the phone's
+    // one-hour token, and one that was linked goes back to that. Off in every
+    // build, internal ones included, until kiroku-api's watch routes are on
+    // production and a real phone and watch have been seen linking.
+    WATCH_STANDALONE: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be
   // swapped at any moment belongs here, so never one that decides how data is
