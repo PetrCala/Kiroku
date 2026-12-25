@@ -158,9 +158,14 @@ type LocalParts = {
  * (cached per month) maps the instant onto a local wall clock, and every field
  * is then `Date.UTC` arithmetic, with no per-field formatting. A timezone this
  * engine will not accept falls back to UTC+0 instead of throwing, so a session
- * carrying a bad zone still resolves.
+ * carrying a bad zone still resolves. A timestamp that is not a valid date gives
+ * null: a session merged into the cache from a partial server update can lack
+ * its `start_time`, and formatting that would throw while Home renders.
  */
 function resolveLocalParts(ts: number, timeZone: string): LocalParts | null {
+  if (Number.isNaN(new Date(ts).getTime())) {
+    return null;
+  }
   const wall = new Date(ts + getTzOffsetMs(ts, timeZone));
   const year = wall.getUTCFullYear();
   const month = wall.getUTCMonth() + 1;

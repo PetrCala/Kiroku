@@ -130,6 +130,20 @@ describe('groupSessionsByMonth', () => {
     const groups = groupSessionsByMonth(sessions, 'Pacific/Auckland');
     expect(groups.has('2026-03')).toBe(true);
   });
+
+  test('leaves out a session without a start time and keeps the rest', () => {
+    // What a device holds after the server closed a session it never knew.
+    const sessions = {
+      partial: {ongoing: false, end_time: 1, auto_closed: true},
+      whole: {start_time: Date.UTC(2026, 1, 10, 12), drinks: {}},
+    } as unknown as DrinkingSessionList;
+
+    const groups = groupSessionsByMonth(sessions, 'UTC');
+    expect([...groups.keys()]).toEqual(['2026-02']);
+    expect(groups.get('2026-02')?.get('2026-02-10' as DateString)).toHaveLength(
+      1,
+    );
+  });
 });
 
 describe('getDerivedCalendarMonth cache', () => {

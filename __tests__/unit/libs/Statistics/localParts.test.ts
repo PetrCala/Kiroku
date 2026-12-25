@@ -213,3 +213,12 @@ describe('resolveLocalParts with an invalid timezone', () => {
     ).toMatchObject({localDay: '2024-01-01', localHour: 10});
   });
 });
+
+describe('resolveLocalParts with an invalid timestamp', () => {
+  it.each([NaN, Infinity, -Infinity, 8.64e15 + 1])(
+    'returns null for %p instead of throwing',
+    ts => {
+      expect(resolveLocalParts(ts, 'Europe/Prague')).toBeNull();
+    },
+  );
+});
