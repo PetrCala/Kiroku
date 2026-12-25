@@ -63,6 +63,20 @@ jest.mock('react-native-onyx', () => ({
   default: {connect: jest.fn(), set: jest.fn(), merge: jest.fn()},
 }));
 
+// Kiroku Plus has nothing to do with signing out.
+jest.mock('@hooks/useIsPlusPlanOn', () => ({
+  __esModule: true,
+  default: () => false,
+}));
+jest.mock('@screens/Settings/Plus/PlusBanner', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@screens/Settings/Plus/PlusLabRow', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
 jest.mock('react-error-boundary', () => ({
   useErrorBoundary: () => ({resetBoundary: jest.fn()}),
 }));

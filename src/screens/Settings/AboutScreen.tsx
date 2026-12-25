@@ -10,6 +10,7 @@ import ScreenWrapper from '@components/ScreenWrapper';
 import ScrollView from '@components/ScrollView';
 import Section from '@components/Section';
 import Text from '@components/Text';
+import useIsPlusPlanOn from '@hooks/useIsPlusPlanOn';
 import useLocalize from '@hooks/useLocalize';
 import useResponsiveLayout from '@hooks/useResponsiveLayout';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -53,7 +54,10 @@ function AboutScreen() {
   // until the v1.1 launch attaches the IAP. Gate the subscription-terms link on
   // the same visibility predicate as the Support Kiroku menu so production
   // builds never reference a subscription they can't actually purchase.
-  const shouldShowSubscriptionTerms = SupporterUtils.isSupporterTierVisible();
+  // With Kiroku Plus on there's one to buy in every build.
+  const isPlusPlanOn = useIsPlusPlanOn();
+  const shouldShowSubscriptionTerms =
+    isPlusPlanOn || SupporterUtils.isSupporterTierVisible();
 
   const menuItems = useMemo(() => {
     const baseMenuItems: MenuItem[] = [
