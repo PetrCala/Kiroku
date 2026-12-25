@@ -193,7 +193,8 @@ describe('what somebody drinks', () => {
   it('is the two they had most, large and small together', () => {
     const person = mixed({small_beer: 3, beer: 4, wine: 2, cocktail: 1});
     expect(kuba(person, 'drinks')).toMatchObject({
-      text: '70% beer · 20% wine',
+      // It can break between the two, and nowhere else.
+      text: '70%\u00a0beer · 20%\u00a0wine',
       spoken: 'Kuba: 70% beer, 20% wine by 24 December.',
     });
     // A space that doesn't break, as Czech has before the sign.
@@ -213,7 +214,9 @@ describe('what somebody drinks', () => {
   });
 
   it('leaves out one that would be 0%', () => {
-    expect(kuba(mixed({beer: 999, wine: 1}), 'drinks').text).toBe('100% beer');
+    expect(kuba(mixed({beer: 999, wine: 1}), 'drinks').text).toBe(
+      '100%\u00a0beer',
+    );
   });
 });
 

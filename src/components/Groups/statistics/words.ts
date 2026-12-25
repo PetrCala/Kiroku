@@ -210,7 +210,8 @@ function createGroupStatisticsWords({
             }),
           );
         return sayForPeriod(
-          kinds.join(' · '),
+          // On a narrow screen it breaks between the two and not inside of one.
+          kinds.map(one => one.replace(/ /g, '\u00a0')).join(' · '),
           kinds.join(', '),
           speaker(row.since),
         );
