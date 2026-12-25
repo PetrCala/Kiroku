@@ -34,7 +34,7 @@ The first and the fifth ship without a new target. The other three share one wid
 - It runs in the app's process, in the background. The screens show the drink at once because their own model logged it (§3).
 - Signed out, or with the feature switched off, it opens the app and logs nothing.
 
-Apple's own Shortcuts complication can hold a shortcut on the face, which would make logging one tap from the face. Whether a watch app's action can be put there directly, without building a shortcut on the iPhone first, isn't documented. Try it on a watch.
+Apple's own Shortcuts app has a complication with a "Run Shortcut" option, which would put logging one tap from the face without any extension of ours. Apple's guide only describes shortcuts made on the iPhone, so the owner of the watch would first make a shortcut there that holds "Log a drink". Whether the action can be picked directly isn't documented. Try it on a watch. The same goes for the Action button's "Shortcut" choice on an Ultra.
 
 ### The widget and the complications
 
