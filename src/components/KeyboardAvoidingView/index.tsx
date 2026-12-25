@@ -1,5 +1,6 @@
 /*
- * The KeyboardAvoidingView is only used on ios
+ * Only a plain view: on web the browser makes room for the keyboard. iOS and
+ * Android have files of their own.
  */
 import React from 'react';
 import {View} from 'react-native';
