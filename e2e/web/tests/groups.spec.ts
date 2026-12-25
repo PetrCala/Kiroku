@@ -76,6 +76,9 @@ async function open(
   await page.goto('/');
   await reachAuthenticatedApp(page);
   await expect.poll(() => readPersistedFeatureFlags(page)).toEqual(state.flags);
+  // Until that answer came, the app went by the flags stored at sign-in, which
+  // are the dev database's. What it asked for by them isn't about this world.
+  api.forgetCalls();
   await page.goto(path);
   return api;
 }
@@ -302,7 +305,7 @@ test.describe('groups', () => {
       `/groups/${GROUP_ID}`,
     );
 
-    await expect(groups.id('session-feed-end')).toBeVisible();
+    await expect(groups.feedEnd()).toBeVisible();
     await expect(groups.feedCards()).toHaveCount(1);
     await expect(groups.id(`session-feed-card-${sessionID}`)).toContainText(
       'Kuba',
