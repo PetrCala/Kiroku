@@ -83,8 +83,7 @@ jobs:
 
       # The simulators are made here, not taken from the image: those are paired with an iPhone,
       # which removes the watch app in the middle of a test, because the phone app isn't on it.
-      # Booting one takes minutes, so the first boots while the app compiles.
-      - name: Make the simulators and boot the first
+      - name: Make the simulators
         run: |
           set -euo pipefail
           OUT="$RUNNER_TEMP/watch"
@@ -110,8 +109,9 @@ jobs:
           cat "$OUT/simulators.tsv"
           FIRST=$(head -1 "$OUT/simulators.tsv" | cut -f1)
           echo "FIRST_UDID=$FIRST" >> "$GITHUB_ENV"
-          xcrun simctl boot "$FIRST"
 
+      # No simulator is booted yet on purpose: a watch simulator's first boot takes so much of the
+      # runner that the build beside it took over three times as long.
       # "-" signs to run locally. The Keychain tests need a signed app, and a simulator needs no
       # certificate or profile.
       - name: Build the watch app and its tests
@@ -136,8 +136,8 @@ jobs:
           status=0
           while IFS=$'\t' read -r udid slug <&3; do
             echo "::group::$slug"
-            # A no-op for the simulator booted above.
-            xcrun simctl boot "$udid" 2>/dev/null || true
+            # Fails if something has booted it already, which is fine.
+            xcrun simctl boot "$udid" || true
             xcrun simctl bootstatus "$udid" -b
             xcodebuild test-without-building \
               -project ios/kiroku.xcodeproj \
