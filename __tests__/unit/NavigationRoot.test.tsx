@@ -3,13 +3,25 @@
 import type * as ReactNavigation from '@react-navigation/native';
 import {render} from '@testing-library/react-native';
 import React from 'react';
+import {
+  getFrontRouteKey,
+  getFrontScreen,
+  subscribeToFrontRoute,
+} from '@libs/Navigation/frontRoute';
+import type {FrontRoute} from '@libs/Navigation/frontRoute';
+import navigationRef from '@libs/Navigation/navigationRef';
 import NavigationRoot from '@libs/Navigation/NavigationRoot';
+import SCREENS from '@src/SCREENS';
 
-const mockContainer = jest.fn<void, [{initialState?: unknown}]>();
+type ContainerProps = {
+  initialState?: unknown;
+  onStateChange?: (state: ReactNavigation.NavigationState) => void;
+};
+const mockContainer = jest.fn<void, [ContainerProps]>();
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual<typeof ReactNavigation>('@react-navigation/native'),
-  NavigationContainer: (props: {initialState?: unknown}) => {
+  NavigationContainer: (props: ContainerProps) => {
     mockContainer(props);
     return null;
   },
@@ -67,4 +79,43 @@ describe('NavigationRoot initial state', () => {
     expect(mockContainer).toHaveBeenCalled();
     expect(mockContainer.mock.lastCall?.[0].initialState).toBeUndefined();
   });
+});
+
+// For what waits for somebody to come back from one screen (`frontRoute`).
+it('says which screen is in front, also before its navigator has mounted', () => {
+  const getCurrentRoute = jest.spyOn(navigationRef, 'getCurrentRoute');
+  const listener = jest.fn();
+  const stop = subscribeToFrontRoute(listener);
+  render(<NavigationRoot authenticated onReady={jest.fn()} />);
+  const moveTo = (route: FrontRoute) => {
+    getCurrentRoute.mockReturnValue(
+      route as ReturnType<typeof navigationRef.getCurrentRoute>,
+    );
+    mockContainer.mock.lastCall?.[0].onStateChange?.({
+      key: 'root',
+      index: 0,
+      routeNames: [route.name],
+      routes: [route],
+      type: 'stack',
+      stale: false,
+    });
+  };
+
+  moveTo({key: 'home-1', name: SCREENS.HOME});
+  expect([getFrontRouteKey(), getFrontScreen()]).toEqual([
+    'home-1',
+    SCREENS.HOME,
+  ]);
+  moveTo({
+    key: 'panel-1',
+    name: 'RightModalNavigator',
+    params: {screen: 'Settings', params: {screen: SCREENS.SETTINGS.PLUS}},
+  });
+  expect([getFrontRouteKey(), getFrontScreen()]).toEqual([
+    'panel-1',
+    SCREENS.SETTINGS.PLUS,
+  ]);
+  expect(listener).toHaveBeenCalledTimes(2);
+  stop();
+  getCurrentRoute.mockRestore();
 });

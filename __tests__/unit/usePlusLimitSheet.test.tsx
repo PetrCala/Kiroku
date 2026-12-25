@@ -11,13 +11,19 @@ import type {PlusSheetFeature} from '@components/PlusLimitSheet/getPlusLimitText
 import PlusLimitGate from '@components/PlusLimitSheet/PlusLimitGate';
 import usePlusLimitSheet from '@components/PlusLimitSheet/usePlusLimitSheet';
 import Text from '@components/Text';
+import {setFrontRoute} from '@libs/Navigation/frontRoute';
+import type {FrontRoute} from '@libs/Navigation/frontRoute';
 import Navigation from '@libs/Navigation/Navigation';
 import ROUTES from '@src/ROUTES';
+import SCREENS from '@src/SCREENS';
 import {buildPlus} from '../utils/plusFixtures';
 import type {PlusFixtures, PlusOptions} from '../utils/plusFixtures';
 
 let mockPlus = buildPlus();
 let mockIsFocused = true;
+
+const ORIGIN: FrontRoute = {key: 'list-1', name: SCREENS.GROUP.ROOT};
+const PLAN_PAGE: FrontRoute = {key: 'plus-1', name: SCREENS.SETTINGS.PLUS};
 jest.mock('@hooks/usePlus', () => ({
   __esModule: true,
   default: () => mockPlus,
@@ -81,6 +87,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   mockPlus = buildPlus();
   mockIsFocused = true;
+  setFrontRoute(ORIGIN);
 });
 afterEach(() => jest.useRealTimers());
 
@@ -163,10 +170,19 @@ describe("the server's no", () => {
   });
 });
 
+/** The app shows another screen now, over the one that asked. */
+const moveTo = (route: FrontRoute) => act(() => setFrontRoute(route));
+
 describe('what they wanted', () => {
   const props = {count: 1};
-  /** To the plan's page from the sheet, and back with whatever they did there. */
-  function goAndReturn(options: Parameters<typeof buildPlus>[0]) {
+  /**
+   * To the plan's page from the sheet, and back with whatever they did there.
+   * `onTheWay` happens before they're back.
+   */
+  function goAndReturn(
+    options: Parameters<typeof buildPlus>[0],
+    onTheWay?: () => void,
+  ) {
     const view = render(<Gate count={props.count} />);
     press('ask');
     press('limit-see-plus');
@@ -178,6 +194,7 @@ describe('what they wanted', () => {
       next();
       view.rerender(<Gate count={props.count} />);
     };
+    moveTo(PLAN_PAGE);
     update(() => {
       mockIsFocused = false;
     });
@@ -185,7 +202,9 @@ describe('what they wanted', () => {
       mockPlus = buildPlus(options);
     });
     wait(ANSWER_MS);
+    onTheWay?.();
     expect(onAllowed).not.toHaveBeenCalled();
+    moveTo(ORIGIN);
     update(() => {
       mockIsFocused = true;
     });
@@ -219,6 +238,61 @@ describe('what they wanted', () => {
     });
     wait(ANSWER_MS);
     expect(onAllowed).not.toHaveBeenCalled();
+  });
+
+  it('does not go on again, however often they leave and return', () => {
+    const update = goAndReturn({hasPlus: true});
+    wait(ANSWER_MS);
+    [PLAN_PAGE, ORIGIN, PLAN_PAGE, ORIGIN].forEach(route => {
+      moveTo(route);
+      update(() => {
+        mockIsFocused = route === ORIGIN;
+      });
+      wait(ANSWER_MS);
+    });
+    expect(onAllowed).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, FrontRoute]>([
+    ['another one', {key: 'home-1', name: SCREENS.HOME}],
+    // The same screen, but not the one they asked on.
+    ['one like it', {...ORIGIN, key: 'list-2'}],
+    [
+      'one that is only just opening',
+      {
+        key: 'panel-1',
+        name: 'RightModalNavigator',
+        params: {screen: 'Settings', params: {screen: SCREENS.SETTINGS.ROOT}},
+      },
+    ],
+  ])('is forgotten when they see another screen: %s', (_name, other) => {
+    goAndReturn({hasPlus: true}, () => {
+      moveTo(other);
+      moveTo(PLAN_PAGE);
+    });
+    wait(ANSWER_MS);
+    expect(onAllowed).not.toHaveBeenCalled();
+  });
+
+  it("isn't forgotten while the plan's page is only just opening", () => {
+    goAndReturn({hasPlus: true}, () =>
+      moveTo({
+        key: 'panel-1',
+        name: 'RightModalNavigator',
+        params: {screen: 'Settings', params: {screen: SCREENS.SETTINGS.PLUS}},
+      }),
+    );
+    wait(ANSWER_MS);
+    expect(onAllowed).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [9, 1],
+    [10, 0],
+  ])('on the plan for %i minutes goes on %i times', (minutes, times) => {
+    goAndReturn({hasPlus: true}, () => wait(minutes * 60 * 1000));
+    wait(ANSWER_MS);
+    expect(onAllowed).toHaveBeenCalledTimes(times);
   });
 
   it('is forgotten when they come back without it', () => {

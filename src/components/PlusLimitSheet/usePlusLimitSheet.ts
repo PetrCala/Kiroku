@@ -1,9 +1,15 @@
 import {useIsFocused} from '@react-navigation/native';
 import {useEffect, useState} from 'react';
 import usePlus from '@hooks/usePlus';
+import {
+  getFrontRouteKey,
+  getFrontScreen,
+  subscribeToFrontRoute,
+} from '@libs/Navigation/frontRoute';
 import Navigation from '@libs/Navigation/Navigation';
 import {isForSale, isLimitFeature} from '@libs/Plus/access';
 import ROUTES from '@src/ROUTES';
+import SCREENS from '@src/SCREENS';
 import type {PlusSheetFeature} from './getPlusLimitTexts';
 
 /**
@@ -13,6 +19,9 @@ import type {PlusSheetFeature} from './getPlusLimitTexts';
  */
 const GO_ON_WITHIN_MS = 30 * 1000;
 
+/** How long what they wanted is kept at all, wherever they are. */
+const WISH_MS = 10 * 60 * 1000;
+
 /** What somebody wanted when they ran into the limit. */
 type Wish<T> = {
   what: T;
@@ -20,9 +29,24 @@ type Wish<T> = {
   /** The limit they ran into, so it's known when there's room for more */
   limit: number;
 
+  askedAt: number;
+
+  /** The route they were on, by its key */
+  origin: string | undefined;
+
   /** Still here, away at the plan's page, or back from it with Plus */
   stage: 'asked' | 'away' | 'back';
 };
+
+/** Whether they're neither where they asked nor on the plan's page. */
+function isElsewhere(origin: string | undefined): boolean {
+  const key = getFrontRouteKey();
+  return (
+    key !== undefined &&
+    key !== origin &&
+    getFrontScreen() !== SCREENS.SETTINGS.PLUS
+  );
+}
 
 /** Does what they wanted. `what` tells which, on a screen with more than one */
 type GoOn<T> = (what: T) => void;
@@ -76,6 +100,10 @@ type UsePlusLimitSheet<T> = {
  * same goes for somebody who has just paid and whose Plus the server hasn't heard
  * of yet: nothing asks them to buy it again.
  *
+ * What they wanted goes on by itself, once, when they come straight back from the
+ * plan's page with Plus. Any other screen on the way, or ten minutes, and it's
+ * forgotten.
+ *
  * Render a `PlusLimitGate` with what comes back.
  *
  * Keep it out of everything that logs a drink (`PlusStaysOffLogging.test`).
@@ -108,6 +136,33 @@ function usePlusLimitSheet<T = void>(
     setWish(null);
   }
 
+  const askedAt = wish?.askedAt;
+  useEffect(() => {
+    if (askedAt === undefined) {
+      return;
+    }
+    const timer = setTimeout(
+      () => setWish(null),
+      askedAt + WISH_MS - Date.now(),
+    );
+    return () => clearTimeout(timer);
+  }, [askedAt]);
+
+  const isAway = wish?.stage === 'away';
+  const origin = wish?.origin;
+  useEffect(() => {
+    if (!isAway) {
+      return;
+    }
+    const forgetElsewhere = () => {
+      if (isElsewhere(origin)) {
+        setWish(null);
+      }
+    };
+    forgetElsewhere();
+    return subscribeToFrontRoute(forgetElsewhere);
+  }, [isAway, origin]);
+
   const isWaiting = wish?.stage === 'back';
   useEffect(() => {
     if (!isWaiting) {
@@ -127,7 +182,13 @@ function usePlusLimitSheet<T = void>(
       return false;
     }
     const reached = refusedLimit ?? limit ?? 0;
-    setWish({what, limit: reached, stage: 'asked'});
+    setWish({
+      what,
+      limit: reached,
+      askedAt: Date.now(),
+      origin: getFrontRouteKey(),
+      stage: 'asked',
+    });
     setShownLimit(reached);
     setIsVisible(true);
     return true;
