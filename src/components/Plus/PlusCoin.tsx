@@ -1,15 +1,15 @@
-import React, {useCallback} from 'react';
+import React, {useCallback, useSyncExternalStore} from 'react';
 import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import type {OnyxEntry} from 'react-native-onyx';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
-import {useFirebase} from '@context/global/FirebaseContext';
 import useIsPlusPlanOn from '@hooks/useIsPlusPlanOn';
 import useLocalize from '@hooks/useLocalize';
 import usePlus from '@hooks/usePlus';
 import useThemeStyles from '@hooks/useThemeStyles';
+import * as FeatureFlags from '@libs/FeatureFlags';
 import Navigation from '@libs/Navigation/Navigation';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
@@ -99,12 +99,15 @@ OthersCoin.displayName = 'OthersCoin';
  */
 function PlusCoinForUser({userID, ...props}: PlusCoinForUserProps) {
   const isPlanOn = useIsPlusPlanOn();
-  const {auth} = useFirebase();
+  const accountID = useSyncExternalStore(
+    FeatureFlags.subscribe,
+    FeatureFlags.getAccountID,
+  );
 
   if (!isPlanOn || !userID) {
     return null;
   }
-  return userID === auth?.currentUser?.uid ? (
+  return userID === accountID ? (
     // eslint-disable-next-line react/jsx-props-no-spreading
     <OwnCoin {...props} />
   ) : (

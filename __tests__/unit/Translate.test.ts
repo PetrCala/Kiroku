@@ -107,6 +107,8 @@ const UNTRANSLATED_ALLOWLIST = new Set<string>([
   'connectedAccounts.providers.apple',
   'supporter.badgeAccessibilityLabel',
   'premiumFeatures.plusBadge',
+  'plus.name',
+  'plus.googlePlay',
   'onboarding.title',
   // Format / placeholder strings
   'colorPaletteScreen.hex.placeholder',
