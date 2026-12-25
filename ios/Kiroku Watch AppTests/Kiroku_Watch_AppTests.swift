@@ -647,6 +647,7 @@ final class SessionViewModelTests: XCTestCase {
         XCTAssertEqual(spy.appliedTypes, ["start"])
         XCTAssertTrue(spy.started.isEmpty, "no whole-session start")
         XCTAssertTrue(viewModel.isActive)
+        XCTAssertNil(spy.applied.first?.payload.visibility, "the server would take it over the user's choice")
     }
 
     func testALegacySessionStillWritesWholeSessions() async {

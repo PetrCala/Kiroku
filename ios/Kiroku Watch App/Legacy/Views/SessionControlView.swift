@@ -3,7 +3,7 @@ import SwiftUI
 /// The save/discard tab. Both are blocking writes: while one is in flight the
 /// buttons disable and a spinner shows; a failure surfaces inline and keeps the
 /// session so it can be retried. Success flips `isActive` off, which routes the
-/// UI back to the start screen (Phase 4, docs/apple-watch-mvp.md).
+/// UI back to the start screen.
 struct SessionControlView: View {
     @ObservedObject var viewModel: SessionViewModel
 
