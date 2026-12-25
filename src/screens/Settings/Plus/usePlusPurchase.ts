@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react';
 import useNetwork from '@hooks/useNetwork';
 import usePlusLab from '@hooks/usePlusLab';
+import {isSoldHere as getIsSoldHere} from '@libs/Plus/ownStore';
 import type {
   PlusOffering,
   PlusPurchaseResult,
@@ -11,22 +12,28 @@ import {
   purchasePlus,
   restorePlus,
 } from '@userActions/Subscriptions';
-import {getOwnStore, isMonthly} from './plusTexts';
+import {isMonthly} from './plusTexts';
 
 /** What the page tells about the last try, and whether it's bad news. */
 type PlusNotice = {
   text:
     | 'plus.page.alreadyOwned'
+    | 'plus.page.otherAccount'
     | 'plus.page.pending'
     | 'plus.page.purchaseError'
     | 'plus.page.restoreEmpty'
     | 'plus.page.restored'
+    | 'plus.page.stillReaching'
     | 'plus.page.unavailable';
   isError: boolean;
 };
 
+const PAID: PlusNotice = {text: 'plus.page.stillReaching', isError: false};
+
 const PURCHASE_NOTICES: Record<PlusPurchaseResult, PlusNotice | undefined> = {
-  success: undefined,
+  // Seen only until this phone knows, and the page is a member's.
+  success: PAID,
+  processing: PAID,
   // They closed the store's sheet. There's nothing to say about it.
   cancelled: undefined,
   pending: {text: 'plus.page.pending', isError: false},
@@ -35,9 +42,17 @@ const PURCHASE_NOTICES: Record<PlusPurchaseResult, PlusNotice | undefined> = {
   error: {text: 'plus.page.purchaseError', isError: true},
 };
 
+/** After these they've paid, or are about to, and mustn't be asked again. */
+const PENDING_RESULTS: readonly PlusPurchaseResult[] = [
+  'success',
+  'processing',
+  'pending',
+];
+
 const RESTORE_NOTICES: Record<PlusRestoreResult, PlusNotice> = {
   success: {text: 'plus.page.restored', isError: false},
   nothing_to_restore: {text: 'plus.page.restoreEmpty', isError: false},
+  other_account: {text: 'plus.page.otherAccount', isError: false},
   unavailable: {text: 'plus.page.unavailable', isError: true},
   error: {text: 'plus.page.unavailable', isError: true},
 };
@@ -57,7 +72,10 @@ type PlusPurchase = {
 
   notice: PlusNotice | undefined;
 
-  /** A payment waits for somebody's approval, so there's nothing more to buy */
+  /**
+   * They've paid, or somebody has to approve it first, and Plus isn't here yet.
+   * There's nothing more to buy, for as long as the page is open
+   */
   isPending: boolean;
 
   /** The store account has it already, and restoring is the way */
@@ -78,11 +96,16 @@ type PlusPurchase = {
  */
 function usePlusPurchase(isPriceNeeded: boolean): PlusPurchase {
   const lab = usePlusLab();
-  const isSoldHere = !!getOwnStore() || lab?.store?.isOn === true;
+  const isSoldHere = getIsSoldHere(lab);
   const [offering, setOffering] = useState<PlusOffering | null>();
   const [request, setRequest] = useState(0);
   const [activity, setActivity] = useState<PlusPurchase['activity']>('none');
   const [notice, setNotice] = useState<PlusNotice>();
+  // Not read from the notice: another try to restore changes that one, and must
+  // not bring the button to buy back.
+  const [standing, setStanding] = useState<'free' | 'pending' | 'owned'>(
+    'free',
+  );
 
   const shouldAsk = isPriceNeeded && isSoldHere;
   useEffect(() => {
@@ -124,6 +147,11 @@ function usePlusPurchase(isPriceNeeded: boolean): PlusPurchase {
     purchasePlus().then(result => {
       setActivity('none');
       setNotice(PURCHASE_NOTICES[result]);
+      if (result === 'already_owned') {
+        setStanding('owned');
+      } else if (PENDING_RESULTS.includes(result)) {
+        setStanding('pending');
+      }
     });
   };
 
@@ -131,11 +159,18 @@ function usePlusPurchase(isPriceNeeded: boolean): PlusPurchase {
     if (activity !== 'none') {
       return;
     }
-    setNotice(undefined);
+    if (standing !== 'pending') {
+      setNotice(undefined);
+    }
     setActivity('restoring');
     restorePlus().then(result => {
       setActivity('none');
       setNotice(RESTORE_NOTICES[result]);
+      if (result === 'other_account') {
+        setStanding('owned');
+      } else if (result === 'nothing_to_restore' && standing === 'owned') {
+        setStanding('free');
+      }
     });
   };
 
@@ -144,8 +179,8 @@ function usePlusPurchase(isPriceNeeded: boolean): PlusPurchase {
     offering,
     activity,
     notice,
-    isPending: notice === PURCHASE_NOTICES.pending,
-    isOwned: notice === PURCHASE_NOTICES.already_owned,
+    isPending: standing === 'pending',
+    isOwned: standing === 'owned',
     buy,
     restore,
     reload,

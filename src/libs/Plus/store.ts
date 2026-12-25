@@ -33,28 +33,30 @@ type PlusOffering = {
    * it to this person
    */
   freeTrial?: PlusPeriod;
-
-  /** A lower price at the start: `cycles` times `period`. As with `freeTrial` */
-  introPrice?: {price: string; period: PlusPeriod; cycles: number};
 };
 
 /**
  * How a purchase ended. `cancelled` isn't an error: they closed the store's
- * sheet. `pending` is a payment somebody has to approve first. `already_owned`:
+ * sheet. `pending` is a payment somebody has to approve first. `processing` is
+ * one that went through, while Plus itself hasn't arrived yet. `already_owned`:
  * this store account has it already, maybe with another Kiroku account, and
  * restoring is the way.
  */
 type PlusPurchaseResult =
   | 'success'
+  | 'processing'
   | 'cancelled'
   | 'pending'
   | 'already_owned'
   | 'unavailable'
   | 'error';
 
-/** How a restore ended. */
+/**
+ * How a restore ended. `other_account`: the subscription belongs to another
+ * Kiroku account and works only there.
+ */
 type PlusRestoreResult =
-  'success' | 'nothing_to_restore' | 'unavailable' | 'error';
+  'success' | 'nothing_to_restore' | 'other_account' | 'unavailable' | 'error';
 
 type StoreEntitlement = CustomerInfo['entitlements']['active'][string];
 
@@ -80,6 +82,11 @@ function getStoreStatus(entitlement: StoreEntitlement): PlusStoreStatus {
     return 'cancelled';
   }
   return entitlement.periodType === 'TRIAL' ? 'trial' : 'active';
+}
+
+/** Whether an answer of the SDK gives Plus. */
+function hasActivePlus({entitlements: {active}}: CustomerInfo): boolean {
+  return PLUS_ENTITLEMENT_IDS.some(id => !!active[id]);
 }
 
 /** What to keep of what the SDK says about an account (`PLUS_STORE_STATE`). */
@@ -128,76 +135,41 @@ function parsePeriod(iso: string | null | undefined): PlusPeriod | undefined {
   return unit && Number(count) > 0 ? {unit, count: Number(count)} : undefined;
 }
 
-/** The lower price at the start, or the free days, of an App Store product. */
-function getAppStoreStart({
+/** The free days at the start of an App Store product. */
+function getAppStoreTrial({
   product: {introPrice},
-}: PurchasesPackage): Pick<PlusOffering, 'freeTrial' | 'introPrice'> {
-  const unit = introPrice
-    ? PERIOD_UNITS[introPrice.periodUnit.slice(0, 1)]
+}: PurchasesPackage): PlusPeriod | undefined {
+  // The same place holds a lower price at the start, which the app doesn't show.
+  const unit =
+    introPrice?.price === 0
+      ? PERIOD_UNITS[introPrice.periodUnit.slice(0, 1)]
+      : undefined;
+  return introPrice && unit
+    ? {unit, count: introPrice.periodNumberOfUnits * introPrice.cycles}
     : undefined;
-  if (!introPrice || !unit) {
-    return {};
-  }
-  const period = {unit, count: introPrice.periodNumberOfUnits};
-  return introPrice.price === 0
-    ? {
-        freeTrial: {
-          unit,
-          count: introPrice.periodNumberOfUnits * introPrice.cycles,
-        },
-      }
-    : {
-        introPrice: {
-          price: introPrice.priceString,
-          period,
-          cycles: introPrice.cycles,
-        },
-      };
-}
-
-/** The same for Google Play, which only names an option this person can have. */
-function getPlayStoreStart({
-  product: {defaultOption},
-}: PurchasesPackage): Pick<PlusOffering, 'freeTrial' | 'introPrice'> {
-  const freeTrial = parsePeriod(
-    defaultOption?.freePhase?.billingPeriod.iso8601,
-  );
-  const intro = defaultOption?.introPhase;
-  const introPeriod = parsePeriod(intro?.billingPeriod.iso8601);
-  return {
-    ...(freeTrial && {freeTrial}),
-    ...(intro &&
-      introPeriod && {
-        introPrice: {
-          price: intro.price.formatted,
-          period: introPeriod,
-          cycles: intro.billingCycleCount ?? 1,
-        },
-      }),
-  };
 }
 
 /**
  * The offer in our own words.
  *
- * @param isStartEligible - whether the App Store would give this person the
- *   free days or the lower price. Without it the app stays quiet about them:
- *   a promise the store doesn't keep is worse than none.
+ * @param isTrialEligible - whether the App Store would give this person the
+ *   free days. Without it the app stays quiet about them: a promise the store
+ *   doesn't keep is worse than none. Google Play only names what this person
+ *   can have.
  */
 function getPlusOffering(
   pkg: PurchasesPackage,
-  isStartEligible: boolean,
+  isTrialEligible: boolean,
 ): PlusOffering {
-  const start = pkg.product.defaultOption
-    ? getPlayStoreStart(pkg)
-    : getAppStoreStart(pkg);
+  const {priceString, subscriptionPeriod, defaultOption} = pkg.product;
+  const appStoreTrial = isTrialEligible ? getAppStoreTrial(pkg) : undefined;
+  const freeTrial = defaultOption
+    ? parsePeriod(defaultOption.freePhase?.billingPeriod.iso8601)
+    : appStoreTrial;
   return {
-    price: pkg.product.priceString,
-    period: parsePeriod(pkg.product.subscriptionPeriod) ?? {
-      unit: 'month',
-      count: 1,
-    },
-    ...(pkg.product.defaultOption || isStartEligible ? start : {}),
+    price: priceString,
+    period: parsePeriod(subscriptionPeriod) ?? {unit: 'month', count: 1},
+    ...(freeTrial && {freeTrial}),
   };
 }
 
@@ -205,6 +177,7 @@ export {
   getManageURL,
   getPlusOffering,
   getPlusStoreState,
+  hasActivePlus,
   PLUS_ENTITLEMENT_IDS,
   PLUS_OFFERING_ID,
 };

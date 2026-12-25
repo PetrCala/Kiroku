@@ -42,9 +42,11 @@ const IDENTITIES: Record<PlusLabIdentity, string> = {
 };
 const OUTCOMES: Record<PlusLabOutcome, string> = {
   success: 'Succeeds',
+  processing: 'Paid, but late',
   cancelled: 'Cancelled',
   pending: 'Waits for approval',
   already_owned: 'Owned already',
+  other_account: 'Owned by another account',
   unavailable: 'No connection',
   error: 'Fails',
 };

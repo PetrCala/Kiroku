@@ -4,6 +4,7 @@ import {
   getManageURL,
   getPlusOffering,
   getPlusStoreState,
+  hasActivePlus,
 } from '@libs/Plus/store';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -90,6 +91,13 @@ describe('getPlusStoreState', () => {
   });
 });
 
+it('takes an answer for Plus only with one of its entitlements', () => {
+  expect(hasActivePlus(infoWith({plus: {}}))).toBe(true);
+  expect(hasActivePlus(infoWith({supporter: {}}))).toBe(true);
+  expect(hasActivePlus(infoWith({other: {}}))).toBe(false);
+  expect(hasActivePlus(infoWith({}))).toBe(false);
+});
+
 describe('getPlusOffering', () => {
   const appStore = (introPrice: unknown = null) =>
     ({
@@ -131,7 +139,7 @@ describe('getPlusOffering', () => {
     expect(getPlusOffering(appStore(FREE_WEEK), false)).toEqual(PLAIN);
   });
 
-  it('reads a lower price at the start', () => {
+  it('says nothing about a lower price at the start', () => {
     const introPrice = {
       price: 49,
       priceString: '49,00 Kč',
@@ -139,27 +147,13 @@ describe('getPlusOffering', () => {
       periodUnit: 'MONTH',
       periodNumberOfUnits: 1,
     };
-    const expected = {
-      ...PLAIN,
-      introPrice: {
-        price: '49,00 Kč',
-        period: {unit: 'month', count: 1},
-        cycles: 3,
-      },
+    const introPhase = {
+      billingPeriod: {iso8601: 'P1M'},
+      billingCycleCount: 3,
+      price: {formatted: '49,00 Kč'},
     };
-    expect(getPlusOffering(appStore(introPrice), true)).toEqual(expected);
-    expect(
-      getPlusOffering(
-        playStore({
-          introPhase: {
-            billingPeriod: {iso8601: 'P1M'},
-            billingCycleCount: 3,
-            price: {formatted: '49,00 Kč'},
-          },
-        }),
-        false,
-      ),
-    ).toEqual(expected);
+    expect(getPlusOffering(appStore(introPrice), true)).toEqual(PLAIN);
+    expect(getPlusOffering(playStore({introPhase}), false)).toEqual(PLAIN);
   });
 
   it('reads the free days of the option Google Play would sell', () => {

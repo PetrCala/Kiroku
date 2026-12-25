@@ -17,6 +17,7 @@ import {
   getManageURL,
   getPlusOffering,
   getPlusStoreState,
+  hasActivePlus,
   PLUS_ENTITLEMENT_IDS,
   PLUS_OFFERING_ID,
 } from '@libs/Plus/store';
@@ -350,8 +351,8 @@ async function getPlusPackage(): Promise<PurchasesPackage | undefined> {
   return offering?.monthly ?? offering?.availablePackages.at(0);
 }
 
-/** Whether the App Store would give them the free days or the lower price. */
-async function isEligibleForStart(productID: string): Promise<boolean> {
+/** Whether the App Store would give them the free days at the start. */
+async function isEligibleForTrial(productID: string): Promise<boolean> {
   if (Platform.OS !== 'ios') {
     return false;
   }
@@ -381,10 +382,10 @@ async function fetchPlusOffering(): Promise<PlusOffering | null> {
       return null;
     }
     // Not knowing counts as no. The price is still right without it.
-    const isStartEligible =
-      !!pkg.product.introPrice &&
-      (await isEligibleForStart(pkg.product.identifier).catch(() => false));
-    return getPlusOffering(pkg, isStartEligible);
+    const isTrialEligible =
+      pkg.product.introPrice?.price === 0 &&
+      (await isEligibleForTrial(pkg.product.identifier).catch(() => false));
+    return getPlusOffering(pkg, isTrialEligible);
   } catch (error) {
     Log.warn('[Subscriptions] fetching the Plus offering failed', {error});
     return null;
@@ -394,7 +395,7 @@ async function fetchPlusOffering(): Promise<PlusOffering | null> {
 /** What went wrong in the store, as the screen has to know it. */
 function getPlusFailure(
   error: unknown,
-): Exclude<PlusPurchaseResult, 'success'> {
+): Exclude<PlusPurchaseResult, 'success' | 'processing'> {
   const codes = Purchases.PURCHASES_ERROR_CODE;
   const {code, userCancelled} = (error ?? {}) as {
     code?: unknown;
@@ -424,9 +425,20 @@ function getPlusFailure(
   }
 }
 
+/** Whether a purchase can't be restored because another account has it. */
+function isOfAnotherAccount(error: unknown): boolean {
+  const codes = Purchases.PURCHASES_ERROR_CODE;
+  const {code} = (error ?? {}) as {code?: unknown};
+  return (
+    code === codes.RECEIPT_IN_USE_BY_OTHER_SUBSCRIBER_ERROR ||
+    code === codes.RECEIPT_ALREADY_IN_USE_ERROR
+  );
+}
+
 /**
  * Buy Plus. After a `success` this phone knows at once (`usePlus`), and the
- * server a moment later.
+ * server a moment later. A payment that went through isn't one yet: only what
+ * comes with it says whether they have Plus.
  */
 async function purchasePlus(): Promise<PlusPurchaseResult> {
   if (PlusFakeStore.isOn()) {
@@ -442,7 +454,7 @@ async function purchasePlus(): Promise<PlusPurchaseResult> {
     }
     const {customerInfo} = await Purchases.purchasePackage(pkg);
     syncPlusFromCustomerInfo(customerInfo);
-    return 'success';
+    return hasActivePlus(customerInfo) ? 'success' : 'processing';
   } catch (error) {
     const failure = getPlusFailure(error);
     if (failure !== 'cancelled' && failure !== 'pending') {
@@ -457,16 +469,17 @@ async function restorePlus(): Promise<PlusRestoreResult> {
   if (PlusFakeStore.isOn()) {
     return PlusFakeStore.restore();
   }
-  if (!isConfigured || !(await isBuyerKnown()) || !identifiedUserID) {
+  if (!isConfigured || !(await isBuyerKnown())) {
     return 'unavailable';
   }
   try {
     const info = await Purchases.restorePurchases();
     syncPlusFromCustomerInfo(info);
-    return getPlusStoreState(info, identifiedUserID, Date.now()).isActive
-      ? 'success'
-      : 'nothing_to_restore';
+    return hasActivePlus(info) ? 'success' : 'nothing_to_restore';
   } catch (error) {
+    if (isOfAnotherAccount(error)) {
+      return 'other_account';
+    }
     Log.warn('[Subscriptions] restoring Plus failed', {error});
     return getPlusFailure(error) === 'unavailable' ? 'unavailable' : 'error';
   }

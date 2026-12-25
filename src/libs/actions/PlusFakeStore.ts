@@ -70,6 +70,9 @@ async function fetchOffering(): Promise<PlusOffering | null> {
 async function purchase(): Promise<PlusPurchaseResult> {
   await wait();
   const outcome = store?.outcome ?? 'success';
+  if (outcome === 'other_account') {
+    return 'already_owned';
+  }
   const accountID = getAccountID();
   if (outcome !== 'success' || !accountID) {
     return outcome === 'success' ? 'error' : outcome;
@@ -93,8 +96,13 @@ async function purchase(): Promise<PlusPurchaseResult> {
 
 async function restore(): Promise<PlusRestoreResult> {
   await wait();
-  if (store?.outcome === 'unavailable' || store?.outcome === 'error') {
-    return store.outcome;
+  const outcome = store?.outcome;
+  if (
+    outcome === 'unavailable' ||
+    outcome === 'error' ||
+    outcome === 'other_account'
+  ) {
+    return outcome;
   }
   return storeState?.isActive && storeState.accountID === getAccountID()
     ? 'success'

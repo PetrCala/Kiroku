@@ -10,12 +10,17 @@ import type {Timestamp} from './OnyxCommon';
 /** Who a tester plays */
 type PlusLabIdentity = 'free' | 'plus' | 'grace_period' | 'expired';
 
-/** How a purchase in the pretend store ends */
+/**
+ * How a purchase in the pretend store ends. With `other_account` it's owned
+ * already, and restoring it says by whom
+ */
 type PlusLabOutcome =
   | 'success'
+  | 'processing'
   | 'cancelled'
   | 'pending'
   | 'already_owned'
+  | 'other_account'
   | 'unavailable'
   | 'error';
 

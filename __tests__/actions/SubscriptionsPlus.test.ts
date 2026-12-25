@@ -267,6 +267,21 @@ describe('fetchPlusOffering', () => {
     });
   });
 
+  it('asks about free days only when there are some', async () => {
+    await signIn();
+    const introPrice = {...monthly.product.introPrice, price: 49};
+    mockPurchases.getOfferings.mockResolvedValue({
+      all: {plus: {monthly: {product: {...monthly.product, introPrice}}}},
+    });
+    await expect(Subscriptions.fetchPlusOffering()).resolves.toEqual({
+      price: '99,00 Kč',
+      period: {unit: 'month', count: 1},
+    });
+    expect(
+      mockPurchases.checkTrialOrIntroductoryPriceEligibility,
+    ).not.toHaveBeenCalled();
+  });
+
   it('promises nothing when the store cannot say', async () => {
     await signIn();
     mockPurchases.checkTrialOrIntroductoryPriceEligibility.mockRejectedValue(
@@ -294,6 +309,19 @@ describe('purchasePlus', () => {
     expect(mockPurchases.purchasePackage).toHaveBeenCalledWith(monthly);
     expect(storeStates().at(-1)).toMatchObject({accountID: ME, isActive: true});
   });
+
+  it.each([
+    ['nothing', NOTHING],
+    ['something else', {entitlements: {active: {other: entitlement}}}],
+  ])(
+    'is no success when the payment brought %s',
+    async (_name, customerInfo) => {
+      await signIn();
+      mockPurchases.purchasePackage.mockResolvedValue({customerInfo});
+      await expect(Subscriptions.purchasePlus()).resolves.toBe('processing');
+      expect(storeStates().at(-1)).toMatchObject({isActive: false});
+    },
+  );
 
   it.each([
     [{userCancelled: true}, 'cancelled'],
@@ -350,6 +378,19 @@ describe('restorePlus', () => {
     mockPurchases.restorePurchases.mockRejectedValue(new Error('no'));
     await expect(Subscriptions.restorePlus()).resolves.toBe('error');
   });
+
+  it.each([
+    [CODES.RECEIPT_IN_USE_BY_OTHER_SUBSCRIBER_ERROR, 'other_account'],
+    [CODES.RECEIPT_ALREADY_IN_USE_ERROR, 'other_account'],
+    [CODES.PRODUCT_ALREADY_PURCHASED_ERROR, 'error'],
+  ])(
+    'says when it belongs to another account: %s is %s',
+    async (code, result) => {
+      await signIn();
+      mockPurchases.restorePurchases.mockRejectedValue({code});
+      await expect(Subscriptions.restorePlus()).resolves.toBe(result);
+    },
+  );
 });
 
 describe('openManagePlus', () => {
@@ -414,14 +455,28 @@ describe('the pretend store', () => {
     });
   });
 
-  it.each(['cancelled', 'pending', 'already_owned', 'unavailable', 'error'])(
-    'can end with %s',
-    async outcome => {
-      setLab({isOn: true, outcome});
-      await expect(answer(Subscriptions.purchasePlus)).resolves.toBe(outcome);
-      expect(storeStates()).toEqual([]);
-    },
-  );
+  it.each([
+    'processing',
+    'cancelled',
+    'pending',
+    'already_owned',
+    'unavailable',
+    'error',
+  ])('can end with %s', async outcome => {
+    setLab({isOn: true, outcome});
+    await expect(answer(Subscriptions.purchasePlus)).resolves.toBe(outcome);
+    expect(storeStates()).toEqual([]);
+  });
+
+  it('can be owned by another account, which only restoring tells', async () => {
+    setLab({isOn: true, outcome: 'other_account'});
+    await expect(answer(Subscriptions.purchasePlus)).resolves.toBe(
+      'already_owned',
+    );
+    await expect(answer(Subscriptions.restorePlus)).resolves.toBe(
+      'other_account',
+    );
+  });
 
   it("isn't there in a build for the stores, whatever is stored", async () => {
     mockConfig.IS_IN_PRODUCTION = true;
