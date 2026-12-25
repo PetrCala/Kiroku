@@ -8,7 +8,7 @@
 import React from 'react';
 import {StyleSheet} from 'react-native';
 import type {ViewStyle} from 'react-native';
-import {fireEvent, render, screen, within} from '@testing-library/react-native';
+import {fireEvent, render, screen} from '@testing-library/react-native';
 import {Path} from 'react-native-svg';
 import type {ReactTestInstance} from 'react-test-renderer';
 import FloatingActionButton from '@components/FloatingActionButton';
@@ -68,16 +68,14 @@ const mockOf = (path: string) =>
   jest.requireMock<{default: jest.Mock}>(path).default;
 
 const LABEL = 'Start a session';
-const DOT = 'floating-action-button-live-dot';
 const onPress = jest.fn();
 
-function button(isLive = false) {
+function button() {
   return (
     <FloatingActionButton
       accessibilityLabel={LABEL}
       role={CONST.ROLE.BUTTON}
       isActive={false}
-      isLive={isLive}
       onPress={onPress}
     />
   );
@@ -124,16 +122,6 @@ describe('FloatingActionButton on Liquid Glass', () => {
     expect(fills).toEqual([theme.textOnBrand, theme.text]);
     // Or the second one would prove nothing.
     expect(theme.textOnBrand).not.toBe(theme.text);
-  });
-
-  it('carries the dot only while a session is live', () => {
-    const {rerender} = render(button());
-    expect(screen.queryByTestId(DOT)).toBeNull();
-
-    rerender(button(true));
-    expect(screen.getByTestId(DOT)).toBeTruthy();
-    // Outside the glass, which clips what's in it to the circle.
-    expect(within(glass()).queryByTestId(DOT)).toBeNull();
   });
 
   it('answers a press', () => {

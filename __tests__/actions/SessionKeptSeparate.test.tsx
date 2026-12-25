@@ -102,10 +102,7 @@ jest.mock('@libs/Localize', () => ({
 }));
 
 // The start button is here for what it says and does, not for how it looks.
-const mockShown: {items: PopoverMenuItem[]; isLive: boolean} = {
-  items: [],
-  isLive: false,
-};
+const mockShown: {items: PopoverMenuItem[]} = {items: []};
 jest.mock('@components/PopoverMenu', () => ({
   __esModule: true,
   default: ({menuItems}: {menuItems: PopoverMenuItem[]}) => {
@@ -115,10 +112,7 @@ jest.mock('@components/PopoverMenu', () => ({
 }));
 jest.mock('@components/FloatingActionButton', () => ({
   __esModule: true,
-  default: ({isLive}: {isLive: boolean}) => {
-    mockShown.isLive = isLive;
-    return null;
-  },
+  default: () => null,
 }));
 // The edit screen is here for what it holds back while it's open.
 jest.mock('@components/DrinkingSessionWindow', () => ({
@@ -803,6 +797,9 @@ describe('starting a session while the leave is still on its way', () => {
 });
 
 describe('the start button', () => {
+  /** Whether the menu offers to go on with a session. */
+  const offersOngoing = () =>
+    mockShown.items.some(({label}) => label === 'startSession.ongoingSessions');
   const pressLive = async () => {
     const [live] = mockShown.items.filter(
       ({text}) => text === DSUtils.getSessionTypeTitle('live'),
@@ -820,7 +817,7 @@ describe('the start button', () => {
 
   it('goes on with the session kept separate, and starts no second one', async () => {
     await receive(ENDED);
-    expect(mockShown.isLive).toBe(true);
+    expect(offersOngoing()).toBe(true);
     await pressLive();
 
     expect(sentOps()).toEqual([]);
@@ -834,10 +831,10 @@ describe('the start button', () => {
     await setOffline(true);
     SharedSessionOps.leaveSharedSession(SHARED);
     await settle();
-    expect(mockShown.isLive).toBe(false);
+    expect(offersOngoing()).toBe(false);
     await pressLive();
     expect(await readLive()).toEqual(own);
-    expect(mockShown.isLive).toBe(true);
+    expect(offersOngoing()).toBe(true);
 
     await goOnline();
     expect(sentOps()).toEqual([[OP.LEAVE, SHARED]]);
