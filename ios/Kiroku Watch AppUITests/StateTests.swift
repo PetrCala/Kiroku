@@ -259,7 +259,8 @@ final class StoreCaptureTests: WatchUITestCase {
 }
 
 /// The screens users have until the flag is on, used from start to end with a
-/// phone and a server that answer off the main thread (`OldScreensFixture`).
+/// phone that speaks off the main thread (`OldScreensFixture`). It does its last
+/// step only once the server has had every kind of request.
 final class OldScreensTests: WatchUITestCase {
     private func launchOldScreens(_ fixture: String) {
         app.launchArguments = ["-KirokuOldScreens", fixture, "-AppleLanguages", "(en)"]
@@ -307,7 +308,7 @@ final class OldScreensTests: WatchUITestCase {
         expectCount(1)
         choose("Discard")
 
-        // The phone's own, with two beers that aren't the watch's to take back.
+        // The phone's own session, with two beers that aren't the watch's to take back.
         expectCount(2)
         app.buttons["+"].tap()
         expectCount(3)
@@ -333,6 +334,10 @@ final class OldScreensTests: WatchUITestCase {
         choose("Discard")
 
         XCTAssertTrue(app.staticTexts["Open Kiroku on your phone to reconnect."].waitForExistence(timeout: 15))
+        // The same words are laid over a session that is still there.
+        waitUntil("the session is still there") {
+            !self.app.buttons["Discard"].exists && !self.app.activityIndicators.firstMatch.exists
+        }
         shoot("63-old-signed-out")
         XCTAssertEqual(app.state, .runningForeground)
     }
