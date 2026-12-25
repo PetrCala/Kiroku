@@ -15,7 +15,7 @@ import type {ValueOf} from 'type-fest';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {UserDataList} from '@src/types/onyx';
-import type {Timestamp} from '@src/types/onyx/OnyxCommon';
+import type {DateString, Timestamp} from '@src/types/onyx/OnyxCommon';
 import type {SelectedTimezone, Timezone} from '@src/types/onyx/UserData';
 import {getFirebaseAuth} from './Firebase/FirebaseApp';
 import {getCanonicalTimezone, getDeviceTimezone} from './TimezoneUtils';
@@ -90,6 +90,14 @@ function getTimezoneSetting(): Timezone | undefined {
 function getAccountTimezone(): SelectedTimezone {
   const selected = getTimezoneSetting()?.selected;
   return selected ? getCanonicalTimezone(selected) : getDeviceTimezone();
+}
+
+/**
+ * Today where the device is. In a component use `useToday`, which moves on by
+ * itself. `new Date()` can be on another day (`docs/timezones.md`, section 6).
+ */
+function getToday(): DateString {
+  return getDay(Date.now(), getDeviceTimezone());
 }
 
 /**
@@ -205,6 +213,7 @@ const DateUtils = {
   getLocalizedDay,
   getMicroseconds,
   getMonthNames,
+  getToday,
   getMonthShortNames,
   getWeekEndsOn,
   getWeekStartsOn,

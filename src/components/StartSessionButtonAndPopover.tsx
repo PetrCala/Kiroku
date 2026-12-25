@@ -29,7 +29,6 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSessionType} from '@src/types/onyx';
 import Log from '@libs/Log';
 import {useFirebase} from '@context/global/FirebaseContext';
-import {timestampToDateString} from '@libs/DataHandling';
 import DateUtils from '@libs/DateUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import ROUTES from '@src/ROUTES';
@@ -128,7 +127,7 @@ function StartSessionButtonAndPopover(
       await App.setLoadingText(translate('common.loading'));
       await DS.setIsCreatingNewSession(true);
       const {startTime, timezone} = DSUtils.getDayEntryStart(
-        timestampToDateString(Date.now()),
+        DateUtils.getToday(),
       );
       const newSession = await DS.getNewSessionToEdit(
         auth.currentUser,

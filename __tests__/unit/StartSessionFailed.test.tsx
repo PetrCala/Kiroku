@@ -10,12 +10,14 @@ import {act, render, renderHook} from '@testing-library/react-native';
 import StartSessionButtonAndPopover from '@components/StartSessionButtonAndPopover';
 import useStartEditSessionForDate from '@hooks/useStartEditSessionForDate';
 import * as ErrorUtils from '@libs/ErrorUtils';
+import * as TimezoneUtils from '@libs/TimezoneUtils';
 import * as App from '@userActions/App';
 import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
 import ERRORS from '@src/ERRORS';
 import type {DrinkingSession} from '@src/types/onyx';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
+import type {SelectedTimezone} from '@src/types/onyx/UserData';
 
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
@@ -182,8 +184,16 @@ it('starts a session for a day at the start of that day', async () => {
   );
 });
 
-it('starts a past session from the button at the start of today', async () => {
-  jest.useFakeTimers({now: new Date(2026, 11, 15, 23, 30)});
+// At this instant it's the 15th by `Date` wherever these tests run.
+it.each<[SelectedTimezone, string]>([
+  ['Europe/Prague', '2026-12-15'],
+  ['Pacific/Pago_Pago', '2026-12-14'],
+  ['Pacific/Kiritimati', '2026-12-16'],
+])('starts a past session today, on a phone in %s', async (zone, today) => {
+  jest.useFakeTimers({now: new Date('2026-12-15T10:30:00Z')});
+  const spy = jest
+    .spyOn(TimezoneUtils, 'getDeviceTimezone')
+    .mockReturnValue(zone);
   try {
     jest.mocked(DS.getNewSessionToEdit).mockResolvedValue({
       id: 's1',
@@ -198,10 +208,11 @@ it('starts a past session from the button at the start of today', async () => {
 
     expect(DS.getNewSessionToEdit).toHaveBeenCalledWith(
       {uid: 'me'},
-      new Date('2026-12-15T00:00:00+09:00'),
+      new Date(`${today}T00:00:00+09:00`),
       'Asia/Tokyo',
     );
   } finally {
+    spy.mockRestore();
     jest.useRealTimers();
   }
 });

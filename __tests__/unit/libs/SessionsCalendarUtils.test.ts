@@ -5,9 +5,11 @@
 import {startOfMonth, subMonths} from 'date-fns';
 import {
   computeLoadTarget,
+  getCalendarPosition,
   getCompactCalendarLoadTarget,
   selectCalendarVisibleSource,
 } from '@libs/SessionsCalendarUtils';
+import * as TimezoneUtils from '@libs/TimezoneUtils';
 
 const BUFFER = 2;
 
@@ -186,5 +188,23 @@ describe('selectCalendarVisibleSource', () => {
       localBelongsToViewedUser: false,
     });
     expect(viewingA).toBe('lastViewed');
+  });
+});
+
+describe('getCalendarPosition', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  // `Date` can still be in December when the phone has landed in January. Left
+  // on December it would jump back to January, and nobody could page past it.
+  test("goes by the phone's month, not by the one `Date` is in", () => {
+    jest.useFakeTimers({now: new Date('2026-12-31T10:30:00Z')});
+    jest
+      .spyOn(TimezoneUtils, 'getDeviceTimezone')
+      .mockReturnValue('Pacific/Kiritimati');
+    expect(getCalendarPosition(new Date(2027, 0, 1, 12))).toBe('current');
+    expect(getCalendarPosition(new Date(2026, 11, 1, 12))).toBe('2026-12-01');
   });
 });
