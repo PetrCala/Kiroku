@@ -232,6 +232,9 @@ private final class SpyWriter: SessionWriting, @unchecked Sendable {
     private(set) var discarded: [String] = []
     private(set) var applied: [SessionOp] = []
     var errorToThrow: KirokuAPIError?
+    /// The server takes its time.
+    var holdsAnswers = false
+    private(set) var answered = 0
 
     func start(_ session: DrinkingSession) async throws -> KirokuAPIResponse {
         started.append(session)
@@ -255,6 +258,10 @@ private final class SpyWriter: SessionWriting, @unchecked Sendable {
 
     func apply(_ op: SessionOp) async throws -> KirokuAPIResponse {
         applied.append(op)
+        while holdsAnswers {
+            try? await Task.sleep(nanoseconds: 1_000_000)
+        }
+        answered += 1
         return try result()
     }
 
@@ -679,6 +686,29 @@ final class SessionViewModelTests: XCTestCase {
         XCTAssertEqual(online.appliedTypes, ["add_entry"])
         await waitUntil { store.stored.isEmpty }
         XCTAssertEqual(revived.pendingOpCount, 0)
+    }
+
+    /// The rebuilt screens can take over while a drink is on its way. The queue
+    /// on disk is theirs from then on.
+    func testAViewModelThatIsGoneLeavesTheQueueAlone() async {
+        await signIn(ongoingJSON: v2OngoingJSON(id: "-V2Ops"))
+        let store = FakeOpStore()
+        let spy = SpyWriter()
+        spy.holdsAnswers = true
+        var viewModel: SessionViewModel? = makeViewModel(spy, opStore: store)
+        weak let gone = viewModel
+
+        viewModel?.addUnit()
+        await waitUntil { spy.applied.count == 1 }
+        viewModel = nil
+        XCTAssertNil(gone, "a drink on its way keeps it alive")
+        let theirs = store.stored + [SessionOp.end(sessionId: "-V2Ops", endTime: 1)]
+        store.stored = theirs
+        spy.holdsAnswers = false
+        await waitUntil { spy.answered == 1 }
+        await drainMain()
+
+        XCTAssertEqual(store.stored.map(\.opId), theirs.map(\.opId))
     }
 
     func testARefusedOpIsDroppedSoLaterDrinksStillGoOut() async {
