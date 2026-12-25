@@ -1,10 +1,14 @@
+import {addDays, addMonths} from 'date-fns';
 import type {Locale as DateFnsLocale} from 'date-fns';
+import {dateStringToDate, formatDate} from '@libs/DataHandling';
 import {dayAndMonth} from '@libs/dateLabels';
 import {isGift} from '@libs/Plus/entitlement';
 import type {PlusState} from '@libs/Plus/entitlement';
 import {getOwnStore} from '@libs/Plus/ownStore';
 import type {PlusStore} from '@libs/Plus/ownStore';
 import type {PlusOffering, PlusPeriod} from '@libs/Plus/store';
+import {getDeviceTimezone} from '@libs/TimezoneUtils';
+import {getDay, setDay} from '@libs/ZonedTime';
 import type {LocaleContextProps} from '@components/LocaleContextProvider';
 import type {Timestamp} from '@src/types/onyx/OnyxCommon';
 
@@ -35,13 +39,17 @@ function getStoreName(store: PlusStore, translate: Translate): string {
   );
 }
 
-/** "8 January", and with the year when it's a long way off. */
+/** "8 January" where they are, and with the year when it's a long way off. */
 function formatPlusDate(
   time: Timestamp,
   now: Timestamp,
   locale: DateFnsLocale,
 ): string {
-  return dayAndMonth(new Date(time), locale, Math.abs(time - now) > FAR_AWAY);
+  return dayAndMonth(
+    dateStringToDate(getDay(time, getDeviceTimezone())),
+    locale,
+    Math.abs(time - now) > FAR_AWAY,
+  );
 }
 
 const DAYS_IN = {day: 1, week: 7} as const;
@@ -57,11 +65,13 @@ function formatTrial({unit, count}: PlusPeriod, translate: Translate): string {
 
 /** When the free time at the start is over, if it starts at `now`. */
 function getTrialEnd({unit, count}: PlusPeriod, now: Timestamp): Timestamp {
-  if (unit === 'day' || unit === 'week') {
-    return now + count * DAYS_IN[unit] * DAY;
-  }
-  const end = new Date(now);
-  return end.setMonth(end.getMonth() + count * MONTHS_IN[unit]);
+  const timezone = getDeviceTimezone();
+  const today = dateStringToDate(getDay(now, timezone));
+  const lastDay =
+    unit === 'day' || unit === 'week'
+      ? addDays(today, count * DAYS_IN[unit])
+      : addMonths(today, count * MONTHS_IN[unit]);
+  return setDay(now, timezone, formatDate(lastDay));
 }
 
 /** Whether it's paid every month, which is what the page says about the price. */
