@@ -4448,8 +4448,8 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.buttonDefaultBG,
     },
 
-    // Under a comparison that can't be switched the bar is lower. This keeps the
-    // pills where they are when the period changes to one like that.
+    // Under a comparison that can't be switched there's no target to keep clear
+    // of. This leaves the same room between it and the pills as there is with one.
     groupFigureTabsUnderText: {
       marginTop: STATS_SWITCH_REACH,
     },
