@@ -1,4 +1,3 @@
-import isPlainObject from 'lodash/isPlainObject';
 import mapValues from 'lodash/mapValues';
 import omitBy from 'lodash/omitBy';
 import Onyx from 'react-native-onyx';
@@ -10,6 +9,7 @@ import type {
   UserDrinkingSessionsList,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import {withPatch} from './ReplacedObjects';
 
 /**
  * Putting a pending write's version of a session back on top of a read's
@@ -123,17 +123,6 @@ function getMergedSessions(update: OnyxUpdate): SessionsPatch | undefined {
     update.value
     ? (update.value as SessionsPatch)
     : undefined;
-}
-
-/** `target` with `patch` merged in the way Onyx does it: a `null` removes. */
-function withPatch(target: unknown, patch: Fields): Fields {
-  const base = isPlainObject(target) ? (target as Fields) : {};
-  const changes = mapValues(
-    omitBy(patch, value => value === undefined),
-    (value, field) =>
-      isPlainObject(value) ? withPatch(base[field], value as Fields) : value,
-  );
-  return omitBy({...base, ...changes}, value => value === null);
 }
 
 /** `update` with `session` as its copy of the session, or without one. */
