@@ -32,7 +32,7 @@ final class PhoneSessionService: SessionService {
 
     /// What has to be remembered about other sessions.
     private struct Book: Codable, Equatable {
-        /// Whose ops are in the queue. Another account must not send them.
+        /// Whose ops are in the queue. Only that account sends them.
         var owner: String?
         /// Ended or discarded here. The phone can go on calling such a session
         /// live for long: the `end` may still be queued, or have passed it by.
