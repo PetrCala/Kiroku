@@ -966,8 +966,12 @@ describe('the page over Home', () => {
     ['the plus menu opens', () => openMenu(true)],
     ['another screen opens', () => HomeLook.leaveHome()],
   ];
+  // The button on Home says so before there is a session. From the keyboard or
+  // by a screen reader there was no touch before that.
+  const startSession = () =>
+    Onyx.merge(ONYXKEYS.APP_LOADING_TEXT, 'Starting session...');
 
-  it.each(goAwayBy)(
+  it.each([...goAwayBy, ['a session is started', startSession] as const])(
     'is taken back when %s before it is all the way up',
     async (_name, begin) => {
       await storeMoment(NOW - DAY);
@@ -980,6 +984,7 @@ describe('the page over Home', () => {
 
       // Nor does it come after all, and nobody has seen or closed one.
       await change(() => openMenu(false));
+      await change(() => Onyx.merge(ONYXKEYS.APP_LOADING_TEXT, null));
       await pass(5000);
       expect(result.current).toBeNull();
       expect(history?.surfaces?.FULL_SCREEN).toBeUndefined();

@@ -324,6 +324,10 @@ function start(): void {
     key: ONYXKEYS.APP_LOADING_TEXT,
     callback: value => {
       isHomeBusy = !!value;
+      if (isHomeBusy) {
+        // A session can be started without a touch as well.
+        touchHome();
+      }
       takeLook();
     },
   });
