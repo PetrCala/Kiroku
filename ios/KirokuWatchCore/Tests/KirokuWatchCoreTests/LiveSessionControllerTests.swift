@@ -64,6 +64,18 @@ final class LiveSessionControllerTests: XCTestCase {
         XCTAssertEqual(controller.unitCount, 1)
     }
 
+    func testAFinishedSessionIsRememberedOverARestart() {
+        var kept: [String] = []
+        let controller = LiveSessionController(onFinish: { kept.append($0) })
+        controller.reflectOngoing(ongoing(id: "-Done"))
+        controller.markFinished()
+        XCTAssertEqual(kept, ["-Done"])
+
+        let restarted = LiveSessionController(finishedIds: kept)
+        XCTAssertFalse(restarted.reflectOngoing(ongoing(id: "-Done")))
+        XCTAssertTrue(restarted.reflectOngoing(ongoing(id: "-Next")))
+    }
+
     // MARK: - Watch-owned units
 
     func testAddAndSubtractOnFreshSession() {
@@ -187,7 +199,7 @@ final class LiveSessionControllerTests: XCTestCase {
         let controller = LiveSessionController()
         let started = controller.begin(adopting: nil, newId: "-V2", now: 5_000, timezone: "Europe/Prague", schemaV2: true)
         XCTAssertTrue(started.isSchemaV2)
-        XCTAssertEqual(started.visibility, "friends")
+        XCTAssertNil(started.visibility, "the server knows the user's own default")
         XCTAssertNil(started.drinks)
         XCTAssertEqual(started.totalUnits, 0)
     }

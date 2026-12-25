@@ -67,14 +67,28 @@ public final class LiveSessionController {
 
     /// Ids of sessions already saved/discarded from the watch, so a stale phone
     /// snapshot of one can't be re-adopted after the watch went idle.
-    private var finishedIds: Set<String> = []
+    private var finishedIds: Set<String>
+
+    /// Told of each session that finishes here.
+    private let onFinish: ((String) -> Void)?
 
     /// Ops recorded for a Sessions v2 session since the last drain, oldest
     /// first. Empty on a legacy session, which writes whole sessions.
     private var pendingOps: [SessionOp] = []
 
-    public init(liveSession: DrinkingSession? = nil) {
+    /// - Parameters:
+    ///   - finishedIds: the sessions finished before the last restart. The phone's
+    ///     last word on one can outlive that: WatchConnectivity repeats it at the
+    ///     next launch.
+    ///   - onFinish: where to keep the id of the next one.
+    public init(
+        liveSession: DrinkingSession? = nil,
+        finishedIds: [String] = [],
+        onFinish: ((String) -> Void)? = nil
+    ) {
         self.liveSession = liveSession
+        self.finishedIds = Set(finishedIds)
+        self.onFinish = onFinish
     }
 
     // MARK: - Derived state
@@ -123,7 +137,7 @@ public final class LiveSessionController {
     ///   - schemaV2: when minting a fresh session, make it a Sessions v2 one
     ///     (the phone's `SESSIONS_V2_SCHEMA` flag, bridged as `sessionsV2Schema`).
     ///   - visibility: the visibility of a fresh Sessions v2 session, `nil` to
-    ///     leave it to the server.
+    ///     leave it to the server, which applies the user's own default.
     @discardableResult
     public func begin(
         adopting ongoing: DrinkingSession?,
@@ -131,7 +145,7 @@ public final class LiveSessionController {
         now: Int = DrinkingSession.nowMillis(),
         timezone: String = TimeZone.current.identifier,
         schemaV2: Bool = false,
-        visibility: String? = DrinkingSession.defaultVisibility
+        visibility: String? = nil
     ) -> DrinkingSession {
         let session: DrinkingSession
         let isFresh: Bool
@@ -501,6 +515,7 @@ public final class LiveSessionController {
     public func markFinished() {
         if let id = liveSession?.id {
             finishedIds.insert(id)
+            onFinish?(id)
         }
         liveSession = nil
         unitBucketMillis = nil
