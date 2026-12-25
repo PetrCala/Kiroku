@@ -20,6 +20,8 @@ Nothing here compiles `ios/kiroku/WatchBridge.*`, the phone's side of the connec
 
 A run takes about 10 minutes, most of it the first boot of each simulator. A run in which no test ran fails.
 
+One unit test is skipped, with the reason next to it in the workflow. Each run repeats its name as a warning.
+
 The last two build the shared `Kiroku Watch App` scheme from `kiroku.xcodeproj`. The watch targets have no pods, so there's no `npm install` or `pod install`, and nothing is cached. Signing is "to run locally", so no certificate or secret is involved.
 
 ## Screenshots
