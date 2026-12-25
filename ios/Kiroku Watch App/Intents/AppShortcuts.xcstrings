@@ -1,0 +1,41 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Log a drink in ${applicationName}" : {
+      "comment" : "What people say to Siri, and the title of the shortcut. Every phrase needs ${applicationName}.",
+      "localizations" : {
+        "cs" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Zapsat drink v ${applicationName}",
+              "Zapsat drink do ${applicationName}",
+              "Přidat drink v ${applicationName}",
+              "Přidat drink do ${applicationName}",
+              "Zapsat ${drink} v ${applicationName}",
+              "Zapsat ${drink} do ${applicationName}",
+              "Přidat ${drink} v ${applicationName}",
+              "Přidat ${drink} do ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Log a drink in ${applicationName}",
+              "Log a drink with ${applicationName}",
+              "Add a drink in ${applicationName}",
+              "Add a drink to ${applicationName}",
+              "Log a ${drink} in ${applicationName}",
+              "Log a ${drink} with ${applicationName}",
+              "Add a ${drink} in ${applicationName}",
+              "Add a ${drink} to ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
