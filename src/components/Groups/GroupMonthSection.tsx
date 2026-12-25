@@ -6,8 +6,10 @@ import FriendListSectionHeader from '@components/Social/FriendListSectionHeader'
 import Text from '@components/Text';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import type {GroupMonthsState} from '@hooks/useGroupMonths';
+import useGroupStatisticsEnabled from '@hooks/useGroupStatisticsEnabled';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
+import {getGroupSharing} from '@libs/GroupStatistics/levels';
 import {
   getFriendsInGroup,
   getGroupMonthRows,
@@ -24,6 +26,7 @@ import GroupMonthPerson from './GroupMonthPerson';
 import GroupMonthProblem from './GroupMonthProblem';
 import GroupMonthSkeleton from './GroupMonthSkeleton';
 import GroupPageLine from './GroupPageLine';
+import StatisticsOffer from './statistics/StatisticsOffer';
 
 /** The user and three more. "See everyone" has the rest. */
 const MAX_ROWS = 4;
@@ -49,6 +52,9 @@ type GroupMonthSectionProps = {
  * The offer waits until there's a friend here to compare with. Once it's been
  * put away it's one line, which opens it for this visit only: an offer that's
  * back every time would be pressure to share. The settings have it all the time.
+ *
+ * With `GROUP_STATISTICS` on it's the way to the statistics as well, and the
+ * offer is theirs (docs/group-statistics.md, 4.1).
  */
 function GroupMonthSection({
   groupID,
@@ -62,6 +68,7 @@ function GroupMonthSection({
   const {translate, preferredLocale} = useLocalize();
   const {friends, blocked} = useCurrentUserData();
   const {months, refresh} = monthsState;
+  const isStatisticsEnabled = useGroupStatisticsEnabled();
   const friendCount = getFriendsInGroup(group, userID, friends, blocked).length;
   const [foldedOffers, foldedOffersMeta] = useOnyx(
     ONYXKEYS.GROUP_MONTH_OFFERS_FOLDED,
@@ -72,17 +79,24 @@ function GroupMonthSection({
     if (friendCount === 0 || foldedOffersMeta.status !== 'loaded') {
       return null;
     }
+    const Offer = isStatisticsEnabled ? StatisticsOffer : GroupMonthOffer;
     return foldedOffers?.[groupID] && !isOfferOpened ? (
       <GroupPageLine
-        text={translate('groups.month.offer.folded')}
-        icon={KirokuIcons.Calendar}
+        text={translate(
+          isStatisticsEnabled
+            ? 'groups.statistics.offer.folded'
+            : 'groups.month.offer.folded',
+        )}
+        icon={
+          isStatisticsEnabled ? KirokuIcons.Statistics : KirokuIcons.Calendar
+        }
         opensInPlace
         onPress={() => setIsOfferOpened(true)}
         testID="group-month-offer-folded"
       />
     ) : (
       <View style={styles.pt2}>
-        <GroupMonthOffer
+        <Offer
           groupID={groupID}
           isOffline={isOffline}
           onNotNow={() => setIsOfferOpened(false)}
@@ -99,6 +113,11 @@ function GroupMonthSection({
     friends,
     locale: preferredLocale,
   });
+
+  // Whoever compares statistics finds everybody there, for this month too. With
+  // the month alone they'd only find the offer, so they keep both ways.
+  const hasMonthLink =
+    !isStatisticsEnabled || getGroupSharing(group) === 'month';
 
   const renderContent = () => {
     if (content === 'loading') {
@@ -133,13 +152,24 @@ function GroupMonthSection({
           testID="group-month-note">
           {translate('groups.month.note')}
         </Text>
-        <GroupPageLine
-          text={translate('groups.month.seeEveryone')}
-          onPress={() =>
-            Navigation.navigate(ROUTES.GROUP_MONTH.getRoute(groupID))
-          }
-          testID="group-month-see-everyone"
-        />
+        {!!hasMonthLink && (
+          <GroupPageLine
+            text={translate('groups.month.seeEveryone')}
+            onPress={() =>
+              Navigation.navigate(ROUTES.GROUP_MONTH.getRoute(groupID))
+            }
+            testID="group-month-see-everyone"
+          />
+        )}
+        {!!isStatisticsEnabled && (
+          <GroupPageLine
+            text={translate('groups.statistics.open')}
+            onPress={() =>
+              Navigation.navigate(ROUTES.GROUP_STATISTICS.getRoute(groupID))
+            }
+            testID="group-statistics-open"
+          />
+        )}
       </>
     );
   };

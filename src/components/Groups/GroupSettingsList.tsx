@@ -5,10 +5,12 @@ import ConfirmModal from '@components/ConfirmModal';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import ScrollView from '@components/ScrollView';
 import useCurrentUserDataVisibility from '@hooks/useCurrentUserDataVisibility';
+import useGroupStatisticsEnabled from '@hooks/useGroupStatisticsEnabled';
 import useIsStillInFront from '@hooks/useIsStillInFront';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import getGroupErrorTextPath from '@libs/GroupErrorText';
+import {getGroupSharing} from '@libs/GroupStatistics/levels';
 import Navigation from '@libs/Navigation/Navigation';
 import {
   deleteGroup,
@@ -24,6 +26,7 @@ import ROUTES from '@src/ROUTES';
 import type {GroupID} from '@src/types/onyx';
 import type {LoadedGroupState} from './GroupScreenLayout';
 import GroupSettingsRow, {GroupSettingsSwitch} from './GroupSettingsRow';
+import SHARING_TEXTS from './statistics/sharingTexts';
 
 /** What can be on its way to the server, or have failed there. */
 type Change = 'invite' | 'reset' | 'compare' | 'leave' | 'delete';
@@ -65,6 +68,7 @@ function GroupSettingsList({
   const {translate} = useLocalize();
   const isHiddenFromAll =
     useCurrentUserDataVisibility()?.hide_from_all === true;
+  const isStatisticsEnabled = useGroupStatisticsEnabled();
   const isStillInFront = useIsStillInFront();
   const [change, setChange] = useState<Change>();
   const [failure, setFailure] = useState<{change: Change; text: string}>();
@@ -196,39 +200,53 @@ function GroupSettingsList({
           </View>
         ) : null}
         <View style={styles.groupSettingsCard}>
-          <GroupSettingsSwitch
-            title={translate('groups.settings.compare')}
-            detail={translate(
-              isHiddenFromAll
-                ? 'groups.month.hiddenFromAll'
-                : 'groups.settings.compareDescription',
-            )}
-            icon={KirokuIcons.Statistics}
-            isOn={isCompareOn}
-            onToggle={isOn => {
-              run(
-                'compare',
-                setGroupCompare(groupID, isOn),
-                isOn
-                  ? 'groups.month.couldNotStart'
-                  : 'groups.month.couldNotStop',
-              );
-            }}
-            isDisabled={!canSwitchCompare}
-            errorText={getErrorText('compare')}
-            testID="group-settings-compare">
-            {isHiddenFromAll ? (
-              <View style={[styles.alignItemsStart, styles.mt1]}>
-                <Button
-                  small
-                  text={translate('groups.month.openPrivacy')}
-                  onPress={() => Navigation.navigate(ROUTES.SETTINGS_PRIVACY)}
-                  shouldUseAutoHitSlop
-                  testID="group-settings-open-privacy"
-                />
-              </View>
-            ) : null}
-          </GroupSettingsSwitch>
+          {isStatisticsEnabled ? (
+            // More than on and off, so it's a screen of its own.
+            <GroupSettingsRow
+              title={translate('groups.sharing.title')}
+              detail={translate(SHARING_TEXTS[getGroupSharing(group)].title)}
+              icon={KirokuIcons.Statistics}
+              isLink
+              onPress={() =>
+                Navigation.navigate(ROUTES.GROUP_SHARING.getRoute(groupID))
+              }
+              testID="group-settings-sharing"
+            />
+          ) : (
+            <GroupSettingsSwitch
+              title={translate('groups.settings.compare')}
+              detail={translate(
+                isHiddenFromAll
+                  ? 'groups.month.hiddenFromAll'
+                  : 'groups.settings.compareDescription',
+              )}
+              icon={KirokuIcons.Statistics}
+              isOn={isCompareOn}
+              onToggle={isOn => {
+                run(
+                  'compare',
+                  setGroupCompare(groupID, isOn),
+                  isOn
+                    ? 'groups.month.couldNotStart'
+                    : 'groups.month.couldNotStop',
+                );
+              }}
+              isDisabled={!canSwitchCompare}
+              errorText={getErrorText('compare')}
+              testID="group-settings-compare">
+              {isHiddenFromAll ? (
+                <View style={[styles.alignItemsStart, styles.mt1]}>
+                  <Button
+                    small
+                    text={translate('groups.month.openPrivacy')}
+                    onPress={() => Navigation.navigate(ROUTES.SETTINGS_PRIVACY)}
+                    shouldUseAutoHitSlop
+                    testID="group-settings-open-privacy"
+                  />
+                </View>
+              ) : null}
+            </GroupSettingsSwitch>
+          )}
         </View>
         <View style={styles.groupSettingsCard}>
           <GroupSettingsRow

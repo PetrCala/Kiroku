@@ -15,12 +15,14 @@ import GroupMonthTab from '@components/Groups/GroupMonthTab';
 import GroupScreenLayout from '@components/Groups/GroupScreenLayout';
 import type {LoadedGroupState} from '@components/Groups/GroupScreenLayout';
 import GroupStopComparing from '@components/Groups/GroupStopComparing';
+import StatisticsOffer from '@components/Groups/statistics/StatisticsOffer';
 import ScrollView from '@components/ScrollView';
 import TopTabBar, {TOP_TAB_COMMON_OPTIONS} from '@components/TopTabBar';
 import type {TopTabRoute} from '@components/TopTabBar';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserDataVisibility from '@hooks/useCurrentUserDataVisibility';
 import useGroupMonths from '@hooks/useGroupMonths';
+import useGroupStatisticsEnabled from '@hooks/useGroupStatisticsEnabled';
 import useIsStillInFront from '@hooks/useIsStillInFront';
 import useLocalize from '@hooks/useLocalize';
 import useStoredGroup from '@hooks/useStoredGroup';
@@ -73,6 +75,7 @@ function GroupMonthBody({groupID, state}: GroupMonthBodyProps) {
   const {windowWidth} = useWindowDimensions();
   const {friends, blocked} = useCurrentUserData();
   const dataVisibility = useCurrentUserDataVisibility();
+  const isStatisticsEnabled = useGroupStatisticsEnabled();
   const monthsState = useGroupMonths(groupID);
   const {months, refresh} = monthsState;
   // Until the user picks one it's the month that has something to show.
@@ -110,9 +113,11 @@ function GroupMonthBody({groupID, state}: GroupMonthBodyProps) {
   };
 
   if (content === 'offer') {
+    // With statistics on, the month alone isn't offered to anybody any more.
+    const Offer = isStatisticsEnabled ? StatisticsOffer : GroupMonthOffer;
     return isStopping ? null : (
       <ScrollView contentContainerStyle={styles.pv3}>
-        <GroupMonthOffer
+        <Offer
           groupID={groupID}
           isOffline={isOffline}
           onNotNow={() => Navigation.goBack(ROUTES.GROUP.getRoute(groupID))}

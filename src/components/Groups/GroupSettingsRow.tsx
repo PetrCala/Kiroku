@@ -132,7 +132,8 @@ function GroupSettingsRow({
 
   return (
     <PressableWithFeedback
-      accessibilityLabel={title}
+      // A link's detail is what's set behind it.
+      accessibilityLabel={isLink && detail ? `${title}, ${detail}` : title}
       accessibilityRole={CONST.ROLE.BUTTON}
       accessibilityState={{busy: isBusy}}
       disabled={isDisabled || isBusy}
