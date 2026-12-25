@@ -12,13 +12,15 @@ The app itself is in `docs/apple-watch.md`. Signing is in [`apple-watch-signing.
 
 | #   | Surface                                               | From a raised wrist                       | Logs by itself?         | Needs                                   |
 | --- | ----------------------------------------------------- | ----------------------------------------- | ----------------------- | --------------------------------------- |
-| 1   | **The "Log a drink" action** (App Intent)             | say it, or press the Action button        | yes                     | watchOS 10, nothing new to sign         |
+| 1   | **The "Log a drink" action** (App Intent)             | press the Action button, or say it        | yes                     | watchOS 10, nothing new to sign         |
 | 2   | **Smart Stack widget** with a button                  | turn the Crown, tap (or double tap)       | yes                     | watchOS 11, the widget extension        |
 | 3   | **Control**                                           | side button, tap; or the Action button    | yes                     | watchOS 26, the widget extension        |
 | 4   | **Complication** on the face                          | tap, then Add in the app                  | no, it opens Add        | watchOS 10, the widget extension        |
 | 5   | **The phone's Live Activity** in the Smart Stack      | turn the Crown, tap, then Add             | no, it opens the app    | iOS 18 and watchOS 11.1, nothing to sign |
 
 Why a complication is fourth: watchOS documents that a tap on the face opens the app. A button drawn in a complication isn't documented to run anything there, and a developer reports that it doesn't. So the face gets you to Add, and everything that logs on its own lives one gesture away from it.
+
+Siri doesn't speak Czech, so saying it only helps people whose Siri is set to English. For everyone else the first row is the Action button and the Shortcuts app. The Czech phrases are there for the day it does.
 
 The first and the fifth ship without a new target. The other three share one widget extension (§5).
 
@@ -30,11 +32,11 @@ The first and the fifth ship without a new target. The other three share one wid
 
 - **"Log a drink"** logs what Add would log now: the drink type and the serving on offer. With no session running it starts one, because a drink that waits for a session isn't logged.
 - An optional drink type: "Log a beer in Kiroku".
-- It answers in words, for Siri and for the Shortcuts banner: what was logged, and how many drinks the session holds.
+- It answers in words, for Siri and for the Shortcuts banner: what was logged, and how many units the session has.
 - It runs in the app's process, in the background. The screens show the drink at once because their own model logged it (§3).
 - Signed out, or with the feature switched off, it opens the app and logs nothing.
 
-Apple's own Shortcuts complication can hold a shortcut on the face, which would make logging one tap from the face. Whether a watch app's action can be put there directly, without building a shortcut on the iPhone first, isn't documented. Try it on a watch.
+Apple's own Shortcuts app has a complication with a "Run Shortcut" option, which could put logging one tap from the face without any extension of ours. Don't count on it: Apple's guide only describes shortcuts made on the iPhone, and the action lives in the watch app, so the iPhone may have nothing to offer. The same goes for the Action button's "Shortcut" choice on an Ultra. Try both on a watch before promising them to anyone.
 
 ### The widget and the complications
 
@@ -62,7 +64,7 @@ The same button for Control Center, the Smart Stack and the Action button of an 
 
 The phone's Live Activity already reaches the watch: by default a glass and a timer. It gets its own small layout (`supplementalActivityFamilies([.small])`): name, elapsed time, units, drinks. The rule from the phone holds: what iOS redacts stays redacted.
 
-`WKSupportsLiveActivityLaunchAttributeTypes` in the watch app's Info.plist makes a tap open Kiroku on the watch, on the running session, in place of a screen that says "Open on iPhone". The layout has no button: the small layout is also what CarPlay shows.
+`WKSupportsLiveActivityLaunchAttributeTypes` in the watch app's Info.plist makes a tap open Kiroku on the watch, on the running session, in place of a screen that says "Open on iPhone". This key can't sit behind the feature flag: with the flag off the tap opens the watch app as it was before, which picks up the phone's session its usual way. The layout has no button: the small layout is also what CarPlay shows.
 
 ## 3. How a drink gets from the button to the server
 

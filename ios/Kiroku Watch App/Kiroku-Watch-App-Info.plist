@@ -28,6 +28,10 @@
 	<true/>
 	<key>WKCompanionAppBundleIdentifier</key>
 	<string>$(COMPANION_IDENTIFIER)</string>
+	<key>WKSupportsLiveActivityLaunchAttributeTypes</key>
+	<array>
+		<string>KirokuSessionAttributes</string>
+	</array>
 	<key>WKWatchOnly</key>
 	<false/>
 </dict>
