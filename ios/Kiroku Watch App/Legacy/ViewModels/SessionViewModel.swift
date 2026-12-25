@@ -300,15 +300,21 @@ final class SessionViewModel: ObservableObject {
             return
         }
         opSendTask = Task { [weak self] in
-            guard let self else { return }
             var outcome = SessionOpOutbox.Outcome.success
+            var failure: KirokuAPIError?
             do {
                 try await writer.apply(op)
             } catch let error as KirokuAPIError {
-                self.handleBackgroundSyncError(error)
+                failure = error
                 outcome = error.isDeterministicRefusal ? .refused : .transient
             } catch {
                 outcome = .transient
+            }
+            // Gone when the rebuilt screens took over meanwhile. The queue on
+            // disk is theirs then, and writing this one over it would lose drinks.
+            guard let self else { return }
+            if let failure {
+                self.handleBackgroundSyncError(failure)
             }
             self.opSendTask = nil
             self.persistOutbox()
