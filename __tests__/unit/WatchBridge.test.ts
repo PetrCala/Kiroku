@@ -75,6 +75,21 @@ type WatchBridgeJsModule = {
   ) => string | undefined;
 };
 
+/** A promise that settles when the test says so. */
+function defer<T>() {
+  let resolve: (value: T) => void = () => {};
+  const promise = new Promise<T>(onResolve => {
+    resolve = onResolve;
+  });
+  return {promise, resolve};
+}
+
+/** Let chained promise callbacks run. */
+const flushPromises = () =>
+  new Promise(resolve => {
+    setImmediate(resolve);
+  });
+
 describe('WatchBridge', () => {
   let pushCredentialToWatch: WatchBridgeJsModule['pushCredentialToWatch'];
   let serializeOngoingSession: WatchBridgeJsModule['serializeOngoingSession'];
@@ -220,17 +235,20 @@ describe('WatchBridge', () => {
   });
 
   describe('pushCredentialToWatch', () => {
-    const mockSignedInUser = () => {
-      getFirebaseAuth.mockReturnValue({
-        currentUser: {
-          uid: 'uid-42',
-          getIdTokenResult: jest.fn().mockResolvedValue({
-            token: 'id-token',
-            expirationTime: EXPIRATION_TIME,
-          }),
-        },
-      });
+    const TOKEN = {token: 'id-token', expirationTime: EXPIRATION_TIME};
+    const makeUser = () => ({
+      uid: 'uid-42',
+      getIdTokenResult: jest.fn().mockResolvedValue(TOKEN),
+    });
+    const mockAuth = (
+      currentUser: ReturnType<typeof makeUser> | null,
+      authStateReady = () => Promise.resolve(),
+    ) => {
+      const auth = {currentUser, authStateReady};
+      getFirebaseAuth.mockReturnValue(auth);
+      return auth;
     };
+    const mockSignedInUser = () => mockAuth(makeUser());
 
     it('pushes the credential with expiresAt converted to epoch ms', async () => {
       mockSignedInUser();
@@ -254,10 +272,38 @@ describe('WatchBridge', () => {
     });
 
     it('clears the credential once when signed out', async () => {
-      getFirebaseAuth.mockReturnValue({currentUser: null});
+      mockAuth(null);
       await pushCredentialToWatch();
       await pushCredentialToWatch();
       expect(mockClearCredential).toHaveBeenCalledTimes(1);
+      expect(mockUpdateCredential).not.toHaveBeenCalled();
+    });
+
+    it('says nothing until Firebase has loaded the stored user', async () => {
+      const ready = defer<void>();
+      const auth = mockAuth(null, () => ready.promise);
+      const pushed = pushCredentialToWatch();
+      await flushPromises();
+      expect(mockClearCredential).not.toHaveBeenCalled();
+
+      auth.currentUser = makeUser();
+      ready.resolve();
+      await pushed;
+      expect(mockClearCredential).not.toHaveBeenCalled();
+      expect(mockUpdateCredential).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops a token that arrives after the user signed out', async () => {
+      const token = defer<typeof TOKEN>();
+      const user = makeUser();
+      user.getIdTokenResult.mockReturnValue(token.promise);
+      const auth = mockAuth(user);
+      const pushed = pushCredentialToWatch();
+      await flushPromises();
+
+      auth.currentUser = null;
+      token.resolve(TOKEN);
+      await pushed;
       expect(mockUpdateCredential).not.toHaveBeenCalled();
     });
   });

@@ -101,7 +101,11 @@ async function pushCredentialToWatch(): Promise<void> {
   if (!WatchBridge) {
     return;
   }
-  const user = getFirebaseAuth().currentUser;
+  const auth = getFirebaseAuth();
+  // `currentUser` is null for everybody until Firebase has loaded the stored
+  // user, and the watch clears what it holds when it hears of a sign-out.
+  await auth.authStateReady();
+  const user = auth.currentUser;
   if (!user) {
     if (lastPayloadKey !== SIGNED_OUT_SENTINEL) {
       lastPayloadKey = SIGNED_OUT_SENTINEL;
@@ -113,6 +117,10 @@ async function pushCredentialToWatch(): Promise<void> {
     // Returns the cached token unless it is about to expire; only then does it
     // hit the network, so this is cheap to call on every trigger.
     const result = await user.getIdTokenResult();
+    if (auth.currentUser !== user) {
+      // Signed out while the token was on its way. That has its own push.
+      return;
+    }
     const payload: WatchCredentialPayload = {
       idToken: result.token,
       uid: user.uid,
