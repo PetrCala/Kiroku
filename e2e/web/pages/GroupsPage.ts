@@ -30,13 +30,38 @@ export class GroupsPage {
     return this.id('group-page').getByTestId(/^session-feed-card-/);
   }
 
-  /** The month's rows on a group's page, in the order they're shown */
-  async monthRowIDs(): Promise<string[]> {
-    const rows = this.id('group-month').getByTestId(/^group-month-row-/);
+  /** Whose rows these are, in the order they're shown */
+  private async rowIDs(within: Locator, prefix: string): Promise<string[]> {
+    const rows = within.getByTestId(new RegExp(`^${prefix}`));
     const testIDs = await rows.evaluateAll(elements =>
       elements.map(element => element.getAttribute('data-testid') ?? ''),
     );
-    return testIDs.map(testID => testID.replace('group-month-row-', ''));
+    return testIDs.map(testID => testID.replace(prefix, ''));
+  }
+
+  /** The month's rows on a group's page */
+  monthRowIDs(): Promise<string[]> {
+    return this.rowIDs(this.id('group-month'), 'group-month-row-');
+  }
+
+  /** The rows on the card of a group's statistics */
+  statisticsRowIDs(): Promise<string[]> {
+    return this.rowIDs(
+      this.id('group-statistics-card'),
+      'group-statistics-row-',
+    );
+  }
+
+  /** The sheet with the user and one other person side by side */
+  pairSheet(): Locator {
+    return this.id('group-statistics-sheet');
+  }
+
+  /** Somebody's row on one card of the two side by side */
+  pairRow(within: Locator, figure: string, userID: string): Locator {
+    return within
+      .getByTestId(`group-statistics-pair-${figure}`)
+      .getByTestId(`group-statistics-pair-row-${userID}`);
   }
 
   /** An item of the menu on a member's row */

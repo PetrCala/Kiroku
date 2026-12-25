@@ -85,6 +85,11 @@ flows the web surface can exercise:
   through dev-only page hooks (`window.kirokuE2E`, installed by `src/libs/E2EHooks` when
   `__DEV__`) and turns `SESSION_OPS` on for the page load only. It skips on
   builds without the hooks and on a kiroku-api without the ops endpoint.
+- **Group statistics** (`group-statistics.spec.ts`): comparing with a group's
+  people from the offer to stopping, two people side by side, and no trace of it
+  with `GROUP_STATISTICS` off. The server is the stand-in of `fixtures/groups.ts`,
+  flags included, so nothing is written. Its answers fix the date, and the
+  figures expected were added up by hand from the days in the spec.
 
 > **`@dev-build` tag.** Tests that need the dev-only `window.kirokuE2E` hooks
 > (`session-ops`, `session-capture` and `sessions-v2-schema`) are tagged

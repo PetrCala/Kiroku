@@ -25,6 +25,8 @@ export type Group = {
   member_profiles: Record<string, {display_name: string; photo_url?: string}>;
   invites?: Record<string, {invited_by: string; invited_at: number}>;
   shares_month: boolean;
+  /** What the user shows in the comparison of statistics, if they're in it */
+  shares_statistics?: StatisticsLevel;
   sessions?: Record<
     string,
     {
@@ -70,6 +72,33 @@ export type GroupMonth = {
   own_before?: {days: number; free_days: number};
 };
 
+export type StatisticsLevel = 'days' | 'amounts';
+
+/** What somebody had on one day */
+export type StatisticsDay = {
+  sessions: number;
+  /** How many drinks of each kind */
+  drinks: Record<string, number>;
+};
+
+/**
+ * All there is to compare in a group, as a server would have it: everybody's
+ * whole history. The fake sends of it only what the user may see.
+ */
+export type GroupHistory = {
+  /** The last day that's over. Fixes the date, whenever the specs run */
+  until: string;
+  people: Record<
+    string,
+    {
+      /** What they agreed to. The user's own is the group's `shares_statistics` */
+      shares?: StatisticsLevel | 'month';
+      /** Their days with drinks, by `YYYY-MM-DD` */
+      days: Record<string, StatisticsDay>;
+    }
+  >;
+};
+
 export type GroupPreview = {
   name: string;
   icon: string;
@@ -101,6 +130,8 @@ export type World = {
   /** Pending invites of the user's */
   invites: GroupList['invites'];
   months: Record<string, {current: GroupMonth; previous: GroupMonth}>;
+  /** What there is to compare in each group (docs/group-statistics.md, 7.3) */
+  statistics?: Record<string, GroupHistory>;
   /** Groups behind a link's code. A code that isn't here is dead. */
   codes: Record<string, {groupID: string; preview: GroupPreview}>;
   /** Sessions on a group's feed: owner id, session id, and the session */
@@ -109,6 +140,8 @@ export type World = {
   sessionPreview?: SessionPreview;
   /** Whether the user hides their data from all friends */
   hidesFromAll?: boolean;
+  /** Preferences to use in place of the account's own, such as the units */
+  preferences?: Record<string, unknown>;
   theme?: 'light' | 'dark';
   locale?: 'en' | 'cs_cz';
 };
@@ -168,6 +201,12 @@ function userIDOf(request: Request): string | undefined {
     Buffer.from(payload, 'base64url').toString('utf8'),
   ) as {user_id?: string};
   return claims.user_id;
+}
+
+/** The first day of the month before that of `day`. */
+function startOfLastMonth(day: string): string {
+  const [year, month] = day.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10);
 }
 
 export class FakeGroupsApi {
@@ -249,6 +288,65 @@ export class FakeGroupsApi {
     this.world.groups[groupID] = group;
     delete this.world.invites[groupID];
     return {body: {onyxData: this.setGroup(group), groupId: groupID}};
+  }
+
+  /** Of everybody's history what the user may see, from the month of `asked` on. */
+  private statisticsOf(group: Group, asked: string | null): object | undefined {
+    const history = this.world.statistics?.[group.id];
+    const level = group.shares_statistics;
+    if (!history || !level) {
+      return undefined;
+    }
+    const {until} = history;
+    const latest = startOfLastMonth(until);
+    const month = asked ? `${asked.slice(0, 7)}-01` : latest;
+    const since = month < latest ? month : latest;
+    const people = Object.entries(history.people)
+      .filter(
+        ([id]) =>
+          group.members[id] && (id === ME || this.world.friends.includes(id)),
+      )
+      .map(([id, {shares = level, days}]) => {
+        if (shares === 'month') {
+          return [id, {shares}];
+        }
+        const isWhole = level === 'amounts' && shares === 'amounts';
+        const firstDay = Object.keys(days).sort().at(0);
+        return [
+          id,
+          {
+            shares: isWhole ? 'amounts' : 'days',
+            ...(firstDay && firstDay > since ? {from: firstDay} : {}),
+            days: Object.fromEntries(
+              Object.entries(days)
+                .filter(([day]) => day >= since && day <= until)
+                .map(([day, content]) => [day, isWhole ? content : true]),
+            ),
+          },
+        ];
+      });
+    return {since, until, people: Object.fromEntries(people)};
+  }
+
+  /** Whoever compares only days has nobody's usual drink. */
+  private monthsOf(group: Group): object | undefined {
+    const months = this.world.months[group.id];
+    if (!months || group.shares_statistics !== 'days') {
+      return months;
+    }
+    const withoutUsual = (month: GroupMonth): GroupMonth => ({
+      ...month,
+      people: Object.fromEntries(
+        Object.entries(month.people).map(([id, {usual, ...rest}]) => [
+          id,
+          rest,
+        ]),
+      ),
+    });
+    return {
+      current: withoutUsual(months.current),
+      previous: withoutUsual(months.previous),
+    };
   }
 
   private answerGroups(call: Call): Answer {
@@ -351,20 +449,25 @@ export class FakeGroupsApi {
           groupInvites: Object.fromEntries(ids.map(id => [id, 'invited'])),
         });
       }
-      case 'compare':
+      case 'compare': {
+        const level = body.statistics as StatisticsLevel | undefined;
         group.shares_month = !!body.share;
+        if (!body.share) {
+          delete group.shares_statistics;
+        } else if (level) {
+          group.shares_statistics = level;
+        }
+        // Whatever was read at another level isn't theirs to see any more.
+        const stale = ['groupMonths', 'groupStatistics'].map(key => ({
+          onyxMethod: 'set',
+          key: `${key}_${groupID}`,
+          value: null,
+        }));
         return ok([
           ...this.setGroup(group),
-          ...(body.share
-            ? []
-            : [
-                {
-                  onyxMethod: 'set',
-                  key: `groupMonths_${groupID}`,
-                  value: null,
-                },
-              ]),
+          ...(body.share && !level ? [] : stale),
         ]);
+      }
       case 'month':
         if (!group.shares_month) {
           return {status: 409, body: {jsonCode: 409, reason: 'not_sharing'}};
@@ -373,9 +476,15 @@ export class FakeGroupsApi {
           {
             onyxMethod: 'set',
             key: `groupMonths_${groupID}`,
-            value: world.months[groupID],
+            value: this.monthsOf(group),
           },
         ]);
+      case 'statistics': {
+        const value = this.statisticsOf(group, url.searchParams.get('since'));
+        return value
+          ? ok([{onyxMethod: 'set', key: `groupStatistics_${groupID}`, value}])
+          : {status: 409, body: {jsonCode: 409, reason: 'not_sharing'}};
+      }
       case 'feed': {
         const items = Object.fromEntries(
           (world.feed[groupID] ?? []).map(({owner, id, session}) => [
@@ -447,6 +556,7 @@ export class FakeGroupsApi {
         me.session_invites = null;
       }
       if (update.key === 'preferences' && value) {
+        Object.assign(value, world.preferences);
         value.feed_intro_seen_at = value.feed_intro_seen_at ?? Date.now();
         if (world.theme) {
           value.theme = world.theme;
