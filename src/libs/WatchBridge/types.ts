@@ -39,8 +39,7 @@ type WatchCredentialPayload = {
   /**
    * The single-use code the watch trades for its own sign-in. Omitted when it
    * needs none, or when there is none yet: the native module then repeats the
-   * one it sent, until the watch reports that it is linked or the phone signs
-   * out.
+   * one it sent, until the watch reports that it is linked or the login ends.
    */
   linkCode?: string;
 };
@@ -58,8 +57,8 @@ type WatchState = {
   linkedUid?: string;
 
   /**
-   * The account a link code has gone out for since the last sign-out, if any.
-   * Remembered across launches.
+   * The account a link code has gone out for since a person last signed out, if
+   * any. Remembered across launches, and when a login ends by itself.
    */
   linkCodeSentFor?: string;
 };
@@ -70,7 +69,12 @@ type WatchState = {
  */
 type WatchBridgeModule = NativeModule & {
   updateCredential: (payload: WatchCredentialPayload) => void;
+  /** Nobody is signed in. The native module knows whether a person signed out. */
   clearCredential: () => void;
+  /** A person is about to sign out. Resolves once that is stored. */
+  markSignOut: () => Promise<void>;
+  /** The sign-out failed after `markSignOut`. */
+  cancelSignOut: () => void;
   getWatchState: () => Promise<WatchState>;
 };
 

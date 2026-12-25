@@ -1,12 +1,14 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by the module shape */
 
 /**
- * Signing out ends the Apple Watch's own sign-in too. The server call needs the
- * login that is about to end, so it comes before the Firebase sign-out, at the
- * same time as the push unregister, so that the user waits for one of them.
+ * A person who signs out ends the Apple Watch's own sign-in too. The server call
+ * needs the login that is about to end, so it comes before the Firebase
+ * sign-out, at the same time as the push unregister, so that the user waits for
+ * one of them. By then the native module has also stored that a person signed
+ * out. A login that ends by itself leaves the watch alone.
  *
  * `HttpUtils` signs the user out on a 401, so a refused unlink must not start
- * another sign-out, whoever started the first one.
+ * another sign-out.
  *
  * Runs the real sign-out action, request layer and watch bridge.
  */
@@ -23,12 +25,17 @@ const mockAuth = {
     uid: string;
     getIdToken: () => Promise<string>;
   } | null,
+  authStateReady: () => Promise.resolve(),
 };
 jest.mock('@libs/Firebase/FirebaseApp', () => ({
   getFirebaseAuth: () => mockAuth,
 }));
+let mockFirebaseError: Error | undefined;
 jest.mock('firebase/auth', () => ({
   signOut: () => {
+    if (mockFirebaseError) {
+      return Promise.reject(mockFirebaseError);
+    }
     mockSteps.push('firebase');
     mockAuth.currentUser = null;
     return Promise.resolve();
@@ -37,13 +44,28 @@ jest.mock('firebase/auth', () => ({
 
 let mockFlag = true;
 const mockGetWatchState = jest.fn<Promise<unknown>, []>();
+let mockStoreSignOut: () => Promise<void> = () => Promise.resolve();
+/** The native module. It is read while the imports above run. */
+function mockWatchBridge() {
+  return {
+    getWatchState: () => mockGetWatchState(),
+    markSignOut: () => {
+      mockSteps.push('mark');
+      return mockStoreSignOut();
+    },
+    cancelSignOut: () => {
+      mockSteps.push('cancel');
+    },
+    updateCredential: () => {},
+  };
+}
 jest.mock('react-native', () => {
   const ReactNative =
     jest.requireActual<Record<PropertyKey, unknown>>('react-native');
   return new Proxy(ReactNative, {
     get: (target, prop) =>
       prop === 'NativeModules'
-        ? {WatchBridge: {getWatchState: () => mockGetWatchState()}}
+        ? {WatchBridge: mockWatchBridge()}
         : target[prop],
   });
 });
@@ -127,12 +149,15 @@ async function settle(): Promise<void> {
   }
 }
 
-const signOut = () => Session.signOut(mockAuth as unknown as Auth);
+const signOut = (options?: {isByPerson: boolean}) =>
+  Session.signOut(mockAuth as unknown as Auth, options);
 
 beforeEach(() => {
   mockSteps.length = 0;
   mockAlert.mockClear();
   mockUnregister = () => Promise.resolve();
+  mockStoreSignOut = () => Promise.resolve();
+  mockFirebaseError = undefined;
   mockAuth.currentUser = {
     uid: 'uid-42',
     getIdToken: () => Promise.resolve('token'),
@@ -150,7 +175,7 @@ it('unlinks the watch next to the push unregister, before Firebase signs out', a
     });
   signOut();
   await settle();
-  expect(mockSteps).toEqual(['push', 'watch']);
+  expect(mockSteps).toEqual(['push', 'mark', 'watch']);
 
   answerUnlink(200);
   await settle();
@@ -158,13 +183,48 @@ it('unlinks the watch next to the push unregister, before Firebase signs out', a
 
   finishPush();
   await settle();
-  expect(mockSteps).toEqual(['push', 'watch', 'firebase']);
+  expect(mockSteps).toEqual(['push', 'mark', 'watch', 'firebase']);
 });
 
-it('leaves the watch out when the login is gone already', async () => {
+it('stores that a person signed out before Firebase forgets the user', async () => {
+  let finishStoring = () => {};
+  mockStoreSignOut = () =>
+    new Promise(resolve => {
+      finishStoring = resolve;
+    });
+  signOut();
+  await settle();
+  answerUnlink(200);
+  await settle();
+  expect(mockSteps).toEqual(['push', 'mark', 'watch']);
+
+  finishStoring();
+  await settle();
+  expect(mockSteps).toEqual(['push', 'mark', 'watch', 'firebase']);
+});
+
+it('makes no call when the login is gone already', async () => {
   mockAuth.currentUser = null;
   await signOut();
+  expect(mockSteps).toEqual(['push', 'mark', 'firebase']);
+});
+
+it('leaves the watch alone when the login ended by itself', async () => {
+  await signOut({isByPerson: false});
   expect(mockSteps).toEqual(['push', 'firebase']);
+});
+
+it('takes the sign-out back when Firebase fails', async () => {
+  mockFirebaseError = new Error('storage');
+  signOut();
+  await settle();
+  answerUnlink(200);
+  await settle();
+  expect(mockSteps).toEqual(['push', 'mark', 'watch', 'cancel']);
+
+  mockSteps.length = 0;
+  await signOut({isByPerson: false});
+  expect(mockSteps).toEqual(['push']);
 });
 
 it('unlinks before Firebase signs out also without the flag, if a code went out', async () => {
@@ -175,16 +235,16 @@ it('unlinks before Firebase signs out also without the flag, if a code went out'
   });
   signOut();
   await settle();
-  expect(mockSteps).toEqual(['push', 'watch']);
+  expect(mockSteps).toEqual(['push', 'mark', 'watch']);
   answerUnlink(200);
   await settle();
-  expect(mockSteps).toEqual(['push', 'watch', 'firebase']);
+  expect(mockSteps).toEqual(['push', 'mark', 'watch', 'firebase']);
 });
 
 it('makes no call without the flag when no code ever went out', async () => {
   mockFlag = false;
   await signOut();
-  expect(mockSteps).toEqual(['push', 'firebase']);
+  expect(mockSteps).toEqual(['push', 'mark', 'firebase']);
 });
 
 it('signs out once when the unlink is refused with a 401', async () => {
@@ -192,17 +252,14 @@ it('signs out once when the unlink is refused with a 401', async () => {
   await settle();
   answerUnlink(401);
   await settle();
-  expect(mockSteps).toEqual(['push', 'watch', 'firebase']);
+  expect(mockSteps).toEqual(['push', 'mark', 'watch', 'firebase']);
   expect(mockAlert).not.toHaveBeenCalled();
 });
 
-it('signs out once when a 401 elsewhere started it and the unlink gets one too', async () => {
+it('leaves the watch alone when a 401 ends the login', async () => {
   HttpUtils.xhr(WRITE_COMMANDS.OPEN_APP, {}).catch(() => {});
   await settle();
-  expect(mockSteps).toEqual(['push', 'watch']);
-  answerUnlink(401);
-  await settle();
-  expect(mockSteps).toEqual(['push', 'watch', 'firebase']);
+  expect(mockSteps).toEqual(['push', 'firebase']);
 });
 
 it('unlinks once when a 401 elsewhere comes during a sign-out', async () => {
@@ -213,4 +270,5 @@ it('unlinks once when a 401 elsewhere comes during a sign-out', async () => {
   answerUnlink(401);
   await settle();
   expect(mockSteps.filter(step => step === 'watch')).toHaveLength(1);
+  expect(mockSteps.filter(step => step === 'mark')).toHaveLength(1);
 });

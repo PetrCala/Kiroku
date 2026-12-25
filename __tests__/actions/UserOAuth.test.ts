@@ -273,7 +273,7 @@ describe('signInWithOAuth', () => {
       UserActions.signInWithOAuth(fakeAuth, fakeCredential, 'Jane Doe'),
     ).rejects.toThrow(ERRORS.DATABASE.USER_CREATION_FAILED);
 
-    expect(mockedSignOut).toHaveBeenCalledWith(fakeAuth);
+    expect(mockedSignOut).toHaveBeenCalledWith(fakeAuth, {isByPerson: false});
     expect(mockedAlert).toHaveBeenCalledTimes(1);
   });
 

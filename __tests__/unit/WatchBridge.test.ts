@@ -8,6 +8,8 @@ import type {DrinkingSession} from '@src/types/onyx';
 
 const mockUpdateCredential = jest.fn();
 const mockClearCredential = jest.fn();
+const mockMarkSignOut = jest.fn();
+const mockCancelSignOut = jest.fn();
 const mockGetWatchState = jest.fn();
 const mockListenToWatch = jest.fn();
 
@@ -16,6 +18,8 @@ jest.mock('react-native', () => ({
     WatchBridge: {
       updateCredential: mockUpdateCredential,
       clearCredential: mockClearCredential,
+      markSignOut: mockMarkSignOut,
+      cancelSignOut: mockCancelSignOut,
       getWatchState: mockGetWatchState,
     },
   },
@@ -124,6 +128,8 @@ type MockAuth = {
 type WatchBridgeJsModule = {
   default: {
     init: () => void;
+    markSignOut: () => Promise<void>;
+    cancelSignOut: () => void;
     unlink: () => Promise<void>;
   };
   pushCredentialToWatch: () => Promise<void>;
@@ -256,6 +262,7 @@ describe('WatchBridge', () => {
     mockFlags.hasConfig = true;
     mockIsEnvironmentKnown = false;
     requestedUrls.length = 0;
+    mockMarkSignOut.mockReset().mockResolvedValue(undefined);
     mockGetWatchState.mockResolvedValue({isWatchAppInstalled: true});
     requestLinkCode.mockReset().mockResolvedValue(linkCodeAnswer('code-1'));
     requestUnlink.mockReset().mockResolvedValue({jsonCode: 200});
@@ -449,6 +456,14 @@ describe('WatchBridge', () => {
       token.resolve({token: 'id-token', expirationTime: EXPIRATION_TIME});
       await pushed;
       expect(mockUpdateCredential).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing more once a person is signing out', async () => {
+      mockAuth(makeUser());
+      await WatchBridge.markSignOut();
+      await pushCredentialToWatch();
+      expect(mockUpdateCredential).not.toHaveBeenCalled();
+      expect(mockClearCredential).not.toHaveBeenCalled();
     });
 
     it('sends the flag, and the change when it is turned off', async () => {
@@ -778,7 +793,10 @@ describe('WatchBridge', () => {
     });
 
     it.each<[string, () => Promise<unknown>]>([
-      ['a person signed out', () => WatchBridge.unlink()],
+      [
+        'a person signed out',
+        () => Promise.all([WatchBridge.markSignOut(), WatchBridge.unlink()]),
+      ],
       ['the login ended by itself', () => Promise.resolve()],
     ])(
       'that was not used is replaced after %s and the same account is back',
@@ -801,6 +819,30 @@ describe('WatchBridge', () => {
         expect(JSON.stringify(sentPayloads())).not.toContain('code-1');
       },
     );
+
+    it('is not asked for while a person is signing out', async () => {
+      start();
+      await WatchBridge.markSignOut();
+      comeToForeground();
+      reportWatchChange();
+      await waitForPush();
+      expect(requestLinkCode).not.toHaveBeenCalled();
+    });
+
+    it('is replaced at once when the sign-out failed', async () => {
+      start();
+      comeToForeground();
+      await waitForPush();
+
+      requestLinkCode.mockResolvedValue(linkCodeAnswer('code-2'));
+      await WatchBridge.markSignOut();
+      expect(mockCancelSignOut).not.toHaveBeenCalled();
+      WatchBridge.cancelSignOut();
+      await waitForPush();
+      expect(mockCancelSignOut).toHaveBeenCalledTimes(1);
+      expect(requestLinkCode).toHaveBeenCalledTimes(2);
+      expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-2'});
+    });
 
     describe('after a sign-in', () => {
       /**
@@ -966,6 +1008,44 @@ describe('WatchBridge', () => {
     });
   });
 
+  describe('markSignOut', () => {
+    beforeEach(() => {
+      mockAuth(makeUser());
+    });
+
+    it('waits until the native module has stored it', async () => {
+      const stored = defer<void>();
+      mockMarkSignOut.mockReturnValue(stored.promise);
+      const settled = jest.fn();
+      WatchBridge.markSignOut().then(settled);
+      await flushPromises();
+      expect(mockMarkSignOut).toHaveBeenCalledTimes(1);
+      expect(settled).not.toHaveBeenCalled();
+
+      stored.resolve();
+      await flushPromises();
+      expect(settled).toHaveBeenCalledTimes(1);
+    });
+
+    it('never rejects', async () => {
+      mockMarkSignOut.mockRejectedValue(new Error('gone'));
+      await expect(WatchBridge.markSignOut()).resolves.toBeUndefined();
+    });
+
+    it('gives up waiting after three seconds', async () => {
+      jest.useFakeTimers();
+      try {
+        mockMarkSignOut.mockReturnValue(new Promise(() => {}));
+        const settled = jest.fn();
+        WatchBridge.markSignOut().then(settled);
+        await jest.advanceTimersByTimeAsync(3000);
+        expect(settled).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+  });
+
   describe('unlink', () => {
     beforeEach(() => {
       mockFlags.standalone = true;
@@ -1023,8 +1103,20 @@ describe('WatchBridge', () => {
       );
     });
 
+    it('makes no call when no watch has the app, unless a code went out', async () => {
+      mockGetWatchState.mockResolvedValue({isWatchAppInstalled: false});
+      await WatchBridge.unlink();
+      expect(requestUnlink).not.toHaveBeenCalled();
+
+      mockGetWatchState.mockResolvedValue({
+        isWatchAppInstalled: false,
+        linkCodeSentFor: 'uid-42',
+      });
+      await WatchBridge.unlink();
+      expect(requestUnlink).toHaveBeenCalledTimes(1);
+    });
+
     it('makes no call when the native module does not answer', async () => {
-      mockFlags.standalone = false;
       mockGetWatchState.mockRejectedValue(new Error('gone'));
       await expect(WatchBridge.unlink()).resolves.toBeUndefined();
       expect(requestUnlink).not.toHaveBeenCalled();
@@ -1092,7 +1184,7 @@ describe('WatchBridge', () => {
 
         // The code comes while the user is on the way out, and the watch,
         // which the server has just signed out, reports that.
-        await WatchBridge.unlink();
+        await Promise.all([WatchBridge.markSignOut(), WatchBridge.unlink()]);
         answer.resolve(linkCodeAnswer('code-1'));
         trigger(mockListenToWatch, 1);
         await jest.advanceTimersByTimeAsync(2500);

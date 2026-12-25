@@ -96,7 +96,11 @@ function serializeOngoingSession(
   });
 }
 
-/** Nobody is signed in. Deduped like the credential. */
+/**
+ * Nobody is signed in. Whether a person signed out, or the login ended by
+ * itself, is stored by the native module (`markSignOut`). Deduped like the
+ * credential.
+ */
 function clearCredential(): void {
   if (lastPayloadKey === SIGNED_OUT_SENTINEL) {
     return;
@@ -127,8 +131,9 @@ async function pushCredentialToWatch(): Promise<void> {
     // Returns the cached token unless it is about to expire; only then does it
     // hit the network, so this is cheap to call on every trigger.
     const result = await user.getIdTokenResult();
-    if (auth.currentUser !== user) {
-      // Signed out while the token was on its way. That has its own push.
+    if (auth.currentUser !== user || WatchLink.isLeaving(user)) {
+      // Signed out, or signing out, while the token was on its way. That has
+      // its own push.
       return;
     }
     const standalone = WatchLink.isStandalone();
@@ -175,6 +180,16 @@ async function updateWatchLink(): Promise<void> {
   if (await WatchLink.refreshLinkCode()) {
     throttledPush();
   }
+}
+
+/** The sign-out failed. What it held back goes out now. */
+function cancelSignOut(): void {
+  if (!WatchBridge) {
+    return;
+  }
+  WatchLink.cancelSignOut();
+  throttledPush();
+  updateWatchLink();
 }
 
 function init(): void {
@@ -236,5 +251,10 @@ function init(): void {
   });
 }
 
-export default {init, unlink: WatchLink.unlink};
+export default {
+  init,
+  markSignOut: WatchLink.markSignOut,
+  cancelSignOut,
+  unlink: WatchLink.unlink,
+};
 export {pushCredentialToWatch, serializeOngoingSession};

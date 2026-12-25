@@ -134,12 +134,21 @@ function cleanupSession() {
   Timing.clearData();
 }
 
+type SignOutOptions = {
+  /**
+   * `false` when the login ended by itself, or was never complete, and nobody
+   * asked to be signed out. An Apple Watch with a sign-in of its own then keeps
+   * it, together with the drinks it hasn't sent yet.
+   */
+  isByPerson?: boolean;
+};
+
 /**
  * Signs out the user from the app. All errors should be handled within this function.
  *
  * @param auth Auth object from firebase
  */
-async function signOut(auth: Auth) {
+async function signOut(auth: Auth, {isByPerson = true}: SignOutOptions = {}) {
   try {
     // A delete that could still be undone has to go out while there's a user to
     // send it as. Bounded too.
@@ -152,9 +161,16 @@ async function signOut(auth: Auth) {
     // way, at the same time, so that sign-out waits once.
     await Promise.all([
       PushNotification.unregisterDevice(!!auth.currentUser),
-      WatchBridge.unlink(),
+      ...(isByPerson ? [WatchBridge.markSignOut(), WatchBridge.unlink()] : []),
     ]);
-    await fbSignOut(auth);
+    try {
+      await fbSignOut(auth);
+    } catch (error) {
+      if (isByPerson) {
+        WatchBridge.cancelSignOut();
+      }
+      throw error;
+    }
     Subscriptions.forget();
   } catch (error) {
     ErrorUtils.raiseAppError(ERRORS.AUTH.SIGN_OUT_FAILED, error);

@@ -11,7 +11,11 @@
 //
 //  Wire contract (applicationContext; all values plist-safe, no NSNull):
 //    v: Int (schema version, 1)
-//    signedIn: Bool (false means: watch clears its cached credential)
+//    signedIn: Bool (false means: the phone has no token to give, so the watch
+//      drops the one it holds, and nothing else)
+//    signedOut: Bool (only `true`, and only with `signedIn: false`: a person
+//      signed out on the phone or closed the account, so the watch clears its
+//      own sign-in and everything it holds for that account)
 //    idToken: String, uid: String, expiresAt: Double (epoch ms), apiEnv: String
 //    sessionsV2Schema: Bool (whether a session the watch starts is schema 2)
 //    ongoingSession: String (JSON of DrinkingSession fields; absent when none)
@@ -63,7 +67,17 @@ final class WatchBridge: RCTEventEmitter {
     /// reports once it has used it. Not the code itself.
     private struct SentCode: Equatable {
         let uid: String
-        let linkedWith: String
+
+        /// Nil when the login it went out in has ended. The watch may still have
+        /// the sign-in it got with it, but the next login brings a new code, so
+        /// no report counts until then.
+        private(set) var linkedWith: String?
+
+        var afterLogin: SentCode {
+            var copy = self
+            copy.linkedWith = nil
+            return copy
+        }
 
         init(uid: String, code: String) {
             self.uid = uid
@@ -74,24 +88,25 @@ final class WatchBridge: RCTEventEmitter {
         }
 
         init?(stored: [String: String]?) {
-            guard let uid = stored?["uid"], let linkedWith = stored?["linkedWith"] else {
+            guard let uid = stored?["uid"] else {
                 return nil
             }
             self.uid = uid
-            self.linkedWith = linkedWith
+            linkedWith = stored?["linkedWith"]
         }
 
         var stored: [String: String] {
-            ["uid": uid, "linkedWith": linkedWith]
+            var stored = ["uid": uid]
+            stored["linkedWith"] = linkedWith
+            return stored
         }
     }
 
     private static let sentCodeKey = "WatchBridge.sentCode"
 
-    /// Must be used on `queue`. Only for the current login: a sign-out clears
-    /// it, because that ends the watch's sign-in too, and the watch may be away
-    /// and go on reporting the old one. Stored, because all of that has to hold
-    /// when the app is closed in between.
+    /// Must be used on `queue`. Cleared when a person signs out, because that
+    /// ends the watch's sign-in too. Stored, because it has to hold when the app
+    /// is closed in between.
     private var sentCode: SentCode? {
         get {
             SentCode(stored: UserDefaults.standard.dictionary(forKey: Self.sentCodeKey) as? [String: String])
@@ -103,6 +118,16 @@ final class WatchBridge: RCTEventEmitter {
                 UserDefaults.standard.removeObject(forKey: Self.sentCodeKey)
             }
         }
+    }
+
+    private static let hasSignedOutKey = "WatchBridge.hasSignedOut"
+
+    /// Must be used on `queue`. A person signed out, and nobody has signed in
+    /// since. Stored before Firebase forgets the user, so that a launch without
+    /// one can tell this from a login that ended by itself.
+    private var hasSignedOut: Bool {
+        get { UserDefaults.standard.bool(forKey: Self.hasSignedOutKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.hasSignedOutKey) }
     }
 
     override static func requiresMainQueueSetup() -> Bool {
@@ -159,27 +184,64 @@ final class WatchBridge: RCTEventEmitter {
             if let linkCode = credential["linkCode"] as? String, !linkCode.isEmpty {
                 context["linkCode"] = linkCode
             }
+            self.hasSignedOut = false
             self.latest = context
             self.activateAndPush()
         }
     }
 
-    /// Signed out on the phone: tell the watch to drop its cached credential.
+    /// Nobody is signed in on the phone: tell the watch to drop the phone's
+    /// token, and, after `markSignOut`, everything else too.
     @objc
     func clearCredential() {
         guard WCSession.isSupported() else {
             return
         }
         queue.async {
-            self.sentCode = nil
-            self.latest = ["v": 1, "signedIn": false]
+            var context: [String: Any] = ["v": 1, "signedIn": false]
+            if self.hasSignedOut {
+                context["signedOut"] = true
+                self.sentCode = nil
+            } else {
+                // The watch keeps its own sign-in, and the next person who
+                // signs out has to end that one too.
+                self.sentCode = self.sentCode?.afterLogin
+            }
+            self.latest = context
             self.activateAndPush()
         }
     }
 
+    /// A person is about to sign out or to close the account. Resolves once that
+    /// is stored. `clearCredential` tells the watch, when Firebase is done.
+    @objc(markSignOut:rejecter:)
+    func markSignOut(
+        _ resolve: @escaping RCTPromiseResolveBlock,
+        rejecter _: @escaping RCTPromiseRejectBlock
+    ) {
+        guard WCSession.isSupported() else {
+            resolve(nil)
+            return
+        }
+        queue.async {
+            self.hasSignedOut = true
+            resolve(nil)
+        }
+    }
+
+    /// The sign-out failed, and the login goes on. The server may have ended the
+    /// watch's sign-in already, so the watch needs a new code.
+    @objc
+    func cancelSignOut() {
+        queue.async {
+            self.hasSignedOut = false
+            self.sentCode = self.sentCode?.afterLogin
+        }
+    }
+
     /// Whether a watch with the app is paired, the account it is linked to, and
-    /// the account a link code went out for in this login. Always resolves:
-    /// without a watch the answer is no.
+    /// the account a link code has gone out for since a person last signed out.
+    /// Always resolves: without a watch the answer is no.
     @objc(getWatchState:rejecter:)
     func getWatchState(
         _ resolve: @escaping RCTPromiseResolveBlock,
@@ -260,8 +322,9 @@ final class WatchBridge: RCTEventEmitter {
     private func linkedUid(over session: WCSession) -> String? {
         let report = session.receivedApplicationContext
         guard let sentCode,
+              let linkedWith = sentCode.linkedWith,
               report["linkedUid"] as? String == sentCode.uid,
-              report["linkedWith"] as? String == sentCode.linkedWith else {
+              report["linkedWith"] as? String == linkedWith else {
             return nil
         }
         return sentCode.uid

@@ -1,8 +1,9 @@
 /**
  * The watch's own sign-in, seen from the phone (`WATCH_STANDALONE`). The server
  * gives this phone a single-use link code, `WatchBridge` sends it to the watch
- * with the credential, and the watch trades it for a sign-in of its own. Signing
- * out here ends that one too. Only the iOS bridge uses this.
+ * with the credential, and the watch trades it for a sign-in of its own. A
+ * person who signs out here ends that one too. A login that ends by itself
+ * doesn't: the watch goes on logging. Only the iOS bridge uses this.
  */
 import type {User} from 'firebase/auth';
 import {NativeModules} from 'react-native';
@@ -38,8 +39,8 @@ const LINK_CODE_FRESH_MS = 24 * 60 * 60 * 1000;
 /** The longest a request for a code may take, so that it can't block the next. */
 const LINK_CODE_TIMEOUT_MS = 15 * 1000;
 
-/** Sign-out waits at most this long for the watch to be signed out. */
-const UNLINK_TIMEOUT_MS = 3000;
+/** Sign-out waits at most this long for each step it takes for the watch. */
+const SIGN_OUT_TIMEOUT_MS = 3000;
 
 /**
  * The code the watch hasn't used yet. Only in memory: a new launch asks for a
@@ -50,7 +51,7 @@ let linkCode: LinkCode | undefined;
 /** Whose code is being asked for, so there is one request at a time. */
 let requestingUser: User | undefined;
 
-/** The login that is being signed out. No code may be asked for or kept for it. */
+/** The login a person is signing out of. Nothing more goes to its watch. */
 let leavingUser: User | undefined;
 
 /** The unlink on its way, so concurrent sign-outs share one. */
@@ -120,6 +121,11 @@ function getLinkCode(user: User): string | undefined {
   return isStandalone() && linkCode?.user === user ? linkCode.code : undefined;
 }
 
+/** Whether a person is signing out of this login. */
+function isLeaving(user: User): boolean {
+  return user === leavingUser;
+}
+
 /**
  * Asks the server for a code when the watch needs one: its app is installed, it
  * isn't linked, and the code at hand is missing or no longer fresh. Every
@@ -146,7 +152,7 @@ async function refreshLinkCode(): Promise<boolean> {
     // No `await` between these checks and `requestingUser`, or two callers
     // could both get through.
     const user = auth.currentUser;
-    if (!user || user === leavingUser || linkedUid === user.uid) {
+    if (!user || isLeaving(user) || linkedUid === user.uid) {
       // The code belongs to a login that ended, or the watch has used it.
       linkCode = undefined;
       return false;
@@ -165,7 +171,7 @@ async function refreshLinkCode(): Promise<boolean> {
       if (!answer.linkCode || !answer.expiresAt) {
         throw new Error('no code in the answer');
       }
-      if (auth.currentUser !== user || user === leavingUser) {
+      if (auth.currentUser !== user) {
         return false;
       }
       linkCode = {
@@ -186,44 +192,76 @@ async function refreshLinkCode(): Promise<boolean> {
 }
 
 /**
- * Whether this account's watch may have a sign-in of its own. It keeps the one
- * it got when the flag is switched off later, or while there is no config.
+ * Whether a watch may have its own sign-in for this account. One that got a
+ * code keeps it when the flag is switched off later, or while there is no
+ * config. With the flag on, any watch with the app counts, because the phone
+ * forgets the codes it sent when its app is installed again.
  */
-async function mayBeLinked(user: User): Promise<boolean> {
-  if (FeatureFlags.isEnabled('WATCH_STANDALONE')) {
-    return true;
+async function mayBeLinked(
+  watchBridge: WatchBridgeModule,
+  user: User,
+): Promise<boolean> {
+  const {isWatchAppInstalled, linkCodeSentFor} =
+    await watchBridge.getWatchState();
+  return (
+    linkCodeSentFor === user.uid || (isWatchAppInstalled && !!isStandalone())
+  );
+}
+
+/**
+ * A person is signing out or closing the account. Has the native module store
+ * that before Firebase forgets the user: it tells the watch afterwards, also
+ * when the app was closed in between. Bounded by SIGN_OUT_TIMEOUT_MS and never
+ * rejects.
+ */
+async function markSignOut(): Promise<void> {
+  if (!WatchBridge) {
+    return;
   }
-  const state = await WatchBridge?.getWatchState();
-  return state?.linkCodeSentFor === user.uid;
+  leavingUser = getFirebaseAuth().currentUser ?? undefined;
+  try {
+    await withTimeout(WatchBridge.markSignOut(), SIGN_OUT_TIMEOUT_MS);
+  } catch (error) {
+    Log.warn(
+      `[WatchBridge] Could not store the sign-out: ${errorMessage(error)}`,
+    );
+  }
+}
+
+/**
+ * The sign-out failed after `markSignOut`, and the login goes on. With a new
+ * code, because `unlink` may have ended the one at hand.
+ */
+function cancelSignOut(): void {
+  leavingUser = undefined;
+  linkCode = undefined;
+  WatchBridge?.cancelSignOut();
 }
 
 /**
  * Signs out the watches linked through this phone. Called before the phone
  * itself signs out, since the server call needs the login that is about to end.
- * No call when no code ever went out. Bounded by UNLINK_TIMEOUT_MS and never
- * rejects. A watch it doesn't reach hears from the phone that nobody is signed
- * in.
+ * Makes no call when there can't be one. Bounded by SIGN_OUT_TIMEOUT_MS and
+ * never rejects. A watch it doesn't reach hears of the sign-out from the phone.
  */
 function unlink(): Promise<void> {
   if (!WatchBridge) {
     return Promise.resolve();
   }
-  const user = getFirebaseAuth().currentUser;
-  leavingUser = user ?? undefined;
-  linkCode = undefined;
   if (pendingUnlink) {
     return pendingUnlink;
   }
+  const user = getFirebaseAuth().currentUser;
   if (!user) {
     return Promise.resolve();
   }
-  const work = mayBeLinked(user).then(async isNeeded => {
+  const work = mayBeLinked(WatchBridge, user).then(async isNeeded => {
     // An answer that took too long must not touch the next login's watch.
     if (isNeeded && getFirebaseAuth().currentUser === user) {
       await post(KIROKU_DIRECT_PATHS.WATCH_UNLINK, user);
     }
   });
-  pendingUnlink = withTimeout(work, UNLINK_TIMEOUT_MS)
+  pendingUnlink = withTimeout(work, SIGN_OUT_TIMEOUT_MS)
     .catch((error: unknown) => {
       Log.warn(
         `[WatchBridge] Could not unlink the watch: ${errorMessage(error)}`,
@@ -235,4 +273,12 @@ function unlink(): Promise<void> {
   return pendingUnlink;
 }
 
-export {getLinkCode, isStandalone, refreshLinkCode, unlink};
+export {
+  cancelSignOut,
+  getLinkCode,
+  isLeaving,
+  isStandalone,
+  markSignOut,
+  refreshLinkCode,
+  unlink,
+};

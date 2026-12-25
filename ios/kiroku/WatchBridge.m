@@ -16,6 +16,9 @@
 
 RCT_EXTERN_METHOD(updateCredential:(NSDictionary *)credential)
 RCT_EXTERN_METHOD(clearCredential)
+RCT_EXTERN_METHOD(markSignOut:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(cancelSignOut)
 RCT_EXTERN_METHOD(getWatchState:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 

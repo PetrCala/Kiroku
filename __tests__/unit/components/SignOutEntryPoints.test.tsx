@@ -321,6 +321,8 @@ describe.each([
     fireEvent.press(screen.getByText(SIGN_OUT));
 
     expect(signOut).toHaveBeenCalledTimes(1);
+    // Nothing that says the login ended without the person.
+    expect(signOut).toHaveBeenCalledWith(expect.anything());
     expect(screen.queryByTestId('confirm')).toBeNull();
   });
 

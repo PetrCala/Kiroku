@@ -6,6 +6,7 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import * as Localize from '@libs/Localize';
 import * as API from '@libs/API';
 import {WRITE_COMMANDS} from '@libs/API/types';
+import WatchBridge from '@libs/WatchBridge';
 import {reauthentificateUser, reauthenticateWithOAuth} from './User';
 
 /**
@@ -69,7 +70,14 @@ async function closeAccount(
     reasonForLeaving ? {reasonForLeaving} : {},
   );
 
-  await deleteUser(user);
+  // Deleting the user signs out, so the Apple Watch has to be told why first.
+  await WatchBridge.markSignOut();
+  try {
+    await deleteUser(user);
+  } catch (error) {
+    WatchBridge.cancelSignOut();
+    throw error;
+  }
 
   // Updating the loading state here might cause some issues
   await signOut(auth);
