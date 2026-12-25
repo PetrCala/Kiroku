@@ -50,7 +50,7 @@ behind has to be deleted by hand. `80-unsent-changes` checks that everything rea
 
 A step that passes only proves what it asserts, and the pictures show the rest. `72-background` has
 `# starts: 2` in its first line: it fails if the log shows fewer starts of the app, because then the
-system didn't kill it.
+system didn't kill it. Not on Android 7, which keeps the app alive, so that part is untested there.
 
 - Elements are found by `id:` (a React Native `testID`) or by their exact text or accessibility label.
   Both are regular expressions, so escape `(`, `)`, `?` and `+`.
