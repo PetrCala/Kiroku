@@ -144,6 +144,15 @@ async function seePageOverHome(page: Page): Promise<void> {
   }).toPass({timeout: 20_000});
 }
 
+/**
+ * The ads that came up over or on top of Home by themselves. The card in the
+ * feed isn't one: it lies further down and goes by rules of its own.
+ */
+async function readHomeAds(page: Page): Promise<string[]> {
+  const {ads} = await readSightings(page);
+  return ads.filter(testID => testID !== 'plus-feed-card');
+}
+
 /** Look through Home and its feed. */
 async function scrollDown(page: Page): Promise<void> {
   await page.mouse.move(196, 420);
@@ -378,7 +387,7 @@ test.describe('the card on Home', () => {
       plus.homeCard().getByText(texts.plus.ads.label, {exact: true}),
     ).toBeVisible();
     // Every "no ad came up" below goes by this record, so it has to see one.
-    expect((await readSightings(page)).ads).toEqual(['plus-home-card']);
+    expect(await readHomeAds(page)).toEqual(['plus-home-card']);
 
     // It's still there the next time, until somebody closes it.
     await server.reopen();
@@ -394,7 +403,7 @@ test.describe('the card on Home', () => {
     await waitForAds(page);
     await returnToHome(page);
     await waitForAds(page);
-    expect((await readSightings(page)).ads).toEqual([]);
+    expect(await readHomeAds(page)).toEqual([]);
   });
 
   test('is there as the app opens again, without a return to Home @dev-build', async ({
@@ -581,10 +590,15 @@ test.describe('the page over Home', () => {
     await session.logOneDrink();
     await session.save();
     await session.detailConfirmButton().click();
-    // Not now: the last drink was a minute ago.
+    // Not now: the last drink was a minute ago. The card in the feed was there
+    // before the session, and is gone as well.
     await waitForAds(page);
+    expect(await readHomeAds(page)).toEqual([]);
+    await forgetSightings(page);
     await returnToHome(page);
     await waitForAds(page);
+    await scrollDown(page);
+    await expect(new PlusPage(page).feedCard()).toHaveCount(0);
     expect((await readSightings(page)).ads).toEqual([]);
     expect(await readStored(page, PLUS_KEYS.NUDGES)).toHaveProperty('momentAt');
 
@@ -592,7 +606,7 @@ test.describe('the page over Home', () => {
     // has only just opened the app.
     await server.reopen(20 * HOUR);
     await waitForAds(page);
-    expect((await readSightings(page)).ads).toEqual([]);
+    expect(await readHomeAds(page)).toEqual([]);
     await seePageOverHome(page);
 
     await closeFullScreen(page, 'plus-full-screen-close');
@@ -602,7 +616,7 @@ test.describe('the page over Home', () => {
     await forgetSightings(page);
     await returnToHome(page);
     await waitForAds(page);
-    expect((await readSightings(page)).ads).toEqual([]);
+    expect(await readHomeAds(page)).toEqual([]);
   });
 
   test('closes with "Not now" @dev-build', async ({authedPage: page}) => {
@@ -638,7 +652,7 @@ test.describe('the page over Home', () => {
     await waitForAds(page);
     await returnToHome(page);
     await waitForAds(page);
-    expect((await readSightings(page)).ads).toEqual([]);
+    expect(await readHomeAds(page)).toEqual([]);
   });
 
   test('goes before a new card on Home for two days @dev-build', async ({
