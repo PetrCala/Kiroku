@@ -99,6 +99,9 @@ appId: ${MAESTRO_APP_ID}
 - extendedWaitUntil:
     visible: 'Session note'
     timeout: 10000
+- tapOn:
+    text: 'Note'
+    below: 'This note is private.*'
 - inputText: 'Emulator test note'
 - takeScreenshot: 11-note-with-keyboard
 - hideKeyboard

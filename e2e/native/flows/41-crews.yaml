@@ -2,7 +2,10 @@ appId: ${MAESTRO_APP_ID}
 ---
 # Starts a crew, looks at its pages, and deletes it.
 - runFlow: shared/start.yaml
-- tapOn: 'Friends.*'
+- runFlow:
+    file: shared/open-tab.yaml
+    env:
+      TAB: 'Friends'
 - extendedWaitUntil:
     visible:
       id: 'groups-start-first|group-strip-new'

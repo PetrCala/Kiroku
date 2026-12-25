@@ -3,7 +3,10 @@ appId: ${MAESTRO_APP_ID}
 # The keyboard may not cover the field being typed in. An assertion can't tell, because a covered
 # field still counts as visible, so look at the pictures.
 - runFlow: shared/start.yaml
-- tapOn: 'Settings'
+- runFlow:
+    file: shared/open-tab.yaml
+    env:
+      TAB: 'Settings'
 - tapOn: 'Report a bug'
 - extendedWaitUntil:
     visible:
@@ -21,7 +24,10 @@ appId: ${MAESTRO_APP_ID}
       visible: 'Yes'
     commands:
       - tapOn: 'Yes'
-- tapOn: 'Home'
+- runFlow:
+    file: shared/open-tab.yaml
+    env:
+      TAB: 'Home'
 - runFlow: shared/start-live-session.yaml
 - tapOn:
     id: 'session-add-drink'
@@ -42,6 +48,9 @@ appId: ${MAESTRO_APP_ID}
 - extendedWaitUntil:
     visible: 'Session note'
     timeout: 10000
+- tapOn:
+    text: 'Note'
+    below: 'This note is private.*'
 - inputText: 'One line of the note. Another line of the note. And one more line of the note, to fill the field.'
 - waitForAnimationToEnd:
     timeout: 3000

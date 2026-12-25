@@ -2,7 +2,10 @@ appId: ${MAESTRO_APP_ID}
 ---
 # Every page behind Settings, except the account's own, which shows its email address.
 - runFlow: shared/start.yaml
-- tapOn: 'Settings'
+- runFlow:
+    file: shared/open-tab.yaml
+    env:
+      TAB: 'Settings'
 - extendedWaitUntil:
     visible:
       id: 'SettingsScreen'

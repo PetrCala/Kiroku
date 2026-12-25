@@ -2,7 +2,10 @@
 appId: ${MAESTRO_APP_ID}
 ---
 - runFlow: shared/start.yaml
-- tapOn: 'Settings'
+- runFlow:
+    file: shared/open-tab.yaml
+    env:
+      TAB: 'Settings'
 - tapOn: 'Profile'
 - extendedWaitUntil:
     visible:
