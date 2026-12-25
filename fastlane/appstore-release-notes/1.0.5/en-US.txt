@@ -4,7 +4,7 @@ Home now shows the night. Your friends' sessions and yours sit right under the c
 - Logging has a new screen: turn the wheel to your drink and tap Add
 - Set the size and strength of what you're really drinking
 - Tap a drink to change it, or swipe it away and take that back if you slipped
-- Give a session a name and a caption
+- Give a session a name and a caption, and find it again later: tap a day in the calendar and search
 - On the Friends tab, whoever is drinking now is at the top
 - Drinks that haven't been sent yet are still there after a crash or a restart
 - When a change can't be saved, the app tells you
