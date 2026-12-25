@@ -16,6 +16,7 @@ import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import DateUtils from '@libs/DateUtils';
 import Navigation from '@libs/Navigation/Navigation';
+import {getOwnStore} from '@libs/Plus/ownStore';
 import getPlusNow from '@libs/Plus/time';
 import {resolvePalette} from '@libs/SessionColorPalettes';
 import variables from '@styles/variables';
@@ -24,27 +25,22 @@ import ROUTES from '@src/ROUTES';
 import type {Route} from '@src/ROUTES';
 import PlusNoticeText from './PlusNoticeText';
 import PlusPageLayout from './PlusPageLayout';
-import {
-  formatPlusDate,
-  getOwnStore,
-  getPlusStore,
-  getStoreName,
-} from './plusTexts';
+import {formatPlusDate, getPlusStore, getStoreName} from './plusTexts';
 import type {PlusPurchase} from './usePlusPurchase';
 
 type PlusMemberProps = {purchase: PlusPurchase};
 
 type MemberLink = {picture: PlusPerkPicture; label: string; route: Route};
 
-/** The way to what they pay for. Nothing while the plan is off. */
+/** The way to what they pay for. Nothing while the plan is off or without Plus. */
 function MemberLinks() {
   const styles = useThemeStyles();
   const theme = useTheme();
   const {translate} = useLocalize();
-  const {isPlanOn} = usePlus();
+  const {isPlanOn, hasPlus} = usePlus();
   const hasCrews = useGroupsEnabled();
 
-  if (!isPlanOn) {
+  if (!isPlanOn || !hasPlus) {
     return null;
   }
   const links: MemberLink[] = [
@@ -96,7 +92,8 @@ MemberLinks.displayName = 'MemberLinks';
 /**
  * The page of Kiroku Plus for somebody who has it: a place, not an offer
  * (docs/premium.md, 9.1). It says how the subscription stands, leads to what
- * they pay for, and to the store where it's ended.
+ * they pay for, and to the store where it's ended. The last also for a
+ * subscription that gives nothing now but isn't called over by the store.
  */
 function PlusMember({purchase}: PlusMemberProps) {
   const styles = useThemeStyles();
@@ -129,6 +126,9 @@ function PlusMember({purchase}: PlusMemberProps) {
     if (neverEnds) {
       return translate('plus.member.neverEnds');
     }
+    if (date && !hasPlus) {
+      return translate('plus.member.ended', {date});
+    }
     // A renewal we haven't heard about yet. A day that's over says nothing.
     if (!date || endsAt === undefined || endsAt < now) {
       return undefined;
@@ -149,6 +149,10 @@ function PlusMember({purchase}: PlusMemberProps) {
   const standing = getStanding();
   const isElsewhere = !!ownStore && !!store && store !== ownStore;
   const isOnItsWay = hasPlus && !hasServerPlus;
+  // How their purchase stood before they had it.
+  const isOldNews =
+    purchase.notice?.text === 'plus.page.stillReaching' ||
+    purchase.notice?.text === 'plus.page.pending';
 
   const manage = () => {
     openManagePlus(store).then(isOpened => setIsStoreMissing(!isOpened));
@@ -157,7 +161,7 @@ function PlusMember({purchase}: PlusMemberProps) {
   return (
     <PlusPageLayout
       isOffer={false}
-      title={translate('plus.member.title')}
+      title={translate(hasPlus ? 'plus.member.title' : 'plus.name')}
       palette={resolvePalette(palette)}
       testID="PlusScreen">
       {isPaymentFailed ? (
@@ -191,7 +195,7 @@ function PlusMember({purchase}: PlusMemberProps) {
         </Text>
       )}
       <PlusNoticeText
-        notice={purchase.notice}
+        notice={isOldNews ? undefined : purchase.notice}
         style={styles.plusNoticeInPage}
       />
       {!!isOnItsWay && (

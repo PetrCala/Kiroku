@@ -13,6 +13,7 @@ import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import DateUtils from '@libs/DateUtils';
 import Navigation from '@libs/Navigation/Navigation';
+import {hasSubscription} from '@libs/Plus/entitlement';
 import getPlusNow from '@libs/Plus/time';
 import {PALETTES} from '@libs/SessionColorPalettes';
 import variables from '@styles/variables';
@@ -30,8 +31,8 @@ const BRAND_BLOCKS = [green, yellow, orange, red].map(color => ({
 
 /**
  * Kiroku Plus at the top of Settings (docs/premium.md, 9.2). Its line says what
- * it is, or how the subscription stands. Whoever pays has it with the plan off
- * too, so that they can still end it.
+ * it is, or how the subscription stands. With the plan off it's there for
+ * whoever has a subscription, so that they can still end it.
  */
 function PlusBanner() {
   const styles = useThemeStyles();
@@ -40,7 +41,7 @@ function PlusBanner() {
   const {isPlanOn, hasPlus, state} = usePlus();
   const lab = usePlusLab();
   const {status, endsAt, neverEnds, willRenew} = state;
-  const isMember = hasPlus || status === 'paused';
+  const isMember = hasSubscription(state);
 
   if (!isPlanOn && !isMember) {
     return null;
@@ -55,6 +56,9 @@ function PlusBanner() {
       return translate('plus.member.paused', {
         store: getStoreName(store, translate),
       });
+    }
+    if (isMember && !hasPlus) {
+      return translate('plus.member.manage');
     }
     if (hasPlus && neverEnds) {
       return translate('plus.member.neverEnds');
@@ -95,7 +99,7 @@ function PlusBanner() {
           <Text
             style={[
               styles.mutedTextLabel,
-              hasPlus && status === 'grace_period' && styles.textDanger,
+              status === 'grace_period' && styles.textDanger,
             ]}>
             {line}
           </Text>

@@ -1,10 +1,11 @@
 import type {Locale as DateFnsLocale} from 'date-fns';
 import {dayAndMonth} from '@libs/dateLabels';
-import getPlatform from '@libs/getPlatform';
+import {isGift} from '@libs/Plus/entitlement';
 import type {PlusState} from '@libs/Plus/entitlement';
+import {getOwnStore} from '@libs/Plus/ownStore';
+import type {PlusStore} from '@libs/Plus/ownStore';
 import type {PlusOffering, PlusPeriod} from '@libs/Plus/store';
 import type {LocaleContextProps} from '@components/LocaleContextProvider';
-import CONST from '@src/CONST';
 import type {Timestamp} from '@src/types/onyx/OnyxCommon';
 
 type Translate = LocaleContextProps['translate'];
@@ -13,33 +14,12 @@ const DAY = 24 * 60 * 60 * 1000;
 /** From here on a date says its year too: "8 January" alone reads as the next one. */
 const FAR_AWAY = 300 * DAY;
 
-/** The stores a subscription can be bought in and is ended in. */
-type PlusStore = 'APP_STORE' | 'PLAY_STORE';
-
-/** The store of this phone. On the web, where nothing is sold, there's none. */
-function getOwnStore(): PlusStore | undefined {
-  switch (getPlatform()) {
-    case CONST.PLATFORM.IOS:
-      return 'APP_STORE';
-    case CONST.PLATFORM.ANDROID:
-      return 'PLAY_STORE';
-    case CONST.PLATFORM.WEB:
-    default:
-      return undefined;
-  }
-}
-
-/** Whether nobody pays for it: our own gift, or one made in RevenueCat. */
-function isGift({store}: PlusState): boolean {
-  return store === 'KIROKU' || store === 'PROMOTIONAL';
-}
-
 /**
  * The store to name and to open for somebody's subscription. `undefined` for a
  * gift. One the app has no name for, like the pretend store of the lab, goes by
  * the phone's own.
  */
-function getPlusStore(state: PlusState): PlusStore | undefined {
+function getPlusStore(state: Pick<PlusState, 'store'>): PlusStore | undefined {
   if (isGift(state)) {
     return undefined;
   }
@@ -92,11 +72,8 @@ function isMonthly({period}: PlusOffering): boolean {
 export {
   formatPlusDate,
   formatTrial,
-  getOwnStore,
   getPlusStore,
   getStoreName,
   getTrialEnd,
-  isGift,
   isMonthly,
 };
-export type {PlusStore};

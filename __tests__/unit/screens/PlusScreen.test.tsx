@@ -7,6 +7,9 @@
  */
 import React from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import {StyleSheet} from 'react-native';
+import type {StyleProp, ViewStyle} from 'react-native';
+import type {ReactTestInstance} from 'react-test-renderer';
 import Onyx from 'react-native-onyx';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import getPlatform from '@libs/getPlatform';
@@ -16,7 +19,7 @@ import CONST from '@src/CONST';
 import en from '@src/languages/en';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
-import type {PlusLab, PlusRecord} from '@src/types/onyx';
+import type {PlusLab, PlusRecord, PlusStoreState} from '@src/types/onyx';
 
 jest.mock('react-native-onyx/dist/batch', () => ({
   __esModule: true,
@@ -84,13 +87,15 @@ jest.mock('@hooks/useStyleUtils', () => ({
   default: () => mockAnyStyle(),
 }));
 jest.mock('@hooks/useTheme', () => ({__esModule: true, default: () => ({})}));
+// Each style says only its name, for the test of the footer.
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
-  default: () => new Proxy({}, {get: () => ({})}),
+  default: () => new Proxy({}, {get: (_, name) => ({[String(name)]: true})}),
 }));
+const mockNetwork = {isOffline: false};
 jest.mock('@hooks/useNetwork', () => ({
   __esModule: true,
-  default: () => ({isOffline: false}),
+  default: () => mockNetwork,
 }));
 jest.mock('@hooks/useWindowDimensions', () => ({
   __esModule: true,
@@ -117,12 +122,12 @@ function mockChildren() {
 jest.mock('@components/ScreenWrapper', () => mockChildren());
 jest.mock('@components/ScrollView', () => mockChildren());
 jest.mock('@components/FullscreenLoadingIndicator', () => {
-  const {Text} = jest.requireActual<{Text: React.ComponentType}>(
-    'react-native',
-  );
+  const {Text} = jest.requireActual<{
+    Text: React.ComponentType<{testID: string}>;
+  }>('react-native');
   return {
     __esModule: true,
-    default: () => <Text />,
+    default: () => <Text testID="spinner" />,
   };
 });
 jest.mock('@components/Icon', () => mockNothing());
@@ -186,6 +191,16 @@ const record: PlusRecord = {
   updated_at: NOW,
 };
 
+const storeSaysYes: PlusStoreState = {
+  accountID: ME,
+  isActive: true,
+  status: 'active',
+  expiresAt: NOW + 30 * DAY,
+  willRenew: true,
+  store: 'APP_STORE',
+  updatedAt: NOW,
+};
+
 async function settle() {
   await act(async () => {
     for (let i = 0; i < 10; i++) {
@@ -232,6 +247,7 @@ beforeEach(async () => {
   mockGetPlatform.mockReturnValue(CONST.PLATFORM.IOS);
   mockFlags.groups = true;
   mockFlags.shared = true;
+  mockNetwork.isOffline = false;
   mockStore.fetchPlusOffering.mockReset().mockResolvedValue(monthly);
   mockStore.purchasePlus.mockReset().mockResolvedValue('success');
   mockStore.restorePlus.mockReset().mockResolvedValue('success');
@@ -272,7 +288,7 @@ describe('for somebody without Plus', () => {
     expect(screen.getByText('Try 14 days free')).toBeTruthy();
     expect(
       screen.getByText(
-        '14 days free, then 79 Kč a month from 8 January. Cancel any time in the App Store.',
+        '14 days free, then 79 Kč a month from 8 January until you cancel. Cancel any time in the App Store.',
       ),
     ).toBeTruthy();
   });
@@ -304,6 +320,25 @@ describe('for somebody without Plus', () => {
       'PLUS_COIN',
       'SESSION_PHOTOS',
     ]);
+  });
+
+  it.each([
+    [
+      {shared: true, groups: true},
+      'Logging, your whole history, friends, sessions together, joining a crew and statistics.',
+    ],
+    [
+      {shared: false, groups: true},
+      'Logging, your whole history, friends, joining a crew and statistics.',
+    ],
+    [
+      {shared: false, groups: false},
+      'Logging, your whole history, friends and statistics.',
+    ],
+  ])('names as always free only what the app has: %j', async (flags, text) => {
+    Object.assign(mockFlags, flags);
+    await open();
+    expect(screen.getByText(text)).toBeTruthy();
   });
 
   it('sells nothing until it knows who they are', async () => {
@@ -344,8 +379,89 @@ describe('for somebody without Plus', () => {
   });
 });
 
+describe('without a connection', () => {
+  beforeEach(() => {
+    mockNetwork.isOffline = true;
+  });
+
+  it("can't be reached, instead of waiting for who they are", async () => {
+    await open({isLoaded: false});
+    expect(screen.getByText(page.unavailable)).toBeTruthy();
+    expect(screen.queryByText(page.loading)).toBeNull();
+    // The store on the phone may still remember the price.
+    expect(screen.queryByLabelText(page.getPlus)).toBeNull();
+    expect(screen.getByLabelText('Close')).toBeTruthy();
+
+    mockStore.fetchPlusOffering.mockClear();
+    fireEvent.press(screen.getByLabelText('Try again'));
+    await settle();
+    expect(mockStore.fetchPlusOffering).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(page.unavailable)).toBeTruthy();
+  });
+
+  it('says so also before the store has answered', async () => {
+    mockStore.fetchPlusOffering.mockReturnValue(new Promise(() => {}));
+    await open({isLoaded: false});
+    expect(screen.getByText(page.unavailable)).toBeTruthy();
+  });
+
+  it('is the page of a member for whoever is known to be one', async () => {
+    await open({isLoaded: false, plus: {}});
+    expect(screen.getByText(member.title)).toBeTruthy();
+    expect(screen.getByLabelText(member.wearPalette)).toBeTruthy();
+  });
+
+  it('goes back with the plan off, as it does with one', async () => {
+    await open({lab: {plan: 'off'}, isLoaded: false});
+    expect(mockGoBack).toHaveBeenCalledWith(ROUTES.SETTINGS);
+    expect(screen.toJSON()).toBeNull();
+  });
+});
+
+it("can't be reached once the store has nothing, whoever they are", async () => {
+  mockStore.fetchPlusOffering.mockResolvedValue(null);
+  await open({isLoaded: false});
+  expect(screen.getByText(page.unavailable)).toBeTruthy();
+  expect(screen.getByLabelText('Try again')).toBeTruthy();
+});
+
+describe('the footer', () => {
+  const layOut = (height: number) =>
+    fireEvent(screen.getByTestId('plus-footer'), 'layout', {
+      nativeEvent: {layout: {height}},
+    });
+  const stylesOf = (view: ReactTestInstance) =>
+    StyleSheet.flatten((view.props as {style?: StyleProp<ViewStyle>}).style) ??
+    {};
+  /** What the footer lies in: the view drawn around it. */
+  const getFrame = () => {
+    let view = screen.getByTestId('plus-footer').parent;
+    while (view && typeof view.type !== 'string') {
+      view = view.parent;
+    }
+    return view;
+  };
+
+  it('is fixed up to its share of the window, without its hairline', async () => {
+    await open();
+    // 40 in 100 of 852 is 340.8.
+    layOut(340);
+    const frame = getFrame();
+    expect(frame && stylesOf(frame)).toHaveProperty('plusHairline');
+    expect(stylesOf(screen.getByTestId('plus-footer'))).not.toHaveProperty(
+      'plusHairline',
+    );
+    layOut(341);
+    expect(JSON.stringify(screen.toJSON()).match(/plusHairline/g)).toHaveLength(
+      // Only the ones between the perks are left.
+      perkTitles().length - 1,
+    );
+  });
+});
+
 describe('buying and restoring', () => {
   it.each([
+    ['processing', page.stillReaching],
     ['pending', page.pending],
     ['error', page.purchaseError],
     ['unavailable', page.unavailable],
@@ -367,26 +483,62 @@ describe('buying and restoring', () => {
     expect(screen.getByLabelText(page.getPlus)).toBeTruthy();
   });
 
-  it('has nothing more to buy while a payment waits for approval', async () => {
-    mockStore.purchasePlus.mockResolvedValue('pending');
+  it.each(['success', 'processing', 'pending'])(
+    'has nothing more to buy after %s, whatever restoring finds',
+    async result => {
+      mockStore.purchasePlus.mockResolvedValue(result);
+      mockStore.restorePlus.mockResolvedValue('nothing_to_restore');
+      await open();
+      fireEvent.press(screen.getByLabelText(page.getPlus));
+      await settle();
+      expect(screen.queryByLabelText(page.getPlus)).toBeNull();
+
+      fireEvent.press(screen.getByLabelText(page.restore));
+      expect(screen.queryByLabelText(page.getPlus)).toBeNull();
+      expect(screen.getByTestId('plus-notice')).toBeTruthy();
+      await settle();
+      expect(screen.queryByLabelText(page.getPlus)).toBeNull();
+    },
+  );
+
+  it('says it once when Plus arrives after the payment', async () => {
+    mockStore.purchasePlus.mockResolvedValue('processing');
     await open();
     fireEvent.press(screen.getByLabelText(page.getPlus));
     await settle();
+    await act(async () => {
+      await Onyx.set(ONYXKEYS.PLUS_STORE_STATE, storeSaysYes);
+    });
+    expect(screen.getByText(member.title)).toBeTruthy();
+    expect(screen.getAllByText(page.stillReaching)).toHaveLength(1);
+  });
+
+  it('sends them to the account it belongs to, and sells nothing', async () => {
+    mockStore.purchasePlus.mockResolvedValue('already_owned');
+    mockStore.restorePlus.mockResolvedValue('other_account');
+    await open();
+    fireEvent.press(screen.getByLabelText(page.getPlus));
+    await settle();
+    fireEvent.press(screen.getByLabelText(page.restore));
+    await settle();
+    expect(screen.getByText(page.otherAccount)).toBeTruthy();
+    expect(screen.queryByLabelText(page.getPlus)).toBeNull();
+    expect(screen.getByLabelText(page.restore)).toBeTruthy();
+  });
+
+  it('sells nothing either when restoring was the first thing they tried', async () => {
+    mockStore.restorePlus.mockResolvedValue('other_account');
+    await open();
+    fireEvent.press(screen.getByLabelText(page.restore));
+    await settle();
+    expect(screen.getByText(page.otherAccount)).toBeTruthy();
     expect(screen.queryByLabelText(page.getPlus)).toBeNull();
   });
 
   it('becomes the page of a member when the store says yes', async () => {
     await open();
     mockStore.purchasePlus.mockImplementation(async () => {
-      await Onyx.set(ONYXKEYS.PLUS_STORE_STATE, {
-        accountID: ME,
-        isActive: true,
-        status: 'active',
-        expiresAt: NOW + 30 * DAY,
-        willRenew: true,
-        store: 'APP_STORE',
-        updatedAt: NOW,
-      });
+      await Onyx.set(ONYXKEYS.PLUS_STORE_STATE, storeSaysYes);
       return 'success';
     });
     fireEvent.press(screen.getByLabelText(page.getPlus));
@@ -499,6 +651,33 @@ describe('for a member', () => {
   });
 });
 
+describe('for a subscription the store still holds, without Plus', () => {
+  const over = {expires_at: NOW - 5 * DAY, will_renew: false};
+  const held = [
+    ['grace_period', "The last payment didn't go through."],
+    ['paused', 'Paused in the App Store.'],
+    ['cancelled', 'Plus ended on 20 December.'],
+  ] as const;
+
+  it.each(
+    held.flatMap(([status, text]) =>
+      (['on', 'off'] as const).map(plan => [status, plan, text] as const),
+    ),
+  )(
+    'leads to where it is managed: %s, with the plan %s',
+    async (status, plan, text) => {
+      await open({lab: {plan}, plus: {...over, status}});
+      expect(screen.getByText(text, {exact: false})).toBeTruthy();
+      fireEvent.press(screen.getByLabelText(member.manage));
+      expect(mockStore.openManagePlus).toHaveBeenCalledWith('APP_STORE');
+      // It gives nothing, so nothing here says that it does.
+      expect(screen.queryByText(member.title)).toBeNull();
+      expect(screen.queryByText(member.wearPalette)).toBeNull();
+      expect(mockGoBack).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe('after it ended', () => {
   const ended = {
     status: 'expired',
@@ -534,6 +713,10 @@ describe('with the plan off', () => {
     await open({lab: {plan: 'off'}, isLoaded: false});
     expect(mockGoBack).not.toHaveBeenCalled();
     expect(screen.queryByText(page.title)).toBeNull();
+    // And can be left meanwhile.
+    expect(screen.getByTestId('spinner')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Close'));
+    expect(mockGoBack).toHaveBeenCalledWith(ROUTES.SETTINGS);
   });
 
   it('still lets a member manage it, without the links to the perks', async () => {

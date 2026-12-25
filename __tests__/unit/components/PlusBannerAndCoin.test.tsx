@@ -155,6 +155,25 @@ describe('the row in Settings', () => {
     await seed({plan: 'off'}, {});
     expect(screen.getByText('Renews on 8 January')).toBeTruthy();
   });
+
+  it.each([
+    ['grace_period', "The last payment didn't go through"],
+    ['paused', 'Paused in the App Store.'],
+    ['cancelled', 'Manage or cancel'],
+  ] as const)(
+    'leads to a subscription that gives nothing now: %s',
+    async (status, text) => {
+      await seed({plan: 'off'}, {status, expires_at: NOW - 5 * DAY});
+      render(<PlusBanner />);
+      expect(screen.getByText(text)).toBeTruthy();
+    },
+  );
+
+  it('is gone with the plan off once the subscription is over', async () => {
+    await seed({plan: 'off'}, {status: 'expired', expires_at: NOW - 5 * DAY});
+    render(<PlusBanner />);
+    expect(screen.toJSON()).toBeNull();
+  });
 });
 
 describe('the coin next to a name', () => {
