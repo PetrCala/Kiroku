@@ -28,10 +28,11 @@ appId: ${MAESTRO_APP_ID}
       visible: 'Yes'
     commands:
       - tapOn: 'Yes'
-- runFlow:
-    file: shared/open-tab.yaml
-    env:
-      TAB: 'Home'
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen'
+    timeout: 15000
 - runFlow: shared/start-live-session.yaml
 - tapOn:
     id: 'session-add-drink'

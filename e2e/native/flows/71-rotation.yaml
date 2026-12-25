@@ -16,10 +16,11 @@ appId: ${MAESTRO_APP_ID}
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 02-statistics-turned
-- runFlow:
-    file: shared/open-tab.yaml
-    env:
-      TAB: 'Home'
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen'
+    timeout: 15000
 - runFlow: shared/start-live-session.yaml
 - tapOn:
     id: 'session-add-drink'
