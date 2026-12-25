@@ -8,14 +8,13 @@ import type {
   TabDescriptor,
 } from 'react-native-tab-view';
 import getGroupMonthContent from '@components/Groups/getGroupMonthContent';
-import GroupMonthOffer from '@components/Groups/GroupMonthOffer';
+import GroupCompareOffer from '@components/Groups/GroupCompareOffer';
 import GroupMonthProblem from '@components/Groups/GroupMonthProblem';
 import GroupMonthSkeleton from '@components/Groups/GroupMonthSkeleton';
 import GroupMonthTab from '@components/Groups/GroupMonthTab';
 import GroupScreenLayout from '@components/Groups/GroupScreenLayout';
 import type {LoadedGroupState} from '@components/Groups/GroupScreenLayout';
 import GroupStopComparing from '@components/Groups/GroupStopComparing';
-import StatisticsOffer from '@components/Groups/statistics/StatisticsOffer';
 import ScrollView from '@components/ScrollView';
 import TopTabBar, {TOP_TAB_COMMON_OPTIONS} from '@components/TopTabBar';
 import type {TopTabRoute} from '@components/TopTabBar';
@@ -23,12 +22,11 @@ import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserDataVisibility from '@hooks/useCurrentUserDataVisibility';
 import useGroupMonths from '@hooks/useGroupMonths';
 import useGroupStatisticsEnabled from '@hooks/useGroupStatisticsEnabled';
-import useIsStillInFront from '@hooks/useIsStillInFront';
 import useLocalize from '@hooks/useLocalize';
+import useStopComparing from '@hooks/useStopComparing';
 import useStoredGroup from '@hooks/useStoredGroup';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
-import getGroupErrorTextPath from '@libs/GroupErrorText';
 import {
   getFriendsInGroup,
   getGroupMonthRows,
@@ -36,8 +34,6 @@ import {
 } from '@libs/GroupUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import type {GroupNavigatorParamList} from '@libs/Navigation/types';
-import * as GroupActions from '@userActions/Group';
-import type {GroupErrorKind} from '@userActions/Group';
 import ROUTES from '@src/ROUTES';
 import type SCREENS from '@src/SCREENS';
 import type {GroupID, GroupMonths} from '@src/types/onyx';
@@ -80,9 +76,7 @@ function GroupMonthBody({groupID, state}: GroupMonthBodyProps) {
   const {months, refresh} = monthsState;
   // Until the user picks one it's the month that has something to show.
   const [pickedIndex, setPickedIndex] = useState<number>();
-  const isStillInFront = useIsStillInFront();
-  const [isStopping, setIsStopping] = useState(false);
-  const [stopErrorKind, setStopErrorKind] = useState<GroupErrorKind>();
+  const {stop, isStopping, stopError} = useStopComparing(groupID);
 
   const content = getGroupMonthContent(
     monthsState,
@@ -93,31 +87,12 @@ function GroupMonthBody({groupID, state}: GroupMonthBodyProps) {
     MAX_EXPECTED_ROWS,
   );
 
-  // It stays marked as stopping while the screen closes. The month is gone by
-  // then, and the offer to compare would show up on the way out.
-  const stop = () => {
-    setStopErrorKind(undefined);
-    setIsStopping(true);
-    GroupActions.setGroupCompare(groupID, false)
-      .then(() => {
-        if (isStillInFront()) {
-          Navigation.goBack(ROUTES.GROUP.getRoute(groupID));
-          return;
-        }
-        setIsStopping(false);
-      })
-      .catch((error: unknown) => {
-        setStopErrorKind(GroupActions.getGroupErrorKind(error));
-        setIsStopping(false);
-      });
-  };
-
   if (content === 'offer') {
-    // With statistics on, the month alone isn't offered to anybody any more.
-    const Offer = isStatisticsEnabled ? StatisticsOffer : GroupMonthOffer;
     return isStopping ? null : (
       <ScrollView contentContainerStyle={styles.pv3}>
-        <Offer
+        <GroupCompareOffer
+          // With statistics on, the month alone isn't offered any more.
+          about={isStatisticsEnabled ? 'statistics' : 'month'}
           groupID={groupID}
           isOffline={isOffline}
           onNotNow={() => Navigation.goBack(ROUTES.GROUP.getRoute(groupID))}
@@ -133,16 +108,7 @@ function GroupMonthBody({groupID, state}: GroupMonthBodyProps) {
         isOffline={isOffline}
         onStop={stop}
         isStopping={isStopping}
-        stopError={
-          stopErrorKind
-            ? translate(
-                getGroupErrorTextPath(
-                  stopErrorKind,
-                  'groups.month.couldNotStop',
-                ),
-              )
-            : undefined
-        }
+        stopError={stopError}
       />
     ) : null;
   if (content !== 'rows' && content !== 'loading') {

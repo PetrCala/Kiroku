@@ -21,12 +21,11 @@ import ROUTES from '@src/ROUTES';
 import type {Group, GroupID} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {GroupMonthContent} from './getGroupMonthContent';
-import GroupMonthOffer from './GroupMonthOffer';
+import GroupCompareOffer from './GroupCompareOffer';
 import GroupMonthPerson from './GroupMonthPerson';
 import GroupMonthProblem from './GroupMonthProblem';
 import GroupMonthSkeleton from './GroupMonthSkeleton';
 import GroupPageLine from './GroupPageLine';
-import StatisticsOffer from './statistics/StatisticsOffer';
 
 /** The user and three more. "See everyone" has the rest. */
 const MAX_ROWS = 4;
@@ -79,14 +78,10 @@ function GroupMonthSection({
     if (friendCount === 0 || foldedOffersMeta.status !== 'loaded') {
       return null;
     }
-    const Offer = isStatisticsEnabled ? StatisticsOffer : GroupMonthOffer;
+    const about = isStatisticsEnabled ? 'statistics' : 'month';
     return foldedOffers?.[groupID] && !isOfferOpened ? (
       <GroupPageLine
-        text={translate(
-          isStatisticsEnabled
-            ? 'groups.statistics.offer.folded'
-            : 'groups.month.offer.folded',
-        )}
+        text={translate(`groups.${about}.offer.folded`)}
         icon={
           isStatisticsEnabled ? KirokuIcons.Statistics : KirokuIcons.Calendar
         }
@@ -96,7 +91,8 @@ function GroupMonthSection({
       />
     ) : (
       <View style={styles.pt2}>
-        <Offer
+        <GroupCompareOffer
+          about={about}
           groupID={groupID}
           isOffline={isOffline}
           onNotNow={() => setIsOfferOpened(false)}
