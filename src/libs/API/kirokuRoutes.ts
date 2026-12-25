@@ -389,6 +389,15 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
     toPath: toGroupPath('/feed'),
     toQuery: feedPageQuery,
   },
+  // Everybody's days with drinks from `since` on, for a member who compares
+  // statistics (docs/group-statistics.md, 7.3): replaces `groupStatistics_<id>`.
+  // A 409 `not_sharing` for one who doesn't.
+  [READ_COMMANDS.OPEN_GROUP_STATISTICS]: {
+    method: 'get',
+    path: '/v1/groups/:id/statistics',
+    toPath: toGroupPath('/statistics'),
+    toQuery: data => ({since: String(data.since)}),
+  },
   // Making, joining and accepting answer with the group, the changed list and
   // the `groupId` sidecar.
   [SIDE_EFFECT_REQUEST_COMMANDS.CREATE_GROUP]: {

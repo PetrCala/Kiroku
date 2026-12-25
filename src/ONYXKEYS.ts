@@ -219,6 +219,13 @@ const ONYXKEYS = {
   GROUP_MONTH_OFFERS_FOLDED: 'groupMonthOffersFolded',
 
   /**
+   * The kind of period and the figure the user looked at last when comparing
+   * statistics in a group. Apart from `STATISTICS_FILTERS`, which is about the
+   * Statistics tab. Never leaves the device.
+   */
+  GROUP_STATISTICS_VIEW: 'groupStatisticsView',
+
+  /**
    * The user's notification list as far as it was loaded last, and when the
    * server last heard it was opened (docs/notifications.md, 4). Replaced by app
    * open and by the first page, merged into by the rest.
@@ -367,15 +374,17 @@ const ONYXKEYS = {
      */
     SHARED_SESSION: 'sharedSessions_',
     /**
-     * One group with its people, keyed by group id. The three group prefixes
+     * One group with its people, keyed by group id. The four group prefixes
      * are the ones kiroku-api writes, so its updates land here untouched. All
-     * three are removed once `GROUP_LIST` no longer has the group.
+     * four are removed once `GROUP_LIST` no longer has the group.
      */
     GROUP: 'groups_',
     /** The sessions of the members who are friends, as `SESSION_FEED` */
     GROUP_FEED: 'groupFeed_',
     /** The comparison of a group, this month and last */
     GROUP_MONTHS: 'groupMonths_',
+    /** The statistics of the people of a group who compare them */
+    GROUP_STATISTICS: 'groupStatistics_',
     /**
      * The updates of answered writes that wait for the request queue to drain,
      * one batch per key. Kept only until they are applied
@@ -448,6 +457,7 @@ type OnyxCollectionValuesMapping = {
   [ONYXKEYS.COLLECTION.GROUP]: OnyxTypes.Group;
   [ONYXKEYS.COLLECTION.GROUP_FEED]: OnyxTypes.SessionFeedData;
   [ONYXKEYS.COLLECTION.GROUP_MONTHS]: OnyxTypes.GroupMonths;
+  [ONYXKEYS.COLLECTION.GROUP_STATISTICS]: OnyxTypes.GroupStatistics;
   [ONYXKEYS.COLLECTION.QUEUED_ONYX_UPDATES]: OnyxUpdate[];
 };
 
@@ -493,6 +503,7 @@ type OnyxValuesMapping = {
   [ONYXKEYS.SESSION_FEED_SEEN]: OnyxTypes.SessionFeedSeen;
   [ONYXKEYS.GROUP_LIST]: OnyxTypes.GroupList;
   [ONYXKEYS.GROUP_MONTH_OFFERS_FOLDED]: Record<OnyxTypes.GroupID, true>;
+  [ONYXKEYS.GROUP_STATISTICS_VIEW]: OnyxTypes.GroupStatisticsView;
   [ONYXKEYS.NOTIFICATIONS]: OnyxTypes.NotificationsData;
   [ONYXKEYS.NOTIFICATIONS_SEEN_AT]: OnyxTypes.NotificationsSeenAt;
   [ONYXKEYS.APP_LOADING_TEXT]: string;

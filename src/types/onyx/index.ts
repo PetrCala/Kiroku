@@ -136,6 +136,15 @@ import type {
   GroupSession,
   GroupUsualDrink,
 } from './Group';
+import type GroupStatistics from './GroupStatistics';
+import type {
+  GroupStatisticsDay,
+  GroupStatisticsFigure,
+  GroupStatisticsLevel,
+  GroupStatisticsPeriodKind,
+  GroupStatisticsPerson,
+  GroupStatisticsView,
+} from './GroupStatistics';
 import type NotificationsData from './Notifications';
 import type {
   NotificationId,
@@ -289,6 +298,13 @@ export type {
   GroupPreview,
   GroupRole,
   GroupSession,
+  GroupStatistics,
+  GroupStatisticsDay,
+  GroupStatisticsFigure,
+  GroupStatisticsLevel,
+  GroupStatisticsPeriodKind,
+  GroupStatisticsPerson,
+  GroupStatisticsView,
   GroupUsualDrink,
   NotificationId,
   NotificationRecord,

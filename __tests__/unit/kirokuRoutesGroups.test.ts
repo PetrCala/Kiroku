@@ -8,7 +8,10 @@ type Command =
   | (typeof READ_COMMANDS)[keyof typeof READ_COMMANDS]
   | (typeof SIDE_EFFECT_REQUEST_COMMANDS)[keyof typeof SIDE_EFFECT_REQUEST_COMMANDS];
 
-/** Every route of docs/groups.md, 8.3, in its order. */
+/**
+ * Every route of docs/groups.md, 8.3, in its order, and the one of
+ * docs/group-statistics.md, 7.3.
+ */
 const ROUTES: Array<
   [
     command: Command,
@@ -63,6 +66,7 @@ const ROUTES: Array<
   [SIDE_EFFECT_REQUEST_COMMANDS.SET_GROUP_COMPARE, 'post', `${ONE}/compare`],
   [READ_COMMANDS.OPEN_GROUP_MONTHS, 'get', `${ONE}/month`],
   [READ_COMMANDS.OPEN_GROUP_FEED, 'get', `${ONE}/feed`],
+  [READ_COMMANDS.OPEN_GROUP_STATISTICS, 'get', `${ONE}/statistics`],
   [SIDE_EFFECT_REQUEST_COMMANDS.ADD_GROUP_SESSION, 'post', `${ONE}/sessions`],
   [
     SIDE_EFFECT_REQUEST_COMMANDS.GET_GROUP_SESSION_CODE,
@@ -112,6 +116,15 @@ describe('the routes of groups', () => {
     expect(toQuery?.({groupID: ID, limit: 20, before: 'opaque=='})).toEqual({
       limit: 20,
       before: 'opaque==',
+    });
+  });
+
+  it('asks for statistics from a day on', () => {
+    const toQuery = getKirokuRoute(
+      READ_COMMANDS.OPEN_GROUP_STATISTICS,
+    )?.toQuery;
+    expect(toQuery?.({groupID: ID, since: '2026-10-01'})).toEqual({
+      since: '2026-10-01',
     });
   });
 });

@@ -140,6 +140,11 @@ const CONST = {
     // `isGroupsEnabled`. Whatever starts or joins a session from a group also
     // needs shared sessions (`useGroupSessionsEnabled`).
     GROUPS: false,
+    // Comparing statistics in a group (docs/group-statistics.md). Off in every
+    // build, internal ones included, until kiroku-api's two routes for it are
+    // on production. Needs `GROUPS` and doesn't look at `NEW_STATISTICS`: read
+    // it through `useGroupStatisticsEnabled`.
+    GROUP_STATISTICS: false,
     // The Statistics tab as one screen about one period (docs/statistics.md),
     // in place of the four tabs with their Skia charts. Off in store builds
     // until testers have used it for a while; the old tabs go once it's on for
@@ -443,6 +448,8 @@ const CONST = {
     // How long a loaded month is good for (ms). As long as the server keeps
     // the counts.
     MONTHS_REFRESH_INTERVAL: 10 * 60 * 1000,
+    // How long loaded statistics are good for (ms).
+    STATISTICS_REFRESH_INTERVAL: 10 * 60 * 1000,
   },
 
   // Shared sessions (Sessions v2 W6a, RFC §7). Mirrors kiroku-api

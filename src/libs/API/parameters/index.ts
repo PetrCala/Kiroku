@@ -70,6 +70,7 @@ export type {default as RespondGroupInviteParams} from './RespondGroupInvitePara
 export type {default as LeaveGroupParams} from './LeaveGroupParams';
 export type {default as SetGroupCompareParams} from './SetGroupCompareParams';
 export type {default as OpenGroupFeedParams} from './OpenGroupFeedParams';
+export type {default as OpenGroupStatisticsParams} from './OpenGroupStatisticsParams';
 export type {default as AddGroupSessionParams} from './AddGroupSessionParams';
 export type {default as GroupSessionCodeParams} from './GroupSessionCodeParams';
 export type {default as ReportGroupParams} from './ReportGroupParams';

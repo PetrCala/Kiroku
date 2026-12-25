@@ -1,6 +1,7 @@
 import type {ValueOf} from 'type-fest';
 import type CONST from '@src/CONST';
 import type {DrinkingSessionId} from './DrinkingSession';
+import type {GroupStatisticsLevel} from './GroupStatistics';
 import type {Timestamp, UserID} from './OnyxCommon';
 import type {SelectedTimezone} from './UserData';
 
@@ -147,6 +148,12 @@ type Group = {
 
   /** Whether the user compares their month in this group */
   shares_month: boolean;
+
+  /**
+   * What the user shows of their statistics here. Never there without
+   * `shares_month`. Read the two together with `getGroupSharing`
+   */
+  shares_statistics?: GroupStatisticsLevel;
 
   /** The sessions that are on */
   sessions?: Record<DrinkingSessionId, GroupSession>;

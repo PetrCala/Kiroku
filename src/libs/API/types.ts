@@ -108,6 +108,7 @@ const READ_COMMANDS = {
   OPEN_GROUP: 'OpenGroup',
   OPEN_GROUP_MONTHS: 'OpenGroupMonths',
   OPEN_GROUP_FEED: 'OpenGroupFeed',
+  OPEN_GROUP_STATISTICS: 'OpenGroupStatistics',
 } as const;
 
 type ReadCommand = ValueOf<typeof READ_COMMANDS>;
@@ -131,6 +132,7 @@ type ReadCommandParameters = {
   [READ_COMMANDS.OPEN_GROUP]: Parameters.GroupIDParams;
   [READ_COMMANDS.OPEN_GROUP_MONTHS]: Parameters.GroupIDParams;
   [READ_COMMANDS.OPEN_GROUP_FEED]: Parameters.OpenGroupFeedParams;
+  [READ_COMMANDS.OPEN_GROUP_STATISTICS]: Parameters.OpenGroupStatisticsParams;
 };
 
 const SIDE_EFFECT_REQUEST_COMMANDS = {

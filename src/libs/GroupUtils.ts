@@ -210,6 +210,15 @@ function isGroupsEnabled(): boolean {
 }
 
 /**
+ * Whether statistics can be compared in a group. Use it outside React;
+ * components use `useGroupStatisticsEnabled`, which decides whether anybody gets
+ * as far as asking.
+ */
+function isGroupStatisticsEnabled(): boolean {
+  return isGroupsEnabled() && FeatureFlags.isEnabled('GROUP_STATISTICS');
+}
+
+/**
  * Whether a group can have sessions: groups together with shared sessions. Use
  * it outside React; components use `useGroupSessionsEnabled`.
  */
@@ -699,6 +708,7 @@ function getPreviewFriendIDs(preview: GroupPreview | undefined): UserID[] {
 export {
   addGroupToSelection,
   canWithdrawGroupInvite,
+  compareIDs,
   countNonFriendsInGroup,
   getFriendsInGroup,
   getGroupDrinks,
@@ -729,6 +739,7 @@ export {
   isGroupLoaded,
   isGroupSessionsEnabled,
   isGroupsEnabled,
+  isGroupStatisticsEnabled,
   normalizeGroupCode,
   normalizeGroupName,
   summarizePeople,
