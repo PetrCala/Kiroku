@@ -64,7 +64,7 @@ This repository is public, so anyone can read a run's log and download its artif
 - Maestro writes everything it types to its own logs, the password too, and logcat can hold a request
   with its token. `run.sh` keeps both in a folder that isn't uploaded. Don't add them to the artifact.
 - A flow with `# private` in its first line gets no pictures and no video, because the account's email
-  address is on the screen. Mark a new flow that shows it the same way.
+  address or its invite link is on the screen. Mark a new flow that shows either the same way.
 
 ## Why Maestro
 

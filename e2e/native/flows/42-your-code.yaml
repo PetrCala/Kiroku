@@ -1,0 +1,31 @@
+# private: anyone can add the account as a friend with this link, so no pictures and no video.
+appId: ${MAESTRO_APP_ID}
+---
+- runFlow: shared/start.yaml
+- runFlow:
+    file: shared/open-tab.yaml
+    env:
+      TAB: 'Friends'
+- tapOn: 'Add friends'
+- extendedWaitUntil:
+    visible:
+      id: 'AddFriendsScreen'
+    timeout: 15000
+- extendedWaitUntil:
+    visible: 'QR code with your invite link'
+    timeout: 20000
+- tapOn: 'More'
+- tapOn: 'Reset invite link'
+- extendedWaitUntil:
+    visible: 'Reset your invite link\?'
+    timeout: 10000
+- tapOn:
+    text: 'Reset'
+    below: 'Reset your invite link\?'
+- extendedWaitUntil:
+    notVisible: 'Reset your invite link\?'
+    timeout: 10000
+- extendedWaitUntil:
+    visible: 'QR code with your invite link'
+    timeout: 20000
+- assertNotVisible: "Couldn't reset your invite link.*"
