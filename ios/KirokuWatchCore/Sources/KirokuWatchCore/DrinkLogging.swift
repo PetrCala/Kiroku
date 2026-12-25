@@ -37,8 +37,8 @@ public extension DrinkLogging {
 /// What a request to log from outside came to.
 public enum DrinkLogOutcome: Equatable, Sendable {
     /// Logged. `key` is the type that was logged, `drinkCount` how many drinks
-    /// the live session holds now.
-    case logged(key: DrinkKey, drinkCount: Int, startedSession: Bool)
+    /// the live session holds now, and `units` its total as the app shows it.
+    case logged(key: DrinkKey, drinkCount: Int, units: Double, startedSession: Bool)
     /// Nothing was logged. The caller opens the app instead: signed out, or
     /// the rebuilt app is switched off.
     case openApp
