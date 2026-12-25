@@ -7,7 +7,7 @@ struct FootRow: View {
 
     @Environment(\.watchLayout) private var layout
     @Environment(\.watchStrings) private var strings
-    @Environment(\.isLuminanceReduced) private var isDimmed
+    @Environment(\.isDimmed) private var isDimmed
 
     var body: some View {
         Group {

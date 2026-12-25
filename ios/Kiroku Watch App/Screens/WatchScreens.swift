@@ -27,6 +27,7 @@ struct WatchScreens: View {
             }
             .frame(width: layout.screen.width, height: layout.screen.height)
             .environment(\.watchLayout, layout)
+            .environment(\.isDimmed, isDimmed)
             .environment(\.watchStrings, model.strings)
             .environment(\.locale, model.strings.locale)
             .ignoresSafeArea()
