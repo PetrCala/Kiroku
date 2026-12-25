@@ -74,6 +74,36 @@ final class LogDrinkButtonTests: XCTestCase {
         XCTAssertEqual(logger.asked, [])
     }
 
+    // The name is left out below: it is only there for the question about a stray
+    // tap, which the system asks and a test can't answer.
+
+    func testInAppIntentLogsNothingWhenSignedOut() async throws {
+        logger.outcome = .openApp
+        let intent = LogDrinkInAppIntent(wine)
+        intent.name = nil
+        _ = try await intent.perform()
+        _ = try await LogDrinkInAppIntent(nil).perform()
+
+        XCTAssertEqual(logger.asked, [.wine])
+        XCTAssertEqual(logger.drains, [])
+    }
+
+    func testBackgroundIntentLogsNothingWhenSignedOut() async throws {
+        guard #available(watchOS 27.0, *) else {
+            throw XCTSkip("Needs watchOS 27.")
+        }
+        logger.outcome = .openApp
+        let intent = LogDrinkInBackgroundIntent(wine)
+        intent.name = nil
+        // It asks the system to open the app, which only works for an intent the
+        // system started. Either way nothing may be logged.
+        _ = try? await intent.perform()
+        _ = try? await LogDrinkInBackgroundIntent(nil).perform()
+
+        XCTAssertEqual(logger.asked, [.wine])
+        XCTAssertEqual(logger.drains, [])
+    }
+
     func testIntentsCarryTheDrinkAndItsName() {
         let inApp = LogDrinkInAppIntent(wine)
 
