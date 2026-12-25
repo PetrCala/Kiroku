@@ -137,24 +137,22 @@ jobs:
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
 
+      - name: Boot the emulator
+        timeout-minutes: 15
+        env:
+          API_LEVEL: ${{ matrix.device.api }}
+          PROFILE: ${{ matrix.device.profile }}
+        run: e2e/native/scripts/bootEmulator.sh "$API_LEVEL" "$PROFILE"
+
       - name: Run the flows
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           DEVICE_NAME: ${{ matrix.device.name }}
           FLOWS: ${{ inputs.FLOWS }}
           MAESTRO_E2E_EMAIL: ${{ secrets[format('E2E_PREVIEW_{0}_EMAIL', matrix.device.account)] }}
           MAESTRO_E2E_PASSWORD: ${{ secrets[format('E2E_PREVIEW_{0}_PASSWORD', matrix.device.account)] }}
-        with:
-          api-level: ${{ matrix.device.api }}
-          target: google_apis
-          arch: x86_64
-          profile: ${{ matrix.device.profile }}
-          cores: 4
-          ram-size: 4096M
-          disk-size: 6000M
-          disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: e2e/native/scripts/run.sh "$RUNNER_TEMP/app.apk" "$RUNNER_TEMP/output" $FLOWS
+        run: |
+          read -ra flows <<< "$FLOWS"
+          e2e/native/scripts/run.sh "$RUNNER_TEMP/app.apk" "$RUNNER_TEMP/output" "${flows[@]}"
 
       # Only what run.sh put there: pictures, videos and the table of results.
       - name: Upload the screenshots and videos
