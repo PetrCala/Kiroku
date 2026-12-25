@@ -121,7 +121,7 @@ it('is there from the first frame, and stays while older months are read', () =>
   expect(spinners()).toBe(0);
   expect(button()).toBe(shown);
 
-  fireEvent.press(button()!);
+  fireEvent.press(screen.getByLabelText('sessionsCalendar.jumpToCurrentMonth'));
   expect(onJumpToCurrent).toHaveBeenCalledTimes(1);
 });
 

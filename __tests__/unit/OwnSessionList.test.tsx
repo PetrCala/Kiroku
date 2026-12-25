@@ -77,7 +77,11 @@ jest.mock('@components/SessionMenu/useSessionMenu', () => ({
 const mockGoBack = jest.fn();
 jest.mock('@libs/Navigation/Navigation', () => ({
   __esModule: true,
-  default: {goBack: () => mockGoBack()},
+  default: {
+    goBack: () => {
+      mockGoBack();
+    },
+  },
 }));
 jest.mock('@components/SwipeBackGestureDetector', () => {
   const {View} = jest.requireActual<{View: React.ElementType}>('react-native');

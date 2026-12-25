@@ -75,6 +75,21 @@ jest.mock('@components/ScrollView', () => {
   }>('react-native');
   return {__esModule: true, default: ScrollView};
 });
+// Around what lets a swipe back through (`SwipeBack.test`).
+const mockPager = jest.fn();
+jest.mock('@components/SwipeBackThroughPager', () => ({
+  __esModule: true,
+  default: ({
+    isAtStart,
+    children,
+  }: {
+    isAtStart: boolean;
+    children: React.ReactElement<{horizontal?: boolean}>;
+  }) => {
+    mockPager({isAtStart, isSideways: children.props.horizontal});
+    return children;
+  },
+}));
 jest.mock('@components/Pressable', () => {
   const {Pressable} = jest.requireActual<{
     Pressable: React.ComponentType<Record<string, unknown>>;
@@ -544,6 +559,27 @@ describe('the photos of a card', () => {
     fireEvent.scroll(firstPhoto, {nativeEvent: {contentOffset: {x: 343}}});
     expect(count()).toHaveTextContent('2/4');
     expect(shownUrls()).toHaveLength(3);
+  });
+
+  it('lets a swipe back through at the first photo only', () => {
+    renderCard(makeItem(photosOf(photo('b', 2, 4, 3), photo('a', 1, 4, 3))));
+    layOut(343);
+    expect(mockPager).toHaveBeenLastCalledWith({
+      isAtStart: true,
+      isSideways: true,
+    });
+
+    const [firstPhoto] = screen.getAllByTestId('photo');
+    fireEvent.scroll(firstPhoto, {nativeEvent: {contentOffset: {x: 343}}});
+    expect(mockPager).toHaveBeenLastCalledWith({
+      isAtStart: false,
+      isSideways: true,
+    });
+    fireEvent.scroll(firstPhoto, {nativeEvent: {contentOffset: {x: 0}}});
+    expect(mockPager).toHaveBeenLastCalledWith({
+      isAtStart: true,
+      isSideways: true,
+    });
   });
 
   it('has a dot for each photo over the number, and moves the current one with the swipe', () => {

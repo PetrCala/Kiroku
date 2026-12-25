@@ -7,7 +7,7 @@
  */
 import {render, screen} from '@testing-library/react-native';
 import React from 'react';
-import {Text} from 'react-native';
+import {View} from 'react-native';
 import SwipeBackGestureDetector from '@components/SwipeBackGestureDetector';
 import PagerOnIOS from '@components/SwipeBackThroughPager/index.ios';
 
@@ -15,6 +15,8 @@ type MockEvent = {translationX: number; velocityX: number; pointerType: number};
 type MockGesture = {
   kind: 'pan' | 'native';
   isEnabled?: boolean;
+  startsAt?: number;
+  failsAt?: number;
   runsWith?: MockGesture;
   end?: (event: MockEvent) => void;
 };
@@ -32,7 +34,14 @@ jest.mock('react-native-gesture-handler', () => ({
         pan.isEnabled = isEnabled;
         return pan;
       };
-      pan.activeOffsetX = () => pan;
+      pan.activeOffsetX = (startsAt: number) => {
+        pan.startsAt = startsAt;
+        return pan;
+      };
+      pan.failOffsetX = (failsAt: number) => {
+        pan.failsAt = failsAt;
+        return pan;
+      };
       pan.failOffsetY = () => pan;
       pan.onEnd = (end: MockGesture['end']) => {
         pan.end = end;
@@ -88,7 +97,7 @@ describe('the swipe back', () => {
   beforeEach(() => {
     render(
       <SwipeBackGestureDetector onSwipeBack={goBack}>
-        <Text>list</Text>
+        <View />
       </SwipeBackGestureDetector>,
     );
   });
@@ -99,6 +108,11 @@ describe('the swipe back', () => {
     release({translationX: 120});
     release({translationX: 40, velocityX: 900});
     expect(goBack).toHaveBeenCalledTimes(2);
+  });
+
+  it('is only for a drag that goes right from the start', () => {
+    expect(attached('pan').at(-1)?.startsAt).toBeGreaterThan(0);
+    expect(attached('pan').at(-1)?.failsAt).toBeLessThan(0);
   });
 
   it("isn't for a mouse, whose drag also clicks what it started on", () => {
@@ -118,7 +132,7 @@ describe('photos that swipe sideways', () => {
     const {rerender} = render(
       onList(
         <PagerOnIOS isAtStart>
-          <Text>photos</Text>
+          <View testID="photos" />
         </PagerOnIOS>,
       ),
     );
@@ -127,7 +141,7 @@ describe('photos that swipe sideways', () => {
     rerender(
       onList(
         <PagerOnIOS isAtStart={false}>
-          <Text>photos</Text>
+          <View testID="photos" />
         </PagerOnIOS>,
       ),
     );
@@ -138,10 +152,10 @@ describe('photos that swipe sideways', () => {
   it('are left alone on Home, where nothing goes back', () => {
     render(
       <PagerOnIOS isAtStart>
-        <Text>photos</Text>
+        <View testID="photos" />
       </PagerOnIOS>,
     );
-    expect(screen.getByText('photos')).toBeTruthy();
+    expect(screen.getByTestId('photos')).toBeTruthy();
     expect(mockAttached).toEqual([]);
   });
 
@@ -149,11 +163,11 @@ describe('photos that swipe sideways', () => {
     render(
       onList(
         <PagerOnAndroidAndWeb isAtStart>
-          <Text>photos</Text>
+          <View testID="photos" />
         </PagerOnAndroidAndWeb>,
       ),
     );
-    expect(screen.getByText('photos')).toBeTruthy();
+    expect(screen.getByTestId('photos')).toBeTruthy();
     expect(attached('native')).toEqual([]);
   });
 });

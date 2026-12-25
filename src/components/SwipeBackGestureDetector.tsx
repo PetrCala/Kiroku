@@ -47,9 +47,10 @@ function SwipeBackGestureDetector({
     () =>
       Gesture.Pan()
         .enabled(!!onSwipeBack)
-        // Only a rightward drag is a candidate; the generous left failOffset
-        // keeps horizontal day-rows / the scrollbar from tripping it.
+        // Only a rightward drag is a candidate. One that went left first isn't,
+        // however it ends: it may be a look at the next photo and back.
         .activeOffsetX(20)
+        .failOffsetX(-20)
         .failOffsetY([-20, 20])
         .onEnd(e => {
           'worklet';
