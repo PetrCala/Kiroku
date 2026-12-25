@@ -62,6 +62,8 @@ class MainApplication : MultiDexApplication(), ReactApplication {
 
         super.onCreate()
 
+        HealthProbeTimeout.install()
+
         loadReactNative(this)
         if (BuildConfig.DEBUG) {
             FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(false)
