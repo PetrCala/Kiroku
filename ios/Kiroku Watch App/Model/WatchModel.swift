@@ -412,6 +412,13 @@ final class WatchModel {
         mirror()
     }
 
+    /// Details is there once there is a session.
+    func showDetails() {
+        if phase == .live {
+            page = .details
+        }
+    }
+
     // MARK: - The wrist
 
     /// The screen went dark or the app to the back.

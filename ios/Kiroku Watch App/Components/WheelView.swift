@@ -13,6 +13,8 @@ struct WheelView: View {
     @State private var drawn = 0.0
     /// Where the wheel was when a finger began to drag it.
     @State private var dragOrigin: Int?
+    /// This finger has turned the page already.
+    @State private var hasSwiped = false
     @State private var touch = TouchLog()
     @GestureState private var isDragging = false
     @FocusState private var hasCrown: Bool
@@ -57,10 +59,11 @@ struct WheelView: View {
         .onAppear { drawn = Double(place) }
         .onChange(of: place) { settleIfFar() }
         .onChange(of: isDragging) { _, isStillDragging in
-            // Also when the page swipe took the gesture over, which ends it
+            // Also when something else took the gesture over, which ends it
             // without a word.
             if !isStillDragging {
                 dragOrigin = nil
+                hasSwiped = false
                 settle()
             }
         }
@@ -146,7 +149,7 @@ struct WheelView: View {
 
     private var button: some View {
         Button {
-            if !touch.wasDrag, !isDragging || dragOrigin == nil {
+            if !touch.wasDrag, !isDragging || (dragOrigin == nil && !hasSwiped) {
                 model.log()
             }
         } label: {
@@ -224,15 +227,19 @@ struct WheelView: View {
 
     // MARK: - The finger
 
+    /// Starts early, or a short flick would count as a tap and log a drink. So
+    /// early that the pages never get a swipe that begins here, and the wheel
+    /// turns the page for them.
     private var drag: some Gesture {
         DragGesture(minimumDistance: layout.dragStart)
             .updating($isDragging) { _, isDragging, _ in isDragging = true }
             .onChanged { value in
                 let moved = value.translation
                 if dragOrigin == nil {
-                    guard abs(moved.height) > abs(moved.width) else {
+                    guard !hasSwiped, abs(moved.height) > abs(moved.width) else {
                         if abs(moved.width) > layout.swipeStart {
                             touch.noteDrag()
+                            swipe(by: moved.width)
                         }
                         return
                     }
@@ -243,6 +250,9 @@ struct WheelView: View {
             }
             .onEnded { value in
                 guard dragOrigin != nil else {
+                    if hasSwiped {
+                        touch.noteDrag()
+                    }
                     return
                 }
                 touch.noteDrag()
@@ -250,6 +260,16 @@ struct WheelView: View {
                 dragOrigin = nil
                 settle()
             }
+    }
+
+    private func swipe(by width: CGFloat) {
+        guard !hasSwiped else {
+            return
+        }
+        hasSwiped = true
+        if width < 0 {
+            withAnimation { model.showDetails() }
+        }
     }
 
     private func turn(toDragged height: CGFloat) {

@@ -114,6 +114,28 @@ final class FlowTests: WatchUITestCase {
         XCTAssertEqual(units, before.units)
     }
 
+    func testPagingFromTheLastDrink() {
+        launch("live")
+        let before = units
+        element("last-drink").swipeLeft()
+        expect("session")
+        app.swipeRight()
+        expect("wheel")
+        XCTAssertEqual(units, before, "the swipe took a drink back")
+    }
+
+    /// How far a finger goes that means neither a tap nor a whole turn.
+    func testAShortFlickLogsNothing() {
+        launch("live")
+        let before = units
+        let middle = element("wheel").coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+        for move in [CGVector(dx: 0, dy: -20), CGVector(dx: 0, dy: 20), CGVector(dx: 30, dy: 0)] {
+            middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(move), withVelocity: 200, thenHoldForDuration: 0)
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            XCTAssertEqual(units, before, "\(move) logged a drink")
+        }
+    }
+
     func testTheCrownComesBackAfterAQuestion() {
         launch("full")
         let before = drink
