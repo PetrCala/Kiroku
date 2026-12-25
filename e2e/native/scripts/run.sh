@@ -99,24 +99,24 @@ function check_log {
     local from="$1" new="$PRIVATE_DIR/new.txt" bad=0
     tail -n "+$from" "$LOGCAT" > "$new"
 
-    if grep -E "am_crash.*$MAESTRO_APP_ID|am_anr.*$MAESTRO_APP_ID|>>> $MAESTRO_APP_ID" "$new" > /dev/null; then
+    if grep -aE "am_crash.*$MAESTRO_APP_ID|am_anr.*$MAESTRO_APP_ID|>>> $MAESTRO_APP_ID" "$new" > /dev/null; then
         bad=1
         echo "--- Crash or ANR ---"
         {
-            grep -E "am_crash.*$MAESTRO_APP_ID|am_anr.*$MAESTRO_APP_ID|>>> $MAESTRO_APP_ID" "$new" | cut -c1-600
-            grep -E ' (E|F) (AndroidRuntime|DEBUG|libc) *:' "$new" | cut -c32- | head -80
-            grep -A 12 "ANR in $MAESTRO_APP_ID" "$new" | cut -c32-300 | head -40
+            grep -aE "am_crash.*$MAESTRO_APP_ID|am_anr.*$MAESTRO_APP_ID|>>> $MAESTRO_APP_ID" "$new" | cut -c1-600
+            grep -aE ' (E|F) (AndroidRuntime|DEBUG|libc) *:' "$new" | cut -c32- | head -80
+            grep -a -A 12 "ANR in $MAESTRO_APP_ID" "$new" | cut -c32-300 | head -40
         } | redact
     fi
 
     local errors
-    errors="$(grep -E ' (E|W) ReactNativeJS' "$new" | sed -E 's/^.*ReactNativeJS *: *//' | redact | cut -c1-200 | sort | uniq -c | sort -rn | head -15)"
+    errors="$(grep -aE ' (E|W) ReactNativeJS' "$new" | sed -E 's/^.*ReactNativeJS *: *//' | redact | cut -c1-200 | sort | uniq -c | sort -rn | head -15)"
     if [[ -n "$errors" ]]; then
         echo "--- JavaScript errors and warnings ---"
         echo "$errors"
     fi
     # The React Native patches of Kiroku#2170 skip an update for a missing view and log it here.
-    grep -E 'MissingViewState|ReactNoCrashSoftException' "$new" | cut -c32-260 | redact | sort | uniq -c | head -10
+    grep -aE 'MissingViewState|ReactNoCrashSoftException' "$new" | cut -c32-260 | redact | sort | uniq -c | head -10
     return "$bad"
 }
 
@@ -133,9 +133,16 @@ function reset_device {
     adb shell settings put system user_rotation 0
 }
 
-function start_logcat {
-    adb logcat -b main,system,crash,events -v threadtime >> "$LOGCAT" 2>&1 &
-    LOGCAT_PID=$!
+# Copies the device's log to $LOGCAT for as long as the script runs. The reader stops by itself when it
+# falls behind, which happens on Android 7, and then goes on from the last line it got.
+function follow_log {
+    local from=() last
+    while true; do
+        adb logcat -b main,system,crash,events -v threadtime "${from[@]}" >> "$LOGCAT" 2>&1
+        last="$(tail -n 200 "$LOGCAT" | grep -aoE '^[0-9]{2}-[0-9]{2} [0-9:]{8}\.[0-9]{3}' | tail -1)"
+        from=(-T "${last:-1}")
+        sleep 0.5
+    done
 }
 
 function run_flow {
@@ -167,11 +174,6 @@ function run_flow {
 
     if ! check_log "$from"; then
         crash='yes'
-    fi
-    if ! kill -0 "$LOGCAT_PID" 2> /dev/null; then
-        echo "::error::The device's log stopped during $name, so a crash could have been missed."
-        status='failed'
-        start_logcat
     fi
     echo "::endgroup::"
 
@@ -210,8 +212,9 @@ setup shell settings put global hide_error_dialogs 1
 : > "$LOGCAT"
 setup logcat -G 16M
 setup logcat -c
-start_logcat
-trap 'kill "$LOGCAT_PID" 2> /dev/null' EXIT
+follow_log &
+LOG_PID=$!
+trap 'kill "$LOG_PID" 2> /dev/null; pkill -f "adb logcat" 2> /dev/null' EXIT
 
 : > "$RESULTS"
 echo "Installing the app at $(date +%T)."
