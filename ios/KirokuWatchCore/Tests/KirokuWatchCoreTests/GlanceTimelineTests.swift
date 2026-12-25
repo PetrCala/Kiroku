@@ -63,11 +63,15 @@ final class GlanceTimelineTests: XCTestCase {
         XCTAssertNil(timeline.relevantInterval)
     }
 
-    /// The clock may be set back after a record was written.
-    func testRecordFromTheFutureStillShows() {
-        let timeline = timeline(GlanceState(canLog: true, live: live(), next: beer), writtenAgo: -hour)
+    /// The clock was set back a day after the record was written.
+    func testRecordFromTheFutureShowsNoLongerThanSixHoursFromNow() {
+        let timeline = timeline(GlanceState(canLog: true, live: live(), next: beer), writtenAgo: -24 * hour)
+        let end = now.addingTimeInterval(6 * hour)
 
-        XCTAssertEqual(timeline.steps.first?.content, .running(live(), next: beer))
-        XCTAssertEqual(timeline.steps.map(\.date), timeline.steps.map(\.date).sorted())
+        XCTAssertEqual(timeline.steps, [
+            .init(date: now, content: .running(live(), next: beer)),
+            .init(date: end, content: .idle(next: beer)),
+        ])
+        XCTAssertEqual(timeline.relevantInterval, DateInterval(start: now, end: end))
     }
 }

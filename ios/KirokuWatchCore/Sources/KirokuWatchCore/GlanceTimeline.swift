@@ -63,7 +63,9 @@ public struct GlanceTimeline: Equatable, Sendable {
             return
         }
         let idle = GlanceContent.idle(next: record.state.next)
-        let trustedUntil = record.writtenAt.addingTimeInterval(Self.trustedFor)
+        // A clock set back leaves a record from the future. It counts as written
+        // now, or its numbers would stay for as long as the clock was ahead.
+        let trustedUntil = min(record.writtenAt, now).addingTimeInterval(Self.trustedFor)
         guard let live = record.state.live, now < trustedUntil else {
             steps = [Step(date: now, content: idle)]
             relevantInterval = nil
