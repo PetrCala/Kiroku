@@ -15,10 +15,6 @@ final class WatchAppHost {
     /// The rebuilt app, `nil` while the old screens are the ones to show.
     private(set) var model: WatchModel?
 
-    /// Counts the changes from one app to the other, so that what is left of the
-    /// one before can tell that its turn is over.
-    @ObservationIgnored private(set) var turn = 0
-
     @ObservationIgnored private let phone: WatchProfileStore
     @ObservationIgnored private let makeService: (WatchProfileStore) -> PhoneSessionService
     @ObservationIgnored private var service: PhoneSessionService?
@@ -45,9 +41,6 @@ final class WatchAppHost {
     private func choose() {
         guard WatchAppHost.showsRebuild(isOn: phone.isRebuildOn, live: phone.live) else {
             service?.stop()
-            if service != nil {
-                turn += 1
-            }
             service = nil
             model?.stop()
             model = nil
@@ -59,7 +52,6 @@ final class WatchAppHost {
         guard model == nil else {
             return
         }
-        turn += 1
         let service = makeService(phone)
         let model = WatchModel(service: service, profiles: phone)
         self.service = service

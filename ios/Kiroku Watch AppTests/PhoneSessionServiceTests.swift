@@ -218,6 +218,22 @@ final class PhoneSessionServiceTests: XCTestCase {
         XCTAssertEqual(SessionOpStore(defaults: defaults).load(), [])
     }
 
+    /// The old view model answers for a drink it still had on its way, and writes
+    /// its own queue then.
+    func testTheQueueIsPutBackWhenTheOldScreensWroteOverIt() {
+        hasCredential = false
+        let service = makeService()
+        let model = makeModel(service)
+        model.log()
+        let store = SessionOpStore(defaults: defaults)
+        let mine = store.load()
+        XCTAssertEqual(mine.count, 2)
+
+        store.save([])
+        model.wristUp()
+        XCTAssertEqual(store.load(), mine)
+    }
+
     /// The timer can be a minute away. A raised wrist doesn't wait for it.
     func testARaisedWristSendsWhatIsWaiting() async {
         let service = makeService(retryMillis: 60000)

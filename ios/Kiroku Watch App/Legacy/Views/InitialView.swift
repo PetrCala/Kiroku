@@ -10,10 +10,7 @@ import SwiftUI
 /// Connectivity changes are pushed in via `.onReceive` (delivered on the main
 /// thread), keeping the view model free of its own Combine subscriptions.
 struct InitialView: View {
-    @StateObject private var viewModel = SessionViewModel(
-        controller: LegacyFinishedSessions().makeController(),
-        opStore: LegacyOpStore(host: .shared)
-    )
+    @StateObject private var viewModel = SessionViewModel(controller: LegacyFinishedSessions().makeController())
     private let connectivity = SessionConnectivity.shared
 
     var body: some View {
@@ -44,32 +41,6 @@ struct InitialView: View {
         } else {
             StartSessionContent(viewModel: viewModel)
         }
-    }
-}
-
-/// The old screens' queue on disk, for as long as they are the ones showing.
-///
-/// A drink can be on its way when the rebuilt screens take over. The answer then
-/// comes back to the old view model, which must not write its queue over theirs.
-@MainActor
-struct LegacyOpStore: @MainActor SessionOpStoring {
-    private let host: WatchAppHost
-    private let disk: SessionOpStoring
-    private let turn: Int
-
-    init(host: WatchAppHost, disk: SessionOpStoring = SessionOpStore()) {
-        self.host = host
-        self.disk = disk
-        turn = host.turn
-    }
-
-    func load() -> [SessionOp] { disk.load() }
-
-    func save(_ ops: [SessionOp]) {
-        guard host.turn == turn else {
-            return
-        }
-        disk.save(ops)
     }
 }
 
