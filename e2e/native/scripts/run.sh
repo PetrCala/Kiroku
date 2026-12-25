@@ -206,14 +206,18 @@ trap 'kill "$LOGCAT_PID" 2> /dev/null' EXIT
 # On API 37 the system's package service starts over shortly after the boot, and an install that
 # runs into that fails with a broken pipe.
 for attempt in 1 2 3 4; do
-    if timeout 180 adb install -r "$APK"; then
-        break
+    if ((attempt % 2)); then
+        timeout 180 adb install -r "$APK" && break
+    else
+        timeout 180 adb install -r --no-streaming "$APK" && break
     fi
+    echo "system_server was started $(adb shell getprop sys.system_server.start_count | tr -d '\r') times."
+    grep -E ' (E|F|W) (AndroidRuntime|DEBUG|PackageManager|PackageInstaller|PackageInstallerSession|installd|system_server|System|Watchdog) *:|am_crash|am_proc_died.*system' "$LOGCAT" | cut -c32-330 | redact | tail -60
     if [[ "$attempt" == 4 ]]; then
         echo "::error::The APK doesn't install on API $API_LEVEL."
         exit 1
     fi
-    sleep 15
+    sleep 10
 done
 
 # --- The flows ----------------------------------------------------------------
