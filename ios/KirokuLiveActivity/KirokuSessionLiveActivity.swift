@@ -19,7 +19,7 @@ import WidgetKit
 struct KirokuSessionLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: KirokuSessionAttributes.self) { context in
-            LockScreenView(context: context)
+            SessionActivityView(state: context.state, startedAt: context.attributes.startedAt)
                 .widgetURL(URL(string: context.attributes.deepLink))
         } dynamicIsland: { context in
             DynamicIsland {
@@ -29,7 +29,7 @@ struct KirokuSessionLiveActivity: Widget {
                         .lineLimit(1)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    ElapsedTime(context: context)
+                    ElapsedTime(startedAt: context.attributes.startedAt)
                         .font(.headline.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.trailing)
@@ -49,7 +49,7 @@ struct KirokuSessionLiveActivity: Widget {
             } compactLeading: {
                 Image(systemName: "wineglass")
             } compactTrailing: {
-                ElapsedTime(context: context)
+                ElapsedTime(startedAt: context.attributes.startedAt)
                     .font(.caption.monospacedDigit())
                     // Without a cap the compact region grows with the timer and
                     // crowds out whatever else the system wants to show there.
@@ -59,6 +59,56 @@ struct KirokuSessionLiveActivity: Widget {
             }
             .widgetURL(URL(string: context.attributes.deepLink))
         }
+        .supportsSmallFamily()
+    }
+}
+
+private extension WidgetConfiguration {
+    /// The watch's Smart Stack and CarPlay draw `.small` from iOS 18 on. Without
+    /// it they put the two halves of the Dynamic Island on a card.
+    func supportsSmallFamily() -> some WidgetConfiguration {
+        if #available(iOS 18.0, *) {
+            return supplementalActivityFamilies([.small])
+        } else {
+            return self
+        }
+    }
+}
+
+// MARK: - Which card
+
+/// The activity outside the Dynamic Island: the lock screen's card, or the small
+/// one for the watch and the car.
+struct SessionActivityView: View {
+    let state: KirokuSessionAttributes.ContentState
+    let startedAt: Date
+
+    var body: some View {
+        if #available(iOS 18.0, *) {
+            CardForFamily(state: state, startedAt: startedAt)
+        } else {
+            LockScreenView(state: state, startedAt: startedAt)
+        }
+    }
+
+    @available(iOS 18.0, *)
+    private struct CardForFamily: View {
+        @Environment(\.activityFamily) private var activityFamily
+
+        let state: KirokuSessionAttributes.ContentState
+        let startedAt: Date
+
+        var body: some View {
+            switch activityFamily {
+            case .small:
+                SmallSessionView(state: state, startedAt: startedAt)
+                    .activityBackground()
+            case .medium:
+                LockScreenView(state: state, startedAt: startedAt)
+            @unknown default:
+                LockScreenView(state: state, startedAt: startedAt)
+            }
+        }
     }
 }
 
@@ -67,7 +117,8 @@ struct KirokuSessionLiveActivity: Widget {
 private struct LockScreenView: View {
     @Environment(\.redactionReasons) private var redactionReasons
 
-    let context: ActivityViewContext<KirokuSessionAttributes>
+    let state: KirokuSessionAttributes.ContentState
+    let startedAt: Date
 
     var body: some View {
         content
@@ -81,8 +132,8 @@ private struct LockScreenView: View {
         // this view redacted: blank blocks until Face ID passes. iOS reports
         // either reason. The app cannot read that setting, so the card has to
         // explain itself.
-        if redactionReasons.contains(.privacy) || redactionReasons.contains(.placeholder) {
-            PublicSummary(state: context.state)
+        if redactionReasons.hideSession {
+            PublicSummary(state: state)
                 .unredacted()
         } else {
             details
@@ -92,19 +143,19 @@ private struct LockScreenView: View {
     private var details: some View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(context.state.name)
+                Text(state.name)
                     .font(.headline)
                     .lineLimit(1)
-                Text(context.state.unitsText)
+                Text(state.unitsText)
                     .font(.title2.weight(.semibold))
-                if let drinks = context.state.drinksLine {
+                if let drinks = state.drinksLine {
                     Text(drinks)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 0)
-            ElapsedTime(context: context)
+            ElapsedTime(startedAt: startedAt)
                 .font(.title2.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.trailing)
@@ -139,24 +190,6 @@ private struct PublicSummary: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-// MARK: - Elapsed time
-
-/// The natively ticking elapsed timer. `timerInterval` needs a closed range,
-/// so the end is pushed far enough out that a session can never reach it.
-private struct ElapsedTime: View {
-    let context: ActivityViewContext<KirokuSessionAttributes>
-
-    private static let runningSessionCeiling: TimeInterval = 60 * 60 * 24 * 7
-
-    var body: some View {
-        let start = context.attributes.startedAt
-        Text(
-            timerInterval: start ... start.addingTimeInterval(Self.runningSessionCeiling),
-            countsDown: false
-        )
     }
 }
 
