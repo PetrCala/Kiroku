@@ -104,6 +104,11 @@ export default {
   lineHeightSizeh1: getValueUsingPixelRatio(28, 32),
   lineHeightSizeh2: getValueUsingPixelRatio(24, 28),
   lineHeightSignInHeroXSmall: getValueUsingPixelRatio(32, 37),
+  // Of two lines and more: a card's headline in 17, the page over Home's text
+  // in 17 and its headline in 36.
+  lineHeightPlusAdTitle: getValueUsingPixelRatio(22, 25),
+  lineHeightPlusAdText: getValueUsingPixelRatio(24, 27),
+  lineHeightHero: 40,
   inputHeight: getValueUsingPixelRatio(52, 72),
   formErrorLineHeight: getValueUsingPixelRatio(18, 23),
   alternateTextHeight: getValueUsingPixelRatio(20, 24),

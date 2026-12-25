@@ -1226,6 +1226,271 @@ const staticStyles = (theme: ThemeColors) =>
       lineHeight: variables.lineHeightXLarge,
     },
 
+    // Our own ads for Kiroku Plus (docs/premium.md, 9.4). The one on Home, in
+    // the tip jar card's place.
+    plusHomeCard: {
+      marginTop: 8,
+      marginBottom: 4,
+      borderRadius: 16,
+      overflow: 'hidden',
+      backgroundColor: theme.cardBG,
+    },
+
+    plusHomeCardRow: {
+      flexDirection: 'row',
+      gap: 8,
+      paddingLeft: 16,
+    },
+
+    plusHomeCardWords: {
+      flex: 1,
+      paddingVertical: 14,
+    },
+
+    plusAdTitle: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      color: theme.heading,
+      fontSize: variables.fontSizeLarge,
+      lineHeight: variables.lineHeightPlusAdTitle,
+    },
+
+    plusHomeCardText: {
+      marginTop: 6,
+      marginBottom: 12,
+      color: theme.textSupporting,
+      fontSize: variables.fontSizeLabel,
+      lineHeight: variables.lineHeightLarge,
+    },
+
+    plusHomeCardButton: {
+      alignSelf: 'flex-start',
+      paddingHorizontal: 18,
+    },
+
+    // The picture is as high as the card and reaches its edges, which cut it.
+    plusHomeCardPicture: {
+      width: 112,
+    },
+
+    plusHomeCardTiles: {
+      position: 'absolute',
+      top: 40,
+      left: 6,
+      transform: [{rotate: '-8deg'}],
+    },
+
+    plusHomeCardCoin: {
+      position: 'absolute',
+      top: 44,
+      left: 10,
+      transform: [{rotate: '10deg'}],
+    },
+
+    // Over the picture, so it brings a ground of its own.
+    plusHomeCardClose: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+    },
+
+    plusHomeCardCloseDisc: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.cardBG,
+    },
+
+    // A photo in an ad's picture: no real one, a drink on a plain ground.
+    plusAdPhoto: {
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    // The one in the feed. The rest of it is the feed's own card.
+    plusFeedCardWords: {
+      paddingTop: 8,
+      paddingHorizontal: 12,
+      paddingBottom: 14,
+      gap: 12,
+    },
+
+    plusFeedCardText: {
+      fontSize: variables.fontSizeNormal,
+      lineHeight: variables.lineHeightXLarge,
+    },
+
+    plusFeedCardButton: {
+      minHeight: variables.touchTargetSize,
+    },
+
+    // The one over Home, yellow in both themes.
+    plusPage: {
+      flex: 1,
+      width: '100%',
+      alignSelf: 'center',
+      backgroundColor: theme.appColor,
+    },
+
+    plusPageBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingTop: 14,
+      paddingLeft: 24,
+      paddingRight: 12,
+    },
+
+    plusPageLabel: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      color: theme.textOnBrand,
+      fontSize: variables.fontSizeNormal,
+      lineHeight: variables.lineHeightXLarge,
+    },
+
+    plusPageClose: {
+      width: variables.touchTargetSize,
+      height: variables.touchTargetSize,
+      borderRadius: variables.touchTargetSize / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    // The words end the page, whatever is above them.
+    plusPageContent: {
+      flexGrow: 1,
+      paddingBottom: 24,
+    },
+
+    // What's left over the words belongs to the picture, a third of the spare
+    // room above it and the rest below.
+    plusPagePictureRoom: {
+      flexGrow: 1,
+      flexBasis: 0,
+      alignItems: 'center',
+    },
+
+    plusPageCard: {
+      position: 'absolute',
+      top: 22,
+      alignSelf: 'center',
+      padding: 20,
+      borderRadius: 28,
+      backgroundColor: theme.photoScrim,
+      boxShadow: shadows.toast,
+      transform: [{rotate: '-7deg'}],
+    },
+
+    plusPageCoin: {
+      position: 'absolute',
+      top: 208,
+      right: 34,
+      transform: [{rotate: '10deg'}],
+    },
+
+    plusPageWords: {
+      paddingHorizontal: 24,
+      gap: 12,
+    },
+
+    plusPageTitle: {
+      ...headlineFont,
+      color: theme.textOnBrand,
+      fontSize: variables.fontSizeHero,
+      lineHeight: variables.lineHeightHero,
+    },
+
+    plusPageText: {
+      color: theme.textOnBrand,
+      fontSize: variables.fontSizeLarge,
+      lineHeight: variables.lineHeightPlusAdText,
+    },
+
+    plusPageButtons: {
+      paddingHorizontal: 24,
+      gap: 4,
+    },
+
+    plusPageButton: {
+      backgroundColor: theme.textOnBrand,
+    },
+
+    plusPageButtonText: {
+      color: theme.white,
+    },
+
+    plusPageQuietButtonText: {
+      color: theme.textOnBrand,
+    },
+
+    // The sheet that says a limit of the free plan was reached.
+    plusLimitSheet: {
+      paddingTop: 8,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      backgroundColor: theme.cardBG,
+    },
+
+    plusLimitSheetContent: {
+      paddingHorizontal: 20,
+      paddingBottom: 26,
+    },
+
+    plusLimitSheetHandle: {
+      alignSelf: 'center',
+      width: 36,
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: theme.icon,
+    },
+
+    plusLimitSheetPicture: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      marginTop: 20,
+      marginBottom: 14,
+    },
+
+    plusLimitSheetText: {
+      marginTop: 6,
+      marginHorizontal: 8,
+      marginBottom: 20,
+      color: theme.textSupporting,
+      fontSize: variables.fontSizeNormal,
+      lineHeight: variables.lineHeightXLarge,
+      textAlign: 'center',
+    },
+
+    // What there is, side by side with a gap cut into the one before, and in
+    // dashes what would be one more.
+    plusLimitSheetTile: {
+      borderWidth: 3,
+      borderColor: theme.cardBG,
+      backgroundColor: theme.cardBG,
+    },
+
+    plusLimitSheetTileNext: {
+      marginLeft: -14,
+    },
+
+    plusLimitSheetTileExtra: {
+      borderColor: theme.icon,
+      borderStyle: 'dashed',
+    },
+
+    // Only what's in it, or the tile under it would shine through.
+    plusLimitSheetTileExtraContent: {
+      opacity: 0.85,
+    },
+
+    plusLimitSheetFace: {
+      width: 60,
+      height: 60,
+      borderRadius: 30,
+    },
+
     notificationBell: {
       width: variables.touchTargetSize,
       height: variables.touchTargetSize,
@@ -4929,6 +5194,26 @@ const dynamicStyles = (theme: ThemeColors) =>
       ({
         borderRadius: size / 2 + variables.stackedAvatarBorderWidth,
         borderColor: ringColor,
+      }) satisfies ViewStyle,
+
+    // Rows of tiles in an ad's picture, or the tiles of one row.
+    plusAdTiles: (gap: number, isRow: boolean) =>
+      ({
+        flexDirection: isRow ? 'row' : 'column',
+        gap,
+      }) satisfies ViewStyle,
+
+    // Around a tile of this radius, with the border's own width added.
+    plusLimitSheetTileRadius: (tileRadius: number) =>
+      ({borderRadius: tileRadius + 3}) satisfies ViewStyle,
+
+    // The room the page's picture takes once it's scaled down to fit.
+    plusPagePicture: (width: number, height: number, scale: number) =>
+      ({
+        width,
+        height,
+        transform: [{scale}],
+        transformOrigin: 'top center',
       }) satisfies ViewStyle,
 
     groupTileSize: (size: number) =>
