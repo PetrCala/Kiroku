@@ -41,9 +41,8 @@ function getFigureValue(
 
 /**
  * The part of the earlier period that somebody's figures are compared with.
- * `undefined` when they weren't there for at least half of it, which is a
- * question for each person: the group's own reference goes by whoever began
- * first.
+ * `undefined` unless they were there from its first day on, which is a question
+ * for each person: the group's own reference goes by whoever began first.
  */
 function getComparable(
   {firstDay = UNKNOWN_FIRST_DAY}: ComparedPerson,
@@ -99,12 +98,7 @@ function getRowContent(
   const before =
     comparable && getWindowFigures(person, comparable, drinksToUnits);
   const valueBefore = before && getFigureValue(figure, before);
-  return {
-    state: 'figure',
-    ...value,
-    since,
-    before: valueBefore && {...valueBefore, since: before.since},
-  };
+  return {state: 'figure', ...value, since, before: valueBefore};
 }
 
 export default getRowContent;

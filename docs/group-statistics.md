@@ -108,7 +108,7 @@ Each is its own text and never a zero, because a zero would be a claim about som
 | 2   | They compare only alcohol-free days, and another figure is chosen                                     | "Compares days only"                                                                        |
 | 3   | No day with drinks in the period or for a while before it (§5), or none at all until after the period | "Nothing logged"                                                                            |
 | 4   | Their first day with drinks is inside the period, after the period's own first day                    | The figure, with "since 12 Dec" under the name. Alcohol-free days are then "10 of 13"       |
-| 5   | Their history covers less than half of the days compared with                                         | The figure, without "was" and without the thin bar                                          |
+| 5   | Their first day with drinks is inside the period compared with, after its first day                   | The figure, without "was" and the thin bar, and no sentence about your change               |
 | 6   | Otherwise                                                                                             | The figure, "was", and both bars                                                            |
 
 Two figures need drinks to say anything: what everyone drinks, and units on a day with drinks. For somebody who had none in the period they say "No drinks", while units and sessions say 0.
@@ -143,7 +143,7 @@ Two figures need drinks to say anything: what everyone drinks, and units on a da
 - **A session that's still running isn't counted until it ends**, also when it began yesterday. Nobody's drinks can be followed as they're added.
 - **Sessions** are those with drinks, counted on the day they started. A session without drinks counts nowhere, and doesn't start somebody's history.
 - **Weeks** start on the reader's own first day of the week, for every row.
-- **Like for like.** An unfinished period is compared with the same number of days of the earlier one, as in Statistics.
+- **Like for like.** An unfinished period is compared with the same number of days of the earlier one, as in Statistics. Whoever wasn't there from the first of those days on isn't compared with them at all: fewer days have fewer of everything in them. When that's everybody, there's no "vs" either.
 - **Units** are the drinks times the reader's own setting for each kind.
 - **Nothing logged** needs no day with drinks in the period, nor in the longer of the period before it and the 31 days before it. Otherwise the best row would belong to whoever stopped using the app.
 - **About the same** in the sentence about units means less than one unit, or less than 10%. Days and sessions are named exactly.

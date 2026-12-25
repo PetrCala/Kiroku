@@ -97,8 +97,8 @@ type RowContent =
       /** The day they began, when that's inside the period */
       since: DayNumber | undefined;
 
-      /** Left out when they were there for less than half of the days */
-      before: (FigureValue & {since: DayNumber | undefined}) | undefined;
+      /** Left out when they began after the first of the days compared with */
+      before: FigureValue | undefined;
     })
   /** What they drink, the kind they had most of first. Only for `drinks`. */
   | {state: 'kinds'; kinds: readonly DrinkPart[]; since: DayNumber | undefined};

@@ -61,13 +61,21 @@ function finishPeriod(period: Period): Period {
     : period;
 }
 
-/** What a period is compared with. `undefined` if nobody was there for half of it. */
+/**
+ * What a period is compared with, or `undefined` for somebody who began after
+ * its first day: 29 alcohol-free days next to the 16 there were since then would
+ * be "13 more". Statistics compares from half of the days on and says since when,
+ * for which a row has no room.
+ *
+ * With the options of a whole group it goes by whoever began first.
+ */
 function getGroupReference(
   period: Period,
   kind: ReferenceKind,
   options: PeriodOptions,
 ): Reference | undefined {
-  return getReference(finishPeriod(period), kind, options);
+  const reference = getReference(finishPeriod(period), kind, options);
+  return reference?.coveredFrom === undefined ? reference : undefined;
 }
 
 /** The first day that can keep a period from having "Nothing logged". */

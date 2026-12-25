@@ -283,9 +283,7 @@ function expectRow(
     outOf: figure === 'freeDays' ? now.counted : undefined,
     since: began,
     before:
-      before.counted * 2 >= compared.length
-        ? valueOf(figure, before)
-        : undefined,
+      before.counted === compared.length ? valueOf(figure, before) : undefined,
   };
 }
 

@@ -60,7 +60,7 @@ describe('the figures of a period', () => {
       value: 22,
       outOf: 24,
       since: undefined,
-      before: {value: 22, outOf: 24, since: undefined},
+      before: {value: 22, outOf: 24},
     });
     // 3 + 2 * 1.1 and 5 * 0.6 + 1
     expect(rowOf(statistics, 'units')).toMatchObject({
@@ -249,15 +249,43 @@ describe('somebody who began on the way', () => {
     });
   });
 
-  it('is compared once they were there for half of the days before', () => {
-    // 1 to 24 November: twelve of them from the 13th on.
-    expect(rowOf(began('2026-11-13'), 'freeDays')).toMatchObject({
-      since: undefined,
-      before: {value: 11, outOf: 12, since: toDayNumber('2026-11-13')},
+  it('is compared only with days they were all there for', () => {
+    FIGURES.filter(figure => figure !== 'drinks').forEach(figure => {
+      expect(rowOf(began('2026-11-02'), figure)).toMatchObject({
+        since: undefined,
+        before: undefined,
+      });
+      // On the first of them is from the first one on.
+      expect(rowOf(began('2026-11-01'), figure)).toMatchObject({
+        since: undefined,
+        before: {value: expect.any(Number) as number},
+      });
     });
-    expect(rowOf(began('2026-11-14'), 'freeDays')).toMatchObject({
+    expect(rowOf(began('2026-11-01'), 'freeDays')).toMatchObject({
+      before: {value: 23, outOf: 24},
+    });
+  });
+
+  it('has no change to put in words either', () => {
+    // 17 days of October and all of November: not "13 more than in October".
+    const person = drinker(
+      {'2026-10-15': 2, '2026-11-20': 1},
+      {from: '2026-10-15'},
+    );
+    const card = cardOf(alone(person), 'freeDays', {offset: -1});
+    expect(card.rows[0]).toMatchObject({
+      value: 29,
+      outOf: 30,
       before: undefined,
     });
+    expect(card.change).toBeUndefined();
+    expect(cardOf(alone(person), 'units', {offset: -1}).change).toBeUndefined();
+  });
+
+  it('leaves the period with nothing to compare it with, if nobody was', () => {
+    const since = (from: string) => look(began(from)).context.reference;
+    expect(since('2026-11-02')).toBeUndefined();
+    expect(since('2026-11-01')).toBeDefined();
   });
 
   it('is asked on their own, whoever else was there', () => {
