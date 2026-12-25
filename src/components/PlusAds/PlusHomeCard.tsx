@@ -52,13 +52,8 @@ function PlusHomeCard() {
     <View style={styles.plusHomeCard} testID="plus-home-card">
       <View style={styles.plusHomeCardRow}>
         <View style={styles.plusHomeCardWords}>
-          {/* The card says itself whose ad it is, by what it's about. A screen
-              reader hears it first. */}
-          <Text
-            style={styles.plusAdTitle}
-            accessibilityLabel={`${label}. ${title}`}>
-            {title}
-          </Text>
+          <Text style={styles.plusHomeCardLabel}>{label}</Text>
+          <Text style={styles.plusAdTitle}>{title}</Text>
           <Text style={styles.plusHomeCardText}>{text}</Text>
           <Button
             success

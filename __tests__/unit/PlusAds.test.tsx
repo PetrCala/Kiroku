@@ -139,7 +139,7 @@ describe('the card on Home', () => {
     setAd(id);
     render(<PlusHomeCard />);
     expect(onShown).toHaveBeenCalled();
-    expect(screen.getByLabelText(/^Our own ad\. /)).toBeTruthy();
+    expect(screen.getByText('Our own ad')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Close. Our own ad'));
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(mockedNavigate).not.toHaveBeenCalled();

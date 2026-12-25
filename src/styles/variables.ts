@@ -62,6 +62,8 @@ export default {
   fontSizeSmall: getValueUsingPixelRatio(11, 17),
   fontSizeExtraSmall: 9,
   fontSizeLabel: getValueUsingPixelRatio(13, 19),
+  // The line over a card's headline that says it's an ad.
+  fontSizePlusAdLabel: getValueUsingPixelRatio(12, 18),
   fontSizeNormal: getValueUsingPixelRatio(15, 21),
   fontSizeLarge: getValueUsingPixelRatio(17, 19),
   fontSizeHero: 36,

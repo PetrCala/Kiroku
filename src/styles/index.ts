@@ -1247,6 +1247,13 @@ const staticStyles = (theme: ThemeColors) =>
       paddingVertical: 14,
     },
 
+    plusHomeCardLabel: {
+      marginBottom: 2,
+      color: theme.textSupporting,
+      fontSize: variables.fontSizePlusAdLabel,
+      lineHeight: variables.lineHeightNormal,
+    },
+
     plusAdTitle: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       color: theme.heading,
@@ -1274,14 +1281,14 @@ const staticStyles = (theme: ThemeColors) =>
 
     plusHomeCardTiles: {
       position: 'absolute',
-      top: 40,
+      top: 49,
       left: 6,
       transform: [{rotate: '-8deg'}],
     },
 
     plusHomeCardCoin: {
       position: 'absolute',
-      top: 44,
+      top: 53,
       left: 10,
       transform: [{rotate: '10deg'}],
     },
