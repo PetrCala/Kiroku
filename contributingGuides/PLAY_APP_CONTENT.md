@@ -36,6 +36,10 @@ declarations are filed, under the **Actioned** tab.
 | Content rating            | IARC questionnaire answered again on 10 September 2026 (PEGI 3, ESRB Teen); see below                                                                                                                                                                                                                                                                        | Redone, saved, waiting in Publishing overview to be sent for review |
 | Data safety               | See [Data safety](#data-safety)                                                                                                                                                                                                                                                                                                                              | Redone                                                              |
 
+The "Ads" answer holds while `KIROKU_PLUS` is off. The plan shows the app's own
+ads for Kiroku Plus, so reread the question before it goes on for store installs
+([`docs/premium.md`](../docs/premium.md), section 10).
+
 ### Content rating
 
 Answered again on 10 September 2026. This replaces the IARC questionnaire of
