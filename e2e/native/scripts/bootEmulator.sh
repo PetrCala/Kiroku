@@ -16,6 +16,8 @@ readonly IMAGE="system-images;android-$API_LEVEL;google_apis;x86_64"
 readonly TOOLS="$ANDROID_HOME/cmdline-tools/latest/bin"
 readonly EMULATOR_LOG="${RUNNER_TEMP:-/tmp}/emulator.log"
 readonly BOOT_SECONDS=300
+# Said out loud, because the tools don't agree on a default on the runners.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
 
 function boot {
     "$ANDROID_HOME/emulator/emulator" -avd test -port 5554 \
@@ -36,10 +38,11 @@ function boot {
 
 echo "::group::Install $IMAGE"
 # `yes` ends with a broken pipe, which isn't a failure.
-(yes || true) | "$TOOLS/sdkmanager" --licenses > /dev/null
+(yes 2> /dev/null || true) | "$TOOLS/sdkmanager" --licenses > /dev/null
 "$TOOLS/sdkmanager" --install "$IMAGE" emulator platform-tools > /dev/null
+mkdir -p "$ANDROID_AVD_HOME"
 echo no | "$TOOLS/avdmanager" --silent create avd --force --name test --package "$IMAGE" --device "$PROFILE"
-cat >> "${ANDROID_AVD_HOME:-$HOME/.android/avd}/test.avd/config.ini" << CONFIG
+cat >> "$ANDROID_AVD_HOME/test.avd/config.ini" << CONFIG
 hw.cpu.ncore=4
 hw.ramSize=4096M
 hw.keyboard=no
