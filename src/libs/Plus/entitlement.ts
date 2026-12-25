@@ -112,13 +112,10 @@ const STORE_STATUSES: readonly PlusStoreStatus[] = [
 
 /**
  * A subscription that stands like this can come back by itself, also once it
- * gives nothing any more: the store tries the card again, or the pause ends.
+ * gives nothing any more: the store tries the card again, or the pause ends. A
+ * cancelled one can't. Past its end it's over, and they can buy it again.
  */
-const HELD_STATUSES: readonly PlusStatus[] = [
-  'cancelled',
-  'grace_period',
-  'paused',
-];
+const HELD_STATUSES: readonly PlusStatus[] = ['grace_period', 'paused'];
 
 /** For a subscription that doesn't say where it was bought. */
 const UNKNOWN_STORE = 'UNKNOWN_STORE';
@@ -302,7 +299,7 @@ function getPlusState({
     return {
       ...known,
       ...record,
-      // It can still say "active" when the news of its end got lost.
+      // It can still say something else when the news of its end got lost.
       status: isHeld ? record.status : 'expired',
       willRenew: false,
     };

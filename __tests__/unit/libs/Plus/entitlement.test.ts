@@ -193,7 +193,8 @@ describe('getPlusState', () => {
   it('tells somebody whose Plus ended when that was', () => {
     const expires_at = NOW - 10 * DAY;
     // The news of the end can get lost, so an old "active" is over as well.
-    (['expired', 'active'] as const).forEach(status =>
+    // Also when the news of the end got lost. A cancelled one can be bought again.
+    (['expired', 'active', 'cancelled'] as const).forEach(status =>
       expect(
         getState({serverRecord: {...record, status, expires_at}}),
       ).toMatchObject({
@@ -207,7 +208,7 @@ describe('getPlusState', () => {
 
   it('keeps showing a subscription that the store may bring back', () => {
     const expires_at = NOW - 10 * DAY;
-    (['cancelled', 'grace_period', 'paused'] as const).forEach(status => {
+    (['grace_period', 'paused'] as const).forEach(status => {
       const state = getState({serverRecord: {...record, status, expires_at}});
       expect(state).toMatchObject({hasPlus: false, status, willRenew: false});
       expect(hasSubscription(state)).toBe(true);
@@ -260,6 +261,7 @@ describe('hasSubscription', () => {
     expect(has({store: 'KIROKU', never_ends: true})).toBe(true);
     expect(has({...over, status: 'grace_period'})).toBe(true);
     expect(has({...over, status: 'active'})).toBe(false);
+    expect(has({...over, status: 'cancelled'})).toBe(false);
     expect(has({status: 'expired'})).toBe(false);
     expect(hasSubscription(getState({}))).toBe(false);
   });

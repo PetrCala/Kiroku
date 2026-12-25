@@ -165,7 +165,10 @@ function usePlusPurchase(isPriceNeeded: boolean): PlusPurchase {
     setActivity('restoring');
     restorePlus().then(result => {
       setActivity('none');
-      setNotice(RESTORE_NOTICES[result]);
+      // Who has just paid keeps reading that it's on its way.
+      if (standing !== 'pending' || result !== 'nothing_to_restore') {
+        setNotice(RESTORE_NOTICES[result]);
+      }
       if (result === 'other_account') {
         setStanding('owned');
       } else if (result === 'nothing_to_restore' && standing === 'owned') {

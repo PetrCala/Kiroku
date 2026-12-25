@@ -497,9 +497,13 @@ describe('buying and restoring', () => {
 
       fireEvent.press(screen.getByLabelText(page.restore));
       expect(screen.queryByLabelText(page.getPlus)).toBeNull();
-      expect(screen.getByTestId('plus-notice')).toBeTruthy();
+      const getNotice = () =>
+        screen.getByTestId('plus-notice').props.children as unknown;
+      const paidNotice = getNotice();
       await settle();
       expect(screen.queryByLabelText(page.getPlus)).toBeNull();
+      // Nothing to restore doesn't mean that they haven't paid.
+      expect(getNotice()).toEqual(paidNotice);
     },
   );
 
@@ -668,7 +672,6 @@ describe('for a subscription the store still holds, without Plus', () => {
   const held = [
     ['grace_period', "The last payment didn't go through."],
     ['paused', 'Paused in the App Store.'],
-    ['cancelled', 'Plus ended on 20 December.'],
   ] as const;
 
   it.each(

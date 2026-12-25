@@ -159,7 +159,6 @@ describe('the row in Settings', () => {
   it.each([
     ['grace_period', "The last payment didn't go through"],
     ['paused', 'Paused in the App Store.'],
-    ['cancelled', 'Manage or cancel'],
   ] as const)(
     'leads to a subscription that gives nothing now: %s',
     async (status, text) => {
