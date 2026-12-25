@@ -1448,10 +1448,12 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     // The wheel takes the room the rest of the screen leaves. It is never
-    // taller than its rows could fill without one showing twice.
+    // taller than its rows could fill without one showing twice, and never
+    // lower than its middle row: that is what a 320 by 568 screen has left
+    // with the steppers open.
     drinkWheel: {
       flex: 1,
-      minHeight: variables.drinkWheelRowHeight * 1.5,
+      minHeight: variables.drinkWheelRowHeight * 1.2,
       maxHeight: variables.drinkWheelRowHeight * 6,
       overflow: 'hidden',
       ...userSelect.userSelectNone,
@@ -1526,6 +1528,41 @@ const staticStyles = (theme: ThemeColors) =>
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       fontSize: variables.fontSizeNormal,
       color: theme.success,
+      fontVariant: ['tabular-nums'],
+    },
+
+    // The bar above the add button, and the card it grows into.
+    servingDetails: {
+      borderRadius: 16,
+      overflow: 'hidden',
+      backgroundColor: theme.cardBG,
+    },
+
+    servingDetailsBar: {
+      height: variables.touchTargetSize,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 10,
+      paddingHorizontal: 16,
+      ...userSelect.userSelectNone,
+    },
+
+    // In front of the steppers, which start under its lower edge.
+    servingDetailsBarWrapper: {
+      zIndex: 1,
+    },
+
+    // The arrow moves up a little, to stand over and between the labels.
+    servingDetailsBarOpen: {
+      paddingBottom: variables.servingDetailsBarOverlap / 2,
+    },
+
+    servingDetailsBarText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      flexShrink: 1,
+      fontSize: variables.fontSizeNormal,
+      color: theme.text,
       fontVariant: ['tabular-nums'],
     },
 

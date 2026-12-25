@@ -135,6 +135,10 @@ export default {
   addDrinkPanelGap,
   addDrinkButtonHeight,
   servingStepperHeight,
+  // How far the steppers slide up under the bar they are behind: as far as
+  // their labels go. The bar stays a full touch target that ends above their
+  // buttons, and its arrow is between the labels.
+  servingDetailsBarOverlap: 24,
   // A screen narrower than this leaves a stepper's value less than 52 between
   // two full buttons, so they get narrower there.
   servingStepperFullWidthBreakpoint: 358,

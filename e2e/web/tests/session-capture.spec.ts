@@ -146,6 +146,7 @@ test.describe('session capture screen', {tag: '@dev-build'}, () => {
     // A tap on a row turns the wheel to it. A stepper moves one side of the
     // serving and leaves the other, and the drink is logged as shown.
     await session.pickDrink(second);
+    await session.openServingDetails();
     const size = await session.servingValue('size').innerText();
     const strength = await session.servingValue('strength').innerText();
     const direction = (await session.servingStep('size', 'less').isEnabled())

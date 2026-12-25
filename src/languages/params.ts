@@ -33,6 +33,11 @@ type DrinkWithCountParams = {
   count: number;
 };
 
+/** The serving the add button logs, already localized. */
+type ServingDetailsParams = {
+  serving: string;
+};
+
 /** A drink and the serving one tap adds, both already localized. */
 type DrinkWithServingParams = {
   drink: string;
@@ -323,6 +328,7 @@ export type {
   DrinkServingParams,
   DrinkWithCountParams,
   DrinkWithServingParams,
+  ServingDetailsParams,
   EntryCountParams,
   HoursAgoParams,
   MinutesAgoParams,

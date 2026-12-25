@@ -85,7 +85,8 @@ export class SessionPage {
     return this.page.getByTestId(/^(add-drink-.+|session-add-drink)$/).first();
   }
 
-  // --- Add panel (`AddDrinkPanel`): a wheel, two steppers, one button -----
+  // --- Add panel (`AddDrinkPanel`): a wheel, two steppers behind a bar, one
+  // button ----------------------------------------------------------------
 
   // The panel itself: what the drinks listed above it must not move.
   addDrinkPanel(): Locator {
@@ -219,7 +220,21 @@ export class SessionPage {
     await this.page.waitForTimeout(350);
   }
 
-  // The steppers under the wheel: the serving's size and its strength.
+  // The bar right above Add, with the serving on it. The steppers are behind it.
+  servingDetailsBar(): Locator {
+    return this.page.getByTestId('serving-details-bar');
+  }
+
+  /** Get the steppers out. The app keeps the bar the way it was last left. */
+  async openServingDetails(): Promise<void> {
+    const bar = this.servingDetailsBar();
+    if ((await bar.getAttribute('aria-expanded')) !== 'true') {
+      await bar.click();
+    }
+    await this.servingValue('size').waitFor();
+  }
+
+  // The steppers behind the bar: the serving's size and its strength.
   servingStep(
     dimension: 'size' | 'strength',
     direction: 'less' | 'more',
@@ -232,7 +247,7 @@ export class SessionPage {
   }
 
   // The one button that logs a drink: the one in the middle of the wheel, at
-  // the serving the steppers show.
+  // the serving the bar or the open steppers show.
   addDrinkButton(): Locator {
     return this.page.getByTestId('session-add-drink');
   }
