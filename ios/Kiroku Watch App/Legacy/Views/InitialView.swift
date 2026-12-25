@@ -10,7 +10,7 @@ import SwiftUI
 /// Connectivity changes are pushed in via `.onReceive` (delivered on the main
 /// thread), keeping the view model free of its own Combine subscriptions.
 struct InitialView: View {
-    @StateObject private var viewModel = SessionViewModel(controller: FinishedSessions().makeController())
+    @StateObject private var viewModel = InitialView.makeViewModel()
     private let connectivity = SessionConnectivity.shared
 
     var body: some View {
@@ -28,6 +28,16 @@ struct InitialView: View {
         .onReceive(connectivity.$isActivated.receive(on: DispatchQueue.main)) { _ in
             viewModel.refreshConnectivity()
         }
+    }
+
+    private static func makeViewModel() -> SessionViewModel {
+        let controller = FinishedSessions().makeController()
+        #if DEBUG
+        if OldScreensFixture.current != nil {
+            return SessionViewModel(controller: controller, makeWriter: { _, _ in FixtureServer() })
+        }
+        #endif
+        return SessionViewModel(controller: controller)
     }
 
     @ViewBuilder

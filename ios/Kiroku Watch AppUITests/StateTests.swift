@@ -257,3 +257,83 @@ final class StoreCaptureTests: WatchUITestCase {
         shoot("61-store-capture-rebuilt")
     }
 }
+
+/// The screens users have until the flag is on, used from start to end with a
+/// phone and a server that answer off the main thread (`OldScreensFixture`).
+final class OldScreensTests: WatchUITestCase {
+    private func launchOldScreens(_ fixture: String) {
+        app.launchArguments = ["-KirokuOldScreens", fixture, "-AppleLanguages", "(en)"]
+        app.launch()
+    }
+
+    private func startSession() {
+        let start = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Tap to Start Session'")).firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 20), "no start screen")
+        start.tap()
+        expectCount(0)
+    }
+
+    private func expectCount(_ count: Int, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(app.staticTexts["\(count)"].waitForExistence(timeout: 15), "not \(count)", file: file, line: line)
+    }
+
+    /// Two up, one down.
+    private func logOne() {
+        app.buttons["+"].tap()
+        expectCount(1)
+        app.buttons["+"].tap()
+        expectCount(2)
+        app.buttons["-"].tap()
+        expectCount(1)
+    }
+
+    /// The buttons are on the page to the left.
+    private func choose(_ button: String) {
+        app.swipeRight()
+        let button = app.buttons[button]
+        waitUntil("no \(button)") { button.exists && button.isHittable }
+        button.tap()
+    }
+
+    func testASessionWrittenAsOps() {
+        launchOldScreens("schema-2")
+        startSession()
+        logOne()
+        shoot("62-old-session")
+        choose("Save")
+
+        startSession()
+        app.buttons["+"].tap()
+        expectCount(1)
+        choose("Discard")
+
+        // The phone's own, with two beers that aren't the watch's to take back.
+        expectCount(2)
+        app.buttons["+"].tap()
+        expectCount(3)
+        app.buttons["-"].tap()
+        expectCount(2)
+        app.buttons["-"].tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        expectCount(2)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    func testASessionWrittenWhole() {
+        launchOldScreens("legacy")
+        startSession()
+        logOne()
+        // Longer than the wait before the drinks go out.
+        RunLoop.current.run(until: Date().addingTimeInterval(4))
+        choose("Save")
+
+        startSession()
+        app.buttons["+"].tap()
+        expectCount(1)
+        choose("Discard")
+
+        XCTAssertTrue(app.staticTexts["Open Kiroku on your phone to reconnect."].waitForExistence(timeout: 15))
+        shoot("63-old-signed-out")
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+}
