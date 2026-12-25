@@ -71,3 +71,25 @@ final class WatchAppHost {
         return true
     }
 }
+
+/// The sessions ended or thrown away on this watch, kept over a restart and
+/// over a change from one app to the other. Until the phone app is opened again,
+/// its last word can still call them live.
+struct FinishedSessions {
+    static let key = "kiroku.finishedSessions.v1"
+    /// How many are worth keeping.
+    private static let limit = 20
+
+    var defaults: UserDefaults = .standard
+
+    var ids: [String] { defaults.stringArray(forKey: Self.key) ?? [] }
+
+    func add(_ id: String) {
+        defaults.set(Array((ids.filter { $0 != id } + [id]).suffix(Self.limit)), forKey: Self.key)
+    }
+
+    /// The one behind the old screens.
+    func makeController() -> LiveSessionController {
+        LiveSessionController(finishedIds: ids, onFinish: add)
+    }
+}

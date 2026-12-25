@@ -511,6 +511,8 @@ final class PhoneSessionService: SessionService {
         outbox.restore(opStore.load())
         // The app can have died between writing the queue and the book.
         remember(outbox.pending)
+        // Ended on the old screens, before these took over.
+        FinishedSessions(defaults: defaults).ids.forEach(remember(finished:))
         if let uid = accountUid {
             loadSession(of: uid)
         }
@@ -559,9 +561,11 @@ final class PhoneSessionService: SessionService {
     }
 
     private func remember(finished id: String) {
-        if !book.finished.contains(id) {
-            book.finished = Array((book.finished + [id]).suffix(PhoneSessionService.remembered))
+        guard !book.finished.contains(id) else {
+            return
         }
+        book.finished = Array((book.finished + [id]).suffix(PhoneSessionService.remembered))
+        FinishedSessions(defaults: defaults).add(id)
     }
 
     private func saveBook() {
