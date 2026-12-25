@@ -25,7 +25,6 @@ import FontUtils from './utils/FontUtils';
 import overflow from './utils/overflow';
 import pointerEventsAuto from './utils/pointerEventsAuto';
 import pointerEventsBoxNone from './utils/pointerEventsBoxNone';
-import hiddenKeepingGestures from './utils/hiddenKeepingGestures';
 import pointerEventsNone from './utils/pointerEventsNone';
 import positioning from './utils/positioning';
 import sizing from './utils/sizing';
@@ -1404,10 +1403,10 @@ const staticStyles = (theme: ThemeColors) =>
     sessionTabs: {
       flexShrink: 0,
       flexDirection: 'row',
-      gap: 4,
+      gap: variables.sessionTabsGap,
       marginHorizontal: 12,
       marginBottom: 8,
-      padding: 4,
+      padding: variables.sessionTabsPadding,
       borderRadius: 14,
       backgroundColor: theme.cardBG,
     },
@@ -1419,7 +1418,16 @@ const staticStyles = (theme: ThemeColors) =>
       borderRadius: 10,
     },
 
-    sessionTabActive: {
+    // What marks the tab on screen. It lies behind the first tab, as wide as
+    // one, and slides over to the second.
+    sessionTabMark: {
+      position: 'absolute',
+      top: variables.sessionTabsPadding,
+      bottom: variables.sessionTabsPadding,
+      left: variables.sessionTabsPadding,
+      right: '50%',
+      marginRight: variables.sessionTabsGap / 2,
+      borderRadius: 10,
       backgroundColor: theme.buttonDefaultBG,
     },
 
@@ -1429,10 +1437,14 @@ const staticStyles = (theme: ThemeColors) =>
       color: theme.textSupporting,
     },
 
-    // A tab's content while the other tab shows. It stays mounted, and its
-    // drag gestures have to work when it comes back.
-    sessionTabPanelHidden: {
-      ...hiddenKeepingGestures,
+    // A tab's content. The two lie on top of each other, and `SessionTabPager`
+    // moves them side by side.
+    sessionTabPanel: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
     },
 
     // Where drinks are logged on the session screen: a wheel that picks the

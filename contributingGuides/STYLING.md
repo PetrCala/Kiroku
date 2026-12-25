@@ -120,7 +120,7 @@ Name the prop after the element it changes, such as `titleStyles` or `containerS
 Both look right on web and in tests. They only show on a phone.
 
 - **Never put padding and children on the same `LinearGradient`.** iOS counts the padding twice, so the children sit too low. Lay the gradient out as an empty absolute layer behind a padded `View`, as `SessionFeedPhotos` does.
-- **Never hide a view that holds a `GestureDetector` with `display: none`.** Its gestures stay dead after it comes back, while taps still work. Use `styles.sessionTabPanelHidden`, plus `aria-hidden`.
+- **Never hide a view that holds a `GestureDetector` with `display: none`.** Its gestures stay dead after it comes back, while taps still work. Move it out of sight instead, as `SessionTabPager` does, or give it `opacity: 0` and `pointerEvents: 'none'`. Add `aria-hidden` either way.
 
 ## Unused styles
 

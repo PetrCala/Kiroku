@@ -1,5 +1,6 @@
 import React, {useState, useEffect, useMemo, useRef} from 'react';
 import {View} from 'react-native';
+import {useSharedValue} from 'react-native-reanimated';
 import showAlert from '@components/Alert';
 import {useFirebase} from '@context/global/FirebaseContext';
 import * as DS from '@userActions/DrinkingSession';
@@ -60,7 +61,8 @@ import SessionDetailsTab from './SessionDetailsTab';
 import SessionSummaryRow from './SessionSummaryRow';
 import SessionDrinkList from './SessionDrinkList';
 import SessionTabs from './SessionTabs';
-import SessionTabSwipeArea from './SessionTabSwipeArea';
+import SessionTabPager from './SessionTabPager';
+import {getTabPosition} from './sessionTabPosition';
 import SessionUndoToast from './SessionUndoToast';
 import useSessionUndo from './useSessionUndo';
 import type {SessionTab} from './SessionTabs';
@@ -143,6 +145,9 @@ function DrinkingSessionWindow({
   const formerStatus =
     type === CONST.SESSION.TYPES.LIVE ? undefined : membershipEnd;
   const shownTab = formerStatus ? CONST.SESSION.SCREEN_TABS.DETAILS : activeTab;
+  // Where the two tabs are on their way from one to the other: under a finger,
+  // or sliding over after a press.
+  const tabPosition = useSharedValue(getTabPosition(shownTab));
   // Everyone's drinks and the members show once this device holds the whole
   // shared session; until then the screen is the user's own slice.
   const hasSharedDocument = isShared && !!sharedSession?.members;
@@ -436,7 +441,11 @@ function DrinkingSessionWindow({
           }
         />
         {!formerStatus && (
-          <SessionTabs activeTab={activeTab} onTabPress={setActiveTab} />
+          <SessionTabs
+            activeTab={activeTab}
+            onTabPress={setActiveTab}
+            position={tabPosition}
+          />
         )}
         {!!sharedSession && (
           <SessionOpRejectionToast
@@ -446,69 +455,65 @@ function DrinkingSessionWindow({
           />
         )}
         {/* A swipe left goes from Add to Details and a swipe right comes
-            back. A left swipe on a drink row is the row's: it removes the
-            drink. A right swipe on Add is the card's, and goes back home. */}
-        <SessionTabSwipeArea activeTab={shownTab} onTabChange={setActiveTab}>
-          {/* The first tab stays mounted while the other one shows, so the
-            drink list keeps its place.
-            Not `display: none`: on iOS that kills the wheel's and the drink
-            rows' drag gestures for good. */}
-          <View
-            aria-hidden={shownTab !== CONST.SESSION.SCREEN_TABS.ADD}
-            style={[
-              styles.flex1,
-              shownTab !== CONST.SESSION.SCREEN_TABS.ADD &&
-                styles.sessionTabPanelHidden,
-            ]}
-            testID="session-add-tab">
-            {/* The offer to undo a removal floats over the totals: clear of
-              the drinks it is about and of the controls that add one. */}
-            <View>
-              <SessionSummaryRow
+            back, both under the finger. A left swipe on a drink row is the
+            row's: it removes the drink. A right swipe on Add is the card's,
+            and goes back home. */}
+        <SessionTabPager
+          activeTab={shownTab}
+          onTabChange={setActiveTab}
+          position={tabPosition}
+          isSwipeEnabled={!formerStatus}
+          addPanel={
+            <>
+              {/* The offer to undo a removal floats over the totals: clear of
+                the drinks it is about and of the controls that add one. */}
+              <View>
+                <SessionSummaryRow
+                  session={session}
+                  totalUnits={totalUnits}
+                  unitsColor={sessionColor}
+                  unitsStep={getUnitsScaleStep(
+                    totalUnits,
+                    preferences?.units_to_colors,
+                  )}
+                />
+                <SessionUndoToast
+                  offer={isAllDrinksVisible ? null : undoOffer}
+                  onUndo={undo}
+                />
+              </View>
+              {/* Only the newest drinks stay in sight, in a strip of one height
+                from the first drink on, and a short screen shows fewer. */}
+              <SessionDrinkList
                 session={session}
-                totalUnits={totalUnits}
-                unitsColor={sessionColor}
-                unitsStep={getUnitsScaleStep(
-                  totalUnits,
-                  preferences?.units_to_colors,
-                )}
-              />
-              <SessionUndoToast
-                offer={isAllDrinksVisible ? null : undoOffer}
+                highlightedEntryId={highlightedEntryId}
+                onUndoOffer={setUndoOffer}
+                visibleCount={getVisibleDrinkCount(windowHeight)}
+                isAllDrinksVisible={isAllDrinksVisible}
+                onAllDrinksVisibilityChange={setIsAllDrinksVisible}
+                onDrinkSheetVisibilityChange={setIsDrinkSheetVisible}
+                undoOffer={undoOffer}
                 onUndo={undo}
+                sharedSession={hasSharedDocument ? sharedSession : undefined}
+                userID={user?.uid}
               />
-            </View>
-            {/* Only the newest drinks stay in sight, in a strip of one height
-              from the first drink on, and a short screen shows fewer. */}
-            <SessionDrinkList
-              session={session}
-              highlightedEntryId={highlightedEntryId}
-              onUndoOffer={setUndoOffer}
-              visibleCount={getVisibleDrinkCount(windowHeight)}
-              isAllDrinksVisible={isAllDrinksVisible}
-              onAllDrinksVisibilityChange={setIsAllDrinksVisible}
-              onDrinkSheetVisibilityChange={setIsDrinkSheetVisible}
-              undoOffer={undoOffer}
-              onUndo={undo}
-              sharedSession={hasSharedDocument ? sharedSession : undefined}
-              userID={user?.uid}
-            />
-            {/* The rest of the screen is for adding a drink. */}
-            <AddDrinkPanel
-              session={session}
-              isActive={isAddTabInUse}
-              onDrinkAdded={added => setHighlightedEntryId(added.entryId)}
-              sharedSession={hasSharedDocument ? sharedSession : undefined}
-              onRoundAdded={round => {
-                setHighlightedEntryId(round.entryIds.at(0) ?? null);
-                setUndoOffer({kind: 'roundAdded', ...round});
-              }}
-              onRoundRefused={() =>
-                setUndoOffer({kind: 'roundRefused', id: String(Date.now())})
-              }
-            />
-          </View>
-          {shownTab === CONST.SESSION.SCREEN_TABS.DETAILS && (
+              {/* The rest of the screen is for adding a drink. */}
+              <AddDrinkPanel
+                session={session}
+                isActive={isAddTabInUse}
+                onDrinkAdded={added => setHighlightedEntryId(added.entryId)}
+                sharedSession={hasSharedDocument ? sharedSession : undefined}
+                onRoundAdded={round => {
+                  setHighlightedEntryId(round.entryIds.at(0) ?? null);
+                  setUndoOffer({kind: 'roundAdded', ...round});
+                }}
+                onRoundRefused={() =>
+                  setUndoOffer({kind: 'roundRefused', id: String(Date.now())})
+                }
+              />
+            </>
+          }
+          detailsPanel={
             <SessionDetailsTab
               sessionId={sessionId}
               session={session}
@@ -526,8 +531,8 @@ function DrinkingSessionWindow({
               })}
               onDiscardPress={handleDiscardSession}
             />
-          )}
-        </SessionTabSwipeArea>
+          }
+        />
         {/* The screen opts out of the wrapper's own offline notice. This one
             is at the bottom of the screen, in the same place for both tabs. */}
         <OfflineIndicator />

@@ -215,9 +215,29 @@ jest.mock('@components/DrinkingSessionWindow/SessionSummaryRow', () => ({
   __esModule: true,
   default: () => null,
 }));
-jest.mock('@components/DrinkingSessionWindow/SessionTabSwipeArea', () => ({
+// The tabs' position is a shared value, and worklets' native part can't start
+// in a test.
+jest.mock('react-native-worklets', () =>
+  jest.requireActual<Record<string, unknown>>(
+    'react-native-worklets/lib/module/mock',
+  ),
+);
+jest.mock('@components/DrinkingSessionWindow/SessionTabPager', () => ({
   __esModule: true,
-  default: ({children}: {children: React.ReactNode}) => children,
+  default: ({
+    activeTab,
+    addPanel,
+    detailsPanel,
+  }: {
+    activeTab: string;
+    addPanel: React.ReactNode;
+    detailsPanel: React.ReactNode;
+  }) => (
+    <>
+      {addPanel}
+      {activeTab === 'details' && detailsPanel}
+    </>
+  ),
 }));
 type TabsProps = {onTabPress: (tab: string) => void};
 let mockTabsProps: TabsProps | undefined;

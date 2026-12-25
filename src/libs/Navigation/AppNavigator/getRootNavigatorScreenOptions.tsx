@@ -83,6 +83,10 @@ function getActiveRightModalRouteName(state: NestedState): string | undefined {
 // past most of this strip, and month-swipes start on the grid body.
 const PROFILE_SWIPE_BACK_EDGE_WIDTH = 25;
 
+// Swipe-back hit area on every other right-hand modal: wider than any screen,
+// so the swipe can start anywhere.
+const RIGHT_MODAL_SWIPE_BACK_WIDTH = 10000;
+
 type GetRootNavigatorScreenOptions = (
   isSmallScreenWidth: boolean,
   styles: ThemeStyles,
@@ -105,7 +109,7 @@ const getRootNavigatorScreenOptions: GetRootNavigatorScreenOptions = (
 
     // We want pop in RHP since there are some flows that would work weird otherwise
     animationTypeForReplace: 'pop',
-    gestureResponseDistance: 10000,
+    gestureResponseDistance: RIGHT_MODAL_SWIPE_BACK_WIDTH,
     cardStyle: {
       ...StyleUtils.getNavigationModalCardStyle(),
 
@@ -223,4 +227,4 @@ const getRootNavigatorScreenOptions: GetRootNavigatorScreenOptions = (
 };
 
 export default getRootNavigatorScreenOptions;
-export {hasPoppableInnerStack};
+export {hasPoppableInnerStack, RIGHT_MODAL_SWIPE_BACK_WIDTH};
