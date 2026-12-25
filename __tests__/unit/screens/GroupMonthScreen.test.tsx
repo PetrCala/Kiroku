@@ -608,6 +608,21 @@ describe("the way to statistics on the group's page", () => {
       },
     );
 
+    it.each([
+      ['is on its way', () => hold(null, {isLoading: true})],
+      ['did not come', () => hold(null, {errorKind: 'unknown'})],
+      ['waits for a connection', () => hold(null, {errorKind: 'offline'})],
+      ['is hidden with everything else', () => (mockIsHidden = true)],
+    ])('is there for whoever compares when the month %s', (_what, set) => {
+      set();
+      expect(waysFor({shares_statistics: 'days'})).toEqual([
+        'group-statistics-open',
+      ]);
+      screen.unmount();
+      // With the month alone it leads to an offer, which can wait for the rows.
+      expect(waysFor({})).toEqual([]);
+    });
+
     it('comes next to "See everyone" for the month alone', () => {
       expect(waysFor({})).toEqual([
         'group-month-see-everyone',

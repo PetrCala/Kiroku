@@ -119,6 +119,16 @@ function GroupMonthSection({
   const hasMonthLink =
     !isStatisticsEnabled || getGroupSharing(group) === 'month';
 
+  const statisticsLink = isStatisticsEnabled ? (
+    <GroupPageLine
+      text={translate('groups.statistics.open')}
+      onPress={() =>
+        Navigation.navigate(ROUTES.GROUP_STATISTICS.getRoute(groupID))
+      }
+      testID="group-statistics-open"
+    />
+  ) : null;
+
   const renderContent = () => {
     if (content === 'loading') {
       return (
@@ -153,22 +163,16 @@ function GroupMonthSection({
           {translate('groups.month.note')}
         </Text>
         {!!hasMonthLink && (
-          <GroupPageLine
-            text={translate('groups.month.seeEveryone')}
-            onPress={() =>
-              Navigation.navigate(ROUTES.GROUP_MONTH.getRoute(groupID))
-            }
-            testID="group-month-see-everyone"
-          />
-        )}
-        {!!isStatisticsEnabled && (
-          <GroupPageLine
-            text={translate('groups.statistics.open')}
-            onPress={() =>
-              Navigation.navigate(ROUTES.GROUP_STATISTICS.getRoute(groupID))
-            }
-            testID="group-statistics-open"
-          />
+          <>
+            <GroupPageLine
+              text={translate('groups.month.seeEveryone')}
+              onPress={() =>
+                Navigation.navigate(ROUTES.GROUP_MONTH.getRoute(groupID))
+              }
+              testID="group-month-see-everyone"
+            />
+            {statisticsLink}
+          </>
         )}
       </>
     );
@@ -184,6 +188,9 @@ function GroupMonthSection({
         )}
       />
       {renderContent()}
+      {/* The statistics are read and kept apart from the month, so they can be
+          there when it isn't. */}
+      {hasMonthLink ? null : statisticsLink}
     </View>
   );
 }
