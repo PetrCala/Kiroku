@@ -853,8 +853,7 @@ describe('the page over Home', () => {
     expect(history?.momentAt).toBeUndefined();
     expect(history?.surfaces?.FULL_SCREEN?.shownAt).toHaveLength(1);
 
-    // It's still up when Home comes back from behind it.
-    await comeBack();
+    await pass(2 * HOUR);
     expect(result.current?.ad.id).toBe('ad_free');
 
     await change(() => result.current?.onDismiss());
@@ -991,14 +990,25 @@ describe('the page over Home', () => {
     },
   );
 
-  it.each(goAwayBy)('stays when %s once it is up', async (_name, begin) => {
-    await storeMoment(NOW - DAY);
-    const {result} = await renderNudge('FULL_SCREEN');
-    await comeBack();
-    await change(() => result.current?.onShown());
-    await change(begin);
-    expect(result.current).not.toBeNull();
-  });
+  // By then the touches on Home are over, so that one can't be.
+  it.each(goAwayBy.slice(1))(
+    'is over when %s once it is up',
+    async (_name, begin) => {
+      await storeMoment(NOW - DAY);
+      const {result} = await renderNudge('FULL_SCREEN');
+      await comeBack();
+      await change(() => result.current?.onShown());
+      await change(begin);
+      expect(result.current).toBeNull();
+      expect(PlusActions.getIsFullScreenUp()).toBe(false);
+      expect(history?.surfaces?.FULL_SCREEN?.shownAt).toHaveLength(1);
+      expect(history?.surfaces?.FULL_SCREEN?.lastAnsweredAt).toBeUndefined();
+
+      await change(() => openMenu(false));
+      await comeBack();
+      expect(result.current).toBeNull();
+    },
+  );
 
   // The menu is known a moment later than it opens.
   it('makes way for a menu that opens in the same moment', async () => {
@@ -1145,6 +1155,36 @@ it('lets the card on Home go first on the third day, and the page waits', async 
   expect(result.current.card).not.toBeNull();
   expect(result.current.page).toBeNull();
 });
+
+// It would push the month down under somebody, or come over an open menu.
+it.each([
+  ['HOME_CARD', 'with the next visit'],
+  ['FULL_SCREEN', 'never again'],
+] as const)(
+  'a session from another phone ends the visit of %s, which comes %s',
+  async (surface, after) => {
+    await storeMoment(surface === 'FULL_SCREEN' ? NOW - DAY : NOW - 9 * DAY);
+    const {result} = await renderNudge(surface);
+    await comeBack();
+    await change(() => result.current?.onShown());
+    expect(result.current).not.toBeNull();
+
+    await change(() =>
+      Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, {
+        ...finished('live', 0),
+        ongoing: true,
+      }),
+    );
+    expect(result.current).toBeNull();
+    // Called off, with Home in front all along.
+    await change(() => Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, null));
+    await pass(5000);
+    expect(result.current).toBeNull();
+
+    await comeBack();
+    expect(result.current !== null).toBe(after === 'with the next visit');
+  },
+);
 
 // They go by the last look at Home, which is older than the session.
 describe.each(['FEED_CARD', 'HOME_CARD'] as const)(

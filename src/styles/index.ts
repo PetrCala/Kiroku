@@ -1334,6 +1334,13 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     // The one over Home, yellow in both themes.
+    // Over all the screens, and nothing of the page shows outside of it while it
+    // slides.
+    plusPageLayer: {
+      ...StyleSheet.absoluteFillObject,
+      overflow: 'hidden',
+    },
+
     plusPage: {
       flex: 1,
       width: '100%',

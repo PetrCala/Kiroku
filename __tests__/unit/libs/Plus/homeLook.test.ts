@@ -197,7 +197,8 @@ it('takes a shared session they are leaving for over', async () => {
   expect(HomeLook.getLook().isSessionLive).toBe(false);
 });
 
-it('leaves out a session that was just deleted', async () => {
+it('leaves out a session that was just deleted, and the page with the undo', async () => {
+  expect(HomeLook.getLook().isModalOpen).toBe(false);
   await change(() =>
     Onyx.set(ONYXKEYS.HELD_SESSION_DELETE, {
       userID: ME,
@@ -206,7 +207,7 @@ it('leaves out a session that was just deleted', async () => {
       runID: 'run',
     }),
   );
-  expect(HomeLook.getLook().sessions).toEqual({});
+  expect(HomeLook.getLook()).toMatchObject({sessions: {}, isModalOpen: true});
 });
 
 it('listens to nothing with the plan off', async () => {

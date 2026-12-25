@@ -9,10 +9,10 @@
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import type {StyleProp, ViewStyle} from 'react-native';
-import {StyleSheet} from 'react-native';
+import {BackHandler, StyleSheet} from 'react-native';
 import type {LocaleContextProps} from '@components/LocaleContextProvider';
 import PlusFeedCard from '@components/PlusAds/PlusFeedCard';
-import PlusFullScreenAd from '@components/PlusAds/PlusFullScreenAd';
+import PlusFullScreenHost from '@components/PlusAds/PlusFullScreenHost';
 import PlusHomeCard from '@components/PlusAds/PlusHomeCard';
 import getPlusLimitTexts from '@components/PlusLimitSheet/getPlusLimitTexts';
 import type {PlusSheetFeature} from '@components/PlusLimitSheet/getPlusLimitTexts';
@@ -34,6 +34,10 @@ let mockNudge: Nudge | null = null;
 const mockNudgeListeners = new Set<() => void>();
 const mockUseNudge = jest.fn();
 const mockPlus = buildPlus();
+const mockPlanOn = {current: true};
+/** How each slide ends, in the order they began. */
+const mockSlides: Array<() => void> = [];
+const mockEscape: {current?: () => void} = {};
 
 // The page follows a finger on the UI thread, which a test doesn't have.
 jest.mock('react-native-worklets', () =>
@@ -41,6 +45,34 @@ jest.mock('react-native-worklets', () =>
     'react-native-worklets/lib/module/mock',
   ),
 );
+// A slide ends when the test says so.
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual<Record<string, unknown>>(
+    'react-native-reanimated/mock',
+  ),
+  withTiming: (
+    value: number,
+    _config: unknown,
+    onEnd?: (isFinished: boolean) => void,
+  ) => {
+    mockSlides.push(() => onEnd?.(true));
+    return value;
+  },
+}));
+jest.mock('@hooks/useIsPlusPlanOn', () => ({
+  __esModule: true,
+  default: () => mockPlanOn.current,
+}));
+jest.mock('@hooks/useKeyboardShortcut', () => ({
+  __esModule: true,
+  default: (
+    _shortcut: unknown,
+    callback: () => void,
+    {isActive}: {isActive: boolean},
+  ) => {
+    mockEscape.current = isActive ? callback : undefined;
+  },
+}));
 // Asked for while the app's modules load, so it needs an answer from the start.
 jest.mock('@libs/getPlatform', () => ({
   __esModule: true,
@@ -83,10 +115,10 @@ jest.mock('@hooks/useSafeAreaInsets', () => ({
   __esModule: true,
   default: () => ({top: 0, bottom: 0, left: 0, right: 0}),
 }));
-jest.mock('@components/CustomStatusBarAndBackground', () => ({
-  __esModule: true,
-  default: () => null,
-}));
+jest.mock('@components/CustomStatusBarAndBackground', () => {
+  const {View} = jest.requireActual<{View: React.ElementType}>('react-native');
+  return {__esModule: true, default: () => <View testID="status-bar" />};
+});
 jest.mock('@components/Icon', () => ({__esModule: true, default: () => null}));
 jest.mock('@components/Icon/KirokuIcons', () => ({}));
 jest.mock('@components/PlusAds/PlusAdPicture', () => ({
@@ -191,153 +223,240 @@ describe('the card in the feed', () => {
 });
 
 describe('the page over Home', () => {
+  const PLATFORMS = [
+    CONST.PLATFORM.IOS,
+    CONST.PLATFORM.ANDROID,
+    CONST.PLATFORM.WEB,
+  ];
+  // While it slides it's hidden from a screen reader, and so from the queries.
+  const hidden = {includeHiddenElements: true};
+  const findPage = () => screen.queryByTestId('plus-full-screen', hidden);
+  const takesTouches = (testID: string) =>
+    StyleSheet.flatten(
+      screen.getByTestId(testID, hidden).props.style as StyleProp<ViewStyle>,
+    ).pointerEvents !== 'none';
+  const wait = (time: number) => act(() => jest.advanceTimersByTime(time));
+  /** The slide that's under way gets to its end. */
+  const finishSlide = () => act(() => mockSlides.splice(0).at(-1)?.());
+
+  const renderApp = jest.fn();
+  function App() {
+    renderApp();
+    return null;
+  }
+  const openApp = () =>
+    render(
+      <PlusFullScreenHost>
+        <App />
+      </PlusFullScreenHost>,
+    );
+  const comeUp = () => {
+    setAd('ad_free');
+    openApp();
+    finishSlide();
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockPlanOn.current = true;
+    mockSlides.length = 0;
+    mockEscape.current = undefined;
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.mocked(getPlatform).mockReturnValue(CONST.PLATFORM.IOS);
+  });
+
   it('is nothing when no ad is due', () => {
-    render(<PlusFullScreenAd />);
+    openApp();
     expect(mockUseNudge).toHaveBeenCalledWith('FULL_SCREEN');
-    expect(screen.toJSON()).toBeNull();
+    expect(findPage()).toBeNull();
     expect(onShown).not.toHaveBeenCalled();
   });
 
-  it('can be closed in every way, by the X from its first moment', () => {
+  it('is not even asked for with the plan off', () => {
+    mockPlanOn.current = false;
     setAd('ad_free');
-    render(<PlusFullScreenAd />);
-    fireEvent.press(screen.getByTestId('plus-full-screen-close'));
-    fireEvent.press(screen.getByTestId('plus-full-screen-not-now'));
-    // Android's back button.
-    fireEvent(screen.getByTestId('plus-full-screen'), 'requestClose');
-    expect(onDismiss).toHaveBeenCalledTimes(3);
-    expect(mockedNavigate).not.toHaveBeenCalled();
+    openApp();
+    expect(mockUseNudge).not.toHaveBeenCalled();
+    expect(findPage()).toBeNull();
+    expect(renderApp).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the plan', () => {
+  // The start button is under it, and so is everything else.
+  it.each(PLATFORMS)(
+    'leaves every touch to Home on %s until it is all the way up',
+    platform => {
+      jest.mocked(getPlatform).mockReturnValue(platform);
+      setAd('ad_free');
+      openApp();
+      wait(5000);
+      expect(takesTouches('plus-full-screen')).toBe(false);
+      expect(mockEscape.current).toBeUndefined();
+      expect(onShown).not.toHaveBeenCalled();
+
+      finishSlide();
+      expect(takesTouches('plus-full-screen')).toBe(true);
+      expect(onShown).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('takes a tap on its two buttons a moment later, each time it comes', () => {
+    comeUp();
+    wait(399);
+    expect(takesTouches('plus-full-screen-buttons')).toBe(false);
+    wait(1);
+    expect(takesTouches('plus-full-screen-buttons')).toBe(true);
+
+    setAd(null);
+    setAd('palette');
+    finishSlide();
+    expect(takesTouches('plus-full-screen-buttons')).toBe(false);
+  });
+
+  const pressButton = (testID: string) => () =>
+    fireEvent.press(screen.getByTestId(testID));
+  it.each<[string, () => void]>([
+    ['the X, right away', pressButton('plus-full-screen-close')],
+    [
+      '"Not now"',
+      () => {
+        wait(400);
+        pressButton('plus-full-screen-not-now')();
+      },
+    ],
+    ['Escape', () => act(() => mockEscape.current?.())],
+  ])('closes with %s, and slides away', (_name, close) => {
+    comeUp();
+    close();
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(mockedNavigate).not.toHaveBeenCalled();
+    setAd(null);
+    // Nothing waits for it any more.
+    expect(takesTouches('plus-full-screen')).toBe(false);
+    finishSlide();
+    expect(findPage()).toBeNull();
+  });
+
+  it("closes with Android's back button, which is Home's until it is up", () => {
+    jest.mocked(getPlatform).mockReturnValue(CONST.PLATFORM.ANDROID);
+    const remove = jest.fn();
+    const listen = jest
+      .spyOn(BackHandler, 'addEventListener')
+      .mockReturnValue({remove});
     setAd('ad_free');
-    render(<PlusFullScreenAd />);
+    openApp();
+    expect(listen).not.toHaveBeenCalled();
+    finishSlide();
+    let isHandled: boolean | null | undefined;
+    act(() => {
+      isHandled = listen.mock.lastCall?.[1]();
+    });
+    expect(isHandled).toBe(true);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledTimes(listen.mock.calls.length);
+    listen.mockRestore();
+  });
+
+  it('opens the plan, and slides away over it', () => {
+    comeUp();
+    wait(400);
     fireEvent.press(screen.getByTestId('plus-full-screen-open'));
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(mockedNavigate).toHaveBeenCalledWith(
       ROUTES.SETTINGS_PLUS.getRoute('full_screen'),
     );
+    setAd(null);
+    act(() => HomeLook.leaveHome());
+    expect(takesTouches('plus-full-screen')).toBe(false);
+    finishSlide();
+    expect(findPage()).toBeNull();
   });
 
-  describe('and its two buttons', () => {
-    const areOn = () =>
-      StyleSheet.flatten(
-        screen.getByTestId('plus-full-screen-buttons').props
-          .style as StyleProp<ViewStyle>,
-      ).pointerEvents !== 'none';
-    const wait = (time: number) => act(() => jest.advanceTimersByTime(time));
-
-    beforeEach(() => {
-      jest.useFakeTimers();
-      setAd('ad_free');
-    });
-    afterEach(() => {
-      jest.useRealTimers();
-      jest.mocked(getPlatform).mockReturnValue(CONST.PLATFORM.IOS);
-    });
-
-    // Android says so when the slide begins, which takes another 200 ms.
-    it.each([
-      [CONST.PLATFORM.IOS, 400],
-      [CONST.PLATFORM.WEB, 400],
-      [CONST.PLATFORM.ANDROID, 600],
-    ])('take no tap at first on %s, for %i ms', (platform, restMs) => {
-      jest.mocked(getPlatform).mockReturnValue(platform);
-      render(<PlusFullScreenAd />);
-      wait(5000);
-      expect(areOn()).toBe(false);
-
-      fireEvent(screen.getByTestId('plus-full-screen'), 'show');
-      wait(restMs - 1);
-      expect(areOn()).toBe(false);
-      wait(1);
-      expect(areOn()).toBe(true);
-    });
-
-    // Until then a touch on Home takes it back, and then nobody has seen it.
-    it.each([
-      [CONST.PLATFORM.IOS, 0],
-      [CONST.PLATFORM.WEB, 0],
-      [CONST.PLATFORM.ANDROID, 200],
-    ])('come with a page that counts once it is up on %s', (platform, ms) => {
-      jest.mocked(getPlatform).mockReturnValue(platform);
-      render(<PlusFullScreenAd />);
-      wait(5000);
-      expect(onShown).not.toHaveBeenCalled();
-
-      fireEvent(screen.getByTestId('plus-full-screen'), 'show');
-      wait(Math.max(0, ms - 1));
-      expect(onShown).toHaveBeenCalledTimes(ms ? 0 : 1);
-      wait(1);
-      expect(onShown).toHaveBeenCalledTimes(1);
-    });
-
-    it('rest again the next time it comes up', () => {
-      render(<PlusFullScreenAd />);
-      fireEvent(screen.getByTestId('plus-full-screen'), 'show');
-      wait(400);
-      setAd(null);
-      setAd('palette');
-      wait(5000);
-      expect(areOn()).toBe(false);
-    });
-  });
-
-  it('is down, and counts for nothing, while another screen is in front', () => {
+  it('is not there while another screen is in front', () => {
     HomeLook.leaveHome();
     setAd('ad_free');
-    render(<PlusFullScreenAd />);
-    expect(screen.queryByTestId('plus-full-screen-close')).toBeNull();
-    expect(onShown).not.toHaveBeenCalled();
-
+    openApp();
+    expect(findPage()).toBeNull();
     act(() => HomeLook.enterHome());
-    expect(screen.getByTestId('plus-full-screen-close')).toBeTruthy();
-    act(() => HomeLook.leaveHome());
-    expect(screen.queryByTestId('plus-full-screen-close')).toBeNull();
+    expect(findPage()).not.toBeNull();
   });
 
-  describe('when it is taken back on its way up', () => {
-    const findModal = () => screen.queryByTestId('plus-full-screen');
-    const comeAndGo = () => {
-      setAd('ad_free');
-      render(<PlusFullScreenAd />);
-      setAd(null);
-    };
-
-    afterEach(() => {
-      jest.mocked(getPlatform).mockReturnValue(CONST.PLATFORM.IOS);
-    });
-
-    it.each([CONST.PLATFORM.WEB, CONST.PLATFORM.ANDROID])(
-      'is gone at once on %s, without a slide',
-      platform => {
-        jest.mocked(getPlatform).mockReturnValue(platform);
-        comeAndGo();
-        expect(screen.toJSON()).toBeNull();
-        expect(onDismiss).not.toHaveBeenCalled();
-
-        setAd('palette');
-        expect(findModal()).toHaveProp('animationType', 'slide');
-        expect(screen.getByTestId('plus-full-screen-close')).toBeTruthy();
+  it.each<[string, () => void]>([
+    ['on its way up', () => undefined],
+    ['up', finishSlide],
+    [
+      'on its way down',
+      () => {
+        finishSlide();
+        fireEvent.press(screen.getByTestId('plus-full-screen-close'));
+        onDismiss.mockClear();
       },
-    );
+    ],
+  ])('is gone at once for another screen when it is %s', (_name, begin) => {
+    setAd('ad_free');
+    openApp();
+    begin();
+    act(() => HomeLook.leaveHome());
+    expect(findPage()).toBeNull();
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
 
-    // A modal that iOS is still putting up can't be taken down.
-    it('is empty from then on, on iOS, and gone as soon as it is up', () => {
-      comeAndGo();
-      expect(screen.queryByTestId('plus-full-screen-page')).toBeNull();
-      expect(findModal()).toHaveProp('visible', true);
+  it.each<[string, () => void]>([
+    ['on its way up', () => undefined],
+    ['up', finishSlide],
+  ])('is gone at once if it is taken back when it is %s', (_name, begin) => {
+    setAd('ad_free');
+    openApp();
+    begin();
+    setAd(null);
+    expect(findPage()).toBeNull();
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
 
-      fireEvent(screen.getByTestId('plus-full-screen'), 'show');
-      expect(screen.queryByTestId('plus-full-screen-page')).toBeNull();
-      expect(findModal()?.props.visible ?? false).toBe(false);
-      expect(onShown).not.toHaveBeenCalled();
-      expect(onDismiss).not.toHaveBeenCalled();
+  it('is gone at once for a touch on Home while it slides away', () => {
+    comeUp();
+    fireEvent.press(screen.getByTestId('plus-full-screen-close'));
+    setAd(null);
+    act(() => HomeLook.touchHome());
+    expect(findPage()).toBeNull();
+  });
 
-      setAd('palette');
-      expect(findModal()).toHaveProp('animationType', 'slide');
-      expect(screen.getByTestId('plus-full-screen-close')).toBeTruthy();
-    });
+  it('is all that a screen reader finds while it is up', () => {
+    const readBelow = () =>
+      (
+        screen.getByTestId('plus-full-screen-below', hidden).props as {
+          importantForAccessibility: string;
+        }
+      ).importantForAccessibility;
+    setAd('ad_free');
+    openApp();
+    expect(readBelow()).toBe('auto');
+    expect(findPage()).toHaveProp('aria-hidden', true);
+    expect(findPage()).toHaveProp('accessibilityViewIsModal', false);
+
+    finishSlide();
+    expect(readBelow()).toBe('no-hide-descendants');
+    expect(findPage()).toHaveProp('aria-hidden', false);
+    expect(findPage()).toHaveProp('accessibilityViewIsModal', true);
+    expect(findPage()).toHaveProp('role', 'dialog');
+    expect(findPage()).toHaveProp('aria-modal', true);
+
+    fireEvent.press(screen.getByTestId('plus-full-screen-close'));
+    expect(readBelow()).toBe('auto');
+    // The app under it had nothing to do with any of that.
+    expect(renderApp).toHaveBeenCalledTimes(1);
+  });
+
+  it('has the clock dark on the yellow only while it is up', () => {
+    const findBar = () => screen.queryByTestId('status-bar', hidden);
+    setAd('ad_free');
+    openApp();
+    expect(findBar()).toBeNull();
+    finishSlide();
+    expect(findBar()).not.toBeNull();
+    fireEvent.press(screen.getByTestId('plus-full-screen-close'));
+    expect(findBar()).toBeNull();
   });
 });
 

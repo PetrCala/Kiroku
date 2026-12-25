@@ -24,7 +24,6 @@ import ScreenWrapper from '@components/ScreenWrapper';
 import HomeBanner, {HomeBannerSkeleton} from '@components/Info/HomeBanner';
 import TipJarPromptCard from '@components/TipJarPromptCard';
 import HomeTouchArea from '@components/PlusAds/HomeTouchArea';
-import PlusFullScreenAd from '@components/PlusAds/PlusFullScreenAd';
 import PlusHomeCard from '@components/PlusAds/PlusHomeCard';
 import useThemeStyles from '@hooks/useThemeStyles';
 import variables from '@styles/variables';
@@ -481,10 +480,6 @@ function HomeScreen({route}: HomeScreenProps) {
           preferences={preferences}
         />
       ) : null}
-      {/* Some hours after a finished session, on a return to Home. It knows by
-          itself when Home is busy, and stays mounted then: that's while a
-          session is being opened, which must not wait for it. */}
-      {isUserDataReady ? <PlusFullScreenAd /> : null}
     </>
   );
 }

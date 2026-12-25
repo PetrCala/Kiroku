@@ -17,6 +17,8 @@ function useHomePlace(): void {
     return () => {
       stopFocus();
       stopBlur();
+      // Signed out. The next Home begins with a visit of its own.
+      HomeLook.leaveHome();
     };
   }, [navigation]);
 }

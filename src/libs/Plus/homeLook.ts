@@ -39,7 +39,10 @@ type HomeLook = {
   /** Their sessions, as every screen shows them. `undefined` until they're read */
   sessions: DrinkingSessionList | undefined;
 
-  /** Something is open over Home: a notice, a menu, a sheet, another screen */
+  /**
+   * Something is open over Home: a notice, a menu, a sheet, another screen. The
+   * offer to undo a deleted session counts too, as the page would cover it
+   */
   isModalOpen: boolean;
 
   /** The same without the other screens: one may still be sliding away */
@@ -140,7 +143,7 @@ function takeLook(): void {
   if (isHeld()) {
     return;
   }
-  const {modal} = stored;
+  const {modal, heldDelete} = stored;
   const next: HomeLook = {
     visitNo: homeVisits,
     isSessionLive: isSessionLive(),
@@ -148,7 +151,10 @@ function takeLook(): void {
     // The update notice and every menu are modals, and so is an open screen on
     // the right. One that closes still counts as visible at the moment Home
     // comes to the front.
-    isModalOpen: !!modal?.isVisible || !!modal?.willAlertModalBecomeVisible,
+    isModalOpen:
+      !!modal?.isVisible ||
+      !!modal?.willAlertModalBecomeVisible ||
+      !!heldDelete,
     isMenuOpen: !!modal?.willAlertModalBecomeVisible,
     isRead: Object.keys(stored).length === STORED_COUNT,
   };

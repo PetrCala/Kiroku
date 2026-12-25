@@ -70,7 +70,6 @@ jest.mock('@components/NotificationCenter/NotificationBell', () =>
   mockNothing(),
 );
 jest.mock('@components/OfflineIndicator', () => mockNothing());
-jest.mock('@components/PlusAds/PlusFullScreenAd', () => mockNothing());
 jest.mock('@components/PlusAds/PlusHomeCard', () => mockNothing());
 jest.mock('@components/ProfileImage', () => mockNothing());
 jest.mock('@components/SessionInvitesCard', () => mockNothing());

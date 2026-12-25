@@ -51,8 +51,8 @@ type Nudge = {
   /**
    * It's on screen. Call it from an effect with `onShown` as its dependency:
    * it's a new function when it's time to count again, and calling it twice for
-   * the same ad counts once. The feed says which ad. The page over Home is only
-   * on screen once it's all the way up: until then it goes for any touch
+   * the same ad counts once. The feed says which ad. The page over Home counts
+   * once it's all the way up
    */
   onShown: (id?: PlusAdId) => void;
 
@@ -119,10 +119,15 @@ function getNextVisit(current: Visit | null, now: Timestamp): Visit {
     : startVisit(now);
 }
 
+/** Nothing is up any more, and nothing comes up until the next visit. */
+function endVisit(current: Visit): Visit {
+  return {...current, isUp: false, isClosed: true, ads: []};
+}
+
 /** No ad has come up, so none does on this visit. */
 function closeIfMissing(current: Visit | null): Visit | null {
   return current && !current.isUp && !current.isClosed
-    ? {...current, isClosed: true}
+    ? endVisit(current)
     : current;
 }
 
@@ -134,8 +139,9 @@ function closeIfMissing(current: Visit | null): Visit | null {
  * somebody to come back to Home from another screen at a time when every rule
  * allows it. It opens right after that, or not on this return: never later, and
  * never once they've touched anything on Home. A touch while it's still coming up
- * takes it away, and so does a menu that opens. Then it hasn't been there: the
- * session waits for the next return.
+ * takes it away. Then it hasn't been there, and the session waits for the next
+ * return. A menu or a screen that opens takes it away whenever that is, and if it
+ * was all the way up by then, it doesn't come back.
  *
  * `HOME_CARD` is there when Home comes to the front, as the app opens too, or
  * comes with the next time. It has the month below it, which mustn't move while
@@ -238,7 +244,7 @@ function useNudge(surface: PlusSurface): Nudge | null {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const giveUp = () => {
       clearTimeout(timer);
-      setVisit(current => (current?.isInPlace ? current : null));
+      setVisit(current => (current?.isInPlace ? endVisit(current) : null));
     };
     const leave = () => {
       if (!HomeLook.isHomeInFront()) {
@@ -324,6 +330,12 @@ function useNudge(surface: PlusSurface): Nudge | null {
   // On a slow start the two can be decided at once. Then the page stays.
   if (isPageOverCard && visit?.isUp && !isSameCard) {
     setVisit({...visit, isUp: false, ads: []});
+  }
+
+  // It went for a session. If that's called off while they look at Home, the ad
+  // mustn't come back and move what's under it.
+  if (isSessionLive && visit?.isUp) {
+    setVisit(endVisit(visit));
   }
 
   // Only one that may still come up minds what's open. The card in the feed lies

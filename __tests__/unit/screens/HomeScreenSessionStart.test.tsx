@@ -19,6 +19,7 @@ import Onyx from 'react-native-onyx';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import * as HomeLook from '@libs/Plus/homeLook';
 import HomeScreen from '@screens/HomeScreen';
+import PlusFullScreenHost from '@components/PlusAds/PlusFullScreenHost';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession, PlusNudges} from '@src/types/onyx';
@@ -443,7 +444,7 @@ const readRows = () =>
     )
     .map(({props}) => String((props as {testID?: string}).testID));
 
-async function openHome(isPlanOn: boolean): Promise<void> {
+async function renderHome(isPlanOn: boolean): Promise<void> {
   await change(() =>
     Onyx.set(ONYXKEYS.CONFIG, {
       app_settings: {},
@@ -456,8 +457,13 @@ async function openHome(isPlanOn: boolean): Promise<void> {
     navigation: {},
   } as unknown as React.ComponentProps<typeof HomeScreen>;
   // eslint-disable-next-line react/jsx-props-no-spreading
-  render(<HomeScreen {...props} />);
+  const home = <HomeScreen {...props} />;
+  render(<PlusFullScreenHost>{home}</PlusFullScreenHost>);
   await pass(0);
+}
+
+async function openHome(isPlanOn: boolean): Promise<void> {
+  await renderHome(isPlanOn);
   // The feed has to know where it starts before an ad can go below the screen.
   act(() => {
     const gap = screen.getByTestId('session-feed-gap');
@@ -618,4 +624,27 @@ it('keeps the ads when no session came of the tap', async () => {
   await change(() => Onyx.merge(ONYXKEYS.APP_LOADING_TEXT, null));
   await pass(1000);
   expect(readAds()).toEqual({card: 1, feed: 2});
+});
+
+// "Signing you in" covers Home the way "Starting" does, and nothing comes after it
+// that would count as another look at Home.
+it('has the card there as soon as signing in no longer covers Home', async () => {
+  await change(() => Onyx.merge(ONYXKEYS.APP_LOADING_TEXT, 'Signing you in'));
+  await renderHome(true);
+  await pass(1000);
+  expect(readAds().card).toBe(0);
+  act(() => {
+    Onyx.merge(ONYXKEYS.APP_LOADING_TEXT, null);
+  });
+  await pass(0);
+  expect(readAds().card).toBe(1);
+});
+
+it('begins a visit of its own for whoever signs in next', async () => {
+  await openHome(true);
+  const {visitNo} = HomeLook.getLook();
+  cleanup();
+  expect(HomeLook.isHomeInFront()).toBe(false);
+  await renderHome(true);
+  expect(HomeLook.getLook().visitNo).toBe(visitNo + 1);
 });

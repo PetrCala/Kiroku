@@ -19,6 +19,7 @@ import HeldSessionDeleteSync from '@components/HeldSessionDeleteSync';
 import GroupListSync from '@components/GroupListSync';
 import OwnSessionHistorySync from '@components/OwnSessionHistorySync';
 import PushNotificationManager from '@components/PushNotifications/PushNotificationManager';
+import PlusFullScreenHost from '@components/PlusAds/PlusFullScreenHost';
 import RefusedWriteAlert from '@components/RefusedWriteAlert';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import {useBootGateContext} from '@context/global/BootGateContext';
@@ -318,7 +319,9 @@ function AuthScreens() {
       <HeldSessionDeleteSync />
       <HeldDrinkRemovalSync />
       <GroupListSync />
-      <AuthScreensContent />
+      <PlusFullScreenHost>
+        <AuthScreensContent />
+      </PlusFullScreenHost>
       <PushNotificationManager />
     </>
   );
