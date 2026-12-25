@@ -63,3 +63,8 @@ appId: ${MAESTRO_APP_ID}
     commands:
       - tapOn: 'Yes'
 - runFlow: shared/discard-live-session.yaml
+- extendedWaitUntil:
+    visible:
+      id: 'Home Screen'
+    timeout: 20000
+- runFlow: shared/picture-of-unsent-changes.yaml

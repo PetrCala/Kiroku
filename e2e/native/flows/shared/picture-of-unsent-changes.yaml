@@ -1,0 +1,11 @@
+appId: ${MAESTRO_APP_ID}
+---
+# Whether the flow's changes have reached the server, as a picture. It doesn't fail the flow:
+# 80-unsent-changes does that, and these pictures say where it started.
+- runFlow: open-sign-out-question.yaml
+- extendedWaitUntil:
+    notVisible: '.*sent yet.*'
+    timeout: 20000
+    optional: true
+- takeScreenshot: unsent-changes
+- tapOn: 'Cancel'
