@@ -69,12 +69,19 @@ final class SessionViewModel: ObservableObject {
     @Published private(set) var pendingOpCount = 0
 
     private let connectivity: SessionConnectivity
-    private let controller: LiveSessionController
+    private var controller: LiveSessionController
     private let coalescer: LiveUpdateCoalescer
     private let outbox: SessionOpOutbox
     private let opStore: SessionOpStoring
     private let haptics: WatchHaptics
     private let makeWriter: (KirokuEnvironment, @escaping @Sendable () -> String?) -> SessionWriting
+
+    /// The account the queue and the session on screen belong to.
+    private var accountUid: String?
+    /// Goes up when an account's queue and session are dropped, so an answer to
+    /// something from before changes nothing.
+    private var accountEpoch = 0
+    private var subscriptions: Set<AnyCancellable> = []
 
     /// The armed debounce timer for the pending live update, if any.
     private var debounceTask: Task<Void, Never>?
@@ -111,10 +118,44 @@ final class SessionViewModel: ObservableObject {
         needsReconnect = connectivity.needsPhoneReconnect
         isConnecting = !connectivity.isActivated
         // Ops queued before the app was killed are still owed to the server;
-        // pick them up and keep draining.
-        outbox.restore(opStore.load())
+        // pick them up and keep draining. The queue is kept per account.
+        let owner = opStore.owner()
+        accountUid = connectivity.accountUid ?? owner
+        if owner == nil || owner == accountUid {
+            outbox.restore(opStore.load())
+        } else {
+            opStore.save([])
+        }
         syncPublished()
+        follow(connectivity)
         driveOutbox(outbox.resume())
+    }
+
+    /// Follow what doesn't come in through the views.
+    private func follow(_ connectivity: SessionConnectivity) {
+        // Published on the main queue.
+        connectivity.$accountUid.dropFirst().sink { [weak self] uid in
+            MainActor.assumeIsolated { self?.accountChanged(to: uid) }
+        }
+        .store(in: &subscriptions)
+    }
+
+    /// The phone signed in as `uid`, or signed out.
+    private func accountChanged(to uid: String?) {
+        if uid == nil || (accountUid != nil && accountUid != uid) {
+            accountEpoch += 1
+            cancelLivePersist()
+            opRetryTask?.cancel()
+            opRetryTask = nil
+            opSendTask = nil
+            outbox.restore([])
+            persistOutbox()
+            controller = LiveSessionController()
+            isBusy = false
+            lastError = nil
+            syncPublished()
+        }
+        accountUid = uid
     }
 
     // MARK: - Connectivity glue (driven by the view's `.onReceive`)
@@ -139,7 +180,7 @@ final class SessionViewModel: ObservableObject {
         // A legacy one is written there and then, which takes a credential.
         let ongoing = connectivity.ongoingSession.flatMap { $0.ongoing ? $0 : nil }
         let usesOps = ongoing?.isSchemaV2 ?? connectivity.sessionsV2Schema
-        guard usesOps ? connectivity.accountUid != nil : currentWriter() != nil else {
+        guard usesOps ? accountUid != nil : currentWriter() != nil else {
             haptics.play(.failure)
             return
         }
@@ -170,7 +211,7 @@ final class SessionViewModel: ObservableObject {
     func addUnit() {
         // A Sessions v2 entry is attributed to the signed-in user, whether or
         // not there is a credential to send it with right now.
-        guard controller.addUnit(authorUid: connectivity.accountUid) else { return }
+        guard controller.addUnit(authorUid: accountUid) else { return }
         haptics.play(.click)
         syncPublished()
         persistChange()
@@ -310,6 +351,7 @@ final class SessionViewModel: ObservableObject {
             driveOutbox(outbox.sendCompleted(.transient))
             return
         }
+        let epoch = accountEpoch
         opSendTask = Task { [weak self] in
             var outcome = SessionOpOutbox.Outcome.success
             var failure: KirokuAPIError?
@@ -319,10 +361,10 @@ final class SessionViewModel: ObservableObject {
                 failure = error as? KirokuAPIError
                 outcome = failure?.isDeterministicRefusal == true ? .refused : .transient
             }
-            // Not held during the request: when these screens are gone, so is the
-            // queue this op was in, and it must not be saved over the one there is
-            // now.
-            guard let self else { return }
+            // Not held during the request: when these screens or the account are
+            // gone, so is the queue this op was in, and it must not be saved over
+            // the one there is now.
+            guard let self, epoch == self.accountEpoch else { return }
             if let failure {
                 self.handleBackgroundSyncError(failure)
             }
@@ -348,7 +390,7 @@ final class SessionViewModel: ObservableObject {
     /// Write the queue to disk. Called after every change, because the drinks
     /// in it exist nowhere else.
     private func persistOutbox() {
-        opStore.save(outbox.snapshot())
+        opStore.save(outbox.snapshot(), owner: accountUid)
         pendingOpCount = outbox.pendingCount
     }
 
@@ -465,11 +507,12 @@ final class SessionViewModel: ObservableObject {
         }
     }
 
-    /// A writer for the current credential, or nil when the token is stale or
-    /// absent. The reconnect state then appears immediately; the phone's next
-    /// push ends it.
+    /// A writer for the current credential, or nil when the token is stale,
+    /// absent or not this account's. The reconnect state then appears
+    /// immediately; the phone's next push ends it.
     private func currentWriter() -> SessionWriting? {
-        guard let credential = CredentialStore.load(), !credential.isStale else {
+        guard let accountUid, let credential = CredentialStore.load(),
+              credential.uid == accountUid, !credential.isStale else {
             noteCredential()
             return nil
         }
@@ -480,11 +523,14 @@ final class SessionViewModel: ObservableObject {
     /// `flushTask` so a quick save/discard right after start awaits it and stays
     /// ordered last (the start POST and a finalizing PUT share the session id).
     private func perform(_ operation: @escaping () async throws -> Void) {
+        let epoch = accountEpoch
         flushTask = Task { [weak self] in
             guard let self else { return }
             do {
                 try await operation()
                 self.lastError = nil
+            } catch where epoch != self.accountEpoch {
+                // Another account's session, which is off the screen.
             } catch let error as KirokuAPIError {
                 self.handle(error)
             } catch {
@@ -498,7 +544,7 @@ final class SessionViewModel: ObservableObject {
     /// keep the session and surface an error on failure so it can be retried. Any
     /// live-update PUT already on the wire is awaited first so this finalizing
     /// write is the last one the server sees (last-writer-wins). `finally` runs
-    /// after either.
+    /// after either. None of it happens once the account has changed.
     private func runBlocking(
         work: @escaping () async throws -> Void,
         onSuccess: @escaping () -> Void,
@@ -506,6 +552,7 @@ final class SessionViewModel: ObservableObject {
     ) {
         lastError = nil
         isBusy = true
+        let epoch = accountEpoch
         Task {
             await self.flushTask?.value
             let result: Result<Void, Error>
@@ -514,6 +561,7 @@ final class SessionViewModel: ObservableObject {
             } catch {
                 result = .failure(error)
             }
+            guard epoch == self.accountEpoch else { return }
             switch result {
             case .success:
                 onSuccess()
