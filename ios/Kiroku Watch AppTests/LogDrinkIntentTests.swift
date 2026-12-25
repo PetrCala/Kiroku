@@ -1,0 +1,241 @@
+//
+//  LogDrinkIntentTests.swift
+//  Kiroku Watch AppTests
+//
+//  "Log a drink" from Siri, Shortcuts and the Action button: what it asks the
+//  app's model for, what it answers, and when it logs nothing and opens the app.
+//
+
+import AppIntents
+import XCTest
+@testable import Kiroku_Watch_App
+
+/// Stands in for the app's model and writes down what it was asked.
+@MainActor
+private final class FakeLogger: DrinkLogging {
+    enum Call: Equatable {
+        case log(DrinkKey?)
+        case drain(Double)
+    }
+
+    private(set) var calls: [Call] = []
+
+    /// Set at the end of the drain, so a caller that doesn't wait is caught.
+    private(set) var hasDrained = false
+
+    private let outcome: DrinkLogOutcome
+
+    init(_ outcome: DrinkLogOutcome) {
+        self.outcome = outcome
+    }
+
+    func logDrinkFromOutside(_ key: DrinkKey?) -> DrinkLogOutcome {
+        calls.append(.log(key))
+        return outcome
+    }
+
+    func drainQueue(upTo seconds: Double) async {
+        calls.append(.drain(seconds))
+        try? await Task.sleep(nanoseconds: 20_000_000)
+        hasDrained = true
+    }
+}
+
+@MainActor
+final class LogDrinkIntentTests: XCTestCase {
+    private let english = Locale(identifier: "en")
+    private let czech = Locale(identifier: "cs")
+
+    /// Runs `body` with `logger` registered, and puts the app's own back after.
+    private func withLogger(_ logger: DrinkLogging?, _ body: () async throws -> Void) async rethrows {
+        let registered = DrinkLogCenter.logger
+        DrinkLogCenter.logger = logger
+        defer { DrinkLogCenter.logger = registered }
+        try await body()
+    }
+
+    // MARK: - Logging
+
+    func testWithoutATypeTheModelDecidesWhatIsLogged() async {
+        let logger = FakeLogger(.logged(key: .wine, drinkCount: 3, startedSession: false))
+
+        let reply = await LogDrinkIntent.log(nil, with: logger)
+
+        XCTAssertEqual(logger.calls.first, .log(nil))
+        XCTAssertEqual(reply, LogDrinkReply.text(for: .logged(key: .wine, drinkCount: 3, startedSession: false)))
+    }
+
+    func testANamedTypeReachesTheModel() async {
+        for key in DrinkKey.allCases {
+            let logger = FakeLogger(.logged(key: key, drinkCount: 1, startedSession: true))
+            _ = await LogDrinkIntent.log(DrinkChoice(key), with: logger)
+            XCTAssertEqual(logger.calls.first, .log(key))
+        }
+    }
+
+    func testTheAnswerWaitsForTheQueue() async {
+        let logger = FakeLogger(.logged(key: .beer, drinkCount: 2, startedSession: false))
+
+        _ = await LogDrinkIntent.log(.beer, with: logger)
+
+        XCTAssertEqual(logger.calls, [.log(.beer), .drain(LogDrinkIntent.drainSeconds)])
+        XCTAssertTrue(logger.hasDrained)
+    }
+
+    // MARK: - Not logging
+
+    func testAModelThatCannotLogGivesNoAnswerAndNoWait() async {
+        let logger = FakeLogger(.openApp)
+
+        let reply = await LogDrinkIntent.log(.beer, with: logger)
+
+        XCTAssertNil(reply)
+        XCTAssertEqual(logger.calls, [.log(.beer)])
+    }
+
+    func testWithNobodyRegisteredThereIsNoAnswer() async {
+        let reply = await LogDrinkIntent.log(nil, with: nil)
+        XCTAssertNil(reply)
+    }
+
+    // MARK: - The whole intent
+
+    func testPerformLogsOnceThroughTheRegisteredModel() async throws {
+        let logger = FakeLogger(.logged(key: .cocktail, drinkCount: 4, startedSession: false))
+
+        try await withLogger(logger) {
+            _ = try await LogDrinkIntent(drink: .cocktail).perform()
+        }
+
+        XCTAssertEqual(logger.calls, [.log(.cocktail), .drain(LogDrinkIntent.drainSeconds)])
+    }
+
+    /// Outside the system there is no app to bring forward, so what `perform`
+    /// does instead of answering is left open here. What matters is that it
+    /// asks the model once and logs nothing by another way.
+    func testPerformWithAModelThatCannotLogAsksOnceAndStops() async {
+        let logger = FakeLogger(.openApp)
+
+        await withLogger(logger) {
+            _ = try? await LogDrinkIntent(drink: .beer).perform()
+        }
+
+        XCTAssertEqual(logger.calls, [.log(.beer)])
+    }
+
+    // MARK: - Drink types
+
+    func testEveryDrinkKeyHasAChoiceAndBack() {
+        XCTAssertEqual(DrinkChoice.allCases.count, DrinkKey.allCases.count)
+        for key in DrinkKey.allCases {
+            XCTAssertEqual(DrinkChoice(key).key, key)
+            // Shortcuts people build store the raw value.
+            XCTAssertEqual(DrinkChoice(key).rawValue, key.rawValue)
+            XCTAssertNotNil(DrinkChoice.caseDisplayRepresentations[DrinkChoice(key)])
+        }
+    }
+
+    // MARK: - Words
+
+    func testTheAnswerSaysWhatWasLoggedAndHowManyThereAre() {
+        let first = DrinkLogOutcome.logged(key: .beer, drinkCount: 1, startedSession: false)
+        let third = DrinkLogOutcome.logged(key: .smallBeer, drinkCount: 3, startedSession: false)
+
+        XCTAssertEqual(LogDrinkReply.text(for: first, locale: english), "Logged a beer. That's 1 drink this session.")
+        XCTAssertEqual(
+            LogDrinkReply.text(for: third, locale: english),
+            "Logged a small beer. That's 3 drinks this session."
+        )
+    }
+
+    func testTheAnswerSaysThatASessionStarted() {
+        let started = DrinkLogOutcome.logged(key: .wine, drinkCount: 1, startedSession: true)
+
+        XCTAssertEqual(
+            LogDrinkReply.text(for: started, locale: english),
+            "Logged a wine. A new session has started, 1 drink so far."
+        )
+        XCTAssertEqual(
+            LogDrinkReply.text(for: started, locale: czech),
+            "Víno je zapsané. Začala nová relace, zatím 1 drink."
+        )
+    }
+
+    func testCzechCountsInItsOwnForms() {
+        let expected = [1: "1 drink", 2: "2 drinky", 4: "4 drinky", 5: "5 drinků", 22: "22 drinků"]
+        for (count, words) in expected {
+            let outcome = DrinkLogOutcome.logged(key: .strongShot, drinkCount: count, startedSession: false)
+            XCTAssertEqual(
+                LogDrinkReply.text(for: outcome, locale: czech),
+                "Velký panák je zapsaný. V relaci máte \(words)."
+            )
+        }
+    }
+
+    func testEveryTypeIsNamedInBothLanguages() {
+        for locale in [english, czech] {
+            let answers = DrinkKey.allCases.compactMap {
+                LogDrinkReply.text(for: .logged(key: $0, drinkCount: 2, startedSession: false), locale: locale)
+            }
+            XCTAssertEqual(Set(answers).count, DrinkKey.allCases.count)
+        }
+    }
+
+    func testNothingLoggedHasNoWords() {
+        XCTAssertNil(LogDrinkReply.text(for: .openApp))
+    }
+}
+
+/// The states the app reports for the watch face and the Smart Stack.
+@MainActor
+final class GlanceCenterTests: XCTestCase {
+    private var received: [GlanceState] = []
+
+    /// A state nobody else has published in this process.
+    private func freshState() -> GlanceState {
+        GlanceState(
+            canLog: true,
+            live: .init(
+                startedAt: Date(),
+                unitsFigure: UUID().uuidString,
+                unitsWord: "units",
+                scaleStep: 1,
+                scaleColor: "#FFFF00"
+            )
+        )
+    }
+
+    private func recording(_ body: () -> Void) {
+        let registered = GlanceCenter.onChange
+        GlanceCenter.onChange = { self.received.append($0) }
+        body()
+        GlanceCenter.onChange = registered
+    }
+
+    func testANewStateIsHandedOnAndAnUnchangedOneIsDropped() {
+        let first = freshState()
+        let second = freshState()
+
+        recording {
+            GlanceCenter.publish(first)
+            GlanceCenter.publish(first)
+            GlanceCenter.publish(second)
+            GlanceCenter.publish(second)
+            GlanceCenter.publish(first)
+        }
+
+        XCTAssertEqual(received, [first, second, first])
+        XCTAssertEqual(GlanceCenter.state, first)
+    }
+
+    func testAStateIsRememberedWithNobodyListening() {
+        let registered = GlanceCenter.onChange
+        GlanceCenter.onChange = nil
+        defer { GlanceCenter.onChange = registered }
+
+        let state = freshState()
+        GlanceCenter.publish(state)
+
+        XCTAssertEqual(GlanceCenter.state, state)
+    }
+}

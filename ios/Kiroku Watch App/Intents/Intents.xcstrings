@@ -1,0 +1,466 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "A new session has started, %lld drinks so far." : {
+      "comment" : "Second sentence of the spoken answer, when the drink started the session.",
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Začala nová relace, zatím %lld drink."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Začala nová relace, zatím %lld drinky."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Začala nová relace, zatím %lld drinku."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Začala nová relace, zatím %lld drinků."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "A new session has started, %lld drink so far."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "A new session has started, %lld drinks so far."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Beer" : {
+      "comment" : "Drink type, the same word as in the phone app (drinks in src/languages).",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pivo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beer"
+          }
+        }
+      }
+    },
+    "Cocktail" : {
+      "comment" : "Drink type, the same word as in the phone app (drinks in src/languages).",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koktejl"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cocktail"
+          }
+        }
+      }
+    },
+    "Drink" : {
+      "comment" : "Name of the action's optional setting: which drink to log.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drink"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drink"
+          }
+        }
+      }
+    },
+    "Leave empty to log the drink on offer in Kiroku." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nechte prázdné a zapíše se drink, který Kiroku právě nabízí."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave empty to log the drink on offer in Kiroku."
+          }
+        }
+      }
+    },
+    "Log ${drink}" : {
+      "comment" : "The action as a line in the Shortcuts app. ${drink} is a drink type such as Small Beer.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapsat: ${drink}"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log ${drink}"
+          }
+        }
+      }
+    },
+    "Log a drink" : {
+      "comment" : "Title of the action in Siri, the Shortcuts app and the Action button settings.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapsat drink"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log a drink"
+          }
+        }
+      }
+    },
+    "Logged a beer." : {
+      "comment" : "First sentence of the spoken answer. A second one with the number of drinks follows.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pivo je zapsané."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logged a beer."
+          }
+        }
+      }
+    },
+    "Logged a cocktail." : {
+      "comment" : "First sentence of the spoken answer. A second one with the number of drinks follows.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koktejl je zapsaný."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logged a cocktail."
+          }
+        }
+      }
+    },
+    "Logged a drink." : {
+      "comment" : "First sentence of the spoken answer. A second one with the number of drinks follows.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drink je zapsaný."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logged a drink."
+          }
+        }
+      }
+    },
+    "Logged a small beer." : {
+      "comment" : "First sentence of the spoken answer. A second one with the number of drinks follows.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Malé pivo je zapsané."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logged a small beer."
+          }
+        }
+      }
+    },
+    "Logged a strong shot." : {
+      "comment" : "First sentence of the spoken answer. A second one with the number of drinks follows.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velký panák je zapsaný."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logged a strong shot."
+          }
+        }
+      }
+    },
+    "Logged a weak shot." : {
+      "comment" : "First sentence of the spoken answer. A second one with the number of drinks follows.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Malý panák je zapsaný."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logged a weak shot."
+          }
+        }
+      }
+    },
+    "Logged a wine." : {
+      "comment" : "First sentence of the spoken answer. A second one with the number of drinks follows.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Víno je zapsané."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logged a wine."
+          }
+        }
+      }
+    },
+    "Logs the drink that Add in Kiroku would log now, or the type you choose. Starts a session when none is running." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapíše drink, který by teď zapsalo tlačítko Přidat v Kiroku, nebo druh, který vyberete. Když žádná relace neběží, začne novou."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logs the drink that Add in Kiroku would log now, or the type you choose. Starts a session when none is running."
+          }
+        }
+      }
+    },
+    "Nothing was logged. Open Kiroku on your watch." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nic se nezapsalo. Otevřete Kiroku na hodinkách."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing was logged. Open Kiroku on your watch."
+          }
+        }
+      }
+    },
+    "Open Kiroku to log your drink?" : {
+      "comment" : "Asked when the watch is signed out: nothing can be logged without the app.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otevřít Kiroku a zapsat drink tam?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Kiroku to log your drink?"
+          }
+        }
+      }
+    },
+    "Other" : {
+      "comment" : "Drink type, the same word as in the phone app (drinks in src/languages).",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ostatní"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other"
+          }
+        }
+      }
+    },
+    "Small Beer" : {
+      "comment" : "Drink type, the same word as in the phone app (drinks in src/languages).",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Malé pivo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Small Beer"
+          }
+        }
+      }
+    },
+    "Strong Shot" : {
+      "comment" : "Drink type, the same word as in the phone app (drinks in src/languages).",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velký panák"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strong Shot"
+          }
+        }
+      }
+    },
+    "That's %lld drinks this session." : {
+      "comment" : "Second sentence of the spoken answer.",
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "V relaci máte %lld drink."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "V relaci máte %lld drinky."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "V relaci máte %lld drinku."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "V relaci máte %lld drinků."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "That's %lld drink this session."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "That's %lld drinks this session."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Weak Shot" : {
+      "comment" : "Drink type, the same word as in the phone app (drinks in src/languages).",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Malý panák"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weak Shot"
+          }
+        }
+      }
+    },
+    "Wine" : {
+      "comment" : "Drink type, the same word as in the phone app (drinks in src/languages).",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Víno"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wine"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
