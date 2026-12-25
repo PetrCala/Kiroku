@@ -43,6 +43,7 @@ describe('buildMonthlyStats — same-chunk previous window', () => {
       2026,
       6,
       now,
+      now,
       THRESHOLDS,
     );
 
@@ -67,6 +68,7 @@ describe('buildMonthlyStats — same-chunk previous window', () => {
       2026,
       3,
       now,
+      now,
       THRESHOLDS,
     );
 
@@ -85,6 +87,7 @@ describe('buildMonthlyStats — same-chunk previous window', () => {
       events,
       2026,
       3,
+      now,
       now,
       THRESHOLDS,
     );
@@ -106,6 +109,7 @@ describe('buildMonthlyStats — comparisonAvailable', () => {
       2026,
       7, // July — future
       now,
+      now,
       THRESHOLDS,
       trackingStartDay,
     );
@@ -121,6 +125,7 @@ describe('buildMonthlyStats — comparisonAvailable', () => {
       2026,
       4,
       now,
+      now,
       THRESHOLDS,
       '2026-04-05' as DateString,
     );
@@ -133,6 +138,7 @@ describe('buildMonthlyStats — comparisonAvailable', () => {
       [event('2026-04-10', 5), event('2026-05-10', 3)],
       2026,
       5,
+      now,
       now,
       THRESHOLDS,
       trackingStartDay,
@@ -148,6 +154,7 @@ describe('buildMonthlyStats — comparisonAvailable', () => {
       [event('2026-01-10', 5)],
       2026,
       5,
+      now,
       now,
       THRESHOLDS,
       trackingStartDay,
@@ -166,6 +173,7 @@ describe('buildMonthlyStats — comparisonAvailable', () => {
       2026,
       4,
       now,
+      now,
       THRESHOLDS,
     );
     expect(firstMonth.comparisonAvailable).toBe(false);
@@ -175,6 +183,7 @@ describe('buildMonthlyStats — comparisonAvailable', () => {
       [event('2026-04-10', 5), event('2026-05-10', 3)],
       2026,
       5,
+      now,
       now,
       THRESHOLDS,
     );
@@ -213,6 +222,7 @@ describe('buildMonthlyStats — windowed input is lossless', () => {
       year,
       month,
       now,
+      now,
       THRESHOLDS,
       trackingStartDay,
     );
@@ -220,6 +230,7 @@ describe('buildMonthlyStats — windowed input is lossless', () => {
       windowed,
       year,
       month,
+      now,
       now,
       THRESHOLDS,
       trackingStartDay,
@@ -249,6 +260,7 @@ describe('buildMonthlyStats: days are those of the sessions', () => {
       2026,
       6,
       lastDay,
+      lastDay,
       THRESHOLDS,
     );
     expect(current.totalUnits).toBe(5);
@@ -264,9 +276,52 @@ describe('buildMonthlyStats: days are those of the sessions', () => {
       2026,
       6,
       lastDay,
+      lastDay,
       THRESHOLDS,
     );
     expect(current.totalUnits).toBe(2);
     expect(current.elapsedDays).toBe(16);
+  });
+});
+
+describe("buildMonthlyStats: the last day is in the next month and today isn't", () => {
+  const today = new Date(2026, 11, 31);
+  const lastDay = new Date(2027, 0, 1, 12);
+  const events = [
+    event('2026-11-30', 4),
+    event('2026-12-01', 6),
+    event('2026-12-31', 3),
+    event('2027-01-01', 2),
+  ];
+  const build = (year: number, month: number) =>
+    buildMonthlyStats(events, year, month, today, lastDay, THRESHOLDS);
+
+  it('keeps the month of today the current one, up to its own end', () => {
+    const {current, previous, subPeriods, isCurrentMonth} = build(2026, 12);
+    expect(isCurrentMonth).toBe(true);
+    expect(current.elapsedDays).toBe(31);
+    expect(current.totalUnits).toBe(9);
+    expect(previous.elapsedDays).toBe(30);
+    expect(previous.totalUnits).toBe(4);
+    // The week of 28 December, which 1 January is in too.
+    expect(subPeriods.at(-1)?.key).toBe('2026-W53');
+  });
+
+  it('has the next month begun', () => {
+    const {current, previous, isCurrentMonth, comparisonAvailable} = build(
+      2027,
+      1,
+    );
+    expect(isCurrentMonth).toBe(true);
+    expect(current.elapsedDays).toBe(1);
+    expect(current.totalUnits).toBe(2);
+    // The same chunk of December.
+    expect(previous.elapsedDays).toBe(1);
+    expect(previous.totalUnits).toBe(6);
+    expect(comparisonAvailable).toBe(true);
+  });
+
+  it('has the month before over', () => {
+    expect(build(2026, 11).isCurrentMonth).toBe(false);
   });
 });

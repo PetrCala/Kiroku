@@ -304,7 +304,7 @@ describe('StatsContextProvider goes by days', () => {
     return [day(start), day(end)];
   };
 
-  // `now` stands in for the calendar's last day, which is what these are about.
+  // Without `now`, which stands in for today.
   function renderToday() {
     render(
       <StatsContextProvider>
@@ -372,5 +372,87 @@ describe('StatsContextProvider goes by days', () => {
     renderToday();
     expect(getCtx().range.start).toEqual(new Date(2026, 0, 10));
     expect(getCtx().range.end).toEqual(endOfDay(new Date(2026, 1, 20)));
+  });
+
+  describe('on 31 December, with a session on 1 January already', () => {
+    beforeEach(() => {
+      // 31 December from Los Angeles to Auckland.
+      jest.setSystemTime(Date.parse('2026-12-31T10:30:00Z'));
+      mockUserData = {
+        userID: 'u1',
+        earliest_session_at: new Date(2024, 2, 1, 12).getTime(),
+      };
+      mockSessions = {
+        u1: {
+          s1: {
+            start_time: Date.parse('2026-12-31T10:15:00Z'),
+            timezone: 'Pacific/Kiritimati',
+          },
+        },
+      };
+    });
+
+    it.each([
+      {
+        preset: 'W',
+        current: ['2026-12-28', '2027-01-01'],
+        before: '2026-12-27',
+      },
+      {
+        preset: 'M',
+        current: ['2026-12-01', '2026-12-31'],
+        before: '2026-11-30',
+      },
+      {
+        preset: '6M',
+        current: ['2026-06-30', '2027-01-01'],
+        before: '2026-06-29',
+      },
+      {
+        preset: 'Y',
+        current: ['2026-01-01', '2026-12-31'],
+        before: '2025-12-31',
+      },
+    ] as const)(
+      '$preset is the one today is in, and the one before it is next to it',
+      ({preset, current, before}) => {
+        renderToday();
+        act(() => getCtx().setRange({preset}));
+        act(() => getCtx().setComparison('previous-period'));
+        expect(days()).toEqual(current);
+        expect(getCtx().range.isLatest).toBe(true);
+        expect(day(getCtx().comparisonRange?.end)).toBe(before);
+
+        act(() => getCtx().goToPreviousPeriod());
+        expect(days().at(1)).toBe(before);
+      },
+    );
+
+    it('All reaches to the last day', () => {
+      renderToday();
+      act(() => getCtx().setRange({preset: 'All'}));
+      expect(days()).toEqual(['2024-03-01', '2027-01-01']);
+    });
+
+    it('leaves a custom range in December for December', () => {
+      renderToday();
+      act(() =>
+        getCtx().setRange({
+          preset: 'Custom',
+          start: new Date(2026, 11, 10),
+          end: endOfDay(new Date(2026, 11, 12)),
+        }),
+      );
+      act(() => getCtx().revertFromCustom());
+      expect(days()).toEqual(['2026-12-01', '2026-12-31']);
+      expect(getCtx().range.isLatest).toBe(true);
+    });
+
+    it('goes on to January at midnight', () => {
+      renderToday();
+      jest.setSystemTime(new Date(2027, 0, 1, 0, 0, 1));
+      act(() => mockOnVisibilityChange.forEach(onChange => onChange()));
+      expect(days()).toEqual(['2027-01-01', '2027-01-01']);
+    });
   });
 });

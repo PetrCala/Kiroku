@@ -1,4 +1,4 @@
-import {format} from 'date-fns';
+import {format, isSameMonth} from 'date-fns';
 import type {Range} from '@components/StatsContextProvider/types';
 import type {DrinkEvent} from '@libs/Statistics';
 import CONST from '@src/CONST';
@@ -17,9 +17,10 @@ type MonthlyStatsCore = {
   previous: PeriodSummary;
   subPeriods: SubPeriodPoint[];
   /**
-   * True when the viewed month is the in-progress current calendar month, so
-   * the previous window is clamped to the same chunk and the comparison is
-   * captioned "month to date" (vs the full-month "vs last month").
+   * True when the viewed month is in progress: today is in it, or the calendar's
+   * last day is already. Then the previous window is clamped to the same chunk
+   * and the comparison is captioned "month to date" (vs the full-month "vs last
+   * month").
    */
   isCurrentMonth: boolean;
   /**
@@ -52,7 +53,9 @@ function buildMonthlyStats(
   events: readonly DrinkEvent[],
   year: number,
   month: number,
-  now: Date,
+  today: Date,
+  /** Where the calendar ends, which can be tomorrow (`getLastCalendarDay`). */
+  lastDay: Date,
   thresholds: Thresholds,
   /**
    * The first day the viewed user tracked (`getTrackingStartDay`). Used to decide
@@ -72,7 +75,7 @@ function buildMonthlyStats(
     events,
     monthStart,
     monthEnd,
-    now,
+    lastDay,
     thresholds,
   );
 
@@ -83,7 +86,7 @@ function buildMonthlyStats(
   // stops a long month after a short one (Mar 30 vs Feb) overflowing into the
   // wrong month, falling back to the whole short month.
   const isCurrentMonth =
-    year === now.getFullYear() && month === now.getMonth() + 1;
+    isSameMonth(monthStart, today) || isSameMonth(monthStart, lastDay);
   const daysInPrevMonth = new Date(year, month - 1, 0).getDate();
   const prevEnd = isCurrentMonth
     ? new Date(
@@ -101,7 +104,7 @@ function buildMonthlyStats(
     events,
     prevStart,
     prevEnd,
-    now,
+    lastDay,
     thresholds,
   );
 
@@ -126,7 +129,7 @@ function buildMonthlyStats(
     canGoNext: false,
     isLatest: false,
   };
-  const subPeriods = buildSubPeriodSeries(events, monthRange, now);
+  const subPeriods = buildSubPeriodSeries(events, monthRange, lastDay);
 
   return {current, previous, subPeriods, isCurrentMonth, comparisonAvailable};
 }

@@ -353,9 +353,9 @@ describe('calculateThisMonthUnits', () => {
   // places where it had already changed or hadn't yet.
   const DECEMBER = dateToDateData(new Date(2026, 11, 1));
   const DRANK_AT = 1;
-  const units = (session: Partial<DrinkingSession>) =>
+  const units = (session: Partial<DrinkingSession>, month = DECEMBER) =>
     calculateThisMonthUnits(
-      DECEMBER,
+      month,
       [{drinks: {[DRANK_AT]: {beer: 2}}, ...session} as DrinkingSession],
       {beer: 1} as DrinksToUnits,
     );
@@ -367,6 +367,20 @@ describe('calculateThisMonthUnits', () => {
     const before = Date.parse('2026-11-30T11:30:00Z');
     expect(units({start_time: before, timezone: 'Pacific/Auckland'})).toBe(2);
     expect(units({start_time: before, timezone: 'Europe/Prague'})).toBe(0);
+  });
+
+  // The calendar's own dates have UTC's midnight there, which is the day before
+  // in America.
+  it("goes by the month's date and not by its timestamp", () => {
+    const month = {
+      ...DECEMBER,
+      timestamp: new Date(2026, 10, 30, 19).getTime(),
+    };
+    const timezone = 'Europe/Prague';
+    const inDecember = Date.parse('2026-12-10T19:00:00Z');
+    const inNovember = Date.parse('2026-11-10T19:00:00Z');
+    expect(units({start_time: inDecember, timezone}, month)).toBe(2);
+    expect(units({start_time: inNovember, timezone}, month)).toBe(0);
   });
 
   it('leaves out a session without a start', () => {

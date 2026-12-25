@@ -7,6 +7,7 @@ import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSession
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useLastCalendarDay from '@hooks/useLastCalendarDay';
 import useDrinkEvents from '@hooks/useStatistics/useDrinkEvents';
+import useToday from '@hooks/useToday';
 import {getTrackingStartDay} from '@libs/CalendarBounds';
 import {calculateThisMonthUnits, dateStringToDate} from '@libs/DataHandling';
 import {buildMonthlyStats, DEFAULT_THRESHOLDS} from '@libs/Statistics/overview';
@@ -50,6 +51,7 @@ function useHomeStats(visibleDate: DateData): MonthlyStats {
   // Both months are clamped to the calendar's last day, not to a time of day:
   // Home stays mounted for days, and a session added since would be later than
   // that time.
+  const today = useToday();
   const lastDay = useLastCalendarDay(
     sessions,
     ongoingSessionData?.ongoing ? ongoingSessionData : undefined,
@@ -67,11 +69,12 @@ function useHomeStats(visibleDate: DateData): MonthlyStats {
           events,
           year,
           month,
+          new Date(today),
           dateStringToDate(lastDay),
           thresholds,
           trackingStartDay,
         ),
-      [events, year, month, lastDay, thresholds, trackingStartDay],
+      [events, year, month, today, lastDay, thresholds, trackingStartDay],
     );
 
   // Overlay the live session's units (visible month only). Gated on focus

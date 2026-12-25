@@ -19,6 +19,7 @@ import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLastCalendarDay from '@hooks/useLastCalendarDay';
 import {setSessionsCalendarMonthsLoadedForUser} from '@libs/actions/Calendar';
 import useDrinkingSessionsFetch from '@hooks/useDrinkingSessionsFetch';
+import useToday from '@hooks/useToday';
 import Statistics from '@libs/actions/Statistics';
 import {getTrackingStartDay} from '@libs/CalendarBounds';
 import {dateStringToDate} from '@libs/DataHandling';
@@ -189,11 +190,14 @@ const StatsActionsContext = createContext<StatsActionsContextValue | null>(
 
 type StatsContextProviderProps = {
   children: React.ReactNode;
-  /** Injectable "now" for tests, in place of the calendar's last day. */
+  /** Injectable "now" for tests, in place of today. */
   now?: Date;
 };
 
-function StatsContextProvider({children, now}: StatsContextProviderProps) {
+function StatsContextProvider({
+  children,
+  now: injectedNow,
+}: StatsContextProviderProps) {
   const currentUserData = useCurrentUserData();
   const {auth} = useFirebase();
   const firebaseUid = auth?.currentUser?.uid;
@@ -211,13 +215,14 @@ function StatsContextProvider({children, now}: StatsContextProviderProps) {
   const loadedSessions = firebaseUid
     ? cachedSessionsByUser?.[firebaseUid]
     : undefined;
-  // What "now" means to every range, as a day. It changes with the day and not
-  // with the clock, so the ranges stay the same objects in between.
-  const lastDay = useLastCalendarDay(loadedSessions);
-  const lastDate = useMemo(
-    () => now ?? dateStringToDate(lastDay),
-    [now, lastDay],
+  // Both change with the day and not with the clock, so the ranges stay the same
+  // objects in between.
+  const today = useToday();
+  const now = useMemo(
+    () => injectedNow ?? new Date(today),
+    [injectedNow, today],
   );
+  const lastDay = useLastCalendarDay(loadedSessions);
 
   const earliestTs = currentUserData?.earliest_session_at;
   // Told from the loaded sessions when the server-backfilled
@@ -288,7 +293,8 @@ function StatsContextProvider({children, now}: StatsContextProviderProps) {
     return {
       ...derivePresetRange({
         preset,
-        now: lastDate,
+        now,
+        lastDay: injectedNow ?? dateStringToDate(lastDay),
         offset: periodOffset,
         customStart,
         customEnd,
@@ -299,7 +305,7 @@ function StatsContextProvider({children, now}: StatsContextProviderProps) {
       isPageable: pageable,
       canGoPrev: canStepBack({
         preset,
-        now: lastDate,
+        now,
         offset: periodOffset - 1,
         customStart,
         customEnd,
@@ -311,7 +317,9 @@ function StatsContextProvider({children, now}: StatsContextProviderProps) {
   }, [
     preset,
     periodOffset,
-    lastDate,
+    injectedNow,
+    now,
+    lastDay,
     customStart,
     customEnd,
     earliestSessionAt,
@@ -322,12 +330,12 @@ function StatsContextProvider({children, now}: StatsContextProviderProps) {
       deriveComparisonRange({
         range,
         comparison,
-        now: lastDate,
+        now,
         customStart,
         customEnd,
         earliestSessionAt,
       }),
-    [range, comparison, lastDate, customStart, customEnd, earliestSessionAt],
+    [range, comparison, now, customStart, customEnd, earliestSessionAt],
   );
 
   // Widen the session fetch window so Statistics reflect the whole selected
@@ -355,11 +363,11 @@ function StatsContextProvider({children, now}: StatsContextProviderProps) {
     if (!firebaseUid) {
       return;
     }
-    const required = monthsBackFor(lastDate, loadStart);
+    const required = monthsBackFor(now, loadStart);
     if (required > (monthsLoaded ?? 0)) {
       setSessionsCalendarMonthsLoadedForUser(firebaseUid, required);
     }
-  }, [firebaseUid, loadStart, lastDate, monthsLoaded]);
+  }, [firebaseUid, loadStart, now, monthsLoaded]);
   // The fetch has to be mounted here: the other screens that run it are frozen
   // (Home, as a blurred tab) or not mounted while Statistics is open.
   useDrinkingSessionsFetch(firebaseUid ?? '');
@@ -392,7 +400,7 @@ function StatsContextProvider({children, now}: StatsContextProviderProps) {
         preset === 'Custom' && customRange
           ? offsetForDate({
               preset: next.preset,
-              now: lastDate,
+              now,
               target: customRange.start,
               earliestSessionAt,
             })
@@ -408,7 +416,7 @@ function StatsContextProvider({children, now}: StatsContextProviderProps) {
         presetBeforeCustom: undefined,
       });
     },
-    [preset, customRange, lastDate, earliestSessionAt],
+    [preset, customRange, now, earliestSessionAt],
   );
 
   const revertFromCustom = useCallback(() => {
@@ -420,7 +428,7 @@ function StatsContextProvider({children, now}: StatsContextProviderProps) {
       const next = current - 1;
       return canStepBack({
         preset,
-        now: lastDate,
+        now,
         offset: next,
         customStart,
         customEnd,
@@ -429,7 +437,7 @@ function StatsContextProvider({children, now}: StatsContextProviderProps) {
         ? next
         : current;
     });
-  }, [preset, lastDate, customStart, customEnd, earliestSessionAt]);
+  }, [preset, now, customStart, customEnd, earliestSessionAt]);
 
   const goToNextPeriod = useCallback(() => {
     setPeriodOffset(current => Math.min(0, current + 1));

@@ -277,6 +277,30 @@ describe('the own-session window', () => {
     hook.unmount();
   });
 
+  it('reads a friend from there again when the connection is back', async () => {
+    const setOffline = async (isOffline: boolean) => {
+      const {ONLINE, OFFLINE} = CONST.NETWORK.NETWORK_STATUS;
+      const networkStatus = isOffline ? OFFLINE : ONLINE;
+      await act(async () => {
+        await Onyx.merge(ONYXKEYS.NETWORK, {isOffline, networkStatus});
+      });
+      await settle();
+    };
+    const hook = renderHook(() => useDrinkingSessionsFetch('friend-1'), {
+      wrapper: OnyxProvider,
+    });
+    await settle();
+    await setOffline(true);
+    await setOffline(false);
+
+    const monthStart = startOfMonth(
+      subMonths(new Date(), CONST.SESSIONS_INITIAL_FETCH_MONTHS),
+    );
+    const from = subDays(monthStart, 2).getTime();
+    expect(windowReads().map(read => read.from)).toEqual([from, from]);
+    hook.unmount();
+  });
+
   it('does not count a failed read as loaded', async () => {
     await Onyx.set(LEVER, 12);
     mockXhr.mockImplementation(() => Promise.reject(new Error('500')));

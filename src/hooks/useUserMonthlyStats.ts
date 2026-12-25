@@ -3,6 +3,7 @@ import type {DateData} from 'react-native-calendars';
 import useAccountTimezone from '@hooks/useAccountTimezone';
 import useLastCalendarDay from '@hooks/useLastCalendarDay';
 import {resolveWeekStart} from '@hooks/useStatistics/useDrinkEvents';
+import useToday from '@hooks/useToday';
 import {dateStringToDate} from '@libs/DataHandling';
 import {buildDrinkEvents} from '@libs/Statistics';
 import {buildMonthlyStats, DEFAULT_THRESHOLDS} from '@libs/Statistics/overview';
@@ -51,6 +52,7 @@ function useUserMonthlyStats({
   );
 
   // Both months are clamped to the calendar's last day (see `useHomeStats`).
+  const today = useToday();
   const lastDay = useLastCalendarDay(drinkingSessionData);
 
   const events = useMemo(() => {
@@ -75,10 +77,11 @@ function useUserMonthlyStats({
           events,
           year,
           month,
+          new Date(today),
           dateStringToDate(lastDay),
           thresholds,
         ),
-      [events, year, month, lastDay, thresholds],
+      [events, year, month, today, lastDay, thresholds],
     );
 
   return {

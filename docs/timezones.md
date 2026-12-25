@@ -40,7 +40,9 @@ How the app stores a time, turns it into something a person reads, and decides w
 
 **A day entry** (a session added afterwards for a day) has a day and no hours. It's stored as the first instant of the picked day in the account's timezone. If that day hasn't begun there yet, the entry takes the device's timezone, where it has: the picked day always wins, and no entry starts in the future.
 
-**Today** is the device's day, from `useToday()`, for everything that has a "today": the calendar, the date picker, the statistics windows, "Yesterday". It moves at midnight and when the app comes to the front. The one exception is the last day a session's own date screen offers: that's today in the session's timezone, so a session can't be moved to a day that hasn't begun where it was. A session that has already begun can be on tomorrow's date in its own timezone (a shared session hosted further east, say). The calendar and the current month's numbers then reach to that day, so the session isn't hidden until midnight.
+**Today** is the device's day, from `useToday()`, for everything that has a "today": the calendar, the date picker, the statistics windows, "Yesterday". It moves at midnight and when the app comes to the front. The one exception is the last day a session's own date screen offers: that's today in the session's timezone, so a session can't be moved to a day that hasn't begun where it was. A session that has already begun can be on tomorrow's date in its own timezone (a shared session hosted further east, say). The calendar then reaches to that day, so the session isn't hidden until midnight.
+
+**The current week, month or year** is always the one today is in. Its numbers reach to the calendar's last day when that's in the same period, and never past the period's own end: on the evening of 31 December, December is still the current month, and a session already on 1 January where it takes place counts in January.
 
 ---
 

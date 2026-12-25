@@ -21,7 +21,11 @@ import {dateToDateData} from '@libs/DataHandling';
 import Navigation from '@libs/Navigation/Navigation';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
-import type {DrinkingSessionList, Preferences} from '@src/types/onyx';
+import type {
+  DrinkingSession,
+  DrinkingSessionList,
+  Preferences,
+} from '@src/types/onyx';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
 import {navigateToEditSessionScreen} from '@userActions/DrinkingSession';
 
@@ -173,6 +177,7 @@ async function open(
   userID: string,
   now: Date,
   mode: 'compact' | 'fullscreen' = 'compact',
+  sessions: DrinkingSessionList = SESSIONS,
 ) {
   jest.useFakeTimers({
     now,
@@ -186,7 +191,7 @@ async function open(
         mode={mode}
         visibleDate={dateToDateData(now)}
         onDateChange={() => undefined}
-        drinkingSessionData={SESSIONS}
+        drinkingSessionData={sessions}
         preferences={PREFERENCES}
       />
     </Profiler>,
@@ -268,6 +273,23 @@ describe.each([
       expect(isTapped(userID, day)).toBe(true);
       expect(paint(day)).toBe(paint('2026-12-25'));
     });
+  });
+
+  it('opens tomorrow once a session is on it where it takes place', async () => {
+    // 24 December from Los Angeles to Auckland, the 25th on Kiritimati.
+    const startTime = Date.parse('2026-12-24T10:15:00Z');
+    await open(userID, new Date('2026-12-24T10:30:00Z'), 'compact', {
+      ...SESSIONS,
+      s2: {
+        id: 's2',
+        start_time: startTime,
+        timezone: 'Pacific/Kiritimati',
+        drinks: {[startTime]: {beer: 1}},
+      } as unknown as DrinkingSession,
+    });
+    expect(hasRing('2026-12-24')).toBe(true);
+    expect(isTapped(userID, '2026-12-25')).toBe(true);
+    expect(isTapped(userID, '2026-12-26')).toBe(false);
   });
 
   it('lets go of the old month when it ends', async () => {
