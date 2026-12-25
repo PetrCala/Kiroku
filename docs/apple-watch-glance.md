@@ -53,7 +53,7 @@ One widget, four families. Every family opens `kiroku-watch://add` when tapped o
 
 ![The widget in the Smart Stack before and after one tap, and the app opened afterwards](images/apple-watch-widget.webp)
 
-![The widget on the Siri Modular face before and after one tap](images/apple-watch-widget-face.webp)
+![The widget on the Siri Modular face before and after one tap, and the round and corner complications on Infograph](images/apple-watch-widget-face.webp)
 
 ![The widget during a session, late in a long one, without a session and signed out: in colour, tinted, dimmed and private](images/apple-watch-widget-states.webp)
 
