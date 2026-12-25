@@ -45,13 +45,32 @@ function boot {
     return 1
 }
 
+# The bar's place on the screen, such as [0,2274][1080,2400].
+function navigation_bar_frame {
+    timeout 20 adb -s emulator-5554 shell dumpsys window displays 2> /dev/null |
+        grep -oE 'type=navigationBars frame=\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 | sed 's/.*frame=//' || true
+}
+
+# The system's own interface has to start again after the switch. Until then the buttons sit in a bar
+# that is still as low as the gesture bar, and the app gets the wrong height too.
 function use_navigation_buttons {
-    local overlay=com.android.internal.systemui.navbar.threebutton end=$((SECONDS + 60))
+    local overlay=com.android.internal.systemui.navbar.threebutton end=$((SECONDS + 120))
+    local density frame top bottom
+    density="$(timeout 10 adb -s emulator-5554 shell wm density | tr -dc '0-9')"
     while ((SECONDS < end)); do
         timeout 10 adb -s emulator-5554 shell cmd overlay enable-exclusive --category "$overlay" > /dev/null 2>&1 || true
         sleep 5
-        if timeout 10 adb -s emulator-5554 shell cmd overlay list 2> /dev/null | grep -qF "[x] $overlay"; then
-            return 0
+        timeout 10 adb -s emulator-5554 shell su root pkill -f com.android.systemui > /dev/null 2>&1 || true
+        sleep 15
+        frame="$(navigation_bar_frame)"
+        echo "The navigation bar is at ${frame:-an unknown place}, with $density dpi."
+        if [[ "$frame" =~ ^\[[0-9]+,([0-9]+)\]\[[0-9]+,([0-9]+)\]$ ]]; then
+            top="${BASH_REMATCH[1]}"
+            bottom="${BASH_REMATCH[2]}"
+            # 48 dp with buttons, 24 dp with the gesture bar.
+            if (((bottom - top) * 160 / density >= 40)); then
+                return 0
+            fi
         fi
     done
     echo "::error::Could not switch to the navigation buttons."
