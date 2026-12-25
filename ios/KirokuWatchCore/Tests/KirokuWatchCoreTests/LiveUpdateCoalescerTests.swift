@@ -1,7 +1,7 @@
 import XCTest
 @testable import KirokuWatchCore
 
-/// Phase 5 (docs/apple-watch-mvp.md) coverage for the debounce + single-flight
+/// Coverage for the debounce + single-flight
 /// sequencer that coalesces rapid +/- taps into one `/v1/sessions/update` PUT.
 /// The coalescer is a pure state machine, so the tests drive it by feeding the
 /// events the view model's timer/network would (schedule / timerFired /

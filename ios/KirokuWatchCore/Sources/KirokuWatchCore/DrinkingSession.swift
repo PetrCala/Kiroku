@@ -113,6 +113,29 @@ public struct SessionEntry: Codable, Equatable, Sendable {
         self.declined = declined
     }
 
+    /// Asks only for what makes it a drink: a time, a type and a count. The
+    /// phone counts an entry without the rest, and so does the watch.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let ts = try container.decode(Int.self, forKey: .ts)
+        self.init(
+            ts: ts,
+            key: try container.decode(String.self, forKey: .key),
+            count: try container.decode(Int.self, forKey: .count),
+            volumeMl: try container.decodeIfPresent(Double.self, forKey: .volumeMl),
+            abv: try container.decodeIfPresent(Double.self, forKey: .abv),
+            source: try container.decodeIfPresent(String.self, forKey: .source) ?? "phone",
+            authorUid: try container.decodeIfPresent(String.self, forKey: .authorUid) ?? "",
+            targetUid: try container.decodeIfPresent(String.self, forKey: .targetUid) ?? "",
+            roundId: try container.decodeIfPresent(String.self, forKey: .roundId),
+            createdAt: try container.decodeIfPresent(Int.self, forKey: .createdAt) ?? ts,
+            editedAt: try container.decodeIfPresent(Int.self, forKey: .editedAt),
+            deleted: try container.decodeIfPresent(Bool.self, forKey: .deleted),
+            late: try container.decodeIfPresent(Bool.self, forKey: .late),
+            declined: try container.decodeIfPresent(Bool.self, forKey: .declined)
+        )
+    }
+
     /// Whether the entry still counts: not a tombstone, with a positive count.
     public var isLive: Bool {
         deleted != true && count > 0
@@ -182,6 +205,10 @@ public struct DrinkingSession: Codable, Equatable, Sendable {
     /// nothing has been logged yet (RTDB drops an empty map).
     public var entries: SessionEntries?
 
+    /// Whether other people are in the session. Ending and leaving one are the
+    /// phone's, and its entries can be somebody else's drinks.
+    public var shared: Bool?
+
     private enum CodingKeys: String, CodingKey {
         case id
         case startTime = "start_time"
@@ -196,6 +223,7 @@ public struct DrinkingSession: Codable, Equatable, Sendable {
         case name
         case visibility
         case entries
+        case shared
     }
 
     public init(
@@ -211,7 +239,8 @@ public struct DrinkingSession: Codable, Equatable, Sendable {
         schemaVersion: Int? = nil,
         name: String? = nil,
         visibility: String? = nil,
-        entries: SessionEntries? = nil
+        entries: SessionEntries? = nil,
+        shared: Bool? = nil
     ) {
         self.id = id
         self.startTime = startTime
@@ -226,6 +255,32 @@ public struct DrinkingSession: Codable, Equatable, Sendable {
         self.name = name
         self.visibility = visibility
         self.entries = entries
+        self.shared = shared
+    }
+
+    /// As strict as the synthesized one about what a session can't do without.
+    /// An entry that can't be read is skipped, as the phone skips it, and an
+    /// unreadable `shared` counts as unsaid: neither is worth losing the night
+    /// over, because a watch that sees no session starts one, and the server
+    /// then closes the phone's.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            id: try container.decode(String.self, forKey: .id),
+            startTime: try container.decode(Int.self, forKey: .startTime),
+            endTime: try container.decode(Int.self, forKey: .endTime),
+            blackout: try container.decode(Bool.self, forKey: .blackout),
+            note: try container.decode(String.self, forKey: .note),
+            timezone: try container.decode(String.self, forKey: .timezone),
+            type: try container.decode(SessionType.self, forKey: .type),
+            ongoing: try container.decode(Bool.self, forKey: .ongoing),
+            drinks: try container.decodeIfPresent(DrinksList.self, forKey: .drinks),
+            schemaVersion: try container.decodeIfPresent(Int.self, forKey: .schemaVersion),
+            name: try container.decodeIfPresent(String.self, forKey: .name),
+            visibility: try container.decodeIfPresent(String.self, forKey: .visibility),
+            entries: try container.decodeIfPresent(LossyMap<SessionEntry>.self, forKey: .entries)?.values,
+            shared: try? container.decode(Bool.self, forKey: .shared)
+        )
     }
 
     /// The `schema_version` of a Sessions v2 session.
@@ -255,11 +310,14 @@ public extension DrinkingSession {
     ///     the credential push, from the `SESSIONS_V2_SCHEMA` flag). The name
     ///     is left for the phone to fill in; the API accepts a session without
     ///     one.
+    ///   - visibility: who sees a schema 2 session: the user's own choice, or
+    ///     `nil` to leave it to the server, which applies their default.
     static func newLive(
         id: String,
         now: Int = DrinkingSession.nowMillis(),
         timezone: String = TimeZone.current.identifier,
-        schemaV2: Bool = false
+        schemaV2: Bool = false,
+        visibility: String? = DrinkingSession.defaultVisibility
     ) -> DrinkingSession {
         DrinkingSession(
             id: id,
@@ -272,7 +330,7 @@ public extension DrinkingSession {
             ongoing: true,
             drinks: nil,
             schemaVersion: schemaV2 ? DrinkingSession.schemaVersionV2 : nil,
-            visibility: schemaV2 ? DrinkingSession.defaultVisibility : nil
+            visibility: schemaV2 ? visibility : nil
         )
     }
 
