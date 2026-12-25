@@ -44,6 +44,10 @@ import {
 
 let mockIsEnabled = true;
 let mockIsHidden = false;
+/** Friends the user hides from, and only from them */
+let mockHiddenFrom: Record<string, true> | undefined;
+/** Runs each time somebody's photo is drawn, and so each time their row is. */
+const mockDrawPhoto = jest.fn();
 /** Whether the user is still on the screen, or has gone on to another one. */
 let mockIsInFront = true;
 let mockFriends: Record<string, true> = {};
@@ -67,7 +71,13 @@ jest.mock('@components/HeaderWithBackButton', () => mockPart('header'));
 jest.mock('@components/Icon', () => mockPart('nothing'));
 jest.mock('@components/Icon/KirokuIcons', () => ({}));
 jest.mock('@components/Pressable', () => mockPart('pressable'));
-jest.mock('@components/ProfileImage', () => mockPart('nothing'));
+jest.mock('@components/ProfileImage', () => ({
+  __esModule: true,
+  default: () => {
+    mockDrawPhoto();
+    return null;
+  },
+}));
 jest.mock('@components/ScreenWrapper', () => mockPart('frame'));
 jest.mock('@components/ScrollView', () => mockPart('frame'));
 jest.mock('@components/Skeleton', () => mockPart('nothing'));
@@ -162,7 +172,7 @@ jest.mock('@hooks/useCurrentUserData', () => ({
 }));
 jest.mock('@hooks/useCurrentUserDataVisibility', () => ({
   __esModule: true,
-  default: () => (mockIsHidden ? {hide_from_all: true} : undefined),
+  default: () => ({hide_from_all: mockIsHidden, hidden_from: mockHiddenFrom}),
 }));
 jest.mock('@hooks/useCurrentUserPreferences', () => ({
   __esModule: true,
@@ -308,6 +318,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockIsEnabled = true;
   mockIsHidden = false;
+  mockHiddenFrom = undefined;
   mockIsInFront = true;
   mockIsViewLoaded = true;
   mockView = undefined;
@@ -497,6 +508,22 @@ describe('the rows', () => {
     expect(screen.queryByText('Terka', HIDDEN)).toBeNull();
   });
 
+  it('leave out a friend the user has just hidden from', () => {
+    open();
+    expect(rowIDs()).toEqual([ME, KUBA, TERKA]);
+    mockFriends = {...mockFriends, [ADAM]: true};
+    mockHiddenFrom = {[TERKA]: true};
+    hold({
+      [ME]: MY_DAYS,
+      [KUBA]: KUBA_DAYS,
+      [TERKA]: TERKA_DAYS,
+      [ADAM]: KUBA_DAYS,
+    });
+    screen.rerender(element());
+    expect(rowIDs()).toEqual([ME, ADAM, KUBA]);
+    expect(screen.queryByText('Terka', HIDDEN)).toBeNull();
+  });
+
   it('say so when nobody else compares', () => {
     hold({[ME]: MY_DAYS});
     open();
@@ -557,7 +584,7 @@ describe('the sheet with the two of you', () => {
       'Kuba: 8 units by 24 December. By 24 November it was 4.',
       'Kuba: 4 units on a day with drinks by 24 December. By 24 November it was 4.',
       'Kuba: 2 sessions by 24 December. By 24 November it was 1.',
-      'Kuba: 100% beer.',
+      'Kuba: 100% beer by 24 December.',
     ]);
   });
 
@@ -575,6 +602,20 @@ describe('the sheet with the two of you', () => {
     expect(
       screen.getByTestId('group-statistics-pair-days-only'),
     ).toHaveTextContent('Terka compares days only.');
+  });
+
+  it('opens and closes without drawing the list under it again', async () => {
+    open();
+    mockDrawPhoto.mockClear();
+    await press(`group-statistics-row-${KUBA}`);
+    expect(screen.getByTestId('group-statistics-sheet')).toBeTruthy();
+    // The two in the sheet, and none of the three in the list.
+    expect(mockDrawPhoto).toHaveBeenCalledTimes(2);
+    mockDrawPhoto.mockClear();
+    await press('sheet-close');
+    expect(screen.queryByTestId('group-statistics-sheet')).toBeNull();
+    expect(mockDrawPhoto.mock.calls.length).toBeLessThanOrEqual(2);
+    expect(rowIDs()).toEqual([ME, KUBA, TERKA]);
   });
 
   it("opens the person's profile", async () => {
@@ -597,6 +638,7 @@ describe('the sheet with the two of you', () => {
       () => hold({[ME]: MY_DAYS, [TERKA]: TERKA_DAYS, [ADAM]: KUBA_DAYS}),
     ],
     ['is no friend any more', () => (mockFriends = {[TERKA]: true})],
+    ['is hidden from', () => (mockHiddenFrom = {[KUBA]: true})],
     [
       'leaves the group',
       () => {
@@ -616,6 +658,7 @@ describe('the sheet with the two of you', () => {
       expect(screen.queryByText(/Kuba/, HIDDEN)).toBeNull();
 
       mockFriends = before.friends;
+      mockHiddenFrom = undefined;
       mockState = before.state;
       hold();
       screen.rerender(element());
@@ -730,24 +773,25 @@ describe('without figures', () => {
     expect(screen.queryByTestId('group-statistics-retry')).toBeNull();
   });
 
-  it('says that it did not come, and reads the group again as well', async () => {
-    hold(null, {errorKind: 'unknown'});
-    open();
-    expect(screen.getByTestId('group-statistics-failed')).toHaveTextContent(
-      /Couldn't load this period\./,
-    );
-    await press('group-statistics-retry');
-    expect(refresh).toHaveBeenCalledTimes(1);
-    expect(refreshGroup).toHaveBeenCalledTimes(1);
-  });
-
-  it('says the same when the server knows of no sharing', () => {
-    hold(null, {errorKind: 'not_sharing'});
-    open();
-    expect(screen.getByTestId('group-statistics-failed')).toHaveTextContent(
-      /Couldn't load this period\./,
-    );
-  });
+  it.each([
+    ['for no known reason', 'unknown'],
+    // What a request that didn't get through says, with a connection too.
+    ['as the request got nowhere', 'offline'],
+    ['as the server knows of no sharing', 'not_sharing'],
+  ] as const)(
+    'says that it did not come %s, and reads the group again as well',
+    async (_why, errorKind) => {
+      hold(null, {errorKind});
+      open();
+      expect(screen.getByTestId('group-statistics-failed')).toHaveTextContent(
+        /Couldn't load this period\./,
+      );
+      expect(screen.queryByTestId('group-statistics-offline')).toBeNull();
+      await press('group-statistics-retry');
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(refreshGroup).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('keeps what is here when a later read fails, and says so', async () => {
     hold(undefined, {errorKind: 'unknown'});
@@ -844,7 +888,14 @@ describe('somebody who does not compare', () => {
 });
 
 describe('the end of the screen', () => {
-  it('leads to what is shared', async () => {
+  it.each([
+    ['', () => {}],
+    [
+      ', also while the rows are on their way',
+      () => hold(null, {isLoading: true}),
+    ],
+  ])('leads to what is shared%s', async (_when, set) => {
+    set();
     open();
     await press('group-statistics-change-sharing');
     expect(mockedNavigate).toHaveBeenCalledWith(
@@ -900,6 +951,8 @@ describe('the end of the screen', () => {
   it.each([
     ['for somebody who hides from everybody', () => (mockIsHidden = true)],
     ['when the figures did not come', () => hold(null, {errorKind: 'unknown'})],
+    ['while they are on their way', () => hold(null, {isLoading: true})],
+    ['before a period is known', () => (mockIsViewLoaded = false)],
   ])('can stop %s', async (_when, set) => {
     set();
     open();

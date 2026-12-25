@@ -58,7 +58,7 @@ type ComparisonProps = {
   /** The group, for whoever compares statistics in it */
   state: LoadedGroupState;
 
-  /** What the screen ends with once there's something on it */
+  /** What the screen ends with, whatever comes of the figures */
   footer: ReactNode;
 };
 
@@ -103,7 +103,12 @@ function Comparison({groupID, state, footer}: ComparisonProps) {
   const isPair = count === 2 && people?.at(0)?.isMe !== false;
 
   if (!isViewLoaded) {
-    return <StatisticsScreenSkeleton rowCount={expectedRowCount} />;
+    return (
+      <ScrollView contentContainerStyle={styles.pb5}>
+        <StatisticsScreenSkeleton rowCount={expectedRowCount} />
+        {footer}
+      </ScrollView>
+    );
   }
 
   const words = createStatisticsWords({translate, preferredLocale, today});
@@ -215,7 +220,9 @@ function Comparison({groupID, state, footer}: ComparisonProps) {
     const title = isPair
       ? undefined
       : translate(`groups.statistics.cards.${figure}`);
-    if (!isCovered && errorKind === 'offline') {
+    // By the connection and not by the error, which is "offline" as well for a
+    // request that got nowhere with one. That can be tried again.
+    if (!isCovered && isOffline) {
       return (
         <StatCard title={title} testID="group-statistics-offline">
           <Text style={styles.statsText}>
@@ -229,8 +236,11 @@ function Comparison({groupID, state, footer}: ComparisonProps) {
         <StatCard title={title} testID="group-statistics-failed">
           <Text style={styles.statsText}>
             {translate(
-              // The text for "not sharing" is about the month.
-              !errorKind || errorKind === 'not_sharing'
+              // The text for "not sharing" is about the month, and the one for
+              // "offline" would send somebody to look for a connection they have.
+              !errorKind ||
+                errorKind === 'not_sharing' ||
+                errorKind === 'offline'
                 ? 'groups.statistics.failed'
                 : getGroupErrorTextPath(errorKind, 'groups.statistics.failed'),
             )}
@@ -312,7 +322,7 @@ function Comparison({groupID, state, footer}: ComparisonProps) {
             />
           )}
           {renderContent()}
-          {isLoading ? null : footer}
+          {footer}
         </View>
       </ScrollView>
       <PairSheet
