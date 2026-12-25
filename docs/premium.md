@@ -163,7 +163,9 @@ None of the three shows:
 6. offline,
 7. where Plus can't be bought, which is the web. Settings, the plan's page and the limits are the same there.
 
-And none of them ever covers or moves the plus button that starts a session.
+And none of them gets in the way of the plus button that starts a session. The full-screen page comes in the first moment after the return to Home or not at all, stays away once somebody has touched anything there, and its buttons take no tap until it has been up for a moment. After somebody adds or reads an older session it doesn't come either.
+
+How often each has shown is kept on the phone. Two phones count apart, and a new install starts over.
 
 ### 4.3 The ads
 
@@ -280,7 +282,7 @@ type PlusRecord = {
 
 **Somebody has Plus** when the record isn't `expired` and either never ends or ended less than 3 days ago. A record that says neither counts as no Plus. The 3 days are for a renewal we haven't heard about yet: a message that got lost must not lock out a person who paid.
 
-One person can hold several at once (both stores, or a gift). The server keeps each apart and the record is the best of them, so the end of one never ends another.
+One person can hold several at once (two purchases, both stores, a gift). The server keeps each apart and the record is the best of them, so the end of one never ends another.
 
 ### 6.2 The store's answer on the phone
 
