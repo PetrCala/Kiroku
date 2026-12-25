@@ -4,6 +4,8 @@ What the watch app is for, what is on its screens, how a drink is logged, and wh
 
 It is behind the feature flag `WATCH_REBUILD` (§8). With the flag off the watch shows the screens it had before, kept in `ios/Kiroku Watch App/Legacy/`.
 
+![The main screens on a 46 mm watch, drawn by the simulator from test data](images/apple-watch-screens.webp)
+
 ## 1. What it is for
 
 A live night out, with the phone in a pocket. The watch does three things: it logs a drink, it shows how many units tonight has, and it takes a mistake back. History, friends, notes, photos, settings, sizes and strengths stay on the phone.
