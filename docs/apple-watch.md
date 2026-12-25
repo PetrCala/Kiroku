@@ -154,7 +154,7 @@ After a start, the phone sends nothing until it has read everything above from i
 - When the phone's copy of the live session arrives, the watch keeps what it knows better: drinks it logged stay, drinks it removed stay removed. For everything else the phone's copy wins (`LiveSessionController.absorb`).
 - A session the phone had and no longer has was ended or discarded there.
 - A session is over `autoCloseHours` after its last drink, when the server closes it too, whatever an old copy from the phone says. Without that field it never is by itself. For a shared session the server goes by the admin's hours and everybody's drinks, which the watch doesn't know, so there it can be early or late.
-- A drink the server turned down is taken out, and stays out like a removed one.
+- A drink the server turned down is taken out, and stays out like a removed one. A summary that counted it goes too.
 - With two sessions at once, the one started on the watch stands until the server has taken its `start`, which closes the other. After that, only a session started later replaces it.
 - The live session is kept on the watch, so a restarted app opens on it. What was ended, discarded or removed on the watch stays so, whatever an old copy from the phone says.
 
