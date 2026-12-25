@@ -232,7 +232,7 @@ test.describe('session capture screen', {tag: '@dev-build'}, () => {
     const steppedSize = await session.servingValue('size').innerText();
     await session.addDrinkButton().click();
     await expect(session.tally(second)).toHaveText('1');
-    await expect(session.drinkRows().last()).toContainText(steppedSize);
+    await expect(session.lastDrinkRow()).toContainText(steppedSize);
 
     // The serving sticks to its drink: away and back, it is still there.
     await session.pickDrink(first);
@@ -266,7 +266,7 @@ test.describe('session capture screen', {tag: '@dev-build'}, () => {
     );
   });
 
-  test('keeps the last three drinks in sight, and the rest behind a door', async ({
+  test('keeps the last drink in sight, and the rest behind a door', async ({
     authedPage,
   }) => {
     const errors = trackErrors(authedPage);
@@ -295,19 +295,19 @@ test.describe('session capture screen', {tag: '@dev-build'}, () => {
     };
     const emptyFrame = await panelFrame();
 
-    // Up to three drinks, every one is on the screen and there is no door.
-    for (let drinks = 1; drinks <= 3; drinks++) {
+    // The first drink is on the screen and there is no door.
+    await session.addDrinkButton().click();
+    await expect(session.lastDrinkRow()).toHaveCount(1);
+    await expect(session.drinksDoor()).toHaveCount(0);
+    expect(await panelFrame()).toEqual(emptyFrame);
+
+    // Every one after it takes that one's place, with the rest behind the door.
+    for (let drinks = 2; drinks <= 4; drinks++) {
       await session.addDrinkButton().click();
-      await expect(session.drinkRows()).toHaveCount(drinks);
+      await expect(session.drinksDoor()).toHaveText(`All ${drinks}`);
+      await expect(session.lastDrinkRow()).toHaveCount(1);
       expect(await panelFrame()).toEqual(emptyFrame);
     }
-    await expect(session.drinksDoor()).toHaveCount(0);
-
-    // The fourth pushes the oldest out of sight and brings the door.
-    await session.addDrinkButton().click();
-    await expect(session.tally(drinkKey)).toHaveText('4');
-    await expect(session.drinkRows()).toHaveCount(3);
-    await expect(session.drinksDoor()).toHaveText('All 4');
 
     // Behind it is the whole session. A drink picked there opens in its own
     // sheet once the list has closed, and can be removed from it.
@@ -322,16 +322,19 @@ test.describe('session capture screen', {tag: '@dev-build'}, () => {
     await expect(session.tally(drinkKey)).toHaveText('3');
     await expect(session.removedDrinkToast()).toBeVisible();
 
-    // Three drinks are left, so all of them show and the door is gone.
-    await expect(session.drinkRows()).toHaveCount(3);
-    await expect(session.drinksDoor()).toHaveCount(0);
-    expect(await panelFrame()).toEqual(emptyFrame);
-
-    // A drink swiped away leaves its room behind, under the undo offer too.
-    await session.swipeRowLeft(session.drinkRows().first());
-    await expect(session.drinkRows()).toHaveCount(2);
-    await expect(session.removedDrinkToast()).toBeVisible();
-    expect(await panelFrame()).toEqual(emptyFrame);
+    // A drink swiped away makes room for the one before it, and the last one
+    // to go leaves its room behind.
+    for (let left = 2; left >= 0; left--) {
+      await session.swipeRowLeft(session.lastDrinkRow());
+      await expect(session.tally(drinkKey)).toHaveCount(left > 0 ? 1 : 0);
+      await expect(session.lastDrinkRow()).toHaveCount(left > 0 ? 1 : 0);
+      if (left > 0) {
+        await expect(session.tally(drinkKey)).toHaveText(String(left));
+      }
+      await expect(session.drinksDoor()).toHaveCount(left > 1 ? 1 : 0);
+      await expect(session.removedDrinkToast()).toBeVisible();
+      expect(await panelFrame()).toEqual(emptyFrame);
+    }
 
     await session.discardAndConfirm();
     await expect(homePage.screen()).toBeVisible();
@@ -404,7 +407,7 @@ test.describe('session capture screen', {tag: '@dev-build'}, () => {
     }
     await expect(session.drinksSheet()).toBeHidden();
     await expect(session.removedDrinkToast()).toHaveCount(1);
-    await expect(session.drinkRows()).toHaveCount(0);
+    await expect(session.lastDrinkRow()).toHaveCount(0);
 
     await session.discardAndConfirm();
     await expect(homePage.screen()).toBeVisible();
@@ -435,43 +438,53 @@ test.describe('session capture screen', {tag: '@dev-build'}, () => {
     const drinkKey = await session.selectedDrinkKey();
     await session.addDrinkButton().click();
     await session.addDrinkButton().click();
-    await expect(session.drinkRows()).toHaveCount(2);
     await expect(session.tally(drinkKey)).toHaveText('2');
 
     // A tap opens the one sheet with everything about that drink. A choice
     // applies as it is tapped: "How many" moves the count behind the sheet.
-    await session.drinkRows().last().click();
+    await session.lastDrinkRow().click();
     await expect(session.drinkSheet()).toBeVisible();
     await session.drinkSheetChoice('count', 3).click();
     await expect(session.tally(drinkKey)).toHaveText('4');
     await session.drinkSheetChoice('serving', 1).click();
-    await session.drinkSheetChoice('when', 1).click();
     await session.drinkSheetDoneButton().click();
     await expect(session.drinkSheet()).toBeHidden();
-    // Fifteen minutes earlier puts it before the other drink.
-    await expect(session.drinkRows().first()).toContainText('x3');
+    await expect(session.lastDrinkRow()).toContainText('x3');
 
     // A short drag neither removes the drink nor opens it.
-    await session.swipeRowLeft(session.drinkRows().first(), 60);
-    await expect(session.drinkRows()).toHaveCount(2);
+    await session.swipeRowLeft(session.lastDrinkRow(), 60);
+    await expect(session.tally(drinkKey)).toHaveText('4');
+    await expect(session.lastDrinkRow()).toContainText('x3');
     await expect(session.drinkSheet()).toBeHidden();
 
     // A full swipe removes it at once, and Undo puts it back as it was.
-    await session.swipeRowLeft(session.drinkRows().first());
-    await expect(session.drinkRows()).toHaveCount(1);
+    await session.swipeRowLeft(session.lastDrinkRow());
     await expect(session.tally(drinkKey)).toHaveText('1');
+    await expect(session.lastDrinkRow()).not.toContainText('x3');
     await expect(session.removedDrinkToast()).toBeVisible();
     await session.undoRemoveButton().click();
     await expect(session.removedDrinkToast()).toHaveCount(0);
-    await expect(session.drinkRows()).toHaveCount(2);
-    await expect(session.drinkRows().first()).toContainText('x3');
     await expect(session.tally(drinkKey)).toHaveText('4');
+    await expect(session.lastDrinkRow()).toContainText('x3');
+
+    // Fifteen minutes earlier puts it before the other drink, which is the
+    // last one from then on. The moved one is behind the door.
+    await session.lastDrinkRow().click();
+    await session.drinkSheetChoice('when', 1).click();
+    await session.drinkSheetDoneButton().click();
+    await expect(session.drinkSheet()).toBeHidden();
+    await expect(session.lastDrinkRow()).not.toContainText('x3');
+    await session.drinksDoor().click();
+    await expect(session.drinksSheetRows().first()).toContainText('x3');
+    await session.drinksSheetCloseButton().click();
+    await expect(session.drinksSheet()).toBeHidden();
 
     // The sheet's own button removes a drink too, with the same undo offer.
-    await session.drinkRows().first().click();
+    await session.lastDrinkRow().click();
     await session.drinkSheetRemoveButton().click();
     await expect(session.drinkSheet()).toBeHidden();
-    await expect(session.drinkRows()).toHaveCount(1);
+    await expect(session.tally(drinkKey)).toHaveText('3');
+    await expect(session.lastDrinkRow()).toContainText('x3');
     await expect(session.removedDrinkToast()).toBeVisible();
 
     await session.discardAndConfirm();

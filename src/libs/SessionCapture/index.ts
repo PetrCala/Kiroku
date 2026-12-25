@@ -128,17 +128,6 @@ function stepServing(
 }
 
 /**
- * How many of its newest drinks the session screen shows in a window this
- * tall. The drinks give way before the controls that add one do.
- */
-function getVisibleDrinkCount(windowHeight: number): number {
-  const tier = CONST.SESSION.LAST_DRINKS_SHOWN_BY_HEIGHT.find(
-    ({minWindowHeight}) => windowHeight >= minWindowHeight,
-  );
-  return tier?.count ?? CONST.SESSION.LAST_DRINKS_SHOWN;
-}
-
-/**
  * The serving fields an add carries for `serving`. The type's default is left
  * off: an entry without a serving reads as the default (RFC §4.3), so stamping
  * it would say nothing.
@@ -221,7 +210,6 @@ export {
   getQuickAddServing,
   getServingLabelParams,
   getServingOverrides,
-  getVisibleDrinkCount,
   isLaterEntry,
   stepServing,
 };

@@ -18,7 +18,6 @@ import {
   getServingSteps,
   getStartingDrinkKey,
   getTimeBeforeLogged,
-  getVisibleDrinkCount,
   stepServing,
 } from '@libs/SessionCapture';
 import {getDrinkServings} from '@libs/SessionEntries';
@@ -309,16 +308,6 @@ describe('serving steps', () => {
     expect(
       getNextServingStep('beer', {ml: 1500, abv: 0.05}, 'ml', 1),
     ).toBeUndefined();
-  });
-});
-
-describe('getVisibleDrinkCount', () => {
-  it('shows fewer of the newest drinks on a shorter screen', () => {
-    expect(getVisibleDrinkCount(932)).toBe(3);
-    expect(getVisibleDrinkCount(740)).toBe(3);
-    expect(getVisibleDrinkCount(667)).toBe(2);
-    expect(getVisibleDrinkCount(568)).toBe(1);
-    expect(getVisibleDrinkCount(0)).toBe(1);
   });
 });
 

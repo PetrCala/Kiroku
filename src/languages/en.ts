@@ -2071,9 +2071,9 @@ export default {
       `${discardWord} this session...`,
     // Capture (Sessions v2 W2). A drink is one entry with its own time and
     // serving, so the UI can talk about a single drink rather than a count.
-    // The strip of the newest drinks on the session screen: its label, what
-    // it says before the first drink, and the way into the whole session.
-    lastDrinks: 'Last drinks',
+    // The strip with the last drink on the session screen: its label, what it
+    // says before the first drink, and the way into the whole session.
+    lastDrink: 'Last drink',
     drinksShowUpHere: 'Nothing yet. Your drinks show up here.',
     showAllDrinks: ({count}: EntryCountParams) => `All ${count}`,
     showAllDrinksLabel: ({count}: EntryCountParams) =>
