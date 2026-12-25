@@ -1,6 +1,7 @@
 import type {BottomTabBarProps} from '@react-navigation/bottom-tabs';
 import {View} from 'react-native';
 import BottomTabBarIcon from '@components/BottomTabBarIcon';
+import useBottomTabBarInset from '@hooks/useBottomTabBarInset';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -15,10 +16,11 @@ import SCREENS from '@src/SCREENS';
  * state. Tab switching is tap-only and instant because all tab roots stay
  * mounted (frozen while blurred). The bar height mirrors upstream Expensify's
  * `NavigationTabBar`: a flat `variables.bottomTabHeight` with no extra
- * safe-area inset.
+ * safe-area inset. Only Android adds one, see `useBottomTabBarInset`.
  */
 function BottomTabBar({state, navigation}: BottomTabBarProps) {
   const styles = useThemeStyles();
+  const bottomInset = useBottomTabBarInset();
   const {translate} = useLocalize();
   const userData = useCurrentUserData();
   // Pending received friend requests, badged on the Friends tab so they're
@@ -28,7 +30,12 @@ function BottomTabBar({state, navigation}: BottomTabBarProps) {
   );
 
   return (
-    <View style={[styles.bottomTabBarContainer, styles.ph1]}>
+    <View
+      style={[
+        styles.bottomTabBarContainer,
+        styles.ph1,
+        styles.bottomTabBarInset(bottomInset),
+      ]}>
       {state.routes.map((route, index) => {
         const tab = BOTTOM_TAB_CONFIG.find(item => item.name === route.name);
         if (!tab) {
