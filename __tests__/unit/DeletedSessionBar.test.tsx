@@ -47,6 +47,19 @@ jest.mock('@hooks/useSafeAreaInsets', () => ({
   __esModule: true,
   default: () => ({top: 59, bottom: 34, left: 0, right: 0}),
 }));
+// Tests resolve iOS files, which is the plain one here, the same as on web.
+let mockIsAndroidTabBar: boolean;
+jest.mock('@hooks/useBottomTabBarInset', () => {
+  type Hook = {default: () => number};
+  const flat = jest.requireActual<Hook>('@hooks/useBottomTabBarInset/index');
+  const android = jest.requireActual<Hook>(
+    '@hooks/useBottomTabBarInset/index.android',
+  );
+  return {
+    __esModule: true,
+    default: () => (mockIsAndroidTabBar ? android : flat).default(),
+  };
+});
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
   default: () => ({}),
@@ -111,6 +124,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockListeners.clear();
   mockPlatform = CONST.PLATFORM.WEB;
+  mockIsAndroidTabBar = false;
   mockHeld = held;
 });
 
@@ -146,6 +160,14 @@ describe('FloatingDeletedSessionBar', () => {
   it('floats above the tabs, and above the home indicator elsewhere', () => {
     show(tabs);
     expect(bottom()).toBe(72 + 16 + 6);
+    goTo({name: SCREENS.DAY_OVERVIEW.ROOT});
+    expect(bottom()).toBe(34 + 20 + 6);
+  });
+
+  it('moves up with the tabs on Android, and by no more elsewhere', () => {
+    mockIsAndroidTabBar = true;
+    show(tabs);
+    expect(bottom()).toBe(72 + 34 + 16 + 6);
     goTo({name: SCREENS.DAY_OVERVIEW.ROOT});
     expect(bottom()).toBe(34 + 20 + 6);
   });
