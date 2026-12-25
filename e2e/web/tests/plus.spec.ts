@@ -12,9 +12,9 @@ import {
 import {
   goLive,
   logSession,
+  onPageClock,
   startLive,
   tap,
-  totalWait,
   waitUntilOnTop,
 } from '../fixtures/logging';
 import {
@@ -792,11 +792,15 @@ test.describe('somebody with Plus', () => {
  * way (docs/premium.md, 2 and 4.2). These run the way to a drink with every ad
  * due and as loud as they get, tap where a finger would, and compare it with
  * the same way without the plan. An ad, a sheet, a question or a wait anywhere
- * on it fails them.
+ * on it fails them. How much work the app does on the way isn't judged here: a
+ * machine that runs tests can't tell.
  */
 test.describe('logging with every ad due', () => {
-  /** How much slower a run may be before it counts as a wait. */
-  const TOLERANCE_MS = 1_500;
+  /**
+   * How much later a button may be there before it counts as a wait: 3 looks
+   * of the page's clock. Two runs of the same way are up to one apart.
+   */
+  const TOLERANCE_MS = 150;
 
   const SCREENS = [
     {name: 'the old session screen', flags: {}},
@@ -807,27 +811,41 @@ test.describe('logging with every ad due', () => {
     test(`takes the same steps as without the plan, on ${name} @dev-build`, async ({
       authedPage: page,
     }) => {
-      test.slow();
+      test.setTimeout(300_000);
       const session = new SessionPage(page);
+      const card = new PlusPage(page).homeCard();
       const server = new FakePlusServer(page, bothCardsDue(flags, false));
+      await page.clock.install();
+
+      // Both runs come to Home the same way, so that only the ads differ.
       await server.open();
       await waitForAds(page);
+      await returnToHome(page);
+      await waitForAds(page);
+      await expect(card).toHaveCount(0);
       const placeWithout = await session.fab().boundingBox();
-      const without = await logSession(page);
+      const without = await onPageClock(page, reach => logSession(page, reach));
 
       server.world = bothCardsDue(flags);
       await server.open();
-      await seeHomeCard(page);
+      await waitForAds(page);
+      await returnToHome(page);
+      await waitForAds(page);
+      await expect(card).toBeVisible();
       expect(await session.fab().boundingBox()).toEqual(placeWithout);
-      const withAds = await logSession(page);
+      const withAds = await onPageClock(page, reach => logSession(page, reach));
 
       expect(withAds.sightings.ads).toEqual([]);
       expect(withAds.sightings.layers).toEqual(without.sightings.layers);
       expect(withAds.sightings.paths).toEqual(without.sightings.paths);
+      expect(Object.keys(withAds.waits)).toEqual(Object.keys(without.waits));
       expect(
-        totalWait(withAds),
+        Object.keys(withAds.waits).filter(
+          step =>
+            withAds.waits[step] > (without.waits[step] ?? 0) + TOLERANCE_MS,
+        ),
         `the waits without the plan were ${JSON.stringify(without.waits)}, and with it ${JSON.stringify(withAds.waits)}`,
-      ).toBeLessThan(totalWait(without) + TOLERANCE_MS);
+      ).toEqual([]);
       expect(server.writes.length).toBeGreaterThan(0);
 
       // And nothing for the evening on, so the next one starts the same.
@@ -853,10 +871,14 @@ test.describe('logging with every ad due', () => {
     expect(server.writes).toHaveLength(answered);
   });
 
-  /** Come back to Home with the finger already on its way to the start button. */
+  /**
+   * Come back to Home with the finger already on its way to the start button. It
+   * lands there before the page over Home shows, or as that begins to slide in.
+   */
   async function returnAndTapStart(
     page: Page,
     server: FakePlusServer,
+    moment: 'before the page' | 'as the page comes',
   ): Promise<void> {
     const tabs = new TabNav(page);
     await expect(async () => {
@@ -869,16 +891,39 @@ test.describe('logging with every ad due', () => {
       await expect(tabs.tabScreen('Settings')).toBeVisible();
       await forgetSightings(page);
       await tabs.open('Home');
-      // On a slow machine the page can be there first. Then they've seen it
-      // before they did anything, and the way starts over.
       await page.waitForFunction(
-        ([element, left, top]) =>
-          !!element?.contains(document.elementFromPoint(left, top)),
-        [button, x, y] as const,
+        ([element, left, top, isPageAwaited]) => {
+          const isPageThere = () =>
+            !!document.querySelector('[data-testid="plus-full-screen"]');
+          if (
+            !element?.contains(document.elementFromPoint(left, top)) ||
+            isPageThere() !== isPageAwaited
+          ) {
+            return false;
+          }
+          window.addEventListener(
+            'pointerdown',
+            ({target}) => {
+              const isOnStart =
+                target instanceof Node && element.contains(target);
+              document.body.dataset.tapped = isOnStart
+                ? `start, ${isPageThere() ? 'as the page comes' : 'before the page'}`
+                : 'something else';
+            },
+            {capture: true, once: true},
+          );
+          return true;
+        },
+        [button, x, y, moment === 'as the page comes'] as const,
         {polling: 'raf', timeout: 2_000},
       );
       await page.mouse.click(x, y);
-    }).toPass({timeout: 60_000});
+      // On a slow machine it's another moment by the time of the tap, and the
+      // way starts over.
+      expect(await page.evaluate(() => document.body.dataset.tapped)).toBe(
+        `start, ${moment}`,
+      );
+    }).toPass({timeout: 90_000});
   }
 
   test('the page over Home never comes between the start button and a session @dev-build', async ({
@@ -891,7 +936,7 @@ test.describe('logging with every ad due', () => {
     // The page is due within a second after the return. The menu is open by then,
     // and "Live" is tapped before, during and long after that time.
     for (const pauseInMenu of [0, 300, 900, 2_000, 3_500]) {
-      await returnAndTapStart(page, server);
+      await returnAndTapStart(page, server, 'before the page');
       await goLive(page, pauseInMenu);
       await expect(session.liveScreen()).toBeVisible();
       await tap(page, session.firstAddDrinkButton(), 'The first drink');
