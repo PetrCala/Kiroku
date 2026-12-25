@@ -57,6 +57,15 @@ function deviceZone(page: Page): Promise<string> {
   });
 }
 
+/** The next answer to app open, which brings the account's data. */
+function appOpenAnswer(page: Page): Promise<Response> {
+  return page.waitForResponse(
+    response =>
+      new URL(response.url()).pathname.endsWith('/v1/app/open') &&
+      response.request().method() === 'GET',
+  );
+}
+
 /** Whether this is the server accepting `timezone` for the account. */
 function isTimezoneWrite(
   response: Response,
@@ -133,6 +142,18 @@ test.describe('timezones', () => {
     const session = new SessionPage(page);
     const timezones = new TimezonePage(page);
 
+    // Starting over a running session would resume it, and this test would end
+    // and delete someone else's. Looked up before anything is changed.
+    const opened = appOpenAnswer(page);
+    await homePage.goto();
+    await opened;
+    await expect(homePage.screen()).toBeVisible();
+    const ongoing = await readOnyx<{ongoing?: boolean}>(
+      page,
+      'ongoingSessionData',
+    );
+    expect(ongoing?.ongoing, 'the account has a live session').toBeFalsy();
+
     // --- A timezone picked by hand stays -----------------------------------
 
     await timezones.open();
@@ -155,11 +176,7 @@ test.describe('timezones', () => {
     await expect(timezones.timezoneRow()).toContainText(MANUAL_ZONE);
 
     // A full load, which boots from storage and a fresh app open.
-    const reopened = page.waitForResponse(
-      response =>
-        new URL(response.url()).pathname.endsWith('/v1/app/open') &&
-        response.request().method() === 'GET',
-    );
+    const reopened = appOpenAnswer(page);
     await timezones.open();
     await reopened;
     await expect(timezones.automaticSwitch()).not.toBeChecked();
@@ -169,14 +186,6 @@ test.describe('timezones', () => {
 
     await homePage.goto();
     await expect(homePage.screen()).toBeVisible();
-    // Starting over a running session would resume it, and this test would end
-    // and delete someone else's.
-    const ongoing = await readOnyx<{ongoing?: boolean}>(
-      page,
-      'ongoingSessionData',
-    );
-    expect(ongoing?.ongoing, 'the account has a live session').toBeFalsy();
-
     const before = Date.now();
     await session.startLiveSession();
     sessionCleanup.add(session.currentSessionId());

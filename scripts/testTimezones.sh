@@ -6,19 +6,15 @@
 set -uo pipefail
 
 # Around Prague, where most users are: the far west and the far east, an offset that isn't a whole
-# hour, both hemispheres, and clocks that change at midnight (Santiago).
+# hour, both hemispheres, and clocks that change at midnight (Santiago). CI has the same list, in
+# .github/workflows/test.yml.
 readonly TIMEZONES=(Europe/Prague America/Santiago Asia/Kathmandu Pacific/Auckland)
-
-# A laptop short on memory gets fewer workers and more time per test, as in `bun run test`.
-FLAGS=(--parallel=2 --timeout=30000)
-if [[ -n "${CI:-}" ]]; then
-    FLAGS=(--parallel)
-fi
 
 FAILED=()
 for timezone in "${TIMEZONES[@]}"; do
     echo "== $timezone"
-    TZ="$timezone" bun test "${FLAGS[@]}" "$@" || FAILED+=("$timezone")
+    # Few workers and more time per test, for a laptop short on memory, as in `bun run test`.
+    TZ="$timezone" bun test --parallel=2 --timeout=30000 "$@" || FAILED+=("$timezone")
 done
 
 if [[ ${#FAILED[@]} -gt 0 ]]; then
