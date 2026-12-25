@@ -16,8 +16,6 @@ name: Android emulator tests
 # This repository is public, and so is everything a run logs or uploads. run.sh keeps Maestro's
 # logs and logcat out of the output, because they hold the typed password and tokens.
 on:
-  push:
-    branches: [ci/android-emulator-tests]
   workflow_dispatch:
     inputs:
       PULL_REQUEST_NUMBER:
@@ -60,7 +58,7 @@ jobs:
       - name: Find the APK
         id: build
         env:
-          PULL_REQUEST_NUMBER: ${{ inputs.PULL_REQUEST_NUMBER || (github.event_name == 'push' && '2170') || '' }}
+          PULL_REQUEST_NUMBER: ${{ inputs.PULL_REQUEST_NUMBER }}
           APK_URL: ${{ inputs.APK_URL }}
         run: |
           if [[ -z "$APK_URL" ]]; then
@@ -87,7 +85,7 @@ jobs:
       - name: Pick the devices
         id: devices
         env:
-          PICKED: ${{ inputs.DEVICES || 'all' }}
+          PICKED: ${{ inputs.DEVICES }}
         run: |
           devices="$(jq -cn --arg picked "$PICKED" '[
             {name: "small-phone", api: "24", profile: "small_phone", account: 0},
