@@ -74,6 +74,7 @@ final class PhoneSessionServiceTests: XCTestCase {
     private var phone = WatchProfileStore(defaults: .standard)
     private var clock = TestClock()
     private var hasCredential = true
+    private var isTokenOld = false
     private var credentialUid = Sample.uid
     /// After how long the server closes this user's sessions.
     private var autoCloseHours: Double? = 24
@@ -85,6 +86,7 @@ final class PhoneSessionServiceTests: XCTestCase {
         phone = WatchProfileStore(defaults: defaults)
         clock = TestClock()
         hasCredential = true
+        isTokenOld = false
         credentialUid = Sample.uid
         autoCloseHours = 24
         hear(nil)
@@ -126,7 +128,7 @@ final class PhoneSessionServiceTests: XCTestCase {
                     return StoredCredential(
                         idToken: "token",
                         uid: self.credentialUid,
-                        expiresAt: Date().timeIntervalSince1970 * 1000 + 3_600_000,
+                        expiresAt: Date().timeIntervalSince1970 * 1000 + (self.isTokenOld ? -1 : 3_600_000),
                         apiEnv: "dev"
                     )
                 }
@@ -192,22 +194,28 @@ final class PhoneSessionServiceTests: XCTestCase {
         model.log()
         await waitUntil("the first is sent") { service.link == .ready }
 
-        hasCredential = false
+        // The watch can tell by the time.
+        let sent = server.attempts
+        isTokenOld = true
         for count in 1...3 {
             model.log()
             service.refresh()
             XCTAssertEqual(service.link, .waiting(count: count))
         }
         XCTAssertEqual(model.drinks.count, 4)
+        XCTAssertEqual(server.attempts, sent, "an old token isn't tried")
 
-        hasCredential = true
-        server.error = .tokenExpired
-        service.refresh()
-        model.log()
-        await waitUntil("the server turned the token down") { self.server.attempts > 2 }
-        model.log()
-        XCTAssertEqual(service.link, .waiting(count: 5))
-        XCTAssertEqual(model.phase, .live)
+        // Only the server can: a 407, then a 401.
+        isTokenOld = false
+        for (count, error) in [(4, KirokuAPIError.tokenExpired), (5, .tokenRevoked)] {
+            let attempts = server.attempts
+            server.error = error
+            service.refresh()
+            model.log()
+            await waitUntil("the server turned the token down") { self.server.attempts > attempts }
+            XCTAssertEqual(service.link, .waiting(count: count))
+            XCTAssertEqual(model.phase, .live)
+        }
 
         server.error = nil
         service.refresh()
