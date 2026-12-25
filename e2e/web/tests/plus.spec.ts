@@ -23,6 +23,7 @@ import {
   finishedSessions,
   forgetSightings,
   freeWorld,
+  leaveApp,
   HOUR,
   paidRecord,
   PLUS_KEYS,
@@ -151,6 +152,10 @@ async function scrollDown(page: Page): Promise<void> {
     await page.waitForTimeout(100);
   }
 }
+
+test.afterEach(async ({authedPage: page}) => {
+  await leaveApp(page);
+});
 
 test.describe('Kiroku Plus off', () => {
   test('nothing of it shows, whoever the server says has it', async ({
@@ -841,9 +846,11 @@ test.describe('logging with every ad due', () => {
     await server.open();
     await seeHomeCard(page);
 
-    server.isSilent = true;
+    await server.goSilent();
+    const answered = server.writes.length;
     const run = await logSession(page);
     expect(run.sightings.ads).toEqual([]);
+    expect(server.writes).toHaveLength(answered);
   });
 
   /** Come back to Home with the finger already on its way to the start button. */

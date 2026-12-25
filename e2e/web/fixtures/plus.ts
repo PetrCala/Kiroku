@@ -143,6 +143,16 @@ export function paidRecord(): Json {
 }
 
 /**
+ * Close the app at the end of a test. Playwright takes the routes away before
+ * the page, and whatever the app sent in between, or a route still held, would
+ * reach the real account.
+ */
+export async function leaveApp(page: Page): Promise<void> {
+  await page.goto('about:blank');
+  await page.unrouteAll({behavior: 'wait'});
+}
+
+/**
  * What a device keeps from the sign-in when a test starts. Everything else it
  * holds is what the last run on the account left there.
  */
@@ -165,9 +175,6 @@ export class FakePlusServer {
 
   /** Answer a write in another way than with an empty success. */
   answer?: (call: PlusCall) => PlusAnswer | undefined;
-
-  /** The server took the call and never answers, as on a bad connection. */
-  isSilent = false;
 
   private uid = '';
 
@@ -216,6 +223,17 @@ export class FakePlusServer {
     }
     await this.page.goto('/');
     await this.arrive();
+  }
+
+  /**
+   * From now until the next page load no call gets an answer, as on a bad
+   * connection. The page itself keeps them: what a route still holds when a test
+   * ends is sent on to the real server.
+   */
+  async goSilent(): Promise<void> {
+    await this.page.evaluate(() => {
+      window.fetch = () => new Promise<Response>(() => {});
+    });
   }
 
   /** Home, once the app has what this world's app open says. */
@@ -349,9 +367,6 @@ export class FakePlusServer {
       return;
     }
     this.uid = userIDOf(request) ?? this.uid;
-    if (this.isSilent) {
-      return;
-    }
     const reply = (body: Json, status = 200) =>
       route.fulfill({
         status,
