@@ -53,7 +53,7 @@ function FigureTabs({
             <View
               style={[
                 styles.groupFigureTabPill,
-                isSelected && styles.sessionTabActive,
+                isSelected && styles.groupFigureTabPillActive,
               ]}>
               <Text
                 style={[

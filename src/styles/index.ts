@@ -4431,9 +4431,19 @@ const staticStyles = (theme: ThemeColors) =>
       flexGrow: 1,
       justifyContent: 'center',
       minHeight: 34,
-      paddingHorizontal: 12,
+      paddingHorizontal: 11,
+      borderWidth: 1,
       borderRadius: 17,
+      borderColor: theme.cardBG,
       backgroundColor: theme.cardBG,
+    },
+
+    // The two backgrounds alone are too close to tell which one is chosen. The
+    // others have a border as well, one that can't be seen, so that none of them
+    // changes its size with the choice.
+    groupFigureTabPillActive: {
+      borderColor: theme.icon,
+      backgroundColor: theme.buttonDefaultBG,
     },
 
     // Under a comparison that can't be switched the bar is lower. This keeps the
