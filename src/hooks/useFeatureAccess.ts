@@ -5,6 +5,7 @@ import SupporterUtils from '@libs/SupporterUtils';
 import {getCurrentUserSupporterStatus} from '@libs/UserUtils';
 import CONFIG from '@src/CONFIG';
 import ONYXKEYS from '@src/ONYXKEYS';
+import usePlus from './usePlus';
 
 /**
  * Resolves a premium feature's access for the current user. Supplies the pure
@@ -15,8 +16,12 @@ import ONYXKEYS from '@src/ONYXKEYS';
  *   feature never flashes locked while private data hydrates on cold boot.
  * - `devOverride` from `FEATURE_ACCESS_OVERRIDES`, but ONLY outside production
  *   (the action layer also refuses to write it in prod — two layers).
+ *
+ * While Kiroku Plus is on, the plan's own table decides instead, in every
+ * build. The registry has one feature, and the plan has a row for it.
  */
 function useFeatureAccess(feature: PremiumFeatureKey): FeatureAccess {
+  const {isPlanOn, canUse, plan, state} = usePlus();
   const [privateData, privateDataMetadata] = useOnyx(
     ONYXKEYS.USER_PRIVATE_DATA,
     {canBeMissing: true},
@@ -34,6 +39,19 @@ function useFeatureAccess(feature: PremiumFeatureKey): FeatureAccess {
   const devOverride = overridesActive
     ? overrides?.features?.[feature]
     : undefined;
+
+  if (isPlanOn) {
+    const isOpen = canUse('CUSTOM_PALETTE');
+    const isFree = plan.features.CUSTOM_PALETTE.treatment === 'free';
+    return {
+      isAvailable: true,
+      // Nobody is turned away before it's known who they are.
+      isLocked: !isOpen && state.isKnown,
+      requiresPlus: !isFree,
+      tier: isFree ? 'free' : 'plus',
+      isResolving: !isOpen && !state.isKnown,
+    };
+  }
 
   return getFeatureAccess(feature, {
     isSupporter,
