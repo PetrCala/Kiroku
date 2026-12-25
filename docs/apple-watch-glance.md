@@ -52,7 +52,7 @@ One widget, four families. Every family opens `kiroku-watch://add` when tapped o
 - **The button says what it logs.** It carries the drink's icon and name, never a bare plus, so nothing is logged that wasn't on screen. It is the largest thing in the widget.
 - **The units look as they do on the phone:** the figure in the normal text colour, the four-step scale next to it in the user's own palette, filled up to the current step in one colour. On a tinted face the scale takes the face's colour.
 - **The ring isn't a goal.** It is the same scale as the phone's line. Nothing on these surfaces rewards a higher number.
-- **A tap that looks like an accident is asked about.** The system decides when (`.lowConfidenceSource`, watchOS 11).
+- **A tap logs at once and is never asked about.** watchOS can ask when it suspects an accident (`.lowConfidenceSource`), but it asked about an ordinary tap in the simulator too, and Apple doesn't say when it does.
 - **Double tap** (Series 9 and later) presses the button when the widget is in front.
 - **Private when it should be.** The figure and the time are marked privacy sensitive, so a watch set to hide them in Always On does.
 

@@ -74,14 +74,21 @@ final class LogDrinkButtonTests: XCTestCase {
         XCTAssertEqual(logger.asked, [])
     }
 
-    // The name is left out below: it is only there for the question about a stray
-    // tap, which the system asks and a test can't answer.
+    /// One tap, one drink, and no question in between.
+    func testBothIntentsLogTheDrinkOnce() async throws {
+        _ = try await LogDrinkInAppIntent(wine).perform()
+        XCTAssertEqual(logger.asked, [.wine])
+
+        guard #available(watchOS 27.0, *) else {
+            throw XCTSkip("The other one needs watchOS 27.")
+        }
+        _ = try await LogDrinkInBackgroundIntent(wine).perform()
+        XCTAssertEqual(logger.asked, [.wine, .wine])
+    }
 
     func testInAppIntentLogsNothingWhenSignedOut() async throws {
         logger.outcome = .openApp
-        let intent = LogDrinkInAppIntent(wine)
-        intent.name = nil
-        _ = try await intent.perform()
+        _ = try await LogDrinkInAppIntent(wine).perform()
         _ = try await LogDrinkInAppIntent(nil).perform()
 
         XCTAssertEqual(logger.asked, [.wine])
@@ -93,23 +100,20 @@ final class LogDrinkButtonTests: XCTestCase {
             throw XCTSkip("Needs watchOS 27.")
         }
         logger.outcome = .openApp
-        let intent = LogDrinkInBackgroundIntent(wine)
-        intent.name = nil
         // It asks the system to open the app, which only works for an intent the
         // system started: `DrinkButtonUITests` has it start one. Here nothing may
         // be logged.
-        _ = try? await intent.perform()
+        _ = try? await LogDrinkInBackgroundIntent(wine).perform()
         _ = try? await LogDrinkInBackgroundIntent(nil).perform()
 
         XCTAssertEqual(logger.asked, [.wine])
         XCTAssertEqual(logger.drains, [])
     }
 
-    func testIntentsCarryTheDrinkAndItsName() {
+    func testIntentsCarryTheDrink() {
         let inApp = LogDrinkInAppIntent(wine)
 
         XCTAssertEqual(inApp.drink, "wine")
-        XCTAssertEqual(inApp.name, "Wine")
         XCTAssertNil(LogDrinkInAppIntent(nil).drink)
         XCTAssertTrue(LogDrinkInAppIntent.openAppWhenRun)
         XCTAssertFalse(LogDrinkInAppIntent.isDiscoverable)

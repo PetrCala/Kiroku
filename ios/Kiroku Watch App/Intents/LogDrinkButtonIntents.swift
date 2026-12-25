@@ -12,6 +12,10 @@
 //  logs the drink and shows it. Neither is offered in Shortcuts or to Siri:
 //  `LogDrinkIntent` is the one for people.
 //
+//  Neither asks "Add Beer?" first. watchOS can, when it takes a tap for an
+//  accident, but it asked about ordinary taps too, and a wrong drink is undone
+//  with one tap in the app.
+//
 
 import AppIntents
 
@@ -40,22 +44,6 @@ enum DrinkButtonAction {
     }
 }
 
-@available(watchOS 11.0, *)
-private extension AppIntent {
-    /// Asks "Add Beer?" when the system takes the tap for a likely accident.
-    /// Throws when the person says no, and then nothing is logged.
-    func confirmStrayTap(_ name: String?) async throws {
-        guard let name else {
-            return
-        }
-        try await requestConfirmation(
-            conditions: [.lowConfidenceSource],
-            actionName: .add,
-            dialog: IntentDialog(LocalizedStringResource("Add \(name)?", table: "DrinkButton"))
-        )
-    }
-}
-
 /// watchOS 27: logs in the app's process, in the background. Opens the app only
 /// when nothing could be logged.
 @available(watchOS 27.0, *)
@@ -70,19 +58,13 @@ struct LogDrinkInBackgroundIntent: AppIntent {
     @Parameter(title: LocalizedStringResource("Drink", table: "DrinkButton"))
     var drink: String?
 
-    /// Its name as the button shows it.
-    @Parameter(title: LocalizedStringResource("Name", table: "DrinkButton"))
-    var name: String?
-
     init() {}
 
     init(_ drink: GlanceState.Drink?) {
         self.drink = drink?.key.rawValue
-        name = drink?.name
     }
 
     func perform() async throws -> some IntentResult {
-        try await confirmStrayTap(name)
         if await !DrinkButtonAction.log(drink) {
             try await continueInForeground(alwaysConfirm: false)
         }
@@ -101,21 +83,13 @@ struct LogDrinkInAppIntent: AppIntent {
     @Parameter(title: LocalizedStringResource("Drink", table: "DrinkButton"))
     var drink: String?
 
-    /// Its name as the button shows it.
-    @Parameter(title: LocalizedStringResource("Name", table: "DrinkButton"))
-    var name: String?
-
     init() {}
 
     init(_ drink: GlanceState.Drink?) {
         self.drink = drink?.key.rawValue
-        name = drink?.name
     }
 
     func perform() async throws -> some IntentResult {
-        if #available(watchOS 11.0, *) {
-            try await confirmStrayTap(name)
-        }
         // The app is open by now. When nothing was logged, it shows why.
         _ = await DrinkButtonAction.log(drink)
         return .result()
