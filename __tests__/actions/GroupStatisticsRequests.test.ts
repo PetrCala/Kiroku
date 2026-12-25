@@ -629,6 +629,17 @@ describe('a server that says the user does not compare', () => {
     respond = refuse(409);
     await act(() => result.current.refresh());
     await settle();
+    // They came a moment ago, so there's nothing newer to miss.
+    expect(result.current).toMatchObject({
+      isCovered: true,
+      errorKind: undefined,
+    });
+    expect(await storedSince()).toBe('2026-10-01');
+
+    const later = Date.now() + CONST.GROUP.STATISTICS_REFRESH_INTERVAL;
+    jest.spyOn(Date, 'now').mockReturnValue(later);
+    await act(() => result.current.refresh());
+    await settle();
     expect(result.current).toMatchObject({
       isCovered: true,
       errorKind: 'conflict',
