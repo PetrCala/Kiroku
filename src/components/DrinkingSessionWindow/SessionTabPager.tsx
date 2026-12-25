@@ -26,7 +26,10 @@ import type {
 } from '@react-navigation/native';
 import {ScreenWrapperStatusContext} from '@components/ScreenWrapper';
 import useThemeStyles from '@hooks/useThemeStyles';
-import {hasPoppableInnerStack} from '@libs/Navigation/AppNavigator/getRootNavigatorScreenOptions';
+import {
+  hasPoppableInnerStack,
+  RIGHT_MODAL_SWIPE_BACK_WIDTH,
+} from '@libs/Navigation/AppNavigator/getRootNavigatorScreenOptions';
 import RightModalSwipeBackContext from '@libs/Navigation/AppNavigator/RightModalSwipeBackContext';
 import swallowClickAfterDrag from '@libs/swallowClickAfterDrag';
 import CONST from '@src/CONST';
@@ -98,6 +101,23 @@ function findRightModal(navigation: NavigationProp<ParamListBase>) {
     current = current.getParent<NavigationProp<ParamListBase>>();
   }
   return undefined;
+}
+
+/**
+ * The options that switch the card's swipe back home on or off.
+ *
+ * `gestureEnabled` alone doesn't keep it off. A swipe to Details switches the
+ * card off while the card is tracking that same finger, and gesture-handler
+ * 2.28 turns such a recognizer back on as it resets (fixed in 3.0,
+ * software-mansion/react-native-gesture-handler#4140). The next swipe, back to
+ * Add, then pulled the card along and showed the home screen beside it. A card
+ * with no width to start a swipe in gets no touches, whatever its state.
+ */
+function getCardSwipeOptions(isOn: boolean) {
+  return {
+    gestureEnabled: isOn,
+    gestureResponseDistance: isOn ? RIGHT_MODAL_SWIPE_BACK_WIDTH : 0,
+  };
 }
 
 /**
@@ -190,13 +210,14 @@ function SessionTabPager({
       if (!rightModal) {
         return;
       }
-      rightModal.navigation.setOptions({
-        gestureEnabled:
+      rightModal.navigation.setOptions(
+        getCardSwipeOptions(
           isAddTab &&
-          !isSwiping &&
-          !hasPoppableInnerStack(rightModal.route.state),
-      });
-      return () => rightModal.navigation.setOptions({gestureEnabled: false});
+            !isSwiping &&
+            !hasPoppableInnerStack(rightModal.route.state),
+        ),
+      );
+      return () => rightModal.navigation.setOptions(getCardSwipeOptions(false));
     }, [isAddTab, isSwiping, navigation]),
   );
 
