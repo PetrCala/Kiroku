@@ -328,6 +328,55 @@ describe('the moment the page waits for', () => {
   );
 });
 
+describe('a new card on Home after a finished session', () => {
+  const at = (
+    ago: number,
+    surfaces: PlusNudges['surfaces'] = {},
+    change: Partial<NudgeInput> = {},
+  ) =>
+    shouldShow('HOME_CARD', {
+      ...CALM,
+      history: {momentAt: NOW - ago, surfaces},
+      ...change,
+    });
+
+  it('lets the page go first for two days', () => {
+    expect(at(DAY)).toEqual({isShown: false, reason: 'waits_for_page'});
+    expect(at(2 * DAY - 1).reason).toBe('waits_for_page');
+    expect(at(2 * DAY)).toEqual({isShown: true, reason: 'ok'});
+  });
+
+  it("doesn't wait for a page that is switched off", () => {
+    const off = {nudges: {surfaces: {FULL_SCREEN: {is_on: false}}}};
+    expect(at(DAY, {}, {plan: resolvePlan(off, false)}).reason).toBe('ok');
+  });
+
+  it.each<[string, PlusSurfaceHistory]>([
+    ['one was up last week', {lastShownAt: NOW - 7 * DAY}],
+    ['one was closed last week', closed(7 * DAY)],
+    ['there were two this month', {shownAt: [NOW - 29 * DAY, NOW - 12 * DAY]}],
+  ])("doesn't wait for a page that can't come: %s", (_name, page) => {
+    expect(at(DAY, {FULL_SCREEN: page}).reason).toBe('ok');
+  });
+
+  it('stays when it is up already, or was an hour ago', () => {
+    expect(at(DAY, {}, {isUp: true}).reason).toBe('still_up');
+    expect(at(DAY, {HOME_CARD: {lastShownAt: NOW - HOUR}}).reason).toBe(
+      'still_up',
+    );
+    // A day later it would be a new one.
+    expect(at(DAY, {HOME_CARD: {lastShownAt: NOW - 21 * HOUR}}).reason).toBe(
+      'waits_for_page',
+    );
+  });
+
+  it('is the only one that waits', () => {
+    const history = {momentAt: NOW - DAY};
+    expect(getReason('FULL_SCREEN', {history})).toBe('ok');
+    expect(getReason('FEED_CARD', {history})).toBe('ok');
+  });
+});
+
 describe('the card on Home that nobody answered', () => {
   const at = (ago: number, change: Partial<NudgeInput> = {}) =>
     getReason('HOME_CARD', {

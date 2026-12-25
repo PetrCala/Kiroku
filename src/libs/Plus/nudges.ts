@@ -21,6 +21,9 @@ const SAME_VISIT_MS = HOUR;
 /** How long a finished session waits for its page over Home. */
 const MOMENT_MS = 3 * DAY;
 
+/** For how much of that a new card on Home lets the page go first. */
+const PAGE_FIRST_MS = 2 * DAY;
+
 /** The ones that open, and so keep their distance from each other. */
 const OPENING_SURFACES: readonly PlusSurface[] = ['HOME_CARD', 'FULL_SCREEN'];
 
@@ -51,7 +54,9 @@ type NudgeReason =
   | 'covered'
   | 'max_per_30_days'
   | 'cooldown'
-  | 'between';
+  | 'between'
+  /** The card on Home lets the page over Home go first. */
+  | 'waits_for_page';
 
 type NudgeDecision = {isShown: boolean; reason: NudgeReason};
 
@@ -240,6 +245,44 @@ function getPaceNo(
 }
 
 /**
+ * Whether a finished session still waits for its page over Home. Right after it
+ * the quiet hours keep the page away, so it's kept until a better time comes,
+ * for three days at most.
+ */
+function isMomentWaiting(
+  history: PlusNudges | undefined,
+  now: Timestamp,
+): boolean {
+  return getElapsed(now, history?.momentAt) < MOMENT_MS;
+}
+
+/**
+ * Whether a "no" to the page ends the wait. One that passes in hours doesn't.
+ * The page's own pace does: it's days until the next one, and by then this
+ * session is old.
+ */
+function isMomentOver(reason: NudgeReason): boolean {
+  return reason === 'cooldown' || reason === 'max_per_30_days';
+}
+
+/**
+ * Whether the page over Home may still come for a session that finished in the
+ * last two days. A new card on Home would keep it away for hours, so it waits.
+ * No longer than that: somebody who only ever opens Home never gets the page.
+ */
+function isPageExpected(input: NudgeInput): boolean {
+  const {now, plan, history} = input;
+  if (
+    !plan.nudges.surfaces.FULL_SCREEN.is_on ||
+    getElapsed(now, history?.momentAt) >= PAGE_FIRST_MS
+  ) {
+    return false;
+  }
+  const no = getPaceNo('FULL_SCREEN', input);
+  return !no || !isMomentOver(no);
+}
+
+/**
  * Whether an ad may show in a place right now, and why, or why not.
  * `FULL_SCREEN` needs a moment besides: see `isMomentWaiting`.
  */
@@ -263,29 +306,12 @@ function shouldShow(surface: PlusSurface, input: NudgeInput): NudgeDecision {
   if (isCardStillUp(surface, own, input.now, input.plan)) {
     return {isShown: true, reason: 'still_up'};
   }
-  const no = getPaceNo(surface, input);
+  const no =
+    getPaceNo(surface, input) ??
+    (surface === 'HOME_CARD' && isPageExpected(input)
+      ? 'waits_for_page'
+      : undefined);
   return no ? {isShown: false, reason: no} : {isShown: true, reason: 'ok'};
-}
-
-/**
- * Whether a finished session still waits for its page over Home. Right after it
- * the quiet hours keep the page away, so it's kept until a better time comes,
- * for three days at most.
- */
-function isMomentWaiting(
-  history: PlusNudges | undefined,
-  now: Timestamp,
-): boolean {
-  return getElapsed(now, history?.momentAt) < MOMENT_MS;
-}
-
-/**
- * Whether a "no" to the page ends the wait. One that passes in hours doesn't.
- * The page's own pace does: it's days until the next one, and by then this
- * session is old.
- */
-function isMomentOver(reason: NudgeReason): boolean {
-  return reason === 'cooldown' || reason === 'max_per_30_days';
 }
 
 /** The ads there are. `isFlagOn` answers for the ones that hang on a flag. */
