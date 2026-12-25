@@ -99,15 +99,16 @@ const PLUS_FEATURES = {
     isServerRecordOnly: true,
     isBuilt: true,
   },
-  // How many photos one session can hold.
+  // How many photos one session can hold. Never fewer than the 20 everybody had
+  // before the plan.
   SESSION_PHOTOS: {
     treatment: 'friction',
     free: 20,
     plus: 40,
     base: 20,
     allowed: ['free', 'friction'],
-    freeRange: [5, 60],
-    plusRange: [5, 60],
+    freeRange: [20, 60],
+    plusRange: [20, 60],
     isServerRecordOnly: true,
     isBuilt: true,
   },

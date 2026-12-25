@@ -13,7 +13,7 @@ import type {ResolvedPlan} from '@libs/Plus/resolvePlan';
 import getPlusNow from '@libs/Plus/time';
 import Visibility from '@libs/Visibility';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {Config, UserPrivateData} from '@src/types/onyx';
+import type {Config, Network, UserPrivateData} from '@src/types/onyx';
 import type {Timestamp} from '@src/types/onyx/OnyxCommon';
 import useFeatureFlag from './useFeatureFlag';
 import useIsPlusPlanOn from './useIsPlusPlanOn';
@@ -49,9 +49,10 @@ const HOUR = 60 * 60 * 1000;
 
 const overrideSelector = (config: OnyxEntry<Config>) => config?.plus_plan;
 const recordSelector = (data: OnyxEntry<UserPrivateData>) => data?.plus;
+const timeSkewSelector = (network: OnyxEntry<Network>) => network?.timeSkew;
 
 /**
- * The hour it is, for things that end. Looked at when the app comes to the
+ * The hour it is on this phone, for things that end. Looked at when the app comes to the
  * front and on every render, without a timer: a subscription that ends while
  * somebody has the app open can wait.
  */
@@ -86,6 +87,11 @@ function usePlus(): Plus {
     FeatureFlags.getAccountID,
   );
   const hour = useSyncExternalStore(Visibility.onVisibilityChange, getHour);
+  // How far the phone's clock is off. A wrong date can't lock out who pays.
+  const [timeSkew = 0] = useOnyx(ONYXKEYS.NETWORK, {
+    selector: timeSkewSelector,
+    canBeMissing: true,
+  });
 
   const isB = lab?.balance ? lab.balance === 'B' : isBalanceB;
   const plan = useMemo(
@@ -100,11 +106,20 @@ function usePlus(): Plus {
         serverRecord,
         storeState,
         override: identity,
-        now: getPlusNow(dayOffset, hour),
+        now: getPlusNow(dayOffset, hour + timeSkew),
         accountID,
         isLoaded: isLoaded === true,
       }),
-    [serverRecord, storeState, identity, dayOffset, hour, accountID, isLoaded],
+    [
+      serverRecord,
+      storeState,
+      identity,
+      dayOffset,
+      hour,
+      timeSkew,
+      accountID,
+      isLoaded,
+    ],
   );
   const {hasPlus, hasServerPlus} = state;
   const context = useMemo<AccessContext>(

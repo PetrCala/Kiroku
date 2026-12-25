@@ -12,24 +12,20 @@ import usePlus from '@hooks/usePlus';
 import usePlusFeature from '@hooks/usePlusFeature';
 import usePlusLimit from '@hooks/usePlusLimit';
 import * as FeatureFlags from '@libs/FeatureFlags';
+import CONFIG from '@src/CONFIG';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {PlusRecord} from '@src/types/onyx';
 
-const mockConfig = {IS_IN_PRODUCTION: false, IS_IN_ADHOC: false};
-jest.mock('@src/CONFIG', () => {
-  const actual = jest.requireActual<{default: Record<string, unknown>}>(
-    '@src/CONFIG',
-  );
-  return {
-    __esModule: true,
-    default: new Proxy(actual.default, {
-      get: (target, key: string) =>
-        key in mockConfig
-          ? mockConfig[key as keyof typeof mockConfig]
-          : target[key],
-    }),
-  };
-});
+jest.mock('@src/CONFIG', () => ({
+  __esModule: true,
+  default: {
+    ...jest.requireActual<{default: Record<string, unknown>}>('@src/CONFIG')
+      .default,
+    IS_IN_PRODUCTION: false,
+    IS_IN_ADHOC: false,
+  },
+}));
+const config = CONFIG as {IS_IN_PRODUCTION: boolean};
 // Onyx batches updates through react-dom's unstable_batchedUpdates, which is
 // undefined in this RN test environment; run the callback synchronously.
 jest.mock('react-native-onyx/dist/batch', () => ({
@@ -73,7 +69,7 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
-  mockConfig.IS_IN_PRODUCTION = false;
+  config.IS_IN_PRODUCTION = false;
   await act(async () => {
     await Onyx.clear();
     FeatureFlags.setAccountID(ME);
@@ -148,16 +144,33 @@ describe('with the flag on', () => {
     expect(result.current.hasPlus).toBe(false);
   });
 
+  it("goes by the server's clock when the phone's is wrong", async () => {
+    // The phone is 30 days ahead: by its own date the subscription is over.
+    await merge(() =>
+      Onyx.merge(ONYXKEYS.USER_PRIVATE_DATA, {
+        plus: {...record, expires_at: Date.now() - 25 * DAY},
+      }),
+    );
+    await merge(() => Onyx.set(ONYXKEYS.USER_DATA_HYDRATED, true));
+    const {result} = renderHook(() => usePlus());
+    expect(result.current.hasPlus).toBe(false);
+
+    await merge(() => Onyx.merge(ONYXKEYS.NETWORK, {timeSkew: -30 * DAY}));
+    expect(result.current.hasPlus).toBe(true);
+    await merge(() => Onyx.merge(ONYXKEYS.NETWORK, {timeSkew: 0}));
+    expect(result.current.hasPlus).toBe(false);
+  });
+
   it('follows an override, and variant B for whoever has it', async () => {
     const override = {
       features: {SESSION_PHOTOS: {free: 30}},
-      variant_b: {features: {SESSION_PHOTOS: {free: 10}}},
+      variant_b: {features: {SESSION_PHOTOS: {free: 25}}},
     };
     await setConfig({KIROKU_PLUS: true}, override);
     const {result} = renderHook(() => usePlusLimit('SESSION_PHOTOS'));
     expect(result.current).toBe(30);
     await setConfig({KIROKU_PLUS: true, KIROKU_PLUS_B: true}, override);
-    expect(result.current).toBe(10);
+    expect(result.current).toBe(25);
   });
 });
 
@@ -183,7 +196,7 @@ describe('the lab', () => {
   });
 
   it('counts for nothing in a build for the stores', async () => {
-    mockConfig.IS_IN_PRODUCTION = true;
+    config.IS_IN_PRODUCTION = true;
     await merge(() => Onyx.set(ONYXKEYS.PLUS_LAB, LAB));
     const {result} = renderHook(() => usePlus());
     expect(result.current.isPlanOn).toBe(false);
