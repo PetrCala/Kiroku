@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useRef} from 'react';
 import type {ReactNode} from 'react';
 import {View} from 'react-native';
 import Button from '@components/Button';
@@ -27,8 +27,10 @@ import type {GroupID, GroupStatisticsView} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import FigureCard from './FigureCard';
 import FigureTabs from './FigureTabs';
-import PairCards from './PairCards';
+import PairFigures from './PairFigures';
 import PairSheet from './PairSheet';
+import type {PairSheetRef} from './PairSheet';
+import StatisticsNote from './StatisticsNote';
 import StatisticsSkeleton, {
   PairSkeleton,
   StatisticsScreenSkeleton,
@@ -91,9 +93,7 @@ function Comparison({groupID, state, footer}: ComparisonProps) {
     goBy,
     switchReference,
   } = useGroupComparison(groupID, group, userID);
-  // The sheet keeps its content while it slides away.
-  const [openedID, setOpenedID] = useState<UserID>();
-  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const sheetRef = useRef<PairSheetRef>(null);
 
   // As many as there can be, until it's known who of them compares.
   const count =
@@ -101,16 +101,6 @@ function Comparison({groupID, state, footer}: ComparisonProps) {
     getFriendsInGroup(group, userID, friends, blocked).length + 1;
   const expectedRowCount = Math.min(count, MAX_EXPECTED_ROWS);
   const isPair = count === 2 && people?.at(0)?.isMe !== false;
-
-  const openedCards =
-    openedID && people && isCovered
-      ? getPairCards(people, openedID, context)
-      : [];
-  // Whoever is gone has no cards. The sheet closes for good then, so that it
-  // doesn't open by itself should they come back.
-  if (isSheetOpen && (isPair || openedCards.length === 0)) {
-    setIsSheetOpen(false);
-  }
 
   if (!isViewLoaded) {
     return <StatisticsScreenSkeleton rowCount={expectedRowCount} />;
@@ -145,8 +135,7 @@ function Comparison({groupID, state, footer}: ComparisonProps) {
       openMonth();
       return;
     }
-    setOpenedID(otherID);
-    setIsSheetOpen(true);
+    sheetRef.current?.open(otherID);
   };
 
   // The server can know of a choice this device hasn't heard of ("not sharing").
@@ -155,16 +144,6 @@ function Comparison({groupID, state, footer}: ComparisonProps) {
     state.refresh();
     refresh();
   };
-
-  const renderNote = (hasUnits: boolean) => (
-    <Text
-      style={[styles.statsNote, styles.statsAfterword]}
-      testID="group-statistics-note">
-      {hasUnits
-        ? `${translate('groups.statistics.note')} ${translate('groups.statistics.noteUnits')}`
-        : translate('groups.statistics.note')}
-    </Text>
-  );
 
   // Whoever compares only days has nothing to choose from, and this instead.
   const compareMore =
@@ -176,24 +155,21 @@ function Comparison({groupID, state, footer}: ComparisonProps) {
       />
     );
 
-  /** The two side by side, with whatever else there is to say about them. */
-  const renderPair = (otherID: UserID, cards: typeof openedCards) => {
+  /** The two side by side. Whoever is gone has no cards, and so nothing here. */
+  const renderPair = (otherID: UserID) => {
+    const cards =
+      people && isCovered ? getPairCards(people, otherID, context) : [];
     const other = people?.find(person => person.userID === otherID);
-    return (
-      <>
-        <PairCards
-          cards={cards.map(describeCard)}
-          isOtherDaysOnly={figures.length > 1 && other?.level === 'days'}
-          onOpenMonth={openMonth}
-        />
-        {renderNote(cards.some(card => card.figure === 'units'))}
-        <GroupQuietLink
-          text={translate('groups.statistics.pair.openProfile')}
-          onPress={() => openFromPair(ROUTES.PROFILE.getRoute(otherID))}
-          testID="group-statistics-open-profile"
-        />
-      </>
-    );
+    return cards.length > 0 ? (
+      <PairFigures
+        otherID={otherID}
+        cards={cards}
+        describeCard={describeCard}
+        isOtherDaysOnly={figures.length > 1 && other?.level === 'days'}
+        onOpenMonth={openMonth}
+        onOpen={openFromPair}
+      />
+    ) : null;
   };
 
   const renderPeople = () => {
@@ -204,7 +180,7 @@ function Comparison({groupID, state, footer}: ComparisonProps) {
     if (isPair && otherID) {
       return (
         <>
-          {renderPair(otherID, getPairCards(people, otherID, context))}
+          {renderPair(otherID)}
           {compareMore}
         </>
       );
@@ -222,7 +198,7 @@ function Comparison({groupID, state, footer}: ComparisonProps) {
             {translate('groups.statistics.onlyYou')}
           </Text>
         )}
-        {renderNote(figure === 'units')}
+        <StatisticsNote hasUnits={figure === 'units'} />
         {compareMore}
       </>
     );
@@ -339,15 +315,13 @@ function Comparison({groupID, state, footer}: ComparisonProps) {
           {isLoading ? null : footer}
         </View>
       </ScrollView>
-      {!!openedID && (
-        <PairSheet
-          isVisible={isSheetOpen}
-          periodName={periodName}
-          comparison={comparison}
-          onClose={() => setIsSheetOpen(false)}>
-          {openedCards.length > 0 ? renderPair(openedID, openedCards) : null}
-        </PairSheet>
-      )}
+      <PairSheet
+        ref={sheetRef}
+        periodName={periodName}
+        comparison={comparison}
+        // On the screen itself where there are only two.
+        renderPair={otherID => (isPair ? null : renderPair(otherID))}
+      />
     </>
   );
 }
