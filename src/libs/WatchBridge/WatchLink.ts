@@ -16,7 +16,8 @@ import * as Device from '@userActions/Device';
 import CONST from '@src/CONST';
 import type {WatchBridgeModule} from './types';
 
-type LinkCode = {uid: string; code: string; expiresAt: number};
+/** Signing in again, also to the same account, makes a new `User`. */
+type LinkCode = {user: User; code: string; freshUntil: number};
 
 /** What the watch routes answer. The last two come with a link code only. */
 type WatchRouteAnswer = {
@@ -28,8 +29,11 @@ type WatchRouteAnswer = {
 
 const WatchBridge: WatchBridgeModule | undefined = NativeModules?.WatchBridge;
 
-/** A code is valid for 30 days. One with less than this left is replaced. */
-const RENEW_BEFORE_EXPIRY_MS = 3 * 24 * 60 * 60 * 1000;
+/**
+ * A code the watch hasn't used by then is replaced, although it is valid for
+ * longer: the watch may have been refused with it, and has no way to say so.
+ */
+const LINK_CODE_FRESH_MS = 24 * 60 * 60 * 1000;
 
 /** The longest a request for a code may take, so that it can't block the next. */
 const LINK_CODE_TIMEOUT_MS = 15 * 1000;
@@ -46,10 +50,7 @@ let linkCode: LinkCode | undefined;
 /** Whose code is being asked for, so there is one request at a time. */
 let requestingUser: User | undefined;
 
-/**
- * The login that is being signed out. No code may be asked for or kept for it.
- * Signing in again, also to the same account, makes a new `User`.
- */
+/** The login that is being signed out. No code may be asked for or kept for it. */
 let leavingUser: User | undefined;
 
 /** The unlink on its way, so concurrent sign-outs share one. */
@@ -114,17 +115,17 @@ function isStandalone(): boolean | undefined {
     : undefined;
 }
 
-/** The code to send to this account's watch, if there is one. */
-function getLinkCode(uid: string): string | undefined {
-  return isStandalone() && linkCode?.uid === uid ? linkCode.code : undefined;
+/** The code to send to the watch in this login, if there is one. */
+function getLinkCode(user: User): string | undefined {
+  return isStandalone() && linkCode?.user === user ? linkCode.code : undefined;
 }
 
 /**
  * Asks the server for a code when the watch needs one: its app is installed, it
- * isn't linked, and the code at hand is missing or about to expire. A sign-out
- * ends the link, whatever the watch still reports, so the native module says
- * there is none until the watch has used a code from this login. Whatever goes
- * wrong means "not now": nothing is retried here, and the next call to this
+ * isn't linked, and the code at hand is missing or no longer fresh. Every
+ * sign-in brings a new code, whatever the watch still reports, so the native
+ * module says it isn't linked until it has used one from this login. Whatever
+ * goes wrong means "not now": nothing is retried here, and the next call to this
  * tries again.
  *
  * @returns whether there is a new code to send
@@ -151,8 +152,7 @@ async function refreshLinkCode(): Promise<boolean> {
       return false;
     }
     const hasFreshCode =
-      linkCode?.uid === user.uid &&
-      linkCode.expiresAt - Date.now() > RENEW_BEFORE_EXPIRY_MS;
+      linkCode?.user === user && Date.now() < linkCode.freshUntil;
     if (!isWatchAppInstalled || hasFreshCode || requestingUser === user) {
       return false;
     }
@@ -169,9 +169,9 @@ async function refreshLinkCode(): Promise<boolean> {
         return false;
       }
       linkCode = {
-        uid: user.uid,
+        user,
         code: answer.linkCode,
-        expiresAt: answer.expiresAt,
+        freshUntil: Math.min(Date.now() + LINK_CODE_FRESH_MS, answer.expiresAt),
       };
       return true;
     } finally {

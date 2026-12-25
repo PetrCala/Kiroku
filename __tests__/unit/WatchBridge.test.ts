@@ -52,13 +52,20 @@ jest.mock('@libs/DrinkingSessionUtils', () => ({
   getSessionTimezone: (session?: DrinkingSession) => session?.timezone ?? 'UTC',
 }));
 
+/** Until the environment is known, the root is another server's. */
+let mockIsEnvironmentKnown = false;
 jest.mock('@libs/ApiUtils', () => ({
   getKirokuApiEnv: jest.fn(() => 'dev'),
-  getKirokuApiRoot: () => 'https://api.test',
+  getKirokuApiRoot: () =>
+    mockIsEnvironmentKnown ? 'https://api.test' : 'https://default.test',
 }));
 
 jest.mock('@libs/Environment/Environment', () => ({
-  getEnvironment: () => Promise.resolve('development'),
+  getEnvironment: () =>
+    Promise.resolve().then(() => {
+      mockIsEnvironmentKnown = true;
+      return 'development';
+    }),
 }));
 
 const mockFlags = {standalone: false, hasConfig: true};
@@ -98,7 +105,8 @@ const {connect: connectToOnyx} = jest.requireMock<{connect: jest.Mock}>(
 const EXPIRATION_TIME = '2026-07-08T12:00:00.000Z';
 const EXPIRATION_MS = 1783512000000;
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 
 type MockUser = {
   uid: string;
@@ -190,9 +198,11 @@ type ServerAnswer = {
 
 const requestLinkCode = jest.fn<Promise<ServerAnswer>, [RequestInit]>();
 const requestUnlink = jest.fn<Promise<ServerAnswer>, [RequestInit]>();
+const requestedUrls: string[] = [];
 
 /** `fetch`, with a mock of its own for each of the two routes. */
 async function fakeFetch(url: string, init: RequestInit) {
+  requestedUrls.push(url);
   const route = new Map([
     ['https://api.test/v1/watch/link-code', requestLinkCode],
     ['https://api.test/v1/watch/unlink', requestUnlink],
@@ -244,6 +254,8 @@ describe('WatchBridge', () => {
     jest.clearAllMocks();
     mockFlags.standalone = false;
     mockFlags.hasConfig = true;
+    mockIsEnvironmentKnown = false;
+    requestedUrls.length = 0;
     mockGetWatchState.mockResolvedValue({isWatchAppInstalled: true});
     requestLinkCode.mockReset().mockResolvedValue(linkCodeAnswer('code-1'));
     requestUnlink.mockReset().mockResolvedValue({jsonCode: 200});
@@ -502,6 +514,13 @@ describe('WatchBridge', () => {
       });
     });
 
+    it('is asked for on the server of the environment, once that is known', async () => {
+      start();
+      comeToForeground();
+      await waitForPush();
+      expect(requestedUrls).toEqual(['https://api.test/v1/watch/link-code']);
+    });
+
     it.each<[string, () => void]>([
       ['the app comes to the front', comeToForeground],
       ['the watch reports a change', reportWatchChange],
@@ -635,21 +654,33 @@ describe('WatchBridge', () => {
       },
     );
 
-    it('is kept until it is about to expire', async () => {
-      start();
-      comeToForeground();
-      await waitForPush();
-      comeToForeground();
-      await waitForPush();
-      expect(requestLinkCode).toHaveBeenCalledTimes(1);
+    it.each([
+      ['a day', 30 * DAY_MS, DAY_MS],
+      ['the time it is valid for, if that is shorter', HOUR_MS, HOUR_MS],
+    ])(
+      'is replaced after %s when the watch has not used it',
+      async (_time, validForMs, freshForMs) => {
+        requestLinkCode.mockResolvedValue(linkCodeAnswer('code-1', validForMs));
+        start();
+        const fetchedAt = Date.now();
+        comeToForeground();
+        await waitForPush();
 
-      requestLinkCode.mockResolvedValue(linkCodeAnswer('code-2', 60 * DAY_MS));
-      jest.setSystemTime(Date.now() + 28 * DAY_MS);
-      comeToForeground();
-      await waitForPush();
-      expect(requestLinkCode).toHaveBeenCalledTimes(2);
-      expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-2'});
-    });
+        requestLinkCode.mockResolvedValue(
+          linkCodeAnswer('code-2', 30 * DAY_MS),
+        );
+        jest.setSystemTime(fetchedAt + freshForMs - 60 * 1000);
+        comeToForeground();
+        await waitForPush();
+        expect(requestLinkCode).toHaveBeenCalledTimes(1);
+
+        jest.setSystemTime(fetchedAt + freshForMs + 60 * 1000);
+        comeToForeground();
+        await waitForPush();
+        expect(requestLinkCode).toHaveBeenCalledTimes(2);
+        expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-2'});
+      },
+    );
 
     it('is forgotten once the watch is linked, and asked for again when it no longer is', async () => {
       start();
@@ -703,6 +734,73 @@ describe('WatchBridge', () => {
       });
       expect(JSON.stringify(sentPayloads())).not.toContain('code-1');
     });
+
+    it.each<[string, string]>([
+      ['another account', 'uid-7'],
+      ['the same account', 'uid-42'],
+    ])(
+      'at hand is not sent in a later login of %s',
+      async (_account, nextUid) => {
+        const auth = start();
+        comeToForeground();
+        await waitForPush();
+        expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-1'});
+
+        // Before anything has asked whether the code still counts.
+        auth.currentUser = makeUser(nextUid);
+        await pushCredentialToWatch();
+        expect(sentPayloads().at(-1)).toMatchObject({uid: nextUid});
+        expect(sentPayloads().at(-1)).not.toHaveProperty('linkCode');
+      },
+    );
+
+    it('for the next account outlives a late answer for the last one', async () => {
+      const lateAnswer = defer<ServerAnswer>();
+      requestLinkCode.mockReturnValueOnce(lateAnswer.promise);
+      const auth = start();
+      signInOrRefreshToken(auth);
+      await waitForPush();
+
+      auth.currentUser = makeUser('uid-7');
+      requestLinkCode.mockResolvedValue(linkCodeAnswer('code-2'));
+      signInOrRefreshToken(auth);
+      await waitForPush();
+      lateAnswer.resolve(linkCodeAnswer('code-1'));
+      await waitForPush();
+
+      comeToForeground();
+      await waitForPush();
+      expect(requestLinkCode).toHaveBeenCalledTimes(2);
+      expect(sentPayloads().at(-1)).toMatchObject({
+        uid: 'uid-7',
+        linkCode: 'code-2',
+      });
+    });
+
+    it.each<[string, () => Promise<unknown>]>([
+      ['a person signed out', () => WatchBridge.unlink()],
+      ['the login ended by itself', () => Promise.resolve()],
+    ])(
+      'that was not used is replaced after %s and the same account is back',
+      async (_reason, leave) => {
+        const auth = start();
+        comeToForeground();
+        await waitForPush();
+        expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-1'});
+
+        requestLinkCode.mockResolvedValue(linkCodeAnswer('code-2'));
+        mockUpdateCredential.mockClear();
+        await leave();
+        auth.currentUser = null;
+        signInOrRefreshToken(auth);
+        auth.currentUser = makeUser();
+        signInOrRefreshToken(auth);
+        await waitForPush();
+        expect(requestLinkCode).toHaveBeenCalledTimes(2);
+        expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-2'});
+        expect(JSON.stringify(sentPayloads())).not.toContain('code-1');
+      },
+    );
 
     describe('after a sign-in', () => {
       /**
@@ -822,7 +920,7 @@ describe('WatchBridge', () => {
         expect(requestLinkCode).toHaveBeenCalledTimes(2);
       });
 
-      it('is replaced near its end while the watch still reports the old link', async () => {
+      it('is replaced after a day while the watch still reports the old link', async () => {
         const auth = start(null);
         signInOrRefreshToken(auth);
         auth.currentUser = makeUser();
@@ -830,15 +928,13 @@ describe('WatchBridge', () => {
         await waitForPush();
         expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-1'});
 
-        requestLinkCode.mockResolvedValue(
-          linkCodeAnswer('code-2', 60 * DAY_MS),
-        );
-        jest.setSystemTime(Date.now() + 20 * DAY_MS);
+        requestLinkCode.mockResolvedValue(linkCodeAnswer('code-2'));
+        jest.setSystemTime(Date.now() + 23 * HOUR_MS);
         comeToForeground();
         await waitForPush();
         expect(requestLinkCode).toHaveBeenCalledTimes(1);
 
-        jest.setSystemTime(Date.now() + 8 * DAY_MS);
+        jest.setSystemTime(Date.now() + 2 * HOUR_MS);
         comeToForeground();
         await waitForPush();
         expect(requestLinkCode).toHaveBeenCalledTimes(2);

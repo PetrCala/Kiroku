@@ -132,7 +132,7 @@ async function pushCredentialToWatch(): Promise<void> {
       return;
     }
     const standalone = WatchLink.isStandalone();
-    const linkCode = WatchLink.getLinkCode(user.uid);
+    const linkCode = WatchLink.getLinkCode(user);
     const payload: WatchCredentialPayload = {
       idToken: result.token,
       uid: user.uid,
