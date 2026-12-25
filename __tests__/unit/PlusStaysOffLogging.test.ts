@@ -13,14 +13,21 @@ import path from 'path';
 
 const SRC = path.join(__dirname, '../../src');
 
-/** From the button to the write. A folder counts with everything in it. */
+/**
+ * From the button to the write, joining somebody else's session and claiming
+ * drinks in it included. A folder counts with everything in it.
+ */
 const LOGGING_PATHS = [
   'components/DrinkingSessionWindow',
   'components/LiveSessionCard.tsx',
   'components/DrinkTypesView.tsx',
+  'components/StartSessionButtonAndPopover.tsx',
+  'components/SharedSession',
   'hooks/useAddDrinks.ts',
   'hooks/useAddRound.ts',
   'hooks/useDrinkProfile.ts',
+  'hooks/useOpenSharedSession.ts',
+  'hooks/useSharedSessionJoin.ts',
   'libs/DrinkingSessionUtils.ts',
   'libs/SessionEntries',
   'libs/actions/DrinkingSession.ts',
@@ -28,11 +35,19 @@ const LOGGING_PATHS = [
   'libs/actions/LateDrinks.ts',
   'libs/actions/ServingDetails.ts',
   'libs/actions/SessionOps.ts',
+  'libs/actions/SharedSession.ts',
+  'libs/actions/SharedSessionJoin.ts',
   'libs/actions/SharedSessionOps.ts',
+  'screens/DrinkingSession/LiveSessionScreen.tsx',
+  'screens/SharedSession/AcceptSessionInviteScreen.tsx',
+  'screens/SharedSession/ClaimDrinksScreen.tsx',
+  'screens/SharedSession/JoinSessionCodeScreen.tsx',
+  'screens/SharedSession/JoinSharedSessionScreen.tsx',
 ];
 
+/** A file or a folder named after it. */
 const PLUS_IMPORT =
-  /from\s+'[^']*(\/Plus(\/[^']*)?|\/PlusFakeStore|\/usePlus\w*|\/useIsPlus\w*|\/useNudge\w*)'/;
+  /from\s+'[^']*\/(Plus|usePlus|useIsPlus|useNudge)\w*(\/[^']*)?'/;
 
 function listFiles(target: string): string[] {
   if (!fs.existsSync(target)) {
@@ -50,6 +65,7 @@ describe('logging a drink', () => {
       "import {canUse} from '@libs/Plus/access';",
       "import * as Plus from './Plus';",
       "import useNudge from './useNudge';",
+      "import PlusLimitGate from '@components/PlusLimitSheet/PlusLimitGate';",
     ].forEach(line => expect(line).toMatch(PLUS_IMPORT));
     expect("import Plus from '@assets/images/plus.svg';").not.toMatch(
       PLUS_IMPORT,
