@@ -25,6 +25,7 @@ jest.mock('@libs/Navigation/Navigation', () => ({
   __esModule: true,
   default: {navigate: (route: string) => mockNavigate(route) as unknown},
 }));
+// For the supporter badge, which is back while the plan is off.
 jest.mock('@context/global/FirebaseContext', () => ({
   useFirebase: () => ({auth: {currentUser: {uid: 'me'}}}),
 }));
