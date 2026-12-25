@@ -139,12 +139,25 @@ const CONST = {
     // `isGroupsEnabled`. Whatever starts or joins a session from a group also
     // needs shared sessions (`useGroupSessionsEnabled`).
     GROUPS: false,
+    // Kiroku Plus (docs/premium.md): the plan's page, the gates, the ads and
+    // the coin. With it off every gate is open and every limit is what it was
+    // before. Off in every build, internal ones included, until the store
+    // products and kiroku-api's side are in place. Read it through `usePlus`.
+    KIROKU_PLUS: false,
+    // Which of Plus's two balances: with it on, `variant_b` in
+    // `config/plus_plan` counts too. Does nothing by itself.
+    KIROKU_PLUS_B: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be
   // swapped at any moment belongs here, so never one that decides how data is
   // written. `FeatureFlags` checks the names against `FEATURES` at compile
   // time. See docs/experiments.md.
-  EXPERIMENT_READY_FLAGS: ['SESSION_FEED', 'AA_CHECK'],
+  EXPERIMENT_READY_FLAGS: [
+    'SESSION_FEED',
+    'AA_CHECK',
+    'KIROKU_PLUS',
+    'KIROKU_PLUS_B',
+  ],
   // Defaults that replace `FEATURES` on internal test installs: TestFlight and
   // the Play internal track, which `getEnvironment()` reports as staging. The
   // store install of the same binary keeps `FEATURES`, and a remote override
@@ -983,6 +996,8 @@ const CONST = {
     // kiroku-api's clock in epoch ms on every response, for the server-time
     // offset (see `HttpUtils` and `DateUtils.getServerTime`).
     SERVER_TIME_HEADER: 'X-Server-Time',
+    // This app's version, on every request to kiroku-api.
+    APP_VERSION_HEADER: 'X-Kiroku-App-Version',
     NETWORK_STATUS: {
       ONLINE: 'online',
       OFFLINE: 'offline',

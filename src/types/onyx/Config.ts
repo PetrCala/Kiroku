@@ -57,6 +57,13 @@ type Config = {
   experiments?: ExperimentEntries;
 
   /**
+   * Remote changes to the plan of Kiroku Plus (docs/premium.md, 5.2). Edited by
+   * hand, so it's read only through `libs/Plus/resolvePlan`, which checks it
+   * value by value
+   */
+  plus_plan?: unknown;
+
+  /**
    * How many hours of inactivity before the server's sweep auto-closes an
    * ongoing session (kiroku-api `POST /v1/jobs/close-stale-sessions`). Absent
    * means the sweep is off for this environment, so nothing auto-closes. A

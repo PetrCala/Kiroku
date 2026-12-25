@@ -270,6 +270,18 @@ const ONYXKEYS = {
    *  carries no user data. */
   TIP_JAR_PROMPT: 'tipJarPrompt',
 
+  /** What this phone's store last said about Kiroku Plus, with the account it's
+   *  about. Read it through `usePlus`. */
+  PLUS_STORE_STATE: 'plusStoreState',
+
+  /** When our own ads came up and what was done with them. Device-level like
+   *  TIP_JAR_PROMPT, survives sign-out, carries no user data. */
+  PLUS_NUDGES: 'plusNudges',
+
+  /** What a tester set in the Plus lab. Read and written only in test builds,
+   *  see `@libs/Plus/lab`. */
+  PLUS_LAB: 'plusLab',
+
   /** The last time a user has sent a verification email */
   VERIFY_EMAIL_SENT: 'verifyEmailSent',
 
@@ -504,6 +516,9 @@ type OnyxValuesMapping = {
   [ONYXKEYS.APP_UPDATE_DISMISSED]: Timestamp;
   [ONYXKEYS.TIPS_GIVEN]: number;
   [ONYXKEYS.TIP_JAR_PROMPT]: OnyxTypes.TipJarPrompt;
+  [ONYXKEYS.PLUS_STORE_STATE]: OnyxTypes.PlusStoreState;
+  [ONYXKEYS.PLUS_NUDGES]: OnyxTypes.PlusNudges;
+  [ONYXKEYS.PLUS_LAB]: OnyxTypes.PlusLab;
   [ONYXKEYS.VERIFY_EMAIL_SENT]: Timestamp;
   [ONYXKEYS.VERIFY_EMAIL_SEND_FAILED]: string;
   [ONYXKEYS.IS_BETA]: boolean;

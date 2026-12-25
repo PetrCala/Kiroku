@@ -77,6 +77,10 @@ import type {
 import type Preferences from './Preferences';
 import type PushNotificationPrompt from './PushNotificationPrompt';
 import type TipJarPrompt from './TipJarPrompt';
+import type PlusLab from './PlusLab';
+import type PlusNudges from './PlusNudges';
+import type PlusRecord from './PlusRecord';
+import type PlusStoreState from './PlusStoreState';
 import type {
   PreferencesList,
   UnitsToColors,
@@ -212,6 +216,10 @@ export type {
   PreferencesList,
   PushNotificationPrompt,
   TipJarPrompt,
+  PlusLab,
+  PlusNudges,
+  PlusRecord,
+  PlusStoreState,
   Profile,
   ProfileList,
   ReasonForLeaving,
