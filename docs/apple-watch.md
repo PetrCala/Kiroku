@@ -26,7 +26,7 @@ A change to the app should keep these counts.
 The phone's drink wheel, with its middle row grown into the Add button.
 
 - The middle of the screen is one large button: the drink's picture, its name, the serving that will be logged, and a plus.
-- The crown turns the drinks, in the user's own order, round and round. So does a vertical drag. A tap on the drink above or below turns the wheel to it. **Turning never logs.**
+- The crown turns the drinks, in the user's own order, round and round. So does a vertical drag. A tap on the drink above or below turns the wheel to it. **Turning never logs.** That's why the wheel takes a drag from 12 points on, before the pages get it, and turns the page itself when the finger goes sideways: left to the button, a short flick counts as a tap.
 - A tap logs one drink, now. So does the double tap gesture, on the watches that have it.
 - After logging, the button is ready again at once.
 - The wheel starts on the session's latest drink, and before the first one on the top of the user's order. It follows a drink logged on another device until the user turns it. If the user turned it and logged nothing, it goes back to its start once the wrist has been down for 30 seconds: a forgotten turn must not decide the next tap. It goes back at once when the drink turned to leaves the wheel, because it counts nothing any more.
