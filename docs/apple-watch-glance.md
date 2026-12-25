@@ -51,6 +51,12 @@ One widget, four families. Every family opens `kiroku-watch://add` when tapped o
 | `accessoryCorner`         | the units figure, with the word and the elapsed time along the edge    | the mark, "Kiroku" on the edge   | the same                               |
 | `accessoryInline`         | "4.5 units"                                                           | "Kiroku"                         | "Kiroku"                               |
 
+![The widget in the Smart Stack before and after one tap, and the app opened afterwards](images/apple-watch-widget.webp)
+
+![The widget on the Siri Modular face before and after one tap](images/apple-watch-widget-face.webp)
+
+![The widget during a session, late in a long one, without a session and signed out: in colour, tinted, dimmed and private](images/apple-watch-widget-states.webp)
+
 - **The button says what it logs.** It carries the drink's icon and name, never a bare plus, so nothing is logged that wasn't on screen. It is the largest thing in the widget.
 - **The units look as they do on the phone:** the figure in the normal text colour, the four-step scale next to it in the user's own palette, filled up to the current step in one colour. On a tinted face the scale takes the face's colour.
 - **The ring isn't a goal.** It is the same scale as the phone's line. Nothing on these surfaces rewards a higher number.
@@ -89,7 +95,7 @@ There is one live session and one queue of unsent changes per process, and the a
 
 - **What crosses over** is only what is drawn: start time, the units figure and its word, the scale step and colour, the next drink. Not the credential, the session's name, its note or its id.
 - **Why the keychain and not an App Group.** An App Group has to be registered with Apple, and adding one to the watch app would replace its existing profiles. The keychain group is covered by every profile we have (`<team>.*`, read from a build of 2026-12-25). The app's own group is listed first in its entitlements, so everything the app stored before, the token included, stays out of the widget's reach.
-- **Stale numbers** are the main complaint about watch complications in other apps' reviews. Six hours after the last update, a running session drops back to the state without numbers. A wrong figure is worse than none.
+- **Stale numbers** are the main complaint about watch complications in other apps' reviews. Six hours after the last update, a running session drops back to the state without numbers. A wrong figure is worse than none. The same goes for a record the clock says is in the future.
 - **Phone drinks.** The phone's push wakes the watch app in the background, and it publishes from there. watchOS decides when, so the face can lag behind the phone by minutes.
 
 **Rising in the Smart Stack.** The widget tells the system it is relevant while a session is running, and at no other time. No usual hours, no places, no suggestions to start: the same rule as for notifications, nothing nudges towards drinking.
