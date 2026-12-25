@@ -79,9 +79,10 @@ const DayOverviewModalStackNavigator =
       getComponent: () =>
         require<ReactComponentModule>('@screens/DayOverview/DayOverviewScreen')
           .default,
-      // The screen owns a horizontal swipe-back gesture (SwipeBackGestureDetector
-      // in DayOverviewListView). Disable the stack's own swipe-back so the two
-      // don't race on iOS — our gesture works on both platforms.
+      // There's nothing to go back to in this stack. A friend's list of days has
+      // a swipe-back of its own (SwipeBackGestureDetector in
+      // DayOverviewListView), which this one would race on iOS. The user's own
+      // list goes back from the edge of the screen, with the modal's gesture.
       options: {gestureEnabled: false},
     },
   });

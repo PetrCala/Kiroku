@@ -3697,6 +3697,11 @@ const staticStyles = (theme: ThemeColors) =>
       bottom: 20,
     },
 
+    // The last result clears the add button.
+    ownSessionSearchContent: {
+      paddingBottom: 96,
+    },
+
     dayOverviewSkeletonTile: {
       minHeight: 84,
       borderRadius: 8,

@@ -16,6 +16,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import SessionFeedCard from '@components/SessionFeed/SessionFeedCard';
+import type {SessionFeedCardProps} from '@components/SessionFeed/SessionFeedCard';
 import SessionFeedMenu from '@components/SessionFeed/SessionFeedMenu';
 import openFeedSession from '@components/SessionFeed/openFeedSession';
 import type {SessionPhotoViewerProps} from '@components/SessionPhotoViewer/types';
@@ -29,6 +30,12 @@ import * as SessionDelete from '@userActions/SessionDelete';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 import type {DrinkingSession, Preferences, Profile} from '@src/types/onyx';
+
+// Not shown but used, so these have to be what the app has.
+const mockDateFormats: Record<string, string> = {
+  'sessionMenu.dayFormat': 'MMM d',
+  'sessionMenu.dayWithYearFormat': 'MMM d, yyyy',
+};
 
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
@@ -47,7 +54,9 @@ jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
   default: () => ({
     translate: (key: string, params?: Record<string, unknown>) =>
-      params ? `${key}:${JSON.stringify(params)}` : key,
+      mockDateFormats[key] ??
+      (params ? `${key}:${JSON.stringify(params)}` : key),
+    preferredLocale: 'en',
   }),
 }));
 jest.mock('@hooks/useCurrentUserPreferences', () => ({
@@ -235,6 +244,24 @@ function makeItem(
 const onOpen = jest.fn();
 const onOpenMenu = jest.fn();
 
+/** The card without a menu, as a list can have it. */
+function cardWithoutMenu(
+  item: SessionFeedItem,
+  options: Pick<SessionFeedCardProps, 'onLongPress' | 'isDated'> = {},
+) {
+  return (
+    <SessionFeedCard
+      item={item}
+      profile={profile}
+      preferences={preferences}
+      now={NOW}
+      onOpen={onOpen}
+      onLongPress={options.onLongPress}
+      isDated={options.isDated}
+    />
+  );
+}
+
 function renderCard(item: SessionFeedItem) {
   return render(
     <SessionFeedCard
@@ -292,6 +319,29 @@ describe('SessionFeedCard', () => {
     fireEvent.press(screen.getByTestId('session-feed-menu-s1'));
     expect(onOpenMenu).toHaveBeenCalledWith(item);
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('has no "..." without a menu, and edits on a long press if it may', () => {
+    const item = makeItem({}, true);
+    const onLongPress = jest.fn();
+    const {rerender} = render(cardWithoutMenu(item));
+    expect(screen.queryByTestId('session-feed-menu-s1')).toBeNull();
+    fireEvent(card(), 'longPress');
+
+    rerender(cardWithoutMenu(item, {onLongPress}));
+    fireEvent(card(), 'longPress');
+    expect(onLongPress.mock.calls).toEqual([[item]]);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('says the day itself in a list that goes back years', () => {
+    const {rerender} = render(cardWithoutMenu(makeItem(), {isDated: true}));
+    expect(screen.getByText('Advent market · Dec 13')).toBeTruthy();
+    expect(label()).toContain('Marek, Advent market, Dec 13');
+
+    const older = makeItem({start_time: Date.UTC(2024, 11, 2, 18)});
+    rerender(cardWithoutMenu(older, {isDated: true}));
+    expect(screen.getByText('Advent market · Dec 2, 2024')).toBeTruthy();
   });
 
   it('badges a running session and counts its time so far', () => {

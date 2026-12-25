@@ -9,6 +9,8 @@ import DrinkingSessionOverview from '@components/DrinkingSessionOverview';
 import useSessionMenu from '@components/SessionMenu/useSessionMenu';
 import SwipeBackGestureDetector from '@components/SwipeBackGestureDetector';
 import {closeOpenSwipeRow} from '@components/SwipeToRevealRow/openSwipeRow';
+import useInitialListScroll from '@hooks/useInitialListScroll';
+import type {ListLanding} from '@hooks/useInitialListScroll';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useDrinkProfile from '@hooks/useDrinkProfile';
@@ -216,15 +218,6 @@ function DayOverviewListView({
   }, [initialDay, dayHeaderIndexByDay, sortedDayKeys]);
 
   const listRef = useRef<FlashListRef<ListItem>>(null);
-  const hasAppliedInitialScrollRef = useRef(false);
-  // FlashList v2 renders nothing on its first cycle: it measures itself and its
-  // rows, then fires `onLoad`. Only after that are the real row heights known.
-  // The initial centering scroll must wait for it — applied earlier (e.g. in a
-  // mount effect, as this used to do) it runs against v2's 200px-per-row
-  // default estimate, lands at the wrong offset, and on Android leaves the list
-  // blank until a manual scroll re-engages the renderer (the reported bug).
-  // This flips true in `onLoad`.
-  const hasLoadedRef = useRef(false);
   // Whether the user has actually dragged the list. Until they do, the only
   // scroll is our programmatic centering, so there's no new position to sync —
   // gating the write on a real drag keeps an open-and-close-without-moving a
@@ -235,83 +228,33 @@ function DayOverviewListView({
     closeOpenSwipeRow();
   }, []);
 
-  // Apply the one-time initial scroll, then reveal the list (via
-  // `onInitialScrollReady`). Runs only once `onLoad` has fired, so the scroll
-  // is computed against measured rows: `scrollToIndex` steps toward the target,
-  // measuring rows along the way (so it lands precisely) and re-engaging the
-  // renderer (so Android actually paints). Revealing only after the returned
-  // promise settles avoids a visible jump. Idempotent — safe to call from both
-  // `onLoad` and the data-widening effect below.
-  const maybeApplyInitialScroll = useCallback(() => {
-    if (hasAppliedInitialScrollRef.current) {
-      return;
-    }
-    // Empty list: nothing to scroll or measure — and FlashList v2 doesn't fire
-    // `onLoad` for empty data — so reveal immediately (the ListEmptyComponent
-    // is what shows). Waiting on a layout signal that never arrives would hang
-    // the screen on its skeleton.
+  const landing = useMemo<ListLanding>(() => {
     if (items.length === 0) {
-      hasAppliedInitialScrollRef.current = true;
-      onInitialScrollReady?.();
-      return;
+      return 'empty';
     }
-    // Everything below scrolls, so it needs measured rows: wait for the first
-    // layout (`onLoad`). Applied earlier it would scroll against v2's default
-    // row estimate and leave the list blank on Android until a manual scroll.
-    if (!hasLoadedRef.current) {
-      return;
-    }
-    // Scroll, then reveal once the scroll settles (avoids a visible jump). Falls
-    // back to an immediate reveal if the ref somehow isn't attached, so the
-    // screen never hangs on its skeleton waiting for a scroll that can't run.
-    const reveal = () => onInitialScrollReady?.();
-    const list = listRef.current;
-    const scrollThenReveal = (index: number, viewPosition?: number) => {
-      hasAppliedInitialScrollRef.current = true;
-      if (list) {
-        list
-          .scrollToIndex({index, animated: false, viewPosition})
-          .then(reveal, reveal);
-      } else {
-        reveal();
-      }
-    };
     if (targetIndex !== undefined) {
       // Center the focused day in the viewport (context above and below). The
       // list's bottom padding (`contentContainerStyle`) gives the newest day
       // room to settle at center rather than clamping to the bottom edge. The
       // oldest day (no top padding) and short lists still land toward the top.
-      scrollThenReveal(targetIndex, 0.5);
-      return;
+      return {index: targetIndex, viewPosition: 0.5};
     }
     // No resolved target: either no focused day was requested, or the requested
     // day is outside the loaded window and can't be loaded (window already
     // covers the user's earliest session). Land on the newest sessions
-    // (bottom), matching `initialScrollIndex`'s fallback, and reveal.
+    // (bottom), matching `initialScrollIndex`'s fallback.
     if (!initialDay || canLoadOlder === false) {
-      scrollThenReveal(items.length - 1);
+      return {index: items.length - 1};
     }
-    // Otherwise the focused day isn't loaded yet — wait for the orchestrator to
-    // widen the window; the effect below re-fires as `items` grows.
-  }, [
-    targetIndex,
-    initialDay,
-    canLoadOlder,
-    items.length,
-    onInitialScrollReady,
-  ]);
-
-  const handleListLoad = useCallback(() => {
-    hasLoadedRef.current = true;
-    maybeApplyInitialScroll();
-  }, [maybeApplyInitialScroll]);
-
-  // Re-attempt the initial scroll when the loaded window widens (older months
-  // arriving can make a previously-out-of-range focused day resolvable). No-op
-  // until `onLoad` has set `hasLoadedRef`.
-  useEffect(() => {
-    maybeApplyInitialScroll();
-  }, [maybeApplyInitialScroll]);
+    // Otherwise the focused day isn't loaded yet: wait for the orchestrator to
+    // widen the window.
+    return 'waiting';
+  }, [items.length, targetIndex, initialDay, canLoadOlder]);
+  const handleListLoad = useInitialListScroll({
+    listRef,
+    landing,
+    onReady: onInitialScrollReady,
+  });
 
   // Record the day the user is looking at so the home/profile calendar can
   // sync to it on back-navigation, and report it to the screen (for the

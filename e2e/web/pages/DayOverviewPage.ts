@@ -10,9 +10,10 @@ export function localDateString(date = new Date()): string {
 
 /**
  * Page Object for the Day Overview screen (`DayOverviewScreen.displayName`),
- * reached by tapping a day cell in the Home compact calendar. Lists that day's
- * drinking sessions, each with a menu and, under a swipe to the left, Edit and
- * Delete.
+ * reached by tapping a day cell in the Home compact calendar. With
+ * `SESSION_FEED` on it lists all of the user's sessions as the cards of the
+ * Home feed, under a search. With the flag off it lists the days, whose rows
+ * also have Edit and Delete under a swipe to the left.
  *
  * Actions and locators only -- assertions live in the specs.
  */
@@ -30,18 +31,33 @@ export class DayOverviewPage {
     return this.page.getByTestId('Day Overview Screen');
   }
 
-  // A session tile, by the testID that carries its id: its accessible name says
-  // what a person would, and two sessions of a day can share that.
+  // A session tile, a card or a row, by the testID that carries its id: its
+  // accessible name says what a person would, and two sessions of a day can
+  // share that. Within the screen, because Home stays mounted under it and its
+  // feed can hold a card of the same session.
   sessionTile(sessionId: string): Locator {
-    return this.page.getByTestId(`session-row-${sessionId}`);
+    return this.screen()
+      .getByTestId(`session-feed-card-${sessionId}`)
+      .or(this.screen().getByTestId(`session-row-${sessionId}`));
   }
 
-  // "More" at the end of a tile. Its rows are `SessionPage.menuRow`.
+  // "More" on a tile. Its rows are `SessionPage.menuRow`.
   sessionMenuButton(sessionId: string): Locator {
-    return this.page.getByTestId(`session-row-${sessionId}-menu`);
+    return this.screen()
+      .getByTestId(`session-feed-menu-${sessionId}`)
+      .or(this.screen().getByTestId(`session-row-${sessionId}-menu`));
   }
 
-  // What a swipe to the left uncovers.
+  // The search over the user's own sessions, with `SESSION_FEED` on.
+  searchField(): Locator {
+    return this.screen().getByPlaceholder('Search by name, drink or date');
+  }
+
+  noMatches(): Locator {
+    return this.screen().getByTestId('own-sessions-no-matches');
+  }
+
+  // What a swipe to the left uncovers under a row, with `SESSION_FEED` off.
   swipeAction(sessionId: string, action: 'edit' | 'delete'): Locator {
     return this.page.getByTestId(`session-row-${sessionId}-swipe-${action}`);
   }
@@ -64,12 +80,13 @@ export class DayOverviewPage {
    * Scroll a session's tile into the DOM and return it.
    *
    * The screen is one continuous, virtualized (`FlashList`) scroll across every
-   * day the app has loaded, and it lands centered on the day it was opened at.
-   * Only the rows around that landing point are rendered, so a tile further
-   * down is not in the DOM at all and waiting on the locator alone waits
-   * forever (`locator.click()` has no action timeout of its own, so it burns
-   * the whole test budget). Days run oldest to newest, so a tile that isn't up
-   * yet is below: wheel down over the list until it renders.
+   * session the app has loaded, and it lands on the day it was opened at. Only
+   * the tiles around that landing point are rendered, so one further down is
+   * not in the DOM at all and waiting on the locator alone waits forever
+   * (`locator.click()` has no action timeout of its own, so it burns the whole
+   * test budget). A tile of that day that isn't up yet is below: the cards land
+   * on the day's latest session with its earlier ones under it, the rows on the
+   * day's header. So wheel down over the list until it renders.
    *
    * Bounded, and it asserts on the tile at the end, so a tile that never shows
    * up fails in seconds with the locator in the message.

@@ -4,11 +4,13 @@ import {HomePage} from '../pages/HomePage';
 import {DayOverviewPage, localDateString} from '../pages/DayOverviewPage';
 import {SessionPage} from '../pages/SessionPage';
 import {trackErrors} from '../fixtures/consoleErrors';
+import {overrideRemoteFeatureFlags} from '../fixtures/featureFlags';
 
 /**
  * Deleting a saved session from where it's listed: the row's menu and the swipe
  * under it, the undo, and the request that only leaves once the undo is off the
- * table. Creates its own session and ends by deleting it for good.
+ * table. Creates its own session and ends by deleting it for good. Deleting from
+ * a card is in `own-sessions.spec.ts`.
  */
 test.describe('deleting a session', () => {
   async function saveSessionToday(page: Page): Promise<string> {
@@ -37,6 +39,8 @@ test.describe('deleting a session', () => {
       }
     });
 
+    // Only the list of days has rows to swipe, and only without the feed.
+    await overrideRemoteFeatureFlags(page, {SESSION_FEED: false});
     const sessionId = await saveSessionToday(page);
     await page.goBack();
     await expect(homePage.screen()).toBeVisible();

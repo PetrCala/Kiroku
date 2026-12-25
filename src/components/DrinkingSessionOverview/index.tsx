@@ -7,12 +7,11 @@ import {convertUnitsToColors, sumSessionDrinksOfType} from '@libs/DataHandling';
 import DrinkData from '@libs/DrinkData';
 import {rankDrinkKeys} from '@libs/DrinkRanking';
 import {resolvePalette} from '@libs/SessionColorPalettes';
-import Navigation from '@libs/Navigation/Navigation';
-import ROUTES from '@src/ROUTES';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import * as DS from '@userActions/DrinkingSession';
 import * as SessionDelete from '@userActions/SessionDelete';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
+import openOwnSession from '@libs/openOwnSession';
 import {getSessionDisplayName} from '@libs/SessionName';
 import {isSharedSession} from '@libs/SharedSessionUtils';
 import CONST from '@src/CONST';
@@ -61,41 +60,12 @@ function DrinkingSessionOverview({
   );
   const shouldDisplayTime = session.type === CONST.SESSION.TYPES.LIVE;
 
-  const onSessionButtonPress = () => {
-    (async () => {
-      if (!session?.ongoing || isLeaving) {
-        Navigation.navigate(
-          ROUTES.DRINKING_SESSION_SUMMARY.getRoute(sessionId),
-        );
-        return;
-      }
-      const liveSessionId = ongoingSession?.ongoing
-        ? ongoingSession.id
-        : undefined;
-      if (liveSessionId && liveSessionId !== sessionId) {
-        // Another session is live on this device, so this one is a session the
-        // server still flags ongoing that nobody is logging into (orphaned by
-        // an earlier bug, or started elsewhere). Open it in the edit flow,
-        // whose save closes it, instead of swapping it into the live buffer
-        // over the session the user is actually in.
-        await DS.navigateToEditSessionScreen(sessionId, {
-          ...session,
-          ongoing: false,
-        });
-        return;
-      }
-      if (!liveSessionId) {
-        await DS.updateLocalData(
-          ONYXKEYS.ONGOING_SESSION_DATA,
-          session,
-          sessionId,
-        );
-      }
-      // The live buffer already holds this session: it is at least as fresh
-      // as the snapshot copy, so navigate without overwriting it.
-      DS.navigateToOngoingSessionScreen();
-    })();
-  };
+  const onSessionButtonPress = () =>
+    openOwnSession(
+      sessionId,
+      isLeaving ? {...session, ongoing: false} : session,
+      ongoingSession?.ongoing ? ongoingSession.id : undefined,
+    );
 
   const onNavigateToEditSession = () => {
     (async () => {

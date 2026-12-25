@@ -1,11 +1,10 @@
 import React from 'react';
 import {View} from 'react-native';
-import Skeleton from '@components/Skeleton';
+import SessionFeedSkeleton from '@components/SessionFeed/SessionFeedSkeleton';
 import Text from '@components/Text';
 import type {GroupFeedState} from '@hooks/useGroupFeed';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
-import variables from '@styles/variables';
 import GroupNotice from './GroupNotice';
 
 type GroupFeedStatusProps = {
@@ -44,23 +43,7 @@ function GroupFeedStatus({feed, isReady, isOffline}: GroupFeedStatusProps) {
     );
   }
   if (!isReady || hasMore) {
-    return (
-      <View
-        accessible
-        accessibilityRole="progressbar"
-        accessibilityLabel={translate('common.loading')}
-        style={[styles.ph4, styles.gap3]}
-        testID="group-feed-loading">
-        <Skeleton
-          height={variables.groupFeedSkeletonHeight}
-          radius={variables.groupCardRadius}
-        />
-        <Skeleton
-          height={variables.groupFeedSkeletonHeight}
-          radius={variables.groupCardRadius}
-        />
-      </View>
-    );
+    return <SessionFeedSkeleton count={2} testID="group-feed-loading" />;
   }
   return (
     <View style={[styles.ph4, styles.pv2]} testID="group-feed-empty">
