@@ -60,8 +60,8 @@ function PaletteRow({
     <View style={!isFirst && styles.plusHairline}>
       <PressableWithFeedback
         accessibilityLabel={name}
-        accessibilityState={{selected: isSelected}}
         role={palette ? CONST.ROLE.RADIO : CONST.ROLE.BUTTON}
+        aria-checked={palette ? isSelected : undefined}
         onPress={onPress}
         style={styles.plusPaletteRow}
         testID={testID}>

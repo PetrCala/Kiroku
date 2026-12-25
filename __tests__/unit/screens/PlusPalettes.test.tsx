@@ -135,13 +135,6 @@ async function open(lab: PlusLab, preferences: Partial<Preferences> = {}) {
   });
 }
 
-const isSelected = (testID: string) =>
-  (
-    screen.getByTestId(testID).props as {
-      accessibilityState?: {selected?: boolean};
-    }
-  ).accessibilityState?.selected;
-
 beforeAll(() => {
   Onyx.init({keys: ONYXKEYS});
 });
@@ -169,7 +162,7 @@ describe('without Plus', () => {
 
     fireEvent.press(screen.getByTestId('plus-palette-merlot'));
     expect(mockPreview).toHaveBeenLastCalledWith(PLUS_PALETTES.merlot);
-    expect(isSelected('plus-palette-merlot')).toBe(true);
+    expect(screen.getByTestId('plus-palette-merlot')).toBeChecked();
     expect(screen.getByTestId('keep-palette')).toBeTruthy();
     expect(mockUpdate).not.toHaveBeenCalled();
   });
@@ -221,7 +214,7 @@ describe('without Plus', () => {
       {plan: 'on', identity: 'expired'},
       {session_color_palette: PLUS_PALETTES.spritz},
     );
-    expect(isSelected('plus-palette-spritz')).toBe(true);
+    expect(screen.getByTestId('plus-palette-spritz')).toBeChecked();
     expect(mockPreview).toHaveBeenLastCalledWith(PLUS_PALETTES.spritz);
     expect(screen.queryByTestId('keep-palette')).toBeNull();
   });
