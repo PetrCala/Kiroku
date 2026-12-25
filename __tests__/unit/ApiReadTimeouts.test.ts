@@ -2,8 +2,8 @@
  * On Android, a connection that died with its network is only noticed when a
  * request runs into the read timeout that ApiReadTimeouts.kt gives it. If the
  * paths or the order of the timeouts change on one side only, the app stays
- * offline after airplane mode again (seen on Android 7), and no other test
- * would show it: the emulator tests are started by hand.
+ * offline after airplane mode again (seen on the Android 7 emulator), and no
+ * other test would show it: the emulator tests are started by hand.
  */
 import {readFileSync} from 'fs';
 import {join} from 'path';
