@@ -161,7 +161,7 @@ None of the three shows:
 4. within 20 hours of another one of them, for the two that open (`HOME_CARD` and `FULL_SCREEN`). The feed card is part of the list and doesn't count,
 5. on top of anything: an update notice, the one-time feed screen, an invite to a session, a menu,
 6. offline,
-7. where Plus can't be bought, which is the web. Settings, the plan's page and the limits are the same there.
+7. where Plus can't be bought, which is the web. Settings, the plan's page and the limits are the same there. The lab's pretend store counts as a store.
 
 And none of them gets in the way of the plus button that starts a session. The full-screen page comes in the first moment after the return to Home or not at all, stays away once somebody has touched anything there, and its buttons take no tap until it has been up for a moment. After somebody adds or reads an older session it doesn't come either.
 
@@ -254,7 +254,7 @@ An account with `KIROKU_PLUS_B` on gets the table, then the override, then `vari
 
 ### 5.4 Switching the plan on and off
 
-`KIROKU_PLUS` is a normal flag. Off means the app and the server go by the limits from before the plan (20 photos on a session, 20 crews), nothing is locked that wasn't, and the ads, the coin and the new palettes are gone. One thing stays: **somebody who pays can still see and end their subscription** in Settings, whatever the flag says.
+`KIROKU_PLUS` is a normal flag. Off means the app and the server go by the limits from before the plan (20 photos on a session, 20 crews), nothing is locked that wasn't, and the ads, the coin and the new palettes are gone. One thing stays: **somebody with a subscription can still see and end it** in Settings, whatever the flag says. That includes one that gives nothing at the moment but that the store still holds: paused, or with a payment it's trying again.
 
 ---
 
@@ -288,7 +288,7 @@ One person can hold several at once (two purchases, both stores, a gift). The se
 
 RevenueCat's SDK knows about a purchase a moment before the server does. So the app counts somebody as Plus when **either** says so:
 
-- it opens the client-side features right after paying,
+- it opens the client-side features right after paying, once the store says that Plus is active,
 - it never takes anything away. When the store says no and the server says yes, the answer is yes.
 
 What costs the server (photos past the limit, crews) goes by the server's record alone.
@@ -356,11 +356,19 @@ Top to bottom, on one scroll with the price and the button fixed at the bottom:
 2. Three weeks of calendar tiles that change palette every few seconds, going through the Plus palettes, fading into the screen. The coin sits on the lower edge. With "reduce motion" on it stands still.
 3. **"Put Kiroku on your tab"**, then "A few extras for you and your crew, paid by the month."
 4. The perks, from the plan table: only what is built, on, and not free right now.
-5. A quiet card, "Always free": "Logging, your whole history, friends, sessions together and statistics."
+5. A quiet card, "Always free": logging, your whole history, friends and statistics, and sessions together and joining a crew where the app has them.
 6. Links: Restore purchases, Terms, Privacy, Subscription terms.
-7. Fixed: the price as the largest text, "Renews every month until you cancel, any time, in the App Store.", and one button. With a free trial the button says how many days, and the line says what follows and when.
+7. Fixed: the price as the largest text, "Renews every month until you cancel, any time, in the App Store.", and one button. With a free trial the button says how many days, and the line says what follows, from when, and that it goes on until they cancel. Another kind of lower starting price isn't shown, so none should be set up.
 
-States: loading, no connection or no product ("Plus can't be reached right now"), on the web ("Plus is sold in the mobile app. If you have it, it works here too."), paying, a payment that waits for approval, done, and already a member.
+States:
+
+- loading, with the close button there from the start,
+- no connection or no product: "Plus can't be reached right now", with a way to try again,
+- on the web: "Plus is sold in the mobile app. If you have it, it works here too.",
+- paying, and a payment that waits for approval,
+- paid, but the store's word isn't here yet: it says so, and there's no button to pay again,
+- the store account has Plus already: Restore in place of the button, without a price. If it belongs to another Kiroku account, the page says that too,
+- a member.
 
 **A member sees the same page as a place, not an offer:** the coin, "Kiroku has you on the tab", when it renews or ends and where it was bought, the perks as links to use them, "Manage or cancel" (into the store it was bought in), Restore, and the note that deleting the app or the account doesn't end the subscription. No ads and no upsell. A failed payment gets a line at the top with the way to fix it.
 
@@ -370,7 +378,7 @@ States: loading, no connection or no product ("Plus can't be reached right now")
 
 ### 9.2 The Settings banner
 
-One row at the top of Settings, in place of any "manage subscription" row: the coin, "Kiroku Plus", and a line that depends on who's looking (what it is, when it renews, that a payment failed).
+One row at the top of Settings, in place of any "manage subscription" row: the coin, "Kiroku Plus", and a line that depends on who's looking (what it is, when it renews, that it's paused or that a payment failed).
 
 ### 9.3 Test builds
 
@@ -379,7 +387,7 @@ Settings has "Plus lab" at the bottom in every build that isn't production, for 
 - the plan: as the flag says, on, off,
 - who I am: really, free, Plus, payment failed, ended,
 - the balance: A or B, and the level,
-- a pretend store, with a price and a purchase that succeeds, fails, is cancelled or waits,
+- a pretend store, with a price and each way a purchase can end,
 - show each ad now, forget what was shown, pretend it's a later day,
 - the treatment of each feature.
 
