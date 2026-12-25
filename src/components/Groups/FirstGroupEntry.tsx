@@ -8,10 +8,9 @@ import useLocalize from '@hooks/useLocalize';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
-import Navigation from '@libs/Navigation/Navigation';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
-import ROUTES from '@src/ROUTES';
+import useCrewLimitSheet from './useCrewLimitSheet';
 
 /**
  * The way to a first group: a quiet line that ends the friend list, in the style
@@ -26,45 +25,49 @@ function FirstGroupEntry() {
   const theme = useTheme();
   const isCodeLineShown = useSharedSessionsEnabled();
   const {groups, isLoaded} = useGroupList();
+  const {startGroup, gate} = useCrewLimitSheet();
   if (!isLoaded || groups.length > 0) {
     return null;
   }
   return (
-    <PressableWithFeedback
-      accessibilityLabel={`${translate('groups.strip.question')} ${translate('groups.strip.start')}`}
-      accessibilityRole={CONST.ROLE.BUTTON}
-      onPress={() => Navigation.navigate(ROUTES.GROUP_CREATE)}
-      style={[
-        styles.friendListEndLine,
-        styles.borderTop,
-        // The line above has this gap over it, and is one block with this one.
-        !isCodeLineShown && styles.mt2,
-      ]}
-      testID="groups-start-first">
-      <Icon
-        src={KirokuIcons.Plus}
-        width={variables.iconSizeMedium}
-        height={variables.iconSizeMedium}
-        fill={theme.icon}
-      />
-      <Text
+    <>
+      <PressableWithFeedback
+        accessibilityLabel={`${translate('groups.strip.question')} ${translate('groups.strip.start')}`}
+        accessibilityRole={CONST.ROLE.BUTTON}
+        onPress={startGroup}
         style={[
-          styles.textLabelSupporting,
-          styles.flex1,
-          styles.textIconColor,
-        ]}>
-        {`${translate('groups.strip.question')} `}
-        <Text style={[styles.textLabel, styles.textStrong]}>
-          {translate('groups.strip.start')}
+          styles.friendListEndLine,
+          styles.borderTop,
+          // The line above has this gap over it, and is one block with this one.
+          !isCodeLineShown && styles.mt2,
+        ]}
+        testID="groups-start-first">
+        <Icon
+          src={KirokuIcons.Plus}
+          width={variables.iconSizeMedium}
+          height={variables.iconSizeMedium}
+          fill={theme.icon}
+        />
+        <Text
+          style={[
+            styles.textLabelSupporting,
+            styles.flex1,
+            styles.textIconColor,
+          ]}>
+          {`${translate('groups.strip.question')} `}
+          <Text style={[styles.textLabel, styles.textStrong]}>
+            {translate('groups.strip.start')}
+          </Text>
         </Text>
-      </Text>
-      <Icon
-        src={KirokuIcons.ArrowRight}
-        width={variables.iconSizeSmall}
-        height={variables.iconSizeSmall}
-        fill={theme.icon}
-      />
-    </PressableWithFeedback>
+        <Icon
+          src={KirokuIcons.ArrowRight}
+          width={variables.iconSizeSmall}
+          height={variables.iconSizeSmall}
+          fill={theme.icon}
+        />
+      </PressableWithFeedback>
+      {gate}
+    </>
   );
 }
 
