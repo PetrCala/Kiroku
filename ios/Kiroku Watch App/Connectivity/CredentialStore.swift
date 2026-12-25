@@ -71,11 +71,17 @@ enum CredentialStore {
         guard let data = try? JSONEncoder().encode(credential) else {
             return
         }
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
+        ]
+        // Changed in place. A tap that found none in between would take the
+        // new credential for a rejected one and drop it.
+        if SecItemUpdate(baseQuery as CFDictionary, attributes as CFDictionary) == errSecSuccess {
+            return
+        }
         SecItemDelete(baseQuery as CFDictionary)
-        var attributes = baseQuery
-        attributes[kSecValueData as String] = data
-        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        SecItemAdd(attributes as CFDictionary, nil)
+        SecItemAdd(baseQuery.merging(attributes) { $1 } as CFDictionary, nil)
     }
 
     /// The last persisted credential, if any (stale or not; callers decide).
