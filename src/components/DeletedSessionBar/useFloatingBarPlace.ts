@@ -1,4 +1,5 @@
 import type {ViewStyle} from 'react-native';
+import useBottomTabBarInset from '@hooks/useBottomTabBarInset';
 import useSafeAreaInsets from '@hooks/useSafeAreaInsets';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTopPlace from '@hooks/useTopPlace';
@@ -20,12 +21,16 @@ const LEVEL_WITH_BUTTON = (variables.floatingActionButtonSize - 44) / 2;
 function useFloatingBarPlace(): ViewStyle | undefined {
   const StyleUtils = useStyleUtils();
   const {bottom} = useSafeAreaInsets();
+  const tabBarInset = useBottomTabBarInset();
   const place = useTopPlace();
 
   switch (place) {
     case 'tabs':
       return StyleUtils.getBottom(
-        variables.bottomTabHeight + START_BUTTON_GAP + LEVEL_WITH_BUTTON,
+        variables.bottomTabHeight +
+          tabBarInset +
+          START_BUTTON_GAP +
+          LEVEL_WITH_BUTTON,
       );
     case 'screen':
       return StyleUtils.getBottom(bottom + ADD_BUTTON_GAP + LEVEL_WITH_BUTTON);

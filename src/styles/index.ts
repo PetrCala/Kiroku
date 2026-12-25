@@ -4328,6 +4328,13 @@ const dynamicStyles = (theme: ThemeColors) =>
         overflow: 'hidden',
       }) satisfies TextStyle,
 
+    // Grows the bar by what it pads, so the tabs keep their height.
+    bottomTabBarInset: (bottomInset: number) =>
+      ({
+        height: variables.bottomTabHeight + bottomInset,
+        paddingBottom: bottomInset,
+      }) satisfies ViewStyle,
+
     bottomTabBarLabel: (isSelected: boolean) =>
       ({
         ...FontUtils.fontFamily.platform.EXP_NEUE,
