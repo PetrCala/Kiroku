@@ -76,7 +76,8 @@ final class SessionViewModel: ObservableObject {
     private let haptics: WatchHaptics
     private let makeWriter: (KirokuEnvironment, @escaping @Sendable () -> String?) -> SessionWriting
 
-    /// The account the queue and the session on screen belong to.
+    /// The account the queue and the session on screen belong to. Use
+    /// ``knownAccount()`` to log for it.
     private var accountUid: String?
     /// Goes up when an account's queue and session are dropped, so an answer to
     /// something from before changes nothing.
@@ -191,7 +192,7 @@ final class SessionViewModel: ObservableObject {
         // A legacy one is written there and then, which takes a credential.
         let ongoing = connectivity.ongoingSession.flatMap { $0.ongoing ? $0 : nil }
         let usesOps = ongoing?.isSchemaV2 ?? connectivity.sessionsV2Schema
-        guard usesOps ? accountUid != nil : currentWriter() != nil else {
+        guard usesOps ? knownAccount() != nil : currentWriter() != nil else {
             haptics.play(.failure)
             return
         }
@@ -222,7 +223,7 @@ final class SessionViewModel: ObservableObject {
     func addUnit() {
         // A Sessions v2 entry is attributed to the signed-in user, whether or
         // not there is a credential to send it with right now.
-        guard controller.addUnit(authorUid: accountUid) else { return }
+        guard controller.addUnit(authorUid: knownAccount()) else { return }
         haptics.play(.click)
         syncPublished()
         persistChange()
@@ -305,6 +306,7 @@ final class SessionViewModel: ObservableObject {
     /// previous run (or from an offline stretch) is a drink the server does not
     /// have yet.
     func resumeOutbox() {
+        loadQueueIfUnread()
         driveOutbox(outbox.resume())
     }
 
@@ -328,6 +330,7 @@ final class SessionViewModel: ObservableObject {
         guard !ops.isEmpty else {
             return false
         }
+        loadQueueIfUnread()
         var command = SessionOpOutbox.Command.none
         for op in ops {
             let next = outbox.enqueue(op)
@@ -340,6 +343,16 @@ final class SessionViewModel: ObservableObject {
         persistOutbox()
         driveOutbox(command)
         return true
+    }
+
+    /// The stored queue mirrors the one here. If only that one has ops, it
+    /// couldn't be read at launch: they go first, before the next save.
+    private func loadQueueIfUnread() {
+        guard outbox.pendingCount == 0 else { return }
+        let ops = opStore.load()
+        let owner = opStore.owner()
+        guard !ops.isEmpty, owner == nil || owner == knownAccount() else { return }
+        outbox.restore(ops)
     }
 
     /// Act on an outbox command, and keep `pendingOpCount` in step.
@@ -521,6 +534,15 @@ final class SessionViewModel: ObservableObject {
         }
     }
 
+    /// The account to log for. When it couldn't be read at launch, it's the one
+    /// whose credential there is by now.
+    private func knownAccount() -> String? {
+        if accountUid == nil {
+            accountUid = CredentialStore.load()?.uid
+        }
+        return accountUid
+    }
+
     /// The API, signing with one token, and that token: a refusal is about this
     /// one, whatever the phone has sent since.
     private struct SignedWriter {
@@ -532,8 +554,8 @@ final class SessionViewModel: ObservableObject {
     /// absent or not this account's. The reconnect state then appears
     /// immediately; the phone's next push ends it.
     private func currentWriter() -> SignedWriter? {
-        guard let accountUid, let credential = CredentialStore.load(),
-              credential.uid == accountUid, !credential.isStale else {
+        guard let account = knownAccount(), let credential = CredentialStore.load(),
+              credential.uid == account, !credential.isStale else {
             noteCredential()
             return nil
         }
