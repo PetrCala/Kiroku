@@ -6,7 +6,7 @@ struct HeadView: View {
 
     @Environment(\.watchLayout) private var layout
     @Environment(\.watchStrings) private var strings
-    @Environment(\.isLuminanceReduced) private var isDimmed
+    @Environment(\.isDimmed) private var isDimmed
 
     var body: some View {
         VStack(spacing: 0) {
@@ -45,6 +45,8 @@ struct HeadView: View {
             if let status {
                 StatusMark(picture: status.picture, text: isStatusShort ? status.short : status.text)
                     .fixedSize()
+                    // Between the clock and the scale, whatever the baseline.
+                    .offset(y: layout.statusDrop)
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)

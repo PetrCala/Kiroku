@@ -19,7 +19,7 @@ struct WheelView: View {
 
     @Environment(\.watchLayout) private var layout
     @Environment(\.watchStrings) private var strings
-    @Environment(\.isLuminanceReduced) private var isDimmed
+    @Environment(\.isDimmed) private var isDimmed
     @Environment(\.accessibilityReduceMotion) private var isMotionReduced
 
     /// How far the crown can go in one direction. The wheel has no end, and

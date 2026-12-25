@@ -128,6 +128,7 @@ struct WatchLayout: Equatable, Sendable {
     var nightHeight: CGFloat { 7 * k }
     var nightGap: CGFloat { 2 }
     var statusIcon: CGFloat { 14 * k }
+    var statusDrop: CGFloat { 4.5 * k }
 }
 
 private struct WatchLayoutKey: EnvironmentKey {
@@ -136,6 +137,10 @@ private struct WatchLayoutKey: EnvironmentKey {
 
 private struct WatchStringsKey: EnvironmentKey {
     static let defaultValue = WatchStrings.en
+}
+
+private struct DimmedKey: EnvironmentKey {
+    static let defaultValue = false
 }
 
 extension EnvironmentValues {
@@ -147,5 +152,13 @@ extension EnvironmentValues {
     var watchStrings: WatchStrings {
         get { self[WatchStringsKey.self] }
         set { self[WatchStringsKey.self] = newValue }
+    }
+
+    /// Always On. The system's `isLuminanceReduced` as the root view has it:
+    /// inside the pages the system sets its own again, and a fixture couldn't
+    /// say otherwise.
+    var isDimmed: Bool {
+        get { self[DimmedKey.self] }
+        set { self[DimmedKey.self] = newValue }
     }
 }
