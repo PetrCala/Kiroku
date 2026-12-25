@@ -241,9 +241,9 @@ A radius of 12 has no name in `variables.ts`; the app writes it as a literal, an
 - **During your own session** the live card is at the top as today, and the feed waits below. Your running session isn't repeated in the feed; it joins when it ends. (**Proposal**. Today's feed does list it, and `e2e/web/tests/session-feed.spec.ts` expects that.)
 - **`FriendsDrinkingNow` goes**: friends who are drinking now are live cards in the feed. (**Proposal**)
 
-**Where the first card doesn't fit on the first screen** (the smallest phones, 667 high), the number of new cards floats as a button at the bottom left: 20 from the edge, 44 high, radius 22, 1 pt outline, the shadow `0 4px 12px rgba(0, 0, 0, 0.16)`, with 8 of padding on the left and 14 on the right. It holds up to three faces, "3 new from friends" and a 12 pt `DownArrow`, 8 apart. A face is 24 inside a 2 pt `appBG` ring, and each overlaps the one before by 8. The button is vertically centred on the start button, never reaches it, and fades out after 24 of scrolling. Tapping it scrolls to the first card, with its 16 above it. It shows only when the first card's top row, which says whose it is and when, measures below the visible part of Home: anywhere else the new cards are in plain sight. (The tap and the measuring: **proposal**)
+**Where the first card doesn't fit on the first screen** (the smallest phones, 667 high), the number of new cards floats as a button at the bottom left: 20 from the edge, 44 high, radius 22, 1 pt outline, the shadow `0 4px 12px rgba(0, 0, 0, 0.16)`, with 8 of padding on the left and 14 on the right. It holds up to three faces, "3 new from friends" and a 12 pt `DownArrow`, 8 apart. A face is 24 inside a 2 pt `appBG` ring, and each overlaps the one before by 8. The button is vertically centred on the start button, never reaches it, and fades out after 24 of scrolling. If you turn back before the first card's top row has come into view, it returns; once you've got that far, it's gone (Petr, 2026-12-25; how far that is: **proposal**). Tapping it scrolls to the first card, with its 16 above it. It shows only when the first card's top row, which says whose it is and when, measures below the visible part of Home: anywhere else the new cards are in plain sight. (The tap and the measuring: **proposal**)
 
-**What counts as new (proposal).** The contract has no "last seen" mark and doesn't need one: it can stay on the device. Start time won't do for it, because a session entered afterwards arrives today with last week's date. So the app keeps the ids of friends' items whose cards have been on screen, per signed-in user. New is every friend's item on the first page that isn't among them. The count is taken when Home gains focus, so it doesn't tick down while you scroll. With nothing stored yet, as after a fresh install, there's no button. A whole page of new items reads "20+ new from friends".
+**What counts as new (proposal).** The contract has no "last seen" mark and doesn't need one: it can stay on the device. Start time won't do for it, because a session entered afterwards arrives today with last week's date. So the app keeps the ids of friends' items that are no longer new, per signed-in user. An item gets there when its card has been on screen, and the whole first page does once you scroll to the feed, however little of it you go through (Petr, 2026-12-25). New is every friend's item on the first page that isn't among them. The count is taken when Home gains focus, so it doesn't tick down while you scroll. With nothing stored yet, as after a fresh install, there's no button. A whole page of new items reads "20+ new from friends".
 
 ### 8.3 The card
 
@@ -426,3 +426,29 @@ Mostly new strings. These exist and can be reused: "You" (`common.you`), "Contin
 | One-time: last line           | Sessions you already have stay as they are. You can change this in Settings, or on a single session.                                                                | Relace, které už máte, se nezmění. Volbu můžete upravit v Nastavení nebo u jednotlivé relace.                                                                                |
 
 The Czech string of the live card (`homeScreen.liveSessionCard.units`) takes the same three forms through `pluralizeCzech`, and so does the drink count beside it on the lock screen (`homeScreen.liveSessionCard.drinks`: drink, drinky, drinků).
+
+---
+
+## 9. The list of your own sessions
+
+A tap on a day in your own calendar opens all of your sessions, at that day (Petr, 2026-12-25). It's a personal version of Home's feed: the same card (`SessionFeedCard`), so a change to the card shows in both. It comes with the `SESSION_FEED` flag, so it's on for everyone. With the flag switched off remotely, and in a friend's calendar always, the tap opens the older list of days. The code is in `src/components/OwnSessionList`, inside `DayOverviewScreen`.
+
+The sheet that a day opens in the enlarged calendar, and a long press on a day with several sessions in any of your calendars, shows that day's sessions as the same cards (`OwnDaySessions`). What a card does there is the same too: both lists get their cards from `useOwnSessionCards`. A friend's sheet keeps the older rows.
+
+What differs from Home:
+
+- **Only yours, and the running one too.** There's no live card above this list, so the running session is in it, with the drinks from the live copy. Until it's over it has no menu and a tap opens its live screen.
+- **The day itself, not how long ago**: "Dec 11", or "Dec 11, 2024" in another year.
+- **A long press edits**, as on the older rows. There's no swipe for Edit and Delete, because a sideways drag on a card turns its photos. Both are in the "..." menu.
+- **Where it opens.** Newest first, with the latest session of the day at the top. A day without any opens at the last session before it. Going back leaves the calendar at the month the user scrolled to.
+- **The search** stays above the list. It looks in the name, the caption, the note, the drinks and the date, in the language of the app, without case and diacritics. Every word has to match: "dec wine" is every December session with wine. It runs on the device, which holds the whole history soon after launch. Until then it reads the rest first, and says so when that fails. Clearing it goes back to the day the user was at.
+- **A swipe to the right goes back**, from anywhere on the list. On photos that swipe sideways it turns them back instead. On iOS a card's first photo lets it through, since there's nothing before it.
+- **No totals or counts**, not even over the results (F8).
+
+| Where                  | English                                                                                        | Czech                                                                                  |
+| ---------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Title                  | Your sessions                                                                                  | Vaše relace                                                                            |
+| Search                 | Search by name, drink or date                                                                  | Hledejte podle názvu, drinku nebo data                                                 |
+| Nothing found          | No sessions match “wine”. / Try a name, a drink or a month.                                    | Hledání „víno“ neodpovídá žádná relace. / Zkuste název, drink nebo měsíc.              |
+| Older ones are missing | Your older sessions didn't load, so they're missing here. Check your connection and try again. | Starší relace se nenačetly, proto zde chybí. Zkontrolujte připojení a zkuste to znovu. |
+| End of the list        | That's every session you've logged.                                                            | To jsou všechny vaše zaznamenané relace.                                               |

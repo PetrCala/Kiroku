@@ -1,5 +1,5 @@
-import React, {memo, useCallback, useEffect, useMemo, useState} from 'react';
-import {ActivityIndicator, Animated, View} from 'react-native';
+import React, {memo, useCallback, useEffect, useMemo} from 'react';
+import {ActivityIndicator, View} from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import {runOnJS} from 'react-native-reanimated';
 import {PressableWithFeedback} from '@components/Pressable';
@@ -242,21 +242,6 @@ function SessionsCalendarView({
   // current month, and only when the host wired up a jump handler.
   const showRevert = !!onJumpToCurrent && !isCurrentMonth;
 
-  // Fade the revert control in whenever it (re)appears — mirrors the
-  // jump-to-latest treatment on the Statistics range navigator.
-  const [revertOpacity] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    if (!showRevert) {
-      return;
-    }
-    revertOpacity.setValue(0);
-    Animated.timing(revertOpacity, {
-      toValue: 1,
-      duration: 150,
-      useNativeDriver: true,
-    }).start();
-  }, [showRevert, revertOpacity]);
-
   const renderHeader = useCallback(
     (date?: {getFullYear(): number; getMonth(): number}) => {
       if (hideMonthHeader || !date) {
@@ -271,14 +256,17 @@ function SessionsCalendarView({
           {locale: dateFnsLocale},
         ),
       );
-      // Side slot holds at most one of: the older-months spinner (priority) or
-      // the revert control. Computed up front to avoid a nested ternary in JSX.
-      let sideSlot: React.ReactNode = null;
-      if (isFetchingOlderMonths) {
-        sideSlot = <ActivityIndicator size="small" color={theme.spinner} />;
-      } else if (showRevert) {
-        sideSlot = (
-          <Animated.View style={StyleUtils.getOpacityStyle(revertOpacity)}>
+      // Both can be there at once: coming back to an old month is what makes
+      // the calendar read older ones. The revert control doesn't fade in. With
+      // a fade it could stay see-through on a phone, when the header changed
+      // before the fade was over.
+      const isSideSlotUsed = !!isFetchingOlderMonths || showRevert;
+      const sideSlot = isSideSlotUsed ? (
+        <>
+          {!!isFetchingOlderMonths && (
+            <ActivityIndicator size="small" color={theme.spinner} />
+          )}
+          {!!showRevert && (
             <PressableWithFeedback
               onPress={onJumpToCurrent}
               role={CONST.ROLE.BUTTON}
@@ -296,9 +284,9 @@ function SessionsCalendarView({
                 height={14}
               />
             </PressableWithFeedback>
-          </Animated.View>
-        );
-      }
+          )}
+        </>
+      ) : null;
       return (
         <PeriodHeader
           label={formatted}
@@ -317,7 +305,6 @@ function SessionsCalendarView({
       );
     },
     [
-      StyleUtils,
       dateFnsLocale,
       hideMonthHeader,
       hideArrows,
@@ -326,7 +313,6 @@ function SessionsCalendarView({
       onHeaderPress,
       onJumpToCurrent,
       showRevert,
-      revertOpacity,
       translate,
       canGoToPreviousMonth,
       canGoToNextMonth,

@@ -2,6 +2,7 @@ import {useEffect, useMemo} from 'react';
 import {useIsFocused} from '@react-navigation/native';
 import {FlatList, View} from 'react-native';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
+import {useOnyx} from 'react-native-onyx';
 import Button from '@components/Button';
 import DeletedSessionBar from '@components/DeletedSessionBar';
 import DrinkingSessionOverview from '@components/DrinkingSessionOverview';
@@ -15,15 +16,26 @@ import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useDrinkProfile from '@hooks/useDrinkProfile';
+import useFeatureFlag from '@hooks/useFeatureFlag';
+import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useWindowDimensions from '@hooks/useWindowDimensions';
 import DateUtils from '@libs/DateUtils';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {formatDay} from '@libs/ZonedTime';
 import CONST from '@src/CONST';
+import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSessionList, Preferences} from '@src/types/onyx';
-import type {DateString} from '@src/types/onyx/OnyxCommon';
+import type {DateString, UserID} from '@src/types/onyx/OnyxCommon';
+import OwnDaySessions from './OwnDaySessions';
+
+/** How much of the window the feed's cards may take. With a photo they're tall. */
+const CARDS_MAX_HEIGHT_RATIO = 0.88;
 
 type DayDrillDownSheetProps = {
+  /** Whose sessions they are */
+  userID: UserID;
+
   /** Whether the modal is visible */
   isVisible: boolean;
 
@@ -46,6 +58,7 @@ type DayDrillDownSheetProps = {
 };
 
 function DayDrillDownSheet({
+  userID,
   isVisible,
   onClose,
   date,
@@ -54,22 +67,34 @@ function DayDrillDownSheet({
   canEdit,
 }: DayDrillDownSheetProps) {
   const styles = useThemeStyles();
+  const StyleUtils = useStyleUtils();
+  const {windowHeight} = useWindowDimensions();
   const drinkProfile = useDrinkProfile();
   const {openMenu, menu} = useSessionMenu();
   const theme = useTheme();
   const {translate, preferredLocale} = useLocalize();
 
-  const sessions = useMemo(() => {
+  // The user's own sessions are the cards of the Home feed, with its flag
+  // (docs/session-feed.md, 9). A friend's are rows that open nothing.
+  const areFeedCards = useFeatureFlag('SESSION_FEED') && canEdit;
+  // The server's copy of the running session has none of its drinks yet.
+  const [ongoingSession] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
+  const liveSession =
+    areFeedCards && ongoingSession?.ongoing ? ongoingSession : undefined;
+
+  const daySessions = useMemo(() => {
     if (!date) {
-      return [];
+      return {};
     }
-    return Object.entries(
-      DSUtils.getSingleDayDrinkingSessions(
-        date,
-        drinkingSessionData ?? undefined,
-      ),
-    ).map(([sessionId, session]) => ({sessionId, session}));
-  }, [date, drinkingSessionData]);
+    const allSessions = liveSession?.id
+      ? {...drinkingSessionData, [liveSession.id]: liveSession}
+      : (drinkingSessionData ?? undefined);
+    return DSUtils.getSingleDayDrinkingSessions(date, allSessions);
+  }, [date, drinkingSessionData, liveSession]);
+  const sessions = Object.entries(daySessions).map(([sessionId, session]) => ({
+    sessionId,
+    session,
+  }));
 
   const isFocused = useIsFocused();
   const hasSessions = sessions.length > 0;
@@ -101,7 +126,13 @@ function DayDrillDownSheet({
       {/* A modal is a window of its own on Android, where gestures need their
           own root. Without it the rows couldn't be swiped. */}
       <GestureHandlerRootView
-        style={[styles.pt3, styles.pb5, styles.drillDownSheet]}>
+        style={[
+          styles.pt3,
+          styles.pb5,
+          styles.drillDownSheet,
+          areFeedCards &&
+            StyleUtils.getMaximumHeight(windowHeight * CARDS_MAX_HEIGHT_RATIO),
+        ]}>
         <View
           style={[
             styles.flexRow,
@@ -114,7 +145,9 @@ function DayDrillDownSheet({
             {date
               ? formatDay(
                   date,
-                  CONST.DATE.SHORT_DATE_FORMAT,
+                  areFeedCards
+                    ? translate('sessionMenu.dayWithYearFormat')
+                    : CONST.DATE.SHORT_DATE_FORMAT,
                   DateUtils.getDateFnsLocale(preferredLocale),
                 )
               : ''}
@@ -127,13 +160,21 @@ function DayDrillDownSheet({
             <Icon src={KirokuIcons.Close} fill={theme.icon} />
           </PressableWithFeedback>
         </View>
-        {sessions.length === 0 ? (
+        {!hasSessions ? (
           <View style={[styles.flex1, styles.justifyContentCenter, styles.p5]}>
             <Text style={[styles.textSupporting, styles.textAlignCenter]}>
               {translate('dayOverviewScreen.noDrinkingSessions')}
             </Text>
           </View>
-        ) : (
+        ) : null}
+        {hasSessions && areFeedCards ? (
+          <OwnDaySessions
+            userID={userID}
+            sessions={daySessions}
+            preferences={preferences}
+          />
+        ) : null}
+        {hasSessions && !areFeedCards ? (
           <FlatList
             data={sessions}
             keyExtractor={item => String(item.sessionId)}
@@ -149,7 +190,7 @@ function DayDrillDownSheet({
               />
             )}
           />
-        )}
+        ) : null}
         <View style={[styles.ph4, styles.mt2]}>
           <Button large text={translate('common.close')} onPress={onClose} />
         </View>

@@ -1265,16 +1265,6 @@ const CONST = {
     // How long signing out waits for a delete that was still being held. The
     // request can't go out once the user is signed out.
     UNDO_SIGN_OUT_WAIT_MS: 3000,
-    // How many of the newest drinks the session screen keeps in sight. The
-    // rest of the session is one tap away, behind the strip's "All". A short
-    // screen shows fewer, so the controls that add a drink keep their room:
-    // the first tier whose height the window reaches decides.
-    LAST_DRINKS_SHOWN: 3,
-    LAST_DRINKS_SHOWN_BY_HEIGHT: [
-      {minWindowHeight: 740, count: 3},
-      {minWindowHeight: 620, count: 2},
-      {minWindowHeight: 0, count: 1},
-    ],
     // How many minutes back the capture UI offers for a retro-add ("this beer
     // was 20 minutes ago"). 0 is "just now"; anything else goes in through the
     // per-entry edit.

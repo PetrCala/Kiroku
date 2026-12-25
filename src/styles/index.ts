@@ -1459,14 +1459,12 @@ const staticStyles = (theme: ThemeColors) =>
       paddingHorizontal: 14,
     },
 
-    // The wheel takes the room the rest of the screen leaves. It is never
-    // taller than its rows could fill without one showing twice, and never
+    // The wheel takes all the room the rest of the screen leaves, and is never
     // lower than its middle row: that is what a 320 by 568 screen has left
     // with the steppers open.
     drinkWheel: {
       flex: 1,
       minHeight: variables.drinkWheelRowHeight * 1.2,
-      maxHeight: variables.drinkWheelRowHeight * 6,
       overflow: 'hidden',
       ...userSelect.userSelectNone,
     },
@@ -1942,8 +1940,8 @@ const staticStyles = (theme: ThemeColors) =>
       fontVariant: ['tabular-nums'],
     },
 
-    // The newest drinks on the session screen: a card under the totals with
-    // a label, a way into the whole session, and a row per drink.
+    // The last drink on the session screen: a card under the totals with a
+    // label, a way into the whole session, and the drink's row.
     sessionDrinkStrip: {
       marginTop: 8,
       marginHorizontal: 12,
@@ -1985,7 +1983,12 @@ const staticStyles = (theme: ThemeColors) =>
       fontSize: variables.fontSizeLabel,
       color: theme.textSupporting,
       paddingHorizontal: 16,
-      paddingBottom: 14,
+    },
+
+    // The room of one drink, whether there is one yet or not.
+    sessionDrinkStripRow: {
+      height: variables.sessionDrinkRowHeight,
+      justifyContent: 'center',
     },
 
     // One drink in the session screen's list: when, what, and a way in.
@@ -2061,9 +2064,8 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     sessionDrinkRow: {
-      // The strip reserves this much for each row it can show, so a row must
-      // not come out taller, also with the largest text size: hence the
-      // little padding.
+      // The strip is this high whatever it shows, so a row must not come out
+      // taller, also with the largest text size: hence the little padding.
       minHeight: variables.sessionDrinkRowHeight,
       flexDirection: 'row',
       alignItems: 'center',
@@ -2431,7 +2433,9 @@ const staticStyles = (theme: ThemeColors) =>
     // Fixed-size slot for the revert / jump control or a spinner, so the nav
     // buttons after it never shift when either toggles in or out.
     periodHeaderSideSlot: {
-      width: 24,
+      flexDirection: 'row',
+      gap: 8,
+      minWidth: 24,
       height: 24,
       alignItems: 'center',
       justifyContent: 'center',
@@ -3695,6 +3699,11 @@ const staticStyles = (theme: ThemeColors) =>
       position: 'absolute',
       right: 20,
       bottom: 20,
+    },
+
+    // The last result clears the add button.
+    ownSessionSearchContent: {
+      paddingBottom: 96,
     },
 
     dayOverviewSkeletonTile: {

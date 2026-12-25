@@ -183,6 +183,7 @@ let clock = 0;
 const refresh = jest.fn(() => Promise.resolve());
 const loadMore = jest.fn();
 const markSeen = jest.fn();
+const markAllSeen = jest.fn();
 
 const makeItem = (sessionId: string): SessionFeedItem => ({
   ownerID: 'ann',
@@ -208,6 +209,7 @@ function setFeed(feed: Partial<SessionFeedState> = {}, newCount = 0) {
     isWholePage: false,
     ownerIDs: ['ann'],
     markSeen,
+    markAllSeen,
   });
 }
 
@@ -332,6 +334,53 @@ describe('the floating "new" button', () => {
     scrollTo(24);
     expect(screen.getByTestId('new-button')).toHaveTextContent('shown');
     scrollTo(25);
+    expect(screen.getByTestId('new-button')).toHaveTextContent('faded');
+  });
+
+  // The first card's top row ends at 520 + 16 + its height, so on a screen 100
+  // shorter than that it takes 100 of scrolling to see it.
+  const layOutFeedBelow = (distance: number) =>
+    layOut(
+      520 + 16 + createStyles(theme).sessionFeedWho.height - distance,
+      520,
+    );
+
+  it('returns when the user turns back before the feed', () => {
+    setFeed({}, 3);
+    render(feed());
+    layOutFeedBelow(100);
+    scrollTo(100);
+    expect(markAllSeen).not.toHaveBeenCalled();
+    scrollTo(0);
+    expect(screen.getByTestId('new-button')).toHaveTextContent('shown');
+  });
+
+  it('is gone once the user got to the feed, until they come again', () => {
+    setFeed({}, 3);
+    render(feed());
+    layOutFeedBelow(100);
+    scrollTo(101);
+    expect(markAllSeen).toHaveBeenCalled();
+    scrollTo(0);
+    expect(screen.getByTestId('new-button')).toHaveTextContent('faded');
+
+    // Whether any are new then is up to useNewFeedItems.
+    act(() => lastArgument<() => void>('@hooks/useAppFocusEvent')());
+    expect(screen.getByTestId('new-button')).toHaveTextContent('shown');
+  });
+
+  it('takes a real scroll to dismiss when the first card is only just hidden', () => {
+    setFeed({}, 3);
+    render(feed());
+    layOutFeedBelow(1);
+    scrollTo(24);
+    scrollTo(0);
+    expect(markAllSeen).not.toHaveBeenCalled();
+    expect(screen.getByTestId('new-button')).toHaveTextContent('shown');
+
+    scrollTo(25);
+    scrollTo(0);
+    expect(markAllSeen).toHaveBeenCalled();
     expect(screen.getByTestId('new-button')).toHaveTextContent('faded');
   });
 

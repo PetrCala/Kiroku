@@ -39,6 +39,7 @@ import type {
   OnboardingStepCounterParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,
+  SearchQueryParams,
   NewFeedItemsParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
@@ -1502,6 +1503,16 @@ export default {
     selectSessionDate: 'Vyberte datum nové relace',
     ongoing: 'Probíhá',
   },
+  ownSessions: {
+    title: 'Vaše relace',
+    search: 'Hledejte podle názvu, drinku nebo data',
+    noMatches: ({query}: SearchQueryParams) =>
+      `Hledání „${query}“ neodpovídá žádná relace.`,
+    noMatchesDetail: 'Zkuste název, drink nebo měsíc.',
+    incomplete:
+      'Starší relace se nenačetly, proto zde chybí. Zkontrolujte připojení a zkuste to znovu.',
+    end: 'To jsou všechny vaše zaznamenané relace.',
+  },
   sessionNumbers: {
     units: ({unitCount}: UnitCountParams) =>
       pluralizeCzech('jednotka', 'jednotky', 'jednotek', unitCount),
@@ -2078,7 +2089,7 @@ export default {
     drinksAutoSaved: 'Drinky se ukládají průběžně, jak je přidáváte.',
     discardingSession: ({discardWord}: DiscardSessionParams) =>
       `${discardWord} tuto relaci…`,
-    lastDrinks: 'Poslední drinky',
+    lastDrink: 'Poslední drink',
     drinksShowUpHere: 'Zatím nic. Vaše drinky se zobrazí tady.',
     showAllDrinks: ({count}: EntryCountParams) => `Vše (${count})`,
     showAllDrinksLabel: ({count}: EntryCountParams) =>

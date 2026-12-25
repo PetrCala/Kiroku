@@ -6,6 +6,7 @@ import ScrollView from '@components/ScrollView';
 import SessionNumberBlock from '@components/SessionNumberBlock';
 import SessionPhotoViewer from '@components/SessionPhotoViewer';
 import type {SessionPhotoViewerPlaceholder} from '@components/SessionPhotoViewer';
+import SwipeBackThroughPager from '@components/SwipeBackThroughPager';
 import Text from '@components/Text';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
@@ -108,48 +109,50 @@ function SessionFeedPhotos({
       style={[styles.skeletonBG, StyleUtils.getAspectRatioStyle(shape)]}
       onLayout={({nativeEvent}) => setWidth(nativeEvent.layout.width)}
       testID={`session-feed-photos-${sessionId}`}>
-      <ScrollView
-        horizontal
-        pagingEnabled
-        scrollEnabled={photos.length > 1}
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={SCROLL_EVENT_THROTTLE}
-        onScroll={({nativeEvent}) => {
-          if (width === 0) {
-            return;
-          }
-          const next = Math.round(nativeEvent.contentOffset.x / width);
-          setPage(Math.min(Math.max(next, 0), photos.length - 1));
-          setFurthest(previous => Math.max(previous, next));
-        }}
-        style={StyleSheet.absoluteFill}>
-        {photos.map((photo, index) => (
-          <PressableWithoutFeedback
-            key={photo.id}
-            accessible={false}
-            onPress={() => setViewerIndex(index)}
-            style={[styles.h100, StyleUtils.getWidthStyle(width)]}>
-            {!!photo.signed && width > 0 && index <= furthest + 1 && (
-              <SessionFeedPhotoImage
-                path={photo.photo.path}
-                signed={photo.signed}
-                frame={frame}
-                onCardFileLoad={file =>
-                  setLoadedCardFiles(previous =>
-                    previous[photo.id]?.url === file.url
-                      ? previous
-                      : {
-                          ...previous,
-                          [photo.id]: {url: file.url, path: file.cacheKey},
-                        },
-                  )
-                }
-                onLoadError={() => onLoadError(photo)}
-              />
-            )}
-          </PressableWithoutFeedback>
-        ))}
-      </ScrollView>
+      <SwipeBackThroughPager isAtStart={current === 0}>
+        <ScrollView
+          horizontal
+          pagingEnabled
+          scrollEnabled={photos.length > 1}
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={SCROLL_EVENT_THROTTLE}
+          onScroll={({nativeEvent}) => {
+            if (width === 0) {
+              return;
+            }
+            const next = Math.round(nativeEvent.contentOffset.x / width);
+            setPage(Math.min(Math.max(next, 0), photos.length - 1));
+            setFurthest(previous => Math.max(previous, next));
+          }}
+          style={StyleSheet.absoluteFill}>
+          {photos.map((photo, index) => (
+            <PressableWithoutFeedback
+              key={photo.id}
+              accessible={false}
+              onPress={() => setViewerIndex(index)}
+              style={[styles.h100, StyleUtils.getWidthStyle(width)]}>
+              {!!photo.signed && width > 0 && index <= furthest + 1 && (
+                <SessionFeedPhotoImage
+                  path={photo.photo.path}
+                  signed={photo.signed}
+                  frame={frame}
+                  onCardFileLoad={file =>
+                    setLoadedCardFiles(previous =>
+                      previous[photo.id]?.url === file.url
+                        ? previous
+                        : {
+                            ...previous,
+                            [photo.id]: {url: file.url, path: file.cacheKey},
+                          },
+                    )
+                  }
+                  onLoadError={() => onLoadError(photo)}
+                />
+              )}
+            </PressableWithoutFeedback>
+          ))}
+        </ScrollView>
+      </SwipeBackThroughPager>
       {photos.length > 1 && (
         <View
           style={[

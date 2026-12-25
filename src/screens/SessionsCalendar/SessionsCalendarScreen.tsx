@@ -138,6 +138,7 @@ function SessionsCalendarScreen({route}: SessionsCalendarScreenProps) {
       </View>
       {preferences && (
         <DayDrillDownSheet
+          userID={userID}
           isVisible={!!drillDownDate}
           onClose={handleDrillDownClose}
           date={drillDownDate}

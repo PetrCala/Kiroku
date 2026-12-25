@@ -1,8 +1,6 @@
-import {timestampToDateString} from '@libs/DataHandling';
-import DateUtils from '@libs/DateUtils';
-import {calculateTotalUnits, getSessionDay} from '@libs/DrinkingSessionUtils';
+import {calculateTotalUnits} from '@libs/DrinkingSessionUtils';
+import formatSessionDay from '@libs/formatSessionDay';
 import {getSessionDisplayName} from '@libs/SessionName';
-import {formatDay} from '@libs/ZonedTime';
 import type {DrinkingSession} from '@src/types/onyx';
 import useCurrentUserPreferences from './useCurrentUserPreferences';
 import useLocalize from './useLocalize';
@@ -31,19 +29,11 @@ function useSessionDescription(session: DrinkingSession): SessionDescription {
     preferences?.drinks_to_units,
     true,
   );
-  const day = getSessionDay(session);
-  const today = timestampToDateString(useToday());
-  const isThisYear = day.slice(0, 4) === today.slice(0, 4);
+  const today = useToday();
 
   return {
     name: getSessionDisplayName(session),
-    day: formatDay(
-      day,
-      translate(
-        isThisYear ? 'sessionMenu.dayFormat' : 'sessionMenu.dayWithYearFormat',
-      ),
-      DateUtils.getDateFnsLocale(preferredLocale),
-    ),
+    day: formatSessionDay(session, today, translate, preferredLocale),
     units: `${unitCount} ${translate('sessionNumbers.units', {unitCount})}`,
   };
 }

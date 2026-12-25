@@ -38,6 +38,7 @@ import type {
   OnboardingStepCounterParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,
+  SearchQueryParams,
   NewFeedItemsParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
@@ -1446,6 +1447,17 @@ export default {
     selectSessionDate: 'Select a date for the new session',
     ongoing: 'Ongoing',
   },
+  // All of your own sessions in one list. A day in your calendar opens it.
+  ownSessions: {
+    title: 'Your sessions',
+    search: 'Search by name, drink or date',
+    noMatches: ({query}: SearchQueryParams) => `No sessions match “${query}”.`,
+    noMatchesDetail: 'Try a name, a drink or a month.',
+    // Under the results, when the device doesn't have all sessions yet.
+    incomplete:
+      "Your older sessions didn't load, so they're missing here. Check your connection and try again.",
+    end: "That's every session you've logged.",
+  },
   // What stands beside a session's number on its feed card, its page and in the
   // photo viewer.
   sessionNumbers: {
@@ -2071,9 +2083,9 @@ export default {
       `${discardWord} this session...`,
     // Capture (Sessions v2 W2). A drink is one entry with its own time and
     // serving, so the UI can talk about a single drink rather than a count.
-    // The strip of the newest drinks on the session screen: its label, what
-    // it says before the first drink, and the way into the whole session.
-    lastDrinks: 'Last drinks',
+    // The strip with the last drink on the session screen: its label, what it
+    // says before the first drink, and the way into the whole session.
+    lastDrink: 'Last drink',
     drinksShowUpHere: 'Nothing yet. Your drinks show up here.',
     showAllDrinks: ({count}: EntryCountParams) => `All ${count}`,
     showAllDrinksLabel: ({count}: EntryCountParams) =>

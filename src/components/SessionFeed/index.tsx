@@ -53,7 +53,10 @@ const SCROLL_EVENT_THROTTLE = 16;
  */
 const MAINTAIN_VISIBLE_CONTENT_POSITION = {disabled: true};
 
-/** How far the user may scroll before "3 new from friends" fades out. */
+/**
+ * How far the user may scroll before "3 new from friends" fades out. Back above
+ * it the button returns, unless they got as far as the feed in between.
+ */
 const NEW_BUTTON_SCROLL_LIMIT = 24;
 
 /** How often a running session's duration moves on, while Home is in view. */
@@ -116,7 +119,7 @@ function SessionFeed({
   const [now, setNow] = useState(() => Date.now());
   // Counts the times the user came to the feed. What's new is fixed for one.
   const [visit, setVisit] = useState(0);
-  const {markSeen, ...newItems} = useNewFeedItems(
+  const {markSeen, markAllSeen, ...newItems} = useNewFeedItems(
     userID,
     friendItems,
     visit,
@@ -186,15 +189,29 @@ function SessionFeed({
   const [visibleHeight, setVisibleHeight] = useState<number>();
   const [isAtTop, setIsAtTop] = useState(true);
   const hasCards = isReady && items.length > 0;
+  // How far that top row is below the screen before any scrolling. Zero or less
+  // when it fits.
+  const distanceToFeed =
+    hasCards && gap !== undefined && visibleHeight !== undefined
+      ? gap.y + gap.height + styles.sessionFeedWho.height - visibleHeight
+      : undefined;
   const isFirstCardBelowScreen =
-    hasCards &&
-    gap !== undefined &&
-    visibleHeight !== undefined &&
-    gap.y + gap.height + styles.sessionFeedWho.height > visibleHeight;
+    distanceToFeed !== undefined && distanceToFeed > 0;
 
+  // The last visit on which the user scrolled as far as the feed. From there on
+  // nothing in it is news, whether or not they went through all of it.
+  const [lastVisitInFeed, setLastVisitInFeed] = useState<number>();
+  const isNewButtonVisible = isAtTop && lastVisitInFeed !== visit;
   const onScroll = ({nativeEvent}: NativeSyntheticEvent<NativeScrollEvent>) => {
     const {y} = nativeEvent.contentOffset;
     setIsAtTop(y <= NEW_BUTTON_SCROLL_LIMIT);
+    if (
+      distanceToFeed !== undefined &&
+      y > Math.max(distanceToFeed, NEW_BUTTON_SCROLL_LIMIT)
+    ) {
+      setLastVisitInFeed(visit);
+      markAllSeen();
+    }
   };
 
   const [menuItem, setMenuItem] = useState<SessionFeedItem>();
@@ -277,7 +294,7 @@ function SessionFeed({
       {!!isFirstCardBelowScreen && newItems.count > 0 && (
         <NewSessionsButton
           newItems={newItems}
-          isVisible={isAtTop}
+          isVisible={isNewButtonVisible}
           bottom={newButtonBottom}
           onPress={() =>
             listRef.current?.scrollToOffset({

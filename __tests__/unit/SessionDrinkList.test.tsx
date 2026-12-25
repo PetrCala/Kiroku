@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 
 /**
- * The session screen's drink list: the newest drinks of the session, in the
- * order they happened, each row naming the drink it is about, with the rest
- * of the session behind a door.
+ * The session screen's drink list: the last drink of the session, with the
+ * whole session behind a door.
  *
  * What this pins down is the thing entries buy over `drinks[timestamp]`
  * buckets. A bucket is a count with no identity, so the old UI could only say
@@ -45,8 +44,8 @@ jest.mock('@libs/Navigation/Navigation', () => ({
 }));
 
 // The theme/style hooks reach the whole design system; the list only needs
-// style objects to spread, so hand it empty ones. The one that bottom-aligns
-// the rows keeps its value, so a test can see where the rows sit.
+// style objects to spread, so hand it empty ones. The one that sets the room
+// of the last drink keeps its value, so a test can see it is always there.
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
   default: () =>
@@ -54,8 +53,8 @@ jest.mock('@hooks/useThemeStyles', () => ({
       {},
       {
         get: (_target, key) => {
-          if (key === 'justifyContentEnd') {
-            return {justifyContent: 'flex-end'};
+          if (key === 'sessionDrinkStripRow') {
+            return {height: 52};
           }
           return typeof key === 'string' && key.startsWith('Symbol')
             ? undefined
@@ -68,7 +67,6 @@ jest.mock('@hooks/useThemeStyles', () => ({
 jest.mock('@hooks/useStyleUtils', () => ({
   __esModule: true,
   default: () => ({
-    getMinimumHeight: (minHeight: number) => ({minHeight}),
     getOverlappingItemStyle: () => ({}),
   }),
 }));
@@ -375,16 +373,22 @@ function List(props: ListProps) {
   );
 }
 
-/** The rows' box style, flattened from whatever list the list passes */
-function rowsStyle() {
+/** The style of the box the last drink is in, flattened */
+function rowStyle() {
   return StyleSheet.flatten(
-    (screen.getByTestId('session-drink-strip-rows').props as {style: unknown})
+    (screen.getByTestId('session-drink-strip-row').props as {style: unknown})
       .style as StyleProp<ViewStyle>,
   );
 }
 
+function shownRowIds() {
+  return screen
+    .queryAllByTestId(/^timeline-entry-/)
+    .map(row => (row.props as {testID: string}).testID);
+}
+
 describe('SessionDrinkList', () => {
-  it('lists the entries oldest first, whatever order the map is in', () => {
+  it('shows only the last drink, whatever order the map is in', () => {
     render(
       <List
         session={session({
@@ -394,41 +398,42 @@ describe('SessionDrinkList', () => {
         })}
       />,
     );
-
-    const rows = screen.getAllByTestId(/^timeline-entry-/);
-    const rowIds = rows.map(row => (row.props as {testID: string}).testID);
-    expect(rowIds).toEqual([
-      'timeline-entry-early',
-      'timeline-entry-middle',
-      'timeline-entry-late',
-    ]);
+    expect(shownRowIds()).toEqual(['timeline-entry-late']);
   });
 
-  it('keeps only the newest three in sight, with a door that counts the whole session', () => {
+  it('has a door that counts the drinks of the whole session', () => {
     render(
       <List
         session={session({
           first: drinkEntry(),
           second: drinkEntry({ts: START + 60_000, count: 2}),
           third: drinkEntry({ts: START + 120_000}),
-          fourth: drinkEntry({ts: START + 180_000}),
-          fifth: drinkEntry({ts: START + 240_000}),
         })}
       />,
     );
-
-    const rowIds = screen
-      .getAllByTestId(/^timeline-entry-/)
-      .map(row => (row.props as {testID: string}).testID);
-    expect(rowIds).toEqual([
-      'timeline-entry-third',
-      'timeline-entry-fourth',
-      'timeline-entry-fifth',
-    ]);
-    // Six drinks in five rows: the door counts drinks, as the totals do.
+    // Four drinks in three rows: the door counts drinks, as the totals do.
     expect(
-      screen.getByText('liveSessionScreen.showAllDrinks:{"count":6}'),
+      screen.getByText('liveSessionScreen.showAllDrinks:{"count":4}'),
     ).toBeTruthy();
+  });
+
+  it('has no door while the only drink is the one in sight', () => {
+    render(<List session={session({only: drinkEntry()})} />);
+    expect(shownRowIds()).toEqual(['timeline-entry-only']);
+    expect(screen.queryByTestId('session-drinks-door')).toBeNull();
+  });
+
+  it('shows the drink before it once the last one is gone', () => {
+    const older = drinkEntry();
+    const {rerender} = render(
+      <List
+        session={session({older, newer: drinkEntry({ts: START + 60_000})})}
+      />,
+    );
+    expect(shownRowIds()).toEqual(['timeline-entry-newer']);
+
+    rerender(<List session={session({older})} />);
+    expect(shownRowIds()).toEqual(['timeline-entry-older']);
   });
 
   it("says when a drink's sheet opens and when it is gone", () => {
@@ -440,92 +445,35 @@ describe('SessionDrinkList', () => {
       />,
     );
 
-    fireEvent.press(screen.getByTestId('timeline-entry-a'));
+    fireEvent.press(screen.getByTestId('timeline-entry-b'));
     expect(onDrinkSheetVisibilityChange).toHaveBeenLastCalledWith(true);
 
     // Its drink was removed on another device: nothing closed the sheet, but
     // it isn't there any more.
     rerender(
       <List
-        session={session({b: drinkEntry()})}
+        session={session({a: drinkEntry()})}
         onDrinkSheetVisibilityChange={onDrinkSheetVisibilityChange}
       />,
     );
     expect(onDrinkSheetVisibilityChange).toHaveBeenLastCalledWith(false);
   });
 
-  it('shows as many rows as it is given room for', () => {
-    render(
-      <List
-        session={session({
-          first: drinkEntry(),
-          second: drinkEntry({ts: START + 60_000}),
-          third: drinkEntry({ts: START + 120_000}),
-        })}
-        visibleCount={2}
-      />,
+  // What keeps the add controls still under the list: the room of one drink is
+  // taken whether or not there is one.
+  it.each([0, 1, 2, 5])('is one drink high with %i drinks', drinks => {
+    const entries = Object.fromEntries(
+      Array.from({length: drinks}, (_, index) => [
+        `e${index}`,
+        drinkEntry({ts: START + index * 60_000}),
+      ]),
     );
-    expect(screen.queryByTestId('timeline-entry-first')).toBeNull();
-    expect(screen.getByTestId('timeline-entry-second')).toBeTruthy();
-    expect(screen.getByTestId('timeline-entry-third')).toBeTruthy();
-    expect(screen.getByTestId('session-drinks-door')).toBeTruthy();
-  });
-
-  // What keeps the add controls still under the list: the rows' room is taken
-  // whether or not there are drinks to fill it.
-  it.each([0, 1, 2, 3, 5])(
-    'takes the room of every row it can show with %i drinks',
-    drinks => {
-      const entries = Object.fromEntries(
-        Array.from({length: drinks}, (_, index) => [
-          `e${index}`,
-          drinkEntry({ts: START + index * 60_000}),
-        ]),
-      );
-      render(<List session={session(entries)} visibleCount={2} />);
-      expect(rowsStyle()).toHaveProperty(
-        'minHeight',
-        2 * variables.sessionDrinkRowHeight,
-      );
-    },
-  );
-
-  // A new drink lands on the bottom row from the very first one, so the eye
-  // never has to look for it in a different place once the strip fills up.
-  it.each([1, 2, 3, 5])(
-    'keeps the rows at the bottom with %i drinks',
-    drinks => {
-      const entries = Object.fromEntries(
-        Array.from({length: drinks}, (_, index) => [
-          `e${index}`,
-          drinkEntry({ts: START + index * 60_000}),
-        ]),
-      );
-      render(<List session={session(entries)} />);
-      expect(rowsStyle()).toHaveProperty('justifyContent', 'flex-end');
-      const rowIds = screen
-        .getAllByTestId(/^timeline-entry-/)
-        .map(row => (row.props as {testID: string}).testID);
-      expect(rowIds.at(-1)).toBe(`timeline-entry-e${drinks - 1}`);
-    },
-  );
-
-  it('leaves the empty hint at the top', () => {
-    render(<List session={session({})} />);
-    expect(rowsStyle()).not.toHaveProperty('justifyContent');
-  });
-
-  it('has no door while every drink is in sight', () => {
-    render(
-      <List
-        session={session({
-          first: drinkEntry(),
-          second: drinkEntry({ts: START + 60_000}),
-          third: drinkEntry({ts: START + 120_000}),
-        })}
-      />,
+    render(<List session={session(entries)} />);
+    expect(rowStyle()).toHaveProperty(
+      'height',
+      variables.sessionDrinkRowHeight,
     );
-    expect(screen.queryByTestId('session-drinks-door')).toBeNull();
+    expect(shownRowIds()).toHaveLength(Math.min(drinks, 1));
   });
 
   it('opens a drink picked from the whole session once that sheet has gone', () => {
@@ -585,49 +533,41 @@ describe('SessionDrinkList', () => {
   });
 
   it('points out a watch drink and stays quiet about a phone one', () => {
-    render(
-      <List
-        session={session({
-          fromWatch: drinkEntry({source: CONST.SESSION.ENTRY_SOURCE.WATCH}),
-          fromPhone: drinkEntry({ts: START + 60_000}),
-        })}
-      />,
-    );
+    const fromWatch = drinkEntry({source: CONST.SESSION.ENTRY_SOURCE.WATCH});
+    const {rerender} = render(<List session={session({fromWatch})} />);
     expect(
       screen.getByTestId('details-timeline-entry-fromWatch').props.children,
     ).toBe('liveSessionScreen.source.watch');
+
+    rerender(<List session={session({fromPhone: drinkEntry()})} />);
+    expect(shownRowIds()).toEqual(['timeline-entry-fromPhone']);
     expect(screen.queryByTestId('details-timeline-entry-fromPhone')).toBeNull();
   });
 
   it('shows a serving the entry chose and hides one that is the default', () => {
-    render(
-      <List
-        session={session({
-          custom: drinkEntry({volume_ml: 400, abv: 0.07}),
-          plain: drinkEntry({ts: START + 60_000}),
-        })}
-      />,
-    );
+    const custom = drinkEntry({volume_ml: 400, abv: 0.07});
+    const {rerender} = render(<List session={session({custom})} />);
     // 0.07 renders as 7 percent, not 0.07.
     expect(
       screen.getByText('liveSessionScreen.serving:{"ml":400,"abv":7}'),
     ).toBeTruthy();
+
+    rerender(<List session={session({plain: drinkEntry()})} />);
+    expect(shownRowIds()).toEqual(['timeline-entry-plain']);
     expect(screen.queryByTestId('details-timeline-entry-plain')).toBeNull();
   });
 
   it('shows how many drinks an entry stands for only when it is more than one', () => {
-    render(
-      <List
-        session={session({
-          many: drinkEntry({count: 3}),
-          one: drinkEntry({ts: START + 60_000}),
-        })}
-      />,
+    const {rerender} = render(
+      <List session={session({many: drinkEntry({count: 3})})} />,
     );
     expect(
       screen.getByText(/liveSessionScreen.entryMultiplier:{"count":3}/),
     ).toBeTruthy();
-    expect(screen.queryByText(/entryMultiplier:{"count":1}/)).toBeNull();
+
+    rerender(<List session={session({one: drinkEntry()})} />);
+    expect(shownRowIds()).toEqual(['timeline-entry-one']);
+    expect(screen.queryByText(/entryMultiplier/)).toBeNull();
   });
 
   it('removes the swiped entry at once, named by its id, and reports it', () => {
@@ -642,19 +582,18 @@ describe('SessionDrinkList', () => {
       />,
     );
 
-    fireEvent.press(screen.getByTestId('swipe-timeline-entry-older'));
+    fireEvent.press(screen.getByTestId('swipe-timeline-entry-newer'));
 
-    // The OLDER entry, which "remove from latest" could never have reached.
     expect(DS.removeSessionEntry).toHaveBeenCalledTimes(1);
-    expect(DS.removeSessionEntry).toHaveBeenCalledWith('-Nsession1', 'older');
+    expect(DS.removeSessionEntry).toHaveBeenCalledWith('-Nsession1', 'newer');
     // The caller gets the whole drink, which is what an undo logs again.
     expect(onUndoOffer).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: 'drinkRemoved',
         entry: expect.objectContaining({
-          id: 'older',
+          id: 'newer',
           key: 'beer',
-          ts: START,
+          ts: START + 60_000,
         }),
       }),
     );
@@ -713,17 +652,17 @@ describe('SessionDrinkList', () => {
   });
 
   it('marks only the drink just added', () => {
-    render(
-      <List
-        session={session({
-          older: drinkEntry(),
-          newer: drinkEntry({ts: START + 60_000}),
-        })}
-        highlightedEntryId="newer"
-      />,
+    const drinks = session({
+      older: drinkEntry(),
+      newer: drinkEntry({ts: START + 60_000}),
+    });
+    const {rerender} = render(
+      <List session={drinks} highlightedEntryId="newer" />,
     );
     expect(screen.getByTestId('flash-timeline-entry-newer')).toBeTruthy();
-    expect(screen.queryByTestId('flash-timeline-entry-older')).toBeNull();
+
+    rerender(<List session={drinks} highlightedEntryId="older" />);
+    expect(screen.queryByTestId(/^flash-/)).toBeNull();
   });
 
   describe('in a shared session', () => {
@@ -765,35 +704,50 @@ describe('SessionDrinkList', () => {
       target_uid: JANA,
     });
 
-    it('shows everyone’s drinks, each marked with who had it', () => {
-      render(
+    it('shows the last drink of everyone, marked with who had it', () => {
+      const {rerender} = render(
         <List
           session={session({mine})}
-          sharedSession={sharedDoc({mine, janas})}
+          sharedSession={sharedDoc({mine})}
           userID={UID}
         />,
       );
       expect(
         screen.getByText(/sharedSessionLive\.drinkOwner\.you/),
       ).toBeTruthy();
-      expect(screen.getByText(/Jana/)).toBeTruthy();
-      expect(screen.getByTestId('face-jana.jpg')).toBeTruthy();
-    });
 
-    it('lets the user open and swipe away only their own drinks', () => {
-      render(
+      rerender(
         <List
           session={session({mine})}
           sharedSession={sharedDoc({mine, janas})}
           userID={UID}
         />,
       );
-      expect(screen.getByTestId('swipe-timeline-entry-mine')).toBeTruthy();
-      expect(screen.queryByTestId('swipe-timeline-entry-janas')).toBeNull();
+      expect(shownRowIds()).toEqual(['timeline-entry-janas']);
+      expect(screen.getByText(/Jana/)).toBeTruthy();
+      expect(screen.getByTestId('face-jana.jpg')).toBeTruthy();
+    });
 
+    it('lets the user open and swipe away only their own drinks', () => {
+      const {rerender} = render(
+        <List
+          session={session({mine})}
+          sharedSession={sharedDoc({mine, janas})}
+          userID={UID}
+        />,
+      );
+      expect(screen.queryByTestId('swipe-timeline-entry-janas')).toBeNull();
       fireEvent.press(screen.getByTestId('timeline-entry-janas'));
       expect(screen.queryByTestId('sheet-janas')).toBeNull();
 
+      rerender(
+        <List
+          session={session({mine})}
+          sharedSession={sharedDoc({mine})}
+          userID={UID}
+        />,
+      );
+      expect(screen.getByTestId('swipe-timeline-entry-mine')).toBeTruthy();
       fireEvent.press(screen.getByTestId('timeline-entry-mine'));
       expect(screen.getByTestId('sheet-mine')).toBeTruthy();
     });
@@ -825,7 +779,12 @@ describe('SessionDrinkList', () => {
     });
 
     it('lets the user take back the last drink left of their round', () => {
-      const last = drinkEntry({target_uid: JANA, round_id: '-Nround9'});
+      // Later than the user's own, so it is the drink in sight.
+      const last = drinkEntry({
+        ts: START + 60_000,
+        target_uid: JANA,
+        round_id: '-Nround9',
+      });
       render(
         <List
           session={session({mine})}
@@ -953,14 +912,7 @@ describe('SessionDrinkList', () => {
     it('shows a round as one row, with everyone it was for', () => {
       renderRound(JANA);
 
-      const rowIds = screen
-        .getAllByTestId(/^timeline-entry-/)
-        .map(row => (row.props as {testID: string}).testID);
-      expect(rowIds).toEqual([
-        'timeline-entry-mine',
-        'timeline-entry-janas',
-        `timeline-entry-${ROUND}`,
-      ]);
+      expect(shownRowIds()).toEqual([`timeline-entry-${ROUND}`]);
       expect(screen.getByText(/entryMultiplier:{"count":3}/)).toBeTruthy();
       expect(
         screen.getByTestId(`details-timeline-entry-${ROUND}`).props.children,
@@ -1030,7 +982,7 @@ describe('SessionDrinkList', () => {
       render(
         <List
           session={session({forMe})}
-          sharedSession={sharedDoc({forMe, janas})}
+          sharedSession={sharedDoc({forMe})}
           userID={UID}
         />,
       );
@@ -1044,7 +996,15 @@ describe('SessionDrinkList', () => {
     });
 
     it('gives a drink of the user to the table', () => {
-      const onUndoOffer = renderRound(JANA);
+      const onUndoOffer = jest.fn();
+      render(
+        <List
+          session={session({mine})}
+          sharedSession={sharedDoc({mine})}
+          userID={UID}
+          onUndoOffer={onUndoOffer}
+        />,
+      );
       fireEvent.press(screen.getByTestId('timeline-entry-mine'));
       fireEvent.press(screen.getByTestId('sheet-give'));
 

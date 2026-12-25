@@ -50,8 +50,6 @@ import variables from '@styles/variables';
 import isEqual from 'lodash/isEqual';
 import type {User} from 'firebase/auth';
 import ERRORS from '@src/ERRORS';
-import {getVisibleDrinkCount} from '@libs/SessionCapture';
-import useWindowDimensions from '@hooks/useWindowDimensions';
 import useWithoutHeldDrinks from '@hooks/useWithoutHeldDrinks';
 import AddDrinkPanel from './AddDrinkPanel';
 import SessionHeader from './SessionHeader';
@@ -81,7 +79,6 @@ function DrinkingSessionWindow({
   const styles = useThemeStyles();
   const theme = useTheme();
   const {translate} = useLocalize();
-  const {windowHeight} = useWindowDimensions();
   const preferences = useCurrentUserPreferences();
   // A shared session takes fewer changes than a solo one (no photo changes, no
   // delete). Its name, its times and its end are the host's, and everyone can
@@ -482,13 +479,12 @@ function DrinkingSessionWindow({
                   onUndo={undo}
                 />
               </View>
-              {/* Only the newest drinks stay in sight, in a strip of one height
-                from the first drink on, and a short screen shows fewer. */}
+              {/* Only the last drink stays in sight, in a strip of one height
+                from before the first drink on. */}
               <SessionDrinkList
                 session={session}
                 highlightedEntryId={highlightedEntryId}
                 onUndoOffer={setUndoOffer}
-                visibleCount={getVisibleDrinkCount(windowHeight)}
                 isAllDrinksVisible={isAllDrinksVisible}
                 onAllDrinksVisibilityChange={setIsAllDrinksVisible}
                 onDrinkSheetVisibilityChange={setIsDrinkSheetVisible}
