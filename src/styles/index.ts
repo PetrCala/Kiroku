@@ -1161,9 +1161,8 @@ const staticStyles = (theme: ThemeColors) =>
       minHeight: variables.touchTargetSize,
       flexDirection: 'row',
       alignItems: 'center',
-      paddingLeft: 16,
-      // The dots end where the cards of the feed do.
-      paddingRight: 4,
+      // Ends where the cards of the feed do, so its dots are in line with theirs.
+      paddingHorizontal: 16,
     },
 
     friendSuggestionsTitle: {
