@@ -49,6 +49,7 @@ const ERROR_MAPPING: ErrorMapping = {
   [ERRORS.SESSION.CHANGE_FAILED]: 'errors.session.changeFailed',
   [ERRORS.SESSION.DELETE_FAILED]: 'errors.session.deleteFailed',
   [ERRORS.SESSION.DISCARD_FAILED]: 'errors.session.discardFailed',
+  [ERRORS.SESSION.LEAVE_JOINED_FAILED]: 'errors.session.leaveJoinedFailed',
   [ERRORS.SESSION.LOAD_FAILED]: 'errors.session.loadFailed',
   [ERRORS.SESSION.NOT_SAVED_YET]: 'errors.session.notSavedYet',
   [ERRORS.SESSION.PHOTO_REMOVAL_FAILED]: 'errors.session.photoRemovalFailed',
