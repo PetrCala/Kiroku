@@ -124,7 +124,10 @@ function SessionFeed({
   const ownPreferences = useCurrentUserPreferences();
   const listRef = useRef<FlashListRef<HomeFeedRow>>(null);
   const backToTop = useBackToTopButton();
-  const scrollToTop = useScrollToTopOnTabPress(listRef, backToTop.hide);
+  const scrollToTop = useScrollToTopOnTabPress(
+    listRef,
+    backToTop.hideForScrollToTop,
+  );
 
   const {
     items,
@@ -356,10 +359,10 @@ function SessionFeed({
         refreshing={isPulling}
         onRefresh={onPull}
         onScroll={onScroll}
-        onScrollBeginDrag={backToTop.onUserScrollBegin}
-        onScrollEndDrag={backToTop.onUserScrollEnd}
-        onMomentumScrollBegin={backToTop.onUserScrollBegin}
-        onMomentumScrollEnd={backToTop.onUserScrollEnd}
+        onScrollBeginDrag={backToTop.onDragBegin}
+        onScrollEndDrag={backToTop.onDragEnd}
+        onMomentumScrollBegin={backToTop.onMomentumBegin}
+        onMomentumScrollEnd={backToTop.onMomentumEnd}
         scrollEventThrottle={SCROLL_EVENT_THROTTLE}
         onLayout={({nativeEvent}) =>
           setVisibleHeight(nativeEvent.layout.height)

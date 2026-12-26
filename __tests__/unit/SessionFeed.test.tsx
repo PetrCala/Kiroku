@@ -779,6 +779,26 @@ describe('the button back to the top', () => {
     });
   });
 
+  // Android reports momentum for these scrolls too, not only after a flick.
+  it.each([
+    ['its own press', () => fireEvent.press(getButton())],
+    ['the Home tab', () => act(() => mockTapHomeTab())],
+  ])('stays away on Android while the list goes up after %s', (_name, go) => {
+    const list = () => screen.getByTestId('list');
+    render(feed());
+    scrollTo(5 * SCREEN_HEIGHT);
+    fireEvent(list(), 'scrollBeginDrag');
+    scrollTo(5 * SCREEN_HEIGHT - 100);
+    expect(isShown()).toBe(true);
+    fireEvent(list(), 'scrollEndDrag');
+    go();
+    fireEvent(list(), 'momentumScrollBegin');
+    [2800, 2000, 1000].forEach(y => {
+      scrollTo(y);
+      expect(isShown()).toBe(false);
+    });
+  });
+
   it('comes up on a flick, after the finger is off', () => {
     const list = () => screen.getByTestId('list');
     render(feed());
