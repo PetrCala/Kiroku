@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {BackHandler, View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import showAlert from '@components/Alert';
@@ -27,6 +27,7 @@ import OfflineWithFeedback from '@components/OfflineWithFeedback';
 import SessionVisibilityChoice from '@components/SessionVisibilityChoice';
 import type {SessionVisibility} from '@src/types/onyx';
 import ROUTES from '@src/ROUTES';
+import * as FriendSuggestions from '@userActions/FriendSuggestions';
 import * as Preferences from '@userActions/Preferences';
 import * as Privacy from '@userActions/Privacy';
 import * as SessionLocations from '@userActions/SessionLocations';
@@ -47,7 +48,9 @@ function PrivacyScreen() {
   // Who sees new sessions comes with the feed (docs/session-feed.md, 4.4).
   const isFeedEnabled = useFeatureFlag('SESSION_FEED');
   const areSuggestionsEnabled = useFeatureFlag('FRIEND_SUGGESTIONS');
-  const [friendSuggestions] = useOnyx(ONYXKEYS.FRIEND_SUGGESTIONS);
+  const [friendSuggestions, friendSuggestionsMeta] = useOnyx(
+    ONYXKEYS.FRIEND_SUGGESTIONS,
+  );
 
   // Absent means friends, as on the server.
   const persistedDefaultVisibility = getDefaultSessionVisibility(preferences);
@@ -95,7 +98,8 @@ function PrivacyScreen() {
   const isHiddenFromAll = dataVisibility?.hide_from_all === true;
 
   // Absent means on for both: suggestions are there unless somebody says no.
-  const areSuggestionsShown = friendSuggestions?.is_off !== true;
+  const areSuggestionsOff = friendSuggestions?.is_off === true;
+  const areSuggestionsShown = !areSuggestionsOff;
   const isSuggestedToOthers = dataVisibility?.hide_from_suggestions !== true;
 
   const [showPurgeConfirmModal, setShowPurgeConfirmModal] = useState(false);
@@ -213,6 +217,34 @@ function PrivacyScreen() {
       SessionLocations.forgetPurgeConfirmation();
     };
   }, []);
+
+  // Whether the user has switched suggestions off comes with the answer to who to
+  // suggest, and Home doesn't always ask: not on a new phone before the first
+  // session, and not while this one holds "off". So it's asked here, once a visit.
+  const areSuggestionsLoaded = friendSuggestionsMeta.status === 'loaded';
+  const hasSuggestionsAnswer = !!friendSuggestions?.fetched_at;
+  const hasCheckedSuggestionsRef = useRef(false);
+  useEffect(() => {
+    if (
+      !areSuggestionsEnabled ||
+      !areSuggestionsLoaded ||
+      isOffline ||
+      hasCheckedSuggestionsRef.current
+    ) {
+      return;
+    }
+    hasCheckedSuggestionsRef.current = true;
+    if (hasSuggestionsAnswer && !areSuggestionsOff) {
+      return;
+    }
+    FriendSuggestions.readFriendSuggestions(hasSuggestionsAnswer);
+  }, [
+    areSuggestionsEnabled,
+    areSuggestionsLoaded,
+    areSuggestionsOff,
+    hasSuggestionsAnswer,
+    isOffline,
+  ]);
 
   // Match PreferencesScreen: the system back press goes back through the
   // app's navigation stack rather than the OS default.
