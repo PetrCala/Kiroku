@@ -3,7 +3,8 @@
 /**
  * Deleting the Firebase user ends the login, and the Apple Watch clears what it
  * holds only when it hears that a person did that. So it is stored before the
- * user goes, and taken back when the user stays.
+ * user goes, and taken back when Firebase refused to delete the user. After any
+ * other failure the user may be gone or not, and the next token tells.
  */
 import type {Auth} from 'firebase/auth';
 import * as CloseAccount from '@userActions/CloseAccount';
@@ -11,6 +12,7 @@ import * as CloseAccount from '@userActions/CloseAccount';
 const mockSteps: string[] = [];
 let mockServerError: Error | undefined;
 let mockDeleteError: Error | undefined;
+const auth: {currentUser: {uid: string} | null} = {currentUser: null};
 
 function mockStep(name: string, error?: Error): Promise<void> {
   mockSteps.push(name);
@@ -36,6 +38,9 @@ jest.mock('@libs/WatchBridge', () => ({
     cancelSignOut: () => {
       mockSteps.push('cancel');
     },
+    resumeLogin: () => {
+      mockSteps.push('resume');
+    },
   },
 }));
 jest.mock('@userActions/User', () => ({
@@ -43,16 +48,14 @@ jest.mock('@userActions/User', () => ({
   reauthenticateWithOAuth: () => Promise.resolve({}),
 }));
 
+const firebaseError = (code: string) => Object.assign(new Error(code), {code});
+
 const closeAccount = () =>
-  CloseAccount.closeAccount(
-    {currentUser: {uid: 'uid-42'}} as unknown as Auth,
-    '',
-    'secret',
-    'password',
-  );
+  CloseAccount.closeAccount(auth as unknown as Auth, '', 'secret', 'password');
 
 beforeEach(() => {
   mockSteps.length = 0;
+  auth.currentUser = {uid: 'uid-42'};
   mockServerError = undefined;
   mockDeleteError = undefined;
 });
@@ -62,10 +65,24 @@ it('stores that a person closed the account before the user is deleted', async (
   expect(mockSteps).toEqual(['server', 'mark', 'delete', 'firebase']);
 });
 
-it('takes that back when the user could not be deleted', async () => {
-  mockDeleteError = new Error('requires recent login');
-  await expect(closeAccount()).rejects.toThrow('requires recent login');
+it('takes that back when Firebase refused to delete the user', async () => {
+  mockDeleteError = firebaseError('auth/requires-recent-login');
+  await expect(closeAccount()).rejects.toThrow('requires-recent-login');
   expect(mockSteps).toEqual(['server', 'mark', 'delete', 'cancel']);
+});
+
+it('keeps it and goes on with the login when the user may be gone', async () => {
+  mockDeleteError = firebaseError('auth/network-request-failed');
+  await expect(closeAccount()).rejects.toThrow('network-request-failed');
+  expect(mockSteps).toEqual(['server', 'mark', 'delete', 'resume']);
+});
+
+it('keeps it when Firebase has ended the login', async () => {
+  mockDeleteError = firebaseError('auth/user-token-expired');
+  const closed = closeAccount();
+  auth.currentUser = null;
+  await expect(closed).rejects.toThrow('user-token-expired');
+  expect(mockSteps).toEqual(['server', 'mark', 'delete']);
 });
 
 it('stores nothing when the server refused', async () => {

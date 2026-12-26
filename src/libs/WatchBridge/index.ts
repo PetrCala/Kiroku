@@ -12,8 +12,10 @@ function markSignOut(): Promise<void> {
 
 function cancelSignOut(): void {}
 
+function resumeLogin(): void {}
+
 function unlink(): Promise<void> {
   return Promise.resolve();
 }
 
-export default {init, markSignOut, cancelSignOut, unlink};
+export default {init, markSignOut, cancelSignOut, resumeLogin, unlink};

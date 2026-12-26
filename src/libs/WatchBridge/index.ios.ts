@@ -284,6 +284,7 @@ export default {
   init,
   markSignOut,
   cancelSignOut,
+  resumeLogin: WatchLink.resumeLogin,
   unlink: WatchLink.unlink,
 };
 export {pushCredentialToWatch, serializeOngoingSession};

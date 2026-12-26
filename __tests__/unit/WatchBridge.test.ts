@@ -130,6 +130,7 @@ type WatchBridgeJsModule = {
     init: () => void;
     markSignOut: () => Promise<void>;
     cancelSignOut: () => void;
+    resumeLogin: () => void;
     unlink: () => Promise<void>;
   };
   pushCredentialToWatch: () => Promise<void>;
@@ -1070,6 +1071,22 @@ describe('WatchBridge', () => {
       await waitForPush();
       expect(sentPayloads()).toHaveLength(2);
       expect(sentPayloads().at(-1)).toHaveProperty('ongoingSession');
+    });
+
+    it('goes out again once the login is resumed, and nothing before', async () => {
+      mockAuth(makeUser());
+      WatchBridge.init();
+      reportSession();
+      await waitForPush();
+      await WatchBridge.markSignOut();
+      WatchBridge.resumeLogin();
+      await waitForPush();
+      expect(sentPayloads()).toHaveLength(1);
+      expect(mockCancelSignOut).not.toHaveBeenCalled();
+
+      reportSession(liveSession);
+      await waitForPush();
+      expect(sentPayloads()).toHaveLength(2);
     });
   });
 

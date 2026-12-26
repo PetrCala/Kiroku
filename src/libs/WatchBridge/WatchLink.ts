@@ -232,11 +232,20 @@ async function markSignOut(): Promise<void> {
 }
 
 /**
+ * The login goes on after `markSignOut`, as far as this phone knows. What was
+ * stored holds until the next credential goes to the watch: if the login ends
+ * before that, a person has ended it.
+ */
+function resumeLogin(): void {
+  leavingUser = undefined;
+}
+
+/**
  * The sign-out failed after `markSignOut`, and the login goes on. With a new
  * code, because `unlink` may have ended the one at hand.
  */
 function cancelSignOut(): void {
-  leavingUser = undefined;
+  resumeLogin();
   linkCode = undefined;
   WatchBridge?.cancelSignOut();
 }
@@ -283,5 +292,6 @@ export {
   isStandalone,
   markSignOut,
   refreshLinkCode,
+  resumeLogin,
   unlink,
 };

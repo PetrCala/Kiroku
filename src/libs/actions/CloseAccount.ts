@@ -2,6 +2,7 @@ import Onyx from 'react-native-onyx';
 import type {Auth} from 'firebase/auth';
 import {deleteUser, signOut} from 'firebase/auth';
 import CONST from '@src/CONST';
+import ERRORS from '@src/ERRORS';
 import ONYXKEYS from '@src/ONYXKEYS';
 import * as Localize from '@libs/Localize';
 import * as API from '@libs/API';
@@ -75,7 +76,15 @@ async function closeAccount(
   try {
     await deleteUser(user);
   } catch (error) {
-    WatchBridge.cancelSignOut();
+    const code = (error as {code?: string} | undefined)?.code;
+    if (code === ERRORS.AUTH.REQUIRES_RECENT_LOGIN) {
+      // Refused, so the account is still there.
+      WatchBridge.cancelSignOut();
+    } else if (auth.currentUser) {
+      // It may be gone all the same, for instance when only the answer got
+      // lost. Firebase finds that out with the next token.
+      WatchBridge.resumeLogin();
+    }
     throw error;
   }
 
