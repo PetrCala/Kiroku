@@ -4,20 +4,76 @@ import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLocalize from '@hooks/useLocalize';
 import useMissingProfiles from '@hooks/useMissingProfiles';
 import useNetwork from '@hooks/useNetwork';
+import usePendingJoinedInvites from '@hooks/usePendingJoinedInvites';
 import usePendingSessionInvites from '@hooks/usePendingSessionInvites';
 import Navigation from '@libs/Navigation/Navigation';
 import {
+  getJoinedInviteName,
   getMissingInviterIDs,
   getSessionInviteName,
   getSessionInviter,
 } from '@libs/SessionInviteUtils';
 import type {PendingSessionInvite} from '@libs/SessionInviteUtils';
-import declineSessionInvite from '@userActions/SessionInvite';
+import declineSessionInvite, {
+  declineJoinedInvite,
+} from '@userActions/SessionInvite';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
-import type {DrinkingSessionId} from '@src/types/onyx';
+import type {Route} from '@src/ROUTES';
+import type {JoinedInvite} from '@src/types/onyx';
+import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import HomeRequestCard from './HomeRequestCard';
 import type {HomeRequest} from './HomeRequestCard';
+
+/** An invite to a session: to a shared one, or to join it with the user's. */
+type InviteItem = {
+  /** The session it's for, or the link */
+  id: string;
+
+  /** What the row's test IDs begin with */
+  rowTestID: 'session-invite' | 'joined-invite';
+
+  invited_by: string;
+
+  /** Unknown for a few old invites to shared sessions */
+  invitedAt: number | undefined;
+
+  sessionName: string;
+
+  /** Where it's answered */
+  route: Route;
+
+  /** Takes the invite away at once. Rejects when it's back. */
+  decline: () => Promise<void>;
+};
+
+function getSharedItem(
+  invite: PendingSessionInvite,
+  timezone: SelectedTimezone | undefined,
+): InviteItem {
+  const {sessionId, invited_by: invitedBy, invited_at: invitedAt} = invite;
+  return {
+    id: sessionId,
+    rowTestID: 'session-invite',
+    invited_by: invitedBy,
+    invitedAt,
+    sessionName: getSessionInviteName(invite, timezone),
+    route: ROUTES.SHARED_SESSION_INVITE_ACCEPT.getRoute(sessionId),
+    decline: () => declineSessionInvite(invite),
+  };
+}
+
+function getJoinedItem(invite: JoinedInvite): InviteItem {
+  return {
+    id: invite.joined_id,
+    rowTestID: 'joined-invite',
+    invited_by: invite.invited_by,
+    invitedAt: invite.invited_at,
+    sessionName: getJoinedInviteName(invite),
+    route: ROUTES.JOINED_SESSION_INVITE_ACCEPT.getRoute(invite.joined_id),
+    decline: () => declineJoinedInvite(invite),
+  };
+}
 
 /**
  * Invites to friends' live sessions that wait for an answer (RFC §7.2), on
@@ -27,37 +83,44 @@ import type {HomeRequest} from './HomeRequestCard';
  * Declining takes the invite off at once and brings it back, with a line
  * saying so, if the server refuses. Renders nothing while shared sessions are
  * off or nothing is pending.
+ *
+ * Invites to join sessions (docs/joined-sessions.md, 4.4) are rows here too,
+ * among the others by when they came, while joined sessions are on.
  */
 function SessionInvitesCard() {
   const {translate} = useLocalize();
   const userData = useCurrentUserData();
   const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);
   const {isOffline} = useNetwork();
-  const [failedDeclineID, setFailedDeclineID] =
-    useState<DrinkingSessionId | null>(null);
+  const [failedDeclineID, setFailedDeclineID] = useState<string | null>(null);
 
-  const invites = usePendingSessionInvites();
+  const sharedInvites = usePendingSessionInvites();
+  const joinedInvites = usePendingJoinedInvites();
+  // Each kind comes newest first; the ones without a time stay last.
+  const invites = [
+    ...sharedInvites.map(invite =>
+      getSharedItem(invite, userData?.timezone?.selected),
+    ),
+    ...joinedInvites.map(getJoinedItem),
+  ].sort((a, b) => (b.invitedAt ?? 0) - (a.invitedAt ?? 0));
   // Until an inviter's profile lands, their row is generic.
   useMissingProfiles(getMissingInviterIDs(invites, userDataList));
 
-  const onDecline = (invite: PendingSessionInvite) => {
+  const onDecline = (invite: InviteItem) => {
     setFailedDeclineID(null);
-    declineSessionInvite(invite).catch(() => {
-      setFailedDeclineID(invite.sessionId);
+    invite.decline().catch(() => {
+      setFailedDeclineID(invite.id);
     });
   };
 
   const requests = invites.map((invite): HomeRequest => {
-    const {sessionId} = invite;
+    const {id, rowTestID, sessionName} = invite;
     const inviter = getSessionInviter(invite, userDataList);
-    const sessionName = getSessionInviteName(
-      invite,
-      userData?.timezone?.selected,
-    );
     const name =
       inviter.displayName ?? translate('sharedSessionInvites.homeCard.someone');
     return {
-      id: sessionId,
+      id,
+      rowTestID,
       userID: inviter.userID,
       name,
       photoUrl: inviter.photoUrl,
@@ -80,16 +143,11 @@ function SessionInvitesCard() {
         'sharedSessionInvites.homeCard.declineA11y',
         {sessionName},
       ),
-      onAccept: () =>
-        Navigation.navigate(
-          ROUTES.SHARED_SESSION_INVITE_ACCEPT.getRoute(sessionId),
-        ),
+      onAccept: () => Navigation.navigate(invite.route),
       onDecline: () => onDecline(invite),
     };
   });
-  const hasFailedDecline = invites.some(
-    invite => invite.sessionId === failedDeclineID,
-  );
+  const hasFailedDecline = invites.some(({id}) => id === failedDeclineID);
 
   return (
     <HomeRequestCard
