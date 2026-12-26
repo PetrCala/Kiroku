@@ -23,6 +23,12 @@ type PrivacyMetadata = {
   /** "Hide my data from this friend", keyed by the friend's userID */
   hiddenFrom?: Record<UserID, PrivacyActionState | null> | null;
 
+  /** "Show me friend suggestions" */
+  friendSuggestions?: PrivacyActionState | null;
+
+  /** "Suggest me to friends of my friends" */
+  hideFromSuggestions?: PrivacyActionState | null;
+
   /** "Share how you use Kiroku" */
   usageData?: PrivacyActionState | null;
 

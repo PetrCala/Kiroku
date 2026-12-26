@@ -26,7 +26,10 @@ const {UPDATE} = CONST.RED_BRICK_ROAD_PENDING_ACTION;
 /** One setting that is on or off. */
 type PrivacyFlag = {
   /** Where the setting is stored */
-  key: typeof ONYXKEYS.DATA_VISIBILITY | typeof ONYXKEYS.PREFERENCES;
+  key:
+    | typeof ONYXKEYS.DATA_VISIBILITY
+    | typeof ONYXKEYS.FRIEND_SUGGESTIONS
+    | typeof ONYXKEYS.PREFERENCES;
 
   /** The patch of `key` for a value */
   valuePatch: (value: boolean) => Record<string, unknown>;
@@ -122,6 +125,52 @@ function setFriendDataHidden(
 }
 
 /**
+ * Suggest people to the user (`true`), or stop (docs/friend-suggestions.md, 7).
+ * Switching it on also ends "Hide for 30 days", and forgets when the server was
+ * last asked, so Home asks again. Call it to change the setting, with the
+ * setting's `PRIVACY_METADATA` state.
+ */
+function setFriendSuggestionsEnabled(isEnabled: boolean, state: WriteState) {
+  API.write(
+    WRITE_COMMANDS.SET_FRIEND_SUGGESTIONS_ENABLED,
+    {enabled: isEnabled},
+    getFlagOnyxData(
+      {
+        key: ONYXKEYS.FRIEND_SUGGESTIONS,
+        valuePatch: value =>
+          value
+            ? {is_off: null, snoozed_until: null, fetched_at: null}
+            : {is_off: true, items: null},
+        metadataPatch: next => ({friendSuggestions: next}),
+      },
+      isEnabled,
+      state,
+    ),
+  );
+}
+
+/**
+ * Keep the user out of other people's suggestions (`true`), or let them be
+ * suggested again (`false`). Call it to change the setting, with the setting's
+ * `PRIVACY_METADATA` state.
+ */
+function setHideFromSuggestions(hidden: boolean, state: WriteState) {
+  API.write(
+    WRITE_COMMANDS.SET_HIDE_FROM_SUGGESTIONS,
+    {hidden},
+    getFlagOnyxData(
+      {
+        key: ONYXKEYS.DATA_VISIBILITY,
+        valuePatch: value => ({hide_from_suggestions: value || null}),
+        metadataPatch: next => ({hideFromSuggestions: next}),
+      },
+      hidden,
+      state,
+    ),
+  );
+}
+
+/**
  * Let the app count which parts of it are used (`true`), or stop it
  * (docs/experiments.md §4). Call it to change the setting, with the setting's
  * `PRIVACY_METADATA` state.
@@ -146,6 +195,14 @@ function clearHideFromAllError() {
   Onyx.merge(ONYXKEYS.PRIVACY_METADATA, {hideFromAll: {errors: null}});
 }
 
+function clearFriendSuggestionsError() {
+  Onyx.merge(ONYXKEYS.PRIVACY_METADATA, {friendSuggestions: {errors: null}});
+}
+
+function clearHideFromSuggestionsError() {
+  Onyx.merge(ONYXKEYS.PRIVACY_METADATA, {hideFromSuggestions: {errors: null}});
+}
+
 function clearUsageDataError() {
   Onyx.merge(ONYXKEYS.PRIVACY_METADATA, {usageData: {errors: null}});
 }
@@ -159,8 +216,12 @@ function clearFriendHiddenError(friendUid: string) {
 export {
   setHideFromAllFriends,
   setFriendDataHidden,
+  setFriendSuggestionsEnabled,
+  setHideFromSuggestions,
   setUsageDataEnabled,
   clearHideFromAllError,
+  clearFriendSuggestionsError,
+  clearHideFromSuggestionsError,
   clearUsageDataError,
   clearFriendHiddenError,
 };

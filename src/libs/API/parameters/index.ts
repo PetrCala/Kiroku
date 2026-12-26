@@ -37,6 +37,9 @@ export type {default as UpdatePreferencesParams} from './UpdatePreferencesParams
 export type {default as UpdateSelectedTimezoneParams} from './UpdateSelectedTimezoneParams';
 export type {default as SetHideFromAllFriendsParams} from './SetHideFromAllFriendsParams';
 export type {default as SetFriendDataHiddenParams} from './SetFriendDataHiddenParams';
+export type {default as SetHideFromSuggestionsParams} from './SetHideFromSuggestionsParams';
+export type {default as SetFriendSuggestionsEnabledParams} from './SetFriendSuggestionsEnabledParams';
+export type {default as DismissFriendSuggestionParams} from './DismissFriendSuggestionParams';
 export type {default as SubmitFeedbackParams} from './SubmitFeedbackParams';
 export type {default as ReportBugParams} from './ReportBugParams';
 export type {default as RemoveFeedbackParams} from './RemoveFeedbackParams';

@@ -71,6 +71,20 @@ const ONYXKEYS = {
    */
   FRIENDS_METADATA: 'friendsMetadata',
 
+  /**
+   * Who the user may know, as the server last answered, and whether they have
+   * hidden the row or switched it off (docs/friend-suggestions.md, 7). Read
+   * once a day, and each answer replaces the one before.
+   */
+  FRIEND_SUGGESTIONS: 'friendSuggestions',
+
+  /**
+   * On how many days the row of suggestions was on screen and left alone, which
+   * is what makes it rest (docs/friend-suggestions.md, 4). Never leaves the
+   * device.
+   */
+  FRIEND_SUGGESTIONS_PACING: 'friendSuggestionsPacing',
+
   /** Contains all the private user data details of the user */
   USER_PRIVATE_DATA: 'private_userData',
 
@@ -467,6 +481,8 @@ type OnyxValuesMapping = {
   [ONYXKEYS.NETWORK]: OnyxTypes.Network;
   [ONYXKEYS.USER_DATA_LIST]: OnyxTypes.UserDataList;
   [ONYXKEYS.FRIENDS_METADATA]: OnyxTypes.FriendsMetadata;
+  [ONYXKEYS.FRIEND_SUGGESTIONS]: OnyxTypes.FriendSuggestions;
+  [ONYXKEYS.FRIEND_SUGGESTIONS_PACING]: OnyxTypes.FriendSuggestionsPacing;
   [ONYXKEYS.USER_PRIVATE_DATA]: OnyxTypes.UserPrivateData;
   [ONYXKEYS.SESSION]: OnyxTypes.Session;
   [ONYXKEYS.PUSH_NOTIFICATION_PROMPT]: OnyxTypes.PushNotificationPrompt;

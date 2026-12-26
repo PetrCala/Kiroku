@@ -139,6 +139,11 @@ const CONST = {
     // `isGroupsEnabled`. Whatever starts or joins a session from a group also
     // needs shared sessions (`useGroupSessionsEnabled`).
     GROUPS: false,
+    // Friend suggestions (docs/friend-suggestions.md): "People you may know" on
+    // Home, "Add friend" on a stranger's profile and the two switches in
+    // Settings > Privacy. Off in every build, internal ones included, until
+    // kiroku-api's suggestion routes are on production.
+    FRIEND_SUGGESTIONS: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be
   // swapped at any moment belongs here, so never one that decides how data is
@@ -155,6 +160,22 @@ const CONST = {
     // What's left of the Sessions v2 revamp, so testers use it on production
     // data before it reaches the stores.
     LIVE_SESSION_LOCK_SCREEN: true,
+  },
+  // Friend suggestions (docs/friend-suggestions.md, 4).
+  FRIEND_SUGGESTIONS: {
+    // The row comes after this many of the feed's sessions, or after the last
+    // one where there are fewer.
+    AFTER_SESSION: 2,
+    // After this many days on screen without a tap or a swipe the row stays
+    // away for `REST_DAYS`.
+    UNTOUCHED_DAYS: 5,
+    REST_DAYS: 14,
+    // "Hide for 30 days". The server counts them itself.
+    SNOOZE_DAYS: 30,
+    // How long to wait after a read before the next one may start (ms), whatever
+    // became of it. An answer is good for the day, so this is for the ones that
+    // didn't come, and for a phone whose clock is days off the server's.
+    READ_RETRY_INTERVAL: 10 * 60 * 1000,
   },
   // The notification center (docs/notifications.md).
   NOTIFICATIONS: {

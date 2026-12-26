@@ -217,6 +217,12 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
     toPath: data =>
       `/v1/users/${encodeURIComponent(String(data.userID))}/friends`,
   },
+  // Who the user may know (docs/friend-suggestions.md, 7). Replaces
+  // `friendSuggestions` and brings the people's public profiles along.
+  [READ_COMMANDS.OPEN_FRIEND_SUGGESTIONS]: {
+    method: 'get',
+    path: '/v1/friends/suggestions',
+  },
   [SIDE_EFFECT_REQUEST_COMMANDS.GET_MISSING_ONYX_MESSAGES]: {
     method: 'get',
     path: '/v1/updates',
@@ -510,6 +516,21 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
     method: 'post',
     path: '/v1/friends/remove',
   },
+  // "Don't suggest this person", for good.
+  [WRITE_COMMANDS.DISMISS_FRIEND_SUGGESTION]: {
+    method: 'post',
+    path: '/v1/friends/suggestions/dismiss',
+  },
+  // "Hide for 30 days". The server sets the end.
+  [WRITE_COMMANDS.SNOOZE_FRIEND_SUGGESTIONS]: {
+    method: 'post',
+    path: '/v1/friends/suggestions/snooze',
+  },
+  // "Show me friend suggestions". On also ends a snooze.
+  [WRITE_COMMANDS.SET_FRIEND_SUGGESTIONS_ENABLED]: {
+    method: 'post',
+    path: '/v1/friends/suggestions/enabled',
+  },
   [WRITE_COMMANDS.BLOCK_USER]: {
     method: 'post',
     path: '/v1/friends/block',
@@ -564,6 +585,11 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
   [WRITE_COMMANDS.SET_FRIEND_DATA_HIDDEN]: {
     method: 'post',
     path: '/v1/privacy/friend',
+  },
+  // "Suggest me to friends of my friends", the other way round.
+  [WRITE_COMMANDS.SET_HIDE_FROM_SUGGESTIONS]: {
+    method: 'post',
+    path: '/v1/privacy/suggestions',
   },
   [SIDE_EFFECT_REQUEST_COMMANDS.GET_FEEDBACK_LIST]: {
     method: 'get',

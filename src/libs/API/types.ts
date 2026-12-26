@@ -23,6 +23,9 @@ const WRITE_COMMANDS = {
   ACCEPT_FRIEND_REQUEST: 'AcceptFriendRequest',
   DELETE_FRIEND_REQUEST: 'DeleteFriendRequest',
   UNFRIEND: 'Unfriend',
+  DISMISS_FRIEND_SUGGESTION: 'DismissFriendSuggestion',
+  SNOOZE_FRIEND_SUGGESTIONS: 'SnoozeFriendSuggestions',
+  SET_FRIEND_SUGGESTIONS_ENABLED: 'SetFriendSuggestionsEnabled',
   BLOCK_USER: 'BlockUser',
   UNBLOCK_USER: 'UnblockUser',
   REPORT_USER: 'ReportUser',
@@ -33,6 +36,7 @@ const WRITE_COMMANDS = {
   PURGE_SESSION_LOCATIONS: 'PurgeSessionLocations',
   SET_HIDE_FROM_ALL_FRIENDS: 'SetHideFromAllFriends',
   SET_FRIEND_DATA_HIDDEN: 'SetFriendDataHidden',
+  SET_HIDE_FROM_SUGGESTIONS: 'SetHideFromSuggestions',
   SUBMIT_FEEDBACK: 'SubmitFeedback',
   REPORT_BUG: 'ReportBug',
   REMOVE_FEEDBACK: 'RemoveFeedback',
@@ -66,6 +70,9 @@ type WriteCommandParameters = {
   [WRITE_COMMANDS.ACCEPT_FRIEND_REQUEST]: Parameters.AcceptFriendRequestParams;
   [WRITE_COMMANDS.DELETE_FRIEND_REQUEST]: Parameters.DeleteFriendRequestParams;
   [WRITE_COMMANDS.UNFRIEND]: Parameters.UnfriendParams;
+  [WRITE_COMMANDS.DISMISS_FRIEND_SUGGESTION]: Parameters.DismissFriendSuggestionParams;
+  [WRITE_COMMANDS.SNOOZE_FRIEND_SUGGESTIONS]: EmptyObject;
+  [WRITE_COMMANDS.SET_FRIEND_SUGGESTIONS_ENABLED]: Parameters.SetFriendSuggestionsEnabledParams;
   [WRITE_COMMANDS.BLOCK_USER]: Parameters.BlockUserParams;
   [WRITE_COMMANDS.UNBLOCK_USER]: Parameters.UnblockUserParams;
   [WRITE_COMMANDS.REPORT_USER]: Parameters.ReportUserParams;
@@ -76,6 +83,7 @@ type WriteCommandParameters = {
   [WRITE_COMMANDS.PURGE_SESSION_LOCATIONS]: EmptyObject;
   [WRITE_COMMANDS.SET_HIDE_FROM_ALL_FRIENDS]: Parameters.SetHideFromAllFriendsParams;
   [WRITE_COMMANDS.SET_FRIEND_DATA_HIDDEN]: Parameters.SetFriendDataHiddenParams;
+  [WRITE_COMMANDS.SET_HIDE_FROM_SUGGESTIONS]: Parameters.SetHideFromSuggestionsParams;
   [WRITE_COMMANDS.SUBMIT_FEEDBACK]: Parameters.SubmitFeedbackParams;
   [WRITE_COMMANDS.REPORT_BUG]: Parameters.ReportBugParams;
   [WRITE_COMMANDS.REMOVE_FEEDBACK]: Parameters.RemoveFeedbackParams;
@@ -101,6 +109,7 @@ const READ_COMMANDS = {
   OPEN_FRIEND_STATUS: 'OpenFriendStatus',
   GET_USERS_BATCH: 'GetUsersBatch',
   OPEN_FRIEND_LIST: 'OpenFriendList',
+  OPEN_FRIEND_SUGGESTIONS: 'OpenFriendSuggestions',
   GET_IMAGE_UPLOAD_URL: 'GetImageUploadURL',
   GET_SESSION_PHOTOS: 'GetSessionPhotos',
   OPEN_SHARED_SESSION: 'OpenSharedSession',
@@ -124,6 +133,7 @@ type ReadCommandParameters = {
   [READ_COMMANDS.OPEN_FRIEND_STATUS]: Parameters.OpenFriendStatusParams;
   [READ_COMMANDS.GET_USERS_BATCH]: Parameters.GetUsersBatchParams;
   [READ_COMMANDS.OPEN_FRIEND_LIST]: Parameters.OpenFriendListParams;
+  [READ_COMMANDS.OPEN_FRIEND_SUGGESTIONS]: EmptyObject;
   [READ_COMMANDS.GET_IMAGE_UPLOAD_URL]: Parameters.GetImageUploadURLParams;
   [READ_COMMANDS.GET_SESSION_PHOTOS]: Parameters.GetSessionPhotosParams;
   [READ_COMMANDS.OPEN_SHARED_SESSION]: Parameters.OpenSharedSessionParams;

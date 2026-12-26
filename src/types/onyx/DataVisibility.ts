@@ -10,6 +10,9 @@ type DataVisibility = {
   /** Per-friend blocklist: friends whose UID maps to `true` cannot see this
    *  user's drinking sessions. */
   hidden_from?: UserList;
+
+  /** When true, this user isn't suggested to friends of their friends. */
+  hide_from_suggestions?: boolean;
 };
 
 export default DataVisibility;

@@ -50,6 +50,11 @@ import type {
 } from './FriendRequestList';
 import type FriendsMetadata from './FriendsMetadata';
 import type {FriendActionMetadata} from './FriendsMetadata';
+import type FriendSuggestions from './FriendSuggestions';
+import type {
+  FriendSuggestion,
+  FriendSuggestionsPacing,
+} from './FriendSuggestions';
 import type PrivacyMetadata from './PrivacyMetadata';
 import type {PrivacyActionState} from './PrivacyMetadata';
 import type HeldDrinkRemoval from './HeldDrinkRemoval';
@@ -186,6 +191,9 @@ export type {
   HeldDrinkRemoval,
   HeldSessionDelete,
   FriendsMetadata,
+  FriendSuggestion,
+  FriendSuggestions,
+  FriendSuggestionsPacing,
   PrivacyMetadata,
   PrivacyActionState,
   FriendActionMetadata,
