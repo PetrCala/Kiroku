@@ -328,6 +328,97 @@ describe('what the user does while an answer is on its way', () => {
     check(await stored());
   });
 
+  // The server leaves out whoever has been asked, and their card is to stay.
+  it.each([
+    ['leaves them out', {dan: item(1)}],
+    ['still has them', {cat: item(4), dan: item(1)}],
+  ])('somebody asked stays, when the answer %s', async (_what, items) => {
+    await Onyx.set(ONYXKEYS.FRIEND_SUGGESTIONS, {
+      items: {cat: item(0)},
+      fetched_at: 1000,
+    });
+    const answer = holdAnswer(
+      OPEN_FRIEND_SUGGESTIONS,
+      answerWith({items, fetched_at: 2000}),
+    );
+    const read = FriendSuggestions.readFriendSuggestions(true);
+    await settle();
+    FriendSuggestions.askSuggestedPerson('cat', item(0));
+    await settle();
+    answer();
+    await read;
+    await settle();
+
+    expect(await stored()).toEqual({
+      items: {cat: {...item(0), is_asked: true}, dan: item(1)},
+      fetched_at: 2000,
+    });
+  });
+
+  // The read waits for the queue, and so for that very request.
+  it('somebody asked stays, when the read hadn’t gone out yet', async () => {
+    const answerWrite = holdAnswer(DISMISS_FRIEND_SUGGESTION, {
+      jsonCode: 200,
+      onyxData: [],
+    });
+    answers[OPEN_FRIEND_SUGGESTIONS] = () =>
+      Promise.resolve(answerWith({items: {dan: item(1)}, fetched_at: 2000}));
+    FriendSuggestions.dismissSuggestedPerson('eve');
+    await settle();
+    const read = FriendSuggestions.readFriendSuggestions(true);
+    FriendSuggestions.askSuggestedPerson('cat', item(0));
+    await settle();
+    answerWrite();
+    await read;
+    await settle();
+
+    expect(sent(WRITE_COMMANDS.SEND_FRIEND_REQUEST)).toHaveLength(1);
+    expect((await stored())?.items?.cat).toEqual({...item(0), is_asked: true});
+  });
+
+  it('switching off holds, and so does switching on again', async () => {
+    const answerOff = holdAnswer(OPEN_FRIEND_SUGGESTIONS, ANSWER);
+    const first = FriendSuggestions.readFriendSuggestions(false);
+    await settle();
+    Privacy.setFriendSuggestionsEnabled(false, undefined);
+    await settle();
+    answerOff();
+    await first;
+    await settle();
+    expect(await stored()).toEqual({is_off: true, fetched_at: 1000});
+
+    clock += RETRY;
+    const answerOn = holdAnswer(
+      OPEN_FRIEND_SUGGESTIONS,
+      answerWith({is_off: true, fetched_at: 2000}),
+    );
+    const second = FriendSuggestions.readFriendSuggestions(true);
+    await settle();
+    Privacy.setFriendSuggestionsEnabled(true, undefined);
+    await settle();
+    answerOn();
+    await second;
+    await settle();
+    expect((await stored())?.is_off).toBeUndefined();
+    // So that Home asks again: this answer had nobody.
+    expect((await stored())?.fetched_at).toBeUndefined();
+  });
+
+  it('stays with the account that did it', async () => {
+    // `HttpUtils` keeps the answer itself from the next account.
+    const answer = holdAnswer(OPEN_FRIEND_SUGGESTIONS, undefined);
+    const read = FriendSuggestions.readFriendSuggestions(false);
+    await settle();
+    FriendSuggestions.snoozeFriendSuggestions();
+    await settle();
+    mockUserID = 'somebody-else';
+    await Onyx.clear();
+    answer();
+    await read;
+    await settle();
+    expect(await stored()).toBeUndefined();
+  });
+
   it('doesn’t reach over into the next day’s answer', async () => {
     await FriendSuggestions.readFriendSuggestions(false);
     FriendSuggestions.snoozeFriendSuggestions();
@@ -351,7 +442,7 @@ describe('the row’s buttons', () => {
   });
 
   it('ask somebody, and remember that it was from here', async () => {
-    FriendSuggestions.askSuggestedPerson('cat');
+    FriendSuggestions.askSuggestedPerson('cat', item(0));
     await settle();
 
     expect(sent(WRITE_COMMANDS.SEND_FRIEND_REQUEST)).toEqual([
@@ -368,7 +459,7 @@ describe('the row’s buttons', () => {
 
   it('keep a refused request and say so', async () => {
     answers[WRITE_COMMANDS.SEND_FRIEND_REQUEST] = refuse('403');
-    FriendSuggestions.askSuggestedPerson('cat');
+    FriendSuggestions.askSuggestedPerson('cat', item(0));
     await settle();
 
     expect((await stored())?.items?.cat?.is_asked).toBe(true);

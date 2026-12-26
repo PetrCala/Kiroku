@@ -16,6 +16,7 @@ import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import type {SuggestedPerson} from '@libs/FriendSuggestions';
+import {hasRequestFailed} from '@libs/FriendUtils';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -28,7 +29,7 @@ type FriendSuggestionCardProps = {
 
   onOpen: (userID: UserID) => void;
 
-  onAdd: (userID: UserID) => void;
+  onAdd: (person: SuggestedPerson) => void;
 
   /** @param hasFailed - whether a refused request goes with the card */
   onDismiss: (userID: UserID, hasFailed: boolean) => void;
@@ -58,7 +59,7 @@ function FriendSuggestionCard({
     [userID],
   );
   const [metadata] = useOnyx(ONYXKEYS.FRIENDS_METADATA, {selector});
-  const hasFailed = isAsked && !isEmptyObject(metadata?.errors);
+  const hasFailed = isAsked && hasRequestFailed(metadata);
   const reason = translate('friendSuggestions.friendsInCommon', {
     count: friendCount,
   });
@@ -66,7 +67,9 @@ function FriendSuggestionCard({
 
   return (
     <OfflineWithFeedback
-      pendingAction={hasFailed ? undefined : metadata?.pendingAction}
+      pendingAction={
+        isEmptyObject(metadata?.errors) ? metadata?.pendingAction : undefined
+      }
       style={styles.flexGrow1}
       contentContainerStyle={styles.flexGrow1}>
       <View
@@ -123,11 +126,12 @@ function FriendSuggestionCard({
           ) : (
             <Button
               small
+              shouldUseAutoHitSlop
               text={translate('friendSuggestions.addFriend')}
               accessibilityLabel={translate('friendSuggestions.addPerson', {
                 displayName: name,
               })}
-              onPress={() => onAdd(userID)}
+              onPress={() => onAdd(person)}
               testID={`friend-suggestion-add-${userID}`}
             />
           )}

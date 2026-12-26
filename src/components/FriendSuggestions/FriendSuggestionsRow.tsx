@@ -22,6 +22,7 @@ import useSteadyPress from '@hooks/useSteadyPress';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {hasHoverSupport} from '@libs/DeviceCapabilities';
+import type {SuggestedPerson} from '@libs/FriendSuggestions';
 import Navigation from '@libs/Navigation/Navigation';
 import variables from '@styles/variables';
 import * as Friends from '@userActions/Friends';
@@ -67,12 +68,15 @@ function FriendSuggestionsRow({
   const isReducedMotion = useReducedMotion();
   const scrollRef = useRef<RNScrollView>(null);
   // The arrows are for a mouse, which can't drag the row. They need to know
-  // whether there's more than fits, and which end it's at.
+  // whether there's more than fits, and which end it's at. That changes with the
+  // people too, not only when it's scrolled.
+  const hasMouse = hasHoverSupport();
+  const [offset, setOffset] = useState(getOffset);
   const [visibleWidth, setVisibleWidth] = useState(0);
   const [contentWidth, setContentWidth] = useState(0);
-  const [isAtStart, setIsAtStart] = useState(true);
-  const [isAtEnd, setIsAtEnd] = useState(false);
-  const hasArrows = hasHoverSupport() && contentWidth > visibleWidth;
+  const hasArrows = hasMouse && contentWidth > visibleWidth;
+  const isAtStart = offset < 1;
+  const isAtEnd = offset + visibleWidth > contentWidth - 1;
   const [isMenuVisible, setIsMenuVisible] = useState(false);
   const pressIfSteady = useSteadyPress(
     people.map(({userID}) => userID).join(','),
@@ -82,18 +86,19 @@ function FriendSuggestionsRow({
   // Back to where it was before the list unmounted it.
   const getOffsetRef = useRef(getOffset);
   useLayoutEffect(() => {
-    const offset = getOffsetRef.current();
-    if (offset === 0) {
+    const x = getOffsetRef.current();
+    if (x === 0) {
       return;
     }
-    scrollRef.current?.scrollTo({x: offset, animated: false});
+    scrollRef.current?.scrollTo({x, animated: false});
   }, []);
 
   const onScroll = ({nativeEvent}: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const {contentOffset, contentSize, layoutMeasurement} = nativeEvent;
-    const {x} = contentOffset;
-    setIsAtStart(x < 1);
-    setIsAtEnd(x + layoutMeasurement.width > contentSize.width - 1);
+    const {x} = nativeEvent.contentOffset;
+    // Without a mouse nothing here is drawn from it.
+    if (hasMouse) {
+      setOffset(x);
+    }
     onScrolled(x);
   };
 
@@ -110,10 +115,10 @@ function FriendSuggestionsRow({
       onUse();
       Navigation.navigate(ROUTES.PROFILE.getRoute(userID));
     });
-  const add = (userID: UserID) =>
+  const add = ({userID, suggestion}: SuggestedPerson) =>
     pressIfSteady(() => {
       onUse();
-      FriendSuggestions.askSuggestedPerson(userID);
+      FriendSuggestions.askSuggestedPerson(userID, suggestion);
     });
   const dismiss = (userID: UserID, hasFailed: boolean) =>
     pressIfSteady(() => {
@@ -141,6 +146,7 @@ function FriendSuggestionsRow({
               accessibilityRole={CONST.ROLE.BUTTON}
               style={styles.friendSuggestionsArrow}
               disabled={isAtStart}
+              fullDisabled={isAtStart}
               disabledStyle={styles.buttonOpacityDisabled}
               onPress={() => scrollByCards(-CARDS_PER_ARROW)}
               testID="friend-suggestions-previous">
@@ -156,6 +162,7 @@ function FriendSuggestionsRow({
               accessibilityRole={CONST.ROLE.BUTTON}
               style={styles.friendSuggestionsArrow}
               disabled={isAtEnd}
+              fullDisabled={isAtEnd}
               disabledStyle={styles.buttonOpacityDisabled}
               onPress={() => scrollByCards(CARDS_PER_ARROW)}
               testID="friend-suggestions-next">

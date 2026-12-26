@@ -43,6 +43,7 @@ function FindFriendsCard({onPress}: FindFriendsCardProps) {
       <View style={styles.friendSuggestionsAction}>
         <Button
           small
+          shouldUseAutoHitSlop
           text={translate('friendSuggestions.findFriends')}
           onPress={onPress}
           testID="friend-suggestions-find-friends-button"

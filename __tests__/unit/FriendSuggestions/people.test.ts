@@ -70,6 +70,10 @@ describe('getSuggestedPeople', () => {
         friendIDs: ['bob', 'ann', 'unknown'],
         friendNames: ['Bob', 'Ann'],
         isAsked: false,
+        suggestion: item(0, {
+          mutual_friend_count: 4,
+          mutual_friend_ids: ['bob', 'ann', 'unknown'],
+        }),
       },
     ]);
   });
