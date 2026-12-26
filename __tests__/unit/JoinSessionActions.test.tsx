@@ -224,6 +224,13 @@ describe('JoinSessionActions', () => {
     expect(screen.queryByTestId('shared-session-join-offline')).toBeNull();
   });
 
+  it('asks to leave joined sessions first, and says nothing of sharing', () => {
+    renderActions({joinFlow: flow({errorKind: 'leave_joined_required'})});
+    expect(screen.getByTestId('shared-session-join-error').props.children).toBe(
+      'joinedSession.error.leaveJoined',
+    );
+  });
+
   it("shows why a join or a decline didn't go through", () => {
     const {unmount} = renderActions({
       joinFlow: flow({errorKind: 'conflict'}),
