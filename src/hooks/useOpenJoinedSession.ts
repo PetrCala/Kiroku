@@ -1,6 +1,7 @@
 import {useIsFocused} from '@react-navigation/native';
 import {useEffect} from 'react';
 import {openJoinedSession} from '@userActions/JoinedSession';
+import type {JoinedSessionResult} from '@userActions/JoinedSession';
 import type {JoinedSessionId} from '@src/types/onyx';
 import useJoinedSessionsEnabled from './useJoinedSessionsEnabled';
 import useNetwork from './useNetwork';
@@ -13,8 +14,13 @@ import useNetwork from './useNetwork';
  * without.
  *
  * @param joinedID - `undefined` for a session that isn't in any
+ * @param onRead - called with what came of each read. The same function on every
+ *   render, or it's read again.
  */
-function useOpenJoinedSession(joinedID: JoinedSessionId | undefined): void {
+function useOpenJoinedSession(
+  joinedID: JoinedSessionId | undefined,
+  onRead?: (kind: JoinedSessionResult['kind']) => void,
+): void {
   const isFocused = useIsFocused();
   const isEnabled = useJoinedSessionsEnabled();
   const {isOffline} = useNetwork();
@@ -23,8 +29,11 @@ function useOpenJoinedSession(joinedID: JoinedSessionId | undefined): void {
     if (!isFocused || !isEnabled || isOffline || !joinedID) {
       return;
     }
-    openJoinedSession(joinedID);
-  }, [isFocused, isEnabled, isOffline, joinedID]);
+    const read = openJoinedSession(joinedID);
+    if (onRead) {
+      read.then(({kind}) => onRead(kind));
+    }
+  }, [isFocused, isEnabled, isOffline, joinedID, onRead]);
 }
 
 export default useOpenJoinedSession;

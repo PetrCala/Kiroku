@@ -47,6 +47,9 @@ type ConfirmContentProps = {
   /** Whether we should disable the confirm button when offline */
   shouldDisableConfirmButtonWhenOffline?: boolean;
 
+  /** Whether it's being done: the confirm button spins, the other one waits */
+  isConfirmLoading?: boolean;
+
   /** Whether we should show the cancel button */
   shouldShowCancelButton?: boolean;
 
@@ -106,6 +109,7 @@ function ConfirmContent({
   success = true,
   danger = false,
   shouldDisableConfirmButtonWhenOffline = false,
+  isConfirmLoading = false,
   shouldShowCancelButton = false,
   iconSource,
   iconFill,
@@ -201,6 +205,7 @@ function ConfirmContent({
                 onPress={onCancel}
                 large
                 text={cancelText || translate('common.no')}
+                isDisabled={isConfirmLoading}
               />
             )}
             <Button
@@ -212,6 +217,7 @@ function ConfirmContent({
               large
               text={confirmText || translate('common.yes')}
               isDisabled={isOffline && shouldDisableConfirmButtonWhenOffline}
+              isLoading={isConfirmLoading}
             />
             {shouldShowCancelButton && !shouldReverseStackedButtons && (
               <Button
@@ -219,6 +225,7 @@ function ConfirmContent({
                 onPress={onCancel}
                 large
                 text={cancelText || translate('common.no')}
+                isDisabled={isConfirmLoading}
               />
             )}
           </>
@@ -229,6 +236,7 @@ function ConfirmContent({
                 style={[styles.noSelect, styles.flex1]}
                 onPress={onCancel}
                 text={cancelText || translate('common.no')}
+                isDisabled={isConfirmLoading}
                 medium
               />
             )}
@@ -240,6 +248,7 @@ function ConfirmContent({
               pressOnEnter
               text={confirmText || translate('common.yes')}
               isDisabled={isOffline && shouldDisableConfirmButtonWhenOffline}
+              isLoading={isConfirmLoading}
               medium
             />
           </View>
