@@ -50,13 +50,13 @@ The server decides, the app only draws.
 - **An ended friendship or request isn't suggested again,** to either side.
 - **Drinking never counts.** Not what, how much, when or where somebody drinks, and the row never says so. Shared sessions and crews could be honest reasons one day ("You're both in Friday crew"), but there isn't enough of either yet.
 
-**What a card gives away.** That this person uses Kiroku and is a friend of these friends of yours. Friends can already open each other's friend lists, and the profile behind the card already shows the friends you share. Hiding your sessions from everybody also takes you out of the row, and the switch in Privacy does only that.
+**What a card gives away.** That this person uses Kiroku, has opened it within the last half a year, and is a friend of these friends of yours. Friends can already open each other's friend lists, and the profile behind the card already shows the friends you share. Hiding your sessions from everybody also takes you out of the row, and the switch in Privacy does only that.
 
 ## 4. When the row is there
 
 Logging a drink comes first. The row never sits above the calendar, the live card or an invite, and the plus button stays where it is, over everything.
 
-**Where.** After the second session in the feed. With fewer sessions it goes after the last one, and with none right under the calendar. While the feed is switched off it goes under the calendar.
+**Where.** After the second session in the feed. With fewer sessions it goes after the last one, and with none right under the calendar. While the feed is switched off it goes under the calendar. When there are fewer than two sessions and older ones are still on their way, the row waits for them, so they don't push it down.
 
 **Not at all:**
 
@@ -69,9 +69,11 @@ Logging a drink comes first. The row never sits above the calendar, the live car
 | hidden for 30 days, or switched off            | the user said so                                       |
 | the row is resting                             | see below                                              |
 
-**Resting.** A row nobody touches turns into noise. After five days on which it was on screen without a tap or a swipe, it stays away for 14 days, then starts over. Any use of it starts the count again. A day counts once, however often Home was opened. This is kept on the device (`ONYXKEYS.FRIEND_SUGGESTIONS_PACING`).
+**Resting.** A row nobody touches turns into noise. After five days on which it was on screen without a tap or a swipe, it stays away for the next 14 days, then starts over. On the fifth day itself it stays where it is. Any use of it starts the count again, and the day of the use doesn't count. A day counts once, however often Home was opened. This is kept on the device (`ONYXKEYS.FRIEND_SUGGESTIONS_PACING`).
 
-**Fresh people.** The app asks once a day, when Home comes into view, and draws the stored answer until then. While the row rests, is hidden or is off, it doesn't ask.
+Without the feed no days are counted, so the row under the calendar never rests. A plain scroll doesn't tell what's in view, and the feed is on for everyone, so measuring it there isn't worth it.
+
+**Fresh people.** The app asks once a day, when Home comes into view, and draws the stored answer until then. While the row rests, is hidden or is off, it doesn't ask. A read that failed is tried again after ten minutes at the earliest, the next time Home comes into view. The privacy page asks too when it's opened, if the device has no answer yet or its answer says "off": whether suggestions are switched off comes only with the answer, and it may have been changed on another device.
 
 ## 5. The look
 
@@ -102,9 +104,11 @@ People you may know                      ...
 | X            | top right, a 12 icon in the icon colour with a full-size touch target                                     |
 | Last card    | "Looking for someone else?" and "Find friends", same size                                                 |
 
-- The row snaps to a card's edge and still lets a fling pass several.
-- Tapping the photo or the name opens the profile. A stranger's profile had no way to add them, so with the flag on it has "Add friend" too.
-- A mouse can't drag the row, so where there is a hovering pointer two small arrows appear in the heading.
+- In the apps the row snaps to a card's edge and still lets a fling pass several. On the web a swipe stops where it stops.
+- Tapping the photo or the name opens the profile. A stranger's profile had no way to add them, so with the flag on it has "Add friend" too. Not after a request of theirs was waiting there: the button would come up where Decline was, and stays away for the rest of the visit.
+- A mouse can't drag the row, so where there is a hovering pointer two small arrows appear in the heading, unless all the cards fit.
+- A refused request is told in its card, in place of the reason, and the button is back to try again. The usual red line with its own X would make every card in the row taller.
+- A card that leaves is gone at once and the next ones move up, without an animation. For a moment after that no tap is taken, so a double tap doesn't hit the neighbour.
 - A screen reader hears the heading, then for each card one sentence with name and reason, "Add friend, Terka Nová" and "Don't suggest Terka Nová".
 - With large text the cards grow in height, together.
 
@@ -116,6 +120,7 @@ People you may know                      ...
 | Reason    | 1 friend in common / 3 friends in common                                                       | 1 společný přítel / 3 společní přátelé / 5 společných přátel                   |
 | Button    | Add friend                                                                                     | Přidat                                                                         |
 | Sent      | Request sent                                                                                   | Žádost odeslána                                                                |
+| Refused   | Couldn't send the request. Try again.                                                          | Žádost se nepodařilo odeslat. Zkuste to znovu.                                 |
 | Last card | Looking for someone else? Find friends                                                         | Hledáte někoho jiného? Najít přátele                                           |
 | Menu      | Hide for 30 days, Suggestion settings                                                          | Skrýt na 30 dní, Nastavení návrhů                                              |
 | Setting 1 | Show me friend suggestions. On Home, picked from the friends of your friends.                  | Navrhovat mi přátele. Na domovské obrazovce, z přátel vašich přátel.           |
@@ -126,11 +131,11 @@ People you may know                      ...
 ## 7. How it's built
 
 - **Data.** `GET /v1/friends/suggestions` sets `ONYXKEYS.FRIEND_SUGGESTIONS` (`{items, fetched_at, snoozed_until?, is_off?}`) and merges the people's public profiles into `userDataList`. An item is `{rank, mutual_friend_count, mutual_friend_ids}`; the ids are the user's own friends, so the app already has their names.
-- **The app filters again.** The answer can be a day old or arrive while a request is still queued, so friends, blocked people and anybody with a pending request are dropped on the device. Somebody asked from the row stays on it, as "Request sent", until the next answer.
-- **Writes go through the queue** like every other: `dismiss`, `snooze` and `enabled` under `/v1/friends/suggestions`, and `POST /v1/privacy/suggestions`. They work offline. A dismissed card doesn't come back when the write is refused.
+- **The app filters again.** The answer can be a day old or arrive while a request is still queued, so friends, blocked people and anybody with a pending request are dropped on the device. So are people without a name, as a card has to say who it is. Somebody asked from the row stays on it, as "Request sent", until the next day's answer: `is_asked` on their item, which only this device has.
+- **Writes go through the queue** like every other: `dismiss`, `snooze` and `enabled` under `/v1/friends/suggestions`, and `POST /v1/privacy/suggestions`. They work offline. A dismissed card stays away even if the write is refused, but then only until the next day's answer. What the user does while an answer is on its way (asking, dismissing, hiding, switching off) is put back on top of it, as the server may not have known.
 - **Without the routes** (an older server) the read answers 404. The app takes that as "nobody", asks again on the next launch, and shows nothing.
 - **In the feed** the row is a list row of its own with its own type, put in by `withSuggestionsRow`. It isn't a session: "3 new from friends" and the paging don't count it.
-- **State that must outlive the row** (who was asked from it, what was dismissed) is kept outside it, because the list unmounts what scrolls away.
+- **State that must outlive the row** (who was asked from it, what was dismissed, how far it was scrolled) is kept outside it, in Onyx or in `useFriendSuggestions`, because the list unmounts what scrolls away.
 
 ## 8. Not built
 
