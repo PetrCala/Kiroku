@@ -148,7 +148,7 @@ A session without a name shows the phone's default name ("Friday evening", "Pát
 
 The watch keeps the last profile, so it is right from the first moment of a cold start. Signing out on the phone removes it.
 
-After a start, the phone sends nothing until it has read everything above from its storage and knows whether somebody is signed in. Otherwise its cold start would look like "the session has ended" or "signed out".
+After a start, the phone first reads everything above from its storage and finds out whether somebody is signed in. Otherwise its cold start would look like "the session has ended" or "signed out". It waits for the storage for ten seconds at most, because a read that fails at launch can leave the rest silent until the app is restarted. Then the sign-in goes out with what the phone has. A live session it hasn't read goes out as `unread`: the rebuilt screens take that as no news, the old ones as no session. Only the account is waited for longer, because without it there is no token to send and a push would sign the watch out.
 
 ## 7. One session on two devices
 
