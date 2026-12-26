@@ -176,16 +176,33 @@ jest.mock('@components/ConfirmModal', () => {
   const {Text} = jest.requireActual<{
     Text: React.ComponentType<Record<string, unknown>>;
   }>('react-native');
+  const {useEffect, useRef} = jest.requireActual<{
+    useEffect: (effect: () => void, deps: unknown[]) => void;
+    useRef: <T>(value: T) => {current: T};
+  }>('react');
   return {
     __esModule: true,
-    default: ({
+    default: function ConfirmModal({
       isVisible,
       onConfirm,
+      onModalHide,
     }: {
       isVisible: boolean;
       onConfirm: () => void;
-    }) =>
-      isVisible ? <Text testID="confirm-yes" onPress={onConfirm} /> : null,
+      onModalHide?: () => void;
+    }) {
+      // Gone at once, with no animation.
+      const wasVisible = useRef(false);
+      useEffect(() => {
+        if (wasVisible.current && !isVisible) {
+          onModalHide?.();
+        }
+        wasVisible.current = isVisible;
+      }, [isVisible, onModalHide]);
+      return isVisible ? (
+        <Text testID="confirm-yes" onPress={onConfirm} />
+      ) : null;
+    },
   };
 });
 jest.mock('@screens/ErrorScreen/NotFoundScreen', () => {

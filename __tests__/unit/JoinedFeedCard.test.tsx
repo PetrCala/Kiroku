@@ -145,26 +145,41 @@ jest.mock('@components/ConfirmModal', () => {
     Text: React.ComponentType<Record<string, unknown>>;
     View: React.ComponentType<Record<string, unknown>>;
   }>('react-native');
+  const {useEffect, useRef} = jest.requireActual<{
+    useEffect: (effect: () => void, deps: unknown[]) => void;
+    useRef: <T>(value: T) => {current: T};
+  }>('react');
   return {
     __esModule: true,
-    default: ({
+    default: function ConfirmModal({
       isVisible,
       prompt,
       onConfirm,
       onCancel,
+      onModalHide,
     }: {
       isVisible: boolean;
       prompt: string;
       onConfirm: () => void;
       onCancel: () => void;
-    }) =>
-      isVisible ? (
+      onModalHide?: () => void;
+    }) {
+      // Gone at once, with no animation.
+      const wasVisible = useRef(false);
+      useEffect(() => {
+        if (wasVisible.current && !isVisible) {
+          onModalHide?.();
+        }
+        wasVisible.current = isVisible;
+      }, [isVisible, onModalHide]);
+      return isVisible ? (
         <View testID="confirm">
           <Text>{prompt}</Text>
           <Text testID="confirm-yes" onPress={onConfirm} />
           <Text testID="confirm-no" onPress={onCancel} />
         </View>
-      ) : null,
+      ) : null;
+    },
   };
 });
 jest.mock('@components/PopoverMenu', () => {
