@@ -131,7 +131,7 @@ jest.mock('@components/Pressable', () => ({
 }));
 // The header's people control and the shared session read on focus reach
 // the API stack and the avatar image; a past session's delete needs neither.
-jest.mock('@components/DrinkingSessionWindow/SessionPeopleButton', () => ({
+jest.mock('@components/DrinkingSessionWindow/LivePeopleButton', () => ({
   __esModule: true,
   default: () => null,
 }));

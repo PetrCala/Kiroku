@@ -56,13 +56,13 @@ import useWithoutHeldDrinks from '@hooks/useWithoutHeldDrinks';
 import AddDrinkPanel from './AddDrinkPanel';
 import SessionHeader from './SessionHeader';
 import SessionOpRejectionToast from './SessionOpRejectionToast';
-import SessionPeopleButton from './SessionPeopleButton';
 import SessionDetailsTab from './SessionDetailsTab';
 import SessionSummaryRow from './SessionSummaryRow';
 import SessionDrinkList from './SessionDrinkList';
 import SessionTabs from './SessionTabs';
 import SessionTabPager from './SessionTabPager';
 import {getTabPosition} from './sessionTabPosition';
+import LivePeopleButton from './LivePeopleButton';
 import PouredDrinkNote from './PouredDrinkNote';
 import SessionUndoToast from './SessionUndoToast';
 import useSessionUndo from './useSessionUndo';
@@ -443,12 +443,12 @@ function DrinkingSessionWindow({
           shouldShowFinish={shouldShowFinish}
           onLeavePress={onLeavePress}
           accessory={
-            type === CONST.SESSION.TYPES.LIVE &&
-            !isHeldCopy &&
-            (hasSharedDocument || canInvite) ? (
-              <SessionPeopleButton
+            type === CONST.SESSION.TYPES.LIVE && !isHeldCopy ? (
+              <LivePeopleButton
                 sessionId={sessionId}
+                session={session}
                 sharedSession={hasSharedDocument ? sharedSession : undefined}
+                canInvite={canInvite}
               />
             ) : null
           }
