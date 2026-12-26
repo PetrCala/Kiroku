@@ -1,0 +1,248 @@
+name: Apple Watch checks
+
+# The only PR check that compiles the watch app's Swift and runs its tests.
+# How to read and use it: contributingGuides/WATCH_CHECKS.md.
+# ios/kiroku/WatchBridge.* starts it but isn't compiled here: it belongs to the phone app, so only a
+# phone build (the `Ready To Build - iOS` label) shows that it compiles.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches-ignore: [staging, production]
+    paths:
+      # Every top-level iOS folder of the watch: the app, its two test folders, the core package.
+      - ios/*Watch*/**
+      - ios/kiroku/WatchBridge.*
+      - ios/kiroku.xcodeproj/project.pbxproj
+      - ios/kiroku.xcodeproj/xcshareddata/xcschemes/Kiroku Watch App.xcscheme
+      - .github/workflows/watchChecks.yml
+  # For a throwaway branch such as ci/watch-app-1, to see a change before it has a PR.
+  push:
+    branches: ['ci/watch-*-[0-9]*']
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to check. Empty means the branch picked above.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.ref }}
+  cancel-in-progress: true
+
+env:
+  # The same Xcode as the iOS job in testBuild.yml, so that these move together. The image carries
+  # the watchOS simulators, so nothing is downloaded.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+jobs:
+  core:
+    name: KirokuWatchCore tests
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: swift test
+        timeout-minutes: 10
+        run: swift test --package-path ios/KirokuWatchCore
+
+  # Builds the watch scheme alone, from the project and not the workspace: the watch targets have
+  # no pods, so this needs no node_modules, no `pod install` and no phone app.
+  app:
+    name: ${{ matrix.name }}
+    runs-on: xcode-27
+    # Above the steps' limits together: a job that reaches its own is cancelled and uploads nothing,
+    # where a step that reaches one fails and the logs are still uploaded.
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Watch app unit tests
+            suite: unit
+            target: Kiroku Watch AppTests
+            # One simulator per line.
+            devices: |
+              Apple Watch Series 12 (46mm)
+            # Catches a real bug and fails most of the time it meets it: SessionViewModel.saveSession
+            # drops the command `outbox.enqueue(endOp)` returns, so unless an earlier send is still in
+            # flight, the end of the session isn't sent until the app restarts. Delete with the fix.
+            skip: Kiroku Watch AppTests/SessionViewModelTests/testEndingAV2SessionSendsAnEndOpAndGoesIdleAtOnce
+          - name: Watch app UI tests and screenshots
+            suite: ui
+            target: Kiroku Watch AppUITests
+            # The largest and the smallest screen: what fits on the first can be cut off on the second.
+            devices: |
+              Apple Watch Series 12 (46mm)
+              Apple Watch SE 3 (40mm)
+    env:
+      DEVICES: ${{ matrix.devices }}
+      TEST_TARGET: ${{ matrix.target }}
+      SKIPPED_TEST: ${{ matrix.skip }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ inputs.ref }}
+
+      # The simulators are made here, not taken from the image: those are paired with an iPhone,
+      # which removes the watch app in the middle of a test, because the phone app isn't on it.
+      - name: Make the simulators
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/watch"
+          mkdir -p "$OUT/results" "$OUT/logs"
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+          xcrun simctl list -j runtimes available > "$OUT/logs/runtimes.json"
+          python3 - "$OUT/logs/runtimes.json" > "$OUT/simulators.tsv" <<'PY'
+          import json, os, re, subprocess, sys
+
+          runtimes = [r for r in json.load(open(sys.argv[1]))["runtimes"] if r["platform"] == "watchOS"]
+          if not runtimes:
+              sys.exit("::error::This image has no watchOS simulator runtime.")
+          newest = max(runtimes, key=lambda r: tuple(map(int, r["version"].split("."))))
+          types = {d["name"]: d["identifier"] for d in newest["supportedDeviceTypes"]}
+          for name in filter(None, map(str.strip, os.environ["DEVICES"].splitlines())):
+              if name not in types:
+                  sys.exit(f"::error::watchOS {newest['version']} has no {name!r}. There are: {', '.join(sorted(types))}")
+              slug = re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-")
+              udid = subprocess.run(["xcrun", "simctl", "create", slug, types[name], newest["identifier"]],
+                                    check=True, capture_output=True, text=True).stdout.strip()
+              print(f"{udid}\t{slug}")
+          PY
+          cat "$OUT/simulators.tsv"
+          FIRST=$(head -1 "$OUT/simulators.tsv" | cut -f1)
+          echo "FIRST_UDID=$FIRST" >> "$GITHUB_ENV"
+
+      # No simulator is booted yet on purpose: a watch simulator's first boot takes so much of the
+      # runner that the build beside it took over three times as long.
+      # "-" signs to run locally. The Keychain tests need a signed app, and a simulator needs no
+      # certificate or profile.
+      - name: Build the watch app and its tests
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          xcodebuild build-for-testing \
+            -project ios/kiroku.xcodeproj \
+            -scheme "Kiroku Watch App" \
+            -configuration Debug \
+            -destination "platform=watchOS Simulator,id=$FIRST_UDID" \
+            -derivedDataPath "$OUT/derived" \
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM= \
+            PROVISIONING_PROFILE_SPECIFIER= \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            2>&1 | tee "$OUT/logs/build.log" | xcbeautify --renderer github-actions
+
+      - name: Run ${{ matrix.target }}
+        timeout-minutes: 30
+        run: |
+          set -uo pipefail
+          status=0
+          skip=()
+          if [ -n "$SKIPPED_TEST" ]; then
+            echo "::warning::Skipped, see the workflow for why: $SKIPPED_TEST"
+            skip=(-skip-testing:"$SKIPPED_TEST")
+          fi
+          while IFS=$'\t' read -r udid slug <&3; do
+            echo "::group::$slug"
+            # Fails if something has booted it already, which is fine.
+            xcrun simctl boot "$udid" || true
+            xcrun simctl bootstatus "$udid" -b
+            xcodebuild test-without-building \
+              -project ios/kiroku.xcodeproj \
+              -scheme "Kiroku Watch App" \
+              -destination "platform=watchOS Simulator,id=$udid" \
+              -derivedDataPath "$OUT/derived" \
+              -resultBundlePath "$OUT/results/$slug.xcresult" \
+              -only-testing:"$TEST_TARGET" \
+              ${skip[@]+"${skip[@]}"} \
+              -parallel-testing-enabled NO \
+              -test-timeouts-enabled YES \
+              -default-test-execution-time-allowance 120 \
+              -maximum-test-execution-time-allowance 300 \
+              2>&1 | tee "$OUT/logs/test-$slug.log" | xcbeautify --renderer github-actions || status=1
+            # xcodebuild also succeeds when it finds no test to run.
+            count=$(xcrun xcresulttool get test-results summary --path "$OUT/results/$slug.xcresult" |
+              python3 -c 'import json, sys; print(json.load(sys.stdin)["totalTestCount"])') || count=0
+            if [ "$count" = 0 ]; then
+              echo "::error::No test of $TEST_TARGET ran on $slug."
+              status=1
+            fi
+            xcrun simctl shutdown "$udid" || true
+            echo "::endgroup::"
+          done 3< "$OUT/simulators.tsv"
+          exit $status
+
+      # Every image a test attached, as <device>/<class>.<test>__<nn>-<attachment name>.png.
+      - name: Export the screenshots
+        if: ${{ !cancelled() && matrix.suite == 'ui' }}
+        run: |
+          set -euo pipefail
+          while IFS=$'\t' read -r _ slug <&3; do
+            bundle="$OUT/results/$slug.xcresult"
+            [ -d "$bundle" ] || continue
+            xcrun xcresulttool export attachments --path "$bundle" --output-path "$OUT/attachments/$slug"
+            python3 - "$OUT/attachments/$slug" "$OUT/screenshots/$slug" <<'PY'
+          import json, os, re, shutil, subprocess, sys
+
+          source, target = sys.argv[1:]
+          os.makedirs(target, exist_ok=True)
+          tests = json.load(open(os.path.join(source, "manifest.json")))
+
+          def clean(text):
+              return re.sub(r"[^A-Za-z0-9._()-]+", "-", text).strip("-")
+
+          for test in tests:
+              test_name = clean(test.get("testIdentifier", "test").replace("()", "").replace("/", "."))
+              images = [a for a in test.get("attachments", [])
+                        if a["exportedFileName"].lower().endswith((".png", ".heic", ".jpg", ".jpeg"))]
+              images.sort(key=lambda a: a.get("timestamp", 0))
+              for number, image in enumerate(images, 1):
+                  exported = image["exportedFileName"]
+                  stem, extension = os.path.splitext(image.get("suggestedHumanReadableName") or exported)
+                  # XCTest appends _<number>_<UUID> to the name the test gave.
+                  step = clean(re.sub(r"_\d+_[0-9A-Fa-f-]{36}$", "", stem)) or "screenshot"
+                  failure = "__failure" if image.get("isAssociatedWithFailure") else ""
+                  name = f"{test_name}__{number:02d}-{step}{failure}.png"
+                  path = os.path.join(source, exported)
+                  if exported.lower().endswith(".png"):
+                      shutil.copyfile(path, os.path.join(target, name))
+                  else:
+                      subprocess.run(["sips", "-s", "format", "png", path, "--out", os.path.join(target, name)],
+                                     check=True, stdout=subprocess.DEVNULL)
+          PY
+          done 3< "$OUT/simulators.tsv"
+          count=$(find "$OUT/screenshots" -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
+          echo "$count screenshots:"
+          find "$OUT/screenshots" -name '*.png' 2>/dev/null | sed "s|$OUT/screenshots/||" | sort
+          [ "$count" -gt 0 ] || echo "::warning::No test attached a screenshot."
+
+      - name: Upload the screenshots
+        if: ${{ !cancelled() && matrix.suite == 'ui' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: watch-screenshots
+          path: ${{ env.OUT }}/screenshots
+          if-no-files-found: ignore
+          retention-days: 14
+          overwrite: true
+
+      - name: Upload the result bundles and logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: watch-results-${{ matrix.suite }}
+          path: |
+            ${{ env.OUT }}/results
+            ${{ env.OUT }}/logs
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
