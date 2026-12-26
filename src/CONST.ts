@@ -515,6 +515,11 @@ const CONST = {
   // their links, the most people in one and the answers to an invite are those
   // of `SHARED_SESSION`.
   JOINED_SESSION: {
+    // The most hours between two sessions of one evening. The server refuses
+    // more (`TOO_FAR_APART`).
+    MAX_HOURS_APART: 24,
+    // How long an invite can be answered for.
+    INVITE_LIFETIME_DAYS: 7,
     MEMBER_STATUS: {
       ACTIVE: 'active',
       INVITED: 'invited',

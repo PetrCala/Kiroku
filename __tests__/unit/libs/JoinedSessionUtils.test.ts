@@ -2,13 +2,14 @@ import {
   getJoinedMemberName,
   getJoinedPeople,
   getJoinedRoundTargets,
+  getPendingJoinedInvites,
   getRoundReach,
   isInJoinedSession,
   isOwnPouredRound,
   withoutRoundPeople,
 } from '@libs/JoinedSessionUtils';
 import CONST from '@src/CONST';
-import type {JoinedSession, SessionEntry} from '@src/types/onyx';
+import type {JoinedInvite, JoinedSession, SessionEntry} from '@src/types/onyx';
 
 const LINK: JoinedSession = {
   id: '-Link',
@@ -140,5 +141,41 @@ describe('withoutRoundPeople', () => {
     const entries = {plain: drink({round_id: '-R'})};
     expect(withoutRoundPeople(entries)).toBe(entries);
     expect(withoutRoundPeople(undefined)).toBeUndefined();
+  });
+});
+
+describe('getPendingJoinedInvites', () => {
+  const DAY = 86_400_000;
+  const NOW = 100 * DAY;
+  const invite = (id: string, daysAgo: number): JoinedInvite => ({
+    joined_id: id,
+    invited_by: 'sam',
+    invited_at: NOW - daysAgo * DAY,
+    start_time: NOW - daysAgo * DAY,
+  });
+
+  it('is what can still be answered, newest first', () => {
+    const pending = getPendingJoinedInvites(
+      {
+        b: invite('b', 2),
+        a: invite('a', 2),
+        late: invite('late', 7),
+        almost: invite('almost', 6.9),
+        today: invite('today', 0),
+      },
+      NOW,
+    );
+    expect(pending.map(({joined_id: id}) => id)).toEqual([
+      'today',
+      'a',
+      'b',
+      'almost',
+    ]);
+  });
+
+  it('leaves out what is gone or not here whole', () => {
+    expect(getPendingJoinedInvites(undefined, NOW)).toEqual([]);
+    const half = {joined_id: 'half', invited_at: NOW} as JoinedInvite;
+    expect(getPendingJoinedInvites({gone: null, half}, NOW)).toEqual([]);
   });
 });

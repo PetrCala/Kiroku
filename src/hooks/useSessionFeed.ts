@@ -1,8 +1,12 @@
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import {filterBlockedUsers} from '@libs/BlockUtils';
-import {getNextFeedSource, mergeSessionFeed} from '@libs/SessionFeed';
-import type {SessionFeedItem} from '@libs/SessionFeed';
+import {
+  getFeedEntryItems,
+  getNextFeedSource,
+  mergeFeedEntries,
+} from '@libs/SessionFeed';
+import type {FeedEntry, SessionFeedItem} from '@libs/SessionFeed';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {UserID, UserList} from '@src/types/onyx/OnyxCommon';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
@@ -11,7 +15,13 @@ import useFriendFeedPages from './useFriendFeedPages';
 import useOwnSessionPages from './useOwnSessionPages';
 
 type SessionFeedState = {
-  /** The user's and their friends' sessions, newest first */
+  /**
+   * What the feed shows, newest first: the user's and their friends' sessions,
+   * the ones had together as one. Without any of those it's `items`.
+   */
+  entries: FeedEntry[];
+
+  /** The same sessions one by one */
   items: SessionFeedItem[];
 
   /** Friends' sessions alone, newest first, for counting the new ones */
@@ -53,7 +63,7 @@ function getFriendIDs(
  * The Home feed: the signed-in user's own sessions and their friends' in one
  * list (docs/session-feed.md, 4.2). The two come from different places, page
  * separately and keep each other back while either has more (see
- * `mergeSessionFeed`), so one page doesn't always add something to see. That's
+ * `mergeFeedEntries`), so one page doesn't always add something to see. That's
  * why asking for more asks for a longer list, and pages are read until it is.
  *
  * @param isEnabled - whether the feed is showing, so it may fill itself
@@ -104,10 +114,11 @@ function useSessionFeed(userID: UserID, isEnabled: boolean): SessionFeedState {
     }),
     [ownPages.items, ownPages.hasMore, ownPages.floor, isWithoutOwn],
   );
-  const items = useMemo(
-    () => mergeSessionFeed(ownSource, friendsSource),
+  const entries = useMemo(
+    () => mergeFeedEntries(ownSource, friendsSource),
     [ownSource, friendsSource],
   );
+  const items = useMemo(() => entries.flatMap(getFeedEntryItems), [entries]);
 
   // How long the list is wanted. It starts at one, which fills an empty feed.
   const [wantedCount, setWantedCount] = useState(1);
@@ -121,7 +132,7 @@ function useSessionFeed(userID: UserID, isEnabled: boolean): SessionFeedState {
     nextSource === 'own' ? ownPages.hasFailed : friendPages.hasFailed;
   const isLoading = ownPages.isLoading || friendPages.isLoading;
   const isShort =
-    isEnabled && items.length < wantedCount && nextSource !== undefined;
+    isEnabled && entries.length < wantedCount && nextSource !== undefined;
 
   const {loadMore: loadMoreOwn} = ownPages;
   const {loadMore: loadMoreOfFriends} = friendPages;
@@ -146,11 +157,11 @@ function useSessionFeed(userID: UserID, isEnabled: boolean): SessionFeedState {
     if (isLoading) {
       return;
     }
-    setWantedCount(items.length + 1);
+    setWantedCount(entries.length + 1);
     if (hasFailed) {
       loadNext();
     }
-  }, [isLoading, items.length, hasFailed, loadNext]);
+  }, [isLoading, entries.length, hasFailed, loadNext]);
 
   const {refresh: refreshFriends} = friendPages;
   const refresh = useCallback(() => {
@@ -159,6 +170,7 @@ function useSessionFeed(userID: UserID, isEnabled: boolean): SessionFeedState {
   }, [refreshFriends]);
 
   return {
+    entries,
     items,
     friendItems: friendPages.items,
     friendIDs,

@@ -18,7 +18,9 @@ import * as DSUtils from '@libs/DrinkingSessionUtils';
 import HttpsError from '@libs/Errors/HttpsError';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import * as DS from '@userActions/DrinkingSession';
+import {fetchGroupFeedPage} from '@userActions/Group';
 import * as JoinedSessionActions from '@userActions/JoinedSession';
+import {fetchFeedPage} from '@userActions/SessionFeed';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -111,7 +113,12 @@ const {
   LEAVE_JOINED_SESSION,
   GET_SHARED_SESSION_PREVIEW,
 } = SIDE_EFFECT_REQUEST_COMMANDS;
-const {OPEN_JOINED_SESSION, OPEN_JOINED_ENTRIES} = READ_COMMANDS;
+const {
+  OPEN_JOINED_SESSION,
+  OPEN_JOINED_ENTRIES,
+  OPEN_SESSION_FEED,
+  OPEN_GROUP_FEED,
+} = READ_COMMANDS;
 
 const DRINKS_TO_UNITS = {
   small_beer: 0.5,
@@ -825,6 +832,27 @@ describe('who is out behind a code', () => {
     expect(await JoinedSessionActions.getJoinCodePreview(CODE)).toEqual({
       kind: 'offline',
     });
+  });
+});
+
+describe('the feed', () => {
+  it.each([
+    [true, {limit: 20, before: 'x', joined: true}],
+    [false, {limit: 20, before: 'x'}],
+  ])(
+    'asks for joint entries only with the flag on: %s',
+    async (isOn, asked) => {
+      mockAreJoinedSessionsOn = isOn;
+      await fetchFeedPage('x', 20);
+      expect(sentData(OPEN_SESSION_FEED)).toEqual([asked]);
+    },
+  );
+
+  it("never asks for them in a crew's", async () => {
+    await fetchGroupFeedPage('-Ngroup', 'x', 20);
+    expect(sentData(OPEN_GROUP_FEED)).toEqual([
+      {groupID: '-Ngroup', limit: 20, before: 'x'},
+    ]);
   });
 });
 
