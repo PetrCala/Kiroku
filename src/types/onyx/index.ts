@@ -31,6 +31,15 @@ import type {
   SharedSession,
   UserDrinkingSessionsList,
 } from './DrinkingSession';
+import type JoinedSession from './JoinedSession';
+import type {
+  JoinedEntries,
+  JoinedInvite,
+  JoinedSessionId,
+  JoinedSessionMember,
+  JoinedSessionPreview,
+  JoinedSessionStart,
+} from './JoinedSession';
 import type SessionInvite from './SessionInvite';
 import type {SessionInviteOutcome} from './SessionInvite';
 import type SharedSessionPreview from './SharedSessionPreview';
@@ -190,6 +199,13 @@ export type {
   PrivacyActionState,
   FriendActionMetadata,
   InvitePreview,
+  JoinedEntries,
+  JoinedInvite,
+  JoinedSession,
+  JoinedSessionId,
+  JoinedSessionMember,
+  JoinedSessionPreview,
+  JoinedSessionStart,
   Locale,
   Maintenance,
   Modal,

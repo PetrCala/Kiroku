@@ -202,6 +202,33 @@ describe('WatchBridge', () => {
       expect(parsed.drinks).toBeUndefined();
     });
 
+    it('leaves out whom a round was had with, and nothing else about the drink', () => {
+      const drink = {
+        ts: DRINK_TS,
+        key: 'beer',
+        count: 1,
+        source: 'phone',
+        author_uid: 'uid-42',
+        target_uid: 'uid-42',
+        created_at: DRINK_TS,
+        round_id: '-Round1',
+      };
+      const json = serializeOngoingSession({
+        id: '-V2abc',
+        schema_version: 2,
+        start_time: 1700000000000,
+        ongoing: true,
+        joined_id: '-Link1',
+        entries: {
+          own: {...drink, round_targets: {theirs: 'uid-43'}},
+          poured: {...drink, poured_by: 'uid-43'},
+        },
+      } as unknown as DrinkingSession);
+      const parsed = JSON.parse(json ?? '') as Record<string, unknown>;
+      expect(parsed.entries).toEqual({own: drink, poured: drink});
+      expect(parsed).not.toHaveProperty('joined_id');
+    });
+
     it('fills the fields the watch Codable model requires', () => {
       const minimal = {
         id: '-Min1',

@@ -5,6 +5,7 @@ import type {SessionPhotoId, SignedSessionPhoto} from './DrinkingSession';
 import type {GroupID, GroupPreview} from './Group';
 import type SharedSessionPreview from './SharedSessionPreview';
 import type {SessionInviteOutcome} from './SessionInvite';
+import type {JoinedSessionId, JoinedSessionPreview} from './JoinedSession';
 import type NicknameToId from './NicknameToId';
 import type {UserID} from './OnyxCommon';
 import type {FeedPage} from './SessionFeed';
@@ -116,10 +117,17 @@ type Response = {
   /** The live session behind a join code (`GET /v1/shared-sessions/join/:code`). */
   sessionPreview?: SharedSessionPreview;
 
+  /** Who is out behind a join code, when it's that of a joined session. */
+  joinedPreview?: JoinedSessionPreview;
+
+  /** The link a request made or landed in (`/v1/joined-sessions`). */
+  joinedId?: JoinedSessionId;
+
   /**
    * The session a join or an accepted invite landed in
    * (`POST /v1/shared-sessions/join`, `.../:sessionId/invite/respond`). A
-   * joiner only ever held the code, so the id rides in the answer.
+   * joiner only ever held the code, so the id rides in the answer. For a
+   * joined session it's the user's own one that is in the link now.
    */
   sessionId?: string;
 

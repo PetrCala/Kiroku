@@ -2,6 +2,7 @@ import type CONST from '@src/CONST';
 import type DeepValueOf from '@src/types/utils/DeepValueOf';
 import type {Timestamp, UserID} from './OnyxCommon';
 import type {DrinksList} from './Drinks';
+import type {JoinedSessionId} from './JoinedSession';
 import type SessionEntries from './SessionEntries';
 import type {SelectedTimezone} from './UserData';
 
@@ -319,6 +320,13 @@ type DrinkingSession = {
 
   /** Shared sessions only: server time of the admin's close */
   closed_at?: Timestamp;
+
+  /**
+   * The link between this session and those of the people it was joined with
+   * (`JoinedSession`). The session stays the user's own, so it's never set
+   * together with `shared`. Only the server writes it.
+   */
+  joined_id?: JoinedSessionId;
 
   /** A UNIX timestamp representing the start time of the session */
   start_time: Timestamp;

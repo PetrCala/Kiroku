@@ -18,6 +18,7 @@ import {getDrinkCount} from '@libs/DrinkEntryUtils';
 import {getSessionTimezone} from '@libs/DrinkingSessionUtils';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
+import {withoutRoundPeople} from '@libs/JoinedSessionUtils';
 import {isSchemaV2Session} from '@libs/SessionEntries';
 import Log from '@libs/Log';
 import CONST from '@src/CONST';
@@ -40,7 +41,8 @@ let isInitialized = false;
  * (ios/KirokuWatchCore .../DrinkingSession.swift) decodes: every non-optional
  * field present, legacy drink entries collapsed to plain counts, v2 sessions
  * carrying their `schema_version`, `name`, `visibility` and `entries` map
- * verbatim, JS-only fields (drinksTimeParts) dropped. Returns undefined when
+ * without the people a round was had with, which the watch has no use for,
+ * JS-only fields (drinksTimeParts) dropped. Returns undefined when
  * there is nothing live to mirror, so the payload key is omitted (never null:
  * NSNull is not plist-safe).
  */
@@ -69,7 +71,7 @@ function serializeOngoingSession(
       ...(session.visibility !== undefined
         ? {visibility: session.visibility}
         : {}),
-      ...(hasEntries ? {entries: session.entries} : {}),
+      ...(hasEntries ? {entries: withoutRoundPeople(session.entries)} : {}),
     });
   }
   const drinks: Record<string, Record<string, number>> = {};

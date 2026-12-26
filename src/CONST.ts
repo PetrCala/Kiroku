@@ -139,6 +139,14 @@ const CONST = {
     // `isGroupsEnabled`. Whatever starts or joins a session from a group also
     // needs shared sessions (`useGroupSessionsEnabled`).
     GROUPS: false,
+    // Joined sessions: each person keeps a session of their own, and a link
+    // between them says they were out together. Unlike `SHARED_SESSIONS` there
+    // is no common session and no host. Off in every build, internal ones
+    // included, until kiroku-api's routes for it are on production. It only
+    // counts while `SESSION_OPS` and `SESSIONS_V2_SCHEMA` are on too (a round
+    // is an op, and names drinks by id); read it through
+    // `useJoinedSessionsEnabled` or `isJoinedSessionsEnabled`.
+    JOINED_SESSIONS: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be
   // swapped at any moment belongs here, so never one that decides how data is
@@ -190,6 +198,8 @@ const CONST = {
       EDIT_ENTRY: 'edit_entry',
       DELETE_ENTRY: 'delete_entry',
       ADD_ROUND: 'add_round',
+      // Takes back a round poured in a joined session, from everybody at once.
+      REMOVE_ROUND: 'remove_round',
       DECLINE_ENTRY: 'decline_entry',
       CLAIM_ENTRY: 'claim_entry',
       SET_NOTE: 'set_note',
@@ -499,6 +509,34 @@ const CONST = {
       // Joining or sharing while in another live shared session, without
       // naming it in `leaveSessionId` (409, `current_session_id`).
       LEAVE_CURRENT_REQUIRED: 'leave_current_required',
+    },
+  },
+  // Joined sessions: own sessions with a link between them. The join codes,
+  // their links, the most people in one and the answers to an invite are those
+  // of `SHARED_SESSION`.
+  JOINED_SESSION: {
+    MEMBER_STATUS: {
+      ACTIVE: 'active',
+      INVITED: 'invited',
+    },
+    JOINED_VIA: {
+      START: 'start',
+      CODE: 'code',
+      INVITE: 'invite',
+    },
+    // Why the server refused a join, from the `code` in the failure body.
+    ERROR_CODE: {
+      // The own session is in another link with somebody else in it (409,
+      // `current_joined_id`).
+      LEAVE_CURRENT_REQUIRED: 'leave_current_required',
+      // The own session named is a shared one (409).
+      OWN_SESSION_SHARED: 'own_session_shared',
+      // Neither an own session nor a new one was named (409).
+      OWN_SESSION_REQUIRED: 'own_session_required',
+      // The own session is over a day away from everybody's (422).
+      TOO_FAR_APART: 'too_far_apart',
+      // The session is over, and a code needs a live one (409).
+      SESSION_ENDED: 'session_ended',
     },
   },
 
