@@ -77,6 +77,10 @@ jest.mock('@hooks/useLocalize', () => {
     }),
   };
 });
+jest.mock('@hooks/useIsStillInFront', () => ({
+  __esModule: true,
+  default: () => () => true,
+}));
 jest.mock('@hooks/useCurrentUserPreferences', () => ({
   __esModule: true,
   default: jest.fn(),

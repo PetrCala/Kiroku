@@ -375,6 +375,23 @@ describe('useOpenJoinedSession', () => {
     expect(openJoinedSession).toHaveBeenCalledTimes(3);
   });
 
+  it('passes on what came of each read', async () => {
+    jest
+      .mocked(openJoinedSession)
+      .mockResolvedValueOnce({kind: 'unknown'})
+      .mockResolvedValueOnce({kind: 'ok'});
+    const onRead = jest.fn();
+    const view = renderHook(() => useOpenJoinedSession(LINK, onRead));
+    await act(async () => {});
+    expect(onRead.mock.calls).toEqual([['unknown']]);
+    mockIsFocused = false;
+    view.rerender(undefined);
+    mockIsFocused = true;
+    view.rerender(undefined);
+    await act(async () => {});
+    expect(onRead.mock.calls).toEqual([['unknown'], ['ok']]);
+  });
+
   it('reads nothing with joined sessions off', () => {
     mockIsEnabled = false;
     renderHook(() => useOpenJoinedSession(LINK));

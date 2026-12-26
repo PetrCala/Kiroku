@@ -55,6 +55,11 @@ jest.mock('@components/OnyxProvider', () => ({
   __esModule: true,
   useUserData: () => ({}),
 }));
+let mockIsStillInFront = true;
+jest.mock('@hooks/useIsStillInFront', () => ({
+  __esModule: true,
+  default: () => () => mockIsStillInFront,
+}));
 let mockIsFocused = true;
 jest.mock('@react-navigation/native', () => {
   const {useEffect} = jest.requireActual<{
@@ -281,6 +286,7 @@ beforeEach(() => {
   mockOf('@hooks/useThemeStyles').mockReturnValue(createStyles(theme));
   mockOf('@hooks/useJoinedSessionsEnabled').mockReturnValue(true);
   jest.mocked(leaveJoinedSession).mockResolvedValue({kind: 'ok'});
+  mockIsStillInFront = true;
   setEntries(TOGETHER);
   setOffline(false);
   setRead('ok');
@@ -377,6 +383,25 @@ describe('under the cards', () => {
     });
     expect(leaveJoinedSession).toHaveBeenCalledWith('me-session');
     expect(Navigation.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes back from nowhere else, when the answer took a while', async () => {
+    let answer: (result: {kind: 'ok'}) => void = () => {};
+    jest.mocked(leaveJoinedSession).mockReturnValue(
+      new Promise(resolve => {
+        answer = resolve;
+      }),
+    );
+    await open();
+    fireEvent.press(screen.getByTestId('joined-leave'));
+    fireEvent.press(screen.getByTestId('confirm-yes'));
+    fireEvent.press(screen.getByTestId('confirm-yes'));
+    // They've opened something else over the page by now.
+    mockIsStillInFront = false;
+    await act(async () => answer({kind: 'ok'}));
+    expect(leaveJoinedSession).toHaveBeenCalledTimes(1);
+    expect(Navigation.goBack).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('confirm-yes')).toBeNull();
   });
 
   it('stays, and says so, when leaving did not work', async () => {

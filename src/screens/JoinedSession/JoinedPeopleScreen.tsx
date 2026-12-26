@@ -29,9 +29,12 @@ import type {JoinedPerson} from '@libs/JoinedSessionUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import type {DrinkingSessionNavigatorParamList} from '@libs/Navigation/types';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
+import {openJoinedSession} from '@userActions/JoinedSession';
+import type {JoinedSessionResult} from '@userActions/JoinedSession';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type SCREENS from '@src/SCREENS';
+import JoinedSessionStatus from './JoinedSessionStatus';
 
 type JoinedPeopleScreenProps = StackScreenProps<
   DrinkingSessionNavigatorParamList,
@@ -59,7 +62,8 @@ function JoinedPeopleScreen({route}: JoinedPeopleScreenProps) {
   const session = storedSession ?? liveSession;
   const joinedID = session?.joined_id;
   const joined = useJoinedSession(joinedID);
-  useOpenJoinedSession(joinedID);
+  const [lastRead, setLastRead] = useState<JoinedSessionResult['kind']>();
+  useOpenJoinedSession(joinedID, setLastRead);
 
   if (!isEnabled) {
     return <NotFoundScreen />;
@@ -83,6 +87,17 @@ function JoinedPeopleScreen({route}: JoinedPeopleScreenProps) {
 
   const renderBody = () => {
     if (!joined) {
+      // `ok` is there in a moment.
+      if (joinedID && !isOffline && lastRead && lastRead !== 'ok') {
+        return (
+          <JoinedSessionStatus
+            status={lastRead === 'not_found' ? 'gone' : 'failed'}
+            refresh={() =>
+              openJoinedSession(joinedID).then(({kind}) => setLastRead(kind))
+            }
+          />
+        );
+      }
       const isWaiting = !!joinedID && !isOffline;
       return (
         <View

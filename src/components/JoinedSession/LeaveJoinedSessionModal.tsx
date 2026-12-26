@@ -1,5 +1,6 @@
-import React from 'react';
+import React, {useRef, useState} from 'react';
 import ConfirmModal from '@components/ConfirmModal';
+import useIsStillInFront from '@hooks/useIsStillInFront';
 import useLocalize from '@hooks/useLocalize';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import {leaveJoinedSession} from '@userActions/JoinedSession';
@@ -14,14 +15,17 @@ type LeaveJoinedSessionModalProps = {
 
   onClose: () => void;
 
-  /** Called once they're out, to leave a page about it */
+  /**
+   * Called once they're out, to leave a page about it. Not when they've gone
+   * somewhere else in the meantime.
+   */
   onLeft?: () => void;
 };
 
 /**
  * Asks before the user's session is taken out of the ones it's joined with, and
- * says that nothing in it goes with that. Without an answer from the server they
- * are still in, and an alert says so.
+ * says that nothing in it goes with that. It stays up, busy, until the server has
+ * answered. Without an answer they are still in, and an alert says so.
  */
 function LeaveJoinedSessionModal({
   sessionId,
@@ -31,11 +35,25 @@ function LeaveJoinedSessionModal({
 }: LeaveJoinedSessionModalProps) {
   const {translate} = useLocalize();
 
+  const isStillInFront = useIsStillInFront();
+  const [isLeaving, setIsLeaving] = useState(false);
+  // Set at once, so a second tap before the next render sends nothing.
+  const isLeavingRef = useRef(false);
+
   const leave = async () => {
-    onClose();
+    if (isLeavingRef.current) {
+      return;
+    }
+    isLeavingRef.current = true;
+    setIsLeaving(true);
     const {kind} = await leaveJoinedSession(sessionId);
+    isLeavingRef.current = false;
+    setIsLeaving(false);
+    onClose();
     if (kind === 'ok') {
-      onLeft?.();
+      if (isStillInFront()) {
+        onLeft?.();
+      }
       return;
     }
     ErrorUtils.raiseAppError(
@@ -53,6 +71,7 @@ function LeaveJoinedSessionModal({
       }}
       onCancel={onClose}
       isVisible={isVisible}
+      isConfirmLoading={isLeaving}
       confirmText={translate('joinedSessionPage.leave')}
       cancelText={translate('joinedSessionPage.stay')}
       shouldShowCancelButton

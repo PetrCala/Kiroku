@@ -79,6 +79,10 @@ jest.mock('@hooks/useJoinedSessionsEnabled', () => ({
   __esModule: true,
   default: () => mockAreJoinedOn,
 }));
+jest.mock('@hooks/useIsStillInFront', () => ({
+  __esModule: true,
+  default: () => () => true,
+}));
 jest.mock('@hooks/useOpenJoinedSession', () => ({
   __esModule: true,
   default: jest.fn(),
@@ -129,6 +133,7 @@ jest.mock('@userActions/JoinedSession', () => ({
   getJoinedSessionCode: jest.fn(),
   inviteToJoinedSession: jest.fn(),
   leaveJoinedSession: jest.fn(),
+  openJoinedSession: jest.fn(),
   resetJoinedSessionCode: jest.fn(),
 }));
 
@@ -186,11 +191,13 @@ jest.mock('@components/ConfirmModal', () => {
     __esModule: true,
     default: ({
       isVisible,
+      isConfirmLoading,
       prompt,
       onConfirm,
       onCancel,
     }: {
       isVisible: boolean;
+      isConfirmLoading?: boolean;
       prompt: string;
       onConfirm: () => void;
       onCancel: () => void;
@@ -198,6 +205,7 @@ jest.mock('@components/ConfirmModal', () => {
       isVisible ? (
         <View testID="question">
           <Text>{prompt}</Text>
+          {isConfirmLoading ? <View testID="question-busy" /> : null}
           <TouchableOpacity
             accessibilityRole="button"
             onPress={onConfirm}
@@ -679,7 +687,10 @@ describe('the list of people', () => {
       [TERKA]: invited(ME),
     });
     await open(JoinedPeopleScreen);
-    expect(useOpenJoinedSession).toHaveBeenCalledWith(LINK);
+    expect(useOpenJoinedSession).toHaveBeenCalledWith(
+      LINK,
+      expect.any(Function),
+    );
     expect(screen.getByText('Joined (3)')).toBeTruthy();
     expect(screen.getByText('You · Still out')).toBeTruthy();
     expect(textOf(`joined-member-out-${KUBA}`)).toBe('Still out');
@@ -702,6 +713,50 @@ describe('the list of people', () => {
     await press('question-yes');
     expect(mockLeave).toHaveBeenCalledWith(MINE);
     expect(Navigation.goBack).toHaveBeenCalled();
+  });
+
+  it('is busy until the server has answered', async () => {
+    let answer: (result: {kind: 'ok'}) => void = () => {};
+    mockLeave.mockReturnValueOnce(
+      new Promise(resolve => {
+        answer = resolve;
+      }),
+    );
+    have(session({joined_id: LINK}));
+    link({[ME]: active(1), [KUBA]: active(2)});
+    await open(JoinedPeopleScreen);
+    await press('joined-leave');
+    expect(screen.queryByTestId('question-busy')).toBeNull();
+    await press('question-yes');
+    expect(screen.getByTestId('question-busy')).toBeTruthy();
+    expect(Navigation.goBack).not.toHaveBeenCalled();
+    await act(async () => answer({kind: 'ok'}));
+    expect(screen.queryByTestId('question')).toBeNull();
+    expect(Navigation.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when they could not be read, and tries again', async () => {
+    have(session({joined_id: LINK}));
+    await open(JoinedPeopleScreen);
+    expect(screen.getByTestId('joined-people-empty')).toBeTruthy();
+    const onRead = jest.mocked(useOpenJoinedSession).mock.lastCall?.[1];
+    act(() => onRead?.('unknown'));
+    expect(screen.getByText("Couldn't load the sessions.")).toBeTruthy();
+
+    jest
+      .mocked(JoinedSessionActions.openJoinedSession)
+      .mockResolvedValueOnce({kind: 'not_found'});
+    await press('joined-page-retry');
+    expect(JoinedSessionActions.openJoinedSession).toHaveBeenCalledWith(LINK);
+    expect(screen.getByTestId('joined-page-gone')).toBeTruthy();
+  });
+
+  it('says when somebody ended in Czech without a preposition', async () => {
+    mockLocale = 'cs_cz';
+    have(session({joined_id: LINK}));
+    link({[ME]: active(1), [KUBA]: active(2, NOW)});
+    await open(JoinedPeopleScreen);
+    expect(textOf(`joined-member-ended-${KUBA}`)).toMatch(/^Konec: \d/);
   });
 
   it('offers nothing to leave while nobody else has joined', async () => {
