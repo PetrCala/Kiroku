@@ -9,13 +9,19 @@
 import React from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
+import {READ_COMMANDS} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import PrivacyScreen from '@screens/Settings/Privacy/PrivacyScreen';
 import ONYXKEYS from '@src/ONYXKEYS';
+import type {FriendSuggestions} from '@src/types/onyx';
 import type {Errors} from '@src/types/onyx/OnyxCommon';
 
 let mockFlags: Record<string, boolean> = {};
+let mockIsOffline = false;
+// What a launch remembers about its reads goes by the account.
+let mockUserID = 'me';
+let accounts = 0;
 
 // Onyx batches updates through react-dom's unstable_batchedUpdates, which is
 // undefined in this RN test environment; run the callback synchronously.
@@ -34,7 +40,7 @@ jest.mock('@libs/HttpUtils', () => ({
   },
 }));
 jest.mock('@libs/Firebase/FirebaseApp', () => ({
-  getFirebaseAuth: () => ({currentUser: {uid: 'uid-1'}}),
+  getFirebaseAuth: () => ({currentUser: {uid: mockUserID}}),
 }));
 jest.mock('@libs/ActiveClientManager', () => ({
   isClientTheLeader: () => true,
@@ -53,7 +59,7 @@ jest.mock('@hooks/useFeatureFlag', () => ({
 }));
 jest.mock('@hooks/useNetwork', () => ({
   __esModule: true,
-  default: () => ({isOffline: false}),
+  default: () => ({isOffline: mockIsOffline}),
 }));
 jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
@@ -64,7 +70,7 @@ jest.mock('@hooks/useThemeStyles', () => ({
   default: () => new Proxy({}, {get: () => ({})}),
 }));
 jest.mock('@context/global/FirebaseContext', () => ({
-  useFirebase: () => ({auth: {currentUser: {uid: 'uid-1'}}}),
+  useFirebase: () => ({auth: {currentUser: {uid: mockUserID}}}),
 }));
 jest.mock('@userActions/SessionLocations', () => ({
   forgetPurgeConfirmation: jest.fn(),
@@ -159,6 +165,7 @@ jest.mock('@components/Switch', () => {
 const SHOW_ME = 'friendSuggestions.showMe.label';
 const SUGGEST_ME = 'friendSuggestions.suggestMe.label';
 const ERROR = 'privacyScreen.error.save';
+const READ = READ_COMMANDS.OPEN_FRIEND_SUGGESTIONS;
 
 const isOn = (label: string) =>
   screen.getByLabelText(label).props.value as boolean;
@@ -176,8 +183,14 @@ async function settle() {
 }
 
 async function renderScreen() {
-  render(<PrivacyScreen />);
+  const view = render(<PrivacyScreen />);
   await settle();
+  return {
+    rerender: async () => {
+      view.rerender(<PrivacyScreen />);
+      await settle();
+    },
+  };
 }
 
 async function toggle(label: string, value: boolean) {
@@ -186,10 +199,23 @@ async function toggle(label: string, value: boolean) {
 }
 
 const sent = () =>
-  mockXhr.mock.calls.map(([command, {enabled, hidden}]) => [
-    command,
-    enabled ?? hidden,
-  ]);
+  mockXhr.mock.calls
+    .filter(([command]) => command !== READ)
+    .map(([command, {enabled, hidden}]) => [command, enabled ?? hidden]);
+const countReads = () =>
+  mockXhr.mock.calls.filter(([command]) => command === READ).length;
+
+/** What the server has to say about the user's suggestions. */
+const answerRead = (value: FriendSuggestions) =>
+  mockXhr.mockImplementation(command =>
+    Promise.resolve({
+      jsonCode: 200,
+      onyxData:
+        command === READ
+          ? [{onyxMethod: 'set', key: ONYXKEYS.FRIEND_SUGGESTIONS, value}]
+          : [],
+    }),
+  );
 
 beforeAll(() => {
   Onyx.init({keys: ONYXKEYS});
@@ -197,6 +223,9 @@ beforeAll(() => {
 
 beforeEach(async () => {
   mockFlags = {FRIEND_SUGGESTIONS: true};
+  mockIsOffline = false;
+  accounts++;
+  mockUserID = `me-${accounts}`;
   mockXhr.mockReset().mockResolvedValue({jsonCode: 200, onyxData: []});
   SequentialQueue.resetQueue();
   await Onyx.clear();
@@ -224,6 +253,53 @@ it('follow what the server says', async () => {
   });
   await renderScreen();
   expect([isOn(SHOW_ME), isOn(SUGGEST_ME)]).toEqual([false, false]);
+});
+
+// "Off" comes only with the answer to who to suggest, and Home doesn't ask for
+// that on a new phone, nor while it holds "off".
+describe('opening the screen', () => {
+  it('learns on a new phone that suggestions are off', async () => {
+    answerRead({is_off: true, fetched_at: 1000});
+    await renderScreen();
+    expect(countReads()).toBe(1);
+    expect(isOn(SHOW_ME)).toBe(false);
+  });
+
+  it('learns that they’re on again', async () => {
+    await Onyx.set(ONYXKEYS.FRIEND_SUGGESTIONS, {
+      is_off: true,
+      fetched_at: 1000,
+    });
+    answerRead({fetched_at: 2000});
+    await renderScreen();
+    expect(countReads()).toBe(1);
+    expect(isOn(SHOW_ME)).toBe(true);
+  });
+
+  it('asks nothing while the device holds an answer and it says on', async () => {
+    await Onyx.set(ONYXKEYS.FRIEND_SUGGESTIONS, {fetched_at: 1000});
+    await renderScreen();
+    expect(countReads()).toBe(0);
+  });
+
+  it('asks nothing with the feature off', async () => {
+    mockFlags = {};
+    await renderScreen();
+    expect(countReads()).toBe(0);
+  });
+
+  it('waits for the connection, and asks once', async () => {
+    mockIsOffline = true;
+    const view = await renderScreen();
+    expect(countReads()).toBe(0);
+    mockIsOffline = false;
+    await view.rerender();
+    expect(countReads()).toBe(1);
+    // The user's own switch needs no question.
+    await toggle(SHOW_ME, false);
+    await toggle(SHOW_ME, true);
+    expect(countReads()).toBe(1);
+  });
 });
 
 it('change one thing each, there and back', async () => {
