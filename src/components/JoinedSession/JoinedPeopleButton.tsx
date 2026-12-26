@@ -11,6 +11,7 @@ import useLocalize from '@hooks/useLocalize';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useWindowDimensions from '@hooks/useWindowDimensions';
 import {getJoinedPeople} from '@libs/JoinedSessionUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import variables from '@styles/variables';
@@ -19,9 +20,18 @@ import ROUTES from '@src/ROUTES';
 import type {DrinkingSessionId, JoinedSessionId} from '@src/types/onyx';
 import InviteKindSheet from './InviteKindSheet';
 
-/** How many faces the control shows before the count says the rest. */
-const MAX_FACES = 3;
 const FACE_OVERLAP = 8;
+
+/**
+ * How many faces the control shows before the count says the rest. On a narrow
+ * phone every face takes from the session's name and time next to it.
+ */
+function getMaxFaces(windowWidth: number): number {
+  if (windowWidth < 360) {
+    return 1;
+  }
+  return windowWidth < 400 ? 2 : 3;
+}
 
 type JoinedPeopleButtonProps = {
   /** The user's own live session */
@@ -51,6 +61,7 @@ function JoinedPeopleButton({
   const theme = useTheme();
   const {translate} = useLocalize();
   const joined = useJoinedSession(joinedID);
+  const {windowWidth} = useWindowDimensions();
   const [isKindSheetVisible, setIsKindSheetVisible] = useState(false);
   const people = getJoinedPeople(joined);
   const hasAnybodyElse = Object.keys(joined?.members ?? {}).length > 1;
@@ -94,7 +105,8 @@ function JoinedPeopleButton({
     );
   }
 
-  const faces = people.slice(0, MAX_FACES);
+  const maxFaces = getMaxFaces(windowWidth);
+  const faces = people.slice(0, maxFaces);
   return (
     <Tooltip text={translate('sharedSessionLive.membersScreen.title')}>
       <PressableWithFeedback
@@ -115,7 +127,7 @@ function JoinedPeopleButton({
               key={userID}
               style={StyleUtils.getOverlappingItemStyle(
                 index,
-                MAX_FACES,
+                maxFaces,
                 FACE_OVERLAP,
               )}
               testID={`session-member-face-${userID}`}>
