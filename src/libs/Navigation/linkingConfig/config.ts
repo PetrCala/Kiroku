@@ -90,6 +90,9 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
             [SCREENS.DRINKING_SESSION.SUMMARY]: {
               path: ROUTES.DRINKING_SESSION_SUMMARY.route,
             },
+            [SCREENS.DRINKING_SESSION.JOINED]: {
+              path: ROUTES.JOINED_SESSION.route,
+            },
             [SCREENS.DRINKING_SESSION.INVITE]: {
               path: ROUTES.DRINKING_SESSION_INVITE.route,
             },

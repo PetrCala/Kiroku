@@ -53,6 +53,7 @@ const SCREENS = {
     SESSION_TIMES_SCREEN: 'DrinkingSession_SessionTimesScreen',
     SESSION_TIMEZONE_SCREEN: 'DrinkingSession_SessionTimezoneScreen',
     SUMMARY: 'DrinkingSession_Summary',
+    JOINED: 'DrinkingSession_Joined',
     INVITE: 'DrinkingSession_Invite',
     INVITE_FRIENDS: 'DrinkingSession_InviteFriends',
     MEMBERS: 'DrinkingSession_Members',
