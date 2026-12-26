@@ -86,6 +86,7 @@ export type {
   default as SessionOpParams,
   AddEntryOpPayload,
   AddRoundOpPayload,
+  RemoveRoundOpPayload,
   SessionOpPayload,
   SessionOpType,
 } from './SessionOpParams';
