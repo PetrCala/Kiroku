@@ -111,9 +111,6 @@ type JoinedSessionPreview = {
 
   /** Whoever made the code. The one longest in the link, if they've left. */
   person: {
-    /** Their user ID */
-    userID: UserID;
-
     /** Their name and photo */
     profile: SessionMemberProfile;
   };
