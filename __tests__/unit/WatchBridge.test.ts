@@ -1049,6 +1049,24 @@ describe('WatchBridge', () => {
       },
     );
 
+    it('is waited for ten seconds, then the token goes out without it', async () => {
+      const auth = mockAuth(makeUser());
+      WatchBridge.init();
+      trigger(auth.onIdTokenChanged, 0, auth.currentUser);
+      await jest.advanceTimersByTimeAsync(9900);
+      expect(mockUpdateCredential).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(100);
+      expect(sentPayloads()).toHaveLength(1);
+      // Not JSON, so the watch doesn't take it for "no session".
+      const {ongoingSession} = sentPayloads()[0];
+      expect(() => JSON.parse(ongoingSession as string) as unknown).toThrow();
+
+      reportSession();
+      await waitForPush();
+      expect(sentPayloads()).toHaveLength(2);
+      expect(sentPayloads()[1].ongoingSession).toBeUndefined();
+    });
+
     it('does not hold back a sign-out', async () => {
       const auth = mockAuth(null);
       WatchBridge.init();

@@ -35,6 +35,12 @@ const SIGNED_OUT_SENTINEL = 'signed-out';
 /** The native module's event for a change on the watch's side. */
 const WATCH_STATE_EVENT = 'watchStateChanged';
 
+/** The longest the first push waits to hear whether a session is live. */
+const FIRST_SESSION_TIMEOUT_MS = 10 * 1000;
+
+/** No session is written like this, and the watch takes it as "no news". */
+const UNREAD_SESSION = 'unread';
+
 let ongoingSessionJson: string | undefined;
 let lastPayloadKey: string | undefined;
 let isInitialized = false;
@@ -182,7 +188,8 @@ async function pushCredentialToWatch(): Promise<void> {
 //
 // A payload without `ongoingSession` says that there is no session, so the
 // first push waits until that is known: for one read of the storage that the
-// app's screens wait for too.
+// app's screens wait for too. When that never ends, the token goes out all the
+// same, with a session the watch can't read.
 const throttledPush = throttle(
   () => firstSessionReport.then(pushCredentialToWatch),
   2000,
@@ -225,6 +232,8 @@ function init(): void {
     return;
   }
   isInitialized = true;
+  ongoingSessionJson = UNREAD_SESSION;
+  setTimeout(reportFirstSession, FIRST_SESSION_TIMEOUT_MS);
 
   // Fires on login, sign-out, and every token refresh, including the forced
   // `getIdToken(true)` the 407 path runs in Middleware/Reauthentication.ts,
