@@ -9,7 +9,12 @@ import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {FriendSuggestion, FriendSuggestionsPacing} from '@src/types/onyx';
-import type {DateString, Timestamp, UserID} from '@src/types/onyx/OnyxCommon';
+import type {
+  DateString,
+  Errors,
+  Timestamp,
+  UserID,
+} from '@src/types/onyx/OnyxCommon';
 import * as Friends from './Friends';
 
 const {READ_RETRY_INTERVAL, SNOOZE_DAYS} = CONST.FRIEND_SUGGESTIONS;
@@ -24,11 +29,31 @@ let lastRead:
 // nobody to suggest. Not asked again in this launch.
 let isMissingOnServer = false;
 
+type KeptChange = {
+  update: OnyxUpdate;
+
+  /** What a refusal of it puts in `PRIVACY_METADATA`. None if it holds anyway */
+  refusal?: Errors;
+};
+
 // What the user has changed since the last read began. A change still in the
 // queue is put back on top of the answer by itself (`rebaseData`). One that got
 // to the server before the answer came isn't, and may be missing from it. The
 // answer also leaves out whoever was asked meanwhile, and their card is to stay.
-let changesSinceRead: OnyxUpdate[] = [];
+let changesSinceRead: KeptChange[] = [];
+
+// The switch in Privacy goes back when the server refuses it, and nothing else
+// tells of that. The key of an error belongs to one write.
+// eslint-disable-next-line rulesdir/no-onyx-connect -- module-scope wiring; a refusal comes from the queue, with no React context to hang a useOnyx on
+Onyx.connect({
+  key: ONYXKEYS.PRIVACY_METADATA,
+  callback: metadata => {
+    const errors = metadata?.friendSuggestions?.errors ?? {};
+    changesSinceRead = changesSinceRead.filter(
+      ({refusal = {}}) => !Object.keys(refusal).some(key => key in errors),
+    );
+  },
+});
 
 function getCurrentUserID(): UserID | undefined {
   return getFirebaseAuth().currentUser?.uid ?? undefined;
@@ -109,16 +134,19 @@ async function readFriendSuggestions(hasAnswer: boolean): Promise<void> {
   if (isMissingOnServer) {
     Onyx.set(ONYXKEYS.FRIEND_SUGGESTIONS, null);
   } else if (changesSinceRead.length > 0) {
-    Onyx.update(changesSinceRead);
+    Onyx.update(changesSinceRead.map(({update}) => update));
   }
 }
 
 /**
  * To be called with a change of `friendSuggestions` that an answer on its way
  * may not know of.
+ *
+ * @param refusal - the error its write leaves in `PRIVACY_METADATA` when the
+ * server refuses it, for one that is rolled back then
  */
-function keepOverAnswer(...changes: OnyxUpdate[]) {
-  changesSinceRead.push(...changes);
+function keepOverAnswer(update: OnyxUpdate, refusal?: Errors) {
+  changesSinceRead.push({update, refusal});
 }
 
 /**

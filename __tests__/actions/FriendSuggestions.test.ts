@@ -404,6 +404,65 @@ describe('what the user does while an answer is on its way', () => {
     expect((await stored())?.fetched_at).toBeUndefined();
   });
 
+  // The refusal has put the switch back, and that's how it's to stay.
+  it.each([
+    ['off', false, undefined],
+    ['on', true, true],
+  ])(
+    'switching %s doesn’t hold when the server refuses',
+    async (_what, isEnabled, isOff) => {
+      await Onyx.set(ONYXKEYS.FRIEND_SUGGESTIONS, {
+        ...(isOff ? {is_off: true} : {items: {cat: item(0)}}),
+        fetched_at: 1000,
+      });
+      answers[SET_FRIEND_SUGGESTIONS_ENABLED] = refuse('403');
+      const answer = holdAnswer(
+        OPEN_FRIEND_SUGGESTIONS,
+        answerWith({
+          ...(isOff ? {is_off: true} : {items: {dan: item(0)}}),
+          fetched_at: 2000,
+        }),
+      );
+      const read = FriendSuggestions.readFriendSuggestions(true);
+      await settle();
+      Privacy.setFriendSuggestionsEnabled(isEnabled, undefined);
+      // What else was done meanwhile does.
+      FriendSuggestions.dismissSuggestedPerson('eve');
+      FriendSuggestions.askSuggestedPerson('cat', item(1));
+      await settle();
+      // Said and dismissed before the answer is here.
+      expect((await metadata())?.friendSuggestions?.errors).toBeTruthy();
+      Privacy.clearFriendSuggestionsError();
+      await settle();
+      answer();
+      await read;
+      await settle();
+
+      expect((await stored())?.is_off).toBe(isOff);
+      expect((await stored())?.fetched_at).toBe(2000);
+      expect((await stored())?.items?.cat?.is_asked).toBe(true);
+    },
+  );
+
+  it('only the change that was refused is given up', async () => {
+    const answer = holdAnswer(OPEN_FRIEND_SUGGESTIONS, ANSWER);
+    const read = FriendSuggestions.readFriendSuggestions(false);
+    await settle();
+    Privacy.setFriendSuggestionsEnabled(false, undefined);
+    await settle();
+    clock += 1000;
+    answers[SET_FRIEND_SUGGESTIONS_ENABLED] = refuse('403');
+    Privacy.setFriendSuggestionsEnabled(
+      true,
+      (await metadata())?.friendSuggestions,
+    );
+    await settle();
+    answer();
+    await read;
+    await settle();
+    expect(await stored()).toEqual({is_off: true, fetched_at: 1000});
+  });
+
   it('stays with the account that did it', async () => {
     // `HttpUtils` keeps the answer itself from the next account.
     const answer = holdAnswer(OPEN_FRIEND_SUGGESTIONS, undefined);
