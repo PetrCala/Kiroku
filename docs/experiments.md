@@ -330,3 +330,102 @@ How data is written (`SESSION_OPS`, `SESSIONS_V2_SCHEMA`) isn't on the ready lis
 6. **The main outcome is "weeks with something logged".** It rewards keeping a log. It doesn't reward drinking on more days, because a week counts once. What it can't rule out is somebody drinking in a week they otherwise wouldn't have, which is why drinks per logged night and per week are printed next to it.
 7. **No "better" while a quarter more drinks per logged night can't be ruled out** (§6.2). Stricter than usual on purpose: a real gain will more often read "can't tell", the more so the fewer people take part.
 8. **The English and Czech texts** of the switch (§4).
+9. **Server facts before more events** (§10.4): the version, platform and kind of install on every request, the date a friendship began, and a line for each push sent.
+10. **That the version header needs no consent**, only its sentence in the privacy policy (§10.4). Worth a lawyer's look together with §4.
+11. **Four more events, and the rules for adding one** (§10.3, §10.5), among them a limit of twelve events.
+12. **Asking once with a card** (§10.6): after the third saved session, with a no that is final, and the texts of its two buttons.
+
+---
+
+## 10. Proposed next: what else to record, and where
+
+Not built. The list that the app, the server and the scripts hold is still §3.1. Nothing below is on it until its decision in §9 is confirmed and a PR adds it in every place §3.1 names.
+
+The question behind this section: large social apps record a great deal of what people do in them. How much of that should Kiroku do, without measuring screens that are about to change?
+
+### 10.1 What to take from large apps
+
+They record every card shown and every tap for two reasons. A ranking model is fed by it, and with millions of accounts a change of one in a hundred shows up. Neither holds here: the feed isn't ranked (§8), and §5 says how big a difference has to be before groups of Kiroku's size show it. A count per button would be too small to read, and it would break with every redesign.
+
+What's worth taking is how they keep it in order: one closed list, each event named after what the person set out to do, and a question written next to each. §3 already works that way.
+
+### 10.2 Where a fact goes
+
+To the first of these that can hold it:
+
+1. **The server, from what it stores anyway.** A session, a drink, a friendship and a photo are writes. They're there for every account, they need no switch, and no redesign changes them. What the server can know, the app doesn't report.
+2. **A product event (§3)**, for what only the device knows: that something was looked at, that it was started and given up, how long it took. These come from the people who switched them on.
+3. **Diagnostics.** Crashlytics and Performance say whether it crashed or was slow. They stay apart and carry nothing about what somebody did.
+
+### 10.3 Rules for adding an event
+
+On top of §3.1's "a question the server can't answer":
+
+- **Named after what the person set out to do, or what came of it**, never after a control. `logging_first_drink` means the same after any redesign of the logging screen. "Plus button pressed" wouldn't.
+- **Recorded in an action or in the navigation root**, where the six are now (`libs/actions/DrinkingSession.ts`, `libs/ProductEvents/AppUse.ts`), not in a component's press handler. Screens get rebuilt far more often than actions.
+- **A state, when the moment comes too early.** Nothing from before the person's yes is ever sent (§3.2), and the first days are before it. What happened then can only be learned from how things stand now.
+- **A new event, never a new property on an old one.** The server drops an event with a property too many (§3.3), so a changed event is lost from every build on the other side of the change.
+- **The decision it would change**, written next to its question. If no answer would change what gets built, the event isn't added.
+- **Twelve at most.** A thirteenth replaces one, and an event that no readout has used for two releases comes off the list.
+- **Nothing inside a flow whose design is still moving.** Which control somebody used, how far they scrolled, how long a screen stayed open: a device test or watching five people answers that sooner (§5). The times across a flow, from opening it to the first drink and to the end, hold whatever the flow looks like.
+
+### 10.4 Server facts to add first
+
+They cover everybody, so they come before any new event. All three are changes in kiroku-api.
+
+| Fact                                      | Today                                                                                                                                                          | Proposal                                                                                                | What it answers                                                                         |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| App version, platform and kind of install | The server's request line has the route, the status, the time taken and the hashed account. Version and platform come with product events, so from few people. | The app sends the three in a header with every request, and the request line records them.              | Which builds are still in use, and whether iOS and Android differ, for every account.   |
+| When a friendship began                   | Stored as `true`, with no date.                                                                                                                                | The date is kept when a request is accepted or an invite is redeemed, beside the value old builds read. | Whether people with friends keep their log longer. That needs to know which came first. |
+| A push that was sent                      | Only a failed send leaves a line.                                                                                                                              | One line for each push sent, with its type and the hashed account.                                      | How many pushes of each type go out, to set against how many are opened (§10.5).        |
+
+- The version and platform are something the service needs to answer a request correctly and to find a fault, which is why they're read here as needing no consent. They still need their sentence in the privacy policy. This is a reading, not legal advice (§4).
+- Request lines are kept for Cloud Logging's default of 30 days. That's enough for "which builds are in use". A question about a longer time needs the lines copied to a bucket of their own, as in §3.4.
+- The date of a friendship is the service's own record, like the friendship. It's erased with the account.
+- Which session was deleted used to be lost. The update log keeps it now, so it isn't in this table.
+
+### 10.5 Four more events
+
+For what the app is being built around now: the feed, and what friends see of each other.
+
+| Event            | Properties                                                                               | The question                                                                           | The decision it would change                                    |
+| ---------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `feed_seen`      | `cards`: whole, 1 to 100                                                                 | Do people look past the top of the feed?                                               | How much work goes into the feed below its first cards.         |
+| `session_viewed` | `owner`: `own`, `friend`; `from`: `feed`, `profile`, `calendar`, `notification`, `other` | Are friends' sessions opened, and from where?                                          | Which of those places earns its room.                           |
+| `push_opened`    | `type`: one of `CONST.NOTIFICATIONS.TYPE`                                                | Does a push bring somebody back?                                                       | Which pushes stay, and whether more kinds are worth adding.     |
+| `push_state`     | `permission`: `granted`, `undetermined`, `blocked`                                       | Where no device is registered for push: never asked, said no, or did registering fail? | Whether to fix registering, ask at another moment, or leave it. |
+
+- `feed_seen` is sent once when Home is left or the app goes to the background, with how many different cards were on screen. 100 stands for 100 or more, and a visit that showed no card sends nothing. It's the one event that needs a component, because only the list knows what was visible. One hook holds it.
+- `session_viewed` counts a stored session's summary being opened. `from` is read in the navigation root from the screen underneath, so no screen has to pass it along. What can't be told is `other`.
+- `push_opened` is an event of its own and not a property of `app_opened`, by the rule in §10.3. It's logged where a tapped notification becomes a route (`libs/actions/PushNotification.ts`). A type the list doesn't know isn't sent.
+- `push_state` goes with each cold start, on devices that have push. It's a state because the question about push usually comes before anybody has switched events on. Today that question is only put after somebody sends a friend request or turns push on in Settings, so `undetermined` also counts the people who were never asked. Set against the devices the server holds, `granted` without a device is a fault.
+- Reactions and comments, when they come, are writes. They need no event.
+
+That makes ten of the twelve.
+
+### 10.6 Asking once
+
+The switch (§4) is in Settings > Privacy. Most people never open that screen, so events would come from very few. The setting has to start off (§4), which leaves asking as the only way to hear from more people.
+
+- **One card, once.** The title and description of the switch, and two buttons of the same weight. A no is final: the card never comes back. The switch in Settings stays the way to change one's mind, either way.
+- **Never in the way of logging.** On Home, after a session has been saved. Never while a session is running, never over the logging screen, and not in the same visit as the push question or the feed's first-time screen.
+- **Not in the first days.** After the third saved session. Before that, somebody is still finding out what the app is.
+- **Nothing counts before the yes** (§3.2). The answer itself isn't an event. How many said yes is the number of accounts with the setting on.
+- **Only while `PRODUCT_EVENTS` is on**, so it reaches nobody before the policy text (§4).
+- It's built like the push question: a stored "has been shown" and an action that takes the answer.
+
+Consent has to be as easy to refuse as to give, which is what the equal buttons and the single asking are for. A reading, not legal advice.
+
+|     | English   | Czech      |
+| --- | --------- | ---------- |
+| Yes | Share     | Sdílet     |
+| No  | No thanks | Ne, děkuji |
+
+### 10.7 The order
+
+1. **The three server facts.** Everybody is covered, and the only thing they wait for is the policy sentence about the header.
+2. **The policy text and the store answers** of §4, now naming the header too.
+3. **`PRODUCT_EVENTS` on**, with the six events and the card.
+4. **The four events**, the server first: it drops what it doesn't know (§3.3).
+
+Each step is one PR, or one in each repo.
