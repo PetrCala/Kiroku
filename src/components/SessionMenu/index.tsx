@@ -37,6 +37,9 @@ type SessionMenuProps = {
   /** What to show above the rows instead of the session's name, day and units */
   header?: ReactNode;
 
+  /** What else can be done to it here, above deleting it */
+  extraItems?: PopoverMenuItem[];
+
   /** Whether it opens from the page where photos are added anyway */
   isOnSessionPage?: boolean;
 
@@ -55,6 +58,7 @@ function SessionMenu({
   isVisible,
   onClose,
   header,
+  extraItems = [],
   isOnSessionPage = false,
   onBeforeDelete,
 }: SessionMenuProps) {
@@ -107,6 +111,7 @@ function SessionMenu({
           visibilityFromIsPrivate(!isPrivate),
         ),
     },
+    ...extraItems,
   ];
   if (canDelete) {
     menuItems.push({

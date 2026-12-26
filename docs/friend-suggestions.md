@@ -56,7 +56,7 @@ The server decides, the app only draws.
 
 Logging a drink comes first. The row never sits above the calendar, the live card or an invite, and the plus button stays where it is, over everything.
 
-**Where.** After the second session in the feed. With fewer sessions it goes after the last one, and with none right under the calendar. While the feed is switched off it goes under the calendar. When there are fewer than two sessions and older ones are still on their way, the row waits for them, so they don't push it down.
+**Where.** After the second session in the feed. Sessions had together (`docs/joined-sessions.md`) are one card there and count as one. With fewer sessions it goes after the last one, and with none right under the calendar. While the feed is switched off it goes under the calendar. When there are fewer than two sessions and older ones are still on their way, the row waits for them, so they don't push it down.
 
 **Not at all:**
 

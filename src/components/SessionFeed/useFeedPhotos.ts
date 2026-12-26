@@ -5,6 +5,7 @@ import type {
   SessionPhoto,
   SessionPhotoId,
   SessionPhotos,
+  SignedSessionPhotos,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {FeedPhotoCard} from './pickFeedPhotoFile';
@@ -68,6 +69,13 @@ function getKnownUrls(
   return fetched.expires_at > sent.expires_at ? fetched : sent;
 }
 
+/** Keep the urls a card asked for, for the cards that are drawn after it. */
+function keepFetchedUrls(photos: SignedSessionPhotos): void {
+  Object.values(photos).forEach(photo => {
+    fetchedUrls.set(photo.path, photo);
+  });
+}
+
 /**
  * A card's photos, oldest first, with somewhere to show them from. The feed
  * sends friends' photos signed, so a request goes out only when a url is
@@ -98,9 +106,7 @@ function useFeedPhotos(
   );
 
   useEffect(() => {
-    Object.values(fetched).forEach(photo => {
-      fetchedUrls.set(photo.path, photo);
-    });
+    keepFetchedUrls(fetched);
   }, [fetched]);
 
   const onLoadError = useCallback(
@@ -125,4 +131,5 @@ function useFeedPhotos(
 }
 
 export default useFeedPhotos;
-export type {FeedPhoto};
+export {getKnownUrls, keepFetchedUrls};
+export type {FeedPhoto, FeedPhotos};

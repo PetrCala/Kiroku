@@ -25,12 +25,16 @@ import useNewFeedItems from '@hooks/useNewFeedItems';
 import useScrollToTopOnTabPress from '@hooks/useScrollToTopOnTabPress';
 import useSessionFeed from '@hooks/useSessionFeed';
 import useThemeStyles from '@hooks/useThemeStyles';
+import {isJoinedFeedItem} from '@libs/SessionFeed';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import CONST from '@src/CONST';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import BackToTopButton from './BackToTopButton';
+import getFeedPerson from './getFeedPerson';
+import JoinedFeedCard from './JoinedFeedCard';
 import NewSessionsButton from './NewSessionsButton';
 import openFeedSession from './openFeedSession';
+import openJoinedPage from './openJoinedPage';
 import SessionFeedCard from './SessionFeedCard';
 import SessionFeedFooter from './SessionFeedFooter';
 import SessionFeedMenu from './SessionFeedMenu';
@@ -130,7 +134,7 @@ function SessionFeed({
   );
 
   const {
-    items,
+    entries,
     friendItems,
     friendIDs,
     hasLoadedFriends,
@@ -211,7 +215,7 @@ function SessionFeed({
   // With too few sessions the row of suggestions waits for those still on their
   // way, which would push it down.
   const isPlaceKnown =
-    items.length >= CONST.FRIEND_SUGGESTIONS.AFTER_SESSION ||
+    entries.length >= CONST.FRIEND_SUGGESTIONS.AFTER_SESSION ||
     !hasMore ||
     isOffline;
   const hasPlaceForSuggestions = isReady && isPlaceKnown;
@@ -229,7 +233,7 @@ function SessionFeed({
     setRangeInView(lastRangeRef.current);
     return () => setRangeInView(undefined);
   }, [areSuggestionsAllowed]);
-  const suggestionsIndex = getSuggestionsIndex(items.length);
+  const suggestionsIndex = getSuggestionsIndex(entries.length);
   const suggestions = useFriendSuggestions(
     userID,
     areSuggestionsAllowed,
@@ -240,7 +244,7 @@ function SessionFeed({
   );
   const hasSuggestions =
     hasPlaceForSuggestions && suggestions.people.length > 0;
-  const rows = withSuggestionsRow(items, hasSuggestions);
+  const rows = withSuggestionsRow(entries, hasSuggestions);
 
   // Where the feed starts, and how much of Home is in view, to tell whether the
   // first card is on the first screen. It is once its top row fits, which says
@@ -248,7 +252,7 @@ function SessionFeed({
   const [gap, setGap] = useState<LayoutRectangle>();
   const [visibleHeight, setVisibleHeight] = useState<number>();
   const [isAtTop, setIsAtTop] = useState(true);
-  const hasCards = isReady && items.length > 0;
+  const hasCards = isReady && entries.length > 0;
   // How far that top row is below the screen before any scrolling. Zero or less
   // when it fits.
   const distanceToFeed =
@@ -275,15 +279,23 @@ function SessionFeed({
     }
   };
 
-  const [menuItem, setMenuItem] = useState<SessionFeedItem>();
+  // The session the menu is about, and whether it's from a joint card.
+  const [menu, setMenu] = useState<{
+    item: SessionFeedItem;
+    isOnJoinedCard: boolean;
+  }>();
   const [isMenuVisible, setIsMenuVisible] = useState(false);
   const openMenu = useCallback((item: SessionFeedItem) => {
-    setMenuItem(item);
+    setMenu({item, isOnJoinedCard: false});
+    setIsMenuVisible(true);
+  }, []);
+  const openJoinedMenu = useCallback((item: SessionFeedItem) => {
+    setMenu({item, isOnJoinedCard: true});
     setIsMenuVisible(true);
   }, []);
 
-  const renderItem = ({item}: ListRenderItemInfo<HomeFeedRow>) => {
-    if (!isSessionRow(item)) {
+  const renderItem = ({item: entry}: ListRenderItemInfo<HomeFeedRow>) => {
+    if (!isSessionRow(entry)) {
       return (
         <FriendSuggestionsRow
           people={suggestions.people}
@@ -293,13 +305,33 @@ function SessionFeed({
         />
       );
     }
-    const owner = userDataList?.[item.ownerID];
+    if (isJoinedFeedItem(entry)) {
+      return (
+        <View style={styles.ph4}>
+          <JoinedFeedCard
+            joinedID={entry.joinedID}
+            people={entry.parts.map(part =>
+              getFeedPerson(part, userDataList, ownPreferences),
+            )}
+            now={now}
+            onOpen={openFeedSession}
+            onOpenJoined={openJoinedPage}
+            onOpenMenu={openJoinedMenu}
+          />
+        </View>
+      );
+    }
+    const {item, profile, preferences} = getFeedPerson(
+      entry,
+      userDataList,
+      ownPreferences,
+    );
     return (
       <View style={styles.ph4}>
         <SessionFeedCard
           item={item}
-          profile={owner?.profile}
-          preferences={item.isOwn ? ownPreferences : owner?.preferences}
+          profile={profile}
+          preferences={preferences}
           now={now}
           onOpen={openFeedSession}
           onOpenMenu={openMenu}
@@ -392,16 +424,17 @@ function SessionFeed({
           onPress={scrollToTop}
         />
       ) : null}
-      {!!menuItem && (
+      {!!menu && (
         <SessionFeedMenu
-          item={menuItem}
-          profile={userDataList?.[menuItem.ownerID]?.profile}
+          item={menu.item}
+          profile={userDataList?.[menu.item.ownerID]?.profile}
           preferences={
-            menuItem.isOwn
+            menu.item.isOwn
               ? ownPreferences
-              : userDataList?.[menuItem.ownerID]?.preferences
+              : userDataList?.[menu.item.ownerID]?.preferences
           }
           isVisible={isMenuVisible}
+          isOnJoinedCard={menu.isOnJoinedCard}
           onClose={() => setIsMenuVisible(false)}
         />
       )}
