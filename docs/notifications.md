@@ -36,6 +36,7 @@ N1, N2 and N3 are Petr's (2026-12-22). The rest are proposals that stand unless 
 | `friend_request_accepted` | Friends  | no                 | yes        | their profile           |
 | `friend_via_invite_link`  | Friends  | no                 | no         | their profile           |
 | `session_invite`          | Sessions | Join, or decline   | yes        | the invite screen       |
+| `joined_invite`           | Sessions | Join, or decline   | yes        | the invite screen       |
 | `session_auto_closed`     | Kiroku   | no                 | no         | that session's summary  |
 | `group_invite`            | Groups   | Join, or decline   | yes        | the group's join screen |
 | `group_member_joined`     | Groups   | no                 | no         | the group               |
@@ -279,6 +280,7 @@ All of it is a **proposal**. The Czech follows the wording of today's pushes whe
 | Sections                  | Waiting for you · New · Earlier                                          | Čeká na vás · Nové · Dříve                                                |
 | Buttons                   | Join · Accept                                                            | Připojit se · Přijmout                                                    |
 | `session_invite`          | Invited you to Pivo u Kuby                                               | Zve vás do relace Pivo u Kuby                                             |
+| `joined_invite`           | the same                                                                 | the same                                                                  |
 | `friend_request_received` | Wants to be friends                                                      | Chce se s vámi přátelit                                                   |
 | `friend_request_accepted` | Accepted your friend request                                             | Žádost o přátelství přijata                                               |
 | `friend_via_invite_link`  | Became your friend through your invite link                              | Jste přátelé díky vašemu zvacímu odkazu                                   |

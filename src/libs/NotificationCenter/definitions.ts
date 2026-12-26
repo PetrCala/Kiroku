@@ -107,6 +107,12 @@ const NOTIFICATION_DEFINITIONS: Record<
     isWaiting: true,
     getText: () => undefined,
   },
+  [TYPE.JOINED_INVITE]: {
+    sender: 'actor',
+    flag: 'JOINED_SESSIONS',
+    isWaiting: true,
+    getText: () => undefined,
+  },
   [TYPE.SESSION_AUTO_CLOSED]: {
     sender: 'kiroku',
     getText: (record, context) => {
