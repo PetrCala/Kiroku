@@ -431,8 +431,8 @@ final class WatchStandaloneTests: XCTestCase {
         kSecAttrAccount as String: "firebase-id-token",
     ]
 
-    /// How each item that holds the phone's token is protected.
-    private func protections() -> [String] {
+    /// The accessibility of each item that holds the phone's token.
+    private func accessibilities() -> [String] {
         let all: [String: Any] = [kSecMatchLimit as String: kSecMatchLimitAll, kSecReturnAttributes as String: true]
         var found: CFTypeRef?
         let status = SecItemCopyMatching(tokenItem.merging(all) { $1 } as CFDictionary, &found)
@@ -440,7 +440,7 @@ final class WatchStandaloneTests: XCTestCase {
         return (found as? [[String: Any]] ?? []).compactMap { $0[kSecAttrAccessible as String] as? String }
     }
 
-    func testATokenSavedByTheVersionBeforeIsReadAndReplacedInPlace() throws {
+    func testSavingReplacesATokenWithAnotherAccessibilityInPlace() throws {
         let old = StoredCredential(idToken: "old", uid: "uid-1", expiresAt: 5, apiEnv: "dev")
         let saved: [String: Any] = [
             kSecValueData as String: try JSONEncoder().encode(old),
@@ -448,12 +448,12 @@ final class WatchStandaloneTests: XCTestCase {
         ]
         XCTAssertEqual(SecItemAdd(tokenItem.merging(saved) { $1 } as CFDictionary, nil), errSecSuccess)
         XCTAssertEqual(CredentialStore.loadPhone(), old)
-        XCTAssertEqual(protections(), [kSecAttrAccessibleAfterFirstUnlock as String], "reading changes nothing")
+        XCTAssertEqual(accessibilities(), [kSecAttrAccessibleAfterFirstUnlock as String], "reading changes nothing")
 
         let new = StoredCredential(idToken: "new", uid: "uid-1", expiresAt: 6, apiEnv: "dev")
         CredentialStore.save(new)
         XCTAssertEqual(CredentialStore.loadPhone(), new)
-        XCTAssertEqual(protections(), [kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String])
+        XCTAssertEqual(accessibilities(), [kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String])
         CredentialStore.clear()
         XCTAssertNil(CredentialStore.loadPhone())
     }
