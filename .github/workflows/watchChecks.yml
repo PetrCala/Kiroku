@@ -65,17 +65,25 @@ jobs:
       matrix:
         include:
           - name: Watch app unit tests
+            id: unit
             suite: unit
             target: Kiroku Watch AppTests
             # One simulator per line.
             devices: |
               Apple Watch Series 12 (46mm)
-          - name: Watch app UI tests and screenshots
+          # The largest and the smallest screen: what fits on the first can be cut off on the second.
+          # A job each, because one after the other they came close to the test step's limit.
+          - name: Watch app UI tests and screenshots (46 mm)
+            id: ui-46mm
             suite: ui
             target: Kiroku Watch AppUITests
-            # The largest and the smallest screen: what fits on the first can be cut off on the second.
             devices: |
               Apple Watch Series 12 (46mm)
+          - name: Watch app UI tests and screenshots (40 mm)
+            id: ui-40mm
+            suite: ui
+            target: Kiroku Watch AppUITests
+            devices: |
               Apple Watch SE 3 (40mm)
     env:
       DEVICES: ${{ matrix.devices }}
@@ -218,7 +226,7 @@ jobs:
         if: ${{ !cancelled() && matrix.suite == 'ui' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: watch-screenshots
+          name: watch-screenshots-${{ matrix.id }}
           path: ${{ env.OUT }}/screenshots
           if-no-files-found: ignore
           retention-days: 14
@@ -228,10 +236,34 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: watch-results-${{ matrix.suite }}
+          name: watch-results-${{ matrix.id }}
           path: |
             ${{ env.OUT }}/results
             ${{ env.OUT }}/logs
           if-no-files-found: ignore
           retention-days: 7
+          overwrite: true
+
+  # Each screen size uploads its own screenshots. This puts them in one artifact.
+  screenshots:
+    name: Watch screenshots in one artifact
+    needs: app
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download the screenshots of each size
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: watch-screenshots-*
+          path: screenshots
+          merge-multiple: true
+
+      - name: Upload them together
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: watch-screenshots
+          path: screenshots
+          if-no-files-found: ignore
+          retention-days: 14
           overwrite: true
