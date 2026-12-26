@@ -20,6 +20,8 @@ const SCREENS = {
   SHARED_SESSION_JOIN_CODE: 'SharedSessionJoinCode',
   SHARED_SESSION_INVITE_ACCEPT: 'SharedSessionInviteAccept',
   NEARBY_MATCH: 'NearbyMatch',
+  // The same for joined sessions (docs/joined-sessions.md).
+  JOINED_SESSION_INVITE_ACCEPT: 'JoinedSessionInviteAccept',
   // Groups (docs/groups.md): one screen for a group's link, in both root
   // stacks, and for an invite to it, signed in only.
   GROUP_JOIN: 'GroupJoin',
@@ -56,6 +58,9 @@ const SCREENS = {
     SESSION_TIMEZONE_SCREEN: 'DrinkingSession_SessionTimezoneScreen',
     SUMMARY: 'DrinkingSession_Summary',
     JOINED: 'DrinkingSession_Joined',
+    JOINED_INVITE: 'DrinkingSession_JoinedInvite',
+    JOINED_INVITE_FRIENDS: 'DrinkingSession_JoinedInviteFriends',
+    JOINED_PEOPLE: 'DrinkingSession_JoinedPeople',
     INVITE: 'DrinkingSession_Invite',
     INVITE_FRIENDS: 'DrinkingSession_InviteFriends',
     MEMBERS: 'DrinkingSession_Members',
