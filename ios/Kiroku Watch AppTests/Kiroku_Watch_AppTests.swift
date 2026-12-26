@@ -92,6 +92,29 @@ final class Kiroku_Watch_AppTests: XCTestCase {
         XCTAssertNil(CredentialStore.validToken(), "but never usable as a token")
     }
 
+    /// The phone sends a new token while the user taps.
+    func testACredentialIsThereWhileANewOneIsSaved() {
+        @Sendable func credential(_ number: Int) -> StoredCredential {
+            StoredCredential(idToken: "token-\(number)", uid: "uid-1", expiresAt: 4_102_444_800_000, apiEnv: "dev")
+        }
+        CredentialStore.save(credential(0))
+        let saving = DispatchGroup()
+        DispatchQueue.global().async(group: saving) {
+            for number in 1...200 {
+                CredentialStore.save(credential(number))
+            }
+        }
+        var reads = 0
+        var missing = 0
+        while saving.wait(timeout: .now()) == .timedOut {
+            reads += 1
+            missing += CredentialStore.load() == nil ? 1 : 0
+        }
+        XCTAssertGreaterThan(reads, 10, "hardly anything was read in between")
+        XCTAssertEqual(missing, 0)
+        XCTAssertEqual(CredentialStore.load(), credential(200))
+    }
+
     // MARK: - SessionConnectivity.apply
 
     func testApplyFullPayloadStoresCredentialAndDecodesSession() {
@@ -287,7 +310,7 @@ private struct NoopHaptics: WatchHaptics {
     func play(_ type: WatchHapticType) {}
 }
 
-/// Phase 4 (docs/apple-watch-mvp.md): the view model reflects the phone's
+/// The old screens' view model reflects the phone's
 /// ongoing session, keeps a DrinkingSession-backed count, degrades when the
 /// token is missing, and drives the start -> +units -> save happy path.
 @MainActor
@@ -340,11 +363,12 @@ final class SessionViewModelTests: XCTestCase {
 
     private func makeViewModel(
         _ spy: SpyWriter,
+        controller: LiveSessionController = LiveSessionController(),
         opStore: SessionOpStoring = FakeOpStore()
     ) -> SessionViewModel {
         SessionViewModel(
             connectivity: .shared,
-            controller: LiveSessionController(),
+            controller: controller,
             outbox: SessionOpOutbox(baseRetryMillis: 10, maxRetryMillis: 20),
             opStore: opStore,
             haptics: NoopHaptics(),
@@ -592,7 +616,10 @@ final class SessionViewModelTests: XCTestCase {
         let viewModel = makeViewModel(spy)
 
         viewModel.addUnit()
-        await waitUntil { spy.applied.count == 1 }
+        // Answered, not only sent: a drink still on the wire would send the `end`
+        // along when it completes.
+        await waitUntil { viewModel.pendingOpCount == 0 }
+        XCTAssertEqual(viewModel.pendingOpCount, 0)
         viewModel.saveSession()
         await waitUntil { spy.applied.count == 2 }
 
@@ -625,6 +652,7 @@ final class SessionViewModelTests: XCTestCase {
         XCTAssertEqual(spy.appliedTypes, ["start"])
         XCTAssertTrue(spy.started.isEmpty, "no whole-session start")
         XCTAssertTrue(viewModel.isActive)
+        XCTAssertNil(spy.applied.first?.payload.visibility, "the server would take it over the user's choice")
     }
 
     func testALegacySessionStillWritesWholeSessions() async {
@@ -666,6 +694,27 @@ final class SessionViewModelTests: XCTestCase {
         XCTAssertEqual(revived.pendingOpCount, 0)
     }
 
+    /// The phone's last word is repeated at every launch, and it can be from
+    /// before the session was ended here.
+    func testASessionEndedHereStaysEndedOverARestart() async throws {
+        let suite = "SessionViewModelTests"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let finished = FinishedSessions(defaults: defaults)
+        await signIn(ongoingJSON: v2OngoingJSON(id: "-V2Ops"))
+        let viewModel = makeViewModel(SpyWriter(), controller: finished.makeController())
+        XCTAssertTrue(viewModel.isActive)
+        viewModel.saveSession()
+
+        let restarted = makeViewModel(SpyWriter(), controller: finished.makeController())
+        XCTAssertFalse(restarted.isActive)
+        restarted.reflect(SessionConnectivity.shared.ongoingSession)
+        XCTAssertFalse(restarted.isActive)
+        await signIn(ongoingJSON: v2OngoingJSON(id: "-Next"))
+        restarted.reflect(SessionConnectivity.shared.ongoingSession)
+        XCTAssertTrue(restarted.isActive, "the next one is another matter")
+    }
+
     func testARefusedOpIsDroppedSoLaterDrinksStillGoOut() async {
         await signIn(ongoingJSON: v2OngoingJSON(id: "-V2Ops"))
         let spy = SpyWriter()
@@ -696,7 +745,7 @@ final class SessionViewModelTests: XCTestCase {
 
         offline.errorToThrow = nil
         viewModel.discardSession()
-        await waitUntil { !offline.discarded.isEmpty }
+        await waitUntil { !viewModel.isActive }
 
         // The session is gone, so its queued drinks have nowhere to land;
         // sending them would only pile up refusals against a deleted id.

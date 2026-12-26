@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0003B1D50D35F4B29CA69A269A654B52 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EAD3F577988585FEAA5C1D243A285CA /* Constants.swift */; };
 		019BCBAE783DCC5846936DD88AB03C7C /* KirokuApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09510CCA296BCC25E8A2E7147E6746C0 /* KirokuApp.swift */; };
 		035C31412C1E2603431E7F1593EA2AF3 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 21DD778E0182447ABC5084CA24728F34 /* Assets.xcassets */; };
 		03CEA9FEF1F3434FBDD8BC6F /* KirokuLiveActivityBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EED9C1E5B23DF4C13594B5B /* KirokuLiveActivityBundle.swift */; };
@@ -16,7 +15,6 @@
 		20D68EF481855C53018AF14D /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 3A06DA619EB5EE1BDFCFA3EA /* InfoPlist.strings */; };
 		2277E0348F15E2F05F9D299348664B51 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = EED2CAA158622481E69D1D7775C83089 /* AppDelegate.swift */; };
 		26D171A980698257B1C52A1C8AC6E6B0 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47B2D168AA0BF104AA56C9784517733C /* ExpoModulesProvider.swift */; };
-		2DC4F8962FC8D810ADE1081F0D3C2DAD /* FirebaseConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03E1B9495EAFDC6B2FE4739336121A2C /* FirebaseConfig.swift */; };
 		2F803A034CB24D096891B8A298FF8A5D /* StartSessionContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94C048D5A45F93365BFB5AB6705DA84E /* StartSessionContent.swift */; };
 		2FC41EC86A043DE6B063268BD4EF74ED /* RCTBootSplash.mm in Sources */ = {isa = PBXBuildFile; fileRef = FC94F72FE31465CA8BCABD916FE6A2C6 /* RCTBootSplash.mm */; };
 		3045C3F8DEFEF19445042F36559AF357 /* ExpensifyNeue-Regular.otf in Resources */ = {isa = PBXBuildFile; fileRef = FCBF9C1AD1D6D46631D118FD0EFF49A8 /* ExpensifyNeue-Regular.otf */; };
@@ -24,15 +22,12 @@
 		35346397021C5BB6272FEF86A02996A7 /* UnitSelectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 732611B2ED16C157779228EEB137A4DD /* UnitSelectionView.swift */; };
 		36623FEF1D5A221A557F73AD647500ED /* ExpensifyMono-Bold.otf in Resources */ = {isa = PBXBuildFile; fileRef = 93A69287161165BB233810A4C9B5A2B1 /* ExpensifyMono-Bold.otf */; };
 		3BD88658F60D39CD04148ADB /* SessionHeaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 912E78A779C85EF88D3664A8 /* SessionHeaderView.swift */; };
-		413CBD8FE514996619387E2F9C8595F8 /* Kiroku_Watch_AppUITestsLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 713C1A165F6C545FF4D8DBF61DB26122 /* Kiroku_Watch_AppUITestsLaunchTests.swift */; };
 		43B45031E9C37461A97616988D3E4910 /* SessionControlView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 446D800DA47EC05519C25EBD2C4C1B15 /* SessionControlView.swift */; };
 		5D73DDAAC692EAB1B6F59E686222DD3A /* ExpensifyNeue-BoldItalic.otf in Resources */ = {isa = PBXBuildFile; fileRef = 601DDAA52DC96A11298F6162BBD4AC76 /* ExpensifyNeue-BoldItalic.otf */; };
 		5E4ACD6C1EE6FBC1E05D75AE525E2969 /* EnglishTexts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 757F0F7521F134C57D1F63028986A15B /* EnglishTexts.swift */; };
 		5E6F0D5CF1BB03DF159E4C2B88BAD48D /* BootSplash.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 93B257D6B0C1E19861DCDBEDB8A5D721 /* BootSplash.storyboard */; };
 		5F2594213B6739843D542E9AD460E687 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B6C89C296C5EE51CAEA9F599877E10F /* ContentView.swift */; };
-		698A9148B06F94922C213C8C768EDC59 /* Kiroku_Watch_AppUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90E4662CD4C73E9774EEA208AAE068D /* Kiroku_Watch_AppUITests.swift */; };
 		6E05CC7FD00177EE114BE7541BE9EF1A /* UnitModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CF1DA67722E0F45DD9EAC0BBC5B5960 /* UnitModel.swift */; };
-		6F3319D785115B5E3BBC9021CD9C847E /* Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5C5E1ACFE4690F6678D0F721A527DB2 /* Extensions.swift */; };
 		6F94F2AA7E288ADCCF00F2E294B5735A /* ExpensifyNewKansas-Medium.otf in Resources */ = {isa = PBXBuildFile; fileRef = 6FC3B8C4CA38E90FD39FE96759DCF07F /* ExpensifyNewKansas-Medium.otf */; };
 		7923E1C1CB31B61783462D0D2F40F726 /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 23F8FAF4E5F3844745702042BF927A6B /* Images.xcassets */; };
 		7B99E11036358517E7C0D017D67AF44D /* ExpensifyMono-Regular.otf in Resources */ = {isa = PBXBuildFile; fileRef = FFFCFA9FBD0D2BA0F2B2FC4FADD17836 /* ExpensifyMono-Regular.otf */; };
@@ -54,12 +49,10 @@
 		D4EB4C4B472CFB5C1C447FC0D70B6A6E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D17B18F000F10331F3702AFEF2670158 /* PrivacyInfo.xcprivacy */; };
 		D71B38A9F2A8830AA7E03D95986CE51A /* ExpensifyNeue-Italic.otf in Resources */ = {isa = PBXBuildFile; fileRef = A39E3F7FF983A2F51A9E09DB690AF791 /* ExpensifyNeue-Italic.otf */; };
 		DB719C16F477F9E30009910C /* KirokuSessionLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 630384A4A1856964F899F6C4 /* KirokuSessionLiveActivity.swift */; };
-		DED6357362BCF4B61ACF65076BD05FDE /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67409ABB382975A15E2A13689AEBBF4A /* SettingsView.swift */; };
 		E738E68E7BBEA3C23FA5393B /* KirokuLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9535915F37EB86DD5CFF8125 /* KirokuLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		EF9D890B86812601ABFEC945C2E3E8C7 /* kirokuTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 588A590E6BED68E1F6FD0254E55C2F6C /* kirokuTests.m */; };
 		EFB7AA8916E578EFEB6F9665AF5AF9C7 /* Colors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49139152A47AFDA44AD894FFDC4658D1 /* Colors.swift */; };
 		F243724B34C5C9FB6F62F24D /* Pods_kiroku.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0478232408D4311F0113E613 /* Pods_kiroku.framework */; };
-		F47F8A41F5D448D71B54676D1D4404B1 /* Helpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1B02FACB14F5B45F97FCC201FB3AF24 /* Helpers.swift */; };
 		FB0000000000000000000001 /* WatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000001 /* WatchBridge.swift */; };
 		FB0000000000000000000002 /* WatchBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000002 /* WatchBridge.m */; };
 		FB0000000000000000000003 /* KirokuAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000003 /* KirokuAPI.swift */; };
@@ -68,10 +61,54 @@
 		FB0000000000000000000006 /* SessionConnectivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000006 /* SessionConnectivity.swift */; };
 		FB0000000000000000000007 /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000007 /* CredentialStore.swift */; };
 		FB0000000000000000000008 /* LiveSessionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000008 /* LiveSessionController.swift */; };
+		FB0000000000000000000101 /* DrinkCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000101 /* DrinkCatalog.swift */; };
+		FB0000000000000000000102 /* SessionName.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000102 /* SessionName.swift */; };
+		FB0000000000000000000103 /* SessionServing.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000103 /* SessionServing.swift */; };
+		FB0000000000000000000104 /* SessionUnits.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000104 /* SessionUnits.swift */; };
+		FB0000000000000000000105 /* WatchProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000105 /* WatchProfile.swift */; };
+		FB0000000000000000000106 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000106 /* RootView.swift */; };
+		FB0000000000000000000107 /* ScreenshotMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000107 /* ScreenshotMode.swift */; };
+		FB0000000000000000000108 /* WatchAppHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000108 /* WatchAppHost.swift */; };
+		FB0000000000000000000109 /* DrinkWheel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000109 /* DrinkWheel.swift */; };
+		FB000000000000000000010A /* PhoneSessionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000010A /* PhoneSessionService.swift */; };
+		FB000000000000000000010B /* Seams.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000010B /* Seams.swift */; };
+		FB000000000000000000010C /* WatchModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000010C /* WatchModel.swift */; };
+		FB000000000000000000010D /* WatchProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000010D /* WatchProfileStore.swift */; };
+		FB000000000000000000010E /* AddPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000010E /* AddPage.swift */; };
+		FB000000000000000000010F /* DetailsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000010F /* DetailsPage.swift */; };
+		FB0000000000000000000110 /* MessageScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000110 /* MessageScreens.swift */; };
+		FB0000000000000000000111 /* SummaryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000111 /* SummaryScreen.swift */; };
+		FB0000000000000000000112 /* WatchScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000112 /* WatchScreens.swift */; };
+		FB0000000000000000000113 /* Facts.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000113 /* Facts.swift */; };
+		FB0000000000000000000114 /* FootRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000114 /* FootRow.swift */; };
+		FB0000000000000000000115 /* HeadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000115 /* HeadView.swift */; };
+		FB0000000000000000000116 /* NightBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000116 /* NightBarView.swift */; };
+		FB0000000000000000000117 /* PageDots.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000117 /* PageDots.swift */; };
+		FB0000000000000000000118 /* Pill.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000118 /* Pill.swift */; };
+		FB0000000000000000000119 /* WheelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000119 /* WheelView.swift */; };
+		FB000000000000000000011A /* Pictures.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000011A /* Pictures.swift */; };
+		FB000000000000000000011B /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000011B /* Theme.swift */; };
+		FB000000000000000000011C /* Typeface.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000011C /* Typeface.swift */; };
+		FB000000000000000000011D /* WatchLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000011D /* WatchLayout.swift */; };
+		FB000000000000000000011E /* WatchStrings.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000011E /* WatchStrings.swift */; };
+		FB000000000000000000011F /* Fixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000011F /* Fixture.swift */; };
+		FB0000000000000000000120 /* ExpensifyNeue-Bold.otf in Resources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000120 /* ExpensifyNeue-Bold.otf */; };
+		FB0000000000000000000121 /* ExpensifyNeue-Regular.otf in Resources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000121 /* ExpensifyNeue-Regular.otf */; };
+		FB0000000000000000000122 /* DrinkWheelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000122 /* DrinkWheelTests.swift */; };
+		FB0000000000000000000123 /* PhoneSessionServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000123 /* PhoneSessionServiceTests.swift */; };
+		FB0000000000000000000124 /* WatchModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000124 /* WatchModelTests.swift */; };
+		FB0000000000000000000125 /* WatchProfileStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000125 /* WatchProfileStoreTests.swift */; };
+		FB0000000000000000000126 /* WatchStringsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000126 /* WatchStringsTests.swift */; };
+		FB0000000000000000000127 /* WatchTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000127 /* WatchTestSupport.swift */; };
+		FB0000000000000000000128 /* FlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000128 /* FlowTests.swift */; };
+		FB0000000000000000000129 /* StateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000129 /* StateTests.swift */; };
+		FB000000000000000000012A /* WatchUITestCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000012A /* WatchUITestCase.swift */; };
 		FB0000000000000000000009 /* LiveUpdateCoalescer.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000009 /* LiveUpdateCoalescer.swift */; };
 		FB000000000000000000000A /* SessionOp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000A /* SessionOp.swift */; };
 		FB000000000000000000000B /* SessionOpOutbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000B /* SessionOpOutbox.swift */; };
 		FB000000000000000000000C /* SessionOpStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA000000000000000000000C /* SessionOpStore.swift */; };
+		FB00000000000000000000C1 /* DrinkLogging.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00000000000000000000C1 /* DrinkLogging.swift */; };
+		FB00000000000000000000C2 /* GlanceState.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00000000000000000000C2 /* GlanceState.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -138,7 +175,6 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		03E1B9495EAFDC6B2FE4739336121A2C /* FirebaseConfig.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FirebaseConfig.swift; sourceTree = "<group>"; };
 		0478232408D4311F0113E613 /* Pods_kiroku.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_kiroku.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		09510CCA296BCC25E8A2E7147E6746C0 /* KirokuApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KirokuApp.swift; sourceTree = "<group>"; };
 		0EDDD1831F723298C846F4D0 /* Pods-kiroku.debugproduction.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kiroku.debugproduction.xcconfig"; path = "Target Support Files/Pods-kiroku/Pods-kiroku.debugproduction.xcconfig"; sourceTree = "<group>"; };
@@ -156,7 +192,7 @@
 		3FC14E075100224A5C18F4B89B5FDAA8 /* RCTBootSplash.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = RCTBootSplash.h; path = kiroku/RCTBootSplash.h; sourceTree = "<group>"; };
 		446D800DA47EC05519C25EBD2C4C1B15 /* SessionControlView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SessionControlView.swift; sourceTree = "<group>"; };
 		47B2D168AA0BF104AA56C9784517733C /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-kiroku/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
-		49139152A47AFDA44AD894FFDC4658D1 /* Colors.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = Colors.swift; path = "Kiroku Watch App/Utilities/Colors.swift"; sourceTree = SOURCE_ROOT; };
+		49139152A47AFDA44AD894FFDC4658D1 /* Colors.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = Colors.swift; path = "Kiroku Watch App/Legacy/Utilities/Colors.swift"; sourceTree = SOURCE_ROOT; };
 		4FB608088F2E6A985BD942B01309E2CA /* SessionViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionViewModel.swift; sourceTree = "<group>"; };
 		579905A8BB8DCE18E94D427DC261E8D3 /* Kiroku Watch AppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Kiroku Watch AppUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		588A590E6BED68E1F6FD0254E55C2F6C /* kirokuTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = kirokuTests.m; sourceTree = "<group>"; };
@@ -165,18 +201,15 @@
 		601DDAA52DC96A11298F6162BBD4AC76 /* ExpensifyNeue-BoldItalic.otf */ = {isa = PBXFileReference; includeInIndex = 1; path = "ExpensifyNeue-BoldItalic.otf"; sourceTree = "<group>"; };
 		630384A4A1856964F899F6C4 /* KirokuSessionLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KirokuSessionLiveActivity.swift; sourceTree = "<group>"; };
 		672DB160CC5BB29428AC67E4E2129203 /* InitialView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = InitialView.swift; sourceTree = "<group>"; };
-		67409ABB382975A15E2A13689AEBBF4A /* SettingsView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		685FF1D72D7A49104164E4BB3E1EE42F /* kirokuTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = kirokuTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		6FC3B8C4CA38E90FD39FE96759DCF07F /* ExpensifyNewKansas-Medium.otf */ = {isa = PBXFileReference; includeInIndex = 1; path = "ExpensifyNewKansas-Medium.otf"; sourceTree = "<group>"; };
 		7024CFE8515996734761447D /* Pods-kiroku.releasedevelopment.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kiroku.releasedevelopment.xcconfig"; path = "Target Support Files/Pods-kiroku/Pods-kiroku.releasedevelopment.xcconfig"; sourceTree = "<group>"; };
 		70CB26E3B2AF61905BFDA731 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = kiroku/en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		70F14979234AC03ECC17D752 /* LiveActivityBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LiveActivityBridge.swift; path = kiroku/LiveActivityBridge.swift; sourceTree = "<group>"; };
-		713C1A165F6C545FF4D8DBF61DB26122 /* Kiroku_Watch_AppUITestsLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Kiroku_Watch_AppUITestsLaunchTests.swift; sourceTree = "<group>"; };
 		7287BAF86794A70B82CDC071 /* Pods-kiroku-kirokuTests.debugdevelopment.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kiroku-kirokuTests.debugdevelopment.xcconfig"; path = "Target Support Files/Pods-kiroku-kirokuTests/Pods-kiroku-kirokuTests.debugdevelopment.xcconfig"; sourceTree = "<group>"; };
 		732611B2ED16C157779228EEB137A4DD /* UnitSelectionView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = UnitSelectionView.swift; sourceTree = "<group>"; };
 		74A310A90D6D91B36DEFFC7B /* Pods_kiroku_kirokuTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_kiroku_kirokuTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		757F0F7521F134C57D1F63028986A15B /* EnglishTexts.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EnglishTexts.swift; sourceTree = "<group>"; };
-		7EAD3F577988585FEAA5C1D243A285CA /* Constants.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Constants.swift; sourceTree = "<group>"; };
 		7F0F9082C37DDC79066DFE0B03E80EE2 /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = kiroku/Info.plist; sourceTree = "<group>"; };
 		8557B5A4E0FB12B8FE79BD843EED5B9B /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		8CF1DA67722E0F45DD9EAC0BBC5B5960 /* UnitModel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = UnitModel.swift; sourceTree = "<group>"; };
@@ -192,7 +225,6 @@
 		A19095879D0F5A5F11311FBA6371E13F /* kiroku.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = kiroku.entitlements; path = kiroku/kiroku.entitlements; sourceTree = "<group>"; };
 		A2AB90D44A77A9D4126AE472 /* Pods-kiroku.debugdevelopment.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kiroku.debugdevelopment.xcconfig"; path = "Target Support Files/Pods-kiroku/Pods-kiroku.debugdevelopment.xcconfig"; sourceTree = "<group>"; };
 		A39E3F7FF983A2F51A9E09DB690AF791 /* ExpensifyNeue-Italic.otf */ = {isa = PBXFileReference; includeInIndex = 1; path = "ExpensifyNeue-Italic.otf"; sourceTree = "<group>"; };
-		A5C5E1ACFE4690F6678D0F721A527DB2 /* Extensions.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Extensions.swift; sourceTree = "<group>"; };
 		A9783FE4FEFA69A734F25B88 /* Pods-kiroku-kirokuTests.debugproduction.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kiroku-kirokuTests.debugproduction.xcconfig"; path = "Target Support Files/Pods-kiroku-kirokuTests/Pods-kiroku-kirokuTests.debugproduction.xcconfig"; sourceTree = "<group>"; };
 		BA6939CB91B9F4FF63C2946A0B76CF49 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		BB25A7D871D3CF6578C3E000FCCE4D70 /* kiroku.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = kiroku.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -208,12 +240,10 @@
 		DA84EB4D89EE659667E5AE7A7E79CEDE /* SessionTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionTabView.swift; sourceTree = "<group>"; };
 		DE7215CAB6FE7E391659BEFCCEB6A930 /* ImageAssets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageAssets.swift; sourceTree = "<group>"; };
 		E122F796A27476189DBA4586 /* Pods-kiroku.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kiroku.release.xcconfig"; path = "Target Support Files/Pods-kiroku/Pods-kiroku.release.xcconfig"; sourceTree = "<group>"; };
-		E1B02FACB14F5B45F97FCC201FB3AF24 /* Helpers.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Helpers.swift; sourceTree = "<group>"; };
 		E902042D42637C89104374A81DCFA1D7 /* MainScreenView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MainScreenView.swift; sourceTree = "<group>"; };
 		EB96FF0F5A710B1EE53CE4DB /* Pods-kiroku-kirokuTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-kiroku-kirokuTests.debug.xcconfig"; path = "Target Support Files/Pods-kiroku-kirokuTests/Pods-kiroku-kirokuTests.debug.xcconfig"; sourceTree = "<group>"; };
 		EED2CAA158622481E69D1D7775C83089 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		F4AF40A3C842F3DAB221E4AC /* cs */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = cs; path = kiroku/cs.lproj/InfoPlist.strings; sourceTree = "<group>"; };
-		F90E4662CD4C73E9774EEA208AAE068D /* Kiroku_Watch_AppUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Kiroku_Watch_AppUITests.swift; sourceTree = "<group>"; };
 		FA0000000000000000000001 /* WatchBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = WatchBridge.swift; path = kiroku/WatchBridge.swift; sourceTree = "<group>"; };
 		FA0000000000000000000002 /* WatchBridge.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = WatchBridge.m; path = kiroku/WatchBridge.m; sourceTree = "<group>"; };
 		FA0000000000000000000003 /* KirokuAPI.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = KirokuAPI.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/KirokuAPI.swift; sourceTree = SOURCE_ROOT; };
@@ -226,11 +256,55 @@
 		FA000000000000000000000A /* SessionOp.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SessionOp.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/SessionOp.swift; sourceTree = SOURCE_ROOT; };
 		FA000000000000000000000B /* SessionOpOutbox.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SessionOpOutbox.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/SessionOpOutbox.swift; sourceTree = SOURCE_ROOT; };
 		FA000000000000000000000C /* SessionOpStore.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SessionOpStore.swift; sourceTree = "<group>"; };
+		FA00000000000000000000C1 /* DrinkLogging.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = DrinkLogging.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/DrinkLogging.swift; sourceTree = SOURCE_ROOT; };
+		FA00000000000000000000C2 /* GlanceState.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = GlanceState.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/GlanceState.swift; sourceTree = SOURCE_ROOT; };
 		FC94F72FE31465CA8BCABD916FE6A2C6 /* RCTBootSplash.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = RCTBootSplash.mm; path = kiroku/RCTBootSplash.mm; sourceTree = "<group>"; };
 		FCBF9C1AD1D6D46631D118FD0EFF49A8 /* ExpensifyNeue-Regular.otf */ = {isa = PBXFileReference; includeInIndex = 1; path = "ExpensifyNeue-Regular.otf"; sourceTree = "<group>"; };
 		FCC932AE708BEAD1D1F250D3CC3196F3 /* Kiroku Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Kiroku Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		FFEC9DF30131879115F541F3 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		FFFCFA9FBD0D2BA0F2B2FC4FADD17836 /* ExpensifyMono-Regular.otf */ = {isa = PBXFileReference; includeInIndex = 1; path = "ExpensifyMono-Regular.otf"; sourceTree = "<group>"; };
+		FA0000000000000000000101 /* DrinkCatalog.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = DrinkCatalog.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/DrinkCatalog.swift; sourceTree = SOURCE_ROOT; };
+		FA0000000000000000000102 /* SessionName.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SessionName.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/SessionName.swift; sourceTree = SOURCE_ROOT; };
+		FA0000000000000000000103 /* SessionServing.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SessionServing.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/SessionServing.swift; sourceTree = SOURCE_ROOT; };
+		FA0000000000000000000104 /* SessionUnits.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SessionUnits.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/SessionUnits.swift; sourceTree = SOURCE_ROOT; };
+		FA0000000000000000000105 /* WatchProfile.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = WatchProfile.swift; path = KirokuWatchCore/Sources/KirokuWatchCore/WatchProfile.swift; sourceTree = SOURCE_ROOT; };
+		FA0000000000000000000106 /* RootView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		FA0000000000000000000107 /* ScreenshotMode.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ScreenshotMode.swift; sourceTree = "<group>"; };
+		FA0000000000000000000108 /* WatchAppHost.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WatchAppHost.swift; sourceTree = "<group>"; };
+		FA0000000000000000000109 /* DrinkWheel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DrinkWheel.swift; sourceTree = "<group>"; };
+		FA000000000000000000010A /* PhoneSessionService.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PhoneSessionService.swift; sourceTree = "<group>"; };
+		FA000000000000000000010B /* Seams.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Seams.swift; sourceTree = "<group>"; };
+		FA000000000000000000010C /* WatchModel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WatchModel.swift; sourceTree = "<group>"; };
+		FA000000000000000000010D /* WatchProfileStore.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WatchProfileStore.swift; sourceTree = "<group>"; };
+		FA000000000000000000010E /* AddPage.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AddPage.swift; sourceTree = "<group>"; };
+		FA000000000000000000010F /* DetailsPage.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DetailsPage.swift; sourceTree = "<group>"; };
+		FA0000000000000000000110 /* MessageScreens.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MessageScreens.swift; sourceTree = "<group>"; };
+		FA0000000000000000000111 /* SummaryScreen.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SummaryScreen.swift; sourceTree = "<group>"; };
+		FA0000000000000000000112 /* WatchScreens.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WatchScreens.swift; sourceTree = "<group>"; };
+		FA0000000000000000000113 /* Facts.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Facts.swift; sourceTree = "<group>"; };
+		FA0000000000000000000114 /* FootRow.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FootRow.swift; sourceTree = "<group>"; };
+		FA0000000000000000000115 /* HeadView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = HeadView.swift; sourceTree = "<group>"; };
+		FA0000000000000000000116 /* NightBarView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NightBarView.swift; sourceTree = "<group>"; };
+		FA0000000000000000000117 /* PageDots.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PageDots.swift; sourceTree = "<group>"; };
+		FA0000000000000000000118 /* Pill.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Pill.swift; sourceTree = "<group>"; };
+		FA0000000000000000000119 /* WheelView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WheelView.swift; sourceTree = "<group>"; };
+		FA000000000000000000011A /* Pictures.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Pictures.swift; sourceTree = "<group>"; };
+		FA000000000000000000011B /* Theme.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		FA000000000000000000011C /* Typeface.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Typeface.swift; sourceTree = "<group>"; };
+		FA000000000000000000011D /* WatchLayout.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WatchLayout.swift; sourceTree = "<group>"; };
+		FA000000000000000000011E /* WatchStrings.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WatchStrings.swift; sourceTree = "<group>"; };
+		FA000000000000000000011F /* Fixture.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Fixture.swift; sourceTree = "<group>"; };
+		FA0000000000000000000120 /* ExpensifyNeue-Bold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ExpensifyNeue-Bold.otf"; sourceTree = "<group>"; };
+		FA0000000000000000000121 /* ExpensifyNeue-Regular.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ExpensifyNeue-Regular.otf"; sourceTree = "<group>"; };
+		FA0000000000000000000122 /* DrinkWheelTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DrinkWheelTests.swift; sourceTree = "<group>"; };
+		FA0000000000000000000123 /* PhoneSessionServiceTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PhoneSessionServiceTests.swift; sourceTree = "<group>"; };
+		FA0000000000000000000124 /* WatchModelTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WatchModelTests.swift; sourceTree = "<group>"; };
+		FA0000000000000000000125 /* WatchProfileStoreTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WatchProfileStoreTests.swift; sourceTree = "<group>"; };
+		FA0000000000000000000126 /* WatchStringsTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WatchStringsTests.swift; sourceTree = "<group>"; };
+		FA0000000000000000000127 /* WatchTestSupport.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WatchTestSupport.swift; sourceTree = "<group>"; };
+		FA0000000000000000000128 /* FlowTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FlowTests.swift; sourceTree = "<group>"; };
+		FA0000000000000000000129 /* StateTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = StateTests.swift; sourceTree = "<group>"; };
+		FA000000000000000000012A /* WatchUITestCase.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WatchUITestCase.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -337,6 +411,12 @@
 		3033D0FD61CF6CBB9476F5C026C158A2 /* Kiroku Watch AppTests */ = {
 			isa = PBXGroup;
 			children = (
+				FA0000000000000000000122 /* DrinkWheelTests.swift */,
+				FA0000000000000000000123 /* PhoneSessionServiceTests.swift */,
+				FA0000000000000000000124 /* WatchModelTests.swift */,
+				FA0000000000000000000125 /* WatchProfileStoreTests.swift */,
+				FA0000000000000000000126 /* WatchStringsTests.swift */,
+				FA0000000000000000000127 /* WatchTestSupport.swift */,
 				5AFE612BFBD88D03D71A637ED725B1C6 /* Kiroku_Watch_AppTests.swift */,
 			);
 			path = "Kiroku Watch AppTests";
@@ -366,10 +446,6 @@
 		4171FFEA62094A4054A4BF980B511CA6 /* Utilities */ = {
 			isa = PBXGroup;
 			children = (
-				7EAD3F577988585FEAA5C1D243A285CA /* Constants.swift */,
-				A5C5E1ACFE4690F6678D0F721A527DB2 /* Extensions.swift */,
-				03E1B9495EAFDC6B2FE4739336121A2C /* FirebaseConfig.swift */,
-				E1B02FACB14F5B45F97FCC201FB3AF24 /* Helpers.swift */,
 				DE7215CAB6FE7E391659BEFCCEB6A930 /* ImageAssets.swift */,
 			);
 			path = Utilities;
@@ -411,8 +487,9 @@
 		A23BFC79ADF6012F6C996779CB9F855C /* Kiroku Watch AppUITests */ = {
 			isa = PBXGroup;
 			children = (
-				F90E4662CD4C73E9774EEA208AAE068D /* Kiroku_Watch_AppUITests.swift */,
-				713C1A165F6C545FF4D8DBF61DB26122 /* Kiroku_Watch_AppUITestsLaunchTests.swift */,
+				FA0000000000000000000128 /* FlowTests.swift */,
+				FA0000000000000000000129 /* StateTests.swift */,
+				FA000000000000000000012A /* WatchUITestCase.swift */,
 			);
 			path = "Kiroku Watch AppUITests";
 			sourceTree = "<group>";
@@ -446,15 +523,18 @@
 		CC4028DFABA22F2B894CB6ACB0524F51 /* Kiroku Watch App */ = {
 			isa = PBXGroup;
 			children = (
+				FC0000000000000000000010 /* App */,
+				FC0000000000000000000011 /* Model */,
+				FC0000000000000000000012 /* Screens */,
+				FC0000000000000000000013 /* Components */,
+				FC0000000000000000000014 /* Design */,
+				FC0000000000000000000015 /* Strings */,
+				FC0000000000000000000016 /* Fixtures */,
+				FC0000000000000000000017 /* Fonts */,
 				FC0000000000000000000001 /* Connectivity */,
 				FC0000000000000000000002 /* KirokuWatchCore */,
-				6131D7EE3500A2D60142FA287C792680 /* Models */,
-				8CBD8A636D60DFCD7C4BA2D998EEDFFB /* Translations */,
-				4171FFEA62094A4054A4BF980B511CA6 /* Utilities */,
-				9F61FB7D0BEC6FF01602E150CCE695FF /* ViewModels */,
-				DB40329F97BC338BBC21D169EB6644ED /* Views */,
+				FC0000000000000000000018 /* Legacy */,
 				21DD778E0182447ABC5084CA24728F34 /* Assets.xcassets */,
-				1B6C89C296C5EE51CAEA9F599877E10F /* ContentView.swift */,
 				9CB1138976433A90E404C5076D2F5DEC /* Kiroku-Watch-App-Info.plist */,
 				09510CCA296BCC25E8A2E7147E6746C0 /* KirokuApp.swift */,
 				D17B18F000F10331F3702AFEF2670158 /* PrivacyInfo.xcprivacy */,
@@ -478,7 +558,6 @@
 				E902042D42637C89104374A81DCFA1D7 /* MainScreenView.swift */,
 				446D800DA47EC05519C25EBD2C4C1B15 /* SessionControlView.swift */,
 				DA84EB4D89EE659667E5AE7A7E79CEDE /* SessionTabView.swift */,
-				67409ABB382975A15E2A13689AEBBF4A /* SettingsView.swift */,
 				94C048D5A45F93365BFB5AB6705DA84E /* StartSessionContent.swift */,
 				732611B2ED16C157779228EEB137A4DD /* UnitSelectionView.swift */,
 				912E78A779C85EF88D3664A8 /* SessionHeaderView.swift */,
@@ -531,10 +610,17 @@
 				FA0000000000000000000004 /* DrinkingSession.swift */,
 				FA0000000000000000000003 /* KirokuAPI.swift */,
 				FA0000000000000000000005 /* PushID.swift */,
+				FA0000000000000000000101 /* DrinkCatalog.swift */,
+				FA0000000000000000000102 /* SessionName.swift */,
+				FA0000000000000000000103 /* SessionServing.swift */,
+				FA0000000000000000000104 /* SessionUnits.swift */,
+				FA0000000000000000000105 /* WatchProfile.swift */,
 				FA0000000000000000000008 /* LiveSessionController.swift */,
 				FA0000000000000000000009 /* LiveUpdateCoalescer.swift */,
 				FA000000000000000000000A /* SessionOp.swift */,
 				FA000000000000000000000B /* SessionOpOutbox.swift */,
+				FA00000000000000000000C1 /* DrinkLogging.swift */,
+				FA00000000000000000000C2 /* GlanceState.swift */,
 			);
 			name = KirokuWatchCore;
 			sourceTree = "<group>";
@@ -559,6 +645,103 @@
 			sourceTree = "<group>";
 			tabWidth = 2;
 			usesTabs = 0;
+		};
+		FC0000000000000000000010 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				FA0000000000000000000106 /* RootView.swift */,
+				FA0000000000000000000107 /* ScreenshotMode.swift */,
+				FA0000000000000000000108 /* WatchAppHost.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		FC0000000000000000000011 /* Model */ = {
+			isa = PBXGroup;
+			children = (
+				FA0000000000000000000109 /* DrinkWheel.swift */,
+				FA000000000000000000010A /* PhoneSessionService.swift */,
+				FA000000000000000000010B /* Seams.swift */,
+				FA000000000000000000010C /* WatchModel.swift */,
+				FA000000000000000000010D /* WatchProfileStore.swift */,
+			);
+			path = Model;
+			sourceTree = "<group>";
+		};
+		FC0000000000000000000012 /* Screens */ = {
+			isa = PBXGroup;
+			children = (
+				FA000000000000000000010E /* AddPage.swift */,
+				FA000000000000000000010F /* DetailsPage.swift */,
+				FA0000000000000000000110 /* MessageScreens.swift */,
+				FA0000000000000000000111 /* SummaryScreen.swift */,
+				FA0000000000000000000112 /* WatchScreens.swift */,
+			);
+			path = Screens;
+			sourceTree = "<group>";
+		};
+		FC0000000000000000000013 /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				FA0000000000000000000113 /* Facts.swift */,
+				FA0000000000000000000114 /* FootRow.swift */,
+				FA0000000000000000000115 /* HeadView.swift */,
+				FA0000000000000000000116 /* NightBarView.swift */,
+				FA0000000000000000000117 /* PageDots.swift */,
+				FA0000000000000000000118 /* Pill.swift */,
+				FA0000000000000000000119 /* WheelView.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		FC0000000000000000000014 /* Design */ = {
+			isa = PBXGroup;
+			children = (
+				FA000000000000000000011A /* Pictures.swift */,
+				FA000000000000000000011B /* Theme.swift */,
+				FA000000000000000000011C /* Typeface.swift */,
+				FA000000000000000000011D /* WatchLayout.swift */,
+			);
+			path = Design;
+			sourceTree = "<group>";
+		};
+		FC0000000000000000000015 /* Strings */ = {
+			isa = PBXGroup;
+			children = (
+				FA000000000000000000011E /* WatchStrings.swift */,
+			);
+			path = Strings;
+			sourceTree = "<group>";
+		};
+		FC0000000000000000000016 /* Fixtures */ = {
+			isa = PBXGroup;
+			children = (
+				FA000000000000000000011F /* Fixture.swift */,
+			);
+			path = Fixtures;
+			sourceTree = "<group>";
+		};
+		FC0000000000000000000017 /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				FA0000000000000000000120 /* ExpensifyNeue-Bold.otf */,
+				FA0000000000000000000121 /* ExpensifyNeue-Regular.otf */,
+			);
+			path = Fonts;
+			sourceTree = "<group>";
+		};
+		FC0000000000000000000018 /* Legacy */ = {
+			isa = PBXGroup;
+			children = (
+				6131D7EE3500A2D60142FA287C792680 /* Models */,
+				8CBD8A636D60DFCD7C4BA2D998EEDFFB /* Translations */,
+				4171FFEA62094A4054A4BF980B511CA6 /* Utilities */,
+				9F61FB7D0BEC6FF01602E150CCE695FF /* ViewModels */,
+				DB40329F97BC338BBC21D169EB6644ED /* Views */,
+				1B6C89C296C5EE51CAEA9F599877E10F /* ContentView.swift */,
+			);
+			path = Legacy;
+			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
@@ -790,6 +973,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FB0000000000000000000120 /* ExpensifyNeue-Bold.otf in Resources */,
+				FB0000000000000000000121 /* ExpensifyNeue-Regular.otf in Resources */,
 				035C31412C1E2603431E7F1593EA2AF3 /* Assets.xcassets in Resources */,
 				D4EB4C4B472CFB5C1C447FC0D70B6A6E /* PrivacyInfo.xcprivacy in Resources */,
 			);
@@ -1040,8 +1225,38 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FB0000000000000000000101 /* DrinkCatalog.swift in Sources */,
+				FB0000000000000000000102 /* SessionName.swift in Sources */,
+				FB0000000000000000000103 /* SessionServing.swift in Sources */,
+				FB0000000000000000000104 /* SessionUnits.swift in Sources */,
+				FB0000000000000000000105 /* WatchProfile.swift in Sources */,
+				FB0000000000000000000106 /* RootView.swift in Sources */,
+				FB0000000000000000000107 /* ScreenshotMode.swift in Sources */,
+				FB0000000000000000000108 /* WatchAppHost.swift in Sources */,
+				FB0000000000000000000109 /* DrinkWheel.swift in Sources */,
+				FB000000000000000000010A /* PhoneSessionService.swift in Sources */,
+				FB000000000000000000010B /* Seams.swift in Sources */,
+				FB000000000000000000010C /* WatchModel.swift in Sources */,
+				FB000000000000000000010D /* WatchProfileStore.swift in Sources */,
+				FB000000000000000000010E /* AddPage.swift in Sources */,
+				FB000000000000000000010F /* DetailsPage.swift in Sources */,
+				FB0000000000000000000110 /* MessageScreens.swift in Sources */,
+				FB0000000000000000000111 /* SummaryScreen.swift in Sources */,
+				FB0000000000000000000112 /* WatchScreens.swift in Sources */,
+				FB0000000000000000000113 /* Facts.swift in Sources */,
+				FB0000000000000000000114 /* FootRow.swift in Sources */,
+				FB0000000000000000000115 /* HeadView.swift in Sources */,
+				FB0000000000000000000116 /* NightBarView.swift in Sources */,
+				FB0000000000000000000117 /* PageDots.swift in Sources */,
+				FB0000000000000000000118 /* Pill.swift in Sources */,
+				FB0000000000000000000119 /* WheelView.swift in Sources */,
+				FB000000000000000000011A /* Pictures.swift in Sources */,
+				FB000000000000000000011B /* Theme.swift in Sources */,
+				FB000000000000000000011C /* Typeface.swift in Sources */,
+				FB000000000000000000011D /* WatchLayout.swift in Sources */,
+				FB000000000000000000011E /* WatchStrings.swift in Sources */,
+				FB000000000000000000011F /* Fixture.swift in Sources */,
 				EFB7AA8916E578EFEB6F9665AF5AF9C7 /* Colors.swift in Sources */,
-				0003B1D50D35F4B29CA69A269A654B52 /* Constants.swift in Sources */,
 				5F2594213B6739843D542E9AD460E687 /* ContentView.swift in Sources */,
 				FB0000000000000000000007 /* CredentialStore.swift in Sources */,
 				FB0000000000000000000004 /* DrinkingSession.swift in Sources */,
@@ -1052,12 +1267,11 @@
 				FB000000000000000000000A /* SessionOp.swift in Sources */,
 				FB000000000000000000000B /* SessionOpOutbox.swift in Sources */,
 				FB000000000000000000000C /* SessionOpStore.swift in Sources */,
+				FB00000000000000000000C1 /* DrinkLogging.swift in Sources */,
+				FB00000000000000000000C2 /* GlanceState.swift in Sources */,
 				FB0000000000000000000006 /* SessionConnectivity.swift in Sources */,
 				85D3A2428FB7A384E0E90E056C100D01 /* CzechTexts.swift in Sources */,
 				5E4ACD6C1EE6FBC1E05D75AE525E2969 /* EnglishTexts.swift in Sources */,
-				6F3319D785115B5E3BBC9021CD9C847E /* Extensions.swift in Sources */,
-				2DC4F8962FC8D810ADE1081F0D3C2DAD /* FirebaseConfig.swift in Sources */,
-				F47F8A41F5D448D71B54676D1D4404B1 /* Helpers.swift in Sources */,
 				A2831D15E1FC7975C5D17616AA4B5B50 /* ImageAssets.swift in Sources */,
 				83FC8CE3177C39CBDAA6C289AB66D895 /* InitialView.swift in Sources */,
 				019BCBAE783DCC5846936DD88AB03C7C /* KirokuApp.swift in Sources */,
@@ -1065,7 +1279,6 @@
 				43B45031E9C37461A97616988D3E4910 /* SessionControlView.swift in Sources */,
 				96AC25BB9F951774C540913B63BFF33E /* SessionTabView.swift in Sources */,
 				99C0C09ABE98934F6A4CE02AAC233123 /* SessionViewModel.swift in Sources */,
-				DED6357362BCF4B61ACF65076BD05FDE /* SettingsView.swift in Sources */,
 				2F803A034CB24D096891B8A298FF8A5D /* StartSessionContent.swift in Sources */,
 				9BD2C165AA19304B36E83BF41E38849D /* Translate.swift in Sources */,
 				6E05CC7FD00177EE114BE7541BE9EF1A /* UnitModel.swift in Sources */,
@@ -1097,8 +1310,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				698A9148B06F94922C213C8C768EDC59 /* Kiroku_Watch_AppUITests.swift in Sources */,
-				413CBD8FE514996619387E2F9C8595F8 /* Kiroku_Watch_AppUITestsLaunchTests.swift in Sources */,
+				FB0000000000000000000128 /* FlowTests.swift in Sources */,
+				FB0000000000000000000129 /* StateTests.swift in Sources */,
+				FB000000000000000000012A /* WatchUITestCase.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1106,6 +1320,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FB0000000000000000000122 /* DrinkWheelTests.swift in Sources */,
+				FB0000000000000000000123 /* PhoneSessionServiceTests.swift in Sources */,
+				FB0000000000000000000124 /* WatchModelTests.swift in Sources */,
+				FB0000000000000000000125 /* WatchProfileStoreTests.swift in Sources */,
+				FB0000000000000000000126 /* WatchStringsTests.swift in Sources */,
+				FB0000000000000000000127 /* WatchTestSupport.swift in Sources */,
 				8308E9663D6A74638FA6E5CDAEB9E063 /* Kiroku_Watch_AppTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1351,7 +1571,7 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				TEST_TARGET_NAME = "Kiroku Watch App";
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
@@ -1439,7 +1659,8 @@
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
 			};
@@ -1518,7 +1739,8 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
+				SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
 			};
@@ -1549,7 +1771,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				TEST_TARGET_NAME = "Kiroku Watch App";
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
@@ -1582,7 +1804,8 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
+				SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Kiroku Watch App.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Kiroku Watch App";
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
@@ -1617,7 +1840,8 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
+				SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Kiroku Watch App.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Kiroku Watch App";
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
@@ -1721,7 +1945,8 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
+				SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Kiroku Watch App.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Kiroku Watch App";
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
@@ -1894,7 +2119,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				TEST_TARGET_NAME = "Kiroku Watch App";
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
@@ -2048,7 +2273,8 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
+				SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
 			};
@@ -2098,7 +2324,8 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
+				SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
 			};
@@ -2292,7 +2519,8 @@
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
 			};
@@ -2434,7 +2662,7 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				TEST_TARGET_NAME = "Kiroku Watch App";
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
@@ -2520,7 +2748,8 @@
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
 			};
@@ -2606,7 +2835,8 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
+				SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
 			};
@@ -2743,7 +2973,7 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				TEST_TARGET_NAME = "Kiroku Watch App";
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
@@ -2775,7 +3005,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				TEST_TARGET_NAME = "Kiroku Watch App";
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
@@ -2835,7 +3065,8 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
+				SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Kiroku Watch App.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Kiroku Watch App";
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
@@ -2962,7 +3193,8 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
+				SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Kiroku Watch App.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Kiroku Watch App";
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
@@ -3183,7 +3415,8 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
+				SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Kiroku Watch App.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Kiroku Watch App";
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
@@ -3342,7 +3575,8 @@
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_VERSION = 5.0;
+				SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
 			};
@@ -3442,7 +3676,8 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
+				SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Kiroku Watch App.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Kiroku Watch App";
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
@@ -3617,7 +3852,8 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
+				SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Kiroku Watch App.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Kiroku Watch App";
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
@@ -3651,7 +3887,7 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				TEST_TARGET_NAME = "Kiroku Watch App";
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;
@@ -3719,7 +3955,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SWIFT_EMIT_LOC_STRINGS = NO;
-				SWIFT_VERSION = 5.0;
+				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				TEST_TARGET_NAME = "Kiroku Watch App";
 				WATCHOS_DEPLOYMENT_TARGET = 10.2;

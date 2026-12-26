@@ -36,8 +36,8 @@ scheme("Kiroku (production)")
 # SWIFT_VERSION: the legacy `kirokuTests` target has no SWIFT_VERSION set in
 # its buildSettings (pre-existing project bug), which crashes `xcodebuild build
 # test` on Xcode 26+ with: "SWIFT_VERSION '' is unsupported". Override
-# globally; every Kiroku Swift target uses 5.0 already, so this is a safe
-# no-op for the others.
+# globally. The phone's targets use 5.0 already. The watch app and its tests
+# use 6.0, so the watch app has to compile in both modes.
 #
 # -configuration ReleaseProduction: the scheme's Test action builds
 # DebugProduction, and ios/bundle-react-native-code-and-images.sh sets

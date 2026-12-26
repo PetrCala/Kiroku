@@ -131,7 +131,13 @@ final class DrinkingSessionTests: XCTestCase {
     }
 
     func testSchema2RoundTripKeepsEntriesAndOmitsDrinks() throws {
-        var session = DrinkingSession.newLive(id: "-RT", now: 1_700_000_000_000, timezone: "Europe/Prague", schemaV2: true)
+        var session = DrinkingSession.newLive(
+            id: "-RT",
+            now: 1_700_000_000_000,
+            timezone: "Europe/Prague",
+            schemaV2: true,
+            visibility: "friends"
+        )
         session.addEntry(v2Entry(ts: 1_700_000_001_000, key: .beer, count: 1), id: "e1")
         let data = try JSONEncoder().encode(session)
         let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -202,5 +208,53 @@ final class DrinkingSessionTests: XCTestCase {
         XCTAssertEqual(session.entries?["e1"]?.deleted, true)
         XCTAssertEqual(session.entries?.count, 1, "keys are never removed")
         XCTAssertEqual(session.totalUnits, 0)
+    }
+
+    // MARK: - What a copy from the phone can leave out
+
+    private func decodeSession(_ extra: String) throws -> DrinkingSession {
+        let json = """
+        {"id": "-S", "start_time": 1000, "end_time": 1000, "blackout": false, "note": "", "timezone": "Europe/Prague",
+         "type": "live", "ongoing": true, "schema_version": 2\(extra)}
+        """
+        return try JSONDecoder().decode(DrinkingSession.self, from: Data(json.utf8))
+    }
+
+    func testSharedIsReadAndNeverCostsTheSession() throws {
+        XCTAssertNil(try decodeSession("").shared)
+        XCTAssertEqual(try decodeSession(#", "shared": true"#).shared, true)
+        XCTAssertEqual(try decodeSession(#", "shared": false"#).shared, false)
+        XCTAssertNil(try decodeSession(#", "shared": "yes""#).shared)
+        XCTAssertNil(try decodeSession(#", "shared": null"#).shared)
+    }
+
+    func testAnEntryNeedsOnlyATimeATypeAndACount() throws {
+        let session = try decodeSession(#", "entries": {"a": {"ts": 2000, "key": "beer", "count": 2}}"#)
+        let entry = try XCTUnwrap(session.entries?["a"])
+        XCTAssertEqual(entry.targetUid, "")
+        XCTAssertEqual(entry.createdAt, 2000)
+        XCTAssertEqual(entry.source, "phone")
+        XCTAssertEqual(session.ownDrinks(uid: "anyone").map(\.count), [2])
+    }
+
+    func testAnUnreadableEntryIsSkipped() throws {
+        let session = try decodeSession(
+            #", "entries": {"a": {"ts": 2000, "key": "beer", "count": 1}, "b": {"key": "beer"}, "c": null, "d": 5}"#
+        )
+        XCTAssertEqual(session.liveEntries().map(\.id), ["a"])
+    }
+
+    func testASessionWithoutItsOwnFieldsStillFails() {
+        XCTAssertThrowsError(try JSONDecoder().decode(DrinkingSession.self, from: Data(#"{"id": "-S"}"#.utf8)))
+    }
+
+    func testNewLiveTakesTheUsersVisibility() {
+        func visibility(_ value: String?, schemaV2: Bool = true) -> String? {
+            DrinkingSession.newLive(id: "-S", schemaV2: schemaV2, visibility: value).visibility
+        }
+        XCTAssertEqual(visibility("private"), "private")
+        XCTAssertNil(visibility(nil))
+        XCTAssertNil(visibility("private", schemaV2: false), "a legacy session has none")
+        XCTAssertNil(DrinkingSession.newLive(id: "-S", schemaV2: true).visibility)
     }
 }

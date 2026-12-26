@@ -7,8 +7,7 @@ server acceptance are all validated — the only remaining unknown for the watch
 plumbing (target wiring + the credential bridge), not the contract.
 
 This script is the **executable spec** of the contract Phase 2 reimplements in
-Swift. See [`docs/apple-watch-mvp.md`](../../docs/apple-watch-mvp.md) for the full
-scope.
+Swift. See [`docs/apple-watch.md`](../../docs/apple-watch.md) for the app itself.
 
 ## Run it
 

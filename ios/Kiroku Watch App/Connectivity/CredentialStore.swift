@@ -2,8 +2,8 @@
 //  CredentialStore.swift
 //  Kiroku Watch App
 //
-//  Keychain-backed cache for the phone-bridged Firebase credential (Phase 3 of
-//  docs/apple-watch-mvp.md). The phone pushes {idToken, uid, expiresAt, apiEnv}
+//  Keychain-backed cache for the Firebase credential the phone sends
+//  (docs/apple-watch.md §6). The phone pushes {idToken, uid, expiresAt, apiEnv}
 //  over WatchConnectivity; the watch persists it here so a cold-started watch
 //  app can call kiroku-api without waiting for a fresh delivery. The token is
 //  used until `expiresAt`; iOS will not run the phone's RN JS bridge in the
@@ -71,11 +71,17 @@ enum CredentialStore {
         guard let data = try? JSONEncoder().encode(credential) else {
             return
         }
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
+        ]
+        // Changed in place. A tap that found none in between would take the
+        // new credential for a rejected one and drop it.
+        if SecItemUpdate(baseQuery as CFDictionary, attributes as CFDictionary) == errSecSuccess {
+            return
+        }
         SecItemDelete(baseQuery as CFDictionary)
-        var attributes = baseQuery
-        attributes[kSecValueData as String] = data
-        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        SecItemAdd(attributes as CFDictionary, nil)
+        SecItemAdd(baseQuery.merging(attributes) { $1 } as CFDictionary, nil)
     }
 
     /// The last persisted credential, if any (stale or not; callers decide).

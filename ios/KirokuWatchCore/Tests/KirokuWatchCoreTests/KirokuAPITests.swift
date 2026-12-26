@@ -327,7 +327,8 @@ final class KirokuAPIOpsTests: XCTestCase {
             id: "-S1",
             now: 1_700_000_000_000,
             timezone: "Europe/Prague",
-            schemaV2: true
+            schemaV2: true,
+            visibility: "friends"
         )
         _ = try await makeAPI().apply(SessionOp.start(session, opId: "op-start"))
 

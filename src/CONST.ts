@@ -139,6 +139,12 @@ const CONST = {
     // `isGroupsEnabled`. Whatever starts or joins a session from a group also
     // needs shared sessions (`useGroupSessionsEnabled`).
     GROUPS: false,
+    // The rebuilt Apple Watch app (docs/apple-watch.md §8). The watch can't
+    // read flags, so `libs/WatchBridge` sends it the answer, and it shows its
+    // old screens while that is no. Off in every build, internal ones
+    // included: only a remote override turns it on. It counts only while
+    // `SESSIONS_V2_SCHEMA` is on too: the new screens log into v2 sessions.
+    WATCH_REBUILD: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be
   // swapped at any moment belongs here, so never one that decides how data is

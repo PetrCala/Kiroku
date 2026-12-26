@@ -1,7 +1,7 @@
 import XCTest
 @testable import KirokuWatchCore
 
-/// Phase 4 (docs/apple-watch-mvp.md) state-machine coverage: reflecting the
+/// State-machine coverage (docs/apple-watch.md): reflecting the
 /// phone's ongoing session, watch-owned +/- units that never touch phone drinks,
 /// finalize/finish, and the no-re-adopt-after-finish rule.
 final class LiveSessionControllerTests: XCTestCase {
@@ -62,6 +62,18 @@ final class LiveSessionControllerTests: XCTestCase {
         let started = controller.begin(adopting: phone, newId: "-Unused", now: 6_000, timezone: "Europe/Prague")
         XCTAssertEqual(started.id, "-PhoneAdopt", "watch taps land in the phone's session, no duplicate")
         XCTAssertEqual(controller.unitCount, 1)
+    }
+
+    func testAFinishedSessionIsRememberedOverARestart() {
+        var kept: [String] = []
+        let controller = LiveSessionController(onFinish: { kept.append($0) })
+        controller.reflectOngoing(ongoing(id: "-Done"))
+        controller.markFinished()
+        XCTAssertEqual(kept, ["-Done"])
+
+        let restarted = LiveSessionController(finishedIds: kept)
+        XCTAssertFalse(restarted.reflectOngoing(ongoing(id: "-Done")))
+        XCTAssertTrue(restarted.reflectOngoing(ongoing(id: "-Next")))
     }
 
     // MARK: - Watch-owned units
@@ -187,7 +199,7 @@ final class LiveSessionControllerTests: XCTestCase {
         let controller = LiveSessionController()
         let started = controller.begin(adopting: nil, newId: "-V2", now: 5_000, timezone: "Europe/Prague", schemaV2: true)
         XCTAssertTrue(started.isSchemaV2)
-        XCTAssertEqual(started.visibility, "friends")
+        XCTAssertNil(started.visibility, "the server knows the user's own default")
         XCTAssertNil(started.drinks)
         XCTAssertEqual(started.totalUnits, 0)
     }

@@ -5,11 +5,14 @@ import Foundation
 /// returns a canned `(HTTPURLResponse, Data)` — or throws to simulate a transport
 /// failure. The most recent request body is captured for envelope assertions.
 final class MockURLProtocol: URLProtocol {
+    // `nonisolated(unsafe)`: a test sets these before it sends and reads them
+    // after the answer, so URLSession's thread never has them at the same time.
+
     /// Set per test. Throwing simulates a network/transport error.
-    static var handler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
+    nonisolated(unsafe) static var handler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
 
     /// Body of the last intercepted request (read out of the body stream).
-    static var lastRequestBody: Data?
+    nonisolated(unsafe) static var lastRequestBody: Data?
 
     static func reset() {
         handler = nil

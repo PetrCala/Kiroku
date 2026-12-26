@@ -1,0 +1,116 @@
+{
+  "profile": {
+    "units": {
+      "small_beer": 0.6,
+      "beer": 1.25,
+      "cocktail": 1.5,
+      "other": 0,
+      "strong_shot": 1,
+      "weak_shot": 0.5,
+      "wine": 1
+    },
+    "orders": {
+      "day": [
+        "wine",
+        "beer",
+        "strong_shot",
+        "cocktail",
+        "small_beer",
+        "weak_shot",
+        "other"
+      ],
+      "evening": [
+        "cocktail",
+        "beer",
+        "strong_shot",
+        "wine",
+        "small_beer",
+        "weak_shot",
+        "other"
+      ],
+      "night": [
+        "strong_shot",
+        "beer",
+        "wine",
+        "cocktail",
+        "small_beer",
+        "weak_shot",
+        "other"
+      ],
+      "late": [
+        "beer",
+        "strong_shot",
+        "wine",
+        "cocktail",
+        "small_beer",
+        "weak_shot",
+        "other"
+      ]
+    },
+    "servings": {
+      "beer": {"volume_ml": 400, "abv": 0.07},
+      "cocktail": {"volume_ml": 300, "abv": 0.1},
+      "strong_shot": {"volume_ml": 40, "abv": 0.35},
+      "wine": {"volume_ml": 150, "abv": 0.12}
+    },
+    "palette": {
+      "green": "#3B9C8B",
+      "yellow": "#6FB8D6",
+      "orange": "#3F7EA5",
+      "red": "#1F3A6E",
+      "black": "#0A1530"
+    },
+    "unitsToColors": {"yellow": 4, "orange": 8},
+    "locale": "cs_cz",
+    "visibility": "private",
+    "autoCloseHours": 12
+  },
+  "ongoingSession": {
+    "id": "-SamplePhoneSession0",
+    "start_time": 1795197600000,
+    "end_time": 1795197600000,
+    "blackout": false,
+    "note": "made up",
+    "timezone": "Europe/Prague",
+    "type": "live",
+    "ongoing": true,
+    "schema_version": 2,
+    "name": "Oslava u Žofie",
+    "visibility": "private",
+    "shared": true,
+    "entries": {
+      "customBeer": {
+        "ts": 1795197900000,
+        "key": "beer",
+        "count": 1,
+        "source": "phone",
+        "author_uid": "uid-me",
+        "target_uid": "uid-me",
+        "created_at": 1795197900000,
+        "volume_ml": 400,
+        "abv": 0.07
+      },
+      "plainWine": {
+        "ts": 1795200000000,
+        "key": "wine",
+        "count": 1,
+        "source": "watch",
+        "author_uid": "uid-jana",
+        "target_uid": "uid-me",
+        "created_at": 1795200000000,
+        "round_id": "round1"
+      },
+      "removedShot": {
+        "ts": 1795200600000,
+        "key": "strong_shot",
+        "count": 1,
+        "source": "phone",
+        "author_uid": "uid-me",
+        "target_uid": "uid-me",
+        "created_at": 1795200600000,
+        "edited_at": 1795200660000,
+        "deleted": true
+      }
+    }
+  }
+}
