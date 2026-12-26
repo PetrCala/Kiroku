@@ -179,6 +179,49 @@ export async function readPersistedOnyxValue(
 }
 
 /**
+ * Removes what Onyx has persisted under `keys`, as if this browser had never
+ * held it. The signed-in state the suite reuses was saved from a running app, so
+ * it holds whatever that app had read. Done on a blank page of the app's origin:
+ * call it before the app boots.
+ */
+export async function forgetPersistedOnyxValues(
+  page: Page,
+  keys: string[],
+): Promise<void> {
+  const blank = '**/e2e-blank';
+  await page.route(blank, route =>
+    route.fulfill({contentType: 'text/html', body: '<!doctype html>'}),
+  );
+  await page.goto('/e2e-blank');
+  await page.evaluate(async onyxKeys => {
+    // Opening a store that isn't there would create an empty one, which the app
+    // could not use.
+    const databases = await indexedDB.databases();
+    if (!databases.some(database => database.name === 'OnyxDB')) {
+      return;
+    }
+    await new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('OnyxDB');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const transaction = open.result.transaction(
+          'keyvaluepairs',
+          'readwrite',
+        );
+        const store = transaction.objectStore('keyvaluepairs');
+        onyxKeys.forEach(key => store.delete(key));
+        transaction.oncomplete = () => {
+          open.result.close();
+          resolve();
+        };
+        transaction.onerror = () => reject(transaction.error);
+      };
+    });
+  }, keys);
+  await page.unroute(blank);
+}
+
+/**
  * The `feature_flags` Onyx has persisted for `config`, or `undefined` when the
  * key or the field is absent.
  */
