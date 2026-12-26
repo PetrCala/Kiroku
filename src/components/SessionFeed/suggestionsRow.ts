@@ -33,6 +33,19 @@ function withSuggestionsRow(
   return [...items.slice(0, index), SUGGESTIONS_ROW, ...items.slice(index)];
 }
 
+/** The first and the last of some rows. Nothing for none. */
+type RowRange = [number, number] | undefined;
+
+function getRowRange(indices: number[]): RowRange {
+  return indices.length > 0
+    ? [Math.min(...indices), Math.max(...indices)]
+    : undefined;
+}
+
+function isSameRange(a: RowRange, b: RowRange): boolean {
+  return a?.[0] === b?.[0] && a?.[1] === b?.[1];
+}
+
 function getHomeRowKey(row: HomeFeedRow): string {
   return isSessionRow(row) ? getFeedItemKey(row) : 'friend-suggestions';
 }
@@ -44,9 +57,11 @@ function getHomeRowType(row: HomeFeedRow): string {
 export {
   getHomeRowKey,
   getHomeRowType,
+  getRowRange,
   getSuggestionsIndex,
+  isSameRange,
   isSessionRow,
   SUGGESTIONS_ROW,
   withSuggestionsRow,
 };
-export type {HomeFeedRow};
+export type {HomeFeedRow, RowRange};
