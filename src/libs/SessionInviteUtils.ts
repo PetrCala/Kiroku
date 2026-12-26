@@ -6,10 +6,10 @@ import type {TranslationPaths} from '@src/languages/types';
 import type {
   DrinkingSessionId,
   JoinedInvite,
-  JoinedSession,
+  JoinedSessionMember,
   SessionInvite,
   SessionInviteOutcome,
-  SharedSession,
+  SessionMember,
   UserDataList,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
@@ -30,9 +30,9 @@ type PendingSessionInvite = SessionInvite & {
 };
 
 /** What people are invited to: a shared session, or a link of joined ones. */
-type InviteTarget = OnyxEntry<
-  Pick<SharedSession, 'members'> | Pick<JoinedSession, 'members'>
->;
+type InviteTarget = OnyxEntry<{
+  members?: Record<UserID, SessionMember | JoinedSessionMember>;
+}>;
 
 /** Who sent an invite, as far as the card can show them. */
 type SessionInviter = {
