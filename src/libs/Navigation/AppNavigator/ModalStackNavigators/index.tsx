@@ -124,6 +124,15 @@ const DrinkingSessionModalStackNavigator =
     [SCREENS.DRINKING_SESSION.JOINED]: () =>
       require<ReactComponentModule>('@screens/JoinedSession/JoinedSessionScreen')
         .default,
+    [SCREENS.DRINKING_SESSION.JOINED_INVITE]: () =>
+      require<ReactComponentModule>('@screens/JoinedSession/JoinedInviteScreen')
+        .default,
+    [SCREENS.DRINKING_SESSION.JOINED_INVITE_FRIENDS]: () =>
+      require<ReactComponentModule>('@screens/JoinedSession/JoinedInviteFriendsScreen')
+        .default,
+    [SCREENS.DRINKING_SESSION.JOINED_PEOPLE]: () =>
+      require<ReactComponentModule>('@screens/JoinedSession/JoinedPeopleScreen')
+        .default,
     [SCREENS.DRINKING_SESSION.INVITE]: () =>
       require<ReactComponentModule>('@screens/SharedSession/SessionInviteScreen')
         .default,
