@@ -135,6 +135,39 @@ describe('getLatestEntry', () => {
   });
 });
 
+describe('a drink from somebody else’s round', () => {
+  const poured = drinkEntry({
+    ts: START + MINUTE,
+    key: 'wine',
+    volume_ml: 300,
+    poured_by: 'uid-B',
+  });
+
+  it('leaves the wheel and the serving on what the user had themself', () => {
+    const beer = drinkEntry({volume_ml: 300});
+    const evening = session({
+      beer,
+      poured,
+      pouredBeer: drinkEntry({
+        ts: START + 2 * MINUTE,
+        volume_ml: 400,
+        poured_by: 'uid-B',
+      }),
+    });
+    expect(getLatestEntry(evening)?.id).toBe('beer');
+    expect(getStartingDrinkKey(evening, ['wine'])).toBe('beer');
+    expect(getQuickAddServing(evening, 'beer')?.ml).toBe(300);
+  });
+
+  it('is no drink of theirs to start from when it’s the only one', () => {
+    const evening = session({poured});
+    expect(getStartingDrinkKey(evening, ['beer'])).toBe('beer');
+    expect(getQuickAddServing(evening, 'wine')).toEqual(
+      getQuickAddServing(null, 'wine'),
+    );
+  });
+});
+
 describe('getQuickAddServing', () => {
   it("is the type's default before the first drink of that type", () => {
     expect(getQuickAddServing(session({}), 'beer')).toEqual(

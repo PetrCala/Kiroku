@@ -251,6 +251,7 @@ describe('WatchBridge', () => {
           removed: drink('uid-42', {deleted: true}),
           unnamed: drink(),
           empty: drink(''),
+          poured: drink('uid-42', {poured_by: 'uid-jana'}),
           theirs: drink('uid-jana'),
           theirsRemoved: drink('uid-jana', {deleted: true}),
           nobodys: drink('unclaimed'),
@@ -261,7 +262,7 @@ describe('WatchBridge', () => {
 
       expect(
         idsOf(serializeOngoingSession(session, {onlyDrinksOf: 'uid-42'})),
-      ).toEqual(['mine', 'removed', 'unnamed', 'empty']);
+      ).toEqual(['mine', 'removed', 'unnamed', 'empty', 'poured']);
       expect(idsOf(serializeOngoingSession(session))).toEqual(
         Object.keys(session.entries ?? {}),
       );

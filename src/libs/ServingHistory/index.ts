@@ -32,7 +32,18 @@ function isOwnDrink(
   return !entry.target_uid || entry.target_uid === userID;
 }
 
-/** The user's own drinks of `sessions`, by type and newest first. */
+/**
+ * Whether its serving says anything about what the user has. In somebody else's
+ * round it was picked for them.
+ */
+function isOwnServing(
+  entry: Pick<SessionEntryWithId, 'target_uid' | 'poured_by'>,
+  userID: UserID | undefined,
+): boolean {
+  return !entry.poured_by && isOwnDrink(entry, userID);
+}
+
+/** The drinks the user picked in `sessions`, by type and newest first. */
 function collectOwnDrinks(
   sessions: readonly DrinkingSession[],
   userID: UserID | undefined,
@@ -40,7 +51,7 @@ function collectOwnDrinks(
   const history: ServingHistory = {};
   for (const session of sessions) {
     for (const entry of getSessionEntries(session)) {
-      if (isOwnDrink(entry, userID)) {
+      if (isOwnServing(entry, userID)) {
         (history[entry.key] ??= []).push(entry);
       }
     }
@@ -98,7 +109,10 @@ function getLatestServings(
   for (const session of getOtherSessions(sessions, currentSessionId)) {
     for (const entry of getSessionEntries(session)) {
       const known = latest.get(entry.key);
-      if (isOwnDrink(entry, userID) && (!known || isLaterEntry(entry, known))) {
+      if (
+        isOwnServing(entry, userID) &&
+        (!known || isLaterEntry(entry, known))
+      ) {
         latest.set(entry.key, entry);
       }
     }

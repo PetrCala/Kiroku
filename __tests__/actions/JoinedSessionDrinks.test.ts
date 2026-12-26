@@ -13,6 +13,7 @@ import type {OnyxKey, OnyxUpdate} from 'react-native-onyx';
 import {WRITE_COMMANDS} from '@libs/API/types';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import HttpsError from '@libs/Errors/HttpsError';
+import {getRoundReach} from '@libs/JoinedSessionUtils';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import PusherUtils from '@libs/PusherUtils';
 import * as DS from '@userActions/DrinkingSession';
@@ -389,6 +390,35 @@ beforeEach(async () => {
 });
 
 describe('a round of the user', () => {
+  /**
+   * The server's answer to a round: the user's own drink, and for everybody
+   * else whether it got there. Its clock is behind this device's.
+   */
+  function answerRound(
+    entryId: string,
+    getOutcome: (userID: string) => string | null,
+  ): void {
+    accept(({type, payload}) => {
+      if (type !== OP.ADD_ROUND) {
+        return [];
+      }
+      const {entries, ...drinkFields} = payload as SessionEntry & {
+        entries: Record<string, string>;
+      };
+      const entry: Record<string, unknown> = {
+        ...drink(drinkFields),
+        created_at: START,
+        round_targets: Object.fromEntries(
+          Object.entries(entries)
+            .filter(([id]) => id !== entryId)
+            .map(([id, userID]) => [id, getOutcome(userID)]),
+        ),
+      };
+      delete entry.joined_id;
+      return [ownPatch({entries: {[entryId]: entry}})];
+    });
+  }
+
   it('shows their own drink at once and goes out as one op for everybody still out', async () => {
     const logged = done(
       JoinedRounds.addRound(SESSION_ID, {drinkKey: 'wine', volume_ml: 200}),
@@ -415,6 +445,7 @@ describe('a round of the user', () => {
     expect(others).toEqual([]);
     expect(op).toMatchObject({type: OP.ADD_ROUND, sessionId: SESSION_ID});
     expect(op.payload).toEqual({
+      joined_id: LINK_ID,
       round_id: logged.roundId,
       ts: logged.ts,
       key: 'wine',
@@ -426,37 +457,50 @@ describe('a round of the user', () => {
   });
 
   it('is only of those it reached, once the server has said so', async () => {
+    await Onyx.merge(LINK_KEY, {members: {[KIM]: {ended_at: null}}});
+    await settle();
     const {entryId} = done(
       JoinedRounds.addRound(SESSION_ID, {drinkKey: 'beer'}),
     );
     await settle();
-    // Sam had left by then. The server's own clock is behind this device's.
-    accept(({type, payload}) => {
-      if (type !== OP.ADD_ROUND) {
-        return [];
-      }
-      const {entries, ...fields} = payload as {
-        entries: Record<string, string>;
-      } & SessionEntry;
-      const [sams] = Object.keys(entries).filter(id => entries[id] === SAM);
-      return [
-        ownPatch({
-          entries: {
-            [entryId]: {
-              ...drink({...fields, created_at: START}),
-              round_targets: {[sams]: null},
-            },
-          },
-        }),
-      ];
-    });
+    const reach = (session: DrinkingSession | undefined) =>
+      getRoundReach(session?.entries?.[entryId], LINK, ME).map(
+        ({userID}) => userID,
+      );
+    expect(reach(await readLive())).toEqual([SAM, KIM]);
+    // Sam had left by then.
+    answerRound(entryId, userID => (userID === SAM ? null : userID));
     await goOnline();
     const live = await readLive();
     expect(live?.entries?.[entryId]?.deleted).toBeUndefined();
-    expect(Object.keys(live?.entries?.[entryId]?.round_targets ?? {})).toEqual(
-      [],
-    );
+    expect(reach(live)).toEqual([KIM]);
     expect(readCache()).toEqual(live);
+  });
+
+  it('stays logged for the user when it reached nobody, the link gone', async () => {
+    const {entryId} = done(
+      JoinedRounds.addRound(SESSION_ID, {drinkKey: 'beer'}),
+    );
+    await settle();
+    // They left on another device before this one was online again.
+    await push(ownPatch({joined_id: null}));
+    await push({
+      onyxMethod: Onyx.METHOD.SET,
+      key: LINK_KEY,
+      value: null,
+    });
+    answerRound(entryId, () => null);
+    await goOnline();
+    expect(sentOps()[0].payload.joined_id).toBe(LINK_ID);
+    const live = await readLive();
+    expect(live?.entries?.[entryId]).toMatchObject({key: 'beer', count: 1});
+    expect(live?.entries?.[entryId]?.deleted).toBeUndefined();
+    expect(getRoundReach(live?.entries?.[entryId], LINK, ME)).toEqual([]);
+    expect((await readStored())?.entries?.[entryId]).toMatchObject({count: 1});
+
+    // It can still be taken back, which the server knows how to answer.
+    expect(JoinedRounds.removeRound(SESSION_ID, entryId)).toBe(true);
+    expect((readCache()?.entries ?? {})[entryId]?.deleted).toBe(true);
   });
 
   it('is an ordinary drink when nobody else is still out', async () => {
@@ -989,7 +1033,57 @@ describe('saving a past session as a drink arrives', () => {
   });
 });
 
+describe('the start and the state that come with a change from others', () => {
+  const named = {start_time: START, ongoing: true};
+
+  it("don't bring back a session the user has just ended", async () => {
+    await endFromScreen(done(await readLive()));
+    await settle();
+    await push(ownPatch({...named, entries: {theirs: poured()}}));
+    await settle();
+    const stored = await readStored();
+    expect(stored?.ongoing).toBe(false);
+    expect(stored?.entries?.theirs).toEqual(poured());
+    expect(await readLive()).toBeUndefined();
+    await goOnline();
+    expect((await readStored())?.ongoing).toBe(false);
+  });
+
+  it("don't undo a start the user has just moved", async () => {
+    const movedTo = START - 60_000;
+    await seed({
+      stored: ownSession({start_time: movedTo}),
+      live: ownSession({start_time: movedTo}),
+    });
+    await push(ownPatch({...named, joined_id: LINK_ID}));
+    await push(ownPatch({...named, entries: {theirs: poured()}}));
+    await settle();
+    expect((await readStored())?.start_time).toBe(movedTo);
+    expect((await readLive())?.start_time).toBe(movedTo);
+    expect((await readLive())?.entries?.theirs).toEqual(poured());
+  });
+
+  it('are taken when they are what changed', async () => {
+    await push(
+      ownPatch({start_time: START - 1, end_time: START, ongoing: false}),
+    );
+    await settle();
+    expect(await readStored()).toMatchObject({
+      start_time: START - 1,
+      ongoing: false,
+    });
+  });
+});
+
 describe('a drink for a session this device does not hold', () => {
+  it('leaves none behind with the start and the state next to it either', async () => {
+    const named = {start_time: START - 5, ongoing: false};
+    await push(ownPatch({...named, entries: {theirs: poured()}}, '-Nold'));
+    await push(ownPatch({...named, joined_id: LINK_ID}, '-Nold'));
+    await settle();
+    expect(Object.keys((await readAllStored()) ?? {})).toEqual([SESSION_ID]);
+  });
+
   it('leaves no piece of a session behind', async () => {
     await push(ownPatch({entries: {theirs: poured()}}, '-Nold'));
     await push(ownPatch({entries: {x: {deleted: true}}}, '-Nold'));
