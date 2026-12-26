@@ -12,6 +12,7 @@ import {
   withoutRemovedPhotos,
   withSessionsLeftOut,
 } from '@libs/SessionRebase';
+import {bringsSession, withoutSessionPieces} from '@libs/SessionPieces';
 import * as Trail from '@libs/Trail';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -338,6 +339,19 @@ function withReplacedUserStatuses(onyxData: OnyxUpdate[]): OnyxUpdate[] {
   });
 }
 
+/**
+ * `updates` without what they change in sessions this device doesn't hold
+ * (`SessionPieces`). An answer that brings the session can still be waiting for
+ * the request queue to drain, and what changes in it meanwhile stays.
+ */
+function withoutUnheldSessionPieces(updates: OnyxUpdate[]): OnyxUpdate[] {
+  return withoutSessionPieces(updates, (userID, sessionId) =>
+    QueuedOnyxUpdates.hasQueuedUpdate(update =>
+      bringsSession([update], userID, sessionId),
+    ),
+  );
+}
+
 /** What a push withdraws before its data is applied and records after. */
 type PushBookkeeping = Pick<
   SessionHistory.SessionsBookkeeping,
@@ -415,7 +429,7 @@ function applyHTTPSOnyxUpdates(
     if (isWrite) {
       return bookkeptOnyxData;
     }
-    return withPendingWrites(bookkeptOnyxData);
+    return withPendingWrites(withoutUnheldSessionPieces(bookkeptOnyxData));
   };
   const successData = request.successData
     ? resolveResponseTemplates(request.successData, response)
@@ -555,7 +569,10 @@ function applyPusherOnyxUpdates(
     .reduce(
       (promise, update) =>
         promise.then(() =>
-          PusherUtils.triggerMultiEventHandler(update.eventType, update.data),
+          PusherUtils.triggerMultiEventHandler(
+            update.eventType,
+            withoutUnheldSessionPieces(update.data),
+          ),
         ),
       // What the push withdraws is stored before its data is applied.
       pusherEventsPromise.then(() => storeWithdrawn(before)),
@@ -581,7 +598,10 @@ function applyAirshipOnyxUpdates(
 
   airshipEventsPromise = events
     .reduce(
-      (promise, update) => promise.then(() => Onyx.update(update.data)),
+      (promise, update) =>
+        promise.then(() =>
+          Onyx.update(withoutUnheldSessionPieces(update.data)),
+        ),
       airshipEventsPromise,
     )
     .then(() => storeIfAny(after()))
