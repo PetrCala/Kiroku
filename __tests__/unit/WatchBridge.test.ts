@@ -492,6 +492,53 @@ describe('WatchBridge', () => {
       expect(lastSession().id).toBe('live1');
     });
 
+    it.each(KEYS)(
+      'waits ten seconds for %s, then pushes without it',
+      async key => {
+        answerAuth(newUser());
+        KEYS.filter(other => other !== key).forEach(answerAsStored);
+        await jest.advanceTimersByTimeAsync(9900);
+        expect(mockUpdateCredential).not.toHaveBeenCalled();
+
+        await settle();
+        expect(mockUpdateCredential).toHaveBeenCalledTimes(1);
+        expect(lastPayload().idToken).toBe(`token-${UID}`);
+      },
+    );
+
+    it('pushes the token when the whole store stays silent, and the session once it is read', async () => {
+      answerAuth(newUser());
+      await jest.advanceTimersByTimeAsync(9900);
+      expect(mockUpdateCredential).not.toHaveBeenCalled();
+
+      await settle();
+      expect(mockUpdateCredential).toHaveBeenCalledTimes(1);
+      // Neither a session nor "there is none", which would end it on the watch.
+      expect(lastPayload().ongoingSession).toBe('unread');
+
+      answerAsStored(ONYXKEYS.ONGOING_SESSION_DATA);
+      await settle();
+      expect(mockUpdateCredential).toHaveBeenCalledTimes(2);
+      expect(lastSession().id).toBe('live1');
+    });
+
+    it('does not take an account that stays unknown for a sign-out', async () => {
+      await jest.advanceTimersByTimeAsync(60000);
+      expect(mockUpdateCredential).not.toHaveBeenCalled();
+      expect(mockClearCredential).not.toHaveBeenCalled();
+
+      answerAuth(newUser());
+      await settle();
+      expect(mockUpdateCredential).toHaveBeenCalledTimes(1);
+    });
+
+    it('pushes nothing more after ten seconds when all has been read', async () => {
+      await start();
+      await jest.advanceTimersByTimeAsync(60000);
+      expect(mockUpdateCredential).toHaveBeenCalledTimes(1);
+      expect(lastSession().id).toBe('live1');
+    });
+
     it('takes an account that is not restored yet for neither signed in nor out', async () => {
       KEYS.forEach(answerAsStored);
       await settle();
