@@ -28,6 +28,7 @@ import type {
   SessionEntry,
   UserDrinkingSessionsList,
 } from '@src/types/onyx';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
 import type SessionEntries from '@src/types/onyx/SessionEntries';
 
 // Onyx batches updates through react-dom's unstable_batchedUpdates, which is
@@ -1060,6 +1061,156 @@ describe('saving a past session as a drink arrives', () => {
       mine: {count: 2},
       theirs: poured(),
     });
+  });
+});
+
+describe('moving a past session to another day', () => {
+  const DAY = 86_400_000;
+  const round = drink({
+    ts: START + 2000,
+    round_id: '-Nown',
+    round_targets: {theirs: SAM, kims: KIM},
+  });
+  const entries = {
+    mine: drink(),
+    round,
+    theirs: poured(),
+    gone: poured({deleted: true, edited_at: START + 6000}),
+  };
+  const ended = ownSession({
+    ongoing: false,
+    end_time: START + 60_000,
+    entries,
+  });
+  /** START is 14 November 2023 in Prague. */
+  const EARLIER = '2023-11-12' as DateString;
+
+  beforeEach(async () => {
+    await seed({stored: ended, live: null});
+    await DS.navigateToEditSessionScreen(SESSION_ID, ended);
+  });
+
+  async function moveAndSave(): Promise<void> {
+    await DS.updateSessionDate(SESSION_ID, done(await readEdited()), EARLIER);
+    const edited = {...done(await readEdited())};
+    delete edited.id;
+    await DS.saveDrinkingSessionData(
+      ME,
+      edited,
+      SESSION_ID,
+      ONYXKEYS.EDIT_SESSION_DATA,
+      false,
+    );
+    await settle();
+  }
+
+  const getTimes = (session: DrinkingSession | undefined) =>
+    Object.fromEntries(
+      Object.entries(session?.entries ?? {})
+        .filter(([, entry]) => !entry.deleted)
+        .map(([id, entry]) => [id, entry.ts]),
+    );
+  const sentEdits = () =>
+    sentOps().map(({type, payload}) => [type, payload.entryId, payload.ts]);
+  const MOVED = {
+    mine: entries.mine.ts - 2 * DAY,
+    round: entries.round.ts - 2 * DAY,
+    theirs: entries.theirs.ts - 2 * DAY,
+  };
+  const MOVES = [
+    [OP.SET_TIMES, undefined, undefined],
+    [OP.EDIT_ENTRY, 'mine', MOVED.mine],
+    [OP.EDIT_ENTRY, 'round', MOVED.round],
+    [OP.EDIT_ENTRY, 'theirs', MOVED.theirs],
+  ];
+
+  it('takes every drink along, whoever logged it', async () => {
+    await moveAndSave();
+    expect(getTimes(await readStored())).toEqual(MOVED);
+    await goOnline();
+    expect(sentEdits()).toEqual(MOVES);
+    const stored = await readStored();
+    expect(stored?.start_time).toBe(START - 2 * DAY);
+    expect(getTimes(stored)).toEqual(MOVED);
+  });
+
+  it('does so when the server has only confirmed the drinks meanwhile', async () => {
+    // Its own stamps, a little later than this device's, and nothing else.
+    await pushEntries({
+      mine: {...entries.mine, created_at: START + 1500},
+      round: {...round, edited_at: START + 90_000},
+    });
+    await settle();
+    await moveAndSave();
+    expect(getTimes(await readStored())).toEqual(MOVED);
+    await goOnline();
+    expect(sentEdits()).toEqual(MOVES);
+  });
+
+  it('does so after a restart, without knowing what the edit started from', async () => {
+    await DS.updateLocalData(ONYXKEYS.EDIT_SESSION_DATA, ended, '-Nother');
+    await DS.navigateToEditSessionScreen('-Nother', {...ended, id: '-Nother'});
+    await DS.updateLocalData(ONYXKEYS.EDIT_SESSION_DATA, ended, SESSION_ID);
+    await pushEntries({mine: {created_at: START + 1500}});
+    await settle();
+    await moveAndSave();
+    expect(getTimes(await readStored())).toEqual(MOVED);
+  });
+
+  it('keeps what else happened to them while the edit was open', async () => {
+    await pushEntries({
+      // Changed on another device.
+      mine: {count: 3, edited_at: START + 90_000},
+      // One of the two never got it.
+      round: {round_targets: {kims: null}},
+      // Taken back.
+      theirs: {deleted: true, edited_at: START + 90_000},
+    });
+    await settle();
+    await moveAndSave();
+    await goOnline();
+    expect(sentEdits()).toEqual(MOVES.slice(0, 3));
+    expect(sentOps()[1].payload.count).toBe(3);
+    const stored = await readStored();
+    expect(getTimes(stored)).toEqual({mine: MOVED.mine, round: MOVED.round});
+    expect(stored?.entries?.mine.count).toBe(3);
+    expect(stored?.entries?.round.round_targets).toEqual({theirs: SAM});
+    expect(stored?.entries?.theirs.deleted).toBe(true);
+  });
+
+  it("keeps the user's own change to a drink over one made elsewhere", async () => {
+    DS.editSessionEntry(SESSION_ID, 'mine', {count: 2});
+    await pushEntries({mine: {count: 3, edited_at: Date.now() + DAY}});
+    await settle();
+    await moveAndSave();
+    await goOnline();
+    expect((await readStored())?.entries?.mine).toMatchObject({
+      count: 2,
+      ts: MOVED.mine,
+    });
+  });
+});
+
+describe('moving the live session to another day', () => {
+  it('takes the drinks along when it ends before the server has heard', async () => {
+    const entries = {mine: drink(), theirs: poured()};
+    await seed({stored: ownSession({entries}), live: ownSession({entries})});
+    await DS.updateSessionDate(
+      SESSION_ID,
+      done(await readLive()),
+      '2023-11-13' as DateString,
+      true,
+    );
+    await settle();
+    await endFromScreen(done(await readLive()));
+    await settle();
+    const moved = {
+      mine: {ts: entries.mine.ts - 86_400_000},
+      theirs: {ts: entries.theirs.ts - 86_400_000},
+    };
+    expect((await readStored())?.entries).toMatchObject(moved);
+    await goOnline();
+    expect((await readStored())?.entries).toMatchObject(moved);
   });
 });
 

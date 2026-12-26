@@ -1,4 +1,6 @@
 import isEqual from 'lodash/isEqual';
+import pick from 'lodash/pick';
+import pickBy from 'lodash/pickBy';
 import type {
   DrinkingSession,
   SessionEntry,
@@ -7,7 +9,11 @@ import type {
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type SessionEntries from '@src/types/onyx/SessionEntries';
 import {isSchemaV2Session} from './SessionEntries';
-import {getEntryPatch, isOlderVersion} from './SessionEntryVersions';
+import {
+  getEntryPatch,
+  isOlderVersion,
+  isSameDrink,
+} from './SessionEntryVersions';
 
 /**
  * Drinks that other people put into the user's own session, by logging a round
@@ -36,31 +42,66 @@ function takesDrinksFromOthers(
   );
 }
 
-/** The drink itself, without where its round came from and whom it reached. */
+/** Where a drink's round came from and whom it reached. Only the server says. */
+const ROUND_FIELDS = ['round_id', 'poured_by', 'round_targets'] as const;
+
+/** The drink itself, without what is said of its round. */
 function withoutRoundOrigin(entry: SessionEntry): SessionEntry {
   const drink = {...entry};
-  delete drink.round_id;
-  delete drink.poured_by;
-  delete drink.round_targets;
+  ROUND_FIELDS.forEach(field => delete drink[field]);
   return drink;
 }
 
 /**
- * Whether the stored version of a drink is behind the open one. What it says of
- * its round is only ever the server's to say, and doesn't move the drink's own
- * stamps, so it counts for nothing here.
+ * What the open version of a drink becomes next to the stored one. The open one
+ * can hold a change of the user's that isn't stamped (another day moves the
+ * drinks along with the session), so it stays, with three exceptions:
+ *
+ * - The drink was taken back or removed, which is final.
+ * - Both say the same, and the stored one has the server's stamps.
+ * - The stored one was changed after `startedFrom`. A later stamp alone isn't
+ *   that: the server puts its own on a drink it was only told of. What the user
+ *   changed since goes on top.
+ *
+ * What the stored one says of the round is always taken.
  */
-function isBehind(stored: SessionEntry, open: SessionEntry): boolean {
-  return isOlderVersion(withoutRoundOrigin(stored), withoutRoundOrigin(open));
+function getSettledEntry(
+  stored: SessionEntry,
+  open: SessionEntry,
+  startedFrom: SessionEntry,
+): SessionEntry {
+  if (stored.deleted) {
+    return stored;
+  }
+  const theirs = withoutRoundOrigin(stored);
+  const mine = withoutRoundOrigin(open);
+  if (isSameDrink(theirs, mine)) {
+    return stored;
+  }
+  const base = withoutRoundOrigin(startedFrom);
+  return isOlderVersion(base, theirs)
+    ? {
+        ...stored,
+        ...pickBy(
+          mine,
+          (value, field) => !isEqual(value, base[field as keyof SessionEntry]),
+        ),
+      }
+    : {...mine, ...pick(stored, ROUND_FIELDS)};
 }
 
 /**
- * The drinks of `stored` that `open` lacks or has an older version of,
- * tombstones included. Empty for a session nobody else puts drinks into.
+ * The drinks of `stored` that `open` lacks, and the ones that say something
+ * else in it (`getSettledEntry`), tombstones included, as they are to be in
+ * `open`. Empty for a session nobody else puts drinks into.
+ *
+ * @param startedFrom The session as it was when the user began to change `open`.
+ *   For a live one that's `open` itself, whose changes go out one by one.
  */
 function getArrivedEntries(
   stored: DrinkingSession | null | undefined,
   open: DrinkingSession,
+  startedFrom: DrinkingSession = open,
 ): SessionEntries {
   if (
     !stored ||
@@ -70,11 +111,17 @@ function getArrivedEntries(
     return {};
   }
   return Object.fromEntries(
-    Object.entries(stored.entries ?? {}).filter(([entryId, entry]) => {
+    Object.entries(stored.entries ?? {}).flatMap(([entryId, entry]) => {
       const mine = open.entries?.[entryId];
-      return (
-        !!entry && (!mine || (!isEqual(mine, entry) && !isBehind(entry, mine)))
+      if (!entry || !mine) {
+        return entry ? [[entryId, entry]] : [];
+      }
+      const settled = getSettledEntry(
+        entry,
+        mine,
+        startedFrom.entries?.[entryId] ?? entry,
       );
+      return isEqual(settled, mine) ? [] : [[entryId, settled]];
     }),
   );
 }
@@ -92,12 +139,13 @@ function getArrivedEntriesPatch(
   );
 }
 
-/** `open` with the drinks of `stored` it doesn't have yet. */
+/** `open` with what `getArrivedEntries` says it doesn't have yet. */
 function withArrivedEntries(
   open: DrinkingSession,
   stored: DrinkingSession | null | undefined,
+  startedFrom?: DrinkingSession,
 ): DrinkingSession {
-  const arrived = getArrivedEntries(stored, open);
+  const arrived = getArrivedEntries(stored, open, startedFrom);
   return Object.keys(arrived).length > 0
     ? {...open, entries: {...open.entries, ...arrived}}
     : open;
