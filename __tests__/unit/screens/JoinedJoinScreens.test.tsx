@@ -240,10 +240,16 @@ jest.mock('@components/Pressable', () => {
       children,
       onPress,
       testID,
+      accessibilityLabel,
       ...rest
-    }: WithChildren & {onPress: () => void; 'aria-checked'?: boolean}) => (
+    }: WithChildren & {
+      onPress: () => void;
+      accessibilityLabel: string;
+      'aria-checked'?: boolean;
+    }) => (
       <TouchableOpacity
         accessibilityRole="radio"
+        accessibilityLabel={accessibilityLabel}
         accessibilityState={{checked: rest['aria-checked']}}
         onPress={onPress}
         testID={testID}>
@@ -737,6 +743,39 @@ describe('an invite to an evening that is over', () => {
       leaveCurrent: false,
     });
     expect(DS.navigateToEditSessionScreen).toHaveBeenCalledWith('added', added);
+  });
+
+  it('marks a private session, and has another one chosen', async () => {
+    mockStored = {
+      that: {...evening('that', 27, 22), visibility: 'private'},
+      before: evening('before', 48, 45),
+    };
+    mockInvites = {[LINK]: pastInvite()};
+    await openInvite();
+    // The same for the eye and for a screen reader.
+    const marked = / · 0 units · Only you$/;
+    expect(screen.getAllByText(marked)).toHaveLength(1);
+    expect(screen.getAllByLabelText(marked)).toHaveLength(1);
+    expect(screen.getByLabelText(marked)).toHaveProp(
+      'testID',
+      'joined-evening-that',
+    );
+
+    // Still the first in the list, as the closest.
+    const options = screen
+      .getAllByTestId(/^joined-evening-/)
+      .map(({props}) => (props as {testID: string}).testID);
+    expect(options[0]).toBe('joined-evening-that');
+    expect(screen.getByTestId('joined-evening-before')).toBeChecked();
+    await press('joined-evening-that');
+    expect(screen.getByTestId('joined-evening-that')).toBeChecked();
+  });
+
+  it('has a private session chosen when there is no other', async () => {
+    mockStored = {that: {...evening('that', 27, 22), visibility: 'private'}};
+    mockInvites = {[LINK]: pastInvite()};
+    await openInvite();
+    expect(screen.getByTestId('joined-evening-that')).toBeChecked();
   });
 
   it('only offers that when the user logged nothing around then', async () => {

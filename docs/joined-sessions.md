@@ -131,7 +131,7 @@ Nobody can take anybody else out. If you block somebody, neither of you gets the
 
 On the page of a session of yours that has ended: "Add people you were with". Pick friends, and they get an invite. An invite sent during the evening and not answered becomes the same thing.
 
-The person invited picks which of their own sessions it was. Sessions within 24 hours of yours are offered, the closest first. If they have none, "Add this evening" makes one with the same day and times, and opens it so they can add their drinks.
+The person invited picks which of their own sessions it was. Sessions within 24 hours of yours are offered, the closest first. A private one says "Only you", and is only chosen already when there's no other. If they have none, "Add this evening" makes one with the same day and times, and opens it so they can add their drinks.
 
 An invite waits 7 days. Whoever sent it can take it back, and leaving takes back the ones you sent.
 

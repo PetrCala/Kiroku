@@ -29,6 +29,7 @@ import {getPendingJoinedInvites, isLiveInvite} from '@libs/JoinedSessionUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import type {AuthScreensParamList} from '@libs/Navigation/types';
 import {getJoinedInviteName, getSessionInviter} from '@libs/SessionInviteUtils';
+import {isSessionPrivate} from '@libs/SessionVisibility';
 import {getDeviceTimezone} from '@libs/TimezoneUtils';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
 import {
@@ -90,13 +91,14 @@ function InviteAnswer({
   const liveSession = useOwnLiveSession();
   const candidates = useSessionsForInvite(invite, now);
   const [picked, setPicked] = useState<Evening>();
-  // The closest one until the user says otherwise.
+  // The closest one until the user says otherwise. A private one only when
+  // there's no other: nobody would see them together.
   const isPickedHere =
     picked === 'new' ||
     candidates.some(({sessionId}) => sessionId === picked?.sessionId);
-  const closest: Evening = candidates[0]
-    ? {sessionId: candidates[0].sessionId}
-    : 'new';
+  const likeliest =
+    candidates.find(({session}) => !isSessionPrivate(session)) ?? candidates[0];
+  const closest: Evening = likeliest ? {sessionId: likeliest.sessionId} : 'new';
   const evening = picked && isPickedHere ? picked : closest;
   const pickedSession =
     evening === 'new'
